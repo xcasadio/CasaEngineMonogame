@@ -1,0 +1,350 @@
+using System.Diagnostics;
+using System.Runtime.CompilerServices;
+using CasaEngine.Framework.Application.Components;
+using CasaEngine.Framework.Particles;
+using CasaEngine.Framework.Particles.Authoring;
+using CasaEngine.Framework.Particles.Rendering;
+using CasaEngine.Framework.Particles.Runtime;
+using CasaEngine.Framework.Particles.Serialization;
+using CasaEngine.Framework.Rendering;
+using CasaEngine.Tests.UI.Backend;
+using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
+using Newtonsoft.Json.Linq;
+using Xunit;
+using Xunit.Abstractions;
+
+namespace CasaEngine.Tests.Particles;
+
+[Collection(GpuDeviceCollection.Name)]
+public sealed class ParticleLegacyBaselineTests(ITestOutputHelper output)
+{
+    private const uint Seed = 12345;
+    private const float GeometryTolerance = 1e-5f;
+
+    private static readonly Birth[] FirstCycle =
+    [
+        new(0, 0, new(0.21831185f, -0.21238087f, -0.2760657f), new(0.71501875f, -0.69559354f, -0.9041752f), 4.517802f),
+        new(1, 3, new(-0.41914234f, 0.21015829f, 0.15049799f), new(-0.7487984f, 0.37544808f, 0.26886487f), 5.587837f),
+        new(2, 1, new(-0.25489363f, 0.07123983f, -0.16476583f), new(-1.205829f, 0.3370153f, -0.7794601f), 0.28843707f),
+    ];
+
+    private static readonly Birth[] SecondCycle =
+    [
+        new(1, 3, new(0.36175105f, 0.27119803f, -0.012333764f), new(0.40869465f, 0.30639076f, -0.013934287f), 4.990831f),
+        new(2, 2, new(0.36405095f, 0.32756618f, 0.065629534f), new(0.76824635f, 0.69125354f, 0.13849613f), 3.624283f),
+    ];
+
+    [Theory]
+    [InlineData(15, 3, 7, 2)]
+    [InlineData(60, 14, 29, 8)]
+    public void SeededBurstAtTheEndOfTwoCyclesKeepsItsPlaybackTrace(int cadence, int firstBurst, int secondBurst, int lifeSteps)
+    {
+        var emitter = new ParticleEmitterDefinition { Duration = 0.25f, MaxParticles = 8 };
+        emitter.Emission.RateOverTime = 0;
+        emitter.Emission.Bursts.Add(new ParticleBurst { Time = 0.24f, CountMin = 1, CountMax = 3 });
+        emitter.Shape.ShapeType = ParticleShapeType.Sphere;
+        emitter.Shape.Radius = 0.5f;
+        emitter.Initial.Lifetime = FloatRange.Constant(0.125f);
+        emitter.Initial.Speed = new FloatRange(0.5f, 1.5f);
+        emitter.Renderer.Flipbook.Columns = 4;
+        emitter.Renderer.Flipbook.FrameCount = 4;
+        emitter.Renderer.Flipbook.RandomStartFrame = true;
+        var runtime = new ParticleEmitterRuntime(emitter, Seed);
+        runtime.Play();
+
+        for (int step = 0; step <= secondBurst + lifeSteps; step++)
+        {
+            int born = runtime.Step(cadence);
+            Assert.Equal(step, runtime.StepIndex);
+            Assert.Equal(step == firstBurst ? 3 : step == secondBurst ? 2 : 0, born);
+            Assert.Equal(step == firstBurst + lifeSteps ? 3 : step == secondBurst + lifeSteps ? 2 : 0, runtime.LastKilledCount);
+            int age = step < secondBurst ? step - firstBurst : step - secondBurst;
+            Birth[] births = step < secondBurst ? FirstCycle : SecondCycle;
+            Assert.Equal(age >= 0 && age < lifeSteps ? births.Length : 0, runtime.AliveCount);
+            if (born > 0 || runtime.LastKilledCount > 0)
+            {
+                output.WriteLine($"cadence={cadence} step={step} born={born} died={runtime.LastKilledCount} alive={runtime.AliveCount}");
+            }
+
+            for (int index = 0; index < runtime.AliveCount; index++)
+            {
+                int slot = runtime.AliveParticleIndices[index];
+                Particle particle = runtime.Particles[slot];
+                Assert.Equal(age, particle.AgeSteps);
+                if (age == 0)
+                {
+                    Birth expected = births[index];
+                    Assert.Equal(expected.Slot, slot);
+                    Assert.Equal(expected.Frame, particle.FlipbookFrame);
+                    AssertVector(expected.Position, particle.Position);
+                    AssertVector(expected.Velocity, particle.Velocity);
+                    Assert.InRange(MathF.Abs(expected.Rotation - particle.Rotation), 0, GeometryTolerance);
+                }
+                else if (age == 1 && index == 0)
+                {
+                    Vector3 position = (cadence, step < secondBurst) switch
+                    {
+                        (15, true) => new(0.26597977f, -0.25875378f, -0.33634406f),
+                        (15, false) => new(0.38899738f, 0.2916241f, -0.013262716f),
+                        (60, true) => new(0.23022883f, -0.2239741f, -0.29113528f),
+                        _ => new(0.36856264f, 0.27630454f, -0.012566002f),
+                    };
+                    AssertVector(position, particle.Position);
+                }
+
+                if (age <= 1)
+                {
+                    output.WriteLine(FormattableString.Invariant(
+                        $"cadence={cadence} step={step} slot={slot} age={age} frame={particle.FlipbookFrame} pos={Trace(particle.Position)} vel={Trace(particle.Velocity)} rot={particle.Rotation:R}"));
+                }
+            }
+        }
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void HistoricalParticleVersionsReadAndSaveAsVersionTwo(int version)
+    {
+        var asset = new ParticleEffectAsset();
+        asset.Load(JObject.Parse($$"""
+            {
+              "id": "9362ae40-4662-4088-b112-b986ad9fa1c8", "name": "Legacy sparks",
+              "version": {{version}}, "schema_version": {{version}},
+              "emitters": [{
+                "max_particles": 8,
+                "emission": { "rate_over_time": 0, "bursts": [{ "time": 0.24, "count_min": 1, "count_max": 3 }] },
+                "simulation": { "simulation_space": "World", "gravity": { "x": 0, "y": -4, "z": 0 }, "gravity_scale": 0.5 },
+                "renderer": { "render_mode": "Sprite", "blend_mode": "Additive", "flipbook": { "columns": 4, "frame_count": 4 } }
+              }]
+            }
+            """));
+        AssertHistoricalEmitter(asset);
+
+        var saved = new JObject();
+        ParticleEffectAssetJsonSerializer.Save(asset, saved);
+        Assert.Equal(2, (int)saved["version"]!);
+        Assert.Equal(2, (int)saved["schema_version"]!);
+        var reloaded = new ParticleEffectAsset();
+        reloaded.Load(saved);
+        AssertHistoricalEmitter(reloaded);
+    }
+
+    [Fact]
+    public void MixedSpritesKeepTheirWorldPlacementSortAndAtlas()
+    {
+        ParticleRuntimeInstance runtime = CreateMixedRuntime(2);
+        runtime.WorldMatrix = Matrix.CreateTranslation(1, 2, -3);
+        Assert.Equal(4, runtime.Step(60));
+
+        ParticleEmitterRuntime local = runtime.Emitters[0];
+        ParticleEmitterRuntime world = runtime.Emitters[1];
+        local.GetParticle(local.AliveParticleIndices[0]).Position = Vector3.Zero;
+        local.GetParticle(local.AliveParticleIndices[1]).Position = new Vector3(0, 0, -2);
+        world.GetParticle(world.AliveParticleIndices[0]).Position = new Vector3(0, 0, -9);
+        world.GetParticle(world.AliveParticleIndices[1]).Position = new Vector3(0, 0, -3);
+        ref Particle sprite = ref world.GetParticle(world.AliveParticleIndices[0]);
+        sprite.FlipbookFrame = 2;
+        sprite.FlipX = true;
+        sprite.Alpha = 0.5f;
+
+        var packets = new List<ParticleRenderPacket>(4);
+        Assert.Equal(4, ParticleRenderPacketExtractor.Extract(runtime, Vector3.Zero, new Color(128, 255, 255, 255), packets));
+        ParticleRenderPacketSorter.Sort(packets);
+
+        Assert.Collection(packets,
+            p => AssertPacket(p, 0, new Vector3(1, 2, -5), 30, ParticleRenderMode.Billboard, ParticleBlendMode.Alpha),
+            p => AssertPacket(p, 0, new Vector3(1, 2, -3), 14, ParticleRenderMode.Billboard, ParticleBlendMode.Alpha),
+            p => AssertPacket(p, 1, new Vector3(0, 0, -9), 81, ParticleRenderMode.Sprite, ParticleBlendMode.Additive),
+            p => AssertPacket(p, 1, new Vector3(0, 0, -3), 9, ParticleRenderMode.Sprite, ParticleBlendMode.Additive));
+        Assert.Equal(new Color(128, 255, 255, 127), packets[2].Color);
+        ParticleRendererComponent.GetFlipbookTextureCoordinates(packets[2], out Vector2 topLeft, out Vector2 topRight, out Vector2 bottomRight, out Vector2 bottomLeft);
+        Assert.Equal(new Vector2(0.75f, 0), topLeft);
+        Assert.Equal(new Vector2(0.50f, 0), topRight);
+        Assert.Equal(new Vector2(0.50f, 1), bottomRight);
+        Assert.Equal(new Vector2(0.75f, 1), bottomLeft);
+        output.WriteLine($"Mixed packets: {string.Join("; ", packets.Select(p => $"{p.EmitterIndex}:{p.DistanceToCameraSquared}:{p.RenderMode}:{p.BlendMode}"))}");
+    }
+
+    [GpuFact]
+    public void SaturatedMixedSpritesReportTheLegacyRenderBudget()
+    {
+        GpuDeviceHost.Instance.Invoke(() =>
+        {
+            const int capacity = 1024;
+            const int cadence = 60;
+            const int warmupSteps = 600;
+            const int measuredSteps = 300;
+            var host = GpuDeviceHost.Instance;
+            var device = host.GraphicsDevice;
+            using var renderer = new ParticleRendererComponent(host.Game);
+            renderer.Initialize();
+            using var target = new RenderTarget2D(device, 64, 64, false, SurfaceFormat.Color, DepthFormat.Depth24);
+            var previousTargets = device.GetRenderTargets();
+            var frame = new RenderFrame(Matrix.CreateLookAt(new Vector3(0, 0, 3), Vector3.Zero, Vector3.Up),
+                Matrix.CreateOrthographic(2, 2, 0.1f, 10), new Vector3(0, 0, 3), new Rectangle(0, 0, 64, 64));
+            var runtime = CreateMixedRuntime(capacity / 2);
+            var packets = new List<ParticleRenderPacket>(capacity);
+            var gameTime = new GameTime();
+            var update = new Measurement();
+            var extraction = new Measurement();
+            var draw = new Measurement();
+            int totalBorn = 0, totalDied = 0, totalDrawCalls = 0, totalTextureBinds = 0;
+            int minAlive = capacity, maxAlive = 0, minDrawn = capacity, maxDrawn = 0;
+            try
+            {
+                device.SetRenderTarget(target);
+                _ = AllocationWindow.Start();
+                RenderStep(measure: true);
+                output.WriteLine($"Cold first step (resources already initialized): {update.Describe(1)} | {extraction.Describe(1)} | {draw.Describe(1)}");
+                for (int step = 1; step < warmupSteps; step++)
+                {
+                    RenderStep(measure: false);
+                }
+
+                Assert.Equal(capacity, runtime.AliveCount);
+                update = extraction = draw = default;
+                _ = AllocationWindow.Start();
+                for (int step = 0; step < measuredSteps; step++)
+                {
+                    int born = RenderStep(measure: true);
+                    totalBorn += born;
+                    totalDied += runtime.Metrics.LastKilledCount;
+                    totalDrawCalls += renderer.FrameDrawCallCount;
+                    totalTextureBinds += renderer.FrameTextureBindCount;
+                    minAlive = Math.Min(minAlive, runtime.AliveCount);
+                    maxAlive = Math.Max(maxAlive, runtime.AliveCount);
+                    minDrawn = Math.Min(minDrawn, renderer.FrameFlushedParticleCount);
+                    maxDrawn = Math.Max(maxDrawn, renderer.FrameFlushedParticleCount);
+                }
+
+                output.WriteLine($"Stable {measuredSteps} steps at {cadence} Hz: update {update.Describe(measuredSteps)}; extract {extraction.Describe(measuredSteps)}; submit+flush {draw.Describe(measuredSteps)}");
+                output.WriteLine($"Capacity={runtime.Metrics.Capacity}; alive={minAlive}..{maxAlive}; flushed={minDrawn}..{maxDrawn}; births={totalBorn}; deaths={totalDied}; draws={totalDrawCalls}; texture binds={totalTextureBinds}");
+                output.WriteLine($"Element sizes (bytes): particle={Unsafe.SizeOf<Particle>()}; packet={Unsafe.SizeOf<ParticleRenderPacket>()}; vertex={Unsafe.SizeOf<VertexPositionColorTexture>()}; index={sizeof(int)}");
+                Assert.All(new[] { runtime.Metrics.Capacity, minAlive, maxAlive, minDrawn, maxDrawn }, count => Assert.Equal(capacity, count));
+                Assert.Equal(5 * capacity, totalBorn);
+                Assert.Equal(totalBorn, totalDied);
+                Assert.Equal(2 * measuredSteps, totalDrawCalls);
+                Assert.Equal(0L, update.Bytes);
+                Assert.Equal(0L, extraction.Bytes);
+                Assert.Equal(0L, draw.Bytes);
+
+                device.SetRenderTargets(previousTargets);
+                var pixels = new Color[64 * 64];
+                target.GetData(pixels);
+                Assert.Contains(pixels, pixel => pixel.R != 0 || pixel.G != 0 || pixel.B != 0);
+            }
+            finally
+            {
+                device.SetRenderTargets(previousTargets);
+            }
+
+            int RenderStep(bool measure)
+            {
+                device.Clear(Color.Black);
+                renderer.Update(gameTime);
+
+                var before = measure ? Measurement.Read() : default;
+                int born = runtime.Step(cadence);
+                if (measure) update.Add(before);
+
+                before = measure ? Measurement.Read() : default;
+                ParticleRenderPacketExtractor.Extract(runtime, frame.CameraPosition, Color.White, packets);
+                if (measure) extraction.Add(before);
+
+                before = measure ? Measurement.Read() : default;
+                renderer.Submit(packets);
+                renderer.Flush(in frame);
+                if (measure) draw.Add(before);
+                return born;
+            }
+        });
+    }
+
+    private static void AssertHistoricalEmitter(ParticleEffectAsset asset)
+    {
+        ParticleEmitterDefinition emitter = Assert.Single(asset.Emitters);
+        Assert.Equal(8, emitter.MaxParticles);
+        ParticleBurst burst = Assert.Single(emitter.Emission.Bursts);
+        Assert.Equal(0.24f, burst.Time);
+        Assert.Equal(1, burst.CountMin);
+        Assert.Equal(3, burst.CountMax);
+        Assert.Equal(ParticleSimulationSpace.World, emitter.Simulation.SimulationSpace);
+        Assert.Equal(new Vector3(0, -4, 0), emitter.Simulation.Gravity);
+        Assert.Equal(0.5f, emitter.Simulation.GravityScale);
+        Assert.Equal(ParticleRenderMode.Sprite, emitter.Renderer.RenderMode);
+        Assert.Equal(ParticleBlendMode.Additive, emitter.Renderer.BlendMode);
+        Assert.Equal(4, emitter.Renderer.Flipbook.FrameCount);
+    }
+
+    private static void AssertPacket(ParticleRenderPacket packet, int emitter, Vector3 position, float distance,
+        ParticleRenderMode mode, ParticleBlendMode blend)
+    {
+        Assert.Equal(emitter, packet.EmitterIndex);
+        AssertVector(position, packet.Position);
+        Assert.Equal(distance, packet.DistanceToCameraSquared);
+        Assert.Equal(mode, packet.RenderMode);
+        Assert.Equal(blend, packet.BlendMode);
+    }
+
+    private static void AssertVector(Vector3 expected, Vector3 actual)
+        => Assert.InRange(Vector3.Distance(expected, actual), 0, GeometryTolerance);
+
+    private static string Trace(Vector3 vector)
+        => FormattableString.Invariant($"({vector.X:R},{vector.Y:R},{vector.Z:R})");
+
+    private readonly record struct Birth(int Slot, int Frame, Vector3 Position, Vector3 Velocity, float Rotation);
+
+    private static ParticleRuntimeInstance CreateMixedRuntime(int perEmitter)
+    {
+        var asset = new ParticleEffectAsset { Seed = Seed };
+        for (int index = 0; index < 2; index++)
+        {
+            var emitter = new ParticleEmitterDefinition { MaxParticles = perEmitter, Duration = 1 };
+            emitter.Emission.RateOverTime = 0;
+            emitter.Emission.Bursts.Add(new ParticleBurst { Time = 0, CountMin = perEmitter, CountMax = perEmitter });
+            emitter.Shape.ShapeType = ParticleShapeType.Sphere;
+            emitter.Shape.Radius = 0.5f;
+            emitter.Initial.Lifetime = FloatRange.Constant(1);
+            emitter.Initial.Speed = new FloatRange(0.1f, 0.2f);
+            emitter.Initial.Size = new Vector2Range(new Vector2(0.03f), new Vector2(0.06f));
+            emitter.Simulation.SimulationSpace = index == 0 ? ParticleSimulationSpace.Local : ParticleSimulationSpace.World;
+            emitter.Renderer.RenderMode = index == 0 ? ParticleRenderMode.Billboard : ParticleRenderMode.Sprite;
+            emitter.Renderer.BlendMode = index == 0 ? ParticleBlendMode.Alpha : ParticleBlendMode.Additive;
+            emitter.Renderer.SortMode = ParticleSortMode.Distance;
+            emitter.Renderer.Layer = index;
+            if (index == 1)
+            {
+                emitter.Renderer.Flipbook.Columns = 4;
+                emitter.Renderer.Flipbook.FrameCount = 4;
+                emitter.Renderer.Flipbook.FramesPerSecond = 8;
+                emitter.Renderer.Flipbook.RandomStartFrame = true;
+            }
+
+            asset.Emitters.Add(emitter);
+        }
+
+        var runtime = new ParticleRuntimeInstance(asset, Seed);
+        runtime.Play();
+        return runtime;
+    }
+
+    private struct Measurement
+    {
+        public long Bytes;
+        private long _ticks;
+
+        public static (long Ticks, long Bytes) Read() => (Stopwatch.GetTimestamp(), GC.GetAllocatedBytesForCurrentThread());
+
+        public void Add((long Ticks, long Bytes) before)
+        {
+            long after = Stopwatch.GetTimestamp();
+            Bytes += GC.GetAllocatedBytesForCurrentThread() - before.Bytes;
+            _ticks += after - before.Ticks;
+        }
+
+        public readonly string Describe(int steps)
+            => FormattableString.Invariant($"{Bytes} B, {_ticks * 1000.0 / Stopwatch.Frequency / steps:F4} ms/step");
+    }
+}
