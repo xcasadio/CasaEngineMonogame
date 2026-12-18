@@ -352,6 +352,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0340](0340-background-mesh-render-layer.md) | Background mesh render layer | Proposed | 2026-12-17 |
 | [ADR-0341](0341-instrument-the-first-world-update.md) | Instrument the first world update | Proposed | 2026-12-17 |
 | [ADR-0342](0342-read-joints-and-camera-tracks-at-render-time.md) | Read joints and camera tracks at render time | Proposed | 2026-12-17 |
+| [ADR-0344](0344-particle-meshes-and-contact-events.md) | Particle meshes and contact events | Proposed | 2026-12-18 |
 
 Renumbering of 2026-11-20: the two local camera records were numbered ADR-0144 and ADR-0145 until origin/main, which had published other decisions under those numbers, was merged. A camera record still written on an unmerged branch follows the same shift of three (0146 becomes 0149, 0147 becomes 0150).
 
