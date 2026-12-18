@@ -235,7 +235,7 @@ Contraintes du mandat : réutiliser le contrôle Timeline et l'historique de l'�
 - Résultat : les deux solutions Debug compilent ; 401/401 tests ciblés passent. Le test GPU sur `HandSparkPreview` avec le vrai stand-in compare les positions, l'échelle, l'opacité et l'état des particules, puis exerce le remplacement d'une demande, l'annulation, la reprise après édition et le nettoyage à la fermeture. Dans l'éditeur, Play/Pause/Step, clic arrière et glissement avant pilotent la même vue. Sur une copie de la fixture étendue à 120 s pour la recette, le rejeu long est annulé avant la destination et l'onglet est fermé pendant un autre rejeu ; le mode temps du monde affiche explicitement l'approximation à 60 Hz. Pas d'écriture sur la fixture pendant ces gestes. Les deux démos runtime se lancent et se ferment. Vérification indépendante T2.3 en attente ; recette auteur S2 distincte, prévue en T2.4.
 - Commit : `feat(editor): seek visual effects through bounded preview replay`
 
-### ⏳ T2.4 — Pistes et transport `.particle`, recette S2
+### ⚠️ T2.4 — Pistes et transport `.particle`, recette S2
 
 - Rôles : Executor Copilot `gpt-6.1-terra` (Medium) ; vérificateur Claude Opus 5.5 (Medium).
 - Objectif : éditer les temps d'émission et bursts dans Timeline, et préserver le sens des clés de vie.
@@ -245,6 +245,7 @@ Contraintes du mandat : réutiliser le contrôle Timeline et l'historique de l'�
   2. Donner au transport le contrôle de l'instance isolée avec la graine de l'asset et l'avance pilotée existante ; ne jamais avancer de nouveau cette même instance par le monde. Le seek en arrière reconstruit depuis le début ; une demande de seek longue est bornée par update, annulable et signale sa progression. Le compteur, l'état de lecture et le curseur restent cohérents. La vitesse d'aperçu affecte la lecture, pas l'instant visé par un seek.
   3. Recette auteur S2 : sélectionner des entrées homonymes dans des onglets différents, déplacer une clé d'effet et un burst, changer leur valeur, annuler/rétablir, puis Play → Pause → Step → seek arrière et avant. Observer la même image de référence au même pas, sans double émission. Ouvrir la courbe de vie depuis l'émetteur et vérifier que son unité est distincte.
 - Validation : `ParticleStepPlaybackTests`, `ParticleAssetInspectorPanelTests`, `ParticleEffectAssetJsonSerializerTests` et nouveaux tests couvrant bursts à zéro et au bord autorisé, cycle bouclé, pas/seek avec graine stable, durées et horloges distinctes, sélection partagée, undo/redo et isolation des onglets. Test de contrôle : passer de la timeline d'effet au panneau Cutscene/Animation2D sans altérer leur transport ou leur historique.
+- Blocage (2026-12-18, O5b) : `ParticleEmitterRuntime.EmitBurstsStep` ramène au dernier pas les bursts qui arrondissent à la frontière suivante seulement si `burst.Time < Duration`. Un burst placé exactement à `Duration` est accepté par l'Inspector, part en boucle avec `Update`, mais disparaît avec `Step`, contrairement au contrat décrit dans [Particle system features](../engine/particle-system-features.md#step-playback-adr-0324). Mesure sur la base `a471c20fd`, graine 42, 121 avances à 60 Hz numérotées à partir de zéro : cycle de 1 s et burst à 1 s, `Update` émet aux indices 60 et 120, `Step` jamais. À l'inverse, pour un burst à 0 et un délai de 1/60 s, `Update` émet aux indices 0, 1 et 61, `Step` seulement à 1 et 61. Rejouer `Update` à cadence fixe ne répond donc pas au critère « sans double émission ». Aucun changement de code ou d'asset. Les deux solutions Debug compilent et les 38 tests ciblés existants passent ; les nouveaux tests et la recette complète attendent la décision.
 - Commit : `feat(editor): edit particle emission in the shared timeline`
 
 ---
@@ -279,11 +280,12 @@ Contraintes du mandat : réutiliser le contrôle Timeline et l'historique de l'�
 
 ## Points ouverts
 
-O5 ne s'ouvre que sur preuve pendant l'exécution.
+Les points O5 ne s'ouvrent que sur preuve pendant l'exécution.
 
 | Réf | Question | Recommandation | Tâches |
 |---|---|---|---|
 | O5 | **Tranché le 2026-12-16.** L'auteur autorise l'oubli des échecs de texture pour récupérer après réparation sans relancer l'éditeur. | Invalidation des seuls échecs au démarrage d'un aperçu (T1.0a) ; pas de nouvelle ADR ni d'autorisation générale de changer le runtime. | T1.0a, T1.1 |
+| O5b | **Ouvert le 2026-12-18.** Autoriser une correction du runtime au pas pour qu'un burst à `Duration` d'un émetteur bouclé parte exactement une fois au dernier pas du cycle, ou décider que ce bord est exclu du contrat au pas malgré son acceptation par l'Inspector et sa lecture en temps du monde ? | Corriger uniquement le bord du chemin au pas, avec un test séparant le burst de fin et celui à zéro du cycle suivant. Ne changer ni le format ni le chemin `Update`. L'autorisation est nécessaire car `Step` sert aussi hors de l'éditeur. | T2.4 |
 
 ## Hors périmètre
 
