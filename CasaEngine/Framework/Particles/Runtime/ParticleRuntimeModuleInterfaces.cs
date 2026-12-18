@@ -25,6 +25,9 @@ internal sealed class FixedParticleEmitterRuntimeModules : IParticleEmitterIniti
     }
 
     public void Initialize(Matrix worldMatrix, ref ParticleRandom random, ref Particle particle)
+        => Initialize(worldMatrix, null, ref random, ref particle);
+
+    internal void Initialize(Matrix worldMatrix, Quaternion? worldEmissionRotation, ref ParticleRandom random, ref Particle particle)
     {
         ParticleShapeSampler.Sample(_definition.Shape, ref random, out Vector3 localPosition, out Vector3 direction);
 
@@ -46,7 +49,9 @@ internal sealed class FixedParticleEmitterRuntimeModules : IParticleEmitterIniti
         if (_definition.Simulation.SimulationSpace == ParticleSimulationSpace.World)
         {
             localPosition = Vector3.Transform(localPosition, worldMatrix);
-            direction = NormalizeOrFallback(Vector3.TransformNormal(direction, worldMatrix), direction);
+            direction = worldEmissionRotation is { } rotation
+                ? Vector3.Transform(direction, rotation)
+                : NormalizeOrFallback(Vector3.TransformNormal(direction, worldMatrix), direction);
         }
 
         particle.Age = 0.0f;
@@ -90,7 +95,9 @@ internal sealed class FixedParticleEmitterRuntimeModules : IParticleEmitterIniti
                 : velocityAdd.Sample(ref random);
             if (_definition.Simulation.SimulationSpace == ParticleSimulationSpace.World)
             {
-                added = RotateWithoutScale(added, worldMatrix);
+                added = worldEmissionRotation is { } rotation
+                    ? Vector3.Transform(added, rotation)
+                    : RotateWithoutScale(added, worldMatrix);
             }
 
             particle.InitialVelocity += added;
@@ -102,7 +109,7 @@ internal sealed class FixedParticleEmitterRuntimeModules : IParticleEmitterIniti
             && _definition.Simulation.SimulationSpace == ParticleSimulationSpace.World)
         {
             particle.WorldMeshOrientation = Quaternion.Concatenate(
-                ParticleMeshResources.Yaw(particle.MeshYawDegrees), ParticleMeshResources.EmitterOrientation(worldMatrix));
+                ParticleMeshResources.Yaw(particle.MeshYawDegrees), worldEmissionRotation ?? ParticleMeshResources.EmitterOrientation(worldMatrix));
         }
     }
 

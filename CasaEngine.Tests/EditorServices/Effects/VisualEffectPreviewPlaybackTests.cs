@@ -401,6 +401,55 @@ public sealed class VisualEffectPreviewPlaybackTests
     }
 
     [Fact]
+    public void PreflightUsesTheProjectedBonePoseAndReportsAnInvalidPoseWithoutSubstitutingAnOrigin()
+    {
+        using var fixture = new Fixture();
+        typeof(CasaEngineGame).GetField("<GameManager>k__BackingField", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .SetValue(fixture.World.Game, new GameManager(null));
+        var actor = new SkinnedMeshComponent
+        {
+            SkinnedMesh = PlaySoundAtEntityCutsceneActionTests.CreateSkinnedMesh(),
+            LocalPosition = new Vector3(1, 2, 3),
+            LocalOrientation = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, MathHelper.PiOver2),
+        };
+        var standIn = new Entity { Name = "Actor", RootComponent = actor };
+        fixture.World.AddEntity(standIn);
+        fixture.World.Update(0);
+        var asset = fixture.Effect(1);
+        var mesh = Assert.IsType<VisualEffectMeshElement>(asset.Elements[0]);
+        mesh.Anchor = new EffectAnchorData
+        {
+            Target = "$actor", Bone = "Hand", InheritBoneRotation = true, OffsetInBoneSpace = true,
+            Offset = Vector3.UnitY, GroundHeight = 4,
+        };
+
+        using var playback = new VisualEffectPreviewPlayback(fixture.World) { StepsPerSecond = Rate, Target = standIn };
+        string? Probe(VisualEffectAsset candidate)
+        {
+            string? failure = playback.Start(candidate) ? null : playback.Failure;
+            playback.Stop();
+            return failure;
+        }
+
+        var assets = fixture.World.Game.AssetContentManager;
+        var ready = VisualEffectPreviewAssessment.Check(asset, Probe, assets);
+        Assert.Equal(VisualEffectPreviewState.Ready, ready.State);
+        Assert.True(playback.Start(ready.PlayableAsset!), playback.Failure);
+        var root = Assert.Single(fixture.Elements()).RootComponent;
+        Assert.InRange(Vector3.Distance(new Vector3(0, 4, 3), root.LocalPosition), 0f, 1e-4f);
+        Assert.InRange(Vector3.Distance(-Vector3.UnitX, Vector3.Transform(Vector3.UnitY, root.LocalOrientation)), 0f, 1e-4f);
+        playback.Stop();
+
+        actor.LocalScale = new Vector3(-1, 1, 1);
+        var blocked = VisualEffectPreviewAssessment.Check(asset, Probe, assets);
+        Assert.Equal(VisualEffectPreviewState.Blocked, blocked.State);
+        Assert.Null(blocked.PlayableAsset);
+        Assert.Contains(blocked.Problems, problem => problem.Contains("Hand") && problem.Contains("valid rigid pose"));
+        Assert.DoesNotContain(blocked.Problems, problem => problem.Contains("neutral position"));
+        Assert.Empty(fixture.Elements());
+    }
+
+    [Fact]
     public void PreflightReportsIndependentFailuresAndDoesNotMaskMissingModels()
     {
         using var fixture = new Fixture();

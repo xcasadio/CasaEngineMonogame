@@ -100,7 +100,8 @@ public sealed record VisualEffectPreviewAssessment(
                     string label = Describe(index, element);
                     messages.Add($"{label}: {failure}");
                     usable = false;
-                    if (GetAnchor(copyElement) is { } anchor && (anchor.Target != null || anchor.Targets.Count > 0))
+                    if (GetAnchor(copyElement) is { HasExtendedPlacement: false } anchor
+                        && (anchor.Target != null || anchor.Targets.Count > 0))
                     {
                         anchor.Target = null;
                         anchor.Targets.Clear();

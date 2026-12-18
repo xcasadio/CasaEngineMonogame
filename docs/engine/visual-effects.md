@@ -21,7 +21,7 @@ The asset holds no live state; several plays can share one asset. The runtime bu
 
 ## Asset
 
-`VisualEffectAsset` (`ObjectBase`, `Id` and `Name`) has `Version` (`CurrentVersion` = 1), `DurationSeconds` (default 1), `Seed` (default 1), `Parameters` and `Elements`. The effect lives from 0 inclusive to its duration exclusive. Files use the extension `.vfx` (`Constants.FileNameExtensions.VisualEffect`), catalogue type `vfx`; `VisualEffectAssetLoader` is registered in `AssetLoaderRegistry`.
+`VisualEffectAsset` (`ObjectBase`, `Id` and `Name`) has `Version` (`CurrentVersion` = 2), `DurationSeconds` (default 1), `Seed` (default 1), `Parameters` and `Elements`. The effect lives from 0 inclusive to its duration exclusive. Files use the extension `.vfx` (`Constants.FileNameExtensions.VisualEffect`), catalogue type `vfx`; `VisualEffectAssetLoader` is registered in `AssetLoaderRegistry`. The writer sets both version fields to 1 unless an element uses an extended anchor option from version 2. Referencing a version 3 `.particle` file does not affect the `.vfx` version.
 
 | JSON key | Meaning | Default (not written when equal) |
 |---|---|---|
@@ -92,7 +92,7 @@ A `mesh` or `particles` element is an entity created when the effect is played, 
 
 ### Anchor
 
-An `anchor` is the anchor of a camera shot point (ADR-0328) without the transition, resolved by the same code (`CutsceneActionCoroutineFactory.TryResolveAnchorOffset`, the common bone helper). It has exactly one source:
+An `anchor` shares source and offset resolution with a camera shot point (ADR-0328), without the transition. An element anchor can also opt into rigid bone placement and ground projection (ADR-0344). It has exactly one source:
 
 | Key | Meaning |
 |---|---|
@@ -103,6 +103,14 @@ An `anchor` is the anchor of a camera shot point (ADR-0328) without the transiti
 | `bone` | with `target`: the origin of this joint on the selected entity instead of its root |
 
 and, optionally, `offset` ({x,y,z}, world axes, default zero), `follow` (default true: read at every update; false: read once when the element starts) and three keys that read play parameters, applied in this order: `offset_scale` (three parameter names, multiply the offset axis by axis), `offset_turn_degrees` (a parameter name: degrees that turn the offset about the up axis), `offset_add` (three parameter names, added). An element without an `anchor` takes the anchor of the action or of the `PlayEffect` call. The anchor of an element can only name parameters the effect declares (the validator refuses any other), and a declared parameter always has a value: the one the play supplies, else its default. An anchor passed by the action or caller also fails at startup if it needs an undeclared parameter, even if the caller supplies that parameter.
+
+| Optional v2 key | Meaning |
+|---|---|
+| `inherit_bone_rotation` | Apply the joint's rigid world rotation to the element; a mesh's own rotation is applied first. Needs a single `target` and a `bone`. Default false. |
+| `offset_in_bone_space` | Apply scale, turn and addition in the joint's axes, turn about its local +Y, then rotate the completed offset into world axes. Needs a single `target` and a `bone`. Default false (world axes and world up). |
+| `ground_height` | Set the final world Y after adding the offset, in meters. Omit to leave Y untouched; `0` projects onto Y = 0. |
+
+The anchor reads the logical joint pose, not the rendered pose. The joint's world transform determines the position; the rotation uses an orthonormal basis that preserves the joint's up axis and rejects collapsed or reflected transforms. At birth, world-space particles use this rotation without inherited scale or linear bone velocity. They keep their own pose and velocity after birth. A followed element samples once per advance before emitting. If it loses the source, it keeps the last complete placement and logs one warning. If an extended anchor is unreadable at startup, the effect reports an error. A delayed element with no valid sample is not drawn or advanced; it can still start on a later valid sample if it follows the source. These options do not add keys to cutscene actions.
 
 ### Child targets
 

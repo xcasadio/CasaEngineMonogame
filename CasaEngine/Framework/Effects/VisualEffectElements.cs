@@ -226,7 +226,7 @@ public static class VisualEffectProperties
 /// Where an element of an effect is placed: the anchor of a camera shot point (ADR-0328) without its transition. It has
 /// exactly one source: <see cref="Position"/> (fixed), <see cref="Target"/> (an entity or a <c>$role</c>, optionally a
 /// <see cref="Bone"/> of it) or <see cref="Targets"/> (the centre of the roots of several entities), plus an
-/// <see cref="Offset"/> in world axes. The play parameters named by <see cref="OffsetScaleParameters"/>,
+/// <see cref="Offset"/> in world axes by default. The play parameters named by <see cref="OffsetScaleParameters"/>,
 /// <see cref="OffsetTurnParameter"/> and <see cref="OffsetAddParameters"/> adjust the offset, in that order. An element
 /// with no anchor takes the anchor of the action that plays the effect.
 /// </summary>
@@ -244,10 +244,19 @@ public sealed class EffectAnchorData
     /// <summary>A bone of the resolved entity: the anchor reads the origin of that joint instead of the root. Needs <see cref="Target"/>.</summary>
     public string? Bone { get; set; }
 
+    /// <summary>Orient the element with the rigid rotation of <see cref="Bone"/>. False by default.</summary>
+    public bool InheritBoneRotation { get; set; }
+
+    /// <summary>Read and adjust the offset in the rigid axes of <see cref="Bone"/> instead of world axes. False by default.</summary>
+    public bool OffsetInBoneSpace { get; set; }
+
+    /// <summary>Optional world Y height in meters, applied to the anchor position after adding the offset.</summary>
+    public float? GroundHeight { get; set; }
+
     /// <summary>The entities whose root positions are averaged, by name or <c>$role</c>. Empty when not used.</summary>
     public List<string> Targets { get; } = new();
 
-    /// <summary>The offset added to the source, in world axes and meters. Zero by default.</summary>
+    /// <summary>The offset added to the source, in meters. Zero by default.</summary>
     public Vector3 Offset { get; set; }
 
     /// <summary>True (default) reads the source at every update; false reads it once when the element starts.</summary>
@@ -256,11 +265,18 @@ public sealed class EffectAnchorData
     /// <summary>Three play parameter names (x, y, z) that multiply the offset axis by axis. Empty when not used.</summary>
     public List<string> OffsetScaleParameters { get; } = new();
 
-    /// <summary>One play parameter name: degrees that turn the offset about the world up axis. Null when not used.</summary>
+    /// <summary>One play parameter name: degrees about world up or local +Y in bone space. Null when not used.</summary>
     public string? OffsetTurnParameter { get; set; }
 
     /// <summary>Three play parameter names (x, y, z) that are added to the offset. Empty when not used.</summary>
     public List<string> OffsetAddParameters { get; } = new();
+
+    internal bool RequiresBonePose => InheritBoneRotation || OffsetInBoneSpace;
+
+    internal bool HasExtendedPlacement => RequiresBonePose || GroundHeight.HasValue;
+
+    internal bool HasSingleBone => !string.IsNullOrWhiteSpace(Target) && !string.IsNullOrWhiteSpace(Bone)
+        && !Position.HasValue && Targets.Count == 0;
 }
 
 /// <summary>

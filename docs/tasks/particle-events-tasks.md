@@ -105,10 +105,11 @@ Une traînée horizontale à lacet variable est un élément `particles` référ
 - Validation d'exécution : 1 030 tests ciblés, deux builds et deux démos à 600 images mesurées. Le témoin GPU mixte vérifie trois dessins en ordre, trois liaisons avec texture et deux sans, les couleurs de sommet, l'occlusion et 0 octet alloué à chaud dans les deux cas. Deux passages isolés du témoin historique reproduisent les traces et les comptes de T0.1 hors tailles (`124 / 120 / 24 / 4` octets), dont les 600 liaisons désormais assertées, avec 0 octet alloué à chaud.
 - V1.2 : **CONFIRMED** indépendamment sur `30230032f`. Les tests de suivi détectent N2 (liaison non vidée après un dernier paquet Mesh) et N6 (lot de quads de même état non coupé devant un Mesh) ; chacun est rouge sous sa mutation et vert après remise du code.
 - Performance : V1.2 a isolé le surcoût dans les copies de paquets avec référence du tri par insertion. Le même tri déplace désormais des clés de 20 octets, puis applique la permutation aux paquets une seule fois, sans changer l'ordre ni l'API. Six alternances avec `503662d4e` : `Submit` + `Flush` à `1,22–1,24 ms/pas` contre `2,55–2,77 ms/pas` sur la base, 0 octet alloué à chaud et comptes historiques identiques. Suivi validé : 1 033 tests ciblés, deux builds, deux démos et contrôle documentaire.
+- V1.2b : **CONFIRMED** indépendamment sur `62ac124b3`, y compris les mutations N2/N6 et la performance. Le tri reste quadratique : surveiller son coût sous charge en T4.2.
 
 ## Phase 2 — Pose d'émission et prises au sol (après T1.2)
 
-### ⏳ T2.1 — Ancre de pose et projection au sol pour les éléments VFX
+### 🧪 T2.1 — Ancre de pose et projection au sol pour les éléments VFX
 
 - Rôles : Advanced Executor Copilot `gpt-6.2-sol` (High) ; vérificateur Claude Opus 5.5 (Medium).
 - Objectif : placer un maillage `.vfx` ou l'émetteur d'un élément `particles` à la position et, sur option, dans l'orientation du joint ; projeter indépendamment la position de chaque prise.
@@ -119,6 +120,7 @@ Une traînée horizontale à lacet variable est un élément `particles` référ
   3. O1 : conserver `.vfx` v1 à l'écriture tant qu'aucune option d'ancre nouvelle n'est active ; écrire v2 dès qu'au moins un élément en utilise une. Un élément `particles` qui référence un `.particle` v3 sans nouveau réglage d'ancre ne change pas à lui seul la version du `.vfx`.
 - Validation : deux os animés ou un os à deux instants donnent deux positions projetées distinctes à hauteur non nulle. Avec le même `VelocityAdd` local et deux poses d'os distinctes, vérifier deux vitesses monde tournées attendues, de norme inchangée malgré l'échelle de la hiérarchie, sans vitesse de l'os ; vérifier le détachement après la naissance. Tester l'ordre des trois paramètres avec une rotation de joint qui incline son haut, dans les deux repères, puis la projection finale. Vérifier première prise et perte en suivi, suivi d'un maillage `.vfx`, `follow: false`/`true`, substitutions signalées et témoins caméra/son intacts. Sauvegarder un témoin en v1 et le relire avec le lecteur de base ; vérifier les en-têtes v2 et la relecture pour chaque option non neutre isolée, puis le retour en v1 sans ces options.
 - Commit : `feat(effects): inherit bone poses and project anchor samples`
+- Validation d'exécution : 3 312 tests ciblés, dont les deux prises à hauteur 7 et les vitesses monde détachées, le suivi et la perte de pose, l'aperçu et 0 octet alloué à chaud sur un joint enfant suivi. Relecture réelle du témoin `.vfx` v1 par le lecteur `30230032f`, dont le code VFX est identique à celui de la base `62ac124b3` ; round-trips v2 et retour en v1. Les deux builds et les deux démos à 600 images mesurées passent. **Vérification indépendante à faire.**
 
 ## Phase 3 — Contact et sous-émission (après T2.1)
 

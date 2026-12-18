@@ -103,6 +103,8 @@ public sealed class ParticleEmitterRuntime
 
     public Matrix WorldMatrix { get; set; } = Matrix.Identity;
 
+    internal Quaternion? WorldEmissionRotation { get; set; }
+
     public bool HasBounds { get; private set; }
 
     public BoundingBox LocalBounds { get; private set; }
@@ -718,7 +720,7 @@ public sealed class ParticleEmitterRuntime
     private void InitializeParticle(int particleIndex)
     {
         ref Particle particle = ref Particles[particleIndex];
-        _modules.Initialize(WorldMatrix, ref _random, ref particle);
+        _modules.Initialize(WorldMatrix, WorldEmissionRotation, ref _random, ref particle);
         if (_stepsPerSecond > 0)
         {
             particle.LifeSteps = StepsForLifetime(particle.Lifetime, _stepsPerSecond);

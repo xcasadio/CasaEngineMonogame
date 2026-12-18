@@ -222,6 +222,16 @@ public static class VisualEffectValidator
             }
         }
 
+        if (anchor.RequiresBonePose && !anchor.HasSingleBone)
+        {
+            result.AddError(path, "inherit_bone_rotation and offset_in_bone_space need a single target with a named bone.");
+        }
+
+        if (anchor.GroundHeight is { } height && !float.IsFinite(height))
+        {
+            result.AddError($"{path}.ground_height", "must be a finite number.");
+        }
+
         if (anchor.Target != null)
         {
             ValidateEntityReference(anchor.Target, $"{path}.target", result);

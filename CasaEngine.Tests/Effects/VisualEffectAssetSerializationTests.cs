@@ -5,6 +5,9 @@ using CasaEngine.Framework.Assets.Loaders;
 using CasaEngine.Framework.Configuration;
 using CasaEngine.Framework.Effects;
 using CasaEngine.Framework.Effects.Serialization;
+using CasaEngine.Framework.Particles;
+using CasaEngine.Framework.Particles.Authoring;
+using CasaEngine.Framework.Particles.Serialization;
 using CasaEngine.Framework.Rendering.Models;
 using Microsoft.Xna.Framework;
 using Newtonsoft.Json;
@@ -297,6 +300,76 @@ public sealed class VisualEffectAssetSerializationTests
         var node = new JObject { ["id"] = Guid.NewGuid().ToString(), ["name"] = "future", ["version"] = VisualEffectAsset.CurrentVersion + 1 };
 
         Assert.Throws<InvalidOperationException>(() => new VisualEffectAsset().Load(node));
+    }
+
+    [Theory]
+    [InlineData("inherit_bone_rotation", "true")]
+    [InlineData("offset_in_bone_space", "true")]
+    [InlineData("ground_height", "0.0")]
+    public void Save_WritesVersionTwoOnlyWhenAnAnchorUsesANewOption(string key, string value)
+    {
+        VisualEffectAsset asset = LoadOneElement($$"""
+            { "type": "mesh", "model": "{{ModelId}}", "anchor": { "target": "$actor", "bone": "Hand" } }
+            """);
+        Assert.Equal(1, (int)Save(asset)["version"]!);
+        JObject versionTwo = Save(asset);
+        versionTwo["version"] = 2;
+        versionTwo["schema_version"] = 2;
+        versionTwo["elements"]![0]!["anchor"]![key] = JToken.Parse(value);
+        asset.Load(versionTwo);
+        Assert.True(asset.Validate().IsValid);
+
+        var anchor = Assert.IsType<VisualEffectMeshElement>(asset.Elements[0]).Anchor!;
+        Assert.Equal(key == "inherit_bone_rotation", anchor.InheritBoneRotation);
+        Assert.Equal(key == "offset_in_bone_space", anchor.OffsetInBoneSpace);
+        Assert.Equal(key == "ground_height" ? 0f : (float?)null, anchor.GroundHeight);
+        JObject saved = Save(asset);
+        Assert.Equal(2, (int)saved["version"]!);
+        Assert.Equal(2, (int)saved["schema_version"]!);
+        Assert.True(JToken.DeepEquals(versionTwo["elements"], saved["elements"]));
+
+        anchor.InheritBoneRotation = false;
+        anchor.OffsetInBoneSpace = false;
+        anchor.GroundHeight = null;
+        JObject legacy = Save(asset);
+        Assert.Equal(1, (int)legacy["version"]!);
+        Assert.Equal(1, (int)legacy["schema_version"]!);
+        Assert.Null(legacy["elements"]![0]!["anchor"]![key]);
+    }
+
+    [Fact]
+    public void VersionThreeParticlesDoNotRaiseTheVersionOfALegacyEffectAnchor()
+    {
+        var particleAsset = new ParticleEffectAsset();
+        var emitter = new ParticleEmitterDefinition();
+        emitter.Initial.MeshYawDegrees = new DiscreteFloatRange(0, 90, 4);
+        particleAsset.Emitters.Add(emitter);
+        var particleJson = new JObject();
+        ParticleEffectAssetJsonSerializer.Save(particleAsset, particleJson);
+        Assert.Equal(3, (int)particleJson["version"]!);
+
+        var asset = new VisualEffectAsset();
+        asset.Elements.Add(new VisualEffectParticlesElement
+        {
+            ParticleAssetId = particleAsset.Id,
+            Anchor = new EffectAnchorData { Position = Vector3.Zero },
+        });
+        var vfx = Save(asset);
+        Assert.Equal(1, (int)vfx["version"]!);
+        Assert.Equal(1, (int)vfx["schema_version"]!);
+        Assert.Equal(particleAsset.Id, Guid.Parse((string)vfx["elements"]![0]!["particle"]!));
+    }
+
+    [Fact]
+    public void Load_ReportsOptionsWithALegacyVersionOrWithoutAValidSource()
+    {
+        var asset = LoadOneElement($$"""
+            { "type": "mesh", "model": "{{ModelId}}",
+              "anchor": { "position": { "x": 0, "y": 0, "z": 0 }, "inherit_bone_rotation": true, "ground_height": 1e100 } }
+            """);
+        AssertError(asset.Validate(), "elements[0].anchor", "require visual effect version 2");
+        AssertError(asset.Validate(), "elements[0].anchor", "single target with a named bone");
+        AssertError(asset.Validate(), "elements[0].anchor.ground_height", "finite number");
     }
 
     [Fact]

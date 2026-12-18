@@ -1,6 +1,8 @@
 using System.Reflection;
 using System.Runtime.CompilerServices;
+using CasaEngine.Core.Logging;
 using CasaEngine.EditorServices;
+using CasaEngine.Framework.Animations;
 using CasaEngine.Framework.Application;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Cutscenes;
@@ -24,6 +26,7 @@ namespace CasaEngine.Tests.Effects;
 /// The visual effects (ADR-0324) played by a cutscene director on a clock the game advances, 4 steps per second so that a step is
 /// a quarter of a second: a track is read at the exact step, an element lives from its start inclusive to its end exclusive.
 /// </summary>
+[Collection(ProjectEnvironmentCollection.Name)]
 public sealed class VisualEffectRuntimeTests
 {
     private const int Rate = 4;
@@ -734,6 +737,190 @@ public sealed class VisualEffectRuntimeTests
     }
 
     [Fact]
+    public void AProjectedBoneAnchor_RotatesWorldBirthsWithoutScaleOrBoneVelocity_AndLeavesThemDetached()
+    {
+        var fixture = new Fixture();
+        var actor = fixture.AddActor("Actor", new Vector3(10, 20, 30));
+        actor.LocalScale = new Vector3(2, 3, 4);
+        var emitter = Emitter(rate: 4f);
+        emitter.Shape.ShapeType = ParticleShapeType.Point;
+        emitter.Shape.RotationDegrees = new Vector3(0, 0, -45);
+        emitter.Simulation.SimulationSpace = ParticleSimulationSpace.World;
+        emitter.Initial.Speed = FloatRange.Constant(MathF.Sqrt(2));
+        emitter.Initial.VelocityAdd = Vector3Range.Constant(new Vector3(1, 2, 3));
+        var element = fixture.Particles(emitter);
+        element.Anchor = new EffectAnchorData
+        {
+            Target = "Actor", Bone = "Hand", InheritBoneRotation = true, GroundHeight = 7,
+        };
+        var scale = new EffectTrack(EffectTrackKind.Vector3, EffectTrackInterpolation.Step);
+        scale.AddVectorKey(0, new Vector3(1, 4, 9));
+        element.Tracks.Add(new VisualEffectPropertyTrack(VisualEffectProperty.Scale, scale));
+        var pose = actor.CurrentModelPose.Skeleton.CreateLocalBindPose();
+        SetHandPose(actor, pose, new Vector3(1, 2, 3), Vector3.UnitZ);
+        var director = fixture.Director();
+        Assert.True(director.PlayEffect(Effect(2, element)) > 0, director.LastEffectFailure);
+        var component = Assert.IsType<ParticleSystemComponent>(Assert.Single(fixture.Elements()).RootComponent);
+        var runtime = component.RuntimeInstance!.Emitters[0];
+        Particle Born() => runtime.Particles[runtime.AliveParticleIndices.ToArray().Single(index => runtime.Particles[index].Age == 0f)];
+
+        var firstPosition = new Vector3(12, 7, 42);
+        var firstVelocity = new Vector3(-3, 2, 3);
+        int firstIndex = runtime.AliveParticleIndices[0];
+        AssertNear(firstPosition, Born().Position);
+        AssertNear(firstVelocity, Born().InitialVelocity);
+        AssertNear(firstVelocity.Length(), Born().InitialVelocity.Length());
+
+        SetHandPose(actor, pose, new Vector3(2, 3, 4), Vector3.UnitY);
+        director.Step();
+
+        var secondPosition = new Vector3(14, 7, 46);
+        var secondVelocity = new Vector3(3, 3, -2);
+        Assert.Equal(2, runtime.AliveCount);
+        AssertNear(secondPosition, Born().Position);
+        AssertNear(secondVelocity, Born().InitialVelocity);
+        AssertNear(firstVelocity.Length(), Born().InitialVelocity.Length());
+        AssertNear(firstPosition + firstVelocity * StepSeconds, runtime.Particles[firstIndex].Position);
+        AssertNear(firstVelocity, runtime.Particles[firstIndex].Velocity);
+    }
+
+    [Fact]
+    public void AProjectedBoneAnchor_MultipliesTurnsAndAddsInTheSelectedBasisBeforeProjection()
+    {
+        var fixture = new Fixture();
+        var actor = fixture.AddActor("Actor", new Vector3(10, 20, 30));
+        SetHandPose(actor, actor.CurrentModelPose.Skeleton.CreateLocalBindPose(), new Vector3(1, 2, 3), Vector3.UnitZ);
+        var worldAxes = Mesh(fixture, 0, null);
+        var boneAxes = Mesh(fixture, 0, null);
+        var effect = Effect(1, worldAxes, boneAxes);
+        foreach (var (name, value) in new[] { ("sx", 2f), ("sy", 3f), ("sz", 4f), ("turn", 90f), ("ax", 5f), ("ay", 7f), ("az", 11f) })
+        {
+            effect.Parameters.Add(new VisualEffectParameter(name, value));
+        }
+
+        foreach (var mesh in new[] { worldAxes, boneAxes })
+        {
+            mesh.Anchor = new EffectAnchorData
+            {
+                Target = "Actor", Bone = "Hand", Offset = new Vector3(1, 2, 3),
+                OffsetInBoneSpace = mesh == boneAxes, GroundHeight = 8, OffsetTurnParameter = "turn",
+            };
+            mesh.Anchor.OffsetScaleParameters.AddRange(["sx", "sy", "sz"]);
+            mesh.Anchor.OffsetAddParameters.AddRange(["ax", "ay", "az"]);
+        }
+
+        var director = fixture.Director();
+        Assert.True(director.PlayEffect(effect) > 0, director.LastEffectFailure);
+        var elements = fixture.Elements();
+
+        // (2,6,12) turns to (12,6,-2), then the addition gives (17,13,9).
+        // Joint +Y tilts to world -X: the bone-space result in world axes is (-13,17,9).
+        AssertNear(new Vector3(28, 8, 42), elements[0].RootComponent.LocalPosition);
+        AssertNear(new Vector3(-2, 8, 42), elements[1].RootComponent.LocalPosition);
+        Assert.Equal(Quaternion.Identity, elements[1].RootComponent.LocalOrientation);
+    }
+
+    [Fact]
+    public void AFollowedMesh_ComposesItsOwnRotationAndKeepsTheLastCompletePoseOnLoss()
+    {
+        var fixture = new Fixture();
+        var actor = fixture.AddActor("Actor", new Vector3(10, 20, 30));
+        var pose = actor.CurrentModelPose.Skeleton.CreateLocalBindPose();
+        SetHandPose(actor, pose, new Vector3(1, 2, 3), Vector3.UnitZ);
+        var followed = Mesh(fixture, 0, null);
+        var frozen = Mesh(fixture, StepSeconds, null);
+        foreach (var mesh in new[] { followed, frozen })
+        {
+            mesh.RotationDegrees = new Vector3(90, 0, 0);
+            mesh.Anchor = new EffectAnchorData
+            {
+                Target = "Actor", Bone = "Hand", InheritBoneRotation = true, Follow = mesh == followed, GroundHeight = 9,
+            };
+        }
+
+        var director = fixture.Director();
+        Assert.True(director.PlayEffect(Effect(2, followed, frozen)) > 0, director.LastEffectFailure);
+        var elements = fixture.Elements();
+        var live = elements[0].RootComponent;
+        var once = elements[1].RootComponent;
+        AssertNear(new Vector3(11, 9, 33), live.LocalPosition);
+        AssertNear(Vector3.UnitY, Vector3.Transform(Vector3.UnitX, live.LocalOrientation));
+        AssertNear(Vector3.UnitX, Vector3.Transform(Vector3.UnitZ, live.LocalOrientation));
+        Assert.False(elements[1].IsEnabled);
+
+        SetHandPose(actor, pose, new Vector3(2, 3, 4), Vector3.UnitY);
+        director.Step();
+        AssertNear(new Vector3(12, 9, 34), once.LocalPosition);
+        AssertNear(Vector3.UnitY, Vector3.Transform(-Vector3.UnitZ, once.LocalOrientation));
+
+        SetHandPose(actor, pose, new Vector3(3, 4, 5), Vector3.UnitX);
+        director.Step();
+        AssertNear(new Vector3(13, 9, 35), live.LocalPosition);
+        AssertNear(-Vector3.UnitY, Vector3.Transform(Vector3.UnitY, live.LocalOrientation));
+
+        var logger = new AnchorWarningLogger();
+        Logs.AddLogger(logger);
+        try
+        {
+            actor.Owner.RootComponent = new TransformComponent();
+            director.Step();
+            director.Step();
+        }
+        finally
+        {
+            Logs.Close();
+        }
+
+        AssertNear(new Vector3(13, 9, 35), live.LocalPosition);
+        AssertNear(-Vector3.UnitY, Vector3.Transform(Vector3.UnitY, live.LocalOrientation));
+        AssertNear(new Vector3(12, 9, 34), once.LocalPosition);
+        AssertNear(Vector3.UnitY, Vector3.Transform(-Vector3.UnitZ, once.LocalOrientation));
+        Assert.Contains("'Hand' of entity 'Actor'", Assert.Single(logger.Warnings));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AnUnreadableInitialPoseDoesNotEmitAtTheOrigin(bool follow)
+    {
+        var fixture = new Fixture();
+        var actor = fixture.AddActor("Actor");
+        actor.LocalScale = new Vector3(0, 1, 1);
+        var element = fixture.Particles(Emitter(rate: 4));
+        element.StartSeconds = StepSeconds;
+        element.Anchor = new EffectAnchorData { Target = "Actor", Bone = "Hand", InheritBoneRotation = true, Follow = follow };
+        var director = fixture.Director();
+        Assert.True(director.PlayEffect(Effect(2, element)) > 0, director.LastEffectFailure);
+        var spawned = Assert.Single(fixture.Elements());
+        var component = Assert.IsType<ParticleSystemComponent>(spawned.RootComponent);
+        var logger = new AnchorWarningLogger();
+        Logs.AddLogger(logger);
+        try
+        {
+            director.Step();
+            director.Step();
+            Assert.False(spawned.IsVisible);
+            Assert.Equal(0, component.RuntimeInstance!.AliveCount);
+
+            actor.LocalScale = Vector3.One;
+            actor.LocalPosition = Vector3.UnitX;
+            director.Step();
+            Assert.Equal(follow, spawned.IsVisible);
+            Assert.Equal(follow ? 1 : 0, component.RuntimeInstance.AliveCount);
+            if (follow)
+            {
+                AssertNear(Vector3.UnitX, spawned.RootComponent.LocalPosition);
+            }
+        }
+        finally
+        {
+            Logs.Close();
+        }
+
+        Assert.Contains("without a valid placement", Assert.Single(logger.Warnings));
+    }
+
+    [Fact]
     public void TheAnchorOfThePlay_IsTheOneOfTheElementsThatHaveNone()
     {
         var fixture = new Fixture();
@@ -1084,7 +1271,8 @@ public sealed class VisualEffectRuntimeTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public void AdvancingTheEffects_AllocatesNothing(bool childTarget)
+    [InlineData(true, true)]
+    public void AdvancingTheEffects_AllocatesNothing(bool childTarget, bool rigidBone = false)
     {
         var fixture = new Fixture();
         var body = new SkinnedMeshComponent { SkinnedMesh = PlaySoundAtEntityCutsceneActionTests.CreateSkinnedMesh() };
@@ -1099,9 +1287,17 @@ public sealed class VisualEffectRuntimeTests
         }
 
         VisualEffectMeshElement mesh = Mesh(fixture, 0.0, null, Number(EffectTrackInterpolation.Linear, (0.0, 0f), (100.0, 1f)));
-        mesh.Anchor = new EffectAnchorData { Target = "Hero", ChildPath = childPath };
+        mesh.Anchor = new EffectAnchorData
+        {
+            Target = "Hero", ChildPath = childPath, Bone = rigidBone ? "Hand" : null,
+            InheritBoneRotation = rigidBone, OffsetInBoneSpace = rigidBone, GroundHeight = rigidBone ? 3f : null,
+        };
         mesh.Tracks.Add(new VisualEffectPropertyTrack(VisualEffectProperty.Scale, Number(EffectTrackInterpolation.Linear, (0.0, 1f), (100.0, 2f))));
         VisualEffectParticlesElement particles = fixture.Particles(Emitter(rate: 4f));
+        if (rigidBone)
+        {
+            particles.Anchor = mesh.Anchor;
+        }
         var bound = new VisualEffectBoundMeshesElement { Target = "Hero", ChildPath = childPath };
         bound.Tracks.Add(new VisualEffectPropertyTrack(VisualEffectProperty.TintAmount, Number(EffectTrackInterpolation.Linear, (0.0, 0f), (100.0, 1f))));
         CutsceneDirector director = fixture.Director();
@@ -1142,6 +1338,36 @@ public sealed class VisualEffectRuntimeTests
         var track = new EffectTrack(EffectTrackKind.Color, EffectTrackInterpolation.Step);
         track.AddKey(0.0, value);
         return track;
+    }
+
+    private static void SetHandPose(SkinnedMeshComponent actor, SkeletonPoseLocal pose, Vector3 position, Vector3 axis)
+    {
+        pose.SetTransform(1, new BoneTransform(position, Quaternion.CreateFromAxisAngle(axis, MathHelper.PiOver2), new Vector3(4, 2, 3)));
+        actor.CurrentModelPose.UpdateFromLocalPose(pose);
+    }
+
+    private static void AssertNear(Vector3 expected, Vector3 actual)
+        => Assert.True(Vector3.Distance(expected, actual) <= 1e-4f, $"Expected {expected}, got {actual}.");
+
+    private static void AssertNear(float expected, float actual)
+        => Assert.InRange(actual, expected - 1e-4f, expected + 1e-4f);
+
+    private sealed class AnchorWarningLogger : ILogger
+    {
+        public List<string> Warnings { get; } = new();
+
+        public void Close() { }
+        public void WriteTrace(string msg) { }
+        public void WriteDebug(string msg) { }
+        public void WriteInfo(string msg) { }
+        public void WriteWarning(string msg)
+        {
+            if (msg.StartsWith("Visual effect 'spark'", StringComparison.Ordinal))
+            {
+                Warnings.Add(msg);
+            }
+        }
+        public void WriteError(string msg) { }
     }
 
     private static VisualEffectAsset Effect(double duration, params VisualEffectElement[] elements)
