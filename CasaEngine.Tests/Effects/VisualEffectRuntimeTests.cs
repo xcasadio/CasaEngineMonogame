@@ -2,8 +2,10 @@ using System.Reflection;
 using System.Runtime.CompilerServices;
 using CasaEngine.Core.Logging;
 using CasaEngine.EditorServices;
+using CasaEngine.Engine.Physics;
 using CasaEngine.Framework.Animations;
 using CasaEngine.Framework.Application;
+using CasaEngine.Framework.Application.Components.Physics;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Cutscenes;
 using CasaEngine.Framework.Effects;
@@ -818,6 +820,33 @@ public sealed class VisualEffectRuntimeTests
         AssertNear(new Vector3(28, 8, 42), elements[0].RootComponent.LocalPosition);
         AssertNear(new Vector3(-2, 8, 42), elements[1].RootComponent.LocalPosition);
         Assert.Equal(Quaternion.Identity, elements[1].RootComponent.LocalOrientation);
+    }
+
+    [Fact]
+    public void InAZUpWorld_BoneOffsetsStillTurnAboutLocalY_AndGroundProjectionStillSetsWorldY()
+    {
+        var fixture = new Fixture();
+        using var physics = new PhysicsWorld(useExternalViewManagement: false, spacePolicy: new Identity3dZUpSimulationSpacePolicy());
+        typeof(World).GetProperty(nameof(World.PhysicsWorld))!.SetValue(fixture.World, physics);
+        fixture.AddActor("Actor", new Vector3(2, 3, 4));
+        var boneAxes = Mesh(fixture, 0, null);
+        var worldAxes = Mesh(fixture, 0, null);
+        foreach (var mesh in new[] { boneAxes, worldAxes })
+        {
+            mesh.Anchor = new EffectAnchorData
+            {
+                Target = "Actor", Bone = "Hand", Offset = Vector3.UnitX, OffsetTurnParameter = "turn",
+                OffsetInBoneSpace = mesh == boneAxes, GroundHeight = 7,
+            };
+        }
+
+        var effect = Effect(1, boneAxes, worldAxes);
+        effect.Parameters.Add(new VisualEffectParameter("turn", 90f));
+        var director = fixture.Director();
+        Assert.True(director.PlayEffect(effect) > 0, director.LastEffectFailure);
+        var elements = fixture.Elements();
+        AssertNear(new Vector3(2, 7, 3), elements[0].RootComponent.LocalPosition);
+        AssertNear(new Vector3(2, 7, 4), elements[1].RootComponent.LocalPosition);
     }
 
     [Fact]

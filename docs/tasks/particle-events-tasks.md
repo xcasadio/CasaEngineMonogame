@@ -109,7 +109,7 @@ Une traînée horizontale à lacet variable est un élément `particles` référ
 
 ## Phase 2 — Pose d'émission et prises au sol (après T1.2)
 
-### 🧪 T2.1 — Ancre de pose et projection au sol pour les éléments VFX
+### ✅ T2.1 — Ancre de pose et projection au sol pour les éléments VFX
 
 - Rôles : Advanced Executor Copilot `gpt-6.2-sol` (High) ; vérificateur Claude Opus 5.5 (Medium).
 - Objectif : placer un maillage `.vfx` ou l'émetteur d'un élément `particles` à la position et, sur option, dans l'orientation du joint ; projeter indépendamment la position de chaque prise.
@@ -120,7 +120,8 @@ Une traînée horizontale à lacet variable est un élément `particles` référ
   3. O1 : conserver `.vfx` v1 à l'écriture tant qu'aucune option d'ancre nouvelle n'est active ; écrire v2 dès qu'au moins un élément en utilise une. Un élément `particles` qui référence un `.particle` v3 sans nouveau réglage d'ancre ne change pas à lui seul la version du `.vfx`.
 - Validation : deux os animés ou un os à deux instants donnent deux positions projetées distinctes à hauteur non nulle. Avec le même `VelocityAdd` local et deux poses d'os distinctes, vérifier deux vitesses monde tournées attendues, de norme inchangée malgré l'échelle de la hiérarchie, sans vitesse de l'os ; vérifier le détachement après la naissance. Tester l'ordre des trois paramètres avec une rotation de joint qui incline son haut, dans les deux repères, puis la projection finale. Vérifier première prise et perte en suivi, suivi d'un maillage `.vfx`, `follow: false`/`true`, substitutions signalées et témoins caméra/son intacts. Sauvegarder un témoin en v1 et le relire avec le lecteur de base ; vérifier les en-têtes v2 et la relecture pour chaque option non neutre isolée, puis le retour en v1 sans ces options.
 - Commit : `feat(effects): inherit bone poses and project anchor samples`
-- Validation d'exécution : 3 312 tests ciblés, dont les deux prises à hauteur 7 et les vitesses monde détachées, le suivi et la perte de pose, l'aperçu et 0 octet alloué à chaud sur un joint enfant suivi. Relecture réelle du témoin `.vfx` v1 par le lecteur `30230032f`, dont le code VFX est identique à celui de la base `62ac124b3` ; round-trips v2 et retour en v1. Les deux builds et les deux démos à 600 images mesurées passent. **Vérification indépendante à faire.**
+- Validation d'exécution : 3 312 tests ciblés, dont les deux prises à hauteur 7 et les vitesses monde détachées, le suivi et la perte de pose, l'aperçu et 0 octet alloué à chaud sur un joint enfant suivi. Relecture réelle du témoin `.vfx` v1 par le lecteur `30230032f`, dont le code VFX est identique à celui de la base `62ac124b3` ; round-trips v2 et retour en v1. Les deux builds et les deux démos à 600 images mesurées passent.
+- V2.1 : **CONFIRMED** indépendamment sur `bbb0d77c0`. Le témoin supplémentaire en monde Z-up vérifie que le tour local garde l'axe +Y du joint et que la projection écrit Y monde. Il échoue sous V12 (`(2,7,4)` au lieu de `(2,7,3)`), puis les 58 tests de runtime VFX passent après restauration.
 
 ## Phase 3 — Contact et sous-émission (après T2.1)
 
