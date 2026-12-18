@@ -16,6 +16,7 @@ namespace CasaEngine.Framework.Application.Components;
 public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushableRenderer
 {
     private readonly List<SkinnedMeshInfo> _meshInfos = new();
+    private readonly Stack<SkinnedMeshInfo> _freeMeshInfos = new();
     private readonly List<SkinnedMeshInfo> _retainedShadowCasters = new();
     private readonly List<TransparentMesh> _transparentMeshes = new();
     private readonly RenderSubmissionOrder _submissionOrder;
@@ -169,26 +170,30 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
         ArgumentNullException.ThrowIfNull(mesh);
         ArgumentNullException.ThrowIfNull(poseProvider);
 
-        _meshInfos.Add(new SkinnedMeshInfo
+        if (!_freeMeshInfos.TryPop(out var info))
         {
-            SkinnedMesh = mesh,
-            PoseProvider = poseProvider,
-            SkinningModeSelection = skinningModeSelection,
-            World = world,
-            CastShadows = castShadows,
-            ReceiveShadows = receiveShadows,
-            Material = material,
-            PbrMaterial = pbrMaterial,
-            TintColor = tintColor,
-            TintAmount = tintAmount,
-            BlendModeOverride = blendModeOverride,
-            Opacity = opacity,
-            BaseTintColor = baseTintColor,
-            BaseTintAmount = baseTintAmount,
-            BlendLayering = blendLayering,
-            UseNearestFadedSurface = useNearestFadedSurface && opacity > 0f,
-            SubmissionOrder = _submissionOrder.Next(),
-        });
+            info = new SkinnedMeshInfo();
+        }
+
+        info.SkinnedMesh = mesh;
+        info.PoseProvider = poseProvider;
+        info.SkinningModeSelection = skinningModeSelection;
+        info.World = world;
+        info.CastShadows = castShadows;
+        info.ReceiveShadows = receiveShadows;
+        info.Material = material;
+        info.PbrMaterial = pbrMaterial;
+        info.TintColor = tintColor;
+        info.TintAmount = tintAmount;
+        info.BlendModeOverride = blendModeOverride;
+        info.Opacity = opacity;
+        info.BaseTintColor = baseTintColor;
+        info.BaseTintAmount = baseTintAmount;
+        info.BlendLayering = blendLayering;
+        info.UseNearestFadedSurface = useNearestFadedSurface && opacity > 0f;
+        info.NearestLayerDepthWritten = false;
+        info.SubmissionOrder = _submissionOrder.Next();
+        _meshInfos.Add(info);
     }
 
     protected override void LoadContent()
@@ -335,6 +340,7 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
         RasterizerState savedRasterizer = graphicsDevice.RasterizerState;
         SamplerState savedSampler0 = graphicsDevice.SamplerStates[0];
         SamplerState savedSampler1 = graphicsDevice.SamplerStates[1];
+        bool retained = false;
         try
         {
             foreach (var meshInfo in _meshInfos)
@@ -368,6 +374,8 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
             else if (_transparentMeshes.Count > 0 || transparentQueue.RetainSkinnedShadowCasters)
             {
                 int sourceOrder = transparentQueue.RegisterSkinnedSource(this);
+                transparentQueue.RetainSkinnedSubmissions(this, _meshInfos);
+                retained = true;
                 if (transparentQueue.RetainSkinnedShadowCasters)
                 {
                     _retainedShadowCasters.AddRange(_meshInfos);
@@ -395,8 +403,24 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
             _shader.SetParameter(ShaderParameterNames.SkinnedPremultiplyOutput, 0.0f);
             ResetTint();
             _transparentMeshes.Clear();
+            if (!retained)
+            {
+                foreach (var meshInfo in _meshInfos)
+                {
+                    RecycleSubmission(meshInfo);
+                }
+            }
             _meshInfos.Clear();
         }
+    }
+
+    internal void RecycleSubmission(SkinnedMeshInfo info)
+    {
+        info.SkinnedMesh = null;
+        info.PoseProvider = null;
+        info.Material = null;
+        info.PbrMaterial = null;
+        _freeMeshInfos.Push(info);
     }
 
     internal void ResetTransparentState()

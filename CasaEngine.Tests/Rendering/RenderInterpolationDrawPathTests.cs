@@ -3,12 +3,14 @@ using System.Runtime.CompilerServices;
 using CasaEngine.Core.Math.Geometry;
 using CasaEngine.Engine.Physics;
 using CasaEngine.Framework.Application;
+using CasaEngine.Framework.Application.Components;
 using CasaEngine.Framework.Application.Components.Physics;
 using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.Scene.Cameras;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Framework.Scene.Interpolation;
+using CasaEngine.Tests.Animation;
 using CasaEngine.Tests.Scene;
 using CasaEngine.Tests.Video;
 using Microsoft.Xna.Framework;
@@ -51,6 +53,154 @@ public sealed class RenderInterpolationDrawPathTests
         clock.Commit();
         clock.Advance(Step / 2d);
         return clock;
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void SkinnedChild_SubmitsComposedDrawnJointXZ_WithoutChangingItsTransformReaders(bool entityChild)
+    {
+        var source = CreatePlacementSource();
+        source.LocalPosition = new Vector3(10f, 0f, 0f);
+        source.LocalScale = new Vector3(2f, 3f, 4f);
+        var child = SkinnedMeshRenderPoseTests.CreateRotatingJointActor();
+        child.LocalPosition = new Vector3(0f, 0.25f, 2f);
+        child.LocalOrientation = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, 0.4f);
+        child.LocalScale = new Vector3(1.5f, 2f, 0.5f);
+        if (entityChild)
+        {
+            source.Owner.AddChild(child.Owner);
+        }
+        else
+        {
+            child = child.Clone();
+            source.AddChildComponent(child);
+        }
+
+        using var renderer = CreateSubmissionRenderer();
+        SetSubmissionRenderer(source, renderer);
+        SetSubmissionRenderer(child, renderer);
+
+        var clock = StartPlacementSource(source);
+        clock.Advance(Step);
+        source.LocalPosition = new Vector3(14f, 0f, 0f);
+        source.LocalOrientation = Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathHelper.PiOver2);
+        source.SeekAnimation(1f);
+        clock.Commit();
+
+        var ordinaryOutside = child.WorldMatrixWithScale;
+        var boundsOutside = child.GetBoundingBox();
+        Vector3 position = child.LocalPosition;
+        float diagonal = MathF.Sqrt(2f);
+        Vector3[] jointXZ = [new(2f, 0.25f, 0f), new(diagonal, 0.25f, diagonal), new(0f, 0.25f, 2f)];
+        for (int i = 0; i < jointXZ.Length; i++)
+        {
+            var alpha = i / 2f;
+            var expectedParent = Matrix.CreateScale(source.LocalScale) * Matrix.CreateRotationY(alpha * MathHelper.PiOver2);
+            expectedParent.Translation = new Vector3(10f + 4f * alpha, 0f, 0f);
+            var expectedLocal = Matrix.CreateScale(child.LocalScale) * Matrix.CreateFromQuaternion(child.LocalOrientation);
+            expectedLocal.Translation = jointXZ[i];
+            var expected = expectedLocal * expectedParent;
+            if (i == 1)
+            {
+                AssertClose(new Vector3(18f, 0.75f, 2f), expected.Translation);
+            }
+
+            Drawn(clock, () =>
+            {
+                child.ClearDrawnJointXZ();
+                var ordinaryInside = child.WorldMatrixWithScale;
+                var boundsInside = child.GetBoundingBox();
+                Assert.Equal(ordinaryInside, SubmitAndRead(child, renderer));
+
+                child.BindDrawnJointXZ(source, 1);
+                AssertClose(expectedParent, source.WorldMatrixWithScale);
+                AssertClose(expected, SubmitAndRead(child, renderer));
+                _ = SkinnedMeshRenderPoseTests.GetRenderPose(source).SkinningPalette;
+                SubmitAndRead(source, renderer);
+                AssertClose(expected, SubmitAndRead(child, renderer));
+                Assert.Equal(position, child.LocalPosition);
+                Assert.Equal(ordinaryInside, child.WorldMatrixWithScale);
+                Assert.Equal(boundsInside, child.GetBoundingBox());
+            });
+
+            Assert.Equal(ordinaryOutside, SubmitAndRead(child, renderer));
+            Assert.Equal(boundsOutside, child.GetBoundingBox());
+            clock.Advance(Step / 2d);
+        }
+    }
+
+    [Fact]
+    public void SkinnedChild_FallsBackWithoutAValidParentJointAndEnabledScope()
+    {
+        var source = CreatePlacementSource();
+        var nonRoot = CreatePlacementSource().Clone();
+        nonRoot.LocalPosition = new Vector3(7f, 0f, 0f);
+        source.AddChildComponent(nonRoot);
+        var child = CreatePlacementSource();
+        source.Owner.AddChild(child.Owner);
+        child.LocalPosition = new Vector3(0f, 0.25f, 2f);
+        using var renderer = CreateSubmissionRenderer();
+        SetSubmissionRenderer(child, renderer);
+        var clock = StartPlacementSource(source);
+
+        Assert.Throws<ArgumentException>(() => child.BindDrawnJointXZ(nonRoot, 1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => child.BindDrawnJointXZ(source, 2));
+        Drawn(clock, CheckOrdinary);
+        child.BindDrawnJointXZ(source, 1);
+        Drawn(clock, () => AssertClose(new Vector3(2f, 0.25f, 0f), SubmitAndRead(child, renderer).Translation));
+        CheckOrdinary();
+        clock.IsEnabled = false;
+        Drawn(clock, CheckOrdinary);
+        clock.IsEnabled = true;
+
+        source.SkinnedMesh = null;
+        Drawn(clock, CheckOrdinary);
+        source.SkinnedMesh = CreatePlacementSource().SkinnedMesh;
+        Drawn(clock, CheckOrdinary);
+        child.BindDrawnJointXZ(source, 1);
+        Drawn(clock, () => AssertClose(new Vector3(2f, 0.25f, 0f), SubmitAndRead(child, renderer).Translation));
+
+        source.Owner.RemoveChild(child.Owner);
+        Drawn(clock, CheckOrdinary);
+
+        void CheckOrdinary() => Assert.Equal(child.WorldMatrixWithScale, SubmitAndRead(child, renderer));
+    }
+
+    internal static SkinnedMeshComponent CreatePlacementSource() =>
+        SkinnedMeshRenderPoseTests.CreateRotatingJointActor(new Vector3(2f, 3f, 0f), Vector3.UnitY, -MathHelper.PiOver2);
+
+    internal static RenderInterpolationClock StartPlacementSource(SkinnedMeshComponent source)
+    {
+        var clock = new RenderInterpolationClock(Step, captureSkinnedPosesSynchronously: true);
+        source.PlayAnimation(0, false);
+        source.AttachRenderInterpolation(clock);
+        clock.Commit();
+        return clock;
+    }
+
+    internal static void SetSubmissionRenderer(SkinnedMeshComponent mesh, SkinnedMeshRendererComponent renderer)
+        => typeof(SkinnedMeshComponent).GetField("_skinnedMeshRendererComponent", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .SetValue(mesh, renderer);
+
+    private static SkinnedMeshRendererComponent CreateSubmissionRenderer()
+    {
+        var game = (CasaEngineGame)RuntimeHelpers.GetUninitializedObject(typeof(CasaEngineGame));
+        typeof(Game).GetField("_components", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(game, new GameComponentCollection());
+        typeof(Game).GetField("_services", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(game, new GameServiceContainer());
+        return new SkinnedMeshRendererComponent(game);
+    }
+
+    private static Matrix SubmitAndRead(SkinnedMeshComponent mesh, SkinnedMeshRendererComponent renderer)
+    {
+        var queue = (List<SkinnedMeshRendererComponent.SkinnedMeshInfo>)typeof(SkinnedMeshRendererComponent)
+            .GetField("_meshInfos", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(renderer)!;
+        mesh.Draw(0f);
+        var info = Assert.Single(queue);
+        var world = info.World;
+        queue.Clear();
+        renderer.RecycleSubmission(info);
+        return world;
     }
 
     [Fact]

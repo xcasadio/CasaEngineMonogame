@@ -28,6 +28,9 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
     private int _anchorRevision;
     private float _anchorStateTime;
     private Interpolation.RenderInterpolationClock _renderPoseClock;
+    private SkinnedMeshComponent _drawnJointXZSource;
+    private SkeletonDefinition _drawnJointXZSkeleton;
+    private int _drawnJointXZIndex;
     private readonly List<TwoBoneIkConstraint> _twoBoneIkConstraints = new();
     private readonly List<LookAtConstraint> _lookAtConstraints = new();
     private readonly List<BoneRotationConstraint> _boneRotationConstraints = new();
@@ -198,6 +201,51 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
     public SkeletonDefinition SkeletonDefinition => _animationRuntime?.SkeletonDefinition ?? SkinnedMesh?.RiggedModel?.SkeletonDefinition;
 
     public SkeletonPoseModel CurrentModelPose => _animationRuntime?.ModelPose;
+
+    /// <summary>
+    /// Replaces this mesh's local X and Z only at submission, using a joint in its skinned spatial parent's
+    /// model space. The caller resolves the joint index on the current skeleton before binding.
+    /// </summary>
+    public void BindDrawnJointXZ(SkinnedMeshComponent source, int jointIndex)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        if (!IsDrawnJointSpatialParent(source))
+        {
+            throw new ArgumentException("The joint source must be the mesh's direct, unambiguous spatial parent.", nameof(source));
+        }
+
+        var skeleton = source.SkeletonDefinition;
+        if (skeleton == null || (uint)jointIndex >= (uint)skeleton.Count)
+        {
+            throw new ArgumentOutOfRangeException(nameof(jointIndex), jointIndex, "The joint must exist on the source skeleton.");
+        }
+
+        _drawnJointXZSource = source;
+        _drawnJointXZSkeleton = skeleton;
+        _drawnJointXZIndex = jointIndex;
+    }
+
+    /// <summary>Restores ordinary mesh placement at submission.</summary>
+    public void ClearDrawnJointXZ()
+    {
+        _drawnJointXZSource = null;
+        _drawnJointXZSkeleton = null;
+        _drawnJointXZIndex = 0;
+    }
+
+    private bool IsDrawnJointSpatialParent(SkinnedMeshComponent source)
+    {
+        var owner = Owner;
+        if (owner == null || source == this)
+        {
+            return false;
+        }
+
+        var parentRoot = owner.Parent?.RootComponent;
+        return Parent != null
+            ? parentRoot == null && Parent == source && source.Owner == owner
+            : owner.RootComponent == this && parentRoot == source && source.Owner == owner.Parent;
+    }
 
     internal bool CanReadDrawnJoint(int jointIndex)
     {
@@ -447,6 +495,7 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
     /// </summary>
     public override void Detach()
     {
+        ClearDrawnJointXZ();
         ReleaseSkinnedMeshHandle();
         ReleaseAnimationRuntime();
         base.Detach();
@@ -557,7 +606,7 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
         poseProvider ??= GetPoseProvider(SkinnedMesh.RiggedModel);
         _skinnedMeshRendererComponent.AddMesh(
             SkinnedMesh.RiggedModel,
-            WorldMatrixWithScale,
+            GetSubmissionWorldMatrix(),
             poseProvider,
             SkinningModeSelection,
             CastShadows,
@@ -572,6 +621,23 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
             _baseTintAmount,
             BlendLayering,
             BlendOverride.UseNearestFadedSurface);
+    }
+
+    private Matrix GetSubmissionWorldMatrix()
+    {
+        var source = _drawnJointXZSource;
+        if (source == null || !IsDrawnJointSpatialParent(source)
+            || source.Owner.RootComponent?.RenderInterpolationClock is not { IsEnabled: true, IsRenderScopeOpen: true }
+            || !ReferenceEquals(_drawnJointXZSkeleton, source.SkeletonDefinition)
+            || !source.TryGetDrawnJoint(_drawnJointXZIndex, out var joint))
+        {
+            return WorldMatrixWithScale;
+        }
+
+        var local = GetLocalMatrixWithScale();
+        local.M41 = joint.M41;
+        local.M43 = joint.M43;
+        return ComposeWorldMatrixWithScale(local);
     }
 
     /// <summary>

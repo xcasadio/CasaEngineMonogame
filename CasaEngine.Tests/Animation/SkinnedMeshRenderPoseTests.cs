@@ -811,10 +811,12 @@ public sealed class SkinnedMeshRenderPoseTests
         return mesh;
     }
 
-    internal static SkinnedMeshComponent CreateRotatingJointActor()
+    internal static SkinnedMeshComponent CreateRotatingJointActor() =>
+        CreateRotatingJointActor(new Vector3(2f, 0f, 0f), Vector3.UnitZ, MathHelper.PiOver2);
+
+    internal static SkinnedMeshComponent CreateRotatingJointActor(Vector3 bindTranslation, Vector3 axis, float angle)
     {
         var rigged = CreateRiggedModel();
-        var bindTranslation = new Vector3(2f, 0f, 0f);
         var child = new RiggedModel.RiggedModelNode
         {
             Name = "Child",
@@ -834,7 +836,7 @@ public sealed class SkinnedMeshRenderPoseTests
         ]);
         var rotation = new QuaternionAnimationTrack([
             new AnimationKeyframe<Quaternion>(0f, Quaternion.Identity),
-            new AnimationKeyframe<Quaternion>(1f, Quaternion.CreateFromAxisAngle(Vector3.UnitZ, MathHelper.PiOver2)),
+            new AnimationKeyframe<Quaternion>(1f, Quaternion.CreateFromAxisAngle(axis, angle)),
         ]);
         var events = new AnimationEventTrack([new AnimationEventKeyframe(0.25f, "Turn")]);
         rigged.OverrideRuntimeAnimationAssets(skeleton,

@@ -48,6 +48,181 @@ public class SkinnedMeshBlendOverrideGpuTests
     };
 
     [GpuFact]
+    public void ADrawnJointChild_BlendsAtItsSubmittedPositionThroughTheSharedQueue()
+    {
+        GpuDeviceHost.Instance.Invoke(() =>
+        {
+            var game = GpuDeviceHost.Instance.Game;
+            var device = GpuDeviceHost.Instance.GraphicsDevice;
+            using var guard = new GraphicsStateGuard(device);
+            using var target = new RenderTarget2D(device, Size, Size, false, SurfaceFormat.Color, DepthFormat.Depth24Stencil8, 0, RenderTargetUsage.PreserveContents);
+            var renderer = new SkinnedMeshRendererComponent(game);
+            try
+            {
+                renderer.Initialize();
+                renderer.MountShaders(new AssetContentManager());
+                var source = RenderInterpolationDrawPathTests.CreatePlacementSource();
+                source.LocalPosition = new Vector3(0f, -0.25f, -SkinnedGpuScene.Distance);
+                var child = RenderInterpolationDrawPathTests.CreatePlacementSource();
+                child.SkinnedMesh.RiggedModel.Meshes = [SkinnedGpuScene.Quad(device, 0.6f, VertexAlpha)];
+                using var asset = child.SkinnedMesh;
+                child.LocalPosition = new Vector3(0f, 0.25f, 2f);
+                child.Opacity = 0.5f;
+                child.BlendModeOverride = RiggedMaterialBlendMode.Subtractive;
+                source.Owner.AddChild(child.Owner);
+                RenderInterpolationDrawPathTests.SetSubmissionRenderer(child, renderer);
+                var clock = RenderInterpolationDrawPathTests.StartPlacementSource(source);
+                clock.Advance(0.25);
+                source.SeekAnimation(1f);
+                clock.Commit();
+                clock.Advance(0.125);
+
+                var frame = SkinnedGpuScene.Frame() with { Lighting = new LightingContext { AmbientColor = Vector3.One } };
+                int oldX = Size / 2;
+                int drawnX = (int)new Viewport(frame.ViewportRect).Project(
+                    new Vector3(MathF.Sqrt(2f), 0f, MathF.Sqrt(2f) - SkinnedGpuScene.Distance),
+                    frame.Projection, frame.View, Matrix.Identity).X;
+                int y = Size / 2;
+
+                SkinnedGpuScene.Begin(device, target);
+                DrawChild();
+                Submit(renderer, device, frame, viewQueue: true);
+                AssertBlended(RiggedMaterialBlendMode.Subtractive, VertexAlpha * child.Opacity,
+                    SkinnedGpuScene.ReadPixel(device, target, oldX, y), "ordinary position");
+                Assert.Equal(BackgroundBytes, SkinnedGpuScene.ReadPixel(device, target, drawnX, y));
+
+                child.BindDrawnJointXZ(source, 1);
+                SkinnedGpuScene.Begin(device, target);
+                var queue = new ViewTransparentQueue();
+                var stats = new RenderStats();
+                DrawChild();
+                renderer.FlushForView(in frame, stats, queue);
+
+                // Submit again before the first queue is drawn: it still owns the original placement and material settings.
+                child.ClearDrawnJointXZ();
+                child.Opacity = 1f;
+                DrawChild();
+                queue.Draw(device, in frame, stats);
+                Color attached = SkinnedGpuScene.ReadPixel(device, target, drawnX, y);
+                AssertBlended(RiggedMaterialBlendMode.Subtractive, VertexAlpha * 0.5f, attached, "drawn joint position");
+                Assert.Equal(BackgroundBytes, SkinnedGpuScene.ReadPixel(device, target, oldX, y));
+
+                SkinnedGpuScene.Begin(device, target);
+                Submit(renderer, device, frame, viewQueue: true);
+                AssertBlended(RiggedMaterialBlendMode.Subtractive, VertexAlpha,
+                    SkinnedGpuScene.ReadPixel(device, target, oldX, y), "second submission");
+
+                child.LocalPosition = new Vector3(MathF.Sqrt(2f), 0.25f, MathF.Sqrt(2f));
+                child.Opacity = 0.5f;
+                SkinnedGpuScene.Begin(device, target);
+                DrawChild();
+                Submit(renderer, device, frame, viewQueue: true);
+                Assert.Equal(SkinnedGpuScene.ReadPixel(device, target, drawnX, y), attached);
+
+                void DrawChild()
+                {
+                    clock.OpenRenderScope();
+                    try
+                    {
+                        child.Draw(0f);
+                    }
+                    finally
+                    {
+                        clock.CloseRenderScope();
+                    }
+                }
+            }
+            finally
+            {
+                game.Components.Remove(renderer);
+                renderer.Dispose();
+            }
+        });
+    }
+
+    [GpuFact]
+    public void SkinnedSubmissions_AllocateNothingAfterWarmup_OnBothDrawPaths()
+    {
+        GpuDeviceHost.Instance.Invoke(() =>
+        {
+            const int batchSize = 128;
+            const int batches = 8;
+            var game = GpuDeviceHost.Instance.Game;
+            var renderer = new SkinnedMeshRendererComponent(game);
+            try
+            {
+                renderer.Initialize();
+                renderer.MountShaders(new AssetContentManager());
+                var source = RenderInterpolationDrawPathTests.CreatePlacementSource();
+                var child = RenderInterpolationDrawPathTests.CreatePlacementSource();
+                child.LocalPosition = new Vector3(0f, 0.25f, 2f);
+                source.Owner.AddChild(child.Owner);
+                RenderInterpolationDrawPathTests.SetSubmissionRenderer(child, renderer);
+                var clock = RenderInterpolationDrawPathTests.StartPlacementSource(source);
+                var frame = SkinnedGpuScene.Frame();
+                var stats = new RenderStats();
+                var queue = new ViewTransparentQueue();
+                foreach (bool bound in new[] { false, true })
+                {
+                    if (bound)
+                    {
+                        child.BindDrawnJointXZ(source, 1);
+                    }
+
+                    for (int batch = 0; batch < 2; batch++)
+                    {
+                        PoseBatch(batch);
+                        DrawBatch();
+                        DrainBatch();
+                    }
+
+                    long bytes = 0;
+                    for (int batch = 0; batch < batches; batch++)
+                    {
+                        PoseBatch(batch);
+                        long before = AllocationWindow.Start();
+                        DrawBatch();
+                        bytes += GC.GetAllocatedBytesForCurrentThread() - before;
+                        DrainBatch();
+                    }
+                    Assert.True(bytes == 0, $"{(bound ? "Bound" : "Ordinary")} draws allocated {bytes} bytes in {batchSize * batches} submissions.");
+                }
+
+                void PoseBatch(int batch)
+                {
+                    source.SeekAnimation(batch % 2);
+                    source.LocalPosition = new Vector3(batch, 0f, 0f);
+                    child.LocalPosition = new Vector3(batch, 0.25f, 2f);
+                    clock.Commit();
+                }
+
+                void DrawBatch()
+                {
+                    for (int i = 0; i < batchSize; i++)
+                    {
+                        clock.OpenRenderScope();
+                        child.Draw(0f);
+                        clock.CloseRenderScope();
+                        clock.Advance(clock.NominalStepSeconds / batchSize);
+                    }
+                }
+
+                void DrainBatch()
+                {
+                    queue.RetainSkinnedShadowCasters = true;
+                    renderer.FlushForView(in frame, stats, queue);
+                    queue.Clear();
+                }
+            }
+            finally
+            {
+                game.Components.Remove(renderer);
+                renderer.Dispose();
+            }
+        });
+    }
+
+    [GpuFact]
     public void AComponentMode_BlendsOpaqueMaskedAndLegacyPrimitives_ByTheRuleOfEachMode()
     {
         GpuDeviceHost.Instance.Invoke(() =>

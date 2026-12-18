@@ -31,26 +31,25 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
     public SceneComponent Parent { get; set; }
     public List<SceneComponent> Children { get; } = new();
 
-    public Matrix WorldMatrixWithScale
+    public Matrix WorldMatrixWithScale => ComposeWorldMatrixWithScale(GetLocalMatrixWithScale());
+
+    internal Matrix GetLocalMatrixWithScale() => TryGetPresentedLocalMatrix(out var presented)
+        ? Matrix.CreateScale(LocalScale) * presented
+        : LocalTransform.LocalMatrixWithScale;
+
+    internal Matrix ComposeWorldMatrixWithScale(Matrix local)
     {
-        get
+        if (Parent != null)
         {
-            var result = TryGetPresentedLocalMatrix(out var presented)
-                ? Matrix.CreateScale(LocalScale) * presented
-                : LocalTransform.LocalMatrixWithScale;
-
-            if (Parent != null)
-            {
-                result *= Parent.WorldMatrixWithScale;
-            }
-
-            if (Owner?.Parent?.RootComponent != null)
-            {
-                result *= Owner.Parent.RootComponent.WorldMatrixWithScale;
-            }
-
-            return result;
+            local *= Parent.WorldMatrixWithScale;
         }
+
+        if (Owner?.Parent?.RootComponent != null)
+        {
+            local *= Owner.Parent.RootComponent.WorldMatrixWithScale;
+        }
+
+        return local;
     }
 
     public Matrix WorldMatrixNoParentScale
