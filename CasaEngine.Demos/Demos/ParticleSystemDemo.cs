@@ -51,7 +51,6 @@ public sealed class ParticleSystemDemo : Demo
     {
         "Three emitters, three blend setups: additive fire and sparks, alpha smoke.",
         "The billboards always face the camera: orbit around the fire to see it.",
-        "The sparks bounce on a world-space ground plane and disappear at the second contact.",
         "The dust trail: puffs leave on a horizontal arc behind the moving emitter, rise, slow down sideways only, and stay square.",
     };
 
@@ -133,7 +132,7 @@ public sealed class ParticleSystemDemo : Demo
             AmbientColor = new Vector3(0.2f, 0.22f, 0.25f),
             SpecularColor = Vector3.Zero,
         };
-        meshComponent.LocalPosition = new Vector3(0.0f, -0.04f, 0.0f);
+        meshComponent.LocalPosition = new Vector3(0.0f, -0.08f, 0.0f);
         game.GameManager.CurrentWorld.AddEntity(entity);
     }
 
@@ -282,27 +281,21 @@ public sealed class ParticleSystemDemo : Demo
         emitter.Shape.ShapeType = ParticleShapeType.Cone;
         emitter.Shape.AngleDegrees = 38.0f;
         emitter.Shape.EmitFromShell = true;
-        emitter.Initial.Lifetime = new FloatRange(0.85f, 1.2f);
-        emitter.Initial.Speed = new FloatRange(1.0f, 2.4f);
+        emitter.Initial.Lifetime = new FloatRange(0.25f, 0.65f);
+        emitter.Initial.Speed = new FloatRange(2.0f, 4.5f);
         emitter.Initial.Rotation = new FloatRange(-MathHelper.Pi, MathHelper.Pi);
         emitter.Initial.AngularVelocity = new FloatRange(-2.0f, 2.0f);
         emitter.Initial.Size = new Vector2Range(new Vector2(0.04f), new Vector2(0.09f));
         emitter.Initial.StartColor = ColorGradient.Fire();
-        // Queue 3100 is the highest of the three effects, so the sparks are drawn last.
+        // Gravity points down here (negative Y), reduced by GravityScale, so the sparks are pulled down gently. Queue 3100
+        // is the highest of the three effects, so the sparks are drawn last.
         emitter.Simulation.SimulationSpace = ParticleSimulationSpace.World;
         emitter.Simulation.Gravity = new Vector3(0.0f, -9.8f, 0.0f);
-        emitter.Simulation.GravityScale = 1f;
+        emitter.Simulation.GravityScale = 0.18f;
         emitter.Simulation.Drag = 0.08f;
         emitter.Simulation.SizeOverLifetime = FloatCurve.FadeOut();
         emitter.Simulation.AlphaOverLifetime = FloatCurve.FadeOut();
         emitter.Simulation.VelocityOverLifetime = FloatCurve.Constant(0.7f);
-        emitter.Collision = new ParticleGroundCollisionModule
-        {
-            GroundHeight = 0f,
-            Restitution = 0.55f,
-            TangentialRetention = 0.65f,
-            ContactLimit = 2,
-        };
         emitter.Renderer.TextureAssetId = SoftParticleTextureAssetId;
         emitter.Renderer.BlendMode = ParticleBlendMode.Additive;
         emitter.Renderer.SortMode = ParticleSortMode.Distance;

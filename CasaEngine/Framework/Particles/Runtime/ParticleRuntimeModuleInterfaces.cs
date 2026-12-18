@@ -190,7 +190,7 @@ internal sealed class FixedParticleEmitterRuntimeModules : IParticleEmitterIniti
         {
             particle.Position += particle.Velocity * velocityScale * elapsedSeconds;
         }
-        else if (!MoveAgainstGround(ref particle, collision, elapsedSeconds, velocityScale, ref random, out contact))
+        else if (!MoveAgainstGround(ref particle, collision, elapsedSeconds, velocityScale, acceleration.Y, ref random, out contact))
         {
             return false;
         }
@@ -226,7 +226,7 @@ internal sealed class FixedParticleEmitterRuntimeModules : IParticleEmitterIniti
     }
 
     private static bool MoveAgainstGround(ref Particle particle, ParticleGroundCollisionModule collision, float elapsedSeconds,
-        float velocityScale, ref ParticleRandom random, out ParticleGroundContact contact)
+        float velocityScale, float verticalAcceleration, ref ParticleRandom random, out ParticleGroundContact contact)
     {
         contact = default;
         float height = collision.GroundHeight;
@@ -268,9 +268,14 @@ internal sealed class FixedParticleEmitterRuntimeModules : IParticleEmitterIniti
             velocity.X = velocity.X * collision.TangentialRetention + (collision.JitterX?.Sample(ref random) ?? 0f);
             velocity.Y = MathF.Max(0f, -collision.Restitution * velocity.Y + (collision.JitterY?.Sample(ref random) ?? 0f));
             velocity.Z = velocity.Z * collision.TangentialRetention + (collision.JitterZ?.Sample(ref random) ?? 0f);
+            bool settles = velocity.Y <= MathF.Abs(verticalAcceleration) * elapsedSeconds;
+            if (settles)
+            {
+                velocity.Y = 0f;
+            }
             particle.Velocity = velocity;
             end = point + velocity * velocityScale * (elapsedSeconds * (1f - fraction));
-            particle.Grounded = end.Y <= height;
+            particle.Grounded = settles || end.Y <= height;
         }
         else if (particle.Velocity.Y == 0f)
         {
