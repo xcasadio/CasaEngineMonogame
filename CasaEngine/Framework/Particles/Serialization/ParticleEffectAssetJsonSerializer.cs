@@ -1,12 +1,16 @@
+using System.Globalization;
 using CasaEngine.Core.Serialization;
 using CasaEngine.Framework.Particles.Authoring;
 using Microsoft.Xna.Framework;
+using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 
 namespace CasaEngine.Framework.Particles.Serialization;
 
 public static class ParticleEffectAssetJsonSerializer
 {
+    private const int DiscreteSamplingVersion = 3;
+
     public static void Save(ParticleEffectAsset asset, JObject node)
     {
         ArgumentNullException.ThrowIfNull(asset);
@@ -15,8 +19,10 @@ public static class ParticleEffectAssetJsonSerializer
         node["id"] = asset.Id.ToString();
         node["name"] = asset.Name;
         node["type"] = nameof(ParticleEffectAsset);
-        node["version"] = asset.Version;
-        node["schema_version"] = ParticleEffectAsset.CurrentVersion;
+        int version = asset.Emitters.Exists(static emitter => emitter.Initial.MeshYawDegrees != null || emitter.Initial.HasVelocityAddGrid)
+            ? DiscreteSamplingVersion
+            : ParticleEffectAsset.LegacyWriteVersion;
+        WriteVersion(node, version);
 
         // Additive keys (ADR-0324): written only when they differ from their default, so an effect that does not use them
         // is written exactly as before.
@@ -41,13 +47,13 @@ public static class ParticleEffectAssetJsonSerializer
         ArgumentNullException.ThrowIfNull(asset);
         ArgumentNullException.ThrowIfNull(node);
 
-        int version = node["version"]?.GetInt32() ?? ParticleEffectAsset.CurrentVersion;
+        int version = node["version"]?.GetInt32() ?? ParticleEffectAsset.LegacyWriteVersion;
         if (!CanMigrate(version))
         {
             throw new InvalidOperationException($"Particle effect asset version {version} is newer than supported version {ParticleEffectAsset.CurrentVersion}.");
         }
 
-        MigrateToCurrent(node);
+        WriteVersion(node, Math.Max(version, ParticleEffectAsset.LegacyWriteVersion));
 
         asset.Version = ParticleEffectAsset.CurrentVersion;
         asset.Seed = node["seed"]?.GetUInt32() ?? ParticleEffectAsset.DefaultSeed;
@@ -65,7 +71,7 @@ public static class ParticleEffectAssetJsonSerializer
                 continue;
             }
 
-            asset.Emitters.Add(LoadEmitter(emitterNode));
+            asset.Emitters.Add(LoadEmitter(emitterNode, version, emitterIndex));
         }
     }
 
@@ -75,8 +81,13 @@ public static class ParticleEffectAssetJsonSerializer
     public static void MigrateToCurrent(JObject node)
     {
         ArgumentNullException.ThrowIfNull(node);
-        node["version"] = ParticleEffectAsset.CurrentVersion;
-        node["schema_version"] = ParticleEffectAsset.CurrentVersion;
+        WriteVersion(node, ParticleEffectAsset.CurrentVersion);
+    }
+
+    private static void WriteVersion(JObject node, int version)
+    {
+        node["version"] = version;
+        node["schema_version"] = version;
     }
 
     private static void SaveEmitter(ParticleEmitterDefinition emitter, JObject node)
@@ -104,7 +115,7 @@ public static class ParticleEffectAssetJsonSerializer
         node["renderer"] = SaveRenderer(emitter.Renderer);
     }
 
-    private static ParticleEmitterDefinition LoadEmitter(JObject node)
+    private static ParticleEmitterDefinition LoadEmitter(JObject node, int version, int emitterIndex)
     {
         return new ParticleEmitterDefinition
         {
@@ -116,7 +127,7 @@ public static class ParticleEffectAssetJsonSerializer
             MaxParticles = node["max_particles"]?.GetInt32() ?? 1000,
             Emission = LoadEmission(node["emission"] as JObject),
             Shape = LoadShape(node["shape"] as JObject),
-            Initial = LoadInitial(node["initial"] as JObject),
+            Initial = LoadInitial(node["initial"] as JObject, version, emitterIndex),
             Flip = LoadFlip(node["flip"] as JObject),
             Simulation = LoadSimulation(node["simulation"] as JObject),
             Renderer = LoadRenderer(node["renderer"] as JObject),
@@ -251,10 +262,36 @@ public static class ParticleEffectAssetJsonSerializer
             node["uniform_size"] = true;
         }
 
+        if (initial.MeshYawDegrees is { } yaw)
+        {
+            node["mesh_yaw_degrees"] = SaveDiscreteRange(yaw);
+        }
+
+        if (initial.HasVelocityAddGrid)
+        {
+            var velocity = new JObject();
+            if (initial.VelocityAddXGrid is { } x)
+            {
+                velocity["x"] = SaveDiscreteRange(x);
+            }
+
+            if (initial.VelocityAddYGrid is { } y)
+            {
+                velocity["y"] = SaveDiscreteRange(y);
+            }
+
+            if (initial.VelocityAddZGrid is { } z)
+            {
+                velocity["z"] = SaveDiscreteRange(z);
+            }
+
+            node["velocity_add_grid"] = velocity;
+        }
+
         return node;
     }
 
-    private static ParticleInitialModule LoadInitial(JObject node)
+    private static ParticleInitialModule LoadInitial(JObject node, int version, int emitterIndex)
     {
         var initial = new ParticleInitialModule();
         if (node == null)
@@ -270,7 +307,87 @@ public static class ParticleEffectAssetJsonSerializer
         initial.StartColor = LoadColorGradient(node["start_color"] as JObject, initial.StartColor);
         initial.VelocityAdd = LoadVector3Range(node["velocity_add"] as JObject, initial.VelocityAdd);
         initial.UniformSize = node["uniform_size"]?.GetBoolean() ?? initial.UniformSize;
+
+        if (node["mesh_yaw_degrees"] is { } yaw)
+        {
+            initial.MeshYawDegrees = LoadDiscreteRange(yaw, $"emitters[{emitterIndex}].initial.mesh_yaw_degrees", version);
+        }
+
+        if (node["velocity_add_grid"] is { } velocity)
+        {
+            string path = $"emitters[{emitterIndex}].initial.velocity_add_grid";
+            if (velocity is not JObject axes || (axes["x"] == null && axes["y"] == null && axes["z"] == null))
+            {
+                throw new JsonSerializationException($"{path}: expected an object with at least one of x, y or z.");
+            }
+
+            if (axes["x"] is { } x)
+            {
+                initial.VelocityAddXGrid = LoadDiscreteRange(x, $"{path}.x", version);
+            }
+
+            if (axes["y"] is { } y)
+            {
+                initial.VelocityAddYGrid = LoadDiscreteRange(y, $"{path}.y", version);
+            }
+
+            if (axes["z"] is { } z)
+            {
+                initial.VelocityAddZGrid = LoadDiscreteRange(z, $"{path}.z", version);
+            }
+        }
+
         return initial;
+    }
+
+    private static JObject SaveDiscreteRange(DiscreteFloatRange grid)
+        => new()
+        {
+            ["origin"] = grid.Origin,
+            ["step"] = grid.Step,
+            ["count"] = grid.Count,
+        };
+
+    private static DiscreteFloatRange LoadDiscreteRange(JToken token, string path, int version)
+    {
+        if (version < DiscreteSamplingVersion)
+        {
+            throw new JsonSerializationException($"{path}: discrete sampling requires particle version {DiscreteSamplingVersion}.");
+        }
+
+        if (token is not JObject node)
+        {
+            throw new JsonSerializationException($"{path}: expected a discrete range object.");
+        }
+
+        float origin = ReadGridFloat(node["origin"], $"{path}.origin");
+        float step = ReadGridFloat(node["step"], $"{path}.step");
+        if (node["count"] is not { Type: JTokenType.Integer } countToken
+            || !int.TryParse(countToken.ToString(Formatting.None), NumberStyles.Integer, CultureInfo.InvariantCulture, out int count))
+        {
+            throw new JsonSerializationException($"{path}.count: expected a positive 32-bit integer.");
+        }
+
+        try
+        {
+            return new DiscreteFloatRange(origin, step, count);
+        }
+        catch (ArgumentOutOfRangeException error)
+        {
+            throw new JsonSerializationException($"{path}: {error.Message}", error);
+        }
+    }
+
+    private static float ReadGridFloat(JToken token, string path)
+    {
+        if (token is not { Type: JTokenType.Integer or JTokenType.Float }
+            || !float.TryParse(token.ToString(Formatting.None), NumberStyles.Float, CultureInfo.InvariantCulture, out float value)
+            || !float.IsFinite(value))
+        {
+            throw new JsonSerializationException($"{path}: expected a finite single-precision number.");
+        }
+
+        return value;
     }
 
     private static ParticleFlipModule LoadFlip(JObject node)

@@ -31,4 +31,7 @@ public struct Particle
 
     /// <summary>Whole steps the particle lives, at least 1 once a stepped playback has seen it; 0 until then.</summary>
     public int LifeSteps;
+
+    /// <summary>The local mesh yaw sampled at birth, in degrees. Does not affect billboard rotation.</summary>
+    public float MeshYawDegrees;
 }

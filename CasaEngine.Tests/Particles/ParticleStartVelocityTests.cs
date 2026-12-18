@@ -12,6 +12,85 @@ namespace CasaEngine.Tests.Particles;
 public class ParticleStartVelocityTests
 {
     [Fact]
+    public void DiscreteVelocityReplacesOnlyTheSelectedAxesAndTurnsWithoutScaleInWorldSpace()
+    {
+        ParticleEmitterDefinition definition = CreateDefinition(ParticleSimulationSpace.World, capacity: 1);
+        definition.Initial.VelocityAdd = Vector3Range.Constant(new Vector3(20f, 2f, 30f));
+        definition.Initial.VelocityAddXGrid = new DiscreteFloatRange(-0.5f, 0.25f, 1);
+        definition.Initial.VelocityAddZGrid = new DiscreteFloatRange(0.75f, 0.25f, 1);
+        Matrix rotation = Matrix.CreateRotationY(0.5f);
+        var emitter = new ParticleEmitterRuntime(definition)
+        {
+            WorldMatrix = Matrix.CreateScale(2f, 3f, 4f) * rotation,
+        };
+
+        Assert.Equal(1, emitter.Emit(1));
+        Vector3 expected = Vector3.TransformNormal(new Vector3(-0.5f, 2f, 0.75f), rotation);
+        AssertClose(expected, emitter.Particles[0].Velocity);
+        Assert.Equal(emitter.Particles[0].InitialVelocity, emitter.Particles[0].Velocity);
+    }
+
+    [Fact]
+    public void MeshYawIsSeededWithoutReplacingBillboardRotationAndResetsWhenTheSlotIsReused()
+    {
+        ParticleEmitterDefinition definition = CreateDefinition(ParticleSimulationSpace.Local, capacity: 2);
+        definition.Initial.Rotation = FloatRange.Constant(30f);
+        definition.Initial.MeshYawDegrees = new DiscreteFloatRange(-45f, 45f, 3);
+        definition.Initial.VelocityAddYGrid = new DiscreteFloatRange(0.25f, 0.25f, 3);
+        var playback = new ParticleEmitterRuntime(definition, 4071982377u);
+        var replay = new ParticleEmitterRuntime(definition, 4071982377u);
+
+        Assert.Equal(2, playback.Emit(2));
+        Assert.Equal(2, replay.Emit(2));
+        Assert.Equal(0.25f, playback.Particles[0].Velocity.Y);
+        Assert.Equal(45f, playback.Particles[0].MeshYawDegrees);
+        for (int slot = 0; slot < 2; slot++)
+        {
+            Particle particle = playback.Particles[slot];
+            Assert.Equal(replay.Particles[slot].Velocity, particle.Velocity);
+            Assert.Equal(replay.Particles[slot].MeshYawDegrees, particle.MeshYawDegrees);
+            Assert.Equal(MathHelper.ToRadians(30f), particle.Rotation);
+        }
+
+        definition.Initial.MeshYawDegrees = null;
+        definition.Initial.VelocityAddYGrid = null;
+        playback.Clear();
+        Assert.Equal(2, playback.Emit(2));
+        Assert.All(playback.Particles, particle =>
+        {
+            Assert.Equal(0f, particle.MeshYawDegrees);
+            Assert.Equal(Vector3.Zero, particle.Velocity);
+        });
+    }
+
+    [Fact]
+    public void SteppingAndRecyclingParticlesWithDiscreteOverridesAllocatesNothing()
+    {
+        ParticleEmitterDefinition definition = CreateDefinition(ParticleSimulationSpace.Local, capacity: 2);
+        definition.Initial.Lifetime = FloatRange.Constant(1f / 60f);
+        definition.Initial.MeshYawDegrees = new DiscreteFloatRange(-45f, 15f, 7);
+        definition.Initial.VelocityAddYGrid = new DiscreteFloatRange(0.25f, 0.25f, 3);
+        definition.Emission.RateOverTime = 60f;
+        var emitter = new ParticleEmitterRuntime(definition);
+        emitter.Play();
+        for (int step = 0; step < 60; step++)
+        {
+            emitter.Step(60);
+        }
+
+        int born = 0;
+        long before = AllocationWindow.Start();
+        for (int step = 0; step < 120; step++)
+        {
+            born += emitter.Step(60);
+        }
+
+        long bytes = GC.GetAllocatedBytesForCurrentThread() - before;
+        Assert.Equal(0L, bytes);
+        Assert.Equal(120, born);
+    }
+
+    [Fact]
     public void VelocityAdd_StaysInsideTheBoundsOfEachAxis()
     {
         ParticleEmitterDefinition definition = CreateDefinition(ParticleSimulationSpace.Local, capacity: 10000);

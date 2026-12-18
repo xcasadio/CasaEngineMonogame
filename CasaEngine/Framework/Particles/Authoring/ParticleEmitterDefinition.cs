@@ -237,6 +237,20 @@ public sealed class ParticleInitialModule
     /// </summary>
     public Vector3Range VelocityAdd { get; set; }
 
+    /// <summary>Optional local mesh yaw in degrees, sampled at birth independently of billboard rotation.</summary>
+    public DiscreteFloatRange MeshYawDegrees { get; set; }
+
+    /// <summary>When set, replaces the continuous velocity addition on the X axis, in world units per second.</summary>
+    public DiscreteFloatRange VelocityAddXGrid { get; set; }
+
+    /// <summary>When set, replaces the continuous velocity addition on the Y axis, in world units per second.</summary>
+    public DiscreteFloatRange VelocityAddYGrid { get; set; }
+
+    /// <summary>When set, replaces the continuous velocity addition on the Z axis, in world units per second.</summary>
+    public DiscreteFloatRange VelocityAddZGrid { get; set; }
+
+    internal bool HasVelocityAddGrid => VelocityAddXGrid != null || VelocityAddYGrid != null || VelocityAddZGrid != null;
+
     /// <summary>
     /// True draws the start size once, <c>t</c> in [0, 1[, and uses <c>lerp(min, max, t)</c> on both axes of <see cref="Size"/>, so
     /// a range whose two axes are proportional gives quads of one shape (a square range gives squares). False (default) draws

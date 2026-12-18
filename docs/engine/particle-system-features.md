@@ -1,7 +1,7 @@
 # CasaEngine — Particle system
 
 > **Status:** Partial
-> **Verified against:** `008bbaffc`, plus the demo and documentation task of the same plan
+> **Verified against:** `008bbaffc`, plus the demo and documentation task of the same plan and [discrete spawn sampling](../tasks/particle-events-tasks.md)
 > **Summary:** The CPU billboard particle system: `.particle` effect assets, fixed authoring modules, runtime pools, render packets, `ParticleSystemComponent`, the additions used by visual effects (seed, random flip, camera offset, exact step playback driven by an owner, shape arc and orientation, per-axis start velocity and damping, uniform start size), and the editor tools around them. Stackable modules, GPU simulation and the other roadmap items are in the design notes.
 > **Code:** `CasaEngine/Framework/Particles/`, `ParticleSystemComponent`, `ParticleRendererComponent`, `CasaEngine.Editor/Controls/ParticleAssetInspectorPanel.cs`
 
@@ -23,7 +23,7 @@ The asset never holds live particles: several components can share one asset (he
 
 ## Effect asset
 
-`ParticleEffectAsset` (`CasaEngine/Framework/Particles/Authoring/ParticleEffectAsset.cs`) derives from `ObjectBase` (`Id`, `Name`). It carries `Version` (`CurrentVersion = 2`), `Seed` (unsigned, `DefaultSeed` = 1, the seed of the random numbers of a playing instance; the runtime reads 0 as 1) and `Emitters` (`List<ParticleEmitterDefinition>`). `Validate()` returns an error list: version above zero, at least one emitter, no null emitter, and the per-module checks below. Files use the extension `.particle` (`Constants.FileNameExtensions.Particle`); `ParticleEffectAssetLoader` (registered in `AssetLoaderRegistry`) parses the JSON and calls `ParticleEffectAsset.Load`, returning `null` and logging on failure.
+`ParticleEffectAsset` (`CasaEngine/Framework/Particles/Authoring/ParticleEffectAsset.cs`) derives from `ObjectBase` (`Id`, `Name`). It carries `Version` (`CurrentVersion = 3`), `Seed` (unsigned, `DefaultSeed` = 1, the seed of the random numbers of a playing instance; the runtime reads 0 as 1) and `Emitters` (`List<ParticleEmitterDefinition>`). `Validate()` returns an error list: version above zero, at least one emitter, no null emitter, and the per-module checks below. Files use the extension `.particle` (`Constants.FileNameExtensions.Particle`); `ParticleEffectAssetLoader` (registered in `AssetLoaderRegistry`) parses the JSON and calls `ParticleEffectAsset.Load`, returning `null` and logging on failure.
 
 ### ParticleEmitterDefinition
 
@@ -106,7 +106,7 @@ Position and direction come from `ParticleShapeSampler.Sample`:
 | `Sphere` | uniform in the volume of `Radius`, or on the surface with `EmitFromShell` | outward |
 | `Cone` | origin | uniformly inside the cone of half-angle `AngleDegrees` around `+Y` (on the cone surface with `EmitFromShell`) |
 
-Then `RotationDegrees`, when not zero, turns the position and the direction (the origin of the emitter stays the pivot). Then `Lifetime`, `Speed`, `Size` (one number drawn for both axes with `UniformSize`) are sampled (lifetime floored at 0.0001 s), `Rotation` and `AngularVelocity` are authored in degrees and stored in radians, `StartColor` is evaluated at time 0, and the flipbook frame is chosen (random start frame when enabled), and last `VelocityAdd` is drawn and added to the velocity. The last place keeps the random sequence of every other value of an emitter that already played; a zero `VelocityAdd` draws nothing. With `SimulationSpace = World` the sampled position and direction are transformed by the emitter world matrix at spawn time.
+Then `RotationDegrees`, when not zero, turns the position and the direction (the origin of the emitter stays the pivot). Then `Lifetime`, `Speed`, `Size` (one number drawn for both axes with `UniformSize`) are sampled (lifetime floored at 0.0001 s), `Rotation` and `AngularVelocity` are authored in degrees and stored in radians, and `StartColor`, the flipbook frame and mirroring are initialized. `VelocityAdd` is then sampled in X/Y/Z order; an optional grid replaces the continuous range on its axis. In `World` space the sampled position and direction are transformed by the emitter world matrix at spawn time, and the velocity addition is rotated without scale. The optional mesh yaw is drawn last and stored in degrees, separately from billboard rotation. The quad renderer does not use it. Omitted grids preserve the legacy draw sequence; a singleton consumes no random number.
 
 ### Update
 
@@ -162,18 +162,20 @@ Owner-driven playback (ADR-0324): `OwnerDriven` (runtime value, not saved nor co
 
 ## Serialization
 
-`ParticleEffectAssetJsonSerializer` (`Save`, `Load`, `CanMigrate`, `MigrateToCurrent`) writes `id`, `name`, `type` (`ParticleEffectAsset`), `version` and `schema_version` (both `CurrentVersion`), `seed` (only when it differs from 1) and `emitters`. `Load` accepts versions from 1 to `CurrentVersion` (a newer version throws `InvalidOperationException`) and `MigrateToCurrent` only rewrites `version` and `schema_version`; every missing field falls back to the defaults above, so a file without the newer fields loads. Emitter keys: `name`, `enabled`, `duration`, `looping`, `start_delay`, `max_particles`, and the objects:
+`ParticleEffectAssetJsonSerializer` (`Save`, `Load`, `CanMigrate`, `MigrateToCurrent`) writes `id`, `name`, `type` (`ParticleEffectAsset`), `version` and `schema_version`, `seed` (only when it differs from 1) and `emitters`. Both headers are v2 for legacy-only content, including a resaved v1 asset, and v3 if any emitter has a configured grid. Removing the last grid permits saving as v2 again. `Load` accepts versions from 1 to `CurrentVersion` (a newer version throws `InvalidOperationException`); files without a version header are read as v2. `MigrateToCurrent` only rewrites the in-memory headers. Emitter keys: `name`, `enabled`, `duration`, `looping`, `start_delay`, `max_particles`, and the objects:
 
 | Object | Keys |
 |---|---|
 | `emission` | `rate_over_time`, `bursts` (`time`, `count_min`, `count_max`) |
 | `shape` | `shape_type`, `size` (`x`,`y`,`z`), `radius`, `angle_degrees`, `emit_from_shell`, `arc_degrees` (only when not 360), `rotation_degrees` (`x`,`y`,`z`, only when not zero), `direction_from_angle` (only when true) |
-| `initial` | `lifetime`, `speed`, `rotation`, `angular_velocity` (`min`,`max`), `size` (`min`,`max` as `x`,`y`), `start_color`, `velocity_add` (`min`,`max` as `x`,`y`,`z`, only when not zero), `uniform_size` (only when true) |
+| `initial` | `lifetime`, `speed`, `rotation`, `angular_velocity` (`min`,`max`), `size` (`min`,`max` as `x`,`y`), `start_color`, `velocity_add` (`min`,`max` as `x`,`y`,`z`, only when not zero), `uniform_size` (only when true), `mesh_yaw_degrees` (optional grid), `velocity_add_grid` (optional `x`, `y`, `z` grids in world units/s) |
 | `simulation` | `simulation_space`, `gravity`, `gravity_scale`, `drag`, `damping` (`x`,`y`,`z`, only when not zero), `size_over_lifetime`, `alpha_over_lifetime`, `velocity_over_lifetime` (`keys` of `time`,`value`), `color_over_lifetime` |
 | `renderer` | `render_mode`, `texture_asset_id`, `flipbook` (`columns`, `rows`, `frame_count`, `random_start_frame`, `frames_per_second`, `frame_over_lifetime`), `blend_mode`, `sort_mode`, `depth_test`, `depth_write`, `render_queue`, `layer`, `always_visible`, `camera_offset` (only when not 0) |
 | `flip` | `x_probability`, `y_probability` (the object is written only when one is above 0) |
 
 A gradient is `color_keys` (`time`, `color` as `r`,`g`,`b`,`a`) and `alpha_keys` (`time`, `alpha`). Enums are written by name. Textures are referenced by asset GUID (`texture_asset_id`), never by object. The keys `seed`, `flip` and `camera_offset` (ADR-0324) and the keys `arc_degrees`, `rotation_degrees`, `direction_from_angle`, `velocity_add`, `uniform_size` and `damping` (ADR-0329) are additive: a `.particle` that does not use them is read and written back with no new key and no changed value.
+
+A discrete range is an object such as `{ "origin": -0.5, "step": 0.25, "count": 5 }`: it samples `-0.5`, `-0.25`, `0`, `0.25` or `0.5` with equal probability. The origin and positive step must be finite, the count a positive 32-bit integer, and the resulting points finite and distinct in single precision. An omitted axis keeps its continuous range. A singleton still configures an override (even at zero), but draws nothing. These keys require a v3 header and are currently set in JSON or code.
 
 ## Editor
 

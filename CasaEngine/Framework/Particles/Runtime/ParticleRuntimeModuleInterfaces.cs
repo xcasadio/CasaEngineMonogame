@@ -75,12 +75,18 @@ internal sealed class FixedParticleEmitterRuntimeModules : IParticleEmitterIniti
             particle.FlipY = flip.YProbability > 0.0f && random.NextFloat01() < flip.YProbability;
         }
 
-        // Drawn after everything else and only for a range that is not zero, so an emitter without it keeps the random sequence it
-        // always had, and one that has it keeps the other values of its particles.
-        Vector3Range velocityAdd = _definition.Initial.VelocityAdd;
-        if (!velocityAdd.IsZero)
+        // Keep the legacy draw order and skip the zero range unless a grid explicitly overrides an axis.
+        ParticleInitialModule initial = _definition.Initial;
+        Vector3Range velocityAdd = initial.VelocityAdd;
+        bool useVelocityGrid = initial.HasVelocityAddGrid;
+        if (!velocityAdd.IsZero || useVelocityGrid)
         {
-            Vector3 added = velocityAdd.Sample(ref random);
+            Vector3 added = useVelocityGrid
+                ? new Vector3(
+                    initial.VelocityAddXGrid?.Sample(ref random) ?? random.NextFloat(velocityAdd.Min.X, velocityAdd.Max.X),
+                    initial.VelocityAddYGrid?.Sample(ref random) ?? random.NextFloat(velocityAdd.Min.Y, velocityAdd.Max.Y),
+                    initial.VelocityAddZGrid?.Sample(ref random) ?? random.NextFloat(velocityAdd.Min.Z, velocityAdd.Max.Z))
+                : velocityAdd.Sample(ref random);
             if (_definition.Simulation.SimulationSpace == ParticleSimulationSpace.World)
             {
                 added = RotateWithoutScale(added, worldMatrix);
@@ -89,6 +95,8 @@ internal sealed class FixedParticleEmitterRuntimeModules : IParticleEmitterIniti
             particle.InitialVelocity += added;
             particle.Velocity = particle.InitialVelocity;
         }
+
+        particle.MeshYawDegrees = initial.MeshYawDegrees?.Sample(ref random) ?? 0.0f;
     }
 
     /// <summary>
