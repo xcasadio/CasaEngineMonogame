@@ -250,6 +250,12 @@ Contraintes du mandat : réutiliser le contrôle Timeline et l'historique de l'�
 - Builds et tests : les deux solutions Debug compilent ; 3 139/3 139 tests ciblés passent. La suite complète a passé 13 096/13 096 avant le dernier ajustement du bouton Play. Après cet ajustement, 13 095/13 096 : seul le test audio `OpenAlCallbackDeviceLossTests` échoue, puis passe seul (1/1).
 - Commit : `feat(editor): edit particle emission in the shared timeline`
 
+### Suites des vérifications
+
+- V21 à V23 : un test vérifie l'identité de la clé décalée lors d'une insertion dans la timeline, un autre les mises à jour du stand-in à chaque pas en lecture et pendant le rejeu. Les mutations correspondantes font échouer ces tests.
+- Les comportements annexes du chargement `.particle`, du renommage, du seek et de la vue masquée sont décrits dans la documentation technique. La lecture au pas avance aussi le monde d'aperçu à chaque pas ; ce choix reste à confirmer par l'auteur à la recette S2.
+- Suite mineure à examiner : après Undo/Redo, le statut `.vfx` attend le prochain rafraîchissement de l'Inspector. Aucun changement de comportement dans cette suite.
+
 ---
 
 ## Phase 3 — S3 : graphe System Overview et piles
