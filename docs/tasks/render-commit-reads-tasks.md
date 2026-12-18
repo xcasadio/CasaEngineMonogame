@@ -156,7 +156,7 @@ Pour un morceau caméra piloté et suivi, conserver la lecture du joint dessiné
 - `CutsceneDrivenCameraDemo`, captures A/B : le pas 21 (α = 0,50) présente deux commits à 1,333 et 1,400 s après une seule avance de piste. FOV dessiné 31,69° avec l'option, 31,55° sans ; FOV logique 31,55° dans les deux cas. Au pas affiché 77 (α = 0,25), la logique a fini le suivi ; l'écart entre l'œil moins la clé et la tête dessinée est de 0,0000 m affiché avec l'option et 0,0277 m sans. Après la coupe déclenchée au pas 77, le premier dessin du plan de face (pas affiché 78, α = 0) donne le même œil `(10,50 ; 1,20 ; −3,00)` dans les deux variantes. Le disque cyan se décale du témoin orange avec la liaison ; sans elle leurs XZ de logique coïncident.
 - `CutsceneCameraShotDemo` lancé : au pas 32 le troisième plan suit la main droite, après la coupe initiale et le passage au second personnage. Les captures montrent des états fixes, pas la fluidité entre les images ; les tests des tâches précédentes restent la preuve numérique des intervalles et de la soumission.
 
-### ⏳ T3.2 — Vérifier l'isolation, les contre-épreuves et le coût
+### ✅ T3.2 — Vérifier l'isolation, les contre-épreuves et le coût
 
 - Objectif : rejouer indépendamment la validation sans corriger le code examiné.
 - Sources : commits T1.1 à T3.1, mesures, contre-épreuves et démos.
@@ -165,6 +165,11 @@ Pour un morceau caméra piloté et suivi, conserver la lecture du joint dessiné
   2. Contrôler que la piste ne prend pas de retard à date alignée et que les écarts et la fin restent bornés dans T1.1 ; vérifier en T1.2 la fin logique inchangée et l'absence de source sortante après la coupe, la perte ou l'arrêt. Vérifier que l'enfant ne devient pas un suiveur de logique et que le renderer garde ses paramètres et ses états GPU.
 - Validation : verdict motivé avec chiffres, résultats GPU exécutés et reste éventuel à l'œil. L'ADR reste `Proposed` tant que l'auteur n'a pas décidé.
 - Commit : `docs(rendering): record independent render commit read verification`
+- Verdict du 2026-12-18 : **CONFIRMED**, sur `03c166d92`, sans modification du code. Builds `CasaEngine.MonoGame.sln` et `CasaEngine.Editor.MonoGame.sln` : 0 erreur. Tests ciblés (caméra, interpolation, `SkinnedMesh`, `SceneDepthPrepassGpuTests`) : 447 réussis, 0 échec, 0 ignoré ; témoins GPU exécutés.
+- Contre-épreuves refaites, compilées puis restaurées : branche datée désactivée, X = 40 au lieu de 30 à α = 0 ; suivi terminal retiré, écart ≈ 0,154 au pas 7 à α = 0 ; matrice ordinaire soumise, −4 sur X dans les deux topologies et fond au pixel GPU ; commande allouée par soumission, 180 224 octets sur 1 024 soumissions. Le chemin non retenu du pool, non couvert par le test livré, a été vérifié par une variante temporaire : 0 octet, puis 180 224 octets sans son recyclage.
+- Rendu après O7 : 17 captures déterministes des démos `Skinned mesh demo` (figée, Blinn-Phong, PBR, sans ombres), `Skinned tint and blend` (états 0 à 5, deux modes de couche, teinte de base) et `Mesh blend modes` identiques au SHA-256 entre la base et la tête. `Rigid-part character` n'est pas déterministe à la base même ; à l'œil, rendu équivalent. `CutsceneDrivenCameraDemo` rejouée : mêmes valeurs qu'en T3.1 (31,69° contre 31,55° au pas 21 ; 0,0000 m contre 0,0277 m au pas 77).
+- Tests intermittents : en dix passages parallèles de la suite à la base `0e845296b`, `WalkMeshStep_WithSolidsAndPush_DoesNotAllocate` échoue 3 fois et le test OpenAL de capacité de l'anneau 5 fois ; ils ne viennent donc pas de ce chantier. `SolidInteractionTests.Query_DoesNotAllocate` n'a échoué ni à la base ni à la tête en 15 passages : origine non établie. Les autres échecs intermittents observés touchent la physique, l'audio et le réseau, des deux côtés.
+- Reste : recette à l'œil de l'auteur (continuité entre les images, aspect des modèles à squelette) et décision sur ADR-0343, qui reste `Proposed`. Remarques mineures consignées dans le rapport de vérification : formulation d'ADR-0343 antérieure à l'approbation d'O6, sous-fenêtres d'allocation sans `AllocationWindow.Start()`, chemin non retenu du pool sans test livré.
 
 ## Points ouverts
 
