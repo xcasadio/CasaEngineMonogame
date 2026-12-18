@@ -129,6 +129,38 @@ public sealed class VisualEffectPreviewPlaybackTests
     }
 
     [Fact]
+    public void SteppedPlayback_UpdatesTheStandInOncePerStepAcrossHostFramesAndReplay()
+    {
+        using var fixture = new Fixture();
+        var standIn = new Entity { RootComponent = new StaticModelComponent() };
+        standIn.PolicySourceMode = EntityPolicySourceMode.Explicit;
+        standIn.TickPolicy = TickPolicy.EveryFrame;
+        var observer = new UpdateObserver();
+        standIn.AddComponent(observer);
+        fixture.World.AddEntity(standIn);
+        using var playback = new VisualEffectPreviewPlayback(fixture.World) { StepsPerSecond = Rate, Target = standIn };
+        observer.Playback = playback;
+        Assert.True(playback.Start(fixture.Effect(4.0)));
+        observer.Updates.Clear();
+
+        playback.Update(0.125f);
+        Assert.Empty(observer.Updates);
+        playback.Update(0.625f);
+        Assert.Equal(new[] { (1, 0.25f), (2, 0.25f), (3, 0.25f) }, observer.Updates);
+
+        observer.Updates.Clear();
+        playback.Pause();
+        playback.StepOnce();
+        Assert.Equal(new[] { (4, 0.25f) }, observer.Updates);
+
+        observer.Updates.Clear();
+        playback.ReplayTo(1.75);
+        playback.Update(0f);
+        Assert.Equal(new[] { (5, 0.25f), (6, 0.25f), (7, 0.25f) }, observer.Updates);
+        Assert.Null(playback.ReplayTargetSeconds);
+    }
+
+    [Fact]
     public void TheEffectEndsAfterItsLastStep_AndALoopStartsItAgain()
     {
         using var fixture = new Fixture();
@@ -442,6 +474,16 @@ public sealed class VisualEffectPreviewPlaybackTests
         Assert.Empty(fixture.Elements());
         Assert.False(playback.HasEffect);
         playback.Dispose();
+    }
+
+    private sealed class UpdateObserver : EntityComponent
+    {
+        public VisualEffectPreviewPlayback Playback { get; set; }
+        public List<(int Step, float Seconds)> Updates { get; } = new();
+
+        public override void Update(float elapsedTime) => Updates.Add((Playback.StepIndex, elapsedTime));
+
+        public override EntityComponent Clone() => new UpdateObserver();
     }
 
     private sealed class Fixture : IDisposable

@@ -135,6 +135,31 @@ public sealed class VisualEffectAssetInspectorPanelTests : IDisposable
     }
 
     [Fact]
+    public void Effect_Timeline_Insertion_Preserves_The_Identity_Of_The_Following_Key()
+    {
+        var (document, _) = Open();
+        using var loaded = document;
+        Guid first = document.GetTimelineKeyId(0, VisualEffectProperty.Opacity, 0);
+        Guid following = document.GetTimelineKeyId(0, VisualEffectProperty.Opacity, 1);
+        EditorHistoryService.Current.SetActiveContext(Context);
+
+        Assert.True(document.AddTimelineKey(0, VisualEffectProperty.Opacity, 0.25));
+        Guid inserted = document.GetTimelineKeyId(0, VisualEffectProperty.Opacity, 1);
+        Assert.NotEqual(following, inserted);
+        Assert.Equal(inserted, document.Selection.SelectedId);
+        Assert.Equal(first, document.GetTimelineKeyId(0, VisualEffectProperty.Opacity, 0));
+        Assert.Equal(following, document.GetTimelineKeyId(0, VisualEffectProperty.Opacity, 2));
+        Assert.Equal(new[] { 0d, 0.25d, 0.5d },
+            document.Asset!.Elements[0].FindTrack(VisualEffectProperty.Opacity)!.Keys.Select(key => key.Time));
+
+        Assert.True(EditorHistoryService.Current.Undo());
+        Assert.Equal(following, document.GetTimelineKeyId(0, VisualEffectProperty.Opacity, 1));
+        Assert.True(EditorHistoryService.Current.Redo());
+        Assert.Equal(inserted, document.GetTimelineKeyId(0, VisualEffectProperty.Opacity, 1));
+        Assert.Equal(following, document.GetTimelineKeyId(0, VisualEffectProperty.Opacity, 2));
+    }
+
+    [Fact]
     public void Effect_Timeline_Projects_Absolute_Seconds_And_Shares_Selection_Across_Views_And_Tabs()
     {
         var (document, content) = Open(duplicate: true);
