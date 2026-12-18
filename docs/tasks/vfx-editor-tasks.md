@@ -211,7 +211,7 @@ Contraintes du mandat : réutiliser le contrôle Timeline et l'historique de l'�
 - Résultat : les deux solutions Debug compilent ; 55/55 tests ciblés passent. L'éditeur ouvert sur les fixtures S1 montre les secondes lignes sélectionnées (« Independent sparks » et « Cool trailing sparks ») et leurs groupes en haut de l'Inspector, sans écriture sur les assets. Les deux démos runtime se lancent et se ferment. Vérification indépendante T2.1 en attente ; recette auteur S2 distincte, prévue en T2.4.
 - Commit : `feat(editor): add hierarchy selection for effects and emitters`
 
-### ⏳ T2.2 — Pistes et édition des clés `.vfx`
+### 🧪 T2.2 — Pistes et édition des clés `.vfx`
 
 - Rôles : Advanced Executor Copilot `gpt-6.2-sol` (High) ; vérificateur Claude Opus 5.5 (Medium).
 - Objectif : éditer durées et clés `.vfx` dans le même contrôle Timeline que les cutscenes.
@@ -220,6 +220,7 @@ Contraintes du mandat : réutiliser le contrôle Timeline et l'historique de l'�
   1. Afficher les fenêtres de vie et les pistes de propriétés en secondes avec clés ponctuelles, en respectant les champs et limites de l'asset (début inclus, fin exclue). Sélectionner la clé ou la piste dans la timeline conduit à l'élément/groupe correspondant dans l'Inspector et la hiérarchie.
   2. Déplacer, ajouter ou supprimer une clé et éditer sa valeur typée via les opérations de document ; refuser les gestes invalides avec raison, sans retoucher implicitement les autres clés. Un drag validé produit une seule transaction ; annuler un drag n'en produit aucune. Jusqu'à T2.3, conserver la barre de transport du viewport, sans curseur de seek actif sur la timeline.
 - Validation : tests d'édition des clés et des bords, undo/redo exact, annulation de drag et sélection croisée ; smoke sur l'effet de T1.0.
+- Résultat : les deux solutions Debug compilent ; 301/301 tests ciblés passent. Dans `HandSparkPreview`, la clé `scale` est déplacée de 0,35 à 1 s puis restaurée par Undo ; un lâcher après 2 s est refusé avec le motif. Ajout, suppression et redimensionnement de la fenêtre de vie observés dans l'éditeur et capturés, sans écriture sur la fixture. La sélection révèle la valeur typée dans l'Inspector ; le transport reste dans le viewport. Les deux démos runtime se lancent et se ferment. Vérification indépendante T2.2 en attente ; recette auteur S2 distincte, prévue en T2.4.
 - Commit : `feat(editor): edit visual effect keys in the shared timeline`
 
 ### ⏳ T2.3 — Transport et seek `.vfx`

@@ -75,7 +75,7 @@ internal sealed class TimelineRuler : MGElement
 
         float timelineEndSeconds = _owner.GetTimelineEndSeconds();
         float playheadX = contentLeft + _owner.ViewTransform.TimeToViewportX(_owner.CurrentTimeSeconds);
-        if (playheadX >= contentLeft - TimelineControlMetrics.Epsilon && playheadX <= contentRight + TimelineControlMetrics.Epsilon)
+        if (_owner.PlayheadEnabled && playheadX >= contentLeft - TimelineControlMetrics.Epsilon && playheadX <= contentRight + TimelineControlMetrics.Epsilon)
         {
             DrawPlayhead(DA, origin, layoutBounds, playheadX);
         }
@@ -190,7 +190,7 @@ internal sealed class TimelineRuler : MGElement
 
     private void OnDragStart(object? sender, MGUI.Shared.Input.Mouse.BaseMouseDragStartEventArgs e)
     {
-        if (_owner.Model == null || !e.IsLMB || e.Condition != DragStartCondition.MouseMovedAfterPress)
+        if (!_owner.PlayheadEnabled || _owner.Model == null || !e.IsLMB || e.Condition != DragStartCondition.MouseMovedAfterPress)
         {
             return;
         }
@@ -263,7 +263,7 @@ internal sealed class TimelineRuler : MGElement
             return;
         }
 
-        if (_owner.Model == null)
+        if (!_owner.PlayheadEnabled || _owner.Model == null)
         {
             return;
         }

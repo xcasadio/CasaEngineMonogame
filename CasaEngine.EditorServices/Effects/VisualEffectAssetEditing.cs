@@ -267,10 +267,87 @@ public static class VisualEffectAssetEditing
         }
 
         Vector4 value = track.KeyCount == 0 ? GetDefaultValue(property) : track.Evaluate(candidate);
-        var keys = new List<EffectTrackKey>(track.Keys) { new(candidate, value) };
-        keys.Sort(static (left, right) => left.Time.CompareTo(right.Time));
-        Replace(element, property, Rebuild(track, track.Kind, track.Interpolation, keys));
+        AddKeyAt(element, property, track, candidate, value);
         time = candidate;
+        error = string.Empty;
+        return true;
+    }
+
+    internal static bool TryAddKeyAt(VisualEffectAsset asset, VisualEffectElement element, VisualEffectProperty property,
+        double time, out int keyIndex, out string error)
+    {
+        keyIndex = -1;
+        EffectTrack? track = element.FindTrack(property);
+        if (track == null)
+        {
+            error = $"The element has no {VisualEffectProperties.GetName(property)} track.";
+            return false;
+        }
+
+        if (!ValidateKeyTime(asset, time, out error))
+        {
+            return false;
+        }
+
+        if (HasKeyAt(track, time))
+        {
+            error = $"Another key is already at {time} seconds.";
+            return false;
+        }
+
+        EffectTrack sample = track;
+        if (track.Min.HasValue || track.Max.HasValue)
+        {
+            // Store a raw key, not a value already clamped before the play parameter is applied.
+            sample = Rebuild(track, track.Kind, track.Interpolation, track.Keys);
+            sample.Min = null;
+            sample.Max = null;
+        }
+
+        Vector4 value = sample.KeyCount == 0 ? GetDefaultValue(property) : sample.Evaluate(time);
+        keyIndex = AddKeyAt(element, property, track, time, value);
+        return true;
+    }
+
+    private static int AddKeyAt(VisualEffectElement element, VisualEffectProperty property, EffectTrack track, double time, Vector4 value)
+    {
+        int keyIndex = 0;
+        while (keyIndex < track.KeyCount && track.Keys[keyIndex].Time < time)
+        {
+            keyIndex++;
+        }
+
+        var keys = new List<EffectTrackKey>(track.Keys);
+        keys.Insert(keyIndex, new EffectTrackKey(time, value));
+        Replace(element, property, Rebuild(track, track.Kind, track.Interpolation, keys));
+        return keyIndex;
+    }
+
+    internal static bool TrySetKeyTimeInEffect(VisualEffectAsset asset, VisualEffectElement element, VisualEffectProperty property,
+        int keyIndex, double time, out int newIndex, out string error)
+    {
+        newIndex = keyIndex;
+        return ValidateKeyTime(asset, time, out error)
+            && TrySetKeyTime(element, property, keyIndex, time, out newIndex, out error);
+    }
+
+    internal static bool TrySetLifetime(VisualEffectAsset asset, VisualEffectElement element, double start, double? end, out string error)
+    {
+        double duration = asset.DurationSeconds;
+        if (!double.IsFinite(start) || start < 0 || !double.IsFinite(duration) || start >= duration)
+        {
+            error = $"The element must start at or after 0 and before the effect ends ({duration} s).";
+            return false;
+        }
+
+        if (end.HasValue && (!double.IsFinite(end.Value) || end.Value <= start || end.Value > duration))
+        {
+            error = $"The element must end after its start and no later than the effect ends ({duration} s).";
+            return false;
+        }
+
+        element.StartSeconds = start;
+        element.EndSeconds = end;
         error = string.Empty;
         return true;
     }
@@ -433,6 +510,19 @@ public static class VisualEffectAssetEditing
     }
 
     // ---- Private -------------------------------------------------------------------------------------------
+
+    private static bool ValidateKeyTime(VisualEffectAsset asset, double time, out string error)
+    {
+        double duration = asset.DurationSeconds;
+        if (!double.IsFinite(duration) || duration <= 0 || !double.IsFinite(time) || time < 0 || time > duration)
+        {
+            error = $"A key time must be between 0 and the effect duration ({duration} s), inclusive.";
+            return false;
+        }
+
+        error = string.Empty;
+        return true;
+    }
 
     private static bool HasKeyAt(EffectTrack track, double time)
     {

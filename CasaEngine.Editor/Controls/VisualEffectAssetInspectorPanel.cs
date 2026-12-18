@@ -97,6 +97,7 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
     private bool _isDirty;
     private bool _disposed;
     private bool _inspectorRebuildPending;
+    private bool _historyStatusRefreshPending;
     private double _previewRestartDelay;
     private int _stepsPerSecond = VisualEffectPreviewPlayback.DefaultStepsPerSecond;
     private bool _loop = true;
@@ -123,6 +124,7 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
     }
 
     internal EffectDocumentSelection Selection { get; }
+    internal event Action? TimelineDataChanged;
 
     public VisualEffectAsset? Asset => _asset;
 
@@ -405,6 +407,12 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
     /// <summary>Refreshes any pending changes to the Inspector's rows. For tests.</summary>
     internal void FlushPendingRefresh()
     {
+        if (_historyStatusRefreshPending)
+        {
+            _historyStatusRefreshPending = false;
+            SetStatus(IsModified ? "Effect changed (not saved)" : "Effect is as saved");
+        }
+
         if (_inspectorRebuildPending)
         {
             _inspectorRebuildPending = false;
@@ -433,8 +441,10 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
         _history.MarkSaved();
         _viewport?.InvalidateAssessment();
         _inspectorRebuildPending = false;
+        _historyStatusRefreshPending = false;
         RefreshInspectorRows();
         OpenPreview();
+        TimelineDataChanged?.Invoke();
     }
 
     public bool ReloadFromDisk()
@@ -519,6 +529,7 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
 
         if (outcome != DocumentChangeOutcome.Unchanged)
         {
+            _historyStatusRefreshPending = false;
             SetStatus($"{label} (not saved)");
         }
 
@@ -629,6 +640,35 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
             }),
             rebuildInspector: true);
 
+    internal bool AddTimelineKey(int elementIndex, VisualEffectProperty property, double time)
+    {
+        int keyIndex = -1;
+        bool added = TryEdit(
+            $"Add {VisualEffectProperties.GetName(property)} key",
+            () => WithElement(elementIndex, element =>
+            {
+                if (!VisualEffectAssetEditing.TryAddKeyAt(_asset!, element, property, time, out keyIndex, out string error))
+                {
+                    return error;
+                }
+
+                Selection.Insert(TrackPath(elementIndex, property) + "/key", element.FindTrack(property)!.KeyCount - 1, keyIndex);
+                return null;
+            }),
+            rebuildInspector: true);
+        if (added)
+        {
+            Selection.Select(GetTimelineKeyId(elementIndex, property, keyIndex));
+        }
+
+        return added;
+    }
+
+    internal bool ResizeTimelineLifetime(int elementIndex, double start, double? end)
+        => TryEdit("Element lifetime",
+            () => WithElement(elementIndex, element => VisualEffectAssetEditing.TrySetLifetime(_asset!, element, start, end, out string error) ? null : error),
+            rebuildInspector: true);
+
     internal bool RemoveKey(int elementIndex, VisualEffectProperty property, int keyIndex)
         => TryEdit(
             $"Remove {VisualEffectProperties.GetName(property)} key",
@@ -649,7 +689,7 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
             $"{VisualEffectProperties.GetName(property)} key time",
             () => WithElement(elementIndex, element =>
             {
-                if (!VisualEffectAssetEditing.TrySetKeyTime(element, property, keyIndex, time, out int newIndex, out string error))
+                if (!VisualEffectAssetEditing.TrySetKeyTimeInEffect(_asset!, element, property, keyIndex, time, out int newIndex, out string error))
                 {
                     return error;
                 }
@@ -678,6 +718,12 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
 
     private static string TrackPath(int elementIndex, VisualEffectProperty property)
         => $"{ElementPrefix}{elementIndex}/tracks/track_{VisualEffectProperties.GetName(property)}";
+
+    internal Guid GetTimelineTrackId(int elementIndex, VisualEffectProperty property)
+        => Selection.GetId(TrackPath(elementIndex, property));
+
+    internal Guid GetTimelineKeyId(int elementIndex, VisualEffectProperty property, int keyIndex)
+        => Selection.GetId(TrackPath(elementIndex, property) + "/key" + keyIndex);
 
     private void BuildSelectionProjection()
     {
@@ -720,6 +766,7 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
             _asset = VisualEffectAssetEditing.Restore(snapshot.Data, _asset);
             Selection.Restore(snapshot.Ids);
             BuildSelectionProjection();
+            _historyStatusRefreshPending = true;
         }
     }
 
@@ -736,8 +783,9 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
         if (rebuildInspector)
         {
             _inspectorRebuildPending = true;
-            SetStatus(IsModified ? "Effect changed (not saved)" : "Effect is as saved");
         }
+
+        TimelineDataChanged?.Invoke();
     }
 
     // ---- Preview -------------------------------------------------------------------------------------------

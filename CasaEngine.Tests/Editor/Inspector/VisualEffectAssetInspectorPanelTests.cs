@@ -1,12 +1,17 @@
 using CasaEngine.Editor.Controls;
+using CasaEngine.Editor.Controls.Timeline;
 using CasaEngine.Editor.History;
+using CasaEngine.EditorServices.Effects;
 using CasaEngine.EditorServices.History;
 using CasaEngine.Engine.Environment;
 using CasaEngine.Framework.Effects;
+using CasaEngine.Tests.ContentBrowser;
 using CasaEngine.Tests.UI;
 using MGUI.Core.UI;
 using MGUI.Core.UI.Inspector;
+using MGUI.Shared.Input.Mouse;
 using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Input;
 using Xunit;
 
 namespace CasaEngine.Tests.Editor.Inspector;
@@ -45,11 +50,14 @@ public sealed class VisualEffectAssetInspectorPanelTests : IDisposable
         }
     }
 
-    private (VisualEffectAssetInspectorPanel Panel, MGElement Content) Open(bool duplicate = false)
+    private (VisualEffectAssetInspectorPanel Panel, MGElement Content) Open(bool duplicate = false, MGWindow? window = null)
     {
-        var (desktop, _) = HeadlessUiTestHarness.NewDesktop();
-        var window = new MGWindow(desktop, 0, 0, 640, 900);
-        desktop.Windows.Add(window);
+        if (window == null)
+        {
+            var (desktop, _) = HeadlessUiTestHarness.NewDesktop();
+            window = new MGWindow(desktop, 0, 0, 640, 900);
+            desktop.Windows.Add(window);
+        }
 
         var effect = new VisualEffectAsset { Name = "impact", DurationSeconds = 1.0 };
         var mesh = new VisualEffectMeshElement { Name = "flash", ModelAssetId = Guid.NewGuid(), Anchor = new EffectAnchorData { Position = Vector3.Zero } };
@@ -124,6 +132,166 @@ public sealed class VisualEffectAssetInspectorPanelTests : IDisposable
         Assert.Equal(key, panel.Selection.GetId(track + "/key1"));
         Assert.True(panel.RemoveKey(0, VisualEffectProperty.Opacity, 1));
         Assert.Equal(panel.Selection.GetId(track), panel.Selection.SelectedId);
+    }
+
+    [Fact]
+    public void Effect_Timeline_Projects_Absolute_Seconds_And_Shares_Selection_Across_Views_And_Tabs()
+    {
+        var (document, content) = Open(duplicate: true);
+        using var first = document;
+        var (second, _) = Open();
+        using var secondDocument = second;
+        Assert.True(document.ResizeTimelineLifetime(0, 0.125, 0.375));
+        var hierarchy = new EffectHierarchyPanel(content.SelfOrParentWindow, "No elements.");
+        hierarchy.SetSelection(document.Selection);
+        var panel = new VisualEffectTimelinePanel(content.SelfOrParentWindow);
+        panel.SetDocument(document);
+        var timeline = panel.Timeline;
+        var model = timeline.Model!;
+        var bar = model.Items[0];
+        Assert.Equal(TimelineTimeUnit.Seconds, model.TimeUnit);
+        Assert.Equal((0.125f, 0.25f), (bar.StartTime, bar.Duration));
+        Assert.Contains("exclusive", bar.ToolTipText);
+        var trackId = document.GetTimelineTrackId(0, VisualEffectProperty.Opacity);
+        Assert.Equal(new[] { 0f, 0.5f }, model.Items.Where(item => item.TrackId == trackId).Select(item => item.StartTime));
+
+        Guid key = document.GetTimelineKeyId(0, VisualEffectProperty.Opacity, 1);
+        timeline.SetSelectedItemId(key, notify: true);
+        Assert.Equal(key, document.Selection.SelectedId);
+        Assert.Same(hierarchy.Tree.Items[0], hierarchy.Tree.SelectedItem);
+        Assert.True(document.Inspector!.Tree.TryFind("elements/element0/tracks/track_opacity/key1", out var group));
+        Assert.True(document.Inspector.IsExpanded(group));
+
+        hierarchy.Tree.SelectItem(hierarchy.Tree.Items[1]);
+        Assert.True(timeline.IsItemSelected(document.Selection.Entries[1].Id));
+        panel.SetDocument(second);
+        Assert.Null(timeline.FindItem(key));
+        Assert.Null(timeline.ViewState.SelectedItemId);
+        panel.SetDocument(document);
+        Assert.True(timeline.IsItemSelected(document.Selection.Entries[1].Id));
+    }
+
+    [Fact]
+    public void Effect_Timeline_Adds_At_The_Effect_End_And_Rejects_Conflicts_Without_Touching_History()
+    {
+        var (document, content) = Open();
+        using var loaded = document;
+        var panel = new VisualEffectTimelinePanel(content.SelfOrParentWindow);
+        panel.SetDocument(document);
+        Guid trackId = document.GetTimelineTrackId(0, VisualEffectProperty.Opacity);
+        Guid firstKey = document.GetTimelineKeyId(0, VisualEffectProperty.Opacity, 0);
+        Guid lastKey = document.GetTimelineKeyId(0, VisualEffectProperty.Opacity, 1);
+        string before = VisualEffectAssetEditing.Capture(document.Asset!);
+        EditorHistoryService.Current.SetActiveContext(Context);
+
+        panel.InsertKey(trackId, 0f);
+        Assert.Contains("already", panel.Message);
+        panel.InsertKey(trackId, 1.125f);
+        Assert.Contains("duration", panel.Message);
+        panel.Timeline.CommitDraggedItemTime(firstKey, 0.5f);
+        Assert.Contains("already", panel.Message);
+        panel.Timeline.CommitDraggedItemTime(lastKey, -0.125f);
+        Assert.Contains("duration", panel.Message);
+        Assert.False(EditorHistoryService.Current.Undo());
+        Assert.Equal(before, VisualEffectAssetEditing.Capture(document.Asset!));
+
+        panel.InsertKey(trackId, 1f);
+        var added = document.GetTimelineKeyId(0, VisualEffectProperty.Opacity, 2);
+        Assert.True(panel.Timeline.IsItemSelected(added));
+        var value = InspectorAdoptionAssert.Property<float>(document.Inspector!, "elements/element0/tracks/track_opacity/key2/value");
+        Assert.True(value.TrySetValue(0.75f));
+        var track = document.Asset!.Elements[0].FindTrack(VisualEffectProperty.Opacity)!;
+        Assert.Equal(new[] { (0d, 1f), (0.5d, 0f), (1d, 0.75f) }, track.Keys.Select(key => (key.Time, key.Value.X)));
+        string edited = VisualEffectAssetEditing.Capture(document.Asset);
+        Assert.True(panel.Timeline.TryDeleteSelectedItem());
+        Assert.Equal(trackId, document.Selection.SelectedId);
+
+        Assert.True(EditorHistoryService.Current.Undo());
+        Assert.Equal(edited, VisualEffectAssetEditing.Capture(document.Asset));
+        Assert.True(EditorHistoryService.Current.Undo());
+        Assert.True(EditorHistoryService.Current.Undo());
+        Assert.Equal(before, VisualEffectAssetEditing.Capture(document.Asset));
+        Assert.False(document.IsModified);
+        document.FlushPendingRefresh();
+        Assert.Equal("Effect is as saved", document.StatusMessage);
+        Assert.True(EditorHistoryService.Current.Redo());
+        Assert.True(EditorHistoryService.Current.Redo());
+        Assert.Equal(edited, VisualEffectAssetEditing.Capture(document.Asset));
+    }
+
+    [Fact]
+    public void Effect_Timeline_Refuses_Crossed_Lifetime_Edges_And_Preserves_Implicit_End_On_Start_Edit()
+    {
+        var (document, content) = Open();
+        using var loaded = document;
+        var panel = new VisualEffectTimelinePanel(content.SelfOrParentWindow);
+        panel.SetDocument(document);
+        Guid barId = document.Selection.Entries[0].Id;
+        EditorHistoryService.Current.SetActiveContext(Context);
+        panel.Timeline.CommitDraggedItemResize(barId, 1f, 0f);
+        Assert.Contains("before", panel.Message);
+        panel.Timeline.CommitDraggedItemResize(barId, 0f, 1.125f);
+        Assert.Contains("no later", panel.Message);
+        Assert.False(EditorHistoryService.Current.Undo());
+        panel.Timeline.CommitDraggedItemResize(barId, 0.25f, 0.75f);
+        Assert.Equal(0.25, document.Asset!.Elements[0].StartSeconds);
+        Assert.Null(document.Asset.Elements[0].EndSeconds);
+        panel.Timeline.CommitDraggedItemResize(barId, 0.25f, 0.5f);
+        Assert.Equal(0.75, document.Asset.Elements[0].EndSeconds);
+        Assert.True(EditorHistoryService.Current.Undo());
+        Assert.Null(document.Asset.Elements[0].EndSeconds);
+        Assert.Equal(0.25, document.Asset.Elements[0].StartSeconds);
+    }
+
+    [Fact]
+    public void Effect_Timeline_Drag_Escape_Leaves_History_Empty_And_A_Commit_Undoes_In_One_Step()
+    {
+        var harness = ContentBrowserViewTestHarness.Create(600, 240);
+        var (document, _) = Open(window: harness.Window);
+        using var loaded = document;
+        var panel = new VisualEffectTimelinePanel(harness.Window);
+        harness.Window.SetContent(panel.CreateContent());
+        panel.SetDocument(document);
+        var timeline = panel.Timeline;
+        timeline.PixelsPerSecond = 128;
+        harness.AdvanceFrame(0);
+        harness.AdvanceFrame(16);
+
+        var viewportField = typeof(TimelineControl).GetField("_viewport", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+        var viewport = (MGElement)viewportField!.GetValue(timeline)!;
+        Rectangle bounds = viewport.LayoutBounds;
+        Guid keyId = document.GetTimelineKeyId(0, VisualEffectProperty.Opacity, 1);
+        var row = timeline.GetTrackBounds(bounds, 1);
+        int left = bounds.Left + TimelineControlMetrics.TimeAreaPaddingLeft;
+        Point from = viewport.ConvertCoordinateSpace(CoordinateSpace.Layout, CoordinateSpace.Screen, new Point(left + 64, row.Center.Y));
+        Point to = new(from.X + 32, from.Y);
+        int now = 16;
+        string original = VisualEffectAssetEditing.Capture(document.Asset!);
+        EditorHistoryService.Current.SetActiveContext(Context);
+
+        void Drag(bool cancel)
+        {
+            harness.AdvanceFrame(now += 16, from, MouseButton.Left);
+            harness.AdvanceFrame(now += 16, new Point(from.X + 8, from.Y), MouseButton.Left);
+            harness.AdvanceFrame(now += 16, to, MouseButton.Left);
+            if (cancel)
+            {
+                harness.AdvanceFrame(now += 16, to, MouseButton.Left, [Keys.Escape]);
+            }
+
+            harness.AdvanceFrame(now += 16, to);
+            harness.AdvanceFrame(now += 16, to);
+        }
+
+        Drag(cancel: true);
+        Assert.Equal(keyId, document.Selection.SelectedId);
+        Assert.Equal(original, VisualEffectAssetEditing.Capture(document.Asset!));
+        Assert.False(EditorHistoryService.Current.Undo());
+        Drag(cancel: false);
+        Assert.Equal(0.75, document.Asset!.Elements[0].FindTrack(VisualEffectProperty.Opacity)!.Keys[1].Time);
+        Assert.True(EditorHistoryService.Current.Undo());
+        Assert.Equal(original, VisualEffectAssetEditing.Capture(document.Asset));
+        Assert.False(EditorHistoryService.Current.Undo());
     }
 
     [Fact]
