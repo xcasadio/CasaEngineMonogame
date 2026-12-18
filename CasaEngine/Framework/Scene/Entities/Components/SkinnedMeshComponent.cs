@@ -56,6 +56,16 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
     private float _opacity = 1f;
 
     public Guid SkinnedMeshAssetId { get; set; } = Guid.Empty;
+
+    /// <summary>Rendering layer for this component.</summary>
+    [Category("Rendering"), DisplayName("Render Layer"), DefaultValue(MeshRenderLayer.Default)]
+    public MeshRenderLayer RenderLayer { get; set; }
+
+    /// <summary>Background group priority; ignored for the default layer.</summary>
+    [Category("Rendering"), DisplayName("Background Priority"), DefaultValue(0)]
+    [Description("Background only. Higher priorities draw later.")]
+    public int BackgroundPriority { get; set; }
+
     public SkinnedMesh SkinnedMesh
     {
         get => _skinnedMesh;
@@ -437,6 +447,8 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
     public SkinnedMeshComponent(SkinnedMeshComponent other) : base(other)
     {
         SkinnedMeshAssetId = other.SkinnedMeshAssetId;
+        RenderLayer = other.RenderLayer;
+        BackgroundPriority = other.BackgroundPriority;
         _rootMotionMode = other._rootMotionMode;
         _skinningModeSelection = other._skinningModeSelection;
         Material = other.Material;
@@ -620,7 +632,9 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
             _baseTintColor,
             _baseTintAmount,
             BlendLayering,
-            BlendOverride.UseNearestFadedSurface);
+            BlendOverride.UseNearestFadedSurface,
+            RenderLayer,
+            BackgroundPriority);
     }
 
     private Matrix GetSubmissionWorldMatrix()
@@ -691,6 +705,9 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
     public override void Load(JObject element)
     {
         base.Load(element);
+
+        RenderLayer = MeshRenderLayerJson.ReadLayer(element, nameof(SkinnedMeshComponent));
+        BackgroundPriority = MeshRenderLayerJson.ReadPriority(element, nameof(SkinnedMeshComponent));
 
         if (element.ContainsKey("skinned_mesh_id"))
         {

@@ -514,9 +514,8 @@ public sealed class RenderPipeline : IDisposable
             //
             // Solution for BackBuffer color clear: draw a viewport-sized quad via
             // SpriteBatch (which respects the current viewport) instead of calling
-            // Clear(Target). GraphicsDevice.Clear() is still used for depth/stencil
-            // because depth precision artifacts from a leftover depth buffer are
-            // acceptable and no quad-draw trick exists for depth.
+            // Clear(Target). Keep the existing full-surface depth/stencil clear policy.
+            // The background mesh pass has a separate depth-only reset scoped to the view.
             //
             // For RenderTarget surfaces a full Clear(Target) is safe (they are
             // independent textures, not shared with other views).
@@ -568,7 +567,12 @@ public sealed class RenderPipeline : IDisposable
             view.RenderStats.ClearCpuMilliseconds = GetElapsedMilliseconds(clearStartTimestamp);
 
             // 4. Build the camera frame for this view
-            var frame = RenderFrameFactory.From(view.Camera, view.Surface.ViewportRect, in resolvedEnvironment, view.Lighting, shadowSettings) with { Ibl = _iblCache, SceneDepth = _sceneDepth };
+            var frame = RenderFrameFactory.From(view.Camera, view.Surface.ViewportRect, in resolvedEnvironment, view.Lighting, shadowSettings) with
+            {
+                Ibl = _iblCache,
+                SceneDepth = _sceneDepth,
+                PreserveSceneDepth = !view.ClearDepthBuffer,
+            };
 
             // Reset per-view counters before renderer flushes aggregate into them.
             view.RenderStats.Reset();

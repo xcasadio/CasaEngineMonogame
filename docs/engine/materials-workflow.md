@@ -66,6 +66,16 @@ Ce document decrit le workflow des materials dans CasaEngineMonogame, de l'asset
 
 `StaticMeshRendererComponent.Flush` sorts its items by a 64-bit `SortKey` (queue, then shader, material and mesh for the opaque and alpha-test queues; queue, then reversed distance, shader, material and mesh for the transparent ones), then by `RenderItem.SubmissionIndex`, the rank in which the item was added (ADR-0125). The order is therefore fully determined by what is submitted and in which order: the sort is not stable, but equal keys cannot tie. The material and mesh parts of the key are ids given by order of first appearance in the frame (`RenderItemOrder`), not identity hashes or the random `MaterialBase.Id` of a generated material, so two runs that submit the same things in the same order draw in the same order.
 
+### Background mesh layer
+
+On a Static Model or Skinned Mesh component, open **Properties > Rendering** in the Inspector. **Render Layer** switches between **Default** and **Background** immediately, without reimporting the model. **Background Priority** is a signed 32-bit integer used only in **Background**; higher priorities draw later. Both fields support undo and redo. Generated static submeshes follow their owner rather than exposing separate settings, and neither shared models nor materials are modified.
+
+In `.world` and `.entity` files, an omitted `render_layer` means `Default`. If supplied, it must be `"default"` or `"background"`. The editor writes `"render_layer": "background"` for the opt-in and adds `background_priority` only when it is nonzero; an omitted priority is `0`.
+
+Each background priority group keeps its own depth for opaque and cutout geometry. The renderer resets depth between groups and before normal geometry, preserving colour and stencil. A view must have a depth attachment and must not require preserving its previous depth. Background meshes do not contribute to scene depth or dynamic shadows. Depth-tested effects, including projected subtractive discs, still test foreground depth but no longer test against the background floor.
+
+The editor's 3D grid draws over background meshes, but nearer `Default` opaque meshes still hide it. The 2D grid is unchanged. Viewport picking still uses the nearest eligible bounding box on the CPU: a nearer backdrop can win a click even where an actor appears in front of it. Select the actor in the hierarchy when the backdrop overlaps it. See [ADR-0340](../decisions/0340-background-mesh-render-layer.md).
+
 ## Overrides par objet
 
 - `StaticModelComponent` persiste les `MaterialSlotOverride` par slot.

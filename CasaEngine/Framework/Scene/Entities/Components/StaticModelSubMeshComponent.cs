@@ -97,7 +97,9 @@ public class StaticModelSubMeshComponent : PrimitiveComponent
             propertyOverridesBySlotIndex: PropertyOverridesBySlotIndex,
             castShadows: shadowFlagSource.CastShadows,
             receiveShadows: shadowFlagSource.ReceiveShadows,
-            effectDraw: owningModel?.EffectDraw);
+            effectDraw: owningModel?.EffectDraw,
+            renderLayer: owningModel?.RenderLayer ?? MeshRenderLayer.Default,
+            backgroundPriority: owningModel?.BackgroundPriority ?? 0);
     }
 
     public override BoundingBox GetBoundingBox()

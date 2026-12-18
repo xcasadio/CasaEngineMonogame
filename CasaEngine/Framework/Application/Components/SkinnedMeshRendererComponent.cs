@@ -16,7 +16,9 @@ namespace CasaEngine.Framework.Application.Components;
 public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushableRenderer
 {
     private readonly List<SkinnedMeshInfo> _meshInfos = new();
+    private readonly List<SkinnedMeshInfo> _backgroundMeshes = new();
     private readonly Stack<SkinnedMeshInfo> _freeMeshInfos = new();
+    private BackgroundMeshPass _backgroundPass;
     private readonly List<SkinnedMeshInfo> _retainedShadowCasters = new();
     private readonly List<TransparentMesh> _transparentMeshes = new();
     private readonly RenderSubmissionOrder _submissionOrder;
@@ -166,6 +168,29 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
         float baseTintAmount,
         SkinnedBlendLayering blendLayering,
         bool useNearestFadedSurface)
+        => AddMesh(mesh, world, poseProvider, skinningModeSelection, castShadows, receiveShadows, material, pbrMaterial,
+            tintColor, tintAmount, blendModeOverride, opacity, baseTintColor, baseTintAmount, blendLayering,
+            useNearestFadedSurface, MeshRenderLayer.Default, 0);
+
+    internal void AddMesh(
+        RiggedModel mesh,
+        Matrix world,
+        ISkinnedMeshPoseProvider poseProvider,
+        SkinningModeSelection skinningModeSelection,
+        bool castShadows,
+        bool receiveShadows,
+        LitDiffuseMaterial material,
+        LitPbrMaterial pbrMaterial,
+        Vector3 tintColor,
+        float tintAmount,
+        RiggedMaterialBlendMode? blendModeOverride,
+        float opacity,
+        Vector3 baseTintColor,
+        float baseTintAmount,
+        SkinnedBlendLayering blendLayering,
+        bool useNearestFadedSurface,
+        MeshRenderLayer renderLayer,
+        int backgroundPriority)
     {
         ArgumentNullException.ThrowIfNull(mesh);
         ArgumentNullException.ThrowIfNull(poseProvider);
@@ -192,8 +217,10 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
         info.BlendLayering = blendLayering;
         info.UseNearestFadedSurface = useNearestFadedSurface && opacity > 0f;
         info.NearestLayerDepthWritten = false;
+        info.BackgroundPriority = backgroundPriority;
         info.SubmissionOrder = _submissionOrder.Next();
-        _meshInfos.Add(info);
+        var submissions = renderLayer == MeshRenderLayer.Background ? _backgroundMeshes : _meshInfos;
+        submissions.Add(info);
     }
 
     protected override void LoadContent()
@@ -229,6 +256,8 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
 
     protected override void UnloadContent()
     {
+        _backgroundPass?.Dispose();
+        _backgroundPass = null;
         if (ReferenceEquals(RiggedModel.DefaultTexture, _whiteTexture))
         {
             RiggedModel.DefaultTexture = null;
@@ -301,6 +330,90 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
         => Flush(in frame, stats, transparentQueue);
 
     private void Flush(in RenderFrame frame, RenderStats stats, ViewTransparentQueue transparentQueue)
+    {
+        try
+        {
+            if (HasBackgroundMeshes)
+            {
+                stats ??= new RenderStats();
+                var pass = BackgroundPass;
+                pass.ValidateSurface(GraphicsDevice, clearDepth: !frame.PreserveSceneDepth);
+                CollectBackground(pass, in frame);
+                pass.Draw(GraphicsDevice, in frame, stats);
+            }
+
+            FlushForeground(in frame, stats, transparentQueue);
+        }
+        finally
+        {
+            _backgroundPass?.Clear();
+            RecyclePendingSubmissions();
+        }
+    }
+
+    internal bool HasBackgroundMeshes => _backgroundMeshes.Count > 0;
+
+    internal BackgroundMeshPass BackgroundPass => _backgroundPass ??=
+        new BackgroundMeshPass(Game.Content.Load<Effect>(BuiltInShaderCatalog.DebugPrimitiveColorContentName));
+
+    internal void ClearSubmissions()
+    {
+        RecyclePendingSubmissions();
+        _retainedShadowCasters.Clear();
+    }
+
+    private void RecyclePendingSubmissions()
+    {
+        _transparentMeshes.Clear();
+        RecycleSubmissions(_meshInfos);
+        RecycleSubmissions(_backgroundMeshes);
+    }
+
+    internal void CollectBackground(BackgroundMeshPass pass, in RenderFrame frame)
+    {
+        foreach (var info in _backgroundMeshes)
+        {
+            var model = info.SkinnedMesh;
+            var skinningMode = SkinningModeSelectionResolver.ResolveEffective(info.SkinningModeSelection, model.SkinningMode,
+                info.PoseProvider.CanUseDualQuaternionSkinning);
+            for (int i = 0; i < model.Meshes.Length; i++)
+            {
+                var mesh = model.Meshes[i];
+                var texture = RiggedModel.ResolveMeshTexture(mesh, _whiteTexture, GraphicsDevice);
+                if (texture is null)
+                {
+                    continue;
+                }
+
+                var coverage = SkinnedMaterialCoverage.Resolve(mesh, info.Material, info.PbrMaterial, info.BlendModeOverride, info.Opacity);
+                float depth = coverage.IsBlend
+                    ? ViewTransparentQueue.GetViewDepth(mesh.Centroid, info.World * info.PoseProvider.GetMeshNodeTransform(mesh), frame.View)
+                    : 0f;
+                pass.AddSkinned(this, new BackgroundMesh(info, mesh, texture, skinningMode, coverage.IsBlend, depth, i));
+            }
+        }
+        pass.RetainSkinnedSubmissions(this, _backgroundMeshes);
+        _backgroundMeshes.Clear();
+    }
+
+    internal void DrawBackground(in BackgroundMesh item, BackgroundMeshPass pass, in RenderFrame frame, RenderStats stats)
+    {
+        var context = new RenderContext
+        {
+            Device = GraphicsDevice,
+            Frame = frame,
+            Lighting = frame.Lighting ?? DefaultLighting,
+            Environment = frame.Environment,
+            Ibl = frame.Ibl,
+            Stats = stats,
+        };
+        var info = item.Info;
+        DrawRiggedMesh(info.SkinnedMesh, item.Mesh, item.Texture, info.World, info.PoseProvider, item.SkinningMode,
+            false, info.Material, info.PbrMaterial, info.TintColor, info.TintAmount, info.BlendModeOverride, info.Opacity,
+            info.BaseTintColor, info.BaseTintAmount, in context, backgroundPass: pass);
+    }
+
+    private void FlushForeground(in RenderFrame frame, RenderStats stats, ViewTransparentQueue transparentQueue)
     {
         if (_meshInfos.Count == 0)
         {
@@ -393,25 +506,26 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
         }
         finally
         {
+            if (retained)
+            {
+                _meshInfos.Clear();
+            }
             graphicsDevice.BlendState = savedBlend;
             graphicsDevice.DepthStencilState = savedDepth;
             graphicsDevice.RasterizerState = savedRasterizer;
             graphicsDevice.SamplerStates[0] = savedSampler0;
             graphicsDevice.SamplerStates[1] = savedSampler1;
-            _shader.SetParameter(ShaderParameterNames.SkinnedSourceCoverage, Vector4.Zero);
-            _shader.SetParameter(ShaderParameterNames.SkinnedDoubleSided, 0.0f);
-            _shader.SetParameter(ShaderParameterNames.SkinnedPremultiplyOutput, 0.0f);
-            ResetTint();
-            _transparentMeshes.Clear();
-            if (!retained)
-            {
-                foreach (var meshInfo in _meshInfos)
-                {
-                    RecycleSubmission(meshInfo);
-                }
-            }
-            _meshInfos.Clear();
+            ResetCoverageAndTint();
         }
+    }
+
+    private void RecycleSubmissions(List<SkinnedMeshInfo> submissions)
+    {
+        foreach (var info in submissions)
+        {
+            RecycleSubmission(info);
+        }
+        submissions.Clear();
     }
 
     internal void RecycleSubmission(SkinnedMeshInfo info)
@@ -454,6 +568,11 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
     {
         _transparentMeshes.Clear();
         _retainedShadowCasters.Clear();
+        ResetCoverageAndTint();
+    }
+
+    internal void ResetCoverageAndTint()
+    {
         _shader.SetParameter(ShaderParameterNames.SkinnedSourceCoverage, Vector4.Zero);
         _shader.SetParameter(ShaderParameterNames.SkinnedDoubleSided, 0.0f);
         _shader.SetParameter(ShaderParameterNames.SkinnedPremultiplyOutput, 0.0f);
@@ -818,7 +937,8 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
         Vector3 baseTintColor,
         float baseTintAmount,
         in RenderContext context,
-        bool depthOnly = false)
+        bool depthOnly = false,
+        BackgroundMeshPass backgroundPass = null)
     {
         var vertexDeclaration = SkinningModeShaderResolver.ResolveVertexDeclaration(skinningMode);
         mesh.Initialize(context.Device, vertexDeclaration);
@@ -881,7 +1001,12 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
         }
 
         DepthStencilState depthOverride = !supportsCoverage || coverage.IsLegacy ? null : coverage.IsBlend ? DepthStencilState.DepthRead : DepthStencilState.Default;
-        if (depthOnly)
+        if (backgroundPass is not null)
+        {
+            depthOverride = coverage.IsBlend ? DepthStencilState.DepthRead : DepthStencilState.Default;
+            rasterizerOverride = backgroundPass.GetRasterizer(rasterizerOverride ?? material.RasterizerState ?? RasterizerState.CullCounterClockwise);
+        }
+        else if (depthOnly)
         {
             // The depth pass of a component in NearestLayer (ADR-0316): the same technique and parameters as the colour pass, so the
             // depth is the same, without colour writes. The colour pass keeps DepthRead, whose LessEqual test lets the nearest layer through.
@@ -991,6 +1116,11 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
         for (int passIndex = 0; passIndex < resolvedShader.Shader.PassCount; passIndex++)
         {
             resolvedShader.Shader.ApplyPass(passIndex);
+            if (backgroundPass is not null)
+            {
+                context.Device.DepthStencilState = depthOverride;
+                context.Device.RasterizerState = rasterizerOverride;
+            }
             context.Device.DrawIndexedPrimitives(
                 PrimitiveType.TriangleList,
                 0,
@@ -1116,9 +1246,19 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
         int SubmissionIndex,
         bool UsesNearestLayer);
 
+    internal readonly record struct BackgroundMesh(
+        SkinnedMeshInfo Info,
+        RiggedModel.RiggedModelMesh Mesh,
+        Texture2D Texture,
+        SkinningMode SkinningMode,
+        bool Blended,
+        float Depth,
+        int PrimitiveIndex);
+
     internal class SkinnedMeshInfo
     {
         public long SubmissionOrder;
+        public int BackgroundPriority;
         public RiggedModel SkinnedMesh;
         public ISkinnedMeshPoseProvider PoseProvider;
         public SkinningModeSelection SkinningModeSelection { get; set; }

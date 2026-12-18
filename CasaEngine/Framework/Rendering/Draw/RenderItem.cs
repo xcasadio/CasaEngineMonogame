@@ -70,6 +70,7 @@ public struct RenderItem
     internal int SubmissionIndex;
 
     internal long SubmissionOrder;
+    internal int BackgroundPriority;
 
     /// <summary>Distance from camera (used for back-to-front sorting of transparent items).</summary>
     public float DistanceToCamera;
