@@ -1,6 +1,7 @@
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using CasaEngine.Editor.Controls;
+using CasaEngine.Editor.Controls.Timeline;
 using CasaEngine.Editor.History;
 using CasaEngine.Editor.Runtime;
 using CasaEngine.EditorServices.History;
@@ -10,6 +11,7 @@ using CasaEngine.Framework.Application.Components.Physics;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Particles;
 using CasaEngine.Framework.Particles.Authoring;
+using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Tests.ContentBrowser;
 using MGUI.Core.UI;
 using MGUI.Core.UI.Containers;
@@ -277,17 +279,135 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
     }
 
     [Fact]
+    public void Particle_Timeline_Edits_Cycle_Relative_Bursts_Without_Changing_Lifetime_Keys_Or_Another_Tab()
+    {
+        var first = Open(duplicateNames: true);
+        var second = Open(duplicateNames: true, historyId: HistoryId + "-second");
+        using var firstPanel = first.Panel;
+        using var secondPanel = second.Panel;
+        Assert.True(Prop<float>(first, "emitters/emitter1/startdelay").TrySetValue(0.25f));
+        EditorHistoryService.Current.Clear(Context);
+        EditorHistoryService.Current.SetActiveContext(Context);
+
+        var panel = new ParticleTimelinePanel(first.Harness.Window);
+        panel.SetDocument(firstPanel);
+        var timeline = panel.Timeline;
+        Guid emitterId = firstPanel.Selection.Entries[1].Id;
+        Guid burstId = firstPanel.GetBurstId(1, 0);
+        var cycle = timeline.FindItem(emitterId)!;
+        Assert.Equal(TimelineTimeUnit.Seconds, timeline.Model!.TimeUnit);
+        Assert.Equal(0.25f, cycle.StartTime);
+        Assert.Equal("Cycle (repeats)", cycle.DisplayName);
+        Assert.Equal(0.75f, timeline.FindItem(burstId)!.StartTime);
+        Assert.Equal(4, timeline.Model.Items.Count);
+
+        timeline.SetSelectedItemId(burstId, notify: true);
+        Assert.Equal(emitterId, firstPanel.Selection.SelectedEntryId);
+        Assert.True(firstPanel.Inspector.IsExpanded(FindNode(first, "emitters/emitter1/bursts/burst0")));
+        timeline.CommitDraggedItemTime(burstId, 0.125f);
+        timeline.CommitDraggedItemResize(emitterId, 0.25f, 0.25f);
+        Assert.False(EditorHistoryService.Current.Undo());
+
+        timeline.CommitDraggedItemTime(burstId, cycle.StartTime + cycle.Duration);
+        Assert.Equal(cycle.Duration, first.Emitter(1).Emission.Bursts[0].Time);
+        Assert.True(Prop<int>(first, "emitters/emitter1/bursts/burst0/max").TrySetValue(9));
+        Assert.True(EditorHistoryService.Current.Undo());
+        Assert.True(EditorHistoryService.Current.Undo());
+        Assert.Equal(0.75f, timeline.FindItem(burstId)!.StartTime);
+        Assert.True(EditorHistoryService.Current.Redo());
+        Assert.True(EditorHistoryService.Current.Redo());
+        Assert.Equal(9, first.Emitter(1).Emission.Bursts[0].CountMax);
+        Assert.Equal(first.Emitter(1).Duration, first.Emitter(1).Emission.Bursts[0].Time);
+
+        panel.SetDocument(secondPanel);
+        Assert.Null(timeline.FindItem(burstId));
+        Assert.Equal(0.5f, second.Emitter(1).Emission.Bursts[0].Time);
+        Assert.False(secondPanel.IsDirty);
+        panel.SetDocument(firstPanel);
+        Assert.True(timeline.IsItemSelected(burstId));
+        panel.SetDocument(null);
+    }
+
+    [Fact]
+    public void Particle_Preview_Uses_One_Step_Clock_For_Playback_And_Cancellable_Seeded_Seek()
+    {
+        var harness = ContentBrowserViewTestHarness.Create(620, 480);
+        var runtime = CreateRuntime();
+        using var panel = new ParticleAssetInspectorPanel(harness.Window, runtime, null);
+        var asset = new ParticleEffectAsset { Name = "Seek", Seed = 42u };
+        var emitter = new ParticleEmitterDefinition { Looping = true, Duration = 0.25f, StartDelay = 1f / 60 };
+        emitter.Emission.RateOverTime = 0f;
+        emitter.Emission.Bursts.Add(new ParticleBurst { Time = 0f, CountMin = 1, CountMax = 1 });
+        emitter.Emission.Bursts.Add(new ParticleBurst { Time = emitter.Duration, CountMin = 2, CountMax = 2 });
+        asset.Emitters.Add(emitter);
+        panel.LoadAsset(asset, Path.Combine(_projectDirectory, "seek.particle"));
+        var preview = panel.Preview;
+        var component = Assert.IsType<ParticleSystemComponent>(preview.PreviewEntity.RootComponent);
+        var tick = new GameTime(TimeSpan.Zero, TimeSpan.FromTicks(166667));
+        Assert.True(component.OwnerDriven);
+        Assert.Equal(1, preview.PreviewStep);
+        Assert.Equal(1, component.RuntimeInstance.Metrics.LastEmittedCount);
+        preview.Update(tick);
+        Assert.Equal(1, component.RuntimeInstance.Emitters[0].StepIndex);
+
+        while (preview.PreviewStep < 15)
+        {
+            preview.StepPreview();
+        }
+        Assert.Equal(2, component.RuntimeInstance.Metrics.LastEmittedCount);
+        preview.StepPreview();
+        Assert.Equal(1, component.RuntimeInstance.Metrics.LastEmittedCount);
+        var expected = CaptureParticles();
+
+        preview.Seek(20f);
+        preview.Update(tick);
+        Assert.True(preview.IsSeeking);
+        Assert.Equal(16 + ParticlePreviewViewport.MaxStepsPerUpdate, preview.PreviewStep);
+        preview.PlayPreview();
+        Assert.True(preview.IsSeeking);
+        preview.CancelSeek();
+        preview.Update(tick);
+        Assert.False(preview.IsSeeking);
+        Assert.Equal(24, preview.PreviewStep);
+
+        preview.Seek(0f);
+        preview.Update(tick);
+        Assert.Equal(0, preview.PreviewStep);
+        Assert.Equal(0, component.RuntimeInstance.Metrics.AliveCount);
+        preview.Seek(16f / 60);
+        while (preview.IsSeeking)
+        {
+            preview.Update(tick);
+        }
+        Assert.Equal(16, preview.PreviewStep);
+        Assert.Equal(expected, CaptureParticles());
+
+        preview.PlayPreview();
+        preview.Update(tick);
+        preview.PausePreview();
+        Assert.Equal(17, preview.PreviewStep);
+        Assert.Equal(17, component.RuntimeInstance.Emitters[0].StepIndex);
+        Assert.Equal(0, component.RuntimeInstance.Metrics.LastEmittedCount);
+        Assert.False(panel.IsDirty);
+
+        (Vector3 Position, Vector3 Velocity, int Age)[] CaptureParticles()
+        {
+            var actual = component.RuntimeInstance.Emitters[0];
+            var particles = new List<(Vector3, Vector3, int)>();
+            foreach (int i in actual.AliveParticleIndices)
+            {
+                ref var particle = ref actual.GetParticle(i);
+                particles.Add((particle.Position, particle.Velocity, particle.AgeSteps));
+            }
+            return particles.ToArray();
+        }
+    }
+
+    [Fact]
     public void Scrolling_Over_A_Curve_Field_Scrolls_The_Inspector_Without_Editing_Or_Playing()
     {
         var harness = ContentBrowserViewTestHarness.Create(620, 480);
-        var runtime = (HostedEditorGameAdapter)RuntimeHelpers.GetUninitializedObject(typeof(HostedEditorGameAdapter));
-        runtime.ExecutionPolicy = GameplayExecutionPolicies.EditorPreview;
-        typeof(Game).GetField("_components", BindingFlags.Instance | BindingFlags.NonPublic)!
-            .SetValue(runtime, new GameComponentCollection());
-        SetGameField(nameof(CasaEngineGame.PhysicsSystemComponent), new PhysicsSystemComponent(runtime));
-        SetGameField(nameof(CasaEngineGame.AssetContentManager),
-            new AssetContentManager { RuntimeContext = new EngineRuntimeContext(null, _projectDirectory, _ => null) });
-
+        var runtime = CreateRuntime();
         using var panel = new ParticleAssetInspectorPanel(harness.Window, runtime, null);
         var preview = Assert.IsType<ParticlePreviewViewport>(typeof(ParticleAssetInspectorPanel)
             .GetField("_particlePreview", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(panel));
@@ -333,6 +453,18 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
         Assert.Contains("Preview Playback: Playing", panel.GetAutomationStateSnapshot());
 
         MGButton FindButton(string label) => Buttons(toolbar).Single(button => ((MGTextBlock)button.Content).Text == label);
+    }
+
+    private HostedEditorGameAdapter CreateRuntime()
+    {
+        var runtime = (HostedEditorGameAdapter)RuntimeHelpers.GetUninitializedObject(typeof(HostedEditorGameAdapter));
+        runtime.ExecutionPolicy = GameplayExecutionPolicies.EditorPreview;
+        typeof(Game).GetField("_components", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .SetValue(runtime, new GameComponentCollection());
+        SetGameField(nameof(CasaEngineGame.PhysicsSystemComponent), new PhysicsSystemComponent(runtime));
+        SetGameField(nameof(CasaEngineGame.AssetContentManager),
+            new AssetContentManager { RuntimeContext = new EngineRuntimeContext(null, _projectDirectory, _ => null) });
+        return runtime;
 
         void SetGameField(string property, object value)
             => typeof(CasaEngineGame).GetField($"<{property}>k__BackingField", BindingFlags.Instance | BindingFlags.NonPublic)!

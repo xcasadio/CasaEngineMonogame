@@ -230,6 +230,7 @@ public partial class GameEditor : Game, IObservableUpdate
     private CutsceneTimelinePanel _cutsceneTimelinePanel;
     private MGElement _cutsceneTimelineContent;
     private VisualEffectTimelinePanel _visualEffectTimelinePanel;
+    private ParticleTimelinePanel _particleTimelinePanel;
     private MGElement _tileMapHierarchyContent;
     private TileMapInspectorPanel _tileMapInspectorPanel;
     private MGElement _tileMapInspectorContent;
@@ -590,6 +591,7 @@ public partial class GameEditor : Game, IObservableUpdate
                 _particleHierarchyPanel?.SetSelection(null);
                 _visualEffectHierarchyPanel?.SetSelection(null);
                 _visualEffectTimelinePanel?.SetDocument(null);
+                _particleTimelinePanel?.SetDocument(null);
             }
 
             foreach (var materialInspectorPanel in _materialInspectorPanels.Values)
@@ -1832,6 +1834,13 @@ public partial class GameEditor : Game, IObservableUpdate
         return _visualEffectTimelinePanel.CreateContent();
     }
 
+    private MGElement GetOrCreateParticleTimelineContent()
+    {
+        _particleTimelinePanel ??= new ParticleTimelinePanel(_mainWindow);
+        _particleTimelinePanel.SetDocument(_editorContext.ActiveDocument?.Payload as ParticleAssetInspectorPanel);
+        return _particleTimelinePanel.CreateContent();
+    }
+
     private MGElement GetOrCreateCutsceneDetailsContent()
     {
         _cutsceneDetailsPanel ??= new CutsceneDetailsPanel(_mainWindow);
@@ -2873,6 +2882,13 @@ public partial class GameEditor : Game, IObservableUpdate
                 Kind = EditorPanelKind.Tool,
                 ContentFactory = GetOrCreateVisualEffectTimelineContent,
             },
+            new EditorPanelDescriptor
+            {
+                Id = EditorPanelIds.ParticleTimeline,
+                Title = "Particle Timeline",
+                Kind = EditorPanelKind.Tool,
+                ContentFactory = GetOrCreateParticleTimelineContent,
+            },
         });
     }
 
@@ -3675,6 +3691,12 @@ public partial class GameEditor : Game, IObservableUpdate
     /// that has no tab left (<see cref="CloseAllDocumentsOfCurrentProject"/>).</summary>
     private void ReleaseDocumentPanel(string panelId)
     {
+        if (string.Equals(panelId, EditorPanelIds.ParticleTimeline, StringComparison.Ordinal))
+        {
+            _particleTimelinePanel?.SetDocument(null);
+            return;
+        }
+
         if (string.Equals(panelId, EditorPanelIds.VisualEffectTimeline, StringComparison.Ordinal))
         {
             _visualEffectTimelinePanel?.SetDocument(null);
@@ -3750,6 +3772,10 @@ public partial class GameEditor : Game, IObservableUpdate
 
         if (TryGetParticleAssetInspectorPanel(panelId, out var particleInspectorPanel))
         {
+            if (ReferenceEquals(_particleTimelinePanel?.Document, particleInspectorPanel))
+            {
+                _particleTimelinePanel.SetDocument(null);
+            }
             particleInspectorPanel.DirtyStateChanged -= OnParticleInspectorDirtyStateChanged;
             particleInspectorPanel.Dispose();
             _particleInspectorPanels.Remove(panelId);
@@ -4158,6 +4184,7 @@ public partial class GameEditor : Game, IObservableUpdate
             _contextualToolPanelRegistry.Register(EditorDocumentKind.Animation2d, EditorPanelIds.Animation2dTimeline);
             _contextualToolPanelRegistry.Register(EditorDocumentKind.Cutscene, EditorPanelIds.CutsceneTimeline);
             _contextualToolPanelRegistry.Register(EditorDocumentKind.VisualEffect, EditorPanelIds.VisualEffectTimeline);
+            _contextualToolPanelRegistry.Register(EditorDocumentKind.Particle, EditorPanelIds.ParticleTimeline);
         }
 
         return _contextualToolPanelRegistry;
@@ -4168,6 +4195,7 @@ public partial class GameEditor : Game, IObservableUpdate
         _particleHierarchyPanel?.SetSelection((document?.Payload as ParticleAssetInspectorPanel)?.Selection);
         _visualEffectHierarchyPanel?.SetSelection((document?.Payload as VisualEffectAssetInspectorPanel)?.Selection);
         _visualEffectTimelinePanel?.SetDocument(document?.Payload as VisualEffectAssetInspectorPanel);
+        _particleTimelinePanel?.SetDocument(document?.Payload as ParticleAssetInspectorPanel);
         SyncContextualToolPanels();
         SilenceInactiveCutscenePreviews(document);
     }
@@ -4290,6 +4318,10 @@ public partial class GameEditor : Game, IObservableUpdate
         else if (string.Equals(panelId, EditorPanelIds.VisualEffectTimeline, StringComparison.Ordinal))
         {
             _visualEffectTimelinePanel?.SetDocument(null);
+        }
+        else if (string.Equals(panelId, EditorPanelIds.ParticleTimeline, StringComparison.Ordinal))
+        {
+            _particleTimelinePanel?.SetDocument(null);
         }
     }
 

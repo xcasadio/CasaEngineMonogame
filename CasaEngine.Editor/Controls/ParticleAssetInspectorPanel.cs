@@ -84,6 +84,12 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
     public bool IsDirty => _isDirty;
 
     public event Action<ParticleAssetInspectorPanel> DirtyStateChanged;
+    internal event Action TimelineDataChanged;
+    internal ParticlePreviewViewport Preview => _particlePreview;
+
+    internal Guid GetBurstTrackId(int emitterIndex) => Selection.GetId($"{EmitterPrefix}{emitterIndex}/bursts");
+    internal Guid GetBurstId(int emitterIndex, int burstIndex) => Selection.GetId($"{EmitterPrefix}{emitterIndex}/bursts/burst{burstIndex}");
+    internal Guid GetLifetimeCurveId(int emitterIndex) => Selection.GetId($"{EmitterPrefix}{emitterIndex}/sizecurve");
 
     /// <summary>The inspector control of the panel, created by <see cref="CreateContent"/>. For tests.</summary>
     internal MGInspector Inspector => _inspector;
@@ -239,6 +245,7 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
         }
 
         RefreshInspector();
+        TimelineDataChanged?.Invoke();
     }
 
     public bool ReloadFromDisk()
@@ -785,6 +792,48 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
             refreshInspector: true);
     }
 
+    internal string EditTimelineBurst(int emitterIndex, int? burstIndex, float previewTime)
+    {
+        var emitter = _particleAsset.Emitters[emitterIndex];
+        float time = previewTime == emitter.StartDelay + emitter.Duration
+            ? emitter.Duration
+            : previewTime - emitter.StartDelay;
+        if (!float.IsFinite(time) || time < 0f || time > emitter.Duration)
+        {
+            return "A burst must be inside its emitter cycle, including either edge.";
+        }
+
+        var bursts = emitter.Emission.Bursts;
+        if (burstIndex is int index)
+        {
+            ApplyChange(() => bursts[index].Time = time, "Move Burst", refreshInspector: true);
+        }
+        else
+        {
+            ApplyChange(() => bursts.Add(new ParticleBurst { Time = time }), "Add Burst", refreshInspector: true);
+            Selection.Select(GetBurstId(emitterIndex, bursts.Count - 1));
+        }
+
+        return null;
+    }
+
+    internal string ResizeTimelineCycle(int emitterIndex, float duration)
+    {
+        var emitter = _particleAsset.Emitters[emitterIndex];
+        if (!float.IsFinite(duration) || duration < 0.01f || duration > 3600f)
+        {
+            return "Cycle duration must be from 0.01 to 3600 seconds.";
+        }
+
+        if (emitter.Emission.Bursts.Exists(burst => burst.Time > duration))
+        {
+            return "Move or remove the bursts beyond the requested cycle end first.";
+        }
+
+        ApplyChange(() => emitter.Duration = duration, "Resize Emitter Cycle", refreshInspector: true);
+        return null;
+    }
+
     internal void RemoveBurst(int emitterIndex, int burstIndex)
     {
         ApplyChange(
@@ -1165,11 +1214,12 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
         RefreshHeaderText();
         RefreshSourceText();
         RefreshStatusText();
-        _particlePreview?.RefreshParticleAsset();
+        _particlePreview?.RefreshParticleAsset(_particleAsset);
         if (refreshInspector)
         {
             RefreshInspector();
         }
+        TimelineDataChanged?.Invoke();
     }
 
     private void ApplySerializedParticleAssetState(EffectEditSnapshot snapshot, bool refreshInspector)
@@ -1190,20 +1240,13 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
         RefreshSourceText();
         RefreshStatusText();
 
-        string fullPath = GetLoadedFullPath();
-        if (_particlePreview != null && fullPath != null)
-        {
-            _particlePreview.LoadAsset(particleAsset, fullPath);
-        }
-        else
-        {
-            _particlePreview?.RefreshParticleAsset();
-        }
+        _particlePreview?.RefreshParticleAsset(particleAsset);
 
         if (refreshInspector)
         {
             RefreshInspector();
         }
+        TimelineDataChanged?.Invoke();
     }
 
     private bool TryCreateParticleAssetFromSnapshot(string snapshot, out ParticleEffectAsset particleAsset)
@@ -1239,16 +1282,6 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
         }
     }
 
-    private string GetLoadedFullPath()
-    {
-        if (string.IsNullOrWhiteSpace(_loadedRelativePath))
-        {
-            return null;
-        }
-
-        return Path.Combine(EngineEnvironment.ProjectPath, _loadedRelativePath);
-    }
-
     private void UpdateDirtyStateFromCurrentParticle()
     {
         if (_particleAsset == null)
@@ -1263,6 +1296,8 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
     private static string BuildParticleCommandDescription(string label)
         => label.StartsWith("Add ", StringComparison.OrdinalIgnoreCase)
            || label.StartsWith("Remove ", StringComparison.OrdinalIgnoreCase)
+           || label.StartsWith("Move ", StringComparison.OrdinalIgnoreCase)
+           || label.StartsWith("Resize ", StringComparison.OrdinalIgnoreCase)
             ? label
             : $"Set {label}";
 
