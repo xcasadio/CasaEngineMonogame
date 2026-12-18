@@ -1,7 +1,7 @@
 # Camera behaviour components
 
 > **Status:** Implemented
-> **Verified against:** `c8089e264`; render-time camera tracks against `310f333eb`
+> **Verified against:** `c8089e264`; render-time camera tracks against `f84f76c1d`
 > **Summary:** Orbit, follow and keyed camera behaviours, including opt-in camera track sampling for drawing.
 > **Code:** `CasaEngine/Framework/Scene/Entities/Components/OrbitCameraComponent.cs`, `Follow2dCameraComponent.cs`, `CasaEngine/Framework/Scene/Cameras/ViewportCameraNavigation.cs`, `CasaEngine/Framework/Scripting/ScriptArcBallCamera.cs`
 
@@ -144,11 +144,38 @@ An unfollowed key poses the local camera; the view includes its parent transform
 axes from the drawn entity root or joint, not an offset rotated by the source. When the source cannot be read on the
 camera's clock (and is not fixed), drawing uses the last valid logic offset. It does not emit another follow warning.
 
-Each new play cuts to its own pose and optics, with no blend from an outgoing track. Natural completion presents the last
-interval without continuing to follow after the end. An explicit stop, detach or takeover removes the old render source.
-`CameraShot` can take over, but does not run its own transition evaluation during drawing. Outside the scope, with the
-option or clock disabled, or for a video-clocked track, the existing reads and timing are unchanged. See
-[render-interpolation.md](render-interpolation.md) for the commit and draw scopes.
+Each new play cuts to its own pose and optics, with no blend from an outgoing track. A driven track opted into render-time
+sampling ends playback and logic follow at the usual step, but still follows the drawn source through that play's final
+presentation interval (ADR-0343). The commit that closes the interval releases it. A new play, takeover, stop, detach or
+change of clock invalidates it. If a commit finds the terminal source unavailable, the rest of the interval uses the last
+valid logic offset. If a read fails only during drawing, just that read falls back. `CameraShot` can take over without
+reading the outgoing follow source; it does not run its own transition evaluation during drawing.
+
+Outside the scope, with the option or clock disabled, or for a video-clocked track, the existing reads and timing are
+unchanged. See [render-interpolation.md](render-interpolation.md) for the commit and draw scopes.
+
+#### Dated commits for a standalone track (ADR-0343)
+
+After `track.Play()`, call `track.AlignPresentationClock(clock, clockSeconds, trackSeconds)` for that standalone play.
+For example, align the clock's current date with `0d` when playing at that date. If starting at a fixed step already
+due in the accumulator, use that step's date instead. The camera must already be attached to the same world clock and
+`SampleCameraTrackAtRenderTime` must be enabled for the dated captures to affect drawing.
+
+Advance the autonomous track as usual. Finalize the rest of each step, then commit it with `Commit(lateSeconds)` or
+advance a manual clock to that step and call `Commit()`. This lets multiple commits after one track advance capture
+distinct positions without seeking, advancing or re-posing the logic track. The request is
+`trackSeconds + (effectiveCommitDate - clockSeconds)`; one clock second is one track second. Identical or earlier commit
+dates reuse the last effective date. Drawing still evaluates the curve between the two captured positions.
+
+The request never reads ahead of the track. History is accepted back to the track time before its first advance of this
+world update, less one nominal presentation step (not below zero). If it has not advanced in the update, the bound is
+based on the current time. A request older than the bound snaps to the reached time, without replaying older positions
+in the same play. Dates before the play or positions before the first key use the ordinary path; the first valid sample
+cuts in. In the update where the track ends, historical commits can still precede the end. The terminal snapshot holds
+the last key when the resolved time reaches the end, or at the first commit in a later update if the clock still lags.
+
+Alignment is runtime-only. Resetting interpolation cuts without redating the play. A new play, stop, replacement of the
+presentation source, detach or change of clock ends the alignment. It does not apply to driven or video-clocked tracks.
 
 ### Editor preview
 

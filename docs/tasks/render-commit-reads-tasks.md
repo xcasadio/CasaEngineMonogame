@@ -143,7 +143,7 @@ Pour un morceau caméra piloté et suivi, conserver la lecture du joint dessiné
 
 ## Phase 3 — Démo, documentation et vérification
 
-### ⏳ T3.1 — Montrer le rattrapage et le placement de l'enfant
+### ✅ T3.1 — Montrer le rattrapage et le placement de l'enfant
 
 - Objectif : rendre les trois comportements observables sans nouvelle démo.
 - Fichiers : `CasaEngine.Demos/Demos/CutsceneDrivenCameraDemo.cs`, `docs/engine/render-interpolation.md`, `docs/engine/camera-behaviour-components.md`, `docs/engine/demos-check-notes.md`.
@@ -152,6 +152,9 @@ Pour un morceau caméra piloté et suivi, conserver la lecture du joint dessiné
   2. Documenter l'ordre des opérations, l'alignement, la borne de retard, la fin de présentation et la durée de vie du suivi et des opt-ins, le repère du joint et les limites des bornes logiques.
 - Validation : lancer `CutsceneDrivenCameraDemo`, consigner le rattrapage dans une seule mise à jour, les deux dates, l'alignement du disque, le dernier intervalle suivi, la coupe et le témoin sans opt-in ; lancer `CutsceneCameraShotDemo` comme témoin de reprise de propriété. Les captures fixes ne prouvent pas la fluidité : distinguer la recette manuelle de la preuve numérique.
 - Commit : `docs(rendering): demonstrate dated camera reads and drawn child placement`
+- Validation du 2026-12-18 : `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Editor.MonoGame.sln` réussis, 0 erreur. `dotnet test CasaEngine.Tests\CasaEngine.Tests.csproj --no-build -- xUnit.ParallelizeTestCollections=false` : 13 057 réussis, 0 échec ni ignoré. Relance filtrée sur `SkinnedMeshBlendOverrideGpuTests` et `CameraTrackComponentGpuTests` : 20 exécutés et réussis. Contrôle documentaire strict sous Git Bash : 0 violation.
+- `CutsceneDrivenCameraDemo`, captures A/B : le pas 21 (α = 0,50) présente deux commits à 1,333 et 1,400 s après une seule avance de piste. FOV dessiné 31,69° avec l'option, 31,55° sans ; FOV logique 31,55° dans les deux cas. Au pas affiché 77 (α = 0,25), la logique a fini le suivi ; l'écart entre l'œil moins la clé et la tête dessinée est de 0,0000 m affiché avec l'option et 0,0277 m sans. Après la coupe déclenchée au pas 77, le premier dessin du plan de face (pas affiché 78, α = 0) donne le même œil `(10,50 ; 1,20 ; −3,00)` dans les deux variantes. Le disque cyan se décale du témoin orange avec la liaison ; sans elle leurs XZ de logique coïncident.
+- `CutsceneCameraShotDemo` lancé : au pas 32 le troisième plan suit la main droite, après la coupe initiale et le passage au second personnage. Les captures montrent des états fixes, pas la fluidité entre les images ; les tests des tâches précédentes restent la preuve numérique des intervalles et de la soumission.
 
 ### ⏳ T3.2 — Vérifier l'isolation, les contre-épreuves et le coût
 

@@ -1,7 +1,7 @@
 # Demos: what to check by eye
 
 > **Status:** Implemented
-> **Verified against:** `225eafe42`; driven camera demo in [T3.1](../tasks/render-time-reads-tasks.md#phase-3--démo-documentation-et-vérification)
+> **Verified against:** `225eafe42`; driven camera demo in [T3.1](../tasks/render-commit-reads-tasks.md#phase-3--démo-documentation-et-vérification)
 > **Summary:** What to look at, which keys to press and which harness environment variables to set when judging a `CasaEngine.Demos` demo by eye (cutscenes, environment, skinned mesh, rigid character, PBR, shadows, colour settings).
 > **Code:** `CasaEngine.Demos/Demos/*Demo.cs`, `CasaEngine.Demos/Content/demos-input.buttonsMapping`
 
@@ -108,8 +108,8 @@ in and out over 8 s.
 Choose it under **Cutscenes**, or launch with `CASAENGINE_START_DEMO="Cutscene driven camera demo"` from `CasaEngine.Demos/`.
 The demo runs at 15 logic steps per second and targets 60 drawn frames per second (the HUD shows the measured rate).
 Space restarts the current mode, S stops it, and R switches modes and restarts. Completed plays restart after a short pause.
-M toggles only the camera's render-time track sample (on by default in this demo). I toggles all render interpolation
-independently, to show the logic steps directly.
+M toggles the camera's render-time track sample and the cyan disk's draw-only binding together (on by default).
+I toggles all render interpolation independently, to show the logic steps directly.
 
 - **Driven (default):** the model runs six metres in three seconds, jumps three metres sideways and turns -90 degrees
   with an instant `MoveBy`, then runs four metres in its new direction. One camera plays three named tracks in sequence:
@@ -117,14 +117,20 @@ independently, to show the logic steps directly.
   in all three views. Watch the follow through the jump at step 45 and the cuts into the second and third pieces at
   steps 31 and 77; no frame should slide from the outgoing view into the new one. Restart with M off to compare the
   earlier camera path while still drawing the interpolated model. The director poses the camera after the model; the
-  demo commits that step on their shared clock with synchronous skinned pose capture.
-- **Standalone (R):** the camera plays its own `driven_demo_optics` Hermite track independently of the director. Watch
-  the initial zoom in followed by a zoom out, and distant scenery leaving and returning as the far plane changes.
-  The HUD lists the drawn and logic FOV (degrees), near plane and far plane. With M on, the drawn optics vary between
-  logic steps; with M off, they hold the logic values but the reticle still projects the drawn head. All tracks use
-  the existing `.cameratrack` format under `Content/Cameras/`.
+  demo commits that step on their shared clock with synchronous skinned pose capture. Before the third piece, the HUD
+  briefly marks the final interval where the track has already ended in logic and reports the distance between the
+  drawn eye minus the current key offset and the drawn head. With M on these positions still agree.
+- **Standalone (R):** the model runs in place and the camera plays its own `driven_demo_optics` Hermite track independently
+  of the director. After step 19 the demo holds one due commit, then advances the autonomous track once and commits the
+  caught-up steps at their distinct dates before drawing. The HUD keeps the batch dates and shows its current alpha, drawn
+  and logic eye, FOV (degrees), near plane and far plane. With M on the draw uses the dated track interval; with M off the
+  catch-up commits capture the same camera pose and the optics read logic. The cyan reticle always marks the drawn head.
+- **Foot placement (either mode):** the orange disk stays at the latest logic left-foot XZ in model space. With M on the
+  smaller cyan disk's standard skinned submission uses the drawn foot XZ instead; with M off the disks share their logic
+  XZ. The HUD shows the drawn joint and the unchanged logic XZ. Their separate heights keep both colors visible when
+  they coincide.
 - For captures, use `CASAENGINE_DRIVEN_CAMERA_STANDALONE=1` to start in standalone mode or
-  `CASAENGINE_DRIVEN_CAMERA_RENDER_SAMPLE=0` to start without the camera opt-in, together with the usual
+  `CASAENGINE_DRIVEN_CAMERA_RENDER_SAMPLE=0` to start with both opt-ins off, together with the usual
   `CASAENGINE_CAPTURE_SCREENSHOT_PATH` and `CASAENGINE_CAPTURE_SCREENSHOT_DELAY_MS`. Use a live pass to judge fluidity
   and the cuts; a single image shows only the state at capture.
 

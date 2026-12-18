@@ -1,8 +1,8 @@
 # Render interpolation (ADR-0323)
 
 > **Status:** Partial
-> **Verified against:** `310f333eb`
-> **Summary:** `RenderInterpolationClock` draws entities between their two last steps. The render scope exposes drawn joints and can sample an active camera track at the presented time.
+> **Verified against:** `f84f76c1d`
+> **Summary:** `RenderInterpolationClock` draws entities between their two last steps. The render scope exposes drawn joints, supports draw-only skinned child placement and can sample a camera track at the presented time.
 > **Code:** `CasaEngine/Framework/Scene/Interpolation/RenderInterpolationClock.cs`, `CasaEngine/Core/Math/LocalTransform.cs` (`LocalTransformRenderState`), `CasaEngine/Core/Math/IRenderScope.cs`, `CasaEngine/Core/Math/TransformWriteGuard.cs`, `SceneComponent.AttachRenderInterpolation`, `WorldRuntimeSystems` (clocks of a world), `CasaEngineGame.Draw` (scope)
 
 A logic that moves its entities at a fixed rate lower than the screen (a step of 1/15 s, a fixed physics step) is drawn
@@ -97,6 +97,21 @@ For a draw-time marker, resolve the joint index from the skeleton once. In `Draw
 `joint * mesh.WorldMatrixWithScale` and project its translation with the active view's camera and viewport. This uses
 the full drawn hierarchy; don't interpolate the joint's world positions yourself or mix it with a camera read made in `Update`.
 
+### Place a skinned child from a drawn joint (ADR-0343)
+
+Resolve the joint index on the source's current skeleton. Call `child.BindDrawnJointXZ(source, jointIndex)` once both
+components have their place in the scene graph. The source must be the child's direct spatial parent: either its parent
+component, or the root of its parent entity if the child is itself an entity root.
+
+In the draw scope, the child replaces its local X and Z in the submitted matrix with the composed joint's **model-space**
+translation. The parent transform is then applied once. The child's own Y, rotation, scale and blend settings are
+preserved. This does not move the child in logic, change any transform getter or update its bounds. Culling still uses
+the ordinary bounds: the bound joint can put the drawn mesh outside them.
+
+Use `ClearDrawnJointXZ()` to remove the runtime binding. Without active interpolation, or with an unavailable joint or an
+invalidated parent or skeleton, the mesh draws at its ordinary placement. Re-resolve and bind after replacing the source
+skeleton; the binding does not follow a joint name or serialize with the scene.
+
 ### Read a drawn camera track (ADR-0342)
 
 Set `PerspectiveCameraComponent.SampleCameraTrackAtRenderTime = true` on a camera whose root is attached to the clock.
@@ -104,6 +119,8 @@ Commit after the track has posed the logic camera. In the render scope, the came
 position between the committed positions instead of blending the two resulting camera poses. The existing camera getters
 give the same pose and optics to a draw-time caller as to the view. See
 [camera behaviour components](camera-behaviour-components.md#render-time-track-sampling-adr-0342) for the limits.
+For a standalone track that advances once before several commits, align its play to the clock so each commit captures
+its own track time rather than repeating the latest logic position.
 
 ## Limits
 
@@ -120,5 +137,5 @@ give the same pose and optics to a draw-time caller as to the view. See
 
 ## Demo
 
-`Render interpolation demo` shows the clock. `Cutscene driven camera demo` shows drawn joint projection and track sampling
-with a standalone camera track and a director-driven follow (see [demos-check-notes.md](demos-check-notes.md#cutscene-driven-camera-demo)).
+`Render interpolation demo` shows the clock. `Cutscene driven camera demo` shows dated standalone catch-up commits,
+final-interval driven follow and draw-only child placement (see [demos-check-notes.md](demos-check-notes.md#cutscene-driven-camera-demo)).

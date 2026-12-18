@@ -7,7 +7,9 @@ using CasaEngine.Core.Logging;
 using CasaEngine.Engine.Primitives.ThreeD;
 using CasaEngine.Framework.Application;
 using CasaEngine.Framework.Cutscenes;
+using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.Rendering.Models;
+using CasaEngine.Framework.Scene.Cameras;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Framework.Scene.Interpolation;
@@ -31,8 +33,8 @@ namespace CasaEngine.Demos.Demos;
 /// (ADR-0323): the directors attach the model, the demo attaches the camera to the same <see cref="RenderInterpolationClock"/>,
 /// and the demo commits that clock right after its steps. The start of each piece is a cut, not a movement to draw (ADR-0325 P7).
 /// <para/>
-/// The standalone comparison plays the camera's own Hermite track at the same logic rate. Either mode can opt in to drawing
-/// from the fractional track position (ADR-0342). The reticle projects the drawn head joint through the active view's camera.
+/// The standalone comparison advances the Hermite track once before committing a batch of steps (ADR-0343).
+/// The reticle marks the drawn head joint and a child disk follows the drawn foot XZ when the demo's opt-ins are enabled.
 /// <para/>
 /// Types to look at: <see cref="CutsceneDirector"/> (<see cref="CutsceneDirector.Step"/>),
 /// <see cref="PlayCameraTrackCutsceneActionData"/> (<see cref="PlayCameraTrackCutsceneActionData.TrackName"/>,
@@ -52,6 +54,7 @@ public sealed class CutsceneDrivenCameraDemo : Demo
     private const string FollowTrackName = "driven_follow_orbit";
     private const string FrontTrackName = "driven_front_hold";
     private const string HeadBone = "mixamorig:Head";
+    private const string FootBone = "mixamorig:LeftFoot";
     private const string RunClip = "Run";
     private const float RunDistance = 6f;
     private const float RunSeconds = 3f;
@@ -61,6 +64,7 @@ public sealed class CutsceneDrivenCameraDemo : Demo
     private const float JumpTurnDegrees = -90f;
     private const int RestartDelaySteps = 20;
     private const int TraceLineCount = 6;
+    private const int CatchUpAfterStep = 19;
 
     private static readonly Vector3 ModelStart = new(0f, 0f, 3f);
 
@@ -71,11 +75,16 @@ public sealed class CutsceneDrivenCameraDemo : Demo
     private RenderInterpolationClock _clock;
     private CutsceneDirector _director;
     private CutsceneAsset _asset;
+    private CameraTrackAsset _followTrack;
     private SkinnedMeshComponent _model;
+    private RiggedModel _diskModel;
+    private SkinnedMeshComponent _drawnDisk;
+    private SkinnedMeshComponent _logicDisk;
     private PerspectiveCameraComponent _camera;
     private SteppedCameraTrack _cameraTrack;
     private Texture2D _pixel;
     private int _headJoint;
+    private int _footJoint;
     private bool _standalone;
     private int _standaloneStep;
     private DisplaySettings _previousDisplay;
@@ -83,24 +92,26 @@ public sealed class CutsceneDrivenCameraDemo : Demo
     private int _rateWindowFrames;
     private double _measuredFramesPerSecond;
     private (float Fov, float Near, float Far) _logicOptics;
+    private Vector3 _logicEye;
+    private bool _followingHead;
     private double _accumulatedSeconds;
     private bool _autoPlayPending;
     private int _restartCountdown = -1;
     private string _poseText = string.Empty;
+    private string _catchUpText = string.Empty;
 
     public override string Title => "Cutscene driven camera demo";
 
     public override string Description =>
-        "A model runs and jumps through three camera tracks at 15 logic steps per second. The second track follows the head, " +
-        "marked by a reticle from the drawn pose. Compare with a standalone Hermite track that animates the field of view and " +
-        "clipping planes, and switch render-time track sampling on or off in either mode.";
+        "Compare a driven head follow through its final interval with a standalone Hermite track that catches up two steps " +
+        "in one update. The cyan disk can follow the drawn foot; the orange disk always shows the logic placement.";
 
     public override IReadOnlyList<DemoControl> Controls { get; } = new DemoControl[]
     {
         DemoControl.ForActions("restart the play from the start", "Cutscene.Restart"),
         DemoControl.ForActions("stop the play where it is", "Cutscene.Stop"),
         DemoControl.ForActions("switch between driven and standalone tracks and restart", "Cutscene.Reset"),
-        DemoControl.ForActions("turn render-time track sampling off or on", "ColorPipeline.Mode"),
+        DemoControl.ForActions("toggle render-time track sampling and drawn child placement", "ColorPipeline.Mode"),
         DemoControl.ForActions("turn the render interpolation off or on", "Ik.Toggle"),
     };
 
@@ -110,7 +121,7 @@ public sealed class CutsceneDrivenCameraDemo : Demo
         "One camera plays three pieces in a row, each naming its track with the key track; no piece is lost between two of them.",
         "The second piece follows the head bone and swings around the model while it jumps sideways and turns.",
         "The cyan reticle tracks the same head joint the renderer draws, using the same view as the scene.",
-        "The standalone track animates the lens and clipping planes; the overlay compares the drawn values with logic.",
+        "The standalone track advances once for a catch-up batch. The overlay compares the drawn eye and optics with logic.",
         "The start of each piece and the jump are cuts, not slides.",
     };
 
@@ -139,7 +150,18 @@ public sealed class CutsceneDrivenCameraDemo : Demo
             Logs.WriteWarning($"[CutsceneDrivenCameraDemo] The model has no '{HeadBone}' joint for the reticle.");
         }
 
-        _world.AddEntity(new Entity { Name = ModelName, RootComponent = _model });
+        var modelEntity = new Entity { Name = ModelName, RootComponent = _model };
+        if (_model.SkeletonDefinition?.TryGetJointIndex(FootBone, out _footJoint) == true)
+        {
+            AddFootDisks(game.GraphicsDevice);
+        }
+        else
+        {
+            Logs.WriteWarning($"[CutsceneDrivenCameraDemo] The model has no '{FootBone}' joint for the foot disks.");
+        }
+
+        _world.AddEntity(modelEntity);
+        _followTrack = game.AssetContentManager.LoadFromFile<CameraTrackAsset>($@"Cameras\{FollowTrackName}.cameratrack");
         AddScenery(game.GraphicsDevice);
         _pixel = new Texture2D(game.GraphicsDevice, 1, 1);
         _pixel.SetData(new[] { Color.White });
@@ -191,6 +213,8 @@ public sealed class CutsceneDrivenCameraDemo : Demo
 
             // A director attaches the models it poses, never a camera: the owner of the clock attaches it, once the entity is in the world.
             _camera.AttachRenderInterpolation(_clock);
+            _model.AttachRenderInterpolation(_clock);
+            UpdateDiskBinding();
             PlayFromStart();
         }
 
@@ -214,6 +238,7 @@ public sealed class CutsceneDrivenCameraDemo : Demo
         if (DemoInput.WasPressed(_game, "ColorPipeline.Mode") && _camera != null)
         {
             _camera.SampleCameraTrackAtRenderTime = !_camera.SampleCameraTrackAtRenderTime;
+            UpdateDiskBinding();
         }
 
         if (DemoInput.WasPressed(_game, "Ik.Toggle"))
@@ -224,13 +249,42 @@ public sealed class CutsceneDrivenCameraDemo : Demo
         // The game's own clock: whole steps of 1/15 s, the remainder kept for the next frame.
         _accumulatedSeconds += gameTime.ElapsedGameTime.TotalSeconds;
         _clock.Advance(gameTime.ElapsedGameTime.TotalSeconds);
-        while (_accumulatedSeconds >= StepSeconds)
+
+        int pendingSteps = (int)(_accumulatedSeconds / StepSeconds);
+        bool advanceStandalone = _standalone && _cameraTrack.IsPlaying && pendingSteps > 0;
+        if (advanceStandalone && _standaloneStep == CatchUpAfterStep && pendingSteps == 1)
+        {
+            // Hold one due step so the next update must catch up without a draw between its commits.
+            return;
+        }
+
+        double firstCommit = 0d;
+        if (advanceStandalone)
+        {
+            _cameraTrack.Advance(pendingSteps * StepSeconds);
+            firstCommit = _clock.TimeSeconds - _accumulatedSeconds + StepSeconds;
+        }
+
+        for (int step = 0; step < pendingSteps; step++)
         {
             _accumulatedSeconds -= StepSeconds;
-            StepOnce();
+            StepOnce(advanceStandalone);
+            PlaceLogicDisks();
 
             // Both the skeleton and camera are final for this step, even when another step runs before drawing.
             _clock.Commit(_accumulatedSeconds);
+        }
+
+        if (advanceStandalone && pendingSteps > 1)
+        {
+            _catchUpText = string.Create(CultureInfo.InvariantCulture,
+                $"Catch-up through step {_standaloneStep}: commits {firstCommit:0.000} to {_clock.TimeSeconds - _accumulatedSeconds:0.000} s | 1 track advance, {pendingSteps} commits");
+            Logs.WriteInfo($"[CutsceneDrivenCameraDemo] {_catchUpText}");
+        }
+
+        if (advanceStandalone && _cameraTrack.IsEnded)
+        {
+            _restartCountdown = RestartDelaySteps;
         }
 
         RefreshPoseText();
@@ -260,11 +314,33 @@ public sealed class CutsceneDrivenCameraDemo : Demo
             .Append(", ").Append(StepsPerSecond).Append(" steps/s, step ").Append(_standalone ? _standaloneStep : _director.PlayElapsedFrames)
             .Append(CultureInfo.InvariantCulture, $" | {_measuredFramesPerSecond:0.0} fps (target 60)\n");
         _traceText.Append(_clock.IsEnabled ? "Interpolation ON" : "Interpolation OFF")
-            .AppendLine(_camera.SampleCameraTrackAtRenderTime ? " | Track sampling ON" : " | Track sampling OFF");
+            .Append(_camera.SampleCameraTrackAtRenderTime ? " | Track sample + child binding ON" : " | Track sample + child binding OFF")
+            .AppendLine(CultureInfo.InvariantCulture, $" | alpha {_clock.Alpha:0.00}");
         _traceText.Append(CultureInfo.InvariantCulture,
             $"FOV (deg) / near / far: drawn {MathHelper.ToDegrees(_camera.FieldOfView):0.00} / {_camera.NearPlane:0.00} / {_camera.FarPlane:0.00}");
         _traceText.AppendLine(CultureInfo.InvariantCulture, $"   logic {_logicOptics.Fov:0.00} / {_logicOptics.Near:0.00} / {_logicOptics.Far:0.00}");
         _traceText.AppendLine(_poseText);
+        Vector3 drawnEye = _camera.Position;
+        _traceText.AppendLine(CultureInfo.InvariantCulture,
+            $"Eye drawn {Format(drawnEye)} | logic {Format(_logicEye)} | gap {Vector3.Distance(drawnEye, _logicEye):0.0000} m");
+        if (_drawnDisk != null && _model.TryGetDrawnJoint(_footJoint, out var foot))
+        {
+            _traceText.AppendLine(CultureInfo.InvariantCulture,
+                $"Foot XZ drawn ({foot.M41:0.000}, {foot.M43:0.000}) | orange logic disk ({_logicDisk.LocalPosition.X:0.000}, {_logicDisk.LocalPosition.Z:0.000})");
+        }
+
+        if (_standalone)
+        {
+            _traceText.AppendLine(_catchUpText);
+        }
+        else if (_followingHead && _cameraTrack.IsEnded && _model.TryGetDrawnJoint(_headJoint, out var head)
+                 && _followTrack.TrySample(_followTrack.LastFrame - 1d + _clock.Alpha, out var key))
+        {
+            Vector3 headWorld = Vector3.Transform(head.Translation, _model.WorldMatrixWithScale);
+            _traceText.AppendLine(CultureInfo.InvariantCulture,
+                $"Final follow interval (logic ended): eye - key - drawn head = {(drawnEye - key.Position - headWorld).Length():0.0000} m");
+        }
+
         for (int index = 0; index < _trace.Count; index++)
         {
             _traceText.AppendLine(_trace[index]);
@@ -294,6 +370,11 @@ public sealed class CutsceneDrivenCameraDemo : Demo
 
         _pixel?.Dispose();
         _pixel = null;
+        _diskModel?.Dispose();
+        _diskModel = null;
+        _logicDisk = null;
+        _drawnDisk = null;
+        _followTrack = null;
         _game?.ApplyDisplaySettings(_previousDisplay, persistToProjectSettings: false);
         _clock = null;
         _director = null;
@@ -364,7 +445,7 @@ public sealed class CutsceneDrivenCameraDemo : Demo
         };
     }
 
-    private void StepOnce()
+    private void StepOnce(bool advanceStandalone)
     {
         if (_director == null)
         {
@@ -381,14 +462,10 @@ public sealed class CutsceneDrivenCameraDemo : Demo
         {
             _director.Step();
         }
-        else if (_cameraTrack.IsPlaying)
+        else if (advanceStandalone)
         {
-            _cameraTrack.Step();
             _standaloneStep++;
-            if (_cameraTrack.IsEnded)
-            {
-                _restartCountdown = RestartDelaySteps;
-            }
+            _model.SeekAnimation((float)(_standaloneStep * StepSeconds));
         }
     }
 
@@ -401,16 +478,27 @@ public sealed class CutsceneDrivenCameraDemo : Demo
 
         _restartCountdown = -1;
         _standaloneStep = 0;
+        _followingHead = false;
+        _catchUpText = string.Empty;
         _trace.Clear();
         _director.Stop();
         _cameraTrack.Stop();
         ResetPose();
         if (_standalone)
         {
+            _model.AnimationPlaybackSpeed = 0f;
+            if (!_model.PlayAnimation(RunClip))
+            {
+                Logs.WriteWarning($"[CutsceneDrivenCameraDemo] Clip '{RunClip}' not found for the standalone comparison.");
+            }
+
             _cameraTrack.Play();
+            _cameraTrack.AlignPresentationClock(_clock, _clock.TimeSeconds - _accumulatedSeconds, 0d);
+            _model.ResetInterpolation();
         }
         else
         {
+            _model.AnimationPlaybackSpeed = 1f;
             InitializeCamera(_camera);
             _camera.FieldOfView = PerspectiveCameraComponent.DefaultFieldOfView;
             _camera.NearPlane = CameraComponent.DefaultNearPlane;
@@ -418,6 +506,7 @@ public sealed class CutsceneDrivenCameraDemo : Demo
             _director.Play(_asset);
         }
 
+        PlaceLogicDisks();
         _camera.ResetInterpolation();
     }
 
@@ -442,9 +531,9 @@ public sealed class CutsceneDrivenCameraDemo : Demo
         }
 
         Vector3 model = _model.WorldMatrixWithScale.Translation;
-        Vector3 camera = _camera.Position;
+        _logicEye = _camera.Position;
         float yaw = MathHelper.ToDegrees(MathF.Atan2(-_model.WorldMatrixWithScale.Forward.X, -_model.WorldMatrixWithScale.Forward.Z));
-        _poseText = $"model {Format(model)}  turned {yaw:0}  camera {Format(camera)}";
+        _poseText = $"model {Format(model)}  turned {yaw:0}";
         _logicOptics = (MathHelper.ToDegrees(_camera.FieldOfView), _camera.NearPlane, _camera.FarPlane);
     }
 
@@ -474,6 +563,15 @@ public sealed class CutsceneDrivenCameraDemo : Demo
 
     private void OnEvent(in CutsceneEventNotification notification)
     {
+        if (notification.Name == "piece 2: follows the head")
+        {
+            _followingHead = true;
+        }
+        else if (notification.Name == "piece 3: from in front")
+        {
+            _followingHead = false;
+        }
+
         string line = $"'{notification.Name}' at step {notification.ElapsedFrames} ({notification.ElapsedSeconds:0.000} s)";
         Logs.WriteInfo($"[CutsceneDrivenCameraDemo] {line}");
         _trace.Add(line);
@@ -490,12 +588,89 @@ public sealed class CutsceneDrivenCameraDemo : Demo
             // The pause before the next play is counted in steps of the same clock.
             _restartCountdown = RestartDelaySteps;
         }
-        else if (args.State != CutsceneRuntimeState.Stopped)
-        {
-            Logs.WriteWarning($"[CutsceneDrivenCameraDemo] the cutscene ended as {args.State}.");
+            else if (args.State != CutsceneRuntimeState.Stopped)
+            {
+                Logs.WriteWarning($"[CutsceneDrivenCameraDemo] the cutscene ended as {args.State}.");
+            }
         }
-    }
 
+        private void AddFootDisks(GraphicsDevice device)
+        {
+            var cylinder = new CylinderPrimitive(height: 0.02f, diameter: 0.32f);
+            var vertices = new VertexPositionTextureNormalTangentWeights[cylinder.Vertices.Count];
+            for (int index = 0; index < vertices.Length; index++)
+            {
+                var vertex = cylinder.Vertices[index];
+                vertices[index] = new VertexPositionTextureNormalTangentWeights
+                {
+                    Position = vertex.Position,
+                    Normal = vertex.Normal,
+                    TextureCoordinate = vertex.TextureCoordinate,
+                    Color = Vector4.One,
+                    BlendWeights = Vector4.UnitX,
+                };
+            }
+
+            var node = new RiggedModel.RiggedModelNode { Name = "Disk", IsThisARealBone = true, BoneShaderFinalTransformIndex = 0 };
+            _diskModel = new RiggedModel
+            {
+                RootNodeOfTree = node,
+                Meshes =
+                [
+                    new RiggedModel.RiggedModelMesh
+                    {
+                        Vertices = vertices,
+                        Indices = cylinder.Indices.ConvertAll(static index => (int)index).ToArray(),
+                        NodeRefContainingAnimatedTransform = node,
+                        Min = new Vector3(-0.16f, -0.01f, -0.16f),
+                        Max = new Vector3(0.16f, 0.01f, 0.16f),
+                        MeshInitialTransformFromNodeMg = Matrix.Identity,
+                    },
+                ],
+            };
+            _diskModel.FlatListToAllNodes.Add(node);
+            _diskModel.InitializeRuntimeAnimation();
+            _diskModel.Initialize(device);
+            var mesh = new SkinnedMesh();
+            mesh.SetRiggedModel(_diskModel);
+
+            _logicDisk = new SkinnedMeshComponent { SkinnedMesh = mesh, TintColor = Color.Orange.ToVector3(), TintAmount = 1f };
+            _logicDisk.LocalPosition = new Vector3(0f, 0.025f, 0f);
+            _model.Owner.AddChild(new Entity { Name = "LogicFootDisk", RootComponent = _logicDisk });
+            _drawnDisk = new SkinnedMeshComponent { SkinnedMesh = mesh, TintColor = Color.Cyan.ToVector3(), TintAmount = 1f };
+            _drawnDisk.LocalPosition = new Vector3(0f, 0.055f, 0f);
+            _drawnDisk.LocalScale = new Vector3(0.65f, 1f, 0.65f);
+            _model.Owner.AddChild(new Entity { Name = "DrawnFootDisk", RootComponent = _drawnDisk });
+        }
+
+        private void UpdateDiskBinding()
+        {
+            if (_drawnDisk == null)
+            {
+                return;
+            }
+
+            if (_camera.SampleCameraTrackAtRenderTime)
+            {
+                _drawnDisk.BindDrawnJointXZ(_model, _footJoint);
+            }
+            else
+            {
+                _drawnDisk.ClearDrawnJointXZ();
+            }
+        }
+
+        private void PlaceLogicDisks()
+        {
+            if (_logicDisk == null || _model.CurrentModelPose is not { } pose)
+            {
+                return;
+            }
+
+            Vector3 foot = pose.GetTransform(_footJoint).Translation;
+            _logicDisk.LocalPosition = new Vector3(foot.X, _logicDisk.LocalPosition.Y, foot.Z);
+            _drawnDisk.LocalPosition = new Vector3(foot.X, _drawnDisk.LocalPosition.Y, foot.Z);
+        }
     // A wide ground and pillars along the two lanes of the model, so the camera shows the scenery sliding past.
     private void AddScenery(GraphicsDevice graphicsDevice)
     {
@@ -532,6 +707,6 @@ public sealed class CutsceneDrivenCameraDemo : Demo
     {
         public override void Update(float elapsedTime) { }
 
-        public void Step() => base.Update((float)StepSeconds);
+        public void Advance(double seconds) => base.Update((float)seconds);
     }
 }
