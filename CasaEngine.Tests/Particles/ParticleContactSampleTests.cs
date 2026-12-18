@@ -11,15 +11,17 @@ namespace CasaEngine.Tests.Particles;
 public sealed class ParticleContactSampleTests(ITestOutputHelper output)
 {
     [Theory]
+    [InlineData(15)]
     [InlineData(30)]
     [InlineData(60)]
     [InlineData(0)]
     public void TheCasingReplaysItsBirthAndBothContactsOnEachClock(int cadence)
     {
         var fixture = Load("CasingContacts");
+        var spawnPoint = new Vector3(-0.4f, 0.9f, 0.25f);
         var runtime = new ParticleRuntimeInstance(fixture)
         {
-            WorldMatrix = Matrix.CreateTranslation(0, 0.9f, 0),
+            WorldMatrix = Matrix.CreateTranslation(spawnPoint),
         };
         var first = Play();
         var second = Play();
@@ -28,7 +30,10 @@ public sealed class ParticleContactSampleTests(ITestOutputHelper output)
         Snapshot[] events = first.Where(step => step.ChildCount != 0).ToArray();
         Assert.Equal(3, events.Length);
         Assert.All(events, step => Assert.Equal(8, step.ChildCount));
-        Assert.True(events[0].ChildPosition.Y > 0.8f);
+        Snapshot birth = first.First(step => step.ParentAlive);
+        Assert.Equal(birth, events[0]);
+        // Variable updates already move the parent during its birth step.
+        Assert.Equal(cadence == 0 ? spawnPoint : birth.Position, birth.ChildPosition);
         float height = fixture.Emitters[0].Collision!.GroundHeight;
         Assert.Equal(height, events[1].ChildPosition.Y);
         Assert.Equal(height, events[2].ChildPosition.Y);
