@@ -17,8 +17,10 @@ using CasaEngine.Framework.Input;
 using CasaEngine.Framework.Rendering.Models;
 using MGUI.Core.UI;
 using MGUI.Core.UI.Containers;
+using MGUI.Core.UI.Containers.Grids;
 using MGUI.Core.UI.Inspector;
 using MGUI.Core.UI.Text;
+using MGUI.Shared.Input.Mouse;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Newtonsoft.Json.Linq;
@@ -78,6 +80,8 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
     private readonly DocumentInspectorHistory _history;
 
     private MGElement? _viewportContent;
+    private MGElement? _workspaceContent;
+    private SystemOverviewCanvas? _systemOverview;
     private MGElement? _previewWorldContent;
     private MGElement? _inspectorRoot;
     private MGTextBlock? _headerText;
@@ -207,6 +211,113 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
 
     // ---- Content -------------------------------------------------------------------------------------------
 
+    internal MGElement CreateWorkspaceContent()
+    {
+        if (_workspaceContent != null)
+        {
+            return _workspaceContent;
+        }
+
+        var overview = new MGDockPanel(_window);
+        var toolbar = new MGDockPanel(_window) { Margin = new Thickness(4) };
+        var frame = CreateButton("Frame", () => _systemOverview!.FrameComposition(), preferredWidth: 56);
+        toolbar.TryAddChild(frame, Dock.Right);
+        toolbar.TryAddChild(new MGTextBlock(_window, "[b]System Overview[/b]") { VerticalAlignment = VerticalAlignment.Center }, Dock.Left);
+        overview.TryAddChild(toolbar, Dock.Top);
+        overview.TryAddChild(new MGTextBlock(_window, "Middle drag to pan; wheel to zoom; F to frame.")
+        {
+            WrapText = true,
+            Margin = new Thickness(6, 0, 6, 4),
+            Opacity = 0.8f,
+        }, Dock.Top);
+        _systemOverview = new SystemOverviewCanvas(_window, Selection, ReleaseInputIfOutside);
+        overview.TryAddChild(_systemOverview, Dock.Top);
+
+        var preview = new MGDockPanel(_window);
+        preview.TryAddChild(new MGTextBlock(_window, "[b]Preview[/b]") { Margin = new Thickness(8, 6, 4, 3) }, Dock.Top);
+        preview.TryAddChild(CreateContent(), Dock.Top);
+
+        var splitter = new MGGridSplitter(_window);
+        var workspace = new MGGrid(_window)
+        {
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            VerticalAlignment = VerticalAlignment.Stretch,
+        };
+        workspace.AddRow(GridLength.CreateWeightedLength(1));
+        workspace.AddColumn(GridLength.CreateWeightedLength(1));
+        workspace.AddColumn(GridLength.CreatePixelLength(splitter.Size));
+        workspace.AddColumn(GridLength.CreateWeightedLength(1.25));
+        workspace.TryAddChild(0, 0, overview);
+        workspace.TryAddChild(0, 1, splitter);
+        workspace.TryAddChild(0, 2, preview);
+
+        TimelineDataChanged += RefreshSystemOverview;
+        EditorAssetCatalogService.AssetAdded += OnOverviewReferenceChanged;
+        EditorAssetCatalogService.AssetRemoved += OnOverviewReferenceChanged;
+        EditorAssetCatalogService.AssetRenamed += OnOverviewReferenceRenamed;
+        EditorAssetCatalogService.AssetCleared += OnOverviewCatalogCleared;
+        RefreshSystemOverview();
+        _workspaceContent = workspace;
+        return workspace;
+    }
+
+    internal SystemOverviewCanvas? SystemOverview => _systemOverview;
+
+    private void RefreshSystemOverview()
+    {
+        if (_asset == null || _systemOverview == null)
+        {
+            return;
+        }
+
+        var nodes = new SystemOverviewCanvas.Node[_asset.Elements.Count];
+        for (int i = 0; i < nodes.Length; i++)
+        {
+            var element = _asset.Elements[i];
+            var entry = Selection.Entries[i];
+            string path = ElementPrefix + i;
+            SystemOverviewCanvas.Row Row(string group, string label) => new(Selection.GetId(path + "/" + group), label);
+            var tracks = Row(TracksGroup, "Tracks");
+            SystemOverviewCanvas.Row[] rows = element switch
+            {
+                VisualEffectMeshElement => [Row(AnchorGroup, "Anchor"), Row(ResourcesGroup, "Resources"), tracks],
+                VisualEffectParticlesElement particles =>
+                    [Row(AnchorGroup, "Anchor"), Row(ResourcesGroup, DescribeParticleReference(particles.ParticleAssetId)), tracks],
+                VisualEffectBoundMeshesElement => [Row(BindingGroup, "Binding"), tracks],
+                _ => [tracks],
+            };
+            string type = DescribeType(element.Type);
+            string label = string.IsNullOrWhiteSpace(element.Name) ? type : $"{element.Name} ({type})";
+            nodes[i] = new SystemOverviewCanvas.Node(entry.Id, label, rows);
+        }
+
+        _systemOverview.SetComposition(Selection.GetId("effect"),
+            string.IsNullOrWhiteSpace(_asset.Name) ? "Visual effect" : _asset.Name, nodes);
+    }
+
+    private static string DescribeParticleReference(Guid id)
+    {
+        if (id == Guid.Empty)
+        {
+            return "Particle: none";
+        }
+
+        return AssetCatalog.Get(id) is { } info ? Path.GetFileName(info.FileName) : $"Missing .particle ({id})";
+    }
+
+    private void OnOverviewReferenceChanged(object? sender, AssetInfo asset)
+    {
+        if (string.Equals(asset.AssetType, ParticleAssetType, StringComparison.OrdinalIgnoreCase))
+        {
+            RefreshSystemOverview();
+        }
+    }
+
+    private void OnOverviewReferenceRenamed(object? sender, CasaEngine.Core.Design.EventArgs<AssetInfo, string> e)
+        => OnOverviewReferenceChanged(sender, e.Value);
+
+    private void OnOverviewCatalogCleared(object? sender, EventArgs e) => RefreshSystemOverview();
+
     /// <summary>The tab: the playback toolbar above the standard viewport on the preview world. Built on first call.</summary>
     public MGElement CreateContent()
     {
@@ -223,26 +334,26 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
 
         if (_editorRuntime != null && _graphicsDevice != null && _windowInputSource != null)
         {
-            var toolbar = new MGStackPanel(_window, Orientation.Horizontal)
+            var toolbar = new MGWrapPanel(_window, Orientation.Horizontal)
             {
                 Spacing = 4,
                 Margin = new Thickness(4, 4, 4, 4),
             };
-            var playPause = CreateButton("Play", TogglePlayback);
+            var playPause = CreateButton("Play", TogglePlayback, preferredWidth: 60);
             _playPauseLabel = playPause.Content as MGTextBlock;
             toolbar.TryAddChild(playPause);
-            _stepButton = CreateButton("Step", StepPreview);
+            _stepButton = CreateButton("Step", StepPreview, preferredWidth: 52);
             toolbar.TryAddChild(_stepButton);
-            toolbar.TryAddChild(CreateButton("Restart", () => RestartPreview(false)));
+            toolbar.TryAddChild(CreateButton("Restart", () => RestartPreview(false), preferredWidth: 64));
             toolbar.TryAddChild(CreateButton("Frame effect", FramePreview));
             _playbackText = new MGTextBlock(_window, string.Empty)
             {
-                VerticalAlignment = VerticalAlignment.Center,
-                Margin = new Thickness(8, 0, 0, 0),
+                Margin = new Thickness(8, 0, 8, 4),
                 Opacity = 0.8f,
+                WrapText = true,
             };
-            toolbar.TryAddChild(_playbackText);
             root.TryAddChild(toolbar, Dock.Top);
+            root.TryAddChild(_playbackText, Dock.Top);
             _previewProblemsText = new MGTextBlock(_window, string.Empty)
             {
                 Margin = new Thickness(8, 0, 8, 4),
@@ -330,6 +441,10 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
             Margin = new Thickness(6, 0, 6, 6),
         };
         DocumentInspectorSettings.RememberLabelColumnWidth(_inspector, InspectorSettingsKey);
+        var scroll = _inspector.ScrollViewer;
+        var selectionMouse = scroll.MouseHandler.Tracker.CreateHandler(scroll, (double?)null, HandledInputPolicy.Self | HandledInputPolicy.Descendant);
+        selectionMouse.LMBPressedInside += OnInspectorRowPressed;
+        scroll.OnEndUpdateContents += (_, _) => selectionMouse.ManualUpdate();
 
         var root = new MGDockPanel(_window)
         {
@@ -345,6 +460,41 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
 
         RefreshInspectorRows();
         return _inspectorRoot;
+    }
+
+    private void OnInspectorRowPressed(object? sender, BaseMousePressedEventArgs e)
+    {
+        if (_inspector == null || _inspector.ScrollViewer.Content is not MGStackPanel rows)
+        {
+            return;
+        }
+
+        var scroll = _inspector.ScrollViewer;
+        if (!scroll.ContentViewport.Contains(scroll.ConvertCoordinateSpace(CoordinateSpace.Screen, CoordinateSpace.Layout, e.Position)))
+        {
+            return;
+        }
+
+        for (int i = 0; i < _inspector.VisibleNodes.Count && i < rows.Children.Count; i++)
+        {
+            var row = rows.Children[i];
+            if (!row.LayoutBounds.Contains(row.ConvertCoordinateSpace(CoordinateSpace.Screen, CoordinateSpace.Layout, e.Position)))
+            {
+                continue;
+            }
+
+            for (InspectorNode? node = _inspector.VisibleNodes[i]; node != null; node = node.Parent)
+            {
+                Guid id = Selection.GetId(node.Id);
+                if (id != Guid.Empty)
+                {
+                    Selection.Select(id, reveal: false);
+                    break;
+                }
+            }
+
+            break;
+        }
     }
 
     private static InspectorEditorRegistry CreateEditorRegistry()
@@ -514,6 +664,15 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
         }
 
         _disposed = true;
+        if (_systemOverview != null)
+        {
+            TimelineDataChanged -= RefreshSystemOverview;
+            EditorAssetCatalogService.AssetAdded -= OnOverviewReferenceChanged;
+            EditorAssetCatalogService.AssetRemoved -= OnOverviewReferenceChanged;
+            EditorAssetCatalogService.AssetRenamed -= OnOverviewReferenceRenamed;
+            EditorAssetCatalogService.AssetCleared -= OnOverviewCatalogCleared;
+        }
+
         Selection.Reset();
 
         // The viewport goes first: it stops showing the preview world before the world is released.
@@ -728,9 +887,13 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
     }
 
     private const string ElementPrefix = "elements/element";
+    private const string AnchorGroup = "anchor";
+    private const string ResourcesGroup = "resources";
+    private const string BindingGroup = "binding";
+    private const string TracksGroup = "tracks";
 
     private static string TrackPath(int elementIndex, VisualEffectProperty property)
-        => $"{ElementPrefix}{elementIndex}/tracks/track_{VisualEffectProperties.GetName(property)}";
+        => $"{ElementPrefix}{elementIndex}/{TracksGroup}/track_{VisualEffectProperties.GetName(property)}";
 
     internal Guid GetTimelineTrackId(int elementIndex, VisualEffectProperty property)
         => Selection.GetId(TrackPath(elementIndex, property));
@@ -741,6 +904,7 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
     private void BuildSelectionProjection()
     {
         Selection.BeginProjection();
+        Selection.Add("effect");
         for (int index = 0; index < _asset!.Elements.Count; index++)
         {
             var element = _asset.Elements[index];
@@ -748,10 +912,15 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
             Selection.AddEntry(path, ElementTitle(element, index));
             if (element is VisualEffectMeshElement or VisualEffectParticlesElement)
             {
-                Selection.Add(path + "/anchor");
+                Selection.Add(path + "/" + AnchorGroup);
+                Selection.Add(path + "/" + ResourcesGroup);
+            }
+            else if (element is VisualEffectBoundMeshesElement)
+            {
+                Selection.Add(path + "/" + BindingGroup);
             }
 
-            Selection.Add(path + "/tracks");
+            Selection.Add(path + "/" + TracksGroup);
             foreach (var track in element.Tracks)
             {
                 string trackPath = TrackPath(index, track.Property);
@@ -1175,15 +1344,15 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
         switch (element)
         {
             case VisualEffectMeshElement:
-                BuildMeshRows(group, index);
                 BuildAnchorRows(group, index);
+                BuildMeshRows(group.Group(ResourcesGroup, "Resources"), index);
                 break;
             case VisualEffectParticlesElement:
-                BuildParticlesRows(group, index);
                 BuildAnchorRows(group, index);
+                BuildParticlesRows(group.Group(ResourcesGroup, "Resources"), index);
                 break;
             case VisualEffectBoundMeshesElement:
-                BuildBoundMeshesRows(group, index);
+                BuildBoundMeshesRows(group.Group(BindingGroup, "Binding"), index);
                 break;
         }
 
@@ -1267,7 +1436,7 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
 
     private void BuildAnchorRows(InspectorNodeBuilder group, int index)
     {
-        var anchor = group.Group("anchor", "Anchor");
+        var anchor = group.Group(AnchorGroup, "Anchor");
         anchor.Property(
             "source",
             new InspectorProperty<VisualEffectAnchorSource>(
@@ -1357,7 +1526,7 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
     private void BuildTrackRows(InspectorNodeBuilder group, int index)
     {
         VisualEffectElement element = _asset!.Elements[index];
-        var tracks = group.Group("tracks", "Tracks");
+        var tracks = group.Group(TracksGroup, "Tracks");
         if (element.Tracks.Count == 0)
         {
             tracks.Header("none", "No property is animated.");

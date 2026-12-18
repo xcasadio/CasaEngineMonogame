@@ -142,7 +142,7 @@ internal sealed class VisualEffectTimelinePanel : ITimelineContextMenuProvider
 
         Timeline.SetSelectedItemId(null, notify: false);
         Guid trackId = Timeline.GetTrack(selected) != null ? selected : entry;
-        if (trackId == Guid.Empty)
+        if (Timeline.GetTrack(trackId) == null)
         {
             Timeline.ClearSelectedTrack();
         }

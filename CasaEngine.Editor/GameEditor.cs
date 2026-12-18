@@ -6257,7 +6257,7 @@ public partial class GameEditor : Game, IObservableUpdate
                 CanClose = true,
                 CanFloat = true,
                 CanAutoHide = false,
-                ContentFactory = visualEffectPanel.CreateContent,
+                ContentFactory = visualEffectPanel.CreateWorkspaceContent,
             };
 
             DockOperation.DockAsTab(_dockHost!.LayoutModel, panelNode, targetGroup);

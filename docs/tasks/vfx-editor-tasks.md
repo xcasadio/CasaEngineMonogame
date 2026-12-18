@@ -1,6 +1,6 @@
 # Plan agent IA — Éditeur d'effets visuels
 
-Plan approuvé par l'auteur le **2026-12-16** avec les recommandations O1 à O4. L'auteur a lancé **S1** le même jour et **S2** le **2026-12-18**. S3 attend la recette de S2 et un lancement explicite. Décision d'architecture : [ADR-0337](../decisions/0337-visual-effect-editor-workspace.md), `Proposed`.
+Plan approuvé par l'auteur le **2026-12-16** avec les recommandations O1 à O4. L'auteur a lancé **S1** le même jour, puis **S2** et **S3** le **2026-12-18**. S3 est lancé avant la recette de S2, qui reste à faire. Décision d'architecture : [ADR-0337](../decisions/0337-visual-effect-editor-workspace.md), `Proposed`.
 
 ## Objectif
 
@@ -262,7 +262,7 @@ Contraintes du mandat : réutiliser le contrôle Timeline et l'historique de l'�
 
 **Livrable autonome :** le graphe sert à lire la composition d'un coup d'œil et à naviguer vers un groupe éditable dans l'Inspector ; la visualisation reste disponible séparément.
 
-### ⏳ T3.1 — Graphe `.vfx` et piles de l'effet
+### 🧪 T3.1 — Graphe `.vfx` et piles de l'effet
 
 - Rôles : Advanced Executor Copilot `gpt-6.2-sol` (High) ; vérificateur Claude Opus 5.5 (Medium).
 - Objectif : offrir une vue MGUI avec panoramique, zoom et cadrage, racine effet, nœuds par élément et piles compactes.
@@ -271,6 +271,7 @@ Contraintes du mandat : réutiliser le contrôle Timeline et l'historique de l'�
   1. Projeter les éléments existants et leurs groupes (ancre, ressources, pistes, selon le type), avec un libellé de référence `.particle` sur l'élément qui la porte. L'asset référencé reste un autre document, pas une copie de ses émetteurs dans le graphe `.vfx`. Le contrôle réutilise la sélection S2 : un clic sur le nœud montre ses détails ; un clic sur une rangée cible le groupe correspondant. Le retour de l'Inspector, de la hiérarchie ou de la timeline souligne le bon nœud/rangée.
   2. Appliquer O4 pour le layout ; recalculer la projection sur changement de données, pas au dessin. Laisser Preview utilisable à côté du graphe et laisser les glissements de caméra/graphique hors de l'historique d'asset, sans interaction involontaire avec le viewport.
 - Validation : projection et hit-test avec nœuds de types différents, doublons, sélection fine et changement d'onglet ; smoke à deux tailles de fenêtre, avec pan/zoom, cadrage, focus clavier et clipping. Vérifier que les vues S1 et S2 restent utilisables.
+- Exécution du 2026-12-18 : les deux solutions Debug compilent et les 3 517 tests ciblés passent. Le smoke à 1 584 × 931 et 1 164 × 831 px confirme le cadrage par bouton ou par `F`, le clipping du graphe sans déplacement de la caméra Preview, la sélection partagée, le transport et la reprise du cadrage au retour dans l'onglet. Les documents `.particle` et cutscene ainsi que les deux démos runtime s'ouvrent ; les six fixtures contrôlées restent inchangées. Vérification indépendante et recette auteur S3 à faire.
 - Commit : `feat(editor): add a system overview for visual effects`
 
 ### ⏳ T3.2 — Graphe `.particle` et recette complète

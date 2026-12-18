@@ -1,13 +1,16 @@
 using CasaEngine.Editor.Controls;
 using CasaEngine.Editor.Controls.Timeline;
 using CasaEngine.Editor.History;
+using CasaEngine.EditorServices;
 using CasaEngine.EditorServices.Effects;
 using CasaEngine.EditorServices.History;
 using CasaEngine.Engine.Environment;
+using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Effects;
 using CasaEngine.Tests.ContentBrowser;
 using CasaEngine.Tests.UI;
 using MGUI.Core.UI;
+using MGUI.Core.UI.Containers;
 using MGUI.Core.UI.Inspector;
 using MGUI.Shared.Input.Mouse;
 using Microsoft.Xna.Framework;
@@ -194,6 +197,150 @@ public sealed class VisualEffectAssetInspectorPanelTests : IDisposable
         Assert.Null(timeline.ViewState.SelectedItemId);
         panel.SetDocument(document);
         Assert.True(timeline.IsItemSelected(document.Selection.Entries[1].Id));
+    }
+
+    [Fact]
+    public void System_Overview_Projects_Only_Effect_Elements_And_Preserves_Their_Stack_Identities()
+    {
+        var (panel, _) = Open(duplicate: true);
+        using var document = panel;
+        var effect = panel.Asset!;
+        var particle = new AssetInfo { Name = "Sparks", FileName = "Particles/Sparks.particle", AssetType = "particle" };
+        var particleId = particle.Id;
+        effect.Elements.Add(new VisualEffectParticlesElement { Name = "flash", ParticleAssetId = particleId });
+        effect.Elements.Add(new VisualEffectBoundMeshesElement { Name = "flash" });
+        panel.LoadAsset(effect, Path.Combine(_projectDirectory, "impact.vfx"));
+        panel.CreateWorkspaceContent();
+        var graph = panel.SystemOverview!;
+        var nodes = graph.Nodes;
+
+        Assert.Equal(4, nodes.Count);
+        Assert.NotEqual(nodes[0].Id, nodes[1].Id);
+        Assert.Equal(new[] { "Anchor", "Resources", "Tracks" }, nodes[1].Rows.Select(row => row.Label));
+        Assert.StartsWith("Missing .particle", nodes[2].Rows[1].Label);
+        Assert.Equal(new[] { "Binding", "Tracks" }, nodes[3].Rows.Select(row => row.Label));
+
+        try
+        {
+            EditorAssetCatalogService.Add(particle);
+            Assert.Equal("Sparks.particle", graph.Nodes[2].Rows[1].Label);
+            Assert.Equal(4, graph.Nodes.Count);
+            Guid anchorId = graph.Nodes[1].Rows[0].Id;
+            Assert.True(panel.Selection.Select(anchorId));
+            Assert.True(panel.MoveElement(1, -1));
+            Assert.Equal(anchorId, graph.Nodes[0].Rows[0].Id);
+            EditorHistoryService.Current.SetActiveContext(Context);
+            Assert.True(EditorHistoryService.Current.Undo());
+            Assert.Equal(anchorId, graph.Nodes[1].Rows[0].Id);
+            Assert.Equal(anchorId, panel.Selection.SelectedId);
+            Assert.False(panel.IsModified);
+        }
+        finally
+        {
+            EditorAssetCatalogService.TryRemoveEntry(particleId, out _);
+        }
+    }
+
+    [Fact]
+    public void System_Overview_Honors_Pointer_Clipping_And_Keeps_View_And_Selection_Per_Tab()
+    {
+        var harness = ContentBrowserViewTestHarness.Create(640, 480);
+        var (panel, _) = Open(duplicate: true, window: harness.Window);
+        using var document = panel;
+        var workspace = panel.CreateWorkspaceContent();
+        harness.Window.SetContent(workspace);
+        harness.AdvanceFrame(16);
+        harness.AdvanceFrame(32);
+        var graph = panel.SystemOverview!;
+        Guid target = graph.Nodes[1].Rows[0].Id;
+        Point anchorRow = FindGraphPoint(graph, target);
+        Point anchorScreen = graph.ConvertCoordinateSpace(CoordinateSpace.Layout, CoordinateSpace.Screen, anchorRow);
+        harness.Click(48, anchorScreen);
+        Assert.Equal(target, panel.Selection.SelectedId);
+        Assert.Same(graph, harness.Desktop.FocusedKeyboardHandler);
+
+        var hierarchy = new EffectHierarchyPanel(harness.Window, "No elements.");
+        hierarchy.SetSelection(panel.Selection);
+        Assert.Same(hierarchy.Tree.Items[1], hierarchy.Tree.SelectedItem);
+        var timeline = new VisualEffectTimelinePanel(harness.Window);
+        timeline.SetDocument(panel);
+        Guid key = panel.GetTimelineKeyId(0, VisualEffectProperty.Opacity, 1);
+        timeline.Timeline.SetSelectedItemId(key, notify: true);
+        Assert.True(panel.Selection.IsSelectedOrAncestor(graph.Nodes[0].Rows[2].Id));
+        Assert.False(panel.Selection.IsSelectedOrAncestor(target));
+
+        harness.AdvanceFrame(80, anchorScreen, scrollWheelValue: 120);
+        Assert.Equal(target, graph.HitTest(anchorRow));
+        var outside = new Point(graph.ActualLayoutBounds.Right + 24, anchorRow.Y);
+        var outsideScreen = graph.ConvertCoordinateSpace(CoordinateSpace.Layout, CoordinateSpace.Screen, outside);
+        harness.AdvanceFrame(96, anchorScreen, MouseButton.Middle, scrollWheelValue: 120);
+        harness.AdvanceFrame(112, anchorScreen + new Point(14, 0), MouseButton.Middle, scrollWheelValue: 120);
+        harness.AdvanceFrame(128, outsideScreen, MouseButton.Middle, scrollWheelValue: 120);
+        harness.AdvanceFrame(144, outsideScreen, scrollWheelValue: 120);
+        Assert.Equal(Guid.Empty, graph.HitTest(outside));
+        Assert.NotEqual(target, graph.HitTest(anchorRow));
+        Assert.Equal(key, panel.Selection.SelectedId);
+
+        var (second, _) = Open(duplicate: true, window: harness.Window);
+        using var secondDocument = second;
+        harness.Window.SetContent(second.CreateWorkspaceContent());
+        harness.AdvanceFrame(160, scrollWheelValue: 120);
+        var secondGraph = second.SystemOverview!;
+        Assert.Equal(secondGraph.Nodes[1].Rows[0].Id, secondGraph.HitTest(anchorRow));
+        Assert.Equal(Guid.Empty, second.Selection.SelectedId);
+        harness.Window.SetContent(workspace);
+        harness.AdvanceFrame(176, scrollWheelValue: 120);
+        Assert.NotEqual(target, graph.HitTest(anchorRow));
+
+        Point background = graph.ConvertCoordinateSpace(CoordinateSpace.Layout, CoordinateSpace.Screen, graph.ActualLayoutBounds.Location + new Point(2, 2));
+        harness.Click(192, background);
+        harness.AdvanceFrame(224, background, pressedKeys: [Keys.F], scrollWheelValue: 120);
+        Assert.Equal(target, graph.HitTest(anchorRow));
+        Assert.False(panel.IsModified);
+        EditorHistoryService.Current.SetActiveContext(Context);
+        Assert.False(EditorHistoryService.Current.Undo());
+        timeline.SetDocument(null);
+        hierarchy.SetSelection(null);
+    }
+
+    [Fact]
+    public void Inspector_Group_Press_Selects_The_Stack_Row_Without_Overriding_Collapse()
+    {
+        var harness = ContentBrowserViewTestHarness.Create(640, 900, surfaceHeight: 900);
+        var (panel, content) = Open(window: harness.Window);
+        using var document = panel;
+        harness.Window.SetContent(content);
+        harness.AdvanceFrame(16);
+        harness.AdvanceFrame(32);
+        var inspector = panel.Inspector!;
+        Assert.True(inspector.Tree.TryFind("elements/element0/anchor", out var anchor));
+        int index = inspector.VisibleNodes.ToList().IndexOf(anchor);
+        var rows = Assert.IsAssignableFrom<MGStackPanel>(inspector.ScrollViewer.Content);
+        var row = rows.Children[index];
+        Point screen = row.ConvertCoordinateSpace(CoordinateSpace.Layout, CoordinateSpace.Screen, row.LayoutBounds.Center);
+        harness.Click(48, screen);
+
+        Assert.Equal(panel.Selection.GetId(anchor.Id), panel.Selection.SelectedId);
+        Assert.False(inspector.IsExpanded(anchor));
+        Assert.False(panel.IsModified);
+    }
+
+    private static Point FindGraphPoint(SystemOverviewCanvas graph, Guid id)
+    {
+        Rectangle bounds = graph.ActualLayoutBounds;
+        for (int y = bounds.Top + 2; y < bounds.Bottom; y += 3)
+        {
+            for (int x = bounds.Left + 2; x < bounds.Right; x += 3)
+            {
+                var point = new Point(x, y);
+                if (graph.HitTest(point) == id)
+                {
+                    return point + new Point(4, 4);
+                }
+            }
+        }
+
+        throw new InvalidOperationException($"Expected a visible graph target for {id}.");
     }
 
     [Fact]
@@ -458,7 +605,7 @@ public sealed class VisualEffectAssetInspectorPanelTests : IDisposable
     {
         var (panel, _) = Open();
         const string anchor = "elements/element0/anchor";
-        const string bound = "elements/element1";
+        const string bound = "elements/element1/binding";
         Assert.False(InspectorAdoptionAssert.HasNode(panel.Inspector!, $"{anchor}/child_path"));
         Assert.True(InspectorAdoptionAssert.Property<VisualEffectAnchorSource>(panel.Inspector!, $"{anchor}/source").TrySetValue(VisualEffectAnchorSource.Target));
         Assert.True(panel.AddElement(VisualEffectElementType.BoundMeshes));

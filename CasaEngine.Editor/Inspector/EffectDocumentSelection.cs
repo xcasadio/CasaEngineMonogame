@@ -101,7 +101,9 @@ internal sealed class EffectDocumentSelection
         }
     }
 
-    public bool Select(Guid id)
+    public bool IsSelectedOrAncestor(Guid id) => _selection.Contains(id);
+
+    public bool Select(Guid id, bool reveal = true)
     {
         string? path = FindPath(id);
         if (id != Guid.Empty && path == null)
@@ -119,7 +121,7 @@ internal sealed class EffectDocumentSelection
             }
         }
 
-        if (path != null)
+        if (path != null && reveal)
         {
             _reveal();
         }
