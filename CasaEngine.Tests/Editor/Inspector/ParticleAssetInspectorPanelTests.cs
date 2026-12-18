@@ -17,6 +17,7 @@ using MGUI.Core.UI;
 using MGUI.Core.UI.Containers;
 using MGUI.Core.UI.Inspector;
 using Microsoft.Xna.Framework;
+using Newtonsoft.Json.Linq;
 using Xunit;
 
 namespace CasaEngine.Tests.Editor.Inspector;
@@ -692,6 +693,118 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
     }
 
     [Fact]
+    public void Inspector_Disabling_The_Last_V3_Feature_Writes_V2()
+    {
+        var rig = Open();
+        using var panel = rig.Panel;
+        const string prefix = "emitters/emitter0/";
+        Set("simulation/space", ParticleSimulationSpace.World);
+        AssertVersion(2);
+        foreach (string feature in new[] { "collision", "initialization/meshyaw", "initialization/velocityxgrid" })
+        {
+            Set(feature + "/enabled", true);
+            AssertVersion(3);
+            Set(feature + "/enabled", false);
+            AssertVersion(2);
+        }
+
+        Set("rendering/mode", ParticleRenderMode.Mesh);
+        Set("rendering/model", Guid.NewGuid());
+        AssertVersion(3);
+        Set("rendering/mode", ParticleRenderMode.Billboard);
+        Assert.Equal(Guid.Empty, rig.Emitter(0).Renderer.ModelAssetId);
+        AssertVersion(2);
+
+        void Set<T>(string row, T value) => Assert.True(Prop<T>(rig, prefix + row).TrySetValue(value));
+        void AssertVersion(int version)
+        {
+            Assert.True(panel.TrySaveLoadedAsset(out string? error), error);
+            var json = JObject.Parse(File.ReadAllText(Path.Combine(_projectDirectory, "fire.particle")));
+            Assert.Equal(version, json.Value<int>("version"));
+            Assert.Equal(version, json.Value<int>("schema_version"));
+        }
+    }
+
+    [Fact]
+    public void Inspector_Bounds_Collision_Values_Before_They_Reach_The_Runtime()
+    {
+        var rig = Open();
+        using var panel = rig.Panel;
+        Assert.True(Prop<ParticleSimulationSpace>(rig, "emitters/emitter0/simulation/space").TrySetValue(ParticleSimulationSpace.World));
+        Assert.True(Prop<bool>(rig, "emitters/emitter0/collision/enabled").TrySetValue(true));
+        const string prefix = "emitters/emitter0/collision/";
+        Check("restitution", 1.5f, 1f);
+        Check("restitution", -1f, 0f);
+        Check("retention", 2f, 1f);
+        Check("limit", -5, 0);
+        Assert.Empty(rig.Asset.Validate());
+
+        void Check<T>(string row, T input, T expected)
+        {
+            var property = Prop<T>(rig, prefix + row);
+            Assert.True(property.TrySetValue(input));
+            Assert.Equal(expected, property.GetValue());
+        }
+    }
+
+    [Fact]
+    public void Problems_Refreshes_Without_Rebuilding_When_A_Mesh_Blend_Becomes_Invalid()
+    {
+        var rig = Open();
+        using var panel = rig.Panel;
+        const string prefix = "emitters/emitter0/rendering/";
+        Assert.True(Prop<ParticleRenderMode>(rig, prefix + "mode").TrySetValue(ParticleRenderMode.Mesh));
+        Assert.True(Prop<Guid>(rig, prefix + "model").TrySetValue(Guid.NewGuid()));
+        var problems = Assert.IsType<MGTextBlock>(CustomRow(rig, "problems/state"));
+        Assert.Equal("Preview not checked", problems.Text);
+
+        var blend = Prop<ParticleBlendMode>(rig, prefix + "blend");
+        Assert.True(blend.TrySetValue(ParticleBlendMode.Multiply));
+        Assert.Same(problems, CustomRow(rig, "problems/state"));
+        Assert.Contains("Alpha or Additive", problems.Text);
+        Assert.True(blend.TrySetValue(ParticleBlendMode.Additive));
+        Assert.Equal("Preview not checked", problems.Text);
+    }
+
+    [Fact]
+    public void Removed_Rule_Writes_V2_But_Its_Emitters_Keep_Their_Ids_Across_Undo()
+    {
+        var rig = Open();
+        using var panel = rig.Panel;
+        const string group = "emitters/emitter0/subemitters";
+        Assert.True(Prop<ParticleSimulationSpace>(rig, "emitters/emitter1/simulation/space").TrySetValue(ParticleSimulationSpace.World));
+        Assert.True(panel.Selection.Select(panel.Selection.GetId(group)));
+        Click(rig, CustomRow(rig, group + "/add"));
+        Guid sourceId = rig.Emitter(0).EmitterId;
+        Guid targetId = Assert.Single(rig.Emitter(0).SubEmitters).TargetEmitterId;
+        AssertVersion(3);
+
+        Click(rig, CustomRow(rig, group + "/rule0/remove"));
+        AssertVersion(2);
+        Assert.True(Prop<string>(rig, "emitters/emitter0/name").TrySetValue("Renamed"));
+        Stack().Undo();
+        Assert.Equal(sourceId, rig.Emitter(0).EmitterId);
+        Assert.Equal(targetId, rig.Emitter(1).EmitterId);
+        Stack().Undo();
+        Assert.Equal(targetId, Assert.Single(rig.Emitter(0).SubEmitters).TargetEmitterId);
+        AssertVersion(3);
+        Stack().Undo();
+        Assert.Empty(rig.Emitter(0).SubEmitters);
+        AssertVersion(2);
+
+        void AssertVersion(int version)
+        {
+            Assert.True(panel.TrySaveLoadedAsset(out string? error), error);
+            var json = JObject.Parse(File.ReadAllText(Path.Combine(_projectDirectory, "fire.particle")));
+            Assert.Equal(version, json.Value<int>("version"));
+            foreach (var emitter in Assert.IsType<JArray>(json["emitters"]))
+            {
+                Assert.Equal(version == 3, emitter["emitter_id"] != null);
+            }
+        }
+    }
+
+    [Fact]
     public void SubEmitter_Target_Tracks_Identity_And_An_Invalid_Removal_Is_Undoable()
     {
         var rig = Open(emitterCount: 4);
@@ -707,10 +820,14 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
         Click(rig, CustomRow(rig, group + "/add"));
         Guid firstTarget = Assert.Single(rig.Emitter(0).SubEmitters).TargetEmitterId;
         Assert.Equal(rig.Emitter(1).EmitterId, firstTarget);
+        Assert.False(panel.Inspector.Tree.TryFind("emitters/emitter1/subemitters/add", out _));
+        Assert.True(panel.Inspector.Tree.TryFind("emitters/emitter1/subemitters/requirements", out _));
         Stack().Undo();
         Assert.Empty(rig.Emitter(0).SubEmitters);
         Stack().Redo();
         Assert.Equal(firstTarget, Assert.Single(rig.Emitter(0).SubEmitters).TargetEmitterId);
+        Assert.True(Prop<int>(rig, rule + "/count").TrySetValue(0));
+        Assert.Equal(1, Assert.Single(rig.Emitter(0).SubEmitters).Count);
 
         var picker = Assert.IsType<MGComboBox<ParticleAssetInspectorPanel.SubEmitterChoice>>(CustomRow(rig, rule + "/target"));
         Assert.Equal(new[] { "2. Flame1", "3. Flame2" }, picker.ItemsSource.Select(item => item.Label));
@@ -731,7 +848,11 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
         Assert.Equal(1, Prop<int>(rig, rule + "/count").GetValue());
         Stack().Redo();
         Assert.True(Prop<string>(rig, "emitters/emitter2/name").TrySetValue("Debris"));
+        Guid selected = panel.Selection.GetId("emitters/emitter2/subemitters");
+        Assert.True(panel.Selection.Select(selected));
         panel.MoveEmitter(2, -1);
+        Assert.Equal(selected, panel.Selection.GetId("emitters/emitter1/subemitters"));
+        Assert.Equal(selected, panel.Selection.SelectedId);
         Assert.Equal(target, rig.Emitter(1).EmitterId);
         Assert.Equal(new ParticleSubEmitterRule(ParticleEventKind.Contact, target, 3), Assert.Single(rig.Emitter(0).SubEmitters));
         Assert.True(panel.TrySaveLoadedAsset(out string? error), error);

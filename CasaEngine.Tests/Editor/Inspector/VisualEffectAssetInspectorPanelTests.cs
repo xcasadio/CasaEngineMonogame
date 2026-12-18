@@ -716,6 +716,13 @@ public sealed class VisualEffectAssetInspectorPanelTests : IDisposable
         Assert.True(anchor.OffsetInBoneSpace);
         Assert.Equal(height, anchor.GroundHeight);
 
+        Edit("project_to_height", false);
+        Assert.False(Property<float>("ground_height").IsEnabled);
+        var noProjection = SaveAndRead(panel).Elements[index];
+        Assert.Null(noProjection is VisualEffectMeshElement noProjectionMesh
+            ? noProjectionMesh.Anchor!.GroundHeight
+            : Assert.IsType<VisualEffectParticlesElement>(noProjection).Anchor!.GroundHeight);
+
         panel.CreateWorkspaceContent();
         var anchorRow = Assert.Single(panel.SystemOverview!.Nodes[index].Rows, row => row.Label == "Anchor");
         Assert.Equal(panel.Selection.GetId(path), anchorRow.Id);

@@ -156,7 +156,7 @@ Une traînée horizontale à lacet variable est un élément `particles` référ
 
 ## Phase 4 — Édition, démo et recette (après T3.2)
 
-### 🧪 T4.1 — Inspector et piles de S3
+### ✅ T4.1 — Inspector et piles de S3
 
 - Rôles : Advanced Executor Copilot `gpt-6.2-sol` (High) ; vérificateur Claude Opus 5.5 (Medium).
 - Objectif : rendre chaque nouveau champ utilisable sans éditer le JSON et montrer chaque nouveau groupe dans System Overview.
@@ -167,7 +167,7 @@ Une traînée horizontale à lacet variable est un élément `particles` référ
   3. Ajouter `collision` et `subemitters` à `EmitterGroups` : mêmes identifiants de groupe pour la rangée S3 sélectionnable, la projection de sélection et l'Inspector. Pas d'arête d'événement. Choisir la cible dans l'Inspector ; renommage/réordre préservent l'identifiant de l'émetteur, suppression invalide signalée. Utiliser les transactions de document et garder onglets, timeline et transport.
 - Validation : `ParticleAssetInspectorPanelTests`, `VisualEffectAssetInspectorPanelTests`, `VisualEffectAssetEditingTests`, `VisualEffectPreviewPlaybackTests` et smoke. Chaque réglage est changé, annulé, rétabli, sauvegardé puis relu ; les rangées `collision`, `subemitters` et `anchor` atteignent le groupe de même identifiant. Vérifier validation de la cible, aperçu au même pas et ancien témoin intact.
 - Commit : `feat(editor): author particle meshes, collisions and sub-emitters`
-- Validation d'exécution : 3 457 tests ciblés passent. Les nouveaux réglages sont relus après annulation, rétablissement et réouverture ; les trois groupes conservent leurs identifiants de sélection. Un lien survit au renommage et au déplacement de sa cible ; une cible supprimée reste signalée et l'état de travail peut être annulé ou réparé. Le changement du nombre d'enfants rejoue l'aperçu au même pas, enfants à l'âge zéro. Captures PNG des deux documents dans l'éditeur ; vérification indépendante à faire.
+- Validation d'exécution : 3 457 tests ciblés passent. Les nouveaux réglages sont relus après annulation, rétablissement et réouverture ; les trois groupes conservent leurs identifiants de sélection. Un lien survit au renommage et au déplacement de sa cible ; une cible supprimée reste signalée et l'état de travail peut être annulé ou réparé. Le changement du nombre d'enfants rejoue l'aperçu au même pas, enfants à l'âge zéro. Captures PNG des deux documents dans l'éditeur. V4.1 **CONFIRMED** ; neuf mutations supplémentaires échouent individuellement : modèle conservé hors Mesh, grille ou projection non désactivable, restitution au-delà de 1, zéro enfant, cible devenue source, sélection non déplacée, Problems figé et identifiants inutilisés perdus lors d'une annulation.
 
 ### ⏳ T4.2 — Exemple catalogué, mesure et recette (après T4.1)
 
@@ -203,6 +203,7 @@ Aucun (liaisons de sommets de T1.2 tranchées ci-dessus).
 
 ## Hors périmètre
 
+- Suite à soumettre à l'auteur (V4.1) : une gravité ou une durée `NaN` est signalée dans Problems mais reste enregistrable. La garde de Save, antérieure au chantier, relit avec le lecteur strict sans reprendre toute la validation de Problems ; non corrigé dans T4.1.
 - Graphe de scripts ou de calcul, ports, câblage des modules ou événements, expressions utilisateur, compilateur, HLSL d'auteur ou backend de simulation GPU. Le System Overview ne projette que les groupes et la composition, conformément à S3.
 - Collision avec les décors ou des corps dynamiques, friction de corps rigide, rayon/collision du volume des maillages, collisions entre particules, glissement de surface, sol par raycast ou modification du monde physique. Pas de réécriture du cycle de vie particulaire.
 - Maillages skinnés comme particules, morphing, nouveaux modèles de shader utilisateur ou de transparence ; pas d'animation 3D angulaire généralisée, de transmission de vitesse d'os ou de changement des systèmes caméra/son. Pas de signal de gameplay, de callbacks publics ou de nouveau format de séquence.
