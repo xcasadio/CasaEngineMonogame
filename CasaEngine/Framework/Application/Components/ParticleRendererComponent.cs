@@ -25,6 +25,7 @@ public sealed class ParticleRendererComponent : DrawableGameComponent, IViewFlus
     };
 
     private readonly List<ParticleRenderPacket> _packets = new(InitialPacketCapacity);
+    private ParticleRenderPacketSorter.SortKey[] _sortKeys = new ParticleRenderPacketSorter.SortKey[InitialPacketCapacity];
     private readonly Dictionary<Guid, AssetHandle<TextureAsset>> _textureHandles = new();
     private readonly CasaEngineGame _casaEngineGame;
     private VertexPositionColorTexture[] _vertices = new VertexPositionColorTexture[InitialPacketCapacity * 4];
@@ -85,6 +86,7 @@ public sealed class ParticleRendererComponent : DrawableGameComponent, IViewFlus
     {
         ArgumentNullException.ThrowIfNull(packets);
 
+        EnsurePacketCapacity(checked(_packets.Count + packets.Count));
         for (int packetIndex = 0; packetIndex < packets.Count; packetIndex++)
         {
             _packets.Add(packets[packetIndex]);
@@ -93,6 +95,7 @@ public sealed class ParticleRendererComponent : DrawableGameComponent, IViewFlus
 
     public void Submit(in ParticleRenderPacket packet)
     {
+        EnsurePacketCapacity(checked(_packets.Count + 1));
         _packets.Add(packet);
     }
 
@@ -109,7 +112,7 @@ public sealed class ParticleRendererComponent : DrawableGameComponent, IViewFlus
         int particleCount = _packets.Count;
         try
         {
-            ParticleRenderPacketSorter.Sort(_packets);
+            ParticleRenderPacketSorter.Sort(_packets, _sortKeys);
             int quadCount = BuildBillboardBuffers(in frame);
             DrawPackets(in frame, stats, quadCount);
         }
@@ -136,7 +139,7 @@ public sealed class ParticleRendererComponent : DrawableGameComponent, IViewFlus
     {
         int totalPackets = checked(_reservedPackets + packets);
         int totalQuads = checked(_reservedQuads + quads);
-        _packets.EnsureCapacity(totalPackets);
+        EnsurePacketCapacity(totalPackets);
         EnsureQuadCapacity(totalQuads);
         _reservedPackets = totalPackets;
         _reservedQuads = totalQuads;
@@ -146,6 +149,14 @@ public sealed class ParticleRendererComponent : DrawableGameComponent, IViewFlus
     {
         _reservedPackets -= packets;
         _reservedQuads -= quads;
+    }
+
+    private void EnsurePacketCapacity(int packetCount)
+    {
+        if (_sortKeys.Length < packetCount)
+        {
+            _sortKeys = new ParticleRenderPacketSorter.SortKey[_packets.EnsureCapacity(packetCount)];
+        }
     }
 
     private void EnsureQuadCapacity(int quadCount)

@@ -335,6 +335,68 @@ public sealed class ParticleMeshTests
         });
     }
 
+    [GpuTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void MeshEndsWithEmptyBindingsAndInterruptsMatchingQuadBatches(bool betweenMatchingQuads)
+    {
+        GpuDeviceHost.Instance.Invoke(() =>
+        {
+            var host = GpuDeviceHost.Instance;
+            var device = host.GraphicsDevice;
+            var assets = new AssetContentManager();
+            assets.Initialize(device);
+            using var renderer = new ParticleRendererComponent(host.Game);
+            renderer.Initialize();
+            var model = CreateModel(null);
+            ConfigureCatalog(assets, new ModelLoader(model));
+            using var resources = new ParticleMeshResources(CreateParticleAsset().Emitters[0], assets);
+            using var target = new RenderTarget2D(device, 32, 32, false, SurfaceFormat.Color, DepthFormat.Depth24);
+            var eye = new Vector3(0f, 3f, 0f);
+            var frame = new RenderFrame(Matrix.CreateLookAt(eye, Vector3.Zero, Vector3.Forward),
+                Matrix.CreateOrthographic(2f, 2f, 0.1f, 10f), eye, new Rectangle(0, 0, 32, 32));
+            var mesh = new ParticleRenderPacket
+            {
+                RenderMode = ParticleRenderMode.Mesh, MeshResources = resources, MeshOrientation = Quaternion.Identity,
+                Color = Color.White, Alpha = 1f, Size = Vector2.One, DepthTest = true,
+            };
+            var before = Quad(Color.Red, 0);
+            var after = Quad(new Color(0, 0, 127, 127), 0);
+            before.DepthTest = betweenMatchingQuads;
+            after.DepthTest = true;
+            var previousTargets = device.GetRenderTargets();
+            try
+            {
+                device.SetRenderTarget(target);
+                device.Clear(Color.Black);
+                renderer.Submit(before);
+                renderer.Submit(mesh);
+                if (betweenMatchingQuads)
+                {
+                    renderer.Submit(after);
+                }
+
+                renderer.Flush(in frame);
+
+                Assert.Equal(betweenMatchingQuads ? 3 : 2, renderer.FrameDrawCallCount);
+                Assert.Null(GpuDeviceHost.BoundVertexBuffer(device));
+                device.SetRenderTargets(previousTargets);
+                var pixels = new Color[32 * 32];
+                target.GetData(pixels);
+                Color center = pixels[16 * 32 + 16];
+                Assert.Equal(0, center.R);
+                Assert.InRange(center.G, betweenMatchingQuads ? 127 : 254, betweenMatchingQuads ? 129 : 255);
+                Assert.Equal(betweenMatchingQuads ? 127 : 0, center.B);
+            }
+            finally
+            {
+                device.SetVertexBuffer(null);
+                device.SetRenderTargets(previousTargets);
+                DisposeGeometry(model);
+            }
+        });
+    }
+
     private static ParticleRenderPacket Quad(Color color, int layer) => new()
     {
         Size = new Vector2(1.5f), Color = color, Layer = layer, FlipbookColumns = 1, FlipbookRows = 1,

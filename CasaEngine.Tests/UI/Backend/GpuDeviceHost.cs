@@ -95,6 +95,20 @@ internal sealed class GpuDeviceHost
     /// <summary>The game backing <see cref="GraphicsDevice"/>. Only valid inside an <see cref="Invoke(Action)"/> callback.</summary>
     public HeadlessGame Game => _game;
 
+    // MonoGame 3.8.5.1 exposes no public getter for vertex bindings.
+    public static VertexBuffer BoundVertexBuffer(GraphicsDevice device)
+    {
+        const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
+        var bindings = typeof(GraphicsDevice).GetField("_vertexBuffers", flags)!.GetValue(device)!;
+        if ((int)bindings.GetType().GetProperty("Count", flags)!.GetValue(bindings)! == 0)
+        {
+            return null;
+        }
+
+        var get = bindings.GetType().GetMethod("Get", flags, new[] { typeof(int) })!;
+        return ((VertexBufferBinding)get.Invoke(bindings, new object[] { 0 })!).VertexBuffer;
+    }
+
     private (bool, string) Probe()
     {
         try

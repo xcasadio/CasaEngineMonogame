@@ -409,22 +409,6 @@ public sealed class LensFlareRendererGpuTests
         DepthBufferFunction = CompareFunction.Always,
     };
 
-    /// <summary>
-    /// The vertex buffer bound to the slot 0 of <paramref name="device"/>. MonoGame 3.8.5.1 has no public getter: the field
-    /// <c>_vertexBuffers</c> of the device holds a <c>VertexBufferBindings</c> whose <c>Get(int)</c> returns the binding.
-    /// </summary>
-    private static VertexBuffer BoundVertexBuffer(GraphicsDevice device)
-    {
-        const System.Reflection.BindingFlags Flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public;
-        var bindings = typeof(GraphicsDevice).GetField("_vertexBuffers", Flags)!.GetValue(device)!;
-        if ((int)bindings.GetType().GetProperty("Count", Flags)!.GetValue(bindings)! == 0)
-        {
-            return null;
-        }
-        var get = bindings.GetType().GetMethod("Get", Flags, new[] { typeof(int) })!;
-        return ((VertexBufferBinding)get.Invoke(bindings, new object[] { 0 })!).VertexBuffer;
-    }
-
     private static readonly Rectangle SourceSquare = new(24, 24, 16, 16);
 
     /// <summary>Runs <paramref name="body"/> in the flow of the legacy pipeline, then in that of the linear one.</summary>
@@ -603,7 +587,7 @@ public sealed class LensFlareRendererGpuTests
                 Assert.Same(RasterizerState.CullClockwise, device.RasterizerState);
                 Assert.Same(SamplerState.PointWrap, device.SamplerStates[0]);
 
-                Assert.Same(vertexBuffer, BoundVertexBuffer(device));
+                Assert.Same(vertexBuffer, GpuDeviceHost.BoundVertexBuffer(device));
                 Assert.Same(indexBuffer, device.Indices);
             }
 
@@ -630,10 +614,10 @@ public sealed class LensFlareRendererGpuTests
             {
                 rig.Device.SetVertexBuffer(buffer);
                 particles.Flush(default);
-                Assert.Null(BoundVertexBuffer(rig.Device));
+                Assert.Null(GpuDeviceHost.BoundVertexBuffer(rig.Device));
             });
             Assert.Equal(1f, state.Visibility);
-            Assert.Null(BoundVertexBuffer(rig.Device));
+            Assert.Null(GpuDeviceHost.BoundVertexBuffer(rig.Device));
         });
     }
 
