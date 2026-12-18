@@ -372,6 +372,39 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
     }
 
     [Fact]
+    public void System_Overview_Refreshes_After_Emitter_Edits_And_Undo()
+    {
+        var rig = Open(emitterCount: 1);
+        using var panel = rig.Panel;
+        panel.CreateWorkspaceContent();
+        var graph = panel.SystemOverview;
+        Guid originalId = Assert.Single(graph.Nodes).Id;
+        Assert.Equal("1. Flame0", graph.Nodes[0].Label);
+
+        panel.AddEmitter();
+        Assert.Equal(2, graph.Nodes.Count);
+        Guid addedId = panel.Selection.GetId("emitters/emitter1");
+        Assert.NotEqual(Guid.Empty, addedId);
+        Assert.NotEqual(originalId, addedId);
+        Assert.Equal(originalId, graph.Nodes[0].Id);
+        Assert.Equal(addedId, graph.Nodes[1].Id);
+        Assert.Equal("2. Emitter 2", graph.Nodes[1].Label);
+
+        Assert.True(Prop<string>(rig, "emitters/emitter1/name").TrySetValue("Sparks"));
+        Assert.Equal(addedId, graph.Nodes[1].Id);
+        Assert.Equal("2. Sparks", graph.Nodes[1].Label);
+
+        EditorHistoryService.Current.SetActiveContext(Context);
+        Assert.True(EditorHistoryService.Current.Undo());
+        Assert.Equal(2, graph.Nodes.Count);
+        Assert.Equal(addedId, graph.Nodes[1].Id);
+        Assert.Equal("2. Emitter 2", graph.Nodes[1].Label);
+        Assert.True(EditorHistoryService.Current.Undo());
+        Assert.Equal(originalId, Assert.Single(graph.Nodes).Id);
+        Assert.Equal("1. Flame0", graph.Nodes[0].Label);
+    }
+
+    [Fact]
     public void Particle_Timeline_Edits_Cycle_Relative_Bursts_Without_Changing_Lifetime_Keys_Or_Another_Tab()
     {
         var first = Open(duplicateNames: true);
