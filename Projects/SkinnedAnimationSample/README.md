@@ -103,7 +103,7 @@ Open `Effects/ParticleBillboardPivot.vfx`. At 15 steps/s, click **Restart** and 
 
 Open `Particles/BillboardPivotBottom.particle` and select **Contact quad → Rendering → Billboard Pivot (size fractions)**. After resetting `(0, -0.5)` to `(0, 0)`, the gold marker returns to the center of the quad on replay. Undo, redo, save and reload; after resetting and saving, the file uses v3 again and omits the pivot. Restore `(0, -0.5)` before running the [runtime demo](../../docs/engine/demos-check-notes.md#catalogued-billboard-pivots).
 
-## Independent particle spawn frames (ADR-0346)
+### Independent particle spawn frames (ADR-0346)
 
 1. In a copy of this sample, open `Effects/ParticleSpawnFrames.vfx` and choose `SoldierHierarchy` as **Preview entity**. Keep the preview at 15 steps/s. The two roles map to one stand-in: **Problems** reports this limit and the preview is degraded but playable. Check births at steps 0, 6 and 12 with Play, Pause and Step; Stop removes the effect and Restart returns to step zero. The editor starts in the same bind pose as the demo; it does not drive the demo's hand and body turns.
 2. Select a particle element and compare **Anchor** with **Initial Velocity Frame**. Change the latter's **Follow** or set its **Bone** to `mixamorig:LeftHand` with **Child path** `Rig/Soldier`. This must not change the anchor. Undo and redo, save, then close and reopen the asset. A missing frame bone must block preview and identify the element and source. Restore the original values before running the demo.
