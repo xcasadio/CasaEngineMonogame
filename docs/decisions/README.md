@@ -357,6 +357,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0345](0345-route-inspector-history-by-text-draft.md) | Route inspector history shortcuts by text draft | Proposed | 2026-12-19 |
 | [ADR-0346](0346-independent-particle-spawn-velocity-frames.md) | Independent particle spawn velocity frames | Proposed | 2026-12-19 |
 | [ADR-0347](0347-configurable-particle-ground-rest-speed.md) | Configurable particle ground rest speed | Proposed | 2026-12-19 |
+| [ADR-0348](0348-particle-billboard-render-pivots.md) | Particle billboard render pivots | Proposed | 2026-12-19 |
 
 Renumbering of 2026-11-20: the two local camera records were numbered ADR-0144 and ADR-0145 until origin/main, which had published other decisions under those numbers, was merged. A camera record still written on an unmerged branch follows the same shift of three (0146 becomes 0149, 0147 becomes 0150).
 

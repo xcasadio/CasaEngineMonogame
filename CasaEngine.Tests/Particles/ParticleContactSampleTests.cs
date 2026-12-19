@@ -14,6 +14,28 @@ namespace CasaEngine.Tests.Particles;
 public sealed class ParticleContactSampleTests(ITestOutputHelper output)
 {
     [Fact]
+    public void BillboardPivotKeepsLegacySampleBytes()
+    {
+        (string Name, string Saved, string WithEditorIds)[] samples =
+        [
+            ("LegacyStar", "BD1B66BF3ED53FFD8243C5420226D9E3F513A0173A12D76B1CF715BAA6E5AA04", "0EBCC681901AFE97189D6DAB59DD2461B22BF48991874038B52B844AA58DB63A"),
+            ("CasingContacts", "68E30F758F49456A0A719FB20D2F7CFD171933D56A0EF6853136988BFD94D467", "68E30F758F49456A0A719FB20D2F7CFD171933D56A0EF6853136988BFD94D467"),
+            ("WeakBounceExplicit", "698C9EC5259E95094F178D3D3C59CAE30D2A2F2929201053769DCADC6725A493", "698C9EC5259E95094F178D3D3C59CAE30D2A2F2929201053769DCADC6725A493"),
+        ];
+        foreach (var (name, saved, withEditorIds) in samples)
+        {
+            var asset = Load(name);
+            foreach (bool preserveEditorIds in new[] { false, true })
+            {
+                var node = new JObject();
+                ParticleEffectAssetJsonSerializer.Save(asset, node, preserveEditorIds);
+                Assert.Equal(preserveEditorIds ? withEditorIds : saved,
+                    Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(node.ToString(Newtonsoft.Json.Formatting.None)))));
+            }
+        }
+    }
+
+    [Fact]
     public void AutomaticGroundRestKeepsTheLegacyTraceAndSampleBytes()
     {
         var definition = Load("CasingContacts").Emitters[0];
@@ -95,6 +117,7 @@ public sealed class ParticleContactSampleTests(ITestOutputHelper output)
             WorldMatrix = Matrix.CreateTranslation(spawnPoint),
         };
         var first = Play();
+        fixture.Emitters[1].Renderer.BillboardPivot = new Vector2(0.25f, -0.5f);
         var second = Play();
         Assert.Equal(first, second);
 

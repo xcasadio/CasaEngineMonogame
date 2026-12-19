@@ -40,8 +40,10 @@ public sealed class ParticleLegacyBaselineTests(ITestOutputHelper output)
         new(2, 2, new(0.36405095f, 0.32756618f, 0.065629534f), new(0.76824635f, 0.69125354f, 0.13849613f), 3.624283f),
     ];
 
-    [Fact]
-    public void BillboardVerticesKeepTheLegacyPositionAndUvBits()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void BillboardVerticesKeepTheLegacyPositionAndUvBits(bool signedZero)
     {
         var packet = new ParticleRenderPacket
         {
@@ -54,6 +56,11 @@ public sealed class ParticleLegacyBaselineTests(ITestOutputHelper output)
             FlipX = true,
             FlipY = true,
         };
+        if (signedZero)
+        {
+            float negativeZero = BitConverter.Int32BitsToSingle(int.MinValue);
+            packet.BillboardPivot = new Vector2(negativeZero, negativeZero);
+        }
         Span<VertexPositionColorTexture> vertices = stackalloc VertexPositionColorTexture[4];
         ParticleRendererComponent.WriteBillboardVertices(in packet, Vector3.UnitX, Vector3.UnitY, vertices);
 
@@ -70,6 +77,36 @@ public sealed class ParticleLegacyBaselineTests(ITestOutputHelper output)
         Assert.Equal(BitConverter.SingleToInt32Bits(position.Z), BitConverter.SingleToInt32Bits(actual.Position.Z));
         Assert.Equal(BitConverter.SingleToInt32Bits(uv.X), BitConverter.SingleToInt32Bits(actual.TextureCoordinate.X));
         Assert.Equal(BitConverter.SingleToInt32Bits(uv.Y), BitConverter.SingleToInt32Bits(actual.TextureCoordinate.Y));
+    }
+
+    [Theory]
+    [InlineData(false, false, false, 4f, 2f, -1f, 1f)]
+    [InlineData(true, false, false, 4f, 2f, -1f, -1f)]
+    [InlineData(true, true, false, 4f, 2f, -1f, 1f)]
+    [InlineData(false, false, true, 8f, 4f, -2f, -2f)]
+    public void BillboardPivotAnchorsTheSameMirroredCellPoint(
+        bool rotated, bool flipX, bool flipY, float width, float height, float centerX, float centerY)
+    {
+        var packet = new ParticleRenderPacket
+        {
+            BillboardPivot = new Vector2(0.25f, -0.5f),
+            Rotation = rotated ? MathHelper.PiOver2 : 0f,
+            FlipX = flipX,
+            FlipY = flipY,
+            Size = new Vector2(width, height),
+            FlipbookColumns = 4,
+            FlipbookRows = 2,
+            FlipbookFrameIndex = 6,
+        };
+        Span<VertexPositionColorTexture> vertices = stackalloc VertexPositionColorTexture[4];
+        ParticleRendererComponent.WriteBillboardVertices(in packet, Vector3.UnitX, Vector3.UnitY, vertices);
+
+        Vector3 center = (vertices[0].Position + vertices[2].Position) * 0.5f;
+        Assert.InRange(MathF.Abs(center.X - centerX), 0f, GeometryTolerance);
+        Assert.InRange(MathF.Abs(center.Y - centerY), 0f, GeometryTolerance);
+        Assert.Equal(new Vector2(flipX ? 0.75f : 0.5f, flipY ? 1f : 0.5f), vertices[0].TextureCoordinate);
+        Assert.InRange(float.Abs(Vector3.Distance(vertices[0].Position, vertices[1].Position) - width), 0f, GeometryTolerance);
+        Assert.InRange(float.Abs(Vector3.Distance(vertices[0].Position, vertices[3].Position) - height), 0f, GeometryTolerance);
     }
 
     [Theory]

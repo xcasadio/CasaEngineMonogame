@@ -468,6 +468,11 @@ public sealed class ParticleEmitterRuntime
             return;
         }
 
+        Vector2 pivot = Definition.Renderer.BillboardPivot;
+        bool hasPivot = pivot != Vector2.Zero;
+        bool localSimulation = Definition.Simulation.SimulationSpace == ParticleSimulationSpace.Local;
+        float cameraBias = hasPivot ? MathF.Abs(cameraOffsetOverride ?? Definition.Renderer.CameraOffset) : 0f;
+        BoundingBox billboardWorldBounds = BoundingBoxHelper.Create();
         for (int aliveIndex = 0; aliveIndex < _aliveCount; aliveIndex++)
         {
             Particle particle = Particles[_aliveParticleIndices[aliveIndex]];
@@ -475,6 +480,15 @@ public sealed class ParticleEmitterRuntime
             Vector3 extent = new(radius, radius, radius);
             bounds.ExpandBy(particle.Position - extent);
             bounds.ExpandBy(particle.Position + extent);
+            if (hasPivot)
+            {
+                Vector3 worldPosition = localSimulation ? Vector3.Transform(particle.Position, worldMatrix) : particle.Position;
+                float halfWidth = (0.5f + MathF.Abs(pivot.X)) * particle.Size.X;
+                float halfHeight = (0.5f + MathF.Abs(pivot.Y)) * particle.Size.Y;
+                Vector3 worldExtent = new(float.Hypot(halfWidth, halfHeight) + cameraBias);
+                billboardWorldBounds.ExpandBy(worldPosition - worldExtent);
+                billboardWorldBounds.ExpandBy(worldPosition + worldExtent);
+            }
         }
 
         HasBounds = bounds.Valid();
@@ -485,9 +499,7 @@ public sealed class ParticleEmitterRuntime
         }
 
         LocalBounds = bounds;
-        WorldBounds = Definition.Simulation.SimulationSpace == ParticleSimulationSpace.Local
-            ? bounds.Transform(worldMatrix)
-            : bounds;
+        WorldBounds = hasPivot ? billboardWorldBounds : localSimulation ? bounds.Transform(worldMatrix) : bounds;
     }
 
     private void ResetFreeList()

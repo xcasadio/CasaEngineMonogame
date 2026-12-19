@@ -15,6 +15,7 @@ public static class ParticleEffectAssetJsonSerializer
     private const int SubEmitterVersion = 3;
     private const int ExtendedModulesVersion = 3;
     private const int RestSpeedVersion = 4;
+    private const int BillboardPivotVersion = 5;
 
     public static void Save(ParticleEffectAsset asset, JObject node)
         => Save(asset, node, preserveEditorIds: false);
@@ -29,7 +30,11 @@ public static class ParticleEffectAssetJsonSerializer
         node["type"] = nameof(ParticleEffectAsset);
         var subEmitterTargets = GetSubEmitterTargets(asset);
         int version = ParticleEffectAsset.LegacyWriteVersion;
-        if (asset.Emitters.Exists(static emitter => emitter.Collision?.RestSpeed is not null))
+        if (asset.Emitters.Exists(static emitter => emitter.Renderer.BillboardPivot != Vector2.Zero))
+        {
+            version = BillboardPivotVersion;
+        }
+        else if (asset.Emitters.Exists(static emitter => emitter.Collision?.RestSpeed is not null))
         {
             version = RestSpeedVersion;
         }
@@ -165,7 +170,7 @@ public static class ParticleEffectAssetJsonSerializer
             Flip = LoadFlip(node["flip"] as JObject),
             Simulation = LoadSimulation(node["simulation"] as JObject),
             Collision = node["collision"] is { } collision ? LoadCollision(collision, version, emitterIndex) : null,
-            Renderer = LoadRenderer(node["renderer"] as JObject),
+            Renderer = LoadRenderer(node["renderer"] as JObject, version, emitterIndex),
         };
         if (version < MeshRenderingVersion && (emitter.Renderer.RenderMode == ParticleRenderMode.Mesh
             || emitter.Renderer.ModelAssetId != Guid.Empty))
@@ -699,6 +704,10 @@ public static class ParticleEffectAssetJsonSerializer
         {
             node["camera_offset"] = renderer.CameraOffset;
         }
+        if (renderer.BillboardPivot != Vector2.Zero)
+        {
+            node["billboard_pivot"] = SaveVector2(renderer.BillboardPivot);
+        }
         if (renderer.ModelAssetId != Guid.Empty)
         {
             node["model_asset_id"] = renderer.ModelAssetId.ToString();
@@ -707,7 +716,7 @@ public static class ParticleEffectAssetJsonSerializer
         return node;
     }
 
-    private static ParticleRendererModule LoadRenderer(JObject node)
+    private static ParticleRendererModule LoadRenderer(JObject node, int version, int emitterIndex)
     {
         var renderer = new ParticleRendererModule();
         if (node == null)
@@ -727,7 +736,28 @@ public static class ParticleEffectAssetJsonSerializer
         renderer.Layer = node["layer"]?.GetInt32() ?? renderer.Layer;
         renderer.AlwaysVisible = node["always_visible"]?.GetBoolean() ?? renderer.AlwaysVisible;
         renderer.CameraOffset = node["camera_offset"]?.GetSingle() ?? renderer.CameraOffset;
+        if (node["billboard_pivot"] is { } pivotToken)
+        {
+            string path = $"emitters[{emitterIndex}].renderer.billboard_pivot";
+            if (version < BillboardPivotVersion)
+            {
+                throw new JsonSerializationException($"{path}: requires particle version {BillboardPivotVersion}.");
+            }
+            if (pivotToken is not JObject pivot
+                || !TryReadFiniteComponent(pivot["x"], out float x)
+                || !TryReadFiniteComponent(pivot["y"], out float y))
+            {
+                throw new JsonSerializationException($"{path}: expected an object with finite numeric x and y.");
+            }
+            renderer.BillboardPivot = new Vector2(x, y);
+        }
         return renderer;
+    }
+
+    private static bool TryReadFiniteComponent(JToken token, out float value)
+    {
+        value = token?.Type is JTokenType.Integer or JTokenType.Float ? token.GetSingle() : float.NaN;
+        return float.IsFinite(value);
     }
 
     private static JObject SaveFlipbook(ParticleFlipbookModule flipbook)

@@ -1,8 +1,12 @@
 using CasaEngine.EditorServices.Effects;
 using CasaEngine.Framework.Particles;
 using CasaEngine.Framework.Particles.Authoring;
+using CasaEngine.Framework.Particles.Rendering;
 using CasaEngine.Framework.Particles.Runtime;
+using CasaEngine.Framework.Application.Components;
+using CasaEngine.Framework.Scene.Entities.Components;
 using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
 using Newtonsoft.Json.Linq;
 using Xunit;
 
@@ -27,6 +31,70 @@ public class ParticleRuntimeBoundsTests
         Assert.Equal(new Vector3(2.0f, 2.0f, 2.0f), runtime.LocalBounds.Max);
         Assert.Equal(new Vector3(8.0f, -2.0f, -2.0f), runtime.WorldBounds.Min);
         Assert.Equal(new Vector3(12.0f, 2.0f, 2.0f), runtime.WorldBounds.Max);
+    }
+
+    [Fact]
+    public void BillboardPivotBoundsIncludeTheDrawnQuadWithoutScalingItWithTheEmitter()
+    {
+        var definition = CreateDefinition(ParticleSimulationSpace.Local, new Vector2(4f, 2f));
+        definition.Renderer.BillboardPivot = new Vector2(0.25f, -0.5f);
+        var asset = new ParticleEffectAsset();
+        asset.Emitters.Add(definition);
+        var instance = new ParticleRuntimeInstance(asset)
+        {
+            WorldMatrix = Matrix.CreateScale(0.1f, 2f, 0.5f) * Matrix.CreateTranslation(10f, 0f, 0f),
+            CameraOffsetOverride = 1f,
+        };
+        var emitter = instance.Emitters[0];
+        emitter.Emit(1);
+        emitter.GetParticle(0).Rotation = MathHelper.PiOver2;
+        var packets = new List<ParticleRenderPacket>(1);
+        Span<VertexPositionColorTexture> vertices = stackalloc VertexPositionColorTexture[4];
+        UpdateAndExtract();
+        var packet = Assert.Single(packets);
+        Assert.Equal(new Vector3(10f, 0f, 0f), Vector3.Transform(emitter.GetParticle(0).Position, instance.WorldMatrix));
+        Assert.Equal(new Vector3(9f, 0f, 0f), packet.Position);
+        Assert.Equal(100f, packet.DistanceToCameraSquared);
+        Assert.Equal(new Vector3(-2f), emitter.LocalBounds.Min);
+        ParticleRendererComponent.WriteBillboardVertices(in packet, Vector3.UnitY, Vector3.UnitZ, vertices);
+        foreach (var vertex in vertices)
+        {
+            Assert.Equal(ContainmentType.Contains, instance.Bounds.Contains(vertex.Position));
+        }
+        Assert.InRange(instance.Bounds.Max.X, 14.60f, 14.61f);
+
+        for (int i = 0; i < 64; i++)
+        {
+            UpdateAndExtract();
+            ParticleRendererComponent.WriteBillboardVertices(in packet, Vector3.UnitY, Vector3.UnitZ, vertices);
+        }
+        long before = AllocationWindow.Start();
+        for (int i = 0; i < 64; i++)
+        {
+            UpdateAndExtract();
+            ParticleRendererComponent.WriteBillboardVertices(in packet, Vector3.UnitY, Vector3.UnitZ, vertices);
+        }
+        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
+
+        void UpdateAndExtract()
+        {
+            instance.UpdateBounds();
+            ParticleRenderPacketExtractor.Extract(instance, Vector3.Zero, Color.White, packets);
+        }
+    }
+
+    [Fact]
+    public void BillboardPivotDoesNotAffectAuthoringBoundsBeforeParticlesAreAlive()
+    {
+        var asset = new ParticleEffectAsset();
+        var definition = CreateDefinition(ParticleSimulationSpace.World, new Vector2(4f, 2f));
+        asset.Emitters.Add(definition);
+        var component = new ParticleSystemComponent();
+        component.SetParticleEffectAsset(asset);
+        BoundingBox legacy = component.GetBoundingBox();
+
+        definition.Renderer.BillboardPivot = new Vector2(2f, -1f);
+        Assert.Equal(legacy, component.GetBoundingBox());
     }
 
     [Fact]

@@ -9,6 +9,7 @@ public struct ParticleRenderPacket
     public Quaternion MeshOrientation;
     public Vector3 Position;
     public Vector2 Size;
+    public Vector2 BillboardPivot;
     public float Rotation;
     public Color Color;
     public float Alpha;

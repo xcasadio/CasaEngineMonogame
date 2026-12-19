@@ -180,6 +180,10 @@ public sealed class ParticleEmitterDefinition
         {
             return "Mesh rendering requires a static model asset.";
         }
+        if (Renderer.BillboardPivot != Vector2.Zero)
+        {
+            return "Mesh rendering does not support a nonzero billboard_pivot.";
+        }
         if (Renderer.TextureAssetId != Guid.Empty || Flip is { IsDefault: false }
             || Renderer.Flipbook is { IsDefault: false })
         {
@@ -525,6 +529,9 @@ public sealed class ParticleRendererModule
     /// </summary>
     public float CameraOffset { get; set; }
 
+    /// <summary>The anchored point in the unflipped billboard, in signed fractions of its current size from the center.</summary>
+    public Vector2 BillboardPivot { get; set; }
+
     internal void Validate(List<string> errors, string label)
     {
         if (RenderQueue < 0)
@@ -535,6 +542,11 @@ public sealed class ParticleRendererModule
         if (float.IsNaN(CameraOffset) || float.IsInfinity(CameraOffset))
         {
             errors.Add($"{label} camera offset must be finite.");
+        }
+
+        if (!float.IsFinite(BillboardPivot.X) || !float.IsFinite(BillboardPivot.Y))
+        {
+            errors.Add($"{label} billboard_pivot components must be finite.");
         }
 
         if (Flipbook == null)

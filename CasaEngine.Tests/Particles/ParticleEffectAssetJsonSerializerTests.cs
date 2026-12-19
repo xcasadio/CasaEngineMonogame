@@ -33,7 +33,7 @@ public class ParticleEffectAssetJsonSerializerTests
 
         Assert.Equal(asset.Id, loaded.Id);
         Assert.Equal("SparkBurst", loaded.Name);
-        Assert.Equal(4, loaded.Version);
+        Assert.Equal(5, loaded.Version);
         Assert.Single(loaded.Emitters);
 
         ParticleEmitterDefinition emitter = loaded.Emitters[0];
@@ -133,12 +133,75 @@ public class ParticleEffectAssetJsonSerializerTests
     {
         Assert.True(ParticleEffectAssetJsonSerializer.CanMigrate(ParticleEffectAsset.CurrentVersion));
         Assert.False(ParticleEffectAssetJsonSerializer.CanMigrate(ParticleEffectAsset.CurrentVersion + 1));
-        for (int version = 1; version <= 4; version++)
+        for (int version = 1; version <= 5; version++)
         {
             Assert.True(ParticleEffectAssetJsonSerializer.CanMigrate(version));
         }
-        Assert.Contains("supported version 4", Assert.Throws<InvalidOperationException>(
-            () => ParticleEffectAssetJsonSerializer.Load(new ParticleEffectAsset(), new JObject { ["version"] = 5 })).Message);
+        Assert.Contains("supported version 5", Assert.Throws<InvalidOperationException>(
+            () => ParticleEffectAssetJsonSerializer.Load(new ParticleEffectAsset(), new JObject { ["version"] = 6 })).Message);
+    }
+
+    [Fact]
+    public void BillboardPivotRoundTripsInV5AndClearingItRestoresTheMinimumVersion()
+    {
+        var asset = new ParticleEffectAsset();
+        var emitter = new ParticleEmitterDefinition();
+        asset.Emitters.Add(emitter);
+        emitter.Simulation.SimulationSpace = ParticleSimulationSpace.World;
+        emitter.Collision = new ParticleGroundCollisionModule { RestSpeed = 0f };
+        emitter.Renderer.BillboardPivot = new Vector2(0.25f, -0.5f);
+
+        JObject document = Save(asset);
+        Assert.Equal(5, (int)document["version"]!);
+        Assert.Equal(5, (int)document["schema_version"]!);
+        var loaded = new ParticleEffectAsset();
+        loaded.Load(document);
+        Assert.Equal(emitter.Renderer.BillboardPivot, loaded.Emitters[0].Renderer.BillboardPivot);
+        Assert.Equal(0f, loaded.Emitters[0].Collision.RestSpeed);
+
+        loaded.Emitters[0].Renderer.BillboardPivot = new Vector2(BitConverter.Int32BitsToSingle(int.MinValue), 0f);
+        JObject cleared = Save(loaded);
+        Assert.Equal(4, (int)cleared["version"]!);
+        Assert.Null(cleared["emitters"]![0]!["renderer"]!["billboard_pivot"]);
+    }
+
+    [Theory]
+    [InlineData(4, "{\"x\":0,\"y\":0}", "requires particle version 5")]
+    [InlineData(5, "null", "finite numeric x and y")]
+    [InlineData(5, "{\"x\":0}", "finite numeric x and y")]
+    [InlineData(5, "{\"x\":\"0\",\"y\":0}", "finite numeric x and y")]
+    [InlineData(5, "{\"x\":1e100,\"y\":0}", "finite numeric x and y")]
+    public void BillboardPivotRejectsInvalidDataWithItsPath(int version, string pivot, string reason)
+    {
+        var document = JObject.Parse($"{{\"version\":{version},\"emitters\":[{{\"renderer\":{{\"billboard_pivot\":{pivot}}}}}]}}");
+        var error = Assert.Throws<JsonSerializationException>(
+            () => ParticleEffectAssetJsonSerializer.Load(new ParticleEffectAsset(), document));
+        Assert.StartsWith("emitters[0].renderer.billboard_pivot:", error.Message);
+        Assert.Contains(reason, error.Message);
+    }
+
+    [Fact]
+    public void MeshAndNonfinitePivotsAreRejectedByAuthoringValidation()
+    {
+        var asset = new ParticleEffectAsset();
+        var emitter = new ParticleEmitterDefinition();
+        asset.Emitters.Add(emitter);
+        emitter.Renderer.BillboardPivot = new Vector2(float.NaN, 0f);
+        Assert.Contains(asset.Validate(), error => error.Contains("billboard_pivot") && error.Contains("finite"));
+
+        emitter.Renderer.RenderMode = ParticleRenderMode.Mesh;
+        emitter.Renderer.ModelAssetId = Guid.NewGuid();
+        emitter.Renderer.BillboardPivot = new Vector2(0.25f, 0f);
+        Assert.Contains(asset.Validate(), error => error.Contains("Mesh") && error.Contains("billboard_pivot"));
+        Assert.Contains("billboard_pivot", Assert.Throws<JsonSerializationException>(
+            () => new ParticleEffectAsset().Load(Save(asset))).Message);
+    }
+
+    private static JObject Save(ParticleEffectAsset asset)
+    {
+        var document = new JObject();
+        ParticleEffectAssetJsonSerializer.Save(asset, document);
+        return document;
     }
 
     [Theory]
@@ -167,8 +230,8 @@ public class ParticleEffectAssetJsonSerializerTests
         JObject legacy = Save(loaded);
         Assert.Equal(2, (int)legacy["version"]!);
         ParticleEffectAssetJsonSerializer.MigrateToCurrent(legacy);
-        Assert.Equal(4, (int)legacy["version"]!);
-        Assert.Equal(4, (int)legacy["schema_version"]!);
+        Assert.Equal(5, (int)legacy["version"]!);
+        Assert.Equal(5, (int)legacy["schema_version"]!);
         loaded.Load(legacy);
         Assert.Equal(2, (int)Save(loaded)["version"]!);
 

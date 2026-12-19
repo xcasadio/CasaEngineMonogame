@@ -1,6 +1,6 @@
 # Plan agent IA — Pivot des billboards de particules
 
-Plan approuvé et lancé le 2026-12-19. ADR-0348 réservée. La recette de l'auteur précède toute fusion.
+Plan approuvé et lancé le 2026-12-19. Décision : [ADR-0348](../decisions/0348-particle-billboard-render-pivots.md). La recette de l'auteur précède toute fusion.
 
 ## Objectif
 
@@ -57,7 +57,7 @@ Le [Sprite Renderer de Niagara](https://dev.epicgames.com/documentation/en-us/un
 - Résultat : build Debug moteur réussi et 47 tests ciblés réussis, dont les bits des quatre positions et UV du témoin.
 - Commit : `refactor(particles): isolate billboard vertex construction`
 
-### ⏳ T1.1 — Calculer et sérialiser le pivot
+### ✅ T1.1 — Calculer et sérialiser le pivot
 
 - Objectif : déplacer seulement le dessin et conserver les anciens assets à l'identique.
 - Fichiers : `ParticleEmitterDefinition.cs`, `ParticleEffectAsset.cs`, `ParticleEffectAssetJsonSerializer.cs`, `ParticleRenderPacket.cs`, `ParticleRenderPacketExtractor.cs`, `ParticleRendererComponent.cs`, `ParticleEmitterRuntime.cs` (bornes seulement), tests particules existants, ADR-0348 et son index, [documentation moteur](../engine/particle-system-features.md#serialization).
@@ -67,6 +67,7 @@ Le [Sprite Renderer de Niagara](https://dev.epicgames.com/documentation/en-us/un
   3. Porter le pivot dans le paquet et dessiner dans les buffers existants, sans allocation après réservation ni calcul dans l'intégration ou la sous-émission. Pour un pivot actif seulement, couvrir le quad pour toute caméra dans les bornes monde de rendu et de cadrage : autour de la position monde de l'extracteur, prendre `hypot((0.5 + abs(px)) × largeur, (0.5 + abs(py)) × hauteur)` plus la valeur absolue du biais caméra. En espace local, transformer le point, pas la taille du quad ; laisser les bornes locales historiques. Ne modifier ni les bornes neutres ni celles des maillages. `CalculateAuthoringFallbackBounds` reste inchangée : sans particule vivante, il n'y a pas de quad décalé à cadrer.
   4. Ajouter l'ADR et la documentation du format dans ce commit (unités, convention, versions et limites).
 - Validation : pour un quad 4 × 2, pivot `(0.25, -0.5)`, caméra aux axes canoniques et biais nul, le centre relatif vaut `(-1, +1)` à 0°, `(-1, -1)` à +90°, et `(-1, +1)` à +90° avec miroir X ; vérifier aussi le miroir Y, les UV d'une autre cellule, la variation de taille, les bornes avec un transform local à échelle non uniforme et le repli sans quad vivant. Vérifier les mêmes positions, vitesses et événements (naissance et contact), la même distance et le même ordre de tri entre témoins, et zéro octet alloué sur les chemins chauds échauffés. Tester les entrées invalides (dont `Mesh` et pivot non nul), l'aller-retour v5 et le retour à la version minimale après remise à zéro.
+- Résultat : build Debug moteur réussi ; 395 tests de particules réussis, dont les empreintes v2/v3/v4, les sommets neutres, les traces de contacts et le chemin chaud sans allocation.
 - Commit : `feat(particles): add a render pivot to billboard quads`
 
 ### ⏳ T1.2 — Éditer le pivot et montrer le point d'ancrage

@@ -55,6 +55,7 @@ public static class ParticleRenderPacketExtractor
                     : default,
                 Position = cameraOffset == 0.0f ? position : MoveTowardCamera(position, cameraDelta, cameraOffset),
                 Size = particle.Size,
+                BillboardPivot = renderer.BillboardPivot,
                 Rotation = particle.Rotation,
                 Color = ApplyTint(particle.Color, particle.Alpha, colorTint),
                 Alpha = particle.Alpha * (colorTint.A / 255.0f),

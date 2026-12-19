@@ -225,10 +225,18 @@ public sealed class ParticleRendererComponent : DrawableGameComponent, IViewFlus
         Vector3 rotatedUp = (-cameraRight * rotationSin + cameraUp * rotationCos) * halfHeight;
         GetFlipbookTextureCoordinates(packet, out Vector2 uvTopLeft, out Vector2 uvTopRight, out Vector2 uvBottomRight, out Vector2 uvBottomLeft);
 
-        vertices[0] = new VertexPositionColorTexture(packet.Position - rotatedRight + rotatedUp, packet.Color, uvTopLeft);
-        vertices[1] = new VertexPositionColorTexture(packet.Position + rotatedRight + rotatedUp, packet.Color, uvTopRight);
-        vertices[2] = new VertexPositionColorTexture(packet.Position + rotatedRight - rotatedUp, packet.Color, uvBottomRight);
-        vertices[3] = new VertexPositionColorTexture(packet.Position - rotatedRight - rotatedUp, packet.Color, uvBottomLeft);
+        Vector3 center = packet.Position;
+        if (packet.BillboardPivot != Vector2.Zero)
+        {
+            float pivotX = packet.FlipX ? -packet.BillboardPivot.X : packet.BillboardPivot.X;
+            float pivotY = packet.FlipY ? -packet.BillboardPivot.Y : packet.BillboardPivot.Y;
+            center -= (rotatedRight * pivotX + rotatedUp * pivotY) * 2f;
+        }
+
+        vertices[0] = new VertexPositionColorTexture(center - rotatedRight + rotatedUp, packet.Color, uvTopLeft);
+        vertices[1] = new VertexPositionColorTexture(center + rotatedRight + rotatedUp, packet.Color, uvTopRight);
+        vertices[2] = new VertexPositionColorTexture(center + rotatedRight - rotatedUp, packet.Color, uvBottomRight);
+        vertices[3] = new VertexPositionColorTexture(center - rotatedRight - rotatedUp, packet.Color, uvBottomLeft);
     }
 
     private void DrawPackets(in RenderFrame frame, RenderStats stats, int quadCount)
