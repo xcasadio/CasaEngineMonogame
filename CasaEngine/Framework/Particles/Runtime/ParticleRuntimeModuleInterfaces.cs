@@ -181,6 +181,7 @@ internal sealed class FixedParticleEmitterRuntimeModules : IParticleEmitterIniti
         ref ParticleRandom random, out ParticleGroundContact contact)
     {
         Vector3 acceleration = _definition.Simulation.Gravity * _definition.Simulation.GravityScale;
+        Vector3 velocityBeforeForces = particle.Velocity;
         particle.Velocity += acceleration * elapsedSeconds;
 
         float drag = _definition.Simulation.Drag;
@@ -195,7 +196,8 @@ internal sealed class FixedParticleEmitterRuntimeModules : IParticleEmitterIniti
         {
             particle.Position += particle.Velocity * velocityScale * elapsedSeconds;
         }
-        else if (!MoveAgainstGround(ref particle, collision, elapsedSeconds, velocityScale, acceleration.Y, ref random, out contact))
+        else if (!MoveAgainstGround(ref particle, collision, elapsedSeconds, velocityScale,
+            acceleration, drag, velocityBeforeForces, ref random, out contact))
         {
             return false;
         }
@@ -231,10 +233,18 @@ internal sealed class FixedParticleEmitterRuntimeModules : IParticleEmitterIniti
     }
 
     private static bool MoveAgainstGround(ref Particle particle, ParticleGroundCollisionModule collision, float elapsedSeconds,
-        float velocityScale, float verticalAcceleration, ref ParticleRandom random, out ParticleGroundContact contact)
+        float velocityScale, Vector3 acceleration, float drag, Vector3 velocityBeforeForces, ref ParticleRandom random,
+        out ParticleGroundContact contact)
     {
         contact = default;
         float height = collision.GroundHeight;
+        if (collision.RestSpeed is { } pendingRestSpeed && particle.PendingGroundImpactVelocity is { } pendingVelocity)
+        {
+            particle.PendingGroundImpactVelocity = null;
+            return ResolveExplicitImpact(ref particle, collision, pendingRestSpeed, particle.Position, pendingVelocity,
+                elapsedSeconds, velocityScale, acceleration, drag, ref random, out contact);
+        }
+
         Vector3 start = particle.Position;
         if (start.Y > height)
         {
@@ -247,6 +257,32 @@ internal sealed class FixedParticleEmitterRuntimeModules : IParticleEmitterIniti
         {
             particle.Grounded = false;
         }
+        else if (!particle.Grounded && start.Y == height && particle.GroundContactCount > 0 && velocityBeforeForces.Y > 0f
+            && collision.RestSpeed is { } takeoffRestSpeed)
+        {
+            // A rebound at the previous step boundary has not had time to separate yet.
+            if (velocityScale == 0f)
+            {
+                particle.Position = start;
+                particle.Velocity = velocityBeforeForces;
+                return true;
+            }
+
+            double returnTime = GroundReturnTime(velocityBeforeForces.Y, acceleration.Y);
+            if (returnTime <= elapsedSeconds)
+            {
+                Vector3 point = GroundLandingPoint(start, velocityBeforeForces, velocityScale, returnTime);
+                Vector3 impactVelocity = velocityBeforeForces;
+                impactVelocity.Y = -impactVelocity.Y;
+                return ResolveExplicitImpact(ref particle, collision, takeoffRestSpeed, point, impactVelocity,
+                    elapsedSeconds - (float)returnTime, velocityScale, acceleration, drag, ref random, out contact);
+            }
+
+            particle.Position = AdvanceGroundFlight(start, velocityBeforeForces, velocityScale, elapsedSeconds, acceleration.Y);
+            particle.Velocity = velocityBeforeForces;
+            particle.Velocity.Y += acceleration.Y * elapsedSeconds;
+            return true;
+        }
         else if (particle.Grounded)
         {
             // A new impact needs separation; resting gravity must not bounce or resample jitter.
@@ -258,25 +294,26 @@ internal sealed class FixedParticleEmitterRuntimeModules : IParticleEmitterIniti
             float fraction = (start.Y - height) / -move.Y;
             Vector3 point = start + move * fraction;
             point.Y = height;
-            if (particle.GroundContactCount < int.MaxValue)
+            if (!RegisterGroundContact(ref particle, collision, point, out contact))
             {
-                particle.GroundContactCount++;
-            }
-            contact = new ParticleGroundContact(point, particle.GroundContactCount);
-            if (collision.ContactLimit > 0 && contact.Ordinal == collision.ContactLimit)
-            {
-                particle.Position = point;
                 return false;
             }
 
             float remainingSeconds = elapsedSeconds * (1f - fraction);
-            float remainingGravity = verticalAcceleration * remainingSeconds;
-            Vector3 velocity = particle.Velocity;
-            float impactVelocityY = velocity.Y - remainingGravity;
-            velocity.X = velocity.X * collision.TangentialRetention + (collision.JitterX?.Sample(ref random) ?? 0f);
-            velocity.Y = MathF.Max(0f, -collision.Restitution * impactVelocityY + (collision.JitterY?.Sample(ref random) ?? 0f));
-            velocity.Z = velocity.Z * collision.TangentialRetention + (collision.JitterZ?.Sample(ref random) ?? 0f);
-            bool settles = velocity.Y <= MathF.Abs(verticalAcceleration) * elapsedSeconds;
+            float remainingGravity = acceleration.Y * remainingSeconds;
+            Vector3 impactVelocity = particle.Velocity;
+            impactVelocity.Y -= remainingGravity;
+            Vector3 velocity = ReflectGroundVelocity(impactVelocity, collision, ref random);
+            if (collision.RestSpeed is { } restSpeed)
+            {
+                Vector3 remainingVelocity = velocity;
+                remainingVelocity.Y += remainingGravity;
+                MoveAfterExplicitBounce(ref particle, point, restSpeed, velocity, remainingVelocity,
+                    remainingSeconds, velocityScale, acceleration.Y);
+                return true;
+            }
+
+            bool settles = velocity.Y <= MathF.Abs(acceleration.Y) * elapsedSeconds;
             velocity.Y = settles ? 0f : velocity.Y + remainingGravity;
             particle.Velocity = velocity;
             end = point + velocity * velocityScale * remainingSeconds;
@@ -289,6 +326,108 @@ internal sealed class FixedParticleEmitterRuntimeModules : IParticleEmitterIniti
 
         particle.Position = end;
         return true;
+    }
+
+    private static bool RegisterGroundContact(ref Particle particle, ParticleGroundCollisionModule collision, Vector3 point,
+        out ParticleGroundContact contact)
+    {
+        if (particle.GroundContactCount < int.MaxValue)
+        {
+            particle.GroundContactCount++;
+        }
+
+        contact = new ParticleGroundContact(point, particle.GroundContactCount);
+        if (collision.ContactLimit > 0 && contact.Ordinal == collision.ContactLimit)
+        {
+            particle.Position = point;
+            return false;
+        }
+
+        return true;
+    }
+
+    private static Vector3 ReflectGroundVelocity(Vector3 velocity, ParticleGroundCollisionModule collision, ref ParticleRandom random)
+    {
+        velocity.X = velocity.X * collision.TangentialRetention + (collision.JitterX?.Sample(ref random) ?? 0f);
+        velocity.Y = MathF.Max(0f, -collision.Restitution * velocity.Y + (collision.JitterY?.Sample(ref random) ?? 0f));
+        velocity.Z = velocity.Z * collision.TangentialRetention + (collision.JitterZ?.Sample(ref random) ?? 0f);
+        return velocity;
+    }
+
+    private static bool ResolveExplicitImpact(ref Particle particle, ParticleGroundCollisionModule collision, float restSpeed,
+        Vector3 point, Vector3 impactVelocity, float remainingSeconds, float velocityScale, Vector3 acceleration, float drag,
+        ref ParticleRandom random, out ParticleGroundContact contact)
+    {
+        particle.Velocity = impactVelocity;
+        if (!RegisterGroundContact(ref particle, collision, point, out contact))
+        {
+            return false;
+        }
+
+        Vector3 outgoing = ReflectGroundVelocity(impactVelocity, collision, ref random);
+        Vector3 remainingVelocity = outgoing + acceleration * remainingSeconds;
+        if (drag > 0f)
+        {
+            remainingVelocity *= MathF.Max(0f, 1f - drag * remainingSeconds);
+        }
+        MoveAfterExplicitBounce(ref particle, point, restSpeed, outgoing, remainingVelocity,
+            remainingSeconds, velocityScale, acceleration.Y);
+        return true;
+    }
+
+    private static void MoveAfterExplicitBounce(ref Particle particle, Vector3 point, float restSpeed, Vector3 outgoing,
+        Vector3 remainingVelocity, float remainingSeconds, float velocityScale, float verticalAcceleration)
+    {
+        particle.Grounded = outgoing.Y <= restSpeed;
+        if (particle.Grounded)
+        {
+            remainingVelocity.Y = 0f;
+        }
+        else if (velocityScale == 0f)
+        {
+            remainingVelocity.Y = outgoing.Y;
+        }
+
+        particle.Velocity = remainingVelocity;
+        particle.Position = point + remainingVelocity * velocityScale * remainingSeconds;
+        if (particle.Grounded || particle.Position.Y > point.Y || remainingSeconds == 0f || velocityScale == 0f)
+        {
+            return;
+        }
+
+        double returnTime = GroundReturnTime(outgoing.Y, verticalAcceleration);
+        if (returnTime <= remainingSeconds)
+        {
+            particle.Position = GroundLandingPoint(point, outgoing, velocityScale, returnTime);
+            // Keep the impact velocity separately so damping cannot modify the deferred contact.
+            outgoing.Y = -outgoing.Y;
+            particle.Velocity = outgoing;
+            particle.PendingGroundImpactVelocity = outgoing;
+        }
+        else
+        {
+            particle.Position = AdvanceGroundFlight(point, outgoing, velocityScale, remainingSeconds, verticalAcceleration);
+            particle.Velocity = outgoing;
+            particle.Velocity.Y += verticalAcceleration * remainingSeconds;
+        }
+    }
+
+    private static double GroundReturnTime(float outgoingSpeed, float verticalAcceleration)
+        => verticalAcceleration < 0f ? -2d * outgoingSpeed / verticalAcceleration : double.PositiveInfinity;
+
+    private static Vector3 GroundLandingPoint(Vector3 takeoff, Vector3 outgoing, float velocityScale, double seconds)
+    {
+        Vector3 point = takeoff + outgoing * velocityScale * (float)seconds;
+        point.Y = takeoff.Y;
+        return point;
+    }
+
+    private static Vector3 AdvanceGroundFlight(Vector3 takeoff, Vector3 outgoing, float velocityScale,
+        double seconds, float verticalAcceleration)
+    {
+        Vector3 position = GroundLandingPoint(takeoff, outgoing, velocityScale, seconds);
+        position.Y += (float)Math.Max(0d, velocityScale * seconds * (outgoing.Y + 0.5d * verticalAcceleration * seconds));
+        return position;
     }
 
     private static Color MultiplyColors(Color first, Color second)

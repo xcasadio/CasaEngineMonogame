@@ -148,6 +148,10 @@ public sealed class ParticleEmitterDefinition
         {
             return "contact_limit must be zero or positive.";
         }
+        if (collision.RestSpeed is { } restSpeed && (!float.IsFinite(restSpeed) || restSpeed < 0f))
+        {
+            return "rest_speed must be finite and non-negative.";
+        }
 
         var curve = Simulation.VelocityOverLifetime;
         if (curve == null)
@@ -215,6 +219,9 @@ public sealed class ParticleGroundCollisionModule
 
     /// <summary>The number of contacts that ends the particle, or zero for no limit.</summary>
     public int ContactLimit { get; set; }
+
+    /// <summary>Outgoing normal speed in world m/s at or below which the particle rests; null uses the automatic threshold.</summary>
+    public float? RestSpeed { get; set; }
 
     /// <summary>Optional signed velocity perturbations in world units per second, sampled in X, Y, Z order on nonterminal contacts.</summary>
     public DiscreteFloatRange JitterX { get; set; }

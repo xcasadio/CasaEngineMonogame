@@ -1,5 +1,8 @@
+using System.Security.Cryptography;
+using System.Text;
 using CasaEngine.Framework.Particles.Authoring;
 using CasaEngine.Framework.Particles.Runtime;
+using CasaEngine.Framework.Particles.Serialization;
 using CasaEngine.Tests.Scene;
 using Microsoft.Xna.Framework;
 using Newtonsoft.Json.Linq;
@@ -10,6 +13,74 @@ namespace CasaEngine.Tests.Particles;
 
 public sealed class ParticleContactSampleTests(ITestOutputHelper output)
 {
+    [Fact]
+    public void AutomaticGroundRestKeepsTheLegacyTraceAndSampleBytes()
+    {
+        var definition = Load("CasingContacts").Emitters[0];
+        definition.Initial.VelocityAdd = Vector3Range.Constant(new Vector3(1, -1, 0));
+        definition.Simulation.Gravity = new Vector3(0, -4, 0);
+        definition.Collision.GroundHeight = 0;
+        definition.Collision.Restitution = 0.25f;
+        definition.Collision.TangentialRetention = 1;
+        definition.Collision.JitterX = new DiscreteFloatRange(-0.25f, 0.25f, 3);
+        // Captured on bd9c7e853 with the same emitter, encoding and serializer options.
+        string[] expectedTrace =
+        [
+            "3E800000,00000000,00000000 3F800000,00000000,00000000 True E507B49C Birth:0:00000000,3EE00000,00000000;Contact:1:3E600000,00000000,00000000",
+            "3F000000,00000000,00000000 3F800000,00000000,00000000 True E507B49C ",
+            "3F400000,00000000,00000000 3F800000,00000000,00000000 True E507B49C ",
+        ];
+
+        foreach (bool stepped in new[] { false, true })
+        {
+            var captured = new ParticleEventBuffer(1);
+            var emitter = new ParticleEmitterRuntime(definition, 123u)
+            {
+                WorldMatrix = Matrix.CreateTranslation(0, 0.4375f, 0),
+                CapturedEvents = captured,
+            };
+            Assert.Equal(1, emitter.Emit(1));
+            for (int step = 1; step <= 3; step++)
+            {
+                if (stepped)
+                {
+                    emitter.Step(4);
+                }
+                else
+                {
+                    emitter.Update(0.25f);
+                }
+
+                ref Particle particle = ref emitter.GetParticle(Assert.Single(emitter.AliveParticleIndices.ToArray()));
+                string events = string.Join(";", captured.Events.ToArray().Select(e => $"{e.Kind}:{e.ContactOrdinal}:{Bits(e.Position)}"));
+                Assert.Equal(expectedTrace[step - 1],
+                    $"{Bits(particle.Position)} {Bits(particle.Velocity)} {particle.Grounded} {emitter.RandomState:X8} {events}");
+                captured.Clear();
+            }
+        }
+
+        (string Name, string Sha256)[] expectedSamples =
+        [
+            ("CasingContacts", "68E30F758F49456A0A719FB20D2F7CFD171933D56A0EF6853136988BFD94D467"),
+            ("DirectionStrip1", "BB4F95F75FC0DDD66FDA61D2104CD5113966264D141E9A17DC36082BAA7B5B74"),
+            ("DirectionStrip2", "9E2971CFF82DEF04FB3FC583F7C62FF5E5597712DB8EAB26486F3E948F8B1BC9"),
+            ("LegacyStar", "BD1B66BF3ED53FFD8243C5420226D9E3F513A0173A12D76B1CF715BAA6E5AA04"),
+            ("PreviewSparks", "5D661D406C556F7D59A8C0A396B513EA33B99069D8586D17B612C5B5CDC38A47"),
+            ("ProjectedDust", "C0459D5CA0C03A50DAFB0EEFD266B1A707DC11E637A952319D067CCF1AAE0AA5"),
+            ("SpawnFrameSpark", "DBEE80D657C880AED7F641FEDBFC8CAFD903797E426FF52DE090301F4BFFB259"),
+        ];
+        foreach (var (name, sha256) in expectedSamples)
+        {
+            var node = new JObject();
+            ParticleEffectAssetJsonSerializer.Save(Load(name), node);
+            Assert.Equal(sha256,
+                Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(node.ToString(Newtonsoft.Json.Formatting.None)))));
+        }
+
+        static string Bits(Vector3 v) =>
+            $"{BitConverter.SingleToInt32Bits(v.X):X8},{BitConverter.SingleToInt32Bits(v.Y):X8},{BitConverter.SingleToInt32Bits(v.Z):X8}";
+    }
+
     [Theory]
     [InlineData(15)]
     [InlineData(30)]

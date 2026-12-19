@@ -40,6 +40,7 @@ public struct Particle
 
     internal int GroundContactCount;
     internal bool Grounded;
+    internal Vector3? PendingGroundImpactVelocity;
 }
 
 internal readonly record struct ParticleGroundContact(Vector3 Position, int Ordinal);

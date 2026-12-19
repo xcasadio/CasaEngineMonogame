@@ -9,7 +9,7 @@ namespace CasaEngine.Framework.Particles.Authoring;
 /// </summary>
 public sealed class ParticleEffectAsset : ObjectBase
 {
-    public const int CurrentVersion = 3;
+    public const int CurrentVersion = 4;
     internal const int LegacyWriteVersion = 2;
 
     /// <summary>The seed of an effect that does not set one: the seed every instance used before the asset had a field for it.</summary>

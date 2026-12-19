@@ -341,6 +341,162 @@ public class ParticleSimulationTests
         Assert.Equal(expectedHeight, particle.Position.Y, 5);
     }
 
+    [Theory]
+    [InlineData(0.46875f, 1f, 0f, true)]
+    [InlineData(0f, 1f, 0.0107421875f, false)]
+    [InlineData(0.25f, 0.5f, 0.00537109375f, false)]
+    public void ExplicitGroundRest_ComparesStoredOutgoingSpeed(float threshold, float scale, float expectedY, bool grounded)
+    {
+        var definition = WeakBounceDefinition(threshold);
+        definition.Simulation.VelocityOverLifetime = FloatCurve.Constant(scale);
+        var modules = new FixedParticleEmitterRuntimeModules(definition);
+        var particle = GroundParticle(new Vector3(0, 0.4375f * scale, 0), new Vector3(1, -1, 0));
+        var random = new ParticleRandom(1);
+
+        Assert.True(modules.UpdateStep(ref particle, 4, ref random, out var first));
+        Assert.Equal(1, first.Ordinal);
+        Assert.Equal(grounded, particle.Grounded);
+        Assert.Equal(expectedY, particle.Position.Y);
+        Assert.Null(particle.PendingGroundImpactVelocity);
+
+        Assert.True(modules.UpdateStep(ref particle, 4, ref random, out var second));
+        Assert.Equal(grounded ? 0 : 2, second.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(0.0625f, 0.171875f, 0f, true)]
+    [InlineData(0.1875f, 0.25f, 0.0048828125f, false)]
+    public void ExplicitGroundRest_UsesAnAnalyticalFlightOnlyWhenDiscreteMotionLosesSeparation(
+        float height, float expectedX, float expectedY, bool pending)
+    {
+        var definition = WeakBounceDefinition(0.25f);
+        definition.Collision.ContactLimit = 2;
+        var modules = new FixedParticleEmitterRuntimeModules(definition);
+        var particle = GroundParticle(new Vector3(0, height, 0), new Vector3(1, -1, 0));
+        var random = new ParticleRandom(1);
+
+        Assert.True(modules.UpdateStep(ref particle, 4, ref random, out var first));
+        Assert.Equal(new ParticleGroundContact(new Vector3(height / 2, 0, 0), 1), first);
+        Assert.False(particle.Grounded);
+        Assert.Equal(new Vector3(expectedX, expectedY, 0), particle.Position);
+        Assert.Equal(pending, particle.PendingGroundImpactVelocity.HasValue);
+        Assert.False(modules.UpdateStep(ref particle, 4, ref random, out var second));
+        Assert.Equal(2, second.Ordinal);
+        Assert.Equal(0f, second.Position.Y);
+        if (pending)
+        {
+            Assert.Equal(new Vector3(expectedX, 0, 0), second.Position);
+            Assert.Equal(new Vector3(1, -0.28125f, 0), particle.Velocity);
+        }
+    }
+
+    [Theory]
+    [InlineData(-4f, 0f)]
+    [InlineData(0f, 0.125f)]
+    [InlineData(4f, 0.375f)]
+    public void ExplicitGroundRest_TakeoffAtTheStepBoundaryHasNoContactUntilItReturns(float gravityY, float expectedHeight)
+    {
+        var definition = WeakBounceDefinition(0);
+        definition.Simulation.Gravity = new Vector3(0, gravityY, 0);
+        definition.Collision.ContactLimit = 2;
+        var modules = new FixedParticleEmitterRuntimeModules(definition);
+        var particle = GroundParticle(new Vector3(0, 0.5f, 0), new Vector3(1, -2f - gravityY / 4f, 0));
+        var random = new ParticleRandom(1);
+
+        Assert.True(modules.UpdateStep(ref particle, 4, ref random, out var first));
+        Assert.Equal(new ParticleGroundContact(new Vector3(0.25f, 0, 0), 1), first);
+        Assert.Null(particle.PendingGroundImpactVelocity);
+        Assert.False(particle.Grounded);
+        Assert.Equal(expectedHeight > 0f, modules.UpdateStep(ref particle, 4, ref random, out var second));
+        Assert.Equal(expectedHeight, particle.Position.Y);
+        Assert.Equal(gravityY < 0f ? new ParticleGroundContact(new Vector3(0.5f, 0, 0), 2) : default, second);
+    }
+
+    [Fact]
+    public void ExplicitGroundRest_ZeroDisplacementAtTakeoffDoesNotCreateAnImpact()
+    {
+        var definition = WeakBounceDefinition(0f);
+        var curve = new FloatCurve();
+        curve.AddKey(0f, 1f);
+        curve.AddKey(0.025f, 1f);
+        curve.AddKey(0.05f, 0f);
+        curve.AddKey(0.075f, 1f);
+        definition.Simulation.VelocityOverLifetime = curve;
+        var modules = new FixedParticleEmitterRuntimeModules(definition);
+        var particle = GroundParticle(new Vector3(0, 0.5f, 0), new Vector3(1, -1, 0));
+        var random = new ParticleRandom(1);
+
+        Assert.True(modules.UpdateStep(ref particle, 4, ref random, out var first));
+        Assert.True(modules.UpdateStep(ref particle, 4, ref random, out var held));
+        Assert.Equal(default, held);
+        Assert.False(particle.Grounded);
+        Assert.Equal(first.Position, particle.Position);
+        Assert.True(modules.UpdateStep(ref particle, 4, ref random, out var second));
+        Assert.Equal(new ParticleGroundContact(new Vector3(0.5f, 0, 0), 2), second);
+    }
+
+    [Fact]
+    public void ExplicitGroundRest_DampingAndNextStepDragCannotChangeARetainedImpact()
+    {
+        var definition = WeakBounceDefinition(0.1f);
+        definition.Simulation.Drag = 0.5f;
+        definition.Simulation.Damping = new Vector3(1, 2, 0);
+        definition.Collision.ContactLimit = 2;
+        var modules = new FixedParticleEmitterRuntimeModules(definition);
+        var particle = GroundParticle(new Vector3(0, 0.0625f, 0), new Vector3(1, -1, 0));
+        var random = new ParticleRandom(1);
+
+        Assert.True(modules.UpdateStep(ref particle, 4, ref random, out _));
+        var retainedVelocity = Assert.IsType<Vector3>(particle.PendingGroundImpactVelocity);
+        Assert.Equal(0.875f, retainedVelocity.X);
+        Assert.Equal(-0.2232143f, retainedVelocity.Y, 6);
+        Assert.NotEqual(retainedVelocity.Y, particle.Velocity.Y);
+        Vector3 retainedPoint = particle.Position;
+
+        definition.Simulation.Drag = 4f;
+        Assert.False(modules.UpdateStep(ref particle, 4, ref random, out var terminal));
+        Assert.Equal(new ParticleGroundContact(retainedPoint, 2), terminal);
+        Assert.Equal(retainedVelocity, particle.Velocity);
+        Assert.Null(particle.PendingGroundImpactVelocity);
+    }
+
+    [Fact]
+    public void ExplicitGroundRest_DeferredContactAllocatesNothing()
+    {
+        var definition = WeakBounceDefinition(0.25f);
+        definition.Collision.ContactLimit = 2;
+        var modules = new FixedParticleEmitterRuntimeModules(definition);
+        var random = new ParticleRandom(1);
+        Assert.Equal(2, Rebound());
+        long before = AllocationWindow.Start();
+        int contacts = 0;
+        for (int i = 0; i < 100; i++)
+        {
+            contacts += Rebound();
+        }
+        long after = GC.GetAllocatedBytesForCurrentThread();
+        Assert.Equal(0, after - before);
+        Assert.Equal(200, contacts);
+
+        int Rebound()
+        {
+            var particle = GroundParticle(new Vector3(0, 0.0625f, 0), new Vector3(1, -1, 0));
+            modules.UpdateStep(ref particle, 4, ref random, out _);
+            modules.UpdateStep(ref particle, 4, ref random, out var terminal);
+            return terminal.Ordinal;
+        }
+    }
+
+    private static ParticleEmitterDefinition WeakBounceDefinition(float threshold)
+    {
+        var definition = GroundDefinition();
+        definition.Collision.RestSpeed = threshold;
+        definition.Collision.Restitution = 0.25f;
+        definition.Simulation.Gravity = new Vector3(0, -4, 0);
+        definition.Simulation.GravityScale = 1f;
+        return definition;
+    }
+
     [Fact]
     public void GroundContact_WithAZeroVelocityCurve_WaitsForActualDisplacement()
     {

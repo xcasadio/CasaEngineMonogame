@@ -33,7 +33,7 @@ public class ParticleEffectAssetJsonSerializerTests
 
         Assert.Equal(asset.Id, loaded.Id);
         Assert.Equal("SparkBurst", loaded.Name);
-        Assert.Equal(ParticleEffectAsset.CurrentVersion, loaded.Version);
+        Assert.Equal(4, loaded.Version);
         Assert.Single(loaded.Emitters);
 
         ParticleEmitterDefinition emitter = loaded.Emitters[0];
@@ -133,6 +133,69 @@ public class ParticleEffectAssetJsonSerializerTests
     {
         Assert.True(ParticleEffectAssetJsonSerializer.CanMigrate(ParticleEffectAsset.CurrentVersion));
         Assert.False(ParticleEffectAssetJsonSerializer.CanMigrate(ParticleEffectAsset.CurrentVersion + 1));
+        for (int version = 1; version <= 4; version++)
+        {
+            Assert.True(ParticleEffectAssetJsonSerializer.CanMigrate(version));
+        }
+        Assert.Contains("supported version 4", Assert.Throws<InvalidOperationException>(
+            () => ParticleEffectAssetJsonSerializer.Load(new ParticleEffectAsset(), new JObject { ["version"] = 5 })).Message);
+    }
+
+    [Theory]
+    [InlineData(0f)]
+    [InlineData(0.25f)]
+    public void GroundRestSpeed_UsesVersionFourOnlyForAnExplicitValue(float speed)
+    {
+        var asset = new ParticleEffectAsset();
+        var emitter = new ParticleEmitterDefinition { Collision = new ParticleGroundCollisionModule { RestSpeed = speed } };
+        emitter.Simulation.SimulationSpace = ParticleSimulationSpace.World;
+        asset.Emitters.Add(emitter);
+
+        JObject document = Save(asset);
+        Assert.Equal(4, (int)document["version"]!);
+        Assert.Equal(4, (int)document["schema_version"]!);
+        Assert.Equal(speed, (float)document["emitters"]![0]!["collision"]!["rest_speed"]!);
+        var loaded = new ParticleEffectAsset();
+        loaded.Load(document);
+        Assert.Equal(speed, loaded.Emitters[0].Collision.RestSpeed);
+
+        loaded.Emitters[0].Collision.RestSpeed = null;
+        Assert.Equal(3, (int)Save(loaded)["version"]!);
+        Assert.Null(Save(loaded)["emitters"]![0]!["collision"]!["rest_speed"]);
+        loaded.Emitters[0].Collision = null;
+        Assert.Equal(3, (int)Save(loaded, preserveEditorIds: true)["version"]!);
+        JObject legacy = Save(loaded);
+        Assert.Equal(2, (int)legacy["version"]!);
+        ParticleEffectAssetJsonSerializer.MigrateToCurrent(legacy);
+        Assert.Equal(4, (int)legacy["version"]!);
+        Assert.Equal(4, (int)legacy["schema_version"]!);
+        loaded.Load(legacy);
+        Assert.Equal(2, (int)Save(loaded)["version"]!);
+
+        static JObject Save(ParticleEffectAsset value, bool preserveEditorIds = false)
+        {
+            var node = new JObject();
+            ParticleEffectAssetJsonSerializer.Save(value, node, preserveEditorIds);
+            return node;
+        }
+    }
+
+    [Theory]
+    [InlineData(1, "0")]
+    [InlineData(2, "0")]
+    [InlineData(3, "0")]
+    [InlineData(4, "-1")]
+    [InlineData(4, "null")]
+    [InlineData(4, "\"0\"")]
+    [InlineData(4, "1e100")]
+    public void GroundRestSpeed_ReportsInvalidFieldsEvenWhenLoadingAnEditorDraft(int version, string literal)
+    {
+        var node = JObject.Parse("""{"emitters":[{"collision":{"ground_height":0}}]}""");
+        node["version"] = version;
+        node["emitters"]![0]!["collision"]!["rest_speed"] = JToken.Parse(literal);
+        var error = Assert.Throws<Newtonsoft.Json.JsonSerializationException>(
+            () => ParticleEffectAssetJsonSerializer.Load(new ParticleEffectAsset(), node, allowIncompleteConfiguration: true));
+        Assert.Contains("emitters[0].collision.rest_speed", error.Message);
     }
 
     [Theory]

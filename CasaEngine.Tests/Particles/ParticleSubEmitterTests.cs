@@ -79,6 +79,67 @@ public class ParticleSubEmitterTests
         AssertChild(runtime.Emitters[1], 0, new Vector3(0.25f, 0, 0), Vector3.Zero);
     }
 
+    [Theory]
+    [InlineData(false, 0.4375f, 0.266369f)]
+    [InlineData(true, 0.4375f, 0.266369f)]
+    [InlineData(false, 0.0625f, 0.171875f)]
+    [InlineData(true, 0.0625f, 0.171875f)]
+    public void ExplicitGroundRest_WeakBounceSpawnsChildrenAtBothContacts(bool stepped, float height, float secondX)
+    {
+        var (asset, source, _) = CreateEffect(ParticleEventKind.Contact, 1);
+        AddGround(source, limit: 2);
+        source.Collision.RestSpeed = 0.25f;
+        source.Collision.Restitution = 0.25f;
+        source.Simulation.Gravity = new Vector3(0, -4, 0);
+        source.Initial.VelocityAdd = Vector3Range.Constant(new Vector3(1, -1, 0));
+        var runtime = new ParticleRuntimeInstance(asset) { WorldMatrix = Matrix.CreateTranslation(0, height, 0) };
+        var parent = runtime.Emitters[0];
+        var children = runtime.Emitters[1];
+        int Advance() => stepped ? runtime.Step(4) : runtime.Update(0.25f);
+
+        Assert.Equal(1, runtime.Emit(1));
+        Assert.Equal(1, Advance());
+        AssertChild(children, 0, new Vector3(height / 2, 0, 0), Vector3.Zero);
+        Assert.Equal(1, Child(parent, 0).GroundContactCount);
+
+        Assert.Equal(1, Advance());
+        Assert.Equal(0, parent.AliveCount);
+        Assert.Equal(1, parent.LastKilledCount);
+        Assert.Equal(secondX, Child(children, 1).Position.X, 5);
+        AssertChild(children, 1, new Vector3(Child(children, 1).Position.X, 0, 0), Vector3.Zero);
+        Assert.Equal(0, Advance());
+    }
+
+    [Fact]
+    public void ExplicitGroundRest_ExpiryDiscardsThePendingReturnBeforeTheSlotIsReused()
+    {
+        var (_, source, _) = CreateEffect(ParticleEventKind.Contact, 1);
+        AddGround(source, limit: 2);
+        source.MaxParticles = 1;
+        source.Collision.RestSpeed = 0.25f;
+        source.Collision.Restitution = 0.25f;
+        source.Simulation.Gravity = new Vector3(0, -4, 0);
+        source.Initial.VelocityAdd = Vector3Range.Constant(new Vector3(1, -1, 0));
+        source.Initial.Lifetime = FloatRange.Constant(0.5f);
+        var captured = new ParticleEventBuffer(1);
+        var emitter = new ParticleEmitterRuntime(source)
+        {
+            WorldMatrix = Matrix.CreateTranslation(0, 0.0625f, 0),
+            CapturedEvents = captured,
+        };
+
+        Assert.Equal(1, emitter.Emit(1));
+        emitter.Step(4);
+        Assert.Equal(1, captured.Events[^1].ContactOrdinal);
+        Assert.NotNull(Child(emitter, 0).PendingGroundImpactVelocity);
+        captured.Clear();
+        emitter.Step(4);
+        Assert.Equal(new ParticleEvent(ParticleEventKind.Death, new Vector3(0.171875f, 0, 0), DeathCause: ParticleDeathCause.Lifetime),
+            Assert.Single(captured.Events.ToArray()));
+        Assert.Equal(1, emitter.Emit(1));
+        Assert.Null(Child(emitter, 0).PendingGroundImpactVelocity);
+    }
+
     [Fact]
     public void BirthFromALocalSourceUsesItsWorldPosition()
     {

@@ -13,6 +13,8 @@ public static class ParticleEffectAssetJsonSerializer
     private const int MeshRenderingVersion = 3;
     private const int GroundCollisionVersion = 3;
     private const int SubEmitterVersion = 3;
+    private const int ExtendedModulesVersion = 3;
+    private const int RestSpeedVersion = 4;
 
     public static void Save(ParticleEffectAsset asset, JObject node)
         => Save(asset, node, preserveEditorIds: false);
@@ -26,11 +28,17 @@ public static class ParticleEffectAssetJsonSerializer
         node["name"] = asset.Name;
         node["type"] = nameof(ParticleEffectAsset);
         var subEmitterTargets = GetSubEmitterTargets(asset);
-        int version = subEmitterTargets != null || preserveEditorIds || asset.Emitters.Exists(static emitter => emitter.Initial.MeshYawDegrees != null || emitter.Initial.HasVelocityAddGrid
-            || emitter.Renderer.RenderMode == ParticleRenderMode.Mesh || emitter.Renderer.ModelAssetId != Guid.Empty
-            || emitter.Collision != null)
-            ? ParticleEffectAsset.CurrentVersion
-            : ParticleEffectAsset.LegacyWriteVersion;
+        int version = ParticleEffectAsset.LegacyWriteVersion;
+        if (asset.Emitters.Exists(static emitter => emitter.Collision?.RestSpeed is not null))
+        {
+            version = RestSpeedVersion;
+        }
+        else if (subEmitterTargets != null || preserveEditorIds || asset.Emitters.Exists(static emitter => emitter.Initial.MeshYawDegrees != null
+            || emitter.Initial.HasVelocityAddGrid || emitter.Renderer.RenderMode == ParticleRenderMode.Mesh
+            || emitter.Renderer.ModelAssetId != Guid.Empty || emitter.Collision != null))
+        {
+            version = ExtendedModulesVersion;
+        }
         WriteVersion(node, version);
 
         // Additive keys (ADR-0324): written only when they differ from their default, so an effect that does not use them
@@ -592,6 +600,10 @@ public static class ParticleEffectAssetJsonSerializer
         {
             node["contact_limit"] = collision.ContactLimit;
         }
+        if (collision.RestSpeed is { } restSpeed)
+        {
+            node["rest_speed"] = restSpeed;
+        }
         if (collision.JitterX != null || collision.JitterY != null || collision.JitterZ != null)
         {
             var jitter = new JObject();
@@ -615,11 +627,17 @@ public static class ParticleEffectAssetJsonSerializer
     private static ParticleGroundCollisionModule LoadCollision(JToken token, int version, int emitterIndex)
     {
         string path = $"emitters[{emitterIndex}].collision";
+        var node = token as JObject;
+        JToken restSpeedToken = node?["rest_speed"];
+        if (restSpeedToken is not null && version < RestSpeedVersion)
+        {
+            throw new JsonSerializationException($"{path}.rest_speed: requires particle version {RestSpeedVersion}.");
+        }
         if (version < GroundCollisionVersion)
         {
             throw new JsonSerializationException($"{path}: ground collision requires particle version {GroundCollisionVersion}.");
         }
-        if (token is not JObject node)
+        if (node is null)
         {
             throw new JsonSerializationException($"{path}: expected a ground collision object.");
         }
@@ -630,6 +648,15 @@ public static class ParticleEffectAssetJsonSerializer
             Restitution = node["restitution"] is { } restitution ? ReadFiniteFloat(restitution, $"{path}.restitution") : 0f,
             TangentialRetention = node["tangential_retention"] is { } retention ? ReadFiniteFloat(retention, $"{path}.tangential_retention") : 1f,
         };
+        if (restSpeedToken is not null)
+        {
+            float restSpeed = ReadFiniteFloat(restSpeedToken, $"{path}.rest_speed");
+            if (restSpeed < 0f)
+            {
+                throw new JsonSerializationException($"{path}.rest_speed: expected a non-negative speed.");
+            }
+            collision.RestSpeed = restSpeed;
+        }
         if (node["contact_limit"] is { } limit)
         {
             if (limit.Type != JTokenType.Integer

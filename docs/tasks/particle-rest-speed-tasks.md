@@ -1,6 +1,6 @@
 # Plan agent IA — Seuil d'appui des particules au sol
 
-Plan à relire et à approuver ; l'exécution attend un lancement explicite. La recette de l'auteur précède toute fusion.
+Plan approuvé et lancé le 2026-12-19. Décision : [ADR-0347](../decisions/0347-configurable-particle-ground-rest-speed.md). La recette de l'auteur précède toute fusion.
 
 ## Objectif
 
@@ -27,6 +27,7 @@ Régler par émetteur la vitesse normale sous laquelle un rebond se termine en a
 
 ### Retour bref en mode explicite
 
+- Au-dessus du seuil, si la projection discrète reste strictement au-dessus du plan, garder ce déplacement discret. N'utiliser le calcul analytique de repli que quand cette projection ne suffit pas à représenter la séparation.
 - Si `v_out > rest_speed` mais que la projection discrète du temps restant donne `end.Y <= height`, vérifier le vol au lieu de marquer l'appui. Avec le facteur de déplacement `s = VelocityOverLifetime > 0`, la hauteur au-dessus du plan à l'instant `t` vaut `s × (v_out × t + a_y × t² / 2)`, où `a_y` est l'accélération verticale effective. Pour `a_y < 0`, le retour est à `t_retour = 2 × v_out / |a_y|`. Si `0 < t_retour <= temps restant`, retenir le point `(impact.X + vX × s × t_retour, height, impact.Z + vZ × s × t_retour)` et la vitesse `(vX, -v_out, vZ)` ; `vX` et `vZ` sont les vitesses après rétention et jitter. La particule reste à ce point, `Grounded = false`, avec un drapeau de retour en attente. Pas de contact ajouté ni de tirage à ce stade.
 - Si le retour est plus tardif ou si `a_y >= 0` (aucun retour balistique), avancer Y avec cette formule, garder `vY = v_out + a_y × temps restant`, déplacer X/Z avec la vitesse tangentielle du rebond et garder `Grounded = false`, sans retour en attente. Si le temps restant est nul, la particule part du plan au pas suivant : avec une vitesse Y initiale positive et `s > 0`, évaluer le même vol sur ce pas avec la vitesse stockée avant les forces, et n'émettre un contact que si le retour tombe dans le pas, à `fraction = t_retour / dt`. Avec `s = 0`, pas de séparation ni de retour dans le segment considéré ; ne pas inventer d'impact ni d'appui dû au seuil si `v_out` lui est supérieur.
 - Au prochain pas **encore vivant**, consommer une seule fois le retour retenu comme un impact à `fraction = 0`, au point et à la vitesse retenus. L'instant de signalement peut donc être retardé d'au plus un pas. La traînée déjà appliquée avant le premier impact entre dans son calcul ; ni l'amortissement de fin du premier pas ni la gravité ou la traînée du suivant ne modifient la vitesse d'impact retenue. Pour un contact reporté non terminal, ces forces s'appliquent au mouvement qui suit le contact (amortissement après déplacement), pas au contact lui-même. Si le prochain pas expire la particule avant l'intégration, abandonner le retour : `Death` de cause `Lifetime` seul, comme pour tout pas d'expiration. Réinitialiser le drapeau au recyclage. Garder au plus un contact émis par particule et par pas, l'arrêt sur `contact_limit`, l'ordre `Contact` puis `Death` et l'absence de tirage à l'impact terminal ou au repos.
@@ -47,7 +48,7 @@ Régler par émetteur la vitesse normale sous laquelle un rebond se termine en a
 
 ## Phase 1 — Contrat, édition et recette
 
-### ⏳ T1.1 — Appliquer et enregistrer le seuil
+### ✅ T1.1 — Appliquer et enregistrer le seuil
 
 - Objectif : conserver les rebonds faibles sur demande, sans régression du défaut.
 - Fichiers : `ParticleEmitterDefinition.cs`, `ParticleEffectAsset.cs`, `ParticleEffectAssetJsonSerializer.cs`, `Particle.cs`, `ParticleRuntimeModuleInterfaces.cs`, tests `ParticleSimulationTests`, `ParticleSubEmitterTests`, `ParticleEffectAssetJsonSerializerTests` ; ADR-0347, index des ADR et [documentation du format](../engine/particle-system-features.md#serialization).
@@ -58,6 +59,7 @@ Régler par émetteur la vitesse normale sous laquelle un rebond se termine en a
 - Validation : à 4 Hz, `gY = -4 m/s²`, `Y = 0,4375 m`, `vY = -1 m/s`, restitution `0,25`, sans jitter : `v_out = 0,46875 m/s < 1 m/s`. Sans champ, appui ; avec un seuil de `0,25 m/s`, séparation puis contacts 1 et 2, chacun avec un enfant `Contact` d'âge zéro à son point, et mort du parent au second avec `contact_limit: 2`, en `Step` et `Update`.
 - Retour bref : mêmes paramètres, position initiale `(0 ; 0,0625 ; 0) m`, vitesse `(1 ; -1 ; 0) m/s`, rétention 1, facteur de déplacement 1, sans traînée ni amortissement. Au pas 1 : impact à `X = 0,03125 m`, reste `0,21875 s`, `v_out = 0,28125 m/s`, retour après `0,140625 s`. Émettre seulement le contact 1 ; retenir `(0,171875 ; 0 ; 0) m` et `(1 ; -0,28125 ; 0) m/s`, sans appui. Au pas 2 : contact 2 à ce point, fraction 0, vitesse normale d'impact `-0,28125 m/s` avant toute force du pas, enfant au point puis mort du parent, sans tirage de rebond. Depuis `Y = 0,1875 m`, le retour prend `0,171875 s` pour `0,15625 s` restants : finir le pas en vol à `Y = 0,0048828125 m`, sans retour en attente. Couvrir aussi l'expiration avant émission du retour, la fin de pas exactement à l'impact, la traînée et l'amortissement, l'accélération non négative, le facteur de déplacement nul et différent de 1, le seuil égal et zéro, et l'absence de contacts répétés en appui. Mesurer zéro octet alloué après initialisation avec le patron `AllocationWindow`.
 - Sérialisation : exercer `CanMigrate` pour v1 à v4 et le refus de v5 ; compléter `SaveLoad_RoundTripsEmitterModules` pour vérifier `loaded.Version = 4` même si la sortie reste v2/v3. Vérifier `MigrateToCurrent`, les écritures minimales (dont `preserveEditorIds` sans champ), la valeur explicite zéro, le retrait du champ et les erreurs de champ/version.
+- Résultat : build Debug moteur réussi et 395 tests ciblés réussis. Trace historique identique sur les deux horloges, sorties des sept assets de référence identiques, et 0 octet alloué pendant l'avance mesurée du retour bref.
 - Commit : `feat(particles): make ground rest speed configurable`
 
 ### ⏳ T1.2 — Éditer le seuil et montrer les deux issues
