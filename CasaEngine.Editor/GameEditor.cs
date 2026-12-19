@@ -8284,53 +8284,48 @@ public partial class GameEditor : Game, IObservableUpdate
         // ── Keyboard shortcuts ────────────────────────────────────────
         var kb = _windowInputSource.GetKeyboardState();
         bool editorShellCapturesKeyboard = IsEditorShellCapturingKeyboard();
-        bool editorShellBlocksViewportPointer = IsEditorShellBlockingViewportPointer();
-        if (!editorShellCapturesKeyboard)
+        bool editorShellBlocksViewportPointer = IsEditorShellBlockingViewportPointer(_desktop);
+        if (!editorShellCapturesKeyboard && IsShortcutJustPressed(kb, _previousShortcutKeyboardState, Keys.F5))
         {
-            bool ctrl = kb.IsKeyDown(Keys.LeftControl)
-                        || kb.IsKeyDown(Keys.RightControl);
-            bool shift = kb.IsKeyDown(Keys.LeftShift)
-                         || kb.IsKeyDown(Keys.RightShift);
-            if (IsShortcutJustPressed(kb, _previousShortcutKeyboardState, Keys.F5))
+            if (kb.IsKeyDown(Keys.LeftShift) || kb.IsKeyDown(Keys.RightShift))
             {
-                if (shift)
-                {
-                    StopPlayMode();
-                }
-                else
-                {
-                    StartPlayMode();
-                }
+                StopPlayMode();
             }
-            else if (ctrl && shift && IsShortcutJustPressed(kb, _previousShortcutKeyboardState, Keys.Z))
+            else
+            {
+                StartPlayMode();
+            }
+        }
+        else if (TryGetHistoryShortcut(_desktop, kb, _previousShortcutKeyboardState, out bool redo))
+        {
+            if (redo)
             {
                 ExecuteRedo();
             }
-            else if (ctrl && IsShortcutJustPressed(kb, _previousShortcutKeyboardState, Keys.Z))
+            else
             {
                 ExecuteUndo();
             }
-            else if (ctrl && IsShortcutJustPressed(kb, _previousShortcutKeyboardState, Keys.Y))
-            {
-                ExecuteRedo();
-            }
-            else if (ctrl && IsShortcutJustPressed(kb, _previousShortcutKeyboardState, Keys.D))
+        }
+        else if (!editorShellCapturesKeyboard && (kb.IsKeyDown(Keys.LeftControl) || kb.IsKeyDown(Keys.RightControl)))
+        {
+            if (IsShortcutJustPressed(kb, _previousShortcutKeyboardState, Keys.D))
             {
                 ExecuteDuplicate();
             }
-            else if (ctrl && IsShortcutJustPressed(kb, _previousShortcutKeyboardState, Keys.C))
+            else if (IsShortcutJustPressed(kb, _previousShortcutKeyboardState, Keys.C))
             {
                 ExecuteCopy();
             }
-            else if (ctrl && IsShortcutJustPressed(kb, _previousShortcutKeyboardState, Keys.X))
+            else if (IsShortcutJustPressed(kb, _previousShortcutKeyboardState, Keys.X))
             {
                 ExecuteCut();
             }
-            else if (ctrl && IsShortcutJustPressed(kb, _previousShortcutKeyboardState, Keys.V))
+            else if (IsShortcutJustPressed(kb, _previousShortcutKeyboardState, Keys.V))
             {
                 ExecutePaste();
             }
-            else if (ctrl && IsShortcutJustPressed(kb, _previousShortcutKeyboardState, Keys.S))
+            else if (IsShortcutJustPressed(kb, _previousShortcutKeyboardState, Keys.S))
             {
                 // D18: the same save as File > Save, guards included (play mode, no project).
                 SaveCurrentProject();
@@ -8399,7 +8394,7 @@ public partial class GameEditor : Game, IObservableUpdate
         {
             _desktop.Update();
             editorShellCapturesKeyboard = IsEditorShellCapturingKeyboard();
-            editorShellBlocksViewportPointer = IsEditorShellBlockingViewportPointer();
+            editorShellBlocksViewportPointer = IsEditorShellBlockingViewportPointer(_desktop);
             if (editorShellCapturesKeyboard)
             {
                 _editorRuntime?.InputComponent.InputRouter?.ClearKeyboardFocus();
@@ -8578,15 +8573,32 @@ public partial class GameEditor : Game, IObservableUpdate
     private bool IsEditorShellCapturingKeyboard()
         => _desktop?.ShouldCaptureGameplayInput() == true;
 
-    private bool IsEditorShellBlockingViewportPointer()
+    private static bool IsEditorShellBlockingViewportPointer(MGDesktop? desktop)
+        => desktop?.ActiveContextMenu != null
+            || (desktop?.OverlayHost?.IsModal == true && desktop.OverlayHost.ActiveOverlay != null);
+
+    internal static bool TryGetHistoryShortcut(MGDesktop? desktop, KeyboardState current, KeyboardState previous, out bool redo)
     {
-        if (_desktop == null)
+        redo = false;
+        if (!current.IsKeyDown(Keys.LeftControl) && !current.IsKeyDown(Keys.RightControl))
         {
             return false;
         }
 
-        return _desktop.ActiveContextMenu != null
-            || (_desktop.OverlayHost?.IsModal == true && _desktop.OverlayHost.ActiveOverlay != null);
+        bool pressedZ = IsShortcutJustPressed(current, previous, Keys.Z);
+        if (!pressedZ && !IsShortcutJustPressed(current, previous, Keys.Y))
+        {
+            return false;
+        }
+
+        if (desktop?.ShouldCaptureGameplayInput() == true
+            && (!desktop.IsFocusedInspectorPropertyFieldIdle || IsEditorShellBlockingViewportPointer(desktop)))
+        {
+            return false;
+        }
+
+        redo = !pressedZ || current.IsKeyDown(Keys.LeftShift) || current.IsKeyDown(Keys.RightShift);
+        return true;
     }
 
     private void InitializeEditorInputProbe()
