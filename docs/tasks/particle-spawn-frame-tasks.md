@@ -1,12 +1,14 @@
 # Plan agent IA — Position de naissance et repère de vitesse des particules
 
-Plan proposé, ni approuvé ni lancé. Les décisions D1–D3 reprennent le mandat ; O1–O4 sont à trancher par l'auteur avant exécution. ADR-0346 réservée : la rédiger à l'exécution, après arbitrage.
+Plan approuvé et lancé par l'auteur le 2026-12-19 : « Oui, lance ». O1–O4 sont tranchés ci-dessous. ADR-0346 réservée pour T1.1. La recette de l'auteur dans l'éditeur et la démo précède toute fusion.
 
 Ce fichier doit être mis à jour pendant le travail : l'icône au début de chaque tâche indique son statut courant.
 
 ## Objectif
 
 Éditer indépendamment la source de la position de naissance et le repère de la vitesse initiale. Prélever les deux sur le même pas logique, puis simuler en espace monde. Exemple : une douille naît à la main animée, part selon les axes du corps et ne suit ensuite ni la main ni le corps.
+
+- **Smoke manuel** : lire, avancer d'un pas et rejouer le sample dans l'éditeur et la démo ; observer les naissances et l'indépendance des particules déjà vivantes, puis arrêter.
 
 **Modern equivalent** : Unity VFX Graph écrit séparément les attributs de naissance avec des blocs [Set Attribute](https://docs.unity3d.com/Packages/com.unity.visualeffectgraph@17.0/manual/Block-SetAttribute.html) dans [Initialize Particle](https://docs.unity3d.com/Packages/com.unity.visualeffectgraph@17.0/manual/Context-Initialize.html) ; Shuriken permet de fournir `position` et `velocity` séparément via [EmitParams](https://docs.unity3d.com/6000.0/Documentation/ScriptReference/ParticleSystem.EmitParams.html), avec `Simulation Space = World` dans le [module Main](https://docs.unity3d.com/6000.0/Documentation/Manual/PartSysMainModule.html). Niagara compose `Skeletal Mesh Location` et `Add Velocity` avec un vecteur résolu via une entrée dynamique dans [Particle Spawn](https://dev.epicgames.com/documentation/en-us/unreal-engine/particle-spawn-group-reference-for-niagara-effects-in-unreal-engine), puis simule globalement avec [Local Space désactivé](https://dev.epicgames.com/documentation/en-us/unreal-engine/emitter-settings-reference-for-niagara-effects-in-unreal-engine). Godot `GPUParticles3D` avec [`local_coords = false`](https://docs.godotengine.org/en/stable/classes/class_gpuparticles3d.html#class-gpuparticles3d-property-local-coords) peut initialiser la translation de `TRANSFORM` et `VELOCITY` séparément dans [`start()`](https://docs.godotengine.org/en/stable/tutorials/shaders/shader_reference/particle_shader.html), avec un repère de vitesse fourni au shader. CasaEngine sépare les deux entrées à la naissance, sans ajouter de graphe exécutable ni de simulation GPU.
 
@@ -24,11 +26,11 @@ Ce fichier doit être mis à jour pendant le travail : l'icône au début de cha
 |---|---|
 | D1 | Deux sources éditables dans l'asset et l'éditeur : l'une fournit la position de naissance, l'autre les axes de la vitesse initiale. La racine et un os nommé doivent pouvoir servir de source. |
 | D2 | Lire les deux sur le même pas ; après la naissance la particule vit en espace monde. La rotation du repère n'ajoute ni translation ni vitesse de déplacement de sa source. |
-| D3 | Le commit courant contient seulement le plan et son index. Relecture puis approbation et lancement explicites ; ADR-0346 à l'exécution. |
+| D3 | Le commit initial contenait seulement le plan et son index. L'approbation et le lancement explicites autorisent l'exécution ; ADR-0346 à T1.1. |
 
-## Proposition de format et de comportement
+## Format et comportement retenus
 
-Sous réserve des points ouverts, garder `anchor` comme source de la position et de la pose d'émission. Proposer sur le même élément `particles` un objet facultatif `velocity_frame` :
+Garder `anchor` comme source de la position et de la pose d'émission. Sur le même élément `particles`, `velocity_frame` est facultatif :
 
 ```json
 {
@@ -40,14 +42,15 @@ Sous réserve des points ouverts, garder `anchor` comme source de la position et
   },
   "velocity_frame": {
     "target": "$actor",
-    "child_path": "Rig/Soldier"
+    "child_path": "Rig/Soldier",
+    "follow": false
   }
 }
 ```
 
-`target` désigne une entité ou un `$role`, `child_path` un descendant facultatif, `bone` un os facultatif de l'entité résolue (sinon sa racine). Le repère ne porte ni position fixe, ni liste de cibles, ni offset, ni projection. L'absence de `anchor` garde le repli actuel sur l'ancre de l'action ; l'absence de `velocity_frame` garde tout le comportement actuel. La variante retenue dans cette proposition s'applique aux émetteurs ordinaires de l'élément et laisse les sous-émetteurs sur événement inchangés. Refuser un élément qui configure ce repère mais référence un émetteur ordinaire `Local`, plutôt que modifier sa simulation sans le dire.
+`target` désigne une entité ou un `$role`, `child_path` un descendant facultatif, `bone` un os facultatif de l'entité résolue (sinon sa racine). Le repère ne porte ni position fixe, ni liste de cibles, ni offset, ni projection. Comme pour l'ancre, `follow` vaut `true` par défaut : relire à chaque pas ; `false` fige la rotation à l'activation. Ces deux réglages sont indépendants. L'absence de `anchor` garde le repli actuel sur l'ancre de l'action ; l'absence de `velocity_frame` garde tout le comportement actuel. Le repère s'applique aux émetteurs ordinaires `World` de l'élément, laisse les sous-émetteurs sur événement inchangés et fait refuser tout émetteur ordinaire `Local`.
 
-Proposer `.vfx` v3 seulement lorsqu'au moins un élément utilise le nouveau champ ; écrire `version` et `schema_version` ensemble. Relire v1, v2 et v3, conserver l'écriture minimale v1 ou v2 sans le champ et diagnostiquer un champ v3 sous une version inférieure ou sur un autre type d'élément. Les exécutables v2 rejettent la v3 ; aucune réécriture en masse ni changement de format ou de comportement des `.particle` autonomes. Un même `.particle` reste réutilisable par des `.vfx` avec des liaisons différentes.
+Écrire `.vfx` v3 seulement lorsqu'au moins un élément utilise le nouveau champ ; écrire `version` et `schema_version` ensemble. Relire v1, v2 et v3, conserver l'écriture minimale v1 ou v2 sans le champ et diagnostiquer un champ v3 sous une version inférieure ou sur un autre type d'élément. Les exécutables v2 rejettent la v3 ; aucune réécriture en masse ni changement de format ou de comportement des `.particle` autonomes. Un même `.particle` reste réutilisable par des `.vfx` avec des liaisons différentes.
 
 ## Règles d'exécution pour l'agent
 
@@ -80,10 +83,10 @@ Proposer `.vfx` v3 seulement lorsqu'au moins un élément utilise le nouveau cha
 - Objectif : lire deux sources sur le même pas et rendre le format utilisable sans changer le chemin historique.
 - Fichiers : `VisualEffectAsset.cs`, `VisualEffectElements.cs`, `VisualEffectValidator.cs`, `VisualEffectAssetJsonSerializer.cs`, `VisualEffectRuntime.cs`, `ParticleEmitterRuntime.cs`, `ParticleRuntimeModuleInterfaces.cs`, tests `VisualEffectAssetSerializationTests`, `VisualEffectRuntimeTests` et `ParticleStartVelocityTests` ; ADR-0346 et index des ADR.
 - Étapes :
-  1. Enregistrer les décisions approuvées dans ADR-0346. Ajouter le format et sa validation additive. Au montage, résoudre les deux références une fois, avec contexte d'asset, d'élément et de source en cas d'erreur. Réutiliser la résolution des cibles et la lecture logique des joints ; extraire pour la racine ou l'os une rotation rigide normalisée, sans échelle, en appliquant la même politique que la pose d'os existante aux bases non finies, effondrées ou réfléchies. Ne pas lire la pose interpolée de dessin.
-  2. Prélever les deux lectures avant toute émission du pas, y compris au pas zéro et à un départ différé. Publier une paire complète seulement ; une lecture partielle ne peut jamais remplacer la précédente. Respecter le suivi et les diagnostics arbitrés en O2/O3. Traiter le premier échec selon le cycle existant : erreur de démarrage à zéro, pas d'émission tant que la paire n'a jamais été valide à un départ différé. Ne pas modifier l'ordre d'avance des particules.
-  3. Conserver la transformation existante du point de forme (matrice de l'émetteur), des offsets, de la projection et de l'orientation du maillage. Pour les seules naissances concernées, tourner la direction échantillonnée et le `VelocityAdd` (plage ou grille) par le repère de vitesse, sans changer leur norme ni le nombre ou l'ordre des tirages. Vérifier `InitialVelocity` et `Velocity`. Ne changer ni `WorldEmissionRotation` pour obtenir cet effet, ni la simulation après naissance, ni la position ou la vitesse propre des sous-émetteurs sur événement.
-- Validation : aller-retour v1/v2/v3, version minimale après retrait du champ, erreurs de structure/version et de références, rejet du mode `Local` si O1 est retenu. Tester racine et autre os ; deux pas avec points différents et axes non alignés. Par exemple direction `+X` à vitesse 2 et ajout `+Z` de 3 : avec `+X → +Z`, `+Z → −X`, la vitesse initiale attendue est `(-3, 0, 2)` ; au pas suivant, avec `+X → +Y`, `+Z → +Z`, elle est `(0, 2, 3)`. Les positions sont celles de la forme dans la pose de l'ancre, y compris avec un échantillon non nul ; l'échelle et la translation de la source de vitesse ne changent pas ces résultats. Contrôler identité de l'orientation du maillage et du chemin événement, trajectoire déjà en cours inchangée quand les sources bougent, perte/récupération sans paire mixte, et séquence historique à graine fixe.
+  1. Enregistrer les décisions approuvées dans ADR-0346. Ajouter le format et sa validation additive. Au montage, résoudre les deux références une fois, avec contexte d'asset, d'élément et de source en cas d'erreur. Dans `BuildParticles`, après `Acquire`, refuser les émetteurs ordinaires `Local` ; reprendre ce diagnostic dans l'aperçu. Réutiliser la résolution des cibles et la lecture logique des joints ; extraire une rotation rigide normalisée sans échelle pour la racine ou l'os, avec la politique existante pour les bases non finies, effondrées ou réfléchies. Ne pas lire la pose interpolée de dessin.
+  2. La présence de `velocity_frame` fait passer l'élément par `HasExtendedPlacement`. Prélever les lectures requises avant toute émission du pas, y compris au pas zéro et à un départ différé. Conserver un état indépendant par source (dernière valeur valide et avertissement), sans allocation par pas. Exiger les deux valeurs avant la première émission ; ensuite, une source suivie indisponible garde sa dernière valeur sans empêcher l'autre de s'actualiser. Traiter le premier échec selon le cycle existant : erreur de démarrage à zéro, élément ni montré ni avancé tant que les deux valeurs n'ont pas été lues à un départ différé. Ne pas modifier l'ordre d'avance des particules.
+  3. Conserver la transformation existante du point de forme (matrice de l'émetteur), des offsets, de la projection et de l'orientation du maillage. Régler un `Quaternion?` interne de `ParticleEmitterRuntime`, distinct de `WorldEmissionRotation`, uniquement lorsque `IsEventTarget` est faux. Il tourne la direction échantillonnée et le `VelocityAdd` (plage ou grille) sans changer leur norme ni les tirages. Vérifier `InitialVelocity` et `Velocity`. Ne changer ni la simulation après naissance, ni la position ou la vitesse propre des sous-émetteurs sur événement.
+- Validation : aller-retour v1/v2/v3, écriture minimale après retrait du champ, erreurs de structure/version et de références, rejet du mode `Local`. Tester racine et autre os, les quatre combinaisons de suivi (deux figés, deux suivis, ancre seule suivie, repère seul suivi), le pas zéro, le départ différé et les deux horloges. Par exemple direction `+X` à vitesse 2 et ajout `+Z` de 3 : avec `+X → +Z`, `+Z → −X`, la vitesse initiale attendue est `(-3, 0, 2)` ; avec `+X → +Y`, `+Z → +Z`, elle est `(0, 2, 3)`. Contrôler le point de forme non nul, l'indépendance à l'échelle et à la translation du repère, l'orientation du maillage et le chemin événement inchangés, la trajectoire déjà en cours, la perte/récupération de chaque source sans geler l'autre, et la séquence historique à graine fixe.
 - Commit : `feat(particles): separate spawn position and initial velocity frame`
 
 ## Phase 2 — Édition et aperçu
@@ -93,9 +96,9 @@ Proposer `.vfx` v3 seulement lorsqu'au moins un élément utilise le nouveau cha
 - Objectif : éditer et prévisualiser la même liaison que le runtime.
 - Fichiers : `VisualEffectAssetInspectorPanel.cs`, `VisualEffectAssetEditing.cs`, `VisualEffectPreviewAssessment.cs`, `VisualEffectPreviewPlayback.cs` ou `VisualEffectPreviewViewport.cs` selon le point d'intégration ; tests existants de l'inspecteur et de l'aperçu `.vfx`.
 - Étapes :
-  1. Dans l'inspecteur d'un élément `particles`, distinguer la source **Anchor** de **Initial Velocity Frame**. Offrir le défaut hérité et l'édition de la cible, du descendant et de l'os, avec les conventions existantes. Mettre à jour l'aperçu par le chemin d'édition habituel ; vérifier annuler/rétablir, sauvegarder et recharger. Avec O1 proposé, l'inspecteur `.particle` ne gagne pas de référence à une entité : il continue à éditer les valeurs initiales et `Simulation Space`.
+  1. Dans l'inspecteur d'un élément `particles`, distinguer la source **Anchor** de **Initial Velocity Frame**. Offrir le défaut hérité et l'édition de la cible, du descendant, de l'os et du suivi propre au repère, avec les conventions existantes. Mettre à jour l'aperçu par le chemin d'édition habituel ; vérifier annuler/rétablir, sauvegarder et recharger. L'inspecteur `.particle` continue à éditer les valeurs initiales et `Simulation Space` sans référence à une entité.
   2. Faire entrer la seconde source dans la collecte des rôles et dans les diagnostics du stand-in. Le cas main/racine ou main/autre os du même stand-in passe par le runtime commun et doit être visible en lecture, pas-à-pas et reprise. Une ancre ou un repère non résolu ne doit pas produire un aperçu « prêt » via substitution neutre ; utiliser les diagnostics existants et expliciter la limite du stand-in unique, selon O4.
-- Validation : test de l'inspecteur (le groupe n'apparaît que pour `particles`), aller-retour avec annuler/rétablir et changement de repère sans changement de l'ancre ; test de l'aperçu avec les deux sources et avec un rôle ou un os introuvable, puis recette Play/Step/Restart/Stop.
+- Validation : test de l'inspecteur (le groupe n'apparaît que pour `particles`), aller-retour avec annuler/rétablir et changement de repère sans changement de l'ancre ; tests de l'aperçu pour les quatre combinaisons de suivi, un rôle ou un os introuvable, le refus de `Local` et la limite du stand-in unique, puis recette Play/Step/Restart/Stop.
 - Commit : `feat(editor): edit and preview particle velocity frames`
 
 ## Phase 3 — Démo, recette et documentation
@@ -105,7 +108,7 @@ Proposer `.vfx` v3 seulement lorsqu'au moins un élément utilise le nouveau cha
 - Objectif : démontrer le réglage sur une entité animée avec le même asset dans le runtime et l'éditeur.
 - Fichiers : `CasaEngine.Demos/Demos/EffectAssetDemo.cs`, `Projects/SkinnedAnimationSample` (nouveau `.vfx` catalogué et `.particle` seulement si nécessaire), tests de sample, documentation [Visual effects](../engine/visual-effects.md).
 - Étapes :
-  1. Ajouter un cas autonome à côté de `ParticleContacts.vfx`, sans modifier ce témoin historique. Réutiliser le stand-in du sample : une naissance de référence, une après une rotation de la main seule (même direction), une après une rotation du corps (nouvelle direction). Garder une particule précédente visible pendant ce dernier changement.
+  1. Ajouter un cas autonome à côté de `ParticleContacts.vfx`, sans modifier ce témoin historique. Réutiliser le stand-in du sample : une naissance de référence, une après une rotation de la main seule (même direction), une après une rotation du corps (nouvelle direction). Garder une particule précédente visible pendant ce dernier changement. Montrer et vérifier les quatre combinaisons de suivi ; démontrer aussi le cas de deux entités dans la démo et ses tests, distinct du stand-in unique de l'éditeur.
   2. Ouvrir le même `.vfx` dans l'éditeur, avec la même entité et des poses comparables, et dans la démo. Documenter la sémantique, le plus ancien schéma écrit, les diagnostics et la limite d'aperçu.
 - Validation : contrôle chiffré des points et vecteurs au départ, comparaison au témoin historique et recette visuelle à la cadence documentée du sample ; rejouer deux fois avec les mêmes entrées, vérifier la disparition des systèmes après Stop.
 - Commit : `feat(samples): demonstrate independent particle spawn frames`
@@ -120,14 +123,14 @@ Proposer `.vfx` v3 seulement lorsqu'au moins un élément utilise le nouveau cha
 
 ## Points ouverts
 
-| Réf | Options et recommandation | Tâche concernée |
+| Réf | Décision de l'auteur (2026-12-19, lancement : « Oui, lance ») | Tâche concernée |
 |---|---|---|
-| O1 | **Portée de la liaison.** (a) Un repère par élément `particles` du `.vfx`, pour ses émetteurs ordinaires `World` ; utiliser plusieurs éléments si nécessaire. (b) Des liaisons individuelles à des émetteurs d'un même élément. (c) Des liaisons portées aussi par un `.particle` autonome. **Recommandé : (a)**, comme l'ancre existante, sans mettre les références de scène dans le `.particle` réutilisable. Confirmer aussi le rejet d'un émetteur `Local` dans un élément opt-in, plutôt qu'une application partielle implicite. | T1.1, T2.1 |
-| O2 | **Suivi.** (a) Un seul `anchor.follow` pour la paire : relire les deux au même pas en suivi, figer les deux à l'activation sinon. (b) Un suivi indépendant pour chaque source, permettant une pose fixe et un repère vivant (ou l'inverse). **Recommandé : (a)**, cohérent avec le montage actuel et sans état de suivi supplémentaire. | T1.1, T2.1 |
-| O3 | **Perte après la première paire valide.** (a) Garder la dernière paire cohérente et avertir une fois, puis reprendre les prises ensemble dès que possible en suivi. (b) Suspendre les nouvelles naissances jusqu'au retour des sources, sans geler les particules vivantes ; il faudrait alors définir le traitement des rafales manquées. **Recommandé : (a)**, conforme au maintien de la dernière pose de l'ancre actuelle et sans nouvelle règle d'émission. | T1.1 |
-| O4 | **Aperçu.** (a) Stand-in unique pour main/racine ou deux os, ou pour des descendants d'une même hiérarchie ; afficher la limite pour des entités distinctes, et les vérifier dans la démo ou les tests runtime. (b) Étendre la configuration de l'aperçu avec plusieurs liaisons de rôles indépendantes. **Recommandé : (a)**, suffisant pour le cas central sans étendre l'éditeur de contexte. | T2.1, T3.1 |
+| O1 | **Tranché (a) — portée.** Un `velocity_frame` par élément `particles` pour ses émetteurs ordinaires `World` ; refus diagnostiqué de `Local` et aucun changement des `.particle` autonomes. | T1.1, T2.1 |
+| O2 | **Tranché (b) — « suivi séparé ».** `anchor.follow` règle la position et `velocity_frame.follow` règle la rotation, chacun relu ou figé à l'activation. L'auteur a choisi (b) après comparaison des contraintes de position et de rotation de Unity et des modules de position et de vitesse de Niagara. | T1.1, T2.1, T3.1 |
+| O3 | **Tranché (a) — perte d'une source.** Avec O2 (b), chaque source conserve sa dernière valeur valide, avertit une fois et recommence à contribuer dès son retour sans bloquer l'autre. | T1.1 |
+| O4 | **Tranché (a) — aperçu.** Un seul stand-in dans l'éditeur ; la limite pour deux entités distinctes est affichée et vérifiée dans la démo et les tests. | T2.1, T3.1 |
 
 ## Hors périmètre
 
 - Simulation locale avec un repère indépendant, prise de vitesse du mouvement de la source, orientation du maillage d'après la vitesse, nouveau comportement des sous-émetteurs, changements de collisions, GPU ou graphe programmable.
-- Nouveaux champs dans `PlayEffect`, les ancres des autres éléments, les cutscenes ou les `.particle` autonomes dans l'option recommandée.
+- Nouveaux champs dans `PlayEffect`, les ancres des autres éléments, les cutscenes ou les `.particle` autonomes.
