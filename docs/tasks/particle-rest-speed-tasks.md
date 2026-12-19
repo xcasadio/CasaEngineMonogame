@@ -62,7 +62,7 @@ Régler par émetteur la vitesse normale sous laquelle un rebond se termine en a
 - Résultat : build Debug moteur réussi et 395 tests ciblés réussis. Trace historique identique sur les deux horloges, sorties des sept assets de référence identiques, et 0 octet alloué pendant l'avance mesurée du retour bref.
 - Commit : `feat(particles): make ground rest speed configurable`
 
-### 🧪 T1.2 — Éditer le seuil et montrer les deux issues
+### ✅ T1.2 — Éditer le seuil et montrer les deux issues
 
 - Objectif : régler et recetter le comportement depuis le même asset que le runtime.
 - Fichiers : `ParticleAssetInspectorPanel.cs`, `ParticleAssetInspectorPanelTests.cs`, `Projects/SkinnedAnimationSample` (assets, catalogue et README), `EffectAssetDemo.cs`, `ParticleContactSampleTests.cs` et [documentation de l'inspecteur](../engine/particle-system-features.md#editor).
@@ -73,6 +73,7 @@ Régler par émetteur la vitesse normale sous laquelle un rebond se termine en a
 - Résultat : 422 tests ciblés réussis, dont l'aller-retour de l'inspecteur et les contacts du sample à 15 et 60 pas/s ; suite complète : 13 400 réussis, 0 échec. Les deux solutions sont construites en Debug et le contrôle documentaire strict ne relève aucune violation. L'éditeur ouvre les deux documents et la démo confirme les salves au pas 8 des deux côtés, puis au pas 9 seulement à droite, où la douille disparaît. La manipulation interactive par l'auteur reste à faire.
 - Commit : `feat(editor): expose and demonstrate particle rest speed`
 
+- Recette de l'auteur (démo puis éditeur) : acceptée le 2026-12-19 (« ok pour la demo », « éditeur OK aussi »). Vérification indépendante : CONFIRMED.
 ## Points ouverts
 
 Le plan est approuvé. La recette de l'auteur reste à faire avant fusion et acceptation de l'ADR.
