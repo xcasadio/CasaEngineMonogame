@@ -199,7 +199,7 @@ Contraintes du mandat : réutiliser le contrôle Timeline et l'historique de l'�
 
 **Livrable autonome :** inspecter, placer les clés et piloter l'aperçu depuis les panneaux existants de l'éditeur, sans attendre le graphe.
 
-### 🧪 T2.1 — Entrées de hiérarchie et sélection par document
+### ✅ T2.1 — Entrées de hiérarchie et sélection par document
 
 - Rôles : Advanced Executor Copilot `gpt-6.2-sol` (High) ; vérificateur Claude Opus 5.5 (Medium).
 - Objectif : afficher les éléments `.vfx` et les émetteurs `.particle`, et ouvrir le bon groupe de l'Inspector en sélectionnant une ligne.
@@ -211,7 +211,7 @@ Contraintes du mandat : réutiliser le contrôle Timeline et l'historique de l'�
 - Résultat : les deux solutions Debug compilent ; 55/55 tests ciblés passent. L'éditeur ouvert sur les fixtures S1 montre les secondes lignes sélectionnées (« Independent sparks » et « Cool trailing sparks ») et leurs groupes en haut de l'Inspector, sans écriture sur les assets. Les deux démos runtime se lancent et se ferment. Vérification indépendante T2.1 en attente ; recette auteur S2 distincte, prévue en T2.4.
 - Commit : `feat(editor): add hierarchy selection for effects and emitters`
 
-### 🧪 T2.2 — Pistes et édition des clés `.vfx`
+### ✅ T2.2 — Pistes et édition des clés `.vfx`
 
 - Rôles : Advanced Executor Copilot `gpt-6.2-sol` (High) ; vérificateur Claude Opus 5.5 (Medium).
 - Objectif : éditer durées et clés `.vfx` dans le même contrôle Timeline que les cutscenes.
@@ -223,7 +223,7 @@ Contraintes du mandat : réutiliser le contrôle Timeline et l'historique de l'�
 - Résultat : les deux solutions Debug compilent ; 301/301 tests ciblés passent. Dans `HandSparkPreview`, la clé `scale` est déplacée de 0,35 à 1 s puis restaurée par Undo ; un lâcher après 2 s est refusé avec le motif. Ajout, suppression et redimensionnement de la fenêtre de vie observés dans l'éditeur et capturés, sans écriture sur la fixture. La sélection révèle la valeur typée dans l'Inspector ; le transport reste dans le viewport. Les deux démos runtime se lancent et se ferment. Vérification indépendante T2.2 en attente ; recette auteur S2 distincte, prévue en T2.4.
 - Commit : `feat(editor): edit visual effect keys in the shared timeline`
 
-### 🧪 T2.3 — Transport et seek `.vfx`
+### ✅ T2.3 — Transport et seek `.vfx`
 
 - Rôles : Advanced Executor Copilot `gpt-6.2-sol` (High) ; vérificateur Claude Opus 5.5 (Medium).
 - Objectif : piloter le même aperçu depuis le transport et la tête de lecture, sans bloquer l'interface ni modifier l'asset.
@@ -235,7 +235,7 @@ Contraintes du mandat : réutiliser le contrôle Timeline et l'historique de l'�
 - Résultat : les deux solutions Debug compilent ; 401/401 tests ciblés passent. Le test GPU sur `HandSparkPreview` avec le vrai stand-in compare les positions, l'échelle, l'opacité et l'état des particules, puis exerce le remplacement d'une demande, l'annulation, la reprise après édition et le nettoyage à la fermeture. Dans l'éditeur, Play/Pause/Step, clic arrière et glissement avant pilotent la même vue. Sur une copie de la fixture étendue à 120 s pour la recette, le rejeu long est annulé avant la destination et l'onglet est fermé pendant un autre rejeu ; le mode temps du monde affiche explicitement l'approximation à 60 Hz. Pas d'écriture sur la fixture pendant ces gestes. Les deux démos runtime se lancent et se ferment. Vérification indépendante T2.3 en attente ; recette auteur S2 distincte, prévue en T2.4.
 - Commit : `feat(editor): seek visual effects through bounded preview replay`
 
-### 🧪 T2.4 — Pistes et transport `.particle`, recette S2
+### ✅ T2.4 — Pistes et transport `.particle`, recette S2
 
 - Rôles : Executor Copilot `gpt-6.1-terra` (Medium) ; vérificateur Claude Opus 5.5 (Medium).
 - Objectif : éditer les temps d'émission et bursts dans Timeline, et préserver le sens des clés de vie.
@@ -249,6 +249,7 @@ Contraintes du mandat : réutiliser le contrôle Timeline et l'historique de l'�
 - Résultat : dans l'éditeur, le déplacement d'un burst et son annulation/rétablissement sont visibles, les sélections des deux onglets restent distinctes et la courbe de vie garde les bornes 0 et 1. L'aperçu reproduit au pixel près l'image du pas 16 après un aller-retour ; le burst de fin émet 2 particules au pas 29 et celui du début de cycle 1 au pas 30. Le seek long est annulable. `Approach.cutscene` et l'animation 2D conservent leur transport ; aucun des deux fichiers de contrôle n'a changé. Les deux démos runtime se lancent et se ferment. Le déroulé S2 et les captures sont dans le rapport de recette hors dépôt ; vérification indépendante T2.4 et recette de l'auteur en attente.
 - Builds et tests : les deux solutions Debug compilent ; 3 139/3 139 tests ciblés passent. La suite complète a passé 13 096/13 096 avant le dernier ajustement du bouton Play. Après cet ajustement, 13 095/13 096 : seul le test audio `OpenAlCallbackDeviceLossTests` échoue, puis passe seul (1/1).
 - Commit : `feat(editor): edit particle emission in the shared timeline`
+- Recette auteur : acceptée le 2026-12-19, avec la demande de fusion dans `main`.
 
 ### Suites des vérifications
 
@@ -262,7 +263,7 @@ Contraintes du mandat : réutiliser le contrôle Timeline et l'historique de l'�
 
 **Livrable autonome :** le graphe sert à lire la composition d'un coup d'œil et à naviguer vers un groupe éditable dans l'Inspector ; la visualisation reste disponible séparément.
 
-### 🧪 T3.1 — Graphe `.vfx` et piles de l'effet
+### ✅ T3.1 — Graphe `.vfx` et piles de l'effet
 
 - Rôles : Advanced Executor Copilot `gpt-6.2-sol` (High) ; vérificateur Claude Opus 5.5 (Medium).
 - Objectif : offrir une vue MGUI avec panoramique, zoom et cadrage, racine effet, nœuds par élément et piles compactes.
@@ -274,7 +275,7 @@ Contraintes du mandat : réutiliser le contrôle Timeline et l'historique de l'�
 - Exécution du 2026-12-18 : les deux solutions Debug compilent et les 3 517 tests ciblés passent. Le smoke à 1 584 × 931 et 1 164 × 831 px confirme le cadrage par bouton ou par `F`, le clipping du graphe sans déplacement de la caméra Preview, la sélection partagée, le transport et la reprise du cadrage au retour dans l'onglet. Les documents `.particle` et cutscene ainsi que les deux démos runtime s'ouvrent ; les six fixtures contrôlées restent inchangées. Vérification indépendante et recette auteur S3 à faire.
 - Commit : `feat(editor): add a system overview for visual effects`
 
-### 🧪 T3.2 — Graphe `.particle` et recette complète
+### ✅ T3.2 — Graphe `.particle` et recette complète
 
 - Rôles : Executor Copilot `gpt-6.1-terra` (Medium) ; vérificateur Claude Opus 5.5 (Medium).
 - Objectif : réutiliser la vue pour les particules et clore le parcours d'édition des deux types.
@@ -285,6 +286,7 @@ Contraintes du mandat : réutiliser le contrôle Timeline et l'historique de l'�
 - Validation : tests de projection des deux familles et des quatre chemins de sélection, commandes globales, démos runtime et recette. Vérifier le diff au regard des schémas et des dépendances ; l'ADR reste `Proposed` tant que son acceptation explicite manque.
 - Exécution du 2026-12-18 : le graphe partage la sélection et les transactions de l'Inspector avec la hiérarchie et la timeline. Le smoke vérifie les deux formats : l'annulation rend le même aperçu au même pas, les 21 empreintes de la copie restent identiques après fermeture et le monde neutre reste le repli de la cutscene non liée. Les deux démos runtime s'exécutent. Recette prête sur une copie du sample ; vérification indépendante T3.2 et recette auteur S3 en attente.
 - Commit : `feat(editor): show particle emitter stacks in the system overview`
+- Recette auteur : acceptée le 2026-12-19, avec la demande de fusion dans `main`.
 
 ---
 
