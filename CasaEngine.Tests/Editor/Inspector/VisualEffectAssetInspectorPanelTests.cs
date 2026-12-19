@@ -747,6 +747,53 @@ public sealed class VisualEffectAssetInspectorPanelTests : IDisposable
     }
 
     [Fact]
+    public void OnlyParticleElementsEditTheVelocityFrameIndependentlyAndKeepItThroughHistoryAndSave()
+    {
+        var (panel, _) = Open();
+        using var document = panel;
+        const string path = "elements/element1/velocity_frame";
+        Assert.True(panel.AddElement(VisualEffectElementType.Particles));
+        panel.FlushPendingRefresh();
+        Assert.False(panel.Inspector!.Tree.TryFind("elements/element0/velocity_frame", out _));
+        Assert.True(panel.Inspector.Tree.TryFind(path, out _));
+        Assert.False(panel.Inspector.Tree.TryFind($"{path}/follow", out _));
+
+        var stack = EditorHistoryService.Current;
+        stack.SetActiveContext(Context);
+        Assert.True(Edit("separate", true));
+        panel.FlushPendingRefresh();
+        Assert.True(Edit("target", "$aim"));
+        Assert.True(Edit("child_path", "Rig/Soldier"));
+        Assert.True(Edit("bone", "Chest"));
+        Assert.True(Edit("follow", false));
+        Assert.False(Particle().VelocityFrame!.Follow);
+        Assert.Null(Particle().Anchor);
+        Assert.True(stack.Undo());
+        panel.FlushPendingRefresh();
+        Assert.True(Particle().VelocityFrame!.Follow);
+        Assert.True(stack.Redo());
+        panel.FlushPendingRefresh();
+
+        var loaded = Assert.IsType<VisualEffectParticlesElement>(SaveAndRead(panel).Elements[1]);
+        Assert.Null(loaded.Anchor);
+        Assert.Equal("$aim", loaded.VelocityFrame!.Target);
+        Assert.Equal("Rig/Soldier", loaded.VelocityFrame.ChildPath);
+        Assert.Equal("Chest", loaded.VelocityFrame.Bone);
+        Assert.False(loaded.VelocityFrame.Follow);
+
+        panel.CreateWorkspaceContent();
+        var row = Assert.Single(panel.SystemOverview!.Nodes[1].Rows, row => row.Label == "Initial Velocity Frame");
+        Assert.Equal(panel.Selection.GetId(path), row.Id);
+        Assert.True(Edit("separate", false));
+        panel.FlushPendingRefresh();
+        Assert.Null(Particle().VelocityFrame);
+        Assert.False(panel.Inspector!.Tree.TryFind($"{path}/follow", out _));
+
+        bool Edit<T>(string field, T value) => InspectorAdoptionAssert.Property<T>(panel.Inspector!, $"{path}/{field}").TrySetValue(value);
+        VisualEffectParticlesElement Particle() => Assert.IsType<VisualEffectParticlesElement>(panel.Asset!.Elements[1]);
+    }
+
+    [Fact]
     public void A_Saved_Effect_Reads_Back_And_Opens_As_A_Document()
     {
         var (panel, _) = Open();

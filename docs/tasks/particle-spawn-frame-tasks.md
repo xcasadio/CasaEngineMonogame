@@ -92,7 +92,7 @@ Garder `anchor` comme source de la position et de la pose d'émission. Sur le m�
 
 ## Phase 2 — Édition et aperçu
 
-### ⏳ T2.1 — Éditer les deux sources et vérifier l'aperçu
+### 🧪 T2.1 — Éditer les deux sources et vérifier l'aperçu
 
 - Objectif : éditer et prévisualiser la même liaison que le runtime.
 - Fichiers : `VisualEffectAssetInspectorPanel.cs`, `VisualEffectAssetEditing.cs`, `VisualEffectPreviewAssessment.cs`, `VisualEffectPreviewPlayback.cs` ou `VisualEffectPreviewViewport.cs` selon le point d'intégration ; tests existants de l'inspecteur et de l'aperçu `.vfx`.
@@ -100,6 +100,7 @@ Garder `anchor` comme source de la position et de la pose d'émission. Sur le m�
   1. Dans l'inspecteur d'un élément `particles`, distinguer la source **Anchor** de **Initial Velocity Frame**. Offrir le défaut hérité et l'édition de la cible, du descendant, de l'os et du suivi propre au repère, avec les conventions existantes. Mettre à jour l'aperçu par le chemin d'édition habituel ; vérifier annuler/rétablir, sauvegarder et recharger. L'inspecteur `.particle` continue à éditer les valeurs initiales et `Simulation Space` sans référence à une entité.
   2. Faire entrer la seconde source dans la collecte des rôles et dans les diagnostics du stand-in. Le cas main/racine ou main/autre os du même stand-in passe par le runtime commun et doit être visible en lecture, pas-à-pas et reprise. Une ancre ou un repère non résolu ne doit pas produire un aperçu « prêt » via substitution neutre ; utiliser les diagnostics existants et expliciter la limite du stand-in unique, selon O4.
 - Validation : test de l'inspecteur (le groupe n'apparaît que pour `particles`), aller-retour avec annuler/rétablir et changement de repère sans changement de l'ancre ; tests de l'aperçu pour les quatre combinaisons de suivi, un rôle ou un os introuvable, le refus de `Local` et la limite du stand-in unique, puis recette Play/Step/Restart/Stop.
+- Résultat (2026-12-19) : build Debug éditeur réussi ; 77 tests ciblés réussis, dont édition/sauvegarde, annulation/rétablissement, quatre suivis et Play/Step/Restart/Stop. Recette manuelle de l'auteur à faire dans l'éditeur.
 - Commit : `feat(editor): edit and preview particle velocity frames`
 
 ## Phase 3 — Démo, recette et documentation

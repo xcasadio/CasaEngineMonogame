@@ -1,6 +1,7 @@
 #nullable enable
 
 using CasaEngine.Framework.Assets;
+using CasaEngine.Framework.Cutscenes;
 using CasaEngine.Framework.Effects;
 using CasaEngine.Framework.Effects.Serialization;
 using CasaEngine.Framework.Particles.Authoring;
@@ -31,6 +32,14 @@ public sealed record VisualEffectPreviewAssessment(
             messages.Add(contextError);
         }
 
+        bool hasSeparateRoles = false;
+        if (asset.Elements.Exists(static element => element is VisualEffectParticlesElement { VelocityFrame: not null }))
+        {
+            messages.Add("Preview uses one stand-in hierarchy for all roles. Verify separate entities in the runtime.");
+            hasSeparateRoles = asset.Elements.Exists(HasSeparateSpawnRoles);
+        }
+
+        int contextMessageCount = messages.Count;
         var validation = asset.Validate();
         if (!validation.IsValid)
         {
@@ -69,7 +78,7 @@ public sealed record VisualEffectPreviewAssessment(
 
         if (wholeFailure == null && !Array.Exists(badResources, static bad => bad))
         {
-            return new(contextError == null ? VisualEffectPreviewState.Ready : VisualEffectPreviewState.Degraded, asset, messages);
+            return new(contextError == null && !hasSeparateRoles ? VisualEffectPreviewState.Ready : VisualEffectPreviewState.Degraded, asset, messages);
         }
 
         var document = new JObject();
@@ -100,7 +109,8 @@ public sealed record VisualEffectPreviewAssessment(
                     string label = Describe(index, element);
                     messages.Add($"{label}: {failure}");
                     usable = false;
-                    if (GetAnchor(copyElement) is { HasExtendedPlacement: false } anchor
+                    if (copyElement is not VisualEffectParticlesElement { VelocityFrame: not null }
+                        && GetAnchor(copyElement) is { HasExtendedPlacement: false } anchor
                         && (anchor.Target != null || anchor.Targets.Count > 0))
                     {
                         anchor.Target = null;
@@ -149,7 +159,7 @@ public sealed record VisualEffectPreviewAssessment(
             messages.Add("Failed trailing elements are not shown in this preview.");
         }
 
-        bool sameComposition = firstOmitted == asset.Elements.Count && messages.Count == (contextError == null ? 0 : 1);
+        bool sameComposition = firstOmitted == asset.Elements.Count && messages.Count == contextMessageCount;
         string? compositionFailure = sameComposition ? wholeFailure : probe(candidate);
         if (compositionFailure != null)
         {
@@ -166,6 +176,19 @@ public sealed record VisualEffectPreviewAssessment(
         VisualEffectParticlesElement particles => particles.Anchor,
         _ => null,
     };
+
+    private static bool HasSeparateSpawnRoles(VisualEffectElement element)
+    {
+        if (element is not VisualEffectParticlesElement { VelocityFrame: { } frame, Anchor: { } anchor }
+            || !CutsceneRoles.IsRoleReference(frame.Target))
+        {
+            return false;
+        }
+
+        return IsOtherRole(anchor.Target) || anchor.Targets.Exists(IsOtherRole);
+
+        bool IsOtherRole(string? target) => CutsceneRoles.IsRoleReference(target) && target != frame.Target;
+    }
 
     private static string Describe(int index, VisualEffectElement element)
     {

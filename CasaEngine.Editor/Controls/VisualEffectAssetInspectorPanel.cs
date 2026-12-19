@@ -249,7 +249,8 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
             {
                 VisualEffectMeshElement => [Row(AnchorGroup, "Anchor"), Row(ResourcesGroup, "Resources"), tracks],
                 VisualEffectParticlesElement particles =>
-                    [Row(AnchorGroup, "Anchor"), Row(ResourcesGroup, DescribeParticleReference(particles.ParticleAssetId)), tracks],
+                    [Row(AnchorGroup, "Anchor"), Row(ResourcesGroup, DescribeParticleReference(particles.ParticleAssetId)),
+                        Row(VelocityFrameGroup, "Initial Velocity Frame"), tracks],
                 VisualEffectBoundMeshesElement => [Row(BindingGroup, "Binding"), tracks],
                 _ => [tracks],
             };
@@ -817,6 +818,7 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
 
     private const string ElementPrefix = "elements/element";
     private const string AnchorGroup = "anchor";
+    private const string VelocityFrameGroup = "velocity_frame";
     private const string ResourcesGroup = "resources";
     private const string BindingGroup = "binding";
     private const string TracksGroup = "tracks";
@@ -842,6 +844,11 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
             if (element is VisualEffectMeshElement or VisualEffectParticlesElement)
             {
                 Selection.Add(path + "/" + AnchorGroup);
+                if (element is VisualEffectParticlesElement)
+                {
+                    Selection.Add(path + "/" + VelocityFrameGroup);
+                }
+
                 Selection.Add(path + "/" + ResourcesGroup);
             }
             else if (element is VisualEffectBoundMeshesElement)
@@ -1278,6 +1285,7 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
                 break;
             case VisualEffectParticlesElement:
                 BuildAnchorRows(group, index);
+                BuildVelocityFrameRows(group.Group(VelocityFrameGroup, "Initial Velocity Frame"), index);
                 BuildParticlesRows(group.Group(ResourcesGroup, "Resources"), index);
                 break;
             case VisualEffectBoundMeshesElement:
@@ -1336,6 +1344,52 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
                 string.Empty),
             "Camera offset parameter",
             "The play parameter that replaces the camera offset of the particles. Empty: the offset of the particle effect.");
+    }
+
+    private void BuildVelocityFrameRows(InspectorNodeBuilder group, int index)
+    {
+        group.Property(
+            "separate",
+            ElementProperty<VisualEffectParticlesElement, bool>(index, "Separate velocity frame",
+                e => e.VelocityFrame != null,
+                (e, value) => e.VelocityFrame = value ? e.VelocityFrame ?? new EffectVelocityFrameData
+                {
+                    Target = e.Anchor?.Target is { Length: > 0 } target ? target : "$target",
+                    ChildPath = e.Anchor?.ChildPath,
+                } : null, false, rebuild: true),
+            "Use separate frame",
+            "Off: inherit the normal emission axes. On: set initial velocity axes for ordinary World emitters only.");
+
+        if (ElementAt<VisualEffectParticlesElement>(index)?.VelocityFrame == null)
+        {
+            return;
+        }
+
+        group.Property("target",
+            FrameProperty("Velocity frame target", frame => frame.Target, (frame, value) => frame.Target = value.Trim(), string.Empty),
+            "Target", "The name of an entity of the world, or a $role. Preview has only one stand-in for all roles.");
+        group.Property("child_path",
+            FrameProperty("Velocity frame child path", frame => frame.ChildPath ?? string.Empty,
+                (frame, value) => frame.ChildPath = OptionalChildPath(value), string.Empty),
+            "Child path", "Case-sensitive child names separated by '/'. Empty: the target itself.");
+        group.Property("bone",
+            FrameProperty("Velocity frame bone", frame => frame.Bone ?? string.Empty,
+                (frame, value) => frame.Bone = NullIfEmpty(value), string.Empty),
+            "Bone", "A joint of the resolved entity. Empty: its root axes.");
+        group.Property("follow",
+            FrameProperty("Velocity frame follow", frame => frame.Follow, (frame, value) => frame.Follow = value, true),
+            "Follow", "On: read at every update. Off: read once when the element starts. Independent of Anchor Follow.");
+
+        InspectorProperty<T> FrameProperty<T>(string label, Func<EffectVelocityFrameData, T> read, Action<EffectVelocityFrameData, T> write, T defaultValue)
+            => ElementProperty<VisualEffectParticlesElement, T>(index, label,
+                e => e.VelocityFrame is { } frame ? read(frame) : defaultValue,
+                (e, value) =>
+                {
+                    if (e.VelocityFrame is { } frame)
+                    {
+                        write(frame, value);
+                    }
+                }, defaultValue);
     }
 
     private void BuildBoundMeshesRows(InspectorNodeBuilder group, int index)
