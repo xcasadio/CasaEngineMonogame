@@ -63,7 +63,7 @@ pair is played by the world's own director with a reach of 0; the back pair, who
   fade-in. The model has no attack or hit clip, so `Run` stands for the attack and `TPose` for the reaction. The cue at 0.1 s
   is the most forward (-Z) joint position of either hand or foot over the interpolated clip: the right hand at -0.491 m.
 - The on-screen text and the log (`log.txt` next to the executable) hold one line per event with the clock of its play:
-  `[CutsceneGesturesDemo] Front (world director): 'hit' at about 1.0 s, reach 0.0 m`; the events are `arrived`, `hit` and `done`.
+  `[CutsceneGesturesDemo] Front (world director): 'hit' at about 1,0 s, reach 0,0 m`; the events are `arrived`, `hit` and `done`.
   The log also records when `Run` starts and ends and when the recoil starts.
 
 ## Cutscene entity presence demo

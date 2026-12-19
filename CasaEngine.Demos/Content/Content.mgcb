@@ -37,6 +37,9 @@
 #begin Audio/menu_screenclick.wav
 /copy:Audio/menu_screenclick.wav
 
+#begin Audio/cutscene_hit.wav
+/copy:Audio/cutscene_hit.wav
+
 #begin Audio/racing_game_music_1.wav
 /copy:Audio/racing_game_music_1.wav
 
