@@ -1,6 +1,6 @@
 # Plan agent IA — Pivot des billboards de particules
 
-Plan à approuver, exécution non lancée. ADR-0348 réservée. La recette de l'auteur précède toute fusion.
+Plan approuvé et lancé le 2026-12-19. ADR-0348 réservée. La recette de l'auteur précède toute fusion.
 
 ## Objectif
 
@@ -46,7 +46,7 @@ Le [Sprite Renderer de Niagara](https://dev.epicgames.com/documentation/en-us/un
 
 ## Phase 1 — Rendu, édition et recette
 
-### ⏳ T1.0 — Rendre les sommets observables sans changer le dessin
+### ✅ T1.0 — Rendre les sommets observables sans changer le dessin
 
 - Objectif : figer un témoin de la géométrie historique avant tout code de pivot.
 - Fichiers : `ParticleRendererComponent.cs` et `ParticleLegacyBaselineTests.cs`.
@@ -54,6 +54,7 @@ Le [Sprite Renderer de Niagara](https://dev.epicgames.com/documentation/en-us/un
   1. Extraire dans une méthode pure `internal static` la construction des quatre sommets, UV compris : un paquet, les axes caméra et une tranche de quatre sommets à remplir. `BuildBillboardBuffers` l'appelle sur son tampon existant. Garder le même ordre d'opérations flottantes, les mêmes indices et l'ordre des sommets ; n'exposer ni le tampon ni d'API publique.
   2. Figer dans ce commit les bits des positions et des UV obtenus sur ce chemin neutre (`BitConverter.SingleToInt32Bits`), avec des quads rectangulaires, une rotation non nulle et une cellule de flipbook retournée. T1.1 réutilise ces témoins sans changer les valeurs attendues.
 - Validation : build moteur, tests du témoin et tests existants des particules (flipbook, miroir et rendu mixte) avant de commencer T1.1.
+- Résultat : build Debug moteur réussi et 47 tests ciblés réussis, dont les bits des quatre positions et UV du témoin.
 - Commit : `refactor(particles): isolate billboard vertex construction`
 
 ### ⏳ T1.1 — Calculer et sérialiser le pivot
@@ -80,7 +81,7 @@ Le [Sprite Renderer de Niagara](https://dev.epicgames.com/documentation/en-us/un
 
 ## Points ouverts
 
-P1–P3 à approuver avec le plan, puis lancement explicite et recette de l'auteur avant fusion. Aucun autre arbitrage identifié.
+P1–P3 approuvés avec le plan. Recette de l'auteur avant fusion.
 
 ## Hors périmètre
 

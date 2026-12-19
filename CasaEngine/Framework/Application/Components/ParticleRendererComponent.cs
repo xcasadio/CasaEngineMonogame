@@ -199,19 +199,8 @@ public sealed class ParticleRendererComponent : DrawableGameComponent, IViewFlus
             {
                 continue;
             }
-            float halfWidth = packet.Size.X * 0.5f;
-            float halfHeight = packet.Size.Y * 0.5f;
-            float rotationCos = MathF.Cos(packet.Rotation);
-            float rotationSin = MathF.Sin(packet.Rotation);
-            Vector3 rotatedRight = (cameraRight * rotationCos + cameraUp * rotationSin) * halfWidth;
-            Vector3 rotatedUp = (-cameraRight * rotationSin + cameraUp * rotationCos) * halfHeight;
-            GetFlipbookTextureCoordinates(packet, out Vector2 uvTopLeft, out Vector2 uvTopRight, out Vector2 uvBottomRight, out Vector2 uvBottomLeft);
-
             int vertexOffset = quadIndex * 4;
-            _vertices[vertexOffset + 0] = new VertexPositionColorTexture(packet.Position - rotatedRight + rotatedUp, packet.Color, uvTopLeft);
-            _vertices[vertexOffset + 1] = new VertexPositionColorTexture(packet.Position + rotatedRight + rotatedUp, packet.Color, uvTopRight);
-            _vertices[vertexOffset + 2] = new VertexPositionColorTexture(packet.Position + rotatedRight - rotatedUp, packet.Color, uvBottomRight);
-            _vertices[vertexOffset + 3] = new VertexPositionColorTexture(packet.Position - rotatedRight - rotatedUp, packet.Color, uvBottomLeft);
+            WriteBillboardVertices(in packet, cameraRight, cameraUp, _vertices.AsSpan(vertexOffset, 4));
 
             int indexOffset = quadIndex * 6;
             _indices[indexOffset + 0] = vertexOffset + 0;
@@ -223,6 +212,23 @@ public sealed class ParticleRendererComponent : DrawableGameComponent, IViewFlus
             quadIndex++;
         }
         return quadIndex;
+    }
+
+    internal static void WriteBillboardVertices(in ParticleRenderPacket packet, Vector3 cameraRight, Vector3 cameraUp,
+        Span<VertexPositionColorTexture> vertices)
+    {
+        float halfWidth = packet.Size.X * 0.5f;
+        float halfHeight = packet.Size.Y * 0.5f;
+        float rotationCos = MathF.Cos(packet.Rotation);
+        float rotationSin = MathF.Sin(packet.Rotation);
+        Vector3 rotatedRight = (cameraRight * rotationCos + cameraUp * rotationSin) * halfWidth;
+        Vector3 rotatedUp = (-cameraRight * rotationSin + cameraUp * rotationCos) * halfHeight;
+        GetFlipbookTextureCoordinates(packet, out Vector2 uvTopLeft, out Vector2 uvTopRight, out Vector2 uvBottomRight, out Vector2 uvBottomLeft);
+
+        vertices[0] = new VertexPositionColorTexture(packet.Position - rotatedRight + rotatedUp, packet.Color, uvTopLeft);
+        vertices[1] = new VertexPositionColorTexture(packet.Position + rotatedRight + rotatedUp, packet.Color, uvTopRight);
+        vertices[2] = new VertexPositionColorTexture(packet.Position + rotatedRight - rotatedUp, packet.Color, uvBottomRight);
+        vertices[3] = new VertexPositionColorTexture(packet.Position - rotatedRight - rotatedUp, packet.Color, uvBottomLeft);
     }
 
     private void DrawPackets(in RenderFrame frame, RenderStats stats, int quadCount)

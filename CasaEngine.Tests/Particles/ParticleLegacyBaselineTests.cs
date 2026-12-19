@@ -40,6 +40,38 @@ public sealed class ParticleLegacyBaselineTests(ITestOutputHelper output)
         new(2, 2, new(0.36405095f, 0.32756618f, 0.065629534f), new(0.76824635f, 0.69125354f, 0.13849613f), 3.624283f),
     ];
 
+    [Fact]
+    public void BillboardVerticesKeepTheLegacyPositionAndUvBits()
+    {
+        var packet = new ParticleRenderPacket
+        {
+            Position = new Vector3(8f, 16f, 32f),
+            Size = new Vector2(4f, 2f),
+            Rotation = MathHelper.PiOver2,
+            FlipbookColumns = 4,
+            FlipbookRows = 2,
+            FlipbookFrameIndex = 5,
+            FlipX = true,
+            FlipY = true,
+        };
+        Span<VertexPositionColorTexture> vertices = stackalloc VertexPositionColorTexture[4];
+        ParticleRendererComponent.WriteBillboardVertices(in packet, Vector3.UnitX, Vector3.UnitY, vertices);
+
+        AssertVertexBits(vertices[0], new Vector3(7f, 14f, 32f), new Vector2(0.5f, 1f));
+        AssertVertexBits(vertices[1], new Vector3(7f, 18f, 32f), new Vector2(0.25f, 1f));
+        AssertVertexBits(vertices[2], new Vector3(9f, 18f, 32f), new Vector2(0.25f, 0.5f));
+        AssertVertexBits(vertices[3], new Vector3(9f, 14f, 32f), new Vector2(0.5f, 0.5f));
+    }
+
+    private static void AssertVertexBits(VertexPositionColorTexture actual, Vector3 position, Vector2 uv)
+    {
+        Assert.Equal(BitConverter.SingleToInt32Bits(position.X), BitConverter.SingleToInt32Bits(actual.Position.X));
+        Assert.Equal(BitConverter.SingleToInt32Bits(position.Y), BitConverter.SingleToInt32Bits(actual.Position.Y));
+        Assert.Equal(BitConverter.SingleToInt32Bits(position.Z), BitConverter.SingleToInt32Bits(actual.Position.Z));
+        Assert.Equal(BitConverter.SingleToInt32Bits(uv.X), BitConverter.SingleToInt32Bits(actual.TextureCoordinate.X));
+        Assert.Equal(BitConverter.SingleToInt32Bits(uv.Y), BitConverter.SingleToInt32Bits(actual.TextureCoordinate.Y));
+    }
+
     [Theory]
     [InlineData(15, 3, 7, 2)]
     [InlineData(60, 14, 29, 8)]
