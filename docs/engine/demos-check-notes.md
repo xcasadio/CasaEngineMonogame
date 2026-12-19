@@ -190,6 +190,15 @@ director on a game-driven clock of 15 steps per second (`CutsceneDirector.PlayEf
 - Checked on 2026-12-16 with captures at steps 7 and 14 and a complete replay. At step 14 the parent and marker are still visible
   and the child is fully transparent; the second play reports `same sparks as the first play`. Author acceptance is pending.
 
+### Catalogued particle contacts
+
+Set `CASAENGINE_PARTICLE_EVENTS_SAMPLE` to the absolute folder of `Projects/SkinnedAnimationSample` (or a copy) and launch **Visual effect asset demo** from `CasaEngine.Demos`. This selects `ParticleContacts.vfx` and its dependencies from that folder's catalog instead of generating demo effects in memory.
+
+- Use the same Space / S / R controls. `Soldier_Walk` is sampled at the game clock's step before each `.vfx` update. At step 6 (0.400 s), the hand emits a colored casing and eight sparks. Step 12 (0.800 s) shows the first group of eight age-zero contact sparks at the ground cross; the casing has already bounced onward. Step 18 (1.200 s) shows the second spark group and no casing. The crosses come from newborn contact particles, not from demo physics.
+- The three dust takes originate on the same world-Y plane under the sampled hand. The two blue arrows are textured mesh particles: horizontal, stationary and at different seeded yaw angles. The separate star on the right is a legacy billboard. On replay the trace and captured poses repeat.
+- Set `CASAENGINE_EFFECT_DEMO_PAUSE_STEP` to `6`, `12`, or `18` for a still. Unset the variable to observe the entire replay and `same trace as the first play` in the log. Unset `CASAENGINE_PARTICLE_EVENTS_SAMPLE` to return to the original demo.
+- In the editor, use a copy of the sample and choose `SoldierHierarchy` as the effect's **Preview entity**. Open the casing particle asset and edit **Collision** or **Sub Emitters** using Undo/Redo, then save and reopen the copy. The stand-in preview is not the runtime's animated shot. See the [sample README](../../Projects/SkinnedAnimationSample/README.md#particle-contacts-and-event-bursts-adr-0344).
+
 ## Cutscene manual clock demo
 
 The attack of the gestures demo, built in code, played on one pair of skinned actors by a director on a game-driven clock

@@ -54,7 +54,7 @@ public sealed record VisualEffectPreviewAssessment(
             try
             {
                 using var particle = assets.Acquire<ParticleEffectAsset>(particles.ParticleAssetId);
-                foreach (string error in ParticlePreviewResources.CheckTextures(particle.Asset, assets))
+                foreach (string error in ParticlePreviewResources.Check(particle.Asset, assets))
                 {
                     messages.Add($"{Describe(index, particles)}: {error}");
                     badResources[index] = true;
@@ -100,7 +100,8 @@ public sealed record VisualEffectPreviewAssessment(
                     string label = Describe(index, element);
                     messages.Add($"{label}: {failure}");
                     usable = false;
-                    if (GetAnchor(copyElement) is { } anchor && (anchor.Target != null || anchor.Targets.Count > 0))
+                    if (GetAnchor(copyElement) is { HasExtendedPlacement: false } anchor
+                        && (anchor.Target != null || anchor.Targets.Count > 0))
                     {
                         anchor.Target = null;
                         anchor.Targets.Clear();

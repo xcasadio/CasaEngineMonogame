@@ -22,8 +22,11 @@ public static class VisualEffectAssetJsonSerializer
         node["id"] = asset.Id.ToString();
         node["name"] = asset.Name;
         node["type"] = nameof(VisualEffectAsset);
-        node["version"] = asset.Version;
-        node["schema_version"] = VisualEffectAsset.CurrentVersion;
+        int version = asset.Elements.Exists(UsesExtendedPlacement)
+            ? VisualEffectAsset.CurrentVersion
+            : VisualEffectAsset.LegacyWriteVersion;
+        node["version"] = version;
+        node["schema_version"] = version;
         node["duration_seconds"] = asset.DurationSeconds;
 
         if (asset.Seed != VisualEffectAsset.DefaultSeed)
@@ -59,7 +62,7 @@ public static class VisualEffectAssetJsonSerializer
         ArgumentNullException.ThrowIfNull(asset);
         ArgumentNullException.ThrowIfNull(node);
 
-        int version = node["version"]?.GetInt32() ?? VisualEffectAsset.CurrentVersion;
+        int version = node["version"]?.GetInt32() ?? VisualEffectAsset.LegacyWriteVersion;
         if (!CanMigrate(version))
         {
             throw new InvalidOperationException($"Visual effect asset version {version} is newer than supported version {VisualEffectAsset.CurrentVersion}.");
@@ -98,6 +101,11 @@ public static class VisualEffectAssetJsonSerializer
             VisualEffectElement? element = LoadElement(elementNode, path, errors);
             if (element != null)
             {
+                if (version == VisualEffectAsset.LegacyWriteVersion && UsesExtendedPlacement(element))
+                {
+                    AddError(errors, Join(path, "anchor"), "bone rotation, bone-space offsets and ground projection require visual effect version 2.");
+                }
+
                 asset.Elements.Add(element);
             }
         }
@@ -105,6 +113,10 @@ public static class VisualEffectAssetJsonSerializer
 
     public static bool CanMigrate(int version)
         => version > 0 && version <= VisualEffectAsset.CurrentVersion;
+
+    private static bool UsesExtendedPlacement(VisualEffectElement element)
+        => element is VisualEffectMeshElement { Anchor.HasExtendedPlacement: true }
+            or VisualEffectParticlesElement { Anchor.HasExtendedPlacement: true };
 
     // ---------------------------------------------------------------- save
 
@@ -247,6 +259,21 @@ public static class VisualEffectAssetJsonSerializer
         if (anchor.Bone != null)
         {
             node["bone"] = anchor.Bone;
+        }
+
+        if (anchor.InheritBoneRotation)
+        {
+            node["inherit_bone_rotation"] = true;
+        }
+
+        if (anchor.OffsetInBoneSpace)
+        {
+            node["offset_in_bone_space"] = true;
+        }
+
+        if (anchor.GroundHeight is { } height)
+        {
+            node["ground_height"] = height;
         }
 
         if (anchor.Offset != Vector3.Zero)
@@ -478,6 +505,9 @@ public static class VisualEffectAssetJsonSerializer
         anchor.Target = ReadString(anchorNode, "target", anchorPath, errors);
         anchor.ChildPath = ReadString(anchorNode, "child_path", anchorPath, errors);
         anchor.Bone = ReadString(anchorNode, "bone", anchorPath, errors);
+        anchor.InheritBoneRotation = ReadBoolean(anchorNode, "inherit_bone_rotation", anchorPath, errors) ?? false;
+        anchor.OffsetInBoneSpace = ReadBoolean(anchorNode, "offset_in_bone_space", anchorPath, errors) ?? false;
+        anchor.GroundHeight = ReadFloat(anchorNode, "ground_height", anchorPath, errors);
         ReadStringList(anchorNode, "targets", anchorPath, errors, anchor.Targets);
         anchor.Offset = ReadVector3(anchorNode, "offset", anchorPath, errors) ?? Vector3.Zero;
         anchor.Follow = ReadBoolean(anchorNode, "follow", anchorPath, errors) ?? true;

@@ -21,7 +21,7 @@ The asset holds no live state; several plays can share one asset. The runtime bu
 
 ## Asset
 
-`VisualEffectAsset` (`ObjectBase`, `Id` and `Name`) has `Version` (`CurrentVersion` = 1), `DurationSeconds` (default 1), `Seed` (default 1), `Parameters` and `Elements`. The effect lives from 0 inclusive to its duration exclusive. Files use the extension `.vfx` (`Constants.FileNameExtensions.VisualEffect`), catalogue type `vfx`; `VisualEffectAssetLoader` is registered in `AssetLoaderRegistry`.
+`VisualEffectAsset` (`ObjectBase`, `Id` and `Name`) has `Version` (`CurrentVersion` = 2), `DurationSeconds` (default 1), `Seed` (default 1), `Parameters` and `Elements`. The effect lives from 0 inclusive to its duration exclusive. Files use the extension `.vfx` (`Constants.FileNameExtensions.VisualEffect`), catalogue type `vfx`; `VisualEffectAssetLoader` is registered in `AssetLoaderRegistry`. The writer sets both version fields to 1 unless an element uses an extended anchor option from version 2. Referencing a version 3 `.particle` file does not affect the `.vfx` version.
 
 | JSON key | Meaning | Default (not written when equal) |
 |---|---|---|
@@ -92,7 +92,7 @@ A `mesh` or `particles` element is an entity created when the effect is played, 
 
 ### Anchor
 
-An `anchor` is the anchor of a camera shot point (ADR-0328) without the transition, resolved by the same code (`CutsceneActionCoroutineFactory.TryResolveAnchorOffset`, the common bone helper). It has exactly one source:
+An `anchor` shares source and offset resolution with a camera shot point (ADR-0328), without the transition. An element anchor can also opt into rigid bone placement and ground projection (ADR-0344). It has exactly one source:
 
 | Key | Meaning |
 |---|---|
@@ -103,6 +103,16 @@ An `anchor` is the anchor of a camera shot point (ADR-0328) without the transiti
 | `bone` | with `target`: the origin of this joint on the selected entity instead of its root |
 
 and, optionally, `offset` ({x,y,z}, world axes, default zero), `follow` (default true: read at every update; false: read once when the element starts) and three keys that read play parameters, applied in this order: `offset_scale` (three parameter names, multiply the offset axis by axis), `offset_turn_degrees` (a parameter name: degrees that turn the offset about the up axis), `offset_add` (three parameter names, added). An element without an `anchor` takes the anchor of the action or of the `PlayEffect` call. The anchor of an element can only name parameters the effect declares (the validator refuses any other), and a declared parameter always has a value: the one the play supplies, else its default. An anchor passed by the action or caller also fails at startup if it needs an undeclared parameter, even if the caller supplies that parameter.
+
+| Optional v2 key | Meaning |
+|---|---|
+| `inherit_bone_rotation` | Apply the joint's rigid world rotation to the element; a mesh's own rotation is applied first. Needs a single `target` and a `bone`. Default false. |
+| `offset_in_bone_space` | Apply scale, turn and addition in the joint's axes, turn about its local +Y, then rotate the completed offset into world axes. Needs a single `target` and a `bone`. Default false (world axes and world up). |
+| `ground_height` | Set the final world Y after adding the offset, in meters. Omit to leave Y untouched; `0` projects onto Y = 0. |
+
+The [catalogued particle contacts demo](demos-check-notes.md#catalogued-particle-contacts) uses a rigid hand pose for a casing, takes three independently projected dust positions from that same hand, and keeps two seeded strips on the horizontal plane. The `.vfx` anchor positions the element; only the `.particle` collision module counts contacts and drives sub-emission.
+
+The anchor reads the logical joint pose, not the rendered pose. The joint's world transform determines the position; the rotation uses an orthonormal basis that preserves the joint's up axis and rejects collapsed or reflected transforms. At birth, world-space particles use this rotation without inherited scale or linear bone velocity. They keep their own pose and velocity after birth. A followed element samples once per advance before emitting. If it loses the source, it keeps the last complete placement and logs one warning. If an extended anchor is unreadable at startup, the effect reports an error. A delayed element with no valid sample is not drawn or advanced; it can still start on a later valid sample if it follows the source. These options do not add keys to cutscene actions.
 
 ### Child targets
 
@@ -213,6 +223,7 @@ A `mesh` element needs, per instance, a blend mode, an opacity, a colour multipl
 The Content Browser opens a `.vfx` in `VisualEffectAssetInspectorPanel` (`CasaEngine.Editor/Controls/`), registered in `GameEditor` like the other asset documents (tab, history context, modified marker, save, save all, close). The edits are written by `VisualEffectAssetEditing` (`CasaEngine.EditorServices/Effects/`, no UI) and all go through `EditorHistoryService`, so they can be undone and redone.
 
 - **Inspector.** Categories Effect (name, duration, seed, parameters), Elements (elements and their property tracks and keys), Problems and Preview. An edit that the format refuses leaves the effect unchanged and writes the reason in the status line. The viewport and Problems share the preview diagnosis: not checked, ready, degraded or blocked. Probe results identify the source element and resource or binding that failed. An effect with structural problems can still be saved; the preview does not play invalid data.
+- **Anchor.** For mesh and particle elements, choose whether to inherit the named bone's rotation or express the offset in its axes. Either setting requires one target and one bone; both are off by default. To place the result on a fixed world Y, enable projection and enter the height in meters. Projection happens after the offset and does not change the orientation.
 - **System Overview (ADR-0337).** Next to Preview, the automatically laid-out graph shows the effect and its elements, not the order of track execution. Select a node or group to reveal it in the Inspector. The graph reflects selection from the Inspector, Hierarchy and Effect Timeline; selecting a timeline key highlights its element and Tracks row. Middle-drag to pan, scroll to zoom, or use **Frame** (or **F** while the graph has focus) to fit. The graph position, zoom and selection belong to the open document, not the asset or undo history.
 - **Effect Timeline.** Select the contextual tab beside Content Browser. Lifetime bars show when each element is active; drag either edge to trim the lifetime. Drag a diamond to move a key, right-click empty space on a property row to add one at that time, or select a diamond and press Delete. Select a key to edit its typed value in the Inspector, or press Escape during a key drag to cancel it. A lifetime's end is exclusive, but property keys use effect seconds and may sit at the exact effect duration. Each accepted edit can be undone; refused edits report their reason above the timeline.
 - **Transport.** Play, Pause and Step in the Effect Timeline control the same Preview as its toolbar. Click or drag the ruler to seek; at a fixed cadence, the preview replays from the initial seed to the nearest step. A seek requested outside an active replay starts again from zero, even when its destination is ahead of the current time; a new forward destination during replay continues from the reached step. Seeking to the effect end goes to the step at which the effect ends. The timeline keeps its last confirmed position during replay, while the 3D view is hidden and the progress text reports the step reached. **Cancel seek** pauses on the step reached so far. A newer seek replaces the old destination. Seeking and transport never change the asset or its undo history. World-time seek uses reproducible 60 Hz updates plus a final fractional update when needed: the resulting frame is an approximation of variable-frame playback.

@@ -24,6 +24,32 @@ namespace CasaEngine.Tests.Editor;
 public sealed class VisualEffectPreviewOpeningGpuTests
 {
     [GpuFact]
+    public void TheParticleContactSampleResolvesItsStandInModelsAndTexturesAndStopsCleanly()
+    {
+        WithSample((viewport, sample, standInId) =>
+        {
+            var effect = new VisualEffectAsset();
+            effect.Load(JObject.Parse(File.ReadAllText(Path.Combine(sample, "Effects", "ParticleContacts.vfx"))));
+            viewport.SetStandIn(standInId);
+            viewport.Open(effect);
+            Assert.Equal(VisualEffectPreviewState.Ready, viewport.Assessment.State);
+            Assert.True(viewport.Playback.IsPaused);
+            var world = viewport.GetOrCreatePreviewWorld();
+            viewport.RequestSeek(0.47);
+            for (int i = 0; i < 8 && viewport.SeekTargetSeconds.HasValue; i++)
+            {
+                viewport.Update(1f);
+            }
+            Assert.Null(viewport.SeekTargetSeconds);
+            Assert.InRange(world.Entities.Select(entity => entity.RootComponent).OfType<ParticleSystemComponent>()
+                .Count(component => component.RuntimeInstance?.AliveCount > 0), 4, effect.Elements.Count);
+            viewport.Playback.Stop();
+            Assert.False(viewport.Playback.HasEffect);
+            Assert.DoesNotContain(world.Entities, entity => entity.RootComponent is ParticleSystemComponent && !entity.ToBeRemoved);
+        });
+    }
+
+    [GpuFact]
     public void TheCataloguedEffectFramesVisibleGeometryRatherThanTheStandInOrAZeroScaleMesh()
     {
         WithSample((viewport, sample, standInId) =>

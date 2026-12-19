@@ -9,7 +9,8 @@ namespace CasaEngine.Framework.Particles.Authoring;
 /// </summary>
 public sealed class ParticleEffectAsset : ObjectBase
 {
-    public const int CurrentVersion = 2;
+    public const int CurrentVersion = 3;
+    internal const int LegacyWriteVersion = 2;
 
     /// <summary>The seed of an effect that does not set one: the seed every instance used before the asset had a field for it.</summary>
     public const uint DefaultSeed = 1u;
@@ -29,10 +30,12 @@ public sealed class ParticleEffectAsset : ObjectBase
 
     public List<ParticleEmitterDefinition> Emitters { get; } = new();
 
-    public override void Load(JObject element)
+    public override void Load(JObject element) => Load(element, allowIncompleteConfiguration: false);
+
+    internal void Load(JObject element, bool allowIncompleteConfiguration)
     {
         base.Load(element);
-        ParticleEffectAssetJsonSerializer.Load(this, element);
+        ParticleEffectAssetJsonSerializer.Load(this, element, allowIncompleteConfiguration);
     }
 
     public IReadOnlyList<string> Validate()
@@ -61,6 +64,82 @@ public sealed class ParticleEffectAsset : ObjectBase
             emitter.Validate(errors, emitterIndex);
         }
 
+        if (ResolveSubEmitters(out _, out _) is { } subEmitterError)
+        {
+            errors.Add(subEmitterError);
+        }
+
         return errors.Count == 0 ? Array.Empty<string>() : errors.ToArray();
+    }
+
+    internal string ResolveSubEmitters(out ResolvedParticleSubEmitter[][] routes, out bool[] targets)
+    {
+        routes = null;
+        targets = null;
+        if (!Emitters.Exists(static emitter => emitter?.SubEmitters.Count > 0))
+        {
+            return null;
+        }
+
+        var indicesById = new Dictionary<Guid, int>();
+        for (int index = 0; index < Emitters.Count; index++)
+        {
+            if (Emitters[index] is { } emitter && emitter.EmitterId != Guid.Empty
+                && !indicesById.TryAdd(emitter.EmitterId, index))
+            {
+                return $"emitters[{index}].emitter_id: duplicate emitter identifier '{emitter.EmitterId}'.";
+            }
+        }
+
+        routes = new ResolvedParticleSubEmitter[Emitters.Count][];
+        targets = new bool[Emitters.Count];
+        for (int sourceIndex = 0; sourceIndex < Emitters.Count; sourceIndex++)
+        {
+            if (Emitters[sourceIndex] is not { } source || source.SubEmitters.Count == 0)
+            {
+                continue;
+            }
+            if (source.EmitterId == Guid.Empty)
+            {
+                return $"emitters[{sourceIndex}].emitter_id: a sub-emitter source requires a non-empty identifier.";
+            }
+
+            var sourceRoutes = new ResolvedParticleSubEmitter[source.SubEmitters.Count];
+            for (int ruleIndex = 0; ruleIndex < sourceRoutes.Length; ruleIndex++)
+            {
+                ParticleSubEmitterRule rule = source.SubEmitters[ruleIndex];
+                string path = $"emitters[{sourceIndex}].subemitters[{ruleIndex}]";
+                if (rule.Event is not (ParticleEventKind.Birth or ParticleEventKind.Contact or ParticleEventKind.Death))
+                {
+                    return $"{path}.event: expected Birth, Contact or Death.";
+                }
+                if (rule.Count <= 0)
+                {
+                    return $"{path}.count: expected a positive number of children.";
+                }
+                if (!indicesById.TryGetValue(rule.TargetEmitterId, out int targetIndex))
+                {
+                    return $"{path}.target_emitter_id: unknown emitter identifier '{rule.TargetEmitterId}'.";
+                }
+                if (targetIndex == sourceIndex)
+                {
+                    return $"{path}.target_emitter_id: an emitter cannot target itself.";
+                }
+                ParticleEmitterDefinition target = Emitters[targetIndex];
+                if (target.SubEmitters.Count != 0)
+                {
+                    return $"{path}.target_emitter_id: a target cannot also be a sub-emitter source.";
+                }
+                if (target.Simulation?.SimulationSpace != ParticleSimulationSpace.World)
+                {
+                    return $"{path}.target_emitter_id: a target requires World simulation space.";
+                }
+
+                targets[targetIndex] = true;
+                sourceRoutes[ruleIndex] = new ResolvedParticleSubEmitter(rule.Event, targetIndex, rule.Count);
+            }
+            routes[sourceIndex] = sourceRoutes;
+        }
+        return null;
     }
 }

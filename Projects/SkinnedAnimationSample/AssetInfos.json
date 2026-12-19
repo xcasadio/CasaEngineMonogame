@@ -107,6 +107,86 @@
       "name": "soft_particle",
       "file_name": "Textures\\soft_particle.png",
       "asset_type": "png"
+    },
+    {
+      "id": "a61651ed-aa4b-5273-b331-bbfd9e2e4a21",
+      "name": "direction-strip-image-0",
+      "file_name": "Models\\ParticleEvents\\direction-strip-image-0.png"
+    },
+    {
+      "id": "59ede361-5a3f-5d62-8ef3-814cb570d282",
+      "name": "casing-material",
+      "file_name": "Models\\ParticleEvents\\casing.material"
+    },
+    {
+      "id": "82a24dcc-f5dd-56e1-91fb-baef2170429f",
+      "name": "casing",
+      "file_name": "Models\\ParticleEvents\\casing.staticModel"
+    },
+    {
+      "id": "db81d6ff-7000-5a7c-9651-2badbe5373fa",
+      "name": "direction-strip-image-0-texture",
+      "file_name": "Models\\ParticleEvents\\direction-strip-image-0.texture"
+    },
+    {
+      "id": "f6d451e2-d698-58c5-8f36-5272f529c901",
+      "name": "direction-strip-material",
+      "file_name": "Models\\ParticleEvents\\direction-strip.material"
+    },
+    {
+      "id": "43c400b2-5486-5649-90f2-b0b690be96c9",
+      "name": "direction-strip",
+      "file_name": "Models\\ParticleEvents\\direction-strip.staticModel"
+    },
+    {
+      "id": "a210edc3-454f-5272-9920-78fc047de08d",
+      "name": "spark",
+      "file_name": "Textures\\ParticleEvents\\spark.texture"
+    },
+    {
+      "id": "37f91e41-f701-5c16-bafd-f4565837abb9",
+      "name": "spark-image",
+      "file_name": "Textures\\ParticleEvents\\spark.png"
+    },
+    {
+      "id": "c0045af5-b798-5605-b4a8-2cd1bef00bc8",
+      "name": "dust",
+      "file_name": "Textures\\ParticleEvents\\dust.texture"
+    },
+    {
+      "id": "194f21e0-4bb9-559e-b472-243c5737ebed",
+      "name": "dust-image",
+      "file_name": "Textures\\ParticleEvents\\dust.png"
+    },
+    {
+      "id": "7c47b67a-2080-543a-8fe9-bf883101b3ac",
+      "name": "CasingContacts",
+      "file_name": "Particles\\CasingContacts.particle"
+    },
+    {
+      "id": "6e296c34-1e30-5449-a337-d5f7a015a96a",
+      "name": "ProjectedDust",
+      "file_name": "Particles\\ProjectedDust.particle"
+    },
+    {
+      "id": "1aa959f5-4d9e-5d29-b0ca-6b8a8443999b",
+      "name": "LegacyStar",
+      "file_name": "Particles\\LegacyStar.particle"
+    },
+    {
+      "id": "73688394-69d5-519e-af0f-c49206cb4567",
+      "name": "DirectionStrip1",
+      "file_name": "Particles\\DirectionStrip1.particle"
+    },
+    {
+      "id": "124408c7-0d5b-5bac-845d-2a87703835c0",
+      "name": "DirectionStrip2",
+      "file_name": "Particles\\DirectionStrip2.particle"
+    },
+    {
+      "id": "db5e77de-34d5-5d76-8d40-c85f474a4ad5",
+      "name": "ParticleContacts",
+      "file_name": "Effects\\ParticleContacts.vfx"
     }
   ]
 }

@@ -162,7 +162,7 @@ public sealed class VisualEffectRuntime
             effect._parameters[parameter.Name] = value;
         }
 
-        if (!effect.Build(actionAnchor, out failure))
+        if (!effect.Build(actionAnchor, out failure) || !effect.TrySampleInitialPlacements(out failure))
         {
             effect.Discard();
             return null;
@@ -297,6 +297,28 @@ public sealed class VisualEffectRuntime
         return string.IsNullOrEmpty(element.Name) ? type : $"{type} '{element.Name}'";
     }
 
+    private bool TrySampleInitialPlacements(out string failure)
+    {
+        foreach (ElementState state in _elements)
+        {
+            if (state.Anchor is not { HasExtendedPlacement: true } anchor || !AtOrAfter(0.0, state.Start))
+            {
+                continue;
+            }
+
+            if (!anchor.TryRead(_world, out anchor.Last))
+            {
+                failure = $"effect '{_label}', element {state.Index} ({DescribeElement(state.Element)}): {anchor.ReadFailure}.";
+                return false;
+            }
+
+            anchor.HasLast = true;
+        }
+
+        failure = null;
+        return true;
+    }
+
     private void ResolveTracks(ElementState state)
     {
         for (int index = 0; index < state.Element.Tracks.Count; index++)
@@ -370,6 +392,7 @@ public sealed class VisualEffectRuntime
                 MathHelper.ToRadians(rotation.Z));
         }
 
+        state.ElementOrientation = model.LocalOrientation;
         state.Draw = draw;
         state.Root = model;
         return CreateEntity(state, model, path, out failure);
@@ -623,12 +646,24 @@ public sealed class VisualEffectRuntime
             return false;
         }
 
+        if (anchor.RequiresBonePose && !anchor.HasSingleBone)
+        {
+            failure = "inherit_bone_rotation and offset_in_bone_space need a single target with a named bone.";
+            return false;
+        }
+
+        if (anchor.GroundHeight is { } height && !float.IsFinite(height))
+        {
+            failure = "ground_height must be a finite number.";
+            return false;
+        }
+
         if (!CutsceneActionCoroutineFactory.TryResolveAnchorOffset(
                 anchor.Offset,
                 anchor.OffsetScaleParameters,
                 anchor.OffsetTurnParameter,
                 anchor.OffsetAddParameters,
-                up,
+                anchor.OffsetInBoneSpace ? Vector3.Up : up,
                 _parameters.TryGetValue,
                 out Vector3 offset,
                 out string missingParameter))
@@ -637,7 +672,15 @@ public sealed class VisualEffectRuntime
             return false;
         }
 
-        var anchorState = new AnchorState { Follow = anchor.Follow, Offset = offset, IsChild = anchor.ChildPath != null };
+        var anchorState = new AnchorState
+        {
+            Follow = anchor.Follow,
+            Offset = offset,
+            IsChild = anchor.ChildPath != null,
+            InheritBoneRotation = anchor.InheritBoneRotation,
+            OffsetInBoneSpace = anchor.OffsetInBoneSpace,
+            GroundHeight = anchor.GroundHeight,
+        };
         if (anchor.Position.HasValue)
         {
             anchorState.Fixed = anchor.Position.Value;
@@ -721,14 +764,19 @@ public sealed class VisualEffectRuntime
 
     private void UpdateElement(ElementState state, double time)
     {
-        if (state.Phase == ElementPhase.NotStarted)
+        bool starting = state.Phase == ElementPhase.NotStarted;
+        if (starting)
         {
             if (!AtOrAfter(time, state.Start))
             {
                 return;
             }
 
-            Activate(state);
+            state.Phase = ElementPhase.Active;
+            if (state.Element.Type == VisualEffectElementType.BoundMeshes)
+            {
+                ActivateBound(state);
+            }
         }
 
         if (state.Phase != ElementPhase.Active)
@@ -742,14 +790,27 @@ public sealed class VisualEffectRuntime
             return;
         }
 
+        if (state.Anchor != null)
+        {
+            bool hadPlacement = state.Anchor.HasLast;
+            if (!Place(state, starting))
+            {
+                return;
+            }
+
+            if (starting || (!hadPlacement && state.Anchor.HasExtendedPlacement))
+            {
+                state.Entity.IsVisible = true;
+                state.Entity.IsEnabled = true;
+            }
+        }
+
         switch (state.Element.Type)
         {
             case VisualEffectElementType.Mesh:
-                Place(state);
                 ApplyMesh(state);
                 break;
             case VisualEffectElementType.Particles:
-                Place(state);
                 ApplyParticles(state);
                 break;
             default:
@@ -758,34 +819,25 @@ public sealed class VisualEffectRuntime
         }
     }
 
-    private void Activate(ElementState state)
+    private void ActivateBound(ElementState state)
     {
-        state.Phase = ElementPhase.Active;
-        if (state.Element.Type == VisualEffectElementType.BoundMeshes)
+        if (!IsTargetInWorld(state))
         {
-            if (!IsTargetInWorld(state))
-            {
-                state.TargetLost = true;
-                return;
-            }
-
-            for (int index = 0; index < state.Meshes.Length; index++)
-            {
-                SkinnedMeshComponent mesh = state.Meshes[index];
-                state.SavedOpacity[index] = mesh.Opacity;
-                state.SavedBaseTintColor[index] = mesh.BaseTintColor;
-                state.SavedBaseTintAmount[index] = mesh.BaseTintAmount;
-                state.SavedBlend[index] = mesh.BlendOverride;
-                state.SavedLayering[index] = mesh.BlendLayering;
-            }
-
-            state.SavedVisible = state.Target.IsVisible;
+            state.TargetLost = true;
             return;
         }
 
-        Place(state);
-        state.Entity.IsVisible = true;
-        state.Entity.IsEnabled = true;
+        for (int index = 0; index < state.Meshes.Length; index++)
+        {
+            SkinnedMeshComponent mesh = state.Meshes[index];
+            state.SavedOpacity[index] = mesh.Opacity;
+            state.SavedBaseTintColor[index] = mesh.BaseTintColor;
+            state.SavedBaseTintAmount[index] = mesh.BaseTintAmount;
+            state.SavedBlend[index] = mesh.BlendOverride;
+            state.SavedLayering[index] = mesh.BlendLayering;
+        }
+
+        state.SavedVisible = state.Target.IsVisible;
     }
 
     private bool IsInWorld(Entity entity)
@@ -794,29 +846,43 @@ public sealed class VisualEffectRuntime
     private bool IsTargetInWorld(ElementState state)
         => state.TargetIsChild ? IsChildInWorld(_world, state.Target) : IsInWorld(state.Target);
 
-    // Puts the entity of the element at its anchor. A followed anchor is read at every update; one that is not followed is read once,
-    // when the element starts. An anchor that cannot be read any more keeps its last value.
-    private void Place(ElementState state)
+    private bool Place(ElementState state, bool starting)
     {
         AnchorState anchor = state.Anchor;
-        if (anchor.Follow || !anchor.HasLast)
+        if (starting ? !anchor.HasLast : anchor.Follow || (!anchor.HasExtendedPlacement && !anchor.HasLast))
         {
-            if (anchor.TryRead(_world, out Vector3 position))
+            if (anchor.TryRead(_world, out var placement))
             {
-                anchor.Last = position;
+                anchor.Last = placement;
                 anchor.HasLast = true;
             }
             else if (!anchor.LostWarned)
             {
                 anchor.LostWarned = true;
-                Logs.WriteWarning($"Visual effect '{_label}', element {state.Index}: {anchor.Description} cannot be read any more; the element keeps its last place.");
+                string outcome = anchor.HasLast ? "keeps its last placement"
+                    : anchor.HasExtendedPlacement ? "is not shown or advanced without a valid placement"
+                    : "keeps its current place";
+                Logs.WriteWarning($"Visual effect '{_label}', element {state.Index}: {anchor.ReadFailure}; the element {outcome}.");
             }
         }
 
         if (anchor.HasLast)
         {
-            state.Root.LocalPosition = anchor.Last + anchor.Offset;
+            state.Root.LocalPosition = anchor.Last.Position;
+            if (anchor.InheritBoneRotation)
+            {
+                state.Root.LocalOrientation = Quaternion.Concatenate(state.ElementOrientation, anchor.Last.Rotation);
+                if (state.Particles?.RuntimeInstance is { } instance)
+                {
+                    foreach (var emitter in instance.Emitters)
+                    {
+                        emitter.WorldEmissionRotation = anchor.Last.Rotation;
+                    }
+                }
+            }
         }
+
+        return anchor.HasLast || !anchor.HasExtendedPlacement;
     }
 
     private void ApplyScale(ElementState state)
@@ -1059,7 +1125,8 @@ public sealed class VisualEffectRuntime
         Ended,
     }
 
-    /// <summary>Where an element is placed: a fixed position, or the position of one or more entities (or of a bone of one).</summary>
+    private readonly record struct AnchorPlacement(Vector3 Position, Quaternion Rotation);
+
     private sealed class AnchorState
     {
         public bool HasFixed;
@@ -1069,11 +1136,52 @@ public sealed class VisualEffectRuntime
         public Vector3 Offset;
         public string Description;
         public bool HasLast;
-        public Vector3 Last;
+        public AnchorPlacement Last;
         public bool LostWarned;
         public bool IsChild;
+        public bool InheritBoneRotation;
+        public bool OffsetInBoneSpace;
+        public float? GroundHeight;
 
-        public bool TryRead(World world, out Vector3 position)
+        public bool RequiresBonePose => InheritBoneRotation || OffsetInBoneSpace;
+        public bool HasExtendedPlacement => RequiresBonePose || GroundHeight.HasValue;
+        public string ReadFailure => $"{Description} {(RequiresBonePose ? "cannot provide a valid rigid pose" : "cannot be read")}";
+
+        public bool TryRead(World world, out AnchorPlacement placement)
+        {
+            placement = default;
+            Quaternion rotation = Quaternion.Identity;
+            Vector3 position;
+            if (RequiresBonePose)
+            {
+                var source = Sources[0];
+                if (!SourceIsInWorld(world, source.Entity) || source.Entity.ToBeRemoved
+                    || !TryReadRigidJoint(source, out position, out rotation))
+                {
+                    return false;
+                }
+            }
+            else if (!TryReadPosition(world, out position))
+            {
+                return false;
+            }
+
+            position += OffsetInBoneSpace ? Vector3.Transform(Offset, rotation) : Offset;
+            if (HasExtendedPlacement && !IsFinite(position))
+            {
+                return false;
+            }
+
+            if (GroundHeight is { } height)
+            {
+                position.Y = height;
+            }
+
+            placement = new AnchorPlacement(position, rotation);
+            return true;
+        }
+
+        private bool TryReadPosition(World world, out Vector3 position)
         {
             if (HasFixed)
             {
@@ -1085,7 +1193,8 @@ public sealed class VisualEffectRuntime
             for (int index = 0; index < Sources.Length; index++)
             {
                 CutsceneActionCoroutineFactory.SoundSource source = Sources[index];
-                if (!(IsChild ? IsChildInWorld(world, source.Entity) : CutsceneActionCoroutineFactory.IsEntityInWorld(world, source.Entity))
+                if (!SourceIsInWorld(world, source.Entity)
+                    || (HasExtendedPlacement && source.Entity.ToBeRemoved)
                     || !CutsceneActionCoroutineFactory.TryGetSoundSourcePosition(source, out System.Numerics.Vector3 sourcePosition))
                 {
                     position = default;
@@ -1098,6 +1207,59 @@ public sealed class VisualEffectRuntime
             position = sum / Sources.Length;
             return true;
         }
+
+        private bool SourceIsInWorld(World world, Entity entity)
+            => IsChild ? IsChildInWorld(world, entity) : CutsceneActionCoroutineFactory.IsEntityInWorld(world, entity);
+
+        private static bool TryReadRigidJoint(in CutsceneActionCoroutineFactory.SoundSource source, out Vector3 position, out Quaternion rotation)
+        {
+            position = default;
+            rotation = default;
+            var pose = source.Mesh.CurrentModelPose;
+            if (pose == null || !ReferenceEquals(pose.Skeleton, source.Skeleton) || !ReferenceEquals(source.Mesh.Owner, source.Entity))
+            {
+                return false;
+            }
+
+            Matrix joint = pose.GetTransform(source.Joint) * source.Mesh.WorldMatrixWithScale;
+            position = joint.Translation;
+            if (!IsFinite(position) || !TryNormalize(joint.Right, out var right)
+                || !TryNormalize(joint.Up, out var up) || !TryNormalize(joint.Backward, out var back))
+            {
+                return false;
+            }
+
+            // Preserve joint up under shear, as for particle emitters. A collapsed or reflected basis does not give a proper rotation.
+            Vector3 rigidRight = Vector3.Cross(up, back);
+            if (Vector3.Dot(right, rigidRight) <= 1e-6f)
+            {
+                return false;
+            }
+
+            rigidRight.Normalize();
+            var rigid = Matrix.Identity;
+            rigid.Right = rigidRight;
+            rigid.Up = up;
+            rigid.Backward = Vector3.Cross(rigidRight, up);
+            rotation = Quaternion.Normalize(Quaternion.CreateFromRotationMatrix(rigid));
+            return true;
+        }
+
+        private static bool TryNormalize(Vector3 axis, out Vector3 unit)
+        {
+            float scale = Math.Max(Math.Abs(axis.X), Math.Max(Math.Abs(axis.Y), Math.Abs(axis.Z)));
+            if (!(scale > 0f) || !float.IsFinite(scale))
+            {
+                unit = default;
+                return false;
+            }
+
+            unit = Vector3.Normalize(new Vector3(axis.X / scale, axis.Y / scale, axis.Z / scale));
+            return true;
+        }
+
+        private static bool IsFinite(Vector3 value) =>
+            float.IsFinite(value.X) && float.IsFinite(value.Y) && float.IsFinite(value.Z);
     }
 
     private sealed class ElementState
@@ -1132,6 +1294,7 @@ public sealed class VisualEffectRuntime
 
         // Mesh and particles elements.
         public AnchorState Anchor;
+        public Quaternion ElementOrientation = Quaternion.Identity;
         public Entity Entity;
         public SceneComponent Root;
         public StaticModelEffectDraw Draw;

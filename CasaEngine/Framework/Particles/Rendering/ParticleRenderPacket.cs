@@ -5,6 +5,8 @@ namespace CasaEngine.Framework.Particles.Rendering;
 
 public struct ParticleRenderPacket
 {
+    internal ParticleMeshResources MeshResources;
+    public Quaternion MeshOrientation;
     public Vector3 Position;
     public Vector2 Size;
     public float Rotation;

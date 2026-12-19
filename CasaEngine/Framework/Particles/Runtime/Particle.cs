@@ -31,4 +31,15 @@ public struct Particle
 
     /// <summary>Whole steps the particle lives, at least 1 once a stepped playback has seen it; 0 until then.</summary>
     public int LifeSteps;
+
+    /// <summary>The local mesh yaw sampled at birth, in degrees. Does not affect billboard rotation.</summary>
+    public float MeshYawDegrees;
+
+    /// <summary>The detached mesh orientation acquired at birth in world simulation space.</summary>
+    public Quaternion WorldMeshOrientation;
+
+    internal int GroundContactCount;
+    internal bool Grounded;
 }
+
+internal readonly record struct ParticleGroundContact(Vector3 Position, int Ordinal);

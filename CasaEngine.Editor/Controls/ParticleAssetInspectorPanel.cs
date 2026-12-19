@@ -7,6 +7,7 @@ using CasaEngine.Editor.History;
 using CasaEngine.Editor.Inspector;
 using CasaEngine.Editor.Runtime;
 using CasaEngine.EditorServices;
+using CasaEngine.EditorServices.Effects;
 using CasaEngine.EditorServices.History;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Input;
@@ -32,6 +33,7 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
 
     /// <summary>Editor key of the texture selector of an emitter, narrowed to the texture assets.</summary>
     internal const string TextureEditorKey = "particle-texture";
+    internal const string ModelEditorKey = "particle-static-model";
 
     /// <summary>What a new emitter and a new burst hold: the value a row goes back to when it is reset.</summary>
     private static readonly ParticleEmitterDefinition Defaults = new();
@@ -51,6 +53,7 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
     private MGTextBlock _headerText;
     private MGTextBlock _sourceText;
     private MGTextBlock _statusText;
+    private MGTextBlock _problemsText;
     private MGInspector _inspector;
 
     private ParticleEffectAsset _particleAsset;
@@ -345,6 +348,8 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
 
         try
         {
+            // Do not write a draft the strict asset reader would refuse on reopening.
+            new ParticleEffectAsset().Load(JObject.Parse(SerializeParticleAsset(_particleAsset)));
             EditorAssetWriterService.SaveAsset(_loadedRelativePath, _particleAsset, EditorAssetSaveSource.ParticleEffectEditorPanel);
             _savedSnapshot = SerializeParticleAsset(_particleAsset);
             SetDirty(false);
@@ -575,7 +580,8 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
         }
         else
         {
-            problems.Header("state", "Preview not checked");
+            _problemsText = new MGTextBlock(_window, GetDocumentProblems()) { WrapText = true };
+            problems.CustomRow("state", _problemsText, spansRow: true);
         }
 
         DocumentInspectorSettings.Attach(_inspector, InspectorSettingsKey);
@@ -591,10 +597,12 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
     private static readonly (string Id, string Label) ShapeGroup = ("shape", "Shape");
     private static readonly (string Id, string Label) InitializationGroup = ("initialization", "Initialization");
     private static readonly (string Id, string Label) SimulationGroup = ("simulation", "Simulation");
+    private static readonly (string Id, string Label) CollisionGroup = ("collision", "Collision");
+    private static readonly (string Id, string Label) SubEmittersGroup = ("subemitters", "Sub Emitters");
     private static readonly (string Id, string Label) RenderingGroup = ("rendering", "Rendering");
     private static readonly (string Id, string Label) CurvesGroup = (CurvesId, "Curves");
     private static readonly (string Id, string Label)[] EmitterGroups =
-        [EmissionGroup, ShapeGroup, InitializationGroup, SimulationGroup, RenderingGroup, CurvesGroup];
+        [EmissionGroup, ShapeGroup, InitializationGroup, SimulationGroup, CollisionGroup, SubEmittersGroup, RenderingGroup, CurvesGroup];
 
     private static string EmitterTitle(ParticleEmitterDefinition emitter, int index) =>
         string.IsNullOrWhiteSpace(emitter.Name) ? $"{index + 1}. Emitter {index + 1}" : $"{index + 1}. {emitter.Name}";
@@ -648,6 +656,10 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
         string path = EmitterPrefix + emitterIndex;
         var group = emitters.Group($"emitter{emitterIndex}", EmitterTitle(emitter, emitterIndex));
         group.CustomRow("remove", CreateButton("Remove", () => RemoveEmitter(emitterIndex)), "Emitter", spansRow: false);
+        var move = new MGStackPanel(_window, Orientation.Horizontal) { Spacing = 4 };
+        move.TryAddChild(CreateCompactButton("Move up", () => MoveEmitter(emitterIndex, -1)));
+        move.TryAddChild(CreateCompactButton("Move down", () => MoveEmitter(emitterIndex, 1)));
+        group.CustomRow("move", move, spansRow: true);
 
         group.Property("name", CreateProperty("Emitter Name", () => emitter.Name ?? string.Empty, value => emitter.Name = value, Defaults.Name, refreshInspector: true), "Emitter Name");
         group.Property("enabled", CreateProperty("Enabled", () => emitter.Enabled, value => emitter.Enabled = value, Defaults.Enabled), "Enabled");
@@ -674,6 +686,14 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
         initialization.Property("speedmax", CreateFloat("Speed Max", () => emitter.Initial.Speed.Max, 0f, 100000f, 0.1f, value => emitter.Initial.Speed = new FloatRange(emitter.Initial.Speed.Min, value), Defaults.Initial.Speed.Max), "Speed Max");
         initialization.Property("velocityaddmin", CreateVector3("Velocity Add Min", () => emitter.Initial.VelocityAdd.Min, value => emitter.Initial.VelocityAdd = new Vector3Range(value, emitter.Initial.VelocityAdd.Max), Defaults.Initial.VelocityAdd.Min, -100000f, 100000f, 0.1d), "Velocity Add Min");
         initialization.Property("velocityaddmax", CreateVector3("Velocity Add Max", () => emitter.Initial.VelocityAdd.Max, value => emitter.Initial.VelocityAdd = new Vector3Range(emitter.Initial.VelocityAdd.Min, value), Defaults.Initial.VelocityAdd.Max, -100000f, 100000f, 0.1d), "Velocity Add Max");
+        BuildGrid(initialization, "meshyaw", "Mesh Yaw (degrees)", "Off: no additional yaw about simulation Y.",
+            () => emitter.Initial.MeshYawDegrees, value => emitter.Initial.MeshYawDegrees = value);
+        BuildGrid(initialization, "velocityxgrid", "Velocity X Grid (m/s)", "Off: use the continuous X range above.",
+            () => emitter.Initial.VelocityAddXGrid, value => emitter.Initial.VelocityAddXGrid = value);
+        BuildGrid(initialization, "velocityygrid", "Velocity Y Grid (m/s)", "Off: use the continuous Y range above.",
+            () => emitter.Initial.VelocityAddYGrid, value => emitter.Initial.VelocityAddYGrid = value);
+        BuildGrid(initialization, "velocityzgrid", "Velocity Z Grid (m/s)", "Off: use the continuous Z range above.",
+            () => emitter.Initial.VelocityAddZGrid, value => emitter.Initial.VelocityAddZGrid = value);
         initialization.Property("sizemin", CreateVector2("Size Min", () => emitter.Initial.Size.Min, value => emitter.Initial.Size = new Vector2Range(value, emitter.Initial.Size.Max), Defaults.Initial.Size.Min), "Size Min");
         initialization.Property("sizemax", CreateVector2("Size Max", () => emitter.Initial.Size.Max, value => emitter.Initial.Size = new Vector2Range(emitter.Initial.Size.Min, value), Defaults.Initial.Size.Max), "Size Max");
         initialization.Property("uniformsize", CreateProperty("Uniform Size", () => emitter.Initial.UniformSize, value => emitter.Initial.UniformSize = value, Defaults.Initial.UniformSize), "Uniform Size");
@@ -688,8 +708,31 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
             "Color");
         var simulation = group.Group(SimulationGroup.Id, SimulationGroup.Label);
         simulation.Property("damping", CreateVector3("Damping", () => emitter.Simulation.Damping, value => emitter.Simulation.Damping = value, Defaults.Simulation.Damping, 0f, 100000f, 0.1d), "Damping");
+        simulation.Property("gravity", CreateVector3("Gravity", () => emitter.Simulation.Gravity, value => emitter.Simulation.Gravity = value,
+            Defaults.Simulation.Gravity, -float.MaxValue, float.MaxValue, 0.1), "Gravity (m/s²)");
+        simulation.Property("gravityscale", CreateFloat("Gravity Factor", () => emitter.Simulation.GravityScale, -float.MaxValue, float.MaxValue, 0.1f,
+            value => emitter.Simulation.GravityScale = value, Defaults.Simulation.GravityScale), "Gravity Factor", "Unitless. Zero disables gravity.");
+        simulation.Property("space", CreateProperty("Simulation Space", () => emitter.Simulation.SimulationSpace,
+            value => emitter.Simulation.SimulationSpace = value, Defaults.Simulation.SimulationSpace, refreshInspector: true),
+            "Simulation Space", "World is required for ground collision and for sub-emitter targets.");
+
+        BuildCollision(group.Group(CollisionGroup.Id, CollisionGroup.Label), emitter);
+        BuildSubEmitters(group.Group(SubEmittersGroup.Id, SubEmittersGroup.Label), emitter);
 
         var rendering = group.Group(RenderingGroup.Id, RenderingGroup.Label);
+        rendering.Property("mode", CreateProperty("Render Mode", () => emitter.Renderer.RenderMode, value =>
+        {
+            emitter.Renderer.RenderMode = value;
+            if (value != ParticleRenderMode.Mesh)
+            {
+                emitter.Renderer.ModelAssetId = Guid.Empty;
+            }
+        }, Defaults.Renderer.RenderMode), "Render Mode",
+            "Mesh needs a static model and read-only depth with Alpha or Additive blending. Quad textures, flipbook and mirroring must be off.");
+        rendering.Property("model", CreateProperty("Static Model", () => emitter.Renderer.ModelAssetId,
+            value => emitter.Renderer.ModelAssetId = value, Guid.Empty).WithEditorKey(ModelEditorKey)
+            .WithIsEnabled(() => emitter.Renderer.RenderMode == ParticleRenderMode.Mesh), "Static Model",
+            "Mesh mode only. Textures come from the catalogued model.");
         rendering.Property(
             "texture",
             CreateProperty("Texture", () => emitter.Renderer.TextureAssetId, value => emitter.Renderer.TextureAssetId = value, Guid.Empty)
@@ -713,6 +756,149 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
         AddCurveRow(curves, curvesPath, "velocitycurve", "Velocity Curve", emitter.Simulation.VelocityOverLifetime, value => emitter.Simulation.VelocityOverLifetime = value);
         AddGradientRow(curves, curvesPath, "colorlifetime", "Color Lifetime", emitter.Simulation.ColorOverLifetime, value => emitter.Simulation.ColorOverLifetime = value);
     }
+
+    private void BuildGrid(InspectorNodeBuilder parent, string id, string label, string disabled, Func<DiscreteFloatRange> read, Action<DiscreteFloatRange> write)
+    {
+        var grid = parent.Group(id, label, isExpandedByDefault: read() != null);
+        grid.Property("enabled", CreateProperty($"{label} Enabled", () => read() != null,
+            value => write(value ? read() ?? new DiscreteFloatRange(0f, 1f, 1) : null), false), "Enabled", disabled);
+        grid.Property("origin", GridValue("Origin", range => range.Origin, (range, value) => new DiscreteFloatRange(value, range.Step, range.Count), 0f), "Origin");
+        grid.Property("step", GridValue("Step", range => range.Step, (range, value) => new DiscreteFloatRange(range.Origin, value, range.Count), 1f), "Step", "Positive spacing.");
+        grid.Property("count", GridValue("Count", range => range.Count, (range, value) => new DiscreteFloatRange(range.Origin, range.Step, value), 1), "Count");
+
+        InspectorProperty<T> GridValue<T>(string field, Func<DiscreteFloatRange, T> get, Func<DiscreteFloatRange, T, DiscreteFloatRange> change, T defaultValue)
+        {
+            string error = null;
+            return new InspectorProperty<T>(
+                () => read() is { } range ? get(range) : defaultValue,
+                value =>
+                {
+                    if (read() is not { } range)
+                    {
+                        return false;
+                    }
+
+                    try
+                    {
+                        var updated = change(range, value);
+                        error = null;
+                        ApplyChange(() => write(updated), $"{label} {field}");
+                        return true;
+                    }
+                    catch (ArgumentOutOfRangeException exception)
+                    {
+                        error = exception.Message;
+                        SetStatus($"{label}: {error}");
+                        return false;
+                    }
+                })
+                .WithDefaultValue(defaultValue)
+                .WithIsEnabled(() => read() != null)
+                .WithErrorMessage(() => error);
+        }
+    }
+
+    private void BuildCollision(InspectorNodeBuilder group, ParticleEmitterDefinition emitter)
+    {
+        group.Property("enabled", CreateProperty("Ground Collision", () => emitter.Collision != null,
+            value => emitter.Collision = value ? emitter.Collision ?? new ParticleGroundCollisionModule() : null, false, refreshInspector: true),
+            "Enabled", "Off: no contact with the plane. On: requires World simulation space and a nonnegative velocity curve.");
+        if (emitter.Collision is not { } collision)
+        {
+            return;
+        }
+
+        group.Property("height", CreateFloat("Ground Height", () => collision.GroundHeight, -float.MaxValue, float.MaxValue, 0.1f,
+            value => collision.GroundHeight = value, 0f), "World Y (m)");
+        group.Property("restitution", CreateFloat("Restitution", () => collision.Restitution, 0f, 1f, 0.05f,
+            value => collision.Restitution = value, 0f), "Restitution", "Unitless. Zero absorbs the normal velocity.");
+        group.Property("retention", CreateFloat("Tangential Retention", () => collision.TangentialRetention, 0f, 1f, 0.05f,
+            value => collision.TangentialRetention = value, 1f), "Tangential Retention", "Unitless. One preserves tangential speed.");
+        group.Property("limit", CreateInt("Contact Limit", () => collision.ContactLimit, 0, int.MaxValue,
+            value => collision.ContactLimit = value, 0), "Contact Limit", "Zero allows unlimited contacts. A positive limit ends the particle on that contact.");
+        BuildGrid(group, "jitterx", "Bounce X Jitter (m/s)", "Off: no X perturbation.", () => collision.JitterX, value => collision.JitterX = value);
+        BuildGrid(group, "jittery", "Bounce Y Jitter (m/s)", "Off: no Y perturbation.", () => collision.JitterY, value => collision.JitterY = value);
+        BuildGrid(group, "jitterz", "Bounce Z Jitter (m/s)", "Off: no Z perturbation.", () => collision.JitterZ, value => collision.JitterZ = value);
+    }
+
+    private void BuildSubEmitters(InspectorNodeBuilder group, ParticleEmitterDefinition source)
+    {
+        var choices = new List<SubEmitterChoice>();
+        for (int index = 0; index < _particleAsset.Emitters.Count; index++)
+        {
+            var candidate = _particleAsset.Emitters[index];
+            if (candidate != source && candidate.Simulation.SimulationSpace == ParticleSimulationSpace.World && candidate.SubEmitters.Count == 0)
+            {
+                choices.Add(new SubEmitterChoice(candidate, EmitterTitle(candidate, index)));
+            }
+        }
+
+        bool isTarget = source.EmitterId != Guid.Empty && _particleAsset.Emitters.Exists(
+            emitter => emitter.SubEmitters.Exists(rule => rule.TargetEmitterId == source.EmitterId));
+        if (isTarget || choices.Count == 0)
+        {
+            group.Header("requirements", isTarget ? "A target cannot also be a source." : "Add another World emitter without rules to choose a target.");
+        }
+        else
+        {
+            group.CustomRow("add", CreateButton("Add Rule", () => ApplyChange(() =>
+            {
+                GetOrAssignEmitterId(source);
+                source.SubEmitters.Add(new ParticleSubEmitterRule(ParticleEventKind.Birth, GetOrAssignEmitterId(choices[0].Emitter), 1));
+            }, "Add Sub-Emitter Rule", refreshInspector: true)), spansRow: true);
+        }
+
+        for (int index = 0; index < source.SubEmitters.Count; index++)
+        {
+            int ruleIndex = index;
+            var ruleGroup = group.Group($"rule{index}", $"Rule {index + 1}");
+            ruleGroup.Property("event", CreateProperty("Sub-Emitter Event", () => source.SubEmitters[ruleIndex].Event,
+                value => source.SubEmitters[ruleIndex] = source.SubEmitters[ruleIndex] with { Event = value }, ParticleEventKind.Birth), "Event");
+            ruleGroup.CustomRow("target", BuildTargetSelector(source, ruleIndex, choices), "World Emitter", spansRow: false);
+            ruleGroup.Property("count", CreateInt("Child Count", () => source.SubEmitters[ruleIndex].Count, 1, int.MaxValue,
+                value => source.SubEmitters[ruleIndex] = source.SubEmitters[ruleIndex] with { Count = value }, 1), "Child Count");
+            ruleGroup.CustomRow("remove", CreateCompactButton("Remove", () => ApplyChange(() => source.SubEmitters.RemoveAt(ruleIndex),
+                "Remove Sub-Emitter Rule", refreshInspector: true)), spansRow: true);
+        }
+    }
+
+    internal readonly record struct SubEmitterChoice(ParticleEmitterDefinition Emitter, string Label);
+
+    private MGComboBox<SubEmitterChoice> BuildTargetSelector(ParticleEmitterDefinition source, int index, List<SubEmitterChoice> choices)
+    {
+        Guid targetId = source.SubEmitters[index].TargetEmitterId;
+        var selected = choices.Find(choice => choice.Emitter.EmitterId == targetId);
+        var items = new List<SubEmitterChoice>(choices);
+        if (selected.Emitter == null)
+        {
+            var target = _particleAsset.Emitters.Find(emitter => emitter.EmitterId == targetId);
+            selected = new SubEmitterChoice(null, target == null ? $"Missing: {targetId}" : $"Ineligible: {target.Name}");
+            items.Add(selected);
+        }
+
+        var combo = new MGComboBox<SubEmitterChoice>(_window) { HorizontalAlignment = HorizontalAlignment.Stretch };
+        combo.DropdownItemTemplate = choice =>
+        {
+            var button = combo.CreateDefaultDropdownButton();
+            button.SetContent(new MGTextBlock(_window, choice.Label, null, null, false));
+            return button;
+        };
+        combo.SelectedItemTemplate = choice => new MGTextBlock(_window, choice.Label, null, null, false);
+        combo.SetItemsSource(items);
+        combo.SelectedItem = selected;
+        combo.SelectedItemChanged += (_, args) =>
+        {
+            if (args.NewValue.Emitter is { } target)
+            {
+                ApplyChange(() => source.SubEmitters[index] = source.SubEmitters[index] with { TargetEmitterId = GetOrAssignEmitterId(target) },
+                    "Sub-Emitter Target", refreshInspector: true);
+            }
+        };
+        return combo;
+    }
+
+    private static Guid GetOrAssignEmitterId(ParticleEmitterDefinition emitter)
+        => emitter.EmitterId == Guid.Empty ? emitter.EmitterId = Guid.NewGuid() : emitter.EmitterId;
 
     /// <summary>A curve editor in a group of its own, across the whole row: its toolbar is wider than a value column.</summary>
     private void AddCurveRow(InspectorNodeBuilder emitterGroup, string path, string name, string label, FloatCurve curve, Action<FloatCurve> set)
@@ -804,6 +990,12 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
     {
         InspectorEditorRegistry registry = EditorInspectorOptions.CreateEditorRegistry();
         registry.Register<Guid>(TextureEditorKey, CreateTextureEditor);
+        registry.Register<Guid>(ModelEditorKey, window =>
+        {
+            var editor = new EditorAssetValueEditor(window);
+            editor.Selector.Filter = info => string.Equals(info.AssetType, "staticmodel", StringComparison.OrdinalIgnoreCase);
+            return editor;
+        });
         return registry;
     }
 
@@ -844,6 +1036,23 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
             },
             "Remove Emitter",
             refreshInspector: true);
+    }
+
+    internal void MoveEmitter(int emitterIndex, int delta)
+    {
+        int nextIndex = emitterIndex + delta;
+        if (nextIndex < 0 || nextIndex >= _particleAsset.Emitters.Count)
+        {
+            return;
+        }
+
+        ApplyChange(() =>
+        {
+            var emitter = _particleAsset.Emitters[emitterIndex];
+            _particleAsset.Emitters.RemoveAt(emitterIndex);
+            _particleAsset.Emitters.Insert(nextIndex, emitter);
+            Selection.Move(EmitterPrefix, emitterIndex, nextIndex);
+        }, "Move Emitter", refreshInspector: true);
     }
 
     internal void AddBurst(int emitterIndex)
@@ -1234,10 +1443,10 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
 
         try
         {
-            var beforeSnapshot = new EffectEditSnapshot(SerializeParticleAsset(_particleAsset), Selection.Capture());
+            var beforeSnapshot = new EffectEditSnapshot(ParticleAssetEditing.Capture(_particleAsset), Selection.Capture());
             change();
 
-            string afterData = SerializeParticleAsset(_particleAsset);
+            string afterData = ParticleAssetEditing.Capture(_particleAsset);
             if (string.Equals(beforeSnapshot.Data, afterData, StringComparison.Ordinal))
             {
                 Selection.Restore(beforeSnapshot.Ids);
@@ -1285,6 +1494,7 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
         RefreshSourceText();
         RefreshStatusText();
         _particlePreview?.RefreshParticleAsset(_particleAsset);
+        RefreshDocumentProblems();
         if (refreshInspector)
         {
             RefreshInspector();
@@ -1311,6 +1521,7 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
         RefreshStatusText();
 
         _particlePreview?.RefreshParticleAsset(particleAsset);
+        RefreshDocumentProblems();
 
         if (refreshInspector)
         {
@@ -1321,17 +1532,31 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
 
     private bool TryCreateParticleAssetFromSnapshot(string snapshot, out ParticleEffectAsset particleAsset)
     {
-        particleAsset = new ParticleEffectAsset();
         try
         {
-            particleAsset.Load(JObject.Parse(snapshot));
+            particleAsset = ParticleAssetEditing.Restore(snapshot);
             return true;
         }
         catch (Exception exception)
         {
+            particleAsset = null;
             Logs.WriteException(exception);
             return false;
         }
+    }
+
+    private void RefreshDocumentProblems()
+    {
+        if (_problemsText != null)
+        {
+            _problemsText.Text = GetDocumentProblems();
+        }
+    }
+
+    private string GetDocumentProblems()
+    {
+        var problems = _particleAsset.Emitters.Count == 0 ? Array.Empty<string>() : _particleAsset.Validate();
+        return problems.Count == 0 ? "Preview not checked" : EscapeMarkup(string.Join("\n", problems));
     }
 
     private void ApplyLoadedAssetMetadata(ParticleEffectAsset particleAsset)

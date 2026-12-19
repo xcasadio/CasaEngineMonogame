@@ -9,6 +9,12 @@ public sealed class ParticleEmitterDefinition
 {
     public string Name { get; set; } = "Emitter";
 
+    /// <summary>Stable identifier for emitters participating in sub-emission; independent of name and list order.</summary>
+    public Guid EmitterId { get; set; }
+
+    /// <summary>Rules are dispatched in declaration order. Referenced targets cannot have rules of their own.</summary>
+    public List<ParticleSubEmitterRule> SubEmitters { get; } = new();
+
     public bool Enabled { get; set; } = true;
 
     public float Duration { get; set; } = 5.0f;
@@ -29,6 +35,9 @@ public sealed class ParticleEmitterDefinition
     public ParticleFlipModule Flip { get; set; } = new();
 
     public ParticleSimulationModule Simulation { get; set; } = new();
+
+    /// <summary>Optional point collision against a world Y plane. Null disables collision.</summary>
+    public ParticleGroundCollisionModule Collision { get; set; }
 
     public ParticleRendererModule Renderer { get; set; } = new();
 
@@ -94,6 +103,11 @@ public sealed class ParticleEmitterDefinition
             Simulation.Validate(errors, label);
         }
 
+        if (GetCollisionConfigurationError() is { } collisionError)
+        {
+            errors.Add($"{label} collision: {collisionError}");
+        }
+
         if (Renderer == null)
         {
             errors.Add($"{label} renderer module is missing.");
@@ -101,11 +115,111 @@ public sealed class ParticleEmitterDefinition
         else
         {
             Renderer.Validate(errors, label);
+            if (GetMeshConfigurationError() is { } meshError)
+            {
+                errors.Add($"{label}: {meshError}");
+            }
         }
+    }
+
+    internal string GetCollisionConfigurationError()
+    {
+        if (Collision is not { } collision)
+        {
+            return null;
+        }
+        if (Simulation?.SimulationSpace != ParticleSimulationSpace.World)
+        {
+            return "ground collision requires World simulation space.";
+        }
+        if (!float.IsFinite(collision.GroundHeight))
+        {
+            return "ground_height must be finite.";
+        }
+        if (!(collision.Restitution >= 0f && collision.Restitution <= 1f))
+        {
+            return "restitution must be in [0, 1].";
+        }
+        if (!(collision.TangentialRetention >= 0f && collision.TangentialRetention <= 1f))
+        {
+            return "tangential_retention must be in [0, 1].";
+        }
+        if (collision.ContactLimit < 0)
+        {
+            return "contact_limit must be zero or positive.";
+        }
+
+        var curve = Simulation.VelocityOverLifetime;
+        if (curve == null)
+        {
+            return "velocity_over_lifetime must be present for ground collision.";
+        }
+        for (int index = 0; index < curve.Count; index++)
+        {
+            if (curve.Keys[index].Value < 0f)
+            {
+                return "velocity_over_lifetime cannot have negative values with ground collision.";
+            }
+        }
+
+        return null;
+    }
+
+    internal string GetMeshConfigurationError()
+    {
+        if (Renderer.RenderMode != ParticleRenderMode.Mesh)
+        {
+            return Renderer.ModelAssetId == Guid.Empty ? null : "a model asset requires Mesh render mode.";
+        }
+
+        if (Renderer.ModelAssetId == Guid.Empty)
+        {
+            return "Mesh rendering requires a static model asset.";
+        }
+        if (Renderer.TextureAssetId != Guid.Empty || Flip is { IsDefault: false }
+            || Renderer.Flipbook is { IsDefault: false })
+        {
+            return "Mesh rendering does not support quad textures, flipbooks or mirroring; textures come from the model.";
+        }
+        if (Renderer.BlendMode is not (ParticleBlendMode.Alpha or ParticleBlendMode.Additive)
+            || !Renderer.DepthTest || Renderer.DepthWrite)
+        {
+            return "Mesh rendering requires Alpha or Additive blending and read-only depth.";
+        }
+
+        return null;
     }
 
     private static bool IsFinite(float value)
         => !float.IsNaN(value) && !float.IsInfinity(value);
+}
+
+public enum ParticleEventKind
+{
+    Birth,
+    Contact,
+    Death,
+}
+
+/// <summary>Emit <see cref="Count"/> particles at the event position in the dedicated target emitter.</summary>
+public readonly record struct ParticleSubEmitterRule(ParticleEventKind Event, Guid TargetEmitterId, int Count);
+
+internal readonly record struct ResolvedParticleSubEmitter(ParticleEventKind Event, int TargetIndex, int Count);
+
+/// <summary>Collision settings for the horizontal plane <c>Y = GroundHeight</c> in World simulation space.</summary>
+public sealed class ParticleGroundCollisionModule
+{
+    public float GroundHeight { get; set; }
+    public float Restitution { get; set; }
+    public float TangentialRetention { get; set; } = 1f;
+
+    /// <summary>The number of contacts that ends the particle, or zero for no limit.</summary>
+    public int ContactLimit { get; set; }
+
+    /// <summary>Optional signed velocity perturbations in world units per second, sampled in X, Y, Z order on nonterminal contacts.</summary>
+    public DiscreteFloatRange JitterX { get; set; }
+    public DiscreteFloatRange JitterY { get; set; }
+    public DiscreteFloatRange JitterZ { get; set; }
 }
 
 /// <summary>
@@ -237,6 +351,20 @@ public sealed class ParticleInitialModule
     /// </summary>
     public Vector3Range VelocityAdd { get; set; }
 
+    /// <summary>Optional local mesh yaw in degrees, sampled at birth independently of billboard rotation.</summary>
+    public DiscreteFloatRange MeshYawDegrees { get; set; }
+
+    /// <summary>When set, replaces the continuous velocity addition on the X axis, in world units per second.</summary>
+    public DiscreteFloatRange VelocityAddXGrid { get; set; }
+
+    /// <summary>When set, replaces the continuous velocity addition on the Y axis, in world units per second.</summary>
+    public DiscreteFloatRange VelocityAddYGrid { get; set; }
+
+    /// <summary>When set, replaces the continuous velocity addition on the Z axis, in world units per second.</summary>
+    public DiscreteFloatRange VelocityAddZGrid { get; set; }
+
+    internal bool HasVelocityAddGrid => VelocityAddXGrid != null || VelocityAddYGrid != null || VelocityAddZGrid != null;
+
     /// <summary>
     /// True draws the start size once, <c>t</c> in [0, 1[, and uses <c>lerp(min, max, t)</c> on both axes of <see cref="Size"/>, so
     /// a range whose two axes are proportional gives quads of one shape (a square range gives squares). False (default) draws
@@ -363,6 +491,9 @@ public sealed class ParticleRendererModule
 {
     public ParticleRenderMode RenderMode { get; set; } = ParticleRenderMode.Billboard;
 
+    /// <summary>The shared static model used by <see cref="ParticleRenderMode.Mesh"/>.</summary>
+    public Guid ModelAssetId { get; set; }
+
     public Guid TextureAssetId { get; set; } = Guid.Empty;
 
     public ParticleFlipbookModule Flipbook { get; set; } = new();
@@ -426,6 +557,26 @@ public sealed class ParticleFlipbookModule
     public float FramesPerSecond { get; set; }
 
     public FloatCurve FrameOverLifetime { get; set; } = FloatCurve.Constant(0.0f);
+
+    internal bool IsDefault
+    {
+        get
+        {
+            if (Columns != 1 || Rows != 1 || FrameCount != 1 || RandomStartFrame || FramesPerSecond != 0f)
+            {
+                return false;
+            }
+            var keys = FrameOverLifetime?.Keys;
+            for (int i = 0; keys != null && i < keys.Count; i++)
+            {
+                if (keys[i].Value != 0f)
+                {
+                    return false;
+                }
+            }
+            return true;
+        }
+    }
 
     public int EffectiveFrameCount
     {

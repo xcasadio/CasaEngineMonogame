@@ -1,4 +1,5 @@
 using CasaEngine.Framework.Particles.Authoring;
+using CasaEngine.Framework.Particles.Rendering;
 using Microsoft.Xna.Framework;
 
 namespace CasaEngine.Framework.Particles.Runtime;
@@ -10,7 +11,7 @@ internal interface IParticleEmitterInitializeModule
 
 internal interface IParticleEmitterUpdateModule
 {
-    bool Update(ref Particle particle, float elapsedSeconds);
+    bool Update(ref Particle particle, float elapsedSeconds, ref ParticleRandom random, out ParticleGroundContact contact);
 }
 
 internal sealed class FixedParticleEmitterRuntimeModules : IParticleEmitterInitializeModule, IParticleEmitterUpdateModule
@@ -24,6 +25,9 @@ internal sealed class FixedParticleEmitterRuntimeModules : IParticleEmitterIniti
     }
 
     public void Initialize(Matrix worldMatrix, ref ParticleRandom random, ref Particle particle)
+        => Initialize(worldMatrix, null, ref random, ref particle);
+
+    internal void Initialize(Matrix worldMatrix, Quaternion? worldEmissionRotation, ref ParticleRandom random, ref Particle particle)
     {
         ParticleShapeSampler.Sample(_definition.Shape, ref random, out Vector3 localPosition, out Vector3 direction);
 
@@ -45,7 +49,9 @@ internal sealed class FixedParticleEmitterRuntimeModules : IParticleEmitterIniti
         if (_definition.Simulation.SimulationSpace == ParticleSimulationSpace.World)
         {
             localPosition = Vector3.Transform(localPosition, worldMatrix);
-            direction = NormalizeOrFallback(Vector3.TransformNormal(direction, worldMatrix), direction);
+            direction = worldEmissionRotation is { } rotation
+                ? Vector3.Transform(direction, rotation)
+                : NormalizeOrFallback(Vector3.TransformNormal(direction, worldMatrix), direction);
         }
 
         particle.Age = 0.0f;
@@ -75,19 +81,35 @@ internal sealed class FixedParticleEmitterRuntimeModules : IParticleEmitterIniti
             particle.FlipY = flip.YProbability > 0.0f && random.NextFloat01() < flip.YProbability;
         }
 
-        // Drawn after everything else and only for a range that is not zero, so an emitter without it keeps the random sequence it
-        // always had, and one that has it keeps the other values of its particles.
-        Vector3Range velocityAdd = _definition.Initial.VelocityAdd;
-        if (!velocityAdd.IsZero)
+        // Keep the legacy draw order and skip the zero range unless a grid explicitly overrides an axis.
+        ParticleInitialModule initial = _definition.Initial;
+        Vector3Range velocityAdd = initial.VelocityAdd;
+        bool useVelocityGrid = initial.HasVelocityAddGrid;
+        if (!velocityAdd.IsZero || useVelocityGrid)
         {
-            Vector3 added = velocityAdd.Sample(ref random);
+            Vector3 added = useVelocityGrid
+                ? new Vector3(
+                    initial.VelocityAddXGrid?.Sample(ref random) ?? random.NextFloat(velocityAdd.Min.X, velocityAdd.Max.X),
+                    initial.VelocityAddYGrid?.Sample(ref random) ?? random.NextFloat(velocityAdd.Min.Y, velocityAdd.Max.Y),
+                    initial.VelocityAddZGrid?.Sample(ref random) ?? random.NextFloat(velocityAdd.Min.Z, velocityAdd.Max.Z))
+                : velocityAdd.Sample(ref random);
             if (_definition.Simulation.SimulationSpace == ParticleSimulationSpace.World)
             {
-                added = RotateWithoutScale(added, worldMatrix);
+                added = worldEmissionRotation is { } rotation
+                    ? Vector3.Transform(added, rotation)
+                    : RotateWithoutScale(added, worldMatrix);
             }
 
             particle.InitialVelocity += added;
             particle.Velocity = particle.InitialVelocity;
+        }
+
+        particle.MeshYawDegrees = initial.MeshYawDegrees?.Sample(ref random) ?? 0.0f;
+        if (_definition.Renderer.RenderMode == ParticleRenderMode.Mesh
+            && _definition.Simulation.SimulationSpace == ParticleSimulationSpace.World)
+        {
+            particle.WorldMeshOrientation = Quaternion.Concatenate(
+                ParticleMeshResources.Yaw(particle.MeshYawDegrees), worldEmissionRotation ?? ParticleMeshResources.EmitterOrientation(worldMatrix));
         }
     }
 
@@ -103,8 +125,9 @@ internal sealed class FixedParticleEmitterRuntimeModules : IParticleEmitterIniti
         return right * value.X + up * value.Y + backward * value.Z;
     }
 
-    public bool Update(ref Particle particle, float elapsedSeconds)
+    public bool Update(ref Particle particle, float elapsedSeconds, ref ParticleRandom random, out ParticleGroundContact contact)
     {
+        contact = default;
         particle.Age += elapsedSeconds;
         if (particle.Age >= particle.Lifetime)
         {
@@ -112,7 +135,10 @@ internal sealed class FixedParticleEmitterRuntimeModules : IParticleEmitterIniti
         }
 
         float normalizedLifetime = MathHelper.Clamp(particle.Age / particle.Lifetime, 0.0f, 1.0f);
-        Integrate(ref particle, elapsedSeconds, normalizedLifetime);
+        if (!Integrate(ref particle, elapsedSeconds, normalizedLifetime, ref random, out contact))
+        {
+            return false;
+        }
         particle.FlipbookFrame = ParticleEmitterRuntime.ResolveFlipbookFrame(_definition.Renderer.Flipbook, particle.FlipbookStartFrame, particle.Age, normalizedLifetime);
         return true;
     }
@@ -122,8 +148,9 @@ internal sealed class FixedParticleEmitterRuntimeModules : IParticleEmitterIniti
     /// life are whole numbers of steps (<c>round(life * stepsPerSecond)</c>, at least 1), so it lives for exactly
     /// <see cref="Particle.LifeSteps"/> steps; its flipbook frame is <c>floor(ageSteps * fps / stepsPerSecond)</c>.
     /// </summary>
-    public bool UpdateStep(ref Particle particle, int stepsPerSecond)
+    public bool UpdateStep(ref Particle particle, int stepsPerSecond, ref ParticleRandom random, out ParticleGroundContact contact)
     {
+        contact = default;
         if (particle.LifeSteps <= 0)
         {
             particle.LifeSteps = ParticleEmitterRuntime.StepsForLifetime(particle.Lifetime, stepsPerSecond);
@@ -137,12 +164,16 @@ internal sealed class FixedParticleEmitterRuntimeModules : IParticleEmitterIniti
 
         particle.Age = (float)(particle.AgeSteps / (double)stepsPerSecond);
         float normalizedLifetime = (float)particle.AgeSteps / particle.LifeSteps;
-        Integrate(ref particle, 1.0f / stepsPerSecond, normalizedLifetime);
+        if (!Integrate(ref particle, 1.0f / stepsPerSecond, normalizedLifetime, ref random, out contact))
+        {
+            return false;
+        }
         particle.FlipbookFrame = ParticleEmitterRuntime.ResolveFlipbookFrameStep(_definition.Renderer.Flipbook, particle.FlipbookStartFrame, particle.AgeSteps, stepsPerSecond, normalizedLifetime);
         return true;
     }
 
-    private void Integrate(ref Particle particle, float elapsedSeconds, float normalizedLifetime)
+    private bool Integrate(ref Particle particle, float elapsedSeconds, float normalizedLifetime,
+        ref ParticleRandom random, out ParticleGroundContact contact)
     {
         Vector3 acceleration = _definition.Simulation.Gravity * _definition.Simulation.GravityScale;
         particle.Velocity += acceleration * elapsedSeconds;
@@ -154,7 +185,15 @@ internal sealed class FixedParticleEmitterRuntimeModules : IParticleEmitterIniti
         }
 
         float velocityScale = _definition.Simulation.VelocityOverLifetime.Evaluate(normalizedLifetime);
-        particle.Position += particle.Velocity * velocityScale * elapsedSeconds;
+        contact = default;
+        if (_definition.Collision is not { } collision)
+        {
+            particle.Position += particle.Velocity * velocityScale * elapsedSeconds;
+        }
+        else if (!MoveAgainstGround(ref particle, collision, elapsedSeconds, velocityScale, acceleration.Y, ref random, out contact))
+        {
+            return false;
+        }
 
         // After the move, so a particle born with a velocity v moves by v on its first step and by v * exp(-k * dt) on the next.
         Vector3 damping = _definition.Simulation.Damping;
@@ -183,6 +222,68 @@ internal sealed class FixedParticleEmitterRuntimeModules : IParticleEmitterIniti
         particle.Size = particle.StartSize * _definition.Simulation.SizeOverLifetime.Evaluate(normalizedLifetime);
         particle.Color = MultiplyColors(particle.StartColor, _definition.Simulation.ColorOverLifetime.Evaluate(normalizedLifetime));
         particle.Alpha = (particle.Color.A / 255.0f) * _definition.Simulation.AlphaOverLifetime.Evaluate(normalizedLifetime);
+        return true;
+    }
+
+    private static bool MoveAgainstGround(ref Particle particle, ParticleGroundCollisionModule collision, float elapsedSeconds,
+        float velocityScale, float verticalAcceleration, ref ParticleRandom random, out ParticleGroundContact contact)
+    {
+        contact = default;
+        float height = collision.GroundHeight;
+        Vector3 start = particle.Position;
+        if (start.Y > height)
+        {
+            particle.Grounded = false;
+        }
+        start.Y = MathF.Max(start.Y, height);
+        Vector3 move = particle.Velocity * velocityScale * elapsedSeconds;
+        Vector3 end = start + move;
+        if (end.Y > height)
+        {
+            particle.Grounded = false;
+        }
+        else if (particle.Grounded)
+        {
+            // A new impact needs separation; resting gravity must not bounce or resample jitter.
+            end.Y = height;
+            particle.Velocity.Y = MathF.Max(0f, particle.Velocity.Y);
+        }
+        else if (move.Y < 0f)
+        {
+            float fraction = (start.Y - height) / -move.Y;
+            Vector3 point = start + move * fraction;
+            point.Y = height;
+            if (particle.GroundContactCount < int.MaxValue)
+            {
+                particle.GroundContactCount++;
+            }
+            contact = new ParticleGroundContact(point, particle.GroundContactCount);
+            if (collision.ContactLimit > 0 && contact.Ordinal == collision.ContactLimit)
+            {
+                particle.Position = point;
+                return false;
+            }
+
+            float remainingSeconds = elapsedSeconds * (1f - fraction);
+            float remainingGravity = verticalAcceleration * remainingSeconds;
+            Vector3 velocity = particle.Velocity;
+            float impactVelocityY = velocity.Y - remainingGravity;
+            velocity.X = velocity.X * collision.TangentialRetention + (collision.JitterX?.Sample(ref random) ?? 0f);
+            velocity.Y = MathF.Max(0f, -collision.Restitution * impactVelocityY + (collision.JitterY?.Sample(ref random) ?? 0f));
+            velocity.Z = velocity.Z * collision.TangentialRetention + (collision.JitterZ?.Sample(ref random) ?? 0f);
+            bool settles = velocity.Y <= MathF.Abs(verticalAcceleration) * elapsedSeconds;
+            velocity.Y = settles ? 0f : velocity.Y + remainingGravity;
+            particle.Velocity = velocity;
+            end = point + velocity * velocityScale * remainingSeconds;
+            particle.Grounded = settles || end.Y <= height;
+        }
+        else if (particle.Velocity.Y == 0f)
+        {
+            particle.Grounded = true;
+        }
+
+        particle.Position = end;
+        return true;
     }
 
     private static Color MultiplyColors(Color first, Color second)

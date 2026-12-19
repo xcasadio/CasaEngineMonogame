@@ -135,6 +135,69 @@ public class ParticleEffectAssetJsonSerializerTests
         Assert.False(ParticleEffectAssetJsonSerializer.CanMigrate(ParticleEffectAsset.CurrentVersion + 1));
     }
 
+    [Theory]
+    [InlineData("mesh_yaw_degrees")]
+    [InlineData("x")]
+    [InlineData("y")]
+    [InlineData("z")]
+    public void DiscreteOverridesRequireVersionThreeAndRemovalRestoresVersionTwo(string setting)
+    {
+        var asset = new ParticleEffectAsset { Version = 1 };
+        var emitter = new ParticleEmitterDefinition();
+        asset.Emitters.Add(new ParticleEmitterDefinition());
+        asset.Emitters.Add(emitter);
+        var grid = new DiscreteFloatRange(-0.75f, 0.25f, 7);
+        SetGrid(emitter.Initial, grid);
+
+        var node = new JObject();
+        ParticleEffectAssetJsonSerializer.Save(asset, node);
+        Assert.Equal(3, (int)node["version"]!);
+        Assert.Equal(3, (int)node["schema_version"]!);
+        JToken initial = node["emitters"]![1]!["initial"]!;
+        JToken written = setting == "mesh_yaw_degrees" ? initial[setting]! : initial["velocity_add_grid"]![setting]!;
+        Assert.True(JToken.DeepEquals(JObject.Parse("""{ "origin": -0.75, "step": 0.25, "count": 7 }"""), written));
+
+        var reloaded = new ParticleEffectAsset();
+        reloaded.Load(node);
+        var rewritten = new JObject();
+        ParticleEffectAssetJsonSerializer.Save(reloaded, rewritten);
+        Assert.True(JToken.DeepEquals(node, rewritten));
+
+        SetGrid(reloaded.Emitters[1].Initial, null);
+        ParticleEffectAssetJsonSerializer.Save(reloaded, rewritten);
+        Assert.Equal(2, (int)rewritten["version"]!);
+        Assert.Equal(2, (int)rewritten["schema_version"]!);
+        JToken cleared = rewritten["emitters"]![1]!["initial"]!;
+        Assert.Null(cleared["mesh_yaw_degrees"]);
+        Assert.Null(cleared["velocity_add_grid"]);
+
+        void SetGrid(ParticleInitialModule module, DiscreteFloatRange value)
+        {
+            switch (setting)
+            {
+                case "mesh_yaw_degrees": module.MeshYawDegrees = value; break;
+                case "x": module.VelocityAddXGrid = value; break;
+                case "y": module.VelocityAddYGrid = value; break;
+                default: module.VelocityAddZGrid = value; break;
+            }
+        }
+    }
+
+    [Theory]
+    [InlineData(3, """{ "mesh_yaw_degrees": { "origin": 0, "step": 1, "count": 1.5 } }""", "mesh_yaw_degrees.count")]
+    [InlineData(3, """{ "mesh_yaw_degrees": { "step": 1, "count": 2 } }""", "mesh_yaw_degrees.origin")]
+    [InlineData(3, """{ "mesh_yaw_degrees": { "origin": 0, "step": "1", "count": 2 } }""", "mesh_yaw_degrees.step")]
+    [InlineData(3, """{ "velocity_add_grid": { "y": { "origin": 1, "step": 0, "count": 1 } } }""", "velocity_add_grid.y")]
+    [InlineData(3, """{ "velocity_add_grid": { "x": { "origin": 1, "step": 1, "count": 2147483648 } } }""", "velocity_add_grid.x.count")]
+    [InlineData(3, """{ "velocity_add_grid": {} }""", "velocity_add_grid")]
+    [InlineData(2, """{ "mesh_yaw_degrees": { "origin": 0, "step": 1, "count": 2 } }""", "mesh_yaw_degrees")]
+    public void InvalidGridReportsTheEmitterAndField(int version, string initial, string path)
+    {
+        var node = new JObject { ["version"] = version, ["emitters"] = new JArray(new JObject { ["initial"] = JObject.Parse(initial) }) };
+        var error = Assert.Throws<JsonSerializationException>(() => ParticleEffectAssetJsonSerializer.Load(new ParticleEffectAsset(), node));
+        Assert.Contains($"emitters[0].initial.{path}", error.Message);
+    }
+
     private static ParticleEffectAsset CreateAsset(Guid textureAssetId)
     {
         var asset = new ParticleEffectAsset
