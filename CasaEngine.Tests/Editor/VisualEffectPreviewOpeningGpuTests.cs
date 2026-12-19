@@ -8,6 +8,7 @@ using CasaEngine.Framework.Application.Components;
 using CasaEngine.Framework.Application.Components.Physics;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Effects;
+using CasaEngine.Framework.Particles.Runtime;
 using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.Rendering.Models;
 using CasaEngine.Framework.Scene.Entities.Components;
@@ -68,6 +69,132 @@ public sealed class VisualEffectPreviewOpeningGpuTests
             Assert.Equal(origin, viewport.GetFocusBounds());
             Assert.Contains("Play continues", viewport.OpeningNote);
             Assert.Equal(original, File.ReadAllText(path));
+        });
+    }
+
+    [GpuFact]
+    public void SeekingTheCataloguedEffectReproducesSequentialPlaybackAndNeverPublishesASupersededTarget()
+    {
+        WithSample((viewport, sample, standInId) =>
+        {
+            string path = Path.Combine(sample, "Effects", "HandSparkPreview.vfx");
+            string original = File.ReadAllText(path);
+            var effect = new VisualEffectAsset();
+            effect.Load(JObject.Parse(original));
+            viewport.SetStandIn(standInId);
+            Assert.True(viewport.Start(effect));
+            Assert.Equal(VisualEffectPreviewState.Ready, viewport.Assessment.State);
+
+            viewport.Update(0.201f);
+            Assert.Equal(3, viewport.Playback.StepIndex);
+            var early = ReadFrame();
+            for (int i = 0; i < 5; i++)
+            {
+                viewport.Update(0.201f);
+            }
+
+            Assert.Equal(18, viewport.Playback.StepIndex);
+            var late = ReadFrame();
+            Assert.NotEqual(early.MeshScale, late.MeshScale);
+
+            viewport.RequestSeek(0.21);
+            viewport.Update(10f);
+            Assert.Equal(0.2, viewport.PublishedSeconds);
+            AssertFrame(early);
+
+            viewport.RequestSeek(2);
+            viewport.Update(1f);
+            Assert.InRange(viewport.Playback.StepIndex, 4, 17);
+            Assert.Equal(0.2, viewport.PublishedSeconds);
+            viewport.RequestSeek(0.21);
+            viewport.Update(1f);
+            Assert.Equal(0.2, viewport.PublishedSeconds);
+            AssertFrame(early);
+
+            viewport.RequestSeek(2);
+            viewport.Update(1f);
+            viewport.RequestSeek(0.21);
+            viewport.RequestSeek(1.21);
+            FinishSeek();
+            Assert.Equal(1.2, viewport.PublishedSeconds);
+            AssertFrame(late);
+
+            viewport.RequestSeek(2);
+            viewport.Update(0f);
+            int reachedStep = viewport.Playback.StepIndex;
+            viewport.CancelSeek();
+            viewport.Update(5f);
+            Assert.Null(viewport.SeekTargetSeconds);
+            Assert.Equal(reachedStep / 15d, viewport.PublishedSeconds);
+            Assert.Equal(reachedStep, viewport.Playback.StepIndex);
+
+            viewport.RequestSeek(1.21);
+            viewport.Update(0f);
+            viewport.InvalidateAssessment();
+            viewport.Update(1f);
+            Assert.NotNull(viewport.SeekTargetSeconds);
+            Assert.Equal(reachedStep / 15d, viewport.PublishedSeconds);
+            var editedScale = new EffectTrack(EffectTrackKind.Number, EffectTrackInterpolation.Linear);
+            editedScale.AddNumberKey(0, 0.1f);
+            effect.Elements[0].Tracks.Clear();
+            effect.Elements[0].Tracks.Add(new VisualEffectPropertyTrack(VisualEffectProperty.Scale, editedScale));
+            viewport.RestartAt(effect, viewport.SeekTargetSeconds!.Value);
+            FinishSeek();
+            Assert.Equal(1.2, viewport.PublishedSeconds);
+            Assert.True(viewport.Playback.IsPaused);
+            Assert.Equal(new Vector3(0.1f), ReadFrame().MeshScale);
+
+            viewport.RequestSeek(2);
+            FinishSeek();
+            Assert.True(viewport.Playback.HasEnded);
+            Assert.Equal(30, viewport.Playback.StepIndex);
+            Assert.Equal(2, viewport.PublishedSeconds);
+            Assert.Equal(original, File.ReadAllText(path));
+
+            viewport.RequestSeek(1.9);
+            viewport.Update(0f);
+            Assert.NotNull(viewport.SeekTargetSeconds);
+            var world = viewport.GetOrCreatePreviewWorld();
+            viewport.Dispose();
+            Assert.Null(viewport.SeekTargetSeconds);
+            Assert.Empty(world.Entities);
+
+            void FinishSeek()
+            {
+                for (int i = 0; i < 8 && viewport.SeekTargetSeconds.HasValue; i++)
+                {
+                    viewport.Update(1f);
+                }
+
+                Assert.Null(viewport.SeekTargetSeconds);
+            }
+
+            (Vector3 MeshPosition, Vector3 MeshScale, float Opacity, Particle[] Particles) ReadFrame()
+            {
+                var world = viewport.GetOrCreatePreviewWorld();
+                var mesh = Assert.Single(world.Entities.Select(entity => entity.RootComponent).OfType<StaticModelComponent>());
+                var particles = Assert.Single(world.Entities.Select(entity => entity.RootComponent).OfType<ParticleSystemComponent>());
+                var snapshot = new List<Particle>();
+                foreach (var emitter in particles.RuntimeInstance!.Emitters)
+                {
+                    foreach (int index in emitter.AliveParticleIndices)
+                    {
+                        snapshot.Add(emitter.GetParticle(index));
+                    }
+                }
+
+                Assert.NotEmpty(snapshot);
+                return (mesh.Position, mesh.LocalScale, mesh.EffectDraw.Opacity, snapshot.ToArray());
+            }
+
+            void AssertFrame((Vector3 MeshPosition, Vector3 MeshScale, float Opacity, Particle[] Particles) expected)
+            {
+                var reached = ReadFrame();
+                Assert.Equal(expected.MeshPosition, reached.MeshPosition);
+                Assert.Equal(expected.MeshScale, reached.MeshScale);
+                Assert.Equal(expected.Opacity, reached.Opacity);
+                Assert.Equal(expected.Particles, reached.Particles);
+            }
         });
     }
 

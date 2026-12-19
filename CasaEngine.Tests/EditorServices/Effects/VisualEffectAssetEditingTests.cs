@@ -13,6 +13,25 @@ public sealed class VisualEffectAssetEditingTests
         => new() { Name = "impact", DurationSeconds = duration };
 
     [Fact]
+    public void AddKeyAt_InsertsTheRawSampleBeforeClampingAndKeepsNeighboringKeys()
+    {
+        var effect = NewEffect();
+        var mesh = VisualEffectAssetEditing.AddElement(effect, VisualEffectElementType.Mesh);
+        var track = new EffectTrack(EffectTrackKind.Number, EffectTrackInterpolation.Linear) { Max = 1f, ScaleByParameter = "strength" };
+        track.AddNumberKey(0, 0);
+        track.AddNumberKey(1, 4);
+        mesh.Tracks.Add(new VisualEffectPropertyTrack(VisualEffectProperty.Opacity, track));
+
+        Assert.True(VisualEffectAssetEditing.TryAddKeyAt(effect, mesh, VisualEffectProperty.Opacity, 0.5, out int index, out _));
+        var edited = mesh.FindTrack(VisualEffectProperty.Opacity)!;
+        Assert.Equal(0.5, edited.Keys[index].Time);
+        Assert.Equal(2f, edited.Keys[index].Value.X);
+        Assert.Equal(track.Keys[0], edited.Keys[0]);
+        Assert.Equal(track.Keys[1], edited.Keys[2]);
+        Assert.Equal(track.Evaluate(0.5, 0.25f), edited.Evaluate(0.5, 0.25f));
+    }
+
+    [Fact]
     public void AddElement_AddsAnElementOfEachType_WithItsDefaults()
     {
         VisualEffectAsset effect = NewEffect();

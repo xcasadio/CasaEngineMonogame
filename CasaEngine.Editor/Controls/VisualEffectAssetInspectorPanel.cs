@@ -41,8 +41,7 @@ internal enum VisualEffectAnchorSource
 /// Document for a <c>.vfx</c> visual effect asset (ADR-0324): the effect played in the standard viewport (ADR-0307) with
 /// play, pause, one step and restart, and in the Inspector its parameters, its elements, their anchors, tracks and keys, the
 /// problems the validator finds, and the settings of the preview. Every edit is an entry of the editor history (ADR-0315) made
-/// from a snapshot of the effect, so undo and redo put the whole effect back; the preview restarts after an edit, at the step it
-/// was paused on.
+/// from a snapshot of the effect, so undo and redo put the whole effect back; after an edit the preview replays to its current time.
 /// </summary>
 /// <remarks>
 /// The edits themselves are <see cref="VisualEffectAssetEditing"/> (no UI); this panel draws the rows, runs each edit as one
@@ -79,6 +78,9 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
     private readonly DocumentInspectorHistory _history;
 
     private MGElement? _viewportContent;
+    private MGElement? _workspaceContent;
+    private SystemOverviewCanvas? _systemOverview;
+    private MGElement? _previewWorldContent;
     private MGElement? _inspectorRoot;
     private MGTextBlock? _headerText;
     private MGTextBlock? _sourceText;
@@ -86,7 +88,8 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
     private MGTextBlock? _playbackText;
     private MGTextBlock? _previewProblemsText;
     private MGTextBlock? _inspectorPreviewProblemsText;
-    private MGButton? _playPauseButton;
+    private MGTextBlock? _playPauseLabel;
+    private MGButton? _stepButton;
     private MGInspector? _inspector;
     private VisualEffectPreviewViewport? _viewport;
     private WorldViewportPanel? _viewportPanel;
@@ -97,11 +100,14 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
     private bool _isDirty;
     private bool _disposed;
     private bool _inspectorRebuildPending;
+    private bool _historyStatusRefreshPending;
     private double _previewRestartDelay;
+    private double? _previewRefreshTime;
     private int _stepsPerSecond = VisualEffectPreviewPlayback.DefaultStepsPerSecond;
     private bool _loop = true;
     private Guid _previewEntityAssetId = Guid.Empty;
     private string _shownPlaybackText = string.Empty;
+    private string _previewClockText = FormatPreviewClock(VisualEffectPreviewPlayback.DefaultStepsPerSecond);
 
     /// <param name="windowInputSource">The window input of the editor, needed by the standard viewport; null shows no viewport.</param>
     public VisualEffectAssetInspectorPanel(MGWindow window, GraphicsDevice? graphicsDevice, HostedEditorGameAdapter? editorRuntime, IWindowInputSource? windowInputSource = null)
@@ -112,8 +118,25 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
         _graphicsDevice = graphicsDevice;
         _editorRuntime = editorRuntime;
         _windowInputSource = windowInputSource;
-        _history = new DocumentInspectorHistory(EditorHistoryContextKind.VisualEffect, OnDocumentChanged, CaptureSnapshot, RestoreSnapshot);
+        _history = new DocumentInspectorHistory(EditorHistoryContextKind.VisualEffect, OnDocumentChanged);
+        Selection = new EffectDocumentSelection(RevealSelection);
     }
+
+    private void RevealSelection()
+    {
+        FlushPendingRefresh();
+        Selection.Reveal(_inspector, scrollToGroup: true);
+    }
+
+    internal EffectDocumentSelection Selection { get; }
+    internal event Action? TimelineDataChanged;
+    internal event Action? PreviewTransportChanged;
+
+    internal bool HasPreview => _viewport != null;
+    internal bool IsPreviewPaused => _viewport?.Playback.IsPaused ?? true;
+    internal bool IsPreviewSeeking => _viewport?.SeekTargetSeconds.HasValue == true || _previewRefreshTime.HasValue;
+    internal double PreviewSeconds => _viewport?.PublishedSeconds ?? 0;
+    internal string PreviewTransportText => IsPreviewSeeking ? _playbackText?.Text ?? string.Empty : _previewClockText;
 
     public VisualEffectAsset? Asset => _asset;
 
@@ -186,6 +209,82 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
 
     // ---- Content -------------------------------------------------------------------------------------------
 
+    internal MGElement CreateWorkspaceContent()
+    {
+        if (_workspaceContent != null)
+        {
+            return _workspaceContent;
+        }
+
+        _systemOverview = new SystemOverviewCanvas(_window, Selection, ReleaseInputIfOutside);
+        _workspaceContent = _systemOverview.CreateWorkspace(CreateContent());
+
+        TimelineDataChanged += RefreshSystemOverview;
+        EditorAssetCatalogService.AssetAdded += OnOverviewReferenceChanged;
+        EditorAssetCatalogService.AssetRemoved += OnOverviewReferenceChanged;
+        EditorAssetCatalogService.AssetRenamed += OnOverviewReferenceRenamed;
+        EditorAssetCatalogService.AssetCleared += OnOverviewCatalogCleared;
+        RefreshSystemOverview();
+        return _workspaceContent;
+    }
+
+    internal SystemOverviewCanvas? SystemOverview => _systemOverview;
+
+    private void RefreshSystemOverview()
+    {
+        if (_asset == null || _systemOverview == null)
+        {
+            return;
+        }
+
+        var nodes = new SystemOverviewCanvas.Node[_asset.Elements.Count];
+        for (int i = 0; i < nodes.Length; i++)
+        {
+            var element = _asset.Elements[i];
+            var entry = Selection.Entries[i];
+            string path = ElementPrefix + i;
+            SystemOverviewCanvas.Row Row(string group, string label) => new(Selection.GetId(path + "/" + group), label);
+            var tracks = Row(TracksGroup, "Tracks");
+            SystemOverviewCanvas.Row[] rows = element switch
+            {
+                VisualEffectMeshElement => [Row(AnchorGroup, "Anchor"), Row(ResourcesGroup, "Resources"), tracks],
+                VisualEffectParticlesElement particles =>
+                    [Row(AnchorGroup, "Anchor"), Row(ResourcesGroup, DescribeParticleReference(particles.ParticleAssetId)), tracks],
+                VisualEffectBoundMeshesElement => [Row(BindingGroup, "Binding"), tracks],
+                _ => [tracks],
+            };
+            string type = DescribeType(element.Type);
+            string label = string.IsNullOrWhiteSpace(element.Name) ? type : $"{element.Name} ({type})";
+            nodes[i] = new SystemOverviewCanvas.Node(entry.Id, label, rows);
+        }
+
+        _systemOverview.SetComposition(Selection.GetId("effect"),
+            string.IsNullOrWhiteSpace(_asset.Name) ? "Visual effect" : _asset.Name, nodes);
+    }
+
+    private static string DescribeParticleReference(Guid id)
+    {
+        if (id == Guid.Empty)
+        {
+            return "Particle: none";
+        }
+
+        return AssetCatalog.Get(id) is { } info ? Path.GetFileName(info.FileName) : $"Missing .particle ({id})";
+    }
+
+    private void OnOverviewReferenceChanged(object? sender, AssetInfo asset)
+    {
+        if (string.Equals(asset.AssetType, ParticleAssetType, StringComparison.OrdinalIgnoreCase))
+        {
+            RefreshSystemOverview();
+        }
+    }
+
+    private void OnOverviewReferenceRenamed(object? sender, CasaEngine.Core.Design.EventArgs<AssetInfo, string> e)
+        => OnOverviewReferenceChanged(sender, e.Value);
+
+    private void OnOverviewCatalogCleared(object? sender, EventArgs e) => RefreshSystemOverview();
+
     /// <summary>The tab: the playback toolbar above the standard viewport on the preview world. Built on first call.</summary>
     public MGElement CreateContent()
     {
@@ -202,24 +301,26 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
 
         if (_editorRuntime != null && _graphicsDevice != null && _windowInputSource != null)
         {
-            var toolbar = new MGStackPanel(_window, Orientation.Horizontal)
+            var toolbar = new MGWrapPanel(_window, Orientation.Horizontal)
             {
                 Spacing = 4,
                 Margin = new Thickness(4, 4, 4, 4),
             };
-            _playPauseButton = CreateButton("Pause", TogglePlayback);
-            toolbar.TryAddChild(_playPauseButton);
-            toolbar.TryAddChild(CreateButton("Step", StepPreview));
-            toolbar.TryAddChild(CreateButton("Restart", () => RestartPreview(false)));
+            var playPause = CreateButton("Play", TogglePlayback, preferredWidth: 60);
+            _playPauseLabel = playPause.Content as MGTextBlock;
+            toolbar.TryAddChild(playPause);
+            _stepButton = CreateButton("Step", StepPreview, preferredWidth: 52);
+            toolbar.TryAddChild(_stepButton);
+            toolbar.TryAddChild(CreateButton("Restart", () => RestartPreview(false), preferredWidth: 64));
             toolbar.TryAddChild(CreateButton("Frame effect", FramePreview));
             _playbackText = new MGTextBlock(_window, string.Empty)
             {
-                VerticalAlignment = VerticalAlignment.Center,
-                Margin = new Thickness(8, 0, 0, 0),
+                Margin = new Thickness(8, 0, 8, 4),
                 Opacity = 0.8f,
+                WrapText = true,
             };
-            toolbar.TryAddChild(_playbackText);
             root.TryAddChild(toolbar, Dock.Top);
+            root.TryAddChild(_playbackText, Dock.Top);
             _previewProblemsText = new MGTextBlock(_window, string.Empty)
             {
                 Margin = new Thickness(8, 0, 8, 4),
@@ -235,7 +336,8 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
                 EnablePreviewSelection = false,
                 EnablePreviewGizmo = false,
             };
-            root.TryAddChild(_viewportPanel.CreateContent(), Dock.Top);
+            _previewWorldContent = _viewportPanel.CreateContent();
+            root.TryAddChild(_previewWorldContent, Dock.Top);
             _viewportPanel.SetWorldOverride(_viewport.GetOrCreatePreviewWorld());
             _viewportPanel.SetEnvironmentOverride(_viewport.EnvironmentOverride);
             _viewport.SetStandIn(_previewEntityAssetId);
@@ -306,6 +408,7 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
             Margin = new Thickness(6, 0, 6, 6),
         };
         DocumentInspectorSettings.RememberLabelColumnWidth(_inspector, InspectorSettingsKey);
+        Selection.ObserveInspectorRows(_inspector);
 
         var root = new MGDockPanel(_window)
         {
@@ -379,7 +482,7 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
             _previewRestartDelay -= gameTime.ElapsedGameTime.TotalSeconds;
             if (_previewRestartDelay <= 0)
             {
-                RestartPreview(true);
+                RestartPreview(keepTime: true);
             }
         }
 
@@ -396,6 +499,12 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
     /// <summary>Refreshes any pending changes to the Inspector's rows. For tests.</summary>
     internal void FlushPendingRefresh()
     {
+        if (_historyStatusRefreshPending)
+        {
+            _historyStatusRefreshPending = false;
+            SetStatus(IsModified ? "Effect changed (not saved)" : "Effect is as saved");
+        }
+
         if (_inspectorRebuildPending)
         {
             _inspectorRebuildPending = false;
@@ -414,14 +523,20 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
 
         // Text typed but not committed yet belongs to the document it was typed for, not to the one being loaded.
         _inspector?.CommitPendingEdit();
+        _history.Clear();
         _asset = asset;
+        Selection.Reset();
+        BuildSelectionProjection();
+        Selection.Publish();
         _loadedRelativePath = Path.GetRelativePath(EngineEnvironment.ProjectPath, fullPath);
         SetDirty(false);
         _history.MarkSaved();
         _viewport?.InvalidateAssessment();
         _inspectorRebuildPending = false;
+        _historyStatusRefreshPending = false;
         RefreshInspectorRows();
         OpenPreview();
+        TimelineDataChanged?.Invoke();
     }
 
     public bool ReloadFromDisk()
@@ -438,8 +553,6 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
             return false;
         }
 
-        // The file replaces the document: what the history holds no longer applies to it.
-        _history.Clear();
         LoadAsset(asset!, fullPath);
         SetStatus($"Reloaded {_loadedRelativePath}");
         return true;
@@ -480,6 +593,16 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
         }
 
         _disposed = true;
+        if (_systemOverview != null)
+        {
+            TimelineDataChanged -= RefreshSystemOverview;
+            EditorAssetCatalogService.AssetAdded -= OnOverviewReferenceChanged;
+            EditorAssetCatalogService.AssetRemoved -= OnOverviewReferenceChanged;
+            EditorAssetCatalogService.AssetRenamed -= OnOverviewReferenceRenamed;
+            EditorAssetCatalogService.AssetCleared -= OnOverviewCatalogCleared;
+        }
+
+        Selection.Reset();
 
         // The viewport goes first: it stops showing the preview world before the world is released.
         _viewportPanel?.Dispose();
@@ -498,7 +621,8 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
             return DocumentChangeOutcome.Unchanged;
         }
 
-        DocumentChangeOutcome outcome = _history.Apply(label, change, rebuildInspector);
+        DocumentChangeOutcome outcome = _history.ApplySnapshot(
+            label, change, CaptureSnapshot, RestoreSnapshot, EffectEditSnapshot.Comparer, rebuildInspector);
         if (outcome == DocumentChangeOutcome.Untracked)
         {
             SetDirty(true);
@@ -506,6 +630,7 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
 
         if (outcome != DocumentChangeOutcome.Unchanged)
         {
+            _historyStatusRefreshPending = false;
             SetStatus($"{label} (not saved)");
         }
 
@@ -537,10 +662,28 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
         }, rebuildInspector: true);
 
     internal bool RemoveElement(int index)
-        => TryEdit("Remove element", () => VisualEffectAssetEditing.TryRemoveElement(_asset!, index) ? null : "There is no such element.", rebuildInspector: true);
+        => TryEdit("Remove element", () =>
+        {
+            if (!VisualEffectAssetEditing.TryRemoveElement(_asset!, index))
+            {
+                return "There is no such element.";
+            }
+
+            Selection.Remove(ElementPrefix, _asset!.Elements.Count + 1, index);
+            return null;
+        }, rebuildInspector: true);
 
     internal bool MoveElement(int index, int delta)
-        => TryEdit("Move element", () => VisualEffectAssetEditing.TryMoveElement(_asset!, index, delta) ? null : "The element cannot move there.", rebuildInspector: true);
+        => TryEdit("Move element", () =>
+        {
+            if (!VisualEffectAssetEditing.TryMoveElement(_asset!, index, delta))
+            {
+                return "The element cannot move there.";
+            }
+
+            Selection.Move(ElementPrefix, index, index + delta);
+            return null;
+        }, rebuildInspector: true);
 
     internal bool AddParameter()
         => TryEdit("Add parameter", () =>
@@ -564,25 +707,97 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
     internal bool RemoveTrack(int elementIndex, VisualEffectProperty property)
         => TryEdit(
             $"Remove {VisualEffectProperties.GetName(property)} track",
-            () => WithElement(elementIndex, element => VisualEffectAssetEditing.TryRemoveTrack(element, property) ? null : "The element has no such track."),
+            () => WithElement(elementIndex, element =>
+            {
+                if (!VisualEffectAssetEditing.TryRemoveTrack(element, property))
+                {
+                    return "The element has no such track.";
+                }
+
+                Selection.RemoveBranch(TrackPath(elementIndex, property));
+                return null;
+            }),
             rebuildInspector: true);
 
     internal bool AddKey(int elementIndex, VisualEffectProperty property)
         => TryEdit(
             $"Add {VisualEffectProperties.GetName(property)} key",
-            () => WithElement(elementIndex, element => VisualEffectAssetEditing.TryAddKey(_asset!, element, property, out _, out string error) ? null : error),
+            () => WithElement(elementIndex, element =>
+            {
+                if (!VisualEffectAssetEditing.TryAddKey(_asset!, element, property, out double time, out string error))
+                {
+                    return error;
+                }
+
+                var track = element.FindTrack(property)!;
+                int index = 0;
+                while (track.Keys[index].Time != time)
+                {
+                    index++;
+                }
+
+                Selection.Insert(TrackPath(elementIndex, property) + "/key", track.KeyCount - 1, index);
+                return null;
+            }),
+            rebuildInspector: true);
+
+    internal bool AddTimelineKey(int elementIndex, VisualEffectProperty property, double time)
+    {
+        int keyIndex = -1;
+        bool added = TryEdit(
+            $"Add {VisualEffectProperties.GetName(property)} key",
+            () => WithElement(elementIndex, element =>
+            {
+                if (!VisualEffectAssetEditing.TryAddKeyAt(_asset!, element, property, time, out keyIndex, out string error))
+                {
+                    return error;
+                }
+
+                Selection.Insert(TrackPath(elementIndex, property) + "/key", element.FindTrack(property)!.KeyCount - 1, keyIndex);
+                return null;
+            }),
+            rebuildInspector: true);
+        if (added)
+        {
+            Selection.Select(GetTimelineKeyId(elementIndex, property, keyIndex));
+        }
+
+        return added;
+    }
+
+    internal bool ResizeTimelineLifetime(int elementIndex, double start, double? end)
+        => TryEdit("Element lifetime",
+            () => WithElement(elementIndex, element => VisualEffectAssetEditing.TrySetLifetime(_asset!, element, start, end, out string error) ? null : error),
             rebuildInspector: true);
 
     internal bool RemoveKey(int elementIndex, VisualEffectProperty property, int keyIndex)
         => TryEdit(
             $"Remove {VisualEffectProperties.GetName(property)} key",
-            () => WithElement(elementIndex, element => VisualEffectAssetEditing.TryRemoveKey(element, property, keyIndex, out string error) ? null : error),
+            () => WithElement(elementIndex, element =>
+            {
+                if (!VisualEffectAssetEditing.TryRemoveKey(element, property, keyIndex, out string error))
+                {
+                    return error;
+                }
+
+                Selection.Remove(TrackPath(elementIndex, property) + "/key", element.FindTrack(property)!.KeyCount + 1, keyIndex);
+                return null;
+            }),
             rebuildInspector: true);
 
     internal bool SetKeyTime(int elementIndex, VisualEffectProperty property, int keyIndex, double time)
         => TryEdit(
             $"{VisualEffectProperties.GetName(property)} key time",
-            () => WithElement(elementIndex, element => VisualEffectAssetEditing.TrySetKeyTime(element, property, keyIndex, time, out _, out string error) ? null : error),
+            () => WithElement(elementIndex, element =>
+            {
+                if (!VisualEffectAssetEditing.TrySetKeyTimeInEffect(_asset!, element, property, keyIndex, time, out int newIndex, out string error))
+                {
+                    return error;
+                }
+
+                Selection.Move(TrackPath(elementIndex, property) + "/key", keyIndex, newIndex);
+                return null;
+            }),
             rebuildInspector: true);
 
     internal bool SetKeyValue(int elementIndex, VisualEffectProperty property, int keyIndex, Vector4 value)
@@ -600,20 +815,78 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
         return change(_asset.Elements[index]);
     }
 
-    private string CaptureSnapshot() => _asset == null ? string.Empty : VisualEffectAssetEditing.Capture(_asset);
+    private const string ElementPrefix = "elements/element";
+    private const string AnchorGroup = "anchor";
+    private const string ResourcesGroup = "resources";
+    private const string BindingGroup = "binding";
+    private const string TracksGroup = "tracks";
 
-    private void RestoreSnapshot(string snapshot)
+    private static string TrackPath(int elementIndex, VisualEffectProperty property)
+        => $"{ElementPrefix}{elementIndex}/{TracksGroup}/track_{VisualEffectProperties.GetName(property)}";
+
+    internal Guid GetTimelineTrackId(int elementIndex, VisualEffectProperty property)
+        => Selection.GetId(TrackPath(elementIndex, property));
+
+    internal Guid GetTimelineKeyId(int elementIndex, VisualEffectProperty property, int keyIndex)
+        => Selection.GetId(TrackPath(elementIndex, property) + "/key" + keyIndex);
+
+    private void BuildSelectionProjection()
+    {
+        Selection.BeginProjection();
+        Selection.Add("effect");
+        for (int index = 0; index < _asset!.Elements.Count; index++)
+        {
+            var element = _asset.Elements[index];
+            string path = ElementPrefix + index;
+            Selection.AddEntry(path, ElementTitle(element, index));
+            if (element is VisualEffectMeshElement or VisualEffectParticlesElement)
+            {
+                Selection.Add(path + "/" + AnchorGroup);
+                Selection.Add(path + "/" + ResourcesGroup);
+            }
+            else if (element is VisualEffectBoundMeshesElement)
+            {
+                Selection.Add(path + "/" + BindingGroup);
+            }
+
+            Selection.Add(path + "/" + TracksGroup);
+            foreach (var track in element.Tracks)
+            {
+                string trackPath = TrackPath(index, track.Property);
+                Selection.Add(trackPath);
+                for (int key = 0; key < track.Track.KeyCount; key++)
+                {
+                    Selection.Add(trackPath + "/key" + key);
+                }
+            }
+        }
+
+        Selection.EndProjection();
+    }
+
+    private EffectEditSnapshot CaptureSnapshot()
+    {
+        BuildSelectionProjection();
+        return new EffectEditSnapshot(VisualEffectAssetEditing.Capture(_asset!), Selection.Capture());
+    }
+
+    private void RestoreSnapshot(EffectEditSnapshot snapshot)
     {
         if (_asset != null)
         {
-            _asset = VisualEffectAssetEditing.Restore(snapshot, _asset);
+            _asset = VisualEffectAssetEditing.Restore(snapshot.Data, _asset);
+            Selection.Restore(snapshot.Ids);
+            BuildSelectionProjection();
+            _historyStatusRefreshPending = true;
         }
     }
 
     private void OnDocumentChanged(bool rebuildInspector)
     {
+        Selection.Publish();
         if (_viewport != null)
         {
+            _previewRefreshTime ??= _viewport.SeekTargetSeconds;
             _viewport.InvalidateAssessment();
             _previewRestartDelay = 0.2;
             UpdatePreviewProblemsText();
@@ -622,8 +895,9 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
         if (rebuildInspector)
         {
             _inspectorRebuildPending = true;
-            SetStatus(IsModified ? "Effect changed (not saved)" : "Effect is as saved");
         }
+
+        TimelineDataChanged?.Invoke();
     }
 
     // ---- Preview -------------------------------------------------------------------------------------------
@@ -636,6 +910,7 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
         }
 
         _previewRestartDelay = 0;
+        _previewRefreshTime = null;
         _viewport.Open(_asset);
         FramePreview();
         UpdatePreviewProblemsText();
@@ -650,22 +925,65 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
         }
     }
 
-    private void RestartPreview(bool keepPausedStep)
+    private void RestartPreview(bool keepTime)
     {
         if (_viewport == null || _asset == null)
         {
             return;
         }
 
-        VisualEffectPreviewPlayback playback = _viewport.Playback;
-        int startStep = keepPausedStep && playback.IsPaused ? playback.StepIndex : 0;
+        double seconds = _previewRefreshTime ?? _viewport.PublishedSeconds;
         _previewRestartDelay = 0;
-        _viewport.Start(_asset, startStep);
+        _previewRefreshTime = null;
+        if (keepTime)
+        {
+            _viewport.RestartAt(_asset, seconds);
+        }
+        else
+        {
+            _viewport.Start(_asset);
+        }
+
         UpdatePreviewProblemsText();
         UpdatePlaybackText();
     }
 
-    private void TogglePlayback()
+    internal void SeekPreview(float seconds)
+    {
+        if (_viewport == null || _asset == null || !float.IsFinite(seconds))
+        {
+            return;
+        }
+
+        double target = seconds == (float)_asset.DurationSeconds ? _asset.DurationSeconds : seconds;
+        if (_previewRestartDelay > 0)
+        {
+            _viewport.Playback.Pause();
+            _previewRefreshTime = target;
+        }
+        else
+        {
+            _viewport.RequestSeek(target);
+        }
+
+        UpdatePreviewProblemsText();
+        UpdatePlaybackText();
+    }
+
+    internal void CancelPreviewSeek()
+    {
+        if (_viewport == null)
+        {
+            return;
+        }
+
+        _viewport.Playback.Pause();
+        _viewport.CancelSeek();
+        _previewRefreshTime = null;
+        UpdatePlaybackText();
+    }
+
+    internal void TogglePlayback()
     {
         if (_viewport == null)
         {
@@ -676,7 +994,7 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
         if (playback.IsPaused)
         {
             playback.Resume();
-            if (!playback.HasEffect)
+            if (!playback.HasEffect && !IsPreviewSeeking)
             {
                 RestartPreview(false);
             }
@@ -691,9 +1009,9 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
         UpdatePlaybackText();
     }
 
-    private void StepPreview()
+    internal void StepPreview()
     {
-        if (_viewport == null)
+        if (_viewport == null || IsPreviewSeeking)
         {
             return;
         }
@@ -728,6 +1046,7 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
     private void SetPreviewCadence(int stepsPerSecond)
     {
         _stepsPerSecond = stepsPerSecond;
+        _previewClockText = FormatPreviewClock(stepsPerSecond);
         if (_viewport != null)
         {
             _viewport.Playback.StepsPerSecond = stepsPerSecond;
@@ -744,9 +1063,13 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
         }
     }
 
+    private static string FormatPreviewClock(int stepsPerSecond) => stepsPerSecond > 0
+        ? string.Create(CultureInfo.InvariantCulture, $"{stepsPerSecond} steps/s")
+        : "World time (60 Hz seek; approximate)";
+
     private void UpdatePlaybackText()
     {
-        if (_viewport == null || (_playbackText == null && _playPauseButton == null))
+        if (_viewport == null)
         {
             return;
         }
@@ -757,17 +1080,33 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
         {
             text = "Cannot play: " + playback.Failure;
         }
+        else if (_viewport.Assessment.State == VisualEffectPreviewState.Blocked)
+        {
+            text = "Cannot play: see Problems.";
+        }
+        else if (_previewRefreshTime.HasValue)
+        {
+            text = "Waiting to replay edited preview.";
+        }
+        else if (_viewport.SeekTargetSeconds is { } target)
+        {
+            text = playback.TotalSteps > 0
+                ? string.Create(CultureInfo.InvariantCulture,
+                    $"Seeking {target:0.000} s: reached step {playback.StepIndex} at {playback.ElapsedSeconds:0.000} s ({playback.StepsPerSecond} steps/s)")
+                : string.Create(CultureInfo.InvariantCulture,
+                    $"Seeking {target:0.000} s: reached {playback.ElapsedSeconds:0.000} s (60 Hz replay; approximate)");
+        }
         else if (playback.TotalSteps > 0)
         {
             text = string.Create(
                 CultureInfo.InvariantCulture,
-                $"Step {Math.Min(playback.StepIndex, playback.TotalSteps)} / {playback.TotalSteps}   {playback.ElapsedSeconds:0.000} s{(playback.IsPaused ? "   paused" : string.Empty)}{(playback.HasEnded ? "   ended" : string.Empty)}");
+                $"Step {Math.Min(playback.StepIndex, playback.TotalSteps)} / {playback.TotalSteps}   {playback.ElapsedSeconds:0.000} s   ({playback.StepsPerSecond} steps/s){(playback.IsPaused ? "   paused" : string.Empty)}{(playback.HasEnded ? "   ended" : string.Empty)}");
         }
         else
         {
             text = string.Create(
                 CultureInfo.InvariantCulture,
-                $"{playback.ElapsedSeconds:0.000} s{(playback.IsPaused ? "   paused" : string.Empty)}{(playback.HasEnded ? "   ended" : string.Empty)}");
+                $"{playback.ElapsedSeconds:0.000} s   (world time; 60 Hz seek is approximate){(playback.IsPaused ? "   paused" : string.Empty)}{(playback.HasEnded ? "   ended" : string.Empty)}");
         }
 
         if (!string.Equals(text, _shownPlaybackText, StringComparison.Ordinal))
@@ -777,16 +1116,24 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
             {
                 _playbackText.Text = FTTokenizer.EscapeMarkdown(text);
             }
-
-            if (_playPauseButton != null)
-            {
-                _playPauseButton.SetContent(new MGTextBlock(_window, playback.IsPaused ? "Play" : "Pause")
-                {
-                    HorizontalAlignment = HorizontalAlignment.Center,
-                    VerticalAlignment = VerticalAlignment.Center,
-                });
-            }
         }
+
+        if (_playPauseLabel != null)
+        {
+            _playPauseLabel.Text = playback.IsPaused ? "Play" : "Pause";
+        }
+
+        if (_stepButton != null)
+        {
+            _stepButton.IsEnabled = !IsPreviewSeeking;
+        }
+
+        if (_previewWorldContent != null)
+        {
+            _previewWorldContent.Visibility = playback.ReplayTargetSeconds.HasValue ? Visibility.Hidden : Visibility.Visible;
+        }
+
+        PreviewTransportChanged?.Invoke();
     }
 
     // ---- Inspector rows ------------------------------------------------------------------------------------
@@ -817,6 +1164,7 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
 
         DocumentInspectorSettings.Attach(_inspector, InspectorSettingsKey);
         _inspector.Tree = builder.Build();
+        Selection.Reveal(_inspector);
     }
 
     private void BuildEffectCategory(InspectorBuilder builder)
@@ -891,10 +1239,7 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
     private void BuildElement(InspectorNodeBuilder elements, int index)
     {
         VisualEffectElement element = _asset!.Elements[index];
-        string title = string.IsNullOrWhiteSpace(element.Name)
-            ? $"{index + 1}  {DescribeType(element.Type)}"
-            : $"{index + 1}  {DescribeType(element.Type)}  {element.Name}";
-        var group = elements.Group($"element{index}", title);
+        var group = elements.Group($"element{index}", ElementTitle(element, index));
 
         group.Property(
             "name",
@@ -928,15 +1273,15 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
         switch (element)
         {
             case VisualEffectMeshElement:
-                BuildMeshRows(group, index);
                 BuildAnchorRows(group, index);
+                BuildMeshRows(group.Group(ResourcesGroup, "Resources"), index);
                 break;
             case VisualEffectParticlesElement:
-                BuildParticlesRows(group, index);
                 BuildAnchorRows(group, index);
+                BuildParticlesRows(group.Group(ResourcesGroup, "Resources"), index);
                 break;
             case VisualEffectBoundMeshesElement:
-                BuildBoundMeshesRows(group, index);
+                BuildBoundMeshesRows(group.Group(BindingGroup, "Binding"), index);
                 break;
         }
 
@@ -948,6 +1293,10 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
         buttons.TryAddChild(CreateButton("Remove element", () => RemoveElement(index), preferredWidth: null));
         group.CustomRow("actions", buttons, spansRow: true);
     }
+
+    private static string ElementTitle(VisualEffectElement element, int index) => string.IsNullOrWhiteSpace(element.Name)
+        ? $"{index + 1}  {DescribeType(element.Type)}"
+        : $"{index + 1}  {DescribeType(element.Type)}  {element.Name}";
 
     private void BuildMeshRows(InspectorNodeBuilder group, int index)
     {
@@ -1016,7 +1365,7 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
 
     private void BuildAnchorRows(InspectorNodeBuilder group, int index)
     {
-        var anchor = group.Group("anchor", "Anchor");
+        var anchor = group.Group(AnchorGroup, "Anchor");
         anchor.Property(
             "source",
             new InspectorProperty<VisualEffectAnchorSource>(
@@ -1106,7 +1455,7 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
     private void BuildTrackRows(InspectorNodeBuilder group, int index)
     {
         VisualEffectElement element = _asset!.Elements[index];
-        var tracks = group.Group("tracks", "Tracks");
+        var tracks = group.Group(TracksGroup, "Tracks");
         if (element.Tracks.Count == 0)
         {
             tracks.Header("none", "No property is animated.");

@@ -30,7 +30,7 @@ public sealed class VisualEffectPreviewPlayback : IDisposable
     /// <summary>The role the preview binds <see cref="Target"/> to for the action anchor of the effect.</summary>
     public const string TargetRole = "preview_target";
 
-    // A long frame never runs more than this many steps: the preview drops the time instead of catching up.
+    // Both live playback and replay spend at most this many steps per update.
     private const int MaxStepsPerUpdate = 8;
     private const float SmoothStepSeconds = 1f / 60f;
 
@@ -42,6 +42,7 @@ public sealed class VisualEffectPreviewPlayback : IDisposable
     private int _stepIndex;
     private double _elapsedSeconds;
     private float _accumulator;
+    private double? _replayTargetSeconds;
     private bool _paused;
     private bool _disposed;
 
@@ -70,7 +71,7 @@ public sealed class VisualEffectPreviewPlayback : IDisposable
     public bool HasEnded { get; private set; }
 
     /// <summary>True while the preview runs on its own with <see cref="Update"/>; false when paused.</summary>
-    public bool IsRunning => HasEffect && !_paused;
+    public bool IsRunning => HasEffect && !_paused && !_replayTargetSeconds.HasValue;
 
     public bool IsPaused => _paused;
 
@@ -88,6 +89,37 @@ public sealed class VisualEffectPreviewPlayback : IDisposable
 
     /// <summary>The identifier of the playing effect on its director, or 0.</summary>
     public int EffectId => _effectId;
+
+    internal double? ReplayTargetSeconds => _replayTargetSeconds;
+
+    internal double GetReplayTarget(double seconds)
+    {
+        double duration = _asset?.DurationSeconds ?? 0;
+        double target = Math.Clamp(seconds, 0, duration);
+        if (_directorRate <= 0)
+        {
+            return target;
+        }
+
+        int step = target == duration
+            ? TotalSteps
+            : (int)Math.Round(target * _directorRate, MidpointRounding.AwayFromZero);
+        return step / (double)_directorRate;
+    }
+
+    // The viewport starts from a fresh stand-in before replaying or retargets an in-flight replay forwards.
+    internal void ReplayTo(double targetSeconds)
+    {
+        if (targetSeconds < ElapsedSeconds)
+        {
+            throw new ArgumentOutOfRangeException(nameof(targetSeconds));
+        }
+
+        _accumulator = 0f;
+        _replayTargetSeconds = HasEffect && targetSeconds > ElapsedSeconds ? targetSeconds : null;
+    }
+
+    internal void CancelReplay() => _replayTargetSeconds = null;
 
     /// <summary>
     /// Plays <paramref name="asset"/> from its start, or from step <paramref name="startStep"/> (the steps before it are run at once,
@@ -133,6 +165,7 @@ public sealed class VisualEffectPreviewPlayback : IDisposable
             return false;
         }
 
+        _world.Update(0f);
         if (_directorRate > 0)
         {
             for (int step = 0; step < startStep && HasEffect; step++)
@@ -141,7 +174,6 @@ public sealed class VisualEffectPreviewPlayback : IDisposable
             }
         }
 
-        _world.Update(0f);
         return true;
     }
 
@@ -169,12 +201,46 @@ public sealed class VisualEffectPreviewPlayback : IDisposable
 
     /// <summary>
     /// Runs the preview by <paramref name="seconds"/> of real time: the world is updated, and a stepped clock shows as many whole
-    /// steps as the time holds (at most a few: a long frame does not catch up). Does nothing while paused or without an effect.
-    /// A looping effect that ended starts again.
+    /// steps as the time holds (at most a few: a long frame does not catch up). Does nothing while paused or without an effect,
+    /// except that replay advances towards its destination in bounded batches. A looping effect that ended starts again.
     /// </summary>
     public void Update(float seconds)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
+
+        if (_replayTargetSeconds is { } targetSeconds)
+        {
+            for (int step = 0; step < MaxStepsPerUpdate && HasEffect && ElapsedSeconds < targetSeconds; step++)
+            {
+                if (_directorRate > 0)
+                {
+                    AdvanceStep();
+                }
+                else
+                {
+                    double remaining = targetSeconds - _elapsedSeconds;
+                    AdvanceWorldTime((float)Math.Min(remaining, SmoothStepSeconds));
+                    if (remaining <= SmoothStepSeconds)
+                    {
+                        _elapsedSeconds = targetSeconds;
+                    }
+                }
+            }
+
+            NoteEnd();
+            if (HasEnded && _directorRate == 0)
+            {
+                // World-clock effects end after the world's removal pass.
+                _world.Update(0f);
+            }
+
+            if (!HasEffect || ElapsedSeconds >= targetSeconds)
+            {
+                CancelReplay();
+            }
+
+            return;
+        }
 
         if (_paused || _asset == null)
         {
@@ -207,13 +273,10 @@ public sealed class VisualEffectPreviewPlayback : IDisposable
             {
                 _accumulator = 0f;
             }
-
-            _world.Update(seconds);
         }
         else
         {
-            _elapsedSeconds += seconds;
-            _world.Update(seconds);
+            AdvanceWorldTime(seconds);
         }
 
         NoteEnd();
@@ -224,7 +287,7 @@ public sealed class VisualEffectPreviewPlayback : IDisposable
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
-        if (_asset == null || !HasEffect)
+        if (_asset == null || !HasEffect || _replayTargetSeconds.HasValue)
         {
             return;
         }
@@ -232,12 +295,10 @@ public sealed class VisualEffectPreviewPlayback : IDisposable
         if (_directorRate > 0)
         {
             AdvanceStep();
-            _world.Update(0f);
         }
         else
         {
-            _elapsedSeconds += SmoothStepSeconds;
-            _world.Update(SmoothStepSeconds);
+            AdvanceWorldTime(SmoothStepSeconds);
         }
 
         NoteEnd();
@@ -259,6 +320,14 @@ public sealed class VisualEffectPreviewPlayback : IDisposable
     {
         _director!.Step();
         _stepIndex++;
+        // The stand-in's pose must depend on the step, not on how host frames group steps.
+        _world.Update(1f / _directorRate);
+    }
+
+    private void AdvanceWorldTime(float seconds)
+    {
+        _elapsedSeconds += seconds;
+        _world.Update(seconds);
     }
 
     // An effect that ended by itself: a loop starts it again at the next update, so that its last picture is seen.
@@ -272,6 +341,7 @@ public sealed class VisualEffectPreviewPlayback : IDisposable
 
     private void StopEffect()
     {
+        CancelReplay();
         if (_director != null && _effectId > 0)
         {
             _director.StopEffect(_effectId);

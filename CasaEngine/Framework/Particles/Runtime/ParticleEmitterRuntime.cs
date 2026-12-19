@@ -609,9 +609,9 @@ public sealed class ParticleEmitterRuntime
             }
 
             double burstStep = Math.Round(burst.Time * (double)stepsPerSecond, MidpointRounding.AwayFromZero);
-            if (cycleLength > 0 && burstStep >= cycleLength && burst.Time < Definition.Duration)
+            if (cycleLength > 0 && (burst.Time == Definition.Duration || burstStep >= cycleLength))
             {
-                // A burst before the end of the cycle that rounds to the first step of the next one leaves at the last step of this one.
+                // A burst at the cycle boundary still belongs to the cycle that ends there.
                 burstStep = cycleLength - 1;
             }
 

@@ -1,6 +1,6 @@
 # Plan agent IA — Éditeur d'effets visuels
 
-Plan approuvé par l'auteur le **2026-12-16** avec les recommandations O1 à O4. L'auteur a lancé **S1 uniquement** le même jour. S2 et S3 attendent la recette de S1 et un lancement explicite. Décision d'architecture : [ADR-0337](../decisions/0337-visual-effect-editor-workspace.md), `Proposed`.
+Plan approuvé par l'auteur le **2026-12-16** avec les recommandations O1 à O4. L'auteur a lancé **S1** le même jour, puis **S2** et **S3** le **2026-12-18**. S3 est lancé avant la recette de S2, qui reste à faire. Décision d'architecture : [ADR-0337](../decisions/0337-visual-effect-editor-workspace.md), `Proposed`.
 
 ## Objectif
 
@@ -195,9 +195,11 @@ Contraintes du mandat : réutiliser le contrôle Timeline et l'historique de l'�
 
 ## Phase 2 — S2 : Hierarchy et Timeline éditable
 
+**Lancement et base (2026-12-18) :** « oui lance la tranche 2 ». La branche `chantier/vfx-editor` a avancé en avance rapide sur le `main` local du moteur `8e2f0124a`, qui contient S1 et les plans ADR-0340, 0341 et 0342.
+
 **Livrable autonome :** inspecter, placer les clés et piloter l'aperçu depuis les panneaux existants de l'éditeur, sans attendre le graphe.
 
-### ⏳ T2.1 — Entrées de hiérarchie et sélection par document
+### ✅ T2.1 — Entrées de hiérarchie et sélection par document
 
 - Rôles : Advanced Executor Copilot `gpt-6.2-sol` (High) ; vérificateur Claude Opus 5.5 (Medium).
 - Objectif : afficher les éléments `.vfx` et les émetteurs `.particle`, et ouvrir le bon groupe de l'Inspector en sélectionnant une ligne.
@@ -206,9 +208,10 @@ Contraintes du mandat : réutiliser le contrôle Timeline et l'historique de l'�
   1. Enregistrer les deux contenus contextuels et relier le panneau à la session active, en réutilisant les mécanismes de cycle de vie des documents. Porter des identités d'édition non sérialisées pour les entrées, groupes et clés : deux noms identiques ou un changement d'ordre ne doivent pas retargeter une sélection. Réconcilier la sélection lors des snapshots d'undo/redo ; choisir explicitement parent ou absence de sélection si l'objet disparaît. Nettoyer les abonnements à la fermeture.
   2. Faire de cette sélection l'unique point de dialogue pour les vues à venir ; ouvrir ou révéler le groupe dans l'Inspector sans boucle d'événements. Un reload remplace la projection et efface les identités qui ne sont plus valides. Une sélection ne salit pas le document et n'entre jamais dans l'historique.
 - Validation : tests de projection/sélection et d'Inspector avec doublons, insertion/suppression, undo/redo et deux onglets ; smoke sur les deux assets de S1.
+- Résultat : les deux solutions Debug compilent ; 55/55 tests ciblés passent. L'éditeur ouvert sur les fixtures S1 montre les secondes lignes sélectionnées (« Independent sparks » et « Cool trailing sparks ») et leurs groupes en haut de l'Inspector, sans écriture sur les assets. Les deux démos runtime se lancent et se ferment. Vérification indépendante T2.1 en attente ; recette auteur S2 distincte, prévue en T2.4.
 - Commit : `feat(editor): add hierarchy selection for effects and emitters`
 
-### ⏳ T2.2 — Pistes et édition des clés `.vfx`
+### ✅ T2.2 — Pistes et édition des clés `.vfx`
 
 - Rôles : Advanced Executor Copilot `gpt-6.2-sol` (High) ; vérificateur Claude Opus 5.5 (Medium).
 - Objectif : éditer durées et clés `.vfx` dans le même contrôle Timeline que les cutscenes.
@@ -217,9 +220,10 @@ Contraintes du mandat : réutiliser le contrôle Timeline et l'historique de l'�
   1. Afficher les fenêtres de vie et les pistes de propriétés en secondes avec clés ponctuelles, en respectant les champs et limites de l'asset (début inclus, fin exclue). Sélectionner la clé ou la piste dans la timeline conduit à l'élément/groupe correspondant dans l'Inspector et la hiérarchie.
   2. Déplacer, ajouter ou supprimer une clé et éditer sa valeur typée via les opérations de document ; refuser les gestes invalides avec raison, sans retoucher implicitement les autres clés. Un drag validé produit une seule transaction ; annuler un drag n'en produit aucune. Jusqu'à T2.3, conserver la barre de transport du viewport, sans curseur de seek actif sur la timeline.
 - Validation : tests d'édition des clés et des bords, undo/redo exact, annulation de drag et sélection croisée ; smoke sur l'effet de T1.0.
+- Résultat : les deux solutions Debug compilent ; 301/301 tests ciblés passent. Dans `HandSparkPreview`, la clé `scale` est déplacée de 0,35 à 1 s puis restaurée par Undo ; un lâcher après 2 s est refusé avec le motif. Ajout, suppression et redimensionnement de la fenêtre de vie observés dans l'éditeur et capturés, sans écriture sur la fixture. La sélection révèle la valeur typée dans l'Inspector ; le transport reste dans le viewport. Les deux démos runtime se lancent et se ferment. Vérification indépendante T2.2 en attente ; recette auteur S2 distincte, prévue en T2.4.
 - Commit : `feat(editor): edit visual effect keys in the shared timeline`
 
-### ⏳ T2.3 — Transport et seek `.vfx`
+### ✅ T2.3 — Transport et seek `.vfx`
 
 - Rôles : Advanced Executor Copilot `gpt-6.2-sol` (High) ; vérificateur Claude Opus 5.5 (Medium).
 - Objectif : piloter le même aperçu depuis le transport et la tête de lecture, sans bloquer l'interface ni modifier l'asset.
@@ -228,9 +232,10 @@ Contraintes du mandat : réutiliser le contrôle Timeline et l'historique de l'�
   1. Relier Play/Pause/Step et le clic/glisser du curseur au viewport ; pas de deuxième horloge. En mode à pas, remonter de l'état initial au pas demandé avec la graine d'origine et indiquer le pas réellement atteint. En mode temps du monde, appliquer le contrat de relecture d'O3a ; préserver les réglages existants et ne pas annoncer un état exact qu'on ne peut pas reproduire.
   2. Borner le nombre de pas rejoués par update, signaler la progression et, si une demande remplace la précédente, ne publier que le résultat encore courant. La position du curseur et le transport ne sont pas annulables ; une édition relance sous le même contrat de relecture à l'instant courant.
 - Validation : seek avant/arrière et annulation pendant une demande longue, fin exacte, fermeture en cours de seek et nettoyage sans document dirty. À la même graine et au même pas, lecture séquentielle et seek donnent mêmes positions/propriétés et nombres de particules de la fixture ; traiter le temps du monde avec le critère O3a.
+- Résultat : les deux solutions Debug compilent ; 401/401 tests ciblés passent. Le test GPU sur `HandSparkPreview` avec le vrai stand-in compare les positions, l'échelle, l'opacité et l'état des particules, puis exerce le remplacement d'une demande, l'annulation, la reprise après édition et le nettoyage à la fermeture. Dans l'éditeur, Play/Pause/Step, clic arrière et glissement avant pilotent la même vue. Sur une copie de la fixture étendue à 120 s pour la recette, le rejeu long est annulé avant la destination et l'onglet est fermé pendant un autre rejeu ; le mode temps du monde affiche explicitement l'approximation à 60 Hz. Pas d'écriture sur la fixture pendant ces gestes. Les deux démos runtime se lancent et se ferment. Vérification indépendante T2.3 en attente ; recette auteur S2 distincte, prévue en T2.4.
 - Commit : `feat(editor): seek visual effects through bounded preview replay`
 
-### ⏳ T2.4 — Pistes et transport `.particle`, recette S2
+### ✅ T2.4 — Pistes et transport `.particle`, recette S2
 
 - Rôles : Executor Copilot `gpt-6.1-terra` (Medium) ; vérificateur Claude Opus 5.5 (Medium).
 - Objectif : éditer les temps d'émission et bursts dans Timeline, et préserver le sens des clés de vie.
@@ -240,7 +245,17 @@ Contraintes du mandat : réutiliser le contrôle Timeline et l'historique de l'�
   2. Donner au transport le contrôle de l'instance isolée avec la graine de l'asset et l'avance pilotée existante ; ne jamais avancer de nouveau cette même instance par le monde. Le seek en arrière reconstruit depuis le début ; une demande de seek longue est bornée par update, annulable et signale sa progression. Le compteur, l'état de lecture et le curseur restent cohérents. La vitesse d'aperçu affecte la lecture, pas l'instant visé par un seek.
   3. Recette auteur S2 : sélectionner des entrées homonymes dans des onglets différents, déplacer une clé d'effet et un burst, changer leur valeur, annuler/rétablir, puis Play → Pause → Step → seek arrière et avant. Observer la même image de référence au même pas, sans double émission. Ouvrir la courbe de vie depuis l'émetteur et vérifier que son unité est distincte.
 - Validation : `ParticleStepPlaybackTests`, `ParticleAssetInspectorPanelTests`, `ParticleEffectAssetJsonSerializerTests` et nouveaux tests couvrant bursts à zéro et au bord autorisé, cycle bouclé, pas/seek avec graine stable, durées et horloges distinctes, sélection partagée, undo/redo et isolation des onglets. Test de contrôle : passer de la timeline d'effet au panneau Cutscene/Animation2D sans altérer leur transport ou leur historique.
+- Blocage levé (2026-12-18, O5b, `1b4b41568`) : sur la base `a471c20fd`, graine 42 et 121 avances à 60 Hz, le burst à 1 s d'un cycle de 1 s partait avec `Update` aux indices 60 et 120, mais jamais avec `Step`. Avec un burst à 0 et un délai de 1/60 s, `Update` émettait aux indices 0, 1 et 61, `Step` seulement à 1 et 61. Le correctif distingue le dernier pas du cycle du premier pas suivant et conserve le cas avec délai ; 34/34 tests ciblés. Voir [Particle system features](../engine/particle-system-features.md#step-playback-adr-0324).
+- Résultat : dans l'éditeur, le déplacement d'un burst et son annulation/rétablissement sont visibles, les sélections des deux onglets restent distinctes et la courbe de vie garde les bornes 0 et 1. L'aperçu reproduit au pixel près l'image du pas 16 après un aller-retour ; le burst de fin émet 2 particules au pas 29 et celui du début de cycle 1 au pas 30. Le seek long est annulable. `Approach.cutscene` et l'animation 2D conservent leur transport ; aucun des deux fichiers de contrôle n'a changé. Les deux démos runtime se lancent et se ferment. Le déroulé S2 et les captures sont dans le rapport de recette hors dépôt ; vérification indépendante T2.4 et recette de l'auteur en attente.
+- Builds et tests : les deux solutions Debug compilent ; 3 139/3 139 tests ciblés passent. La suite complète a passé 13 096/13 096 avant le dernier ajustement du bouton Play. Après cet ajustement, 13 095/13 096 : seul le test audio `OpenAlCallbackDeviceLossTests` échoue, puis passe seul (1/1).
 - Commit : `feat(editor): edit particle emission in the shared timeline`
+- Recette auteur : acceptée le 2026-12-19, avec la demande de fusion dans `main`.
+
+### Suites des vérifications
+
+- V21 à V23 : un test vérifie l'identité de la clé décalée lors d'une insertion dans la timeline, un autre les mises à jour du stand-in à chaque pas en lecture et pendant le rejeu. Les mutations correspondantes font échouer ces tests.
+- Les comportements annexes du chargement `.particle`, du renommage, du seek et de la vue masquée sont décrits dans la documentation technique. La lecture au pas avance aussi le monde d'aperçu à chaque pas ; ce choix reste à confirmer par l'auteur à la recette S2.
+- Suite mineure à examiner : après Undo/Redo, le statut `.vfx` attend le prochain rafraîchissement de l'Inspector. Aucun changement de comportement dans cette suite.
 
 ---
 
@@ -248,7 +263,7 @@ Contraintes du mandat : réutiliser le contrôle Timeline et l'historique de l'�
 
 **Livrable autonome :** le graphe sert à lire la composition d'un coup d'œil et à naviguer vers un groupe éditable dans l'Inspector ; la visualisation reste disponible séparément.
 
-### ⏳ T3.1 — Graphe `.vfx` et piles de l'effet
+### ✅ T3.1 — Graphe `.vfx` et piles de l'effet
 
 - Rôles : Advanced Executor Copilot `gpt-6.2-sol` (High) ; vérificateur Claude Opus 5.5 (Medium).
 - Objectif : offrir une vue MGUI avec panoramique, zoom et cadrage, racine effet, nœuds par élément et piles compactes.
@@ -257,9 +272,10 @@ Contraintes du mandat : réutiliser le contrôle Timeline et l'historique de l'�
   1. Projeter les éléments existants et leurs groupes (ancre, ressources, pistes, selon le type), avec un libellé de référence `.particle` sur l'élément qui la porte. L'asset référencé reste un autre document, pas une copie de ses émetteurs dans le graphe `.vfx`. Le contrôle réutilise la sélection S2 : un clic sur le nœud montre ses détails ; un clic sur une rangée cible le groupe correspondant. Le retour de l'Inspector, de la hiérarchie ou de la timeline souligne le bon nœud/rangée.
   2. Appliquer O4 pour le layout ; recalculer la projection sur changement de données, pas au dessin. Laisser Preview utilisable à côté du graphe et laisser les glissements de caméra/graphique hors de l'historique d'asset, sans interaction involontaire avec le viewport.
 - Validation : projection et hit-test avec nœuds de types différents, doublons, sélection fine et changement d'onglet ; smoke à deux tailles de fenêtre, avec pan/zoom, cadrage, focus clavier et clipping. Vérifier que les vues S1 et S2 restent utilisables.
+- Exécution du 2026-12-18 : les deux solutions Debug compilent et les 3 517 tests ciblés passent. Le smoke à 1 584 × 931 et 1 164 × 831 px confirme le cadrage par bouton ou par `F`, le clipping du graphe sans déplacement de la caméra Preview, la sélection partagée, le transport et la reprise du cadrage au retour dans l'onglet. Les documents `.particle` et cutscene ainsi que les deux démos runtime s'ouvrent ; les six fixtures contrôlées restent inchangées. Vérification indépendante et recette auteur S3 à faire.
 - Commit : `feat(editor): add a system overview for visual effects`
 
-### ⏳ T3.2 — Graphe `.particle` et recette complète
+### ✅ T3.2 — Graphe `.particle` et recette complète
 
 - Rôles : Executor Copilot `gpt-6.1-terra` (Medium) ; vérificateur Claude Opus 5.5 (Medium).
 - Objectif : réutiliser la vue pour les particules et clore le parcours d'édition des deux types.
@@ -268,17 +284,20 @@ Contraintes du mandat : réutiliser le contrôle Timeline et l'historique de l'�
   1. Projeter les émetteurs et les groupes existants (émission, forme, initialisation, simulation, rendu ou courbes selon l'Inspector). Les piles ne changent ni l'ordre de simulation ni les données. Ne pas créer de panneau parallèle d'édition : les changements de valeur passent par l'Inspector et les mêmes transactions que S2.
   2. Recette auteur S3 : ouvrir le sample des deux formats ; comparer composition, liste et timeline ; sélectionner un émetteur/élément puis un groupe dans le graphe, modifier une valeur dans l'Inspector et voir l'aperçu ; annuler et vérifier le retour visuel, la sélection et la tête de lecture. Enchaîner la recette du monde neutre. Vérifier qu'un cycle ouvrir/pan/zoom/lire/scrubber/fermer ne modifie aucun fichier d'asset.
 - Validation : tests de projection des deux familles et des quatre chemins de sélection, commandes globales, démos runtime et recette. Vérifier le diff au regard des schémas et des dépendances ; l'ADR reste `Proposed` tant que son acceptation explicite manque.
+- Exécution du 2026-12-18 : le graphe partage la sélection et les transactions de l'Inspector avec la hiérarchie et la timeline. Le smoke vérifie les deux formats : l'annulation rend le même aperçu au même pas, les 21 empreintes de la copie restent identiques après fermeture et le monde neutre reste le repli de la cutscene non liée. Les deux démos runtime s'exécutent. Recette prête sur une copie du sample ; vérification indépendante T3.2 et recette auteur S3 en attente.
 - Commit : `feat(editor): show particle emitter stacks in the system overview`
+- Recette auteur : acceptée le 2026-12-19, avec la demande de fusion dans `main`.
 
 ---
 
 ## Points ouverts
 
-O5 ne s'ouvre que sur preuve pendant l'exécution.
+Les points O5 ne s'ouvrent que sur preuve pendant l'exécution.
 
 | Réf | Question | Recommandation | Tâches |
 |---|---|---|---|
 | O5 | **Tranché le 2026-12-16.** L'auteur autorise l'oubli des échecs de texture pour récupérer après réparation sans relancer l'éditeur. | Invalidation des seuls échecs au démarrage d'un aperçu (T1.0a) ; pas de nouvelle ADR ni d'autorisation générale de changer le runtime. | T1.0a, T1.1 |
+| O5b | **Décidé : corriger le pas, 2026-12-18.** Un burst à `Duration` d'un émetteur bouclé part exactement une fois, au dernier pas de son cycle. | Correction isolée du chemin au pas, distincte du burst à zéro du cycle suivant. Ni le format ni le chemin `Update` ne changent. | Prérequis de T2.4 |
 
 ## Hors périmètre
 
