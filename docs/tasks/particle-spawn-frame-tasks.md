@@ -1,6 +1,6 @@
 # Plan agent IA — Position de naissance et repère de vitesse des particules
 
-Plan approuvé et lancé par l'auteur le 2026-12-19 : « Oui, lance ». O1–O4 sont tranchés ci-dessous. ADR-0346 réservée pour T1.1. La recette de l'auteur dans l'éditeur et la démo précède toute fusion.
+Plan approuvé et lancé par l'auteur le 2026-12-19 : « Oui, lance ». O1–O4 sont tranchés ci-dessous. Décisions : voir [ADR-0346](../decisions/0346-independent-particle-spawn-velocity-frames.md). La recette de l'auteur dans l'éditeur et la démo précède toute fusion.
 
 Ce fichier doit être mis à jour pendant le travail : l'icône au début de chaque tâche indique son statut courant.
 
@@ -78,7 +78,7 @@ Garder `anchor` comme source de la position et de la pose d'émission. Sur le m�
 
 ## Phase 1 — Contrat, sérialisation et simulation
 
-### ⏳ T1.1 — Appliquer un repère distinct au seul vecteur initial
+### ✅ T1.1 — Appliquer un repère distinct au seul vecteur initial
 
 - Objectif : lire deux sources sur le même pas et rendre le format utilisable sans changer le chemin historique.
 - Fichiers : `VisualEffectAsset.cs`, `VisualEffectElements.cs`, `VisualEffectValidator.cs`, `VisualEffectAssetJsonSerializer.cs`, `VisualEffectRuntime.cs`, `ParticleEmitterRuntime.cs`, `ParticleRuntimeModuleInterfaces.cs`, tests `VisualEffectAssetSerializationTests`, `VisualEffectRuntimeTests` et `ParticleStartVelocityTests` ; ADR-0346 et index des ADR.
@@ -87,6 +87,7 @@ Garder `anchor` comme source de la position et de la pose d'émission. Sur le m�
   2. La présence de `velocity_frame` fait passer l'élément par `HasExtendedPlacement`. Prélever les lectures requises avant toute émission du pas, y compris au pas zéro et à un départ différé. Conserver un état indépendant par source (dernière valeur valide et avertissement), sans allocation par pas. Exiger les deux valeurs avant la première émission ; ensuite, une source suivie indisponible garde sa dernière valeur sans empêcher l'autre de s'actualiser. Traiter le premier échec selon le cycle existant : erreur de démarrage à zéro, élément ni montré ni avancé tant que les deux valeurs n'ont pas été lues à un départ différé. Ne pas modifier l'ordre d'avance des particules.
   3. Conserver la transformation existante du point de forme (matrice de l'émetteur), des offsets, de la projection et de l'orientation du maillage. Régler un `Quaternion?` interne de `ParticleEmitterRuntime`, distinct de `WorldEmissionRotation`, uniquement lorsque `IsEventTarget` est faux. Il tourne la direction échantillonnée et le `VelocityAdd` (plage ou grille) sans changer leur norme ni les tirages. Vérifier `InitialVelocity` et `Velocity`. Ne changer ni la simulation après naissance, ni la position ou la vitesse propre des sous-émetteurs sur événement.
 - Validation : aller-retour v1/v2/v3, écriture minimale après retrait du champ, erreurs de structure/version et de références, rejet du mode `Local`. Tester racine et autre os, les quatre combinaisons de suivi (deux figés, deux suivis, ancre seule suivie, repère seul suivi), le pas zéro, le départ différé et les deux horloges. Par exemple direction `+X` à vitesse 2 et ajout `+Z` de 3 : avec `+X → +Z`, `+Z → −X`, la vitesse initiale attendue est `(-3, 0, 2)` ; avec `+X → +Y`, `+Z → +Z`, elle est `(0, 2, 3)`. Contrôler le point de forme non nul, l'indépendance à l'échelle et à la translation du repère, l'orientation du maillage et le chemin événement inchangés, la trajectoire déjà en cours, la perte/récupération de chaque source sans geler l'autre, et la séquence historique à graine fixe.
+- Résultat (2026-12-19) : build Debug moteur réussi ; 148 tests ciblés réussis, incluant les quatre suivis sur chacune des deux horloges et 0 octet alloué pendant l'avance mesurée.
 - Commit : `feat(particles): separate spawn position and initial velocity frame`
 
 ## Phase 2 — Édition et aperçu

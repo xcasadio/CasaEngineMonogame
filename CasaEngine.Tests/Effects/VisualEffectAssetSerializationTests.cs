@@ -360,6 +360,71 @@ public sealed class VisualEffectAssetSerializationTests
         Assert.Equal(particleAsset.Id, Guid.Parse((string)vfx["elements"]![0]!["particle"]!));
     }
 
+    [Theory]
+    [InlineData(false, 1)]
+    [InlineData(true, 2)]
+    public void VelocityFrameRoundTripsAndRemovingItRestoresTheMinimumVersion(bool extendedAnchor, int legacyVersion)
+    {
+        var asset = new VisualEffectAsset();
+        asset.Elements.Add(new VisualEffectParticlesElement
+        {
+            ParticleAssetId = ParticleId,
+            Anchor = new EffectAnchorData { Target = "$actor", Bone = "Hand", InheritBoneRotation = extendedAnchor },
+            VelocityFrame = new EffectVelocityFrameData
+            {
+                Target = "$aim", ChildPath = "Rig/Body", Bone = "Chest", Follow = false,
+            },
+        });
+
+        var saved = Save(asset);
+        Assert.Equal(3, (int)saved["version"]!);
+        Assert.Equal(3, (int)saved["schema_version"]!);
+        var loaded = new VisualEffectAsset();
+        loaded.Load(saved);
+        Assert.True(loaded.Validate().IsValid);
+        Assert.True(JToken.DeepEquals(saved, Save(loaded)));
+
+        var element = Assert.IsType<VisualEffectParticlesElement>(Assert.Single(loaded.Elements));
+        Assert.True(element.Anchor!.Follow);
+        Assert.False(element.VelocityFrame!.Follow);
+        Assert.Equal("$aim", element.VelocityFrame.Target);
+        Assert.Equal("Rig/Body", element.VelocityFrame.ChildPath);
+        Assert.Equal("Chest", element.VelocityFrame.Bone);
+
+        element.VelocityFrame.Follow = true;
+        var following = Save(loaded);
+        Assert.Null(following["elements"]![0]!["velocity_frame"]!["follow"]);
+        loaded.Load(following);
+        element = Assert.IsType<VisualEffectParticlesElement>(Assert.Single(loaded.Elements));
+        Assert.True(element.VelocityFrame!.Follow);
+        element.VelocityFrame = null;
+        var legacy = Save(loaded);
+        Assert.Equal(legacyVersion, (int)legacy["version"]!);
+        Assert.Equal(legacyVersion, (int)legacy["schema_version"]!);
+        Assert.Null(legacy["elements"]![0]!["velocity_frame"]);
+    }
+
+    [Theory]
+    [InlineData(1, "particles", """{"target":"Actor"}""", "", "version 3")]
+    [InlineData(2, "particles", """{"target":"Actor"}""", "", "version 3")]
+    [InlineData(3, "mesh", """{"target":"Actor"}""", "", "only supported on particles")]
+    [InlineData(3, "particles", "[]", "", "must be an object")]
+    [InlineData(3, "particles", "{}", ".target", "must not be empty")]
+    [InlineData(3, "particles", """{"target":"$bad role"}""", ".target", "not a role reference")]
+    [InlineData(3, "particles", """{"target":"Actor","child_path":"../Rig"}""", ".child_path", "non-empty child names")]
+    [InlineData(3, "particles", """{"target":"Actor","bone":" "}""", ".bone", "must name a bone")]
+    [InlineData(3, "particles", """{"target":"Actor","follow":1}""", ".follow", "must be true or false")]
+    [InlineData(3, "particles", """{"target":"Actor","offset":{}}""", ".offset", "not supported")]
+    public void VelocityFrameReportsInvalidVersionPlacementAndStructure(int version, string type, string frame, string key, string message)
+    {
+        var asset = LoadText($$"""
+            { "id": "{{Guid.NewGuid()}}", "name": "frame", "version": {{version}},
+              "elements": [{ "type": "{{type}}", "model": "{{ModelId}}", "particle": "{{ParticleId}}", "velocity_frame": {{frame}} }] }
+            """);
+
+        AssertError(asset.Validate(), $"elements[0].velocity_frame{key}", message);
+    }
+
     [Fact]
     public void Load_ReportsOptionsWithALegacyVersionOrWithoutAValidSource()
     {

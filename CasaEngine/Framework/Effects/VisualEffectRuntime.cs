@@ -3,6 +3,7 @@ using System.Text;
 using CasaEngine.Core.Logging;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Cutscenes;
+using CasaEngine.Framework.Particles;
 using CasaEngine.Framework.Particles.Authoring;
 using CasaEngine.Framework.Rendering.Models;
 using CasaEngine.Framework.Scene.Entities;
@@ -306,7 +307,15 @@ public sealed class VisualEffectRuntime
                 continue;
             }
 
-            if (!anchor.TryRead(_world, out anchor.Last))
+            if (state.VelocityFrame != null)
+            {
+                if (!ReadIndependentPlacement(state, starting: true, warn: false, out string readFailure))
+                {
+                    failure = $"effect '{_label}', element {state.Index} ({DescribeElement(state.Element)}): {readFailure}.";
+                    return false;
+                }
+            }
+            else if (!anchor.TryRead(_world, out anchor.Last))
             {
                 failure = $"effect '{_label}', element {state.Index} ({DescribeElement(state.Element)}): {anchor.ReadFailure}.";
                 return false;
@@ -405,6 +414,16 @@ public sealed class VisualEffectRuntime
             return false;
         }
 
+        if (particles.VelocityFrame is { } frame)
+        {
+            if (!BuildVelocityFrame(state, frame, out failure))
+            {
+                return false;
+            }
+
+            state.Anchor.RequireValidPlacement = true;
+        }
+
         if (_world.Game?.AssetContentManager == null)
         {
             failure = "the world has no game to load the particle effect from.";
@@ -428,7 +447,16 @@ public sealed class VisualEffectRuntime
         // The component gives its own looping flag to every emitter: an emitter keeps the one its definition says.
         for (int emitterIndex = 0; emitterIndex < component.RuntimeInstance.Emitters.Length; emitterIndex++)
         {
-            component.RuntimeInstance.Emitters[emitterIndex].Looping = particleAsset.Emitters[emitterIndex].Looping;
+            var emitter = component.RuntimeInstance.Emitters[emitterIndex];
+            if (state.VelocityFrame != null && !emitter.IsEventTarget
+                && emitter.Definition.Simulation.SimulationSpace == ParticleSimulationSpace.Local)
+            {
+                failure = $"velocity_frame requires ordinary emitters to use World simulation space; particle effect "
+                    + $"{particles.ParticleAssetId}, emitter {emitterIndex} ('{emitter.Definition.Name}') uses Local.";
+                return false;
+            }
+
+            emitter.Looping = emitter.Definition.Looping;
         }
 
         if (particles.CameraOffsetParameter != null && _parameters.TryGetValue(particles.CameraOffsetParameter, out float cameraOffset))
@@ -738,6 +766,36 @@ public sealed class VisualEffectRuntime
         return true;
     }
 
+    private bool BuildVelocityFrame(ElementState state, EffectVelocityFrameData frame, out string failure)
+    {
+        if (!TryResolveTarget(frame.Target, frame.ChildPath, out Entity entity, out failure))
+        {
+            failure = $"velocity_frame: {failure}";
+            return false;
+        }
+
+        string target = DescribeTarget(frame.Target, frame.ChildPath);
+        if (entity.RootComponent == null)
+        {
+            failure = $"velocity_frame: entity {target} has no root component to read.";
+            return false;
+        }
+
+        var source = new CutsceneActionCoroutineFactory.SoundSource(entity, null, null, -1);
+        if (frame.Bone != null
+            && !CutsceneActionCoroutineFactory.TryGetJointSource("velocity_frame", entity, frame.Target, frame.Bone, out source, out failure))
+        {
+            failure = $"velocity_frame for entity {target}: {failure}";
+            return false;
+        }
+
+        string description = frame.Bone == null ? $"entity {target}" : $"bone '{frame.Bone}' of entity {target}";
+        state.VelocityFrame = new VelocityFrameState(source, frame.ChildPath != null, frame.Follow,
+            $"velocity_frame {description} cannot provide a valid rigid rotation");
+        failure = null;
+        return true;
+    }
+
     // ---- Time ---------------------------------------------------------------------------------------------------
 
     // True when time has reached the instant: an instant within the snap above the time counts as reached, so that an instant
@@ -849,7 +907,14 @@ public sealed class VisualEffectRuntime
     private bool Place(ElementState state, bool starting)
     {
         AnchorState anchor = state.Anchor;
-        if (starting ? !anchor.HasLast : anchor.Follow || (!anchor.HasExtendedPlacement && !anchor.HasLast))
+        if (state.VelocityFrame != null)
+        {
+            if (!ReadIndependentPlacement(state, starting, warn: true, out _))
+            {
+                return false;
+            }
+        }
+        else if (starting ? !anchor.HasLast : anchor.Follow || (!anchor.HasExtendedPlacement && !anchor.HasLast))
         {
             if (anchor.TryRead(_world, out var placement))
             {
@@ -880,9 +945,74 @@ public sealed class VisualEffectRuntime
                     }
                 }
             }
+
+            if (state.VelocityFrame is { } frame)
+            {
+                var emitters = state.Particles.RuntimeInstance.Emitters;
+                for (int index = 0; index < emitters.Length; index++)
+                {
+                    if (!emitters[index].IsEventTarget)
+                    {
+                        emitters[index].WorldInitialVelocityRotation = frame.Last;
+                    }
+                }
+            }
         }
 
         return anchor.HasLast || !anchor.HasExtendedPlacement;
+    }
+
+    private bool ReadIndependentPlacement(ElementState state, bool starting, bool warn, out string failure)
+    {
+        AnchorState anchor = state.Anchor;
+        VelocityFrameState frame = state.VelocityFrame;
+        bool hasPlacement = anchor.HasLast;
+        AnchorPlacement placement = anchor.Last;
+        Quaternion rotation = frame.Last;
+        bool anchorOk = (hasPlacement && (starting || !anchor.Follow)) || anchor.TryRead(_world, out placement);
+        bool frameOk = (hasPlacement && (starting || !frame.Follow)) || frame.TryRead(_world, out rotation);
+        failure = null;
+
+        if (!anchorOk && (!warn || !anchor.LostWarned))
+        {
+            failure = anchor.ReadFailure;
+            if (warn)
+            {
+                anchor.LostWarned = true;
+                string outcome = hasPlacement ? "keeps its last anchor placement" : "waits for a valid spawn placement";
+                Logs.WriteWarning($"Visual effect '{_label}', element {state.Index}: {failure}; the element {outcome}.");
+            }
+        }
+
+        if (!frameOk && (!warn || !frame.LostWarned))
+        {
+            failure ??= frame.ReadFailure;
+            if (warn)
+            {
+                frame.LostWarned = true;
+                string outcome = hasPlacement ? "keeps its last velocity frame" : "waits for a valid spawn placement";
+                Logs.WriteWarning($"Visual effect '{_label}', element {state.Index}: {frame.ReadFailure}; the element {outcome}.");
+            }
+        }
+
+        // Activation needs two valid reads on the same step. Once active, each source can recover independently.
+        if (!hasPlacement && (!anchorOk || !frameOk))
+        {
+            return false;
+        }
+
+        if (anchorOk)
+        {
+            anchor.Last = placement;
+        }
+
+        if (frameOk)
+        {
+            frame.Last = rotation;
+        }
+
+        anchor.HasLast = true;
+        return true;
     }
 
     private void ApplyScale(ElementState state)
@@ -1142,9 +1272,10 @@ public sealed class VisualEffectRuntime
         public bool InheritBoneRotation;
         public bool OffsetInBoneSpace;
         public float? GroundHeight;
+        public bool RequireValidPlacement;
 
         public bool RequiresBonePose => InheritBoneRotation || OffsetInBoneSpace;
-        public bool HasExtendedPlacement => RequiresBonePose || GroundHeight.HasValue;
+        public bool HasExtendedPlacement => RequireValidPlacement || RequiresBonePose || GroundHeight.HasValue;
         public string ReadFailure => $"{Description} {(RequiresBonePose ? "cannot provide a valid rigid pose" : "cannot be read")}";
 
         public bool TryRead(World world, out AnchorPlacement placement)
@@ -1210,57 +1341,86 @@ public sealed class VisualEffectRuntime
 
         private bool SourceIsInWorld(World world, Entity entity)
             => IsChild ? IsChildInWorld(world, entity) : CutsceneActionCoroutineFactory.IsEntityInWorld(world, entity);
-
-        private static bool TryReadRigidJoint(in CutsceneActionCoroutineFactory.SoundSource source, out Vector3 position, out Quaternion rotation)
-        {
-            position = default;
-            rotation = default;
-            var pose = source.Mesh.CurrentModelPose;
-            if (pose == null || !ReferenceEquals(pose.Skeleton, source.Skeleton) || !ReferenceEquals(source.Mesh.Owner, source.Entity))
-            {
-                return false;
-            }
-
-            Matrix joint = pose.GetTransform(source.Joint) * source.Mesh.WorldMatrixWithScale;
-            position = joint.Translation;
-            if (!IsFinite(position) || !TryNormalize(joint.Right, out var right)
-                || !TryNormalize(joint.Up, out var up) || !TryNormalize(joint.Backward, out var back))
-            {
-                return false;
-            }
-
-            // Preserve joint up under shear, as for particle emitters. A collapsed or reflected basis does not give a proper rotation.
-            Vector3 rigidRight = Vector3.Cross(up, back);
-            if (Vector3.Dot(right, rigidRight) <= 1e-6f)
-            {
-                return false;
-            }
-
-            rigidRight.Normalize();
-            var rigid = Matrix.Identity;
-            rigid.Right = rigidRight;
-            rigid.Up = up;
-            rigid.Backward = Vector3.Cross(rigidRight, up);
-            rotation = Quaternion.Normalize(Quaternion.CreateFromRotationMatrix(rigid));
-            return true;
-        }
-
-        private static bool TryNormalize(Vector3 axis, out Vector3 unit)
-        {
-            float scale = Math.Max(Math.Abs(axis.X), Math.Max(Math.Abs(axis.Y), Math.Abs(axis.Z)));
-            if (!(scale > 0f) || !float.IsFinite(scale))
-            {
-                unit = default;
-                return false;
-            }
-
-            unit = Vector3.Normalize(new Vector3(axis.X / scale, axis.Y / scale, axis.Z / scale));
-            return true;
-        }
-
-        private static bool IsFinite(Vector3 value) =>
-            float.IsFinite(value.X) && float.IsFinite(value.Y) && float.IsFinite(value.Z);
     }
+
+    private sealed class VelocityFrameState(
+        CutsceneActionCoroutineFactory.SoundSource source, bool isChild, bool follow, string readFailure)
+    {
+        public bool Follow { get; } = follow;
+        public string ReadFailure { get; } = readFailure;
+        public Quaternion Last;
+        public bool LostWarned;
+
+        public bool TryRead(World world, out Quaternion rotation)
+        {
+            rotation = default;
+            Entity entity = source.Entity;
+            if (entity.ToBeRemoved || !(isChild ? IsChildInWorld(world, entity) : CutsceneActionCoroutineFactory.IsEntityInWorld(world, entity)))
+            {
+                return false;
+            }
+
+            return source.Mesh != null
+                ? TryReadRigidJoint(source, out _, out rotation)
+                : entity.RootComponent is { } root && TryReadRigidRotation(root.WorldMatrixWithScale, out rotation);
+        }
+    }
+
+    private static bool TryReadRigidJoint(in CutsceneActionCoroutineFactory.SoundSource source, out Vector3 position, out Quaternion rotation)
+    {
+        position = default;
+        rotation = default;
+        var pose = source.Mesh.CurrentModelPose;
+        if (pose == null || !ReferenceEquals(pose.Skeleton, source.Skeleton) || !ReferenceEquals(source.Mesh.Owner, source.Entity))
+        {
+            return false;
+        }
+
+        Matrix joint = pose.GetTransform(source.Joint) * source.Mesh.WorldMatrixWithScale;
+        position = joint.Translation;
+        return IsFinite(position) && TryReadRigidRotation(joint, out rotation);
+    }
+
+    private static bool TryReadRigidRotation(Matrix matrix, out Quaternion rotation)
+    {
+        rotation = default;
+        if (!TryNormalize(matrix.Right, out var right) || !TryNormalize(matrix.Up, out var up)
+            || !TryNormalize(matrix.Backward, out var back))
+        {
+            return false;
+        }
+
+        // Preserve up under shear. A collapsed or reflected basis does not give a proper rotation.
+        Vector3 rigidRight = Vector3.Cross(up, back);
+        if (Vector3.Dot(right, rigidRight) <= 1e-6f)
+        {
+            return false;
+        }
+
+        rigidRight.Normalize();
+        var rigid = Matrix.Identity;
+        rigid.Right = rigidRight;
+        rigid.Up = up;
+        rigid.Backward = Vector3.Cross(rigidRight, up);
+        rotation = Quaternion.Normalize(Quaternion.CreateFromRotationMatrix(rigid));
+        return true;
+    }
+
+    private static bool TryNormalize(Vector3 axis, out Vector3 unit)
+    {
+        float scale = Math.Max(Math.Abs(axis.X), Math.Max(Math.Abs(axis.Y), Math.Abs(axis.Z)));
+        if (!(scale > 0f) || !IsFinite(axis))
+        {
+            unit = default;
+            return false;
+        }
+
+        unit = Vector3.Normalize(new Vector3(axis.X / scale, axis.Y / scale, axis.Z / scale));
+        return true;
+    }
+
+    private static bool IsFinite(Vector3 value) =>
+        float.IsFinite(value.X) && float.IsFinite(value.Y) && float.IsFinite(value.Z);
 
     private sealed class ElementState
     {
@@ -1294,6 +1454,7 @@ public sealed class VisualEffectRuntime
 
         // Mesh and particles elements.
         public AnchorState Anchor;
+        public VelocityFrameState VelocityFrame;
         public Quaternion ElementOrientation = Quaternion.Identity;
         public Entity Entity;
         public SceneComponent Root;
