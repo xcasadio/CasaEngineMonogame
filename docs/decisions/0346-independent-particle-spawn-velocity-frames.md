@@ -1,6 +1,6 @@
 # ADR-0346: Independent particle spawn velocity frames
 
-- **Status**: Accepted
+- **Status**: Proposed
 - **Date**: 2026-12-19
 - **Source**: [Particle spawn frame plan, decisions O1–O4](../tasks/particle-spawn-frame-tasks.md#points-ouverts)
 
