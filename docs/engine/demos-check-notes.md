@@ -52,15 +52,19 @@ pair is played by the world's own director with a reach of 0; the back pair, who
   starts again by itself 1.5 s after its play has completed.
 - Check, in each pair: the attacker turns towards its target (0.3 s); it walks up to it with the walk clip, and stops 1 m from
   it in the front pair and 2.5 m from it in the back pair (the visible effect of the `reach` parameter); it plays the run clip once
-  as its attack; at the `hit` event the target jumps to a held pose (the one frame `TPose` clip, started by the demo code); the
-  attacker steps back 0.8 m and returns to its start position and rotation; a stop halts both plays where they are, and a
+  as its attack; 0.1 s into the clip, the `hit` event makes the target jump to a held pose (the one frame `TPose` clip,
+  started by the demo code); after the run finishes, the attacker steps back 0.8 m and returns to its start position and
+  rotation; a stop halts both plays where they are, and a
   restart leaves nothing behind.
 - When the attack lands, a click is played on the head of the target (`PlaySound` with `entity`, `bone: "mixamorig:Head"` and
   `follow`, ADR-0317). Its asset, `cutscene_hit_spatial`, is spatial (inverse distance clamped from 2 m) and a listener sits on
   the camera: check that the click of the front pair is louder than the one of the back pair, and that both come slightly from the right
-  of the picture, where the targets stand. The model has no attack or hit clip, so `Run` stands for the attack and `TPose` for the reaction.
+  of the picture, where the targets stand. The PCM `cutscene_hit.wav` is trimmed from `menu_screenclick.wav` and has a 1.5 ms
+  fade-in. The model has no attack or hit clip, so `Run` stands for the attack and `TPose` for the reaction. The cue at 0.1 s
+  is the most forward (-Z) joint position of either hand or foot over the interpolated clip: the right hand at -0.491 m.
 - The on-screen text and the log (`log.txt` next to the executable) hold one line per event with the clock of its play:
-  `[CutsceneGesturesDemo] Front (world director): 'hit' at about 1,6 s, reach 0,0 m`; the events are `arrived`, `hit` and `done`.
+  `[CutsceneGesturesDemo] Front (world director): 'hit' at about 1.0 s, reach 0.0 m`; the events are `arrived`, `hit` and `done`.
+  The log also records when `Run` starts and ends and when the recoil starts.
 
 ## Cutscene entity presence demo
 

@@ -1205,6 +1205,12 @@
       "asset_type": "wav"
     },
     {
+      "id": "608b795e-df23-4a4b-b0d1-78dd0f8c2250",
+      "name": "cutscene_hit",
+      "file_name": "Audio\\cutscene_hit.wav",
+      "asset_type": "wav"
+    },
+    {
       "id": "6b2d47ae-5c31-4f80-9b6a-d84e0c271f93",
       "name": "racing_game_music_1",
       "file_name": "Audio\\racing_game_music_1.wav",
