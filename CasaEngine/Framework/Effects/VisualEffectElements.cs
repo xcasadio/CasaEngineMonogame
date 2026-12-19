@@ -338,6 +338,22 @@ public sealed class VisualEffectMeshElement : VisualEffectElement
     public EffectAnchorData? Anchor { get; set; }
 }
 
+/// <summary>The rigid axes used to initialize the velocity of world-space particles (ADR-0346).</summary>
+public sealed class EffectVelocityFrameData
+{
+    /// <summary>The source entity, by name or <c>$role</c>.</summary>
+    public string Target { get; set; } = string.Empty;
+
+    /// <summary>A slash-separated path to a descendant of <see cref="Target"/>, or null for the target itself.</summary>
+    public string? ChildPath { get; set; }
+
+    /// <summary>A bone of the resolved entity, or null for its root axes.</summary>
+    public string? Bone { get; set; }
+
+    /// <summary>True (default) reads the rotation at each update; false reads it once when the element activates.</summary>
+    public bool Follow { get; set; } = true;
+}
+
 /// <summary>A particle system (<c>.particle</c>) played by the effect.</summary>
 public sealed class VisualEffectParticlesElement : VisualEffectElement
 {
@@ -351,6 +367,9 @@ public sealed class VisualEffectParticlesElement : VisualEffectElement
 
     /// <summary>Where the particles are emitted, or null to take the anchor of the action.</summary>
     public EffectAnchorData? Anchor { get; set; }
+
+    /// <summary>Overrides only the axes of initial velocity for ordinary world-space emitters, or null to keep the anchor axes.</summary>
+    public EffectVelocityFrameData? VelocityFrame { get; set; }
 }
 
 /// <summary>

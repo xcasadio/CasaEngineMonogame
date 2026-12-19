@@ -105,6 +105,8 @@ public sealed class ParticleEmitterRuntime
 
     internal Quaternion? WorldEmissionRotation { get; set; }
 
+    internal Quaternion? WorldInitialVelocityRotation { get; set; }
+
     internal bool IsEventTarget { get; set; }
 
     internal ParticleEventBuffer CapturedEvents { private get; set; }
@@ -748,7 +750,7 @@ public sealed class ParticleEmitterRuntime
     private void InitializeParticle(int particleIndex)
     {
         ref Particle particle = ref Particles[particleIndex];
-        _modules.Initialize(WorldMatrix, WorldEmissionRotation, ref _random, ref particle);
+        _modules.Initialize(WorldMatrix, WorldEmissionRotation, WorldInitialVelocityRotation, ref _random, ref particle);
         if (_stepsPerSecond > 0)
         {
             particle.LifeSteps = StepsForLifetime(particle.Lifetime, _stepsPerSecond);

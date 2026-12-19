@@ -477,8 +477,13 @@ public static class VisualEffectAssetEditing
                 case VisualEffectMeshElement { Anchor: { } meshAnchor }:
                     AddAnchorRoles(roles, meshAnchor);
                     break;
-                case VisualEffectParticlesElement { Anchor: { } particlesAnchor }:
-                    AddAnchorRoles(roles, particlesAnchor);
+                case VisualEffectParticlesElement particles:
+                    if (particles.Anchor is { } particlesAnchor)
+                    {
+                        AddAnchorRoles(roles, particlesAnchor);
+                    }
+
+                    AddRole(roles, particles.VelocityFrame?.Target);
                     break;
             }
         }

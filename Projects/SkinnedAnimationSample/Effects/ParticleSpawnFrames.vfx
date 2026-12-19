@@ -1,0 +1,82 @@
+{
+  "id": "f0d38970-5da5-404b-bc5a-da0e6bfdd206",
+  "name": "ParticleSpawnFrames",
+  "type": "VisualEffectAsset",
+  "version": 3,
+  "schema_version": 3,
+  "duration_seconds": 2.2,
+  "elements": [
+    {
+      "type": "particles",
+      "name": "Frozen anchor / frozen frame",
+      "particle": "1547c8b5-b229-4627-9865-e73fbf245903",
+      "anchor": {
+        "target": "$actor",
+        "child_path": "Rig/Soldier",
+        "bone": "mixamorig:LeftHand",
+        "inherit_bone_rotation": true,
+        "offset_in_bone_space": true,
+        "offset": { "x": 0, "y": -0.32, "z": 0 },
+        "follow": false
+      },
+      "velocity_frame": { "target": "$actor", "follow": false }
+    },
+    {
+      "type": "particles",
+      "name": "Follow anchor / frozen frame",
+      "particle": "1547c8b5-b229-4627-9865-e73fbf245903",
+      "anchor": {
+        "target": "$actor",
+        "child_path": "Rig/Soldier",
+        "bone": "mixamorig:LeftHand",
+        "inherit_bone_rotation": true,
+        "offset_in_bone_space": true,
+        "offset": { "x": 0, "y": -0.16, "z": 0 }
+      },
+      "velocity_frame": { "target": "$actor", "follow": false }
+    },
+    {
+      "type": "particles",
+      "name": "Frozen anchor / follow frame",
+      "particle": "1547c8b5-b229-4627-9865-e73fbf245903",
+      "anchor": {
+        "target": "$actor",
+        "child_path": "Rig/Soldier",
+        "bone": "mixamorig:LeftHand",
+        "inherit_bone_rotation": true,
+        "offset_in_bone_space": true,
+        "offset": { "x": 0, "y": 0.08, "z": 0 },
+        "follow": false
+      },
+      "velocity_frame": { "target": "$actor" }
+    },
+    {
+      "type": "particles",
+      "name": "Follow anchor / follow frame",
+      "particle": "1547c8b5-b229-4627-9865-e73fbf245903",
+      "anchor": {
+        "target": "$actor",
+        "child_path": "Rig/Soldier",
+        "bone": "mixamorig:LeftHand",
+        "inherit_bone_rotation": true,
+        "offset_in_bone_space": true,
+        "offset": { "x": 0, "y": 0.24, "z": 0 }
+      },
+      "velocity_frame": { "target": "$actor" }
+    },
+    {
+      "type": "particles",
+      "name": "Separate aim entity (demo)",
+      "particle": "1547c8b5-b229-4627-9865-e73fbf245903",
+      "anchor": {
+        "target": "$actor",
+        "child_path": "Rig/Soldier",
+        "bone": "mixamorig:LeftHand",
+        "inherit_bone_rotation": true,
+        "offset_in_bone_space": true,
+        "offset": { "x": 0, "y": 0.40, "z": 0 }
+      },
+      "velocity_frame": { "target": "$aim" }
+    }
+  ]
+}

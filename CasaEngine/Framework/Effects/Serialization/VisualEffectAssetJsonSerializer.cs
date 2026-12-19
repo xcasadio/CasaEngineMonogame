@@ -22,9 +22,11 @@ public static class VisualEffectAssetJsonSerializer
         node["id"] = asset.Id.ToString();
         node["name"] = asset.Name;
         node["type"] = nameof(VisualEffectAsset);
-        int version = asset.Elements.Exists(UsesExtendedPlacement)
-            ? VisualEffectAsset.CurrentVersion
-            : VisualEffectAsset.LegacyWriteVersion;
+        int version = asset.Elements.Exists(static element => element is VisualEffectParticlesElement { VelocityFrame: not null })
+            ? VisualEffectAsset.VelocityFrameVersion
+            : asset.Elements.Exists(UsesExtendedPlacement)
+                ? VisualEffectAsset.ExtendedAnchorVersion
+                : VisualEffectAsset.LegacyWriteVersion;
         node["version"] = version;
         node["schema_version"] = version;
         node["duration_seconds"] = asset.DurationSeconds;
@@ -99,9 +101,23 @@ public static class VisualEffectAssetJsonSerializer
             }
 
             VisualEffectElement? element = LoadElement(elementNode, path, errors);
+            if (elementNode["velocity_frame"] != null)
+            {
+                string framePath = Join(path, "velocity_frame");
+                if (element is not VisualEffectParticlesElement)
+                {
+                    AddError(errors, framePath, "is only supported on particles elements.");
+                }
+
+                if (version < VisualEffectAsset.VelocityFrameVersion)
+                {
+                    AddError(errors, framePath, "requires visual effect version 3.");
+                }
+            }
+
             if (element != null)
             {
-                if (version == VisualEffectAsset.LegacyWriteVersion && UsesExtendedPlacement(element))
+                if (version < VisualEffectAsset.ExtendedAnchorVersion && UsesExtendedPlacement(element))
                 {
                     AddError(errors, Join(path, "anchor"), "bone rotation, bone-space offsets and ground projection require visual effect version 2.");
                 }
@@ -181,6 +197,27 @@ public static class VisualEffectAssetJsonSerializer
                 if (particles.Anchor != null)
                 {
                     node["anchor"] = SaveAnchor(particles.Anchor);
+                }
+
+                if (particles.VelocityFrame is { } frame)
+                {
+                    var frameNode = new JObject { ["target"] = frame.Target };
+                    if (frame.ChildPath != null)
+                    {
+                        frameNode["child_path"] = frame.ChildPath;
+                    }
+
+                    if (frame.Bone != null)
+                    {
+                        frameNode["bone"] = frame.Bone;
+                    }
+
+                    if (!frame.Follow)
+                    {
+                        frameNode["follow"] = false;
+                    }
+
+                    node["velocity_frame"] = frameNode;
                 }
 
                 break;
@@ -472,6 +509,38 @@ public static class VisualEffectAssetJsonSerializer
             ParticleAssetId = ReadGuid(node, "particle", path, errors) ?? Guid.Empty,
             CameraOffsetParameter = ReadString(node, "camera_offset_parameter", path, errors),
             Anchor = ReadAnchor(node, "anchor", path, errors),
+            VelocityFrame = ReadVelocityFrame(node, path, errors),
+        };
+    }
+
+    private static EffectVelocityFrameData? ReadVelocityFrame(JObject node, string path, List<VisualEffectValidationMessage> errors)
+    {
+        if (node["velocity_frame"] is not { } token)
+        {
+            return null;
+        }
+
+        string framePath = Join(path, "velocity_frame");
+        if (token is not JObject frame)
+        {
+            AddError(errors, framePath, $"must be an object, but is {Describe(token)}.");
+            return null;
+        }
+
+        foreach (JProperty property in frame.Properties())
+        {
+            if (property.Name is not ("target" or "child_path" or "bone" or "follow"))
+            {
+                AddError(errors, Join(framePath, property.Name), "is not supported in a velocity_frame.");
+            }
+        }
+
+        return new EffectVelocityFrameData
+        {
+            Target = ReadString(frame, "target", framePath, errors) ?? string.Empty,
+            ChildPath = ReadString(frame, "child_path", framePath, errors),
+            Bone = ReadString(frame, "bone", framePath, errors),
+            Follow = ReadBoolean(frame, "follow", framePath, errors) ?? true,
         };
     }
 

@@ -152,6 +152,17 @@ public static class VisualEffectValidator
                 }
 
                 ValidateAnchor(asset, particles.Anchor, $"{path}.anchor", result);
+                if (particles.VelocityFrame is { } frame)
+                {
+                    string framePath = $"{path}.velocity_frame";
+                    ValidateEntityReference(frame.Target, $"{framePath}.target", result);
+                    ValidateChildPath(frame.ChildPath, $"{framePath}.child_path", result);
+                    if (frame.Bone != null && string.IsNullOrWhiteSpace(frame.Bone))
+                    {
+                        result.AddError($"{framePath}.bone", "must name a bone.");
+                    }
+                }
+
                 break;
             case VisualEffectBoundMeshesElement bound:
                 ValidateBoundTarget(bound, path, result);

@@ -2,10 +2,13 @@ using System.Reflection;
 using System.Runtime.CompilerServices;
 using CasaEngine.EditorServices.Effects;
 using CasaEngine.EditorServices;
+using CasaEngine.Framework.Animations;
 using CasaEngine.Framework.Application;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Effects;
+using CasaEngine.Framework.Particles;
 using CasaEngine.Framework.Particles.Authoring;
+using CasaEngine.Framework.Particles.Runtime;
 using CasaEngine.Framework.Rendering.Models;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
@@ -510,6 +513,140 @@ public sealed class VisualEffectPreviewPlaybackTests
         Assert.Contains(assessment.Problems, problem => problem.Contains("Element 2") && problem.Contains("Spark") && problem.Contains(textureId.ToString()));
     }
 
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void APreviewStepAndRestartRespectIndependentSpawnFollowModes(bool anchorFollow, bool frameFollow)
+    {
+        using var fixture = new Fixture();
+        var actor = fixture.AddSpawnStandIn();
+        var pose = actor.CurrentModelPose.Skeleton.CreateLocalBindPose();
+        var emitter = NewSpawnEmitter();
+        var particles = new ParticleEffectAsset();
+        particles.Emitters.Add(emitter);
+        var asset = new VisualEffectAsset { Name = "Two sources", DurationSeconds = 2 };
+        var element = new VisualEffectParticlesElement
+        {
+            ParticleAssetId = Guid.NewGuid(),
+            Anchor = new EffectAnchorData { Target = "$actor", Bone = "Hand", Follow = anchorFollow },
+            VelocityFrame = new EffectVelocityFrameData { Target = "$aim", Follow = frameFollow },
+        };
+        asset.Elements.Add(element);
+        using var registered = fixture.World.Game.AssetContentManager.Register(element.ParticleAssetId, particles);
+        using var playback = new VisualEffectPreviewPlayback(fixture.World) { StepsPerSecond = Rate, Target = actor.Owner };
+        playback.Pause();
+        Assert.Equal(["actor", "aim"], VisualEffectAssetEditing.CollectRoles(asset));
+        Assert.True(playback.Start(asset), playback.Failure);
+        var runtime = EmitterInPreview();
+        AssertNear(Vector3.Zero, runtime.Particles[runtime.AliveParticleIndices[0]].Position);
+        AssertNear(Vector3.UnitY, runtime.Particles[runtime.AliveParticleIndices[0]].InitialVelocity);
+
+        actor.LocalOrientation = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, MathHelper.PiOver2);
+        pose.SetTransform(1, new BoneTransform(Vector3.UnitX, Quaternion.Identity, Vector3.One));
+        actor.CurrentModelPose.UpdateFromLocalPose(pose);
+        playback.StepOnce();
+        Assert.Equal(1, playback.StepIndex);
+        Assert.Equal(2, runtime.AliveCount);
+        Particle newest = runtime.Particles[runtime.AliveParticleIndices[1]];
+        AssertNear(anchorFollow ? Vector3.UnitY : Vector3.Zero, newest.Position);
+        AssertNear(frameFollow ? -Vector3.UnitX : Vector3.UnitY, newest.InitialVelocity);
+
+        actor.LocalOrientation = Quaternion.Identity;
+        pose.SetTransform(1, BoneTransform.Identity);
+        actor.CurrentModelPose.UpdateFromLocalPose(pose);
+        Assert.True(playback.Start(asset), playback.Failure);
+        Assert.Equal(0, playback.StepIndex);
+        var replay = EmitterInPreview();
+        Assert.Equal(1, replay.AliveCount);
+        AssertNear(Vector3.Zero, replay.Particles[replay.AliveParticleIndices[0]].Position);
+        AssertNear(Vector3.UnitY, replay.Particles[replay.AliveParticleIndices[0]].InitialVelocity);
+        playback.Resume();
+        playback.Update(1f / Rate);
+        Assert.Equal(1, playback.StepIndex);
+        playback.Stop();
+        Assert.Empty(fixture.Elements());
+
+        ParticleEmitterRuntime EmitterInPreview() =>
+            Assert.IsType<ParticleSystemComponent>(Assert.Single(fixture.Elements()).RootComponent).RuntimeInstance!.Emitters[0];
+    }
+
+    [Theory]
+    [InlineData("none", null)]
+    [InlineData("bone", "Missing")]
+    [InlineData("anchor", "MissingActor")]
+    [InlineData("local", "uses Local")]
+    [InlineData("role", "$aim")]
+    public void PreflightReportsTheStandInLimitAndDoesNotSubstituteAnInvalidSpawnSource(string fault, string? diagnostic)
+    {
+        using var fixture = new Fixture();
+        var actor = fixture.AddSpawnStandIn();
+        var emitter = NewSpawnEmitter();
+        if (fault == "local")
+        {
+            emitter.Simulation.SimulationSpace = ParticleSimulationSpace.Local;
+        }
+
+        var particles = new ParticleEffectAsset();
+        particles.Emitters.Add(emitter);
+        var asset = new VisualEffectAsset { Name = "Two sources", DurationSeconds = 2 };
+        var element = new VisualEffectParticlesElement
+        {
+            ParticleAssetId = Guid.NewGuid(),
+            Anchor = new EffectAnchorData { Target = fault == "anchor" ? "MissingActor" : "$actor" },
+            VelocityFrame = new EffectVelocityFrameData { Target = "$aim", Bone = fault == "bone" ? "Missing" : null },
+        };
+        if (fault == "role")
+        {
+            element.Anchor = new EffectAnchorData { Position = Vector3.Zero };
+        }
+
+        asset.Elements.Add(element);
+        var assets = fixture.World.Game.AssetContentManager;
+        using var registered = assets.Register(element.ParticleAssetId, particles);
+        using var playback = new VisualEffectPreviewPlayback(fixture.World)
+        {
+            StepsPerSecond = Rate,
+            Target = fault == "role" ? null : actor.Owner,
+        };
+        var assessment = VisualEffectPreviewAssessment.Check(asset, candidate =>
+        {
+            string? failure = playback.Start(candidate) ? null : playback.Failure;
+            playback.Stop();
+            return failure;
+        }, assets);
+
+        Assert.Contains(assessment.Problems, message => message.Contains("one stand-in hierarchy"));
+        Assert.DoesNotContain(assessment.Problems, message => message.Contains("neutral position"));
+        if (diagnostic == null)
+        {
+            Assert.Equal(VisualEffectPreviewState.Degraded, assessment.State);
+            Assert.Same(asset, assessment.PlayableAsset);
+        }
+        else
+        {
+            Assert.Equal(VisualEffectPreviewState.Blocked, assessment.State);
+            Assert.Null(assessment.PlayableAsset);
+            Assert.Contains(assessment.Problems, message => message.Contains(diagnostic));
+        }
+    }
+
+    private static ParticleEmitterDefinition NewSpawnEmitter()
+    {
+        var emitter = new ParticleEmitterDefinition();
+        emitter.Shape.ShapeType = ParticleShapeType.Point;
+        emitter.Emission.RateOverTime = Rate;
+        emitter.Initial.Lifetime = FloatRange.Constant(2);
+        emitter.Initial.Speed = FloatRange.Constant(1);
+        emitter.Simulation.SimulationSpace = ParticleSimulationSpace.World;
+        emitter.Simulation.GravityScale = 0;
+        return emitter;
+    }
+
+    private static void AssertNear(Vector3 expected, Vector3 actual)
+        => Assert.True(Vector3.Distance(expected, actual) <= 1e-4f, $"Expected {expected}, got {actual}.");
+
     [Fact]
     public void Stop_EmptiesTheWorldOfTheElements()
     {
@@ -568,6 +705,15 @@ public sealed class VisualEffectPreviewPlaybackTests
         public World World { get; }
 
         public Guid ModelId { get; }
+
+        public SkinnedMeshComponent AddSpawnStandIn()
+        {
+            typeof(CasaEngineGame).GetField("<GameManager>k__BackingField", BindingFlags.Instance | BindingFlags.NonPublic)!
+                .SetValue(World.Game, new GameManager(null));
+            var actor = PlaySoundAtEntityCutsceneActionTests.AddSkinnedActor(World, "Actor", Vector3.Zero);
+            World.Update(0);
+            return actor;
+        }
 
         public Guid AddSkinnedMesh()
         {

@@ -18,7 +18,9 @@ using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Framework.Scene.Interpolation;
 using CasaEngine.Tests.Cutscenes;
+using CasaEngine.Tests.Scene;
 using Microsoft.Xna.Framework;
+using Newtonsoft.Json.Linq;
 using Xunit;
 using World = CasaEngine.Framework.Scene.World.World;
 
@@ -786,6 +788,306 @@ public sealed class VisualEffectRuntimeTests
         AssertNear(firstVelocity, runtime.Particles[firstIndex].Velocity);
     }
 
+    [Theory]
+    [InlineData(false, false, false)]
+    [InlineData(false, true, false)]
+    [InlineData(true, false, false)]
+    [InlineData(true, true, false)]
+    [InlineData(false, false, true)]
+    [InlineData(false, true, true)]
+    [InlineData(true, false, true)]
+    [InlineData(true, true, true)]
+    public void SpawnAnchorAndVelocityFrameFollowIndependently(bool followAnchor, bool followFrame, bool elapsed)
+    {
+        var fixture = new Fixture();
+        var actor = fixture.AddActor("Actor");
+        var aim = fixture.AddActor("Aim", new Vector3(10, 20, 30));
+        aim.LocalOrientation = Quaternion.CreateFromAxisAngle(Vector3.UnitY, -MathHelper.PiOver2);
+        aim.LocalScale = new Vector3(2, 3, 4);
+        var pose = actor.CurrentModelPose.Skeleton.CreateLocalBindPose();
+        SetHandPose(actor, pose, Vector3.UnitX, Vector3.UnitX);
+        var element = fixture.Particles(DirectedEmitter());
+        element.Anchor = new EffectAnchorData { Target = "Actor", Bone = "Hand", InheritBoneRotation = true, Follow = followAnchor };
+        element.VelocityFrame = new EffectVelocityFrameData { Target = "Aim", Bone = elapsed ? "Root" : null, Follow = followFrame };
+        var director = elapsed ? fixture.World.CutsceneDirector : fixture.Director();
+        Assert.True(director.PlayEffect(Effect(2, element)) > 0, director.LastEffectFailure);
+        var emitter = GetEmitters(fixture)[0];
+        if (elapsed)
+        {
+            director.AdvanceEffects(StepSeconds);
+        }
+
+        var initialVelocity = new Vector3(-3, 0, 2);
+        Assert.Equal(1, emitter.AliveCount);
+        AssertNear(Vector3.UnitX + (elapsed ? initialVelocity * StepSeconds : Vector3.Zero),
+            emitter.Particles[emitter.AliveParticleIndices[0]].Position);
+        AssertNear(initialVelocity, emitter.Particles[emitter.AliveParticleIndices[0]].InitialVelocity);
+
+        SetHandPose(actor, pose, Vector3.UnitX * 4f, Vector3.UnitZ);
+        aim.LocalOrientation = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, MathHelper.PiOver2);
+        aim.LocalPosition *= 2;
+        if (elapsed)
+        {
+            director.AdvanceEffects(StepSeconds);
+        }
+        else
+        {
+            director.Step();
+        }
+
+        Assert.Equal(2, emitter.AliveCount);
+        Particle second = emitter.Particles[emitter.AliveParticleIndices[1]];
+        var secondPosition = followAnchor ? Vector3.UnitX * 4f : Vector3.UnitX;
+        var secondVelocity = followFrame ? new Vector3(0, 2, 3) : initialVelocity;
+        AssertNear(secondPosition + (elapsed ? secondVelocity * StepSeconds : Vector3.Zero), second.Position);
+        AssertNear(secondVelocity, second.InitialVelocity);
+        AssertNear(second.InitialVelocity, second.Velocity);
+        Particle first = emitter.Particles[emitter.AliveParticleIndices[0]];
+        AssertNear(Vector3.UnitX + initialVelocity * (elapsed ? 2 * StepSeconds : StepSeconds), first.Position);
+        AssertNear(initialVelocity, first.Velocity);
+    }
+
+    [Fact]
+    public void CataloguedSpawnFrameSampleReplaysAllBindingsAndStopsItsSystems()
+    {
+        const int cadence = 15;
+        const string handName = "mixamorig:LeftHand";
+        string sample = Path.Combine(LegacyCameraEntityDataTests.FindRepositoryRoot(), "Projects", "SkinnedAnimationSample");
+        JToken entries = JObject.Parse(File.ReadAllText(Path.Combine(sample, "AssetInfos.json")))["asset_infos"]!;
+        var effect = new VisualEffectAsset();
+        var sparks = new ParticleEffectAsset();
+        effect.Load(ReadAsset("ParticleSpawnFrames"));
+        sparks.Load(ReadAsset("SpawnFrameSpark"));
+
+        var fixture = new Fixture();
+        fixture.Add(sparks, sparks.Name, sparks.Id);
+        var actorRoot = new TransformComponent();
+        Entity actor = fixture.EnterRoot("Actor", actorRoot);
+        var rig = new Entity { Name = "Rig", RootComponent = new TransformComponent() };
+        var mesh = new SkinnedMeshComponent { SkinnedMesh = PlaySoundAtEntityCutsceneActionTests.CreateSkinnedMesh(handName) };
+        actor.AddChild(rig);
+        rig.AddChild(new Entity { Name = "Soldier", RootComponent = mesh });
+        var aimRoot = new TransformComponent { LocalPosition = new Vector3(10, 20, 30) };
+        Entity aim = fixture.EnterRoot("Aim", aimRoot);
+        var roles = new Dictionary<string, Entity> { ["actor"] = actor, ["aim"] = aim };
+        var director = fixture.World.RuntimeSystems.CreateCutsceneDirector(cadence);
+        var handPosition = new Vector3(1, 1, 0);
+        var handTurn = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, MathHelper.PiOver2);
+        var bodyTurn = Quaternion.CreateFromAxisAngle(Vector3.Up, -MathHelper.PiOver2);
+        var pose = mesh.CurrentModelPose.Skeleton.CreateLocalBindPose();
+        float[] offsets = [-0.32f, -0.16f, 0.08f, 0.24f, 0.40f];
+        var initialVelocity = new Vector3(2, 0, 0);
+
+        Assert.Equal(Play(), Play());
+
+        (Vector3 Position, Vector3 Velocity)[] Play()
+        {
+            actorRoot.LocalOrientation = Quaternion.Identity;
+            aimRoot.LocalOrientation = Quaternion.Identity;
+            SetHand(Quaternion.Identity);
+            Assert.True(director.PlayEffect(effect, roles: roles) > 0, director.LastEffectFailure);
+            var entities = fixture.Elements().Where(entity => !entity.ToBeRemoved).ToArray();
+            Assert.Equal(offsets.Length, entities.Length);
+            var emitters = entities.Select(entity => entity.GetComponent<ParticleSystemComponent>().RuntimeInstance!.Emitters[0]).ToArray();
+            var trace = new List<(Vector3 Position, Vector3 Velocity)>();
+
+            for (int step = 0; step <= 12; step++)
+            {
+                if (step == 4) SetHand(handTurn);
+                if (step == 10)
+                {
+                    actorRoot.LocalOrientation = bodyTurn;
+                    aimRoot.LocalOrientation = handTurn;
+                }
+                if (step > 0) director.Step();
+                if (step is not (0 or 6 or 12)) continue;
+
+                for (int index = 0; index < emitters.Length; index++)
+                {
+                    var emitter = emitters[index];
+                    var live = emitter.AliveParticleIndices.ToArray();
+                    Assert.Equal(1 + step / 6, live.Length);
+                    Particle newborn = emitter.GetParticle(Assert.Single(live, i => emitter.GetParticle(i).AgeSteps == 0));
+
+                    Vector3 start = handPosition + Vector3.UnitY * offsets[index];
+                    Vector3 afterHand = handPosition - Vector3.UnitX * offsets[index];
+                    bool followingAnchor = index is 1 or 3 or 4;
+                    Vector3 expectedPosition = !followingAnchor || step == 0 ? start
+                        : step == 6 ? afterHand : new Vector3(0, afterHand.Y, afterHand.X);
+                    Vector3 expectedVelocity = step != 12 || index < 2 ? initialVelocity
+                        : index == 4 ? new Vector3(0, 2, 0) : new Vector3(0, 0, 2);
+                    AssertNear(expectedPosition, newborn.Position);
+                    AssertNear(expectedVelocity, newborn.InitialVelocity);
+                    trace.Add((newborn.Position, newborn.InitialVelocity));
+                    if (step == 12)
+                    {
+                        Particle original = emitter.GetParticle(Assert.Single(live, i => emitter.GetParticle(i).AgeSteps == 12));
+                        AssertNear(start + initialVelocity * (12f / cadence), original.Position);
+                        AssertNear(initialVelocity, original.Velocity);
+                    }
+                }
+            }
+
+            director.StopEffects();
+            Assert.Equal(0, director.EffectCount);
+            Assert.All(entities, entity => Assert.True(entity.ToBeRemoved));
+            return trace.ToArray();
+        }
+
+        void SetHand(Quaternion rotation)
+        {
+            pose.SetTransform(1, new BoneTransform(handPosition, rotation, Vector3.One));
+            mesh.CurrentModelPose.UpdateFromLocalPose(pose);
+        }
+
+        JObject ReadAsset(string name)
+        {
+            JToken info = Assert.Single(entries, entry => entry.Value<string>("name") == name);
+            string path = ((string)info["file_name"]!).Replace('\\', Path.DirectorySeparatorChar);
+            return JObject.Parse(File.ReadAllText(Path.Combine(sample, path)));
+        }
+    }
+
+    [Fact]
+    public void LosingEitherSpawnSourceKeepsItsValueWithoutFreezingTheOther()
+    {
+        var fixture = new Fixture();
+        var actor = fixture.AddActor("Actor");
+        var aim = new TransformComponent();
+        fixture.EnterRoot("Aim", aim);
+        var element = fixture.Particles(DirectedEmitter());
+        element.Anchor = new EffectAnchorData { Target = "Actor", Bone = "Hand", InheritBoneRotation = true };
+        element.VelocityFrame = new EffectVelocityFrameData { Target = "Aim" };
+        var director = fixture.Director();
+        Assert.True(director.PlayEffect(Effect(3, element)) > 0, director.LastEffectFailure);
+        var emitter = GetEmitters(fixture)[0];
+        var logger = new AnchorWarningLogger();
+        Logs.AddLogger(logger);
+        try
+        {
+            aim.LocalScale = new Vector3(-1, 1, 1);
+            actor.LocalPosition = Vector3.UnitX;
+            director.Step();
+            actor.LocalPosition = Vector3.UnitY;
+            director.Step();
+            AssertNear(Vector3.UnitY, LastBirth(emitter).Position);
+            AssertNear(new Vector3(2, 0, 3), LastBirth(emitter).Velocity);
+
+            actor.LocalScale = Vector3.Zero;
+            aim.LocalScale = Vector3.One;
+            aim.LocalOrientation = Quaternion.CreateFromAxisAngle(Vector3.UnitY, -MathHelper.PiOver2);
+            director.Step();
+            aim.LocalOrientation = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, MathHelper.PiOver2);
+            director.Step();
+            AssertNear(Vector3.UnitY, LastBirth(emitter).Position);
+            AssertNear(new Vector3(0, 2, 3), LastBirth(emitter).Velocity);
+
+            actor.LocalScale = Vector3.One;
+            actor.LocalPosition = Vector3.UnitZ;
+            director.Step();
+            AssertNear(Vector3.UnitZ, LastBirth(emitter).Position);
+            AssertNear(new Vector3(0, 2, 3), LastBirth(emitter).Velocity);
+        }
+        finally
+        {
+            Logs.Close();
+        }
+
+        Assert.Collection(logger.Warnings,
+            warning => Assert.Contains("keeps its last velocity frame", warning),
+            warning => Assert.Contains("keeps its last anchor placement", warning));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AVelocityFrameRequiresAValidFirstPlacementEvenWithASimpleAnchor(bool delayed)
+    {
+        var fixture = new Fixture();
+        var anchor = new TransformComponent { LocalPosition = Vector3.UnitX };
+        var aim = new TransformComponent { LocalScale = Vector3.Zero };
+        fixture.EnterRoot("Anchor", anchor);
+        fixture.EnterRoot("Aim", aim);
+        var element = fixture.Particles(DirectedEmitter());
+        element.StartSeconds = delayed ? StepSeconds : 0;
+        element.Anchor = new EffectAnchorData { Target = "Anchor", Follow = false };
+        element.VelocityFrame = new EffectVelocityFrameData { Target = "Aim", Follow = false };
+        var director = fixture.Director();
+        int id = director.PlayEffect(Effect(2, element));
+        if (!delayed)
+        {
+            Assert.True(id <= 0);
+            Assert.Contains("velocity_frame", director.LastEffectFailure);
+            Assert.True(Assert.Single(fixture.Elements()).ToBeRemoved);
+            return;
+        }
+
+        Assert.True(id > 0, director.LastEffectFailure);
+        var spawned = Assert.Single(fixture.Elements());
+        var emitter = GetEmitters(fixture)[0];
+        director.Step();
+        Assert.False(spawned.IsVisible);
+        Assert.False(spawned.IsEnabled);
+        Assert.Equal(0, emitter.AliveCount);
+        anchor.LocalPosition = Vector3.UnitY;
+        aim.LocalScale = Vector3.One;
+        aim.LocalOrientation = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, MathHelper.PiOver2);
+        director.Step();
+        Assert.True(spawned.IsEnabled);
+        AssertNear(Vector3.UnitY, LastBirth(emitter).Position);
+        AssertNear(new Vector3(0, 2, 3), LastBirth(emitter).Velocity);
+    }
+
+    [Theory]
+    [InlineData("Unknown", null, ParticleSimulationSpace.World, "Unknown")]
+    [InlineData("Aim", "Missing", ParticleSimulationSpace.World, "Missing")]
+    [InlineData("Aim", null, ParticleSimulationSpace.Local, "uses Local")]
+    public void InvalidVelocityFrameBindingsFailWithElementAndSourceContext(string target, string bone, ParticleSimulationSpace space,
+        string diagnostic)
+    {
+        var fixture = new Fixture();
+        fixture.AddActor("Aim");
+        var definition = DirectedEmitter();
+        definition.Simulation.SimulationSpace = space;
+        var element = fixture.Particles(definition);
+        element.Name = "Muzzle";
+        element.VelocityFrame = new EffectVelocityFrameData { Target = target, Bone = bone };
+        var director = fixture.Director();
+        Assert.True(director.PlayEffect(Effect(2, element)) <= 0);
+        Assert.Contains("Muzzle", director.LastEffectFailure);
+        Assert.Contains("velocity_frame", director.LastEffectFailure);
+        Assert.Contains(diagnostic, director.LastEffectFailure);
+        Assert.Empty(fixture.Elements());
+    }
+
+    [Fact]
+    public void EventTargetBirthKeepsItsOwnVelocityAndTheEventPosition()
+    {
+        var fixture = new Fixture();
+        var aim = new TransformComponent { LocalOrientation = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, MathHelper.PiOver2) };
+        fixture.EnterRoot("Aim", aim);
+        var source = DirectedEmitter();
+        var target = DirectedEmitter();
+        source.EmitterId = Guid.NewGuid();
+        target.EmitterId = Guid.NewGuid();
+        source.SubEmitters.Add(new ParticleSubEmitterRule(ParticleEventKind.Birth, target.EmitterId, 1));
+        var asset = new ParticleEffectAsset();
+        asset.Emitters.AddRange([source, target]);
+        var element = new VisualEffectParticlesElement
+        {
+            ParticleAssetId = fixture.Add(asset, "source-and-trail"),
+            Anchor = new EffectAnchorData { Position = new Vector3(1, 2, 3) },
+            VelocityFrame = new EffectVelocityFrameData { Target = "Aim" },
+        };
+        var director = fixture.Director();
+        Assert.True(director.PlayEffect(Effect(2, element)) > 0, director.LastEffectFailure);
+        var emitters = GetEmitters(fixture);
+        AssertNear(new Vector3(0, 2, 3), LastBirth(emitters[0]).InitialVelocity);
+        Particle fromEvent = LastBirth(emitters[1]);
+        AssertNear(new Vector3(1, 2, 3), fromEvent.Position);
+        AssertNear(new Vector3(2, 0, 3), fromEvent.InitialVelocity);
+    }
+
     [Fact]
     public void AProjectedBoneAnchor_MultipliesTurnsAndAddsInTheSelectedBasisBeforeProjection()
     {
@@ -1301,7 +1603,8 @@ public sealed class VisualEffectRuntimeTests
     [InlineData(false)]
     [InlineData(true)]
     [InlineData(true, true)]
-    public void AdvancingTheEffects_AllocatesNothing(bool childTarget, bool rigidBone = false)
+    [InlineData(true, true, true)]
+    public void AdvancingTheEffects_AllocatesNothing(bool childTarget, bool rigidBone = false, bool velocityFrame = false)
     {
         var fixture = new Fixture();
         var body = new SkinnedMeshComponent { SkinnedMesh = PlaySoundAtEntityCutsceneActionTests.CreateSkinnedMesh() };
@@ -1322,10 +1625,16 @@ public sealed class VisualEffectRuntimeTests
             InheritBoneRotation = rigidBone, OffsetInBoneSpace = rigidBone, GroundHeight = rigidBone ? 3f : null,
         };
         mesh.Tracks.Add(new VisualEffectPropertyTrack(VisualEffectProperty.Scale, Number(EffectTrackInterpolation.Linear, (0.0, 1f), (100.0, 2f))));
-        VisualEffectParticlesElement particles = fixture.Particles(Emitter(rate: 4f));
+        var definition = Emitter(rate: 4f);
+        VisualEffectParticlesElement particles = fixture.Particles(definition);
         if (rigidBone)
         {
             particles.Anchor = mesh.Anchor;
+        }
+        if (velocityFrame)
+        {
+            particles.VelocityFrame = new EffectVelocityFrameData { Target = "Hero", ChildPath = childPath };
+            definition.Simulation.SimulationSpace = ParticleSimulationSpace.World;
         }
         var bound = new VisualEffectBoundMeshesElement { Target = "Hero", ChildPath = childPath };
         bound.Tracks.Add(new VisualEffectPropertyTrack(VisualEffectProperty.TintAmount, Number(EffectTrackInterpolation.Linear, (0.0, 0f), (100.0, 1f))));
@@ -1350,6 +1659,22 @@ public sealed class VisualEffectRuntimeTests
     // ---- Helpers ---------------------------------------------------------------------------------------------
 
     private static StaticModelEffectDraw Draw(Entity element) => ((StaticModelComponent)element.RootComponent!).EffectDraw!;
+
+    private static ParticleEmitterRuntime[] GetEmitters(Fixture fixture)
+        => Assert.IsType<ParticleSystemComponent>(Assert.Single(fixture.Elements()).RootComponent).RuntimeInstance!.Emitters;
+
+    private static Particle LastBirth(ParticleEmitterRuntime emitter) => emitter.Particles[emitter.AliveParticleIndices[^1]];
+
+    private static ParticleEmitterDefinition DirectedEmitter()
+    {
+        var emitter = Emitter(Rate);
+        emitter.Shape.ShapeType = ParticleShapeType.Point;
+        emitter.Shape.RotationDegrees = new Vector3(0, 0, -90);
+        emitter.Simulation.SimulationSpace = ParticleSimulationSpace.World;
+        emitter.Initial.Speed = FloatRange.Constant(2);
+        emitter.Initial.VelocityAdd = Vector3Range.Constant(Vector3.UnitZ * 3);
+        return emitter;
+    }
 
     private static EffectTrack Number(EffectTrackInterpolation interpolation, params (double Time, float Value)[] keys)
     {
@@ -1468,10 +1793,10 @@ public sealed class VisualEffectRuntimeTests
 
         public CutsceneDirector Director() => World.RuntimeSystems.CreateCutsceneDirector(Rate);
 
-        public Guid Add<T>(T asset, string name)
+        public Guid Add<T>(T asset, string name, Guid? assetId = null)
             where T : class
         {
-            Guid id = Guid.NewGuid();
+            Guid id = assetId ?? Guid.NewGuid();
             string fileName = $"{name}-{id:N}.asset";
             _infos[id] = new AssetInfo(id) { Name = name, FileName = fileName };
             if (!_assets.TryGetValue(typeof(T), out Dictionary<string, object> map))

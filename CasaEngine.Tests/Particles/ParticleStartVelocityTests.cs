@@ -31,6 +31,49 @@ public class ParticleStartVelocityTests
     }
 
     [Fact]
+    public void ASeparateVelocityFrameKeepsShapePointsMeshOrientationAndTheSeededSequence()
+    {
+        var definition = CreateDefinition(ParticleSimulationSpace.World, capacity: 4);
+        definition.Shape.ShapeType = ParticleShapeType.Sphere;
+        definition.Shape.Radius = 2f;
+        definition.Initial.Speed = new FloatRange(1f, 4f);
+        definition.Initial.VelocityAdd = new Vector3Range(new Vector3(1, 2, 3), new Vector3(2, 4, 5));
+        definition.Initial.VelocityAddZGrid = new DiscreteFloatRange(0.75f, 0.25f, 3);
+        definition.Initial.MeshYawDegrees = new DiscreteFloatRange(-45f, 45f, 3);
+        definition.Renderer.RenderMode = ParticleRenderMode.Mesh;
+        var position = new Vector3(7, 9, 11);
+        var anchorRotation = Quaternion.CreateFromAxisAngle(Vector3.UnitX, 0.5f);
+        var aimRotation = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, MathHelper.PiOver2);
+        Matrix matrix = Matrix.CreateScale(2, 3, 4) * Matrix.CreateFromQuaternion(anchorRotation) * Matrix.CreateTranslation(position);
+        var legacy = new ParticleEmitterRuntime(definition, 77u)
+        {
+            WorldMatrix = matrix,
+            WorldEmissionRotation = anchorRotation,
+        };
+        var aimed = new ParticleEmitterRuntime(definition, 77u)
+        {
+            WorldMatrix = matrix,
+            WorldEmissionRotation = anchorRotation,
+            WorldInitialVelocityRotation = aimRotation,
+        };
+
+        Assert.Equal(4, legacy.Emit(4));
+        Assert.Equal(4, aimed.Emit(4));
+        Assert.Equal(legacy.RandomState, aimed.RandomState);
+        for (int index = 0; index < 4; index++)
+        {
+            Particle baseline = legacy.Particles[index];
+            Particle particle = aimed.Particles[index];
+            Assert.NotEqual(position, particle.Position);
+            Assert.Equal(baseline.Position, particle.Position);
+            Assert.Equal(baseline.WorldMeshOrientation, particle.WorldMeshOrientation);
+            Vector3 localVelocity = Vector3.Transform(baseline.InitialVelocity, Quaternion.Inverse(anchorRotation));
+            AssertClose(Vector3.Transform(localVelocity, aimRotation), particle.InitialVelocity);
+            Assert.Equal(particle.InitialVelocity, particle.Velocity);
+        }
+    }
+
+    [Fact]
     public void ContinuousVelocityAxisStillDrawsAfterADiscreteAxis()
     {
         const uint seed = 4071982377u;
