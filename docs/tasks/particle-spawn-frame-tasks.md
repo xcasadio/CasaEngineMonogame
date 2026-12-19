@@ -92,7 +92,7 @@ Garder `anchor` comme source de la position et de la pose d'émission. Sur le m�
 
 ## Phase 2 — Édition et aperçu
 
-### 🧪 T2.1 — Éditer les deux sources et vérifier l'aperçu
+### ✅ T2.1 — Éditer les deux sources et vérifier l'aperçu
 
 - Objectif : éditer et prévisualiser la même liaison que le runtime.
 - Fichiers : `VisualEffectAssetInspectorPanel.cs`, `VisualEffectAssetEditing.cs`, `VisualEffectPreviewAssessment.cs`, `VisualEffectPreviewPlayback.cs` ou `VisualEffectPreviewViewport.cs` selon le point d'intégration ; tests existants de l'inspecteur et de l'aperçu `.vfx`.
@@ -105,7 +105,7 @@ Garder `anchor` comme source de la position et de la pose d'émission. Sur le m�
 
 ## Phase 3 — Démo, recette et documentation
 
-### 🧪 T3.1 — Montrer des naissances indépendantes de la trajectoire
+### ✅ T3.1 — Montrer des naissances indépendantes de la trajectoire
 
 - Objectif : démontrer le réglage sur une entité animée avec le même asset dans le runtime et l'éditeur.
 - Fichiers : `CasaEngine.Demos/Demos/EffectAssetDemo.cs`, `Projects/SkinnedAnimationSample` (nouveau `.vfx` catalogué et `.particle` seulement si nécessaire), tests de sample, documentation [Visual effects](../engine/visual-effects.md).
@@ -118,6 +118,7 @@ Garder `anchor` comme source de la position et de la pose d'émission. Sur le m�
 
 ---
 
+- Recette de l'auteur (éditeur et démo) : acceptée le 2026-12-19 (« recette OK »). Vérification indépendante : CONFIRMED.
 ## Risques
 
 - Une rotation réutilisée pour les trois sorties (point de forme, vitesse, maillage) ferait réussir un test de vitesse tout en modifiant la naissance ou le rendu. Comparer les trois séparément et garder un témoin sans le nouveau champ.
