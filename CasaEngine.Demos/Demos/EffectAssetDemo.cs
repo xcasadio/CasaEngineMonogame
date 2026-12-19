@@ -65,6 +65,7 @@ public sealed class EffectAssetDemo : Demo
     private const string EffectsFolder = "Effects";
     private const string PauseStepVariable = "CASAENGINE_EFFECT_DEMO_PAUSE_STEP";
     private const string SampleVariable = "CASAENGINE_PARTICLE_EVENTS_SAMPLE";
+    private const string RestSpeedSampleVariable = "CASAENGINE_PARTICLE_REST_SPEED_SAMPLE";
     private const string SpawnFrameSampleVariable = "CASAENGINE_PARTICLE_SPAWN_FRAME_SAMPLE";
     private const string HandBone = "mixamorig:LeftHand";
 
@@ -123,7 +124,9 @@ public sealed class EffectAssetDemo : Demo
     private Quaternion _handBindRotation;
     private Func<Guid, AssetInfo> _previousAssetResolver;
     private bool _usingContactSample;
+    private bool _usingRestSpeedSample;
     private readonly List<Vector3> _contacts = new(2);
+    private readonly int[] _restSpeedContacts = new int[2];
     private readonly List<string> _firstSamplePlayback = [];
 
     public override string Title => "Visual effect asset demo";
@@ -174,11 +177,17 @@ public sealed class EffectAssetDemo : Demo
 
         string spawnFrameSample = Environment.GetEnvironmentVariable(SpawnFrameSampleVariable);
         string contactSample = Environment.GetEnvironmentVariable(SampleVariable);
+        string restSpeedSample = Environment.GetEnvironmentVariable(RestSpeedSampleVariable);
         if (!string.IsNullOrWhiteSpace(spawnFrameSample))
         {
             _spawnFrameEffect = LoadSample(Path.GetFullPath(spawnFrameSample), "ParticleSpawnFrames");
             _aimEntity = new Entity { Name = "SpawnFrameAim", RootComponent = new TransformComponent() };
             _world.AddEntity(_aimEntity);
+        }
+        else if (!string.IsNullOrWhiteSpace(restSpeedSample))
+        {
+            _contactEffect = LoadSample(Path.GetFullPath(restSpeedSample), "ParticleRestSpeed");
+            _usingContactSample = _usingRestSpeedSample = true;
         }
         else if (!string.IsNullOrWhiteSpace(contactSample))
         {
@@ -323,7 +332,15 @@ public sealed class EffectAssetDemo : Demo
         }
         else if (_usingContactSample)
         {
-            _traceText.Append("ParticleContacts | recorded ground contacts: ").Append(_contacts.Count).Append(" | ").AppendLine(_sparkComparison);
+            if (_usingRestSpeedSample)
+            {
+                _traceText.Append("Automatic (left): ").Append(_restSpeedContacts[0])
+                    .Append(" | Explicit 0.05 m/s (right): ").Append(_restSpeedContacts[1]).Append(" | ").AppendLine(_sparkComparison);
+            }
+            else
+            {
+                _traceText.Append("ParticleContacts | recorded ground contacts: ").Append(_contacts.Count).Append(" | ").AppendLine(_sparkComparison);
+            }
         }
         else
         {
@@ -359,6 +376,7 @@ public sealed class EffectAssetDemo : Demo
             _game.AssetContentManager.RuntimeContext.ResolveAssetInfo = _previousAssetResolver;
         }
         _usingContactSample = false;
+        _usingRestSpeedSample = false;
         _previousAssetResolver = null;
         _contactEffect = null;
         _spawnFrameEffect = null;
@@ -783,8 +801,12 @@ public sealed class EffectAssetDemo : Demo
         if (_usingContactSample)
         {
             _contacts.Clear();
-            Logs.WriteInfo($"[ParticleContacts] Stop: {stopped} -> {_director.EffectCount} active effects.");
-            _director.PlayEffect(_contactEffect, roles: new Dictionary<string, Entity> { ["actor"] = _characterEntity });
+            Array.Clear(_restSpeedContacts);
+            Logs.WriteInfo($"[{_contactEffect.Name}] Stop: {stopped} -> {_director.EffectCount} active effects.");
+            if (_director.PlayEffect(_contactEffect, roles: new Dictionary<string, Entity> { ["actor"] = _characterEntity }) <= 0)
+            {
+                throw new InvalidOperationException($"Cannot play {_contactEffect.Name}: {_director.LastEffectFailure}");
+            }
             LogContactStep();
             return;
         }
@@ -964,6 +986,12 @@ public sealed class EffectAssetDemo : Demo
 
     private void LogContactStep()
     {
+        if (_usingRestSpeedSample)
+        {
+            LogRestSpeedStep();
+            return;
+        }
+
         var line = new StringBuilder();
         line.Append(CultureInfo.InvariantCulture, $"s={_playStep / (double)StepsPerSecond:F3}");
         if (FindElementEntity(_contactEffect, 0)?.GetComponent<ParticleSystemComponent>()?.RuntimeInstance is { } system)
@@ -1030,6 +1058,46 @@ public sealed class EffectAssetDemo : Demo
         {
             _trace.RemoveAt(0);
         }
+    }
+
+    private void LogRestSpeedStep()
+    {
+        var trace = new StringBuilder();
+        for (int index = 0; index < _restSpeedContacts.Length; index++)
+        {
+            var system = FindElementEntity(_contactEffect, index)?.GetComponent<ParticleSystemComponent>()?.RuntimeInstance;
+            if (system == null)
+            {
+                continue;
+            }
+
+            var sparks = system.Emitters[1];
+            int newborns = 0;
+            Vector3 point = default;
+            foreach (int i in sparks.AliveParticleIndices)
+            {
+                ref Particle spark = ref sparks.GetParticle(i);
+                if (spark.AgeSteps == 0)
+                {
+                    point = spark.Position;
+                    newborns++;
+                }
+            }
+            if (newborns == 0)
+            {
+                continue;
+            }
+
+            _contacts.Add(point);
+            int ordinal = ++_restSpeedContacts[index];
+            string line = $"step {_playStep} | {_contactEffect.Elements[index].Name}: contact {ordinal}, "
+                + $"{newborns} sparks at {Point(point)}, casings alive: {system.Emitters[0].AliveCount}";
+            trace.AppendLine(line);
+            Logs.WriteInfo($"[ParticleRestSpeed] play {_playCount}: {line}");
+            _trace.Add(line);
+        }
+
+        CompareSampleStep(trace.ToString());
     }
 
     private void CompareSampleStep(string text)

@@ -12,6 +12,7 @@ An editor sample with a rigged character and its animation clips, to see a `.ske
 - `Entities/SoldierHierarchy.entity` and `Effects/SoldierFade.vfx`: a nested `Rig/Soldier` stand-in and an effect that fades only the soldier.
 - `Effects/HandSparkPreview.vfx`: a box that grows from zero on the soldier's left hand and an independent particle element. The box is copied from `Projects/SampleProject/Entities/Box.staticModel`.
 - `Effects/ParticleContacts.vfx`: a casing emitted from the posed left hand, with sparks at birth and at both ground contacts; the second contact ends the casing. Three laterally distinct dust takes project the hand onto the ground. Two stationary horizontal mesh strips show different seeded yaw angles; a star uses the legacy billboard path.
+- `Effects/ParticleRestSpeed.vfx`: two identical weak bounces with automatic rest on the left and an explicit 0.05 m/s threshold on the right.
 - `Effects/ParticleSpawnFrames.vfx` and `Particles/SpawnFrameSpark.particle`: three bursts per element with independent follow settings for the hand origin and the initial velocity axes.
 - `Particles/PreviewSparks.particle`: a warm burst and a trailing cool emitter, each with a lifetime gradient. They share the catalogued `soft_particle.texture` and its PNG, copied from `Projects/SampleProject/Textures`.
 - `Cutscenes/UnboundPreview.cutscene`: a one-second sequence with a midpoint event, no roles, and no demo or startup world association. Use `Approach.cutscene` as the linked control.
@@ -90,6 +91,11 @@ The casing prism, the arrow strip and its embedded texture, and the analytical s
 1. Run `python Tools/generate-particle-events-sample.py <scratch-folder>` to generate the sources.
 2. In your working copy of the sample, set the existing `Models/ParticleEvents` folder aside and create an empty `Models/ParticleEvents` folder. Import `casing.gltf` and `direction-strip.gltf` from the scratch folder into the empty folder using the Content Browser. The normal static-model importer copies the sources and writes the models, materials and the strip's extracted image and texture. Import into the empty folder so the editor does not rename either file to avoid a collision.
 3. Close the editor for this project; run `python Tools/generate-particle-events-sample.py <sample-copy> --finalize`. This assigns stable catalog IDs, updates the references emitted by the importer together, and writes the particle assets, masks, descriptors and effect. Reopen the project to reload its catalog.
+
+### Configurable particle rest speed (ADR-0347)
+
+1. Open `Effects/ParticleRestSpeed.vfx` in the editor. No preview entity is required. The 15 steps/s preview opens paused on the two births at step 6. Use **Step** to reach 8: both casings spawn eight sparks. At step 9, the left casing stays on the plane; the right emits eight more sparks and ends. The [runtime demo](../../docs/engine/demos-check-notes.md#catalogued-particle-rest-speed) labels the sides and logs each contact.
+2. In a copy of the project, open `Particles/WeakBounceExplicit.particle`. In **Collision**, check **Override Rest Speed** and **Rest Speed (m/s)** (0.05). Try zero, Undo/Redo, then save, close and reopen: zero remains an explicit threshold. Turn the override off, save and reopen: it remains off, the speed input is hidden, and the asset no longer needs v4. Restore the original 0.05 before comparing the sides again.
 
 ### Independent particle spawn frames (ADR-0346)
 

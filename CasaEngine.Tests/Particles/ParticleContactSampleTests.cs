@@ -162,6 +162,62 @@ public sealed class ParticleContactSampleTests(ITestOutputHelper output)
         }
     }
 
+    [Theory]
+    [InlineData(15, 2)]
+    [InlineData(60, 6)]
+    public void WeakBounceSampleShowsOneAutomaticAndTwoExplicitContacts(int cadence, int firstContact)
+    {
+        string project = Path.Combine(LegacyCameraEntityDataTests.FindRepositoryRoot(), "Projects", "SkinnedAnimationSample");
+        JToken catalogue = JObject.Parse(File.ReadAllText(Path.Combine(project, "AssetInfos.json")))["asset_infos"]!;
+        JToken effectEntry = Assert.Single(catalogue, entry => (string)entry["name"]! == "ParticleRestSpeed");
+        JToken[] elements = ReadAsset(effectEntry)["elements"]!.ToArray();
+        Assert.Equal(2, elements.Length);
+
+        for (int index = 0; index < elements.Length; index++)
+        {
+            bool explicitSpeed = index == 1;
+            JToken element = elements[index];
+            JToken entry = Assert.Single(catalogue, asset => (string)asset["id"]! == (string)element["particle"]!);
+            var fixture = new ParticleEffectAsset();
+            fixture.Load(ReadAsset(entry));
+            Assert.Empty(fixture.Validate());
+            Assert.Equal(explicitSpeed ? 0.05f : (float?)null, fixture.Emitters[0].Collision.RestSpeed);
+
+            JToken position = element["anchor"]!["position"]!;
+            var origin = new Vector3((float)position["x"]!, (float)position["y"]!, (float)position["z"]!);
+            var runtime = new ParticleRuntimeInstance(fixture) { WorldMatrix = Matrix.CreateTranslation(origin) };
+            runtime.Play();
+            runtime.Step(cadence);
+            var parent = runtime.Emitters[0];
+            var sparks = runtime.Emitters[1];
+            Assert.Equal(1, parent.AliveCount);
+            for (int age = 1; age <= firstContact + 3; age++)
+            {
+                runtime.Step(cadence);
+                bool contact = age == firstContact || (explicitSpeed && age == firstContact + 1);
+                Particle[] newborns = sparks.AliveParticleIndices.ToArray().Select(i => sparks.GetParticle(i))
+                    .Where(p => p.AgeSteps == 0).ToArray();
+                Assert.Equal(contact ? 8 : 0, newborns.Length);
+                if (contact)
+                {
+                    Assert.All(newborns, p =>
+                    {
+                        Assert.Equal(0.02f, p.Position.Y);
+                        Assert.Equal(newborns[0].Position, p.Position);
+                    });
+                }
+                Assert.Equal(explicitSpeed && age > firstContact ? 0 : 1, parent.AliveCount);
+                if (!explicitSpeed && age >= firstContact)
+                {
+                    Assert.True(parent.GetParticle(parent.AliveParticleIndices[0]).Grounded);
+                }
+            }
+        }
+
+        JObject ReadAsset(JToken entry) => JObject.Parse(File.ReadAllText(Path.Combine(project,
+            ((string)entry["file_name"]!).Replace('\\', Path.DirectorySeparatorChar))));
+    }
+
     [Fact]
     public void TheTwoStripsKeepTheirDistinctSeededYawWhenTheirEmitterMoves()
     {

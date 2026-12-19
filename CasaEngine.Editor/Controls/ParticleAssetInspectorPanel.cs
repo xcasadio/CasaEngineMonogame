@@ -816,6 +816,30 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
             value => collision.TangentialRetention = value, 1f), "Tangential Retention", "Unitless. One preserves tangential speed.");
         group.Property("limit", CreateInt("Contact Limit", () => collision.ContactLimit, 0, int.MaxValue,
             value => collision.ContactLimit = value, 0), "Contact Limit", "Zero allows unlimited contacts. A positive limit ends the particle on that contact.");
+        group.Property("overriderestspeed", CreateProperty("Override Rest Speed", () => collision.RestSpeed.HasValue,
+            value => collision.RestSpeed = value ? collision.RestSpeed ?? 0f : null, false, refreshInspector: true),
+            "Override Rest Speed", "Off (automatic): use the speed gained from vertical gravity over a full simulation step.");
+        if (collision.RestSpeed.HasValue)
+        {
+            string error = null;
+            group.Property("restspeed", new InspectorProperty<float>(() => collision.RestSpeed.GetValueOrDefault(), value =>
+                {
+                    if (!float.IsFinite(value) || value < 0f)
+                    {
+                        error = "Rest Speed must be finite and non-negative.";
+                        SetStatus(error);
+                        return false;
+                    }
+
+                    error = null;
+                    ApplyChange(() => collision.RestSpeed = value, "Rest Speed");
+                    return true;
+                })
+                .WithDefaultValue(0f)
+                .WithMetadata(new InspectorPropertyMetadata { Minimum = 0, Maximum = float.MaxValue, Step = 0.05 })
+                .WithErrorMessage(() => error),
+                "Rest Speed (m/s)", "Settle at or below this outgoing normal speed. Zero keeps all positive rebounds.");
+        }
         BuildGrid(group, "jitterx", "Bounce X Jitter (m/s)", "Off: no X perturbation.", () => collision.JitterX, value => collision.JitterX = value);
         BuildGrid(group, "jittery", "Bounce Y Jitter (m/s)", "Off: no Y perturbation.", () => collision.JitterY, value => collision.JitterY = value);
         BuildGrid(group, "jitterz", "Bounce Z Jitter (m/s)", "Off: no Z perturbation.", () => collision.JitterZ, value => collision.JitterZ = value);

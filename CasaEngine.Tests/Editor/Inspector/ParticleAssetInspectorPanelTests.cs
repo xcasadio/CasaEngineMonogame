@@ -759,6 +759,50 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
     }
 
     [Fact]
+    public void Collision_Rest_Speed_Keeps_Explicit_Zero_Separate_From_Automatic()
+    {
+        var rig = Open();
+        using var panel = rig.Panel;
+        const string prefix = "emitters/emitter0/collision/";
+        Assert.True(Prop<ParticleSimulationSpace>(rig, "emitters/emitter0/simulation/space").TrySetValue(ParticleSimulationSpace.World));
+        Assert.True(Prop<bool>(rig, prefix + "enabled").TrySetValue(true));
+        Assert.False(Prop<bool>(rig, prefix + "overriderestspeed").GetValue());
+        Assert.True(Prop<bool>(rig, prefix + "overriderestspeed").TrySetValue(true));
+        Assert.Equal(0f, Prop<float>(rig, prefix + "restspeed").GetValue());
+        AssertSaved(4, 0f);
+
+        var restSpeed = Prop<float>(rig, prefix + "restspeed");
+        Assert.False(restSpeed.TrySetValue(float.NaN));
+        Assert.Contains("finite", restSpeed.ErrorMessage);
+        Assert.True(restSpeed.TrySetValue(0.05f));
+        Stack().Undo();
+        Assert.Equal(0f, rig.Emitter(0).Collision.RestSpeed);
+        Stack().Redo();
+        Assert.Equal(0.05f, rig.Emitter(0).Collision.RestSpeed);
+
+        AssertSaved(4, 0.05f);
+        Assert.True(panel.ReloadFromDisk());
+        Assert.Equal(0.05f, Prop<float>(rig, prefix + "restspeed").GetValue());
+        Assert.True(Prop<bool>(rig, prefix + "overriderestspeed").TrySetValue(false));
+        Assert.Null(rig.Emitter(0).Collision.RestSpeed);
+        Stack().Undo();
+        Assert.Equal(0.05f, rig.Emitter(0).Collision.RestSpeed);
+        Stack().Redo();
+        AssertSaved(3, null);
+        Assert.True(panel.ReloadFromDisk());
+        Assert.False(Prop<bool>(rig, prefix + "overriderestspeed").GetValue());
+
+        void AssertSaved(int version, float? speed)
+        {
+            Assert.True(panel.TrySaveLoadedAsset(out string? error), error);
+            var json = JObject.Parse(File.ReadAllText(Path.Combine(_projectDirectory, "fire.particle")));
+            Assert.Equal(version, json.Value<int>("version"));
+            Assert.Equal(version, json.Value<int>("schema_version"));
+            Assert.Equal(speed, (float?)json["emitters"]![0]!["collision"]!["rest_speed"]);
+        }
+    }
+
+    [Fact]
     public void Inspector_Bounds_Collision_Values_Before_They_Reach_The_Runtime()
     {
         var rig = Open();

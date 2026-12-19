@@ -62,7 +62,7 @@ Régler par émetteur la vitesse normale sous laquelle un rebond se termine en a
 - Résultat : build Debug moteur réussi et 395 tests ciblés réussis. Trace historique identique sur les deux horloges, sorties des sept assets de référence identiques, et 0 octet alloué pendant l'avance mesurée du retour bref.
 - Commit : `feat(particles): make ground rest speed configurable`
 
-### ⏳ T1.2 — Éditer le seuil et montrer les deux issues
+### 🧪 T1.2 — Éditer le seuil et montrer les deux issues
 
 - Objectif : régler et recetter le comportement depuis le même asset que le runtime.
 - Fichiers : `ParticleAssetInspectorPanel.cs`, `ParticleAssetInspectorPanelTests.cs`, `Projects/SkinnedAnimationSample` (assets, catalogue et README), `EffectAssetDemo.cs`, `ParticleContactSampleTests.cs` et [documentation de l'inspecteur](../engine/particle-system-features.md#editor).
@@ -70,11 +70,12 @@ Régler par émetteur la vitesse normale sous laquelle un rebond se termine en a
   1. Dans **Collision**, proposer le mode automatique par défaut et la valeur explicite **Rest Speed (m/s)** en mode réglé ; distinguer `0` du défaut. Utiliser l'historique existant et la validation de l'inspecteur.
   2. Ajouter une variante faible à côté de `ParticleContacts.vfx`, sans modifier le témoin historique. Comparer deux émetteurs identiques sauf le réglage, avec deux cibles `Contact` distinctes et un seul parent émis par cas ; documenter la cadence, les pas de contact et la manipulation éditeur/démo.
 - Validation : éditer, annuler/rétablir, sauvegarder, recharger et revenir à l'automatique ; vérifier la disparition du champ et le retour à la version minimale. Lancer le sample dans l'éditeur et la démo, vérifier les deux issues, puis soumettre la recette avant fusion.
+- Résultat : 422 tests ciblés réussis, dont l'aller-retour de l'inspecteur et les contacts du sample à 15 et 60 pas/s ; suite complète : 13 400 réussis, 0 échec. Les deux solutions sont construites en Debug et le contrôle documentaire strict ne relève aucune violation. L'éditeur ouvre les deux documents et la démo confirme les salves au pas 8 des deux côtés, puis au pas 9 seulement à droite, où la douille disparaît. La manipulation interactive par l'auteur reste à faire.
 - Commit : `feat(editor): expose and demonstrate particle rest speed`
 
 ## Points ouverts
 
-Aucun point bloquant identifié. Le contrat proposé et les critères de recette sont soumis à l'approbation du plan.
+Le plan est approuvé. La recette de l'auteur reste à faire avant fusion et acceptation de l'ADR.
 
 ## Hors périmètre
 

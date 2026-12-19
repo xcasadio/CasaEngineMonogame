@@ -189,6 +189,21 @@
       "file_name": "Effects\\ParticleContacts.vfx"
     },
     {
+      "id": "43e0116c-1be1-46a4-8c17-64163488c30d",
+      "name": "WeakBounceAutomatic",
+      "file_name": "Particles\\WeakBounceAutomatic.particle"
+    },
+    {
+      "id": "a99143d2-30cb-43eb-9c1e-7878fcbf5325",
+      "name": "WeakBounceExplicit",
+      "file_name": "Particles\\WeakBounceExplicit.particle"
+    },
+    {
+      "id": "ba47b665-e8bf-4855-b82b-b0118923365e",
+      "name": "ParticleRestSpeed",
+      "file_name": "Effects\\ParticleRestSpeed.vfx"
+    },
+    {
       "id": "1547c8b5-b229-4627-9865-e73fbf245903",
       "name": "SpawnFrameSpark",
       "file_name": "Particles\\SpawnFrameSpark.particle"
