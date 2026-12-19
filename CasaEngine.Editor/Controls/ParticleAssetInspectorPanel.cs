@@ -727,6 +727,10 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
             {
                 emitter.Renderer.ModelAssetId = Guid.Empty;
             }
+            else
+            {
+                emitter.Renderer.BillboardPivot = Vector2.Zero;
+            }
         }, Defaults.Renderer.RenderMode), "Render Mode",
             "Mesh needs a static model and read-only depth with Alpha or Additive blending. Quad textures, flipbook and mirroring must be off.");
         rendering.Property("model", CreateProperty("Static Model", () => emitter.Renderer.ModelAssetId,
@@ -746,6 +750,25 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
         rendering.Property("flipxprobability", CreateFloat("Flip X Probability", () => emitter.Flip.XProbability, 0f, 1f, 0.05f, value => emitter.Flip.XProbability = value, Defaults.Flip.XProbability), "Flip X Probability");
         rendering.Property("flipyprobability", CreateFloat("Flip Y Probability", () => emitter.Flip.YProbability, 0f, 1f, 0.05f, value => emitter.Flip.YProbability = value, Defaults.Flip.YProbability), "Flip Y Probability");
         rendering.Property("cameraoffset", CreateFloat("Camera Offset", () => emitter.Renderer.CameraOffset, -1000f, 1000f, 0.05f, value => emitter.Renderer.CameraOffset = value, Defaults.Renderer.CameraOffset), "Camera Offset");
+        string pivotError = null;
+        rendering.Property("billboardpivot", new InspectorProperty<Vector2>(() => emitter.Renderer.BillboardPivot, value =>
+            {
+                if (!float.IsFinite(value.X) || !float.IsFinite(value.Y))
+                {
+                    pivotError = "Billboard Pivot components must be finite.";
+                    SetStatus(pivotError);
+                    return false;
+                }
+
+                pivotError = null;
+                ApplyChange(() => emitter.Renderer.BillboardPivot = value, "Billboard Pivot");
+                return true;
+            })
+            .WithDefaultValue(Vector2.Zero)
+            .WithMetadata(new InspectorPropertyMetadata { Step = 0.05d })
+            .WithIsEnabled(() => emitter.Renderer.RenderMode != ParticleRenderMode.Mesh)
+            .WithErrorMessage(() => pivotError),
+            "Billboard Pivot (size fractions)", "Anchored point from the center: +X right, +Y up; (0, -0.5) anchors the bottom edge. Follows the flipped image.");
         rendering.Property("flipbookfps", CreateFloat("Flipbook FPS", () => emitter.Renderer.Flipbook.FramesPerSecond, 0f, 240f, 1f, value => emitter.Renderer.Flipbook.FramesPerSecond = value, Defaults.Renderer.Flipbook.FramesPerSecond), "Flipbook FPS");
 
         var curves = group.Group(CurvesGroup.Id, CurvesGroup.Label);

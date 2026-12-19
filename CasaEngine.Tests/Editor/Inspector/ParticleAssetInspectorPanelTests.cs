@@ -803,6 +803,41 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
     }
 
     [Fact]
+    public void Billboard_Pivot_Is_Undoable_Persists_And_Resets_When_Switching_To_Mesh()
+    {
+        var rig = Open();
+        using var panel = rig.Panel;
+        const string prefix = "emitters/emitter0/rendering/";
+        var pivot = new Vector2(-0.25f, -0.5f);
+        Assert.False(Prop<Vector2>(rig, prefix + "billboardpivot").TrySetValue(new Vector2(float.NaN, 0f)));
+        Assert.True(Prop<Vector2>(rig, prefix + "billboardpivot").TrySetValue(pivot));
+        Stack().Undo();
+        Assert.Equal(Vector2.Zero, rig.Emitter(0).Renderer.BillboardPivot);
+        Stack().Redo();
+        Assert.Equal(pivot, rig.Emitter(0).Renderer.BillboardPivot);
+        AssertSaved(5);
+        Assert.True(panel.ReloadFromDisk());
+        Assert.Equal(pivot, Prop<Vector2>(rig, prefix + "billboardpivot").GetValue());
+
+        Assert.True(Prop<ParticleRenderMode>(rig, prefix + "mode").TrySetValue(ParticleRenderMode.Mesh));
+        Assert.Equal(Vector2.Zero, rig.Emitter(0).Renderer.BillboardPivot);
+        Stack().Undo();
+        Assert.Equal(pivot, rig.Emitter(0).Renderer.BillboardPivot);
+        Assert.True(Prop<Vector2>(rig, prefix + "billboardpivot").TrySetValue(Vector2.Zero));
+        AssertSaved(2);
+        Assert.True(panel.ReloadFromDisk());
+        Assert.Equal(Vector2.Zero, Prop<Vector2>(rig, prefix + "billboardpivot").GetValue());
+
+        void AssertSaved(int version)
+        {
+            Assert.True(panel.TrySaveLoadedAsset(out string? error), error);
+            var json = JObject.Parse(File.ReadAllText(Path.Combine(_projectDirectory, "fire.particle")));
+            Assert.Equal(version, json.Value<int>("version"));
+            Assert.Equal(version == 5, json["emitters"]![0]!["renderer"]!["billboard_pivot"] != null);
+        }
+    }
+
+    [Fact]
     public void Inspector_Bounds_Collision_Values_Before_They_Reach_The_Runtime()
     {
         var rig = Open();

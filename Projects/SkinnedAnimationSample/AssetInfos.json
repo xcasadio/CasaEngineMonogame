@@ -212,6 +212,31 @@
       "id": "f0d38970-5da5-404b-bc5a-da0e6bfdd206",
       "name": "ParticleSpawnFrames",
       "file_name": "Effects\\ParticleSpawnFrames.vfx"
+    },
+    {
+      "id": "b552f79d-1092-46cd-90d5-bc47c5dd4a11",
+      "name": "BillboardPivotCentered",
+      "file_name": "Particles\\BillboardPivotCentered.particle"
+    },
+    {
+      "id": "b552f79d-1092-46cd-90d5-bc47c5dd4a12",
+      "name": "BillboardPivotBottom",
+      "file_name": "Particles\\BillboardPivotBottom.particle"
+    },
+    {
+      "id": "b552f79d-1092-46cd-90d5-bc47c5dd4a13",
+      "name": "ParticleBillboardPivot",
+      "file_name": "Effects\\ParticleBillboardPivot.vfx"
+    },
+    {
+      "id": "b552f79d-1092-46cd-90d5-bc47c5dd4a14",
+      "name": "contact-outline",
+      "file_name": "Textures\\ParticleEvents\\contact-outline.texture"
+    },
+    {
+      "id": "b552f79d-1092-46cd-90d5-bc47c5dd4a15",
+      "name": "contact-outline-image",
+      "file_name": "Textures\\ParticleEvents\\contact-outline.png"
     }
   ]
 }

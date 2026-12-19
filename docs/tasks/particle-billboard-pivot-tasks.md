@@ -41,7 +41,7 @@ Le [Sprite Renderer de Niagara](https://dev.epicgames.com/documentation/en-us/un
 
 ## Validation globale
 
-- `dotnet build CasaEngine.MonoGame.sln`, `dotnet build CasaEngine.Editor.MonoGame.sln`, `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj` et `bash Tools/check-docs.sh --strict`.
+- `dotnet build CasaEngine.MonoGame.sln`, `dotnet build CasaEngine.Editor.MonoGame.sln`, `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj` et `bash tools/check-docs.sh --strict`.
 - Démo et aperçu avec le même asset : rejouer un contact, contrôler le point d'émission et le bord du quad sur un repère, puis soumettre la recette avant fusion.
 
 ## Phase 1 — Rendu, édition et recette
@@ -70,7 +70,7 @@ Le [Sprite Renderer de Niagara](https://dev.epicgames.com/documentation/en-us/un
 - Résultat : build Debug moteur réussi ; 395 tests de particules réussis, dont les empreintes v2/v3/v4, les sommets neutres, les traces de contacts et le chemin chaud sans allocation.
 - Commit : `feat(particles): add a render pivot to billboard quads`
 
-### ⏳ T1.2 — Éditer le pivot et montrer le point d'ancrage
+### 🧪 T1.2 — Éditer le pivot et montrer le point d'ancrage
 
 - Objectif : régler le pivot et voir le même rendu dans l'éditeur et en exécution.
 - Fichiers : `ParticleAssetInspectorPanel.cs`, `ParticleAssetInspectorPanelTests.cs`, `Projects/SkinnedAnimationSample` (assets, catalogue et README), `EffectAssetDemo.cs` et [documentation de l'inspecteur](../engine/particle-system-features.md#editor).
@@ -78,6 +78,7 @@ Le [Sprite Renderer de Niagara](https://dev.epicgames.com/documentation/en-us/un
   1. Ajouter **Billboard Pivot (size fractions)** dans **Rendering**, X/Y signés, réinitialisation à zéro, aide sur les axes et le miroir. Une modification validée passe par l'historique existant et rafraîchit l'aperçu par le runtime commun. Désactiver la ligne en mode `Mesh` ; effacer le pivot en entrant dans ce mode dans la même commande annulable.
   2. Ajouter au sample une comparaison côte à côte, sans changer le témoin existant : deux contacts équivalents et un marqueur au point de chacun, avec un quad centré à gauche et un quad calé sur son bord inférieur à droite. Documenter comment lire les deux cas, recadrer et avancer d'un pas.
 - Validation : éditer, annuler/rétablir, sauvegarder, recharger et remettre à zéro ; vérifier la disparition de la clé et le retour à la version minimale. Vérifier la bascule et l'annulation de `Mesh`. Dans l'aperçu et la démo, vérifier au pas du contact que seul le quad décalé a son bord inférieur sur le marqueur, que **Frame effect** n'écarte pas le quad et que les deux enfants naissent à leur point de contact. Laisser 🧪 jusqu'à la recette de l'auteur.
+- Résultat : builds Debug moteur et éditeur réussis ; 422 tests ciblés et 13 418 tests de la suite complète réussis. La copie du sample s'ouvre dans l'éditeur. Dans la démo arrêtée au pas 5, le repère est au centre à gauche et au milieu du bord inférieur à droite ; le journal confirme l'égalité des positions simulées du quad et du repère pour chaque contact. Recette manuelle de l'auteur en attente.
 - Commit : `feat(editor): expose and demonstrate billboard pivots`
 
 ## Points ouverts

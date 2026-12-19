@@ -97,7 +97,13 @@ The casing prism, the arrow strip and its embedded texture, and the analytical s
 1. Open `Effects/ParticleRestSpeed.vfx` in the editor. No preview entity is required. The 15 steps/s preview opens paused on the two births at step 6. Use **Step** to reach 8: both casings spawn eight sparks. At step 9, the left casing stays on the plane; the right emits eight more sparks and ends. The [runtime demo](../../docs/engine/demos-check-notes.md#catalogued-particle-rest-speed) labels the sides and logs each contact.
 2. In a copy of the project, open `Particles/WeakBounceExplicit.particle`. In **Collision**, check **Override Rest Speed** and **Rest Speed (m/s)** (0.05). Try zero, Undo/Redo, then save, close and reopen: zero remains an explicit threshold. Turn the override off, save and reopen: it remains off, the speed input is hidden, and the asset no longer needs v4. Restore the original 0.05 before comparing the sides again.
 
-### Independent particle spawn frames (ADR-0346)
+### Billboard render pivots (ADR-0348)
+
+Open `Effects/ParticleBillboardPivot.vfx`. At 15 steps/s, click **Restart** and then **Step** until step 5: the gold contact marker is central on the left cyan quad and centered on the bottom edge on the right. **Frame effect** should include both quads. Each quad and its marker are spawned at the same simulated contact.
+
+Open `Particles/BillboardPivotBottom.particle` and select **Contact quad → Rendering → Billboard Pivot (size fractions)**. After resetting `(0, -0.5)` to `(0, 0)`, the gold marker returns to the center of the quad on replay. Undo, redo, save and reload; after resetting and saving, the file uses v3 again and omits the pivot. Restore `(0, -0.5)` before running the [runtime demo](../../docs/engine/demos-check-notes.md#catalogued-billboard-pivots).
+
+## Independent particle spawn frames (ADR-0346)
 
 1. In a copy of this sample, open `Effects/ParticleSpawnFrames.vfx` and choose `SoldierHierarchy` as **Preview entity**. Keep the preview at 15 steps/s. The two roles map to one stand-in: **Problems** reports this limit and the preview is degraded but playable. Check births at steps 0, 6 and 12 with Play, Pause and Step; Stop removes the effect and Restart returns to step zero. The editor starts in the same bind pose as the demo; it does not drive the demo's hand and body turns.
 2. Select a particle element and compare **Anchor** with **Initial Velocity Frame**. Change the latter's **Follow** or set its **Bone** to `mixamorig:LeftHand` with **Child path** `Rig/Soldier`. This must not change the anchor. Undo and redo, save, then close and reopen the asset. A missing frame bone must block preview and identify the element and source. Restore the original values before running the demo.

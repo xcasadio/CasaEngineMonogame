@@ -14,6 +14,43 @@ namespace CasaEngine.Tests.Particles;
 public sealed class ParticleContactSampleTests(ITestOutputHelper output)
 {
     [Fact]
+    public void BillboardPivotSampleAnchorsBothNewbornQuadsToTheirContactMarkers()
+    {
+        var centered = Contact("BillboardPivotCentered", -1.05f);
+        var bottom = Contact("BillboardPivotBottom", 1.05f);
+        Assert.Equal(centered.Step, bottom.Step);
+        Assert.Equal(Vector2.Zero, centered.Pivot);
+        Assert.Equal(new Vector2(0f, -0.5f), bottom.Pivot);
+
+        static (int Step, Vector2 Pivot) Contact(string asset, float x)
+        {
+            var instance = new ParticleRuntimeInstance(Load(asset)) { WorldMatrix = Matrix.CreateTranslation(x, 0.45f, 1.1f) };
+            instance.Play();
+            for (int step = 1; step <= 15; step++)
+            {
+                instance.Step(15);
+                var quads = instance.Emitters[1];
+                var markers = instance.Emitters[2];
+                if (quads.AliveCount == 0)
+                {
+                    Assert.Equal(0, markers.AliveCount);
+                    continue;
+                }
+
+                ref Particle quad = ref quads.GetParticle(Assert.Single(quads.AliveParticleIndices.ToArray()));
+                ref Particle marker = ref markers.GetParticle(Assert.Single(markers.AliveParticleIndices.ToArray()));
+                Assert.Equal(0, quad.AgeSteps);
+                Assert.Equal(0, marker.AgeSteps);
+                Assert.Equal(new Vector3(x, -0.45f, 1.1f), quad.Position);
+                Assert.Equal(quad.Position, marker.Position);
+                Assert.Equal(0, instance.Emitters[0].AliveCount);
+                return (step, quads.Definition.Renderer.BillboardPivot);
+            }
+            throw new InvalidOperationException($"No contact in the first second of {asset}.");
+        }
+    }
+
+    [Fact]
     public void BillboardPivotKeepsLegacySampleBytes()
     {
         (string Name, string Saved, string WithEditorIds)[] samples =

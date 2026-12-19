@@ -206,6 +206,10 @@ Set `CASAENGINE_PARTICLE_REST_SPEED_SAMPLE` to the absolute sample folder or a c
 - Set `CASAENGINE_EFFECT_DEMO_PAUSE_STEP=8` to hold the first play at the first contact. Both casings are still alive and each emits eight sparks at world Y `0.02`. Press R for step 9: only the right casing (`0.05 m/s`) emits a second burst at its contact point and disappears. The left casing (automatic threshold) stays on the plane. The HUD and `log.txt` count the bursts separately.
 - Space restarts, S pauses or resumes, and R advances one step while paused. Unset the pause and sample variables to return to normal. For the authoring steps, see the [sample README](../../Projects/SkinnedAnimationSample/README.md#configurable-particle-rest-speed-adr-0347).
 
+### Catalogued billboard pivots
+
+Set `CASAENGINE_PARTICLE_BILLBOARD_PIVOT_SAMPLE` to the absolute sample folder or a copy of it, and launch **Visual effect asset demo**. `Effects/ParticleBillboardPivot.vfx` draws two identical contacts at 15 steps/s. Set `CASAENGINE_EFFECT_DEMO_PAUSE_STEP=5` to hold the first play at contact. The gold mark is at the center of the left cyan quad, and at the midpoint of the bottom edge on the right. The log records newborn quad and marker positions. Space restarts, S pauses or resumes, and R advances one step while paused. The [sample README](../../Projects/SkinnedAnimationSample/README.md#billboard-render-pivots-adr-0348) describes the same assets in the editor.
+
 ### Catalogued particle spawn frames
 
 Set `CASAENGINE_PARTICLE_SPAWN_FRAME_SAMPLE` to the absolute folder of `Projects/SkinnedAnimationSample` (or a copy). From `CasaEngine.Demos`, launch **Visual effect asset demo**. This selects `Effects/ParticleSpawnFrames.vfx` and its catalogued dependencies and leaves the contacts sample unchanged. The clock is 15 steps per second. Space stops the current effect and starts it again; S pauses/resumes and R steps while paused. `CASAENGINE_EFFECT_DEMO_PAUSE_STEP` can hold the first play at step `6` or `12`.

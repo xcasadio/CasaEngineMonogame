@@ -66,6 +66,7 @@ public sealed class EffectAssetDemo : Demo
     private const string PauseStepVariable = "CASAENGINE_EFFECT_DEMO_PAUSE_STEP";
     private const string SampleVariable = "CASAENGINE_PARTICLE_EVENTS_SAMPLE";
     private const string RestSpeedSampleVariable = "CASAENGINE_PARTICLE_REST_SPEED_SAMPLE";
+    private const string BillboardPivotSampleVariable = "CASAENGINE_PARTICLE_BILLBOARD_PIVOT_SAMPLE";
     private const string SpawnFrameSampleVariable = "CASAENGINE_PARTICLE_SPAWN_FRAME_SAMPLE";
     private const string HandBone = "mixamorig:LeftHand";
 
@@ -125,6 +126,7 @@ public sealed class EffectAssetDemo : Demo
     private Func<Guid, AssetInfo> _previousAssetResolver;
     private bool _usingContactSample;
     private bool _usingRestSpeedSample;
+    private bool _usingBillboardPivotSample;
     private readonly List<Vector3> _contacts = new(2);
     private readonly int[] _restSpeedContacts = new int[2];
     private readonly List<string> _firstSamplePlayback = [];
@@ -178,7 +180,13 @@ public sealed class EffectAssetDemo : Demo
         string spawnFrameSample = Environment.GetEnvironmentVariable(SpawnFrameSampleVariable);
         string contactSample = Environment.GetEnvironmentVariable(SampleVariable);
         string restSpeedSample = Environment.GetEnvironmentVariable(RestSpeedSampleVariable);
-        if (!string.IsNullOrWhiteSpace(spawnFrameSample))
+        string billboardPivotSample = Environment.GetEnvironmentVariable(BillboardPivotSampleVariable);
+        if (!string.IsNullOrWhiteSpace(billboardPivotSample))
+        {
+            _contactEffect = LoadSample(Path.GetFullPath(billboardPivotSample), "ParticleBillboardPivot");
+            _usingContactSample = _usingBillboardPivotSample = true;
+        }
+        else if (!string.IsNullOrWhiteSpace(spawnFrameSample))
         {
             _spawnFrameEffect = LoadSample(Path.GetFullPath(spawnFrameSample), "ParticleSpawnFrames");
             _aimEntity = new Entity { Name = "SpawnFrameAim", RootComponent = new TransformComponent() };
@@ -218,7 +226,7 @@ public sealed class EffectAssetDemo : Demo
         var groundComponent = new StaticModelComponent { StaticModel = StaticModel.CreateFromPrimitive(new BoxPrimitive(18f, 0.08f, 8f)) };
         groundComponent.StaticModel.Meshes[0].Initialize(game.GraphicsDevice);
         groundComponent.StaticModel.Meshes[0].Material = new LitDiffuseMaterial { DiffuseColor = new Color(60, 66, 86) };
-        groundComponent.Position = new Vector3(0f, -0.04f, 0f);
+        groundComponent.Position = new Vector3(0f, _usingBillboardPivotSample ? -0.49f : -0.04f, 0f);
         ground.RootComponent = groundComponent;
         _world.AddEntity(ground);
 
@@ -245,7 +253,11 @@ public sealed class EffectAssetDemo : Demo
 
     public override void InitializeCamera(CameraComponent camera)
     {
-        if (_spawnFrameEffect != null)
+        if (_usingBillboardPivotSample)
+        {
+            camera.SetPositionAndTarget(new Vector3(0f, 0.1f, 5.5f), new Vector3(0f, 0.1f, 1.1f));
+        }
+        else if (_spawnFrameEffect != null)
         {
             camera.SetPositionAndTarget(new Vector3(2f, 2.4f, 4.7f), new Vector3(0f, 0.95f, 0.35f));
         }
@@ -332,7 +344,12 @@ public sealed class EffectAssetDemo : Demo
         }
         else if (_usingContactSample)
         {
-            if (_usingRestSpeedSample)
+            if (_usingBillboardPivotSample)
+            {
+                _traceText.AppendLine("Centered (left) | Bottom edge (right) | Gold marks the contact")
+                    .AppendLine(_sparkComparison);
+            }
+            else if (_usingRestSpeedSample)
             {
                 _traceText.Append("Automatic (left): ").Append(_restSpeedContacts[0])
                     .Append(" | Explicit 0.05 m/s (right): ").Append(_restSpeedContacts[1]).Append(" | ").AppendLine(_sparkComparison);
@@ -377,6 +394,7 @@ public sealed class EffectAssetDemo : Demo
         }
         _usingContactSample = false;
         _usingRestSpeedSample = false;
+        _usingBillboardPivotSample = false;
         _previousAssetResolver = null;
         _contactEffect = null;
         _spawnFrameEffect = null;
@@ -986,9 +1004,9 @@ public sealed class EffectAssetDemo : Demo
 
     private void LogContactStep()
     {
-        if (_usingRestSpeedSample)
+        if (_usingRestSpeedSample || _usingBillboardPivotSample)
         {
-            LogRestSpeedStep();
+            LogPairedContactStep();
             return;
         }
 
@@ -1060,7 +1078,7 @@ public sealed class EffectAssetDemo : Demo
         }
     }
 
-    private void LogRestSpeedStep()
+    private void LogPairedContactStep()
     {
         var trace = new StringBuilder();
         for (int index = 0; index < _restSpeedContacts.Length; index++)
@@ -1090,10 +1108,19 @@ public sealed class EffectAssetDemo : Demo
 
             _contacts.Add(point);
             int ordinal = ++_restSpeedContacts[index];
-            string line = $"step {_playStep} | {_contactEffect.Elements[index].Name}: contact {ordinal}, "
-                + $"{newborns} sparks at {Point(point)}, casings alive: {system.Emitters[0].AliveCount}";
+            string line = $"step {_playStep} | {_contactEffect.Elements[index].Name}: contact {ordinal}, ";
+            if (_usingBillboardPivotSample)
+            {
+                var markers = system.Emitters[2];
+                string marker = markers.AliveCount == 0 ? "missing" : Point(markers.GetParticle(markers.AliveParticleIndices[0]).Position);
+                line += $"{newborns} quads at {Point(point)}, marker: {marker}";
+            }
+            else
+            {
+                line += $"{newborns} sparks at {Point(point)}, casings alive: {system.Emitters[0].AliveCount}";
+            }
             trace.AppendLine(line);
-            Logs.WriteInfo($"[ParticleRestSpeed] play {_playCount}: {line}");
+            Logs.WriteInfo($"[{_contactEffect.Name}] play {_playCount}: {line}");
             _trace.Add(line);
         }
 
@@ -1116,7 +1143,7 @@ public sealed class EffectAssetDemo : Demo
 
     private void DrawContactMarkers()
     {
-        if (!_usingContactSample)
+        if (!_usingContactSample || _usingBillboardPivotSample)
         {
             return;
         }
