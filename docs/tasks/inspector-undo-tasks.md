@@ -70,7 +70,7 @@ Avec le focus dans l'inspecteur, Ctrl+Z annule et Ctrl+Y ou Ctrl+Maj+Z rétablit
 
 ## Phase 2 — Routage vers le document dans le moteur
 
-### 🧪 T2 — Acheminer les trois raccourcis d'historique
+### ✅ T2 — Acheminer les trois raccourcis d'historique
 
 - Objectif : utiliser l'état de T1 pour appliquer les trois raccourcis au document actif sans doubler une action locale ni modifier les autres raccourcis.
 - Fichiers : `CasaEngine.Editor/GameEditor.cs`, tests ciblés dans `CasaEngine.Tests/Editor/Inspector/`, pointeur `MGUI`, [documentation de l'historique](../editor/editor-history.md), ADR-0345 et [index des ADR](../decisions/README.md), ce plan.
@@ -85,6 +85,7 @@ Avec le focus dans l'inspecteur, Ctrl+Z annule et Ctrl+Y ou Ctrl+Maj+Z rétablit
 - Validation : `dotnet build CasaEngine.Editor.MonoGame.sln -c Debug` ; `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj -c Debug` avec les régressions du routage et les tests existants `DocumentInspectorHistoryTests`, `AssetDocumentHistoryContextTests`, `VisualEffectAssetInspectorPanelTests` et `ParticleAssetInspectorPanelTests`. Exécuter `bash Tools/check-docs.sh --strict` et rejouer le scénario dans l'éditeur de la worktree dédiée, sur une copie d'un sample compatible. Noter la recette de l'auteur si elle reste en attente.
 - Commit : `fix(editor): route inspector undo and redo to the active document` (dans le moteur).
 - Résultat : build Debug, 70 tests ciblés et recette instrumentée sur une copie du sample réussis. Suite moteur complète : 13 329 réussites et deux échecs (`WalkMeshStep_DoesNotAllocate` et le test OpenAL de latence après perte du périphérique), tous deux réussis en relance isolée. Les trois raccourcis fonctionnent, et la saisie qui suit l'annulation atteint encore la même propriété. Recette de l'auteur en attente. Voir [ADR-0345](../decisions/0345-route-inspector-history-by-text-draft.md).
+- Recette de l'auteur au clavier : acceptée le 2026-12-19 (« editeur recette OK »). Vérification indépendante : CONFIRMED.
 
 ---
 
