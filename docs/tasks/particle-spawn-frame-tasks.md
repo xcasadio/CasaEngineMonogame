@@ -105,7 +105,7 @@ Garder `anchor` comme source de la position et de la pose d'émission. Sur le m�
 
 ## Phase 3 — Démo, recette et documentation
 
-### ⏳ T3.1 — Montrer des naissances indépendantes de la trajectoire
+### 🧪 T3.1 — Montrer des naissances indépendantes de la trajectoire
 
 - Objectif : démontrer le réglage sur une entité animée avec le même asset dans le runtime et l'éditeur.
 - Fichiers : `CasaEngine.Demos/Demos/EffectAssetDemo.cs`, `Projects/SkinnedAnimationSample` (nouveau `.vfx` catalogué et `.particle` seulement si nécessaire), tests de sample, documentation [Visual effects](../engine/visual-effects.md).
@@ -113,6 +113,7 @@ Garder `anchor` comme source de la position et de la pose d'émission. Sur le m�
   1. Ajouter un cas autonome à côté de `ParticleContacts.vfx`, sans modifier ce témoin historique. Réutiliser le stand-in du sample : une naissance de référence, une après une rotation de la main seule (même direction), une après une rotation du corps (nouvelle direction). Garder une particule précédente visible pendant ce dernier changement. Montrer et vérifier les quatre combinaisons de suivi ; démontrer aussi le cas de deux entités dans la démo et ses tests, distinct du stand-in unique de l'éditeur.
   2. Ouvrir le même `.vfx` dans l'éditeur, avec la même entité et des poses comparables, et dans la démo. Documenter la sémantique, le plus ancien schéma écrit, les diagnostics et la limite d'aperçu.
 - Validation : contrôle chiffré des points et vecteurs au départ, comparaison au témoin historique et recette visuelle à la cadence documentée du sample ; rejouer deux fois avec les mêmes entrées, vérifier la disparition des systèmes après Stop.
+- Résultat (2026-12-19) : deux solutions Debug sans erreur, 6 tests ciblés réussis, aucune violation documentaire. La démo à 15 pas/s a reproduit ses traces sur trois lectures ; au pas 12, les nouvelles vitesses sont selon +X, +Z ou +Y, les premières particules continuent en +X. La suite complète compte 13 363 réussites sur 13 365 au dernier passage : les cas audio OpenAL et allocation de la sonde de mouvement ont chacun réussi isolément. Ouverture de l'asset vérifiée dans l'éditeur ; la recette interactive de l'auteur avec `SoldierHierarchy` et dans la démo reste à faire avant fusion.
 - Commit : `feat(samples): demonstrate independent particle spawn frames`
 
 ---

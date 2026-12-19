@@ -187,6 +187,16 @@
       "id": "db5e77de-34d5-5d76-8d40-c85f474a4ad5",
       "name": "ParticleContacts",
       "file_name": "Effects\\ParticleContacts.vfx"
+    },
+    {
+      "id": "1547c8b5-b229-4627-9865-e73fbf245903",
+      "name": "SpawnFrameSpark",
+      "file_name": "Particles\\SpawnFrameSpark.particle"
+    },
+    {
+      "id": "f0d38970-5da5-404b-bc5a-da0e6bfdd206",
+      "name": "ParticleSpawnFrames",
+      "file_name": "Effects\\ParticleSpawnFrames.vfx"
     }
   ]
 }

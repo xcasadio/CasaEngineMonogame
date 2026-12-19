@@ -18,7 +18,9 @@ using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Framework.Scene.Interpolation;
 using CasaEngine.Tests.Cutscenes;
+using CasaEngine.Tests.Scene;
 using Microsoft.Xna.Framework;
+using Newtonsoft.Json.Linq;
 using Xunit;
 using World = CasaEngine.Framework.Scene.World.World;
 
@@ -843,6 +845,107 @@ public sealed class VisualEffectRuntimeTests
         Particle first = emitter.Particles[emitter.AliveParticleIndices[0]];
         AssertNear(Vector3.UnitX + initialVelocity * (elapsed ? 2 * StepSeconds : StepSeconds), first.Position);
         AssertNear(initialVelocity, first.Velocity);
+    }
+
+    [Fact]
+    public void CataloguedSpawnFrameSampleReplaysAllBindingsAndStopsItsSystems()
+    {
+        const int cadence = 15;
+        const string handName = "mixamorig:LeftHand";
+        string sample = Path.Combine(LegacyCameraEntityDataTests.FindRepositoryRoot(), "Projects", "SkinnedAnimationSample");
+        JToken entries = JObject.Parse(File.ReadAllText(Path.Combine(sample, "AssetInfos.json")))["asset_infos"]!;
+        var effect = new VisualEffectAsset();
+        var sparks = new ParticleEffectAsset();
+        effect.Load(ReadAsset("ParticleSpawnFrames"));
+        sparks.Load(ReadAsset("SpawnFrameSpark"));
+
+        var fixture = new Fixture();
+        fixture.Add(sparks, sparks.Name, sparks.Id);
+        var actorRoot = new TransformComponent();
+        Entity actor = fixture.EnterRoot("Actor", actorRoot);
+        var rig = new Entity { Name = "Rig", RootComponent = new TransformComponent() };
+        var mesh = new SkinnedMeshComponent { SkinnedMesh = PlaySoundAtEntityCutsceneActionTests.CreateSkinnedMesh(handName) };
+        actor.AddChild(rig);
+        rig.AddChild(new Entity { Name = "Soldier", RootComponent = mesh });
+        var aimRoot = new TransformComponent { LocalPosition = new Vector3(10, 20, 30) };
+        Entity aim = fixture.EnterRoot("Aim", aimRoot);
+        var roles = new Dictionary<string, Entity> { ["actor"] = actor, ["aim"] = aim };
+        var director = fixture.World.RuntimeSystems.CreateCutsceneDirector(cadence);
+        var handPosition = new Vector3(1, 1, 0);
+        var handTurn = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, MathHelper.PiOver2);
+        var bodyTurn = Quaternion.CreateFromAxisAngle(Vector3.Up, -MathHelper.PiOver2);
+        var pose = mesh.CurrentModelPose.Skeleton.CreateLocalBindPose();
+        float[] offsets = [-0.32f, -0.16f, 0.08f, 0.24f, 0.40f];
+        var initialVelocity = new Vector3(2, 0, 0);
+
+        Assert.Equal(Play(), Play());
+
+        (Vector3 Position, Vector3 Velocity)[] Play()
+        {
+            actorRoot.LocalOrientation = Quaternion.Identity;
+            aimRoot.LocalOrientation = Quaternion.Identity;
+            SetHand(Quaternion.Identity);
+            Assert.True(director.PlayEffect(effect, roles: roles) > 0, director.LastEffectFailure);
+            var entities = fixture.Elements().Where(entity => !entity.ToBeRemoved).ToArray();
+            Assert.Equal(offsets.Length, entities.Length);
+            var emitters = entities.Select(entity => entity.GetComponent<ParticleSystemComponent>().RuntimeInstance!.Emitters[0]).ToArray();
+            var trace = new List<(Vector3 Position, Vector3 Velocity)>();
+
+            for (int step = 0; step <= 12; step++)
+            {
+                if (step == 4) SetHand(handTurn);
+                if (step == 10)
+                {
+                    actorRoot.LocalOrientation = bodyTurn;
+                    aimRoot.LocalOrientation = handTurn;
+                }
+                if (step > 0) director.Step();
+                if (step is not (0 or 6 or 12)) continue;
+
+                for (int index = 0; index < emitters.Length; index++)
+                {
+                    var emitter = emitters[index];
+                    var live = emitter.AliveParticleIndices.ToArray();
+                    Assert.Equal(1 + step / 6, live.Length);
+                    Particle newborn = emitter.GetParticle(Assert.Single(live, i => emitter.GetParticle(i).AgeSteps == 0));
+
+                    Vector3 start = handPosition + Vector3.UnitY * offsets[index];
+                    Vector3 afterHand = handPosition - Vector3.UnitX * offsets[index];
+                    bool followingAnchor = index is 1 or 3 or 4;
+                    Vector3 expectedPosition = !followingAnchor || step == 0 ? start
+                        : step == 6 ? afterHand : new Vector3(0, afterHand.Y, afterHand.X);
+                    Vector3 expectedVelocity = step != 12 || index < 2 ? initialVelocity
+                        : index == 4 ? new Vector3(0, 2, 0) : new Vector3(0, 0, 2);
+                    AssertNear(expectedPosition, newborn.Position);
+                    AssertNear(expectedVelocity, newborn.InitialVelocity);
+                    trace.Add((newborn.Position, newborn.InitialVelocity));
+                    if (step == 12)
+                    {
+                        Particle original = emitter.GetParticle(Assert.Single(live, i => emitter.GetParticle(i).AgeSteps == 12));
+                        AssertNear(start + initialVelocity * (12f / cadence), original.Position);
+                        AssertNear(initialVelocity, original.Velocity);
+                    }
+                }
+            }
+
+            director.StopEffects();
+            Assert.Equal(0, director.EffectCount);
+            Assert.All(entities, entity => Assert.True(entity.ToBeRemoved));
+            return trace.ToArray();
+        }
+
+        void SetHand(Quaternion rotation)
+        {
+            pose.SetTransform(1, new BoneTransform(handPosition, rotation, Vector3.One));
+            mesh.CurrentModelPose.UpdateFromLocalPose(pose);
+        }
+
+        JObject ReadAsset(string name)
+        {
+            JToken info = Assert.Single(entries, entry => entry.Value<string>("name") == name);
+            string path = ((string)info["file_name"]!).Replace('\\', Path.DirectorySeparatorChar);
+            return JObject.Parse(File.ReadAllText(Path.Combine(sample, path)));
+        }
     }
 
     [Fact]
@@ -1690,10 +1793,10 @@ public sealed class VisualEffectRuntimeTests
 
         public CutsceneDirector Director() => World.RuntimeSystems.CreateCutsceneDirector(Rate);
 
-        public Guid Add<T>(T asset, string name)
+        public Guid Add<T>(T asset, string name, Guid? assetId = null)
             where T : class
         {
-            Guid id = Guid.NewGuid();
+            Guid id = assetId ?? Guid.NewGuid();
             string fileName = $"{name}-{id:N}.asset";
             _infos[id] = new AssetInfo(id) { Name = name, FileName = fileName };
             if (!_assets.TryGetValue(typeof(T), out Dictionary<string, object> map))

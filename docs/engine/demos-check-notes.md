@@ -199,6 +199,15 @@ Set `CASAENGINE_PARTICLE_EVENTS_SAMPLE` to the absolute folder of `Projects/Skin
 - Set `CASAENGINE_EFFECT_DEMO_PAUSE_STEP` to `6`, `12`, or `18` for a still. Unset the variable to observe the entire replay and `same trace as the first play` in the log. Unset `CASAENGINE_PARTICLE_EVENTS_SAMPLE` to return to the original demo.
 - In the editor, use a copy of the sample and choose `SoldierHierarchy` as the effect's **Preview entity**. Open the casing particle asset and edit **Collision** or **Sub Emitters** using Undo/Redo, then save and reopen the copy. The stand-in preview is not the runtime's animated shot. See the [sample README](../../Projects/SkinnedAnimationSample/README.md#particle-contacts-and-event-bursts-adr-0344).
 
+### Catalogued particle spawn frames
+
+Set `CASAENGINE_PARTICLE_SPAWN_FRAME_SAMPLE` to the absolute folder of `Projects/SkinnedAnimationSample` (or a copy). From `CasaEngine.Demos`, launch **Visual effect asset demo**. This selects `Effects/ParticleSpawnFrames.vfx` and its catalogued dependencies and leaves the contacts sample unchanged. The clock is 15 steps per second. Space stops the current effect and starts it again; S pauses/resumes and R steps while paused. `CASAENGINE_EFFECT_DEMO_PAUSE_STEP` can hold the first play at step `6` or `12`.
+
+- At step 0, each group launches along world +X at 2 units/s. At step 4 only the left hand changes pose: at step 6 the followed origins have moved, but all initial velocities still point along +X.
+- At step 10 the body turns from +X toward +Z and the separate aim turns from +X toward +Y. The step-12 trace lists the third births: frozen frames still launch along +X, followed body frames along +Z, and the separately bound aim along +Y. Frozen origins stay at the first origin of their group. The first sparks are still visible at step 12 and keep their +X velocities. Compare the `p` and `v` values on screen or in `log.txt`.
+- Let two plays finish to compare their traces (`same trace as the first play`). Press Space during playback: the logged active effect count must go from 1 to 0 before the new play. Unset the sample and pause variables to return to normal.
+- For the same asset and initial pose in the editor, see the [sample README](../../Projects/SkinnedAnimationSample/README.md#independent-particle-spawn-frames-adr-0346). The editor aliases both roles to one stand-in and does not run the hand/body/aim steps that this demo drives.
+
 ## Cutscene manual clock demo
 
 The attack of the gestures demo, built in code, played on one pair of skinned actors by a director on a game-driven clock
