@@ -169,7 +169,7 @@ Une traînée horizontale à lacet variable est un élément `particles` référ
 - Commit : `feat(editor): author particle meshes, collisions and sub-emitters`
 - Validation d'exécution : 3 457 tests ciblés passent. Les nouveaux réglages sont relus après annulation, rétablissement et réouverture ; les trois groupes conservent leurs identifiants de sélection. Un lien survit au renommage et au déplacement de sa cible ; une cible supprimée reste signalée et l'état de travail peut être annulé ou réparé. Le changement du nombre d'enfants rejoue l'aperçu au même pas, enfants à l'âge zéro. Captures PNG des deux documents dans l'éditeur. V4.1 **CONFIRMED** ; neuf mutations supplémentaires échouent individuellement : modèle conservé hors Mesh, grille ou projection non désactivable, restitution au-delà de 1, zéro enfant, cible devenue source, sélection non déplacée, Problems figé et identifiants inutilisés perdus lors d'une annulation.
 
-### 🧪 T4.2 — Exemple catalogué, mesure et recette (après T4.1)
+### ✅ T4.2 — Exemple catalogué, mesure et recette (après T4.1)
 
 - Rôles : Executor Copilot `gpt-6.1-terra` (Medium) ; vérificateur Claude Opus 5.5 (Medium).
 - Objectif : prouver le parcours complet avec des données d'exemple réutilisables.
@@ -184,7 +184,7 @@ Une traînée horizontale à lacet variable est un élément `particles` référ
 - Mesure T0.1 reprise : 1 024 vivants et dessinés dans les deux cas, 300 pas à 60 Hz après 600 de préchauffage. À chaud, update / extraction / soumission + Flush : `0,2363 / 0,0720 / 1,2247 ms` pour le témoin et `0,3637 / 0,0705 / 1,5275 ms` pour le mixte, **0 octet** à chaque segment. Au premier pas : `0 / 0 / 3 968` octets puis `0 / 0 / 704` dans le même processus. Le témoin préserve ses 5 120 naissances et morts, ses 600 dessins et liaisons ; le mixte a 26 240 naissances et morts, dont 21 824 enfants nés au contact, 82 944 refus, 153 900 dessins (513 par pas) et 300 liaisons. Charge utile CPU : `536 576` octets pour le témoin, `573 440` pour le mixte avec son tampon d'événements, hors en-têtes et ressources.
 - Revue de recette : V4.2 **CONFIRMED**. En Debug, la file entièrement inversée atteint environ 1 ms vers 512 particules, 4 ms à 1 024, et presque une image entière à 60 Hz à 2 048 (15,8 ms). Le pire cas est quadratique dans les deux versions ; à 1 024 et 2 048 clés, la base est environ 2,3 fois plus lente que la branche. Le cas ordonné reste sous 0,05 ms à 2 048. La dissipation de V3.1c dépend du pas (apogée −7 % à 60 Hz et −14 % à 30 Hz par rebond à restitution 1 ; repos entre 4,2 s et 9,9 s à restitution 0,95). O6 inchangé.
 - Validation globale : deux solutions Debug, contrôle documentaire strict et deux smokes de 600 images passent. Deux lancements de la suite globale passent chacun 13 287 tests sur 13 288, avec un test différent d'allocation de locomotion en échec à chaque lancement ; les deux passent ensemble en isolation. Ni leur code ni les tests de locomotion ne changent dans ce chantier ; cause de l'instabilité non déterminée.
-- 🧪 **Recette auteur** à faire séparément dans la copie préparée (runtime, édition, enregistrement et réouverture). Les captures de preuve et les traces sont jointes au rapport d'exécution.
+- ✅ **Recette auteur** acceptée le 2026-12-19 dans la copie préparée (runtime et éditeur). Le défaut Undo/Redo trouvé pendant la recette vient de `main` et est suivi à part (`docs/tasks/inspector-undo-tasks.md`). Les captures de preuve et les traces sont jointes au rapport d'exécution.
 
 ---
 
