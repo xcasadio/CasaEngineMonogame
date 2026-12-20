@@ -220,6 +220,35 @@ public class Entity : ObjectBase
     public bool IsVisibleInHierarchy { get; internal set; } = true;
 
     /// <summary>
+    /// The visibility in the hierarchy to draw (ADR-0351): for each entity of the chain whose root is drawn on a render clock
+    /// whose scope is open, its visibility at the drawn step, captured with its root; for the others, <see cref="IsVisible"/>.
+    /// Without any such entity in the chain, <see cref="IsVisibleInHierarchy"/>. Read by the draw paths only: the logic and the
+    /// notifications (<c>OnVisibilityChanged</c>) keep <see cref="IsVisibleInHierarchy"/>. Allocates nothing.
+    /// </summary>
+    internal bool IsDrawnVisibleInHierarchy
+    {
+        get
+        {
+            bool drawnFound = false;
+            bool visible = true;
+            for (Entity entity = this; entity != null; entity = entity.Parent)
+            {
+                if (entity.RootComponent != null && entity.RootComponent.TryGetDrawnVisibility(out bool drawn))
+                {
+                    drawnFound = true;
+                    visible &= drawn;
+                }
+                else
+                {
+                    visible &= entity._isVisible;
+                }
+            }
+
+            return drawnFound ? visible : IsVisibleInHierarchy;
+        }
+    }
+
+    /// <summary>
     /// True when this entity has finished entering a world, is not leaving it, its world is not asleep and
     /// <see cref="IsEnabledInHierarchy"/> is true (ADR-0255). Held by the engine: the components of an active entity
     /// are active (<see cref="EntityComponent.IsActiveInWorld"/>). An entity initialized with a world but never entered
@@ -1242,8 +1271,9 @@ public class Entity : ObjectBase
 
     /// <summary>
     /// Draws the components and the child entities of this entity. An entity that is not active in a world
-    /// (<see cref="IsActiveInWorld"/>) or not visible in the hierarchy (<see cref="IsVisibleInHierarchy"/>: itself or a
-    /// parent is hidden) is not drawn, nor are its children and its gameplay proxy (ADR-0256).
+    /// (<see cref="IsActiveInWorld"/>) or not visible in the hierarchy (<see cref="IsDrawnVisibleInHierarchy"/>: itself or a
+    /// parent is hidden, at the drawn step for an entity drawn on a render clock, ADR-0351) is not drawn, nor are its children
+    /// and its gameplay proxy (ADR-0256).
     /// </summary>
     public void Draw(float elapsedTime)
     {
@@ -1257,7 +1287,7 @@ public class Entity : ObjectBase
     /// </summary>
     public void Draw(float elapsedTime, bool drawHidden)
     {
-        if (!IsActiveInWorld || (!drawHidden && !IsVisibleInHierarchy))
+        if (!IsActiveInWorld || (!drawHidden && !IsDrawnVisibleInHierarchy))
         {
             return;
         }

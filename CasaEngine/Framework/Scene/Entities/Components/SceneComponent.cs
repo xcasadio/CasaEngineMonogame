@@ -20,6 +20,7 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
     private Matrix _lastWorldMatrix;
     private Matrix _lastWorldInvertTransposeMatrix;
     private LocalTransform _localTransform = null!;
+    private EntityVisibilityRenderState _visibilityRenderState;
 
     public LocalTransform LocalTransform
     {
@@ -460,7 +461,12 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
 
     private void AttachRenderInterpolationCore(RenderInterpolationClock clock)
     {
-        clock.Attach(_localTransform.AttachRenderScope(clock));
+        // The visibility of the entity is captured with the transform of its root, by the same target of the clock (ADR-0351);
+        // built once, kept across attachments.
+        _visibilityRenderState ??= new EntityVisibilityRenderState(this);
+        _visibilityRenderState.Transform = _localTransform.AttachRenderScope(clock);
+        _visibilityRenderState.Reset();
+        clock.Attach(_visibilityRenderState);
         RenderInterpolationClock = clock;
         OnRenderInterpolationClockChanged(null);
         if (clock.CaptureSkinnedPosesSynchronously)
@@ -548,10 +554,11 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
 
     private void DetachLocalRenderInterpolation()
     {
-        var state = _localTransform.DetachRenderScope();
-        if (state != null)
+        _localTransform.DetachRenderScope();
+        if (_visibilityRenderState != null)
         {
-            RenderInterpolationClock.Detach(state);
+            _visibilityRenderState.Transform = null;
+            RenderInterpolationClock.Detach(_visibilityRenderState);
         }
 
         var previousClock = RenderInterpolationClock;
@@ -617,6 +624,27 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
     internal virtual void ResetTransformInterpolation()
     {
         _localTransform?.ResetRenderInterpolation();
+        if (RenderInterpolationClock != null)
+        {
+            _visibilityRenderState?.Reset();
+        }
+    }
+
+    /// <summary>
+    /// The visibility of the owner of this root at the drawn step, inside the render scope of its clock (ADR-0351); false
+    /// without a clock or outside the scope, where the logic visibility is drawn.
+    /// </summary>
+    internal bool TryGetDrawnVisibility(out bool visible)
+    {
+        RenderInterpolationClock clock = RenderInterpolationClock;
+        if (clock == null || _visibilityRenderState == null || !clock.IsRenderScopeOpen)
+        {
+            visible = false;
+            return false;
+        }
+
+        visible = _visibilityRenderState.IsVisibleAt(clock.Alpha);
+        return true;
     }
 
     private void OnLocalTransformChanged(object sender, EventArgs e)

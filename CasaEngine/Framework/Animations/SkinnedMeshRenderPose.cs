@@ -1,5 +1,6 @@
 using CasaEngine.Core.Math;
 using CasaEngine.Framework.Rendering.Models;
+using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Framework.Scene.Interpolation;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
@@ -16,6 +17,9 @@ namespace CasaEngine.Framework.Animations;
 /// A step is captured at commit on a synchronous clock. With deferred capture it is captured at the first drawing after
 /// the commit, or at the next commit if there was no drawing. This lets a commit made before the mesh is updated take
 /// the pose of its frame. Morph weights are not blended. Outside a render scope the provider gives the logic palettes.
+/// The material values of the component (<see cref="SkinnedMaterialValues"/>) are captured with the pose, at the same instant,
+/// and drawn by step: the values of the step before until <see cref="IRenderScope.Alpha"/> reaches 1, then those of the last
+/// step; the logic values outside a render scope (ADR-0351).
 /// </remarks>
 internal sealed class SkinnedMeshRenderPose : ISkinnedMeshPoseProvider, IRenderInterpolated
 {
@@ -28,6 +32,9 @@ internal sealed class SkinnedMeshRenderPose : ISkinnedMeshPoseProvider, IRenderI
     private readonly SkeletonPoseModel _drawnModel;
     private readonly Matrix[] _palette;
     private readonly Vector4[] _dualQuaternionPalette;
+    private readonly SkinnedMeshComponent _materialSource;
+    private SkinnedMaterialValues _previousValues;
+    private SkinnedMaterialValues _currentValues;
     private bool _canUseDualQuaternion;
     private bool _pending;
     private bool _pendingKeepPrevious;
@@ -40,8 +47,9 @@ internal sealed class SkinnedMeshRenderPose : ISkinnedMeshPoseProvider, IRenderI
     private int _drawnVersion = -1;
     private float _drawnAlpha;
 
-    public SkinnedMeshRenderPose(SkinnedMeshAnimationRuntime runtime, IRenderScope scope)
+    public SkinnedMeshRenderPose(SkinnedMeshAnimationRuntime runtime, IRenderScope scope, SkinnedMeshComponent materialSource = null)
     {
+        _materialSource = materialSource;
         _runtime = runtime ?? throw new ArgumentNullException(nameof(runtime));
         Scope = scope ?? throw new ArgumentNullException(nameof(scope));
         _captureSynchronously = scope is RenderInterpolationClock { CaptureSkinnedPosesSynchronously: true };
@@ -56,6 +64,8 @@ internal sealed class SkinnedMeshRenderPose : ISkinnedMeshPoseProvider, IRenderI
         runtime.PrepareRenderPoseSampling();
         ReadPose(_current);
         Array.Copy(_current, _previous, _current.Length);
+        _currentValues = ReadValues();
+        _previousValues = _currentValues;
 
         if (!_captureSynchronously)
         {
@@ -91,6 +101,24 @@ internal sealed class SkinnedMeshRenderPose : ISkinnedMeshPoseProvider, IRenderI
             RefreshDrawn();
             return _palette;
         }
+    }
+
+    /// <summary>
+    /// The material values to draw inside the render scope, those of the drawn step, with the capture of a committed step
+    /// still waiting applied first, so that they are of the same step as the pose; false outside the scope, where the logic
+    /// values are drawn, and for a pose built without its component.
+    /// </summary>
+    public bool TryGetDrawnMaterialValues(out SkinnedMaterialValues values)
+    {
+        if (_materialSource == null || !Scope.IsRenderScopeOpen)
+        {
+            values = default;
+            return false;
+        }
+
+        Flush();
+        values = Scope.Alpha >= 1f ? _currentValues : _previousValues;
+        return true;
     }
 
     /// <summary>The dual quaternion palette: interpolated inside the render scope, the logic one outside.</summary>
@@ -183,6 +211,7 @@ internal sealed class SkinnedMeshRenderPose : ISkinnedMeshPoseProvider, IRenderI
             _renderTime = null;
             _renderTimeState = null;
             Array.Copy(_current, _previous, _current.Length);
+            _previousValues = _currentValues;
             _drawnVersion = -1;
             return;
         }
@@ -228,6 +257,7 @@ internal sealed class SkinnedMeshRenderPose : ISkinnedMeshPoseProvider, IRenderI
         {
             _pendingReset = false;
             Array.Copy(_current, _previous, _current.Length);
+            _previousValues = _currentValues;
         }
     }
 
@@ -238,6 +268,8 @@ internal sealed class SkinnedMeshRenderPose : ISkinnedMeshPoseProvider, IRenderI
             return;
         }
 
+        // The material values are drawn by step: they take the step before whatever fromAlpha (ADR-0351).
+        _previousValues = _currentValues;
         if (fromAlpha >= 1f)
         {
             Array.Copy(_current, _previous, _current.Length);
@@ -256,7 +288,11 @@ internal sealed class SkinnedMeshRenderPose : ISkinnedMeshPoseProvider, IRenderI
         {
             ReadPose(_current);
         }
+
+        _currentValues = ReadValues();
     }
+
+    private SkinnedMaterialValues ReadValues() => _materialSource?.LogicMaterialValues ?? default;
 
     private void ReadPose(BoneTransform[] destination)
     {

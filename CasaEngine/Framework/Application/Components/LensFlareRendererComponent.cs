@@ -229,7 +229,7 @@ public sealed class LensFlareRendererComponent : DrawableGameComponent, IViewFlu
 
             if (owner == null
                 || !ReferenceEquals(owner.World, view.World)
-                || !owner.IsVisibleInHierarchy
+                || !owner.IsDrawnVisibleInHierarchy
                 || component.Intensity <= 0f
                 || component.Elements.Count == 0)
             {
@@ -409,7 +409,7 @@ public sealed class LensFlareRendererComponent : DrawableGameComponent, IViewFlu
 
             if (owner == null
                 || !ReferenceEquals(owner.World, _viewWorld)
-                || !owner.IsVisibleInHierarchy
+                || !owner.IsDrawnVisibleInHierarchy
                 || component.Intensity <= 0f
                 || component.Elements.Count == 0)
             {

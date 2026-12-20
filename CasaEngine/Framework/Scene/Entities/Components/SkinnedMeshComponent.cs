@@ -186,6 +186,10 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
 
     internal (RiggedMaterialBlendMode? Mode, bool UseNearestFadedSurface) BlendOverride { get; set; }
 
+    /// <summary>The material values the logic posed, the ones drawn without a render clock (ADR-0351).</summary>
+    internal SkinnedMaterialValues LogicMaterialValues => new(
+        TintColor, _tintAmount, BlendOverride.Mode, BlendOverride.UseNearestFadedSurface, _opacity, _baseTintColor, _baseTintAmount, BlendLayering);
+
     /// <summary>
     /// Opacity of the blended primitives of this component, from 0 to 1 (default 1). Clamped to [0, 1]. Multiplies the coverage of the
     /// blend, so for the additive and subtractive modes it weights the contribution. Has no effect on an opaque primitive while
@@ -529,7 +533,7 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
             return;
         }
 
-        _renderPose = new SkinnedMeshRenderPose(_animationRuntime, clock);
+        _renderPose = new SkinnedMeshRenderPose(_animationRuntime, clock, this);
         _renderPoseClock = clock;
         clock.Attach(_renderPose);
     }
@@ -615,6 +619,10 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
             return;
         }
 
+        // On a render clock the material values are those of the drawn step, captured with the pose (ADR-0351).
+        SkinnedMaterialValues values = poseProvider != null && _renderPose.TryGetDrawnMaterialValues(out SkinnedMaterialValues drawn)
+            ? drawn
+            : LogicMaterialValues;
         poseProvider ??= GetPoseProvider(SkinnedMesh.RiggedModel);
         _skinnedMeshRendererComponent.AddMesh(
             SkinnedMesh.RiggedModel,
@@ -625,14 +633,14 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
             ReceiveShadows,
             Material,
             PbrMaterial,
-            TintColor,
-            _tintAmount,
-            BlendModeOverride,
-            _opacity,
-            _baseTintColor,
-            _baseTintAmount,
-            BlendLayering,
-            BlendOverride.UseNearestFadedSurface,
+            values.TintColor,
+            values.TintAmount,
+            values.BlendModeOverride,
+            values.Opacity,
+            values.BaseTintColor,
+            values.BaseTintAmount,
+            values.BlendLayering,
+            values.UseNearestFadedSurface,
             RenderLayer,
             BackgroundPriority);
     }

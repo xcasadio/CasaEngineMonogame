@@ -126,7 +126,12 @@ its own track time rather than repeating the latest logic position.
 
 - Culling stays on the logic bounding boxes, at most one step away from what is drawn.
 - Except for the optics of an opted-in camera track, interpolation applies to transforms: opacity, colours and material
-  parameters change at the logic rate.
+  parameters change at the logic rate. Exception
+  ([ADR-0351](../decisions/0351-visual-effects-drawn-at-the-render-time-of-their-clock.md)): a skinned mesh with a render
+  pose draws its opacity, tints, blend override and blend layering, and an entity whose root is attached draws its
+  visibility (children, lights, lens flares and view background included), by step with the pose, one step late; a fade
+  on the time of the world becomes a staircase at the rate of the clock. `IsVisibleInHierarchy` and `OnVisibilityChanged`
+  stay on the logic.
 - Visual effects: on a director with a game-driven clock, a `mesh` or `particles` element whose anchor is drawn on a clock
   is drawn on that clock: its root interpolated, its visibility, draw values and particles by step, one step late with the body
   ([ADR-0351](../decisions/0351-visual-effects-drawn-at-the-render-time-of-their-clock.md),
