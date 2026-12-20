@@ -70,7 +70,7 @@ Le [Sprite Renderer de Niagara](https://dev.epicgames.com/documentation/en-us/un
 - Résultat : build Debug moteur réussi ; 395 tests de particules réussis, dont les empreintes v2/v3/v4, les sommets neutres, les traces de contacts et le chemin chaud sans allocation.
 - Commit : `feat(particles): add a render pivot to billboard quads`
 
-### 🧪 T1.2 — Éditer le pivot et montrer le point d'ancrage
+### ✅ T1.2 — Éditer le pivot et montrer le point d'ancrage
 
 - Objectif : régler le pivot et voir le même rendu dans l'éditeur et en exécution.
 - Fichiers : `ParticleAssetInspectorPanel.cs`, `ParticleAssetInspectorPanelTests.cs`, `Projects/SkinnedAnimationSample` (assets, catalogue et README), `EffectAssetDemo.cs` et [documentation de l'inspecteur](../engine/particle-system-features.md#editor).
@@ -80,6 +80,8 @@ Le [Sprite Renderer de Niagara](https://dev.epicgames.com/documentation/en-us/un
 - Validation : éditer, annuler/rétablir, sauvegarder, recharger et remettre à zéro ; vérifier la disparition de la clé et le retour à la version minimale. Vérifier la bascule et l'annulation de `Mesh`. Dans l'aperçu et la démo, vérifier au pas du contact que seul le quad décalé a son bord inférieur sur le marqueur, que **Frame effect** n'écarte pas le quad et que les deux enfants naissent à leur point de contact. Laisser 🧪 jusqu'à la recette de l'auteur.
 - Résultat : builds Debug moteur et éditeur réussis ; 422 tests ciblés et 13 418 tests de la suite complète réussis. La copie du sample s'ouvre dans l'éditeur. Dans la démo arrêtée au pas 5, le repère est au centre à gauche et au milieu du bord inférieur à droite ; le journal confirme l'égalité des positions simulées du quad et du repère pour chaque contact. Recette manuelle de l'auteur en attente.
 - Commit : `feat(editor): expose and demonstrate billboard pivots`
+
+- Recette de l'auteur (éditeur) : acceptée le 2026-12-20 (« recette OK »). Vérification indépendante : CONFIRMED.
 
 ## Points ouverts
 
