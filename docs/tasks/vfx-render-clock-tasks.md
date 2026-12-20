@@ -1,12 +1,12 @@
 # Plan agent IA — Effets dessinés au temps de rendu de l'horloge des corps
 
-Choix de l'auteur du 2026-12-20. **Plan révisé après la vérification indépendante du 2026-12-20 (corrections C1 à C8), à approuver ; rien ne démarre sans accord.** Décision à écrire : ADR-0351 (réservée).
+Choix de l'auteur du 2026-12-20. **Plan révisé après la vérification indépendante du 2026-12-20 (corrections C1 à C8). Réponses de l'auteur du 2026-12-20 sur O1 à O3 inscrites (D9 à D11) et accord de lancement donné ; l'exécution suit la vérification de la nouvelle tâche T3.** Décision à écrire : ADR-0351 (réservée).
 
 ## Objectif
 
 Un modèle à squelette piloté par une logique à pas fixe et rattaché à une `RenderInterpolationClock` est dessiné un pas en arrière, entre ses deux derniers pas validés (ADR-0323). Un effet `.vfx` lancé par un directeur à pas fixe est en revanche dessiné à son dernier état de logique. Un effet ancré sur un tel corps apparaît donc un pas avant la pose dont il vient. Deux cas génériques ont été mesurés : un impact ancré sur la cible apparaît à 33 px du corps, encore dessiné dans sa pose précédente, alors que la réaction démarre au même pas ; une bouffée prise sous un pied surgit jusqu'à 49 px devant le pied dessiné.
 
-Ce chantier dessine les éléments `mesh` et `particles` d'un tel effet au temps de rendu de la même horloge. Leur date de logique, leurs événements, leurs traces et les formats ne changent pas.
+Ce chantier dessine les éléments `mesh` et `particles` d'un tel effet au temps de rendu de la même horloge. Il fait de même pour les valeurs qu'un élément `bound_meshes` pose sur le corps rattaché (D9). Leur date de logique, leurs événements, leurs traces et les formats ne changent pas.
 
 ## Modern equivalent
 
@@ -32,7 +32,7 @@ Ce chantier dessine les éléments `mesh` et `particles` d'un tel effet au temps
 
 ## Décisions verrouillées
 
-D1 est le choix de l'auteur. D2 à D7 sont des propositions du rédacteur, revues par le vérificateur ; elles deviennent verrouillées à l'approbation du plan.
+D1, D9, D10 et D11 sont des choix de l'auteur. D2 à D7 et D12 sont des propositions du rédacteur, revues par le vérificateur ; l'accord de lancement de l'auteur les verrouille, sous réserve de la vérification de T3 pour D12.
 
 | Réf | Décision |
 |---|---|
@@ -42,7 +42,11 @@ D1 est le choix de l'auteur. D2 à D7 sont des propositions du rédacteur, revue
 | D4 | *Proposée.* **Apparition.** Un élément né au pas k est dessiné à partir du commit qui suit, ou dès `Alpha >= 1` après le commit de k. Il apparaît donc avec la pose k du corps. Sa racine est remise à zéro à la naissance, sans glissade depuis la construction. **Disparition.** Une fin de logique au pas e reste dessinée jusqu'au commit qui suit e : l'entité vit un commit de plus, sans logique. Un élément d'un seul pas est donc dessiné un intervalle entier. **Fin de lecture `Completed`** : ses éléments suivis passent par la même libération différée, comme les corps (`_renderDetachPending`). C'est le cas même si un gestionnaire `Ended` démarre aussitôt une autre lecture : la fin reste `Completed`. Le « remplacement » ne vise qu'un `Play` appelé pendant une lecture en cours. **Immédiats, comme aujourd'hui** : `Stop`, `StopEffect(s)`, une lecture `Stopped` ou `Failed`, le remplacement d'une lecture, `ReleaseCutsceneDirector` et `World.Clear`. **Mécanique** : les éléments en attente vivent dans une liste du directeur séparée de `_effects`, à capacité préallouée. `EffectCount`, `IsEffectPlaying` et `IsEnded` ne les voient pas. Chaque élément note le `CommitCount` de son horloge à sa fin. Le directeur le libère au premier `Step` où ce compte a augmenté d'au moins deux (au premier commit, L est « fini » ; au second, P l'est aussi), ou dès que l'horloge n'est plus dans `RenderInterpolationClocks` du monde. Ce test est en O(n), sans allocation. Si l'hôte n'avance plus le directeur, l'élément reste jusqu'à l'une des libérations immédiates : c'est une limite écrite dans l'ADR. |
 | D5 | *Proposée.* **Particules nées dans le pas, sous-émetteurs.** Elles appartiennent à l'état du pas : les enfants d'événements (ADR-0344) nés dans la même avance sont capturés avec leurs parents. Émission, collisions, événements, graines et compteurs restent ceux de la logique. |
 | D6 | *Proposée.* **Coût.** Les états P et L (deux tampons `Particle[Capacity]` par émetteur, les valeurs de dessin, la visibilité) sont alloués à la construction de l'élément. Commit, avance et dessin n'allouent rien. La copie n'a lieu qu'au commit et ne porte que sur les particules vivantes. |
-| D7 | *Proposée.* Non concernés, bit pour bit : les effets sans horloge résolue, les effets des directeurs avancés par le monde, l'aperçu de l'éditeur et les éléments `bound_meshes` (O1). Formats `.vfx`, `.particle` et `.cutscene` inchangés. Les dates de logique, les événements, `StepIndex`, `ElapsedSeconds`, `IsEnded`, `EffectCount` et `IsEffectPlaying` ne changent pas. **Effet observable**, à écrire dans l'ADR : pour un élément suivi, `Entity.IsVisible` reste vrai de la naissance à la libération, et ne reflète plus la visibilité de logique, qui passe par l'état de l'élément. L'entité « Effect '…' element n » reste dans `World.Entities` jusqu'à sa libération (O3). |
+| D7 | *Proposée.* Non concernés, bit pour bit : les effets sans horloge résolue, les effets des directeurs avancés par le monde et l'aperçu de l'éditeur. Les éléments `bound_meshes` suivent D9 et D12. Formats `.vfx`, `.particle` et `.cutscene` inchangés. Les dates de logique, les événements, `StepIndex`, `ElapsedSeconds`, `IsEnded`, `EffectCount` et `IsEffectPlaying` ne changent pas. **Effet observable**, à écrire dans l'ADR : pour un élément suivi, `Entity.IsVisible` reste vrai de la naissance à la libération, et ne reflète plus la visibilité de logique, qui passe par l'état de l'élément. L'entité « Effect '…' element n » reste dans `World.Entities` jusqu'à sa libération (O3). |
+| D9 | Réponse de l'auteur à O1 (2026-12-20) : « Dans le plan ». L'état que posent les éléments `bound_meshes` est gardé par commit dans le modèle à squelette : opacité, teinte (couleur et quantité), mélange, superposition, ainsi que la visibilité de la cible. Il est dessiné selon la même règle que D3 et C8, sans allocation par pas, avec ses tests. Hors horloge, le défaut reste bit pour bit (tâche T3). |
+| D10 | Réponse de l'auteur à O2 (2026-12-20) : « Non, toujours actif ». Aucune option par directeur : le dessin au temps de rendu s'applique toujours dès qu'une horloge est résolue (D2). La preuve de non-régression vaut pour les effets sans horloge. La comparaison avant/après de la démo se fait contre `d5288dd3c` (T4). |
+| D11 | Réponse de l'auteur à O3 (2026-12-20) : « Accepter ». L'entité d'un élément fini vit un commit de plus (D4) et reste dans `World.Entities` jusqu'à sa libération. C'est écrit dans l'ADR-0351. |
+| D12 | *Proposée.* **Portée de D9.** La capture appartient au modèle, pas à l'effet. Un `SkinnedMeshComponent` dessiné sur une horloge (il a une pose de rendu rattachée, ADR-0323) garde, à chaque commit, P et L de `Opacity`, `BaseTintColor`, `BaseTintAmount`, `BlendOverride` et `BlendLayering`. Il les dessine selon D3 dans le scope, et selon la logique hors du scope (C8). L'entité dont la racine est rattachée à une horloge garde de même P et L de sa visibilité. Ses enfants suivent son état dessiné par la hiérarchie. La règle vaut donc pour tout écrivain de ces valeurs sur un corps rattaché, l'apparition, la disparition et le fondu d'une cutscene (ADR-0319) compris, que son directeur soit à pas fixe ou avancé par le monde. C'est la règle de fond d'ADR-0323 (ce que pilote la logique est dessiné au temps de rendu de son horloge) ; on évite ainsi deux temps de dessin pour une même valeur selon qui l'écrit. Un modèle ou une entité sans horloge ne change pas. |
 | D8 | Revue indépendante du plan, puis accord de lancement ; recette de l'auteur avant toute fusion. Ni le plan, ni l'ADR, ni le code, ni les commits ne nomment un jeu ou un projet utilisateur. |
 
 ## Règles d'exécution pour l'agent
@@ -56,7 +60,7 @@ D1 est le choix de l'auteur. D2 à D7 sont des propositions du rédacteur, revue
 
 ## Validation globale
 
-`dotnet build CasaEngine.MonoGame.sln`, `dotnet build CasaEngine.Editor.MonoGame.sln`, `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj` et `bash Tools/check-docs.sh --strict`, sans nouvelle erreur. Lancer la démo de T3 avant de soumettre la recette. Avant chaque commit, contrôle de noms : aucun nom de jeu, de projet utilisateur, d'attaque, d'acteur ou d'effet propre à un hôte dans le diff.
+`dotnet build CasaEngine.MonoGame.sln`, `dotnet build CasaEngine.Editor.MonoGame.sln`, `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj` et `bash Tools/check-docs.sh --strict`, sans nouvelle erreur. Lancer la démo de T4 avant de soumettre la recette. Avant chaque commit, contrôle de noms : aucun nom de jeu, de projet utilisateur, d'attaque, d'acteur ou d'effet propre à un hôte dans le diff.
 
 ## Phase 1 — Runtime, démo
 
@@ -68,9 +72,9 @@ D1 est le choix de l'auteur. D2 à D7 sont des propositions du rédacteur, revue
   1. Résoudre l'horloge selon D2 dans `BuildMesh` et `BuildParticles`, en réutilisant la règle de remontée de `SharesRenderClock`. Rattacher la racine de l'élément et son état de rendu à cette horloge. Les détacher à la libération : la destruction de l'entité détache déjà sa racine (`SceneComponent.Detach`). Rien n'est ajouté quand le monde libère l'horloge : son scope n'est plus ouvert, et le dessin hors scope lit l'état de logique de l'élément (étape 2).
   2. Pour un élément suivi, écrire la visibilité (naissance et piste `visible`) dans l'état de logique de l'élément, pas sur `Entity.IsVisible` : l'entité reste active et visible de la naissance jusqu'à sa libération. Pour un élément suivi, le dessin du modèle et celui des particules lisent **toujours** l'état de l'élément, jamais `Entity.IsVisible`. Hors du scope, c'est l'état de logique : visibilité de logique, « fini » vaut caché, valeurs de logique de `StaticModelEffectDraw`. Dans le scope, c'est l'état choisi par D3. Jusqu'à T2, le dessin des particules n'en lit que la visibilité. Remettre l'interpolation de la racine à zéro à la naissance (`ResetTransformInterpolation`).
   3. À la fin de logique d'un élément suivi, ou à la fin `Completed` de sa lecture, ne plus avancer ni écrire l'élément. Garder l'entité et le `.particle`, le placer dans la liste d'attente avec le `CommitCount` noté, puis le libérer selon D4. `Stop`, `Discard`, `StopEffect(s)`, `Stopped`, `Failed`, le remplacement, la libération du directeur et `World.Clear` vident la liste aussitôt.
-  4. ADR-0351 : règle, résolution de l'horloge, contrat de l'hôte (commit après les pas et les lancements d'effets de l'image ; un effet lancé après le commit apparaît un commit plus tard), limites (O1, échelle interpolée, particules par pas, directeur qui n'avance plus), option écartée (ADR-0342), effet observable sur `Entity.IsVisible` et `World.Entities`. Remplacer dans la doc la phrase « may not line up exactly ».
+  4. ADR-0351 : règle, résolution de l'horloge, contrat de l'hôte (commit après les pas et les lancements d'effets de l'image ; un effet lancé après le commit apparaît un commit plus tard), limites (échelle interpolée, particules par pas, directeur qui n'avance plus), option écartée (ADR-0342), effet observable sur `Entity.IsVisible` et `World.Entities` (D11), absence d'option par directeur (D10). Remplacer dans la doc la phrase « may not line up exactly ».
 - Validation :
-  - **Non-régression, méthode.** Écrire d'abord les scénarios de non-régression : sans horloge résolue, et pour un directeur avancé par le monde dont l'ancre est sur un corps rattaché. Les lancer sur `d5288dd3c`, dans une worktree jetable, pour relever les références : placements, `Entity.IsVisible`, valeurs de `StaticModelEffectDraw`, en `BitConverter.SingleToInt32Bits`. Les figer ensuite comme constantes dans les tests de la branche. On compare composante par composante sur les bits, sans tolérance. Si O2 est retenu, ajouter le même scénario avec l'option à `false`, sur un corps rattaché. Les tests existants des effets, des cutscenes et de l'interpolation restent verts.
+  - **Non-régression, méthode.** Écrire d'abord les scénarios de non-régression : sans horloge résolue, et pour un directeur avancé par le monde dont l'ancre est sur un corps rattaché. Les lancer sur `d5288dd3c`, dans une worktree jetable, pour relever les références : placements, `Entity.IsVisible`, valeurs de `StaticModelEffectDraw`, en `BitConverter.SingleToInt32Bits`. Les figer ensuite comme constantes dans les tests de la branche. On compare composante par composante sur les bits, sans tolérance. Les tests existants des effets, des cutscenes et de l'interpolation restent verts.
   - Nouveaux tests, à 15 pas/s, avec un corps rattaché, un directeur sans horloge et une ancre sur le corps :
     - ancre `follow: false` sur un os : un élément né au pas k n'est pas dessiné avant le commit k+1 ; à ce commit, il apparaît avec le corps à `Alpha = 0`, donc à sa pose k ;
     - ancre `follow: true` ou ancre sur la racine : la racine dessinée de l'élément est égale à l'interpolation du corps ;
@@ -96,24 +100,48 @@ D1 est le choix de l'auteur. D2 à D7 sont des propositions du rédacteur, revue
 - Validation : les paquets d'un effet sans horloge sont identiques bit pour bit aux références relevées sur `d5288dd3c` puis figées, selon la méthode de T1 (`SingleToInt32Bits` des champs flottants, champs entiers et ordre des paquets). Avec horloge : les particules nées au pas k, enfants de contact et de mort compris, apparaissent au commit suivant ; un émetteur `Local` suit la racine interpolée ; les événements, `LastEmittedCount` et les contacts sont identiques avec et sans horloge ; aucune allocation par commit ni par dessin.
 - Commit : `feat(particles): draw effect particles at the render time of their clock`
 
-### ⏳ T3 — Démo de recette
+### ⏳ T3 — État des `bound_meshes` au temps de rendu
+
+- Objectif : D9 et D12. Les valeurs que posent les éléments `bound_meshes` sur un corps rattaché, et la visibilité de la cible, sont dessinées avec la pose du corps, au lieu d'un pas avant.
+- Fichiers : `SkinnedMeshComponent.cs` et l'état de rendu de sa pose (`SkinnedMeshRenderPose.cs`, capture au commit), le lecteur de ces valeurs dans le dessin à squelette (`RiggedModel.cs` ou le chemin qui lit `Opacity`, `BaseTint*`, `BlendOverride` et `BlendLayering`), `Entity.cs` (visibilité dessinée d'une entité rattachée et de sa hiérarchie) ; tests sous `CasaEngine.Tests/Effects/`, `CasaEngine.Tests/Animations/` ou leur voisin existant ; ADR-0351, [visual-effects.md](../engine/visual-effects.md) et [render-interpolation.md](../engine/render-interpolation.md).
+- Étapes :
+  1. À chaque commit de l'horloge de la pose de rendu, capturer les cinq valeurs dans L et passer l'ancien L dans P, selon D3 (P conservé avec `keepPrevious`, `fromAlpha` sans effet sur ces valeurs). Les tampons sont alloués quand la pose de rendu est rattachée ; aucune allocation par pas, par commit ni par dessin.
+  2. Le dessin lit ces valeurs depuis l'état du modèle : l'état D3 dans le scope, la valeur de logique hors du scope. Faire de même pour la visibilité de l'entité dont la racine est rattachée : elle est capturée au commit de la racine, et les enfants et le proxy de jeu suivent l'état dessiné du parent.
+  3. Une remise à zéro de la racine (`ResetInterpolation`, `Teleport`) remet aussi ces états à zéro (P = L = logique). Un détachement les libère.
+  4. ADR-0351 : portée de D12, effet sur les apparitions, disparitions et fondus de cutscene d'un corps rattaché ; aucun changement pour un modèle sans horloge.
+- Validation :
+  - **Non-régression** : un modèle et une entité sans horloge donnent, pour un effet `bound_meshes` et pour une cutscene qui fond, cache et montre, les mêmes valeurs dessinées que les références relevées sur `d5288dd3c` puis figées, selon la méthode de T1. Les tests existants des modèles à squelette, des cutscenes (ADR-0319) et de l'interpolation restent verts.
+  - **Nouveaux tests**, sur un corps rattaché à 15 pas/s :
+    - une opacité, une teinte, un mélange ou une superposition posés au pas k sont dessinés au commit k+1, avec la pose k ;
+    - la visibilité de la cible cachée au pas k reste dessinée jusqu'au commit k+1, et ses enfants suivent ;
+    - avec `Alpha >= 1`, l'état L est dessiné ; avec `keepPrevious`, P est conservé ; un commit précoce ne saute aucun état ;
+    - hors du scope (horloge libérée ou scope non ouvert), ce sont les valeurs de logique qui sont dessinées ;
+    - la restauration des valeurs à la fin de l'élément est dessinée au commit suivant ;
+    - un effet `bound_meshes` d'un directeur avancé par le monde, sur un corps rattaché, suit la même règle (D12) ;
+    - aucune allocation par pas, par commit ni par dessin.
+- Commit : `feat(rendering): draw skinned material values at the render time of their clock`
+
+### ⏳ T4 — Démo de recette
 
 - Objectif : faire voir à l'auteur un corps qui réagit au pas même où naît un effet ancré sur lui.
 - Fichiers : `CasaEngine.Demos/Demos/EffectAssetDemo.cs` (ou une variante sélectionnée par variable d'environnement), un `.vfx` et son entité sous `Projects/SkinnedAnimationSample` avec `AssetInfos.json` et `README.md`, [notes de démo](../engine/demos-check-notes.md).
 - Étapes :
   1. Un corps rattaché par l'hôte à une horloge de 15 pas/s, et un directeur sans horloge. Au pas k, un clip dont la clé 0 saute loin de la pose d'attente démarre, et un impact `follow: false` naît, ancré sur un os de ce clip. Ajouter des bouffées `particles` prises tour à tour sous deux os pendant une course.
   2. Le commit vient après les pas et les lancements. Commandes : **R** avance d'un pas, **S** met en pause ou reprend, **Espace** rejoue ; `CASAENGINE_EFFECT_DEMO_PAUSE_STEP` fige au pas k. Une ligne à l'écran donne le pas dessiné du corps et celui de l'effet.
-  3. Si O2 est accepté, une touche bascule l'option et montre l'ancien dessin à côté du nouveau.
+  3. Ajouter au même pas k un éclair de teinte `bound_meshes` sur le corps touché (D9).
+  4. **Comparaison avant/après (D10).** La démo n'utilise que des API déjà présentes à `d5288dd3c`. On applique son commit, sans le garder, dans une worktree jetable à `d5288dd3c` (`git worktree add`, `git cherry-pick --no-commit`). On fige les deux versions au même pas avec `CASAENGINE_EFFECT_DEMO_PAUSE_STEP`, puis on capture k et k+1 de chaque côté. La planche « avant / après » est présentée à l'auteur. La worktree jetable est supprimée ensuite.
 - Validation : lancement de la démo ; capture au pas k et au suivant, où l'impact apparaît avec la clé 0 du corps ; le `.vfx` s'ouvre dans l'éditeur, et l'aperçu est inchangé.
 - Commit : `feat(demos): demonstrate effects drawn with their interpolated body`
 
 ## Points ouverts
 
-| Réf | Sujet | Tâche concernée |
+Les trois points ont été tranchés par l'auteur le 2026-12-20. Aucun point ne reste ouvert.
+
+| Réf | Sujet | Réponse de l'auteur |
 |---|---|---|
-| O1 | Les éléments `bound_meshes` changent l'opacité, la teinte et le mélange du corps lui-même au pas de logique. Le changement se voit donc un pas avant la pose. Les retarder demanderait de garder par commit, dans `SkinnedMeshComponent`, l'opacité, la teinte, le mélange, la superposition et `Target.IsVisible`, sans mécanisme existant. Recommandation du vérificateur : hors de ce plan, écrit comme limite dans l'ADR ; le cas mesuré n'en dépend pas. L'auteur tranche après l'approbation. | T1 |
-| O2 | Faut-il une option par directeur (par exemple `CutsceneDirector.DrawEffectsAtRenderTime`, `true` par défaut) pour revenir à l'ancien dessin, comme le mode par nœud de Godot ? Recommandation du vérificateur : oui, `true` par défaut, comme le choix de l'auteur. L'option est peu coûteuse, sert la comparaison de la démo et rend vérifiable la non-régression sur un corps rattaché. C'est une API publique, à écrire dans l'ADR. L'auteur tranche après l'approbation ; si elle est refusée, elle est retirée de T1 et T3. | T1, T3 |
-| O3 | L'entité d'un élément fini vit un commit de plus (D4). Elle reste visible dans `World.Entities` pendant cet intervalle. Recommandation du vérificateur : accepter, comme le moteur le fait déjà pour les corps (`_renderDetachPending`), et l'écrire dans l'ADR avec D4 et D7. L'auteur tranche après l'approbation. | T1 |
+| O1 | Les éléments `bound_meshes` changent l'opacité, la teinte et le mélange du corps lui-même au pas de logique. Le changement se voit donc un pas avant la pose. Les retarder demanderait de garder par commit, dans `SkinnedMeshComponent`, l'opacité, la teinte, le mélange, la superposition et `Target.IsVisible`, sans mécanisme existant. Le vérificateur recommandait de le laisser hors du plan. | « Dans le plan » : tâche T3, D9 et D12. |
+| O2 | Faut-il une option par directeur (par exemple `CutsceneDirector.DrawEffectsAtRenderTime`, `true` par défaut) pour revenir à l'ancien dessin, comme le mode par nœud de Godot ? Le vérificateur recommandait oui, `true` par défaut. | « Non, toujours actif » : pas d'option (D10), comparaison de la démo contre `d5288dd3c` (T4). |
+| O3 | L'entité d'un élément fini vit un commit de plus (D4). Elle reste visible dans `World.Entities` pendant cet intervalle. Le vérificateur recommandait d'accepter, comme pour les corps (`_renderDetachPending`). | « Accepter » : écrit dans l'ADR-0351 (D11). |
 
 ## Hors périmètre
 
