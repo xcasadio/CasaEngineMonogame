@@ -1,6 +1,7 @@
 using CasaEngine.Editor.Controls;
 using CasaEngine.Editor.Controls.Timeline;
 using CasaEngine.Editor.History;
+using CasaEngine.Editor.Inspector;
 using CasaEngine.EditorServices;
 using CasaEngine.EditorServices.Effects;
 using CasaEngine.EditorServices.History;
@@ -520,6 +521,60 @@ public sealed class VisualEffectAssetInspectorPanelTests : IDisposable
         Assert.True(InspectorAdoptionAssert.HasNode(inspector, "problems/state"));
         Assert.False(InspectorAdoptionAssert.HasNode(inspector, "problems/problem0"));
         Assert.False(panel.IsModified);
+    }
+
+    [Fact]
+    public void The_Preview_Clip_Rows_Are_Preview_Settings_And_Not_Document_Edits()
+    {
+        var (panel, _) = Open();
+        MGInspector inspector = panel.Inspector!;
+        var clip = InspectorAdoptionAssert.Property<CutsceneChoice>(inspector, "preview/clip");
+        var speed = InspectorAdoptionAssert.Property<float>(inspector, "preview/clip_speed");
+        var loop = InspectorAdoptionAssert.Property<bool>(inspector, "preview/clip_loop");
+
+        // Without a stand-in, the list offers only "(none)", the default.
+        Assert.Equal(new[] { "(none)" }, ((ICutsceneChoiceSource)clip).Choices.Select(choice => choice.Label));
+        Assert.Equal("(none)", clip.GetValue().Label);
+        Assert.False(clip.CanResetToDefault);
+        Assert.Equal(1f, speed.GetValue());
+        Assert.False(loop.GetValue());
+
+        Assert.False(speed.TrySetValue(0f));
+        Assert.False(speed.TrySetValue(-1f));
+        Assert.False(speed.TrySetValue(float.NaN));
+        Assert.True(speed.TrySetValue(3f));
+        Assert.True(loop.TrySetValue(true));
+        Assert.Equal(3f, speed.GetValue());
+        Assert.True(loop.GetValue());
+
+        Assert.False(panel.IsModified);
+        EditorHistoryService.Current.SetActiveContext(Context);
+        Assert.False(EditorHistoryService.Current.Undo());
+        Assert.Equal(3f, speed.GetValue());
+    }
+
+    [Fact]
+    public void The_Preview_Clip_Keeps_A_Clip_The_Stand_In_Does_Not_Have_Marked_Missing()
+    {
+        string? stored = "Run";
+        var property = new VisualEffectAssetInspectorPanel.PreviewClipProperty(["Walk", "Idle"], () => stored, value => stored = value);
+
+        Assert.Equal(new[] { "(none)", "Walk", "Idle" }, property.Choices.Select(choice => choice.Label));
+        Assert.Equal(new CutsceneChoice("Run (missing)", "Run"), property.GetValue());
+        Assert.Same(property.GetValue().Label, property.GetValue().Label);
+        Assert.True(property.TrySetValue(property.GetValue()));
+        Assert.Equal("Run", stored);
+
+        Assert.True(property.TrySetValue(property.Choices[1]));
+        Assert.Equal("Walk", stored);
+        Assert.Equal(property.Choices[1], property.GetValue());
+        Assert.True(property.CanResetToDefault);
+        property.ResetToDefault();
+        Assert.Null(stored);
+        Assert.Equal("(none)", property.GetValue().Label);
+        Assert.True(property.TrySetValue(property.Choices[2]));
+        Assert.True(property.TrySetValue(property.Choices[0]));
+        Assert.Null(stored);
     }
 
     [Fact]

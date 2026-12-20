@@ -60,6 +60,66 @@ public sealed class VisualEffectPreviewOpeningGpuTests
     }
 
     [GpuFact]
+    public void TheCataloguedStepPoseSampleDrivesTheChosenStandInClipBeforeTheEffect()
+    {
+        WithSample((viewport, sample, _) =>
+        {
+            var catalog = JObject.Parse(File.ReadAllText(Path.Combine(sample, "AssetInfos.json")));
+            var standIn = Assert.Single(catalog["asset_infos"]!, entry => (string)entry["name"] == "AnchorPoseRig");
+            var effectEntry = Assert.Single(catalog["asset_infos"]!, entry => (string)entry["name"] == "AnchorStepPose");
+            var effect = new VisualEffectAsset();
+            effect.Load(JObject.Parse(File.ReadAllText(Path.Combine(sample, ((string)effectEntry["file_name"]).Replace('\\', Path.DirectorySeparatorChar)))));
+            viewport.SetStandIn((Guid)standIn["id"]);
+            viewport.Playback.StepsPerSecond = 15;
+            viewport.Open(effect);
+            var clips = new List<string>();
+            viewport.CollectStandInClipNames(clips);
+            Assert.Contains("Soldier_Walk", clips);
+            Vector3 bindGap = FixedMarkerGap();
+
+            // The demo's clip, at the demo's speed: the stand-in is posed before the effect, so the two fixed markers differ.
+            viewport.SetPreviewClip("Soldier_Walk", 3f, false);
+            Assert.True(viewport.Start(effect));
+            Assert.Equal(VisualEffectPreviewState.Ready, viewport.Assessment.State);
+            Assert.Empty(viewport.Assessment.Problems);
+            Assert.True(viewport.Playback.HasDrivenClip);
+            Assert.True(viewport.Playback.IsPaused);
+            Assert.Equal(0, viewport.Playback.StepIndex);
+            Assert.True(Vector3.Distance(bindGap, FixedMarkerGap()) > 1e-3f, $"{bindGap} {FixedMarkerGap()}");
+            viewport.Playback.StepOnce();
+            viewport.Update(0f);
+            Assert.Equal(1, viewport.Playback.StepIndex);
+            Assert.Equal(VisualEffectPreviewState.Ready, viewport.Assessment.State);
+
+            // A clip the stand-in does not have degrades the preview, which still plays.
+            viewport.SetPreviewClip("Missing", 1f, false);
+            Assert.True(viewport.Start(effect));
+            Assert.Equal(VisualEffectPreviewState.Degraded, viewport.Assessment.State);
+            Assert.Same(effect, viewport.Assessment.PlayableAsset);
+            Assert.Contains(viewport.Assessment.Problems, problem => problem.Contains("'Missing'", StringComparison.Ordinal));
+            Assert.True(viewport.Playback.HasEffect);
+            Assert.Equal(string.Empty, viewport.Playback.Failure);
+
+            // On the time of the world the clip has no start-of-step sample: the notice stays.
+            viewport.SetPreviewClip("Soldier_Walk", 3f, false);
+            viewport.Playback.StepsPerSecond = 0;
+            Assert.True(viewport.Start(effect));
+            Assert.False(viewport.Playback.HasDrivenClip);
+            string notice = Assert.Single(viewport.Assessment.Problems);
+            Assert.Contains("current logical pose", notice);
+
+            // Fixed / step start minus Fixed / logical: their offsets differ by a constant at the same pose.
+            Vector3 FixedMarkerGap()
+            {
+                var markers = viewport.GetOrCreatePreviewWorld().Entities
+                    .Where(entity => entity.Name != null && entity.Name.StartsWith("Effect '", StringComparison.Ordinal)).ToList();
+                Assert.Equal(4, markers.Count);
+                return markers[0].RootComponent!.Position - markers[1].RootComponent!.Position;
+            }
+        });
+    }
+
+    [GpuFact]
     public void TheParticleContactSampleResolvesItsStandInModelsAndTexturesAndStopsCleanly()
     {
         WithSample((viewport, sample, standInId) =>

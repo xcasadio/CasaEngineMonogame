@@ -68,6 +68,7 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
     internal const string CadenceEditorKey = "vfx-cadence";
 
     private const string BonePoseSampleEditorKey = "vfx-bone-pose-sample";
+    internal const string PreviewClipEditorKey = "vfx-preview-clip";
 
     private const string StaticModelAssetType = "staticmodel";
     private const string ParticleAssetType = "particle";
@@ -108,6 +109,9 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
     private int _stepsPerSecond = VisualEffectPreviewPlayback.DefaultStepsPerSecond;
     private bool _loop = true;
     private Guid _previewEntityAssetId = Guid.Empty;
+    private string? _previewClipName;
+    private float _previewClipSpeed = 1f;
+    private bool _previewClipLoop;
     private string _shownPlaybackText = string.Empty;
     private string _previewClockText = FormatPreviewClock(VisualEffectPreviewPlayback.DefaultStepsPerSecond);
 
@@ -344,6 +348,7 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
             _viewportPanel.SetWorldOverride(_viewport.GetOrCreatePreviewWorld());
             _viewportPanel.SetEnvironmentOverride(_viewport.EnvironmentOverride);
             _viewport.SetStandIn(_previewEntityAssetId);
+            _viewport.SetPreviewClip(_previewClipName, _previewClipSpeed, _previewClipLoop);
             OpenPreview();
             _inspectorRebuildPending = true;
         }
@@ -437,6 +442,7 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
         registry.Register<Guid>(EntityEditorKey, window => CreateAssetEditor(window, EntityAssetType));
         registry.Register<int>(CadenceEditorKey, window => new IntChoiceValueEditor(window, VisualEffectPreviewPlayback.CadenceChoices));
         registry.Register<EffectBonePoseSample>(BonePoseSampleEditorKey, CreateBonePoseSampleEditor);
+        registry.Register<CutsceneChoice>(PreviewClipEditorKey, window => new CutsceneChoiceValueEditor(window));
         return registry;
     }
 
@@ -1067,6 +1073,21 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
 
         _viewport.SetStandIn(_previewEntityAssetId);
         OpenPreview();
+        // The clips offered by Preview clip are those of the new stand-in.
+        _inspectorRebuildPending = true;
+    }
+
+    // Each clip setting restarts the preview at step 0 with a new assessment, keeping pause (ADR-0350). Clip loop restarts too,
+    // unlike Loop: the loop of a clip changes the poses shown after its end, so the picture of a given step.
+    private void ApplyPreviewClip()
+    {
+        if (_viewport == null)
+        {
+            return;
+        }
+
+        _viewport.SetPreviewClip(_previewClipName, _previewClipSpeed, _previewClipLoop);
+        RestartPreview(false);
     }
 
     private void SetPreviewCadence(int stepsPerSecond)
@@ -1873,6 +1894,133 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
                 .WithDefaultValue(Guid.Empty),
             "Preview entity",
             "An entity of the project that the roles and the anchors of the effect are bound to, for example a character for a bound_meshes element. Not saved.");
+
+        var clipNames = new List<string>();
+        _viewport?.CollectStandInClipNames(clipNames);
+        preview.Property(
+            "clip",
+            new PreviewClipProperty(clipNames, () => _previewClipName, value =>
+            {
+                _previewClipName = value;
+                ApplyPreviewClip();
+            }),
+            "Preview clip",
+            "A clip of the preview entity, played with the effect on the same clock, as a PlayClip action. At a stepped cadence it is posed "
+                + "before the effect at each step, so Step start anchors read the pose of the step. Not saved.");
+        preview.Property(
+            "clip_speed",
+            new InspectorProperty<float>(
+                    () => _previewClipSpeed,
+                    value =>
+                    {
+                        if (!float.IsFinite(value) || value <= 0f)
+                        {
+                            return false;
+                        }
+
+                        _previewClipSpeed = value;
+                        ApplyPreviewClip();
+                        return true;
+                    })
+                .WithDefaultValue(1f),
+            "Clip speed",
+            "Playback speed of the preview clip, strictly positive, as PlayClip's speed. Not saved.");
+        preview.Property(
+            "clip_loop",
+            new InspectorProperty<bool>(
+                    () => _previewClipLoop,
+                    value =>
+                    {
+                        _previewClipLoop = value;
+                        ApplyPreviewClip();
+                        return true;
+                    })
+                .WithDefaultValue(false),
+            "Clip loop",
+            "Repeats the preview clip, as PlayClip's loop; otherwise it holds its last pose. Not saved.");
+    }
+
+    /// <summary>
+    /// The preview clip as a drop-down (ADR-0350): "(none)", then the clips of the stand-in. A chosen clip the stand-in does not have
+    /// is shown marked "(missing)" and kept, so that choosing another preview entity does not lose it.
+    /// </summary>
+    internal sealed class PreviewClipProperty : IInspectorProperty<CutsceneChoice>, ICutsceneChoiceSource
+    {
+        private const string NoneLabel = "(none)";
+        private readonly List<CutsceneChoice> _choices;
+        private readonly Func<string?> _read;
+        private readonly Action<string?> _write;
+        private string? _missingName;
+        private CutsceneChoice _missingChoice;
+
+        public PreviewClipProperty(List<string> clipNames, Func<string?> read, Action<string?> write)
+        {
+            _read = read;
+            _write = write;
+            _choices = new List<CutsceneChoice>(clipNames.Count + 1) { new(NoneLabel, string.Empty) };
+            for (int index = 0; index < clipNames.Count; index++)
+            {
+                _choices.Add(new CutsceneChoice(clipNames[index], clipNames[index]));
+            }
+        }
+
+        public IReadOnlyList<CutsceneChoice> Choices => _choices;
+
+        public Type ValueType => typeof(CutsceneChoice);
+
+        public string EditorKey => PreviewClipEditorKey;
+
+        public bool IsReadOnly => false;
+
+        public bool IsEnabled => true;
+
+        public bool HasMixedValues => false;
+
+        public bool CanResetToDefault => !string.IsNullOrEmpty(_read());
+
+        public InspectorPropertyMetadata Metadata => InspectorPropertyMetadata.None;
+
+        public void ResetToDefault() => _write(null);
+
+        public object GetBoxedValue() => GetValue();
+
+        public CutsceneChoice GetValue()
+        {
+            string? name = _read();
+            if (string.IsNullOrEmpty(name))
+            {
+                return _choices[0];
+            }
+
+            for (int index = 1; index < _choices.Count; index++)
+            {
+                if (string.Equals(_choices[index].Value, name, StringComparison.Ordinal))
+                {
+                    return _choices[index];
+                }
+            }
+
+            // Built when the stored name changes only: the inspector reads its values every frame.
+            if (!string.Equals(_missingName, name, StringComparison.Ordinal))
+            {
+                _missingName = name;
+                _missingChoice = new CutsceneChoice(name + " (missing)", name);
+            }
+
+            return _missingChoice;
+        }
+
+        public bool TrySetValue(CutsceneChoice value)
+        {
+            if (!_choices.Contains(value))
+            {
+                // The missing entry is the value already stored: nothing to write.
+                return true;
+            }
+
+            _write(value.Value.Length == 0 ? null : value.Value);
+            return true;
+        }
     }
 
     // ---- Property helpers ----------------------------------------------------------------------------------
