@@ -23,13 +23,21 @@ public sealed record VisualEffectPreviewAssessment(
 {
     public static VisualEffectPreviewAssessment Unchecked { get; } = new(VisualEffectPreviewState.Unchecked, null, []);
 
+    /// <param name="contextError">Why the preview context is incomplete (a stand-in that cannot be loaded), or null; degrades the preview.</param>
+    /// <param name="clipProblem">Why the chosen preview clip cannot play on the stand-in (ADR-0350), or null; degrades the preview, which plays on.</param>
+    /// <param name="hasDrivenClip">True when a preview clip is driven on a stepped clock, which produces the pose of <c>step_start</c> anchors.</param>
     public static VisualEffectPreviewAssessment Check(VisualEffectAsset asset, Func<VisualEffectAsset, string?> probe,
-        AssetContentManager assets, string? contextError = null)
+        AssetContentManager assets, string? contextError = null, string? clipProblem = null, bool hasDrivenClip = false)
     {
         var messages = new List<string>();
         if (contextError != null)
         {
             messages.Add(contextError);
+        }
+
+        if (clipProblem != null)
+        {
+            messages.Add(clipProblem);
         }
 
         bool hasSeparateRoles = false;
@@ -39,11 +47,12 @@ public sealed record VisualEffectPreviewAssessment(
             hasSeparateRoles = asset.Elements.Exists(HasSeparateSpawnRoles);
         }
 
-        bool hasStepStart = asset.Elements.Exists(static element => GetAnchor(element)?.BonePoseSample == EffectBonePoseSample.StepStart);
+        bool hasStepStart = !hasDrivenClip
+            && asset.Elements.Exists(static element => GetAnchor(element)?.BonePoseSample == EffectBonePoseSample.StepStart);
         if (hasStepStart)
         {
             messages.Add("Preview uses the current logical pose for Step start anchors: the stand-in has no driven clip. "
-                + "Changing the preview cadence does not produce a clip sample.");
+                + "Changing the preview cadence does not produce a clip sample; choose a Preview clip at a stepped cadence.");
         }
 
         int contextMessageCount = messages.Count;
@@ -85,7 +94,7 @@ public sealed record VisualEffectPreviewAssessment(
 
         if (wholeFailure == null && !Array.Exists(badResources, static bad => bad))
         {
-            return new(contextError == null && !hasSeparateRoles && !hasStepStart
+            return new(contextError == null && clipProblem == null && !hasSeparateRoles && !hasStepStart
                 ? VisualEffectPreviewState.Ready : VisualEffectPreviewState.Degraded, asset, messages);
         }
 

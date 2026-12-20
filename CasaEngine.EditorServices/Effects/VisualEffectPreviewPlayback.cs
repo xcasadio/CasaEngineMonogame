@@ -1,5 +1,6 @@
 #nullable enable
 
+using CasaEngine.EditorServices.Cutscenes;
 using CasaEngine.Framework.Cutscenes;
 using CasaEngine.Framework.Effects;
 using CasaEngine.Framework.Scene.Entities;
@@ -18,6 +19,13 @@ namespace CasaEngine.EditorServices.Effects;
 /// The elements that name a <c>$role</c> are bound to <see cref="Target"/>, and the elements that have no anchor are placed on
 /// it (at the origin when there is no target). An effect that cannot start (an entity that is not there, a model that cannot be
 /// loaded) leaves its reason in <see cref="Failure"/> and shows nothing.
+/// <para>
+/// With <see cref="ClipName"/> set, the clip of that name is played on <see cref="Target"/> by a <c>PlayClip</c> action of an
+/// in-memory cutscene, on a clip director of the preview's own (ADR-0350). On a stepped clock that director samples the clip
+/// anchor poses (ADR-0333) and is stepped before the effect's at every step, the host order of ADR-0349, so that a
+/// <c>step_start</c> anchor reads the pose at the start of the same step. On the clock of the world it is a continuous director
+/// the world advances. A clip that cannot play leaves its reason in <see cref="ClipFailure"/>; the effect plays on.
+/// </para>
 /// </remarks>
 public sealed class VisualEffectPreviewPlayback : IDisposable
 {
@@ -34,9 +42,18 @@ public sealed class VisualEffectPreviewPlayback : IDisposable
     private const int MaxStepsPerUpdate = 8;
     private const float SmoothStepSeconds = 1f / 60f;
 
+    // The clip director lives at most until the effect and the clip it plays are stopped; this long after the end of the
+    // effect, the cutscene that holds the clip ends.
+    private const float ClipHoldMarginSeconds = 1f;
+
     private readonly World _world;
+    private readonly EventHandler<CutsceneEndedEventArgs> _clipEndedHandler;
     private CutsceneDirector? _director;
     private int _directorRate = -1;
+    private CutsceneDirector? _clipDirector;
+    private int _clipDirectorRate = -1;
+    private bool _clipPlaying;
+    private bool _clipPlayFailed;
     private VisualEffectAsset? _asset;
     private int _effectId;
     private int _stepIndex;
@@ -50,6 +67,7 @@ public sealed class VisualEffectPreviewPlayback : IDisposable
     {
         ArgumentNullException.ThrowIfNull(world);
         _world = world;
+        _clipEndedHandler = OnClipEnded;
     }
 
     /// <summary>Steps per second of the clock the effect is played on, or 0 for the time of the world. Takes effect at the next <see cref="Start"/>.</summary>
@@ -63,6 +81,24 @@ public sealed class VisualEffectPreviewPlayback : IDisposable
 
     /// <summary>Why the last <see cref="Start"/> did not start the effect, or an empty string.</summary>
     public string Failure { get; private set; } = string.Empty;
+
+    /// <summary>
+    /// The clip played on <see cref="Target"/> with the effect (ADR-0350), found the way PlayClip finds it; null or empty plays none.
+    /// Takes effect at the next <see cref="Start"/>.
+    /// </summary>
+    public string? ClipName { get; set; }
+
+    /// <summary>The playback speed of <see cref="ClipName"/>, as PlayClip's <c>speed</c> (strictly positive). Takes effect at the next <see cref="Start"/>.</summary>
+    public float ClipSpeed { get; set; } = 1f;
+
+    /// <summary>True repeats <see cref="ClipName"/>, as PlayClip's <c>loop</c>. Takes effect at the next <see cref="Start"/>.</summary>
+    public bool ClipLoop { get; set; }
+
+    /// <summary>Why the clip of the last <see cref="Start"/> could not play, or stopped playing, or an empty string. Never blocks the effect.</summary>
+    public string ClipFailure { get; private set; } = string.Empty;
+
+    /// <summary>True while the clip plays on a stepped clock, so that a <c>step_start</c> anchor can read the pose of the step.</summary>
+    public bool HasDrivenClip => _clipPlaying && _clipDirectorRate > 0 && ClipFailure.Length == 0;
 
     /// <summary>True while an effect plays (paused or not): its elements are in the world.</summary>
     public bool HasEffect => _effectId > 0 && _director != null && _director.IsEffectPlaying(_effectId);
@@ -139,6 +175,7 @@ public sealed class VisualEffectPreviewPlayback : IDisposable
         _accumulator = 0f;
         HasEnded = false;
         Failure = string.Empty;
+        ClipFailure = string.Empty;
 
         Dictionary<string, Entity>? roles = null;
         EffectAnchorData anchor;
@@ -158,14 +195,18 @@ public sealed class VisualEffectPreviewPlayback : IDisposable
             anchor = new EffectAnchorData { Position = Vector3.Zero };
         }
 
+        // The clip is posed for step 0 before the effect reads its anchors (ADR-0349).
+        StartClip(target != null && !target.ToBeRemoved ? target : null, asset);
         _effectId = _director!.PlayEffect(asset, anchor, roles);
         if (_effectId == 0)
         {
             Failure = _director.LastEffectFailure ?? "The effect did not start.";
+            StopClip();
             return false;
         }
 
         _world.Update(0f);
+        NoteClipFailure();
         if (_directorRate > 0)
         {
             for (int step = 0; step < startStep && HasEffect; step++)
@@ -183,6 +224,7 @@ public sealed class VisualEffectPreviewPlayback : IDisposable
         StopEffect();
         HasEnded = false;
         Failure = string.Empty;
+        ClipFailure = string.Empty;
         _stepIndex = 0;
         _elapsedSeconds = 0.0;
         _accumulator = 0f;
@@ -313,21 +355,186 @@ public sealed class VisualEffectPreviewPlayback : IDisposable
 
         StopEffect();
         ReleaseDirector();
+        ReleaseClipDirector();
         _disposed = true;
+    }
+
+    /// <summary>
+    /// Says why <paramref name="clipName"/> cannot be played on <paramref name="target"/>, the way PlayClip finds it, or null when
+    /// it can. Null for no clip. The viewport asks it before the effect starts, to report a missing clip (ADR-0350).
+    /// </summary>
+    public static string? CheckClip(Entity? target, string? clipName)
+    {
+        if (string.IsNullOrEmpty(clipName))
+        {
+            return null;
+        }
+
+        if (target == null)
+        {
+            return $"Preview clip '{clipName}' needs a Preview entity; the effect plays without it.";
+        }
+
+        if (PreviewClipLookup.FindSkinnedMesh(target) == null)
+        {
+            return $"Preview clip '{clipName}': preview entity '{target.Name}' has no skinned mesh; the effect plays without the clip.";
+        }
+
+        return PreviewClipLookup.FindClip(target, clipName) == null
+            ? $"Preview clip '{clipName}' is not a clip of preview entity '{target.Name}'; the stand-in keeps its pose."
+            : null;
     }
 
     private void AdvanceStep()
     {
+        if (_clipPlaying)
+        {
+            // The clip of this step is posed before the effect reads it (ADR-0349).
+            _clipDirector!.Step();
+        }
+
         _director!.Step();
         _stepIndex++;
         // The stand-in's pose must depend on the step, not on how host frames group steps.
         _world.Update(1f / _directorRate);
+        NoteClipFailure();
     }
 
     private void AdvanceWorldTime(float seconds)
     {
         _elapsedSeconds += seconds;
         _world.Update(seconds);
+        NoteClipFailure();
+    }
+
+    private void StartClip(Entity? target, VisualEffectAsset asset)
+    {
+        StopClip();
+        if (string.IsNullOrEmpty(ClipName))
+        {
+            ReleaseClipDirector();
+            return;
+        }
+
+        string? problem = CheckClip(target, ClipName);
+        if (problem != null)
+        {
+            ClipFailure = problem;
+            return;
+        }
+
+        EnsureClipDirector();
+        var playClip = new PlayClipCutsceneActionData
+        {
+            EntityName = "$" + TargetRole,
+            Clip = ClipName,
+            Speed = ClipSpeed,
+            Loop = ClipLoop,
+            Wait = PlayClipWait.None,
+        };
+
+        // A driven clip is posed only while its play runs: the play waits beyond the end of the effect.
+        var sequence = new SequenceCutsceneActionData();
+        sequence.Actions.Add(playClip);
+        sequence.Actions.Add(new WaitCutsceneActionData { Seconds = (float)asset.DurationSeconds + ClipHoldMarginSeconds });
+        var cutscene = new CutsceneAsset { Name = "Preview clip", RootAction = sequence };
+        cutscene.Roles.Add(TargetRole);
+
+        _clipPlayFailed = false;
+        _clipDirector!.Play(cutscene, new Dictionary<string, Entity>(StringComparer.Ordinal) { [TargetRole] = target! });
+        var snapshot = _clipDirector.GetDebugSnapshot();
+        if (snapshot.State == CutsceneRuntimeState.Invalid)
+        {
+            ClipFailure = DescribeInvalidClip(snapshot);
+            return;
+        }
+
+        _clipPlaying = true;
+        if (_directorRate > 0)
+        {
+            _clipDirector.Step();
+        }
+
+        NoteClipFailure();
+    }
+
+    private string DescribeInvalidClip(CutsceneDebugSnapshot snapshot)
+    {
+        var errors = new List<string>(snapshot.ValidationMessages.Count);
+        for (int index = 0; index < snapshot.ValidationMessages.Count; index++)
+        {
+            errors.Add(snapshot.ValidationMessages[index].Message);
+        }
+
+        return errors.Count == 0
+            ? $"Preview clip '{ClipName}' cannot play."
+            : $"Preview clip '{ClipName}' cannot play: {string.Join("; ", errors)}";
+    }
+
+    // Read once the play has failed: the reason is in the debug state of the director, which is built only then.
+    private void NoteClipFailure()
+    {
+        if (!_clipPlayFailed || ClipFailure.Length > 0 || _clipDirector == null)
+        {
+            return;
+        }
+
+        string reason = _clipDirector.GetDebugSnapshot().ActiveActionStopReason;
+        ClipFailure = string.IsNullOrEmpty(reason)
+            ? $"Preview clip '{ClipName}' stopped playing."
+            : $"Preview clip '{ClipName}' stopped playing: {reason}";
+        _clipPlaying = false;
+    }
+
+    private void OnClipEnded(object? sender, CutsceneEndedEventArgs args)
+    {
+        if (args.State == CutsceneRuntimeState.Failed)
+        {
+            _clipPlayFailed = true;
+        }
+    }
+
+    private void StopClip()
+    {
+        _clipPlaying = false;
+        _clipPlayFailed = false;
+        if (_clipDirector != null && !_clipDirector.IsReleased)
+        {
+            _clipDirector.Stop();
+        }
+    }
+
+    private void EnsureClipDirector()
+    {
+        int rate = Math.Max(0, _directorRate);
+        if (_clipDirector != null && rate == _clipDirectorRate && !_clipDirector.IsReleased)
+        {
+            return;
+        }
+
+        ReleaseClipDirector();
+        _clipDirectorRate = rate;
+        _clipDirector = rate > 0
+            ? _world.RuntimeSystems.CreateCutsceneDirector(rate, sampleClipAnchorPoses: true)
+            : _world.RuntimeSystems.CreateCutsceneDirector();
+        _clipDirector.Ended += _clipEndedHandler;
+    }
+
+    private void ReleaseClipDirector()
+    {
+        _clipPlaying = false;
+        _clipPlayFailed = false;
+        if (_clipDirector != null)
+        {
+            _clipDirector.Ended -= _clipEndedHandler;
+            if (!_clipDirector.IsReleased)
+            {
+                _world.RuntimeSystems.ReleaseCutsceneDirector(_clipDirector);
+            }
+        }
+
+        _clipDirector = null;
+        _clipDirectorRate = -1;
     }
 
     // An effect that ended by itself: a loop starts it again at the next update, so that its last picture is seen.
@@ -348,6 +555,7 @@ public sealed class VisualEffectPreviewPlayback : IDisposable
         }
 
         _effectId = 0;
+        StopClip();
     }
 
     private void EnsureDirector()

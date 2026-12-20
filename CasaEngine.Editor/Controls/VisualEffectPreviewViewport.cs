@@ -7,6 +7,7 @@ using CasaEngine.Core.Logging;
 using CasaEngine.Editor.Runtime;
 using CasaEngine.Editor.Runtime.Rendering.Environment;
 using CasaEngine.Editor.Styling;
+using CasaEngine.EditorServices.Cutscenes;
 using CasaEngine.EditorServices.Effects;
 using CasaEngine.Framework.Effects;
 using CasaEngine.Framework.Rendering.Environment;
@@ -38,6 +39,9 @@ internal sealed class VisualEffectPreviewViewport : IDisposable
     private double _lastPublishedSeconds;
     private Entity? _standIn;
     private Guid _standInAssetId = Guid.Empty;
+    private string? _clipName;
+    private float _clipSpeed = 1f;
+    private bool _clipLoop;
     private bool _disposed;
 
     public VisualEffectPreviewViewport(HostedEditorGameAdapter editorRuntime)
@@ -105,6 +109,24 @@ internal sealed class VisualEffectPreviewViewport : IDisposable
         InvalidateAssessment();
     }
 
+    /// <summary>
+    /// The clip played on the stand-in with the effect (ADR-0350): its name (null or empty for none), speed and loop, as a PlayClip
+    /// action. Takes effect at the next <see cref="Start"/>; a clip the stand-in does not have degrades the preview, which plays on.
+    /// </summary>
+    public void SetPreviewClip(string? clipName, float speed, bool loop)
+    {
+        _clipName = string.IsNullOrEmpty(clipName) ? null : clipName;
+        _clipSpeed = speed;
+        _clipLoop = loop;
+        InvalidateAssessment();
+    }
+
+    /// <summary>The preview clip, or null.</summary>
+    public string? PreviewClipName => _clipName;
+
+    /// <summary>Adds the clips of the current stand-in to <paramref name="names"/>, found the way PlayClip finds them.</summary>
+    public void CollectStandInClipNames(List<string> names) => PreviewClipLookup.CollectClipNames(_standIn, names);
+
     public BoundingBox GetFocusBounds() => TryGetEffectBounds(out var bounds) ? bounds : OriginBounds;
 
     public void Open(VisualEffectAsset asset)
@@ -144,8 +166,15 @@ internal sealed class VisualEffectPreviewViewport : IDisposable
         ClearOpeningNote();
         _queuedSeekSeconds = null;
         string? standInFailure = ResetStandIn(_standInAssetId);
+        // The clip is checked on the stand-in before the assessment, which reports a missing clip without blocking (ADR-0350).
+        string? clipProblem = standInFailure == null ? VisualEffectPreviewPlayback.CheckClip(_standIn, _clipName) : null;
+        var playback = Playback;
+        playback.ClipName = clipProblem == null ? _clipName : null;
+        playback.ClipSpeed = _clipSpeed;
+        playback.ClipLoop = _clipLoop;
+        bool hasDrivenClip = playback.ClipName != null && playback.StepsPerSecond > 0;
         ParticlePreviewResources.BeginPreview(_editorRuntime);
-        Assessment = VisualEffectPreviewAssessment.Check(asset, Probe, _editorRuntime.AssetContentManager, standInFailure);
+        Assessment = VisualEffectPreviewAssessment.Check(asset, Probe, _editorRuntime.AssetContentManager, standInFailure, clipProblem, hasDrivenClip);
         return Assessment.PlayableAsset != null && StartPlayable(Assessment.PlayableAsset);
     }
 
@@ -207,6 +236,7 @@ internal sealed class VisualEffectPreviewViewport : IDisposable
 
         if (Playback.Start(asset))
         {
+            ReportClipFailure();
             return true;
         }
 
@@ -393,6 +423,29 @@ internal sealed class VisualEffectPreviewViewport : IDisposable
         {
             MarkPlaybackFailure(_playback.Failure);
         }
+
+        ReportClipFailure();
+    }
+
+    // A clip that fails, at the start or later, degrades the preview once; the effect plays on (ADR-0350).
+    private void ReportClipFailure()
+    {
+        string failure = _playback?.ClipFailure ?? string.Empty;
+        if (failure.Length == 0 || Assessment.PlayableAsset == null)
+        {
+            return;
+        }
+
+        for (int index = 0; index < Assessment.Problems.Count; index++)
+        {
+            if (string.Equals(Assessment.Problems[index], failure, StringComparison.Ordinal))
+            {
+                return;
+            }
+        }
+
+        var problems = new List<string>(Assessment.Problems) { failure };
+        Assessment = new(VisualEffectPreviewState.Degraded, Assessment.PlayableAsset, problems);
     }
 
     private void MarkPlaybackFailure(string failure)

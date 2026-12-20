@@ -1,6 +1,6 @@
 # Plan agent IA — Clip d'animation de l'entité d'aperçu d'un effet
 
-Besoin de l'auteur du 2026-12-20 ; révision 1 du même jour après vérification indépendante (REVISE, cinq corrections). **Plan à approuver ; aucune exécution avant l'accord de lancement.** Décision à écrire : ADR-0350 (numéro réservé).
+Besoin de l'auteur du 2026-12-20 ; révision 1 du même jour après vérification indépendante (REVISE, cinq corrections). **Plan approuvé (relecture de clôture APPROVE) ; exécution lancée par l'auteur le 2026-12-20.** Décision à écrire : ADR-0350 (numéro réservé).
 
 ## Objectif
 
@@ -26,7 +26,16 @@ Dans l'aperçu d'un `.vfx`, jouer un clip choisi (vitesse, boucle) sur l'entité
 - La démo « Visual effect asset demo » fait déjà l'ordre voulu : `Play` d'une cutscene en mémoire contenant `PlayClip`, `Step()` du directeur du clip, puis `PlayEffect` ; à chaque pas, directeur du clip puis directeur de l'effet (`EffectAssetDemo.cs:842-848`, `933-934`). Le sample `Projects/SkinnedAnimationSample` contient `AnchorStepPose.vfx` et `AnchorPoseRig.entity` ; la démo y joue `Soldier_Walk` à la vitesse 3, 15 pas/s.
 - `World.RuntimeSystems.CreateCutsceneDirector()` crée un directeur continu supplémentaire, avancé par le monde (`WorldRuntimeSystems.cs:33`).
 
-## Décisions proposées (à approuver avec le plan)
+## Décisions verrouillées
+
+P1 à P6 sont approuvées avec le plan le 2026-12-20. Réponses de l'auteur du même jour :
+
+| Réf | Décision |
+|---|---|
+| D1 | O1 : non. Le clip n'est pas sauvé (P5 tel quel) et aucun plan de persistance du groupe `Preview` n'est ouvert. |
+| D2 | O2 : accepter et écrire le pas de retard à cadence 0, s'il existe ; l'ordre du monde ne change pas. |
+
+## Décisions proposées, approuvées avec le plan
 
 | Réf | Proposition |
 |---|---|
@@ -53,7 +62,7 @@ Dans l'aperçu d'un `.vfx`, jouer un clip choisi (vitesse, boucle) sur l'entité
 
 ## Phase 1 — Clip sur l'horloge de l'aperçu
 
-### ⏳ T1.1 — Piloter le clip du stand-in dans la lecture de l'aperçu
+### ✅ T1.1 — Piloter le clip du stand-in dans la lecture de l'aperçu
 
 - Objectif : P1 (données et recherche du maillage), P2, P3, P3b (mesure), P4 dans la lecture et le bilan de l'aperçu, et l'ADR-0350.
 - Fichiers : `CasaEngine.EditorServices/Effects/VisualEffectPreviewPlayback.cs`, `VisualEffectPreviewAssessment.cs`, `CasaEngine.EditorServices/Cutscenes/CutsceneClipDurations.cs` (extraction du helper de P1, comportement inchangé), `CasaEngine.Editor/Controls/VisualEffectPreviewViewport.cs`, `CasaEngine.Tests/EditorServices/Effects/VisualEffectPreviewPlaybackTests.cs` et `CasaEngine.Tests/EditorServices/Cutscenes/CutsceneClipDurationsTests.cs` ; `docs/decisions/0350-*.md` et son index.
@@ -72,6 +81,7 @@ Dans l'aperçu d'un `.vfx`, jouer un clip choisi (vitesse, boucle) sur l'entité
   - Cadence 0 : le clip avance avec le monde, l'avis `step_start` reste ; un test `follow` mesure si l'ancre lit la pose de l'image courante ou de l'image précédente (P3b), et le résultat est écrit dans la note de la tâche et dans la doc.
   - `CutsceneClipDurations` : mêmes résultats qu'avant l'extraction.
 - Commit : `feat(editor): drive a stand-in clip on the vfx preview clock`
+- Résultat : `PreviewClipLookup` (extrait de `CutsceneClipDurations.Find`), membres `ClipName`, `ClipSpeed`, `ClipLoop`, `ClipFailure`, `HasDrivenClip` et `CheckClip` de `VisualEffectPreviewPlayback`, paramètres additifs `clipProblem` et `hasDrivenClip` du bilan, `SetPreviewClip` du viewport, qui relaie aussi un échec du clip survenu pendant la lecture dans `Update` (remarque de la relecture de clôture). Builds Debug des deux solutions à 0 erreur (4 et 189 avertissements, comme la base) ; 62/62 tests de `VisualEffectPreviewPlaybackTests` et `CutsceneClipDurationsTests`, puis 2841/2841 sur les filtres `VisualEffect` et `Cutscene`. Placements identiques bit pour bit à un hôte manuel (directeur du clip puis directeur de l'effet) aux pas 0 à 4. **P3b mesuré (D2)** : à cadence 0, aucune image de retard ; une ancre `follow` lit la pose de la même mise à jour du monde, qui avance ses effets après ses entités. ADR-0350 `Proposed`, indexée.
 
 ### ⏳ T1.2 — Réglages de l'inspecteur, docs et recette
 
@@ -87,8 +97,8 @@ Dans l'aperçu d'un `.vfx`, jouer un clip choisi (vitesse, boucle) sur l'entité
 
 | Réf | Sujet | Tâche concernée |
 |---|---|---|
-| O1 | P5 : l'auteur veut-il plutôt mémoriser tout le groupe `Preview` d'un effet dans `.casaeditor/vfx-preview.editor.json` ? Si oui, plan séparé, car l'entité, la cadence et la boucle ne sont pas sauvées aujourd'hui non plus. | T1.2 |
-| O2 | P3b : si le test de T1.1 montre qu'à cadence 0 une ancre `follow` lit la pose de l'image précédente, faut-il l'accepter et l'écrire (la cadence 0 est déjà affichée comme approximative, « World time (60 Hz seek; approximate) »), ou l'aperçu doit-il l'empêcher ? Proposition : l'accepter et l'écrire, sans changer l'ordre du monde, qui est hors périmètre. Sans réponse, T1.1 écrit le résultat et la tâche reste 🧪 sur ce point. | T1.1 |
+| O1 | P5 : l'auteur veut-il plutôt mémoriser tout le groupe `Preview` d'un effet dans `.casaeditor/vfx-preview.editor.json` ? Si oui, plan séparé, car l'entité, la cadence et la boucle ne sont pas sauvées aujourd'hui non plus. **Clos par D1 : non.** | T1.2 |
+| O2 | P3b : si le test de T1.1 montre qu'à cadence 0 une ancre `follow` lit la pose de l'image précédente, faut-il l'accepter et l'écrire (la cadence 0 est déjà affichée comme approximative, « World time (60 Hz seek; approximate) »), ou l'aperçu doit-il l'empêcher ? Proposition : l'accepter et l'écrire, sans changer l'ordre du monde, qui est hors périmètre. Sans réponse, T1.1 écrit le résultat et la tâche reste 🧪 sur ce point. **Clos par D2.** | T1.1 |
 
 ## Hors périmètre
 

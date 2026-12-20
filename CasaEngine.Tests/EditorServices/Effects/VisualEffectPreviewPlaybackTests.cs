@@ -5,6 +5,7 @@ using CasaEngine.EditorServices;
 using CasaEngine.Framework.Animations;
 using CasaEngine.Framework.Application;
 using CasaEngine.Framework.Assets;
+using CasaEngine.Framework.Cutscenes;
 using CasaEngine.Framework.Effects;
 using CasaEngine.Framework.Particles;
 using CasaEngine.Framework.Particles.Authoring;
@@ -662,6 +663,299 @@ public sealed class VisualEffectPreviewPlaybackTests
         playback.Dispose();
     }
 
+    // ---- Preview clip (ADR-0350) -------------------------------------------------------------------------------
+
+    private const int ClipRate = 15;
+
+    [Fact]
+    public void WithoutAPreviewClip_NoClipDirectorIsCreated()
+    {
+        using var fixture = new Fixture();
+        var actor = fixture.AddClipStandIn();
+        int directors = ExtraDirectorCount(fixture.World);
+        using var playback = new VisualEffectPreviewPlayback(fixture.World) { StepsPerSecond = ClipRate, Target = actor.Owner };
+        playback.Pause();
+
+        Assert.True(playback.Start(ClipMarkers(fixture)), playback.Failure);
+        playback.StepOnce();
+
+        Assert.Equal(directors + 1, ExtraDirectorCount(fixture.World));
+        Assert.False(playback.HasDrivenClip);
+        Assert.Equal(string.Empty, playback.ClipFailure);
+        Assert.Equal(0f, actor.AnimationTimeSeconds);
+    }
+
+    [Fact]
+    public void APreviewClip_IsPosedBeforeTheEffect_AsAHostThatStepsTheClipDirectorFirst()
+    {
+        using var preview = new Fixture();
+        var previewActor = preview.AddClipStandIn();
+        using var playback = new VisualEffectPreviewPlayback(preview.World)
+        {
+            StepsPerSecond = ClipRate, Target = previewActor.Owner, ClipName = "Reach", Loop = false,
+        };
+        playback.Pause();
+        Assert.True(playback.Start(ClipMarkers(preview)), playback.Failure);
+        Assert.True(playback.HasDrivenClip);
+        Assert.Equal(string.Empty, playback.ClipFailure);
+
+        using var host = new Fixture();
+        var hostActor = host.AddClipStandIn();
+        var producer = host.World.RuntimeSystems.CreateCutsceneDirector(ClipRate, sampleClipAnchorPoses: true);
+        var clipPlay = new CutsceneAsset { Name = "Reach", RootAction = new PlayClipCutsceneActionData { EntityName = "Actor", Clip = "Reach" } };
+        producer.Play(clipPlay);
+        producer.Step();
+        var effects = host.World.RuntimeSystems.CreateCutsceneDirector(ClipRate);
+        Assert.True(effects.PlayEffect(ClipMarkers(host), roles: new Dictionary<string, Entity> { ["actor"] = hostActor.Owner }) > 0, effects.LastEffectFailure);
+        host.World.Update(0f);
+
+        var shown = preview.Elements();
+        // At the birth, step_start reads the first pose of the clip and the logical pose the middle of step 0.
+        Assert.Equal(0f, shown[0].RootComponent!.LocalPosition.X, 4);
+        Assert.Equal(0f, shown[1].RootComponent!.LocalPosition.X, 4);
+        Assert.Equal(0.22f, shown[2].RootComponent!.LocalPosition.X, 4);
+        AssertSamePlacements(host.Elements(), shown);
+
+        for (int step = 1; step <= 4; step++)
+        {
+            playback.StepOnce();
+            producer.Step();
+            effects.Step();
+            host.World.Update(1f / ClipRate);
+            AssertSamePlacements(host.Elements(), shown);
+        }
+
+        // Step 4 shows the start of the step (1.76 m) on the followed step_start marker; the fixed one stays at its birth.
+        Assert.Equal(1.76f, shown[0].RootComponent!.LocalPosition.X, 4);
+        Assert.Equal(0f, shown[1].RootComponent!.LocalPosition.X, 4);
+        Assert.Equal(1.98f, shown[3].RootComponent!.LocalPosition.X, 4);
+    }
+
+    [Fact]
+    public void APreviewClip_ShowsTheSameStepLiveOneStepAtATimeAndAfterAReplay()
+    {
+        float[] stepped = PlacementsAtStep3(fixture => { }, playback =>
+        {
+            for (int step = 0; step < 3; step++)
+            {
+                playback.StepOnce();
+            }
+        });
+        float[] live = PlacementsAtStep3(fixture => { }, playback =>
+        {
+            playback.Resume();
+            for (int step = 0; step < 3; step++)
+            {
+                playback.Update(1f / ClipRate);
+            }
+
+            playback.Pause();
+        });
+        float[] replayed = PlacementsAtStep3(fixture => { }, playback =>
+        {
+            playback.ReplayTo(3.0 / ClipRate);
+            while (playback.ReplayTargetSeconds.HasValue)
+            {
+                playback.Update(0f);
+            }
+        });
+
+        Assert.Equal(stepped, live);
+        Assert.Equal(stepped, replayed);
+        Assert.Equal(1.32f, stepped[0], 4);
+    }
+
+    [Theory]
+    [InlineData(true, 6, 1.32f)]
+    [InlineData(false, 7, 6.6f)]
+    public void APreviewClip_LoopsOrHoldsItsEndAtItsSpeed(bool loop, int steps, float expectedX)
+    {
+        using var fixture = new Fixture();
+        var actor = fixture.AddClipStandIn();
+        using var playback = new VisualEffectPreviewPlayback(fixture.World)
+        {
+            StepsPerSecond = ClipRate, Target = actor.Owner, ClipName = "Reach", ClipSpeed = 3f, ClipLoop = loop, Loop = false,
+        };
+        playback.Pause();
+        Assert.True(playback.Start(ClipMarkers(fixture)), playback.Failure);
+
+        for (int step = 0; step < steps; step++)
+        {
+            playback.StepOnce();
+        }
+
+        // Speed 3 plays the one-second clip in five steps: a loop is back at 0.2 of it at step 6, a clip held at its end stays there.
+        Assert.Equal(expectedX, fixture.Elements()[0].RootComponent!.LocalPosition.X, 3);
+        Assert.Equal(string.Empty, playback.ClipFailure);
+    }
+
+    [Fact]
+    public void ThePlaybacksOwnLoop_ReplaysTheClipOnTheSameStandIn()
+    {
+        using var fixture = new Fixture();
+        var actor = fixture.AddClipStandIn();
+        var effect = ClipMarkers(fixture, duration: 2.0 / ClipRate);
+        using var playback = new VisualEffectPreviewPlayback(fixture.World)
+        {
+            StepsPerSecond = ClipRate, Target = actor.Owner, ClipName = "Reach", Loop = true,
+        };
+        Assert.True(playback.Start(effect), playback.Failure);
+        float[] first = Placements(fixture.Elements());
+
+        playback.Update(1f / ClipRate);
+        playback.Update(1f / ClipRate);
+        Assert.True(playback.HasEnded);
+        Assert.Equal(1.1f, actor.CurrentModelPose.GetTransform(1).Translation.X, 4);
+
+        // The stand-in is the one posed by the first round; the loop starts the clip again from its beginning.
+        playback.Update(0f);
+        Assert.False(playback.HasEnded);
+        Assert.Equal(0, playback.StepIndex);
+        Assert.Equal(first, Placements(fixture.Elements()));
+        Assert.True(playback.HasDrivenClip);
+    }
+
+    [Fact]
+    public void AMissingClip_LetsTheEffectPlayAndSaysWhy()
+    {
+        using var fixture = new Fixture();
+        var actor = fixture.AddClipStandIn();
+        using var playback = new VisualEffectPreviewPlayback(fixture.World)
+        {
+            StepsPerSecond = ClipRate, Target = actor.Owner, ClipName = "Missing",
+        };
+        playback.Pause();
+
+        Assert.True(playback.Start(ClipMarkers(fixture)), playback.Failure);
+
+        Assert.Equal(string.Empty, playback.Failure);
+        Assert.Contains("'Missing'", playback.ClipFailure);
+        Assert.Contains("'Actor'", playback.ClipFailure);
+        Assert.False(playback.HasDrivenClip);
+        Assert.Equal(4, fixture.Elements().Count);
+        Assert.Equal(playback.ClipFailure, VisualEffectPreviewPlayback.CheckClip(actor.Owner, "Missing"));
+        Assert.Null(VisualEffectPreviewPlayback.CheckClip(actor.Owner, "Reach"));
+        Assert.Null(VisualEffectPreviewPlayback.CheckClip(null, null));
+        Assert.Contains("Preview entity", VisualEffectPreviewPlayback.CheckClip(null, "Reach"));
+    }
+
+    [Fact]
+    public void AClipCutsceneThatCannotPlay_IsAClipFailureNotAnEffectFailure()
+    {
+        using var fixture = new Fixture();
+        var actor = fixture.AddClipStandIn();
+        using var playback = new VisualEffectPreviewPlayback(fixture.World)
+        {
+            StepsPerSecond = ClipRate, Target = actor.Owner, ClipName = "Reach", ClipSpeed = 0f,
+        };
+        playback.Pause();
+
+        Assert.True(playback.Start(ClipMarkers(fixture)), playback.Failure);
+
+        Assert.Equal(string.Empty, playback.Failure);
+        Assert.Contains("'Reach' cannot play", playback.ClipFailure);
+        Assert.False(playback.HasDrivenClip);
+        Assert.True(playback.HasEffect);
+    }
+
+    [Fact]
+    public void TheAssessment_DropsTheStepStartNoticeForADrivenClip_AndDegradesForAMissingOne()
+    {
+        using var fixture = new Fixture();
+        var effect = ClipMarkers(fixture);
+        var assets = fixture.World.Game.AssetContentManager;
+
+        var withoutClip = VisualEffectPreviewAssessment.Check(effect, _ => null, assets);
+        var driven = VisualEffectPreviewAssessment.Check(effect, _ => null, assets, hasDrivenClip: true);
+        var missing = VisualEffectPreviewAssessment.Check(effect, _ => null, assets, clipProblem: "Preview clip 'Missing' is not a clip.", hasDrivenClip: false);
+
+        Assert.Equal(VisualEffectPreviewState.Degraded, withoutClip.State);
+        Assert.Contains(withoutClip.Problems, problem => problem.Contains("no driven clip", StringComparison.Ordinal));
+        Assert.Equal(VisualEffectPreviewState.Ready, driven.State);
+        Assert.Empty(driven.Problems);
+        Assert.Equal(VisualEffectPreviewState.Degraded, missing.State);
+        Assert.NotNull(missing.PlayableAsset);
+        Assert.Contains("Preview clip 'Missing' is not a clip.", missing.Problems);
+    }
+
+    [Fact]
+    public void OnTheClockOfTheWorld_TheClipAdvancesWithTheWorldAndAFollowedAnchorReadsThePoseOfTheSameUpdate()
+    {
+        using var fixture = new Fixture();
+        var actor = fixture.AddClipStandIn();
+        using var playback = new VisualEffectPreviewPlayback(fixture.World)
+        {
+            StepsPerSecond = 0, Target = actor.Owner, ClipName = "Reach", Loop = false,
+        };
+        Assert.True(playback.Start(ClipMarkers(fixture)), playback.Failure);
+        Assert.False(playback.HasDrivenClip);
+        Assert.Equal(string.Empty, playback.ClipFailure);
+
+        var followedLogical = fixture.Elements()[3].RootComponent!;
+        for (int frame = 1; frame <= 3; frame++)
+        {
+            playback.Update(0.1f);
+            float hand = actor.CurrentModelPose.GetTransform(1).Translation.X;
+            Assert.True(hand > 0f);
+            // The world advances its effects after its entities: no update of delay at cadence 0.
+            Assert.Equal(hand, followedLogical.LocalPosition.X, 5);
+        }
+    }
+
+    private static float[] PlacementsAtStep3(Action<Fixture> setUp, Action<VisualEffectPreviewPlayback> advance)
+    {
+        using var fixture = new Fixture();
+        var actor = fixture.AddClipStandIn();
+        setUp(fixture);
+        using var playback = new VisualEffectPreviewPlayback(fixture.World)
+        {
+            StepsPerSecond = ClipRate, Target = actor.Owner, ClipName = "Reach", Loop = false,
+        };
+        playback.Pause();
+        Assert.True(playback.Start(ClipMarkers(fixture)), playback.Failure);
+        advance(playback);
+        Assert.Equal(3, playback.StepIndex);
+        return Placements(fixture.Elements());
+    }
+
+    private static float[] Placements(List<Entity> elements)
+    {
+        var values = new float[elements.Count * 3];
+        for (int index = 0; index < elements.Count; index++)
+        {
+            Vector3 position = elements[index].RootComponent!.LocalPosition;
+            values[index * 3] = position.X;
+            values[index * 3 + 1] = position.Y;
+            values[index * 3 + 2] = position.Z;
+        }
+
+        return values;
+    }
+
+    private static void AssertSamePlacements(List<Entity> expected, List<Entity> actual)
+        => Assert.Equal(Placements(expected), Placements(actual));
+
+    // Four markers on the hand: followed and fixed step_start, fixed and followed logical pose.
+    private static VisualEffectAsset ClipMarkers(Fixture fixture, double duration = 1.0)
+    {
+        var effect = new VisualEffectAsset { Name = "markers", DurationSeconds = duration };
+        effect.Elements.Add(Marker(EffectBonePoseSample.StepStart, follow: true));
+        effect.Elements.Add(Marker(EffectBonePoseSample.StepStart, follow: false));
+        effect.Elements.Add(Marker(EffectBonePoseSample.CurrentLogicalPose, follow: false));
+        effect.Elements.Add(Marker(EffectBonePoseSample.CurrentLogicalPose, follow: true));
+        return effect;
+
+        VisualEffectMeshElement Marker(EffectBonePoseSample sample, bool follow) => new()
+        {
+            ModelAssetId = fixture.ModelId,
+            Anchor = new EffectAnchorData { Target = "$actor", Bone = "Hand", BonePoseSample = sample, Follow = follow },
+        };
+    }
+
+    private static int ExtraDirectorCount(World world)
+        => ((System.Collections.ICollection)typeof(CasaEngine.Framework.Scene.World.WorldRuntimeSystems)
+            .GetField("_extraCutsceneDirectors", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(world.RuntimeSystems)!).Count;
+
     private sealed class UpdateObserver : EntityComponent
     {
         public VisualEffectPreviewPlayback Playback { get; set; }
@@ -712,6 +1006,17 @@ public sealed class VisualEffectPreviewPlaybackTests
                 .SetValue(World.Game, new GameManager(null));
             var actor = PlaySoundAtEntityCutsceneActionTests.AddSkinnedActor(World, "Actor", Vector3.Zero);
             World.Update(0);
+            return actor;
+        }
+
+        // A two-joint stand-in named "Actor" whose one-second "Reach" clip moves the hand linearly from 0 to 6.6 m along X.
+        public SkinnedMeshComponent AddClipStandIn()
+        {
+            typeof(CasaEngineGame).GetField("<GameManager>k__BackingField", BindingFlags.Instance | BindingFlags.NonPublic)!
+                .SetValue(World.Game, new GameManager(null));
+            var actor = new SkinnedMeshComponent { SkinnedMesh = PlaySoundAtEntityCutsceneActionTests.CreateSkinnedMesh(reachX: 6.6f) };
+            World.AddRuntimeEntityImmediate(new Entity { Name = "Actor", RootComponent = actor });
+            World.Update(0f);
             return actor;
         }
 
