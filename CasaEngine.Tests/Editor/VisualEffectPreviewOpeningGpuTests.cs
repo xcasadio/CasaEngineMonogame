@@ -120,6 +120,44 @@ public sealed class VisualEffectPreviewOpeningGpuTests
     }
 
     [GpuFact]
+    public void TheCataloguedRenderClockSampleOpensWithItsStandInAndTheRunClip()
+    {
+        WithSample((viewport, sample, _) =>
+        {
+            var catalog = JObject.Parse(File.ReadAllText(Path.Combine(sample, "AssetInfos.json")));
+            var standIn = Assert.Single(catalog["asset_infos"]!, entry => (string)entry["name"] == "RenderClockRig");
+            var effectEntry = Assert.Single(catalog["asset_infos"]!, entry => (string)entry["name"] == "RenderClockImpact");
+            var effect = new VisualEffectAsset();
+            effect.Load(JObject.Parse(File.ReadAllText(Path.Combine(sample, ((string)effectEntry["file_name"]).Replace('\\', Path.DirectorySeparatorChar)))));
+            Assert.Equal((Guid)effectEntry["id"], effect.Id);
+            Assert.Equal(6, effect.Elements.Count);
+            viewport.SetStandIn((Guid)standIn["id"]);
+            viewport.Playback.StepsPerSecond = 15;
+            viewport.Open(effect);
+            var clips = new List<string>();
+            viewport.CollectStandInClipNames(clips);
+            Assert.Contains("Soldier_Idle", clips);
+            Assert.Contains("Soldier_Run", clips);
+
+            // The run the demo starts with the effect: the preview is ready, without notice, and plays the whole effect.
+            viewport.SetPreviewClip("Soldier_Run", 1f, false);
+            Assert.True(viewport.Start(effect));
+            Assert.Equal(VisualEffectPreviewState.Ready, viewport.Assessment.State);
+            Assert.Empty(viewport.Assessment.Problems);
+            Assert.True(viewport.Playback.HasEffect);
+            Assert.True(viewport.Playback.HasDrivenClip);
+            for (int step = 0; step < 20; step++)
+            {
+                viewport.Playback.StepOnce();
+                viewport.Update(0f);
+            }
+
+            Assert.Equal(string.Empty, viewport.Playback.Failure);
+            Assert.Equal(VisualEffectPreviewState.Ready, viewport.Assessment.State);
+        });
+    }
+
+    [GpuFact]
     public void TheParticleContactSampleResolvesItsStandInModelsAndTexturesAndStopsCleanly()
     {
         WithSample((viewport, sample, standInId) =>

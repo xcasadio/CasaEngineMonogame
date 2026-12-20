@@ -249,6 +249,18 @@
       "id": "b552f79d-1092-46cd-90d5-bc47c5dd4a15",
       "name": "contact-outline-image",
       "file_name": "Textures\\ParticleEvents\\contact-outline.png"
+    },
+    {
+      "id": "c80f1ac7-52d3-499a-9040-a0c1bfc6dd59",
+      "name": "RenderClockImpact",
+      "file_name": "Effects\\RenderClockImpact.vfx",
+      "asset_type": "vfx"
+    },
+    {
+      "id": "f0de1d9d-9645-44c5-a7ef-2a86855f10d8",
+      "name": "RenderClockRig",
+      "file_name": "Entities\\RenderClockRig.entity",
+      "asset_type": "entity"
     }
   ]
 }

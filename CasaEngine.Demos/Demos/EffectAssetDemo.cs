@@ -21,6 +21,7 @@ using CasaEngine.Framework.Rendering.Environment;
 using CasaEngine.Framework.Rendering.Models;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
+using CasaEngine.Framework.Scene.Interpolation;
 using CasaEngine.Framework.Scene.World;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
@@ -50,6 +51,13 @@ namespace CasaEngine.Demos.Demos;
 /// bursts and projected dust from a walking soldier; use CASAENGINE_PARTICLE_EVENTS_SAMPLE to select its project folder.
 /// Use CASAENGINE_PARTICLE_SPAWN_FRAME_SAMPLE for independent follow settings and a separate aim entity.
 /// <para/>
+/// Use CASAENGINE_VFX_RENDER_CLOCK_SAMPLE for a body the demo attaches to a render interpolation clock of 15 steps per second
+/// (ADR-0323), with a director that has no clock (ADR-0351): at step 5 the body jumps from its idle pose to the first key of a run,
+/// and an impact fixed at its hand, a tint flash on the body and dust puffs under its feet start. The demo advances the clock
+/// itself (<see cref="RenderInterpolationClock.AdvancesWithWorld"/> is false) and commits after the steps and the effect launches
+/// of the frame. Paused, the drawing is held at <see cref="RenderInterpolationClock.Alpha"/> 0.5, or at
+/// CASAENGINE_EFFECT_DEMO_FREEZE_ALPHA, so that the drawn state between two steps can be captured.
+/// <para/>
 /// Types to look at: <see cref="VisualEffectAsset"/>, <see cref="VisualEffectMeshElement"/>, <see cref="VisualEffectParticlesElement"/>,
 /// <see cref="VisualEffectBoundMeshesElement"/>, <see cref="EffectTrack"/>, <see cref="EffectAnchorData"/>.
 /// </summary>
@@ -70,6 +78,12 @@ public sealed class EffectAssetDemo : Demo
     private const string SpawnFrameSampleVariable = "CASAENGINE_PARTICLE_SPAWN_FRAME_SAMPLE";
     private const string AnchorPoseSampleVariable = "CASAENGINE_VFX_ANCHOR_STEP_POSE_SAMPLE";
     private const string AnchorPoseClip = "Soldier_Walk";
+    private const string RenderClockSampleVariable = "CASAENGINE_VFX_RENDER_CLOCK_SAMPLE";
+    private const string FreezeAlphaVariable = "CASAENGINE_EFFECT_DEMO_FREEZE_ALPHA";
+    private const string RenderClockIdleClip = "Soldier_Idle";
+    private const string RenderClockRunClip = "Soldier_Run";
+    private const int RenderClockHitStep = 5;
+    private const float DefaultFreezeAlpha = 0.5f;
     private const string HandBone = "mixamorig:LeftHand";
 
     private static readonly Guid GlowModelId = new("6d6f9a30-1c5b-4d3e-9a37-5be0c1d22a01");
@@ -124,6 +138,11 @@ public sealed class EffectAssetDemo : Demo
     private VisualEffectAsset _contactEffect;
     private VisualEffectAsset _spawnFrameEffect;
     private VisualEffectAsset _anchorPoseEffect;
+    private VisualEffectAsset _renderClockEffect;
+    private RenderInterpolationClock _renderClock;
+    private float _freezeAlpha = DefaultFreezeAlpha;
+    private int _committedStep;
+    private bool _renderClockRunning;
     private Entity _aimEntity;
     private int _handIndex;
     private Quaternion _handBindRotation;
@@ -186,7 +205,16 @@ public sealed class EffectAssetDemo : Demo
         string contactSample = Environment.GetEnvironmentVariable(SampleVariable);
         string restSpeedSample = Environment.GetEnvironmentVariable(RestSpeedSampleVariable);
         string billboardPivotSample = Environment.GetEnvironmentVariable(BillboardPivotSampleVariable);
-        if (!string.IsNullOrWhiteSpace(anchorPoseSample))
+        string renderClockSample = Environment.GetEnvironmentVariable(RenderClockSampleVariable);
+        if (!string.IsNullOrWhiteSpace(renderClockSample))
+        {
+            _renderClockEffect = LoadSample(Path.GetFullPath(renderClockSample), "RenderClockImpact", "RenderClockRig");
+            _freezeAlpha = float.TryParse(Environment.GetEnvironmentVariable(FreezeAlphaVariable), NumberStyles.Float, CultureInfo.InvariantCulture, out float freezeAlpha)
+                && freezeAlpha >= 0f && freezeAlpha < 1f
+                ? freezeAlpha
+                : DefaultFreezeAlpha;
+        }
+        else if (!string.IsNullOrWhiteSpace(anchorPoseSample))
         {
             _anchorPoseEffect = LoadSample(Path.GetFullPath(anchorPoseSample), "AnchorStepPose", "AnchorPoseRig");
             _anchorPoseClipDirector = _world.RuntimeSystems.CreateCutsceneDirector(StepsPerSecond, sampleClipAnchorPoses: true);
@@ -263,7 +291,11 @@ public sealed class EffectAssetDemo : Demo
 
     public override void InitializeCamera(CameraComponent camera)
     {
-        if (_anchorPoseEffect != null)
+        if (_renderClockEffect != null)
+        {
+            camera.SetPositionAndTarget(new Vector3(-2.6f, 1.35f, -2.4f), new Vector3(0f, 0.85f, 0f));
+        }
+        else if (_anchorPoseEffect != null)
         {
             camera.SetPositionAndTarget(new Vector3(-2.7f, 1.65f, 1.9f), new Vector3(0f, 1.1f, 0f));
         }
@@ -299,7 +331,7 @@ public sealed class EffectAssetDemo : Demo
             PlayFromStart();
         }
 
-        if (_fadeEffect == null && _contactEffect == null && _spawnFrameEffect == null && _anchorPoseEffect == null)
+        if (_fadeEffect == null && _contactEffect == null && _spawnFrameEffect == null && _anchorPoseEffect == null && _renderClockEffect == null)
         {
             return;
         }
@@ -307,6 +339,12 @@ public sealed class EffectAssetDemo : Demo
         if (DemoInput.WasPressed(_game, "Cutscene.Restart"))
         {
             PlayFromStart();
+        }
+
+        if (_renderClock != null)
+        {
+            UpdateRenderClock(gameTime.ElapsedGameTime.TotalSeconds);
+            return;
         }
 
         if (DemoInput.WasPressed(_game, "Cutscene.Stop"))
@@ -349,7 +387,11 @@ public sealed class EffectAssetDemo : Demo
         _traceText.Clear();
         _traceText.Append("=== Visual effects, ").Append(StepsPerSecond).Append(" steps per second, play ").Append(_playCount)
             .Append(", step ").Append(_playStep).Append(_paused ? " (paused)" : string.Empty).AppendLine(" ===");
-        if (_anchorPoseEffect != null)
+        if (_renderClockEffect != null)
+        {
+            AppendRenderClockLines();
+        }
+        else if (_anchorPoseEffect != null)
         {
             _traceText.AppendLine("Gold: step start | Cyan: current logical pose")
                 .AppendLine("Upper pair: fixed at birth | Lower pair: followed");
@@ -406,6 +448,13 @@ public sealed class EffectAssetDemo : Demo
             _anchorPoseClipDirector = null;
         }
 
+        if (_renderClock != null)
+        {
+            _character?.DetachRenderInterpolation();
+            _world?.RuntimeSystems.ReleaseRenderInterpolationClock(_renderClock);
+            _renderClock = null;
+        }
+
         // The assets made by the demo are given back: the asset manager frees them when the world changes.
         for (int index = 0; index < _holds.Count; index++)
         {
@@ -413,7 +462,7 @@ public sealed class EffectAssetDemo : Demo
         }
 
         _holds.Clear();
-        if (_usingContactSample || _spawnFrameEffect != null || _anchorPoseEffect != null)
+        if (_usingContactSample || _spawnFrameEffect != null || _anchorPoseEffect != null || _renderClockEffect != null)
         {
             _game.AssetContentManager.RuntimeContext.ResolveAssetInfo = _previousAssetResolver;
         }
@@ -424,6 +473,10 @@ public sealed class EffectAssetDemo : Demo
         _contactEffect = null;
         _spawnFrameEffect = null;
         _anchorPoseEffect = null;
+        _renderClockEffect = null;
+        _freezeAlpha = DefaultFreezeAlpha;
+        _committedStep = 0;
+        _renderClockRunning = false;
         _aimEntity = null;
         _contacts.Clear();
         _firstSamplePlayback.Clear();
@@ -464,6 +517,21 @@ public sealed class EffectAssetDemo : Demo
     private void Setup()
     {
         AssetContentManager assets = _game!.AssetContentManager;
+        if (_renderClockEffect != null)
+        {
+            if (!_character.AnimationClips.Any(clip => clip.Name == RenderClockIdleClip)
+                || !_character.AnimationClips.Any(clip => clip.Name == RenderClockRunClip))
+            {
+                throw new InvalidOperationException($"The render clock sample requires the {RenderClockIdleClip} and {RenderClockRunClip} clips.");
+            }
+
+            // The host attaches the body to its clock; the director of the effects has none (ADR-0351, D2).
+            _renderClock = _world.RuntimeSystems.CreateRenderInterpolationClock(1d / StepsPerSecond);
+            _renderClock.AdvancesWithWorld = false;
+            _character.AttachRenderInterpolation(_renderClock);
+            return;
+        }
+
         if (_anchorPoseEffect != null)
         {
             if (!_character.AnimationClips.Any(clip => clip.Name == AnchorPoseClip))
@@ -810,7 +878,7 @@ public sealed class EffectAssetDemo : Demo
 
     private void PlayFromStart()
     {
-        if (_director == null || (_fadeEffect == null && _contactEffect == null && _spawnFrameEffect == null && _anchorPoseEffect == null))
+        if (_director == null || (_fadeEffect == null && _contactEffect == null && _spawnFrameEffect == null && _anchorPoseEffect == null && _renderClockEffect == null))
         {
             return;
         }
@@ -836,6 +904,20 @@ public sealed class EffectAssetDemo : Demo
         PoseCharacterPair();
         _sparkComparison = _firstPlayDone ? "comparing with the first play" : "first play";
         _sparksSame = true;
+
+        if (_renderClockEffect != null)
+        {
+            // Back to the idle pose without drawing a blend from the run.
+            _character.ResetInterpolation();
+            if (_playCount == 1 && _pauseAtStep == 0)
+            {
+                _paused = true;
+                _accumulatedSeconds = 0d;
+            }
+
+            LogRenderClockStep();
+            return;
+        }
 
         if (_anchorPoseEffect != null)
         {
@@ -932,7 +1014,18 @@ public sealed class EffectAssetDemo : Demo
         PoseCharacterPair();
         _anchorPoseClipDirector?.Step();
         _director.Step();
-        if (_anchorPoseEffect != null)
+        if (_renderClockEffect != null)
+        {
+            // The impact is born at the step where the clip starts, on the pose of that step; the commit comes after.
+            if (_playStep == RenderClockHitStep
+                && _director.PlayEffect(_renderClockEffect, roles: new Dictionary<string, Entity> { ["actor"] = _characterEntity }) <= 0)
+            {
+                throw new InvalidOperationException($"Cannot play {_renderClockEffect.Name}: {_director.LastEffectFailure}");
+            }
+
+            LogRenderClockStep();
+        }
+        else if (_anchorPoseEffect != null)
         {
             LogAnchorPoseStep();
         }
@@ -955,13 +1048,13 @@ public sealed class EffectAssetDemo : Demo
             _accumulatedSeconds = 0d;
         }
 
-        if (_director.EffectCount == 0)
+        if (_director.EffectCount == 0 && (_renderClockEffect == null || _playStep > RenderClockHitStep))
         {
             _firstPlayDone = true;
             _sparkComparison = _playCount == 1
                 ? "first play recorded"
                 : !_sparksSame ? "DIFFERENT from the first play"
-                : _usingContactSample || _spawnFrameEffect != null || _anchorPoseEffect != null ? "same trace as the first play" : "same sparks as the first play";
+                : _usingContactSample || _spawnFrameEffect != null || _anchorPoseEffect != null || _renderClockEffect != null ? "same trace as the first play" : "same sparks as the first play";
             Logs.WriteInfo($"[EffectAssetDemo] play {_playCount} ended at step {_playStep}: {_sparkComparison}.");
             _restartCountdown = RestartDelaySteps;
         }
@@ -969,6 +1062,21 @@ public sealed class EffectAssetDemo : Demo
 
     private void PoseCharacterPair()
     {
+        if (_renderClockEffect != null)
+        {
+            // Idle until the hit step, then the run from its first key: the pose jumps at that step.
+            bool running = _playStep >= RenderClockHitStep;
+            if (running != _renderClockRunning || _playStep == 0)
+            {
+                _character.PlayAnimation(running ? RenderClockRunClip : RenderClockIdleClip);
+                _character.PauseAnimation();
+                _renderClockRunning = running;
+            }
+
+            _character.SeekAnimation((running ? _playStep - RenderClockHitStep : _playStep) / (float)StepsPerSecond);
+            return;
+        }
+
         if (_anchorPoseEffect != null)
         {
             return;
@@ -996,6 +1104,97 @@ public sealed class EffectAssetDemo : Demo
         float phase = _playStep * MathHelper.TwoPi / 24f;
         _character.LocalPosition = CharacterPosition + new Vector3(0.45f * MathF.Sin(phase), 0f, 0f);
         _child.LocalPosition = ChildPosition + new Vector3(0f, 0.35f * (1f - MathF.Cos(phase)), 0f);
+    }
+
+    // The host's loop for the render clock sample: the demo advances the clock, steps the logic, then commits.
+    private void UpdateRenderClock(double elapsedSeconds)
+    {
+        if (DemoInput.WasPressed(_game, "Cutscene.Stop"))
+        {
+            _paused = !_paused;
+            _accumulatedSeconds = 0d;
+        }
+
+        if (_paused)
+        {
+            if (DemoInput.WasPressed(_game, "Cutscene.Reset"))
+            {
+                // The drawing reaches the last step, then one step is committed on time.
+                _renderClock.Advance((1f - _renderClock.Alpha) * _renderClock.IntervalSeconds);
+                StepAndCommit(0d);
+            }
+
+            HoldRenderClock();
+            return;
+        }
+
+        _renderClock.Advance(elapsedSeconds);
+        _accumulatedSeconds += elapsedSeconds;
+        double stepSeconds = 1d / StepsPerSecond;
+        while (_accumulatedSeconds >= stepSeconds)
+        {
+            _accumulatedSeconds -= stepSeconds;
+            StepAndCommit(_accumulatedSeconds);
+            if (_paused)
+            {
+                _accumulatedSeconds = 0d;
+                HoldRenderClock();
+                return;
+            }
+        }
+    }
+
+    // A step of the logic and of the effects, then its commit: what the step changed is drawn from the next frame on.
+    private void StepAndCommit(double lateSeconds)
+    {
+        StepOnce();
+        _renderClock.Commit(lateSeconds);
+        _committedStep = _playStep;
+    }
+
+    // Paused, the drawing stops between two steps, at the freeze alpha when it is not past it already.
+    private void HoldRenderClock()
+    {
+        float alpha = _renderClock.Alpha;
+        if (alpha < _freezeAlpha)
+        {
+            _renderClock.Advance((_freezeAlpha - alpha) * _renderClock.IntervalSeconds);
+        }
+    }
+
+    private void AppendRenderClockLines()
+    {
+        float alpha = _renderClock?.Alpha ?? 1f;
+        float bodyStep = _renderClock == null || _renderClock.CommitCount == 0 || alpha >= 1f ? _committedStep : _committedStep - 1 + alpha;
+        _traceText.Append("Render clock ").Append(StepsPerSecond).Append(" steps/s | Alpha ").Append(F(alpha))
+            .Append(_paused ? " (held)" : string.Empty).Append(" | hit at step ").Append(RenderClockHitStep).AppendLine();
+        _traceText.Append("Drawn step | body ").Append(F(bodyStep)).Append(" | effect ");
+        if (FindElementEntity(_renderClockEffect, 0)?.RootComponent is not { } impact)
+        {
+            _traceText.AppendLine("(no impact)");
+        }
+        else if (impact.RenderInterpolationClock != null)
+        {
+            _traceText.Append(F(bodyStep)).AppendLine(" (on the body's clock)");
+        }
+        else
+        {
+            _traceText.Append(_playStep).AppendLine(" (logic step)");
+        }
+
+        _traceText.AppendLine(_sparkComparison);
+    }
+
+    private void LogRenderClockStep()
+    {
+        _trace.Clear();
+        string clip = _renderClockRunning ? RenderClockRunClip : RenderClockIdleClip;
+        string line = FindElementEntity(_renderClockEffect, 0)?.RootComponent is { } impact
+            ? $"step {_playStep} | {clip} | impact at {Point(impact.Position)}"
+            : $"step {_playStep} | {clip} | no impact";
+        _trace.Add(line);
+        Logs.WriteInfo($"[RenderClockImpact] {line}");
+        CompareSampleStep(line);
     }
 
     private VisualEffectAsset LoadSample(string directory, string effectName, string standInName = "SoldierHierarchy")

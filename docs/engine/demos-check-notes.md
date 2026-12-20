@@ -227,6 +227,18 @@ Set `CASAENGINE_VFX_ANCHOR_STEP_POSE_SAMPLE` to the absolute folder of `Projects
 - Press **R** once. The upper pair (fixed) stays where it was born; the lower pair (followed) moves to the two poses of the next step. **S** pauses or resumes, and **Space** restarts. Clear the sample and pause variables to return to the original demo.
 - The [sample README](../../Projects/SkinnedAnimationSample/README.md#bone-pose-sampling-adr-0349) describes opening this same asset in the editor. The stand-in displays the logical pose for both colors because it does not drive a clip.
 
+### Catalogued effects on a render clock
+
+Set `CASAENGINE_VFX_RENDER_CLOCK_SAMPLE` to the absolute folder of `Projects/SkinnedAnimationSample` (or a copy) and launch **Visual effect asset demo** from `CasaEngine.Demos` ([ADR-0351](../decisions/0351-visual-effects-drawn-at-the-render-time-of-their-clock.md)). It plays `Effects/RenderClockImpact.vfx` on `Entities/RenderClockRig.entity`. The demo attaches the body to a render interpolation clock of 15 steps per second (ADR-0323) and advances that clock itself (`AdvancesWithWorld = false`); the effect director has no clock. Each frame, the demo steps the logic and the effects, then commits.
+
+- The body idles until step 5. At step 5, `Soldier_Run` starts from its first key, far from the idle pose, and the effect starts: a gold box fixed at the left hand (`follow: false`), a red tint flash on the body (`bound_meshes`, `tint_amount` from 0.85 to 0 in 0.4 s), and dust puffs under the left and right foot in turn at 0.2, 0.47, 0.73 and 1.0 s.
+- Space replays. S pauses or resumes: paused, the logic stops and the drawing is held at `Alpha` 0.5, or at `CASAENGINE_EFFECT_DEMO_FREEZE_ALPHA` (from 0 up to, but not including, 1), unless it is already past that value. R, while paused, finishes the interval, advances one step, commits and holds again. `CASAENGINE_EFFECT_DEMO_PAUSE_STEP=5` or `6` holds the first play just after commit 5 or 6.
+- The screen gives `Alpha` and the drawn step of the body and of the effect. The body is drawn at `step - 1 + Alpha`. The effect has the same value when its elements are on the body's clock, and shows the logic step otherwise.
+- Check: held after commit 5, the body is halfway between the idle pose and the first key of the run, and neither the box nor the tint is drawn. Held after commit 6, the box appears at the hand of the step 5 pose and the tint is at full strength. Each play after the first ends with `same trace as the first play` in `log.txt`.
+- Before and after: the demo uses only APIs that existed before ADR-0351. Applied to the engine before it, the run held after commit 5 already shows the box and the full tint while the body is still halfway: the effect is drawn one step ahead of its body.
+- Checked on 2026-12-20, with captures held at steps 5, 6 and 12 at `Alpha` 0.500, on this engine and on the engine before ADR-0351. Author acceptance is pending.
+- The [sample README](../../Projects/SkinnedAnimationSample/README.md#effects-on-a-render-clock-adr-0351) describes opening the same asset in the editor.
+
 ## Cutscene manual clock demo
 
 The attack of the gestures demo, built in code, played on one pair of skinned actors by a director on a game-driven clock

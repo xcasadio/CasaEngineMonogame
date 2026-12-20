@@ -1,0 +1,60 @@
+{
+  "id": "c80f1ac7-52d3-499a-9040-a0c1bfc6dd59",
+  "name": "RenderClockImpact",
+  "type": "VisualEffectAsset",
+  "version": 2,
+  "schema_version": 2,
+  "duration_seconds": 1.4,
+  "elements": [
+    {
+      "type": "mesh",
+      "name": "Impact at the hand",
+      "model": "6a220bb5-1903-4943-a7ff-297fc87f4201",
+      "anchor": { "target": "$actor", "bone": "mixamorig:LeftHand", "follow": false },
+      "start_seconds": 0,
+      "end_seconds": 0.6,
+      "tracks": {
+        "scale": { "keys": [{ "t": 0, "v": 0.14 }, { "t": 0.6, "v": 0.3 }] },
+        "tint_color": { "keys": [{ "t": 0, "v": [1, 0.65, 0.08] }] },
+        "tint_amount": { "keys": [{ "t": 0, "v": 1 }] }
+      }
+    },
+    {
+      "type": "bound_meshes",
+      "name": "Hit flash",
+      "target": "$actor",
+      "tracks": {
+        "tint_color": { "keys": [{ "t": 0, "v": [1, 0.2, 0.1] }] },
+        "tint_amount": { "keys": [{ "t": 0, "v": 0.85 }, { "t": 0.4, "v": 0 }] }
+      }
+    },
+    {
+      "type": "particles",
+      "name": "Dust left foot 1",
+      "particle": "6e296c34-1e30-5449-a337-d5f7a015a96a",
+      "anchor": { "target": "$actor", "bone": "mixamorig:LeftFoot", "ground_height": 0.02 },
+      "start_seconds": 0.2
+    },
+    {
+      "type": "particles",
+      "name": "Dust right foot 1",
+      "particle": "6e296c34-1e30-5449-a337-d5f7a015a96a",
+      "anchor": { "target": "$actor", "bone": "mixamorig:RightFoot", "ground_height": 0.02 },
+      "start_seconds": 0.47
+    },
+    {
+      "type": "particles",
+      "name": "Dust left foot 2",
+      "particle": "6e296c34-1e30-5449-a337-d5f7a015a96a",
+      "anchor": { "target": "$actor", "bone": "mixamorig:LeftFoot", "ground_height": 0.02 },
+      "start_seconds": 0.73
+    },
+    {
+      "type": "particles",
+      "name": "Dust right foot 2",
+      "particle": "6e296c34-1e30-5449-a337-d5f7a015a96a",
+      "anchor": { "target": "$actor", "bone": "mixamorig:RightFoot", "ground_height": 0.02 },
+      "start_seconds": 1.0
+    }
+  ]
+}
