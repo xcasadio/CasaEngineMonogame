@@ -48,6 +48,10 @@ public sealed class CutsceneDirector
     // The visual effects this director advances (ADR-0324 P8): the ones a PlayEffect action started, which belong to the play,
     // and the ones PlayEffect(...) started, which do not. Kept and reused; ended effects leave it at the end of the phase.
     private readonly List<VisualEffectRuntime> _effects = [];
+
+    // The mesh and particles elements drawn on a render clock whose logic ended, kept until their last step was drawn
+    // (ADR-0351). Not seen by EffectCount nor IsEffectPlaying; its capacity is reserved when an effect starts.
+    private readonly List<EffectElementRenderState> _drawnEndedElements = [];
     private int _nextEffectId;
     private bool _effectPhaseDone = true;
 
@@ -208,6 +212,7 @@ public sealed class CutsceneDirector
             DetachRenderAttachedRoots();
         }
 
+        ReleaseDrawnEndedElements();
         _isStepping = true;
         _effectPhaseDone = false;
         try
@@ -741,7 +746,7 @@ public sealed class CutsceneDirector
         }
 
         EndCameraShots();
-        StopPlayEffects();
+        StopPlayEffects(state);
         _roleBindings.Clear();
         _playParameters.Clear();
         _rolePoses.Clear();
@@ -1022,9 +1027,13 @@ public sealed class CutsceneDirector
         return false;
     }
 
-    /// <summary>Stops the effect <paramref name="effectId"/> now (see <see cref="VisualEffectRuntime.Stop"/>); does nothing for an id that is not playing.</summary>
+    /// <summary>
+    /// Stops the effect <paramref name="effectId"/> now (see <see cref="VisualEffectRuntime.Stop"/>); does nothing for an id that is
+    /// not playing. The elements of that effect still drawn after the end of their logic (ADR-0351) are removed at once too.
+    /// </summary>
     public void StopEffect(int effectId)
     {
+        ReleaseDrawnEndedElementsOf(effectId, ofPlays: false);
         for (int index = 0; index < _effects.Count; index++)
         {
             VisualEffectRuntime effect = _effects[index];
@@ -1037,7 +1046,10 @@ public sealed class CutsceneDirector
         }
     }
 
-    /// <summary>Stops every effect of this director now, the ones of the play and the others.</summary>
+    /// <summary>
+    /// Stops every effect of this director now, the ones of the play and the others, and removes at once the elements still
+    /// drawn after the end of their logic (ADR-0351).
+    /// </summary>
     public void StopEffects()
     {
         while (_effects.Count > 0)
@@ -1046,6 +1058,57 @@ public sealed class CutsceneDirector
             _effects.RemoveAt(_effects.Count - 1);
             effect.Stop();
         }
+
+        for (int index = _drawnEndedElements.Count - 1; index >= 0; index--)
+        {
+            _drawnEndedElements[index].Release();
+        }
+
+        _drawnEndedElements.Clear();
+    }
+
+    /// <summary>The number of mesh and particles elements kept after the end of their logic until their last step was drawn (ADR-0351).</summary>
+    internal int DrawnEndedElementCount => _drawnEndedElements.Count;
+
+    // ADR-0351: an element whose last step was drawn, or whose clock left the world, is released at the start of a step.
+    private void ReleaseDrawnEndedElements()
+    {
+        int kept = 0;
+        for (int index = 0; index < _drawnEndedElements.Count; index++)
+        {
+            EffectElementRenderState element = _drawnEndedElements[index];
+            if (element.IsDrawnToItsEnd)
+            {
+                element.Release();
+            }
+            else
+            {
+                _drawnEndedElements[kept++] = element;
+            }
+        }
+
+        _drawnEndedElements.RemoveRange(kept, _drawnEndedElements.Count - kept);
+    }
+
+    // Releases at once the waiting elements of the effect effectId, or of every effect a play started when ofPlays is true.
+    private void ReleaseDrawnEndedElementsOf(int effectId, bool ofPlays)
+    {
+        int kept = 0;
+        for (int index = 0; index < _drawnEndedElements.Count; index++)
+        {
+            EffectElementRenderState element = _drawnEndedElements[index];
+            bool matches = ofPlays ? element.Effect.PlayToken != 0 : element.Effect.Id == effectId;
+            if (matches)
+            {
+                element.Release();
+            }
+            else
+            {
+                _drawnEndedElements[kept++] = element;
+            }
+        }
+
+        _drawnEndedElements.RemoveRange(kept, _drawnEndedElements.Count - kept);
     }
 
     /// <summary>Starts an effect for a <c>PlayEffect</c> action of the play identified by <paramref name="playToken"/>; it ends with that play.</summary>
@@ -1069,10 +1132,24 @@ public sealed class CutsceneDirector
             IsManualClock ? StepsPerSecond : 0,
             playToken,
             string.IsNullOrEmpty(asset.Name) ? asset.Id.ToString() : asset.Name,
+            _renderInterpolationClock,
+            IsManualClock ? _drawnEndedElements : null,
             out failure);
         if (effect == null)
         {
             return null;
+        }
+
+        if (effect.RenderClockElementCount > 0)
+        {
+            // Every element that may wait for its last drawn step has its place, so ending one allocates nothing (ADR-0351).
+            int capacity = _drawnEndedElements.Count + effect.RenderClockElementCount;
+            for (int index = 0; index < _effects.Count; index++)
+            {
+                capacity += _effects[index].RenderClockElementCount;
+            }
+
+            _drawnEndedElements.EnsureCapacity(capacity);
         }
 
         effect.Id = ++_nextEffectId;
@@ -1081,16 +1158,30 @@ public sealed class CutsceneDirector
         return effect;
     }
 
-    // The effects of the play that ends: nothing of a play outlives it.
-    private void StopPlayEffects()
+    // The effects of the play that ends: nothing of a play outlives it, except that the elements a completed play leaves
+    // drawn on a render clock are released once their last step was drawn (ADR-0351). A stopped or failed play removes them at once.
+    private void StopPlayEffects(CutsceneRuntimeState state)
     {
+        bool completed = state == CutsceneRuntimeState.Completed;
+        if (!completed)
+        {
+            ReleaseDrawnEndedElementsOf(effectId: 0, ofPlays: true);
+        }
+
         for (int index = _effects.Count - 1; index >= 0; index--)
         {
             VisualEffectRuntime effect = _effects[index];
             if (effect.PlayToken != 0)
             {
                 _effects.RemoveAt(index);
-                effect.Stop();
+                if (completed)
+                {
+                    effect.StopWithCompletedPlay();
+                }
+                else
+                {
+                    effect.Stop();
+                }
             }
         }
     }

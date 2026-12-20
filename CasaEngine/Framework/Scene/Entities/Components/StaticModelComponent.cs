@@ -67,6 +67,18 @@ public class StaticModelComponent : PrimitiveComponent
 
     public StaticModelComponent() { }
 
+    public override void Draw(float elapsedTime)
+    {
+        // A mesh element of an effect drawn at the render time of a clock is shown by the drawn state of its element, not by
+        // the visibility of its entity (ADR-0351).
+        if (EffectDraw is { IsDrawn: false })
+        {
+            return;
+        }
+
+        base.Draw(elapsedTime);
+    }
+
     public StaticModelComponent(StaticModelComponent other) : base(other)
     {
         StaticModelAssetId = other.StaticModelAssetId;

@@ -9,6 +9,7 @@ using CasaEngine.Framework.Particles.Authoring;
 using CasaEngine.Framework.Rendering.Models;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
+using CasaEngine.Framework.Scene.Interpolation;
 using CasaEngine.Framework.Scene.World;
 using Microsoft.Xna.Framework;
 
@@ -26,6 +27,11 @@ namespace CasaEngine.Framework.Effects;
 /// <para/>
 /// <b>Allocation.</b> Everything is built when the effect starts (the entities, the particle instances, the tracks); advancing the
 /// effect allocates nothing.
+/// <para/>
+/// <b>Render clock (ADR-0351).</b> On a game-driven clock, a mesh or particles element whose anchor is drawn on a render
+/// interpolation clock is drawn at the render time of that clock: its root is interpolated with the bodies of the clock, its
+/// visibility and its draw values are drawn by step, and its entity lives one more commit after the end of its logic, so that
+/// its last step is drawn. Its logic does not change.
 /// </summary>
 public sealed class VisualEffectRuntime
 {
@@ -39,15 +45,27 @@ public sealed class VisualEffectRuntime
     private readonly Dictionary<string, float> _parameters = new(StringComparer.Ordinal);
     private readonly Dictionary<string, Entity> _roles = new(StringComparer.Ordinal);
     private readonly List<ElementState> _elements = new();
+    private readonly RenderInterpolationClock _directorClock;
+    private readonly List<EffectElementRenderState> _pendingReleases;
     private readonly int _totalSteps;
     private int _step;
     private double _time;
     private float _delta;
     private bool _ended;
 
-    private VisualEffectRuntime(World world, VisualEffectAsset asset, int stepsPerSecond, int playToken, string label, uint seed)
+    private VisualEffectRuntime(
+        World world,
+        VisualEffectAsset asset,
+        int stepsPerSecond,
+        int playToken,
+        string label,
+        uint seed,
+        RenderInterpolationClock directorClock,
+        List<EffectElementRenderState> pendingReleases)
     {
         _world = world;
+        _directorClock = directorClock;
+        _pendingReleases = pendingReleases;
         _asset = asset;
         _stepsPerSecond = stepsPerSecond;
         PlayToken = playToken;
@@ -90,6 +108,9 @@ public sealed class VisualEffectRuntime
     /// <summary>The play of a cutscene that started this effect, or 0 for an effect the game started and no play owns.</summary>
     internal int PlayToken { get; }
 
+    /// <summary>The number of mesh and particles elements drawn at the render time of a clock (ADR-0351).</summary>
+    internal int RenderClockElementCount { get; private set; }
+
     /// <summary>True for an effect that started during the coroutines of the step the director is running: its first advance is the next step (P5).</summary>
     internal bool SkipNextAdvance { get; set; }
 
@@ -112,6 +133,11 @@ public sealed class VisualEffectRuntime
     /// <param name="parameters">The play parameters, copied; the ones the asset does not declare are ignored. May be null.</param>
     /// <param name="stepsPerSecond">The steps per second of the game-driven clock, or 0 to follow elapsed time.</param>
     /// <param name="playToken">The play of a cutscene that owns this effect, or 0.</param>
+    /// <param name="directorClock">The render interpolation clock of the director, or null (ADR-0351).</param>
+    /// <param name="pendingReleases">
+    /// Where an element drawn on a clock waits, once its logic ended, for the commits that draw its last step; null when no
+    /// element may be drawn on a clock (an effect that follows elapsed time).
+    /// </param>
     internal static VisualEffectRuntime Start(
         World world,
         VisualEffectAsset asset,
@@ -121,6 +147,8 @@ public sealed class VisualEffectRuntime
         int stepsPerSecond,
         int playToken,
         string label,
+        RenderInterpolationClock directorClock,
+        List<EffectElementRenderState> pendingReleases,
         out string failure)
     {
         ArgumentNullException.ThrowIfNull(world);
@@ -143,7 +171,7 @@ public sealed class VisualEffectRuntime
             seed = (uint)MathF.Round(seedValue);
         }
 
-        var effect = new VisualEffectRuntime(world, asset, stepsPerSecond, playToken, label, seed);
+        var effect = new VisualEffectRuntime(world, asset, stepsPerSecond, playToken, label, seed, directorClock, pendingReleases);
         if (roles != null)
         {
             foreach (KeyValuePair<string, Entity> binding in roles)
@@ -217,7 +245,21 @@ public sealed class VisualEffectRuntime
             return;
         }
 
-        End();
+        End(deferDrawnElements: false);
+    }
+
+    /// <summary>
+    /// Ends the effect because the play that owns it completed: as <see cref="Stop"/>, except that an element drawn at the render
+    /// time of a clock is released once its last step was drawn (ADR-0351), as at the end of its own logic.
+    /// </summary>
+    internal void StopWithCompletedPlay()
+    {
+        if (_ended)
+        {
+            return;
+        }
+
+        End(deferDrawnElements: true);
     }
 
     private static string DescribeErrors(VisualEffectValidationResult validation)
@@ -405,7 +447,13 @@ public sealed class VisualEffectRuntime
         state.ElementOrientation = model.LocalOrientation;
         state.Draw = draw;
         state.Root = model;
-        return CreateEntity(state, model, path, out failure);
+        if (!CreateEntity(state, model, path, out failure))
+        {
+            return false;
+        }
+
+        DrawOnRenderClock(state);
+        return true;
     }
 
     private bool BuildParticles(ElementState state, VisualEffectParticlesElement particles, EffectAnchorData actionAnchor, Vector3 up, string path, out string failure)
@@ -467,7 +515,94 @@ public sealed class VisualEffectRuntime
 
         state.Root = component;
         state.Particles = component;
-        return CreateEntity(state, component, path, out failure);
+        if (!CreateEntity(state, component, path, out failure))
+        {
+            return false;
+        }
+
+        DrawOnRenderClock(state);
+        return true;
+    }
+
+    // ADR-0351: a mesh or particles element whose anchor resolves a render clock is drawn at the render time of that clock.
+    private void DrawOnRenderClock(ElementState state)
+    {
+        RenderInterpolationClock clock = ResolveRenderClock(state);
+        if (clock == null)
+        {
+            return;
+        }
+
+        var render = new EffectElementRenderState(_world, clock, this, state.Entity, state.Draw)
+        {
+            ParticleHandle = state.ParticleHandle,
+        };
+        state.ParticleHandle = null;
+        state.Render = render;
+        if (state.Draw != null)
+        {
+            state.Draw.RenderState = render;
+        }
+
+        if (state.Particles != null)
+        {
+            state.Particles.EffectRenderState = render;
+        }
+
+        clock.Attach(render);
+        state.Root.AttachRenderInterpolation(clock);
+        RenderClockElementCount++;
+    }
+
+    /// <summary>
+    /// The render clock an element is drawn on (ADR-0351), resolved once: only on a game-driven clock; for an entity anchor, the
+    /// clock of its root or the first one found up its parent entities, else the clock of the director; for a fixed position,
+    /// the clock of the director; for several targets, their common clock, else the clock of the director with a warning. Null
+    /// when none is found. A velocity frame does not count.
+    /// </summary>
+    private RenderInterpolationClock ResolveRenderClock(ElementState state)
+    {
+        AnchorState anchor = state.Anchor;
+        if (_stepsPerSecond <= 0 || _pendingReleases == null || anchor == null)
+        {
+            return null;
+        }
+
+        if (anchor.HasFixed)
+        {
+            return _directorClock;
+        }
+
+        RenderInterpolationClock common = FindRenderClock(anchor.Sources[0]);
+        for (int index = 1; index < anchor.Sources.Length; index++)
+        {
+            if (!ReferenceEquals(FindRenderClock(anchor.Sources[index]), common))
+            {
+                string outcome = _directorClock != null ? "on the render clock of its director" : "at its logic state";
+                Logs.WriteWarning($"Visual effect '{_label}', element {state.Index} ({DescribeElement(state.Element)}): "
+                    + $"the anchor entities are not drawn on the same render clock; the element is drawn {outcome}.");
+                return _directorClock;
+            }
+        }
+
+        return common ?? _directorClock;
+    }
+
+    // The clock of the component, else of its parent components, else of the roots of the parent entities (as SharesRenderClock).
+    private static RenderInterpolationClock FindRenderClock(in CutsceneActionCoroutineFactory.SoundSource source)
+    {
+        SceneComponent component = (SceneComponent)source.Mesh ?? source.Entity.RootComponent;
+        while (component != null)
+        {
+            if (component.RenderInterpolationClock != null)
+            {
+                return component.RenderInterpolationClock;
+            }
+
+            component = component.Parent ?? component.Owner?.Parent?.RootComponent;
+        }
+
+        return null;
     }
 
     private bool CreateEntity(ElementState state, SceneComponent root, string path, out string failure)
@@ -818,7 +953,7 @@ public sealed class VisualEffectRuntime
         double time = ElapsedSeconds;
         if (AtOrAfter(time, _asset.DurationSeconds))
         {
-            End();
+            End(deferDrawnElements: true);
             return;
         }
 
@@ -852,10 +987,11 @@ public sealed class VisualEffectRuntime
 
         if (AtOrAfter(time, state.End))
         {
-            EndElement(state, restore: true);
+            EndElement(state, restore: true, deferDrawnElement: true);
             return;
         }
 
+        bool shown = false;
         if (state.Anchor != null)
         {
             bool hadPlacement = state.Anchor.HasLast;
@@ -868,6 +1004,11 @@ public sealed class VisualEffectRuntime
             {
                 state.Entity.IsVisible = true;
                 state.Entity.IsEnabled = true;
+                shown = true;
+                if (state.Render != null)
+                {
+                    state.Render.LogicVisible = true;
+                }
             }
         }
 
@@ -882,6 +1023,12 @@ public sealed class VisualEffectRuntime
             default:
                 ApplyBound(state);
                 break;
+        }
+
+        if (shown && state.Render != null)
+        {
+            // Drawn from its first step, without gliding from where the element waited before it (ADR-0351).
+            state.Root.ResetInterpolation();
         }
     }
 
@@ -1052,7 +1199,16 @@ public sealed class VisualEffectRuntime
 
     private void ApplyVisible(ElementState state)
     {
-        state.Entity.IsVisible = state.VisibleTrack == null || Evaluate(state.VisibleTrack, 1f).X >= 0.5f;
+        bool visible = state.VisibleTrack == null || Evaluate(state.VisibleTrack, 1f).X >= 0.5f;
+        if (state.Render != null)
+        {
+            // Drawn by step from the state of the element; the entity stays visible until it is released (ADR-0351).
+            state.Render.LogicVisible = visible;
+        }
+        else
+        {
+            state.Entity.IsVisible = visible;
+        }
     }
 
     private void ApplyMesh(ElementState state)
@@ -1166,14 +1322,14 @@ public sealed class VisualEffectRuntime
 
     // ---- Ending -------------------------------------------------------------------------------------------------
 
-    private void End()
+    private void End(bool deferDrawnElements)
     {
         _ended = true;
 
         // Last element first, so that two elements that touch the same property give back what each found.
         for (int index = _elements.Count - 1; index >= 0; index--)
         {
-            EndElement(_elements[index], restore: true);
+            EndElement(_elements[index], restore: true, deferDrawnElements);
         }
 
         ReleaseAsset();
@@ -1191,13 +1347,13 @@ public sealed class VisualEffectRuntime
         _ended = true;
         for (int index = _elements.Count - 1; index >= 0; index--)
         {
-            EndElement(_elements[index], restore: false);
+            EndElement(_elements[index], restore: false, deferDrawnElement: false);
         }
 
         ReleaseAsset();
     }
 
-    private void EndElement(ElementState state, bool restore)
+    private void EndElement(ElementState state, bool restore, bool deferDrawnElement)
     {
         ElementPhase phase = state.Phase;
         state.Phase = ElementPhase.Ended;
@@ -1211,6 +1367,22 @@ public sealed class VisualEffectRuntime
             if (phase == ElementPhase.Active && restore && !state.TargetLost && IsTargetInWorld(state))
             {
                 RestoreBound(state);
+            }
+
+            return;
+        }
+
+        if (state.Render is { } render)
+        {
+            // An element drawn on a clock stays until its last step was drawn (ADR-0351), unless it never showed.
+            if (deferDrawnElement && phase == ElementPhase.Active && IsInWorld(state.Entity))
+            {
+                render.MarkEnded();
+                _pendingReleases.Add(render);
+            }
+            else
+            {
+                render.Release();
             }
 
             return;
@@ -1516,6 +1688,7 @@ public sealed class VisualEffectRuntime
         public StaticModelEffectDraw Draw;
         public ParticleSystemComponent Particles;
         public AssetHandle<ParticleEffectAsset> ParticleHandle;
+        public EffectElementRenderState Render;
 
         // Bound meshes elements.
         public Entity Target;

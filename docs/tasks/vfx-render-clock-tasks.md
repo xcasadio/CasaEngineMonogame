@@ -64,7 +64,7 @@ D1 et D9 à D12 sont des choix de l'auteur. D2 à D7 sont des propositions du r�
 
 ## Phase 1 — Runtime, démo
 
-### ⏳ T1 — Horloge suivie et dessin des éléments `mesh`
+### ✅ T1 — Horloge suivie et dessin des éléments `mesh`
 
 - Objectif : D2, D3 et D4 pour les éléments `mesh`, ainsi que le cycle de vie commun aux deux types (résolution, rattachement, libération différée). Pour rester atomique, T1 place aussi le filtrage de visibilité dessinée dans `ParticleSystemComponent.Draw` pour un élément suivi. Sans cela, une piste `visible` à 0 sur un élément `particles` suivi ne masquerait plus rien entre T1 et T2. Les particules restent dessinées depuis l'état vivant jusqu'à T2.
 - Fichiers : `VisualEffectRuntime.cs`, `CutsceneDirector.cs` (liste d'attente préallouée, libération différée dans le passage des effets, fin `Completed`, vidage immédiat dans `StopEffect(s)` et dans la libération du directeur), `WorldRuntimeSystems.cs` si `ReleaseCutsceneDirector` doit vider la liste, `StaticModelEffectDraw.cs` et son lecteur de dessin, `ParticleSystemComponent.cs` (visibilité seule), un état de rendu interne d'élément (`IRenderInterpolated`), tests sous `CasaEngine.Tests/Effects/` ; ADR-0351 `Proposed`, son index, [visual-effects.md](../engine/visual-effects.md) et [render-interpolation.md](../engine/render-interpolation.md).
@@ -88,6 +88,7 @@ D1 et D9 à D12 sont des choix de l'auteur. D2 à D7 sont des propositions du r�
     - les dates de logique, les événements et les compteurs sont identiques avec et sans horloge.
   - Test d'allocation nulle sur pas, commit et dessin.
 - Commit : `feat(vfx): draw effect meshes at the render time of their clock`
+- Résultat (2026-12-20) : `EffectElementRenderState` (états P/L de la visibilité et des valeurs de `StaticModelEffectDraw`), résolution D2 dans `VisualEffectRuntime`, liste d'attente du directeur (`DrawnEndedElementCount`, libération au début de `Step`), filtres de dessin dans `StaticModelComponent.Draw` et `ParticleSystemComponent.Draw`. Références de non-régression relevées sur `d5288dd3c` dans une worktree jetable et figées (`VisualEffectRenderClockBaselineTests`, 72 lignes en bits). Nouveaux tests : `VisualEffectRenderClockTests` (17). Test existant mis à jour parce qu'il décrivait la limite levée par D1 : `ChildAnchors_ReadTheLogicPose_AndDoNotInterpolateTheEffects` devient `..._AndTheirEffectsAreDrawnOnTheClockOfTheChild` (dans le scope, les éléments sont dessinés entre leurs deux pas). Précision d'exécution, écrite dans l'ADR : la libération « horloge sortie du monde » vaut pour une horloge inscrite dans le monde à la fin de l'élément ; une horloge jamais inscrite n'est libérée que par ses commits. La racine d'un élément libéré quitte l'horloge quand le monde retire l'entité détruite (`SceneComponent.Detach`). Validation : build des deux solutions sans erreur, 13481 tests verts, `check-docs --strict` sans violation, démo « Visual effect asset demo » lancée (capture automatique, sortie normale).
 
 ### ⏳ T2 — Particules au temps de rendu
 

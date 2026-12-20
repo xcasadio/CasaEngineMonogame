@@ -379,7 +379,7 @@ public sealed class VisualEffectRuntimeTests
     }
 
     [Fact]
-    public void ChildAnchors_ReadTheLogicPose_AndDoNotInterpolateTheEffects()
+    public void ChildAnchors_ReadTheLogicPose_AndTheirEffectsAreDrawnOnTheClockOfTheChild()
     {
         var fixture = new Fixture();
         var parentRoot = new StaticModelComponent();
@@ -435,9 +435,13 @@ public sealed class VisualEffectRuntimeTests
         clock.OpenRenderScope();
         try
         {
+            // ADR-0351: the elements are drawn on the clock of the child, between their logic placements of the two steps
+            // (2 then 10 for the root, 2.5 then 11.5 for the bone read in the logic pose).
             AssertX(6f, childRoot.Position.X);
             AssertX(6.5f, DrawnBoneX());
-            AssertEffectPositions();
+            Assert.Same(clock, elements[0].RootComponent.RenderInterpolationClock);
+            AssertX(6f, elements[0].RootComponent.Position.X);
+            AssertX(7f, elements[1].RootComponent.Position.X);
         }
         finally
         {

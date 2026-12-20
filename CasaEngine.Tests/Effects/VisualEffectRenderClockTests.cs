@@ -1,0 +1,600 @@
+using CasaEngine.Core.Logging;
+using CasaEngine.Framework.Application.Components;
+using CasaEngine.Framework.Cutscenes;
+using CasaEngine.Framework.Effects;
+using CasaEngine.Framework.Materials.Runtime;
+using CasaEngine.Framework.Particles;
+using CasaEngine.Framework.Particles.Authoring;
+using CasaEngine.Framework.Rendering;
+using CasaEngine.Framework.Rendering.Models;
+using CasaEngine.Framework.Scene.Entities;
+using CasaEngine.Framework.Scene.Entities.Components;
+using CasaEngine.Framework.Scene.Interpolation;
+using CasaEngine.Tests.Cutscenes;
+using Microsoft.Xna.Framework;
+using Xunit;
+using static CasaEngine.Tests.Effects.VisualEffectRenderClockBaselineTests;
+
+namespace CasaEngine.Tests.Effects;
+
+/// <summary>
+/// ADR-0351: the mesh and particles elements of an effect played by a director on a game-driven clock, anchored on a body that
+/// the host draws on a render clock, are drawn at the render time of that clock: one step late, with the body.
+/// </summary>
+[Collection(ProjectEnvironmentCollection.Name)]
+public sealed class VisualEffectRenderClockTests
+{
+    // ---- Appearance and placement ---------------------------------------------------------------------------
+
+    [Fact]
+    public void AFixedElementOnABone_BornAtStepK_IsDrawnFromCommitKPlusOne_WithThePoseKOfTheBody()
+    {
+        var scene = new TrackedScene();
+        VisualEffectMeshElement impact = scene.Mesh(start: 2, end: null, new EffectAnchorData { Target = "Body", Bone = "Hand", Follow = false });
+        scene.Play(impact);
+        Entity element = scene.Element(0);
+
+        scene.Frame();
+        scene.Frame();
+        Vector3 birth = element.RootComponent!.LocalPosition;
+        Vector3 bodyAtBirth = scene.Body.LocalPosition;
+        Assert.True(element.IsVisible);
+
+        // After the commit of its step, the element waits for the body, still drawn in its previous pose.
+        scene.Clock.Advance(StepSeconds / 2d);
+        scene.Drawn(() => Assert.False(Draw(element).IsDrawn));
+        scene.Clock.Advance(StepSeconds / 2d);
+        scene.Drawn(() => Assert.True(Draw(element).IsDrawn));
+
+        // At the next commit, alpha 0: the body is drawn at its pose of step k, and the element appears with it.
+        scene.Frame(advance: 0d);
+        Assert.Equal(0f, scene.Clock.Alpha);
+        scene.Drawn(() =>
+        {
+            Assert.True(Draw(element).IsDrawn);
+            Assert.Equal(bodyAtBirth, scene.Body.WorldMatrixWithScale.Translation);
+            Assert.Equal(birth, element.RootComponent.WorldMatrixWithScale.Translation);
+        });
+    }
+
+    [Fact]
+    public void AFollowingElementOnTheRoot_IsDrawnAtTheInterpolationOfTheBody()
+    {
+        var scene = new TrackedScene();
+        scene.Play(scene.Mesh(start: 0, end: null, new EffectAnchorData { Target = "Body" }));
+        Entity element = scene.Element(0);
+        Assert.Same(scene.Clock, element.RootComponent!.RenderInterpolationClock);
+
+        for (int frame = 0; frame < 4; frame++)
+        {
+            scene.Frame(advance: StepSeconds / 2d);
+            scene.Clock.Advance(StepSeconds / 4d);
+            scene.Drawn(() => Assert.Equal(scene.Body.WorldMatrixWithScale.Translation, element.RootComponent.WorldMatrixWithScale.Translation));
+            scene.Clock.Advance(StepSeconds / 4d);
+        }
+    }
+
+    [Fact]
+    public void AFixedElement_IsDrawnFromItsBirthPlace_WithoutGlidingFromWhereItWaited()
+    {
+        var scene = new TrackedScene();
+        Entity element = scene.PlayOneMesh(start: 2, end: null, new EffectAnchorData { Target = "Body", Follow = false });
+        scene.Frame();
+        scene.Frame();
+        Vector3 birth = element.RootComponent!.LocalPosition;
+        Assert.NotEqual(Vector3.Zero, birth);
+
+        // An early commit draws on from where the drawing was: the state before the birth was reset to the birth place.
+        scene.Frame(advance: StepSeconds / 2d);
+        scene.Drawn(() => Assert.Equal(birth, element.RootComponent.WorldMatrixWithScale.Translation));
+    }
+
+    // ---- States by step ---------------------------------------------------------------------------------------
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AnElementOfOneStep_IsDrawnOneWholeInterval_ThenReleased(bool earlyCommit)
+    {
+        var scene = new TrackedScene();
+        Entity element = scene.PlayOneMesh(start: 2, end: 3, new EffectAnchorData { Target = "Body" });
+        scene.Frame();
+        scene.Frame();
+        scene.Drawn(() => Assert.False(Draw(element).IsDrawn));
+
+        // Step 3 ends its logic; the commit after it draws step 2, from where the drawing is, even when it comes early.
+        scene.Frame(advance: earlyCommit ? StepSeconds / 2d : StepSeconds);
+        Assert.Equal(1, scene.Director.DrawnEndedElementCount);
+        Assert.True(element.IsVisible);
+        Assert.False(element.ToBeRemoved);
+        scene.Drawn(() => Assert.True(Draw(element).IsDrawn));
+        double interval = scene.Clock.IntervalSeconds;
+        scene.Clock.Advance(interval * 0.99d);
+        scene.Drawn(() => Assert.True(Draw(element).IsDrawn));
+        scene.Clock.Advance(interval * 0.01d);
+        scene.Drawn(() => Assert.False(Draw(element).IsDrawn));
+
+        scene.Frame(advance: 0d);
+        scene.Drawn(() => Assert.False(Draw(element).IsDrawn));
+        Assert.False(element.ToBeRemoved);
+
+        // Two commits after the end of its logic: released at the start of the next step.
+        scene.Frame();
+        Assert.True(element.ToBeRemoved);
+        Assert.Equal(0, scene.Director.DrawnEndedElementCount);
+    }
+
+    [Fact]
+    public void AtAlphaOne_TheLastStepIsDrawn_AndACommitAtTheSameInstantKeepsTheStateBefore()
+    {
+        var scene = new TrackedScene();
+        VisualEffectMeshElement mesh = scene.Mesh(start: 0, end: null, new EffectAnchorData { Target = "Body" });
+        mesh.Tracks.Add(new VisualEffectPropertyTrack(VisualEffectProperty.Opacity, BaselineFixture.Number(EffectTrackInterpolation.Linear, (0.0, 0f), (1.0, 1f))));
+        Entity element = scene.PlayOne(mesh);
+
+        // After the commit of step 2: step 1 until alpha reaches 1, then step 2.
+        scene.Frame();
+        scene.Frame();
+        Assert.Equal(1f / 15f, DrawnOpacity(scene, element), 5);
+        scene.Clock.Advance(StepSeconds);
+        Assert.Equal(2f / 15f, DrawnOpacity(scene, element), 5);
+
+        // Step 3 committed one step later, then step 4 at the same instant: the state before stays step 2.
+        scene.Frame(advance: 0d);
+        scene.Frame(advance: 0d);
+        Assert.Equal(0f, scene.Clock.Alpha);
+        Assert.Equal(2f / 15f, DrawnOpacity(scene, element), 5);
+        scene.Clock.Advance(StepSeconds);
+        Assert.Equal(4f / 15f, DrawnOpacity(scene, element), 5);
+
+        // A disabled clock draws the last step, from the first instant.
+        scene.Frame(advance: 0d);
+        scene.Clock.IsEnabled = false;
+        Assert.Equal(5f / 15f, DrawnOpacity(scene, element), 5);
+
+        // Outside the scope: the logic value.
+        Assert.Equal(5f / 15f, Draw(element).Resolve(new LitDiffuseMaterial()).Opacity, 5);
+    }
+
+    [Fact]
+    public void TheVisibleTrack_IsDrawnByStep_AndTheEntityStaysVisibleUntilItsRelease()
+    {
+        var scene = new TrackedScene();
+        VisualEffectMeshElement mesh = scene.Mesh(start: 0, end: null, new EffectAnchorData { Target = "Body" });
+        mesh.Tracks.Add(new VisualEffectPropertyTrack(VisualEffectProperty.Visible, BaselineFixture.Boolean((0.0, true), (2.0 / Rate, false))));
+        Entity element = scene.PlayOne(mesh);
+
+        scene.Frame();
+        scene.Frame();
+        Assert.True(element.IsVisible);
+        scene.Drawn(() => Assert.True(Draw(element).IsDrawn));
+        scene.Clock.Advance(StepSeconds);
+        scene.Drawn(() => Assert.False(Draw(element).IsDrawn));
+        Assert.False(Draw(element).IsDrawn);
+    }
+
+    // ---- End of a play and release ----------------------------------------------------------------------------
+
+    [Fact]
+    public void ACompletedPlay_LeavesItsLastStepDrawn_AndAStoppedPlayRemovesItAtOnce()
+    {
+        (TrackedScene completed, Entity completedElement) = PlayEffectInAPlay();
+        CutsceneRuntimeState? ended = null;
+        completed.Director.Ended += (_, args) => ended = args.State;
+        for (int frame = 0; frame < 4 && ended == null; frame++)
+        {
+            completed.Frame();
+        }
+
+        Assert.Equal(CutsceneRuntimeState.Completed, ended);
+        Assert.Equal(0, completed.Director.EffectCount);
+        Assert.Equal(1, completed.Director.DrawnEndedElementCount);
+        Assert.False(completedElement.ToBeRemoved);
+        completed.Drawn(() => Assert.True(Draw(completedElement).IsDrawn));
+
+        (TrackedScene stopped, Entity stoppedElement) = PlayEffectInAPlay();
+        stopped.Director.Stop();
+        Assert.True(stoppedElement.ToBeRemoved);
+        Assert.Equal(0, stopped.Director.DrawnEndedElementCount);
+
+        static (TrackedScene, Entity) PlayEffectInAPlay()
+        {
+            var scene = new TrackedScene();
+            VisualEffectAsset effect = scene.Effect(scene.Mesh(start: 0, end: null, new EffectAnchorData { Target = "Body" }));
+            Guid effectId = scene.Fixture.Add(effect, "owned");
+            var sequence = new SequenceCutsceneActionData();
+            sequence.Actions.Add(new PlayEffectCutsceneActionData { EffectAssetId = effectId, Wait = false });
+            sequence.Actions.Add(new WaitCutsceneActionData { Seconds = StepSeconds });
+            scene.Director.Play(new CutsceneAsset { Name = "owner", RootAction = sequence });
+            scene.Frame();
+            Entity element = scene.Element(0);
+            Assert.Equal(1, scene.Director.EffectCount);
+            return (scene, element);
+        }
+    }
+
+    [Fact]
+    public void StopEffectsAndStopEffect_RemoveTheWaitingElementsAtOnce()
+    {
+        var scene = new TrackedScene();
+        Assert.True(scene.Director.PlayEffect(scene.Effect(1, scene.Mesh(start: 0, end: null, new EffectAnchorData { Target = "Body" }))) > 0);
+        int second = scene.Director.PlayEffect(scene.Effect(1, scene.Mesh(start: 0, end: null, new EffectAnchorData { Target = "Body" })));
+        Entity first = scene.Element(0);
+        Entity secondElement = scene.Element(1);
+        scene.Frame();
+        Assert.Equal(2, scene.Director.DrawnEndedElementCount);
+        Assert.Equal(0, scene.Director.EffectCount);
+        Assert.False(scene.Director.IsEffectPlaying(second));
+
+        scene.Director.StopEffect(second);
+        Assert.True(secondElement.ToBeRemoved);
+        Assert.False(first.ToBeRemoved);
+        Assert.Equal(1, scene.Director.DrawnEndedElementCount);
+
+        scene.Director.StopEffects();
+        Assert.True(first.ToBeRemoved);
+        Assert.Equal(0, scene.Director.DrawnEndedElementCount);
+    }
+
+    [Fact]
+    public void AWaitingElement_IsReleasedWhenItsClockLeavesTheWorld_AndIsNotDrawnOutsideTheScope()
+    {
+        var scene = new TrackedScene();
+        Entity element = scene.PlayOneMesh(start: 0, end: 1, new EffectAnchorData { Target = "Body" });
+        scene.Frame();
+        Assert.Equal(1, scene.Director.DrawnEndedElementCount);
+
+        // Outside the scope, an element waiting after its end is hidden, as its logic is.
+        Assert.False(Draw(element).IsDrawn);
+        scene.Fixture.World.RuntimeSystems.ReleaseRenderInterpolationClock(scene.Clock);
+        Assert.False(Draw(element).IsDrawn);
+        scene.Director.Step();
+        Assert.True(element.ToBeRemoved);
+        Assert.Equal(0, scene.Director.DrawnEndedElementCount);
+    }
+
+    [Fact]
+    public void OutsideTheScope_AnElementIsDrawnAtItsLogicState()
+    {
+        var scene = new TrackedScene();
+        VisualEffectMeshElement hidden = scene.Mesh(start: 0, end: null, new EffectAnchorData { Target = "Body" });
+        hidden.Tracks.Add(new VisualEffectPropertyTrack(VisualEffectProperty.Visible, BaselineFixture.Boolean((0.0, false))));
+        VisualEffectMeshElement shown = scene.Mesh(start: 0, end: null, new EffectAnchorData { Target = "Body" });
+        scene.Play(hidden, shown);
+        scene.Frame();
+        scene.Frame();
+        Entity hiddenElement = scene.Element(0);
+        Entity shownElement = scene.Element(1);
+
+        Assert.False(Draw(hiddenElement).IsDrawn);
+        Assert.True(Draw(shownElement).IsDrawn);
+        Assert.Equal(scene.Body.LocalPosition, shownElement.RootComponent!.WorldMatrixWithScale.Translation);
+    }
+
+    // ---- Particles ------------------------------------------------------------------------------------------
+
+    [Fact]
+    public void AParticlesElementHiddenByItsTrack_SubmitsNothing_InsideAndOutsideTheScope()
+    {
+        var scene = new TrackedScene();
+        var renderer = new ParticleRendererComponent(scene.Fixture.Game);
+        VisualEffectParticlesElement particles = scene.Particles(new EffectAnchorData { Target = "Body" });
+        particles.Tracks.Add(new VisualEffectPropertyTrack(VisualEffectProperty.Visible, BaselineFixture.Boolean((0.0, true), (2.0 / Rate, false))));
+        Entity element = scene.PlayOne(particles);
+        var component = (ParticleSystemComponent)element.RootComponent!;
+        var frame = new RenderFrame(Matrix.Identity, Matrix.Identity, new Vector3(0f, 0f, 10f), new Rectangle(0, 0, 64, 64));
+        scene.Fixture.World.SetCurrentRenderFrame(frame);
+
+        scene.Frame();
+        scene.Frame();
+        scene.Drawn(() => component.Draw(0f));
+        Assert.True(component.LastExtractedPacketCount > 0);
+
+        scene.Clock.Advance(StepSeconds);
+        scene.Drawn(() => component.Draw(0f));
+        Assert.Equal(0, component.LastExtractedPacketCount);
+
+        int pending = renderer.PendingPacketCount;
+        component.Draw(0f);
+        Assert.Equal(0, component.LastExtractedPacketCount);
+        Assert.Equal(pending, renderer.PendingPacketCount);
+    }
+
+    // ---- Resolution of the clock ------------------------------------------------------------------------------
+
+    [Fact]
+    public void AFixedPosition_IsDrawnOnTheClockOfTheDirector_OrAtItsLogicStateWithoutOne()
+    {
+        var withClock = new TrackedScene(directorHasClock: true);
+        Entity onDirector = withClock.PlayOneMesh(start: 0, end: null, new EffectAnchorData { Position = Vector3.One });
+        Assert.Same(withClock.Clock, onDirector.RootComponent!.RenderInterpolationClock);
+
+        var withoutClock = new TrackedScene();
+        Entity atLogic = withoutClock.PlayOneMesh(start: 0, end: null, new EffectAnchorData { Position = Vector3.One });
+        Assert.Null(atLogic.RootComponent!.RenderInterpolationClock);
+        Assert.Null(Draw(atLogic).RenderState);
+    }
+
+    [Fact]
+    public void SeveralTargets_UseTheirCommonClock_ElseTheClockOfTheDirector_WithOneWarning()
+    {
+        var common = new TrackedScene();
+        SkinnedMeshComponent second = common.Fixture.AddBody("Second", Vector3.Zero);
+        second.AttachRenderInterpolation(common.Clock);
+        Entity shared = common.PlayOneMesh(start: 0, end: null, new EffectAnchorData { Targets = { "Body", "Second" } });
+        Assert.Same(common.Clock, shared.RootComponent!.RenderInterpolationClock);
+
+        var mixed = new TrackedScene();
+        var directorClock = mixed.Fixture.World.RuntimeSystems.CreateRenderInterpolationClock(StepSeconds);
+        mixed.Director.RenderInterpolationClock = directorClock;
+        mixed.Fixture.AddBody("Second", Vector3.Zero);
+        var logger = new WarningLogger();
+        Logs.AddLogger(logger);
+        try
+        {
+            Entity element = mixed.PlayOneMesh(start: 0, end: null, new EffectAnchorData { Targets = { "Body", "Second" } });
+            Assert.Same(directorClock, element.RootComponent!.RenderInterpolationClock);
+            mixed.Frame();
+            mixed.Frame();
+        }
+        finally
+        {
+            Logs.Close();
+        }
+
+        Assert.Single(logger.Warnings, warning => warning.Contains("not drawn on the same render clock", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void AVelocityFrame_DoesNotCount_AndAClockAttachedAfterTheStartIsNotTaken()
+    {
+        var scene = new TrackedScene();
+        VisualEffectParticlesElement particles = scene.Particles(new EffectAnchorData { Position = Vector3.Zero }, ParticleSimulationSpace.World);
+        particles.VelocityFrame = new EffectVelocityFrameData { Target = "Body" };
+        Entity framed = scene.PlayOne(particles);
+        Assert.Null(framed.RootComponent!.RenderInterpolationClock);
+
+        var late = new TrackedScene(attachBody: false);
+        Entity element = late.PlayOneMesh(start: 2, end: null, new EffectAnchorData { Target = "Body" });
+        late.Body.AttachRenderInterpolation(late.Clock);
+        late.Frame();
+        late.Frame();
+        Assert.Null(element.RootComponent!.RenderInterpolationClock);
+        Assert.True(element.IsVisible);
+    }
+
+    // ---- Logic unchanged and allocation -----------------------------------------------------------------------
+
+    [Fact]
+    public void TheLogicOfTheEffect_IsTheSameWithAndWithoutAClock()
+    {
+        List<string> withClock = RunLogic(attach: true);
+        List<string> withoutClock = RunLogic(attach: false);
+        for (int index = 0; index < withClock.Count; index++)
+        {
+            Assert.Equal(withoutClock[index], withClock[index]);
+        }
+
+        Assert.Equal(withoutClock.Count, withClock.Count);
+
+        static List<string> RunLogic(bool attach)
+        {
+            var scene = new TrackedScene(attachBody: attach);
+            VisualEffectAsset effect = scene.Fixture.Scenario();
+            int id = scene.Director.PlayEffect(effect);
+            Entity[] elements = scene.Fixture.Elements();
+            Assert.Equal(attach, elements[0].RootComponent!.RenderInterpolationClock != null);
+            var lines = new List<string>();
+            for (int step = 0; step <= 12; step++)
+            {
+                if (step > 0)
+                {
+                    scene.Frame();
+                }
+
+                lines.Add($"s{step} playing={scene.Director.IsEffectPlaying(id)} count={scene.Director.EffectCount}");
+                for (int index = 0; index < elements.Length; index++)
+                {
+                    SceneComponent root = elements[index].RootComponent!;
+                    string line = $" e{index} p={Bits(root.LocalPosition)} sc={Bits(root.LocalScale)}";
+                    if (root is StaticModelComponent { EffectDraw: { } draw })
+                    {
+                        StaticModelEffectDrawValues values = draw.LogicValues;
+                        line += $" op={Bits(values.Opacity)} col={Bits(values.ColorMultiplier)} ta={Bits(values.BaseTintAmount)} bl={(int)values.BlendMode}";
+                    }
+                    else if (root is ParticleSystemComponent system && step < 8)
+                    {
+                        // While the element lives (it ends at step 8): then its entity is destroyed, or kept to draw its last step.
+                        line += $" emit={system.LastEmittedCount} alive={system.RuntimeInstance!.Emitters[0].AliveCount}";
+                    }
+
+                    lines.Add(line);
+                }
+            }
+
+            return lines;
+        }
+    }
+
+    [Fact]
+    public void AStepACommitAndADrawOfTrackedElements_AllocateNothing()
+    {
+        var scene = new TrackedScene();
+        VisualEffectMeshElement mesh = scene.Mesh(start: 0, end: null, new EffectAnchorData { Target = "Body" });
+        mesh.Tracks.Add(new VisualEffectPropertyTrack(VisualEffectProperty.Opacity, BaselineFixture.Number(EffectTrackInterpolation.Linear, (0.0, 0f), (100.0, 1f))));
+        VisualEffectMeshElement brief = scene.Mesh(start: 0, end: 2, new EffectAnchorData { Target = "Body" });
+        scene.Play(mesh, brief, scene.Particles(new EffectAnchorData { Target = "Body" }));
+        Entity[] elements = scene.Fixture.Elements();
+        var material = new LitDiffuseMaterial();
+        for (int frame = 0; frame < 4; frame++)
+        {
+            Run();
+        }
+
+        long before = AllocationWindow.Start();
+        for (int frame = 0; frame < 8; frame++)
+        {
+            Run();
+        }
+
+        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        Assert.Equal(0, allocated);
+        Assert.True(elements[1].ToBeRemoved);
+
+        void Run()
+        {
+            scene.Frame(advance: StepSeconds / 2d);
+            scene.Clock.Advance(StepSeconds / 2d);
+            scene.Clock.OpenRenderScope();
+            try
+            {
+                for (int index = 0; index < elements.Length; index++)
+                {
+                    if (elements[index].RootComponent is StaticModelComponent model)
+                    {
+                        _ = model.EffectDraw!.IsDrawn;
+                        _ = model.EffectDraw.Resolve(material);
+                    }
+                    else
+                    {
+                        elements[index].RootComponent!.Draw(0f);
+                    }
+                }
+            }
+            finally
+            {
+                scene.Clock.CloseRenderScope();
+            }
+        }
+    }
+
+    // ---- Helpers --------------------------------------------------------------------------------------------
+
+    private static StaticModelEffectDraw Draw(Entity element) => ((StaticModelComponent)element.RootComponent!).EffectDraw!;
+
+    private static float DrawnOpacity(TrackedScene scene, Entity element)
+    {
+        float opacity = 0f;
+        scene.Drawn(() => opacity = Draw(element).Resolve(new LitDiffuseMaterial()).Opacity);
+        return opacity;
+    }
+
+    /// <summary>
+    /// A body drawn on a render clock of 15 steps per second by its host, a director on a game-driven clock of the same rate without
+    /// a clock of its own (unless asked), and a frame that steps then commits, as the host does.
+    /// </summary>
+    internal sealed class TrackedScene
+    {
+        private int _step;
+
+        public TrackedScene(bool attachBody = true, bool directorHasClock = false)
+        {
+            Fixture = new BaselineFixture();
+            Body = Fixture.AddBody("Body", new Vector3(1f, 2f, 3f));
+            Clock = Fixture.World.RuntimeSystems.CreateRenderInterpolationClock(StepSeconds);
+            Clock.AdvancesWithWorld = false;
+            Director = Fixture.World.RuntimeSystems.CreateCutsceneDirector(Rate);
+            if (attachBody)
+            {
+                Body.AttachRenderInterpolation(Clock);
+            }
+
+            if (directorHasClock)
+            {
+                Director.RenderInterpolationClock = Clock;
+            }
+
+            Clock.Commit();
+        }
+
+        public BaselineFixture Fixture { get; }
+
+        public SkinnedMeshComponent Body { get; }
+
+        public RenderInterpolationClock Clock { get; }
+
+        public CutsceneDirector Director { get; }
+
+        /// <summary>Advances the clock, moves the body, steps the director, then commits.</summary>
+        public void Frame(double advance = StepSeconds)
+        {
+            Clock.Advance(advance);
+            _step++;
+            MoveBody(Body, _step);
+            Director.Step();
+            Clock.Commit();
+        }
+
+        public void Drawn(Action read)
+        {
+            Clock.OpenRenderScope();
+            try
+            {
+                read();
+            }
+            finally
+            {
+                Clock.CloseRenderScope();
+            }
+        }
+
+        public VisualEffectAsset Effect(params VisualEffectElement[] elements) => Effect(1500, elements);
+
+        public VisualEffectAsset Effect(int steps, params VisualEffectElement[] elements)
+        {
+            var effect = new VisualEffectAsset { Name = "tracked", DurationSeconds = steps / (double)Rate };
+            effect.Elements.AddRange(elements);
+            return effect;
+        }
+
+        public int Play(params VisualEffectElement[] elements)
+        {
+            int id = Director.PlayEffect(Effect(elements));
+            Assert.True(id > 0, Director.LastEffectFailure);
+            return id;
+        }
+
+        public Entity PlayOne(VisualEffectElement element)
+        {
+            int before = Fixture.Elements().Length;
+            Play(element);
+            return Fixture.Elements()[before];
+        }
+
+        public Entity PlayOneMesh(int start, int? end, EffectAnchorData anchor) => PlayOne(Mesh(start, end, anchor));
+
+        public Entity Element(int index) => Fixture.Elements()[index];
+
+        public VisualEffectMeshElement Mesh(int start, int? end, EffectAnchorData anchor) => new()
+        {
+            ModelAssetId = Fixture.ModelId,
+            StartSeconds = start / (double)Rate,
+            EndSeconds = end / (double?)Rate,
+            Anchor = anchor,
+        };
+
+        public VisualEffectParticlesElement Particles(EffectAnchorData anchor, ParticleSimulationSpace? space = null)
+        {
+            var asset = new ParticleEffectAsset();
+            asset.Emitters.Add(BaselineFixture.Emitter());
+            if (space is { } simulationSpace)
+            {
+                asset.Emitters[0].Simulation.SimulationSpace = simulationSpace;
+            }
+
+            return new VisualEffectParticlesElement { ParticleAssetId = Fixture.Add(asset, "puffs"), Anchor = anchor };
+        }
+    }
+
+    private sealed class WarningLogger : ILogger
+    {
+        public List<string> Warnings { get; } = new();
+
+        public void Close() { }
+        public void WriteTrace(string msg) { }
+        public void WriteDebug(string msg) { }
+        public void WriteInfo(string msg) { }
+        public void WriteWarning(string msg) => Warnings.Add(msg);
+        public void WriteError(string msg) { }
+    }
+}

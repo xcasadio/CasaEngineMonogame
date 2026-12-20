@@ -127,6 +127,10 @@ its own track time rather than repeating the latest logic position.
 - Culling stays on the logic bounding boxes, at most one step away from what is drawn.
 - Except for the optics of an opted-in camera track, interpolation applies to transforms: opacity, colours and material
   parameters change at the logic rate.
+- Visual effects: on a director with a game-driven clock, a `mesh` or `particles` element whose anchor is drawn on a clock
+  is drawn on that clock: its root interpolated, its visibility and draw values by step, one step late with the body
+  ([ADR-0351](../decisions/0351-visual-effects-drawn-at-the-render-time-of-their-clock.md),
+  [visual-effects.md](visual-effects.md#render-clock-adr-0351)).
 - Character motion: commit in `CharacterMotionSystem.AfterStep` with `CurrentStepLateSeconds`, so that steps run late in
   an update are dated at their own time ([walk-mesh.md](walk-mesh.md)); `CharacterControllerComponent.Teleport` resets the
   interpolation of its entity.

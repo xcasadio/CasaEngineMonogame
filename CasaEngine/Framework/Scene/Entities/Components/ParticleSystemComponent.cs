@@ -99,6 +99,12 @@ public class ParticleSystemComponent : SceneComponent
 
     public ParticleRuntimeInstance RuntimeInstance => _runtimeInstance;
 
+    /// <summary>
+    /// The drawn state of the effect element this component is the root of, when the element is drawn at the render time of a
+    /// clock (ADR-0351); null otherwise.
+    /// </summary>
+    internal Effects.EffectElementRenderState EffectRenderState { get; set; }
+
     public int LastEmittedCount { get; private set; }
 
     public int LastExtractedPacketCount { get; private set; }
@@ -279,7 +285,9 @@ public class ParticleSystemComponent : SceneComponent
     {
         base.Draw(elapsedTime);
 
-        if (_runtimeInstance == null || Owner?.World?.CurrentRenderFrame is not { } frame)
+        // A particles element of an effect drawn at the render time of a clock is shown by the drawn state of its element, not by
+        // the visibility of its entity (ADR-0351).
+        if (_runtimeInstance == null || Owner?.World?.CurrentRenderFrame is not { } frame || EffectRenderState is { IsDrawnVisible: false })
         {
             LastExtractedPacketCount = 0;
             LastExtractionCpuMilliseconds = 0.0;

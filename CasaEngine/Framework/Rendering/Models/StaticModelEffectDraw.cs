@@ -67,6 +67,18 @@ public sealed class StaticModelEffectDraw
     public bool DoubleSided { get; set; }
 
     /// <summary>
+    /// The drawn state of the effect element this draw belongs to, when the element is drawn at the render time of a clock
+    /// (ADR-0351); null otherwise, and the values above are drawn as they are.
+    /// </summary>
+    internal Effects.EffectElementRenderState RenderState { get; set; }
+
+    /// <summary>The values set on this object, as the logic left them.</summary>
+    internal StaticModelEffectDrawValues LogicValues => new(BlendMode, _opacity, _colorMultiplier, _baseTintColor, _baseTintAmount);
+
+    /// <summary>False when the element is drawn on a clock and its drawn state hides it (ADR-0351).</summary>
+    internal bool IsDrawn => RenderState == null || RenderState.IsDrawnVisible;
+
+    /// <summary>
     /// The effect material that draws <paramref name="source"/> now: created at the first call for a material, then the same
     /// instance, with the values of this object and the texture, colour factor, sampler and rasterizer of the source copied
     /// in. Called by the static mesh renderer for every drawn slot.
@@ -101,17 +113,18 @@ public sealed class StaticModelEffectDraw
                 break;
         }
 
+        StaticModelEffectDrawValues values = RenderState != null && RenderState.TryGetDrawnValues(out var drawn) ? drawn : LogicValues;
         material.BasColor = texture;
         material.SamplerState = source.SamplerState;
         material.RasterizerState = DoubleSided ? RasterizerState.CullNone : source.RasterizerState;
-        material.BlendMode = BlendMode;
-        material.Opacity = _opacity;
-        material.BaseTintColor = _baseTintColor;
-        material.BaseTintAmount = _baseTintAmount;
+        material.BlendMode = values.BlendMode;
+        material.Opacity = values.Opacity;
+        material.BaseTintColor = values.BaseTintColor;
+        material.BaseTintAmount = values.BaseTintAmount;
         material.Modulation = new Vector4(
-            _colorMultiplier.X * factor.R / 255.0f,
-            _colorMultiplier.Y * factor.G / 255.0f,
-            _colorMultiplier.Z * factor.B / 255.0f,
+            values.ColorMultiplier.X * factor.R / 255.0f,
+            values.ColorMultiplier.Y * factor.G / 255.0f,
+            values.ColorMultiplier.Z * factor.B / 255.0f,
             factor.A / 255.0f);
         return material;
     }
@@ -122,3 +135,11 @@ public sealed class StaticModelEffectDraw
     private static float NormalizeComponent(float value)
         => float.IsFinite(value) ? Math.Max(value, 0.0f) : 0.0f;
 }
+
+/// <summary>The values of a <see cref="StaticModelEffectDraw"/> that change while an effect plays, as one state of a step (ADR-0351).</summary>
+internal readonly record struct StaticModelEffectDrawValues(
+    RiggedMaterialBlendMode BlendMode,
+    float Opacity,
+    Vector3 ColorMultiplier,
+    Vector3 BaseTintColor,
+    float BaseTintAmount);
