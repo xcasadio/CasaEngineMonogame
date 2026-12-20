@@ -306,9 +306,21 @@ public class ParticleSystemComponent : SceneComponent
             return;
         }
 
-        _runtimeInstance.WorldMatrix = WorldMatrixWithScale;
-        long extractionStartTimestamp = Stopwatch.GetTimestamp();
-        LastExtractedPacketCount = ParticleRenderPacketExtractor.Extract(_runtimeInstance, frame.CameraPosition, ColorTint, _renderPackets);
+        long extractionStartTimestamp;
+        if (EffectRenderState != null && EffectRenderState.TryGetDrawnParticles(out ParticleRenderSnapshot snapshot))
+        {
+            // Inside the render scope of its clock: the particles of the drawn step, placed by the drawn root; the matrix of the
+            // instance stays the logic one (ADR-0351).
+            extractionStartTimestamp = Stopwatch.GetTimestamp();
+            LastExtractedPacketCount = ParticleRenderPacketExtractor.Extract(_runtimeInstance, snapshot, WorldMatrixWithScale, frame.CameraPosition, ColorTint, _renderPackets);
+        }
+        else
+        {
+            _runtimeInstance.WorldMatrix = WorldMatrixWithScale;
+            extractionStartTimestamp = Stopwatch.GetTimestamp();
+            LastExtractedPacketCount = ParticleRenderPacketExtractor.Extract(_runtimeInstance, frame.CameraPosition, ColorTint, _renderPackets);
+        }
+
         LastExtractionCpuMilliseconds = GetElapsedMilliseconds(extractionStartTimestamp);
         _particleRendererComponent.Submit(_renderPackets);
     }

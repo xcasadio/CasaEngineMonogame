@@ -2,8 +2,11 @@ using CasaEngine.Core.Math;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Cutscenes;
 using CasaEngine.Framework.Particles.Authoring;
+using CasaEngine.Framework.Particles.Rendering;
+using CasaEngine.Framework.Particles.Runtime;
 using CasaEngine.Framework.Rendering.Models;
 using CasaEngine.Framework.Scene.Entities;
+using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Framework.Scene.Interpolation;
 
 namespace CasaEngine.Framework.Effects;
@@ -12,6 +15,8 @@ namespace CasaEngine.Framework.Effects;
 /// The drawn state of a mesh or particles element of a visual effect that is drawn at the render time of a clock (ADR-0351):
 /// its visibility and the values of its effect draw, kept at the two last committed steps of the clock. The transform of the
 /// root of the element is interpolated by the clock itself (ADR-0323); these values are drawn by step, without interpolation.
+/// A particles element also keeps its living particles at the two steps, so that the particles drawn are those of the drawn
+/// step, placed by the drawn root.
 /// </summary>
 /// <remarks>
 /// At every commit that is not at the same instant as the previous one, the state before takes the state after, whatever the
@@ -24,19 +29,33 @@ internal sealed class EffectElementRenderState : IRenderInterpolated
 {
     private readonly Scene.World.World _world;
     private readonly StaticModelEffectDraw _draw;
+    private readonly ParticleSystemComponent _particles;
+    private readonly ParticleRuntimeInstance _particleInstance;
+    private ParticleRenderSnapshot _previousParticles;
+    private ParticleRenderSnapshot _currentParticles;
     private StepState _previous;
     private StepState _current;
     private bool _released;
 
-    public EffectElementRenderState(Scene.World.World world, RenderInterpolationClock clock, VisualEffectRuntime effect, Entity entity, StaticModelEffectDraw draw)
+    public EffectElementRenderState(Scene.World.World world, RenderInterpolationClock clock, VisualEffectRuntime effect, Entity entity, StaticModelEffectDraw draw, ParticleSystemComponent particles)
     {
         _world = world;
         Clock = clock;
         Effect = effect;
         Entity = entity;
         _draw = draw;
+        _particles = particles;
         _current = ReadLogic();
         _previous = _current;
+        if (particles?.RuntimeInstance is { } instance)
+        {
+            // The buffers of both steps are allocated here, at the capacity of every emitter: capturing allocates nothing.
+            _particleInstance = instance;
+            _previousParticles = new ParticleRenderSnapshot(instance);
+            _currentParticles = new ParticleRenderSnapshot(instance);
+            _currentParticles.Capture(instance);
+            _previousParticles.Capture(instance);
+        }
     }
 
     /// <summary>The clock the element is drawn on.</summary>
@@ -76,15 +95,39 @@ internal sealed class EffectElementRenderState : IRenderInterpolated
         return true;
     }
 
+    /// <summary>
+    /// The particles to draw inside the render scope of the clock, those of the drawn step; false outside, where the living
+    /// particles of the logic are drawn, and for an element whose particle instance is no longer the one it was built with.
+    /// </summary>
+    public bool TryGetDrawnParticles(out ParticleRenderSnapshot snapshot)
+    {
+        if (!Clock.IsRenderScopeOpen || _particleInstance == null || !ReferenceEquals(_particles.RuntimeInstance, _particleInstance))
+        {
+            snapshot = null;
+            return false;
+        }
+
+        snapshot = Clock.Alpha >= 1f ? _currentParticles : _previousParticles;
+        return true;
+    }
+
     void IRenderInterpolated.CaptureStep(bool keepPrevious, float fromAlpha)
     {
         // fromAlpha only shortens the interpolation of the transform: a state by step never goes back (ADR-0351).
         if (!keepPrevious)
         {
             _previous = _current;
+            if (_particleInstance != null)
+            {
+                (_previousParticles, _currentParticles) = (_currentParticles, _previousParticles);
+            }
         }
 
         _current = ReadLogic();
+        if (_particleInstance != null && ReferenceEquals(_particles.RuntimeInstance, _particleInstance))
+        {
+            _currentParticles.Capture(_particleInstance);
+        }
     }
 
     /// <summary>The logic of the element ended: it is hidden in its logic state and waits for the commits that draw its last step.</summary>

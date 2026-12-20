@@ -15,15 +15,35 @@ public static class ParticleRenderPacketExtractor
         for (int emitterIndex = 0; emitterIndex < runtimeInstance.Emitters.Length; emitterIndex++)
         {
             ParticleEmitterRuntime emitter = runtimeInstance.Emitters[emitterIndex];
-            ExtractEmitter(emitter, emitterIndex, runtimeInstance.WorldMatrix, cameraPosition, colorTint, runtimeInstance.CameraOffsetOverride, destination);
+            ExtractEmitter(emitter, emitterIndex, emitter.AliveParticleIndices, emitter.Particles, runtimeInstance.WorldMatrix, cameraPosition, colorTint, runtimeInstance.CameraOffsetOverride, destination);
         }
 
         return destination.Count;
     }
 
-    private static void ExtractEmitter(ParticleEmitterRuntime emitter, int emitterIndex, Matrix worldMatrix, Vector3 cameraPosition, Color colorTint, float? cameraOffsetOverride, List<ParticleRenderPacket> destination)
+    /// <summary>
+    /// Extracts the particles kept in <paramref name="snapshot"/> instead of the living ones of the instance, placed by
+    /// <paramref name="worldMatrix"/> instead of the matrix of the instance, which is not written (ADR-0351). The emitters, their
+    /// definitions and the camera offset are the instance's; the packets come out in the same order as <see cref="Extract(ParticleRuntimeInstance, Vector3, Color, List{ParticleRenderPacket})"/>.
+    /// </summary>
+    internal static int Extract(ParticleRuntimeInstance runtimeInstance, ParticleRenderSnapshot snapshot, Matrix worldMatrix, Vector3 cameraPosition, Color colorTint, List<ParticleRenderPacket> destination)
     {
-        ReadOnlySpan<int> aliveParticleIndices = emitter.AliveParticleIndices;
+        ArgumentNullException.ThrowIfNull(runtimeInstance);
+        ArgumentNullException.ThrowIfNull(snapshot);
+        ArgumentNullException.ThrowIfNull(destination);
+
+        destination.Clear();
+        for (int emitterIndex = 0; emitterIndex < runtimeInstance.Emitters.Length; emitterIndex++)
+        {
+            ParticleEmitterRuntime emitter = runtimeInstance.Emitters[emitterIndex];
+            ExtractEmitter(emitter, emitterIndex, snapshot.AliveParticleIndices(emitterIndex), snapshot.Particles(emitterIndex), worldMatrix, cameraPosition, colorTint, runtimeInstance.CameraOffsetOverride, destination);
+        }
+
+        return destination.Count;
+    }
+
+    private static void ExtractEmitter(ParticleEmitterRuntime emitter, int emitterIndex, ReadOnlySpan<int> aliveParticleIndices, Particle[] particles, Matrix worldMatrix, Vector3 cameraPosition, Color colorTint, float? cameraOffsetOverride, List<ParticleRenderPacket> destination)
+    {
         bool localSpace = emitter.Definition.Simulation.SimulationSpace == ParticleSimulationSpace.Local;
         ParticleRendererModule renderer = emitter.Definition.Renderer;
         bool mesh = renderer.RenderMode == ParticleRenderMode.Mesh;
@@ -35,7 +55,7 @@ public static class ParticleRenderPacketExtractor
         for (int aliveIndex = 0; aliveIndex < aliveParticleIndices.Length; aliveIndex++)
         {
             int particleIndex = aliveParticleIndices[aliveIndex];
-            Particle particle = emitter.Particles[particleIndex];
+            Particle particle = particles[particleIndex];
             if (!particle.IsAlive)
             {
                 continue;

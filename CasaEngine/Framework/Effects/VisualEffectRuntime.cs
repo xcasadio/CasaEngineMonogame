@@ -533,7 +533,7 @@ public sealed class VisualEffectRuntime
             return;
         }
 
-        var render = new EffectElementRenderState(_world, clock, this, state.Entity, state.Draw)
+        var render = new EffectElementRenderState(_world, clock, this, state.Entity, state.Draw, state.Particles)
         {
             ParticleHandle = state.ParticleHandle,
         };
