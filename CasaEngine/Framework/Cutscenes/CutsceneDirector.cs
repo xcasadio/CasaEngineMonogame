@@ -1033,7 +1033,7 @@ public sealed class CutsceneDirector
     /// </summary>
     public void StopEffect(int effectId)
     {
-        ReleaseDrawnEndedElementsOf(effectId, ofPlays: false);
+        ReleaseDrawnEndedElementsOf(effectId, playToken: 0);
         for (int index = 0; index < _effects.Count; index++)
         {
             VisualEffectRuntime effect = _effects[index];
@@ -1090,14 +1090,15 @@ public sealed class CutsceneDirector
         _drawnEndedElements.RemoveRange(kept, _drawnEndedElements.Count - kept);
     }
 
-    // Releases at once the waiting elements of the effect effectId, or of every effect a play started when ofPlays is true.
-    private void ReleaseDrawnEndedElementsOf(int effectId, bool ofPlays)
+    // Releases at once the waiting elements of the effect effectId or, when playToken is not 0, of every effect the play
+    // playToken started. The elements an earlier completed play left waiting keep their deferred release (ADR-0351).
+    private void ReleaseDrawnEndedElementsOf(int effectId, int playToken)
     {
         int kept = 0;
         for (int index = 0; index < _drawnEndedElements.Count; index++)
         {
             EffectElementRenderState element = _drawnEndedElements[index];
-            bool matches = ofPlays ? element.Effect.PlayToken != 0 : element.Effect.Id == effectId;
+            bool matches = playToken != 0 ? element.Effect.PlayToken == playToken : element.Effect.Id == effectId;
             if (matches)
             {
                 element.Release();
@@ -1159,13 +1160,14 @@ public sealed class CutsceneDirector
     }
 
     // The effects of the play that ends: nothing of a play outlives it, except that the elements a completed play leaves
-    // drawn on a render clock are released once their last step was drawn (ADR-0351). A stopped or failed play removes them at once.
+    // drawn on a render clock are released once their last step was drawn (ADR-0351). A stopped or failed play removes its own at
+    // once; the ones an earlier completed play left waiting keep their release. Called while _playToken is still the ending play.
     private void StopPlayEffects(CutsceneRuntimeState state)
     {
         bool completed = state == CutsceneRuntimeState.Completed;
         if (!completed)
         {
-            ReleaseDrawnEndedElementsOf(effectId: 0, ofPlays: true);
+            ReleaseDrawnEndedElementsOf(effectId: 0, _playToken);
         }
 
         for (int index = _effects.Count - 1; index >= 0; index--)

@@ -214,6 +214,61 @@ public sealed class VisualEffectRenderClockTests
     }
 
     [Fact]
+    public void APlayStoppedAfterACompletedOne_RemovesItsOwnElements_AndLeavesTheWaitingOnesOfTheCompletedPlay()
+    {
+        var scene = new TrackedScene();
+        Guid firstEffect = scene.Fixture.Add(scene.Effect(scene.Mesh(start: 0, end: null, new EffectAnchorData { Target = "Body" })), "first");
+        Guid secondEffect = scene.Fixture.Add(scene.Effect(scene.Mesh(start: 0, end: null, new EffectAnchorData { Target = "Body" })), "second");
+        CutsceneAsset first = PlayOf("first", firstEffect, waitSeconds: StepSeconds);
+        CutsceneAsset second = PlayOf("second", secondEffect, waitSeconds: 100f);
+        var ended = new List<CutsceneRuntimeState>();
+        scene.Director.Ended += (_, args) =>
+        {
+            ended.Add(args.State);
+            if (ended.Count == 1)
+            {
+                // The Ended handler of the completed play starts the next one.
+                scene.Director.Play(second);
+            }
+        };
+
+        scene.Director.Play(first);
+        scene.Frame();
+        Entity firstElement = scene.Element(0);
+        for (int frame = 0; frame < 4 && ended.Count == 0; frame++)
+        {
+            scene.Frame();
+        }
+
+        Assert.Equal([CutsceneRuntimeState.Completed], ended);
+        Assert.Equal(1, scene.Director.DrawnEndedElementCount);
+
+        // The next play starts its effect at the next step, and is stopped right after it.
+        scene.Frame();
+        Entity secondElement = scene.Element(1);
+        Assert.Equal(1, scene.Director.EffectCount);
+        scene.Director.Stop();
+
+        Assert.Equal([CutsceneRuntimeState.Completed, CutsceneRuntimeState.Stopped], ended);
+        Assert.True(secondElement.ToBeRemoved);
+        Assert.False(firstElement.ToBeRemoved);
+        Assert.Equal(1, scene.Director.DrawnEndedElementCount);
+
+        // The element of the completed play keeps its deferred release: two commits after the end of its logic.
+        scene.Frame();
+        Assert.True(firstElement.ToBeRemoved);
+        Assert.Equal(0, scene.Director.DrawnEndedElementCount);
+
+        static CutsceneAsset PlayOf(string name, Guid effectId, float waitSeconds)
+        {
+            var sequence = new SequenceCutsceneActionData();
+            sequence.Actions.Add(new PlayEffectCutsceneActionData { EffectAssetId = effectId, Wait = false });
+            sequence.Actions.Add(new WaitCutsceneActionData { Seconds = waitSeconds });
+            return new CutsceneAsset { Name = name, RootAction = sequence };
+        }
+    }
+
+    [Fact]
     public void StopEffectsAndStopEffect_RemoveTheWaitingElementsAtOnce()
     {
         var scene = new TrackedScene();

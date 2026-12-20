@@ -17,6 +17,10 @@ public sealed class RenderInterpolationClock : IRenderScope
 {
     private const double StepRoundingTolerance = 1e-9;
 
+    // The render scopes open on all the clocks of the process: while it is 0, no entity is drawn at a render time, so the draw
+    // paths can skip asking the clocks (ADR-0351). Counted across threads, so a scope open anywhere keeps the full check.
+    private static int _openRenderScopeCount;
+
     private readonly List<IRenderInterpolated> _targets = [];
     private double _lastCommitSeconds;
     private double _intervalSeconds;
@@ -95,6 +99,9 @@ public sealed class RenderInterpolationClock : IRenderScope
     /// <summary>True while a render scope is open: the attached entities return their drawn state.</summary>
     public bool IsRenderScopeOpen => _renderScopeDepth > 0;
 
+    /// <summary>True while a render scope is open on any clock of the process; false means none draws at a render time.</summary>
+    internal static bool IsAnyRenderScopeOpen => Volatile.Read(ref _openRenderScopeCount) > 0;
+
     /// <summary>Changes each time a render scope is opened: the drawn states computed in a scope are reused until the next one.</summary>
     public int RenderScopeVersion => _renderScopeVersion;
 
@@ -166,6 +173,7 @@ public sealed class RenderInterpolationClock : IRenderScope
         }
 
         _renderScopeDepth++;
+        Interlocked.Increment(ref _openRenderScopeCount);
         TransformWriteGuard.Enter();
     }
 
@@ -179,6 +187,7 @@ public sealed class RenderInterpolationClock : IRenderScope
         }
 
         _renderScopeDepth--;
+        Interlocked.Decrement(ref _openRenderScopeCount);
         TransformWriteGuard.Exit();
     }
 

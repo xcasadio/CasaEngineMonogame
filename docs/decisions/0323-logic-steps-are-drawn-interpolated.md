@@ -1,8 +1,9 @@
 # ADR-0323: Logic steps are drawn interpolated
 
-- **Status**: Accepted
+- **Status**: Accepted, amended by ADR-0351
 - **Date**: 2026-12-13
 - **Source**: this chantier: [render-interpolation-tasks.md](../tasks/render-interpolation-tasks.md), decisions D1 to D7, D10 and D12; the author approved the plan on 2026-12-13 with options (a) for P1 to P6.
+- Amended by [ADR-0351](0351-visual-effects-drawn-at-the-render-time-of-their-clock.md) (Proposed) on 2026-12-20: the mesh and particles elements of an effect played by a director on a game-driven clock are drawn at the render time of the clock of their anchor, and the visibility of an entity whose root is attached, with seven material values of a skinned body (opacity, tints, blend override, blend layering), are drawn by step with the pose. Particles are still emitted at the logic position.
 
 ## Context
 

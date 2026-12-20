@@ -4,6 +4,7 @@ using System.Runtime.ExceptionServices;
 using CasaEngine.Core.Serialization;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Scene.Entities.Components;
+using CasaEngine.Framework.Scene.Interpolation;
 using CasaEngine.Framework.Scripting;
 using CasaEngine.Framework.Scripting.Coroutines;
 using Microsoft.Xna.Framework;
@@ -223,12 +224,19 @@ public class Entity : ObjectBase
     /// The visibility in the hierarchy to draw (ADR-0351): for each entity of the chain whose root is drawn on a render clock
     /// whose scope is open, its visibility at the drawn step, captured with its root; for the others, <see cref="IsVisible"/>.
     /// Without any such entity in the chain, <see cref="IsVisibleInHierarchy"/>. Read by the draw paths only: the logic and the
-    /// notifications (<c>OnVisibilityChanged</c>) keep <see cref="IsVisibleInHierarchy"/>. Allocates nothing.
+    /// notifications (<c>OnVisibilityChanged</c>) keep <see cref="IsVisibleInHierarchy"/>. Allocates nothing, and reads only
+    /// <see cref="IsVisibleInHierarchy"/> while no render scope is open.
     /// </summary>
     internal bool IsDrawnVisibleInHierarchy
     {
         get
         {
+            if (!RenderInterpolationClock.IsAnyRenderScopeOpen)
+            {
+                // No scope open: no root of the chain gives a drawn visibility, so the walk below would return this.
+                return IsVisibleInHierarchy;
+            }
+
             bool drawnFound = false;
             bool visible = true;
             for (Entity entity = this; entity != null; entity = entity.Parent)

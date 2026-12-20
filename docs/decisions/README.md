@@ -336,7 +336,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0320](0320-a-camera-track-may-follow-an-entity-or-a-bone.md) | A camera track may follow an entity or a bone | Accepted, amended by ADR-0325 | 2026-12-14 |
 | [ADR-0321](0321-camera-tracks-can-use-hermite-keys.md) | Camera tracks can use Hermite keys | Accepted | 2026-12-13 |
 | [ADR-0322](0322-the-display-rate-changes-at-run-time.md) | The display rate changes at run time | Accepted | 2026-12-14 |
-| [ADR-0323](0323-logic-steps-are-drawn-interpolated.md) | Logic steps are drawn interpolated | Accepted | 2026-12-13 |
+| [ADR-0323](0323-logic-steps-are-drawn-interpolated.md) | Logic steps are drawn interpolated | Accepted, amended by ADR-0351 | 2026-12-13 |
 | [ADR-0324](0324-visual-effect-assets.md) | Visual effect assets | Proposed, amended by ADR-0338 | 2026-12-15 |
 | [ADR-0325](0325-a-game-driven-director-poses-camera-tracks-at-its-steps.md) | A game-driven director poses camera tracks at its steps | Proposed | 2026-12-14 |
 | [ADR-0326](0326-a-camera-action-chooses-the-track-it-plays.md) | A camera action chooses the track it plays | Proposed | 2026-12-14 |
