@@ -673,6 +673,268 @@ public sealed class VisualEffectRuntimeTests
 
     // ---- Anchors ---------------------------------------------------------------------------------------------
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void StepStartAnchorReadsAtBirthAndFollowsTheLastProducedStep(bool rigid)
+    {
+        var fixture = new Fixture();
+        var actor = AddStepPoseActor(fixture);
+        Assert.True(actor.PlayAnimation("Reach", false));
+        actor.SeekAnimation(0.5f);
+        AssertNear(3.3f, actor.CurrentModelPose.GetTransform(1).Translation.X);
+
+        var producer = StartStepPoseClip(fixture);
+        var effects = fixture.World.RuntimeSystems.CreateCutsceneDirector(15);
+        var followed = Marker(EffectBonePoseSample.StepStart, true);
+        var fixedAtBirth = Marker(EffectBonePoseSample.StepStart, false);
+        var delayed = Marker(EffectBonePoseSample.StepStart, false, 2.0 / 15);
+        var logical = Marker(EffectBonePoseSample.CurrentLogicalPose, false);
+        var logger = new AnchorWarningLogger();
+        Logs.AddLogger(logger);
+        try
+        {
+            Assert.True(effects.PlayEffect(Effect(1, followed, fixedAtBirth, delayed, logical)) > 0, effects.LastEffectFailure);
+            var roots = fixture.Elements().Select(element => element.RootComponent!).ToArray();
+            AssertNear(0f, roots[0].LocalPosition.X);
+            AssertNear(0f, roots[1].LocalPosition.X);
+            AssertNear(0.22f, roots[3].LocalPosition.X);
+            Assert.Equal(1f / 30f, actor.AnimationTimeSeconds);
+            Assert.False(roots[2].Owner.IsEnabled);
+
+            effects.Step(); // The host has not produced the next sample yet.
+            AssertNear(0f, roots[0].LocalPosition.X);
+            producer.Step();
+            actor.LocalPosition = Vector3.UnitY;
+            effects.Step();
+            AssertNear(new Vector3(0.44f, 1f, 0f), roots[0].LocalPosition);
+            AssertNear(Vector3.Zero, roots[1].LocalPosition);
+            AssertNear(roots[0].LocalPosition, roots[2].LocalPosition);
+            Assert.True(roots[2].Owner.IsEnabled);
+            producer.Step();
+            effects.Step();
+            AssertNear(0.88f, roots[0].LocalPosition.X);
+            AssertNear(0.44f, roots[2].LocalPosition.X);
+            AssertNear(0.22f, roots[3].LocalPosition.X);
+        }
+        finally
+        {
+            Logs.Close();
+        }
+
+        Assert.Empty(logger.Warnings);
+
+        VisualEffectMeshElement Marker(EffectBonePoseSample sample, bool follow, double start = 0)
+        {
+            var element = Mesh(fixture, start, null);
+            element.Anchor = new EffectAnchorData
+            {
+                Target = "Actor", Bone = "Hand", BonePoseSample = sample, Follow = follow, InheritBoneRotation = rigid,
+            };
+            return element;
+        }
+    }
+
+    [Theory]
+    [InlineData("no-option")]
+    [InlineData("continuous")]
+    [InlineData("time")]
+    [InlineData("seek")]
+    [InlineData("resume")]
+    [InlineData("replace")]
+    [InlineData("layer")]
+    [InlineData("root-motion")]
+    public void StepStartWithoutAValidSampleUsesLogicalPoseAndWarnsOncePerElementAndInstance(string reason)
+    {
+        var fixture = new Fixture();
+        var actor = AddStepPoseActor(fixture);
+        if (reason == "continuous")
+        {
+            Assert.True(actor.PlayAnimation("Reach", false));
+            actor.Update(0.1f);
+        }
+        else
+        {
+            StartStepPoseClip(fixture, reason != "no-option");
+            switch (reason)
+            {
+                case "time": actor.CurrentAnimationState.Seek(actor.AnimationTimeSeconds + 0.01f); break;
+                case "seek": actor.SeekAnimation(0.1f); break;
+                case "resume": actor.ResumeAnimation(); break;
+                case "replace": actor.PlayAnimation("Reach"); break;
+                case "layer": actor.SetAnimationLayer(0, actor.AnimationClips[0]); break;
+                case "root-motion": actor.RootMotionMode = RootMotionMode.Apply; break;
+            }
+        }
+
+        var follow = Marker("Follow", EffectBonePoseSample.StepStart, rigid: false);
+        var rigid = Marker("Rigid", EffectBonePoseSample.StepStart, rigid: true);
+        var witness = Marker("Logical witness", EffectBonePoseSample.CurrentLogicalPose, rigid: false);
+        var effect = Effect(1, follow, rigid, witness);
+        var effects = fixture.Director();
+        var logger = new AnchorWarningLogger();
+        Logs.AddLogger(logger);
+        try
+        {
+            Assert.True(effects.PlayEffect(effect) > 0, effects.LastEffectFailure);
+            var roots = fixture.Elements().Select(element => element.RootComponent!).ToArray();
+            AssertNear(roots[2].LocalPosition, roots[0].LocalPosition);
+            AssertNear(roots[2].LocalPosition, roots[1].LocalPosition);
+            effects.Step();
+            effects.Step();
+            Assert.Equal(2, logger.Warnings.Count);
+            Assert.True(effects.PlayEffect(effect) > 0, effects.LastEffectFailure);
+            effects.Step();
+        }
+        finally
+        {
+            Logs.Close();
+        }
+
+        Assert.Equal(4, logger.Warnings.Count);
+        Assert.All(logger.Warnings, warning => Assert.Contains("Visual effect 'spark'", warning));
+        Assert.Equal(2, logger.Warnings.Count(warning => warning.Contains("'Follow'")));
+        Assert.Equal(2, logger.Warnings.Count(warning => warning.Contains("'Rigid'")));
+
+        VisualEffectMeshElement Marker(string name, EffectBonePoseSample sample, bool rigid)
+        {
+            var element = Mesh(fixture, 0, null);
+            element.Name = name;
+            element.Anchor = new EffectAnchorData
+            {
+                Target = "Actor", Bone = "Hand", BonePoseSample = sample, InheritBoneRotation = rigid,
+            };
+            return element;
+        }
+    }
+
+    [Fact]
+    public void CodeStepStartAnchorAppliesOnlyToElementsWithoutAnExplicitAnchor()
+    {
+        var fixture = new Fixture();
+        AddStepPoseActor(fixture);
+        StartStepPoseClip(fixture);
+        var inherited = Mesh(fixture, 0, null);
+        inherited.Anchor = null;
+        var explicitAnchor = Mesh(fixture, 0, null);
+        explicitAnchor.Anchor = new EffectAnchorData { Target = "Actor", Bone = "Hand" };
+        var effects = fixture.World.RuntimeSystems.CreateCutsceneDirector();
+        var fallback = new EffectAnchorData { Target = "Actor", Bone = "Hand", BonePoseSample = EffectBonePoseSample.StepStart };
+        Assert.True(effects.PlayEffect(Effect(1, inherited, explicitAnchor), fallback) > 0, effects.LastEffectFailure);
+        var elements = fixture.Elements();
+        AssertNear(0f, elements[0].RootComponent!.LocalPosition.X);
+        AssertNear(0.22f, elements[1].RootComponent!.LocalPosition.X);
+
+        inherited.Name = "Binding";
+        var invalid = Effect(1, inherited);
+        fallback.Bone = null;
+        Assert.Equal(0, effects.PlayEffect(invalid, fallback));
+        Assert.Contains("'Binding'", effects.LastEffectFailure);
+        Assert.Contains("named bone", effects.LastEffectFailure);
+        fallback.Bone = "Hand";
+        fallback.Targets.Add("Actor");
+        Assert.Equal(0, effects.PlayEffect(invalid, fallback));
+        Assert.Contains("single target", effects.LastEffectFailure);
+        fallback.Targets.Clear();
+        fallback.BonePoseSample = (EffectBonePoseSample)42;
+        Assert.Equal(0, effects.PlayEffect(invalid, fallback));
+        Assert.Contains("bone_pose_sample", effects.LastEffectFailure);
+    }
+
+    [Fact]
+    public void ADefaultEffectAnchorDoesNotConsumeTheSampleBeforeACameraShot()
+    {
+        var fixture = new Fixture();
+        var actor = AddStepPoseActor(fixture);
+        StartStepPoseClip(fixture);
+        var camera = new PerspectiveCameraComponent();
+        fixture.World.Entities.Add(new Entity { Name = "Camera", RootComponent = camera });
+        var director = fixture.Director();
+        var marker = Mesh(fixture, 0, null);
+        marker.Anchor = new EffectAnchorData { Target = "Actor", Bone = "Hand" };
+
+        var state = actor.CurrentAnimationState;
+        float time = state.TimeSeconds;
+        state.Seek(time + 0.01f); // A sampled-pose lookup now would discard the sample.
+        Assert.True(director.PlayEffect(Effect(1, marker)) > 0, director.LastEffectFailure);
+        AssertNear(0.22f, Assert.Single(fixture.Elements()).RootComponent!.LocalPosition.X);
+        state.Seek(time);
+
+        director.Play(new CutsceneAsset
+        {
+            Name = "Camera",
+            RootAction = new CameraShotCutsceneActionData
+            {
+                EntityName = "Camera",
+                Eye = new CameraShotPointData { Position = new Vector3(0, 0, 5) },
+                Focus = new CameraShotPointData { Target = "Actor", Bone = "Hand" },
+            },
+        });
+        director.Step();
+        Assert.Equal(Vector3.Zero, camera.KeptTarget);
+    }
+
+    [Fact]
+    public void StepStartParticleAnchorDoesNotChangeTheLogicalVelocityFrameOnTheSameBone()
+    {
+        var fixture = new Fixture();
+        AddStepPoseActor(fixture, rotateHand: true);
+        var producer = StartStepPoseClip(fixture);
+        var effects = fixture.World.RuntimeSystems.CreateCutsceneDirector(15);
+        var early = Particles(EffectBonePoseSample.StepStart);
+        var logical = Particles(EffectBonePoseSample.CurrentLogicalPose);
+        Assert.True(effects.PlayEffect(Effect(1, early, logical)) > 0, effects.LastEffectFailure);
+        var roots = fixture.Elements().Select(element => (ParticleSystemComponent)element.RootComponent!).ToArray();
+        var emitters = roots.Select(root => Assert.Single(root.RuntimeInstance!.Emitters)).ToArray();
+        AssertNear(0, roots[0].LocalPosition.X);
+        AssertNear(0.22f, roots[1].LocalPosition.X);
+        Assert.Equal(emitters[1].WorldInitialVelocityRotation, emitters[0].WorldInitialVelocityRotation);
+        Assert.NotEqual(Quaternion.Identity, emitters[0].WorldInitialVelocityRotation);
+        Assert.Equal(Quaternion.Identity, emitters[0].WorldEmissionRotation);
+        Assert.NotEqual(Quaternion.Identity, emitters[1].WorldEmissionRotation);
+
+        producer.Step();
+        effects.Step();
+        Particle earlyBirth = LastBirth(emitters[0]);
+        Particle logicalBirth = LastBirth(emitters[1]);
+        AssertNear(0.22f, logicalBirth.Position.X - earlyBirth.Position.X);
+        AssertNear(logicalBirth.Velocity, earlyBirth.Velocity);
+
+        VisualEffectParticlesElement Particles(EffectBonePoseSample sample)
+        {
+            var emitter = DirectedEmitter();
+            emitter.Emission.RateOverTime = 15;
+            var element = fixture.Particles(emitter);
+            element.Anchor = new EffectAnchorData
+            {
+                Target = "Actor", Bone = "Hand", InheritBoneRotation = true, BonePoseSample = sample,
+            };
+            element.VelocityFrame = new EffectVelocityFrameData { Target = "Actor", Bone = "Hand" };
+            return element;
+        }
+    }
+
+    private static SkinnedMeshComponent AddStepPoseActor(Fixture fixture, bool rotateHand = false)
+    {
+        var actor = new SkinnedMeshComponent
+        {
+            SkinnedMesh = PlaySoundAtEntityCutsceneActionTests.CreateSkinnedMesh(reachX: 6.6f, rotateHand: rotateHand),
+        };
+        fixture.EnterRoot("Actor", actor);
+        return actor;
+    }
+
+    private static CutsceneDirector StartStepPoseClip(Fixture fixture, bool sample = true)
+    {
+        var director = fixture.World.RuntimeSystems.CreateCutsceneDirector(15, sampleClipAnchorPoses: sample);
+        director.Play(new CutsceneAsset
+        {
+            Name = "Reach", RootAction = new PlayClipCutsceneActionData { EntityName = "Actor", Clip = "Reach" },
+        });
+        director.Step();
+        return director;
+    }
+
     [Fact]
     public void AFollowedAnchor_MovesWithTheEntity_AReadOnceAnchorStaysWhereItWasRead()
     {

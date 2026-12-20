@@ -425,6 +425,67 @@ public sealed class VisualEffectAssetSerializationTests
         AssertError(asset.Validate(), $"elements[0].velocity_frame{key}", message);
     }
 
+    [Theory]
+    [InlineData("mesh", 1)]
+    [InlineData("mesh", 2)]
+    [InlineData("particles", 3)]
+    public void StepStartBonePoseRoundTripsAndRemovingItRestoresTheMinimumVersion(string type, int minimumVersion)
+    {
+        var node = JObject.Parse($$"""
+            { "id": "{{ModelId}}", "name": "Step start", "version": 4,
+              "elements": [{
+                "type": "{{type}}", "model": "{{ModelId}}", "particle": "{{ParticleId}}",
+                "anchor": { "target": "$actor", "child_path": "Rig/Body", "bone": "Hand", "bone_pose_sample": "step_start" }
+              }] }
+            """);
+        if (minimumVersion == 2)
+        {
+            node["elements"]![0]!["anchor"]!["inherit_bone_rotation"] = true;
+        }
+        else if (minimumVersion == 3)
+        {
+            node["elements"]![0]!["velocity_frame"] = new JObject { ["target"] = "$actor" };
+        }
+
+        var asset = new VisualEffectAsset();
+        asset.Load(node);
+        Assert.True(asset.Validate().IsValid);
+        JObject saved = Save(asset);
+        Assert.Equal(4, (int)saved["version"]!);
+        Assert.Equal(4, (int)saved["schema_version"]!);
+        Assert.Equal("step_start", (string)saved["elements"]![0]!["anchor"]!["bone_pose_sample"]!);
+
+        asset.Load(JObject.Parse(saved.ToString()));
+        Assert.True(JToken.DeepEquals(saved, Save(asset)));
+        EffectAnchorData anchor = asset.Elements[0] is VisualEffectMeshElement mesh
+            ? mesh.Anchor!
+            : Assert.IsType<VisualEffectParticlesElement>(asset.Elements[0]).Anchor!;
+        Assert.Equal(EffectBonePoseSample.StepStart, anchor.BonePoseSample);
+        anchor.BonePoseSample = EffectBonePoseSample.CurrentLogicalPose;
+        JObject legacy = Save(asset);
+        Assert.Equal(minimumVersion, (int)legacy["version"]!);
+        Assert.Equal(minimumVersion, (int)legacy["schema_version"]!);
+        Assert.Null(legacy["elements"]![0]!["anchor"]!["bone_pose_sample"]);
+    }
+
+    [Theory]
+    [InlineData(3, """{"type":"mesh","anchor":{"target":"Actor","bone":"Hand","bone_pose_sample":"step_start"}}""", "anchor.", "version 4")]
+    [InlineData(4, """{"type":"mesh","anchor":{"target":"Actor","bone_pose_sample":"step_start"}}""", "anchor.", "named bone")]
+    [InlineData(4, """{"type":"mesh","anchor":{"targets":["Actor"],"bone":"Hand","bone_pose_sample":"step_start"}}""", "anchor.", "single target")]
+    [InlineData(4, """{"type":"particles","anchor":{"target":"Actor","bone":"Hand","bone_pose_sample":"current"}}""", "anchor.", "must be \"step_start\"")]
+    [InlineData(4, """{"type":"particles","anchor":{"target":"Actor","bone":"Hand","bone_pose_sample":null}}""", "anchor.", "string")]
+    [InlineData(4, """{"type":"particles","anchor":{"target":"Actor","bone":"Hand","bone_pose_sample":2}}""", "anchor.", "string")]
+    [InlineData(4, """{"type":"bound_meshes","anchor":{"target":"Actor","bone":"Hand","bone_pose_sample":"step_start"}}""", "anchor.", "only supported")]
+    [InlineData(4, """{"type":"mesh","bone_pose_sample":"step_start"}""", "", "only supported")]
+    [InlineData(4, """{"type":"particles","velocity_frame":{"target":"Actor","bone":"Hand","bone_pose_sample":"step_start"}}""", "velocity_frame.", "only supported")]
+    public void StepStartBonePoseReportsInvalidVersionPlacementAndValue(int version, string element, string pathSuffix, string message)
+    {
+        var asset = LoadText($$"""
+            { "id": "{{ModelId}}", "name": "Invalid sample", "version": {{version}}, "elements": [{{element}}] }
+            """);
+        AssertError(asset.Validate(), $"elements[0].{pathSuffix}bone_pose_sample", message);
+    }
+
     [Fact]
     public void Load_ReportsOptionsWithALegacyVersionOrWithoutAValidSource()
     {

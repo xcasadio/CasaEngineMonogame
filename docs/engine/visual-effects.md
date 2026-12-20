@@ -21,7 +21,7 @@ The asset holds no live state; several plays can share one asset. The runtime bu
 
 ## Asset
 
-`VisualEffectAsset` (`ObjectBase`, `Id` and `Name`) has `Version` (`CurrentVersion` = 3), `DurationSeconds` (default 1), `Seed` (default 1), `Parameters` and `Elements`. The effect lives from 0 inclusive to its duration exclusive. Files use the extension `.vfx` (`Constants.FileNameExtensions.VisualEffect`), catalogue type `vfx`; `VisualEffectAssetLoader` is registered in `AssetLoaderRegistry`. The writer sets both version fields to the oldest schema that can represent the asset: 3 with a `velocity_frame`, otherwise 2 with an extended anchor option, otherwise 1. The version of a referenced `.particle` file does not affect the `.vfx` version.
+`VisualEffectAsset` (`ObjectBase`, `Id` and `Name`) has `Version` (`CurrentVersion` = 4), `DurationSeconds` (default 1), `Seed` (default 1), `Parameters` and `Elements`. The effect lives from 0 inclusive to its duration exclusive. Files use the extension `.vfx` (`Constants.FileNameExtensions.VisualEffect`), catalogue type `vfx`; `VisualEffectAssetLoader` is registered in `AssetLoaderRegistry`. The writer sets both version fields to the oldest schema that can represent the asset: 4 with `bone_pose_sample: "step_start"`, otherwise 3 with a `velocity_frame`, otherwise 2 with an extended anchor option, otherwise 1. A v3 reader cannot open a v4 asset. The version of a referenced `.particle` file does not affect the `.vfx` version.
 
 | JSON key | Meaning | Default (not written when equal) |
 |---|---|---|
@@ -112,7 +112,19 @@ and, optionally, `offset` ({x,y,z}, world axes, default zero), `follow` (default
 
 The [catalogued particle contacts demo](demos-check-notes.md#catalogued-particle-contacts) uses a rigid hand pose for a casing, takes three independently projected dust positions from that same hand, and keeps two seeded strips on the horizontal plane. The `.vfx` anchor positions the element; only the `.particle` collision module counts contacts and drives sub-emission.
 
-The anchor reads the logical joint pose, not the rendered pose. The joint's world transform determines the position; the rotation uses an orthonormal basis that preserves the joint's up axis and rejects collapsed or reflected transforms. At birth, world-space particles use this rotation without inherited scale or linear bone velocity. They keep their own pose and velocity after birth. A followed element samples once per advance before emitting. If it loses the source, it keeps the last complete placement and logs one warning. If an extended anchor is unreadable at startup, the effect reports an error. A delayed element with no valid sample is not drawn or advanced; it can still start on a later valid sample if it follows the source. These options do not add keys to cutscene actions.
+By default the anchor reads the logical joint pose, not the rendered pose. The joint's world transform determines the position; the rotation uses an orthonormal basis that preserves the joint's up axis and rejects collapsed or reflected transforms. At birth, world-space particles use this rotation without inherited scale or linear bone velocity. They keep their own pose and velocity after birth. A followed element samples once per advance before emitting. If it loses the source, it keeps the last complete placement and logs one warning. If an extended anchor is unreadable at startup, the effect reports an error. A delayed element with no valid sample is not drawn or advanced; it can still start on a later valid sample if it follows the source. These options do not add keys to cutscene actions.
+
+### Bone pose sample
+
+In `.vfx` v4, a `mesh` or `particles` anchor can select the sample published at the start of a driven clip step ([ADR-0349](../decisions/0349-visual-effect-anchor-step-start-poses.md)):
+
+```json
+"anchor": { "target": "$actor", "bone": "Hand", "bone_pose_sample": "step_start", "follow": false }
+```
+
+Use a single `target` with a named `bone`, optionally through `child_path`. Omit `bone_pose_sample` for the current logical pose. The choice affects only the bone sample, not the mesh's current world transform, the offset rules or the time of birth. A fixed anchor captures at its actual birth, immediate or delayed; a followed anchor reads again before placement and emission. `PlayEffect` also accepts `EffectAnchorData.BonePoseSample` on its fallback anchor; the `.cutscene` action has no such key.
+
+Create the **clip** director with `sampleClipAnchorPoses: true` and advance it before the effect reads if the effect needs the sample from that same step. The engine does not reorder actions or directors or delay birth. Until the clip director advances again, a frozen driven state still supplies its last valid sample. When there is no valid sample (for example, a continuously played clip or a driven clip without sampling), the anchor uses the logical pose and logs one warning per element per effect instance. A different animation generation, state, pose revision, time or resumed playback, or the existing animation and post-processing guards, can invalidate the sample.
 
 ### Child targets
 
@@ -120,7 +132,7 @@ For `bound_meshes` and single-target mesh or particle anchors, resolve the exist
 
 The preview entity can be a saved `.entity` hierarchy (ADR-0336), with the same child paths used at runtime. `Projects/SkinnedAnimationSample` includes `Entities/SoldierHierarchy.entity` and `Effects/SoldierFade.vfx` for a Play/Stop and missing-child check in the editor.
 
-The path is resolved once at effect startup, including for delayed elements. Missing or ambiguous names fail startup and identify the effect, element, base target and path; the parent is never substituted. The child reference is not replaced if the child leaves the world. Followed anchors read the child's world transform and current logical bone pose, not the pose sampled for rendering. The effect holds that position between updates, so it may not line up exactly with an interpolated child between logic steps.
+The path is resolved once at effect startup, including for delayed elements. Missing or ambiguous names fail startup and identify the effect, element, base target and path; the parent is never substituted. The child reference is not replaced if the child leaves the world. Followed anchors read the child's current world transform and the chosen bone pose, not the pose sampled for rendering. The effect holds that position between updates, so it may not line up exactly with an interpolated child between logic steps.
 
 ### Initial particle velocity frame
 
@@ -128,7 +140,7 @@ For ordinary `World` emitters in a `particles` element, `velocity_frame` supplie
 
 For example, place sparks on `$actor`'s hand but aim them along the root axes of `$aim`: `"velocity_frame": { "target": "$aim", "follow": false }`. `target` is one name or `$role`; the optional `child_path` and `bone` use the same resolution as a single-target anchor. If omitted, the bone is not used and the entity root supplies the rotation. The frame contributes a rigid rotation from the logical pose, not translation, scale or linear velocity. `velocity_frame.follow` (default true) reads the frame every step; false freezes it at activation. `anchor.follow` is independent.
 
-Invalid bindings and ordinary `Local` emitters fail play with the effect, element and reason. At activation the element needs both valid samples from the same step: a failure at step zero rejects play; a delayed element remains hidden and does not advance until both samples are valid. Thereafter a followed source that becomes unreadable holds its last valid value and warns once; the other source can still update and the failed source resumes when valid again.
+Even on the same bone, an anchor can take its position at step start while `velocity_frame` takes its orientation at the logical time (the middle of a driven clip step). Invalid bindings and ordinary `Local` emitters fail play with the effect, element and reason. Both sources must be readable at activation: a failure at step zero rejects play; a delayed element remains hidden and does not advance until both are readable. Thereafter a followed source that becomes unreadable holds its last valid value and warns once; the other source can still update and the failed source resumes when valid again.
 
 ## Tracks
 

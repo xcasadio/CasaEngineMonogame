@@ -222,6 +222,13 @@ public static class VisualEffectProperties
     }
 }
 
+/// <summary>When a visual effect anchor samples the selected bone.</summary>
+public enum EffectBonePoseSample
+{
+    CurrentLogicalPose,
+    StepStart,
+}
+
 /// <summary>
 /// Where an element of an effect is placed: the anchor of a camera shot point (ADR-0328) without its transition. It has
 /// exactly one source: <see cref="Position"/> (fixed), <see cref="Target"/> (an entity or a <c>$role</c>, optionally a
@@ -243,6 +250,9 @@ public sealed class EffectAnchorData
 
     /// <summary>A bone of the resolved entity: the anchor reads the origin of that joint instead of the root. Needs <see cref="Target"/>.</summary>
     public string? Bone { get; set; }
+
+    /// <summary>Sample the logical pose (default) or the start of the last valid driven clip step (ADR-0349).</summary>
+    public EffectBonePoseSample BonePoseSample { get; set; }
 
     /// <summary>Orient the element with the rigid rotation of <see cref="Bone"/>. False by default.</summary>
     public bool InheritBoneRotation { get; set; }

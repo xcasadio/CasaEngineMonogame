@@ -1,4 +1,5 @@
 using System.Reflection;
+using System.Text;
 using CasaEngine.EditorServices;
 using CasaEngine.Framework.Application;
 using CasaEngine.Framework.Assets;
@@ -9,6 +10,7 @@ using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Tests.Application;
 using CasaEngine.Tests.Cutscenes;
 using Microsoft.Xna.Framework;
+using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using Xunit;
 using Xunit.Abstractions;
@@ -18,7 +20,32 @@ namespace CasaEngine.Tests.Effects;
 public sealed class VisualEffectLegacyBaselineTests(ITestOutputHelper output)
 {
     private static readonly Guid ModelId = Guid.Parse("9362ae40-4662-4088-b112-b986ad9fa1c9");
-    private const float GeometryTolerance = 1e-5f;
+
+    [Theory]
+    [InlineData(1, "", "")]
+    [InlineData(2, """, "inherit_bone_rotation": true""", "")]
+    [InlineData(3, "", """, "velocity_frame": { "target": "Actor", "bone": "Hand" }""")]
+    public void LegacySchemasKeepTheirExactUtf8Output(int version, string anchorOptions, string elementOptions)
+    {
+        var source = JObject.Parse($$"""
+            {
+              "id": "9362ae40-4662-4088-b112-b986ad9fa1ca", "name": "Legacy schemas",
+              "type": "VisualEffectAsset", "version": {{version}}, "schema_version": {{version}}, "duration_seconds": 2.0,
+              "elements": [{
+                "type": "particles", "particle": "{{ModelId}}",
+                "anchor": { "target": "Actor", "bone": "Hand"{{anchorOptions}} }{{elementOptions}}
+              }]
+            }
+            """);
+        var asset = new VisualEffectAsset();
+        asset.Load(source);
+        Assert.True(asset.Validate().IsValid);
+        var saved = new JObject();
+        VisualEffectAssetJsonSerializer.Save(asset, saved);
+        byte[] bytes = Encoding.UTF8.GetBytes(saved.ToString(Formatting.Indented));
+        Assert.Equal(Encoding.UTF8.GetBytes(source.ToString(Formatting.Indented)), bytes);
+        output.WriteLine($"LegacyUTF8-v{version} {Convert.ToBase64String(bytes)}");
+    }
 
     [Fact]
     public void VersionOneKeepsWorldOffsetsAndReadsEachFollowModeAtItsOwnTime()
@@ -90,9 +117,12 @@ public sealed class VisualEffectLegacyBaselineTests(ITestOutputHelper output)
     private void AssertPosition(int step, Vector3 expected, Entity element)
     {
         Vector3 actual = element.RootComponent!.LocalPosition;
-        Assert.InRange(Vector3.Distance(expected, actual), 0, GeometryTolerance);
-        output.WriteLine(FormattableString.Invariant(
-            $"Anchor step={step} name={element.Name} pos=({actual.X:R},{actual.Y:R},{actual.Z:R})"));
+        Assert.Equal(Bits(expected.X), Bits(actual.X));
+        Assert.Equal(Bits(expected.Y), Bits(actual.Y));
+        Assert.Equal(Bits(expected.Z), Bits(actual.Z));
+        output.WriteLine($"LegacyBits step={step} name={element.Name} pos=({Bits(actual.X):X8},{Bits(actual.Y):X8},{Bits(actual.Z):X8})");
+
+        static int Bits(float value) => BitConverter.SingleToInt32Bits(value);
     }
 
     private sealed class MarkerLoader : IAssetLoader

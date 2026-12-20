@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using CasaEngine.Core.Logging;
+using CasaEngine.Framework.Animations;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Cutscenes;
 using CasaEngine.Framework.Particles;
@@ -315,7 +316,7 @@ public sealed class VisualEffectRuntime
                     return false;
                 }
             }
-            else if (!anchor.TryRead(_world, out anchor.Last))
+            else if (!TryReadAnchor(state, out anchor.Last))
             {
                 failure = $"effect '{_label}', element {state.Index} ({DescribeElement(state.Element)}): {anchor.ReadFailure}.";
                 return false;
@@ -680,6 +681,12 @@ public sealed class VisualEffectRuntime
             return false;
         }
 
+        if (VisualEffectValidator.GetBonePoseSampleError(anchor) is { } bonePoseSampleError)
+        {
+            failure = $"bone_pose_sample: {bonePoseSampleError}";
+            return false;
+        }
+
         if (anchor.GroundHeight is { } height && !float.IsFinite(height))
         {
             failure = "ground_height must be a finite number.";
@@ -705,6 +712,7 @@ public sealed class VisualEffectRuntime
             Follow = anchor.Follow,
             Offset = offset,
             IsChild = anchor.ChildPath != null,
+            SampleStepStart = anchor.BonePoseSample == EffectBonePoseSample.StepStart,
             InheritBoneRotation = anchor.InheritBoneRotation,
             OffsetInBoneSpace = anchor.OffsetInBoneSpace,
             GroundHeight = anchor.GroundHeight,
@@ -916,7 +924,7 @@ public sealed class VisualEffectRuntime
         }
         else if (starting ? !anchor.HasLast : anchor.Follow || (!anchor.HasExtendedPlacement && !anchor.HasLast))
         {
-            if (anchor.TryRead(_world, out var placement))
+            if (TryReadAnchor(state, out var placement))
             {
                 anchor.Last = placement;
                 anchor.HasLast = true;
@@ -962,6 +970,20 @@ public sealed class VisualEffectRuntime
         return anchor.HasLast || !anchor.HasExtendedPlacement;
     }
 
+    private bool TryReadAnchor(ElementState state, out AnchorPlacement placement)
+    {
+        AnchorState anchor = state.Anchor;
+        bool read = anchor.TryRead(_world, out placement, out bool usedLogicalFallback);
+        if (usedLogicalFallback && !anchor.PoseFallbackWarned)
+        {
+            anchor.PoseFallbackWarned = true;
+            Logs.WriteWarning($"Visual effect '{_label}', element {state.Index} ({DescribeElement(state.Element)}): "
+                + "bone_pose_sample step_start has no valid driven clip sample; using the current logical pose.");
+        }
+
+        return read;
+    }
+
     private bool ReadIndependentPlacement(ElementState state, bool starting, bool warn, out string failure)
     {
         AnchorState anchor = state.Anchor;
@@ -969,7 +991,7 @@ public sealed class VisualEffectRuntime
         bool hasPlacement = anchor.HasLast;
         AnchorPlacement placement = anchor.Last;
         Quaternion rotation = frame.Last;
-        bool anchorOk = (hasPlacement && (starting || !anchor.Follow)) || anchor.TryRead(_world, out placement);
+        bool anchorOk = (hasPlacement && (starting || !anchor.Follow)) || TryReadAnchor(state, out placement);
         bool frameOk = (hasPlacement && (starting || !frame.Follow)) || frame.TryRead(_world, out rotation);
         failure = null;
 
@@ -1268,7 +1290,9 @@ public sealed class VisualEffectRuntime
         public bool HasLast;
         public AnchorPlacement Last;
         public bool LostWarned;
+        public bool PoseFallbackWarned;
         public bool IsChild;
+        public bool SampleStepStart;
         public bool InheritBoneRotation;
         public bool OffsetInBoneSpace;
         public float? GroundHeight;
@@ -1278,21 +1302,22 @@ public sealed class VisualEffectRuntime
         public bool HasExtendedPlacement => RequireValidPlacement || RequiresBonePose || GroundHeight.HasValue;
         public string ReadFailure => $"{Description} {(RequiresBonePose ? "cannot provide a valid rigid pose" : "cannot be read")}";
 
-        public bool TryRead(World world, out AnchorPlacement placement)
+        public bool TryRead(World world, out AnchorPlacement placement, out bool usedLogicalFallback)
         {
             placement = default;
+            usedLogicalFallback = false;
             Quaternion rotation = Quaternion.Identity;
             Vector3 position;
             if (RequiresBonePose)
             {
                 var source = Sources[0];
                 if (!SourceIsInWorld(world, source.Entity) || source.Entity.ToBeRemoved
-                    || !TryReadRigidJoint(source, out position, out rotation))
+                    || !TryReadRigidJoint(source, ReadBonePose(source, out usedLogicalFallback), out position, out rotation))
                 {
                     return false;
                 }
             }
-            else if (!TryReadPosition(world, out position))
+            else if (!TryReadPosition(world, out position, out usedLogicalFallback))
             {
                 return false;
             }
@@ -1312,8 +1337,9 @@ public sealed class VisualEffectRuntime
             return true;
         }
 
-        private bool TryReadPosition(World world, out Vector3 position)
+        private bool TryReadPosition(World world, out Vector3 position, out bool usedLogicalFallback)
         {
+            usedLogicalFallback = false;
             if (HasFixed)
             {
                 position = Fixed;
@@ -1324,19 +1350,49 @@ public sealed class VisualEffectRuntime
             for (int index = 0; index < Sources.Length; index++)
             {
                 CutsceneActionCoroutineFactory.SoundSource source = Sources[index];
-                if (!SourceIsInWorld(world, source.Entity)
-                    || (HasExtendedPlacement && source.Entity.ToBeRemoved)
-                    || !CutsceneActionCoroutineFactory.TryGetSoundSourcePosition(source, out System.Numerics.Vector3 sourcePosition))
+                if (!SourceIsInWorld(world, source.Entity) || (HasExtendedPlacement && source.Entity.ToBeRemoved))
                 {
                     position = default;
                     return false;
                 }
 
-                sum += new Vector3(sourcePosition.X, sourcePosition.Y, sourcePosition.Z);
+                if (SampleStepStart)
+                {
+                    var pose = ReadBonePose(source, out usedLogicalFallback);
+                    if (pose == null || !ReferenceEquals(pose.Skeleton, source.Skeleton))
+                    {
+                        position = default;
+                        return false;
+                    }
+
+                    sum += Vector3.Transform(pose.GetTransform(source.Joint).Translation, source.Mesh.WorldMatrixWithScale);
+                }
+                else
+                {
+                    if (!CutsceneActionCoroutineFactory.TryGetSoundSourcePosition(source, out System.Numerics.Vector3 sourcePosition))
+                    {
+                        position = default;
+                        return false;
+                    }
+
+                    sum += new Vector3(sourcePosition.X, sourcePosition.Y, sourcePosition.Z);
+                }
             }
 
             position = sum / Sources.Length;
             return true;
+        }
+
+        private SkeletonPoseModel ReadBonePose(in CutsceneActionCoroutineFactory.SoundSource source, out bool usedLogicalFallback)
+        {
+            if (SampleStepStart && source.Mesh.StepStartAnchorPose is { } sample)
+            {
+                usedLogicalFallback = false;
+                return sample;
+            }
+
+            usedLogicalFallback = SampleStepStart;
+            return source.Mesh.CurrentModelPose;
         }
 
         private bool SourceIsInWorld(World world, Entity entity)
@@ -1361,16 +1417,15 @@ public sealed class VisualEffectRuntime
             }
 
             return source.Mesh != null
-                ? TryReadRigidJoint(source, out _, out rotation)
+                ? TryReadRigidJoint(source, source.Mesh.CurrentModelPose, out _, out rotation)
                 : entity.RootComponent is { } root && TryReadRigidRotation(root.WorldMatrixWithScale, out rotation);
         }
     }
 
-    private static bool TryReadRigidJoint(in CutsceneActionCoroutineFactory.SoundSource source, out Vector3 position, out Quaternion rotation)
+    private static bool TryReadRigidJoint(in CutsceneActionCoroutineFactory.SoundSource source, SkeletonPoseModel pose, out Vector3 position, out Quaternion rotation)
     {
         position = default;
         rotation = default;
-        var pose = source.Mesh.CurrentModelPose;
         if (pose == null || !ReferenceEquals(pose.Skeleton, source.Skeleton) || !ReferenceEquals(source.Mesh.Owner, source.Entity))
         {
             return false;

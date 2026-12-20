@@ -203,6 +203,14 @@ public static class VisualEffectValidator
         }
     }
 
+    internal static string? GetBonePoseSampleError(EffectAnchorData anchor)
+        => anchor.BonePoseSample switch
+        {
+            EffectBonePoseSample.CurrentLogicalPose => null,
+            EffectBonePoseSample.StepStart => anchor.HasSingleBone ? null : "step_start needs a single target with a named bone.",
+            _ => "must select the current logical pose or step_start.",
+        };
+
     private static void ValidateAnchor(VisualEffectAsset asset, EffectAnchorData? anchor, string path, VisualEffectValidationResult result)
     {
         if (anchor == null)
@@ -236,6 +244,11 @@ public static class VisualEffectValidator
         if (anchor.RequiresBonePose && !anchor.HasSingleBone)
         {
             result.AddError(path, "inherit_bone_rotation and offset_in_bone_space need a single target with a named bone.");
+        }
+
+        if (GetBonePoseSampleError(anchor) is { } bonePoseSampleError)
+        {
+            result.AddError($"{path}.bone_pose_sample", bonePoseSampleError);
         }
 
         if (anchor.GroundHeight is { } height && !float.IsFinite(height))

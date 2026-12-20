@@ -880,7 +880,9 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
     internal AnimationState CurrentAnimationState => _animationRuntime?.AnimationController.CurrentState;
     internal int CameraAnchorRevision => _anchorRevision;
 
-    internal SkeletonPoseModel CameraAnchorPose
+    internal SkeletonPoseModel CameraAnchorPose => StepStartAnchorPose ?? CurrentModelPose;
+
+    internal SkeletonPoseModel StepStartAnchorPose
     {
         get
         {
@@ -889,7 +891,7 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
                 || !_animationRuntime.CanSampleAnchorPose(_anchorState) || HasAnchorPostProcessing())
             {
                 _anchorState = null;
-                return CurrentModelPose;
+                return null;
             }
 
             return _anchorPose;

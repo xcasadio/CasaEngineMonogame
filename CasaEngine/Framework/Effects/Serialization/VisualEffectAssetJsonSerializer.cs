@@ -14,6 +14,8 @@ namespace CasaEngine.Framework.Effects.Serialization;
 /// </summary>
 public static class VisualEffectAssetJsonSerializer
 {
+    private const string BonePoseSampleKey = "bone_pose_sample";
+
     public static void Save(VisualEffectAsset asset, JObject node)
     {
         ArgumentNullException.ThrowIfNull(asset);
@@ -27,6 +29,13 @@ public static class VisualEffectAssetJsonSerializer
             : asset.Elements.Exists(UsesExtendedPlacement)
                 ? VisualEffectAsset.ExtendedAnchorVersion
                 : VisualEffectAsset.LegacyWriteVersion;
+        if (asset.Elements.Exists(static element => element is
+                VisualEffectMeshElement { Anchor.BonePoseSample: EffectBonePoseSample.StepStart }
+                or VisualEffectParticlesElement { Anchor.BonePoseSample: EffectBonePoseSample.StepStart }))
+        {
+            version = VisualEffectAsset.BonePoseSampleVersion;
+        }
+
         node["version"] = version;
         node["schema_version"] = version;
         node["duration_seconds"] = asset.DurationSeconds;
@@ -76,6 +85,7 @@ public static class VisualEffectAssetJsonSerializer
         asset.LoadErrors.Clear();
         List<VisualEffectValidationMessage> errors = asset.LoadErrors;
 
+        ValidateBonePoseSampleKeys(node, version, errors);
         asset.DurationSeconds = ReadNumber(node, "duration_seconds", string.Empty, errors) ?? 1.0;
         asset.Seed = ReadSeed(node, errors) ?? VisualEffectAsset.DefaultSeed;
         LoadParameters(asset, node, errors);
@@ -133,6 +143,30 @@ public static class VisualEffectAssetJsonSerializer
     private static bool UsesExtendedPlacement(VisualEffectElement element)
         => element is VisualEffectMeshElement { Anchor.HasExtendedPlacement: true }
             or VisualEffectParticlesElement { Anchor.HasExtendedPlacement: true };
+
+    private static void ValidateBonePoseSampleKeys(JObject node, int version, List<VisualEffectValidationMessage> errors)
+    {
+        JToken? elements = node["elements"];
+        JToken? parameters = node["parameters"];
+        foreach (JToken token in node.Descendants())
+        {
+            if (token is not JProperty { Name: BonePoseSampleKey } property || ReferenceEquals(property.Parent, parameters))
+            {
+                continue;
+            }
+
+            if (property.Parent?.Parent is not JProperty { Name: "anchor", Parent: JObject element }
+                || elements is not JArray || !ReferenceEquals(element.Parent, elements)
+                || element["type"] is not JValue { Value: "mesh" or "particles" })
+            {
+                AddError(errors, property.Path, "is only supported in the anchor of mesh and particles elements.");
+            }
+            else if (version < VisualEffectAsset.BonePoseSampleVersion)
+            {
+                AddError(errors, property.Path, "requires visual effect version 4.");
+            }
+        }
+    }
 
     // ---------------------------------------------------------------- save
 
@@ -296,6 +330,13 @@ public static class VisualEffectAssetJsonSerializer
         if (anchor.Bone != null)
         {
             node["bone"] = anchor.Bone;
+        }
+
+        if (anchor.BonePoseSample != EffectBonePoseSample.CurrentLogicalPose)
+        {
+            node[BonePoseSampleKey] = anchor.BonePoseSample == EffectBonePoseSample.StepStart
+                ? "step_start"
+                : throw new ArgumentOutOfRangeException(nameof(anchor.BonePoseSample), anchor.BonePoseSample, "Unknown bone pose sample.");
         }
 
         if (anchor.InheritBoneRotation)
@@ -574,6 +615,18 @@ public static class VisualEffectAssetJsonSerializer
         anchor.Target = ReadString(anchorNode, "target", anchorPath, errors);
         anchor.ChildPath = ReadString(anchorNode, "child_path", anchorPath, errors);
         anchor.Bone = ReadString(anchorNode, "bone", anchorPath, errors);
+        if (ReadString(anchorNode, BonePoseSampleKey, anchorPath, errors) is { } poseSample)
+        {
+            if (poseSample == "step_start")
+            {
+                anchor.BonePoseSample = EffectBonePoseSample.StepStart;
+            }
+            else
+            {
+                AddError(errors, Join(anchorPath, BonePoseSampleKey), "must be \"step_start\" or be omitted.");
+            }
+        }
+
         anchor.InheritBoneRotation = ReadBoolean(anchorNode, "inherit_bone_rotation", anchorPath, errors) ?? false;
         anchor.OffsetInBoneSpace = ReadBoolean(anchorNode, "offset_in_bone_space", anchorPath, errors) ?? false;
         anchor.GroundHeight = ReadFloat(anchorNode, "ground_height", anchorPath, errors);

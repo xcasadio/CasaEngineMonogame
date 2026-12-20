@@ -11,10 +11,11 @@ namespace CasaEngine.Framework.Effects;
 /// </summary>
 public sealed class VisualEffectAsset : ObjectBase
 {
-    public const int CurrentVersion = 3;
+    public const int CurrentVersion = 4;
     internal const int LegacyWriteVersion = 1;
     internal const int ExtendedAnchorVersion = 2;
     internal const int VelocityFrameVersion = 3;
+    internal const int BonePoseSampleVersion = 4;
 
     /// <summary>The seed an effect has when its file does not say: the default seed of a particle instance.</summary>
     public const uint DefaultSeed = 1u;

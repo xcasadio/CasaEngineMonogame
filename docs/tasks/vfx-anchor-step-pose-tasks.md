@@ -1,6 +1,6 @@
 # Plan agent IA — Pose de début de pas pour une ancre d'effet
 
-Choix de l'auteur du 2026-12-20. **Révision 1 à vérifier et à approuver ; exécution non lancée.** ADR-0349 réservée.
+Choix de l'auteur du 2026-12-20. **Plan vérifié, approuvé et lancé le 2026-12-20.** Décision : [ADR-0349](../decisions/0349-visual-effect-anchor-step-start-poses.md).
 
 ## Objectif
 
@@ -44,7 +44,7 @@ Permettre à une ancre d'articulation `.vfx` de lire la pose du début du pas du
 
 ## Phase 1 — Contrat, runtime et édition
 
-### ⏳ T1.1 — Choisir et lire la pose de l'ancre
+### ✅ T1.1 — Choisir et lire la pose de l'ancre
 
 - Objectif : ajouter `anchor.bone_pose_sample: "step_start"` aux ancres explicites d'éléments `mesh` et `particles`. Ce nom décrit **quand lire l'os**, pas quand naît l'effet ni comment convertir son décalage. Le choix appartient à l'ancre, comme `bone` et `follow` : des éléments d'un même effet peuvent choisir des poses différentes. Champ absent : pose logique actuelle ; `step_start` est la seule valeur écrite. Un os nommé sur une cible unique est requis, y compris via `child_path`. Le même réglage peut être fourni par le code sur l'`EffectAnchorData` passé à `CutsceneDirector.PlayEffect`, pour les éléments sans ancre propre. Aucune nouvelle clé `.cutscene` ou `.particle` ; le lecteur `.cutscene` ne renseigne jamais le réglage.
 - Fichiers : `VisualEffectElements.cs`, `VisualEffectAsset.cs`, `VisualEffectAssetJsonSerializer.cs`, `VisualEffectValidator.cs`, `VisualEffectRuntime.cs`, `SkinnedMeshComponent.cs` si nécessaire pour distinguer le repli d'un échantillon valide, tests d'effets et de caméra existants ; ADR-0349 `Proposed`, son index et [Visual effects](../engine/visual-effects.md).
@@ -60,6 +60,7 @@ Permettre à une ancre d'articulation `.vfx` de lire la pose du début du pas du
   - Sans échantillon valide, vérifier le placement sur la pose logique et exactement un avertissement nommant l'effet et chaque élément opt-in concerné, même après plusieurs avances. Une nouvelle instance avertit à son tour. Aucun avertissement pour le mode par défaut ni pour un échantillon encore valide.
   - Tester l'ancre passée par le code valide, son rejet sans os ou sans cible unique, et la priorité d'une ancre propre à l'élément. Avec un os dont l'orientation varie, vérifier que `step_start` change le placement des particules mais pas leur repère de vitesse indépendant sur ce même os.
 - Commit : `feat(vfx): sample bone anchors at the start of a driven step`
+- Résultat : deux solutions Debug sans erreur, 247 tests ciblés réussis. Sur les mêmes entrées que `6fad59280`, les sorties UTF-8 v1 à v3 (386, 426 et 475 octets) et les 15 composantes de placement historique sont identiques bit pour bit.
 
 ### ⏳ T1.2 — Éditer le choix et préparer la recette
 

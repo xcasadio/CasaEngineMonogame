@@ -515,7 +515,7 @@ public sealed class PlaySoundAtEntityCutsceneActionTests
         return mesh;
     }
 
-    internal static SkinnedMesh CreateSkinnedMesh(string secondJoint = "Hand", float reachX = 4f)
+    internal static SkinnedMesh CreateSkinnedMesh(string secondJoint = "Hand", float reachX = 4f, bool rotateHand = false)
     {
         var skeleton = new SkeletonDefinition(
             new[]
@@ -573,7 +573,11 @@ public sealed class PlaySoundAtEntityCutsceneActionTests
                                     new AnimationKeyframe<Vector3>(0f, Vector3.Zero),
                                     new AnimationKeyframe<Vector3>(1f, new Vector3(reachX, 0f, 0f)),
                                 }),
-                            null,
+                            rotateHand ? new QuaternionAnimationTrack(
+                            [
+                                new AnimationKeyframe<Quaternion>(0f, Quaternion.Identity),
+                                new AnimationKeyframe<Quaternion>(1f, Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathHelper.PiOver2)),
+                            ]) : null,
                             null),
                     },
                     1f),
