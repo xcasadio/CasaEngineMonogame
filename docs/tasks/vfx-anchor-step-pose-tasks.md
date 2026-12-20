@@ -62,10 +62,10 @@ Permettre à une ancre d'articulation `.vfx` de lire la pose du début du pas du
 - Commit : `feat(vfx): sample bone anchors at the start of a driven step`
 - Résultat : deux solutions Debug sans erreur, 247 tests ciblés réussis. Sur les mêmes entrées que `6fad59280`, les sorties UTF-8 v1 à v3 (386, 426 et 475 octets) et les 15 composantes de placement historique sont identiques bit pour bit.
 
-### ⏳ T1.2 — Éditer le choix et préparer la recette
+### 🧪 T1.2 — Éditer le choix et préparer la recette
 
 - Objectif : rendre le choix lisible, annulable et observable sans code d'exemple extérieur.
-- Fichiers : `VisualEffectAssetInspectorPanel.cs`, `VisualEffectPreviewAssessment.cs`, leurs tests d'inspecteur et d'aperçu, `EffectAssetDemo.cs`, le `.vfx` catalogué, `AssetInfos.json` et `README.md` sous `Projects/SkinnedAnimationSample`, et [notes de démo](../engine/demos-check-notes.md).
+- Fichiers : `VisualEffectAssetInspectorPanel.cs`, `VisualEffectPreviewAssessment.cs`, leurs tests d'inspecteur et d'aperçu, `EffectAssetDemo.cs`, `AnchorStepPose.vfx`, `AnchorPoseRig.entity`, `AssetInfos.json` et `README.md` sous `Projects/SkinnedAnimationSample`, [format et éditeur](../engine/visual-effects.md) et [notes de démo](../engine/demos-check-notes.md).
 - Étapes :
   1. Dans `Anchor` des deux types d'élément, proposer `Bone pose sample` : `Current logical pose` (réinitialisation) / `Step start`, uniquement pour une cible unique avec os. Passer par l'historique du document ; retirer le réglage dans la même transaction si l'édition retire son os ou sa cible admissible.
   2. Garder le chemin runtime dans l'aperçu. Sur son entité de substitution ordinaire, afficher un avis non bloquant pour `step_start` : pose logique faute de clip piloté ; choisir une cadence de lecture pour l'effet ne suffit pas à produire l'échantillon. Ne pas substituer silencieusement une pose de rendu.
@@ -73,6 +73,7 @@ Permettre à une ancre d'articulation `.vfx` de lire la pose du début du pas du
   4. Sélectionner la variante par `CASAENGINE_VFX_ANCHOR_STEP_POSE_SAMPLE` (chemin absolu du sample ou de sa copie). Documenter `CASAENGINE_EFFECT_DEMO_PAUSE_STEP` au pas de la naissance, **R** pour avancer d'un pas, **S** pour mettre en pause ou reprendre, **Espace** pour rejouer. Présenter la comparaison à l'auteur avant fusion.
 - Validation : Undo/Redo et réinitialisation en une entrée, sauvegarde/réouverture v4 puis retour à la version minimale ; aperçu jouable avec avis et sans changement pour un effet témoin ; lancement de la démo et contrôle des deux prises.
 - Commit : `feat(editor): edit and demonstrate vfx bone pose sampling`
+- Résultat : builds Debug éditeur et moteur à 0 erreur (4 et 189 avertissements) ; 328/328 tests ciblés, 13 448/13 449 dans la suite complète. Seul `WalkMeshStep_WithSolidsAndPush_DoesNotAllocate`, déjà instable, a échoué (240 octets pour 0 attendu), puis réussi seul (1/1). Le `.vfx` s'ouvre dans l'éditeur ; le test d'aperçu passe aussi avec le sample final. La capture de la démo au pas 1 montre quatre repères distincts ; le journal des pas 0 et 1 confirme que la paire figée ne bouge pas et que les deux repères suivis changent de position. Reste la recette de l'auteur, avant fusion.
 
 ## Points ouverts
 

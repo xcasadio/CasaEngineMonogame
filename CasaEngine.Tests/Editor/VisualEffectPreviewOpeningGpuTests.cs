@@ -24,6 +24,42 @@ namespace CasaEngine.Tests.Editor;
 public sealed class VisualEffectPreviewOpeningGpuTests
 {
     [GpuFact]
+    public void TheCataloguedStepPoseSamplePreviewsTheLogicalPoseAndExplainsTheCadenceLimit()
+    {
+        WithSample((viewport, sample, _) =>
+        {
+            var catalog = JObject.Parse(File.ReadAllText(Path.Combine(sample, "AssetInfos.json")));
+            var standIn = Assert.Single(catalog["asset_infos"]!, entry => (string)entry["name"] == "AnchorPoseRig");
+            var effectEntry = Assert.Single(catalog["asset_infos"]!, entry => (string)entry["name"] == "AnchorStepPose");
+            var effect = new VisualEffectAsset();
+            effect.Load(JObject.Parse(File.ReadAllText(Path.Combine(sample, ((string)effectEntry["file_name"]).Replace('\\', Path.DirectorySeparatorChar)))));
+            Assert.Equal((Guid)effectEntry["id"], effect.Id);
+            viewport.SetStandIn((Guid)standIn["id"]);
+            viewport.Playback.StepsPerSecond = 15;
+            viewport.Open(effect);
+            Assert.True(viewport.Playback.HasEffect, string.Join("\n", viewport.Assessment.Problems));
+            Assert.Equal(VisualEffectPreviewState.Degraded, viewport.Assessment.State);
+            string notice = Assert.Single(viewport.Assessment.Problems);
+            Assert.Contains("current logical pose", notice);
+            Assert.Contains("cadence does not produce a clip sample", notice);
+            Assert.Same(effect, viewport.Assessment.PlayableAsset);
+            int step = viewport.Playback.StepIndex;
+            viewport.Playback.StepOnce();
+            Assert.Equal(step + 1, viewport.Playback.StepIndex);
+
+            foreach (var element in effect.Elements.Cast<VisualEffectMeshElement>())
+            {
+                element.Anchor.BonePoseSample = EffectBonePoseSample.CurrentLogicalPose;
+            }
+
+            viewport.Open(effect);
+            Assert.Equal(VisualEffectPreviewState.Ready, viewport.Assessment.State);
+            Assert.Empty(viewport.Assessment.Problems);
+            Assert.True(viewport.Playback.HasEffect);
+        });
+    }
+
+    [GpuFact]
     public void TheParticleContactSampleResolvesItsStandInModelsAndTexturesAndStopsCleanly()
     {
         WithSample((viewport, sample, standInId) =>
@@ -356,6 +392,7 @@ public sealed class VisualEffectPreviewOpeningGpuTests
                 .SetValue(runtime, new GameComponentCollection());
             SetGameField(nameof(CasaEngineGame.PhysicsSystemComponent), new PhysicsSystemComponent(runtime));
             SetGameField(nameof(CasaEngineGame.AssetContentManager), content);
+            SetGameField(nameof(CasaEngineGame.GameManager), new GameManager(null));
 
             using var viewport = new VisualEffectPreviewViewport(runtime);
             test(viewport, sample, infos.Values.Single(info => info.Name == "SoldierHierarchy").Id);

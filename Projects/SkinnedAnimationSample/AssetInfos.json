@@ -73,6 +73,18 @@
       "asset_type": "vfx"
     },
     {
+      "id": "91626dba-8c3d-4623-ac38-c8eec56d184d",
+      "name": "AnchorPoseRig",
+      "file_name": "Entities\\AnchorPoseRig.entity",
+      "asset_type": "entity"
+    },
+    {
+      "id": "3a5be55d-4ba8-457a-a27e-140d7c347be0",
+      "name": "AnchorStepPose",
+      "file_name": "Effects\\AnchorStepPose.vfx",
+      "asset_type": "vfx"
+    },
+    {
       "id": "e1dea50d-9f72-4fa8-9d3e-80602d6887a1",
       "name": "HandSparkPreview",
       "file_name": "Effects\\HandSparkPreview.vfx",

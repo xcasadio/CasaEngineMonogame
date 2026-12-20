@@ -68,6 +68,8 @@ public sealed class EffectAssetDemo : Demo
     private const string RestSpeedSampleVariable = "CASAENGINE_PARTICLE_REST_SPEED_SAMPLE";
     private const string BillboardPivotSampleVariable = "CASAENGINE_PARTICLE_BILLBOARD_PIVOT_SAMPLE";
     private const string SpawnFrameSampleVariable = "CASAENGINE_PARTICLE_SPAWN_FRAME_SAMPLE";
+    private const string AnchorPoseSampleVariable = "CASAENGINE_VFX_ANCHOR_STEP_POSE_SAMPLE";
+    private const string AnchorPoseClip = "Soldier_Walk";
     private const string HandBone = "mixamorig:LeftHand";
 
     private static readonly Guid GlowModelId = new("6d6f9a30-1c5b-4d3e-9a37-5be0c1d22a01");
@@ -94,6 +96,7 @@ public sealed class EffectAssetDemo : Demo
     private CasaEngineGame _game;
     private World _world;
     private CutsceneDirector _director;
+    private CutsceneDirector _anchorPoseClipDirector;
     private SkinnedMeshComponent _character;
     private SkinnedMeshComponent _child;
     private Entity _characterEntity;
@@ -120,6 +123,7 @@ public sealed class EffectAssetDemo : Demo
     private int _pauseAtStep = -1;
     private VisualEffectAsset _contactEffect;
     private VisualEffectAsset _spawnFrameEffect;
+    private VisualEffectAsset _anchorPoseEffect;
     private Entity _aimEntity;
     private int _handIndex;
     private Quaternion _handBindRotation;
@@ -178,10 +182,16 @@ public sealed class EffectAssetDemo : Demo
         _world = game.GameManager.CurrentWorld;
 
         string spawnFrameSample = Environment.GetEnvironmentVariable(SpawnFrameSampleVariable);
+        string anchorPoseSample = Environment.GetEnvironmentVariable(AnchorPoseSampleVariable);
         string contactSample = Environment.GetEnvironmentVariable(SampleVariable);
         string restSpeedSample = Environment.GetEnvironmentVariable(RestSpeedSampleVariable);
         string billboardPivotSample = Environment.GetEnvironmentVariable(BillboardPivotSampleVariable);
-        if (!string.IsNullOrWhiteSpace(billboardPivotSample))
+        if (!string.IsNullOrWhiteSpace(anchorPoseSample))
+        {
+            _anchorPoseEffect = LoadSample(Path.GetFullPath(anchorPoseSample), "AnchorStepPose", "AnchorPoseRig");
+            _anchorPoseClipDirector = _world.RuntimeSystems.CreateCutsceneDirector(StepsPerSecond, sampleClipAnchorPoses: true);
+        }
+        else if (!string.IsNullOrWhiteSpace(billboardPivotSample))
         {
             _contactEffect = LoadSample(Path.GetFullPath(billboardPivotSample), "ParticleBillboardPivot");
             _usingContactSample = _usingBillboardPivotSample = true;
@@ -253,7 +263,11 @@ public sealed class EffectAssetDemo : Demo
 
     public override void InitializeCamera(CameraComponent camera)
     {
-        if (_usingBillboardPivotSample)
+        if (_anchorPoseEffect != null)
+        {
+            camera.SetPositionAndTarget(new Vector3(-2.7f, 1.65f, 1.9f), new Vector3(0f, 1.1f, 0f));
+        }
+        else if (_usingBillboardPivotSample)
         {
             camera.SetPositionAndTarget(new Vector3(0f, 0.1f, 5.5f), new Vector3(0f, 0.1f, 1.1f));
         }
@@ -285,7 +299,7 @@ public sealed class EffectAssetDemo : Demo
             PlayFromStart();
         }
 
-        if (_fadeEffect == null && _contactEffect == null && _spawnFrameEffect == null)
+        if (_fadeEffect == null && _contactEffect == null && _spawnFrameEffect == null && _anchorPoseEffect == null)
         {
             return;
         }
@@ -335,7 +349,12 @@ public sealed class EffectAssetDemo : Demo
         _traceText.Clear();
         _traceText.Append("=== Visual effects, ").Append(StepsPerSecond).Append(" steps per second, play ").Append(_playCount)
             .Append(", step ").Append(_playStep).Append(_paused ? " (paused)" : string.Empty).AppendLine(" ===");
-        if (_spawnFrameEffect != null)
+        if (_anchorPoseEffect != null)
+        {
+            _traceText.AppendLine("Gold: step start | Cyan: current logical pose")
+                .AppendLine("Upper pair: fixed at birth | Lower pair: followed");
+        }
+        else if (_spawnFrameEffect != null)
         {
             _traceText.AppendLine("ParticleSpawnFrames | p: birth position; v: initial velocity")
                 .AppendLine("Hand turns at step 4; body and separate aim turn at step 10.")
@@ -381,6 +400,12 @@ public sealed class EffectAssetDemo : Demo
             _world?.RuntimeSystems.ReleaseCutsceneDirector(_director);
         }
 
+        if (_anchorPoseClipDirector != null)
+        {
+            _world.RuntimeSystems.ReleaseCutsceneDirector(_anchorPoseClipDirector);
+            _anchorPoseClipDirector = null;
+        }
+
         // The assets made by the demo are given back: the asset manager frees them when the world changes.
         for (int index = 0; index < _holds.Count; index++)
         {
@@ -388,7 +413,7 @@ public sealed class EffectAssetDemo : Demo
         }
 
         _holds.Clear();
-        if (_usingContactSample || _spawnFrameEffect != null)
+        if (_usingContactSample || _spawnFrameEffect != null || _anchorPoseEffect != null)
         {
             _game.AssetContentManager.RuntimeContext.ResolveAssetInfo = _previousAssetResolver;
         }
@@ -398,6 +423,7 @@ public sealed class EffectAssetDemo : Demo
         _previousAssetResolver = null;
         _contactEffect = null;
         _spawnFrameEffect = null;
+        _anchorPoseEffect = null;
         _aimEntity = null;
         _contacts.Clear();
         _firstSamplePlayback.Clear();
@@ -438,6 +464,16 @@ public sealed class EffectAssetDemo : Demo
     private void Setup()
     {
         AssetContentManager assets = _game!.AssetContentManager;
+        if (_anchorPoseEffect != null)
+        {
+            if (!_character.AnimationClips.Any(clip => clip.Name == AnchorPoseClip))
+            {
+                throw new InvalidOperationException($"The anchor pose sample requires the {AnchorPoseClip} clip.");
+            }
+
+            return;
+        }
+
         if (_spawnFrameEffect != null)
         {
             var skeleton = _character.SkeletonDefinition;
@@ -774,7 +810,7 @@ public sealed class EffectAssetDemo : Demo
 
     private void PlayFromStart()
     {
-        if (_director == null || (_fadeEffect == null && _contactEffect == null && _spawnFrameEffect == null))
+        if (_director == null || (_fadeEffect == null && _contactEffect == null && _spawnFrameEffect == null && _anchorPoseEffect == null))
         {
             return;
         }
@@ -800,6 +836,29 @@ public sealed class EffectAssetDemo : Demo
         PoseCharacterPair();
         _sparkComparison = _firstPlayDone ? "comparing with the first play" : "first play";
         _sparksSame = true;
+
+        if (_anchorPoseEffect != null)
+        {
+            _anchorPoseClipDirector.Play(new CutsceneAsset
+            {
+                Name = "Anchor pose clip",
+                RootAction = new PlayClipCutsceneActionData { EntityName = _characterEntity.Name, Clip = AnchorPoseClip, Speed = 3f },
+            });
+            _anchorPoseClipDirector.Step();
+            if (_director.PlayEffect(_anchorPoseEffect, roles: new Dictionary<string, Entity> { ["actor"] = _characterEntity }) <= 0)
+            {
+                throw new InvalidOperationException($"Cannot play {_anchorPoseEffect.Name}: {_director.LastEffectFailure}");
+            }
+
+            if (_playCount == 1 && _pauseAtStep == 0)
+            {
+                _paused = true;
+                _accumulatedSeconds = 0d;
+            }
+
+            LogAnchorPoseStep();
+            return;
+        }
 
         if (_spawnFrameEffect != null)
         {
@@ -871,8 +930,13 @@ public sealed class EffectAssetDemo : Demo
 
         _playStep++;
         PoseCharacterPair();
+        _anchorPoseClipDirector?.Step();
         _director.Step();
-        if (_spawnFrameEffect != null)
+        if (_anchorPoseEffect != null)
+        {
+            LogAnchorPoseStep();
+        }
+        else if (_spawnFrameEffect != null)
         {
             LogSpawnFrameStep();
         }
@@ -897,7 +961,7 @@ public sealed class EffectAssetDemo : Demo
             _sparkComparison = _playCount == 1
                 ? "first play recorded"
                 : !_sparksSame ? "DIFFERENT from the first play"
-                : _usingContactSample || _spawnFrameEffect != null ? "same trace as the first play" : "same sparks as the first play";
+                : _usingContactSample || _spawnFrameEffect != null || _anchorPoseEffect != null ? "same trace as the first play" : "same sparks as the first play";
             Logs.WriteInfo($"[EffectAssetDemo] play {_playCount} ended at step {_playStep}: {_sparkComparison}.");
             _restartCountdown = RestartDelaySteps;
         }
@@ -905,6 +969,11 @@ public sealed class EffectAssetDemo : Demo
 
     private void PoseCharacterPair()
     {
+        if (_anchorPoseEffect != null)
+        {
+            return;
+        }
+
         if (_spawnFrameEffect != null)
         {
             _characterEntity.RootComponent.LocalOrientation = _playStep >= 10
@@ -929,12 +998,12 @@ public sealed class EffectAssetDemo : Demo
         _child.LocalPosition = ChildPosition + new Vector3(0f, 0.35f * (1f - MathF.Cos(phase)), 0f);
     }
 
-    private VisualEffectAsset LoadSample(string directory, string effectName)
+    private VisualEffectAsset LoadSample(string directory, string effectName, string standInName = "SoldierHierarchy")
     {
         var assets = _game.AssetContentManager;
         var entries = (JArray)JObject.Parse(File.ReadAllText(Path.Combine(directory, "AssetInfos.json")))["asset_infos"];
         var sample = new Dictionary<Guid, AssetInfo>();
-        Guid soldier = Guid.Empty;
+        Guid standIn = Guid.Empty;
         Guid effect = Guid.Empty;
         foreach (JObject entry in entries)
         {
@@ -943,23 +1012,42 @@ public sealed class EffectAssetDemo : Demo
             string relative = info.FileName.Replace('\\', Path.DirectorySeparatorChar);
             info.FileName = Path.Combine(directory, relative);
             sample.Add(info.Id, info);
-            if (info.Name == "SoldierHierarchy") soldier = info.Id;
+            if (info.Name == standInName) standIn = info.Id;
             if (info.Name == effectName) effect = info.Id;
         }
 
-        if (soldier == Guid.Empty || effect == Guid.Empty)
+        if (standIn == Guid.Empty || effect == Guid.Empty)
         {
-            throw new InvalidDataException($"Missing SoldierHierarchy or {effectName} in the catalog at '{directory}'.");
+            throw new InvalidDataException($"Missing {standInName} or {effectName} in the catalog at '{directory}'.");
         }
 
         _previousAssetResolver = assets.RuntimeContext.ResolveAssetInfo;
         assets.RuntimeContext.ResolveAssetInfo = id => sample.TryGetValue(id, out var item) ? item : _previousAssetResolver(id);
-        _characterEntity = assets.LoadCopy<Entity>(soldier);
-        _character = _characterEntity.Children.Single(item => item.Name == "Rig")
+        _characterEntity = assets.LoadCopy<Entity>(standIn);
+        _character = _characterEntity.RootComponent as SkinnedMeshComponent ?? _characterEntity.Children.Single(item => item.Name == "Rig")
             .Children.Single(item => item.Name == "Soldier").GetComponent<SkinnedMeshComponent>();
         var handle = assets.Acquire<VisualEffectAsset>(effect);
         _holds.Add(handle);
         return handle.Asset;
+    }
+
+    private void LogAnchorPoseStep()
+    {
+        _trace.Clear();
+        for (int index = 0; index < _anchorPoseEffect.Elements.Count; index++)
+        {
+            if (FindElementEntity(_anchorPoseEffect, index)?.RootComponent is not { } root)
+            {
+                continue;
+            }
+
+            var element = (VisualEffectMeshElement)_anchorPoseEffect.Elements[index];
+            string line = $"step {_playStep} | {element.Name}: joint {Point(root.LocalPosition - element.Anchor.Offset)}";
+            _trace.Add(line);
+            Logs.WriteInfo($"[AnchorStepPose] {line}");
+        }
+
+        CompareSampleStep(string.Join('\n', _trace));
     }
 
     private void LogSpawnFrameStep()

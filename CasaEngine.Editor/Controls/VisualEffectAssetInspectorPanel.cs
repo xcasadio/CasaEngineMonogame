@@ -67,6 +67,8 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
     /// <summary>Editor key of the choice of the cadence of the preview.</summary>
     internal const string CadenceEditorKey = "vfx-cadence";
 
+    private const string BonePoseSampleEditorKey = "vfx-bone-pose-sample";
+
     private const string StaticModelAssetType = "staticmodel";
     private const string ParticleAssetType = "particle";
     private const string EntityAssetType = "entity";
@@ -434,7 +436,24 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
         registry.Register<Guid>(ParticleEditorKey, window => CreateAssetEditor(window, ParticleAssetType));
         registry.Register<Guid>(EntityEditorKey, window => CreateAssetEditor(window, EntityAssetType));
         registry.Register<int>(CadenceEditorKey, window => new IntChoiceValueEditor(window, VisualEffectPreviewPlayback.CadenceChoices));
+        registry.Register<EffectBonePoseSample>(BonePoseSampleEditorKey, CreateBonePoseSampleEditor);
         return registry;
+    }
+
+    private static IInspectorValueEditor CreateBonePoseSampleEditor(MGWindow window)
+    {
+        var editor = new InspectorEnumEditor<EffectBonePoseSample>(window);
+        var combo = editor.ComboBox;
+        combo.DropdownItemTemplate = value =>
+        {
+            var button = combo.CreateDefaultDropdownButton();
+            button.SetContent(Label(value));
+            return button;
+        };
+        combo.SelectedItemTemplate = value => new MGTextBlock(window, Label(value));
+        return editor;
+
+        static string Label(EffectBonePoseSample value) => value == EffectBonePoseSample.StepStart ? "Step start" : "Current logical pose";
     }
 
     private static IInspectorValueEditor CreateAssetEditor(MGWindow window, string assetType)
@@ -1451,7 +1470,11 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
         {
             anchor.Property(
                 "target",
-                AnchorProperty(index, "Anchor target", a => a.Target ?? string.Empty, (a, value) => a.Target = value.Trim(), string.Empty),
+                AnchorProperty(index, "Anchor target", a => a.Target ?? string.Empty, (a, value) =>
+                {
+                    a.Target = value.Trim();
+                    ResetBonePoseSampleIfUnbound(a);
+                }, string.Empty, rebuild: true),
                 "Target",
                 "The name of an entity of the world, or a $role.");
             if (!data.Position.HasValue && data.Targets.Count == 0)
@@ -1465,9 +1488,24 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
 
             anchor.Property(
                 "bone",
-                AnchorProperty(index, "Anchor bone", a => a.Bone ?? string.Empty, (a, value) => a.Bone = NullIfEmpty(value), string.Empty),
+                AnchorProperty(index, "Anchor bone", a => a.Bone ?? string.Empty, (a, value) =>
+                {
+                    a.Bone = NullIfEmpty(value);
+                    ResetBonePoseSampleIfUnbound(a);
+                }, string.Empty, rebuild: true),
                 "Bone",
                 "A joint of the resolved entity. Empty: its root.");
+        }
+
+        if (HasBonePoseSource(data))
+        {
+            anchor.Property(
+                "bone_pose_sample",
+                AnchorProperty(index, "Bone pose sample", a => a.BonePoseSample, (a, value) => a.BonePoseSample = value,
+                        EffectBonePoseSample.CurrentLogicalPose)
+                    .WithEditorKey(BonePoseSampleEditorKey),
+                "Bone pose sample",
+                "Step start reads the last valid sample published by a driven clip. Otherwise, the logical pose is used.");
         }
 
         if (data.Targets.Count > 0)
@@ -1868,7 +1906,7 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
             .WithDefaultValue(defaultValue);
     }
 
-    private InspectorProperty<T> AnchorProperty<T>(int index, string label, Func<EffectAnchorData, T> read, Action<EffectAnchorData, T> write, T defaultValue)
+    private InspectorProperty<T> AnchorProperty<T>(int index, string label, Func<EffectAnchorData, T> read, Action<EffectAnchorData, T> write, T defaultValue, bool rebuild = false)
     {
         return new InspectorProperty<T>(
                 () => AnchorAt(index) is { } anchor ? read(anchor) : defaultValue,
@@ -1880,7 +1918,7 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
                         {
                             write(anchor, value);
                         }
-                    });
+                    }, rebuild);
                     return true;
                 })
             .WithDefaultValue(defaultValue);
@@ -1966,6 +2004,18 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
         return anchor.Target != null ? VisualEffectAnchorSource.Target : VisualEffectAnchorSource.Targets;
     }
 
+    private static bool HasBonePoseSource(EffectAnchorData anchor)
+        => GetAnchorSource(anchor) == VisualEffectAnchorSource.Target && anchor.Targets.Count == 0
+            && !string.IsNullOrWhiteSpace(anchor.Target) && !string.IsNullOrWhiteSpace(anchor.Bone);
+
+    private static void ResetBonePoseSampleIfUnbound(EffectAnchorData anchor)
+    {
+        if (!HasBonePoseSource(anchor))
+        {
+            anchor.BonePoseSample = EffectBonePoseSample.CurrentLogicalPose;
+        }
+    }
+
     private string? SetAnchorSource(int index, VisualEffectAnchorSource source)
     {
         VisualEffectElement? element = _asset != null && index >= 0 && index < _asset.Elements.Count ? _asset.Elements[index] : null;
@@ -1991,6 +2041,7 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
         anchor.Target = null;
         anchor.ChildPath = null;
         anchor.Bone = null;
+        anchor.BonePoseSample = EffectBonePoseSample.CurrentLogicalPose;
         anchor.Targets.Clear();
         switch (source)
         {

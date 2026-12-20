@@ -39,6 +39,13 @@ public sealed record VisualEffectPreviewAssessment(
             hasSeparateRoles = asset.Elements.Exists(HasSeparateSpawnRoles);
         }
 
+        bool hasStepStart = asset.Elements.Exists(static element => GetAnchor(element)?.BonePoseSample == EffectBonePoseSample.StepStart);
+        if (hasStepStart)
+        {
+            messages.Add("Preview uses the current logical pose for Step start anchors: the stand-in has no driven clip. "
+                + "Changing the preview cadence does not produce a clip sample.");
+        }
+
         int contextMessageCount = messages.Count;
         var validation = asset.Validate();
         if (!validation.IsValid)
@@ -78,7 +85,8 @@ public sealed record VisualEffectPreviewAssessment(
 
         if (wholeFailure == null && !Array.Exists(badResources, static bad => bad))
         {
-            return new(contextError == null && !hasSeparateRoles ? VisualEffectPreviewState.Ready : VisualEffectPreviewState.Degraded, asset, messages);
+            return new(contextError == null && !hasSeparateRoles && !hasStepStart
+                ? VisualEffectPreviewState.Ready : VisualEffectPreviewState.Degraded, asset, messages);
         }
 
         var document = new JObject();
@@ -110,7 +118,7 @@ public sealed record VisualEffectPreviewAssessment(
                     messages.Add($"{label}: {failure}");
                     usable = false;
                     if (copyElement is not VisualEffectParticlesElement { VelocityFrame: not null }
-                        && GetAnchor(copyElement) is { HasExtendedPlacement: false } anchor
+                        && GetAnchor(copyElement) is { HasExtendedPlacement: false, BonePoseSample: EffectBonePoseSample.CurrentLogicalPose } anchor
                         && (anchor.Target != null || anchor.Targets.Count > 0))
                     {
                         anchor.Target = null;

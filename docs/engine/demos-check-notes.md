@@ -219,6 +219,14 @@ Set `CASAENGINE_PARTICLE_SPAWN_FRAME_SAMPLE` to the absolute folder of `Projects
 - Let two plays finish to compare their traces (`same trace as the first play`). Press Space during playback: the logged active effect count must go from 1 to 0 before the new play. Unset the sample and pause variables to return to normal.
 - For the same asset and initial pose in the editor, see the [sample README](../../Projects/SkinnedAnimationSample/README.md#independent-particle-spawn-frames-adr-0346). The editor aliases both roles to one stand-in and does not run the hand/body/aim steps that this demo drives.
 
+### Catalogued bone pose sampling
+
+Set `CASAENGINE_VFX_ANCHOR_STEP_POSE_SAMPLE` to the absolute folder of `Projects/SkinnedAnimationSample` (or a copy), set `CASAENGINE_EFFECT_DEMO_PAUSE_STEP=0`, and launch **Visual effect asset demo** from `CasaEngine.Demos`. It opens `Effects/AnchorStepPose.vfx` and uses a 15 steps/s clip director that publishes the step-start pose before the effect reads. The walking clip plays at 3× speed to make the hand movement easier to see.
+
+- At step 0, gold markers take the hand pose at clip time zero; cyan markers take the logical pose from the middle of that step. Display offsets separate the markers and keep them clear of the rig; the HUD and log report the actual joint positions without those offsets.
+- Press **R** once. The upper pair (fixed) stays where it was born; the lower pair (followed) moves to the two poses of the next step. **S** pauses or resumes, and **Space** restarts. Clear the sample and pause variables to return to the original demo.
+- The [sample README](../../Projects/SkinnedAnimationSample/README.md#bone-pose-sampling-adr-0349) describes opening this same asset in the editor. The stand-in displays the logical pose for both colors because it does not drive a clip.
+
 ## Cutscene manual clock demo
 
 The attack of the gestures demo, built in code, played on one pair of skinned actors by a director on a game-driven clock

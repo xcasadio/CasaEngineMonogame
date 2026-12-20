@@ -15,6 +15,7 @@ using MGUI.Core.UI.Inspector;
 using MGUI.Shared.Input.Mouse;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Input;
+using Newtonsoft.Json.Linq;
 using Xunit;
 
 namespace CasaEngine.Tests.Editor.Inspector;
@@ -791,6 +792,75 @@ public sealed class VisualEffectAssetInspectorPanelTests : IDisposable
 
         bool Edit<T>(string field, T value) => InspectorAdoptionAssert.Property<T>(panel.Inspector!, $"{path}/{field}").TrySetValue(value);
         VisualEffectParticlesElement Particle() => Assert.IsType<VisualEffectParticlesElement>(panel.Asset!.Elements[1]);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void BonePoseSampleEditsResetAndRestoreTheBindingInOneHistoryEntry(bool particles)
+    {
+        var (panel, _) = Open();
+        using var document = panel;
+        int index = particles ? 1 : 0;
+        if (particles)
+        {
+            Assert.True(panel.AddElement(VisualEffectElementType.Particles));
+            panel.FlushPendingRefresh();
+        }
+
+        string path = $"elements/element{index}/anchor";
+        string file = Path.Combine(_projectDirectory, "impact.vfx");
+        Assert.True(Property<VisualEffectAnchorSource>("source").TrySetValue(VisualEffectAnchorSource.Target));
+        panel.FlushPendingRefresh();
+        Assert.False(HasSampleRow());
+        Assert.True(Property<string>("bone").TrySetValue("Hand"));
+        panel.FlushPendingRefresh();
+        Assert.True(HasSampleRow());
+        Assert.True(Property<EffectBonePoseSample>("bone_pose_sample").TrySetValue(EffectBonePoseSample.StepStart));
+
+        var history = EditorHistoryService.Current;
+        history.SetActiveContext(Context);
+        Assert.True(history.Undo());
+        panel.FlushPendingRefresh();
+        Assert.Equal(EffectBonePoseSample.CurrentLogicalPose, Property<EffectBonePoseSample>("bone_pose_sample").GetValue());
+        Assert.True(history.Redo());
+        panel.FlushPendingRefresh();
+        Assert.Equal(EffectBonePoseSample.StepStart, SavedSample());
+        Assert.Equal(4, JObject.Parse(File.ReadAllText(file)).Value<int>("version"));
+
+        Property<EffectBonePoseSample>("bone_pose_sample").ResetToDefault();
+        Assert.Equal(EffectBonePoseSample.CurrentLogicalPose, SavedSample());
+        Assert.Equal(1, JObject.Parse(File.ReadAllText(file)).Value<int>("version"));
+        Assert.DoesNotContain("\"bone_pose_sample\"", File.ReadAllText(file));
+        Assert.True(history.Undo());
+        panel.FlushPendingRefresh();
+        Assert.Equal(EffectBonePoseSample.StepStart, Property<EffectBonePoseSample>("bone_pose_sample").GetValue());
+
+        if (particles)
+        {
+            Assert.True(Property<VisualEffectAnchorSource>("source").TrySetValue(VisualEffectAnchorSource.Position));
+        }
+        else
+        {
+            Assert.True(Property<string>("bone").TrySetValue(string.Empty));
+        }
+
+        panel.FlushPendingRefresh();
+        Assert.False(HasSampleRow());
+        Assert.Equal(EffectBonePoseSample.CurrentLogicalPose, SavedSample());
+        Assert.True(history.Undo());
+        panel.FlushPendingRefresh();
+        Assert.Equal("Hand", Property<string>("bone").GetValue());
+        Assert.Equal(EffectBonePoseSample.StepStart, Property<EffectBonePoseSample>("bone_pose_sample").GetValue());
+
+        bool HasSampleRow() => InspectorAdoptionAssert.HasNode(panel.Inspector!, $"{path}/bone_pose_sample");
+        IInspectorProperty<T> Property<T>(string field) => InspectorAdoptionAssert.Property<T>(panel.Inspector!, $"{path}/{field}");
+        EffectBonePoseSample SavedSample() => SaveAndRead(panel).Elements[index] switch
+        {
+            VisualEffectMeshElement mesh => mesh.Anchor!.BonePoseSample,
+            VisualEffectParticlesElement element => element.Anchor!.BonePoseSample,
+            _ => throw new InvalidOperationException("Expected an anchored element."),
+        };
     }
 
     [Fact]
