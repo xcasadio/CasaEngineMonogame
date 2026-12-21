@@ -22,7 +22,9 @@ namespace CasaEngine.Framework.Animations;
 /// step; the logic values outside a render scope (ADR-0351).
 /// A gesture of no duration that places the root notes the placement on the pose (<see cref="NotePlacement"/>). At the capture
 /// of its step the pose judges whether its new pose compensates the jump of the root: if it does, the skeleton and the material
-/// values are cut with the root and drawn at the pose of the step over the whole interval (ADR-0352).
+/// values are cut with the root and drawn at the pose of the step over the whole interval (ADR-0352). A placement on a step
+/// in which the animation changed (a new state, target or graph of the controller since the capture of the step before) is
+/// cut whole without that measure, as a drawing without interpolation shows it (ADR-0355).
 /// </remarks>
 internal sealed class SkinnedMeshRenderPose : ISkinnedMeshPoseProvider, IRenderInterpolated
 {
@@ -62,8 +64,14 @@ internal sealed class SkinnedMeshRenderPose : ISkinnedMeshPoseProvider, IRenderI
     private PlacementNote _note;
     private PlacementNote _pendingNote;
 
+    // The animation of the controller at the last capture of a step (ADR-0355): the state it plays, or the target of its
+    // cross-fade, and its graph. Compared by reference, at each CaptureStep only.
+    private AnimationState _capturedAnimationState;
+    private IAnimationGraphNode _capturedAnimationGraph;
+
     // A placement of the root noted in a step, judged at the capture of the step's pose (ADR-0352). FromAlpha, KeepPrevious
-    // and Commit are those of the commit of the step, kept with the note while its capture waits in deferred mode.
+    // and Commit are those of the commit of the step, kept with the note while its capture waits in deferred mode, and so is
+    // AnimationChanged, read at that commit (ADR-0355).
     private struct PlacementNote
     {
         public bool IsSet;
@@ -74,6 +82,7 @@ internal sealed class SkinnedMeshRenderPose : ISkinnedMeshPoseProvider, IRenderI
         public bool KeepPrevious;
         public float FromAlpha;
         public int Commit;
+        public bool AnimationChanged;
     }
 
     public SkinnedMeshRenderPose(SkinnedMeshAnimationRuntime runtime, IRenderScope scope, SkinnedMeshComponent materialSource = null)
@@ -96,6 +105,7 @@ internal sealed class SkinnedMeshRenderPose : ISkinnedMeshPoseProvider, IRenderI
         Array.Copy(_current, _previous, _current.Length);
         _currentValues = ReadValues();
         _previousValues = _currentValues;
+        HasAnimationChanged();
 
         if (!_captureSynchronously)
         {
@@ -234,6 +244,9 @@ internal sealed class SkinnedMeshRenderPose : ISkinnedMeshPoseProvider, IRenderI
     {
         // The number of the commit of this step: the clock counts it before it captures its targets.
         int commit = Scope is RenderInterpolationClock clock ? clock.CommitCount : 0;
+
+        // Read at the commit, before any flush: a change of animation belongs to the step committed now (ADR-0355).
+        bool animationChanged = HasAnimationChanged();
         if (_captureSynchronously)
         {
             AdvancePrevious(keepPrevious, fromAlpha);
@@ -244,6 +257,7 @@ internal sealed class SkinnedMeshRenderPose : ISkinnedMeshPoseProvider, IRenderI
             {
                 PlacementNote note = _note;
                 _note = default;
+                note.AnimationChanged = animationChanged;
                 JudgePlacement(note, keepPrevious, fromAlpha, commit);
             }
 
@@ -268,6 +282,7 @@ internal sealed class SkinnedMeshRenderPose : ISkinnedMeshPoseProvider, IRenderI
             _pendingNote.KeepPrevious = keepPrevious;
             _pendingNote.FromAlpha = fromAlpha;
             _pendingNote.Commit = commit;
+            _pendingNote.AnimationChanged = animationChanged;
             _note = default;
             OnPlacementPending();
         }
@@ -347,6 +362,8 @@ internal sealed class SkinnedMeshRenderPose : ISkinnedMeshPoseProvider, IRenderI
     // Once the pose of the step is read: is the body drawn closer to what was drawn at the instant of the commit when the
     // skeleton is cut with the root? Measured in the space of the root's parent, scale included, by the mean distance of the
     // joints (ADR-0352). Cut, the skeleton and the material values are drawn at the pose of the step over the whole interval.
+    // When the animation changed in the step, the body is cut as soon as the root alone moves it (ADR-0355): the jump with
+    // the cut is not measured.
     private void JudgePlacement(in PlacementNote note, bool keepPrevious, float fromAlpha, int commit)
     {
         // What was drawn at the instant of the commit: the root blended at fromAlpha, as its render state does.
@@ -364,16 +381,24 @@ internal sealed class SkinnedMeshRenderPose : ISkinnedMeshPoseProvider, IRenderI
             rootJump += Vector3.Distance(Vector3.Transform(translation, placed), drawn);
         }
 
-        float cutJump = 0f;
-        PoseModel(_current);
-        for (int joint = 0; joint < _placementJoints.Length; joint++)
-        {
-            cutJump += Vector3.Distance(Vector3.Transform(_drawnModel.GetTransform(joint).Translation, placed), _placementJoints[joint]);
-        }
-
         _drawnVersion = -1;
         int count = _placementJoints.Length;
-        if (count == 0 || !IsCompensated(rootJump / count, cutJump / count))
+        if (count == 0)
+        {
+            return;
+        }
+
+        float cutJump = 0f;
+        if (!note.AnimationChanged)
+        {
+            PoseModel(_current);
+            for (int joint = 0; joint < _placementJoints.Length; joint++)
+            {
+                cutJump += Vector3.Distance(Vector3.Transform(_drawnModel.GetTransform(joint).Translation, placed), _placementJoints[joint]);
+            }
+        }
+
+        if (!ShouldCut(rootJump / count, cutJump / count, note.AnimationChanged))
         {
             return;
         }
@@ -389,6 +414,27 @@ internal sealed class SkinnedMeshRenderPose : ISkinnedMeshPoseProvider, IRenderI
     /// </summary>
     internal static bool IsCompensated(float rootJump, float cutJump)
         => rootJump > PlacementMinimumJump && cutJump <= PlacementCutRatio * rootJump;
+
+    /// <summary>
+    /// The rule of ADR-0355 over that of ADR-0352: a placement whose root alone jumps by more than the minimum is cut whole
+    /// when the animation changed in its step (<paramref name="cutJump"/> is not read then), or when it is compensated.
+    /// </summary>
+    internal static bool ShouldCut(float rootJump, float cutJump, bool animationChanged)
+        => animationChanged ? rootJump > PlacementMinimumJump : IsCompensated(rootJump, cutJump);
+
+    // Whether the animation of the controller changed since the last call, which keeps it (ADR-0355): a new state or a new
+    // target of a cross-fade (Play, CrossFade, the same clip played again), a new graph, or a stop. The end of a cross-fade
+    // keeps the same object, and a seek, a pause, a speed or a layer keep the state. Two reads of properties, no allocation.
+    private bool HasAnimationChanged()
+    {
+        AnimationController controller = _runtime.AnimationController;
+        AnimationState state = controller.TargetState ?? controller.CurrentState;
+        IAnimationGraphNode graph = controller.GraphRoot;
+        bool changed = !ReferenceEquals(state, _capturedAnimationState) || !ReferenceEquals(graph, _capturedAnimationGraph);
+        _capturedAnimationState = state;
+        _capturedAnimationGraph = graph;
+        return changed;
+    }
 
     // The drawn visibility of the root is cut with the body (ADR-0352), by the number of the commit of the step: the
     // pose reaches the root through its component, and the clock through its scope.

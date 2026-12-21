@@ -873,6 +873,23 @@ public sealed class SkinnedMeshRenderPoseTests
         Assert.False(SkinnedMeshRenderPose.IsCompensated(0f, 0f));
     }
 
+    [Fact]
+    public void TheRuleWithAChangeOfAnimation_CutsAsSoonAsTheRootAloneMovesTheBody()
+    {
+        // ADR-0355: the jump with the cut is not read when the animation changed; the minimum jump still holds.
+        float minimum = SkinnedMeshRenderPose.PlacementMinimumJump;
+        Assert.True(SkinnedMeshRenderPose.ShouldCut(1f, 0.55f, animationChanged: true));
+        Assert.True(SkinnedMeshRenderPose.ShouldCut(1f, float.MaxValue, animationChanged: true));
+        Assert.True(SkinnedMeshRenderPose.ShouldCut(MathF.BitIncrement(minimum), 0f, animationChanged: true));
+        Assert.False(SkinnedMeshRenderPose.ShouldCut(minimum, 0f, animationChanged: true));
+        Assert.False(SkinnedMeshRenderPose.ShouldCut(0f, 0f, animationChanged: true));
+
+        // Without a change, the rule of ADR-0352.
+        Assert.False(SkinnedMeshRenderPose.ShouldCut(1f, 0.55f, animationChanged: false));
+        Assert.True(SkinnedMeshRenderPose.ShouldCut(1f, 0.5f, animationChanged: false));
+        Assert.False(SkinnedMeshRenderPose.ShouldCut(minimum, 0f, animationChanged: false));
+    }
+
     [Theory]
     [InlineData(4f, true)]
     [InlineData(5.4f, false)]

@@ -125,66 +125,221 @@ public sealed class ManualClockPlacementClipCutTests
         AssertRootCutInterval(before, interval, new Vector3(3f, 0f, 0f), expectGlide: true);
     }
 
-    // ---- Changed by ADR-0355 (D3): drawn as today, the new root over the skeleton blended from the clip before. T1.1
-    // replaces these expectations with those of the whole cut. ----
+    // ---- Changed by ADR-0355 (D3): before it, the new root was drawn over the skeleton blended from the clip before (T0.1);
+    // the whole body is now cut, as a drawing without interpolation shows it. ----
 
     [Theory]
     [InlineData(ClockMode.Deferred, false)]
     [InlineData(ClockMode.Deferred, true)]
     [InlineData(ClockMode.Synchronous, false)]
     [InlineData(ClockMode.Synchronous, true)]
-    public void AMoveWithAClipThatCompensatesLessThanHalf_IsDrawnWithItsRootCut(ClockMode mode, bool clipFirst)
+    public void AMoveWithAClipThatCompensatesLessThanHalf_IsCutWhole(ClockMode mode, bool clipFirst)
     {
-        // The root jumps by 3 and the clip moves the root joint back by 1.35: cut, the body would jump by 1.65 (0.55 of 3).
+        // The root jumps by 3 and the clip moves the root joint back by 1.35 (0.55 of the jump left when cut): the body is
+        // drawn at 1.65 from the start of the interval, where the root alone drew it at 3 then glided to 1.65.
         Run run = PlaySequence(mode, "MoveBy", baseClip: "Idle", clipAtPlacement: "HalfBack", clipFirst: clipFirst);
 
-        AssertRootCut(run, run.PlacementStep, expectGlide: true);
-        AssertNear(new Vector3(3f, 0f, 0f), run.Interval(run.PlacementStep)[0].Joint);
+        AssertWholeCut(run, run.PlacementStep);
+        AssertNear(new Vector3(1.65f, 0f, 0f), run.Interval(run.PlacementStep)[0].Joint);
         AssertNear(new Vector3(1.65f, 0f, 0f), run.Interval(run.PlacementStep)[4].Joint);
     }
 
     [Theory]
     [MemberData(nameof(ModesAndGestures))]
-    public void APlacementWithAnotherClip_IsDrawnWithItsRootCut(ClockMode mode, string gesture)
+    public void APlacementWithAnotherClip_IsCutWhole(ClockMode mode, string gesture)
     {
         Run run = PlaySequence(mode, gesture, baseClip: "Idle", clipAtPlacement: "Walk");
 
-        AssertRootCut(run, run.PlacementStep, expectGlide: true);
+        AssertWholeCut(run, run.PlacementStep);
     }
 
     [Theory]
     [MemberData(nameof(DrawnModes))]
-    public void AMoveWithTheSameClipPlayedAgain_IsDrawnWithItsRootCut(ClockMode mode)
+    public void AMoveWithTheSameClipPlayedAgain_IsCutWhole(ClockMode mode)
     {
+        // A new state of the same clip (O2 of the plan): it starts again from its first key.
         Run run = PlaySequence(mode, "MoveBy", baseClip: "Walk", clipAtPlacement: "Walk");
 
-        AssertRootCut(run, run.PlacementStep, expectGlide: true);
+        AssertWholeCut(run, run.PlacementStep);
     }
 
     [Theory]
     [MemberData(nameof(DrawnModes))]
-    public void AMoveWithACrossFadeOfTheHost_IsDrawnWithItsRootCut(ClockMode mode)
+    public void AMoveWithACrossFadeOfTheHost_IsCutWhole(ClockMode mode)
     {
         // A PlayClip with a fade is refused on a game-driven clock (CutsceneDirector.GetWorldTimeReason): the cross-fade is
-        // started by the host, from an event on the step of the placement. Its logic pose is still Idle's.
+        // started by the host, from an event on the step of the placement. A new target: cut, at the logic pose of the step
+        // (D5 of the plan).
         Run run = PlaySequence(mode, "MoveBy", baseClip: "Idle", clipAtPlacement: null, playbackChange: "crossfade");
 
-        AssertRootCut(run, run.PlacementStep, expectGlide: false);
+        AssertWholeCut(run, run.PlacementStep);
     }
 
     [Fact]
-    public void ADeferredCatchUpWithAPlacementAndAClipInTheSecondStep_IsDrawnWithItsRootCut()
+    public void ADeferredCatchUpWithAPlacementAndAClipInTheSecondStep_IsCutWhole()
     {
         // Two commits without a drawing between them, the placement and Walk in the second: the first step is flushed by the
-        // second commit, at the pose of the moment (Walk at half a step, 1.4); the second captures key 0 of Walk (1).
+        // second commit, at the pose of the moment (Walk at half a step, 1.4), and the change of clip belongs to the second,
+        // read at its commit (D2 of the plan). Before ADR-0355, the skeleton glided from 1.4 to key 0 of Walk (1).
         int placed = PlaySequence(ClockMode.Deferred, "MoveBy", baseClip: "Idle", clipAtPlacement: "Walk").PlacementStep;
         Run run = PlaySequence(ClockMode.Deferred, "MoveBy", baseClip: "Idle", clipAtPlacement: "Walk", skipDrawStep: placed - 1);
 
         Assert.Equal(placed, run.PlacementStep);
         Sample[] interval = run.Interval(placed);
-        AssertNear(new Vector3(1.4f, 0f, 0f), interval[0].ModelJoint);
-        AssertNear(new Vector3(1f, 0f, 0f), interval[4].ModelJoint);
-        AssertRootCutInterval(null, interval, run.LogicRoots[placed].Position, expectGlide: true, changesByStep: false);
+        AssertNear(new Vector3(1f, 0f, 0f), interval[0].ModelJoint);
+        AssertWholeCutInterval(interval, run.LogicRoots[placed].Position);
+    }
+
+    [Theory]
+    [InlineData(ClockMode.Deferred, false)]
+    [InlineData(ClockMode.Deferred, true)]
+    [InlineData(ClockMode.Synchronous, false)]
+    [InlineData(ClockMode.Synchronous, true)]
+    public void AGraphOrAStopOnTheStepOfAPlacement_IsCutWhole(ClockMode mode, bool stop)
+    {
+        (Entity actor, SkinnedMeshComponent mesh, RenderInterpolationClock clock) = CreateActorOnClock(mode);
+        AnimationClip walk = FindClip(mesh, "Walk");
+
+        Sample[] interval = CommitAndDraw(clock, actor, mesh, () =>
+        {
+            PlaceAndChange(actor, mesh);
+            if (stop)
+            {
+                mesh.StopAnimation();
+            }
+            else
+            {
+                mesh.PlayAnimationGraph(new AnimationClipNode(walk));
+            }
+        });
+
+        AssertWholeCutInterval(interval, new Vector3(3f, 0f, 0f));
+    }
+
+    [Theory]
+    [MemberData(nameof(DrawnModes))]
+    public void TwoMeshesOfAnEntity_OnlyTheOneWhoseAnimationChangedIsCut_AndTheVisibilityWithIt(ClockMode mode)
+    {
+        var root = new TestSceneComponent();
+        var changed = new SkinnedMeshComponent { SkinnedMesh = CreateSkinnedMesh() };
+        var kept = new SkinnedMeshComponent { SkinnedMesh = CreateSkinnedMesh() };
+        root.AddChildComponent(changed);
+        root.AddChildComponent(kept);
+        var actor = new Entity { Name = "Actor", RootComponent = root };
+        new World().Entities.Add(actor);
+        changed.PlayAnimation("Idle", true);
+        kept.PlayAnimation("Walk", true);
+        RenderInterpolationClock clock = mode == ClockMode.Synchronous
+            ? new RenderInterpolationClock(StepSeconds, captureSkinnedPosesSynchronously: true)
+            : new RenderInterpolationClock(StepSeconds);
+        root.AttachRenderInterpolation(clock);
+        changed.Update(0f);
+        kept.Update(0f);
+        clock.Commit();
+        Draw(clock, actor, changed);
+        Draw(clock, actor, kept);
+        clock.Advance(StepSeconds);
+
+        // Neither compensates the move: the changed mesh is cut by its new clip, the other keeps its root cut alone.
+        root.Position = new Vector3(3f, 0f, 0f);
+        root.NotePlacement();
+        root.ResetTransformInterpolation();
+        actor.IsVisible = false;
+        changed.Opacity = 0.5f;
+        kept.Opacity = 0.5f;
+        changed.PlayAnimation("Walk", true);
+        kept.Update((float)StepSeconds);
+        clock.Commit();
+
+        Vector3 keptFrom = Vector3.Zero;
+        for (int quarter = 0; quarter <= 4; quarter++)
+        {
+            Sample keptSample = Draw(clock, actor, kept);
+            Sample changedSample = Draw(clock, actor, changed);
+            Assert.False(keptSample.Visible);
+            Assert.Equal(0.5f, changedSample.Opacity);
+            Assert.Equal(quarter == 4 ? 0.5f : 1f, keptSample.Opacity);
+            AssertNear(new Vector3(1f, 0f, 0f), changedSample.ModelJoint);
+            if (quarter == 0)
+            {
+                keptFrom = keptSample.ModelJoint;
+            }
+            else if (quarter == 4)
+            {
+                Assert.True(Vector3.Distance(keptFrom, keptSample.ModelJoint) > 0.1f, "The kept mesh is cut.");
+            }
+
+            clock.Advance(StepSeconds / 4d);
+        }
+    }
+
+    [Fact]
+    public void AClipPlayedAfterTheCommitAndBeforeTheDrawing_IsSeenAtTheNextStep()
+    {
+        // R1 of the plan, deferred capture: the clip is played after the commit of the placement, before the first drawing.
+        // The flush of the step reads its pose, but the change is read at the next commit: the placement is judged by
+        // ADR-0352 (HalfBack leaves 0.55 of the jump: root alone, the skeleton glides from 0 to -1.35), and the next
+        // placement, with no new clip, is cut whole.
+        (Entity actor, SkinnedMeshComponent mesh, RenderInterpolationClock clock) = CreateActorOnClock(ClockMode.Deferred);
+        Sample before = Draw(clock, actor, mesh);
+        mesh.Position += new Vector3(3f, 0f, 0f);
+        mesh.NotePlacement();
+        mesh.ResetTransformInterpolation();
+        clock.Commit();
+        mesh.PlayAnimation("HalfBack", true);
+        mesh.Update(0f);
+
+        var first = new Sample[5];
+        for (int quarter = 0; quarter <= 4; quarter++)
+        {
+            first[quarter] = Draw(clock, actor, mesh);
+            if (quarter < 4)
+            {
+                clock.Advance(StepSeconds / 4d);
+            }
+        }
+
+        AssertNear(new Vector3(-1.35f, 0f, 0f), first[4].ModelJoint);
+        for (int quarter = 0; quarter <= 4; quarter++)
+        {
+            AssertNear(Vector3.Lerp(before.ModelJoint, first[4].ModelJoint, quarter * 0.25f), first[quarter].ModelJoint);
+        }
+
+        Sample[] second = CommitAndDraw(clock, actor, mesh, () => PlaceAndChange(actor, mesh));
+        AssertWholeCutInterval(second, new Vector3(6f, 0f, 0f));
+    }
+
+    [Theory]
+    [MemberData(nameof(DrawnModes))]
+    public void PlacementsThatChangeTheAnimation_AllocateNothing(ClockMode mode)
+    {
+        // R3 of the plan: Play allocates a state, so the animation changes by graphs built before the window.
+        (Entity actor, SkinnedMeshComponent mesh, RenderInterpolationClock clock) = CreateActorOnClock(mode);
+        var idle = new AnimationClipNode(FindClip(mesh, "Idle"));
+        var walk = new AnimationClipNode(FindClip(mesh, "Walk"));
+
+        PlaceManySteps();
+        long before = AllocationWindow.Start();
+        PlaceManySteps();
+        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
+
+        void PlaceManySteps()
+        {
+            for (int step = 0; step < 100; step++)
+            {
+                mesh.Position = new Vector3((step % 2) * 3f, 0f, 0f);
+                mesh.NotePlacement();
+                mesh.ResetTransformInterpolation();
+                mesh.PlayAnimationGraph(step % 2 == 0 ? walk : idle);
+                actor.IsVisible = step % 3 != 0;
+                clock.Advance(StepSeconds);
+                clock.Commit();
+                clock.OpenRenderScope();
+                mesh.TryGetDrawnVisibility(out _);
+                mesh.TryGetDrawnJoint(0, out _);
+                clock.CloseRenderScope();
+            }
+        }
     }
 
     // The root at its logic state of the step over the whole interval; the skeleton blended from the pose before (the end of
@@ -436,6 +591,20 @@ public sealed class ManualClockPlacementClipCutTests
         mesh.ResetTransformInterpolation();
         actor.IsVisible = false;
         mesh.Opacity = 0.5f;
+    }
+
+    private static AnimationClip FindClip(SkinnedMeshComponent mesh, string name)
+    {
+        IReadOnlyList<AnimationClip> clips = mesh.AnimationClips;
+        for (int index = 0; index < clips.Count; index++)
+        {
+            if (clips[index].Name == name)
+            {
+                return clips[index];
+            }
+        }
+
+        throw new InvalidOperationException($"No clip '{name}'.");
     }
 
     internal static void AssertNear(Vector3 expected, Vector3 actual)

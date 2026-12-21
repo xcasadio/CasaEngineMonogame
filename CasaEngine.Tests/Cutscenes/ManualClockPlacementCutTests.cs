@@ -34,6 +34,23 @@ public sealed class ManualClockPlacementCutTests
 
     public static TheoryData<ClockMode> DrawnModes => new() { ClockMode.Deferred, ClockMode.Synchronous };
 
+    public static TheoryData<ClockMode, string> UncompensatedGestures
+    {
+        get
+        {
+            var data = new TheoryData<ClockMode, string>();
+            foreach (ClockMode mode in new[] { ClockMode.Deferred, ClockMode.Synchronous })
+            {
+                foreach (string placement in new[] { "MoveBy", "FaceEntity", "TurnBy", "RestoreTransform", "MoveRelative" })
+                {
+                    data.Add(mode, placement);
+                }
+            }
+
+            return data;
+        }
+    }
+
     public static TheoryData<ClockMode, string> UncompensatedPlacements
     {
         get
@@ -58,16 +75,17 @@ public sealed class ManualClockPlacementCutTests
         Run run = Play(mode, "MoveBy");
         int placed = run.PlacementStep;
 
-        // Before: the root at 0 and Idle. The step of the placement: the new root at once, the joint from Idle (0) to the
-        // first key of Walk (1). The step after: the joint from key 1 to key 2 (1.8).
+        // Before: the root at 0 and Idle. The step of the placement plays Walk: since ADR-0355 the whole body is cut, the
+        // new root with the first key of Walk (1) over the whole interval (before it, the joint went from Idle, 0, to 1).
+        // The step after: the joint from key 1 to key 2 (1.8).
         for (int quarter = 0; quarter <= 4; quarter++)
         {
             float alpha = quarter * 0.25f;
             AssertNear(0f, run.Interval(placed - 1)[quarter].Root.X);
             AssertNear(0f, run.Interval(placed - 1)[quarter].Joint.X);
             AssertNear(3f, run.Interval(placed)[quarter].Root.X);
-            AssertNear(3f + alpha, run.Interval(placed)[quarter].Joint.X);
-            AssertNear(3f + alpha, run.Interval(placed)[quarter].Tip.X);
+            AssertNear(4f, run.Interval(placed)[quarter].Joint.X);
+            AssertNear(4f, run.Interval(placed)[quarter].Tip.X);
             AssertNear(1f, run.Interval(placed)[quarter].Tip.Z);
             AssertNear(3f, run.Interval(placed + 1)[quarter].Root.X);
             AssertNear(3f + MathHelper.Lerp(1f, 1.8f, alpha), run.Interval(placed + 1)[quarter].Joint.X);
@@ -79,6 +97,31 @@ public sealed class ManualClockPlacementCutTests
     public void AnUncompensatedPlacement_IsDrawnWithItsRootCutAndItsSkeletonBlended(ClockMode mode, string placement)
     {
         Run run = Play(mode, placement);
+        if (placement != "SameClip")
+        {
+            // Each placement but SameClip plays a clip on its step: since ADR-0355 the whole body is cut, at the pose of the
+            // step under the new root. The cases without a change of animation are those of
+            // AnUncompensatedPlacementWithoutAChangeOfAnimation_IsDrawnWithItsRootCutAndItsSkeletonBlended.
+            AssertWholeCut(run, run.PlacementStep);
+            AssertStepAfterIsBlended(run, run.PlacementStep);
+            return;
+        }
+
+        AssertRootCutAndSkeletonBlended(run, placement);
+    }
+
+    // ADR-0352 without a change of animation on the step: the clip that played before goes on.
+    [Theory]
+    [MemberData(nameof(UncompensatedGestures))]
+    public void AnUncompensatedPlacementWithoutAChangeOfAnimation_IsDrawnWithItsRootCutAndItsSkeletonBlended(ClockMode mode, string placement)
+    {
+        Run run = Play(mode, placement, clipGoesOn: true);
+
+        AssertRootCutAndSkeletonBlended(run, placement);
+    }
+
+    private static void AssertRootCutAndSkeletonBlended(Run run, string placement)
+    {
         int placed = run.PlacementStep;
         Assert.True(placed > 1, $"{placement}: placed at step {placed}.");
 
@@ -97,13 +140,36 @@ public sealed class ManualClockPlacementCutTests
             AssertNear(Vector3.Transform(Vector3.Lerp(before[4].ModelTip, interval[4].ModelTip, alpha), root), sample.Tip);
         }
 
-        // The step after is drawn between its two steps, as any step.
+        AssertStepAfterIsBlended(run, placed);
+    }
+
+    // The step after is drawn between its two steps, as any step.
+    private static void AssertStepAfterIsBlended(Run run, int placed)
+    {
+        Sample[] interval = run.Interval(placed);
         Sample[] after = run.Interval(placed + 1);
         for (int quarter = 0; quarter <= 4; quarter++)
         {
             float alpha = quarter * 0.25f;
             AssertNear(Vector3.Lerp(run.LogicRoots[placed].Position, run.LogicRoots[placed + 1].Position, alpha), after[quarter].Root);
             AssertNear(Vector3.Lerp(interval[4].ModelJoint, after[4].ModelJoint, alpha), after[quarter].ModelJoint);
+        }
+    }
+
+    // ADR-0355: the whole body at the pose of the step under the new root, over the whole interval.
+    private static void AssertWholeCut(Run run, int placed)
+    {
+        Assert.True(placed > 1, $"Placed at step {placed}.");
+        Sample[] interval = run.Interval(placed);
+        Matrix root = run.LogicRoots[placed].Matrix;
+        for (int quarter = 0; quarter <= 4; quarter++)
+        {
+            Sample sample = interval[quarter];
+            AssertNear(run.LogicRoots[placed].Position, sample.Root);
+            AssertSameRotation(run.LogicRoots[placed].Orientation, sample.Orientation);
+            AssertNear(interval[4].ModelJoint, sample.ModelJoint);
+            AssertNear(interval[4].ModelTip, sample.ModelTip);
+            AssertNear(Vector3.Transform(interval[4].ModelJoint, root), sample.Joint);
         }
     }
 
@@ -157,7 +223,30 @@ public sealed class ManualClockPlacementCutTests
     [InlineData(ClockMode.Synchronous, false)]
     public void VisibilityAndValuesChangedAtAnUncompensatedPlacement_AreDrawnByStep(ClockMode mode, bool beforeTheGesture)
     {
+        // MoveBy plays Walk on its step: since ADR-0355 the whole body is cut, its visibility and values with it, from the
+        // start of the interval. The case without a change of animation is the test below.
         Run run = Play(mode, "MoveBy", change: beforeTheGesture ? ChangeAt.BeforeTheGesture : ChangeAt.AfterTheGesture);
+        int placed = run.PlacementStep;
+        for (int quarter = 0; quarter <= 4; quarter++)
+        {
+            Sample sample = run.Interval(placed)[quarter];
+            Assert.True(sample.HasVisibility);
+            Assert.False(sample.Visible);
+            Assert.True(sample.HasValues);
+            Assert.Equal(0.5f, sample.Opacity);
+            Assert.Equal(0.25f, sample.TintAmount);
+            AssertNear(3f, sample.Root.X);
+        }
+    }
+
+    [Theory]
+    [InlineData(ClockMode.Deferred, true)]
+    [InlineData(ClockMode.Deferred, false)]
+    [InlineData(ClockMode.Synchronous, true)]
+    [InlineData(ClockMode.Synchronous, false)]
+    public void VisibilityAndValuesChangedAtAnUncompensatedPlacementWithoutAChangeOfAnimation_AreDrawnByStep(ClockMode mode, bool beforeTheGesture)
+    {
+        Run run = Play(mode, "MoveBy", change: beforeTheGesture ? ChangeAt.BeforeTheGesture : ChangeAt.AfterTheGesture, clipGoesOn: true);
         int placed = run.PlacementStep;
 
         for (int quarter = 0; quarter <= 4; quarter++)
@@ -293,7 +382,10 @@ public sealed class ManualClockPlacementCutTests
             {
                 float alpha = quarter * 0.25f;
                 AssertNear(0f, Draw(clock, first, firstMesh).Joint.X);
-                AssertNear(3f + alpha, Draw(clock, second, secondMesh).Joint.X);
+
+                // Walk is a change of animation: since ADR-0355 the body is cut whole, at key 0 of Walk (1) under the new
+                // root; before it, the joint went from Idle (0) to 1. The case without a change is the test below.
+                AssertNear(4f, Draw(clock, second, secondMesh).Joint.X);
                 clock.Advance(StepSeconds / 4d);
             }
 
@@ -303,6 +395,80 @@ public sealed class ManualClockPlacementCutTests
                 Draw(clock, first, firstMesh);
                 Draw(clock, second, secondMesh);
                 clock.Advance(StepSeconds);
+            }
+        }
+
+        Assert.True(placed);
+    }
+
+    [Theory]
+    [MemberData(nameof(DrawnModes))]
+    public void TwoEntitiesPlacedOnTheSameStepWithoutAChangeOfAnimationForOne_AreEachJudgedByTheirOwnPose(ClockMode mode)
+    {
+        var world = new World();
+        Entity first = AddActor(world, "First");
+        Entity second = AddActor(world, "Second");
+        CutsceneDirector director = world.RuntimeSystems.CreateCutsceneDirector(Rate);
+        RenderInterpolationClock clock = mode == ClockMode.Deferred
+            ? new RenderInterpolationClock(StepSeconds)
+            : world.RuntimeSystems.CreateRenderInterpolationClock(StepSeconds, captureSkinnedPosesSynchronously: true);
+        director.RenderInterpolationClock = clock;
+        var asset = new CutsceneAsset
+        {
+            Name = "Two",
+            RootAction = new SequenceCutsceneActionData
+            {
+                Actions =
+                {
+                    new PlayClipCutsceneActionData { EntityName = "$first", Clip = "Idle", Loop = true, Wait = PlayClipWait.None },
+                    new PlayClipCutsceneActionData { EntityName = "$second", Clip = "Walk", Wait = PlayClipWait.None },
+                    new WaitFramesCutsceneActionData { Frames = 2 },
+                    new MoveByCutsceneActionData { EntityName = "$first", Offset = new Vector3(3f, 0f, 0f) },
+                    new MoveByCutsceneActionData { EntityName = "$second", Offset = new Vector3(3f, 0f, 0f) },
+                    new PlayClipCutsceneActionData { EntityName = "$first", Clip = "Back", Loop = true, Wait = PlayClipWait.None },
+                    new WaitFramesCutsceneActionData { Frames = 2 },
+                },
+            },
+        };
+        asset.Roles.Add("first");
+        asset.Roles.Add("second");
+        director.Play(asset, new Dictionary<string, Entity> { ["first"] = first, ["second"] = second });
+
+        var firstMesh = (SkinnedMeshComponent)first.RootComponent;
+        var secondMesh = (SkinnedMeshComponent)second.RootComponent;
+        bool placed = false;
+        Vector3 secondBefore = Vector3.Zero;
+        for (int step = 0; step < 8 && !placed; step++)
+        {
+            director.Step();
+            clock.Commit();
+            placed = first.RootComponent!.Position.X > 2f;
+            if (!placed)
+            {
+                // Drawn at the start and the end of the interval: the end is what the placement starts from.
+                Draw(clock, first, firstMesh);
+                Draw(clock, second, secondMesh);
+                clock.Advance(StepSeconds);
+                Draw(clock, first, firstMesh);
+                secondBefore = Draw(clock, second, secondMesh).ModelJoint;
+                continue;
+            }
+
+            // The first is compensated by Back and cut; the second goes on with Walk, its root cut alone: its skeleton goes
+            // from the key drawn before to the key of the step, under the new root.
+            var secondSamples = new Sample[5];
+            for (int quarter = 0; quarter <= 4; quarter++)
+            {
+                AssertNear(0f, Draw(clock, first, firstMesh).Joint.X);
+                secondSamples[quarter] = Draw(clock, second, secondMesh);
+                clock.Advance(StepSeconds / 4d);
+            }
+
+            Assert.True(Vector3.Distance(secondBefore, secondSamples[4].ModelJoint) > 0.1f);
+            for (int quarter = 0; quarter <= 4; quarter++)
+            {
+                AssertNear(3f, secondSamples[quarter].Root.X);
+                AssertNear(Vector3.Lerp(secondBefore, secondSamples[4].ModelJoint, quarter * 0.25f), secondSamples[quarter].ModelJoint);
             }
         }
 
@@ -450,7 +616,10 @@ public sealed class ManualClockPlacementCutTests
             Sample kept1 = Draw(clock, actor, kept);
             Sample cut1 = Draw(clock, actor, cut);
             Assert.False(kept1.Visible);
-            Assert.Equal(quarter == 4 ? 0.5f : 1f, kept1.Opacity);
+
+            // Walk is a change of animation: since ADR-0355 this mesh is cut whole too, its values with it (before it, they
+            // were drawn by step). A mesh without a change on the step is in ManualClockPlacementClipCutTests.
+            Assert.Equal(0.5f, kept1.Opacity);
             Assert.Equal(0.5f, cut1.Opacity);
             clock.Advance(StepSeconds / 4d);
         }
@@ -546,7 +715,7 @@ public sealed class ManualClockPlacementCutTests
 
     // Plays the placement, a step per frame: each step is committed, then drawn at alpha 0, 1/4, 1/2, 3/4 and 1 of its interval.
     internal static Run Play(ClockMode mode, string placement, bool withSkeleton = true, ChangeAt change = ChangeAt.Never,
-        string afterClip = null, bool clipFirst = false, bool resetFirst = false, bool meshAsChild = false)
+        string afterClip = null, bool clipFirst = false, bool resetFirst = false, bool meshAsChild = false, bool clipGoesOn = false)
     {
         var world = new World();
         Entity actor = withSkeleton ? AddActor(world, "Actor", meshAsChild) : AddEntity(world, "Actor", Vector3.Zero);
@@ -589,7 +758,7 @@ public sealed class ManualClockPlacementCutTests
             }
         };
 
-        var asset = new CutsceneAsset { Name = placement, RootAction = CreateSequence(placement, withSkeleton, change, afterClip, clipFirst, resetFirst) };
+        var asset = new CutsceneAsset { Name = placement, RootAction = CreateSequence(placement, withSkeleton, change, afterClip, clipFirst, resetFirst, clipGoesOn) };
         asset.Roles.Add("actor");
         director.Play(asset, new Dictionary<string, Entity> { ["actor"] = actor });
 
@@ -624,14 +793,16 @@ public sealed class ManualClockPlacementCutTests
         return run;
     }
 
-    // Idle, a few steps, then the placement of no duration followed by a clip on the same step, then a few steps.
+    // Idle, a few steps, then the placement of no duration followed by a clip on the same step, then a few steps. With
+    // clipGoesOn, Walk from the start and no clip on the step of the placement, as for SameClip.
     private static SequenceCutsceneActionData CreateSequence(string placement, bool withSkeleton, ChangeAt change,
-        string afterClip = null, bool clipFirst = false, bool resetFirst = false)
+        string afterClip = null, bool clipFirst = false, bool resetFirst = false, bool clipGoesOn = false)
     {
         var sequence = new SequenceCutsceneActionData();
+        bool walkGoesOn = placement == "SameClip" || clipGoesOn;
         if (withSkeleton)
         {
-            sequence.Actions.Add(new PlayClipCutsceneActionData { EntityName = "$actor", Clip = placement == "SameClip" ? "Walk" : "Idle", Loop = placement != "SameClip", Wait = PlayClipWait.None });
+            sequence.Actions.Add(new PlayClipCutsceneActionData { EntityName = "$actor", Clip = walkGoesOn ? "Walk" : "Idle", Loop = !walkGoesOn, Wait = PlayClipWait.None });
         }
 
         // A gesture of some steps first, which attaches the entity to the clock: a slow turn of 15 degrees a step that the
@@ -692,7 +863,7 @@ public sealed class ManualClockPlacementCutTests
                 sequence.Actions.Add(compensating);
             }
         }
-        else if (withSkeleton && placement != "SameClip")
+        else if (withSkeleton && !walkGoesOn)
         {
             sequence.Actions.Add(new PlayClipCutsceneActionData { EntityName = "$actor", Clip = placement == "MoveBy" ? "Walk" : "Idle", Loop = placement != "MoveBy", Wait = PlayClipWait.None });
         }
@@ -783,7 +954,7 @@ public sealed class ManualClockPlacementCutTests
     }
 
     // A root joint and a tip one unit in front of it on z.
-    private static SkinnedMesh CreateSkinnedMesh()
+    internal static SkinnedMesh CreateSkinnedMesh()
     {
         var tipBind = new Vector3(0f, 0f, 1f);
         var riggedModel = new RiggedModel();
