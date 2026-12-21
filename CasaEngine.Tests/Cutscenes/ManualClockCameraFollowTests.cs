@@ -279,14 +279,14 @@ public sealed class ManualClockCameraFollowTests
 
             void Commit()
             {
-                long before = GC.GetAllocatedBytesForCurrentThread();
+                long before = AllocationWindow.Start();
                 scene.Clock.Commit();
                 commitBytes += GC.GetAllocatedBytesForCurrentThread() - before;
             }
 
             void Draw()
             {
-                long before = GC.GetAllocatedBytesForCurrentThread();
+                long before = AllocationWindow.Start();
                 scene.Clock.OpenRenderScope();
                 var view = RenderFrameFactory.From(scene.Camera);
                 sum += view.CameraPosition.X + scene.Camera.Position.X + scene.Camera.ProjectionMatrix.M11;

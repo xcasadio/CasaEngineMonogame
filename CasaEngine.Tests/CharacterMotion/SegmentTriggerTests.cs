@@ -455,7 +455,7 @@ public sealed class SegmentTriggerTests
         }
 
         Walk(64);
-        var before = GC.GetAllocatedBytesForCurrentThread();
+        var before = AllocationWindow.Start();
         Walk(1000);
         var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
 

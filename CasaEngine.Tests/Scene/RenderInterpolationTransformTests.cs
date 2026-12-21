@@ -243,7 +243,7 @@ public sealed class RenderInterpolationTransformTests
         clock.OpenRenderScope();
         try
         {
-            long before = GC.GetAllocatedBytesForCurrentThread();
+            long before = AllocationWindow.Start();
             for (int index = 0; index < 1000; index++)
             {
                 _ = root.WorldMatrixWithScale;

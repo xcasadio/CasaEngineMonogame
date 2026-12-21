@@ -396,7 +396,7 @@ public sealed class GroundRegionEventTests
         b.Settings.RaisesRegionEvents = regionsOn;
         RunStep(world);
         RunStep(world);
-        var before = GC.GetAllocatedBytesForCurrentThread();
+        var before = AllocationWindow.Start();
         for (var i = 0; i < 200; i++)
         {
             //  The characters keep crossing between regions, so that every kind of event is raised.

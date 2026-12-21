@@ -360,7 +360,7 @@ public sealed class SkinnedMeshRenderPoseTests
         clock.Commit();
         DrawnX(clock, pose);
 
-        long before = GC.GetAllocatedBytesForCurrentThread();
+        long before = AllocationWindow.Start();
         for (int index = 0; index < 1000; index++)
         {
             clock.Advance(0.0001d);

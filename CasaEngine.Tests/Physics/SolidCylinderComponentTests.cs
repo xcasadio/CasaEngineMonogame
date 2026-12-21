@@ -267,7 +267,7 @@ public sealed class SolidCylinderComponentTests
         var drawer = new CountingDrawer();
         world.Solids.DrawDebug(drawer, 1);
 
-        var before = GC.GetAllocatedBytesForCurrentThread();
+        var before = AllocationWindow.Start();
         for (var i = 0; i < 100; i++)
         {
             world.Solids.DrawDebug(drawer, 1);
