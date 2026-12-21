@@ -3,6 +3,8 @@
 Plan d'exécution du chantier demandé par l'auteur le 2026-12-21 : un point d'attache nommé d'un modèle à squelette reste un nœud vide nommé du glTF, enfant d'un os (voie existante, rien ne change au format). L'éditeur apprend à **montrer les joints** (os de peau et nœuds sans peau, les « points ») sur le modèle dans l'aperçu, et à **les proposer dans une liste** là où un inspecteur demande aujourd'hui un nom d'os en texte libre.
 Les décisions D1 → D9 ci-dessous ont été arbitrées le 2026-12-21 : D1 à D4 par l'auteur ; D5, D6 et D8 approuvées par le coordinateur, par délégation de l'auteur, sur recommandation de la vérification du plan ; D7 approuvée de même après sa correction (pas de repli sur `SkeletonDefinition`) ; D9 tirée des validateurs (correction C1 de la vérification). Les points ouverts O1 à O10 sont tranchés en (a) par le coordinateur le même jour. **Ce plan les applique, il ne les rediscute pas.**
 
+**Approbation** : plan approuvé le 2026-12-21 par le coordinateur, par délégation de l'auteur (« Approuvé les plan de manière autonome »), après APPROVE de la revue de clôture (PV2). Les deux réserves de PV2 sont appliquées ci-dessous : R1 (T1.2 étape 4, rôle lié filtré comme le runtime) et R2 (D9 et T2.2 étape 3, repli texte sous `targets` rempli).
+
 Ce fichier doit être mis à jour pendant le travail : l'icône au début de chaque tâche indique son statut courant.
 
 > **Quand écrire un plan** : dès que le travail demande plus d'un commit. En dessous, exécution directe avec le rapport de fin de tâche d'`AGENTS.md`.
@@ -64,7 +66,7 @@ Branche `chantier/model-attach-points` créée depuis `main` local `0a7d6145e` (
 | D6 | Liste stricte comme celle des entités (ADR-0136) : `(none)` écrit la valeur vide, une valeur que le modèle lié n'a pas reste telle quelle, marquée `(missing)`, jamais effacée. Pas de saisie libre quand une liste existe (coordinateur, 2026-12-21). |
 | D7 | Les joints proposés sont ceux que le runtime lirait : maillage de `PreviewClipLookup.FindSkinnedMesh`, squelette `CurrentModelPose.Skeleton`, dans l'ordre du squelette. **Sans pose, pas de liste** (repli texte), comme le runtime qui échoue sans pose ; pas de repli sur `SkeletonDefinition` (coordinateur, 2026-12-21, après correction C3). |
 | D8 | L'overlay lit la pose logique (`CurrentModelPose`), celle que `TryGetJointSource` résout, et la matrice `WorldMatrixWithScale` du maillage. Il est désactivé par défaut et persisté par une préférence de vue (`ShowJoints`, clé `show_joints`) (coordinateur, 2026-12-21). |
-| D9 | Forme `targets` : un `bone` n'y est jamais valide (les validateurs exigent `target`). Quand `targets` n'est pas vide, aucune liste n'est proposée : le détail des cutscenes garde le champ texte de `eye.bone`/`focus.bone`, avec le message actuel du validateur ; l'inspecteur `.vfx` ne montre pas de ligne `bone` sous `targets`, ce qui ne change pas (correction C1, d'après `CutsceneValidator.cs:572-575` et `VisualEffectValidator.cs:232-241`). |
+| D9 | Forme `targets` : un `bone` n'y est jamais valide (les validateurs exigent `target` seul). Quand `targets` n'est pas vide, aucune liste n'est proposée : le détail des cutscenes garde le champ texte de `eye.bone`/`focus.bone`, avec le message actuel du validateur ; l'inspecteur `.vfx` montre la ligne `bone` dès que `target` est rempli (`VisualEffectAssetInspectorPanel.cs:1490, 1510-1518`), même si `targets` l'est aussi (cas invalide signalé par le validateur, `VisualEffectValidator.cs:221-225`) : dans ce cas la ligne reste en texte, sans liste (correction C1, d'après `CutsceneValidator.cs:572-575` et `VisualEffectValidator.cs:232-241` ; réserve R2 de PV2). |
 
 ## Règles d'exécution pour l'agent
 
@@ -149,10 +151,10 @@ Branche `chantier/model-attach-points` créée depuis `main` local `0a7d6145e` (
   3. Vérifier que `CutsceneReferenceOptions.IsAssetReference(Joint)` reste faux et que `CutsceneRetarget` (`CutsceneRetarget.cs:20`) ne traite pas `Joint` comme une entité.
   4. `CutsceneJointChoices.Collect(World?, CutscenePreviewBinding, CutsceneActionData, CutsceneActionProperty, List<PreviewJoint>)` :
      - liste `TargetsKey` non vide → vide (D9) ;
-     - un `$rôle` lié → l'`Entity` de `binding.Roles` directement, comme le runtime résout un rôle, sans passer par un nom ;
+     - un `$rôle` lié → l'`Entity` de `binding.Roles` (clé `CutsceneRoles.GetRoleName(text)`) directement, comme le runtime résout un rôle, sans passer par un nom ; elle n'est retenue que si elle est au premier niveau de `world.Entities`, comparée par référence, comme `IsEntityInWorld` du runtime (`CutsceneActionCoroutineFactory.cs:2624, 2628-2640`), sinon vide (réserve R1 de PV2) ;
      - un nom d'entité → l'entité du monde (même recherche que `CutsceneClipDurations.FindEntity`) ;
      - puis `PreviewJointLookup.Collect`.
-- Validation : tests (les cinq propriétés portent la sémantique et les bonnes clés, `$rôle` lié, `$rôle` lié à une entité dont le nom est porté par une autre entité du monde → l'entité liée, nom d'entité direct, rôle non lié et entité absente → vide, `eye.targets` non vide → vide) ; les deux builds.
+- Validation : tests (les cinq propriétés portent la sémantique et les bonnes clés, `$rôle` lié, `$rôle` lié à une entité dont le nom est porté par une autre entité du monde → l'entité liée, `$rôle` lié à une entité enfant → vide (R1), nom d'entité direct, rôle non lié et entité absente → vide, `eye.targets` non vide → vide) ; les deux builds.
 - Commit : `feat(cutscene-editor): mark bone properties as joints of their entity`
 
 ---
@@ -178,10 +180,10 @@ Branche `chantier/model-attach-points` créée depuis `main` local `0a7d6145e` (
 - Étapes :
   1. `VisualEffectPreviewViewport.CollectStandInJoints(string? target, string? childPath, List<PreviewJoint>)` : une cible `$rôle` désigne la doublure (comme `VisualEffectPreviewPlayback`, l.180-188), puis `PreviewJointLookup.Collect` avec le `child_path` ; une cible nommée ou pas de doublure → vide.
   2. Une propriété de choix voisine de `PreviewClipProperty` (l.1947-2000), sans toucher à celle-ci (O3), pour `bone` de l'ancre (l.1510-1518) et de `velocity_frame` (l.1415-1418). Elle garde les couples (libellé, nom) comme T2.1 étape 2, et écrit par le même `AnchorProperty`/`FrameProperty` (historique, `ResetBonePoseSampleIfUnbound`).
-  3. Repli : liste vide → la ligne texte actuelle, sans changement. Sous `targets`, l'inspecteur ne montre pas de ligne `bone` ; rien ne change (D9).
+  3. Repli : liste vide → la ligne texte actuelle, sans changement. Quand `anchor.Targets.Count > 0`, la liste est vide, donc repli texte, même si `target` est aussi rempli (D9, réserve R2 de PV2).
   4. Reconstruire l'inspecteur quand les choix peuvent changer : ajouter `rebuild: true` à `child_path` de l'ancre (l.1502-1507) et à `target` et `child_path` de `velocity_frame` (l.1408-1414), qui ne l'ont pas aujourd'hui ; `target` de l'ancre (l.1492-1498) et le changement de doublure (`ApplyPreviewEntity`, l.1067-1077) reconstruisent déjà. Un test par cas.
   5. Test aller-retour octets identiques sur un `.vfx` du sample.
-- Validation : tests (liste avec doublure, `child_path` vers un enfant, cible nommée → texte, `(missing)` gardé, libellé `(point)` relu, nouveaux choix après changement de `child_path` d'ancre, de `target` ou de `child_path` de `velocity_frame` et de doublure, octets identiques) ; les deux builds.
+- Validation : tests (liste avec doublure, `child_path` vers un enfant, cible nommée → texte, `targets` rempli à côté de `target` → texte (R2), `(missing)` gardé, libellé `(point)` relu, nouveaux choix après changement de `child_path` d'ancre, de `target` ou de `child_path` de `velocity_frame` et de doublure, octets identiques) ; les deux builds.
 - Commit : `feat(vfx-editor): pick anchor bones from the joints of the stand-in`
 
 ---
