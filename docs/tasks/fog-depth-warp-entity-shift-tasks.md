@@ -498,6 +498,17 @@ Les chemins de shaders sont relatifs à `CasaEngine/Content/Shaders/`.
 
 ---
 
+## Phase 4 — Intégration de `main`
+
+### ⚠️ T4.1 — Intégrer origin/main 99903019a
+
+- Objectif : fusionner `origin/main` (`99903019a`) dans la branche (vrai commit de fusion), résoudre les conflits, renuméroter les trois ADR de la branche, puis build, tests, compilation des shaders, `check-docs.sh --strict` et cycle `CASAENGINE_DEMO_CYCLE` complet comparé à celui de `main`.
+- Approbation : demande de l'auteur du 2026-12-21 (fusion, 5 conflits, ADR 0288-0290 renumérotés en 0310-0312).
+- **Bloquée avant la fusion (2026-12-21).** Constat sur `origin/main` `99903019a` : les numéros 0310 à 0320 y sont déjà pris (de `0310-the-cutscene-timeline-updates-its-times-apart-from-its-structure.md` à `0320-tooling-reads-a-static-model-through-the-import-read.md`), sans doublon ; le premier numéro libre est 0321. La renumérotation approuvée vers 0310-0312 créerait trois doublons. Question O8. Aucune fusion n'a été faite, aucun fichier du moteur n'a été modifié.
+- Constats complémentaires (`git merge-tree --write-tree origin/main HEAD`) : conflits de contenu dans `CasaEngine.Editor/Controls/EntityDetailsPanel.cs`, `CasaEngine/Content/Shaders/skinEffect.fx`, `docs/decisions/README.md`, `docs/engine/demos-main-menu.md`, `docs/engine/effect-file-inventory.md`. `origin/main` a 354 commits d'avance sur la base `80b850df`.
+
+---
+
 ## Points ouverts
 
 À trancher pendant l'exécution, ou à remonter en ⚠️ Blocked si la réponse manque.
@@ -511,6 +522,7 @@ Les chemins de shaders sont relatifs à `CasaEngine/Content/Shaders/`.
 | O5 | Les numéros d'ADR sont à revérifier au moment de l'écriture, car `main` a déjà été renuméroté lors de fusions. | T1.1, T2.1, T3.1 |
 | O6 | ✅ Tranché par l'approbation de D11 (2026-12-07) : les destinations en cours sont translatées. | T3.2 |
 | O7 | ✅ Tranché par l'approbation de D10 (2026-12-07) : file appliquée à la fin de `World.Update`. | T3.1 |
+| O8 | Les numéros 0310-0312 approuvés pour les ADR de la branche sont déjà pris sur `origin/main` `99903019a` (0310 à 0320). Renuméroter en 0321, 0322 et 0323 (premiers libres), ou autre choix ? | T4.1 |
 
 ## Hors périmètre
 
