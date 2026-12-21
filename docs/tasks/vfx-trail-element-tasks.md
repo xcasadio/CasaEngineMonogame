@@ -2,7 +2,7 @@
 
 Plan d'exécution d'un nouvel élément `trail` des effets visuels `.vfx` (ADR-0324) : un ruban dessiné entre deux points fixés dans le repère d'un os ou d'une entité, échantillonnés à chaque pas de l'horloge de l'effet. Demande du coordinateur du 2026-12-21 : faire évoluer le moteur d'abord, aucun élément existant ne sachant dessiner ce besoin (diagnostic ci-dessous). ADR réservée : **ADR-0353**, aucune autre.
 
-Ce plan est **à approuver** : aucune ligne de code n'est écrite avant l'accord de l'auteur, et les points ouverts O1 à O9 attendent sa réponse (chaque point porte une recommandation).
+Ce plan est **à approuver** : aucune ligne de code n'est écrite avant l'accord. Révision 1 du 2026-12-21 après la vérification indépendante (verdict REVISE, corrections C1 à C7 appliquées) ; les points ouverts O1 à O10 portent la recommandation du vérificateur. L'approbation est donnée par le coordinateur, sur délégation de l'auteur, après la revue de clôture.
 
 Ce fichier doit être mis à jour pendant le travail : l'icône au début de chaque tâche indique son statut courant.
 
@@ -16,7 +16,7 @@ Livrer un élément générique `trail` dans un `.vfx` :
 
 - **Source** : une cible (nom ou `$rôle`, `child_path` admis), un os facultatif ; deux points `base` et `tip`, en mètres, dans les axes rigides de l'os (ou de la racine de l'entité sans os).
 - **Échantillonnage** : à chaque pas de l'horloge de l'effet (ou à chaque avance sur le temps du monde), le runtime lit la pose de l'os (pose logique, ou début de pas avec `bone_pose_sample: step_start`, ADR-0349) et range la paire de points dans un anneau préalloué de `max_samples` échantillons.
-- **Dessin** : un quadrilatère entre deux échantillons successifs, tant que le segment n'a pas dépassé `segment_lifetime_seconds` ; texture facultative, sous-rectangle d'UV, mode d'UV le long du ruban, couleur et opacité par pistes de l'effet et dégradé facultatif selon l'âge du segment, mélange `alpha` ou `additive`, test de profondeur sans écriture, tri avec les particules.
+- **Dessin** : un quadrilatère entre deux échantillons successifs, tant que le segment n'a pas dépassé `segment_lifetime_seconds` ; coins en coordonnées du monde ; texture facultative, sous-rectangle d'UV, mode d'UV le long du ruban, couleur et opacité par pistes de l'effet et dégradé facultatif selon l'âge, **par sommet** (chaque coin à l'âge de son échantillon) ; mélange `alpha` ou `additive` ; file de rendu, calque, tri et profondeur fixes (C4) ; trié avec les particules.
 - **Horloge** : dessin au temps de rendu de l'horloge de l'effet (ADR-0351), par pas, comme les particules.
 - **Éditeur** : ajout, édition, annulation, diagnostic et aperçu avec le clip de remplacement (ADR-0337, ADR-0350).
 - **Sérialisation** : `.vfx` version 5, écrite seulement quand un élément `trail` existe ; les `.vfx` existants sont relus et réécrits à l'octet près.
@@ -42,7 +42,7 @@ Ce qui n'est pas livré est dans « Hors périmètre ».
 
 ### Écarts à corriger en passant
 
-Plusieurs `switch` sur le type d'élément traitent tout ce qui n'est ni `mesh` ni `particles` comme `bound_meshes` : `DescribeElement` (`VisualEffectRuntime.cs:333-342`), `UpdateElement` (`:1015-1026`, `default: ApplyBound`), `SaveElementType` (`VisualEffectAssetJsonSerializer.cs:297-304`), et le nom du type dans l'inspecteur (`VisualEffectAssetInspectorPanel.cs:2242-2244`). Un nouveau type doit avoir sa branche dans chacun ; T1.1 et T2.1 les listent par `rg "VisualEffectElementType\." --glob "*.cs"`.
+Plusieurs `switch` sur le type d'élément traitent tout ce qui n'est ni `mesh` ni `particles` comme `bound_meshes` : `DescribeElement` (`VisualEffectRuntime.cs:333-342`), `UpdateElement` (`:1015-1026`, `default: ApplyBound`), `SaveElementType` (`VisualEffectAssetJsonSerializer.cs:297-304`), et le nom du type dans l'inspecteur (`VisualEffectAssetInspectorPanel.cs:2240-2245`) ; s'y ajoutent `VisualEffectValidator.cs:457` et `VisualEffectAssetEditing.cs:29-31`. Un nouveau type doit avoir sa branche dans chacun ; T1.1 et T2.1 les listent par `rg "VisualEffectElementType\." --glob "*.cs"`.
 
 ## Équivalent moderne
 
@@ -50,13 +50,23 @@ Plusieurs `switch` sur le type d'élément traitent tout ce qui n'est ni `mesh` 
 
 | Moteur | Outil | Ce qui est connu | Ce qui ne l'est pas |
 |---|---|---|---|
-| Unity | `TrailRenderer` | Un point par déplacement minimal (`minVertexDistance`), durée de vie d'un point en secondes (`time`), largeur et dégradé de couleur le long du ruban, `textureMode` (Stretch, Tile, DistributePerSegment, RepeatPerSegment), orientation face caméra ou selon l'axe Z de l'objet. Il ne tire pas une bande entre deux points d'un os : une traînée d'arme y est d'habitude un script qui écrit un maillage entre deux points, ou une bande de VFX Graph. | La forme exacte des API de VFX Graph pour les bandes (strips). |
+| Unity | `TrailRenderer` | Un point par déplacement minimal (`minVertexDistance`), durée de vie d'un point en secondes (`time`), largeur et dégradé de couleur le long du ruban, `textureMode` (Stretch, Tile, DistributePerSegment, RepeatPerSegment), orientation face caméra ou selon l'axe Z de l'objet, `emitting` (suspend l'ajout de points) et `Clear()` (vide le ruban, la réponse de Unity à un saut de l'objet, O10). Il ne tire pas une bande entre deux points d'un os : une traînée d'arme y est d'habitude un script qui écrit un maillage entre deux points, ou une bande de VFX Graph. | Si `LineTextureMode` a aussi `Static` dans les versions récentes ; la forme de l'API des « Particle Strips » de VFX Graph. |
 | Unity | `LineRenderer` | Une ligne par liste de points écrite par le code, mêmes modes de texture. | — |
-| Unreal | Niagara, rendu ruban | Ruban formé par les particules d'un même identifiant de ruban, largeur, mode d'orientation, modes d'UV le long du ruban. | Le détail des modes d'UV et de tessellation. |
-| Unreal | Notify d'animation de traînée (hérité de Cascade) | Une traînée entre deux sockets d'un maillage à squelette, pendant la fenêtre d'un notify d'état : c'est le modèle le plus proche du besoin (deux points d'un os, fenêtre de début et de fin). | Son état dans les versions récentes. |
-| Godot 4 | `GPUParticles3D` avec traînée, `RibbonTrailMesh`, `TubeTrailMesh` | Traînée calculée sur l'historique d'une particule, durée en secondes. Pas de nœud `Trail3D` natif connu (greffons). | La disponibilité d'un nœud natif dans les versions récentes. |
+| Unreal | Niagara, rendu ruban | Ruban formé par les particules d'un même identifiant de ruban, largeur, mode d'orientation, modes d'UV le long du ruban. | Le détail des modes d'UV et de tessellation ; la voie Niagara recommandée pour une traînée d'arme alimentée par deux sockets. |
+| Unreal | `AnimNotifyState_Trail` (émetteur de traînée de Cascade) | Une traînée entre deux sockets d'un maillage à squelette, pendant la fenêtre d'un notify d'état : c'est le modèle le plus proche du besoin (deux points d'un os, fenêtre de début et de fin). | Son état sous Niagara dans les versions récentes. |
+| Godot 4 | `GPUParticles3D` (`trail_enabled`, `trail_lifetime`), `RibbonTrailMesh`, `TubeTrailMesh` | Traînée calculée sur l'historique d'une particule, durée en secondes. | L'absence d'un nœud `Trail3D` natif (connu seulement comme greffon). |
 
-Conclusion de conception : un composant de rendu de traînée générique, alimenté par deux points d'un os, avec une durée de vie en secondes et un mode d'UV du type de Unity, dessiné dans la file des transparents avec les particules. Écarts assumés, à justifier dans l'ADR : un échantillon par pas de l'horloge de l'effet plutôt qu'un échantillon par distance minimale (le pas est la cadence de la logique, ADR-0351) ; une bande entre deux points plutôt qu'une ligne avec une largeur (la largeur est la distance base-pointe) ; pas de lissage ni de subdivision entre deux échantillons (O6).
+Les points de la colonne « Ce qui ne l'est pas », et les faits marqués d'après la vérification (`Static`, `emitting`, `Clear()`, `trail_enabled`, `trail_lifetime`), sont vérifiés et cités en T0.1.
+
+Conclusion de conception : un composant de rendu de traînée générique, alimenté par deux points d'un os, avec une durée de vie en secondes et un mode d'UV du type de Unity, dessiné dans la file des transparents avec les particules. Écarts assumés, à justifier dans l'ADR : un échantillon par pas de l'horloge de l'effet plutôt qu'un échantillon par distance minimale (le pas est la cadence de la logique, ADR-0351) ; une bande entre deux points plutôt qu'une ligne avec une largeur (la largeur est la distance base-pointe) ; pas de lissage ni de subdivision entre deux échantillons (O6) ; pas d'équivalent de `Clear()` pour l'instant (O10).
+
+## Limite : saut de l'ancre (C1, O10)
+
+Un ruban relie chaque échantillon au précédent : un échantillon faux ne donne pas un point faux, comme pour une particule, mais un ou deux quadrilatères géants.
+
+- **(a) Pose de début de pas et placement compensé.** Avec `bone_pose_sample: step_start`, la pose de début de pas est composée avec la matrice **courante** du maillage (`ReadBonePose`, `VisualEffectRuntime.cs:1558-1568`, puis `source.Mesh.WorldMatrixWithScale` dans `TryReadRigidJoint`, `:1606`, chemin que la traînée emprunte, et dans `TryReadPosition`, `:1540` ; ADR-0349). Au pas où la racine est replacée tout en étant compensée par la pose, l'échantillon combine la pose d'avant et la racine d'après : il est décalé de tout le saut, et la traînée dessine un segment de l'ancienne place à la place décalée, puis un autre au retour.
+- **(b) Saut non compensé.** Une téléportation de l'ancre, ou un geste de durée nulle, donne un segment de l'ancienne place à la nouvelle, en logique.
+- **Décision proposée (O10).** Limite écrite dans l'ADR-0353 et dans `docs/engine/visual-effects.md` (Limits), sans code, et un test qui fixe le comportement de (a) et de (b) (T2.1). La traînée n'est pas couplée au chantier du placement compensé (ADR-0352) : elle lit la pose de logique ou de début de pas, jamais le joint dessiné, et se dessine par pas. Une méthode publique `ClearTrail` ou une distance maximale entre deux échantillons ne s'ajoute que si un besoin réel suit.
 
 ## Format proposé (`.vfx` version 5)
 
@@ -88,12 +98,14 @@ Conclusion de conception : un composant de rendu de traînée générique, alime
 - `segment_lifetime_seconds` : requis, strictement positif ; un segment est dessiné tant que l'âge de son échantillon le plus récent est inférieur à la durée de vie, à `EffectTrack.StepSnapSeconds` près (O5).
 - `max_samples` : entier de 2 à 256 (borne à confirmer, O7), défaut 16 ; l'anneau garde les `max_samples` derniers échantillons, donc au plus `max_samples - 1` segments.
 - `blend` : `alpha` (défaut) ou `additive` ; `subtractive` est refusé pour un `trail`, y compris dans une piste `blend` (O8).
-- `age_color` : facultatif, dégradé linéaire rgba de l'âge 0 à la durée de vie, multiplié par les pistes `color` et `opacity` ; absent, blanc opaque.
+- `age_color` : facultatif, dégradé linéaire rgba de l'âge 0 à la durée de vie, multiplié par les pistes `color` et `opacity` ; absent, blanc opaque. Il est évalué **par sommet** : les deux coins d'un échantillon prennent la couleur à l'âge de cet échantillon, donc le dégradé est continu le long du ruban, sans marches par segment (C5).
 - Pistes admises : `color`, `opacity`, `blend`, `visible`. Refusées : `scale`, `tint_color`, `tint_amount`, `layering`.
+- **Valeurs fixes, sans clé (C4)** : file de rendu 3000 et calque 0, défauts d'un renderer de `.particle` (`ParticleEmitterDefinition.cs:520-522`) ; tri `Distance` (le défaut d'un `.particle` est `None`, `:514`) ; test de profondeur sans écriture (`:516-518`). Les clés `render_queue`, `layer` et `sort_mode` d'un `.particle` (`ParticleEffectAssetJsonSerializer.cs:732-736`) ne s'ajoutent à un `trail` que si un besoin suit.
+- **Repère (C2)** : les échantillons sont en coordonnées du monde. L'entité de l'élément reste à l'identité, et le dessin n'applique ni sa racine ni la racine interpolée par l'horloge de rendu (ADR-0351 : « placed by the drawn root » vaut pour les particules, pas pour la traînée).
 
 ## Décisions verrouillées
 
-Aucune pour l'instant : le plan n'est pas approuvé. À l'approbation, les réponses de l'auteur aux points O1 à O9 sont recopiées ici (D1 à Dn), et l'ADR-0353 les enregistre.
+Aucune pour l'instant : le plan n'est pas approuvé. À l'approbation, les réponses aux points O1 à O10 sont recopiées ici (D1 à Dn), et l'ADR-0353 les enregistre.
 
 ## Règles d'exécution pour l'agent
 
@@ -136,8 +148,12 @@ Aucune pour l'instant : le plan n'est pas approuvé. À l'approbation, les répo
 - Objectif : remplacer les lignes « de mémoire » du tableau « Équivalent moderne » par des faits cités (URL officielles de Unity, Unreal et Godot), recopier les réponses de l'auteur aux points ouverts dans « Décisions verrouillées », et écrire l'ADR-0353 `Proposed`.
 - Fichiers : ce plan ; `docs/decisions/0353-visual-effect-trail-element.md` ; `docs/decisions/README.md`.
 - Étapes :
-  1. Lire les pages officielles de `TrailRenderer`, `LineRenderer` (Unity), du rendu ruban de Niagara et du notify de traînée (Unreal), de `GPUParticles3D` et `RibbonTrailMesh` (Godot) ; corriger le tableau ; un écart avec le format proposé devient un point ouvert et arrête la tâche.
-  2. Écrire l'ADR avec le skill `adr` : contexte (aucun élément ne dessine un ruban), décision (élément `trail`, format v5, échantillonnage par pas, dessin par le renderer de particules, horloge de rendu), conséquences, écarts assumés.
+  1. Lire les pages officielles de `TrailRenderer`, `LineRenderer` (Unity), du rendu ruban de Niagara et du notify de traînée (Unreal), de `GPUParticles3D` et `RibbonTrailMesh` (Godot) ; corriger le tableau ; un écart avec le format proposé devient un point ouvert et arrête la tâche. Points à vérifier un par un (C7) :
+     - Unity : la liste de `LineTextureMode` (dont `Static` dans les versions récentes) ; `TrailRenderer.emitting` et `TrailRenderer.Clear()` ;
+     - Unity : la forme de l'API des « Particle Strips » de VFX Graph ;
+     - Unreal : `AnimNotifyState_Trail` comme émetteur de Cascade, son état sous Niagara, et la voie Niagara recommandée pour une traînée d'arme alimentée par deux sockets ;
+     - Godot 4 : `GPUParticles3D.trail_enabled` et `trail_lifetime` avec `RibbonTrailMesh` et `TubeTrailMesh` ; l'absence d'un nœud `Trail3D` natif.
+  2. Écrire l'ADR avec le skill `adr` : contexte (aucun élément ne dessine un ruban), décision (élément `trail`, format v5, échantillonnage par pas, coins en coordonnées du monde, dessin par le renderer de particules avec valeurs de tri fixes et couleur par sommet, horloge de rendu), conséquences, écarts assumés, limite du saut de l'ancre (O10).
   3. Ajouter la ligne de l'ADR à l'index.
 - Validation : `bash Tools/check-docs.sh --strict` ; relecture D-23 du diff.
 - Commit : `docs(decisions): record the visual effect trail element`
@@ -172,22 +188,23 @@ Aucune pour l'instant : le plan n'est pas approuvé. À l'approbation, les répo
   2. `UpdateElement` : branche `Trail` explicite (plus de `default: ApplyBound`) ; au pas k actif, lecture par `TryReadRigidJoint` sur la pose choisie (`ReadBonePose`, repli signalé une fois) ou par la matrice rigide de la racine ; ajout de l'échantillon (temps k / c sur une horloge à pas, temps écoulé sinon).
   3. Premier pas actif : un seul échantillon, aucun segment.
   4. Ancre illisible : aucun échantillon ajouté, les segments existants continuent de vieillir, un avertissement une fois (comme `LostWarned`).
-  5. Fin de l'élément : l'anneau est vidé ; un redémarrage de l'effet repart vide.
+  5. Fin de la logique de l'élément (C3) : plus aucun échantillon n'est ajouté, mais l'anneau garde ses données ; il n'est vidé qu'à la libération de l'élément (immédiate sans horloge, différée sous horloge, T2.3) ou au redémarrage de l'effet, qui repart vide. Sinon l'état P du dernier commit n'aurait plus de données à dessiner.
   6. Accès interne en lecture (nombre de segments vivants, coins d'un segment, âge) pour les tests et T2.2.
-- Validation : build ; tests : un os qui tourne d'un angle connu par pas donne les coins attendus à 1e-5 près ; durée de vie d'un pas : au pas k seul le segment (k-1, k) est vivant ; durée de vie de trois pas ; anneau plein qui écrase le plus ancien ; `step_start` lit la pose du début du pas (montage d'ADR-0349) ; repli signalé une fois ; ancre perdue ; **aucune allocation** pendant 100 pas (`AllocationWindow`) ; un effet sans `trail` inchangé (tests existants verts).
+  7. Saut de l'ancre (C1, O10) : aucun traitement ; le comportement est fixé par des tests et écrit comme limite.
+- Validation : build ; tests : un os qui tourne d'un angle connu par pas donne les coins attendus à 1e-5 près ; durée de vie d'un pas : au pas k seul le segment (k-1, k) est vivant ; durée de vie de trois pas ; anneau plein qui écrase le plus ancien ; `step_start` lit la pose du début du pas (montage d'ADR-0349) ; repli signalé une fois ; ancre perdue ; après la fin de la logique, l'anneau garde ses échantillons jusqu'à la libération (C3) ; **limite C1** : (a) au pas où la racine du maillage saute de d en étant compensée par la pose de début de pas, l'échantillon `step_start` est décalé de d et le segment qui le touche relie l'ancienne et la nouvelle place, (b) une téléportation de l'ancre donne un segment entre les deux places ; le nom des deux tests dit qu'ils fixent une limite connue (suffixe `_IsAKnownLimit`) et leur commentaire cite ADR-0353 ; **aucune allocation** pendant 100 pas (`AllocationWindow`) ; un effet sans `trail` inchangé (tests existants verts).
 - Commit : `feat(effects): sample trail elements at each effect step`
 
 ### ⏳ T2.2 — Dessin du ruban par le renderer de particules
 
 - Objectif : les segments vivants sont dessinés comme des quadrilatères aux quatre coins donnés, dans la file des particules, triés avec elles, avec texture, UV, couleur, opacité, dégradé d'âge et mélange.
-- Fichiers : `CasaEngine/Framework/Particles/Rendering/ParticleRenderPacket.cs` (champ `internal` d'un quadrilatère explicite, faux par défaut), `CasaEngine/Framework/Application/Components/ParticleRendererComponent.cs` (tampon des coins et UV des quadrilatères explicites, écrit avec les billboards) ; nouveau composant d'exécution `CasaEngine/Framework/Effects/EffectTrailComponent.cs` (racine de l'entité de l'élément, non sérialisé) ; `VisualEffectRuntime.cs` (`ApplyTrail` : pistes, mélange) ; tests `CasaEngine.Tests/Effects/VisualEffectTrailDrawTests.cs`, et un test sur appareil réel sur le modèle de `Rendering/StaticModelEffectGpuTests`.
+- Fichiers : `CasaEngine/Framework/Particles/Rendering/ParticleRenderPacket.cs` (un seul champ `internal`, l'indice d'un quadrilatère explicite, −1 par défaut), `CasaEngine/Framework/Application/Components/ParticleRendererComponent.cs` (tampon à part des coins, UV et couleurs par coin des quadrilatères explicites, réservé par `ReserveCapacity`, lu à l'écriture des sommets) ; nouveau composant d'exécution `CasaEngine/Framework/Effects/EffectTrailComponent.cs` (racine de l'entité de l'élément, non sérialisé) ; `VisualEffectRuntime.cs` (`ApplyTrail` : pistes, mélange) ; tests `CasaEngine.Tests/Effects/VisualEffectTrailDrawTests.cs`, et un test sur appareil réel sur le modèle de `Rendering/StaticModelEffectGpuTests`.
 - Étapes :
   1. Vérifier comment `StaticModelComponent` et `ParticleSystemComponent` sont créés hors registre par le runtime des effets, et faire de même pour `EffectTrailComponent` ; s'il faut une entrée de registre ou un identifiant de type, s'arrêter (O1).
-  2. `EffectTrailComponent.Draw` : un paquet par segment vivant, position = centre du quadrilatère (tri par distance), couleur = `age_color` à l'âge × piste `color` × piste `opacity` ; capacité réservée au renderer à la construction (`ReserveCapacity`), rendue à la libération.
-  3. Renderer : un paquet à quadrilatère explicite écrit ses quatre coins et ses UV au lieu du billboard ; tout autre paquet suit exactement le chemin actuel. Mélange : `alpha` → `ParticleBlendMode.Alpha`, `additive` → `Additive`. Profondeur : test sans écriture. Culling : aucun (double face).
+  2. `EffectTrailComponent.Draw` : un paquet par segment vivant ; position = centre du quadrilatère (tri par distance) ; quatre coins en coordonnées du monde, sans la matrice de la racine (C2) ; couleur de chaque coin = `age_color` à l'âge de son échantillon × piste `color` × piste `opacity` (C5), écrite avec les coins et les UV dans le tampon à part du renderer ; le paquet ne porte que l'indice de son quadrilatère (C6). Valeurs fixes du paquet (C4) : `RenderQueue = 3000`, `Layer = 0`, `SortMode = Distance`, `DepthTest = true`, `DepthWrite = false`, comme les défauts d'un renderer de `.particle` (`ParticleEmitterDefinition.cs:514-522`) sauf le tri. Capacité réservée au renderer à la construction (`ReserveCapacity`) : `MaxSamples` paquets et quadrilatères, ce qui couvre aussi l'état P de T2.3 ; rendue à la libération.
+  3. Renderer : un paquet dont l'indice de quadrilatère n'est pas −1 écrit les quatre sommets lus dans le tampon à part au lieu du billboard ; tout autre paquet suit exactement le chemin actuel. `ParticleRenderPacket` est une `struct` publique copiée par le tri : il gagne un `int`, pas quatre `Vector3`, quatre `Vector2` et quatre couleurs. Mélange : `alpha` → `ParticleBlendMode.Alpha`, `additive` → `Additive`. Culling : aucun (`CullNone` déjà posé par `DrawPackets`, double face).
   4. UV : `stretch` répartit u0..u1 selon l'âge des échantillons sur la durée de vie ; `repeat_per_segment` met tout le rectangle sur chaque segment.
   5. Boîte englobante de l'élément : celle des échantillons vivants, calculée sans allocation.
-- Validation : build ; tests : coins et UV écrits pour les deux modes (fonction statique, sans appareil) ; paquets des particules existantes inchangés (`ParticleRenderClockBaselineTests` et un test qui compare les sommets d'un billboard avant et après) ; pixels d'un ruban additif sur fond noir sur un appareil réel ; aucune allocation au dessin ; états GPU restaurés (test existant du renderer vert).
+- Validation : build ; tests : coins, UV et couleurs par coin écrits pour les deux modes (fonction statique, sans appareil), dégradé d'âge continu d'un segment au suivant (même couleur au coin partagé) ; valeurs fixes de file, calque, tri et profondeur des paquets ; un ruban trié entre deux particules selon la distance ; paquets des particules existantes inchangés, indice −1 (`ParticleRenderClockBaselineTests` et un test qui compare les sommets d'un billboard avant et après) ; pixels d'un ruban additif sur fond noir sur un appareil réel ; aucune allocation au dessin ; états GPU restaurés (test existant du renderer vert).
 - Commit : `feat(effects): draw trail segments with the particle renderer`
 
 ### ⏳ T2.3 — Traînée au temps de rendu de son horloge (ADR-0351)
@@ -198,8 +215,9 @@ Aucune pour l'instant : le plan n'est pas approuvé. À l'approbation, les répo
   1. L'anneau garde au moins un échantillon de plus que les segments vivants, pour que l'état P (un pas plus tôt) reste dessinable ; sa capacité interne est `MaxSamples + 1`.
   2. Capture au commit : tête et nombre à L, P prend l'ancien L, même règle d'instant que les particules.
   3. Dessin par pas : les échantillons de l'état choisi, l'âge calculé au temps de cet état ; pas d'interpolation entre deux échantillons (O6).
-  4. Fin : l'élément vit un commit de plus, comme les autres (`MarkEnded`, `IsDrawnToItsEnd`).
-- Validation : build ; tests : au commit k, avant `Alpha = 1`, le segment dessiné est (k-2, k-1), ensuite (k-1, k) ; naissance au pas de départ sans segment ; disparition un commit après la fin ; sans horloge, le dessin est celui de la logique (`VisualEffectRenderClockBaselineTests` vert) ; aucune allocation au commit ni au dessin.
+  4. Repère (C2) : `DrawOnRenderClock` attache la racine de l'élément à l'horloge (`state.Root.AttachRenderInterpolation(clock)`, `VisualEffectRuntime.cs:553`) comme pour les autres éléments, mais le dessin de la traînée n'utilise ni la transformée logique ni la transformée dessinée de cette racine : les coins sont en coordonnées du monde.
+  5. Fin : l'élément vit un commit de plus, comme les autres (`MarkEnded`, `IsDrawnToItsEnd`) ; l'anneau gardé à la fin de la logique (T2.1 étape 5) fournit l'état P de ce dernier commit, et n'est vidé qu'à `Release`.
+- Validation : build ; tests : au commit k, avant `Alpha = 1`, le segment dessiné est (k-2, k-1), ensuite (k-1, k) ; naissance au pas de départ sans segment ; le dernier pas est dessiné après la fin de la logique, puis plus rien après la libération (C3) ; une racine d'élément posée ailleurs, en logique ou par l'horloge, ne déplace pas le ruban (C2) ; sans horloge, le dessin est celui de la logique (`VisualEffectRenderClockBaselineTests` vert) ; aucune allocation au commit ni au dessin.
 - Commit : `feat(effects): draw trail elements at the render time of their clock`
 
 ---
@@ -246,7 +264,7 @@ Aucune pour l'instant : le plan n'est pas approuvé. À l'approbation, les répo
 ### ⏳ T4.1 — Échantillon, démo et documentation
 
 - Objectif : un `.vfx` d'exemple de traînée sur une main de l'entité d'exemple, joué par `EffectAssetDemo` et ouvrable dans l'éditeur ; documentation à jour.
-- Fichiers : `Projects/SkinnedAnimationSample/Effects/HandTrail.vfx`, une texture de dégradé générique créée pour l'échantillon et son entrée de catalogue ; `CasaEngine.Demos/Demos/EffectAssetDemo.cs` (échantillon facultatif par variable d'environnement, comme les autres, `CASAENGINE_VFX_TRAIL_SAMPLE`) ; `docs/engine/visual-effects.md` (Elements, nouvelle section Trail, Editor, Demo and tests, Limits), `docs/engine/demos-check-notes.md`.
+- Fichiers : `Projects/SkinnedAnimationSample/Effects/HandTrail.vfx`, une texture de dégradé générique créée pour l'échantillon et son entrée de catalogue ; `CasaEngine.Demos/Demos/EffectAssetDemo.cs` (échantillon facultatif par variable d'environnement, comme les autres, `CASAENGINE_VFX_TRAIL_SAMPLE`) ; `docs/engine/visual-effects.md` (Elements, nouvelle section Trail, Editor, Demo and tests, Limits avec le saut de l'ancre d'O10), `docs/engine/demos-check-notes.md`.
 - Étapes :
   1. Écrire l'échantillon avec l'éditeur ou à la main, puis le relire et le réécrire : mêmes octets.
   2. Démo : le ruban suit la main pendant le clip de course à 15 pas par seconde, puis à 30 ; un mode additif et un mode alpha avec dégradé d'âge.
@@ -268,19 +286,20 @@ Aucune pour l'instant : le plan n'est pas approuvé. À l'approbation, les répo
 
 ## Points ouverts
 
-À trancher par l'auteur avant l'approbation. Chaque point porte une recommandation.
+À trancher avant l'approbation. Recommandations reprises de la vérification indépendante (révision 1) ; le coordinateur tranche sur délégation de l'auteur après la revue de clôture.
 
-| Réf | Sujet | Recommandation | Tâche concernée |
-|---|---|---|---|
-| O1 | Où dessiner le ruban : (a) paquets à quadrilatère explicite dans le renderer de particules (champ `internal`, faux par défaut) ; (b) un nouveau renderer ajouté à la liste du pipeline de rendu ; (c) un modèle dynamique dessiné par le renderer des maillages statiques. | **(a)** : tri commun avec les particules transparentes, même shader et mêmes états GPU, aucun changement du pipeline ni d'API publique ; (b) touche l'architecture du pipeline, (c) un tampon de sommets par élément et pas de tri avec les particules. | T2.2 |
-| O2 | Clés d'ancre admises pour un `trail`. | Seulement `target`, `child_path`, `bone`, `bone_pose_sample`. Une position fixe ou un centre de plusieurs entités ne bouge pas avec un os ; `offset` ferait double emploi avec `base` et `tip` ; `follow: false` donnerait un seul échantillon. | T1.1 |
-| O3 | Repère de `base` et `tip` : axes rigides de l'os (sans échelle) ou matrice complète de l'os (avec l'échelle du maillage et de l'entité). | **Axes rigides, en mètres**, comme `offset_in_bone_space` (`TryReadRigidJoint`) : une entité mise à l'échelle ne change pas la longueur du ruban. À revoir si un besoin réel suit l'échelle. | T1.1, T2.1 |
-| O4 | UV : sens de u et v, modes. | u le long du ruban (u0 au plus récent), v de la base à la pointe ; `stretch` par défaut (défaut de Unity) et `repeat_per_segment` ; rectangle inversable. Si un besoin a l'image tournée d'un quart, ajouter un booléen `uv_swap` dans T1.1 plutôt qu'un format à quatre coins. | T1.1, T2.2 |
-| O5 | Unité de la durée de vie : secondes ou pas. | **Secondes**, comme tout le `.vfx` ; sur une horloge à pas, `1 / c` vaut exactement un pas grâce à la tolérance `StepSnapSeconds`. | T1.1, T2.1 |
-| O6 | Tête du ruban : collée au dernier échantillon (par pas) ou suivant l'os interpolé à chaque image, avec lissage ou subdivision entre échantillons. | **Par pas, sans lissage**, comme les particules d'ADR-0351 ; une tête vivante et une subdivision (Catmull-Rom) sont hors périmètre, à ajouter en option si la recette montre un décalage visible avec la lame dessinée. | T2.3 |
-| O7 | Borne de `max_samples`. | 2 à 256, défaut 16 ; la capacité réservée au renderer est `max_samples - 1` quadrilatères par élément. | T1.1 |
-| O8 | Mélange `subtractive` et `multiply`. | Refuser `subtractive` pour un `trail` (le renderer de particules n'a pas cet état) ; ne pas exposer `multiply` (la piste `blend` est typée sur les modes des maillages). L'un ou l'autre s'ajoute plus tard sans changer le format existant. | T1.1, T2.2 |
-| O9 | Largeur et couleur le long du ruban (courbe de largeur, dégradé sur la longueur). | Hors périmètre : la largeur est la distance base-pointe ; le dégradé d'âge `age_color` suffit au besoin de départ. | — |
+| Réf | Sujet | Options | Recommandation | Tâche concernée |
+|---|---|---|---|---|
+| O1 | Qui dessine le ruban ? | (a) paquets à quadrilatère explicite du renderer de particules ; (b) nouveau renderer ajouté au pipeline de rendu ; (c) modèle dynamique du renderer des maillages statiques | **(a)**, avec les précisions C4 à C6 (valeurs de tri fixes, couleur par coin, indice `internal` vers un tampon à part) : tri commun avec les particules, même shader, mêmes états GPU, aucun changement du pipeline ni d'API publique ; (b) change le pipeline, (c) ne trie pas avec les particules. | T2.2 |
+| O2 | Quelles clés d'ancre un `trail` admet-il ? | toutes ; seulement `target`, `child_path`, `bone`, `bone_pose_sample` | **Les quatre seules.** Une position fixe ou un centre de plusieurs entités ne suit pas un os ; `offset` ferait double emploi avec `base` et `tip` ; `follow: false` donnerait un seul échantillon. | T1.1 |
+| O3 | `base` et `tip` suivent-ils l'échelle de l'os ? | axes rigides en mètres ; matrice complète avec l'échelle | **Axes rigides, en mètres**, comme `offset_in_bone_space` (`TryReadRigidJoint`). | T1.1, T2.1 |
+| O4 | Comment poser les UV ? | sens de u et v ; `stretch`, `repeat_per_segment`, rectangle inversable ; `uv_swap` | **u le long du ruban (u0 au plus récent), v de la base à la pointe, `stretch` par défaut et `repeat_per_segment`, rectangle inversable** ; `uv_swap` seulement si la recette montre l'image tournée d'un quart. | T1.1, T2.2 |
+| O5 | La durée de vie se compte-t-elle en secondes ou en pas ? | secondes ; pas | **Secondes**, comme tout le `.vfx` ; `1 / c` tombe exactement sur un pas grâce à `StepSnapSeconds`. | T1.1, T2.1 |
+| O6 | La tête du ruban suit-elle l'os à chaque image ? | par pas sans lissage ; tête vivante ; subdivision | **Par pas, sans lissage**, comme les particules d'ADR-0351. | T2.3 |
+| O7 | Combien d'échantillons au plus ? | 2 à 256, défaut 16 ; autre borne | **2 à 256, défaut 16** ; anneau interne de `max_samples + 1` échantillons, capacité réservée au renderer de `max_samples` paquets et quadrilatères (C6). | T1.1, T2.2 |
+| O8 | Quels mélanges ? | `alpha`, `additive` ; plus `subtractive` ; plus `multiply` | **`alpha` et `additive`.** Le renderer n'a pas de soustractif (`ParticleBlendMode` = Alpha, Additive, Multiply), et la piste `blend` est typée sur `RiggedMaterialBlendMode` (Alpha, Additive, Subtractive) : `multiply` n'y passe pas sans changer le format des pistes. | T1.1, T2.2 |
+| O9 | Largeur ou couleur variable le long du ruban ? | hors périmètre ; courbe de largeur ; dégradé de longueur | **Hors périmètre** : la largeur est la distance base-pointe, et `age_color` par sommet suffit au besoin de départ. | — |
+| O10 | Que fait le ruban quand l'ancre saute (pose de début de pas à un placement compensé, téléportation, geste de durée nulle) ? | (i) limite écrite et testée ; (ii) anneau vidé quand la racine de l'ancre est remise au pas (`ResetInterpolation`), seulement avec une horloge ; (iii) méthode publique `ClearTrail`, comme `TrailRenderer.Clear()` ; (iv) distance maximale entre deux échantillons | **(i)** : limite dans l'ADR-0353 et `visual-effects.md`, tests de T2.1 ; pas de couplage à ADR-0352 ; (iii) ou (iv) seulement si un besoin réel suit. | T0.1, T2.1, T4.1 |
 
 ## Hors périmètre
 
@@ -289,4 +308,5 @@ Aucune pour l'instant : le plan n'est pas approuvé. À l'approbation, les répo
 - Lissage, subdivision ou tête interpolée entre deux échantillons (O6).
 - Échantillonnage par distance minimale (`minVertexDistance` de Unity).
 - Mélange `subtractive` et `multiply` pour un `trail` (O8).
+- Remise à zéro du ruban au saut de l'ancre : méthode `ClearTrail`, vidage à la remise de la racine, distance maximale entre deux échantillons (O10).
 - Toute conversion d'asset par un projet hôte : ce plan livre le moyen générique du moteur.
