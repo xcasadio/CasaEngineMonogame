@@ -227,7 +227,7 @@ Branche `chantier/model-attach-points` créée depuis `main` local `0a7d6145e` (
 
 ## Phase 4 — Sample, docs, recette
 
-### ⏳ T4.1 — Sample de recette
+### ✅ T4.1 — Sample de recette
 
 - Objectif : un cas complet, jouable dans l'éditeur, qui montre un point et sa liste.
 - Fichiers : `Tools/generate-attach-points-sample.py` (nouveau) ; dans `Projects/SkinnedAnimationSample` : `Models/AttachPoints/` (glTF, `.model`), `Entities/AttachPointRig.entity`, `Effects/AttachPointSpark.vfx`, `Cutscenes/AttachPoints.cutscene`, liaison dans `DemoWorld.world` (O6), `Audio/` si O7 = (a), `AssetInfos.json`, `README.md`.
@@ -237,6 +237,7 @@ Branche `chantier/model-attach-points` créée depuis `main` local `0a7d6145e` (
   3. Import et identifiants stables comme `generate-particle-events-sample.py` (README l.91-95) ; section du README : ouvrir, activer « Joints », sélectionner une action, ouvrir la liste « Bone ».
 - Validation : la cutscene et l'effet jouent dans l'éditeur ; `git diff 0a7d6145e --stat -- Projects` ne montre que des ajouts et la liaison du monde.
 - Commit : `feat(samples): add an attach point rig with a joint-picked effect and cutscene`
+- Note de validation (2026-12-21) : `AttachPointSampleDataTests` vert (rig : `tip_socket` point sous `arm`, déplacé par `Swing` ; entrées du catalogue et références croisées ; effet valide, deux éléments sur `tip_socket` avec la rotation du nœud ; cutscene valide, ses trois lignes `bone` listent `tip_socket (point)` sur le rig lié). Éditeur lancé par l'automatisation : la cutscene ouvre `DemoWorld.world` (« Automatic (DemoWorld.world) »), joue sans échec (`Preview state: Playing, failure=''`), le bras tourne, le marqueur et les étincelles de l'effet sont sur `tip_socket`. Le bip n'est pas entendu en automatisation (« no clip provider is wired ») ; le suivi du son est couvert par T0.1. L'aperçu du `.vfx` seul avec la doublure demande un choix dans l'interface : recette T4.3. `git diff 0a7d6145e --stat -- Projects` : ajouts, la liaison du monde et le README. Écarts : le script n'a qu'une phase, sans import par le Content Browser, car `ModelLoader` lit un `.gltf` et le `.model` le cite directement (clips intégrés, sans `.skeleton`) ; `DemoWorldSampleDataTests` vérifie les deux liaisons et `CutsceneSaveTests` compte 23 fichiers `.cutscene` ; le premier lancement a montré des faces à l'envers (rig noir), ordre des sommets corrigé et vérifié par calcul dans le script. Suite complète `CasaEngine.Tests` verte hors un test d'allocation hors chantier (`CharacterControllerMovementObstacleTests`, vert seul) ; les deux builds : 0 erreur.
 
 ### ⏳ T4.2 — Documentation
 

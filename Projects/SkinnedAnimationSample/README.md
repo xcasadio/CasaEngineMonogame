@@ -7,7 +7,7 @@ An editor sample with a rigged character and its animation clips, to see a `.ske
 - `Models/Soldier.glb`: a rigged soldier with four clips (`Idle`, `Run`, `TPose`, `Walk`), a copy of `CasaEngine.Demos/Content/SkinnedMesh/Soldier.glb`.
 - `Models/Soldier.skeleton`, `Models/Soldier.model` and `Models/Soldier_<clip>.skeletonAnim`: the assets the editor import writes for that file (`EditorAssetImportService.ImportFile`, ADR-0298), one clip asset per animation.
 - `DefaultWorld.world`: one entity, `Soldier`, whose `SkinnedMeshComponent` shows `Soldier.model` in its bind pose. The editor automation needs a world with an entity.
-- `DemoWorld.world`: a demo world (`"demo_world": true`, typed in the file: the editor has no field for it). It holds a camera, two soldiers, `Hero` and `Enemy`, a directional light, and the entity `Bindings`, whose `CutsceneBindingComponent` binds the roles of `Approach` (`self` to `Hero`, `target` to `Enemy`) and its play parameter `reach` (0.5). The game refuses to load it; the editor opens and plays it.
+- `DemoWorld.world`: a demo world (`"demo_world": true`, typed in the file: the editor has no field for it). It holds a camera, two soldiers, `Hero` and `Enemy`, a directional light, and the entity `Bindings`, whose `CutsceneBindingComponent` binds the roles of `Approach` (`self` to `Hero`, `target` to `Enemy`) and its play parameter `reach` (0.5). Behind them stand the attach point rig `AttachPointRig` and the entity `AttachPointBindings`, which binds the role of `AttachPoints`. The game refuses to load it; the editor opens and plays it.
 - `Cutscenes/Approach.cutscene`: a cutscene with two roles, `self` and `target`: `self` turns to `target`, walks to it (`MoveRelative` with `stop_distance_add: "reach"`), an `Event` named `contact` marks the arrival, `target` plays `Soldier_Run`, then `self` walks back to where it started (`RestoreTransform`) and idles. A clip is named after its clip asset (`Soldier_Walk`), not after the animation of the source file.
 - `Entities/SoldierHierarchy.entity` and `Effects/SoldierFade.vfx`: a nested `Rig/Soldier` stand-in and an effect that fades only the soldier.
 - `Effects/HandSparkPreview.vfx`: a box that grows from zero on the soldier's left hand and an independent particle element. The box is copied from `Projects/SampleProject/Entities/Box.staticModel`.
@@ -18,6 +18,9 @@ An editor sample with a rigged character and its animation clips, to see a `.ske
 - `Effects/RenderClockImpact.vfx` and `Entities/RenderClockRig.entity`: an impact fixed at the left hand, a tint flash on the body and dust puffs under both feet in turn, for a body the host draws on a render clock. The stand-in is a copy of `AnchorPoseRig`, with its skinned mesh at the root.
 - `Particles/PreviewSparks.particle`: a warm burst and a trailing cool emitter, each with a lifetime gradient. They share the catalogued `soft_particle.texture` and its PNG, copied from `Projects/SampleProject/Textures`.
 - `Cutscenes/UnboundPreview.cutscene`: a one-second sequence with a midpoint event, no roles, and no demo or startup world association. Use `Approach.cutscene` as the linked control.
+- `Models/AttachPoints/attach-point-rig.gltf` and `AttachPointRig.model`: a two-bone column, `root` and `arm`, whose glTF holds an empty node, `tip_socket`, under `arm`, offset to the side and turned by 45 degrees: an attach point (ADR-0354). Its clip `Swing` turns the arm. The model has no separate skeleton: its clips are those of the glTF. `Entities/AttachPointRig.entity` is the stand-in for the effect preview.
+- `Effects/AttachPointSpark.vfx`: a box marker and the `PreviewSparks` particles, both anchored on `$target` at `tip_socket` with the rotation of the node.
+- `Cutscenes/AttachPoints.cutscene` and `Audio/AttachPointBip.sound`: with its role `target` bound to the `AttachPointRig` entity of `DemoWorld.world` by the entity `AttachPointBindings`, the camera looks at `tip_socket`, the arm swings, the effect plays on the socket and a short spatial beep starts there and follows it. The beep is a synthesized tone.
 
 ## Open
 
@@ -122,3 +125,14 @@ Open `Particles/BillboardPivotBottom.particle` and select **Contact quad → Ren
 
 1. In a copy of the project, open `Effects/RenderClockImpact.vfx`. Under **Preview**, choose **RenderClockRig** as **Preview entity**, set **Steps per second** to **15**, then choose **Soldier_Run** as **Preview clip** with **Clip speed** **1**. **Problems** reports a ready preview. Use **Play** or **Step**: at step 0 the box appears at the left hand and the body takes the red tint, which fades by step 6; the dust puffs appear under one foot, then the other.
 2. The editor preview has no render clock: its elements are drawn at their logic state, as before ADR-0351. The demo shows the difference between drawing at the render time of the body's clock and drawing at the logic step; see the [runtime demo](../../docs/engine/demos-check-notes.md#catalogued-effects-on-a-render-clock).
+
+### Attach points and the joint picker (ADR-0354)
+
+1. Open `DemoWorld.world` and turn on **Joints** in the toolbar of the World Viewport: the bones of each skinned model are blue segments from their parent, the points, such as `tip_socket` and the root the glTF reader adds, are three short yellow axes. The setting is saved, and the cutscene and effect previews, which have no toolbar, follow it.
+2. Open `Cutscenes/AttachPoints.cutscene`; the preview takes `DemoWorld.world`.
+3. Select the `PlaySound` action. Its **Bone** row is a list: `(none)`, the joints of the rig, `tip_socket (point)` selected. The socket is drawn as a larger magenta cross, even with **Joints** off. Choosing another joint writes its name alone; `(none)` removes the key. A name the rig lacks stays, marked `(missing)`.
+4. Play: the arm swings, the box and the sparks follow the socket, and the beep starts at the socket and follows it.
+5. Open `Effects/AttachPointSpark.vfx` and choose **AttachPointRig** as **Preview entity** and **Swing** as **Preview clip**. Select an element: its **Anchor** **Bone** row lists the joints of the stand-in, and the cited joint is highlighted.
+6. Without a pose to read, the **Bone** rows stay text fields: in a copy of the project, remove the binding from `AttachPointBindings`, or open the cutscene with no preview world.
+
+The rig, its clip and the beep were made for this repository and are distributed under its MIT license. To regenerate them, from the repository root with Python 3: `python Tools/generate-attach-points-sample.py Projects/SkinnedAnimationSample`. Identifiers are derived from the file paths; running the script again rewrites the same files, catalog entries and demo world entities.
