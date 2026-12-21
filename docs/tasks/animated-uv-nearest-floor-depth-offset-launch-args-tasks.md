@@ -416,13 +416,14 @@ Ordre d'exécution : T2.1 → T2.8. A2 est porté par T2.3 et T2.4, A3 par T2.5 
   - Tests : `TriangleMeshCollisionFieldGroupCollisionTests` (8 cas : balcon coupé puis rétabli pour `TrySampleGround` (deux surcharges), différence avec l'activation, `TrySampleNearestGround`, `Locate` avec et sans indice, sous tous les étages, `Move` hors du champ, entrée refusée et mur de `TryWalk`, capture, restauration, `ResetState`, champs qui partagent le maillage, indices refusés, zéro allocation) ; `TriangleMeshCollisionFieldDebugTests` (1 cas) ; `CharacterControllerTriangleFieldTests` (2 cas, modes `Footprint` et `TriangleMover` : un personnage posé sur un balcon coupé tombe sur l'étage du dessous et s'y pose).
   - Validation : builds des deux solutions, 0 erreur (245 et 449 avertissements, inchangés). Tests : 12 361 sur 12 361. `check-docs --strict` : 0 violation.
 
-### ⏳ T2.5 — ADR de la priorité de repli (A3)
+### ✅ T2.5 — ADR de la priorité de repli (A3)
 
 - Objectif : enregistrer D24 et D25.
 - Fichiers : `docs/decisions/0328-fallback-triangles-of-the-nearest-floor-query.md` (numéro à revérifier), `docs/decisions/README.md`.
 - Étapes : ADR `Proposed` avec la justification de D24 (propriété runtime, format inchangé) et l'option écartée (version 3 du format avec un octet de priorité), et la définition testable de D25.
 - Validation : `check-docs --strict`.
 - Commit : `docs(decisions): record the fallback triangles of the nearest floor query`
+- **Fait le 2026-12-21.** [ADR-0328](../decisions/0328-fallback-triangles-of-the-nearest-floor-query.md) (`Proposed`), numéro revérifié libre. Format `.collisionMesh` inchangé (D24) : aucune version 3. Précisions consignées : `IsTriangleFallback(int triangle)` en lecture, `MarkFallbackTrianglesFromFlags` marque sans effacer les autres, `TriangleMeshCollisionFieldState.IsTriangleFallback`, un groupe coupé (ADR-0327) n'est pas un candidat qui fait perdre un triangle de repli, vue de débogage (`FallbackTriangleColor`). `check-docs --strict` : 0 violation.
 
 ### ⏳ T2.6 — Triangles de repli (A3)
 

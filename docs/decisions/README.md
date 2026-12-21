@@ -341,6 +341,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0325](0325-uv-scroll-wrapped-in-a-texture-sub-rectangle.md) | The UV scroll of a material can wrap inside a sub-rectangle of its textures | Proposed | 2026-12-21 |
 | [ADR-0326](0326-nearest-floor-query-of-the-triangle-field.md) | The triangle field answers the nearest floor above or below a height | Proposed | 2026-12-21 |
 | [ADR-0327](0327-disabled-collision-groups-are-ignored-by-ground-queries.md) | A disabled collision group of a triangle field is ignored by its ground queries | Proposed | 2026-12-21 |
+| [ADR-0328](0328-fallback-triangles-of-the-nearest-floor-query.md) | Fallback triangles lose the nearest floor query on their edge | Proposed | 2026-12-21 |
 
 Renumbering of 2026-11-20: the two local camera records were numbered ADR-0144 and ADR-0145 until origin/main, which had published other decisions under those numbers, was merged. A camera record still written on an unmerged branch follows the same shift of three (0146 becomes 0149, 0147 becomes 0150).
 
