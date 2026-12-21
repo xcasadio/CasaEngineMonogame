@@ -863,6 +863,20 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
         _renderPose?.SetRenderAnimationTime(seconds);
     }
 
+    /// <summary>
+    /// Notes on the render pose that a gesture of no duration placed the root of the entity in this step (ADR-0352): the
+    /// pose judges at the capture of the step whether it compensates the jump of the root, and is then cut with it. Does
+    /// nothing when the mesh has no render pose on <paramref name="clock"/>, or not yet: its first pose starts from a reset.
+    /// </summary>
+    internal void NotePlacement(Interpolation.RenderInterpolationClock clock, in Core.Math.RenderTransformSample rootPrevious, in Core.Math.RenderTransformSample rootCurrent,
+        in Core.Math.RenderTransformSample rootPlaced, in Matrix meshToRoot)
+    {
+        if (HasRenderPose(clock) && ReferenceEquals(_renderPose.Runtime, _animationRuntime))
+        {
+            _renderPose.NotePlacement(rootPrevious, rootCurrent, rootPlaced, meshToRoot);
+        }
+    }
+
     /// <summary>Draws the skeleton at the pose of the current frame until the next step (ADR-0323); called on a reset of the root.</summary>
     internal void ResetRenderPose()
     {

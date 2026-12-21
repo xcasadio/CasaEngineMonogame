@@ -20,9 +20,21 @@ namespace CasaEngine.Framework.Animations;
 /// The material values of the component (<see cref="SkinnedMaterialValues"/>) are captured with the pose, at the same instant,
 /// and drawn by step: the values of the step before until <see cref="IRenderScope.Alpha"/> reaches 1, then those of the last
 /// step; the logic values outside a render scope (ADR-0351).
+/// A gesture of no duration that places the root notes the placement on the pose (<see cref="NotePlacement"/>). At the capture
+/// of its step the pose judges whether its new pose compensates the jump of the root: if it does, the skeleton and the material
+/// values are cut with the root and drawn at the pose of the step over the whole interval (ADR-0352).
 /// </remarks>
 internal sealed class SkinnedMeshRenderPose : ISkinnedMeshPoseProvider, IRenderInterpolated
 {
+    /// <summary>
+    /// The mean jump of the joints under which a placement is not judged, in units of the space of the root's parent: it
+    /// sets aside numerical noise and a division by zero; it does not measure what is visible (ADR-0352).
+    /// </summary>
+    internal const float PlacementMinimumJump = 1e-4f;
+
+    /// <summary>A placement is compensated when cutting the skeleton leaves at most this share of the jump of the root alone (ADR-0352).</summary>
+    internal const float PlacementCutRatio = 0.5f;
+
     private readonly SkinnedMeshAnimationRuntime _runtime;
     private readonly bool _captureSynchronously;
     private readonly SkeletonDefinition _skeleton;
@@ -46,6 +58,23 @@ internal sealed class SkinnedMeshRenderPose : ISkinnedMeshPoseProvider, IRenderI
     private float _pendingFromAlpha = 1f;
     private int _drawnVersion = -1;
     private float _drawnAlpha;
+    private readonly Vector3[] _placementJoints;
+    private PlacementNote _note;
+    private PlacementNote _pendingNote;
+
+    // A placement of the root noted in a step, judged at the capture of the step's pose (ADR-0352). FromAlpha, KeepPrevious
+    // and Commit are those of the commit of the step, kept with the note while its capture waits in deferred mode.
+    private struct PlacementNote
+    {
+        public bool IsSet;
+        public RenderTransformSample RootPrevious;
+        public RenderTransformSample RootCurrent;
+        public RenderTransformSample RootPlaced;
+        public Matrix MeshToRoot;
+        public bool KeepPrevious;
+        public float FromAlpha;
+        public int Commit;
+    }
 
     public SkinnedMeshRenderPose(SkinnedMeshAnimationRuntime runtime, IRenderScope scope, SkinnedMeshComponent materialSource = null)
     {
@@ -58,6 +87,7 @@ internal sealed class SkinnedMeshRenderPose : ISkinnedMeshPoseProvider, IRenderI
         _current = new BoneTransform[_skeleton.Count];
         _drawnLocal = new SkeletonPoseLocal(_skeleton);
         _drawnModel = new SkeletonPoseModel(_skeleton);
+        _placementJoints = new Vector3[_skeleton.Count];
         _palette = new Matrix[runtime.SkinningPalette.Length];
         _dualQuaternionPalette = new Vector4[runtime.DualQuaternionSkinningPalette.Length];
         Array.Copy(runtime.SkinningPalette, _palette, _palette.Length);
@@ -174,19 +204,55 @@ internal sealed class SkinnedMeshRenderPose : ISkinnedMeshPoseProvider, IRenderI
         _renderTimeState = _runtime.AnimationController.CurrentState;
     }
 
+    /// <summary>
+    /// Notes that a gesture of no duration placed the root of the entity in this step (ADR-0352): the states of the root at
+    /// the last commit, before the placement resets them (<paramref name="rootPrevious"/>, <paramref name="rootCurrent"/>),
+    /// the root as placed (<paramref name="rootPlaced"/>) and the matrix of the mesh in the space of the root. Nothing is
+    /// captured: the placement is judged at the capture of the step. Several placements in a step keep the states before
+    /// the first one and the root of the last one.
+    /// </summary>
+    internal void NotePlacement(in RenderTransformSample rootPrevious, in RenderTransformSample rootCurrent, in RenderTransformSample rootPlaced, in Matrix meshToRoot)
+    {
+        if (!_note.IsSet)
+        {
+            _note.IsSet = true;
+            _note.RootPrevious = rootPrevious;
+            _note.RootCurrent = rootCurrent;
+        }
+
+        _note.RootPlaced = rootPlaced;
+        _note.MeshToRoot = meshToRoot;
+    }
+
+    /// <summary>Whether a placement noted in a step has its capture still waiting for the first drawing (deferred mode).</summary>
+    internal bool HasPendingPlacement => _pendingNote.IsSet;
+
+    /// <summary>Applies the capture of a committed step still waiting for the first drawing, with the placement it judges.</summary>
+    internal void ApplyPendingCapture() => Flush();
+
     public void CaptureStep(bool keepPrevious, float fromAlpha)
     {
+        // The number of the commit of this step: the clock counts it before it captures its targets.
+        int commit = Scope is RenderInterpolationClock clock ? clock.CommitCount : 0;
         if (_captureSynchronously)
         {
             AdvancePrevious(keepPrevious, fromAlpha);
             CaptureCurrent(_renderTime, _renderTimeState);
             _renderTime = null;
             _renderTimeState = null;
+            if (_note.IsSet)
+            {
+                PlacementNote note = _note;
+                _note = default;
+                JudgePlacement(note, keepPrevious, fromAlpha, commit);
+            }
+
             _drawnVersion = -1;
             return;
         }
 
-        // A step still waiting for its pose takes the pose as it is now: no drawing came since it was committed.
+        // A step still waiting for its pose takes the pose as it is now: no drawing came since it was committed. Its own
+        // placement note is judged there, not the one of this step.
         Flush();
 
         _pending = true;
@@ -196,6 +262,16 @@ internal sealed class SkinnedMeshRenderPose : ISkinnedMeshPoseProvider, IRenderI
         _pendingRenderTimeState = _renderTimeState;
         _renderTime = null;
         _renderTimeState = null;
+        if (_note.IsSet)
+        {
+            _pendingNote = _note;
+            _pendingNote.KeepPrevious = keepPrevious;
+            _pendingNote.FromAlpha = fromAlpha;
+            _pendingNote.Commit = commit;
+            _note = default;
+            OnPlacementPending();
+        }
+
         _drawnVersion = -1;
     }
 
@@ -259,6 +335,80 @@ internal sealed class SkinnedMeshRenderPose : ISkinnedMeshPoseProvider, IRenderI
             Array.Copy(_current, _previous, _current.Length);
             _previousValues = _currentValues;
         }
+
+        if (_pendingNote.IsSet)
+        {
+            PlacementNote note = _pendingNote;
+            _pendingNote = default;
+            JudgePlacement(note, note.KeepPrevious, note.FromAlpha, note.Commit);
+        }
+    }
+
+    // Once the pose of the step is read: is the body drawn closer to what was drawn at the instant of the commit when the
+    // skeleton is cut with the root? Measured in the space of the root's parent, scale included, by the mean distance of the
+    // joints (ADR-0352). Cut, the skeleton and the material values are drawn at the pose of the step over the whole interval.
+    private void JudgePlacement(in PlacementNote note, bool keepPrevious, float fromAlpha, int commit)
+    {
+        // What was drawn at the instant of the commit: the root blended at fromAlpha, as its render state does.
+        RenderTransformSample rootBefore = keepPrevious ? note.RootPrevious : RenderTransformSample.Blend(note.RootPrevious, note.RootCurrent, fromAlpha);
+        Matrix before = note.MeshToRoot * rootBefore.ToMatrix();
+        Matrix placed = note.MeshToRoot * note.RootPlaced.ToMatrix();
+
+        float rootJump = 0f;
+        PoseModel(_previous);
+        for (int joint = 0; joint < _placementJoints.Length; joint++)
+        {
+            Vector3 translation = _drawnModel.GetTransform(joint).Translation;
+            Vector3 drawn = Vector3.Transform(translation, before);
+            _placementJoints[joint] = drawn;
+            rootJump += Vector3.Distance(Vector3.Transform(translation, placed), drawn);
+        }
+
+        float cutJump = 0f;
+        PoseModel(_current);
+        for (int joint = 0; joint < _placementJoints.Length; joint++)
+        {
+            cutJump += Vector3.Distance(Vector3.Transform(_drawnModel.GetTransform(joint).Translation, placed), _placementJoints[joint]);
+        }
+
+        _drawnVersion = -1;
+        int count = _placementJoints.Length;
+        if (count == 0 || !IsCompensated(rootJump / count, cutJump / count))
+        {
+            return;
+        }
+
+        Array.Copy(_current, _previous, _current.Length);
+        _previousValues = _currentValues;
+        RequestVisibilityCut(commit);
+    }
+
+    /// <summary>
+    /// The rule of ADR-0352: the jump of the root alone (<paramref name="rootJump"/>) is over the minimum, and cutting the
+    /// skeleton with it leaves at most <see cref="PlacementCutRatio"/> of it (<paramref name="cutJump"/>).
+    /// </summary>
+    internal static bool IsCompensated(float rootJump, float cutJump)
+        => rootJump > PlacementMinimumJump && cutJump <= PlacementCutRatio * rootJump;
+
+    // The drawn visibility of the root is cut with the body (ADR-0352); wired with the visibility state of the root.
+    private void RequestVisibilityCut(int commit)
+    {
+    }
+
+    // A placement waits for the first drawing to be judged; wired with the drawn visibility of the root.
+    private void OnPlacementPending()
+    {
+    }
+
+    private void PoseModel(BoneTransform[] pose)
+    {
+        for (int index = 0; index < pose.Length; index++)
+        {
+            _drawnLocal.SetTransformDirect(index, pose[index]);
+        }
+
+        _drawnLocal.MarkDirtyFrom(0);
+        _drawnModel.UpdateFromLocalPose(_drawnLocal);
     }
 
     private void AdvancePrevious(bool keepPrevious, float fromAlpha)

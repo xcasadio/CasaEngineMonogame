@@ -131,7 +131,7 @@ D1 est le choix de l'auteur. D2 à D8 sont des propositions du rédacteur, revue
 
 ## Phase 1 — Règle
 
-### ⏳ T1.1 — Note de placement et décision dans la pose de rendu
+### ✅ T1.1 — Note de placement et décision dans la pose de rendu
 
 - Objectif : D3, D4 (joints et valeurs), D5 et D7 dans `SkinnedMeshRenderPose`, sans branchement aux cutscenes.
 - Fichiers : `CasaEngine/Framework/Animations/SkinnedMeshRenderPose.cs`, `CasaEngine/Framework/Scene/Entities/Components/SkinnedMeshComponent.cs` (méthode interne qui transmet la note), `CasaEngine/Core/Math/LocalTransform.cs` (lecture interne de l'état courant capturé de la racine, si aucune lecture existante ne suffit), `CasaEngine.Tests/Animation/SkinnedMeshRenderPoseTests.cs`.
@@ -152,6 +152,7 @@ D1 est le choix de l'auteur. D2 à D8 sont des propositions du rédacteur, revue
      - aucune allocation sur 100 pas avec notes, dans les deux modes (`GC.GetAllocatedBytesForCurrentThread`).
 - Validation : build des deux solutions ; `dotnet test` complet ; `SynchronousReset_CapturesThePlacementAndConsumesItsRenderTime` inchangé et vert.
 - Commit : `feat(animation): cut the skeleton of a placement it compensates`
+- **Fait (2026-12-21).** `SkinnedMeshRenderPose.NotePlacement` garde la note (états d'avant du premier geste, racine posée du dernier), la juge au `CaptureStep` en synchrone, ou la transfère avec le `fromAlpha` et le `CommitCount` du `CaptureStep` en différé, jugée au `Flush` suivant après la remise et la capture ; `a`, `b` et `c` sont posés dans un tampon de joints alloué au constructeur ; `IsCompensated` porte les constantes `PlacementMinimumJump = 1e-4` et `PlacementCutRatio = 0,5`. Les points d'appel de la coupe de visibilité et du rattrapage différé sont internes et vides (branchés en T1.3). `LocalTransform` gagne une lecture interne de ses deux états capturés et de son état de logique (`RenderTransformSample`) ; `SkinnedMeshComponent.NotePlacement` ne transmet la note que si sa pose est celle de l'horloge et de son animation. 31 tests ajoutés, dont les bornes du critère (`MathF.BitIncrement`/`BitDecrement`), un lacet par joint qui contre-tourne, `fromAlpha` < 1, le rattrapage différé et l'allocation sur 100 pas. Contrôle par mutation (critère forcé à faux) : 17 tests de coupe échouent, les attendus non compensés restent verts ; le test de rattrapage a été rendu discriminant (temps de rendu au premier commit). `SynchronousReset_CapturesThePlacementAndConsumesItsRenderTime` inchangé et vert. Builds des deux solutions sans erreur ; suite complète : 13 560 tests sur 13 561 verts, le seul échec (`OpenAlCallbackDeviceLossTests`, son, sans rapport avec la tâche) passe relancé seul ; `check-docs` sans violation.
 
 ### ⏳ T1.2 — Branchement aux gestes de durée nulle
 
