@@ -313,13 +313,14 @@ Ordre d'exécution : T1.1 → T1.7. A1 est porté par T1.4 (ADR) et T1.5 (code).
   - Tests : `UvTransformShaderCoverageTests` (6 cas : déclaration avant l'include, nombre d'appels, aucune sortie non transformée, formule) ; `SceneDepthPrepassGpuTests.UvTransform` (GPU : déclaration dans les cinq effets ; passe couleur `UnlitTexture` avec une texture 2×1 rouge/vert en point, décalage 0,5 qui permute les couleurs puis identité restaurée par `Bind` ; découpe alpha de la pré-passe de profondeur déplacée par `RenderItem.UvTransform` : gauche 60 000, droite 20 ; `ShadowPass` écrit la transformation de l'élément).
   - Validation : compilation des cinq `.fx` en `DesktopGL` et `Windows`, code 0, seuls les 6 avertissements X4000 préexistants de `LitPbr` en `Windows`. Tailles `DesktopGL` (avant → après) : `LitForward` 1 692 929 → 1 696 657, `LitPbr` 2 119 097 → 2 119 703, `UnlitTexture` 19 865 → 20 093, `SceneDepth` 6 509 → 6 737, `ShadowDepth` 7 473 → 7 701 ; `Windows` : 1 138 525 → 1 139 107, 1 369 309 → 1 369 603, 12 993 → 13 143, 5 041 → 5 191, 5 483 → 5 633. Builds des deux solutions : 0 erreur. Tests : 12 306 réussis sur 12 306 (une première passe a eu l'échec d'allocation instable `SegmentTriggerTests.EvaluatingTheSegments_AllocatesNothing`, réussi à la passe suivante). Non-régression contre T0.1 : « Static model demo », « Material system demo », « Static shadow validation demo » identiques au pixel près ; « Fog » et « Depth warp » animées (deux passes après le changement diffèrent entre elles plus qu'avec la référence), regardées : même image. `check-docs --strict` : 0 violation.
 
-### ⏳ T1.4 — ADR du bouclage dans un sous-rectangle (A1)
+### ✅ T1.4 — ADR du bouclage dans un sous-rectangle (A1)
 
 - Objectif : enregistrer D21.
 - Fichiers : `docs/decisions/0325-uv-scroll-wrapped-in-a-texture-sub-rectangle.md` (numéro à revérifier), `docs/decisions/README.md`.
 - Étapes : ADR `Proposed` : rectangle en UV, bouclage au pixel, borne au demi-texel, réduction du décalage modulo la taille, limites (mipmaps, anisotropie, couture). Options écartées : bouclage au sommet (faux sur un triangle qui couvre la couture), adressage `Wrap` du matériel (boucle sur la page entière), rectangle en texels (dépend de la taille de la texture), échantillonnage par dérivées explicites (`tex2Dgrad`, support non vérifié sur les deux backends).
 - Validation : `check-docs --strict`.
 - Commit : `docs(decisions): record the uv scroll wrapped in a texture sub-rectangle`
+- **Fait le 2026-12-21.** [ADR-0325](../decisions/0325-uv-scroll-wrapped-in-a-texture-sub-rectangle.md) (`Proposed`), numéro libre sur toutes les branches. Limite ajoutée à celles de D21 : le demi-texel vient de la texture de base ; une autre texture du matériau de plus basse résolution peut encore mélanger ses texels voisins au bord en filtrage linéaire. `check-docs --strict` : 0 violation.
 
 ### ⏳ T1.5 — Bouclage dans un sous-rectangle (A1)
 
