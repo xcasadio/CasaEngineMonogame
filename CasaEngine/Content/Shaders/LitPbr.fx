@@ -244,6 +244,9 @@ BEGIN_CONSTANTS
     float4 WarpForwardPivot;
     float4 WarpViewProjRowY;
 
+    // The texture coordinate transform (ADR-0324), written at every draw: see UvTransform.fxh.
+    float4 UvTransform = float4(1, 1, 0, 0);
+
     float4x4 World _vs(c34) _cb(c33);
     float3x3 WorldInverseTranspose _vs(c38) _cb(c37);
     float4x4 ShadowLightViewProjection _ps(c102) _cb(c92);
@@ -258,6 +261,7 @@ END_CONSTANTS
 #include "ColorPipeline.fxh"
 #include "Fog.fxh"
 #include "DepthWarp.fxh"
+#include "UvTransform.fxh"
 
 #define HAS_ENVIRONMENT_BINDINGS 1
 #define HAS_FORWARD_SHADOW_BINDINGS 1
@@ -636,7 +640,7 @@ VSOutputPixelLightingTx VSLitPbr(VSInputNmTx vin)
     SetCommonVSOutputParamsPixelLighting;
 
     vout.Diffuse = float4(1, 1, 1, 1);
-    vout.TexCoord = vin.TexCoord;
+    vout.TexCoord = ApplyUvTransform(vin.TexCoord);
 
     return vout;
 }
@@ -653,7 +657,7 @@ VSOutputPixelLightingTx VSLitPbrVc(VSInputNmTxVc vin)
     SetCommonVSOutputParamsPixelLighting;
 
     vout.Diffuse = vin.Color;
-    vout.TexCoord = vin.TexCoord;
+    vout.TexCoord = ApplyUvTransform(vin.TexCoord);
 
     return vout;
 }
@@ -670,7 +674,7 @@ VSOutputPixelLightingTxTan VSLitPbrTangent(VSInputNmTxTan vin)
     vout.PositionWS = float4(cout.Pos_ws, 1);
     vout.NormalWS = cout.Normal_ws;
     vout.Diffuse = float4(1, 1, 1, 1);
-    vout.TexCoord = vin.TexCoord;
+    vout.TexCoord = ApplyUvTransform(vin.TexCoord);
     vout.TangentWS = normalize(mul(vin.Tangent.xyz, (float3x3)World));
     vout.BitangentWS = cross(vout.NormalWS, vout.TangentWS) * vin.Tangent.w;
 
@@ -689,7 +693,7 @@ VSOutputPixelLightingTxTan VSLitPbrTangentVc(VSInputNmTxTanVc vin)
     vout.PositionWS = float4(cout.Pos_ws, 1);
     vout.NormalWS = cout.Normal_ws;
     vout.Diffuse = vin.Color;
-    vout.TexCoord = vin.TexCoord;
+    vout.TexCoord = ApplyUvTransform(vin.TexCoord);
     vout.TangentWS = normalize(mul(vin.Tangent.xyz, (float3x3)World));
     vout.BitangentWS = cross(vout.NormalWS, vout.TangentWS) * vin.Tangent.w;
 

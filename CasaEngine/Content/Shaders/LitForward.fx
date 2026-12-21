@@ -161,6 +161,9 @@ BEGIN_CONSTANTS
     float4 WarpForwardPivot;
     float4 WarpViewProjRowY;
 
+    // The texture coordinate transform (ADR-0324), written at every draw: see UvTransform.fxh.
+    float4 UvTransform = float4(1, 1, 0, 0);
+
     float4x4 World _vs(c34) _cb(c33);
     float3x3 WorldInverseTranspose _vs(c38) _cb(c37);
     float4x4 ShadowLightViewProjection _ps(c102) _cb(c92);
@@ -175,6 +178,7 @@ END_CONSTANTS
 #include "ColorPipeline.fxh"
 #include "Fog.fxh"
 #include "DepthWarp.fxh"
+#include "UvTransform.fxh"
 
 #define HAS_ENVIRONMENT_BINDINGS 1
 #define HAS_FORWARD_SHADOW_BINDINGS 1
@@ -295,7 +299,7 @@ VSOutputTx VSBasicTx(VSInputTx vin)
     CommonVSOutput cout = ComputeCommonVSOutput(vin.Position);
     SetCommonVSOutputParams;
     
-    vout.TexCoord = vin.TexCoord;
+    vout.TexCoord = ApplyUvTransform(vin.TexCoord);
 
     return vout;
 }
@@ -309,7 +313,7 @@ VSOutputTx VSBasicTxVc(VSInputTxVc vin)
     CommonVSOutput cout = ComputeCommonVSOutput(vin.Position);
     SetCommonVSOutputParams;
     
-    vout.TexCoord = vin.TexCoord;
+    vout.TexCoord = ApplyUvTransform(vin.TexCoord);
     vout.Diffuse *= DecodeColor4(vin.Color);
     
     return vout;
@@ -350,7 +354,7 @@ VSOutputTx VSBasicVertexLightingTx(VSInputNmTx vin)
     CommonVSOutput cout = ComputeCommonVSOutputWithLighting(vin.Position, vin.Normal, 3);
     SetCommonVSOutputParams;
     
-    vout.TexCoord = vin.TexCoord;
+    vout.TexCoord = ApplyUvTransform(vin.TexCoord);
 
     return vout;
 }
@@ -364,7 +368,7 @@ VSOutputTx VSBasicVertexLightingTxVc(VSInputNmTxVc vin)
     CommonVSOutput cout = ComputeCommonVSOutputWithLighting(vin.Position, vin.Normal, 3);
     SetCommonVSOutputParams;
     
-    vout.TexCoord = vin.TexCoord;
+    vout.TexCoord = ApplyUvTransform(vin.TexCoord);
     vout.Diffuse *= DecodeColor4(vin.Color);
     
     return vout;
@@ -405,7 +409,7 @@ VSOutputTx VSBasicOneLightTx(VSInputNmTx vin)
     CommonVSOutput cout = ComputeCommonVSOutputWithLighting(vin.Position, vin.Normal, 1);
     SetCommonVSOutputParams;
     
-    vout.TexCoord = vin.TexCoord;
+    vout.TexCoord = ApplyUvTransform(vin.TexCoord);
 
     return vout;
 }
@@ -419,7 +423,7 @@ VSOutputTx VSBasicOneLightTxVc(VSInputNmTxVc vin)
     CommonVSOutput cout = ComputeCommonVSOutputWithLighting(vin.Position, vin.Normal, 1);
     SetCommonVSOutputParams;
     
-    vout.TexCoord = vin.TexCoord;
+    vout.TexCoord = ApplyUvTransform(vin.TexCoord);
     vout.Diffuse *= DecodeColor4(vin.Color);
     
     return vout;
@@ -464,7 +468,7 @@ VSOutputPixelLightingTx VSBasicPixelLightingTx(VSInputNmTx vin)
     SetCommonVSOutputParamsPixelLighting;
     
     vout.Diffuse = float4(1, 1, 1, DiffuseColor.a);
-    vout.TexCoord = vin.TexCoord;
+    vout.TexCoord = ApplyUvTransform(vin.TexCoord);
 
     return vout;
 }
@@ -480,7 +484,7 @@ VSOutputPixelLightingTx VSBasicPixelLightingTxVc(VSInputNmTxVc vin)
     
     vout.Diffuse.rgb = DecodeColor(vin.Color.rgb);
     vout.Diffuse.a = vin.Color.a * DiffuseColor.a;
-    vout.TexCoord = vin.TexCoord;
+    vout.TexCoord = ApplyUvTransform(vin.TexCoord);
     
     return vout;
 }
@@ -670,7 +674,7 @@ VSOutputPixelLightingTxTan VSBasicPixelLightingTxTan(VSInputNmTxTan vin)
     vout.PositionWS = float4(cout.Pos_ws, 1);
     vout.NormalWS = cout.Normal_ws;
     vout.Diffuse = float4(1, 1, 1, DiffuseColor.a);
-    vout.TexCoord = vin.TexCoord;
+    vout.TexCoord = ApplyUvTransform(vin.TexCoord);
     vout.TangentWS = normalize(mul(vin.Tangent.xyz, (float3x3)World));
     vout.BitangentWS = cross(vout.NormalWS, vout.TangentWS) * vin.Tangent.w;
 
@@ -690,7 +694,7 @@ VSOutputPixelLightingTxTan VSBasicPixelLightingTxTanVc(VSInputNmTxTanVc vin)
     vout.NormalWS = cout.Normal_ws;
     vout.Diffuse.rgb = DecodeColor(vin.Color.rgb);
     vout.Diffuse.a = vin.Color.a * DiffuseColor.a;
-    vout.TexCoord = vin.TexCoord;
+    vout.TexCoord = ApplyUvTransform(vin.TexCoord);
     vout.TangentWS = normalize(mul(vin.Tangent.xyz, (float3x3)World));
     vout.BitangentWS = cross(vout.NormalWS, vout.TangentWS) * vin.Tangent.w;
 

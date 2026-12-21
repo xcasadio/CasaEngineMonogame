@@ -29,7 +29,11 @@ float4 WarpEyeStrength;
 float4 WarpForwardPivot;
 float4 WarpViewProjRowY;
 
+// The texture coordinate transform (ADR-0324), written at every draw: the cut-out follows the colour pass. See UvTransform.fxh.
+float4 UvTransform = float4(1, 1, 0, 0);
+
 #include "DepthWarp.fxh"
+#include "UvTransform.fxh"
 
 DECLARE_TEXTURE(Texture, 0);
 
@@ -54,7 +58,7 @@ VS_OUTPUT VS_Main(VS_INPUT input)
         mul(float4(input.Position, 1.0f), WorldViewProj),
         ComputeDepthWarpDeltaY(mul(float4(input.Position, 1.0f), World).xyz));
     output.Position = clipPosition;
-    output.TexCoord = input.TexCoord;
+    output.TexCoord = ApplyUvTransform(input.TexCoord);
     output.ViewDepth = clipPosition.w;
     return output;
 }

@@ -40,9 +40,13 @@ float4   WarpEyeStrength;
 float4   WarpForwardPivot;
 float4   WarpViewProjRowY;
 
+// The texture coordinate transform (ADR-0324), written at every draw: see UvTransform.fxh.
+float4   UvTransform = float4(1, 1, 0, 0);
+
 #include "ColorPipeline.fxh"
 #include "Fog.fxh"
 #include "DepthWarp.fxh"
+#include "UvTransform.fxh"
 
 // --- VS ---
 
@@ -74,7 +78,7 @@ VS_OUTPUT VS_Main(VS_INPUT input)
     float3 positionWS = mul(float4(input.Position, 1.0f), World).xyz;
     float warpDeltaY = ComputeDepthWarpDeltaY(positionWS);
     output.Position = ApplyDepthWarpToClip(mul(float4(input.Position, 1.0f), WorldViewProj), warpDeltaY);
-    output.TexCoord = input.TexCoord;
+    output.TexCoord = ApplyUvTransform(input.TexCoord);
     output.PositionWS = positionWS + float3(0.0f, warpDeltaY, 0.0f);
     return output;
 }
