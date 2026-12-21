@@ -1,6 +1,6 @@
 # Plan agent IA — Décalage d'UV animé, sol le plus proche parmi des étages, décalage de profondeur par matériau, arguments du lanceur
 
-Plan proposé le 2026-12-21 à partir d'une lecture du code au commit `904058b6` (`main`). Il n'est **pas approuvé** : les décisions D2 → D20 ci-dessous sont des propositions de l'agent, à arbitrer avec l'auteur avant toute modification de code. Les points ouverts O1 → O12 sont les questions à trancher en même temps.
+Plan proposé le 2026-12-21 à partir d'une lecture du code au commit `904058b6` (`main`). **Approuvé et lancé par l'auteur le 2026-12-21**, avec ses réponses aux points ouverts O1 → O14 (consignées dans « Points ouverts ») et trois ajouts génériques A1 → A3 (décisions D21 → D25, tâches T1.4, T1.5 et T2.3 → T2.6). Les décisions D2 → D25 sont verrouillées ; celles que les réponses ont modifiées le disent.
 
 Ce fichier doit être mis à jour pendant le travail : l'icône au début de chaque tâche indique son statut courant.
 
@@ -17,7 +17,13 @@ Le chantier donne au moteur quatre capacités génériques, indépendantes les u
 3. **Décalage de profondeur par matériau** (phase 3). Une géométrie coplanaire, par exemple une route posée sur le sol, gagne le test de profondeur sans scintiller. C'est le *depth bias* ou *polygon offset* des moteurs modernes, réglé dans le matériau.
 4. **Arguments de ligne de commande du lanceur** (phase 4). Les arguments qui suivent le fichier de projet sont transmis au code de jeu chargé (la DLL de gameplay), de façon générique : le moteur n'interprète aucun de ces arguments.
 
-Ce chantier ne livre pas de rotation d'UV, d'animation d'UV par os ou par clé, ni de décalcomanie projetée. Il ne change pas le format `.collisionMesh` et n'ajoute pas d'analyseur d'options en ligne de commande.
+Trois ajouts de l'auteur, génériques, complètent les phases 1 et 2 :
+
+- **A1** (phase 1) : défilement à l'intérieur d'un sous-rectangle de la texture, avec bouclage dans ce rectangle. C'est le besoin d'un jeu qui fait défiler une zone d'une page de texture partagée : un décalage d'UV global ne suffit pas.
+- **A2** (phase 2) : désactivation d'un groupe de triangles du champ de triangles, ignoré par toutes les requêtes de sol, comme on coupe un collider dans Unity ou Godot.
+- **A3** (phase 2) : priorité de repli par triangle dans la requête de l'étage le plus proche.
+
+Ce chantier ne livre pas de rotation d'UV, d'animation d'UV par os ou par clé, ni de décalcomanie projetée. Il ne change pas le format `.collisionMesh` (D24) et n'ajoute pas d'analyseur d'options en ligne de commande.
 
 ## État vérifié du dépôt (2026-12-21, `904058b6`)
 
@@ -41,8 +47,10 @@ Les chemins de shaders sont relatifs à `CasaEngine/Content/Shaders/`.
 
   `UnlitTextureMaterial` n'a ni carreau ni décalage (`UnlitTextureMaterial.cs:13-93`), et sa création compilée ne lit que la texture, la teinte et l'alpha (`MaterialCompiler.cs:364-376`).
 - **Les propriétés de matériau acceptent un `Vector2`.** Le type existe (`Definitions/MaterialPropertyType.cs`), ainsi que sa valeur (`Runtime/MaterialValue.cs:56`) et sa sérialisation (`Serialization/MaterialValueJsonSerializer.cs:19`, `:51`). L'éditeur ne le saisit pas : l'analyse de texte de `CasaEngine.Editor/Controls/MaterialAssetInspectorPanel.cs:764-816` traite `Boolean`, `Float`, `Integer`, `Color`, `Texture` et `Vector3`, mais pas `Vector2`. La commande distante le traite (`CasaEngine.Editor/Remote/EditorRemoteMaterialCommands.cs:159`).
+- **Les surcharges de propriété d'un slot ne passent que par un bloc de propriétés.** `StaticModelMaterialOverrideResolver` (`Rendering/Models/StaticModelMaterialOverrideResolver.cs:118-188`) construit un `MaterialPropertyBlock` par `MaterialInstancePropertyBlockMapper`, qui ne connaît qu'une liste fixe de propriétés par définition (`Runtime/MaterialInstancePropertyBlockMapper.cs:107-245`). Une propriété hors de cette liste, comme `detail_tiling`, n'a aucun effet en surcharge d'instance. Le bloc n'est appliqué que dans la passe de couleur (`Rendering/Draw/RenderPass.cs:89`), ni dans la prépasse, ni dans les ombres, ni dans le chemin instancié (`InstanceBatcher.cs:117`).
 - **Surcharges par instance.** `StaticModelSubMeshComponent` transmet `PropertyOverrides` et `PropertyOverridesBySlotIndex` à `StaticMeshRendererComponent.AddMesh` (`StaticModelSubMeshComponent.cs:39-51`, `:90-98`). Le parent les remplit depuis ses surcharges de slot (`StaticModelComponent.cs:270-273`). Un `MaterialPropertyBlock` est appliqué après `Bind` (`Runtime/MaterialPropertyBlock.cs:76-96`). Il range ses valeurs dans un `Dictionary<string, object>` (`:23`), donc un `Vector2` y est mis en boîte à chaque `Set`.
-- **Horloges disponibles au dessin.** `RenderContext` porte le `GameTime` de MonoGame (`Rendering/RenderContext.cs:16`), qui ne s'arrête ni en pause ni quand un monde dort. `GameManager` tient un temps total mis à l'échelle (`Application/GameManager.cs:38`, `:213-216`) et le passe au monde dans un `FrameTime` (`Core/Time/FrameTime.cs:23-31`, `TotalTime` compris). `World.Update(FrameTime)` le reçoit (`Scene/World/World.cs:1045-1066`) mais ne le garde pas : aucun membre de `World` ne l'expose (recherche `TotalTime` dans `Scene/World/*.cs`).
+- **Horloges disponibles au dessin.** `RenderContext` porte le `GameTime` de MonoGame (`Rendering/RenderContext.cs:16`), qui ne s'arrête ni en pause ni quand un monde dort. `GameManager` tient un temps total mis à l'échelle (`Application/GameManager.cs:38`, `:213-216`) et le passe au monde dans un `FrameTime` (`Core/Time/FrameTime.cs:23-31`, `TotalTime` compris). `World.Update(FrameTime)` le reçoit (`Scene/World/World.cs:1045-1066`) mais ne le garde pas : aucun membre de `World` ne l'expose (recherche `TotalTime` dans `Scene/World/*.cs`). Ce temps total est celui de `GameManager`, commun à tous les mondes : il continue d'avancer pendant qu'un monde dort.
+- **Chemin d'un modèle statique jusqu'au dessin.** `StaticModelSubMeshComponent.Draw` soumet son maillage par `StaticMeshRendererComponent.AddMesh` (`StaticModelSubMeshComponent.cs:79-99`) ; le composant connaît son monde. Le moteur de rendu est un composant du jeu, commun à tous les mondes ; `Flush` construit un `RenderItem` par sous-maillage (`StaticMeshRendererComponent.cs:343-413`). Les sites qui lient un matériau à partir d'un `RenderItem` sont `RenderPass.DrawItem` (`Rendering/Draw/RenderPass.cs:87`, passes opaque et transparente), `InstanceBatcher.DrawInstancedGroup` (`:117`, groupes par (tampon de sommets, matériau, réception des ombres), `StaticMeshRendererComponent.cs:441`), `SceneDepthPass.DrawItemDepth` et `ShadowPass.DrawShadowCaster`. Le chemin des modèles à squelette appelle aussi `Bind` des matériaux (`SkinnedMeshRendererComponent.cs:879`, `:972`).
 - **glTF.** Le lecteur des modèles à squelette ignore `KHR_texture_transform` et l'écrit dans un avertissement (`Assets/Animations/GltfRiggedMaterialReader.cs:336-339`). Un fichier qui l'exige dans `extensionsRequired` est refusé (`CasaEngine.Tests/Animation/GltfRiggedModelReaderTests.cs:362-370`). Un test d'import statique couvre ce même cas (`CasaEngine.Tests/Graphics/StaticModelImportOutputTests.cs:338-339`). `RiggedMaterialTexture` ne garde pas de transformation (`Rendering/Models/RiggedModelMaterial.cs:57-62`).
 - **Ce que font les autres moteurs** (documentation officielle lue le 2026-12-21) :
   - Unity : `Material.SetTextureOffset` pose le décalage d'une texture nommée par le shader. L'exemple de la page fait défiler une texture avec `Time.time * scrollSpeed`, écrit à chaque `Update` (<https://docs.unity.com/en-us/engine/current/script-reference/unityengine/material/settextureoffset>, redirection de `docs.unity3d.com/ScriptReference/Material.SetTextureOffset.html`).
@@ -62,6 +70,12 @@ Les chemins de shaders sont relatifs à `CasaEngine/Content/Shaders/`.
   - **Pose au sol.** `TryUpdateGroundFromField` (`:1651-1710`) part d'une origine à `pied avant le pas + max(StepHeight, |Δ vertical|)` (`:1666-1668`). Hors du mode `TriangleMover`, il prend le plus haut des quatre coins (`TryProbeFieldMaxGroundHeight`, `:1719-1752`). Il accepte ce sol entre `pied après le pas − GroundSnapDistance` et l'origine (`:1690-1693`).
   - **Conséquence.** Avec deux étages dans la bande, la règle « au niveau ou en dessous de l'origine » prend l'étage le plus haut, c'est-à-dire celui qui est le plus près de `pied + StepHeight` et non du pied.
   - Le mode `TriangleMover` sonde une seule fois, sous le centre (`:1674-1680`). `ResolveTriangleMover` ne le choisit que si `FieldMoveMode == TriangleMover` (`:1277-1292`).
+- **Activation et groupes, aujourd'hui** (lu le 2026-12-21 pour A2 et A3) :
+  - chaque triangle a un groupe (`CollisionMeshTriangle.Group`, `CollisionMeshTriangle.cs:56-57`), un masque, une étiquette et des drapeaux libres `Flags` auxquels « le moteur ne donne aucun sens » (`:65-66`) ;
+  - le champ a déjà `SetGroupActive` et `SetTriangleActive` (`TriangleMeshCollisionField.cs:137-158`). **Mais un triangle inactif reste trouvé** : « An inactive triangle still reports its ground, as not walkable, and may not be entered » (`:133-136`). `Sample` appelle `FindGround` sans filtre d'activation puis marque le sol non praticable (`:235-254`, `IsWalkableTriangle` `:165-166`). C'est l'inverse d'A2, où un groupe coupé est ignoré et laisse voir l'étage du dessous (voir O15) ;
+  - l'état d'activation est capturé et restauré par `CaptureState` et `RestoreState` (`:198-215`) ;
+  - le format v2 a un octet réservé (0) dans chaque triangle, après le masque (`CollisionTriangleMeshFormat.cs:19`).
+- **Contenance horizontale.** `ContainsHorizontal` (`CollisionTriangleMesh.cs:312-318`) retient un point si ses trois distances signées aux droites des arêtes (`EdgeDistance`, positives à l'intérieur, `:327-328`) sont au moins `−Tolerance`.
 - **Tests existants** : `CasaEngine.Tests/Physics/CollisionTriangleMeshTests.cs`, `CollisionTriangleMeshGridTests.cs`, `TriangleMeshCollisionFieldWalkTests.cs`, `CharacterFieldMoveModeTests.cs`, `CharacterControllerTriangleFieldTests.cs`, `CharacterControllerFieldAwareMoverTests.cs` et les données `TriangleMeshTestData.cs`.
 - **Démo** : `CasaEngine.Demos/Demos/TriangleCollisionFieldDemo.cs` (un sol, une rampe et une plateforme ; contrôleur en `TriangleMover`, `:19-20`). Documentation : `docs/engine/triangle-collision-field.md`.
 
@@ -110,7 +124,7 @@ Les chemins de shaders sont relatifs à `CasaEngine/Content/Shaders/`.
   - `ShaderWrapper.SetParameter` ignore en silence un paramètre absent (relevé dans le plan cité). Une constante doit donc être liée pour chaque shader qui la déclare, et un test le vérifie.
   - Des tests figent du texte de shader : `CasaEngine.Tests/Rendering/*ShaderCoverageTests.cs` (`LightingShaderCoverageTests`, `PbrShaderCoverageTests`, `FogShaderCoverageTests`, `DepthWarpShaderCoverageTests`, `SceneDepthShaderCoverageTests`…).
 - **Documentation.** Un document de `docs/engine/` décrit le code présent, sous un en-tête `Status`, `Verified against`, `Summary`, `Code`. Contrôle : `bash Tools/check-docs.sh --strict` (`AGENTS.md` §11). Documents concernés : `docs/engine/materials-workflow.md`, `docs/engine/triangle-collision-field.md`, `docs/engine/walk-mesh.md`, `docs/engine/effect-file-inventory.md`.
-- **ADR.** La dernière ADR de `main` est [0323](../decisions/0323-shifting-a-group-of-entities-is-an-origin-change.md). Aucune branche locale ne porte une ADR numérotée 0324 ou plus (`git ls-tree` de chaque branche, le 2026-12-21). Les numéros proposés sont **0324 à 0327**, à revérifier au moment de l'écriture : le [README](../decisions/README.md) note des renumérotations lors des fusions.
+- **ADR.** La dernière ADR de `main` est [0323](../decisions/0323-shifting-a-group-of-entities-is-an-origin-change.md). Aucune branche locale ne porte une ADR numérotée 0324 ou plus (`git ls-tree` de chaque branche, le 2026-12-21). Les numéros prévus sont **0324 à 0330** (0324 et 0325 en phase 1, 0326 à 0328 en phase 2, 0329 en phase 3, 0330 en phase 4), à revérifier au moment de l'écriture : le [README](../decisions/README.md) note des renumérotations lors des fusions.
 - **Arbre de travail.** Worktree dédié, branche `chantier/animated-uv-nearest-floor-depth-offset-launch-args` créée depuis `main` = `904058b6`, sans changement préexistant.
 
 ## Décisions verrouillées
@@ -119,47 +133,50 @@ Les chemins de shaders sont relatifs à `CasaEngine/Content/Shaders/`.
 |---|---|
 | D1 | Base du chantier : `main` = `904058b6`, qui est aussi le pointeur du sous-module dans le projet qui l'utilise (vérifié le 2026-12-21). |
 
-## Décisions proposées (à arbitrer avant le code)
-
-Chaque proposition devient une décision verrouillée une fois approuvée par l'auteur. Les ADR citent ces références.
+Les décisions D2 → D25 ont été approuvées le 2026-12-21. Les ADR citent ces références.
 
 ### Phase 1 — Décalage d'UV
 
-| Réf | Proposition |
+| Réf | Décision |
 |---|---|
-| D2 | **Données.** Trois propriétés additives dans les définitions `lit-diffuse`, `unlit-texture` et `lit-pbr` (`BuiltInMaterialDefinitions.cs`), groupe `Textures`, drapeau `SupportsOverrides` :<ul><li>`uv_offset` (`Vector2`, défaut `(0, 0)`) ;</li><li>`uv_scale` (`Vector2`, défaut `(1, 1)`) ;</li><li>`uv_scroll_velocity` (`Vector2`, en UV par seconde, défaut `(0, 0)`).</li></ul>Une propriété absente prend sa valeur par défaut : les `.material` existants sont inchangés à l'octet près, et leur rendu aussi. |
-| D3 | **Formule.** `uv' = uv × uv_scale + o`, avec `o = frac(uv_offset + uv_scroll_velocity × t)`, calculé en C# en `double` puis réduit à `[0, 1)` pour garder la précision sur une longue session. C'est l'ordre « échelle puis translation » de `KHR_texture_transform`, sans rotation. La transformation s'applique aux UV du sommet (`TEXCOORD0`) dans le VS, donc à **toutes** les textures du matériau : base, normales, métal-rugosité, occlusion, émission. La texture de détail garde `DetailTiling` par-dessus : `uv' × DetailTiling`. Voir O1. |
-| D4 | **Horloge.** `t` est le temps total mis à l'échelle du monde dessiné, celui que `GameManager` passe dans `FrameTime.TotalTime`. `World` le garde à chaque `Update` dans une propriété publique en lecture seule, nouvelle et additive. Le défilement s'arrête donc avec la pause, l'échelle de temps et le sommeil d'un monde. Il n'est pas lu depuis `RenderContext.GameTime`, qui ne s'arrête jamais. Voir O2. |
-| D5 | **Surcharge par le jeu.** Le jeu peut poser `uv_offset` par composant et par slot avec les surcharges de propriétés qui existent déjà (`MaterialSlotOverride`, puis `PropertyOverridesBySlotIndex`). Il peut aussi passer par une API C# sans allocation sur `StaticModelComponent` : `SetUvOffset(int slotIndex, Vector2 offset)` et `ClearUvOffset(int slotIndex)`, stockés dans un tableau du composant plutôt que dans un `MaterialPropertyBlock`, qui met en boîte. Voir O3. |
-| D6 | **Couverture.** Le décalage s'applique dans les techniques de couleur de `LitForward` (`LitForward_PixelLighting_*`, les seules atteintes, d'après le plan cité), de `LitPbr` et d'`UnlitTexture`, ainsi que dans `SceneDepth` et `ShadowDepth` pour la découpe `AlphaTest`. Restent hors du décalage, et c'est documenté : les modèles à squelette (`skinEffect.fx`), `KHR_texture_transform` à l'import, les sprites, les tilemaps et les particules. Voir O4 et O5. |
-| D7 | **Shaders.** Une constante `float4 UvTransform` (`xy` = échelle, `zw` = décalage) par shader, appliquée dans le VS par une fonction d'un include partagé `UvTransform.fxh`. Elle vaut `(1, 1, 0, 0)` par défaut : la sortie est identique au pixel près quand rien n'est réglé. Chaque site qui lie un matériau la pose : `UnlitTextureMaterial.Bind`, `LitDiffuseMaterial.Bind`, `LitPbrMaterial.Bind`, `SceneDepthPass.DrawItemDepth` et `ShadowPass`. |
+| D2 | **Données** (modifiée après lecture du code, voir D5). Propriétés additives dans les définitions `lit-diffuse`, `unlit-texture` et `lit-pbr` (`BuiltInMaterialDefinitions.cs`), groupe `Textures`, **sans** drapeau `SupportsOverrides` :<ul><li>`uv_offset` (`Vector2`, défaut `(0, 0)`) ;</li><li>`uv_scale` (`Vector2`, défaut `(1, 1)`) ;</li><li>`uv_scroll_velocity` (`Vector2`, en UV par seconde, défaut `(0, 0)`) ;</li><li>`uv_wrap_rect_min` et `uv_wrap_rect_max` (`Vector2`, défaut `(0, 0)`), le rectangle de bouclage d'A1 (D21).</li></ul>Une propriété absente prend sa valeur par défaut : les `.material` existants sont inchangés à l'octet près, et leur rendu aussi. Une valeur non finie est lue comme sa valeur par défaut. |
+| D3 | **Formule.** `uv' = uv × uv_scale + o`, avec `o = uv_offset + frac(uv_scroll_velocity × t)`. La partie animée est calculée en C# en `double` et réduite à `[0, 1)` pour garder la précision sur une longue session ; la partie fixe `uv_offset` n'est pas réduite, pour qu'un décalage fixe garde son effet avec un échantillonneur `Clamp`. La réduction ne change rien avec un adressage `Wrap` ; avec `Clamp`, un défilement se répète au lieu de sortir de la texture, ce qui est documenté. C'est l'ordre « échelle puis translation » de `KHR_texture_transform`, sans rotation. La transformation s'applique aux UV du sommet (`TEXCOORD0`) dans le VS, donc à **toutes** les textures du matériau (O1 : une seule transformation par matériau) : base, normales, métal-rugosité, occlusion, émission. La texture de détail garde `DetailTiling` par-dessus : `uv' × DetailTiling`. |
+| D4 | **Horloge** (O2). `t` est le temps mis à l'échelle **du monde** : `World` cumule en `double` le `FrameTime.DeltaTime` reçu par chaque `Update` dans une propriété publique en lecture seule, nouvelle et additive. Le défilement s'arrête donc avec la pause (échelle de temps nulle) et quand le monde dort, sans saut au réveil, ce que le temps total commun de `GameManager` ne garantit pas. Il n'est pas lu depuis `RenderContext.GameTime`, qui ne s'arrête jamais. **Chemin jusqu'au rendu** : le temps ne passe ni par la caméra ni par `RenderFrame`. Le composant qui soumet le maillage lit le temps de son propre monde et le passe à `AddMesh`, comme la matrice monde ; `Flush` en tire la transformation de chaque `RenderItem`. Le rendu ne dépend donc pas du monde, et deux mondes dessinés dans la même vue gardent chacun leur horloge. |
+| D5 | **Surcharge par le jeu** (O3, modifiée après lecture du code). Les surcharges de propriétés d'un slot passent par un bloc de propriétés appliqué à la seule passe de couleur, avec une liste fixe de propriétés : elles ne peuvent porter ni un décalage qui dépend du temps, ni la découpe de la prépasse et des ombres. Les propriétés d'UV ne sont donc pas surchargeables par slot (pas de `SupportsOverrides`, D2). Le jeu passe par une API C# sans allocation sur `StaticModelComponent` : `SetUvOffset(int slotIndex, Vector2 offset)` et `ClearUvOffset(int slotIndex)`, stockés dans des tableaux du composant, partagés avec ses sous-maillages générés. Une surcharge **remplace** le décalage animé du matériau pour ce slot (`o = offset`, non réduit) ; l'échelle et le rectangle de bouclage restent ceux du matériau. Elle s'applique aux passes de couleur, de profondeur et d'ombres. |
+| D6 | **Couverture.** Le décalage s'applique dans toutes les techniques de `LitForward`, de `LitPbr` et d'`UnlitTexture`, ainsi que dans `SceneDepth` et `ShadowDepth` pour la découpe `AlphaTest`. Restent hors du décalage, et c'est documenté : les modèles à squelette (`skinEffect.fx`, O4), `KHR_texture_transform` à l'import (O5, plus tard), les sprites, les tilemaps et les particules. |
+| D7 | **Shaders et liaison.** Une constante `float4 UvTransform` (`xy` = échelle, `zw` = décalage) par shader, appliquée dans le VS par une fonction d'un include partagé `UvTransform.fxh`. Elle vaut `(1, 1, 0, 0)` par défaut : la sortie est identique au pixel près quand rien n'est réglé. Les trois `Bind` des matériaux posent l'identité, pour que tout chemin qui ne passe pas par un `RenderItem` (modèles à squelette compris) dessine sans transformation. Chaque site qui dessine un `RenderItem` pose ensuite la valeur de l'élément : `RenderPass.DrawItem`, `InstanceBatcher.DrawInstancedGroup`, `SceneDepthPass.DrawItemDepth` et `ShadowPass.DrawShadowCaster`. La transformation entre dans la clé des groupes instanciés, pour que deux éléments aux transformations différentes ne partagent pas un dessin. |
+| D21 | **Bouclage dans un sous-rectangle** (A1). Le rectangle `[uv_wrap_rect_min, uv_wrap_rect_max]` est actif quand `max > min` sur les deux axes ; sinon (défaut `(0, 0)`, `(0, 0)`) il n'y a pas de bouclage. Actif, le pixel shader ramène la coordonnée transformée dans le rectangle : `uv'' = min + frac((uv' − min) / taille) × taille`, puis la borne à `[min + h, max − h]`, où `h` vaut un demi-texel de la texture de base (zéro sans texture). Le demi-texel garantit qu'aucun texel hors du rectangle n'est lu, en filtrage au plus proche (le texel choisi ne change pas) comme en filtrage linéaire (pas de mélange avec la zone voisine au bord). Le bouclage est fait au pixel, pas au sommet : un triangle qui couvre la couture boucle au milieu de lui-même. Avec un rectangle actif, la partie animée du décalage est réduite modulo la taille du rectangle au lieu de 1 (même précision, aucun effet visible puisque le shader boucle). **Limites documentées** : à la couture, la dérivée des UV saute ; avec des mipmaps ou un filtrage anisotrope, une ligne d'un texel peut apparaître et les niveaux réduits mélangent les zones voisines : une page partagée se dessine sans mipmaps. Le rectangle s'applique à toutes les textures du matériau (O1). Constantes : `UvWrapRect` (`xy` = min, `zw` = taille, taille nulle = inactif) et `UvWrapClamp` (bornes avec le demi-texel), posées avec `UvTransform`. |
 
 ### Phase 2 — Sol le plus proche
 
-| Réf | Proposition |
+| Réf | Décision |
 |---|---|
-| D8 | **Requête du maillage.** `CollisionTriangleMesh.FindNearestGround(float a, float b, float height, float maxAbove, float maxBelow)`, sans allocation. Parmi les triangles qui contiennent le point à l'horizontale (même test que `FindGround`, `:231-236`), elle retient ceux où `−maxAbove ≤ delta ≤ maxBelow` et rend celui dont `|delta|` est le plus petit. À égalité, le triangle en dessous (`delta ≥ 0`) l'emporte, puis l'indice le plus bas. `FindGround` et le contrat de `TrySampleGround` ne changent pas. Voir O6. |
-| D9 | **Requête publique du champ.** `TriangleMeshCollisionField.TrySampleNearestGround(in Vector3 worldPosition, float maxAbove, float maxBelow, uint walkabilityMask, out GroundSample sample)`. Elle rend un `GroundSample` rempli comme `Sample` (`:247-252`), avec l'identifiant du triangle. La requête vit sur le champ de triangles seulement : `ICollisionField` ne change pas, et `HeightGridCollisionField` n'a qu'un étage. Voir O7. |
-| D10 | **Option du contrôleur.** Nouveau réglage `CharacterControllerSettings.FieldGroundSelection`, sérialisé en `field_ground_selection` et omis quand il vaut sa valeur par défaut. Valeurs : `AtOrBelowProbe` (défaut, comportement actuel, inchangé) et `NearestToFoot`. En mode `Footprint` avec `NearestToFoot` et un champ `TriangleMeshCollisionField` :<ul><li>la pose au sol (`TryProbeFieldMaxGroundHeight`) sonde chaque coin avec `TrySampleNearestGround` autour du pied après le pas, avec `maxAbove = StepHeight` et `maxBelow = GroundSnapDistance + |Δ vertical|` (les bornes de la bande d'aujourd'hui), puis garde le plus haut des coins comme aujourd'hui ;</li><li>le blocage horizontal (`IsHorizontalMoveBlocked`) sonde chaque coin autour du pied, avec la même borne haute, et une chute sans limite en dessous.</li></ul>Avec un autre champ, l'option n'a pas d'effet et le dit une seule fois dans le journal. Voir O8. |
+| D8 | **Requête du maillage.** `CollisionTriangleMesh.FindNearestGround(float a, float b, float height, float maxAbove, float maxBelow)`, sans allocation. Parmi les triangles qui contiennent le point à l'horizontale (même test que `FindGround`, `:231-236`), elle retient ceux où `−maxAbove ≤ delta ≤ maxBelow` et rend celui dont `|delta|` est le plus petit. À égalité, le triangle en dessous (`delta ≥ 0`) l'emporte, puis l'indice le plus bas (O6). `FindGround` et le contrat de `TrySampleGround` ne changent pas. Le filtre des groupes coupés (D22) et la règle de repli (D24, D25) s'y ajoutent. |
+| D9 | **Requête publique du champ** (O7 : sur le champ de triangles seulement). `TriangleMeshCollisionField.TrySampleNearestGround(in Vector3 worldPosition, float maxAbove, float maxBelow, uint walkabilityMask, out GroundSample sample)`. Elle rend un `GroundSample` rempli comme `Sample` (`:247-252`), avec l'identifiant du triangle. `ICollisionField` ne change pas, et `HeightGridCollisionField` n'a qu'un étage. |
+| D10 | **Option du contrôleur** (O8, modifiée). Nouveau réglage `CharacterControllerSettings.FieldGroundSelection`, sérialisé en `field_ground_selection` et omis quand il vaut sa valeur par défaut. Valeurs : `AtOrBelowProbe` (défaut, comportement actuel, inchangé) et `NearestToFoot`. **Seulement en mode `Footprint`**, avec `NearestToFoot` et un champ `TriangleMeshCollisionField` :<ul><li>la pose au sol (`TryProbeFieldMaxGroundHeight`) sonde chaque coin avec `TrySampleNearestGround` autour du pied après le pas, avec `maxAbove = StepHeight` et **sans borne en dessous** (`maxBelow = float.MaxValue`), puis garde le plus haut des coins comme aujourd'hui ; la bande d'acceptation actuelle de `TryUpdateGroundFromField` reste appliquée au résultat ;</li><li>le blocage horizontal (`IsHorizontalMoveBlocked`) sonde chaque coin autour du pied, avec la même borne haute, et une chute sans limite en dessous.</li></ul>Avec un autre champ ou un autre mode, l'option n'a pas d'effet et le dit une seule fois dans le journal. |
 | D11 | **Débogage.** La vue de débogage du contrôleur, si elle montre déjà le sol sondé, marque l'étage retenu ; sinon, rien n'est ajouté (à établir en T2.1). |
+| D22 | **Groupe coupé** (A2). Un groupe coupé est ignoré par toutes les requêtes de sol du champ de triangles : `TrySampleGround` (donc `FindGround` appelé par `Sample`), `TrySampleNearestGround`, la localisation de `Locate` et ce que le contrôleur utilise. Un étage d'un groupe coupé laisse donc voir l'étage du dessous, comme un collider désactivé. L'API runtime coupe et rétablit un groupe ; l'état est pris par `CaptureState` et `RestoreState` comme l'activation actuelle, et remis à zéro par `ResetState`. Le filtre se passe au maillage par un tableau d'état fourni par le champ, sans allocation : le maillage, partagé, ne garde aucun état. **Forme de l'API et rapport avec `SetGroupActive` à trancher avant T2.3 (O15).** |
+| D23 | **Aucun changement de format pour A2** : le groupe existe déjà par triangle dans le `.collisionMesh` v1 et v2. |
+| D24 | **Priorité de repli : propriété runtime, pas de changement de format** (A3, choix de l'agent délégué par l'auteur). Le champ garde un drapeau « repli » par triangle, faux par défaut, posé par `SetTriangleFallback(int triangle, bool fallback)`, et un utilitaire `MarkFallbackTrianglesFromFlags(uint flagMask)` marque les triangles dont les drapeaux libres croisent un masque choisi par le jeu. Justification : <ul><li>le format garde sa règle « les drapeaux sont libres, le moteur ne leur donne aucun sens » (`CollisionMeshTriangle.cs:65`), aucun fichier existant ne change de sens ;</li><li>aucune version 3 du format n'est nécessaire, donc ni convertisseur, ni double lecture, ni test d'or nouveau ;</li><li>le jeu qui a déjà un bit de repli dans ses drapeaux le donne au moteur en une ligne au chargement ; un autre jeu peut le poser par triangle ;</li><li>l'option écartée, un octet de priorité dans une version 3 (l'octet réservé de v2, `CollisionTriangleMeshFormat.cs:19`), figerait dans le format une règle de la seule requête d'étage, et devrait encore garder la lecture v1 et v2.</li></ul>L'état de repli suit `CaptureState`, `RestoreState` et `ResetState` comme les masques. |
+| D25 | **« Touché sur son bord », définition.** Pour un point horizontal `(a, b)` et un triangle, soit `e` la plus petite des trois distances signées aux droites de ses arêtes (`EdgeDistance`, positive à l'intérieur). Le triangle contient le point si `e ≥ −Tolerance` (test actuel). Il est **touché sur son bord** si `−Tolerance ≤ e ≤ Tolerance`, et **touché à l'intérieur** si `e > Tolerance`. Règle de `FindNearestGround` : parmi les candidats (contenance, bornes verticales, groupe non coupé), un triangle de repli touché sur son bord n'est retenu que si **aucun autre candidat** n'existe ; s'il en existe, le choix (D8) se fait parmi les autres seulement. Un triangle de repli touché à l'intérieur est un candidat ordinaire. La règle ne concerne que la requête de l'étage le plus proche ; `FindGround` ne change pas. |
 
 ### Phase 3 — Décalage de profondeur
 
-| Réf | Proposition |
+| Réf | Décision |
 |---|---|
-| D12 | **Données.** Deux champs additifs de `MaterialAsset`, à côté de `rasterizer_state` : `depth_bias` et `slope_scale_depth_bias` (`float`, défaut 0), sérialisés seulement quand ils ne valent pas 0. Un biais négatif rapproche le polygone de la caméra, comme le `units` d'Unity. La valeur de `depth_bias` est exprimée dans une unité indépendante du backend, fixée par la mesure de T3.2. Voir O9. |
-| D13 | **Mécanisme.** Le biais passe par `RasterizerState.DepthBias` et `SlopeScaleDepthBias`, sans aucun changement de shader. Le matériau compilé reçoit un `RasterizerState` créé une fois à la compilation, en copiant le mode de culling du préréglage nommé et en ajoutant le biais. Il est mis en cache par triplet (culling, biais, pente) pour que des matériaux égaux partagent la même référence : `RenderStateCache` compare les états par référence (`:82`). Rien n'est alloué au dessin. Le chemin à double face des modèles à squelette, qui remplace l'état par `CullNone`, reçoit la même règle. Voir O10. |
-| D14 | **Passes.** Le biais s'applique dans la passe de couleur et dans la prépasse de profondeur, pour que le SSAO voie la route au-dessus du sol. Il ne s'applique **pas** à la passe d'ombres, qui a son propre biais par lumière : `ShadowPass` garde le seul culling du matériau. Voir O11. |
-| D15 | **Éditeur.** Les états de rendu ne sont pas édités dans l'Inspector aujourd'hui. Le biais s'écrit donc dans le `.material` et par la commande distante. Un champ d'Inspector est hors périmètre, sauf demande (O12). |
+| D12 | **Données.** Deux champs additifs de `MaterialAsset`, à côté de `rasterizer_state` : `depth_bias` et `slope_scale_depth_bias` (`float`, défaut 0), sérialisés seulement quand ils ne valent pas 0. Un biais négatif rapproche le polygone de la caméra, comme le `units` d'Unity. **L'unité est d'abord mesurée** (T3.2, O9) ; si les deux backends diffèrent, la mise en œuvre passe au décalage en espace de clip dans le VS (option de repli de T3.1). |
+| D13 | **Mécanisme.** Le biais passe par `RasterizerState.DepthBias` et `SlopeScaleDepthBias`, sans aucun changement de shader (sauf repli d'O9). Le matériau compilé reçoit un `RasterizerState` créé une fois à la compilation, en copiant le mode de culling du préréglage nommé et en ajoutant le biais. Il est mis en cache par triplet (culling, biais, pente) pour que des matériaux égaux partagent la même référence : `RenderStateCache` compare les états par référence (`:82`). Rien n'est alloué au dessin. **Modèles à squelette exclus** (O10) : leur chemin à double face n'est pas touché. |
+| D14 | **Passes.** Le biais s'applique dans la passe de couleur et dans la prépasse de profondeur, pour que le SSAO voie la route au-dessus du sol. Il ne s'applique **pas** à la passe d'ombres (O11, confirmé), qui a son propre biais par lumière : `ShadowPass` garde le seul culling du matériau. |
+| D15 | **Éditeur.** Les états de rendu ne sont pas édités dans l'Inspector (O12 : non). Le biais s'écrit donc dans le `.material` et par la commande distante. |
 
 ### Phase 4 — Arguments du lanceur
 
-| Réf | Proposition |
+| Réf | Décision |
 |---|---|
 | D16 | **Forme de la ligne de commande.** `CasaEngine.Launcher <projet.json> [arguments du jeu…]`. Tout ce qui suit le premier argument est transmis tel quel, dans l'ordre, sans interprétation. Le séparateur `--` n'a pas de sens particulier pour le moteur. |
 | D17 | **Conflit avec `args[2]`.** La lecture positionnelle de `CasaEngineGame.cs:520-536` reste pour les appelants qui ne passent pas par le lanceur. Le lanceur fixe lui-même le dossier de contenu (`ContentPath`, champ public `:132`) à sa valeur par défaut, `AppContext.BaseDirectory/Content`, avant `Run`. Ainsi, un argument de jeu n'est jamais pris pour un dossier de contenu. |
 | D18 | **API.** `EngineRuntimeContext.LaunchArguments` (`IReadOnlyList<string>`, vide par défaut, jamais `null`), rempli par le lanceur avant la création du jeu. Le code de jeu le lit par une nouvelle interface optionnelle `IPluginWithContext : IPlugin` avec `Initialize(PluginContext context)`, où `PluginContext` porte `LaunchArguments` et le chemin du projet. `AssemblyManager.Load` reçoit le contexte et appelle la surcharge si le plugin l'implémente, sinon `Initialize()` comme aujourd'hui. Les plugins existants ne changent pas. Voir O13. |
-| D19 | **Éditeur.** En Play dans l'éditeur, `LaunchArguments` est vide. Un champ « arguments de Play » est hors périmètre, sauf demande (O14). |
+| D19 | **Éditeur.** En Play dans l'éditeur, `LaunchArguments` est vide. Pas de champ « arguments de Play » (O14 : non). |
 | D20 | **Aucune donnée globale nouvelle.** Les arguments ne vont pas dans `GameSettings` (statiques globaux). Ils suivent le contexte du runtime, comme les autres données du lancement. |
 
 ## Règles d'exécution pour l'agent
@@ -231,11 +248,13 @@ Chaque proposition devient une décision verrouillée une fois approuvée par l'
 
 ## Phase 1 — Décalage d'UV animé par matériau
 
+Ordre d'exécution : T1.1 → T1.7. A1 est porté par T1.4 (ADR) et T1.5 (code).
+
 ### ⏳ T1.1 — ADR du décalage d'UV
 
 - Objectif : enregistrer D2 → D7.
 - Fichiers : `docs/decisions/0324-animated-uv-transform-per-material.md` (numéro à revérifier), `docs/decisions/README.md`.
-- Étapes : écrire l'ADR avec le skill `adr` (`Proposed`), en citant D2 → D7, les sources Unity, Unreal, Godot et glTF de l'état vérifié, et les options écartées : horloge `GameTime`, rotation, bloc de propriétés en boîte.
+- Étapes : écrire l'ADR avec le skill `adr` (`Proposed`), en citant D2 → D7, les sources Unity, Unreal, Godot et glTF de l'état vérifié, et les options écartées : horloge `GameTime`, horloge commune de `GameManager`, temps lu par la caméra, rotation, transformation par texture, surcharge par bloc de propriétés.
 - Validation : `bash Tools/check-docs.sh --strict`.
 - Commit : `docs(decisions): record the animated uv transform of materials`
 
@@ -247,45 +266,67 @@ Chaque proposition devient une décision verrouillée une fois approuvée par l'
   - `CasaEngine/Framework/Materials/Compilation/MaterialCompiler.cs` ;
   - `CasaEngine/Framework/Materials/Runtime/LitDiffuseMaterial.cs`, `LitPbrMaterial.cs`, `UnlitTextureMaterial.cs`, `MaterialBase.cs` ;
   - `CasaEngine/Framework/Rendering/Shaders/ShaderParameterNames.cs` ;
-  - un utilitaire `UvTransformShaderBinder` (sur le modèle de `DepthWarpShaderBinder`) ;
-  - `CasaEngine/Framework/Rendering/Draw/SceneDepthPass.cs`, `ShadowPass.cs` ;
-  - `CasaEngine/Framework/Scene/World/World.cs` (temps total gardé) ;
-  - `CasaEngine.EditorServices/EditorAssetJsonSerializer.cs` (écriture des nouvelles valeurs, comme `detail_tiling` `:1125`).
+  - un utilitaire `UvTransformShaderBinder` (sur le modèle de `DepthWarpShaderBinder`) et la valeur calculée par élément ;
+  - `CasaEngine/Framework/Rendering/Draw/RenderItem.cs`, `RenderPass.cs`, `InstanceBatcher.cs`, `SceneDepthPass.cs`, `ShadowPass.cs` ;
+  - `CasaEngine/Framework/Application/Components/StaticMeshRendererComponent.cs` (temps et surcharges reçus par `AddMesh`, clé des groupes instanciés) ;
+  - `CasaEngine/Framework/Scene/World/World.cs` (temps du monde cumulé) ;
+  - `CasaEngine/Framework/Scene/Entities/Components/StaticModelComponent.cs`, `StaticModelSubMeshComponent.cs` (API de surcharge, soumission) ;
+  - `CasaEngine.EditorServices/EditorAssetJsonSerializer.cs` si l'écriture des propriétés y passe (comme `detail_tiling` `:1125`).
 - Étapes :
-  1. Ajouter les trois propriétés aux trois définitions (D2) et leur lecture à la compilation.
-  2. Ajouter à `MaterialBase` les trois valeurs et le calcul de `UvTransform` (D3), en `double`, sans allocation.
-  3. Garder dans `World` le temps total mis à l'échelle reçu par `Update` (D4) ; le rendre lisible au dessin à partir du `RenderContext`, par un chemin à établir dans le code (caméra de la vue, puis son monde), sans dépendance nouvelle du rendu vers le gameplay. Si ce chemin n'existe pas proprement : ⚠️ Blocked, O2.
-  4. Poser `UvTransform` dans les trois `Bind`, dans `SceneDepthPass` et dans `ShadowPass` (D7).
+  1. Ajouter les propriétés aux trois définitions (D2, sans les deux propriétés du rectangle, livrées en T1.5) et leur lecture à la compilation.
+  2. Ajouter à `MaterialBase` les valeurs et le calcul de la transformation (D3), en `double`, sans allocation.
+  3. Cumuler dans `World` le temps mis à l'échelle (D4), le passer de `StaticModelSubMeshComponent` à `AddMesh`, puis à chaque `RenderItem`.
+  4. Poser l'identité dans les trois `Bind`, puis la valeur de l'élément dans les quatre sites de dessin (D7) ; l'ajouter à la clé des groupes instanciés.
   5. Ajouter l'API de surcharge de `StaticModelComponent` (D5), sans allocation au dessin.
-- Tests (`CasaEngine.Tests`) : lecture et écriture des propriétés (absentes, puis présentes, et `.material` existant inchangé) ; réduction `frac` sur un grand `t` ; liaison de `UvTransform` par chaque shader qui la déclare (test GPU, sur le modèle de `LitPbrDetailTextureGpuTests`) ; l'arrêt du temps du monde fige le décalage ; test d'allocation du dessin.
-- Validation : builds, tests.
+- Tests (`CasaEngine.Tests`) : lecture et écriture des propriétés (absentes, puis présentes, et `.material` existant inchangé) ; réduction `frac` sur un grand `t` ; temps du monde figé à l'échelle nulle ; surcharge par slot ; liaison de `UvTransform` par chaque site ; test d'allocation de la soumission.
+- Validation : builds, tests. Les shaders ne déclarent pas encore la constante : aucun effet visuel à cette étape.
 - Commit : `feat(materials): add the uv offset, scale and scroll velocity of materials`
 
 ### ⏳ T1.3 — Shaders
 
 - Objectif : appliquer `UvTransform` dans le VS des cinq shaders.
-- Fichiers : `CasaEngine/Content/Shaders/UvTransform.fxh` (nouveau), `LitForward.fx`, `LitPbr.fx`, `UnlitTexture.fx`, `SceneDepth.fx`, `ShadowDepth.fx` ; les tests de texte touchés (`*ShaderCoverageTests.cs`) ; `docs/engine/effect-file-inventory.md`.
+- Fichiers : `CasaEngine/Content/Shaders/UvTransform.fxh` (nouveau), `LitForward.fx`, `LitPbr.fx`, `UnlitTexture.fx`, `SceneDepth.fx`, `ShadowDepth.fx` ; un test de texte de shader ; `docs/engine/effect-file-inventory.md`.
 - Étapes :
   1. Écrire l'include et l'appliquer à chaque affectation de `TexCoord` listée dans l'état vérifié.
   2. Vérifier que la texture de détail lit `uv' × DetailTiling` (D3).
-  3. Mettre à jour les tests de texte et en ajouter un par shader (constante déclarée, fonction appelée).
+  3. Ajouter un test de texte par shader (constante déclarée, fonction appelée) et un test GPU du décalage.
 - Validation : compilation `DesktopGL` et `Windows` de chaque `.fx` ; tailles notées ; non-régression au repos contre les références de T0.1 (identique au pixel près pour les démos statiques).
 - Commit : `feat(rendering): apply the material uv transform in the static mesh shaders`
 
-### ⏳ T1.4 — Éditeur
+### ⏳ T1.4 — ADR du bouclage dans un sous-rectangle (A1)
+
+- Objectif : enregistrer D21.
+- Fichiers : `docs/decisions/0325-uv-scroll-wrapped-in-a-texture-sub-rectangle.md` (numéro à revérifier), `docs/decisions/README.md`.
+- Étapes : ADR `Proposed` : rectangle en UV, bouclage au pixel, borne au demi-texel, réduction du décalage modulo la taille, limites (mipmaps, anisotropie, couture). Options écartées : bouclage au sommet (faux sur un triangle qui couvre la couture), adressage `Wrap` du matériel (boucle sur la page entière), rectangle en texels (dépend de la taille de la texture), échantillonnage par dérivées explicites (`tex2Dgrad`, support non vérifié sur les deux backends).
+- Validation : `check-docs --strict`.
+- Commit : `docs(decisions): record the uv scroll wrapped in a texture sub-rectangle`
+
+### ⏳ T1.5 — Bouclage dans un sous-rectangle (A1)
+
+- Objectif : D21.
+- Fichiers : `BuiltInMaterialDefinitions.cs`, `MaterialCompiler.cs`, `MaterialBase.cs` et les trois matériaux (texture de référence du demi-texel), `ShaderParameterNames.cs`, `UvTransformShaderBinder`, `UvTransform.fxh` et les pixel shaders des cinq `.fx` ; tests.
+- Étapes :
+  1. Ajouter `uv_wrap_rect_min` et `uv_wrap_rect_max` aux trois définitions et à la compilation.
+  2. Calculer `UvWrapRect` et `UvWrapClamp` avec la transformation, et la réduction du décalage modulo la taille.
+  3. Appliquer le bouclage au début de chaque pixel shader qui lit les UV.
+- Tests : rectangle inactif par défaut et pour un rectangle vide ou inversé ; bornes au demi-texel ; réduction modulo la taille ; test GPU : une texture à deux zones, un rectangle sur l'une, un décalage qui la fait boucler, aucune lecture de l'autre zone en filtrage au plus proche et linéaire.
+- Validation : builds, tests, compilation des cinq `.fx` sur les deux plateformes, non-régression au repos contre T0.1.
+- Commit : `feat(rendering): wrap the uv scroll inside a texture sub-rectangle`
+
+### ⏳ T1.6 — Éditeur
 
 - Objectif : saisir les propriétés `Vector2` dans l'Inspector de matériau.
 - Fichiers : `CasaEngine.Editor/Controls/MaterialAssetInspectorPanel.cs` (cas `Vector2` dans l'analyse `:764-816` ; l'affichage est à vérifier dans le même fichier), `CasaEngine.Tests/Editor/Inspector/MaterialInspectorPanelTests.cs`.
-- Étapes : ajouter le cas `Vector2` sur le modèle de `Vector3` (`:809-816`), avec annulation et surcharge héritée.
-- Tests : saisie, réinitialisation et surcharge héritée de `uv_scroll_velocity`, comme les tests de `detail_tiling`.
+- Étapes : ajouter le cas `Vector2` sur le modèle de `Vector3` (`:809-816`), avec annulation et héritage du parent.
+- Tests : saisie et réinitialisation de `uv_scroll_velocity`, comme les tests de `detail_tiling`.
 - Validation : build de l'éditeur, tests ; vérification à la main dans l'éditeur (sinon 🧪).
 - Commit : `feat(editor): edit vector2 material properties in the material inspector`
 
-### ⏳ T1.5 — Démo et documentation
+### ⏳ T1.7 — Démo et documentation
 
-- Objectif : montrer et documenter le défilement.
+- Objectif : montrer et documenter le défilement et le bouclage.
 - Fichiers : `CasaEngine.Demos/Demos/UvScrollDemo.cs` (nouveau), `CasaEngine.Demos/DemosGame.cs`, `docs/engine/demos-main-menu.md`, `docs/engine/materials-workflow.md` (ou un document voisin `material-uv-transform.md`, listé dans `docs/engine/README.md`).
-- Étapes : démo décrite dans la validation globale ; documentation avec la formule, l'horloge, la couverture et les limites (modèles à squelette, import glTF).
+- Étapes : démo décrite dans la validation globale, plus un panneau qui fait boucler une zone d'une texture partagée (A1) et un objet piloté par `SetUvOffset` ; documentation avec la formule, l'horloge, la surcharge, le bouclage, la couverture et les limites (modèles à squelette, import glTF, mipmaps à la couture).
 - Validation : démo regardée à l'écran, pause comprise ; cycle `CASAENGINE_DEMO_CYCLE` ; `check-docs --strict`.
 - Commit : `docs(materials): document the animated uv transform and add its demo`
 
@@ -293,10 +334,12 @@ Chaque proposition devient une décision verrouillée une fois approuvée par l'
 
 ## Phase 2 — Sol le plus proche parmi des étages
 
+Ordre d'exécution : T2.1 → T2.8. A2 est porté par T2.3 et T2.4, A3 par T2.5 et T2.6 ; le contrôleur (T2.7) vient après, pour profiter des deux.
+
 ### ⏳ T2.1 — ADR de la requête d'étage
 
 - Objectif : enregistrer D8 → D11.
-- Fichiers : `docs/decisions/0325-nearest-floor-query-of-the-triangle-field.md` (numéro à revérifier), `docs/decisions/README.md`.
+- Fichiers : `docs/decisions/0326-nearest-floor-query-of-the-triangle-field.md` (numéro à revérifier), `docs/decisions/README.md`.
 - Étapes : ADR `Proposed` qui complète [ADR-0282](../decisions/0282-one-triangle-field-with-a-version-2-format-and-stacked-floors.md) sans la remplacer : la règle de `FindGround` reste. Établir en même temps ce que montre la vue de débogage du contrôleur (D11).
 - Validation : `check-docs --strict`.
 - Commit : `docs(decisions): record the nearest floor query of the triangle field`
@@ -310,23 +353,57 @@ Chaque proposition devient une décision verrouillée une fois approuvée par l'
 - Validation : builds, tests.
 - Commit : `feat(physics): query the nearest floor of a triangle field above or below a height`
 
-### ⏳ T2.3 — Option du contrôleur en mode `Footprint`
+### ⏳ T2.3 — ADR du groupe coupé (A2)
+
+- Objectif : enregistrer D22 et D23, une fois O15 tranché.
+- Fichiers : `docs/decisions/0327-disabled-collision-groups-are-ignored-by-ground-queries.md` (numéro à revérifier), `docs/decisions/README.md`.
+- Étapes : ADR `Proposed` qui complète ADR-0282 : sens d'un groupe coupé, différence avec l'activation actuelle (sol trouvé mais non praticable), état capturé et restauré, sources Unity (`Collider.enabled`) et Godot (`CollisionShape3D.disabled`) à lire et citer. Si O15 n'a pas de réponse : ⚠️ Blocked.
+- Validation : `check-docs --strict`.
+- Commit : `docs(decisions): record the disabled collision groups of the triangle field`
+
+### ⏳ T2.4 — Groupe coupé ignoré par les requêtes de sol (A2)
+
+- Objectif : D22.
+- Fichiers : `CollisionTriangleMesh.cs` (filtre passé à `FindGround` et `FindNearestGround`), `TriangleMeshCollisionField.cs`, `TriangleMeshCollisionField.Mover.cs` (`Locate`), `TriangleMeshCollisionFieldState.cs` ; tests de `CasaEngine.Tests/Physics/`.
+- Étapes : ajouter l'état, l'API runtime et le filtre ; garder le comportement actuel bit pour bit quand aucun groupe n'est coupé.
+- Tests : un balcon d'un groupe coupé laisse voir l'étage du dessous pour `TrySampleGround`, `TrySampleNearestGround` et `Locate` ; rétablir le groupe rend le balcon ; capture et restauration ; `ResetState` ; un personnage ne se pose plus sur un groupe coupé ; test d'allocation.
+- Validation : builds, tests.
+- Commit : `feat(physics): ignore the disabled collision groups in the ground queries`
+
+### ⏳ T2.5 — ADR de la priorité de repli (A3)
+
+- Objectif : enregistrer D24 et D25.
+- Fichiers : `docs/decisions/0328-fallback-triangles-of-the-nearest-floor-query.md` (numéro à revérifier), `docs/decisions/README.md`.
+- Étapes : ADR `Proposed` avec la justification de D24 (propriété runtime, format inchangé) et l'option écartée (version 3 du format avec un octet de priorité), et la définition testable de D25.
+- Validation : `check-docs --strict`.
+- Commit : `docs(decisions): record the fallback triangles of the nearest floor query`
+
+### ⏳ T2.6 — Triangles de repli (A3)
+
+- Objectif : D24 et D25.
+- Fichiers : `CollisionTriangleMesh.cs`, `TriangleMeshCollisionField.cs`, `TriangleMeshCollisionFieldState.cs` ; tests.
+- Étapes : état de repli par triangle, `SetTriangleFallback`, `MarkFallbackTrianglesFromFlags`, règle de D25 dans `FindNearestGround`.
+- Tests : un triangle de repli touché sur son bord perd contre un autre candidat ; il est retenu seul ; touché à l'intérieur, il est un candidat ordinaire ; le point exactement à `±Tolerance` du bord ; marquage par masque de drapeaux ; capture et restauration ; `FindGround` inchangé ; test d'allocation.
+- Validation : builds, tests.
+- Commit : `feat(physics): give the fallback triangles the lowest priority on their edge`
+
+### ⏳ T2.7 — Option du contrôleur en mode `Footprint`
 
 - Objectif : `FieldGroundSelection` (D10).
 - Fichiers : `CasaEngine/Framework/Scene/Entities/Components/CharacterControllerSettings.cs`, `CharacterControllerComponent.cs` (`IsHorizontalMoveBlocked` `:1467-1500`, `TryUpdateGroundFromField` `:1651-1710`, `TryProbeFieldMaxGroundHeight` `:1719-1752`), un nouvel enum, `CasaEngine.Tests/Physics/CharacterFieldMoveModeTests.cs`, `CharacterControllerSettingsTests.cs`.
 - Étapes :
   1. Ajouter le réglage et sa sérialisation, omise au défaut.
-  2. Brancher les deux sites sur la nouvelle requête quand l'option et le champ le permettent ; garder le chemin actuel bit pour bit sinon.
+  2. Brancher les deux sites sur la nouvelle requête quand l'option, le mode et le champ le permettent ; garder le chemin actuel bit pour bit sinon.
   3. Journaliser une seule fois une option sans effet.
 - Tests : avec `AtOrBelowProbe`, résultats identiques aux tests existants ; avec `NearestToFoot`, un personnage sous un balcon dont le plancher est à moins de `StepHeight` au-dessus du pied reste sur l'étage bas, et sur l'étage haut il n'est pas repris par l'étage bas ; une marche normale monte comme avant ; sérialisation aller-retour.
 - Validation : builds, tests.
 - Commit : `feat(character): choose the nearest floor to the foot in footprint mode`
 
-### ⏳ T2.4 — Démo et documentation
+### ⏳ T2.8 — Démo et documentation
 
-- Objectif : montrer le choix d'étage.
-- Fichiers : une démo nouvelle ou une variante de `TriangleCollisionFieldDemo.cs` (O8), `CasaEngine.Demos/DemosGame.cs`, `docs/engine/triangle-collision-field.md`, `docs/engine/walk-mesh.md` si concerné, `docs/engine/demos-main-menu.md`.
-- Validation : démo regardée, les deux modes comparés ; cycle `CASAENGINE_DEMO_CYCLE` ; `check-docs --strict`.
+- Objectif : montrer le choix d'étage, le groupe coupé et le repli.
+- Fichiers : une variante de `TriangleCollisionFieldDemo.cs` (O8 : variante d'une démo existante), `CasaEngine.Demos/DemosGame.cs`, `docs/engine/triangle-collision-field.md`, `docs/engine/walk-mesh.md` si concerné, `docs/engine/demos-main-menu.md`.
+- Validation : démo regardée, les deux modes comparés, un groupe coupé et rétabli ; cycle `CASAENGINE_DEMO_CYCLE` ; `check-docs --strict`.
 - Commit : `docs(physics): document the nearest floor query and add its demo`
 
 ---
@@ -336,7 +413,7 @@ Chaque proposition devient une décision verrouillée une fois approuvée par l'
 ### ⏳ T3.1 — ADR du décalage de profondeur
 
 - Objectif : enregistrer D12 → D15.
-- Fichiers : `docs/decisions/0326-material-depth-bias.md` (numéro à revérifier), `docs/decisions/README.md`.
+- Fichiers : `docs/decisions/0329-material-depth-bias.md` (numéro à revérifier), `docs/decisions/README.md`.
 - Étapes : ADR `Proposed`, avec la source Unity, la formule de MonoGame et l'option écartée : un décalage de `z` en espace de clip dans le VS, portable mais sans biais de pente et qui touche tous les shaders (à reconsidérer si T3.2 montre des unités incohérentes entre backends).
 - Validation : `check-docs --strict`.
 - Commit : `docs(decisions): record the depth bias of materials`
@@ -358,13 +435,11 @@ Chaque proposition devient une décision verrouillée une fois approuvée par l'
   - `CasaEngine/Framework/Materials/Compilation/MaterialCompiler.cs`, `CompiledMaterial.cs` ;
   - un cache d'états biaisés (nouveau, dans `Rendering/Draw/`) ;
   - `CasaEngine/Framework/Rendering/Draw/ShadowPass.cs` ;
-  - `CasaEngine/Framework/Application/Components/SkinnedMeshRendererComponent.cs` (`:546`, `:803`, `:1013`) ;
   - `CasaEngine.EditorServices/EditorAssetJsonSerializer.cs` (`:1114`).
 - Étapes :
   1. Lire et écrire les deux champs, omis à 0.
   2. Créer à la compilation l'état biaisé partagé par triplet.
   3. Dans `ShadowPass`, retirer le biais du matériau (D14).
-  4. Appliquer la règle au chemin à double face des modèles à squelette.
 - Tests : aller-retour de sérialisation, `.material` existant inchangé à l'octet ; deux matériaux égaux partagent la même référence d'état ; la passe d'ombres reçoit un état sans biais ; test d'allocation du dessin.
 - Validation : builds, tests ; démos statiques identiques au pixel près contre T0.1.
 - Commit : `feat(materials): add the depth bias of materials`
@@ -383,7 +458,7 @@ Chaque proposition devient une décision verrouillée une fois approuvée par l'
 ### ⏳ T4.1 — ADR des arguments de lancement
 
 - Objectif : enregistrer D16 → D20.
-- Fichiers : `docs/decisions/0327-launch-arguments-reach-the-gameplay-code.md` (numéro à revérifier), `docs/decisions/README.md`.
+- Fichiers : `docs/decisions/0330-launch-arguments-reach-the-gameplay-code.md` (numéro à revérifier), `docs/decisions/README.md`.
 - Validation : `check-docs --strict`.
 - Commit : `docs(decisions): record how launch arguments reach the gameplay code`
 
@@ -406,7 +481,7 @@ Chaque proposition devient une décision verrouillée une fois approuvée par l'
 
 ### ⏳ T4.3 — Exemple et documentation
 
-- Fichiers : un des plugins d'exemple (`Projects/*/Plugin.cs`) qui écrit ses arguments dans le journal ; le modèle d'échafaudage si l'auteur le veut (O13) ; `docs/editor/gameplay-csproj-scaffolding.md` ou un document `docs/engine/launch-arguments.md`, listé dans son index.
+- Fichiers : un des plugins d'exemple (`Projects/*/Plugin.cs`) qui écrit ses arguments dans le journal ; le modèle d'échafaudage des nouveaux projets (`CasaEngine.EditorServices/Scaffolding/EditorGameplayProjectScaffolder.cs:211`, O13 : oui) ; `docs/editor/gameplay-csproj-scaffolding.md` ou un document `docs/engine/launch-arguments.md`, listé dans son index.
 - Validation : lancement réel ; `check-docs --strict`.
 - Commit : `docs(launcher): document the launch arguments of the gameplay code`
 
@@ -414,29 +489,36 @@ Chaque proposition devient une décision verrouillée une fois approuvée par l'
 
 ## Points ouverts
 
-À trancher avec l'auteur avant l'approbation, ou à remonter en ⚠️ Blocked si la réponse manque.
+### Réponses de l'auteur (2026-12-21)
+
+| Réf | Sujet | Réponse | Effet |
+|---|---|---|---|
+| O1 | Transformation d'UV commune ou par texture ? | Une seule transformation par matériau. | D3, D21 |
+| O2 | Horloge du défilement ? | Le temps du monde mis à l'échelle, qui s'arrête en pause. | D4 (cumulé par le monde ; chemin par la soumission du maillage) |
+| O3 | API de surcharge sans allocation sur `StaticModelComponent` ? | Oui. | D5 |
+| O4 | Modèles à squelette pour le décalage d'UV ? | Exclus (plus tard). | D6, D7 |
+| O5 | `KHR_texture_transform` à l'import ? | Plus tard, hors plan. | Hors périmètre |
+| O6 | Règle d'égalité de la requête d'étage ? | L'étage du dessous gagne, puis l'indice le plus bas. | D8 |
+| O7 | Requête aussi sur `ICollisionField` ? | Non : sur le champ de triangles seulement. | D9 |
+| O8 | Bornes de `NearestToFoot`, modes, démo ? | Bornée par `StepHeight` au-dessus, sans borne en dessous ; seulement en mode `Footprint` ; variante d'une démo existante. | D10, T2.8 |
+| O9 | Unité du biais ? | Mesurer d'abord l'unité ; repli par décalage en espace de clip seulement si les deux backends diffèrent. | D12, T3.2 |
+| O10 | Biais pour les modèles à squelette ? | Exclus. | D13 |
+| O11 | La passe d'ombres ignore le biais du matériau ? | Confirmé. | D14 |
+| O12 | Éditeur des états de rendu dans l'Inspector ? | Non. | D15 |
+| O13 | Forme de l'API des arguments, modèle d'échafaudage ? | Liste de chaînes en lecture seule via l'interface optionnelle proposée ; le modèle d'échafaudage des nouveaux projets est mis à jour. | D18, T4.3 |
+| O14 | Champ « arguments de Play » dans l'éditeur ? | Non. | D19 |
+
+### Questions en attente
 
 | Réf | Sujet | Tâche concernée |
 |---|---|---|
-| O1 | Transformation d'UV commune à toutes les textures du matériau (comme `uv1` de Godot, D3), ou par texture (comme `KHR_texture_transform` et `_ST` d'Unity) ? Par texture coûte une constante et un calcul par texture. | T1.2, T1.3 |
-| O2 | Horloge du défilement : le temps mis à l'échelle du monde (D4, qui s'arrête en pause et quand le monde dort), ou le temps réel ? Et si le rendu n'a pas de chemin propre vers le monde dessiné : faut-il passer le temps dans `RenderFrame` ? | T1.2 |
-| O3 | Surcharge par le jeu : l'API sans allocation de `StaticModelComponent` (D5) est-elle voulue, ou les surcharges de slot existantes suffisent-elles ? | T1.2 |
-| O4 | Faut-il couvrir aussi les modèles à squelette (`skinEffect.fx`, matériaux glTF) dans ce chantier ? Le plan les exclut (D6). | T1.3 |
-| O5 | À l'import en `.staticModel`, faut-il lire `offset` et `scale` de `KHR_texture_transform` dans `uv_offset` et `uv_scale` (la rotation restant refusée), au lieu de l'avertissement d'aujourd'hui ? | hors plan, ou T1.6 à ajouter |
-| O6 | Règle d'égalité de la requête d'étage : l'étage du dessous d'abord (D8), ou seulement l'indice le plus bas comme `FindGround` ? | T2.2 |
-| O7 | La requête doit-elle aussi exister sur `ICollisionField` (méthode par défaut) pour d'autres champs, ou seulement sur le champ de triangles (D9) ? | T2.2 |
-| O8 | Bornes de `NearestToFoot` (D10) : `StepHeight` au-dessus et la bande de pose en dessous, ou sans borne au-dessus (« le plus proche, au-dessus ou en dessous », sans limite) ? Sans borne, un personnage peut être posé sur un balcon plus haut que sa marche. Faut-il aussi l'option en mode `TriangleMover` et `HeadingDeflect` ? Démo nouvelle ou variante de `TriangleCollisionFieldDemo` ? | T2.3, T2.4 |
-| O9 | Unité du biais exposée dans le `.material` : unités brutes de MonoGame, ou unité normalisée fixée par la mesure de T3.2 ? Si les backends diffèrent, faut-il passer au décalage en espace de clip (option écartée en T3.1) ? | T3.2, T3.3 |
-| O10 | Le biais doit-il aussi s'appliquer aux modèles à squelette dès ce chantier (D13), ou seulement aux modèles statiques ? | T3.3 |
-| O11 | La passe d'ombres ignore le biais du matériau (D14) : confirmé ? | T3.3 |
-| O12 | Faut-il un éditeur des états de rendu du matériau (culling, biais) dans l'Inspector ? | hors plan |
-| O13 | Forme de l'API des arguments : interface `IPluginWithContext` (D18), ou propriété lue depuis le contexte global du runtime ? Faut-il mettre à jour le modèle d'échafaudage des nouveaux projets ? | T4.2, T4.3 |
-| O14 | Faut-il un champ « arguments de Play » dans l'éditeur (D19) ? | hors plan |
+| O15 | **A2 et l'activation existante.** Le champ a déjà `SetGroupActive` et `SetTriangleActive`, mais un triangle inactif y reste **trouvé** par les requêtes de sol, comme sol non praticable qui bloque l'entrée (`TriangleMeshCollisionField.cs:133-166`), alors qu'A2 demande qu'un groupe coupé soit **ignoré** et laisse voir l'étage du dessous. Deux voies : (a) un nouvel état par groupe, distinct de l'activation, par exemple `SetGroupCollisionEnabled(int group, bool enabled)`, l'activation actuelle gardant son sens (rien ne change pour ses utilisateurs) ; (b) changer le sens de `SetGroupActive` pour qu'un groupe inactif soit ignoré, ce qui modifie un comportement public documenté (ADR-0282) et ses tests. L'agent propose (a). Laquelle retenir, et faut-il la même chose par triangle ? | T2.3, T2.4 |
 
 ## Hors périmètre
 
-- Rotation d'UV, transformation par texture (sauf réponse contraire à O1), UV animées par clé ou par os.
-- Modèles à squelette pour le décalage d'UV et pour le biais (sauf réponse contraire à O4 et O10).
-- Changement du format `.collisionMesh` ou de la règle de `FindGround` d'ADR-0282.
+- Rotation d'UV, transformation par texture (O1), UV animées par clé ou par os.
+- Modèles à squelette pour le décalage d'UV et pour le biais (O4, O10).
+- Lecture de `KHR_texture_transform` à l'import (O5, plus tard).
+- Changement du format `.collisionMesh` (D23, D24) ou de la règle de `FindGround` d'ADR-0282.
 - Analyseur d'options de ligne de commande dans le moteur ; interprétation d'un argument de jeu par le moteur.
 - Éditeur des états de rendu et des arguments de Play (O12, O14).
