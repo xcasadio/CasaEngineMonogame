@@ -21,8 +21,10 @@ Toutes les mesures : `main` `0a7d6145e`, `dotnet test CasaEngine.Tests/CasaEngin
 
 ### Inventaire des fenêtres de mesure
 
-- 159 fenêtres de zéro allocation lisent `GC.GetAllocatedBytesForCurrentThread()` : **117** s'ouvrent par `AllocationWindow.Start()` (`CasaEngine.Tests/AllocationWindow.cs`, un GC gen0 bloquant puis la lecture du compteur, commit `075886f54`) ; **42** s'ouvrent par une lecture directe (`var before = GC.GetAllocatedBytesForCurrentThread();`), dans 35 fichiers :
+- 159 fenêtres de zéro allocation lisent `GC.GetAllocatedBytesForCurrentThread()` : **117** s'ouvrent par `AllocationWindow.Start()` (`CasaEngine.Tests/AllocationWindow.cs`, un GC gen0 bloquant puis la lecture du compteur, commit `075886f54`) ; **42** lectures directes du compteur (`var before = GC.GetAllocatedBytesForCurrentThread();` et formes voisines) ont été relevées dans 35 fichiers ; **41** ouvrent une fenêtre et un cas est à part (ci-dessous). Les 35 fichiers :
   `Animation/AnimatedSpriteLogicalEndClockTests.cs`, `Animation/AnimationControllerTests.cs`, `Animation/SkinnedMeshRenderPoseTests.cs`, `Application/FrameRateLimiterTests.cs`, `Audio/Output/OpenAlCallbackFeederTests.cs`, `Audio/Output/OpenAlLatencyWindowTests.cs`, `CharacterMotion/CharacterMotionWalkMeshTests.cs`, `CharacterMotion/ExternalMoveTests.cs`, `CharacterMotion/GroundRegionEventTests.cs`, `CharacterMotion/SegmentTriggerTests.cs`, `Cutscenes/CameraShotCutsceneActionTests.cs`, `Cutscenes/ManualClockCameraFollowTests.cs`, `Editor/CutsceneOutlinerDragTests.cs`, `Editor/EditorCameraPilotTests.cs`, `Editor/EditorOverlayIconPickerTests.cs`, `EditorServices/Cutscenes/CutsceneDropTargetResolverTests.cs`, `EditorServices/Cutscenes/CutscenePlayTimingsTests.cs`, `Physics/CharacterControllerSolidTests.cs`, `Physics/CharacterControllerWalkMeshTests.cs`, `Physics/GroundRegionTests.cs`, `Physics/SolidCylinderComponentTests.cs`, `Physics/SolidInteractionTests.cs`, `Physics/TriangleMeshCollisionFieldMoverTests.cs`, `Physics/TriangleMeshCollisionFieldSamplingTests.cs`, `Rendering/ReflectionProbeFailedAssetTests.cs`, `Rendering/SceneDepthPrepassGpuTests.cs`, `SaveGames/SaveGameFormatTestSupport.cs`, `Scene/EntityExtentBoundsTests.cs`, `Scene/Follow2dCameraComponentTests.cs`, `Scene/OrbitCameraComponentTests.cs`, `Scene/RenderInterpolationTransformTests.cs`, `Scene/StaticSpriteWorldTransformTests.cs`, `UI/Backend/DesktopFrameGpuAllocationTests.cs`, `UI/Backend/TextSpanGpuTests.cs`, `Video/CameraTrackComponentTests.cs` (tous sous `CasaEngine.Tests/`).
+- Cas à part, `UI/Backend/DesktopFrameGpuAllocationTests.cs:413-415` (`MeasureFrames`) : les lectures `a` et `b` sont faites **à chaque itération**, dans une fenêtre déjà ouverte par le `StartWindow()` local (`:405`), qui fait le même GC gen0 bloquant qu'`AllocationWindow.Start()`. Ce n'est pas une ouverture de fenêtre : la remplacer par `AllocationWindow.Start()` imposerait un GC à chaque itération et changerait le test. Elle reste telle quelle (T2.1).
+- Deux aides locales équivalentes à `AllocationWindow.Start()` (GC gen0 bloquant puis lecture) : `StartWindow()` de `UI/Backend/DesktopFrameGpuAllocationTests.cs:163` et de `UI/Backend/DrawTransactionRearmGpuTests.cs:766`. Leurs fenêtres sont déjà exactes ; elles restent hors périmètre (pas de remplacement, voir « Hors périmètre »).
 - Aucun `EventListener`, aucun réglage du GC ni de la compilation par paliers dans le projet de test ; xUnit n'y est pas configuré (pas de `xunit.runner.json`) : les classes tournent en parallèle par défaut.
 - Méthode des fenêtres : chauffe de quelques appels (10 à 200 selon le test), puis 100 à 1 000 appels mesurés, assertion `== 0`, sauf trois tests qui comparent deux fenêtres qui allouent (`SegmentTriggerTests.EvaluatingTheSegments_AllocatesNothing`, `GroundRegionEventTests` (méthode `Measure`, marge de 512 octets), `CharacterControllerMovementObstacleTests.Move_ProbeIntroducesNoAllocation`, qui accepte une référence non nulle).
 
@@ -40,22 +42,22 @@ Toutes les mesures : `main` `0a7d6145e`, `dotnet test CasaEngine.Tests/CasaEngin
 
 ### Cause 1 — vraie allocation du moteur après chaque GC (bug)
 
-- `CharacterControllerSettings.Validate()` (`CasaEngine/Framework/Scene/Entities/Components/CharacterControllerSettings.cs:332`) appelle `Enum.IsDefined(FieldMoveMode)`. `Validate()` est appelé à chaque pas : `CharacterControllerComponent.Update` (`CharacterControllerComponent.cs:255`), `Move` (`:504`), le pas sur walk mesh (`CharacterControllerComponent.WalkMesh.cs:309`). Ajouté par `fc04a21b8` (2026-11-26).
+- `CharacterControllerSettings.Validate()` (`CasaEngine/Framework/Scene/Entities/Components/CharacterControllerSettings.cs:332`) appelle `Enum.IsDefined(FieldMoveMode)`. `Validate()` est appelé à chaque pas : `CharacterControllerComponent.Update` (`CharacterControllerComponent.cs:255`), `Move` (`:504`), le pas sur walk mesh (`CharacterControllerComponent.WalkMesh.cs:309`). Deux autres appels sont hors du pas : le setter `Settings` (`CharacterControllerComponent.cs:97`) et `ValidateDependencies` (`:385`) ; la correction de `Validate()` les couvre aussi, sans effet sur leur sens. Ajouté par `fc04a21b8` (2026-11-26).
 - Mesuré seul, sans charge, de façon déterministe : après `GC.Collect(n, Forced, blocking)` pour n = 0, 1, 2, le premier `Update` alloue **240 octets**, les suivants 0 ; `Enum.IsDefined(CharacterFieldMoveMode.Footprint)` seul : 240 octets au premier appel après le GC, 0 au second ; `Validate()` seul : 240 ; `typeof(CharacterFieldMoveMode).IsEnum` : 0. Après un GC complet, la fenêtre de `WalkMeshStep_DoesNotAllocate` compte 480 octets. Ce qui, dans le runtime, est recréé après le GC n'a pas été lu dans les sources du runtime : seul le comportement est établi.
 - Sous charge (72 196 fenêtres de 1 000 pas pendant une suite complète) : toute fenêtre à lecture directe traversée par un GC éphémère compte 240 ou 480 octets (42 sur 42) ; les fenêtres sans GC comptent 0 (2 exceptions à 240 sur 74 144).
-- Avec les 42 fenêtres ouvertes par `AllocationWindow.Start()` (changement temporaire), les deux tests du contrôleur échouent **à chaque exécution** (240 octets), seuls ou en suite : c'est pourquoi l'essai d'`AllocationWindow` noté dans `origin-main-integration-4-tasks.md` (O5) « n'y change rien ». `CharacterControllerMovementObstacleTests.Move_ProbeIntroducesNoAllocation` en est aussi victime : sa référence vaut 240 au lieu de 0, et le test échoue quand une fenêtre voit un GC de plus que l'autre (attendu 480, obtenu 240, vu une fois sur 4 suites).
+- Avec les 42 lectures directes remplacées par `AllocationWindow.Start()` (changement temporaire, qui touchait aussi la lecture par itération de `DesktopFrameGpuAllocationTests.MeasureFrames`, voir l'inventaire), les deux tests du contrôleur échouent **à chaque exécution** (240 octets), seuls ou en suite : c'est pourquoi l'essai d'`AllocationWindow` noté dans `origin-main-integration-4-tasks.md` (O5) « n'y change rien ». `CharacterControllerMovementObstacleTests.Move_ProbeIntroducesNoAllocation` en est aussi victime : sa référence vaut 240 au lieu de 0, et le test échoue quand une fenêtre voit un GC de plus que l'autre (attendu 480, obtenu 240, vu une fois sur 4 suites).
 - Correction essayée temporairement : la condition remplacée par une comparaison explicite aux trois valeurs de `CharacterFieldMoveMode` ; ensuite le premier `Update` après un GC gen0, 1 ou 2 alloue 0, et les 308 tests de `Physics.CharacterController*`, `SegmentTriggerTests`, `ExternalMoveTests`, `GroundRegionEventTests` et `CharacterMotionWalkMeshTests` passent 3 fois sur 3 avec des fenêtres `AllocationWindow`.
 
 ### Cause 2 — défaut de mesure des fenêtres à lecture directe (défaut des tests)
 
 - Chemin du dessin d'une pose (`SkinnedMeshRenderPose`, fenêtres d'environ 50 ms, toutes traversées par une pause du runtime, mesurée par `GC.GetTotalPauseDuration()`) : en lecture directe après une allocation, **3 fenêtres sur 4 383** comptent un saut de 7 064 à 7 528 octets **en un seul appel** ; en `AllocationWindow.Start()`, **0 sur 4 381**. Deux de ces sauts n'ont changé aucun compteur de GC (`CollectionCount(0..2)`, index du dernier GC d'arrière-plan) mais ont une pause : c'est la signature d'une phase suspendue d'un GC d'arrière-plan commencé avant la fenêtre. Le saut, proche d'un quantum d'allocation, et son absence quand le contexte d'allocation est vide concordent avec le mécanisme documenté dans `AllocationWindow.cs` (le compteur gagne la fin inutilisée du contexte quand un GC d'arrière-plan l'annule). La lecture de `gc.cpp` citée par ce commentaire n'a pas été refaite.
 - Chemin `SolidRegistry.TryFindInteractionTarget` (`Query_DoesNotAllocate`, 312 octets une fois) : **0 fenêtre non nulle sur 230 000**, sous charge, rig chauffé ou neuf, dans les deux modes, et 0 octet après un GC gen0 ou complet forcé. Le chemin n'alloue pas ; l'échec isolé est attribué à la cause 2 **par élimination**, sans reproduction.
-- Avec les 42 fenêtres ouvertes par `AllocationWindow.Start()` : 4 suites complètes sans autre échec d'allocation que ceux de la cause 1.
+- Avec les 42 lectures directes remplacées par `AllocationWindow.Start()` (même changement temporaire) : 4 suites complètes sans autre échec d'allocation que ceux de la cause 1.
 - Une fenêtre dont le code alloue lui-même (`SegmentTriggerTests`, `GroundRegionEventTests` : environ 112 octets par `World.Update`, 112 240 octets pour 1 000 pas) reste exposée à la cause 2 même avec `AllocationWindow.Start()`, puisque son contexte redevient non vide dès la première allocation ; la cause 1 y ajoute aussi 240 octets par GC et par personnage.
 
 ### Essai combiné (temporaire, retiré)
 
-- Correction de la cause 1 et 42 fenêtres ouvertes par `AllocationWindow.Start()`, ensemble : **3 suites complètes sur 3 vertes** (13 510 tests, dont 6 tests de diagnostic inertes sans leur variable d'environnement), 0 échec. C'est un aperçu du résultat de T1.1 et T2.1, pas la preuve de T3.1.
+- Correction de la cause 1 et 42 lectures directes remplacées par `AllocationWindow.Start()` (même changement temporaire), ensemble : **3 suites complètes sur 3 vertes** (13 510 tests, dont 6 tests de diagnostic inertes sans leur variable d'environnement), 0 échec. C'est un aperçu du résultat de T1.1 et T2.1, pas la preuve de T3.1.
 
 ### Hypothèses écartées par la mesure
 
@@ -77,7 +79,7 @@ Toutes les mesures : `main` `0a7d6145e`, `dotnet test CasaEngine.Tests/CasaEngin
 
 ## Décisions verrouillées
 
-Aucune pour l'instant : à arbitrer par l'auteur (« Points ouverts »). Recommandations de l'agent : O1 (a), O2 (b), O3 (a), O4 (a), O5 (a).
+Aucune pour l'instant : à arbitrer par l'auteur (« Points ouverts »). Recommandations de l'agent, reprises par la vérification du 2026-12-21 : O1 (a), O2 (b), O3 (a), O4 (a), O5 (a), O6 (a), O7 (a).
 
 ## Règles d'exécution pour l'agent
 
@@ -113,12 +115,13 @@ Aucune pour l'instant : à arbitrer par l'auteur (« Points ouverts »). Recomma
 ### ⏳ T1.1 — Validation du mode de déplacement sans réflexion
 
 - Objectif : le pas d'un contrôleur de personnage n'alloue rien, même juste après un GC.
-- Fichiers : `CasaEngine/Framework/Scene/Entities/Components/CharacterControllerSettings.cs` ; `CasaEngine.Tests/Physics/CharacterControllerWalkMeshTests.cs` (ou le fichier de tests de `CharacterControllerSettings` existant).
+- Fichiers : `CasaEngine/Framework/Scene/Entities/Components/CharacterControllerSettings.cs` ; `CasaEngine.Tests/Physics/CharacterControllerSettingsTests.cs` (validation) ; `CasaEngine.Tests/Physics/CharacterControllerWalkMeshTests.cs` (allocation).
 - Étapes :
   1. Dans `Validate()`, remplacer `!Enum.IsDefined(FieldMoveMode)` par une comparaison explicite aux membres de `CharacterFieldMoveMode` (`Footprint`, `TriangleMover`, `HeadingDeflect`) ; même exception, même message. `ReadFieldMoveMode` (chargement, hors chemin chaud) garde `Enum.IsDefined`.
-  2. Ajouter un test de régression : après chauffe, `AllocationWindow.Start()` puis un seul `Update` d'un contrôleur sur walk mesh : 0 octet (avant la correction : 240, de façon déterministe) ; et un test qui vérifie qu'une valeur hors des trois membres lève toujours l'exception de `Validate()`.
-  3. Mutation : remettre temporairement `Enum.IsDefined`, reconstruire, constater l'échec du nouveau test (240 octets), puis rétablir.
-- Validation : build ; filtre `Physics.CharacterController|CharacterMotion` vert 5 fois de suite ; mutation constatée.
+  2. Allocation (`CharacterControllerWalkMeshTests.cs`) : après chauffe, `AllocationWindow.Start()` puis un seul `Update` d'un contrôleur sur walk mesh : 0 octet (avant la correction : 240, de façon déterministe).
+  3. Sens de la validation (`CharacterControllerSettingsTests.cs`) : le test existant `FieldMoveMode_DefaultsToFootprint_LoadsByName_Clones_AndRejectsUnknownValues` (`:89`) rejette déjà `(CharacterFieldMoveMode)7` ; y ajouter le rejet de `(CharacterFieldMoveMode)(-1)`. Ajouter un test qui fait passer `Validate()` sur **chaque** valeur de `Enum.GetValues<CharacterFieldMoveMode>()` (test hors chemin chaud) : un membre ajouté plus tard à l'enum sans être ajouté à la comparaison explicite fait alors échouer un test au lieu d'être rejeté en silence.
+  4. Mutations, chacune avec reconstruction puis rétablissement : remettre `Enum.IsDefined` fait échouer le test d'allocation (240 octets) ; retirer un membre de la comparaison explicite fait échouer le test sur chaque valeur.
+- Validation : build ; filtre `Physics.CharacterController|CharacterMotion` vert 5 fois de suite ; les deux mutations constatées.
 - Commit : `fix(physics): validate the field move mode without reflection in the step`
 
 ### ⏳ T1.2 — Inventaire des appels de réflexion sur `enum` dans les chemins par frame
@@ -134,16 +137,16 @@ Aucune pour l'instant : à arbitrer par l'auteur (« Points ouverts »). Recomma
 
 ## Phase 2 — Tests
 
-### ⏳ T2.1 — Ouvrir les 42 fenêtres directes par `AllocationWindow.Start()`
+### ⏳ T2.1 — Ouvrir les 41 fenêtres directes par `AllocationWindow.Start()`
 
 - Objectif : plus aucune fenêtre de zéro allocation n'est faussée par l'état du contexte d'allocation au moment de l'ouvrir.
-- Fichiers : les 35 fichiers listés dans « Inventaire des fenêtres de mesure ».
+- Fichiers : les 35 fichiers listés dans « Inventaire des fenêtres de mesure », sauf `UI/Backend/DesktopFrameGpuAllocationTests.cs`, qui n'a pas d'ouverture directe (34 fichiers, 41 ouvertures) ; `CasaEngine.Tests/AllocationWindow.cs` (commentaire).
 - Étapes :
-  1. Remplacer chaque lecture directe qui ouvre une fenêtre par `AllocationWindow.Start()` ; vérifier à la main que rien ne s'exécute entre l'appel et le code mesuré (le commentaire d'`AllocationWindow` l'exige) ; laisser les lectures de fin de fenêtre telles quelles.
+  1. Remplacer chacune des 41 lectures directes qui ouvrent une fenêtre par `AllocationWindow.Start()` ; ne pas toucher aux lectures par itération de `DesktopFrameGpuAllocationTests.MeasureFrames` (`:413-415`), dont la fenêtre est déjà ouverte par `StartWindow()`, ni aux deux `StartWindow()` locaux ; vérifier à la main que rien ne s'exécute entre l'appel et le code mesuré (le commentaire d'`AllocationWindow` l'exige) ; laisser les lectures de fin de fenêtre telles quelles.
   2. `SaveGameFormatTestSupport.AllocatedBytes` : même changement dans l'aide.
   3. Compléter le commentaire d'`AllocationWindow` : le GC forcé rend aussi déterministe une allocation qui ne suit qu'un GC (cause 1), et il ne protège pas une fenêtre dont le code alloue lui-même.
   4. Mutation : un `new object()` juste après `Start()` dans `AllocationWindow` fait échouer toutes les fenêtres converties (24 octets chacune), puis rétablir.
-- Validation : build ; tests des 35 fichiers verts 5 fois de suite ; mutation constatée.
+- Validation : build ; tests des 34 fichiers verts 5 fois de suite ; mutation constatée ; plus aucune lecture directe qui ouvre une fenêtre (contrôle de T2.3, ou `rg` sur la règle de T2.3 si l'O3 est (b)).
 - Commit : `test(allocation): open every zero-allocation window with an empty allocation context`
 
 ### ⏳ T2.2 — Tests qui comparent deux fenêtres qui allouent
@@ -160,9 +163,14 @@ Aucune pour l'instant : à arbitrer par l'auteur (« Points ouverts »). Recomma
 ### ⏳ T2.3 — Garde contre le retour des fenêtres directes (selon l'O3)
 
 - Objectif : un test qui parcourt `CasaEngine.Tests` et échoue si une fenêtre de zéro allocation s'ouvre par une lecture directe du compteur.
-- Fichiers : nouveau test dans `CasaEngine.Tests/` (emplacement selon les tests de source existants du dépôt, à repérer avant).
-- Étapes : repérer le patron des tests qui lisent les sources ; écrire la règle (une affectation `= GC.GetAllocatedBytesForCurrentThread();` dont la variable sert de début de fenêtre) ; mutation : une fenêtre directe ajoutée fait échouer la garde.
-- Validation : build ; le test passe sur l'arbre et échoue sur la mutation.
+- Fichiers : nouveau test dans `CasaEngine.Tests/` ; patron des tests qui lisent les sources du dépôt : `CasaEngine.Tests/Rendering/ColorPipelineBindingTests.cs` (`FindRepositoryRoot()`, `File.ReadAllText`).
+- Règle, sur chaque fichier `*.cs` de `CasaEngine.Tests/` (sauf `bin/`, `obj/`) :
+  1. Une ligne de la forme `(var|long) <nom> = GC.GetAllocatedBytesForCurrentThread();` est un **début de fenêtre** quand `<nom>` est soustrait plus loin dans la même méthode (`… - <nom>`) ou comparé à une lecture ultérieure (`Assert.Equal(<nom>, GC.GetAllocatedBytesForCurrentThread())`).
+  2. Ne sont **pas** des débuts de fenêtre, donc jamais signalées : une lecture de fin de fenêtre, dont la variable n'apparaît qu'à gauche d'une soustraction (`after`) ; une lecture placée dans une boucle à l'intérieur d'une fenêtre déjà ouverte par `AllocationWindow.Start()` ou par un `StartWindow()` local (le seul cas actuel, `MeasureFrames`, est en plus nommé au point 3).
+  3. Exceptions nommées, en liste blanche dans le test avec leur raison, et rien d'autre : `UI/Backend/DesktopFrameGpuAllocationTests.cs` `MeasureFrames` (lectures `a`/`b` par itération dans la fenêtre de `StartWindow()`) ; les corps des deux `StartWindow()` locaux (`DesktopFrameGpuAllocationTests.cs`, `DrawTransactionRearmGpuTests.cs`) et d'`AllocationWindow.Start()`, qui lisent le compteur juste après le GC.
+  4. Si la règle 1 ne se laisse pas écrire sans analyse de la méthode, forme plus simple équivalente : signaler toute ligne `(var|long) (before|allocatedBefore|beforeCommit|beforeDraw|start|baseline)\w* = GC.GetAllocatedBytesForCurrentThread();` (les noms de début de fenêtre relevés le 2026-12-21), avec la même liste blanche. La forme retenue est écrite dans la note de validation.
+- Étapes : écrire la règle ; la lancer sur l'arbre après T2.1 ; puis les mutations.
+- Validation : build ; **aucun faux positif sur l'arbre** (le test passe après T2.1 sans exception autre que la liste blanche, et les 41 fenêtres converties, les lectures `after` et `MeasureFrames` ne sont pas signalées) ; mutations : une fenêtre directe ajoutée (`var before = GC.GetAllocatedBytesForCurrentThread();` suivi d'un `… - before`) fait échouer la garde avec le fichier et la ligne ; une lecture `after` ajoutée en fin de fenêtre ne la fait pas échouer.
 - Commit : `test(allocation): forbid zero-allocation windows opened by a direct counter read`
 
 ## Phase 3 — Preuve
@@ -173,7 +181,8 @@ Aucune pour l'instant : à arbitrer par l'auteur (« Points ouverts »). Recomma
 - Étapes :
   1. Lancer N suites complètes consécutives (N de l'O5), avec un fichier TRX par suite.
   2. Écrire dans ce plan, par suite : durée, nombre de tests, échecs ; séparer les échecs sans rapport avec l'allocation.
-  3. Si un test d'allocation échoue : relever ses octets, ne rien affaiblir, mesurer la cause comme dans « État vérifié », et passer la tâche en ⚠️ Blocked avec la mesure.
+  3. Selon l'O6 (a) : ajouter le renvoi d'une ligne vers ce plan dans `origin-main-integration-4-tasks.md` (O5) et dans les notes de `particle-shape-velocity-tasks.md`.
+  4. Si un test d'allocation échoue : relever ses octets, ne rien affaiblir, mesurer la cause comme dans « État vérifié », et passer la tâche en ⚠️ Blocked avec la mesure.
 - Validation : N suites sans échec d'allocation.
 - Commit : `docs(tasks): record the allocation test stability run`
 
@@ -185,17 +194,17 @@ Aucune pour l'instant : à arbitrer par l'auteur (« Points ouverts »). Recomma
 
 | Réf | Sujet | Tâche concernée |
 |---|---|---|
-| O1 | Si `World.Update` alloue encore à chaque pas après T1.1 (fenêtres de référence de T2.2) : (a) le chercher et le corriger dans ce chantier, c'est une allocation par frame ; (b) l'écrire comme bug à part, et garder en attendant la comparaison des deux fenêtres. | T2.2 |
-| O2 | Appels de réflexion sur `enum` trouvés par T1.2 sur un chemin par frame : (a) les corriger dans ce chantier, une tâche et un commit chacun ; (b) les lister seulement, correction dans un chantier à part. | T1.2 |
-| O3 | Garde automatique contre les fenêtres directes (T2.3) : (a) oui ; (b) non, la règle reste écrite dans le commentaire d'`AllocationWindow`. | T2.3 |
-| O4 | Faut-il une ADR pour le protocole de mesure de zéro allocation des tests (numéro réservé ADR-0353) ? Recommandation (a) : non, c'est une convention de test sans effet sur l'architecture, les formats ou l'API publique, déjà écrite dans `AllocationWindow.cs` ; (b) oui, ADR-0353. | T2.1 |
-| O5 | Nombre de suites complètes consécutives du critère de réussite : (a) 10, soit environ 25 min (référence : 5 suites sur 7 avec un échec avant correction) ; (b) autre nombre. | T3.1 |
-| O6 | Les points ouverts d'autres plans qui citent ces échecs (`origin-main-integration-4-tasks.md` O5, notes de validation de `particle-shape-velocity-tasks.md`) : y ajouter un renvoi vers ce plan à la fin, ou les laisser tels quels ? | T3.1 |
-| O7 | Tests instables sans rapport avec l'allocation, vus pendant les mesures (`OpenAlCallbackDeviceLossTests…`, borne de 5 ms dépassée 4 suites sur 20 ; `FailedEntryRollbackTests…`, 1 sur 20) : chantier à part ? | — |
+| O1 | Si `World.Update` alloue encore à chaque pas après T1.1 (fenêtres de référence de T2.2) : (a) le chercher et le corriger dans ce chantier, c'est une allocation par frame ; (b) l'écrire comme bug à part, et garder en attendant la comparaison des deux fenêtres. Recommandation : (a), une allocation par frame du moteur, de la même famille que T1.1. | T2.2 |
+| O2 | Appels de réflexion sur `enum` trouvés par T1.2 sur un chemin par frame : (a) les corriger dans ce chantier, une tâche et un commit chacun ; (b) les lister seulement, correction dans un chantier à part. Recommandation : (b), pour garder ce chantier court et prouvable ; exception : un appel sur un chemin dont le test d'allocation échoue au critère de T3.1 se corrige ici. | T1.2 |
+| O3 | Garde automatique contre les fenêtres directes (T2.3) : (a) oui ; (b) non, la règle reste écrite dans le commentaire d'`AllocationWindow`. Recommandation : (a), avec la règle sans faux positif de T2.3. | T2.3 |
+| O4 | Faut-il une ADR pour le protocole de mesure de zéro allocation des tests (numéro réservé ADR-0353) ? (a) Non, c'est une convention de test sans effet sur l'architecture, les formats ou l'API publique, déjà écrite dans `AllocationWindow.cs` ; (b) oui, ADR-0353. Recommandation : (a). | T2.1 |
+| O5 | Nombre de suites complètes consécutives du critère de réussite : (a) 10, soit environ 25 min (référence : 5 suites sur 7 avec un échec avant correction) ; (b) autre nombre. Recommandation : (a). | T3.1 |
+| O6 | Les points ouverts d'autres plans qui citent ces échecs (`origin-main-integration-4-tasks.md` O5, notes de validation de `particle-shape-velocity-tasks.md`) : (a) ajouter dans chacun un renvoi d'une ligne vers ce plan, dans le commit de T3.1, sans rien changer d'autre ; (b) les laisser tels quels. Recommandation : (a). | T3.1 |
+| O7 | Tests instables sans rapport avec l'allocation, vus pendant les mesures (`OpenAlCallbackDeviceLossTests…`, borne de 5 ms dépassée 4 suites sur 20 ; `FailedEntryRollbackTests…`, 1 sur 20) : (a) un chantier à part pour les tests de durée et les tests fonctionnels instables, hors de ce plan, ces échecs restant listés à part dans T3.1 ; (b) les traiter dans ce plan. Recommandation : (a). | T3.1 |
 
 ## Hors périmètre
 
 - Les tests de durée et les tests fonctionnels instables (O7).
 - Une mesure en processus dédié de type BenchmarkDotNet.
-- La réécriture d'`AllocationWindow` ou une nouvelle abstraction de mesure.
+- La réécriture d'`AllocationWindow` ou une nouvelle abstraction de mesure ; le remplacement des deux `StartWindow()` locaux (`DesktopFrameGpuAllocationTests.cs:163`, `DrawTransactionRearmGpuTests.cs:766`), déjà exacts.
 - Les tests d'allocation de `MGUI.Tests` (sous-module, autres règles) : ils ont leur propre `AllocationWindow`.
