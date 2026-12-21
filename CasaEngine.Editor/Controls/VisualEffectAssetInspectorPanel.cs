@@ -1525,23 +1525,28 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
             }, string.Empty, rebuild: true),
             "Target",
             "The name of an entity of the world, or a $role.");
+        // The child path changes the joints the bone list offers (ADR-0354): it rebuilds the inspector.
         group.Property(
             "child_path",
             TrailProperty(index, "Trail child path", t => t.Anchor?.ChildPath ?? string.Empty, (t, value) =>
             {
                 EffectAnchorData anchor = t.Anchor ??= new EffectAnchorData();
                 anchor.ChildPath = OptionalChildPath(value);
-            }, string.Empty),
+            }, string.Empty, rebuild: true),
             "Child path",
             "Case-sensitive child names separated by '/'. Empty: the target itself.");
+        EffectAnchorData? shownAnchor = ElementAt<VisualEffectTrailElement>(index)?.Anchor;
         group.Property(
             "bone",
-            TrailProperty(index, "Trail bone", t => t.Anchor?.Bone ?? string.Empty, (t, value) =>
-            {
-                EffectAnchorData anchor = t.Anchor ??= new EffectAnchorData();
-                anchor.Bone = NullIfEmpty(value);
-                ResetBonePoseSampleIfUnbound(anchor);
-            }, string.Empty, rebuild: true),
+            JointOrText(
+                TrailProperty(index, "Trail bone", t => t.Anchor?.Bone ?? string.Empty, (t, value) =>
+                {
+                    EffectAnchorData anchor = t.Anchor ??= new EffectAnchorData();
+                    anchor.Bone = NullIfEmpty(value);
+                    ResetBonePoseSampleIfUnbound(anchor);
+                }, string.Empty, rebuild: true),
+                shownAnchor?.Target,
+                shownAnchor?.ChildPath),
             "Bone",
             "A joint of the resolved entity, whose rigid axes carry the base and the tip. Empty: the root of the entity.");
         if (ElementAt<VisualEffectTrailElement>(index)?.Anchor is { } data && HasBonePoseSource(data))
@@ -2252,6 +2257,11 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
             if (ElementAt<VisualEffectParticlesElement>(element)?.VelocityFrame is { } frame)
             {
                 AddHighlightedJoint(standIn, frame.Target, frame.ChildPath, frame.Bone);
+            }
+
+            if (ElementAt<VisualEffectTrailElement>(element)?.Anchor is { } trailAnchor)
+            {
+                AddHighlightedJoint(standIn, trailAnchor.Target, trailAnchor.ChildPath, trailAnchor.Bone);
             }
         }
 

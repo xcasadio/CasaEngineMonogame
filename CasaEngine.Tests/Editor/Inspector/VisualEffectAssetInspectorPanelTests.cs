@@ -1365,4 +1365,32 @@ public sealed class VisualEffectAssetInspectorPanelTests : IDisposable
         panel.FlushPendingRefresh();
         Assert.True(InspectorAdoptionAssert.HasNode(panel.Inspector!, $"{TrailNode}/tracks/track_opacity"));
     }
+
+    [Fact]
+    public void The_Trail_Bone_Lists_The_Joints_Of_The_Stand_In_And_Its_Joint_Is_Highlighted()
+    {
+        VisualEffectAssetInspectorPanel panel = OpenWithTrail();
+        Assert.Equal(typeof(string), InspectorAdoptionAssert.Property<string>(panel.Inspector!, $"{TrailNode}/binding/bone").ValueType);
+
+        var standIn = new CasaEngine.Framework.Scene.Entities.Entity { Name = "Actor", RootComponent = ActorMesh() };
+        panel.SetStandInForTests(standIn);
+        panel.FlushPendingRefresh();
+        var bone = InspectorAdoptionAssert.Property<CutsceneChoice>(panel.Inspector!, $"{TrailNode}/binding/bone");
+        Assert.Equal("(none)", JointLabels(bone)[0]);
+        Assert.Contains("Hand", JointLabels(bone));
+
+        Assert.True(bone.TrySetValue(new CutsceneChoice("Hand", "Hand")));
+        panel.FlushPendingRefresh();
+        Assert.Equal("Hand", TrailOf(panel).Anchor!.Bone);
+        Assert.True(InspectorAdoptionAssert.HasNode(panel.Inspector!, $"{TrailNode}/binding/bone_pose_sample"));
+
+        Assert.True(panel.Selection.Select(panel.Selection.GetId(TrailNode)));
+        panel.FlushPendingRefresh();
+        Assert.Equal([Highlight(standIn, "Hand")], panel.HighlightedJoints);
+
+        // The list writes through the row of the trail: one history entry.
+        EditorHistoryService.Current.SetActiveContext(Context);
+        Assert.True(EditorHistoryService.Current.Undo());
+        Assert.Null(TrailOf(panel).Anchor!.Bone);
+    }
 }
