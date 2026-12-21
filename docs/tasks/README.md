@@ -10,6 +10,7 @@ Colonne « État » : `actif` = au moins une tâche non ✅ ; `à trancher` = to
 
 | Plan | Sujet | État |
 |---|---|---|
+| [compensated-placement-cut-tasks.md](compensated-placement-cut-tasks.md) | Coupe du squelette, des valeurs de matériau et de la visibilité au pas d'un geste de durée nulle que la nouvelle pose compense, détectée par le moteur en comparant le saut du corps dessiné à celui de la racine ; placement non compensé et dessin sans horloge inchangés (ADR-0352 réservée ; plan à approuver) | actif |
 | [inspector-undo-tasks.md](inspector-undo-tasks.md) | Annuler et rétablir depuis l'inspecteur : priorité à la saisie locale avant validation, puis à l'historique du document (ADR-0345 ; recette de l'auteur en attente) | actif |
 | [first-update-delay-tasks.md](first-update-delay-tasks.md) | Banc du premier monde runtime : observation de la disponibilité et de U0–U2, retard réel avant le reset ou delta forcé après, absent du build usuel (ADR-0341 `Proposed` ; plan approuvé et lancé le 2026-12-17, T1.3 CONFIRMED, fusionné dans `main`) | actif |
 | [render-time-reads-tasks.md](render-time-reads-tasks.md) | Capture opt-in de la pose au commit de la racine sans dessin, lecture du joint dessiné et échantillonnage des pistes caméra autonomes et pilotées au temps de rendu, avec suivi, optique et coupes sans changer les poses de logique (ADR-0342 `Proposed` ; plan approuvé et lancé le 2026-12-17, T3.2 CONFIRMED, recette de l'auteur de T3.1 en attente) | actif |
