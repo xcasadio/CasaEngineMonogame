@@ -199,7 +199,7 @@ D1 est le choix de l'auteur. D2 à D8 sont des propositions du rédacteur, revue
 
 ## Phase 2 — Recette et documentation
 
-### 🧪 T2.1 — Captures d'après et recette
+### ✅ T2.1 — Captures d'après et recette
 
 - Objectif : planche avant / après pour l'auteur.
 - Fichiers : notes de démo ([demos-check-notes.md](../engine/demos-check-notes.md)) ; planches hors dépôt.
@@ -209,6 +209,7 @@ D1 est le choix de l'auteur. D2 à D8 sont des propositions du rédacteur, revue
 - Validation : démo lancée ; touches R, S et Espace essayées ; planche faite. **Reste 🧪 jusqu'à la recette de l'auteur.**
 - Commit : `docs(demos): record the compensated placement cut recipe`
 - **Fait, en attente de la recette de l'auteur (2026-12-21).** Captures « après » à α = 0, ¼ et ½ du pas 10, sur la tête de branche `ae7f31d75`, à côté des captures « avant » de T0.2, dans `D:/development/r7-runs/placement-cut-20261221/` (hors dépôt, `README.md` d'une phrase par image) : les deux acteurs compensés, différé et synchrone, restent à 0,015 m de leur place (contre 1,200, 0,902 et 0,603 m avant) ; l'acteur non compensé (1,2 m) et l'acteur tourné (0,525 m) sont dessinés comme avant. Touches S, R et Espace essayées par injection de touches, une capture chacune ; Espace pendant la tenue remet les racines chez elles avant le premier pas de la nouvelle lecture, les acteurs compensés gardent leur clip décalé jusque-là (comportement de la démo, écrit dans les notes). Reste à faire par l'auteur : regarder la démo en direct et valider la planche.
+- **Recette de l'auteur (2026-12-21) : acceptée** (« Recette OK, fusionne »), sur les captures « avant » (règle débranchée) et « après » de la vérification indépendante (`D:/development/r7-runs/placement-cut-20261221/verify/`, hors dépôt) présentées côte à côte ; la démo n'a pas été regardée en direct par l'auteur et les touches R, S et Espace n'ont été essayées que par injection.
 
 ### ✅ T2.2 — ADR-0352 et documentation
 
