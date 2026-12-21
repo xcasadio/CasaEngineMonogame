@@ -178,7 +178,7 @@ Branche `chantier/model-attach-points` créée depuis `main` local `0a7d6145e` (
 - Commit : `feat(cutscene-editor): pick bones from the joints of the bound model`
 - Note de validation (2026-12-21) : `CutsceneJointRowsTests` vert (9 tests : rôle lié → liste avec `tip_socket (point)`, choix d'un point → nom seul, `(none)` vide la clé, `(missing)` gardé, texte sans monde d'aperçu ni liaison, point de `CameraShot` en liste sous `target` et en texte sous `targets`, `follow` de `PlayCameraTrack`, changement d'`entity` et changement de monde d'aperçu avec l'action sélectionnée → nouveaux choix, valeur déjà écrite choisie → document propre, octets identiques après sauvegarde) ; les deux builds : 0 erreur. Écart à l'étape 4 : aucun `.cutscene` des samples ne cite de `bone` (`rg '"bone"' Projects -g '*.cutscene'` vide) ; le test aller-retour ouvre un `.cutscene` écrit par le test. Le monde et la liaison de l'aperçu passent par `CutsceneAssetInspectorPanel.PreviewWorld` et `PreviewBinding`, avec un point d'injection `SetPreviewWorldForTests` pour les tests ; l'événement `PreviewWorldChanged` déclenche la reconstruction ciblée.
 
-### ⏳ T2.2 — Liste « Bone » dans l'inspecteur `.vfx`
+### ✅ T2.2 — Liste « Bone » dans l'inspecteur `.vfx`
 
 - Objectif : D3 et D6 pour l'ancre d'élément et `velocity_frame`.
 - Fichiers : `CasaEngine.Editor/Controls/VisualEffectAssetInspectorPanel.cs`, `CasaEngine.Editor/Controls/VisualEffectPreviewViewport.cs` ; tests dans `CasaEngine.Tests/Editor/Inspector/VisualEffectAssetInspectorPanelTests.cs`.
@@ -190,6 +190,7 @@ Branche `chantier/model-attach-points` créée depuis `main` local `0a7d6145e` (
   5. Test aller-retour octets identiques sur un `.vfx` du sample.
 - Validation : tests (liste avec doublure, `child_path` vers un enfant, cible nommée → texte, `targets` rempli à côté de `target` → texte (R2), `(missing)` gardé, libellé `(point)` relu, nouveaux choix après changement de `child_path` d'ancre, de `target` ou de `child_path` de `velocity_frame` et de doublure, octets identiques) ; les deux builds.
 - Commit : `feat(vfx-editor): pick anchor bones from the joints of the stand-in`
+- Note de validation (2026-12-21) : 7 nouveaux tests verts dans `VisualEffectAssetInspectorPanelTests` (liste avec doublure et libellé `(point)` relu, `(missing)` gardé, cible nommée, `targets` rempli à côté de `target` (R2) et absence de doublure → texte, `child_path` d'ancre → joints de l'enfant, `target` et `child_path` de `velocity_frame` → nouveaux choix, autre doublure → ses joints, `HandSparkPreview.vfx` du sample : choix de l'os déjà écrit → mêmes octets) ; tous les tests existants de l'inspecteur verts ; les deux builds : 0 erreur. `PreviewClipProperty` n'est pas touchée (O3) : la nouvelle `PreviewJointProperty` est à côté. La doublure passe par un point d'injection `SetStandInForTests` dans les tests.
 
 ---
 
