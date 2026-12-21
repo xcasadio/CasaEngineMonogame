@@ -709,43 +709,9 @@ public sealed class VisualEffectRuntime
             return true;
         }
 
-        if (!VisualEffectValidator.IsValidChildPath(childPath))
+        if (!EffectChildPath.TryResolve(target, reference, childPath, out target, out failure))
         {
-            failure = $"entity '{reference}', child_path '{childPath}': invalid path.";
             return false;
-        }
-
-        string[] segments = childPath.Split('/');
-        for (int index = 0; index < segments.Length; index++)
-        {
-            Entity found = null;
-            IReadOnlyList<Entity> children = target.ChildList;
-            for (int childIndex = 0; childIndex < children.Count; childIndex++)
-            {
-                Entity child = children[childIndex];
-                if (!string.Equals(child.Name, segments[index], StringComparison.Ordinal))
-                {
-                    continue;
-                }
-
-                if (found != null)
-                {
-                    failure = $"entity '{reference}', child_path '{childPath}': segment '{segments[index]}' is ambiguous.";
-                    target = null;
-                    return false;
-                }
-
-                found = child;
-            }
-
-            if (found == null)
-            {
-                failure = $"entity '{reference}', child_path '{childPath}': segment '{segments[index]}' was not found.";
-                target = null;
-                return false;
-            }
-
-            target = found;
         }
 
         if (!IsChildInWorld(_world, target))

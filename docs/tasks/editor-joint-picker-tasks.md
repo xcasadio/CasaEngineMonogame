@@ -132,7 +132,7 @@ Branche `chantier/model-attach-points` créée depuis `main` local `0a7d6145e` (
 
 ## Phase 1 — Services d'édition (sans GPU)
 
-### ⏳ T1.1 — Joints proposés pour une entité, `child_path` compris
+### ✅ T1.1 — Joints proposés pour une entité, `child_path` compris
 
 - Objectif : une fonction unique qui donne les joints proposés pour une entité (D5, D7), réutilisée par les deux inspecteurs et par l'overlay.
 - Fichiers : `CasaEngine.EditorServices/Cutscenes/PreviewJointLookup.cs` (nouveau, à côté de `PreviewClipLookup`) ; `CasaEngine/Framework/Effects/VisualEffectRuntime.cs` et un nouveau helper interne `CasaEngine/Framework/Effects/EffectChildPath.cs`, près de son seul usage runtime (O1) ; tests `CasaEngine.Tests/EditorServices/PreviewJointLookupTests.cs`.
@@ -142,6 +142,7 @@ Branche `chantier/model-attach-points` créée depuis `main` local `0a7d6145e` (
   3. `PreviewJoint.Label` : `name` ou `name (point)` (D5).
 - Validation : tests unitaires (entité nulle, sans maillage, maillage sans pose → vide, chemin enfant ambigu ou absent, ordre, classement os/point) ; tests existants des ancres `child_path` (`VisualEffectRuntime`, ADR-0334) inchangés et verts ; les deux builds.
 - Commit : `feat(editor): list the joints of a preview entity`
+- Note de validation (2026-12-21) : `PreviewJointLookupTests` vert (entité nulle, sans maillage, sans pose, chemin enfant absent, ambigu ou invalide, ordre du squelette, os et points, maillage racine) ; suite complète `CasaEngine.Tests` verte, tests `VisualEffectRuntime` des ancres `child_path` compris (deux tests sensibles au temps, `OpenAlCallbackDeviceLossTests` et `CharacterControllerSolidTests`, ont échoué une fois sous la charge de la suite complète et passent seuls ; ils ne touchent pas ce chantier) ; `CasaEngine.MonoGame.sln` et `CasaEngine.Editor.MonoGame.sln` : 0 erreur. `EffectChildPath.TryResolve` ne contrôle pas le monde : `VisualEffectRuntime` garde son contrôle `IsChildInWorld` après l'appel.
 
 ### ⏳ T1.2 — Sémantique « joint » des propriétés `bone` des actions
 
