@@ -163,6 +163,9 @@ BEGIN_CONSTANTS
 
     // The texture coordinate transform (ADR-0324), written at every draw: see UvTransform.fxh.
     float4 UvTransform = float4(1, 1, 0, 0);
+    // The wrap sub-rectangle (ADR-0325), written at every draw: UvWrapRect xy min, zw size (zero = off); UvWrapClamp xy lower, zw upper bound.
+    float4 UvWrapRect;
+    float4 UvWrapClamp;
 
     float4x4 World _vs(c34) _cb(c33);
     float3x3 WorldInverseTranspose _vs(c38) _cb(c37);
@@ -501,6 +504,7 @@ float4 PSBasic(VSOutput pin) : SV_Target0
 // Pixel shader: texture.
 float4 PSBasicTx(VSOutputTx pin) : SV_Target0
 {
+    pin.TexCoord = ApplyUvWrap(pin.TexCoord);
     float4 color = SampleBaseTexture(pin.TexCoord) * pin.Diffuse;
     ApplyAlphaTest(color.a);
     return color;
@@ -523,6 +527,7 @@ float4 PSBasicVertexLighting(VSOutput pin) : SV_Target0
 // Pixel shader: vertex lighting + texture.
 float4 PSBasicVertexLightingTx(VSOutputTx pin) : SV_Target0
 {
+    pin.TexCoord = ApplyUvWrap(pin.TexCoord);
     float4 color = SampleBaseTexture(pin.TexCoord) * pin.Diffuse;
 
     ApplyAlphaTest(color.a);
@@ -574,6 +579,7 @@ float4 PSBasicPixelLighting(VSOutputPixelLighting pin) : SV_Target0
 // Untinted pixel lighting + texture colour.
 float4 ShadePixelLightingTx(VSOutputPixelLightingTx pin, out float shadowFactor)
 {
+    pin.TexCoord = ApplyUvWrap(pin.TexCoord);
     float4 color = SampleBaseTexture(pin.TexCoord) * pin.Diffuse;
     
     float3 eyeVector = normalize(EyePosition - pin.PositionWS.xyz);
@@ -639,6 +645,7 @@ float4 PSBasicPixelLightingOneLight(VSOutputPixelLighting pin) : SV_Target0
 // Pixel shader: pixel lighting + texture (one light only).
 float4 PSBasicPixelLightingTxOneLight(VSOutputPixelLightingTx pin) : SV_Target0
 {
+    pin.TexCoord = ApplyUvWrap(pin.TexCoord);
     float4 color = SampleBaseTexture(pin.TexCoord) * pin.Diffuse;
 
     float3 eyeVector = normalize(EyePosition - pin.PositionWS.xyz);
@@ -705,6 +712,7 @@ VSOutputPixelLightingTxTan VSBasicPixelLightingTxTanVc(VSInputNmTxTanVc vin)
 // Pixel shader: pixel lighting + texture + normal map.
 float4 PSBasicPixelLightingTxNorm(VSOutputPixelLightingTxTan pin) : SV_Target0
 {
+    pin.TexCoord = ApplyUvWrap(pin.TexCoord);
     float4 color = SampleBaseTexture(pin.TexCoord) * pin.Diffuse;
 
     // Sample normal map and unpack from [0,1] to [-1,1]
@@ -768,6 +776,7 @@ float4 PSBasicPixelLightingTxReflection(VSOutputPixelLightingTx pin) : SV_Target
 
 float4 PSBasicPixelLightingTxNormReflection(VSOutputPixelLightingTxTan pin) : SV_Target0
 {
+    pin.TexCoord = ApplyUvWrap(pin.TexCoord);
     float4 color = SampleBaseTexture(pin.TexCoord) * pin.Diffuse;
 
     float3 normalMap = SAMPLE_TEXTURE(NormalTexture, pin.TexCoord).rgb * 2.0 - 1.0;

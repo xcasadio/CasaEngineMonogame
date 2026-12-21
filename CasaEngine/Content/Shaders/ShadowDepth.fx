@@ -22,6 +22,9 @@ float4 WarpViewProjRowY;
 
 // The texture coordinate transform (ADR-0324), written at every draw: the cut-out follows the colour pass. See UvTransform.fxh.
 float4 UvTransform = float4(1, 1, 0, 0);
+// The wrap sub-rectangle (ADR-0325), written at every draw: UvWrapRect xy min, zw size (zero = off); UvWrapClamp xy lower, zw upper bound.
+float4 UvWrapRect;
+float4 UvWrapClamp;
 
 #include "DepthWarp.fxh"
 #include "UvTransform.fxh"
@@ -89,6 +92,7 @@ float4 PS_Solid(VS_OUTPUT input) : SV_TARGET
 
 float4 PS_Textured(VS_OUTPUT input) : SV_TARGET
 {
+    input.TexCoord = ApplyUvWrap(input.TexCoord);
     float alpha = SAMPLE_TEXTURE(Texture, input.TexCoord).a;
     ApplyAlphaTest(alpha);
     return float4(input.Depth, input.Depth, input.Depth, 1.0f);

@@ -19,6 +19,9 @@ public class LitDiffuseMaterial : MaterialBase
 
     public override Texture2D ShadowMaskTexture => Queue == RenderQueue.AlphaTest ? BasColor : null;
 
+    /// <summary>The base texture gives the half texel of the wrap sub-rectangle (ADR-0325).</summary>
+    public override Texture2D UvWrapReferenceTexture => BasColor;
+
     public Texture2D NormalMap { get; set; }
     public Guid NormalMapAssetId { get; set; } = Guid.Empty;
     public Texture2D DetailTexture { get; set; }

@@ -11,12 +11,13 @@ namespace CasaEngine.Tests.Rendering;
 public class UvTransformShaderCoverageTests
 {
     [Theory]
-    [InlineData("LitForward.fx", 10)]
-    [InlineData("LitPbr.fx", 4)]
-    [InlineData("UnlitTexture.fx", 1)]
-    [InlineData("SceneDepth.fx", 1)]
-    [InlineData("ShadowDepth.fx", 1)]
-    public void EveryStaticMeshShader_TransformsEveryTextureCoordinateItOutputs(string shaderFileName, int expectedCalls)
+    [InlineData("LitForward.fx", 10, 6)]
+    [InlineData("LitPbr.fx", 4, 6)]
+    [InlineData("UnlitTexture.fx", 1, 1)]
+    [InlineData("SceneDepth.fx", 1, 1)]
+    [InlineData("ShadowDepth.fx", 1, 1)]
+    public void EveryStaticMeshShader_TransformsEveryTextureCoordinateItOutputs_AndWrapsThemInEveryPixelShaderThatReadsThem(
+        string shaderFileName, int expectedCalls, int expectedWrapCalls)
     {
         string source = LoadShaderSource(shaderFileName);
 
@@ -30,14 +31,27 @@ public class UvTransformShaderCoverageTests
 
         Assert.Equal(expectedCalls, Regex.Matches(source, @"\.TexCoord\s*=\s*ApplyUvTransform\(\w+\.TexCoord\);").Count);
         Assert.Empty(Regex.Matches(source, @"\.TexCoord\s*=\s*\w+\.TexCoord\s*;"));
+
+        // ADR-0325: the wrap constants come with the transform, and every pixel shader that reads the coordinates wraps them first.
+        foreach (string name in new[] { "UvWrapRect", "UvWrapClamp" })
+        {
+            var wrapDeclarations = Regex.Matches(source, @"^\s*float4\s+" + name + @"\s*;", RegexOptions.Multiline);
+            Assert.Single(wrapDeclarations);
+            Assert.True(wrapDeclarations[0].Index < source.IndexOf(include, StringComparison.Ordinal), name);
+        }
+
+        Assert.Equal(expectedWrapCalls, Regex.Matches(source, @"\n\s*(\w+)\.TexCoord = ApplyUvWrap\(\1\.TexCoord\);").Count);
     }
 
     [Fact]
-    public void TheInclude_AppliesTheScaleThenTheOffset()
+    public void TheInclude_AppliesTheScaleThenTheOffset_ThenWrapsOnlyWhenTheRectangleIsActive()
     {
         string source = LoadShaderSource("UvTransform.fxh");
 
         Assert.Contains("return texCoord * UvTransform.xy + UvTransform.zw;", source);
+        Assert.Contains("float2 wrapped = UvWrapRect.xy + frac((texCoord - UvWrapRect.xy) / size) * size;", source);
+        Assert.Contains("wrapped = clamp(wrapped, UvWrapClamp.xy, UvWrapClamp.zw);", source);
+        Assert.Contains("return UvWrapRect.z > 0.0f ? wrapped : texCoord;", source);
     }
 
     private static string LoadShaderSource(string shaderFileName)

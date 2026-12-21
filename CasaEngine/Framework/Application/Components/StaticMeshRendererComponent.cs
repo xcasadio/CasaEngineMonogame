@@ -44,7 +44,7 @@ public class StaticMeshRendererComponent : DrawableGameComponent, IViewFlushable
     // Groups are keyed by object identity (VertexBuffer + Material + receive-shadows); the
     // group lists are pooled and reused each frame instead of being reallocated.
     // ADR-0324: the texture coordinate transform is part of the key, so the items of a group share the one bound for the batch.
-    private readonly Dictionary<(VertexBuffer, MaterialBase, bool, Vector4), List<RenderItem>> _instanceGroups = new();
+    private readonly Dictionary<(VertexBuffer, MaterialBase, bool, MaterialUvTransform), List<RenderItem>> _instanceGroups = new();
     private readonly List<List<RenderItem>> _instanceListPool = new();
     private int _instanceListPoolUsed;
 
@@ -488,7 +488,7 @@ public class StaticMeshRendererComponent : DrawableGameComponent, IViewFlushable
                     continue;
                 }
 
-                var groupKey = (item.Mesh.VertexBuffer, item.Material, item.EffectiveReceiveShadows, item.UvTransform.ScaleOffset);
+                var groupKey = (item.Mesh.VertexBuffer, item.Material, item.EffectiveReceiveShadows, item.UvTransform);
                 if (!_instanceGroups.TryGetValue(groupKey, out var list))
                 {
                     if (_instanceListPoolUsed < _instanceListPool.Count)

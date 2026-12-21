@@ -42,6 +42,9 @@ float4   WarpViewProjRowY;
 
 // The texture coordinate transform (ADR-0324), written at every draw: see UvTransform.fxh.
 float4   UvTransform = float4(1, 1, 0, 0);
+// The wrap sub-rectangle (ADR-0325), written at every draw: UvWrapRect xy min, zw size (zero = off); UvWrapClamp xy lower, zw upper bound.
+float4   UvWrapRect;
+float4   UvWrapClamp;
 
 #include "ColorPipeline.fxh"
 #include "Fog.fxh"
@@ -87,6 +90,8 @@ VS_OUTPUT VS_Main(VS_INPUT input)
 
 float4 PS_Textured(VS_OUTPUT input) : SV_TARGET
 {
+    input.TexCoord = ApplyUvWrap(input.TexCoord);
+
     // The product is decoded: texture and tint are both display colours (and the power law is multiplicative).
     float4 color = DecodeColor4(SAMPLE_TEXTURE(Texture, input.TexCoord) * TintColor);
     color.a *= Alpha;

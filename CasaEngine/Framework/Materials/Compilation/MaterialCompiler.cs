@@ -420,6 +420,16 @@ public sealed class MaterialCompiler
         {
             material.UvScrollVelocity = GetVector2(scrollVelocity, "uv_scroll_velocity");
         }
+
+        if (effectiveValues.TryGetValue("uv_wrap_rect_min", out var wrapRectMin))
+        {
+            material.UvWrapRectMin = GetVector2(wrapRectMin, "uv_wrap_rect_min");
+        }
+
+        if (effectiveValues.TryGetValue("uv_wrap_rect_max", out var wrapRectMax))
+        {
+            material.UvWrapRectMax = GetVector2(wrapRectMax, "uv_wrap_rect_max");
+        }
     }
 
     private static Texture2D ResolveTextureResource(Guid textureAssetId, AssetContentManager assetContentManager, List<IDisposable> textureHolds)

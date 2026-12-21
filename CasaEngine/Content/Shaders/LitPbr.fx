@@ -246,6 +246,9 @@ BEGIN_CONSTANTS
 
     // The texture coordinate transform (ADR-0324), written at every draw: see UvTransform.fxh.
     float4 UvTransform = float4(1, 1, 0, 0);
+    // The wrap sub-rectangle (ADR-0325), written at every draw: UvWrapRect xy min, zw size (zero = off); UvWrapClamp xy lower, zw upper bound.
+    float4 UvWrapRect;
+    float4 UvWrapClamp;
 
     float4x4 World _vs(c34) _cb(c33);
     float3x3 WorldInverseTranspose _vs(c38) _cb(c37);
@@ -703,6 +706,7 @@ VSOutputPixelLightingTxTan VSLitPbrTangentVc(VSInputNmTxTanVc vin)
 
 float4 PSLitPbr(VSOutputPixelLightingTx pin) : SV_Target0
 {
+    pin.TexCoord = ApplyUvWrap(pin.TexCoord);
     float4 baseColor = SamplePbrBaseColor(pin.TexCoord) * pin.Diffuse;
     return ShadePbr(pin.TexCoord, pin.PositionWS.xyz, normalize(pin.NormalWS), normalize(pin.NormalWS), baseColor, 1.0f);
 }
@@ -710,6 +714,7 @@ float4 PSLitPbr(VSOutputPixelLightingTx pin) : SV_Target0
 
 float4 PSLitPbrAlphaTest(VSOutputPixelLightingTx pin) : SV_Target0
 {
+    pin.TexCoord = ApplyUvWrap(pin.TexCoord);
     float4 baseColor = SamplePbrBaseColor(pin.TexCoord) * pin.Diffuse;
     ApplyAlphaTest(baseColor.a);
     return ShadePbr(pin.TexCoord, pin.PositionWS.xyz, normalize(pin.NormalWS), normalize(pin.NormalWS), baseColor, 1.0f);
@@ -718,6 +723,7 @@ float4 PSLitPbrAlphaTest(VSOutputPixelLightingTx pin) : SV_Target0
 
 float4 PSLitPbrNormalMap(VSOutputPixelLightingTxTan pin) : SV_Target0
 {
+    pin.TexCoord = ApplyUvWrap(pin.TexCoord);
     float4 baseColor = SamplePbrBaseColor(pin.TexCoord) * pin.Diffuse;
     float3 worldNormal = ComputePerturbedNormal(pin.TexCoord, pin.NormalWS, pin.TangentWS, pin.BitangentWS);
     return ShadePbr(pin.TexCoord, pin.PositionWS.xyz, worldNormal, normalize(pin.NormalWS), baseColor, 1.0f);
@@ -726,6 +732,7 @@ float4 PSLitPbrNormalMap(VSOutputPixelLightingTxTan pin) : SV_Target0
 
 float4 PSLitPbrNormalMapAlphaTest(VSOutputPixelLightingTxTan pin) : SV_Target0
 {
+    pin.TexCoord = ApplyUvWrap(pin.TexCoord);
     float4 baseColor = SamplePbrBaseColor(pin.TexCoord) * pin.Diffuse;
     ApplyAlphaTest(baseColor.a);
     float3 worldNormal = ComputePerturbedNormal(pin.TexCoord, pin.NormalWS, pin.TangentWS, pin.BitangentWS);
@@ -735,6 +742,7 @@ float4 PSLitPbrNormalMapAlphaTest(VSOutputPixelLightingTxTan pin) : SV_Target0
 
 float4 PSLitPbrTransparent(VSOutputPixelLightingTx pin) : SV_Target0
 {
+    pin.TexCoord = ApplyUvWrap(pin.TexCoord);
     float4 baseColor = SamplePbrBaseColor(pin.TexCoord) * pin.Diffuse;
     return ShadePbr(pin.TexCoord, pin.PositionWS.xyz, normalize(pin.NormalWS), normalize(pin.NormalWS), baseColor, baseColor.a);
 }
@@ -742,6 +750,7 @@ float4 PSLitPbrTransparent(VSOutputPixelLightingTx pin) : SV_Target0
 
 float4 PSLitPbrNormalMapTransparent(VSOutputPixelLightingTxTan pin) : SV_Target0
 {
+    pin.TexCoord = ApplyUvWrap(pin.TexCoord);
     float4 baseColor = SamplePbrBaseColor(pin.TexCoord) * pin.Diffuse;
     float3 worldNormal = ComputePerturbedNormal(pin.TexCoord, pin.NormalWS, pin.TangentWS, pin.BitangentWS);
     return ShadePbr(pin.TexCoord, pin.PositionWS.xyz, worldNormal, normalize(pin.NormalWS), baseColor, baseColor.a);

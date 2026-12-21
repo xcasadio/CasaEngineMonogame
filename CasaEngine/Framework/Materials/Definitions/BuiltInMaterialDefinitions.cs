@@ -402,7 +402,7 @@ internal static class BuiltInMaterialDefinitions
                     step: 0.01f),
             }.Concat(CreateUvTransformProperties()));
 
-    // ADR-0324: the texture coordinate transform shared by the three built-in definitions. Not overridable per slot: a slot
+    // ADR-0324: the texture coordinate transform shared by the three built-in definitions, with its wrap sub-rectangle (ADR-0325). Not overridable per slot: a slot
     // override reaches the colour pass only and cannot depend on time; the game overrides the offset through
     // StaticModelComponent.SetUvOffset.
     private static IEnumerable<MaterialPropertyDefinition> CreateUvTransformProperties()
@@ -428,5 +428,21 @@ internal static class BuiltInMaterialDefinitions
             group: MaterialPropertyGroup.Textures,
             defaultValue: Vector2.Zero,
             description: "Scroll of the texture coordinates, in texture coordinates per second of the scaled time of the world (it stops when the game is paused). A component that is not finite is read as 0. Not supported by skinned meshes.");
+
+        // ADR-0325: the sub-rectangle inside which the transformed coordinates wrap, off by default.
+        yield return new MaterialPropertyDefinition(
+            key: "uv_wrap_rect_min",
+            displayName: "UV Wrap Rect Min",
+            valueType: MaterialPropertyType.Vector2,
+            group: MaterialPropertyGroup.Textures,
+            defaultValue: Vector2.Zero,
+            description: "Lower corner, in texture coordinates, of the sub-rectangle of the textures inside which the transformed coordinates wrap, per pixel. Active when UV Wrap Rect Max is greater on both axes. Draw a shared texture page without mipmaps: a seam line can appear with mipmaps or anisotropic filtering. Not supported by skinned meshes.");
+        yield return new MaterialPropertyDefinition(
+            key: "uv_wrap_rect_max",
+            displayName: "UV Wrap Rect Max",
+            valueType: MaterialPropertyType.Vector2,
+            group: MaterialPropertyGroup.Textures,
+            defaultValue: Vector2.Zero,
+            description: "Upper corner, in texture coordinates, of the wrap sub-rectangle. Reads stay half a texel of the base texture inside the rectangle. (0, 0) with a (0, 0) minimum: no wrap.");
     }
 }

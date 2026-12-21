@@ -122,6 +122,12 @@ public static class ShaderParameterNames
     /// <summary>xy = scale, zw = offset of the vertex texture coordinates: uv * xy + zw.</summary>
     public const string UvTransform = "UvTransform";
 
+    /// <summary>xy = minimum, zw = size of the wrap sub-rectangle of the texture coordinates (ADR-0325); a size of 0 means no wrap.</summary>
+    public const string UvWrapRect = "UvWrapRect";
+
+    /// <summary>xy = lower bound, zw = upper bound of the wrapped texture coordinates, half a texel inside the sub-rectangle.</summary>
+    public const string UvWrapClamp = "UvWrapClamp";
+
     // --- Lighting ---
     public const string AmbientColor = "AmbientColor";
     public const string ActiveDirectionalLightCount = "ActiveDirectionalLightCount";

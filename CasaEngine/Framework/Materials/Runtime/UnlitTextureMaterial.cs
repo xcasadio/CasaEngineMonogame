@@ -20,6 +20,9 @@ public class UnlitTextureMaterial : MaterialBase
 
     public override Texture2D ShadowMaskTexture => Queue == RenderQueue.AlphaTest ? BasColor : null;
 
+    /// <summary>The base texture gives the half texel of the wrap sub-rectangle (ADR-0325).</summary>
+    public override Texture2D UvWrapReferenceTexture => BasColor;
+
     /// <summary>Multiplicative tint applied to the texture color.</summary>
     public Color Tint { get; set; } = Color.White;
 

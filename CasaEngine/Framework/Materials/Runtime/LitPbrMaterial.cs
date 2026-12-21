@@ -67,6 +67,10 @@ public class LitPbrMaterial : MaterialBase
     public Guid BaseColorTextureAssetId { get; set; } = Guid.Empty;
 
     public override Texture2D ShadowMaskTexture => Queue == RenderQueue.AlphaTest ? BaseColorTexture : null;
+
+    /// <summary>The base texture gives the half texel of the wrap sub-rectangle (ADR-0325).</summary>
+    public override Texture2D UvWrapReferenceTexture => BaseColorTexture;
+
     public Texture2D NormalTexture { get; set; }
     public Guid NormalTextureAssetId { get; set; } = Guid.Empty;
     public Texture2D MetallicRoughnessTexture { get; set; }
