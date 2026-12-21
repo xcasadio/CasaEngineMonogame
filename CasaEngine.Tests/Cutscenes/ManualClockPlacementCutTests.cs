@@ -177,6 +177,165 @@ public sealed class ManualClockPlacementCutTests
         }
     }
 
+    public static TheoryData<ClockMode, string, bool> CompensatedPlacements
+    {
+        get
+        {
+            var data = new TheoryData<ClockMode, string, bool>();
+            foreach (ClockMode mode in new[] { ClockMode.Deferred, ClockMode.Synchronous })
+            {
+                foreach (string placement in new[] { "MoveBy", "FaceEntity", "TurnBy", "RestorePosition", "MoveRelative" })
+                {
+                    data.Add(mode, placement, false);
+                }
+
+                data.Add(mode, "MoveBy", true);
+            }
+
+            return data;
+        }
+    }
+
+    // ADR-0352: the clip played on the step of the placement compensates it, before or after the gesture in the step: the
+    // body is drawn at the pose of the step, under the new root, over the whole interval, where it was drawn before.
+    [Theory]
+    [MemberData(nameof(CompensatedPlacements))]
+    public void ACompensatedPlacement_DrawsTheBodyWhereItWasOverTheWholeInterval(ClockMode mode, string placement, bool clipFirst)
+    {
+        Run run = Play(mode, placement, afterClip: CompensatingClip(placement), clipFirst: clipFirst);
+        int placed = run.PlacementStep;
+        Assert.True(placed > 1, $"{placement}: placed at step {placed}.");
+
+        AssertCut(run, placed);
+    }
+
+    [Theory]
+    [MemberData(nameof(DrawnModes))]
+    public void AMeshThatIsNotTheRoot_IsCutWithItsRoot(ClockMode mode)
+    {
+        Run run = Play(mode, "MoveBy", afterClip: "Back", meshAsChild: true);
+
+        AssertCut(run, run.PlacementStep);
+    }
+
+    [Theory]
+    [MemberData(nameof(DrawnModes))]
+    public void ATraceWithACompensatedPlacement_IsTheSameWithAndWithoutTheClock(ClockMode mode)
+    {
+        Run plain = Play(ClockMode.None, "MoveBy", afterClip: "Back");
+        Run drawn = Play(mode, "MoveBy", afterClip: "Back");
+
+        Assert.Equal(plain.Trace, drawn.Trace);
+    }
+
+    [Theory]
+    [MemberData(nameof(DrawnModes))]
+    public void AResetBeforeACompensatedPlacement_NeverDrawsTheNewRootWithTheOldSkeleton(ClockMode mode)
+    {
+        Run run = Play(mode, "MoveBy", afterClip: "Back", resetFirst: true);
+        int placed = run.PlacementStep;
+
+        // Both modes draw the pose of the step (the clip's key, -3) under the new root (3) over the whole interval: the
+        // synchronous reset captures the old pose and the placement is then cut; the deferred reset takes the key itself.
+        for (int quarter = 0; quarter <= 4; quarter++)
+        {
+            Sample sample = run.Interval(placed)[quarter];
+            AssertNear(3f, sample.Root.X);
+            AssertNear(-3f, sample.ModelJoint.X);
+            AssertNear(0f, sample.Joint.X);
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(DrawnModes))]
+    public void TwoEntitiesPlacedOnTheSameStep_AreEachJudgedByTheirOwnPose(ClockMode mode)
+    {
+        var world = new World();
+        Entity first = AddActor(world, "First");
+        Entity second = AddActor(world, "Second");
+        CutsceneDirector director = world.RuntimeSystems.CreateCutsceneDirector(Rate);
+        RenderInterpolationClock clock = mode == ClockMode.Deferred
+            ? new RenderInterpolationClock(StepSeconds)
+            : world.RuntimeSystems.CreateRenderInterpolationClock(StepSeconds, captureSkinnedPosesSynchronously: true);
+        director.RenderInterpolationClock = clock;
+        var asset = new CutsceneAsset
+        {
+            Name = "Two",
+            RootAction = new SequenceCutsceneActionData
+            {
+                Actions =
+                {
+                    new PlayClipCutsceneActionData { EntityName = "$first", Clip = "Idle", Loop = true, Wait = PlayClipWait.None },
+                    new PlayClipCutsceneActionData { EntityName = "$second", Clip = "Idle", Loop = true, Wait = PlayClipWait.None },
+                    new WaitFramesCutsceneActionData { Frames = 2 },
+                    new MoveByCutsceneActionData { EntityName = "$first", Offset = new Vector3(3f, 0f, 0f) },
+                    new MoveByCutsceneActionData { EntityName = "$second", Offset = new Vector3(3f, 0f, 0f) },
+                    new PlayClipCutsceneActionData { EntityName = "$first", Clip = "Back", Loop = true, Wait = PlayClipWait.None },
+                    new PlayClipCutsceneActionData { EntityName = "$second", Clip = "Walk", Wait = PlayClipWait.None },
+                    new WaitFramesCutsceneActionData { Frames = 2 },
+                },
+            },
+        };
+        asset.Roles.Add("first");
+        asset.Roles.Add("second");
+        director.Play(asset, new Dictionary<string, Entity> { ["first"] = first, ["second"] = second });
+
+        var firstMesh = (SkinnedMeshComponent)first.RootComponent;
+        var secondMesh = (SkinnedMeshComponent)second.RootComponent;
+        bool placed = false;
+        for (int step = 0; step < 8 && !placed; step++)
+        {
+            director.Step();
+            clock.Commit();
+            placed = first.RootComponent!.Position.X > 2f;
+            for (int quarter = 0; quarter <= 4 && placed; quarter++)
+            {
+                float alpha = quarter * 0.25f;
+                AssertNear(0f, Draw(clock, first, firstMesh).Joint.X);
+                AssertNear(3f + alpha, Draw(clock, second, secondMesh).Joint.X);
+                clock.Advance(StepSeconds / 4d);
+            }
+
+            if (!placed)
+            {
+                // Drawn every step, as a host does: a deferred pose is read at its first drawing.
+                Draw(clock, first, firstMesh);
+                Draw(clock, second, secondMesh);
+                clock.Advance(StepSeconds);
+            }
+        }
+
+        Assert.True(placed);
+    }
+
+    // The clip that compensates each placement of the sequence (see CreateSkinnedMesh).
+    private static string CompensatingClip(string placement) => placement switch
+    {
+        "FaceEntity" => "FaceBack",
+        "TurnBy" => "TurnBack",
+        "RestorePosition" => "Forth",
+        "MoveRelative" => "BackFar",
+        _ => "Back",
+    };
+
+    // Cut: the root at its new place and the skeleton at the pose of the step over the whole interval, so that the body is
+    // drawn where it was drawn at the end of the interval before.
+    private static void AssertCut(Run run, int placed)
+    {
+        Sample[] before = run.Interval(placed - 1);
+        Sample[] interval = run.Interval(placed);
+        for (int quarter = 0; quarter <= 4; quarter++)
+        {
+            Sample sample = interval[quarter];
+            AssertNear(run.LogicRoots[placed].Position, sample.Root);
+            AssertSameRotation(run.LogicRoots[placed].Orientation, sample.Orientation);
+            AssertNear(interval[4].ModelJoint, sample.ModelJoint);
+            AssertNear(interval[4].ModelTip, sample.ModelTip);
+            AssertNear(before[4].Joint, sample.Joint);
+            AssertNear(before[4].Tip, sample.Tip);
+        }
+    }
+
     internal enum ChangeAt
     {
         Never,
@@ -209,10 +368,11 @@ public sealed class ManualClockPlacementCutTests
     }
 
     // Plays the placement, a step per frame: each step is committed, then drawn at alpha 0, 1/4, 1/2, 3/4 and 1 of its interval.
-    internal static Run Play(ClockMode mode, string placement, bool withSkeleton = true, ChangeAt change = ChangeAt.Never)
+    internal static Run Play(ClockMode mode, string placement, bool withSkeleton = true, ChangeAt change = ChangeAt.Never,
+        string afterClip = null, bool clipFirst = false, bool resetFirst = false, bool meshAsChild = false)
     {
         var world = new World();
-        Entity actor = withSkeleton ? AddActor(world, "Actor") : AddEntity(world, "Actor", Vector3.Zero);
+        Entity actor = withSkeleton ? AddActor(world, "Actor", meshAsChild) : AddEntity(world, "Actor", Vector3.Zero);
         AddEntity(world, "Target", new Vector3(10f, 0f, 0f));
         CutsceneDirector director = world.RuntimeSystems.CreateCutsceneDirector(Rate);
         RenderInterpolationClock clock = mode switch
@@ -227,7 +387,7 @@ public sealed class ManualClockPlacementCutTests
         }
 
         var run = new Run { Root = actor.RootComponent };
-        var mesh = actor.RootComponent as SkinnedMeshComponent;
+        var mesh = actor.RootComponent as SkinnedMeshComponent ?? (actor.RootComponent!.Children.Count > 0 ? actor.RootComponent.Children[0] as SkinnedMeshComponent : null);
         int step = 0;
         if (mesh != null)
         {
@@ -238,6 +398,12 @@ public sealed class ManualClockPlacementCutTests
         director.ActionEnded += (in CutsceneActionNotification n) => run.Trace.Add($"ended:{n.Action.Type}@{step}");
         director.EventRaised += (in CutsceneEventNotification n) =>
         {
+            if (n.Name == "reset")
+            {
+                actor.RootComponent!.ResetInterpolation();
+                return;
+            }
+
             actor.IsVisible = false;
             if (mesh != null)
             {
@@ -246,7 +412,7 @@ public sealed class ManualClockPlacementCutTests
             }
         };
 
-        var asset = new CutsceneAsset { Name = placement, RootAction = CreateSequence(placement, withSkeleton, change) };
+        var asset = new CutsceneAsset { Name = placement, RootAction = CreateSequence(placement, withSkeleton, change, afterClip, clipFirst, resetFirst) };
         asset.Roles.Add("actor");
         director.Play(asset, new Dictionary<string, Entity> { ["actor"] = actor });
 
@@ -282,7 +448,8 @@ public sealed class ManualClockPlacementCutTests
     }
 
     // Idle, a few steps, then the placement of no duration followed by a clip on the same step, then a few steps.
-    private static SequenceCutsceneActionData CreateSequence(string placement, bool withSkeleton, ChangeAt change)
+    private static SequenceCutsceneActionData CreateSequence(string placement, bool withSkeleton, ChangeAt change,
+        string afterClip = null, bool clipFirst = false, bool resetFirst = false)
     {
         var sequence = new SequenceCutsceneActionData();
         if (withSkeleton)
@@ -293,7 +460,33 @@ public sealed class ManualClockPlacementCutTests
         // A gesture of some steps first, which attaches the entity to the clock: a slow turn of 15 degrees a step that the
         // zero-duration gesture goes back from, or a wait in place.
         bool restore = placement == "RestoreTransform";
-        sequence.Actions.Add(new MoveByCutsceneActionData { EntityName = "$actor", TurnDegrees = restore ? 90f : 0f, Seconds = (restore ? 6f : 2f) / Rate });
+        bool restorePosition = placement == "RestorePosition";
+        sequence.Actions.Add(new MoveByCutsceneActionData
+        {
+            EntityName = "$actor",
+            Offset = restorePosition ? new Vector3(3f, 0f, 0f) : Vector3.Zero,
+            TurnDegrees = restore ? 90f : 0f,
+            Seconds = (restore || restorePosition ? 6f : 2f) / Rate,
+        });
+
+        if (restorePosition)
+        {
+            // The move ends with its exact value on a step of its own, before the step of the placement.
+            sequence.Actions.Add(new WaitFramesCutsceneActionData { Frames = 1 });
+        }
+
+        if (resetFirst)
+        {
+            sequence.Actions.Add(new EventCutsceneActionData { Name = "reset" });
+        }
+
+        PlayClipCutsceneActionData compensating = afterClip != null
+            ? new PlayClipCutsceneActionData { EntityName = "$actor", Clip = afterClip, Loop = true, Wait = PlayClipWait.None }
+            : null;
+        if (clipFirst && compensating != null)
+        {
+            sequence.Actions.Add(compensating);
+        }
 
         if (change == ChangeAt.BeforeTheGesture)
         {
@@ -305,6 +498,7 @@ public sealed class ManualClockPlacementCutTests
             "FaceEntity" => new FaceEntityCutsceneActionData { EntityName = "$actor", TowardName = "Target" },
             "TurnBy" => new MoveByCutsceneActionData { EntityName = "$actor", TurnDegrees = 120f },
             "RestoreTransform" => new RestoreTransformCutsceneActionData { EntityName = "$actor", Position = false },
+            "RestorePosition" => new RestoreTransformCutsceneActionData { EntityName = "$actor", Rotation = false },
             "MoveRelative" => new MoveRelativeCutsceneActionData { EntityName = "$actor", TowardName = "Target", StopDistance = 4f },
             _ => new MoveByCutsceneActionData { EntityName = "$actor", Offset = new Vector3(3f, 0f, 0f) },
         });
@@ -314,7 +508,14 @@ public sealed class ManualClockPlacementCutTests
             sequence.Actions.Add(new EventCutsceneActionData { Name = "change" });
         }
 
-        if (withSkeleton && placement != "SameClip")
+        if (compensating != null)
+        {
+            if (!clipFirst)
+            {
+                sequence.Actions.Add(compensating);
+            }
+        }
+        else if (withSkeleton && placement != "SameClip")
         {
             sequence.Actions.Add(new PlayClipCutsceneActionData { EntityName = "$actor", Clip = placement == "MoveBy" ? "Walk" : "Idle", Loop = placement != "MoveBy", Wait = PlayClipWait.None });
         }
@@ -334,7 +535,7 @@ public sealed class ManualClockPlacementCutTests
             bool hasValues = mesh != null && GetRenderPose(mesh)?.TryGetDrawnMaterialValues(out values) == true;
             Vector3 modelJoint = Vector3.Zero;
             Vector3 modelTip = Vector3.Zero;
-            Matrix world = root.WorldMatrixWithScale;
+            Matrix world = ((SceneComponent)mesh ?? root).WorldMatrixWithScale;
             if (mesh != null)
             {
                 Assert.True(mesh.TryGetDrawnJoint(0, out Matrix joint));
@@ -383,10 +584,23 @@ public sealed class ManualClockPlacementCutTests
         return entity;
     }
 
-    internal static Entity AddActor(World world, string name)
+    internal static Entity AddActor(World world, string name, bool meshAsChild = false)
     {
         var mesh = new SkinnedMeshComponent { SkinnedMesh = CreateSkinnedMesh() };
-        var entity = new Entity { Name = name, RootComponent = mesh };
+        Entity entity;
+        if (meshAsChild)
+        {
+            // Off the root, so that the mesh is not drawn in the space of the root.
+            var root = new TestSceneComponent();
+            mesh.LocalPosition = new Vector3(0.5f, 0f, -0.25f);
+            root.AddChildComponent(mesh);
+            entity = new Entity { Name = name, RootComponent = root };
+        }
+        else
+        {
+            entity = new Entity { Name = name, RootComponent = mesh };
+        }
+
         world.Entities.Add(entity);
         return entity;
     }
@@ -433,6 +647,13 @@ public sealed class ManualClockPlacementCutTests
         riggedModel.OverrideRuntimeAnimationAssets(skeleton, [
             CreateClip(skeleton, "Idle", 1f, Vector3.Zero, Vector3.Zero),
             CreateClip(skeleton, "Walk", 10f / Rate, new Vector3(1f, 0f, 0f), new Vector3(9f, 0f, 0f)),
+
+            // Clips that compensate the placements of the sequence: the root joint moves or turns back on all its keys.
+            CreateClip(skeleton, "Back", 1f, new Vector3(-3f, 0f, 0f), new Vector3(-3f, 0f, 0f)),
+            CreateClip(skeleton, "BackFar", 1f, new Vector3(-6f, 0f, 0f), new Vector3(-6f, 0f, 0f)),
+            CreateClip(skeleton, "Forth", 1f, new Vector3(3f, 0f, 0f), new Vector3(3f, 0f, 0f)),
+            CreateTurnClip(skeleton, "FaceBack", MathHelper.PiOver2),
+            CreateTurnClip(skeleton, "TurnBack", -MathHelper.ToRadians(120f)),
         ]);
 
         var skinnedMesh = new SkinnedMesh();
@@ -454,6 +675,17 @@ public sealed class ManualClockPlacementCutTests
             ],
             duration,
             new AnimationEventTrack([new AnimationEventKeyframe(3f / Rate, "hit")]));
+    }
+
+    // The root joint turned about the vertical axis on all its keys.
+    private static AnimationClip CreateTurnClip(SkeletonDefinition skeleton, string name, float radians)
+    {
+        Quaternion turn = Quaternion.CreateFromAxisAngle(Vector3.Up, radians);
+        return new AnimationClip(
+            name,
+            skeleton,
+            [new JointAnimationTrack(0, null, new QuaternionAnimationTrack([new AnimationKeyframe<Quaternion>(0f, turn), new AnimationKeyframe<Quaternion>(1f, turn)]), null)],
+            1f);
     }
 
     private sealed class TestSceneComponent : SceneComponent
