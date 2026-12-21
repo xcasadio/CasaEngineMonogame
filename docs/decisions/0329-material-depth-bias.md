@@ -37,3 +37,16 @@ Rejected options:
 - The remote command `material.set_property` edits the properties of the material definition only, not its render states: it does not set `rasterizer_state` today, and it does not set the bias either.
 - The cache keeps every distinct triple for the life of the process. A process that creates a second graphics device cannot share a biased state with it, like the other custom states of the engine.
 - On WindowsDX the integer bias drops the fraction of `DepthBias x k`, and the state keeps the depth format of its first use.
+
+## Measurement (plan T3.2, 2026-12-22)
+
+Measured with `CasaEngine.Tests/Rendering/RasterizerDepthBiasProbe.cs` on one machine (AMD Radeon RX 9060 XT), with the DesktopGL backend of the tests and with the same probe compiled against MonoGame.Framework.WindowsDX 3.8.5.1. The offset is in window depth, toward the camera for a negative value:
+
+| Term | DesktopGL | WindowsDX |
+|---|---|---|
+| `DepthBias`, `Depth24` and `Depth24Stencil8` | 1.97 to 2.02 per unit | 0.47 to 0.52 per unit |
+| `DepthBias`, `Depth16` | 0.98 to 1.03 per unit | 0.47 to 0.52 per unit |
+| `SlopeScaleDepthBias` | 1.00 to 1.06 times `m` | 1.00 to 1.06 times `m` |
+
+- Both backends agree on the sign of both terms, on the slope term, and on a state created once and bound again and again, which cannot be modified once bound.
+- The constant term differs between the backends, and on DesktopGL between the depth formats. Following answer O9, the mechanism of D13 is therefore not applied until the author chooses how to follow up (open point O17 of the plan). The measurement covers one graphics card and one driver for each backend.

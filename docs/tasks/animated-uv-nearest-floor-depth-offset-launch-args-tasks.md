@@ -485,13 +485,29 @@ Ordre d'exécution : T2.1 → T2.8. A2 est porté par T2.3 et T2.4, A3 par T2.5 
   - Écart à D15 : la commande distante `material.set_property` n'édite que les propriétés de la définition, pas les états de rendu (elle ne pose pas `rasterizer_state` aujourd'hui) ; le biais s'écrit donc dans le `.material` seulement. Aucune commande nouvelle n'est ajoutée (voir O16).
   - Validation : `check-docs --strict` : 0 violation.
 
-### ⏳ T3.2 — Mesure du biais sur les deux backends
+### ⚠️ T3.2 — Mesure du biais sur les deux backends
 
 - Objectif : savoir ce que vaut une unité de `DepthBias` en `DesktopGL` et en `Windows`, et si MonoGame accepte un `RasterizerState` créé à la compilation puis lié plusieurs fois.
 - Fichiers : un test GPU dans `CasaEngine.Tests/Rendering/` : deux quads coplanaires, un biais croissant, lecture de la profondeur ou de la couleur gagnante.
 - Étapes : mesurer, noter le résultat sous la tâche, et fixer l'unité de D12. Si les deux backends ne donnent pas un résultat cohérent ou si la mesure est impossible : ⚠️ Blocked, O9.
 - Validation : test vert sur le backend des tests ; résultat noté pour l'autre, ou 🧪 avec la raison.
 - Commit : `test(rendering): measure the rasterizer depth bias on the graphics backend`
+- **Mesure faite le 2026-12-22 ; tâche bloquée : les deux backends diffèrent sur le terme constant (O17).**
+  - Méthode : `CasaEngine.Tests/Rendering/RasterizerDepthBiasProbe.cs` dessine un plan de référence rouge sans biais, puis dans chaque colonne d'une cible 64 × 8 une bande verte du même plan reculée de `colonne × pas` en profondeur de fenêtre, avec l'état mesuré et le test de profondeur par défaut (moins ou égal). Le nombre de colonnes vertes, fois le pas, borne le décalage vers la caméra à un pas près. Matrices identité : la profondeur d'espace de clip est la profondeur de fenêtre.
+  - DesktopGL (backend des tests) : `RasterizerDepthBiasGpuTests`, 4 tests verts. WindowsDX : la même sonde compilée dans un programme console temporaire hors du dépôt, avec `MonoGame.Framework.WindowsDX` 3.8.5.1 (déjà dans le cache NuGet ; aucune dépendance ajoutée au dépôt). Même machine pour les deux : AMD Radeon RX 9060 XT.
+  - Résultats, décalage en profondeur de fenêtre :
+
+    | Terme | DesktopGL | WindowsDX |
+    |---|---|---|
+    | `DepthBias`, `Depth24` et `Depth24Stencil8` (biais −4e-3, −1e-3, −1e-5, −1e-6) | 1,97 à 2,02 par unité | 0,47 à 0,52 par unité |
+    | `DepthBias`, `Depth16` (−4e-3, −1e-3) | 0,98 à 1,03 par unité | 0,47 à 0,52 par unité |
+    | `SlopeScaleDepthBias` (−1 et −0,5, pente de ±0,2 sur la cible) | 1,00 à 1,06 × `m` | 1,00 à 1,06 × `m` |
+
+  - Communs aux deux backends : un biais négatif rapproche, un positif recule, sans biais la bande coplanaire gagne seule (test moins ou égal) ; le terme de pente vaut `SlopeScaleDepthBias × m` et n'agit pas sur un plan de face ; le décalage constant est proportionnel au biais (même nombre de colonnes de −4e-3 à −1e-6) ; un état créé une fois et lié plusieurs fois, en alternance avec un préréglage, donne le même résultat ; le modifier après liaison lève `InvalidOperationException`.
+  - Écart : pour le terme constant, DesktopGL donne 4 fois WindowsDX en 24 bits et 2 fois en 16 bits, et dépend du format de profondeur ; WindowsDX n'en dépend pas. Le code lu de MonoGame multiplie pourtant le biais par le même `k` sur les deux backends (T3.1) ; l'écart viendrait donc de la « plus petite différence résoluble » que chaque API applique à cette valeur, que la spécification OpenGL laisse à l'implémentation (hypothèse, non vérifiée sur une autre carte). La mesure ne couvre qu'une carte et un pilote par backend.
+  - Le test ne fige que ce qui est commun aux deux backends ; l'unité est écrite dans la sortie du test, pas vérifiée.
+  - Validation : `dotnet build CasaEngine.MonoGame.sln` et `CasaEngine.Editor.MonoGame.sln` : 0 erreur ; `RasterizerDepthBiasGpuTests` : 4 sur 4. ADR-0329 complétée par la mesure. `check-docs --strict` : 0 violation.
+  - **Arrêt de la phase 3** : T3.3 et T3.4 ne sont pas commencées ; aucun code du moteur n'est changé.
 
 ### ⏳ T3.3 — Données, cache des états et passes
 
@@ -578,6 +594,11 @@ Ordre d'exécution : T2.1 → T2.8. A2 est porté par T2.3 et T2.4, A3 par T2.5 
 
 ### Questions en attente
 
+- **O17 (bloque T3.2, puis T3.3 et T3.4, relevé le 2026-12-22).** La mesure de T3.2 montre que les deux backends diffèrent sur le terme constant du biais (DesktopGL : environ 2 par unité en 24 bits et 1 en 16 bits ; WindowsDX : environ 0,5 quel que soit le format), mais concordent sur le terme de pente, le signe et la réutilisation d'un état. La réponse à O9 prévoit le repli en espace de clip dans ce cas, mais ce repli laisse plusieurs choix ouverts. Quelle suite ?
+  - (a) **Repli complet** tel qu'O9 le prévoit : un décalage de `z` en espace de clip dans le VS des shaders statiques (`LitForward`, `LitPbr`, `UnlitTexture`, `SceneDepth` ; pas `ShadowDepth`, D14), sans terme de pente. À trancher alors : l'unité de `depth_bias` (profondeur de fenêtre, ou distance de vue), le sort de `slope_scale_depth_bias` (retiré de D12 ?), le nom et la liaison de la constante, et l'ordre avec le décalage de profondeur existant (`DepthWarp.fxh`).
+  - (b) **Mixte** : le terme de pente passe par `RasterizerState.SlopeScaleDepthBias` (mesuré identique sur les deux backends), le terme constant par le décalage en espace de clip de (a).
+  - (c) **`RasterizerState` pour les deux termes**, en documentant l'unité mesurée sous DesktopGL, le seul backend d'exécution du moteur aujourd'hui (tous les projets référencent `MonoGame.Framework.DesktopGL`), et son écart avec WindowsDX et entre formats de profondeur.
+  - (d) Autre choix de l'auteur, ou une mesure sur une autre carte avant de décider.
 - **O16 (non bloquant, relevé en T3.1).** D15 prévoyait d'écrire le biais « par la commande distante », mais `material.set_property` n'édite que les propriétés de la définition du matériau, pas ses états de rendu (`rasterizer_state` compris). Faut-il une commande distante des états de rendu (biais, culling, mélange…) ? Elle n'est pas faite dans ce chantier : ce serait une API nouvelle de l'éditeur, hors des décisions verrouillées.
 
 ## Hors périmètre
