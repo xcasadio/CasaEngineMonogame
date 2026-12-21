@@ -59,6 +59,9 @@ internal sealed class CutsceneDetailsPanel
     private CutsceneActionData? _builtFor;
     private bool _isFlushing;
     private string _builtRolesKey = string.Empty;
+    private string _builtJointsKey = string.Empty;
+    private CasaEngine.Framework.Scene.World.World? _builtJointsWorld;
+    private CutscenePreviewBinding? _builtJointsBinding;
     private RoleRow? _newRoleRow;
 
     public CutsceneDetailsPanel(MGWindow window)
@@ -149,6 +152,7 @@ internal sealed class CutsceneDetailsPanel
             _document.DocumentChanged -= OnDocumentChanged;
             _document.SelectionChanged -= OnSelectionChanged;
             _document.RuntimeDisplayChanged -= OnRuntimeDisplayChanged;
+            _document.PreviewWorldChanged -= OnPreviewWorldChanged;
         }
 
         _document = document;
@@ -159,6 +163,7 @@ internal sealed class CutsceneDetailsPanel
             _document.DocumentChanged += OnDocumentChanged;
             _document.SelectionChanged += OnSelectionChanged;
             _document.RuntimeDisplayChanged += OnRuntimeDisplayChanged;
+            _document.PreviewWorldChanged += OnPreviewWorldChanged;
         }
 
         Rebuild();
@@ -205,8 +210,12 @@ internal sealed class CutsceneDetailsPanel
             return;
         }
 
+        // A change of the entity of a bone changes the joints its list offers (ADR-0354): the list is built anew.
         var selected = document.SelectedAction;
-        if (selected != null && ReferenceEquals(selected, _builtFor) && string.Equals(GetRolesKey(document), _builtRolesKey, StringComparison.Ordinal))
+        if (selected != null
+            && ReferenceEquals(selected, _builtFor)
+            && string.Equals(GetRolesKey(document), _builtRolesKey, StringComparison.Ordinal)
+            && string.Equals(GetJointsKey(document, selected), _builtJointsKey, StringComparison.Ordinal))
         {
             RefreshValues(selected);
             return;
@@ -220,7 +229,76 @@ internal sealed class CutsceneDetailsPanel
         if (document.SelectedAction == null)
         {
             Rebuild();
+            return;
         }
+
+        RebuildIfJointChoicesChanged(document);
+    }
+
+    private void OnPreviewWorldChanged(CutsceneAssetInspectorPanel document)
+    {
+        if (_isFlushing || document.SelectedAction == null)
+        {
+            return;
+        }
+
+        RebuildIfJointChoicesChanged(document);
+    }
+
+    /// <summary>
+    /// Builds the action view anew when the preview world or its binding is no longer the one its bone lists were built from and
+    /// the joints they offer changed (ADR-0354); what was typed and not validated is written first. The world and the binding are
+    /// compared by reference first, so that a runtime display that changes every frame costs nothing more.
+    /// </summary>
+    private void RebuildIfJointChoicesChanged(CutsceneAssetInspectorPanel document)
+    {
+        var selected = document.SelectedAction;
+        if (selected == null
+            || !ReferenceEquals(selected, _builtFor)
+            || (ReferenceEquals(document.PreviewWorld, _builtJointsWorld) && ReferenceEquals(document.PreviewBinding, _builtJointsBinding)))
+        {
+            return;
+        }
+
+        _builtJointsWorld = document.PreviewWorld;
+        _builtJointsBinding = document.PreviewBinding;
+        if (!string.Equals(GetJointsKey(document, selected), _builtJointsKey, StringComparison.Ordinal))
+        {
+            CommitPendingText();
+        }
+    }
+
+    /// <summary>
+    /// What the bone lists of an action offer, as one text: the key of each joint property, then the names and kinds of its
+    /// joints. Empty when the action has no joint property. Computed when the document or the preview world changes, not per frame.
+    /// </summary>
+    private static string GetJointsKey(CutsceneAssetInspectorPanel document, CutsceneActionData action)
+    {
+        var properties = CutsceneActionPropertyEditor.GetProperties(action);
+        System.Text.StringBuilder? key = null;
+        List<PreviewJoint>? joints = null;
+        for (int index = 0; index < properties.Count; index++)
+        {
+            var property = properties[index];
+            if (property.Semantic != CutsceneActionPropertySemantic.Joint)
+            {
+                continue;
+            }
+
+            key ??= new System.Text.StringBuilder();
+            joints ??= new List<PreviewJoint>();
+            joints.Clear();
+            document.CollectJointChoices(action, property, joints);
+            key.Append(property.Key).Append(':');
+            for (int jointIndex = 0; jointIndex < joints.Count; jointIndex++)
+            {
+                key.Append(joints[jointIndex].Name).Append(joints[jointIndex].IsSkinBone ? "|b," : "|p,");
+            }
+
+            key.Append('\n');
+        }
+
+        return key?.ToString() ?? string.Empty;
     }
 
     // ---------------------------------------------------------------------------------------------------------------------
@@ -248,6 +326,9 @@ internal sealed class CutsceneDetailsPanel
         _builtFor = null;
         _errors.Clear();
         _builtRolesKey = _document == null ? string.Empty : GetRolesKey(_document);
+        _builtJointsKey = string.Empty;
+        _builtJointsWorld = _document?.PreviewWorld;
+        _builtJointsBinding = _document?.PreviewBinding;
 
         var session = _document?.Session;
         if (_document == null || session == null)
@@ -355,6 +436,7 @@ internal sealed class CutsceneDetailsPanel
     private void BuildActionView(CutsceneEditSession session, CutsceneActionData action, InspectorBuilder builder)
     {
         _builtFor = action;
+        _builtJointsKey = _document == null ? string.Empty : GetJointsKey(_document, action);
 
         AddTitle(action.Type);
         _pathText = AddSecondary(GetPathText(session, action));
@@ -526,12 +608,62 @@ internal sealed class CutsceneDetailsPanel
                 return null;
             }
         }
+        else if (property.Semantic == CutsceneActionPropertySemantic.Joint && _document != null)
+        {
+            // The joints of the bound model (ADR-0354); none, as for an entity only the Play() of the game binds, keeps the text.
+            var joints = new List<PreviewJoint>();
+            _document.CollectJointChoices(action, property, joints);
+            return joints.Count == 0 ? null : CreateJointChoiceProperty(action, property, joints);
+        }
         else
         {
             return null;
         }
 
         return CreateChoiceProperty(action, property, options, names);
+    }
+
+    /// <summary>
+    /// A joint chosen in a list (ADR-0354 D5, D6): "(none)", then each joint under its label ("name", or "name (point)" for a node
+    /// without skin), whose value is its name alone. The stored name is read back under the same label; a name the model does not
+    /// have is shown marked "(missing)", kept, never dropped.
+    /// </summary>
+    private ActionProperty<CutsceneChoice> CreateJointChoiceProperty(CutsceneActionData action, CutsceneActionProperty property, IReadOnlyList<PreviewJoint> joints)
+    {
+        var choices = new List<CutsceneChoice>(joints.Count + 1) { new(NoneLabel, string.Empty) };
+        for (int index = 0; index < joints.Count; index++)
+        {
+            choices.Add(new CutsceneChoice(joints[index].Label, joints[index].Name));
+        }
+
+        CutsceneChoice Read()
+        {
+            string text = property.GetText(action);
+            if (string.IsNullOrWhiteSpace(text))
+            {
+                return choices[0];
+            }
+
+            for (int index = 1; index < choices.Count; index++)
+            {
+                if (string.Equals(choices[index].Value, text, StringComparison.Ordinal))
+                {
+                    return choices[index];
+                }
+            }
+
+            return new CutsceneChoice(text + " (missing)", text);
+        }
+
+        return new ActionProperty<CutsceneChoice>(
+            this,
+            action,
+            property,
+            property.Key,
+            Read,
+            choice => WriteText(action, property, choice.Value),
+            editorKey: CutsceneChoiceValueEditor.EditorKey,
+            choices: choices);
     }
 
     /// <summary>A choice property over the entity names of a world, for tests.</summary>

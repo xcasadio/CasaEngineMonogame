@@ -165,7 +165,7 @@ Branche `chantier/model-attach-points` créée depuis `main` local `0a7d6145e` (
 
 ## Phase 2 — Listes dans les inspecteurs
 
-### ⏳ T2.1 — Liste « Bone » dans le détail des actions de cutscene
+### ✅ T2.1 — Liste « Bone » dans le détail des actions de cutscene
 
 - Objectif : D3 et D6 pour les cinq propriétés de T1.2.
 - Fichiers : `CasaEngine.Editor/Controls/CutsceneDetailsPanel.cs`, `CasaEngine.Editor/Controls/CutsceneAssetInspectorPanel.cs` (accès au monde et à la liaison de l'aperçu) ; tests dans `CasaEngine.Tests/Editor/CutsceneReferenceRowsTests.cs` ou un voisin.
@@ -176,6 +176,7 @@ Branche `chantier/model-attach-points` créée depuis `main` local `0a7d6145e` (
   4. Test aller-retour : ouvrir un `.cutscene` du sample, choisir dans la liste la valeur déjà écrite, sauver : octets identiques.
 - Validation : tests (liste présente avec un rôle lié à une entité à squelette, libellé `(point)` relu sur la valeur courante, `(missing)` gardé, texte libre sans liaison et avec `targets`, changement de `entity` → nouveaux choix, changement de monde d'aperçu avec l'action sélectionnée → nouveaux choix, octets identiques) ; les deux builds.
 - Commit : `feat(cutscene-editor): pick bones from the joints of the bound model`
+- Note de validation (2026-12-21) : `CutsceneJointRowsTests` vert (9 tests : rôle lié → liste avec `tip_socket (point)`, choix d'un point → nom seul, `(none)` vide la clé, `(missing)` gardé, texte sans monde d'aperçu ni liaison, point de `CameraShot` en liste sous `target` et en texte sous `targets`, `follow` de `PlayCameraTrack`, changement d'`entity` et changement de monde d'aperçu avec l'action sélectionnée → nouveaux choix, valeur déjà écrite choisie → document propre, octets identiques après sauvegarde) ; les deux builds : 0 erreur. Écart à l'étape 4 : aucun `.cutscene` des samples ne cite de `bone` (`rg '"bone"' Projects -g '*.cutscene'` vide) ; le test aller-retour ouvre un `.cutscene` écrit par le test. Le monde et la liaison de l'aperçu passent par `CutsceneAssetInspectorPanel.PreviewWorld` et `PreviewBinding`, avec un point d'injection `SetPreviewWorldForTests` pour les tests ; l'événement `PreviewWorldChanged` déclenche la reconstruction ciblée.
 
 ### ⏳ T2.2 — Liste « Bone » dans l'inspecteur `.vfx`
 

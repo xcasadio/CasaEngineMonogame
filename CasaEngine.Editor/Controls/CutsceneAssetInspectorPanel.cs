@@ -51,6 +51,9 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
     private readonly IWindowInputSource? _windowInputSource;
     private readonly CutscenePreviewSession? _preview;
     private CutsceneClipDurationLookup? _timelineClipDurationsForTests;
+    private bool _hasPreviewWorldForTests;
+    private CasaEngine.Framework.Scene.World.World? _previewWorldForTests;
+    private CutscenePreviewBinding _previewBindingForTests = CutscenePreviewBinding.None;
     private WorldViewportPanel? _previewViewport;
     private CutsceneScreenFadeOverlay? _screenFadeOverlay;
     private MGComboBox<string>? _worldCombo;
@@ -123,6 +126,34 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
     {
         _timelineClipDurationsForTests = lookup;
     }
+
+    /// <summary>The world the preview plays in, or null; a test may give its own (<see cref="SetPreviewWorldForTests"/>).</summary>
+    internal CasaEngine.Framework.Scene.World.World? PreviewWorld => _hasPreviewWorldForTests ? _previewWorldForTests : _preview?.World;
+
+    /// <summary>The binding of the cutscene in <see cref="PreviewWorld"/> (ADR-0313), or <see cref="CutscenePreviewBinding.None"/>.</summary>
+    internal CutscenePreviewBinding PreviewBinding => _hasPreviewWorldForTests ? _previewBindingForTests : _preview?.Binding ?? CutscenePreviewBinding.None;
+
+    /// <summary>
+    /// Raised each time the preview world is put again in the view: another world was chosen, or the world was loaded again for a
+    /// play, so its entities, and the joints a bone can name (ADR-0354), may have changed.
+    /// </summary>
+    internal event Action<CutsceneAssetInspectorPanel>? PreviewWorldChanged;
+
+    /// <summary>Tests: the world and the binding of <see cref="PreviewWorld"/> and <see cref="PreviewBinding"/>, without a preview session.</summary>
+    internal void SetPreviewWorldForTests(CasaEngine.Framework.Scene.World.World? world, CutscenePreviewBinding binding)
+    {
+        _hasPreviewWorldForTests = true;
+        _previewWorldForTests = world;
+        _previewBindingForTests = binding;
+        PreviewWorldChanged?.Invoke(this);
+    }
+
+    /// <summary>
+    /// Adds the joints <paramref name="property"/> of <paramref name="action"/> can name in the preview world
+    /// (<see cref="CutsceneJointChoices"/>, ADR-0354); nothing without a preview world.
+    /// </summary>
+    internal void CollectJointChoices(CutsceneActionData action, CutsceneActionProperty property, List<PreviewJoint> joints)
+        => CutsceneJointChoices.Collect(PreviewWorld, PreviewBinding, action, property, joints);
 
     public CutsceneAsset? LoadedCutsceneAsset => _session?.Asset;
 
@@ -2206,6 +2237,7 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
 
     private void ApplyPreviewWorldToViewport(bool keepCamera = false)
     {
+        PreviewWorldChanged?.Invoke(this);
         if (_previewViewport == null || _preview == null)
         {
             return;
