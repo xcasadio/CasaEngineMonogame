@@ -48,7 +48,7 @@ The themes and their demos are a learning path, in this order (ADR-0090). The re
 | Theme | Demos (by `Title`) |
 | --- | --- |
 | Getting started | Hello world, Moving an entity, Loading a model, World made in the editor: the minimal, commented demos to read first. |
-| Rendering | Static model demo, Material system demo, Particle system demo, Lens flare demo, Environment showcase, Fog, Depth warp, Mesh blend modes, Skinned tint and blend |
+| Rendering | Static model demo, Material system demo, Particle system demo, Lens flare demo, Environment showcase, Fog, Depth warp, UV scroll, Mesh blend modes, Skinned tint and blend |
 | Animation | Skinned mesh demo, Rigid-part character, Animation blend demo, Animation IK demo, Skeletal animation blending |
 | Physics | Collision 3d basic demo, Collision 2d basic demo, Top down elevation demo |
 | Gameplay | Player input and possession demo, Coroutine demo, Save game demo |
@@ -164,6 +164,8 @@ public override IReadOnlyList<DemoControl> Controls { get; } = new DemoControl[]
   with a fading tint, hidden), for a capture. Without it the demo starts in state 0 and the Space key (gamepad A) goes to the next one.
   `CASAENGINE_SKINNED_TINT_BASE=1` starts it with the red tint driving the base colour tint (`BaseTintColor`, `BaseTintAmount`)
   instead of the final colour tint; the B key (gamepad X) switches between the two while the demo runs.
+- `CASAENGINE_UV_SCROLL_DEMO_PAUSED=1` starts the UV scroll demo paused (time scale 0): two captures at different delays
+  are identical. Without it the demo runs and its pause key (gamepad X) stops and resumes the game.
 - `CASAENGINE_DEMO_CYCLE=<frames>` goes from the main screen to every demo and back, twice, `<frames>` frames per world
   (default 60). It checks every world change and exits with code 0, or 1 when a check failed or an error was logged:
   - the new world is a new instance and the world left holds no entity;

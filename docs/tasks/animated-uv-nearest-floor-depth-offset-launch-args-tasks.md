@@ -256,7 +256,7 @@ Les décisions D2 → D25 ont été approuvées le 2026-12-21. Les ADR citent ce
 
 ## Phase 1 — Décalage d'UV animé par matériau
 
-Ordre d'exécution : T1.1 → T1.7. A1 est porté par T1.4 (ADR) et T1.5 (code).
+Ordre d'exécution : T1.1 → T1.7. A1 est porté par T1.4 (ADR) et T1.5 (code). **État au 2026-12-21 : phase faite** ; T1.6 et T1.7 restent 🧪 (essai à la main dans l'éditeur et dans la démo).
 
 ### ✅ T1.1 — ADR du décalage d'UV
 
@@ -351,13 +351,19 @@ Ordre d'exécution : T1.1 → T1.7. A1 est porté par T1.4 (ADR) et T1.5 (code).
   - Tests (`MaterialInspectorPanelTests`, 2 cas) : `uv_scroll_velocity` reçoit `InspectorVectorEditor`, sa valeur est posée, réinitialisée puis rétablie et annulée par l'historique ; `uv_wrap_rect_max` est lu depuis « 0.5, 1 » et une seule composante est refusée.
   - Validation : builds des deux solutions, 0 erreur ; tests de la classe : 7 sur 7 ; suite complète : 12 342 sur 12 342 (deux passes précédentes ont eu des échecs d’allocation instables, différents à chaque passe, dans la physique, réussis seuls). **Reste 🧪** : la saisie n'a pas été regardée à l'écran dans l'éditeur (pas d'interface graphique pilotable dans cette session).
 
-### ⏳ T1.7 — Démo et documentation
+### 🧪 T1.7 — Démo et documentation
 
 - Objectif : montrer et documenter le défilement et le bouclage.
 - Fichiers : `CasaEngine.Demos/Demos/UvScrollDemo.cs` (nouveau), `CasaEngine.Demos/DemosGame.cs`, `docs/engine/demos-main-menu.md`, `docs/engine/materials-workflow.md` (ou un document voisin `material-uv-transform.md`, listé dans `docs/engine/README.md`).
 - Étapes : démo décrite dans la validation globale, plus un panneau qui fait boucler une zone d'une texture partagée (A1) et un objet piloté par `SetUvOffset` ; documentation avec la formule, l'horloge, la surcharge, le bouclage, la couverture et les limites (modèles à squelette, import glTF, mipmaps à la couture).
 - Validation : démo regardée à l'écran, pause comprise ; cycle `CASAENGINE_DEMO_CYCLE` ; `check-docs --strict`.
 - Commit : `docs(materials): document the animated uv transform and add its demo`
+- **Fait le 2026-12-21, sauf l'essai à la main des deux touches.**
+  - Démo `UV scroll` (thème Rendering, après « Depth warp ») : `UvScrollDemo.cs` et `UvScrollDemo.Procedural.cs` (textures faites en code) ; sol `lit-diffuse`, eau `lit-pbr`, panneau `unlit-texture`, grille `AlphaTest` qui porte ombre ; deux panneaux sur la même page à deux zones, l'un avec rectangle de bouclage, l'autre sans ; une boîte pilotée par `SetUvOffset` (une image d'une bande de quatre toutes les 0,5 s du temps du monde). Actions `UvScroll.Pause` (M, manette X : échelle de temps 0 ou 1, rendue à `Clean`) et `UvScroll.Wrap` (F, manette Y) ajoutées à `demos-input.buttonsMapping`. Variable `CASAENGINE_UV_SCROLL_DEMO_PAUSED=1` : démarrage en pause, pour une vérification par captures.
+  - Constat : un maillage construit depuis une primitive a `MaterialSlotIndex = -1`, donc aucune surcharge de décalage ne l'atteint ; la démo lui donne le slot 0. Documenté dans `material-uv-transform.md`.
+  - Documentation : `docs/engine/material-uv-transform.md` (nouveau, listé dans `docs/engine/README.md`) ; `demos-main-menu.md` (thème Rendering, variable de pause) ; renvois dans `pbr-rendering.md` et `lit-detail-texture.md`.
+  - Validation : builds des deux solutions, 0 erreur. Tests : 12 341 sur 12 342, l'échec est `CharacterControllerSolidTests.WalkMeshStep_WithSolidsAndPush_DoesNotAllocate` (allocation instable en parallèle, réussi seul, déjà vu en T1.6 avant la démo) ; `DemoInputConfigurationTests` et `DemoMainMenuTests` réussis. Captures de la démo à 2 s et 5 s : code 0, aucun avertissement ; images différentes (défilement) ; regardées : la grille et son ombre, le panneau bouclé qui ne montre que sa zone jaune, le panneau non bouclé qui montre le magenta, la bande à l'image 4 puis 2. En pause (`CASAENGINE_UV_SCROLL_DEMO_PAUSED=1`), captures à 2 s et 5 s identiques au pixel près. `CASAENGINE_DEMO_CYCLE=30` : `result=PASS steps=201 failedChecks=0 errors=0`. `check-docs --strict` : 0 violation.
+  - **Reste 🧪** : les touches de pause et de bouclage n'ont pas été pressées à la main dans la fenêtre (la pause l'a été par la variable de démarrage, qui pose la même échelle de temps).
 
 ---
 
