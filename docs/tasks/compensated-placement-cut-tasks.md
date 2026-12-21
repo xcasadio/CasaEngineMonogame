@@ -114,7 +114,7 @@ D1 est le choix de l'auteur. D2 à D8 sont des propositions du rédacteur, revue
 - Commit : `test(cutscenes): characterize zero-duration placements on a render clock`
 - **Fait (2026-12-21).** 26 tests sur le code de `0a7d6145e` (moteur non modifié), verts ; suite complète verte (13 530 tests) ; builds des deux solutions sans erreur. L'acteur a deux joints (racine et pointe à 1 sur z) ; `MoveBy`, `FaceEntity`, `MoveBy` de lacet seul (`TurnBy`), `RestoreTransform` de rotation, `MoveRelative` et clip continué, en capture différée et synchrone. Constaté : au pas du placement, la racine est dessinée à sa place logique sur tout l'intervalle et le squelette va de la pose d'avant à celle du pas ; la visibilité changée avant le geste est dessinée tout de suite, après le geste à la fin de l'intervalle (O5) ; les valeurs de matériau vont par pas. Une entité sans squelette garde sa visibilité et sa nouvelle place. Sans horloge, la trace est la même que dans les deux modes.
 
-### ⏳ T0.2 — Démo de recette, dans l'état d'avant
+### ✅ T0.2 — Démo de recette, dans l'état d'avant
 
 - Objectif : faire voir à l'auteur un placement compensé, un placement non compensé et un lacet seul, d'abord avec le comportement actuel.
 - Fichiers : variante d'une démo existante selon O4 (recommandé : `CasaEngine.Demos/Demos/CutsceneManualClockDemo.cs`, variante choisie par une variable d'environnement), [notes de démo](../engine/demos-check-notes.md).
@@ -125,6 +125,7 @@ D1 est le choix de l'auteur. D2 à D8 sont des propositions du rédacteur, revue
   4. Capture « avant » figée à α = 0, ¼ et ½ du pas du placement, dans ce commit, puisque la règle n'existe pas encore. Planches hors dépôt.
 - Validation : démo lancée ; captures « avant » faites ; le cas compensé montre l'écart de la règle actuelle. Build des deux solutions.
 - Commit : `feat(demos): show zero-duration placements compensated by a clip`
+- **Fait (2026-12-21).** Variante `CASAENGINE_PLACEMENT_CUT_SAMPLE=1` dans un fichier partiel (`CutsceneManualClockDemo.PlacementCut.cs`) : quatre acteurs, placement au pas 10, `MoveBy` de 1,2 m vers la caméra ; clip compensé construit dans le code à partir de `Idle` (translation du joint racine décalée de −1,2 m sur toutes ses clés, dans un `RiggedModel` chargé pour la variante seule). Touches S, R, Espace ; `CASAENGINE_PLACEMENT_CUT_FREEZE_ALPHA` et `CASAENGINE_PLACEMENT_CUT_PAUSE_AT_PLACEMENT=1` pour les captures. Captures « avant » à α = 0, ¼ et ½ dans `D:/development/r7-runs/placement-cut-20261221/` (hors dépôt) : les deux acteurs compensés sont dessinés à 1,200 m, 0,902 m et 0,603 m de leur place, l'acteur non compensé à 1,2 m, l'acteur tourné à 0,525 m. Les touches n'ont pas été essayées à la main (lancements automatiques) : elles le sont en T2.1. Builds des deux solutions sans erreur, `check-docs` sans violation.
 
 ---
 
