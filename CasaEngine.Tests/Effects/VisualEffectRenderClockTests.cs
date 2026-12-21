@@ -1,3 +1,4 @@
+using System.Reflection;
 using CasaEngine.Core.Logging;
 using CasaEngine.Framework.Application.Components;
 using CasaEngine.Framework.Cutscenes;
@@ -5,6 +6,7 @@ using CasaEngine.Framework.Effects;
 using CasaEngine.Framework.Materials.Runtime;
 using CasaEngine.Framework.Particles;
 using CasaEngine.Framework.Particles.Authoring;
+using CasaEngine.Framework.Particles.Rendering;
 using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.Rendering.Models;
 using CasaEngine.Framework.Scene.Entities;
@@ -524,6 +526,203 @@ public sealed class VisualEffectRenderClockTests
     }
 
     // ---- Helpers --------------------------------------------------------------------------------------------
+
+    // ---- Trail (ADR-0353) ---------------------------------------------------------------------------------------
+
+    private static readonly FieldInfo TrailRendererPackets
+        = typeof(ParticleRendererComponent).GetField("_packets", BindingFlags.Instance | BindingFlags.NonPublic)!;
+
+    private static readonly FieldInfo TrailRendererQuadCount
+        = typeof(ParticleRendererComponent).GetField("_explicitQuadCount", BindingFlags.Instance | BindingFlags.NonPublic)!;
+
+    // A trail on the root of the body, which MoveBody places at (1 + 0.5 k, 2, 3 - 0.25 k) at step k; the tip is 1 m along -z.
+    private static VisualEffectTrailElement BodyTrail(int? end = null) => new()
+    {
+        EndSeconds = end / (double?)Rate,
+        Anchor = new EffectAnchorData { Target = "Body" },
+        Tip = new Vector3(0f, 0f, -1f),
+        SegmentLifetimeSeconds = 100.0,
+    };
+
+    private static Vector3 BodyAt(int step) => new(1f + 0.5f * step, 2f, 3f - 0.25f * step);
+
+    // The centre of the quad between the samples of the steps older and older + 1.
+    private static Vector3 SegmentCenter(int older) => (BodyAt(older) + BodyAt(older + 1)) * 0.5f + new Vector3(0f, 0f, -0.5f);
+
+    private sealed class TrailDraw
+    {
+        public TrailDraw(TrackedScene scene, VisualEffectTrailElement trail)
+        {
+            Scene = scene;
+            Renderer = new ParticleRendererComponent(scene.Fixture.Game);
+            Element = scene.PlayOne(trail);
+            Component = (EffectTrailComponent)Element.RootComponent!;
+            scene.Fixture.World.SetCurrentRenderFrame(new RenderFrame(Matrix.Identity, Matrix.Identity, new Vector3(0f, 10f, 0f), new Rectangle(0, 0, 64, 64)));
+        }
+
+        public TrackedScene Scene { get; }
+
+        public ParticleRendererComponent Renderer { get; }
+
+        public Entity Element { get; }
+
+        public EffectTrailComponent Component { get; }
+
+        public List<ParticleRenderPacket> Packets => (List<ParticleRenderPacket>)TrailRendererPackets.GetValue(Renderer)!;
+
+        /// <summary>The centres of the quads drawn inside the render scope of the clock, the most recent first.</summary>
+        public Vector3[] DrawnCenters()
+        {
+            Clear();
+            Scene.Drawn(() => Component.Draw(0f));
+            Vector3[] centers = Packets.Select(packet => packet.Position).ToArray();
+            Clear();
+            return centers;
+        }
+
+        public void Clear()
+        {
+            Packets.Clear();
+            TrailRendererQuadCount.SetValue(Renderer, 0);
+        }
+    }
+
+    private static void AssertCenters(Vector3[] actual, params int[] olderSteps)
+    {
+        Assert.Equal(olderSteps.Length, actual.Length);
+        for (int index = 0; index < olderSteps.Length; index++)
+        {
+            Vector3 expected = SegmentCenter(olderSteps[index]);
+            Assert.True(Vector3.Distance(expected, actual[index]) <= 1e-5f, $"Segment {index}: expected {expected}, got {actual[index]}.");
+        }
+    }
+
+    [Fact]
+    public void ATrailOnAClock_DrawsTheStepBeforeUntilAlphaOne_ThenTheLastStep()
+    {
+        var scene = new TrackedScene();
+        var draw = new TrailDraw(scene, BodyTrail());
+        Assert.Same(scene.Clock, draw.Element.RootComponent!.RenderInterpolationClock);
+
+        // Commit 1: the state before is the birth, not yet drawn; then the segment (0, 1).
+        scene.Frame();
+        AssertCenters(draw.DrawnCenters());
+        scene.Clock.Advance(StepSeconds);
+        AssertCenters(draw.DrawnCenters(), 0);
+
+        // Commit k, one step after the commit k - 1: the segments up to (k - 2, k - 1), then up to (k - 1, k).
+        for (int step = 2; step <= 4; step++)
+        {
+            scene.Frame(advance: 0d);
+            AssertCenters(draw.DrawnCenters(), Enumerable.Range(0, step - 1).Reverse().ToArray());
+            scene.Clock.Advance(StepSeconds);
+            AssertCenters(draw.DrawnCenters(), Enumerable.Range(0, step).Reverse().ToArray());
+        }
+
+        // Outside the scope: the logic.
+        draw.Clear();
+        draw.Component.Draw(0f);
+        Assert.Equal(4, draw.Packets.Count);
+    }
+
+    [Fact]
+    public void ATrailOnAClock_DrawsItsLastStepAfterItsLogicEnds_ThenNothingAfterItsRelease()
+    {
+        var scene = new TrackedScene();
+        var draw = new TrailDraw(scene, BodyTrail(end: 3));
+        scene.Frame();
+        scene.Frame();
+
+        // The logic ends at step 3 with the samples of the steps 0 to 2: the commit 3 draws them, then nothing.
+        scene.Frame();
+        Assert.Equal(3, draw.Component.Samples.Logic.Count);
+        AssertCenters(draw.DrawnCenters(), 1, 0);
+        scene.Clock.Advance(StepSeconds);
+        AssertCenters(draw.DrawnCenters());
+
+        scene.Frame();
+        Assert.False(draw.Element.ToBeRemoved);
+        Assert.Equal(3, draw.Component.Samples.Logic.Count);
+        scene.Frame();
+        Assert.True(draw.Element.ToBeRemoved);
+        Assert.Equal(0, draw.Component.Samples.Logic.Count);
+    }
+
+    [Fact]
+    public void TheRootOfATrail_PlacedElsewhereInLogicOrByItsClock_DoesNotMoveTheRibbon()
+    {
+        var scene = new TrackedScene();
+        var draw = new TrailDraw(scene, BodyTrail());
+        scene.Frame();
+        scene.Frame(advance: StepSeconds / 2d);
+        Vector3[] before = draw.DrawnCenters();
+        draw.Clear();
+        draw.Component.Draw(0f);
+        Vector3[] logicBefore = draw.Packets.Select(packet => packet.Position).ToArray();
+
+        draw.Component.LocalPosition = new Vector3(100f, 0f, 0f);
+        draw.Component.LocalOrientation = Quaternion.CreateFromAxisAngle(Vector3.Up, 1f);
+        Assert.Equal(before, draw.DrawnCenters());
+        draw.Clear();
+        draw.Component.Draw(0f);
+        Assert.Equal(logicBefore, draw.Packets.Select(packet => packet.Position).ToArray());
+    }
+
+    [Fact]
+    public void WithoutAClock_ATrailIsDrawnAtItsLogicState()
+    {
+        var scene = new TrackedScene(attachBody: false);
+        var draw = new TrailDraw(scene, BodyTrail());
+        Assert.Null(draw.Component.EffectRenderState);
+        scene.Frame();
+        scene.Frame(advance: StepSeconds / 2d);
+
+        AssertCenters(draw.DrawnCenters(), 1, 0);
+    }
+
+    [Fact]
+    public void ACommitAndADrawOfATrailOnAClock_AllocateNothing()
+    {
+        var scene = new TrackedScene();
+        var draw = new TrailDraw(scene, BodyTrail());
+        for (int step = 0; step < 3; step++)
+        {
+            scene.Frame();
+        }
+
+        scene.Drawn(() => draw.Component.Draw(0f));
+        draw.Clear();
+
+        // Four draws of three segments stay within the sixteen packets and quads the trail reserved.
+        RenderInterpolationClock clock = scene.Clock;
+        EffectTrailComponent component = draw.Component;
+        clock.Advance(StepSeconds);
+        long before = AllocationWindow.Start();
+        for (int frame = 0; frame < 2; frame++)
+        {
+            clock.Commit();
+            DrawInScope(clock, component);
+            clock.Advance(StepSeconds);
+            DrawInScope(clock, component);
+        }
+
+        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        Assert.Equal(12, draw.Packets.Count);
+        Assert.Equal(0, allocated);
+
+        static void DrawInScope(RenderInterpolationClock clock, EffectTrailComponent component)
+        {
+            clock.OpenRenderScope();
+            try
+            {
+                component.Draw(0f);
+            }
+            finally
+            {
+                clock.CloseRenderScope();
+            }
+        }
+    }
 
     private static StaticModelEffectDraw Draw(Entity element) => ((StaticModelComponent)element.RootComponent!).EffectDraw!;
 

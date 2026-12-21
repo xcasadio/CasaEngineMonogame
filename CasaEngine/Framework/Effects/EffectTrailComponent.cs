@@ -44,6 +44,9 @@ internal sealed class EffectTrailComponent : SceneComponent
     /// <summary>The blend mode, alpha or additive.</summary>
     public RiggedMaterialBlendMode Blend { get; set; }
 
+    /// <summary>The drawn state of the element on a render clock, or null (ADR-0351).</summary>
+    internal EffectElementRenderState EffectRenderState { get; set; }
+
     /// <summary>The number of segments submitted by the last draw.</summary>
     internal int LastSubmittedSegmentCount { get; private set; }
 
@@ -108,7 +111,9 @@ internal sealed class EffectTrailComponent : SceneComponent
     {
         base.Draw(elapsedTime);
         LastSubmittedSegmentCount = 0;
-        if (Owner?.World?.CurrentRenderFrame is not { } frame)
+
+        // A trail drawn on a clock is shown by the drawn state of its element, not by the visibility of its entity (ADR-0351).
+        if (EffectRenderState is { IsDrawnVisible: false } || Owner?.World?.CurrentRenderFrame is not { } frame)
         {
             return;
         }
@@ -119,8 +124,19 @@ internal sealed class EffectTrailComponent : SceneComponent
             return;
         }
 
-        LastSubmittedSegmentCount = Submit(renderer, Samples.Logic, LogicTime, ColorMultiplier, Opacity, Blend, frame.CameraPosition);
+        EffectTrailDrawnState drawn = ReadLogic();
+        if (EffectRenderState != null && EffectRenderState.TryGetDrawnTrail(out EffectTrailDrawnState stepState))
+        {
+            // Inside the render scope of its clock: the samples and values of the drawn step, aged at the time of that step.
+            drawn = stepState;
+        }
+
+        LastSubmittedSegmentCount = Submit(renderer, Samples.Readable(drawn.View), drawn.Time, drawn.ColorMultiplier, drawn.Opacity,
+            drawn.Blend, frame.CameraPosition);
     }
+
+    /// <summary>The state the logic gives the trail at its last update: the samples it keeps, its time and the values of its tracks.</summary>
+    internal EffectTrailDrawnState ReadLogic() => new(Samples.Logic, LogicTime, ColorMultiplier, Opacity, Blend);
 
     private int Submit(ParticleRendererComponent renderer, EffectTrailView view, double time, Vector3 color, float opacity,
         RiggedMaterialBlendMode blend, Vector3 cameraPosition)
@@ -210,3 +226,7 @@ internal sealed class EffectTrailComponent : SceneComponent
             MathHelper.Clamp(age.W * opacity, 0f, 1f));
     }
 }
+
+/// <summary>What a trail draws at one step: the view of its samples, the time of its effect and the values of its tracks.</summary>
+internal readonly record struct EffectTrailDrawnState(EffectTrailView View, double Time, Vector3 ColorMultiplier, float Opacity,
+    RiggedMaterialBlendMode Blend);

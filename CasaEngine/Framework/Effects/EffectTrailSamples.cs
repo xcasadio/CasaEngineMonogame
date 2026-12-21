@@ -14,6 +14,7 @@ internal sealed class EffectTrailSamples
     private readonly double[] _times;
     private int _head = -1;
     private int _stored;
+    private long _added;
 
     public EffectTrailSamples(int maxSamples, double segmentLifetimeSeconds)
     {
@@ -33,7 +34,7 @@ internal sealed class EffectTrailSamples
     public double SegmentLifetimeSeconds { get; }
 
     /// <summary>The samples the logic keeps, the most recent first.</summary>
-    public EffectTrailView Logic => new(_head, Math.Min(_stored, MaxSamples));
+    public EffectTrailView Logic => new(_head, Math.Min(_stored, MaxSamples), _added);
 
     /// <summary>Adds a sample; the oldest one is overwritten once the ring is full. Allocates nothing.</summary>
     public void Add(Vector3 basePosition, Vector3 tipPosition, double time)
@@ -43,6 +44,18 @@ internal sealed class EffectTrailSamples
         _tips[_head] = tipPosition;
         _times[_head] = time;
         _stored = Math.Min(_stored + 1, _times.Length);
+        _added++;
+    }
+
+    /// <summary>
+    /// <paramref name="view"/> without the samples overwritten or forgotten since it was taken: the ring keeps one sample more than
+    /// the logic, so the view of the step before the last commit stays whole after one new sample (ADR-0353).
+    /// </summary>
+    public EffectTrailView Readable(EffectTrailView view)
+    {
+        long since = _added - view.Serial;
+        int left = since >= _stored ? 0 : _stored - (int)since;
+        return view with { Count = Math.Clamp(view.Count, 0, left) };
     }
 
     /// <summary>Forgets every sample.</summary>
@@ -95,5 +108,8 @@ internal sealed class EffectTrailSamples
     }
 }
 
-/// <summary>A view of the samples of a trail: the index of its most recent sample in the ring and how many samples it holds.</summary>
-internal readonly record struct EffectTrailView(int Head, int Count);
+/// <summary>
+/// A view of the samples of a trail: the index of its most recent sample in the ring, how many samples it holds, and how many
+/// samples the ring had received when it was taken.
+/// </summary>
+internal readonly record struct EffectTrailView(int Head, int Count, long Serial);

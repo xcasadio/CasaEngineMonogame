@@ -130,6 +130,30 @@ public sealed class VisualEffectTrailDrawTests
     }
 
     [Fact]
+    public void AViewOfTheRing_KeepsItsSamplesForOneMoreSample_ThenLosesThoseOverwritten()
+    {
+        // Two samples kept by the logic, three in the ring.
+        var samples = new EffectTrailSamples(2, 1.0);
+        samples.Add(Vector3.Zero, Up, 0.0);
+        samples.Add(Vector3.UnitX, Up, 0.25);
+        EffectTrailView view = samples.Logic;
+
+        samples.Add(2f * Vector3.UnitX, Up, 0.5);
+        Assert.Equal(2, samples.Readable(view).Count);
+        samples.Get(samples.Readable(view), 1, out Vector3 oldest, out _, out _);
+        Assert.Equal(Vector3.Zero, oldest);
+
+        samples.Add(3f * Vector3.UnitX, Up, 0.75);
+        Assert.Equal(1, samples.Readable(view).Count);
+        samples.Add(4f * Vector3.UnitX, Up, 1.0);
+        Assert.Equal(0, samples.Readable(view).Count);
+
+        EffectTrailView last = samples.Logic;
+        samples.Clear();
+        Assert.Equal(0, samples.Readable(last).Count);
+    }
+
+    [Fact]
     public void AParticlePacket_HasNoExplicitQuad()
     {
         Assert.Equal(-1, new ParticleRenderPacket().ExplicitQuadIndex);

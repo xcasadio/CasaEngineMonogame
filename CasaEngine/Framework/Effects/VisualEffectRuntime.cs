@@ -549,10 +549,17 @@ public sealed class VisualEffectRuntime
         var component = new EffectTrailComponent(trail, state.TrailSamples);
         state.TrailComponent = component;
         state.Root = component;
-        return CreateEntity(state, component, path, out failure);
+        if (!CreateEntity(state, component, path, out failure))
+        {
+            return false;
+        }
+
+        // The root follows the clock as for the other elements, but the ribbon does not read it (C2).
+        DrawOnRenderClock(state);
+        return true;
     }
 
-    // ADR-0351: a mesh or particles element whose anchor resolves a render clock is drawn at the render time of that clock.
+    // ADR-0351: a mesh, particles or trail element whose anchor resolves a render clock is drawn at the render time of that clock.
     private void DrawOnRenderClock(ElementState state)
     {
         RenderInterpolationClock clock = ResolveRenderClock(state);
@@ -561,7 +568,7 @@ public sealed class VisualEffectRuntime
             return;
         }
 
-        var render = new EffectElementRenderState(_world, clock, this, state.Entity, state.Draw, state.Particles)
+        var render = new EffectElementRenderState(_world, clock, this, state.Entity, state.Draw, state.Particles, state.TrailComponent)
         {
             ParticleHandle = state.ParticleHandle,
         };
@@ -575,6 +582,11 @@ public sealed class VisualEffectRuntime
         if (state.Particles != null)
         {
             state.Particles.EffectRenderState = render;
+        }
+
+        if (state.TrailComponent != null)
+        {
+            state.TrailComponent.EffectRenderState = render;
         }
 
         clock.Attach(render);
