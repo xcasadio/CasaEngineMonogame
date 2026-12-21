@@ -118,6 +118,10 @@ public static class ShaderParameterNames
     /// <summary>The Y row of the view-projection matrix of the pass being drawn.</summary>
     public const string WarpViewProjRowY = "WarpViewProjRowY";
 
+    // --- Texture coordinate transform of materials (ADR-0324): declared by UvTransform.fxh, written by UvTransformShaderBinder ---
+    /// <summary>xy = scale, zw = offset of the vertex texture coordinates: uv * xy + zw.</summary>
+    public const string UvTransform = "UvTransform";
+
     // --- Lighting ---
     public const string AmbientColor = "AmbientColor";
     public const string ActiveDirectionalLightCount = "ActiveDirectionalLightCount";

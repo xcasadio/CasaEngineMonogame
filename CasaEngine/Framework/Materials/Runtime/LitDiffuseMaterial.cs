@@ -134,6 +134,8 @@ public class LitDiffuseMaterial : MaterialBase
         shader.SetParameter(ShaderParameterNames.WorldInverseTranspose, wit);
         shader.SetParameter(ShaderParameterNames.EyePosition, context.Frame.CameraPosition);
         DepthWarpShaderBinder.Bind(shader, in context);
+        // ADR-0324: the identity; the draw of a RenderItem writes the transform of the item after Bind.
+        UvTransformShaderBinder.BindIdentity(shader);
 
         shader.SetParameter(ShaderParameterNames.DiffuseColor, DiffuseColor.ToVector4());
         shader.SetParameter(ShaderParameterNames.AlphaCutoff, Queue == RenderQueue.AlphaTest ? AlphaCutoff : 0.0f);

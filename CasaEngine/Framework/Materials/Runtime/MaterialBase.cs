@@ -42,6 +42,75 @@ public abstract class MaterialBase : ISerializable
     public RenderQueue Queue { get; set; } = RenderQueue.Opaque;
     public float AlphaCutoff { get; set; } = 0.5f;
 
+    // --- Texture coordinate transform (ADR-0324) ---
+
+    private Vector2 _uvOffset = Vector2.Zero;
+    private Vector2 _uvScale = Vector2.One;
+    private Vector2 _uvScrollVelocity = Vector2.Zero;
+
+    /// <summary>Fixed offset added to the scaled texture coordinates. A component that is not finite is read as 0.</summary>
+    public Vector2 UvOffset
+    {
+        get => _uvOffset;
+        set => _uvOffset = SanitizeVector2(value, 0.0f);
+    }
+
+    /// <summary>Scale of the texture coordinates, applied before the offset. A component that is not finite is read as 1.</summary>
+    public Vector2 UvScale
+    {
+        get => _uvScale;
+        set => _uvScale = SanitizeVector2(value, 1.0f);
+    }
+
+    /// <summary>
+    /// Scroll speed of the texture coordinates, in texture coordinates per second of the time of the world that draws the
+    /// material. A component that is not finite is read as 0.
+    /// </summary>
+    public Vector2 UvScrollVelocity
+    {
+        get => _uvScrollVelocity;
+        set => _uvScrollVelocity = SanitizeVector2(value, 0.0f);
+    }
+
+    /// <summary>
+    /// The texture coordinate transform of this material at <paramref name="worldTime"/> seconds of the time of the world that draws
+    /// it (ADR-0324, D3): scale <see cref="UvScale"/>, offset <see cref="UvOffset"/> plus the scroll, whose part
+    /// <c>UvScrollVelocity * worldTime</c> is computed in double precision and reduced to [0, 1). Allocation-free.
+    /// </summary>
+    public MaterialUvTransform GetUvTransform(double worldTime)
+    {
+        var scroll = new Vector2(
+            ReduceScroll(_uvScrollVelocity.X, worldTime),
+            ReduceScroll(_uvScrollVelocity.Y, worldTime));
+        return new MaterialUvTransform(_uvScale, _uvOffset + scroll);
+    }
+
+    /// <summary>
+    /// The texture coordinate transform of this material when the game sets the offset itself (ADR-0324, D5): scale
+    /// <see cref="UvScale"/>, offset <paramref name="offsetOverride"/>, which replaces the fixed offset and the scroll.
+    /// </summary>
+    public MaterialUvTransform GetUvTransform(Vector2 offsetOverride)
+        => new(_uvScale, offsetOverride);
+
+    /// <summary>The fractional part of <paramref name="velocity"/> * <paramref name="time"/>, in [0, 1), computed in double.</summary>
+    internal static float ReduceScroll(float velocity, double time)
+    {
+        if (velocity == 0.0f || !double.IsFinite(time))
+        {
+            return 0.0f;
+        }
+
+        double position = velocity * time;
+        double fraction = position - Math.Floor(position);
+        float result = (float)fraction;
+
+        // A fraction just under 1 rounds to 1 in single precision, which is the same place as 0.
+        return result >= 1.0f ? 0.0f : result;
+    }
+
+    private static Vector2 SanitizeVector2(Vector2 value, float fallback)
+        => new(float.IsFinite(value.X) ? value.X : fallback, float.IsFinite(value.Y) ? value.Y : fallback);
+
     // --- Shadow casting/receiving (placeholder — used from Phase 10) ---
 
     public bool CastShadows { get; set; } = true;

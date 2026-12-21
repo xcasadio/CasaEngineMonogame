@@ -48,6 +48,25 @@ public class StaticModelComponent : PrimitiveComponent
 
     public List<MaterialSlotOverride> MaterialOverrides { get; } = new();
 
+    // ADR-0324: runtime-only offsets set by the game, never serialized nor cloned; shared with the generated sub-meshes.
+    private readonly MaterialUvOffsetOverrides _uvOffsetOverrides = new();
+
+    /// <summary>
+    /// Sets the texture coordinate offset of the material slot <paramref name="slotIndex"/> of this model (ADR-0324): it replaces
+    /// the offset and the scroll of the material of that slot, for this component only, in the colour, depth and shadow passes;
+    /// the scale stays the one of the material. Runtime-only: not saved and not copied by <see cref="Clone"/>. Allocation-free
+    /// once the slot has been set once.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="slotIndex"/> is negative.</exception>
+    /// <exception cref="ArgumentException"><paramref name="offset"/> is not finite.</exception>
+    public void SetUvOffset(int slotIndex, Vector2 offset) => _uvOffsetOverrides.Set(slotIndex, offset);
+
+    /// <summary>Gives the slot <paramref name="slotIndex"/> back the offset and scroll of its material; false when it had no offset set.</summary>
+    public bool ClearUvOffset(int slotIndex) => _uvOffsetOverrides.Clear(slotIndex);
+
+    /// <summary>The offset set by <see cref="SetUvOffset"/> for <paramref name="slotIndex"/>, when there is one.</summary>
+    public bool TryGetUvOffset(int slotIndex, out Vector2 offset) => _uvOffsetOverrides.TryGet(slotIndex, out offset);
+
     public StaticModelComponent() { }
 
     public StaticModelComponent(StaticModelComponent other) : base(other)
@@ -257,6 +276,7 @@ public class StaticModelComponent : PrimitiveComponent
         {
             Name = GetGeneratedComponentName(node, modelMesh),
             IsGeneratedFromModel = true,
+            UvOffsetOverrides = _uvOffsetOverrides,
         };
 
         // Apply the node's local transform.

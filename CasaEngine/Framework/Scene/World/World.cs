@@ -192,6 +192,14 @@ public sealed class World : ObjectBase
     public GameplayModeRunner GameplayModeRunner { get; } = new();
     public GameplayEventBus GameplayEvents => GameplayModeRunner.Events;
     public int UpdateSequence { get; private set; }
+
+    /// <summary>
+    /// Scaled time, in seconds, this world has been updated for: the sum of the <see cref="FrameTime.DeltaTime"/> of every
+    /// <see cref="Update(FrameTime)"/>, in double precision. It stops when the game is paused (time scale 0) and while the world
+    /// is not updated (asleep, or in the editor outside Play). The clock of the animated texture coordinates of its static models
+    /// (ADR-0324).
+    /// </summary>
+    public double ScaledTime { get; private set; }
     public WorldSpatialServices SpatialServices { get; }
     public WorldEnvironmentSettings EnvironmentSettings { get; } = new();
     public ReflectionProbeCollection ReflectionProbes { get; } = new();
@@ -1064,6 +1072,10 @@ public sealed class World : ObjectBase
         UpdateSequence++;
 
         float elapsedTime = frameTime.DeltaTime;
+        if (float.IsFinite(elapsedTime) && elapsedTime > 0.0f)
+        {
+            ScaledTime += elapsedTime;
+        }
         GameplayModeRunner.Update(frameTime);
 
         var toRemove = new List<Entity>();

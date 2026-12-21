@@ -64,11 +64,14 @@ public class LitPbrSampleMaterialTests
     [InlineData("detail_tiling", "Surface", "NumberBox")]
     [InlineData("clear_coat", "PBR", "Slider")]
     [InlineData("clear_coat_roughness", "PBR", "Slider")]
+    [InlineData("uv_offset", "UV", "Vector2Editor")]
+    [InlineData("uv_scale", "UV", "Vector2Editor")]
+    [InlineData("uv_scroll_velocity", "UV", "Vector2Editor")]
     public void Registry_ClassifiesTheLitPbrKeys(string key, string category, string hint)
     {
         var descriptors = MaterialDefinitionEditorRegistry.Default.GetDescriptors("lit-pbr");
 
-        Assert.Equal(18, descriptors.Count);
+        Assert.Equal(21, descriptors.Count);
         var descriptor = descriptors.Single(d => d.Key == key);
         Assert.Equal(category, descriptor.Category);
         Assert.Equal(hint, descriptor.EditorControlHint);

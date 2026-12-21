@@ -267,7 +267,7 @@ Ordre d'exécution : T1.1 → T1.7. A1 est porté par T1.4 (ADR) et T1.5 (code).
 - Commit : `docs(decisions): record the animated uv transform of materials`
 - **Fait le 2026-12-21** : [ADR-0324](../decisions/0324-animated-uv-transform-per-material.md) (`Proposed`), 0324 revérifié libre. `check-docs --strict` : 0 violation.
 
-### ⏳ T1.2 — Données, horloge du monde et liaison C#
+### ✅ T1.2 — Données, horloge du monde et liaison C#
 
 - Objectif : les matériaux portent leur transformation d'UV, et chaque site de dessin la pose.
 - Fichiers :
@@ -290,6 +290,12 @@ Ordre d'exécution : T1.1 → T1.7. A1 est porté par T1.4 (ADR) et T1.5 (code).
 - Tests (`CasaEngine.Tests`) : lecture et écriture des propriétés (absentes, puis présentes, et `.material` existant inchangé) ; réduction `frac` sur un grand `t` ; temps du monde figé à l'échelle nulle ; surcharge par slot ; liaison de `UvTransform` par chaque site ; test d'allocation de la soumission.
 - Validation : builds, tests. Les shaders ne déclarent pas encore la constante : aucun effet visuel à cette étape.
 - Commit : `feat(materials): add the uv offset, scale and scroll velocity of materials`
+- **Fait le 2026-12-21.**
+  - Code : propriétés `uv_offset`, `uv_scale`, `uv_scroll_velocity` ajoutées en fin des trois définitions (`CreateUvTransformProperties`), lues par `MaterialCompiler.ApplyUvTransform` (une définition sans ces propriétés garde l'identité) ; `MaterialBase.UvOffset`, `UvScale`, `UvScrollVelocity` et `GetUvTransform(double)` / `GetUvTransform(Vector2)` ; `MaterialUvTransform` (valeur par défaut = identité, pour tout `RenderItem` construit ailleurs) ; `World.ScaledTime` ; nouvelle surcharge `StaticMeshRendererComponent.AddMesh(…, double uvTime, MaterialUvOffsetOverrides)` (les autres surcharges passent 0 et aucune surcharge) ; `RenderItem.UvTransform` ; `UvTransformShaderBinder` posé dans les trois `Bind` (identité) puis dans `RenderPass.DrawItem`, `InstanceBatcher`, `SceneDepthPass`, `ShadowPass` ; clé des groupes instanciés étendue ; `StaticModelComponent.SetUvOffset`, `ClearUvOffset`, `TryGetUvOffset`, partagés avec les sous-maillages générés.
+  - Écart au plan : `EditorAssetJsonSerializer` n'est pas touché. Son `SaveLitDiffuseMaterial` écrit l'ancien format JSON des matériaux d'exécution (`MaterialBase.Load`), pas le `.material` des définitions ; les nouvelles propriétés n'existent que dans le `.material`.
+  - Constat : l'éditeur range déjà un `Vector2` dans une section « UV » avec l'indice `Vector2Editor` (`CasaEngine.EditorServices/Materials/MaterialDefinitionEditorRegistry.cs:13`, `:109`, `:173`) ; T1.6 vérifie la saisie.
+  - Tests : `MaterialUvTransformTests` (21 cas : définitions, compilation avec et sans propriétés, sauvegarde sans clé `uv_` et aller-retour, valeurs non finies, formule, réduction en double sur 10⁷ s, temps du monde figé à l'échelle nulle, surcharge par slot, API du composant, zéro allocation de la résolution). Trois tests qui figent la liste des propriétés mis à jour (`MaterialDefinitionEditorRegistryTests` ×2, `LitPbrSampleMaterialTests`, `LitPbrMaterialDefinitionTests`). La liaison effective par site est vérifiée par le test GPU de T1.3, quand les shaders déclarent la constante.
+  - Validation : `dotnet build CasaEngine.MonoGame.sln` et `CasaEngine.Editor.MonoGame.sln` : 0 erreur. Tests : 12 298, 12 297 réussis, 1 échec `EditorOverlayIconPickerTests.Pick_DoesNotAllocate`, qui passe seul (11/11) : test d'allocation instable en parallèle, sans lien avec ce code. Aucun shader touché : aucun effet visuel à cette étape.
 
 ### ⏳ T1.3 — Shaders
 

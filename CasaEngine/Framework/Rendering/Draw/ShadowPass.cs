@@ -126,6 +126,8 @@ public sealed class ShadowPass : RenderPass
         ShadowShader.SetParameter(ShaderParameterNames.ShadowLinearDepthNear, shadowLight.LinearDepthNear);
         ShadowShader.SetParameter(ShaderParameterNames.ShadowLinearDepthScale, shadowLight.LinearDepthScale);
         ShadowShader.SetParameter(ShaderParameterNames.AlphaCutoff, alphaCutoff);
+        // ADR-0324: the cut-out of an alpha-tested caster follows the texture coordinates of the colour pass.
+        UvTransformShaderBinder.Bind(ShadowShader, in item.UvTransform);
 
         if (item.SubMesh is { } subMesh)
         {

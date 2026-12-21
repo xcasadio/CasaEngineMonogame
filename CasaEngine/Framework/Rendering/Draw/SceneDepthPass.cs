@@ -110,6 +110,7 @@ public sealed class SceneDepthPass : RenderPass
         shader.SetParameter(ShaderParameterNames.WorldViewProj, item.World * context.Frame.ViewProjection);
         shader.SetParameter(ShaderParameterNames.World, item.World);
         DepthWarpShaderBinder.Bind(shader, in context);
+        UvTransformShaderBinder.Bind(shader, in item.UvTransform);
 
         if (item.SubMesh is { } subMesh)
         {

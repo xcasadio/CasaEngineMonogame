@@ -399,6 +399,27 @@ public sealed class MaterialCompiler
         material.SetDepthStateByName(resolvedRenderState.DepthStencilStateName);
         material.SetRasterizerStateByName(materialAsset.RasterizerStateName);
         material.SetSamplerStateByName(materialAsset.SamplerStateName);
+        ApplyUvTransform(material, effectiveValues);
+    }
+
+    // ADR-0324: the texture coordinate transform of a built-in definition. A definition registered without these properties
+    // (an override factory, an older custom definition) keeps the identity.
+    private static void ApplyUvTransform(MaterialBase material, IReadOnlyDictionary<string, MaterialValue> effectiveValues)
+    {
+        if (effectiveValues.TryGetValue("uv_offset", out var offset))
+        {
+            material.UvOffset = GetVector2(offset, "uv_offset");
+        }
+
+        if (effectiveValues.TryGetValue("uv_scale", out var scale))
+        {
+            material.UvScale = GetVector2(scale, "uv_scale");
+        }
+
+        if (effectiveValues.TryGetValue("uv_scroll_velocity", out var scrollVelocity))
+        {
+            material.UvScrollVelocity = GetVector2(scrollVelocity, "uv_scroll_velocity");
+        }
     }
 
     private static Texture2D ResolveTextureResource(Guid textureAssetId, AssetContentManager assetContentManager, List<IDisposable> textureHolds)
@@ -482,6 +503,17 @@ public sealed class MaterialCompiler
 
         throw new InvalidOperationException(
             $"Material value for '{propertyKey}' is not a color.");
+    }
+
+    private static Vector2 GetVector2(MaterialValue value, string propertyKey)
+    {
+        if (value.TryGetVector2(out var vector))
+        {
+            return vector;
+        }
+
+        throw new InvalidOperationException(
+            $"Material value for '{propertyKey}' is not a Vector2.");
     }
 
     private static Vector3 GetVector3(MaterialValue value, string propertyKey)

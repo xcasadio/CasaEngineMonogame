@@ -32,6 +32,9 @@ public class LitPbrMaterialDefinitionTests
         "clear_coat",
         "clear_coat_roughness",
         "alpha_cutoff",
+        "uv_offset",
+        "uv_scale",
+        "uv_scroll_velocity",
     };
 
     [Fact]

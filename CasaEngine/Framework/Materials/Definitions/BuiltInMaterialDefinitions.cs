@@ -166,7 +166,7 @@ internal static class BuiltInMaterialDefinitions
                     minValue: 0.0f,
                     maxValue: 2.0f,
                     step: 0.01f),
-            });
+            }.Concat(CreateUvTransformProperties()));
 
     private static MaterialDefinition CreateUnlitTextureDefinition()
         => new(
@@ -216,7 +216,7 @@ internal static class BuiltInMaterialDefinitions
                     minValue: 0.0f,
                     maxValue: 1.0f,
                     step: 0.01f),
-            });
+            }.Concat(CreateUvTransformProperties()));
 
     private static MaterialDefinition CreateLitPbrDefinition()
         => new(
@@ -400,5 +400,33 @@ internal static class BuiltInMaterialDefinitions
                     minValue: 0.0f,
                     maxValue: 1.0f,
                     step: 0.01f),
-            });
+            }.Concat(CreateUvTransformProperties()));
+
+    // ADR-0324: the texture coordinate transform shared by the three built-in definitions. Not overridable per slot: a slot
+    // override reaches the colour pass only and cannot depend on time; the game overrides the offset through
+    // StaticModelComponent.SetUvOffset.
+    private static IEnumerable<MaterialPropertyDefinition> CreateUvTransformProperties()
+    {
+        yield return new MaterialPropertyDefinition(
+            key: "uv_offset",
+            displayName: "UV Offset",
+            valueType: MaterialPropertyType.Vector2,
+            group: MaterialPropertyGroup.Textures,
+            defaultValue: Vector2.Zero,
+            description: "Fixed offset added to the scaled texture coordinates of every texture of the material (uv * scale + offset). A component that is not finite is read as 0. Not supported by skinned meshes.");
+        yield return new MaterialPropertyDefinition(
+            key: "uv_scale",
+            displayName: "UV Scale",
+            valueType: MaterialPropertyType.Vector2,
+            group: MaterialPropertyGroup.Textures,
+            defaultValue: Vector2.One,
+            description: "Scale of the texture coordinates of every texture of the material, applied before the offset. A component that is not finite is read as 1. Not supported by skinned meshes.");
+        yield return new MaterialPropertyDefinition(
+            key: "uv_scroll_velocity",
+            displayName: "UV Scroll Velocity",
+            valueType: MaterialPropertyType.Vector2,
+            group: MaterialPropertyGroup.Textures,
+            defaultValue: Vector2.Zero,
+            description: "Scroll of the texture coordinates, in texture coordinates per second of the scaled time of the world (it stops when the game is paused). A component that is not finite is read as 0. Not supported by skinned meshes.");
+    }
 }

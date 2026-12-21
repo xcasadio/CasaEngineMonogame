@@ -142,6 +142,8 @@ public class LitPbrMaterial : MaterialBase
         shader.SetParameter(ShaderParameterNames.WorldInverseTranspose, Matrix.Transpose(Matrix.Invert(world)));
         shader.SetParameter(ShaderParameterNames.EyePosition, context.Frame.CameraPosition);
         DepthWarpShaderBinder.Bind(shader, in context);
+        // ADR-0324: the identity; the draw of a RenderItem writes the transform of the item after Bind.
+        UvTransformShaderBinder.BindIdentity(shader);
 
         shader.SetParameter(ShaderParameterNames.BaseColor, BaseColor.ToVector4());
         shader.SetParameter(ShaderParameterNames.Metallic, Metallic);
