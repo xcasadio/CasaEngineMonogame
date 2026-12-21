@@ -1,6 +1,6 @@
 # Plan agent IA — Stabilité des tests de zéro allocation
 
-Plan d'exécution né du diagnostic du 2026-12-21, fait sur la branche `chantier/alloc-test-stability` (base `main` `0a7d6145e`). Le diagnostic est consigné ci-dessous (« État vérifié ») ; aucune décision n'a encore été arbitrée avec l'auteur : les choix ouverts sont dans « Points ouverts ».
+Plan d'exécution né du diagnostic du 2026-12-21, fait sur la branche `chantier/alloc-test-stability` (base `main` `0a7d6145e`). Le diagnostic est consigné ci-dessous (« État vérifié »). Le plan a été approuvé le 2026-12-21 par le coordinateur, sur délégation explicite de l'auteur ; les points ouverts sont tranchés (« Décisions verrouillées »).
 
 Ce fichier doit être mis à jour pendant le travail : l'icône au début de chaque tâche indique son statut courant.
 
@@ -79,7 +79,15 @@ Toutes les mesures : `main` `0a7d6145e`, `dotnet test CasaEngine.Tests/CasaEngin
 
 ## Décisions verrouillées
 
-Aucune pour l'instant : à arbitrer par l'auteur (« Points ouverts »). Recommandations de l'agent, reprises par la vérification du 2026-12-21 : O1 (a), O2 (b), O3 (a), O4 (a), O5 (a), O6 (a), O7 (a).
+Tranchées le 2026-12-21 par le coordinateur, sur délégation explicite de l'auteur (« Approuvé les plan de manière autonome »), selon les recommandations de la vérification du plan (APPROVE) :
+
+- **O1 (a)** : si `World.Update` alloue encore à chaque pas après T1.1, l'allocation est cherchée et corrigée dans ce chantier.
+- **O2 (b)** : les appels de réflexion sur `enum` trouvés par T1.2 sur un chemin par frame sont listés seulement ; exception : un appel qui ferait échouer un test d'allocation au critère final (T3.1) se corrige ici.
+- **O3 (a)** : garde automatique contre les fenêtres directes (T2.3).
+- **O4 (a)** : pas d'ADR ; le numéro réservé ADR-0353 n'est pas utilisé.
+- **O5 (a)** : 10 suites complètes consécutives.
+- **O6 (a)** : renvoi d'une ligne vers ce plan dans les autres plans qui citent ces échecs, dans le commit de T3.1.
+- **O7 (a)** : les tests instables sans rapport avec l'allocation vont à un chantier à part ; ils restent listés à part dans T3.1.
 
 ## Règles d'exécution pour l'agent
 
@@ -112,7 +120,7 @@ Aucune pour l'instant : à arbitrer par l'auteur (« Points ouverts »). Recomma
 
 ## Phase 1 — Moteur
 
-### ⏳ T1.1 — Validation du mode de déplacement sans réflexion
+### ✅ T1.1 — Validation du mode de déplacement sans réflexion
 
 - Objectif : le pas d'un contrôleur de personnage n'alloue rien, même juste après un GC.
 - Fichiers : `CasaEngine/Framework/Scene/Entities/Components/CharacterControllerSettings.cs` ; `CasaEngine.Tests/Physics/CharacterControllerSettingsTests.cs` (validation) ; `CasaEngine.Tests/Physics/CharacterControllerWalkMeshTests.cs` (allocation).
@@ -123,6 +131,7 @@ Aucune pour l'instant : à arbitrer par l'auteur (« Points ouverts »). Recomma
   4. Mutations, chacune avec reconstruction puis rétablissement : remettre `Enum.IsDefined` fait échouer le test d'allocation (240 octets) ; retirer un membre de la comparaison explicite fait échouer le test sur chaque valeur.
 - Validation : build ; filtre `Physics.CharacterController|CharacterMotion` vert 5 fois de suite ; les deux mutations constatées.
 - Commit : `fix(physics): validate the field move mode without reflection in the step`
+- Note de validation (2026-12-21) : `Validate()` compare `FieldMoveMode` aux trois membres. Nouveaux tests `CharacterControllerWalkMeshTests.WalkMeshStep_JustAfterAGc_DoesNotAllocate` (un `Update` juste après `AllocationWindow.Start()`) et `CharacterControllerSettingsTests.Validate_AcceptsEveryFieldMoveMode` ; rejet de `(CharacterFieldMoveMode)(-1)` ajouté. Mutations : `Enum.IsDefined` remis en tête de la condition, le test d'allocation échoue (`Expected: 0, Actual: 240`) ; `HeadingDeflect` retiré de la comparaison, `Validate_AcceptsEveryFieldMoveMode` et les tests du mode `HeadingDeflect` échouent (« field move mode 2 is unknown ») ; rétabli. `dotnet build` des deux solutions : 0 erreur. Filtre `Physics.CharacterController|CharacterMotion` : 330/330, 5 fois de suite (les séries 2 à 5, une dizaine de secondes chacune, ont tourné pendant que le verrou de rejeu de l'hôte était posé par un autre chantier). Suite complète : 13 506/13 506, 2 min 13 s. `bash Tools/check-docs.sh --strict` : 0 violation.
 
 ### ⏳ T1.2 — Inventaire des appels de réflexion sur `enum` dans les chemins par frame
 
@@ -190,7 +199,7 @@ Aucune pour l'instant : à arbitrer par l'auteur (« Points ouverts »). Recomma
 
 ## Points ouverts
 
-À trancher par l'auteur avant le lancement, ou à remonter en ⚠️ Blocked si la réponse manque.
+Tous tranchés le 2026-12-21 (coordinateur, sur délégation explicite de l'auteur ; voir « Décisions verrouillées ») : O1 (a), O2 (b) avec son exception, O3 (a), O4 (a), O5 (a), O6 (a), O7 (a). Le tableau garde les options telles qu'elles ont été posées.
 
 | Réf | Sujet | Tâche concernée |
 |---|---|---|
