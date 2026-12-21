@@ -61,6 +61,9 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
     /// <summary>Editor key of an asset selector narrowed to the particle effects.</summary>
     internal const string ParticleEditorKey = "vfx-particle";
 
+    /// <summary>Editor key of an asset selector narrowed to the textures (the texture of a trail).</summary>
+    internal const string TextureEditorKey = "vfx-texture";
+
     /// <summary>Editor key of an asset selector narrowed to the entities (the stand-in of the preview).</summary>
     internal const string EntityEditorKey = "vfx-entity";
 
@@ -72,6 +75,7 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
 
     private const string StaticModelAssetType = "staticmodel";
     private const string ParticleAssetType = "particle";
+    private const string TextureAssetType = "texture";
     private const string EntityAssetType = "entity";
 
     private readonly MGWindow _window;
@@ -258,6 +262,7 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
                     [Row(AnchorGroup, "Anchor"), Row(ResourcesGroup, DescribeParticleReference(particles.ParticleAssetId)),
                         Row(VelocityFrameGroup, "Initial Velocity Frame"), tracks],
                 VisualEffectBoundMeshesElement => [Row(BindingGroup, "Binding"), tracks],
+                VisualEffectTrailElement => [Row(BindingGroup, "Binding"), Row(RibbonGroup, "Ribbon"), Row(AppearanceGroup, "Appearance"), tracks],
                 _ => [tracks],
             };
             string type = DescribeType(element.Type);
@@ -439,6 +444,7 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
         InspectorEditorRegistry registry = EditorInspectorOptions.CreateEditorRegistry();
         registry.Register<Guid>(ModelEditorKey, window => CreateAssetEditor(window, StaticModelAssetType));
         registry.Register<Guid>(ParticleEditorKey, window => CreateAssetEditor(window, ParticleAssetType));
+        registry.Register<Guid>(TextureEditorKey, window => CreateAssetEditor(window, TextureAssetType));
         registry.Register<Guid>(EntityEditorKey, window => CreateAssetEditor(window, EntityAssetType));
         registry.Register<int>(CadenceEditorKey, window => new IntChoiceValueEditor(window, VisualEffectPreviewPlayback.CadenceChoices));
         registry.Register<EffectBonePoseSample>(BonePoseSampleEditorKey, CreateBonePoseSampleEditor);
@@ -846,6 +852,8 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
     private const string VelocityFrameGroup = "velocity_frame";
     private const string ResourcesGroup = "resources";
     private const string BindingGroup = "binding";
+    private const string RibbonGroup = "ribbon";
+    private const string AppearanceGroup = "appearance";
     private const string TracksGroup = "tracks";
 
     private static string TrackPath(int elementIndex, VisualEffectProperty property)
@@ -879,6 +887,12 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
             else if (element is VisualEffectBoundMeshesElement)
             {
                 Selection.Add(path + "/" + BindingGroup);
+            }
+            else if (element is VisualEffectTrailElement)
+            {
+                Selection.Add(path + "/" + BindingGroup);
+                Selection.Add(path + "/" + RibbonGroup);
+                Selection.Add(path + "/" + AppearanceGroup);
             }
 
             Selection.Add(path + "/" + TracksGroup);
@@ -1280,6 +1294,7 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
         add.TryAddChild(CreateButton("Add mesh", () => AddElement(VisualEffectElementType.Mesh), preferredWidth: null));
         add.TryAddChild(CreateButton("Add particles", () => AddElement(VisualEffectElementType.Particles), preferredWidth: null));
         add.TryAddChild(CreateButton("Add bound meshes", () => AddElement(VisualEffectElementType.BoundMeshes), preferredWidth: null));
+        add.TryAddChild(CreateButton("Add trail", () => AddElement(VisualEffectElementType.Trail), preferredWidth: null));
         elements.CustomRow("add", add, spansRow: true);
     }
 
@@ -1330,6 +1345,11 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
                 break;
             case VisualEffectBoundMeshesElement:
                 BuildBoundMeshesRows(group.Group(BindingGroup, "Binding"), index);
+                break;
+            case VisualEffectTrailElement:
+                BuildTrailBindingRows(group.Group(BindingGroup, "Binding"), index);
+                BuildTrailRibbonRows(group.Group(RibbonGroup, "Ribbon"), index);
+                BuildTrailAppearanceRows(group.Group(AppearanceGroup, "Appearance"), index);
                 break;
         }
 
@@ -1455,6 +1475,139 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
             ElementProperty<VisualEffectBoundMeshesElement, bool>(index, "Bound keep at end", e => e.KeepAtEnd, (e, value) => e.KeepAtEnd = value, false),
             "Keep at end",
             "On: the properties keep the value they reached instead of the value they had.");
+    }
+
+    // ADR-0353: every row of a trail goes through VisualEffectAssetEditing.TryEditTrail, so a value the format refuses is refused here
+    // with its reason, and the effect stays as it was.
+    private void BuildTrailBindingRows(InspectorNodeBuilder group, int index)
+    {
+        group.Property(
+            "target",
+            TrailProperty(index, "Trail target", t => t.Anchor?.Target ?? string.Empty, (t, value) =>
+            {
+                EffectAnchorData anchor = t.Anchor ??= new EffectAnchorData();
+                anchor.Target = NullIfEmpty(value);
+                ResetBonePoseSampleIfUnbound(anchor);
+            }, string.Empty, rebuild: true),
+            "Target",
+            "The name of an entity of the world, or a $role.");
+        group.Property(
+            "child_path",
+            TrailProperty(index, "Trail child path", t => t.Anchor?.ChildPath ?? string.Empty, (t, value) =>
+            {
+                EffectAnchorData anchor = t.Anchor ??= new EffectAnchorData();
+                anchor.ChildPath = OptionalChildPath(value);
+            }, string.Empty),
+            "Child path",
+            "Case-sensitive child names separated by '/'. Empty: the target itself.");
+        group.Property(
+            "bone",
+            TrailProperty(index, "Trail bone", t => t.Anchor?.Bone ?? string.Empty, (t, value) =>
+            {
+                EffectAnchorData anchor = t.Anchor ??= new EffectAnchorData();
+                anchor.Bone = NullIfEmpty(value);
+                ResetBonePoseSampleIfUnbound(anchor);
+            }, string.Empty, rebuild: true),
+            "Bone",
+            "A joint of the resolved entity, whose rigid axes carry the base and the tip. Empty: the root of the entity.");
+        if (ElementAt<VisualEffectTrailElement>(index)?.Anchor is { } data && HasBonePoseSource(data))
+        {
+            group.Property(
+                "bone_pose_sample",
+                TrailProperty(index, "Trail bone pose sample", t => t.Anchor?.BonePoseSample ?? EffectBonePoseSample.CurrentLogicalPose,
+                        (t, value) => (t.Anchor ??= new EffectAnchorData()).BonePoseSample = value, EffectBonePoseSample.CurrentLogicalPose)
+                    .WithEditorKey(BonePoseSampleEditorKey),
+                "Bone pose sample",
+                "Step start reads the last valid sample published by a driven clip. Otherwise, the logical pose is used.");
+        }
+    }
+
+    private void BuildTrailRibbonRows(InspectorNodeBuilder group, int index)
+    {
+        group.Property(
+            "base",
+            TrailProperty(index, "Trail base", t => t.Base, (t, value) => t.Base = RoundVector(value), Vector3.Zero),
+            "Base (m)",
+            "One edge of the ribbon, in the rigid axes of the bone (or of the root), in metres.");
+        group.Property(
+            "tip",
+            TrailProperty(index, "Trail tip", t => t.Tip, (t, value) => t.Tip = RoundVector(value), Vector3.Zero),
+            "Tip (m)",
+            "The other edge of the ribbon; it must differ from the base.");
+        group.Property(
+            "lifetime",
+            TrailProperty(index, "Trail segment lifetime", t => t.SegmentLifetimeSeconds, (t, value) => t.SegmentLifetimeSeconds = Math.Round(value, 6), 0.0)
+                .WithMetadata(new InspectorPropertyMetadata { Minimum = 0.0, Maximum = 3600.0, Step = 0.05 }),
+            "Segment lifetime (s)",
+            "How long a segment is drawn after its most recent sample. One sample is taken at each step of the effect.");
+        group.Property(
+            "max_samples",
+            TrailProperty(index, "Trail max samples", t => t.MaxSamples, (t, value) => t.MaxSamples = value, VisualEffectTrailElement.DefaultMaxSamples)
+                .WithMetadata(new InspectorPropertyMetadata
+                {
+                    Minimum = VisualEffectTrailElement.MinSamples, Maximum = VisualEffectTrailElement.MaxSamplesLimit, Step = 1,
+                }),
+            "Max samples",
+            "The samples kept, the oldest overwritten first.");
+    }
+
+    private void BuildTrailAppearanceRows(InspectorNodeBuilder group, int index)
+    {
+        group.Property(
+            "texture",
+            TrailProperty(index, "Trail texture", t => t.TextureAssetId ?? Guid.Empty, (t, value) => t.TextureAssetId = value == Guid.Empty ? null : value, Guid.Empty)
+                .WithEditorKey(TextureEditorKey),
+            "Texture",
+            "Empty: the ribbon is white, coloured by the tracks and the age gradient.");
+        group.Property(
+            "uv_rect",
+            TrailProperty(index, "Trail UV rectangle", t => new Vector4(t.UvRect.U0, t.UvRect.V0, t.UvRect.U1, t.UvRect.V1),
+                (t, value) => t.UvRect = new VisualEffectUvRect(value.X, value.Y, value.Z, value.W), new Vector4(0f, 0f, 1f, 1f)),
+            "UV rectangle (u0, v0, u1, v1)",
+            "u along the ribbon, u0 at the most recent sample; v from the base to the tip. A reversed rectangle flips the image.");
+        group.Property(
+            "texture_mode",
+            TrailProperty(index, "Trail UV mode", t => t.TextureMode, (t, value) => t.TextureMode = value, VisualEffectTrailTextureMode.Stretch),
+            "UV mode",
+            "Stretch: the rectangle spread over the lifetime. Repeat per segment: the whole rectangle on each segment.");
+        group.Property(
+            "blend",
+            TrailProperty(index, "Trail blend", t => t.Blend, (t, value) => t.Blend = value, RiggedMaterialBlendMode.Alpha),
+            "Blend",
+            "Alpha or additive.");
+        group.Property(
+            "age_gradient",
+            TrailProperty(index, "Trail age gradient", t => t.AgeColorStart.HasValue, (t, value) =>
+            {
+                t.AgeColorStart = value ? t.AgeColorStart ?? Vector4.One : null;
+                t.AgeColorEnd = value ? t.AgeColorEnd ?? new Vector4(1f, 1f, 1f, 0f) : null;
+            }, false, rebuild: true),
+            "Age gradient",
+            "On: the colour of each corner goes from the start colour at age 0 to the end colour at the lifetime.");
+        if (ElementAt<VisualEffectTrailElement>(index)?.AgeColorStart.HasValue == true)
+        {
+            group.Property(
+                "age_start",
+                TrailProperty(index, "Trail age start colour", t => t.AgeColorStart ?? Vector4.One, (t, value) => t.AgeColorStart = value, Vector4.One)
+                    .WithEditorKey(InspectorEditorRegistry.ColorEditorKey),
+                "Start colour");
+            group.Property(
+                "age_end",
+                TrailProperty(index, "Trail age end colour", t => t.AgeColorEnd ?? Vector4.One, (t, value) => t.AgeColorEnd = value, Vector4.One)
+                    .WithEditorKey(InspectorEditorRegistry.ColorEditorKey),
+                "End colour");
+        }
+    }
+
+    private InspectorProperty<T> TrailProperty<T>(int index, string label, Func<VisualEffectTrailElement, T> read, Action<VisualEffectTrailElement, T> write, T defaultValue, bool rebuild = false)
+    {
+        return new InspectorProperty<T>(
+                () => ElementAt<VisualEffectTrailElement>(index) is { } trail ? read(trail) : defaultValue,
+                value => TryEdit(
+                    label,
+                    () => VisualEffectAssetEditing.TryEditTrail(_asset!, index, trail => write(trail, value), out string error) ? null : error,
+                    rebuild))
+            .WithDefaultValue(defaultValue);
     }
 
     private void BuildAnchorRows(InspectorNodeBuilder group, int index)
@@ -2241,8 +2394,9 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
         {
             VisualEffectElementType.Mesh => "mesh",
             VisualEffectElementType.Particles => "particles",
+            VisualEffectElementType.BoundMeshes => "bound meshes",
             VisualEffectElementType.Trail => "trail",
-            _ => "bound meshes",
+            _ => type.ToString(),
         };
     }
 

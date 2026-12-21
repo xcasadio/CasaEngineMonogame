@@ -8,6 +8,7 @@ using CasaEngine.EditorServices.History;
 using CasaEngine.Engine.Environment;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Effects;
+using CasaEngine.Framework.Rendering.Models;
 using CasaEngine.Tests.ContentBrowser;
 using CasaEngine.Tests.UI;
 using MGUI.Core.UI;
@@ -936,5 +937,110 @@ public sealed class VisualEffectAssetInspectorPanelTests : IDisposable
     private static class VisualEffectPreviewPlaybackDefaults
     {
         public const int Cadence = CasaEngine.EditorServices.Effects.VisualEffectPreviewPlayback.DefaultStepsPerSecond;
+    }
+
+    // ---- Trail (ADR-0353) ---------------------------------------------------------------------------------------
+
+    private const string TrailNode = "elements/element1";
+
+    private VisualEffectAssetInspectorPanel OpenWithTrail()
+    {
+        var (panel, _) = Open();
+        Assert.True(panel.AddElement(VisualEffectElementType.Trail));
+        panel.FlushPendingRefresh();
+        return panel;
+    }
+
+    private static VisualEffectTrailElement TrailOf(VisualEffectAssetInspectorPanel panel)
+        => Assert.IsType<VisualEffectTrailElement>(panel.Asset!.Elements[1]);
+
+    [Fact]
+    public void A_Trail_Is_Added_With_Its_Binding_Ribbon_Appearance_And_Tracks()
+    {
+        VisualEffectAssetInspectorPanel panel = OpenWithTrail();
+
+        foreach (string row in new[]
+        {
+            "binding/target", "binding/child_path", "binding/bone", "ribbon/base", "ribbon/tip", "ribbon/lifetime", "ribbon/max_samples",
+            "appearance/texture", "appearance/uv_rect", "appearance/texture_mode", "appearance/blend", "appearance/age_gradient",
+            "tracks/addtrack",
+        })
+        {
+            Assert.True(InspectorAdoptionAssert.HasNode(panel.Inspector!, $"{TrailNode}/{row}"), row);
+        }
+
+        Assert.False(InspectorAdoptionAssert.HasNode(panel.Inspector!, $"{TrailNode}/binding/bone_pose_sample"));
+        Assert.False(InspectorAdoptionAssert.HasNode(panel.Inspector!, $"{TrailNode}/appearance/age_start"));
+        Assert.Equal("$actor", InspectorAdoptionAssert.Property<string>(panel.Inspector!, $"{TrailNode}/binding/target").GetValue());
+    }
+
+    [Fact]
+    public void A_Row_Of_Each_Category_Of_A_Trail_Edits_Through_The_History()
+    {
+        VisualEffectAssetInspectorPanel panel = OpenWithTrail();
+
+        Assert.True(InspectorAdoptionAssert.Property<string>(panel.Inspector!, $"{TrailNode}/binding/bone").TrySetValue("Hand"));
+        Assert.True(InspectorAdoptionAssert.Property<double>(panel.Inspector!, $"{TrailNode}/ribbon/lifetime").TrySetValue(0.25));
+        Assert.True(InspectorAdoptionAssert.Property<VisualEffectTrailTextureMode>(panel.Inspector!, $"{TrailNode}/appearance/texture_mode")
+            .TrySetValue(VisualEffectTrailTextureMode.RepeatPerSegment));
+        Assert.True(InspectorAdoptionAssert.Property<bool>(panel.Inspector!, $"{TrailNode}/appearance/age_gradient").TrySetValue(true));
+        panel.FlushPendingRefresh();
+
+        VisualEffectTrailElement trail = TrailOf(panel);
+        Assert.Equal("Hand", trail.Anchor!.Bone);
+        Assert.Equal(0.25, trail.SegmentLifetimeSeconds);
+        Assert.Equal(VisualEffectTrailTextureMode.RepeatPerSegment, trail.TextureMode);
+        Assert.Equal(Vector4.One, trail.AgeColorStart);
+        Assert.Equal(new Vector4(1f, 1f, 1f, 0f), trail.AgeColorEnd);
+        Assert.True(InspectorAdoptionAssert.HasNode(panel.Inspector!, $"{TrailNode}/binding/bone_pose_sample"));
+        Assert.True(InspectorAdoptionAssert.HasNode(panel.Inspector!, $"{TrailNode}/appearance/age_start"));
+
+        EditorHistoryService.Current.SetActiveContext(Context);
+        Assert.True(EditorHistoryService.Current.Undo());
+        Assert.True(EditorHistoryService.Current.Undo());
+        Assert.True(EditorHistoryService.Current.Undo());
+        trail = TrailOf(panel);
+        Assert.Null(trail.AgeColorStart);
+        Assert.Equal(VisualEffectTrailTextureMode.Stretch, trail.TextureMode);
+        Assert.Equal(0.1, trail.SegmentLifetimeSeconds);
+        Assert.Equal("Hand", trail.Anchor!.Bone);
+        Assert.True(EditorHistoryService.Current.Undo());
+        Assert.Null(TrailOf(panel).Anchor!.Bone);
+    }
+
+    [Fact]
+    public void A_Trail_Value_The_Format_Refuses_Leaves_The_Effect_And_Writes_The_Reason()
+    {
+        VisualEffectAssetInspectorPanel panel = OpenWithTrail();
+        string before = VisualEffectAssetEditing.Capture(panel.Asset!);
+
+        Assert.False(InspectorAdoptionAssert.Property<Vector3>(panel.Inspector!, $"{TrailNode}/ribbon/tip").TrySetValue(Vector3.Zero));
+        Assert.Contains("must differ from base", panel.StatusMessage);
+        Assert.False(InspectorAdoptionAssert.Property<RiggedMaterialBlendMode>(panel.Inspector!, $"{TrailNode}/appearance/blend")
+            .TrySetValue(RiggedMaterialBlendMode.Subtractive));
+        Assert.Contains("alpha or additive", panel.StatusMessage);
+        Assert.False(InspectorAdoptionAssert.Property<string>(panel.Inspector!, $"{TrailNode}/binding/target").TrySetValue(string.Empty));
+
+        Assert.Equal(before, VisualEffectAssetEditing.Capture(panel.Asset!));
+
+        // The refused edits left no entry: the next undo removes the trail.
+        EditorHistoryService.Current.SetActiveContext(Context);
+        Assert.True(EditorHistoryService.Current.Undo());
+        Assert.Single(panel.Asset!.Elements);
+    }
+
+    [Fact]
+    public void The_Tracks_Of_A_Trail_Offer_Only_The_Four_Properties_It_Allows()
+    {
+        VisualEffectAssetInspectorPanel panel = OpenWithTrail();
+
+        Assert.Equal(
+            [VisualEffectProperty.Color, VisualEffectProperty.Opacity, VisualEffectProperty.Blend, VisualEffectProperty.Visible],
+            VisualEffectAssetEditing.GetAddableProperties(TrailOf(panel)).OrderBy(property => property));
+        Assert.False(panel.AddTrack(1, VisualEffectProperty.Scale));
+        Assert.False(panel.AddTrack(1, VisualEffectProperty.TintColor));
+        Assert.True(panel.AddTrack(1, VisualEffectProperty.Opacity));
+        panel.FlushPendingRefresh();
+        Assert.True(InspectorAdoptionAssert.HasNode(panel.Inspector!, $"{TrailNode}/tracks/track_opacity"));
     }
 }
