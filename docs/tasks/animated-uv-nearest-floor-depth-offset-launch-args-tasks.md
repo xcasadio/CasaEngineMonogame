@@ -258,13 +258,14 @@ Les décisions D2 → D25 ont été approuvées le 2026-12-21. Les ADR citent ce
 
 Ordre d'exécution : T1.1 → T1.7. A1 est porté par T1.4 (ADR) et T1.5 (code).
 
-### ⏳ T1.1 — ADR du décalage d'UV
+### ✅ T1.1 — ADR du décalage d'UV
 
 - Objectif : enregistrer D2 → D7.
 - Fichiers : `docs/decisions/0324-animated-uv-transform-per-material.md` (numéro à revérifier), `docs/decisions/README.md`.
 - Étapes : écrire l'ADR avec le skill `adr` (`Proposed`), en citant D2 → D7, les sources Unity, Unreal, Godot et glTF de l'état vérifié, et les options écartées : horloge `GameTime`, horloge commune de `GameManager`, temps lu par la caméra, rotation, transformation par texture, surcharge par bloc de propriétés.
 - Validation : `bash Tools/check-docs.sh --strict`.
 - Commit : `docs(decisions): record the animated uv transform of materials`
+- **Fait le 2026-12-21** : [ADR-0324](../decisions/0324-animated-uv-transform-per-material.md) (`Proposed`), 0324 revérifié libre. `check-docs --strict` : 0 violation.
 
 ### ⏳ T1.2 — Données, horloge du monde et liaison C#
 
