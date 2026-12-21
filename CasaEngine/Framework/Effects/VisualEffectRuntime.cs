@@ -313,6 +313,9 @@ public sealed class VisualEffectRuntime
                 case VisualEffectBoundMeshesElement bound:
                     built = BuildBound(state, bound, path, out failure);
                     break;
+                case VisualEffectTrailElement trail:
+                    built = BuildTrail(state, trail, up, path, out failure);
+                    break;
                 default:
                     failure = $"{path}: unknown element type.";
                     built = false;
@@ -522,6 +525,25 @@ public sealed class VisualEffectRuntime
         }
 
         DrawOnRenderClock(state);
+        return true;
+    }
+
+    // ADR-0353: a trail reads its own anchor (never the one of the action), and its ring of samples is allocated here, once.
+    private bool BuildTrail(ElementState state, VisualEffectTrailElement trail, Vector3 up, string path, out string failure)
+    {
+        if (trail.Anchor == null)
+        {
+            failure = "a trail element needs an anchor with a target.";
+            return false;
+        }
+
+        if (!BuildAnchor(state, trail.Anchor, up, path, out failure))
+        {
+            return false;
+        }
+
+        state.Trail = trail;
+        state.TrailSamples = new EffectTrailSamples(trail.MaxSamples, trail.SegmentLifetimeSeconds);
         return true;
     }
 
@@ -992,6 +1014,12 @@ public sealed class VisualEffectRuntime
             return;
         }
 
+        if (state.TrailSamples != null)
+        {
+            UpdateTrail(state, time);
+            return;
+        }
+
         bool shown = false;
         if (state.Anchor != null)
         {
@@ -1032,6 +1060,41 @@ public sealed class VisualEffectRuntime
             state.Root.ResetInterpolation();
         }
     }
+
+    // ADR-0353: one sample per active step, the base and the tip placed in the rigid axes of the bone (or of the root). An unreadable
+    // anchor adds nothing, and the samples already taken keep ageing.
+    private void UpdateTrail(ElementState state, double time)
+    {
+        AnchorState anchor = state.Anchor;
+        bool read = anchor.TryReadRigidFrame(_world, out Vector3 position, out Quaternion rotation, out bool usedLogicalFallback);
+        if (usedLogicalFallback && !anchor.PoseFallbackWarned)
+        {
+            anchor.PoseFallbackWarned = true;
+            Logs.WriteWarning($"Visual effect '{_label}', element {state.Index} ({DescribeElement(state.Element)}): "
+                + "bone_pose_sample step_start has no valid driven clip sample; using the current logical pose.");
+        }
+
+        if (!read)
+        {
+            if (!anchor.LostWarned)
+            {
+                anchor.LostWarned = true;
+                Logs.WriteWarning($"Visual effect '{_label}', element {state.Index} ({DescribeElement(state.Element)}): "
+                    + $"{anchor.ReadFailure}; the trail adds no sample until it can be read.");
+            }
+
+            return;
+        }
+
+        VisualEffectTrailElement trail = state.Trail;
+        state.TrailSamples.Add(
+            position + Vector3.Transform(trail.Base, rotation),
+            position + Vector3.Transform(trail.Tip, rotation),
+            time);
+    }
+
+    /// <summary>The samples of the trail element at <paramref name="elementIndex"/>, or null when it is not a trail (ADR-0353).</summary>
+    internal EffectTrailSamples GetTrailSamples(int elementIndex) => _elements[elementIndex].TrailSamples;
 
     private void ActivateBound(ElementState state)
     {
@@ -1394,6 +1457,8 @@ public sealed class VisualEffectRuntime
             state.Entity.Destroy();
         }
 
+        // Released at once: the samples go with the element (ADR-0353).
+        state.TrailSamples?.Clear();
         state.ParticleHandle?.Dispose();
         state.ParticleHandle = null;
     }
@@ -1556,6 +1621,36 @@ public sealed class VisualEffectRuntime
             return true;
         }
 
+        /// <summary>
+        /// The rigid frame of the single source of a trail (ADR-0353): the joint of its bone in the chosen pose, or the root of its
+        /// entity without a bone; scale and shear removed. False when the source left the world or gives no proper rotation.
+        /// </summary>
+        public bool TryReadRigidFrame(World world, out Vector3 position, out Quaternion rotation, out bool usedLogicalFallback)
+        {
+            position = default;
+            rotation = default;
+            usedLogicalFallback = false;
+            CutsceneActionCoroutineFactory.SoundSource source = Sources[0];
+            if (!SourceIsInWorld(world, source.Entity) || source.Entity.ToBeRemoved)
+            {
+                return false;
+            }
+
+            if (source.Mesh != null)
+            {
+                return TryReadRigidJoint(source, ReadBonePose(source, out usedLogicalFallback), out position, out rotation);
+            }
+
+            if (source.Entity.RootComponent is not { } root)
+            {
+                return false;
+            }
+
+            Matrix matrix = root.WorldMatrixWithScale;
+            position = matrix.Translation;
+            return IsFinite(position) && TryReadRigidRotation(matrix, out rotation);
+        }
+
         private SkeletonPoseModel ReadBonePose(in CutsceneActionCoroutineFactory.SoundSource source, out bool usedLogicalFallback)
         {
             if (SampleStepStart && source.Mesh.StepStartAnchorPose is { } sample)
@@ -1703,5 +1798,9 @@ public sealed class VisualEffectRuntime
         public (RiggedMaterialBlendMode? Mode, bool UseNearestFadedSurface)[] SavedBlend;
         public SkinnedBlendLayering[] SavedLayering;
         public bool SavedVisible;
+
+        // Trail elements (ADR-0353).
+        public VisualEffectTrailElement Trail;
+        public EffectTrailSamples TrailSamples;
     }
 }

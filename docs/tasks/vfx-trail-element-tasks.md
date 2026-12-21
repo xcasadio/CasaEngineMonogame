@@ -195,7 +195,7 @@ Un ruban relie chaque échantillon au précédent : un échantillon faux ne donn
 
 ## Phase 2 — Runtime
 
-### ⏳ T2.1 — Échantillonnage de la traînée au pas de l'effet
+### ✅ T2.1 — Échantillonnage de la traînée au pas de l'effet
 
 - Objectif : le runtime construit un `trail` au démarrage de l'effet, puis, à chaque pas actif, lit la pose rigide de l'os (ou de la racine) et ajoute la paire `base`/`tip` transformée à un anneau préalloué ; les segments vieillissent selon le temps de l'effet. Rien n'est encore dessiné.
 - Fichiers : `CasaEngine/Framework/Effects/VisualEffectRuntime.cs` ; nouveau `CasaEngine/Framework/Effects/EffectTrailSamples.cs` (anneau : positions de base et de pointe, temps de l'effet de chaque échantillon, tête et nombre) ; `CasaEngine.Tests/Effects/VisualEffectRuntimeTests.cs` ou nouveau `VisualEffectTrailRuntimeTests.cs`.
@@ -209,6 +209,7 @@ Un ruban relie chaque échantillon au précédent : un échantillon faux ne donn
   7. Saut de l'ancre (C1, O10) : aucun traitement ; le comportement est fixé par des tests et écrit comme limite.
 - Validation : build ; tests : un os qui tourne d'un angle connu par pas donne les coins attendus à 1e-5 près ; durée de vie d'un pas : au pas k seul le segment (k-1, k) est vivant ; durée de vie de trois pas ; anneau plein qui écrase le plus ancien ; `step_start` lit la pose du début du pas (montage d'ADR-0349) ; repli signalé une fois ; ancre perdue ; après la fin de la logique, l'anneau garde ses échantillons jusqu'à la libération (C3) ; **limite C1** : (a) au pas où la racine du maillage saute de d en étant compensée par la pose de début de pas, l'échantillon `step_start` est décalé de d et le segment qui le touche relie l'ancienne et la nouvelle place, (b) une téléportation de l'ancre donne un segment entre les deux places ; le nom des deux tests dit qu'ils fixent une limite connue (suffixe `_IsAKnownLimit`) et leur commentaire cite ADR-0353 ; **aucune allocation** pendant 100 pas (`AllocationWindow`) ; un effet sans `trail` inchangé (tests existants verts).
 - Commit : `feat(effects): sample trail elements at each effect step`
+- Note de validation (2026-12-21) : build de `CasaEngine.MonoGame.sln` et `CasaEngine.Editor.MonoGame.sln` sans erreur ; `CasaEngine.Tests` : 13 559 sur 13 559. Les 12 nouveaux tests sont dans `VisualEffectTrailRuntimeTests.cs`, partie de `VisualEffectRuntimeTests`, devenue `partial`, pour réutiliser son montage. Les deux tests `_IsAKnownLimit` citent ADR-0353. Le runtime expose `GetTrailSamples` et le directeur `FindEffect`, tous deux `internal`, pour les tests. C3 (l'anneau gardé après la fin de la logique jusqu'à la libération) n'existe qu'avec une horloge de rendu : sans horloge, l'élément est libéré à sa fin et l'anneau vidé (testé ici). Le cas avec horloge est testé en T2.3. Un test pose l'os par une seule pose locale réutilisée : une pose neuve de même version est ignorée par `SkeletonPoseModel.UpdateFromLocalPose`.
 
 ### ⏳ T2.2 — Dessin du ruban par le renderer de particules
 
