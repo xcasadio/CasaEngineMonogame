@@ -237,6 +237,7 @@ public class WorldViewportPanel : IDisposable
     private EditorHiddenEntityWireOverlayRenderer _hiddenEntityWireOverlayRenderer;
     private readonly EditorJointOverlayCollector _jointOverlayCollector = new();
     private readonly List<EditorJointHighlight> _highlightedJoints = [];
+    private JointPostUiOverlay _jointPostUiOverlay;
     private EditorJointWireOverlayRenderer _jointWireOverlayRenderer;
     private EditorLightBillboardOverlayRenderer _lightBillboardOverlayRenderer;
     private EditorCameraBillboardOverlayRenderer _cameraBillboardOverlayRenderer;
@@ -2193,6 +2194,13 @@ public class WorldViewportPanel : IDisposable
         {
             EnsureEditorOverlays(world);
         }
+        else
+        {
+            // A view without the editor overlays keeps its pipeline: its joints are drawn after its interface (ADR-0354 D2).
+            _jointWireOverlayRenderer ??= new EditorJointWireOverlayRenderer(_editorRuntime.Content);
+            _jointPostUiOverlay ??= new JointPostUiOverlay(this);
+            _renderView.RegisterPostUIOverlay(_jointPostUiOverlay);
+        }
 
         EnsureEditorGizmo(world);
         _gizmoController.SetSelectedTransformable(_selectedTransformable, world);
@@ -2351,7 +2359,7 @@ public class WorldViewportPanel : IDisposable
         }
 
         _jointsToggleButton = CreateGizmoToggleButton(null, "Joints", SetShowJoints);
-        _jointsToggleButton.PreferredWidth = 52;
+        _jointsToggleButton.PreferredWidth = 64;
         AttachToolbarToolTip(_jointsToggleButton, "Joints: the bones and the points of the skinned models");
         toolbar.TryAddChild(_jointsToggleButton);
         SynchronizeJointsToolbarState();
@@ -3177,12 +3185,25 @@ public class WorldViewportPanel : IDisposable
             _hiddenEntityWireOverlayRenderer?.Draw(graphicsDevice, in frame, hiddenBounds);
         }
 
+        DrawJointOverlay(graphicsDevice, view, in frame);
+    }
+
+    // The joints, when the "Joints" button is on, and the joints the selection cites, which are drawn even with it off (ADR-0354).
+    private void DrawJointOverlay(GraphicsDevice graphicsDevice, RenderView view, in RenderFrame frame)
+    {
         bool drawsJoints = DrawsJoints;
         if (drawsJoints || (_highlightedJoints.Count > 0 && (ShowEditorOverlays || !_isPlayModeActive)))
         {
             var jointLines = _jointOverlayCollector.Collect(view.World, drawsJoints, _highlightedJoints);
             _jointWireOverlayRenderer?.Draw(graphicsDevice, in frame, jointLines, _jointOverlayCollector.HighlightLines);
         }
+    }
+
+    /// <summary>Draws the joints of a view that has no editor overlay pass, after its interface.</summary>
+    private sealed class JointPostUiOverlay(WorldViewportPanel owner) : IPostUIOverlay
+    {
+        public void Draw(GraphicsDevice graphicsDevice, RenderView view, in RenderFrame frame)
+            => owner.DrawJointOverlay(graphicsDevice, view, in frame);
     }
 
     private void RenderEditorUiOverlay(GraphicsDevice graphicsDevice, RenderView view, RenderFrame frame)
@@ -3326,6 +3347,11 @@ public class WorldViewportPanel : IDisposable
             if (_postUiOverlay != null)
             {
                 _renderView.UnregisterPostUIOverlay(_postUiOverlay);
+            }
+
+            if (_jointPostUiOverlay != null)
+            {
+                _renderView.UnregisterPostUIOverlay(_jointPostUiOverlay);
             }
 
             _editorRuntime.GameManager.ViewManager.Remove(_renderView);
