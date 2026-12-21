@@ -9,11 +9,11 @@ Ce fichier doit être mis à jour pendant le travail : l'icône au début de cha
 
 ## Objectif
 
-- Fixer par des tests de régression ce que le diagnostic a établi : dans le code, Entrée valide un champ nombre de l'inspecteur `.vfx`, `Seed` et `Clip speed` compris, avec ou sans le caractère natif `'\r'`.
+- Fixer par des tests de régression ce que le diagnostic a établi : dans le code, Entrée valide un champ nombre de l'inspecteur `.vfx`, `Seed` et `Clip speed` compris, que la touche arrive par l'état clavier, par l'état clavier avec le caractère natif `'\r'`, ou par le seul caractère natif `'\r'`.
 - Corriger la phrase du README du sample sur le changement d'entité d'aperçu.
-- Faire confirmer par l'auteur, à la main et sans injection, qu'Entrée valide ces champs dans l'éditeur réel.
+- Faire confirmer par l'auteur, à la main et sans injection, qu'Entrée valide ces champs dans l'éditeur réel, par un appui normal et par un appui très bref.
 
-Hors périmètre : toute modification de MGUI ou du code de l'éditeur. Ce plan n'en prévoit aucune, car le diagnostic n'a trouvé aucun défaut dans le code. Si la recette manuelle de l'auteur (T1.3) montre le défaut, une phase 2 sera écrite à part, après la lecture des journaux de sonde (voir « Points ouverts »).
+Ce que le plan ne livre pas est dans « Hors périmètre », en fin de plan.
 
 ## État vérifié du dépôt (2026-12-21, `main` = `0a7d6145e`, MGUI `eef1f783`)
 
@@ -29,7 +29,10 @@ Hors périmètre : toute modification de MGUI ou du code de l'éditeur. Ce plan 
   - le repli ne traite pas `Submit` (`MGUI/MGUI.Core/UI/Navigation/UIFocusNavigationService.cs:351-361`).
 
   L'événement n'est donc pas marqué traité, et le champ le reçoit.
-- **Le clavier.** `KeyboardTracker` produit un `Pressed` pour Entrée à partir de l'état clavier, avec ou sans caractère natif `'\r'`. Dans ce second cas, il normalise le caractère en `"\n"` (`MGUI/MGUI.Shared/Input/Keyboard/KeyboardTracker.cs:233-245`, `:328-352`, `:366-373`).
+- **Le clavier.** L'éditeur fusionne `Keyboard.GetState()` avec les événements `Window.KeyDown` et `Window.KeyUp`, et verse les `Window.TextInput` à MGUI par `DrainTextInput`, puis `QueueTextInput` (`CasaEngine/Framework/Input/MonoGameWindowInputSource.cs:50-89`). `KeyboardTracker` produit alors un `Pressed` pour Entrée par trois chemins :
+  - l'état clavier seul ;
+  - l'état clavier avec le caractère natif `'\r'`, normalisé en `"\n"` (`MGUI/MGUI.Shared/Input/Keyboard/KeyboardTracker.cs:233-245`, `:366-373`) ;
+  - le seul caractère natif `'\r'`, quand la touche a été enfoncée puis relâchée entre deux captures : c'est `CreateTextInputOnlyPressedEvents` qui produit alors le `Pressed` (`KeyboardTracker.cs:328-352`). C'est le chemin probable d'un appui très bref ou d'une injection rapide.
 - **L'éditeur.** Aucun code de `CasaEngine.Editor` ni de `CasaEngine.EditorServices` ne lit `Keys.Enter` en dehors du navigateur de contenu, du renommage, de la timeline et de la liaison de texte des cutscenes (`rg -n "Keys\.Enter"`). Les raccourcis de la boucle de l'éditeur (`CasaEngine.Editor/GameEditor.cs:8285-8335`) ne lisent ni Entrée ni Retour.
 
 ### Les deux lignes
@@ -46,12 +49,13 @@ Hors périmètre : toute modification de MGUI ou du code de l'éditeur. Ce plan 
   - qu'après Entrée, la valeur est écrite et le focus reste dans le champ.
 
   Commande : `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj --filter "FullyQualifiedName~InspectorHistoryShortcutTests"`. Résultat : 10 réussis sur 10, aucun échec, aucun test ignoré.
+- **Contre-vérification du 2026-12-21.** Le vérificateur du plan a refait la même reproduction avec un troisième mode, le seul caractère natif : `QueueTextInput('\r', Keys.Enter)`, puis deux images sans `Keys.Enter` dans l'état clavier. Trois modes sur deux champs donnent 6 cas temporaires, qui s'ajoutent aux 6 tests existants. Résultat : 12 réussis sur 12. Aucun test existant ne couvrait jusque-là Entrée reçu seulement en `'\r'` natif sur un champ d'inspecteur : les tests MGUI (`MGUI/MGUI.Tests/Input/KeyboardTrackerTextInputTests.cs:135-155`, `MGUI/MGUI.Tests/Input/TextBoxNativeTabInputRegressionTests.cs:43-52`) passent tous par l'état clavier.
 - **Conclusion.** Dans le code, Entrée valide `Seed` et `Clip speed`. Le constat d'origine vient de l'injection ou d'une différence entre le harnais et l'éditeur réel que le code lu ne montre pas.
 - **Ce qui n'est pas prouvé :**
   - le comportement de l'éditeur réel, avec sa source clavier (`FrameCachedWindowInputSource` sur `MonoGameWindowInputSource`, `GameEditor.cs:433`) et une vue d'aperçu ;
-  - l'effet de touches injectées par `keybd_event` sur MonoGame DesktopGL.
+  - l'effet de touches injectées par `keybd_event` sur MonoGame DesktopGL. Le vérificateur d'origine a vu fonctionner Retour arrière injecté de la même façon. Or Retour arrière passe par les mêmes chemins (`'\b'` est aussi un caractère de contrôle), et le code lu n'explique pas cette différence.
 
-  Ces deux points restent des hypothèses. Seule T1.3 les tranche.
+  Ces deux points restent des hypothèses. Seule T1.3 les tranche, avec les sondes si Entrée échoue.
 - **Sondes disponibles pour T1.3 :**
   - `CASA_EDITOR_INPUT_PROBE` (`GameEditor.cs:8604-8615`) écrit les touches brutes, les touches vues par MGUI et le focus de chaque image ;
   - `CASA_MGUI_INPUT_PROBE` (`MGUI/MGUI.Shared/Input/Keyboard/KeyboardInputProbe.cs:11`) écrit chaque `Pressed` produit et à qui il est remis (`MGUI/MGUI.Shared/Input/Keyboard/KeyboardHandler.cs:194`).
@@ -62,7 +66,8 @@ Hors périmètre : toute modification de MGUI ou du code de l'éditeur. Ce plan 
 - Constat de la vérification du 2026-12-20, avec `SoldierHierarchy` :
   - le message « Preview clip 'Soldier_Walk': preview entity 'SoldierHierarchy' has no skinned mesh; the effect plays without the clip. » apparaît (`CasaEngine.EditorServices/Effects/VisualEffectPreviewPlayback.cs:380`) ;
   - les ancres d'os de `AnchorStepPose.vfx` échouent elles aussi, et l'aperçu passe en **Blocked**. Ce comportement existait avant le chantier du clip.
-- Les entités du sample sont `AnchorPoseRig`, `RenderClockRig` et `SoldierHierarchy` (`Projects/SkinnedAnimationSample/Entities/`). Aucune n'a de maillage à squelette sans `Soldier_Walk`. Le cas « (missing) » jouable est couvert par le test GPU sur `AnchorPoseRig` du chantier du clip.
+- **`SoldierHierarchy` a pourtant un maillage à squelette**, mais sur une entité enfant : le `SkinnedMeshComponent` « SoldierMesh » est la racine de l'enfant `Rig/Soldier` (`Projects/SkinnedAnimationSample/Entities/SoldierHierarchy.entity:17-41`). L'entité elle-même n'a qu'un `TransformComponent` en racine et aucun composant. Or `PreviewClipLookup.FindSkinnedMesh` ne lit que le composant racine et les composants de l'entité elle-même, comme une action `PlayClip` (`CasaEngine.EditorServices/Cutscenes/PreviewClipLookup.cs:17-18`) : l'aperçu ne trouve donc pas ce maillage, d'où le message.
+- Les entités du sample sont `AnchorPoseRig`, `RenderClockRig` et `SoldierHierarchy` (`Projects/SkinnedAnimationSample/Entities/`). Les trois ont un maillage à squelette : `AnchorPoseRig` et `RenderClockRig` en racine, `SoldierHierarchy` sur l'enfant `Rig/Soldier`. Aucune n'offre donc un maillage trouvé par l'aperçu sans `Soldier_Walk`, et aucune ne montre « (missing) » (`CasaEngine.Editor/Controls/VisualEffectAssetInspectorPanel.cs:2007`) avec un aperçu jouable. Ce cas est couvert par le test GPU sur `AnchorPoseRig` du chantier du clip.
 
 ### Arbre de travail
 
@@ -74,7 +79,7 @@ Hors périmètre : toute modification de MGUI ou du code de l'éditeur. Ce plan 
 | Réf | Décision |
 |---|---|
 | D1 | Pas de changement de MGUI ni du code de l'éditeur dans ce plan : le diagnostic ne montre aucun défaut. |
-| D2 | Pas d'ADR : ni architecture, ni format, ni API ne changent. Le numéro ADR-0352 reste réservé à une éventuelle phase 2. |
+| D2 | Pas d'ADR : ni architecture, ni format, ni API ne changent. Le numéro ADR-0352 reste réservé au plan à part qui suivrait un échec de T1.3 (O1). |
 
 ## Équivalent moderne
 
@@ -102,7 +107,7 @@ Les moteurs courants valident un champ nombre de l'inspecteur de deux façons : 
   - Tests : `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj`.
 - **Indexation.** `git add` fichier par fichier, jamais `git add -A` ni `git add .`.
 - **Langue.** Ce plan est en français ; le code, les commits et les docs de `docs/` sont en anglais.
-- **MGUI.** Si une phase 2 touche MGUI, elle suit les règles de MGUI : plan et branche dans le sous-module depuis `develop`, commit dans MGUI, puis mise à jour de la référence ici.
+- **MGUI.** Ce plan ne touche pas MGUI. Si le plan à part de O1 le touche, il suit les règles de MGUI : plan et branche dans le sous-module depuis `develop`, commit dans MGUI, puis mise à jour de la référence ici.
 
 ## Légende des statuts
 
@@ -117,7 +122,7 @@ Les moteurs courants valident un champ nombre de l'inspecteur de deux façons : 
 - `dotnet build CasaEngine.Editor.MonoGame.sln` : 0 erreur.
 - `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj --filter "FullyQualifiedName~InspectorHistoryShortcutTests"` : tout réussi. Ensuite, la suite complète, sans nouvel échec.
 - `bash Tools/check-docs.sh --strict` : 0 violation.
-- Recette manuelle de l'auteur (T1.3) : Entrée, tapé au clavier, valide `Seed` et `Clip speed` dans l'éditeur réel.
+- Recette manuelle de l'auteur (T1.3) : Entrée, tapé au clavier par un appui normal puis par un appui très bref, valide `Seed` et `Clip speed` dans l'éditeur réel.
 
 ---
 
@@ -128,12 +133,17 @@ Les moteurs courants valident un champ nombre de l'inspecteur de deux façons : 
 - Objectif : fixer en régression la reproduction du 2026-12-21.
 - Fichiers : `CasaEngine.Tests/Editor/Inspector/InspectorHistoryShortcutTests.cs`. Ce fichier a déjà le harnais : `OpenEffect`, `Focus`, `ReplaceWith`, `Press`, `NumberField<T>`.
 - Étapes :
-  1. Ajouter une théorie sur `effect/seed` (`NumberField<uint>`), avec `nativeText` à `false` puis `true` :
+  1. Ajouter une théorie sur `effect/seed` (`NumberField<uint>`), avec trois modes d'arrivée d'Entrée :
+     - `state` : `Press(Keys.Enter)` ;
+     - `state+native` : `_runtime.Input.Keyboard.QueueTextInput('\r', Keys.Enter)`, puis `Press(Keys.Enter)` ;
+     - `native-only` : `_runtime.Input.Keyboard.QueueTextInput('\r', Keys.Enter)`, puis deux images sans `Keys.Enter` dans l'état clavier (`Frame()` deux fois). Ce mode couvre `KeyboardTracker.CreateTextInputOnlyPressedEvents`, le chemin d'un appui bref entre deux captures.
+
+     Pour chaque mode :
      - avant Entrée, la valeur de l'asset est inchangée et le texte est le nouveau chiffre ;
-     - après `Press(Keys.Enter)`, précédé si `nativeText` de `_runtime.Input.Keyboard.QueueTextInput('\r', Keys.Enter)`, `panel.Asset.Seed` vaut le chiffre et `FocusedKeyboardHandler` reste le champ.
-  2. Ajouter la même théorie sur `preview/clip_speed` (`NumberField<float>`), après `SetExpanded` de la catégorie `preview`. La valeur se lit par `IInspectorProperty<float>.GetValue()` sur `node.Property`. Le champ est non sauvé : aucune assertion sur l'état modifié du document.
+     - après Entrée, `panel.Asset.Seed` vaut le chiffre et `FocusedKeyboardHandler` reste le champ.
+  2. Ajouter la même théorie, avec les mêmes trois modes, sur `preview/clip_speed` (`NumberField<float>`), après `SetExpanded` de la catégorie `preview`. La valeur se lit par `IInspectorProperty<float>.GetValue()` sur `node.Property`, et se compare en valeur typée, pas en objet encadré. Le champ est non sauvé : aucune assertion sur l'état modifié du document.
   3. Ne rien changer au code testé.
-- Validation : build de `CasaEngine.Editor.MonoGame.sln`, puis la commande filtrée de la validation globale. Résultat attendu : 10 réussis.
+- Validation : build de `CasaEngine.Editor.MonoGame.sln`, puis la commande filtrée de la validation globale. Résultat attendu : 12 réussis (les 6 tests existants et les 6 nouveaux cas, 3 modes × 2 champs).
 - Commit : `test(editor): cover Enter on the effect seed and preview clip speed fields`
 
 ### ⏳ T1.2 — README du sample : un autre `Preview entity`
@@ -144,10 +154,10 @@ Les moteurs courants valident un champ nombre de l'inspecteur de deux façons : 
   1. Remplacer « Choosing another **Preview entity** keeps the clip, marked **(missing)** if that entity does not have it, and degrades the preview without stopping it. » par un texte qui dit, en anglais :
      - le clip choisi est gardé ;
      - une entité qui n'a pas ce clip le montre marqué **(missing)** ;
-     - une entité sans maillage à squelette, comme `SoldierHierarchy`, fait dire à **Problems** que l'effet joue sans le clip, mais les ancres d'os de cet effet échouent aussi et l'aperçu est **Blocked** ;
+     - `SoldierHierarchy` porte son maillage à squelette sur l'entité enfant `Rig/Soldier` et non sur elle-même, et l'aperçu, comme `PlayClip`, ne le trouve donc pas. **Problems** dit alors, mot pour mot : « Preview clip 'Soldier_Walk': preview entity 'SoldierHierarchy' has no skinned mesh; the effect plays without the clip. » Les ancres d'os de cet effet échouent aussi, et l'aperçu est **Blocked** ;
      - aucune entité de ce sample ne montre **(missing)** avec un aperçu jouable.
 
-     La formulation exacte est soumise à l'auteur (point ouvert O2).
+     Ne pas écrire que `SoldierHierarchy` n'a pas de maillage à squelette. La formulation exacte est soumise à l'auteur (point ouvert O2).
   2. Laisser la dernière phrase (« None of these settings mark the effect modified or are saved. ») telle quelle.
 - Validation : `bash Tools/check-docs.sh --strict` : 0 violation. Relecture de l'étape entière.
 - Commit : `docs(samples): state what another preview entity does to the preview clip`
@@ -162,20 +172,31 @@ Les moteurs courants valident un champ nombre de l'inspecteur de deux façons : 
      - l'onglet est marqué modifié ;
      - Ctrl+Z rend l'ancienne valeur ;
      - le champ garde le focus.
-  3. Choisir **Soldier_Walk** comme **Preview clip**, avancer de quelques **Step**, puis taper `3` dans **Clip speed** et appuyer sur Entrée. Attendu :
+  3. Choisir **Soldier_Walk** comme **Preview clip**, avancer de quelques **Step**, puis taper `3` dans **Clip speed** et appuyer sur Entrée par un appui normal. Attendu :
      - l'aperçu revient au pas 0 ;
      - le champ garde le focus et montre `3`.
-  4. Facultatif, si Entrée ne valide pas : relancer l'éditeur avec `CASA_EDITOR_INPUT_PROBE=1` et `CASA_MGUI_INPUT_PROBE=<fichier>`, refaire l'étape 3 et joindre les deux journaux. Le premier s'écrit dans `editor-input-probe.txt` du dossier courant.
+
+     Avancer de nouveau de quelques **Step**, taper `2`, puis appuyer sur Entrée par un appui très bref. Les attendus sont les mêmes, avec `2`. L'appui bref passe probablement par le seul caractère natif `'\r'` (mode `native-only` de T1.1).
+  4. Si l'un des deux appuis ne valide pas : relancer l'éditeur avec `CASA_EDITOR_INPUT_PROBE=1` et `CASA_MGUI_INPUT_PROBE=<fichier>`, refaire l'étape 3 et joindre les deux journaux. Le premier s'écrit dans `editor-input-probe.txt` du dossier courant. Si l'un échoue et pas l'autre, le dire dans la note de recette.
 - Validation : réponse de l'auteur.
-  - Si Entrée valide : ✅, avec un commit de ce plan seul.
-  - Sinon : ⚠️ Blocked, puis écriture d'une phase 2 d'après les journaux. ADR-0352 seulement si une décision d'architecture ou d'API en sort.
+  - Si les deux appuis valident les deux champs : ✅, avec un commit de ce plan seul, et le plan est clos.
+  - Sinon : ⚠️ Blocked, avec dans la note quel appui échoue sur quel champ et les deux journaux. La suite est un plan à part (O1). ADR-0352 seulement si une décision d'architecture ou d'API en sort.
 - Commit : `docs(tasks): record the Enter commit recipe`
 
 ---
 
 ## Points ouverts
 
-- **O1. Résultat de T1.3.** Le diagnostic du code ne montre aucun défaut. Le constat d'origine a été fait avec des touches injectées par `keybd_event`, et seule une frappe réelle de l'auteur dit si le défaut existe.
-  - Si l'auteur reproduit le défaut, faut-il une phase 2 de diagnostic sur ses journaux de sonde ? Elle serait dans ce plan, et dans MGUI si la cause y est.
-- **O2. Texte de T1.2.** La formulation proposée est-elle celle que l'auteur veut ? Une autre voie serait d'ajouter au sample une entité à squelette sans `Soldier_Walk`, pour qu'on puisse voir « (missing) » avec un aperçu jouable. Ce serait un changement de sample, hors de ce plan sans accord de l'auteur.
-- **O3. Garder T1.1 ?** Les tests n'apportent qu'une preuve de non-régression, puisque rien n'est corrigé. L'auteur peut préférer s'en passer : le plan se réduirait alors à T1.2 et T1.3.
+À trancher par l'auteur à l'approbation du plan, ou à remonter en ⚠️ Blocked si la réponse manque.
+
+| Réf | Sujet | Tâche concernée |
+|---|---|---|
+| O1 | **Suite si T1.3 échoue.** Le diagnostic du code ne montre aucun défaut. Le constat d'origine a été fait avec des touches injectées par `keybd_event`, et seule une frappe réelle de l'auteur dit si le défaut existe. **Recommandation :** si l'auteur reproduit le défaut, T1.3 passe en ⚠️, puis un **plan à part** est écrit d'après les deux journaux de sonde ; si la cause est dans MGUI, ce plan passe par une branche du sous-module depuis `develop`, selon les règles de MGUI. Sinon, T1.3 passe en ✅ et ce plan est clos. | T1.3 |
+| O2 | **Texte du README.** La formulation de T1.2 convient-elle ? Une autre voie serait d'ajouter au sample une entité dont l'aperçu trouve le maillage à squelette mais qui n'a pas `Soldier_Walk`, pour voir « (missing) » avec un aperçu jouable. **Recommandation :** correction du texte seule, sans nouvelle entité. Le cas « (missing) » jouable est déjà couvert par le test GPU sur `AnchorPoseRig`. | T1.2 |
+| O3 | **Garder T1.1 ?** Rien n'est corrigé, donc les tests ne prouvent que la non-régression. **Recommandation :** garder T1.1, avec le mode `native-only`. Il fixe le contrat d'Entrée sur les deux champs du constat, et aucun test existant ne couvre Entrée reçu seulement en `'\r'` natif sur un champ d'inspecteur. Le coût est faible : un seul fichier de test, avec un harnais déjà en place. | T1.1 |
+
+## Hors périmètre
+
+- Aucune modification de MGUI ni du code de l'éditeur ou du runtime : le diagnostic n'a trouvé aucun défaut dans le code (D1).
+- Aucune nouvelle entité dans le sample, et aucun changement de la recherche du maillage à squelette de l'aperçu (`PreviewClipLookup`) : seul le texte du README est corrigé (O2).
+- Le diagnostic et la correction qui suivraient un échec de T1.3 : ils feraient l'objet d'un plan à part, écrit d'après les journaux de sonde (O1).
