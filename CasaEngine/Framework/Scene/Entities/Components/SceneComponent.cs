@@ -21,6 +21,7 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
     private Matrix _lastWorldInvertTransposeMatrix;
     private LocalTransform _localTransform = null!;
     private EntityVisibilityRenderState _visibilityRenderState;
+    private bool _placementCapturePending;
 
     public LocalTransform LocalTransform
     {
@@ -620,6 +621,61 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
         }
     }
 
+    /// <summary>
+    /// Notes on the skinned meshes of the entity that a gesture of no duration placed this root in this step, before the root
+    /// is reset (ADR-0352): each one judges at the capture of the step whether its new pose compensates the jump of the root,
+    /// and is then cut with it. On the root of an entity attached to a clock only. The meshes are those whose render pose
+    /// follows this root, as for <see cref="ResetInterpolation"/>; the child entities are not walked.
+    /// </summary>
+    internal void NotePlacement()
+    {
+        RenderInterpolationClock clock = RenderInterpolationClock;
+        var owner = Owner;
+        if (clock == null || owner == null || !ReferenceEquals(owner.RootComponent, this)
+            || !_localTransform.TryGetRenderStates(out RenderTransformSample previous, out RenderTransformSample current))
+        {
+            return;
+        }
+
+        // Outside a render scope: the logic matrices. A root without a volume places nothing to judge.
+        Matrix rootWorld = WorldMatrixWithScale;
+        float determinant = rootWorld.Determinant();
+        if (determinant == 0f || !float.IsFinite(determinant))
+        {
+            return;
+        }
+
+        var placement = new SkinnedPlacement(clock, previous, current, _localTransform.LogicSample, Matrix.Invert(rootWorld));
+        NoteSkinnedPlacements(this, this, placement);
+        var components = owner.ComponentList;
+        for (int index = 0; index < components.Count; index++)
+        {
+            if (components[index] is SceneComponent sceneComponent)
+            {
+                NoteSkinnedPlacements(this, sceneComponent, placement);
+            }
+        }
+    }
+
+    private readonly record struct SkinnedPlacement(
+        RenderInterpolationClock Clock, RenderTransformSample Previous, RenderTransformSample Current, RenderTransformSample Placed, Matrix WorldToRoot);
+
+    private static void NoteSkinnedPlacements(SceneComponent root, SceneComponent component, in SkinnedPlacement placement)
+    {
+        if (component is SkinnedMeshComponent skinnedMesh)
+        {
+            // The matrix of the mesh in the space of the root; the root itself is the identity.
+            Matrix meshToRoot = ReferenceEquals(component, root) ? Matrix.Identity : skinnedMesh.WorldMatrixWithScale * placement.WorldToRoot;
+            skinnedMesh.NotePlacement(placement.Clock, placement.Previous, placement.Current, placement.Placed, meshToRoot);
+        }
+
+        var children = component.Children;
+        for (int index = 0; index < children.Count; index++)
+        {
+            NoteSkinnedPlacements(root, children[index], placement);
+        }
+    }
+
     /// <summary>Draws this component's transform at its current logic state until the next step; its skeletons are left as they are.</summary>
     internal virtual void ResetTransformInterpolation()
     {
@@ -643,8 +699,66 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
             return false;
         }
 
+        // A placement judged at the first drawing may cut the visibility with the body (ADR-0352): judged first.
+        if (_placementCapturePending)
+        {
+            _placementCapturePending = false;
+            ApplyPendingPlacementCaptures(clock);
+        }
+
         visible = _visibilityRenderState.IsVisibleAt(clock.Alpha);
         return true;
+    }
+
+    /// <summary>
+    /// The body of the entity was cut with this root at the step committed as <paramref name="commit"/> on
+    /// <paramref name="clock"/> (ADR-0352): its drawn visibility is cut with it. Ignored when this root is not on that clock.
+    /// </summary>
+    internal void CutDrawnVisibility(RenderInterpolationClock clock, int commit)
+    {
+        if (ReferenceEquals(RenderInterpolationClock, clock))
+        {
+            _visibilityRenderState?.CutAt(commit);
+        }
+    }
+
+    /// <summary>A skinned pose of the entity waits for the first drawing to judge a placement (ADR-0352).</summary>
+    internal void MarkPlacementCapturePending()
+    {
+        _placementCapturePending = true;
+    }
+
+    private void ApplyPendingPlacementCaptures(RenderInterpolationClock clock)
+    {
+        var owner = Owner;
+        if (owner == null || !ReferenceEquals(owner.RootComponent, this))
+        {
+            return;
+        }
+
+        ApplyPendingPlacementCaptures(this, clock);
+        var components = owner.ComponentList;
+        for (int index = 0; index < components.Count; index++)
+        {
+            if (components[index] is SceneComponent sceneComponent)
+            {
+                ApplyPendingPlacementCaptures(sceneComponent, clock);
+            }
+        }
+    }
+
+    private static void ApplyPendingPlacementCaptures(SceneComponent component, RenderInterpolationClock clock)
+    {
+        if (component is SkinnedMeshComponent skinnedMesh)
+        {
+            skinnedMesh.ApplyPendingPlacementCapture(clock);
+        }
+
+        var children = component.Children;
+        for (int index = 0; index < children.Count; index++)
+        {
+            ApplyPendingPlacementCaptures(children[index], clock);
+        }
     }
 
     private void OnLocalTransformChanged(object sender, EventArgs e)

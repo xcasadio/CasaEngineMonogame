@@ -336,7 +336,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0320](0320-a-camera-track-may-follow-an-entity-or-a-bone.md) | A camera track may follow an entity or a bone | Accepted, amended by ADR-0325 | 2026-12-14 |
 | [ADR-0321](0321-camera-tracks-can-use-hermite-keys.md) | Camera tracks can use Hermite keys | Accepted | 2026-12-13 |
 | [ADR-0322](0322-the-display-rate-changes-at-run-time.md) | The display rate changes at run time | Accepted | 2026-12-14 |
-| [ADR-0323](0323-logic-steps-are-drawn-interpolated.md) | Logic steps are drawn interpolated | Accepted, amended by ADR-0351 | 2026-12-13 |
+| [ADR-0323](0323-logic-steps-are-drawn-interpolated.md) | Logic steps are drawn interpolated | Accepted, amended by ADR-0351 and ADR-0352 | 2026-12-13 |
 | [ADR-0324](0324-visual-effect-assets.md) | Visual effect assets | Proposed, amended by ADR-0338 | 2026-12-15 |
 | [ADR-0325](0325-a-game-driven-director-poses-camera-tracks-at-its-steps.md) | A game-driven director poses camera tracks at its steps | Proposed | 2026-12-14 |
 | [ADR-0326](0326-a-camera-action-chooses-the-track-it-plays.md) | A camera action chooses the track it plays | Proposed | 2026-12-14 |
@@ -360,7 +360,8 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0348](0348-particle-billboard-render-pivots.md) | Particle billboard render pivots | Proposed | 2026-12-19 |
 | [ADR-0349](0349-visual-effect-anchor-step-start-poses.md) | Visual effect anchor step-start poses | Proposed | 2026-12-20 |
 | [ADR-0350](0350-visual-effect-preview-drives-a-stand-in-clip.md) | Visual effect preview drives a stand-in clip | Proposed | 2026-12-20 |
-| [ADR-0351](0351-visual-effects-drawn-at-the-render-time-of-their-clock.md) | Visual effects drawn at the render time of their clock | Proposed | 2026-12-20 |
+| [ADR-0351](0351-visual-effects-drawn-at-the-render-time-of-their-clock.md) | Visual effects drawn at the render time of their clock | Proposed, amended by ADR-0352 | 2026-12-20 |
+| [ADR-0352](0352-a-placement-compensated-by-its-skeleton-is-cut-with-it.md) | A placement compensated by its skeleton is cut with it | Proposed | 2026-12-21 |
 
 Renumbering of 2026-11-20: the two local camera records were numbered ADR-0144 and ADR-0145 until origin/main, which had published other decisions under those numbers, was merged. A camera record still written on an unmerged branch follows the same shift of three (0146 becomes 0149, 0147 becomes 0150).
 

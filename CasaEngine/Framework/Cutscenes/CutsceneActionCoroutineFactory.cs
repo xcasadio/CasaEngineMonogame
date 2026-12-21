@@ -1149,10 +1149,12 @@ internal static class CutsceneActionCoroutineFactory
     /// </summary>
     private static void ResetIfPlacement(CutsceneDirector owner, SceneComponent root, float seconds)
     {
-        // A gesture of no duration places the entity: drawn interpolated, the jump is not drawn as a movement. Only the
-        // transform: a clip posed on the same step keeps its own render pose.
+        // A gesture of no duration places the entity: drawn interpolated, the jump is not drawn as a movement. The skeletons
+        // of the entity note the placement before the root is reset: at the capture of the step, one whose new pose
+        // compensates the jump is cut with the root, the others keep their own render pose (ADR-0352).
         if (seconds <= 0f && owner.RenderInterpolationClock != null && ReferenceEquals(root.RenderInterpolationClock, owner.RenderInterpolationClock))
         {
+            root.NotePlacement();
             root.ResetTransformInterpolation();
         }
     }
