@@ -1,4 +1,5 @@
 using System.Reflection;
+using CasaEngine.Core.Math;
 using CasaEngine.Framework.Animations;
 using CasaEngine.Framework.Cutscenes;
 using CasaEngine.Framework.Rendering.Models;
@@ -334,6 +335,182 @@ public sealed class ManualClockPlacementCutTests
             AssertNear(before[4].Joint, sample.Joint);
             AssertNear(before[4].Tip, sample.Tip);
         }
+    }
+
+    // ADR-0352 with ADR-0351: the visibility and the material values of a body cut with its root are drawn with it.
+    [Theory]
+    [InlineData(ClockMode.Deferred, true)]
+    [InlineData(ClockMode.Deferred, false)]
+    [InlineData(ClockMode.Synchronous, true)]
+    [InlineData(ClockMode.Synchronous, false)]
+    public void VisibilityAndValuesChangedAtACompensatedPlacement_AreDrawnWithTheBodyFromTheStart(ClockMode mode, bool beforeTheGesture)
+    {
+        Run run = Play(mode, "MoveBy", change: beforeTheGesture ? ChangeAt.BeforeTheGesture : ChangeAt.AfterTheGesture, afterClip: "Back");
+        int placed = run.PlacementStep;
+
+        // Read in the order of Draw: the visibility before the values and the pose.
+        for (int quarter = 0; quarter <= 4; quarter++)
+        {
+            Sample sample = run.Interval(placed)[quarter];
+            Assert.True(sample.HasVisibility);
+            Assert.False(sample.Visible);
+            Assert.True(sample.HasValues);
+            Assert.Equal(0.5f, sample.Opacity);
+            Assert.Equal(0.25f, sample.TintAmount);
+            AssertNear(0f, sample.Joint.X);
+        }
+    }
+
+    [Theory]
+    [InlineData(ClockMode.Deferred, false)]
+    [InlineData(ClockMode.Deferred, true)]
+    [InlineData(ClockMode.Synchronous, false)]
+    [InlineData(ClockMode.Synchronous, true)]
+    public void TheVisibilityCut_DoesNotDependOnTheOrderOfTheTargetsOfTheClock(ClockMode mode, bool poseFirst)
+    {
+        (Entity actor, SkinnedMeshComponent mesh, RenderInterpolationClock clock) = CreateClockActor(mode, poseFirst);
+
+        mesh.Position = new Vector3(3f, 0f, 0f);
+        mesh.NotePlacement();
+        mesh.ResetTransformInterpolation();
+        actor.IsVisible = false;
+        mesh.PlayAnimation("Back", true);
+        clock.Commit();
+
+        for (int quarter = 0; quarter <= 4; quarter++)
+        {
+            Sample sample = Draw(clock, actor, mesh);
+            Assert.False(sample.Visible, $"Drawn visible at alpha {clock.Alpha}.");
+            AssertNear(0f, sample.Joint.X);
+            clock.Advance(StepSeconds / 4d);
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ACutOfAStepNeverDrawn_DoesNotCutTheVisibilityOfTheNextStep(bool poseFirst)
+    {
+        // Deferred, two commits without a drawing between them: the placement of the first is judged when the second is
+        // committed, and its cut is ignored by the visibility of the second.
+        (Entity actor, SkinnedMeshComponent mesh, RenderInterpolationClock clock) = CreateClockActor(ClockMode.Deferred, poseFirst);
+
+        mesh.Position = new Vector3(3f, 0f, 0f);
+        mesh.NotePlacement();
+        mesh.ResetTransformInterpolation();
+        actor.IsVisible = false;
+        mesh.PlayAnimation("Back", true);
+        clock.Commit();
+        clock.Advance(StepSeconds);
+        actor.IsVisible = true;
+        clock.Commit();
+
+        for (int quarter = 0; quarter <= 4; quarter++)
+        {
+            Sample sample = Draw(clock, actor, mesh);
+            Assert.Equal(quarter == 4, sample.Visible);
+            clock.Advance(StepSeconds / 4d);
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(DrawnModes))]
+    public void TwoMeshesOfAnEntity_AreCutEachByItsPose_AndTheVisibilityWithTheOneCut(ClockMode mode)
+    {
+        var root = new TestSceneComponent();
+        var cut = new SkinnedMeshComponent { SkinnedMesh = CreateSkinnedMesh() };
+        var kept = new SkinnedMeshComponent { SkinnedMesh = CreateSkinnedMesh() };
+        root.AddChildComponent(cut);
+        root.AddChildComponent(kept);
+        var actor = new Entity { Name = "Actor", RootComponent = root };
+        new World().Entities.Add(actor);
+        cut.PlayAnimation("Idle", true);
+        kept.PlayAnimation("Idle", true);
+        RenderInterpolationClock clock = CreateClock(mode);
+        root.AttachRenderInterpolation(clock);
+        cut.Update(0f);
+        kept.Update(0f);
+        clock.Commit();
+        Draw(clock, actor, cut);
+        Draw(clock, actor, kept);
+        clock.Advance(StepSeconds);
+
+        root.Position = new Vector3(3f, 0f, 0f);
+        root.NotePlacement();
+        root.ResetTransformInterpolation();
+        actor.IsVisible = false;
+        cut.Opacity = 0.5f;
+        kept.Opacity = 0.5f;
+        cut.PlayAnimation("Back", true);
+        kept.PlayAnimation("Walk", false);
+        clock.Commit();
+
+        for (int quarter = 0; quarter <= 4; quarter++)
+        {
+            Sample kept1 = Draw(clock, actor, kept);
+            Sample cut1 = Draw(clock, actor, cut);
+            Assert.False(kept1.Visible);
+            Assert.Equal(quarter == 4 ? 0.5f : 1f, kept1.Opacity);
+            Assert.Equal(0.5f, cut1.Opacity);
+            clock.Advance(StepSeconds / 4d);
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(DrawnModes))]
+    public void CutsOfTheVisibility_AllocateNothing(ClockMode mode)
+    {
+        (Entity actor, SkinnedMeshComponent mesh, RenderInterpolationClock clock) = CreateClockActor(mode, poseFirst: false);
+
+        PlaceManySteps();
+        long before = AllocationWindow.Start();
+        PlaceManySteps();
+        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
+
+        void PlaceManySteps()
+        {
+            for (int step = 0; step < 100; step++)
+            {
+                mesh.Position = new Vector3((step % 2) * 3f, 0f, 0f);
+                mesh.NotePlacement();
+                mesh.ResetTransformInterpolation();
+                actor.IsVisible = step % 3 != 0;
+                clock.Advance(StepSeconds);
+                clock.Commit();
+                clock.OpenRenderScope();
+                mesh.TryGetDrawnVisibility(out _);
+                mesh.TryGetDrawnJoint(0, out _);
+                clock.CloseRenderScope();
+            }
+        }
+    }
+
+    private static RenderInterpolationClock CreateClock(ClockMode mode) => mode == ClockMode.Synchronous
+        ? new RenderInterpolationClock(StepSeconds, captureSkinnedPosesSynchronously: true)
+        : new RenderInterpolationClock(StepSeconds);
+
+    // An actor in Idle on a clock, committed and drawn at the end of its interval. With poseFirst, the visibility of the root
+    // is captured after the pose in each commit, as after a detachment and a new attachment of the root.
+    private static (Entity Actor, SkinnedMeshComponent Mesh, RenderInterpolationClock Clock) CreateClockActor(ClockMode mode, bool poseFirst)
+    {
+        Entity actor = AddActor(new World(), "Actor");
+        var mesh = (SkinnedMeshComponent)actor.RootComponent;
+        mesh.PlayAnimation("Idle", true);
+        RenderInterpolationClock clock = CreateClock(mode);
+        mesh.AttachRenderInterpolation(clock);
+        mesh.Update(0f);
+        if (poseFirst)
+        {
+            var state = (IRenderInterpolated)typeof(SceneComponent).GetField("_visibilityRenderState", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(mesh);
+            clock.Detach(state);
+            clock.Attach(state);
+        }
+
+        clock.Commit();
+        Draw(clock, actor, mesh);
+        clock.Advance(StepSeconds);
+        Draw(clock, actor, mesh);
+        return (actor, mesh, clock);
     }
 
     internal enum ChangeAt

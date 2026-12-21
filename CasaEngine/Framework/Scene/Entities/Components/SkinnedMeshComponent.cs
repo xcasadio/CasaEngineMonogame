@@ -877,6 +877,15 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
         }
     }
 
+    /// <summary>Applies the capture of a step still waiting for the first drawing when it judges a placement (ADR-0352).</summary>
+    internal void ApplyPendingPlacementCapture(Interpolation.RenderInterpolationClock clock)
+    {
+        if (HasRenderPose(clock) && _renderPose.HasPendingPlacement)
+        {
+            _renderPose.ApplyPendingCapture();
+        }
+    }
+
     /// <summary>Draws the skeleton at the pose of the current frame until the next step (ADR-0323); called on a reset of the root.</summary>
     internal void ResetRenderPose()
     {

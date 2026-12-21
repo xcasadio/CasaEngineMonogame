@@ -390,14 +390,20 @@ internal sealed class SkinnedMeshRenderPose : ISkinnedMeshPoseProvider, IRenderI
     internal static bool IsCompensated(float rootJump, float cutJump)
         => rootJump > PlacementMinimumJump && cutJump <= PlacementCutRatio * rootJump;
 
-    // The drawn visibility of the root is cut with the body (ADR-0352); wired with the visibility state of the root.
+    // The drawn visibility of the root is cut with the body (ADR-0352), by the number of the commit of the step: the
+    // pose reaches the root through its component, and the clock through its scope.
     private void RequestVisibilityCut(int commit)
     {
+        if (Scope is RenderInterpolationClock clock)
+        {
+            _materialSource?.Owner?.RootComponent?.CutDrawnVisibility(clock, commit);
+        }
     }
 
-    // A placement waits for the first drawing to be judged; wired with the drawn visibility of the root.
+    // A placement waits for the first drawing to be judged: a reading of the drawn visibility of the root applies it first.
     private void OnPlacementPending()
     {
+        _materialSource?.Owner?.RootComponent?.MarkPlacementCapturePending();
     }
 
     private void PoseModel(BoneTransform[] pose)

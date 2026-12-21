@@ -21,6 +21,7 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
     private Matrix _lastWorldInvertTransposeMatrix;
     private LocalTransform _localTransform = null!;
     private EntityVisibilityRenderState _visibilityRenderState;
+    private bool _placementCapturePending;
 
     public LocalTransform LocalTransform
     {
@@ -698,8 +699,66 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
             return false;
         }
 
+        // A placement judged at the first drawing may cut the visibility with the body (ADR-0352): judged first.
+        if (_placementCapturePending)
+        {
+            _placementCapturePending = false;
+            ApplyPendingPlacementCaptures(clock);
+        }
+
         visible = _visibilityRenderState.IsVisibleAt(clock.Alpha);
         return true;
+    }
+
+    /// <summary>
+    /// The body of the entity was cut with this root at the step committed as <paramref name="commit"/> on
+    /// <paramref name="clock"/> (ADR-0352): its drawn visibility is cut with it. Ignored when this root is not on that clock.
+    /// </summary>
+    internal void CutDrawnVisibility(RenderInterpolationClock clock, int commit)
+    {
+        if (ReferenceEquals(RenderInterpolationClock, clock))
+        {
+            _visibilityRenderState?.CutAt(commit);
+        }
+    }
+
+    /// <summary>A skinned pose of the entity waits for the first drawing to judge a placement (ADR-0352).</summary>
+    internal void MarkPlacementCapturePending()
+    {
+        _placementCapturePending = true;
+    }
+
+    private void ApplyPendingPlacementCaptures(RenderInterpolationClock clock)
+    {
+        var owner = Owner;
+        if (owner == null || !ReferenceEquals(owner.RootComponent, this))
+        {
+            return;
+        }
+
+        ApplyPendingPlacementCaptures(this, clock);
+        var components = owner.ComponentList;
+        for (int index = 0; index < components.Count; index++)
+        {
+            if (components[index] is SceneComponent sceneComponent)
+            {
+                ApplyPendingPlacementCaptures(sceneComponent, clock);
+            }
+        }
+    }
+
+    private static void ApplyPendingPlacementCaptures(SceneComponent component, RenderInterpolationClock clock)
+    {
+        if (component is SkinnedMeshComponent skinnedMesh)
+        {
+            skinnedMesh.ApplyPendingPlacementCapture(clock);
+        }
+
+        var children = component.Children;
+        for (int index = 0; index < children.Count; index++)
+        {
+            ApplyPendingPlacementCaptures(children[index], clock);
+        }
     }
 
     private void OnLocalTransformChanged(object sender, EventArgs e)
