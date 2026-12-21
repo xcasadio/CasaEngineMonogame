@@ -250,7 +250,7 @@ Branche `chantier/model-attach-points` créée depuis `main` local `0a7d6145e` (
 - Commit : `docs(editor): document attach point nodes and the joint picker`
 - Fait : nouvelle page `docs/editor/world-viewport-joints-and-attach-points.md` (points d'attache, bouton « Joints », liste « Bone », repli texte), indexée dans `docs/editor/README.md` ; renvois et en-têtes `Verified against` mis à jour dans `cutscene-editor.md`, `visual-effects.md`, `editor-preferences.md` (clé `viewport.show_joints`). `demos-check-notes.md` ne liste pas ce sample : inchangé.
 
-### ⏳ T4.3 — Recette de l'auteur avec captures
+### 🧪 T4.3 — Recette de l'auteur avec captures
 
 - Objectif : validation visuelle par l'auteur.
 - Sources : éditeur lancé avec `--remote`, captures par la commande de capture de la vue (`docs/editor/editor-remote-control.md`).
@@ -259,6 +259,7 @@ Branche `chantier/model-attach-points` créée depuis `main` local `0a7d6145e` (
   2. Captures rangées dans le rapport de fin, pas dans le dépôt (O8).
 - Validation : 🧪 jusqu'à l'accord de l'auteur.
 - Commit : `docs(tasks): record joint picker recipe`
+- Fait (en attente de l'auteur) : captures 4, 5, la vue du monde avec « Joints » et deux images de l'aperçu de cutscene en lecture (0,6 s et 1,0 s, `tip_socket` et l'étincelle suivent le bras) dans `D:/development/r7-runs/joint-picker-20261221/`, avec un `README.md` qui dit ce que montre chaque capture ; prises par les options de capture de la ligne de commande (`--cutscene-select-action`, `--cutscene-preview-seek`, `--screenshot-out`), qui suffisaient sans `--remote`. La liste de la capture 4 est fermée : l'automatisation n'ouvre pas une liste déroulante. Les captures 1 à 3 (aperçu `.vfx`) ne sont pas automatisables, l'entité d'aperçu se choisit dans l'inspecteur et n'est pas enregistrée : étapes pour l'auteur dans ce `README.md`.
 
 ---
 
