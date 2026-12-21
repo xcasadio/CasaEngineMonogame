@@ -28,6 +28,10 @@ public sealed class AttachPointSampleDataTests
         var joints = new List<PreviewJoint>();
         PreviewJointLookup.Collect(new Entity { Name = "AttachPointRig", RootComponent = mesh }, null, joints);
 
+        // One top-level node in the file: the reader adds no root of its own (no "__GltfRoot__"), so the lists offer only
+        // the nodes of the file.
+        Assert.Equal(new[] { "arm", "body", "root", "tip_socket" }, joints.Select(joint => joint.Name).Order(StringComparer.Ordinal));
+        Assert.Equal("root", Assert.Single(mesh.CurrentModelPose.Skeleton.Joints, joint => joint.ParentIndex < 0).Name);
         Assert.Contains(new PreviewJoint("root", joints.Single(joint => joint.Name == "root").Index, true), joints);
         Assert.Contains(joints, joint => joint is { Name: "arm", IsSkinBone: true });
         PreviewJoint socket = joints.Single(joint => joint.Name == "tip_socket");

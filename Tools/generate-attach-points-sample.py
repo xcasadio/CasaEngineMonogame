@@ -110,9 +110,10 @@ def rig_gltf():
     return dict(
         asset=dict(version="2.0", generator="CasaEngine attach point sample"),
         scene=0,
-        scenes=[dict(nodes=[0, 3])],
+        # One top-level node: the reader then adds no root of its own, and the lists show only the nodes of this file.
+        scenes=[dict(nodes=[0])],
         nodes=[
-            dict(name="root", children=[1]),
+            dict(name="root", children=[1, 3]),
             dict(name="arm", translation=[0.0, 1.0, 0.0], children=[2]),
             # The attach point: an empty node under the arm, with a visible offset and turn (ADR-0354 D1).
             dict(name="tip_socket", translation=[0.25, 0.8, 0.0], rotation=quaternion_z(-45)),

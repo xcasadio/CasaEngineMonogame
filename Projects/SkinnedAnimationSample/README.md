@@ -128,7 +128,7 @@ Open `Particles/BillboardPivotBottom.particle` and select **Contact quad → Ren
 
 ### Attach points and the joint picker (ADR-0354)
 
-1. Open `DemoWorld.world` and turn on **Joints** in the toolbar of the World Viewport: the bones of each skinned model are blue segments from their parent, the points, such as `tip_socket` and the root the glTF reader adds, are three short yellow axes. The setting is saved, and the cutscene and effect previews, which have no toolbar, follow it.
+1. Open `DemoWorld.world` and turn on **Joints** in the toolbar of the World Viewport: the bones of each skinned model are blue segments from their parent, the points, such as `tip_socket` and the mesh node `body`, are three short yellow axes. The rig's glTF has a single top-level node, so the reader adds no root of its own. The setting is saved, and the cutscene and effect previews, which have no toolbar, follow it.
 2. Open `Cutscenes/AttachPoints.cutscene`; the preview takes `DemoWorld.world`.
 3. Select the `PlaySound` action. Its **Bone** row is a list: `(none)`, the joints of the rig, `tip_socket (point)` selected. The socket is drawn as a larger magenta cross, even with **Joints** off. Choosing another joint writes its name alone; `(none)` removes the key. A name the rig lacks stays, marked `(missing)`.
 4. Play: the arm swings, the box and the sparks follow the socket, and the beep starts at the socket and follows it.
