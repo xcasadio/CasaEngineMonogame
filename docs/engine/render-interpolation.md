@@ -1,7 +1,7 @@
 # Render interpolation (ADR-0323)
 
 > **Status:** Partial
-> **Verified against:** `f84f76c1d`
+> **Verified against:** `d5b47d1c3`
 > **Summary:** `RenderInterpolationClock` draws entities between their two last steps. The render scope exposes drawn joints, supports draw-only skinned child placement and can sample a camera track at the presented time.
 > **Code:** `CasaEngine/Framework/Scene/Interpolation/RenderInterpolationClock.cs`, `CasaEngine/Core/Math/LocalTransform.cs` (`LocalTransformRenderState`), `CasaEngine/Core/Math/IRenderScope.cs`, `CasaEngine/Core/Math/TransformWriteGuard.cs`, `SceneComponent.AttachRenderInterpolation`, `WorldRuntimeSystems` (clocks of a world), `CasaEngineGame.Draw` (scope)
 
@@ -85,6 +85,19 @@ placement: the root and the entity's poses are seeded again on the logic side, w
 before the commit it is for, or before a synchronous reset to use it for that placement only. It is ignored if the
 animation state is replaced before capture, during a cross-fade, with a graph or an enabled layer. The sample does not
 apply post-processing (constraints, foot lock); under applied root motion the joint stays at its bind transform.
+
+### Placement compensated by the skeleton (ADR-0352)
+
+A cutscene gesture of no duration on a director with a clock cuts the root of the entity alone. Before that, every skinned
+mesh of the entity whose render pose is on the clock notes the placement; at the capture of the step (the commit with
+synchronous capture, the first drawing or the next commit with deferred capture) it compares, by the mean distance of its
+joints in the space of the root's parent, what was drawn at the commit with the body under the placed root: with the
+previous pose (`e_root`) and with the pose of the step (`e_cut`). When `e_root > 1e-4` and `e_cut <= 0.5 * e_root`, the
+skeleton, the seven material values and the drawn visibility of the entity are cut with the root: the body is drawn at the
+pose of the step over the whole interval (the key when the render time applies, else the logic pose of the step). Otherwise
+nothing changes. Without a clock nothing is noted. The public resets (`ResetInterpolation()`, `Teleport`) do not change; a
+reset then a gesture in the same step never draws the new root with the former skeleton. A clip that compensates one step
+later is not seen, and child entities are not cut with their parent.
 
 ### Read a drawn joint (ADR-0342)
 

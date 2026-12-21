@@ -159,6 +159,26 @@ public class LocalTransform
         return render;
     }
 
+    /// <summary>
+    /// The states of the last committed step of the render scope, before (<paramref name="previous"/>) and after
+    /// (<paramref name="current"/>) it; false when this transform is not attached to a render scope.
+    /// </summary>
+    internal bool TryGetRenderStates(out RenderTransformSample previous, out RenderTransformSample current)
+    {
+        if (_render == null)
+        {
+            previous = default;
+            current = default;
+            return false;
+        }
+
+        _render.GetStates(out previous, out current);
+        return true;
+    }
+
+    /// <summary>The logic state, read outside any render scope.</summary>
+    internal RenderTransformSample LogicSample => new(_position, _orientation, _scale);
+
     /// <summary>Sets the state before and after the last step to the current state: the next drawing does not interpolate.</summary>
     public void ResetRenderInterpolation()
     {
@@ -224,6 +244,12 @@ internal sealed class LocalTransformRenderState : IRenderInterpolated
         _drawnVersion = -1;
     }
 
+    public void GetStates(out RenderTransformSample previous, out RenderTransformSample current)
+    {
+        previous = new RenderTransformSample(_previousPosition, _previousOrientation, _previousScale);
+        current = new RenderTransformSample(_currentPosition, _currentOrientation, _currentScale);
+    }
+
     /// <summary>The drawn state, computed once per render scope and alpha.</summary>
     public ref readonly DrawnTransform Drawn()
     {
@@ -259,3 +285,21 @@ internal sealed class LocalTransformRenderState : IRenderInterpolated
 
 /// <summary>A drawn local transform and its matrices.</summary>
 internal readonly record struct DrawnTransform(Vector3 Position, Quaternion Orientation, Vector3 Scale, Matrix MatrixWithScale, Matrix MatrixNoScale);
+
+/// <summary>A local transform at one step of a render clock: position, orientation and scale.</summary>
+internal readonly record struct RenderTransformSample(Vector3 Position, Quaternion Orientation, Vector3 Scale)
+{
+    /// <summary>The local matrix with scale, composed as the drawn transform is.</summary>
+    public Matrix ToMatrix() => Matrix.CreateScale(Scale) * Matrix.CreateFromQuaternion(Orientation) * Matrix.CreateTranslation(Position);
+
+    /// <summary>The state between <paramref name="from"/> and <paramref name="to"/> at <paramref name="amount"/>, blended as a step drawn on from there.</summary>
+    public static RenderTransformSample Blend(in RenderTransformSample from, in RenderTransformSample to, float amount)
+    {
+        return amount >= 1f
+            ? to
+            : new RenderTransformSample(
+                Vector3.Lerp(from.Position, to.Position, amount),
+                Quaternion.Slerp(from.Orientation, to.Orientation, amount),
+                Vector3.Lerp(from.Scale, to.Scale, amount));
+    }
+}

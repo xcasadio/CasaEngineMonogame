@@ -1,8 +1,9 @@
 # ADR-0351: Visual effects drawn at the render time of their clock
 
-- **Status**: Proposed
+- **Status**: Proposed, amended by ADR-0352
 - **Date**: 2026-12-20
 - **Source**: this chantier: [plan](../tasks/vfx-render-clock-tasks.md), D1 to D12
+- Amended by [ADR-0352](0352-a-placement-compensated-by-its-skeleton-is-cut-with-it.md) (Proposed) on 2026-12-21: when a skinned body is cut with its root at a compensated placement, its material values and the drawn visibility of its entity are cut with it, drawn at the state of the step from the start of the interval, whatever the order of the targets of the clock.
 
 ## Context
 
