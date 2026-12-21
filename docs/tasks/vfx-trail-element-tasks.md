@@ -2,7 +2,7 @@
 
 Plan d'exécution d'un nouvel élément `trail` des effets visuels `.vfx` (ADR-0324) : un ruban dessiné entre deux points fixés dans le repère d'un os ou d'une entité, échantillonnés à chaque pas de l'horloge de l'effet. Demande du coordinateur du 2026-12-21 : faire évoluer le moteur d'abord, aucun élément existant ne sachant dessiner ce besoin (diagnostic ci-dessous). ADR réservée : **ADR-0353**, aucune autre.
 
-Ce plan est **à approuver** : aucune ligne de code n'est écrite avant l'accord. Révision 1 du 2026-12-21 après la vérification indépendante (verdict REVISE, corrections C1 à C7 appliquées) ; les points ouverts O1 à O10 portent la recommandation du vérificateur. L'approbation est donnée par le coordinateur, sur délégation de l'auteur, après la revue de clôture.
+Ce plan est **approuvé** le 2026-12-21 (voir « Décisions verrouillées »). Révision 1 du 2026-12-21 après la vérification indépendante (verdict REVISE, corrections C1 à C7 appliquées) ; les points ouverts O1 à O10 portent la recommandation du vérificateur. L'approbation est donnée par le coordinateur, sur délégation de l'auteur, après la revue de clôture.
 
 Ce fichier doit être mis à jour pendant le travail : l'icône au début de chaque tâche indique son statut courant.
 
@@ -46,17 +46,19 @@ Plusieurs `switch` sur le type d'élément traitent tout ce qui n'est ni `mesh` 
 
 ## Équivalent moderne
 
-État des connaissances au moment du plan : **de mémoire, non revérifié contre la documentation officielle dans cette session**. T0.1 cite les URL officielles avant l'ADR ; tout écart trouvé alors remonte en point ouvert.
+Faits vérifiés en T0.1 le 2026-12-21 sur les pages officielles citées ; ce qui n'y est pas trouvé est écrit comme inconnu.
 
-| Moteur | Outil | Ce qui est connu | Ce qui ne l'est pas |
+| Moteur | Outil | Ce qui est vérifié | Inconnu |
 |---|---|---|---|
-| Unity | `TrailRenderer` | Un point par déplacement minimal (`minVertexDistance`), durée de vie d'un point en secondes (`time`), largeur et dégradé de couleur le long du ruban, `textureMode` (Stretch, Tile, DistributePerSegment, RepeatPerSegment), orientation face caméra ou selon l'axe Z de l'objet, `emitting` (suspend l'ajout de points) et `Clear()` (vide le ruban, la réponse de Unity à un saut de l'objet, O10). Il ne tire pas une bande entre deux points d'un os : une traînée d'arme y est d'habitude un script qui écrit un maillage entre deux points, ou une bande de VFX Graph. | Si `LineTextureMode` a aussi `Static` dans les versions récentes ; la forme de l'API des « Particle Strips » de VFX Graph. |
-| Unity | `LineRenderer` | Une ligne par liste de points écrite par le code, mêmes modes de texture. | — |
-| Unreal | Niagara, rendu ruban | Ruban formé par les particules d'un même identifiant de ruban, largeur, mode d'orientation, modes d'UV le long du ruban. | Le détail des modes d'UV et de tessellation ; la voie Niagara recommandée pour une traînée d'arme alimentée par deux sockets. |
-| Unreal | `AnimNotifyState_Trail` (émetteur de traînée de Cascade) | Une traînée entre deux sockets d'un maillage à squelette, pendant la fenêtre d'un notify d'état : c'est le modèle le plus proche du besoin (deux points d'un os, fenêtre de début et de fin). | Son état sous Niagara dans les versions récentes. |
-| Godot 4 | `GPUParticles3D` (`trail_enabled`, `trail_lifetime`), `RibbonTrailMesh`, `TubeTrailMesh` | Traînée calculée sur l'historique d'une particule, durée en secondes. | L'absence d'un nœud `Trail3D` natif (connu seulement comme greffon). |
+| Unity | `TrailRenderer` | Un point ajouté quand l'objet a parcouru `minVertexDistance` ; `emitting` suspend et reprend l'ajout de points ; `Clear()` retire tous les points, « useful for restarting a trail from a new position » ; `textureMode` du type `LineTextureMode`. Sources : [TrailRenderer](https://docs.unity3d.com/ScriptReference/TrailRenderer.html), [minVertexDistance](https://docs.unity3d.com/ScriptReference/TrailRenderer-minVertexDistance.html), [Clear](https://docs.unity3d.com/ScriptReference/TrailRenderer.Clear.html), [manuel](https://docs.unity3d.com/Manual/class-TrailRenderer.html). | La page de classe récente dit que `Clear()` empêche aussi l'ajout de nouveaux points, la page de la méthode ne le dit pas : sans effet ici (pas de `Clear`, O10). |
+| Unity | `LineTextureMode` | `Stretch` (une fois sur toute la longueur), `Tile` (selon la longueur en unités du monde), `DistributePerSegment` (une fois sur la ligne, sommets supposés réguliers), `RepeatPerSegment` (une fois par segment), `Static` (les UV des points existants ne bougent pas quand des points s'ajoutent ou se retirent ; comportement de traînée). Source : [LineTextureMode](https://docs.unity3d.com/ScriptReference/LineTextureMode.html). | — |
+| Unity | VFX Graph, Particle Strips | Le contexte Initialize choisit `Particle Strip` comme type de données, avec un nombre fixe de particules par bande ; la sortie ParticleStrip a un mode de tuilage `Stretch`, `Repeat Per Segment` ou `Custom`. Sources : [Initialize](https://docs.unity3d.com/Packages/com.unity.visualeffectgraph@12.0/manual/Context-Initialize.html), [Output ParticleStrip](https://docs.unity3d.com/Packages/com.unity.visualeffectgraph@17.0/manual/Context-OutputShaderGraphStrip.html). | — |
+| Unreal | Notify d'état `Trail` | Notify d'état d'animation employé surtout avec les particules AnimTrail de Cascade ; un modèle de système de particules, un premier et un second nom de socket qui fixent les deux bouts de la traînée, une échelle de largeur. C'est le modèle le plus proche du besoin. Source : [Animation Notifies](https://dev.epicgames.com/documentation/unreal-engine/animation-notifies-in-unreal-engine). | Son pendant sous Niagara : la page ne cite que les notifies `Timed Niagara Effect` et `Advanced Timed Niagara Effect` ; aucune page officielle trouvée ne décrit une voie Niagara pour une traînée tirée entre deux sockets. |
+| Unreal | Niagara, Ribbon Renderer | Les particules d'un ruban sont reliées dans l'ordre de leur âge ; mode d'orientation, réglages d'UV, tessellation, liaison des attributs position, largeur, couleur. Sources : [Render Module Reference](https://dev.epicgames.com/documentation/unreal-engine/render-module-reference-for-niagara-effects-in-unreal-engine), [UNiagaraRibbonRendererProperties](https://dev.epicgames.com/documentation/unreal-engine/API/Plugins/Niagara/UNiagaraRibbonRendererProperties?lang=en-US). | Le détail des modes d'UV. |
+| Godot 4 | `GPUParticles3D` | `trail_enabled` active les traînées de particules par un système de skinning, prévu pour `RibbonTrailMesh` et `TubeTrailMesh` ; `trail_lifetime`, en secondes, défaut 0.3 ; le nombre de sections est réglé sur le maillage. Sources : [GPUParticles3D](https://docs.godotengine.org/en/stable/classes/class_gpuparticles3d.html), [3D Particle trails](https://docs.godotengine.org/en/stable/tutorials/3d/particles/trails.html). | — |
+| Godot (latest) | `Trail3D` | **Correction du plan** : la documentation `latest` décrit un nœud natif `Trail3D` (dérivé de `Line3D`), arrivé en Godot 4.8, pour les effets autonomes comme un coup d'épée ; limite par temps (`Lifetime`) ou par longueur (`Max Length`) ; tuilage `Unit` (UV étiré sur toute la traînée) ou `Length` (taille d'UV fixe dans le monde) ; détail réglé par `Min Section Length`. Source : [Using Trail3D](https://docs.godotengine.org/en/latest/tutorials/3d/using_trail_3d.html). | La page de référence de la classe et la largeur ou les deux points du ruban : la page lue ne dit pas si la bande est tirée entre deux points du nœud. |
 
-Les points de la colonne « Ce qui ne l'est pas », et les faits marqués d'après la vérification (`Static`, `emitting`, `Clear()`, `trail_enabled`, `trail_lifetime`), sont vérifiés et cités en T0.1.
+Aucun de ces faits ne s'écarte du format proposé : la durée de vie en secondes (O5) suit `TrailRenderer`, `trail_lifetime` et le mode `Time` de `Trail3D` ; `stretch` et `repeat_per_segment` (O4) sont `Stretch` et `RepeatPerSegment` de Unity, et les deux premiers modes de la sortie ParticleStrip ; la bande entre deux points d'un os suit le notify `Trail` d'Unreal. La correction sur `Trail3D` change le tableau, pas la conception.
 
 Conclusion de conception : un composant de rendu de traînée générique, alimenté par deux points d'un os, avec une durée de vie en secondes et un mode d'UV du type de Unity, dessiné dans la file des transparents avec les particules. Écarts assumés, à justifier dans l'ADR : un échantillon par pas de l'horloge de l'effet plutôt qu'un échantillon par distance minimale (le pas est la cadence de la logique, ADR-0351) ; une bande entre deux points plutôt qu'une ligne avec une largeur (la largeur est la distance base-pointe) ; pas de lissage ni de subdivision entre deux échantillons (O6) ; pas d'équivalent de `Clear()` pour l'instant (O10).
 
@@ -105,7 +107,19 @@ Un ruban relie chaque échantillon au précédent : un échantillon faux ne donn
 
 ## Décisions verrouillées
 
-Aucune pour l'instant : le plan n'est pas approuvé. À l'approbation, les réponses aux points O1 à O10 sont recopiées ici (D1 à Dn), et l'ADR-0353 les enregistre.
+**Approbation** : le coordinateur approuve ce plan le 2026-12-21 sur délégation explicite de l'auteur (« Approuvé les plan de manière autonome »), après la revue de clôture (verdict APPROVE), et lance l'exécution. Les choix D1 à D10 reprennent les recommandations du vérificateur pour O1 à O10 (source : délégation de l'auteur, recommandations du vérificateur).
+
+- **D1 (O1)** : le ruban est dessiné par le renderer de particules, en paquets à quadrilatère explicite (C4 à C6) : valeurs de tri fixes, couleur par coin, un indice `internal` vers un tampon à part.
+- **D2 (O2)** : l'ancre d'un `trail` n'admet que `target`, `child_path`, `bone` et `bone_pose_sample`.
+- **D3 (O3)** : `base` et `tip` sont en mètres dans les axes rigides de l'os, comme `offset_in_bone_space`.
+- **D4 (O4)** : u le long du ruban (u0 au plus récent), v de la base à la pointe ; `stretch` par défaut et `repeat_per_segment` ; rectangle inversable ; pas de `uv_swap` sauf si la recette le demande.
+- **D5 (O5)** : la durée de vie se compte en secondes, à `StepSnapSeconds` près.
+- **D6 (O6)** : dessin par pas, sans lissage ni tête interpolée.
+- **D7 (O7)** : `max_samples` de 2 à 256, défaut 16 ; anneau interne de `max_samples + 1` ; capacité réservée au renderer de `max_samples` paquets et quadrilatères.
+- **D8 (O8)** : mélanges `alpha` et `additive` seulement.
+- **D9 (O9)** : largeur et couleur le long du ruban hors périmètre.
+- **D10 (O10)** : le saut de l'ancre est une limite écrite (ADR-0353, `visual-effects.md`) et fixée par deux tests `_IsAKnownLimit` ; aucun couplage au placement compensé.
+- **R1 (revue de clôture)** : le paquet d'une traînée ne passe pas par `ParticleRenderPacketExtractor`, seul à calculer `DistanceToCameraSquared` (`ParticleRenderPacketExtractor.cs:97`) ; `EffectTrailComponent` calcule lui-même la distance au carré entre le centre du quadrilatère et la caméra (T2.2).
 
 ## Règles d'exécution pour l'agent
 
@@ -143,7 +157,7 @@ Aucune pour l'instant : le plan n'est pas approuvé. À l'approbation, les répo
 
 ## Phase 0 — Décision
 
-### ⏳ T0.1 — Équivalent moderne cité et ADR-0353
+### ✅ T0.1 — Équivalent moderne cité et ADR-0353
 
 - Objectif : remplacer les lignes « de mémoire » du tableau « Équivalent moderne » par des faits cités (URL officielles de Unity, Unreal et Godot), recopier les réponses de l'auteur aux points ouverts dans « Décisions verrouillées », et écrire l'ADR-0353 `Proposed`.
 - Fichiers : ce plan ; `docs/decisions/0353-visual-effect-trail-element.md` ; `docs/decisions/README.md`.
@@ -157,6 +171,7 @@ Aucune pour l'instant : le plan n'est pas approuvé. À l'approbation, les répo
   3. Ajouter la ligne de l'ADR à l'index.
 - Validation : `bash Tools/check-docs.sh --strict` ; relecture D-23 du diff.
 - Commit : `docs(decisions): record the visual effect trail element`
+- Note de validation (2026-12-21) : pages officielles lues et citées dans « Équivalent moderne » ; une correction (le nœud `Trail3D` de Godot 4.8, documentation `latest`) change le tableau sans s'écarter du format ; l'ADR-0353 `Proposed` et sa ligne d'index sont écrites ; `check-docs --strict` sans erreur ; D-23 : 0 ligne.
 
 ---
 
@@ -286,7 +301,7 @@ Aucune pour l'instant : le plan n'est pas approuvé. À l'approbation, les répo
 
 ## Points ouverts
 
-À trancher avant l'approbation. Recommandations reprises de la vérification indépendante (révision 1) ; le coordinateur tranche sur délégation de l'auteur après la revue de clôture.
+Tranchés le 2026-12-21 par le coordinateur sur délégation de l'auteur, selon la recommandation de chaque ligne (D1 à D10).
 
 | Réf | Sujet | Options | Recommandation | Tâche concernée |
 |---|---|---|---|---|
@@ -309,4 +324,5 @@ Aucune pour l'instant : le plan n'est pas approuvé. À l'approbation, les répo
 - Échantillonnage par distance minimale (`minVertexDistance` de Unity).
 - Mélange `subtractive` et `multiply` pour un `trail` (O8).
 - Remise à zéro du ruban au saut de l'ancre : méthode `ClearTrail`, vidage à la remise de la racine, distance maximale entre deux échantillons (O10).
+- Comparaison non transitive du tri mixte `Distance` / `None` (R2 de la revue de clôture) : `ParticleRenderPacketSorter.Compare` (`:81-106`) compare deux paquets par distance dès que l'un des deux est en `Distance` ; un ruban parmi des particules en `None` les réordonne face à lui. Défaut antérieur, commun à tout `.particle` en `Distance` ; suite possible : un tri par groupe de mode.
 - Toute conversion d'asset par un projet hôte : ce plan livre le moyen générique du moteur.
