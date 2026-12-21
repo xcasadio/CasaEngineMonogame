@@ -538,12 +538,13 @@ Ordre d'exécution : T2.1 → T2.8. A2 est porté par T2.3 et T2.4, A3 par T2.5 
 
 ## Phase 4 — Arguments du lanceur
 
-### ⏳ T4.1 — ADR des arguments de lancement
+### ✅ T4.1 — ADR des arguments de lancement
 
 - Objectif : enregistrer D16 → D20.
 - Fichiers : `docs/decisions/0330-launch-arguments-reach-the-gameplay-code.md` (numéro à revérifier), `docs/decisions/README.md`.
 - Validation : `check-docs --strict`.
 - Commit : `docs(decisions): record how launch arguments reach the gameplay code`
+- **Fait le 2026-12-22.** [ADR-0330](../decisions/0330-launch-arguments-reach-the-gameplay-code.md) (`Proposed`), 0330 revérifié libre sur toutes les branches locales et distantes. Précisions consignées : sans argument, le lanceur écrit une erreur claire dans le journal et sur la sortie d'erreur et sort avec le code 1 ; `LaunchArguments` refuse `null`, garde une copie de la liste reçue et est copié par `Clone` ; `Load(string)` garde sa signature et passe des arguments vides avec le chemin de projet d'`EngineEnvironment` ; dans l'éditeur, les arguments sont vides à l'ouverture, en Play et au rechargement des scripts. `check-docs --strict` : 0 violation.
 
 ### ⏳ T4.2 — Transmission
 
