@@ -14,7 +14,9 @@ namespace CasaEngine.Engine.Physics;
 /// of its plane, its normal, its surface tag and its index as <see cref="GroundSample.TriangleId"/>. The ground is
 /// reported whatever its state; <see cref="GroundSample.IsWalkable"/> is false when the triangle is
 /// steeper than <see cref="MaxWalkableSlope"/>, when it or its group is inactive, and, for the mask
-/// overload, when the triangle is blocked by the mask. Not thread-safe.
+/// overload, when the triangle is blocked by the mask. A triangle whose group has its collision disabled
+/// (<see cref="SetGroupCollisionEnabled"/>, ADR-0327) is not reported at all: every ground query skips it, as if absent, and
+/// it may not be entered. Not thread-safe.
 /// <para>The field also serves the walk of a character that follows its heading, see <see cref="Locator"/> and
 /// <see cref="GetHeadingDirection"/>.</para>
 /// </remarks>
@@ -27,6 +29,7 @@ public sealed partial class TriangleMeshCollisionField : ICollisionField
     private float _minWalkableCosine;
     private readonly bool[] _triangleInactive;
     private readonly bool[] _groupInactive;
+    private readonly bool[] _groupCollisionDisabled;
     private readonly byte[] _masks;
 
     public TriangleMeshCollisionField(CollisionTriangleMesh mesh, float maxWalkableSlope = DefaultMaxWalkableSlope)
@@ -36,6 +39,7 @@ public sealed partial class TriangleMeshCollisionField : ICollisionField
         MaxWalkableSlope = maxWalkableSlope;
         _triangleInactive = new bool[mesh.TriangleCount];
         _groupInactive = new bool[mesh.GroupCount];
+        _groupCollisionDisabled = new bool[mesh.GroupCount];
         _masks = new byte[mesh.TriangleCount];
         Locator = new TriangleMeshLocator(this);
 
@@ -149,7 +153,7 @@ public sealed partial class TriangleMeshCollisionField : ICollisionField
         sample = default;
         var a = CollisionTriangleMesh.Component(worldPosition, Mesh.AxisA);
         var b = CollisionTriangleMesh.Component(worldPosition, Mesh.AxisB);
-        var triangle = Mesh.FindNearestGround(a, b, Mesh.HeightOf(worldPosition), maxAbove, maxBelow);
+        var triangle = Mesh.FindNearestGround(a, b, Mesh.HeightOf(worldPosition), maxAbove, maxBelow, _groupCollisionDisabled);
 
         if (triangle < 0)
         {
@@ -201,9 +205,42 @@ public sealed partial class TriangleMeshCollisionField : ICollisionField
     public bool IsTriangleEnabled(int triangle)
         => !_triangleInactive[triangle] && !_groupInactive[Mesh.GetTriangle(triangle).Group];
 
-    /// <summary>Whether an actor whose blocking mask is <paramref name="actorMask"/> may stand on a triangle.</summary>
+    /// <summary>Whether the collision of a group is enabled in this field; every group starts enabled (ADR-0327).</summary>
+    public bool IsGroupCollisionEnabled(int group)
+    {
+        CheckGroup(group);
+        return !_groupCollisionDisabled[group];
+    }
+
+    /// <summary>
+    /// Enables or disables the collision of every triangle of a group (ADR-0327). Unlike <see cref="SetGroupActive"/>, which
+    /// keeps an inactive triangle as ground that is not walkable, a group whose collision is disabled is ignored by every ground
+    /// query of the field (<see cref="TrySampleGround(in Vector3, float, out GroundSample)"/>, <see cref="TrySampleNearestGround"/>,
+    /// <see cref="Locate(in Vector3, int)"/>), may not be entered, and is a wall for <see cref="TriangleMeshLocator.TryWalk"/>: the floor
+    /// below it shows through. The two states are independent. Other fields sharing the mesh are unaffected.
+    /// </summary>
+    public void SetGroupCollisionEnabled(int group, bool enabled)
+    {
+        CheckGroup(group);
+        _groupCollisionDisabled[group] = !enabled;
+    }
+
+    /// <summary>Whether the collision of the group of a triangle is enabled (ADR-0327).</summary>
+    public bool IsTriangleCollisionEnabled(int triangle)
+    {
+        CheckTriangle(triangle);
+        return !_groupCollisionDisabled[Mesh.GetTriangle(triangle).Group];
+    }
+
+    internal bool[] GroupCollisionDisabled => _groupCollisionDisabled;
+
+    /// <summary>
+    /// Whether an actor whose blocking mask is <paramref name="actorMask"/> may stand on a triangle: not too steep, active with
+    /// its group, collision of its group enabled, and not blocked by the mask.
+    /// </summary>
     public bool IsWalkableTriangle(int triangle, byte actorMask)
-        => !IsTooSteep(triangle) && IsTriangleEnabled(triangle) && (_masks[triangle] & MaskFilter & actorMask) == 0;
+        => !IsTooSteep(triangle) && IsTriangleEnabled(triangle) && !_groupCollisionDisabled[Mesh.GetTriangle(triangle).Group]
+            && (_masks[triangle] & MaskFilter & actorMask) == 0;
 
     /// <summary>Current mask of a triangle in this field; starts as the mask of the mesh.</summary>
     public byte GetTriangleMask(int triangle)
@@ -220,13 +257,14 @@ public sealed partial class TriangleMeshCollisionField : ICollisionField
     }
 
     /// <summary>
-    /// Puts every triangle and group back to active, every mask back to the one of the mesh, the filter back to 0xFF, and
-    /// unlocks the entry of every triangle.
+    /// Puts every triangle and group back to active, the collision of every group back to enabled, every mask back to the one
+    /// of the mesh, the filter back to 0xFF, and unlocks the entry of every triangle.
     /// </summary>
     public void ResetState()
     {
         Array.Clear(_triangleInactive);
         Array.Clear(_groupInactive);
+        Array.Clear(_groupCollisionDisabled);
         Locator.ClearEntryLocks();
 
         for (var i = 0; i < _masks.Length; i++)
@@ -237,9 +275,12 @@ public sealed partial class TriangleMeshCollisionField : ICollisionField
         MaskFilter = 0xFF;
     }
 
-    /// <summary>Copies the dynamic state of the field (activation, masks, filter, entry locks); it is never serialized with the world (ADR-0167).</summary>
+    /// <summary>
+    /// Copies the dynamic state of the field (activation, collision of the groups, masks, filter, entry locks); it is never
+    /// serialized with the world (ADR-0167).
+    /// </summary>
     public TriangleMeshCollisionFieldState CaptureState()
-        => new(Mesh, (bool[])_triangleInactive.Clone(), (bool[])_groupInactive.Clone(), (byte[])_masks.Clone(), MaskFilter, Locator.CopyEntryLocks());
+        => new(Mesh, (bool[])_triangleInactive.Clone(), (bool[])_groupInactive.Clone(), (bool[])_groupCollisionDisabled.Clone(), (byte[])_masks.Clone(), MaskFilter, Locator.CopyEntryLocks());
 
     /// <summary>Restores a state captured from a field over the same mesh.</summary>
     public void RestoreState(TriangleMeshCollisionFieldState state)
@@ -251,7 +292,7 @@ public sealed partial class TriangleMeshCollisionField : ICollisionField
             throw new ArgumentException("The state was captured from a field over another mesh.", nameof(state));
         }
 
-        state.CopyTo(_triangleInactive, _groupInactive, _masks);
+        state.CopyTo(_triangleInactive, _groupInactive, _groupCollisionDisabled, _masks);
         Locator.SetEntryLocks(state.EntryLocks);
         MaskFilter = state.MaskFilter;
     }
@@ -277,7 +318,7 @@ public sealed partial class TriangleMeshCollisionField : ICollisionField
         sample = default;
         var a = CollisionTriangleMesh.Component(worldPosition, Mesh.AxisA);
         var b = CollisionTriangleMesh.Component(worldPosition, Mesh.AxisB);
-        var triangle = Mesh.FindGround(a, b, Mesh.HeightOf(worldPosition), maxDropDistance);
+        var triangle = Mesh.FindGround(a, b, Mesh.HeightOf(worldPosition), maxDropDistance, _groupCollisionDisabled);
 
         if (triangle < 0)
         {

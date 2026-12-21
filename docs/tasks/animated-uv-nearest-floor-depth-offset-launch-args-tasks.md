@@ -402,7 +402,7 @@ Ordre d'exécution : T2.1 → T2.8. A2 est porté par T2.3 et T2.4, A3 par T2.5 
 - Commit : `docs(decisions): record the disabled collision groups of the triangle field`
 - **Fait le 2026-12-21.** [ADR-0327](../decisions/0327-disabled-collision-groups-are-ignored-by-ground-queries.md) (`Proposed`), numéro revérifié libre. Sources lues le 2026-12-21 et citées : Unity `Collider.enabled` (« Enabled Colliders will collide with other Colliders, disabled Colliders won't. », <https://docs.unity.com/en-us/engine/current/script-reference/unityengine/collider/enabled>) et Godot `CollisionShape3D.disabled` (« A disabled collision shape has no effect in the world. », <https://docs.godotengine.org/en/stable/classes/class_collisionshape3d.html>). L'ADR fixe l'API de la voie (a) d'O15 (`SetGroupCollisionEnabled`, `IsGroupCollisionEnabled`, `IsTriangleCollisionEnabled`) et précise ce que « ignoré » veut dire pour chaque requête : sol et étage le plus proche sautés, localisation de `Locate` et `Move` (un indice qui finit sur un groupe coupé retombe sur la recherche spatiale), entrée refusée (`IsWalkableTriangle`, `CanEnter`) et mur dans `TriangleMeshLocator.TryWalk` ; vue de débogage. `check-docs --strict` : 0 violation.
 
-### ⏳ T2.4 — Groupe coupé ignoré par les requêtes de sol (A2)
+### ✅ T2.4 — Groupe coupé ignoré par les requêtes de sol (A2)
 
 - Objectif : D22.
 - Fichiers : `CollisionTriangleMesh.cs` (filtre passé à `FindGround` et `FindNearestGround`), `TriangleMeshCollisionField.cs`, `TriangleMeshCollisionField.Mover.cs` (`Locate`), `TriangleMeshCollisionFieldState.cs` ; tests de `CasaEngine.Tests/Physics/`.
@@ -410,6 +410,11 @@ Ordre d'exécution : T2.1 → T2.8. A2 est porté par T2.3 et T2.4, A3 par T2.5 
 - Tests : un balcon d'un groupe coupé laisse voir l'étage du dessous pour `TrySampleGround`, `TrySampleNearestGround` et `Locate` ; rétablir le groupe rend le balcon ; capture et restauration ; `ResetState` ; un personnage ne se pose plus sur un groupe coupé ; test d'allocation.
 - Validation : builds, tests.
 - Commit : `feat(physics): ignore the disabled collision groups in the ground queries`
+- **Fait le 2026-12-21.**
+  - API publique : `TriangleMeshCollisionField.SetGroupCollisionEnabled(int group, bool enabled)`, `IsGroupCollisionEnabled(int group)`, `IsTriangleCollisionEnabled(int triangle)`, `CollisionDisabledTriangleColor` ; `TriangleMeshCollisionFieldState.IsGroupCollisionEnabled(int group)`.
+  - Code : tableau `bool[]` des groupes coupés dans le champ, passé au maillage (paramètre optionnel `disabledGroups` de `FindGround`, `FindNearestGround` et `FindTriangle`, `null` par défaut : aucun appelant existant ne change) ; `Locate` : un indice qui finit sur un groupe coupé retombe sur la recherche spatiale, filtrée elle aussi ; `IsWalkableTriangle` (donc `CanEnter`) faux pour un groupe coupé ; `TriangleMeshLocator.TryWalk` : arête vers un groupe coupé = mur ; capture, restauration et `ResetState` ; vue de débogage (étoile violette, arêtes en mur). `SetGroupActive` inchangé.
+  - Tests : `TriangleMeshCollisionFieldGroupCollisionTests` (8 cas : balcon coupé puis rétabli pour `TrySampleGround` (deux surcharges), différence avec l'activation, `TrySampleNearestGround`, `Locate` avec et sans indice, sous tous les étages, `Move` hors du champ, entrée refusée et mur de `TryWalk`, capture, restauration, `ResetState`, champs qui partagent le maillage, indices refusés, zéro allocation) ; `TriangleMeshCollisionFieldDebugTests` (1 cas) ; `CharacterControllerTriangleFieldTests` (2 cas, modes `Footprint` et `TriangleMover` : un personnage posé sur un balcon coupé tombe sur l'étage du dessous et s'y pose).
+  - Validation : builds des deux solutions, 0 erreur (245 et 449 avertissements, inchangés). Tests : 12 361 sur 12 361. `check-docs --strict` : 0 violation.
 
 ### ⏳ T2.5 — ADR de la priorité de repli (A3)
 

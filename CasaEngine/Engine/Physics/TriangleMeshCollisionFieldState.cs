@@ -8,13 +8,15 @@ public sealed class TriangleMeshCollisionFieldState
 {
     private readonly bool[] _triangleInactive;
     private readonly bool[] _groupInactive;
+    private readonly bool[] _groupCollisionDisabled;
     private readonly byte[] _masks;
 
-    internal TriangleMeshCollisionFieldState(CollisionTriangleMesh mesh, bool[] triangleInactive, bool[] groupInactive, byte[] masks, byte maskFilter, bool[] entryLocks)
+    internal TriangleMeshCollisionFieldState(CollisionTriangleMesh mesh, bool[] triangleInactive, bool[] groupInactive, bool[] groupCollisionDisabled, byte[] masks, byte maskFilter, bool[] entryLocks)
     {
         Mesh = mesh;
         _triangleInactive = triangleInactive;
         _groupInactive = groupInactive;
+        _groupCollisionDisabled = groupCollisionDisabled;
         _masks = masks;
         MaskFilter = maskFilter;
         EntryLocks = entryLocks;
@@ -31,15 +33,19 @@ public sealed class TriangleMeshCollisionFieldState
 
     public bool IsGroupActive(int group) => !_groupInactive[group];
 
+    /// <summary>Whether the collision of a group was enabled (<see cref="TriangleMeshCollisionField.SetGroupCollisionEnabled"/>).</summary>
+    public bool IsGroupCollisionEnabled(int group) => !_groupCollisionDisabled[group];
+
     public byte GetTriangleMask(int triangle) => _masks[triangle];
 
     /// <summary>Whether the entry of a triangle was locked (<see cref="TriangleMeshLocator.SetEntryLocked"/>).</summary>
     public bool IsEntryLocked(int triangle) => EntryLocks[triangle];
 
-    internal void CopyTo(bool[] triangleInactive, bool[] groupInactive, byte[] masks)
+    internal void CopyTo(bool[] triangleInactive, bool[] groupInactive, bool[] groupCollisionDisabled, byte[] masks)
     {
         Array.Copy(_triangleInactive, triangleInactive, _triangleInactive.Length);
         Array.Copy(_groupInactive, groupInactive, _groupInactive.Length);
+        Array.Copy(_groupCollisionDisabled, groupCollisionDisabled, _groupCollisionDisabled.Length);
         Array.Copy(_masks, masks, _masks.Length);
     }
 }

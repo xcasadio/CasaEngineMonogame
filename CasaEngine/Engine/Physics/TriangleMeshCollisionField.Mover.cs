@@ -42,6 +42,12 @@ public sealed partial class TriangleMeshCollisionField : ITriangleFieldMover
 
                 if (worstEdge < 0)
                 {
+                    // A triangle of a group whose collision is disabled is ignored (ADR-0327): the spatial search decides.
+                    if (Mesh.IsGroupDisabled(current, _groupCollisionDisabled))
+                    {
+                        break;
+                    }
+
                     return current;
                 }
 
@@ -57,9 +63,9 @@ public sealed partial class TriangleMeshCollisionField : ITriangleFieldMover
         }
 
         // Without a usable hint, floors may be stacked (ADR-0282): the nearest triangle at or below the height, else, under every
-        // floor, the lowest index that holds the point.
-        var ground = Mesh.FindGround(a, b, height, float.PositiveInfinity);
-        return ground >= 0 ? ground : Mesh.FindTriangle(a, b);
+        // floor, the lowest index that holds the point. Both skip the groups whose collision is disabled (ADR-0327).
+        var ground = Mesh.FindGround(a, b, height, float.PositiveInfinity, _groupCollisionDisabled);
+        return ground >= 0 ? ground : Mesh.FindTriangle(a, b, _groupCollisionDisabled);
     }
 
     /// <summary>Most edges a move may cross.</summary>
