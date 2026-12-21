@@ -144,7 +144,7 @@ Branche `chantier/model-attach-points` créée depuis `main` local `0a7d6145e` (
 - Commit : `feat(editor): list the joints of a preview entity`
 - Note de validation (2026-12-21) : `PreviewJointLookupTests` vert (entité nulle, sans maillage, sans pose, chemin enfant absent, ambigu ou invalide, ordre du squelette, os et points, maillage racine) ; suite complète `CasaEngine.Tests` verte, tests `VisualEffectRuntime` des ancres `child_path` compris (deux tests sensibles au temps, `OpenAlCallbackDeviceLossTests` et `CharacterControllerSolidTests`, ont échoué une fois sous la charge de la suite complète et passent seuls ; ils ne touchent pas ce chantier) ; `CasaEngine.MonoGame.sln` et `CasaEngine.Editor.MonoGame.sln` : 0 erreur. `EffectChildPath.TryResolve` ne contrôle pas le monde : `VisualEffectRuntime` garde son contrôle `IsChildInWorld` après l'appel.
 
-### ⏳ T1.2 — Sémantique « joint » des propriétés `bone` des actions
+### ✅ T1.2 — Sémantique « joint » des propriétés `bone` des actions
 
 - Objectif : que les propriétés `bone` des cutscenes disent qu'elles désignent un joint, et de quelle entité.
 - Fichiers : `CasaEngine.EditorServices/Cutscenes/CutsceneActionProperty.cs`, `CutsceneActionPropertyEditor.cs`, nouveau `CasaEngine.EditorServices/Cutscenes/CutsceneJointChoices.cs` ; tests `CasaEngine.Tests/EditorServices/Cutscenes/CutsceneJointChoicesTests.cs`.
@@ -159,6 +159,7 @@ Branche `chantier/model-attach-points` créée depuis `main` local `0a7d6145e` (
      - puis `PreviewJointLookup.Collect`.
 - Validation : tests (les cinq propriétés portent la sémantique et les bonnes clés, `$rôle` lié, `$rôle` lié à une entité dont le nom est porté par une autre entité du monde → l'entité liée, `$rôle` lié à une entité enfant → vide (R1), nom d'entité direct, rôle non lié et entité absente → vide, `eye.targets` non vide → vide) ; les deux builds.
 - Commit : `feat(cutscene-editor): mark bone properties as joints of their entity`
+- Note de validation (2026-12-21) : `CutsceneJointChoicesTests` vert (cinq propriétés `Joint` avec leurs clés, seules propriétés `Joint`, `IsAssetReference` faux, `CutsceneRetarget.FindEntityProperty` garde `entity`, rôle lié préféré à une entité du même nom, rôle lié à une entité enfant → vide (R1), nom d'entité, `follow`, rôle non lié, entité absente, sans monde → vide, point de `CameraShot` sous `targets` → vide) ; `CutsceneActionPropertyMetadataTests` et `PlayCameraTrackFollowEditorTests` mis à jour (les `bone` passent de `Plain` à `Joint`) ; les deux builds : 0 erreur.
 
 ---
 
