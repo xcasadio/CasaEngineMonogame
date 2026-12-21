@@ -1,8 +1,12 @@
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using CasaEngine.Editor.Controls;
+using CasaEngine.Editor.History;
 using CasaEngine.Editor.Runtime;
+using CasaEngine.Editor.Runtime.Overlays;
+using CasaEngine.EditorServices.Cutscenes;
 using CasaEngine.EditorServices.Effects;
+using CasaEngine.EditorServices.History;
 using CasaEngine.Framework.Application;
 using CasaEngine.Framework.Application.Components;
 using CasaEngine.Framework.Application.Components.Physics;
@@ -12,7 +16,9 @@ using CasaEngine.Framework.Particles.Runtime;
 using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.Rendering.Models;
 using CasaEngine.Framework.Scene.Entities.Components;
+using CasaEngine.Tests.UI;
 using CasaEngine.Tests.UI.Backend;
+using MGUI.Core.UI;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Newtonsoft.Json.Linq;
@@ -456,6 +462,73 @@ public sealed class VisualEffectPreviewOpeningGpuTests
                 host.Game.Components.Remove(renderer);
             }
         });
+    }
+
+    [GpuFact]
+    public void TheHighlightedJointFollowsTheStandInThePreviewSpawnsAgainOnAReplay()
+    {
+        WithSample((viewport, sample, _) =>
+        {
+            var catalog = JObject.Parse(File.ReadAllText(Path.Combine(sample, "AssetInfos.json")));
+            var standInEntry = Assert.Single(catalog["asset_infos"]!, entry => (string)entry["name"] == "AttachPointRig"
+                && ((string)entry["file_name"]!).EndsWith(".entity", StringComparison.Ordinal));
+            var effectEntry = Assert.Single(catalog["asset_infos"]!, entry => (string)entry["name"] == "AttachPointSpark");
+            string effectPath = Path.Combine(sample, ((string)effectEntry["file_name"]).Replace('\\', Path.DirectorySeparatorChar));
+            var effect = new VisualEffectAsset();
+            effect.Load(JObject.Parse(File.ReadAllText(effectPath)));
+            Assert.Equal("tip_socket", ((VisualEffectMeshElement)effect.Elements[0]).Anchor!.Bone);
+            viewport.SetStandIn((Guid)standInEntry["id"]);
+            viewport.Playback.StepsPerSecond = 15;
+            viewport.Open(effect);
+            Assert.True(viewport.Playback.HasEffect, string.Join("\n", viewport.Assessment.Problems));
+
+            var (desktop, _) = HeadlessUiTestHarness.NewDesktop();
+            var window = new MGWindow(desktop, 0, 0, 640, 900);
+            desktop.Windows.Add(window);
+            const string historyId = "visual-effect-joint-replay-gpu-test";
+            var context = new EditorHistoryContext(EditorHistoryContextKind.VisualEffect, historyId);
+            try
+            {
+                using var panel = new VisualEffectAssetInspectorPanel(window, null, null);
+                panel.SetHistoryContextId(historyId);
+                panel.CreateInspectorContent();
+                panel.LoadAsset(effect, effectPath);
+                // The preview of the editor, without its view: the panel reads the stand-in the preview spawns.
+                typeof(VisualEffectAssetInspectorPanel).GetField("_viewport", BindingFlags.Instance | BindingFlags.NonPublic)!
+                    .SetValue(panel, viewport);
+                Assert.True(panel.Selection.Select(panel.Selection.GetId("elements/element0")));
+                var frame = new GameTime(TimeSpan.Zero, TimeSpan.FromSeconds(1.0 / 60.0));
+                panel.Update(frame);
+
+                var first = viewport.StandIn;
+                Assert.NotNull(first);
+                Assert.Equal([Socket(first)], panel.HighlightedJoints);
+
+                // A seek back replays from the start: the preview spawns its stand-in again inside its update, and the joint
+                // is resolved on the new one in that same frame, before it is drawn.
+                viewport.RequestSeek(0.5);
+                panel.Update(frame);
+                viewport.RequestSeek(0.0);
+                panel.Update(frame);
+
+                var second = viewport.StandIn;
+                Assert.NotNull(second);
+                Assert.NotSame(first, second);
+                Assert.Equal([Socket(second)], panel.HighlightedJoints);
+                Assert.DoesNotContain(panel.HighlightedJoints, joint => ReferenceEquals(joint.Mesh.Owner, first));
+            }
+            finally
+            {
+                EditorHistoryService.Current.Remove(context);
+                EditorDirtyStateService.Current.Remove(context);
+            }
+        });
+
+        static EditorJointHighlight Socket(CasaEngine.Framework.Scene.Entities.Entity standIn)
+        {
+            Assert.True(PreviewJointLookup.TryFind(standIn, null, "tip_socket", out SkinnedMeshComponent? mesh, out int index));
+            return new EditorJointHighlight(mesh!, index);
+        }
     }
 
     private static void WithSample(Action<VisualEffectPreviewViewport, string, Guid> test)

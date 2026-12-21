@@ -1,4 +1,6 @@
 using CasaEngine.EditorServices.Cutscenes;
+using CasaEngine.Framework.Assets.Animations;
+using CasaEngine.Framework.Rendering.Models;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Tests.Cutscenes;
@@ -69,6 +71,37 @@ public sealed class PreviewJointLookupTests
         PreviewJointLookup.Collect(new Entity { Name = "Unposed", RootComponent = new SkinnedMeshComponent() }, null, joints);
 
         Assert.Empty(joints);
+    }
+
+    [Fact]
+    public void AMeshWithASkeletonButNoPose_GivesNothing_WithoutFallingBackOnTheSkeleton()
+    {
+        string path = AttachPointJointTests.CreateAttachPointGltfProbe();
+        try
+        {
+            // The rigged model reaches the mesh after the component took it: the component knows the skeleton, but builds no
+            // pose. The runtime fails there without a pose (ADR-0354 D7), so the list must not fall back on the skeleton.
+            RiggedModel model = new GltfRiggedModelReader().LoadAsset(path);
+            var skinnedMesh = new SkinnedMesh();
+            var component = new SkinnedMeshComponent { SkinnedMesh = skinnedMesh };
+            skinnedMesh.SetRiggedModel(model);
+            Assert.NotNull(component.SkeletonDefinition);
+            Assert.True(component.SkeletonDefinition.TryGetJointIndex("tip_socket", out _));
+            Assert.Null(component.CurrentModelPose);
+            var entity = new Entity { Name = "Rig", RootComponent = component };
+            var joints = new List<PreviewJoint>();
+
+            PreviewJointLookup.Collect(entity, null, joints);
+
+            Assert.Empty(joints);
+            Assert.False(PreviewJointLookup.TryFind(entity, null, "tip_socket", out SkinnedMeshComponent? mesh, out int index));
+            Assert.Null(mesh);
+            Assert.Equal(-1, index);
+        }
+        finally
+        {
+            AttachPointJointTests.DeleteProbeDirectory(path);
+        }
     }
 
     [Fact]
