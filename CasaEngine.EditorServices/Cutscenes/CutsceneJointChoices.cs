@@ -2,6 +2,7 @@
 
 using CasaEngine.Framework.Cutscenes;
 using CasaEngine.Framework.Scene.Entities;
+using CasaEngine.Framework.Scene.Entities.Components;
 using World = CasaEngine.Framework.Scene.World.World;
 
 namespace CasaEngine.EditorServices.Cutscenes;
@@ -31,9 +32,34 @@ public static class CutsceneJointChoices
         ArgumentNullException.ThrowIfNull(action);
         ArgumentNullException.ThrowIfNull(property);
         ArgumentNullException.ThrowIfNull(joints);
+        PreviewJointLookup.Collect(FindEntity(world, binding, action, property), null, joints);
+    }
+
+    /// <summary>
+    /// Finds the joint <paramref name="property"/> of <paramref name="action"/> names in the preview, among the joints
+    /// <see cref="Collect"/> offers: the mesh that holds it and its index (ADR-0354, the joints the selection cites). False when
+    /// the property is empty, names no joint of that entity, or when <see cref="Collect"/> would offer nothing.
+    /// </summary>
+    public static bool TryFindCited(
+        World? world,
+        CutscenePreviewBinding binding,
+        CutsceneActionData action,
+        CutsceneActionProperty property,
+        out SkinnedMeshComponent? mesh,
+        out int index)
+    {
+        ArgumentNullException.ThrowIfNull(binding);
+        ArgumentNullException.ThrowIfNull(action);
+        ArgumentNullException.ThrowIfNull(property);
+        Entity? entity = FindEntity(world, binding, action, property);
+        return PreviewJointLookup.TryFind(entity, null, entity == null ? null : property.GetValue(action) as string, out mesh, out index);
+    }
+
+    private static Entity? FindEntity(World? world, CutscenePreviewBinding binding, CutsceneActionData action, CutsceneActionProperty property)
+    {
         if (world == null || property.Semantic != CutsceneActionPropertySemantic.Joint || property.EntityKey == null)
         {
-            return;
+            return null;
         }
 
         IReadOnlyList<CutsceneActionProperty> properties = CutsceneActionPropertyEditor.GetProperties(action);
@@ -41,11 +67,11 @@ public static class CutsceneJointChoices
             && Find(properties, property.TargetsKey)?.GetValue(action) is IEnumerable<string> targets
             && targets.Any())
         {
-            return;
+            return null;
         }
 
         string? reference = Find(properties, property.EntityKey)?.GetValue(action) as string;
-        PreviewJointLookup.Collect(ResolveEntity(world, binding, reference), null, joints);
+        return ResolveEntity(world, binding, reference);
     }
 
     private static Entity? ResolveEntity(World world, CutscenePreviewBinding binding, string? reference)

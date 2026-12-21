@@ -2,6 +2,7 @@ using CasaEngine.Editor;
 using CasaEngine.Editor.Controls;
 using CasaEngine.Editor.History;
 using CasaEngine.Editor.Inspector;
+using CasaEngine.Editor.Runtime.Overlays;
 using CasaEngine.EditorServices.Cutscenes;
 using CasaEngine.Engine.Environment;
 using CasaEngine.Framework.Assets;
@@ -296,5 +297,61 @@ public sealed class CutsceneJointRowsTests : IDisposable
         Assert.False(rig.Document.IsDirty);
         Assert.True(rig.Document.TrySaveLoadedAsset(out string? error), error);
         Assert.Equal(before, File.ReadAllBytes(rig.FullPath));
+    }
+
+    // ---- The joints the selection cites (T3.2) ----
+
+    private static int JointIndex(Entity rig, string name)
+    {
+        var mesh = Assert.IsType<SkinnedMeshComponent>(rig.RootComponent);
+        Assert.True(mesh.CurrentModelPose.Skeleton.TryGetJointIndex(name, out int index));
+        return index;
+    }
+
+    [Fact]
+    public void TheSelectedAction_HighlightsTheJointsItCites_AndDeselectingClearsThem()
+    {
+        var rig = Open();
+        var (world, binding, model) = RigWorld();
+        var mesh = (SkinnedMeshComponent)model.RootComponent!;
+        rig.Document.SetPreviewWorldForTests(world, binding);
+        Assert.Empty(rig.Document.HighlightedJoints);
+
+        rig.Select(0);
+        Assert.Equal([new EditorJointHighlight(mesh, JointIndex(model, "tip_socket"))], rig.Document.HighlightedJoints);
+
+        // The eye cites "arm"; the focus is under targets, where a bone is never valid.
+        rig.Select(2);
+        Assert.Equal([new EditorJointHighlight(mesh, JointIndex(model, "arm"))], rig.Document.HighlightedJoints);
+
+        // A name the model lacks, and an action without bone, cite nothing.
+        rig.Select(1);
+        Assert.Empty(rig.Document.HighlightedJoints);
+        rig.Select(3);
+        Assert.Empty(rig.Document.HighlightedJoints);
+
+        rig.Select(0);
+        rig.Document.SelectAction(null);
+        Assert.Empty(rig.Document.HighlightedJoints);
+    }
+
+    [Fact]
+    public void AnotherBone_OrAnotherPreviewWorld_IsResolvedAgain_WithoutTheOldMesh()
+    {
+        var rig = Open();
+        var (world, binding, model) = RigWorld();
+        rig.Document.SetPreviewWorldForTests(world, binding);
+        CutsceneActionData action = rig.Select(0);
+
+        Assert.Null(rig.Document.SetProperty(action, CutsceneActionPropertyEditor.FindProperty(action, "bone")!, "arm"));
+        Assert.Equal([new EditorJointHighlight((SkinnedMeshComponent)model.RootComponent!, JointIndex(model, "arm"))], rig.Document.HighlightedJoints);
+
+        var (otherWorld, otherBinding, otherModel) = RigWorld();
+        rig.Document.SetPreviewWorldForTests(otherWorld, otherBinding);
+        Assert.Equal([new EditorJointHighlight((SkinnedMeshComponent)otherModel.RootComponent!, JointIndex(otherModel, "arm"))], rig.Document.HighlightedJoints);
+        Assert.DoesNotContain(rig.Document.HighlightedJoints, joint => ReferenceEquals(joint.Mesh, model.RootComponent));
+
+        rig.Document.SetPreviewWorldForTests(null, CutscenePreviewBinding.None);
+        Assert.Empty(rig.Document.HighlightedJoints);
     }
 }

@@ -2,6 +2,7 @@ using CasaEngine.Editor.Controls;
 using CasaEngine.Editor.Controls.Timeline;
 using CasaEngine.Editor.History;
 using CasaEngine.Editor.Inspector;
+using CasaEngine.Editor.Runtime.Overlays;
 using CasaEngine.EditorServices;
 using CasaEngine.EditorServices.Effects;
 using CasaEngine.EditorServices.History;
@@ -1111,6 +1112,108 @@ public sealed class VisualEffectAssetInspectorPanelTests : IDisposable
             panel.SetStandInForTests(RigStandIn(probes));
             panel.FlushPendingRefresh();
             Assert.Equal("tip_socket (point)", InspectorAdoptionAssert.Property<CutsceneChoice>(panel.Inspector!, $"{JointAnchor}/bone").GetValue().Label);
+        }
+        finally
+        {
+            DeleteProbes(probes);
+        }
+    }
+
+    // ---- The joints the selection cites (T3.2) ----
+
+    private static EditorJointHighlight Highlight(CasaEngine.Framework.Scene.Entities.Entity standIn, string joint)
+    {
+        var mesh = Assert.IsType<CasaEngine.Framework.Scene.Entities.Components.SkinnedMeshComponent>(standIn.RootComponent);
+        Assert.True(mesh.CurrentModelPose.Skeleton.TryGetJointIndex(joint, out int index));
+        return new EditorJointHighlight(mesh, index);
+    }
+
+    [Fact]
+    public void Selecting_An_Element_Highlights_The_Joints_Of_Its_Anchor_And_Velocity_Frame_On_The_Stand_In()
+    {
+        var probes = new List<string>();
+        try
+        {
+            using var panel = OpenJoints();
+            var standIn = RigStandIn(probes);
+            panel.SetStandInForTests(standIn);
+            panel.FlushPendingRefresh();
+            Assert.Empty(panel.HighlightedJoints);
+
+            Assert.True(panel.Selection.Select(panel.Selection.GetId("elements/element0")));
+            panel.FlushPendingRefresh();
+            Assert.Equal([Highlight(standIn, "tip_socket"), Highlight(standIn, "arm")], panel.HighlightedJoints);
+
+            // A row of the element keeps it selected.
+            Assert.True(panel.Selection.Select(panel.Selection.GetId("elements/element0/anchor")));
+            panel.FlushPendingRefresh();
+            Assert.Equal(2, panel.HighlightedJoints.Count);
+
+            Assert.True(panel.Selection.Select(panel.Selection.GetId("effect")));
+            panel.FlushPendingRefresh();
+            Assert.Empty(panel.HighlightedJoints);
+        }
+        finally
+        {
+            DeleteProbes(probes);
+        }
+    }
+
+    [Fact]
+    public void The_Highlight_Follows_The_Bone_And_The_Stand_In_And_Never_Keeps_The_Old_One()
+    {
+        var probes = new List<string>();
+        try
+        {
+            using var panel = OpenJoints();
+            var first = RigStandIn(probes);
+            panel.SetStandInForTests(first);
+            Assert.True(panel.Selection.Select(panel.Selection.GetId("elements/element0")));
+            panel.FlushPendingRefresh();
+
+            var bone = InspectorAdoptionAssert.Property<CutsceneChoice>(panel.Inspector!, $"{JointAnchor}/bone");
+            Assert.True(bone.TrySetValue(((ICutsceneChoiceSource)bone).Choices.Single(choice => choice.Label == "root")));
+            panel.FlushPendingRefresh();
+            Assert.Equal([Highlight(first, "root"), Highlight(first, "arm")], panel.HighlightedJoints);
+
+            var second = RigStandIn(probes);
+            panel.SetStandInForTests(second);
+            panel.FlushPendingRefresh();
+            Assert.Equal([Highlight(second, "root"), Highlight(second, "arm")], panel.HighlightedJoints);
+            Assert.DoesNotContain(panel.HighlightedJoints, joint => ReferenceEquals(joint.Mesh, first.RootComponent));
+
+            // A stand-in that lacks the joints, and no stand-in, highlight nothing.
+            panel.SetStandInForTests(new CasaEngine.Framework.Scene.Entities.Entity { Name = "Actor", RootComponent = ActorMesh() });
+            panel.FlushPendingRefresh();
+            Assert.Empty(panel.HighlightedJoints);
+            panel.SetStandInForTests(null);
+            panel.FlushPendingRefresh();
+            Assert.Empty(panel.HighlightedJoints);
+        }
+        finally
+        {
+            DeleteProbes(probes);
+        }
+    }
+
+    [Fact]
+    public void An_Anchor_Under_Targets_Or_On_A_Named_Entity_Cites_No_Joint()
+    {
+        var probes = new List<string>();
+        try
+        {
+            using var panel = OpenJoints(anchor => anchor.Targets.Add("$other"));
+            var standIn = RigStandIn(probes);
+            panel.SetStandInForTests(standIn);
+            Assert.True(panel.Selection.Select(panel.Selection.GetId("elements/element0")));
+            panel.FlushPendingRefresh();
+            Assert.Equal([Highlight(standIn, "arm")], panel.HighlightedJoints);
+
+            using var named = OpenJoints(anchor => anchor.Target = "Rig");
+            named.SetStandInForTests(standIn);
+            Assert.True(named.Selection.Select(named.Selection.GetId("elements/element0")));
+            named.FlushPendingRefresh();
+            Assert.Equal([Highlight(standIn, "arm")], named.HighlightedJoints);
         }
         finally
         {

@@ -8,6 +8,7 @@ using CasaEngine.Core.Logging;
 using CasaEngine.Editor.History;
 using CasaEngine.Editor.Inspector;
 using CasaEngine.Editor.Runtime;
+using CasaEngine.Editor.Runtime.Overlays;
 using CasaEngine.EditorServices;
 using CasaEngine.EditorServices.Cutscenes;
 using CasaEngine.EditorServices.Effects;
@@ -114,6 +115,9 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
     private string? _previewClipName;
     private bool _hasStandInForTests;
     private CasaEngine.Framework.Scene.Entities.Entity? _standInForTests;
+    private readonly List<EditorJointHighlight> _highlightedJoints = [];
+    private CasaEngine.Framework.Scene.Entities.Entity? _highlightStandIn;
+    private bool _highlightRefreshPending;
     private float _previewClipSpeed = 1f;
     private bool _previewClipLoop;
     private string _shownPlaybackText = string.Empty;
@@ -130,6 +134,12 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
         _windowInputSource = windowInputSource;
         _history = new DocumentInspectorHistory(EditorHistoryContextKind.VisualEffect, OnDocumentChanged);
         Selection = new EffectDocumentSelection(RevealSelection);
+        Selection.SelectionChanged += OnSelectionChanged;
+    }
+
+    private void OnSelectionChanged()
+    {
+        _highlightRefreshPending = true;
     }
 
     private void RevealSelection()
@@ -519,6 +529,12 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
 
         var assessment = _viewport.Assessment;
         _viewport.Update((float)gameTime.ElapsedGameTime.TotalSeconds);
+        // A replay spawns the stand-in again: the highlighted joints are resolved on the new one before the frame is drawn.
+        if (!ReferenceEquals(_highlightStandIn, CurrentStandIn))
+        {
+            RefreshHighlightedJoints();
+        }
+
         if (!ReferenceEquals(assessment, _viewport.Assessment))
         {
             UpdatePreviewProblemsText();
@@ -542,6 +558,10 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
             RefreshInspectorRows();
         }
 
+        if (_highlightRefreshPending || !ReferenceEquals(_highlightStandIn, CurrentStandIn))
+        {
+            RefreshHighlightedJoints();
+        }
     }
 
     // ---- Document ------------------------------------------------------------------------------------------
@@ -559,6 +579,8 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
         Selection.Reset();
         BuildSelectionProjection();
         Selection.Publish();
+        // Reset empties the selection without raising SelectionChanged: the highlighted joints of the last document go.
+        _highlightRefreshPending = true;
         _loadedRelativePath = Path.GetRelativePath(EngineEnvironment.ProjectPath, fullPath);
         SetDirty(false);
         _history.MarkSaved();
@@ -921,6 +943,7 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
     private void OnDocumentChanged(bool rebuildInspector)
     {
         Selection.Publish();
+        _highlightRefreshPending = true;
         if (_viewport != null)
         {
             _previewRefreshTime ??= _viewport.SeekTargetSeconds;
@@ -1080,6 +1103,7 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
         OpenPreview();
         // The clips offered by Preview clip are those of the new stand-in.
         _inspectorRebuildPending = true;
+        _highlightRefreshPending = true;
     }
 
     // Each clip setting restarts the preview at step 0 with a new assessment, keeping pause (ADR-0350). Clip loop restarts too,
@@ -2044,6 +2068,65 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
         _hasStandInForTests = true;
         _standInForTests = standIn;
         _inspectorRebuildPending = true;
+        _highlightRefreshPending = true;
+    }
+
+    private CasaEngine.Framework.Scene.Entities.Entity? CurrentStandIn => _hasStandInForTests ? _standInForTests : _viewport?.StandIn;
+
+    /// <summary>
+    /// The joints the selected element cites on the stand-in, by the bone of its anchor and of its velocity frame (ADR-0354), as
+    /// given to the preview view to draw highlighted.
+    /// </summary>
+    internal IReadOnlyList<EditorJointHighlight> HighlightedJoints => _highlightedJoints;
+
+    // Resolved again when the selection or the document changes and each time the stand-in is spawned again: a joint of a removed
+    // stand-in is never kept.
+    private void RefreshHighlightedJoints()
+    {
+        _highlightRefreshPending = false;
+        _highlightedJoints.Clear();
+        var standIn = CurrentStandIn;
+        _highlightStandIn = standIn;
+        int element = FindSelectedElement();
+        if (standIn != null && element >= 0)
+        {
+            // Under targets a bone is never valid (ADR-0354 D9): nothing is cited there, as nothing is listed.
+            if (AnchorAt(element) is { } anchor && anchor.Targets.Count == 0)
+            {
+                AddHighlightedJoint(standIn, anchor.Target, anchor.ChildPath, anchor.Bone);
+            }
+
+            if (ElementAt<VisualEffectParticlesElement>(element)?.VelocityFrame is { } frame)
+            {
+                AddHighlightedJoint(standIn, frame.Target, frame.ChildPath, frame.Bone);
+            }
+        }
+
+        _viewportPanel?.SetHighlightedJoints(_highlightedJoints);
+    }
+
+    private void AddHighlightedJoint(CasaEngine.Framework.Scene.Entities.Entity standIn, string? target, string? childPath, string? bone)
+    {
+        if (VisualEffectPreviewViewport.TryFindJoint(standIn, target, childPath, bone, out var mesh, out int index))
+        {
+            _highlightedJoints.Add(new EditorJointHighlight(mesh!, index));
+        }
+    }
+
+    // The element the selection is in: itself or one of its rows, or -1.
+    private int FindSelectedElement()
+    {
+        int count = _asset?.Elements.Count ?? 0;
+        for (int index = 0; index < count; index++)
+        {
+            Guid id = Selection.GetId(ElementPrefix + index.ToString(CultureInfo.InvariantCulture));
+            if (id != Guid.Empty && Selection.IsSelectedOrAncestor(id))
+            {
+                return index;
+            }
+        }
+
+        return -1;
     }
 
     /// <summary>

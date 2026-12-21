@@ -52,6 +52,7 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
     private readonly CutscenePreviewSession? _preview;
     private CutsceneClipDurationLookup? _timelineClipDurationsForTests;
     private bool _hasPreviewWorldForTests;
+    private readonly List<EditorJointHighlight> _highlightedJoints = [];
     private CasaEngine.Framework.Scene.World.World? _previewWorldForTests;
     private CutscenePreviewBinding _previewBindingForTests = CutscenePreviewBinding.None;
     private WorldViewportPanel? _previewViewport;
@@ -146,6 +147,35 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
         _previewWorldForTests = world;
         _previewBindingForTests = binding;
         PreviewWorldChanged?.Invoke(this);
+        RefreshHighlightedJoints();
+    }
+
+    /// <summary>
+    /// The joints the selected action cites through its <see cref="CutsceneActionPropertySemantic.Joint"/> properties, in the
+    /// preview world (ADR-0354), as given to the preview view to draw highlighted.
+    /// </summary>
+    internal IReadOnlyList<EditorJointHighlight> HighlightedJoints => _highlightedJoints;
+
+    // Resolved again when the selection, the document or the preview world changes: a joint of a replaced world is never kept.
+    private void RefreshHighlightedJoints()
+    {
+        _highlightedJoints.Clear();
+        var action = _selectedAction;
+        var world = PreviewWorld;
+        if (action != null && world != null)
+        {
+            var binding = PreviewBinding;
+            foreach (var property in CutsceneActionPropertyEditor.GetProperties(action))
+            {
+                if (property.Semantic == CutsceneActionPropertySemantic.Joint
+                    && CutsceneJointChoices.TryFindCited(world, binding, action, property, out var mesh, out int index))
+                {
+                    _highlightedJoints.Add(new EditorJointHighlight(mesh!, index));
+                }
+            }
+        }
+
+        _previewViewport?.SetHighlightedJoints(_highlightedJoints);
     }
 
     /// <summary>
@@ -225,6 +255,7 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
         }
 
         _selectedAction = action;
+        RefreshHighlightedJoints();
         SelectionChanged?.Invoke(this);
     }
 
@@ -1115,6 +1146,7 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
 
         _preview?.ClearTimings();
         RestartPreviewAfterChange();
+        RefreshHighlightedJoints();
 
         DocumentChanged?.Invoke(this);
     }
@@ -2238,6 +2270,7 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
     private void ApplyPreviewWorldToViewport(bool keepCamera = false)
     {
         PreviewWorldChanged?.Invoke(this);
+        RefreshHighlightedJoints();
         if (_previewViewport == null || _preview == null)
         {
             return;

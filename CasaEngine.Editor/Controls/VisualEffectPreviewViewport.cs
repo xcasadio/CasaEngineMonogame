@@ -146,6 +146,23 @@ internal sealed class VisualEffectPreviewViewport : IDisposable
         }
     }
 
+    /// <summary>
+    /// Finds the joint <paramref name="bone"/> of <paramref name="target"/> among those <see cref="CollectJoints"/> offers: the mesh
+    /// of the stand-in, or of its descendant at <paramref name="childPath"/>, that holds it, and its index. False for a named
+    /// entity, no stand-in, an empty bone or a name the skeleton lacks.
+    /// </summary>
+    internal static bool TryFindJoint(Entity? standIn, string? target, string? childPath, string? bone, out SkinnedMeshComponent? mesh, out int index)
+    {
+        if (standIn != null && !string.IsNullOrEmpty(target) && Framework.Cutscenes.CutsceneRoles.IsRoleReference(target))
+        {
+            return PreviewJointLookup.TryFind(standIn, childPath, bone, out mesh, out index);
+        }
+
+        mesh = null;
+        index = -1;
+        return false;
+    }
+
     public BoundingBox GetFocusBounds() => TryGetEffectBounds(out var bounds) ? bounds : OriginBounds;
 
     public void Open(VisualEffectAsset asset)

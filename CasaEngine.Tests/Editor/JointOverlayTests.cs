@@ -143,6 +143,94 @@ public sealed class JointOverlayTests : IDisposable
         Assert.Equal(2, EditorJointWireOverlayRenderer.FillVertices(lines, new VertexPositionColor[3]));
     }
 
+    // ---- The joints the selection cites (T3.2) ----
+
+    [Fact]
+    public void AHighlightedJoint_IsACrossOfItsColor_DrawnWithTheJointsOff()
+    {
+        var world = new World();
+        SkinnedMeshComponent mesh = Rig(new Vector3(0f, 0f, -4f));
+        world.Entities.Add(new Entity { Name = "Rig", RootComponent = mesh });
+        Assert.True(mesh.CurrentModelPose.Skeleton.TryGetJointIndex("tip_socket", out int socket));
+        Assert.True(mesh.CurrentModelPose.Skeleton.TryGetJointIndex("arm", out int arm));
+        var collector = new EditorJointOverlayCollector();
+
+        IReadOnlyList<EditorJointLine> lines = collector.Collect(world, false, [new EditorJointHighlight(mesh, socket)]);
+
+        Assert.Empty(lines);
+        Assert.Equal(1, collector.HighlightCount);
+        // Three axes through the socket at (3, 0, -4), each of twice the half length.
+        Assert.Equal(3, collector.HighlightLines.Count);
+        Assert.All(collector.HighlightLines, line =>
+        {
+            Assert.Equal(EditorJointLineKind.Highlight, line.Kind);
+            Assert.True(Vector3.Distance((line.Start + line.End) * 0.5f, new Vector3(3f, 0f, -4f)) < 1e-5f);
+            Assert.Equal(EditorJointOverlayCollector.HighlightAxisLength * 2f, (line.End - line.Start).Length(), 4);
+        });
+
+        // A bone of the skin adds its segment from its parent; the joints, when on, are drawn under it.
+        collector.Collect(world, true, [new EditorJointHighlight(mesh, arm)]);
+        Assert.Equal(4, collector.HighlightLines.Count);
+        Assert.Contains(collector.HighlightLines, line => Vector3.Distance(line.Start, new Vector3(0f, 0f, -4f)) < 1e-5f && Vector3.Distance(line.End, new Vector3(1f, 0f, -4f)) < 1e-5f);
+        Assert.Equal(2, collector.BoneCount);
+    }
+
+    [Fact]
+    public void AHighlightOfAMeshOutOfTheWorld_HiddenOrOfAJointItLacks_IsNotDrawn()
+    {
+        var world = new World();
+        SkinnedMeshComponent shown = Rig(Vector3.Zero);
+        SkinnedMeshComponent hidden = Rig(Vector3.One);
+        SkinnedMeshComponent removed = Rig(Vector3.UnitX);
+        world.Entities.Add(new Entity { Name = "Rig", RootComponent = shown });
+        world.Entities.Add(new Entity { Name = "Hidden", RootComponent = hidden, IsVisible = false });
+        var collector = new EditorJointOverlayCollector();
+
+        collector.Collect(world, false, [new EditorJointHighlight(removed, 3), new EditorJointHighlight(hidden, 3), new EditorJointHighlight(shown, 99), new EditorJointHighlight(shown, -1)]);
+
+        Assert.Equal(0, collector.HighlightCount);
+        Assert.Empty(collector.HighlightLines);
+    }
+
+    [Fact]
+    public void TheHighlights_AreWrittenLast_AndKeepTheirRoomInAFullBuffer()
+    {
+        var lines = new List<EditorJointLine>
+        {
+            new(Vector3.Zero, Vector3.UnitX, EditorJointLineKind.Bone),
+            new(Vector3.Zero, Vector3.UnitY, EditorJointLineKind.Point),
+        };
+        var highlights = new List<EditorJointLine> { new(Vector3.Zero, Vector3.UnitZ, EditorJointLineKind.Highlight) };
+        var vertices = new VertexPositionColor[4];
+
+        Assert.Equal(4, EditorJointWireOverlayRenderer.FillVertices(lines, highlights, vertices));
+        Assert.Equal(EditorJointWireOverlayRenderer.BoneColor, vertices[1].Color);
+        Assert.Equal(EditorJointWireOverlayRenderer.HighlightColor, vertices[3].Color);
+        Assert.Equal(Vector3.UnitZ, vertices[3].Position);
+        Assert.NotEqual(EditorJointWireOverlayRenderer.HighlightColor, EditorJointWireOverlayRenderer.BoneColor);
+        Assert.NotEqual(EditorJointWireOverlayRenderer.HighlightColor, EditorJointWireOverlayRenderer.PointColor);
+    }
+
+    [Fact]
+    public void CollectingWithHighlights_AllocatesNothing_OnceTheListsHaveGrown()
+    {
+        var world = new World();
+        SkinnedMeshComponent mesh = Rig(Vector3.Zero);
+        world.Entities.Add(new Entity { Name = "Rig", RootComponent = mesh });
+        var highlights = new List<EditorJointHighlight> { new(mesh, 2), new(mesh, 3) };
+        var collector = new EditorJointOverlayCollector();
+        var vertices = new VertexPositionColor[EditorJointWireOverlayRenderer.MaxLines * 2];
+        EditorJointWireOverlayRenderer.FillVertices(collector.Collect(world, true, highlights), collector.HighlightLines, vertices);
+
+        long before = AllocationWindow.Start();
+        int vertexCount = EditorJointWireOverlayRenderer.FillVertices(collector.Collect(world, true, highlights), collector.HighlightLines, vertices);
+        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        Assert.Equal(0, allocated);
+        Assert.Equal((collector.Lines.Count + collector.HighlightLines.Count) * 2, vertexCount);
+        Assert.Equal(2, collector.HighlightCount);
+    }
+
     // ---- The preference ----
 
     [Fact]

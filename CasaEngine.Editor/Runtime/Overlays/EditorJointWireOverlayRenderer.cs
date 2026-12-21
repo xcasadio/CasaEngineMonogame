@@ -10,7 +10,7 @@ namespace CasaEngine.Editor.Runtime.Overlays;
 
 /// <summary>
 /// Draws the lines of <see cref="EditorJointOverlayCollector"/> on top of the models (ADR-0354): the depth test is off so that the
-/// joints show through the skin; a bone and a point each have their color.
+/// joints show through the skin; a bone, a point and a joint the selection cites each have their color.
 /// </summary>
 public sealed class EditorJointWireOverlayRenderer : IDisposable
 {
@@ -22,6 +22,11 @@ public sealed class EditorJointWireOverlayRenderer : IDisposable
 
     /// <summary>The color of the axes of a point.</summary>
     public static readonly Color PointColor = new(255, 215, 60, 240);
+
+    /// <summary>The color of a joint the selection cites.</summary>
+    public static readonly Color HighlightColor = new(255, 70, 200, 255);
+
+    private static readonly EditorJointLine[] NoLine = [];
 
     private readonly VertexPositionColor[] _vertices = new VertexPositionColor[MaxLines * 2];
     private readonly Effect _effect;
@@ -35,11 +40,16 @@ public sealed class EditorJointWireOverlayRenderer : IDisposable
     public int LastDrawnLineCount { get; private set; }
 
     public void Draw(GraphicsDevice graphicsDevice, in RenderFrame frame, IReadOnlyList<EditorJointLine> lines)
+        => Draw(graphicsDevice, frame, lines, NoLine);
+
+    /// <summary>Draws <paramref name="lines"/>, then <paramref name="highlights"/> over them; the highlights are never left out for the others.</summary>
+    public void Draw(GraphicsDevice graphicsDevice, in RenderFrame frame, IReadOnlyList<EditorJointLine> lines, IReadOnlyList<EditorJointLine> highlights)
     {
         ArgumentNullException.ThrowIfNull(graphicsDevice);
         ArgumentNullException.ThrowIfNull(lines);
+        ArgumentNullException.ThrowIfNull(highlights);
 
-        int vertexCount = FillVertices(lines, _vertices);
+        int vertexCount = FillVertices(lines, highlights, _vertices);
         LastDrawnLineCount = vertexCount / 2;
         if (vertexCount == 0)
         {
@@ -70,24 +80,48 @@ public sealed class EditorJointWireOverlayRenderer : IDisposable
     }
 
     /// <summary>The color of a line of <paramref name="kind"/>.</summary>
-    public static Color GetColor(EditorJointLineKind kind) => kind == EditorJointLineKind.Bone ? BoneColor : PointColor;
+    public static Color GetColor(EditorJointLineKind kind) => kind switch
+    {
+        EditorJointLineKind.Bone => BoneColor,
+        EditorJointLineKind.Highlight => HighlightColor,
+        _ => PointColor,
+    };
 
     /// <summary>
     /// Writes two vertices per line into <paramref name="vertices"/>, up to its length, and returns how many were written.
     /// Allocates nothing.
     /// </summary>
     internal static int FillVertices(IReadOnlyList<EditorJointLine> lines, VertexPositionColor[] vertices)
+        => FillVertices(lines, NoLine, vertices);
+
+    /// <summary>
+    /// Writes <paramref name="lines"/> then <paramref name="highlights"/>, two vertices per line, up to the length of
+    /// <paramref name="vertices"/>: the room of the highlights is kept first, so a full buffer leaves out ordinary lines only.
+    /// Returns how many vertices were written. Allocates nothing.
+    /// </summary>
+    internal static int FillVertices(IReadOnlyList<EditorJointLine> lines, IReadOnlyList<EditorJointLine> highlights, VertexPositionColor[] vertices)
     {
-        int count = Math.Min(lines.Count, vertices.Length / 2);
+        int capacity = vertices.Length / 2;
+        int highlightCount = Math.Min(highlights.Count, capacity);
+        int lineCount = Math.Min(lines.Count, capacity - highlightCount);
         int vertexCount = 0;
-        for (int index = 0; index < count; index++)
+        for (int index = 0; index < lineCount; index++)
         {
-            EditorJointLine line = lines[index];
-            Color color = GetColor(line.Kind);
-            vertices[vertexCount++] = new VertexPositionColor(line.Start, color);
-            vertices[vertexCount++] = new VertexPositionColor(line.End, color);
+            Write(lines[index], vertices, ref vertexCount);
+        }
+
+        for (int index = 0; index < highlightCount; index++)
+        {
+            Write(highlights[index], vertices, ref vertexCount);
         }
 
         return vertexCount;
+    }
+
+    private static void Write(in EditorJointLine line, VertexPositionColor[] vertices, ref int vertexCount)
+    {
+        Color color = GetColor(line.Kind);
+        vertices[vertexCount++] = new VertexPositionColor(line.Start, color);
+        vertices[vertexCount++] = new VertexPositionColor(line.End, color);
     }
 }

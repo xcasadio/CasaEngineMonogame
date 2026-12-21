@@ -236,6 +236,7 @@ public class WorldViewportPanel : IDisposable
     private readonly EditorHiddenEntityOverlayCollector _hiddenEntityOverlayCollector = new();
     private EditorHiddenEntityWireOverlayRenderer _hiddenEntityWireOverlayRenderer;
     private readonly EditorJointOverlayCollector _jointOverlayCollector = new();
+    private readonly List<EditorJointHighlight> _highlightedJoints = [];
     private EditorJointWireOverlayRenderer _jointWireOverlayRenderer;
     private EditorLightBillboardOverlayRenderer _lightBillboardOverlayRenderer;
     private EditorCameraBillboardOverlayRenderer _cameraBillboardOverlayRenderer;
@@ -373,6 +374,27 @@ public class WorldViewportPanel : IDisposable
     /// only while the view shows the editor overlays.
     /// </summary>
     internal bool DrawsJoints => _showJoints && (ShowEditorOverlays || !_isPlayModeActive);
+
+    /// <summary>The joints the selection cites, drawn highlighted even with the "Joints" button off (ADR-0354 O4).</summary>
+    internal IReadOnlyList<EditorJointHighlight> HighlightedJoints => _highlightedJoints;
+
+    /// <summary>
+    /// Replaces the joints drawn highlighted by <paramref name="joints"/>, copied; null or empty clears them. A joint is drawn only
+    /// while its mesh is in the world this view shows.
+    /// </summary>
+    public void SetHighlightedJoints(IReadOnlyList<EditorJointHighlight>? joints)
+    {
+        _highlightedJoints.Clear();
+        if (joints == null)
+        {
+            return;
+        }
+
+        for (int index = 0; index < joints.Count; index++)
+        {
+            _highlightedJoints.Add(joints[index]);
+        }
+    }
 
     private void SetShowJoints(bool value)
     {
@@ -3155,10 +3177,11 @@ public class WorldViewportPanel : IDisposable
             _hiddenEntityWireOverlayRenderer?.Draw(graphicsDevice, in frame, hiddenBounds);
         }
 
-        if (DrawsJoints)
+        bool drawsJoints = DrawsJoints;
+        if (drawsJoints || (_highlightedJoints.Count > 0 && (ShowEditorOverlays || !_isPlayModeActive)))
         {
-            var jointLines = _jointOverlayCollector.Collect(view.World);
-            _jointWireOverlayRenderer?.Draw(graphicsDevice, in frame, jointLines);
+            var jointLines = _jointOverlayCollector.Collect(view.World, drawsJoints, _highlightedJoints);
+            _jointWireOverlayRenderer?.Draw(graphicsDevice, in frame, jointLines, _jointOverlayCollector.HighlightLines);
         }
     }
 

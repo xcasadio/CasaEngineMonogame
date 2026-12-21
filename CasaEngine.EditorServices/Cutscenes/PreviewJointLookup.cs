@@ -3,6 +3,7 @@
 using CasaEngine.Framework.Animations;
 using CasaEngine.Framework.Effects;
 using CasaEngine.Framework.Scene.Entities;
+using CasaEngine.Framework.Scene.Entities.Components;
 
 namespace CasaEngine.EditorServices.Cutscenes;
 
@@ -31,17 +32,7 @@ public static class PreviewJointLookup
     public static void Collect(Entity? entity, string? childPath, List<PreviewJoint> joints)
     {
         ArgumentNullException.ThrowIfNull(joints);
-        if (entity == null)
-        {
-            return;
-        }
-
-        if (childPath != null && !EffectChildPath.TryResolve(entity, entity.Name, childPath, out entity, out _))
-        {
-            return;
-        }
-
-        SkeletonPoseModel? pose = PreviewClipLookup.FindSkinnedMesh(entity)?.CurrentModelPose;
+        SkeletonPoseModel? pose = FindMesh(entity, childPath)?.CurrentModelPose;
         if (pose == null)
         {
             return;
@@ -56,5 +47,39 @@ public static class PreviewJointLookup
                 joints.Add(new PreviewJoint(joint.Name, index, joint.SkinPaletteIndex >= 0));
             }
         }
+    }
+
+    /// <summary>
+    /// Finds the joint <paramref name="name"/> of <paramref name="entity"/>, or of its descendant at <paramref name="childPath"/>,
+    /// in the skeleton <see cref="Collect"/> lists: the mesh that holds it and its index. False when the name is empty or not in
+    /// that skeleton, or when the entity, the child, the mesh or its pose is missing.
+    /// </summary>
+    public static bool TryFind(Entity? entity, string? childPath, string? name, out SkinnedMeshComponent? mesh, out int index)
+    {
+        index = -1;
+        mesh = string.IsNullOrEmpty(name) ? null : FindMesh(entity, childPath);
+        if (mesh?.CurrentModelPose is { } pose && pose.Skeleton.TryGetJointIndex(name!, out index))
+        {
+            return true;
+        }
+
+        mesh = null;
+        index = -1;
+        return false;
+    }
+
+    private static SkinnedMeshComponent? FindMesh(Entity? entity, string? childPath)
+    {
+        if (entity == null)
+        {
+            return null;
+        }
+
+        if (childPath != null && !EffectChildPath.TryResolve(entity, entity.Name, childPath, out entity, out _))
+        {
+            return null;
+        }
+
+        return PreviewClipLookup.FindSkinnedMesh(entity);
     }
 }
