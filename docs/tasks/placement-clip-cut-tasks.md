@@ -94,7 +94,7 @@ D1 est le choix de l'auteur. D2 à D8 sont des propositions du rédacteur ; l'ap
 
 ## Phase 0 — Référence et démo d'avant
 
-### ⏳ T0.1 — Tests de caractérisation
+### ✅ T0.1 — Tests de caractérisation
 
 - Objectif : figer, avant toute modification, d'une part ce que D6 garde, d'autre part le dessin actuel des cas que D3 va changer, pour montrer l'écart ensuite.
 - Fichiers : `CasaEngine.Tests/Cutscenes/ManualClockPlacementClipCutTests.cs` (nouveau), outils de test repris de `ManualClockPlacementCutTests` (par une petite extraction locale si nécessaire, sans changer leurs attendus).
@@ -118,6 +118,10 @@ D1 est le choix de l'auteur. D2 à D8 sont des propositions du rédacteur ; l'ap
   3. Inventorier, dans `SkinnedMeshRenderPoseTests`, les tests de placement dont la séquence change d'animation entre deux `CaptureStep`, et les écrire sous la tâche.
 - Validation : `dotnet test --filter ManualClockPlacementClipCutTests` vert à `93dbc2fe0` ; suite complète verte ; builds des deux solutions.
 - Commit : `test(cutscenes): characterize zero-duration placements with a change of animation`
+- **Fait (2026-12-21).** `ManualClockPlacementClipCutTests` : 65 cas, verts sur le code de `93dbc2fe0` ; suite complète verte (13 836) ; builds des deux solutions et de `CasaEngine.Tests` sans erreur. Outils repris de `ManualClockPlacementCutTests` : `Draw` passe en `internal`, un clip `HalfBack` (joint racine à −1,35 sur toutes ses clés) y est ajouté, aucun attendu ne bouge. Le pas du placement est celui d'un `Event` « mark » levé juste avant le geste ; un `Event` « change » après le geste et le clip cache l'entité et passe l'opacité à 0,5 : dessinés par pas avec la racine seule coupée, dès α = 0 avec la coupe complète.
+  - **Écart constaté au code.** Un `PlayClip` avec `FadeSeconds > 0` est refusé sur une horloge pilotée par le jeu (`CutsceneDirector.GetWorldTimeReason`, `CutsceneDirector.cs:641`), seule horloge sur laquelle un geste est un placement (`RenderInterpolationClock` refusé ailleurs, `:121-124`). Le cas « `PlayClip` avec fondu » est donc un fondu lancé par l'hôte (`CrossFadeToAnimation`, depuis un `Event` au pas du placement), et la fin d'un fondu est testée sur un composant mis à jour par l'hôte (`Update`), hors directeur. D5 vaut pour ces écrivains ; ADR-0355 l'écrira.
+  - **Rattrapage différé.** Le pas non dessiné est lu au commit suivant, à la pose et aux valeurs du moment : le test ne relève que la racine et le squelette (de 1,4 à 1).
+  - **Inventaire de l'étape 3.** Dans `SkinnedMeshRenderPoseTests`, quatre tests changent l'état du contrôleur (`PlayAnimation`) entre deux `CaptureStep` sur une note prise, par l'outil `Place` : `ACompensatedPlacement_IsDrawnAtThePoseOfItsStepOverTheWholeInterval`, `ACompensatedPlacement_WhoseStateIsReplacedBeforeTheCapture_FreezesTheLogicPose`, `TwoPlacementsInAStep_AreJudgedFromTheRootBeforeTheFirstToTheLast` (tous trois compensés, donc déjà coupés) et `APlacementThatDoesNotMoveTheRoot_IsNotCompensated` (racine au repos, saut sous le minimum). **Aucun attendu ne change.** Les autres n'ont que des `Seek`, ou une note non prise.
 
 ### ⏳ T0.2 — Démo de recette, dans l'état d'avant
 

@@ -701,7 +701,7 @@ public sealed class ManualClockPlacementCutTests
         return sequence;
     }
 
-    private static Sample Draw(RenderInterpolationClock clock, Entity actor, SkinnedMeshComponent mesh)
+    internal static Sample Draw(RenderInterpolationClock clock, Entity actor, SkinnedMeshComponent mesh)
     {
         clock?.OpenRenderScope();
         try
@@ -831,6 +831,9 @@ public sealed class ManualClockPlacementCutTests
             CreateClip(skeleton, "Forth", 1f, new Vector3(3f, 0f, 0f), new Vector3(3f, 0f, 0f)),
             CreateTurnClip(skeleton, "FaceBack", MathHelper.PiOver2),
             CreateTurnClip(skeleton, "TurnBack", -MathHelper.ToRadians(120f)),
+
+            // A clip that compensates a move of 3 by less than half (cut, the body jumps by 1.65 of the 3): ADR-0355.
+            CreateClip(skeleton, "HalfBack", 1f, new Vector3(-1.35f, 0f, 0f), new Vector3(-1.35f, 0f, 0f)),
         ]);
 
         var skinnedMesh = new SkinnedMesh();
