@@ -250,7 +250,7 @@ Branche `chantier/model-attach-points` créée depuis `main` local `0a7d6145e` (
 - Commit : `docs(editor): document attach point nodes and the joint picker`
 - Fait : nouvelle page `docs/editor/world-viewport-joints-and-attach-points.md` (points d'attache, bouton « Joints », liste « Bone », repli texte), indexée dans `docs/editor/README.md` ; renvois et en-têtes `Verified against` mis à jour dans `cutscene-editor.md`, `visual-effects.md`, `editor-preferences.md` (clé `viewport.show_joints`). `demos-check-notes.md` ne liste pas ce sample : inchangé.
 
-### 🧪 T4.3 — Recette de l'auteur avec captures
+### ✅ T4.3 — Recette de l'auteur avec captures
 
 - Objectif : validation visuelle par l'auteur.
 - Sources : éditeur lancé avec `--remote`, captures par la commande de capture de la vue (`docs/editor/editor-remote-control.md`).
@@ -260,6 +260,9 @@ Branche `chantier/model-attach-points` créée depuis `main` local `0a7d6145e` (
 - Validation : 🧪 jusqu'à l'accord de l'auteur.
 - Commit : `docs(tasks): record joint picker recipe`
 - Fait (en attente de l'auteur) : captures 4, 5, la vue du monde avec « Joints » et deux images de l'aperçu de cutscene en lecture (0,6 s et 1,0 s, `tip_socket` et l'étincelle suivent le bras) dans `D:/development/r7-runs/joint-picker-20261221/`, avec un `README.md` qui dit ce que montre chaque capture ; prises par les options de capture de la ligne de commande (`--cutscene-select-action`, `--cutscene-preview-seek`, `--screenshot-out`), qui suffisaient sans `--remote`. La liste de la capture 4 est fermée : l'automatisation n'ouvre pas une liste déroulante. Les captures 1 à 3 (aperçu `.vfx`) ne sont pas automatisables, l'entité d'aperçu se choisit dans l'inspecteur et n'est pas enregistrée : étapes pour l'auteur dans ce `README.md`.
+- Recette de l'auteur du 2026-12-21, faite sur les captures du vérificateur (`D:/development/r7-runs/joint-picker-20261221/verify/`), citée mot pour mot : « Recette OK, fusionne — Avant la fusion : les deux tests manquants, l'intégration de main afb2c59a5 et les tests relancés. Ensuite, fusion dans main du moteur, en local, sans pousser. »
+- Décision de l'auteur du 2026-12-21 sur `__GltfRoot__`, listé comme point parce que la scène glTF de l'exemple avait deux nœuds de premier niveau, citée mot pour mot : « Corriger l'exemple (Recommandé) — Le glTF de l'exemple n'a plus qu'une racine, donc __GltfRoot__ disparaît de la liste. Aucun code ne change. » Fait en `46e5ca6a6` (`body` sous `root`) ; listes refaites dans `D:/development/r7-runs/joint-picker-20261221/single-root/` : `(none)`, `root`, `arm`, `tip_socket (point)`, `body (point)`.
+- Les deux tests manquants relevés par la vérification, faits en `86163cf9a`, chacun prouvé par sa mutation : maillage qui connaît son squelette sans pose → liste vide (repli sur `SkeletonDefinition` tué) ; mise en évidence résolue de nouveau quand l'aperçu `.vfx` recrée la doublure lors d'un rejeu (test GPU ; retrait du contrôle par référence dans `Update`, seul ou avec celui de `FlushPendingRefresh`, tué).
 
 ---
 
