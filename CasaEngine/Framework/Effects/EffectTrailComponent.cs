@@ -86,17 +86,21 @@ internal sealed class EffectTrailComponent : SceneComponent
         base.Detach();
     }
 
-    public override BoundingBox GetBoundingBox()
+    public override BoundingBox GetBoundingBox() => TryGetLivingBounds(out BoundingBox bounds) ? bounds : base.GetBoundingBox();
+
+    /// <summary>The box of the living segments at the last update of the logic, in world coordinates; false without a segment.</summary>
+    internal bool TryGetLivingBounds(out BoundingBox bounds)
     {
         EffectTrailView view = Samples.Logic;
         int segments = Samples.CountLivingSegments(view, LogicTime);
         if (segments == 0)
         {
-            return base.GetBoundingBox();
+            bounds = default;
+            return false;
         }
 
         Samples.Get(view, 0, out Vector3 basePosition, out Vector3 tipPosition, out _);
-        var bounds = new BoundingBox(Vector3.Min(basePosition, tipPosition), Vector3.Max(basePosition, tipPosition));
+        bounds = new BoundingBox(Vector3.Min(basePosition, tipPosition), Vector3.Max(basePosition, tipPosition));
         for (int age = 1; age <= segments; age++)
         {
             Samples.Get(view, age, out basePosition, out tipPosition, out _);
@@ -104,7 +108,7 @@ internal sealed class EffectTrailComponent : SceneComponent
             bounds.Max = Vector3.Max(bounds.Max, Vector3.Max(basePosition, tipPosition));
         }
 
-        return bounds;
+        return true;
     }
 
     public override void Draw(float elapsedTime)

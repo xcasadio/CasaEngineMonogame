@@ -958,6 +958,161 @@ public sealed class VisualEffectPreviewPlaybackTests
         }
     }
 
+    [Fact]
+    public void APreviewTrail_HasTheSameSegmentCornersAtAStepPlayedOneStepAtATimeLiveOrReachedByASeek()
+    {
+        float[] stepped = TrailCornersAtStep(5, playback =>
+        {
+            for (int step = 0; step < 5; step++)
+            {
+                playback.StepOnce();
+            }
+        });
+        float[] live = TrailCornersAtStep(5, playback =>
+        {
+            playback.Resume();
+            for (int step = 0; step < 5; step++)
+            {
+                playback.Update(1f / ClipRate);
+            }
+
+            playback.Pause();
+        });
+        float[] replayed = TrailCornersAtStep(5, playback =>
+        {
+            playback.ReplayTo(5.0 / ClipRate);
+            while (playback.ReplayTargetSeconds.HasValue)
+            {
+                playback.Update(0f);
+            }
+        });
+
+        // Several living segments, along the hand that the clip moves.
+        Assert.True(stepped.Length >= 3 * 6, $"{stepped.Length / 6} samples");
+        Assert.NotEqual(stepped[0], stepped[^6]);
+        Assert.Equal(stepped, live);
+        Assert.Equal(stepped, replayed);
+    }
+
+    [Fact]
+    public void ARestartAndThePlaybacksOwnLoop_StartATrailFromAnEmptyRing()
+    {
+        using var fixture = new Fixture();
+        var actor = fixture.AddClipStandIn();
+        var effect = HandTrail(duration: 4.0 / ClipRate);
+        using var playback = new VisualEffectPreviewPlayback(fixture.World)
+        {
+            StepsPerSecond = ClipRate, Target = actor.Owner, ClipName = "Reach", Loop = true,
+        };
+        Assert.True(playback.Start(effect), playback.Failure);
+        Assert.Equal(1L, TrailOf(fixture).Samples.Logic.Serial);
+        Assert.Empty(TrailCorners(fixture));
+
+        for (int step = 0; step < 3; step++)
+        {
+            playback.Update(1f / ClipRate);
+        }
+
+        float[] third = TrailCorners(fixture);
+        Assert.NotEmpty(third);
+
+        // A restart builds a new trail: the samples of the round before it are not drawn.
+        Assert.True(playback.Start(effect), playback.Failure);
+        Assert.Equal(1L, TrailOf(fixture).Samples.Logic.Serial);
+        Assert.Empty(TrailCorners(fixture));
+        for (int step = 0; step < 3; step++)
+        {
+            playback.Update(1f / ClipRate);
+        }
+
+        Assert.Equal(third, TrailCorners(fixture));
+
+        // The playback's own loop: the effect ends after its last step and starts again from step 0.
+        playback.Update(1f / ClipRate);
+        Assert.True(playback.HasEnded);
+        playback.Update(0f);
+        Assert.False(playback.HasEnded);
+        Assert.Equal(0, playback.StepIndex);
+        Assert.Equal(1L, TrailOf(fixture).Samples.Logic.Serial);
+        Assert.Empty(TrailCorners(fixture));
+    }
+
+    [Fact]
+    public void TheBoundsOfAPreviewTrail_AreThoseOfItsLivingSegmentsAndNoneWithoutASegment()
+    {
+        using var fixture = new Fixture();
+        var actor = fixture.AddClipStandIn();
+        using var playback = new VisualEffectPreviewPlayback(fixture.World)
+        {
+            StepsPerSecond = ClipRate, Target = actor.Owner, ClipName = "Reach", Loop = false,
+        };
+        playback.Pause();
+        Assert.True(playback.Start(HandTrail()), playback.Failure);
+        Entity entity = TrailOf(fixture).Owner;
+        Assert.False(VisualEffectPreviewPlayback.TryGetTrailBounds(entity, out _));
+        Assert.False(VisualEffectPreviewPlayback.TryGetTrailBounds(actor.Owner, out _));
+
+        for (int step = 0; step < 3; step++)
+        {
+            playback.StepOnce();
+        }
+
+        Assert.True(VisualEffectPreviewPlayback.TryGetTrailBounds(entity, out BoundingBox bounds));
+        float[] corners = TrailCorners(fixture);
+        for (int index = 0; index < corners.Length; index += 3)
+        {
+            var corner = new Vector3(corners[index], corners[index + 1], corners[index + 2]);
+            Assert.NotEqual(ContainmentType.Disjoint, bounds.Contains(corner));
+        }
+
+        Assert.Equal(corners.Where((_, index) => index % 3 == 0).Min(), bounds.Min.X, 5);
+        Assert.Equal(corners.Where((_, index) => index % 3 == 0).Max(), bounds.Max.X, 5);
+    }
+
+    private static float[] TrailCornersAtStep(int steps, Action<VisualEffectPreviewPlayback> advance)
+    {
+        using var fixture = new Fixture();
+        var actor = fixture.AddClipStandIn();
+        using var playback = new VisualEffectPreviewPlayback(fixture.World)
+        {
+            StepsPerSecond = ClipRate, Target = actor.Owner, ClipName = "Reach", Loop = false,
+        };
+        playback.Pause();
+        Assert.True(playback.Start(HandTrail()), playback.Failure);
+        advance(playback);
+        Assert.Equal(steps, playback.StepIndex);
+        return TrailCorners(fixture);
+    }
+
+    // A trail on the hand the Reach clip moves, alive for four steps.
+    private static VisualEffectAsset HandTrail(double duration = 1.0)
+    {
+        var effect = new VisualEffectAsset { Name = "swing", DurationSeconds = duration };
+        var trail = (VisualEffectTrailElement)VisualEffectAssetEditing.AddElement(effect, VisualEffectElementType.Trail);
+        trail.Anchor!.Bone = "Hand";
+        trail.SegmentLifetimeSeconds = 4.0 / ClipRate;
+        return effect;
+    }
+
+    private static EffectTrailComponent TrailOf(Fixture fixture)
+        => Assert.IsType<EffectTrailComponent>(Assert.Single(fixture.Elements()).RootComponent);
+
+    // The base and the tip of each sample that bounds a living segment, newest first.
+    private static float[] TrailCorners(Fixture fixture)
+    {
+        EffectTrailComponent trail = TrailOf(fixture);
+        EffectTrailView view = trail.Samples.Logic;
+        int segments = trail.Samples.CountLivingSegments(view, trail.LogicTime);
+        var values = new List<float>();
+        for (int age = 0; segments > 0 && age <= segments; age++)
+        {
+            trail.Samples.Get(view, age, out Vector3 basePosition, out Vector3 tipPosition, out _);
+            values.AddRange([basePosition.X, basePosition.Y, basePosition.Z, tipPosition.X, tipPosition.Y, tipPosition.Z]);
+        }
+
+        return values.ToArray();
+    }
+
     private static float[] PlacementsAtStep3(Action<Fixture> setUp, Action<VisualEffectPreviewPlayback> advance)
     {
         using var fixture = new Fixture();

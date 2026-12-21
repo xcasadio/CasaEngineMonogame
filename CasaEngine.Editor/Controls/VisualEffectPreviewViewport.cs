@@ -279,6 +279,10 @@ internal sealed class VisualEffectPreviewViewport : IDisposable
                 {
                     Include(particleBounds);
                 }
+                else if (VisualEffectPreviewPlayback.TryGetTrailBounds(entity, out var trailBounds))
+                {
+                    Include(trailBounds);
+                }
             }
         }
 

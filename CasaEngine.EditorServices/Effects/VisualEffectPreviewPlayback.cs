@@ -360,6 +360,21 @@ public sealed class VisualEffectPreviewPlayback : IDisposable
     }
 
     /// <summary>
+    /// The box of the living segments of a trail element whose entity is <paramref name="entity"/>, in world coordinates
+    /// (ADR-0353); false for another entity or a trail without a segment. The viewport frames an effect with it.
+    /// </summary>
+    public static bool TryGetTrailBounds(Entity entity, out BoundingBox bounds)
+    {
+        if (entity?.RootComponent is EffectTrailComponent trail)
+        {
+            return trail.TryGetLivingBounds(out bounds);
+        }
+
+        bounds = default;
+        return false;
+    }
+
+    /// <summary>
     /// Says why <paramref name="clipName"/> cannot be played on <paramref name="target"/>, the way PlayClip finds it, or null when
     /// it can. Null for no clip. The viewport asks it before the effect starts, to report a missing clip (ADR-0350).
     /// </summary>
