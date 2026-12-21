@@ -103,7 +103,7 @@ Branche `chantier/model-attach-points` créée depuis `main` local `0a7d6145e` (
 
 ## Phase 0 — Figer la voie existante et la décision
 
-### ⏳ T0.1 — Test : un nœud vide enfant d'un os de peau est cité par `PlaySound` et `PlayEffect`
+### ✅ T0.1 — Test : un nœud vide enfant d'un os de peau est cité par `PlaySound` et `PlayEffect`
 
 - Objectif : figer D1 par le chemin complet, du glTF lu par `GltfRiggedModelReader` jusqu'à la position et la rotation lues par les actions.
 - Fichiers : `CasaEngine.Tests/Cutscenes/AttachPointJointTests.cs` (nouveau ; nom à ajuster aux voisins).
@@ -115,6 +115,7 @@ Branche `chantier/model-attach-points` créée depuis `main` local `0a7d6145e` (
   5. Nom absent (`"tip_sockte"`) : l'action échoue avec le message actuel, qui nomme l'action, l'entité et l'os.
 - Validation : `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj --filter AttachPointJointTests` vert ; aucun fichier hors test touché.
 - Commit : `test(cutscenes): pin empty glTF child nodes as named attach joints`
+- Note de validation (2026-12-21) : `AttachPointJointTests` vert (5 tests). Le lecteur range les os de peau dans la palette avec un os factice en tête : `FlatListToBoneNodes` vaut `DummyBone0`, `root`, `arm`, sans `tip_socket` (`SkinPaletteIndex = -1`). Aucun fichier hors test touché.
 
 ### ⏳ T0.2 — ADR-0354
 
