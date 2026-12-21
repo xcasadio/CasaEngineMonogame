@@ -454,6 +454,62 @@ public sealed class VisualEffectPreviewPlaybackTests
     }
 
     [Fact]
+    public void PreflightKeepsATrailWithoutABone_OnAStandInWithoutASkinnedMesh()
+    {
+        using var fixture = new Fixture();
+        typeof(CasaEngineGame).GetField("<GameManager>k__BackingField", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .SetValue(fixture.World.Game, new GameManager(null));
+        var standIn = new Entity { Name = "Actor", RootComponent = new TransformComponent { LocalPosition = new Vector3(1, 2, 3) } };
+        fixture.World.AddEntity(standIn);
+        fixture.World.Update(0);
+        var asset = new VisualEffectAsset { Name = "swing", DurationSeconds = 1 };
+        VisualEffectAssetEditing.AddElement(asset, VisualEffectElementType.Trail);
+
+        using var playback = new VisualEffectPreviewPlayback(fixture.World) { StepsPerSecond = Rate, Target = standIn };
+        string? Probe(VisualEffectAsset candidate)
+        {
+            string? failure = playback.Start(candidate) ? null : playback.Failure;
+            playback.Stop();
+            return failure;
+        }
+
+        var assessment = VisualEffectPreviewAssessment.Check(asset, Probe, fixture.World.Game.AssetContentManager);
+
+        Assert.Equal(VisualEffectPreviewState.Ready, assessment.State);
+        Assert.Same(asset, assessment.PlayableAsset);
+        Assert.Empty(assessment.Problems);
+        Assert.Empty(fixture.Elements());
+    }
+
+    [Fact]
+    public void PreflightBlocksATrailOnABoneTheStandInDoesNotHave_WithoutANeutralPlace()
+    {
+        using var fixture = new Fixture();
+        fixture.AddSpawnStandIn();
+        var asset = new VisualEffectAsset { Name = "swing", DurationSeconds = 1 };
+        var trail = (VisualEffectTrailElement)VisualEffectAssetEditing.AddElement(asset, VisualEffectElementType.Trail);
+        trail.Anchor!.Bone = "Blade";
+        Entity standIn = fixture.World.Entities.First(entity => entity.Name == "Actor");
+
+        using var playback = new VisualEffectPreviewPlayback(fixture.World) { StepsPerSecond = Rate, Target = standIn };
+        string? Probe(VisualEffectAsset candidate)
+        {
+            string? failure = playback.Start(candidate) ? null : playback.Failure;
+            playback.Stop();
+            return failure;
+        }
+
+        var assessment = VisualEffectPreviewAssessment.Check(asset, Probe, fixture.World.Game.AssetContentManager);
+
+        Assert.Equal(VisualEffectPreviewState.Blocked, assessment.State);
+        Assert.Null(assessment.PlayableAsset);
+        Assert.Contains(assessment.Problems, problem => problem.Contains("Element 1") && problem.Contains("bone Blade") && problem.Contains("Blade"));
+        Assert.DoesNotContain(assessment.Problems, problem => problem.Contains("neutral"));
+        Assert.Equal("Blade", trail.Anchor.Bone);
+        Assert.Empty(fixture.Elements());
+    }
+
+    [Fact]
     public void PreflightReportsIndependentFailuresAndDoesNotMaskMissingModels()
     {
         using var fixture = new Fixture();

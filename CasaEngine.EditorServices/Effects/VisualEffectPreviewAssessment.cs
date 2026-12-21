@@ -126,7 +126,9 @@ public sealed record VisualEffectPreviewAssessment(
                     string label = Describe(index, element);
                     messages.Add($"{label}: {failure}");
                     usable = false;
-                    if (copyElement is not VisualEffectParticlesElement { VelocityFrame: not null }
+
+                    // A ribbon has no neutral place: a trail whose anchor fails is only reported (ADR-0353).
+                    if (copyElement is not VisualEffectParticlesElement { VelocityFrame: not null } and not VisualEffectTrailElement
                         && GetAnchor(copyElement) is { HasExtendedPlacement: false, BonePoseSample: EffectBonePoseSample.CurrentLogicalPose } anchor
                         && (anchor.Target != null || anchor.Targets.Count > 0))
                     {
@@ -191,6 +193,7 @@ public sealed record VisualEffectPreviewAssessment(
     {
         VisualEffectMeshElement mesh => mesh.Anchor,
         VisualEffectParticlesElement particles => particles.Anchor,
+        VisualEffectTrailElement trail => trail.Anchor,
         _ => null,
     };
 

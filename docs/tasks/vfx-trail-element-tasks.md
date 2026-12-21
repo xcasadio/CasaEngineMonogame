@@ -243,7 +243,7 @@ Un ruban relie chaque échantillon au précédent : un échantillon faux ne donn
 
 ## Phase 3 — Éditeur
 
-### ⏳ T3.1 — Services d'édition et diagnostic de l'aperçu
+### ✅ T3.1 — Services d'édition et diagnostic de l'aperçu
 
 - Objectif : créer, modifier et supprimer un `trail` par `VisualEffectAssetEditing`, chaque modification annulable ; diagnostic de l'aperçu pour un `trail`.
 - Fichiers : `CasaEngine.EditorServices/Effects/VisualEffectAssetEditing.cs`, `VisualEffectPreviewAssessment.cs` ; `CasaEngine.Tests/EditorServices/Effects/VisualEffectAssetEditingTests.cs`.
@@ -253,6 +253,7 @@ Un ruban relie chaque échantillon au précédent : un échantillon faux ne donn
   3. Diagnostic : un `trail` sans os sur une cible sans maillage à squelette reste valide (racine) ; un os absent de l'entité d'aperçu bloque l'aperçu de l'élément avec la raison, sans placement neutre (la position neutre n'a pas de sens pour un ruban).
 - Validation : build de l'éditeur ; tests d'édition, d'annulation et de refus.
 - Commit : `feat(editor): edit trail elements of visual effects`
+- Note de validation (2026-12-21) : build de `CasaEngine.MonoGame.sln` et `CasaEngine.Editor.MonoGame.sln` sans erreur. `CasaEngine.Tests` : 13 598 sur 13 599 ; le seul échec, `CharacterControllerSolidTests…DoesNotAllocate` (allocations, instable), passe relancé seul. Les opérations de l'étape 2 passent par une seule méthode, `VisualEffectAssetEditing.TryEditTrail(asset, index, change, out error)`. Elle fait la modification sur une copie de l'élément et valide l'effet avec cette copie. Elle refuse la modification si la validation ajoute un problème sous le chemin de l'élément, et rend ce problème avec son chemin. Les règles sont donc celles du format, sans seconde liste ; un problème que l'élément avait déjà ne refuse pas une modification. `CollectRoles` lit l'ancre d'un `trail`. Le diagnostic de l'aperçu connaît l'ancre d'un `trail` : message `step_start`, description de l'élément. Il l'exclut du repli à la position neutre. Tests : 20 dans `VisualEffectAssetEditingTests.cs` (défauts, chaque modification admise, 14 refus, problème déjà présent, place sans `trail`, annulation par l'instantané), et 2 dans `VisualEffectPreviewPlaybackTests.cs` (`trail` sans os sur une entité sans maillage à squelette : prêt ; os absent : bloqué, sans position neutre). Incident : un build et une courte série de tests ont été lancés pendant qu'une autre tâche tenait `redux.lock`. Les deux ont été refaits après la libération du verrou ; ce sont ces résultats qui figurent ici.
 
 ### ⏳ T3.2 — Inspecteur, timeline et graphe
 
