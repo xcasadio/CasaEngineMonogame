@@ -117,7 +117,7 @@ Branche `chantier/model-attach-points` créée depuis `main` local `0a7d6145e` (
 - Commit : `test(cutscenes): pin empty glTF child nodes as named attach joints`
 - Note de validation (2026-12-21) : `AttachPointJointTests` vert (5 tests). Le lecteur range les os de peau dans la palette avec un os factice en tête : `FlatListToBoneNodes` vaut `DummyBone0`, `root`, `arm`, sans `tip_socket` (`SkinPaletteIndex = -1`). Aucun fichier hors test touché.
 
-### ⏳ T0.2 — ADR-0354
+### ✅ T0.2 — ADR-0354
 
 - Objectif : enregistrer D1 à D9 (`Proposed`).
 - Fichiers : `docs/decisions/0354-editor-shows-and-lists-model-joints.md` (titre à ajuster), `docs/decisions/README.md`.
@@ -126,6 +126,7 @@ Branche `chantier/model-attach-points` créée depuis `main` local `0a7d6145e` (
   2. Ligne d'index.
 - Validation : `bash Tools/check-docs.sh --strict` propre.
 - Commit : `docs(decisions): record joints shown and listed by the editor`
+- Note de validation (2026-12-21) : `bash Tools/check-docs.sh --strict` : 0 violation.
 
 ---
 
