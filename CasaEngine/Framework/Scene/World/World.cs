@@ -38,6 +38,9 @@ public sealed class World : ObjectBase
     // Child entities destroyed since the last update (ADR-0248): the next update removes them from their parent.
     // Kept and cleared, so the update allocates nothing for it.
     private readonly List<Entity> _destroyedChildEntities = [];
+
+    // Entities that the current update removes. Kept and cleared, so the update allocates nothing for it.
+    private readonly List<Entity> _entitiesToRemove = [];
     private readonly HashSet<Guid> _warnedPolicyEntities = [];
 
     private readonly List<Entity> _entitiesVisible = new(1000);
@@ -895,7 +898,6 @@ public sealed class World : ObjectBase
         RuntimeSystems.AdvanceRenderInterpolationClocks(frameTime);
         GameplayModeRunner.Update(frameTime);
 
-        var toRemove = new List<Entity>();
         var diagnosticsBuilder = new EntityPolicyDiagnosticsBuilder(this);
         bool invalidateOnDemandViews = false;
 
@@ -908,12 +910,13 @@ public sealed class World : ObjectBase
         // AddRuntimeEntityImmediate): the loop walks the entities that were there when it began, the new ones are updated
         // from the next update.
         var entityCountAtStart = _entities.Count;
+        _entitiesToRemove.Clear();
         for (var entityIndex = 0; entityIndex < entityCountAtStart && entityIndex < _entities.Count; entityIndex++)
         {
             var entity = _entities[entityIndex];
             if (entity.ToBeRemoved)
             {
-                toRemove.Add(entity);
+                _entitiesToRemove.Add(entity);
                 SpatialServices.WorldIndex.Remove(entity);
             }
             else
@@ -939,7 +942,7 @@ public sealed class World : ObjectBase
             }
         }
 
-        foreach (var entity in toRemove)
+        foreach (var entity in _entitiesToRemove)
         {
             // Destroy has already disabled the entity, so its components got OnDisable; the phase is leaving from here.
             entity.BeginLeaving();
@@ -954,6 +957,7 @@ public sealed class World : ObjectBase
             DetachComponentsOfDiscardedEntity(entity);
         }
 
+        _entitiesToRemove.Clear();
         RemoveDestroyedChildEntities();
 
         SpatialServices.WorldIndex.ApplyPendingMoves();
@@ -983,9 +987,11 @@ public sealed class World : ObjectBase
             return true;
         }
 
-        foreach (var component in actor.Components)
+        // Index loop: a foreach over Entity.Components would box its enumerator at every update.
+        var components = actor.ComponentList;
+        for (var index = 0; index < components.Count; index++)
         {
-            if (component is SceneComponent sceneComponent
+            if (components[index] is SceneComponent sceneComponent
                 && (sceneComponent.IsBoundingBoxDirty || sceneComponent.HasBoundingBoxDirtyDescendant()))
             {
                 return true;

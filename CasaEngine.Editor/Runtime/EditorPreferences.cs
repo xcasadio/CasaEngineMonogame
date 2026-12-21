@@ -38,6 +38,9 @@ internal sealed record ViewportPreferences
 
     /// <summary>Shows, in a corner of the main world viewport, what the selected camera sees (the toolbar "Camera preview" button).</summary>
     public bool ShowCameraPreview { get; init; } = true;
+
+    /// <summary>Draws the bones and the points of the skinned models of the shown world (the toolbar "Joints" button, ADR-0354).</summary>
+    public bool ShowJoints { get; init; }
 }
 
 /// <summary>Per-user editor preferences, saved in <c>%APPDATA%/CasaEngine/editor.preferences.json</c> (ADR-0091).</summary>

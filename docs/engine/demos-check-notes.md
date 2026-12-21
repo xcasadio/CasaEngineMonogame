@@ -278,6 +278,36 @@ The attack of the gestures demo, built in code, played on one pair of skinned ac
   with the interpolation off is proven by the tests (`ManualClockRenderInterpolationTests`); the smoothness, on and off,
   is still to be seen by eye.
 
+### Placements compensated by a clip
+
+Set `CASAENGINE_PLACEMENT_CUT_SAMPLE=1` to replace the attack by four actors that idle for ten steps, then are placed by a
+gesture of no duration and play a clip on the same step (`CutsceneManualClockDemo.PlacementCut.cs`). Left to right:
+
+- compensated: `MoveBy` of 1.2 m toward the camera, then the idle clip with its root joint moved back by 1.2 m on all its
+  keys, built in the demo's code: the body stays where it was;
+- uncompensated: the same `MoveBy` with the idle clip as it is: the body jumps by 1.2 m;
+- turned: `FaceEntity` of no duration toward the centre of the ground, with the idle clip;
+- compensated, sync: the first case on a second clock that captures skinned poses synchronously, with its own director.
+
+The three first actors are on one director and one clock with deferred capture. The demo advances both clocks by the
+time of its frame (`AdvancesWithWorld = false`), steps both directors, then commits each clock after the steps of its
+director. The screen gives `Alpha`, the drawn step and, per actor, the mean distance of its drawn joints to where they were
+drawn in the last frame before the placement.
+
+- S holds or resumes: held, the logic stops and the drawing stays at `Alpha` 0.5, or at
+  `CASAENGINE_PLACEMENT_CUT_FREEZE_ALPHA` (from 0 up to, but not including, 1). R, while held, finishes the interval,
+  advances one step, commits and holds again. Space replays. The play starts again by itself 20 steps after its end.
+- `CASAENGINE_PLACEMENT_CUT_PAUSE_AT_PLACEMENT=1` holds the first play just after the commit of the placement (step 10),
+  from `Alpha` 0, for a capture (`CASAENGINE_CAPTURE_SCREENSHOT_PATH`, `CASAENGINE_CAPTURE_SCREENSHOT_DELAY_MS=6000`).
+- Before the rule of ADR-0352, held at step 10: both compensated actors are drawn 1.2 m ahead at `Alpha` 0 and 0.6 m at
+  0.5, like the uncompensated one at the start of the interval; the turned actor has turned at once (0.525 m). Checked on
+  2026-12-21 with captures at `Alpha` 0, 0.25 and 0.5.
+- With the rule of ADR-0352, held at step 10: both compensated actors stay 0.015 m from where they were at `Alpha` 0, 0.25
+  and 0.5 (the difference between the last idle frame and the first key of the shifted clip); the uncompensated actor
+  (1.2 m) and the turned actor (0.525 m) are drawn as before. S holds, R advances one step while held, Space replays:
+  checked on 2026-12-21 with injected key presses. Replayed while held, the roots are back home but the compensated actors
+  keep their shifted clip until the first step of the new play, so they are drawn 1.2 m behind until S resumes.
+
 
 ## Render interpolation demo
 

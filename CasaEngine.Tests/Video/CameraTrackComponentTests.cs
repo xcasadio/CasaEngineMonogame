@@ -476,13 +476,13 @@ public sealed class CameraTrackComponentTests
             {
                 rig.World.Update(0.25f);
                 clock.Advance(track.StandaloneTimeSeconds - clock.TimeSeconds);
-                long beforeCommit = GC.GetAllocatedBytesForCurrentThread();
+                long beforeCommit = AllocationWindow.Start();
                 clock.Commit(lateSeconds: 0.125d);
                 clock.Commit();
                 commitBytes += GC.GetAllocatedBytesForCurrentThread() - beforeCommit;
 
                 clock.Advance((i % 5) * 0.03125d);
-                long beforeDraw = GC.GetAllocatedBytesForCurrentThread();
+                long beforeDraw = AllocationWindow.Start();
                 clock.OpenRenderScope();
                 var frame = RenderFrameFactory.From(camera);
                 sum += frame.CameraPosition.X + frame.Projection.M11;

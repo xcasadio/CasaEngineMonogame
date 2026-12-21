@@ -367,10 +367,13 @@ public sealed class VisualEffectTrailFormatTests(ITestOutputHelper output)
     /// The SHA-256 of the UTF-8 text that the serializer of the base commit (<c>0a7d6145e</c>) writes for each <c>.vfx</c> of
     /// <c>Projects/</c>, indented, measured on 2026-12-21. The files are written by hand, so this text is not the file itself
     /// (<c>2</c> becomes <c>2.0</c>): what must not move is the text the serializer writes for them.
+    /// <c>AttachPointSpark.vfx</c> came with the merge of <c>main</c> <c>5369372bb</c>: its print is the text the serializer of
+    /// that commit writes, measured on 2026-12-21; the serializer did not change between the base and that commit.
     /// </summary>
     private static readonly Dictionary<string, string> BaseWrites = new(StringComparer.Ordinal)
     {
         ["AnchorStepPose.vfx"] = "0D034A7909682771202706C32DE89408FD30D14198F37E0369CFDD8D9C2AC96B",
+        ["AttachPointSpark.vfx"] = "15B5866188DFCAE8E01B1EC9FA9EE833C52D71B1BA0208A1B75345540E948310",
         ["HandSparkPreview.vfx"] = "97B1418A457D751FFA1E5EBDF28D11FF8D9E4D0DAAD0497394A22AD54BED1F5B",
         ["ParticleBillboardPivot.vfx"] = "EED63F257743652E2A5973EA0FD41C611DBEDBD5C29506164BB350CC88CB1084",
         ["ParticleContacts.vfx"] = "EE3B2E3CE886D70A5A93E1504EDFE8D009ADD193BFA243825C815A32686BFDA0",

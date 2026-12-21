@@ -57,7 +57,7 @@ public sealed class PlayCameraTrackFollowEditorTests
         Assert.Equal(CutsceneActionPropertySemantic.Entity, properties[0].Semantic);
         Assert.Equal(CutsceneActionPropertySemantic.CameraTrack, properties[1].Semantic);
         Assert.Equal(CutsceneActionPropertySemantic.Entity, properties[2].Semantic);
-        Assert.Equal(CutsceneActionPropertySemantic.Plain, properties[3].Semantic);
+        Assert.Equal(CutsceneActionPropertySemantic.Joint, properties[3].Semantic);
 
         // StartCameraTrack does not follow (ADR-0320), and names a track as PlayCameraTrack does (ADR-0326).
         var start = CutsceneActionPropertyEditor.GetProperties(CutsceneActionTypes.StartCameraTrack);

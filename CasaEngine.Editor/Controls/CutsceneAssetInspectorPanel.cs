@@ -51,6 +51,10 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
     private readonly IWindowInputSource? _windowInputSource;
     private readonly CutscenePreviewSession? _preview;
     private CutsceneClipDurationLookup? _timelineClipDurationsForTests;
+    private bool _hasPreviewWorldForTests;
+    private readonly List<EditorJointHighlight> _highlightedJoints = [];
+    private CasaEngine.Framework.Scene.World.World? _previewWorldForTests;
+    private CutscenePreviewBinding _previewBindingForTests = CutscenePreviewBinding.None;
     private WorldViewportPanel? _previewViewport;
     private CutsceneScreenFadeOverlay? _screenFadeOverlay;
     private MGComboBox<string>? _worldCombo;
@@ -124,6 +128,63 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
         _timelineClipDurationsForTests = lookup;
     }
 
+    /// <summary>The world the preview plays in, or null; a test may give its own (<see cref="SetPreviewWorldForTests"/>).</summary>
+    internal CasaEngine.Framework.Scene.World.World? PreviewWorld => _hasPreviewWorldForTests ? _previewWorldForTests : _preview?.World;
+
+    /// <summary>The binding of the cutscene in <see cref="PreviewWorld"/> (ADR-0313), or <see cref="CutscenePreviewBinding.None"/>.</summary>
+    internal CutscenePreviewBinding PreviewBinding => _hasPreviewWorldForTests ? _previewBindingForTests : _preview?.Binding ?? CutscenePreviewBinding.None;
+
+    /// <summary>
+    /// Raised each time the preview world is put again in the view: another world was chosen, or the world was loaded again for a
+    /// play, so its entities, and the joints a bone can name (ADR-0354), may have changed.
+    /// </summary>
+    internal event Action<CutsceneAssetInspectorPanel>? PreviewWorldChanged;
+
+    /// <summary>Tests: the world and the binding of <see cref="PreviewWorld"/> and <see cref="PreviewBinding"/>, without a preview session.</summary>
+    internal void SetPreviewWorldForTests(CasaEngine.Framework.Scene.World.World? world, CutscenePreviewBinding binding)
+    {
+        _hasPreviewWorldForTests = true;
+        _previewWorldForTests = world;
+        _previewBindingForTests = binding;
+        PreviewWorldChanged?.Invoke(this);
+        RefreshHighlightedJoints();
+    }
+
+    /// <summary>
+    /// The joints the selected action cites through its <see cref="CutsceneActionPropertySemantic.Joint"/> properties, in the
+    /// preview world (ADR-0354), as given to the preview view to draw highlighted.
+    /// </summary>
+    internal IReadOnlyList<EditorJointHighlight> HighlightedJoints => _highlightedJoints;
+
+    // Resolved again when the selection, the document or the preview world changes: a joint of a replaced world is never kept.
+    private void RefreshHighlightedJoints()
+    {
+        _highlightedJoints.Clear();
+        var action = _selectedAction;
+        var world = PreviewWorld;
+        if (action != null && world != null)
+        {
+            var binding = PreviewBinding;
+            foreach (var property in CutsceneActionPropertyEditor.GetProperties(action))
+            {
+                if (property.Semantic == CutsceneActionPropertySemantic.Joint
+                    && CutsceneJointChoices.TryFindCited(world, binding, action, property, out var mesh, out int index))
+                {
+                    _highlightedJoints.Add(new EditorJointHighlight(mesh!, index));
+                }
+            }
+        }
+
+        _previewViewport?.SetHighlightedJoints(_highlightedJoints);
+    }
+
+    /// <summary>
+    /// Adds the joints <paramref name="property"/> of <paramref name="action"/> can name in the preview world
+    /// (<see cref="CutsceneJointChoices"/>, ADR-0354); nothing without a preview world.
+    /// </summary>
+    internal void CollectJointChoices(CutsceneActionData action, CutsceneActionProperty property, List<PreviewJoint> joints)
+        => CutsceneJointChoices.Collect(PreviewWorld, PreviewBinding, action, property, joints);
+
     public CutsceneAsset? LoadedCutsceneAsset => _session?.Asset;
 
     public string? LoadedRelativePath => _loadedRelativePath;
@@ -194,6 +255,7 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
         }
 
         _selectedAction = action;
+        RefreshHighlightedJoints();
         SelectionChanged?.Invoke(this);
     }
 
@@ -1084,6 +1146,7 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
 
         _preview?.ClearTimings();
         RestartPreviewAfterChange();
+        RefreshHighlightedJoints();
 
         DocumentChanged?.Invoke(this);
     }
@@ -2206,6 +2269,8 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
 
     private void ApplyPreviewWorldToViewport(bool keepCamera = false)
     {
+        PreviewWorldChanged?.Invoke(this);
+        RefreshHighlightedJoints();
         if (_previewViewport == null || _preview == null)
         {
             return;

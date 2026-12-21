@@ -182,7 +182,7 @@ public class FrameRateLimiterTests
         limiter.EndFrame();
         limiter.EndFrame();
 
-        long before = GC.GetAllocatedBytesForCurrentThread();
+        long before = AllocationWindow.Start();
         for (var i = 0; i < 100; i++)
         {
             clock.Timestamp += 500;
