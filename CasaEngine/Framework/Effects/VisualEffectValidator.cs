@@ -1,4 +1,5 @@
 using CasaEngine.Framework.Cutscenes;
+using CasaEngine.Framework.Rendering.Models;
 using Microsoft.Xna.Framework;
 
 namespace CasaEngine.Framework.Effects;
@@ -167,9 +168,158 @@ public static class VisualEffectValidator
             case VisualEffectBoundMeshesElement bound:
                 ValidateBoundTarget(bound, path, result);
                 break;
+            case VisualEffectTrailElement trail:
+                ValidateTrail(trail, path, result);
+                break;
         }
 
         ValidateTracks(asset, element, path, result);
+    }
+
+    private static void ValidateTrail(VisualEffectTrailElement trail, string path, VisualEffectValidationResult result)
+    {
+        ValidateTrailAnchor(trail.Anchor, $"{path}.anchor", result);
+
+        if (!IsFinite(trail.Base))
+        {
+            result.AddError($"{path}.base", "must be three finite numbers.");
+        }
+
+        if (!IsFinite(trail.Tip))
+        {
+            result.AddError($"{path}.tip", "must be three finite numbers.");
+        }
+        else if (IsFinite(trail.Base) && trail.Base == trail.Tip)
+        {
+            result.AddError($"{path}.tip", "must differ from base: the width of the ribbon is the distance from base to tip.");
+        }
+
+        if (trail.TextureAssetId == Guid.Empty)
+        {
+            result.AddError($"{path}.texture", "must name a texture, or be left out for a white ribbon.");
+        }
+
+        VisualEffectUvRect uv = trail.UvRect;
+        if (!float.IsFinite(uv.U0) || !float.IsFinite(uv.V0) || !float.IsFinite(uv.U1) || !float.IsFinite(uv.V1))
+        {
+            result.AddError($"{path}.uv_rect", "must be four finite numbers.");
+        }
+
+        if (!Enum.IsDefined(trail.TextureMode))
+        {
+            result.AddError($"{path}.texture_mode", $"{(int)trail.TextureMode} is not a texture mode.");
+        }
+
+        if (!double.IsFinite(trail.SegmentLifetimeSeconds) || trail.SegmentLifetimeSeconds <= 0.0)
+        {
+            result.AddError($"{path}.segment_lifetime_seconds", "must be a finite number greater than zero.");
+        }
+
+        if (trail.MaxSamples is < VisualEffectTrailElement.MinSamples or > VisualEffectTrailElement.MaxSamplesLimit)
+        {
+            result.AddError($"{path}.max_samples", $"{trail.MaxSamples} is not from {VisualEffectTrailElement.MinSamples} to {VisualEffectTrailElement.MaxSamplesLimit}.");
+        }
+
+        if (trail.Blend is not (RiggedMaterialBlendMode.Alpha or RiggedMaterialBlendMode.Additive))
+        {
+            result.AddError($"{path}.blend", "a trail element is drawn alpha or additive.");
+        }
+
+        if (trail.AgeColorStart.HasValue != trail.AgeColorEnd.HasValue)
+        {
+            result.AddError($"{path}.age_color", "needs both start and end.");
+        }
+
+        if (trail.AgeColorStart is { } start && !IsFinite(start))
+        {
+            result.AddError($"{path}.age_color.start", "must be four finite numbers.");
+        }
+
+        if (trail.AgeColorEnd is { } end && !IsFinite(end))
+        {
+            result.AddError($"{path}.age_color.end", "must be four finite numbers.");
+        }
+    }
+
+    // ADR-0353: a trail follows a single target, optionally one of its bones; it takes no anchor from the action.
+    private static void ValidateTrailAnchor(EffectAnchorData? anchor, string path, VisualEffectValidationResult result)
+    {
+        if (anchor == null)
+        {
+            result.AddError(path, "a trail element needs an anchor with a target.");
+            return;
+        }
+
+        if (anchor.Target == null)
+        {
+            result.AddError($"{path}.target", "a trail element needs the name of an entity or a $role.");
+        }
+        else
+        {
+            ValidateEntityReference(anchor.Target, $"{path}.target", result);
+        }
+
+        ValidateChildPath(anchor.ChildPath, $"{path}.child_path", result);
+        if (anchor.Bone != null && string.IsNullOrWhiteSpace(anchor.Bone))
+        {
+            result.AddError($"{path}.bone", "must name a bone.");
+        }
+
+        if (GetBonePoseSampleError(anchor) is { } bonePoseSampleError)
+        {
+            result.AddError($"{path}.bone_pose_sample", bonePoseSampleError);
+        }
+
+        const string unsupported = "is not supported in the anchor of a trail element.";
+        if (anchor.Position.HasValue)
+        {
+            result.AddError($"{path}.position", unsupported);
+        }
+
+        if (anchor.Targets.Count > 0)
+        {
+            result.AddError($"{path}.targets", unsupported);
+        }
+
+        if (anchor.Offset != Vector3.Zero)
+        {
+            result.AddError($"{path}.offset", unsupported + " Use base and tip.");
+        }
+
+        if (anchor.OffsetScaleParameters.Count > 0)
+        {
+            result.AddError($"{path}.offset_scale", unsupported);
+        }
+
+        if (anchor.OffsetTurnParameter != null)
+        {
+            result.AddError($"{path}.offset_turn_degrees", unsupported);
+        }
+
+        if (anchor.OffsetAddParameters.Count > 0)
+        {
+            result.AddError($"{path}.offset_add", unsupported);
+        }
+
+        if (anchor.InheritBoneRotation)
+        {
+            result.AddError($"{path}.inherit_bone_rotation", unsupported);
+        }
+
+        if (anchor.OffsetInBoneSpace)
+        {
+            result.AddError($"{path}.offset_in_bone_space", unsupported);
+        }
+
+        if (anchor.GroundHeight.HasValue)
+        {
+            result.AddError($"{path}.ground_height", unsupported);
+        }
+
+        if (!anchor.Follow)
+        {
+            result.AddError($"{path}.follow", unsupported + " A trail follows its anchor at every step.");
+        }
     }
 
     private static void ValidateBoundTarget(VisualEffectBoundMeshesElement bound, string path, VisualEffectValidationResult result)
@@ -371,11 +521,11 @@ public static class VisualEffectValidator
                 result.AddError(trackPath, $"a {DescribeType(element.Type)} element cannot animate {VisualEffectProperties.GetName(entry.Property)}.");
             }
 
-            ValidateTrack(asset, entry.Property, entry.Track, trackPath, result);
+            ValidateTrack(asset, element.Type, entry.Property, entry.Track, trackPath, result);
         }
     }
 
-    private static void ValidateTrack(VisualEffectAsset asset, VisualEffectProperty property, EffectTrack track, string path, VisualEffectValidationResult result)
+    private static void ValidateTrack(VisualEffectAsset asset, VisualEffectElementType elementType, VisualEffectProperty property, EffectTrack track, string path, VisualEffectValidationResult result)
     {
         EffectTrackKind? fixedKind = VisualEffectProperties.GetFixedKind(property);
         if (fixedKind != null && track.Kind != fixedKind)
@@ -404,6 +554,11 @@ public static class VisualEffectValidator
             if (track.Kind == EffectTrackKind.Enum && !VisualEffectProperties.IsEnumValueDefined(property, (int)MathF.Round(key.Value.X)))
             {
                 result.AddError($"{path}.keys[{index}].v", $"{key.Value.X} is not a value of {VisualEffectProperties.GetName(property)}: use {VisualEffectProperties.GetEnumValueNamesText(property)}.");
+            }
+            else if (elementType == VisualEffectElementType.Trail && property == VisualEffectProperty.Blend
+                && (int)MathF.Round(key.Value.X) == (int)RiggedMaterialBlendMode.Subtractive)
+            {
+                result.AddError($"{path}.keys[{index}].v", "a trail element is drawn alpha or additive.");
             }
         }
 
@@ -456,6 +611,7 @@ public static class VisualEffectValidator
         {
             VisualEffectElementType.Mesh => "mesh",
             VisualEffectElementType.Particles => "particles",
+            VisualEffectElementType.Trail => "trail",
             _ => "bound_meshes",
         };
     }
@@ -463,5 +619,10 @@ public static class VisualEffectValidator
     private static bool IsFinite(Vector3 value)
     {
         return float.IsFinite(value.X) && float.IsFinite(value.Y) && float.IsFinite(value.Z);
+    }
+
+    private static bool IsFinite(Vector4 value)
+    {
+        return float.IsFinite(value.X) && float.IsFinite(value.Y) && float.IsFinite(value.Z) && float.IsFinite(value.W);
     }
 }

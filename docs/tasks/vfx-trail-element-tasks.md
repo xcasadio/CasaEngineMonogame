@@ -177,7 +177,7 @@ Un ruban relie chaque échantillon au précédent : un échantillon faux ne donn
 
 ## Phase 1 — Format
 
-### ⏳ T1.1 — Modèle, sérialisation v5 et validation de l'élément `trail`
+### ✅ T1.1 — Modèle, sérialisation v5 et validation de l'élément `trail`
 
 - Objectif : le type `VisualEffectElementType.Trail` (ajouté **en dernier** dans l'énumération), la classe `VisualEffectTrailElement`, sa lecture et son écriture en version 5, et ses règles de validation ; aucun changement pour un fichier sans `trail`.
 - Fichiers : `CasaEngine/Framework/Effects/VisualEffectElements.cs`, `VisualEffectAsset.cs` (`CurrentVersion = 5`, `TrailVersion = 5`), `Serialization/VisualEffectAssetJsonSerializer.cs`, `VisualEffectValidator.cs` ; `CasaEngine.Tests/Effects/VisualEffectAssetSerializationTests.cs`, nouveau `CasaEngine.Tests/Effects/VisualEffectTrailFormatTests.cs`.
@@ -189,6 +189,7 @@ Un ruban relie chaque échantillon au précédent : un échantillon faux ne donn
   5. Messages de chargement avec le chemin de la clé, comme les autres éléments.
 - Validation : build des deux solutions ; tests : aller-retour d'un `trail` complet et d'un `trail` minimal (octets stables à la seconde écriture), refus sous la version 4, refus de chaque clé interdite, défauts ; **chaque `.vfx` de `Projects/` réécrit à l'octet près** (test qui énumère les fichiers) ; `VisualEffectLegacyBaselineTests` vert.
 - Commit : `feat(effects): add the trail element to the visual effect format`
+- Note de validation (2026-12-21) : build de `CasaEngine.sln` et `CasaEngine.Editor.sln` sans erreur ; `CasaEngine.Tests` : 13 546 réussis sur 13 547, le seul échec (`OpenAlCallbackDeviceLossTests`, attente de 37 ms) passe relancé seul ; 43 tests dans `VisualEffectTrailFormatTests.cs` (le fichier de sérialisation existant n'a pas eu à changer). Les huit `.vfx` de `Projects/` sont écrits à la main : la sortie du sérialiseur n'est pas égale à leurs octets, même au commit de base. Le test épingle donc l'empreinte SHA-256 de la sortie du sérialiseur au commit de base `0a7d6145e`, mesurée sur un build de ce commit et égale à celle de la branche pour les huit fichiers. Il vérifie aussi que la version ne change pas et que deux écritures donnent les mêmes octets. Jusqu'à T2.1, un effet qui contient un `trail` refuse de démarrer (« unknown element type »). Les sous-modules `MGUI` et `NvgSharp` ont été initialisés dans le worktree, à leurs pointeurs, sans changement.
 
 ---
 

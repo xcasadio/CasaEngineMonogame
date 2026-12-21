@@ -2241,6 +2241,7 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
         {
             VisualEffectElementType.Mesh => "mesh",
             VisualEffectElementType.Particles => "particles",
+            VisualEffectElementType.Trail => "trail",
             _ => "bound meshes",
         };
     }

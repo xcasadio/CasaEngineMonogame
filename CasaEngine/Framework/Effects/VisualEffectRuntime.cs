@@ -336,6 +336,7 @@ public sealed class VisualEffectRuntime
         {
             VisualEffectElementType.Mesh => "mesh",
             VisualEffectElementType.Particles => "particles",
+            VisualEffectElementType.Trail => "trail",
             _ => "bound_meshes",
         };
         return string.IsNullOrEmpty(element.Name) ? type : $"{type} '{element.Name}'";
