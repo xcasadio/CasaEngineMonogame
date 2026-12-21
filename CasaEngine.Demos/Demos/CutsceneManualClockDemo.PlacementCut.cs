@@ -15,17 +15,21 @@ using Microsoft.Xna.Framework.Graphics;
 namespace CasaEngine.Demos.Demos;
 
 /// <summary>
-/// The placement cut sample of the manual clock demo (<c>CASAENGINE_PLACEMENT_CUT_SAMPLE=1</c>): four actors on directors at
+/// The placement cut sample of the manual clock demo (<c>CASAENGINE_PLACEMENT_CUT_SAMPLE=1</c>): six actors on directors at
 /// 15 steps per second, drawn on render clocks the demo advances itself. At step 10 each actor is placed by a gesture of no
-/// duration and plays a clip on the same step:
+/// duration and, all but one, plays a clip on the same step:
 /// <list type="bullet">
+/// <item>"partial" moves its root by 1.2 m and plays the idle clip shifted back by 0.45 of that move: its body would jump
+/// by 0.55 of the move if its skeleton were cut with the root;</item>
 /// <item>"compensated" moves its root by 1.2 m and plays the idle clip shifted back by 1.2 m on all its keys: its body stays where it was;</item>
 /// <item>"uncompensated" makes the same move with the idle clip as it is: its body jumps by 1.2 m;</item>
 /// <item>"turned" faces the ground centre at once with the idle clip;</item>
-/// <item>"compensated, sync" is the first case on a clock of its own that captures skinned poses synchronously, with its own director.</item>
+/// <item>"compensated, sync" is the first case on a clock of its own that captures skinned poses synchronously, with its own director;</item>
+/// <item>"no change" makes the same move and plays no clip on that step: its idle clip goes on.</item>
 /// </list>
 /// The screen gives <c>Alpha</c>, the drawn step and, per actor, the mean distance of its drawn joints to where they were drawn
-/// in the last frame before the placement.
+/// in the last frame before the placement, and the share of the jump of the root alone that cutting the skeleton with the
+/// root would leave, computed by the demo on the logic pose of the step.
 /// </summary>
 public sealed partial class CutsceneManualClockDemo
 {
@@ -35,10 +39,14 @@ public sealed partial class CutsceneManualClockDemo
     private const int PlacementWaitSteps = 10;
     private const int PlacementHoldSteps = 20;
     private const string ShiftedIdleClip = "IdleShiftedBack";
+    private const string PartlyShiftedIdleClip = "IdleShiftedPartlyBack";
+    private const float PartialShare = 0.45f;
     private const string PlacedEvent = "placed";
     private const string CompensatedRole = "compensated";
     private const string UncompensatedRole = "uncompensated";
     private const string TurnedRole = "turned";
+    private const string PartialRole = "partial";
+    private const string NoChangeRole = "unchanged";
     private const float DefaultPlacementFreezeAlpha = 0.5f;
     private static readonly Vector3 PlacementOffset = new(0f, 0f, 1.2f);
 
@@ -53,6 +61,7 @@ public sealed partial class CutsceneManualClockDemo
     private bool _placementPauseRequested;
     private bool _placementPauseAtPlacement;
     private bool _placementReferencePending;
+    private bool _placementRatioPending;
     private float _placementFreezeAlpha = DefaultPlacementFreezeAlpha;
     private long _placedStep = -1;
     private long _placementCommittedStep;
@@ -81,6 +90,10 @@ public sealed partial class CutsceneManualClockDemo
         public Vector3[] LastDrawn { get; set; } = [];
 
         public Vector3[] Reference { get; set; } = [];
+
+        public Vector3[] LastDrawnModel { get; set; } = [];
+
+        public float Ratio { get; set; } = float.NaN;
 
         public bool HasReference { get; set; }
 
@@ -117,6 +130,7 @@ public sealed partial class CutsceneManualClockDemo
         }
 
         clips.Add(CreateShiftedClip(idle, ShiftedIdleClip, -PlacementOffset));
+        clips.Add(CreateShiftedClip(idle, PartlyShiftedIdleClip, -PartialShare * PlacementOffset));
         riggedModel.OverrideRuntimeAnimationAssets(riggedModel.SkeletonDefinition, clips);
         var skinnedMesh = new SkinnedMesh();
         skinnedMesh.SetRiggedModel(riggedModel);
@@ -134,12 +148,18 @@ public sealed partial class CutsceneManualClockDemo
             CreatePlacementActor("uncompensated", skinnedMesh, _clock, new Vector3(-1.1f, 0f, -0.6f)),
             CreatePlacementActor("turned", skinnedMesh, _clock, new Vector3(1.1f, 0f, -0.6f)),
             CreatePlacementActor("compensated, sync", skinnedMesh, _placementSyncClock, new Vector3(3.3f, 0f, -0.6f)),
+
+            // A back row, between the actors of the front row.
+            CreatePlacementActor("partial", skinnedMesh, _clock, new Vector3(-2.2f, 0f, -4.2f)),
+            CreatePlacementActor("no change", skinnedMesh, _clock, new Vector3(2.2f, 0f, -4.2f)),
         ];
 
         _placementRoles[CompensatedRole] = _placementActors[0].Entity;
         _placementRoles[UncompensatedRole] = _placementActors[1].Entity;
         _placementRoles[TurnedRole] = _placementActors[2].Entity;
         _placementSyncRoles[CompensatedRole] = _placementActors[3].Entity;
+        _placementRoles[PartialRole] = _placementActors[4].Entity;
+        _placementRoles[NoChangeRole] = _placementActors[5].Entity;
 
         _director = _world.RuntimeSystems.CreateCutsceneDirector(StepsPerSecond);
         _director.RenderInterpolationClock = _clock;
@@ -159,12 +179,16 @@ public sealed partial class CutsceneManualClockDemo
                     CreatePlacementSequence(CompensatedRole, new MoveByCutsceneActionData { EntityName = CutsceneRoles.ToReference(CompensatedRole), Offset = PlacementOffset }, ShiftedIdleClip, raisesEvent: true),
                     CreatePlacementSequence(UncompensatedRole, new MoveByCutsceneActionData { EntityName = CutsceneRoles.ToReference(UncompensatedRole), Offset = PlacementOffset }, IdleClip, raisesEvent: false),
                     CreatePlacementSequence(TurnedRole, new FaceEntityCutsceneActionData { EntityName = CutsceneRoles.ToReference(TurnedRole), TowardName = groundName }, IdleClip, raisesEvent: false),
+                    CreatePlacementSequence(PartialRole, new MoveByCutsceneActionData { EntityName = CutsceneRoles.ToReference(PartialRole), Offset = PlacementOffset }, PartlyShiftedIdleClip, raisesEvent: false),
+                    CreatePlacementSequence(NoChangeRole, new MoveByCutsceneActionData { EntityName = CutsceneRoles.ToReference(NoChangeRole), Offset = PlacementOffset }, clip: null, raisesEvent: false),
                 },
             },
         };
         _placementAsset.Roles.Add(CompensatedRole);
         _placementAsset.Roles.Add(UncompensatedRole);
         _placementAsset.Roles.Add(TurnedRole);
+        _placementAsset.Roles.Add(PartialRole);
+        _placementAsset.Roles.Add(NoChangeRole);
         _placementSyncAsset = new CutsceneAsset
         {
             Name = "PlacementCutSync",
@@ -184,11 +208,13 @@ public sealed partial class CutsceneManualClockDemo
         return new PlacementActor(label, entity, mesh, clock, home)
         {
             LastDrawn = new Vector3[jointCount],
+            LastDrawnModel = new Vector3[jointCount],
             Reference = new Vector3[jointCount],
         };
     }
 
-    // The idle clip, then at step 10 the placement of no duration and its clip on the same step, then a hold.
+    // The idle clip, then at step 10 the placement of no duration and its clip on the same step (none when clip is null:
+    // the idle clip goes on), then a hold.
     private static SequenceCutsceneActionData CreatePlacementSequence(string role, CutsceneActionData placement, string clip, bool raisesEvent)
     {
         string actor = CutsceneRoles.ToReference(role);
@@ -201,7 +227,11 @@ public sealed partial class CutsceneManualClockDemo
         }
 
         sequence.Actions.Add(placement);
-        sequence.Actions.Add(new PlayClipCutsceneActionData { EntityName = actor, Clip = clip, Loop = true, Wait = PlayClipWait.None });
+        if (clip != null)
+        {
+            sequence.Actions.Add(new PlayClipCutsceneActionData { EntityName = actor, Clip = clip, Loop = true, Wait = PlayClipWait.None });
+        }
+
         sequence.Actions.Add(new WaitFramesCutsceneActionData { Frames = PlacementHoldSteps });
         return sequence;
     }
@@ -364,6 +394,38 @@ public sealed partial class CutsceneManualClockDemo
 
         _director?.Step();
         _placementSyncDirector?.Step();
+        if (_placementRatioPending)
+        {
+            _placementRatioPending = false;
+            for (int index = 0; index < _placementActors.Length; index++)
+            {
+                MeasurePlacementRatio(_placementActors[index]);
+            }
+        }
+    }
+
+    // After the logic of the step of the placement, before its drawing: the mean jump of the joints drawn in the last frame
+    // when the root alone is placed, and when the skeleton is cut with it at the logic pose of the step; the ratio of the two.
+    private static void MeasurePlacementRatio(PlacementActor actor)
+    {
+        SkeletonPoseModel pose = actor.Mesh.CurrentModelPose;
+        if (pose == null)
+        {
+            actor.Ratio = float.NaN;
+            return;
+        }
+
+        Matrix placed = actor.Mesh.WorldMatrixWithScale;
+        float rootJump = 0f;
+        float cutJump = 0f;
+        int count = Math.Min(actor.LastDrawnModel.Length, pose.Count);
+        for (int joint = 0; joint < count; joint++)
+        {
+            rootJump += Vector3.Distance(Vector3.Transform(actor.LastDrawnModel[joint], placed), actor.LastDrawn[joint]);
+            cutJump += Vector3.Distance(Vector3.Transform(pose.GetTransform(joint).Translation, placed), actor.LastDrawn[joint]);
+        }
+
+        actor.Ratio = rootJump > 0f ? cutJump / rootJump : float.NaN;
     }
 
     private void PlayPlacementFromStart()
@@ -384,6 +446,7 @@ public sealed partial class CutsceneManualClockDemo
             actor.Mesh.LocalOrientation = Quaternion.Identity;
             actor.HasReference = false;
             actor.Offset = 0f;
+            actor.Ratio = float.NaN;
             actor.Mesh.ResetInterpolation();
         }
 
@@ -401,6 +464,7 @@ public sealed partial class CutsceneManualClockDemo
         // The step of the placement: what was drawn in the last frame is the reference of the body.
         _placedStep = notification.ElapsedFrames;
         _placementReferencePending = true;
+        _placementRatioPending = true;
         if (_placementPauseAtPlacement)
         {
             _placementPauseAtPlacement = false;
@@ -441,12 +505,14 @@ public sealed partial class CutsceneManualClockDemo
             .Append(alpha.ToString("0.000", CultureInfo.InvariantCulture)).Append(_paused ? " (held)" : string.Empty)
             .Append(" | drawn step ").Append(drawnStep.ToString("0.00", CultureInfo.InvariantCulture))
             .Append(" | placement at step ").Append(_placedStep >= 0 ? _placedStep.ToString(CultureInfo.InvariantCulture) : "-").AppendLine(" ===");
-        _traceText.AppendLine("Mean distance of the drawn joints to the last frame before the placement, left to right:");
+        _traceText.AppendLine("Mean distance of the drawn joints to the last frame before the placement, front row then back row, left to right, and the");
+        _traceText.AppendLine("share of the jump of the root alone that a cut of the skeleton would leave (logic pose of the step):");
         for (int index = 0; index < _placementActors.Length; index++)
         {
             PlacementActor actor = _placementActors[index];
             _traceText.Append("  ").Append(actor.Label).Append(": ")
-                .Append(actor.HasReference ? actor.Offset.ToString("0.000", CultureInfo.InvariantCulture) + " m" : "-").AppendLine();
+                .Append(actor.HasReference ? actor.Offset.ToString("0.000", CultureInfo.InvariantCulture) + " m" : "-")
+                .Append(" | ratio ").Append(float.IsNaN(actor.Ratio) ? "-" : actor.Ratio.ToString("0.00", CultureInfo.InvariantCulture)).AppendLine();
         }
 
         _traceText.AppendLine("S hold or resume | R one step while held | Space replay");
@@ -472,6 +538,7 @@ public sealed partial class CutsceneManualClockDemo
                     continue;
                 }
 
+                actor.LastDrawnModel[joint] = transform.Translation;
                 actor.LastDrawn[joint] = Vector3.Transform(transform.Translation, world);
                 sum += Vector3.Distance(actor.LastDrawn[joint], actor.Reference[joint]);
                 count++;
@@ -517,6 +584,7 @@ public sealed partial class CutsceneManualClockDemo
         _placementCut = false;
         _placementPauseRequested = false;
         _placementReferencePending = false;
+        _placementRatioPending = false;
         _placedStep = -1;
     }
 }

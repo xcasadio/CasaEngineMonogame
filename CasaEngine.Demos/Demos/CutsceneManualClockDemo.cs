@@ -158,7 +158,7 @@ public sealed partial class CutsceneManualClockDemo : Demo
 
     public override void InitializeCamera(CameraComponent camera)
     {
-        // The placement cut sample stands four actors side by side: the camera stands back to frame them all.
+        // The placement cut sample stands its actors in two rows: the camera stands back to frame them all.
         camera.SetPositionAndTarget(
             Environment.GetEnvironmentVariable(PlacementCutVariable) == "1" ? new Vector3(0f, 3.4f, 10.5f) : new Vector3(0f, 2.6f, 7f),
             new Vector3(0f, 0.9f, 0f));

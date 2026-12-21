@@ -123,7 +123,7 @@ D1 est le choix de l'auteur. D2 à D8 sont des propositions du rédacteur ; l'ap
   - **Rattrapage différé.** Le pas non dessiné est lu au commit suivant, à la pose et aux valeurs du moment : le test ne relève que la racine et le squelette (de 1,4 à 1).
   - **Inventaire de l'étape 3.** Dans `SkinnedMeshRenderPoseTests`, quatre tests changent l'état du contrôleur (`PlayAnimation`) entre deux `CaptureStep` sur une note prise, par l'outil `Place` : `ACompensatedPlacement_IsDrawnAtThePoseOfItsStepOverTheWholeInterval`, `ACompensatedPlacement_WhoseStateIsReplacedBeforeTheCapture_FreezesTheLogicPose`, `TwoPlacementsInAStep_AreJudgedFromTheRootBeforeTheFirstToTheLast` (tous trois compensés, donc déjà coupés) et `APlacementThatDoesNotMoveTheRoot_IsNotCompensated` (racine au repos, saut sous le minimum). **Aucun attendu ne change.** Les autres n'ont que des `Seek`, ou une note non prise.
 
-### ⏳ T0.2 — Démo de recette, dans l'état d'avant
+### ✅ T0.2 — Démo de recette, dans l'état d'avant
 
 - Objectif : montrer à l'auteur le cas de l'hôte, en version générique, et les cas que la règle garde, d'abord avec le comportement actuel.
 - Fichiers : `CasaEngine.Demos/Demos/CutsceneManualClockDemo.PlacementCut.cs` (variante existante, étendue), [notes de démo](../engine/demos-check-notes.md).
@@ -136,6 +136,7 @@ D1 est le choix de l'auteur. D2 à D8 sont des propositions du rédacteur ; l'ap
   2. Captures « avant » figées à α = 0, ¼ et ½ du pas du placement (`CASAENGINE_PLACEMENT_CUT_FREEZE_ALPHA`, `CASAENGINE_PLACEMENT_CUT_PAUSE_AT_PLACEMENT=1`) dans `D:/development/r7-runs/placement-clip-cut-20261221/before/`, avec un `README.md` d'une phrase par image.
 - Validation : démo lancée sous le verrou ; captures « avant » faites ; l'acteur à compensation partielle montre l'écart (« nouvelle racine + ancien squelette »). Builds des deux solutions ; `check-docs` sans violation.
 - Commit : `feat(demos): show a zero-duration placement with a change of clip`
+- **Fait (2026-12-21).** Deux acteurs ajoutés sur l'horloge différée, en rangée arrière entre ceux de la rangée avant (qui ne bougent pas) : « partial » (`IdleShiftedPartlyBack`, racine décalée de −0,45 × D) et « no change » (aucun `PlayClip` au pas). La ligne d'écran donne l'écart dessiné et le rapport `e_coupe / e_racine` calculé par la démo sur la pose de logique du pas. Démo lancée sous le verrou ; captures « avant » à α = 0, 0,25 et 0,5 dans `D:/development/r7-runs/placement-clip-cut-20261221/before/` avec un `README.md`. Relevé : « partial » a un rapport de 0,56 et est dessiné à 1,200 m à α = 0, 1,067 m à 0,25, 0,933 m à 0,5 (nouvelle racine sur l'ancien squelette, le défaut de l'hôte) ; « no change » à 1,200 m sur tout l'intervalle ; les quatre autres comme avant (0,015 / 1,200 / 0,525 / 0,015 m). Le rôle de « no change » s'appelle `unchanged` : un nom de rôle avec une espace fait échouer la lecture. Builds des deux solutions sans erreur ; `check-docs --strict` sans violation.
 
 ---
 

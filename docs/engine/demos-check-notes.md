@@ -280,8 +280,9 @@ The attack of the gestures demo, built in code, played on one pair of skinned ac
 
 ### Placements compensated by a clip
 
-Set `CASAENGINE_PLACEMENT_CUT_SAMPLE=1` to replace the attack by four actors that idle for ten steps, then are placed by a
-gesture of no duration and play a clip on the same step (`CutsceneManualClockDemo.PlacementCut.cs`). Left to right:
+Set `CASAENGINE_PLACEMENT_CUT_SAMPLE=1` to replace the attack by six actors that idle for ten steps, then are placed by a
+gesture of no duration and, all but one, play a clip on the same step (`CutsceneManualClockDemo.PlacementCut.cs`). Front
+row, left to right:
 
 - compensated: `MoveBy` of 1.2 m toward the camera, then the idle clip with its root joint moved back by 1.2 m on all its
   keys, built in the demo's code: the body stays where it was;
@@ -289,10 +290,17 @@ gesture of no duration and play a clip on the same step (`CutsceneManualClockDem
 - turned: `FaceEntity` of no duration toward the centre of the ground, with the idle clip;
 - compensated, sync: the first case on a second clock that captures skinned poses synchronously, with its own director.
 
-The three first actors are on one director and one clock with deferred capture. The demo advances both clocks by the
+Back row, between them:
+
+- partial (left): the same `MoveBy` with the idle clip whose root joint is moved back by 0.45 of the move on all its keys:
+  cut with the root, the body would still jump by 0.55 of the move;
+- no change (right): the same `MoveBy` with no clip on that step: the idle clip goes on.
+
+All actors but the synchronous one are on one director and one clock with deferred capture. The demo advances both clocks by the
 time of its frame (`AdvancesWithWorld = false`), steps both directors, then commits each clock after the steps of its
 director. The screen gives `Alpha`, the drawn step and, per actor, the mean distance of its drawn joints to where they were
-drawn in the last frame before the placement.
+drawn in the last frame before the placement, and the ratio of the mean jump of the joints when the skeleton is cut with
+the root to that of the root alone, computed by the demo on the logic pose of the step (`e_cut / e_root` of ADR-0352).
 
 - S holds or resumes: held, the logic stops and the drawing stays at `Alpha` 0.5, or at
   `CASAENGINE_PLACEMENT_CUT_FREEZE_ALPHA` (from 0 up to, but not including, 1). R, while held, finishes the interval,
@@ -307,6 +315,11 @@ drawn in the last frame before the placement.
   (1.2 m) and the turned actor (0.525 m) are drawn as before. S holds, R advances one step while held, Space replays:
   checked on 2026-12-21 with injected key presses. Replayed while held, the roots are back home but the compensated actors
   keep their shifted clip until the first step of the new play, so they are drawn 1.2 m behind until S resumes.
+- Partial and no-change actors added on 2026-12-21, still under the rule of ADR-0352, held at step 10: the partial actor
+  (ratio 0.56) is not compensated and is drawn with the new root over the skeleton of the clip before, 1.200 m away at
+  `Alpha` 0, 1.067 m at 0.25 and 0.933 m at 0.5; the no-change actor is drawn 1.200 m away over the interval; the other
+  four are drawn as above. Captures in `D:/development/r7-runs/placement-clip-cut-20261221/before/` (outside the
+  repository).
 
 
 ## Render interpolation demo
