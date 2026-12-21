@@ -210,13 +210,14 @@ D1 est le choix de l'auteur. D2 à D8 sont des propositions du rédacteur, revue
 - Commit : `docs(demos): record the compensated placement cut recipe`
 - **Fait, en attente de la recette de l'auteur (2026-12-21).** Captures « après » à α = 0, ¼ et ½ du pas 10, sur la tête de branche `ae7f31d75`, à côté des captures « avant » de T0.2, dans `D:/development/r7-runs/placement-cut-20261221/` (hors dépôt, `README.md` d'une phrase par image) : les deux acteurs compensés, différé et synchrone, restent à 0,015 m de leur place (contre 1,200, 0,902 et 0,603 m avant) ; l'acteur non compensé (1,2 m) et l'acteur tourné (0,525 m) sont dessinés comme avant. Touches S, R et Espace essayées par injection de touches, une capture chacune ; Espace pendant la tenue remet les racines chez elles avant le premier pas de la nouvelle lecture, les acteurs compensés gardent leur clip décalé jusque-là (comportement de la démo, écrit dans les notes). Reste à faire par l'auteur : regarder la démo en direct et valider la planche.
 
-### ⏳ T2.2 — ADR-0352 et documentation
+### ✅ T2.2 — ADR-0352 et documentation
 
 - Objectif : écrire la décision et le comportement.
 - Fichiers : `docs/decisions/0352-a-placement-compensated-by-its-skeleton-is-cut-with-it.md` (titre à confirmer, skill `adr`), `docs/decisions/README.md`, [render-interpolation.md](../engine/render-interpolation.md) (section « Skinned poses », placement et en-tête `Verified against`), une note « amended by ADR-0352 » dans ADR-0323 (la règle « a gesture of no duration is drawn as a placement ») et dans ADR-0351 (la visibilité et les valeurs sous la coupe), [docs/tasks/README.md](README.md).
 - Étapes : ADR `Proposed` avec contexte, règle (D2 à D8 et les valeurs d'O1 à O3), conséquences, limites (O5 à O7 ; pose de logique figée quand le temps de rendu ne s'applique pas, C6 ; entités enfants non coupées par le geste de leur parent ; cas mixte de plusieurs modèles), options écartées (critère structurel, coupe de toutes les remises, `ResetInterpolation()` synchrone modifiée).
 - Validation : `bash Tools/check-docs.sh --strict` sans violation ; contrôle des noms.
 - Commit : `docs(decisions): record the cut of a placement compensated by its skeleton`
+- **Fait (2026-12-21).** ADR-0352 `Proposed` (contexte, règle D2 à D8 avec les valeurs d'O1 à O3, conséquences, limites O5 à O7, pose de logique figée, entités enfants, cas mixte, options écartées), indexée dans `docs/decisions/README.md` ; notes « amended by ADR-0352 » dans ADR-0323 et ADR-0351 (statut et index) ; section « Placement compensated by the skeleton » dans [render-interpolation.md](../engine/render-interpolation.md), `Verified against` mis à jour ; ligne du plan dans [README.md](README.md). `check-docs` sans violation ; contrôle des noms sans résultat.
 
 ---
 
