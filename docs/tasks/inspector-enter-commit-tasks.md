@@ -128,7 +128,7 @@ Les moteurs courants valident un champ nombre de l'inspecteur de deux façons : 
 
 ## Phase 1 — Preuve, texte et recette
 
-### ⏳ T1.1 — Tests : Entrée valide `Seed` et `Clip speed`
+### ✅ T1.1 — Tests : Entrée valide `Seed` et `Clip speed`
 
 - Objectif : fixer en régression la reproduction du 2026-12-21.
 - Fichiers : `CasaEngine.Tests/Editor/Inspector/InspectorHistoryShortcutTests.cs`. Ce fichier a déjà le harnais : `OpenEffect`, `Focus`, `ReplaceWith`, `Press`, `NumberField<T>`.
@@ -145,6 +145,7 @@ Les moteurs courants valident un champ nombre de l'inspecteur de deux façons : 
   3. Ne rien changer au code testé.
 - Validation : build de `CasaEngine.Editor.MonoGame.sln`, puis la commande filtrée de la validation globale. Résultat attendu : 12 réussis (les 6 tests existants et les 6 nouveaux cas, 3 modes × 2 champs).
 - Commit : `test(editor): cover Enter on the effect seed and preview clip speed fields`
+- Validation du 2026-12-21 : `dotnet build` des deux solutions, 0 erreur. `InspectorHistoryShortcutTests` : 12 réussis sur 12. Suite complète de `CasaEngine.Tests` : 13510 réussis sur 13510 ; un premier passage, lancé en parallèle de `check-docs`, avait eu 3 échecs de temporisation audio (`OpenAlCallbackDeviceLossTests`), absents au second passage seul.
 
 ### ⏳ T1.2 — README du sample : un autre `Preview entity`
 
@@ -187,7 +188,7 @@ Les moteurs courants valident un champ nombre de l'inspecteur de deux façons : 
 
 ## Points ouverts
 
-À trancher par l'auteur à l'approbation du plan, ou à remonter en ⚠️ Blocked si la réponse manque.
+**Tranchés le 2026-12-21** par le coordinateur, sur délégation explicite de l'auteur (« Approuvé les plan de manière autonome »), avec les recommandations du vérificateur (`two-plans-close.md`, APPROVE) : **O1 (a)**, **O2 (a)** correction de texte seule, **O3 (a)**. Le tableau garde le texte d'origine des questions.
 
 | Réf | Sujet | Tâche concernée |
 |---|---|---|

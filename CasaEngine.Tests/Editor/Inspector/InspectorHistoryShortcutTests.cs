@@ -192,6 +192,74 @@ public sealed class InspectorHistoryShortcutTests : IDisposable
         Assert.Equal(owner == "non-text" ? 1 : 2, panel.Asset!.DurationSeconds);
     }
 
+    [Theory]
+    [InlineData("state")]
+    [InlineData("state+native")]
+    [InlineData("native-only")]
+    public void Enter_Commits_The_Effect_Seed(string mode)
+    {
+        using var panel = OpenEffect();
+        var inspector = panel.Inspector!;
+        var field = NumberField<uint>(inspector, "effect/seed");
+        uint before = panel.Asset!.Seed;
+        Focus(field);
+
+        ReplaceWith(Keys.D7);
+        Assert.Equal("7", field.Text);
+        Assert.Equal(before, panel.Asset!.Seed);
+
+        PressEnter(mode);
+        Assert.Equal(7u, panel.Asset!.Seed);
+        Assert.Same(field, _desktop.FocusedKeyboardHandler);
+    }
+
+    [Theory]
+    [InlineData("state")]
+    [InlineData("state+native")]
+    [InlineData("native-only")]
+    public void Enter_Commits_The_Preview_Clip_Speed(string mode)
+    {
+        using var panel = OpenEffect();
+        var inspector = panel.Inspector!;
+        Assert.True(inspector.Tree.TryFind("preview", out var preview));
+        inspector.SetExpanded(preview, true);
+        var field = NumberField<float>(inspector, "preview/clip_speed");
+        Assert.True(inspector.Tree.TryFind("preview/clip_speed", out var node));
+        var property = Assert.IsAssignableFrom<IInspectorProperty<float>>(node.Property);
+        float before = property.GetValue();
+        Focus(field);
+
+        ReplaceWith(Keys.D3);
+        Assert.Equal("3", field.Text);
+        Assert.Equal(before, property.GetValue());
+
+        PressEnter(mode);
+        Assert.Equal(3f, property.GetValue());
+        Assert.Same(field, _desktop.FocusedKeyboardHandler);
+    }
+
+    private void PressEnter(string mode)
+    {
+        switch (mode)
+        {
+            case "state":
+                Press(Keys.Enter);
+                break;
+            case "state+native":
+                _runtime.Input.Keyboard.QueueTextInput('\r', Keys.Enter);
+                Press(Keys.Enter);
+                break;
+            case "native-only":
+                // The key went down and up between two captures: only the native character reaches the tracker.
+                _runtime.Input.Keyboard.QueueTextInput('\r', Keys.Enter);
+                Frame();
+                Frame();
+                break;
+            default:
+                throw new ArgumentOutOfRangeException(nameof(mode), mode, null);
+        }
+    }
+
     private VisualEffectAssetInspectorPanel OpenEffect()
     {
         var panel = new VisualEffectAssetInspectorPanel(_window, null, null);
