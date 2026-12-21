@@ -261,6 +261,24 @@
       "name": "RenderClockRig",
       "file_name": "Entities\\RenderClockRig.entity",
       "asset_type": "entity"
+    },
+    {
+      "id": "8938ef90-f488-4460-877b-d0f6b4f4b5a3",
+      "name": "trail_gradient",
+      "file_name": "Textures\\trail_gradient.texture",
+      "asset_type": "texture"
+    },
+    {
+      "id": "a2d614ca-cde5-436c-b225-3167e859e2fd",
+      "name": "trail_gradient",
+      "file_name": "Textures\\trail_gradient.png",
+      "asset_type": "png"
+    },
+    {
+      "id": "184af07a-fbf2-40a5-98b5-cf47d78089e1",
+      "name": "HandTrail",
+      "file_name": "Effects\\HandTrail.vfx",
+      "asset_type": "vfx"
     }
   ]
 }

@@ -239,6 +239,16 @@ Set `CASAENGINE_VFX_RENDER_CLOCK_SAMPLE` to the absolute folder of `Projects/Ski
 - Checked on 2026-12-20, with captures held at steps 5, 6 and 12 at `Alpha` 0.500, on this engine and on the engine before ADR-0351. Author acceptance is pending.
 - The [sample README](../../Projects/SkinnedAnimationSample/README.md#effects-on-a-render-clock-adr-0351) describes opening the same asset in the editor.
 
+### Catalogued trails
+
+Set `CASAENGINE_VFX_TRAIL_SAMPLE` to the absolute folder of `Projects/SkinnedAnimationSample` (or a copy) and launch **Visual effect asset demo** from `CasaEngine.Demos` ([ADR-0353](../decisions/0353-visual-effect-trail-element.md)). It plays `Effects/HandTrail.vfx` on `Entities/AnchorPoseRig.entity` while a clip director that samples the step-start poses runs `Soldier_Run` in a loop, stepped before the effect at every step. The clock runs at 15 steps per second; set `CASAENGINE_VFX_TRAIL_STEPS_PER_SECOND=30` for 30 (any other value gives 15).
+
+- The left hand draws an additive orange ribbon with `Textures/trail_gradient.texture` stretched along it; the right hand an alpha cyan ribbon whose `age_color` fades to transparent black. Each segment lives 0.4 s after its newer sample, so 6 segments at 15 steps per second and 12 at 30.
+- `CASAENGINE_EFFECT_DEMO_PAUSE_STEP=0` holds the first play at step 0: one sample per hand, no segment, nothing drawn. Press R once: one segment per hand. Step 8 at 15 (step 16 at 30, the same time) shows the whole ribbon of 0.4 s. Space replays, S pauses or resumes, R advances one step while paused.
+- The screen and `log.txt` give, at each step, the box of the living segments of each trail. The effect lasts 2 s; each play after the first ends with `same trace as the first play`.
+- Checked on 2026-12-21 with captures held at steps 0, 1 and 8 at 15 steps per second and at step 16 at 30, and complete replays at both rates. Author acceptance is pending.
+- The [sample README](../../Projects/SkinnedAnimationSample/README.md#trails-adr-0353) describes opening the same asset in the editor.
+
 ## Cutscene manual clock demo
 
 The attack of the gestures demo, built in code, played on one pair of skinned actors by a director on a game-driven clock

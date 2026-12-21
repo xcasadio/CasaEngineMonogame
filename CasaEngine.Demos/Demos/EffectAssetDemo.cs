@@ -58,8 +58,12 @@ namespace CasaEngine.Demos.Demos;
 /// of the frame. Paused, the drawing is held at <see cref="RenderInterpolationClock.Alpha"/> 0.5, or at
 /// CASAENGINE_EFFECT_DEMO_FREEZE_ALPHA, so that the drawn state between two steps can be captured.
 /// <para/>
+/// Use CASAENGINE_VFX_TRAIL_SAMPLE for two trails on the hands of a running body (ADR-0353): an additive ribbon with a gradient
+/// texture stretched along it, and an alpha ribbon whose colour fades with the age of its samples. The clock runs at 15 steps per
+/// second, or at CASAENGINE_VFX_TRAIL_STEPS_PER_SECOND (15 or 30), for the effect and for the clip director that drives the run.
+/// <para/>
 /// Types to look at: <see cref="VisualEffectAsset"/>, <see cref="VisualEffectMeshElement"/>, <see cref="VisualEffectParticlesElement"/>,
-/// <see cref="VisualEffectBoundMeshesElement"/>, <see cref="EffectTrack"/>, <see cref="EffectAnchorData"/>.
+/// <see cref="VisualEffectBoundMeshesElement"/>, <see cref="VisualEffectTrailElement"/>, <see cref="EffectTrack"/>, <see cref="EffectAnchorData"/>.
 /// </summary>
 public sealed class EffectAssetDemo : Demo
 {
@@ -79,6 +83,9 @@ public sealed class EffectAssetDemo : Demo
     private const string AnchorPoseSampleVariable = "CASAENGINE_VFX_ANCHOR_STEP_POSE_SAMPLE";
     private const string AnchorPoseClip = "Soldier_Walk";
     private const string RenderClockSampleVariable = "CASAENGINE_VFX_RENDER_CLOCK_SAMPLE";
+    private const string TrailSampleVariable = "CASAENGINE_VFX_TRAIL_SAMPLE";
+    private const string TrailStepsVariable = "CASAENGINE_VFX_TRAIL_STEPS_PER_SECOND";
+    private const string TrailClip = "Soldier_Run";
     private const string FreezeAlphaVariable = "CASAENGINE_EFFECT_DEMO_FREEZE_ALPHA";
     private const string RenderClockIdleClip = "Soldier_Idle";
     private const string RenderClockRunClip = "Soldier_Run";
@@ -111,6 +118,7 @@ public sealed class EffectAssetDemo : Demo
     private World _world;
     private CutsceneDirector _director;
     private CutsceneDirector _anchorPoseClipDirector;
+    private CutsceneDirector _trailClipDirector;
     private SkinnedMeshComponent _character;
     private SkinnedMeshComponent _child;
     private Entity _characterEntity;
@@ -139,6 +147,8 @@ public sealed class EffectAssetDemo : Demo
     private VisualEffectAsset _spawnFrameEffect;
     private VisualEffectAsset _anchorPoseEffect;
     private VisualEffectAsset _renderClockEffect;
+    private VisualEffectAsset _trailEffect;
+    private int _stepsPerSecond = StepsPerSecond;
     private RenderInterpolationClock _renderClock;
     private float _freezeAlpha = DefaultFreezeAlpha;
     private int _committedStep;
@@ -206,7 +216,14 @@ public sealed class EffectAssetDemo : Demo
         string restSpeedSample = Environment.GetEnvironmentVariable(RestSpeedSampleVariable);
         string billboardPivotSample = Environment.GetEnvironmentVariable(BillboardPivotSampleVariable);
         string renderClockSample = Environment.GetEnvironmentVariable(RenderClockSampleVariable);
-        if (!string.IsNullOrWhiteSpace(renderClockSample))
+        string trailSample = Environment.GetEnvironmentVariable(TrailSampleVariable);
+        if (!string.IsNullOrWhiteSpace(trailSample))
+        {
+            _trailEffect = LoadSample(Path.GetFullPath(trailSample), "HandTrail", "AnchorPoseRig");
+            _stepsPerSecond = Environment.GetEnvironmentVariable(TrailStepsVariable) == "30" ? 30 : StepsPerSecond;
+            _trailClipDirector = _world.RuntimeSystems.CreateCutsceneDirector(_stepsPerSecond, sampleClipAnchorPoses: true);
+        }
+        else if (!string.IsNullOrWhiteSpace(renderClockSample))
         {
             _renderClockEffect = LoadSample(Path.GetFullPath(renderClockSample), "RenderClockImpact", "RenderClockRig");
             _freezeAlpha = float.TryParse(Environment.GetEnvironmentVariable(FreezeAlphaVariable), NumberStyles.Float, CultureInfo.InvariantCulture, out float freezeAlpha)
@@ -268,7 +285,7 @@ public sealed class EffectAssetDemo : Demo
         ground.RootComponent = groundComponent;
         _world.AddEntity(ground);
 
-        _director = _world.RuntimeSystems.CreateCutsceneDirector(StepsPerSecond);
+        _director = _world.RuntimeSystems.CreateCutsceneDirector(_stepsPerSecond);
         _setupPending = true;
 
         // For a capture: the clock pauses once the first play reaches this step.
@@ -298,6 +315,10 @@ public sealed class EffectAssetDemo : Demo
         else if (_anchorPoseEffect != null)
         {
             camera.SetPositionAndTarget(new Vector3(-2.7f, 1.65f, 1.9f), new Vector3(0f, 1.1f, 0f));
+        }
+        else if (_trailEffect != null)
+        {
+            camera.SetPositionAndTarget(new Vector3(-2.6f, 1.6f, -2.8f), new Vector3(0f, 1.0f, -0.2f));
         }
         else if (_usingBillboardPivotSample)
         {
@@ -331,7 +352,8 @@ public sealed class EffectAssetDemo : Demo
             PlayFromStart();
         }
 
-        if (_fadeEffect == null && _contactEffect == null && _spawnFrameEffect == null && _anchorPoseEffect == null && _renderClockEffect == null)
+        if (_fadeEffect == null && _contactEffect == null && _spawnFrameEffect == null && _anchorPoseEffect == null && _renderClockEffect == null
+            && _trailEffect == null)
         {
             return;
         }
@@ -364,9 +386,9 @@ public sealed class EffectAssetDemo : Demo
             return;
         }
 
-        // The game's own clock: whole steps of 1/15 s, the remainder kept for the next frame.
+        // The game's own clock: whole steps of 1/15 s (1/30 s for a trail sample at 30), the remainder kept for the next frame.
         _accumulatedSeconds += gameTime.ElapsedGameTime.TotalSeconds;
-        double stepSeconds = 1d / StepsPerSecond;
+        double stepSeconds = 1d / _stepsPerSecond;
         while (_accumulatedSeconds >= stepSeconds)
         {
             _accumulatedSeconds -= stepSeconds;
@@ -385,7 +407,7 @@ public sealed class EffectAssetDemo : Demo
 
         var font = game.FontSystem.GetFont(14);
         _traceText.Clear();
-        _traceText.Append("=== Visual effects, ").Append(StepsPerSecond).Append(" steps per second, play ").Append(_playCount)
+        _traceText.Append("=== Visual effects, ").Append(_stepsPerSecond).Append(" steps per second, play ").Append(_playCount)
             .Append(", step ").Append(_playStep).Append(_paused ? " (paused)" : string.Empty).AppendLine(" ===");
         if (_renderClockEffect != null)
         {
@@ -395,6 +417,12 @@ public sealed class EffectAssetDemo : Demo
         {
             _traceText.AppendLine("Gold: step start | Cyan: current logical pose")
                 .AppendLine("Upper pair: fixed at birth | Lower pair: followed");
+        }
+        else if (_trailEffect != null)
+        {
+            _traceText.AppendLine("HandTrail | left hand: additive, gradient texture stretched | right hand: alpha, age colour")
+                .AppendLine("One sample per step; a segment lives 0.4 s after its newer sample.")
+                .AppendLine(_sparkComparison);
         }
         else if (_spawnFrameEffect != null)
         {
@@ -448,6 +476,12 @@ public sealed class EffectAssetDemo : Demo
             _anchorPoseClipDirector = null;
         }
 
+        if (_trailClipDirector != null)
+        {
+            _world.RuntimeSystems.ReleaseCutsceneDirector(_trailClipDirector);
+            _trailClipDirector = null;
+        }
+
         if (_renderClock != null)
         {
             _character?.DetachRenderInterpolation();
@@ -462,7 +496,7 @@ public sealed class EffectAssetDemo : Demo
         }
 
         _holds.Clear();
-        if (_usingContactSample || _spawnFrameEffect != null || _anchorPoseEffect != null || _renderClockEffect != null)
+        if (_usingContactSample || _spawnFrameEffect != null || _anchorPoseEffect != null || _renderClockEffect != null || _trailEffect != null)
         {
             _game.AssetContentManager.RuntimeContext.ResolveAssetInfo = _previousAssetResolver;
         }
@@ -474,6 +508,8 @@ public sealed class EffectAssetDemo : Demo
         _spawnFrameEffect = null;
         _anchorPoseEffect = null;
         _renderClockEffect = null;
+        _trailEffect = null;
+        _stepsPerSecond = StepsPerSecond;
         _freezeAlpha = DefaultFreezeAlpha;
         _committedStep = 0;
         _renderClockRunning = false;
@@ -529,6 +565,16 @@ public sealed class EffectAssetDemo : Demo
             _renderClock = _world.RuntimeSystems.CreateRenderInterpolationClock(1d / StepsPerSecond);
             _renderClock.AdvancesWithWorld = false;
             _character.AttachRenderInterpolation(_renderClock);
+            return;
+        }
+
+        if (_trailEffect != null)
+        {
+            if (!_character.AnimationClips.Any(clip => clip.Name == TrailClip))
+            {
+                throw new InvalidOperationException($"The trail sample requires the {TrailClip} clip.");
+            }
+
             return;
         }
 
@@ -878,7 +924,8 @@ public sealed class EffectAssetDemo : Demo
 
     private void PlayFromStart()
     {
-        if (_director == null || (_fadeEffect == null && _contactEffect == null && _spawnFrameEffect == null && _anchorPoseEffect == null && _renderClockEffect == null))
+        if (_director == null || (_fadeEffect == null && _contactEffect == null && _spawnFrameEffect == null && _anchorPoseEffect == null && _renderClockEffect == null
+            && _trailEffect == null))
         {
             return;
         }
@@ -916,6 +963,30 @@ public sealed class EffectAssetDemo : Demo
             }
 
             LogRenderClockStep();
+            return;
+        }
+
+        if (_trailEffect != null)
+        {
+            // The clip is posed for step 0 before the effect takes its first samples (ADR-0349). A looped clip is driven only
+            // while its play runs: the play waits beyond the end of the effect, as in the editor preview.
+            var run = new SequenceCutsceneActionData();
+            run.Actions.Add(new PlayClipCutsceneActionData { EntityName = _characterEntity.Name, Clip = TrailClip, Loop = true, Wait = PlayClipWait.None });
+            run.Actions.Add(new WaitCutsceneActionData { Seconds = (float)_trailEffect.DurationSeconds + 1f });
+            _trailClipDirector.Play(new CutsceneAsset { Name = "Trail clip", RootAction = run });
+            _trailClipDirector.Step();
+            if (_director.PlayEffect(_trailEffect, roles: new Dictionary<string, Entity> { ["actor"] = _characterEntity }) <= 0)
+            {
+                throw new InvalidOperationException($"Cannot play {_trailEffect.Name}: {_director.LastEffectFailure}");
+            }
+
+            if (_playCount == 1 && _pauseAtStep == 0)
+            {
+                _paused = true;
+                _accumulatedSeconds = 0d;
+            }
+
+            LogTrailStep();
             return;
         }
 
@@ -1013,6 +1084,7 @@ public sealed class EffectAssetDemo : Demo
         _playStep++;
         PoseCharacterPair();
         _anchorPoseClipDirector?.Step();
+        _trailClipDirector?.Step();
         _director.Step();
         if (_renderClockEffect != null)
         {
@@ -1028,6 +1100,10 @@ public sealed class EffectAssetDemo : Demo
         else if (_anchorPoseEffect != null)
         {
             LogAnchorPoseStep();
+        }
+        else if (_trailEffect != null)
+        {
+            LogTrailStep();
         }
         else if (_spawnFrameEffect != null)
         {
@@ -1054,7 +1130,8 @@ public sealed class EffectAssetDemo : Demo
             _sparkComparison = _playCount == 1
                 ? "first play recorded"
                 : !_sparksSame ? "DIFFERENT from the first play"
-                : _usingContactSample || _spawnFrameEffect != null || _anchorPoseEffect != null || _renderClockEffect != null ? "same trace as the first play" : "same sparks as the first play";
+                : _usingContactSample || _spawnFrameEffect != null || _anchorPoseEffect != null || _renderClockEffect != null || _trailEffect != null
+                    ? "same trace as the first play" : "same sparks as the first play";
             Logs.WriteInfo($"[EffectAssetDemo] play {_playCount} ended at step {_playStep}: {_sparkComparison}.");
             _restartCountdown = RestartDelaySteps;
         }
@@ -1077,7 +1154,7 @@ public sealed class EffectAssetDemo : Demo
             return;
         }
 
-        if (_anchorPoseEffect != null)
+        if (_anchorPoseEffect != null || _trailEffect != null)
         {
             return;
         }
@@ -1247,6 +1324,28 @@ public sealed class EffectAssetDemo : Demo
         }
 
         CompareSampleStep(string.Join('\n', _trace));
+    }
+
+    // The box of the living segments of each trail. The first step of an element takes one sample and draws no segment (ADR-0353).
+    private void LogTrailStep()
+    {
+        _trace.Clear();
+        for (int index = 0; index < _trailEffect.Elements.Count; index++)
+        {
+            if (FindElementEntity(_trailEffect, index)?.RootComponent is not { } root)
+            {
+                continue;
+            }
+
+            string ribbon = _playStep == 0 ? "one sample, no segment" : BoxText(root.GetBoundingBox());
+            string line = $"step {_playStep} | {_trailEffect.Elements[index].Name}: {ribbon}";
+            _trace.Add(line);
+            Logs.WriteInfo($"[HandTrail] {line}");
+        }
+
+        CompareSampleStep(string.Join('\n', _trace));
+
+        static string BoxText(BoundingBox box) => $"ribbon box {Point(box.Min)} to {Point(box.Max)}";
     }
 
     private void LogSpawnFrameStep()

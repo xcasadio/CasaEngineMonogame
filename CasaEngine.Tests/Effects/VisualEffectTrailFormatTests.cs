@@ -380,9 +380,13 @@ public sealed class VisualEffectTrailFormatTests(ITestOutputHelper output)
         ["SoldierFade.vfx"] = "FB0E751E6B1201002C3AA53EC3CA5A241D90CFF0B1FC51FF7E6E2E8BA643F890",
     };
 
+    /// <summary>The trail sample, written by the serializer: it is read and written back with the bytes of the file.</summary>
+    private const string TrailSample = "HandTrail.vfx";
+
     /// <summary>
-    /// Every <c>.vfx</c> of <c>Projects/</c> is read and written back with the same version and the same bytes as the serializer
-    /// of the base commit wrote them, and the same bytes from one write to the next. None holds a trail, so none moves to version 5.
+    /// Every <c>.vfx</c> of <c>Projects/</c> that existed at the base commit is read and written back with the same version and
+    /// the same bytes as the serializer of the base commit wrote them, and the same bytes from one write to the next. None holds a
+    /// trail, so none moves to version 5. The trail sample is read and written back at version 5 with the bytes of its file.
     /// </summary>
     [Fact]
     public void ProjectEffects_AreWrittenBackWithTheBytesOfTheBaseCommit()
@@ -390,7 +394,7 @@ public sealed class VisualEffectTrailFormatTests(ITestOutputHelper output)
         string root = FindRepositoryRoot();
         string[] files = Directory.GetFiles(Path.Combine(root, "Projects"), "*.vfx", SearchOption.AllDirectories);
         Array.Sort(files, StringComparer.Ordinal);
-        Assert.Equal(BaseWrites.Keys.OrderBy(name => name, StringComparer.Ordinal), files.Select(Path.GetFileName));
+        Assert.Equal(BaseWrites.Keys.Append(TrailSample).OrderBy(name => name, StringComparer.Ordinal), files.Select(Path.GetFileName));
 
         foreach (string file in files)
         {
@@ -404,7 +408,15 @@ public sealed class VisualEffectTrailFormatTests(ITestOutputHelper output)
             string written = saved.ToString(Formatting.Indented);
             string hash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(written)));
             output.WriteLine($"{hash} {Path.GetFileName(file)}");
-            Assert.Equal(BaseWrites[Path.GetFileName(file)], hash);
+            if (Path.GetFileName(file) == TrailSample)
+            {
+                Assert.Equal(VisualEffectAsset.TrailVersion, (int)saved["version"]!);
+                Assert.Equal(File.ReadAllText(file).ReplaceLineEndings("\n"), written.ReplaceLineEndings("\n"));
+            }
+            else
+            {
+                Assert.Equal(BaseWrites[Path.GetFileName(file)], hash);
+            }
 
             var reloaded = new VisualEffectAsset();
             reloaded.Load(JObject.Parse(written));

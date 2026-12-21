@@ -2,8 +2,8 @@
 
 > **Status:** Implemented
 > **Verified against:** `0b7b5f1c1`
-> **Summary:** A `.vfx` asset composes timed elements (a static mesh, a particle system, the skinned meshes of an entity), each with keyed property tracks in seconds; a cutscene action or a director method plays it on an entity, a bone or a position, on the time of the world or on the whole steps of a game-driven clock; the editor opens, edits and previews it. The document covers the format, the tracks, the time laws, the playing API, the particle and static model additions the effects rely on, the editor, the demo and the limits.
-> **Code:** `CasaEngine/Framework/Effects/` (`VisualEffectAsset`, `VisualEffectElements`, `EffectTrack`, `VisualEffectValidator`, `VisualEffectRuntime`, `Serialization/VisualEffectAssetJsonSerializer`), `CasaEngine/Framework/Cutscenes/` (`PlayEffectCutsceneActionData`, `CutsceneDirector`), `CasaEngine/Framework/Rendering/Models/StaticModelEffectDraw.cs`, `CasaEngine/Framework/Materials/Runtime/StaticEffectMaterial.cs`, `CasaEngine.EditorServices/Effects/`, `CasaEngine.Editor/Controls/VisualEffectAssetInspectorPanel.cs`, `CasaEngine.Demos/Demos/EffectAssetDemo.cs`
+> **Summary:** A `.vfx` asset composes timed elements (a static mesh, a particle system, the skinned meshes of an entity, a ribbon swept by a bone), each with keyed property tracks in seconds; a cutscene action or a director method plays it on an entity, a bone or a position, on the time of the world or on the whole steps of a game-driven clock; the editor opens, edits and previews it. The document covers the format, the tracks, the time laws, the playing API, the particle and static model additions the effects rely on, the editor, the demo and the limits.
+> **Code:** `CasaEngine/Framework/Effects/` (`VisualEffectAsset`, `VisualEffectElements`, `EffectTrack`, `VisualEffectValidator`, `VisualEffectRuntime`, `EffectTrailSamples`, `EffectTrailComponent`, `Serialization/VisualEffectAssetJsonSerializer`), `CasaEngine/Framework/Cutscenes/` (`PlayEffectCutsceneActionData`, `CutsceneDirector`), `CasaEngine/Framework/Rendering/Models/StaticModelEffectDraw.cs`, `CasaEngine/Framework/Materials/Runtime/StaticEffectMaterial.cs`, `CasaEngine.EditorServices/Effects/`, `CasaEngine.Editor/Controls/VisualEffectAssetInspectorPanel.cs`, `CasaEngine.Demos/Demos/EffectAssetDemo.cs`
 
 A visual effect is data that a game triggers and an editor opens, previews and edits: a mesh that grows and fades with an additive blend, a flipbook that plays once, a burst of sparks, a colour fade of a skinned model. The values (durations, scales, colours, step counts) live in the `.vfx` file, not in the game code. The decision is [ADR-0324](../decisions/0324-visual-effect-assets.md); it builds on the particle system ([particle-system-features.md](particle-system-features.md)), the run-time tint and blend of skinned meshes (ADR-0295, ADR-0296, ADR-0316), the game-driven clock of cutscene directors (ADR-0304) and the anchors of camera shots (ADR-0328).
 
@@ -12,16 +12,17 @@ A visual effect is data that a game triggers and an editor opens, previews and e
 ```text
 VisualEffectAsset (.vfx JSON: duration, seed, parameters, elements with tracks)
         | CutsceneDirector.PlayEffect(...)  or  the PlayEffect cutscene action
-VisualEffectRuntime  (one entity per mesh / particles element, created at play, inactive and hidden)
+VisualEffectRuntime  (one entity per mesh / particles / trail element, created at play, inactive and hidden)
         | advanced by the director: Step() on a game clock, the world update otherwise
 StaticModelComponent.EffectDraw   ParticleSystemComponent.StepByOwner   SkinnedMeshComponent (tint, opacity, ...)
+EffectTrailComponent (the ribbon of a trail, drawn by the ParticleRendererComponent)
 ```
 
 The asset holds no live state; several plays can share one asset. The runtime builds everything when the effect is played (entities, particle instances, tracks), so advancing a live effect allocates nothing.
 
 ## Asset
 
-`VisualEffectAsset` (`ObjectBase`, `Id` and `Name`) has `Version` (`CurrentVersion` = 4), `DurationSeconds` (default 1), `Seed` (default 1), `Parameters` and `Elements`. The effect lives from 0 inclusive to its duration exclusive. Files use the extension `.vfx` (`Constants.FileNameExtensions.VisualEffect`), catalogue type `vfx`; `VisualEffectAssetLoader` is registered in `AssetLoaderRegistry`. The writer sets both version fields to the oldest schema that can represent the asset: 4 with `bone_pose_sample: "step_start"`, otherwise 3 with a `velocity_frame`, otherwise 2 with an extended anchor option, otherwise 1. A v3 reader cannot open a v4 asset. The version of a referenced `.particle` file does not affect the `.vfx` version.
+`VisualEffectAsset` (`ObjectBase`, `Id` and `Name`) has `Version` (`CurrentVersion` = 5), `DurationSeconds` (default 1), `Seed` (default 1), `Parameters` and `Elements`. The effect lives from 0 inclusive to its duration exclusive. Files use the extension `.vfx` (`Constants.FileNameExtensions.VisualEffect`), catalogue type `vfx`; `VisualEffectAssetLoader` is registered in `AssetLoaderRegistry`. The writer sets both version fields to the oldest schema that can represent the asset: 5 with a `trail` element, otherwise 4 with `bone_pose_sample: "step_start"`, otherwise 3 with a `velocity_frame`, otherwise 2 with an extended anchor option, otherwise 1. A v3 reader cannot open a v4 asset, nor a v4 reader a v5 asset; a `trail` read under a version below 5 is refused. The version of a referenced `.particle` file does not affect the `.vfx` version.
 
 | JSON key | Meaning | Default (not written when equal) |
 |---|---|---|
@@ -87,8 +88,9 @@ Every element has `type`, `name` (label), `start_seconds` (0 or more, default 0)
 | `mesh` | `model` (asset id of a static model, required), `blend` (`alpha`, `additive`, `subtractive`; default `alpha`), `double_sided` (default false), `rotation_degrees` ({x,y,z}: X pitch, Y yaw, Z roll, added to the orientation of the model), `anchor` | a static model drawn without lighting, with the vertex colours of its meshes and the effect material (see "Effect mesh") |
 | `particles` | `particle` (asset id of a `.particle`, required), `camera_offset_parameter` (a play parameter that replaces the camera offset of the renderer), `anchor`, `velocity_frame` (optional, v3) | a particle system, advanced by the effect |
 | `bound_meshes` | `target` (an entity name or a `$role`, required), `child_path` (optional), `component_filter` (only the skinned meshes whose component has this name), `keep_at_end` (default false) | the `SkinnedMeshComponent`s of the selected entity: those of its root and its child components, not those of its child entities. Its `visible` track sets the visibility of that entity, child entities included |
+| `trail` | `anchor` (required), `base`, `tip`, `segment_lifetime_seconds` (required), `max_samples`, `texture`, `uv_rect`, `texture_mode`, `blend`, `age_color` (v5; see "Trail") | a ribbon swept by two points of a bone, drawn by the particle renderer |
 
-A `mesh` or `particles` element is an entity created when the effect is played, disabled and hidden, activated at the start of the element and destroyed at its end or at the end of the effect. Its entity is named `Effect '<name>' element <index>` and is not saved with the world. A `bound_meshes` element creates nothing: at its start it records the opacity, base tint, blend mode, blend layering and visibility it will touch, and at its end it puts them back, unless `keep_at_end` is true (then each property keeps the value it reached). An `opacity` track can also change the blend mode as described below.
+A `mesh`, `particles` or `trail` element is an entity created when the effect is played, disabled and hidden, activated at the start of the element and destroyed at its end or at the end of the effect. Its entity is named `Effect '<name>' element <index>` and is not saved with the world. A `bound_meshes` element creates nothing: at its start it records the opacity, base tint, blend mode, blend layering and visibility it will touch, and at its end it puts them back, unless `keep_at_end` is true (then each property keeps the value it reached). An `opacity` track can also change the blend mode as described below.
 
 ### Anchor
 
@@ -142,20 +144,55 @@ For example, place sparks on `$actor`'s hand but aim them along the root axes of
 
 Even on the same bone, an anchor can take its position at step start while `velocity_frame` takes its orientation at the logical time (the middle of a driven clip step). Invalid bindings and ordinary `Local` emitters fail play with the effect, element and reason. Both sources must be readable at activation: a failure at step zero rejects play; a delayed element remains hidden and does not advance until both are readable. Thereafter a followed source that becomes unreadable holds its last valid value and warns once; the other source can still update and the failed source resumes when valid again.
 
+### Trail
+
+A `trail` element ([ADR-0353](../decisions/0353-visual-effect-trail-element.md)) draws a ribbon between two points of a bone, `base` and `tip`, at the successive steps of the effect: a hand or weapon trail that follows the clip being played.
+
+| Key | Meaning | Default |
+|---|---|---|
+| `anchor` | one `target` (a name or a `$role`), optional `child_path`, `bone` and `bone_pose_sample`. Every other anchor key (`position`, `targets`, `offset`, `inherit_bone_rotation`, `offset_in_bone_space`, `ground_height`, `follow: false`) is refused, and so is a trail without an anchor | required |
+| `base`, `tip` | `{x,y,z}` in metres, in the rigid axes of the bone, or of the root of the entity without a bone (scale and shear removed). They cannot be equal: the width of the ribbon is their distance | required |
+| `segment_lifetime_seconds` | a segment is drawn while the age of its newer sample is below this value (within 1e-6 s) | required, above 0 |
+| `max_samples` | size of the ring of samples, 2 to 256 | 16 |
+| `texture` | asset id of a texture; white without one | none |
+| `uv_rect` | `{u0, v0, u1, v1}`: u runs along the ribbon, u0 at the newest sample; v runs from `base` to `tip`. A reversed rectangle flips the image | 0, 0, 1, 1 |
+| `texture_mode` | `stretch`: u goes from u0 at age 0 to u1 at the lifetime; `repeat_per_segment`: u0 to u1 on each segment | `stretch` |
+| `blend` | `alpha` or `additive` | `alpha` |
+| `age_color` | `{ "start": {r,g,b,a}, "end": {r,g,b,a} }`: the colour of a corner at age 0 and at the lifetime, interpolated by age | none |
+
+- **Sampling.** At each active step of the effect (each advance on the time of the world), the runtime reads the rigid pose of the bone, the logic pose or the step-start pose (`bone_pose_sample`), and stores the world positions of `base` and `tip`. The first active step gives one sample and no segment. An anchor that cannot be read adds no sample and warns once. When the element ends, no sample is added; the ring is emptied when the element is released or the effect restarts.
+- **Drawing.** Each living segment is one quad of the `ParticleRendererComponent`, sorted with the particles: render queue 3000, layer 0, sorted by distance, depth test without depth write, no culling. The corners are in world coordinates: the root of the element entity is not applied. The colour of a corner is `age_color` at the age of its sample times the `color` and `opacity` tracks, so the gradient is continuous along the ribbon.
+- **Tracks.** `color`, `opacity`, `blend` (`alpha` or `additive`) and `visible` only.
+- **No allocation** per step, commit or draw: the ring and the renderer capacity are reserved when the element is built and given back at its release.
+
+```json
+{
+    "type": "trail",
+    "name": "Left hand",
+    "anchor": { "target": "$actor", "bone": "mixamorig:LeftHand" },
+    "base": { "x": 0.0, "y": 0.05, "z": 0.0 },
+    "tip": { "x": 0.0, "y": 0.4, "z": 0.0 },
+    "texture": "8938ef90-f488-4460-877b-d0f6b4f4b5a3",
+    "segment_lifetime_seconds": 0.4,
+    "blend": "additive",
+    "age_color": { "start": { "r": 1.0, "g": 0.65, "b": 0.2, "a": 1.0 }, "end": { "r": 1.0, "g": 0.25, "b": 0.05, "a": 0.0 } }
+}
+```
+
 ## Tracks
 
 A track animates one property of an element. `tracks` is an object keyed by property name, one track per property:
 
-| Property | Value of a key | `mesh` | `particles` | `bound_meshes` | What it sets |
-|---|---|---|---|---|---|
-| `scale` | a number (uniform) or `{x,y,z}`; the same kind in every key | yes | yes | no | the scale of the element entity |
-| `color` | `[r, g, b]` | yes | no | no | the colour multiplier of the model (`ColorMultiplier`) |
-| `opacity` | number, 0 to 1 | yes | no | yes | `Opacity` |
-| `tint_color` | `[r, g, b]` | yes | no | yes | `BaseTintColor` (ADR-0296) |
-| `tint_amount` | number, 0 to 1 | yes | no | yes | `BaseTintAmount` |
-| `blend` | `alpha`, `additive`, `subtractive` | yes | no | yes | the blend mode (`BlendMode` of the effect draw, `BlendModeOverride` of a skinned mesh) |
-| `layering` | `all_layers`, `nearest_layer` | no | no | yes | `BlendLayering` (ADR-0316) |
-| `visible` | `true` or `false` | yes | yes | yes | visibility of the element entity, or of the target entity for `bound_meshes` |
+| Property | Value of a key | `mesh` | `particles` | `bound_meshes` | `trail` | What it sets |
+|---|---|---|---|---|---|---|
+| `scale` | a number (uniform) or `{x,y,z}`; the same kind in every key | yes | yes | no | no | the scale of the element entity |
+| `color` | `[r, g, b]` | yes | no | no | yes | the colour multiplier of the model (`ColorMultiplier`) or of the ribbon |
+| `opacity` | number, 0 to 1 | yes | no | yes | yes | `Opacity` |
+| `tint_color` | `[r, g, b]` | yes | no | yes | no | `BaseTintColor` (ADR-0296) |
+| `tint_amount` | number, 0 to 1 | yes | no | yes | no | `BaseTintAmount` |
+| `blend` | `alpha`, `additive`, `subtractive` | yes | no | yes | yes, without `subtractive` | the blend mode (`BlendMode` of the effect draw, `BlendModeOverride` of a skinned mesh, the blend of the ribbon) |
+| `layering` | `all_layers`, `nearest_layer` | no | no | yes | no | `BlendLayering` (ADR-0316) |
+| `visible` | `true` or `false` | yes | yes | yes | yes | visibility of the element entity, or of the target entity for `bound_meshes` |
 
 A skinned mesh has no colour multiplier, only the base tint: a `bound_meshes` element refuses a `color` track and uses `tint_color` and `tint_amount`.
 
@@ -221,6 +258,7 @@ A host often draws its bodies on a `RenderInterpolationClock` (one step late, [r
 - The clock is resolved once, when the effect starts: the clock of the anchor entity (its root, else up its parent entities), else the clock of the director (`CutsceneDirector.RenderInterpolationClock`); the clock of the director for a fixed position; the common clock of several targets, else the director's with one warning. A `velocity_frame` does not count. Without a clock, nothing changes.
 - The root of the element is interpolated with the bodies; its visibility, the values of its effect draw and its particles are drawn by step. The particles drawn are those of the drawn step (the living particles are copied at each commit into buffers allocated with the element), placed by the drawn root: a `Local` emitter follows the interpolated body. Particles are not interpolated one by one; bounds and culling stay on the logic, at most one step ahead. An element born at step k appears at the commit after k, with the pose k of the body; an element whose logic ends stays drawn until the commit after its end (one more commit for its entity, which stays visible and in `World.Entities` until then), also when its play completes. `Stop`, `StopEffect(s)`, a stopped or failed play, `ReleaseCutsceneDirector` and `World.Clear` remove it at once.
 - The logic does not change: dates, events, `StepIndex`, `EffectCount`, `IsEffectPlaying`. Commit the clock after the steps and the effect starts of the frame; an effect started after the commit appears one commit later.
+- A `trail` whose anchor resolves a clock is drawn by step: the samples of the state before the last commit until `Alpha` reaches 1, those of the state after it then. There is no interpolation between two samples; the ring keeps one more sample than `max_samples` so that the state before stays drawable.
 - A `bound_meshes` element writes on the body itself: a skinned body with a render pose draws its opacity, tints, blend and layering, and its entity its visibility, by step with its pose, whoever writes them and whatever the director; the restoration at the end is drawn at the next commit. A `child_path` target whose child entity is not attached keeps the logic rate.
 
 ## Validation
@@ -261,6 +299,7 @@ The Content Browser opens a `.vfx` in `VisualEffectAssetInspectorPanel` (`CasaEn
 - **Referenced particle systems.** A particle reference in Resources names a separate `.particle` document; the effect graph does not show its emitters. Open that document for its own [System Overview and Particle Timeline](particle-system-features.md#editor). Lifetime curves remain normalized in its Inspector. For `bound_meshes`, targeting fields are under Binding rather than Resources.
 - **Preview** (`VisualEffectPreviewViewport`, `VisualEffectPreviewPlayback`). Opening an effect advances it for at most two seconds, then pauses on the first frame with visible effect bounds or shows the origin and explains why no frame is available. The toolbar also offers Restart and Frame effect. The preview rate is 0 for world time, or 10, 12, 15, 20, 24, 30 or 60 steps per second (default 15); `Loop` restarts playback at the end. At a fixed cadence, the preview world and stand-in advance once per effect step, including during live playback. Rapid edits share one check after the last edit; the effect replays to the current time without changing whether playback is paused. `Preview entity` chooses an unsaved stand-in to which every `$role` is bound and on which elements without an anchor are placed (the origin without one). For a missing spatial anchor only, a mesh or particle element may play in a neutral position on an editor-only copy, with the original error reported. This never repairs a resource or substitutes a `bound_meshes` target, and does not change the runtime binding rules.
 - **Preview clip (ADR-0350).** `Preview clip` plays one clip of the stand-in with the effect: "(none)", the default, then the clips of the stand-in, found the way `PlayClip` finds them (root skinned mesh, otherwise the first one among its components). `Clip speed` (strictly positive, default 1) and `Clip loop` (default off) are those of `PlayClip`. The clip runs as an in-memory `PlayClip` cutscene on a clip director of the preview. At a stepped cadence that director samples clip anchor poses and is stepped before the effect at every step, including step 0, as a game host must do (ADR-0349): a `step_start` anchor reads the start of the step, the logical pose its middle, and the preview shows the same placements whether played, stepped or reached by a seek. Every restart, seek and loop replays the clip from its beginning with the effect. On world time the clip advances with the world, the step-start notice stays, and a followed anchor reads the pose of the same world update (the world advances its effects after its entities, so there is no update of delay). A clip the chosen stand-in does not have stays selected, marked "(missing)", and degrades the preview, which plays on the stand-in's pose; a clip cutscene that fails at the start or later degrades it the same way, never blocking the effect. The three rows restart the preview at step 0, keeping pause, `Clip loop` included because the loop of a clip changes the poses of the steps after its end. They are not document edits (no undo entry, no modified marker) and, like the other preview settings, are not saved.
+- **Trail.** **Add trail** adds a `trail` on `$actor` without a bone, from (0, 0, 0) to (0, 1, 0), alive a tenth of a second. Its rows are under **Binding** (target, child path, bone, bone pose sample), **Ribbon** (base, tip, segment lifetime, max samples), **Appearance** (texture, UV rectangle, UV mode, blend, age gradient and its two colours) and **Tracks**, where only `color`, `opacity`, `blend` and `visible` are offered. A value the format refuses leaves the effect unchanged, adds no history entry and shows the reason. A trail whose bone the preview entity does not have blocks its preview, without a neutral placement. The preview draws the ribbon with the renderer of the game; every restart, seek and loop starts it from an empty ring, and **Frame effect** counts the box of its living segments.
 - **Child paths.** Edit **Child path** next to **Target** on `bound_meshes` or on a single-target anchor. Clearing the field omits the key; choosing a fixed position or multiple targets also clears it. For a `$role` in the preview, the selected stand-in asset must already contain the expected hierarchy with the exact names. A stand-in without the descendant shows the resolution error in the bar; the preview does not create missing children. Renaming a child does not rewrite paths.
 - **Cutscene editor.** The `effect` row of a `PlayEffect` action is a drop-down list of the `vfx` assets of the catalogue (the value is written as a GUID); the other rows are `entity`, `bone`, `offset`, `follow` and `wait`. See [../editor/cutscene-editor.md](../editor/cutscene-editor.md).
 - **Not built.** No "create a visual effect" command in the Content Browser, no `--set-…` automation options for `.vfx`, no hot reload of a saved `.vfx` into a running preview, and no Inspector or preview of the project effect sources (`.fx`, a separate task, ADR-0324 D3).
@@ -269,9 +308,9 @@ The Content Browser opens a `.vfx` in `VisualEffectAssetInspectorPanel` (`CasaEn
 
 `EffectAssetDemo` (title "Visual effect asset demo", `CasaEngine.Demos/Demos/EffectAssetDemo.cs`, launched with `CASAENGINE_START_DEMO="Visual effect asset demo"`) builds three effects in code (`CharacterFade`, `ExpandingGlow`, `ImpactSparks`), writes them to `.vfx` files, reads them back and plays them on a director at 15 steps per second; what to look at is in [demos-check-notes.md](demos-check-notes.md#visual-effect-asset-demo). Limit: the models, textures and particle systems it names are made by the demo and exist only while it runs, so the editor can edit the `.vfx` files of the demo but cannot preview their mesh and particle elements.
 
-The opt-in [catalogued particle spawn frames sample](demos-check-notes.md#catalogued-particle-spawn-frames) uses one asset in the demo and in the editor and compares the four follow combinations and a separate aim entity.
+The opt-in [catalogued particle spawn frames sample](demos-check-notes.md#catalogued-particle-spawn-frames) uses one asset in the demo and in the editor and compares the four follow combinations and a separate aim entity. The opt-in [catalogued trail sample](demos-check-notes.md#catalogued-trails) plays `Effects/HandTrail.vfx` of `Projects/SkinnedAnimationSample`, two ribbons on the hands of a running body, at 15 or 30 steps per second.
 
-Tests (`CasaEngine.Tests/`): `Effects/EffectTrackTests`, `Effects/VisualEffectAssetSerializationTests`, `Effects/VisualEffectRuntimeTests` (values per step, lifetimes, restoration, anchors, ownership, particles, parameters, seed, zero allocation), `Effects/VisualEffectRenderClockTests` and `Effects/VisualEffectRenderClockBaselineTests` (the render clock of ADR-0351 and the unchanged drawing without one), `Particles/ParticleRenderClockTests` and `Particles/ParticleRenderClockBaselineTests` (the particles of the drawn step and the unchanged packets without a clock), `Effects/SkinnedMaterialRenderClockTests` and `Effects/SkinnedMaterialRenderClockBaselineTests` (the values and the visibility of a body on a clock, and the unchanged drawing without one), `Cutscenes/PlayEffectSerializationTests`, `Particles/ParticleStepPlaybackTests` and `Particles/ParticleEffectAdditionsTests` (the step laws, the seed, the flip, the camera offset), `Rendering/StaticModelEffectDrawTests` and `Rendering/StaticModelEffectGpuTests` (the effect material and its pixels on a real device), `EditorServices/Effects/VisualEffectAssetEditingTests` and `VisualEffectPreviewPlaybackTests`, and `Editor/Inspector/VisualEffectAssetInspectorPanelTests`.
+Tests (`CasaEngine.Tests/`): `Effects/EffectTrackTests`, `Effects/VisualEffectAssetSerializationTests`, `Effects/VisualEffectRuntimeTests` (values per step, lifetimes, restoration, anchors, ownership, particles, parameters, seed, zero allocation), `Effects/VisualEffectRenderClockTests` and `Effects/VisualEffectRenderClockBaselineTests` (the render clock of ADR-0351 and the unchanged drawing without one), `Particles/ParticleRenderClockTests` and `Particles/ParticleRenderClockBaselineTests` (the particles of the drawn step and the unchanged packets without a clock), `Effects/SkinnedMaterialRenderClockTests` and `Effects/SkinnedMaterialRenderClockBaselineTests` (the values and the visibility of a body on a clock, and the unchanged drawing without one), `Effects/VisualEffectTrailFormatTests`, `Effects/VisualEffectTrailRuntimeTests` and `Effects/VisualEffectTrailDrawTests` (the `trail` format, its samples, its quads and their pixels), `Cutscenes/PlayEffectSerializationTests`, `Particles/ParticleStepPlaybackTests` and `Particles/ParticleEffectAdditionsTests` (the step laws, the seed, the flip, the camera offset), `Rendering/StaticModelEffectDrawTests` and `Rendering/StaticModelEffectGpuTests` (the effect material and its pixels on a real device), `EditorServices/Effects/VisualEffectAssetEditingTests` and `VisualEffectPreviewPlaybackTests`, and `Editor/Inspector/VisualEffectAssetInspectorPanelTests`.
 
 ## Limits
 
@@ -282,3 +321,6 @@ Tests (`CasaEngine.Tests/`): `Effects/EffectTrackTests`, `Effects/VisualEffectAs
 - A `mesh` is always in the transparent queue, even an opaque `alpha` blend with an opacity of 1.
 - The step laws hold on a game-driven clock; on the time of the world the effect follows elapsed time and the particles follow the usual playback.
 - The `.vfx` of a project names assets by id: the models, particle systems and textures must be catalogued for the editor preview to load them.
+- A `trail` links every sample to the one before: a wrong sample draws one or two long quads, not one wrong point. A teleported anchor, or a gesture of zero duration, draws a segment from the old place to the new one. With `bone_pose_sample: step_start`, at the step where the root moves while the pose compensates it, the sample combines the pose before and the root after, and the ribbon draws a segment to the shifted place and one back. The trail reads the logic or step-start pose, never the drawn joint. There is no method to empty a trail and no maximum distance between two samples ([ADR-0353](../decisions/0353-visual-effect-trail-element.md)).
+- A `trail` has no smoothing or subdivision between two samples, no width curve, no camera-facing line and no tube; one sample per step of the effect, not per distance travelled.
+- The particle renderer draws an `alpha` quad with `BlendState.AlphaBlend`, which expects premultiplied colours, while the colour of a quad is not premultiplied. An `alpha` trail whose `age_color` keeps its rgb while its alpha falls is drawn brighter than its alpha; fade the rgb with the alpha, or use `additive`. This predates the trail and is common to the particles.
