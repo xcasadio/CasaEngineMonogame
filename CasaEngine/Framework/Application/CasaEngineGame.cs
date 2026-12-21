@@ -419,6 +419,25 @@ public class CasaEngineGame : Game, IObservableUpdate
     /// </summary>
     protected virtual void OnViewsResized(int width, int height) { }
 
+#if !FINAL
+    /// <summary>
+    /// The content folder: <paramref name="contentPath"/> when a host has set it (the launcher always does, ADR-0330),
+    /// otherwise <paramref name="commandLineArgs"/>[2] (the second argument after the program, as given by
+    /// <see cref="Environment.GetCommandLineArgs"/>), otherwise <c>AppContext.BaseDirectory/Content</c>.
+    /// </summary>
+    internal static string ResolveContentPath(string contentPath, string[] commandLineArgs)
+    {
+        if (!string.IsNullOrWhiteSpace(contentPath))
+        {
+            return contentPath;
+        }
+
+        return commandLineArgs.Length > 2
+            ? commandLineArgs[2]
+            : Path.Combine(AppContext.BaseDirectory, "Content");
+    }
+#endif
+
     private void HandleUnhandledExceptions(object sender, UnhandledExceptionEventArgs e)
     {
         Logs.WriteException((e.ExceptionObject as Exception)!);
@@ -525,12 +544,7 @@ public class CasaEngineGame : Game, IObservableUpdate
         ProjectFile = args[1];
     }
 
-    if (string.IsNullOrWhiteSpace(ContentPath))
-    {
-        ContentPath = args.Length > 2
-        ? args[2]
-        : Path.Combine(AppContext.BaseDirectory, "Content");
-    }
+    ContentPath = ResolveContentPath(ContentPath, args);
 #else
         ContentPath = "Content";
 #endif

@@ -3,6 +3,7 @@ using CasaEngine.Core.Serialization;
 using CasaEngine.Framework.Audio;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Application;
+using CasaEngine.Engine.Plugins;
 using Newtonsoft.Json.Linq;
 
 namespace CasaEngine.Framework.Configuration.Project;
@@ -57,7 +58,9 @@ public static class ProjectSettingsHelper
 
         if (!string.IsNullOrWhiteSpace(projectSettings.GameplayDllName))
         {
-            GameSettings.AssemblyManager.Load(projectSettings.GameplayDllName);
+            GameSettings.AssemblyManager.Load(
+                projectSettings.GameplayDllName,
+                new PluginContext(context.LaunchArguments, context.ProjectPath));
         }
 
         var assetInfoFileName = Path.Combine(Path.GetDirectoryName(fileName), "AssetInfos.json");

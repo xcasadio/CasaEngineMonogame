@@ -18,8 +18,18 @@ public class AssemblyManager
     // The assembly this manager registered with the script factory (default loader only), so a reload replaces it.
     private Assembly _registeredAssembly;
 
+    /// <summary>Loads the gameplay assembly and initializes its plugin with empty launch arguments (ADR-0330).</summary>
     public void Load(string fileName)
+        => Load(fileName, new PluginContext(Array.Empty<string>(), EngineEnvironment.ProjectPath));
+
+    /// <summary>
+    /// Loads the gameplay assembly and initializes its plugin: <see cref="IPluginWithContext.Initialize(PluginContext)"/>
+    /// with <paramref name="context"/> for a plugin that implements it, <see cref="IPlugin.Initialize()"/> otherwise (ADR-0330).
+    /// </summary>
+    public void Load(string fileName, PluginContext context)
     {
+        ArgumentNullException.ThrowIfNull(context);
+
         var fullPath = Path.Combine(EngineEnvironment.ProjectPath, fileName);
         if (!File.Exists(fullPath))
         {
@@ -38,6 +48,17 @@ public class AssemblyManager
         }
 
         var plugin = (IPlugin)Activator.CreateInstance(pluginClass);
+        InitializePlugin(plugin, context);
+    }
+
+    internal static void InitializePlugin(IPlugin plugin, PluginContext context)
+    {
+        if (plugin is IPluginWithContext pluginWithContext)
+        {
+            pluginWithContext.Initialize(context);
+            return;
+        }
+
         plugin.Initialize();
     }
 

@@ -8,11 +8,19 @@ using CasaEngine.Framework.UI;
 public static class Program
 {
     [STAThread]
-    static void Main(string[] args)
+    static int Main(string[] args)
     {
         Logs.AddLogger(new DebugLogger());
         Logs.AddLogger(new FileLogger("log.txt"));
         Logs.Verbosity = LogVerbosity.Trace;
+
+        if (args.Length == 0)
+        {
+            const string usage = "No project file given. Usage: CasaEngine.Launcher <project.json> [game arguments...]";
+            Logs.WriteError(usage);
+            Console.Error.WriteLine(usage);
+            return 1;
+        }
 
         //var projectFileName = @"D:\development\repo\alundra-casaengine-project-converter\alundra-project\AlundraGame.json";
         var projectFileName = args[0];
@@ -20,8 +28,15 @@ public static class Program
         EngineEnvironment.ProjectPath = Path.GetFullPath(Path.GetDirectoryName(projectFileName));
         var runtimeContext = GameSettings.CreateRuntimeContext();
         runtimeContext.UIViewRuntimeFactory = new MguiViewRuntimeFactory();
+        // ADR-0330: everything after the project file goes to the gameplay code, as is and in order.
+        runtimeContext.LaunchArguments = args[1..];
 
         using var game = new CasaEngineGame(projectFileName, runtimeContext: runtimeContext);
+#if !FINAL
+        // Set here so that the positional reading of CasaEngineGame never takes a game argument for the content folder.
+        game.ContentPath = Path.Combine(AppContext.BaseDirectory, "Content");
+#endif
         game.Run();
+        return 0;
     }
 }

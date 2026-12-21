@@ -546,7 +546,7 @@ Ordre d'exécution : T2.1 → T2.8. A2 est porté par T2.3 et T2.4, A3 par T2.5 
 - Commit : `docs(decisions): record how launch arguments reach the gameplay code`
 - **Fait le 2026-12-22.** [ADR-0330](../decisions/0330-launch-arguments-reach-the-gameplay-code.md) (`Proposed`), 0330 revérifié libre sur toutes les branches locales et distantes. Précisions consignées : sans argument, le lanceur écrit une erreur claire dans le journal et sur la sortie d'erreur et sort avec le code 1 ; `LaunchArguments` refuse `null`, garde une copie de la liste reçue et est copié par `Clone` ; `Load(string)` garde sa signature et passe des arguments vides avec le chemin de projet d'`EngineEnvironment` ; dans l'éditeur, les arguments sont vides à l'ouverture, en Play et au rechargement des scripts. `check-docs --strict` : 0 violation.
 
-### ⏳ T4.2 — Transmission
+### ✅ T4.2 — Transmission
 
 - Objectif : D16 → D18.
 - Fichiers :
@@ -562,6 +562,13 @@ Ordre d'exécution : T2.1 → T2.8. A2 est porté par T2.3 et T2.4, A3 par T2.5 
 - Tests : un plugin de test qui implémente `IPluginWithContext` reçoit les arguments dans l'ordre ; un plugin `IPlugin` est toujours initialisé ; arguments vides par défaut ; `ContentPath` n'est pas pris dans les arguments de jeu.
 - Validation : builds, tests ; lancement réel du lanceur avec deux arguments en plus (journal).
 - Commit : `feat(launcher): pass the launch arguments to the gameplay code`
+- **Fait le 2026-12-22.**
+  - API publique : `EngineRuntimeContext.LaunchArguments` (`IReadOnlyList<string>`, vide par défaut, refuse `null` et un élément `null`, garde une copie en lecture seule, copié par `Clone`) ; `PluginContext(IReadOnlyList<string> launchArguments, string projectPath)` avec `LaunchArguments` et `ProjectPath` (`null` lu comme vide) ; `IPluginWithContext : IPlugin` avec `Initialize(PluginContext context)` ; `AssemblyManager.Load(string fileName, PluginContext context)`. `Load(string fileName)` garde sa signature (arguments vides, chemin d'`EngineEnvironment`).
+  - Code : `AssemblyManager.InitializePlugin` (interne) appelle `Initialize(PluginContext)` pour un `IPluginWithContext`, `Initialize()` sinon ; `ProjectSettingsHelper.Load` passe les arguments et le chemin de son contexte ; `CasaEngineGame.ResolveContentPath` (interne, extrait du bloc `#if !FINAL` sans changer son effet) : un `ContentPath` posé par l'hôte gagne, sinon `args[2]`, sinon `AppContext.BaseDirectory/Content`. Lanceur : `Main` rend un code ; sans argument, erreur claire dans le journal et sur la sortie d'erreur, code 1 (au lieu de l'exception d'index) ; `args[1..]` vont dans `LaunchArguments` ; `ContentPath` posé à `AppContext.BaseDirectory/Content` avant `Run` (D17).
+  - Écart au plan : `EditorScriptReloadCoordinator` n'est pas touché. Il appelle `Load(string)`, qui passe déjà des arguments vides (D19) ; l'éditeur ouvre le projet avec son propre contexte, dont les arguments sont vides.
+  - Constat hors tâche, non modifié : `CasaEngine.Launcher/Program.cs` garde une ligne commentée préexistante avec un chemin de projet local en dur.
+  - Tests : `LaunchArgumentsTests` (10 cas : contexte vide par défaut, `null` refusé, copie dans l'ordre et clones ; plugin avec contexte qui reçoit arguments et chemin sans appel d'`Initialize()` ; plugin sans contexte initialisé comme avant ; `PluginContext` ; assemblage de jeu compilé à la volée, avec et sans contexte, et surcharge sans contexte qui passe des arguments vides ; chargement de projet qui transmet les arguments de son contexte ; `ContentPath` posé par l'hôte jamais remplacé par un argument de jeu ; lecture par position gardée sans lui).
+  - Validation : builds des deux solutions, 0 erreur (245 et 449 avertissements, inchangés). Tests : 12 393 sur 12 395 ; les deux échecs sont les tests d'allocation instables `CharacterControllerSolidTests.WalkMeshStep_WithSolidsAndPush_DoesNotAllocate` et `CharacterControllerWalkMeshTests.WalkMeshStep_DoesNotAllocate`, réussis seuls (27 sur 27, 30 sur 30). Lancement réel : `CasaEngine.Launcher.exe <…>/Projects/RPGDemo/RPGDemo.json --foo bar` charge le projet et le contenu par défaut ; son journal (8 lignes, dont l'avertissement préexistant « No camera found in the world TitleScreenWorld ») est le même que sans les deux arguments ; sans argument : message d'usage et code 1.
 
 ### ⏳ T4.3 — Exemple et documentation
 
