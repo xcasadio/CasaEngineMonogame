@@ -9,14 +9,16 @@ public sealed class TriangleMeshCollisionFieldState
     private readonly bool[] _triangleInactive;
     private readonly bool[] _groupInactive;
     private readonly bool[] _groupCollisionDisabled;
+    private readonly bool[] _triangleFallback;
     private readonly byte[] _masks;
 
-    internal TriangleMeshCollisionFieldState(CollisionTriangleMesh mesh, bool[] triangleInactive, bool[] groupInactive, bool[] groupCollisionDisabled, byte[] masks, byte maskFilter, bool[] entryLocks)
+    internal TriangleMeshCollisionFieldState(CollisionTriangleMesh mesh, bool[] triangleInactive, bool[] groupInactive, bool[] groupCollisionDisabled, bool[] triangleFallback, byte[] masks, byte maskFilter, bool[] entryLocks)
     {
         Mesh = mesh;
         _triangleInactive = triangleInactive;
         _groupInactive = groupInactive;
         _groupCollisionDisabled = groupCollisionDisabled;
+        _triangleFallback = triangleFallback;
         _masks = masks;
         MaskFilter = maskFilter;
         EntryLocks = entryLocks;
@@ -36,16 +38,20 @@ public sealed class TriangleMeshCollisionFieldState
     /// <summary>Whether the collision of a group was enabled (<see cref="TriangleMeshCollisionField.SetGroupCollisionEnabled"/>).</summary>
     public bool IsGroupCollisionEnabled(int group) => !_groupCollisionDisabled[group];
 
+    /// <summary>Whether a triangle was a fallback of the nearest floor query (<see cref="TriangleMeshCollisionField.SetTriangleFallback"/>).</summary>
+    public bool IsTriangleFallback(int triangle) => _triangleFallback[triangle];
+
     public byte GetTriangleMask(int triangle) => _masks[triangle];
 
     /// <summary>Whether the entry of a triangle was locked (<see cref="TriangleMeshLocator.SetEntryLocked"/>).</summary>
     public bool IsEntryLocked(int triangle) => EntryLocks[triangle];
 
-    internal void CopyTo(bool[] triangleInactive, bool[] groupInactive, bool[] groupCollisionDisabled, byte[] masks)
+    internal void CopyTo(bool[] triangleInactive, bool[] groupInactive, bool[] groupCollisionDisabled, bool[] triangleFallback, byte[] masks)
     {
         Array.Copy(_triangleInactive, triangleInactive, _triangleInactive.Length);
         Array.Copy(_groupInactive, groupInactive, _groupInactive.Length);
         Array.Copy(_groupCollisionDisabled, groupCollisionDisabled, _groupCollisionDisabled.Length);
+        Array.Copy(_triangleFallback, triangleFallback, _triangleFallback.Length);
         Array.Copy(_masks, masks, _masks.Length);
     }
 }

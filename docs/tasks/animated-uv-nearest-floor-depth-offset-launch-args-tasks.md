@@ -425,7 +425,7 @@ Ordre d'exécution : T2.1 → T2.8. A2 est porté par T2.3 et T2.4, A3 par T2.5 
 - Commit : `docs(decisions): record the fallback triangles of the nearest floor query`
 - **Fait le 2026-12-21.** [ADR-0328](../decisions/0328-fallback-triangles-of-the-nearest-floor-query.md) (`Proposed`), numéro revérifié libre. Format `.collisionMesh` inchangé (D24) : aucune version 3. Précisions consignées : `IsTriangleFallback(int triangle)` en lecture, `MarkFallbackTrianglesFromFlags` marque sans effacer les autres, `TriangleMeshCollisionFieldState.IsTriangleFallback`, un groupe coupé (ADR-0327) n'est pas un candidat qui fait perdre un triangle de repli, vue de débogage (`FallbackTriangleColor`). `check-docs --strict` : 0 violation.
 
-### ⏳ T2.6 — Triangles de repli (A3)
+### ✅ T2.6 — Triangles de repli (A3)
 
 - Objectif : D24 et D25.
 - Fichiers : `CollisionTriangleMesh.cs`, `TriangleMeshCollisionField.cs`, `TriangleMeshCollisionFieldState.cs` ; tests.
@@ -433,6 +433,11 @@ Ordre d'exécution : T2.1 → T2.8. A2 est porté par T2.3 et T2.4, A3 par T2.5 
 - Tests : un triangle de repli touché sur son bord perd contre un autre candidat ; il est retenu seul ; touché à l'intérieur, il est un candidat ordinaire ; le point exactement à `±Tolerance` du bord ; marquage par masque de drapeaux ; capture et restauration ; `FindGround` inchangé ; test d'allocation.
 - Validation : builds, tests.
 - Commit : `feat(physics): give the fallback triangles the lowest priority on their edge`
+- **Fait le 2026-12-21.**
+  - API publique : `TriangleMeshCollisionField.SetTriangleFallback(int triangle, bool fallback)`, `IsTriangleFallback(int triangle)`, `MarkFallbackTrianglesFromFlags(uint flagMask)`, `FallbackTriangleColor` ; `TriangleMeshCollisionFieldState.IsTriangleFallback(int triangle)`. Format `.collisionMesh` inchangé.
+  - Code : tableau `bool[]` des triangles de repli dans le champ, passé à `FindNearestGround` (paramètre optionnel `fallbackTriangles`) ; `CollisionTriangleMesh.IsTouchedOnEdge` (plus petite distance signée aux arêtes au plus `Tolerance`, appelée seulement pour un triangle qui contient déjà le point) ; la requête garde deux meilleurs, l'ordinaire et le repli touché sur son bord, et ne rend le second que sans le premier ; capture, restauration, `ResetState` ; étoile cyan dans la vue de débogage. `FindGround` n'est pas touché.
+  - Tests : `TriangleMeshCollisionFieldFallbackTests` (10 cas, tolérance 0,25 exacte en binaire : sans repli le plan le plus proche gagne au bord ; repli touché sur son bord perdant, y compris à exactement `+Tolerance` et `−Tolerance` de l'arête ; touché à l'intérieur (deux tolérances) candidat ordinaire ; retenu seul, ou quand l'autre candidat sort des bornes ; un groupe coupé n'est pas un candidat ; `TrySampleGround` inchangé ; marquage par masque de drapeaux sans effacement ; capture, restauration, `ResetState` ; indices refusés ; zéro allocation) ; `TriangleMeshCollisionFieldDebugTests` (1 cas).
+  - Validation : builds des deux solutions, 0 erreur (245 et 449 avertissements, inchangés). Tests : 12 372 sur 12 372. `check-docs --strict` : 0 violation.
 
 ### ⏳ T2.7 — Option du contrôleur en mode `Footprint`
 

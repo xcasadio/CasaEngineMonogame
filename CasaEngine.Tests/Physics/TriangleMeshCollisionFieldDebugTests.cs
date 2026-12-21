@@ -105,6 +105,20 @@ public class TriangleMeshCollisionFieldDebugTests
     }
 
     [Fact]
+    public void A_fallback_triangle_gets_a_cyan_star()
+    {
+        var field = new TriangleMeshCollisionField(CollisionTriangleMeshTests.CreateSquare());
+        field.SetTriangleFallback(0, true);
+        var drawer = new RecordingDrawer();
+
+        field.DrawDebug(drawer);
+
+        Assert.Equal(3, drawer.Count(TriangleMeshCollisionField.FallbackTriangleColor));
+        //  A fallback triangle stays enterable.
+        Assert.Equal(1, drawer.Count(TriangleMeshCollisionField.EnterableEdgeColor));
+    }
+
+    [Fact]
     public void The_physics_debug_view_draws_only_a_triangle_field()
     {
         var drawer = new RecordingDrawer();

@@ -15,6 +15,7 @@ public sealed partial class TriangleMeshCollisionField
     public static readonly Color RecentMoveColor = Color.Yellow;
     public static readonly Color LockedEntryColor = new(240, 220, 40);
     public static readonly Color CollisionDisabledTriangleColor = Color.Purple;
+    public static readonly Color FallbackTriangleColor = Color.Cyan;
 
     private readonly RecentMove[] _recentMoves = new RecentMove[RecentMoveCapacity];
     private int _recentMoveCount;
@@ -47,7 +48,8 @@ public sealed partial class TriangleMeshCollisionField
     /// <summary>
     /// Draws every edge once, green when both sides can be entered without an actor mask and red
     /// otherwise (border, too steep, inactive, collision of the group disabled, or masked); crosses the inactive triangles in grey
-    /// and the triangles whose group has its collision disabled in purple (ADR-0327); and,
+    /// and the triangles whose group has its collision disabled in purple (ADR-0327); stars the fallback triangles in cyan
+    /// (ADR-0328); and,
     /// in yellow, the triangle and the radius of the last <see cref="RecentMoveCapacity"/> moves. A triangle whose entry is
     /// locked (<see cref="TriangleMeshLocator.SetEntryLocked"/>) gets a star from its centre to its corners, in a darker yellow.
     /// </summary>
@@ -78,8 +80,9 @@ public sealed partial class TriangleMeshCollisionField
             var inactive = !IsTriangleEnabled(t);
             var locked = Locator.IsEntryLocked(t);
             var collisionDisabled = _groupCollisionDisabled[triangle.Group];
+            var fallback = _triangleFallback[t];
 
-            if (inactive || locked || collisionDisabled)
+            if (inactive || locked || collisionDisabled || fallback)
             {
                 var centre = Centre(t);
 
@@ -100,6 +103,11 @@ public sealed partial class TriangleMeshCollisionField
                     if (collisionDisabled)
                     {
                         drawer.DrawLine(ref centre, ref corner, CollisionDisabledTriangleColor);
+                    }
+
+                    if (fallback)
+                    {
+                        drawer.DrawLine(ref centre, ref corner, FallbackTriangleColor);
                     }
                 }
             }

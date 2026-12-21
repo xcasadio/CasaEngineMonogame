@@ -30,6 +30,7 @@ public sealed partial class TriangleMeshCollisionField : ICollisionField
     private readonly bool[] _triangleInactive;
     private readonly bool[] _groupInactive;
     private readonly bool[] _groupCollisionDisabled;
+    private readonly bool[] _triangleFallback;
     private readonly byte[] _masks;
 
     public TriangleMeshCollisionField(CollisionTriangleMesh mesh, float maxWalkableSlope = DefaultMaxWalkableSlope)
@@ -40,6 +41,7 @@ public sealed partial class TriangleMeshCollisionField : ICollisionField
         _triangleInactive = new bool[mesh.TriangleCount];
         _groupInactive = new bool[mesh.GroupCount];
         _groupCollisionDisabled = new bool[mesh.GroupCount];
+        _triangleFallback = new bool[mesh.TriangleCount];
         _masks = new byte[mesh.TriangleCount];
         Locator = new TriangleMeshLocator(this);
 
@@ -128,7 +130,8 @@ public sealed partial class TriangleMeshCollisionField : ICollisionField
     /// The floor nearest to the height of <paramref name="worldPosition"/>, above or below it (ADR-0326). Among the triangles
     /// that hold the position horizontally, with delta = height of the position along <see cref="Up"/> - ground height, a
     /// triangle qualifies when -<paramref name="maxAbove"/> &lt;= delta &lt;= <paramref name="maxBelow"/>; the smallest |delta|
-    /// wins, then on a tie the triangle below, then the lowest index. The sample is filled like the one of
+    /// wins, then on a tie the triangle below, then the lowest index. A fallback triangle (<see cref="SetTriangleFallback"/>,
+    /// ADR-0328) touched on its edge is returned only when no other triangle qualifies. The sample is filled like the one of
     /// <see cref="TrySampleGround(in Vector3, float, uint, out GroundSample)"/>. Unlike <see cref="ICollisionField.TrySampleGround(in Vector3, float, out GroundSample)"/>,
     /// it may return a floor above the position. Allocation-free.
     /// </summary>
@@ -153,7 +156,7 @@ public sealed partial class TriangleMeshCollisionField : ICollisionField
         sample = default;
         var a = CollisionTriangleMesh.Component(worldPosition, Mesh.AxisA);
         var b = CollisionTriangleMesh.Component(worldPosition, Mesh.AxisB);
-        var triangle = Mesh.FindNearestGround(a, b, Mesh.HeightOf(worldPosition), maxAbove, maxBelow, _groupCollisionDisabled);
+        var triangle = Mesh.FindNearestGround(a, b, Mesh.HeightOf(worldPosition), maxAbove, maxBelow, _groupCollisionDisabled, _triangleFallback);
 
         if (triangle < 0)
         {
@@ -234,6 +237,40 @@ public sealed partial class TriangleMeshCollisionField : ICollisionField
 
     internal bool[] GroupCollisionDisabled => _groupCollisionDisabled;
 
+    /// <summary>Whether a triangle is a fallback of the nearest floor query in this field; no triangle starts as one (ADR-0328).</summary>
+    public bool IsTriangleFallback(int triangle)
+    {
+        CheckTriangle(triangle);
+        return _triangleFallback[triangle];
+    }
+
+    /// <summary>
+    /// Makes a triangle a fallback of <see cref="TrySampleNearestGround"/>, or an ordinary triangle again (ADR-0328). Touched on
+    /// its edge, within <see cref="CollisionTriangleMesh.Tolerance"/> of it, a fallback triangle is returned only when no other
+    /// triangle qualifies; touched inside, it is an ordinary candidate. The other ground queries ignore the flag. Other fields
+    /// sharing the mesh are unaffected.
+    /// </summary>
+    public void SetTriangleFallback(int triangle, bool fallback)
+    {
+        CheckTriangle(triangle);
+        _triangleFallback[triangle] = fallback;
+    }
+
+    /// <summary>
+    /// Makes a fallback (<see cref="SetTriangleFallback"/>) of every triangle whose free flags (<see cref="CollisionMeshTriangle.Flags"/>)
+    /// share a bit with <paramref name="flagMask"/>. The other triangles keep their state.
+    /// </summary>
+    public void MarkFallbackTrianglesFromFlags(uint flagMask)
+    {
+        for (var t = 0; t < _triangleFallback.Length; t++)
+        {
+            if ((Mesh.GetTriangle(t).Flags & flagMask) != 0)
+            {
+                _triangleFallback[t] = true;
+            }
+        }
+    }
+
     /// <summary>
     /// Whether an actor whose blocking mask is <paramref name="actorMask"/> may stand on a triangle: not too steep, active with
     /// its group, collision of its group enabled, and not blocked by the mask.
@@ -257,14 +294,16 @@ public sealed partial class TriangleMeshCollisionField : ICollisionField
     }
 
     /// <summary>
-    /// Puts every triangle and group back to active, the collision of every group back to enabled, every mask back to the one
-    /// of the mesh, the filter back to 0xFF, and unlocks the entry of every triangle.
+    /// Puts every triangle and group back to active, the collision of every group back to enabled, every triangle back to an
+    /// ordinary one (not a fallback), every mask back to the one of the mesh, the filter back to 0xFF, and unlocks the entry of
+    /// every triangle.
     /// </summary>
     public void ResetState()
     {
         Array.Clear(_triangleInactive);
         Array.Clear(_groupInactive);
         Array.Clear(_groupCollisionDisabled);
+        Array.Clear(_triangleFallback);
         Locator.ClearEntryLocks();
 
         for (var i = 0; i < _masks.Length; i++)
@@ -276,11 +315,11 @@ public sealed partial class TriangleMeshCollisionField : ICollisionField
     }
 
     /// <summary>
-    /// Copies the dynamic state of the field (activation, collision of the groups, masks, filter, entry locks); it is never
+    /// Copies the dynamic state of the field (activation, collision of the groups, fallback triangles, masks, filter, entry locks); it is never
     /// serialized with the world (ADR-0167).
     /// </summary>
     public TriangleMeshCollisionFieldState CaptureState()
-        => new(Mesh, (bool[])_triangleInactive.Clone(), (bool[])_groupInactive.Clone(), (bool[])_groupCollisionDisabled.Clone(), (byte[])_masks.Clone(), MaskFilter, Locator.CopyEntryLocks());
+        => new(Mesh, (bool[])_triangleInactive.Clone(), (bool[])_groupInactive.Clone(), (bool[])_groupCollisionDisabled.Clone(), (bool[])_triangleFallback.Clone(), (byte[])_masks.Clone(), MaskFilter, Locator.CopyEntryLocks());
 
     /// <summary>Restores a state captured from a field over the same mesh.</summary>
     public void RestoreState(TriangleMeshCollisionFieldState state)
@@ -292,7 +331,7 @@ public sealed partial class TriangleMeshCollisionField : ICollisionField
             throw new ArgumentException("The state was captured from a field over another mesh.", nameof(state));
         }
 
-        state.CopyTo(_triangleInactive, _groupInactive, _groupCollisionDisabled, _masks);
+        state.CopyTo(_triangleInactive, _groupInactive, _groupCollisionDisabled, _triangleFallback, _masks);
         Locator.SetEntryLocks(state.EntryLocks);
         MaskFilter = state.MaskFilter;
     }

@@ -261,13 +261,18 @@ public sealed class CollisionTriangleMesh
     /// delta = height - plane, the ones where -<paramref name="maxAbove"/> &lt;= delta &lt;= <paramref name="maxBelow"/>; the
     /// smallest |delta| wins, then on a tie the triangle below (delta &gt;= 0), then the lowest index. -1 when there is none or
     /// when the height is not a number. A triangle whose group is set in <paramref name="disabledGroups"/> (ADR-0327) is
-    /// skipped; null skips none. Allocation-free.
+    /// skipped; null skips none. A triangle set in <paramref name="fallbackTriangles"/> and touched on its edge (see
+    /// <see cref="IsTouchedOnEdge"/>, ADR-0328) is returned only when no other triangle qualifies; null marks none.
+    /// Allocation-free.
     /// </summary>
-    internal int FindNearestGround(float a, float b, float height, float maxAbove, float maxBelow, bool[] disabledGroups = null)
+    internal int FindNearestGround(float a, float b, float height, float maxAbove, float maxBelow, bool[] disabledGroups = null, bool[] fallbackTriangles = null)
     {
         var best = -1;
         var bestDelta = 0f;
         var bestDistance = 0f;
+        var fallback = -1;
+        var fallbackDelta = 0f;
+        var fallbackDistance = 0f;
 
         foreach (var t in Grid.GetCell(a, b))
         {
@@ -289,8 +294,19 @@ public sealed class CollisionTriangleMesh
 
             var distance = MathF.Abs(delta);
 
-            // Cells list their triangles in increasing order: strict comparisons keep the lowest index on a full tie.
-            if (best < 0 || distance < bestDistance || (distance == bestDistance && delta >= 0f && bestDelta < 0f))
+            if (fallbackTriangles != null && fallbackTriangles[t] && IsTouchedOnEdge(t, a, b))
+            {
+                if (IsNearer(fallback, distance, delta, fallbackDistance, fallbackDelta))
+                {
+                    fallback = t;
+                    fallbackDelta = delta;
+                    fallbackDistance = distance;
+                }
+
+                continue;
+            }
+
+            if (IsNearer(best, distance, delta, bestDistance, bestDelta))
             {
                 best = t;
                 bestDelta = delta;
@@ -298,7 +314,22 @@ public sealed class CollisionTriangleMesh
             }
         }
 
-        return best;
+        return best >= 0 ? best : fallback;
+    }
+
+    // Cells list their triangles in increasing order: strict comparisons keep the lowest index on a full tie.
+    private static bool IsNearer(int best, float distance, float delta, float bestDistance, float bestDelta)
+        => best < 0 || distance < bestDistance || (distance == bestDistance && delta >= 0f && bestDelta < 0f);
+
+    /// <summary>
+    /// Whether a triangle that holds the horizontal point (a, b) touches it on its edge (ADR-0328): the smallest of its three
+    /// signed edge distances is at most <see cref="Tolerance"/>. Above it, the point is inside the triangle.
+    /// </summary>
+    internal bool IsTouchedOnEdge(int triangle, float a, float b)
+    {
+        var e = triangle * 3;
+        var smallest = MathF.Min(EdgeDistance(e, a, b), MathF.Min(EdgeDistance(e + 1, a, b), EdgeDistance(e + 2, a, b)));
+        return smallest <= Tolerance;
     }
 
     /// <summary>
