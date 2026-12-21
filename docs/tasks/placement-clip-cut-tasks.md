@@ -4,6 +4,8 @@ Choix de l'auteur du 2026-12-21 : **« Chantier moteur (Recommandé) — Règle 
 
 Ce fichier doit être mis à jour pendant le travail : l'icône au début de chaque tâche indique son statut courant.
 
+Decisions: see [ADR-0355](../decisions/0355-a-placement-that-changes-its-animation-is-cut-whole.md).
+
 ## Objectif
 
 ADR-0352 coupe le squelette avec la racine seulement quand la nouvelle pose **compense** le saut de la racine (`e_coupe ≤ 0,5 × e_racine`). Constat d'un hôte : au même pas, un `MoveBy` de durée nulle (environ 516 unités) et un `PlayClip` d'un autre clip qui ne compense qu'à peu près la moitié du saut (`e_coupe / e_racine` ≈ 0,54 à 0,57). Le placement est jugé non compensé : la racine est coupée et le squelette va de l'ancien clip au nouveau. Pendant tout l'intervalle, le moteur dessine « nouvelle racine + ancien squelette », avec un écart de 428 unités sur une VSync. Un rendu à pas fixe sans interpolation montre les deux changements sur la même image.
@@ -194,7 +196,7 @@ D1 est le choix de l'auteur. D2 à D8 sont des propositions du rédacteur ; l'ap
 - **Fait, en attente de la recette de l'auteur (2026-12-21).** Captures « après » à α = 0, 0,25 et 0,5 sur `1a7eb76cf` dans `D:/development/r7-runs/placement-clip-cut-20261221/after/`, planche `sheet-step-10-before-after.png` et `README.md` à la racine du dossier (tableau des écarts par acteur). Relevé : « partial » à 0,667 m dès α = 0 (avant : 1,200 → 0,933 m) ; non compensé 1,207 m et tourné 0,529 m constants (coupés, `Idle` relancé) ; « no change » 1,200 m comme avant ; compensés 0,015 m comme avant. Les quatre attendus tiennent. Notes de démo mises à jour, avec R4 : l'acteur « no change » remplace la recette « racine seule » d'ADR-0352.
   - **Touches S, R et Espace : essai non fait.** Envoyées à la démo tenue (`SendKeys`, puis `SetForegroundWindow` et `keybd_event`, fenêtre au premier plan), elles ne sont pas reçues : les captures restent au pas 10 tenu (`keys/` et son `README.md`). Le code de ces touches n'a pas changé dans ce chantier ; leur essai reste à la recette de l'auteur.
 
-### ⏳ T2.2 — ADR-0355 et documentation
+### ✅ T2.2 — ADR-0355 et documentation
 
 - Objectif : écrire la décision et le comportement.
 - Fichiers :
@@ -210,6 +212,7 @@ D1 est le choix de l'auteur. D2 à D8 sont des propositions du rédacteur ; l'ap
   - les options écartées : seuil `r` relevé, signal par les appels du composant (O5), lacet exclu (O1).
 - Validation : `bash Tools/check-docs.sh --strict` sans violation ; contrôle des noms.
 - Commit : `docs(decisions): record the cut of a placement that changes its animation`
+- **Fait (2026-12-21).** `docs/decisions/0355-a-placement-that-changes-its-animation-is-cut-whole.md` (`Proposed`) et sa ligne d'index ; ADR-0352 : statut « Proposed, amended by ADR-0355 » dans le fichier et l'index, avec une ligne d'amendement qui dit que le critère structurel écarté est repris pour les placements qui changent d'animation (le corps d'ADR-0352 n'est pas réécrit) ; ADR-0323 sans note (l'amendement porte sur ADR-0352, CLIP-CUT-PV §4) ; `render-interpolation.md` : section « Placement compensated by the skeleton (ADR-0352, ADR-0355) » complétée, `Verified against` `1a7eb76cf` ; ligne du plan dans `docs/tasks/README.md`. L'ADR écrit les limites demandées, dont R1 et le refus d'un `PlayClip` avec fondu sur une horloge pilotée par le jeu (écart constaté en T0.1). `check-docs --strict` complet : 0 violation. Noms : motif large, 0 occurrence.
 
 ---
 

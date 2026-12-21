@@ -1,8 +1,9 @@
 # ADR-0352: A placement compensated by its skeleton is cut with it
 
-- **Status**: Proposed
+- **Status**: Proposed, amended by ADR-0355
 - **Date**: 2026-12-21
 - **Source**: this chantier: [plan](../tasks/compensated-placement-cut-tasks.md), D1 to D8 and O1 to O7
+- Amended by [ADR-0355](0355-a-placement-that-changes-its-animation-is-cut-whole.md) (Proposed) on 2026-12-21: a placement on a step in which the animation of a skinned mesh changed is cut whole without the measure of compensation; the structural criterion set aside below is taken back for those placements. Without a change of animation, this decision is unchanged.
 
 ## Context
 

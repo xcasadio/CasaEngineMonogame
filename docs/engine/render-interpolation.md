@@ -1,7 +1,7 @@
 # Render interpolation (ADR-0323)
 
 > **Status:** Partial
-> **Verified against:** `d5b47d1c3`
+> **Verified against:** `1a7eb76cf`
 > **Summary:** `RenderInterpolationClock` draws entities between their two last steps. The render scope exposes drawn joints, supports draw-only skinned child placement and can sample a camera track at the presented time.
 > **Code:** `CasaEngine/Framework/Scene/Interpolation/RenderInterpolationClock.cs`, `CasaEngine/Core/Math/LocalTransform.cs` (`LocalTransformRenderState`), `CasaEngine/Core/Math/IRenderScope.cs`, `CasaEngine/Core/Math/TransformWriteGuard.cs`, `SceneComponent.AttachRenderInterpolation`, `WorldRuntimeSystems` (clocks of a world), `CasaEngineGame.Draw` (scope)
 
@@ -86,7 +86,7 @@ before the commit it is for, or before a synchronous reset to use it for that pl
 animation state is replaced before capture, during a cross-fade, with a graph or an enabled layer. The sample does not
 apply post-processing (constraints, foot lock); under applied root motion the joint stays at its bind transform.
 
-### Placement compensated by the skeleton (ADR-0352)
+### Placement compensated by the skeleton (ADR-0352, ADR-0355)
 
 A cutscene gesture of no duration on a director with a clock cuts the root of the entity alone. Before that, every skinned
 mesh of the entity whose render pose is on the clock notes the placement; at the capture of the step (the commit with
@@ -98,6 +98,13 @@ pose of the step over the whole interval (the key when the render time applies, 
 nothing changes. Without a clock nothing is noted. The public resets (`ResetInterpolation()`, `Teleport`) do not change; a
 reset then a gesture in the same step never draws the new root with the former skeleton. A clip that compensates one step
 later is not seen, and child entities are not cut with their parent.
+
+When the animation of the mesh changed on the step of the placement (ADR-0355), the body is cut whole as soon as
+`e_root > 1e-4`, without measuring `e_cut`: a drawing without interpolation shows the new root and the new pose on the same
+image. The render pose reads the pair (`TargetState ?? CurrentState`, `GraphRoot`) of the controller at each commit and
+compares it with the one of the commit before: a `Play` (the same clip played again included), a `CrossFade`, a new graph
+or a `Stop` count; the end of a cross-fade, a `Seek`, a pause, a speed and a layer do not. Turns count too. With deferred
+capture, an animation written after the commit and before the first drawing is seen one step later.
 
 ### Read a drawn joint (ADR-0342)
 
