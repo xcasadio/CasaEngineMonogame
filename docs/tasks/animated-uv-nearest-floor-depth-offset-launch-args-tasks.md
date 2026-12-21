@@ -472,13 +472,18 @@ Ordre d'exécution : T2.1 → T2.8. A2 est porté par T2.3 et T2.4, A3 par T2.5 
 
 ## Phase 3 — Décalage de profondeur par matériau
 
-### ⏳ T3.1 — ADR du décalage de profondeur
+### ✅ T3.1 — ADR du décalage de profondeur
 
 - Objectif : enregistrer D12 → D15.
 - Fichiers : `docs/decisions/0329-material-depth-bias.md` (numéro à revérifier), `docs/decisions/README.md`.
 - Étapes : ADR `Proposed`, avec la source Unity, la formule de MonoGame et l'option écartée : un décalage de `z` en espace de clip dans le VS, portable mais sans biais de pente et qui touche tous les shaders (à reconsidérer si T3.2 montre des unités incohérentes entre backends).
 - Validation : `check-docs --strict`.
 - Commit : `docs(decisions): record the depth bias of materials`
+- **Fait le 2026-12-21.** [ADR-0329](../decisions/0329-material-depth-bias.md) (`Proposed`), 0329 revérifié libre sur toutes les branches locales et distantes.
+  - Lu dans les binaires MonoGame 3.8.5.1 (code intermédiaire lu avec ILSpy, `RasterizerState.PlatformApplyState`) : DesktopGL appelle `glPolygonOffset(SlopeScaleDepthBias, DepthBias × k)` ; WindowsDX construit une fois, au premier usage, un état Direct3D 11 avec `DepthBias = (int)(DepthBias × k)` et sans borne ; `k` vaut 32 768 en `Depth16`, 8 388 608 en `Depth24` et `Depth24Stencil8`, 0 sans profondeur, selon le format actif. Un état qui n'est pas un préréglage est lié au premier `GraphicsDevice` qui l'utilise : il n'est plus modifiable, et le lier à un autre appareil lève une exception. Le cache est donc à l'échelle du processus, comme les états de `CasaMonoGameRenderInterop`.
+  - Précisions consignées dans l'ADR : une valeur non finie est refusée ; le chemin des modèles à squelette utilise le préréglage sans biais (O10) ; le format JSON d'exécution de `MaterialBase` ne porte pas le biais (comme pour les UV en T1.2).
+  - Écart à D15 : la commande distante `material.set_property` n'édite que les propriétés de la définition, pas les états de rendu (elle ne pose pas `rasterizer_state` aujourd'hui) ; le biais s'écrit donc dans le `.material` seulement. Aucune commande nouvelle n'est ajoutée (voir O16).
+  - Validation : `check-docs --strict` : 0 violation.
 
 ### ⏳ T3.2 — Mesure du biais sur les deux backends
 
@@ -573,7 +578,7 @@ Ordre d'exécution : T2.1 → T2.8. A2 est porté par T2.3 et T2.4, A3 par T2.5 
 
 ### Questions en attente
 
-Aucune.
+- **O16 (non bloquant, relevé en T3.1).** D15 prévoyait d'écrire le biais « par la commande distante », mais `material.set_property` n'édite que les propriétés de la définition du matériau, pas ses états de rendu (`rasterizer_state` compris). Faut-il une commande distante des états de rendu (biais, culling, mélange…) ? Elle n'est pas faite dans ce chantier : ce serait une API nouvelle de l'éditeur, hors des décisions verrouillées.
 
 ## Hors périmètre
 
