@@ -98,7 +98,7 @@ D1 est le choix de l'auteur. D2 à D8 sont des propositions du rédacteur, revue
 
 ## Phase 0 — Référence et démo d'avant
 
-### ⏳ T0.1 — Tests de caractérisation de ce qui ne doit pas changer
+### ✅ T0.1 — Tests de caractérisation de ce qui ne doit pas changer
 
 - Objectif : figer, avant toute modification, le dessin des cas que D5 et D6 gardent, pour prouver ensuite qu'ils ne bougent pas.
 - Fichiers : `CasaEngine.Tests/Cutscenes/ManualClockPlacementCutTests.cs` (nouveau), outils de test repris de `ManualClockRenderInterpolationTests` et de `SkinnedMeshRenderPoseTests` (sans les modifier, ou par une petite extraction locale si nécessaire).
@@ -112,6 +112,7 @@ D1 est le choix de l'auteur. D2 à D8 sont des propositions du rédacteur, revue
   7. **Visibilité et valeurs au pas d'un placement non compensé** : `IsVisible`, `Opacity` et teinte changés avant puis après le geste dans le pas ; relevé du dessin, repris par T1.3.
 - Validation : `dotnet test --filter ManualClockPlacementCutTests` vert à `0a7d6145e` ; suite complète verte.
 - Commit : `test(cutscenes): characterize zero-duration placements on a render clock`
+- **Fait (2026-12-21).** 26 tests sur le code de `0a7d6145e` (moteur non modifié), verts ; suite complète verte (13 530 tests) ; builds des deux solutions sans erreur. L'acteur a deux joints (racine et pointe à 1 sur z) ; `MoveBy`, `FaceEntity`, `MoveBy` de lacet seul (`TurnBy`), `RestoreTransform` de rotation, `MoveRelative` et clip continué, en capture différée et synchrone. Constaté : au pas du placement, la racine est dessinée à sa place logique sur tout l'intervalle et le squelette va de la pose d'avant à celle du pas ; la visibilité changée avant le geste est dessinée tout de suite, après le geste à la fin de l'intervalle (O5) ; les valeurs de matériau vont par pas. Une entité sans squelette garde sa visibilité et sa nouvelle place. Sans horloge, la trace est la même que dans les deux modes.
 
 ### ⏳ T0.2 — Démo de recette, dans l'état d'avant
 
