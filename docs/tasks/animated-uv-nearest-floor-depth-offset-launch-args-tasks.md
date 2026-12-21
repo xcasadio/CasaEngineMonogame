@@ -393,13 +393,14 @@ Ordre d'exécution : T2.1 → T2.8. A2 est porté par T2.3 et T2.4, A3 par T2.5 
   - Tests : `CollisionTriangleMeshTests` (4 cas : deux étages, trois étages, égalité exacte et étages confondus, bornes, hors du maillage, hauteur non numérique) ; `TriangleMeshCollisionFieldSamplingTests` (4 cas : étage au-dessus rendu, `TrySampleGround` inchangé, triangle inactif ou masqué non praticable, bornes refusées, zéro allocation). Données : `TriangleMeshTestData.StackedSquares`.
   - Validation : builds des deux solutions, 0 erreur (245 et 449 avertissements). Tests : 12 349 sur 12 350 ; l'échec `CharacterControllerSolidTests.WalkMeshStep_WithSolidsAndPush_DoesNotAllocate` (240 octets, déjà vu en T1.6 et T1.7) passe seul (27 sur 27). `check-docs --strict` : aucune violation sur les fichiers du commit (les seuls constats, deux brouillons d’ADR des tâches suivantes non indexés, ne sont pas dans le commit).
 
-### ⏳ T2.3 — ADR du groupe coupé (A2)
+### ✅ T2.3 — ADR du groupe coupé (A2)
 
 - Objectif : enregistrer D22 et D23, une fois O15 tranché.
 - Fichiers : `docs/decisions/0327-disabled-collision-groups-are-ignored-by-ground-queries.md` (numéro à revérifier), `docs/decisions/README.md`.
 - Étapes : ADR `Proposed` qui complète ADR-0282 : sens d'un groupe coupé, différence avec l'activation actuelle (sol trouvé mais non praticable), état capturé et restauré, sources Unity (`Collider.enabled`) et Godot (`CollisionShape3D.disabled`) à lire et citer. Si O15 n'a pas de réponse : ⚠️ Blocked.
 - Validation : `check-docs --strict`.
 - Commit : `docs(decisions): record the disabled collision groups of the triangle field`
+- **Fait le 2026-12-21.** [ADR-0327](../decisions/0327-disabled-collision-groups-are-ignored-by-ground-queries.md) (`Proposed`), numéro revérifié libre. Sources lues le 2026-12-21 et citées : Unity `Collider.enabled` (« Enabled Colliders will collide with other Colliders, disabled Colliders won't. », <https://docs.unity.com/en-us/engine/current/script-reference/unityengine/collider/enabled>) et Godot `CollisionShape3D.disabled` (« A disabled collision shape has no effect in the world. », <https://docs.godotengine.org/en/stable/classes/class_collisionshape3d.html>). L'ADR fixe l'API de la voie (a) d'O15 (`SetGroupCollisionEnabled`, `IsGroupCollisionEnabled`, `IsTriangleCollisionEnabled`) et précise ce que « ignoré » veut dire pour chaque requête : sol et étage le plus proche sautés, localisation de `Locate` et `Move` (un indice qui finit sur un groupe coupé retombe sur la recherche spatiale), entrée refusée (`IsWalkableTriangle`, `CanEnter`) et mur dans `TriangleMeshLocator.TryWalk` ; vue de débogage. `check-docs --strict` : 0 violation.
 
 ### ⏳ T2.4 — Groupe coupé ignoré par les requêtes de sol (A2)
 
