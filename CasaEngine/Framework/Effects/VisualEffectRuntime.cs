@@ -544,7 +544,12 @@ public sealed class VisualEffectRuntime
 
         state.Trail = trail;
         state.TrailSamples = new EffectTrailSamples(trail.MaxSamples, trail.SegmentLifetimeSeconds);
-        return true;
+
+        // The entity of the element stays at the identity: the corners of the ribbon are in world coordinates (C2).
+        var component = new EffectTrailComponent(trail, state.TrailSamples);
+        state.TrailComponent = component;
+        state.Root = component;
+        return CreateEntity(state, component, path, out failure);
     }
 
     // ADR-0351: a mesh or particles element whose anchor resolves a render clock is drawn at the render time of that clock.
@@ -1016,7 +1021,14 @@ public sealed class VisualEffectRuntime
 
         if (state.TrailSamples != null)
         {
+            if (starting)
+            {
+                state.Entity.IsVisible = true;
+                state.Entity.IsEnabled = true;
+            }
+
             UpdateTrail(state, time);
+            ApplyTrail(state, time);
             return;
         }
 
@@ -1091,6 +1103,28 @@ public sealed class VisualEffectRuntime
             position + Vector3.Transform(trail.Base, rotation),
             position + Vector3.Transform(trail.Tip, rotation),
             time);
+    }
+
+    private void ApplyTrail(ElementState state, double time)
+    {
+        ApplyVisible(state);
+        EffectTrailComponent component = state.TrailComponent;
+        component.LogicTime = time;
+        if (state.ColorTrack != null)
+        {
+            Vector4 color = Evaluate(state.ColorTrack, state.ColorMultiplier);
+            component.ColorMultiplier = new Vector3(color.X, color.Y, color.Z);
+        }
+
+        if (state.OpacityTrack != null)
+        {
+            component.Opacity = Evaluate(state.OpacityTrack, state.OpacityMultiplier).X;
+        }
+
+        if (state.BlendTrack != null)
+        {
+            component.Blend = (RiggedMaterialBlendMode)(int)MathF.Round(Evaluate(state.BlendTrack, 1f).X);
+        }
     }
 
     /// <summary>The samples of the trail element at <paramref name="elementIndex"/>, or null when it is not a trail (ADR-0353).</summary>
@@ -1802,5 +1836,6 @@ public sealed class VisualEffectRuntime
         // Trail elements (ADR-0353).
         public VisualEffectTrailElement Trail;
         public EffectTrailSamples TrailSamples;
+        public EffectTrailComponent TrailComponent;
     }
 }

@@ -1,7 +1,13 @@
+using System.Reflection;
 using CasaEngine.Core.Logging;
+using CasaEngine.Framework.Application.Components;
 using CasaEngine.Framework.Animations;
 using CasaEngine.Framework.Cutscenes;
 using CasaEngine.Framework.Effects;
+using CasaEngine.Framework.Particles;
+using CasaEngine.Framework.Particles.Rendering;
+using CasaEngine.Framework.Rendering;
+using CasaEngine.Framework.Rendering.Models;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using Microsoft.Xna.Framework;
@@ -145,7 +151,7 @@ public sealed partial class VisualEffectRuntimeTests
         witness.Anchor = new EffectAnchorData { Target = "Actor", Bone = "Hand", BonePoseSample = EffectBonePoseSample.StepStart };
         int id = effects.PlayEffect(Effect(1, Trail(sample: EffectBonePoseSample.StepStart), witness));
         Assert.True(id > 0, effects.LastEffectFailure);
-        SceneComponent witnessRoot = Assert.Single(fixture.Elements()).RootComponent!;
+        SceneComponent witnessRoot = Assert.Single(fixture.Elements(), entity => entity.Name.EndsWith(" element 1", StringComparison.Ordinal)).RootComponent!;
 
         for (int step = 0; step < 3; step++)
         {
@@ -314,5 +320,133 @@ public sealed partial class VisualEffectRuntimeTests
         Assert.Equal(0, allocated);
         Assert.Equal(16, Samples(director, id).Logic.Count);
         GC.KeepAlive(actor);
+    }
+
+    // ---- Drawing (T2.2) ---------------------------------------------------------------------------------------
+
+    private static readonly FieldInfo RendererPackets
+        = typeof(ParticleRendererComponent).GetField("_packets", BindingFlags.Instance | BindingFlags.NonPublic)!;
+
+    private static readonly FieldInfo RendererExplicitQuadCount
+        = typeof(ParticleRendererComponent).GetField("_explicitQuadCount", BindingFlags.Instance | BindingFlags.NonPublic)!;
+
+    private static readonly FieldInfo RendererReservedExplicitQuads
+        = typeof(ParticleRendererComponent).GetField("_reservedExplicitQuads", BindingFlags.Instance | BindingFlags.NonPublic)!;
+
+    private static List<ParticleRenderPacket> Packets(ParticleRendererComponent renderer)
+        => (List<ParticleRenderPacket>)RendererPackets.GetValue(renderer)!;
+
+    private static void ClearRenderer(ParticleRendererComponent renderer)
+    {
+        Packets(renderer).Clear();
+        RendererExplicitQuadCount.SetValue(renderer, 0);
+    }
+
+    // A trail on the root of an actor moved one metre along x at each step: four samples, three segments.
+    private static (EffectTrailComponent Component, ParticleRendererComponent Renderer, CutsceneDirector Director, Entity Element)
+        DrawnTrail(Fixture fixture, VisualEffectTrailElement trail, Vector3 camera)
+    {
+        var renderer = new ParticleRendererComponent(fixture.World.Game);
+        SkinnedMeshComponent actor = fixture.AddActor("Actor", new Vector3(10f, 0f, 0f));
+        CutsceneDirector director = fixture.Director();
+        int id = director.PlayEffect(Effect(10.0, trail));
+        Assert.True(id > 0, director.LastEffectFailure);
+        for (int step = 1; step <= 3; step++)
+        {
+            actor.LocalPosition = new Vector3(10f + step, 0f, 0f);
+            director.Step();
+        }
+
+        Entity element = Assert.Single(fixture.Elements());
+        fixture.World.SetCurrentRenderFrame(new RenderFrame(Matrix.Identity, Matrix.Identity, camera, new Rectangle(0, 0, 64, 64)));
+        return ((EffectTrailComponent)element.RootComponent!, renderer, director, element);
+    }
+
+    [Fact]
+    public void ATrailSubmitsOneExplicitQuadPerLivingSegment_WithTheFixedValuesOfItsPackets()
+    {
+        var fixture = new Fixture();
+        var camera = new Vector3(0f, 5f, 0f);
+        (EffectTrailComponent component, ParticleRendererComponent renderer, CutsceneDirector director, Entity element)
+            = DrawnTrail(fixture, Trail(bone: null), camera);
+        Assert.True(element.IsVisible);
+        Assert.Equal(16, (int)RendererReservedExplicitQuads.GetValue(renderer)!);
+
+        component.Draw(0f);
+
+        List<ParticleRenderPacket> packets = Packets(renderer);
+        Assert.Equal(3, packets.Count);
+        Assert.Equal(3, component.LastSubmittedSegmentCount);
+        for (int segment = 0; segment < 3; segment++)
+        {
+            ParticleRenderPacket packet = packets[segment];
+            var quad = new ParticleExplicitQuad();
+            EffectTrailComponent.BuildQuad(Trail(bone: null), component.Samples,
+                component.Samples.Logic, segment, 3.0 / Rate, Vector3.One, 1f, ref quad);
+            Vector3 center = (quad.Position0 + quad.Position1 + quad.Position2 + quad.Position3) * 0.25f;
+            Assert.Equal(segment, packet.ExplicitQuadIndex);
+            Assert.Equal(new Vector3(12.5f - segment, 0f, -0.5f), center);
+            Assert.Equal(center, packet.Position);
+            Assert.Equal(Vector3.DistanceSquared(center, camera), packet.DistanceToCameraSquared);
+            Assert.Equal(3000, packet.RenderQueue);
+            Assert.Equal(0, packet.Layer);
+            Assert.Equal(ParticleSortMode.Distance, packet.SortMode);
+            Assert.True(packet.DepthTest);
+            Assert.False(packet.DepthWrite);
+            Assert.Equal(ParticleBlendMode.Alpha, packet.BlendMode);
+            Assert.Equal(ParticleRenderMode.Billboard, packet.RenderMode);
+            Assert.Equal(Guid.Empty, packet.TextureAssetId);
+        }
+
+        // The capacity reserved for the trail goes back to the renderer with its element.
+        director.StopEffects();
+        Assert.True(element.ToBeRemoved);
+        fixture.World.RemoveEntityImmediate(element);
+        Assert.Equal(0, (int)RendererReservedExplicitQuads.GetValue(renderer)!);
+    }
+
+    [Fact]
+    public void TheTracksOfATrail_GiveTheColourOpacityBlendAndVisibilityOfItsQuads()
+    {
+        var fixture = new Fixture();
+        VisualEffectTrailElement trail = Trail(bone: null);
+        trail.Tracks.Add(new VisualEffectPropertyTrack(VisualEffectProperty.Color, Color(new Vector4(0.5f, 0.25f, 1f, 1f))));
+        trail.Tracks.Add(new VisualEffectPropertyTrack(VisualEffectProperty.Opacity, Number(EffectTrackInterpolation.Step, (0.0, 0.5f))));
+        var blend = new EffectTrack(EffectTrackKind.Enum, EffectTrackInterpolation.Step);
+        blend.AddEnumKey(0.0, (int)RiggedMaterialBlendMode.Additive);
+        trail.Tracks.Add(new VisualEffectPropertyTrack(VisualEffectProperty.Blend, blend));
+        var visible = new EffectTrack(EffectTrackKind.Boolean, EffectTrackInterpolation.Step);
+        visible.AddBooleanKey(0.0, true);
+        visible.AddBooleanKey(3.0 / Rate, false);
+        trail.Tracks.Add(new VisualEffectPropertyTrack(VisualEffectProperty.Visible, visible));
+        (EffectTrailComponent component, ParticleRendererComponent renderer, _, Entity element)
+            = DrawnTrail(fixture, trail, Vector3.Zero);
+
+        Assert.Equal(new Vector3(0.5f, 0.25f, 1f), component.ColorMultiplier);
+        Assert.Equal(0.5f, component.Opacity);
+        Assert.Equal(RiggedMaterialBlendMode.Additive, component.Blend);
+        Assert.False(element.IsVisible);
+        component.Draw(0f);
+        Assert.All(Packets(renderer), packet => Assert.Equal(ParticleBlendMode.Additive, packet.BlendMode));
+    }
+
+    [Fact]
+    public void DrawingATrailAllocatesNothing()
+    {
+        var fixture = new Fixture();
+        (EffectTrailComponent component, ParticleRendererComponent renderer, _, _) = DrawnTrail(fixture, Trail(bone: null), Vector3.Zero);
+        component.Draw(0f);
+        ClearRenderer(renderer);
+
+        // Five draws of three segments stay within the sixteen packets and quads the trail reserved.
+        long before = AllocationWindow.Start();
+        for (int draw = 0; draw < 5; draw++)
+        {
+            component.Draw(0f);
+        }
+
+        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        Assert.Equal(15, Packets(renderer).Count);
+        Assert.Equal(0, allocated);
     }
 }
