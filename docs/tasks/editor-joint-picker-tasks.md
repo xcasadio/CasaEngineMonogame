@@ -1,7 +1,7 @@
 # Plan agent IA — Joints d'un modèle vus dans l'aperçu et choisis dans une liste
 
 Plan d'exécution du chantier demandé par l'auteur le 2026-12-21 : un point d'attache nommé d'un modèle à squelette reste un nœud vide nommé du glTF, enfant d'un os (voie existante, rien ne change au format). L'éditeur apprend à **montrer les joints** (os de peau et nœuds sans peau, les « points ») sur le modèle dans l'aperçu, et à **les proposer dans une liste** là où un inspecteur demande aujourd'hui un nom d'os en texte libre.
-Les décisions D1 → D8 ci-dessous viennent de la demande de l'auteur du 2026-12-21 (D1 à D4) ou sont proposées par ce plan (D5 à D8, marquées « proposée ») : ces dernières sont à confirmer à l'approbation du plan.
+Les décisions D1 → D9 ci-dessous ont été arbitrées le 2026-12-21 : D1 à D4 par l'auteur ; D5, D6 et D8 approuvées par le coordinateur, par délégation de l'auteur, sur recommandation de la vérification du plan ; D7 approuvée de même après sa correction (pas de repli sur `SkeletonDefinition`) ; D9 tirée des validateurs (correction C1 de la vérification). Les points ouverts O1 à O10 sont tranchés en (a) par le coordinateur le même jour. **Ce plan les applique, il ne les rediscute pas.**
 
 Ce fichier doit être mis à jour pendant le travail : l'icône au début de chaque tâche indique son statut courant.
 
@@ -41,6 +41,11 @@ Branche `chantier/model-attach-points` créée depuis `main` local `0a7d6145e` (
 - Le panneau de détails fait déjà une liste de choix pour la sémantique `Entity` à partir du monde d'aperçu, avec `(none)`, une valeur absente gardée et marquée `(missing)`, et un repli en texte quand il n'y a rien à choisir (`CasaEngine.Editor/Controls/CutsceneDetailsPanel.cs:400-409, 503-597`, ADR-0136).
 - L'aperçu lie les rôles à des entités du monde de démonstration (`CasaEngine.EditorServices/Cutscenes/CutscenePreviewBindings.cs:82-140`, ADR-0313) ; `CutscenePreviewBinding.ResolveEntityName` donne l'entité d'un `$rôle` (l.63-76) ; même schéma déjà utilisé pour la durée des clips : `CutsceneClipDurations.Find(world, binding.ResolveEntityName(entity), clip)` (`CutscenePreviewSession.cs:76`, `CasaEngine.EditorServices/Cutscenes/CutsceneClipDurations.cs:23-40`).
 - `.vfx` : `bone` en texte libre pour l'ancre d'élément (`CasaEngine.Editor/Controls/VisualEffectAssetInspectorPanel.cs:1510-1518`) et pour `velocity_frame` (l.1415-1418). La cible change avec `rebuild: true` (l.1492-1498). L'aperçu lie tous les rôles à une seule entité de doublure (`CasaEngine.EditorServices/Effects/VisualEffectPreviewPlayback.cs:180-188`) ; changer de doublure reconstruit l'inspecteur (`VisualEffectAssetInspectorPanel.cs:1067-1077`). Le clip d'aperçu est déjà une liste tirée de la doublure, avec `(missing)` (`PreviewClipProperty`, l.1943-2000 ; `PreviewClipLookup`, `CasaEngine.EditorServices/Cutscenes/PreviewClipLookup.cs:14-60`).
+- Forme `targets` (centre de plusieurs entités) : le runtime applique un même `bone` à chaque entité de la liste et ignore `target` (`CutsceneActionCoroutineFactory.cs:1425-1457` pour `CameraShot`, `VisualEffectRuntime.cs:862-891` pour l'ancre), mais les deux validateurs refusent `bone` sans `target` : `"<point>.bone needs target."` (`CasaEngine/Framework/Cutscenes/CutsceneValidator.cs:572-575`) et `"bone needs target."` (`CasaEngine/Framework/Effects/VisualEffectValidator.cs:232-241`) ; une seule source parmi `position`, `target` et `targets` est admise (`CutsceneValidator.cs:565-570`). Un `bone` sous `targets` n'est donc jamais valide. L'inspecteur `.vfx` ne montre la ligne `bone` que sous `target` (`VisualEffectAssetInspectorPanel.cs:1490-1518`, ligne `targets` l.1532-1536) ; le détail des cutscenes montre toujours `eye.bone` et `focus.bone` (`CutsceneActionPropertyEditor.cs:343-346`).
+- Le runtime ne lit que `CurrentModelPose.Skeleton` et échoue sans pose (« has no animated pose », `CutsceneActionCoroutineFactory.cs:1344-1349`).
+- Le détail des cutscenes ne reconstruit pas la ligne d'une action déjà construite : `OnDocumentChanged` ne fait que `RefreshValues` pour la même action sélectionnée et les mêmes rôles (`CutsceneDetailsPanel.cs:200-216`), `OnRuntimeDisplayChanged` ne reconstruit que sans action sélectionnée (l.218-224) ; les choix d'une liste sont figés à la construction de la propriété (l.546-597). Le chemin `names` de `CreateChoiceProperty` construit chaque choix avec libellé = valeur (l.556-561) et relit la valeur courante en `new CutsceneChoice(text, text)` (l.576-579).
+- Dans l'inspecteur `.vfx`, `target` de l'ancre reconstruit l'inspecteur (`rebuild: true`, l.1492-1498), mais pas `child_path` de l'ancre (l.1502-1507), ni `target` et `child_path` de `velocity_frame` (l.1408-1414).
+- Préférences de l'éditeur : `CasaEngine.Editor/Runtime/EditorPreferencesSerializer.cs` (clé `show_hidden_entities`, l.18, lue et écrite l.53 et l.123). Banc d'allocation des tests : `CasaEngine.Tests/AllocationWindow.cs`, déjà utilisé par des tests d'éditeur (`EditorCameraFrustumTests.cs`, `AudioMixerPanelTests.cs`).
 - La descente `child_path` d'une ancre est une méthode privée du runtime (`VisualEffectRuntime.TryResolveTarget`, `VisualEffectRuntime.cs:696-745`) ; `CasaEngine` donne ses internes à `CasaEngine.EditorServices` (`CasaEngine/InternalsVisibleTo.EditorServices.cs:3`).
 - `SkinnedMeshComponent.SkeletonDefinition` et `CurrentModelPose` sont publics (`CasaEngine/Framework/Scene/Entities/Components/SkinnedMeshComponent.cs:215-217`) ; la pose de rendu interpolée est privée (`_renderPose`, l.24).
 
@@ -55,10 +60,11 @@ Branche `chantier/model-attach-points` créée depuis `main` local `0a7d6145e` (
 | D2 | L'aperçu montre les os et les points du modèle (auteur, 2026-12-21). |
 | D3 | Les champs « Bone » des inspecteurs `.vfx` (ancre, `velocity_frame`) et des actions `PlaySound`, `PlayEffect`, `CameraShot`, `PlayCameraTrack` deviennent une liste des joints du modèle lié quand il est connu, avec repli en texte quand l'entité n'est liée qu'au `Play()` (auteur, 2026-12-21). |
 | D4 | Le test qui fige « nœud vide cité par `PlaySound`/`PlayEffect` » est une tâche du plan (option donnée par l'auteur, 2026-12-21). |
-| D5 | (proposée) Un joint est un **os** quand `SkinPaletteIndex >= 0`, un **point** sinon. La liste affiche `name` pour un os et `name (point)` pour un point ; la valeur écrite est toujours le nom seul. |
-| D6 | (proposée) Liste stricte comme celle des entités (ADR-0136) : `(none)` écrit la valeur vide, une valeur que le modèle lié n'a pas reste telle quelle, marquée `(missing)`, jamais effacée. Pas de saisie libre quand une liste existe. |
-| D7 | (proposée) Les joints proposés sont ceux du squelette que le runtime lirait : maillage de `PreviewClipLookup.FindSkinnedMesh`, squelette `CurrentModelPose?.Skeleton ?? SkeletonDefinition`, dans l'ordre du squelette. |
-| D8 | (proposée) L'overlay lit la pose logique (`CurrentModelPose`), celle que `TryGetJointSource` résout, et la matrice `WorldMatrixWithScale` du maillage. Il est désactivé par défaut et persisté par une préférence de vue (`ShowJoints`). |
+| D5 | Un joint est un **os** quand `SkinPaletteIndex >= 0`, un **point** sinon. La liste affiche `name` pour un os et `name (point)` pour un point ; la valeur écrite est toujours le nom seul (coordinateur, 2026-12-21). |
+| D6 | Liste stricte comme celle des entités (ADR-0136) : `(none)` écrit la valeur vide, une valeur que le modèle lié n'a pas reste telle quelle, marquée `(missing)`, jamais effacée. Pas de saisie libre quand une liste existe (coordinateur, 2026-12-21). |
+| D7 | Les joints proposés sont ceux que le runtime lirait : maillage de `PreviewClipLookup.FindSkinnedMesh`, squelette `CurrentModelPose.Skeleton`, dans l'ordre du squelette. **Sans pose, pas de liste** (repli texte), comme le runtime qui échoue sans pose ; pas de repli sur `SkeletonDefinition` (coordinateur, 2026-12-21, après correction C3). |
+| D8 | L'overlay lit la pose logique (`CurrentModelPose`), celle que `TryGetJointSource` résout, et la matrice `WorldMatrixWithScale` du maillage. Il est désactivé par défaut et persisté par une préférence de vue (`ShowJoints`, clé `show_joints`) (coordinateur, 2026-12-21). |
+| D9 | Forme `targets` : un `bone` n'y est jamais valide (les validateurs exigent `target`). Quand `targets` n'est pas vide, aucune liste n'est proposée : le détail des cutscenes garde le champ texte de `eye.bone`/`focus.bone`, avec le message actuel du validateur ; l'inspecteur `.vfx` ne montre pas de ligne `bone` sous `targets`, ce qui ne change pas (correction C1, d'après `CutsceneValidator.cs:572-575` et `VisualEffectValidator.cs:232-241`). |
 
 ## Règles d'exécution pour l'agent
 
@@ -110,10 +116,10 @@ Branche `chantier/model-attach-points` créée depuis `main` local `0a7d6145e` (
 
 ### ⏳ T0.2 — ADR-0354
 
-- Objectif : enregistrer D1 à D8 (`Proposed`).
+- Objectif : enregistrer D1 à D9 (`Proposed`).
 - Fichiers : `docs/decisions/0354-editor-shows-and-lists-model-joints.md` (titre à ajuster), `docs/decisions/README.md`.
 - Étapes :
-  1. Skill `adr`, modèle `docs/decisions/template.md` : contexte (voie glTF existante, champs texte libres), décision (D1 à D8), conséquences (aucun format, repli texte, pose logique), alternatives écartées (points déclarés hors du glTF, clé `socket`, saisie libre à côté de la liste), équivalents modernes (voir « Équivalent moderne » ci-dessous).
+  1. Skill `adr`, modèle `docs/decisions/template.md` : contexte (voie glTF existante, champs texte libres), décision (D1 à D9), conséquences (aucun format, repli texte, pose logique), alternatives écartées (points déclarés hors du glTF, clé `socket`, saisie libre à côté de la liste), équivalents modernes (voir « Équivalent moderne » ci-dessous).
   2. Ligne d'index.
 - Validation : `bash Tools/check-docs.sh --strict` propre.
 - Commit : `docs(decisions): record joints shown and listed by the editor`
@@ -125,12 +131,12 @@ Branche `chantier/model-attach-points` créée depuis `main` local `0a7d6145e` (
 ### ⏳ T1.1 — Joints proposés pour une entité, `child_path` compris
 
 - Objectif : une fonction unique qui donne les joints proposés pour une entité (D5, D7), réutilisée par les deux inspecteurs et par l'overlay.
-- Fichiers : `CasaEngine.EditorServices/Cutscenes/PreviewJointLookup.cs` (nouveau, à côté de `PreviewClipLookup`) ; `CasaEngine/Framework/Effects/VisualEffectRuntime.cs` et un nouveau helper interne `CasaEngine/Framework/Scene/Entities/EntityChildPath.cs` (O1) ; tests `CasaEngine.Tests/EditorServices/PreviewJointLookupTests.cs`.
+- Fichiers : `CasaEngine.EditorServices/Cutscenes/PreviewJointLookup.cs` (nouveau, à côté de `PreviewClipLookup`) ; `CasaEngine/Framework/Effects/VisualEffectRuntime.cs` et un nouveau helper interne `CasaEngine/Framework/Effects/EffectChildPath.cs`, près de son seul usage runtime (O1) ; tests `CasaEngine.Tests/EditorServices/PreviewJointLookupTests.cs`.
 - Étapes :
-  1. Extraire la descente `child_path` de `VisualEffectRuntime.TryResolveTarget` (l.712-745) en `internal static bool EntityChildPath.TryResolve(Entity, string, out Entity, out string)` ; le runtime l'appelle avec les mêmes messages (O1).
-  2. `PreviewJointLookup.Collect(Entity? entity, string? childPath, List<PreviewJoint> joints)` : `PreviewJoint` = nom, index, `IsSkinBone` ; maillage par `PreviewClipLookup.FindSkinnedMesh` ; squelette `CurrentModelPose?.Skeleton ?? SkeletonDefinition` ; ordre du squelette ; rien quand l'entité, le maillage ou le squelette manque. La liste est fournie par l'appelant (pas d'allocation par appel au-delà de son remplissage).
+  1. Extraire la descente `child_path` de `VisualEffectRuntime.TryResolveTarget` (l.712-745) en `internal static bool EffectChildPath.TryResolve(Entity, string, out Entity, out string)` ; le runtime l'appelle avec les mêmes messages (O1). C'est le seul changement runtime hors test du chantier.
+  2. `PreviewJointLookup.Collect(Entity? entity, string? childPath, List<PreviewJoint> joints)` : `PreviewJoint` = nom, index, `IsSkinBone` ; maillage par `PreviewClipLookup.FindSkinnedMesh` ; squelette `CurrentModelPose.Skeleton` seulement (D7) ; ordre du squelette ; rien quand l'entité, le chemin enfant, le maillage ou la pose manque. La liste est fournie par l'appelant (pas d'allocation par appel au-delà de son remplissage).
   3. `PreviewJoint.Label` : `name` ou `name (point)` (D5).
-- Validation : tests unitaires (entité nulle, sans maillage, chemin enfant ambigu ou absent, ordre, classement os/point) ; tests existants des ancres `child_path` (`VisualEffectRuntime`, ADR-0334) inchangés et verts ; les deux builds.
+- Validation : tests unitaires (entité nulle, sans maillage, maillage sans pose → vide, chemin enfant ambigu ou absent, ordre, classement os/point) ; tests existants des ancres `child_path` (`VisualEffectRuntime`, ADR-0334) inchangés et verts ; les deux builds.
 - Commit : `feat(editor): list the joints of a preview entity`
 
 ### ⏳ T1.2 — Sémantique « joint » des propriétés `bone` des actions
@@ -138,11 +144,15 @@ Branche `chantier/model-attach-points` créée depuis `main` local `0a7d6145e` (
 - Objectif : que les propriétés `bone` des cutscenes disent qu'elles désignent un joint, et de quelle entité.
 - Fichiers : `CasaEngine.EditorServices/Cutscenes/CutsceneActionProperty.cs`, `CutsceneActionPropertyEditor.cs`, nouveau `CasaEngine.EditorServices/Cutscenes/CutsceneJointChoices.cs` ; tests `CasaEngine.Tests/EditorServices/Cutscenes/CutsceneJointChoicesTests.cs`.
 - Étapes :
-  1. Ajouter `CutsceneActionPropertySemantic.Joint` en fin d'énumération et `CutsceneActionProperty.EntityKey` (la clé de la propriété qui nomme l'entité), posés par un `JointOf(string entityKey)` interne.
-  2. Poser `JointOf("entity")` sur `PlaySound.bone` et `PlayEffect.bone`, `JointOf("follow")` sur `PlayCameraTrack.bone`, `JointOf("eye.target")` et `JointOf("focus.target")` sur les `bone` des points de `CameraShot`.
+  1. Ajouter `CutsceneActionPropertySemantic.Joint` en fin d'énumération, `CutsceneActionProperty.EntityKey` (la clé de la propriété qui nomme l'entité) et `CutsceneActionProperty.TargetsKey` (la clé de la liste `targets` du même point, ou null), posés par un `JointOf(string entityKey, string? targetsKey = null)` interne.
+  2. Poser `JointOf("entity")` sur `PlaySound.bone` et `PlayEffect.bone`, `JointOf("follow")` sur `PlayCameraTrack.bone`, `JointOf("eye.target", "eye.targets")` et `JointOf("focus.target", "focus.targets")` sur les `bone` des points de `CameraShot`.
   3. Vérifier que `CutsceneReferenceOptions.IsAssetReference(Joint)` reste faux et que `CutsceneRetarget` (`CutsceneRetarget.cs:20`) ne traite pas `Joint` comme une entité.
-  4. `CutsceneJointChoices.Collect(World?, CutscenePreviewBinding, string? entityText, List<PreviewJoint>)` : texte de l'entité → `binding.ResolveEntityName` → entité du monde (même recherche que `CutsceneClipDurations.FindEntity`) → `PreviewJointLookup.Collect`.
-- Validation : tests (les cinq propriétés portent la sémantique et la bonne clé, `$rôle` lié, nom d'entité direct, rôle non lié et entité absente → vide) ; les deux builds.
+  4. `CutsceneJointChoices.Collect(World?, CutscenePreviewBinding, CutsceneActionData, CutsceneActionProperty, List<PreviewJoint>)` :
+     - liste `TargetsKey` non vide → vide (D9) ;
+     - un `$rôle` lié → l'`Entity` de `binding.Roles` directement, comme le runtime résout un rôle, sans passer par un nom ;
+     - un nom d'entité → l'entité du monde (même recherche que `CutsceneClipDurations.FindEntity`) ;
+     - puis `PreviewJointLookup.Collect`.
+- Validation : tests (les cinq propriétés portent la sémantique et les bonnes clés, `$rôle` lié, `$rôle` lié à une entité dont le nom est porté par une autre entité du monde → l'entité liée, nom d'entité direct, rôle non lié et entité absente → vide, `eye.targets` non vide → vide) ; les deux builds.
 - Commit : `feat(cutscene-editor): mark bone properties as joints of their entity`
 
 ---
@@ -154,11 +164,11 @@ Branche `chantier/model-attach-points` créée depuis `main` local `0a7d6145e` (
 - Objectif : D3 et D6 pour les cinq propriétés de T1.2.
 - Fichiers : `CasaEngine.Editor/Controls/CutsceneDetailsPanel.cs`, `CasaEngine.Editor/Controls/CutsceneAssetInspectorPanel.cs` (accès au monde et à la liaison de l'aperçu) ; tests dans `CasaEngine.Tests/Editor/CutsceneReferenceRowsTests.cs` ou un voisin.
 - Étapes :
-  1. Dans `CreateChoiceProperty` (l.507-533), cas `Joint` : lire le texte de la propriété `EntityKey` de l'action, `CutsceneJointChoices.Collect` avec le monde et `Preview.Binding` ; liste vide → `null` (texte libre, comme aujourd'hui).
-  2. Choix `CutsceneChoice(joint.Label, joint.Name)` ; lecture et `(missing)` du chemin existant (l.540-597), donc la valeur gardée telle quelle.
-  3. Changer l'entité, la cible d'un point ou le monde d'aperçu reconstruit la ligne `bone` : vérifier que `OnDocumentChanged`/`OnRuntimeDisplayChanged` (l.200-223) reconstruisent les catégories ; sinon reconstruire la catégorie de l'action quand une propriété `Entity` change.
+  1. Dans `CreateChoiceProperty` (l.507-533), cas `Joint` : `CutsceneJointChoices.Collect` avec le monde et `Preview.Binding` ; liste vide → `null` (texte libre, comme aujourd'hui).
+  2. Une branche `Joint` propre, pas le chemin `names` : elle garde les couples (libellé, nom) des joints, construit chaque choix en `CutsceneChoice(joint.Label, joint.Name)`, et relit la valeur courante en cherchant le nom parmi ces couples pour rendre le même libellé (`tip_socket (point)`), au lieu du `new CutsceneChoice(text, text)` du chemin `names` (l.576-579). `(none)` et `(missing)` comme le chemin existant : une valeur absente des joints reste telle quelle, marquée `(missing)`.
+  3. Reconstruire la ligne `bone` quand ses choix peuvent changer : quand la propriété `EntityKey` (ou `TargetsKey`) de la même action change, et quand le monde d'aperçu ou sa liaison change (`RuntimeDisplayChanged` et rechargement de l'aperçu), même avec une action sélectionnée. Aujourd'hui ni `OnDocumentChanged` (simple `RefreshValues`, l.200-216) ni `OnRuntimeDisplayChanged` (seulement sans sélection, l.218-224) ne le font : ajouter une reconstruction ciblée de la catégorie de l'action dans ces deux cas, sans changer le reste.
   4. Test aller-retour : ouvrir un `.cutscene` du sample, choisir dans la liste la valeur déjà écrite, sauver : octets identiques.
-- Validation : tests (liste présente avec un rôle lié à une entité à squelette, `(point)` sur le nœud vide, `(missing)` gardé, texte libre sans liaison, octets identiques) ; les deux builds.
+- Validation : tests (liste présente avec un rôle lié à une entité à squelette, libellé `(point)` relu sur la valeur courante, `(missing)` gardé, texte libre sans liaison et avec `targets`, changement de `entity` → nouveaux choix, changement de monde d'aperçu avec l'action sélectionnée → nouveaux choix, octets identiques) ; les deux builds.
 - Commit : `feat(cutscene-editor): pick bones from the joints of the bound model`
 
 ### ⏳ T2.2 — Liste « Bone » dans l'inspecteur `.vfx`
@@ -167,11 +177,11 @@ Branche `chantier/model-attach-points` créée depuis `main` local `0a7d6145e` (
 - Fichiers : `CasaEngine.Editor/Controls/VisualEffectAssetInspectorPanel.cs`, `CasaEngine.Editor/Controls/VisualEffectPreviewViewport.cs` ; tests dans `CasaEngine.Tests/Editor/Inspector/VisualEffectAssetInspectorPanelTests.cs`.
 - Étapes :
   1. `VisualEffectPreviewViewport.CollectStandInJoints(string? target, string? childPath, List<PreviewJoint>)` : une cible `$rôle` désigne la doublure (comme `VisualEffectPreviewPlayback`, l.180-188), puis `PreviewJointLookup.Collect` avec le `child_path` ; une cible nommée ou pas de doublure → vide.
-  2. Une propriété de choix sur le modèle de `PreviewClipProperty` (l.1943-2000), généralisée ou voisine (O3), pour `bone` de l'ancre (l.1510-1518) et de `velocity_frame` (l.1415-1418) ; écriture par le même `AnchorProperty`/`FrameProperty` (historique, `ResetBonePoseSampleIfUnbound`).
-  3. Repli : liste vide → la ligne texte actuelle, sans changement.
-  4. Changer de doublure ou de cible reconstruit déjà l'inspecteur (`ApplyPreviewEntity` l.1067-1077, `rebuild: true` l.1492-1498) : le vérifier par un test, et ajouter `rebuild: true` à `child_path` s'il manque.
+  2. Une propriété de choix voisine de `PreviewClipProperty` (l.1947-2000), sans toucher à celle-ci (O3), pour `bone` de l'ancre (l.1510-1518) et de `velocity_frame` (l.1415-1418). Elle garde les couples (libellé, nom) comme T2.1 étape 2, et écrit par le même `AnchorProperty`/`FrameProperty` (historique, `ResetBonePoseSampleIfUnbound`).
+  3. Repli : liste vide → la ligne texte actuelle, sans changement. Sous `targets`, l'inspecteur ne montre pas de ligne `bone` ; rien ne change (D9).
+  4. Reconstruire l'inspecteur quand les choix peuvent changer : ajouter `rebuild: true` à `child_path` de l'ancre (l.1502-1507) et à `target` et `child_path` de `velocity_frame` (l.1408-1414), qui ne l'ont pas aujourd'hui ; `target` de l'ancre (l.1492-1498) et le changement de doublure (`ApplyPreviewEntity`, l.1067-1077) reconstruisent déjà. Un test par cas.
   5. Test aller-retour octets identiques sur un `.vfx` du sample.
-- Validation : tests (liste avec doublure, `child_path` vers un enfant, cible nommée → texte, `(missing)` gardé, octets identiques) ; les deux builds.
+- Validation : tests (liste avec doublure, `child_path` vers un enfant, cible nommée → texte, `(missing)` gardé, libellé `(point)` relu, nouveaux choix après changement de `child_path` d'ancre, de `target` ou de `child_path` de `velocity_frame` et de doublure, octets identiques) ; les deux builds.
 - Commit : `feat(vfx-editor): pick anchor bones from the joints of the stand-in`
 
 ---
@@ -181,12 +191,12 @@ Branche `chantier/model-attach-points` créée depuis `main` local `0a7d6145e` (
 ### ⏳ T3.1 — Overlay « Joints » de la vue standard
 
 - Objectif : D2 et D8.
-- Fichiers : `CasaEngine.Editor/Runtime/Overlays/EditorJointOverlayCollector.cs` et `EditorJointWireOverlayRenderer.cs` (nouveaux), `CasaEngine.Editor/Controls/WorldViewportPanel.cs`, `CasaEngine.Editor/Runtime/EditorPreferences.cs` (et son lecteur/écrivain s'il est à part) ; tests `CasaEngine.Tests/Editor/JointOverlayTests.cs`.
+- Fichiers : `CasaEngine.Editor/Runtime/Overlays/EditorJointOverlayCollector.cs` et `EditorJointWireOverlayRenderer.cs` (nouveaux), `CasaEngine.Editor/Controls/WorldViewportPanel.cs`, `CasaEngine.Editor/Runtime/EditorPreferences.cs`, `CasaEngine.Editor/Runtime/EditorPreferencesSerializer.cs` ; tests `CasaEngine.Tests/Editor/JointOverlayTests.cs`.
 - Étapes :
   1. Collecteur : pour chaque `SkinnedMeshComponent` d'une entité dessinée du monde montré, la pose logique et `WorldMatrixWithScale` ; produit des segments parent → enfant pour les os de peau et un repère (trois petits axes) pour les points ; listes gardées et vidées, boucles `for`, aucun LINQ ni closure (chemin chaud).
   2. Renderer sur le modèle d'`EditorHiddenEntityWireOverlayRenderer` : tableau de sommets fixe avec plafond, `DepthStencilState.None` pour voir les joints à travers la peau, `GraphicsStateGuard`, deux couleurs (os, point) et une troisième pour la mise en évidence de T3.2.
-  3. Bouton « Joints » dans la barre de la vue, à côté de « Hid. », préférence `Viewport.ShowJoints` (défaut faux), lue et écrite comme `ShowHiddenEntities` ; masqué pendant le Play si les overlays le sont (`ShowEditorOverlays`).
-- Validation : tests du collecteur (comptes, classement, entité cachée ignorée, aucune allocation par frame mesurée comme les tests d'overlay existants s'il y en a, sinon O5), test de la préférence (défaut, aller-retour) ; les deux builds ; vue à l'œil en T4.3.
+  3. Bouton « Joints » dans la barre de la vue, à côté de « Hid. », préférence `Viewport.ShowJoints` (défaut faux) ; clé `show_joints` dans `EditorPreferencesSerializer`, lue et écrite sur le modèle de `show_hidden_entities` (l.18, 53, 123) ; masqué pendant le Play si les overlays le sont (`ShowEditorOverlays`).
+- Validation : tests du collecteur (comptes, classement, entité cachée ignorée), **aucune allocation par frame mesurée par `AllocationWindow`** sur collecte et remplissage des sommets (O5), test de la préférence (défaut, aller-retour, fichier sans la clé) ; les deux builds ; vue à l'œil en T4.3.
 - Commit : `feat(editor): draw model joints in the viewport`
 
 ### ⏳ T3.2 — Joints cités mis en évidence
@@ -198,7 +208,8 @@ Branche `chantier/model-attach-points` créée depuis `main` local `0a7d6145e` (
   2. Cutscene : à la sélection d'une action, les joints de ses propriétés `Joint` résolus par T1.2.
   3. `.vfx` : à la sélection d'un élément, les joints de son ancre et de son `velocity_frame` sur la doublure.
   4. La mise en évidence se dessine même bouton « Joints » éteint (O4).
-- Validation : tests (sélection → joints mis en évidence, désélection → vide, joint absent → rien) ; les deux builds ; vue à l'œil en T4.3.
+  5. Refaire la résolution des joints mis en évidence quand l'aperçu `.vfx` rouvre sa doublure (`ApplyPreviewEntity` → `SetStandIn` + `OpenPreview`, l.1067-1077, et chaque remise à zéro de la doublure par `ResetStandIn`), quand l'aperçu de la cutscene change de monde ou de liaison, et quand la propriété citée change : un couple (maillage, index) d'une doublure ou d'un monde remplacé n'est jamais dessiné.
+- Validation : tests (sélection → joints mis en évidence, désélection → vide, joint absent → rien, doublure reconstruite → joints résolus sur la nouvelle doublure et aucune référence à l'ancienne, monde d'aperçu changé → idem) ; les deux builds ; vue à l'œil en T4.3.
 - Commit : `feat(editor): highlight the joints the selection cites`
 
 ---
@@ -247,20 +258,20 @@ Branche `chantier/model-attach-points` créée depuis `main` local `0a7d6145e` (
 
 ## Points ouverts
 
-À trancher pendant l'exécution, ou à remonter en ⚠️ Blocked si la réponse manque.
+Tous tranchés en (a) par le coordinateur le 2026-12-21, par délégation de l'auteur, sur recommandation de la vérification du plan. Un point nouveau découvert pendant l'exécution passe la tâche en ⚠️ Blocked.
 
-| Réf | Sujet | Tâche concernée |
-|---|---|---|
-| O1 | Descente `child_path` : (a) **recommandé** l'extraire du runtime en helper interne partagé, mêmes messages, couvert par les tests ADR-0334 ; (b) la recopier dans `CasaEngine.EditorServices` (deux règles à garder égales). | T1.1 |
-| O2 | Libellé d'un point : (a) **recommandé** `name (point)` dans la liste, valeur = nom ; (b) deux groupes « Bones » et « Points » si le contrôle de choix sait grouper (non vérifié : `CutsceneChoiceValueEditor` ne le montre pas). | T1.1, T2.1, T2.2 |
-| O3 | Propriété de choix `.vfx` : (a) **recommandé** une classe voisine de `PreviewClipProperty`, sans toucher à celle-ci ; (b) généraliser `PreviewClipProperty` (petit refactor). | T2.2 |
-| O4 | Mise en évidence : (a) **recommandé** dessinée même bouton « Joints » éteint (on voit le point cité sans tout le squelette) ; (b) seulement bouton allumé. | T3.2 |
-| O5 | Mesure de non-allocation de l'overlay : (a) **recommandé** réutiliser un banc d'allocation existant s'il en a un pour les overlays (à chercher au lancement) ; (b) relecture seule, écrite dans la note de la tâche. | T3.1 |
-| O6 | Liaison de la cutscene du sample : (a) **recommandé** une entité `AttachPointRig` et un `CutsceneBindingComponent` de plus dans `DemoWorld.world` ; (b) un monde de démonstration dédié. | T4.1 |
-| O7 | Son du sample : (a) **recommandé** le script génère un court bip synthétique en WAV et son `.sound` (fait pour ce dépôt, MIT) ; (b) pas de `PlaySound` dans le sample, la liste se montre sur `PlayEffect` et `CameraShot`. | T4.1 |
-| O8 | Captures : (a) **recommandé** hors dépôt, jointes au rapport ; (b) dans `docs/` (taille du dépôt). | T4.3 |
-| O9 | Pose de l'overlay quand l'aperçu interpole le rendu (ADR-0323) : (a) **recommandé** pose logique (D8), écart d'au plus un pas noté en recette ; (b) exposer la pose dessinée de `SkinnedMeshComponent` (API publique en plus). | T3.1 |
-| O10 | Labels de nom en 3D : aucun overlay ne dessine de texte aujourd'hui. (a) **recommandé** pas de label dans ce chantier, la liste et la mise en évidence suffisent ; (b) labels des points seulement, par une couche MGUI placée à l'écran (chantier à part). | T3.1 |
+| Réf | Sujet | Tranché | Tâche concernée |
+|---|---|---|---|
+| O1 | Descente `child_path` | (a) l'extraire du runtime en helper interne `CasaEngine/Framework/Effects/EffectChildPath.cs`, près de son seul usage runtime, mêmes messages, couvert par les tests ADR-0334 ; seule exception runtime hors test du chantier. Écarté : (b) la recopier dans `CasaEngine.EditorServices`. | T1.1 |
+| O2 | Libellé d'un point | (a) `name (point)` dans la liste, valeur = nom (D5). Écarté : (b) groupes « Bones » et « Points ». | T1.1, T2.1, T2.2 |
+| O3 | Propriété de choix `.vfx` | (a) une classe voisine de `PreviewClipProperty`, sans toucher à celle-ci. Écarté : (b) généraliser `PreviewClipProperty`. | T2.2 |
+| O4 | Mise en évidence | (a) dessinée même bouton « Joints » éteint. Écarté : (b) seulement bouton allumé. | T3.2 |
+| O5 | Mesure de non-allocation de l'overlay | (a) `CasaEngine.Tests/AllocationWindow.cs`, déjà utilisé par des tests d'éditeur, imposé en T3.1. Écarté : (b) relecture seule. | T3.1 |
+| O6 | Liaison de la cutscene du sample | (a) une entité `AttachPointRig` et un `CutsceneBindingComponent` de plus dans `DemoWorld.world`. Écarté : (b) un monde de démonstration dédié. | T4.1 |
+| O7 | Son du sample | (a) le script génère un court bip synthétique en WAV et son `.sound` (fait pour ce dépôt, MIT). Écarté : (b) pas de `PlaySound` dans le sample. | T4.1 |
+| O8 | Captures | (a) hors dépôt, jointes au rapport. Écarté : (b) dans `docs/`. | T4.3 |
+| O9 | Pose de l'overlay quand l'aperçu interpole le rendu (ADR-0323) | (a) pose logique (D8), écart d'au plus un pas noté en recette. Écarté : (b) exposer la pose dessinée de `SkinnedMeshComponent`. | T3.1 |
+| O10 | Labels de nom en 3D | (a) pas de label dans ce chantier ; la liste et la mise en évidence suffisent. Écarté : (b) labels par une couche MGUI (chantier à part). | T3.1 |
 
 ## Hors périmètre
 
