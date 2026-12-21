@@ -133,7 +133,7 @@ Tranchées le 2026-12-21 par le coordinateur, sur délégation explicite de l'au
 - Commit : `fix(physics): validate the field move mode without reflection in the step`
 - Note de validation (2026-12-21) : `Validate()` compare `FieldMoveMode` aux trois membres. Nouveaux tests `CharacterControllerWalkMeshTests.WalkMeshStep_JustAfterAGc_DoesNotAllocate` (un `Update` juste après `AllocationWindow.Start()`) et `CharacterControllerSettingsTests.Validate_AcceptsEveryFieldMoveMode` ; rejet de `(CharacterFieldMoveMode)(-1)` ajouté. Mutations : `Enum.IsDefined` remis en tête de la condition, le test d'allocation échoue (`Expected: 0, Actual: 240`) ; `HeadingDeflect` retiré de la comparaison, `Validate_AcceptsEveryFieldMoveMode` et les tests du mode `HeadingDeflect` échouent (« field move mode 2 is unknown ») ; rétabli. `dotnet build` des deux solutions : 0 erreur. Filtre `Physics.CharacterController|CharacterMotion` : 330/330, 5 fois de suite (les séries 2 à 5, une dizaine de secondes chacune, ont tourné pendant que le verrou de rejeu de l'hôte était posé par un autre chantier). Suite complète : 13 506/13 506, 2 min 13 s. `bash Tools/check-docs.sh --strict` : 0 violation.
 
-### ⏳ T1.2 — Inventaire des appels de réflexion sur `enum` dans les chemins par frame
+### ✅ T1.2 — Inventaire des appels de réflexion sur `enum` dans les chemins par frame
 
 - Objectif : savoir si d'autres chemins chauds appellent `Enum.IsDefined`, `Enum.GetValues`, `Enum.GetName` ou `HasFlag` à chaque frame (même classe de bug que T1.1).
 - Sources : `rg -n "Enum\.(IsDefined|GetValues|GetNames|GetName)|\.HasFlag\(" CasaEngine --glob "*.cs"` (environ 70 occurrences le 2026-12-21, en majorité au chargement ou dans `ToString`) ; pour chaque appel candidat, l'appelant par frame (codegraph ou Serena).
@@ -143,6 +143,18 @@ Tranchées le 2026-12-21 par le coordinateur, sur délégation explicite de l'au
   3. Écrire le tableau dans ce plan (note de validation). Corriger seulement selon la réponse à l'O2.
 - Validation : tableau complet dans ce plan ; aucun code touché sans réponse à l'O2.
 - Commit : `docs(tasks): list enum reflection calls on per-frame paths`
+- Note de validation (2026-12-21, après T1.1) : la commande `rg` donne 47 occurrences dans `CasaEngine/` (hors le commentaire ajouté par T1.1), classées par la méthode qui les contient et ses appelants (`rg`). **Aucune n'est sur un chemin par frame.**
+
+  | Classe | Occurrences | Appel |
+  |---|---|---|
+  | `ToString` | 9 | `Enum.GetName(Type)` des formes de `CasaEngine/Engine/Geometry/` (`Box`, `Capsule`, `Cone`, `Cylinder`, `ShapeCircle`, `ShapeLine`, `ShapePolygone`, `ShapeRectangle`, `Sphere`) |
+  | Chargement d'un asset ou d'un réglage | 24 | `ShapeLoader.LoadShape2d`/`LoadShape3d` (2), `UINavigationInput.TryGetUIAction` (lecture des liaisons), `UIScreenAsset.ReadEnum` (2), `SoundAsset.ReadEnum` et `TryReadParameterBinding` (2), `CutsceneAssetJsonSerializer.ReadEnum` (2), `AudioMixerAssetJsonSerializer.ReadFilterType`, `ProjectSettingsHelper.ReadVirtualResolution` et `ReadAudioBackend` (2), `ParticleEffectAssetJsonSerializer.LoadSubEmitters`, `TileMapDepthSettings.ReadEnum`, `SpriteData.ReadPsxSemiTransparency`, `DepthSortable2DComponent.ReadEnum`, `StaticSpriteComponent.ReadBlendMode` (2), `CharacterControllerSettings.ReadFieldMoveMode`, `SkinnedMeshComponent.Load`, `WorldVirtualResolutionReader.Read` (depuis `World.Load`), `VisualEffectProperties.TryParse` et `TryParseEnumValue` (3, depuis `VisualEffectAssetJsonSerializer`) |
+  | Message d'erreur ou texte statique | 3 | `VisualEffectProperties.NamesText` (initialiseur statique), `GetEnumValueNamesText` (2, messages du validateur et du sérialiseur) |
+  | Construction | 6 | constructeurs de `Vector3AnimationTrack`, `QuaternionAnimationTrack` (import, compression, reciblage), `EffectTrack` (2, depuis le sérialiseur), `BepuPhysicsEngine` (`HasFlag`), `ProceduralSkyCubeFactory.CreateReflectionCube` (`GetValues`) |
+  | Résolution au démarrage | 1 | `AudioBackendSelection.Resolve` (depuis `AudioSystemComponent`) |
+  | Démarrage d'une lecture ou d'une action (un appel par événement, pas par frame) | 4 | `VisualEffectValidator.ValidateElement` et `VisualEffectProperties.IsEnumValueDefined` (2), appelés par `VisualEffectAsset.Validate` depuis `VisualEffectRuntime.Start` (aussi par le sérialiseur) ; `ScreenEffectService.StartFadeFrames` (surcharge du volet, `Enum.IsDefined(edge)`), appelée au début d'une action `FadeFrames` de cutscene (`CutsceneActionCoroutineFactory`) |
+
+  Mesure (test temporaire, retiré, non commité) : `StartFadeFrames` avec un volet, après 20 appels de chauffe, alloue **240 octets** au premier appel après `GC.Collect(n, Forced, blocking)` pour n = 0, 1, 2, et 0 au second : même classe que T1.1, sur un appel par événement. Aucune fenêtre d'allocation des tests ne traverse ces appels : les fenêtres de `ScreenEffectServiceTests` et des tests d'effets et de particules (`VisualEffectRuntimeTests`, `VisualEffectRenderClockTests`, `SkinnedMaterialRenderClockTests`, `ParticleRenderClockTests`, `ParticleMeshTests`) s'ouvrent par `AllocationWindow.Start()` après le démarrage, et un appel dans une telle fenêtre la ferait échouer à chaque exécution. Selon l'O2 (b), rien n'est corrigé ici ; à reprendre dans un chantier à part : `ScreenEffectService.StartFadeFrames` (240 octets au premier démarrage d'un volet après un GC), et la validation de `VisualEffectRuntime.Start` si le démarrage d'un effet doit un jour ne rien allouer.
 
 ## Phase 2 — Tests
 
