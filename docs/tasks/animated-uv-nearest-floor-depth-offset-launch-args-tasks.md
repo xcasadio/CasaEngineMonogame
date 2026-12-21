@@ -232,7 +232,7 @@ Les décisions D2 → D25 ont été approuvées le 2026-12-21. Les ADR citent ce
 
 ## Phase 0 — Base
 
-### ⏳ T0.1 — Établir la base de build, de tests et de shaders
+### ✅ T0.1 — Établir la base de build, de tests et de shaders
 
 - Objectif : partir d'un état mesuré.
 - Fichiers : ce plan (note de validation).
@@ -243,6 +243,14 @@ Les décisions D2 → D25 ont été approuvées le 2026-12-21. Les ADR citent ce
   4. Revérifier le prochain numéro d'ADR libre.
 - Validation : chiffres notés sous la tâche.
 - Commit : `docs(tasks): record the baseline of the uv, floor, depth offset and launch work`
+- **Base mesurée le 2026-12-21** sur `3191cc60` (code identique à `904058b6`) :
+  - **Préparation du worktree.** Les sous-modules `MGUI` et `NvgSharp` n'étaient pas extraits : `git -c protocol.file.allow=always submodule update --init` (pointeurs inchangés, `fc6d7128` et `9c0da031`).
+  - **Builds.** `dotnet build CasaEngine.MonoGame.sln` : 0 erreur, 328 avertissements. `dotnet build CasaEngine.Editor.MonoGame.sln` : 0 erreur, 449 avertissements.
+  - **Tests.** `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj` : 12 274 tests, 12 272 réussis, 2 échecs préexistants : `OpenAlCallbackDeviceLossTests.After_the_device_is_lost_game_commands_beyond_the_ring_capacity_do_not_wait_and_the_backend_stays_available` (attente de 17,76 ms, test de durée) et `CharacterControllerWalkMeshTests.WalkMeshStep_DoesNotAllocate` (720 octets, déjà noté comme instable par le plan `fog-depth-warp-entity-shift-tasks.md`).
+  - **Shaders** (commande de l'état vérifié, avec `MSYS_NO_PATHCONV=1` sous Git Bash, sinon les options `/…` sont prises pour des chemins). Tous compilent, code 0. Tailles des `.xnb` `DesktopGL` : `LitForward` 1 692 929, `LitPbr` 2 119 097, `UnlitTexture` 19 865, `SceneDepth` 6 509, `ShadowDepth` 7 473 octets. `Windows` : 1 138 525, 1 369 309, 12 993, 5 041, 5 483 octets. Avertissements préexistants : 6 `X4000` (« potentially uninitialized variable (ComputePbrAmbient) », `LitPbr.fx(352,5)`) en `Windows` seulement ; aucun ailleurs.
+  - **Démos de référence** (`CASAENGINE_START_DEMO`, `CASAENGINE_CAPTURE_SCREENSHOT_PATH`, délai 4 000 ms) : `Static model demo`, `Material system demo`, `Fog`, `Depth warp`, `Static shadow validation demo` sortent avec le code 0, sans avertissement ni erreur dans `log.txt`. Deux lancements de `Static model demo`, `Static shadow validation demo` et `Material system demo` donnent des images identiques au pixel près : ces trois démos servent de référence exacte. Captures gardées hors du dépôt.
+  - **Documentation.** `bash Tools/check-docs.sh --strict` : 0 violation (6 à 10 minutes par passe sur cette machine).
+  - **ADR.** Aucune branche locale ou distante ne porte une ADR 0324 ou plus : 0324 est libre.
 
 ---
 
