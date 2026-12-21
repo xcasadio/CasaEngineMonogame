@@ -380,7 +380,7 @@ Ordre d'exécution : T2.1 → T2.8. A2 est porté par T2.3 et T2.4, A3 par T2.5 
 - Commit : `docs(decisions): record the nearest floor query of the triangle field`
 - **Fait le 2026-12-21.** [ADR-0326](../decisions/0326-nearest-floor-query-of-the-triangle-field.md) (`Proposed`), 0326 revérifié libre sur toutes les branches locales et distantes. D11 établi : la vue de débogage du contrôleur est `CharacterControllerDebugSnapshot` (normale, pente, collider, déplacements) ; elle ne montre ni la hauteur ni le triangle sondés, et le contrôleur ne dessine rien : rien n'est ajouté. Réponse de l'auteur à O15 consignée (voie (a), par groupe seulement). `check-docs --strict` : 0 violation.
 
-### ⏳ T2.2 — Requête du maillage et du champ
+### ✅ T2.2 — Requête du maillage et du champ
 
 - Objectif : `FindNearestGround` et `TrySampleNearestGround`.
 - Fichiers : `CasaEngine/Engine/Physics/CollisionTriangleMesh.cs`, `TriangleMeshCollisionField.cs`, `CasaEngine.Tests/Physics/CollisionTriangleMeshTests.cs`, `TriangleMeshTestData.cs`.
@@ -388,6 +388,10 @@ Ordre d'exécution : T2.1 → T2.8. A2 est porté par T2.3 et T2.4, A3 par T2.5 
 - Tests : deux et trois étages superposés ; point juste au-dessus de l'étage bas et loin sous l'étage haut ; point plus près de l'étage haut ; égalité exacte (l'étage du dessous l'emporte) ; bornes `maxAbove` et `maxBelow` ; triangle inactif ou masqué (même filtre que `Sample`) ; point hors du maillage ; test d'allocation.
 - Validation : builds, tests.
 - Commit : `feat(physics): query the nearest floor of a triangle field above or below a height`
+- **Fait le 2026-12-21.**
+  - Code : `CollisionTriangleMesh.FindNearestGround` (interne, comme `FindGround` ; même test d'appartenance ; comparaison écrite pour refuser un `delta` non numérique) ; `TriangleMeshCollisionField.TrySampleNearestGround` (public, lève `ArgumentOutOfRangeException` pour une borne négative ou non numérique ; échantillon construit par `CreateSample`, partagé avec `Sample`).
+  - Tests : `CollisionTriangleMeshTests` (4 cas : deux étages, trois étages, égalité exacte et étages confondus, bornes, hors du maillage, hauteur non numérique) ; `TriangleMeshCollisionFieldSamplingTests` (4 cas : étage au-dessus rendu, `TrySampleGround` inchangé, triangle inactif ou masqué non praticable, bornes refusées, zéro allocation). Données : `TriangleMeshTestData.StackedSquares`.
+  - Validation : builds des deux solutions, 0 erreur (245 et 449 avertissements). Tests : 12 349 sur 12 350 ; l'échec `CharacterControllerSolidTests.WalkMeshStep_WithSolidsAndPush_DoesNotAllocate` (240 octets, déjà vu en T1.6 et T1.7) passe seul (27 sur 27). `check-docs --strict` : aucune violation sur les fichiers du commit (les seuls constats, deux brouillons d’ADR des tâches suivantes non indexés, ne sont pas dans le commit).
 
 ### ⏳ T2.3 — ADR du groupe coupé (A2)
 

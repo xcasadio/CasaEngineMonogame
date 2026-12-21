@@ -253,6 +253,50 @@ public sealed class CollisionTriangleMesh
         return best;
     }
 
+    /// <summary>
+    /// The floor nearest to <paramref name="height"/>, above or below it, under the horizontal point (<paramref name="a"/>,
+    /// <paramref name="b"/>) (ADR-0326): among the triangles that hold the point (the test of <see cref="FindGround"/>), with
+    /// delta = height - plane, the ones where -<paramref name="maxAbove"/> &lt;= delta &lt;= <paramref name="maxBelow"/>; the
+    /// smallest |delta| wins, then on a tie the triangle below (delta &gt;= 0), then the lowest index. -1 when there is none or
+    /// when the height is not a number. Allocation-free.
+    /// </summary>
+    internal int FindNearestGround(float a, float b, float height, float maxAbove, float maxBelow)
+    {
+        var best = -1;
+        var bestDelta = 0f;
+        var bestDistance = 0f;
+
+        foreach (var t in Grid.GetCell(a, b))
+        {
+            if (a < MinA[t] - Tolerance || a > MaxA[t] + Tolerance
+                || b < MinB[t] - Tolerance || b > MaxB[t] + Tolerance
+                || !ContainsHorizontal(t, a, b, Tolerance))
+            {
+                continue;
+            }
+
+            var delta = height - GetHeight(t, a, b);
+
+            // Written so that a delta that is not a number is refused.
+            if (!(delta >= -maxAbove && delta <= maxBelow))
+            {
+                continue;
+            }
+
+            var distance = MathF.Abs(delta);
+
+            // Cells list their triangles in increasing order: strict comparisons keep the lowest index on a full tie.
+            if (best < 0 || distance < bestDistance || (distance == bestDistance && delta >= 0f && bestDelta < 0f))
+            {
+                best = t;
+                bestDelta = delta;
+                bestDistance = distance;
+            }
+        }
+
+        return best;
+    }
+
     internal int FindTriangle(float a, float b)
     {
         // Cells list their triangles in increasing order: the first match is the lowest index.

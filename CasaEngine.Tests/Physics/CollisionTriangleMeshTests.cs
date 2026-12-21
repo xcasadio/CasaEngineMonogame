@@ -186,6 +186,61 @@ public class CollisionTriangleMeshTests
     }
 
     [Fact]
+    public void The_nearest_floor_of_two_stacked_floors_is_the_one_closest_to_the_height_above_or_below()
+    {
+        var mesh = TriangleMeshTestData.StackedSquares([0f, 1f]);
+
+        //  Just above the lower floor, far under the upper one: the lower floor, where FindGround agrees.
+        Assert.Equal(0, mesh.FindNearestGround(1.5f, 0.5f, 0.1f, 10f, 10f));
+        //  Closer to the upper floor from below: the upper floor, which FindGround never returns.
+        Assert.Equal(2, mesh.FindNearestGround(1.5f, 0.5f, 0.8f, 10f, 10f));
+        Assert.Equal(0, mesh.FindGround(1.5f, 0.5f, 0.8f, 10f));
+        //  Above both: the upper floor.
+        Assert.Equal(3, mesh.FindNearestGround(0.5f, 1.5f, 5f, 10f, 10f));
+    }
+
+    [Fact]
+    public void The_nearest_floor_of_three_stacked_floors_follows_the_height()
+    {
+        var mesh = TriangleMeshTestData.StackedSquares([0f, 1f, 3f]);
+
+        Assert.Equal(0, mesh.FindNearestGround(1.5f, 0.5f, -2f, 10f, 10f));
+        Assert.Equal(2, mesh.FindNearestGround(1.5f, 0.5f, 1.9f, 10f, 10f));
+        Assert.Equal(4, mesh.FindNearestGround(1.5f, 0.5f, 2.1f, 10f, 10f));
+        Assert.Equal(4, mesh.FindNearestGround(1.5f, 0.5f, 30f, 100f, 100f));
+    }
+
+    [Fact]
+    public void On_an_exact_tie_the_floor_below_wins_then_the_lowest_index()
+    {
+        var mesh = TriangleMeshTestData.StackedSquares([0f, 1f]);
+
+        //  0.5 above the lower floor and 0.5 below the upper one.
+        Assert.Equal(0, mesh.FindNearestGround(1.5f, 0.5f, 0.5f, 10f, 10f));
+
+        //  Two coincident floors: the lowest index.
+        var coincident = TriangleMeshTestData.StackedSquares([2f, 2f]);
+        Assert.Equal(0, coincident.FindNearestGround(1.5f, 0.5f, 2f, 10f, 10f));
+        Assert.Equal(1, coincident.FindNearestGround(0.5f, 1.5f, 2.5f, 10f, 10f));
+    }
+
+    [Fact]
+    public void The_nearest_floor_stays_within_its_bounds_above_and_below()
+    {
+        var mesh = TriangleMeshTestData.StackedSquares([0f, 1f]);
+
+        //  At 0.8, the upper floor is 0.2 above and the lower one 0.8 below.
+        Assert.Equal(0, mesh.FindNearestGround(1.5f, 0.5f, 0.8f, 0.1f, 10f));
+        Assert.Equal(2, mesh.FindNearestGround(1.5f, 0.5f, 0.8f, 0.2f, 0.5f));
+        Assert.Equal(-1, mesh.FindNearestGround(1.5f, 0.5f, 0.8f, 0.1f, 0.5f));
+        //  A bound of zero keeps a floor exactly at the height.
+        Assert.Equal(2, mesh.FindNearestGround(1.5f, 0.5f, 1f, 0f, 0f));
+        //  Outside the mesh, or a height that is not a number.
+        Assert.Equal(-1, mesh.FindNearestGround(3f, 0.5f, 0.5f, 10f, 10f));
+        Assert.Equal(-1, mesh.FindNearestGround(1.5f, 0.5f, float.NaN, float.MaxValue, float.MaxValue));
+    }
+
+    [Fact]
     public void The_flags_of_a_triangle_are_kept_by_the_neighbour_computation()
     {
         var vertices = new[] { new Vector3(0f, 0f, 0f), new Vector3(1f, 0f, 0f), new Vector3(0f, 0f, 1f), new Vector3(1f, 0f, 1f) };

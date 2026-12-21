@@ -120,6 +120,46 @@ public sealed partial class TriangleMeshCollisionField : ICollisionField
     public bool TrySampleGround(in Vector3 worldPosition, float maxDropDistance, uint walkabilityMask, out GroundSample sample)
         => Sample(worldPosition, maxDropDistance, (byte)walkabilityMask, out sample);
 
+    /// <summary>
+    /// The floor nearest to the height of <paramref name="worldPosition"/>, above or below it (ADR-0326). Among the triangles
+    /// that hold the position horizontally, with delta = height of the position along <see cref="Up"/> - ground height, a
+    /// triangle qualifies when -<paramref name="maxAbove"/> &lt;= delta &lt;= <paramref name="maxBelow"/>; the smallest |delta|
+    /// wins, then on a tie the triangle below, then the lowest index. The sample is filled like the one of
+    /// <see cref="TrySampleGround(in Vector3, float, uint, out GroundSample)"/>. Unlike <see cref="ICollisionField.TrySampleGround(in Vector3, float, out GroundSample)"/>,
+    /// it may return a floor above the position. Allocation-free.
+    /// </summary>
+    /// <param name="worldPosition">Position whose height is compared with the floors.</param>
+    /// <param name="maxAbove">Highest distance of a floor above the position; at least 0 (<see cref="float.MaxValue"/> for no limit).</param>
+    /// <param name="maxBelow">Highest distance of a floor below the position; at least 0 (<see cref="float.MaxValue"/> for no limit).</param>
+    /// <param name="walkabilityMask">Blocking mask of the actor, as for the mask overload of <c>TrySampleGround</c>.</param>
+    /// <param name="sample">The floor found, or default.</param>
+    /// <returns>True when a floor qualifies.</returns>
+    public bool TrySampleNearestGround(in Vector3 worldPosition, float maxAbove, float maxBelow, uint walkabilityMask, out GroundSample sample)
+    {
+        if (!(maxAbove >= 0f))
+        {
+            throw new ArgumentOutOfRangeException(nameof(maxAbove), maxAbove, "The distance above of a nearest floor query must be at least 0.");
+        }
+
+        if (!(maxBelow >= 0f))
+        {
+            throw new ArgumentOutOfRangeException(nameof(maxBelow), maxBelow, "The distance below of a nearest floor query must be at least 0.");
+        }
+
+        sample = default;
+        var a = CollisionTriangleMesh.Component(worldPosition, Mesh.AxisA);
+        var b = CollisionTriangleMesh.Component(worldPosition, Mesh.AxisB);
+        var triangle = Mesh.FindNearestGround(a, b, Mesh.HeightOf(worldPosition), maxAbove, maxBelow);
+
+        if (triangle < 0)
+        {
+            return false;
+        }
+
+        sample = CreateSample(triangle, a, b, (byte)walkabilityMask);
+        return true;
+    }
+
     /// <summary>Whether a triangle is steep enough to be not walkable.</summary>
     public bool IsTooSteep(int triangle) => Mesh.GetSlopeCosine(triangle) < _minWalkableCosine;
 
@@ -244,12 +284,15 @@ public sealed partial class TriangleMeshCollisionField : ICollisionField
             return false;
         }
 
-        sample = new GroundSample(
+        sample = CreateSample(triangle, a, b, actorMask);
+        return true;
+    }
+
+    private GroundSample CreateSample(int triangle, float a, float b, byte actorMask)
+        => new(
             Mesh.GetHeight(triangle, a, b),
             Mesh.GetNormal(triangle),
             IsWalkableTriangle(triangle, actorMask),
             Mesh.GetTriangle(triangle).SurfaceTag,
             triangle);
-        return true;
-    }
 }
