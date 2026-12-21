@@ -186,19 +186,20 @@ D1 est le choix de l'auteur. D2 à D8 sont des propositions du rédacteur, revue
 - Commit : `feat(rendering): draw the visibility and materials of a cut body with it`
 - **Fait (2026-12-21).** `EntityVisibilityRenderState` garde le numéro de sa dernière capture et une demande de coupe numérotée (`CutAt`) : P = L tout de suite pour le commit déjà capturé, à la fin de sa capture pour un commit à venir, demande plus ancienne ignorée. La pose demande la coupe par `SceneComponent.CutDrawnVisibility` (interne, seulement si la racine est encore sur la même horloge) et, en différé, marque la racine (`MarkPlacementCapturePending`) : `TryGetDrawnVisibility` applique d'abord la capture en attente des poses de l'entité qui jugent un placement, sans parcours quand le drapeau est baissé. 14 tests ajoutés, dans les deux modes : visibilité, opacité et teinte changées avant ou après le geste au pas d'un placement compensé, dessinées au nouvel état dès α = 0 ; ordre des cibles (visibilité détachée puis rattachée, donc capturée après la pose) ; demande périmée d'un pas jamais dessiné ; deux modèles sur la même entité, l'un coupé, l'autre non (visibilité coupée, opacité coupée sur le premier seul) ; aucune allocation sur 100 pas. Le cas non compensé reste couvert par les tests de T0.1, inchangés et verts. Contrôle par mutation : coupe de visibilité débranchée, 8 échecs ; rattrapage différé débranché, 4 échecs (mode différé) ; demande périmée acceptée, 1 échec. Builds des deux solutions sans erreur ; suite complète : 13 594 tests sur 13 595 verts, le seul échec (`WalkMeshStep_DoesNotAllocate`, test d'allocation instable connu, hors du code touché) passe relancé seul trois fois ; `check-docs` sans violation.
 
-### ⏳ T1.4 — Vérification indépendante
+### ✅ T1.4 — Vérification indépendante
 
 - Objectif : une revue qui ne part pas de la conclusion du rédacteur.
 - Sources : diff de T0.1 à T1.3, ce plan, ADR-0323, ADR-0342, ADR-0351.
 - Étapes : relire le code contre D2 à D8 ; relancer la suite ; chercher un chemin qui allouerait ou qui changerait un placement non compensé ; contrôle des noms (motif large).
 - Validation : rapport CONFIRMED ou liste de corrections, chacune corrigée par un commit de la tâche concernée.
 - Commit : aucun si CONFIRMED ; sinon `fix(...)` par correction, plan mis à jour dans le même commit.
+- **Fait (2026-12-21) : CONFIRMED, sans correction.** Revue faite par l'exécutant lui-même, sans sous-agent (consigne du lancement) : elle n'est donc pas indépendante du rédacteur du code. Code relu contre D2 à D8 : note avant la remise de la racine et seulement sous horloge (D2, D6) ; jugement au `CaptureStep` en synchrone, au `Flush` du pas en attente en différé, avec le `fromAlpha` et le numéro de commit gardés (D3) ; coupe des joints, des valeurs et de la visibilité par numéro de commit (D4) ; chemin non compensé qui ne touche que le cache du dessin, recalculé à l'identique (D5) ; décision par modèle et visibilité par entité (D8). Aucune allocation : structures (`RenderTransformSample`, `PlacementNote`, `SkinnedPlacement`), tampon de joints alloué au constructeur, boucles `for`, tests d'allocation verts (D7). Suite relancée en T1.3 ; contrôle des noms par motif large sur tout le diff de la branche et ses messages : aucun. Pas de commit propre (aucune correction) : ce statut entre dans le commit de T2.1.
 
 ---
 
 ## Phase 2 — Recette et documentation
 
-### ⏳ T2.1 — Captures d'après et recette
+### 🧪 T2.1 — Captures d'après et recette
 
 - Objectif : planche avant / après pour l'auteur.
 - Fichiers : notes de démo ([demos-check-notes.md](../engine/demos-check-notes.md)) ; planches hors dépôt.
@@ -207,6 +208,7 @@ D1 est le choix de l'auteur. D2 à D8 sont des propositions du rédacteur, revue
   2. Planche côte à côte des trois acteurs, synchrone et différé, avec l'écart dessiné du corps écrit sous chaque image.
 - Validation : démo lancée ; touches R, S et Espace essayées ; planche faite. **Reste 🧪 jusqu'à la recette de l'auteur.**
 - Commit : `docs(demos): record the compensated placement cut recipe`
+- **Fait, en attente de la recette de l'auteur (2026-12-21).** Captures « après » à α = 0, ¼ et ½ du pas 10, sur la tête de branche `ae7f31d75`, à côté des captures « avant » de T0.2, dans `D:/development/r7-runs/placement-cut-20261221/` (hors dépôt, `README.md` d'une phrase par image) : les deux acteurs compensés, différé et synchrone, restent à 0,015 m de leur place (contre 1,200, 0,902 et 0,603 m avant) ; l'acteur non compensé (1,2 m) et l'acteur tourné (0,525 m) sont dessinés comme avant. Touches S, R et Espace essayées par injection de touches, une capture chacune ; Espace pendant la tenue remet les racines chez elles avant le premier pas de la nouvelle lecture, les acteurs compensés gardent leur clip décalé jusque-là (comportement de la démo, écrit dans les notes). Reste à faire par l'auteur : regarder la démo en direct et valider la planche.
 
 ### ⏳ T2.2 — ADR-0352 et documentation
 

@@ -292,6 +292,11 @@ drawn in the last frame before the placement.
 - Before the rule of ADR-0352, held at step 10: both compensated actors are drawn 1.2 m ahead at `Alpha` 0 and 0.6 m at
   0.5, like the uncompensated one at the start of the interval; the turned actor has turned at once (0.525 m). Checked on
   2026-12-21 with captures at `Alpha` 0, 0.25 and 0.5.
+- With the rule of ADR-0352, held at step 10: both compensated actors stay 0.015 m from where they were at `Alpha` 0, 0.25
+  and 0.5 (the difference between the last idle frame and the first key of the shifted clip); the uncompensated actor
+  (1.2 m) and the turned actor (0.525 m) are drawn as before. S holds, R advances one step while held, Space replays:
+  checked on 2026-12-21 with injected key presses. Replayed while held, the roots are back home but the compensated actors
+  keep their shifted clip until the first step of the new play, so they are drawn 1.2 m behind until S resumes.
 
 
 ## Render interpolation demo
