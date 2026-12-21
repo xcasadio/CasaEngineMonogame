@@ -160,6 +160,7 @@ P1, P3 à P6 en (a), P2 en (b). Tous les nouveaux champs ne s'écrivent que s'il
   3. Ajouter une mesure de `GC.GetAllocatedBytesForCurrentThread()` autour de 100 pas d'un émetteur qui les utilise tous : 0 octet après le premier pas.
 - Validation : tests.
 - Note de validation (2026-12-15) : `Serialization_ExistingParticleFile_IsReadAndWrittenBackIdentically` (trois fichiers du `SampleProject`) passe et vérifie en plus qu'aucune des six clés d'ADR-0329 n'apparaît dans l'écriture ; `ParticlePlaybackIdentityTests` passe, tolérance nulle. Ajouts : `Serialization_FileWithTheShapeAndVelocityAdditions_IsReadAndWrittenBackIdentically` (fichier JSON portant les quatre ajouts, valeurs relues, écriture stable) et `Step_UsingTheShapeAndVelocityAdditions_AllocatesNothing` (cercle à arc, rotation, direction de l'angle, vitesse ajoutée, taille uniforme, amortissement, espace `World` avec matrice d'entité ; 40 pas d'échauffement pour le JIT, puis 0 octet sur 100 pas via `AllocationWindow`). Build : 0 erreur. `dotnet test` complet : 12 870 réussis, 1 échec : `CharacterControllerSolidTests.WalkMeshStep_WithSolidsAndPush_DoesNotAllocate` (physique, intermittent, sans rapport ; passe isolé).
+- Suite (2026-12-21) : les échecs intermittents des tests d'allocation cités dans ces notes sont expliqués et corrigés dans [alloc-test-stability-tasks.md](alloc-test-stability-tasks.md).
 - Commit : `test(particles): cover the shape and velocity additions round trip and allocations`
 
 ## Phase 2 — Éditeur, démo, documentation

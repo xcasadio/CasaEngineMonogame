@@ -199,7 +199,7 @@ Tranchées le 2026-12-21 par le coordinateur, sur délégation explicite de l'au
 
 ## Phase 3 — Preuve
 
-### ⏳ T3.1 — Série de suites complètes
+### ✅ T3.1 — Série de suites complètes
 
 - Objectif : prouver le critère de réussite.
 - Étapes :
@@ -209,6 +209,22 @@ Tranchées le 2026-12-21 par le coordinateur, sur délégation explicite de l'au
   4. Si un test d'allocation échoue : relever ses octets, ne rien affaiblir, mesurer la cause comme dans « État vérifié », et passer la tâche en ⚠️ Blocked avec la mesure.
 - Validation : N suites sans échec d'allocation.
 - Commit : `docs(tasks): record the allocation test stability run`
+- Note de validation (2026-12-21), sur `00a482094` (T1.1 à T2.3) : un build de `CasaEngine.Tests` (0 erreur), puis 10 suites complètes consécutives `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj --no-build --logger trx`, une TRX par suite (hors dépôt). Avant chaque suite, la série attend que le verrou de rejeu de l'hôte soit levé, puis qu'aucun `testhost.exe` ne tourne sur la machine (10 min au plus). La charge est relevée avant et après chaque suite : processus `testhost.exe` et moyenne de `LoadPercentage` du processeur. Les 17 ou 18 processus MSBuild comptés à chaque relevé sont des nœuds inactifs gardés par `nodeReuse` ; un seul `dotnet test` ou `dotnet build` actif a été vu en ligne de commande, celui de la série.
+
+  | Suite | Début | Attente | Charge avant | Charge après | Durée (`dotnet test`) | Tests | Échecs d'allocation | Autres échecs |
+  |---|---|---|---|---|---|---|---|---|
+  | 1 | 09:14 | 0 s | 0 testhost, 8 % | 0, 13 % | 2 min 18 s | 13 508 | 0 | 1 : `VideoSpriteComponentGpuTests.InitializeWithWorld_WhenTheFirstPictureCannotBeDecoded_ThrowsDisposesThePlayer_AndReleasesTheHold` (`LiveTextureCount` : attendu 538, obtenu 72) |
+  | 2 | 09:16 | 0 s | 0, 10 % | 0, 5 % | 2 min 20 s | 13 508 | 0 | 0 |
+  | 3 | 09:19 | 0 s | 0, 12 % | 0, 17 % | 2 min 18 s | 13 508 | 0 | 0 |
+  | 4 | 09:22 | 0 s | 0, 9 % | 0, 12 % | 2 min 25 s | 13 508 | 0 | 1 : `OpenAlCallbackDeviceLossTests.After_the_device_is_lost_game_commands_beyond_the_ring_capacity_do_not_wait_and_the_backend_stays_available` (« A game command waited 9,26 ms after the device loss. ») |
+  | 5 | 09:24 | 0 s | 0, 19 % | 0, 8 % | 2 min 45 s | 13 508 | 0 | 0 |
+  | 6 | 09:38 (verrou de rejeu d'un autre chantier avant) | 0 s | 0, 5 % | 1 testhost, 18 % | 2 min 30 s | 13 508 | 0 | 0 |
+  | 7 | 09:41 | 30 s | 0, 16 % | 0, 77 % | 2 min 56 s | 13 508 | 0 | 0 |
+  | 8 | 10:13 (verrou de rejeu d'un autre chantier avant) | 180 s | 0, 22 % | 0, 31 % | 2 min 23 s | 13 508 | 0 | 0 |
+  | 9 | 10:16 | 0 s | 0, 7 % | 1 testhost, 35 % | 2 min 24 s | 13 508 | 0 | 0 |
+  | 10 | 10:20 | 90 s | 1 testhost, 13 % | 0, 8 % | 2 min 42 s | 13 508 | 0 | 0 |
+
+  **Critère de réussite atteint : 10 suites complètes consécutives sans aucun échec d'un test d'allocation.** Avant correction, 5 suites sur 7 avaient au moins un tel échec (« État vérifié »). Les deux autres échecs sont hors périmètre (O7 (a)) : la borne de durée d'`OpenAlCallbackDeviceLossTests` est déjà listée dans « Autres échecs vus pendant les mesures » ; `VideoSpriteComponentGpuTests…ReleasesTheHold`, qui compare un nombre de textures GPU vivantes, est un nouveau cas de test instable à ranger avec eux. Dans 3 suites, un autre `testhost.exe` tournait au début ou à la fin (colonnes de charge) : la série n'a donc pas toujours tourné seule sur la machine. Renvois d'une ligne ajoutés selon l'O6 (a) : `origin-main-integration-4-tasks.md` (O5) et `particle-shape-velocity-tasks.md` (note de T1.5). `check-docs --strict` : 0 violation.
 
 ---
 
