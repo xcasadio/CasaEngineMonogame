@@ -1,4 +1,5 @@
 ﻿using System.ComponentModel;
+using CasaEngine.Core.Logging;
 using CasaEngine.Core.Serialization;
 using CasaEngine.Engine.Geometry;
 using CasaEngine.Engine.Physics;
@@ -50,6 +51,9 @@ public partial class CharacterControllerComponent : EntityComponent, IEntityPoli
     // ADR-0168: triangle returned by the last ITriangleFieldMover query, and the field it belongs to.
     private int _fieldTriangle = -1;
     private ITriangleFieldMover _fieldTriangleOwner;
+
+    // ADR-0326: whether the log already said that FieldGroundSelection has no effect.
+    private bool _groundSelectionNoticeLogged;
 
     public CharacterControllerComponent()
     {
@@ -241,6 +245,8 @@ public partial class CharacterControllerComponent : EntityComponent, IEntityPoli
             _lastActualDisplacement = Vector3.Zero;
             return;
         }
+
+        ReportIgnoredGroundSelection();
 
         var headingField = ResolveHeadingField();
         if (headingField != null)
@@ -1274,6 +1280,39 @@ public partial class CharacterControllerComponent : EntityComponent, IEntityPoli
     /// its up axis is the controller's; <c>null</c> otherwise (footprint mode). Forgets the cached
     /// triangle when the field changes.
     /// </summary>
+    /// <summary>
+    /// ADR-0326: the triangle field whose floor nearest to the foot the footprint corners take, when
+    /// <see cref="CharacterControllerSettings.FieldGroundSelection"/> is <see cref="CharacterFieldGroundSelection.NearestToFoot"/>,
+    /// the mode is <see cref="CharacterFieldMoveMode.Footprint"/> and the field is a <see cref="TriangleMeshCollisionField"/>;
+    /// <c>null</c> otherwise (the probe at or below one step height above the foot).
+    /// </summary>
+    private TriangleMeshCollisionField ResolveNearestFloorField(ICollisionField field)
+        => _settings.FieldGroundSelection == CharacterFieldGroundSelection.NearestToFoot
+            && _settings.FieldMoveMode == CharacterFieldMoveMode.Footprint
+                ? field as TriangleMeshCollisionField
+                : null;
+
+    // ADR-0326: says once in the log that NearestToFoot has no effect with the mode or the field of the world.
+    private void ReportIgnoredGroundSelection()
+    {
+        if (_groundSelectionNoticeLogged || _settings.FieldGroundSelection != CharacterFieldGroundSelection.NearestToFoot)
+        {
+            return;
+        }
+
+        var field = Owner?.World?.CollisionField;
+        if (field == null || ResolveNearestFloorField(field) != null)
+        {
+            return;
+        }
+
+        _groundSelectionNoticeLogged = true;
+        Logs.WriteWarning(
+            $"CharacterControllerComponent '{Owner?.Name}': field ground selection {CharacterFieldGroundSelection.NearestToFoot} has no effect "
+            + $"in field move mode {_settings.FieldMoveMode} with a {field.GetType().Name}; it needs the {CharacterFieldMoveMode.Footprint} mode "
+            + $"and a {nameof(TriangleMeshCollisionField)}.");
+    }
+
     private ITriangleFieldMover ResolveTriangleMover(ICollisionField field, Vector3 up)
     {
         var mover = _settings.FieldMoveMode == CharacterFieldMoveMode.TriangleMover
@@ -1477,13 +1516,19 @@ public partial class CharacterControllerComponent : EntityComponent, IEntityPoli
         Span<(float H1, float H2)> corners = stackalloc (float, float)[4];
         footprint.GetCorners(candidateFootHorizontalCenter, h1, h2, corners);
 
-        var probeUpCoordinate = footUpCoordinate + _settings.StepHeight;
+        // ADR-0326: with NearestToFoot, each corner takes the floor nearest to the foot, at most one step above it.
+        var nearestFloorField = ResolveNearestFloorField(field);
+        var probeUpCoordinate = nearestFloorField != null ? footUpCoordinate : footUpCoordinate + _settings.StepHeight;
 
         for (var i = 0; i < corners.Length; i++)
         {
             var cornerPosition = h1 * corners[i].H1 + h2 * corners[i].H2 + up * probeUpCoordinate;
+            GroundSample sample;
+            var found = nearestFloorField != null
+                ? nearestFloorField.TrySampleNearestGround(cornerPosition, _settings.StepHeight, float.MaxValue, _settings.WalkabilityMask, out sample)
+                : field.TrySampleGround(cornerPosition, float.MaxValue, _settings.WalkabilityMask, out sample);
 
-            if (!field.TrySampleGround(cornerPosition, float.MaxValue, _settings.WalkabilityMask, out var sample))
+            if (!found)
             {
                 return true;
             }
@@ -1679,6 +1724,12 @@ public partial class CharacterControllerComponent : EntityComponent, IEntityPoli
             groundHeight = sample.GroundHeight;
             groundSurfaceTag = sample.SurfaceTag;
         }
+        else if (ResolveNearestFloorField(field) is { } nearestFloorField)
+        {
+            // ADR-0326: each corner takes the floor nearest to the foot after the step, at most one step above it; the band
+            // below still applies.
+            found = TryProbeFieldNearestGroundHeight(nearestFloorField, footprint, footUpAfterStep, up, h1, h2, out groundHeight, out groundSurfaceTag);
+        }
         else
         {
             found = TryProbeFieldMaxGroundHeight(field, footprint, origin, up, h1, h2, maxDropDistance, out groundHeight, out groundSurfaceTag);
@@ -1739,6 +1790,49 @@ public partial class CharacterControllerComponent : EntityComponent, IEntityPoli
             var cornerPosition = h1 * corners[i].H1 + h2 * corners[i].H2 + up * probeUpCoordinate;
 
             if (!field.TrySampleGround(cornerPosition, maxDropDistance, _settings.WalkabilityMask, out var sample))
+            {
+                continue;
+            }
+
+            if (!found || sample.GroundHeight > maxGroundHeight)
+            {
+                maxGroundHeight = sample.GroundHeight;
+                maxGroundSurfaceTag = sample.SurfaceTag;
+            }
+
+            found = true;
+        }
+
+        return found;
+    }
+
+    /// <summary>
+    /// ADR-0326: probes the 4-corner footprint like <see cref="TryProbeFieldMaxGroundHeight"/>, each corner taking the floor
+    /// nearest to <paramref name="footUpCoordinate"/>, at most <see cref="CharacterControllerSettings.StepHeight"/> above it and
+    /// with no limit below; the highest corner wins, with its surface tag.
+    /// </summary>
+    private bool TryProbeFieldNearestGroundHeight(
+        TriangleMeshCollisionField field,
+        in CharacterFootprint footprint,
+        float footUpCoordinate,
+        Vector3 up,
+        Vector3 h1,
+        Vector3 h2,
+        out float maxGroundHeight,
+        out string maxGroundSurfaceTag)
+    {
+        Span<(float H1, float H2)> corners = stackalloc (float, float)[4];
+        footprint.GetCorners(footprint.FootHorizontalCenter, h1, h2, corners);
+
+        maxGroundHeight = 0f;
+        maxGroundSurfaceTag = null;
+        var found = false;
+
+        for (var i = 0; i < corners.Length; i++)
+        {
+            var cornerPosition = h1 * corners[i].H1 + h2 * corners[i].H2 + up * footUpCoordinate;
+
+            if (!field.TrySampleNearestGround(cornerPosition, _settings.StepHeight, float.MaxValue, _settings.WalkabilityMask, out var sample))
             {
                 continue;
             }

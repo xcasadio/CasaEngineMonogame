@@ -439,7 +439,7 @@ Ordre d'exécution : T2.1 → T2.8. A2 est porté par T2.3 et T2.4, A3 par T2.5 
   - Tests : `TriangleMeshCollisionFieldFallbackTests` (10 cas, tolérance 0,25 exacte en binaire : sans repli le plan le plus proche gagne au bord ; repli touché sur son bord perdant, y compris à exactement `+Tolerance` et `−Tolerance` de l'arête ; touché à l'intérieur (deux tolérances) candidat ordinaire ; retenu seul, ou quand l'autre candidat sort des bornes ; un groupe coupé n'est pas un candidat ; `TrySampleGround` inchangé ; marquage par masque de drapeaux sans effacement ; capture, restauration, `ResetState` ; indices refusés ; zéro allocation) ; `TriangleMeshCollisionFieldDebugTests` (1 cas).
   - Validation : builds des deux solutions, 0 erreur (245 et 449 avertissements, inchangés). Tests : 12 372 sur 12 372. `check-docs --strict` : 0 violation.
 
-### ⏳ T2.7 — Option du contrôleur en mode `Footprint`
+### ✅ T2.7 — Option du contrôleur en mode `Footprint`
 
 - Objectif : `FieldGroundSelection` (D10).
 - Fichiers : `CasaEngine/Framework/Scene/Entities/Components/CharacterControllerSettings.cs`, `CharacterControllerComponent.cs` (`IsHorizontalMoveBlocked` `:1467-1500`, `TryUpdateGroundFromField` `:1651-1710`, `TryProbeFieldMaxGroundHeight` `:1719-1752`), un nouvel enum, `CasaEngine.Tests/Physics/CharacterFieldMoveModeTests.cs`, `CharacterControllerSettingsTests.cs`.
@@ -450,6 +450,11 @@ Ordre d'exécution : T2.1 → T2.8. A2 est porté par T2.3 et T2.4, A3 par T2.5 
 - Tests : avec `AtOrBelowProbe`, résultats identiques aux tests existants ; avec `NearestToFoot`, un personnage sous un balcon dont le plancher est à moins de `StepHeight` au-dessus du pied reste sur l'étage bas, et sur l'étage haut il n'est pas repris par l'étage bas ; une marche normale monte comme avant ; sérialisation aller-retour.
 - Validation : builds, tests.
 - Commit : `feat(character): choose the nearest floor to the foot in footprint mode`
+- **Fait le 2026-12-21.**
+  - API publique : enum `CharacterFieldGroundSelection` (`AtOrBelowProbe` = 0, défaut ; `NearestToFoot` = 1) ; `CharacterControllerSettings.FieldGroundSelection`, lu depuis `field_ground_selection` (par son nom, refus d'un nom inconnu ou d'un nombre comme `field_move_mode`), copié par `Clone`, vérifié par `Validate`, écrit par `EditorEntityJsonSerializer` seulement quand il ne vaut pas `AtOrBelowProbe`.
+  - Code (`CharacterControllerComponent`) : `ResolveNearestFloorField` (option, mode `Footprint` et `TriangleMeshCollisionField`) ; `IsHorizontalMoveBlocked` sonde chaque coin au pied avec `TrySampleNearestGround(StepHeight, float.MaxValue)` ; la pose au sol passe par `TryProbeFieldNearestGroundHeight` (coins au pied après le pas, même bornes, le plus haut des coins), puis la bande d'acceptation existante ; `ReportIgnoredGroundSelection`, appelé au début d'`Update`, écrit un seul avertissement par composant quand l'option est posée avec un autre mode ou un autre champ. Sans l'option, aucun chemin ne change.
+  - Tests : `CharacterFieldMoveModeTests` (7 cas : sous un balcon bas, relevé dessus en `AtOrBelowProbe`, gardé sur l'étage bas en `NearestToFoot` ; sur le balcon, pas repris par l'étage bas ; marche sous le balcon sur l'étage bas ; une marche ordinaire montée dans les deux modes ; sans effet en `TriangleMover` avec un seul avertissement ; zéro allocation par `Update`) ; `CharacterControllerSettingsTests` (1 cas) ; `CharacterControllerComponentSerializationTests` (1 cas : clé omise au défaut, aller-retour sinon). Les tests existants (`AtOrBelowProbe`) passent sans changement.
+  - Validation : builds des deux solutions, 0 erreur (245 et 449 avertissements, inchangés). Tests : 12 381 sur 12 381. `check-docs --strict` : 0 violation.
 
 ### ⏳ T2.8 — Démo et documentation
 
