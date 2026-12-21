@@ -196,7 +196,7 @@ Branche `chantier/model-attach-points` créée depuis `main` local `0a7d6145e` (
 
 ## Phase 3 — Joints dans l'aperçu
 
-### ⏳ T3.1 — Overlay « Joints » de la vue standard
+### ✅ T3.1 — Overlay « Joints » de la vue standard
 
 - Objectif : D2 et D8.
 - Fichiers : `CasaEngine.Editor/Runtime/Overlays/EditorJointOverlayCollector.cs` et `EditorJointWireOverlayRenderer.cs` (nouveaux), `CasaEngine.Editor/Controls/WorldViewportPanel.cs`, `CasaEngine.Editor/Runtime/EditorPreferences.cs`, `CasaEngine.Editor/Runtime/EditorPreferencesSerializer.cs` ; tests `CasaEngine.Tests/Editor/JointOverlayTests.cs`.
@@ -206,6 +206,7 @@ Branche `chantier/model-attach-points` créée depuis `main` local `0a7d6145e` (
   3. Bouton « Joints » dans la barre de la vue, à côté de « Hid. », préférence `Viewport.ShowJoints` (défaut faux) ; clé `show_joints` dans `EditorPreferencesSerializer`, lue et écrite sur le modèle de `show_hidden_entities` (l.18, 53, 123) ; masqué pendant le Play si les overlays le sont (`ShowEditorOverlays`).
 - Validation : tests du collecteur (comptes, classement, entité cachée ignorée), **aucune allocation par frame mesurée par `AllocationWindow`** sur collecte et remplissage des sommets (O5), test de la préférence (défaut, aller-retour, fichier sans la clé) ; les deux builds ; vue à l'œil en T4.3.
 - Commit : `feat(editor): draw model joints in the viewport`
+- Note de validation (2026-12-21) : `JointOverlayTests` vert (9 tests : un segment par os de peau qui a un parent, trois axes par point, pose logique lue comme les actions, entité cachée et ses enfants, maillage sans pose et monde absent ignorés, composant non premier et entité enfant montrés, **aucune allocation mesurée par `AllocationWindow`** sur collecte et remplissage après croissance des listes, couleurs os et point, plafond du tableau, préférence fausse par défaut, aller-retour, fichier sans la clé) ; les deux builds : 0 erreur. Le lecteur glTF ajoute le nœud racine `__GltfRoot__` (`SkinPaletteIndex = -1`) : il est dessiné comme un point et sert de parent aux os racines, qui reçoivent donc un segment depuis l'origine du modèle. La troisième couleur, de mise en évidence, arrive avec T3.2. Vue à l'œil en T4.3.
 
 ### ⏳ T3.2 — Joints cités mis en évidence
 

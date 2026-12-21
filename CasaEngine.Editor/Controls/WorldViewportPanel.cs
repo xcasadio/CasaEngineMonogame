@@ -199,6 +199,8 @@ public class WorldViewportPanel : IDisposable
     private bool _showHiddenEntities = true;
     private MGToggleButton _gridToggleButton;
     private bool _showGrid = true;
+    private MGToggleButton _jointsToggleButton;
+    private bool _showJoints;
     private MGToggleButton _cameraPreviewToggleButton;
     private bool _showCameraPreview = true;
 
@@ -233,6 +235,8 @@ public class WorldViewportPanel : IDisposable
     private readonly EditorParticleOverlayCollector _particleOverlayCollector = new();
     private readonly EditorHiddenEntityOverlayCollector _hiddenEntityOverlayCollector = new();
     private EditorHiddenEntityWireOverlayRenderer _hiddenEntityWireOverlayRenderer;
+    private readonly EditorJointOverlayCollector _jointOverlayCollector = new();
+    private EditorJointWireOverlayRenderer _jointWireOverlayRenderer;
     private EditorLightBillboardOverlayRenderer _lightBillboardOverlayRenderer;
     private EditorCameraBillboardOverlayRenderer _cameraBillboardOverlayRenderer;
     private EditorCameraFrustumOverlayRenderer _cameraFrustumOverlayRenderer;
@@ -315,7 +319,9 @@ public class WorldViewportPanel : IDisposable
         _showHiddenEntities = preferences.Viewport.ShowHiddenEntities;
         _showGrid = preferences.Viewport.ShowGrid;
         _showCameraPreview = preferences.Viewport.ShowCameraPreview;
+        _showJoints = preferences.Viewport.ShowJoints;
         SynchronizeGridToolbarState();
+        SynchronizeJointsToolbarState();
         SynchronizeCameraPreviewToolbarState();
         SynchronizeHiddenEntitiesToolbarState();
         SynchronizeHiddenEntitiesState();
@@ -360,6 +366,45 @@ public class WorldViewportPanel : IDisposable
         _preferences.Update(current with { Viewport = current.Viewport with { ShowHiddenEntities = value } });
         // The store did not raise Changed when the value was already the stored one: put the button back in line.
         SynchronizeHiddenEntitiesToolbarState();
+    }
+
+    /// <summary>
+    /// True when this view draws the joints of the skinned models of its world (ADR-0354): the "Joints" button is on, and in Play
+    /// only while the view shows the editor overlays.
+    /// </summary>
+    internal bool DrawsJoints => _showJoints && (ShowEditorOverlays || !_isPlayModeActive);
+
+    private void SetShowJoints(bool value)
+    {
+        if (_preferences == null)
+        {
+            _showJoints = value;
+            SynchronizeJointsToolbarState();
+            return;
+        }
+
+        EditorPreferences current = _preferences.Current;
+        _preferences.Update(current with { Viewport = current.Viewport with { ShowJoints = value } });
+        // The store did not raise Changed when the value was already the stored one: put the button back in line.
+        SynchronizeJointsToolbarState();
+    }
+
+    private void SynchronizeJointsToolbarState()
+    {
+        if (_jointsToggleButton == null)
+        {
+            return;
+        }
+
+        _suspendToolbarCallbacks = true;
+        try
+        {
+            _jointsToggleButton.IsChecked = _showJoints;
+        }
+        finally
+        {
+            _suspendToolbarCallbacks = false;
+        }
     }
 
     private void SetShowGrid(bool value)
@@ -2283,6 +2328,12 @@ public class WorldViewportPanel : IDisposable
             SynchronizeHiddenEntitiesToolbarState();
         }
 
+        _jointsToggleButton = CreateGizmoToggleButton(null, "Joints", SetShowJoints);
+        _jointsToggleButton.PreferredWidth = 52;
+        AttachToolbarToolTip(_jointsToggleButton, "Joints: the bones and the points of the skinned models");
+        toolbar.TryAddChild(_jointsToggleButton);
+        SynchronizeJointsToolbarState();
+
         _gridToggleButton = CreateGizmoToggleButton(EditorIcons.Grid3x3, "Grid", SetShowGrid);
         AttachToolbarToolTip(_gridToggleButton, "Grid");
         toolbar.TryAddChild(_gridToggleButton);
@@ -3031,6 +3082,7 @@ public class WorldViewportPanel : IDisposable
         _lightWireOverlayRenderer ??= new EditorLightWireOverlayRenderer(_editorRuntime.Content);
         _particleWireOverlayRenderer ??= new EditorParticleWireOverlayRenderer(_editorRuntime.Content);
         _hiddenEntityWireOverlayRenderer ??= new EditorHiddenEntityWireOverlayRenderer(_editorRuntime.Content);
+        _jointWireOverlayRenderer ??= new EditorJointWireOverlayRenderer(_editorRuntime.Content);
 
         var overlayPipeline = _renderView.Pipeline as OverlayViewPipeline ?? new OverlayViewPipeline();
         overlayPipeline.RenderGridAction = RenderEditorGrid2d;
@@ -3101,6 +3153,12 @@ public class WorldViewportPanel : IDisposable
         {
             var hiddenBounds = _hiddenEntityOverlayCollector.Collect(view.World);
             _hiddenEntityWireOverlayRenderer?.Draw(graphicsDevice, in frame, hiddenBounds);
+        }
+
+        if (DrawsJoints)
+        {
+            var jointLines = _jointOverlayCollector.Collect(view.World);
+            _jointWireOverlayRenderer?.Draw(graphicsDevice, in frame, jointLines);
         }
     }
 
@@ -3235,6 +3293,8 @@ public class WorldViewportPanel : IDisposable
         _particleWireOverlayRenderer = null;
         _hiddenEntityWireOverlayRenderer?.Dispose();
         _hiddenEntityWireOverlayRenderer = null;
+        _jointWireOverlayRenderer?.Dispose();
+        _jointWireOverlayRenderer = null;
         _grid = null;
         _axis = null;
 
