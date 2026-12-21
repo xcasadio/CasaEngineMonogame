@@ -338,14 +338,18 @@ Ordre d'exécution : T1.1 → T1.7. A1 est porté par T1.4 (ADR) et T1.5 (code).
   - Tests : `MaterialUvWrapTests` (21 cas : définitions, compilation, sauvegarde sans clé et aller-retour, activation pour un rectangle nul, vide ou inversé, valeurs non finies, bornes sans texture, demi-texel et axe étroit, réduction modulo la taille en double sur 10⁷ s, `ReduceScroll` avec période, décalage du jeu, égalité, zéro allocation) ; GPU : déclaration des deux constantes dans les cinq effets ; passe couleur `UnlitTexture` avec une page 4×1 (rouge, vert | bleu, bleu), rectangle sur la moitié gauche, décalage 0,3 : sans rectangle du bleu apparaît, avec rectangle bleu maximal 0 en `PointWrap`, `PointClamp`, `LinearWrap` et `LinearClamp` (21 pixels rouges et 43 verts sur 64) ; découpe de la pré-passe : 64 trous sur 64 sans rectangle, 0 avec. `UvTransformShaderCoverageTests` étendu (déclarations, nombre d'appels d'`ApplyUvWrap`, formule). Listes figées mises à jour (`MaterialDefinitionEditorRegistryTests` 18 → 20, `LitPbrSampleMaterialTests` 21 → 23, `LitPbrMaterialDefinitionTests`).
   - Validation : compilation des cinq `.fx` en `DesktopGL` et `Windows`, code 0, seuls les 6 avertissements X4000 préexistants de `LitPbr` en `Windows`. Tailles `DesktopGL` (T1.3 → T1.5) : `LitForward` 1 696 657 → 1 705 251, `LitPbr` 2 119 703 → 2 124 387, `UnlitTexture` 20 093 → 21 389, `SceneDepth` 6 737 → 7 881, `ShadowDepth` 7 701 → 8 845 ; `Windows` : 1 139 107 → 1 143 621, 1 369 603 → 1 373 501, 13 143 → 13 961, 5 191 → 6 009, 5 633 → 6 451. Builds des deux solutions : 0 erreur. Tests : 12 340 réussis sur 12 340. Non-régression contre T0.1 : les trois démos statiques identiques au pixel près ; « Fog » et « Depth warp » (animées) regardées : même image. `check-docs --strict` : 0 violation.
 
-### ⏳ T1.6 — Éditeur
+### 🧪 T1.6 — Éditeur
 
 - Objectif : saisir les propriétés `Vector2` dans l'Inspector de matériau.
 - Fichiers : `CasaEngine.Editor/Controls/MaterialAssetInspectorPanel.cs` (cas `Vector2` dans l'analyse `:764-816` ; l'affichage est à vérifier dans le même fichier), `CasaEngine.Tests/Editor/Inspector/MaterialInspectorPanelTests.cs`.
 - Étapes : ajouter le cas `Vector2` sur le modèle de `Vector3` (`:809-816`), avec annulation et héritage du parent.
 - Tests : saisie et réinitialisation de `uv_scroll_velocity`, comme les tests de `detail_tiling`.
 - Validation : build de l'éditeur, tests ; vérification à la main dans l'éditeur (sinon 🧪).
-- Commit : `feat(editor): edit vector2 material properties in the material inspector`
+- Commit : `test(editor): cover the vector2 material properties in the material inspector` (le plan prévoyait `feat(editor): …` ; aucun code de l'éditeur n'a changé, voir ci-dessous)
+- **Fait le 2026-12-21, vérification à la main non faite.**
+  - Constat, écart au plan : la saisie `Vector2` existe déjà. L'Inspector crée une propriété `Vector2` (`MaterialAssetInspectorPanel.cs:366-367`) servie par l'éditeur à deux axes `InspectorVectorEditor<Vector2>` du registre MGUI (`MGUI/MGUI.Core/UI/Inspector/InspectorEditorRegistry.cs:50`) ; la saisie texte (`TryApplyPropertyValue`) passe par `TryParseTextValue`, qui lit déjà deux composantes (`:944-951`). Le cas `Vector3` de `TryCreateAutomationValue` (`:809-816`) n'a pas d'équivalent `Vector2` parce que le repli le couvre. Aucun code de l'éditeur n'est donc modifié.
+  - Tests (`MaterialInspectorPanelTests`, 2 cas) : `uv_scroll_velocity` reçoit `InspectorVectorEditor`, sa valeur est posée, réinitialisée puis rétablie et annulée par l'historique ; `uv_wrap_rect_max` est lu depuis « 0.5, 1 » et une seule composante est refusée.
+  - Validation : builds des deux solutions, 0 erreur ; tests de la classe : 7 sur 7 ; suite complète : 12 342 sur 12 342 (deux passes précédentes ont eu des échecs d’allocation instables, différents à chaque passe, dans la physique, réussis seuls). **Reste 🧪** : la saisie n'a pas été regardée à l'écran dans l'éditeur (pas d'interface graphique pilotable dans cette session).
 
 ### ⏳ T1.7 — Démo et documentation
 
