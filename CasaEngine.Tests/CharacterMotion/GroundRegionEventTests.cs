@@ -387,7 +387,8 @@ public sealed class GroundRegionEventTests
         var allocatedWith = Measure(world, a, b, regionsOn: true);
 
         Assert.True(count > 0);
-        Assert.True(allocatedWith - allocatedWithout < 512, $"Regions: {allocatedWith} bytes, baseline {allocatedWithout}.");
+        Assert.Equal(0L, allocatedWithout);
+        Assert.Equal(0L, allocatedWith);
     }
 
     private static long Measure(World world, CharacterControllerComponent a, CharacterControllerComponent b, bool regionsOn)

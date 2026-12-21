@@ -429,7 +429,8 @@ public sealed class SegmentTriggerTests
     {
         var allocatedWithout = Measure(false);
         var allocatedWith = Measure(true);
-        Assert.True(allocatedWith - allocatedWithout < 512, $"Segments: {allocatedWith} bytes, baseline {allocatedWithout}.");
+        Assert.Equal(0L, allocatedWithout);
+        Assert.Equal(0L, allocatedWith);
     }
 
     private static long Measure(bool withSegments)

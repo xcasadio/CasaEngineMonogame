@@ -1106,9 +1106,10 @@ public class Entity : ObjectBase
     {
         RootComponent?.ClearBoundingBoxDirtyRecursive();
 
-        foreach (var component in Components)
+        // Index loop: the world calls this at every update, and a foreach over Components would box its enumerator.
+        for (var i = 0; i < _components.Count; i++)
         {
-            if (component is SceneComponent sceneComponent)
+            if (_components[i] is SceneComponent sceneComponent)
             {
                 sceneComponent.ClearBoundingBoxDirtyRecursive();
             }
