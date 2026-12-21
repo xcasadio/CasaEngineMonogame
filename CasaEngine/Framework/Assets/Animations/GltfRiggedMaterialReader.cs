@@ -3,6 +3,7 @@ using CasaEngine.Framework.Rendering.Models;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using SharpGLTF.Schema2;
+using System.Text.Json.Nodes;
 using GltfMaterial = SharpGLTF.Schema2.Material;
 using GltfModelRoot = SharpGLTF.Schema2.ModelRoot;
 
@@ -10,6 +11,8 @@ namespace CasaEngine.Framework.Assets.Animations;
 
 internal sealed class GltfRiggedMaterialReader
 {
+    private const string BlendModeKey = "blend_mode";
+
     private readonly string _modelPath;
     private readonly GraphicsDevice _device;
     private readonly RiggedModel _model;
@@ -48,6 +51,9 @@ internal sealed class GltfRiggedMaterialReader
         return true;
     }
 
+    /// <summary>True when <paramref name="source"/> was read successfully by this reader.</summary>
+    public bool IsRead(GltfMaterial source) => source != null && _materials.ContainsKey(source);
+
     public bool TryRead(GltfMaterial source, out RiggedModelMaterial material)
     {
         if (source == null)
@@ -64,6 +70,7 @@ internal sealed class GltfRiggedMaterialReader
         material = new RiggedModelMaterial
         {
             Name = source.Name ?? string.Empty,
+            SourceIndex = source.LogicalIndex,
             DoubleSided = source.DoubleSided,
         };
 
@@ -83,6 +90,13 @@ internal sealed class GltfRiggedMaterialReader
                 return false;
         }
 
+        if (!TryReadBlendMode(source, material.AlphaMode, out var blendMode))
+        {
+            return false;
+        }
+
+        material.BlendMode = blendMode;
+
         bool valid = true;
         material.AlphaCutoff = Bound(source.AlphaCutoff, 0.0f, float.MaxValue, source, "alphaCutoff", ref valid);
 
@@ -98,6 +112,7 @@ internal sealed class GltfRiggedMaterialReader
         }
 
         var metallicRoughness = source.FindChannel("MetallicRoughness");
+        material.HasMetallicRoughness = metallicRoughness != null;
         if (metallicRoughness != null)
         {
             material.MetallicFactor = Bound(metallicRoughness.Value.GetFactor("MetallicFactor"), 0.0f, 1.0f, source, "metallicFactor", ref valid);
@@ -181,6 +196,40 @@ internal sealed class GltfRiggedMaterialReader
         material.SpecularTexture = specularTexture;
         material.SpecularColorTexture = specularColorTexture;
         _materials.Add(source, material);
+        return true;
+    }
+
+    private bool TryReadBlendMode(GltfMaterial source, RiggedMaterialAlphaMode alphaMode, out RiggedMaterialBlendMode blendMode)
+    {
+        blendMode = RiggedMaterialBlendMode.Alpha;
+        if (source.Extras is not JsonObject extras || !extras.TryGetPropertyValue(BlendModeKey, out JsonNode node))
+        {
+            return true;
+        }
+
+        string value = node is JsonValue jsonValue && jsonValue.TryGetValue(out string text) ? text : null;
+        switch (value)
+        {
+            case "alpha":
+                blendMode = RiggedMaterialBlendMode.Alpha;
+                break;
+            case "additive":
+                blendMode = RiggedMaterialBlendMode.Additive;
+                break;
+            case "subtractive":
+                blendMode = RiggedMaterialBlendMode.Subtractive;
+                break;
+            default:
+                Logs.WriteError($"Rigged model '{_modelPath}', material '{Describe(source)}': extras.{BlendModeKey} '{node?.ToJsonString()}' is not \"alpha\", \"additive\" or \"subtractive\".");
+                return false;
+        }
+
+        if (alphaMode != RiggedMaterialAlphaMode.Blend)
+        {
+            Logs.WriteError($"Rigged model '{_modelPath}', material '{Describe(source)}': extras.{BlendModeKey} requires alphaMode BLEND, but the alpha mode is {alphaMode}.");
+            return false;
+        }
+
         return true;
     }
 
@@ -302,7 +351,11 @@ internal sealed class GltfRiggedMaterialReader
         bool newImage = !_images.TryGetValue(image.LogicalIndex, out var ownedImage);
         if (newImage)
         {
-            ownedImage = new RiggedMaterialImage(image.Content.Content.ToArray(), _modelPath, image.LogicalIndex);
+            string sourcePath = image.Content.SourcePath;
+            ownedImage = new RiggedMaterialImage(image.Content.Content.ToArray(), _modelPath, image.LogicalIndex)
+            {
+                SourcePath = string.IsNullOrWhiteSpace(sourcePath) ? null : sourcePath,
+            };
             _images.Add(image.LogicalIndex, ownedImage);
             _model.OwnMaterialImage(ownedImage);
         }

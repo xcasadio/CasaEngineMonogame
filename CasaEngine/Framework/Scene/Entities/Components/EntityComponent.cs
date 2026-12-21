@@ -42,7 +42,7 @@ public abstract class EntityComponent : ObjectBase
 
     /// <summary>
     /// Called by the world when this component's entity was translated by <paramref name="offset"/> as part of a group shift
-    /// (<c>World.ShiftEntities</c>, ADR-0290): every transform of the group is translated already, the component translates
+    /// (<c>World.ShiftEntities</c>, ADR-0323): every transform of the group is translated already, the component translates
     /// what it keeps in world coordinates. Not called for an entity that did not move. Does nothing by default.
     /// </summary>
     internal virtual void OnEntityShifted(Microsoft.Xna.Framework.Vector3 offset)

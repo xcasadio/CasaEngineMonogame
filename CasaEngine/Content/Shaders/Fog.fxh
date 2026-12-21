@@ -1,7 +1,7 @@
 //-----------------------------------------------------------------------------
 // Fog.fxh
 //
-// Per-pixel distance fog of the world environment (ADR-0288), shared by the effects that shade a surface.
+// Per-pixel distance fog of the world environment (ADR-0321), shared by the effects that shade a surface.
 //
 // The including effect declares these constants in its cbuffer, BEFORE including this file, and declares EyePosition:
 //   float  FogMode;                  0 = off, 1 = linear, 2 = exponential, 3 = exponential squared

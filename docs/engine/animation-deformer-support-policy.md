@@ -3,7 +3,7 @@
 > **Status:** Partial
 > **Verified against:** `c164e603`
 > **Summary:** Which deformation paths the runtime supports (bone skinning, morph targets) and the limits of morph application. Morph data import is not in the code; see the design notes.
-> **Code:** `SkinnedMeshAnimationRuntime`, `MorphVertexApplicator`, `MorphTarget`, `MorphClip`, `RiggedModel.OverrideRuntimeMorphAssets`, `SkinningModeShaderResolver`
+> **Code:** `SkinnedMeshAnimationRuntime`, `MorphVertexApplicator`, `MorphTarget`, `MorphClip`, `RiggedModel.OverrideRuntimeMorphAssets`, `SkinningModeShaderResolver`, `SkinnedMeshBounds`
 
 The import side of this policy (what the importers convert, empty-channel filtering, unsupported deformer families): [animation-deformer-support-policy-design-notes.md](animation-deformer-support-policy-design-notes.md).
 
@@ -23,7 +23,7 @@ The import side of this policy (what the importers convert, empty-channel filter
 - Runtime morph application targets the single UV set and the single vertex-colour channel of `VertexPositionTextureNormalTangentWeights`. `MorphTarget` keeps additional UV and colour channels in its data, but `MorphVertexApplicator` applies channel 0 only.
 - Morph weights follow direct clip playback and cross-fade transitions only (`UpdateMorphWeights`): with an animation graph playing, morph weights stay at their defaults; layers and IK add no morph blending.
 - Runtime morphing uses per-instance vertex buffers (`MorphRuntimeMesh.VertexBuffer`); the shared `RiggedModel` vertices are copied, not mutated.
-- Mesh bounds are not expanded from morph weights: `SkinnedMeshComponent.GetBoundingBox` builds them from the imported extents of each mesh (`mesh.Min`, `mesh.Max`) transformed by the pose.
+- Mesh bounds do not follow the current morph weights: `SkinnedMeshComponent.GetBoundingBox` widens the skinning boxes of each mesh once by the farthest reach of its morph targets, the sum of their positive, then of their negative, moves (`SkinnedMeshBounds`). A target holds absolute positions, so its move is the target position minus the vertex, as `MorphVertexApplicator` applies it. The bounds enclose any weights in [0, 1]; a larger or negative weight can leave them.
 - Morph assets are not produced by any importer in the repository: `RiggedModel.OverrideRuntimeMorphAssets` is the only entry point, and in this repository only `CasaEngine.Tests/Animation/MorphVertexApplicatorTests.cs` builds a `MorphTarget`.
 
 Decisions: see [ADR-0026](../decisions/0026-animation-deformer-support-policy-and-motion-matching-rd.md).

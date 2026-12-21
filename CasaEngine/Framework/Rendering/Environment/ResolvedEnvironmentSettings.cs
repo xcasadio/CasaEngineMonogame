@@ -87,7 +87,7 @@ public readonly struct ResolvedEnvironmentSettings
     /// <summary>Colour offset added to the display image after the tonemapping (ADR-0156). Zero (neutral) in <see cref="CreateLegacy"/>.</summary>
     public Vector3 ColorOffset { get; init; }
 
-    /// <summary>Fog mode of the view (ADR-0288). <see cref="Environment.FogMode.Off"/> in <see cref="CreateLegacy"/>.</summary>
+    /// <summary>Fog mode of the view (ADR-0321). <see cref="Environment.FogMode.Off"/> in <see cref="CreateLegacy"/>.</summary>
     public FogMode FogMode { get; init; }
 
     /// <summary>Fog colour as a display colour. Use <see cref="EffectiveFogColor"/> for the colour to blend with.</summary>
@@ -108,7 +108,7 @@ public readonly struct ResolvedEnvironmentSettings
     /// <summary>Upper bound of the fog amount, in [0, 1]. 1 (the default value of the setting) in <see cref="CreateLegacy"/>.</summary>
     public float FogMaxOpacity { get; init; }
 
-    /// <summary>The depth warp is requested for the view (ADR-0289). False in <see cref="CreateLegacy"/>.</summary>
+    /// <summary>The depth warp is requested for the view (ADR-0322). False in <see cref="CreateLegacy"/>.</summary>
     public bool DepthWarpEnabled { get; init; }
 
     /// <summary>World altitude that the depth warp leaves fixed.</summary>

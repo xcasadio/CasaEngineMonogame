@@ -5,8 +5,8 @@
 //   - Transforms vertices using WorldViewProj
 //   - Samples an BasColor texture (optional)
 //   - Multiplies by TintColor (RGBA) and Alpha
-//   - Blends toward the world fog colour (Fog.fxh, ADR-0288)
-//   - Applies the render-only depth warp to the clip position (DepthWarp.fxh, ADR-0289)
+//   - Blends toward the world fog colour (Fog.fxh, ADR-0321)
+//   - Applies the render-only depth warp to the clip position (DepthWarp.fxh, ADR-0322)
 //
 // Techniques:
 //   Unlit_Textured  — with texture sampling

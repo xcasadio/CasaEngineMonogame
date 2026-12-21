@@ -35,6 +35,9 @@ internal sealed class TimelineTrackHeaderPanel : MGStackPanel
     private readonly TimelineControl _owner;
     private readonly Dictionary<Guid, TrackRowState> _rowsByTrackId = new();
 
+    // The tracks the rows were built for, with the label and the edit state they showed: the rows are kept while they match.
+    private readonly List<(TimelineTrack Track, string Label, bool IsEditable)> _shownTracks = new();
+
     private string _text = string.Empty;
     private TrackRowState? _editingRow;
     private string _editingOriginalText = string.Empty;
@@ -57,11 +60,22 @@ internal sealed class TimelineTrackHeaderPanel : MGStackPanel
         Spacing = 0;
     }
 
+    /// <summary>
+    /// Builds a row per track of the model. When the model shows the same tracks as the rows already built (same track
+    /// objects, labels and edit state, in the same order), the rows are kept and only their selection is refreshed.
+    /// </summary>
     public void RefreshRows()
     {
+        if (ShowsSameTracks())
+        {
+            RefreshSelection();
+            return;
+        }
+
         CommitActiveEdit();
         TryRemoveAll();
         _rowsByTrackId.Clear();
+        _shownTracks.Clear();
 
         if (_owner.Model == null || _owner.Model.Tracks.Count == 0)
         {
@@ -78,12 +92,36 @@ internal sealed class TimelineTrackHeaderPanel : MGStackPanel
             TimelineTrack lane = _owner.Model.Tracks[index];
             TrackRowState rowState = CreateLaneRow(lane);
             _rowsByTrackId[lane.Id] = rowState;
+            _shownTracks.Add((lane, lane.Label, lane.IsEditable));
             TryAddChild(rowState.Border);
         }
 
         TryAddChild(CreateSpacer(TimelineControlMetrics.ViewportVerticalPadding));
 
         RefreshSelection();
+    }
+
+    private bool ShowsSameTracks()
+    {
+        var tracks = _owner.Model?.Tracks;
+        if (tracks == null || tracks.Count == 0 || tracks.Count != _shownTracks.Count)
+        {
+            return false;
+        }
+
+        for (var index = 0; index < tracks.Count; index++)
+        {
+            var shown = _shownTracks[index];
+            var track = tracks[index];
+            if (!ReferenceEquals(shown.Track, track)
+                || !string.Equals(shown.Label, track.Label, StringComparison.Ordinal)
+                || shown.IsEditable != track.IsEditable)
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     public void RefreshSelection()

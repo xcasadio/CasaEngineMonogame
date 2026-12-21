@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using CasaEngine.Framework.Scene.Entities.Components;
 using MGUI.Core.UI;
-using MGUI.Core.UI.Containers;
+using MGUI.Core.UI.Inspector;
 
 namespace CasaEngine.Editor.Controls.ComponentEditors;
 
@@ -24,60 +24,27 @@ public sealed class CameraComponentEditor : TransformComponentEditor
     {
     }
 
-    protected override void AddAdditionalSections(MGStackPanel root)
+    protected override void AddAdditionalSections(InspectorBuilder builder)
     {
-        root.TryAddChild(CreateCameraSection());
-
-        var genericSection = CreateGenericSection(CameraComponent, "Properties", CameraExcludedPropertyNames);
-        if (genericSection != null)
-        {
-            root.TryAddChild(genericSection);
-        }
+        AddCameraSection(builder);
+        AddGenericSection(builder, CameraComponent, "Properties", CameraExcludedPropertyNames);
     }
 
-    private MGExpander CreateCameraSection()
+    private void AddCameraSection(InspectorBuilder builder)
     {
-        var section = CreateSection("Camera");
-        var grid = CreatePropertyGrid();
-        int rowIndex = 0;
+        // The field of view keeps its declared range (InspectorRange); near and far planes keep the minimums of the former fields.
+        AddGenericSection(builder, CameraComponent, "Camera", includeProperty: property => property.Name == nameof(PerspectiveCameraComponent.FieldOfView));
 
-        if (CameraComponent is PerspectiveCameraComponent perspectiveCamera)
-        {
-            var fieldOfViewEditor = new NumericField(Window, step: 0.01f)
-            {
-                Value = perspectiveCamera.FieldOfView,
-            };
-            fieldOfViewEditor.ValueChanged += (_, value) => ApplyValueChange(
-                BuildComponentCommandDescription("Field Of View"),
-                () => perspectiveCamera.FieldOfView,
-                nextValue => perspectiveCamera.FieldOfView = nextValue,
-                value);
-            rowIndex = AddPropertyRow(grid, rowIndex, "Field Of View", fieldOfViewEditor);
-        }
-
-        var nearPlaneEditor = new NumericField(Window, step: 0.1f, min: 0.001f)
-        {
-            Value = CameraComponent.NearPlane,
-        };
-        nearPlaneEditor.ValueChanged += (_, value) => ApplyValueChange(
-            BuildComponentCommandDescription("Near Plane"),
-            () => CameraComponent.NearPlane,
-            nextValue => CameraComponent.NearPlane = nextValue,
-            value);
-        rowIndex = AddPropertyRow(grid, rowIndex, "Near Plane", nearPlaneEditor);
-
-        var farPlaneEditor = new NumericField(Window, step: 1f, min: 0.01f)
-        {
-            Value = CameraComponent.FarPlane,
-        };
-        farPlaneEditor.ValueChanged += (_, value) => ApplyValueChange(
-            BuildComponentCommandDescription("Far Plane"),
-            () => CameraComponent.FarPlane,
-            nextValue => CameraComponent.FarPlane = nextValue,
-            value);
-        AddPropertyRow(grid, rowIndex, "Far Plane", farPlaneEditor);
-
-        section.SetContent(grid);
-        return section;
+        var camera = builder.Category("Camera");
+        camera.Property(
+            nameof(CameraComponent.NearPlane),
+            CreateProperty("Near Plane", () => CameraComponent.NearPlane, value => CameraComponent.NearPlane = value)
+                .WithMetadata(new InspectorPropertyMetadata { Minimum = 0.001, Step = 0.1 }),
+            "Near Plane");
+        camera.Property(
+            nameof(CameraComponent.FarPlane),
+            CreateProperty("Far Plane", () => CameraComponent.FarPlane, value => CameraComponent.FarPlane = value)
+                .WithMetadata(new InspectorPropertyMetadata { Minimum = 0.01, Step = 1 }),
+            "Far Plane");
     }
 }

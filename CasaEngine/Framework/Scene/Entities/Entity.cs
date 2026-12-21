@@ -1067,7 +1067,7 @@ public class Entity : ObjectBase
 
     /// <summary>
     /// Tells every component of this entity (the list, the root component and the scene components under them, each one
-    /// once) that the entity was translated by <paramref name="offset"/> as part of a group shift (ADR-0290), after the
+    /// once) that the entity was translated by <paramref name="offset"/> as part of a group shift (ADR-0323), after the
     /// transforms of the whole group were translated. The entities under this one are not visited: the world visits each of
     /// them itself.
     /// </summary>

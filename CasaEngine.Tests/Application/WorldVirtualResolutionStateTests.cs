@@ -92,4 +92,27 @@ public class WorldVirtualResolutionStateTests
 
         Assert.Same(state.Active(ScaledProject, false), state.Active(ScaledProject, false));
     }
+
+    [Fact]
+    public void AWorldThatUsesTheWindow_HasNoResolution_EvenInAProjectWithOne()
+    {
+        var state = new WorldVirtualResolutionState();
+
+        state.UseWorld(ScaledProject, null, usesWindow: true);
+
+        Assert.True(state.UsesWindow);
+        Assert.Null(state.Active(ScaledProject, externalViewManagement: false));
+    }
+
+    [Fact]
+    public void AWorldChange_AfterAWorldThatUsedTheWindow_GivesTheProjectBack()
+    {
+        var state = new WorldVirtualResolutionState();
+        state.UseWorld(ScaledProject, null, usesWindow: true);
+
+        state.UseWorld(ScaledProject, null);
+
+        Assert.False(state.UsesWindow);
+        Assert.Same(ScaledProject, state.Active(ScaledProject, externalViewManagement: false));
+    }
 }

@@ -191,6 +191,19 @@ public sealed class UIRoot : IUIViewRuntime
     }
 
     /// <summary>
+    /// Lays out what changed since the desktop's update, just before the UI is drawn (ADR-0312). MGUI lays a window out in
+    /// <c>Desktop.Update</c>, before the screens, and draws at that layout; the screens change elements in their update, and the worlds,
+    /// updated after the views' UI, change them from the game's logic. Laying them out here, after every update of the frame, draws them at
+    /// their place on this frame, not one frame at their former place. Windows with nothing invalid are not laid out again.
+    /// Apart from <see cref="Draw"/> so that a test runs it without a graphics device.
+    /// </summary>
+    /// <param name="desktop">The view's desktop.</param>
+    internal static void LayOutBeforeDraw(MGDesktop desktop)
+    {
+        desktop.ValidateLayout();
+    }
+
+    /// <summary>
     /// Draws the UI overlay onto the current render target.
     /// Must be called while the view's render target and viewport are active,
     /// i.e., from inside <c>IViewRenderPipeline.RenderView</c> after renderer flushes.
@@ -202,6 +215,7 @@ public sealed class UIRoot : IUIViewRuntime
             return;
         }
 
+        LayOutBeforeDraw(Desktop);
         Desktop.Draw();
     }
 

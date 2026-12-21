@@ -1,7 +1,7 @@
 namespace CasaEngine.Framework.Rendering.Environment;
 
 /// <summary>
-/// How the distance between the eye and a surface becomes a fog amount (ADR-0288).
+/// How the distance between the eye and a surface becomes a fog amount (ADR-0321).
 /// </summary>
 public enum FogMode
 {

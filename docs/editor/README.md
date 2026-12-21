@@ -8,6 +8,7 @@ One line per document, grouped by theme. Each document starts with a header bloc
 
 - [editor-workspace-layouts.md](editor-workspace-layouts.md) — Implemented. The fixed MGUI editor shell (menu bar, status bar, dock host, one persisted layout per project) whose Hierarchy, Inspector and Toolbox panels change their content with the active document, and how a document opens in it.
 - [editor-history.md](editor-history.md) — Implemented. The global undo/redo system of the editor shell: one history stack per authoring context, grouping rules, dirty tracking, reversible content browser operations and how to plug a new panel in.
+- [editor-inspector.md](editor-inspector.md) — Partial. The component inspector of the entity panels and the material inspector show their properties in the MGUI inspector control: categories, search, one label column, reset, undo and saved folding; the other asset inspectors still use their own rows.
 - [editor-message-boxes.md](editor-message-boxes.md) — Implemented. Every question and message of the editor is an MGUI message box shown one at a time over the editor desktop, and every modified document asks to save before its changes are lost.
 - [editor-input-routing-architecture.md](editor-input-routing-architecture.md) — Implemented. The single input model shared by in-game views, editor viewports and MGUI: one raw snapshot per frame, routed per view by `InputRouter`, with the responsibility split between host, view manager, router, UI runtime and …
 - [editor-2d-viewport.md](editor-2d-viewport.md) — Implemented. The world viewport can switch between a 3D perspective view and an orthographic 2D view with its own camera controller, tile grid, XY-constrained gizmo and persisted view state.
@@ -28,7 +29,7 @@ One line per document, grouped by theme. Each document starts with a header bloc
 
 <!-- docs-restructure: T4.10 -->
 
-- [cutscene-editor.md](cutscene-editor.md) — Implemented. The editor for `.cutscene` assets: an action outliner, typed Inspector fields, structure editing, a timeline projection with placement in time, and a transport-driven preview in an isolated world.
+- [cutscene-editor.md](cutscene-editor.md) — Implemented. The editor for `.cutscene` assets: an action outliner, typed Inspector fields, structure editing, a timeline projection with placement in time, roles, the `Event` action and the entity gestures, and a transport-driven preview in an isolated world.
 - [cutscene-editor-design-notes.md](cutscene-editor-design-notes.md) — Design only. Planned work for the cutscene editor that the code does not contain yet; the implemented editor is described in `cutscene-editor.md`.
 - [timeline_control_architecture.md](timeline_control_architecture.md) — Partial. How `TimelineControl` is built: its sub-controls and grid layout, view state and time/screen transform, ruler ticks, item drawing, hit testing, selection, scroll and zoom; ideas not built are in the design notes.
 - [timeline_control_architecture-design-notes.md](timeline_control_architecture-design-notes.md) — Design only. Ideas for the timeline control that the code does not contain: header action buttons, per-track mute, lock and visibility, a vertical hover guide and drag guides, a `ViewChanged` event, vertical zoom, multiple …

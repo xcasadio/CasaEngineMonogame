@@ -416,7 +416,7 @@ public abstract class PhysicsBaseComponent : SceneComponent, ICollideableCompone
     }
 
     /// <summary>
-    /// A group shift (ADR-0290) moves the pose of every body by the offset and keeps its velocity (and, for a body whose
+    /// A group shift (ADR-0323) moves the pose of every body by the offset and keeps its velocity (and, for a body whose
     /// translation is locked on an axis, the position it is held at), then refreshes the broad phase bounds, whatever the
     /// mobility: a dynamic body would otherwise write its old pose back to the scene, a kinetic one is resynchronized from the
     /// scene by its next update, and a static one is never moved by anything but gameplay. Under a policy that manages the

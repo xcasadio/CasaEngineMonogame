@@ -143,6 +143,73 @@ public static class CutsceneReadOnlyDocumentBuilder
                 node.AddProperty("next_cutscene", exitOnInputAction.NextCutscene ?? string.Empty);
                 break;
 
+            case EventCutsceneActionData eventAction:
+                node.AddProperty("name", eventAction.Name ?? string.Empty);
+                node.AddProperty("payload", eventAction.Payload ?? string.Empty);
+                break;
+
+            case PlayClipCutsceneActionData playClipAction:
+                node.AddProperty("entity", playClipAction.EntityName ?? string.Empty);
+                node.AddProperty("clip", playClipAction.Clip ?? string.Empty);
+                node.AddProperty("loop", FormatBool(playClipAction.Loop));
+                node.AddProperty("wait", playClipAction.Wait == PlayClipWait.None ? "none" : "end");
+                node.AddProperty("hold", FormatBool(playClipAction.Hold));
+                node.AddProperty("speed", FormatNumber(playClipAction.Speed));
+                node.AddProperty("fade_seconds", FormatNumber(playClipAction.FadeSeconds));
+                node.AddProperty("start_seconds", FormatNumber(playClipAction.StartSeconds));
+                node.AddProperty("start_seconds_add", playClipAction.StartSecondsAddParameter ?? string.Empty);
+                break;
+
+            case FaceEntityCutsceneActionData faceEntityAction:
+                node.AddProperty("entity", faceEntityAction.EntityName ?? string.Empty);
+                node.AddProperty("toward", faceEntityAction.TowardName ?? string.Empty);
+                node.AddProperty("seconds", FormatNumber(faceEntityAction.Seconds));
+                node.AddProperty("yaw_offset_degrees", FormatNumber(faceEntityAction.YawOffsetDegrees));
+                break;
+
+            case MoveRelativeCutsceneActionData moveRelativeAction:
+                node.AddProperty("entity", moveRelativeAction.EntityName ?? string.Empty);
+                node.AddProperty("toward", moveRelativeAction.TowardName ?? string.Empty);
+                node.AddProperty("stop_distance", FormatNumber(moveRelativeAction.StopDistance));
+                node.AddProperty("stop_distance_add", moveRelativeAction.StopDistanceAddParameter ?? string.Empty);
+                node.AddProperty("seconds", FormatNumber(moveRelativeAction.Seconds));
+                node.AddProperty("keep_height", FormatBool(moveRelativeAction.KeepHeight));
+                break;
+
+            case MoveByCutsceneActionData moveByAction:
+                node.AddProperty("entity", moveByAction.EntityName ?? string.Empty);
+                node.AddProperty("offset", FormatVector3(moveByAction.Offset));
+                node.AddProperty("seconds", FormatNumber(moveByAction.Seconds));
+                break;
+
+            case RestoreTransformCutsceneActionData restoreTransformAction:
+                node.AddProperty("entity", restoreTransformAction.EntityName ?? string.Empty);
+                node.AddProperty("position", FormatBool(restoreTransformAction.Position));
+                node.AddProperty("rotation", FormatBool(restoreTransformAction.Rotation));
+                node.AddProperty("seconds", FormatNumber(restoreTransformAction.Seconds));
+                break;
+
+            case PlaySoundCutsceneActionData playSoundAction:
+                // The type name stays, as for the actions that have no case here; the entity only when the sound is played at one.
+                node.AddProperty("runtime_type", action.GetType().FullName ?? action.GetType().Name);
+                if (!string.IsNullOrEmpty(playSoundAction.EntityName))
+                {
+                    node.AddProperty("entity", playSoundAction.EntityName);
+                }
+
+                // ADR-0317: the bone and the follow, each only when given, as they are saved.
+                if (!string.IsNullOrEmpty(playSoundAction.Bone))
+                {
+                    node.AddProperty("bone", playSoundAction.Bone);
+                }
+
+                if (playSoundAction.Follow)
+                {
+                    node.AddProperty("follow", FormatBool(true));
+                }
+
+                break;
+
             case UnknownCutsceneActionData unknownAction:
                 node.AddProperty("unknown_type", unknownAction.UnknownType);
                 break;
@@ -154,6 +221,10 @@ public static class CutsceneReadOnlyDocumentBuilder
 
         return node;
     }
+
+    private static string FormatNumber(float value) => value.ToString("0.###", CultureInfo.InvariantCulture);
+
+    private static string FormatBool(bool value) => value ? "true" : "false";
 
     private static void AddFrames(CutsceneReadOnlyActionNode node, int? frames)
     {

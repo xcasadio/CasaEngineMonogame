@@ -11,7 +11,7 @@ using World = CasaEngine.Framework.Scene.World.World;
 namespace CasaEngine.Tests.Particles;
 
 /// <summary>
-/// A shift of the entity that plays an effect (ADR-0290) moves the live particles of its world-space emitters by the same
+/// A shift of the entity that plays an effect (ADR-0323) moves the live particles of its world-space emitters by the same
 /// vector, because those particles keep their absolute position. A local-space emitter follows the transform and is not
 /// touched. The particles keep their age and velocity, and the bounds of the effect follow.
 /// </summary>

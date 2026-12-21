@@ -83,12 +83,14 @@ public sealed class CutsceneTimelinePanelTests : IDisposable
     }
 
     private (ContentBrowserViewTestHarness Harness, CutsceneTimelinePanel Panel, CutsceneAssetInspectorPanel Document, CutsceneEditSession Session) OpenSample()
+        => Open(FindSampleCutscene());
+
+    private (ContentBrowserViewTestHarness Harness, CutsceneTimelinePanel Panel, CutsceneAssetInspectorPanel Document, CutsceneEditSession Session) Open(string path)
     {
         var harness = ContentBrowserViewTestHarness.Create(900, 400);
         var panel = new CutsceneTimelinePanel(harness.Window);
         harness.Window.SetContent(panel.CreateContent());
 
-        string path = FindSampleCutscene();
         Assert.True(CutsceneAssetInspectorPanel.TryLoadAsset(path, out var session));
         var document = new CutsceneAssetInspectorPanel(harness.Window);
         _panels.Add(document);
@@ -163,6 +165,59 @@ public sealed class CutsceneTimelinePanelTests : IDisposable
         Assert.Null(panel.Timeline.Adapter);
         Assert.True(panel.Timeline.VerticalScrollEnabled);
         Assert.True(panel.Timeline.PreciseHitTestEnabled);
+    }
+
+    [Fact]
+    public void AMeasureThatKeepsTheStructure_WritesOnlyTheTimes_AsARebuildWould()
+    {
+        var (harness, panel, _, session) = OpenSample();
+        Settle(harness, panel);
+        var root = session.Asset.RootAction!;
+        var timeline = panel.Timeline!;
+        var model = timeline.Model!;
+        var items = model.Items.ToArray();
+        var tracks = model.Tracks.ToArray();
+
+        // A measure: every bar of an action lasts 0.05 s less than projected, which keeps the rows and sub-rows.
+        var durations = new Dictionary<CutsceneActionData, double>(ReferenceEqualityComparer.Instance);
+        foreach (var item in CutsceneTimelineProjection.Build(root).Items)
+        {
+            if (item.Role == CutsceneTimelineItemRole.Action && item.Shape == CutsceneTimelineItemShape.Bar)
+            {
+                durations[item.Action] = item.DurationSeconds - 0.05;
+            }
+        }
+
+        var measured = CutsceneTimelineProjection.Build(root, durations);
+        Assert.True(panel.ApplyMeasuredLayout(measured));
+        Assert.Same(model, timeline.Model);
+        Assert.Equal(items, model.Items.ToArray());
+        Assert.Equal(tracks, model.Tracks.ToArray());
+
+        var times = model.Items.Select(Snapshot).ToArray();
+        float duration = model.DurationSeconds;
+
+        panel.RebuildFrom(measured);
+        Assert.NotSame(model, timeline.Model);
+        Assert.Equal(duration, timeline.Model!.DurationSeconds);
+        Assert.Equal(times, timeline.Model.Items.Select(Snapshot).ToArray());
+    }
+
+    [Fact]
+    public void AMeasureThatChangesTheStructure_RebuildsTheModel()
+    {
+        var (harness, panel, _, _) = OpenSample();
+        Settle(harness, panel);
+        var model = panel.Timeline!.Model;
+
+        Assert.False(panel.ApplyMeasuredLayout(CutsceneTimelineLayout.Empty));
+        Assert.NotSame(model, panel.Timeline.Model);
+    }
+
+    private static (float Start, float Duration, string ToolTip, double Next, float Inset, double LabelEnd, float Lowest, double SourceStart) Snapshot(TimelineItem item)
+    {
+        var info = (CutsceneTimelineItemInfo)item.Source!;
+        return (item.StartTime, item.Duration, item.ToolTipText, info.NextStartSeconds, info.LabelInset, info.LabelEndSeconds, info.LowestInstantSeconds, info.Item.StartSeconds);
     }
 
     [Fact]
@@ -350,6 +405,226 @@ public sealed class CutsceneTimelinePanelTests : IDisposable
         CutsceneMenuProbe.Trigger(CutsceneMenuProbe.Button(menu!, "Delete"));
         Assert.Equal(before - 1, CutsceneActionTree.CountActions(session.Asset.RootAction!));
         Assert.False(CutsceneActionTree.Contains(session.Asset.RootAction!, wait));
+    }
+
+    private string WriteRoleCutscene()
+    {
+        string path = Path.Combine(_projectDirectory, "roles.cutscene");
+        File.WriteAllText(path, """
+            {
+              "id": "5d0c3c8e-7e64-4e43-9a51-2a3f2f7f6b10",
+              "name": "Roles",
+              "type": "CutsceneAsset",
+              "version": 1,
+              "schema_version": 1,
+              "roles": [ "self", "target", "idle" ],
+              "root_action": {
+                "type": "Sequence",
+                "actions": [
+                  { "type": "PlayClip", "entity": "$target", "clip": "Hurt", "wait": "end" },
+                  { "type": "Event", "name": "hit" },
+                  { "type": "PlayClip", "entity": "Prop", "clip": "Spin", "wait": "end" }
+                ]
+              }
+            }
+            """);
+        return path;
+    }
+
+    [Fact]
+    public void ADeclaredRole_HasItsOwnTrack_AndAClipIsNamedByItsClip_WithTheSummaryInTheTooltip()
+    {
+        var (_, panel, _, session) = Open(WriteRoleCutscene());
+        var model = panel.Timeline!.Model!;
+        var hurt = First<PlayClipCutsceneActionData>(session);
+        var hit = First<EventCutsceneActionData>(session);
+
+        var labels = model.Tracks.Select(track => track.Label).Where(label => label.Length > 0).ToArray();
+        Assert.Equal(["Flow", "self", "target", "idle", "Prop"], labels);
+
+        var hurtItem = FindItem(panel, hurt);
+        Assert.Equal("Hurt", hurtItem.DisplayName);
+        Assert.StartsWith(CutsceneActionSummary.Describe(hurt), hurtItem.ToolTipText, StringComparison.Ordinal);
+        Assert.Equal("target", model.Tracks.Single(track => track.Id == hurtItem.TrackId).Label);
+        Assert.Equal("hit", FindItem(panel, hit).DisplayName);
+    }
+
+    private string WriteRetargetCutscene()
+    {
+        string path = Path.Combine(_projectDirectory, "retarget.cutscene");
+        File.WriteAllText(path, """
+            {
+              "id": "8f1d6f0e-0c1b-4a8e-9d55-0b5d0c6a2e31",
+              "name": "Retarget",
+              "type": "CutsceneAsset",
+              "version": 1,
+              "schema_version": 1,
+              "roles": [ "self", "target" ],
+              "root_action": {
+                "type": "Parallel",
+                "actions": [
+                  { "type": "At", "seconds": 0.5, "actions": [ { "type": "PlayClip", "entity": "$self", "clip": "Swing", "wait": "end" } ] },
+                  { "type": "Wait", "seconds": 2 }
+                ]
+              }
+            }
+            """);
+        return path;
+    }
+
+    private static TimelineTrack TrackLabelled(CutsceneTimelinePanel panel, string label)
+        => panel.Timeline!.Model!.Tracks.Single(track => track.Label == label);
+
+    [Fact]
+    public void ADropOnAnotherRoleRow_GivesTheActionThatRole_AndOneUndoGivesItBack()
+    {
+        var (_, panel, _, session) = Open(WriteRetargetCutscene());
+        var clip = First<PlayClipCutsceneActionData>(session);
+        var at = First<AtCutsceneActionData>(session);
+        var item = FindItem(panel, clip);
+        Assert.True(panel.Timeline!.TrackChangeEnabled);
+
+        panel.Timeline.CommitDraggedItem(item.Id, 1.0f, TrackLabelled(panel, "target").Id);
+
+        Assert.Null(panel.LastRetargetRefusal);
+        Assert.Equal("$target", panel.LastRetargetRequest);
+        Assert.Equal("$target", clip.EntityName);
+        Assert.Equal(1.0f, at.Seconds, 4);
+
+        Undo();
+        Assert.Equal("$self", clip.EntityName);
+        Assert.Equal(0.5f, at.Seconds, 4);
+    }
+
+    [Fact]
+    public void AddHere_OnARoleOrAnEntityRow_FillsTheEntity_AndOnARowOfAKindOrForATypeWithoutEntity_AddsAsBefore()
+    {
+        string path = Path.Combine(_projectDirectory, "addhere.cutscene");
+        File.WriteAllText(path, """
+            {
+              "id": "5b7c0d2e-4f1a-4c3b-8e6d-2a9f1b0c7d44",
+              "name": "AddHere",
+              "type": "CutsceneAsset",
+              "version": 1,
+              "schema_version": 1,
+              "roles": [ "self", "target" ],
+              "root_action": {
+                "type": "Parallel",
+                "actions": [
+                  { "type": "At", "seconds": 0.5, "actions": [ { "type": "PlayClip", "entity": "$self", "clip": "Swing", "wait": "end" } ] },
+                  { "type": "PlayClip", "entity": "Guard", "clip": "Idle" },
+                  { "type": "Wait", "seconds": 2 }
+                ]
+              }
+            }
+            """);
+        var (_, panel, document, session) = Open(path);
+        var root = (ParallelCutsceneActionData)session.Asset.RootAction!;
+
+        Assert.Equal("$target", panel.GetRowEntity(TrackLabelled(panel, "target")));
+        Assert.Equal("Guard", panel.GetRowEntity(TrackLabelled(panel, "Guard")));
+        Assert.Null(panel.GetRowEntity(TrackLabelled(panel, "Flow")));
+        Assert.Null(panel.GetRowEntity(null));
+
+        PlayClipCutsceneActionData Added() => (PlayClipCutsceneActionData)((AtCutsceneActionData)root.Actions[^1]).Actions[0];
+
+        document.SelectAction(root);
+        Assert.Null(document.AddActionAt(CutsceneActionTypes.PlayClip, 1.0, panel.GetRowEntity(TrackLabelled(panel, "target"))));
+        Assert.Equal("$target", Added().EntityName);
+
+        // One entry: one undo takes the new action out.
+        int count = root.Actions.Count;
+        Undo();
+        Assert.Equal(count - 1, root.Actions.Count);
+
+        document.SelectAction(root);
+        Assert.Null(document.AddActionAt(CutsceneActionTypes.PlayClip, 1.0, panel.GetRowEntity(TrackLabelled(panel, "Guard"))));
+        Assert.Equal("Guard", Added().EntityName);
+
+        string defaultEntity = new PlayClipCutsceneActionData().EntityName;
+        document.SelectAction(root);
+        Assert.Null(document.AddActionAt(CutsceneActionTypes.PlayClip, 1.0, panel.GetRowEntity(TrackLabelled(panel, "Flow"))));
+        Assert.Equal(defaultEntity, Added().EntityName);
+
+        document.SelectAction(root);
+        Assert.Null(document.AddActionAt(CutsceneActionTypes.Wait, 1.0, "$target"));
+        Assert.IsType<WaitCutsceneActionData>(((AtCutsceneActionData)root.Actions[^1]).Actions[0]);
+    }
+
+    [Fact]
+    public void ARowChangeAtTheSameInstant_OfAChildOfAParallel_ChangesTheEntityOnly_WithoutWrappingItInAnAt()
+    {
+        string path = Path.Combine(_projectDirectory, "samerow.cutscene");
+        File.WriteAllText(path, """
+            {
+              "id": "c3e8a1f4-6b2d-4d7e-9a10-5f2e8b3c1d77",
+              "name": "SameInstant",
+              "type": "CutsceneAsset",
+              "version": 1,
+              "schema_version": 1,
+              "roles": [ "self", "target" ],
+              "root_action": {
+                "type": "Parallel",
+                "actions": [
+                  { "type": "PlayClip", "entity": "$self", "clip": "Swing" },
+                  { "type": "Wait", "seconds": 2 }
+                ]
+              }
+            }
+            """);
+        var (_, panel, document, session) = Open(path);
+        var root = (ParallelCutsceneActionData)session.Asset.RootAction!;
+        var clip = (PlayClipCutsceneActionData)root.Actions[0];
+        var item = FindItem(panel, clip);
+
+        panel.Timeline!.CommitDraggedItem(item.Id, item.StartTime, TrackLabelled(panel, "target").Id);
+
+        Assert.Null(panel.LastRetargetRefusal);
+        Assert.Equal("$target", clip.EntityName);
+        Assert.Same(clip, root.Actions[0]);
+        Assert.Null(document.RetargetActionAt(clip, "$self", 0));
+        Assert.Same(clip, root.Actions[0]);
+        Assert.Equal("$self", clip.EntityName);
+    }
+
+    [Fact]
+    public void ADropOnARowOfAKind_IsRefused_AndChangesNothing()
+    {
+        var (_, panel, _, session) = Open(WriteRetargetCutscene());
+        var clip = First<PlayClipCutsceneActionData>(session);
+        var item = FindItem(panel, clip);
+
+        panel.Timeline!.CommitDraggedItem(item.Id, 0.5f, TrackLabelled(panel, "Flow").Id);
+
+        Assert.Equal("Only a role row or an entity row can receive an action, not 'Flow'.", panel.LastRetargetRefusal);
+        Assert.Equal("$self", clip.EntityName);
+    }
+
+    [Fact]
+    public void AClipBar_HasARightEdgeBeforeItsLengthIsKnown_AMeasureWithTheLengthWritesOnlyTheTimes_AndTheResizeWritesTheSpeed()
+    {
+        var (_, panel, document, session) = Open(WriteRetargetCutscene());
+        var clip = First<PlayClipCutsceneActionData>(session);
+        var item = FindItem(panel, clip);
+        Assert.True(item.CanResizeEnd);
+
+        // Without a length the release is refused, and nothing changes.
+        panel.Timeline!.CommitDraggedItemResize(item.Id, item.StartTime, 0.75f);
+        Assert.StartsWith("The length of the clip is not known", panel.LastResizeRefusal, StringComparison.Ordinal);
+        Assert.Equal(1f, clip.Speed);
+
+        // The clip length arrives (a world, a binding): the same rows, labels and shapes, so only the times are written.
+        document.SetTimelineClipDurationsForTests((entity, name) => entity == "$self" && name == "Swing" ? 1.5 : null);
+        var measured = CutsceneTimelineProjection.Build(session.Asset.RootAction, null, document.TimelineClipDurations, null, session.Asset.Roles);
+        Assert.True(panel.ApplyMeasuredLayout(measured));
+        item = FindItem(panel, clip);
+        Assert.True(item.CanResizeEnd);
+        Assert.Equal(1.5f, item.Duration, 3);
+
+        panel.Timeline.CommitDraggedItemResize(item.Id, item.StartTime, 0.75f);
+
+        Assert.Null(panel.LastResizeRefusal);
+        Assert.Equal(2f, clip.Speed, 4);
     }
 
     [Fact]
@@ -567,9 +842,9 @@ public sealed class CutsceneTimelinePanelTests : IDisposable
         public int Time { get; set; } = 100;
     }
 
-    private DragRig OpenDragTree(bool historyContext = true, bool focusableNeighbours = false)
+    private DragRig OpenDragTree(bool historyContext = true, bool focusableNeighbours = false, JObject? rootNode = null, string[]? roles = null)
     {
-        var root = Node("Sequence",
+        var root = rootNode ?? Node("Sequence",
             WaitNode(1),
             Node("Parallel",
                 AtNode(0.5, WaitNode(1)),
@@ -584,6 +859,11 @@ public sealed class CutsceneTimelinePanelTests : IDisposable
             ["schema_version"] = 1,
             ["root_action"] = root,
         };
+        if (roles != null)
+        {
+            document["roles"] = new JArray(roles);
+        }
+
         string path = Path.Combine(_projectDirectory, "Drag-" + Guid.NewGuid().ToString("N") + ".cutscene");
         File.WriteAllText(path, document.ToString());
         Assert.True(CutsceneAssetInspectorPanel.TryLoadAsset(path, out var session));
@@ -653,6 +933,99 @@ public sealed class CutsceneTimelinePanelTests : IDisposable
         harness.AdvanceFrame(rig.Time += 16, to, MGUI.Shared.Input.Mouse.MouseButton.Left, keys);
         harness.AdvanceFrame(rig.Time += 16, to, null, keys);
         harness.AdvanceFrame(rig.Time += 16, to);
+    }
+
+    /// <summary>Presses the item at <paramref name="grabSeconds"/>, moves down or up to the row of <paramref name="target"/> (and
+    /// 40 pixels to the right) in steps and releases there.</summary>
+    private static void DragToRow(DragRig rig, TimelineItem item, float grabSeconds, TimelineTrack target)
+    {
+        var viewport = ViewportOf(rig.Timeline);
+        Point from = ScreenPoint(rig, item, grabSeconds);
+        Rectangle row = rig.Timeline.GetTrackBounds(viewport.LayoutBounds, rig.Timeline.GetTrackIndex(target.Id));
+        Point rowCenter = viewport.ConvertCoordinateSpace(CoordinateSpace.Layout, CoordinateSpace.Screen, new Point(0, row.Center.Y));
+        var to = new Point(from.X + 40, rowCenter.Y);
+        var harness = rig.Harness;
+
+        harness.AdvanceFrame(rig.Time += 16, from, MGUI.Shared.Input.Mouse.MouseButton.Left);
+        const int steps = 8;
+        for (int step = 1; step <= steps; step++)
+        {
+            var position = new Point(from.X + ((to.X - from.X) * step / steps), from.Y + ((to.Y - from.Y) * step / steps));
+            harness.AdvanceFrame(rig.Time += 16, position, MGUI.Shared.Input.Mouse.MouseButton.Left);
+        }
+
+        harness.AdvanceFrame(rig.Time += 16, to, MGUI.Shared.Input.Mouse.MouseButton.Left);
+        harness.AdvanceFrame(rig.Time += 16, to, null);
+        harness.AdvanceFrame(rig.Time += 16, to);
+    }
+
+    // Parallel[ Sequence[ PlayClip $self Swing, second: PlayClip $self Slash ], Wait 2 ]: the second clip is not the first of its
+    // Sequence, so no drag places it in time.
+    private DragRig OpenTimeLockedClip()
+    {
+        static JObject Clip(string name) => new() { ["type"] = "PlayClip", ["entity"] = "$self", ["clip"] = name, ["wait"] = "end" };
+        var root = Node("Parallel", Node("Sequence", Clip("Swing"), Clip("Slash")), WaitNode(2));
+        return OpenDragTree(rootNode: root, roles: ["self", "target"]);
+    }
+
+    private static float GrabSecondsOf(TimelineItem item) => item.StartTime + (item.Duration / 2f);
+
+    [Fact]
+    public void AnActionThatNoDragPlacesInTime_WithAnEntity_ChangesRowByAVerticalDrag_AtItsOwnTime_AndOneUndoGivesItBack()
+    {
+        var rig = OpenTimeLockedClip();
+        var sequence = (SequenceCutsceneActionData)((ParallelCutsceneActionData)rig.Session.Asset.RootAction!).Actions[0];
+        var second = (PlayClipCutsceneActionData)sequence.Actions[1];
+        var item = FindItem(rig.Panel, second);
+        Assert.False(item.CanMove);
+        Assert.True(item.CanChangeTrack);
+        Assert.Contains("Drag to another row: changes its entity, keeps its time.", item.ToolTipText, StringComparison.Ordinal);
+        float start = item.StartTime;
+
+        DragToRow(rig, item, GrabSecondsOf(item), TrackLabelled(rig.Panel, "target"));
+
+        Assert.Null(rig.Panel.LastRetargetRefusal);
+        Assert.Equal("$target", second.EntityName);
+        Assert.Same(second, sequence.Actions[1]);
+        Assert.Equal(2, sequence.Actions.Count);
+        var moved = FindItem(rig.Panel, second);
+        Assert.Equal(start, moved.StartTime, 4);
+        Assert.Equal(TrackLabelled(rig.Panel, "target").Id, moved.TrackId);
+
+        Undo();
+        Assert.Equal("$self", second.EntityName);
+        Assert.False(EditorHistoryService.Current.CanUndo);
+    }
+
+    [Fact]
+    public void ATimeLockedAction_DroppedOnARowOfAKind_IsRefused_AndAnotherTimeIsNeverWritten()
+    {
+        var rig = OpenTimeLockedClip();
+        var sequence = (SequenceCutsceneActionData)((ParallelCutsceneActionData)rig.Session.Asset.RootAction!).Actions[0];
+        var second = (PlayClipCutsceneActionData)sequence.Actions[1];
+        var item = FindItem(rig.Panel, second);
+
+        DragToRow(rig, item, GrabSecondsOf(item), TrackLabelled(rig.Panel, "Flow"));
+        Assert.Equal("Only a role row or an entity row can receive an action, not 'Flow'.", rig.Panel.LastRetargetRefusal);
+        Assert.Equal("$self", second.EntityName);
+
+        // A release at another time than its own is refused by the policy: nothing reaches the document.
+        item = FindItem(rig.Panel, second);
+        rig.Timeline.CommitDraggedItem(item.Id, item.StartTime + 0.5f, TrackLabelled(rig.Panel, "target").Id);
+        Assert.Equal("$self", second.EntityName);
+        Assert.Same(second, sequence.Actions[1]);
+        Assert.False(EditorHistoryService.Current.CanUndo);
+    }
+
+    [Fact]
+    public void OnlyATimeLockedActionWithAnEntity_ChangesTrackWithItsTimeLocked()
+    {
+        var rig = OpenDragTree();
+
+        // c2 has no entity; a has a drag in time, which already changes row.
+        Assert.False(FindItem(rig.Panel, rig.C2).CanChangeTrack);
+        Assert.False(FindItem(rig.Panel, rig.A).CanChangeTrack);
+        Assert.DoesNotContain("Drag to another row", FindItem(rig.Panel, rig.C2).ToolTipText, StringComparison.Ordinal);
     }
 
     private static CutsceneTimelineItemInfo InfoOf(TimelineItem item) => (CutsceneTimelineItemInfo)item.Source!;
@@ -1601,6 +1974,153 @@ public sealed class CutsceneTimelinePanelTests : IDisposable
     }
 
     private static MGElement? FocusedElement(DragRig rig) => rig.Harness.Desktop.FocusedKeyboardHandler;
+
+    // ---- Several selected actions (ADR-0314, P8). ----
+
+    /// <summary>A click with Ctrl held from the frame before the press to the frame after the release.</summary>
+    private static void CtrlClick(DragRig rig, CutsceneActionData action, float timeSeconds)
+    {
+        Point point = ScreenPoint(rig, FindItem(rig.Panel, action), timeSeconds);
+        Keys[] ctrl = [Keys.LeftControl];
+        var harness = rig.Harness;
+        harness.AdvanceFrame(rig.Time += 16, point, null, ctrl);
+        harness.AdvanceFrame(rig.Time += 16, point, MGUI.Shared.Input.Mouse.MouseButton.Left, ctrl);
+        harness.AdvanceFrame(rig.Time += 16, point, null, ctrl);
+        harness.AdvanceFrame(rig.Time += 16, point);
+    }
+
+    private static void SelectAAndB(DragRig rig)
+    {
+        ClickAt(rig, FindItem(rig.Panel, rig.A), 1.6f);
+        CtrlClick(rig, rig.B, 1.2f);
+        Assert.Same(rig.B, rig.Document.SelectedAction);
+        Assert.Equal([rig.A], rig.Panel.ExtraSelectedActions);
+    }
+
+    [Fact]
+    public void CtrlClick_AddsAnActionAndTakesItOut_AndAClickWithoutCtrl_LeavesOneAction()
+    {
+        var rig = OpenDragTree();
+        SelectAAndB(rig);
+        Assert.True(rig.Timeline.IsItemSelected(FindItem(rig.Panel, rig.A).Id));
+        Assert.True(rig.Timeline.IsItemSelected(FindItem(rig.Panel, rig.B).Id));
+
+        // The last clicked leaves: the one added before it becomes the action of the document.
+        CtrlClick(rig, rig.B, 1.2f);
+        Assert.Same(rig.A, rig.Document.SelectedAction);
+        Assert.Empty(rig.Panel.ExtraSelectedActions);
+        Assert.False(rig.Timeline.IsItemSelected(FindItem(rig.Panel, rig.B).Id));
+
+        CtrlClick(rig, rig.B, 1.2f);
+        Assert.Equal([rig.A], rig.Panel.ExtraSelectedActions);
+        ClickAt(rig, FindItem(rig.Panel, rig.B), 1.2f);
+        Assert.Same(rig.B, rig.Document.SelectedAction);
+        Assert.Empty(rig.Panel.ExtraSelectedActions);
+        Assert.False(rig.Timeline.IsItemSelected(FindItem(rig.Panel, rig.A).Id));
+    }
+
+    [Fact]
+    public void DraggingOneOfTwoSelectedActions_MovesBothByTheSameOffset_InOneEntry_AndTheSelectionSurvivesTheRebuild()
+    {
+        var rig = OpenDragTree();
+        SelectAAndB(rig);
+        var at = rig.At;
+        var b = rig.B;
+        Assert.Equal(1.5f, FindItem(rig.Panel, rig.A).StartTime, 3);
+        Assert.Equal(1.0f, FindItem(rig.Panel, b).StartTime, 3);
+
+        Drag(rig, FindItem(rig.Panel, rig.A), 1.6f, 2.1f);
+        rig.Panel.Update();
+
+        Assert.Null(rig.Panel.LastGroupMoveRefusal);
+        float offset = FindItem(rig.Panel, at.Actions[0]).StartTime - 1.5f;
+        Assert.InRange(offset, 0.4f, 0.6f);
+        Assert.Equal(1.0f + offset, FindItem(rig.Panel, b).StartTime, 3);
+        Assert.Same(b, rig.Document.SelectedAction);
+        Assert.Equal([at.Actions[0]], rig.Panel.ExtraSelectedActions);
+        Assert.True(rig.Timeline.IsItemSelected(FindItem(rig.Panel, at.Actions[0]).Id));
+
+        Undo();
+        rig.Panel.Update();
+        Assert.Equal(0.5f, at.Seconds);
+        Assert.Same(b, rig.Parallel.Actions[1]);
+        Assert.False(EditorHistoryService.Current.CanUndo);
+    }
+
+    private static float RenderedTimeOf(DragRig rig, TimelineItem item)
+    {
+        var method = ViewportOf(rig.Timeline).GetType().GetMethod("GetRenderedItemTime", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+        return (float)method!.Invoke(ViewportOf(rig.Timeline), [item])!;
+    }
+
+    [Fact]
+    public void WhileTwoSelectedActionsAreDragged_BothAreDrawnMovedByTheSameOffset_AndAnUnselectedOneStays()
+    {
+        var rig = OpenDragTree();
+        SelectAAndB(rig);
+        var a = FindItem(rig.Panel, rig.A);
+        var bAction = rig.B;
+        var b = FindItem(rig.Panel, rig.B);
+        var c1 = FindItem(rig.Panel, rig.C1);
+
+        // Press on a and move half a second to the right, without releasing.
+        Point from = ScreenPoint(rig, a, 1.6f);
+        Point to = ScreenPoint(rig, a, 2.1f);
+        rig.Harness.AdvanceFrame(rig.Time += 16, from, MGUI.Shared.Input.Mouse.MouseButton.Left);
+        for (int step = 1; step <= 8; step++)
+        {
+            rig.Harness.AdvanceFrame(rig.Time += 16, new Point(from.X + ((to.X - from.X) * step / 8), from.Y), MGUI.Shared.Input.Mouse.MouseButton.Left);
+        }
+
+        float offset = RenderedTimeOf(rig, a) - a.StartTime;
+        Assert.InRange(offset, 0.4f, 0.6f);
+        Assert.Equal(b.StartTime + offset, RenderedTimeOf(rig, b), 4);
+        Assert.Equal(c1.StartTime, RenderedTimeOf(rig, c1));
+
+        // The release moves both, as drawn.
+        rig.Harness.AdvanceFrame(rig.Time += 16, to, null);
+        rig.Harness.AdvanceFrame(rig.Time += 16, to);
+        rig.Panel.Update();
+        Assert.Null(rig.Panel.LastGroupMoveRefusal);
+        Assert.Equal(1.0f + offset, FindItem(rig.Panel, bAction).StartTime, 3);
+        Assert.Equal(FindItem(rig.Panel, bAction).StartTime, RenderedTimeOf(rig, FindItem(rig.Panel, bAction)));
+    }
+
+    [Fact]
+    public void AGroupMoveWithAnActionThatCannotMove_IsRefusedByName_AndTheTreeAndTheHistoryAreUnchanged()
+    {
+        var rig = OpenDragTree();
+        ClickAt(rig, FindItem(rig.Panel, rig.A), 1.6f);
+        var c2 = rig.C2;
+        CtrlClick(rig, c2, 2.5f);
+        Assert.Equal([rig.A], rig.Panel.ExtraSelectedActions);
+
+        Drag(rig, FindItem(rig.Panel, rig.A), 1.6f, 2.1f);
+
+        Assert.StartsWith($"'{CutsceneActionSummary.Describe(c2)}' cannot be placed in time", rig.Panel.LastGroupMoveRefusal, StringComparison.Ordinal);
+        Assert.Equal(0.5f, rig.At.Seconds);
+        Assert.False(EditorHistoryService.Current.CanUndo);
+    }
+
+    [Fact]
+    public void Delete_RemovesEverySelectedAction_InOneEntry()
+    {
+        var rig = OpenDragTree();
+        SelectAAndB(rig);
+        var a = rig.A;
+        var b = rig.B;
+        Point mouse = ScreenPoint(rig, FindItem(rig.Panel, b), 1.2f);
+
+        PressKey(rig, mouse, Keys.Delete);
+
+        Assert.Null(rig.Panel.LastDeleteRefusal);
+        Assert.False(CutsceneActionTree.Contains(rig.Root, a));
+        Assert.False(CutsceneActionTree.Contains(rig.Root, b));
+        Undo();
+        Assert.True(CutsceneActionTree.Contains(rig.Root, a));
+        Assert.True(CutsceneActionTree.Contains(rig.Root, b));
+        Assert.False(EditorHistoryService.Current.CanUndo);
+    }
 
     [Fact]
     public void APressInTheTrackArea_GivesTheKeyboardFocusToTheTimeline()

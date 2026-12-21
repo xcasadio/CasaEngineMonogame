@@ -2,10 +2,12 @@ using System.Reflection;
 using System.Runtime.CompilerServices;
 using CasaEngine.Editor.Controls;
 using CasaEngine.Editor.History;
+using CasaEngine.Editor.Inspector;
 using CasaEngine.Framework.Application;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Gameplay;
 using CasaEngine.Framework.Scene.Entities;
+using CasaEngine.Tests.Editor.Inspector;
 using CasaEngine.Tests.UI;
 using MGUI.Core.UI;
 using MGUI.Core.UI.Containers;
@@ -123,6 +125,13 @@ public sealed class EntityDetailsGameModeRowsTests : IDisposable
         return panel;
     }
 
+    // The pickers a row of the inspector would hold, bound to the properties as they are now; ask again after a change or an undo.
+    private static AssetSelector GameMode(EntityDetailsPanel panel)
+        => InspectorAdoptionAssert.BindEditor<EditorAssetValueEditor>(panel.ComponentInspector, "modes/gameMode").Selector;
+
+    private static AssetSelector GameplayMode(EntityDetailsPanel panel)
+        => InspectorAdoptionAssert.BindEditor<EditorAssetValueEditor>(panel.ComponentInspector, "modes/gameplayMode").Selector;
+
     // The name block comes before the Browse button in the selector's tree.
     private static string DisplayedName(AssetSelector selector)
         => selector.TraverseVisualTree().OfType<MGTextBlock>().First().Text;
@@ -145,12 +154,12 @@ public sealed class EntityDetailsGameModeRowsTests : IDisposable
 
         panel.SetSelectedWorld(world);
 
-        Assert.NotNull(panel.GameModeSelector);
-        Assert.NotNull(panel.GameplayModeSelector);
-        Assert.Equal(ModeA, panel.GameModeSelector.AssetId);
-        Assert.Equal("mode_a", DisplayedName(panel.GameModeSelector));
-        Assert.Equal(GameplayA, panel.GameplayModeSelector.AssetId);
-        Assert.Equal("gameplay_a", DisplayedName(panel.GameplayModeSelector));
+        Assert.True(InspectorAdoptionAssert.HasNode(panel.ComponentInspector, "modes/gameMode"));
+        Assert.True(InspectorAdoptionAssert.HasNode(panel.ComponentInspector, "modes/gameplayMode"));
+        Assert.Equal(ModeA, GameMode(panel).AssetId);
+        Assert.Equal("mode_a", DisplayedName(GameMode(panel)));
+        Assert.Equal(GameplayA, GameplayMode(panel).AssetId);
+        Assert.Equal("gameplay_a", DisplayedName(GameplayMode(panel)));
     }
 
     [Fact]
@@ -160,10 +169,10 @@ public sealed class EntityDetailsGameModeRowsTests : IDisposable
 
         panel.SetSelectedWorld(new World());
 
-        Assert.Equal(Guid.Empty, panel.GameModeSelector.AssetId);
-        Assert.Equal("[i]None[/i]", DisplayedName(panel.GameModeSelector));
-        Assert.Equal(Guid.Empty, panel.GameplayModeSelector.AssetId);
-        Assert.Equal("[i]None[/i]", DisplayedName(panel.GameplayModeSelector));
+        Assert.Equal(Guid.Empty, GameMode(panel).AssetId);
+        Assert.Equal("[i]None[/i]", DisplayedName(GameMode(panel)));
+        Assert.Equal(Guid.Empty, GameplayMode(panel).AssetId);
+        Assert.Equal("[i]None[/i]", DisplayedName(GameplayMode(panel)));
     }
 
     // ---- (ii) the filters ----
@@ -174,8 +183,8 @@ public sealed class EntityDetailsGameModeRowsTests : IDisposable
         var panel = OpenPanel();
         panel.SetSelectedWorld(NewWorldWithGame());
 
-        Assert.Equal(new[] { ModeA, ModeB }, panel.GameModeSelector.GetPickableAssets().Select(a => a.Id));
-        Assert.Equal(new[] { GameplayA, GameplayB }, panel.GameplayModeSelector.GetPickableAssets().Select(a => a.Id));
+        Assert.Equal(new[] { ModeA, ModeB }, GameMode(panel).GetPickableAssets().Select(a => a.Id));
+        Assert.Equal(new[] { GameplayA, GameplayB }, GameplayMode(panel).GetPickableAssets().Select(a => a.Id));
     }
 
     // ---- (iii) the game mode ----
@@ -188,18 +197,18 @@ public sealed class EntityDetailsGameModeRowsTests : IDisposable
         panel.SetSelectedWorld(world);
         Assert.Same(_settingsA, world.PlayerStartupSettings);
 
-        panel.GameModeSelector.SelectAsset(AssetCatalog.Get(ModeB)!);
+        GameMode(panel).SelectAsset(AssetCatalog.Get(ModeB)!);
 
         Assert.Equal(ModeB, world.PlayerStartupSettingsAssetId);
         Assert.Same(_settingsB, world.PlayerStartupSettings);
-        Assert.Equal(ModeB, panel.GameModeSelector.AssetId);
-        Assert.Equal("mode_b", DisplayedName(panel.GameModeSelector));
+        Assert.Equal(ModeB, GameMode(panel).AssetId);
+        Assert.Equal("mode_b", DisplayedName(GameMode(panel)));
 
         Undo();
 
         Assert.Equal(ModeA, world.PlayerStartupSettingsAssetId);
         Assert.Same(_settingsA, world.PlayerStartupSettings);
-        Assert.Equal(ModeA, panel.GameModeSelector.AssetId);
+        Assert.Equal(ModeA, GameMode(panel).AssetId);
     }
 
     [Fact]
@@ -209,8 +218,8 @@ public sealed class EntityDetailsGameModeRowsTests : IDisposable
         var panel = OpenPanel();
         panel.SetSelectedWorld(world);
 
-        panel.GameModeSelector.SelectAsset(AssetCatalog.Get(ModeA)!);
-        panel.GameplayModeSelector.SelectAsset(AssetCatalog.Get(GameplayA)!);
+        GameMode(panel).SelectAsset(AssetCatalog.Get(ModeA)!);
+        GameplayMode(panel).SelectAsset(AssetCatalog.Get(GameplayA)!);
 
         Assert.False(CanUndo());
     }
@@ -224,10 +233,10 @@ public sealed class EntityDetailsGameModeRowsTests : IDisposable
         var panel = OpenPanel();
         panel.SetSelectedWorld(world);
 
-        panel.GameplayModeSelector.SelectAsset(AssetCatalog.Get(GameplayB)!);
+        GameplayMode(panel).SelectAsset(AssetCatalog.Get(GameplayB)!);
 
         Assert.Equal(GameplayB, world.GameplayModeAssetId);
-        Assert.Equal(GameplayB, panel.GameplayModeSelector.AssetId);
+        Assert.Equal(GameplayB, GameplayMode(panel).AssetId);
         // Only read at play start: the loaded game mode is left alone.
         Assert.Same(_settingsA, world.PlayerStartupSettings);
         Assert.True(EditorHistoryService.Current.TryGet(Context, out var stack));
@@ -236,7 +245,7 @@ public sealed class EntityDetailsGameModeRowsTests : IDisposable
         Undo();
 
         Assert.Equal(GameplayA, world.GameplayModeAssetId);
-        Assert.Equal(GameplayA, panel.GameplayModeSelector.AssetId);
+        Assert.Equal(GameplayA, GameplayMode(panel).AssetId);
     }
 
     [Fact]
@@ -246,7 +255,7 @@ public sealed class EntityDetailsGameModeRowsTests : IDisposable
         var panel = OpenPanel();
         panel.SetSelectedWorld(world);
 
-        panel.GameModeSelector.SelectAsset(AssetCatalog.Get(ModeB)!);
+        GameMode(panel).SelectAsset(AssetCatalog.Get(ModeB)!);
 
         Assert.True(EditorHistoryService.Current.TryGet(Context, out var stack));
         Assert.Equal("Change World Game Mode", stack.UndoDescription);
@@ -260,7 +269,7 @@ public sealed class EntityDetailsGameModeRowsTests : IDisposable
         var settingsBefore = world.PlayerStartupSettings;
         panel.SetSelectedWorld(world);
 
-        panel.GameModeSelector.SelectAsset(AssetCatalog.Get(ModeB)!);
+        GameMode(panel).SelectAsset(AssetCatalog.Get(ModeB)!);
 
         Assert.Equal(ModeB, world.PlayerStartupSettingsAssetId);
         Assert.Same(settingsBefore, world.PlayerStartupSettings);
@@ -274,11 +283,11 @@ public sealed class EntityDetailsGameModeRowsTests : IDisposable
         var world = NewWorldWithGame();
         var panel = OpenPanel();
         panel.SetSelectedWorld(world);
-        Assert.NotNull(panel.GameModeSelector);
+        Assert.True(InspectorAdoptionAssert.HasNode(panel.ComponentInspector, "modes/gameMode"));
 
         panel.SetSelectedEntity(new Entity { Name = "e" });
 
-        Assert.Null(panel.GameModeSelector);
-        Assert.Null(panel.GameplayModeSelector);
+        Assert.False(InspectorAdoptionAssert.HasNode(panel.ComponentInspector, "modes/gameMode"));
+        Assert.False(InspectorAdoptionAssert.HasNode(panel.ComponentInspector, "modes/gameplayMode"));
     }
 }

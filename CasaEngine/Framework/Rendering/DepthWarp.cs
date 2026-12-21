@@ -4,7 +4,7 @@ using Microsoft.Xna.Framework;
 namespace CasaEngine.Framework.Rendering;
 
 /// <summary>
-/// The camera and the warp constants of one view, as the shaders receive them (ADR-0289). <see cref="Strength"/> is 0 when
+/// The camera and the warp constants of one view, as the shaders receive them (ADR-0322). <see cref="Strength"/> is 0 when
 /// the warp is disabled, which makes <see cref="DepthWarp.Apply"/> the identity.
 /// </summary>
 public readonly record struct DepthWarpView(Vector3 Eye, Vector3 Forward, float PivotHeight, float Strength)
@@ -38,7 +38,7 @@ public readonly record struct DepthWarpView(Vector3 Eye, Vector3 Forward, float 
 
 /// <summary>
 /// Render-only depth-based height warp: <c>y' = y0 + (y - y0) * clamp(1 - k * d, 0, 1)</c>, where <c>d</c> is the view depth
-/// of the position before the warp, measured from the eye along the camera forward axis (ADR-0289). The shaders apply the
+/// of the position before the warp, measured from the eye along the camera forward axis (ADR-0322). The shaders apply the
 /// same formula; this helper is the C# reference for the code that has to place something at the warped position (a lens
 /// flare source, the culling volume) and for the tests.
 /// </summary>

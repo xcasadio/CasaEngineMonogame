@@ -68,8 +68,19 @@ internal static class EditorEntityJsonSerializer
             node.Add("startup_cutscene_asset_id", world.StartupCutsceneAssetId);
         }
 
-        // ADR-0087: written only when the world declares it, so a world without it keeps its file unchanged.
-        if (world.VirtualResolution is { } virtualResolution)
+        // ADR-0313: written only for a demo world, so a normal world keeps its file unchanged.
+        if (world.IsDemoWorld)
+        {
+            node.Add(CasaEngine.Framework.Scene.World.DemoWorldFlag.Key, true);
+        }
+
+        // ADR-0087: written only when the world declares it, so a world without it keeps its file unchanged. A world that
+        // uses the whole window (ADR-0300) writes the mode alone.
+        if (world.UsesWindowResolution)
+        {
+            node.Add("virtual_resolution", new JObject { ["mode"] = "Window" });
+        }
+        else if (world.VirtualResolution is { } virtualResolution)
         {
             node.Add("virtual_resolution", new JObject
             {
@@ -318,6 +329,10 @@ internal static class EditorEntityJsonSerializer
                 SaveLensFlareComponent(lensFlareComponent, node);
                 return;
 
+            case CutsceneBindingComponent cutsceneBindingComponent:
+                SaveCutsceneBindingComponent(cutsceneBindingComponent, node);
+                return;
+
             case SceneComponent sceneComponent:
                 SaveSceneComponent(sceneComponent, node);
                 return;
@@ -481,6 +496,11 @@ internal static class EditorEntityJsonSerializer
         {
             node.Add("color_scale", component.ColorScale);
         }
+
+        if (component.ScreenTexelSnap)
+        {
+            node.Add("screen_texel_snap", true);
+        }
     }
 
     private static void SaveVideoSpriteComponent(VideoSpriteComponent component, JObject node)
@@ -536,6 +556,30 @@ internal static class EditorEntityJsonSerializer
     /// elements, always written; the four keys that place and paint an element are always written, its intensity and its
     /// fade only when they differ from their default. <see cref="LensFlareComponent.Load"/> reads them back.
     /// </summary>
+    /// <summary>ADR-0313: the bound cutscene, its roles and its parameters, read back by CutsceneBindingComponent.Load. The
+    /// maps are written in ordinal order of their names, so a save gives the same file.</summary>
+    private static void SaveCutsceneBindingComponent(CutsceneBindingComponent component, JObject node)
+    {
+        SaveEntityComponent(component, node);
+        node.Add(CutsceneBindingComponent.CutsceneAssetIdKey, component.CutsceneAssetId);
+
+        var roles = new JObject();
+        foreach (var pair in component.Roles)
+        {
+            roles.Add(pair.Key, pair.Value);
+        }
+
+        node.Add(CutsceneBindingComponent.RolesKey, roles);
+
+        var parameters = new JObject();
+        foreach (var pair in component.Parameters)
+        {
+            parameters.Add(pair.Key, pair.Value);
+        }
+
+        node.Add(CutsceneBindingComponent.ParametersKey, parameters);
+    }
+
     private static void SaveLensFlareComponent(LensFlareComponent component, JObject node)
     {
         SaveSceneComponent(component, node);
@@ -842,7 +886,8 @@ internal static class EditorEntityJsonSerializer
     {
         SaveSceneComponent(component, node);
         SavePrimitiveComponentFlags(component, node);
-        node.Add("skinned_mesh_id", component.SkinnedMesh?.RiggedModelAssetId ?? Guid.Empty);
+        // The id of the SkinnedMesh asset (.model), read back by SkinnedMeshComponent.Load; not the id of its rigged model.
+        node.Add("skinned_mesh_id", component.SkinnedMeshAssetId);
     }
 
     internal static void SavePhysicsDefinition(PhysicsDefinition definition, JObject node)

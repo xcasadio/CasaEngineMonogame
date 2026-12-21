@@ -44,7 +44,7 @@ public abstract class CharacterExternalMove
     internal abstract void Step(CharacterControllerComponent controller, TriangleMeshCollisionField walkMesh, float elapsedTime);
 
     /// <summary>
-    /// The group of the character was translated by <paramref name="offset"/> (<c>World.ShiftEntities</c>, ADR-0290): translates
+    /// The group of the character was translated by <paramref name="offset"/> (<c>World.ShiftEntities</c>, ADR-0323): translates
     /// the positions of the move and looks the triangles it names up again at the translated positions, with the query the
     /// controller uses (<see cref="CharacterControllerComponent.TryFindWalkMeshTriangle"/>). The progress of the move is kept.
     /// Returns false, the move left as it was, when a triangle is not found: the controller then cancels the move.

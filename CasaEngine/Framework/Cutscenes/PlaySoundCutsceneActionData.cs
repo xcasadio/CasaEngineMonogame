@@ -20,6 +20,27 @@ public sealed class PlaySoundCutsceneActionData : CutsceneActionData
     /// <summary>Whether the voice stops with the current world (default) or survives it.</summary>
     public CutsceneAudioLifetime Lifetime { get; set; } = CutsceneAudioLifetime.World;
 
+    /// <summary>
+    /// The entity the sound is played at (ADR-0303): its name, or <c>$role</c> (ADR-0302). Optional: null or empty plays the sound
+    /// without a position, as before. The entity is resolved when the action starts, and the sound is played at the world position
+    /// of its root component at that moment, or of <see cref="Bone"/>; it follows them afterwards only with <see cref="Follow"/> (ADR-0317).
+    /// </summary>
+    public string EntityName { get; set; }
+
+    /// <summary>
+    /// A joint of the entity's skeleton the sound starts at (ADR-0317): its name in the skeleton of the mesh <c>PlayClip</c> would use (the
+    /// root <see cref="CasaEngine.Framework.Scene.Entities.Components.SkinnedMeshComponent"/>, or else the first one). Optional, needs
+    /// <see cref="EntityName"/>: null or empty starts the sound at the root. A missing mesh, pose or joint fails the play.
+    /// </summary>
+    public string Bone { get; set; }
+
+    /// <summary>
+    /// Whether the voice follows its source while it plays (ADR-0317): the joint's origin with <see cref="Bone"/>, else the entity's root.
+    /// The following stops when the voice ends, when the entity leaves the world, or when the play is aborted or replaced; the voice then
+    /// keeps its last position. Needs <see cref="EntityName"/>. False plays at the position of the start only.
+    /// </summary>
+    public bool Follow { get; set; }
+
     /// <summary>What the loader found malformed, by JSON key. The validator reports these.</summary>
     public Dictionary<string, string> FormatErrors { get; } = new();
 }

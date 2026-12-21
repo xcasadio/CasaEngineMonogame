@@ -367,7 +367,7 @@ public sealed class ParticleEmitterRuntime
 
     /// <summary>
     /// Moves the live particles and the bounds of a world-space emitter by <paramref name="offset"/>, as part of an origin
-    /// change (ADR-0290): velocities, ages and every other state are kept. A local-space emitter is left alone, because its
+    /// change (ADR-0323): velocities, ages and every other state are kept. A local-space emitter is left alone, because its
     /// particles follow <see cref="WorldMatrix"/>.
     /// </summary>
     internal void TranslateWorldSpaceParticles(Vector3 offset)

@@ -239,7 +239,7 @@ BEGIN_CONSTANTS
     float3 FogColor;
     float4 FogDistanceParameters;
     float4 FogHeightParameters;
-    // Depth warp (ADR-0289), written by DepthWarpShaderBinder at every draw: see DepthWarp.fxh.
+    // Depth warp (ADR-0322), written by DepthWarpShaderBinder at every draw: see DepthWarp.fxh.
     float4 WarpEyeStrength;
     float4 WarpForwardPivot;
     float4 WarpViewProjRowY;
@@ -619,7 +619,7 @@ float4 ShadePbr(float2 texCoord, float3 positionWS, float3 worldNormal, float3 g
         color += materialAmbient;
     }
 
-    // The fog (ADR-0288), last: the colour is premultiplied by diffuseOpacity on its diffuse terms, so the fog colour is too. With
+    // The fog (ADR-0321), last: the colour is premultiplied by diffuseOpacity on its diffuse terms, so the fog colour is too. With
     // FogMode = 0 the colour is returned untouched.
     color = ApplyFog(color, positionWS, diffuseOpacity);
 
@@ -636,6 +636,23 @@ VSOutputPixelLightingTx VSLitPbr(VSInputNmTx vin)
     SetCommonVSOutputParamsPixelLighting;
 
     vout.Diffuse = float4(1, 1, 1, 1);
+    vout.TexCoord = vin.TexCoord;
+
+    return vout;
+}
+
+
+// Vertex shader: position, normal, texture coordinate, vertex colour (ADR-0299). The vertex colour is a display colour and
+// multiplies the base colour, alpha included, as COLOR_0 multiplies the base colour in glTF 2.0; the pixel shaders multiply by
+// Diffuse, which the vertex shaders without a vertex colour leave at 1 (an exact product).
+VSOutputPixelLightingTx VSLitPbrVc(VSInputNmTxVc vin)
+{
+    VSOutputPixelLightingTx vout;
+
+    CommonVSOutputPixelLighting cout = ComputeCommonVSOutputPixelLighting(vin.Position, vin.Normal);
+    SetCommonVSOutputParamsPixelLighting;
+
+    vout.Diffuse = vin.Color;
     vout.TexCoord = vin.TexCoord;
 
     return vout;
@@ -661,16 +678,35 @@ VSOutputPixelLightingTxTan VSLitPbrTangent(VSInputNmTxTan vin)
 }
 
 
+// Vertex shader: position, normal, texture coordinate, tangent, vertex colour (ADR-0299).
+VSOutputPixelLightingTxTan VSLitPbrTangentVc(VSInputNmTxTanVc vin)
+{
+    VSOutputPixelLightingTxTan vout;
+
+    CommonVSOutputPixelLighting cout = ComputeCommonVSOutputPixelLighting(vin.Position, vin.Normal);
+
+    vout.PositionPS = cout.Pos_ps;
+    vout.PositionWS = float4(cout.Pos_ws, 1);
+    vout.NormalWS = cout.Normal_ws;
+    vout.Diffuse = vin.Color;
+    vout.TexCoord = vin.TexCoord;
+    vout.TangentWS = normalize(mul(vin.Tangent.xyz, (float3x3)World));
+    vout.BitangentWS = cross(vout.NormalWS, vout.TangentWS) * vin.Tangent.w;
+
+    return vout;
+}
+
+
 float4 PSLitPbr(VSOutputPixelLightingTx pin) : SV_Target0
 {
-    float4 baseColor = SamplePbrBaseColor(pin.TexCoord);
+    float4 baseColor = SamplePbrBaseColor(pin.TexCoord) * pin.Diffuse;
     return ShadePbr(pin.TexCoord, pin.PositionWS.xyz, normalize(pin.NormalWS), normalize(pin.NormalWS), baseColor, 1.0f);
 }
 
 
 float4 PSLitPbrAlphaTest(VSOutputPixelLightingTx pin) : SV_Target0
 {
-    float4 baseColor = SamplePbrBaseColor(pin.TexCoord);
+    float4 baseColor = SamplePbrBaseColor(pin.TexCoord) * pin.Diffuse;
     ApplyAlphaTest(baseColor.a);
     return ShadePbr(pin.TexCoord, pin.PositionWS.xyz, normalize(pin.NormalWS), normalize(pin.NormalWS), baseColor, 1.0f);
 }
@@ -678,7 +714,7 @@ float4 PSLitPbrAlphaTest(VSOutputPixelLightingTx pin) : SV_Target0
 
 float4 PSLitPbrNormalMap(VSOutputPixelLightingTxTan pin) : SV_Target0
 {
-    float4 baseColor = SamplePbrBaseColor(pin.TexCoord);
+    float4 baseColor = SamplePbrBaseColor(pin.TexCoord) * pin.Diffuse;
     float3 worldNormal = ComputePerturbedNormal(pin.TexCoord, pin.NormalWS, pin.TangentWS, pin.BitangentWS);
     return ShadePbr(pin.TexCoord, pin.PositionWS.xyz, worldNormal, normalize(pin.NormalWS), baseColor, 1.0f);
 }
@@ -686,7 +722,7 @@ float4 PSLitPbrNormalMap(VSOutputPixelLightingTxTan pin) : SV_Target0
 
 float4 PSLitPbrNormalMapAlphaTest(VSOutputPixelLightingTxTan pin) : SV_Target0
 {
-    float4 baseColor = SamplePbrBaseColor(pin.TexCoord);
+    float4 baseColor = SamplePbrBaseColor(pin.TexCoord) * pin.Diffuse;
     ApplyAlphaTest(baseColor.a);
     float3 worldNormal = ComputePerturbedNormal(pin.TexCoord, pin.NormalWS, pin.TangentWS, pin.BitangentWS);
     return ShadePbr(pin.TexCoord, pin.PositionWS.xyz, worldNormal, normalize(pin.NormalWS), baseColor, 1.0f);
@@ -695,14 +731,14 @@ float4 PSLitPbrNormalMapAlphaTest(VSOutputPixelLightingTxTan pin) : SV_Target0
 
 float4 PSLitPbrTransparent(VSOutputPixelLightingTx pin) : SV_Target0
 {
-    float4 baseColor = SamplePbrBaseColor(pin.TexCoord);
+    float4 baseColor = SamplePbrBaseColor(pin.TexCoord) * pin.Diffuse;
     return ShadePbr(pin.TexCoord, pin.PositionWS.xyz, normalize(pin.NormalWS), normalize(pin.NormalWS), baseColor, baseColor.a);
 }
 
 
 float4 PSLitPbrNormalMapTransparent(VSOutputPixelLightingTxTan pin) : SV_Target0
 {
-    float4 baseColor = SamplePbrBaseColor(pin.TexCoord);
+    float4 baseColor = SamplePbrBaseColor(pin.TexCoord) * pin.Diffuse;
     float3 worldNormal = ComputePerturbedNormal(pin.TexCoord, pin.NormalWS, pin.TangentWS, pin.BitangentWS);
     return ShadePbr(pin.TexCoord, pin.PositionWS.xyz, worldNormal, normalize(pin.NormalWS), baseColor, baseColor.a);
 }
@@ -714,3 +750,11 @@ TECHNIQUE(LitPbr_NormalMap, VSLitPbrTangent, PSLitPbrNormalMap);
 TECHNIQUE(LitPbr_NormalMap_AlphaTest, VSLitPbrTangent, PSLitPbrNormalMapAlphaTest);
 TECHNIQUE(LitPbr_Transparent, VSLitPbr, PSLitPbrTransparent);
 TECHNIQUE(LitPbr_NormalMap_Transparent, VSLitPbrTangent, PSLitPbrNormalMapTransparent);
+
+// Vertex colour variants (ADR-0299): the same pixel shaders.
+TECHNIQUE(LitPbr_VertexColor, VSLitPbrVc, PSLitPbr);
+TECHNIQUE(LitPbr_AlphaTest_VertexColor, VSLitPbrVc, PSLitPbrAlphaTest);
+TECHNIQUE(LitPbr_NormalMap_VertexColor, VSLitPbrTangentVc, PSLitPbrNormalMap);
+TECHNIQUE(LitPbr_NormalMap_AlphaTest_VertexColor, VSLitPbrTangentVc, PSLitPbrNormalMapAlphaTest);
+TECHNIQUE(LitPbr_Transparent_VertexColor, VSLitPbrVc, PSLitPbrTransparent);
+TECHNIQUE(LitPbr_NormalMap_Transparent_VertexColor, VSLitPbrTangentVc, PSLitPbrNormalMapTransparent);

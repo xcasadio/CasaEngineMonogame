@@ -365,11 +365,13 @@ résident l'ignore. L'inspecteur n'a pas de ligne pour ce champ (son champ numé
 le fichier `.sound` ; la copie d'aperçu de l'inspecteur le garde.
 
 Dans l'éditeur : clic droit sur un dossier → **Create Sound**, puis double-clic pour ouvrir
-l'inspecteur (fichier, fichiers de variation, volume, pitch, plages de variation, priorité, groupe d'exclusion, loop,
-bus, mode spatial, modèle et distances, Doppler, nombre de liaisons, streaming, preview). La liste
+le document (ADR-0307) : l'onglet montre la forme d'onde du fichier principal et les boutons Play et Stop (preview) ;
+les paramètres sont dans l'Inspector tant que l'onglet est le document actif (fichier, fichiers de variation, volume,
+pitch, plages de variation, priorité, groupe d'exclusion, loop, bus, mode spatial, modèle et distances, Doppler,
+nombre de liaisons, streaming, avec Save et Reload). La liste
 des bus propose les quatre bus du moteur puis les autres bus de l'asset de mixeur du projet (§2 ter) ;
-un bus du `.sound` absent des deux s'affiche « (unknown bus) » sans être sélectionnable. La ligne
-« Waveform » dessine le fichier audio principal (décodé une fois à l'ouverture et au changement de
+un bus du `.sound` absent des deux s'affiche « (unknown bus) » sans être sélectionnable. La forme d'onde
+de l'onglet dessine le fichier audio principal (décodé une fois à l'ouverture et au changement de
 fichier, jusqu'à 64 Mo de fichier).
 
 ---
@@ -723,6 +725,9 @@ L'éditeur et le jeu partagent le même processus et le même périphérique. La
 - la preview de l'inspecteur de son joue **sans priorité** : elle ne vole jamais une voix du jeu,
   et elle est refusée quand toutes les voix sont prises. Elle tire les variations à chaque appui.
   Le bus `Editor` reste hors des groupes d'exclusion : une preview n'arrête aucune voix du jeu, et un son du jeu n'arrête pas une preview ;
+- une seule preview joue à la fois dans tout l'éditeur (`EditorAudioPreviewPlayer`, porté par
+  `HostedEditorGameAdapter.AudioPreview`) : lancer celle d'un onglet (`.sound`, `wav`, `ogg`) arrête celle d'un autre onglet,
+  dont la ligne de statut l'indique ; Stop et la fermeture d'un onglet n'arrêtent que sa propre preview, la perte du focus rien ;
 
 ---
 

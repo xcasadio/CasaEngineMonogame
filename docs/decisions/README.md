@@ -249,7 +249,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0233](0233-backfill-runtime-save-jobject-cleanup.md) | Runtime Save(JObject) cleanup, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
 | [ADR-0234](0234-backfill-screen-effect-above-ui.md) | Screen effect drawn above the UI, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
 | [ADR-0235](0235-backfill-shader-files.md) | Shader files analysis and cleanup, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
-| [ADR-0236](0236-backfill-skeletal-animation-blending-port.md) | Skeletal animation blending demo port, decisions of the plan (backfill) | Proposed (E14 superseded by ADR-0288) | 2026-11-30 (backfill) |
+| [ADR-0236](0236-backfill-skeletal-animation-blending-port.md) | Skeletal animation blending demo port, decisions of the plan (backfill) | Proposed (E14 superseded by ADR-0321) | 2026-11-30 (backfill) |
 | [ADR-0237](0237-backfill-sound-exclusion-groups.md) | Sound exclusion groups, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
 | [ADR-0238](0238-backfill-sprite-viewer-and-thumbnails.md) | Sprite viewer and engine-rendered thumbnails, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
 | [ADR-0239](0239-backfill-staticmodel-component-material-overrides.md) | StaticModelComponent per-slot material overrides, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
@@ -301,9 +301,42 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0285](0285-ground-regions-are-polygons-a-game-adds-to-the-world-at-run-time.md) | Ground regions are polygons a game adds to the world at run time | Proposed | 2026-12-02 |
 | [ADR-0286](0286-ground-regions-raise-enter-inside-and-exit-events-for-characters.md) | Ground regions raise enter, inside and exit events for characters | Proposed | 2026-12-02 |
 | [ADR-0287](0287-the-interaction-target-search-can-take-its-facing-and-up-axis-from-the-caller.md) | The interaction target search can take its facing and up axis from the caller | Proposed | 2026-12-02 |
-| [ADR-0288](0288-fog-settings-are-a-world-environment-block.md) | Fog settings are a world environment block resolved per view | Proposed | 2026-12-07 |
-| [ADR-0289](0289-render-only-depth-based-height-warp.md) | The depth-based height warp is render-only, resolved per view and applied identically in every pass | Proposed | 2026-12-08 |
-| [ADR-0290](0290-shifting-a-group-of-entities-is-an-origin-change.md) | Shifting a group of entities is an origin change applied by the world | Proposed | 2026-12-08 |
+| [ADR-0288](0288-a-game-effect-runs-as-a-full-screen-pass-with-a-history.md) | A game effect runs as a full-screen pass with a history | Accepted | 2026-12-05 |
+| [ADR-0289](0289-the-full-screen-pass-also-runs-on-a-view-drawn-into-its-own-target.md) | The full-screen pass also runs on a view drawn into its own target | Accepted | 2026-12-05 |
+| [ADR-0290](0290-the-gltf-preview-draws-the-model-the-runtime-loads.md) | The glTF preview draws the model the runtime loads | Accepted | 2026-12-05 |
+| [ADR-0291](0291-the-gltf-reader-names-the-nodes-that-have-no-name.md) | The glTF reader names the nodes that have no name | Accepted | 2026-12-05 |
+| [ADR-0292](0292-a-rigged-material-declares-additive-or-subtractive-blending.md) | A rigged material declares additive or subtractive blending | Accepted | 2026-12-06 |
+| [ADR-0293](0293-a-world-can-sleep-while-another-plays-and-resume.md) | A world can sleep while another plays, then resume | Proposed | 2026-12-07 |
+| [ADR-0294](0294-the-full-screen-pass-may-cover-the-whole-window.md) | The full-screen pass may cover the whole window | Proposed | 2026-12-07 |
+| [ADR-0295](0295-per-component-tint-and-blend-mode-override-for-skinned-meshes.md) | Per-component tint and blend mode override for skinned meshes | Accepted | 2026-12-08 |
+| [ADR-0296](0296-per-component-base-colour-tint-for-skinned-meshes.md) | Per-component base colour tint for skinned meshes | Accepted | 2026-12-08 |
+| [ADR-0297](0297-a-project-effect-is-catalogued-as-its-source-and-loaded-from-a-derived-cache.md) | A project effect is catalogued as its source and loaded from a derived cache | Proposed | 2026-12-09 |
+| [ADR-0298](0298-one-gltf-reader-for-the-game-and-the-editor.md) | One glTF reader for the game and the editor | Proposed | 2026-12-09 |
+| [ADR-0299](0299-a-static-model-keeps-the-vertex-colours-and-embedded-images-of-its-gltf-source.md) | A static model keeps the vertex colours and embedded images of its glTF source | Proposed | 2026-12-09 |
+| [ADR-0300](0300-a-world-may-use-the-whole-window-or-render-at-the-presented-size.md) | A world may use the whole window, or render at the presented size | Proposed | 2026-12-10 |
+| [ADR-0301](0301-a-sprite-may-pick-its-texel-from-its-position-on-the-screen.md) | A sprite may pick its texel from its position on the screen | Proposed | 2026-12-11 |
+| [ADR-0302](0302-cutscenes-take-roles-run-concurrently-and-raise-events.md) | Cutscenes take roles, run concurrently and raise events | Proposed | 2026-12-11 |
+| [ADR-0303](0303-cutscenes-drive-entity-gestures.md) | Cutscenes drive entity gestures | Accepted (P6 no-follow superseded in part by ADR-0316) | 2026-12-11 |
+| [ADR-0304](0304-cutscene-directors-may-run-on-a-clock-the-game-advances.md) | Cutscene directors may run on a clock the game advances | Proposed | 2026-12-11 |
+| [ADR-0305](0305-cutscene-clips-may-start-at-a-given-time.md) | Cutscene clips may start at a given time | Proposed | 2026-12-11 |
+| [ADR-0306](0306-parallel-branches-start-on-the-step-of-a-game-driven-clock.md) | Parallel branches start on the step of a game-driven clock | Proposed | 2026-12-11 |
+| [ADR-0307](0307-a-viewable-asset-opens-in-the-standard-viewport-with-its-details-in-the-inspector.md) | A viewable asset opens in the standard viewport, with its details in the Inspector | Accepted | 2026-12-11 |
+| [ADR-0308](0308-the-editor-inspector-uses-the-mgui-inspector-control.md) | The editor inspector uses the MGUI inspector control | Proposed | 2026-12-11 |
+| [ADR-0309](0309-a-ui-frame-lays-out-the-screens-changes-before-it-is-drawn.md) | A UI frame lays out the screens' changes before it is drawn | Proposed | 2026-12-12 |
+| [ADR-0310](0310-the-cutscene-timeline-updates-its-times-apart-from-its-structure.md) | The cutscene timeline updates its times apart from its structure | Proposed | 2026-12-12 |
+| [ADR-0311](0311-the-cutscene-timeline-computes-the-duration-of-a-sprite-move-from-its-distance.md) | The cutscene timeline computes the duration of a sprite move from its distance | Proposed | 2026-12-12 |
+| [ADR-0312](0312-the-ui-is-laid-out-just-before-it-is-drawn.md) | The UI is laid out just before it is drawn | Proposed | 2026-12-12 |
+| [ADR-0313](0313-cutscenes-are-previewed-in-demo-worlds-that-bind-their-roles.md) | Cutscenes are previewed in demo worlds that bind their roles | Proposed | 2026-12-12 |
+| [ADR-0314](0314-the-cutscene-timeline-has-a-row-per-role.md) | The cutscene timeline has a row per role | Proposed | 2026-12-13 |
+| [ADR-0315](0315-every-inspector-view-uses-the-inspector-control-and-the-editor-history.md) | Every inspector view uses the inspector control and the editor history | Accepted | 2026-12-13 |
+| [ADR-0316](0316-skinned-meshes-can-blend-their-nearest-layer-only.md) | Skinned meshes can blend their nearest layer only | Proposed | 2026-12-13 |
+| [ADR-0317](0317-a-cutscene-sound-may-be-placed-on-a-bone-and-follow-it.md) | A cutscene sound may be placed on a bone of its entity, and may follow it | Proposed | 2026-12-13 |
+| [ADR-0318](0318-inspector-open-points-of-the-adoption.md) | The open points of the inspector adoption | Accepted | 2026-12-13 |
+| [ADR-0319](0319-the-engine-enables-seamless-cube-map-filtering-under-opengl.md) | The engine enables seamless cube map filtering under OpenGL (numbered ADR-0157 until 2026-12-14) | Proposed | 2026-11-23 |
+| [ADR-0320](0320-tooling-reads-a-static-model-through-the-import-read.md) | Tooling reads a static model through the import read | Proposed | 2026-12-14 |
+| [ADR-0321](0321-fog-settings-are-a-world-environment-block.md) | Fog settings are a world environment block resolved per view (numbered ADR-0288 until 2026-12-21) | Proposed | 2026-12-07 |
+| [ADR-0322](0322-render-only-depth-based-height-warp.md) | The depth-based height warp is render-only, resolved per view and applied identically in every pass (numbered ADR-0289 until 2026-12-21) | Proposed | 2026-12-08 |
+| [ADR-0323](0323-shifting-a-group-of-entities-is-an-origin-change.md) | Shifting a group of entities is an origin change applied by the world (numbered ADR-0290 until 2026-12-21) | Proposed | 2026-12-08 |
 
 Renumbering of 2026-11-20: the two local camera records were numbered ADR-0144 and ADR-0145 until origin/main, which had published other decisions under those numbers, was merged. A camera record still written on an unmerged branch follows the same shift of three (0146 becomes 0149, 0147 becomes 0150).
 
@@ -313,3 +346,17 @@ Renumbering of 2026-11-30: the thirteen component life cycle records were number
 
 Renumbering of 2026-12-02: origin/main `8aba75973` published back-filled decisions under ADR-0173 to ADR-0247; the component life cycle records ADR-0173 to ADR-0185 and the lens flare records ADR-0186 and ADR-0187 became ADR-0248 to ADR-0262, in the same order (each number plus 75).
 Renumbering of 2026-12-04: the eighteen local records ADR-0160 to ADR-0177 (reverb gain, video sound, video background, camera track, walk mesh, editor viewport, screen preview and fill view, cutscene timeline) were renumbered ADR-0263 to ADR-0280, in the same order (each number plus 103), before origin/main, which had published other decisions under ADR-0160 to ADR-0262, was merged.
+Renumbering of 2026-12-09: origin/main published other decisions under ADR-0284 to ADR-0287 (screen overlay picture, ground regions, interaction target facing); the twelve local records ADR-0284 to ADR-0295 (full-screen pass, glTF preview and unnamed nodes, rigged blend modes, world resume, skinned tints, project effect source, single glTF reader, static model vertex colours) became ADR-0288 to ADR-0299, in the same order (each number plus 4), when origin/main was merged.
+Renumbering of 2026-12-12: origin/main published other decisions under ADR-0300 to ADR-0306 (whole-window worlds, screen texel snap, cutscene roles, gestures, game-driven clock, clip start time, parallel steps); the two local records ADR-0300 (viewable assets in the standard viewport) and ADR-0301 (editor inspector on the MGUI inspector control) became ADR-0307 and ADR-0308 when origin/main was merged.
+
+Renumbering of 2026-12-12 (second): origin/main published ADR-0307 and ADR-0308 (viewable assets in the viewport, MGUI inspector control); the local record of the UI layout before draw, numbered ADR-0307 before it was published, became ADR-0309 when origin/main was merged, and its MGUI counterpart became MGUI ADR-0043.
+
+Renumbering of 2026-12-13: the inspector adoption record was numbered ADR-0314 until origin/main, which had published the cutscene role rows under that number, was merged; it is ADR-0315.
+
+Renumbering of 2026-12-13 (second): origin/main published the inspector adoption record under ADR-0315; the two local records ADR-0315 (skinned meshes blend their nearest layer only) and ADR-0316 (a cutscene sound placed on a bone) became ADR-0316 and ADR-0317 when origin/main was merged. A record still written on an unmerged branch under ADR-0317 or a later number follows the same shift of one.
+
+Renumbering of 2026-12-14: the inspector open points record was numbered ADR-0316 until origin/main, which had published the nearest-layer blending of skinned meshes under that number and the bone of a cutscene sound under ADR-0317, was merged; it is ADR-0318.
+
+Renumbering of 2026-12-14 (second): the record of seamless cube map filtering was numbered ADR-0157 until origin/main, which had published the vertex colour of skinned meshes under that number, was merged; it is ADR-0319.
+
+Renumbering of 2026-12-21: the three fog, depth warp and entity shift records were numbered ADR-0288, ADR-0289 and ADR-0290 until origin/main, which had published other decisions under ADR-0288 to ADR-0320, was merged; they are ADR-0321, ADR-0322 and ADR-0323, in the same order.

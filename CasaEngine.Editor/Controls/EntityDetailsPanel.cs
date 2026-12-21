@@ -6,10 +6,12 @@ using System.Reflection;
 using CasaEngine.Core.Logging;
 using CasaEngine.Editor.Controls.ComponentEditors;
 using CasaEngine.Editor.History;
+using CasaEngine.Editor.Inspector;
 using CasaEngine.Editor.Runtime;
 using CasaEngine.Editor.Workspaces;
 using CasaEngine.EditorServices;
 using CasaEngine.EditorServices.History;
+using CasaEngine.Engine.Environment;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Rendering.Environment;
 using CasaEngine.Framework.Rendering.Shadows;
@@ -20,6 +22,7 @@ using CasaEngine.Framework.Scripting;
 using MGUI.Core.UI;
 using MGUI.Core.UI.Containers;
 using MGUI.Core.UI.Containers.Grids;
+using MGUI.Core.UI.Inspector;
 using MGUI.Shared.Helpers;
 using MonoGame.Extended;
 using HorizontalAlignment = MGUI.Core.UI.HorizontalAlignment;
@@ -31,6 +34,26 @@ public sealed class EntityDetailsPanel
 {
     private static readonly EditorHistoryContext DefaultHistoryContext = new(EditorHistoryContextKind.World, EditorPanelIds.WorldViewport);
 
+    /// <summary>Key of the component inspector in <see cref="EditorInspectorSettings"/>: its label column width.</summary>
+    internal const string InspectorSettingsKey = "entity";
+
+    /// <summary>Key of the expanded categories of the world rows in <see cref="EditorInspectorSettings"/>.</summary>
+    internal const string WorldInspectorSettingsKey = "entity:world";
+
+    /// <summary>Key of the expanded categories of the entity rows in <see cref="EditorInspectorSettings"/>.</summary>
+    internal const string EntityInspectorSettingsKey = "entity:entity";
+
+    private const string ShadowResolutionEditorKey = "shadow-resolution";
+    private const string ShadowFilterTapsEditorKey = "shadow-filter-taps";
+    private static readonly int[] ShadowResolutions = [256, 512, 1024, 2048, 4096];
+    private static readonly int[] ShadowFilterTaps = [12, 32, 64];
+
+    // The asset pickers narrowed to one asset type: the world rows, and the material overrides of the static model component.
+    private static readonly string[] FilteredAssetTypes = ["gamemode", "gameplaymode", "entity", "environment", "dds", "material"];
+
+    // The settings are written this long after their last change, so dragging the splitter writes the file once.
+    private const long InspectorSettingsSaveDelayMilliseconds = 1000;
+
     private readonly MGWindow _window;
     private readonly bool _includeComponentTree;
     private readonly Dictionary<MGTreeViewItem, EntityComponent> _itemToComponent = new();
@@ -40,15 +63,16 @@ public sealed class EntityDetailsPanel
     private MGTextBox _entityNameTextBox;
     private MGButton _addComponentButton;
     private MGTreeView _componentTree;
-    private MGScrollViewer _detailsScrollViewer;
-    private MGStackPanel _detailsContent;
-    private MGTextBlock _componentSummaryText;
-    private MGComboBox<string> _scriptCombo;
-    private AssetSelector _gameModeSelector;
-    private AssetSelector _gameplayModeSelector;
-    private AssetSelector _defaultPawnSelector;
-    private MGElement _scriptWarning;
-    private MGTextBlock _scriptMessage;
+    private MGGrid _detailsArea;
+    private MGDockPanel _componentDetails;
+    private MGTextBlock _componentHeaderText;
+    private MGInspector _componentInspector;
+    // Shared by every panel (the world details and the entity asset inspector) so that neither overwrites the other's saved state.
+    private static EditorInspectorSettings s_inspectorSettings;
+    private static string s_inspectorSettingsDirectory;
+    private static long s_inspectorSettingsSaveDueAt;
+    private static long s_inspectorSettingsSeenRevision;
+    private EditorInspectorSettings _appliedInspectorSettings;
     private World _selectedWorld;
     private Entity _selectedEntity;
     private EntityComponent _selectedComponent;
@@ -76,36 +100,24 @@ public sealed class EntityDetailsPanel
         set => _historyContext = value.IsEmpty ? DefaultHistoryContext : value;
     }
 
-    /// <summary>The Script row's list of the selected entity or world; null when the details show something else.</summary>
-    internal MGComboBox<string> ScriptCombo => _scriptCombo;
-
-    /// <summary>The Game Mode picker of the selected world; null when the details show something else.</summary>
-    internal AssetSelector GameModeSelector => _gameModeSelector;
-
-    /// <summary>The Gameplay Mode picker of the selected world; null when the details show something else.</summary>
-    internal AssetSelector GameplayModeSelector => _gameplayModeSelector;
-
-    /// <summary>The Default Pawn picker of the selected world's game mode; null when the details show something else.</summary>
-    internal AssetSelector DefaultPawnSelector => _defaultPawnSelector;
-
     /// <summary>
     /// The game modes edited since the last project save (ADR-0077). The Default Pawn row edits the shared game mode, so it is
     /// disabled while the panel has none; the editor gives it to the world inspector only.
     /// </summary>
     public PendingGameModeEdits GameModeEdits { get; set; }
 
-    /// <summary>The warning element next to the Script list (the alert icon, or a "!" text without a texture); null when the name resolves, is empty or no Script row is shown.</summary>
-    internal MGElement ScriptWarningElement => _scriptWarning;
+    /// <summary>The inspector of the panel (ADR-0308): the categories of the selected component, or the ones of the selected entity or world when no component is selected; its tree is empty when nothing is selected.</summary>
+    internal MGInspector ComponentInspector => _componentInspector;
 
-    /// <summary>The resolution message shown under the Script row; null when there is no problem.</summary>
-    internal MGTextBlock ScriptMessageText => _scriptMessage;
+    /// <summary>True while the details show the selected component in <see cref="ComponentInspector"/>.</summary>
+    internal bool IsShowingComponentInspector => _activeComponentEditor != null;
 
     /// <summary>
     /// Rebuilds the details so the Script row is recomputed from the registered script assemblies (after a script reload).
     /// </summary>
     public void RefreshScriptRow()
     {
-        if (_scriptCombo != null)
+        if (_selectedComponent == null && (_selectedEntity != null || _selectedWorld != null))
         {
             RebuildPropertyEditors();
         }
@@ -131,36 +143,40 @@ public sealed class EntityDetailsPanel
                 MinHeight = 140,
             };
             _componentTree.SelectionChanged += OnComponentTreeSelectionChanged;
-
-            _componentSummaryText = new MGTextBlock(_window, "No entity selected")
-            {
-                Margin = new Thickness(6, 4, 6, 4),
-                VerticalAlignment = VerticalAlignment.Center,
-            };
         }
 
-        _detailsContent = new MGStackPanel(_window, Orientation.Vertical)
+        // The selected component: one inspector, kept for the panel's lifetime, with its own scrolling, search and label column.
+        _componentHeaderText = new MGTextBlock(_window, string.Empty)
         {
-            Spacing = 8,
-            Padding = new Thickness(6),
+            WrapText = false,
+            Margin = new Thickness(6, 6, 6, 4),
         };
+        _componentInspector = new MGInspector(_window)
+        {
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            VerticalAlignment = VerticalAlignment.Stretch,
+            IsSearchBoxVisible = true,
+            EditorRegistry = CreateInspectorRegistry(),
+            Margin = new Thickness(6, 0, 6, 6),
+        };
+        _componentInspector.LabelColumnWidthChanged += OnComponentInspectorLabelColumnWidthChanged;
+        _componentDetails = new MGDockPanel(_window);
+        _componentDetails.TryAddChild(_componentHeaderText, Dock.Top);
+        _componentDetails.TryAddChild(_componentInspector, Dock.Top);
 
-        _detailsScrollViewer = new MGScrollViewer(_window, ScrollBarVisibility.Auto, ScrollBarVisibility.Auto);
-        _detailsScrollViewer.SetContent(_detailsContent);
+        _detailsArea = new MGGrid(_window);
+        _detailsArea.AddRow(GridLength.CreateWeightedLength(1));
+        _detailsArea.AddColumn(GridLength.CreateWeightedLength(1));
+        _detailsArea.TryAddChild(0, 0, _componentDetails);
 
         _root = new MGDockPanel(_window);
         _root.TryAddChild(toolbar, Dock.Top);
-        if (_componentSummaryText != null)
-        {
-            _root.TryAddChild(_componentSummaryText, Dock.Bottom);
-        }
-
         if (_componentTree != null)
         {
             _root.TryAddChild(_componentTree, Dock.Top);
         }
 
-        _root.TryAddChild(_detailsScrollViewer, Dock.Top);
+        _root.TryAddChild(_detailsArea, Dock.Top);
 
         RefreshEntityHeader();
         RebuildComponentTree();
@@ -194,6 +210,9 @@ public sealed class EntityDetailsPanel
             return;
         }
 
+        // A value typed but not validated belongs to the current world, entity or component: commit it before the target changes.
+        _componentInspector?.CommitPendingEdit();
+
         Trace($"SyncSelection world={DescribeWorld(world)} entity={DescribeEntity(entity)} component={DescribeComponent(component)} worldChanged={worldChanged} entityChanged={entityChanged} componentChanged={componentChanged}");
 
         if (entityChanged)
@@ -225,18 +244,20 @@ public sealed class EntityDetailsPanel
 
     public void Update()
     {
+        if (_componentInspector != null && !ReferenceEquals(_componentInspector.Tree, InspectorTree.Empty))
+        {
+            // The inspector reads the values of its visible rows: a gizmo, an undo or a redo shows at once (no allocation when nothing changed).
+            _selectedComponentRefreshPending = false;
+            _componentInspector.RefreshValues();
+            return;
+        }
+
         if (!_selectedComponentRefreshPending)
         {
             return;
         }
 
         _selectedComponentRefreshPending = false;
-
-        if (_activeComponentEditor?.TryRefreshFromComponent() == true)
-        {
-            return;
-        }
-
         if (_selectedComponent != null)
         {
             RebuildPropertyEditors();
@@ -445,7 +466,6 @@ public sealed class EntityDetailsPanel
 
         if (_selectedEntity == null)
         {
-            UpdateSummary();
             ApplyComponentSelection(null, rebuildPropertyEditors: false);
             return;
         }
@@ -460,7 +480,6 @@ public sealed class EntityDetailsPanel
             _componentTree.AddItem(BuildComponentTreeItem(component));
         }
 
-        UpdateSummary();
         ApplyComponentSelection(_selectedComponent, rebuildPropertyEditors: false);
     }
 
@@ -544,49 +563,146 @@ public sealed class EntityDetailsPanel
 
     private void RebuildPropertyEditors()
     {
-        if (_detailsContent == null)
+        if (_componentInspector == null)
         {
             return;
         }
 
         Trace($"RebuildPropertyEditors entity={DescribeEntity(_selectedEntity)} component={DescribeComponent(_selectedComponent)}");
 
-        using (_detailsContent.SuspendContentLayout())
+        if (_selectedEntity == null)
         {
-            ClearDetailsContent();
-
-            if (_selectedEntity == null)
+            _activeComponentEditor = null;
+            if (_selectedWorld != null)
             {
-                _activeComponentEditor = null;
-                if (_selectedWorld != null)
-                {
-                    BuildWorldPropertyEditors();
-                }
-                else
-                {
-                    _detailsContent.TryAddChild(new MGTextBlock(_window, "Select an entity or the world to inspect its properties.")
-                    {
-                        WrapText = true,
-                    });
-                }
-
-                return;
+                ShowTree(
+                    $"[b]{EscapeMarkup(string.IsNullOrWhiteSpace(_selectedWorld.Name) ? "World" : _selectedWorld.Name)}[/b]",
+                    WorldInspectorSettingsKey,
+                    BuildWorldTree());
+            }
+            else
+            {
+                ShowTree("Select an entity or the world to inspect its properties.", null, InspectorTree.Empty);
             }
 
-            if (_selectedComponent == null)
-            {
-                _activeComponentEditor = null;
-                BuildEntityPropertyEditors();
-                return;
-            }
-
-            _detailsContent.TryAddChild(new MGTextBlock(_window, $"[b]{EscapeMarkup(GetComponentLabel(_selectedComponent))}[/b]")
-            {
-                WrapText = false,
-            });
-            _activeComponentEditor = ComponentEditorRegistry.Create(_window, _selectedComponent, RefreshSelectedComponentEditor, HistoryContext);
-            _detailsContent.TryAddChild(_activeComponentEditor.CreateView());
+            return;
         }
+
+        if (_selectedComponent == null)
+        {
+            _activeComponentEditor = null;
+            ShowTree(
+                $"[b]{EscapeMarkup(string.IsNullOrWhiteSpace(_selectedEntity.Name) ? "Entity" : _selectedEntity.Name)}[/b]",
+                EntityInspectorSettingsKey,
+                BuildEntityTree());
+            return;
+        }
+
+        // Each component type keeps its own expanded groups; the label column width is shared.
+        _activeComponentEditor = ComponentEditorRegistry.Create(_window, _selectedComponent, RefreshSelectedComponentEditor, HistoryContext);
+        ShowTree(
+            $"[b]{EscapeMarkup(GetComponentLabel(_selectedComponent))}[/b]",
+            GetInspectorSettingsKey(_selectedComponent),
+            _activeComponentEditor.BuildTree());
+    }
+
+    /// <summary>Shows <paramref name="tree"/> in the inspector under <paramref name="header"/>, its expanded categories kept under <paramref name="settingsKey"/>.</summary>
+    private void ShowTree(string header, string settingsKey, InspectorTree tree)
+    {
+        _componentHeaderText.Text = header;
+        EditorInspectorSettings settings = GetInspectorSettings();
+        _componentInspector.ExpansionStore = settingsKey == null ? null : settings.GetExpansionStore(settingsKey);
+        _componentInspector.Tree = tree;
+    }
+
+    /// <summary>Key of the expanded groups of a component type in <see cref="EditorInspectorSettings"/>.</summary>
+    internal static string GetInspectorSettingsKey(EntityComponent component)
+        => $"{InspectorSettingsKey}:{component.GetType().FullName}";
+
+    /// <summary>The inspector settings of the current project, read again when the project changes.</summary>
+    private EditorInspectorSettings GetInspectorSettings()
+    {
+        GetSharedInspectorSettings();
+
+        if (!ReferenceEquals(_appliedInspectorSettings, s_inspectorSettings))
+        {
+            _appliedInspectorSettings = s_inspectorSettings;
+            if (s_inspectorSettings.TryGetLabelColumnWidth(InspectorSettingsKey, out int width))
+            {
+                _componentInspector.LabelColumnWidth = width;
+            }
+        }
+
+        return s_inspectorSettings;
+    }
+
+    /// <summary>The inspector settings of the current project, shared by every inspector of the editor (the entity panels and the
+    /// document inspectors, see <see cref="DocumentInspectorSettings"/>), read again when the project changes. The editor writes them
+    /// (<see cref="SaveSharedInspectorSettingsWhenDue"/>, <see cref="SaveSharedInspectorSettings"/>), whether a panel is open or not.</summary>
+    internal static EditorInspectorSettings GetSharedInspectorSettings()
+    {
+        string directory = EngineEnvironment.ProjectPath;
+        if (s_inspectorSettings == null || !string.Equals(directory, s_inspectorSettingsDirectory, StringComparison.OrdinalIgnoreCase))
+        {
+            if (!string.IsNullOrWhiteSpace(s_inspectorSettingsDirectory))
+            {
+                s_inspectorSettings?.SaveIfDirty(s_inspectorSettingsDirectory);
+            }
+
+            s_inspectorSettings = string.IsNullOrWhiteSpace(directory) ? new EditorInspectorSettings() : EditorInspectorSettings.Load(directory);
+            s_inspectorSettingsDirectory = directory;
+            s_inspectorSettingsSaveDueAt = 0;
+        }
+
+        return s_inspectorSettings;
+    }
+
+    private void OnComponentInspectorLabelColumnWidthChanged(object sender, EventArgs e)
+    {
+        if (_appliedInspectorSettings != null && _componentInspector.LabelColumnWidth > 0)
+        {
+            _appliedInspectorSettings.SetLabelColumnWidth(InspectorSettingsKey, _componentInspector.LabelColumnWidth);
+        }
+    }
+
+    /// <summary>
+    /// Writes the shared inspector settings once a change (a group folded, the splitter dragged) has not been followed by another
+    /// for a moment, so dragging the splitter writes the file once. Called by the editor's <c>Update</c> with
+    /// <see cref="System.Environment.TickCount64"/> (ADR-0318, D4); a few tests when nothing changed.
+    /// </summary>
+    internal static void SaveSharedInspectorSettingsWhenDue(long now)
+    {
+        EditorInspectorSettings settings = s_inspectorSettings;
+        if (settings == null || !settings.IsDirty || string.IsNullOrWhiteSpace(s_inspectorSettingsDirectory))
+        {
+            s_inspectorSettingsSaveDueAt = 0;
+            return;
+        }
+
+        if (s_inspectorSettingsSaveDueAt == 0 || settings.Revision != s_inspectorSettingsSeenRevision)
+        {
+            s_inspectorSettingsSeenRevision = settings.Revision;
+            s_inspectorSettingsSaveDueAt = now + InspectorSettingsSaveDelayMilliseconds;
+            return;
+        }
+
+        if (now >= s_inspectorSettingsSaveDueAt)
+        {
+            settings.SaveIfDirty(s_inspectorSettingsDirectory);
+            s_inspectorSettingsSaveDueAt = 0;
+        }
+    }
+
+    /// <summary>Writes the shared inspector settings now if they changed: the editor calls it when it closes, before the delay of
+    /// <see cref="SaveSharedInspectorSettingsWhenDue"/> has run out.</summary>
+    internal static void SaveSharedInspectorSettings()
+    {
+        if (s_inspectorSettings != null && !string.IsNullOrWhiteSpace(s_inspectorSettingsDirectory))
+        {
+            s_inspectorSettings.SaveIfDirty(s_inspectorSettingsDirectory);
+        }
+
+        s_inspectorSettingsSaveDueAt = 0;
     }
 
     private void RefreshSelectedComponentEditor()
@@ -602,6 +718,7 @@ public sealed class EntityDetailsPanel
             return;
         }
 
+        _componentInspector?.CommitPendingEdit();
         DetachSelectedComponentObservers();
         _selectedComponent = component;
         _activeComponentEditor = null;
@@ -639,574 +756,447 @@ public sealed class EntityDetailsPanel
         _selectedComponentRefreshPending = true;
     }
 
-    private void BuildWorldPropertyEditors()
+    // The world and entity rows are categories of the same inspector as the components (plan T2.1); a change keeps its former write
+    // path (ApplyWorldEnvironmentChange, ApplyEntityPolicyChange, ApplyScriptChange...), so each stays one undoable entry. A value that
+    // changes the shape of the tree (the script, which adds or removes its message row; the game mode, whose pawn row note follows
+    // it) rebuilds it; the others only show the values again.
+
+    private static readonly WorldEnvironmentSettings DefaultEnvironment = new();
+
+    /// <summary>The editors of the inspector of the panel: the defaults, the editor's own, and the ones of the world and entity rows.</summary>
+    internal static InspectorEditorRegistry CreateInspectorRegistry()
     {
-        if (_detailsContent == null || _selectedWorld == null)
+        InspectorEditorRegistry registry = EditorInspectorOptions.CreateEditorRegistry();
+        registry.Register<string>(ScriptValueEditor.EditorKey, window => new ScriptValueEditor(window));
+        registry.Register<CutsceneChoice>(CutsceneChoiceValueEditor.EditorKey, window => new CutsceneChoiceValueEditor(window));
+        registry.Register<int>(ShadowResolutionEditorKey, window => new IntChoiceValueEditor(window, ShadowResolutions));
+        registry.Register<int>(ShadowFilterTapsEditorKey, window => new IntChoiceValueEditor(window, ShadowFilterTaps));
+        foreach (string assetType in FilteredAssetTypes)
         {
-            return;
+            registry.Register<Guid>(GetAssetEditorKey(assetType), window => CreateFilteredAssetEditor(window, assetType));
         }
 
-        _detailsContent.TryAddChild(new MGTextBlock(_window, $"[b]{EscapeMarkup(string.IsNullOrWhiteSpace(_selectedWorld.Name) ? "World" : _selectedWorld.Name)}[/b]")
-        {
-            WrapText = false,
-        });
-        _detailsContent.TryAddChild(new MGTextBlock(_window, "Edit world-level environment lighting and per-scene directional shadow-map settings. Ambient tint is linear RGB, intensities are non-negative multipliers, and the shadow controls drive the forward V1 shadow pass for this world.")
-        {
-            WrapText = true,
-        });
+        return registry;
+    }
 
-        var world = _selectedWorld;
-        AddScriptRow(
-            "Change World Script",
-            () => world.GameplayProxyClassName,
-            value => world.GameplayProxyClassName = value);
-        AddWorldModeRows(world);
+    /// <summary>Editor key of an asset picker narrowed to the assets of <paramref name="assetType"/>.</summary>
+    internal static string GetAssetEditorKey(string assetType) => $"asset:{assetType}";
 
-        var settings = _selectedWorld.EnvironmentSettings;
-        var grid = CreatePropertyGrid();
-        int rowIndex = 0;
+    private static IInspectorValueEditor CreateFilteredAssetEditor(MGWindow window, string assetType)
+    {
+        var editor = new EditorAssetValueEditor(window);
+        editor.Selector.Filter = assetInfo => string.Equals(assetInfo.AssetType, assetType, StringComparison.OrdinalIgnoreCase);
+        return editor;
+    }
 
-        var backgroundModeCombo = CreateStringCombo(Enum.GetNames<EnvironmentBackgroundMode>(), settings.BackgroundMode.ToString(), value =>
-        {
-            ApplyWorldEnvironmentChange(
-                "Change Environment Background Mode",
-                static s => s.BackgroundMode,
-                static (s, selectedMode) => s.BackgroundMode = selectedMode,
-                Enum.Parse<EnvironmentBackgroundMode>(value));
-        });
-        rowIndex = AddPropertyRow(grid, rowIndex, "Background Mode", backgroundModeCombo);
-
-        var backgroundColorEditor = new ColorEditor(_window, settings.BackgroundColor);
-        backgroundColorEditor.ValueChanged += (_, value) => ApplyWorldEnvironmentChange(
-            "Change Environment Background Color",
-            static s => s.BackgroundColor,
-            static (s, color) => s.BackgroundColor = color,
-            value);
-        rowIndex = AddPropertyRow(grid, rowIndex, "Background Color", backgroundColorEditor);
-
-        var environmentAssetSelector = new AssetSelector(_window)
-        {
-            AssetId = settings.EnvironmentAssetId,
-            Filter = static assetInfo => string.Equals(assetInfo.AssetType, "environment", StringComparison.OrdinalIgnoreCase),
-        };
-        environmentAssetSelector.AssetChanged += (_, value) => ApplyWorldEnvironmentChange(
-            "Change Environment Asset",
-            static s => s.EnvironmentAssetId,
-            static (s, assetId) => s.EnvironmentAssetId = assetId,
-            value);
-        rowIndex = AddPropertyRow(grid, rowIndex, "Environment Asset", environmentAssetSelector);
-
-        var backgroundCubemapSelector = new AssetSelector(_window)
-        {
-            AssetId = settings.BackgroundCubemapAssetId,
-            Filter = static assetInfo => string.Equals(assetInfo.AssetType, "dds", StringComparison.OrdinalIgnoreCase),
-        };
-        backgroundCubemapSelector.AssetChanged += (_, value) => ApplyWorldEnvironmentChange(
-            "Change Environment Background Cubemap",
-            static s => s.BackgroundCubemapAssetId,
-            static (s, assetId) => s.BackgroundCubemapAssetId = assetId,
-            value);
-        rowIndex = AddPropertyRow(grid, rowIndex, "Background Cubemap", backgroundCubemapSelector);
-
-        var reflectionCubemapSelector = new AssetSelector(_window)
-        {
-            AssetId = settings.SpecularEnvironmentCubemapAssetId,
-            Filter = static assetInfo => string.Equals(assetInfo.AssetType, "dds", StringComparison.OrdinalIgnoreCase),
-        };
-        reflectionCubemapSelector.AssetChanged += (_, value) => ApplyWorldEnvironmentChange(
-            "Change Environment Reflection Cubemap",
-            static s => s.SpecularEnvironmentCubemapAssetId,
-            static (s, assetId) => s.SpecularEnvironmentCubemapAssetId = assetId,
-            value);
-        rowIndex = AddPropertyRow(grid, rowIndex, "Reflection Cubemap", reflectionCubemapSelector);
-
-        var ambientColorEditor = new Vector3ColorEditor(_window, settings.AmbientColor);
-        ambientColorEditor.ValueChanged += (_, value) => ApplyWorldEnvironmentChange(
-            "Change Environment Ambient Tint",
-            static s => s.AmbientColor,
-            static (s, color) => s.AmbientColor = color,
-            value);
-        rowIndex = AddPropertyRow(grid, rowIndex, "Ambient Tint", ambientColorEditor);
-
-        var ambientIntensityEditor = new NumericField(_window, min: 0.0f, step: 0.05f)
-        {
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-            Value = settings.AmbientIntensity,
-        };
-        ambientIntensityEditor.ValueChanged += (_, value) => ApplyWorldEnvironmentChange(
-            "Change Environment Ambient Intensity",
-            static s => s.AmbientIntensity,
-            static (s, intensity) => s.AmbientIntensity = intensity,
-            value);
-        rowIndex = AddPropertyRow(grid, rowIndex, "Ambient Intensity", ambientIntensityEditor);
-
-        var ambientSourceCombo = CreateStringCombo(Enum.GetNames<AmbientSource>(), settings.AmbientSource.ToString(), value =>
-        {
-            ApplyWorldEnvironmentChange(
-                "Change Environment Ambient Source",
-                static s => s.AmbientSource,
-                static (s, selectedSource) => s.AmbientSource = selectedSource,
-                Enum.Parse<AmbientSource>(value));
-        });
-        rowIndex = AddPropertyRow(grid, rowIndex, "Ambient Source", ambientSourceCombo);
-
-        var specularIntensityEditor = new NumericField(_window, min: 0.0f, step: 0.05f)
-        {
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-            Value = settings.SpecularIntensity,
-        };
-        specularIntensityEditor.ValueChanged += (_, value) => ApplyWorldEnvironmentChange(
-            "Change Environment Specular Intensity",
-            static s => s.SpecularIntensity,
-            static (s, intensity) => s.SpecularIntensity = intensity,
-            value);
-        rowIndex = AddPropertyRow(grid, rowIndex, "Specular Intensity", specularIntensityEditor);
-
-        var colorPipelineModeCombo = CreateStringCombo(Enum.GetNames<ColorPipelineMode>(), settings.ColorPipeline.Mode.ToString(), value =>
-        {
-            ApplyWorldEnvironmentChange(
-                "Change Color Pipeline Mode",
-                static s => s.ColorPipeline.Mode,
-                static (s, mode) => s.ColorPipeline.Mode = mode,
-                Enum.Parse<ColorPipelineMode>(value));
-        });
-        rowIndex = AddPropertyRow(grid, rowIndex, "Color Pipeline", colorPipelineModeCombo);
-
-        var tonemapperCombo = CreateStringCombo(Enum.GetNames<TonemapOperator>(), settings.ColorPipeline.Tonemapper.ToString(), value =>
-        {
-            ApplyWorldEnvironmentChange(
-                "Change Tonemapper",
-                static s => s.ColorPipeline.Tonemapper,
-                static (s, tonemapper) => s.ColorPipeline.Tonemapper = tonemapper,
-                Enum.Parse<TonemapOperator>(value));
-        });
-        rowIndex = AddPropertyRow(grid, rowIndex, "Tonemapper", tonemapperCombo);
-
-        var exposureEditor = new NumericField(_window, min: 0.0f, step: 0.1f)
-        {
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-            Value = settings.ColorPipeline.Exposure,
-        };
-        exposureEditor.ValueChanged += (_, value) => ApplyWorldEnvironmentChange(
-            "Change Exposure",
-            static s => s.ColorPipeline.Exposure,
-            static (s, exposure) => s.ColorPipeline.Exposure = exposure,
-            value);
-        rowIndex = AddPropertyRow(grid, rowIndex, "Exposure", exposureEditor);
-
-        var bloomEnabledCheckBox = new MGCheckBox(_window)
-        {
-            IsChecked = settings.ColorPipeline.BloomEnabled,
-        };
-        bloomEnabledCheckBox.OnCheckStateChanged += (_, e) => ApplyWorldEnvironmentChange(
-            "Toggle Bloom",
-            static s => s.ColorPipeline.BloomEnabled,
-            static (s, enabled) => s.ColorPipeline.BloomEnabled = enabled,
-            e.NewValue ?? false);
-        rowIndex = AddPropertyRow(grid, rowIndex, "Bloom", bloomEnabledCheckBox);
-
-        var bloomThresholdEditor = new NumericField(_window, min: 0.0f, step: 0.1f)
-        {
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-            Value = settings.ColorPipeline.BloomThreshold,
-        };
-        bloomThresholdEditor.ValueChanged += (_, value) => ApplyWorldEnvironmentChange(
-            "Change Bloom Threshold",
-            static s => s.ColorPipeline.BloomThreshold,
-            static (s, threshold) => s.ColorPipeline.BloomThreshold = threshold,
-            value);
-        rowIndex = AddPropertyRow(grid, rowIndex, "Bloom Threshold", bloomThresholdEditor);
-
-        var bloomIntensityEditor = new NumericField(_window, min: 0.0f, step: 0.05f)
-        {
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-            Value = settings.ColorPipeline.BloomIntensity,
-        };
-        bloomIntensityEditor.ValueChanged += (_, value) => ApplyWorldEnvironmentChange(
-            "Change Bloom Intensity",
-            static s => s.ColorPipeline.BloomIntensity,
-            static (s, intensity) => s.ColorPipeline.BloomIntensity = intensity,
-            value);
-        rowIndex = AddPropertyRow(grid, rowIndex, "Bloom Intensity", bloomIntensityEditor);
-
-        var bloomRadiusEditor = new NumericField(_window, min: 0.0f, step: 0.1f)
-        {
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-            Value = settings.ColorPipeline.BloomRadius,
-        };
-        bloomRadiusEditor.ValueChanged += (_, value) => ApplyWorldEnvironmentChange(
-            "Change Bloom Radius",
-            static s => s.ColorPipeline.BloomRadius,
-            static (s, radius) => s.ColorPipeline.BloomRadius = radius,
-            value);
-        rowIndex = AddPropertyRow(grid, rowIndex, "Bloom Radius", bloomRadiusEditor);
-
-        var antiAliasingCombo = CreateStringCombo(Enum.GetNames<AntiAliasingMode>(), settings.ColorPipeline.AntiAliasing.ToString(), value =>
-        {
-            ApplyWorldEnvironmentChange(
-                "Change Anti-Aliasing",
-                static s => s.ColorPipeline.AntiAliasing,
-                static (s, antiAliasing) => s.ColorPipeline.AntiAliasing = antiAliasing,
-                Enum.Parse<AntiAliasingMode>(value));
-        });
-        rowIndex = AddPropertyRow(grid, rowIndex, "Anti-Aliasing", antiAliasingCombo);
-
-        var ssaoEnabledCheckBox = new MGCheckBox(_window)
-        {
-            IsChecked = settings.ColorPipeline.SsaoEnabled,
-        };
-        ssaoEnabledCheckBox.OnCheckStateChanged += (_, e) => ApplyWorldEnvironmentChange(
-            "Toggle SSAO",
-            static s => s.ColorPipeline.SsaoEnabled,
-            static (s, enabled) => s.ColorPipeline.SsaoEnabled = enabled,
-            e.NewValue ?? false);
-        rowIndex = AddPropertyRow(grid, rowIndex, "SSAO", ssaoEnabledCheckBox);
-
-        var ssaoRadiusEditor = new NumericField(_window, min: 0.0f, step: 0.1f)
-        {
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-            Value = settings.ColorPipeline.SsaoRadius,
-        };
-        ssaoRadiusEditor.ValueChanged += (_, value) => ApplyWorldEnvironmentChange(
-            "Change SSAO Radius",
-            static s => s.ColorPipeline.SsaoRadius,
-            static (s, radius) => s.ColorPipeline.SsaoRadius = radius,
-            value);
-        rowIndex = AddPropertyRow(grid, rowIndex, "SSAO Radius", ssaoRadiusEditor);
-
-        var ssaoIntensityEditor = new NumericField(_window, min: 0.0f, step: 0.1f)
-        {
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-            Value = settings.ColorPipeline.SsaoIntensity,
-        };
-        ssaoIntensityEditor.ValueChanged += (_, value) => ApplyWorldEnvironmentChange(
-            "Change SSAO Intensity",
-            static s => s.ColorPipeline.SsaoIntensity,
-            static (s, intensity) => s.ColorPipeline.SsaoIntensity = intensity,
-            value);
-        rowIndex = AddPropertyRow(grid, rowIndex, "SSAO Intensity", ssaoIntensityEditor);
-
-        var ssaoBiasEditor = new NumericField(_window, min: 0.0f, step: 0.01f)
-        {
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-            Value = settings.ColorPipeline.SsaoBias,
-        };
-        ssaoBiasEditor.ValueChanged += (_, value) => ApplyWorldEnvironmentChange(
-            "Change SSAO Bias",
-            static s => s.ColorPipeline.SsaoBias,
-            static (s, bias) => s.ColorPipeline.SsaoBias = bias,
-            value);
-        rowIndex = AddPropertyRow(grid, rowIndex, "SSAO Bias", ssaoBiasEditor);
-
-        _detailsContent.TryAddChild(grid);
-
-        _detailsContent.TryAddChild(new MGTextBlock(_window, "[b]Fog[/b]")
-        {
-            WrapText = false,
-        });
-        _detailsContent.TryAddChild(new MGTextBlock(_window, "Distance fog applied per pixel by the lit, PBR, skinned and unlit shaders. Colour is a display colour; start and end are in world units (Linear), density drives the exponential modes, and the height attenuation thins the fog above the given height. Max opacity bounds the fog amount.")
+    private static MGTextBlock CreateNote(MGWindow window, string text)
+    {
+        return new MGTextBlock(window, text)
         {
             WrapText = true,
-        });
-
-        var fogGrid = CreatePropertyGrid();
-        rowIndex = 0;
-
-        var fogModeCombo = CreateStringCombo(Enum.GetNames<FogMode>(), settings.Fog.Mode.ToString(), value =>
-        {
-            ApplyWorldEnvironmentChange(
-                "Change Fog Mode",
-                static s => s.Fog.Mode,
-                static (s, mode) => s.Fog.Mode = mode,
-                Enum.Parse<FogMode>(value));
-        });
-        rowIndex = AddPropertyRow(fogGrid, rowIndex, "Mode", fogModeCombo);
-
-        var fogColorEditor = new Vector3ColorEditor(_window, settings.Fog.Color);
-        fogColorEditor.ValueChanged += (_, value) => ApplyWorldEnvironmentChange(
-            "Change Fog Color",
-            static s => s.Fog.Color,
-            static (s, color) => s.Fog.Color = color,
-            value);
-        rowIndex = AddPropertyRow(fogGrid, rowIndex, "Color", fogColorEditor);
-
-        var fogStartEditor = new NumericField(_window, min: 0.0f, step: 1.0f)
-        {
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-            Value = settings.Fog.Start,
         };
-        fogStartEditor.ValueChanged += (_, value) => ApplyWorldEnvironmentChange(
-            "Change Fog Start",
-            static s => s.Fog.Start,
-            static (s, v) => s.Fog.Start = v,
-            value);
-        rowIndex = AddPropertyRow(fogGrid, rowIndex, "Start", fogStartEditor);
+    }
 
-        var fogEndEditor = new NumericField(_window, min: 0.0f, step: 1.0f)
+    private InspectorTree BuildWorldTree()
+    {
+        World world = _selectedWorld;
+        var builder = new InspectorBuilder();
+
+        AddScriptCategory(builder, "Change World Script", () => world.GameplayProxyClassName, value => world.GameplayProxyClassName = value);
+        AddWorldModeCategory(builder, world);
+        AddWorldEnvironmentCategory(builder, world);
+        AddWorldFogCategory(builder, world);
+        AddWorldDepthWarpCategory(builder, world);
+        AddWorldShadowsCategory(builder, world);
+        return builder.Build();
+    }
+
+    private InspectorTree BuildEntityTree()
+    {
+        Entity entity = _selectedEntity;
+        var builder = new InspectorBuilder();
+
+        AddScriptCategory(builder, "Change Entity Script", () => entity.GameplayProxyClassName, value => entity.GameplayProxyClassName = value);
+
+        InspectorNodeBuilder category = builder.Category("entity", "Entity");
+        category.CustomRow(
+            "description",
+            CreateNote(_window, "Edit entity-level policies. Engine defaults are derived from attached components until you switch the source to Explicit."));
+
+        category.Property(
+            "visibleInGame",
+            new InspectorProperty<bool>(
+                () => entity.IsVisible,
+                value =>
+                {
+                    if (EditorHistoryService.Current.RefuseWhileSuspended("Set Visible In Game"))
+                    {
+                        return false;
+                    }
+
+                    EditorWorldOperations.SetEntityVisibleInGame(
+                        HistoryContext.IsEmpty ? DefaultHistoryContext : HistoryContext,
+                        entity,
+                        value,
+                        () =>
+                        {
+                            EntityVisibilityChanged?.Invoke(entity);
+                            RefreshInspectorValues();
+                        });
+                    return true;
+                }),
+            "Visible in game");
+
+        category.Property(
+            "policySource",
+            CreateEntityPolicyProperty("Change Entity Policy Source", static e => e.Policies.PolicySourceMode, static (e, value) => e.Policies.PolicySourceMode = value, requiresExplicit: false),
+            "Policy Source");
+        category.Property(
+            "mobility",
+            CreateEntityPolicyProperty("Change Entity Mobility", static e => e.Policies.Mobility, static (e, value) => e.Policies.Mobility = value, requiresExplicit: true),
+            "Mobility");
+        category.Property(
+            "tickPolicy",
+            CreateEntityPolicyProperty("Change Entity Tick Policy", static e => e.Policies.TickPolicy, static (e, value) => e.Policies.TickPolicy = value, requiresExplicit: true),
+            "Tick Policy");
+        category.Property(
+            "spatialPolicy",
+            CreateEntityPolicyProperty("Change Entity Spatial Policy", static e => e.Policies.SpatialPolicy, static (e, value) => e.Policies.SpatialPolicy = value, requiresExplicit: true),
+            "Spatial Policy");
+        category.Property(
+            "renderPolicy",
+            CreateEntityPolicyProperty("Change Entity Render Policy", static e => e.Policies.RenderDynamicPolicy, static (e, value) => e.Policies.RenderDynamicPolicy = value, requiresExplicit: true),
+            "Render Policy");
+
+        var effectivePolicy = new EffectivePolicyText(entity);
+        category.Property("effectivePolicy", new InspectorProperty<string>(effectivePolicy.Get), "Effective runtime policy");
+
+        return builder.Build();
+    }
+
+    /// <summary>The "Effective runtime policy" line of an entity, formatted again only when one of its policies changed (read at each refresh).</summary>
+    private sealed class EffectivePolicyText
+    {
+        private readonly Entity _entity;
+        private ResolvedEntityPolicies _shown;
+        private string _text;
+
+        public EffectivePolicyText(Entity entity)
         {
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-            Value = settings.Fog.End,
-        };
-        fogEndEditor.ValueChanged += (_, value) => ApplyWorldEnvironmentChange(
-            "Change Fog End",
-            static s => s.Fog.End,
-            static (s, v) => s.Fog.End = v,
-            value);
-        rowIndex = AddPropertyRow(fogGrid, rowIndex, "End", fogEndEditor);
-
-        var fogDensityEditor = new NumericField(_window, min: 0.0f, step: 0.005f)
-        {
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-            Value = settings.Fog.Density,
-        };
-        fogDensityEditor.ValueChanged += (_, value) => ApplyWorldEnvironmentChange(
-            "Change Fog Density",
-            static s => s.Fog.Density,
-            static (s, v) => s.Fog.Density = v,
-            value);
-        rowIndex = AddPropertyRow(fogGrid, rowIndex, "Density", fogDensityEditor);
-
-        var fogHeightFalloffEnabledCheckBox = new MGCheckBox(_window)
-        {
-            IsChecked = settings.Fog.HeightFalloffEnabled,
-        };
-        fogHeightFalloffEnabledCheckBox.OnCheckStateChanged += (_, e) => ApplyWorldEnvironmentChange(
-            "Toggle Fog Height Attenuation",
-            static s => s.Fog.HeightFalloffEnabled,
-            static (s, enabled) => s.Fog.HeightFalloffEnabled = enabled,
-            e.NewValue ?? false);
-        rowIndex = AddPropertyRow(fogGrid, rowIndex, "Height Attenuation", fogHeightFalloffEnabledCheckBox);
-
-        var fogHeightEditor = new NumericField(_window, step: 0.5f)
-        {
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-            Value = settings.Fog.Height,
-        };
-        fogHeightEditor.ValueChanged += (_, value) => ApplyWorldEnvironmentChange(
-            "Change Fog Height",
-            static s => s.Fog.Height,
-            static (s, v) => s.Fog.Height = v,
-            value);
-        rowIndex = AddPropertyRow(fogGrid, rowIndex, "Height", fogHeightEditor);
-
-        var fogHeightFalloffEditor = new NumericField(_window, min: 0.0f, step: 0.05f)
-        {
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-            Value = settings.Fog.HeightFalloff,
-        };
-        fogHeightFalloffEditor.ValueChanged += (_, value) => ApplyWorldEnvironmentChange(
-            "Change Fog Height Falloff",
-            static s => s.Fog.HeightFalloff,
-            static (s, v) => s.Fog.HeightFalloff = v,
-            value);
-        rowIndex = AddPropertyRow(fogGrid, rowIndex, "Height Falloff", fogHeightFalloffEditor);
-
-        var fogMaxOpacityEditor = new NumericField(_window, min: 0.0f, max: 1.0f, step: 0.05f)
-        {
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-            Value = settings.Fog.MaxOpacity,
-        };
-        fogMaxOpacityEditor.ValueChanged += (_, value) => ApplyWorldEnvironmentChange(
-            "Change Fog Max Opacity",
-            static s => s.Fog.MaxOpacity,
-            static (s, v) => s.Fog.MaxOpacity = v,
-            value);
-        rowIndex = AddPropertyRow(fogGrid, rowIndex, "Max Opacity", fogMaxOpacityEditor);
-
-        _detailsContent.TryAddChild(fogGrid);
-
-        _detailsContent.TryAddChild(new MGTextBlock(_window, "[b]Depth Warp[/b]")
-        {
-            WrapText = false,
-        });
-        _detailsContent.TryAddChild(new MGTextBlock(_window, "Render-only warp that flattens heights with the view depth: the height above the pivot is scaled by 1 - strength x depth, down to nothing at depth 1 / strength. Only the drawing changes, collisions and physics keep the real geometry. Particles, sprites, tilemaps, 3D lines and the sky are not warped.")
-        {
-            WrapText = true,
-        });
-
-        var depthWarpGrid = CreatePropertyGrid();
-        rowIndex = 0;
-
-        var depthWarpEnabledCheckBox = new MGCheckBox(_window)
-        {
-            IsChecked = settings.DepthWarp.Enabled,
-        };
-        depthWarpEnabledCheckBox.OnCheckStateChanged += (_, e) => ApplyWorldEnvironmentChange(
-            "Toggle Depth Warp",
-            static s => s.DepthWarp.Enabled,
-            static (s, enabled) => s.DepthWarp.Enabled = enabled,
-            e.NewValue ?? false);
-        rowIndex = AddPropertyRow(depthWarpGrid, rowIndex, "Enabled", depthWarpEnabledCheckBox);
-
-        var depthWarpPivotHeightEditor = new NumericField(_window, step: 0.5f)
-        {
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-            Value = settings.DepthWarp.PivotHeight,
-        };
-        depthWarpPivotHeightEditor.ValueChanged += (_, value) => ApplyWorldEnvironmentChange(
-            "Change Depth Warp Pivot Height",
-            static s => s.DepthWarp.PivotHeight,
-            static (s, v) => s.DepthWarp.PivotHeight = v,
-            value);
-        rowIndex = AddPropertyRow(depthWarpGrid, rowIndex, "Pivot Height", depthWarpPivotHeightEditor);
-
-        var depthWarpStrengthEditor = new NumericField(_window, min: 0.0f, step: 0.001f)
-        {
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-            Value = settings.DepthWarp.Strength,
-        };
-        depthWarpStrengthEditor.ValueChanged += (_, value) => ApplyWorldEnvironmentChange(
-            "Change Depth Warp Strength",
-            static s => s.DepthWarp.Strength,
-            static (s, v) => s.DepthWarp.Strength = v,
-            value);
-        rowIndex = AddPropertyRow(depthWarpGrid, rowIndex, "Strength", depthWarpStrengthEditor);
-
-        _detailsContent.TryAddChild(depthWarpGrid);
-
-        _detailsContent.TryAddChild(new MGTextBlock(_window, "[b]Directional Shadows (V1)[/b]")
-        {
-            WrapText = false,
-        });
-        _detailsContent.TryAddChild(new MGTextBlock(_window, "These controls are serialized with the world and drive the shared forward directional shadow map for static and skinned receivers.")
-        {
-            WrapText = true,
-        });
-
-        var shadowGrid = CreatePropertyGrid();
-        rowIndex = 0;
-
-        var shadowsEnabledCheckBox = new MGCheckBox(_window)
-        {
-            IsChecked = settings.Shadows.Enabled,
-        };
-        shadowsEnabledCheckBox.OnCheckStateChanged += (_, e) => ApplyWorldEnvironmentChange(
-            "Toggle World Shadow Maps",
-            static s => s.Shadows.Enabled,
-            static (s, enabled) => s.Shadows.Enabled = enabled,
-            e.NewValue ?? false);
-        rowIndex = AddPropertyRow(shadowGrid, rowIndex, "Enabled", shadowsEnabledCheckBox);
-
-        var shadowResolutionItems = new List<string> { "256", "512", "1024", "2048", "4096" };
-        string selectedShadowResolution = settings.Shadows.Resolution.ToString();
-        if (!shadowResolutionItems.Contains(selectedShadowResolution, StringComparer.Ordinal))
-        {
-            shadowResolutionItems.Add(selectedShadowResolution);
-            shadowResolutionItems.Sort(static (left, right) => int.Parse(left).CompareTo(int.Parse(right)));
+            _entity = entity;
         }
 
-        var shadowResolutionCombo = CreateStringCombo(shadowResolutionItems, selectedShadowResolution, value =>
+        public string Get()
         {
-            ApplyWorldEnvironmentChange(
-                "Change Shadow Map Resolution",
-                static s => s.Shadows.Resolution,
-                static (s, resolution) => s.Shadows.Resolution = resolution,
-                int.Parse(value));
-        });
-        rowIndex = AddPropertyRow(shadowGrid, rowIndex, "Resolution", shadowResolutionCombo);
+            ResolvedEntityPolicies resolved = EntityPolicyResolver.ResolveRuntimePolicies(_entity);
+            if (_text == null
+                || resolved.PolicySet != _shown.PolicySet
+                || resolved.SourceMode != _shown.SourceMode)
+            {
+                _shown = resolved;
+                _text = $"{resolved.PolicySet.Mobility} / {resolved.PolicySet.TickPolicy} / {resolved.PolicySet.SpatialPolicy} / {resolved.PolicySet.RenderDynamicPolicy} ({resolved.SourceMode})";
+            }
 
-        var shadowDepthBiasEditor = new NumericField(_window, min: 0.0f, step: 0.0005f)
+            return _text;
+        }
+    }
+
+    private InspectorProperty<T> CreateEntityPolicyProperty<T>(string description, Func<Entity, T> getter, Action<Entity, T> setter, bool requiresExplicit)
+    {
+        Entity entity = _selectedEntity;
+        InspectorProperty<T> property = new(
+            () => getter(entity),
+            value =>
+            {
+                if (EditorHistoryService.Current.RefuseWhileSuspended(description))
+                {
+                    return false;
+                }
+
+                ApplyEntityPolicyChange(description, getter, setter, value);
+                return true;
+            });
+        return requiresExplicit
+            ? property.WithIsEnabled(() => entity.Policies.PolicySourceMode == EntityPolicySourceMode.Explicit)
+            : property;
+    }
+
+    /// <summary>The Script category of a world or an entity: the list of script classes, and under it the resolution message when the name does not resolve.</summary>
+    private void AddScriptCategory(InspectorBuilder builder, string description, Func<string> getName, Action<string> setName)
+    {
+        InspectorNodeBuilder category = builder.Category("script", "Script");
+        category.Property(
+            "script",
+            new InspectorProperty<string>(
+                    () => getName() ?? string.Empty,
+                    value =>
+                    {
+                        if (EditorHistoryService.Current.RefuseWhileSuspended(description))
+                        {
+                            return false;
+                        }
+
+                        ApplyScriptChange(description, getName, setName, value);
+                        return true;
+                    })
+                .WithEditorKey(ScriptValueEditor.EditorKey),
+            "Script");
+
+        if (TryGetScriptProblem(getName() ?? string.Empty, out string message))
         {
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-            Value = settings.Shadows.DepthBias,
-        };
-        shadowDepthBiasEditor.ValueChanged += (_, value) => ApplyWorldEnvironmentChange(
-            "Change Shadow Depth Bias",
-            static s => s.Shadows.DepthBias,
-            static (s, bias) => s.Shadows.DepthBias = bias,
-            value);
-        rowIndex = AddPropertyRow(shadowGrid, rowIndex, "Depth Bias", shadowDepthBiasEditor);
+            category.CustomRow("message", CreateNote(_window, EscapeMarkup(message)));
+        }
+    }
 
-        var shadowNormalBiasEditor = new NumericField(_window, min: 0.0f, step: 0.001f)
+    private void AddWorldModeCategory(InspectorBuilder builder, World world)
+    {
+        InspectorNodeBuilder category = builder.Category("modes", "Game Modes");
+
+        category.Property(
+            "gameMode",
+            CreateWorldAssetProperty(
+                "gamemode",
+                () => world.PlayerStartupSettingsAssetId,
+                "Change World Game Mode",
+                value => world.PlayerStartupSettingsAssetId = value,
+                () =>
+                {
+                    // A world not attached to a game loads its settings in LoadContent.
+                    if (world.Game != null)
+                    {
+                        world.LoadPlayerStartupSettings();
+                    }
+                },
+                rebuildsTree: true),
+            "Game Mode");
+
+        // The pawn belongs to the game mode asset, shared by every world that uses it: the command edits the shared instance
+        // and records the mode first, on execute and on undo, so a save after an undo still writes the file (D4).
+        var modeId = world.PlayerStartupSettingsAssetId;
+        var settings = world.PlayerStartupSettings;
+        var assetContentManager = world.Game?.AssetContentManager;
+        var edits = GameModeEdits;
+        category.Property(
+            "defaultPawn",
+            CreateWorldAssetProperty(
+                    "entity",
+                    () => settings.DefaultPawnAssetId,
+                    "Change Game Mode Default Pawn",
+                    value =>
+                    {
+                        edits.Record(assetContentManager, modeId);
+                        settings.DefaultPawnAssetId = value;
+                    },
+                    null,
+                    rebuildsTree: false,
+                    isAvailable: () => edits != null)
+                .WithIsEnabled(() => modeId != Guid.Empty && assetContentManager != null && edits != null),
+            "Default Pawn");
+
+        // Read at play start only: nothing to reload.
+        category.Property(
+            "gameplayMode",
+            CreateWorldAssetProperty(
+                "gameplaymode",
+                () => world.GameplayModeAssetId,
+                "Change World Gameplay Mode",
+                value => world.GameplayModeAssetId = value,
+                null,
+                rebuildsTree: false),
+            "Gameplay Mode");
+
+        if (modeId != Guid.Empty)
         {
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-            Value = settings.Shadows.NormalBias,
-        };
-        shadowNormalBiasEditor.ValueChanged += (_, value) => ApplyWorldEnvironmentChange(
-            "Change Shadow Normal Bias",
-            static s => s.Shadows.NormalBias,
-            static (s, bias) => s.Shadows.NormalBias = bias,
-            value);
-        rowIndex = AddPropertyRow(shadowGrid, rowIndex, "Normal Bias", shadowNormalBiasEditor);
+            string modeName = AssetCatalog.Get(modeId)?.Name;
+            string modeLabel = string.IsNullOrWhiteSpace(modeName) ? modeId.ToString() : modeName;
+            category.CustomRow(
+                "defaultPawnNote",
+                CreateNote(_window, $"The default pawn belongs to the game mode '{EscapeMarkup(modeLabel)}': it applies to every world that uses this game mode, and is saved with the project."));
+        }
+    }
 
-        var shadowMaxDistanceEditor = new NumericField(_window, min: 0.0f, step: 1.0f)
+    /// <summary>
+    /// An asset id of a world asset: an asset picker narrowed to <paramref name="assetType"/>, applied through the history (set the
+    /// id, then <paramref name="afterChange"/>, then show the values again or rebuild the tree) and recording nothing when the id is unchanged.
+    /// </summary>
+    private InspectorProperty<Guid> CreateWorldAssetProperty(
+        string assetType,
+        Func<Guid> getId,
+        string description,
+        Action<Guid> setId,
+        Action afterChange,
+        bool rebuildsTree,
+        Func<bool> isAvailable = null)
+    {
+        return new InspectorProperty<Guid>(
+                getId,
+                value =>
+                {
+                    if (EditorHistoryService.Current.RefuseWhileSuspended(description) || (isAvailable != null && !isAvailable()))
+                    {
+                        return false;
+                    }
+
+                    Guid previous = getId();
+                    if (value == previous)
+                    {
+                        return true;
+                    }
+
+                    ExecuteHistoryCommand(
+                        description,
+                        () =>
+                        {
+                            setId(value);
+                            afterChange?.Invoke();
+                            RefreshAfterWorldAssetChange(rebuildsTree);
+                        },
+                        () =>
+                        {
+                            setId(previous);
+                            afterChange?.Invoke();
+                            RefreshAfterWorldAssetChange(rebuildsTree);
+                        });
+                    return true;
+                })
+            .WithEditorKey(GetAssetEditorKey(assetType))
+            .WithDefaultValue(Guid.Empty);
+    }
+
+    private void RefreshAfterWorldAssetChange(bool rebuildsTree)
+    {
+        if (rebuildsTree)
         {
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-            Value = settings.Shadows.MaxDistance,
-        };
-        shadowMaxDistanceEditor.ValueChanged += (_, value) => ApplyWorldEnvironmentChange(
-            "Change Shadow Max Distance",
-            static s => s.Shadows.MaxDistance,
-            static (s, distance) => s.Shadows.MaxDistance = distance,
-            value);
-        rowIndex = AddPropertyRow(shadowGrid, rowIndex, "Max Distance", shadowMaxDistanceEditor);
-
-        var shadowModeCombo = CreateStringCombo(Enum.GetNames<ShadowMode>(), settings.Shadows.Mode.ToString(), value =>
+            RebuildPropertyEditors();
+        }
+        else
         {
-            ApplyWorldEnvironmentChange(
-                "Change Shadow Mode",
-                static s => s.Shadows.Mode,
-                static (s, mode) => s.Shadows.Mode = mode,
-                Enum.Parse<ShadowMode>(value));
-        });
-        rowIndex = AddPropertyRow(shadowGrid, rowIndex, "Mode", shadowModeCombo);
+            RefreshInspectorValues();
+        }
+    }
 
-        var shadowColorEditor = new Vector3ColorEditor(_window, settings.Shadows.ShadowColor);
-        shadowColorEditor.ValueChanged += (_, value) => ApplyWorldEnvironmentChange(
-            "Change Shadow Color",
-            static s => s.Shadows.ShadowColor,
-            static (s, color) => s.Shadows.ShadowColor = color,
-            value);
-        rowIndex = AddPropertyRow(shadowGrid, rowIndex, "Shadow Color", shadowColorEditor);
+    private InspectorProperty<T> CreateEnvironmentProperty<T>(
+        World world,
+        string description,
+        Func<WorldEnvironmentSettings, T> getter,
+        Action<WorldEnvironmentSettings, T> setter,
+        InspectorPropertyMetadata metadata = null)
+    {
+        InspectorProperty<T> property = new InspectorProperty<T>(
+                () => getter(world.EnvironmentSettings),
+                value =>
+                {
+                    if (EditorHistoryService.Current.RefuseWhileSuspended(description))
+                    {
+                        return false;
+                    }
 
-        var shadowFilterRadiusEditor = new NumericField(_window, min: 0.0f, step: 0.5f)
-        {
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-            Value = settings.Shadows.FilterRadius,
-        };
-        shadowFilterRadiusEditor.ValueChanged += (_, value) => ApplyWorldEnvironmentChange(
-            "Change Shadow Filter Radius",
-            static s => s.Shadows.FilterRadius,
-            static (s, radius) => s.Shadows.FilterRadius = radius,
-            value);
-        rowIndex = AddPropertyRow(shadowGrid, rowIndex, "Filter Radius", shadowFilterRadiusEditor);
+                    ApplyWorldEnvironmentChange(description, getter, setter, value);
+                    return true;
+                })
+            .WithDefaultValue(getter(DefaultEnvironment));
+        return metadata == null ? property : property.WithMetadata(metadata);
+    }
 
-        var shadowFilterTapsCombo = CreateStringCombo(new[] { "12", "32", "64" }, settings.Shadows.FilterTaps.ToString(), value =>
-        {
-            ApplyWorldEnvironmentChange(
-                "Change Shadow Filter Taps",
-                static s => s.Shadows.FilterTaps,
-                static (s, taps) => s.Shadows.FilterTaps = taps,
-                int.Parse(value));
-        });
-        rowIndex = AddPropertyRow(shadowGrid, rowIndex, "Filter Taps", shadowFilterTapsCombo);
+    private static InspectorPropertyMetadata NonNegative(double step) => new() { Minimum = 0.0, Step = step };
 
-        var shadowFadeDistanceEditor = new NumericField(_window, min: 0.0f, step: 1.0f)
-        {
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-            Value = settings.Shadows.FadeDistance,
-        };
-        shadowFadeDistanceEditor.ValueChanged += (_, value) => ApplyWorldEnvironmentChange(
-            "Change Shadow Fade Distance",
-            static s => s.Shadows.FadeDistance,
-            static (s, distance) => s.Shadows.FadeDistance = distance,
-            value);
-        rowIndex = AddPropertyRow(shadowGrid, rowIndex, "Fade Distance", shadowFadeDistanceEditor);
+    private void AddWorldEnvironmentCategory(InspectorBuilder builder, World world)
+    {
+        InspectorNodeBuilder category = builder.Category("environment", "Environment");
+        category.CustomRow(
+            "description",
+            CreateNote(_window, "Edit world-level environment lighting and per-scene directional shadow-map settings. Ambient tint is linear RGB, intensities are non-negative multipliers, and the shadow controls drive the forward V1 shadow pass for this world."));
 
-        var shadowDepthRangeEditor = new NumericField(_window, min: 0.0f, step: 1.0f)
-        {
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-            Value = settings.Shadows.DepthRange,
-        };
-        shadowDepthRangeEditor.ValueChanged += (_, value) => ApplyWorldEnvironmentChange(
-            "Change Shadow Depth Range",
-            static s => s.Shadows.DepthRange,
-            static (s, range) => s.Shadows.DepthRange = range,
-            value);
-        rowIndex = AddPropertyRow(shadowGrid, rowIndex, "Depth Range", shadowDepthRangeEditor);
+        category.Property(
+            "backgroundMode",
+            CreateEnvironmentProperty(world, "Change Environment Background Mode", static s => s.BackgroundMode, static (s, value) => s.BackgroundMode = value),
+            "Background Mode");
+        category.Property(
+            "backgroundColor",
+            CreateEnvironmentProperty(world, "Change Environment Background Color", static s => s.BackgroundColor, static (s, value) => s.BackgroundColor = value),
+            "Background Color");
+        category.Property(
+            "environmentAsset",
+            CreateEnvironmentProperty(world, "Change Environment Asset", static s => s.EnvironmentAssetId, static (s, value) => s.EnvironmentAssetId = value)
+                .WithEditorKey(GetAssetEditorKey("environment")),
+            "Environment Asset");
+        category.Property(
+            "backgroundCubemap",
+            CreateEnvironmentProperty(world, "Change Environment Background Cubemap", static s => s.BackgroundCubemapAssetId, static (s, value) => s.BackgroundCubemapAssetId = value)
+                .WithEditorKey(GetAssetEditorKey("dds")),
+            "Background Cubemap");
+        category.Property(
+            "reflectionCubemap",
+            CreateEnvironmentProperty(world, "Change Environment Reflection Cubemap", static s => s.SpecularEnvironmentCubemapAssetId, static (s, value) => s.SpecularEnvironmentCubemapAssetId = value)
+                .WithEditorKey(GetAssetEditorKey("dds")),
+            "Reflection Cubemap");
+        category.Property(
+            "ambientTint",
+            CreateEnvironmentProperty(world, "Change Environment Ambient Tint", static s => s.AmbientColor, static (s, value) => s.AmbientColor = value)
+                .WithEditorKey(InspectorEditorRegistry.ColorEditorKey),
+            "Ambient Tint");
+        category.Property(
+            "ambientIntensity",
+            CreateEnvironmentProperty(world, "Change Environment Ambient Intensity", static s => s.AmbientIntensity, static (s, value) => s.AmbientIntensity = value, NonNegative(0.05)),
+            "Ambient Intensity");
+        category.Property(
+            "ambientSource",
+            CreateEnvironmentProperty(world, "Change Environment Ambient Source", static s => s.AmbientSource, static (s, value) => s.AmbientSource = value),
+            "Ambient Source");
+        category.Property(
+            "specularIntensity",
+            CreateEnvironmentProperty(world, "Change Environment Specular Intensity", static s => s.SpecularIntensity, static (s, value) => s.SpecularIntensity = value, NonNegative(0.05)),
+            "Specular Intensity");
+        category.Property(
+            "colorPipeline",
+            CreateEnvironmentProperty(world, "Change Color Pipeline Mode", static s => s.ColorPipeline.Mode, static (s, value) => s.ColorPipeline.Mode = value),
+            "Color Pipeline");
+        category.Property(
+            "tonemapper",
+            CreateEnvironmentProperty(world, "Change Tonemapper", static s => s.ColorPipeline.Tonemapper, static (s, value) => s.ColorPipeline.Tonemapper = value),
+            "Tonemapper");
+        category.Property(
+            "exposure",
+            CreateEnvironmentProperty(world, "Change Exposure", static s => s.ColorPipeline.Exposure, static (s, value) => s.ColorPipeline.Exposure = value, NonNegative(0.1)),
+            "Exposure");
+        category.Property(
+            "bloom",
+            CreateEnvironmentProperty(world, "Toggle Bloom", static s => s.ColorPipeline.BloomEnabled, static (s, value) => s.ColorPipeline.BloomEnabled = value),
+            "Bloom");
+        category.Property(
+            "bloomThreshold",
+            CreateEnvironmentProperty(world, "Change Bloom Threshold", static s => s.ColorPipeline.BloomThreshold, static (s, value) => s.ColorPipeline.BloomThreshold = value, NonNegative(0.1)),
+            "Bloom Threshold");
+        category.Property(
+            "bloomIntensity",
+            CreateEnvironmentProperty(world, "Change Bloom Intensity", static s => s.ColorPipeline.BloomIntensity, static (s, value) => s.ColorPipeline.BloomIntensity = value, NonNegative(0.05)),
+            "Bloom Intensity");
+        category.Property(
+            "bloomRadius",
+            CreateEnvironmentProperty(world, "Change Bloom Radius", static s => s.ColorPipeline.BloomRadius, static (s, value) => s.ColorPipeline.BloomRadius = value, NonNegative(0.1)),
+            "Bloom Radius");
+        category.Property(
+            "antiAliasing",
+            CreateEnvironmentProperty(world, "Change Anti-Aliasing", static s => s.ColorPipeline.AntiAliasing, static (s, value) => s.ColorPipeline.AntiAliasing = value),
+            "Anti-Aliasing");
+        category.Property(
+            "ssao",
+            CreateEnvironmentProperty(world, "Toggle SSAO", static s => s.ColorPipeline.SsaoEnabled, static (s, value) => s.ColorPipeline.SsaoEnabled = value),
+            "SSAO");
+        category.Property(
+            "ssaoRadius",
+            CreateEnvironmentProperty(world, "Change SSAO Radius", static s => s.ColorPipeline.SsaoRadius, static (s, value) => s.ColorPipeline.SsaoRadius = value, NonNegative(0.1)),
+            "SSAO Radius");
+        category.Property(
+            "ssaoIntensity",
+            CreateEnvironmentProperty(world, "Change SSAO Intensity", static s => s.ColorPipeline.SsaoIntensity, static (s, value) => s.ColorPipeline.SsaoIntensity = value, NonNegative(0.1)),
+            "SSAO Intensity");
+        category.Property(
+            "ssaoBias",
+            CreateEnvironmentProperty(world, "Change SSAO Bias", static s => s.ColorPipeline.SsaoBias, static (s, value) => s.ColorPipeline.SsaoBias = value, NonNegative(0.01)),
+            "SSAO Bias");
 
-        _detailsContent.TryAddChild(shadowGrid);
-
+        WorldEnvironmentSettings settings = world.EnvironmentSettings;
         var rebuildButton = new MGButton(_window, _ =>
         {
             settings.MarkDirty();
@@ -1214,132 +1204,134 @@ public sealed class EntityDetailsPanel
         });
         rebuildButton.SetContent(new MGTextBlock(_window, "Rebuild Environment"));
         rebuildButton.PreferredWidth = 180;
-        _detailsContent.TryAddChild(rebuildButton);
+        rebuildButton.HorizontalAlignment = HorizontalAlignment.Left;
+        category.CustomRow("rebuild", rebuildButton);
     }
 
-    private void BuildEntityPropertyEditors()
+    private void AddWorldFogCategory(InspectorBuilder builder, World world)
     {
-        if (_detailsContent == null || _selectedEntity == null)
-        {
-            return;
-        }
+        InspectorNodeBuilder category = builder.Category("fog", "Fog");
+        category.CustomRow(
+            "description",
+            CreateNote(_window, "Distance fog applied per pixel by the lit, PBR, skinned and unlit shaders. Colour is a display colour; start and end are in world units (Linear), density drives the exponential modes, and the height attenuation thins the fog above the given height. Max opacity bounds the fog amount."));
 
-        _detailsContent.TryAddChild(new MGTextBlock(_window, $"[b]{EscapeMarkup(string.IsNullOrWhiteSpace(_selectedEntity.Name) ? "Entity" : _selectedEntity.Name)}[/b]")
-        {
-            WrapText = false,
-        });
-        _detailsContent.TryAddChild(new MGTextBlock(_window, "Edit entity-level policies. Engine defaults are derived from attached components until you switch the source to Explicit.")
-        {
-            WrapText = true,
-        });
-
-        var scriptEntity = _selectedEntity;
-        AddScriptRow(
-            "Change Entity Script",
-            () => scriptEntity.GameplayProxyClassName,
-            value => scriptEntity.GameplayProxyClassName = value);
-
-        var grid = CreatePropertyGrid();
-        int rowIndex = 0;
-
-        var visibleInGameEntity = _selectedEntity;
-        var visibleInGameCheckBox = new MGCheckBox(_window)
-        {
-            IsChecked = visibleInGameEntity.IsVisible,
-        };
-        visibleInGameCheckBox.OnCheckStateChanged += (_, e) => EditorWorldOperations.SetEntityVisibleInGame(
-            HistoryContext.IsEmpty ? DefaultHistoryContext : HistoryContext,
-            visibleInGameEntity,
-            e.NewValue ?? false,
-            () =>
-            {
-                EntityVisibilityChanged?.Invoke(visibleInGameEntity);
-                RebuildPropertyEditors();
-            });
-        rowIndex = AddPropertyRow(grid, rowIndex, "Visible in game", visibleInGameCheckBox);
-
-        var sourceCombo = CreateStringCombo(Enum.GetNames<EntityPolicySourceMode>(), _selectedEntity.Policies.PolicySourceMode.ToString(), value =>
-        {
-            ApplyEntityPolicyChange(
-                "Change Entity Policy Source",
-            static entity => entity.Policies.PolicySourceMode,
-            static (entity, sourceMode) => entity.Policies.PolicySourceMode = sourceMode,
-                Enum.Parse<EntityPolicySourceMode>(value));
-        });
-        rowIndex = AddPropertyRow(grid, rowIndex, "Policy Source", sourceCombo);
-
-        bool explicitPolicies = _selectedEntity.Policies.PolicySourceMode == EntityPolicySourceMode.Explicit;
-
-        var mobilityCombo = CreateStringCombo(Enum.GetNames<Mobility>(), _selectedEntity.Policies.Mobility.ToString(), value =>
-        {
-            ApplyEntityPolicyChange(
-                "Change Entity Mobility",
-            static entity => entity.Policies.Mobility,
-            static (entity, mobility) => entity.Policies.Mobility = mobility,
-                Enum.Parse<Mobility>(value));
-        });
-        mobilityCombo.IsEnabled = explicitPolicies;
-        rowIndex = AddPropertyRow(grid, rowIndex, "Mobility", mobilityCombo);
-
-        var tickCombo = CreateStringCombo(Enum.GetNames<TickPolicy>(), _selectedEntity.Policies.TickPolicy.ToString(), value =>
-        {
-            ApplyEntityPolicyChange(
-                "Change Entity Tick Policy",
-            static entity => entity.Policies.TickPolicy,
-            static (entity, tickPolicy) => entity.Policies.TickPolicy = tickPolicy,
-                Enum.Parse<TickPolicy>(value));
-        });
-        tickCombo.IsEnabled = explicitPolicies;
-        rowIndex = AddPropertyRow(grid, rowIndex, "Tick Policy", tickCombo);
-
-        var spatialCombo = CreateStringCombo(Enum.GetNames<SpatialPolicy>(), _selectedEntity.Policies.SpatialPolicy.ToString(), value =>
-        {
-            ApplyEntityPolicyChange(
-                "Change Entity Spatial Policy",
-            static entity => entity.Policies.SpatialPolicy,
-            static (entity, spatialPolicy) => entity.Policies.SpatialPolicy = spatialPolicy,
-                Enum.Parse<SpatialPolicy>(value));
-        });
-        spatialCombo.IsEnabled = explicitPolicies;
-        rowIndex = AddPropertyRow(grid, rowIndex, "Spatial Policy", spatialCombo);
-
-        var renderCombo = CreateStringCombo(Enum.GetNames<RenderDynamicPolicy>(), _selectedEntity.Policies.RenderDynamicPolicy.ToString(), value =>
-        {
-            ApplyEntityPolicyChange(
-                "Change Entity Render Policy",
-            static entity => entity.Policies.RenderDynamicPolicy,
-            static (entity, renderPolicy) => entity.Policies.RenderDynamicPolicy = renderPolicy,
-                Enum.Parse<RenderDynamicPolicy>(value));
-        });
-        renderCombo.IsEnabled = explicitPolicies;
-        rowIndex = AddPropertyRow(grid, rowIndex, "Render Policy", renderCombo);
-
-        _detailsContent.TryAddChild(grid);
-
-        ResolvedEntityPolicies resolvedPolicies = EntityPolicyResolver.ResolveRuntimePolicies(_selectedEntity);
-        _detailsContent.TryAddChild(new MGTextBlock(
-            _window,
-            $"Effective runtime policy: {resolvedPolicies.PolicySet.Mobility} / {resolvedPolicies.PolicySet.TickPolicy} / {resolvedPolicies.PolicySet.SpatialPolicy} / {resolvedPolicies.PolicySet.RenderDynamicPolicy} ({resolvedPolicies.SourceMode}).")
-        {
-            WrapText = true,
-        });
+        category.Property(
+            "mode",
+            CreateEnvironmentProperty(world, "Change Fog Mode", static s => s.Fog.Mode, static (s, value) => s.Fog.Mode = value),
+            "Mode");
+        category.Property(
+            "color",
+            CreateEnvironmentProperty(world, "Change Fog Color", static s => s.Fog.Color, static (s, value) => s.Fog.Color = value)
+                .WithEditorKey(InspectorEditorRegistry.ColorEditorKey),
+            "Color");
+        category.Property(
+            "start",
+            CreateEnvironmentProperty(world, "Change Fog Start", static s => s.Fog.Start, static (s, value) => s.Fog.Start = value, NonNegative(1.0)),
+            "Start");
+        category.Property(
+            "end",
+            CreateEnvironmentProperty(world, "Change Fog End", static s => s.Fog.End, static (s, value) => s.Fog.End = value, NonNegative(1.0)),
+            "End");
+        category.Property(
+            "density",
+            CreateEnvironmentProperty(world, "Change Fog Density", static s => s.Fog.Density, static (s, value) => s.Fog.Density = value, NonNegative(0.005)),
+            "Density");
+        category.Property(
+            "heightAttenuation",
+            CreateEnvironmentProperty(world, "Toggle Fog Height Attenuation", static s => s.Fog.HeightFalloffEnabled, static (s, value) => s.Fog.HeightFalloffEnabled = value),
+            "Height Attenuation");
+        category.Property(
+            "height",
+            CreateEnvironmentProperty(world, "Change Fog Height", static s => s.Fog.Height, static (s, value) => s.Fog.Height = value, new InspectorPropertyMetadata { Step = 0.5 }),
+            "Height");
+        category.Property(
+            "heightFalloff",
+            CreateEnvironmentProperty(world, "Change Fog Height Falloff", static s => s.Fog.HeightFalloff, static (s, value) => s.Fog.HeightFalloff = value, NonNegative(0.05)),
+            "Height Falloff");
+        category.Property(
+            "maxOpacity",
+            CreateEnvironmentProperty(world, "Change Fog Max Opacity", static s => s.Fog.MaxOpacity, static (s, value) => s.Fog.MaxOpacity = value, new InspectorPropertyMetadata { Minimum = 0.0, Maximum = 1.0, Step = 0.05 }),
+            "Max Opacity");
     }
 
-    private void ClearDetailsContent()
+    private void AddWorldDepthWarpCategory(InspectorBuilder builder, World world)
     {
-        if (_detailsContent == null)
-        {
-            return;
-        }
+        InspectorNodeBuilder category = builder.Category("depthWarp", "Depth Warp");
+        category.CustomRow(
+            "description",
+            CreateNote(_window, "Render-only warp that flattens heights with the view depth: the height above the pivot is scaled by 1 - strength x depth, down to nothing at depth 1 / strength. Only the drawing changes, collisions and physics keep the real geometry. Particles, sprites, tilemaps, 3D lines and the sky are not warped."));
 
-        _scriptCombo = null;
-        _gameModeSelector = null;
-        _gameplayModeSelector = null;
-        _defaultPawnSelector = null;
-        _scriptWarning = null;
-        _scriptMessage = null;
-        _detailsContent.TryRemoveAll();
+        category.Property(
+            "enabled",
+            CreateEnvironmentProperty(world, "Toggle Depth Warp", static s => s.DepthWarp.Enabled, static (s, value) => s.DepthWarp.Enabled = value),
+            "Enabled");
+        category.Property(
+            "pivotHeight",
+            CreateEnvironmentProperty(world, "Change Depth Warp Pivot Height", static s => s.DepthWarp.PivotHeight, static (s, value) => s.DepthWarp.PivotHeight = value, new InspectorPropertyMetadata { Step = 0.5 }),
+            "Pivot Height");
+        category.Property(
+            "strength",
+            CreateEnvironmentProperty(world, "Change Depth Warp Strength", static s => s.DepthWarp.Strength, static (s, value) => s.DepthWarp.Strength = value, NonNegative(0.001)),
+            "Strength");
     }
+
+    private void AddWorldShadowsCategory(InspectorBuilder builder, World world)
+    {
+        InspectorNodeBuilder category = builder.Category("shadows", "Directional Shadows (V1)");
+        category.CustomRow(
+            "description",
+            CreateNote(_window, "These controls are serialized with the world and drive the shared forward directional shadow map for static and skinned receivers."));
+
+        category.Property(
+            "enabled",
+            CreateEnvironmentProperty(world, "Toggle World Shadow Maps", static s => s.Shadows.Enabled, static (s, value) => s.Shadows.Enabled = value),
+            "Enabled");
+        category.Property(
+            "resolution",
+            CreateEnvironmentProperty(world, "Change Shadow Map Resolution", static s => s.Shadows.Resolution, static (s, value) => s.Shadows.Resolution = value)
+                .WithEditorKey(ShadowResolutionEditorKey),
+            "Resolution");
+        category.Property(
+            "depthBias",
+            CreateEnvironmentProperty(world, "Change Shadow Depth Bias", static s => s.Shadows.DepthBias, static (s, value) => s.Shadows.DepthBias = value, NonNegative(0.0005)),
+            "Depth Bias");
+        category.Property(
+            "normalBias",
+            CreateEnvironmentProperty(world, "Change Shadow Normal Bias", static s => s.Shadows.NormalBias, static (s, value) => s.Shadows.NormalBias = value, NonNegative(0.001)),
+            "Normal Bias");
+        category.Property(
+            "maxDistance",
+            CreateEnvironmentProperty(world, "Change Shadow Max Distance", static s => s.Shadows.MaxDistance, static (s, value) => s.Shadows.MaxDistance = value, NonNegative(1.0)),
+            "Max Distance");
+        category.Property(
+            "mode",
+            CreateEnvironmentProperty(world, "Change Shadow Mode", static s => s.Shadows.Mode, static (s, value) => s.Shadows.Mode = value),
+            "Mode");
+        category.Property(
+            "shadowColor",
+            CreateEnvironmentProperty(world, "Change Shadow Color", static s => s.Shadows.ShadowColor, static (s, value) => s.Shadows.ShadowColor = value)
+                .WithEditorKey(InspectorEditorRegistry.ColorEditorKey),
+            "Shadow Color");
+        category.Property(
+            "filterRadius",
+            CreateEnvironmentProperty(world, "Change Shadow Filter Radius", static s => s.Shadows.FilterRadius, static (s, value) => s.Shadows.FilterRadius = value, NonNegative(0.5)),
+            "Filter Radius");
+        category.Property(
+            "filterTaps",
+            CreateEnvironmentProperty(world, "Change Shadow Filter Taps", static s => s.Shadows.FilterTaps, static (s, value) => s.Shadows.FilterTaps = value)
+                .WithEditorKey(ShadowFilterTapsEditorKey),
+            "Filter Taps");
+        category.Property(
+            "fadeDistance",
+            CreateEnvironmentProperty(world, "Change Shadow Fade Distance", static s => s.Shadows.FadeDistance, static (s, value) => s.Shadows.FadeDistance = value, NonNegative(1.0)),
+            "Fade Distance");
+        category.Property(
+            "depthRange",
+            CreateEnvironmentProperty(world, "Change Shadow Depth Range", static s => s.Shadows.DepthRange, static (s, value) => s.Shadows.DepthRange = value, NonNegative(1.0)),
+            "Depth Range");
+    }
+
+    private void RefreshInspectorValues() => _componentInspector?.RefreshValues();
 
     /// <summary>
     /// The resolution problem of a script name, as the Script row shows it: false for an empty name or a name that
@@ -1370,193 +1362,6 @@ public sealed class EntityDetailsPanel
         }
 
         return names;
-    }
-
-    /// <summary>The Game Mode, Default Pawn and Gameplay Mode rows of the selected world, in one grid under the Script row.</summary>
-    private void AddWorldModeRows(World world)
-    {
-        var grid = CreatePropertyGrid();
-        int rowIndex = 0;
-
-        _gameModeSelector = CreateWorldAssetSelector(
-            "gamemode",
-            world.PlayerStartupSettingsAssetId,
-            "Change World Game Mode",
-            value => world.PlayerStartupSettingsAssetId = value,
-            () =>
-            {
-                // A world not attached to a game loads its settings in LoadContent.
-                if (world.Game != null)
-                {
-                    world.LoadPlayerStartupSettings();
-                }
-            });
-        rowIndex = AddPropertyRow(grid, rowIndex, "Game Mode", _gameModeSelector);
-
-        // The pawn belongs to the game mode asset, shared by every world that uses it: the command edits the shared instance
-        // and records the mode first, on execute and on undo, so a save after an undo still writes the file (D4).
-        var modeId = world.PlayerStartupSettingsAssetId;
-        var settings = world.PlayerStartupSettings;
-        var assetContentManager = world.Game?.AssetContentManager;
-        var edits = GameModeEdits;
-        _defaultPawnSelector = CreateWorldAssetSelector(
-            "entity",
-            settings.DefaultPawnAssetId,
-            "Change Game Mode Default Pawn",
-            value =>
-            {
-                edits.Record(assetContentManager, modeId);
-                settings.DefaultPawnAssetId = value;
-            },
-            null);
-        _defaultPawnSelector.IsEnabled = modeId != Guid.Empty && assetContentManager != null && edits != null;
-        rowIndex = AddPropertyRow(grid, rowIndex, "Default Pawn", _defaultPawnSelector);
-
-        // Read at play start only: nothing to reload.
-        _gameplayModeSelector = CreateWorldAssetSelector(
-            "gameplaymode",
-            world.GameplayModeAssetId,
-            "Change World Gameplay Mode",
-            value => world.GameplayModeAssetId = value,
-            null);
-        AddPropertyRow(grid, rowIndex, "Gameplay Mode", _gameplayModeSelector);
-
-        _detailsContent.TryAddChild(grid);
-
-        if (modeId != Guid.Empty)
-        {
-            string modeName = AssetCatalog.Get(modeId)?.Name;
-            string modeLabel = string.IsNullOrWhiteSpace(modeName) ? modeId.ToString() : modeName;
-            _detailsContent.TryAddChild(new MGTextBlock(_window, $"The default pawn belongs to the game mode '{EscapeMarkup(modeLabel)}': it applies to every world that uses this game mode, and is saved with the project.")
-            {
-                WrapText = true,
-            });
-        }
-    }
-
-    /// <summary>
-    /// An asset picker of a world asset id: lists the assets of <paramref name="assetType"/>, applies a change through the
-    /// history (set the id, then <paramref name="afterChange"/>, then rebuild the details), and records nothing when the id is unchanged.
-    /// </summary>
-    private AssetSelector CreateWorldAssetSelector(string assetType, Guid current, string description, Action<Guid> setId, Action afterChange)
-    {
-        var selector = new AssetSelector(_window)
-        {
-            AssetId = current,
-            Filter = assetInfo => string.Equals(assetInfo.AssetType, assetType, StringComparison.OrdinalIgnoreCase),
-        };
-        selector.AssetChanged += (_, value) =>
-        {
-            Guid previous = current;
-            if (value == previous)
-            {
-                return;
-            }
-
-            ExecuteHistoryCommand(
-                description,
-                () =>
-                {
-                    setId(value);
-                    afterChange?.Invoke();
-                    RebuildPropertyEditors();
-                },
-                () =>
-                {
-                    setId(previous);
-                    afterChange?.Invoke();
-                    RebuildPropertyEditors();
-                });
-        };
-        return selector;
-    }
-
-    private void AddScriptRow(string description, Func<string> getName, Action<string> setName)
-    {
-        string current = getName() ?? string.Empty;
-
-        // Unlike CreateStringCombo, an empty name selects nothing: the first class is not picked in its place.
-        var combo = CreateScriptCombo(GetScriptChoices(current), current, value => ApplyScriptChange(description, getName, setName, value));
-        _scriptCombo = combo;
-
-        bool problem = TryGetScriptProblem(current, out string message);
-
-        var editor = new MGStackPanel(_window, Orientation.Horizontal)
-        {
-            Spacing = 4,
-            VerticalAlignment = VerticalAlignment.Center,
-        };
-        editor.TryAddChild(combo);
-        if (problem)
-        {
-            _scriptWarning = CreateScriptWarningElement();
-            editor.TryAddChild(_scriptWarning);
-        }
-
-        var grid = CreatePropertyGrid();
-        AddPropertyRow(grid, 0, "Script", editor);
-        _detailsContent.TryAddChild(grid);
-
-        if (problem)
-        {
-            _scriptMessage = new MGTextBlock(_window, EscapeMarkup(message))
-            {
-                WrapText = true,
-            };
-            _detailsContent.TryAddChild(_scriptMessage);
-        }
-    }
-
-    private MGElement CreateScriptWarningElement()
-    {
-        if (EditorIcons.TriAlert != null)
-        {
-            return new MGImage(_window, EditorIcons.AsImage(EditorIcons.TriAlert)!, Stretch: Stretch.Uniform)
-            {
-                PreferredWidth = 16,
-                PreferredHeight = 16,
-                HorizontalAlignment = HorizontalAlignment.Center,
-                VerticalAlignment = VerticalAlignment.Center,
-            };
-        }
-
-        return new MGTextBlock(_window, "!")
-        {
-            HorizontalAlignment = HorizontalAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Center,
-        };
-    }
-
-    private MGComboBox<string> CreateScriptCombo(List<string> items, string selectedItem, Action<string> onChanged)
-    {
-        var combo = new MGComboBox<string>(_window)
-        {
-            MinWidth = 140,
-        };
-
-        combo.DropdownItemTemplate = item =>
-        {
-            var button = combo.CreateDefaultDropdownButton();
-            button.SetContent(item);
-            return button;
-        };
-
-        combo.SelectedItemTemplate = item => new MGTextBlock(_window, item)
-        {
-            Padding = new Thickness(4, 1, 4, 1),
-            VerticalAlignment = VerticalAlignment.Center,
-        };
-
-        combo.SetItemsSource(items);
-        combo.SelectedItem = string.IsNullOrWhiteSpace(selectedItem) ? null : selectedItem;
-        combo.SelectedItemChanged += (_, e) =>
-        {
-            if (!string.IsNullOrWhiteSpace(e.NewValue))
-            {
-                onChanged(e.NewValue);
-            }
-        };
-        return combo;
     }
 
     private void ApplyScriptChange(string description, Func<string> getName, Action<string> setName, string newName)
@@ -1608,13 +1413,13 @@ public sealed class EntityDetailsPanel
             {
                 setter(settings, newValue);
                 settings.MarkDirty();
-                RebuildPropertyEditors();
+                RefreshInspectorValues();
             },
             () =>
             {
                 setter(settings, currentValue);
                 settings.MarkDirty();
-                RebuildPropertyEditors();
+                RefreshInspectorValues();
             });
     }
 
@@ -1644,74 +1449,13 @@ public sealed class EntityDetailsPanel
             () =>
             {
                 setter(entity, newValue);
-                RebuildPropertyEditors();
+                RefreshInspectorValues();
             },
             () =>
             {
                 setter(entity, currentValue);
-                RebuildPropertyEditors();
+                RefreshInspectorValues();
             });
-    }
-
-    private MGGrid CreatePropertyGrid()
-    {
-        var grid = new MGGrid(_window)
-        {
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-            VerticalAlignment = VerticalAlignment.Top,
-            ColumnSpacing = 8,
-            RowSpacing = 6,
-        };
-
-        grid.AddColumn(GridLength.CreatePixelLength(160));
-        grid.AddColumn(GridLength.CreateWeightedLength(1));
-        return grid;
-    }
-
-    private int AddPropertyRow(MGGrid grid, int rowIndex, string label, MGElement editor)
-    {
-        grid.AddRow(GridLength.Auto);
-        grid.TryAddChild(rowIndex, 0, new MGTextBlock(_window, label)
-        {
-            VerticalAlignment = VerticalAlignment.Center,
-        });
-
-        editor.HorizontalAlignment = HorizontalAlignment.Stretch;
-        grid.TryAddChild(rowIndex, 1, editor);
-        return rowIndex + 1;
-    }
-
-    private MGComboBox<string> CreateStringCombo(IEnumerable<string> items, string selectedItem, Action<string> onChanged)
-    {
-        var combo = new MGComboBox<string>(_window)
-        {
-            MinWidth = 140,
-        };
-
-        combo.DropdownItemTemplate = item =>
-        {
-            var button = combo.CreateDefaultDropdownButton();
-            button.SetContent(item);
-            return button;
-        };
-
-        combo.SelectedItemTemplate = item => new MGTextBlock(_window, item)
-        {
-            Padding = new Thickness(4, 1, 4, 1),
-            VerticalAlignment = VerticalAlignment.Center,
-        };
-
-        var itemList = items.ToList();
-        combo.SetItemsSource(itemList);
-        combo.SelectedItem = selectedItem ?? itemList.FirstOrDefault();
-        combo.SelectedItemChanged += (_, e) =>
-        {
-            if (!string.IsNullOrWhiteSpace(e.NewValue))
-            {
-                onChanged(e.NewValue);
-            }
-        };
-        return combo;
     }
 
     private void ShowAddComponentDialog()
@@ -1838,58 +1582,6 @@ public sealed class EntityDetailsPanel
         RebuildComponentTree();
         SetSelectedComponent(component);
         SelectedComponentChanged?.Invoke(component);
-    }
-
-    private void UpdateSummary()
-    {
-        if (_componentSummaryText == null)
-        {
-            return;
-        }
-
-        if (_selectedEntity == null)
-        {
-            _componentSummaryText.SetText(_selectedWorld != null ? "World settings" : "No entity selected");
-            return;
-        }
-
-        int componentCount = EnumerateComponents(_selectedEntity).Count();
-        _componentSummaryText.SetText($"{componentCount} component{(componentCount == 1 ? string.Empty : "s")}");
-    }
-
-    private static IEnumerable<EntityComponent> EnumerateComponents(Entity entity)
-    {
-        if (entity.RootComponent != null)
-        {
-            foreach (var component in EnumerateSceneComponents(entity.RootComponent))
-            {
-                yield return component;
-            }
-        }
-
-        foreach (var component in entity.Components)
-        {
-            yield return component;
-            if (component is SceneComponent sceneComponent)
-            {
-                foreach (var child in sceneComponent.Children.SelectMany(EnumerateSceneComponents))
-                {
-                    yield return child;
-                }
-            }
-        }
-    }
-
-    private static IEnumerable<SceneComponent> EnumerateSceneComponents(SceneComponent component)
-    {
-        yield return component;
-        foreach (var child in component.Children)
-        {
-            foreach (var nested in EnumerateSceneComponents(child))
-            {
-                yield return nested;
-            }
-        }
     }
 
     /// <summary>

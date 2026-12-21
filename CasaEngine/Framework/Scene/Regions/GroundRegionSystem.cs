@@ -216,7 +216,7 @@ public sealed class GroundRegionSystem
 
     /// <summary>
     /// Sets the memberships of <paramref name="controller"/> to the active regions that contain <paramref name="position"/>, with
-    /// no event: what a group shift does (ADR-0290), so that the next evaluation reports no entry and no exit for the move.
+    /// no event: what a group shift does (ADR-0323), so that the next evaluation reports no entry and no exit for the move.
     /// A controller without <see cref="CharacterControllerSettings.RaisesRegionEvents"/> has its memberships emptied.
     /// </summary>
     internal void RefreshMemberships(CharacterControllerComponent controller, Vector3 position)

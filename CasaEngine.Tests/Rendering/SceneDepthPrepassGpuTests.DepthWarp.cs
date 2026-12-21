@@ -14,7 +14,7 @@ using Xunit;
 namespace CasaEngine.Tests.Rendering;
 
 /// <summary>
-/// The depth warp in the depth and shadow draws (ADR-0289, T2.3), on a real device: the static and skinned scene depth draws and the
+/// The depth warp in the depth and shadow draws (ADR-0322, T2.3), on a real device: the static and skinned scene depth draws and the
 /// static and skinned shadow casters move their vertices like the colour pass does (the covered rows of the target shrink with the
 /// warp, the written depth is unchanged for a wall facing the camera), and each draw site writes the constants of the view it draws
 /// with and the view-projection of its own pass (the camera's for the depth, the light's for the shadows) without depending on

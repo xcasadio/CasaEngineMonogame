@@ -22,6 +22,9 @@
 #begin Audio/menu_click.sound
 /copy:Audio/menu_click.sound
 
+#begin Audio/cutscene_hit_spatial.sound
+/copy:Audio/cutscene_hit_spatial.sound
+
 #begin Audio/loop_point_demo.sound
 /copy:Audio/loop_point_demo.sound
 
@@ -144,6 +147,21 @@
 
 #begin SkinnedMesh/rigid_character.model
 /copy:SkinnedMesh/rigid_character.model
+
+#begin StaticModels/painted_tiles.gltf
+/copy:StaticModels/painted_tiles.gltf
+
+#begin StaticModels/painted_tiles-image-0.png
+/copy:StaticModels/painted_tiles-image-0.png
+
+#begin StaticModels/painted_tiles.staticModel
+/copy:StaticModels/painted_tiles.staticModel
+
+#begin SkinnedMesh/blend_discs.gltf
+/copy:SkinnedMesh/blend_discs.gltf
+
+#begin SkinnedMesh/blend_discs.model
+/copy:SkinnedMesh/blend_discs.model
 
 #begin SkinnedMesh/KidBodyNormalMap.png
 /copy:SkinnedMesh/KidBodyNormalMap.png
@@ -984,4 +1002,11 @@
 
 #begin TileSets/swordman_walk_up.anim2d
 /copy:TileSets/swordman_walk_up.anim2d
+
+#begin Shaders/ScreenFeedbackProof.fx
+/importer:EffectImporter
+/processor:EffectProcessor
+/processorParam:DebugMode=Auto
+/processorParam:Defines=
+/build:Shaders/ScreenFeedbackProof.fx
 

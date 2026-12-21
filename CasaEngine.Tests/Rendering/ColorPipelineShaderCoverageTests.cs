@@ -115,7 +115,8 @@ public class ColorPipelineShaderCoverageTests
         Assert.DoesNotContain("vout.Diffuse *= vin.Color;", source);
         Assert.DoesNotContain("vout.Diffuse.rgb = vin.Color.rgb;", source);
         Assert.Equal(6, CountOccurrences(source, "vout.Diffuse *= DecodeColor4(vin.Color);"));
-        Assert.Equal(2, CountOccurrences(source, "vout.Diffuse.rgb = DecodeColor(vin.Color.rgb);"));
+        // Pixel lighting, textured pixel lighting and the normal map vertex shader with vertex colours (ADR-0299).
+        Assert.Equal(3, CountOccurrences(source, "vout.Diffuse.rgb = DecodeColor(vin.Color.rgb);"));
     }
 
     [Fact]
@@ -188,6 +189,7 @@ public class ColorPipelineShaderCoverageTests
     [InlineData("TexturedPrimitive.fx", "DecodeColor4(SAMPLE_TEXTURE(Texture, input.TexCoord) * input.Color)")]
     [InlineData("SpriteBatch.fx", "return DecodeColor4(texel);")]
     [InlineData("PsxQuad.fx", "return DecodeColor4(result);")]
+    [InlineData("ScreenTexelSprite.fx", "return DecodeColor4(result);")]
     [InlineData("DebugPrimitiveColor.fx", "return DecodeColor4(input.color);")]
     public void ParticleSpriteAndLineShaders_DeclareTheConstantAndDecodeTheSampledAndVertexColours(string shaderFileName, string decodedReturn)
     {

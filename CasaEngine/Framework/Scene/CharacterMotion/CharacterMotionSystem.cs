@@ -131,7 +131,7 @@ public sealed class CharacterMotionSystem : IWorldSystem, ICharacterMotionServic
     }
 
     /// <summary>
-    /// A group of entities was translated by <paramref name="offset"/> (<c>World.ShiftEntities</c>, ADR-0290): the destination
+    /// A group of entities was translated by <paramref name="offset"/> (<c>World.ShiftEntities</c>, ADR-0323): the destination
     /// of each request in progress of a shifted entity is translated with it, because the scenery it aims at is duplicated. A
     /// request that follows another entity is left alone: it reads the position of its target again at each step.
     /// </summary>

@@ -11,7 +11,7 @@ using World = CasaEngine.Framework.Scene.World.World;
 namespace CasaEngine.Tests.Rendering;
 
 /// <summary>
-/// The culling of <see cref="World.Draw(in RenderFrame)"/> with the render-only depth warp (ADR-0289): an entity that the warp
+/// The culling of <see cref="World.Draw(in RenderFrame)"/> with the render-only depth warp (ADR-0322): an entity that the warp
 /// brings into view is drawn, and the culling without the warp is the frustum, as before. The camera is at the origin and
 /// looks down -Z with a 90 degree field of view: at 50 units ahead the frustum holds the heights from -50 to 50. The warp has
 /// its pivot at 0 and a strength of 0.01, so an entity 50 units ahead is drawn at half its height.

@@ -45,6 +45,11 @@ public static class EditorAssetWriterService
 {
     public static event EventHandler<EditorAssetSavedEventArgs>? AssetSaved;
 
+    /// <summary>The JSON of <paramref name="asset"/> as <see cref="SaveAsset"/> would write it, without writing it. False for an
+    /// asset type the writer does not know. The editor takes it as a snapshot of a document, for its history.</summary>
+    public static bool TrySerializeAsset(object asset, out JObject rootObject)
+        => EditorAssetJsonSerializer.TrySerialize(asset, out rootObject);
+
     public static void SaveAsset(string fileName, object asset, EditorAssetSaveSource saveSource = EditorAssetSaveSource.Unknown)
     {
         if (EditorAssetJsonSerializer.TrySerialize(asset, out var rootObject))

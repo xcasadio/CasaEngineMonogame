@@ -12,7 +12,7 @@ using Xunit;
 namespace CasaEngine.Tests.Rendering;
 
 /// <summary>
-/// The fog of the lit shaders (ADR-0288): every shader that applies it declares the same constants in its constant buffer
+/// The fog of the lit shaders (ADR-0321): every shader that applies it declares the same constants in its constant buffer
 /// before including Fog.fxh, ends each colour technique with ApplyFog, and receives the constants from
 /// <see cref="EnvironmentShaderBinder"/> (the text checks here, the binding on the compiled effects below).
 /// </summary>
@@ -76,7 +76,7 @@ public class FogShaderCoverageTests
 
         Assert.Equal(1, CountOccurrences(source, "#include \"Fog.fxh\""));
         Assert.Contains("float3 PositionWS : TEXCOORD1;", source);
-        // The fog reads the world position the vertex shader outputs: the one the depth warp has moved (ADR-0289, no warp: the world position).
+        // The fog reads the world position the vertex shader outputs: the one the depth warp has moved (ADR-0322, no warp: the world position).
         Assert.Contains("float3 positionWS = mul(float4(input.Position, 1.0f), World).xyz;", source);
         Assert.Contains("output.PositionWS = positionWS + float3(0.0f, warpDeltaY, 0.0f);", source);
         Assert.Equal(2, CountOccurrences(source, "ApplyFog("));
@@ -241,7 +241,7 @@ public class FogShaderCoverageTests
 }
 
 /// <summary>
-/// The fog constants on the compiled effects (ADR-0288): each of the three shaders keeps them and receives them from
+/// The fog constants on the compiled effects (ADR-0321): each of the three shaders keeps them and receives them from
 /// <see cref="EnvironmentShaderBinder.Bind"/>, and the mode goes back to 0 for a view without fog. Skipped where no device can be
 /// created.
 /// </summary>

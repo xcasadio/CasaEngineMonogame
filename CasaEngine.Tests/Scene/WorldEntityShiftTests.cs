@@ -14,7 +14,7 @@ using World = CasaEngine.Framework.Scene.World.World;
 namespace CasaEngine.Tests.Scene;
 
 /// <summary>
-/// <c>World.ShiftEntities</c> (ADR-0290): a group of entities moves by a vector as a change of origin. Outside an update the
+/// <c>World.ShiftEntities</c> (ADR-0323): a group of entities moves by a vector as a change of origin. Outside an update the
 /// shift is applied at once; during an update it is queued and applied at the end of the update; during a physics step it is
 /// refused. The root of each entity of the group is translated and the spatial index follows, whatever the policy of the entity.
 /// </summary>

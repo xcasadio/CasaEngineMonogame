@@ -46,7 +46,7 @@ public sealed class World : ObjectBase
 
     private readonly List<PlayerController> _playerControllers = [];
 
-    // ADR-0290: the shifts asked during Update, applied at its end; true while Update runs its body.
+    // ADR-0323: the shifts asked during Update, applied at its end; true while Update runs its body.
     private readonly List<PendingEntityShift> _pendingEntityShifts = [];
     private bool _isUpdating;
 
@@ -169,11 +169,25 @@ public sealed class World : ObjectBase
     public Guid StartupCutsceneAssetId { get; set; } = Guid.Empty;
 
     /// <summary>
+    /// True for a demo world (ADR-0313): a world made for the editor, which opens, edits and plays it, and which the game
+    /// refuses to load (<see cref="GameplayExecutionPolicy.RefusesDemoWorlds"/>). Read from the <c>demo_world</c> key of the
+    /// .world; absent means false, also on a reload.
+    /// </summary>
+    public bool IsDemoWorld { get; set; }
+
+    /// <summary>
     /// The design resolution and mode this world declares (ADR-0087), or null to keep the project's
     /// <see cref="Configuration.Project.ProjectSettings.VirtualResolution"/>. Its <c>ScaleUI</c> is not read here: it
     /// stays a project setting.
     /// </summary>
     public Configuration.Project.VirtualResolutionSettings VirtualResolution { get; set; }
+
+    /// <summary>
+    /// True when the world declares <c>{ "mode": "Window" }</c> (ADR-0300): it uses the whole window and follows its size,
+    /// whatever the project's <see cref="Configuration.Project.ProjectSettings.VirtualResolution"/>. <see cref="VirtualResolution"/>
+    /// is then null.
+    /// </summary>
+    public bool UsesWindowResolution { get; set; }
 
     public GameplayModeRunner GameplayModeRunner { get; } = new();
     public GameplayEventBus GameplayEvents => GameplayModeRunner.Events;
@@ -214,9 +228,10 @@ public sealed class World : ObjectBase
     /// <summary>
     /// True while the world sleeps (ADR-0259): no entity of it is active, so no component is updated, drawn or registered
     /// anywhere, and the world keeps its entities, their flags, their resources and its proxy. The editor puts the edit
-    /// world to sleep while the play copy runs. Set by <see cref="Sleep"/> and <see cref="Wake"/> only.
+    /// world to sleep while the play copy runs, and a game can keep a world asleep while another one plays
+    /// (ADR-0293, <see cref="Application.GameManager.ResumeWorld"/>). Set by <see cref="Sleep"/> and <see cref="Wake"/> only.
     /// </summary>
-    internal bool IsAsleep { get; private set; }
+    public bool IsAsleep { get; private set; }
 
     /// <summary>
     /// Puts the world to sleep (ADR-0259): every active entity stops being active, which raises <c>OnDisable</c> on its
@@ -224,8 +239,15 @@ public sealed class World : ObjectBase
     /// entity or of a component changes, and it is not an end of play (<c>OnEndPlay</c> is not sent, and <c>HasBegunPlay</c>
     /// stays). An entity that enters or is enabled while the world sleeps stays inactive. Does nothing when the world is
     /// already asleep. A callback that throws is logged and the others are called.
+    /// <para/>
+    /// To leave a world and come back to it (ADR-0293): put it to sleep, install the other world with
+    /// <see cref="Application.GameManager.SetWorldToLoad(World)"/> (a world loaded by the caller, not by name:
+    /// <see cref="Application.GameManager.SetWorldToLoad(string)"/> throws while the current world sleeps), then give the
+    /// sleeping world back with <see cref="Application.GameManager.ResumeWorld"/>, which wakes it. The caller owns the sleeping
+    /// world meanwhile: the engine clears only the current world, so a caller that abandons it, or whose game closes while
+    /// the other world plays, calls <see cref="Clear"/> on it itself.
     /// </summary>
-    internal void Sleep()
+    public void Sleep()
     {
         if (IsAsleep)
         {
@@ -240,9 +262,10 @@ public sealed class World : ObjectBase
     /// Wakes the world (ADR-0259): every entity is evaluated again by the rule of ADR-0255, so an entity that is entered and
     /// enabled in its hierarchy becomes active and raises <c>OnEnable</c> on its components, the parent before its children,
     /// and one that was disabled while the world slept gets nothing. Does nothing when the world is not asleep.
-    /// A callback that throws is logged and the others are called.
+    /// A callback that throws is logged and the others are called. <see cref="Application.GameManager.ResumeWorld"/> wakes
+    /// the world it resumes.
     /// </summary>
-    internal void Wake()
+    public void Wake()
     {
         if (!IsAsleep)
         {
@@ -409,7 +432,7 @@ public sealed class World : ObjectBase
 
     /// <summary>
     /// Moves <paramref name="entities"/> by <paramref name="offset"/> in one frame, as a change of origin: the group is
-    /// translated as a whole, whatever its members were doing, and what is not in the group does not move (ADR-0290).
+    /// translated as a whole, whatever its members were doing, and what is not in the group does not move (ADR-0323).
     /// The root component of each entity is translated and the spatial index is updated, static entities included. An
     /// entity listed with one of its ancestors follows that ancestor and is not translated a second time; a child entity
     /// of a member follows it too, without being listed.
@@ -522,7 +545,7 @@ public sealed class World : ObjectBase
         SpatialServices.WorldIndex.ApplyPendingMoves();
 
         // Every transform is translated before any component is told: a component that looks the world up again at its new
-        // place (the character controller) reads the final positions of the whole group (ADR-0290).
+        // place (the character controller) reads the final positions of the whole group (ADR-0323).
         foreach (var entity in translated)
         {
             entity.NotifyShifted(offset);
@@ -1031,7 +1054,7 @@ public sealed class World : ObjectBase
             _isUpdating = false;
         }
 
-        // ADR-0290: a shift asked from the code that ran above lands here, after the entity loop and the proxy, so it never
+        // ADR-0323: a shift asked from the code that ran above lands here, after the entity loop and the proxy, so it never
         // cuts an update in two; the physics step and the render that follow see the entities at their new place.
         ApplyPendingEntityShifts();
     }
@@ -1474,7 +1497,7 @@ public sealed class World : ObjectBase
 
             var boundingFrustum = new BoundingFrustum(frame.ViewProjection);
 
-            // The depth warp (ADR-0289) draws a point lower or higher than it is stored: with it active, the frustum would
+            // The depth warp (ADR-0322) draws a point lower or higher than it is stored: with it active, the frustum would
             // cull an entity that the warp brings into view, so the volume tested is the horizontal extent of the frustum.
             if (DepthWarpView.Create(in frame).IsActive)
             {
@@ -1635,13 +1658,17 @@ public sealed class World : ObjectBase
             ? element["startup_cutscene_asset_id"].GetGuid()
             : Guid.Empty;
 
+        // Absent means absent: a reload never keeps the flag of the previous document.
+        IsDemoWorld = DemoWorldFlag.Read(element[DemoWorldFlag.Key], Name);
+
         if (element["environment"] is JObject environmentNode)
         {
             EnvironmentSettings.Load(environmentNode);
         }
 
         // Absent means absent: a reload never keeps the block of the previous document.
-        VirtualResolution = WorldVirtualResolutionReader.Read(element["virtual_resolution"], Name);
+        VirtualResolution = WorldVirtualResolutionReader.Read(element["virtual_resolution"], Name, out bool usesWindow);
+        UsesWindowResolution = usesWindow;
     }
 
     public bool IsPlayerController(Entity entity)

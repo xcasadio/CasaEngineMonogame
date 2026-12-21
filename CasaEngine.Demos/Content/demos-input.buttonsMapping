@@ -591,27 +591,6 @@
       }
     },
     {
-      "id": "5b0e6c2a-7f3d-4e19-9a61-0c8d2f4b7e35",
-      "name": "TileMap.GradientOverlay",
-      "game_pad_number": "One",
-      "button_behavior": "DigitalInput",
-      "analog_axis": "MouseX",
-      "invert": false,
-      "dead_zone": 0.75,
-      "key_button": {
-        "key": "D3",
-        "game_pad_button": "None",
-        "mouse_button": "LeftButton",
-        "input_device": "Keyboard"
-      },
-      "alternative_key_button": {
-        "key": "None",
-        "game_pad_button": "B",
-        "mouse_button": "LeftButton",
-        "input_device": "GamePad"
-      }
-    },
-    {
       "id": "d679a4a2-8442-e17e-c4cc-8b347ab743c0",
       "name": "TileMap.NextAnimation",
       "game_pad_number": "One",
@@ -2229,6 +2208,132 @@
       }
     },
     {
+      "id": "326733a1-f226-4d55-ae6b-13f52e83c73c",
+      "name": "WorldResume.Leave",
+      "game_pad_number": "One",
+      "button_behavior": "DigitalInput",
+      "analog_axis": "MouseX",
+      "invert": false,
+      "dead_zone": 0.75,
+      "key_button": {
+        "key": "Space",
+        "game_pad_button": "None",
+        "mouse_button": "LeftButton",
+        "input_device": "Keyboard"
+      },
+      "alternative_key_button": {
+        "key": "None",
+        "game_pad_button": "A",
+        "mouse_button": "LeftButton",
+        "input_device": "GamePad"
+      }
+    },
+    {
+      "id": "c7b8c212-a22b-446d-904d-2ca1d47046db",
+      "name": "WorldResume.Return",
+      "game_pad_number": "One",
+      "button_behavior": "DigitalInput",
+      "analog_axis": "MouseX",
+      "invert": false,
+      "dead_zone": 0.75,
+      "key_button": {
+        "key": "R",
+        "game_pad_button": "None",
+        "mouse_button": "LeftButton",
+        "input_device": "Keyboard"
+      },
+      "alternative_key_button": {
+        "key": "None",
+        "game_pad_button": "B",
+        "mouse_button": "LeftButton",
+        "input_device": "GamePad"
+      }
+    },
+    {
+      "id": "f2d83fab-0050-493f-b796-ca6ddbef7503",
+      "name": "SkinnedTintBlend.Next",
+      "game_pad_number": "One",
+      "button_behavior": "DigitalInput",
+      "analog_axis": "MouseX",
+      "invert": false,
+      "dead_zone": 0.75,
+      "key_button": {
+        "key": "Space",
+        "game_pad_button": "None",
+        "mouse_button": "LeftButton",
+        "input_device": "Keyboard"
+      },
+      "alternative_key_button": {
+        "key": "None",
+        "game_pad_button": "A",
+        "mouse_button": "LeftButton",
+        "input_device": "GamePad"
+      }
+    },
+    {
+      "id": "a90bef4f-aa12-4307-b822-39929bcb4a3a",
+      "name": "SkinnedTintBlend.Mode",
+      "game_pad_number": "One",
+      "button_behavior": "DigitalInput",
+      "analog_axis": "MouseX",
+      "invert": false,
+      "dead_zone": 0.75,
+      "key_button": {
+        "key": "B",
+        "game_pad_button": "None",
+        "mouse_button": "LeftButton",
+        "input_device": "Keyboard"
+      },
+      "alternative_key_button": {
+        "key": "None",
+        "game_pad_button": "X",
+        "mouse_button": "LeftButton",
+        "input_device": "GamePad"
+      }
+    },
+    {
+      "id": "fcda89cd-28ee-4f28-9a9a-a03101a4d82c",
+      "name": "SkinnedTintBlend.Layering",
+      "game_pad_number": "One",
+      "button_behavior": "DigitalInput",
+      "analog_axis": "MouseX",
+      "invert": false,
+      "dead_zone": 0.75,
+      "key_button": {
+        "key": "L",
+        "game_pad_button": "None",
+        "mouse_button": "LeftButton",
+        "input_device": "Keyboard"
+      },
+      "alternative_key_button": {
+        "key": "None",
+        "game_pad_button": "Y",
+        "mouse_button": "LeftButton",
+        "input_device": "GamePad"
+      }
+    },
+    {
+      "id": "5b0e6c2a-7f3d-4e19-9a61-0c8d2f4b7e35",
+      "name": "TileMap.GradientOverlay",
+      "game_pad_number": "One",
+      "button_behavior": "DigitalInput",
+      "analog_axis": "MouseX",
+      "invert": false,
+      "dead_zone": 0.75,
+      "key_button": {
+        "key": "D3",
+        "game_pad_button": "None",
+        "mouse_button": "LeftButton",
+        "input_device": "Keyboard"
+      },
+      "alternative_key_button": {
+        "key": "None",
+        "game_pad_button": "B",
+        "mouse_button": "LeftButton",
+        "input_device": "GamePad"
+      }
+    },
+    {
       "id": "301d3e7b-b18d-49d3-bb0c-b02a84473588",
       "name": "TriangleField.Interact",
       "game_pad_number": "One",
@@ -2461,4 +2566,3 @@
     }
   ]
 }
-

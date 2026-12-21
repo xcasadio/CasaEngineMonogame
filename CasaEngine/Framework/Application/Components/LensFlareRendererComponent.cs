@@ -245,7 +245,7 @@ public sealed class LensFlareRendererComponent : DrawableGameComponent, IViewFlu
                 source += frame.CameraPosition;
             }
 
-            // The scene is drawn warped (ADR-0289): the source is placed, and its depth tested, where the warp puts it.
+            // The scene is drawn warped (ADR-0322): the source is placed, and its depth tested, where the warp puts it.
             source = DepthWarp.Apply(source, in warp);
 
             if (!LensFlareLayout.TryComputeSourcePoint(source, frame.ViewProjection, width, height, out Point point))

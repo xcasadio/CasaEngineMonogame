@@ -225,7 +225,7 @@ public sealed class ParticleRuntimeInstance
     }
 
     /// <summary>
-    /// Moves the live particles of every world-space emitter by <paramref name="offset"/> (ADR-0290). The bounds of the
+    /// Moves the live particles of every world-space emitter by <paramref name="offset"/> (ADR-0323). The bounds of the
     /// instance are translated with them.
     /// </summary>
     internal void TranslateWorldSpaceParticles(Vector3 offset)

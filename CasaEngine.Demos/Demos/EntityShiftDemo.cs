@@ -24,7 +24,7 @@ using Microsoft.Xna.Framework.Graphics;
 namespace CasaEngine.Demos.Demos;
 
 /// <summary>
-/// Shifting a group of entities (ADR-0290): <c>World.ShiftEntities(entities, offset)</c> moves the entities the game picks by a
+/// Shifting a group of entities (ADR-0323): <c>World.ShiftEntities(entities, offset)</c> moves the entities the game picks by a
 /// vector, in one frame, as a change of origin, and nothing else moves. The scene holds a group of five entities (an orange
 /// column with a yellow ball as a child component, a blue static block, a cyan vehicle that slides on the ground and a purple
 /// block whose X translation is locked) and two things that are not in the group: a green block and a red column of a static

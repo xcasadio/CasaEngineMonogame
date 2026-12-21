@@ -241,7 +241,7 @@ public class SoundEmitterComponent : SceneComponent
     }
 
     /// <summary>
-    /// A spatial voice is shifted with the entity (ADR-0290): its position and the position its velocity is measured from move
+    /// A spatial voice is shifted with the entity (ADR-0323): its position and the position its velocity is measured from move
     /// by the same vector, so the jump is not heard as a speed (no Doppler spike), and the position the component compares with
     /// follows, so a still emitter pushes nothing.
     /// </summary>

@@ -12,7 +12,7 @@ using World = CasaEngine.Framework.Scene.World.World;
 namespace CasaEngine.Tests.Audio.Spatial;
 
 /// <summary>
-/// The audio of a shifted group (<c>World.ShiftEntities</c>, ADR-0290, decision D10): the listener and the spatial voices of the
+/// The audio of a shifted group (<c>World.ShiftEntities</c>, ADR-0323, decision D10): the listener and the spatial voices of the
 /// shifted entities keep a continuous velocity (the jump of the origin is not a speed, so no Doppler spike), the sources that are
 /// not shifted measure their speed relative to the listener without that jump, and the attenuation stays the one of the distance.
 /// </summary>

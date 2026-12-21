@@ -352,7 +352,7 @@ public sealed class LensFlareRendererGpuTests
     // ---- (7) the occlusion of ADR-0262 ----
 
     /// <summary>A query that never completes: it counts what the renderer does with it.</summary>
-    // ---- the depth warp (ADR-0289) ----
+    // ---- the depth warp (ADR-0322) ----
 
     // Pivot 0, strength 0.05: a source 10 units ahead is drawn at half its height. The source at (0, 10, -10) sits on the top
     // edge of the view of a 90 degree field; warped, at (0, 5, -10), it sits a quarter of the view below it: the test square

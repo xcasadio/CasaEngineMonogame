@@ -1141,6 +1141,14 @@
       "file_name": "SkinnedMesh\\rigid_character.model"
     },
     {
+      "id": "97f4f8cc-82d7-4f79-912b-a2d76f8b8c71",
+      "file_name": "SkinnedMesh\\blend_discs.gltf"
+    },
+    {
+      "id": "7dda5860-a4cc-4631-bb7d-b85bc26213ee",
+      "file_name": "SkinnedMesh\\blend_discs.model"
+    },
+    {
       "id": "7093fe82-182d-4e9a-b725-e54508ca1bb8",
       "file_name": "Cutscenes\\move_to_direct.cutscene"
     },
@@ -1176,6 +1184,12 @@
       "id": "b41f0a6c-2d58-4a19-9f73-0c5e8a91d2b4",
       "name": "menu_click",
       "file_name": "Audio\\menu_click.sound",
+      "asset_type": "sound"
+    },
+    {
+      "id": "6d2e9a41-7c35-4f08-b1d6-93a5e0c47f12",
+      "name": "cutscene_hit_spatial",
+      "file_name": "Audio\\cutscene_hit_spatial.sound",
       "asset_type": "sound"
     },
     {

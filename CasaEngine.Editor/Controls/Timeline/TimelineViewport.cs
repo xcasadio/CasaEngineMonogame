@@ -24,6 +24,9 @@ internal sealed class TimelineViewport : MGElement
     private TimelineItem? _draggedItem;
     private DragMode _dragMode = DragMode.None;
     private float _dragStartTime;
+
+    // The track under the cursor during a move, when the control lets an item change track (TrackChangeEnabled); else null.
+    private Guid? _dragTargetTrackId;
     private float _dragDuration;
     private float _dragGrabOffset;
     private bool _ignoreNextRelease;
@@ -33,7 +36,10 @@ internal sealed class TimelineViewport : MGElement
         None,
         Move,
         ResizeStart,
-        ResizeEnd
+        ResizeEnd,
+
+        // A drag to another track with the time locked (TimelineItem.CanChangeTrack).
+        ChangeTrack
     }
 
     public TimelineViewport(MGWindow window, TimelineControl owner)
@@ -92,7 +98,6 @@ internal sealed class TimelineViewport : MGElement
         float majorTickStep = TimelineTickCalculator.GetMajorTickStepSeconds(_owner.ViewTransform.PixelsPerSecond, TimelineControlMetrics.MajorTickTargetPixels);
         float minorTickStep = TimelineTickCalculator.GetMinorTickStepSeconds(majorTickStep);
         float contentLeft = timeAreaBounds.Left;
-        float contentRight = timeAreaBounds.Right;
         int startIndex = (int)MathF.Floor(Math.Max(0f, _owner.ViewTransform.ViewportXToTime(-TimelineControlMetrics.TimeAreaPaddingLeft)) / minorTickStep);
         int endIndex = (int)MathF.Ceiling(Math.Max(0f, _owner.ViewTransform.ViewportXToTime(timeAreaBounds.Width + TimelineControlMetrics.TimeAreaPaddingRight)) / minorTickStep) + 1;
         for (var index = startIndex; index <= endIndex; index++)
@@ -108,8 +113,9 @@ internal sealed class TimelineViewport : MGElement
                 break;
             }
 
+            // Up to the edges of the view, padding included: what scrolls in shows as soon as it enters the view.
             float x = contentLeft + _owner.ViewTransform.TimeToViewportX(timeSeconds);
-            if (x < contentLeft - TimelineControlMetrics.Epsilon || x > contentRight + TimelineControlMetrics.Epsilon)
+            if (x < layoutBounds.Left - TimelineControlMetrics.Epsilon || x > layoutBounds.Right + TimelineControlMetrics.Epsilon)
             {
                 continue;
             }
@@ -134,7 +140,9 @@ internal sealed class TimelineViewport : MGElement
             TimelineTrack lane = _owner.Model.Tracks[laneIndex];
             Rectangle laneBounds = _owner.GetTrackBounds(layoutBounds, laneIndex);
             bool isSelected = _owner.ViewState.SelectedTrackId == lane.Id;
-            Color laneColor = isSelected
+            Color laneColor = _draggedItem != null && _dragTargetTrackId == lane.Id && lane.Id != _draggedItem.TrackId
+                ? EditorThemePalette.AccentSelection * (0.35f * DA.Opacity)
+                : isSelected
                 ? EditorThemePalette.AccentSelection * (0.18f * DA.Opacity)
                 : (laneIndex % 2 == 0 ? Color.Transparent : Color.Black * (0.08f * DA.Opacity));
 
@@ -200,7 +208,9 @@ internal sealed class TimelineViewport : MGElement
             if (item.Kind == TimelineItemKind.Duration || item.Kind == TimelineItemKind.Range)
             {
                 float endX = timeAreaBounds.Left + _owner.ViewTransform.TimeToViewportX(renderedStart + Math.Max(0f, GetRenderedItemDuration(item)));
-                if (endX < timeAreaBounds.Left - TimelineControlMetrics.Epsilon || startX > timeAreaBounds.Right + TimelineControlMetrics.Epsilon)
+                // An item is skipped only when it is wholly out of the view: one that scrolls in is drawn as soon as it enters,
+                // cut by the edge of the view (ClipToBounds), not only once it reaches the time area inside the padding.
+                if (endX < layoutBounds.Left - TimelineControlMetrics.Epsilon || startX > layoutBounds.Right + TimelineControlMetrics.Epsilon)
                 {
                     continue;
                 }
@@ -209,7 +219,7 @@ internal sealed class TimelineViewport : MGElement
             }
             else
             {
-                if (startX < timeAreaBounds.Left - itemHalfSize || startX > timeAreaBounds.Right + itemHalfSize)
+                if (startX < layoutBounds.Left - itemHalfSize || startX > layoutBounds.Right + itemHalfSize)
                 {
                     continue;
                 }
@@ -224,7 +234,7 @@ internal sealed class TimelineViewport : MGElement
     private TimelineItemVisualState GetVisualState(TimelineItem item)
     {
         TimelineItemVisualState state = TimelineItemVisualState.None;
-        if (_owner.ViewState.SelectedItemId == item.Id)
+        if (_owner.IsItemSelected(item.Id))
         {
             state |= TimelineItemVisualState.Selected;
         }
@@ -234,7 +244,7 @@ internal sealed class TimelineViewport : MGElement
             state |= TimelineItemVisualState.Hovered;
         }
 
-        if (_draggedItem != null && _draggedItem.Id == item.Id)
+        if (_draggedItem != null && (_draggedItem.Id == item.Id || IsGroupDragMember(item)))
         {
             state |= TimelineItemVisualState.Dragging;
         }
@@ -284,7 +294,14 @@ internal sealed class TimelineViewport : MGElement
         }
 
         TimelineItem? hitEvent = lane != null ? HitTestAt(layoutPosition, layoutBounds, timeAreaBounds, lane).Item : null;
-        _owner.SetSelectedItemId(hitEvent?.Id, true);
+        if (hitEvent != null && _owner.MultiSelectEnabled && _owner.KeyboardHandler.Tracker.IsControlDown)
+        {
+            _owner.ToggleItemSelection(hitEvent.Id, true);
+        }
+        else
+        {
+            _owner.SetSelectedItemId(hitEvent?.Id, true);
+        }
 
         if (hitEvent == null)
         {
@@ -325,11 +342,18 @@ internal sealed class TimelineViewport : MGElement
             : new TimelineHitTestResult { Area = TimelineHitTestArea.None };
         _pressedItem = pressed.Item;
         _pressedArea = pressed.Area;
+
+        // With several items selectable, Ctrl+click changes the selection on release, and a press on an item of a group keeps the
+        // group so that a drag moves it all; a click without a drag then leaves that item alone selected, on release.
+        bool toggles = _owner.MultiSelectEnabled && _owner.KeyboardHandler.Tracker.IsControlDown;
         if (_pressedItem != null)
         {
-            _owner.SetSelectedItemId(_pressedItem.Id, true);
+            if (!toggles && !_owner.MovesGroup(_pressedItem.Id))
+            {
+                _owner.SetSelectedItemId(_pressedItem.Id, true);
+            }
         }
-        else
+        else if (!toggles)
         {
             _owner.SetSelectedItemId(null, true);
         }
@@ -389,6 +413,7 @@ internal sealed class TimelineViewport : MGElement
             TimelineHitTestArea.ResizeStart when _pressedItem.CanResizeStart => DragMode.ResizeStart,
             TimelineHitTestArea.ResizeEnd when _pressedItem.CanResizeEnd => DragMode.ResizeEnd,
             _ when _pressedItem.CanMove => DragMode.Move,
+            _ when _pressedItem.CanChangeTrack && _owner.TrackChangeEnabled && !_owner.MovesGroup(_pressedItem.Id) => DragMode.ChangeTrack,
             _ => DragMode.None,
         };
 
@@ -400,6 +425,7 @@ internal sealed class TimelineViewport : MGElement
         _draggedItem = _pressedItem;
         _dragMode = mode;
         _dragStartTime = _pressedItem.StartTime;
+        _dragTargetTrackId = null;
         _dragDuration = _pressedItem.Duration;
         _dragGrabOffset = 0f;
         if (mode == DragMode.Move && _owner.KeepGrabOffsetEnabled)
@@ -458,10 +484,22 @@ internal sealed class TimelineViewport : MGElement
                 break;
             }
 
+            case DragMode.ChangeTrack:
+            {
+                // The time stays: only the track under the cursor follows.
+                _dragStartTime = _draggedItem.StartTime;
+                _dragDuration = _draggedItem.Duration;
+                _dragTargetTrackId = _owner.GetTrackUnderY(layoutBounds, layoutPosition.Y)?.Id;
+                break;
+            }
+
             default:
             {
                 _dragStartTime = cursorTime;
                 _dragDuration = _draggedItem.Duration;
+                _dragTargetTrackId = _owner.TrackChangeEnabled && _dragMode == DragMode.Move && !_owner.MovesGroup(_draggedItem.Id)
+                    ? _owner.GetTrackUnderY(layoutBounds, layoutPosition.Y)?.Id
+                    : null;
                 break;
             }
         }
@@ -481,19 +519,35 @@ internal sealed class TimelineViewport : MGElement
         {
             _owner.CommitDraggedItemResize(_draggedItem.Id, _dragStartTime, _dragDuration);
         }
+        else if (_dragMode == DragMode.ChangeTrack)
+        {
+            // Only a release on another track commits, at the time of the item; no duplicate.
+            if (_dragTargetTrackId is { } targetTrackId && targetTrackId != _draggedItem.TrackId)
+            {
+                _owner.CommitDraggedItem(_draggedItem.Id, _draggedItem.StartTime, targetTrackId);
+            }
+        }
         else if (controlDown)
         {
             _owner.DuplicateDraggedItem(_draggedItem.Id, _dragStartTime);
         }
         else
         {
-            _owner.CommitDraggedItemTime(_draggedItem.Id, _dragStartTime);
+            if (_owner.MovesGroup(_draggedItem.Id))
+            {
+                _owner.CommitDraggedItems(_draggedItem.Id, _dragStartTime);
+            }
+            else
+            {
+                _owner.CommitDraggedItem(_draggedItem.Id, _dragStartTime, _dragTargetTrackId);
+            }
         }
 
         _draggedItem = null;
         _pressedItem = null;
         _dragMode = DragMode.None;
         _dragGrabOffset = 0f;
+        _dragTargetTrackId = null;
         _ignoreNextRelease = true;
         _owner.InvalidateViewPresentation();
     }
@@ -641,7 +695,23 @@ internal sealed class TimelineViewport : MGElement
             return _dragStartTime;
         }
 
+        if (IsGroupDragMember(item))
+        {
+            // The other selected items follow the dragged one by the same offset, as the release will move them.
+            return MathF.Max(0f, item.StartTime + (_dragStartTime - _draggedItem!.StartTime));
+        }
+
         return item.StartTime;
+    }
+
+    // An item that a group move carries along with the dragged item (MultiSelectEnabled): selected, not the dragged one.
+    private bool IsGroupDragMember(TimelineItem item)
+    {
+        return _draggedItem != null
+            && _dragMode == DragMode.Move
+            && _draggedItem.Id != item.Id
+            && _owner.MovesGroup(_draggedItem.Id)
+            && _owner.IsItemSelected(item.Id);
     }
 
     private float GetRenderedItemDuration(TimelineItem item)

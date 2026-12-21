@@ -81,6 +81,12 @@ public static class CutsceneActionPropertyEditor
             RepeatCutsceneActionData repeat => repeat.FormatErrors,
             AtCutsceneActionData at => at.FormatErrors,
             ExitOnInputCutsceneActionData exitOnInput => exitOnInput.FormatErrors,
+            EventCutsceneActionData eventAction => eventAction.FormatErrors,
+            PlayClipCutsceneActionData playClip => playClip.FormatErrors,
+            FaceEntityCutsceneActionData faceEntity => faceEntity.FormatErrors,
+            MoveRelativeCutsceneActionData moveRelative => moveRelative.FormatErrors,
+            MoveByCutsceneActionData moveBy => moveBy.FormatErrors,
+            RestoreTransformCutsceneActionData restoreTransform => restoreTransform.FormatErrors,
             _ => null,
         };
     }
@@ -120,6 +126,9 @@ public static class CutsceneActionPropertyEditor
                 Identifier<PlaySoundCutsceneActionData>("sound_asset_id", a => a.SoundAssetId, (a, v) => a.SoundAssetId = v).Means(CutsceneActionPropertySemantic.Sound),
                 Number<PlaySoundCutsceneActionData>("volume", a => a.Volume, (a, v) => a.Volume = v).Within(0, 1),
                 Text<PlaySoundCutsceneActionData>("bus_name", a => a.BusName, (a, v) => a.BusName = v),
+                Text<PlaySoundCutsceneActionData>("entity", a => a.EntityName, (a, v) => a.EntityName = v).Means(CutsceneActionPropertySemantic.Entity),
+                Text<PlaySoundCutsceneActionData>("bone", a => a.Bone, (a, v) => a.Bone = v),
+                Flag<PlaySoundCutsceneActionData>("follow", a => a.Follow, (a, v) => a.Follow = v),
                 Choice<PlaySoundCutsceneActionData, CutsceneAudioLifetime>("lifetime", a => a.Lifetime, (a, v) => a.Lifetime = v),
             ],
             [CutsceneActionTypes.PlayMusic] =
@@ -214,6 +223,52 @@ public static class CutsceneActionPropertyEditor
                 Text<TintSpriteCutsceneActionData>("entity", a => a.EntityName, (a, v) => a.EntityName = v).Means(CutsceneActionPropertySemantic.Entity),
                 NullableColor<TintSpriteCutsceneActionData>("color", a => a.Color, (a, v) => a.Color = v),
                 NullableNumber<TintSpriteCutsceneActionData>("duration", a => a.Duration, (a, v) => a.Duration = v).Within(0),
+            ],
+            [CutsceneActionTypes.Event] =
+            [
+                Text<EventCutsceneActionData>("name", a => a.Name, (a, v) => a.Name = v),
+                Text<EventCutsceneActionData>("payload", a => a.Payload, (a, v) => a.Payload = v),
+            ],
+            [CutsceneActionTypes.PlayClip] =
+            [
+                Text<PlayClipCutsceneActionData>("entity", a => a.EntityName, (a, v) => a.EntityName = v).Means(CutsceneActionPropertySemantic.Entity),
+                Text<PlayClipCutsceneActionData>("clip", a => a.Clip, (a, v) => a.Clip = v),
+                Flag<PlayClipCutsceneActionData>("loop", a => a.Loop, (a, v) => a.Loop = v),
+                Choice<PlayClipCutsceneActionData, PlayClipWait>("wait", a => a.Wait, (a, v) => a.Wait = v),
+                Flag<PlayClipCutsceneActionData>("hold", a => a.Hold, (a, v) => a.Hold = v),
+                Number<PlayClipCutsceneActionData>("speed", a => a.Speed, (a, v) => a.Speed = v).Within(0, null, true),
+                Number<PlayClipCutsceneActionData>("fade_seconds", a => a.FadeSeconds, (a, v) => a.FadeSeconds = v).Within(0),
+                Number<PlayClipCutsceneActionData>("start_seconds", a => a.StartSeconds, (a, v) => a.StartSeconds = v).Within(0),
+                Text<PlayClipCutsceneActionData>("start_seconds_add", a => a.StartSecondsAddParameter, (a, v) => a.StartSecondsAddParameter = v),
+            ],
+            [CutsceneActionTypes.FaceEntity] =
+            [
+                Text<FaceEntityCutsceneActionData>("entity", a => a.EntityName, (a, v) => a.EntityName = v).Means(CutsceneActionPropertySemantic.Entity),
+                Text<FaceEntityCutsceneActionData>("toward", a => a.TowardName, (a, v) => a.TowardName = v).Means(CutsceneActionPropertySemantic.Entity),
+                Number<FaceEntityCutsceneActionData>("seconds", a => a.Seconds, (a, v) => a.Seconds = v).Within(0),
+                Number<FaceEntityCutsceneActionData>("yaw_offset_degrees", a => a.YawOffsetDegrees, (a, v) => a.YawOffsetDegrees = v),
+            ],
+            [CutsceneActionTypes.MoveRelative] =
+            [
+                Text<MoveRelativeCutsceneActionData>("entity", a => a.EntityName, (a, v) => a.EntityName = v).Means(CutsceneActionPropertySemantic.Entity),
+                Text<MoveRelativeCutsceneActionData>("toward", a => a.TowardName, (a, v) => a.TowardName = v).Means(CutsceneActionPropertySemantic.Entity),
+                Number<MoveRelativeCutsceneActionData>("stop_distance", a => a.StopDistance, (a, v) => a.StopDistance = v).Within(0),
+                Text<MoveRelativeCutsceneActionData>("stop_distance_add", a => a.StopDistanceAddParameter, (a, v) => a.StopDistanceAddParameter = v),
+                Number<MoveRelativeCutsceneActionData>("seconds", a => a.Seconds, (a, v) => a.Seconds = v).Within(0),
+                Flag<MoveRelativeCutsceneActionData>("keep_height", a => a.KeepHeight, (a, v) => a.KeepHeight = v),
+            ],
+            [CutsceneActionTypes.MoveBy] =
+            [
+                Text<MoveByCutsceneActionData>("entity", a => a.EntityName, (a, v) => a.EntityName = v).Means(CutsceneActionPropertySemantic.Entity),
+                Vector<MoveByCutsceneActionData>("offset", a => a.Offset, (a, v) => a.Offset = v),
+                Number<MoveByCutsceneActionData>("seconds", a => a.Seconds, (a, v) => a.Seconds = v).Within(0),
+            ],
+            [CutsceneActionTypes.RestoreTransform] =
+            [
+                Text<RestoreTransformCutsceneActionData>("entity", a => a.EntityName, (a, v) => a.EntityName = v).Means(CutsceneActionPropertySemantic.Entity),
+                Flag<RestoreTransformCutsceneActionData>("position", a => a.Position, (a, v) => a.Position = v),
+                Flag<RestoreTransformCutsceneActionData>("rotation", a => a.Rotation, (a, v) => a.Rotation = v),
+                Number<RestoreTransformCutsceneActionData>("seconds", a => a.Seconds, (a, v) => a.Seconds = v).Within(0),
             ],
             [CutsceneActionTypes.ExitOnInput] =
             [

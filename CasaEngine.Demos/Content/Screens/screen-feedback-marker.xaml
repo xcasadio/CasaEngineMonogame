@@ -1,0 +1,16 @@
+<Window xmlns="clr-namespace:MGUI.Core.UI.XAML;assembly=MGUI.Core"
+        Left="40" Top="30" Width="80" Height="24"
+        IsTitleBarVisible="False"
+        IsUserResizable="False"
+        Padding="0">
+
+  <!-- The user interface element of the screen feedback demo: four solid bands of different colours, so that the pass can
+       be told to run after the interface (a pass drawn before it would leave this element unmoved). The colours are the
+       ones the demo reads back; they are not predicted from here. -->
+  <StackPanel Orientation="Horizontal" Spacing="0">
+    <Border Width="20" Height="24" BorderThickness="0" Background="rgba(250,40,40,255)" />
+    <Border Width="20" Height="24" BorderThickness="0" Background="rgba(40,250,40,255)" />
+    <Border Width="20" Height="24" BorderThickness="0" Background="rgba(40,40,250,255)" />
+    <Border Width="20" Height="24" BorderThickness="0" Background="rgba(250,250,40,255)" />
+  </StackPanel>
+</Window>

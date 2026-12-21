@@ -36,6 +36,10 @@ public static class ShaderParameterNames
     internal const string SkinnedOverrideCoverage = "SkinnedOverrideCoverage";
     internal const string SkinnedDoubleSided = "SkinnedDoubleSided";
     internal const string SkinnedPremultiplyOutput = "SkinnedPremultiplyOutput";
+    internal const string SkinnedTintColor = "SkinnedTintColor";
+    internal const string SkinnedTintAmount = "SkinnedTintAmount";
+    internal const string SkinnedBaseTintColor = "SkinnedBaseTintColor";
+    internal const string SkinnedBaseTintAmount = "SkinnedBaseTintAmount";
     public const string NormalTexture = "NormalTexture";
     public const string DetailTexture = "DetailTexture";
     public const string HasDetailTexture = "HasDetailTexture";
@@ -96,7 +100,7 @@ public static class ShaderParameterNames
     /// <summary>1 when the environment cube already holds linear light (a cube built from a .hdr panorama).</summary>
     public const string EnvironmentCubeIsLinear = "EnvironmentCubeIsLinear";
 
-    // --- Fog (ADR-0288): declared by the lit shaders (Fog.fxh), bound by EnvironmentShaderBinder ---
+    // --- Fog (ADR-0321): declared by the lit shaders (Fog.fxh), bound by EnvironmentShaderBinder ---
     /// <summary>Fog mode as a float: 0 = off, 1 = linear, 2 = exponential, 3 = exponential squared.</summary>
     public const string FogMode = "FogMode";
     /// <summary>Fog colour, in the colour space of the output (decoded to linear light when the view draws through the HDR target).</summary>
@@ -106,7 +110,7 @@ public static class ShaderParameterNames
     /// <summary>x = 1 when the height attenuation is on, y = height, z = falloff rate.</summary>
     public const string FogHeightParameters = "FogHeightParameters";
 
-    // --- Depth warp (ADR-0289): declared by the effects that draw geometry (DepthWarp.fxh), written at every draw by DepthWarpShaderBinder ---
+    // --- Depth warp (ADR-0322): declared by the effects that draw geometry (DepthWarp.fxh), written at every draw by DepthWarpShaderBinder ---
     /// <summary>xyz = eye of the camera of the view, w = warp strength (0 disables the warp).</summary>
     public const string WarpEyeStrength = "WarpEyeStrength";
     /// <summary>xyz = unit forward axis of the camera of the view, w = pivot height.</summary>

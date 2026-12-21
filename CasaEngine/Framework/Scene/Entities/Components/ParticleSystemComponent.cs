@@ -322,7 +322,7 @@ public class ParticleSystemComponent : SceneComponent
 
     /// <summary>
     /// The live particles of a world-space emitter keep their absolute position, so they are moved by the same vector as the
-    /// entity (ADR-0290) and the effect does not stay behind. A local-space emitter follows the transform and needs nothing.
+    /// entity (ADR-0323) and the effect does not stay behind. A local-space emitter follows the transform and needs nothing.
     /// </summary>
     internal override void OnEntityShifted(Vector3 offset)
     {

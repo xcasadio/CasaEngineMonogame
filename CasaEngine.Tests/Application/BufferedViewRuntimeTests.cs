@@ -146,4 +146,38 @@ public class BufferedViewRuntimeTests
         Assert.Throws<ArgumentException>(() =>
             new VirtualResolutionPresenter(null, VirtualResolutionMode.IntegerFit, 400, 240, 1200, 720));
     }
+
+    [Fact]
+    public void NativeFit_IsBuffered_AndPresentsLikeBufferedFit()
+    {
+        Assert.True(VirtualResolutionMode.NativeFit.IsBuffered());
+        Assert.Equal(
+            VirtualResolutionLayout.ComputePresentation(1092, 720, 320, 240, VirtualResolutionMode.BufferedFit),
+            VirtualResolutionLayout.ComputePresentation(1092, 720, 320, 240, VirtualResolutionMode.NativeFit));
+    }
+
+    [Fact]
+    public void ANativeFitPresenter_HasATargetOfThePresentedSize_AndMapsTheWindowOneToOne()
+    {
+        var presenter = new VirtualResolutionPresenter(null, VirtualResolutionMode.NativeFit, 320, 240, 1920, 1080);
+
+        Assert.Equal(new Rectangle(240, 0, 1440, 1080), presenter.PresentedRect);
+        Assert.Equal(1440, presenter.TargetWidth);
+        Assert.Equal(1080, presenter.TargetHeight);
+        Assert.Equal(320, presenter.VirtualWidth);
+        Assert.Equal(new Point(10, 20), presenter.WindowToVirtualPixel(new Point(250, 20)));
+
+        presenter.Resize(1092, 720);
+        Assert.Equal(960, presenter.TargetWidth);
+        Assert.Equal(720, presenter.TargetHeight);
+    }
+
+    [Fact]
+    public void ABufferedFitPresenter_KeepsATargetOfTheVirtualSize()
+    {
+        var presenter = new VirtualResolutionPresenter(null, VirtualResolutionMode.BufferedFit, 320, 240, 1920, 1080);
+
+        Assert.Equal(320, presenter.TargetWidth);
+        Assert.Equal(240, presenter.TargetHeight);
+    }
 }

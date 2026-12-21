@@ -5,7 +5,7 @@
 > **Summary:** The per-world render-only depth warp: the `depth_warp` settings block and its keys, the formula and its C# reference, which passes and shaders apply it and which do not, how the draw query and the lens flare follow it, per-view resolution, the editor section and the Depth warp demo.
 > **Code:** `CasaEngine/Framework/Rendering/Environment/DepthWarpSettings.cs`, `WorldEnvironmentSettings.cs`, `EnvironmentResolver.cs`, `CasaEngine/Framework/Rendering/DepthWarp.cs`, `DepthWarpShaderBinder.cs`, `CasaEngine/Content/Shaders/DepthWarp.fxh`, `CasaEngine/Framework/Scene/World/World.cs` (draw query), `CasaEngine/Framework/Application/Components/LensFlareRendererComponent.cs`, `CasaEngine.Editor/Controls/EntityDetailsPanel.cs`, `CasaEngine.Demos/Demos/DepthWarpDemo.cs`
 
-A world can flatten the heights of what it draws with the depth from the camera, so that a field of tall objects falls away toward the horizon. The warp changes where the geometry is drawn and nothing else: collisions, physics, picking and gameplay code keep the real geometry. It is set per world and replaceable per view. Decision: ADR-0289. It is off by default: a world without a `depth_warp` block renders exactly as before.
+A world can flatten the heights of what it draws with the depth from the camera, so that a field of tall objects falls away toward the horizon. The warp changes where the geometry is drawn and nothing else: collisions, physics, picking and gameplay code keep the real geometry. It is set per world and replaceable per view. Decision: ADR-0322. It is off by default: a world without a `depth_warp` block renders exactly as before.
 
 ## Settings: the `depth_warp` key
 

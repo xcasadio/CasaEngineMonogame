@@ -156,7 +156,7 @@ BEGIN_CONSTANTS
     float3 FogColor;
     float4 FogDistanceParameters;
     float4 FogHeightParameters;
-    // Depth warp (ADR-0289), written by DepthWarpShaderBinder at every draw: see DepthWarp.fxh.
+    // Depth warp (ADR-0322), written by DepthWarpShaderBinder at every draw: see DepthWarp.fxh.
     float4 WarpEyeStrength;
     float4 WarpForwardPivot;
     float4 WarpViewProjRowY;
@@ -678,6 +678,26 @@ VSOutputPixelLightingTxTan VSBasicPixelLightingTxTan(VSInputNmTxTan vin)
 }
 
 
+// Vertex shader: pixel lighting + texture + tangent + vertex color (static meshes with vertex colours, ADR-0299).
+VSOutputPixelLightingTxTan VSBasicPixelLightingTxTanVc(VSInputNmTxTanVc vin)
+{
+    VSOutputPixelLightingTxTan vout;
+
+    CommonVSOutputPixelLighting cout = ComputeCommonVSOutputPixelLighting(vin.Position, vin.Normal);
+
+    vout.PositionPS = cout.Pos_ps;
+    vout.PositionWS = float4(cout.Pos_ws, 1);
+    vout.NormalWS = cout.Normal_ws;
+    vout.Diffuse.rgb = DecodeColor(vin.Color.rgb);
+    vout.Diffuse.a = vin.Color.a * DiffuseColor.a;
+    vout.TexCoord = vin.TexCoord;
+    vout.TangentWS = normalize(mul(vin.Tangent.xyz, (float3x3)World));
+    vout.BitangentWS = cross(vout.NormalWS, vout.TangentWS) * vin.Tangent.w;
+
+    return vout;
+}
+
+
 // Pixel shader: pixel lighting + texture + normal map.
 float4 PSBasicPixelLightingTxNorm(VSOutputPixelLightingTxTan pin) : SV_Target0
 {
@@ -806,3 +826,10 @@ TECHNIQUE(LitForward_PixelLighting_Texture_NormalMap, VSBasicPixelLightingTxTan,
 TECHNIQUE(LitForward_PixelLighting_Reflection, VSBasicPixelLighting, PSBasicPixelLightingReflection);
 TECHNIQUE(LitForward_PixelLighting_Texture_Reflection, VSBasicPixelLightingTx, PSBasicPixelLightingTxReflection);
 TECHNIQUE(LitForward_PixelLighting_Texture_NormalMap_Reflection, VSBasicPixelLightingTxTan, PSBasicPixelLightingTxNormReflection);
+
+// Vertex colour variants of the normal map and reflection techniques (ADR-0299): the same pixel shaders, the vertex colour
+// multiplies the diffuse colour as in the other _VertexColor techniques.
+TECHNIQUE(LitForward_PixelLighting_Texture_NormalMap_VertexColor, VSBasicPixelLightingTxTanVc, PSBasicPixelLightingTxNorm);
+TECHNIQUE(LitForward_PixelLighting_Reflection_VertexColor, VSBasicPixelLightingVc, PSBasicPixelLightingReflection);
+TECHNIQUE(LitForward_PixelLighting_Texture_Reflection_VertexColor, VSBasicPixelLightingTxVc, PSBasicPixelLightingTxReflection);
+TECHNIQUE(LitForward_PixelLighting_Texture_NormalMap_Reflection_VertexColor, VSBasicPixelLightingTxTanVc, PSBasicPixelLightingTxNormReflection);

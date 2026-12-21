@@ -18,6 +18,8 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
     private SkinnedMeshRendererComponent _skinnedMeshRendererComponent;
     private SkinnedMesh _skinnedMesh;
     private SkinnedMeshAnimationRuntime _animationRuntime;
+    private SkinnedMeshAnimationRuntime _indexedPoseRuntime;
+    private int _indexedPoseVersion;
     private RiggedModelPoseProvider _legacyPoseProvider;
     private readonly List<TwoBoneIkConstraint> _twoBoneIkConstraints = new();
     private readonly List<LookAtConstraint> _lookAtConstraints = new();
@@ -37,6 +39,11 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
     private float _footLockPendingDeltaSeconds;
     private bool _footLockApplyConstraints = true;
     private float _animationPlaybackSpeed = 1f;
+    private int _animationPlayGeneration;
+    private float _tintAmount;
+    private Vector3 _baseTintColor = Vector3.One;
+    private float _baseTintAmount;
+    private float _opacity = 1f;
 
     public Guid SkinnedMeshAssetId { get; set; } = Guid.Empty;
     public SkinnedMesh SkinnedMesh
@@ -90,6 +97,85 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
     /// </summary>
     public LitPbrMaterial PbrMaterial { get; set; }
 
+    /// <summary>
+    /// Colour the final colour of every pixel of this component tends to, by <see cref="TintAmount"/>
+    /// (<c>lerp(colour, TintColor, TintAmount)</c>, ADR-0295). Default white. Not serialized, not shown in the editor grid.
+    /// </summary>
+    [Browsable(false)]
+    public Vector3 TintColor { get; set; } = Vector3.One;
+
+    /// <summary>
+    /// How far the final colour goes towards <see cref="TintColor"/>, from 0 (no effect, the default) to 1 (the tint colour).
+    /// Clamped to [0, 1]. The alpha is not touched. Not serialized, not shown in the editor grid.
+    /// </summary>
+    [Browsable(false)]
+    public float TintAmount
+    {
+        get => _tintAmount;
+        set => _tintAmount = Math.Clamp(value, 0f, 1f);
+    }
+
+    /// <summary>
+    /// Colour the modulation colour of every pixel of this component tends to, by <see cref="BaseTintAmount"/>, before its product with
+    /// the texture: <c>texel * lerp(m, BaseTintColor, BaseTintAmount)</c>, where <c>m</c> is the modulation colour the shader receives
+    /// (ADR-0296). A display colour, the same value in every colour pipeline mode. Default white. Components are brought to 0 or more
+    /// with no upper bound (a target above 1 brightens the texture); a NaN or infinite component becomes 0. Not serialized, not shown
+    /// in the editor grid.
+    /// </summary>
+    [Browsable(false)]
+    public Vector3 BaseTintColor
+    {
+        get => _baseTintColor;
+        set => _baseTintColor = new Vector3(
+            NormalizeBaseTintComponent(value.X),
+            NormalizeBaseTintComponent(value.Y),
+            NormalizeBaseTintComponent(value.Z));
+    }
+
+    /// <summary>
+    /// How far the modulation colour goes towards <see cref="BaseTintColor"/>, from 0 (no effect, the default) to 1 (the target colour).
+    /// Clamped to [0, 1]; a NaN becomes 0. The alpha is not touched. Not serialized, not shown in the editor grid.
+    /// </summary>
+    [Browsable(false)]
+    public float BaseTintAmount
+    {
+        get => _baseTintAmount;
+        set => _baseTintAmount = float.IsNaN(value) ? 0f : Math.Clamp(value, 0f, 1f);
+    }
+
+    private static float NormalizeBaseTintComponent(float value)
+        => float.IsFinite(value) ? Math.Max(value, 0f) : 0f;
+
+    /// <summary>
+    /// When set, the <c>OPAQUE</c> and <c>MASK</c> primitives of this component are drawn in the transparent queue with this blend
+    /// mode (ADR-0292 states); a primitive already <c>BLEND</c> in the asset keeps its own mode (ADR-0295). A blended component is
+    /// left out of the depth prepass and does not cast shadows. Default null: no effect. Not serialized, not shown in the editor grid.
+    /// </summary>
+    [Browsable(false)]
+    public RiggedMaterialBlendMode? BlendModeOverride { get; set; }
+
+    /// <summary>
+    /// Opacity of the blended primitives of this component, from 0 to 1 (default 1). Clamped to [0, 1]. Multiplies the coverage of the
+    /// blend, so for the additive and subtractive modes it weights the contribution. Has no effect on an opaque primitive while
+    /// <see cref="BlendModeOverride"/> is null. Not serialized, not shown in the editor grid.
+    /// </summary>
+    [Browsable(false)]
+    public float Opacity
+    {
+        get => _opacity;
+        set => _opacity = Math.Clamp(value, 0f, 1f);
+    }
+
+    /// <summary>
+    /// Which layers of the blended primitives of this component are blended (ADR-0316). <see cref="SkinnedBlendLayering.NearestLayer"/>
+    /// writes the depth of the component's blended primitives before their colour, so only the nearest surface is blended: a
+    /// translucent model has the same intensity everywhere instead of being stronger where it covers itself. Default
+    /// <see cref="SkinnedBlendLayering.AllLayers"/>: no effect. Has no effect on a component without blended primitives. Not
+    /// serialized, not shown in the editor grid.
+    /// </summary>
+    [Browsable(false)]
+    public SkinnedBlendLayering BlendLayering { get; set; }
+
     public SkeletonDefinition SkeletonDefinition => _animationRuntime?.SkeletonDefinition ?? SkinnedMesh?.RiggedModel?.SkeletonDefinition;
 
     public SkeletonPoseModel CurrentModelPose => _animationRuntime?.ModelPose;
@@ -133,6 +219,11 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
         get => _animationPlaybackSpeed;
         set
         {
+            if (_animationPlaybackSpeed != value)
+            {
+                _animationPlayGeneration++;
+            }
+
             _animationPlaybackSpeed = value;
             ApplyPlaybackSpeedToRuntime();
         }
@@ -163,6 +254,38 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
             }
 
             return -1;
+        }
+    }
+
+    /// <summary>
+    /// Counts the calls that took this component's animation over: it rises on each <see cref="PlayAnimation(string, bool)"/>
+    /// that finds its clip, <see cref="PlayAnimation(int, bool)"/>, <see cref="CrossFadeToAnimation(int, float, bool)"/>,
+    /// <see cref="CrossFadeToAnimation(int, float, AnimationCrossFadeSettings, bool)"/> (the other overloads call these),
+    /// <see cref="PlayAnimationGraph"/>, <see cref="StopAnimation"/>, <see cref="PauseAnimation"/> and each change of
+    /// <see cref="AnimationPlaybackSpeed"/> to another value. A caller that starts an animation notes the value
+    /// after its own call, and any other value later means that another caller took the component. The component keeps the
+    /// value across the recreation of its animation runtime. Not serialized, not copied by the copy constructor.
+    /// </summary>
+    [Browsable(false)]
+    public int AnimationPlayGeneration => _animationPlayGeneration;
+
+    /// <summary>
+    /// True when the animation started by the last play call is over, so that nothing more of it will play: the current
+    /// non-looping clip reached its end and is not being cross-faded out, or no clip or graph plays any more (stopped, or the
+    /// runtime was recreated). A paused or looping animation is not over. While a cross-fade is in progress it is not over:
+    /// the end reached by the clip being faded out does not count.
+    /// </summary>
+    internal bool HasAnimationEnded
+    {
+        get
+        {
+            var controller = _animationRuntime?.AnimationController;
+            if (controller == null || controller.HasAnimationGraph || controller.CurrentState == null)
+            {
+                return true;
+            }
+
+            return controller.TargetState == null && controller.CurrentState.EndReached;
         }
     }
 
@@ -198,6 +321,13 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
         _skinningModeSelection = other._skinningModeSelection;
         Material = other.Material;
         PbrMaterial = other.PbrMaterial;
+        TintColor = other.TintColor;
+        _tintAmount = other._tintAmount;
+        _baseTintColor = other._baseTintColor;
+        _baseTintAmount = other._baseTintAmount;
+        BlendModeOverride = other.BlendModeOverride;
+        _opacity = other._opacity;
+        BlendLayering = other.BlendLayering;
         _animationPlaybackSpeed = other._animationPlaybackSpeed;
 
         for (var constraintIndex = 0; constraintIndex < other._twoBoneIkConstraints.Count; constraintIndex++)
@@ -266,6 +396,7 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
         // therefore advances the lock blends by 0 s.
         _footLockPendingDeltaSeconds = elapsedTime;
         _animationRuntime?.Update(elapsedTime);
+        MarkBoundingBoxDirtyWhenPoseChanged();
 
         base.Update(elapsedTime);
     }
@@ -291,21 +422,42 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
             CastShadows,
             ReceiveShadows,
             Material,
-            PbrMaterial);
+            PbrMaterial,
+            TintColor,
+            _tintAmount,
+            BlendModeOverride,
+            _opacity,
+            _baseTintColor,
+            _baseTintAmount,
+            BlendLayering);
     }
 
+    /// <summary>
+    /// The world bounds of the mesh in its current pose: the skinning boxes of each mesh moved by the skinning palette
+    /// (<see cref="SkinnedMeshBounds"/>), or its bind-space extent for a mesh without vertices.
+    /// </summary>
     public override BoundingBox GetBoundingBox()
     {
-        if (SkinnedMesh?.RiggedModel != null)
+        var riggedModel = SkinnedMesh?.RiggedModel;
+        if (riggedModel?.Meshes != null)
         {
             bool hasBounds = false;
             BoundingBox bounds = default;
-            var poseProvider = GetPoseProvider(SkinnedMesh.RiggedModel);
+            var poseProvider = GetPoseProvider(riggedModel);
+            var palette = poseProvider?.SkinningPalette;
 
-            foreach (var mesh in SkinnedMesh.RiggedModel.Meshes)
+            for (var meshIndex = 0; meshIndex < riggedModel.Meshes.Length; meshIndex++)
             {
-                var meshNodeTransform = poseProvider?.GetMeshNodeTransform(mesh) ?? SkinnedMesh.RiggedModel.GetMeshNodeTransform(mesh);
+                var mesh = riggedModel.Meshes[meshIndex];
+                var meshNodeTransform = poseProvider?.GetMeshNodeTransform(mesh) ?? riggedModel.GetMeshNodeTransform(mesh);
                 var meshWorld = WorldMatrixWithScale * meshNodeTransform;
+                var jointBoxes = riggedModel.GetSkinnedJointBoxes(meshIndex);
+                if (jointBoxes != null && jointBoxes.Length > 0)
+                {
+                    SkinnedMeshBounds.Expand(jointBoxes, palette, meshWorld, ref bounds, ref hasBounds);
+                    continue;
+                }
+
                 var meshBounds = new BoundingBox(mesh.Min, mesh.Max).Transform(meshWorld);
 
                 if (!hasBounds)
@@ -375,6 +527,8 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
             return false;
         }
 
+        _animationPlayGeneration++;
+
         ApplyPlaybackSpeedToRuntime();
         return true;
     }
@@ -392,6 +546,7 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
     {
         EnsureAnimationRuntime();
         _animationRuntime?.PlayAnimation(animationIndex, loop);
+        _animationPlayGeneration++;
         ApplyPlaybackSpeedToRuntime();
     }
 
@@ -410,6 +565,7 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
     {
         EnsureAnimationRuntime();
         _animationRuntime?.CrossFadeToAnimation(animationIndex, durationSeconds, loop);
+        _animationPlayGeneration++;
         ApplyPlaybackSpeedToRuntime();
     }
 
@@ -418,6 +574,7 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
     {
         EnsureAnimationRuntime();
         _animationRuntime?.CrossFadeToAnimation(animationIndex, durationSeconds, settings, loop);
+        _animationPlayGeneration++;
         ApplyPlaybackSpeedToRuntime();
     }
 
@@ -425,16 +582,19 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
     {
         EnsureAnimationRuntime();
         _animationRuntime?.PlayAnimationGraph(graphRoot);
+        _animationPlayGeneration++;
     }
 
     public void StopAnimation()
     {
         EnsureAnimationRuntime();
         _animationRuntime?.StopAnimation();
+        _animationPlayGeneration++;
     }
 
     public void PauseAnimation()
     {
+        _animationPlayGeneration++;
         EnsureAnimationRuntime();
         _animationRuntime?.PauseAnimation();
     }
@@ -449,6 +609,17 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
     {
         EnsureAnimationRuntime();
         _animationRuntime?.SeekAnimation(timeSeconds);
+    }
+
+    /// <summary>
+    /// Plays the current clip up to <paramref name="timeSeconds"/>, as one step of <paramref name="elapsedSeconds"/>, with its
+    /// event keyframes and its looped and finished signals: the pose a cutscene director on a game-driven clock gives a
+    /// paused clip at each step (ADR-0304). Does not change <see cref="AnimationPlayGeneration"/>.
+    /// </summary>
+    internal void DriveAnimation(float timeSeconds, float elapsedSeconds)
+    {
+        EnsureAnimationRuntime();
+        _animationRuntime?.DriveAnimation(timeSeconds, elapsedSeconds);
     }
 
     /// <summary>
@@ -593,7 +764,7 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
     }
 
     /// <summary>
-    /// The pins of an attached foot lock are world positions, so they travel with the entity (ADR-0290) instead of staying
+    /// The pins of an attached foot lock are world positions, so they travel with the entity (ADR-0323) instead of staying
     /// behind and being released by the maximum lock distance on the next update.
     /// </summary>
     internal override void OnEntityShifted(Vector3 offset)
@@ -737,6 +908,21 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
         _animationRuntime.AnimationFinished += OnAnimationRuntimeAnimationFinished;
         _animationRuntime.AnimationLooped += OnAnimationRuntimeAnimationLooped;
         _animationRuntime.PosePostProcessing += OnAnimationRuntimePosePostProcessing;
+    }
+
+    // The posed bounds (GetBoundingBox) follow the skinning palette: a world re-indexes the entity only when its bounds are
+    // marked, so a pose that changed since the last update, by playback or by a call between updates, marks them once.
+    private void MarkBoundingBoxDirtyWhenPoseChanged()
+    {
+        if (ReferenceEquals(_animationRuntime, _indexedPoseRuntime)
+            && (_animationRuntime == null || _animationRuntime.PoseVersion == _indexedPoseVersion))
+        {
+            return;
+        }
+
+        _indexedPoseRuntime = _animationRuntime;
+        _indexedPoseVersion = _animationRuntime?.PoseVersion ?? 0;
+        IsBoundingBoxDirty = true;
     }
 
     private void ApplyPlaybackSpeedToRuntime()

@@ -1236,7 +1236,7 @@ public sealed class AudioService : IDisposable
 
     /// <summary>
     /// Translates the pose of the listener <paramref name="source"/> and the position its velocity is measured from by
-    /// <paramref name="offset"/>, for a listener whose entity was shifted as part of a group (ADR-0290): the next pose it
+    /// <paramref name="offset"/>, for a listener whose entity was shifted as part of a group (ADR-0323): the next pose it
     /// pushes is compared with the translated one, so the jump of the origin is not heard as a speed (no Doppler spike), while
     /// the voices that are not shifted measure their speed relative to the listener without it. Ignored for an unknown source.
     /// </summary>
@@ -1259,7 +1259,7 @@ public sealed class AudioService : IDisposable
 
     /// <summary>
     /// Translates the position of a voice and the position its velocity is measured from by <paramref name="offset"/>, for a
-    /// voice whose entity was shifted as part of a group (ADR-0290): the next position pushed is compared with the translated
+    /// voice whose entity was shifted as part of a group (ADR-0323): the next position pushed is compared with the translated
     /// one, so the jump of the origin is not heard as a speed. A voice without a position is not moved. Ignored for a stale handle.
     /// </summary>
     public void ShiftVoice(AudioVoiceHandle voice, Vector3 offset)

@@ -14,7 +14,7 @@
 // cut-out uses the alpha of the texture alone, the same approximation as ShadowDepth.fx (the colour pass cuts on the product of the
 // material alpha factor and the texture alpha). The skinned meshes have their own techniques in skinEffect.fx.
 //
-// Depth warp (ADR-0289, DepthWarp.fxh): the vertex is moved by the render-only altitude shift of the view, so the depth written
+// Depth warp (ADR-0322, DepthWarp.fxh): the vertex is moved by the render-only altitude shift of the view, so the depth written
 // here is the one of the geometry the colour pass draws. The constants are written by DepthWarpShaderBinder at every draw.
 //-----------------------------------------------------------------------------
 

@@ -49,6 +49,7 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
     private readonly HostedEditorGameAdapter? _editorRuntime;
     private readonly IWindowInputSource? _windowInputSource;
     private readonly CutscenePreviewSession? _preview;
+    private CutsceneClipDurationLookup? _timelineClipDurationsForTests;
     private WorldViewportPanel? _previewViewport;
     private CutsceneScreenFadeOverlay? _screenFadeOverlay;
     private MGComboBox<string>? _worldCombo;
@@ -56,6 +57,9 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
     private MGTextBlock? _timeText;
     private MGTextBlock? _playPauseText;
     private MGTextBlock? _soundText;
+    private MGTextBlock? _viewModeText;
+    private MGTextBlock? _worldCameraText;
+    private bool _previewLookThrough;
     private MGComboBox<string>? _speedCombo;
     private float _previewSpeed = CutscenePreviewTransport.NormalSpeed;
     private MGStackPanel? _inputRow;
@@ -104,6 +108,19 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
     /// <summary>The preview session, or null when the panel has no runtime.</summary>
     internal CutscenePreviewSession? Preview => _preview;
 
+    /// <summary>
+    /// The clip lengths every projection of this document reads (ADR-0314): those of the preview, whose lookup reads a role
+    /// through the binding of the preview world, so that the timeline and the placement compute the same starts. A test may give
+    /// its own (<see cref="SetTimelineClipDurationsForTests"/>).
+    /// </summary>
+    internal CutsceneClipDurationLookup? TimelineClipDurations => _timelineClipDurationsForTests ?? _preview?.ClipDurations;
+
+    /// <summary>Tests: the clip lengths of <see cref="TimelineClipDurations"/> without a preview world; null gives back the preview's.</summary>
+    internal void SetTimelineClipDurationsForTests(CutsceneClipDurationLookup? lookup)
+    {
+        _timelineClipDurationsForTests = lookup;
+    }
+
     public CutsceneAsset? LoadedCutsceneAsset => _session?.Asset;
 
     public string? LoadedRelativePath => _loadedRelativePath;
@@ -133,6 +150,12 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
 
     /// <summary>Raised when the runtime state shown by the document changed (the editor world started, stopped or moved to another action).</summary>
     internal event Action<CutsceneAssetInspectorPanel>? RuntimeDisplayChanged;
+
+    /// <summary>
+    /// Raised by <see cref="LoadAsset"/> before the session is replaced: a view that holds a value typed and not validated writes it
+    /// now, to the session it was typed for, instead of to the next one (ADR-0318, D3).
+    /// </summary>
+    internal event Action<CutsceneAssetInspectorPanel>? SessionReplacing;
 
     /// <summary>
     /// The names of the entities of the preview world; empty without a preview. The list is reused by every call:
@@ -231,6 +254,73 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
         return null;
     }
 
+    /// <summary>The roles the cutscene declares, in order; empty before <see cref="LoadAsset"/>.</summary>
+    internal IReadOnlyList<string> Roles => _session?.Asset.Roles ?? (IReadOnlyList<string>)Array.Empty<string>();
+
+    /// <summary>
+    /// What an action can target: a <c>$role</c> for each declared role, then the entities of the preview world (ADR-0302).
+    /// A new list at each call.
+    /// </summary>
+    internal List<string> GetEntityChoices()
+        => _session == null ? new List<string>(GetPreviewEntityNames()) : CutsceneRoleEditing.GetEntityChoices(_session.Asset, GetPreviewEntityNames());
+
+    /// <summary>Declares a role as one entry of the history. Returns the reason when it is refused, otherwise null.</summary>
+    internal string? AddRole(string roleName)
+    {
+        string? refusal = GetEditRefusal(null, out var historyContext);
+        if (refusal != null)
+        {
+            return refusal;
+        }
+
+        var command = CutsceneRoleEditing.TryCreateAdd(_session!, roleName, out string error);
+        if (command == null)
+        {
+            return error;
+        }
+
+        ExecuteCommand(historyContext, command);
+        return null;
+    }
+
+    /// <summary>Renames the role at an index, with the <c>$</c> references of the actions, as one entry of the history.</summary>
+    internal string? RenameRole(int index, string newName)
+    {
+        string? refusal = GetEditRefusal(null, out var historyContext);
+        if (refusal != null)
+        {
+            return refusal;
+        }
+
+        var command = CutsceneRoleEditing.TryCreateRename(_session!, index, newName, out string error);
+        if (command == null)
+        {
+            return error;
+        }
+
+        ExecuteCommand(historyContext, command);
+        return null;
+    }
+
+    /// <summary>Removes the role at an index, unless an action targets it, as one entry of the history.</summary>
+    internal string? RemoveRole(int index)
+    {
+        string? refusal = GetEditRefusal(null, out var historyContext);
+        if (refusal != null)
+        {
+            return refusal;
+        }
+
+        var command = CutsceneRoleEditing.TryCreateRemove(_session!, index, out string error);
+        if (command == null)
+        {
+            return error;
+        }
+
+        ExecuteCommand(historyContext, command);
+        return null;
+    }
+
     /// <summary>Adds an action of a catalogue type where the insertion rule says (ADR-0136), and selects it.</summary>
     public string? AddAction(string type)
     {
@@ -314,6 +404,77 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
 
         ExecuteCommand(historyContext, command);
         SetSelection(command.Action);
+        return null;
+    }
+
+    /// <summary>
+    /// Moves several actions in time by the same offset, as one entry of the history (ADR-0314, P8): see
+    /// <see cref="CutsceneGroupEdit.TryCreateMove"/>, tried on the tree with the measures of the timeline before it is recorded.
+    /// Returns the refusal, which names the action, or null when it is done. The selection does not change.
+    /// </summary>
+    public string? MoveActionsBy(IReadOnlyList<CutsceneActionData> actions, double offsetSeconds)
+    {
+        ArgumentNullException.ThrowIfNull(actions);
+        if (actions.Count == 0)
+        {
+            return "No action is selected.";
+        }
+
+        var historyContext = EditorHistoryContext.Empty;
+        foreach (var action in actions)
+        {
+            string? refusal = GetEditRefusal(action, out historyContext);
+            if (refusal != null)
+            {
+                return refusal;
+            }
+        }
+
+        var root = _session!.Asset.RootAction!;
+        var command = CutsceneGroupEdit.TryCreateMove(
+            _session,
+            actions,
+            offsetSeconds,
+            () => CutsceneTimelineProjection.Build(root, _preview?.Timings.Durations, TimelineClipDurations, _preview?.SpritePositions),
+            out string error);
+        if (command == null)
+        {
+            return error;
+        }
+
+        ExecuteCommand(historyContext, command);
+        return null;
+    }
+
+    /// <summary>
+    /// Removes several actions, as one entry of the history (ADR-0314, P8); an action inside another of them goes with it. Returns the
+    /// refusal, or null when it is done.
+    /// </summary>
+    public string? RemoveActions(IReadOnlyList<CutsceneActionData> actions)
+    {
+        ArgumentNullException.ThrowIfNull(actions);
+        if (actions.Count == 0)
+        {
+            return "No action is selected.";
+        }
+
+        var historyContext = EditorHistoryContext.Empty;
+        foreach (var action in actions)
+        {
+            string? refusal = GetEditRefusal(action, out historyContext);
+            if (refusal != null)
+            {
+                return refusal;
+            }
+        }
+
+        var command = CutsceneGroupEdit.TryCreateRemove(_session!, actions, out string error);
+        if (command == null)
+        {
+            return error;
+        }
+
+        ExecuteCommand(historyContext, command);
         return null;
     }
 
@@ -629,6 +790,55 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
     }
 
     /// <summary>
+    /// Changes the entity an action targets from the timeline (ADR-0314, P6): its <c>entity</c> becomes <paramref name="entity"/> (a
+    /// <c>$role</c> or an entity name) and its time is placed at <paramref name="timelineSeconds"/> by the same entry of the history,
+    /// when the action can be placed and the time changes. The action is selected afterwards. Returns the refusal (see
+    /// <see cref="CutsceneRetarget.TryCreate"/>), or null when it is done.
+    /// </summary>
+    public string? RetargetActionAt(CutsceneActionData action, string entity, double timelineSeconds)
+    {
+        ArgumentNullException.ThrowIfNull(action);
+        ArgumentNullException.ThrowIfNull(entity);
+
+        string? refusal = GetEditRefusal(action, out var historyContext);
+        if (refusal != null)
+        {
+            return refusal;
+        }
+
+        if (!double.IsFinite(timelineSeconds))
+        {
+            return "The time must be a number of seconds.";
+        }
+
+        // The time converts like a placement; an action that no drag places keeps its time.
+        double? seconds = null;
+        var root = _session!.Asset.RootAction!;
+        var rule = CutscenePlacement.Resolve(root, action);
+        if (rule.CanDrag)
+        {
+            var layout = CutsceneTimelineProjection.Build(root, _preview?.Timings.Durations, TimelineClipDurations, _preview?.SpritePositions);
+            var item = FindPrimaryItem(layout, action);
+            // A drop at the same instant (within half a frame) changes the row only: no wrap in an At(0), no placement.
+            if (item != null && Math.Abs(timelineSeconds - item.StartSeconds) >= 0.5 / CutscenePlacement.FramesPerSecond)
+            {
+                double currentSeconds = rule.Kind == CutscenePlacementKind.ChangeAt ? rule.At!.Seconds : 0;
+                seconds = CutscenePlacement.ConvertDrop(currentSeconds, item.StartSeconds, timelineSeconds);
+            }
+        }
+
+        var command = CutsceneRetarget.TryCreate(_session, action, entity, seconds, out string error);
+        if (command == null)
+        {
+            return error;
+        }
+
+        ExecuteCommand(historyContext, command);
+        SetSelection(action);
+        return null;
+    }
+
+    /// <summary>
     /// The message that refuses <see cref="PlaceActionAt"/>, or null when it is allowed. Refused: an action that has no
     /// main bar in the timeline (a container) or that no drag moves, a time that is not a number, and the other refusals of
     /// <see cref="CutscenePlacement.GetPlaceRefusal"/>. Changes nothing.
@@ -656,7 +866,12 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
             return refusal;
         }
 
-        var command = CutsceneActionDuration.TryCreateResize(_session!, action, durationSeconds, out string error);
+        // ADR-0314 (P7): the bar of a PlayClip takes its duration from the clip; resizing it writes its speed, from the length the
+        // timeline reads (the preview world, through the binding for a role).
+        string error;
+        var command = action is PlayClipCutsceneActionData playClip
+            ? CutsceneActionDuration.TryCreateClipResize(_session!, playClip, durationSeconds, FindClipSeconds(playClip), out error)
+            : CutsceneActionDuration.TryCreateResize(_session!, action, durationSeconds, out error);
         if (command == null)
         {
             return error;
@@ -665,6 +880,18 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
         ExecuteCommand(historyContext, command);
         SetSelection(action);
         return null;
+    }
+
+    // The length of the clip of a PlayClip, as the timeline reads it, or null when it is not known.
+    private double? FindClipSeconds(PlayClipCutsceneActionData playClip)
+    {
+        var lookup = TimelineClipDurations;
+        if (lookup == null || string.IsNullOrEmpty(playClip.EntityName) || string.IsNullOrEmpty(playClip.Clip))
+        {
+            return null;
+        }
+
+        return lookup(playClip.EntityName, playClip.Clip);
     }
 
     private string? PreparePlace(CutsceneActionData action, double timelineSeconds, out EditorHistoryContext historyContext, out IEditorCommand? command)
@@ -682,7 +909,7 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
         }
 
         var root = _session!.Asset.RootAction!;
-        var layout = CutsceneTimelineProjection.Build(root, _preview?.Timings.Durations);
+        var layout = CutsceneTimelineProjection.Build(root, _preview?.Timings.Durations, TimelineClipDurations, _preview?.SpritePositions);
         var item = FindPrimaryItem(layout, action);
         if (item == null)
         {
@@ -719,11 +946,23 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
     /// entry of the history. Returns a message when the addition is refused (see <see cref="GetAddActionAtRefusal(string, double)"/>),
     /// and null when it is done.
     /// </summary>
-    public string? AddActionAt(string type, double timelineSeconds)
+    /// <param name="entity">
+    /// The entity of the row the action is added on (ADR-0314, P9): a role reference or an entity name, written in the <c>entity</c> of
+    /// the new action, in the same entry, when its type has that field. Null or empty, or a type without it: the action keeps its
+    /// default entity.
+    /// </param>
+    public string? AddActionAt(string type, double timelineSeconds, string? entity = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(type);
 
         string? refusal = PrepareAddAt(type, timelineSeconds, out var historyContext, out var command, out var created);
+        if (refusal == null && !string.IsNullOrWhiteSpace(entity) && CutsceneRetarget.FindEntityProperty(created!) is { } entityProperty)
+        {
+            command = new EditorCompositeCommand(
+                command!.Description,
+                [command, new SetCutsceneActionPropertyCommand(_session!, created!, entityProperty, entity)]);
+        }
+
         if (refusal != null)
         {
             return refusal;
@@ -784,7 +1023,7 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
             return "Select a Parallel, or an action inside one, to add an action at a time.";
         }
 
-        var layout = CutsceneTimelineProjection.Build(root, _preview?.Timings.Durations);
+        var layout = CutsceneTimelineProjection.Build(root, _preview?.Timings.Durations, TimelineClipDurations, _preview?.SpritePositions);
         if (!layout.TryGetContainerStart(target, out double start))
         {
             return "The Parallel is not shown in the timeline.";
@@ -939,6 +1178,11 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentException.ThrowIfNullOrWhiteSpace(fullPath);
+
+        if (_session != null)
+        {
+            SessionReplacing?.Invoke(this);
+        }
 
         _session = session;
         _loadedRelativePath = Path.GetRelativePath(EngineEnvironment.ProjectPath, fullPath);
@@ -1166,6 +1410,17 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
         _timeText!.VerticalAlignment = VerticalAlignment.Center;
         timeRow.TryAddChild(_timeText);
         timeRow.TryAddChild(CreateSpeedCombo());
+
+        // ADR-0313: the preview of a cutscene whose world binds its roles opens in 3D; the button switches, per cutscene.
+        var viewModeButton = CreateTransportButton(View2dLabel, TogglePreviewViewMode);
+        viewModeButton.MinWidth = 40;
+        _viewModeText = viewModeButton.Content as MGTextBlock;
+        timeRow.TryAddChild(viewModeButton);
+
+        // ADR-0313 D1: the preview can be seen through the camera of its world, as the game would show it.
+        var worldCameraButton = CreateTransportButton(WorldCameraOffLabel, TogglePreviewWorldCamera);
+        _worldCameraText = worldCameraButton.Content as MGTextBlock;
+        timeRow.TryAddChild(worldCameraButton);
         documentRoot.TryAddChild(timeRow, Dock.Top);
         documentRoot.TryAddChild(_statusText!, Dock.Top);
 
@@ -1506,10 +1761,16 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
                 continue;
             }
 
-            candidates.Add(new CutscenePreviewWorldCandidate(info.Id, info.FileName, ReadStartupCutsceneId(projectDirectory, info.FileName)));
+            candidates.Add(new CutscenePreviewWorldCandidate(
+                info.Id,
+                info.FileName,
+                ReadStartupCutsceneId(projectDirectory, info.FileName),
+                ReadBoundCutsceneIds(projectDirectory, info.FileName)));
         }
 
         Guid cutsceneId = _session.Asset.AssetId;
+        // ADR-0314: the world resolves the binding of this cutscene as soon as it is loaded, for the timeline.
+        _preview.BoundCutsceneId = cutsceneId;
         var choice = CutscenePreviewWorldResolver.Resolve(
             candidates,
             cutsceneId,
@@ -1543,6 +1804,21 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
         {
             Logs.WriteException(exception);
             return Guid.Empty;
+        }
+    }
+
+    /// <summary>The cutscenes a demo world binds (ADR-0313); empty for another world or a file that cannot be read.</summary>
+    private static IReadOnlyList<Guid> ReadBoundCutsceneIds(string projectDirectory, string worldFileName)
+    {
+        try
+        {
+            using var reader = new StreamReader(Path.Combine(projectDirectory, worldFileName));
+            return CutscenePreviewWorldResolver.ReadBoundCutsceneAssetIds(reader);
+        }
+        catch (Exception exception)
+        {
+            Logs.WriteException(exception);
+            return Array.Empty<Guid>();
         }
     }
 
@@ -1825,6 +2101,104 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
     /// Shows the preview world in the viewport and frames its entities, or keeps the camera as it is when
     /// <paramref name="keepCamera"/> is true and the viewport already showed a preview world.
     /// </summary>
+    private const string View2dLabel = "View: 2D";
+    private const string View3dLabel = "View: 3D";
+
+    /// <summary>
+    /// The view of the preview (ADR-0313): the one remembered for the cutscene, otherwise 3D when the world binds the cutscene
+    /// and 2D for any other world.
+    /// </summary>
+    private bool IsPreview3d(CasaEngine.Framework.Scene.World.World? world)
+    {
+        if (_session == null)
+        {
+            return false;
+        }
+
+        Guid cutsceneId = _session.Asset.AssetId;
+        bool? remembered = _previewSettings?.GetView3d(cutsceneId);
+        if (remembered.HasValue)
+        {
+            return remembered.Value;
+        }
+
+        return world != null && CutscenePreviewBindings.Resolve(world.Entities, cutsceneId).IsBound;
+    }
+
+    private void RefreshViewModeText()
+    {
+        if (_viewModeText != null && _previewViewport != null)
+        {
+            _viewModeText.Text = _previewViewport.UseFront2dCamera ? View2dLabel : View3dLabel;
+        }
+    }
+
+    /// <summary>Switches the preview between 2D and 3D, remembers the choice for the cutscene and frames the world again.</summary>
+    private void TogglePreviewViewMode()
+    {
+        if (_previewViewport == null || _session == null)
+        {
+            return;
+        }
+
+        bool to3d = _previewViewport.UseFront2dCamera;
+        if (_previewSettings != null)
+        {
+            _previewSettings.SetView3d(_session.Asset.AssetId, to3d);
+            try
+            {
+                _previewSettings.Save(EngineEnvironment.ProjectPath);
+            }
+            catch (Exception exception)
+            {
+                Logs.WriteException(exception);
+            }
+        }
+
+        ApplyPreviewWorldToViewport();
+    }
+
+    private const string WorldCameraOffLabel = "World camera: off";
+
+    /// <summary>Switches the preview between the editor camera and the camera of its world (ADR-0313 D1).</summary>
+    private void TogglePreviewWorldCamera()
+    {
+        _previewLookThrough = !_previewLookThrough;
+        ApplyPreviewWorldCamera(_preview?.World);
+    }
+
+    /// <summary>
+    /// Gives the viewport the camera of the preview world while the button is on: the first camera of the entities of the
+    /// world, as the game takes it in play mode. Called whenever the preview world is handed to the viewport, since a rebuilt
+    /// world has new cameras.
+    /// </summary>
+    private void ApplyPreviewWorldCamera(CasaEngine.Framework.Scene.World.World? world)
+    {
+        if (_previewViewport == null)
+        {
+            return;
+        }
+
+        CameraComponent? camera = null;
+        if (_previewLookThrough && world != null)
+        {
+            for (int index = 0; index < world.Entities.Count && camera == null; index++)
+            {
+                camera = world.Entities[index].GetComponent<CameraComponent>();
+            }
+        }
+
+        _previewViewport.SetLookThroughCamera(camera);
+        if (_worldCameraText != null)
+        {
+            _worldCameraText.Text = !_previewLookThrough
+                ? WorldCameraOffLabel
+                : camera == null
+                    ? "World camera: none"
+                    : $"World camera: {camera.Owner?.Name}";
+        }
+    }
+
     private void ApplyPreviewWorldToViewport(bool keepCamera = false)
     {
         if (_previewViewport == null || _preview == null)
@@ -1833,6 +2207,13 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
         }
 
         var world = _preview.World;
+        if (!keepCamera)
+        {
+            // The camera is set again when the world is put in the viewport: the view is chosen first.
+            _previewViewport.UseFront2dCamera = !IsPreview3d(world);
+            RefreshViewModeText();
+        }
+
         keepCamera &= _previewViewport.HasWorldOverride;
         if (keepCamera)
         {
@@ -1842,6 +2223,8 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
         {
             _previewViewport.SetWorldOverride(world);
         }
+
+        ApplyPreviewWorldCamera(world);
 
         // Without a preview world the viewport would show the world of the editor, which is not what the play runs in.
         if (_previewViewportContent != null)
@@ -1861,17 +2244,35 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
 
         bool hasBounds = false;
         BoundingBox bounds = default;
-        for (int index = 0; index < world.Entities.Count; index++)
+
+        // ADR-0313: the entities bound to the roles of the cutscene are framed; without a binding, every entity.
+        var binding = _session == null ? CutscenePreviewBinding.None : CutscenePreviewBindings.Resolve(world.Entities, _session.Asset.AssetId);
+        foreach (var bound in binding.Roles.Values)
         {
-            var entity = world.Entities[index];
-            if (entity.RootComponent == null)
+            if (bound.RootComponent == null)
             {
                 continue;
             }
 
-            BoundingBox entityBounds = entity.GetBoundingBox();
+            BoundingBox entityBounds = bound.GetBoundingBox();
             bounds = hasBounds ? BoundingBox.CreateMerged(bounds, entityBounds) : entityBounds;
             hasBounds = true;
+        }
+
+        if (!hasBounds)
+        {
+            for (int index = 0; index < world.Entities.Count; index++)
+            {
+                var entity = world.Entities[index];
+                if (entity.RootComponent == null)
+                {
+                    continue;
+                }
+
+                BoundingBox entityBounds = entity.GetBoundingBox();
+                bounds = hasBounds ? BoundingBox.CreateMerged(bounds, entityBounds) : entityBounds;
+                hasBounds = true;
+            }
         }
 
         if (hasBounds)
@@ -1894,7 +2295,8 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
         bool Fading,
         uint FadeColor,
         int WorldCount,
-        bool SoundSilentAtSpeed);
+        bool SoundSilentAtSpeed,
+        string BindingNote);
 
     /// <summary>Rebuilds the status text only when what it shows changes, never every frame.</summary>
     private void RefreshPreviewStatus()
@@ -1919,7 +2321,8 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
             fade.IsFading,
             fade.IsFading ? 0u : ((uint)fade.R << 24) | ((uint)fade.G << 16) | ((uint)fade.B << 8) | fade.A,
             _previewWorlds.Count,
-            _preview.IsSoundOn && _previewSpeed != CutscenePreviewTransport.NormalSpeed);
+            _preview.IsSoundOn && _previewSpeed != CutscenePreviewTransport.NormalSpeed,
+            _preview.BindingNote);
         if (key.Equals(_lastPreviewStatusKey))
         {
             return;
@@ -1947,6 +2350,12 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
             {
                 text.Append(" Failed: ").Append(_preview.FailureReason).Append('.');
             }
+        }
+
+        // ADR-0313: which entity of the world binds the roles and parameters, and that the first is used among several.
+        if (_preview.BindingNote.Length > 0)
+        {
+            text.Append(' ').Append(_preview.BindingNote);
         }
 
         if (_preview.Error.Length > 0)

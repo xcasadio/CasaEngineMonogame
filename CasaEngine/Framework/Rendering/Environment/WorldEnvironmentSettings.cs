@@ -50,13 +50,13 @@ public sealed class WorldEnvironmentSettings
 
     /// <summary>
     /// Fog of the world (<see cref="FogMode.Off"/> by default). Serialized as <c>fog</c>, omitted while every field has
-    /// its default value (ADR-0288).
+    /// its default value (ADR-0321).
     /// </summary>
     public FogSettings Fog { get; } = new();
 
     /// <summary>
     /// Render-only depth warp of the world (disabled by default). Serialized as <c>depth_warp</c>, omitted while every
-    /// field has its default value (ADR-0289).
+    /// field has its default value (ADR-0322).
     /// </summary>
     public DepthWarpSettings DepthWarp { get; } = new();
 
@@ -92,7 +92,7 @@ public sealed class WorldEnvironmentSettings
     public void ResetToDefaults()
     {
         // The resolved-environment cache is reused while the version is unchanged and the source is clean, and this method
-        // leaves the source clean: bump the version so a view resolved before the reset resolves again (ADR-0288).
+        // leaves the source clean: bump the version so a view resolved before the reset resolves again (ADR-0321).
         _version++;
         Type = EnvironmentType.None;
         BackgroundMode = EnvironmentBackgroundMode.LegacyClearColor;
@@ -121,7 +121,7 @@ public sealed class WorldEnvironmentSettings
     {
         ArgumentNullException.ThrowIfNull(element);
 
-        // ResetToDefaults bumps the version, so a load always invalidates the resolved-environment cache (ADR-0288).
+        // ResetToDefaults bumps the version, so a load always invalidates the resolved-environment cache (ADR-0321).
         ResetToDefaults();
 
         if (element.TryGetValue("type", StringComparison.OrdinalIgnoreCase, out var typeNode))
@@ -345,7 +345,7 @@ public sealed class WorldEnvironmentSettings
         Fog.CopyFrom(other.Fog);
         DepthWarp.CopyFrom(other.DepthWarp);
 
-        // Whatever the content of the source, a copy is a change the resolved-environment cache has not seen (ADR-0288).
+        // Whatever the content of the source, a copy is a change the resolved-environment cache has not seen (ADR-0321).
         _version++;
         IsDirty = other.IsDirty;
     }

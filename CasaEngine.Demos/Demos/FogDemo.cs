@@ -17,7 +17,7 @@ using Microsoft.Xna.Framework.Graphics;
 namespace CasaEngine.Demos.Demos;
 
 /// <summary>
-/// The distance fog of the world environment (ADR-0288): a ground and seven columns of objects that recede in depth, one column per
+/// The distance fog of the world environment (ADR-0321): a ground and seven columns of objects that recede in depth, one column per
 /// kind of surface (a lit diffuse sphere, an opaque PBR sphere, an alpha-tested PBR sphere whose base colour texture has an alpha below 1, a
 /// transparent PBR sphere, an unlit sphere and two skinned characters, one drawn by the PBR skinning technique). The fog is a block of the world
 /// environment, <c>world.EnvironmentSettings.Fog</c>. Every field of that block is tuned live: one key goes through the modes, one toggles the

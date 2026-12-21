@@ -160,7 +160,7 @@ public sealed class CharacterControllerMoveToDriverComponent : EntityComponent, 
         return true;
     }
 
-    // The destination aims at scenery that a group shift duplicates (ADR-0290): it moves with the entity.
+    // The destination aims at scenery that a group shift duplicates (ADR-0323): it moves with the entity.
     internal override void OnEntityShifted(Vector3 offset)
     {
         if (IsMoving)

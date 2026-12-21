@@ -30,7 +30,7 @@ public static class EnvironmentShaderBinder
     }
 
     /// <summary>
-    /// Binds the fog constants of the environment (ADR-0288) on a shader that declares them (<c>Fog.fxh</c>); a shader that does
+    /// Binds the fog constants of the environment (ADR-0321) on a shader that declares them (<c>Fog.fxh</c>); a shader that does
     /// not ignores them. The mode is passed as a float (0 = off); the colour is the one of the output colour space.
     /// </summary>
     public static void BindFog(ShaderWrapper shader, in ResolvedEnvironmentSettings environment)

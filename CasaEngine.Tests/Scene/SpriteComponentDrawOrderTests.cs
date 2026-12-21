@@ -375,6 +375,60 @@ public sealed class SpriteComponentDrawOrderTests : IDisposable
         Assert.Equal(1f, (float)Field(harness.Queue[1]!, "ColorScale"));
     }
 
+    // ---- Screen texel snap (ADR-0301) ----
+
+    [Fact]
+    public void Static_ScreenTexelSnap_RoundTrips_IsCopied_AndIsWrittenOnlyWhenTrue()
+    {
+        var plain = SaveEntity(new Entity { RootComponent = new StaticSpriteComponent() });
+        var node = SaveEntity(new Entity { RootComponent = new StaticSpriteComponent { ScreenTexelSnap = true } });
+
+        var loaded = new Entity();
+        loaded.Load(node);
+        var loadedPlain = new Entity();
+        loadedPlain.Load(plain);
+
+        Assert.Null(plain["root_component"]!["screen_texel_snap"]);
+        Assert.True((bool?)node["root_component"]!["screen_texel_snap"]);
+        Assert.True(Assert.IsType<StaticSpriteComponent>(loaded.RootComponent).ScreenTexelSnap);
+        Assert.False(Assert.IsType<StaticSpriteComponent>(loadedPlain.RootComponent).ScreenTexelSnap);
+        Assert.True(new StaticSpriteComponent { ScreenTexelSnap = true }.Clone().ScreenTexelSnap);
+    }
+
+    [Theory]
+    [InlineData("1")]
+    [InlineData("\"true\"")]
+    [InlineData("null")]
+    public void Static_Load_OfAMalformedScreenTexelSnap_NamesTheComponentTheFieldAndTheValue(string value)
+    {
+        var node = SaveEntity(new Entity { RootComponent = new StaticSpriteComponent() });
+        node["root_component"]!["screen_texel_snap"] = JToken.Parse(value);
+
+        var error = Assert.Throws<InvalidDataException>(() => new Entity().Load(node));
+
+        Assert.Contains("StaticSpriteComponent", error.Message);
+        Assert.Contains("'screen_texel_snap'", error.Message);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Static_ScreenTexelSnap_QueuesTheComponentAsOwner_OnBothPaths(bool withDepthSort)
+    {
+        var harness = new Harness();
+        var node = SpriteNode(drawOrder: 0, blendMode: null, withDepthSort: withDepthSort);
+        node["root_component"]!["screen_texel_snap"] = true;
+        var snapped = harness.NewSprite(node, z: 1f);
+        var plain = harness.NewSprite(SpriteNode(drawOrder: 0, blendMode: null, withDepthSort: withDepthSort), z: 1f);
+
+        harness.Submit(snapped);
+        harness.Submit(plain);
+
+        Assert.Same(snapped.RootComponent, Field(harness.Queue[0]!, "ScreenTexelOwner"));
+        Assert.Equal(new Rectangle(0, 0, 16, 16), (Rectangle)Field(harness.Queue[0]!, "SourceInTexture"));
+        Assert.Null(harness.Queue[1]!.GetType().GetField("ScreenTexelOwner")!.GetValue(harness.Queue[1]!));
+    }
+
     // ---- Helpers ----
 
     private static JObject SaveEntity(Entity entity)

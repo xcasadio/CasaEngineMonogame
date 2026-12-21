@@ -3,7 +3,7 @@ using Newtonsoft.Json.Linq;
 namespace CasaEngine.Framework.Rendering.Environment;
 
 /// <summary>
-/// Per-world settings of the render-only depth-based height warp (ADR-0289). The defaults (disabled) keep every existing
+/// Per-world settings of the render-only depth-based height warp (ADR-0322). The defaults (disabled) keep every existing
 /// scene unchanged. Serialized by <see cref="WorldEnvironmentSettings"/> under <c>depth_warp</c>, omitted while every field
 /// has its default value.
 /// </summary>

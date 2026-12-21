@@ -1,7 +1,7 @@
 # Demos: what to check by eye
 
 > **Status:** Implemented
-> **Verified against:** `20aedb99`
+> **Verified against:** `225eafe42`
 > **Summary:** What to look at, which keys to press and which harness environment variables to set when judging a `CasaEngine.Demos` demo by eye (cutscenes, environment, skinned mesh, rigid character, PBR, shadows, colour settings).
 > **Code:** `CasaEngine.Demos/Demos/*Demo.cs`, `CasaEngine.Demos/Content/demos-input.buttonsMapping`
 
@@ -28,6 +28,61 @@ and the `CharacterControllerNavigationDriverComponent`.
 - Same keys as the MoveTo demo.
 - Check: the cube follows the path; a manual stop works; control returns to the player; a restart leaves nothing
   behind.
+
+## Cutscene roles demo
+
+One asset, built in code, plays on two cubes at once: it declares the role `attacker`, and its `MoveTo` targets `$attacker`.
+Each cube is bound to the role by its own play, and each play runs on its own extra director of the world
+(`WorldRuntimeSystems.CreateCutsceneDirector`). The red cube is faster than the blue one.
+
+- Same keys as the MoveTo demo; they act on both cubes. R puts both cubes back on their start marker and restarts.
+- Check: both cubes walk towards the yellow marker, the red one arrives first (its clock is its own); each cube flashes gold
+  when its `Event` action raises `arrived`, then returns to its colour 1.2 s later (`done`); a stop halts both; a restart
+  leaves nothing behind.
+- The log (`log.txt` next to the executable) holds one line per event: `[CutsceneRolesDemo] Red: event 'arrived' payload 'gold' at 2,25 s`.
+
+## Cutscene gestures demo
+
+One generic attack, built in code as a cutscene asset, plays on two pairs of skinned actors (an attacker and a target, the same
+model asset) at the same time. The asset declares the roles `attacker` and `target` and the play parameter `reach`. The front
+pair is played by the world's own director with a reach of 0; the back pair, whose target is bigger, by an extra director
+(`WorldRuntimeSystems.CreateCutsceneDirector`) with a reach of 1.5 m. The actors have no dynamic body and no character controller.
+
+- Same keys as the MoveTo demo; they act on both pairs. R puts the actors back on their start pose and restarts. Each pair also
+  starts again by itself 1.5 s after its play has completed.
+- Check, in each pair: the attacker turns towards its target (0.3 s); it walks up to it with the walk clip, and stops 1 m from
+  it in the front pair and 2.5 m from it in the back pair (the visible effect of the `reach` parameter); it plays the run clip once
+  as its attack; at the `hit` event the target jumps to a held pose (the one frame `TPose` clip, started by the demo code); the
+  attacker steps back 0.8 m and returns to its start position and rotation; a stop halts both plays where they are, and a
+  restart leaves nothing behind.
+- When the attack lands, a click is played on the head of the target (`PlaySound` with `entity`, `bone: "mixamorig:Head"` and
+  `follow`, ADR-0317). Its asset, `cutscene_hit_spatial`, is spatial (inverse distance clamped from 2 m) and a listener sits on
+  the camera: check that the click of the front pair is louder than the one of the back pair, and that both come slightly from the right
+  of the picture, where the targets stand. The model has no attack or hit clip, so `Run` stands for the attack and `TPose` for the reaction.
+- The on-screen text and the log (`log.txt` next to the executable) hold one line per event with the clock of its play:
+  `[CutsceneGesturesDemo] Front (world director): 'hit' at about 1,6 s, reach 0,0 m`; the events are `arrived`, `hit` and `done`.
+
+## Cutscene manual clock demo
+
+The attack of the gestures demo, built in code, played on one pair of skinned actors by a director on a game-driven clock
+(ADR-0304): `WorldRuntimeSystems.CreateCutsceneDirector(15)`, advanced by the demo with `CutsceneDirector.Step()` once for each
+1/15 s of game time it accumulates. The world never advances that director.
+
+- Space restarts the play; S pauses or resumes the clock; R, while paused, advances it by one step. The play starts again by
+  itself 20 steps after it has completed.
+- Check: the attacker turns, walks up to the target, attacks, steps back and returns, as in the gestures demo; paused, the
+  actors hold their pose, and each R moves them by one step.
+- The on-screen text and the log (`log.txt` in `CasaEngine.Demos/`, the working folder of the launch) hold one line per event
+  with its step: `[CutsceneManualClockDemo] 'hit' at step 23 (1,533 s)`. The steps are the same at every play and every launch:
+  checked on 2026-12-11, after the parallel branches start on their step (ADR-0306), by two launches of 30 s (seven and
+  eight plays), all with `arrived` at step 12, `hit` at 23 and `done` at 35, and no error in the log. Before ADR-0306 they were
+  14, 25 and 37: the `Parallel` of the walk started its branches one step late and saw their end one step late.
+- Idle loops (ADR-0305): each actor idles through a director of its own, on the same clock, that plays one idle asset; its
+  looping clip starts at the phase given to the play by `start_seconds_add` (0 s for the attacker, 0,4 s for the target), so
+  the two actors do not move together. Checked on 2026-12-11, before ADR-0306, by one launch of 30 s (`arrived` 14, `hit` 25,
+  `done` 37 at each play), then on 2026-12-12 with both ADR-0305 and ADR-0306 by two launches of 30 s (seven and eight plays):
+  `arrived` 12, `hit` 23, `done` 35 at each play, no error in the log.
+
 
 ## Environment showcase
 
@@ -91,6 +146,76 @@ which the demo loops, and `Poses`, step (ADR-0158), which it plays once.
   pose for half a second and ends at two seconds; the loop count goes up once a second during `Sway`.
 
 Start it with `CASAENGINE_START_DEMO=Rigid-part character`.
+
+## Mesh blend modes demo
+
+A grey plane and two discs in front of it (`MeshBlendModesDemo.cs`, ADR-0292), registered last and shown in the Rendering
+theme. The model is `Content/SkinnedMesh/blend_discs.gltf`, a small glTF with its buffer embedded (base64), and its asset
+`blend_discs.model`; both are listed in `AssetInfos.json` and `Content.mgcb`. The plane is opaque, its `COLOR_0` the
+linear value of a display grey of 0.5. The left disc is red, the right one blue; both are `alphaMode: BLEND` with a
+base colour alpha of 0.5, and their materials declare `"extras": { "blend_mode": "subtractive" }` and `"additive"`. A
+white ambient light alone shades the scene, so each surface shows its vertex colour.
+
+- Check: the plane is (128, 128, 128); the centre of the subtractive disc is (0, 128, 128) (half a red taken away); the
+  centre of the additive disc is (128, 128, 255) (half a blue added). A capture of 2026-12-06 read exactly these values.
+
+Start it with `CASAENGINE_START_DEMO=Mesh blend modes`; add `CASAENGINE_CAPTURE_SCREENSHOT_PATH` to capture a frame and
+exit.
+
+## Static model vertex colours demo
+
+Two copies of an imported static model (`StaticModelVertexColorsDemo.cs`, ADR-0299), shown in the Rendering theme after the
+mesh blend modes demo. The source, `Content/StaticModels/painted_tiles.gltf`, was written for this repository: a 2 x 2 grid of
+tiles whose nine vertices each carry a `COLOR_0` (top row red, yellow, green; middle magenta, white, cyan; bottom blue,
+orange, violet), textured by an 8 x 8 grey checker embedded in the file as a PNG. `painted_tiles.staticModel` and
+`painted_tiles-image-0.png` are the unedited output of `EditorAssetImportService.ImportFile` on that file; the demo loads
+them by path (they are listed in `Content.mgcb`, not in `AssetInfos.json`) and gives the meshes its own materials: lit
+forward on the left, lit PBR on the right, both with the checker as base colour texture. A white ambient light alone
+shades the scene.
+
+- Check: the colours blend from vertex to vertex over the checker; the white centre vertex leaves the checker grey and
+  white; the two copies look the same. A capture of 2026-12-09 showed this.
+
+Start it with `CASAENGINE_START_DEMO=Static model vertex colours`; add `CASAENGINE_CAPTURE_SCREENSHOT_PATH` to capture a
+frame and exit.
+
+## Skinned tint and blend demo
+
+The model of the Mesh blend modes demo (`blend_discs.gltf`, the opaque grey plane and the two blended discs), changed frame by
+frame by the game code through the per-component properties of `SkinnedMeshComponent` (`SkinnedTintBlendDemo.cs`, ADR-0295 and
+ADR-0296), registered last and shown in the Rendering theme. Same lighting as the Mesh blend modes demo (a white ambient light and
+a background of (20, 20, 20)). The plane carries, at run time, a 1 x 1 texture of the texel (128, 255, 128) (the plane has no
+texture coordinate, so every pixel reads it), so the plane is its texel times its vertex colour 0.5. The Space key (gamepad A) goes
+to the next of six states; the B key (gamepad X) switches the red tint between the tint of the final colour (`TintColor`,
+`TintAmount`) and the tint of the base colour (`BaseTintColor`, `BaseTintAmount`); the L key (gamepad Y) switches
+`BlendLayering` between all layers and the nearest layer (ADR-0316); a label at the top left names the current state, the current
+tint and the current layering. A second, smaller copy of the model (scale 0.5, one unit behind, a blue final tint of 1, `Alpha` at
+opacity 1) is shown in state 5 only.
+
+- Check, at the centre of the image (the plane alone, the discs stop 0.3 units from the middle), final colour tint / base colour
+  tint: state 1, no effect, (64, 128, 64) in both; state 2, an amount of 0.5 towards red, (159, 64, 32) / (96, 64, 32); state 3, an
+  amount of 1, (255, 0, 0) / (128, 0, 0) (the final tint erases the texture, the base tint keeps it: texel times red);
+  state 4, `BlendModeOverride` = `Additive` with a red tint that fades from 1 to 0.25 in two seconds and stays there, (132, 116, 68)
+  / (100, 116, 68) once settled; state 5, `BlendModeOverride` = `Alpha` at opacity 0.5 with a red tint of 1, over the blue copy,
+  (128, 0, 128) / (64, 0, 128); state 6, the entity hidden, (20, 20, 20). They are the values computed from the texel (0.502, 1,
+  0.502), the grey 0.5 and a white ambient light. A capture of 2026-12-08 read exactly these values.
+- The discs are blended by their asset and keep their mode in every state (ADR-0295): they only take the tint and the opacity, and
+  they are drawn over the plane, so their colour includes the plane behind them. Left / right, final colour tint: state 1 (0, 128,
+  64) / (64, 128, 191); state 2 (32, 64, 32) / (223, 64, 96); state 3 (128, 0, 0) / (255, 0, 0); state 4 (4, 116, 68) / (164, 116,
+  164). Base colour tint: state 1 (0, 128, 64) / (64, 128, 191); state 2 (0, 64, 32) / (160, 64, 96); state 3 (0, 0, 0) / (255, 0,
+  0); state 4 (0, 116, 68) / (132, 116, 164). The same capture read these values.
+- Blended layers (ADR-0316), state 4 and state 5, where a disc lies in front of the plane: with all layers both blend, with the
+  nearest layer only the disc does, and the centre (the plane alone) does not change. Left / right, final colour tint, all layers /
+  nearest layer: state 4 (4, 116, 68) / (164, 116, 164) and (0, 20, 20) / (52, 20, 116); state 5 (64, 0, 128) / (192, 0, 128) and
+  (0, 0, 255) / (64, 0, 255): the blue copy behind, drawn before the model, stays visible under the disc. Base colour tint, state 5:
+  (0, 0, 128) / (128, 0, 128) and (0, 0, 255) / (64, 0, 255). Captures of 2026-12-13 (1024 x 768) read these values at x = 0.38 and
+  0.62 of the width, y = 0.37 of the height: inside the front disc and the blue copy, away from the discs of the copy and from the
+  region edges, where the value depends on the framing.
+
+Start it with `CASAENGINE_START_DEMO=Skinned tint and blend`; `CASAENGINE_SKINNED_TINT_STATE=<0 to 5>` starts it in a given state
+(0 is the first), `CASAENGINE_SKINNED_TINT_BASE=1` starts it with the base colour tint, `CASAENGINE_SKINNED_TINT_LAYERING=1` with
+the nearest layer, and `CASAENGINE_CAPTURE_SCREENSHOT_PATH`
+with `CASAENGINE_CAPTURE_SCREENSHOT_DELAY_MS=5000` captures the settled frame and exits.
 
 ## PBR material demo
 

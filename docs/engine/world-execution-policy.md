@@ -1,7 +1,7 @@
 # Execution policy of a world
 
 > **Status:** Implemented
-> **Verified against:** `7bb760f7`
+> **Verified against:** `95cccdf8b`
 > **Summary:** `GameplayExecutionPolicy` is a set of booleans that decides what a game runs; a world can carry its own policy instead of the game's, which the cutscene editor preview uses (ADR-0146).
 > **Code:** `CasaEngine/Framework/Application/GameplayExecutionPolicy.cs`, `World.ExecutionPolicyOverride`, `PhysicsSystemComponent`, `PreviewWorldDriver`
 
@@ -29,6 +29,8 @@ The fourth named policy (after `Runtime`, `EditorPreview` and `EditorSimulation`
 | `RaiseGameplayNotifications` | false | See below |
 
 `RunBeginPlay`, `UpdateGameplayScripts`, `InitializePlayerControllers` and `ThrowOnScriptTypeResolution` stay false: no script update, no `BeginPlay`, no player controller.
+
+`RefusesDemoWorlds` is true only in `Runtime`: the game refuses to load a world marked `"demo_world": true`, and the editor policies load it (ADR-0313, see [cutscene_commandes_sequentielles_async_coroutine.md](cutscene_commandes_sequentielles_async_coroutine.md#demo-worlds-and-bound-previews-adr-0313)).
 
 ### `RaiseGameplayNotifications`
 

@@ -57,6 +57,14 @@ public class WorldViewportPanel : IDisposable
 
     public bool EnablePreviewGizmo { get; set; }
 
+    /// <summary>
+    /// Optional bounds F frames for the selected entity, for a document whose entity bounds do not fit what is drawn (the joints
+    /// of a skinned character); returns false to keep the bounds of the entity. Null by default.
+    /// </summary>
+    public TryGetFocusBoundsCallback FocusBoundsOverride { get; set; }
+
+    public delegate bool TryGetFocusBoundsCallback(Entity entity, out BoundingBox bounds);
+
     public bool ShowEditorOverlays { get; set; } = true;
 
     public bool UseFront2dCamera { get; set; }
@@ -176,6 +184,7 @@ public class WorldViewportPanel : IDisposable
     private readonly GraphicsDevice _graphicsDevice;
     private readonly HostedEditorGameAdapter _editorRuntime;
     private readonly IWindowInputSource _windowInputSource;
+    private readonly ViewportForeignPressFilter _foreignPressFilter = new();
 
     private MGDockPanel _root = null!;
     private MGDockPanel _viewportHost = null!;
@@ -195,6 +204,7 @@ public class WorldViewportPanel : IDisposable
 
     // "Look through" the selected camera (P5, P6): the session is created with the view, the rest only wires it.
     private EditorCameraPilotSession _cameraPilot;
+    private CameraComponent _lookThroughCamera;
     private MGToggleButton _pilotToggleButton;
     private MGTextBlock _pilotToolTipText;
     private string _pilotToolTip = string.Empty;
@@ -213,6 +223,8 @@ public class WorldViewportPanel : IDisposable
     private RenderTargetSurface _surface;
     private RenderView _renderView;
     private IPostUIOverlay _postUiOverlay;
+    private Action<MGUI.Shared.Rendering.IUIDrawContext, Rectangle, float> _uiOverlayDraw;
+    private bool _uiOverlaySubscribed;
     private MguiViewportViewHost _renderViewHost;
     private GridComponent _grid;
     private AxisComponent _axis;
@@ -496,6 +508,7 @@ public class WorldViewportPanel : IDisposable
             }
         };
         _viewportHost.MouseHandler.Scrolled += OnViewportScrolled;
+        UpdateUiOverlaySubscription();
 
         _viewportImage = new MGImage(_window, new MGTextureData(EditorIcons.AsImage(_surface!.Texture!)!), Stretch: Stretch.Fill)
         {
@@ -562,6 +575,12 @@ public class WorldViewportPanel : IDisposable
             _gizmoController.Deactivate();
             RefreshTextureBinding();
             return;
+        }
+
+        // ADR-0313: a camera of the override world looked through keeps the view; the editor camera only runs behind it.
+        if (_lookThroughCamera != null && _renderView != null && !ReferenceEquals(_renderView.Camera, _lookThroughCamera))
+        {
+            _renderView.Camera = _lookThroughCamera;
         }
 
         SynchronizeCamera();
@@ -783,10 +802,20 @@ public class WorldViewportPanel : IDisposable
             && (router?.KeyboardFocusViewId ?? ViewId.Empty) == _renderView.Id;
 
         var inputContext = _editorRuntime.InputComponent.CurrentViewInputContext;
-        bool receivesInput = !editorShellBlocksPointer
+        bool pointerBelongsToView = !editorShellBlocksPointer
             && !isBlockedByEditorModal
+            && !IsLeftPressHeldByAnotherElement()
             && _renderView != null
             && IsPointerInputRoutedToView(inputContext, _renderView.Id);
+
+        // A button pressed while the pointer was elsewhere (right or middle button on another panel) stays out of the
+        // view until it is released, as the left press held by another element does.
+        if (_windowInputSource != null)
+        {
+            _foreignPressFilter.Update(_windowInputSource.GetSnapshot().MouseState, pointerBelongsToView);
+        }
+
+        bool receivesInput = pointerBelongsToView && !_foreignPressFilter.HasForeignPress;
         _gizmoController.Deactivate();
 
         if (_isPlayModeActive)
@@ -850,7 +879,14 @@ public class WorldViewportPanel : IDisposable
             // navigation then reports no focus request.
             if (navigationResult.HasValue && navigationResult.Value.FocusRequested && _selectedEntity != null)
             {
-                FocusEntity(_selectedEntity);
+                if (FocusBoundsOverride != null && FocusBoundsOverride(_selectedEntity, out BoundingBox focusBounds))
+                {
+                    FocusBounds(focusBounds);
+                }
+                else
+                {
+                    FocusEntity(_selectedEntity);
+                }
             }
         }
 
@@ -989,6 +1025,11 @@ public class WorldViewportPanel : IDisposable
     /// <summary>The size the surface of the view must have for a panel of this size (see <see cref="EditorCameraPilotSession.GetSurfaceSize"/>).</summary>
     private Point GetSurfaceSize(int panelWidth, int panelHeight)
     {
+        if (_lookThroughCamera != null && EditorCameraPreviewRules.TryGetAspect(_lookThroughCamera.Viewport, out float aspect))
+        {
+            return EditorCameraPilotSession.FitToAspect(panelWidth, panelHeight, aspect);
+        }
+
         return _cameraPilot != null
             ? _cameraPilot.GetSurfaceSize(panelWidth, panelHeight)
             : new Point(Math.Max(1, panelWidth), Math.Max(1, panelHeight));
@@ -1026,6 +1067,25 @@ public class WorldViewportPanel : IDisposable
         }
     }
 
+    // The tooltip sizes itself to its text: a fixed size clipped long texts (the pilot reasons) and any text whose
+    // line height exceeds the box once the theme font and the tooltip chrome are counted. MGUI re-applies the
+    // size-to-content setting whenever the layout is invalidated, so a later change of the text resizes it too.
+    private MGTextBlock AttachToolbarToolTip(MGElement button, string text)
+    {
+        var toolTip = new MGToolTip(_window, button, 0, 0)
+        {
+            ShowDelayOverride = TimeSpan.FromMilliseconds(300),
+        };
+        var textBlock = new MGTextBlock(_window, text, null, null, false)
+        {
+            Margin = new Thickness(6, 4, 6, 4),
+        };
+        toolTip.SetContent(textBlock);
+        toolTip.ApplySizeToContent(SizeToContent.WidthAndHeight, 40, 24, 520, 360, false);
+        button.ToolTip = toolTip;
+        return textBlock;
+    }
+
     private const string PilotStopToolTip = "Stop looking through the camera (Esc)";
 
     // The tooltip tells what the button does, or why it cannot: the text is a constant, nothing is built per frame.
@@ -1057,6 +1117,64 @@ public class WorldViewportPanel : IDisposable
     {
         var ownerWindow = _viewportHost?.SelfOrParentWindow;
         return ownerWindow != null && ownerWindow.Desktop.ActiveModalWindows.Count > 0;
+    }
+
+    /// <summary>
+    /// True while the left button, pressed on an element of the editor outside this viewport (a dock splitter, a resize
+    /// grip, a slider), is still held. The input router routes the pointer by position only, so without this check the
+    /// drag that crosses the view would read as a camera gesture.
+    /// </summary>
+    private bool IsLeftPressHeldByAnotherElement()
+    {
+        var desktop = _viewportHost.SelfOrParentWindow?.Desktop;
+        if (desktop == null)
+        {
+            return false;
+        }
+
+        var windows = desktop.Windows;
+        for (int i = 0; i < windows.Count; i++)
+        {
+            if (IsLeftPressHeldByAnotherElement(windows[i]))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private bool IsLeftPressHeldByAnotherElement(MGWindow window)
+    {
+        var pressedElement = window.PressedElement;
+        if (pressedElement != null && !IsSelfOrDescendantOfViewportHost(pressedElement))
+        {
+            return true;
+        }
+
+        var nestedWindows = window.NestedWindows;
+        for (int i = 0; i < nestedWindows.Count; i++)
+        {
+            if (IsLeftPressHeldByAnotherElement(nestedWindows[i]))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private bool IsSelfOrDescendantOfViewportHost(MGElement element)
+    {
+        for (var current = element; current != null; current = current.Parent)
+        {
+            if (ReferenceEquals(current, _viewportHost))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static bool IsPointerInputRoutedToView(ViewInputContext inputContext, ViewId viewId)
@@ -1157,6 +1275,9 @@ public class WorldViewportPanel : IDisposable
         }
 
         StopCameraPilot();
+
+        // A camera looked through belongs to the world it was found in: a new world drops it (the owner sets it again).
+        SetLookThroughCamera(null);
         bool enteringPreview = _renderWorldOverride == null && world != null;
         bool leavingPreview = _renderWorldOverride != null && world == null;
 
@@ -1222,6 +1343,48 @@ public class WorldViewportPanel : IDisposable
     /// asset (a seek or a stop of the cutscene preview) must not reset the view. When no preview world was shown yet there
     /// is no camera to keep, and this behaves like <see cref="SetWorldOverride"/>.
     /// </summary>
+    /// <summary>
+    /// True while the view of the override world is drawn through a camera of that world (see <see cref="SetLookThroughCamera"/>).
+    /// </summary>
+    public bool IsLookingThroughCamera => _lookThroughCamera != null;
+
+    /// <summary>
+    /// Draws the view of the override world through <paramref name="camera"/>, a camera of that world, instead of the editor
+    /// camera; null gives the view back to the editor camera (ADR-0313). The camera is only read: it is neither moved nor
+    /// resized, and the image keeps its aspect inside the panel, as in the camera pilot. Ignored without an override world.
+    /// </summary>
+    public void SetLookThroughCamera(CameraComponent camera)
+    {
+        if (!HasWorldOverride)
+        {
+            camera = null;
+        }
+
+        if (ReferenceEquals(_lookThroughCamera, camera))
+        {
+            return;
+        }
+
+        _lookThroughCamera = camera;
+        if (_renderView != null)
+        {
+            CameraComponent viewCamera = camera ?? ActiveCamera;
+            if (viewCamera != null)
+            {
+                _renderView.Camera = viewCamera;
+            }
+
+            _renderView.Invalidate();
+        }
+
+        if (_viewportImage != null)
+        {
+            _viewportImage.Stretch = camera != null ? Stretch.Uniform : Stretch.Fill;
+        }
+
+        ApplySurfaceSize();
+    }
+
     internal void SetWorldOverrideKeepingCamera(World world)
     {
         if (!HasWorldOverride || world == null || ReferenceEquals(_renderWorldOverride, world))
@@ -1798,6 +1961,81 @@ public class WorldViewportPanel : IDisposable
         }
     }
 
+    /// <summary>
+    /// Sets the MGUI layer drawn over the image of the view, in screen coordinates, or removes it with null. The draw receives the
+    /// draw context, the bounds of the view on screen and the opacity. A document uses it for what the world cannot draw (the
+    /// collision shapes and the hotspot of a sprite). The view subscribes to the draw of its host only while a layer is set,
+    /// so the other views pay nothing; the panel does not own the delegate.
+    /// </summary>
+    internal void SetUiOverlay(Action<MGUI.Shared.Rendering.IUIDrawContext, Rectangle, float> draw)
+    {
+        _uiOverlayDraw = draw;
+        UpdateUiOverlaySubscription();
+    }
+
+    /// <summary>
+    /// The state of the front 2D camera that maps the world to the view: the world point at the centre of the view and the number
+    /// of pixels of the view per world unit in the plane of that point (the zoom). False, with default values, when the view does
+    /// not use the front 2D camera or its camera does not exist yet. Read it each frame: the zoom and the pan change it.
+    /// </summary>
+    internal bool TryGetFront2dView(out Vector2 centerWorld, out float pixelsPerWorldUnit)
+    {
+        centerWorld = Vector2.Zero;
+        pixelsPerWorldUnit = 0f;
+        if (!UseFront2dCamera || UsesCamera2d || _camera == null)
+        {
+            return false;
+        }
+
+        float verticalHalfFov = Math.Max(0.01f, _camera.FieldOfView * 0.5f);
+        float distance = _cameraController.Distance;
+        if (distance <= 0f || _rtHeight <= 0)
+        {
+            return false;
+        }
+
+        Vector3 target = _cameraController.Target;
+        centerWorld = new Vector2(target.X, target.Y);
+        pixelsPerWorldUnit = (_rtHeight * 0.5f) / (distance * MathF.Tan(verticalHalfFov));
+        return true;
+    }
+
+    private void UpdateUiOverlaySubscription()
+    {
+        if (_viewportHost == null)
+        {
+            return;
+        }
+
+        bool wanted = _uiOverlayDraw != null;
+        if (wanted == _uiOverlaySubscribed)
+        {
+            return;
+        }
+
+        if (wanted)
+        {
+            _viewportHost.OnEndingDraw += OnViewportEndingDraw;
+        }
+        else
+        {
+            _viewportHost.OnEndingDraw -= OnViewportEndingDraw;
+        }
+
+        _uiOverlaySubscribed = wanted;
+    }
+
+    private void OnViewportEndingDraw(object sender, MGElement.MGElementDrawEventArgs e)
+    {
+        Rectangle bounds = !_viewportHost.ActualLayoutBounds.IsEmpty ? _viewportHost.ActualLayoutBounds : _viewportHost.LayoutBounds;
+        if (_uiOverlayDraw == null || bounds.Width <= 0 || bounds.Height <= 0)
+        {
+            return;
+        }
+
+        _uiOverlayDraw(e.DA.Context, bounds, e.DA.Opacity);
+    }
+
     private void EnsureRenderViewCreated()
     {
         if (_renderView != null)
@@ -2008,57 +2246,24 @@ public class WorldViewportPanel : IDisposable
         if (AllowsHiddenEntities)
         {
             _hiddenEntitiesToggleButton = CreateGizmoToggleButton(EditorIcons.EyeOff, "Hid.", SetShowHiddenEntities);
-            var hiddenEntitiesToolTip = new MGToolTip(_window, _hiddenEntitiesToggleButton, 170, 30)
-            {
-                ShowDelayOverride = TimeSpan.FromMilliseconds(300),
-            };
-            hiddenEntitiesToolTip.SetContent(new MGTextBlock(_window, "Hidden entities", null, null, false)
-            {
-                Margin = new Thickness(6, 4, 6, 4),
-            });
-            _hiddenEntitiesToggleButton.ToolTip = hiddenEntitiesToolTip;
+            AttachToolbarToolTip(_hiddenEntitiesToggleButton, "Hidden entities");
             toolbar.TryAddChild(_hiddenEntitiesToggleButton);
             SynchronizeHiddenEntitiesToolbarState();
         }
 
         _gridToggleButton = CreateGizmoToggleButton(EditorIcons.Grid3x3, "Grid", SetShowGrid);
-        var gridToolTip = new MGToolTip(_window, _gridToggleButton, 170, 30)
-        {
-            ShowDelayOverride = TimeSpan.FromMilliseconds(300),
-        };
-        gridToolTip.SetContent(new MGTextBlock(_window, "Grid", null, null, false)
-        {
-            Margin = new Thickness(6, 4, 6, 4),
-        });
-        _gridToggleButton.ToolTip = gridToolTip;
+        AttachToolbarToolTip(_gridToggleButton, "Grid");
         toolbar.TryAddChild(_gridToggleButton);
         SynchronizeGridToolbarState();
 
         _cameraPreviewToggleButton = CreateGizmoToggleButton(EditorIcons.Camera, "Cam.", SetShowCameraPreview);
-        var cameraPreviewToolTip = new MGToolTip(_window, _cameraPreviewToggleButton, 170, 30)
-        {
-            ShowDelayOverride = TimeSpan.FromMilliseconds(300),
-        };
-        cameraPreviewToolTip.SetContent(new MGTextBlock(_window, "Camera preview", null, null, false)
-        {
-            Margin = new Thickness(6, 4, 6, 4),
-        });
-        _cameraPreviewToggleButton.ToolTip = cameraPreviewToolTip;
+        AttachToolbarToolTip(_cameraPreviewToggleButton, "Camera preview");
         toolbar.TryAddChild(_cameraPreviewToggleButton);
         SynchronizeCameraPreviewToolbarState();
 
         _pilotToggleButton = CreateGizmoToggleButton(EditorIcons.Eye, "Pilot", SetCameraPilotRequested);
-        var pilotToolTip = new MGToolTip(_window, _pilotToggleButton, 330, 30)
-        {
-            ShowDelayOverride = TimeSpan.FromMilliseconds(300),
-        };
         _pilotToolTip = EditorCameraPilotSession.Describe(EditorCameraPilotBlock.NoSelection);
-        _pilotToolTipText = new MGTextBlock(_window, _pilotToolTip, null, null, false)
-        {
-            Margin = new Thickness(6, 4, 6, 4),
-        };
-        pilotToolTip.SetContent(_pilotToolTipText);
-        _pilotToggleButton.ToolTip = pilotToolTip;
+        _pilotToolTipText = AttachToolbarToolTip(_pilotToggleButton, _pilotToolTip);
         toolbar.TryAddChild(_pilotToggleButton);
         SynchronizePilotToolbarState();
 
@@ -2958,6 +3163,8 @@ public class WorldViewportPanel : IDisposable
         if (_viewportHost != null)
         {
             _viewportHost.MouseHandler.Scrolled -= OnViewportScrolled;
+            _uiOverlayDraw = null;
+            UpdateUiOverlaySubscription();
         }
 
         // The preview view leaves the view manager before the main view, and its surface goes back to the pool.

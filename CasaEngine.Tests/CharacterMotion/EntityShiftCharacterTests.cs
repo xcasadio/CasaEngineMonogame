@@ -13,7 +13,7 @@ using World = CasaEngine.Framework.Scene.World.World;
 namespace CasaEngine.Tests.CharacterMotion;
 
 /// <summary>
-/// A character in a shifted group (<c>World.ShiftEntities</c>, ADR-0290, decision D11). The triangle field is a Z-up rectangle
+/// A character in a shifted group (<c>World.ShiftEntities</c>, ADR-0323, decision D11). The triangle field is a Z-up rectangle
 /// from (0, 0) to (10, 10) and a copy of it from (20, 0) to (30, 10), the scenery a game duplicates for a world that wraps
 /// around: triangles 0 and 1 are the ones of the original (split along the diagonal from (0, 0) to (10, 10), triangle 0 below
 /// it), triangles 2 and 3 their copies. The shift is (20, 0, 0), one period. A character has a speed of 2 and a step of 0.5 s,

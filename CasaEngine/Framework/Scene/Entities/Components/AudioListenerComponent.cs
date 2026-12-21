@@ -94,7 +94,7 @@ public class AudioListenerComponent : SceneComponent, IEntityPolicyDefaultsProvi
     }
 
     /// <summary>
-    /// The listener is shifted with the entity (ADR-0290): its pose and the position its velocity is measured from move by the
+    /// The listener is shifted with the entity (ADR-0323): its pose and the position its velocity is measured from move by the
     /// same vector, so the jump is not heard as a speed (no Doppler spike on the sounds that are not shifted), and the pose the
     /// component compares with follows, so a still listener pushes nothing.
     /// </summary>

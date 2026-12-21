@@ -73,7 +73,7 @@ public sealed class StaticSpriteComponentMotionTintTests
         sprite.Update(0.5f);
         Assert.Equal(25.0f, sprite.Position.X, 3);
 
-        // A group shift translates the transform, then notifies the component (ADR-0290).
+        // A group shift translates the transform, then notifies the component (ADR-0323).
         var offset = new Vector3(1000f, -200f, 30f);
         sprite.Position += offset;
         sprite.OnEntityShifted(offset);

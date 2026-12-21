@@ -17,14 +17,14 @@ using Microsoft.Xna.Framework.Graphics;
 namespace CasaEngine.Demos.Demos;
 
 /// <summary>
-/// The render-only depth warp of the world environment (ADR-0289): a long field of pillars of every height that recede in depth,
+/// The render-only depth warp of the world environment (ADR-0322): a long field of pillars of every height that recede in depth,
 /// drawn with the three kinds of static surface (lit diffuse, PBR and unlit) and two skinned characters. The warp is a block of the
 /// world environment, <c>world.EnvironmentSettings.DepthWarp</c>: the height of everything above the pivot height shrinks with the
 /// view depth, down to nothing at 1/strength, so the field flattens toward the horizon. Nothing but the drawing changes: the
 /// geometry the physics and the collisions see is the real one. One key turns the warp on and off; the two fields of the block, the
 /// pivot height and the strength, are tuned live: one key picks the field and two raise or lower it. The text in the corner shows the values.
 /// <para>
-/// The depth pre-pass and the shadow pass are warped like the colour passes (ADR-0289): the sun casts shadows, and the shadow of a
+/// The depth pre-pass and the shadow pass are warped like the colour passes (ADR-0322): the sun casts shadows, and the shadow of a
 /// pillar or of the near character stays under it on the warped ground. The SSAO is turned on with the harness variables of the
 /// demo game (<c>CASAENGINE_DEMO_COLOR_PIPELINE=LinearHdr</c> and <c>CASAENGINE_DEMO_SSAO=1</c>): it reads the warped depth.
 /// </para>

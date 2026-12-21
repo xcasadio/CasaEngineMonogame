@@ -5,7 +5,7 @@ using Newtonsoft.Json.Linq;
 namespace CasaEngine.Framework.Rendering.Environment;
 
 /// <summary>
-/// Per-world fog settings (ADR-0288). The defaults (<see cref="FogMode.Off"/>) keep every existing scene unchanged.
+/// Per-world fog settings (ADR-0321). The defaults (<see cref="FogMode.Off"/>) keep every existing scene unchanged.
 /// Serialized by <see cref="WorldEnvironmentSettings"/> under <c>fog</c>, omitted while every field has its default value.
 /// </summary>
 public sealed class FogSettings

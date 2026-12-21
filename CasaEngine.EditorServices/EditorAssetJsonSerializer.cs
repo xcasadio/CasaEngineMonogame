@@ -840,6 +840,19 @@ internal static class EditorAssetJsonSerializer
             node.AddArray("tangents", staticModelMesh.GetTangentVertices(), (vertex, tangentNode) => vertex.Tangent.Save(tangentNode));
         }
 
+        if (staticModelMesh.HasVertexColors)
+        {
+            //  One display colour [r, g, b, a] of bytes per vertex, in the order of "vertices"; written only for a mesh that has
+            //  vertex colours (ADR-0299).
+            var colors = new JArray();
+            foreach (var color in staticModelMesh.GetColors())
+            {
+                colors.Add(new JArray(color.R, color.G, color.B, color.A));
+            }
+
+            node.Add("colors", colors);
+        }
+
         node.AddArray("indices", staticModelMesh.GetIndices());
     }
 

@@ -1,7 +1,7 @@
 //-----------------------------------------------------------------------------
 // DepthWarp.fxh
 //
-// Render-only depth-based height warp (ADR-0289): y' = y0 + (y - y0) * clamp(1 - k * d, 0, 1), where d is the view depth of the
+// Render-only depth-based height warp (ADR-0322): y' = y0 + (y - y0) * clamp(1 - k * d, 0, 1), where d is the view depth of the
 // vertex BEFORE the warp, measured from the eye of the camera of the view along its forward axis. DepthWarp.cs is the C#
 // reference of this formula.
 //

@@ -1,0 +1,17 @@
+{
+  "id": "a939a216-be15-40ac-bdea-2305f950489f",
+  "name": "layer-back-snapped",
+  "sprite_sheet_asset_id": "4138a320-9cd6-4f59-8f99-27776a69b574",
+  "location": {
+    "x": 0,
+    "y": 0,
+    "w": 64,
+    "h": 64
+  },
+  "hotspot": {
+    "x": -48,
+    "y": 32
+  },
+  "collisions": [],
+  "sockets": []
+}

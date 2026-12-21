@@ -5,7 +5,7 @@ using Microsoft.Xna.Framework;
 namespace CasaEngine.Framework.Rendering;
 
 /// <summary>
-/// Writes the constants of the render-only depth warp (ADR-0289, <c>DepthWarp.fxh</c>) on a shader that declares them; a shader
+/// Writes the constants of the render-only depth warp (ADR-0322, <c>DepthWarp.fxh</c>) on a shader that declares them; a shader
 /// that does not ignores them. Every draw site calls it itself, from the <see cref="RenderFrame"/> it draws with: nothing here
 /// depends on <c>ShaderBindCache.BindGlobals</c>, which the depth and shadow passes never call. The three constants are written on
 /// every call, so a draw of a view without warp neutralises what a previous view left in the same effect.

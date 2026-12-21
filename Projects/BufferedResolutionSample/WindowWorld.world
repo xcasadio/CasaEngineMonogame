@@ -1,0 +1,20 @@
+{
+  "id": "9a4e2d17-5c3b-4f68-b1a0-3e8f6c2d7b95",
+  "name": "WindowWorld",
+  "entity_references": [],
+  "script_class_name": null,
+  "game_mode_asset_id": "00000000-0000-0000-0000-000000000000",
+  "environment": {
+    "type": "None",
+    "background_mode": "SolidColor",
+    "background_color": {
+      "r": 40,
+      "g": 60,
+      "b": 140,
+      "a": 255
+    }
+  },
+  "virtual_resolution": {
+    "mode": "Window"
+  }
+}

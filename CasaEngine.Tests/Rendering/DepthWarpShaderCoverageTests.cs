@@ -12,7 +12,7 @@ using Xunit;
 namespace CasaEngine.Tests.Rendering;
 
 /// <summary>
-/// The depth warp in the colour passes (ADR-0289): every effect that draws geometry declares the three warp constants before
+/// The depth warp in the colour passes (ADR-0322): every effect that draws geometry declares the three warp constants before
 /// including DepthWarp.fxh and shifts both its clip position and the world position it shades (the text checks here, the
 /// binding on the compiled effects below).
 /// </summary>
@@ -288,7 +288,7 @@ public class DepthWarpShaderCoverageTests
 }
 
 /// <summary>
-/// The depth warp constants on the compiled effects (ADR-0289): each effect that draws geometry keeps them and
+/// The depth warp constants on the compiled effects (ADR-0322): each effect that draws geometry keeps them and
 /// <see cref="DepthWarpShaderBinder"/> writes the constants of the view and of the pass it is given, a view without warp
 /// neutralising what the previous view left. Skipped where no device can be created.
 /// </summary>

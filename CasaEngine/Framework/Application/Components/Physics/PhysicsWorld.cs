@@ -26,7 +26,7 @@ public sealed class PhysicsWorld : IPhysicsWorld, IDisposable
 
     /// <summary>
     /// True while <see cref="Update"/> runs: the simulation step, the contacts and the callbacks of the gameplay that the
-    /// events raise. <c>World.ShiftEntities</c> refuses to run then (ADR-0290).
+    /// events raise. <c>World.ShiftEntities</c> refuses to run then (ADR-0323).
     /// </summary>
     internal bool IsStepping { get; private set; }
 

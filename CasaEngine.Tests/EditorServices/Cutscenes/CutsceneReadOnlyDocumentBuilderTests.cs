@@ -205,4 +205,72 @@ public sealed class CutsceneReadOnlyDocumentBuilderTests
         Assert.Equal(string.Empty, document.RootAction.Children[1].Properties[0].Value);
         Assert.Single(document.ValidationMessages, message => message.Severity == CutsceneValidationSeverity.Error);
     }
+
+    [Fact]
+    public void Build_ShowsTheNameAndThePayloadOfTheEventAction()
+    {
+        var asset = new CutsceneAsset
+        {
+            Name = "Chain",
+            RootAction = new SequenceCutsceneActionData
+            {
+                Actions =
+                {
+                    new EventCutsceneActionData { Name = "impact", Payload = "fire" },
+                    new EventCutsceneActionData { Name = "bare" },
+                },
+            },
+        };
+
+        var document = CutsceneReadOnlyDocumentBuilder.Build(asset);
+
+        var withPayload = document.RootAction.Children[0];
+        Assert.Equal(CutsceneActionTypes.Event, withPayload.Type);
+        Assert.Equal(["name=impact", "payload=fire"], withPayload.Properties.Select(property => $"{property.Name}={property.Value}"));
+        Assert.Equal(["name=bare", "payload="], document.RootAction.Children[1].Properties.Select(property => $"{property.Name}={property.Value}"));
+        Assert.Empty(document.ValidationMessages);
+    }
+
+    [Fact]
+    public void Build_ShowsEveryFieldOfTheEntityGestures()
+    {
+        var asset = new CutsceneAsset
+        {
+            Name = "Strike",
+            Roles = { "actor", "target" },
+            RootAction = new SequenceCutsceneActionData
+            {
+                Actions =
+                {
+                    new PlayClipCutsceneActionData { EntityName = "$actor", Clip = "Swing", Loop = true, Wait = PlayClipWait.None, Hold = true, Speed = 1.5f, FadeSeconds = 0.25f },
+                    new PlayClipCutsceneActionData { EntityName = "Hero", Clip = "Idle" },
+                    new FaceEntityCutsceneActionData { EntityName = "$actor", TowardName = "$target", Seconds = 0.5f, YawOffsetDegrees = -90f },
+                    new MoveRelativeCutsceneActionData { EntityName = "$actor", TowardName = "$target", StopDistance = 1.25f, StopDistanceAddParameter = "reach", Seconds = 2f, KeepHeight = false },
+                    new MoveByCutsceneActionData { EntityName = "$actor", Offset = new Vector3(0f, 0.5f, -1.5f), Seconds = 0.25f },
+                    new RestoreTransformCutsceneActionData { EntityName = "$actor", Position = true, Rotation = false, Seconds = 1f },
+                    new PlaySoundCutsceneActionData { EntityName = "$target" },
+                    new PlaySoundCutsceneActionData(),
+                    new PlaySoundCutsceneActionData { EntityName = "$target", Bone = "hand_r", Follow = true },
+                },
+            },
+        };
+
+        var document = CutsceneReadOnlyDocumentBuilder.Build(asset);
+
+        static string[] Lines(CutsceneReadOnlyActionNode node) => node.Properties.Select(property => $"{property.Name}={property.Value}").ToArray();
+        var children = document.RootAction!.Children;
+        Assert.Equal(["entity=$actor", "clip=Swing", "loop=true", "wait=none", "hold=true", "speed=1.5", "fade_seconds=0.25", "start_seconds=0", "start_seconds_add="], Lines(children[0]));
+        Assert.Equal(["entity=Hero", "clip=Idle", "loop=false", "wait=end", "hold=false", "speed=1", "fade_seconds=0", "start_seconds=0", "start_seconds_add="], Lines(children[1]));
+        Assert.Equal(["entity=$actor", "toward=$target", "seconds=0.5", "yaw_offset_degrees=-90"], Lines(children[2]));
+        Assert.Equal(["entity=$actor", "toward=$target", "stop_distance=1.25", "stop_distance_add=reach", "seconds=2", "keep_height=false"], Lines(children[3]));
+        Assert.Equal(["entity=$actor", "offset=0, 0.5, -1.5", "seconds=0.25"], Lines(children[4]));
+        Assert.Equal(["entity=$actor", "position=true", "rotation=false", "seconds=1"], Lines(children[5]));
+        Assert.Equal(CutsceneActionTypes.PlayClip, children[0].Type);
+        Assert.Equal(CutsceneActionTypes.RestoreTransform, children[5].Type);
+
+        // PlaySound shows its entity only when it is set, and keeps what it showed before.
+        Assert.Equal(["runtime_type=" + typeof(PlaySoundCutsceneActionData).FullName, "entity=$target"], Lines(children[6]));
+        Assert.Equal(["runtime_type=" + typeof(PlaySoundCutsceneActionData).FullName], Lines(children[7]));
+        Assert.Equal(["runtime_type=" + typeof(PlaySoundCutsceneActionData).FullName, "entity=$target", "bone=hand_r", "follow=true"], Lines(children[8]));
+    }
 }

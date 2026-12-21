@@ -307,7 +307,7 @@ public partial class CharacterControllerComponent
     }
 
     /// <summary>
-    /// The entity was translated by <paramref name="offset"/> as part of a group shift (<c>World.ShiftEntities</c>, ADR-0290),
+    /// The entity was translated by <paramref name="offset"/> as part of a group shift (<c>World.ShiftEntities</c>, ADR-0323),
     /// its root already moved. The controller keeps what it kept in world coordinates and finds its ground again at the new
     /// place, silently: the velocity, the movement state and the control mode are kept, and neither
     /// <see cref="GroundChanged"/>, <see cref="Landed"/> nor a ground region event is raised by the shift itself. In the heading

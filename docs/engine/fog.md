@@ -5,7 +5,7 @@
 > **Summary:** The per-world distance fog: the `fog` settings block and its keys, the three modes and the height attenuation, which shaders apply it and which do not, how it is resolved per view, the editor panel and the Fog demo.
 > **Code:** `CasaEngine/Framework/Rendering/Environment/FogSettings.cs`, `FogMode.cs`, `WorldEnvironmentSettings.cs`, `EnvironmentResolver.cs`, `EnvironmentShaderBinder.cs` (`BindFog`), `CasaEngine/Content/Shaders/Fog.fxh`, `CasaEngine.Editor/Controls/EntityDetailsPanel.cs`, `CasaEngine.Demos/Demos/FogDemo.cs`
 
-A world can fade what it draws toward a colour with the distance to the eye. The fog is computed per pixel by the shaders, set per world and replaceable per view. Decision: ADR-0288. It is off by default: a world without a `fog` block renders exactly as before.
+A world can fade what it draws toward a colour with the distance to the eye. The fog is computed per pixel by the shaders, set per world and replaceable per view. Decision: ADR-0321. It is off by default: a world without a `fog` block renders exactly as before.
 
 ## Settings: the `fog` key
 
@@ -43,6 +43,7 @@ world.EnvironmentSettings.MarkDirty();
 - `Linear`: `(d - start) / (end - start)`. `Exponential`: `1 - exp(-density * d)`. `ExponentialSquared`: `1 - exp(-(density * d)^2)`. The result is bounded to [0, 1] and then multiplied by `MaxOpacity`.
 - Height attenuation: the distance is scaled by the mean of `exp(-falloff * max(y - height, 0))` along the segment from the eye to the surface (closed form of the integral), so the fog is full density at and below `height` and thins above it.
 - The colour is `lerp(color, FogColor * fogColorScale, factor)`. `fogColorScale` is 1, except in the PBR shader where the diffuse terms are premultiplied by the opacity: it is then that opacity, so a transparent surface keeps its translucency in the fog. Opaque and alpha-tested PBR techniques use 1.
+- In `skinEffect.fx` the fog comes after the per-component tint (`TintColor` and `TintAmount`, ADR-0295) and before the optional premultiplication, so a tinted mesh is fogged like any other.
 - With `Off` the function returns its input untouched, so the image is identical bit for bit.
 
 The constants (`FogMode`, `FogColor`, `FogDistanceParameters`, `FogHeightParameters`) are written by `EnvironmentShaderBinder.BindFog`, called by `ShaderBindCache.BindGlobals`; while the mode is `Off` only the mode is written.
@@ -53,7 +54,7 @@ The constants (`FogMode`, `FogColor`, `FogDistanceParameters`, `FogHeightParamet
 |---|---|
 | The pixel-lit forward techniques of `LitForward.fx` (`LitForward_PixelLighting_*`); every colour technique of `LitPbr.fx`; the two colour pixel shaders of `skinEffect.fx` (Blinn-Phong and PBR); both techniques of `UnlitTexture.fx`, so also the 3D quads drawn with it, such as the surface of `TileMapSurfaceComponent` and the panel of `WorldUIComponent`. | The vertex-lit techniques of `LitForward.fx` (nothing selects them); `RiggedModel.DrawImmediateMesh` (reached only by a test); the instanced static path (no producer enables it); the depth, shadow, normal and debug passes; particles, sprites, tilemaps drawn by the sprite path (`TileMapComponent`), 3D lines and the image background. |
 
-The cubemap sky is not covered, by decision (ADR-0288): it stays untouched, with no blend toward the fog colour near the horizon. Match the sky colour at the horizon to the fog colour in the sky content if the seam shows.
+The cubemap sky is not covered, by decision (ADR-0321): it stays untouched, with no blend toward the fog colour near the horizon. Match the sky colour at the horizon to the fog colour in the sky content if the seam shows.
 
 ## Per view
 

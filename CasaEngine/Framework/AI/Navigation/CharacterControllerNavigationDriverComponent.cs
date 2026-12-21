@@ -179,7 +179,7 @@ public sealed class CharacterControllerNavigationDriverComponent : EntityCompone
         return true;
     }
 
-    // The waypoints aim at scenery that a group shift duplicates (ADR-0290): they move with the entity. A followed entity is
+    // The waypoints aim at scenery that a group shift duplicates (ADR-0323): they move with the entity. A followed entity is
     // read again at each step. A path asked from a navigation agent is replaced when the agent asks it again.
     internal override void OnEntityShifted(Vector3 offset)
     {

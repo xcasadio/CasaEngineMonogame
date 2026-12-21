@@ -228,6 +228,73 @@ public class GltfRiggedModelReaderTests
         }
     }
 
+    [Theory]
+    [InlineData("\"extras\": { \"blend_mode\": \"additive\" },", RiggedMaterialBlendMode.Additive)]
+    [InlineData("\"extras\": { \"blend_mode\": \"subtractive\" },", RiggedMaterialBlendMode.Subtractive)]
+    [InlineData("\"extras\": { \"blend_mode\": \"alpha\" },", RiggedMaterialBlendMode.Alpha)]
+    [InlineData("\"extras\": { \"other\": 1 },", RiggedMaterialBlendMode.Alpha)]
+    [InlineData("", RiggedMaterialBlendMode.Alpha)]
+    public void LoadAsset_ReadsTheBlendModeOfABlendMaterial(string extras, RiggedMaterialBlendMode expected)
+    {
+        string modelPath = CreateBlendModeGltfProbe("BLEND", extras);
+        try
+        {
+            var model = new GltfRiggedModelReader().LoadAsset(modelPath);
+            Assert.NotNull(model);
+            var material = model.Meshes[0].ImportedMaterial;
+            Assert.Equal(RiggedMaterialAlphaMode.Blend, material.AlphaMode);
+            Assert.Equal(expected, material.BlendMode);
+        }
+        finally
+        {
+            DeleteProbeDirectory(modelPath);
+        }
+    }
+
+    [Fact]
+    public void LoadAsset_DefaultsTheBlendModeToAlpha()
+    {
+        string modelPath = CreatePbrMaterialGltfProbe();
+        try
+        {
+            var model = new GltfRiggedModelReader().LoadAsset(modelPath);
+            for (int i = 0; i < model.Meshes.Length; i++)
+            {
+                Assert.Equal(RiggedMaterialBlendMode.Alpha, model.Meshes[i].ImportedMaterial.BlendMode);
+            }
+        }
+        finally
+        {
+            DeleteProbeDirectory(modelPath);
+        }
+    }
+
+    [Theory]
+    [InlineData("BLEND", "\"extras\": { \"blend_mode\": \"multiply\" },", "multiply")]
+    [InlineData("BLEND", "\"extras\": { \"blend_mode\": 2 },", "blend_mode")]
+    [InlineData("OPAQUE", "\"extras\": { \"blend_mode\": \"subtractive\" },", "BLEND")]
+    [InlineData("MASK", "\"extras\": { \"blend_mode\": \"additive\" },", "BLEND")]
+    [InlineData("OPAQUE", "\"extras\": { \"blend_mode\": \"alpha\" },", "BLEND")]
+    public void LoadAsset_RejectsAnInvalidBlendMode(string alphaMode, string extras, string expectedText)
+    {
+        string modelPath = CreateBlendModeGltfProbe(alphaMode, extras);
+        var logger = new CapturingLogger();
+        Logs.AddLogger(logger);
+        try
+        {
+            Assert.Null(new GltfRiggedModelReader().LoadAsset(modelPath));
+            string error = Assert.Single(logger.Errors);
+            Assert.Contains(modelPath, error);
+            Assert.Contains("BlendProbe", error);
+            Assert.Contains(expectedText, error);
+        }
+        finally
+        {
+            Logs.Close();
+            DeleteProbeDirectory(modelPath);
+        }
+    }
+
     [Fact]
     public void LoadAsset_RetainsTextureCoordinatesSamplersAndSpecularChannelsWithoutADevice()
     {
@@ -1199,6 +1266,41 @@ public class GltfRiggedModelReaderTests
     }
 
     [Fact]
+    public void LoadAsset_NamesTheNodesThatHaveNoName_AndBindsTheirAnimationChannels()
+    {
+        string modelPath = CreateUnnamedNodesGltfProbe();
+
+        try
+        {
+            var model = new GltfRiggedModelReader().LoadAsset(modelPath);
+
+            // ADR-0291: node 0 has no name, node 1 is named "node-2", node 2 has no name and node 3 a name of spaces.
+            Assert.NotNull(model);
+            Assert.Equal(
+                new[] { "node-0", "node-2", "node-2_1", "node-3" },
+                model.FlatListToAllNodes.Select(node => node.Name).ToArray());
+
+            var skeleton = model.SkeletonDefinition;
+            Assert.NotNull(skeleton);
+            Assert.True(skeleton.TryGetJointIndex("node-2", out int namedJoint));
+            Assert.True(skeleton.TryGetJointIndex("node-2_1", out int unnamedJoint));
+            Assert.NotEqual(namedJoint, unnamedJoint);
+
+            // The channel targets node 2 by index: its track is on the joint with the generated name, and on no other joint.
+            var clip = Assert.Single(model.AnimationClips);
+            for (var jointIndex = 0; jointIndex < clip.Skeleton.Count; jointIndex++)
+            {
+                bool hasTranslation = clip.TryGetJointTrack(jointIndex, out var track) && track?.TranslationTrack != null;
+                Assert.Equal(jointIndex == unnamedJoint, hasTranslation);
+            }
+        }
+        finally
+        {
+            DeleteProbeDirectory(modelPath);
+        }
+    }
+
+    [Fact]
     public void LoadAsset_LinearChannel_GivesALinearTrackOnTheClip()
     {
         string modelPath = CreateRigidPartsSkinGltfProbe();
@@ -1567,6 +1669,75 @@ public class GltfRiggedModelReaderTests
         return gltfPath;
     }
 
+    /// <summary>
+    /// ADR-0291: a triangle on node 0, which has no name, with three children: node 1 named "node-2" (the name node 2 would
+    /// get), node 2 with no name and node 3 named with spaces only. The animation "MoveUnnamed" moves node 2 with a STEP
+    /// translation channel.
+    /// </summary>
+    private static string CreateUnnamedNodesGltfProbe()
+    {
+        string directory = Path.Combine(Path.GetTempPath(), "CasaEngineTests", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+
+        byte[] positionBytes = FloatBytes(0f, 0f, 0f, 1f, 0f, 0f, 0f, 1f, 0f);
+        byte[] indexBytes = [0, 0, 1, 0, 2, 0];
+        byte[] timeBytes = FloatBytes(0f, 1f);
+        byte[] valueBytes = FloatBytes(0f, 0f, 0f, 1f, 0f, 0f);
+
+        var buffer = new MemoryStream();
+        int positionOffset = AppendToBuffer(buffer, positionBytes);
+        int indexOffset = AppendToBuffer(buffer, indexBytes);
+        int timeOffset = AppendToBuffer(buffer, timeBytes);
+        int valueOffset = AppendToBuffer(buffer, valueBytes);
+        string encodedBuffer = Convert.ToBase64String(buffer.ToArray());
+
+        string json = $$"""
+        {
+          "asset": { "version": "2.0" },
+          "scene": 0,
+          "scenes": [ { "nodes": [ 0 ] } ],
+          "nodes": [
+            { "mesh": 0, "children": [ 1, 2, 3 ] },
+            { "name": "node-2" },
+            { },
+            { "name": "   " }
+          ],
+          "meshes": [
+            { "primitives": [ { "attributes": { "POSITION": 0 }, "indices": 1 } ] }
+          ],
+          "animations": [
+            {
+              "name": "MoveUnnamed",
+              "channels": [ { "sampler": 0, "target": { "node": 2, "path": "translation" } } ],
+              "samplers": [ { "input": 2, "output": 3, "interpolation": "STEP" } ]
+            }
+          ],
+          "buffers": [
+            { "uri": "data:application/octet-stream;base64,{{encodedBuffer}}", "byteLength": {{buffer.Length}} }
+          ],
+          "bufferViews": [
+            { "buffer": 0, "byteOffset": {{positionOffset}}, "byteLength": {{positionBytes.Length}}, "target": 34962 },
+            { "buffer": 0, "byteOffset": {{indexOffset}}, "byteLength": {{indexBytes.Length}}, "target": 34963 },
+            { "buffer": 0, "byteOffset": {{timeOffset}}, "byteLength": {{timeBytes.Length}} },
+            { "buffer": 0, "byteOffset": {{valueOffset}}, "byteLength": {{valueBytes.Length}} }
+          ],
+          "accessors": [
+            {
+              "bufferView": 0, "byteOffset": 0, "componentType": 5126, "count": 3, "type": "VEC3",
+              "max": [ 1.0, 1.0, 0.0 ], "min": [ 0.0, 0.0, 0.0 ]
+            },
+            { "bufferView": 1, "byteOffset": 0, "componentType": 5123, "count": 3, "type": "SCALAR", "max": [ 2 ], "min": [ 0 ] },
+            { "bufferView": 2, "byteOffset": 0, "componentType": 5126, "count": 2, "type": "SCALAR", "max": [ 1.0 ], "min": [ 0.0 ] },
+            { "bufferView": 3, "byteOffset": 0, "componentType": 5126, "count": 2, "type": "VEC3" }
+          ]
+        }
+        """;
+
+        string gltfPath = Path.Combine(directory, "unnamed_nodes.gltf");
+        File.WriteAllText(gltfPath, json);
+        return gltfPath;
+    }
+
     private static int AppendToBuffer(MemoryStream buffer, byte[] data)
     {
         while (buffer.Length % 4 != 0)
@@ -1635,6 +1806,41 @@ public class GltfRiggedModelReaderTests
               "bufferView": 1, "byteOffset": 0, "componentType": 5123, "count": 3, "type": "SCALAR",
               "max": [ 2 ], "min": [ 0 ]
             }
+          ]
+        }
+        """;
+
+        File.WriteAllText(gltfPath, json);
+        return gltfPath;
+    }
+
+    private static string CreateBlendModeGltfProbe(string alphaMode, string extras)
+    {
+        string directory = Path.Combine(Path.GetTempPath(), "CasaEngineTests", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+
+        string encodedBuffer = Convert.ToBase64String(CreateTriangleBuffer());
+        string gltfPath = Path.Combine(directory, "blend_mode.gltf");
+
+        string json = $$"""
+        {
+          "asset": { "version": "2.0" },
+          "scene": 0,
+          "scenes": [ { "nodes": [ 0 ] } ],
+          "nodes": [ { "mesh": 0, "name": "MeshNode" } ],
+          "meshes": [ { "primitives": [ { "attributes": { "POSITION": 0 }, "indices": 1, "material": 0 } ] } ],
+          "materials": [ { {{extras}} "name": "BlendProbe", "alphaMode": "{{alphaMode}}" } ],
+          "buffers": [ { "uri": "data:application/octet-stream;base64,{{encodedBuffer}}", "byteLength": 42 } ],
+          "bufferViews": [
+            { "buffer": 0, "byteOffset": 0, "byteLength": 36, "target": 34962 },
+            { "buffer": 0, "byteOffset": 36, "byteLength": 6, "target": 34963 }
+          ],
+          "accessors": [
+            {
+              "bufferView": 0, "componentType": 5126, "count": 3, "type": "VEC3",
+              "max": [ 1.0, 1.0, 0.0 ], "min": [ 0.0, 0.0, 0.0 ]
+            },
+            { "bufferView": 1, "componentType": 5123, "count": 3, "type": "SCALAR", "max": [ 2 ], "min": [ 0 ] }
           ]
         }
         """;

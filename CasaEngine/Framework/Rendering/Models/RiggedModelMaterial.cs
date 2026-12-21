@@ -11,6 +11,21 @@ public enum RiggedMaterialAlphaMode
     Blend,
 }
 
+/// <summary>
+/// How a <see cref="RiggedMaterialAlphaMode.Blend"/> material combines with the target (ADR-0292).
+/// The source colour is the shader output premultiplied by its alpha; the alpha of the target is kept
+/// by <see cref="Additive"/> and <see cref="Subtractive"/>.
+/// </summary>
+public enum RiggedMaterialBlendMode
+{
+    /// <summary>Usual alpha blending of a glTF <c>BLEND</c> material.</summary>
+    Alpha,
+    /// <summary><c>dst + rgb * a</c>.</summary>
+    Additive,
+    /// <summary><c>dst - rgb * a</c>, bounded at 0.</summary>
+    Subtractive,
+}
+
 public enum RiggedTextureMinFilter
 {
     Unspecified,
@@ -56,6 +71,12 @@ internal sealed class RiggedMaterialImage : IDisposable
 
     public string ModelPath { get; }
     public int ImageIndex { get; }
+
+    /// <summary>The path of the image file when the source file references an external image; null for an embedded image.</summary>
+    public string SourcePath { get; init; }
+
+    /// <summary>A copy of the encoded image bytes as the source file holds them (PNG or JPEG), for the editor import (ADR-0299).</summary>
+    internal byte[] CopyContent() => (byte[])_content.Clone();
     public Texture2D Texture => _texture;
     public Texture2D LegacyTexture => _legacyTexture;
 
@@ -211,6 +232,12 @@ internal sealed class RiggedMaterialImage : IDisposable
 public sealed class RiggedModelMaterial
 {
     public string Name { get; internal set; } = string.Empty;
+
+    /// <summary>The index of the material in the source file; -1 for the default material of a primitive without one.</summary>
+    public int SourceIndex { get; internal set; } = -1;
+
+    /// <summary>True when the source material has a metallic-roughness channel; otherwise its factors are the glTF defaults.</summary>
+    public bool HasMetallicRoughness { get; internal set; }
     public Vector4 BaseColorFactor { get; internal set; } = Vector4.One;
     public float MetallicFactor { get; internal set; } = 1.0f;
     public float RoughnessFactor { get; internal set; } = 1.0f;
@@ -224,6 +251,8 @@ public sealed class RiggedModelMaterial
     public Vector3 SpecularColorFactor { get; internal set; } = Vector3.One;
     public RiggedMaterialAlphaMode AlphaMode { get; internal set; }
     public float AlphaCutoff { get; internal set; } = 0.5f;
+    /// <summary>Blending of a <see cref="RiggedMaterialAlphaMode.Blend"/> material, read from <c>extras.blend_mode</c>.</summary>
+    public RiggedMaterialBlendMode BlendMode { get; internal set; }
     public bool DoubleSided { get; internal set; }
 
     public RiggedMaterialTexture BaseColorTexture { get; internal set; }

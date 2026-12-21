@@ -63,6 +63,18 @@ public class RiggedModel : IAssetable
     public RiggedModelMesh[] Meshes;
 
     /// <summary>
+    /// The meshes of the source file that no node of its scene uses, read only when the reader is asked to
+    /// (<see cref="Assets.Animations.GltfRiggedModelReader.ReadUnplacedMeshes"/>). They are never drawn.
+    /// </summary>
+    public List<RiggedModelMesh> UnplacedMeshes { get; } = new();
+
+    /// <summary>
+    /// The materials of the source file that no read primitive uses, read only when the reader is asked to
+    /// (<see cref="Assets.Animations.GltfRiggedModelReader.ReadUnusedMaterials"/>).
+    /// </summary>
+    public List<RiggedModelMaterial> UnusedMaterials { get; } = new();
+
+    /// <summary>
     /// 1×1 white fallback texture used for skinned meshes that ship without a texture.
     /// Provided by the renderer at content-load time.
     /// </summary>
@@ -97,6 +109,8 @@ public class RiggedModel : IAssetable
     private readonly List<AnimationClip> _animationClips = new();
     private readonly List<MorphTarget> _morphTargets = new();
     private readonly List<MorphClip> _morphClips = new();
+    private SkinnedMeshBounds.JointBox[][] _skinnedJointBoxes;
+    private RiggedModelMesh[] _skinnedJointBoxesMeshes;
     int _currentAnimation = 0;
     public int CurrentFrame = 0;
     public bool AnimationRunning = false;
@@ -472,6 +486,10 @@ public class RiggedModel : IAssetable
             }
         }
 
+        // The immediate draw has no component, so no tint (ADR-0295, ADR-0296).
+        Effect.Parameters[ShaderParameterNames.SkinnedTintAmount]?.SetValue(0.0f);
+        Effect.Parameters[ShaderParameterNames.SkinnedBaseTintAmount]?.SetValue(0.0f);
+
         bool supportsCoverage = Effect.Parameters[ShaderParameterNames.SkinnedSourceCoverage] is not null
             && Effect.Parameters[ShaderParameterNames.SkinnedOverrideCoverage] is not null
             && Effect.Parameters[ShaderParameterNames.SkinnedDoubleSided] is not null
@@ -578,7 +596,7 @@ public class RiggedModel : IAssetable
         {
             if (!coverage.IsLegacy)
             {
-                gd.BlendState = coverage.IsBlend ? BlendState.AlphaBlend : BlendState.Opaque;
+                gd.BlendState = coverage.IsBlend ? coverage.SourceBlendState : BlendState.Opaque;
                 gd.DepthStencilState = coverage.IsBlend ? DepthStencilState.DepthRead : DepthStencilState.Default;
             }
 
@@ -871,6 +889,8 @@ public class RiggedModel : IAssetable
             _morphTargets.Add(morphTargets[targetIndex]);
         }
 
+        _skinnedJointBoxes = null;
+
         _morphClips.Clear();
         for (var clipIndex = 0; clipIndex < morphClips.Count; clipIndex++)
         {
@@ -1015,6 +1035,26 @@ public class RiggedModel : IAssetable
         return new QuaternionAnimationTrack(keyframes, interpolationMode);
     }
 
+    /// <summary>
+    /// The skinning boxes of the mesh at <paramref name="meshIndex"/> (<see cref="SkinnedMeshBounds"/>), built once for the
+    /// current meshes and morph targets; null when the mesh has no vertices.
+    /// </summary>
+    internal SkinnedMeshBounds.JointBox[] GetSkinnedJointBoxes(int meshIndex)
+    {
+        if (Meshes == null || (uint)meshIndex >= (uint)Meshes.Length)
+        {
+            return null;
+        }
+
+        if (_skinnedJointBoxes == null || !ReferenceEquals(_skinnedJointBoxesMeshes, Meshes))
+        {
+            _skinnedJointBoxes = SkinnedMeshBounds.Build(Meshes, _morphTargets, GlobalShaderMatrixs.Length);
+            _skinnedJointBoxesMeshes = Meshes;
+        }
+
+        return _skinnedJointBoxes[meshIndex];
+    }
+
     public Matrix GetMeshNodeTransform(RiggedModelMesh mesh)
     {
         ArgumentNullException.ThrowIfNull(mesh);
@@ -1093,6 +1133,19 @@ public class RiggedModel : IAssetable
         /// </summary>
         public bool UseNearestFiltering { get; set; }
         public string NameOfMesh = "";
+
+        /// <summary>The index of the glTF mesh this mesh was read from, -1 when it was not read from a glTF file.</summary>
+        public int SourceMeshIndex { get; internal set; } = -1;
+
+        /// <summary>The index of the primitive, in its glTF mesh, this mesh was read from; -1 when it was not read from a glTF file.</summary>
+        public int SourcePrimitiveIndex { get; internal set; } = -1;
+
+        /// <summary>
+        /// The glTF <c>TANGENT</c> values as read (xyz and the handedness sign w), or null when the primitive has no tangent
+        /// for each of its vertices. The vertices keep only xyz.
+        /// </summary>
+        public Vector4[] SourceTangents { get; internal set; }
+
         public int NumberOfIndices => Indices.Length;
 
         public int NumberOfVertices => Vertices.Length;
@@ -1161,6 +1214,24 @@ public class RiggedModel : IAssetable
     public class RiggedModelNode
     {
         public string Name = "";
+
+        /// <summary>The name of the node in the source file, empty when it has none (<see cref="Name"/> is then generated).</summary>
+        public string SourceName { get; internal set; } = string.Empty;
+
+        /// <summary>The local translation of the node as the source file gives it (a matrix node: its decomposition).</summary>
+        public Vector3 SourceTranslation { get; internal set; }
+
+        /// <summary>The local rotation of the node as the source file gives it (a matrix node: its decomposition).</summary>
+        public Quaternion SourceRotation { get; internal set; } = Quaternion.Identity;
+
+        /// <summary>The local scale of the node as the source file gives it (a matrix node: its decomposition).</summary>
+        public Vector3 SourceScale { get; internal set; } = Vector3.One;
+
+        /// <summary>
+        /// False when the node's matrix has no translation, rotation and scale form (a skewed matrix): the source TRS are then left
+        /// at their defaults and only <see cref="BindLocalTransformMg"/> holds the node transform.
+        /// </summary>
+        public bool HasSourceTransform { get; internal set; } = true;
         public int BoneShaderFinalTransformIndex = -1;
         public int SkeletonJointIndex = -1;
         public RiggedModelNode Parent;

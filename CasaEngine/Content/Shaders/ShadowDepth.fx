@@ -4,7 +4,7 @@
 // Minimal shadow-map shader for static meshes.
 // Writes projected depth into color so the texture can be sampled later by forward lighting.
 //
-// Depth warp (ADR-0289, DepthWarp.fxh): the caster is moved by the same render-only altitude shift as in the colour pass, and
+// Depth warp (ADR-0322, DepthWarp.fxh): the caster is moved by the same render-only altitude shift as in the colour pass, and
 // WarpViewProjRowY is the Y row of the LIGHT view-projection, so the shadow is cast by the geometry that is drawn. The constants
 // are written by DepthWarpShaderBinder at every draw.
 //-----------------------------------------------------------------------------

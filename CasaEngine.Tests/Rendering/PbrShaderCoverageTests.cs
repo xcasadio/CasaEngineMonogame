@@ -196,7 +196,7 @@ public class PbrShaderCoverageTests
         RegexOptions.Compiled);
 
     [Fact]
-    public void LitPbrEffect_DeclaresTheSixTechniques()
+    public void LitPbrEffect_DeclaresTheSixTechniquesAndTheirVertexColourVariants()
     {
         string source = LoadShaderSource("LitPbr.fx");
 
@@ -211,6 +211,8 @@ public class PbrShaderCoverageTests
             {
                 "LitPbr", "LitPbr_AlphaTest", "LitPbr_NormalMap", "LitPbr_NormalMap_AlphaTest",
                 "LitPbr_Transparent", "LitPbr_NormalMap_Transparent",
+                "LitPbr_VertexColor", "LitPbr_AlphaTest_VertexColor", "LitPbr_NormalMap_VertexColor", "LitPbr_NormalMap_AlphaTest_VertexColor",
+                "LitPbr_Transparent_VertexColor", "LitPbr_NormalMap_Transparent_VertexColor",
             }.OrderBy(name => name),
             techniques.OrderBy(name => name));
 
@@ -221,6 +223,14 @@ public class PbrShaderCoverageTests
         Assert.Contains("TECHNIQUE(LitPbr_NormalMap_AlphaTest, VSLitPbrTangent, PSLitPbrNormalMapAlphaTest);", source);
         Assert.Contains("TECHNIQUE(LitPbr_Transparent, VSLitPbr, PSLitPbrTransparent);", source);
         Assert.Contains("TECHNIQUE(LitPbr_NormalMap_Transparent, VSLitPbrTangent, PSLitPbrNormalMapTransparent);", source);
+
+        // The vertex colour variants (ADR-0299) take the same pixel shaders with a vertex shader that reads the colour.
+        Assert.Contains("TECHNIQUE(LitPbr_VertexColor, VSLitPbrVc, PSLitPbr);", source);
+        Assert.Contains("TECHNIQUE(LitPbr_AlphaTest_VertexColor, VSLitPbrVc, PSLitPbrAlphaTest);", source);
+        Assert.Contains("TECHNIQUE(LitPbr_NormalMap_VertexColor, VSLitPbrTangentVc, PSLitPbrNormalMap);", source);
+        Assert.Contains("TECHNIQUE(LitPbr_NormalMap_AlphaTest_VertexColor, VSLitPbrTangentVc, PSLitPbrNormalMapAlphaTest);", source);
+        Assert.Contains("TECHNIQUE(LitPbr_Transparent_VertexColor, VSLitPbrVc, PSLitPbrTransparent);", source);
+        Assert.Contains("TECHNIQUE(LitPbr_NormalMap_Transparent_VertexColor, VSLitPbrTangentVc, PSLitPbrNormalMapTransparent);", source);
     }
 
     [Fact]

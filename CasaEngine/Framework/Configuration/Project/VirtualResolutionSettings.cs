@@ -20,14 +20,24 @@ public enum VirtualResolutionMode
     /// keeping the aspect ratio, with linear sampling, the image centered, the rest of the window black (ADR-0087).
     /// </summary>
     BufferedFit,
+
+    /// <summary>
+    /// Shown where <see cref="BufferedFit"/> shows its image (the aspect ratio of the virtual size, the largest factor
+    /// that fits, black bands), but rendered into a target of the size of that image in window pixels, which follows the
+    /// window, then copied 1:1: the scene is drawn at the native resolution (ADR-0300).
+    /// </summary>
+    NativeFit,
 }
 
 /// <summary>Helpers on <see cref="VirtualResolutionMode"/>.</summary>
 public static class VirtualResolutionModeExtensions
 {
-    /// <summary>True for the modes that render into a target of the virtual size before showing it (ADR-0087).</summary>
+    /// <summary>
+    /// True for the modes that render into a target before showing it (ADR-0087): of the virtual size, or of the
+    /// presented size for <see cref="VirtualResolutionMode.NativeFit"/> (ADR-0300).
+    /// </summary>
     public static bool IsBuffered(this VirtualResolutionMode mode)
-        => mode is VirtualResolutionMode.BufferedIntegerFit or VirtualResolutionMode.BufferedFit;
+        => mode is VirtualResolutionMode.BufferedIntegerFit or VirtualResolutionMode.BufferedFit or VirtualResolutionMode.NativeFit;
 }
 
 /// <summary>

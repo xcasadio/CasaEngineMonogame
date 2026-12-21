@@ -14,7 +14,7 @@ using World = CasaEngine.Framework.Scene.World.World;
 namespace CasaEngine.Tests.Physics;
 
 /// <summary>
-/// The physics bodies of a shifted group (<c>World.ShiftEntities</c>, ADR-0290, decision D10): the pose of each body is translated
+/// The physics bodies of a shifted group (<c>World.ShiftEntities</c>, ADR-0323, decision D10): the pose of each body is translated
 /// whatever its mobility, the velocity is kept, the position a locked axis is held at moves with the pose, the broad phase bounds
 /// are refreshed, and the bodies of the entities that are not in the group stay where they are.
 /// </summary>

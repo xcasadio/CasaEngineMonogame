@@ -55,9 +55,14 @@ Il sert de couche de coordination pour les panels contextuels.
 | `Particle` | hiérarchie particules | inspecteur particules | toolbox particules |
 | `TileMap` | `TileMapHierarchyPanel` | inspecteur tile map | toolbox tile map |
 | `Animation2d` | — | inspecteur Animation2D | — |
+| `AssetPreview` | — | détails du fichier (modèle glTF, image, cube map, police bitmap, carte binaire carrée) | — |
+| `StaticModel` | — | détails du `.staticModel` | — |
+| `AnimationClip` | — | options et métriques du `.skeletonAnim` | — |
+| `Texture` | — | échantillonneur du `.texture` | — |
+| `Sound` | — | paramètres du `.sound` | — |
 | `Cutscene` | outliner de cutscene | détails de cutscene | — |
 
-`AnimationClip` et `AudioMixer` existent dans `EditorDocumentKind` sans enregistrement de panel contextuel. `ContextualToolPanelRegistry` déclare en plus des panneaux d'outil liés à un document : `panel_animation2d_timeline` pour `Animation2d` et `panel_cutscene_timeline` pour `Cutscene`.
+`AudioMixer` existe dans `EditorDocumentKind` sans enregistrement de panel contextuel. `ContextualToolPanelRegistry` déclare en plus des panneaux d'outil liés à un document : `panel_animation2d_timeline` pour `Animation2d` et `panel_cutscene_timeline` pour `Cutscene`.
 
 ### World
 

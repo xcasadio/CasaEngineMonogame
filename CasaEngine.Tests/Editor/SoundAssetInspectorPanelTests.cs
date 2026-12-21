@@ -2,8 +2,12 @@ using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using CasaEngine.Editor.Controls;
+using CasaEngine.Editor.History;
+using CasaEngine.Editor.Inspector;
+using CasaEngine.Tests.Editor.Inspector;
 using CasaEngine.Editor.Runtime;
 using CasaEngine.EditorServices.Audio;
+using CasaEngine.EditorServices.History;
 using CasaEngine.Engine.Environment;
 using CasaEngine.Framework.Application;
 using CasaEngine.Framework.Application.Components;
@@ -15,6 +19,7 @@ using CasaEngine.Tests.Audio;
 using CasaEngine.Tests.ContentBrowser;
 using MGUI.Core.UI;
 using MGUI.Core.UI.Containers;
+using MGUI.Core.UI.Inspector;
 using Microsoft.Xna.Framework;
 using Newtonsoft.Json.Linq;
 using Xunit;
@@ -93,23 +98,35 @@ public sealed class SoundAssetInspectorPanelTests : IDisposable
         public SoundAsset Asset => Panel.LoadedSoundAsset;
     }
 
+    /// <summary>
+    /// The tab content (Play, Stop and the drawing of the file) with the Inspector content (the parameters, Save and Reload) under it,
+    /// as one tree: the panel puts them in two places of the editor (ADR-0307), the assertions below look at both.
+    /// </summary>
+    internal static MGElement CreateTabAndInspector(SoundAssetInspectorPanel panel)
+    {
+        var host = new MGDockPanel(panel.CreateContent().ParentWindow);
+        host.TryAddChild(panel.CreateContent(), Dock.Top);
+        host.TryAddChild(panel.CreateInspectorContent(), Dock.Top);
+        return host;
+    }
+
     private Rig Open(SoundAsset asset, bool buildContentFirst = false)
     {
         // Big enough for every row to be laid out inside the viewport, so the buttons can be clicked.
-        var harness = ContentBrowserViewTestHarness.Create(900, 900);
+        var harness = ContentBrowserViewTestHarness.Create(900, 900, surfaceHeight: 900);
         var panel = new SoundAssetInspectorPanel(harness.Window);
         var fullPath = Path.Combine(_projectDirectory, "step.sound");
 
         MGElement content;
         if (buildContentFirst)
         {
-            content = panel.CreateContent();
+            content = CreateTabAndInspector(panel);
             panel.LoadAsset(asset, fullPath);
         }
         else
         {
             panel.LoadAsset(asset, fullPath);
-            content = panel.CreateContent();
+            content = CreateTabAndInspector(panel);
         }
 
         harness.Window.SetContent(content);
@@ -124,23 +141,6 @@ public sealed class SoundAssetInspectorPanelTests : IDisposable
         return new SoundAsset { Name = "step", AudioFileAssetId = FileA };
     }
 
-    private static List<AssetSelector> Selectors(MGElement content)
-        => content.TraverseVisualTree().OfType<AssetSelector>().ToList();
-
-    private static NumericField[] FieldsOfRow(MGElement content, string rowLabel)
-    {
-        var label = content.TraverseVisualTree().OfType<MGTextBlock>().First(text => text.Text == rowLabel);
-        var row = Assert.IsAssignableFrom<MGStackPanel>(label.Parent);
-        return row.TraverseVisualTree().OfType<NumericField>().ToArray();
-    }
-
-    private static List<MGButton> ButtonsLabelled(MGElement content, string label)
-    {
-        return content.TraverseVisualTree()
-            .OfType<MGButton>()
-            .Where(button => button.TraverseVisualTree().OfType<MGTextBlock>().Any(text => text.Text == label))
-            .ToList();
-    }
 
     private static void ClickCenterOf(Rig rig, MGElement element)
     {
@@ -164,6 +164,46 @@ public sealed class SoundAssetInspectorPanelTests : IDisposable
 
     // ───────────────────────── building the content ─────────────────────────
 
+    private static IInspectorProperty<T> Prop<T>(Rig rig, string id) => InspectorAdoptionAssert.Property<T>(rig.Panel.Inspector, id);
+
+    private static MGElement CustomRowElement(Rig rig, string id)
+    {
+        Assert.True(rig.Panel.Inspector.Tree.TryFind(id, out InspectorNode node), $"No node '{id}'.");
+        Assert.Equal(InspectorNodeKind.CustomRow, node.Kind);
+        return node.CustomElement;
+    }
+
+    private static string HelpText(Rig rig, string id) => Assert.IsType<MGTextBlock>(CustomRowElement(rig, id)).Text;
+
+    private static string VariationId(int index) => $"audio/variations/variation{index}/file";
+
+    private static Guid[] VariationFiles(Rig rig)
+    {
+        var files = new List<Guid>();
+        for (var index = 0; rig.Panel.Inspector.Tree.TryFind(VariationId(index), out _); index++)
+        {
+            files.Add(Prop<Guid>(rig, VariationId(index)).GetValue());
+        }
+
+        return files.ToArray();
+    }
+
+    private static void AssertRange(IInspectorProperty property, double minimum, double maximum, double step)
+    {
+        Assert.Equal(minimum, property.Metadata.Minimum);
+        Assert.Equal(maximum, property.Metadata.Maximum);
+        Assert.Equal(step, property.Metadata.Step);
+    }
+
+    /// <summary>The editor the inspector creates for a property, bound and showing the value; its factory is the one of the registry of the panel.</summary>
+    private static IInspectorValueEditor EditorOf(Rig rig, IInspectorProperty property)
+    {
+        IInspectorValueEditor editor = rig.Panel.Inspector.EditorRegistry.Resolve(property)(rig.Harness.Window);
+        editor.Bind(property);
+        editor.Refresh(true);
+        return editor;
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -183,32 +223,24 @@ public sealed class SoundAssetInspectorPanelTests : IDisposable
         Assert.False(rig.Panel.IsDirty);
         Assert.Equal(0, rig.DirtyEvents);
 
-        var selectors = Selectors(rig.Content);
-        Assert.Equal(new[] { FileA, FileB, Guid.Empty }, selectors.Select(selector => selector.AssetId));
+        Assert.Equal(FileA, Prop<Guid>(rig, "audio/file/asset").GetValue());
+        Assert.Equal(new[] { FileB, Guid.Empty }, VariationFiles(rig));
 
-        var volumeVariation = FieldsOfRow(rig.Content, "Volume variation");
-        Assert.Equal(new[] { 0.6f, 0.9f }, volumeVariation.Select(field => field.Value));
-        Assert.All(volumeVariation, field =>
-        {
-            Assert.Equal(AudioVoiceParameters.MinVolume, field.Min);
-            Assert.Equal(AudioVoiceParameters.MaxVolume, field.Max);
-            Assert.Equal(0.05f, field.Step);
-        });
+        var volumeMin = Prop<float>(rig, "mix/volumevariation/min");
+        var volumeMax = Prop<float>(rig, "mix/volumevariation/max");
+        Assert.Equal(new[] { 0.6f, 0.9f }, new[] { volumeMin.GetValue(), volumeMax.GetValue() });
+        AssertRange(volumeMin, AudioVoiceParameters.MinVolume, AudioVoiceParameters.MaxVolume, 0.05f);
+        AssertRange(volumeMax, AudioVoiceParameters.MinVolume, AudioVoiceParameters.MaxVolume, 0.05f);
 
-        var pitchVariation = FieldsOfRow(rig.Content, "Pitch variation");
-        Assert.Equal(new[] { -0.15f, 0.25f }, pitchVariation.Select(field => field.Value));
-        Assert.All(pitchVariation, field =>
-        {
-            Assert.Equal(AudioVoiceParameters.MinPitch, field.Min);
-            Assert.Equal(AudioVoiceParameters.MaxPitch, field.Max);
-            Assert.Equal(0.05f, field.Step);
-        });
+        var pitchMin = Prop<float>(rig, "mix/pitchvariation/min");
+        var pitchMax = Prop<float>(rig, "mix/pitchvariation/max");
+        Assert.Equal(new[] { -0.15f, 0.25f }, new[] { pitchMin.GetValue(), pitchMax.GetValue() });
+        AssertRange(pitchMin, AudioVoiceParameters.MinPitch, AudioVoiceParameters.MaxPitch, 0.05f);
+        AssertRange(pitchMax, AudioVoiceParameters.MinPitch, AudioVoiceParameters.MaxPitch, 0.05f);
 
-        var priority = Assert.Single(FieldsOfRow(rig.Content, "Priority"));
-        Assert.Equal(7f, priority.Value);
-        Assert.Equal(0f, priority.Min);
-        Assert.Equal(SoundAsset.MaxPriority, priority.Max);
-        Assert.Equal(1f, priority.Step);
+        var priority = Prop<int>(rig, "mix/priority");
+        Assert.Equal(7, priority.GetValue());
+        AssertRange(priority, 0d, SoundAsset.MaxPriority, 1d);
 
         // The asset itself is untouched by the build.
         Assert.Equal(0.6f, asset.VariationVolumeMin);
@@ -220,7 +252,7 @@ public sealed class SoundAssetInspectorPanelTests : IDisposable
     }
 
     [Fact]
-    public void TheRows_KeepTheirOrder_AndTheHelpLinesAreThere()
+    public void TheContent_IsOneInspectorControl_WithTheCategoriesInOrder_AndTheHelpLinesAsCustomRows()
     {
         var asset = CreateAsset();
         asset.VariationAudioFileAssetIds.Add(FileB);
@@ -228,105 +260,279 @@ public sealed class SoundAssetInspectorPanelTests : IDisposable
 
         var rig = Open(asset);
 
-        // Row labels are the 110 wide text blocks, in tree order.
-        var rowLabels = rig.Content.TraverseVisualTree()
-            .OfType<MGTextBlock>()
-            .Where(text => text.PreferredWidth == 110)
-            .Select(text => text.Text)
-            .ToArray();
-        Assert.Equal(
-            new[]
-            {
-                "Audio file", "Waveform", "Variation 1", "Variation 2", "Variations", "Volume", "Pitch",
-                "Volume variation", "Pitch variation", "Priority", "Exclusion group", "Exclusion fade", "Bus", "Spatial", "Distance model",
-                "Reference distance", "Max distance", "Rolloff", "Doppler factor",
-            },
-            rowLabels);
+        var inspector = InspectorAdoptionAssert.SingleInspector(rig.Content);
+        Assert.Same(rig.Panel.Inspector, inspector);
+        InspectorAdoptionAssert.NoHandMadeRowsOutsideTheInspector(rig.Content);
+        Assert.True(inspector.IsSearchBoxVisible);
+        Assert.Equal(new[] { "audio", "mix", "playback", "spatial" }, InspectorAdoptionAssert.CategoryIds(inspector));
 
-        var texts = rig.Content.TraverseVisualTree()
-            .OfType<MGTextBlock>()
-            .Select(text => text.Text)
-            .Where(text => text != null)
-            .ToList();
-        Assert.Contains(texts, text => text.Contains("Priority 0 = none", StringComparison.Ordinal));
-        Assert.Contains(texts, text => text.Contains("ignored for a streaming asset", StringComparison.Ordinal));
+        Assert.True(inspector.Tree.TryFind("audio/variations/variation1", out InspectorNode variation));
+        Assert.Equal(InspectorNodeKind.Group, variation.Kind);
+        Assert.Equal("Variation 2", variation.DisplayName);
 
-        Assert.Equal(2, ButtonsLabelled(rig.Content, "Remove").Count);
-        Assert.Single(ButtonsLabelled(rig.Content, "Add variation file"));
+        // Every value is a property; what is not a value is a row of the host.
+        Assert.Contains("Priority 0 = none", HelpText(rig, "mix/priorityhelp"), StringComparison.Ordinal);
+        Assert.Contains("ignored for a streaming asset", HelpText(rig, "mix/streaminghelp"), StringComparison.Ordinal);
+        Assert.Contains("stops the voices of its group", HelpText(rig, "mix/exclusionhelp"), StringComparison.Ordinal);
+        Assert.Equal("Parameter bindings: 0 (edit the .sound file)", HelpText(rig, "spatial/bindingshelp"));
+
+        Assert.IsType<MGButton>(CustomRowElement(rig, "audio/variations/variation0/remove"));
+        Assert.IsType<MGButton>(CustomRowElement(rig, "audio/variations/variation1/remove"));
+        Assert.IsType<MGButton>(CustomRowElement(rig, "audio/variations/add"));
     }
 
     [Fact]
-    public void EveryAudioFileSelector_ListsTheSameFormats()
+    public void EveryAudioFileRow_ListsTheSameFormats()
     {
         var asset = CreateAsset();
         asset.VariationAudioFileAssetIds.Add(Guid.Empty);
         asset.VariationAudioFileAssetIds.Add(Guid.Empty);
+        var rig = Open(asset);
 
-        var selectors = Selectors(Open(asset).Content);
+        foreach (string id in new[] { "audio/file/asset", VariationId(0), VariationId(1) })
+        {
+            var editor = Assert.IsType<EditorAssetValueEditor>(EditorOf(rig, Prop<Guid>(rig, id)));
+            // The png is filtered out, wav and ogg stay (case-insensitively).
+            Assert.Equal(new[] { FileA, FileB, FileC }, editor.Selector.GetPickableAssets().Select(info => info.Id));
+        }
+    }
 
-        Assert.Equal(3, selectors.Count);
-        // The png is filtered out, wav and ogg stay (case-insensitively).
-        Assert.All(selectors, selector =>
-            Assert.Equal(new[] { FileA, FileB, FileC }, selector.GetPickableAssets().Select(info => info.Id)));
+    // ───────────────────────── editor history (ADR-0315) ─────────────────────────
+
+    private string UseAHistoryContext(Rig rig)
+    {
+        string contextId = "panel_sound_" + Guid.NewGuid().ToString("N");
+        rig.Panel.SetHistoryContextId(contextId);
+        return contextId;
+    }
+
+    private static void RemoveHistory(string contextId)
+    {
+        var context = new EditorHistoryContext(EditorHistoryContextKind.Sound, contextId);
+        EditorHistoryService.Current.Remove(context);
+        EditorDirtyStateService.Current.Remove(context);
+    }
+
+    [Fact]
+    public void AnEditWithAHistoryContext_IsOneEntryOfTheHistory_NotAFlagOfThePanel_AndUndoAndRedoFollowIt()
+    {
+        var rig = Open(CreateAsset());
+        string contextId = UseAHistoryContext(rig);
+        var context = new EditorHistoryContext(EditorHistoryContextKind.Sound, contextId);
+        try
+        {
+            Assert.True(Prop<float>(rig, "mix/volume").TrySetValue(0.5f));
+
+            Assert.Equal(0.5f, rig.Asset.Volume);
+            Assert.False(rig.Panel.IsDirty);
+            Assert.True(rig.Panel.IsModified);
+            Assert.True(EditorDirtyStateService.Current.IsDirty(context));
+            Assert.True(EditorHistoryService.Current.TryGet(context, out var stack));
+            Assert.Equal("Set Volume", stack.UndoDescription);
+
+            stack.Undo();
+            Assert.Equal(1f, rig.Asset.Volume);
+            Assert.False(rig.Panel.IsModified);
+            Assert.Equal(1f, Prop<float>(rig, "mix/volume").GetValue());
+
+            stack.Redo();
+            Assert.Equal(0.5f, rig.Asset.Volume);
+            Assert.True(rig.Panel.IsModified);
+            Assert.Equal(0.5f, Prop<float>(rig, "mix/volume").GetValue());
+        }
+        finally
+        {
+            RemoveHistory(contextId);
+        }
+    }
+
+    [Fact]
+    public void EveryKindOfRow_IsOneUndoableEntry_AndTheSameValueAddsNothing()
+    {
+        var rig = Open(CreateAsset());
+        string contextId = UseAHistoryContext(rig);
+        var context = new EditorHistoryContext(EditorHistoryContextKind.Sound, contextId);
+        try
+        {
+            // A value the sound already has is not an entry.
+            Assert.True(Prop<float>(rig, "mix/volume").TrySetValue(rig.Asset.Volume));
+            Assert.False(EditorHistoryService.Current.TryGet(context, out _));
+
+            Assert.True(Prop<bool>(rig, "playback/looped").TrySetValue(true));
+            Assert.True(Prop<AudioSpatialMode>(rig, "spatial/mode").TrySetValue(AudioSpatialMode.Spatial3D));
+            Assert.True(Prop<int>(rig, "mix/priority").TrySetValue(9));
+            Assert.True(Prop<string>(rig, "mix/exclusiongroup").TrySetValue("interface"));
+            Assert.True(Prop<SoundBusChoice>(rig, "playback/bus").TrySetValue(new SoundBusChoice("Voice", false)));
+            Assert.True(Prop<Guid>(rig, "audio/file/asset").TrySetValue(FileC));
+
+            Assert.True(EditorHistoryService.Current.TryGet(context, out var stack));
+            Assert.False(rig.Panel.IsDirty);
+
+            var undone = 0;
+            while (stack.CanUndo)
+            {
+                stack.Undo();
+                undone++;
+            }
+
+            Assert.Equal(6, undone);
+
+            Assert.False(rig.Asset.IsLooped);
+            Assert.Equal(AudioSpatialMode.None, rig.Asset.SpatialMode);
+            Assert.Equal(0, rig.Asset.Priority);
+            Assert.Equal(string.Empty, rig.Asset.ExclusionGroup);
+            Assert.Equal("Sfx", rig.Asset.BusName);
+            Assert.Equal(FileA, rig.Asset.AudioFileAssetId);
+            Assert.False(rig.Panel.IsModified);
+
+            while (stack.CanRedo)
+            {
+                stack.Redo();
+            }
+
+            Assert.True(rig.Asset.IsLooped);
+            Assert.Equal(AudioSpatialMode.Spatial3D, rig.Asset.SpatialMode);
+            Assert.Equal(9, rig.Asset.Priority);
+            Assert.Equal("interface", rig.Asset.ExclusionGroup);
+            Assert.Equal("Voice", rig.Asset.BusName);
+            Assert.Equal(FileC, rig.Asset.AudioFileAssetId);
+        }
+        finally
+        {
+            RemoveHistory(contextId);
+        }
+    }
+
+    [Fact]
+    public void AnEditThatChangesNothing_AddsNoEntry_AndTheRemoteApplyChangeUsesTheSameHistory()
+    {
+        var rig = Open(CreateAsset());
+        string contextId = UseAHistoryContext(rig);
+        var context = new EditorHistoryContext(EditorHistoryContextKind.Sound, contextId);
+        try
+        {
+            Assert.True(rig.Panel.ApplyChange(asset => asset.Volume = asset.Volume));
+            Assert.False(EditorHistoryService.Current.TryGet(context, out _));
+
+            Assert.True(rig.Panel.ApplyChange(asset => asset.Pitch = 0.25f));
+            Assert.True(EditorHistoryService.Current.TryGet(context, out var stack));
+            Assert.True(stack.CanUndo);
+            Assert.False(rig.Panel.IsDirty);
+            Assert.Equal(0.25f, Prop<float>(rig, "mix/pitch").GetValue());
+
+            stack.Undo();
+            Assert.Equal(0f, rig.Asset.Pitch);
+            Assert.False(rig.Panel.IsModified);
+        }
+        finally
+        {
+            RemoveHistory(contextId);
+        }
+    }
+
+    [Fact]
+    public void AddingAndRemovingAnEmptyVariationEntry_AreEntriesToUndo()
+    {
+        var rig = Open(CreateAsset());
+        string contextId = UseAHistoryContext(rig);
+        var context = new EditorHistoryContext(EditorHistoryContextKind.Sound, contextId);
+        try
+        {
+            rig.Panel.AddVariationFile();
+            Assert.Single(rig.Asset.VariationAudioFileAssetIds);
+            Assert.True(EditorHistoryService.Current.TryGet(context, out var stack));
+
+            stack.Undo();
+            Assert.Empty(rig.Asset.VariationAudioFileAssetIds);
+            Assert.Empty(VariationFiles(rig));
+            Assert.False(rig.Panel.IsModified);
+
+            stack.Redo();
+            Assert.Single(VariationFiles(rig));
+        }
+        finally
+        {
+            RemoveHistory(contextId);
+        }
+    }
+
+    [Fact]
+    public void ReloadingFromDisk_ForgetsTheHistory_AndLeavesTheDocumentUnmodified()
+    {
+        var rig = Open(CreateAsset());
+        Assert.True(rig.Panel.TrySaveLoadedAsset(out var error), error);
+        string contextId = UseAHistoryContext(rig);
+        var context = new EditorHistoryContext(EditorHistoryContextKind.Sound, contextId);
+        try
+        {
+            Assert.True(Prop<float>(rig, "mix/volume").TrySetValue(0.5f));
+            Assert.True(rig.Panel.IsModified);
+
+            Assert.True(rig.Panel.ReloadFromDisk());
+
+            Assert.Equal(1f, rig.Asset.Volume);
+            Assert.False(rig.Panel.IsModified);
+            Assert.True(EditorHistoryService.Current.TryGet(context, out var stack));
+            Assert.False(stack.CanUndo);
+        }
+        finally
+        {
+            RemoveHistory(contextId);
+        }
     }
 
     // ───────────────────────── variation files ─────────────────────────
 
     [Fact]
-    public void AddVariationFile_AppendsAnEmptyEntry_MarksDirty_AndAddsARow()
+    public void AddVariationFile_AppendsAnEmptyEntry_MarksDirty_AndAddsAGroup()
     {
         var rig = Open(CreateAsset());
-        Assert.Single(Selectors(rig.Content));
+        Assert.Empty(VariationFiles(rig));
 
         rig.Panel.AddVariationFile();
 
         Assert.Equal(new[] { Guid.Empty }, rig.Asset.VariationAudioFileAssetIds);
         Assert.True(rig.Panel.IsDirty);
         Assert.Equal(1, rig.DirtyEvents);
-
-        var selectors = Selectors(rig.Content);
-        Assert.Equal(2, selectors.Count);
-        Assert.Equal(FileA, selectors[0].AssetId);
-        Assert.Equal(Guid.Empty, selectors[1].AssetId);
+        Assert.Equal(new[] { Guid.Empty }, VariationFiles(rig));
+        Assert.Equal(FileA, Prop<Guid>(rig, "audio/file/asset").GetValue());
 
         rig.Panel.AddVariationFile();
 
         Assert.Equal(new[] { Guid.Empty, Guid.Empty }, rig.Asset.VariationAudioFileAssetIds);
-        Assert.Equal(3, Selectors(rig.Content).Count);
+        Assert.Equal(2, VariationFiles(rig).Length);
     }
 
     [Fact]
-    public void SelectingAnAsset_InAVariationSelector_UpdatesTheRightEntry()
+    public void SelectingAnAsset_InAVariationRow_UpdatesTheRightEntry()
     {
         var asset = CreateAsset();
         asset.VariationAudioFileAssetIds.Add(FileB);
         asset.VariationAudioFileAssetIds.Add(Guid.Empty);
         asset.VariationAudioFileAssetIds.Add(FileB);
         var rig = Open(asset);
-        var selectors = Selectors(rig.Content);
 
-        // Selectors: the main audio file, then one per variation.
-        selectors[2].SelectAsset(AssetCatalog.Get(FileC));
+        Assert.True(Prop<Guid>(rig, VariationId(1)).TrySetValue(FileC));
 
         Assert.Equal(new[] { FileB, FileC, FileB }, asset.VariationAudioFileAssetIds);
         Assert.Equal(FileA, asset.AudioFileAssetId);
         Assert.True(rig.Panel.IsDirty);
         Assert.Equal(1, rig.DirtyEvents);
 
-        selectors[3].SelectAsset(AssetCatalog.Get(FileA));
+        Assert.True(Prop<Guid>(rig, VariationId(2)).TrySetValue(FileA));
 
         Assert.Equal(new[] { FileB, FileC, FileA }, asset.VariationAudioFileAssetIds);
         Assert.Equal(FileA, asset.AudioFileAssetId);
     }
 
     [Fact]
-    public void SelectingAnAsset_InTheMainSelector_LeavesTheVariationsAlone()
+    public void SelectingAnAsset_InTheMainRow_LeavesTheVariationsAlone()
     {
         var asset = CreateAsset();
         asset.VariationAudioFileAssetIds.Add(FileB);
         var rig = Open(asset);
 
-        Selectors(rig.Content)[0].SelectAsset(AssetCatalog.Get(FileC));
+        Assert.True(Prop<Guid>(rig, "audio/file/asset").TrySetValue(FileC));
 
         Assert.Equal(FileC, asset.AudioFileAssetId);
         Assert.Equal(new[] { FileB }, asset.VariationAudioFileAssetIds);
@@ -334,7 +540,7 @@ public sealed class SoundAssetInspectorPanelTests : IDisposable
     }
 
     [Fact]
-    public void RemoveVariationFile_RemovesTheRightEntry_AndRebuildsTheRows()
+    public void RemoveVariationFile_RemovesTheRightEntry_AndRebuildsTheGroups()
     {
         var asset = CreateAsset();
         asset.VariationAudioFileAssetIds.Add(FileA);
@@ -347,12 +553,10 @@ public sealed class SoundAssetInspectorPanelTests : IDisposable
         Assert.Equal(new[] { FileA, FileC }, asset.VariationAudioFileAssetIds);
         Assert.True(rig.Panel.IsDirty);
         Assert.Equal(1, rig.DirtyEvents);
-
-        var selectors = Selectors(rig.Content);
-        Assert.Equal(new[] { FileA, FileA, FileC }, selectors.Select(selector => selector.AssetId));
+        Assert.Equal(new[] { FileA, FileC }, VariationFiles(rig));
 
         // The rebuilt rows write the entries they now show.
-        selectors[2].SelectAsset(AssetCatalog.Get(FileB));
+        Assert.True(Prop<Guid>(rig, VariationId(1)).TrySetValue(FileB));
         Assert.Equal(new[] { FileA, FileB }, asset.VariationAudioFileAssetIds);
     }
 
@@ -379,7 +583,7 @@ public sealed class SoundAssetInspectorPanelTests : IDisposable
     {
         var harness = ContentBrowserViewTestHarness.Create(900, 900);
         var panel = new SoundAssetInspectorPanel(harness.Window);
-        harness.Window.SetContent(panel.CreateContent());
+        harness.Window.SetContent(CreateTabAndInspector(panel));
 
         panel.AddVariationFile();
         panel.RemoveVariationFile(0);
@@ -389,7 +593,7 @@ public sealed class SoundAssetInspectorPanelTests : IDisposable
     }
 
     [Fact]
-    public void TheRemoveButton_RemovesTheEntryOfItsOwnRow()
+    public void TheRemoveButton_RemovesTheEntryOfItsOwnGroup()
     {
         var asset = CreateAsset();
         asset.VariationAudioFileAssetIds.Add(FileA);
@@ -397,14 +601,11 @@ public sealed class SoundAssetInspectorPanelTests : IDisposable
         asset.VariationAudioFileAssetIds.Add(FileC);
         var rig = Open(asset);
 
-        var buttons = ButtonsLabelled(rig.Content, "Remove");
-        Assert.Equal(3, buttons.Count);
-
-        ClickCenterOf(rig, buttons[1]);
+        ClickCenterOf(rig, CustomRowElement(rig, "audio/variations/variation1/remove"));
 
         Assert.Equal(new[] { FileA, FileC }, asset.VariationAudioFileAssetIds);
         Assert.True(rig.Panel.IsDirty);
-        Assert.Equal(2, ButtonsLabelled(rig.Content, "Remove").Count);
+        Assert.Equal(2, VariationFiles(rig).Length);
     }
 
     [Fact]
@@ -412,11 +613,11 @@ public sealed class SoundAssetInspectorPanelTests : IDisposable
     {
         var rig = Open(CreateAsset());
 
-        ClickCenterOf(rig, Assert.Single(ButtonsLabelled(rig.Content, "Add variation file")));
+        ClickCenterOf(rig, CustomRowElement(rig, "audio/variations/add"));
 
         Assert.Equal(new[] { Guid.Empty }, rig.Asset.VariationAudioFileAssetIds);
         Assert.True(rig.Panel.IsDirty);
-        Assert.Equal(2, Selectors(rig.Content).Count);
+        Assert.Single(VariationFiles(rig));
     }
 
     // ───────────────────────── ranges and priority ─────────────────────────
@@ -425,14 +626,13 @@ public sealed class SoundAssetInspectorPanelTests : IDisposable
     public void TheVolumeRange_WritesTheAsset_RoundedToTwoDecimals()
     {
         var rig = Open(CreateAsset());
-        var fields = FieldsOfRow(rig.Content, "Volume variation");
 
-        // 0.35000002f is what the float field holds after a few steps.
-        fields[0].Value = 0.35000002f;
+        // 0.35000002f is what the float editor holds after a few steps.
+        Assert.True(Prop<float>(rig, "mix/volumevariation/min").TrySetValue(0.35000002f));
         Assert.Equal(0.35f, rig.Asset.VariationVolumeMin);
         Assert.True(rig.Panel.IsDirty);
 
-        fields[1].Value = 0.7500001f;
+        Assert.True(Prop<float>(rig, "mix/volumevariation/max").TrySetValue(0.7500001f));
         Assert.Equal(0.75f, rig.Asset.VariationVolumeMax);
         Assert.Equal(0.35f, rig.Asset.VariationVolumeMin);
     }
@@ -441,11 +641,11 @@ public sealed class SoundAssetInspectorPanelTests : IDisposable
     public void TheVolumeRange_SteppedDownFromOne_StaysOnTwoDecimals()
     {
         var rig = Open(CreateAsset());
-        var minField = FieldsOfRow(rig.Content, "Volume variation")[0];
+        var min = Prop<float>(rig, "mix/volumevariation/min");
 
         for (var i = 0; i < 8; i++)
         {
-            minField.Value -= minField.Step;
+            min.TrySetValue(min.GetValue() - (float)min.Metadata.Step.Value);
         }
 
         Assert.Equal(0.6f, rig.Asset.VariationVolumeMin);
@@ -453,18 +653,18 @@ public sealed class SoundAssetInspectorPanelTests : IDisposable
     }
 
     [Fact]
-    public void TheVolumeRange_IsClamped_ByTheFieldAndTheAsset()
+    public void TheVolumeRange_IsSanitized_ByTheAsset()
     {
         var rig = Open(CreateAsset());
-        var fields = FieldsOfRow(rig.Content, "Volume variation");
+        var min = Prop<float>(rig, "mix/volumevariation/min");
+        var max = Prop<float>(rig, "mix/volumevariation/max");
 
-        fields[0].Value = -4f;
-        Assert.Equal(0f, fields[0].Value);
+        // The editor clamps to the range of the property; what still reaches the asset is sanitized by it.
+        min.TrySetValue(-4f);
         Assert.Equal(0f, rig.Asset.VariationVolumeMin);
 
-        fields[1].Value = 0.5f;
-        fields[1].Value = 9f;
-        Assert.Equal(1f, fields[1].Value);
+        max.TrySetValue(0.5f);
+        max.TrySetValue(9f);
         Assert.Equal(1f, rig.Asset.VariationVolumeMax);
     }
 
@@ -472,51 +672,38 @@ public sealed class SoundAssetInspectorPanelTests : IDisposable
     public void ThePitchRange_WritesTheAsset_RoundedAndClamped()
     {
         var rig = Open(CreateAsset());
-        var fields = FieldsOfRow(rig.Content, "Pitch variation");
+        var min = Prop<float>(rig, "mix/pitchvariation/min");
+        var max = Prop<float>(rig, "mix/pitchvariation/max");
 
-        fields[0].Value = -0.45000002f;
+        min.TrySetValue(-0.45000002f);
         Assert.Equal(-0.45f, rig.Asset.VariationPitchMin);
 
-        fields[1].Value = 0.1500001f;
+        max.TrySetValue(0.1500001f);
         Assert.Equal(0.15f, rig.Asset.VariationPitchMax);
 
-        fields[0].Value = -7f;
-        Assert.Equal(AudioVoiceParameters.MinPitch, fields[0].Value);
+        min.TrySetValue(-7f);
         Assert.Equal(AudioVoiceParameters.MinPitch, rig.Asset.VariationPitchMin);
 
-        fields[1].Value = 7f;
-        Assert.Equal(AudioVoiceParameters.MaxPitch, fields[1].Value);
+        max.TrySetValue(7f);
         Assert.Equal(AudioVoiceParameters.MaxPitch, rig.Asset.VariationPitchMax);
         Assert.True(rig.Panel.IsDirty);
     }
 
     [Fact]
-    public void ThePriority_WritesTheAsset_RoundedToAnIntegerAndClamped()
+    public void ThePriority_WritesTheAsset_AsAnIntegerAndClamped()
     {
         var rig = Open(CreateAsset());
-        var field = Assert.Single(FieldsOfRow(rig.Content, "Priority"));
+        var priority = Prop<int>(rig, "mix/priority");
 
-        field.Value = 7.4f;
+        priority.TrySetValue(7);
         Assert.Equal(7, rig.Asset.Priority);
         Assert.True(rig.Panel.IsDirty);
 
-        field.Value = 7.6f;
-        Assert.Equal(8, rig.Asset.Priority);
-
-        field.Value = 250f;
-        Assert.Equal(SoundAsset.MaxPriority, field.Value);
+        priority.TrySetValue(250);
         Assert.Equal(SoundAsset.MaxPriority, rig.Asset.Priority);
 
-        field.Value = -3f;
-        Assert.Equal(0f, field.Value);
+        priority.TrySetValue(-3);
         Assert.Equal(0, rig.Asset.Priority);
-    }
-
-    private static MGTextBox TextBoxOfRow(MGElement content, string rowLabel)
-    {
-        var label = content.TraverseVisualTree().OfType<MGTextBlock>().First(text => text.Text == rowLabel);
-        var row = Assert.IsAssignableFrom<MGStackPanel>(label.Parent);
-        return Assert.Single(row.TraverseVisualTree().OfType<MGTextBox>());
     }
 
     [Fact]
@@ -526,7 +713,7 @@ public sealed class SoundAssetInspectorPanelTests : IDisposable
         asset.ExclusionGroup = "interface";
         var rig = Open(asset);
 
-        Assert.Equal("interface", TextBoxOfRow(rig.Content, "Exclusion group").Text);
+        Assert.Equal("interface", Prop<string>(rig, "mix/exclusiongroup").GetValue());
         Assert.False(rig.Panel.IsDirty);
     }
 
@@ -537,7 +724,7 @@ public sealed class SoundAssetInspectorPanelTests : IDisposable
         asset.ExclusionGroup = new string('g', 300);
         var rig = Open(asset);
 
-        Assert.Equal(asset.ExclusionGroup, TextBoxOfRow(rig.Content, "Exclusion group").Text);
+        Assert.Equal(asset.ExclusionGroup, Prop<string>(rig, "mix/exclusiongroup").GetValue());
     }
 
     [Fact]
@@ -545,7 +732,7 @@ public sealed class SoundAssetInspectorPanelTests : IDisposable
     {
         var rig = Open(CreateAsset());
 
-        TextBoxOfRow(rig.Content, "Exclusion group").SetText("interface");
+        Assert.True(Prop<string>(rig, "mix/exclusiongroup").TrySetValue("interface"));
 
         Assert.Equal("interface", rig.Asset.ExclusionGroup);
         Assert.True(rig.Panel.IsDirty);
@@ -555,9 +742,8 @@ public sealed class SoundAssetInspectorPanelTests : IDisposable
     public void TheExclusionFade_WritesTheAsset_Rounded()
     {
         var rig = Open(CreateAsset());
-        var field = Assert.Single(FieldsOfRow(rig.Content, "Exclusion fade"));
 
-        field.Value = 0.254f;
+        Prop<float>(rig, "mix/exclusionfade").TrySetValue(0.254f);
 
         Assert.Equal(0.25f, rig.Asset.ExclusionFadeSeconds);
         Assert.True(rig.Panel.IsDirty);
@@ -567,8 +753,8 @@ public sealed class SoundAssetInspectorPanelTests : IDisposable
     public void ARebuildOfTheInspector_ShowsTheEditedValues()
     {
         var rig = Open(CreateAsset());
-        FieldsOfRow(rig.Content, "Volume variation")[0].Value = 0.6000001f;
-        FieldsOfRow(rig.Content, "Priority")[0].Value = 12f;
+        Prop<float>(rig, "mix/volumevariation/min").TrySetValue(0.6000001f);
+        Prop<int>(rig, "mix/priority").TrySetValue(12);
         Assert.Equal(1, rig.DirtyEvents);
 
         rig.Panel.AddVariationFile();
@@ -576,19 +762,32 @@ public sealed class SoundAssetInspectorPanelTests : IDisposable
         Assert.Equal(1, rig.DirtyEvents);
         Assert.Equal(0.6f, rig.Asset.VariationVolumeMin);
         Assert.Equal(12, rig.Asset.Priority);
-        Assert.Equal(0.6f, FieldsOfRow(rig.Content, "Volume variation")[0].Value);
-        Assert.Equal(12f, FieldsOfRow(rig.Content, "Priority")[0].Value);
+        Assert.Equal(0.6f, Prop<float>(rig, "mix/volumevariation/min").GetValue());
+        Assert.Equal(12, Prop<int>(rig, "mix/priority").GetValue());
     }
 
+    [Fact]
+    public void AResetGoesBackToWhatANewSoundHolds()
+    {
+        var asset = CreateAsset();
+        asset.Priority = 7;
+        asset.RolloffFactor = 3f;
+        var rig = Open(asset);
+        var priority = Prop<int>(rig, "mix/priority");
+        var rolloff = Prop<float>(rig, "spatial/rolloff");
+        Assert.True(priority.CanResetToDefault);
+        Assert.True(rolloff.CanResetToDefault);
+
+        priority.ResetToDefault();
+        rolloff.ResetToDefault();
+
+        Assert.Equal(0, asset.Priority);
+        Assert.Equal(1f, asset.RolloffFactor);
+        Assert.False(priority.CanResetToDefault);
+        Assert.True(rig.Panel.IsDirty);
+    }
 
     // ----- spatial rows (T9.3) -----
-
-    private static MGComboBox<T> ComboOfRow<T>(MGElement content, string rowLabel)
-    {
-        var label = content.TraverseVisualTree().OfType<MGTextBlock>().First(text => text.Text == rowLabel);
-        var row = Assert.IsAssignableFrom<MGStackPanel>(label.Parent);
-        return Assert.Single(row.TraverseVisualTree().OfType<MGComboBox<T>>());
-    }
 
     [Fact]
     public void TheSpatialRows_ShowTheAssetValues_WithTheirRanges()
@@ -610,47 +809,34 @@ public sealed class SoundAssetInspectorPanelTests : IDisposable
 
         Assert.False(rig.Panel.IsDirty);
         Assert.Equal(0, rig.DirtyEvents);
-        Assert.Equal(AudioSpatialMode.Spatial2D, ComboOfRow<AudioSpatialMode>(rig.Content, "Spatial").SelectedItem);
-        Assert.Equal(AudioDistanceModel.LinearDistance, ComboOfRow<AudioDistanceModel>(rig.Content, "Distance model").SelectedItem);
+        Assert.Equal(AudioSpatialMode.Spatial2D, Prop<AudioSpatialMode>(rig, "spatial/mode").GetValue());
+        Assert.Equal(AudioDistanceModel.LinearDistance, Prop<AudioDistanceModel>(rig, "spatial/distancemodel").GetValue());
 
-        var reference = Assert.Single(FieldsOfRow(rig.Content, "Reference distance"));
-        Assert.Equal(4f, reference.Value);
-        Assert.Equal(0f, reference.Min);
-        Assert.Equal(100000f, reference.Max);
-        Assert.Equal(1f, reference.Step);
-        Assert.Equal(250f, Assert.Single(FieldsOfRow(rig.Content, "Max distance")).Value);
-        var rolloff = Assert.Single(FieldsOfRow(rig.Content, "Rolloff"));
-        Assert.Equal(0.5f, rolloff.Value);
-        Assert.Equal(0f, rolloff.Min);
-        Assert.Equal(10f, rolloff.Max);
-        Assert.Equal(0.1f, rolloff.Step);
-        var doppler = Assert.Single(FieldsOfRow(rig.Content, "Doppler factor"));
-        Assert.Equal(2f, doppler.Value);
-        Assert.Equal(0f, doppler.Min);
-        Assert.Equal(10f, doppler.Max);
+        var reference = Prop<float>(rig, "spatial/referencedistance");
+        Assert.Equal(4f, reference.GetValue());
+        AssertRange(reference, 0d, 100000d, 1d);
+        Assert.Equal(250f, Prop<float>(rig, "spatial/maxdistance").GetValue());
+        var rolloff = Prop<float>(rig, "spatial/rolloff");
+        Assert.Equal(0.5f, rolloff.GetValue());
+        AssertRange(rolloff, 0d, 10d, 0.1f);
+        var doppler = Prop<float>(rig, "spatial/doppler");
+        Assert.Equal(2f, doppler.GetValue());
+        AssertRange(doppler, 0d, 10d, 0.1f);
 
-        var texts = rig.Content.TraverseVisualTree().OfType<MGTextBlock>().Select(text => text.Text).ToList();
-        Assert.Contains("Parameter bindings: 2 (edit the .sound file)", texts);
-        Assert.DoesNotContain(texts, text => text != null && text.Contains("no limit", StringComparison.Ordinal));
+        Assert.Equal("Parameter bindings: 2 (edit the .sound file)", HelpText(rig, "spatial/bindingshelp"));
+        Assert.False(rig.Panel.Inspector.Tree.TryFind("spatial/maxdistancehelp", out _));
     }
 
     [Fact]
     public void TheSpatialRows_FollowTheBusRow_InOrder()
     {
         var rig = Open(CreateAsset());
+        var roots = rig.Panel.Inspector.Tree.Roots;
 
-        var rowLabels = rig.Content.TraverseVisualTree()
-            .OfType<MGTextBlock>()
-            .Where(text => text.PreferredWidth == 110)
-            .Select(text => text.Text)
-            .ToArray();
-
+        Assert.Equal(new[] { "looped", "streaming", "bus" }, roots.Single(root => root.Name == "playback").Children.Select(node => node.Name));
         Assert.Equal(
-            new[]
-            {
-                "Bus", "Spatial", "Distance model", "Reference distance", "Max distance", "Rolloff", "Doppler factor",
-            },
-            rowLabels.SkipWhile(label => label != "Bus").ToArray());
+            new[] { "mode", "distancemodel", "referencedistance", "nolimit", "maxdistance", "rolloff", "doppler", "spatialhelp", "bindingshelp" },
+            roots.Single(root => root.Name == "spatial").Children.Select(node => node.Name));
     }
 
     [Theory]
@@ -666,12 +852,69 @@ public sealed class SoundAssetInspectorPanelTests : IDisposable
         Assert.Equal(float.MaxValue, asset.MaxDistance);
         Assert.False(rig.Panel.IsDirty);
         Assert.Equal(0, rig.DirtyEvents);
-        Assert.Contains(
-            rig.Content.TraverseVisualTree().OfType<MGTextBlock>().Select(text => text.Text),
-            text => text != null && text.Contains("no limit", StringComparison.Ordinal));
+        // No limit is the check box (ADR-0318, D6); the number shows its own maximum, disabled, and has no reset.
+        Assert.True(Prop<bool>(rig, "spatial/nolimit").GetValue());
+        Assert.False(Prop<bool>(rig, "spatial/nolimit").CanResetToDefault);
+        var maxDistance = Prop<float>(rig, "spatial/maxdistance");
+        Assert.Equal(100000f, maxDistance.GetValue());
+        Assert.False(maxDistance.IsEnabled);
+        Assert.False(maxDistance.CanResetToDefault);
+        Assert.False(rig.Panel.Inspector.Tree.TryFind("spatial/maxdistancehelp", out _));
 
         Assert.True(rig.Panel.TrySaveLoadedAsset(out var error), error);
         Assert.Equal(OriginalKeys, KeysOf(rig.FullPath));
+    }
+
+    [Fact]
+    public void TheNoLimitCheckBox_WritesNoLimitOrTheMaximum_AsOneUndoableEntryEach()
+    {
+        var asset = CreateAsset();
+        asset.MaxDistance = 250f;
+        var rig = Open(asset);
+        string contextId = UseAHistoryContext(rig);
+        var context = new EditorHistoryContext(EditorHistoryContextKind.Sound, contextId);
+        try
+        {
+            var noLimit = Prop<bool>(rig, "spatial/nolimit");
+            Assert.False(noLimit.GetValue());
+            Assert.True(Prop<float>(rig, "spatial/maxdistance").IsEnabled);
+
+            Assert.True(noLimit.TrySetValue(true));
+            Assert.Equal(float.MaxValue, rig.Asset.MaxDistance);
+            Assert.False(Prop<float>(rig, "spatial/maxdistance").IsEnabled);
+            Assert.True(EditorHistoryService.Current.TryGet(context, out var stack));
+            stack.Undo();
+            Assert.Equal(250f, rig.Asset.MaxDistance);
+            Assert.False(stack.CanUndo);
+
+            stack.Redo();
+            Assert.True(Prop<bool>(rig, "spatial/nolimit").TrySetValue(false));
+            Assert.Equal(100000f, rig.Asset.MaxDistance);
+            Assert.True(Prop<float>(rig, "spatial/maxdistance").IsEnabled);
+            stack.Undo();
+            Assert.Equal(float.MaxValue, rig.Asset.MaxDistance);
+        }
+        finally
+        {
+            RemoveHistory(contextId);
+        }
+    }
+
+    [Fact]
+    public void RefreshBusChoices_KeepsTheTreeOfTheInspector_AndListsTheBusesInTheBoundEditor()
+    {
+        var rig = Open(CreateAsset());
+        var tree = rig.Panel.Inspector.Tree;
+        SoundBusValueEditor bound = BusEditor(rig);
+
+        SetProjectMixer("Ambience");
+        rig.Panel.RefreshBusChoices();
+
+        // No new tree: the rows, and the focus, stay (ADR-0318, D6).
+        Assert.Same(tree, rig.Panel.Inspector.Tree);
+        Assert.Equal(new[] { "Sfx", "Music", "Voice", "Ui", "Ambience" }, BusNames(bound.Combo));
+        Assert.Equal(new SoundBusChoice("Sfx", false), bound.Combo.SelectedItem);
+        Assert.Equal(0, rig.DirtyEvents);
     }
 
     [Fact]
@@ -679,7 +922,7 @@ public sealed class SoundAssetInspectorPanelTests : IDisposable
     {
         var rig = Open(CreateAsset());
 
-        FieldsOfRow(rig.Content, "Max distance")[0].Value = 120f;
+        Prop<float>(rig, "spatial/maxdistance").TrySetValue(120f);
 
         Assert.Equal(120f, rig.Asset.MaxDistance);
         Assert.True(rig.Panel.IsDirty);
@@ -690,16 +933,16 @@ public sealed class SoundAssetInspectorPanelTests : IDisposable
     {
         var rig = Open(CreateAsset());
 
-        ComboOfRow<AudioSpatialMode>(rig.Content, "Spatial").SelectedItem = AudioSpatialMode.Spatial3D;
+        Prop<AudioSpatialMode>(rig, "spatial/mode").TrySetValue(AudioSpatialMode.Spatial3D);
         Assert.Equal(AudioSpatialMode.Spatial3D, rig.Asset.SpatialMode);
         Assert.True(rig.Panel.IsDirty);
 
-        ComboOfRow<AudioDistanceModel>(rig.Content, "Distance model").SelectedItem = AudioDistanceModel.ExponentDistance;
+        Prop<AudioDistanceModel>(rig, "spatial/distancemodel").TrySetValue(AudioDistanceModel.ExponentDistance);
         Assert.Equal(AudioDistanceModel.ExponentDistance, rig.Asset.DistanceModel);
 
-        FieldsOfRow(rig.Content, "Reference distance")[0].Value = 3f;
-        FieldsOfRow(rig.Content, "Rolloff")[0].Value = 0.35000002f;
-        FieldsOfRow(rig.Content, "Doppler factor")[0].Value = 1.5f;
+        Prop<float>(rig, "spatial/referencedistance").TrySetValue(3f);
+        Prop<float>(rig, "spatial/rolloff").TrySetValue(0.35000002f);
+        Prop<float>(rig, "spatial/doppler").TrySetValue(1.5f);
 
         Assert.Equal(3f, rig.Asset.ReferenceDistance);
         Assert.Equal(0.35f, rig.Asset.RolloffFactor);
@@ -730,6 +973,20 @@ public sealed class SoundAssetInspectorPanelTests : IDisposable
         Assert.Equal(AudioDistanceModel.InverseDistance, asset.DistanceModel);
         Assert.Equal(99f, asset.MaxDistance);
     }
+
+    [Fact]
+    public void TheLoopedAndStreamingRows_WriteTheAsset()
+    {
+        var rig = Open(CreateAsset());
+
+        Assert.True(Prop<bool>(rig, "playback/looped").TrySetValue(true));
+        Assert.True(Prop<bool>(rig, "playback/streaming").TrySetValue(true));
+
+        Assert.True(rig.Asset.IsLooped);
+        Assert.True(rig.Asset.IsStreaming);
+        Assert.True(rig.Panel.IsDirty);
+    }
+
     // ───────────────────────── save and load ─────────────────────────
 
     [Fact]
@@ -762,15 +1019,14 @@ public sealed class SoundAssetInspectorPanelTests : IDisposable
         rig.Panel.AddVariationFile();
         rig.Panel.AddVariationFile();
         rig.Panel.AddVariationFile();
-        var selectors = Selectors(rig.Content);
-        selectors[1].SelectAsset(AssetCatalog.Get(FileB));
-        selectors[3].SelectAsset(AssetCatalog.Get(FileC));
-        // The entry 2 stays empty: it is not persisted.
-        FieldsOfRow(rig.Content, "Volume variation")[0].Value = 0.6000001f;
-        FieldsOfRow(rig.Content, "Volume variation")[1].Value = 0.9f;
-        FieldsOfRow(rig.Content, "Pitch variation")[0].Value = -0.15f;
-        FieldsOfRow(rig.Content, "Pitch variation")[1].Value = 0.35000002f;
-        FieldsOfRow(rig.Content, "Priority")[0].Value = 12f;
+        Prop<Guid>(rig, VariationId(0)).TrySetValue(FileB);
+        Prop<Guid>(rig, VariationId(2)).TrySetValue(FileC);
+        // The entry 1 stays empty: it is not persisted.
+        Prop<float>(rig, "mix/volumevariation/min").TrySetValue(0.6000001f);
+        Prop<float>(rig, "mix/volumevariation/max").TrySetValue(0.9f);
+        Prop<float>(rig, "mix/pitchvariation/min").TrySetValue(-0.15f);
+        Prop<float>(rig, "mix/pitchvariation/max").TrySetValue(0.35000002f);
+        Prop<int>(rig, "mix/priority").TrySetValue(12);
         Assert.True(rig.Panel.IsDirty);
 
         Assert.True(rig.Panel.TrySaveLoadedAsset(out var error), error);
@@ -806,25 +1062,26 @@ public sealed class SoundAssetInspectorPanelTests : IDisposable
 
         Assert.True(rig.Panel.ReloadFromDisk());
         Assert.False(rig.Panel.IsDirty);
-        Assert.Equal(new[] { FileA, FileB, FileC }, Selectors(rig.Content).Select(selector => selector.AssetId));
-        Assert.Equal(12f, FieldsOfRow(rig.Content, "Priority")[0].Value);
-        Assert.Equal(0.6f, FieldsOfRow(rig.Content, "Volume variation")[0].Value);
+        Assert.Equal(FileA, Prop<Guid>(rig, "audio/file/asset").GetValue());
+        Assert.Equal(new[] { FileB, FileC }, VariationFiles(rig));
+        Assert.Equal(12, Prop<int>(rig, "mix/priority").GetValue());
+        Assert.Equal(0.6f, Prop<float>(rig, "mix/volumevariation/min").GetValue());
     }
 
     [Fact]
     public void Save_AfterTheFieldsAreBackToTheirDefaults_DropsTheNewKeys()
     {
         var rig = Open(CreateAsset());
-        var priority = FieldsOfRow(rig.Content, "Priority")[0];
-        var volumeMin = FieldsOfRow(rig.Content, "Volume variation")[0];
-        var pitchMax = FieldsOfRow(rig.Content, "Pitch variation")[1];
+        var priority = Prop<int>(rig, "mix/priority");
+        var volumeMin = Prop<float>(rig, "mix/volumevariation/min");
+        var pitchMax = Prop<float>(rig, "mix/pitchvariation/max");
 
-        priority.Value = 5f;
-        volumeMin.Value = 0.5f;
-        pitchMax.Value = 0.2f;
-        priority.Value = 0f;
-        volumeMin.Value = 1f;
-        pitchMax.Value = 0f;
+        priority.TrySetValue(5);
+        volumeMin.TrySetValue(0.5f);
+        pitchMax.TrySetValue(0.2f);
+        priority.TrySetValue(0);
+        volumeMin.TrySetValue(1f);
+        pitchMax.TrySetValue(0f);
 
         Assert.True(rig.Panel.TrySaveLoadedAsset(out var error), error);
 
@@ -862,6 +1119,11 @@ public sealed class SoundAssetInspectorPanelTests : IDisposable
 
     private static string[] BusNames(MGComboBox<SoundBusChoice> combo) => combo.ItemsSource.Select(choice => choice.Name).ToArray();
 
+    /// <summary>The bus editor the inspector creates for the bus row, bound and showing the bus of the sound: its drop-down lists the buses
+    /// the panel resolved when it built the tree.</summary>
+    private static SoundBusValueEditor BusEditor(Rig rig)
+        => Assert.IsType<SoundBusValueEditor>(EditorOf(rig, Prop<SoundBusChoice>(rig, "playback/bus")));
+
     /// <summary>Writes a <c>.audioMixer</c> with these buses to the project folder, catalogues it and names it in the project setting.</summary>
     private void SetProjectMixer(params string[] busNames)
     {
@@ -891,7 +1153,7 @@ public sealed class SoundAssetInspectorPanelTests : IDisposable
         asset.BusName = "Music";
 
         var rig = Open(asset);
-        var combo = ComboOfRow<SoundBusChoice>(rig.Content, "Bus");
+        var combo = BusEditor(rig).Combo;
 
         Assert.Equal(EngineBuses, BusNames(combo));
         Assert.Equal(new SoundBusChoice("Music", false), combo.SelectedItem);
@@ -908,7 +1170,7 @@ public sealed class SoundAssetInspectorPanelTests : IDisposable
         asset.BusName = "Ambience";
 
         var rig = Open(asset);
-        var combo = ComboOfRow<SoundBusChoice>(rig.Content, "Bus");
+        var combo = BusEditor(rig).Combo;
 
         Assert.Equal(new[] { "Sfx", "Music", "Voice", "Ui", "Zeta", "Ambience" }, BusNames(combo));
         Assert.Equal(new SoundBusChoice("Ambience", false), combo.SelectedItem);
@@ -922,7 +1184,7 @@ public sealed class SoundAssetInspectorPanelTests : IDisposable
         var asset = CreateAsset();
         asset.BusName = "Music";
 
-        var combo = ComboOfRow<SoundBusChoice>(Open(asset).Content, "Bus");
+        var combo = BusEditor(Open(asset)).Combo;
 
         Assert.Equal(new SoundBusChoice("Music", false), combo.SelectedItem);
         Assert.DoesNotContain(combo.ItemsSource, choice => choice.IsUnknown);
@@ -933,7 +1195,7 @@ public sealed class SoundAssetInspectorPanelTests : IDisposable
     {
         GameSettings.ProjectSettings.AudioMixerAsset = "Missing";
 
-        var combo = ComboOfRow<SoundBusChoice>(Open(CreateAsset()).Content, "Bus");
+        var combo = BusEditor(Open(CreateAsset())).Combo;
 
         Assert.Equal(EngineBuses, BusNames(combo));
         Assert.Equal(new SoundBusChoice("Sfx", false), combo.SelectedItem);
@@ -947,13 +1209,13 @@ public sealed class SoundAssetInspectorPanelTests : IDisposable
         asset.BusName = "Gone";
 
         var rig = Open(asset);
-        var combo = ComboOfRow<SoundBusChoice>(rig.Content, "Bus");
+        var combo = BusEditor(rig).Combo;
         var unknown = new SoundBusChoice("Gone", true);
 
         // Listed last and selected, with its label and a colour that is not the plain text colour.
         Assert.Equal(unknown, combo.ItemsSource[^1]);
         Assert.Equal(unknown, combo.SelectedItem);
-        var shown = combo.TraverseVisualTree().OfType<MGTextBlock>().Single(text => text.Text == "Gone (unknown bus)");
+        var shown = combo.SelectedItemTemplate(unknown).TraverseVisualTree().OfType<MGTextBlock>().Single(text => text.Text == "Gone (unknown bus)");
         Assert.Equal(Color.Orange, shown.ActualForeground);
         var listed = combo.DropdownItemTemplate(unknown);
         var listedText = listed.TraverseVisualTree().OfType<MGTextBlock>().Single();
@@ -967,7 +1229,7 @@ public sealed class SoundAssetInspectorPanelTests : IDisposable
         Assert.Equal("Ambience", asset.BusName);
         Assert.Equal(1, rig.DirtyEvents);
 
-        // The unknown entry is not a bus a sound can be given: the asset keeps its bus and the list shows it again.
+        // The unknown entry is not a bus a sound can be given: the asset keeps its bus and the row shows it again.
         combo.SelectedItem = unknown;
         Assert.Equal("Ambience", asset.BusName);
         Assert.Equal(new SoundBusChoice("Ambience", false), combo.SelectedItem);
@@ -978,7 +1240,7 @@ public sealed class SoundAssetInspectorPanelTests : IDisposable
     public void PickingARealBus_WritesTheAssetAndMarksItDirty()
     {
         var rig = Open(CreateAsset());
-        var combo = ComboOfRow<SoundBusChoice>(rig.Content, "Bus");
+        var combo = BusEditor(rig).Combo;
 
         combo.SelectedItem = new SoundBusChoice("Voice", false);
 
@@ -994,7 +1256,7 @@ public sealed class SoundAssetInspectorPanelTests : IDisposable
         asset.BusName = "sfx";
 
         var rig = Open(asset);
-        var combo = ComboOfRow<SoundBusChoice>(rig.Content, "Bus");
+        var combo = BusEditor(rig).Combo;
 
         Assert.Equal(new SoundBusChoice("Sfx", false), combo.SelectedItem);
         Assert.DoesNotContain(combo.ItemsSource, choice => choice.IsUnknown);
@@ -1008,24 +1270,23 @@ public sealed class SoundAssetInspectorPanelTests : IDisposable
         var asset = CreateAsset();
         asset.BusName = "Ambience";
         var rig = Open(asset);
-        var combo = ComboOfRow<SoundBusChoice>(rig.Content, "Bus");
 
         // Without an asset the bus of the sound is unknown.
-        Assert.Equal(new SoundBusChoice("Ambience", true), combo.SelectedItem);
+        Assert.Equal(new SoundBusChoice("Ambience", true), BusEditor(rig).Combo.SelectedItem);
 
-        // The asset is saved with that bus: it is an ordinary bus now, same combo, same selection.
+        // The asset is saved with that bus: it is an ordinary bus now, same selection.
         SetProjectMixer("Ambience", "Cinematics");
         rig.Panel.RefreshBusChoices();
 
-        Assert.Same(combo, ComboOfRow<SoundBusChoice>(rig.Content, "Bus"));
+        var combo = BusEditor(rig).Combo;
         Assert.Equal(new[] { "Sfx", "Music", "Voice", "Ui", "Ambience", "Cinematics" }, BusNames(combo));
         Assert.Equal(new SoundBusChoice("Ambience", false), combo.SelectedItem);
-        Assert.NotNull(combo.TraverseVisualTree().OfType<MGTextBlock>().SingleOrDefault(text => text.Text == "Ambience"));
 
         // The bus is removed from the asset: the sound is on an unknown bus again.
         SetProjectMixer("Cinematics");
         rig.Panel.RefreshBusChoices();
 
+        combo = BusEditor(rig).Combo;
         Assert.Equal(new[] { "Sfx", "Music", "Voice", "Ui", "Cinematics", "Ambience" }, BusNames(combo));
         Assert.Equal(new SoundBusChoice("Ambience", true), combo.SelectedItem);
 
@@ -1039,12 +1300,12 @@ public sealed class SoundAssetInspectorPanelTests : IDisposable
     {
         SetProjectMixer("Ambience");
         var rig = Open(CreateAsset());
-        var combo = ComboOfRow<SoundBusChoice>(rig.Content, "Bus");
-        Assert.Equal(5, combo.ItemsSource.Count);
+        Assert.Equal(5, BusEditor(rig).Combo.ItemsSource.Count);
 
         GameSettings.ProjectSettings.AudioMixerAsset = string.Empty;
         rig.Panel.RefreshBusChoices();
 
+        var combo = BusEditor(rig).Combo;
         Assert.Equal(EngineBuses, BusNames(combo));
         Assert.Equal(new SoundBusChoice("Sfx", false), combo.SelectedItem);
         Assert.Equal(0, rig.DirtyEvents);
@@ -1054,14 +1315,12 @@ public sealed class SoundAssetInspectorPanelTests : IDisposable
     public void TheBusList_IsComputedAgainAtEachRebuildOfTheInspector()
     {
         var rig = Open(CreateAsset());
-        Assert.Equal(EngineBuses, BusNames(ComboOfRow<SoundBusChoice>(rig.Content, "Bus")));
+        Assert.Equal(EngineBuses, BusNames(BusEditor(rig).Combo));
 
         SetProjectMixer("Ambience");
         rig.Panel.AddVariationFile();
 
-        Assert.Equal(
-            new[] { "Sfx", "Music", "Voice", "Ui", "Ambience" },
-            BusNames(ComboOfRow<SoundBusChoice>(rig.Content, "Bus")));
+        Assert.Equal(new[] { "Sfx", "Music", "Voice", "Ui", "Ambience" }, BusNames(BusEditor(rig).Combo));
     }
 
     [Fact]
@@ -1073,7 +1332,7 @@ public sealed class SoundAssetInspectorPanelTests : IDisposable
         withoutContent.RefreshBusChoices();
 
         var withoutAsset = new SoundAssetInspectorPanel(harness.Window);
-        withoutAsset.CreateContent();
+        CreateTabAndInspector(withoutAsset);
         withoutAsset.RefreshBusChoices();
 
         var assetButNoContent = new SoundAssetInspectorPanel(harness.Window);
@@ -1232,7 +1491,7 @@ public sealed class SoundAssetInspectorPanelTests : IDisposable
         var rig = Open(CreateAsset());
         Assert.Equal("1.00 s, 8000 Hz, stereo", WaveformText(rig.Content));
 
-        Selectors(rig.Content)[0].SelectAsset(AssetCatalog.Get(FileC));
+        Assert.True(Prop<Guid>(rig, "audio/file/asset").TrySetValue(FileC));
 
         Assert.Equal(FileC, rig.Asset.AudioFileAssetId);
         Assert.Equal("1.50 s, 22050 Hz, stereo", WaveformText(rig.Content));
@@ -1242,7 +1501,7 @@ public sealed class SoundAssetInspectorPanelTests : IDisposable
         Assert.Equal(512, WaveformStrip(rig.Content).Source.ColumnCount);
 
         // A file that is not there: the drawing goes and the reason shows.
-        Selectors(rig.Content)[0].SelectAsset(AssetCatalog.Get(FileB));
+        Assert.True(Prop<Guid>(rig, "audio/file/asset").TrySetValue(FileB));
         Assert.Equal("Audio file not found.", WaveformText(rig.Content));
         Assert.Equal(0, WaveformStrip(rig.Content).Source.ColumnCount);
     }
@@ -1256,7 +1515,7 @@ public sealed class SoundAssetInspectorPanelTests : IDisposable
         asset.VariationAudioFileAssetIds.Add(Guid.Empty);
         var rig = Open(asset);
 
-        Selectors(rig.Content)[1].SelectAsset(AssetCatalog.Get(FileC));
+        Assert.True(Prop<Guid>(rig, VariationId(0)).TrySetValue(FileC));
 
         Assert.Equal("1.00 s, 8000 Hz, stereo", WaveformText(rig.Content));
     }
@@ -1370,5 +1629,39 @@ public sealed class SoundAssetInspectorPanelTests : IDisposable
         panel.StopPreview();
         Assert.Equal(0, service.ActiveVoiceCount);
         Assert.False(panel.IsDirty);
+    }
+
+    [Fact]
+    public void APreview_StopsThePreviewOfAnotherTab_AndOnlyItsOwnerStopsIt()
+    {
+        var backend = new FakeAudioBackend(4);
+        var provider = new FakeAudioClipProvider();
+        using var service = new AudioService(backend) { ClipProvider = provider };
+        var first = new SoundAsset { Name = "first", AudioFileAssetId = provider.Register(new FakeAudioClip("first")) };
+        var second = new SoundAsset { Name = "second", AudioFileAssetId = provider.Register(new FakeAudioClip("second")) };
+
+        var harness = ContentBrowserViewTestHarness.Create(900, 900);
+        var runtime = CreateEditorRuntime(service);
+        var firstPanel = new SoundAssetInspectorPanel(harness.Window, runtime);
+        var secondPanel = new SoundAssetInspectorPanel(harness.Window, runtime);
+        firstPanel.LoadAsset(first, Path.Combine(_projectDirectory, "first.sound"));
+        secondPanel.LoadAsset(second, Path.Combine(_projectDirectory, "second.sound"));
+
+        firstPanel.PlayPreview();
+        Assert.Equal(1, service.ActiveVoiceCount);
+        Assert.True(runtime.AudioPreview.IsOwner(firstPanel));
+
+        // The second tab takes the single preview: the first one's voice stops.
+        secondPanel.PlayPreview();
+        Assert.Equal(1, service.ActiveVoiceCount);
+        Assert.True(runtime.AudioPreview.IsOwner(secondPanel));
+
+        // Stop in the first tab leaves the second tab's preview alone.
+        firstPanel.StopPreview();
+        Assert.Equal(1, service.ActiveVoiceCount);
+
+        secondPanel.StopPreview();
+        Assert.Equal(0, service.ActiveVoiceCount);
+        Assert.False(runtime.AudioPreview.IsOwner(secondPanel));
     }
 }

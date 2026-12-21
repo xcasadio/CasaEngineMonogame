@@ -619,8 +619,11 @@ public partial class GameEditor
                 : null;
 
         public bool IsSoundModified(Guid assetId)
-            => _editor._soundInspectorPanels.TryGetValue(EditorPanelIds.SoundAssetDocumentPrefix + assetId.ToString("N"), out var panel)
-                && panel.IsDirty;
+        {
+            string panelId = EditorPanelIds.SoundAssetDocumentPrefix + assetId.ToString("N");
+            return _editor._soundInspectorPanels.TryGetValue(panelId, out var panel)
+                && _editor.IsSoundDocumentModified(panelId, panel);
+        }
 
         public bool TrySetSoundProperty(Guid assetId, Action<Framework.Audio.SoundAsset> change, out string error)
         {
@@ -710,7 +713,13 @@ public partial class GameEditor
             string soundPanel = EditorPanelIds.SoundAssetDocumentPrefix + id;
             if (_editor._soundInspectorPanels.TryGetValue(soundPanel, out var sound))
             {
-                return sound.TrySaveLoadedAsset(out error);
+                if (!sound.TrySaveLoadedAsset(out error))
+                {
+                    return false;
+                }
+
+                _editor._editorDirtyState.MarkSaved(new EditorHistoryContext(EditorHistoryContextKind.Sound, soundPanel));
+                return true;
             }
 
             // Through the editor's save method of the entity documents (ADR-0143), as project.save does
@@ -779,7 +788,7 @@ public partial class GameEditor
 
             if (_editor._soundInspectorPanels.TryGetValue(panelId, out var sound))
             {
-                modified = sound.IsDirty;
+                modified = _editor.IsSoundDocumentModified(panelId, sound);
                 return EditorRemoteAssetTypes.Sound;
             }
 
