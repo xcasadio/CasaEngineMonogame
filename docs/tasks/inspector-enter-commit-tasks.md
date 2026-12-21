@@ -147,7 +147,7 @@ Les moteurs courants valident un champ nombre de l'inspecteur de deux façons : 
 - Commit : `test(editor): cover Enter on the effect seed and preview clip speed fields`
 - Validation du 2026-12-21 : `dotnet build` des deux solutions, 0 erreur. `InspectorHistoryShortcutTests` : 12 réussis sur 12. Suite complète de `CasaEngine.Tests` : 13510 réussis sur 13510 ; un premier passage, lancé en parallèle de `check-docs`, avait eu 3 échecs de temporisation audio (`OpenAlCallbackDeviceLossTests`), absents au second passage seul.
 
-### ⏳ T1.2 — README du sample : un autre `Preview entity`
+### ✅ T1.2 — README du sample : un autre `Preview entity`
 
 - Objectif : remplacer la fin fausse de l'étape de `Projects/SkinnedAnimationSample/README.md:117`.
 - Fichiers : `Projects/SkinnedAnimationSample/README.md`.
@@ -162,6 +162,7 @@ Les moteurs courants valident un champ nombre de l'inspecteur de deux façons : 
   2. Laisser la dernière phrase (« None of these settings mark the effect modified or are saved. ») telle quelle.
 - Validation : `bash Tools/check-docs.sh --strict` : 0 violation. Relecture de l'étape entière.
 - Commit : `docs(samples): state what another preview entity does to the preview clip`
+- Validation du 2026-12-21 : `bash Tools/check-docs.sh --strict` : 0 violation. Étape relue en entier ; aucun code touché, donc ni build ni test.
 
 ### ⏳ T1.3 — Recette de l'auteur : Entrée tapé au clavier
 
