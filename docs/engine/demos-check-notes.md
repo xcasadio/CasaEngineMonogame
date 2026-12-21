@@ -320,6 +320,12 @@ the root to that of the root alone, computed by the demo on the logic pose of th
   `Alpha` 0, 1.067 m at 0.25 and 0.933 m at 0.5; the no-change actor is drawn 1.200 m away over the interval; the other
   four are drawn as above. Captures in `D:/development/r7-runs/placement-clip-cut-20261221/before/` (outside the
   repository).
+- With the rule of ADR-0355, held at step 10: the partial actor is drawn 0.667 m away at `Alpha` 0, 0.25 and 0.5 (the
+  pose of its step under the new root, from the start of the interval); the uncompensated and turned actors play the idle
+  clip again on that step, so they are cut whole too (1.207 m and 0.529 m over the interval); the no-change actor is drawn
+  as before (1.200 m); both compensated actors do not change (0.015 m). The no-change actor now stands for the root-only
+  recipe of ADR-0352, which the uncompensated and turned actors no longer show. Captures and sheet in
+  `D:/development/r7-runs/placement-clip-cut-20261221/` (outside the repository).
 
 
 ## Render interpolation demo
