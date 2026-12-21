@@ -612,7 +612,7 @@ public sealed class CameraShotCutsceneActionTests
             scene.Step();
         }
 
-        long before = GC.GetAllocatedBytesForCurrentThread();
+        long before = AllocationWindow.Start();
         for (int pass = 0; pass < 200; pass++)
         {
             scene.Director.PoseCameraShots(StepSeconds);

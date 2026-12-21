@@ -146,7 +146,7 @@ public class TriangleMeshCollisionFieldMoverTests
 
         field.Move(requests[0]);
         var results = new TriangleFieldMoveResult[requests.Length];
-        var before = GC.GetAllocatedBytesForCurrentThread();
+        var before = AllocationWindow.Start();
 
         for (var i = 0; i < requests.Length; i++)
         {
@@ -216,7 +216,7 @@ public class TriangleMeshCollisionFieldMoverTests
 
         field.Move(requests[0]);
         var results = new TriangleFieldMoveResult[requests.Length];
-        var before = GC.GetAllocatedBytesForCurrentThread();
+        var before = AllocationWindow.Start();
 
         for (var i = 0; i < requests.Length; i++)
         {

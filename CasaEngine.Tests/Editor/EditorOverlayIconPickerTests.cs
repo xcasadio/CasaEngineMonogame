@@ -133,7 +133,7 @@ public class EditorOverlayIconPickerTests
         var lights = new[] { LightItem(owner, new Vector3(0.0f, 0.0f, -8.0f)) };
 
         Pick(Center, cameras, lights);
-        long before = GC.GetAllocatedBytesForCurrentThread();
+        long before = AllocationWindow.Start();
         for (int index = 0; index < 1000; index++)
         {
             Pick(Center, cameras, lights);

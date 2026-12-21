@@ -441,7 +441,7 @@ public class AnimatedSpriteLogicalEndClockTests
             component.AdvanceLogicalTicks(1);
         }
 
-        long before = GC.GetAllocatedBytesForCurrentThread();
+        long before = AllocationWindow.Start();
         for (int advance = 0; advance < 1000; advance++)
         {
             component.AdvanceLogicalTicks(1);
