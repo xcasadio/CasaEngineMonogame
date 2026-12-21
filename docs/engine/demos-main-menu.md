@@ -50,7 +50,7 @@ The themes and their demos are a learning path, in this order (ADR-0090). The re
 | Getting started | Hello world, Moving an entity, Loading a model, World made in the editor: the minimal, commented demos to read first. |
 | Rendering | Static model demo, Material system demo, Particle system demo, Lens flare demo, Environment showcase, Fog, Depth warp, UV scroll, Mesh blend modes, Skinned tint and blend |
 | Animation | Skinned mesh demo, Rigid-part character, Animation blend demo, Animation IK demo, Skeletal animation blending |
-| Physics | Collision 3d basic demo, Collision 2d basic demo, Top down elevation demo |
+| Physics | Collision 3d basic demo, Collision 2d basic demo, Top down elevation demo, Triangle collision field demo, Stacked floors |
 | Gameplay | Player input and possession demo, Coroutine demo, Save game demo |
 | Scene and views | Scene management demo, Split-screen demo (2 views), Render-to-texture demo, Entity shift, World resume demo |
 | Cutscenes | Cutscene MoveTo demo, Cutscene NavigateTo demo, Cutscene roles demo, Cutscene gestures demo, Cutscene manual clock demo |
@@ -166,6 +166,9 @@ public override IReadOnlyList<DemoControl> Controls { get; } = new DemoControl[]
   instead of the final colour tint; the B key (gamepad X) switches between the two while the demo runs.
 - `CASAENGINE_UV_SCROLL_DEMO_PAUSED=1` starts the UV scroll demo paused (time scale 0): two captures at different delays
   are identical. Without it the demo runs and its pause key (gamepad X) stops and resumes the game.
+- `CASAENGINE_STACKED_FLOORS_DEMO_AUTOWALK=1` walks the pawn of the Stacked floors demo across the deck area;
+  `CASAENGINE_STACKED_FLOORS_DEMO_SELECTION=NearestToFoot` and `CASAENGINE_STACKED_FLOORS_DEMO_DECK_OFF=1` start it with the
+  nearest floor to the foot or with the collision of the deck off ([triangle-collision-field.md](triangle-collision-field.md#demo)).
 - `CASAENGINE_DEMO_CYCLE=<frames>` goes from the main screen to every demo and back, twice, `<frames>` frames per world
   (default 60). It checks every world change and exits with code 0, or 1 when a check failed or an error was logged:
   - the new world is a new instance and the world left holds no entity;

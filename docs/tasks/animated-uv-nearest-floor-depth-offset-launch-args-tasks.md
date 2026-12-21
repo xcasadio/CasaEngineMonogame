@@ -369,7 +369,7 @@ Ordre d'exécution : T1.1 → T1.7. A1 est porté par T1.4 (ADR) et T1.5 (code).
 
 ## Phase 2 — Sol le plus proche parmi des étages
 
-Ordre d'exécution : T2.1 → T2.8. A2 est porté par T2.3 et T2.4, A3 par T2.5 et T2.6 ; le contrôleur (T2.7) vient après, pour profiter des deux.
+Ordre d'exécution : T2.1 → T2.8. A2 est porté par T2.3 et T2.4, A3 par T2.5 et T2.6 ; le contrôleur (T2.7) vient après, pour profiter des deux. **État au 2026-12-21 : phase faite** ; T2.8 reste 🧪 (touches de la démo non pressées à la main).
 
 ### ✅ T2.1 — ADR de la requête d'étage
 
@@ -456,12 +456,17 @@ Ordre d'exécution : T2.1 → T2.8. A2 est porté par T2.3 et T2.4, A3 par T2.5 
   - Tests : `CharacterFieldMoveModeTests` (7 cas : sous un balcon bas, relevé dessus en `AtOrBelowProbe`, gardé sur l'étage bas en `NearestToFoot` ; sur le balcon, pas repris par l'étage bas ; marche sous le balcon sur l'étage bas ; une marche ordinaire montée dans les deux modes ; sans effet en `TriangleMover` avec un seul avertissement ; zéro allocation par `Update`) ; `CharacterControllerSettingsTests` (1 cas) ; `CharacterControllerComponentSerializationTests` (1 cas : clé omise au défaut, aller-retour sinon). Les tests existants (`AtOrBelowProbe`) passent sans changement.
   - Validation : builds des deux solutions, 0 erreur (245 et 449 avertissements, inchangés). Tests : 12 381 sur 12 381. `check-docs --strict` : 0 violation.
 
-### ⏳ T2.8 — Démo et documentation
+### 🧪 T2.8 — Démo et documentation
 
 - Objectif : montrer le choix d'étage, le groupe coupé et le repli.
 - Fichiers : une variante de `TriangleCollisionFieldDemo.cs` (O8 : variante d'une démo existante), `CasaEngine.Demos/DemosGame.cs`, `docs/engine/triangle-collision-field.md`, `docs/engine/walk-mesh.md` si concerné, `docs/engine/demos-main-menu.md`.
 - Validation : démo regardée, les deux modes comparés, un groupe coupé et rétabli ; cycle `CASAENGINE_DEMO_CYCLE` ; `check-docs --strict`.
 - Commit : `docs(physics): document the nearest floor query and add its demo`
+- **Fait le 2026-12-21, sauf l'essai à la main des deux touches.**
+  - Démo `Stacked floors` (`StackedFloorsDemo.cs`, thème Physics, après « Triangle collision field demo »), variante de `TriangleCollisionFieldDemo` : un sol à 0 et un plancher bas à 0,25 (groupe 1, pas de 0,3), une bande de triangles de repli au bord du plancher (drapeau libre 0x1 donné à `MarkFallbackTrianglesFromFlags`), pion en `Footprint`. Actions `StackedFloors.Selection` (G, manette X) et `StackedFloors.DeckCollision` (C, manette Y) ajoutées à `demos-input.buttonsMapping`. Variables `CASAENGINE_STACKED_FLOORS_DEMO_AUTOWALK=1`, `CASAENGINE_STACKED_FLOORS_DEMO_SELECTION=NearestToFoot`, `CASAENGINE_STACKED_FLOORS_DEMO_DECK_OFF=1` ; journal `[StackedFloorsDemo] …`.
+  - Documentation : `triangle-collision-field.md` (requête de l'étage le plus proche avec exemple, triangles de repli et définition du bord, état de collision des groupes, `Locate`, option `FieldGroundSelection` et sa limite sur une rampe posée au-dessus d'un sol, vue de débogage, démo, limites ; `Verified against` mis à `10b133265`) ; `walk-mesh.md` (groupe coupé : pas trouvé par l'échantillonnage, mur pour `TryWalk`) ; `docs/engine/README.md` ; `demos-main-menu.md` (ligne Physics, où « Triangle collision field demo » manquait aussi, et variables de la démo).
+  - Validation : builds des deux solutions, 0 erreur (245 et 449 avertissements, inchangés). Tests : 12 380 sur 12 381 ; l'échec `CharacterControllerSolidTests.WalkMeshStep_WithSolidsAndPush_DoesNotAllocate` (allocation instable, vu en T1.6, T1.7 et T2.2) passe seul ; `DemoInputConfigurationTests` et `DemoMainMenuTests` réussis. Démo lancée trois fois (`CASAENGINE_START_DEMO="Stacked floors"`, marche automatique, capture à 5 s), code 0, aucun avertissement ni erreur : en `AtOrBelowProbe` le pion monte sur le plancher (hauteur 0,25, triangles de repli 5 et 4 puis plancher 3 et 2 dans le journal) ; en `NearestToFoot` il reste à 0,00 sous le plancher ; plancher coupé, il reste à 0,00, le plancher est barré de violet et ses arêtes sont rouges. Captures regardées, gardées hors du dépôt. `CASAENGINE_DEMO_CYCLE=30` : `result=PASS steps=205 failedChecks=0 errors=0` (201 étapes en T1.7, plus la nouvelle démo) ; 4 avertissements dans le journal, sans lien avec la phase (`CasaUIAssetProvider: cannot resolve UI image 'DockClose'` et `[FrozenFrame] Capture unavailable`, deux fois chacun) ; ils n'ont pas été comparés à un cycle de la base. `check-docs --strict` : 0 violation.
+  - **Reste 🧪** : les touches G et C n'ont pas été pressées à la main dans la fenêtre (les deux états ont été posés par les variables de démarrage, qui appellent les mêmes méthodes).
 
 ---
 
