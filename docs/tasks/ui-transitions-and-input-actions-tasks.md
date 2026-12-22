@@ -274,13 +274,14 @@ Seules les affirmations dont je suis sûr sont écrites sans réserve ; les autr
 - Commit : `feat(samples): show element animations, multi-binding and vertical navigation`
 - Note de validation : `title.xaml` regroupe les quatre boutons dans un panneau `Choices` (`Opacity="0"`) ; `on_open_command` fait le fondu existant, `wait_fade`, puis deux `animate` (opacité 0 à 1 et translation de [0, 8] à [0, 0], 0,6 s, `QuadOut`) et `wait_animations` ; `hide_focus_markers_while_blocked` et `navigation_directions: "vertical"` sur le titre ; `Submit` reçoit Entrée et Start, chaque direction un demi-axe du stick gauche au seuil 0,5. `ProjectScreenAssetTests` (écrans et mapping du sample) passe. Sample lancé le 2026-12-22 sous verrou d'écran : ouverture animée observée image par image, gauche et droite sans effet sur le titre, Entrée lance FADE OUT, curseur caché pendant ce fondu. Manette non essayée (aucune branchée). Reste 🧪 jusqu'à la recette de l'auteur (page `uit-recette.html`).
 
-### ⏳ T4.2 — Documentation
+### ✅ T4.2 — Documentation
 
 - Objectif : documenter les formats et le comportement.
 - Fichiers : `docs/engine/data-driven-screens.md` (en-tête `Verified against` mis à jour), doc du format des mappings s'il en existe une (à localiser), `docs/engine/README.md` si un fichier est ajouté.
 - Étapes : clés nouvelles, exemples, limites (pas de storyboard imbriqué, directions au niveau de l'écran), risques.
 - Validation : `bash Tools/check-docs.sh --strict`.
 - Commit : `docs(engine): describe element animations, input blocking, bindings and navigation directions`
+- Note de validation : `docs/engine/data-driven-screens.md` (en-tête vérifié contre `e662f842a`) décrit `animate` et `wait_animations` (nouvelle section « Element animations »), `hide_focus_markers_while_blocked` (enveloppe et attente), `additional_bindings` et les demi-axes (nouvelle section « Several inputs for one action »), `navigation_directions` (« What a screen declares »), les nouvelles erreurs et les limites (pas de storyboard imbriqué, chemins `Thickness` refusés, directions au niveau de l'écran, seuil sans hystérésis, clic pendant une attente, manette non essayée). Ligne de `docs/engine/README.md` alignée sur le nouveau résumé ; aucun fichier ajouté. O4 : le format `.buttonsMapping` est documenté dans ce même fichier, section « The input mapping » ; aucune autre doc trouvée. `Tools/check-docs.sh --strict` non lancé (trop lent, consigne du lancement) : ancres internes (`#element-animations`, `#fades`, `#navigation`) et lien de la ligne d'index vérifiés à la main.
 
 ---
 
@@ -291,7 +292,7 @@ Seules les affirmations dont je suis sûr sont écrites sans réserve ; les autr
 | O1 | Mesuré le 2026-12-22 (bureau sans affichage des tests) : pendant une attente, le survol d'un bouton ne déplace pas le focus (test `TheMouseOverAButtonDuringAWait_DoesNotMoveTheFocus`) ; un clic sur un autre bouton déplace le focus MGUI vers ce bouton, sa commande étant ignorée (`DataDrivenScreen.Remember`). Rien n'est coupé : **à décider par l'auteur** si un clic pendant l'attente doit laisser le focus en place (le marqueur suit alors le bouton cliqué dès la fin de l'attente). | T3.1 |
 | O2 | Hystérésis du seuil d'un demi-axe (relâchement sous un seuil plus bas) : non demandée ; à ne pas ajouter sans besoin. | T1.2 |
 | O3 | Éditeur : aucune interface d'édition des mappings ni des commandes d'enveloppe n'a été trouvée hors sérialiseur ; si elle existe, elle doit montrer les nouvelles clés. | T1.1, T2.1 |
-| O4 | Doc existante du format `.buttonsMapping` à localiser (non trouvée pendant l'écriture du plan). | T4.2 |
+| O4 | Résolu le 2026-12-22 : le format `.buttonsMapping` est décrit dans `docs/engine/data-driven-screens.md` (« The input mapping »), complété par « Several inputs for one action ». | T4.2 |
 
 ## Hors périmètre
 
