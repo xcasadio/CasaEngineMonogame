@@ -12,11 +12,12 @@ using CasaEngine.Framework.Scene.Interpolation;
 namespace CasaEngine.Framework.Effects;
 
 /// <summary>
-/// The drawn state of a mesh or particles element of a visual effect that is drawn at the render time of a clock (ADR-0351):
+/// The drawn state of a mesh, particles or trail element of a visual effect that is drawn at the render time of a clock (ADR-0351):
 /// its visibility and the values of its effect draw, kept at the two last committed steps of the clock. The transform of the
 /// root of the element is interpolated by the clock itself (ADR-0323); these values are drawn by step, without interpolation.
 /// A particles element also keeps its living particles at the two steps, so that the particles drawn are those of the drawn
-/// step, placed by the drawn root.
+/// step, placed by the drawn root. A trail element keeps, at the two steps, the view of its ring of samples, the time of its
+/// effect and the values of its tracks; its ring is not copied (ADR-0353).
 /// </summary>
 /// <remarks>
 /// At every commit that is not at the same instant as the previous one, the state before takes the state after, whatever the
@@ -33,11 +34,15 @@ internal sealed class EffectElementRenderState : IRenderInterpolated
     private readonly ParticleRuntimeInstance _particleInstance;
     private ParticleRenderSnapshot _previousParticles;
     private ParticleRenderSnapshot _currentParticles;
+    private readonly EffectTrailComponent _trail;
+    private EffectTrailDrawnState _previousTrail;
+    private EffectTrailDrawnState _currentTrail;
     private StepState _previous;
     private StepState _current;
     private bool _released;
 
-    public EffectElementRenderState(Scene.World.World world, RenderInterpolationClock clock, VisualEffectRuntime effect, Entity entity, StaticModelEffectDraw draw, ParticleSystemComponent particles)
+    public EffectElementRenderState(Scene.World.World world, RenderInterpolationClock clock, VisualEffectRuntime effect, Entity entity, StaticModelEffectDraw draw, ParticleSystemComponent particles,
+        EffectTrailComponent trail = null)
     {
         _world = world;
         Clock = clock;
@@ -45,8 +50,14 @@ internal sealed class EffectElementRenderState : IRenderInterpolated
         Entity = entity;
         _draw = draw;
         _particles = particles;
+        _trail = trail;
         _current = ReadLogic();
         _previous = _current;
+        if (trail != null)
+        {
+            _currentTrail = trail.ReadLogic();
+            _previousTrail = _currentTrail;
+        }
         if (particles?.RuntimeInstance is { } instance)
         {
             // The buffers of both steps are allocated here, at the capacity of every emitter: capturing allocates nothing.
@@ -111,6 +122,19 @@ internal sealed class EffectElementRenderState : IRenderInterpolated
         return true;
     }
 
+    /// <summary>The samples and values of the trail to draw inside the render scope of the clock; false outside, where the logic is drawn.</summary>
+    public bool TryGetDrawnTrail(out EffectTrailDrawnState drawn)
+    {
+        if (!Clock.IsRenderScopeOpen || _trail == null)
+        {
+            drawn = default;
+            return false;
+        }
+
+        drawn = Clock.Alpha >= 1f ? _currentTrail : _previousTrail;
+        return true;
+    }
+
     void IRenderInterpolated.CaptureStep(bool keepPrevious, float fromAlpha)
     {
         // fromAlpha only shortens the interpolation of the transform: a state by step never goes back (ADR-0351).
@@ -121,9 +145,16 @@ internal sealed class EffectElementRenderState : IRenderInterpolated
             {
                 (_previousParticles, _currentParticles) = (_currentParticles, _previousParticles);
             }
+
+            _previousTrail = _currentTrail;
         }
 
         _current = ReadLogic();
+        if (_trail != null)
+        {
+            _currentTrail = _trail.ReadLogic();
+        }
+
         if (_particleInstance != null && ReferenceEquals(_particles.RuntimeInstance, _particleInstance))
         {
             _currentParticles.Capture(_particleInstance);
@@ -162,6 +193,9 @@ internal sealed class EffectElementRenderState : IRenderInterpolated
 
         ParticleHandle?.Dispose();
         ParticleHandle = null;
+
+        // The samples of a trail were kept for its last drawn step (ADR-0353).
+        _trail?.Samples.Clear();
     }
 
     private StepState Selected() => Clock.Alpha >= 1f ? _current : _previous;

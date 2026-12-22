@@ -127,6 +127,42 @@ internal sealed class VisualEffectPreviewViewport : IDisposable
     /// <summary>Adds the clips of the current stand-in to <paramref name="names"/>, found the way PlayClip finds them.</summary>
     public void CollectStandInClipNames(List<string> names) => PreviewClipLookup.CollectClipNames(_standIn, names);
 
+    /// <summary>
+    /// Adds the joints a <c>bone</c> of <paramref name="target"/> can name on the stand-in (ADR-0354): see <see cref="CollectJoints"/>.
+    /// </summary>
+    public void CollectStandInJoints(string? target, string? childPath, List<PreviewJoint> joints)
+        => CollectJoints(_standIn, target, childPath, joints);
+
+    /// <summary>
+    /// Adds the joints a <c>bone</c> of <paramref name="target"/> can name in the preview (ADR-0354): a <c>$role</c> is the
+    /// stand-in, as the preview binds every role to it (<see cref="VisualEffectPreviewPlayback"/>), then its descendant at
+    /// <paramref name="childPath"/>; a named entity or no stand-in gives nothing.
+    /// </summary>
+    internal static void CollectJoints(Entity? standIn, string? target, string? childPath, List<PreviewJoint> joints)
+    {
+        if (standIn != null && !string.IsNullOrEmpty(target) && Framework.Cutscenes.CutsceneRoles.IsRoleReference(target))
+        {
+            PreviewJointLookup.Collect(standIn, childPath, joints);
+        }
+    }
+
+    /// <summary>
+    /// Finds the joint <paramref name="bone"/> of <paramref name="target"/> among those <see cref="CollectJoints"/> offers: the mesh
+    /// of the stand-in, or of its descendant at <paramref name="childPath"/>, that holds it, and its index. False for a named
+    /// entity, no stand-in, an empty bone or a name the skeleton lacks.
+    /// </summary>
+    internal static bool TryFindJoint(Entity? standIn, string? target, string? childPath, string? bone, out SkinnedMeshComponent? mesh, out int index)
+    {
+        if (standIn != null && !string.IsNullOrEmpty(target) && Framework.Cutscenes.CutsceneRoles.IsRoleReference(target))
+        {
+            return PreviewJointLookup.TryFind(standIn, childPath, bone, out mesh, out index);
+        }
+
+        mesh = null;
+        index = -1;
+        return false;
+    }
+
     public BoundingBox GetFocusBounds() => TryGetEffectBounds(out var bounds) ? bounds : OriginBounds;
 
     public void Open(VisualEffectAsset asset)
@@ -278,6 +314,10 @@ internal sealed class VisualEffectPreviewViewport : IDisposable
                     && ParticlePreviewOpening.TryGetVisibleBounds(particles.RuntimeInstance, out var particleBounds))
                 {
                     Include(particleBounds);
+                }
+                else if (VisualEffectPreviewPlayback.TryGetTrailBounds(entity, out var trailBounds))
+                {
+                    Include(trailBounds);
                 }
             }
         }

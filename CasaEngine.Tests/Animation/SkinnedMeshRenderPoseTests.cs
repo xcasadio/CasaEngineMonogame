@@ -360,7 +360,7 @@ public sealed class SkinnedMeshRenderPoseTests
         clock.Commit();
         DrawnX(clock, pose);
 
-        long before = GC.GetAllocatedBytesForCurrentThread();
+        long before = AllocationWindow.Start();
         for (int index = 0; index < 1000; index++)
         {
             clock.Advance(0.0001d);
@@ -753,6 +753,349 @@ public sealed class SkinnedMeshRenderPoseTests
                 clock.Advance(step % 3 == 0 ? 0d : step % 3 == 1 ? Step : Step / 2d);
                 clock.Commit();
             }
+        }
+    }
+
+    // ADR-0352: a placement of the root compensated by the new pose cuts the skeleton with it. The compensated actor's root
+    // is at 0 with its joint at 6 (body at 6) when the placement moves the root to 6.
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ACompensatedPlacement_IsDrawnAtThePoseOfItsStepOverTheWholeInterval(bool synchronous)
+    {
+        (SkinnedMeshComponent mesh, RenderInterpolationClock clock) = CreatePlacedActor(synchronous);
+
+        Place(mesh, clock, rootX: 6f);
+        mesh.PlayAnimation(1, false);
+        clock.Commit();
+
+        AssertDrawnInterval(clock, mesh, 6f, 6f, 0f, 0f);
+
+        // The step after goes from that pose to its own, as any step.
+        mesh.PlayAnimation(0, false);
+        mesh.SeekAnimation(0.25f);
+        clock.Commit();
+        AssertDrawnInterval(clock, mesh, 6f, 6f, 0f, 3f);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ACompensatedPlacement_IsDrawnAtTheKeyOfItsRenderTime(bool synchronous)
+    {
+        (SkinnedMeshComponent mesh, RenderInterpolationClock clock) = CreatePlacedActor(synchronous);
+
+        // The logic is at 9, the key of the step at 1.2: the key is captured, and judged compensated (1.2 against 6).
+        Place(mesh, clock, rootX: 6f);
+        mesh.SeekAnimation(0.75f);
+        mesh.SetRenderAnimationTime(0.1f);
+        clock.Commit();
+
+        AssertDrawnInterval(clock, mesh, 6f, 6f, 1.2f, 1.2f);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ACompensatedPlacement_WhoseStateIsReplacedBeforeTheCapture_FreezesTheLogicPose(bool synchronous)
+    {
+        (SkinnedMeshComponent mesh, RenderInterpolationClock clock) = CreatePlacedActor(synchronous);
+
+        Place(mesh, clock, rootX: 6f);
+        mesh.SetRenderAnimationTime(0.1f);
+        mesh.PlayAnimation(1, false);
+        clock.Commit();
+
+        AssertDrawnInterval(clock, mesh, 6f, 6f, 0f, 0f);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AnUncompensatedPlacement_CutsTheRootAlone(bool synchronous)
+    {
+        (SkinnedMeshComponent mesh, RenderInterpolationClock clock) = CreatePlacedActor(synchronous);
+
+        // The clip goes on (joint 6 to 9): the body would jump by 9 when cut, by 6 when not.
+        Place(mesh, clock, rootX: 6f);
+        mesh.SeekAnimation(0.75f);
+        clock.Commit();
+
+        AssertDrawnInterval(clock, mesh, 6f, 6f, 6f, 9f);
+    }
+
+    [Theory]
+    [InlineData(true, 2.94f, true)]
+    [InlineData(true, 3.06f, false)]
+    [InlineData(false, 2.94f, true)]
+    [InlineData(false, 3.06f, false)]
+    public void ThePlacementIsCompensated_WhenTheCutLeavesAtMostHalfTheJumpOfTheRoot(bool synchronous, float jointX, bool compensated)
+    {
+        (SkinnedMeshComponent mesh, RenderInterpolationClock clock) = CreatePlacedActor(synchronous);
+
+        // The root alone jumps by 6; cut, the body jumps by the new joint.
+        Place(mesh, clock, rootX: 6f);
+        mesh.SeekAnimation(jointX / 12f);
+        clock.Commit();
+
+        AssertDrawnInterval(clock, mesh, 6f, 6f, compensated ? jointX : 6f, jointX);
+    }
+
+    [Theory]
+    [InlineData(true, 1.2e-4f, true)]
+    [InlineData(true, 0.8e-4f, false)]
+    [InlineData(false, 1.2e-4f, true)]
+    [InlineData(false, 0.8e-4f, false)]
+    public void APlacementUnderTheMinimumJump_IsNotJudged(bool synchronous, float jump, bool compensated)
+    {
+        (SkinnedMeshComponent mesh, RenderInterpolationClock clock) = CreatePlacedActor(synchronous);
+
+        // A pose that compensates the jump exactly: cut only when the root jumps by more than the minimum.
+        Place(mesh, clock, rootX: jump);
+        mesh.SeekAnimation((6f - jump) / 12f);
+        clock.Commit();
+
+        float jointX = mesh.CurrentModelPose.GetTransform(0).Translation.X;
+        AssertDrawnInterval(clock, mesh, jump, jump, compensated ? jointX : 6f, jointX);
+    }
+
+    [Fact]
+    public void TheRule_ComparesTheMeanJumpsAtTheirBounds()
+    {
+        float minimum = SkinnedMeshRenderPose.PlacementMinimumJump;
+        Assert.False(SkinnedMeshRenderPose.IsCompensated(minimum, 0f));
+        Assert.False(SkinnedMeshRenderPose.IsCompensated(MathF.BitDecrement(minimum), 0f));
+        Assert.True(SkinnedMeshRenderPose.IsCompensated(MathF.BitIncrement(minimum), 0f));
+        Assert.True(SkinnedMeshRenderPose.IsCompensated(1f, 0.5f));
+        Assert.True(SkinnedMeshRenderPose.IsCompensated(1f, 0.49f));
+        Assert.False(SkinnedMeshRenderPose.IsCompensated(1f, MathF.BitIncrement(0.5f)));
+        Assert.False(SkinnedMeshRenderPose.IsCompensated(0f, 0f));
+    }
+
+    [Fact]
+    public void TheRuleWithAChangeOfAnimation_CutsAsSoonAsTheRootAloneMovesTheBody()
+    {
+        // ADR-0355: the jump with the cut is not read when the animation changed; the minimum jump still holds.
+        float minimum = SkinnedMeshRenderPose.PlacementMinimumJump;
+        Assert.True(SkinnedMeshRenderPose.ShouldCut(1f, 0.55f, animationChanged: true));
+        Assert.True(SkinnedMeshRenderPose.ShouldCut(1f, float.MaxValue, animationChanged: true));
+        Assert.True(SkinnedMeshRenderPose.ShouldCut(MathF.BitIncrement(minimum), 0f, animationChanged: true));
+        Assert.False(SkinnedMeshRenderPose.ShouldCut(minimum, 0f, animationChanged: true));
+        Assert.False(SkinnedMeshRenderPose.ShouldCut(0f, 0f, animationChanged: true));
+
+        // Without a change, the rule of ADR-0352.
+        Assert.False(SkinnedMeshRenderPose.ShouldCut(1f, 0.55f, animationChanged: false));
+        Assert.True(SkinnedMeshRenderPose.ShouldCut(1f, 0.5f, animationChanged: false));
+        Assert.False(SkinnedMeshRenderPose.ShouldCut(minimum, 0f, animationChanged: false));
+    }
+
+    [Theory]
+    [InlineData(4f, true)]
+    [InlineData(5.4f, false)]
+    public void APlacementAfterAShortInterval_JudgesFromTheRootDrawnAtTheInstantOfTheCommit(float jointX, bool compensated)
+    {
+        // Committed half a step after the last one: the root is drawn from -3 and the joint from 9 (body at 6). Judged from
+        // the root at 0 instead, the joint at 5.4 would pass as compensated.
+        var mesh = CreateCompensatedActor();
+        var clock = new RenderInterpolationClock(Step, captureSkinnedPosesSynchronously: true);
+        mesh.AttachRenderInterpolation(clock);
+        CommitCompensatedMove(clock, mesh);
+        clock.Advance(Step / 2d);
+
+        Place(mesh, clock, rootX: 6f);
+        mesh.SeekAnimation(jointX / 12f);
+        clock.Commit();
+
+        AssertDrawnInterval(clock, mesh, 6f, 6f, compensated ? jointX : 9f, jointX);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void TwoPlacementsInAStep_AreJudgedFromTheRootBeforeTheFirstToTheLast(bool synchronous)
+    {
+        (SkinnedMeshComponent mesh, RenderInterpolationClock clock) = CreatePlacedActor(synchronous);
+
+        Place(mesh, clock, rootX: 3f);
+        Place(mesh, clock, rootX: 6f);
+        mesh.PlayAnimation(1, false);
+        clock.Commit();
+
+        AssertDrawnInterval(clock, mesh, 6f, 6f, 0f, 0f);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void APlacementThatDoesNotMoveTheRoot_IsNotCompensated(bool synchronous)
+    {
+        (SkinnedMeshComponent mesh, RenderInterpolationClock clock) = CreatePlacedActor(synchronous);
+
+        Place(mesh, clock, rootX: 0f);
+        mesh.PlayAnimation(1, false);
+        clock.Commit();
+
+        AssertDrawnInterval(clock, mesh, 0f, 0f, 6f, 0f);
+    }
+
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(false, false)]
+    public void ATurn_IsCutWithTheSkeletonOnlyWhenAJointTurnsBack(bool synchronous, bool turnsBack)
+    {
+        var mesh = CreateRotatingJointActor(new Vector3(2f, 0f, 0f), Vector3.UnitY, -MathHelper.PiOver2);
+        var clock = synchronous ? new RenderInterpolationClock(Step, captureSkinnedPosesSynchronously: true) : new RenderInterpolationClock(Step);
+        mesh.AttachRenderInterpolation(clock);
+        mesh.PlayAnimation(0, false);
+        mesh.SeekAnimation(0f);
+        if (!synchronous)
+        {
+            mesh.Update(0f);
+        }
+
+        clock.Commit();
+        DrawJoint(clock, mesh, 1);
+        clock.Advance(Step);
+
+        // The root turns by a quarter; the joint turns back by a quarter, or stays.
+        mesh.Orientation = Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathHelper.PiOver2);
+        NotePlacement(mesh, clock);
+        mesh.ResetTransformInterpolation();
+        mesh.SeekAnimation(turnsBack ? 1f : 0f);
+        clock.Commit();
+
+        Vector3 expectedTip = turnsBack ? new Vector3(2f, 0f, 0f) : Vector3.Transform(new Vector3(2f, 0f, 0f), mesh.Orientation);
+        for (int quarter = 0; quarter <= 4; quarter++)
+        {
+            Vector3 tip = DrawJoint(clock, mesh, 1);
+            Assert.True(Vector3.Distance(expectedTip, tip) < 1e-4f, $"{tip} drawn at alpha {clock.Alpha}, {expectedTip} expected.");
+            clock.Advance(Step / 4d);
+        }
+    }
+
+    [Fact]
+    public void DeferredCatchUp_JudgesThePlacementWithTheStepItWasNotedIn()
+    {
+        // Two commits without a drawing between them, the placement in the second: the first is flushed by the second commit
+        // at its key (4.8) without the note, and the second is judged from there: the key 0 under the root at 6 leaves the
+        // body where it was drawn (4.8 + 0 against 0 + 6, within half the jump of 6), so it is cut.
+        (SkinnedMeshComponent mesh, RenderInterpolationClock clock) = CreatePlacedActor(synchronous: false);
+        mesh.SetRenderAnimationTime(0.4f);
+        clock.Commit();
+        clock.Advance(Step);
+
+        Place(mesh, clock, rootX: 6f);
+        mesh.SetRenderAnimationTime(0f);
+        clock.Commit();
+
+        AssertDrawnInterval(clock, mesh, 6f, 6f, 0f, 0f);
+    }
+
+    [Fact]
+    public void APlacementOnAMeshWithoutARenderPose_IsNotNoted()
+    {
+        // Deferred: the pose is built at the first update, from a reset.
+        var mesh = CreateCompensatedActor();
+        var clock = new RenderInterpolationClock(Step);
+        mesh.AttachRenderInterpolation(clock);
+        Assert.Null(GetRenderPose(mesh));
+        mesh.Position = new Vector3(6f, 0f, 0f);
+        NotePlacement(mesh, clock);
+        mesh.ResetTransformInterpolation();
+        mesh.PlayAnimation(1, false);
+        mesh.Update(0f);
+        clock.Commit();
+        AssertDrawnInterval(clock, mesh, 6f, 6f, 0f, 0f);
+
+        // A pose on another clock is not noted either.
+        (SkinnedMeshComponent other, RenderInterpolationClock otherClock) = CreatePlacedActor(synchronous: true);
+        other.Position = new Vector3(6f, 0f, 0f);
+        NotePlacement(other, new RenderInterpolationClock(Step, captureSkinnedPosesSynchronously: true));
+        other.ResetTransformInterpolation();
+        other.PlayAnimation(1, false);
+        otherClock.Commit();
+        AssertDrawnInterval(otherClock, other, 6f, 6f, 6f, 0f);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void NotedPlacements_AllocateNothing(bool synchronous)
+    {
+        (SkinnedMeshComponent mesh, RenderInterpolationClock clock) = CreatePlacedActor(synchronous);
+
+        PlaceManySteps();
+        long before = AllocationWindow.Start();
+        PlaceManySteps();
+        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
+
+        void PlaceManySteps()
+        {
+            for (int step = 0; step < 100; step++)
+            {
+                mesh.Position = new Vector3((step % 2) * 6f, 0f, 0f);
+                NotePlacement(mesh, clock);
+                mesh.ResetTransformInterpolation();
+                mesh.SeekAnimation(step % 2 == 0 ? 0.5f : 0f);
+                clock.Advance(Step);
+                clock.Commit();
+                clock.OpenRenderScope();
+                mesh.TryGetDrawnJoint(0, out _);
+                clock.CloseRenderScope();
+            }
+        }
+    }
+
+    // The compensated actor with its root at 0 and its joint at 6, committed and drawn at the end of its interval.
+    private static (SkinnedMeshComponent Mesh, RenderInterpolationClock Clock) CreatePlacedActor(bool synchronous)
+    {
+        var mesh = CreateCompensatedActor();
+        var clock = synchronous ? new RenderInterpolationClock(Step, captureSkinnedPosesSynchronously: true) : new RenderInterpolationClock(Step);
+        mesh.AttachRenderInterpolation(clock);
+        if (!synchronous)
+        {
+            mesh.Update(0f);
+        }
+
+        CommitCompensatedMove(clock, mesh);
+        if (!synchronous)
+        {
+            DrawJoint(clock, mesh, 0);
+        }
+
+        clock.Advance(Step);
+        DrawJoint(clock, mesh, 0);
+        return (mesh, clock);
+    }
+
+    // A gesture of no duration: the exact value is written, the placement noted, then the root reset (ADR-0352).
+    private static void Place(SkinnedMeshComponent mesh, RenderInterpolationClock clock, float rootX)
+    {
+        mesh.Position = new Vector3(rootX, 0f, 0f);
+        NotePlacement(mesh, clock);
+        mesh.ResetTransformInterpolation();
+    }
+
+    private static void NotePlacement(SkinnedMeshComponent mesh, RenderInterpolationClock clock)
+    {
+        Assert.True(mesh.LocalTransform.TryGetRenderStates(out var previous, out var current));
+        mesh.NotePlacement(clock, previous, current, mesh.LocalTransform.LogicSample, Matrix.Identity);
+    }
+
+    private static Vector3 DrawJoint(RenderInterpolationClock clock, SkinnedMeshComponent mesh, int joint)
+    {
+        clock.OpenRenderScope();
+        try
+        {
+            Assert.True(mesh.TryGetDrawnJoint(joint, out var model));
+            return Vector3.Transform(model.Translation, mesh.WorldMatrixWithScale);
+        }
+        finally
+        {
+            clock.CloseRenderScope();
         }
     }
 

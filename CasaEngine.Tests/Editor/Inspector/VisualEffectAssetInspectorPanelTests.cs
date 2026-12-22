@@ -2,12 +2,14 @@ using CasaEngine.Editor.Controls;
 using CasaEngine.Editor.Controls.Timeline;
 using CasaEngine.Editor.History;
 using CasaEngine.Editor.Inspector;
+using CasaEngine.Editor.Runtime.Overlays;
 using CasaEngine.EditorServices;
 using CasaEngine.EditorServices.Effects;
 using CasaEngine.EditorServices.History;
 using CasaEngine.Engine.Environment;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Effects;
+using CasaEngine.Framework.Rendering.Models;
 using CasaEngine.Tests.ContentBrowser;
 using CasaEngine.Tests.UI;
 using MGUI.Core.UI;
@@ -933,8 +935,462 @@ public sealed class VisualEffectAssetInspectorPanelTests : IDisposable
         Assert.False(VisualEffectAssetInspectorPanel.TryLoadAsset(Path.Combine(_projectDirectory, "missing.vfx"), out _, out _));
     }
 
+    // ---- Bone lists of the anchors and velocity frames (ADR-0354) ----------------------------------------------------------------
+
+    private const string JointAnchor = "elements/element0/anchor";
+    private const string JointFrame = "elements/element0/velocity_frame";
+
+    /// <summary>
+    /// A particles element anchored on <c>$target</c>, bone "tip_socket", with a velocity frame on <c>$target</c>, bone "arm",
+    /// opened as the document "joints.vfx".
+    /// </summary>
+    private VisualEffectAssetInspectorPanel OpenJoints(Action<EffectAnchorData>? anchor = null)
+    {
+        var (desktop, _) = HeadlessUiTestHarness.NewDesktop();
+        var window = new MGWindow(desktop, 0, 0, 640, 900);
+        desktop.Windows.Add(window);
+        var effect = new VisualEffectAsset { Name = "joints", DurationSeconds = 1.0 };
+        var particles = new VisualEffectParticlesElement
+        {
+            Name = "sparks",
+            ParticleAssetId = Guid.NewGuid(),
+            Anchor = new EffectAnchorData { Target = "$target", Bone = "tip_socket" },
+            VelocityFrame = new EffectVelocityFrameData { Target = "$target", Bone = "arm" },
+        };
+        anchor?.Invoke(particles.Anchor);
+        effect.Elements.Add(particles);
+        var panel = new VisualEffectAssetInspectorPanel(window, null, null);
+        panel.SetHistoryContextId(HistoryId);
+        panel.CreateInspectorContent();
+        panel.LoadAsset(effect, Path.Combine(_projectDirectory, "joints.vfx"));
+        return panel;
+    }
+
+    private static CasaEngine.Framework.Scene.Entities.Entity RigStandIn(List<string> probes)
+    {
+        string probe = CasaEngine.Tests.Cutscenes.AttachPointJointTests.CreateAttachPointGltfProbe();
+        probes.Add(probe);
+        return new CasaEngine.Framework.Scene.Entities.Entity { Name = "Rig", RootComponent = CasaEngine.Tests.Cutscenes.AttachPointJointTests.CreateRig(probe) };
+    }
+
+    private static CasaEngine.Framework.Scene.Entities.Components.SkinnedMeshComponent ActorMesh(string secondJoint = "Hand")
+        => new() { SkinnedMesh = CasaEngine.Tests.Cutscenes.PlaySoundAtEntityCutsceneActionTests.CreateSkinnedMesh(secondJoint) };
+
+    private static List<string> JointLabels(IInspectorProperty<CutsceneChoice> property)
+        => ((ICutsceneChoiceSource)property).Choices.Select(choice => choice.Label).ToList();
+
+    private static void DeleteProbes(List<string> probes)
+    {
+        foreach (string probe in probes)
+        {
+            CasaEngine.Tests.Cutscenes.AttachPointJointTests.DeleteProbeDirectory(probe);
+        }
+    }
+
+    [Fact]
+    public void The_Anchor_Bone_Lists_The_Joints_Of_The_Stand_In_A_Point_Under_Its_Label()
+    {
+        var probes = new List<string>();
+        try
+        {
+            using var panel = OpenJoints();
+            Assert.Equal(string.Empty.GetType(), InspectorAdoptionAssert.Property<string>(panel.Inspector!, $"{JointAnchor}/bone").ValueType);
+
+            panel.SetStandInForTests(RigStandIn(probes));
+            panel.FlushPendingRefresh();
+            var bone = InspectorAdoptionAssert.Property<CutsceneChoice>(panel.Inspector!, $"{JointAnchor}/bone");
+
+            Assert.Equal("(none)", JointLabels(bone)[0]);
+            Assert.Contains("arm", JointLabels(bone));
+            Assert.Equal(new CutsceneChoice("tip_socket (point)", "tip_socket"), bone.GetValue());
+            Assert.Equal("arm", InspectorAdoptionAssert.Property<CutsceneChoice>(panel.Inspector!, $"{JointFrame}/bone").GetValue().Label);
+
+            Assert.True(bone.TrySetValue(((ICutsceneChoiceSource)bone).Choices.Single(choice => choice.Label == "arm")));
+            Assert.Equal("arm", ((VisualEffectParticlesElement)panel.Asset!.Elements[0]).Anchor!.Bone);
+            Assert.True(panel.IsModified);
+            EditorHistoryService.Current.SetActiveContext(Context);
+            Assert.True(EditorHistoryService.Current.Undo());
+            Assert.Equal("tip_socket", ((VisualEffectParticlesElement)panel.Asset!.Elements[0]).Anchor!.Bone);
+
+            panel.FlushPendingRefresh();
+            bone = InspectorAdoptionAssert.Property<CutsceneChoice>(panel.Inspector!, $"{JointAnchor}/bone");
+            Assert.True(bone.TrySetValue(((ICutsceneChoiceSource)bone).Choices[0]));
+            Assert.Null(((VisualEffectParticlesElement)panel.Asset!.Elements[0]).Anchor!.Bone);
+        }
+        finally
+        {
+            DeleteProbes(probes);
+        }
+    }
+
+    [Fact]
+    public void A_Bone_The_Stand_In_Lacks_Is_Kept_And_Marked_Missing()
+    {
+        using var panel = OpenJoints();
+        panel.SetStandInForTests(new CasaEngine.Framework.Scene.Entities.Entity { Name = "Actor", RootComponent = ActorMesh() });
+        panel.FlushPendingRefresh();
+
+        var bone = InspectorAdoptionAssert.Property<CutsceneChoice>(panel.Inspector!, $"{JointAnchor}/bone");
+
+        Assert.Equal(new CutsceneChoice("tip_socket (missing)", "tip_socket"), bone.GetValue());
+        Assert.True(bone.TrySetValue(bone.GetValue()));
+        Assert.Equal("tip_socket", ((VisualEffectParticlesElement)panel.Asset!.Elements[0]).Anchor!.Bone);
+        Assert.False(panel.IsModified);
+    }
+
+    [Fact]
+    public void A_Named_Target_Targets_Or_No_Stand_In_Keep_The_Bone_A_Text()
+    {
+        using (var named = OpenJoints(anchor => anchor.Target = "Hero"))
+        {
+            named.SetStandInForTests(new CasaEngine.Framework.Scene.Entities.Entity { Name = "Hero", RootComponent = ActorMesh() });
+            named.FlushPendingRefresh();
+            Assert.Equal(typeof(string), InspectorAdoptionAssert.Property<string>(named.Inspector!, $"{JointAnchor}/bone").ValueType);
+        }
+
+        // Targets next to target is invalid, and a bone is never valid under targets (D9): the stored text stays shown.
+        using (var targets = OpenJoints(anchor => anchor.Targets.Add("$target")))
+        {
+            targets.SetStandInForTests(new CasaEngine.Framework.Scene.Entities.Entity { Name = "Actor", RootComponent = ActorMesh() });
+            targets.FlushPendingRefresh();
+            Assert.Equal("tip_socket", InspectorAdoptionAssert.Property<string>(targets.Inspector!, $"{JointAnchor}/bone").GetValue());
+        }
+
+        using var none = OpenJoints();
+        none.SetStandInForTests(null);
+        none.FlushPendingRefresh();
+        Assert.Equal("tip_socket", InspectorAdoptionAssert.Property<string>(none.Inspector!, $"{JointAnchor}/bone").GetValue());
+    }
+
+    [Fact]
+    public void The_Child_Path_Of_The_Anchor_Rebuilds_The_List_On_The_Child()
+    {
+        using var panel = OpenJoints();
+        var standIn = new CasaEngine.Framework.Scene.Entities.Entity { Name = "Body", RootComponent = ActorMesh() };
+        standIn.AddChild(new CasaEngine.Framework.Scene.Entities.Entity { Name = "Weapon", RootComponent = ActorMesh("Blade") });
+        panel.SetStandInForTests(standIn);
+        panel.FlushPendingRefresh();
+        Assert.Contains("Hand", JointLabels(InspectorAdoptionAssert.Property<CutsceneChoice>(panel.Inspector!, $"{JointAnchor}/bone")));
+
+        Assert.True(InspectorAdoptionAssert.Property<string>(panel.Inspector!, $"{JointAnchor}/child_path").TrySetValue("Weapon"));
+        panel.FlushPendingRefresh();
+
+        List<string> labels = JointLabels(InspectorAdoptionAssert.Property<CutsceneChoice>(panel.Inspector!, $"{JointAnchor}/bone"));
+        Assert.Contains("Blade", labels);
+        Assert.DoesNotContain("Hand", labels);
+    }
+
+    [Fact]
+    public void The_Target_And_The_Child_Path_Of_The_Velocity_Frame_Rebuild_Its_List()
+    {
+        using var panel = OpenJoints();
+        var standIn = new CasaEngine.Framework.Scene.Entities.Entity { Name = "Body", RootComponent = ActorMesh() };
+        standIn.AddChild(new CasaEngine.Framework.Scene.Entities.Entity { Name = "Weapon", RootComponent = ActorMesh("Blade") });
+        panel.SetStandInForTests(standIn);
+        panel.FlushPendingRefresh();
+        Assert.Equal("arm (missing)", InspectorAdoptionAssert.Property<CutsceneChoice>(panel.Inspector!, $"{JointFrame}/bone").GetValue().Label);
+
+        Assert.True(InspectorAdoptionAssert.Property<string>(panel.Inspector!, $"{JointFrame}/child_path").TrySetValue("Weapon"));
+        panel.FlushPendingRefresh();
+        Assert.Contains("Blade", JointLabels(InspectorAdoptionAssert.Property<CutsceneChoice>(panel.Inspector!, $"{JointFrame}/bone")));
+
+        Assert.True(InspectorAdoptionAssert.Property<string>(panel.Inspector!, $"{JointFrame}/target").TrySetValue("Hero"));
+        panel.FlushPendingRefresh();
+        Assert.Equal("arm", InspectorAdoptionAssert.Property<string>(panel.Inspector!, $"{JointFrame}/bone").GetValue());
+    }
+
+    [Fact]
+    public void Another_Stand_In_Gives_Its_Own_Joints()
+    {
+        var probes = new List<string>();
+        try
+        {
+            using var panel = OpenJoints();
+            panel.SetStandInForTests(new CasaEngine.Framework.Scene.Entities.Entity { Name = "Actor", RootComponent = ActorMesh() });
+            panel.FlushPendingRefresh();
+            Assert.Equal("tip_socket (missing)", InspectorAdoptionAssert.Property<CutsceneChoice>(panel.Inspector!, $"{JointAnchor}/bone").GetValue().Label);
+
+            panel.SetStandInForTests(RigStandIn(probes));
+            panel.FlushPendingRefresh();
+            Assert.Equal("tip_socket (point)", InspectorAdoptionAssert.Property<CutsceneChoice>(panel.Inspector!, $"{JointAnchor}/bone").GetValue().Label);
+        }
+        finally
+        {
+            DeleteProbes(probes);
+        }
+    }
+
+    // ---- The joints the selection cites (T3.2) ----
+
+    private static EditorJointHighlight Highlight(CasaEngine.Framework.Scene.Entities.Entity standIn, string joint)
+    {
+        var mesh = Assert.IsType<CasaEngine.Framework.Scene.Entities.Components.SkinnedMeshComponent>(standIn.RootComponent);
+        Assert.True(mesh.CurrentModelPose.Skeleton.TryGetJointIndex(joint, out int index));
+        return new EditorJointHighlight(mesh, index);
+    }
+
+    [Fact]
+    public void Selecting_An_Element_Highlights_The_Joints_Of_Its_Anchor_And_Velocity_Frame_On_The_Stand_In()
+    {
+        var probes = new List<string>();
+        try
+        {
+            using var panel = OpenJoints();
+            var standIn = RigStandIn(probes);
+            panel.SetStandInForTests(standIn);
+            panel.FlushPendingRefresh();
+            Assert.Empty(panel.HighlightedJoints);
+
+            Assert.True(panel.Selection.Select(panel.Selection.GetId("elements/element0")));
+            panel.FlushPendingRefresh();
+            Assert.Equal([Highlight(standIn, "tip_socket"), Highlight(standIn, "arm")], panel.HighlightedJoints);
+
+            // A row of the element keeps it selected.
+            Assert.True(panel.Selection.Select(panel.Selection.GetId("elements/element0/anchor")));
+            panel.FlushPendingRefresh();
+            Assert.Equal(2, panel.HighlightedJoints.Count);
+
+            Assert.True(panel.Selection.Select(panel.Selection.GetId("effect")));
+            panel.FlushPendingRefresh();
+            Assert.Empty(panel.HighlightedJoints);
+        }
+        finally
+        {
+            DeleteProbes(probes);
+        }
+    }
+
+    [Fact]
+    public void The_Highlight_Follows_The_Bone_And_The_Stand_In_And_Never_Keeps_The_Old_One()
+    {
+        var probes = new List<string>();
+        try
+        {
+            using var panel = OpenJoints();
+            var first = RigStandIn(probes);
+            panel.SetStandInForTests(first);
+            Assert.True(panel.Selection.Select(panel.Selection.GetId("elements/element0")));
+            panel.FlushPendingRefresh();
+
+            var bone = InspectorAdoptionAssert.Property<CutsceneChoice>(panel.Inspector!, $"{JointAnchor}/bone");
+            Assert.True(bone.TrySetValue(((ICutsceneChoiceSource)bone).Choices.Single(choice => choice.Label == "root")));
+            panel.FlushPendingRefresh();
+            Assert.Equal([Highlight(first, "root"), Highlight(first, "arm")], panel.HighlightedJoints);
+
+            var second = RigStandIn(probes);
+            panel.SetStandInForTests(second);
+            panel.FlushPendingRefresh();
+            Assert.Equal([Highlight(second, "root"), Highlight(second, "arm")], panel.HighlightedJoints);
+            Assert.DoesNotContain(panel.HighlightedJoints, joint => ReferenceEquals(joint.Mesh, first.RootComponent));
+
+            // A stand-in that lacks the joints, and no stand-in, highlight nothing.
+            panel.SetStandInForTests(new CasaEngine.Framework.Scene.Entities.Entity { Name = "Actor", RootComponent = ActorMesh() });
+            panel.FlushPendingRefresh();
+            Assert.Empty(panel.HighlightedJoints);
+            panel.SetStandInForTests(null);
+            panel.FlushPendingRefresh();
+            Assert.Empty(panel.HighlightedJoints);
+        }
+        finally
+        {
+            DeleteProbes(probes);
+        }
+    }
+
+    [Fact]
+    public void An_Anchor_Under_Targets_Or_On_A_Named_Entity_Cites_No_Joint()
+    {
+        var probes = new List<string>();
+        try
+        {
+            using var panel = OpenJoints(anchor => anchor.Targets.Add("$other"));
+            var standIn = RigStandIn(probes);
+            panel.SetStandInForTests(standIn);
+            Assert.True(panel.Selection.Select(panel.Selection.GetId("elements/element0")));
+            panel.FlushPendingRefresh();
+            Assert.Equal([Highlight(standIn, "arm")], panel.HighlightedJoints);
+
+            using var named = OpenJoints(anchor => anchor.Target = "Rig");
+            named.SetStandInForTests(standIn);
+            Assert.True(named.Selection.Select(named.Selection.GetId("elements/element0")));
+            named.FlushPendingRefresh();
+            Assert.Equal([Highlight(standIn, "arm")], named.HighlightedJoints);
+        }
+        finally
+        {
+            DeleteProbes(probes);
+        }
+    }
+
+    [Fact]
+    public void Choosing_The_Bone_Already_Written_In_A_Sample_Effect_Saves_The_Same_Bytes()
+    {
+        string sample = Path.Combine(CasaEngine.Tests.Scene.LegacyCameraEntityDataTests.FindRepositoryRoot(), "Projects", "SkinnedAnimationSample", "Effects", "HandSparkPreview.vfx");
+        string path = Path.Combine(_projectDirectory, "joints.vfx");
+        File.Copy(sample, path);
+        Assert.True(VisualEffectAssetInspectorPanel.TryLoadAsset(path, out VisualEffectAsset? effect, out string error), error);
+        var (desktop, _) = HeadlessUiTestHarness.NewDesktop();
+        var window = new MGWindow(desktop, 0, 0, 640, 900);
+        desktop.Windows.Add(window);
+        using var panel = new VisualEffectAssetInspectorPanel(window, null, null);
+        panel.SetHistoryContextId(HistoryId);
+        panel.CreateInspectorContent();
+        panel.LoadAsset(effect!, path);
+        Assert.True(panel.TrySaveLoadedAsset(out string? saveError), saveError);
+        byte[] saved = File.ReadAllBytes(path);
+
+        // The stand-in of the sample: the soldier under Rig/Soldier, with the left hand the anchor cites.
+        var standIn = new CasaEngine.Framework.Scene.Entities.Entity { Name = "Actor" };
+        var rig = new CasaEngine.Framework.Scene.Entities.Entity { Name = "Rig" };
+        rig.AddChild(new CasaEngine.Framework.Scene.Entities.Entity { Name = "Soldier", RootComponent = ActorMesh("mixamorig:LeftHand") });
+        standIn.AddChild(rig);
+        panel.SetStandInForTests(standIn);
+        panel.FlushPendingRefresh();
+        var bone = InspectorAdoptionAssert.Property<CutsceneChoice>(panel.Inspector!, $"{JointAnchor}/bone");
+        Assert.Equal("mixamorig:LeftHand", bone.GetValue().Label);
+
+        Assert.True(bone.TrySetValue(((ICutsceneChoiceSource)bone).Choices.Single(choice => choice.Value == "mixamorig:LeftHand")));
+        Assert.False(panel.IsModified);
+        Assert.True(panel.TrySaveLoadedAsset(out saveError), saveError);
+
+        Assert.Equal(saved, File.ReadAllBytes(path));
+    }
+
     private static class VisualEffectPreviewPlaybackDefaults
     {
         public const int Cadence = CasaEngine.EditorServices.Effects.VisualEffectPreviewPlayback.DefaultStepsPerSecond;
+    }
+
+    // ---- Trail (ADR-0353) ---------------------------------------------------------------------------------------
+
+    private const string TrailNode = "elements/element1";
+
+    private VisualEffectAssetInspectorPanel OpenWithTrail()
+    {
+        var (panel, _) = Open();
+        Assert.True(panel.AddElement(VisualEffectElementType.Trail));
+        panel.FlushPendingRefresh();
+        return panel;
+    }
+
+    private static VisualEffectTrailElement TrailOf(VisualEffectAssetInspectorPanel panel)
+        => Assert.IsType<VisualEffectTrailElement>(panel.Asset!.Elements[1]);
+
+    [Fact]
+    public void A_Trail_Is_Added_With_Its_Binding_Ribbon_Appearance_And_Tracks()
+    {
+        VisualEffectAssetInspectorPanel panel = OpenWithTrail();
+
+        foreach (string row in new[]
+        {
+            "binding/target", "binding/child_path", "binding/bone", "ribbon/base", "ribbon/tip", "ribbon/lifetime", "ribbon/max_samples",
+            "appearance/texture", "appearance/uv_rect", "appearance/texture_mode", "appearance/blend", "appearance/age_gradient",
+            "tracks/addtrack",
+        })
+        {
+            Assert.True(InspectorAdoptionAssert.HasNode(panel.Inspector!, $"{TrailNode}/{row}"), row);
+        }
+
+        Assert.False(InspectorAdoptionAssert.HasNode(panel.Inspector!, $"{TrailNode}/binding/bone_pose_sample"));
+        Assert.False(InspectorAdoptionAssert.HasNode(panel.Inspector!, $"{TrailNode}/appearance/age_start"));
+        Assert.Equal("$actor", InspectorAdoptionAssert.Property<string>(panel.Inspector!, $"{TrailNode}/binding/target").GetValue());
+    }
+
+    [Fact]
+    public void A_Row_Of_Each_Category_Of_A_Trail_Edits_Through_The_History()
+    {
+        VisualEffectAssetInspectorPanel panel = OpenWithTrail();
+
+        Assert.True(InspectorAdoptionAssert.Property<string>(panel.Inspector!, $"{TrailNode}/binding/bone").TrySetValue("Hand"));
+        Assert.True(InspectorAdoptionAssert.Property<double>(panel.Inspector!, $"{TrailNode}/ribbon/lifetime").TrySetValue(0.25));
+        Assert.True(InspectorAdoptionAssert.Property<VisualEffectTrailTextureMode>(panel.Inspector!, $"{TrailNode}/appearance/texture_mode")
+            .TrySetValue(VisualEffectTrailTextureMode.RepeatPerSegment));
+        Assert.True(InspectorAdoptionAssert.Property<bool>(panel.Inspector!, $"{TrailNode}/appearance/age_gradient").TrySetValue(true));
+        panel.FlushPendingRefresh();
+
+        VisualEffectTrailElement trail = TrailOf(panel);
+        Assert.Equal("Hand", trail.Anchor!.Bone);
+        Assert.Equal(0.25, trail.SegmentLifetimeSeconds);
+        Assert.Equal(VisualEffectTrailTextureMode.RepeatPerSegment, trail.TextureMode);
+        Assert.Equal(Vector4.One, trail.AgeColorStart);
+        Assert.Equal(new Vector4(1f, 1f, 1f, 0f), trail.AgeColorEnd);
+        Assert.True(InspectorAdoptionAssert.HasNode(panel.Inspector!, $"{TrailNode}/binding/bone_pose_sample"));
+        Assert.True(InspectorAdoptionAssert.HasNode(panel.Inspector!, $"{TrailNode}/appearance/age_start"));
+
+        EditorHistoryService.Current.SetActiveContext(Context);
+        Assert.True(EditorHistoryService.Current.Undo());
+        Assert.True(EditorHistoryService.Current.Undo());
+        Assert.True(EditorHistoryService.Current.Undo());
+        trail = TrailOf(panel);
+        Assert.Null(trail.AgeColorStart);
+        Assert.Equal(VisualEffectTrailTextureMode.Stretch, trail.TextureMode);
+        Assert.Equal(0.1, trail.SegmentLifetimeSeconds);
+        Assert.Equal("Hand", trail.Anchor!.Bone);
+        Assert.True(EditorHistoryService.Current.Undo());
+        Assert.Null(TrailOf(panel).Anchor!.Bone);
+    }
+
+    [Fact]
+    public void A_Trail_Value_The_Format_Refuses_Leaves_The_Effect_And_Writes_The_Reason()
+    {
+        VisualEffectAssetInspectorPanel panel = OpenWithTrail();
+        string before = VisualEffectAssetEditing.Capture(panel.Asset!);
+
+        Assert.False(InspectorAdoptionAssert.Property<Vector3>(panel.Inspector!, $"{TrailNode}/ribbon/tip").TrySetValue(Vector3.Zero));
+        Assert.Contains("must differ from base", panel.StatusMessage);
+        Assert.False(InspectorAdoptionAssert.Property<RiggedMaterialBlendMode>(panel.Inspector!, $"{TrailNode}/appearance/blend")
+            .TrySetValue(RiggedMaterialBlendMode.Subtractive));
+        Assert.Contains("alpha or additive", panel.StatusMessage);
+        Assert.False(InspectorAdoptionAssert.Property<string>(panel.Inspector!, $"{TrailNode}/binding/target").TrySetValue(string.Empty));
+
+        Assert.Equal(before, VisualEffectAssetEditing.Capture(panel.Asset!));
+
+        // The refused edits left no entry: the next undo removes the trail.
+        EditorHistoryService.Current.SetActiveContext(Context);
+        Assert.True(EditorHistoryService.Current.Undo());
+        Assert.Single(panel.Asset!.Elements);
+    }
+
+    [Fact]
+    public void The_Tracks_Of_A_Trail_Offer_Only_The_Four_Properties_It_Allows()
+    {
+        VisualEffectAssetInspectorPanel panel = OpenWithTrail();
+
+        Assert.Equal(
+            [VisualEffectProperty.Color, VisualEffectProperty.Opacity, VisualEffectProperty.Blend, VisualEffectProperty.Visible],
+            VisualEffectAssetEditing.GetAddableProperties(TrailOf(panel)).OrderBy(property => property));
+        Assert.False(panel.AddTrack(1, VisualEffectProperty.Scale));
+        Assert.False(panel.AddTrack(1, VisualEffectProperty.TintColor));
+        Assert.True(panel.AddTrack(1, VisualEffectProperty.Opacity));
+        panel.FlushPendingRefresh();
+        Assert.True(InspectorAdoptionAssert.HasNode(panel.Inspector!, $"{TrailNode}/tracks/track_opacity"));
+    }
+
+    [Fact]
+    public void The_Trail_Bone_Lists_The_Joints_Of_The_Stand_In_And_Its_Joint_Is_Highlighted()
+    {
+        VisualEffectAssetInspectorPanel panel = OpenWithTrail();
+        Assert.Equal(typeof(string), InspectorAdoptionAssert.Property<string>(panel.Inspector!, $"{TrailNode}/binding/bone").ValueType);
+
+        var standIn = new CasaEngine.Framework.Scene.Entities.Entity { Name = "Actor", RootComponent = ActorMesh() };
+        panel.SetStandInForTests(standIn);
+        panel.FlushPendingRefresh();
+        var bone = InspectorAdoptionAssert.Property<CutsceneChoice>(panel.Inspector!, $"{TrailNode}/binding/bone");
+        Assert.Equal("(none)", JointLabels(bone)[0]);
+        Assert.Contains("Hand", JointLabels(bone));
+
+        Assert.True(bone.TrySetValue(new CutsceneChoice("Hand", "Hand")));
+        panel.FlushPendingRefresh();
+        Assert.Equal("Hand", TrailOf(panel).Anchor!.Bone);
+        Assert.True(InspectorAdoptionAssert.HasNode(panel.Inspector!, $"{TrailNode}/binding/bone_pose_sample"));
+
+        Assert.True(panel.Selection.Select(panel.Selection.GetId(TrailNode)));
+        panel.FlushPendingRefresh();
+        Assert.Equal([Highlight(standIn, "Hand")], panel.HighlightedJoints);
+
+        // The list writes through the row of the trail: one history entry.
+        EditorHistoryService.Current.SetActiveContext(Context);
+        Assert.True(EditorHistoryService.Current.Undo());
+        Assert.Null(TrailOf(panel).Anchor!.Bone);
     }
 }

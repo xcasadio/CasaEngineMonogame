@@ -33,8 +33,12 @@ public sealed class ParticleRendererComponent : DrawableGameComponent, IViewFlus
     private Effect _effect;
     private ShaderWrapper _meshShader;
     private Texture2D _fallbackTexture;
+    private Texture2D _whiteTexture;
+    private VertexPositionColorTexture[] _explicitVertices = Array.Empty<VertexPositionColorTexture>();
+    private int _explicitQuadCount;
     private int _reservedPackets;
     private int _reservedQuads;
+    private int _reservedExplicitQuads;
 
     public int PendingPacketCount => _packets.Count;
 
@@ -70,6 +74,8 @@ public sealed class ParticleRendererComponent : DrawableGameComponent, IViewFlus
             _meshShader.GetParameter(parameter);
         }
         _fallbackTexture = CreateFallbackTexture(GraphicsDevice);
+        _whiteTexture = new Texture2D(GraphicsDevice, 1, 1, false, SurfaceFormat.Color);
+        _whiteTexture.SetData(new[] { Color.White });
     }
 
     public override void Update(GameTime gameTime)
@@ -99,6 +105,52 @@ public sealed class ParticleRendererComponent : DrawableGameComponent, IViewFlus
         _packets.Add(packet);
     }
 
+    /// <summary>
+    /// Submits a quad whose four corners, texture coordinates and colours are given (ADR-0353), sorted and batched with the other
+    /// packets by the values of <paramref name="packet"/>; its size, rotation, pivot, flipbook and colour are not read. Without a
+    /// texture it is drawn white. Allocates nothing within the capacity reserved with <see cref="ReserveExplicitQuads"/>.
+    /// </summary>
+    internal void SubmitExplicitQuad(in ParticleRenderPacket packet, in ParticleExplicitQuad quad)
+    {
+        EnsureExplicitQuadCapacity(checked(_explicitQuadCount + 1));
+        WriteExplicitVertices(in quad, _explicitVertices.AsSpan(_explicitQuadCount * 4, 4));
+        _explicitQuadCount++;
+        ParticleRenderPacket explicitPacket = packet;
+        explicitPacket.ExplicitQuad = _explicitQuadCount;
+        explicitPacket.RenderMode = ParticleRenderMode.Billboard;
+        EnsurePacketCapacity(checked(_packets.Count + 1));
+        _packets.Add(explicitPacket);
+    }
+
+    internal void ReserveExplicitQuads(int quads)
+    {
+        int total = checked(_reservedExplicitQuads + quads);
+        EnsureExplicitQuadCapacity(total);
+        _reservedExplicitQuads = total;
+    }
+
+    internal void ReleaseExplicitQuads(int quads)
+    {
+        _reservedExplicitQuads -= quads;
+    }
+
+    private void EnsureExplicitQuadCapacity(int quadCount)
+    {
+        int vertexCount = checked(quadCount * 4);
+        if (_explicitVertices.Length < vertexCount)
+        {
+            Array.Resize(ref _explicitVertices, vertexCount);
+        }
+    }
+
+    internal static void WriteExplicitVertices(in ParticleExplicitQuad quad, Span<VertexPositionColorTexture> vertices)
+    {
+        vertices[0] = new VertexPositionColorTexture(quad.Position0, quad.Color0, quad.TextureCoordinate0);
+        vertices[1] = new VertexPositionColorTexture(quad.Position1, quad.Color1, quad.TextureCoordinate1);
+        vertices[2] = new VertexPositionColorTexture(quad.Position2, quad.Color2, quad.TextureCoordinate2);
+        vertices[3] = new VertexPositionColorTexture(quad.Position3, quad.Color3, quad.TextureCoordinate3);
+    }
+
     /// <summary>Draws the sorted packets. This pass owns vertex bindings and leaves them empty.</summary>
     public void Flush(in RenderFrame frame, RenderStats stats = null)
     {
@@ -119,6 +171,7 @@ public sealed class ParticleRendererComponent : DrawableGameComponent, IViewFlus
         finally
         {
             _packets.Clear();
+            _explicitQuadCount = 0;
         }
         FrameFlushedParticleCount += particleCount;
         if (stats != null)
@@ -200,7 +253,14 @@ public sealed class ParticleRendererComponent : DrawableGameComponent, IViewFlus
                 continue;
             }
             int vertexOffset = quadIndex * 4;
-            WriteBillboardVertices(in packet, cameraRight, cameraUp, _vertices.AsSpan(vertexOffset, 4));
+            if (packet.ExplicitQuadIndex >= 0)
+            {
+                _explicitVertices.AsSpan(packet.ExplicitQuadIndex * 4, 4).CopyTo(_vertices.AsSpan(vertexOffset, 4));
+            }
+            else
+            {
+                WriteBillboardVertices(in packet, cameraRight, cameraUp, _vertices.AsSpan(vertexOffset, 4));
+            }
 
             int indexOffset = quadIndex * 6;
             _indices[indexOffset + 0] = vertexOffset + 0;
@@ -297,7 +357,9 @@ public sealed class ParticleRendererComponent : DrawableGameComponent, IViewFlus
                 }
                 graphicsDevice.BlendState = GetBlendState(segmentPacket.BlendMode);
                 graphicsDevice.DepthStencilState = GetDepthStencilState(segmentPacket.DepthTest, segmentPacket.DepthWrite);
-                _effect.Parameters[ShaderParameterNames.BasColorTexture].SetValue(ResolveTexture(segmentPacket.TextureAssetId));
+                _effect.Parameters[ShaderParameterNames.BasColorTexture].SetValue(UsesWhiteTexture(segmentPacket)
+                    ? _whiteTexture
+                    : ResolveTexture(segmentPacket.TextureAssetId));
                 AddStateChanges(stats, 2);
                 AddTextureBind(stats);
 
@@ -404,7 +466,12 @@ public sealed class ParticleRendererComponent : DrawableGameComponent, IViewFlus
         => left.BlendMode == right.BlendMode
             && left.DepthTest == right.DepthTest
             && left.DepthWrite == right.DepthWrite
-            && left.TextureAssetId == right.TextureAssetId;
+            && left.TextureAssetId == right.TextureAssetId
+            && UsesWhiteTexture(left) == UsesWhiteTexture(right);
+
+    // An explicit quad without a texture is drawn white (ADR-0353); a billboard without a texture keeps the fallback texture.
+    private static bool UsesWhiteTexture(in ParticleRenderPacket packet)
+        => packet.ExplicitQuadIndex >= 0 && packet.TextureAssetId == Guid.Empty;
 
     internal static void GetFlipbookTextureCoordinates(
         in ParticleRenderPacket packet,
@@ -528,6 +595,7 @@ public sealed class ParticleRendererComponent : DrawableGameComponent, IViewFlus
             _effect?.Dispose();
             _meshShader?.Effect.Dispose();
             _fallbackTexture?.Dispose();
+            _whiteTexture?.Dispose();
             foreach (AssetHandle<TextureAsset> handle in _textureHandles.Values)
             {
                 handle?.Dispose();

@@ -132,7 +132,7 @@ public static class CutsceneActionPropertyEditor
                 Number<PlaySoundCutsceneActionData>("volume", a => a.Volume, (a, v) => a.Volume = v).Within(0, 1),
                 Text<PlaySoundCutsceneActionData>("bus_name", a => a.BusName, (a, v) => a.BusName = v),
                 Text<PlaySoundCutsceneActionData>("entity", a => a.EntityName, (a, v) => a.EntityName = v).Means(CutsceneActionPropertySemantic.Entity),
-                Text<PlaySoundCutsceneActionData>("bone", a => a.Bone, (a, v) => a.Bone = v),
+                Text<PlaySoundCutsceneActionData>("bone", a => a.Bone, (a, v) => a.Bone = v).JointOf("entity"),
                 Flag<PlaySoundCutsceneActionData>("follow", a => a.Follow, (a, v) => a.Follow = v),
                 Choice<PlaySoundCutsceneActionData, CutsceneAudioLifetime>("lifetime", a => a.Lifetime, (a, v) => a.Lifetime = v),
             ],
@@ -213,7 +213,7 @@ public static class CutsceneActionPropertyEditor
                 Text<PlayCameraTrackCutsceneActionData>("entity", a => a.EntityName, (a, v) => a.EntityName = v).Means(CutsceneActionPropertySemantic.Entity),
                 Text<PlayCameraTrackCutsceneActionData>("track", a => a.TrackName, (a, v) => a.TrackName = v).Means(CutsceneActionPropertySemantic.CameraTrack),
                 Text<PlayCameraTrackCutsceneActionData>("follow", a => a.FollowName, (a, v) => a.FollowName = v).Means(CutsceneActionPropertySemantic.Entity),
-                Text<PlayCameraTrackCutsceneActionData>("bone", a => a.Bone, (a, v) => a.Bone = v),
+                Text<PlayCameraTrackCutsceneActionData>("bone", a => a.Bone, (a, v) => a.Bone = v).JointOf("follow"),
             ],
             [CutsceneActionTypes.StartCameraTrack] =
             [
@@ -290,7 +290,7 @@ public static class CutsceneActionPropertyEditor
             [
                 Identifier<PlayEffectCutsceneActionData>("effect", a => a.EffectAssetId, (a, v) => a.EffectAssetId = v).Means(CutsceneActionPropertySemantic.VisualEffect),
                 Text<PlayEffectCutsceneActionData>("entity", a => a.EntityName, (a, v) => a.EntityName = v).Means(CutsceneActionPropertySemantic.Entity),
-                Text<PlayEffectCutsceneActionData>("bone", a => a.Bone, (a, v) => a.Bone = v),
+                Text<PlayEffectCutsceneActionData>("bone", a => a.Bone, (a, v) => a.Bone = v).JointOf("entity"),
                 Vector<PlayEffectCutsceneActionData>("offset", a => a.Offset, (a, v) => a.Offset = v).OmittedAtDefault(),
                 Flag<PlayEffectCutsceneActionData>("follow", a => a.Follow, (a, v) => a.Follow = v).OmittedAtDefault(),
                 Flag<PlayEffectCutsceneActionData>("wait", a => a.Wait, (a, v) => a.Wait = v).OmittedAtDefault(),
@@ -343,7 +343,7 @@ public static class CutsceneActionPropertyEditor
         rows.Add(PointRow(slot, "position", CutsceneActionPropertyKind.Vector3, true, typeof(Vector3), point => point.Position, (point, v) => point.Position = (Vector3?)v));
         rows.Add(PointRow(slot, "target", CutsceneActionPropertyKind.String, true, typeof(string), point => point.Target ?? string.Empty, (point, v) => point.Target = NullIfEmpty(v)).Means(CutsceneActionPropertySemantic.Entity));
         rows.Add(PointListRow(slot, "targets", point => point.Targets));
-        rows.Add(PointRow(slot, "bone", CutsceneActionPropertyKind.String, true, typeof(string), point => point.Bone ?? string.Empty, (point, v) => point.Bone = NullIfEmpty(v)));
+        rows.Add(PointRow(slot, "bone", CutsceneActionPropertyKind.String, true, typeof(string), point => point.Bone ?? string.Empty, (point, v) => point.Bone = NullIfEmpty(v)).JointOf(slot.Name + ".target", slot.Name + ".targets"));
         rows.Add(PointRow(slot, "offset", CutsceneActionPropertyKind.Vector3, false, typeof(Vector3), point => point.Offset, (point, v) => point.Offset = (Vector3)v!));
         rows.Add(PointRow(slot, "follow", CutsceneActionPropertyKind.Boolean, false, typeof(bool), point => point.Follow, (point, v) => point.Follow = (bool)v!));
         rows.Add(PointListRow(slot, "offset_scale", point => point.OffsetScaleParameters));

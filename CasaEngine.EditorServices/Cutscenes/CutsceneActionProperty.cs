@@ -73,6 +73,12 @@ public enum CutsceneActionPropertySemantic
 
     /// <summary>A visual effect asset (<c>.vfx</c>, ADR-0324), written as its GUID.</summary>
     VisualEffect,
+
+    /// <summary>
+    /// The name of a joint of the skeleton of an entity (ADR-0354): a bone of the skin or a point. The entity is the value of the
+    /// property under <see cref="CutsceneActionProperty.EntityKey"/>.
+    /// </summary>
+    Joint,
 }
 
 /// <summary>
@@ -131,6 +137,26 @@ public sealed class CutsceneActionProperty
     /// load loss.
     /// </summary>
     public bool OmitsDefault { get; private set; }
+
+    /// <summary>
+    /// For a <see cref="CutsceneActionPropertySemantic.Joint"/> property, the key of the property of the same action that names
+    /// the entity whose skeleton holds the joint; otherwise null.
+    /// </summary>
+    public string? EntityKey { get; private set; }
+
+    /// <summary>
+    /// For a <see cref="CutsceneActionPropertySemantic.Joint"/> property of a point that can also take a list of entities, the
+    /// key of that list (<c>eye.targets</c>); otherwise null. A joint is never valid under a list (ADR-0354 D9).
+    /// </summary>
+    public string? TargetsKey { get; private set; }
+
+    internal CutsceneActionProperty JointOf(string entityKey, string? targetsKey = null)
+    {
+        Semantic = CutsceneActionPropertySemantic.Joint;
+        EntityKey = entityKey;
+        TargetsKey = targetsKey;
+        return this;
+    }
 
     internal CutsceneActionProperty OmittedAtDefault()
     {

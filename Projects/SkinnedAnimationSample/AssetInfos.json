@@ -261,6 +261,66 @@
       "name": "RenderClockRig",
       "file_name": "Entities\\RenderClockRig.entity",
       "asset_type": "entity"
+    },
+    {
+      "id": "8938ef90-f488-4460-877b-d0f6b4f4b5a3",
+      "name": "trail_gradient",
+      "file_name": "Textures\\trail_gradient.texture",
+      "asset_type": "texture"
+    },
+    {
+      "id": "a2d614ca-cde5-436c-b225-3167e859e2fd",
+      "name": "trail_gradient",
+      "file_name": "Textures\\trail_gradient.png",
+      "asset_type": "png"
+    },
+    {
+      "id": "184af07a-fbf2-40a5-98b5-cf47d78089e1",
+      "name": "HandTrail",
+      "file_name": "Effects\\HandTrail.vfx",
+      "asset_type": "vfx"
+    },
+    {
+      "id": "f08aeefd-91c9-5cf2-9ead-264ae2408478",
+      "name": "attach-point-rig.gltf",
+      "file_name": "Models\\AttachPoints\\attach-point-rig.gltf",
+      "asset_type": "gltf"
+    },
+    {
+      "id": "db902831-d51b-5b03-ad25-198f427ae53d",
+      "name": "AttachPointRig",
+      "file_name": "Models\\AttachPoints\\AttachPointRig.model",
+      "asset_type": "model"
+    },
+    {
+      "id": "86d73daa-0bfa-5cc0-83cc-d720b2a55f32",
+      "name": "AttachPointRig",
+      "file_name": "Entities\\AttachPointRig.entity",
+      "asset_type": "entity"
+    },
+    {
+      "id": "aeeec615-5d7c-562b-8913-95b484010601",
+      "name": "attach-point-bip",
+      "file_name": "Audio\\attach-point-bip.wav",
+      "asset_type": "wav"
+    },
+    {
+      "id": "1bef531e-33b2-54fe-99ff-58d22177c539",
+      "name": "AttachPointBip",
+      "file_name": "Audio\\AttachPointBip.sound",
+      "asset_type": "sound"
+    },
+    {
+      "id": "bef5e700-53ee-5267-af3e-7a1d99380577",
+      "name": "AttachPointSpark",
+      "file_name": "Effects\\AttachPointSpark.vfx",
+      "asset_type": "vfx"
+    },
+    {
+      "id": "58ea7a95-48d2-5cb4-8f32-961f1a65db5a",
+      "name": "AttachPoints",
+      "file_name": "Cutscenes\\AttachPoints.cutscene",
+      "asset_type": "cutscene"
     }
   ]
 }

@@ -1013,6 +1013,20 @@ public sealed class CutsceneDirector
     /// <summary>The number of visual effects this director advances, the ones of the play included.</summary>
     public int EffectCount => _effects.Count;
 
+    /// <summary>The effect <paramref name="effectId"/> this director advances, or null.</summary>
+    internal VisualEffectRuntime FindEffect(int effectId)
+    {
+        for (int index = 0; index < _effects.Count; index++)
+        {
+            if (_effects[index].Id == effectId)
+            {
+                return _effects[index];
+            }
+        }
+
+        return null;
+    }
+
     /// <summary>True while the effect <paramref name="effectId"/> plays on this director.</summary>
     public bool IsEffectPlaying(int effectId)
     {

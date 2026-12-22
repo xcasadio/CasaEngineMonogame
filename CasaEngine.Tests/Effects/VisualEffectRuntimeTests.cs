@@ -31,7 +31,7 @@ namespace CasaEngine.Tests.Effects;
 /// a quarter of a second: a track is read at the exact step, an element lives from its start inclusive to its end exclusive.
 /// </summary>
 [Collection(ProjectEnvironmentCollection.Name)]
-public sealed class VisualEffectRuntimeTests
+public sealed partial class VisualEffectRuntimeTests
 {
     private const int Rate = 4;
     private const float StepSeconds = 1f / Rate;

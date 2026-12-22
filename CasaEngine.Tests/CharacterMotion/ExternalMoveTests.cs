@@ -405,7 +405,7 @@ public sealed class ExternalMoveTests
         }
 
         Run(1, 8);
-        var before = GC.GetAllocatedBytesForCurrentThread();
+        var before = AllocationWindow.Start();
         Run(9, 1008);
         var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
 

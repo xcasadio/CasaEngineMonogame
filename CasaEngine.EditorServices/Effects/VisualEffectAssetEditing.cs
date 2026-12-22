@@ -29,10 +29,65 @@ public static class VisualEffectAssetEditing
             VisualEffectElementType.Mesh => new VisualEffectMeshElement(),
             VisualEffectElementType.Particles => new VisualEffectParticlesElement(),
             VisualEffectElementType.BoundMeshes => new VisualEffectBoundMeshesElement(),
+
+            // ADR-0353: on the root of the actor, from its origin to one metre above it, each segment drawn a tenth of a second.
+            VisualEffectElementType.Trail => new VisualEffectTrailElement
+            {
+                Anchor = new EffectAnchorData { Target = "$actor" },
+                Base = Vector3.Zero,
+                Tip = new Vector3(0f, 1f, 0f),
+                SegmentLifetimeSeconds = 0.1,
+            },
             _ => throw new ArgumentOutOfRangeException(nameof(type), type, "Unknown element type."),
         };
         asset.Elements.Add(element);
         return element;
+    }
+
+    /// <summary>
+    /// Edits the trail element at <paramref name="index"/> (ADR-0353): <paramref name="change"/> is made on a copy of the element,
+    /// kept only when the format accepts it. A refused edit leaves the effect as it was and gives, in <paramref name="error"/>, the
+    /// first problem it would add to the element; problems the element already had do not refuse an edit.
+    /// </summary>
+    public static bool TryEditTrail(VisualEffectAsset asset, int index, Action<VisualEffectTrailElement> change, out string error)
+    {
+        ArgumentNullException.ThrowIfNull(asset);
+        ArgumentNullException.ThrowIfNull(change);
+
+        if (index < 0 || index >= asset.Elements.Count || asset.Elements[index] is not VisualEffectTrailElement trail)
+        {
+            error = "There is no trail element at this place.";
+            return false;
+        }
+
+        string path = $"elements[{index}]";
+        var before = new HashSet<VisualEffectValidationMessage>(ElementProblems(asset.Validate(), path));
+        var trial = new VisualEffectTrailElement();
+        CopyTrail(trail, trial);
+        change(trial);
+        VisualEffectValidationResult after;
+        asset.Elements[index] = trial;
+        try
+        {
+            after = asset.Validate();
+        }
+        finally
+        {
+            asset.Elements[index] = trail;
+        }
+
+        foreach (VisualEffectValidationMessage problem in ElementProblems(after, path))
+        {
+            if (!before.Contains(problem))
+            {
+                error = $"{problem.Path}: {problem.Message}";
+                return false;
+            }
+        }
+
+        CopyTrail(trial, trail);
+        error = string.Empty;
+        return true;
     }
 
     /// <summary>Moves the element at <paramref name="index"/> by <paramref name="delta"/> places. False when the target place does not exist.</summary>
@@ -485,6 +540,9 @@ public static class VisualEffectAssetEditing
 
                     AddRole(roles, particles.VelocityFrame?.Target);
                     break;
+                case VisualEffectTrailElement { Anchor: { } trailAnchor }:
+                    AddAnchorRoles(roles, trailAnchor);
+                    break;
             }
         }
 
@@ -570,6 +628,66 @@ public static class VisualEffectAssetEditing
         }
 
         return false;
+    }
+
+    private static IEnumerable<VisualEffectValidationMessage> ElementProblems(VisualEffectValidationResult result, string path)
+    {
+        foreach (VisualEffectValidationMessage problem in result.Errors)
+        {
+            if (problem.Path == path
+                || problem.Path.StartsWith(path + ".", StringComparison.Ordinal)
+                || problem.Path.StartsWith(path + "[", StringComparison.Ordinal))
+            {
+                yield return problem;
+            }
+        }
+    }
+
+    private static void CopyTrail(VisualEffectTrailElement source, VisualEffectTrailElement target)
+    {
+        target.Name = source.Name;
+        target.StartSeconds = source.StartSeconds;
+        target.EndSeconds = source.EndSeconds;
+        target.Tracks.Clear();
+        target.Tracks.AddRange(source.Tracks);
+        target.Anchor = CopyAnchor(source.Anchor);
+        target.Base = source.Base;
+        target.Tip = source.Tip;
+        target.TextureAssetId = source.TextureAssetId;
+        target.UvRect = source.UvRect;
+        target.TextureMode = source.TextureMode;
+        target.SegmentLifetimeSeconds = source.SegmentLifetimeSeconds;
+        target.MaxSamples = source.MaxSamples;
+        target.Blend = source.Blend;
+        target.AgeColorStart = source.AgeColorStart;
+        target.AgeColorEnd = source.AgeColorEnd;
+    }
+
+    private static EffectAnchorData? CopyAnchor(EffectAnchorData? source)
+    {
+        if (source == null)
+        {
+            return null;
+        }
+
+        var copy = new EffectAnchorData
+        {
+            Position = source.Position,
+            Target = source.Target,
+            ChildPath = source.ChildPath,
+            Bone = source.Bone,
+            BonePoseSample = source.BonePoseSample,
+            InheritBoneRotation = source.InheritBoneRotation,
+            OffsetInBoneSpace = source.OffsetInBoneSpace,
+            GroundHeight = source.GroundHeight,
+            Offset = source.Offset,
+            Follow = source.Follow,
+            OffsetTurnParameter = source.OffsetTurnParameter,
+        };
+        copy.Targets.AddRange(source.Targets);
+        copy.OffsetScaleParameters.AddRange(source.OffsetScaleParameters);
+        copy.OffsetAddParameters.AddRange(source.OffsetAddParameters);
+        return copy;
     }
 
     private static void AddAnchorRoles(List<string> roles, EffectAnchorData anchor)

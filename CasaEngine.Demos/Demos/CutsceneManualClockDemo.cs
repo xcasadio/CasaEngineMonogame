@@ -28,10 +28,13 @@ namespace CasaEngine.Demos.Demos;
 /// frame, dated by the remainder of its accumulator, so the actors and their clips are drawn between their two last steps,
 /// the pose drawn at step k being key k. A key turns the interpolation off and on: the trace does not change.
 /// <para/>
+/// With <c>CASAENGINE_PLACEMENT_CUT_SAMPLE=1</c> the demo shows gestures of no duration followed by a clip on the same step
+/// instead, some of them compensated by the clip (see CutsceneManualClockDemo.PlacementCut.cs).
+/// <para/>
 /// Types to look at: <see cref="CutsceneDirector"/> (<see cref="CutsceneDirector.Step"/>, <see cref="CutsceneDirector.IsManualClock"/>,
 /// <see cref="CutsceneDirector.StepsPerSecond"/>) and <see cref="PlayClipCutsceneActionData"/>. Each actor idles through a director of its own that plays one idle asset, whose looping clip starts at the phase given to the play (ADR-0305, <see cref="PlayClipCutsceneActionData.StartSecondsAddParameter"/>).
 /// </summary>
-public sealed class CutsceneManualClockDemo : Demo
+public sealed partial class CutsceneManualClockDemo : Demo
 {
     private const int StepsPerSecond = 15;
     private const string AttackerRole = "attacker";
@@ -103,6 +106,10 @@ public sealed class CutsceneManualClockDemo : Demo
     {
         _game = game;
         _world = game.GameManager.CurrentWorld;
+        if (InitializePlacementCut(game))
+        {
+            return;
+        }
 
         var riggedModel = game.AssetContentManager.LoadFromFile<RiggedModel>(@"SkinnedMesh\Soldier.glb");
         var skinnedMesh = new SkinnedMesh();
@@ -151,11 +158,20 @@ public sealed class CutsceneManualClockDemo : Demo
 
     public override void InitializeCamera(CameraComponent camera)
     {
-        camera.SetPositionAndTarget(new Vector3(0f, 2.6f, 7f), new Vector3(0f, 0.9f, 0f));
+        // The placement cut sample stands its actors in two rows: the camera stands back to frame them all.
+        camera.SetPositionAndTarget(
+            Environment.GetEnvironmentVariable(PlacementCutVariable) == "1" ? new Vector3(0f, 3.4f, 10.5f) : new Vector3(0f, 2.6f, 7f),
+            new Vector3(0f, 0.9f, 0f));
     }
 
     public override void Update(GameTime gameTime)
     {
+        if (_placementCut)
+        {
+            UpdatePlacementCut(gameTime);
+            return;
+        }
+
         if (_director == null)
         {
             return;
@@ -218,6 +234,12 @@ public sealed class CutsceneManualClockDemo : Demo
 
     public override void PostDraw(CasaEngineGame game, GameTime gameTime)
     {
+        if (_placementCut)
+        {
+            DrawPlacementCut(game);
+            return;
+        }
+
         var spriteBatch = game.Renderer2DComponent?.SpriteBatch;
         if (spriteBatch == null || _director == null)
         {
@@ -242,6 +264,7 @@ public sealed class CutsceneManualClockDemo : Demo
     public override void Clean()
     {
         // The world is cleared before Clean: the director stays registered and is released here.
+        CleanPlacementCut();
         if (_director != null)
         {
             _director.EventRaised -= OnEvent;

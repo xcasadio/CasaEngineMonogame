@@ -2,6 +2,7 @@ using CasaEngine.EditorServices.Effects;
 using CasaEngine.Framework.Effects;
 using CasaEngine.Framework.Rendering.Models;
 using Microsoft.Xna.Framework;
+using Newtonsoft.Json.Linq;
 using Xunit;
 
 namespace CasaEngine.Tests.EditorServices.Effects;
@@ -314,5 +315,169 @@ public sealed class VisualEffectAssetEditingTests
         Assert.Equal("Effects/impact.vfx", restored.FileName);
         Assert.Equal(effect.AssetId, restored.AssetId);
         Assert.Equal(snapshot, VisualEffectAssetEditing.Capture(restored));
+    }
+
+    // ---- Trail (ADR-0353) ---------------------------------------------------------------------------------------
+
+    private static (VisualEffectAsset Effect, VisualEffectTrailElement Trail) NewTrail()
+    {
+        VisualEffectAsset effect = NewEffect();
+        var trail = (VisualEffectTrailElement)VisualEffectAssetEditing.AddElement(effect, VisualEffectElementType.Trail);
+        return (effect, trail);
+    }
+
+    [Fact]
+    public void AddElement_Trail_IsOnTheRootOfTheActor_FromItsOriginToOneMetreAbove()
+    {
+        (VisualEffectAsset effect, VisualEffectTrailElement trail) = NewTrail();
+
+        Assert.Equal("$actor", trail.Anchor!.Target);
+        Assert.Null(trail.Anchor.ChildPath);
+        Assert.Null(trail.Anchor.Bone);
+        Assert.Equal(EffectBonePoseSample.CurrentLogicalPose, trail.Anchor.BonePoseSample);
+        Assert.Equal(Vector3.Zero, trail.Base);
+        Assert.Equal(new Vector3(0f, 1f, 0f), trail.Tip);
+        Assert.Equal(0.1, trail.SegmentLifetimeSeconds);
+        Assert.Equal(VisualEffectTrailElement.DefaultMaxSamples, trail.MaxSamples);
+        Assert.Equal(RiggedMaterialBlendMode.Alpha, trail.Blend);
+        Assert.Equal(VisualEffectTrailTextureMode.Stretch, trail.TextureMode);
+        Assert.Equal(VisualEffectUvRect.Full, trail.UvRect);
+        Assert.Null(trail.TextureAssetId);
+        Assert.Null(trail.AgeColorStart);
+        Assert.True(effect.Validate().IsValid);
+        Assert.Equal(5, (int)JObject.Parse(VisualEffectAssetEditing.Capture(effect))["version"]!);
+        Assert.Equal(["actor"], VisualEffectAssetEditing.CollectRoles(effect));
+    }
+
+    [Fact]
+    public void TryEditTrail_MakesEveryEditTheFormatAccepts()
+    {
+        (VisualEffectAsset effect, VisualEffectTrailElement trail) = NewTrail();
+        var texture = Guid.NewGuid();
+
+        void Edit(Action<VisualEffectTrailElement> change)
+            => Assert.True(VisualEffectAssetEditing.TryEditTrail(effect, 0, change, out string error), error);
+
+        Edit(t => t.Anchor!.Target = "Hero");
+        Edit(t => t.Anchor!.ChildPath = "Rig/Body");
+        Edit(t => t.Anchor!.Bone = "Hand");
+        Edit(t => t.Anchor!.BonePoseSample = EffectBonePoseSample.StepStart);
+        Edit(t => t.Base = new Vector3(0f, 0f, -0.1f));
+        Edit(t => t.Tip = new Vector3(0f, 0f, -0.9f));
+        Edit(t => t.TextureAssetId = texture);
+        Edit(t => t.UvRect = new VisualEffectUvRect(1f, 0f, 0f, 1f));
+        Edit(t => t.TextureMode = VisualEffectTrailTextureMode.RepeatPerSegment);
+        Edit(t => t.SegmentLifetimeSeconds = 0.25);
+        Edit(t => t.MaxSamples = 32);
+        Edit(t => t.Blend = RiggedMaterialBlendMode.Additive);
+        Edit(t =>
+        {
+            t.AgeColorStart = new Vector4(1f, 0.5f, 0f, 1f);
+            t.AgeColorEnd = new Vector4(1f, 0f, 0f, 0f);
+        });
+
+        Assert.Same(trail, effect.Elements[0]);
+        Assert.Equal("Hero", trail.Anchor!.Target);
+        Assert.Equal("Rig/Body", trail.Anchor.ChildPath);
+        Assert.Equal("Hand", trail.Anchor.Bone);
+        Assert.Equal(EffectBonePoseSample.StepStart, trail.Anchor.BonePoseSample);
+        Assert.Equal(new Vector3(0f, 0f, -0.1f), trail.Base);
+        Assert.Equal(new Vector3(0f, 0f, -0.9f), trail.Tip);
+        Assert.Equal(texture, trail.TextureAssetId);
+        Assert.Equal(new VisualEffectUvRect(1f, 0f, 0f, 1f), trail.UvRect);
+        Assert.Equal(VisualEffectTrailTextureMode.RepeatPerSegment, trail.TextureMode);
+        Assert.Equal(0.25, trail.SegmentLifetimeSeconds);
+        Assert.Equal(32, trail.MaxSamples);
+        Assert.Equal(RiggedMaterialBlendMode.Additive, trail.Blend);
+        Assert.Equal(new Vector4(1f, 0f, 0f, 0f), trail.AgeColorEnd);
+        Assert.True(effect.Validate().IsValid);
+
+        // Turning the gradient off.
+        Edit(t =>
+        {
+            t.AgeColorStart = null;
+            t.AgeColorEnd = null;
+        });
+        Assert.Null(trail.AgeColorStart);
+    }
+
+    public static TheoryData<string, Action<VisualEffectTrailElement>, string> RefusedTrailEdits => new()
+    {
+        { "tip on base", t => t.Tip = t.Base, "must differ from base" },
+        { "base not finite", t => t.Base = new Vector3(float.NaN, 0f, 0f), "must be three finite numbers" },
+        { "no lifetime", t => t.SegmentLifetimeSeconds = 0.0, "greater than zero" },
+        { "one sample", t => t.MaxSamples = 1, "is not from 2 to 256" },
+        { "too many samples", t => t.MaxSamples = 257, "is not from 2 to 256" },
+        { "subtractive", t => t.Blend = RiggedMaterialBlendMode.Subtractive, "alpha or additive" },
+        { "empty texture", t => t.TextureAssetId = Guid.Empty, "must name a texture" },
+        { "uv not finite", t => t.UvRect = new VisualEffectUvRect(0f, float.PositiveInfinity, 1f, 1f), "four finite numbers" },
+        { "half a gradient", t => t.AgeColorStart = Vector4.One, "needs both start and end" },
+        { "no target", t => t.Anchor!.Target = null, "needs the name of an entity or a $role" },
+        { "no anchor", t => t.Anchor = null, "needs an anchor with a target" },
+        { "step start without bone", t => t.Anchor!.BonePoseSample = EffectBonePoseSample.StepStart, "step_start needs a single target with a named bone" },
+        { "offset", t => t.Anchor!.Offset = Vector3.One, "is not supported in the anchor of a trail element" },
+        { "fixed position", t => t.Anchor!.Position = Vector3.One, "is not supported in the anchor of a trail element" },
+    };
+
+    [Theory]
+    [MemberData(nameof(RefusedTrailEdits))]
+    public void TryEditTrail_RefusesWhatTheFormatRefuses_AndLeavesTheEffectAsItWas(string edit, Action<VisualEffectTrailElement> change, string reason)
+    {
+        (VisualEffectAsset effect, VisualEffectTrailElement trail) = NewTrail();
+        string before = VisualEffectAssetEditing.Capture(effect);
+
+        Assert.False(VisualEffectAssetEditing.TryEditTrail(effect, 0, change, out string error), edit);
+
+        Assert.Contains(reason, error);
+        Assert.StartsWith("elements[0]", error);
+        Assert.Same(trail, effect.Elements[0]);
+        Assert.Equal(before, VisualEffectAssetEditing.Capture(effect));
+        Assert.True(effect.Validate().IsValid);
+    }
+
+    [Fact]
+    public void TryEditTrail_IsNotRefusedForAProblemTheElementAlreadyHad()
+    {
+        (VisualEffectAsset effect, VisualEffectTrailElement trail) = NewTrail();
+        trail.SegmentLifetimeSeconds = 0.0;
+
+        Assert.True(VisualEffectAssetEditing.TryEditTrail(effect, 0, t => t.Tip = Vector3.UnitX, out string error), error);
+        Assert.Equal(Vector3.UnitX, trail.Tip);
+        Assert.False(VisualEffectAssetEditing.TryEditTrail(effect, 0, t => t.Tip = t.Base, out _));
+        Assert.Equal(Vector3.UnitX, trail.Tip);
+    }
+
+    [Fact]
+    public void TryEditTrail_RefusesAPlaceWithoutATrail()
+    {
+        VisualEffectAsset effect = NewEffect();
+        VisualEffectAssetEditing.AddElement(effect, VisualEffectElementType.Mesh);
+
+        Assert.False(VisualEffectAssetEditing.TryEditTrail(effect, 0, t => t.MaxSamples = 4, out string error));
+        Assert.False(VisualEffectAssetEditing.TryEditTrail(effect, 1, t => t.MaxSamples = 4, out _));
+        Assert.Contains("no trail element", error);
+    }
+
+    [Fact]
+    public void ATrailEdit_IsUndoneByTheSnapshotTakenBeforeIt()
+    {
+        (VisualEffectAsset effect, VisualEffectTrailElement trail) = NewTrail();
+        trail.Tracks.Add(new VisualEffectPropertyTrack(VisualEffectProperty.Opacity, new EffectTrack(EffectTrackKind.Number, EffectTrackInterpolation.Step)));
+        trail.FindTrack(VisualEffectProperty.Opacity)!.AddNumberKey(0.0, 0.5f);
+        string snapshot = VisualEffectAssetEditing.Capture(effect);
+
+        Assert.True(VisualEffectAssetEditing.TryEditTrail(effect, 0, t =>
+        {
+            t.Anchor!.Bone = "Hand";
+            t.MaxSamples = 64;
+        }, out string error), error);
+        Assert.Single(trail.Tracks);
+
+        VisualEffectAsset undone = VisualEffectAssetEditing.Restore(snapshot, effect);
+        var restored = Assert.IsType<VisualEffectTrailElement>(Assert.Single(undone.Elements));
+        Assert.Null(restored.Anchor!.Bone);
+        Assert.Equal(VisualEffectTrailElement.DefaultMaxSamples, restored.MaxSamples);
+        Assert.Equal(0.5f, restored.FindTrack(VisualEffectProperty.Opacity)!.Keys[0].Value.X);
+        Assert.Equal(snapshot, VisualEffectAssetEditing.Capture(undone));
     }
 }

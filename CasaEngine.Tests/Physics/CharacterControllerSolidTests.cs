@@ -524,7 +524,7 @@ public sealed class CharacterControllerSolidTests
             rig.Controller.Update(Step);
         }
 
-        var before = GC.GetAllocatedBytesForCurrentThread();
+        var before = AllocationWindow.Start();
         for (var i = 0; i < 1000; i++)
         {
             rig.Controller.Update(Step);

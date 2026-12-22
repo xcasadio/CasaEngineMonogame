@@ -15,6 +15,7 @@ namespace CasaEngine.Framework.Effects.Serialization;
 public static class VisualEffectAssetJsonSerializer
 {
     private const string BonePoseSampleKey = "bone_pose_sample";
+    private const string TrailTypeName = "trail";
 
     public static void Save(VisualEffectAsset asset, JObject node)
     {
@@ -34,6 +35,11 @@ public static class VisualEffectAssetJsonSerializer
                 or VisualEffectParticlesElement { Anchor.BonePoseSample: EffectBonePoseSample.StepStart }))
         {
             version = VisualEffectAsset.BonePoseSampleVersion;
+        }
+
+        if (asset.Elements.Exists(static element => element is VisualEffectTrailElement))
+        {
+            version = VisualEffectAsset.TrailVersion;
         }
 
         node["version"] = version;
@@ -125,6 +131,11 @@ public static class VisualEffectAssetJsonSerializer
                 }
             }
 
+            if (element is VisualEffectTrailElement && version < VisualEffectAsset.TrailVersion)
+            {
+                AddError(errors, Join(path, "type"), "trail requires visual effect version 5.");
+            }
+
             if (element != null)
             {
                 if (version < VisualEffectAsset.ExtendedAnchorVersion && UsesExtendedPlacement(element))
@@ -157,9 +168,9 @@ public static class VisualEffectAssetJsonSerializer
 
             if (property.Parent?.Parent is not JProperty { Name: "anchor", Parent: JObject element }
                 || elements is not JArray || !ReferenceEquals(element.Parent, elements)
-                || element["type"] is not JValue { Value: "mesh" or "particles" })
+                || element["type"] is not JValue { Value: "mesh" or "particles" or TrailTypeName })
             {
-                AddError(errors, property.Path, "is only supported in the anchor of mesh and particles elements.");
+                AddError(errors, property.Path, "is only supported in the anchor of mesh, particles and trail elements.");
             }
             else if (version < VisualEffectAsset.BonePoseSampleVersion)
             {
@@ -277,6 +288,9 @@ public static class VisualEffectAssetJsonSerializer
                 }
 
                 break;
+            case VisualEffectTrailElement trail:
+                SaveTrail(trail, node);
+                break;
         }
 
         if (element.Tracks.Count > 0)
@@ -300,7 +314,89 @@ public static class VisualEffectAssetJsonSerializer
         {
             VisualEffectElementType.Mesh => "mesh",
             VisualEffectElementType.Particles => "particles",
-            _ => "bound_meshes",
+            VisualEffectElementType.BoundMeshes => "bound_meshes",
+            VisualEffectElementType.Trail => TrailTypeName,
+            _ => throw new ArgumentOutOfRangeException(nameof(type), type, "Unknown element type."),
+        };
+    }
+
+    private static void SaveTrail(VisualEffectTrailElement trail, JObject node)
+    {
+        if (trail.Anchor != null)
+        {
+            node["anchor"] = SaveAnchor(trail.Anchor);
+        }
+
+        node["base"] = SaveVector3(trail.Base);
+        node["tip"] = SaveVector3(trail.Tip);
+        if (trail.TextureAssetId is { } texture)
+        {
+            node["texture"] = texture.ToString();
+        }
+
+        if (trail.UvRect != VisualEffectUvRect.Full)
+        {
+            node["uv_rect"] = new JObject
+            {
+                ["u0"] = trail.UvRect.U0,
+                ["v0"] = trail.UvRect.V0,
+                ["u1"] = trail.UvRect.U1,
+                ["v1"] = trail.UvRect.V1,
+            };
+        }
+
+        if (trail.TextureMode != VisualEffectTrailTextureMode.Stretch)
+        {
+            node["texture_mode"] = GetTextureModeName(trail.TextureMode);
+        }
+
+        node["segment_lifetime_seconds"] = trail.SegmentLifetimeSeconds;
+        if (trail.MaxSamples != VisualEffectTrailElement.DefaultMaxSamples)
+        {
+            node["max_samples"] = trail.MaxSamples;
+        }
+
+        if (trail.Blend != RiggedMaterialBlendMode.Alpha)
+        {
+            node["blend"] = VisualEffectProperties.GetBlendName(trail.Blend);
+        }
+
+        if (trail.AgeColorStart.HasValue || trail.AgeColorEnd.HasValue)
+        {
+            var ageColor = new JObject();
+            if (trail.AgeColorStart is { } start)
+            {
+                ageColor["start"] = SaveColor(start);
+            }
+
+            if (trail.AgeColorEnd is { } end)
+            {
+                ageColor["end"] = SaveColor(end);
+            }
+
+            node["age_color"] = ageColor;
+        }
+    }
+
+    /// <summary>The name of a texture mode in a <c>.vfx</c> file.</summary>
+    public static string GetTextureModeName(VisualEffectTrailTextureMode mode)
+    {
+        return mode switch
+        {
+            VisualEffectTrailTextureMode.Stretch => "stretch",
+            VisualEffectTrailTextureMode.RepeatPerSegment => "repeat_per_segment",
+            _ => throw new ArgumentOutOfRangeException(nameof(mode), mode, "Unknown trail texture mode."),
+        };
+    }
+
+    private static JObject SaveColor(Vector4 color)
+    {
+        return new JObject
+        {
+            ["r"] = color.X,
+            ["g"] = color.Y,
+            ["b"] = color.Z,
+            ["a"] = color.W,
         };
     }
 
@@ -497,14 +593,17 @@ public static class VisualEffectAssetJsonSerializer
             case "bound_meshes":
                 element = LoadBoundMeshes(node, path, errors);
                 break;
+            case TrailTypeName:
+                element = LoadTrail(node, path, errors);
+                break;
             default:
                 if (typeName != null)
                 {
-                    AddError(errors, Join(path, "type"), $"must be one of mesh, particles, bound_meshes, but is \"{typeName}\".");
+                    AddError(errors, Join(path, "type"), $"must be one of mesh, particles, bound_meshes, trail, but is \"{typeName}\".");
                 }
                 else if (node["type"] == null)
                 {
-                    AddError(errors, Join(path, "type"), "is missing: use mesh, particles or bound_meshes.");
+                    AddError(errors, Join(path, "type"), "is missing: use mesh, particles, bound_meshes or trail.");
                 }
 
                 return null;
@@ -596,6 +695,193 @@ public static class VisualEffectAssetJsonSerializer
         };
     }
 
+    private static VisualEffectTrailElement LoadTrail(JObject node, string path, List<VisualEffectValidationMessage> errors)
+    {
+        var trail = new VisualEffectTrailElement
+        {
+            Anchor = ReadTrailAnchor(node, path, errors),
+            Base = ReadRequiredVector3(node, "base", path, errors),
+            Tip = ReadRequiredVector3(node, "tip", path, errors),
+            TextureAssetId = ReadGuid(node, "texture", path, errors),
+            UvRect = ReadUvRect(node, path, errors),
+        };
+
+        string? modeName = ReadString(node, "texture_mode", path, errors);
+        if (modeName != null)
+        {
+            if (modeName == "stretch")
+            {
+                trail.TextureMode = VisualEffectTrailTextureMode.Stretch;
+            }
+            else if (modeName == "repeat_per_segment")
+            {
+                trail.TextureMode = VisualEffectTrailTextureMode.RepeatPerSegment;
+            }
+            else
+            {
+                AddError(errors, Join(path, "texture_mode"), $"must be one of stretch, repeat_per_segment, but is \"{modeName}\".");
+            }
+        }
+
+        if (ReadNumber(node, "segment_lifetime_seconds", path, errors) is { } lifetime)
+        {
+            trail.SegmentLifetimeSeconds = lifetime;
+        }
+        else if (node["segment_lifetime_seconds"] == null)
+        {
+            AddError(errors, Join(path, "segment_lifetime_seconds"), "is missing.");
+        }
+
+        if (node["max_samples"] is { } samplesToken)
+        {
+            if (samplesToken is JValue { Value: long samples } && samples is >= int.MinValue and <= int.MaxValue)
+            {
+                trail.MaxSamples = (int)samples;
+            }
+            else
+            {
+                AddError(errors, Join(path, "max_samples"), $"must be an integer, but is {Describe(samplesToken)}.");
+            }
+        }
+
+        string? blendName = ReadString(node, "blend", path, errors);
+        if (blendName != null)
+        {
+            if (blendName == "alpha")
+            {
+                trail.Blend = RiggedMaterialBlendMode.Alpha;
+            }
+            else if (blendName == "additive")
+            {
+                trail.Blend = RiggedMaterialBlendMode.Additive;
+            }
+            else
+            {
+                AddError(errors, Join(path, "blend"), $"must be one of alpha, additive, but is \"{blendName}\".");
+            }
+        }
+
+        ReadAgeColor(node, path, errors, trail);
+        return trail;
+    }
+
+    // A trail anchor only reads its target, child path, bone and pose sample: every other key is reported, and is not read, so that
+    // the validator does not report it twice (ADR-0353).
+    private static EffectAnchorData? ReadTrailAnchor(JObject node, string path, List<VisualEffectValidationMessage> errors)
+    {
+        if (node["anchor"] is not { } token)
+        {
+            return null;
+        }
+
+        string anchorPath = Join(path, "anchor");
+        var anchor = new EffectAnchorData();
+        if (token is not JObject anchorNode)
+        {
+            AddError(errors, anchorPath, $"must be an object, but is {Describe(token)}.");
+            return anchor;
+        }
+
+        foreach (JProperty property in anchorNode.Properties())
+        {
+            if (property.Name is not ("target" or "child_path" or "bone" or BonePoseSampleKey))
+            {
+                AddError(errors, Join(anchorPath, property.Name), "is not supported in the anchor of a trail element: use target, child_path, bone and bone_pose_sample.");
+            }
+        }
+
+        anchor.Target = ReadString(anchorNode, "target", anchorPath, errors);
+        anchor.ChildPath = ReadString(anchorNode, "child_path", anchorPath, errors);
+        anchor.Bone = ReadString(anchorNode, "bone", anchorPath, errors);
+        ReadBonePoseSample(anchorNode, anchorPath, errors, anchor);
+        return anchor;
+    }
+
+    private static void ReadBonePoseSample(JObject anchorNode, string anchorPath, List<VisualEffectValidationMessage> errors, EffectAnchorData anchor)
+    {
+        if (ReadString(anchorNode, BonePoseSampleKey, anchorPath, errors) is { } poseSample)
+        {
+            if (poseSample == "step_start")
+            {
+                anchor.BonePoseSample = EffectBonePoseSample.StepStart;
+            }
+            else
+            {
+                AddError(errors, Join(anchorPath, BonePoseSampleKey), "must be \"step_start\" or be omitted.");
+            }
+        }
+    }
+
+    private static Vector3 ReadRequiredVector3(JObject node, string key, string path, List<VisualEffectValidationMessage> errors)
+    {
+        if (node[key] == null)
+        {
+            AddError(errors, Join(path, key), "is missing.");
+            return Vector3.Zero;
+        }
+
+        return ReadVector3(node, key, path, errors) ?? Vector3.Zero;
+    }
+
+    private static VisualEffectUvRect ReadUvRect(JObject node, string path, List<VisualEffectValidationMessage> errors)
+    {
+        if (node["uv_rect"] is not { } token)
+        {
+            return VisualEffectUvRect.Full;
+        }
+
+        if (token is JObject rect
+            && TryGetNumber(rect["u0"], out double u0)
+            && TryGetNumber(rect["v0"], out double v0)
+            && TryGetNumber(rect["u1"], out double u1)
+            && TryGetNumber(rect["v1"], out double v1))
+        {
+            return new VisualEffectUvRect((float)u0, (float)v0, (float)u1, (float)v1);
+        }
+
+        AddError(errors, Join(path, "uv_rect"), $"must be {{ \"u0\", \"v0\", \"u1\", \"v1\" }}, four finite numbers, but is {Describe(token)}.");
+        return VisualEffectUvRect.Full;
+    }
+
+    private static void ReadAgeColor(JObject node, string path, List<VisualEffectValidationMessage> errors, VisualEffectTrailElement trail)
+    {
+        if (node["age_color"] is not { } token)
+        {
+            return;
+        }
+
+        string colorPath = Join(path, "age_color");
+        if (token is not JObject colors)
+        {
+            AddError(errors, colorPath, $"must be an object with start and end, but is {Describe(token)}.");
+            return;
+        }
+
+        trail.AgeColorStart = ReadColor(colors, "start", colorPath, errors);
+        trail.AgeColorEnd = ReadColor(colors, "end", colorPath, errors);
+    }
+
+    private static Vector4? ReadColor(JObject node, string key, string path, List<VisualEffectValidationMessage> errors)
+    {
+        if (node[key] is not { } token)
+        {
+            AddError(errors, Join(path, key), "is missing.");
+            return null;
+        }
+
+        if (token is JObject color
+            && TryGetNumber(color["r"], out double r)
+            && TryGetNumber(color["g"], out double g)
+            && TryGetNumber(color["b"], out double b)
+            && TryGetNumber(color["a"], out double a))
+        {
+            return new Vector4((float)r, (float)g, (float)b, (float)a);
+        }
+
+        AddError(errors, Join(path, key), $"must be {{ \"r\", \"g\", \"b\", \"a\" }}, four finite numbers, but is {Describe(token)}.");
+        return null;
+    }
+
     private static EffectAnchorData? ReadAnchor(JObject node, string key, string path, List<VisualEffectValidationMessage> errors)
     {
         if (node[key] is not { } token)
@@ -615,18 +901,7 @@ public static class VisualEffectAssetJsonSerializer
         anchor.Target = ReadString(anchorNode, "target", anchorPath, errors);
         anchor.ChildPath = ReadString(anchorNode, "child_path", anchorPath, errors);
         anchor.Bone = ReadString(anchorNode, "bone", anchorPath, errors);
-        if (ReadString(anchorNode, BonePoseSampleKey, anchorPath, errors) is { } poseSample)
-        {
-            if (poseSample == "step_start")
-            {
-                anchor.BonePoseSample = EffectBonePoseSample.StepStart;
-            }
-            else
-            {
-                AddError(errors, Join(anchorPath, BonePoseSampleKey), "must be \"step_start\" or be omitted.");
-            }
-        }
-
+        ReadBonePoseSample(anchorNode, anchorPath, errors, anchor);
         anchor.InheritBoneRotation = ReadBoolean(anchorNode, "inherit_bone_rotation", anchorPath, errors) ?? false;
         anchor.OffsetInBoneSpace = ReadBoolean(anchorNode, "offset_in_bone_space", anchorPath, errors) ?? false;
         anchor.GroundHeight = ReadFloat(anchorNode, "ground_height", anchorPath, errors);

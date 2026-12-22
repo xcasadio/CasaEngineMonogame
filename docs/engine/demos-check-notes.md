@@ -239,6 +239,16 @@ Set `CASAENGINE_VFX_RENDER_CLOCK_SAMPLE` to the absolute folder of `Projects/Ski
 - Checked on 2026-12-20, with captures held at steps 5, 6 and 12 at `Alpha` 0.500, on this engine and on the engine before ADR-0351. Author acceptance is pending.
 - The [sample README](../../Projects/SkinnedAnimationSample/README.md#effects-on-a-render-clock-adr-0351) describes opening the same asset in the editor.
 
+### Catalogued trails
+
+Set `CASAENGINE_VFX_TRAIL_SAMPLE` to the absolute folder of `Projects/SkinnedAnimationSample` (or a copy) and launch **Visual effect asset demo** from `CasaEngine.Demos` ([ADR-0353](../decisions/0353-visual-effect-trail-element.md)). It plays `Effects/HandTrail.vfx` on `Entities/AnchorPoseRig.entity` while a clip director that samples the step-start poses runs `Soldier_Run` in a loop, stepped before the effect at every step. The clock runs at 15 steps per second; set `CASAENGINE_VFX_TRAIL_STEPS_PER_SECOND=30` for 30 (any other value gives 15).
+
+- The left hand draws an additive orange ribbon with `Textures/trail_gradient.texture` stretched along it; the right hand an alpha cyan ribbon whose `age_color` fades to transparent black. Each segment lives 0.4 s after its newer sample, so 6 segments at 15 steps per second and 12 at 30.
+- `CASAENGINE_EFFECT_DEMO_PAUSE_STEP=0` holds the first play at step 0: one sample per hand, no segment, nothing drawn. Press R once: one segment per hand. Step 8 at 15 (step 16 at 30, the same time) shows the whole ribbon of 0.4 s. Space replays, S pauses or resumes, R advances one step while paused.
+- The screen and `log.txt` give, at each step, the box of the living segments of each trail. The effect lasts 2 s; each play after the first ends with `same trace as the first play`.
+- Checked on 2026-12-21 with captures held at steps 0, 1 and 8 at 15 steps per second and at step 16 at 30, and complete replays at both rates. Author acceptance is pending.
+- The [sample README](../../Projects/SkinnedAnimationSample/README.md#trails-adr-0353) describes opening the same asset in the editor.
+
 ## Cutscene manual clock demo
 
 The attack of the gestures demo, built in code, played on one pair of skinned actors by a director on a game-driven clock
@@ -267,6 +277,55 @@ The attack of the gestures demo, built in code, played on one pair of skinned ac
   `arrived` 12, `hit` 23, `done` 35 at each play, no error in the log. Without the key (no input in that launch), the trace
   with the interpolation off is proven by the tests (`ManualClockRenderInterpolationTests`); the smoothness, on and off,
   is still to be seen by eye.
+
+### Placements compensated by a clip
+
+Set `CASAENGINE_PLACEMENT_CUT_SAMPLE=1` to replace the attack by six actors that idle for ten steps, then are placed by a
+gesture of no duration and, all but one, play a clip on the same step (`CutsceneManualClockDemo.PlacementCut.cs`). Front
+row, left to right:
+
+- compensated: `MoveBy` of 1.2 m toward the camera, then the idle clip with its root joint moved back by 1.2 m on all its
+  keys, built in the demo's code: the body stays where it was;
+- uncompensated: the same `MoveBy` with the idle clip as it is: the body jumps by 1.2 m;
+- turned: `FaceEntity` of no duration toward the centre of the ground, with the idle clip;
+- compensated, sync: the first case on a second clock that captures skinned poses synchronously, with its own director.
+
+Back row, between them:
+
+- partial (left): the same `MoveBy` with the idle clip whose root joint is moved back by 0.45 of the move on all its keys:
+  cut with the root, the body would still jump by 0.55 of the move;
+- no change (right): the same `MoveBy` with no clip on that step: the idle clip goes on.
+
+All actors but the synchronous one are on one director and one clock with deferred capture. The demo advances both clocks by the
+time of its frame (`AdvancesWithWorld = false`), steps both directors, then commits each clock after the steps of its
+director. The screen gives `Alpha`, the drawn step and, per actor, the mean distance of its drawn joints to where they were
+drawn in the last frame before the placement, and the ratio of the mean jump of the joints when the skeleton is cut with
+the root to that of the root alone, computed by the demo on the logic pose of the step (`e_cut / e_root` of ADR-0352).
+
+- S holds or resumes: held, the logic stops and the drawing stays at `Alpha` 0.5, or at
+  `CASAENGINE_PLACEMENT_CUT_FREEZE_ALPHA` (from 0 up to, but not including, 1). R, while held, finishes the interval,
+  advances one step, commits and holds again. Space replays. The play starts again by itself 20 steps after its end.
+- `CASAENGINE_PLACEMENT_CUT_PAUSE_AT_PLACEMENT=1` holds the first play just after the commit of the placement (step 10),
+  from `Alpha` 0, for a capture (`CASAENGINE_CAPTURE_SCREENSHOT_PATH`, `CASAENGINE_CAPTURE_SCREENSHOT_DELAY_MS=6000`).
+- Before the rule of ADR-0352, held at step 10: both compensated actors are drawn 1.2 m ahead at `Alpha` 0 and 0.6 m at
+  0.5, like the uncompensated one at the start of the interval; the turned actor has turned at once (0.525 m). Checked on
+  2026-12-21 with captures at `Alpha` 0, 0.25 and 0.5.
+- With the rule of ADR-0352, held at step 10: both compensated actors stay 0.015 m from where they were at `Alpha` 0, 0.25
+  and 0.5 (the difference between the last idle frame and the first key of the shifted clip); the uncompensated actor
+  (1.2 m) and the turned actor (0.525 m) are drawn as before. S holds, R advances one step while held, Space replays:
+  checked on 2026-12-21 with injected key presses. Replayed while held, the roots are back home but the compensated actors
+  keep their shifted clip until the first step of the new play, so they are drawn 1.2 m behind until S resumes.
+- Partial and no-change actors added on 2026-12-21, still under the rule of ADR-0352, held at step 10: the partial actor
+  (ratio 0.56) is not compensated and is drawn with the new root over the skeleton of the clip before, 1.200 m away at
+  `Alpha` 0, 1.067 m at 0.25 and 0.933 m at 0.5; the no-change actor is drawn 1.200 m away over the interval; the other
+  four are drawn as above. Captures in `D:/development/r7-runs/placement-clip-cut-20261221/before/` (outside the
+  repository).
+- With the rule of ADR-0355, held at step 10: the partial actor is drawn 0.667 m away at `Alpha` 0, 0.25 and 0.5 (the
+  pose of its step under the new root, from the start of the interval); the uncompensated and turned actors play the idle
+  clip again on that step, so they are cut whole too (1.207 m and 0.529 m over the interval); the no-change actor is drawn
+  as before (1.200 m); both compensated actors do not change (0.015 m). The no-change actor now stands for the root-only
+  recipe of ADR-0352, which the uncompensated and turned actors no longer show. Captures and sheet in
+  `D:/development/r7-runs/placement-clip-cut-20261221/` (outside the repository).
 
 
 ## Render interpolation demo

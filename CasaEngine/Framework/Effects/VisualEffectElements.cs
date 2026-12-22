@@ -14,6 +14,9 @@ public enum VisualEffectElementType
 
     /// <summary>The skinned meshes carried by an entity of the world.</summary>
     BoundMeshes,
+
+    /// <summary>A ribbon swept between two points of a bone, sampled at each step of the effect (ADR-0353).</summary>
+    Trail,
 }
 
 /// <summary>The properties a track of an element can animate (ADR-0324 P4).</summary>
@@ -124,7 +127,8 @@ public static class VisualEffectProperties
     /// <summary>
     /// True when an element of this type can animate the property: a mesh takes every property but the layering; the
     /// meshes of an entity take every property but the scale and the colour (a skinned mesh has the base tint, not a colour
-    /// multiplier: use <c>tint_color</c> and <c>tint_amount</c>); a particle element takes the scale and the visibility.
+    /// multiplier: use <c>tint_color</c> and <c>tint_amount</c>); a particle element takes the scale and the visibility; a
+    /// trail takes the colour, the opacity, the blend mode and the visibility (ADR-0353).
     /// </summary>
     public static bool IsAllowed(VisualEffectElementType elementType, VisualEffectProperty property)
     {
@@ -133,6 +137,8 @@ public static class VisualEffectProperties
             VisualEffectElementType.Mesh => property != VisualEffectProperty.Layering,
             VisualEffectElementType.Particles => property is VisualEffectProperty.Scale or VisualEffectProperty.Visible,
             VisualEffectElementType.BoundMeshes => property is not (VisualEffectProperty.Scale or VisualEffectProperty.Color),
+            VisualEffectElementType.Trail => property is VisualEffectProperty.Color or VisualEffectProperty.Opacity
+                or VisualEffectProperty.Blend or VisualEffectProperty.Visible,
             _ => false,
         };
     }
@@ -401,4 +407,80 @@ public sealed class VisualEffectBoundMeshesElement : VisualEffectElement
 
     /// <summary>True keeps the properties at the value they reached instead of putting back the value they had.</summary>
     public bool KeepAtEnd { get; set; }
+}
+
+/// <summary>How the texture of a trail is laid along the ribbon (ADR-0353).</summary>
+public enum VisualEffectTrailTextureMode
+{
+    /// <summary>The rectangle is stretched once over the living ribbon: u0 at the most recent sample, u1 at the lifetime.</summary>
+    Stretch,
+
+    /// <summary>Each segment receives the whole rectangle.</summary>
+    RepeatPerSegment,
+}
+
+/// <summary>
+/// The part of a texture a trail draws: u runs along the ribbon (u0 at the most recent sample), v from the base (v0) to the tip
+/// (v1). u0 greater than u1, or v0 greater than v1, flips the image.
+/// </summary>
+public readonly record struct VisualEffectUvRect(float U0, float V0, float U1, float V1)
+{
+    /// <summary>The whole texture, the default.</summary>
+    public static VisualEffectUvRect Full { get; } = new(0f, 0f, 1f, 1f);
+}
+
+/// <summary>
+/// A ribbon drawn between two points, <see cref="Base"/> and <see cref="Tip"/>, fixed in the rigid axes of a bone (or of the root
+/// of the entity without a bone) and sampled at each step of the effect clock (ADR-0353). A segment links two successive samples
+/// and is drawn while its most recent sample is younger than <see cref="SegmentLifetimeSeconds"/>.
+/// </summary>
+public sealed class VisualEffectTrailElement : VisualEffectElement
+{
+    /// <summary>The fewest samples a trail can keep.</summary>
+    public const int MinSamples = 2;
+
+    /// <summary>The most samples a trail can keep.</summary>
+    public const int MaxSamplesLimit = 256;
+
+    /// <summary>The samples a trail keeps when the file does not say.</summary>
+    public const int DefaultMaxSamples = 16;
+
+    public override VisualEffectElementType Type => VisualEffectElementType.Trail;
+
+    /// <summary>
+    /// The bone or entity the ribbon follows: only <see cref="EffectAnchorData.Target"/>, <see cref="EffectAnchorData.ChildPath"/>,
+    /// <see cref="EffectAnchorData.Bone"/> and <see cref="EffectAnchorData.BonePoseSample"/> are allowed. Required: a trail does not
+    /// take the anchor of the action.
+    /// </summary>
+    public EffectAnchorData? Anchor { get; set; }
+
+    /// <summary>The first point of the ribbon, in meters, in the rigid axes of the bone (or of the root without a bone).</summary>
+    public Vector3 Base { get; set; }
+
+    /// <summary>The second point of the ribbon, in the same axes as <see cref="Base"/>. It cannot be equal to it.</summary>
+    public Vector3 Tip { get; set; }
+
+    /// <summary>The asset id of the texture, or null for a white ribbon.</summary>
+    public Guid? TextureAssetId { get; set; }
+
+    /// <summary>The part of the texture drawn. <see cref="VisualEffectUvRect.Full"/> by default.</summary>
+    public VisualEffectUvRect UvRect { get; set; } = VisualEffectUvRect.Full;
+
+    /// <summary>How the texture is laid along the ribbon.</summary>
+    public VisualEffectTrailTextureMode TextureMode { get; set; }
+
+    /// <summary>How long a segment is drawn, in seconds of the effect. Strictly positive.</summary>
+    public double SegmentLifetimeSeconds { get; set; }
+
+    /// <summary>How many samples the ribbon keeps, <see cref="MinSamples"/> to <see cref="MaxSamplesLimit"/>: at most one segment less.</summary>
+    public int MaxSamples { get; set; } = DefaultMaxSamples;
+
+    /// <summary>The blend mode the ribbon starts with: alpha or additive. A <c>blend</c> track changes it.</summary>
+    public RiggedMaterialBlendMode Blend { get; set; } = RiggedMaterialBlendMode.Alpha;
+
+    /// <summary>The colour (rgba) of a corner of age zero, or null for no age gradient. Set with <see cref="AgeColorEnd"/>.</summary>
+    public Vector4? AgeColorStart { get; set; }
+
+    /// <summary>The colour (rgba) of a corner at the end of the lifetime, or null for no age gradient. Set with <see cref="AgeColorStart"/>.</summary>
+    public Vector4? AgeColorEnd { get; set; }
 }

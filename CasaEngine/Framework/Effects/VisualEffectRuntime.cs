@@ -313,6 +313,9 @@ public sealed class VisualEffectRuntime
                 case VisualEffectBoundMeshesElement bound:
                     built = BuildBound(state, bound, path, out failure);
                     break;
+                case VisualEffectTrailElement trail:
+                    built = BuildTrail(state, trail, up, path, out failure);
+                    break;
                 default:
                     failure = $"{path}: unknown element type.";
                     built = false;
@@ -336,6 +339,7 @@ public sealed class VisualEffectRuntime
         {
             VisualEffectElementType.Mesh => "mesh",
             VisualEffectElementType.Particles => "particles",
+            VisualEffectElementType.Trail => "trail",
             _ => "bound_meshes",
         };
         return string.IsNullOrEmpty(element.Name) ? type : $"{type} '{element.Name}'";
@@ -524,7 +528,38 @@ public sealed class VisualEffectRuntime
         return true;
     }
 
-    // ADR-0351: a mesh or particles element whose anchor resolves a render clock is drawn at the render time of that clock.
+    // ADR-0353: a trail reads its own anchor (never the one of the action), and its ring of samples is allocated here, once.
+    private bool BuildTrail(ElementState state, VisualEffectTrailElement trail, Vector3 up, string path, out string failure)
+    {
+        if (trail.Anchor == null)
+        {
+            failure = "a trail element needs an anchor with a target.";
+            return false;
+        }
+
+        if (!BuildAnchor(state, trail.Anchor, up, path, out failure))
+        {
+            return false;
+        }
+
+        state.Trail = trail;
+        state.TrailSamples = new EffectTrailSamples(trail.MaxSamples, trail.SegmentLifetimeSeconds);
+
+        // The entity of the element stays at the identity: the corners of the ribbon are in world coordinates (C2).
+        var component = new EffectTrailComponent(trail, state.TrailSamples);
+        state.TrailComponent = component;
+        state.Root = component;
+        if (!CreateEntity(state, component, path, out failure))
+        {
+            return false;
+        }
+
+        // The root follows the clock as for the other elements, but the ribbon does not read it (C2).
+        DrawOnRenderClock(state);
+        return true;
+    }
+
+    // ADR-0351: a mesh, particles or trail element whose anchor resolves a render clock is drawn at the render time of that clock.
     private void DrawOnRenderClock(ElementState state)
     {
         RenderInterpolationClock clock = ResolveRenderClock(state);
@@ -533,7 +568,7 @@ public sealed class VisualEffectRuntime
             return;
         }
 
-        var render = new EffectElementRenderState(_world, clock, this, state.Entity, state.Draw, state.Particles)
+        var render = new EffectElementRenderState(_world, clock, this, state.Entity, state.Draw, state.Particles, state.TrailComponent)
         {
             ParticleHandle = state.ParticleHandle,
         };
@@ -547,6 +582,11 @@ public sealed class VisualEffectRuntime
         if (state.Particles != null)
         {
             state.Particles.EffectRenderState = render;
+        }
+
+        if (state.TrailComponent != null)
+        {
+            state.TrailComponent.EffectRenderState = render;
         }
 
         clock.Attach(render);
@@ -709,43 +749,9 @@ public sealed class VisualEffectRuntime
             return true;
         }
 
-        if (!VisualEffectValidator.IsValidChildPath(childPath))
+        if (!EffectChildPath.TryResolve(target, reference, childPath, out target, out failure))
         {
-            failure = $"entity '{reference}', child_path '{childPath}': invalid path.";
             return false;
-        }
-
-        string[] segments = childPath.Split('/');
-        for (int index = 0; index < segments.Length; index++)
-        {
-            Entity found = null;
-            IReadOnlyList<Entity> children = target.ChildList;
-            for (int childIndex = 0; childIndex < children.Count; childIndex++)
-            {
-                Entity child = children[childIndex];
-                if (!string.Equals(child.Name, segments[index], StringComparison.Ordinal))
-                {
-                    continue;
-                }
-
-                if (found != null)
-                {
-                    failure = $"entity '{reference}', child_path '{childPath}': segment '{segments[index]}' is ambiguous.";
-                    target = null;
-                    return false;
-                }
-
-                found = child;
-            }
-
-            if (found == null)
-            {
-                failure = $"entity '{reference}', child_path '{childPath}': segment '{segments[index]}' was not found.";
-                target = null;
-                return false;
-            }
-
-            target = found;
         }
 
         if (!IsChildInWorld(_world, target))
@@ -991,6 +997,19 @@ public sealed class VisualEffectRuntime
             return;
         }
 
+        if (state.TrailSamples != null)
+        {
+            if (starting)
+            {
+                state.Entity.IsVisible = true;
+                state.Entity.IsEnabled = true;
+            }
+
+            UpdateTrail(state, time);
+            ApplyTrail(state, time);
+            return;
+        }
+
         bool shown = false;
         if (state.Anchor != null)
         {
@@ -1031,6 +1050,63 @@ public sealed class VisualEffectRuntime
             state.Root.ResetInterpolation();
         }
     }
+
+    // ADR-0353: one sample per active step, the base and the tip placed in the rigid axes of the bone (or of the root). An unreadable
+    // anchor adds nothing, and the samples already taken keep ageing.
+    private void UpdateTrail(ElementState state, double time)
+    {
+        AnchorState anchor = state.Anchor;
+        bool read = anchor.TryReadRigidFrame(_world, out Vector3 position, out Quaternion rotation, out bool usedLogicalFallback);
+        if (usedLogicalFallback && !anchor.PoseFallbackWarned)
+        {
+            anchor.PoseFallbackWarned = true;
+            Logs.WriteWarning($"Visual effect '{_label}', element {state.Index} ({DescribeElement(state.Element)}): "
+                + "bone_pose_sample step_start has no valid driven clip sample; using the current logical pose.");
+        }
+
+        if (!read)
+        {
+            if (!anchor.LostWarned)
+            {
+                anchor.LostWarned = true;
+                Logs.WriteWarning($"Visual effect '{_label}', element {state.Index} ({DescribeElement(state.Element)}): "
+                    + $"{anchor.ReadFailure}; the trail adds no sample until it can be read.");
+            }
+
+            return;
+        }
+
+        VisualEffectTrailElement trail = state.Trail;
+        state.TrailSamples.Add(
+            position + Vector3.Transform(trail.Base, rotation),
+            position + Vector3.Transform(trail.Tip, rotation),
+            time);
+    }
+
+    private void ApplyTrail(ElementState state, double time)
+    {
+        ApplyVisible(state);
+        EffectTrailComponent component = state.TrailComponent;
+        component.LogicTime = time;
+        if (state.ColorTrack != null)
+        {
+            Vector4 color = Evaluate(state.ColorTrack, state.ColorMultiplier);
+            component.ColorMultiplier = new Vector3(color.X, color.Y, color.Z);
+        }
+
+        if (state.OpacityTrack != null)
+        {
+            component.Opacity = Evaluate(state.OpacityTrack, state.OpacityMultiplier).X;
+        }
+
+        if (state.BlendTrack != null)
+        {
+            component.Blend = (RiggedMaterialBlendMode)(int)MathF.Round(Evaluate(state.BlendTrack, 1f).X);
+        }
+    }
+
+    /// <summary>The samples of the trail element at <paramref name="elementIndex"/>, or null when it is not a trail (ADR-0353).</summary>
+    internal EffectTrailSamples GetTrailSamples(int elementIndex) => _elements[elementIndex].TrailSamples;
 
     private void ActivateBound(ElementState state)
     {
@@ -1393,6 +1469,8 @@ public sealed class VisualEffectRuntime
             state.Entity.Destroy();
         }
 
+        // Released at once: the samples go with the element (ADR-0353).
+        state.TrailSamples?.Clear();
         state.ParticleHandle?.Dispose();
         state.ParticleHandle = null;
     }
@@ -1555,6 +1633,36 @@ public sealed class VisualEffectRuntime
             return true;
         }
 
+        /// <summary>
+        /// The rigid frame of the single source of a trail (ADR-0353): the joint of its bone in the chosen pose, or the root of its
+        /// entity without a bone; scale and shear removed. False when the source left the world or gives no proper rotation.
+        /// </summary>
+        public bool TryReadRigidFrame(World world, out Vector3 position, out Quaternion rotation, out bool usedLogicalFallback)
+        {
+            position = default;
+            rotation = default;
+            usedLogicalFallback = false;
+            CutsceneActionCoroutineFactory.SoundSource source = Sources[0];
+            if (!SourceIsInWorld(world, source.Entity) || source.Entity.ToBeRemoved)
+            {
+                return false;
+            }
+
+            if (source.Mesh != null)
+            {
+                return TryReadRigidJoint(source, ReadBonePose(source, out usedLogicalFallback), out position, out rotation);
+            }
+
+            if (source.Entity.RootComponent is not { } root)
+            {
+                return false;
+            }
+
+            Matrix matrix = root.WorldMatrixWithScale;
+            position = matrix.Translation;
+            return IsFinite(position) && TryReadRigidRotation(matrix, out rotation);
+        }
+
         private SkeletonPoseModel ReadBonePose(in CutsceneActionCoroutineFactory.SoundSource source, out bool usedLogicalFallback)
         {
             if (SampleStepStart && source.Mesh.StepStartAnchorPose is { } sample)
@@ -1702,5 +1810,10 @@ public sealed class VisualEffectRuntime
         public (RiggedMaterialBlendMode? Mode, bool UseNearestFadedSurface)[] SavedBlend;
         public SkinnedBlendLayering[] SavedLayering;
         public bool SavedVisible;
+
+        // Trail elements (ADR-0353).
+        public VisualEffectTrailElement Trail;
+        public EffectTrailSamples TrailSamples;
+        public EffectTrailComponent TrailComponent;
     }
 }
