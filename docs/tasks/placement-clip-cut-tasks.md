@@ -167,7 +167,7 @@ D1 est le choix de l'auteur. D2 à D8 sont des propositions du rédacteur ; l'ap
   - Tests d'ADR-0352 (D8, O6) : noms et séquences gardés, attendus de la coupe complète avec un commentaire qui cite ADR-0355 : `AnUncompensatedMove_…`, `AnUncompensatedPlacement_…` (tous les gestes sauf `SameClip`), `VisibilityAndValuesChangedAtAnUncompensatedPlacement_…`, l'entité `$second` de `TwoEntitiesPlacedOnTheSameStep_…`, et **un test que la liste de D8 omettait** : `TwoMeshesOfAnEntity_AreCutEachByItsPose_AndTheVisibilityWithTheOneCut` (son maillage « kept » lance `Walk` au pas du placement, il est donc coupé). Variantes sans changement d'animation ajoutées : `AnUncompensatedPlacementWithoutAChangeOfAnimation_…` (un cas par geste, `Walk` continué), `VisibilityAndValuesChangedAtAnUncompensatedPlacementWithoutAChangeOfAnimation_…`, `TwoEntitiesPlacedOnTheSameStepWithoutAChangeOfAnimationForOne_…` ; la variante à deux modèles est `TwoMeshesOfAnEntity_OnlyTheOneWhoseAnimationChangedIsCut_…`.
   - Validation : builds des deux solutions et de `CasaEngine.Tests` sans erreur ; suite complète verte (13 862). Mutation (`animationChanged` forcé à faux) : 38 échecs, tous des tests de coupe par changement ; aucun test sans changement ni d'ADR-0352 sans changement n'échoue. Les cas `FaceEntity`, `TurnBy`, `RestoreTransform` et `MoveRelative` d'`AnUncompensatedPlacement_…` passent sous la mutation : ils relancent `Idle`, de pose constante, et la coupe complète y dessine la même chose que la racine seule. Mutation retirée, fichier identique à la version commitée.
 
-### 🧪 T1.2 — Vérification indépendante
+### ✅ T1.2 — Vérification indépendante
 
 - Objectif : une revue qui ne part pas de la conclusion du rédacteur.
 - Sources : diff de T0.1 à T1.1, ce plan, ADR-0323, ADR-0351, ADR-0352.
@@ -175,12 +175,13 @@ D1 est le choix de l'auteur. D2 à D8 sont des propositions du rédacteur ; l'ap
 - Validation : rapport CONFIRMED ou liste de corrections, chacune corrigée par un commit de la tâche concernée.
 - Commit : aucun si CONFIRMED ; sinon `fix(...)` par correction, plan mis à jour dans le même commit.
 - **Relecture de l'exécutant, pas indépendante (2026-12-21).** L'exécutant travaille seul sur ce lancement : la relecture ci-dessous est la sienne, la revue indépendante reste à faire (raison du 🧪). Relu contre D2 à D8 : la clé n'est lue qu'au constructeur et en tête de `CaptureStep` (`HasAnimationChanged`, seul appelant de `_capturedAnimationState` et `_capturedAnimationGraph`), jamais au `Flush` ni au `Reset` ; une pose de rendu neuve (changement de runtime ou d'horloge, `SkinnedMeshComponent.SyncRenderPose`) relit la clé à sa construction. Sans changement d'animation, `ShouldCut` vaut `IsCompensated` et `e_coupe` est calculé comme avant : ADR-0352 bit pour bit (tests de T0.1 étape 1 et variantes d'ADR-0352 inchangés). Aucun chemin nouveau n'alloue (test de 100 pas). Noms : 0 occurrence du motif large sur chaque commit. Aucune correction. Statut mis à jour dans le commit de T2.1, T1.2 n'ayant pas de commit propre.
+- **Vérification indépendante (2026-12-21) : CONFIRMED avec réserves.** Builds des deux solutions et de `CasaEngine.Tests` sans erreur, suite complète verte (13 862), check-docs strict à 0 ; mutations tuées (règle débranchée : 38 échecs, tous à changement d'animation ; lecture au `Flush` : 2 ; seuil `e_racine` : 5) ; allocation nulle ; contrôle des noms à 0 sur les sept commits. Le fondu refusé sur une horloge pilotée est correct et suffisant (la règle lit l'état du contrôleur, le fondu de l'hôte est testé) ; le test omis par D8 est traité ; les 0,667 m de l'acteur partiel sont attendus (`e_coupe` : le clip ne recule que de 0,45 du saut de 1,2 m, mesuré depuis le dernier dessin avant le placement). Réserves non bloquantes : le test de rattrapage différé ne tue pas seul la mutation de lecture au `Flush` (cas symétrique non testé) ; la recette de l'auteur (T2.1). Captures refaites au millimètre près dans `D:/development/r7-runs/placement-clip-cut-20261221/verify/` ; touches S, R et Espace reçues (`SendInput` avec code de balayage).
 
 ---
 
 ## Phase 2 — Recette et documentation
 
-### 🧪 T2.1 — Captures d'après et recette
+### ✅ T2.1 — Captures d'après et recette
 
 - Objectif : planche avant / après pour l'auteur.
 - Fichiers : notes de démo ([demos-check-notes.md](../engine/demos-check-notes.md)) ; planches hors dépôt.
@@ -195,6 +196,7 @@ D1 est le choix de l'auteur. D2 à D8 sont des propositions du rédacteur ; l'ap
 - Commit : `docs(demos): record the placement and clip change cut recipe`
 - **Fait, en attente de la recette de l'auteur (2026-12-21).** Captures « après » à α = 0, 0,25 et 0,5 sur `1a7eb76cf` dans `D:/development/r7-runs/placement-clip-cut-20261221/after/`, planche `sheet-step-10-before-after.png` et `README.md` à la racine du dossier (tableau des écarts par acteur). Relevé : « partial » à 0,667 m dès α = 0 (avant : 1,200 → 0,933 m) ; non compensé 1,207 m et tourné 0,529 m constants (coupés, `Idle` relancé) ; « no change » 1,200 m comme avant ; compensés 0,015 m comme avant. Les quatre attendus tiennent. Notes de démo mises à jour, avec R4 : l'acteur « no change » remplace la recette « racine seule » d'ADR-0352.
   - **Touches S, R et Espace : essai non fait.** Envoyées à la démo tenue (`SendKeys`, puis `SetForegroundWindow` et `keybd_event`, fenêtre au premier plan), elles ne sont pas reçues : les captures restent au pas 10 tenu (`keys/` et son `README.md`). Le code de ces touches n'a pas changé dans ce chantier ; leur essai reste à la recette de l'auteur.
+- Recette de l'auteur du 2026-12-22, faite sur les captures du vérificateur (`D:/development/r7-runs/placement-clip-cut-20261221/verify/`, touches comprises), citée mot pour mot : « Recette OK, fusionne — Je consigne la recette et fusionne en avance rapide sur le main local du moteur (sans push). »
 
 ### ✅ T2.2 — ADR-0355 et documentation
 
