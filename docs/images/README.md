@@ -38,5 +38,4 @@ A scenario row of the table below has this form:
 
 | File | Shows | Sample copied | Launch command | Driving commands | Date | Commit |
 |---|---|---|---|---|---|---|
-
-No screenshot yet.
+| [editor/sprites-editor-panel.png](editor/sprites-editor-panel.png) | The sprite document of `disc-red`: preview, hotspot cross, Collisions and Hotspot boxes, Inspector (Texture Rectangle, Origin, Sockets (0), Collisions (0)) | `Projects/SpriteDrawOrderSample` | `CasaEngine.Editor.exe --project <copy>/SpriteDrawOrderSample.json --open-asset Images/disc-red.sprite --screenshot-out <out>/panel.png --capture-delay 4` (the file taken is `<out>/panel-final.png`) | none | 2026-12-22 | `5488b53b3` |

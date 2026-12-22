@@ -187,7 +187,7 @@ Public properties of the component: `Color`, `BlendMode`, `DrawOrder`, `Transluc
 
 ## Editor integration
 
-A `.sprite` opens in a sprite document (`GameEditor`, route `TryOpenSpriteAsset`; panel `SpriteAssetInspectorPanel`). Its inspector has four categories: "Texture Rectangle", "Origin", "Sockets" (button "Add Socket") and "Collisions" (buttons "Add Rectangle" and "Add Circle"). The component shows as "Static Sprite" and the sort component as "2D Depth Sortable" (`DisplayName`). The sprite panel does not edit `psx_semi_transparency` nor the sheet; the save keeps both. The editor guide of the sprite tools is not written yet.
+A `.sprite` opens in a sprite document (`GameEditor`, route `TryOpenSpriteAsset`; panel `SpriteAssetInspectorPanel`). Its inspector has four categories: "Texture Rectangle", "Origin", "Sockets" (button "Add Socket") and "Collisions" (buttons "Add Rectangle" and "Add Circle"). The component shows as "Static Sprite" and the sort component as "2D Depth Sortable" (`DisplayName`). The sprite panel does not edit `psx_semi_transparency` nor the sheet; the save keeps both. The tool is described in the [sprite editor guide](../editor/sprites-editor.md).
 
 ## Constraints
 
@@ -239,6 +239,7 @@ Defects of [the review](../audits/retrodoc-review-sprites.md) that touch the beh
 
 - Pages of the system: [static-sprite-component.md](static-sprite-component.md), [oriented-sprites.md](oriented-sprites.md), [sprite-psx-semi-transparency.md](sprite-psx-semi-transparency.md).
 - Neighbouring systems: [animation2d-composed-format-v1.md](animation2d-composed-format-v1.md) (animated sprites), [tilemaps-gestion-profondeur.md](tilemaps-gestion-profondeur.md), [scrolling-layers.md](scrolling-layers.md), [cellular-layers.md](cellular-layers.md), [effect-quads.md](effect-quads.md), [screen-effects.md](screen-effects.md), [video.md](video.md), [rendering-2d-3d-spaces.md](rendering-2d-3d-spaces.md).
+- Editor guide: [../editor/sprites-editor.md](../editor/sprites-editor.md).
 - Architecture: [../architecture/sprites.md](../architecture/sprites.md) (the renderer queue, the sort and draw order, GPU states, ownership, serialization).
 - Spec: [sprite-rendering](../../openspec/specs/sprite-rendering/spec.md).
 - Review: [retrodoc-review-sprites.md](../audits/retrodoc-review-sprites.md).

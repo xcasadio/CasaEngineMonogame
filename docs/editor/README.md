@@ -40,6 +40,10 @@ One line per document, grouped by theme. Each document starts with a header bloc
 - [graph_node_architecture_recommendation.md](graph_node_architecture_recommendation.md) — Partial. The generic node-graph control and document model exist in MGUI; CasaEngine has no graph editor, graph asset or graph compiler yet. This document states the existing MGUI contract and the layering rules; the plan is in …
 - [graph_node_architecture_recommendation-design-notes.md](graph_node_architecture_recommendation-design-notes.md) — Design only. Recommended, not yet built, integration of node graphs in CasaEngine: editor document, domain node library, runtime representation, dialogue graph as first slice, versions plan.
 
+## Asset editors
+
+- [sprites-editor.md](sprites-editor.md) — Implemented. The document of a `.sprite` asset: a preview with the hotspot and collision shapes drawn over it, and an Inspector to edit the texture rectangle, origin, sockets and collisions, with undo, redo and save.
+
 ## UI Screen Editor
 
 <!-- docs-restructure: T4.11 -->
