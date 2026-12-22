@@ -44,7 +44,7 @@
 
 ## Update and render order
 
-<!-- The order in which the system updates and draws, and what fixes that order. Proof: the pipeline or scheduler code. Say when the order is only implied. -->
+<!-- The order in which the system updates and draws, and what fixes that order; name every path that draws or flushes outside that order (immediate draw, off-screen flush). Proof: the pipeline or scheduler code. Say when the order is only implied. -->
 
 ## Data flows
 
@@ -84,7 +84,7 @@
 
 ## Patterns in use
 
-<!-- Patterns the code really uses, named by where they appear. Proof: type paths; no pattern named by taste. -->
+<!-- Patterns the code really uses, named by where they appear; the duplicates listed by the review are stated here as facts, with the link to the review. Proof: type paths; no pattern named by taste. -->
 
 ## Related ADRs
 

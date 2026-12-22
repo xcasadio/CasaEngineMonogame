@@ -1,8 +1,8 @@
 # Sprites
 
 > **Status:** Implemented
-> **Verified against:** `be96259fb`
-> **Verification:** code, build, tests
+> **Verified against:** `be615027a`
+> **Verification:** code, build, tests, manual check missing
 > **Summary:** Entry point of the sprite system: the `.sprite` asset, the `StaticSpriteComponent` that draws it in the world, the shared `SpriteRendererComponent` queue, draw ordering (z, draw order, translucent, sort key), blend modes, colour scale, screen texel snap, collision volumes, PSX semi-transparency and free quads; it links the detailed pages instead of repeating them.
 > **Code:** `CasaEngine/Framework/Assets/Sprites/`, `CasaEngine/Framework/Scene/Entities/Components/StaticSpriteComponent.cs`, `SpriteCollisionHelper.cs`, `DepthSortable2DComponent.cs`, `CasaEngine/Framework/Application/Components/SpriteRendererComponent.cs`, `CasaEngine/Framework/Rendering/Depth/`, `CasaEngine/Content/Shaders/SpriteBatch.fx`, `PsxQuad.fx`, `ScreenTexelSprite.fx`
 
@@ -42,9 +42,9 @@ This page is the entry point of the system. The detailed pages are [static-sprit
 
 ### Blend modes
 
-> **PSX imitation:** this feature reproduces a PlayStation hardware behaviour (the average, additive and subtractive blend modes of the PSX GPU, with the destination alpha preserved). See [the review](../audits/retrodoc-review-sprites.md).
+> **PSX imitation:** this feature reproduces a PlayStation hardware behaviour (the average, additive and subtractive blend modes of the PSX GPU). See [the review](../audits/retrodoc-review-sprites.md).
 
-`blend_mode` applies to the whole sprite. `AlphaBlend` is the non-premultiplied `SourceAlpha / InverseSourceAlpha`; `Additive` is `dst + src`, saturated; `Subtractive` is `dst - src` saturated at zero (`ReverseSubtract`). The renderer sets the blend state once per contiguous run of entries of the same mode, in the order of the sorted queue; it never reorders the queue for a blend state.
+`blend_mode` applies to the whole sprite. `AlphaBlend` is the non-premultiplied `SourceAlpha / InverseSourceAlpha`; `Additive` is `dst + src`, saturated; `Subtractive` is `dst - src` saturated at zero (`ReverseSubtract`). The renderer sets the blend state once per contiguous run of entries of the same mode, in the order of the sorted queue; it never reorders the queue for a blend state. The additive and subtractive states preserve the destination alpha; `AlphaBlend` does not (`BlendState.NonPremultiplied`), see the [limits of the PSX page](sprite-psx-semi-transparency.md#limits).
 
 ### Colour scale
 
@@ -153,7 +153,7 @@ Defaults when a key is absent: `render_pass` `YSortedWorld`, `sorting_layer` 300
 
 ## Required components
 
-- The sprite is the **root component** of its entity, or a child component of another scene component (for a picture attached to a camera, see [oriented-sprites.md](oriented-sprites.md#attaching-a-picture-to-a-camera)).
+- The sprite is the **root component** of its entity, or a child component of another scene component (for a picture attached to a camera, see [oriented-sprites.md](oriented-sprites.md#attaching-a-picture-to-a-camera)). A sprite does not draw its own child components (see the limitations).
 - `DepthSortable2DComponent` is an optional component of the same entity (`components` of the entity node). Its presence switches the sprite to the keyed regime. It is a component of the entity: `StaticSpriteComponent` finds it with `Owner.GetComponent<DepthSortable2DComponent>()` in `InitializeWithWorld`.
 - `SpriteRendererComponent` is a game component, not an entity component.
 - `Renderer2DComponent` and `Rendering/Draw2D/` (`Line2dRenderer`) are not part of the path that draws world sprites. `Renderer2DComponent` is a `SpriteBatch` queue drawn on the screen (it implements `IViewFlushableRenderer` and `IPostTonemapRenderer`) for texts, lines and debug rectangles; its callers in the repository are the demos and `NavigationDebugDraw2D`. Its sprite methods have no caller found by the review. The review judges the pair misplaced in this system and leaves the system that should own it to the author. See [the review](../audits/retrodoc-review-sprites.md#5-rattachements-p21).
@@ -164,12 +164,12 @@ Defaults when a key is absent: `render_pass` `YSortedWorld`, `sorting_layer` 300
 2. **Entry in a world.** `InitializeWithWorld` takes the renderer, finds the optional `DepthSortable2DComponent`, resolves the name through the catalogue, acquires the `SpriteData` and the sheet texture, and builds the collision bodies when the component is active.
 3. **Update.** The motion and the tint advance with the received time; the collision bodies follow the component. Nothing else changes by itself from one frame to the next: no feature of the system advances per frame.
 4. **Draw.** An entity that is not active in a world or not visible in its hierarchy is not drawn. `StaticSpriteComponent.Draw` queues one entry on the renderer, when the sprite and its texture exist.
-5. **Flush.** For each view, `SpriteRendererComponent.Flush` sorts the queue, uploads the vertices, draws each entry with the effect, restores the device states it changed, and empties the queue.
+5. **Flush.** For each view, `World.Draw` queues the sprites of the entities inside the frustum of the view, then `SpriteRendererComponent.Flush` sorts the queue, uploads the vertices, draws each entry with the effect, restores the depth, rasterizer, sampler 0, blend and scissor states, and empties the queue. The vertex buffer and index buffer bindings stay set.
 6. **Unload.** `Detach` removes the collision bodies and gives back the sprite and the sprite data hold.
 
 ## C# usage
 
-The component is data driven; the code usually changes it at run time. Origin: `CasaEngine.Tests/Scene/StaticSpriteComponentMotionTintTests.cs`, `Move_AdvancesAtConstantSpeedWithTheReceivedTime` (namespace `CasaEngine.Framework.Scene.Entities.Components`):
+The component is data driven; the code usually changes it at run time. Origin: `CasaEngine.Tests/Scene/StaticSpriteComponentMotionTintTests.cs`, `Move_AdvancesAtConstantSpeedWithTheReceivedTime` (namespaces `CasaEngine.Framework.Scene.Entities.Components` and `Microsoft.Xna.Framework`):
 
 ```csharp
 var sprite = new StaticSpriteComponent();
@@ -187,7 +187,7 @@ Public properties of the component: `Color`, `BlendMode`, `DrawOrder`, `Transluc
 
 ## Editor integration
 
-A `.sprite` opens in a sprite document (`GameEditor`, route `TryOpenSpriteAsset`; panel `SpriteAssetInspectorPanel`). Its inspector has four categories: "Texture Rectangle", "Origin", "Sockets" (button "Add Socket") and "Collisions" (buttons "Add Rectangle" and "Add Circle"). The component shows as "Static Sprite" and the sort component as "2D Depth Sortable" (`DisplayName`). The sprite panel does not edit `psx_semi_transparency` nor the sheet; the save keeps both. The tool is described in the [sprite editor guide](../editor/sprites-editor.md).
+A `.sprite` opens in a sprite document (`GameEditor`, route `TryOpenSpriteAsset`; panel `SpriteAssetInspectorPanel`). Its inspector has four categories: "Texture Rectangle", "Origin", "Sockets (n)" (button "Add Socket") and "Collisions (n)" (buttons "Add Rectangle" and "Add Circle"). The component shows as "Static Sprite" and the sort component as "2D Depth Sortable" (`DisplayName`). The sprite panel does not edit `psx_semi_transparency` nor the sheet; the save keeps both. The tool is described in the [sprite editor guide](../editor/sprites-editor.md).
 
 ## Constraints
 
@@ -196,16 +196,17 @@ A `.sprite` opens in a sprite document (`GameEditor`, route `TryOpenSpriteAsset`
 - `blend_mode` and `color_scale` follow the exact rules of the static sprite page (exact enum name, 0 to 2).
 - A keyed sprite and a non-keyed sprite do not mix by z: the keyed entry leaves the z order. Give every sprite of a layer the same regime.
 - Blended sprites of different z write depth in the order above; sprites that must blend over each other keep one z and take different `draw_order` values ([static-sprite-component.md](static-sprite-component.md#draw-order-of-a-blended-sprite)).
-- The sprite shaders discard a texel whose alpha is at most 0.01 (`SpriteBatch.fx`, `PsxQuad.fx`, `ScreenTexelSprite.fx`).
+- The sprite shaders discard a texel whose alpha, multiplied by the alpha of `color`, is at most 0.01 (`SpriteBatch.fx`, `PsxQuad.fx`, `ScreenTexelSprite.fx`).
 - The sprite is drawn with face culling (`CullCounterClockwise`); a sprite seen from behind is not drawn ([oriented-sprites.md](oriented-sprites.md#limits)). Free PSX quads are drawn without culling.
 
 ## Limitations
 
 Defects of [the review](../audits/retrodoc-review-sprites.md) that touch the behaviour described here:
 
-- **Loading, D5.** `DepthSortable2DComponent.Load` replaces a value it cannot read (an unknown `render_pass` or `sort_mode`, a `sorting_layer` that is not an integer) by the default, without a log. `StaticSpriteComponent` refuses its invalid values with an `InvalidDataException`.
+- **Loading, D5.** `DepthSortable2DComponent.Load` replaces a value it cannot read (an unknown `render_pass` or `sort_mode`, a `sorting_layer` that is not an integer) by the default, without a log; an integer outside the `int` range throws an `OverflowException` without context (`ReadInt32`). `StaticSpriteComponent` refuses its invalid values with an `InvalidDataException`.
 - **Loading, D6.** A `.sprite` without `location`, `hotspot` or `sprite_sheet_asset_id`, or a volume without `location` or `orientation`, or a socket without `position`, fails the load without naming the file or the field (a `NullReferenceException` or an `ArgumentNullException`).
 - **PSX mode, D16.** `psx_semi_transparency` is documented by name, but the reader (`Enum.TryParse`) also accepts a number written as a string: `"2"` is read as `Mode1` without a log.
+- **Child components.** `StaticSpriteComponent.Draw` does not call `SceneComponent.Draw`, which is the method that draws the children. A component that is a child of a sprite is therefore not drawn through it; `Update` still reaches the children, and the bounds of the entity count its drawable children (`SceneComponent.ExpandByDrawableDescendants`). Found while verifying this guide; not listed in the review.
 - **Static sprite and PSX, D11 (open question).** `StaticSpriteComponent.Submit` does not pass `SpriteData.PsxSemiTransparency` to the renderer: a sprite that carries the field is drawn with the `blend_mode` of the component. Whether this is intended is not decided.
 - **Mirror, D10.** `StaticSpriteComponent.SpriteEffect` is a public property that nothing reads: `Submit` draws through overloads that force `SpriteEffects.None`, `Load` does not read it and the editor does not save it.
 - **Collision debug draw, D8.** The runtime outline (`IsDrawCollisionsEnabled`) draws rectangle volumes only; circle volumes (created by "Add Circle", simulated by the physics) are not drawn. Compound, polygon and line shapes are not drawn either. `SpriteCollisionHelper.UpdateBodyTransformation` places rectangles and circles only and throws a `NotSupportedException` for another shape.
@@ -232,6 +233,7 @@ Defects of [the review](../audits/retrodoc-review-sprites.md) that touch the beh
 - `StartMove` with a speed that is not a finite number above 0, or a non-finite target; `StartTint` with a negative or infinite duration; `ColorScale` outside 0..2: `ArgumentOutOfRangeException`.
 - Drawing a disposed texture: `ArgumentException` (`SpriteRendererComponent.DrawSprite`, `DrawPsxQuad`); a null one: `ArgumentNullException`.
 - An unknown `psx_semi_transparency` name: logged as an error and read as `None`. A name of a mode that is a number: see D16.
+- A collision volume whose `collision_profile` is a name that the project does not define: `InvalidOperationException` "Unknown collision profile '<name>'." (`CollisionProfiles.GetProfileId`, called by `SpriteCollisionHelper.ResolveProfileId` when `StaticSpriteComponent` builds its bodies). An empty name is the Trigger profile. The debug outline falls back to Trigger instead of throwing.
 - A snapped sprite without a screen grid: one warning per component, "screen_texel_snap is set but the sprite does not project to an axis-aligned rectangle with a constant texel size; it is drawn without the snap."
 - A `draw_order` on an entity that has a `DepthSortable2DComponent`: it is ignored, the sort key decides.
 
@@ -240,6 +242,7 @@ Defects of [the review](../audits/retrodoc-review-sprites.md) that touch the beh
 - Pages of the system: [static-sprite-component.md](static-sprite-component.md), [oriented-sprites.md](oriented-sprites.md), [sprite-psx-semi-transparency.md](sprite-psx-semi-transparency.md).
 - Neighbouring systems: [animation2d-composed-format-v1.md](animation2d-composed-format-v1.md) (animated sprites), [tilemaps-gestion-profondeur.md](tilemaps-gestion-profondeur.md), [scrolling-layers.md](scrolling-layers.md), [cellular-layers.md](cellular-layers.md), [effect-quads.md](effect-quads.md), [screen-effects.md](screen-effects.md), [video.md](video.md), [rendering-2d-3d-spaces.md](rendering-2d-3d-spaces.md).
 - Editor guide: [../editor/sprites-editor.md](../editor/sprites-editor.md).
+- Tutorial: [../tutorials/sprites.md](../tutorials/sprites.md) (draw order and blend mode on a copy of `Projects/SpriteDrawOrderSample`).
 - Architecture: [../architecture/sprites.md](../architecture/sprites.md) (the renderer queue, the sort and draw order, GPU states, ownership, serialization).
 - Spec: [sprite-rendering](../../openspec/specs/sprite-rendering/spec.md).
 - Review: [retrodoc-review-sprites.md](../audits/retrodoc-review-sprites.md).

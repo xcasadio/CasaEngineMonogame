@@ -1,7 +1,7 @@
 <!-- Template. Copy it, replace every <placeholder>, delete every HTML comment.
      Keep one section per heading, in this order, none added and none removed.
      A section that does not apply to the system stays, with the single line "Not applicable: <reason>".
-     Audience: new users. A tutorial exists only if the features it needs exist. Prefer an existing demo or sample over an artificial example. Work on a temporary copy of a sample of Projects/, outside the repository. A step an agent could not replay is marked as such.
+     Audience: new users. A tutorial exists only if the features it needs exist. Prefer an existing demo or sample over an artificial example. Work on a temporary copy of a sample of Projects/, outside the repository. A step an agent could not replay is marked as such. A fact observed on replay that limits a step (a side effect, a file rewritten) is written in the section of that step: the template has no limitations section.
 -->
 
 # <Tutorial title>
@@ -36,7 +36,7 @@
 
 ## Ordered steps
 
-<!-- Numbered steps, one action each, with the exact labels or commands. Proof: each step was replayed, or is marked "Not replayed: <reason>". -->
+<!-- Numbered steps, one action each, with the exact labels or commands. Proof: each step was replayed as written, or is marked "Not replayed: <reason>"; a step replayed by another means (a remote command in place of a click) says so, at the step or in one short list at the end of the section. The command written in a step is the command that was replayed: any option the replay added (for example --remote) is written too. -->
 
 ## Editor actions
 
@@ -56,7 +56,7 @@
 
 ## Screenshots
 
-<!-- Real screenshots taken by automation, one line each in docs/images/README.md. Proof: file under docs/images/tutorials/, named <slug>-<name>.png. A screenshot out of reach is not drawn and not described here: report it to the coordinator, who records it in docs/documentation-coverage.md. With no screenshot at all, write "Not applicable: <reason>". -->
+<!-- Real screenshots taken by automation, one line each in docs/images/README.md; say whether replaying the row takes the screenshot again. Proof: file under docs/images/tutorials/, named <slug>-<name>.png. A screenshot out of reach is not drawn and not described here: report it to the coordinator, who records it in docs/documentation-coverage.md. With no screenshot at all, write "Not applicable: <reason>". -->
 
 ## Links
 

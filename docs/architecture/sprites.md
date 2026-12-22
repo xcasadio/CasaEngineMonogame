@@ -1,8 +1,8 @@
 # Sprites architecture
 
 > **Status:** Implemented
-> **Verified against:** `be96259fb`
-> **Verification:** code
+> **Verified against:** `be615027a`
+> **Verification:** code, build, manual check missing
 > **Summary:** How a `.sprite` asset becomes pixels: the asset types, the sprite renderer queue and its sort and draw order, the three sprite shaders, the GPU states it sets, who owns what, how the file is read and written, the editor tooling around it, and the defects the review found.
 > **Code:** `CasaEngine/Framework/Assets/Sprites/`, `CasaEngine/Framework/Application/Components/SpriteRendererComponent.cs`, `CasaEngine/Framework/Application/Components/Renderer2DComponent.cs`, `CasaEngine/Framework/Scene/Entities/Components/StaticSpriteComponent.cs`, `CasaEngine/Framework/Scene/Entities/Components/SpriteCollisionHelper.cs`, `CasaEngine/Framework/Scene/Entities/Components/DepthSortable2DComponent.cs`, `CasaEngine/Framework/Rendering/Depth/`, `CasaEngine/Framework/Rendering/Draw2D/`, `CasaEngine/Framework/Rendering/ScreenTexelGrid.cs`, `CasaEngine/Content/Shaders/SpriteBatch.fx`, `PsxQuad.fx`, `ScreenTexelSprite.fx`, `CasaEngine.EditorServices/EditorAssetJsonSerializer.cs` (`SaveSpriteData`), `CasaEngine.EditorServices/EditorEntityJsonSerializer.cs`, `CasaEngine.Editor/Controls/SpriteAssetInspectorPanel.cs`, `SpritePreviewViewport.cs`, `CasaEngine.Editor/Runtime/EditorSpritePreviewComponent.cs`, `CasaEngine.Editor/Runtime/Overlays/EditorSpriteOverlayRenderer.cs`, `CasaEngine.Editor/ContentBrowser/Services/SpriteSceneThumbnailRenderer.cs`
 
@@ -45,9 +45,9 @@ Crossings of the line, as the code has them:
 
 What the system uses:
 
-- Assets: `AssetContentManager` (`Acquire`, `LoadCopy`, `Replace`), `AssetHandle<T>`, `AssetCatalog`, `AssetLoader<T>` registered for `SpriteData` in `AssetLoaderRegistry.RegisterLoaders`, and the `Texture` asset (`CasaEngine/Framework/Assets/Textures/Texture.cs`) that holds the `Texture2D`.
-- Scene: `Entity`, `SceneComponent`, `World` (`World.Draw`, `World.CurrentRenderFrame`, `World.PhysicsWorld`), `CameraComponent`.
-- Rendering: `RenderFrame`, `IViewFlushableRenderer`, `IPostTonemapRenderer`, `Line3dRendererComponent` (debug shapes), `ScreenTexelGrid`, `ColorPipeline.fxh` (included by the three shaders), `BuiltInShaderCatalog`.
+- Assets: `AssetContentManager` (`CasaEngine/Framework/Assets/AssetContentManager.cs`: `Acquire`, `LoadCopy`, `Replace`), `AssetHandle<T>`, `AssetCatalog`, `AssetLoader<T>` registered for `SpriteData` in `AssetLoaderRegistry.RegisterLoaders`, and the `Texture` asset (`CasaEngine/Framework/Assets/Textures/Texture.cs`) that holds the `Texture2D`.
+- Scene: `Entity` (`CasaEngine/Framework/Scene/Entities/Entity.cs`), `SceneComponent`, `World` (`CasaEngine/Framework/Scene/World/World.cs`: `World.Draw`, `World.CurrentRenderFrame`, `World.PhysicsWorld`), `CameraComponent`.
+- Rendering: `RenderFrame`, `IViewFlushableRenderer`, `IPostTonemapRenderer`, `Line3dRendererComponent` (debug shapes), `ScreenTexelGrid`, `ColorPipeline.fxh` (included by the three shaders), `BuiltInShaderCatalog` (`CasaEngine/Framework/Rendering/Shaders/BuiltInShaderCatalog.cs`), `RenderPipeline` (`CasaEngine/Framework/Rendering/RenderPipeline.cs`), `DefaultViewPipeline` (`CasaEngine/Framework/Rendering/DefaultViewPipeline.cs`), `JsonHelper` (`CasaEngine/Core/Serialization/JsonHelper.cs`, the readers of the `.sprite` keys).
 - Physics: `IPhysicsWorld` (`CreateGhostObject`, `SpacePolicy.Lower`), `PhysicsBody`, `GameSettings.PhysicsEngineSettings.CollisionProfiles`.
 
 What uses the sprite renderer (`SpriteRendererComponent`), found with `rg` and CodeGraph; the absence of a caller in these tools is not a proof:
@@ -57,12 +57,14 @@ What uses the sprite renderer (`SpriteRendererComponent`), found with `rg` and C
 | `StaticSpriteComponent` | `CasaEngine/Framework/Scene/Entities/Components/StaticSpriteComponent.cs` | `DrawSprite` by world transform |
 | `AnimatedSpriteComponent` | `CasaEngine/Framework/Scene/Entities/Components/AnimatedSpriteComponent.cs` | `DrawSprite`, `DrawPsxQuad` |
 | `TileMapComponent`, `Tile` | `CasaEngine/Framework/Scene/Entities/Components/TileMapComponent.cs`, `CasaEngine/Framework/Assets/TileMap/Tile.cs` | `DrawSprite`, `DrawStaticBatch` |
-| `TileMapSurfaceComponent` | `CasaEngine/Framework/Rendering/TileMapSurfaceComponent.cs` | resolves the renderer (`ResolveSpriteRenderer`) |
+| `TileMapSurfaceComponent` | `CasaEngine/Framework/Rendering/TileMapSurfaceComponent.cs` | `Flush`, on its own surface, outside the view pipeline (the renderer comes from `ResolveSpriteRenderer`) |
 | `ScrollingLayerComponent`, `CellularLayerComponent` | `CasaEngine/Framework/Application/Components/` | `DrawSprite` |
 | `VideoSpriteComponent` | `CasaEngine/Framework/Scene/Entities/Components/VideoSpriteComponent.cs` | `DrawSprite` of a raw texture |
-| `ScreenEffectComponent` | `CasaEngine/Framework/Application/Components/ScreenEffectComponent.cs` | `DrawSprite` |
+| `ScreenEffectComponent` | `CasaEngine/Framework/Application/Components/ScreenEffectComponent.cs` | `DrawSprite` (through `SubmitOverlay`): in the `BelowUI` layer during its `Update`, flushed by the view pipeline; in the `AboveUI` layer followed by `Flush` in its post-UI `Draw(GraphicsDevice, RenderView, in RenderFrame)` |
 | `EffectQuadComponent` | `CasaEngine/Framework/Application/Components/EffectQuadComponent.cs` | `DrawPsxQuad` |
 | `EditorSpritePreviewComponent`, `EditorTexturePreviewComponent` | `CasaEngine.Editor/Runtime/` | `DrawSprite` |
+
+Other types named below: `ScreenEffectService` (`CasaEngine/Framework/Rendering/ScreenEffects/ScreenEffectService.cs`), `SkinnedMaterialCoverage` (`CasaEngine/Framework/Rendering/Models/SkinnedMaterialCoverage.cs`), `NavigationDebugDraw2D` (`CasaEngine/Framework/AI/Navigation/NavigationDebugDraw2D.cs`), `ViewBackgroundRendererComponent` (`CasaEngine/Framework/Rendering/ViewBackgroundRendererComponent.cs`), `OverlayViewPipeline` (`CasaEngine.Editor/Runtime/Rendering/OverlayViewPipeline.cs`), `CutsceneActionPropertyEditor` (`CasaEngine.EditorServices/Cutscenes/CutsceneActionPropertyEditor.cs`), `GameEditor` (`CasaEngine.Editor/GameEditor.cs`), `ContentBrowserPanel` and `WorldViewportPanel` (`CasaEngine.Editor/Controls/`), `DocumentInspectorHistory` (`CasaEngine.Editor/Inspector/DocumentInspectorHistory.cs`), `PreviewWorldDriver` (`CasaEngine.Editor/Runtime/PreviewWorldDriver.cs`).
 
 Who uses `StaticSpriteComponent` itself: the cutscene actions call `StartMove` and `StartTint` (`CasaEngine/Framework/Cutscenes/CutsceneActionCoroutineFactory.cs`), and `CasaEngineGame` refreshes it on a sprite hot reload.
 
@@ -74,7 +76,7 @@ Who uses `StaticSpriteComponent` itself: the cutscene actions call `StartMove` a
 |---|---|---|
 | `SpriteData` | `CasaEngine/Framework/Assets/Sprites/SpriteData.cs` | The loaded `.sprite`: sheet id, rectangle in the sheet, hotspot (`Origin`), PSX mode, sockets, collision shapes. Reads the JSON. |
 | `Sprite` | `CasaEngine/Framework/Assets/Sprites/Sprite.cs` | A `SpriteData` plus a hold on its sheet `Texture`. Whoever creates it disposes it. |
-| `Collision2d`, `Socket` | `CasaEngine/Framework/Assets/Sprites/Collision2d.cs`, `CasaEngine/Framework/Assets/Sprites/Socket.cs` | Authoring volume (pose, shape, collision profile name, tag) and named point of a sprite. |
+| `Collision2d`, `Socket` | `CasaEngine/Framework/Assets/Sprites/Collision2d.cs`, `CasaEngine/Framework/Assets/Sprites/Socket.cs` | Authoring volume (pose, shape, collision profile name, tag) and named point of a sprite. The volume has a `Rotation` that nothing applies (see [Data flows](#data-flows), Collisions). |
 | `SpriteDataBoundsCalculator` | `CasaEngine/Framework/Assets/Sprites/SpriteDataBoundsCalculator.cs` | Local bounds and visual centre of a sprite; used by the bounding box of the components and by the editor thumbnails. |
 | `SpritePsxSemiTransparency` | `CasaEngine/Framework/Assets/Sprites/SpritePsxSemiTransparency.cs` | Enum `None`, `Mode0` to `Mode3`. |
 | `StaticSpriteComponent` | `CasaEngine/Framework/Scene/Entities/Components/StaticSpriteComponent.cs` | The sprite of an entity: resolves the asset, holds it, moves and tints over time, builds the physics bodies, submits the draw. |
@@ -108,7 +110,7 @@ Drawing:
 
 - The renderer is created in `CasaEngineGame` (`new SpriteRendererComponent(this)`) and is the fourth entry of the `IViewFlushableRenderer` list given to `RenderPipeline`.
 - `SpriteRendererComponent.DrawSprite` is a family of overloads. They differ by the way the sprite is placed (position, rotation and scale, or a world matrix), the way it is ordered (a `RenderSortKey2D`, or the Z with a `drawOrder`), and the extras (`SpriteBlendMode`, `translucent`, `colorScale`, scissor, PSX mode, `ignoresDepth`, screen texel owner). All of them end in one private `DrawSprite(Texture2D, ...)` that fills a `SpriteDisplayData`.
-- Other entries: `DrawPsxQuad` (four free corners), `DrawStaticBatch` (a prepared vertex buffer, used by the tile map), `DrawDirectly` (a full-screen texture), `Flush`.
+- Other entries: `DrawPsxQuad` (four free corners), `DrawStaticBatch` (a prepared vertex buffer, used by the tile map; it draws at once, nothing is queued), `DrawDirectly` (a full-screen texture), `Flush` (called by the view pipeline, and directly by `TileMapSurfaceComponent` and `ScreenEffectComponent`).
 
 Editor:
 
@@ -119,9 +121,9 @@ Editor:
 
 `SpriteRendererComponent`:
 
-1. The constructor adds the component to `Game.Components`, sets its update and draw orders to `ComponentUpdateOrder.Line3dComponent` and `ComponentDrawOrder.Line3dComponent`, and builds the depth, blend and rasterizer state objects. It does not override `Draw(GameTime)`: it draws only inside `Flush`.
+1. The constructor adds the component to `Game.Components`, sets its update and draw orders to `ComponentUpdateOrder.Line3dComponent` and `ComponentDrawOrder.Line3dComponent`, and builds two depth-stencil state objects and one blend state object (the rasterizer states are the MonoGame stock ones). It does not override `Draw(GameTime)`: it draws only inside `Flush`.
 2. `LoadContent` creates a `VertexBuffer` of `NbSprites * 4` (40 000) vertices and an `IndexBuffer` of six indices `{0, 1, 2, 0, 2, 3}`, loads `SpriteBatch.fx` through `Game.Content`, and gets the `Line3dRendererComponent`.
-3. Per view and per frame: the callers add entries during `World.Draw`; `Flush` sorts, uploads and draws them, then `Clear` empties the queue.
+3. Per view and per frame: the callers add entries during `World.Draw` (`ScreenEffectComponent` adds its `BelowUI` overlay during its `Update`); `Flush` sorts, uploads and draws them, then `Clear` empties the queue. `Flush` is called by the view pipeline, and also directly by `TileMapSurfaceComponent` and `ScreenEffectComponent` (see [Update and render order](#update-and-render-order)). `DrawStaticBatch` queues nothing.
 4. The `PsxQuad` and `ScreenTexelSprite` effects are loaded on the first entry that needs them (`GetPsxQuadEffect`, `GetScreenTexelEffect`), inside the draw loop.
 5. `TryReloadBuiltInShader` swaps the `SpriteBatch` effect (shader hot reload).
 6. `Dispose` removes the component from the game (see [Memory and ownership](#memory-and-ownership)).
@@ -154,7 +156,13 @@ Editor document: `TryOpenSpriteAsset` creates a `SpriteAssetInspectorPanel` per 
 7. `LensFlareRendererComponent`
 8. `Renderer2DComponent`
 
-The sprites are therefore drawn after the opaque and transparent meshes of the view, and before the particles.
+The sprites queued during `World.Draw` are therefore drawn after the opaque and transparent meshes of the view, and before the particles.
+
+Three paths do not follow this order:
+
+- `TileMapSurfaceComponent` calls `SpriteRendererComponent.Flush` itself after `TileMapComponent.DrawTileMap`, on its offscreen surface. Its comment says the flush paints the dynamic tiles and empties the sprite queues.
+- `ScreenEffectComponent`, in the `AboveUI` layer, submits its overlay with `DrawSprite` and calls `Flush` at once in its post-UI `Draw(GraphicsDevice, RenderView, in RenderFrame)`, after the interface of the view; in the `BelowUI` layer it submits the overlay during its `Update` and the view pipeline flushes it in the order above (the comment of `SpriteRendererComponent.Flush` names this post-UI hook). `Flush` draws the whole queue, not only the overlay.
+- `DrawStaticBatch` draws its vertex buffer inside the call, with `DrawIndexedPrimitives`, and adds nothing to the queue. `TileMapComponent.TryDrawStaticChunkBatch` calls it during `TileMapComponent.Draw`, that is during `World.Draw`, so the static chunks are drawn before any renderer of the list above is flushed.
 
 **Inside `SpriteRendererComponent.Flush`.** It saves four device states (depth-stencil, rasterizer, sampler 0, blend), sorts the queue with `List<T>.Sort` and `CompareSpriteDisplayData`, writes four vertices per entry, uploads them, runs the draw loop, restores the four states and clears the queue. The scissor rectangle is saved and restored by the draw loop itself. The loop does one `DrawIndexedPrimitives` per entry, at vertex offset `index * 4`, and applies the effect passes for each one. The loop changes the device state per contiguous run of entries that share a value, and never reorders for state:
 
@@ -163,7 +171,7 @@ The sprites are therefore drawn after the opaque and transparent meshes of the v
 | Blend | `SpriteBlendMode` through `GetBlendState` (`AlphaBlend` is `BlendState.NonPremultiplied`; `Additive` and `Subtractive` are two cached static states; `Opaque` is the component's own state) | on a change of mode |
 | Depth | `IgnoresDepth` gives `DepthStencilState.None`; `Translucent` gives the no-write state (test only); otherwise test and write with `LessEqual` | on a change of either flag |
 | Cull | `NoCull` (free quads) gives `CullNone`, otherwise `CullCounterClockwise` | on a change |
-| Alpha window | `AlphaMin`, `AlphaMax` posed on the effect | on a change |
+| Alpha window | `AlphaMin`, `AlphaMax` posed on the effect | on a change on the plain path; `DrawScreenTexelEntry` and `DrawPsxQuadEntry` pose it for every entry |
 | Effect | `ScreenTexelOwner` with a screen grid selects `ScreenTexelSprite.fx`; `PsxQuad` selects `PsxQuad.fx`; otherwise `SpriteBatch.fx` | per entry |
 
 An entry whose owner asked for the screen texel snap but has no screen grid is drawn on the plain path after one warning per owner (`WarnNoScreenGrid`).
@@ -198,7 +206,7 @@ The order is only partly fixed by the data:
 - The comparator does not define a strict weak ordering when a keyed entry holds exactly `RenderSortKey2D.Default`: it then compares equal to every unkeyed entry, while those are ordered between themselves by translucency, Z, draw order and submission. See [the review](../audits/retrodoc-review-sprites.md) (D22).
 - `List<T>.Sort` is not stable; the last comparison on `Submission` makes the order total for unkeyed entries. Two keyed entries with equal keys have no such tie-break in the comparator, and a keyed PSX sprite queues two entries with the same key (see [Data flows](#data-flows)).
 
-**`Renderer2DComponent`.** It is not a world renderer. It is flushed by `Flush` (depth test on) in the list order above, or, in a view that renders through the linear HDR target, it is skipped there and flushed by `RenderPipeline.FlushPostTonemapRenderers` with `FlushPostTonemap` (depth test off), after the tone curve and before the interface (ADR-0107). Its queue holds sprites, texts and lines, drawn in one `SpriteBatch.Begin` and `End` with the settings of `GameSettings.GraphicsSettings`; the order inside the batch is the `SpriteBatch` sort mode, with `ZOrder` as layer depth. It overrides `Draw(GameTime)` as a fallback that calls `Flush(default)`. In the code read, its sprite overloads have no caller; the users found are `NavigationDebugDraw2D` (`DrawRectangle`, `DrawLine`), `CasaEngine.Demos/Demos/ColorPipelineDemo.cs` (`DrawText`) and demos that take its `SpriteBatch` property. See [the review](../audits/retrodoc-review-sprites.md) (X4).
+**`Renderer2DComponent`.** It is not a world renderer. It is flushed by `Flush` (depth test on) in the list order above, or, in a view that renders through the linear HDR target with a pipeline that implements `IScenePhaseViewPipeline` (`CasaEngine/Framework/Rendering/IScenePhaseViewPipeline.cs`) and has `SupportsScenePhase` true (`DefaultViewPipeline`, `SkyBackgroundViewPipeline` in `CasaEngine/Framework/Rendering/SkyBackgroundViewPipeline.cs` over such a pipeline), it is skipped there and flushed by `RenderPipeline.FlushPostTonemapRenderers` with `FlushPostTonemap` (depth test off), after the tone curve and before the interface (ADR-0107). A view whose pipeline is not such a pipeline, as the editor `OverlayViewPipeline`, goes through `RenderView`, which flushes the list in order (`RenderPipeline` logs one warning per pipeline type). Its queue holds sprites, texts and lines, drawn in one `SpriteBatch.Begin` and `End` with the settings of `GameSettings.GraphicsSettings`; the order inside the batch is the `SpriteBatch` sort mode, with `ZOrder` as layer depth. It overrides `Draw(GameTime)` as a fallback that calls `Flush(default)`. In the code read, its sprite overloads have no caller; the users found are `NavigationDebugDraw2D` (`DrawRectangle`, `DrawLine`), `CasaEngine.Demos/Demos/ColorPipelineDemo.cs` (`DrawText`) and demos that take its `SpriteBatch` property. See [the review](../audits/retrodoc-review-sprites.md) (X4).
 
 `Renderer2DComponent.FlushQueues` sets `RasterizerState` and `DepthStencilState` on the device and does not restore them, unlike `SpriteRendererComponent.Flush`. See [the review](../audits/retrodoc-review-sprites.md) (D3).
 
@@ -226,7 +234,7 @@ Steps and symbols:
 3. `StaticSpriteComponent.Submit` calls the world-transform overload of `DrawSprite` with `WorldMatrixWithScale`, colour, `ColorScale`, `BlendMode` and either a key or the draw order (ADR-0151).
 4. The private `DrawSprite(Texture2D, ...)` computes four texture corners from the source rectangle, flips them for `SpriteEffects`, builds the quad matrix from the size, the origin and the Z, multiplies it by the world transform, and adds the entry. A sprite quad is a unit square scaled by the matrix; the vertex positions in the entry are the same four unit-square corners for every sprite.
 5. `Flush` sorts and uploads; the effect gets `ViewProj` once, then `Texture`, `Color`, `World` per entry. `Color` is the entry colour with its red, green and blue scaled by `ColorScale` (`ToShaderColor`); `ColorScale` is checked to be from 0 to 2 (`ValidateColorScale`).
-6. `SpriteBatch.fx` samples the texel, discards it outside the alpha window or when `texel.a <= 0.01`, multiplies it by `Color`, and returns it through `DecodeColor4`. That function comes from `ColorPipeline.fxh`, which was not read for this document; the renderer poses `ColorPipelineIsLinear` on each effect at every flush from `RenderFrame.Environment.LinearColorActive` (ADR-0106).
+6. `SpriteBatch.fx` samples the texel, discards it outside the alpha window, multiplies it by `Color`, discards the product when its alpha is `<= 0.01`, and returns it through `DecodeColor4`. That function comes from `ColorPipeline.fxh`, which was not read for this document; the renderer poses `ColorPipelineIsLinear` on each effect at every flush from `RenderFrame.Environment.LinearColorActive` (ADR-0106).
 
 **Two entries per PSX sprite.** A sprite or a raw texture drawn with a `SpritePsxSemiTransparency` other than `None` is queued as two entries with the same key and Z: the opaque texels (raw alpha in `(0.75 ; 1]`) with the opaque blend state, then the texels flagged STP (raw alpha in `(0.25 ; 0.75]`) with the blend state of the mode (`GetPsxBlendMode`: `Mode0` average, `Mode2` subtractive, `Mode1` and `Mode3` additive). `Mode3` replaces the colour of the second entry with `(64, 64, 64)`. The alpha window is tested in the pixel shader on the sampled alpha, with the point sampling the renderer sets. The mode is read from the `psx_semi_transparency` key of the `.sprite`. The same split is written in three places: `DrawSprite(Sprite, ..., SpritePsxSemiTransparency)`, `DrawPsxQuadCore`, and the internal `DrawSprite(Texture2D, ..., SpritePsxSemiTransparency)`. See [the review](../audits/retrodoc-review-sprites.md) (X7).
 
@@ -246,6 +254,8 @@ Steps and symbols:
 
 **Collisions.** The `collisions` of a `SpriteData` become ghost bodies: `SpriteCollisionHelper.CreateCollisionBody` lowers the shape with `physicsWorld.SpacePolicy.Lower` and creates the body with the profile of `Collision2d.ProfileName` (the `Trigger` profile when it is empty); `UpdateBodyTransformation` places it at `position + (LocalPosition − origin + half size) × scale` on X, and at `position − (LocalPosition − origin + half size) × scale` on Y, with the half size of the rectangle, or the radius for a circle (a circle is placed by its bounding square, like a rectangle). The debug draw of the same volumes is written again in `SpriteRendererComponent.DrawCollision`, `Renderer2DComponent.DrawCollision` and `EditorSpriteOverlayRenderer`; the placement formula is therefore computed in four places. See [the review](../audits/retrodoc-review-sprites.md) (X3).
 
+The `orientation` of a volume (`Collision2d.Rotation`) is read by `Collision2d.Load`, written by `EditorEntityJsonSerializer.SaveCollision2d` and edited by the inspector row `Collision Rotation` (-360 to 360). `UpdateBodyTransformation` places the body with the `rotation` argument it receives, not with `Collision2d.Rotation`, and the overlay and the two `DrawCollision` methods do not read it. A text search of the runtime, editor and tooling projects for `Rotation` on a collision finds no other reference. Found while verifying this document; not listed in the review. The editor guide states the same fact: [sprites-editor.md](../editor/sprites-editor.md).
+
 The overlay of the editor puts the centre of a circle at `LocalPosition − origin`, without the radius that `UpdateBodyTransformation` adds, so the circle it draws is offset by a radius on X and Y from the body. The rectangle is placed the same way in both. See [the review](../audits/retrodoc-review-sprites.md) (D1).
 
 The runtime debug draw (`SpriteRendererComponent.DrawCollision`, `Renderer2DComponent.DrawCollision`) draws rectangles only: the `Circle`, `Line`, `Polygone` and `Compound` cases are empty. See [the review](../audits/retrodoc-review-sprites.md) (D8).
@@ -257,8 +267,9 @@ flowchart TD
     edit["Inspector edit, SpriteAssetInspectorPanel.ApplyChange"] --> hist["DocumentInspectorHistory records the change"]
     hist --> refresh["RefreshPreviewState, CacheLoadedSpriteAsset then SpritePreviewViewport.LoadAsset"]
     save["TrySaveLoadedAsset"] --> writer["EditorAssetWriterService.SaveAsset"]
-    writer --> json["EditorAssetJsonSerializer.SaveSpriteData writes the file"]
-    json --> evt["AssetSaved event"]
+    writer --> json["EditorAssetJsonSerializer.SaveSpriteData fills a JObject"]
+    json --> file["EditorAssetWriterService.SaveDocument writes the file"]
+    file --> evt["AssetSaved event"]
     evt --> handler["GameEditor.HandleSavedSpriteAsset"]
     handler --> reload["CasaEngineGame.ReloadSpriteAsset"]
     reload --> comps["ReloadSpriteAsset on StaticSpriteComponent and AnimatedSpriteComponent, then InvalidateAllViews"]
@@ -271,7 +282,7 @@ flowchart TD
 
 | Object | Created by | Held by | Released by |
 |---|---|---|---|
-| `SpriteData` | `AssetContentManager` (loader) | A counted `AssetHandle<SpriteData>` in `StaticSpriteComponent` (ADR-0036, ADR-0037) | `ReleaseSpriteAssetHandles` (`Detach`, a reload through `LoadSpriteData`) |
+| `SpriteData` | `AssetContentManager` (loader) | A counted `AssetHandle<SpriteData>` in `StaticSpriteComponent` (ADR-0036, ADR-0037); after `ReloadSpriteAsset` the component holds the instance it was given and has no counted hold on it | `ReleaseSpriteAssetHandles` (`Detach`, a reload through `LoadSpriteData`); `ReloadSpriteAsset` disposes the handle and sets it to `null` |
 | `Sprite` | `Sprite.Create`, by the component that uses it | That component | Its creator, by `Dispose`, which gives back the hold on the sheet texture |
 | Sheet `Texture` and its `Texture2D` | The asset manager | A hold in each `Sprite`; the `Texture` holds its `Texture2D` through a handle | Freed by `CollectUnreferenced` once nobody holds it |
 | Collision bodies | `SpriteCollisionHelper.CreateCollisionBody` | `_collisionObjects` in `StaticSpriteComponent` | `RemoveCollisions`, which removes the body and disposes it |
@@ -289,8 +300,10 @@ Where the code does not follow the ownership rule or the reuse it describes:
 - `EditorSpritePreviewComponent.RebuildSprite` sets `_sprite = null` and creates a new `Sprite` without disposing the old one, and the component does not override `Detach`. Each `SetSpriteData` (an edit, a thumbnail) therefore takes a new hold on the sheet texture and does not give the previous one back. See [the review](../audits/retrodoc-review-sprites.md) (D2).
 - `SpriteRendererComponent` keeps the textures and owners of past entries in `_freeSpriteDatas`, and `_screenTexelWarnedOwners` is only added to and never emptied. See [the review](../audits/retrodoc-review-sprites.md) (D12).
 - `SpriteRendererComponent.Dispose` only removes the component from the game: the vertex and index buffers, the three depth and blend state objects and the effects are not disposed; `Line2dRenderer` creates a 1x1 texture and has no disposal. See [the review](../audits/retrodoc-review-sprites.md) (D15).
+- `SpriteRendererComponent.TryReloadBuiltInShader` calls `Dispose` on the current `_effect`, which `LoadContent` loaded through `Game.Content`, then keeps the effect it receives.
 - `AdditiveBlendState` and `SubtractiveBlendState` are `static` fields shared by every renderer instance. Whether MonoGame accepts one state object on several devices was not checked. See [the review](../audits/retrodoc-review-sprites.md) (D14).
 - `QueuePsxQuad` does not assign `QuadMatrix`, although its comment says every field is assigned; the field is read only for entries that have an owner, and quad entries have none. See [the review](../audits/retrodoc-review-sprites.md) (D13).
+- `StaticSpriteComponent.ReloadSpriteAsset` disposes `_spriteDataHandle`, sets it to `null` and keeps the instance it receives in `_spriteData`: the component has no counted hold on that instance afterwards. Its comment gives the reason for the release: not to keep pinning a stale instance the manager may have replaced. Found while verifying this document; not listed in the review.
 - `StaticSpriteComponent.ReloadSpriteAsset` matches a sprite by id and also by name; when the component has no asset manager it replaces `_spriteData` but keeps the old `_sprite`, and the draw uses `_sprite`. See [the review](../audits/retrodoc-review-sprites.md) (D18).
 - The thumbnail renderer and the inspector both call `AssetContentManager.Replace` for the sprite they load: a thumbnail loads the file again and replaces the instance held by the manager, including the instance of a document being edited. `Replace` does not dispose the old instance. See [the review](../audits/retrodoc-review-sprites.md) (D17).
 
@@ -323,7 +336,7 @@ A `.sprite` is a JSON object. Keys read by `SpriteData.Load` (and written by `Ed
 | `location` | `x`, `y`, `w`, `h`: the rectangle in the sheet | |
 | `hotspot` | `x`, `y`: the origin, in texels from the rectangle corner | |
 | `psx_semi_transparency` | Name of a `SpritePsxSemiTransparency` value | Written only when the mode is not `None`; an unknown name is logged and read as `None` |
-| `collisions` | Array of `Collision2d` | Each: `location` (x, y), `orientation`, `collision_profile`, `tag`, then the shape (`shape_type` with `w` and `h`, or `radius`) |
+| `collisions` | Array of `Collision2d` | Each: `location` (x, y), `orientation` (read and written, applied by nothing: see [Data flows](#data-flows)), `collision_profile`, `tag`, then the shape (`shape_type` with `w` and `h`, or `radius`) |
 | `sockets` | Array of `Socket` | Each: `name`, `position` (x, y) |
 
 Example, the content of `Projects/BufferedResolutionSample/Images/layer-back-plain.sprite` (the points are written on one line here):
@@ -342,12 +355,12 @@ Example, the content of `Projects/BufferedResolutionSample/Images/layer-back-pla
 
 The loader reads no version number. `FileName`, `AssetId` and `Name` of the loaded instance come from the catalog, not from the file. `SpriteData` has no runtime writer; the saved shape is the one the tooling writes.
 
-The sprite component keys (`spriteDataName`, `color`, `blend_mode`, `draw_order`, `translucent`, `color_scale`, `screen_texel_snap`) are described in [static-sprite-component.md](../engine/static-sprite-component.md) and checked by the spec. `StaticSpriteComponent.Load` throws `InvalidDataException` for a malformed value of these keys; `SaveStaticSpriteComponent` writes a key only when it differs from its default. `DepthSortable2DComponent.Load` reads `render_pass`, `sorting_layer`, `order_in_layer`, `elevation`, `sort_anchor` (nested), then `sort_anchor_x` and `sort_anchor_y` (which override the nested value component by component), `local_sort_offset`, `sort_mode` and `stable_id`; the saver writes the nested form only.
+The sprite component keys (`spriteDataName`, `color`, `blend_mode`, `draw_order`, `translucent`, `color_scale`, `screen_texel_snap`) are described in [static-sprite-component.md](../engine/static-sprite-component.md) and checked by the spec. `StaticSpriteComponent.Load` throws `InvalidDataException` for a malformed value of these keys; `SaveStaticSpriteComponent` always writes `spriteDataName` (`"null"` when there is no name) and writes the other keys only when they differ from their default. `DepthSortable2DComponent.Load` reads `render_pass`, `sorting_layer`, `order_in_layer`, `elevation`, `sort_anchor` (nested), then `sort_anchor_x` and `sort_anchor_y` (which override the nested value component by component), `local_sort_offset`, `sort_mode` and `stable_id`; the saver writes the nested form only.
 
 Behaviours of the readers that differ between the two components:
 
-- `DepthSortable2DComponent.Load` replaces a value of the wrong type or an undefined enum name with the default, without a log. See [the review](../audits/retrodoc-review-sprites.md) (D5).
-- A missing `location`, `hotspot`, `orientation` or `position` key in a `.sprite` makes `SpriteData.Load`, `Collision2d.Load` or `Socket.Load` throw a `NullReferenceException` (the `JsonHelper` extensions index the token without a null test) that does not name the field. See [the review](../audits/retrodoc-review-sprites.md) (D6).
+- `DepthSortable2DComponent.Load` replaces a value of the wrong type or an undefined enum name with the default, without a log; an integer outside the `int` range reaches `token.Value<int>()` in its `ReadInt32`, which the review expects to throw an `OverflowException` (not run). See [the review](../audits/retrodoc-review-sprites.md) (D5).
+- A missing `location`, `hotspot` or `position` key makes `GetRectangle`, `GetPoint` or `GetVector2` index a null token, a `NullReferenceException` that does not name the field; a missing `sprite_sheet_asset_id`, or a missing `id` (read by `ObjectBase.Load`), makes `GetGuid` throw an `ArgumentNullException`. A missing `orientation`, or a missing `name` of the sprite or of a socket, throws in `GetSingle` or `GetString` on a null token; the exception type was not checked. See [the review](../audits/retrodoc-review-sprites.md) (D6).
 - `psx_semi_transparency` is parsed with `Enum.TryParse`, which in .NET also accepts a number written as a string. See [the review](../audits/retrodoc-review-sprites.md) (D16).
 - `StaticSpriteComponent.SpriteEffect` is a public property that `Load` does not read, the copy constructor does not copy and the saver does not write; the draw path does not use it either. See [the review](../audits/retrodoc-review-sprites.md) (D10).
 - The sprite inspector shows four categories (Texture Rectangle, Origin, Sockets, Collisions): `PsxSemiTransparency` and the sheet id cannot be edited there, and the save keeps them. See [the review](../audits/retrodoc-review-sprites.md) (D21).
@@ -368,16 +381,16 @@ Spec: [sprite-rendering](../../openspec/specs/sprite-rendering/spec.md).
 | Case | What happens |
 |---|---|
 | Loader failure (`AssetLoader<T>`) | The exception is logged with the file name (`Can't load asset <file>`) and the loader returns `null`; `AssetContentManager.LoadNew` then throws `InvalidOperationException` (`IAssetLoader can't load <file>`). |
-| A key is missing in a `.sprite` | `NullReferenceException` from `SpriteData.Load` and its helpers, without a field name (D6). Through the runtime loader the file name is in the log; a direct call to `Load` has no file name. |
+| A key is missing in a `.sprite` | `NullReferenceException` for `location`, `hotspot`, `position`; `ArgumentNullException` for `sprite_sheet_asset_id` and `id`; an exception of an unchecked type for `orientation` and `name`; none names the field (D6). Through the runtime loader the file name is in the log; a direct call to `Load` has no file name. |
 | Unknown `psx_semi_transparency` name | `Logs.WriteError` with the sprite and the value, read as `None`. |
 | Sprite name not in the catalog (`StaticSpriteComponent`) | The component removes its bodies, releases its handles, clears `_spriteData` and throws `InvalidDataException`. |
 | Malformed component key | `InvalidDataException` naming the key and the expected form. |
-| `DepthSortable2DComponent` key of the wrong type | Silent default (D5). |
+| `DepthSortable2DComponent` key of the wrong type | Silent default; an integer outside the `int` range is expected to throw an `OverflowException` (D5, not run). |
 | Null or disposed texture in `DrawSprite` or `DrawPsxQuad` | `ArgumentNullException`, or `ArgumentException` (`... is disposed`). |
 | `colorScale` outside 0 to 2 or NaN | `ArgumentOutOfRangeException` (`ValidateColorScale`; `StaticSpriteComponent.ColorScale` setter). |
 | Sprite asks for the screen texel snap without a screen grid | One warning per owner, then the plain path. |
 | Collision shape other than rectangle or circle | `SpriteCollisionHelper.UpdateBodyTransformation` throws `NotSupportedException`. `SpriteRendererComponent.DrawCollision` ignores the shapes it does not draw and throws `ArgumentOutOfRangeException` for an unknown `Shape2dType`. The inspector creates rectangles and circles only. |
-| Unknown collision profile name | `GetDebugColor` falls back to the `Trigger` profile and never throws. |
+| Unknown collision profile name | Creating the bodies throws: `SpriteCollisionHelper.CreateCollisionBody` calls `ResolveProfileId`, and `CollisionProfiles.GetProfileId` (`CasaEngine/Engine/Physics/CollisionProfiles.cs`) throws `InvalidOperationException` (`Unknown collision profile '<name>'`); `StaticSpriteComponent.AddCollisions` is reached from `InitializeWithWorld`, `OnEnable`, `LoadSpriteData` and `ReloadSpriteAsset`. Only `GetDebugColor`, the debug draw, falls back to the `Trigger` profile. Found while verifying this document; not listed in the review. |
 | `SpriteAssetInspectorPanel.TryLoadAsset` fails | Returns `false` for a missing file, a wrong extension, a missing key among the three it tests, or any exception (`catch { return false; }`), with no log. The thumbnail then fails and a document does not open, silently. See [the review](../audits/retrodoc-review-sprites.md) (D7). |
 | `TrySaveLoadedAsset` fails | The exception is logged (`Logs.WriteException`) and its message is returned. The private `SaveLoadedAsset` and `ReloadLoadedAsset` of the panel have no caller, and `SaveLoadedAsset` tests its result the wrong way round. See [the review](../audits/retrodoc-review-sprites.md) (D19). |
 
@@ -385,12 +398,12 @@ Spec: [sprite-rendering](../../openspec/specs/sprite-rendering/spec.md).
 
 Sites where the code takes a new case; none is an interface made for plugins:
 
-- A new `SpriteBlendMode`: add the enum value, a case in `SpriteRendererComponent.GetBlendState` and the key parsing in `StaticSpriteComponent.ReadBlendMode`, which enumerates the enum names. Other files use the enum and need the same check (`ScreenEffectService`, the layer definitions, the cutscene action data, `CutsceneActionPropertyEditor`).
+- A new `SpriteBlendMode`: add the enum value and a case in `SpriteRendererComponent.GetBlendState`; `StaticSpriteComponent.ReadBlendMode` already enumerates the enum names (`Enum.GetValues`). Other files use the enum and need the same check (`ScreenEffectService`, the layer definitions, the cutscene action data, `CutsceneActionPropertyEditor`).
 - A new `RenderPass2D` or `DepthSortMode2D`: add the value, then `DepthSortable2DComponent.ComputeSortCoordinate` (the sort mode) and `RenderPassDepthOffset.DeriveDepthOffset` (the pass, for the tile map). `RenderPassDepthOffset` returns 0 for an unknown pass.
 - A new `.sprite` field: `SpriteData.Load`, `EditorAssetJsonSerializer.SaveSpriteData`, and the inspector (`SpriteAssetInspectorPanel.RefreshInspector`). The format has no version key.
 - A new draw path in the renderer: a new field in `SpriteDisplayData`, assigned in every entry writer (the pool does not reset entries), and a branch in the `Draw` loop. The two existing alternatives (`PsxQuad`, `ScreenTexelOwner`) are the pattern.
 - A new effect for the sprite path: loaded by content name like `PsxQuad`, with its frame parameters posed once in the loop.
-- A new caller: use a `DrawSprite` overload from a component of the world, during `Draw`; entries are flushed by the view pipeline.
+- A new caller: use a `DrawSprite` overload from a component of the world, during `Draw`; entries are flushed by the view pipeline, unless the caller flushes itself as `TileMapSurfaceComponent` and `ScreenEffectComponent` do.
 - A new editor panel for an asset in the same style: an `AssetDocumentRoute` in `GameEditor`, as for `.sprite`.
 
 ## Performance constraints
@@ -403,16 +416,16 @@ Followed, in the code read:
 - Entries come from a pool of structs, the list, the stack and the vertex array are sized once, and the blend states are cached (`AdditiveBlendState`, `SubtractiveBlendState`, `_blendState`); `AlphaWindow` is a cached `EffectParameter`.
 - State changes are made once per run of equal values, never by reordering.
 - The screen texel warning formats its string once per owner.
-- `Flush` restores the four device states it changes (AGENTS.md §9.4).
+- `Flush` restores the four device states it changes (AGENTS.md §9.4); `Draw` also binds the vertex buffer and the index buffer and `Flush` does not restore them.
 
 Costs and breaks:
 
 - One `DrawIndexedPrimitives` and one pass application per queued entry: nothing is batched by texture or state. A PSX sprite costs two entries.
-- `_effect.Parameters["Texture"]`, `["Color"]`, `["World"]` and the equivalent in `DrawScreenTexelEntry` and `DrawPsxQuadEntry` look the parameter up by name for every entry; only `AlphaWindow` is cached. See [the review](../audits/retrodoc-review-sprites.md) (D20).
+- `_effect.Parameters["Texture"]`, `["Color"]`, `["World"]` and the equivalent in `DrawScreenTexelEntry` and `DrawPsxQuadEntry` look the parameter up by name for every entry; only `AlphaWindow` of `_effect` is cached. See [the review](../audits/retrodoc-review-sprites.md) (D20).
 - The comparator takes its two entries by value, and the draw loop copies each entry out of the list.
 - `List<T>.Sort` runs on the whole queue at every flush, once per view.
 - The `PsxQuad` and `ScreenTexelSprite` effects are loaded from content inside the draw loop at the first entry that uses them.
-- `DrawDirectly` allocates a vertex array and an index array on every call and sets the blend state without restoring it, and returns early after having set the states when there is no active camera. It has no caller outside its test. See [the review](../audits/retrodoc-review-sprites.md) (D4).
+- `DrawDirectly` allocates a vertex array and an index array on every call and sets the depth-stencil, rasterizer and blend states without restoring them, and returns early after having set the states when there is no active camera. It has no caller outside its test. See [the review](../audits/retrodoc-review-sprites.md) (D4).
 - `Renderer2DComponent.FlushQueues` does not restore the device states (D3, above), and its sprite path computes `hotspot` wrongly for `FlipVertically`, ignores the rotation and the scissor, and `DrawRectangle` passes the device scissor instead of its parameter; the sprite overloads have no caller outside the class. See [the review](../audits/retrodoc-review-sprites.md) (D9).
 - The scissor rectangle is set per entry from the entry; the rasterizer states used are the MonoGame stock `CullCounterClockwise` and `CullNone`. Whether those states enable the scissor test was not verified.
 
@@ -470,4 +483,4 @@ Why: the code shows how these paths work; it does not state why they are duplica
 - [ADR-0307](../decisions/0307-a-viewable-asset-opens-in-the-standard-viewport-with-its-details-in-the-inspector.md): a viewable asset opens in the standard viewport with its details in the Inspector.
 - [ADR-0315](../decisions/0315-every-inspector-view-uses-the-inspector-control-and-the-editor-history.md): every inspector view uses the Inspector control and the editor history.
 
-Related documents: [sprites.md](../engine/sprites.md) (the engine guide of the system), [sprites-editor.md](../editor/sprites-editor.md) (the editor guide of the sprite document), [static-sprite-component.md](../engine/static-sprite-component.md), [oriented-sprites.md](../engine/oriented-sprites.md), [sprite-psx-semi-transparency.md](../engine/sprite-psx-semi-transparency.md), [tilemaps-gestion-profondeur.md](../engine/tilemaps-gestion-profondeur.md) (2D depth between tile map layers and entities), [rendering-2d-3d-spaces.md](../engine/rendering-2d-3d-spaces.md), [effect-quads.md](../engine/effect-quads.md), [screen-effects.md](../engine/screen-effects.md), [scrolling-layers.md](../engine/scrolling-layers.md), [cellular-layers.md](../engine/cellular-layers.md).
+Related documents: [sprites.md](../engine/sprites.md) (the engine guide of the system), [sprites-editor.md](../editor/sprites-editor.md) (the editor guide of the sprite document), [the sprite tutorial](../tutorials/sprites.md), [static-sprite-component.md](../engine/static-sprite-component.md), [oriented-sprites.md](../engine/oriented-sprites.md), [sprite-psx-semi-transparency.md](../engine/sprite-psx-semi-transparency.md), [tilemaps-gestion-profondeur.md](../engine/tilemaps-gestion-profondeur.md) (2D depth between tile map layers and entities), [rendering-2d-3d-spaces.md](../engine/rendering-2d-3d-spaces.md), [effect-quads.md](../engine/effect-quads.md), [screen-effects.md](../engine/screen-effects.md), [scrolling-layers.md](../engine/scrolling-layers.md), [cellular-layers.md](../engine/cellular-layers.md).

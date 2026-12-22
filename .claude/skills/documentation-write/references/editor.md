@@ -1,7 +1,7 @@
 <!-- Template. Copy it, replace every <placeholder>, delete every HTML comment.
      Keep one section per heading, in this order, none added and none removed.
      A section that does not apply to the system stays, with the single line "Not applicable: <reason>".
-     Audience: developers, game designers, level designers and artists. Use the real labels of the interface. Invent no menu, button, shortcut or behaviour. Do not describe internal classes.
+     Audience: developers, game designers, level designers and artists. Use the real labels of the interface. Invent no menu, button, shortcut or behaviour. Do not describe internal classes: a type or a method may be named as proof, never a private field nor a copied code expression.
 -->
 
 # <Tool name> editor
@@ -28,7 +28,7 @@
 
 ## Access
 
-<!-- How to open the tool: menu path, content browser action, double-click. Proof: the real label, found in the code. -->
+<!-- How to open the tool: menu path, content browser action, double-click; and what opening an already open document does to its unsaved changes. Proof: the real label, found in the code. -->
 
 ## Interface
 
@@ -44,7 +44,7 @@
 
 ## Editable properties
 
-<!-- Properties the tool lets the user change, with ranges and defaults as the inspector enforces them. Proof: the inspector or editor code. -->
+<!-- Properties the tool lets the user change, by the label shown on screen, with ranges as the inspector enforces them; say what a default is (the value of a new entry, or the target of a reset button). Proof: the inspector or editor code. -->
 
 ## Workflow
 
@@ -56,11 +56,11 @@
 
 ## Saving
 
-<!-- What is written, where, and when. Proof: the save path in the code; the editor was not saved unless the task asked. -->
+<!-- What is written, where, and when; the save questions asked on close and on quit; what a save refreshes elsewhere in the editor. Proof: the save path in the code; the editor was not saved unless the task asked. -->
 
 ## Undo and redo
 
-<!-- What is undoable and what is not, and which history applies. Proof: the command or history code; a remote undo check when it was run. -->
+<!-- What is undoable and what is not (for example a change made during Play), which history applies, and how the label of an entry is formed. Proof: the command or history code; a remote undo check when it was run. -->
 
 ## Limitations
 
@@ -68,7 +68,7 @@
 
 ## Screenshots
 
-<!-- Real screenshots of the tool, taken by automation, one line each in docs/images/README.md. Proof: file under docs/images/editor/, named <slug>-<name>.png. A screenshot out of reach is not drawn and not described here: report it to the coordinator, who records it in docs/documentation-coverage.md. With no screenshot at all, write "Not applicable: <reason>". -->
+<!-- Real screenshots of the tool, taken by automation, one line each in docs/images/README.md; say what each one really shows, a cut label included. Proof: file under docs/images/editor/, named <slug>-<name>.png. A screenshot out of reach is not drawn and not described here: report it to the coordinator, who records it in docs/documentation-coverage.md. With no screenshot at all, write "Not applicable: <reason>". -->
 
 ## Links
 

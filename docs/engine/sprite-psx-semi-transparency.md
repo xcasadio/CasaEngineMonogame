@@ -1,8 +1,8 @@
 # Sprite PSX semi-transparency
 
 > **Status:** Implemented
-> **Verified against:** `be96259fb`
-> **Verification:** code, build, tests
+> **Verified against:** `be615027a`
+> **Verification:** code, build, tests, manual check missing
 > **Summary:** Sprites, background layers and free quads can carry a PSX semi-transparency mode drawn as two entries on disjoint alpha windows; the document covers the data field, the drawing rule, `DrawPsxQuad` and limits.
 > **Code:** `SpritePsxSemiTransparency`, `SpriteData.PsxSemiTransparency`, `SpriteRendererComponent.DrawSprite`, `SpriteRendererComponent.DrawPsxQuad`, `CasaEngine/Content/Shaders/PsxQuad.fx`
 
@@ -38,7 +38,7 @@ same sort key**, on two disjoint windows of the texel's raw alpha (shader parame
 A part without a mode stays one entry on the neutral window `(-1 ; 2]`, which rejects nothing. The doubling
 depends only on the PSX mode, never on `SpriteBlendMode`. The window tests the raw alpha with point sampling (the renderer's
 sampler); every draw path that uses the sprite effect sets its window, so none leaks into the next draw. The path by `zOrder` (an
-entity without `DepthSortable2DComponent`) stays opaque.
+entity without `DepthSortable2DComponent`) stays opaque. `StaticSpriteComponent` never passes the mode, so a `.sprite` that carries the field is not semi-transparent under it (D11 of [the review](../audits/retrodoc-review-sprites.md)).
 
 ## Background layers
 
@@ -84,8 +84,10 @@ renderer.DrawPsxQuad(texture, new Rectangle(sx, sy, w, h), topLeft, topRight, bo
 - The formulas are the PSX ones on 8-bit colours, not the 5-bit arithmetic of the hardware (differences up to a few levels).
 - The back-buffer alpha is rewritten by `Mode0` (191 instead of 255): an in-process capture saved as PNG shows those pixels
   translucent.
+- D16: the reader (`Enum.TryParse`) also accepts a number written as a string: `"2"` is read as `Mode1`, without a log ([the review](../audits/retrodoc-review-sprites.md)).
+- Not verified: the pixels drawn were not looked at (no demo was launched; the tests check what is submitted to the renderer), and neither was how MonoGame shares the static blend states between devices (D14).
 - A shader of a project that predates the `AlphaWindow` parameter draws every texel (the parameter is skipped when absent).
-- Quads with four free vertices are drawn by `DrawPsxQuad` (next section), not by the sprite overloads.
+- Quads with four free vertices are drawn by `DrawPsxQuad` ([Free quads](#free-quads)), not by the sprite overloads.
 
 ## Capacity
 
@@ -98,4 +100,4 @@ No demo shows this feature. `CasaEngine.Demos/Content/PsxBackdropLayers/` holds 
 
 What checks the feature, without a device: `SpriteRendererComponentPsxSemiTransparencyTests`,
 `SpriteDataPsxSemiTransparencyTests`, `ScrollingLayerPsxSemiTransparencyTests` and `CellularLayerPsxSemiTransparencyTests`
-(`CasaEngine.Tests`). They check what is submitted to the renderer, not the pixels drawn.
+(`CasaEngine.Tests`). They check what is submitted to the renderer, not the pixels drawn. `SpriteRendererComponentPsxQuadTests` covers `DrawPsxQuad`.

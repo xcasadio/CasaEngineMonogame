@@ -5,7 +5,7 @@ Living tracker of the documentation of CasaEngine: one row per system, updated i
 ## Values
 
 - **Implementation**: `in use` (tests or a demo exercise the system; a lone TODO, empty body or `[Obsolete]` goes to the known limits), `partial` (part of the API of the system throws `NotImplementedException`), `unverified` (neither test nor demo found, or nothing launched).
-- **Engine guide, Editor guide, Architecture, Tutorial**: `verified`, `incomplete`, `outdated`, `missing`, `n/a`. No document carries the `Verification` header line yet, so every existing document starts as `incomplete`.
+- **Engine guide, Editor guide, Architecture, Tutorial**: `verified`, `incomplete`, `outdated`, `missing`, `n/a`. A document is `verified` once the independent verification returned `CONFIRMED` on it; every existing document starts as `incomplete`, until its system is documented.
 - **Verification**: the values of the `Verification` header line reached by the documents of the system (`code`, `build`, `tests`, `demo`, `editor`, `manual check missing`). Empty until the system is documented.
 - **PSX imitation**: `established` when the code, a comment, a document or an ADR names the PSX, the decompilation, or the original game or engine for a feature of the system; `suspected` when a behaviour only looks like it; `none` otherwise. A starting value is confirmed or discarded by the review of the system.
 - **Review audit**: the review audit of the system in `docs/audits/`, once written.
@@ -28,7 +28,7 @@ Living tracker of the documentation of CasaEngine: one row per system, updated i
 | S12 | Materials and shaders | `materials-and-shaders` | in use | incomplete | missing | incomplete | missing |  | — | established | — | — | — |
 | S13 | Static and skinned 3D models | `models` | in use | missing | incomplete | missing | n/a |  | — | established | — | — | incomplete-implementation markers (audit, section 6.2) |
 | S14 | Skeletal animation | `skeletal-animation` | in use | incomplete | incomplete | incomplete | missing |  | — | established | — | — | — |
-| S15 | Sprites (pilot) | `sprites` | in use | incomplete | incomplete | incomplete | incomplete | code, build, tests, demo, editor, manual check missing | `sprite-rendering` | established | [review](audits/retrodoc-review-sprites.md) | Sprite document with sockets and collision shapes (rectangle and circle outlines over the preview, Socket and Collision groups in the Inspector); Edit menu after "Add Socket" showing `Undo Add Socket`; world viewport of the editor in 2D view with the three discs of `SpriteDrawOrderSample` readable; Inspector of a `Static Sprite` component with `DrawOrder` and `BlendMode` visible | Review: 1 blocking and 7 major code defects. Two suspected PSX imitations await the author (H1 `color_scale` over 128, H2 screen texel margin of 1/4096). The review flags `Renderer2DComponent` and `Rendering/Draw2D/` as misplaced in S15. |
+| S15 | Sprites (pilot) | `sprites` | in use | verified | verified | verified | verified | code, build, tests, demo, editor, manual check missing | `sprite-rendering` | established | [review](audits/retrodoc-review-sprites.md) | Sprite document with sockets and collision shapes (rectangle and circle outlines over the preview, Socket and Collision groups in the Inspector); Edit menu after "Add Socket" showing `Undo Add Socket`; world viewport of the editor in 2D view with the three discs of `SpriteDrawOrderSample` readable; Inspector of a `Static Sprite` component with `DrawOrder` and `BlendMode` visible | Review: 1 blocking and 7 major code defects. The verification of the documents found twelve more code findings, listed under task 2.6 of the change `retrodocument-engine-and-editor` and written in the limitations of the documents. Two suspected PSX imitations await the author (H1 `color_scale` over 128, H2 screen texel margin of 1/4096). The review flags `Renderer2DComponent` and `Rendering/Draw2D/` as misplaced in S15. |
 | S16 | 2D animation | `animation2d` | in use | incomplete | incomplete | incomplete | missing |  | `animation2d` | established | — | — | — |
 | S17 | Tile maps | `tilemaps` | in use | incomplete | missing | missing | missing |  | — | established | — | — | — |
 | S18 | 2D backdrop layers and screen effects | `backdrop-layers-and-screen-effects` | in use | incomplete | n/a | incomplete | n/a |  | `sprite-rendering` (une exigence) | established | — | — | — |
@@ -65,7 +65,7 @@ S27 and S34 are reviewed for PSX imitations and duplicates only; they receive no
 |---|---|---|---|
 | First scene in code | S02 | `HelloWorldDemo` | missing |
 | First world in the editor | S29 | copy of `Projects/EmptyProject` | missing |
-| Sprites | S15 | copy of `Projects/SpriteDrawOrderSample` | incomplete: [tutorials/sprites.md](tutorials/sprites.md), written and replayed, not verified yet |
+| Sprites | S15 | copy of `Projects/SpriteDrawOrderSample` | verified: [tutorials/sprites.md](tutorials/sprites.md) |
 | Tile map | S17 | `TileMapDemo` | missing |
 | 2D animation | S16 | chosen by the task of the system | missing |
 | Materials | S12 | `MaterialDemo` | missing |
@@ -174,6 +174,7 @@ The 114 documents that existed on 2026-12-22, with their `Status` header and the
 - [editor/sprites-editor.md](editor/sprites-editor.md) — Implemented, guide (written by the retrodocumentation).
 - [engine/sprites.md](engine/sprites.md) — Implemented, guide (written by the retrodocumentation).
 - [engine/static-sprite-component.md](engine/static-sprite-component.md) — Implemented, linked page.
+- [tutorials/sprites.md](tutorials/sprites.md) — Implemented, tutorial (written by the retrodocumentation).
 
 ### S16 — 2D animation
 

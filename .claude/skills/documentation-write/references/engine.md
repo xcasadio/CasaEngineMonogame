@@ -40,7 +40,7 @@
 
 ## Required components
 
-<!-- Components and entities the system needs, and how they relate. Proof: the component classes and a world file that uses them. -->
+<!-- Components and entities the system needs, and how they relate (root or child, and what a parent does with its children). Proof: the component classes and a world file that uses them. -->
 
 ## Visible lifecycle
 
@@ -52,7 +52,7 @@
 
 ## Verified examples
 
-<!-- Examples that were checked. Proof: path and symbol of the demo, sample or test, and the command or step that ran it; say what ran. -->
+<!-- Examples that were checked. Proof: path and symbol of the demo, sample or test, and the command or step that ran it; say what ran, and what was only compiled or only read. -->
 
 ## Editor integration
 

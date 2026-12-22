@@ -1,8 +1,8 @@
 # Oriented sprites
 
 > **Status:** Implemented
-> **Verified against:** `be96259fb`
-> **Verification:** code, build, tests, manual check missing
+> **Verified against:** `be615027a`
+> **Verification:** code, build, tests
 > **Summary:** A `StaticSpriteComponent` is drawn with its full world transform (position, orientation, scale, parents included), so a sprite can be turned or attached to a camera; the document covers usage, visibility and limits.
 > **Code:** `CasaEngine/Framework/Scene/Entities/Components/StaticSpriteComponent.cs`, `SceneComponent.ExpandByDrawableDescendants`, `Projects/OrientedSpriteSample`
 
@@ -60,12 +60,11 @@ The world draws an entity when its bounds meet the frustum. The bounds of an ent
 ## Limits
 
 - **A sprite seen from behind is not drawn**: the renderer culls back faces.
-- **A sprite carried by a dynamic body follows the rotation of that body**, since the body writes the orientation of its parent. In a planar simulation space the body only turns about z, and the sprite turns in its own plane; elsewhere a body that tips over turns its sprite in 3d, which can end up seen from behind. A zero in `angular_factor` locks the matching axis of the body.
+- **A sprite carried by a dynamic body follows the rotation of that body**, since the body writes the orientation of its parent: `PhysicsBaseComponent.Update` copies the world rotation of the dynamic body into the local orientation of its `Parent`, only when the world executes physics components. In a planar simulation space the body only turns about z (the planar policy sets `angular_factor` to (0, 0, 1) when it is left at (1, 1, 1)), and the sprite turns in its own plane; elsewhere a body that tips over turns its sprite in 3d, which can end up seen from behind. A zero in `angular_factor` locks the matching axis of the body (`BepuPhysicsEngine.LockInverseInertiaAxes`).
 - **Blended sprites are sorted by the z of the world.** Under a turned camera, two blended sprites attached to the camera can be sorted the wrong way round. Opaque sprites and cut-outs do not depend on the sort.
 - `AnimatedSpriteComponent` and `VideoSpriteComponent` are not oriented: they still ignore the orientation of their component.
 - The sort key of a `DepthSortable2DComponent` is computed from the summed position of the sprite.
 - The debug shapes of a sprite (border, origin, collisions) are flat: they take the place and the size the transform gives, not its rotation.
-- Unverified: the bullet on dynamic bodies above was not traced to the code that writes the body pose into the component; only `angular_factor` and its planar default were seen.
 
 ## Sample and tests
 
