@@ -241,20 +241,21 @@ Les décisions D2 → D25 ont été approuvées le 2026-12-21. Les ADR citent ce
   - non-régression : cycle `CASAENGINE_DEMO_CYCLE` complet sans nouvel avertissement.
 - `docs/` : documents à jour et listés, une ADR par décision de format ou d'API.
 
-**État de la validation globale au 2026-12-22** (phases 1, 2 et 4 faites, phase 3 bloquée) :
+**État de la validation globale au 2026-12-22, fin de session** (phases 0 à 5 faites ; T1.6, T1.7 et T2.8 restent 🧪 pour un essai à la main) :
 
-- ✅ Builds : `CasaEngine.MonoGame.sln` et `CasaEngine.Editor.MonoGame.sln`, 0 erreur (245 et 449 avertissements, comme en phase 2).
-- ✅ Tests : 12 395 sur 12 396 au dernier passage (T4.3) ; le seul échec est un test d'allocation instable, réussi seul. Couverts : sérialisation des matériaux et liaison de `UvTransform` (phase 1), requêtes d'étage et option du contrôleur (phase 2), mesure du biais de pixellisation sur le backend des tests (T3.2), transmission des arguments (phase 4). **Non couvert** : le cache des états biaisés (T3.3, non commencée).
-- ✅ Shaders de la phase 1 (`LitForward`, `LitPbr`, `UnlitTexture`, `SceneDepth`, `ShadowDepth`) compilés en `DesktopGL` et `Windows` (T1.3, T1.5). Aucun shader touché en phases 3 et 4.
-- ✅ `check-docs --strict` : 0 violation à chaque commit.
+- ✅ Builds : `CasaEngine.MonoGame.sln` et `CasaEngine.Editor.MonoGame.sln`, 0 erreur (245 et 449 avertissements, comme en phase 2 ; un avertissement ajouté par la démo de T3.4 a été corrigé par `fix(demos)`).
+- ✅ Tests : 12 423 sur 12 423 au dernier passage (après T5.1). Pendant la session, deux passages ont eu un seul échec d'allocation instable connu (`CharacterControllerWalkMeshTests.WalkMeshStep_DoesNotAllocate`, `CharacterControllerSolidTests.WalkMeshStep_WithSolidsAndPush_DoesNotAllocate`), réussi seul. Couverts en plus d'avant : sérialisation et états partagés du biais de profondeur et choix de l'état par passe (T3.3), commande distante des états de rendu et application par l'historique du panneau (T3.6), arêtes de repli et départage dans l'ordre (T2.10).
+- ✅ Shaders de la phase 1 (`LitForward`, `LitPbr`, `UnlitTexture`, `SceneDepth`, `ShadowDepth`) compilés en `DesktopGL` et `Windows` (T1.3, T1.5). Aucun shader touché en phases 2 à 5 : pas de nouvelle compilation nécessaire.
+- ✅ `check-docs --strict` : 0 violation (passe complète finale).
 - Smoke :
   - 🧪 démo « UV scroll » : regardée par captures, pause posée par la variable de démarrage ; touches de pause et de bouclage non pressées à la main (T1.7) ;
   - 🧪 démo « Stacked floors » : les deux modes et le plancher coupé regardés par captures ; touches G et C non pressées à la main (T2.8) ;
-  - ⚠️ démo « Depth offset » : non faite, phase 3 bloquée (O17) ;
+  - ✅ démo « Depth offset » : route coplanaire sans scintillement avec biais, avec bandes du sol sans biais, en `DesktopGL`, regardée par captures (T3.4) ; la touche B n'a pas été pressée à la main ;
   - ✅ lanceur : `CasaEngine.Launcher <…>/Projects/RPGDemo/RPGDemo.json --foo bar` charge le projet et le contenu par défaut, et le plugin d'exemple écrit les deux arguments dans le journal (T4.3) ;
-  - ✅ non-régression : `CASAENGINE_DEMO_CYCLE=30` complet, `result=PASS steps=205`, sans nouvel avertissement par rapport à T2.8 (T4.3).
-- 🧪 Éditeur : la saisie des propriétés `Vector2` n'a pas été regardée à l'écran (T1.6).
-- ✅ ADR : 0324 → 0330 ; ADR-0329 complétée par la mesure, sa décision de mécanisme attend O17.
+  - ✅ non-régression : `CASAENGINE_DEMO_CYCLE=30` complet, `result=PASS steps=209 failedChecks=0 errors=0` (205 + « Depth offset »), les 4 mêmes avertissements qu'en T2.8 et T4.3 (`DockClose` et `[FrozenFrame] Capture unavailable`, deux fois chacun).
+- 🧪 Éditeur : la saisie des propriétés `Vector2` (T1.6) et la commande `material.set_render_states` (T3.6) n'ont pas été essayées dans un éditeur lancé.
+- ✅ ADR : 0324 → 0332 (0331 : commande distante des états de rendu ; 0332 : arêtes de repli et départage) ; ADR-0329 complétée par la décision D28.
+- Fusion dans `main` : laissée à l'auteur.
 
 ---
 
@@ -397,7 +398,7 @@ Ordre d'exécution : T1.1 → T1.7. A1 est porté par T1.4 (ADR) et T1.5 (code).
 
 ## Phase 2 — Sol le plus proche parmi des étages
 
-Ordre d'exécution : T2.1 → T2.8. A2 est porté par T2.3 et T2.4, A3 par T2.5 et T2.6 ; le contrôleur (T2.7) vient après, pour profiter des deux. **État au 2026-12-21 : phase faite** ; T2.8 reste 🧪 (touches de la démo non pressées à la main).
+Ordre d'exécution : T2.1 → T2.8. A2 est porté par T2.3 et T2.4, A3 par T2.5 et T2.6 ; le contrôleur (T2.7) vient après, pour profiter des deux. **État au 2026-12-21 : phase faite** ; T2.8 reste 🧪 (touches de la démo non pressées à la main). A4 ajouté le 2026-12-22 : T2.9 → T2.11, faites le même jour.
 
 ### ✅ T2.1 — ADR de la requête d'étage
 
@@ -530,7 +531,7 @@ Ordre d'exécution : T2.1 → T2.8. A2 est porté par T2.3 et T2.4, A3 par T2.5 
 
 ## Phase 3 — Décalage de profondeur par matériau
 
-**État au 2026-12-22 : phase bloquée** à T3.2 (O17) ; T3.1 et T3.2 commitées (ADR et mesure), T3.3 et T3.4 non commencées, aucun code du moteur changé. **Débloquée le 2026-12-22** par les réponses à O17 (c, D28) et O16 (oui, D29) ; ordre : T3.2 (clôture), T3.3, T3.4, T3.5, T3.6.
+**État au 2026-12-22 : phase bloquée** à T3.2 (O17) ; T3.1 et T3.2 commitées (ADR et mesure), T3.3 et T3.4 non commencées, aucun code du moteur changé. **Débloquée le 2026-12-22** par les réponses à O17 (c, D28) et O16 (oui, D29) ; ordre : T3.2 (clôture), T3.3, T3.4, T3.5, T3.6. **Phase faite le 2026-12-22** (T3.1 → T3.6 ✅).
 
 ### ✅ T3.1 — ADR du décalage de profondeur
 
