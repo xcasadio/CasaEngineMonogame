@@ -30,7 +30,8 @@ public static class CutsceneTimelineProjection
             or PlayCameraTrackCutsceneActionData
             or PlayVideoCutsceneActionData
             or MoveSpriteCutsceneActionData
-            or PlayClipCutsceneActionData;
+            or PlayClipCutsceneActionData
+            or WaitSignalCutsceneActionData;
     }
 
     /// <summary>True when an action of this type gets an item; false for Sequence, Parallel and At, which have none.</summary>

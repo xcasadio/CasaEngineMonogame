@@ -72,6 +72,26 @@ public sealed class WaitSignalEditorServicesTests
     }
 
     [Fact]
+    public void TheEndOfAPlayedWait_ChangesTheTimings_SoThatTheTimelineRedrawsItsBarAsMeasured()
+    {
+        // Without this, the measure was kept but the timeline, which redraws on a new version, kept the estimated bar.
+        var wait = new WaitSignalCutsceneActionData { Name = "answered" };
+        var copy = new WaitSignalCutsceneActionData { Name = "answered" };
+        Assert.True(CutsceneTimelineProjection.UsesMeasuredDuration(wait));
+
+        var timings = new CutscenePlayTimings();
+        timings.Begin(new Dictionary<CutsceneActionData, CutsceneActionData> { [copy] = wait });
+        timings.OnStarted(new CutsceneActionNotification(copy, 1.0, 10));
+        int before = timings.Version;
+        timings.OnEnded(new CutsceneActionNotification(copy, 21.5, 215));
+
+        Assert.True(timings.Version > before);
+        Assert.True(timings.TryGetDuration(wait, out double seconds));
+        Assert.Equal(20.5, seconds, Tolerance);
+        Assert.True(CutsceneTimelineProjection.Build(Sequence(wait), timings.Durations).Items.Single(item => ReferenceEquals(item.Action, wait)).IsMeasured);
+    }
+
+    [Fact]
     public void TheReadOnlyBuilder_ShowsTheNameAndTheTimeout()
     {
         var node = CutsceneReadOnlyDocumentBuilder.Build(new CutsceneAsset { Name = "Doc", RootAction = new WaitSignalCutsceneActionData { Name = "answered", TimeoutSeconds = 2.5f } }).RootAction;
