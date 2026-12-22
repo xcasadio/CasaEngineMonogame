@@ -8,9 +8,9 @@ Plan d'un chantier moteur qui ajoute trois capacités aux effets visuels `.vfx` 
 2. un **`mesh` d'effet qui grandit autour d'un pivot décalé de l'ancre**, le décalage n'étant pas multiplié par l'échelle du modèle (deux échelles : celle du modèle et celle du décalage) ;
 3. des **couleurs HDR** : une valeur de couleur au-delà de 1 (2,0 = lumière doublée) pour les particules et les `mesh`, afin qu'une gerbe additive soit plus claire que le blanc, canal par canal.
 
-Demande du coordinateur du 2026-12-22, d'après le besoin générique d'un jeu qui utilise le moteur. ADR réservée : **ADR-0362**. Ce plan propose de la scinder en ADR-0362 (placement, points 1 et 2) et **ADR-0363** (couleurs HDR, point 3), voir O17 : le numéro 0363 est à réserver par le coordinateur.
+Demande du coordinateur du 2026-12-22, d'après le besoin générique d'un jeu qui utilise le moteur. ADR réservées : **ADR-0362** (placement, points 1 et 2) et **ADR-0363** (couleurs HDR, point 3), voir O17.
 
-**État : à approuver.** Aucune ligne de code n'est écrite avant l'approbation du plan et l'ordre explicite de lancement.
+**État : approuvé par le coordinateur en l'absence de l'auteur, 2026-12-22, sur EFFECT-ANCHOR-AXES-HDR-PV** (vérification indépendante du plan : APPROVE avec réserves R1 à R6, appliquées dans ce fichier ; O1 à O19 pris à leur recommandation, O10 avec R1 à R3, la citation Unity vérifiée en T0.1 sur la documentation officielle). Lancement ordonné par le coordinateur le même jour : exécution dans l'ordre du plan, arrêt à la recette sur captures (T4.2) ou sur un blocage.
 
 Ce fichier doit être mis à jour pendant le travail : l'icône au début de chaque tâche indique son statut courant.
 
@@ -100,7 +100,7 @@ Les pages citées sont relues en T0.1 ; une page qui ne dit pas ce que ce tablea
   - `root_yaw` : le seul cap de cette rotation autour de l'`up` du monde (`ResolveUp`) : rotation d'angle θ autour de `up`, θ étant l'angle signé, autour de `up`, de la projection de l'avant du monde à la projection de l'avant de la racine sur le plan orthogonal à `up`. Une projection de longueur inférieure à 1e-6 rend l'ancre illisible (avertissement unique, politique existante).
   - La position reste celle de l'os (fixe ou tiré, ADR-0358), lue dans la pose choisie par `bone_pose_sample`. `inherit_bone_rotation` oriente l'élément par les axes choisis ; `offset_in_bone_space` y exprime le décalage et `offset_turn` tourne autour de leur +Y.
   - Refus (validateur et démarrage) : `axes` sur un `trail` ; `axes` sans `inherit_bone_rotation` ni `offset_in_bone_space` (« has no effect ») ; `axes: root` sans `bone` ni `bone_walk` (ce sont déjà les axes de l'ancre sans os) ; une valeur inconnue. `root_yaw` est admis sans os (cap de la racine à la position de la racine).
-- **Piste `position`** (O7 à O9) : `VisualEffectProperty.Position`, ajoutée en dernier ; trois nombres en mètres `{x, y, z}` ; `step`, `linear` (défaut) ou `ease` ; `scale_by`, `min` et `max` par axe. Éléments `mesh` seulement. À chaque pas, `Root.LocalPosition = position de l'ancre + R × piste(t)`, où R est la rotation de l'ancre quand `offset_in_bone_space`, l'identité (axes du monde) sinon ; ajoutée après `ground_height` ; ni l'échelle (`scale`) ni la rotation de l'élément (`rotation_degrees`, `rotation`) ne la changent. Avec `follow: false`, l'ancre garde sa dernière position et la piste est quand même appliquée à chaque pas (comme la rotation, ADR-0357 R2).
+- **Piste `position`** (O7 à O9) : `VisualEffectProperty.Position`, ajoutée en dernier ; trois nombres en mètres `{x, y, z}` ; `step`, `linear` (défaut) ou `ease` ; `scale_by`, `min` et `max` par axe. Éléments `mesh` seulement. À chaque pas, `Root.LocalPosition = position de l'ancre + R × piste(t)`, où R est la rotation de l'ancre quand `offset_in_bone_space`, l'identité (axes du monde) sinon ; ajoutée après `ground_height` ; ni l'échelle (`scale`) ni la rotation de l'élément (`rotation_degrees`, `rotation`) ne la changent. Avec `follow: false`, l'ancre garde sa dernière position et la piste est quand même appliquée à chaque pas (comme la rotation, ADR-0357 R2). **Sans ancre** (ni ancre de l'élément ni ancre de l'action, R5) : la base est la position de la racine de l'élément à son activation, dans les axes du monde ; testé.
 - Version : 9 (`PlacementVersion = 9`, nom indicatif) seulement si `axes` ou une piste `position` existe ; sinon version et octets inchangés. Une clé de version 9 lue sous une version plus ancienne est refusée avec « requires visual effect version 9 » et le chemin de la clé ; un lecteur de version 8 refuse un fichier de version 9.
 
 ### Phase 3 — `.vfx` version 10, `.particle` version 7
@@ -126,18 +126,27 @@ Les pages citées sont relues en T0.1 ; une page qui ne dit pas ce que ce tablea
 
 (Les noms exacts des clés existantes du gradient sont ceux de `SaveColorGradient`, relus en T3.2 ; seule `intensity` est ajoutée.)
 
-- **Loi HDR unique** (O10) : pour une couleur `c` dont un canal dépasse 1, `k = max(1, max(c.r, c.g, c.b))` et `base = c / k` ; le pixel vaut `DecodeColor(texel × base × …) × k`. Pour `c ≤ 1`, `k = 1` et le calcul est celui d'aujourd'hui, bit pour bit (un `select`, pas une branche, comme `DecodeColor`). Dans le pipeline hérité, `DecodeColor` est l'identité et la loi donne `texel × c`, comme aujourd'hui ; dans le pipeline linéaire, 2,0 double la lumière linéaire. L'alpha ne change pas.
-- **`mesh`** : la piste `color` garde son format (déjà sans borne) ; seule la loi du shader change au-delà de 1 (O10). Le validateur ne change pas pour elle (O16).
+- **Loi HDR unique** (O10, R1 à R3) : pour un facteur HDR `c` (couleur d'un `mesh`, ou facteur d'une particule), `k = max(1, max(c.r, c.g, c.b))` et `base = c / k`, **calculés sur le CPU** (R3) et passés au shader ; le pixel vaut `DecodeColor(texel × base × …) × k`. Pour `c ≤ 1`, `k = 1`, `base = c` et le calcul est celui d'aujourd'hui, bit pour bit, quelle que soit l'optimisation du compilateur de shaders. Dans le pipeline hérité, `DecodeColor` est l'identité et la loi donne `texel × c`, comme aujourd'hui ; dans le pipeline linéaire, 2,0 double la lumière linéaire. L'alpha ne change pas.
+  - **Particules (R1)** : `k` vient du **seul facteur HDR** de la particule (intensité × piste `color` de l'élément), jamais du produit avec la couleur 8 bits ; `base = couleur 8 bits × facteur / k`. Une particule `Mesh` reçoit la couleur 8 bits et le facteur **séparément** (une intensité de `StaticModelEffectDraw`, à côté de `ColorMultiplier`), pas leur produit : une même particule donne la même valeur en quad et en `Mesh` (test).
+  - **Teinte de base d'un `mesh` (R2)** : `ShadeEffect` mélange `lerp(base × vc, EffectBaseTintColor, EffectBaseTintAmount)` puis décode ; le facteur final est `lerp(k, 1, EffectBaseTintAmount)`, pour que la teinte de base garde sa loi (exact pour `k = 1` ; testé avec `tint_amount` 0, 0,5 et 1).
+- **`mesh`** : la piste `color` garde son format (déjà sans borne) ; seule la loi du shader change au-delà de 1 (O10, R2). Le validateur ne change pas pour elle (O16).
 - **`particles` du `.vfx`** (O12) : piste `color` (`EffectTrackKind.Color`, trois nombres finis, 0 ou plus, au-delà de 1 admis), qui multiplie canal par canal la couleur de toutes les particules de l'élément, après la teinte `ColorTint` du composant. Pas de version `.vfx` nouvelle pour une piste `color` de `mesh` ; version 10 (`ParticleColorVersion = 10`, nom indicatif) seulement si un élément `particles` a une piste `color`.
-- **`.particle` version 7** (O11, O14) : `intensity` sur une clé de couleur de `start_color` et de `color_over_lifetime`, nombre fini, 0 ou plus, sans borne haute, 1 par défaut (non écrit). L'intensité d'un gradient à l'instant t est l'interpolation linéaire des intensités des clés de couleur qui encadrent t. Intensité d'une particule = intensité de `start_color` à la naissance × intensité de `color_over_lifetime` à l'âge relatif. Version 7 seulement si une intensité différente de 1 existe.
-- **Dessin des particules** : la couleur 8 bits reste dans le sommet (aucun pixel existant ne change) ; un facteur HDR `float3` par sommet porte `intensité de la particule × piste color de l'élément`, appliqué par une technique nouvelle du shader des particules selon la loi HDR ; la technique de l'UI ne change pas. Les particules `Mesh` reçoivent le même facteur dans `ColorMultiplier`. Les quads explicites (traînées) passent le facteur 1.
+- **`.particle` version 7** (O11, O14) : `intensity` sur une clé de couleur de `start_color` et de `color_over_lifetime`, nombre fini, 0 ou plus, sans borne haute, 1 par défaut (non écrit). L'intensité d'un gradient à l'instant t est l'interpolation linéaire des intensités des clés de couleur qui encadrent t. Intensité d'une particule = `start_color.EvaluateIntensity(0)` (évaluée à t = 0, comme la couleur de départ, `ParticleRuntimeModuleInterfaces.cs:51`, R4) × intensité de `color_over_lifetime` à l'âge relatif. Version 7 seulement si une intensité différente de 1 existe.
+- **Dessin des particules** : la couleur 8 bits reste dans le sommet (aucun pixel existant ne change) ; un facteur HDR `float3` par sommet porte `intensité de la particule × piste color de l'élément`, appliqué par une technique nouvelle du shader des particules selon la loi HDR ; la technique de l'UI ne change pas. Les particules `Mesh` reçoivent la couleur 8 bits dans `ColorMultiplier` et le facteur par l'intensité de `StaticModelEffectDraw` (R1). Les quads explicites (traînées) passent le facteur 1.
 - Modes de mélange : la loi s'applique avant le mélange, identique pour `alpha`, `additive`, `multiply` (particules) et `alpha`, `additive`, `subtractive` (`mesh`). Sur une cible 8 bits, chaque canal est borné à 1 par la cible ; sur la cible HDR, la valeur au-delà de 1 reste jusqu'au tone mapping et au bloom (O19).
 
 ## Décisions verrouillées
 
 | Réf | Décision |
 |---|---|
-| — | Aucune à ce jour. Les choix des sections « Format proposé » sont les recommandations des points ouverts O1 à O19 ; l'approbation du plan les verrouille ou les change. |
+| D1 | O1 à O19 pris à leur recommandation (approbation du coordinateur du 2026-12-22, EFFECT-ANCHOR-AXES-HDR-PV). |
+| D2 | R1 : `k` vient du seul facteur HDR d'une particule ; particule `Mesh` : couleur 8 bits et intensité séparées. |
+| D3 | R2 : facteur final `lerp(k, 1, tint_amount)` dans `ShadeEffect`. |
+| D4 | R3 : `base = c / k` et `k` calculés sur le CPU. |
+| D5 | R4 : intensité de départ = `start_color.EvaluateIntensity(0)`. |
+| D6 | R5 : piste `position` sans ancre : position de la racine à l'activation, axes du monde. |
+| D7 | R6 : la clé `hdr_color` enregistre l'éditeur existant `Vector3ColorEditor` ; une seule borne d'édition, écrite dans ADR-0363. |
+| D8 | Deux ADR : ADR-0362 (placement), ADR-0363 (couleurs HDR). |
 
 ## Règles d'exécution pour l'agent
 
@@ -234,7 +243,8 @@ Les pages citées sont relues en T0.1 ; une page qui ne dit pas ce que ce tablea
 - Fichiers : `VisualEffectElements.cs` (`VisualEffectProperty.Position` en dernier, `GetFixedKind` : `Vector3`, `IsAllowed` : `mesh` seulement), sérialiseur (refus sous v8 avec `elements[i].tracks.position`), validateur, `VisualEffectRuntime.cs` (`ResolveTracks`, `Place`, `ApplyMesh`), `CasaEngine.EditorServices/Effects/VisualEffectAssetEditing.cs` (`GetDefaultValue` connaît la propriété, défaut zéro) ; tests `CasaEngine.Tests/Effects/VisualEffectMeshPositionTests.cs`, ajout aux tests de format.
 - Étapes :
   1. Garder la position d'ancre lue (`anchor.Last`) et écrire `Root.LocalPosition = Last.Position + R × piste(t)` à chaque avance ; R comme le décalage de l'ancre (O7).
-  2. Tests : modèle d'échelle 0 → 2 autour d'un pivot à 1 m (le pivot ne bouge pas avec l'échelle, un sommet à (0, 1, 0) du modèle passe de 1 m à 3 m) ; `scale_by` sur la piste seule (deuxième échelle, celle du décalage) ; `offset_in_bone_space` avec `axes: root` (pivot dans le repère de la racine) ; `ground_height` puis piste ; `follow: false` ; piste `rotation` sans effet sur la position ; horloge de rendu (position interpolée entre deux pas) ; refus sur `particles`, `bound_meshes` et `trail` ; zéro allocation sur 200 pas.
+  2. Sans ancre (R5) : base = position de la racine à l'activation, axes du monde.
+  3. Tests : modèle d'échelle 0 → 2 autour d'un pivot à 1 m (le pivot ne bouge pas avec l'échelle, un sommet à (0, 1, 0) du modèle passe de 1 m à 3 m) ; `scale_by` sur la piste seule (deuxième échelle, celle du décalage) ; `offset_in_bone_space` avec `axes: root` (pivot dans le repère de la racine) ; `ground_height` puis piste ; `follow: false` ; piste `rotation` sans effet sur la position ; horloge de rendu (position interpolée entre deux pas) ; refus sur `particles`, `bound_meshes` et `trail` ; `mesh` sans ancre (R5) ; zéro allocation sur 200 pas.
 - Validation : build ; tests `Effects`.
 - Commit : `feat(effects): place effect meshes with a position track around their pivot`
 
@@ -267,9 +277,9 @@ Les pages citées sont relues en T0.1 ; une page qui ne dit pas ce que ce tablea
 - Fichiers : `CasaEngine/Framework/Particles/Runtime/Particle.cs` (`ColorIntensity`, champ ajouté), `ParticleRuntimeModuleInterfaces.cs` (naissance `:51-72`, mise à jour `:235-236`), `ParticleSystemComponent.cs` (`ColorScale`, `Vector3`, runtime seulement, non sérialisé, copié par le constructeur de copie, défaut (1, 1, 1)), `ParticleRenderPacket.cs` (`ColorScale`), `ParticleRenderPacketExtractor.cs`, `ParticleRenderSnapshot.cs` et `EffectElementRenderState.cs` (le facteur fait partie de l'état P et L, ADR-0351), `VisualEffectRuntime.cs` (`ResolveTracks`, `ApplyParticles`, valeur rendue à la fin de l'élément comme les autres pistes) ; tests `CasaEngine.Tests/Particles/ParticleHdrColorTests.cs`, `CasaEngine.Tests/Effects/VisualEffectParticleColorTests.cs`.
 - Étapes :
   1. Lire en premier comment `ParticleRenderSnapshot` copie les particules (le champ ajouté suit-il sans code ?) et noter le constat.
-  2. Intensité = `start_color` à la naissance × `color_over_lifetime` à l'âge relatif ; aucun tirage aléatoire ajouté (la séquence d'un émetteur ne change pas).
+  2. Intensité = `start_color.EvaluateIntensity(0)` (R4) × `color_over_lifetime` à l'âge relatif ; aucun tirage aléatoire ajouté (la séquence d'un émetteur ne change pas).
   3. Paquet : `ColorScale = intensité × facteur de l'élément`.
-  4. Tests : intensité au pas k ; séquence aléatoire inchangée (`ParticleLegacyBaselineTests`) ; piste `color` de l'élément évaluée au pas ; P et L au commit ; zéro allocation (naissance, mise à jour, extraction).
+  4. Tests : intensité de départ à t = 0 (R4) ; intensité au pas k ; séquence aléatoire inchangée (`ParticleLegacyBaselineTests`) ; piste `color` de l'élément évaluée au pas ; P et L au commit ; zéro allocation (naissance, mise à jour, extraction).
 - Validation : build ; tests `Particles` et `Effects`.
 - Commit : `feat(particles): carry an HDR colour scale per particle and per effect element`
 
@@ -279,18 +289,18 @@ Les pages citées sont relues en T0.1 ; une page qui ne dit pas ce que ce tablea
 - Fichiers : `CasaEngine/Content/Shaders/UnlitTexture.fx` (`ShadeEffect`), `CasaEngine/Content/Shaders/TexturedPrimitive.fx` (technique nouvelle à facteur par sommet ; la technique de l'UI inchangée), `CasaEngine/Content/Content.mgcb` si nécessaire, un sommet de particule `Position, Color, TextureCoordinate, ColorScale` (déclaration de sommets), `ParticleRendererComponent.cs` (sommets, quads explicites à facteur 1, particules `Mesh` : `ColorMultiplier` × facteur) ; tests `CasaEngine.Tests/Rendering/StaticModelEffectGpuTests.cs`, `CasaEngine.Tests/Particles/ParticleHdrColorGpuTests.cs`.
 - Étapes :
   1. Confirmer par lecture de `RenderPipeline` la cible du pipeline hérité (8 bits ou non) ; l'écrire dans la note de tâche et dans la doc.
-  2. Écrire la loi par un `select` ; pour `c ≤ 1`, l'expression d'aujourd'hui.
-  3. Tests GPU : un effet existant avant et après (0 pixel différent, pipeline hérité et linéaire) ; facteur 2 en additif sur une cible HDR (valeur lue ≈ 2 × la valeur du facteur 1, à la précision du demi-flottant) ; même facteur sur une cible 8 bits (canal borné à 1) ; modes `alpha`, `additive`, `multiply` et `subtractive` ; l'UI rend les mêmes pixels ; état GPU restauré ; zéro allocation par dessin.
+  2. Passer `base` et `k` calculés sur le CPU (R3) ; `k` des particules depuis leur seul facteur (R1) ; facteur final `lerp(k, 1, EffectBaseTintAmount)` pour les `mesh` (R2) ; une intensité sur `StaticModelEffectDraw` pour les particules `Mesh` (R1).
+  3. Tests GPU : un effet existant avant et après (0 pixel différent, pipeline hérité et linéaire) ; une même particule HDR en quad et en `Mesh`, même valeur lue (R1) ; `mesh` HDR avec `tint_amount` 0, 0,5 et 1 (R2) ; facteur 2 en additif sur une cible HDR (valeur lue ≈ 2 × la valeur du facteur 1, à la précision du demi-flottant) ; même facteur sur une cible 8 bits (canal borné à 1) ; modes `alpha`, `additive`, `multiply` et `subtractive` ; l'UI rend les mêmes pixels ; état GPU restauré ; zéro allocation par dessin.
 - Validation : build des deux solutions (shaders compilés) ; tests `Rendering` et `Particles`.
 - Commit : `feat(rendering): draw HDR colours of effect meshes and particles with a linear intensity`
 
 ### ⏳ T3.4 — Éditeur : ligne de couleur HDR avec intensité
 
 - Objectif : éditer une couleur au-delà de 1 sans saisir trois nombres.
-- Fichiers : `CasaEngine.Editor/Inspector/EditorInspectorOptions.cs` (clé `hdr_color` enregistrée dans `CreateEditorRegistry`, éditeur bâti sur `MGColorField` avec `IsHdr`, `AllowHdr`, `ShowIntensity`, comme `Vector3ColorEditor`), un éditeur dans `CasaEngine.Editor/Inspector/` ; `VisualEffectAssetInspectorPanel.cs` (clés des pistes `color` de `mesh` et de `particles`) ; `ParticleAssetInspectorPanel.cs` (clés de gradient : couleur et intensité, `CreateGradientEditor`, `:1338`) ; `ParticleAssetEditing.cs` ; tests `Editor` et `EditorServices`.
+- Fichiers : `CasaEngine.Editor/Inspector/EditorInspectorOptions.cs` (clé `hdr_color` enregistrée dans `CreateEditorRegistry` sur l'éditeur existant `CasaEngine.Editor/Controls/Vector3ColorEditor.cs`, R6, adapté à l'interface d'éditeur de valeur de l'inspecteur si nécessaire) ; `VisualEffectAssetInspectorPanel.cs` (clés des pistes `color` de `mesh` et de `particles`) ; `ParticleAssetInspectorPanel.cs` (clés de gradient : couleur et intensité, `CreateGradientEditor`, `:1338`) ; `ParticleAssetEditing.cs` ; tests `Editor` et `EditorServices`.
 - Étapes :
   1. Vérifier d'abord, par un test, que `MGColorField` en HDR rend et rend à l'inspecteur des canaux au-delà de 1 ; s'il faut changer MGUI, ⚠️ Blocked et question au coordinateur (le sous-module a ses propres règles).
-  2. Borne d'édition : intensité 0 à 64 (comme la ligne d'ADR-0359 P7) ; aucune borne dans le format.
+  2. Borne d'édition : une seule valeur (64 comme la ligne d'ADR-0359 P7, ou 100 comme `Vector3ColorEditor`), écrite dans ADR-0363 (R6) ; aucune borne dans le format.
   3. La ligne `Color (r, g, b)` de `dissolve_edge_color` (ADR-0359) ne change pas.
   4. Chaque édition passe par `EditorHistoryService`.
 - Validation : build éditeur ; tests `Editor` et `EditorServices`.
