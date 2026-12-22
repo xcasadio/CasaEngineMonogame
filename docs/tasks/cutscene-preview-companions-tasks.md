@@ -2,7 +2,7 @@
 
 Besoin d'un jeu remonté le 2026-12-22 : dans l'éditeur, l'aperçu d'une cutscene de caméra doit pouvoir jouer en même temps la cutscene qui anime ses acteurs, pour voir la caméra suivre le mouvement. En jeu, l'hôte lance déjà les deux cutscenes, chacune sur son directeur (ADR-0302) ; l'aperçu ne sait en jouer qu'une.
 
-**Plan proposé, non approuvé.** Révision 1 du 2026-12-22 après la vérification indépendante (APPROVE avec réserves, corrections R1 à R6 appliquées). Aucune ligne de code avant l'approbation de l'auteur et son ordre explicite de lancement. Décision à écrire : **ADR-0356** (numéro réservé). Une question est posée à l'auteur (voir « Question à l'auteur »).
+**Plan approuvé le 2026-12-22** par le coordinateur, sur délégation de l'auteur, après la vérification indépendante (APPROVE avec réserves, corrections R1 à R6 appliquées dans la révision 1). Les points O1 à O10 sont pris à leur recommandation, O6 en (a). L'auteur a ordonné le lancement. Décision à écrire : **ADR-0356** (numéro réservé).
 
 Ce fichier doit être mis à jour pendant le travail : l'icône au début de chaque tâche indique son statut courant.
 
@@ -196,6 +196,8 @@ Faits du code à `a065f1ec1` :
 ## Question à l'auteur
 
 Posée par le coordinateur ; la réponse fixe O6.
+
+**Réponse de l'auteur (2026-12-22), citée mot pour mot** : « Oui, suffit (Recommandé) — Le plan reste tel quel. Les captures servent à voir que la caméra suit bien le mouvement, pas à les comparer image par image au jeu. Si l'exactitude au pas devient nécessaire, un plan séparé l'ajoutera. J'approuve ensuite le plan selon ta délégation et je le lance. »
 
 > L'aperçu de l'éditeur joue les cutscenes au temps de l'éditeur, en continu, alors que le jeu les joue par pas fixes (par exemple 15 par seconde). Avec ce plan, vous verrez la caméra suivre le mouvement des acteurs, de façon juste et fluide. Mais l'image ne sera pas exactement celle du jeu au même instant : la caméra peut être en avance ou en retard d'un demi-pas (environ 33 ms à 15 pas par seconde), et un départ de mouvement peut tomber un pas plus tôt ou plus tard (environ 67 ms). Cela suffit-il pour la recette sur captures ?
 >
