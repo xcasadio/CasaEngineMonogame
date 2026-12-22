@@ -24,7 +24,7 @@ le positionnement par rapport à Unity, Godot, Stride et Flax, et les risques ou
 | `ProjectSettings.GameplayCsprojName` / `GameplayDllName` | renseignés par `CreateProject` à partir du résultat du scaffolder |
 | `EditorScriptBuildService` | `dotnet build` hors process vers `.casaeditor/script-build/<timestamp>/` |
 | `EditorScriptReloadCoordinator` | rebuild + rechargement sur Play (`TryRebuildAndReload`) ; `TryBuildCanonicalDll` (build + rafraîchissement de la DLL canonique sans chargement) ; `RefreshCanonicalGameplayDll` copie `dll` + `pdb` vers `GameplayDllName` |
-| `AssemblyManager.Load` | charge la DLL canonique et instancie l'`IPlugin` |
+| `AssemblyManager.Load` | charge la DLL canonique et instancie l'`IPlugin` ; appelle `Initialize(PluginContext)` s'il implémente `IPluginWithContext` ([launch-arguments.md](../engine/launch-arguments.md)) |
 
 Les projets écrits à la main (ex. `Projects/CasaEngine.RPGDemo`, `Projects/SandBoxGame`) utilisent un
 `ProjectReference` vers les sources du moteur : ce mode reste supporté pour le développement dans le repo.
@@ -53,7 +53,7 @@ MonProjet/
     ├── MonProjet.Gameplay.csproj       (généré une fois, possédé par l'utilisateur)
     ├── CasaEngine.EnginePath.props     (machine-local, régénérable par l'éditeur)
     ├── .gitignore                      (bin/, obj/, CasaEngine.EnginePath.props)
-    ├── GamePlugin.cs                   (IPlugin minimal)
+    ├── GamePlugin.cs                   (IPluginWithContext minimal)
     └── Scripts/
         └── SampleProxy.cs              (GameplayProxy d'exemple)
 ```
@@ -127,8 +127,10 @@ Généré par template texte (format 12.00, un seul projet, GUID de projet tiré
 
 ### Code de départ
 
-`GamePlugin.cs` : classe `GamePlugin : IPlugin` (namespace `MonProjet.Gameplay`) avec un `Initialize()` vide,
-que `AssemblyManager.Load` recherche.
+`GamePlugin.cs` : classe `GamePlugin : IPluginWithContext` (namespace `MonProjet.Gameplay`), que `AssemblyManager.Load`
+recherche, avec un `Initialize()` vide que le moteur n'appelle pas et un `Initialize(PluginContext context)` vide, appelé
+à sa place : `context.LaunchArguments` porte les arguments qui suivent le fichier de projet sur la ligne de commande du
+lanceur, vides dans l'éditeur (ADR-0330, [launch-arguments.md](../engine/launch-arguments.md)).
 
 `Scripts/SampleProxy.cs` : un `SampleProxy : GameplayProxy` (namespace `MonProjet.Gameplay.Scripts`) dont les
 overrides (`InitializeWithWorld`, `Update`, `Draw`, `OnHit`, `OnHitEnded`, `OnBeginPlay`, `OnEndPlay`) sont vides

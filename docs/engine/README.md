@@ -82,6 +82,7 @@ One line per document, grouped by theme. Each document starts with a header bloc
 
 <!-- docs-restructure: T4.6 -->
 
+- [launch-arguments.md](launch-arguments.md) — Implemented. The arguments that follow the project file on the command line of the launcher reach the gameplay code, uninterpreted: `EngineRuntimeContext.LaunchArguments`, `IPluginWithContext` and `PluginContext`, the content folder set by the launcher, the editor and the limits (ADR-0330).
 - [gameplay-mode.md](gameplay-mode.md) — Partial. `GameplayMode` holds the gameplay rules of a `World` (result, pause, restart, objectives, events) and `GameplayModeRunner` runs the active mode; the player startup settings (`.gameMode`) are a separate asset. The editor …
 - [gameplay-mode-design-notes.md](gameplay-mode-design-notes.md) — Design only. Proposals around `GameplayMode` that the code does not contain: an editor view of the active mode and its state, and migration options for the player startup configuration.
 - [entity-component-lifecycle.md](entity-component-lifecycle.md) — Implemented. The life cycle of an entity's components: entry into a world, activation (`OnEnable`/`OnDisable`, inherited enabled and visible state), begin and end of play, exit and destruction, what the editor does around play, and how a game keeps a world asleep while another plays, then resumes it (ADR-0248 to ADR-0260, ADR-0293).

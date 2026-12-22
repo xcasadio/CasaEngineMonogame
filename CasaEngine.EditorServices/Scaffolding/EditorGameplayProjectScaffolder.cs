@@ -208,11 +208,18 @@ public static class EditorGameplayProjectScaffolder
 
             namespace {{id}}.Gameplay;
 
-            public class GamePlugin : IPlugin
+            public class GamePlugin : IPluginWithContext
             {
+                // Not called: the engine calls Initialize(PluginContext) below for a plugin that implements it.
                 public void Initialize()
                 {
-                    // Enregistrements globaux du jeu.
+                }
+
+                // context.LaunchArguments holds the arguments that followed the project file on the command line of the
+                // launcher, uninterpreted (empty in the editor).
+                public void Initialize(PluginContext context)
+                {
+                    // Global registrations of the game.
                 }
             }
 

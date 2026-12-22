@@ -228,6 +228,21 @@ Les décisions D2 → D25 ont été approuvées le 2026-12-21. Les ADR citent ce
   - non-régression : cycle `CASAENGINE_DEMO_CYCLE` complet sans nouvel avertissement.
 - `docs/` : documents à jour et listés, une ADR par décision de format ou d'API.
 
+**État de la validation globale au 2026-12-22** (phases 1, 2 et 4 faites, phase 3 bloquée) :
+
+- ✅ Builds : `CasaEngine.MonoGame.sln` et `CasaEngine.Editor.MonoGame.sln`, 0 erreur (245 et 449 avertissements, comme en phase 2).
+- ✅ Tests : 12 395 sur 12 396 au dernier passage (T4.3) ; le seul échec est un test d'allocation instable, réussi seul. Couverts : sérialisation des matériaux et liaison de `UvTransform` (phase 1), requêtes d'étage et option du contrôleur (phase 2), mesure du biais de pixellisation sur le backend des tests (T3.2), transmission des arguments (phase 4). **Non couvert** : le cache des états biaisés (T3.3, non commencée).
+- ✅ Shaders de la phase 1 (`LitForward`, `LitPbr`, `UnlitTexture`, `SceneDepth`, `ShadowDepth`) compilés en `DesktopGL` et `Windows` (T1.3, T1.5). Aucun shader touché en phases 3 et 4.
+- ✅ `check-docs --strict` : 0 violation à chaque commit.
+- Smoke :
+  - 🧪 démo « UV scroll » : regardée par captures, pause posée par la variable de démarrage ; touches de pause et de bouclage non pressées à la main (T1.7) ;
+  - 🧪 démo « Stacked floors » : les deux modes et le plancher coupé regardés par captures ; touches G et C non pressées à la main (T2.8) ;
+  - ⚠️ démo « Depth offset » : non faite, phase 3 bloquée (O17) ;
+  - ✅ lanceur : `CasaEngine.Launcher <…>/Projects/RPGDemo/RPGDemo.json --foo bar` charge le projet et le contenu par défaut, et le plugin d'exemple écrit les deux arguments dans le journal (T4.3) ;
+  - ✅ non-régression : `CASAENGINE_DEMO_CYCLE=30` complet, `result=PASS steps=205`, sans nouvel avertissement par rapport à T2.8 (T4.3).
+- 🧪 Éditeur : la saisie des propriétés `Vector2` n'a pas été regardée à l'écran (T1.6).
+- ✅ ADR : 0324 → 0330 ; ADR-0329 complétée par la mesure, sa décision de mécanisme attend O17.
+
 ---
 
 ## Phase 0 — Base
@@ -472,6 +487,8 @@ Ordre d'exécution : T2.1 → T2.8. A2 est porté par T2.3 et T2.4, A3 par T2.5 
 
 ## Phase 3 — Décalage de profondeur par matériau
 
+**État au 2026-12-22 : phase bloquée** à T3.2 (O17) ; T3.1 et T3.2 commitées (ADR et mesure), T3.3 et T3.4 non commencées, aucun code du moteur changé.
+
 ### ✅ T3.1 — ADR du décalage de profondeur
 
 - Objectif : enregistrer D12 → D15.
@@ -538,6 +555,8 @@ Ordre d'exécution : T2.1 → T2.8. A2 est porté par T2.3 et T2.4, A3 par T2.5 
 
 ## Phase 4 — Arguments du lanceur
 
+**État au 2026-12-22 : phase faite** (T4.1 → T4.3 ✅).
+
 ### ✅ T4.1 — ADR des arguments de lancement
 
 - Objectif : enregistrer D16 → D20.
@@ -570,11 +589,16 @@ Ordre d'exécution : T2.1 → T2.8. A2 est porté par T2.3 et T2.4, A3 par T2.5 
   - Tests : `LaunchArgumentsTests` (10 cas : contexte vide par défaut, `null` refusé, copie dans l'ordre et clones ; plugin avec contexte qui reçoit arguments et chemin sans appel d'`Initialize()` ; plugin sans contexte initialisé comme avant ; `PluginContext` ; assemblage de jeu compilé à la volée, avec et sans contexte, et surcharge sans contexte qui passe des arguments vides ; chargement de projet qui transmet les arguments de son contexte ; `ContentPath` posé par l'hôte jamais remplacé par un argument de jeu ; lecture par position gardée sans lui).
   - Validation : builds des deux solutions, 0 erreur (245 et 449 avertissements, inchangés). Tests : 12 393 sur 12 395 ; les deux échecs sont les tests d'allocation instables `CharacterControllerSolidTests.WalkMeshStep_WithSolidsAndPush_DoesNotAllocate` et `CharacterControllerWalkMeshTests.WalkMeshStep_DoesNotAllocate`, réussis seuls (27 sur 27, 30 sur 30). Lancement réel : `CasaEngine.Launcher.exe <…>/Projects/RPGDemo/RPGDemo.json --foo bar` charge le projet et le contenu par défaut ; son journal (8 lignes, dont l'avertissement préexistant « No camera found in the world TitleScreenWorld ») est le même que sans les deux arguments ; sans argument : message d'usage et code 1.
 
-### ⏳ T4.3 — Exemple et documentation
+### ✅ T4.3 — Exemple et documentation
 
 - Fichiers : un des plugins d'exemple (`Projects/*/Plugin.cs`) qui écrit ses arguments dans le journal ; le modèle d'échafaudage des nouveaux projets (`CasaEngine.EditorServices/Scaffolding/EditorGameplayProjectScaffolder.cs:211`, O13 : oui) ; `docs/editor/gameplay-csproj-scaffolding.md` ou un document `docs/engine/launch-arguments.md`, listé dans son index.
 - Validation : lancement réel ; `check-docs --strict`.
 - Commit : `docs(launcher): document the launch arguments of the gameplay code`
+- **Fait le 2026-12-22.**
+  - Exemple : `Projects/CasaEngine.RPGDemo/Plugin.cs` implémente `IPluginWithContext` et écrit `[RPGDemo] Launch arguments (n): …` dans le journal. Modèle d'échafaudage (O13) : le `GamePlugin` généré implémente `IPluginWithContext`, avec `Initialize()` vide (non appelé) et `Initialize(PluginContext)` ; le commentaire en français du modèle est remplacé par des commentaires en anglais.
+  - Documentation : `docs/engine/launch-arguments.md` (nouveau, listé dans `docs/engine/README.md`, section Gameplay and scripting) ; `docs/editor/gameplay-csproj-scaffolding.md` (pipeline, arborescence et code de départ ; document en français, modifié dans sa langue).
+  - Tests : `EditorGameplayProjectScaffolderTests.Scaffold_GamePlugin_ImplementsThePluginWithContextAndCompiles` (le `GamePlugin.cs` généré compile avec Roslyn contre `CasaEngine.dll` et implémente `IPluginWithContext`).
+  - Validation : builds des deux solutions, 0 erreur (245 et 449 avertissements, inchangés). Tests : 12 395 sur 12 396 ; l'échec `CharacterControllerSolidTests.WalkMeshStep_WithSolidsAndPush_DoesNotAllocate` (allocation instable) réussit seul (27 sur 27). Lancement réel : avec `--foo bar`, le journal commence par `[RPGDemo] Launch arguments (2): --foo bar`, puis le chargement habituel ; sans argument de jeu, `[RPGDemo] Launch arguments (0):`. `CASAENGINE_DEMO_CYCLE=30` : `result=PASS steps=205 failedChecks=0 errors=0`, les 4 mêmes avertissements qu'en T2.8 (`DockClose` et `[FrozenFrame] Capture unavailable`, deux fois chacun). `check-docs --strict` : 0 violation.
 
 ---
 
