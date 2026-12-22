@@ -347,6 +347,11 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0331](0331-remote-command-for-material-render-states.md) | The editor remote control sets the render states of a material | Proposed | 2026-12-22 |
 | [ADR-0332](0332-fallback-edges-and-triangle-order-tie-break.md) | Fallback triangles choose their fallback edges, and the nearest floor query may break ties by triangle order | Proposed | 2026-12-22 |
 | [ADR-0333](0333-a-world-may-draw-its-2d-layers-at-the-virtual-size-and-its-3d-passes-at-native-size.md) | A world may draw its 2D layers at the virtual size and its 3D passes at native size | Accepted | 2026-12-22 |
+| [ADR-0340](0340-cutscene-screen-fades-in-seconds-match-frame-fades.md) | Cutscene screen fades in seconds match frame fades | Accepted | 2026-12-22 |
+| [ADR-0341](0341-frame-counted-cutscene-and-fade-apis-are-deprecated.md) | Frame-counted cutscene and fade APIs are deprecated | Accepted | 2026-12-22 |
+| [ADR-0342](0342-analog-mappings-rescale-through-an-axis-dead-zone.md) | Analog mappings rescale through an axis dead zone | Accepted | 2026-12-22 |
+| [ADR-0343](0343-screen-fades-can-reveal-through-a-mask-texture.md) | Screen fades can reveal through a mask texture | Accepted | 2026-12-22 |
+| [ADR-0344](0344-a-cutscene-can-wait-for-a-signal-from-the-game.md) | A cutscene can wait for a signal from the game | Accepted | 2026-12-22 |
 
 Renumbering of 2026-11-20: the two local camera records were numbered ADR-0144 and ADR-0145 until origin/main, which had published other decisions under those numbers, was merged. A camera record still written on an unmerged branch follows the same shift of three (0146 becomes 0149, 0147 becomes 0150).
 

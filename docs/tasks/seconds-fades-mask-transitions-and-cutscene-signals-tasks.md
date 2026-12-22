@@ -193,7 +193,7 @@ Aucune : les choix sont dans « Points à valider ». Contraintes de cadrage don
 
 ## Phase 0 — ADR
 
-### ⏳ T0.1 — ADR des cinq décisions
+### ✅ T0.1 — ADR des cinq décisions
 
 - Objectif : enregistrer les choix validés de P1 à P18 avant le code.
 - Fichiers : `docs/decisions/<n>-cutscene-screen-fades-in-seconds-match-frame-fades.md`, `<n+1>-frame-counted-cutscene-and-fade-apis-are-deprecated.md`, `<n+2>-analog-mappings-rescale-through-an-axis-dead-zone.md`, `<n+3>-screen-fades-can-reveal-through-a-mask-texture.md`, `<n+4>-a-cutscene-can-wait-for-a-signal-from-the-game.md`, `docs/decisions/README.md`. Numéros pris à la suite du dernier ADR de `main` au moment de l'écriture (0333 au 2026-12-22), et à revoir si le plan voisin a déjà pris les suivants.
@@ -203,6 +203,7 @@ Aucune : les choix sont dans « Points à valider ». Contraintes de cadrage don
   3. Index.
 - Validation : `bash Tools/check-docs.sh --strict`.
 - Commit : `docs(decisions): record seconds fades, frame API deprecation, axis dead zones, mask transitions and cutscene signals`
+- Note (2026-12-22) : ADR-0340 (E1), ADR-0341 (E2), ADR-0342 (E3), ADR-0343 (E5), ADR-0344 (E8), statut `Accepted` (P1 à P18 approuvées) ; plage 0340-0349 réservée à ce chantier, 0334-0339 au plan voisin. La formule du masque (P8) est fixée dans ADR-0343. `check-docs --strict` non lancé (plus de 30 min ici) : liens relatifs des cinq ADR et lignes de l'index vérifiés à la main.
 
 ---
 
