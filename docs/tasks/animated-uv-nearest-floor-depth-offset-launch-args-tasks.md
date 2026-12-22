@@ -2,6 +2,8 @@
 
 Plan proposé le 2026-12-21 à partir d'une lecture du code au commit `904058b6` (`main`). **Approuvé et lancé par l'auteur le 2026-12-21**, avec ses réponses aux points ouverts O1 → O14 (consignées dans « Points ouverts ») et trois ajouts génériques A1 → A3 (décisions D21 → D25, tâches T1.4, T1.5 et T2.3 → T2.6). Les décisions D2 → D25 sont verrouillées ; celles que les réponses ont modifiées le disent.
 
+Le 2026-12-22, l'auteur a répondu à O16 et O17 et ajouté A4 et un nettoyage (décisions D26 → D30, tâches T2.9 → T2.11, T3.5, T3.6 et T5.1). Ordre d'exécution demandé : réponses consignées, phase 3 (T3.2 → T3.6), A4 (T2.9 → T2.11), nettoyage (T5.1), puis mise à jour de la validation globale. La fusion dans `main` reste à l'auteur.
+
 Ce fichier doit être mis à jour pendant le travail : l'icône au début de chaque tâche indique son statut courant.
 
 > **Quand écrire un plan** : dès que le travail demande plus d'un commit. En dessous, exécution directe avec le rapport de fin de tâche d'`AGENTS.md`.
@@ -22,6 +24,7 @@ Trois ajouts de l'auteur, génériques, complètent les phases 1 et 2 :
 - **A1** (phase 1) : défilement à l'intérieur d'un sous-rectangle de la texture, avec bouclage dans ce rectangle. C'est le besoin d'un jeu qui fait défiler une zone d'une page de texture partagée : un décalage d'UV global ne suffit pas.
 - **A2** (phase 2) : désactivation d'un groupe de triangles du champ de triangles, ignoré par toutes les requêtes de sol, comme on coupe un collider dans Unity ou Godot.
 - **A3** (phase 2) : priorité de repli par triangle dans la requête de l'étage le plus proche.
+- **A4** (phase 2, ajouté le 2026-12-22) : pour les triangles de repli d'A3, (1) un masque par triangle des arêtes qui comptent comme « bord de repli », et (2) un départage optionnel dans l'ordre des triangles pour la requête de l'étage le plus proche.
 
 Ce chantier ne livre pas de rotation d'UV, d'animation d'UV par os ou par clé, ni de décalcomanie projetée. Il ne change pas le format `.collisionMesh` (D24) et n'ajoute pas d'analyseur d'options en ligne de commande.
 
@@ -159,6 +162,8 @@ Les décisions D2 → D25 ont été approuvées le 2026-12-21. Les ADR citent ce
 | D23 | **Aucun changement de format pour A2** : le groupe existe déjà par triangle dans le `.collisionMesh` v1 et v2. |
 | D24 | **Priorité de repli : propriété runtime, pas de changement de format** (A3, choix de l'agent délégué par l'auteur). Le champ garde un drapeau « repli » par triangle, faux par défaut, posé par `SetTriangleFallback(int triangle, bool fallback)`, et un utilitaire `MarkFallbackTrianglesFromFlags(uint flagMask)` marque les triangles dont les drapeaux libres croisent un masque choisi par le jeu. Justification : <ul><li>le format garde sa règle « les drapeaux sont libres, le moteur ne leur donne aucun sens » (`CollisionMeshTriangle.cs:65`), aucun fichier existant ne change de sens ;</li><li>aucune version 3 du format n'est nécessaire, donc ni convertisseur, ni double lecture, ni test d'or nouveau ;</li><li>le jeu qui a déjà un bit de repli dans ses drapeaux le donne au moteur en une ligne au chargement ; un autre jeu peut le poser par triangle ;</li><li>l'option écartée, un octet de priorité dans une version 3 (l'octet réservé de v2, `CollisionTriangleMeshFormat.cs:19`), figerait dans le format une règle de la seule requête d'étage, et devrait encore garder la lecture v1 et v2.</li></ul>L'état de repli suit `CaptureState`, `RestoreState` et `ResetState` comme les masques. |
 | D25 | **« Touché sur son bord », définition.** Pour un point horizontal `(a, b)` et un triangle, soit `e` la plus petite des trois distances signées aux droites de ses arêtes (`EdgeDistance`, positive à l'intérieur). Le triangle contient le point si `e ≥ −Tolerance` (test actuel). Il est **touché sur son bord** si `−Tolerance ≤ e ≤ Tolerance`, et **touché à l'intérieur** si `e > Tolerance`. Règle de `FindNearestGround` : parmi les candidats (contenance, bornes verticales, groupe non coupé), un triangle de repli touché sur son bord n'est retenu que si **aucun autre candidat** n'existe ; s'il en existe, le choix (D8) se fait parmi les autres seulement. Un triangle de repli touché à l'intérieur est un candidat ordinaire. La règle ne concerne que la requête de l'étage le plus proche ; `FindGround` ne change pas. |
+| D26 | **Arêtes de repli** (A4 (1), réponse du 2026-12-22). Chaque triangle porte un masque des arêtes qui comptent comme « bord de repli » : bit 0 = arête 0 (v0–v1), bit 1 = arête 1 (v1–v2), bit 2 = arête 2 (v2–v0). Un triangle de repli n'est **touché sur son bord** (D25) que si le point est à au plus `Tolerance` d'une arête dont le bit est mis ; sinon il est un candidat ordinaire. Par défaut, les trois arêtes : le comportement d'A3 est inchangé. **Fourniture du masque** (choix délégué à l'agent, l'auteur préfère l'additif sans changement de format) : état d'exécution du champ, comme le drapeau de repli (D24), posé par une API par triangle et par une surcharge de `MarkFallbackTrianglesFromFlags` qui lit aussi trois masques de bits d'arêtes dans les drapeaux libres ; pris par `CaptureState`, `RestoreState`, remis aux trois arêtes par `ResetState`. Aucune version 3 du format. Justification et options écartées dans l'ADR de T2.9. |
+| D27 | **Départage dans l'ordre des triangles** (A4 (2), réponse du 2026-12-22). Une option du champ, désactivée par défaut (règle de D8 inchangée). Activée, elle remplace le départage de D8 (l'étage du dessous, puis l'indice le plus bas) à égalité de `|delta|` : entre candidats ordinaires, le **premier** dans l'ordre des triangles l'emporte ; quand seuls des replis touchés sur leur bord restent, le **dernier** dans l'ordre l'emporte. Le choix du plus petit `|delta|` reste. |
 
 ### Phase 3 — Décalage de profondeur
 
@@ -167,7 +172,9 @@ Les décisions D2 → D25 ont été approuvées le 2026-12-21. Les ADR citent ce
 | D12 | **Données.** Deux champs additifs de `MaterialAsset`, à côté de `rasterizer_state` : `depth_bias` et `slope_scale_depth_bias` (`float`, défaut 0), sérialisés seulement quand ils ne valent pas 0. Un biais négatif rapproche le polygone de la caméra, comme le `units` d'Unity. **L'unité est d'abord mesurée** (T3.2, O9) ; si les deux backends diffèrent, la mise en œuvre passe au décalage en espace de clip dans le VS (option de repli de T3.1). |
 | D13 | **Mécanisme.** Le biais passe par `RasterizerState.DepthBias` et `SlopeScaleDepthBias`, sans aucun changement de shader (sauf repli d'O9). Le matériau compilé reçoit un `RasterizerState` créé une fois à la compilation, en copiant le mode de culling du préréglage nommé et en ajoutant le biais. Il est mis en cache par triplet (culling, biais, pente) pour que des matériaux égaux partagent la même référence : `RenderStateCache` compare les états par référence (`:82`). Rien n'est alloué au dessin. **Modèles à squelette exclus** (O10) : leur chemin à double face n'est pas touché. |
 | D14 | **Passes.** Le biais s'applique dans la passe de couleur et dans la prépasse de profondeur, pour que le SSAO voie la route au-dessus du sol. Il ne s'applique **pas** à la passe d'ombres (O11, confirmé), qui a son propre biais par lumière : `ShadowPass` garde le seul culling du matériau. |
-| D15 | **Éditeur.** Les états de rendu ne sont pas édités dans l'Inspector (O12 : non). Le biais s'écrit donc dans le `.material` et par la commande distante. |
+| D15 | **Éditeur.** Les états de rendu ne sont pas édités dans l'Inspector (O12 : non). Le biais s'écrit donc dans le `.material` et par la commande distante (D29). |
+| D28 | **Unité du biais** (O17, réponse (c) du 2026-12-22, remplace le repli en espace de clip prévu par O9). Les deux termes, constant et pente, restent dans le `RasterizerState` (D13 appliquée telle quelle). L'unité du terme constant est documentée comme **dépendante du backend** et du format de profondeur, comme celle d'`Offset` d'Unity, de `glPolygonOffset` d'OpenGL et du `DepthBias` de Direct3D ; la mesure de T3.2 est donnée comme exemple, pas comme garantie. Aucun shader n'est touché. |
+| D29 | **Commande distante des états de rendu** (O16, réponse oui du 2026-12-22). Une nouvelle commande de l'éditeur, `material.set_render_states`, pose les états de rendu sérialisés d'un `.material` ouvert : `blend_state`, `depth_stencil_state`, `rasterizer_state`, `sampler_state` (un des noms autorisés de `MaterialAsset`), `depth_bias` et `slope_scale_depth_bias` (nombres finis, bornés selon ADR-0093 P5). Chaque champ est facultatif, au moins un est exigé ; l'appel est une seule entrée de l'historique du panneau du matériau (annulable). `material.get` rend en plus ces six états (`render_states`, ajout au résultat). La file, la transparence et les ombres (`queue`, `is_transparent`, `cast_shadows`, `receive_shadows`) ne sont pas couvertes. ADR de T3.5. |
 
 ### Phase 4 — Arguments du lanceur
 
@@ -178,6 +185,12 @@ Les décisions D2 → D25 ont été approuvées le 2026-12-21. Les ADR citent ce
 | D18 | **API.** `EngineRuntimeContext.LaunchArguments` (`IReadOnlyList<string>`, vide par défaut, jamais `null`), rempli par le lanceur avant la création du jeu. Le code de jeu le lit par une nouvelle interface optionnelle `IPluginWithContext : IPlugin` avec `Initialize(PluginContext context)`, où `PluginContext` porte `LaunchArguments` et le chemin du projet. `AssemblyManager.Load` reçoit le contexte et appelle la surcharge si le plugin l'implémente, sinon `Initialize()` comme aujourd'hui. Les plugins existants ne changent pas. Voir O13. |
 | D19 | **Éditeur.** En Play dans l'éditeur, `LaunchArguments` est vide. Pas de champ « arguments de Play » (O14 : non). |
 | D20 | **Aucune donnée globale nouvelle.** Les arguments ne vont pas dans `GameSettings` (statiques globaux). Ils suivent le contexte du runtime, comme les autres données du lancement. |
+
+### Nettoyage (demandé le 2026-12-22)
+
+| Réf | Décision |
+|---|---|
+| D30 | Un commit `chore(...)` séparé : le commentaire de `CasaEngine/Framework/Scene/Entities/Components/CharacterControllerComponent.cs` (vers `:1017`) qui cite une source de rétro-ingénierie est reformulé en gardant son information technique ; la ligne commentée de `CasaEngine.Launcher/Program.cs` qui porte un chemin local est retirée. Ensuite, une recherche des termes interdits sur tout le dépôt (hors `bin/`, `obj/` et les sous-modules `MGUI` et `NvgSharp`) est faite, et ses résultats sont listés dans le rapport, sans modification (hors périmètre). |
 
 ## Règles d'exécution pour l'agent
 
@@ -483,11 +496,34 @@ Ordre d'exécution : T2.1 → T2.8. A2 est porté par T2.3 et T2.4, A3 par T2.5 
   - Validation : builds des deux solutions, 0 erreur (245 et 449 avertissements, inchangés). Tests : 12 380 sur 12 381 ; l'échec `CharacterControllerSolidTests.WalkMeshStep_WithSolidsAndPush_DoesNotAllocate` (allocation instable, vu en T1.6, T1.7 et T2.2) passe seul ; `DemoInputConfigurationTests` et `DemoMainMenuTests` réussis. Démo lancée trois fois (`CASAENGINE_START_DEMO="Stacked floors"`, marche automatique, capture à 5 s), code 0, aucun avertissement ni erreur : en `AtOrBelowProbe` le pion monte sur le plancher (hauteur 0,25, triangles de repli 5 et 4 puis plancher 3 et 2 dans le journal) ; en `NearestToFoot` il reste à 0,00 sous le plancher ; plancher coupé, il reste à 0,00, le plancher est barré de violet et ses arêtes sont rouges. Captures regardées, gardées hors du dépôt. `CASAENGINE_DEMO_CYCLE=30` : `result=PASS steps=205 failedChecks=0 errors=0` (201 étapes en T1.7, plus la nouvelle démo) ; 4 avertissements dans le journal, sans lien avec la phase (`CasaUIAssetProvider: cannot resolve UI image 'DockClose'` et `[FrozenFrame] Capture unavailable`, deux fois chacun) ; ils n'ont pas été comparés à un cycle de la base. `check-docs --strict` : 0 violation.
   - **Reste 🧪** : les touches G et C n'ont pas été pressées à la main dans la fenêtre (les deux états ont été posés par les variables de démarrage, qui appellent les mêmes méthodes).
 
+### ⏳ T2.9 — ADR des arêtes de repli et du départage dans l'ordre (A4)
+
+- Objectif : enregistrer D26 et D27.
+- Fichiers : `docs/decisions/0332-fallback-edges-and-triangle-order-tie-break.md` (numéro à revérifier), `docs/decisions/README.md`.
+- Étapes : ADR `Proposed` qui complète [ADR-0328](../decisions/0328-fallback-triangles-of-the-nearest-floor-query.md) : numérotation des arêtes, définition testable du bord avec le masque, défaut, fourniture du masque (état d'exécution, surcharge de `MarkFallbackTrianglesFromFlags`) avec sa justification et l'option écartée (version 3 du format, octet réservé de v2), règle du départage dans l'ordre et son défaut.
+- Validation : `check-docs --strict`.
+- Commit : `docs(decisions): record the fallback edges and the triangle order tie-break`
+
+### ⏳ T2.10 — Arêtes de repli et départage dans l'ordre (A4)
+
+- Objectif : D26 et D27.
+- Fichiers : `CasaEngine/Engine/Physics/CollisionTriangleMesh.cs`, `TriangleMeshCollisionField.cs`, `TriangleMeshCollisionFieldState.cs`, un nouvel enum des arêtes ; tests de `CasaEngine.Tests/Physics/`.
+- Étapes : masque d'arêtes par triangle (défaut : les trois), API par triangle et surcharge de marquage depuis les drapeaux ; option de départage du champ ; règle dans `FindNearestGround` ; capture, restauration, remise à zéro.
+- Tests : sans masque ni option, résultats identiques aux tests d'A3 ; point sur une arête hors masque : candidat ordinaire ; sur une arête du masque : perd ; masque vide ; marquage par bits d'arêtes ; départage activé (ordinaires : premier ; replis seuls : dernier) et désactivé ; capture, restauration, `ResetState` ; indices et valeurs refusés ; zéro allocation.
+- Validation : builds, tests.
+- Commit : `feat(physics): choose the fallback edges and the tie-break order of the nearest floor query`
+
+### ⏳ T2.11 — Documentation des arêtes de repli et du départage (A4)
+
+- Fichiers : `docs/engine/triangle-collision-field.md` ; la démo `Stacked floors` si un réglage y est utile.
+- Validation : `check-docs --strict` ; démo lancée si elle change.
+- Commit : `docs(physics): document the fallback edges and the tie-break order`
+
 ---
 
 ## Phase 3 — Décalage de profondeur par matériau
 
-**État au 2026-12-22 : phase bloquée** à T3.2 (O17) ; T3.1 et T3.2 commitées (ADR et mesure), T3.3 et T3.4 non commencées, aucun code du moteur changé.
+**État au 2026-12-22 : phase bloquée** à T3.2 (O17) ; T3.1 et T3.2 commitées (ADR et mesure), T3.3 et T3.4 non commencées, aucun code du moteur changé. **Débloquée le 2026-12-22** par les réponses à O17 (c, D28) et O16 (oui, D29) ; ordre : T3.2 (clôture), T3.3, T3.4, T3.5, T3.6.
 
 ### ✅ T3.1 — ADR du décalage de profondeur
 
@@ -551,6 +587,23 @@ Ordre d'exécution : T2.1 → T2.8. A2 est porté par T2.3 et T2.4, A3 par T2.5 
 - Validation : démo regardée ; cycle `CASAENGINE_DEMO_CYCLE` ; `check-docs --strict`.
 - Commit : `docs(materials): document the depth bias and add its demo`
 
+### ⏳ T3.5 — ADR de la commande distante des états de rendu (O16)
+
+- Objectif : enregistrer D29.
+- Fichiers : `docs/decisions/0331-remote-command-for-material-render-states.md` (numéro à revérifier), `docs/decisions/README.md`.
+- Étapes : ADR `Proposed` qui complète ADR-0093 (commandes de l'éditeur) et ADR-0329 : nom, paramètres, bornes, historique, lecture par `material.get`, états non couverts.
+- Validation : `check-docs --strict`.
+- Commit : `docs(decisions): record the remote command of the material render states`
+
+### ⏳ T3.6 — Commande distante des états de rendu (O16)
+
+- Objectif : D29.
+- Fichiers : `CasaEngine.Editor/Remote/EditorRemoteMaterialCommands.cs`, `EditorRemoteControl.cs` (hôte), `CasaEngine.Editor/GameEditor.Remote.cs`, `CasaEngine.Editor/Controls/MaterialAssetInspectorPanel.cs` (application par l'historique) ; `CasaEngine.Tests/Editor/Remote/` (`RemoteTestHost.cs`, tests de la commande), tests du panneau ; `docs/editor/editor-remote-control.md`.
+- Étapes : lecture et écriture des six états par le panneau ouvert, en une entrée d'historique ; validation des noms et des bornes ; commande et ajout `render_states` à `material.get` ; documentation.
+- Tests : commande (champs facultatifs, au moins un exigé, noms refusés, nombres non finis ou hors bornes refusés, mode Play refusé) ; panneau (valeurs posées, annulées et rétablies, fichier sauvegardé avec `depth_bias`).
+- Validation : builds, tests, `check-docs --strict`.
+- Commit : `feat(editor): set the render states of a material from the remote control`
+
 ---
 
 ## Phase 4 — Arguments du lanceur
@@ -602,6 +655,17 @@ Ordre d'exécution : T2.1 → T2.8. A2 est porté par T2.3 et T2.4, A3 par T2.5 
 
 ---
 
+## Phase 5 — Nettoyage
+
+### ⏳ T5.1 — Commentaire et ligne commentée hors du code générique (D30)
+
+- Fichiers : `CasaEngine/Framework/Scene/Entities/Components/CharacterControllerComponent.cs`, `CasaEngine.Launcher/Program.cs`.
+- Étapes : reformuler le commentaire en gardant son information technique ; retirer la ligne commentée au chemin local ; recherche des termes interdits sur tout le dépôt (hors `bin/`, `obj/`, `MGUI/`, `NvgSharp/`), résultats notés dans le rapport sans modification.
+- Validation : builds.
+- Commit : `chore(engine): remove the references to other projects from two comments`
+
+---
+
 ## Points ouverts
 
 ### Réponses de l'auteur (2026-12-21)
@@ -624,14 +688,25 @@ Ordre d'exécution : T2.1 → T2.8. A2 est porté par T2.3 et T2.4, A3 par T2.5 
 | O14 | Champ « arguments de Play » dans l'éditeur ? | Non. | D19 |
 | O15 | A2 et l'activation existante (`SetGroupActive`, où un triangle inactif reste trouvé comme sol non praticable) ? | Réponse du 2026-12-21 : voie (a), un **nouvel** état par groupe, distinct de l'activation, par exemple `SetGroupCollisionEnabled(int group, bool enabled)` ; `SetGroupActive` garde son sens actuel. Seulement par groupe : le contrôle par triangle n'est pas demandé. | D22, T2.3, T2.4 ; contrôle par triangle hors périmètre |
 
+### Réponses de l'auteur (2026-12-22)
+
+| Réf | Sujet | Réponse | Effet |
+|---|---|---|---|
+| O16 | Commande distante des états de rendu ? | Oui : une commande distante de l'éditeur dédiée aux états de rendu des matériaux, au moins le biais constant et de pente, en regardant ce que D15 prévoyait et les autres états déjà sérialisés ; avec test et documentation (`docs/editor/editor-remote-control.md`), en nouvelle tâche de la phase 3. | D29, T3.5, T3.6 |
+| O17 | Suite de la mesure du biais (backends différents sur le terme constant) ? | Option (c) : les deux termes restent dans le `RasterizerState` ; l'unité est documentée comme dépendante du backend, comme `Offset` d'Unity, `glPolygonOffset` d'OpenGL et le `DepthBias` de Direct3D, avec les documentations officielles citées si elles ont pu être lues, sinon « non vérifié ». T3.2 est débloquée, la phase 3 se termine selon le plan. | D28, T3.2, T3.3, T3.4 |
+| A4 | Ajout | Masque par triangle des arêtes de repli (défaut : les trois) et départage optionnel dans l'ordre des triangles (premier des ordinaires, dernier des replis seuls ; désactivé par défaut). Fourniture du masque décidée et justifiée dans une ADR, l'additif sans changement de format étant préféré s'il suffit. Tests, `docs/engine/triangle-collision-field.md`, démo si utile. | D26, D27, T2.9 → T2.11 |
+| — | Nettoyage | Commentaire de `CharacterControllerComponent.cs` et ligne commentée de `CasaEngine.Launcher/Program.cs`, en commit `chore(...)` séparé, puis recherche des termes interdits listée sans modification. | D30, T5.1 |
+
 ### Questions en attente
 
-- **O17 (bloque T3.2, puis T3.3 et T3.4, relevé le 2026-12-22).** La mesure de T3.2 montre que les deux backends diffèrent sur le terme constant du biais (DesktopGL : environ 2 par unité en 24 bits et 1 en 16 bits ; WindowsDX : environ 0,5 quel que soit le format), mais concordent sur le terme de pente, le signe et la réutilisation d'un état. La réponse à O9 prévoit le repli en espace de clip dans ce cas, mais ce repli laisse plusieurs choix ouverts. Quelle suite ?
+Aucune au 2026-12-22. Les deux questions suivantes sont gardées pour mémoire, avec leur réponse ci-dessus.
+
+- **O17 (réglée le 2026-12-22, option (c) ; bloquait T3.2, puis T3.3 et T3.4, relevé le 2026-12-22).** La mesure de T3.2 montre que les deux backends diffèrent sur le terme constant du biais (DesktopGL : environ 2 par unité en 24 bits et 1 en 16 bits ; WindowsDX : environ 0,5 quel que soit le format), mais concordent sur le terme de pente, le signe et la réutilisation d'un état. La réponse à O9 prévoit le repli en espace de clip dans ce cas, mais ce repli laisse plusieurs choix ouverts. Quelle suite ?
   - (a) **Repli complet** tel qu'O9 le prévoit : un décalage de `z` en espace de clip dans le VS des shaders statiques (`LitForward`, `LitPbr`, `UnlitTexture`, `SceneDepth` ; pas `ShadowDepth`, D14), sans terme de pente. À trancher alors : l'unité de `depth_bias` (profondeur de fenêtre, ou distance de vue), le sort de `slope_scale_depth_bias` (retiré de D12 ?), le nom et la liaison de la constante, et l'ordre avec le décalage de profondeur existant (`DepthWarp.fxh`).
   - (b) **Mixte** : le terme de pente passe par `RasterizerState.SlopeScaleDepthBias` (mesuré identique sur les deux backends), le terme constant par le décalage en espace de clip de (a).
   - (c) **`RasterizerState` pour les deux termes**, en documentant l'unité mesurée sous DesktopGL, le seul backend d'exécution du moteur aujourd'hui (tous les projets référencent `MonoGame.Framework.DesktopGL`), et son écart avec WindowsDX et entre formats de profondeur.
   - (d) Autre choix de l'auteur, ou une mesure sur une autre carte avant de décider.
-- **O16 (non bloquant, relevé en T3.1).** D15 prévoyait d'écrire le biais « par la commande distante », mais `material.set_property` n'édite que les propriétés de la définition du matériau, pas ses états de rendu (`rasterizer_state` compris). Faut-il une commande distante des états de rendu (biais, culling, mélange…) ? Elle n'est pas faite dans ce chantier : ce serait une API nouvelle de l'éditeur, hors des décisions verrouillées.
+- **O16 (réglée le 2026-12-22 : oui ; non bloquant, relevé en T3.1).** D15 prévoyait d'écrire le biais « par la commande distante », mais `material.set_property` n'édite que les propriétés de la définition du matériau, pas ses états de rendu (`rasterizer_state` compris). Faut-il une commande distante des états de rendu (biais, culling, mélange…) ? Elle n'est pas faite dans ce chantier : ce serait une API nouvelle de l'éditeur, hors des décisions verrouillées.
 
 ## Hors périmètre
 
@@ -640,5 +715,5 @@ Ordre d'exécution : T2.1 → T2.8. A2 est porté par T2.3 et T2.4, A3 par T2.5 
 - Lecture de `KHR_texture_transform` à l'import (O5, plus tard).
 - Changement du format `.collisionMesh` (D23, D24) ou de la règle de `FindGround` d'ADR-0282.
 - Analyseur d'options de ligne de commande dans le moteur ; interprétation d'un argument de jeu par le moteur.
-- Éditeur des états de rendu et des arguments de Play (O12, O14).
+- Éditeur des états de rendu dans l'Inspector et des arguments de Play (O12, O14) ; la commande distante des états de rendu est dans le périmètre depuis O16 (D29).
 - Coupure de la collision par triangle (O15 : seulement par groupe).
