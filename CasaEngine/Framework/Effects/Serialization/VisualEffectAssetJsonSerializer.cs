@@ -63,6 +63,11 @@ public static class VisualEffectAssetJsonSerializer
             version = VisualEffectAsset.PlacementVersion;
         }
 
+        if (asset.Elements.Exists(UsesParticleColor))
+        {
+            version = VisualEffectAsset.ParticleColorVersion;
+        }
+
         node["version"] = version;
         node["schema_version"] = version;
         node["duration_seconds"] = asset.DurationSeconds;
@@ -211,6 +216,11 @@ public static class VisualEffectAssetJsonSerializer
                 }
             }
 
+            if (element != null && version < VisualEffectAsset.ParticleColorVersion && UsesParticleColor(element))
+            {
+                AddError(errors, Join(path, "tracks.color"), "on a particles element requires visual effect version 10.");
+            }
+
             if (element != null)
             {
                 if (version < VisualEffectAsset.ExtendedAnchorVersion && UsesExtendedPlacement(element))
@@ -238,6 +248,10 @@ public static class VisualEffectAssetJsonSerializer
     // validator reports them where they are not allowed).
     private static bool UsesPlacement(VisualEffectElement element)
         => GetAnyAnchor(element) is { Axes: not EffectAnchorAxes.Bone } || element.FindTrack(VisualEffectProperty.Position) != null;
+
+    // ADR-0363: the colour track of a particles element (a mesh and a trail have had theirs since version 1 and 5).
+    private static bool UsesParticleColor(VisualEffectElement element)
+        => element is VisualEffectParticlesElement && element.FindTrack(VisualEffectProperty.Color) != null;
 
     private static EffectAnchorData? GetAnyAnchor(VisualEffectElement element)
         => element is VisualEffectTrailElement trail ? trail.Anchor : GetAnchor(element);

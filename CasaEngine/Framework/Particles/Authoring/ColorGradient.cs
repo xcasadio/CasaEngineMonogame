@@ -3,33 +3,53 @@ using Microsoft.Xna.Framework;
 namespace CasaEngine.Framework.Particles.Authoring;
 
 /// <summary>
-/// Color key on a normalized particle gradient.
+/// Color key on a normalized particle gradient, with the intensity that multiplies its colour (ADR-0363): 1 by default, finite,
+/// 0 or more, above 1 for a colour brighter than white.
 /// </summary>
 public readonly struct ColorGradientKey : IEquatable<ColorGradientKey>
 {
+    private readonly float _intensityOffset;
+
     public ColorGradientKey(float time, Color color)
+        : this(time, color, 1.0f)
+    {
+    }
+
+    public ColorGradientKey(float time, Color color, float intensity)
     {
         if (float.IsNaN(time) || float.IsInfinity(time))
         {
             throw new ArgumentOutOfRangeException(nameof(time), time, "Gradient key time must be finite.");
         }
 
+        if (!IsValidIntensity(intensity))
+        {
+            throw new ArgumentOutOfRangeException(nameof(intensity), intensity, "Gradient key intensity must be a finite number, 0 or more.");
+        }
+
         Time = Clamp01(time);
         Color = color;
+        _intensityOffset = intensity - 1.0f;
     }
 
     public float Time { get; }
 
     public Color Color { get; }
 
+    /// <summary>The intensity that multiplies the colour of the key; 1 for a key made without one (and for <c>default</c>).</summary>
+    public float Intensity => _intensityOffset + 1.0f;
+
+    /// <summary>True for an intensity a key accepts: a finite number, 0 or more.</summary>
+    public static bool IsValidIntensity(float intensity) => float.IsFinite(intensity) && intensity >= 0.0f;
+
     public bool Equals(ColorGradientKey other)
-        => Time.Equals(other.Time) && Color.Equals(other.Color);
+        => Time.Equals(other.Time) && Color.Equals(other.Color) && _intensityOffset.Equals(other._intensityOffset);
 
     public override bool Equals(object obj)
         => obj is ColorGradientKey other && Equals(other);
 
     public override int GetHashCode()
-        => HashCode.Combine(Time, Color);
+        => HashCode.Combine(Time, Color, _intensityOffset);
 
     public static bool operator ==(ColorGradientKey left, ColorGradientKey right)
         => left.Equals(right);
@@ -127,6 +147,74 @@ public sealed class ColorGradient
 
     public void AddColorKey(float time, Color color)
         => AddColorKey(new ColorGradientKey(time, color));
+
+    public void AddColorKey(float time, Color color, float intensity)
+        => AddColorKey(new ColorGradientKey(time, color, intensity));
+
+    /// <summary>True when a colour key has an intensity other than 1 (ADR-0363).</summary>
+    public bool HasIntensity
+    {
+        get
+        {
+            for (int keyIndex = 0; keyIndex < _colorKeys.Count; keyIndex++)
+            {
+                if (_colorKeys[keyIndex].Intensity != 1.0f)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// The intensity at <paramref name="time"/> (ADR-0363): the linear interpolation of the intensities of the colour keys around
+    /// it, held before the first key and after the last, 1 without a key. The colour is evaluated as before, by <see cref="Evaluate"/>.
+    /// </summary>
+    public float EvaluateIntensity(float time)
+    {
+        if (_colorKeys.Count == 0)
+        {
+            return 1.0f;
+        }
+
+        float normalizedTime = Clamp01(time);
+        ColorGradientKey firstKey = _colorKeys[0];
+        if (normalizedTime <= firstKey.Time)
+        {
+            return firstKey.Intensity;
+        }
+
+        int lastIndex = _colorKeys.Count - 1;
+        ColorGradientKey lastKey = _colorKeys[lastIndex];
+        if (normalizedTime >= lastKey.Time)
+        {
+            return lastKey.Intensity;
+        }
+
+        ColorGradientKey previousKey = firstKey;
+        for (int keyIndex = 1; keyIndex <= lastIndex; keyIndex++)
+        {
+            ColorGradientKey nextKey = _colorKeys[keyIndex];
+            if (normalizedTime > nextKey.Time)
+            {
+                previousKey = nextKey;
+                continue;
+            }
+
+            float segmentLength = nextKey.Time - previousKey.Time;
+            if (segmentLength <= 0.0f)
+            {
+                return nextKey.Intensity;
+            }
+
+            float segmentT = (normalizedTime - previousKey.Time) / segmentLength;
+            return previousKey.Intensity + (nextKey.Intensity - previousKey.Intensity) * segmentT;
+        }
+
+        return lastKey.Intensity;
+    }
 
     public void AddColorKey(ColorGradientKey key)
         => InsertSorted(_colorKeys, key.Time, key);

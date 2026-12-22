@@ -168,8 +168,8 @@ public sealed class VisualEffectTrailFormatTests(ITestOutputHelper output)
     [Fact]
     public void VersionNewerThanTheReader_Throws()
     {
-        Assert.Equal(9, VisualEffectAsset.CurrentVersion);
-        Assert.Throws<InvalidOperationException>(() => Load(FullTrail(10)));
+        Assert.Equal(10, VisualEffectAsset.CurrentVersion);
+        Assert.Throws<InvalidOperationException>(() => Load(FullTrail(11)));
     }
 
     [Theory]

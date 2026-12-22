@@ -158,7 +158,8 @@ public static class VisualEffectProperties
     /// dissolve (the rotation and the position only on a mesh, ADR-0357, ADR-0362); the meshes of an entity take every property
     /// but the scale, the colour, the rotation and the position (a skinned mesh has the base tint, not a colour multiplier: use
     /// <c>tint_color</c> and <c>tint_amount</c>),
-    /// and they alone take the dissolve (ADR-0359); a particle element takes the scale and the visibility; a trail takes the
+    /// and they alone take the dissolve (ADR-0359); a particle element takes the scale, the visibility and the colour, a factor
+    /// of the colour of its particles above 1 allowed (ADR-0363); a trail takes the
     /// colour, the opacity, the blend mode and the visibility (ADR-0353).
     /// </summary>
     public static bool IsAllowed(VisualEffectElementType elementType, VisualEffectProperty property)
@@ -166,7 +167,7 @@ public static class VisualEffectProperties
         return elementType switch
         {
             VisualEffectElementType.Mesh => property != VisualEffectProperty.Layering && !IsDissolve(property),
-            VisualEffectElementType.Particles => property is VisualEffectProperty.Scale or VisualEffectProperty.Visible,
+            VisualEffectElementType.Particles => property is VisualEffectProperty.Scale or VisualEffectProperty.Visible or VisualEffectProperty.Color,
             VisualEffectElementType.BoundMeshes => property is not (VisualEffectProperty.Scale or VisualEffectProperty.Color
                 or VisualEffectProperty.Rotation or VisualEffectProperty.Position),
             VisualEffectElementType.Trail => property is VisualEffectProperty.Color or VisualEffectProperty.Opacity

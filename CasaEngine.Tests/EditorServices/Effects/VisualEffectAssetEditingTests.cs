@@ -135,7 +135,7 @@ public sealed class VisualEffectAssetEditingTests
     public void AnElement_OffersOnlyTheTracksItsTypeAllows()
     {
         Assert.Equal(
-            [VisualEffectProperty.Scale, VisualEffectProperty.Visible],
+            [VisualEffectProperty.Scale, VisualEffectProperty.Color, VisualEffectProperty.Visible],
             VisualEffectAssetEditing.GetAddableProperties(new VisualEffectParticlesElement()));
         Assert.DoesNotContain(VisualEffectProperty.Scale, VisualEffectAssetEditing.GetAddableProperties(new VisualEffectBoundMeshesElement()));
         Assert.DoesNotContain(VisualEffectProperty.Color, VisualEffectAssetEditing.GetAddableProperties(new VisualEffectBoundMeshesElement()));
