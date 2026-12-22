@@ -165,11 +165,12 @@ Dans l'aperçu de l'éditeur, une cutscene ouverte peut être jouée avec d'autr
 - Résultat (2026-12-22) : `CutscenePreviewCompanionHost` (hôte enveloppe de P4) et `CutscenePreviewCompanionSet` (lancement, pré-roulement, départ à l'instant, arrêt, libération, ligne d'état) dans `CasaEngine.EditorServices/Cutscenes/` ; la session les appelle dans `Launch`, `Step`, `Stop`, `OnEnded` et `DetachDirector`, et expose `CompanionNote` et `CompanionCount`. Une compagne qui ne peut pas jouer (asset absent ou illisible, liaison en erreur) n'a pas de directeur ; une compagne arrêtée avant son départ est notée « not started ». 13 tests dans `CutscenePreviewCompanionSetTests` (pas fixes de 1/60 s, hôte à deux directeurs comme référence) : caméra sur l'os animé par une compagne, départ positif et `RestoreTransform`, départ négatif et arrondi, ordre au même instant, `ExitOnInput`, déplacement et pas à pas, fin, libération (compte des directeurs du monde), sans compagne, échecs nommés, compagnes d'une compagne, allocation nulle de `LaunchDue`. Fait relevé par le test de la caméra : sur le gestionnaire du monde, les branches d'un `Parallel` démarrent à la mise à jour suivante ; le plan de caméra se pose donc au deuxième pas, dans l'aperçu comme chez l'hôte. Les deux solutions et `CasaEngine.Tests` buildent sans erreur ni avertissement nouveau ; suite complète : 13 893 tests verts.
 - Commit : `feat(editor): preview plays companion cutscenes`
 
-### ⏳ T2.2 — Ligne d'état des compagnes dans l'aperçu
+### 🧪 T2.2 — Ligne d'état des compagnes dans l'aperçu
 
 - Objectif : montrer P9 dans le panneau de l'aperçu, sous la ligne de liaison.
 - Fichiers : `CasaEngine.Editor/Controls/CutsceneAssetInspectorPanel.cs` (ligne de `BindingNote`), tests d'interface s'il en existe pour cette ligne.
 - Validation : build ; la ligne apparaît seulement avec des compagnes ; capture.
+- Résultat (2026-12-22) : `CompanionNote` ajoutée à la ligne d'état du panneau, juste après la note de liaison, et à la clé qui décide de la reconstruire (pas de reconstruction par image). Aucun test d'interface n'existe pour cette ligne. Les deux solutions buildent sans erreur ni avertissement nouveau ; 176 tests de l'aperçu verts. **Reste** : la capture, faite avec celles de T3.2 ; la tâche passe en ✅ quand elle montre la ligne.
 - Commit : `feat(editor): show companion state in the cutscene preview`
 
 ## Phase 3 — Édition, sample, docs
