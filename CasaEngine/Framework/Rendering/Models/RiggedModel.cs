@@ -488,9 +488,10 @@ public class RiggedModel : IAssetable
             }
         }
 
-        // The immediate draw has no component, so no tint (ADR-0295, ADR-0296).
+        // The immediate draw has no component, so no tint and no dissolve (ADR-0295, ADR-0296, ADR-0359).
         Effect.Parameters[ShaderParameterNames.SkinnedTintAmount]?.SetValue(0.0f);
         Effect.Parameters[ShaderParameterNames.SkinnedBaseTintAmount]?.SetValue(0.0f);
+        Effect.Parameters[ShaderParameterNames.SkinnedDissolveAmount]?.SetValue(0.0f);
 
         bool supportsCoverage = Effect.Parameters[ShaderParameterNames.SkinnedSourceCoverage] is not null
             && Effect.Parameters[ShaderParameterNames.SkinnedOverrideCoverage] is not null

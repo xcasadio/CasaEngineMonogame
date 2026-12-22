@@ -54,6 +54,10 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
     private Vector3 _baseTintColor = Vector3.One;
     private float _baseTintAmount;
     private float _opacity = 1f;
+    private float _dissolveAmount;
+    private Vector3 _dissolveEdgeColor = Vector3.One;
+    private float _dissolveEdgeWidth;
+    private float _dissolveNoiseCells = SkinnedDissolve.DefaultNoiseCells;
 
     public Guid SkinnedMeshAssetId { get; set; } = Guid.Empty;
 
@@ -188,7 +192,66 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
 
     /// <summary>The material values the logic posed, the ones drawn without a render clock (ADR-0351).</summary>
     internal SkinnedMaterialValues LogicMaterialValues => new(
-        TintColor, _tintAmount, BlendOverride.Mode, BlendOverride.UseNearestFadedSurface, _opacity, _baseTintColor, _baseTintAmount, BlendLayering);
+        TintColor, _tintAmount, BlendOverride.Mode, BlendOverride.UseNearestFadedSurface, _opacity, _baseTintColor, _baseTintAmount, BlendLayering,
+        Dissolve);
+
+    /// <summary>The dissolve of this component (ADR-0359), as its five properties give it.</summary>
+    public SkinnedDissolve Dissolve => new(_dissolveAmount, _dissolveEdgeColor, _dissolveEdgeWidth, _dissolveNoiseCells, DissolveSeed);
+
+    /// <summary>
+    /// How much of the body is dissolved, from 0 (nothing, the default) to 1 (the whole body): a value noise fixed to the body, read at the
+    /// bind position, rejects the pixels under this amount in every pass that draws the surface (ADR-0359). Clamped to [0, 1]; a NaN
+    /// becomes 0. Not serialized, not shown in the editor grid.
+    /// </summary>
+    [Browsable(false)]
+    public float DissolveAmount
+    {
+        get => _dissolveAmount;
+        set => _dissolveAmount = SkinnedDissolve.NormalizeUnit(value);
+    }
+
+    /// <summary>
+    /// The colour of the edge band of the dissolve, a display colour that replaces the colour of the pixel, neither lit nor tinted
+    /// (ADR-0359). Default white. Components are brought to 0 or more with no upper bound; a NaN or infinite component becomes 0. Not
+    /// serialized, not shown in the editor grid.
+    /// </summary>
+    [Browsable(false)]
+    public Vector3 DissolveEdgeColor
+    {
+        get => _dissolveEdgeColor;
+        set => _dissolveEdgeColor = SkinnedDissolve.NormalizeColor(value);
+    }
+
+    /// <summary>
+    /// The width of the edge band, in noise values: the pixels whose noise lies in [amount, amount + width) take the edge colour (ADR-0359).
+    /// From 0 (no band, the default) to 1. Clamped to [0, 1]; a NaN becomes 0. Not serialized, not shown in the editor grid.
+    /// </summary>
+    [Browsable(false)]
+    public float DissolveEdgeWidth
+    {
+        get => _dissolveEdgeWidth;
+        set => _dissolveEdgeWidth = SkinnedDissolve.NormalizeUnit(value);
+    }
+
+    /// <summary>
+    /// The size of the dissolve noise: its number of cells along the largest dimension of the bind box of the model, so the same value gives
+    /// the same grain whatever the scale of the model (ADR-0359). Default 8. Not serialized, not shown in the editor grid.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">The value is not a finite number above 0.</exception>
+    [Browsable(false)]
+    public float DissolveNoiseCells
+    {
+        get => _dissolveNoiseCells;
+        set
+        {
+            SkinnedDissolve.ValidateNoiseCells(value);
+            _dissolveNoiseCells = value;
+        }
+    }
+
+    /// <summary>The seed of the dissolve noise: the same seed gives the same dissolve (ADR-0359). Default 0. Not serialized, not shown in the editor grid.</summary>
+    [Browsable(false)]
+    public uint DissolveSeed { get; set; }
 
     /// <summary>
     /// Opacity of the blended primitives of this component, from 0 to 1 (default 1). Clamped to [0, 1]. Multiplies the coverage of the
@@ -464,6 +527,11 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
         BlendOverride = other.BlendOverride;
         _opacity = other._opacity;
         BlendLayering = other.BlendLayering;
+        _dissolveAmount = other._dissolveAmount;
+        _dissolveEdgeColor = other._dissolveEdgeColor;
+        _dissolveEdgeWidth = other._dissolveEdgeWidth;
+        _dissolveNoiseCells = other._dissolveNoiseCells;
+        DissolveSeed = other.DissolveSeed;
         _animationPlaybackSpeed = other._animationPlaybackSpeed;
 
         for (var constraintIndex = 0; constraintIndex < other._twoBoneIkConstraints.Count; constraintIndex++)
@@ -642,7 +710,8 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
             values.BlendLayering,
             values.UseNearestFadedSurface,
             RenderLayer,
-            BackgroundPriority);
+            BackgroundPriority,
+            values.Dissolve);
     }
 
     private Matrix GetSubmissionWorldMatrix()

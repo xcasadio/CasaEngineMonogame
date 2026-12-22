@@ -149,7 +149,29 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
         float baseTintAmount,
         SkinnedBlendLayering blendLayering)
         => AddMesh(mesh, world, poseProvider, skinningModeSelection, castShadows, receiveShadows, material, pbrMaterial,
-            tintColor, tintAmount, blendModeOverride, opacity, baseTintColor, baseTintAmount, blendLayering, false);
+            tintColor, tintAmount, blendModeOverride, opacity, baseTintColor, baseTintAmount, blendLayering, SkinnedDissolve.None);
+
+    /// <param name="dissolve">The dissolve of the draw (ADR-0359); <see cref="SkinnedDissolve.None"/> changes nothing.</param>
+    public void AddMesh(
+        RiggedModel mesh,
+        Matrix world,
+        ISkinnedMeshPoseProvider poseProvider,
+        SkinningModeSelection skinningModeSelection,
+        bool castShadows,
+        bool receiveShadows,
+        LitDiffuseMaterial material,
+        LitPbrMaterial pbrMaterial,
+        Vector3 tintColor,
+        float tintAmount,
+        RiggedMaterialBlendMode? blendModeOverride,
+        float opacity,
+        Vector3 baseTintColor,
+        float baseTintAmount,
+        SkinnedBlendLayering blendLayering,
+        SkinnedDissolve dissolve)
+        => AddMesh(mesh, world, poseProvider, skinningModeSelection, castShadows, receiveShadows, material, pbrMaterial,
+            tintColor, tintAmount, blendModeOverride, opacity, baseTintColor, baseTintAmount, blendLayering, false,
+            MeshRenderLayer.Default, 0, dissolve);
 
     internal void AddMesh(
         RiggedModel mesh,
@@ -170,7 +192,7 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
         bool useNearestFadedSurface)
         => AddMesh(mesh, world, poseProvider, skinningModeSelection, castShadows, receiveShadows, material, pbrMaterial,
             tintColor, tintAmount, blendModeOverride, opacity, baseTintColor, baseTintAmount, blendLayering,
-            useNearestFadedSurface, MeshRenderLayer.Default, 0);
+            useNearestFadedSurface, MeshRenderLayer.Default, 0, SkinnedDissolve.None);
 
     internal void AddMesh(
         RiggedModel mesh,
@@ -190,7 +212,8 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
         SkinnedBlendLayering blendLayering,
         bool useNearestFadedSurface,
         MeshRenderLayer renderLayer,
-        int backgroundPriority)
+        int backgroundPriority,
+        SkinnedDissolve dissolve)
     {
         ArgumentNullException.ThrowIfNull(mesh);
         ArgumentNullException.ThrowIfNull(poseProvider);
@@ -215,6 +238,7 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
         info.BaseTintColor = baseTintColor;
         info.BaseTintAmount = baseTintAmount;
         info.BlendLayering = blendLayering;
+        info.Dissolve = dissolve;
         info.UseNearestFadedSurface = useNearestFadedSurface && opacity > 0f;
         info.NearestLayerDepthWritten = false;
         info.BackgroundPriority = backgroundPriority;
@@ -410,7 +434,7 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
         var info = item.Info;
         DrawRiggedMesh(info.SkinnedMesh, item.Mesh, item.Texture, info.World, info.PoseProvider, item.SkinningMode,
             false, info.Material, info.PbrMaterial, info.TintColor, info.TintAmount, info.BlendModeOverride, info.Opacity,
-            info.BaseTintColor, info.BaseTintAmount, in context, backgroundPass: pass);
+            info.BaseTintColor, info.BaseTintAmount, info.Dissolve, in context, backgroundPass: pass);
     }
 
     private void FlushForeground(in RenderFrame frame, RenderStats stats, ViewTransparentQueue transparentQueue)
@@ -481,7 +505,7 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
                         item.Info.SkinnedMesh, item.Mesh, item.Texture, item.Info.World, item.Info.PoseProvider,
                         item.SkinningMode, item.Info.ReceiveShadows, item.Info.Material, item.Info.PbrMaterial,
                         item.Info.TintColor, item.Info.TintAmount, item.Info.BlendModeOverride, item.Info.Opacity,
-                        item.Info.BaseTintColor, item.Info.BaseTintAmount, in context);
+                        item.Info.BaseTintColor, item.Info.BaseTintAmount, item.Info.Dissolve, in context);
                 }
             }
             else if (_transparentMeshes.Count > 0 || transparentQueue.RetainSkinnedShadowCasters)
@@ -561,7 +585,7 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
             item.Info.SkinnedMesh, item.Mesh, item.Texture, item.Info.World, item.Info.PoseProvider,
             item.SkinningMode, item.Info.ReceiveShadows, item.Info.Material, item.Info.PbrMaterial,
             item.Info.TintColor, item.Info.TintAmount, item.Info.BlendModeOverride, item.Info.Opacity,
-            item.Info.BaseTintColor, item.Info.BaseTintAmount, in context);
+            item.Info.BaseTintColor, item.Info.BaseTintAmount, item.Info.Dissolve, in context);
     }
 
     internal void ClearTransparentMeshes()
@@ -585,6 +609,23 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
         _shader.SetParameter(ShaderParameterNames.SkinnedTintAmount, 0.0f);
         _shader.SetParameter(ShaderParameterNames.SkinnedBaseTintColor, Vector3.One);
         _shader.SetParameter(ShaderParameterNames.SkinnedBaseTintAmount, 0.0f);
+        _shader.SetParameter(ShaderParameterNames.SkinnedDissolveAmount, 0.0f);
+    }
+
+    /// <summary>
+    /// Sets the dissolve constants of a draw (ADR-0359), for every mesh of every pass that draws the surface: the amount always, neutral
+    /// included, so a dissolved component never leaks into the next one; the edge and the noise when the amount is above 0 (the shader
+    /// reads them only then).
+    /// </summary>
+    private static void BindDissolve(ShaderWrapper shader, in SkinnedDissolve dissolve, float bindLargestDimension)
+    {
+        shader.SetParameter(ShaderParameterNames.SkinnedDissolveAmount, dissolve.Amount);
+        if (dissolve.Amount > 0.0f)
+        {
+            shader.SetParameter(ShaderParameterNames.SkinnedDissolveEdgeColor, dissolve.EdgeColor);
+            shader.SetParameter(ShaderParameterNames.SkinnedDissolveEdgeWidth, dissolve.EdgeWidth);
+            shader.SetParameter(ShaderParameterNames.SkinnedDissolveNoise, dissolve.GetShaderNoise(bindLargestDimension));
+        }
     }
 
     internal void DrawShadowCasters(in RenderContext context)
@@ -641,6 +682,7 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
                 meshInfo.PbrMaterial,
                 meshInfo.BlendModeOverride,
                 meshInfo.Opacity,
+                meshInfo.Dissolve,
                 shadowLight,
                 in context);
         }
@@ -710,6 +752,8 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
                         mesh.IsDoubleSided ? RasterizerState.CullNone : (material.RasterizerState ?? RasterizerState.CullCounterClockwise),
                         mesh.UseNearestFiltering ? SamplerState.PointClamp : (material.SamplerState ?? SamplerState.AnisotropicClamp),
                         coverage,
+                        meshInfo.Dissolve,
+                        riggedModel.GetBindLargestDimension(),
                         in context);
                 }
             }
@@ -738,7 +782,7 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
         SamplerState samplerState,
         in RenderContext context)
         => DrawSceneDepthMesh(shader, mesh, world, poseProvider, skinningMode, maskTexture, alphaCutoff,
-            rasterizerState, samplerState, default, in context);
+            rasterizerState, samplerState, default, SkinnedDissolve.None, 0.0f, in context);
 
     private static void DrawSceneDepthMesh(
         ShaderWrapper shader,
@@ -751,6 +795,8 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
         RasterizerState rasterizerState,
         SamplerState samplerState,
         SkinnedMaterialCoverage coverage,
+        in SkinnedDissolve dissolve,
+        float bindLargestDimension,
         in RenderContext context)
     {
         var vertexDeclaration = SkinningModeShaderResolver.ResolveVertexDeclaration(skinningMode);
@@ -779,6 +825,7 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
         shader.SetTextureParameter(ShaderParameterNames.BasColorTexture, maskTexture, context.Stats);
         shader.SetParameter(ShaderParameterNames.AlphaCutoff, alphaCutoff);
         coverage.Bind(shader, maskTexture, context.Stats);
+        BindDissolve(shader, in dissolve, bindLargestDimension);
 
         if (skinningMode == SkinningMode.DualQuaternion && shader.HasParameter(ShaderParameterNames.BonesDualQuaternion))
         {
@@ -842,7 +889,7 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
 
             DrawRiggedMesh(riggedModel, mesh, texture, info.World, info.PoseProvider, item.SkinningMode,
                 info.ReceiveShadows, info.Material, info.PbrMaterial, info.TintColor, info.TintAmount,
-                info.BlendModeOverride, info.Opacity, info.BaseTintColor, info.BaseTintAmount, in context, depthOnly: true);
+                info.BlendModeOverride, info.Opacity, info.BaseTintColor, info.BaseTintAmount, info.Dissolve, in context, depthOnly: true);
         }
     }
 
@@ -874,7 +921,7 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
             {
                 DrawRiggedMesh(riggedModel, mesh, texture, info.World, info.PoseProvider, skinningMode,
                     info.ReceiveShadows, info.Material, info.PbrMaterial, info.TintColor, info.TintAmount,
-                    info.BlendModeOverride, info.Opacity, info.BaseTintColor, info.BaseTintAmount, in context);
+                    info.BlendModeOverride, info.Opacity, info.BaseTintColor, info.BaseTintAmount, info.Dissolve, in context);
             }
         }
     }
@@ -888,6 +935,7 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
         LitPbrMaterial pbrMaterial,
         RiggedMaterialBlendMode? blendModeOverride,
         float opacity,
+        in SkinnedDissolve dissolve,
         ShadowLight shadowLight,
         in RenderContext context)
     {
@@ -915,6 +963,7 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
                 world,
                 poseProvider,
                 skinningMode,
+                in dissolve,
                 shadowLight,
                 in context);
         }
@@ -936,6 +985,7 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
         float opacity,
         Vector3 baseTintColor,
         float baseTintAmount,
+        in SkinnedDissolve dissolve,
         in RenderContext context,
         bool depthOnly = false,
         BackgroundMeshPass backgroundPass = null)
@@ -1100,6 +1150,7 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
         resolvedShader.Shader.SetParameter(ShaderParameterNames.SkinnedTintAmount, tintAmount);
         resolvedShader.Shader.SetParameter(ShaderParameterNames.SkinnedBaseTintColor, baseTintColor);
         resolvedShader.Shader.SetParameter(ShaderParameterNames.SkinnedBaseTintAmount, baseTintAmount);
+        BindDissolve(resolvedShader.Shader, in dissolve, riggedModel.GetBindLargestDimension());
 
         if (skinningMode == SkinningMode.DualQuaternion && resolvedShader.Shader.HasParameter(ShaderParameterNames.BonesDualQuaternion))
         {
@@ -1170,6 +1221,7 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
         Matrix world,
         ISkinnedMeshPoseProvider poseProvider,
         SkinningMode skinningMode,
+        in SkinnedDissolve dissolve,
         ShadowLight shadowLight,
         in RenderContext context)
     {
@@ -1200,6 +1252,7 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
         _shader.SetParameter(ShaderParameterNames.ShadowLinearDepthScale, shadowLight.LinearDepthScale);
         _shader.SetTextureParameter(ShaderParameterNames.BasColorTexture, texture, context.Stats);
         coverage.Bind(_shader, _whiteTexture, context.Stats);
+        BindDissolve(_shader, in dissolve, riggedModel.GetBindLargestDimension());
 
         if (skinningMode == SkinningMode.DualQuaternion && _shader.HasParameter(ShaderParameterNames.BonesDualQuaternion))
         {
@@ -1292,6 +1345,9 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
 
         /// <summary>Per-component layering of the blended primitives (ADR-0316).</summary>
         public SkinnedBlendLayering BlendLayering { get; set; }
+
+        /// <summary>Per-component dissolve (ADR-0359).</summary>
+        public SkinnedDissolve Dissolve { get; set; }
 
         public bool UseNearestFadedSurface { get; set; }
 

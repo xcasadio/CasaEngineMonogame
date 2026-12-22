@@ -66,6 +66,8 @@ Lu dans le worktree `chantier/model-dissolve`, créé depuis `a065f1ec1`. Aucune
 
 ## Équivalent moderne
 
+**Règle moderne.** Toute décision suit cette règle : le moteur implémente les features comme un moteur de jeu moderne (Unity, Unreal, Godot). On ne reproduit pas le fonctionnement interne d'une plateforme d'origine ; on n'ajoute pas d'exception de feature qui ne soit pas « moderne » ; un jeu ne doit pas avoir à contourner les features du moteur dans son code de gameplay. (Règle de l'auteur du 2026-12-22, transmise par le coordinateur.)
+
 Les moteurs courants font cet effet dans le **matériau** de l'objet, pas en post-traitement : un bruit lu sur la surface, un seuil qui rejette les pixels, un bord émissif.
 
 - **Unity (Shader Graph).** Le bloc *Alpha Clip Threshold* du master stack rejette le pixel dont l'alpha est sous le seuil, avec Alpha Clipping activé ([HDRP, Lit Master Stack reference](https://docs.unity3d.com/Packages/com.unity.render-pipelines.high-definition@16.0/manual/lit-master-stack-reference.html) ; [URP, Canvas Shader Graph](https://docs.unity3d.com/Packages/com.unity.render-pipelines.universal@16.0/manual/canvas-shader.html)), avec une variante de seuil pour les ombres. Le nœud *Simple Noise* donne un bruit de valeur dans [0, 1] ([Simple Noise node](https://docs.unity3d.com/Packages/com.unity.shadergraph@14.0/manual/Simple-Noise-Node.html)) et le nœud *Step* compare une valeur à un seuil ([Step node](https://docs.unity3d.com/Packages/com.unity.shadergraph@14.0/manual/Step-Node.html)), ce qui sert à isoler la bande du bord envoyée dans *Emission*. L'assemblage « bruit → alpha, quantité → seuil, Step → émission » est la composition usuelle de ces blocs documentés ; aucune page officielle consultée ne le décrit en un seul exemple.
@@ -228,7 +230,7 @@ Aucun format de matériau ni de modèle ne change.
   - `dotnet build CasaEngine.MonoGame.sln` et `CasaEngine.Editor.MonoGame.sln` : 0 erreur. Suite complète `CasaEngine.Tests` : 13 877 réussis, 1 échec, `OpenAlCallbackDeviceLossTests.After_the_device_is_lost_game_commands_beyond_the_ring_capacity_do_not_wait_and_the_backend_stays_available`, borne de durée de 5 ms déjà relevée comme instable (`alloc-test-stability-tasks.md`, 4 suites sur 20), sans rapport avec ce changement.
 - Commit : `feat(rendering): dissolve skinned meshes against a body-fixed noise with an edge band`
 
-### ⏳ T1.2 — Composant, transport et valeurs dessinées
+### ✅ T1.2 — Composant, transport et valeurs dessinées
 
 - Objectif : l'API d'exécution et son transport jusqu'au shader, au temps de rendu compris.
 - Fichiers : `SkinnedMeshComponent.cs`, `SkinnedMaterialValues.cs`, `SkinnedMeshRendererComponent.cs`, `SkinnedMeshRenderPose.cs`, `RiggedModel.cs` (dessin immédiat), nouveau `SkinnedDissolve.cs` ; tests sous `CasaEngine.Tests/Animation/` et `CasaEngine.Tests/Effects/`.
@@ -239,6 +241,12 @@ Aucun format de matériau ni de modèle ne change.
   4. Poser les constantes, neutres comprises, dans **les quatre chemins de dessin**, dont les signatures privées reçoivent le struct : `DrawRiggedMesh` (`:923`, couleur) ; `DrawNearestLayerDepth` (`:818`, couche la plus proche) ; `DrawRiggedModelShadowCasters` (`:882`) et `DrawRiggedMeshShadowCaster` (`:1164`), ombre ; `DrawSceneDepth` (`:654`) et `DrawSceneDepthMesh` (`:729`, `:743`), pré-passe de profondeur. La loi de P8 ne tient que si les quatre reçoivent la valeur.
   5. Remise au neutre aux mêmes endroits que `ResetTint`.
 - Validation : tests du composant (bornes, NaN, copie) ; test GPU d'un corps dissous en mode opaque : ombre et pré-passe de profondeur rongées comme la couleur ; test de la capture au temps de rendu sur le modèle de `SkinnedMaterialRenderClockTests` ; test d'allocation nulle du dessin (`AllocationWindow`).
+- Fait le 2026-12-22 :
+  - `SkinnedDissolve` (struct public, `None`, bornes du tableau, `NoiseCells` refusé hors d'un nombre fini au-dessus de 0), cinq propriétés de `SkinnedMeshComponent` copiées par le constructeur de copie, surcharge publique de `AddMesh` à seize arguments, valeur portée par `SkinnedMaterialValues` et `SkinnedMeshInfo`, constantes posées dans les quatre chemins (couleur, couche la plus proche, ombre, pré-passe de profondeur) et remises au neutre avec `ResetTint` et par le dessin immédiat de `RiggedModel`. `SkinnedMeshRenderPose.cs` n'avait pas à changer : la capture au temps de rendu passe par `SkinnedMaterialValues`.
+  - Deux tests existants appellent la surcharge interne complète de `AddMesh` (`BackgroundMeshGpuTests`, `GridCompositingGpuTests`) : ils passent `SkinnedDissolve.None`.
+  - Allocation : le dessin de ce test, avec l'ombre et une cible de profondeur de scène, alloue sans dissolution 40 octets par image dans les ombres et 128 dans le vidage, et exactement les mêmes octets avec une dissolution ; la soumission n'alloue rien. Le test vérifie donc que la dissolution n'ajoute aucun octet sur chaque chemin, et une soumission à zéro. La cause de ces octets, présents à quantité nulle, n'est pas cherchée ici (hors tâche) ; les tests d'allocation existants du renderer ne mesurent ni l'ombre ni la pré-passe.
+  - Tests : `SkinnedMeshDissolveGpuTests` (surcharge neutre, rien de dessiné à `a = 1` sur tous les chemins, part et couleur du bord à `a = 0,5`, graine, ombre et profondeur de scène rongées comme la couleur, neutre après vidage, pas de fuite entre composants, dessin immédiat non dissous, allocation), `SkinnedMeshComponentDissolveTests`, `SkinnedMaterialRenderClockTests` (capture au pas). Lot filtré : 152 réussis.
+  - `dotnet build` des deux solutions : 0 erreur. Suite complète : 13 906 réussis, 1 échec, `AllocationWindowGuardTests` sur une fenêtre ouverte par une lecture directe dans le nouveau test, corrigée puis vérifiée (garde et tests GPU de la dissolution : 11 réussis).
 - Commit : `feat(rendering): carry per-component dissolve values to the skinned renderer`
 
 ### ⏳ T1.3 — Format `.vfx` et validation

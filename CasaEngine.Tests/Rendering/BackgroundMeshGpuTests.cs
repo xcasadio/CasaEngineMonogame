@@ -987,7 +987,7 @@ public sealed class BackgroundMeshGpuTests
             SkinnedBlendLayering layering = SkinnedBlendLayering.AllLayers, bool implicitFade = false, bool castShadows = false)
             => _skinnedRenderer.AddMesh(model ?? _rig, Matrix.CreateTranslation(positionX, 0, -distance), _pose,
                 SkinningModeSelection.LinearBlend, castShadows, true, null, null, Vector3.One, 0f, blendMode, opacity,
-                Vector3.One, 0f, layering, implicitFade, layer, priority);
+                Vector3.One, 0f, layering, implicitFade, layer, priority, SkinnedDissolve.None);
 
         public void Dispose()
         {

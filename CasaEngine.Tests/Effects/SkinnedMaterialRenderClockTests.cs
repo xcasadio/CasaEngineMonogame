@@ -80,6 +80,24 @@ public sealed class SkinnedMaterialRenderClockTests
     }
 
     [Fact]
+    public void ADissolvePosedAtAStep_IsDrawnWithThePoseOfThatStep_FromTheNextCommit()
+    {
+        // ADR-0359: the dissolve travels in the material values, so it is captured with the pose like the tints.
+        var scene = new ClockedBody();
+        scene.Clock.Advance(StepSeconds);
+        scene.Scene.Body.DissolveAmount = 0.6f;
+        scene.Scene.Body.DissolveEdgeColor = new Vector3(1f, 0.43f, 0.2f);
+        scene.Scene.Body.DissolveEdgeWidth = 0.09f;
+        scene.Scene.Body.DissolveSeed = 5u;
+        scene.Clock.Commit();
+        scene.HalfStep();
+        Assert.Equal(SkinnedDissolve.None, scene.DrawBodyValues().Dissolve);
+        scene.HalfStep();
+        Assert.Equal(scene.Scene.Body.Dissolve, scene.DrawBodyValues().Dissolve);
+        Assert.Equal(0.6f, scene.DrawBodyValues().Dissolve.Amount);
+    }
+
+    [Fact]
     public void ABodyHiddenAtAStep_IsDrawnWithItsChildrenAndItsLight_UntilTheNextCommit_AndToldAtOnce()
     {
         var scene = new ClockedBody();
@@ -328,7 +346,7 @@ public sealed class SkinnedMaterialRenderClockTests
 
     private static string Describe(SkinnedMaterialValues values)
         => string.Create(CultureInfo.InvariantCulture,
-            $"tc={Bits(values.TintColor)} ta={Bits(values.TintAmount)} b={values.BlendModeOverride?.ToString() ?? "-"} nf={values.UseNearestFadedSurface && values.Opacity > 0f} o={Bits(values.Opacity)} btc={Bits(values.BaseTintColor)} bta={Bits(values.BaseTintAmount)} l={values.BlendLayering}");
+            $"tc={Bits(values.TintColor)} ta={Bits(values.TintAmount)} b={values.BlendModeOverride?.ToString() ?? "-"} nf={values.UseNearestFadedSurface && values.Opacity > 0f} o={Bits(values.Opacity)} btc={Bits(values.BaseTintColor)} bta={Bits(values.BaseTintAmount)} l={values.BlendLayering} da={Bits(values.Dissolve.Amount)} dc={Bits(values.Dissolve.EdgeColor)} dw={Bits(values.Dissolve.EdgeWidth)} dn={Bits(values.Dissolve.NoiseCells)} ds={values.Dissolve.Seed}");
 
     /// <summary>The body of the baseline on a clock the game advances, with a director the game steps.</summary>
     private sealed class ClockedBody
@@ -420,7 +438,7 @@ public sealed class SkinnedMaterialRenderClockTests
             SkinnedMeshRendererComponent.SkinnedMeshInfo info = Assert.Single(_queue);
             Assert.Equal(renderPose, info.PoseProvider is SkinnedMeshRenderPose);
             var values = new SkinnedMaterialValues(info.TintColor, info.TintAmount, info.BlendModeOverride, info.UseNearestFadedSurface,
-                info.Opacity, info.BaseTintColor, info.BaseTintAmount, info.BlendLayering);
+                info.Opacity, info.BaseTintColor, info.BaseTintAmount, info.BlendLayering, info.Dissolve);
             Recycle(new List<SkinnedMeshRendererComponent.SkinnedMeshInfo>(_queue));
             return values;
         }

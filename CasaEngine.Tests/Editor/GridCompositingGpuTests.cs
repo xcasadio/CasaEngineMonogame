@@ -113,7 +113,7 @@ public sealed class GridCompositingGpuTests
 
             void Submit(Matrix world, MeshRenderLayer layer, Vector3 tint, float tintAmount) =>
                 renderer.AddMesh(model, world, pose, SkinningModeSelection.LinearBlend, false, false, null, null,
-                    tint, tintAmount, null, 1f, Vector3.One, 0f, SkinnedBlendLayering.AllLayers, false, layer, 0);
+                    tint, tintAmount, null, 1f, Vector3.One, 0f, SkinnedBlendLayering.AllLayers, false, layer, 0, SkinnedDissolve.None);
         });
     }
 
