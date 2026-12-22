@@ -88,7 +88,7 @@ Décision : **A′** (D1). Une boîte qui ne tient que dans un enfant va dans ce
 
 ## Phase 1 — Correction et tests
 
-### ⏳ T1.1 — Tests qui reproduisent une boîte plate sur un plan de coupe
+### ✅ T1.1 — Tests qui reproduisent une boîte plate sur un plan de coupe
 
 - Objectif : des tests xUnit qui font passer par `SplitChildren` une boîte d'épaisseur nulle posée sur un plan de coupe, par les deux chemins (`CoreAddItem` et `ResizeAndAdd`).
 - Fichiers : `CasaEngine.Tests/Scene/OctreeSplitPlaneTests.cs` (nouveau).
@@ -100,6 +100,7 @@ Décision : **A′** (D1). Une boîte qui ne tient que dans un enfant va dans ce
   5. Avant la correction, lancer ces tests en Debug et consigner ce qui se passe réellement. En .NET, un `Debug.Assert` qui échoue sans débogueur arrête normalement le processus (connaissance générale, à constater ici et non à supposer) : si l'hôte de test s'arrête, le noter et ne committer les tests qu'avec T1.2.
 - Validation : `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj --filter OctreeSplitPlaneTests` avant la correction : échec constaté et décrit dans la note de la tâche.
 - Commit : regroupé avec T1.2 si l'hôte de test s'arrête (un commit ne doit pas casser la suite de tests) ; sinon `test(scene): reproduce flat boxes on an octree split plane`.
+- Note de validation (2026-12-22) : `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj -c Debug --filter OctreeSplitPlaneTests` avant la correction : 21 tests, 21 échecs, l'hôte de test ne s'arrête pas. L'hôte de test VSTest intercepte `Debug.Fail` et le traduit en `Microsoft.VisualStudio.TestPlatform.TestHost.DebugAssertException` (« translated … to avoid terminating the process hosting the test ») : les 6 cas de découpe (5 boîtes, chemin `CoreAddItem`, et le cas d'agrandissement `ResizeAndAdd`) échouent sur `childBigEnough == null`. Les 15 cas des chemins nœud déjà découpé, poussée des objets existants et déplacement échouent sur l'enfant attendu : l'objet est rangé dans le premier enfant qui le contient (côté −1), et non du côté « supérieur ou égal ». L'hôte ne s'étant pas arrêté, les tests sont committés seuls, selon la règle de commit de la tâche.
 
 ### ⏳ T1.2 — Placement déterministe d'une boîte contenue par plusieurs enfants
 
