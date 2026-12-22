@@ -164,6 +164,14 @@ internal static class EditorAssetJsonSerializer
         }
     }
 
+    private static JObject SaveAxisDeadZone(AxisDeadZone axisDeadZone)
+        => new()
+        {
+            ["shape"] = axisDeadZone.Shape.ToString(),
+            ["lower"] = axisDeadZone.Lower,
+            ["upper"] = axisDeadZone.Upper,
+        };
+
     private static void SaveInputMapping(InputMapping inputMapping, JObject node)
     {
         SaveObjectBase(inputMapping, node);
@@ -173,6 +181,12 @@ internal static class EditorAssetJsonSerializer
         node.Add("analog_axis", inputMapping.AnalogAxis.ToString());
         node.Add("invert", inputMapping.Invert);
         node.Add("dead_zone", inputMapping.DeadZone);
+
+        // ADR-0342: only written when there is one, so an entry without it saves as it always did.
+        if (inputMapping.AxisDeadZone != null)
+        {
+            node.Add("axis_dead_zone", SaveAxisDeadZone(inputMapping.AxisDeadZone));
+        }
 
         var keyButtonNode = new JObject();
         SaveKeyButton(inputMapping.KeyButton, keyButtonNode);

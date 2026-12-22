@@ -18,7 +18,19 @@ public class InputMapping : ObjectBase
     public KeyButton KeyButton { get; set; }
     public KeyButton AlternativeKeyButton { get; set; }
     public bool Invert { get; set; }
+    /// <summary>
+    /// The press threshold of an analog entry: <see cref="Pressed"/> is true while <see cref="Value"/> reaches it. It does
+    /// not change <see cref="Value"/>; <see cref="AxisDeadZone"/> does (ADR-0342).
+    /// </summary>
     public float DeadZone { get; set; }
+
+    /// <summary>
+    /// The continuous dead zone of an analog gamepad entry (key <c>axis_dead_zone</c>, ADR-0342), null when the file has none.
+    /// With one, the axis is read with no dead zone of MonoGame, rescaled through it, then inverted, then compared with
+    /// <see cref="DeadZone"/>. Without one, the entry reads as it always did.
+    /// </summary>
+    public AxisDeadZone AxisDeadZone { get; set; }
+
     public float Value { get; private set; }
 
     private readonly List<InputBinding> _additionalBindings = new();
@@ -56,7 +68,9 @@ public class InputMapping : ObjectBase
         }
         else if (ButtonBehavior == ButtonBehaviors.AnalogInput)
         {
-            float valueRaw = AnalogAxis switch
+            float valueRaw = AxisDeadZone != null && AxisDeadZone.Accepts(AnalogAxis, AxisDeadZone.Shape)
+                ? AxisDeadZone.Apply(AnalogAxis, gamePadManager.GetGamePad(GamePadNumber).RawState)
+                : AnalogAxis switch
             {
                 AnalogAxis.MouseX => mouseManager.DeltaX,
                 AnalogAxis.MouseY => mouseManager.DeltaY,
@@ -116,7 +130,65 @@ public class InputMapping : ObjectBase
         AlternativeKeyButton = new();
         AlternativeKeyButton.Load((JObject)element["alternative_key_button"]);
 
+        AxisDeadZone = ReadAxisDeadZone(element, "axis_dead_zone", AnalogAxis);
+        if (AxisDeadZone != null && ButtonBehavior != ButtonBehaviors.AnalogInput)
+        {
+            throw Invalid($"axis_dead_zone applies to an analog entry, but button_behavior is '{ButtonBehavior}'.");
+        }
+
         LoadAdditionalBindings(element);
+    }
+
+    /// <summary>
+    /// The optional <c>axis_dead_zone</c> object of <paramref name="container"/> (ADR-0342): <c>shape</c> (<c>Axial</c> or
+    /// <c>Radial</c>), <c>lower</c> and <c>upper</c>, all required, with <c>0 &lt;= lower &lt; upper &lt;= 1</c>, on an axis that
+    /// accepts the shape. Null when the key is absent.
+    /// </summary>
+    private AxisDeadZone ReadAxisDeadZone(JObject container, string location, AnalogAxis axis)
+    {
+        if (container["axis_dead_zone"] is not { } token)
+        {
+            return null;
+        }
+
+        if (token is not JObject zone)
+        {
+            throw Invalid($"{location} must be an object, but is a {token.Type}.");
+        }
+
+        var shape = ReadExactEnum<AxisDeadZoneShape>(zone, "shape", location, required: true);
+        float lower = ReadThreshold(zone, "lower", location);
+        float upper = ReadThreshold(zone, "upper", location);
+        if (!AxisDeadZone.AreValidThresholds(lower, upper))
+        {
+            throw Invalid(string.Create(
+                System.Globalization.CultureInfo.InvariantCulture,
+                $"{location} has lower {lower} and upper {upper}: it needs 0 <= lower < upper <= 1."));
+        }
+
+        if (!AxisDeadZone.Accepts(axis, shape))
+        {
+            throw Invalid(axis == AnalogAxis.Triggers
+                ? $"{location}.shape is '{shape}' on Triggers, which accepts Axial only."
+                : $"{location} is set on the axis '{axis}': a dead zone applies to a gamepad axis, not to a mouse axis.");
+        }
+
+        return new AxisDeadZone(shape, lower, upper);
+    }
+
+    private float ReadThreshold(JObject zone, string key, string location)
+    {
+        if (zone[key] is not { } token)
+        {
+            throw Invalid($"{location} has no '{key}'.");
+        }
+
+        if (token.Type is not (JTokenType.Float or JTokenType.Integer))
+        {
+            throw Invalid($"{location}.{key} must be a number, but is a {token.Type}.");
+        }
+
+        return token.GetSingle();
     }
 
     private void LoadAdditionalBindings(JObject element)

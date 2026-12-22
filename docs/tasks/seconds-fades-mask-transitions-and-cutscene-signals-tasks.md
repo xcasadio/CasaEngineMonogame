@@ -380,7 +380,7 @@ Aucune : les choix sont dans « Points à valider ». Contraintes de cadrage don
 - Commit : `feat(input): read raw stick values next to the filtered ones`
 - Note (2026-12-22) : lancée après la fusion de `main` (41d8e883c, plan voisin avec `additional_bindings` et `release_threshold`) dans cette branche, commit `624786756` (conflits d'index seulement : `docs/decisions/README.md`, `docs/tasks/README.md`, en-tête de `docs/engine/data-driven-screens.md`). `GamePad.RawState` (lu avec `GamePadDeadZone.None`), `RawLeftStick`, `RawRightStick`, `RawLeftTrigger`, `RawRightTrigger`. O3 : le coût du second `GetState` n'est pas mesuré ; il est évité par construction, l'état brut n'étant lu qu'au premier accès après un `Update`, par le même fournisseur, une fois par mise à jour ; une manette déjà lue en `None` le donne sans second appel. Un jeu dont aucun mapping ne demande l'état brut ne lit donc la manette qu'une fois. Les valeurs de `IndependentAxes` ne sont plus nécessaires (zone morte de MonoGame contournée). Tests : `CasaEngine.Tests/Input/GamePadRawStateTests.cs` (5, fournisseur injecté, lecture paresseuse, aucune allocation). Builds des deux solutions : 0 erreur ; filtre Input réussi.
 
-### ⚠️ T4.2 — Mapping : `axis_dead_zone`
+### ✅ T4.2 — Mapping : `axis_dead_zone`
 
 - Objectif : P13, P15.
 - Fichiers : `CasaEngine/Framework/Input/InputMapping.cs`, nouveau `AxisDeadZone.cs` (forme, seuils, calcul pur), `CasaEngine.EditorServices/EditorAssetJsonSerializer.cs`, `CasaEngine.Tests/Input/ButtonsMappingAssetLoaderTests.cs`, nouveau `CasaEngine.Tests/Input/AxisDeadZoneTests.cs`.
@@ -391,6 +391,7 @@ Aucune : les choix sont dans « Points à valider ». Contraintes de cadrage don
   4. Tests : axial et radial (sous le seuil bas, entre, au-dessus du seuil haut, diagonale), entrée sans la clé identique à avant, aller-retour, refus sur la souris.
 - Validation : build des deux solutions, tests.
 - Commit : `feat(input): rescale an analog mapping through an axis dead zone`
+- Note (2026-12-22) : `AxisDeadZoneShape` (`Axial`, `Radial`) et `AxisDeadZone` (immuable, `Lower`, `Upper`, `AreValidThresholds`, `Accepts`, `ApplyAxial`, `ApplyRadial`, `Apply(axis, in GamePadState)`), dans `CasaEngine/Framework/Input/AxisDeadZone.cs`. `InputMapping.AxisDeadZone` (null par défaut) : si elle est posée, l'entrée analogique lit `GamePad.RawState`, applique la zone morte, puis `Invert`, puis `Pressed = Value >= DeadZone` ; sinon le chemin existant est inchangé et l'état brut n'est jamais lu (testé). `Triggers` = droite − gauche, comme le chemin existant. Lecture : objet requis, `shape` par la lecture d'énumération exacte du plan voisin, `lower` et `upper` requis et numériques, `0 ≤ lower < upper ≤ 1`, `Triggers` en `Axial` seulement, souris refusée, clé refusée sur une entrée `DigitalInput` ; chaque erreur nomme l'entrée. Écriture par `EditorAssetJsonSerializer` seulement si la zone est posée. Tests : `CasaEngine.Tests/Input/AxisDeadZoneTests.cs` (calcul axial et radial, diagonale, gâchettes, refus, ordre brut → zone → inversion → seuil, entrée sans la clé, aller-retour, erreurs de chargement, aucune allocation). Builds des deux solutions : 0 erreur ; filtres Input, Navigation et Serializ : 592 réussis.
 
 ### ⚠️ T4.3 — `axis_dead_zone` sur un demi-axe d'`additional_bindings`
 
