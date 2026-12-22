@@ -16,11 +16,12 @@ namespace CasaEngine.Tests.UI;
 /// </summary>
 public class TimedScreenSampleDataTests
 {
-    private static readonly string[] WorldFiles = ["FirstWorld.world", "SecondWorld.world"];
+    private static readonly string[] WorldFiles = ["FirstWorld.world", "SecondWorld.world", "ThirdWorld.world"];
 
     [Theory]
     [InlineData("first.cutscene")]
     [InlineData("second.cutscene")]
+    [InlineData("third.cutscene")]
     public void EveryCutscene_ValidatesWithNoError(string fileName)
     {
         var cutscene = LoadCutscene(Path.Combine(ProjectPath(), "Cutscenes", fileName));
@@ -72,8 +73,8 @@ public class TimedScreenSampleDataTests
             }
         }
 
-        Assert.Equal(2, openScreens);
-        Assert.Equal(2, changeWorlds);
+        Assert.Equal(3, openScreens);
+        Assert.Equal(3, changeWorlds);
     }
 
     [Fact]
@@ -81,13 +82,13 @@ public class TimedScreenSampleDataTests
     {
         var targets = new List<string?>();
 
-        foreach (var name in new[] { "first.cutscene", "second.cutscene" })
+        foreach (var name in new[] { "first.cutscene", "second.cutscene", "third.cutscene" })
         {
             var cutscene = LoadCutscene(Path.Combine(ProjectPath(), "Cutscenes", name));
             targets.Add(Flatten(cutscene.RootAction).OfType<ChangeWorldCutsceneActionData>().Single().Target);
         }
 
-        Assert.Equal(["SecondWorld.world", "FirstWorld.world"], targets);
+        Assert.Equal(["SecondWorld.world", "ThirdWorld.world", "FirstWorld.world"], targets);
     }
 
     [Fact]
@@ -140,6 +141,24 @@ public class TimedScreenSampleDataTests
     }
 
     [Fact]
+    public void TheThirdWorld_RevealsThroughTheMaskBelowTheUI_ThenCoversTheUIToo()
+    {
+        var cutscene = LoadCutscene(Path.Combine(ProjectPath(), "Cutscenes", "third.cutscene"));
+        var fades = Flatten(cutscene.RootAction).OfType<FadeScreenCutsceneActionData>().ToList();
+
+        // The black that hides the world from the start is below the UI, so the text of the screen shows on it.
+        Assert.Equal(Framework.Rendering.ScreenEffects.ScreenEffectLayer.BelowUI, fades[0].Layer);
+
+        var mask = Assert.Single(fades, action => action.Mask != null);
+        Assert.Equal("diagonal-mask", mask.Mask);
+        Assert.Equal(1f, mask.MaskFrom);
+        Assert.Equal(0f, mask.MaskTo);
+        Assert.Equal(Framework.Rendering.ScreenEffects.ScreenEffectLayer.BelowUI, mask.Layer);
+
+        Assert.Equal(Framework.Rendering.ScreenEffects.ScreenEffectLayer.AboveUI, fades[^1].Layer);
+    }
+
+    [Fact]
     public void TheProject_HasNoDllNoFirstScreenAndOneBufferedWorld()
     {
         var project = JObject.Parse(File.ReadAllText(Path.Combine(ProjectPath(), "TimedScreenSample.json")));
@@ -156,6 +175,7 @@ public class TimedScreenSampleDataTests
     [Theory]
     [InlineData("first")]
     [InlineData("second")]
+    [InlineData("third")]
     public void EveryScreen_PassesTheChecksOfADataDrivenScreen(string screenName)
     {
         var catalog = Catalog();

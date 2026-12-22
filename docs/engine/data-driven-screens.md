@@ -331,7 +331,7 @@ A command keeps its usual rules: the top of the stack only, run in `Update`, one
 
 ## Timed screens from a cutscene
 
-A world can start a cutscene when it loads, and a cutscene can open a screen, wait a number of frames, fade the screen over a number of frames and change world, so a project with no gameplay DLL can chain timed screens from data. The decision is ADR-0088. `Projects/TimedScreenSample` is the working example: two worlds, each starting a cutscene that opens its screen, fades in, waits, fades out and loads the other world. Its cutscenes are written in seconds, with `Wait` and the explicit form of `FadeScreen` ([ADR-0340](../decisions/0340-cutscene-screen-fades-in-seconds-match-frame-fades.md), [screen-effects.md](screen-effects.md) §5.0); the frame-counted actions below remain available.
+A world can start a cutscene when it loads, and a cutscene can open a screen, wait a number of frames, fade the screen over a number of frames and change world, so a project with no gameplay DLL can chain timed screens from data. The decision is ADR-0088. `Projects/TimedScreenSample` is the working example: three worlds in a loop, each starting a cutscene that opens its screen, fades in, waits, fades out and loads the next world. Its cutscenes are written in seconds, with `Wait` and the explicit form of `FadeScreen` ([ADR-0340](../decisions/0340-cutscene-screen-fades-in-seconds-match-frame-fades.md), [screen-effects.md](screen-effects.md) §5.0); the frame-counted actions below remain available.
 
 ### The startup cutscene of a world
 

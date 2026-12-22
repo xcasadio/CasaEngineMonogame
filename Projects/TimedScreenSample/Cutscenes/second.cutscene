@@ -74,7 +74,7 @@
       },
       {
         "type": "ChangeWorld",
-        "target": "FirstWorld.world"
+        "target": "ThirdWorld.world"
       }
     ]
   }

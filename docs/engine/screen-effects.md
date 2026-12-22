@@ -302,7 +302,7 @@ Le `from` de la rampe est la couleur courante du service au moment de la créati
 - The texture is found when the action starts. An unknown name, an asset that is not a texture, a texture without an image, or a world without a running game fails the play with the reason.
 - Texture lifetime: the action holds the texture asset from its start to its end, stop and failure included. The asset manager then keeps it until it collects the assets nobody holds, at the next world change (ADR-0036). A mask ramp that ends at 1 removes the mask (§2.0.2); one that ends between 0 and 1 and is left in place across a world change is not drawn once its texture is freed.
 - The editor offers the five keys in the Inspector, `mask` as a list of the project's textures, and its preview draws the mask ([cutscene-editor.md](../editor/cutscene-editor.md)).
-- `Projects/TimedScreenSample` uses it: `first.cutscene` reveals the first screen from opaque black through `Images/diagonal-mask.png`, above the UI.
+- `Projects/TimedScreenSample` uses it: `first.cutscene` reveals the first screen from opaque black through `Images/diagonal-mask.png`, above the UI; `third.cutscene` does the same below the UI (`layer` `BelowUI`), so the text of the screen shows from the start and only the world is revealed.
 Les deux figurent dans le catalogue d'actions de l'éditeur de cutscene (`CutsceneActionCatalog`, catégorie écran).
 
 ### 5.0.2 Migration from the frame actions (ADR-0341)

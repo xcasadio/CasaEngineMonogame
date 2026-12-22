@@ -13,6 +13,12 @@
       "asset_type": "world"
     },
     {
+      "id": "93f7df07-fe79-48df-9d68-abf630f1bb6c",
+      "name": "ThirdWorld",
+      "file_name": "ThirdWorld.world",
+      "asset_type": "world"
+    },
+    {
       "id": "11e8363c-0e16-4f5e-8a09-5ac78b803a86",
       "name": "FirstCutscene",
       "file_name": "Cutscenes\\first.cutscene",
@@ -25,6 +31,12 @@
       "asset_type": "cutscene"
     },
     {
+      "id": "8e5edbcf-df2a-45d6-ae20-0f6abc7579c2",
+      "name": "ThirdCutscene",
+      "file_name": "Cutscenes\\third.cutscene",
+      "asset_type": "cutscene"
+    },
+    {
       "id": "9b8c3b39-21f7-4467-8385-0fab8afe5310",
       "name": "FirstScreen",
       "file_name": "Screens\\first.uiscreen",
@@ -34,6 +46,12 @@
       "id": "dc61a5f4-9445-45e8-8a55-1c2246b4106a",
       "name": "SecondScreen",
       "file_name": "Screens\\second.uiscreen",
+      "asset_type": "uiscreen"
+    },
+    {
+      "id": "373242b9-f36c-4d8a-96ee-944ea30db6f8",
+      "name": "ThirdScreen",
+      "file_name": "Screens\\third.uiscreen",
       "asset_type": "uiscreen"
     },
     {
