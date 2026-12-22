@@ -110,7 +110,9 @@ public sealed class CutsceneActionDurationTests
     [Fact]
     public void ResizingAWaitFramesTo0Point26Seconds_Writes16Frames()
     {
+#pragma warning disable CS0618 // The deprecated frame actions (ADR-0341) stay editable.
         var waitFrames = new WaitFramesCutsceneActionData { Frames = 30 };
+#pragma warning restore CS0618
         var session = Session(waitFrames);
 
         var command = CutsceneActionDuration.TryCreateResize(session, waitFrames, 0.26, out string error);
@@ -127,7 +129,9 @@ public sealed class CutsceneActionDurationTests
     [Fact]
     public void ResizingAFadeScreenFramesWithNoFramesYet_WritesTheFrames()
     {
+#pragma warning disable CS0618 // The deprecated frame actions (ADR-0341) stay editable.
         var fade = new FadeScreenFramesCutsceneActionData();
+#pragma warning restore CS0618
         var session = Session(fade);
 
         var command = CutsceneActionDuration.TryCreateResize(session, fade, 1, out string error);
@@ -163,7 +167,9 @@ public sealed class CutsceneActionDurationTests
     public void ARequestBelowOneFrame_WritesOneFrame(double requested)
     {
         var wait = new WaitCutsceneActionData { Seconds = 2 };
+#pragma warning disable CS0618 // The deprecated frame actions (ADR-0341) stay editable.
         var waitFrames = new WaitFramesCutsceneActionData { Frames = 30 };
+#pragma warning restore CS0618
         var session = Session(wait, waitFrames);
 
         history.Execute(CutsceneActionDuration.TryCreateResize(session, wait, requested, out _)!);
@@ -177,7 +183,9 @@ public sealed class CutsceneActionDurationTests
     public void ADurationThatIsUnchangedAfterAlignment_IsRefusedWithoutACommand()
     {
         var wait = new WaitCutsceneActionData { Seconds = 0.5f };
+#pragma warning disable CS0618 // The deprecated frame actions (ADR-0341) stay editable.
         var waitFrames = new WaitFramesCutsceneActionData { Frames = 16 };
+#pragma warning restore CS0618
         var session = Session(wait, waitFrames);
 
         Assert.Null(CutsceneActionDuration.TryCreateResize(session, wait, 0.5 + 0.001, out string waitError));
@@ -225,7 +233,9 @@ public sealed class CutsceneActionDurationTests
     [Fact]
     public void ResizingAFadeScreenFramesWithAWipeEdge_WritesOnlyTheFrames_AndKeepsTheEdgeAndTheOtherFields()
     {
+#pragma warning disable CS0618 // The deprecated frame actions (ADR-0341) stay editable.
         var fade = new FadeScreenFramesCutsceneActionData
+#pragma warning restore CS0618
         {
             From = Color.Black,
             To = Color.Transparent,

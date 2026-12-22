@@ -296,7 +296,9 @@ public sealed class CutsceneActionPropertyEditorTests
         Assert.False(channel.TryParse("256", out _, out _));
         Assert.False(channel.TryParse("-1", out _, out _));
 
+#pragma warning disable CS0618 // The deprecated frame actions (ADR-0341) stay editable.
         var frames = CutsceneActionPropertyEditor.FindProperty(new WaitFramesCutsceneActionData(), "frames")!;
+#pragma warning restore CS0618
         Assert.True(frames.TryParse("-3", out object? negative, out _));
         Assert.Equal(-3, negative);
         Assert.False(frames.TryParse("2.5", out _, out _));

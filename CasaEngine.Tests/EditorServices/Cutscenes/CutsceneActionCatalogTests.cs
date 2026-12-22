@@ -58,7 +58,9 @@ public sealed class CutsceneActionCatalogTests
     public void Create_AppliesTheStartingValuesOfRepeatAndWaitFrames()
     {
         Assert.Equal(1, ((RepeatCutsceneActionData)CutsceneActionCatalog.Create("Repeat")).Count);
+#pragma warning disable CS0618 // The deprecated frame actions (ADR-0341) stay editable.
         Assert.Equal(1, ((WaitFramesCutsceneActionData)CutsceneActionCatalog.Create("WaitFrames")).Frames);
+#pragma warning restore CS0618
         Assert.Equal(1f, ((PlaySoundCutsceneActionData)CutsceneActionCatalog.Create("PlaySound")).Volume);
     }
 

@@ -1,7 +1,7 @@
 # Data-driven screens
 
 > **Status:** Implemented
-> **Verified against:** `7473a9908`
+> **Verified against:** `d3493352c`
 > **Summary:** How a project with no gameplay DLL opens XAML screens, wires buttons to data-declared command actions, navigates with a UI input mapping, fades, plays videos and chains timed screens from a startup cutscene.
 > **Code:** `CasaEngine/Framework/UI/DataDrivenScreen.cs`, `CasaEngine/Framework/UI/MGUI/UIScreenAsset.cs`, `CasaEngine/Framework/UI/UINavigationInput.cs`, `GameManager.OpenFirstScreen`
 
@@ -293,6 +293,8 @@ The optional `.world` key `startup_cutscene_asset_id` holds the id of a `.cutsce
 ### Actions
 
 Four actions join `Wait`, `FadeScreen` and the others in a `.cutscene`. Every field below is required. A field that is missing or malformed is a validation error that names the action and the field, and a cutscene with a validation error does not play.
+
+> **Deprecated** ([ADR-0341](../decisions/0341-frame-counted-cutscene-and-fade-apis-are-deprecated.md)): `WaitFrames` and `FadeScreenFrames` still load and play, with a validation warning, but a frame has no fixed duration. New content uses `Wait` in seconds and the explicit form of `FadeScreen` (ADR-0340); the migration note is in [screen-effects.md](screen-effects.md) §5.0.2. `Projects/TimedScreenSample` uses the actions in seconds.
 
 ```json
 { "type": "WaitFrames", "frames": 90 }
