@@ -155,6 +155,35 @@ internal static class CutsceneActionCoroutineFactory
                     break;
                 }
 
+                if (fadeScreenAction.Mask != null)
+                {
+                    // ADR-0343: the texture of the mask is read when the action starts; one that cannot be read fails the play.
+                    var (maskHold, maskFailure) = AcquireMaskTexture(fadeScreenAction, world);
+                    if (maskFailure != null)
+                    {
+                        FailPlay(owner, maskFailure, playToken);
+                        yield break;
+                    }
+
+                    // The texture is held while the ramp runs. Given back, it stays loaded until the asset manager collects
+                    // what nobody holds, at the next world change (ADR-0036); a ramp that arrives at a coverage of 1 no
+                    // longer needs it.
+                    try
+                    {
+                        StartMaskScreenFade(fadeScreenService, fadeScreenAction, maskHold.Asset.Resource);
+                        if (fadeScreenService.IsFading)
+                        {
+                            yield return new WaitForScreenRampInstruction(fadeScreenService);
+                        }
+                    }
+                    finally
+                    {
+                        maskHold.Dispose();
+                    }
+
+                    break;
+                }
+
                 // The explicit form (ADR-0340): like FadeScreenFrames, the layer is set and the ramp started during this
                 // very update, and the action ends with the service's ramp, on the clock that draws it.
                 StartExplicitScreenFade(fadeScreenService, fadeScreenAction);
@@ -1037,6 +1066,56 @@ internal static class CutsceneActionCoroutineFactory
                 to.R, to.G, to.B, to.A,
                 duration,
                 action.BlendMode);
+        }
+    }
+
+    /// <summary>Sets the layer and starts the ramp of a FadeScreen through a mask texture (ADR-0343).</summary>
+    private static void StartMaskScreenFade(ScreenEffectService service, FadeScreenCutsceneActionData action, Microsoft.Xna.Framework.Graphics.Texture2D texture)
+    {
+        Color from = action.From.GetValueOrDefault();
+        Color to = action.To.GetValueOrDefault();
+        service.Layer = action.Layer.GetValueOrDefault(ScreenEffectLayer.BelowUI);
+        service.StartFade(
+            from.R, from.G, from.B, from.A,
+            to.R, to.G, to.B, to.A,
+            Math.Max(0f, action.DurationSeconds),
+            action.BlendMode,
+            new ScreenTransitionMask(texture),
+            action.MaskFrom.GetValueOrDefault(),
+            action.MaskTo.GetValueOrDefault(),
+            action.MaskSoftness.GetValueOrDefault(FadeScreenCutsceneActionData.DefaultMaskSoftness),
+            action.MaskInvert.GetValueOrDefault());
+    }
+
+    /// <summary>
+    /// Takes a hold on the texture asset of the mask of a FadeScreen and loads its image (ADR-0343), or says why it cannot:
+    /// no running game, no texture asset of that name or id, or an image that cannot be read.
+    /// </summary>
+    private static (AssetHandle<Assets.Textures.Texture> Hold, string Failure) AcquireMaskTexture(FadeScreenCutsceneActionData action, World world)
+    {
+        CasaEngineGame game = world.Game;
+        if (game?.AssetContentManager == null)
+        {
+            return (null, $"FadeScreen: mask '{action.Mask}' needs a running game to read its texture, and this world has none.");
+        }
+
+        AssetHandle<Assets.Textures.Texture> hold = null;
+        try
+        {
+            hold = game.AssetContentManager.Acquire<Assets.Textures.Texture>(GameManager.FindTextureAsset(action.Mask).Id);
+            hold.Asset.Load(game.AssetContentManager);
+            if (hold.Asset.Resource == null)
+            {
+                hold.Dispose();
+                return (null, $"FadeScreen: mask '{action.Mask}' has no image.");
+            }
+
+            return (hold, null);
+        }
+        catch (Exception exception)
+        {
+            hold?.Dispose();
+            return (null, $"FadeScreen: mask '{action.Mask}' cannot be used. {exception.Message}");
         }
     }
 

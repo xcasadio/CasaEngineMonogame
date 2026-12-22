@@ -634,6 +634,11 @@ public static class CutsceneAssetJsonSerializer
         action.WipeEdge = ReadEnum<ScreenWipeEdge>(node, "wipe_edge", action.FormatErrors);
         action.WipeFrom = ReadNumber(node, "wipe_from", action.FormatErrors);
         action.WipeTo = ReadNumber(node, "wipe_to", action.FormatErrors);
+        action.Mask = ReadString(node, "mask", action.FormatErrors);
+        action.MaskFrom = ReadNumber(node, "mask_from", action.FormatErrors);
+        action.MaskTo = ReadNumber(node, "mask_to", action.FormatErrors);
+        action.MaskSoftness = ReadNumber(node, "mask_softness", action.FormatErrors);
+        action.MaskInvert = ReadBoolean(node, "mask_invert", action.FormatErrors);
         return action;
     }
 
@@ -678,6 +683,31 @@ public static class CutsceneAssetJsonSerializer
         if (action.WipeTo is { } wipeTo)
         {
             node["wipe_to"] = wipeTo;
+        }
+
+        if (action.Mask != null)
+        {
+            node["mask"] = action.Mask;
+        }
+
+        if (action.MaskFrom is { } maskFrom)
+        {
+            node["mask_from"] = maskFrom;
+        }
+
+        if (action.MaskTo is { } maskTo)
+        {
+            node["mask_to"] = maskTo;
+        }
+
+        if (action.MaskSoftness is { } maskSoftness)
+        {
+            node["mask_softness"] = maskSoftness;
+        }
+
+        if (action.MaskInvert is { } maskInvert)
+        {
+            node["mask_invert"] = maskInvert;
         }
     }
 

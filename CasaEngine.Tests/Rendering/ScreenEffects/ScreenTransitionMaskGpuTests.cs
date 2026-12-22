@@ -45,10 +45,11 @@ public sealed class ScreenTransitionMaskGpuTests
     }
 
     [GpuFact]
-    public void TheSpriteRenderer_AtZeroCoverage_CoversNothing_AndAtOneCoversEverything()
+    public void TheSpriteRenderer_AtZeroCoverage_CoversNothing_AndNearOneCoversEverything()
     {
         var none = DrawThroughTheSpriteRenderer(SpriteBlendMode.AlphaBlend, 0, 0f, invert: false);
-        var all = DrawThroughTheSpriteRenderer(SpriteBlendMode.AlphaBlend, 0, 1f, invert: false);
+        // Just under 1, so that the mask is kept: a ramp that arrives at 1 removes it (ADR-0343).
+        var all = DrawThroughTheSpriteRenderer(SpriteBlendMode.AlphaBlend, 0, 0.999f, invert: false);
 
         Assert.All(new[] { 0, Width / 2, Width - 1 }, x => Assert.Equal(Background, Pixel(none, x).R));
         Assert.All(new[] { 0, Width / 2, Width - 1 }, x => Assert.Equal(0, Pixel(all, x).R));

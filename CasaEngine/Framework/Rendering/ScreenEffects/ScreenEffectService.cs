@@ -95,7 +95,8 @@ public sealed class ScreenEffectService
     /// <see cref="StartFade(byte,byte,byte,byte,byte,byte,byte,byte,float,SpriteBlendMode,ScreenTransitionMask,float,float,float,bool)"/>;
     /// every other way of setting the overlay, and <see cref="Clear"/>, removes it. While it is set, the overlay is stretched
     /// over the whole view and <see cref="Coverage"/> is the advance of the mask: each pixel shows the overlay alpha times
-    /// <see cref="ScreenTransitionMask.Cover"/>. The service does not own the texture of the mask.
+    /// <see cref="ScreenTransitionMask.Cover"/>. A mask ramp that arrives at a coverage of 1 removes the mask: the whole view is
+    /// covered, which the plain overlay draws without the texture. The service does not own the texture of the mask.
     /// </summary>
     public ScreenTransitionMask Mask { get; private set; }
 
@@ -278,7 +279,9 @@ public sealed class ScreenEffectService
     /// and 1 the whole view. <paramref name="softness"/> is the width of the soft edge in grey levels; with
     /// <paramref name="invert"/> the lighter pixels are covered first. <see cref="IsFading"/> is true during the ramp. The
     /// arrival sets the exact target, and a duration of zero (or NaN) applies the target colour and coverage immediately. The
-    /// mask stays until another way of setting the overlay, or <see cref="Clear"/>, removes it.
+    /// mask stays until another way of setting the overlay, or <see cref="Clear"/>, removes it, or until the ramp arrives at a
+    /// coverage of 1: the whole view is then covered and the mask is removed, so that the covered view no longer depends on
+    /// its texture.
     /// </summary>
     /// <exception cref="ArgumentNullException"><paramref name="mask"/> is null.</exception>
     /// <exception cref="ArgumentOutOfRangeException">A coverage or the softness is outside 0..1 or NaN.</exception>
@@ -299,6 +302,19 @@ public sealed class ScreenEffectService
         _coverageTo = toCoverage;
         Coverage = durationSeconds <= 0f || float.IsNaN(durationSeconds) ? toCoverage : fromCoverage;
         StartSecondsRamp(fromR, fromG, fromB, fromA, toR, toG, toB, toA, durationSeconds, blend);
+        if (!_isFading)
+        {
+            DropMaskAtFullCoverage();
+        }
+    }
+
+    // A mask ramp that has arrived at a coverage of 1 covers the whole view: the plain overlay draws it.
+    private void DropMaskAtFullCoverage()
+    {
+        if (Mask != null && Coverage >= 1f)
+        {
+            ClearMask();
+        }
     }
 
     private void StartSecondsRamp(byte fromR, byte fromG, byte fromB, byte fromA, byte toR, byte toG, byte toB, byte toA, float durationSeconds, SpriteBlendMode blend)
@@ -460,6 +476,7 @@ public sealed class ScreenEffectService
         if (progress >= 1f)
         {
             _isFading = false;
+            DropMaskAtFullCoverage();
         }
     }
 

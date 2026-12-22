@@ -549,6 +549,58 @@ public static class CutsceneValidator
         }
 
         ValidateWipe(action.WipeEdge, action.WipeFrom, action.WipeTo, action.FormatErrors, path, actionName, result);
+        ValidateMask(action, path, result);
+    }
+
+    /// <summary>
+    /// The mask keys of FadeScreen (ADR-0343): <c>mask_from</c> and <c>mask_to</c> required with a <c>mask</c>, every value
+    /// from 0 to 1, no mask key without a mask, and no mask together with a wipe.
+    /// </summary>
+    private static void ValidateMask(FadeScreenCutsceneActionData action, string path, CutsceneValidationResult result)
+    {
+        const string actionName = "FadeScreen";
+        ReportFormatError("mask", action.FormatErrors, path, actionName, result);
+        ReportFormatError("mask_from", action.FormatErrors, path, actionName, result);
+        ReportFormatError("mask_to", action.FormatErrors, path, actionName, result);
+        ReportFormatError("mask_softness", action.FormatErrors, path, actionName, result);
+        ReportFormatError("mask_invert", action.FormatErrors, path, actionName, result);
+
+        var hasMask = action.Mask != null || action.FormatErrors.ContainsKey("mask");
+        ValidateMaskValue(action.MaskFrom, "mask_from", hasMask, true, action.FormatErrors, path, result);
+        ValidateMaskValue(action.MaskTo, "mask_to", hasMask, true, action.FormatErrors, path, result);
+        ValidateMaskValue(action.MaskSoftness, "mask_softness", hasMask, false, action.FormatErrors, path, result);
+
+        if (!hasMask && (action.MaskFrom.HasValue || action.MaskTo.HasValue || action.MaskSoftness.HasValue || action.MaskInvert.HasValue
+                         || action.FormatErrors.ContainsKey("mask_from") || action.FormatErrors.ContainsKey("mask_to")
+                         || action.FormatErrors.ContainsKey("mask_softness") || action.FormatErrors.ContainsKey("mask_invert")))
+        {
+            result.AddError(path, $"{actionName}.mask is required with mask_from, mask_to, mask_softness and mask_invert.");
+        }
+
+        if (hasMask && (action.WipeEdge.HasValue || action.FormatErrors.ContainsKey("wipe_edge")))
+        {
+            result.AddError(path, $"{actionName}.mask and wipe_edge cannot be used together: a fade is either a wipe or a transition through a mask.");
+        }
+    }
+
+    private static void ValidateMaskValue(float? value, string key, bool hasMask, bool required, Dictionary<string, string> formatErrors, string path, CutsceneValidationResult result)
+    {
+        if (formatErrors.ContainsKey(key))
+        {
+            return;
+        }
+
+        if (!value.HasValue)
+        {
+            if (hasMask && required)
+            {
+                result.AddError(path, $"FadeScreen.{key} is required with a mask.");
+            }
+        }
+        else if (!(value.Value >= 0f && value.Value <= 1f))
+        {
+            result.AddError(path, $"FadeScreen.{key} must be a number from 0 to 1, but is {value.Value.ToString(System.Globalization.CultureInfo.InvariantCulture)}.");
+        }
     }
 
     /// <summary>Reports what the loader found malformed in an optional field.</summary>

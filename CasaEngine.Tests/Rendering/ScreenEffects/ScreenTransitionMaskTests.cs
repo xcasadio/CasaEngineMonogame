@@ -115,11 +115,45 @@ public class ScreenTransitionMaskTests
     {
         var service = new ScreenEffectService();
 
-        StartMask(service, 0f, 0f, 1f);
+        StartMask(service, 0f, 1f, 0.4f);
 
         Assert.False(service.IsFading);
-        Assert.Equal(1f, service.Coverage);
+        Assert.Equal(0.4f, service.Coverage);
         Assert.Same(NoTextureMask, service.Mask);
+    }
+
+    [Fact]
+    public void AMaskRamp_ThatArrivesAtFullCoverage_RemovesTheMask_AndKeepsTheWholeViewCovered()
+    {
+        var service = new ScreenEffectService();
+        StartMask(service, 1f, 0f, 1f);
+        int serial = service.RampSerial;
+
+        service.Update(0.5f);
+        Assert.Same(NoTextureMask, service.Mask);
+
+        service.Update(0.6f);
+        Assert.Null(service.Mask);
+        Assert.Equal(1f, service.Coverage);
+        Assert.True(service.Active);
+        Assert.False(service.IsFading);
+        Assert.Equal(serial, service.RampSerial);
+
+        StartMask(service, 0f, 0f, 1f);
+        Assert.Null(service.Mask);
+        Assert.Equal(1f, service.Coverage);
+    }
+
+    [Fact]
+    public void AMaskRamp_ThatArrivesAtZeroCoverage_KeepsTheMask_AndCoversNothing()
+    {
+        var service = new ScreenEffectService();
+        StartMask(service, 1f, 1f, 0f);
+
+        service.Update(1f);
+
+        Assert.Same(NoTextureMask, service.Mask);
+        Assert.Equal(0f, service.Coverage);
     }
 
     [Fact]

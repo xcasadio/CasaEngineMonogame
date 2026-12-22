@@ -14,8 +14,9 @@ namespace CasaEngine.Framework.Cutscenes;
 /// the colour the overlay holds when the action is reached, one update later, and keeps the layer. The explicit form,
 /// chosen as soon as one of <see cref="From"/>, <see cref="To"/>, <see cref="Layer"/>, <see cref="WipeEdge"/>,
 /// <see cref="WipeFrom"/> or <see cref="WipeTo"/> is set (<see cref="IsExplicit"/>), ramps from <see cref="From"/> to
-/// <see cref="To"/>, alpha included, on <see cref="Layer"/>, optionally as a wipe, starting in the update the action is
-/// reached, and ends when that ramp of the service is over or replaced.
+/// <see cref="To"/>, alpha included, on <see cref="Layer"/>, optionally as a wipe or through a mask texture
+/// (<see cref="Mask"/>, ADR-0343), starting in the update the action is reached, and ends when that ramp of the service is
+/// over or replaced.
 /// </remarks>
 public sealed class FadeScreenCutsceneActionData : CutsceneActionData
 {
@@ -61,6 +62,27 @@ public sealed class FadeScreenCutsceneActionData : CutsceneActionData
     public float? WipeTo { get; set; }
 
     /// <summary>
+    /// Explicit form: the name or id of the texture asset the overlay covers the view through (ADR-0343), darker pixels
+    /// first. Null for no mask. Cannot be used with <see cref="WipeEdge"/>.
+    /// </summary>
+    public string Mask { get; set; }
+
+    /// <summary>The advance of the mask when the ramp starts, from 0 (nothing covered) to 1. Required with <see cref="Mask"/>.</summary>
+    public float? MaskFrom { get; set; }
+
+    /// <summary>The advance of the mask when the ramp ends, from 0 to 1. Required with <see cref="Mask"/>.</summary>
+    public float? MaskTo { get; set; }
+
+    /// <summary>The width of the soft edge of the mask, in grey levels from 0 to 1; <see cref="DefaultMaskSoftness"/> when not set.</summary>
+    public float? MaskSoftness { get; set; }
+
+    /// <summary>True to cover the lighter pixels of the mask first; false when not set.</summary>
+    public bool? MaskInvert { get; set; }
+
+    /// <summary>The soft edge of a mask that gives none (ADR-0343).</summary>
+    public const float DefaultMaskSoftness = 0.1f;
+
+    /// <summary>
     /// What the loader found malformed, by JSON key: a field left out stays null and is not listed here.
     /// The validator reports these.
     /// </summary>
@@ -69,6 +91,7 @@ public sealed class FadeScreenCutsceneActionData : CutsceneActionData
     /// <summary>True for the explicit form: one of its keys is set, or was in the file but malformed.</summary>
     public bool IsExplicit
         => From.HasValue || To.HasValue || Layer.HasValue || WipeEdge.HasValue || WipeFrom.HasValue || WipeTo.HasValue
+           || Mask != null || MaskFrom.HasValue || MaskTo.HasValue || MaskSoftness.HasValue || MaskInvert.HasValue
            || HasExplicitFormatError();
 
     private bool HasExplicitFormatError()
@@ -79,6 +102,8 @@ public sealed class FadeScreenCutsceneActionData : CutsceneActionData
         }
 
         return FormatErrors.ContainsKey("from") || FormatErrors.ContainsKey("to") || FormatErrors.ContainsKey("layer")
-               || FormatErrors.ContainsKey("wipe_edge") || FormatErrors.ContainsKey("wipe_from") || FormatErrors.ContainsKey("wipe_to");
+               || FormatErrors.ContainsKey("wipe_edge") || FormatErrors.ContainsKey("wipe_from") || FormatErrors.ContainsKey("wipe_to")
+               || FormatErrors.ContainsKey("mask") || FormatErrors.ContainsKey("mask_from") || FormatErrors.ContainsKey("mask_to")
+               || FormatErrors.ContainsKey("mask_softness") || FormatErrors.ContainsKey("mask_invert");
     }
 }
