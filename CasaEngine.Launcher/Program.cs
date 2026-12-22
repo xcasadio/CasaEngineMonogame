@@ -22,7 +22,6 @@ public static class Program
             return 1;
         }
 
-        //var projectFileName = @"D:\development\repo\alundra-casaengine-project-converter\alundra-project\AlundraGame.json";
         var projectFileName = args[0];
 
         EngineEnvironment.ProjectPath = Path.GetFullPath(Path.GetDirectoryName(projectFileName));

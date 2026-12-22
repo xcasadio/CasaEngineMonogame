@@ -1013,13 +1013,13 @@ public partial class CharacterControllerComponent : EntityComponent, IEntityPoli
         public bool IsCapsule { get; }
 
         /// <summary>
-        /// E3.c-bis: the original defines an entity's collision box as
-        /// <c>[Pos + Mod, Pos + Mod + size - 1/65536)</c> (decompiled <c>EntityManager.SetEntityDimensions</c>,
-        /// where <c>Width = (size &lt;&lt; 16) - 1</c> in 16.16 fixed point) - the far edge on each axis is
+        /// E3.c-bis: a collision box defined in 16.16 fixed point as
+        /// <c>[Pos + Mod, Pos + Mod + size - 1/65536)</c>, where <c>Width = (size &lt;&lt; 16) - 1</c>,
+        /// has a far edge on each axis that is
         /// exclusive by exactly one 16.16 fixed-point unit, at ANY magnitude, because fixed-point
         /// spacing is constant. Float32 spacing is not constant: it grows with magnitude (its ULP), so a
-        /// fixed subtraction like <c>size - 1/65536f</c> is only exclusive near zero - at Alundra's real
-        /// map coordinates (up to roughly 928 px) the float32 ULP is about 6.1e-5, larger than
+        /// fixed subtraction like <c>size - 1/65536f</c> is only exclusive near zero - at map coordinates
+        /// up to roughly 928 px the float32 ULP is about 6.1e-5, larger than
         /// <c>1/65536f</c> (about 1.53e-5), and <c>928f - 1/65536f</c> rounds straight back to <c>928f</c>:
         /// the far edge silently becomes inclusive again. The faithful float translation of "one
         /// representable unit below the boundary" is one ULP below, via <see cref="MathF.BitDecrement"/> -

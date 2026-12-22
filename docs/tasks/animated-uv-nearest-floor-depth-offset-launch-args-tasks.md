@@ -682,12 +682,13 @@ Ordre d'exécution : T2.1 → T2.8. A2 est porté par T2.3 et T2.4, A3 par T2.5 
 
 ## Phase 5 — Nettoyage
 
-### ⏳ T5.1 — Commentaire et ligne commentée hors du code générique (D30)
+### ✅ T5.1 — Commentaire et ligne commentée hors du code générique (D30)
 
 - Fichiers : `CasaEngine/Framework/Scene/Entities/Components/CharacterControllerComponent.cs`, `CasaEngine.Launcher/Program.cs`.
 - Étapes : reformuler le commentaire en gardant son information technique ; retirer la ligne commentée au chemin local ; recherche des termes interdits sur tout le dépôt (hors `bin/`, `obj/`, `MGUI/`, `NvgSharp/`), résultats notés dans le rapport sans modification.
 - Validation : builds.
 - Commit : `chore(engine): remove the references to other projects from two comments`
+- **Fait le 2026-12-22.** Commentaire XML de `CharacterControllerComponent.GetCorners` (vers `:1016`) reformulé : la boîte de collision en virgule fixe 16.16, le bord lointain exclusif d'une unité, la dérive de l'ULP en `float32` jusqu'à environ 928 px et la correction par `MathF.BitDecrement` sont gardés ; la source et le nom d'un jeu cités dans ce même commentaire sont retirés. Ligne commentée au chemin local retirée de `CasaEngine.Launcher/Program.cs`. Builds des deux solutions : 0 erreur (245 et 449 avertissements). Recherche des termes interdits sur tout le dépôt (hors `bin/`, `obj/`, `MGUI/`, `NvgSharp/`) : résultats donnés dans le rapport de fin, rien d'autre modifié (hors périmètre).
 
 ---
 
