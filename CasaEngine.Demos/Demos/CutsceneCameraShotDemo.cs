@@ -20,15 +20,17 @@ namespace CasaEngine.Demos.Demos;
 /// <summary>
 /// Virtual camera shots played by a director on a game-driven clock (ADR-0328). One cutscene, built in code, frames two
 /// skinned characters with <c>CameraShot</c> actions: a cut on the first character, an ease to the second, a shot that follows
-/// a bone that moves (the hand of the running character), and a damped return to a rest pose whose gap to the rest eye is
-/// halved at every step.
+/// a bone that moves (the hand of the running character), a damped return to a rest pose whose gap to the rest eye is
+/// halved at every step, then an orbit (ADR-0360): the focus slides from the rest focus to the moving hand while the eye, anchored
+/// on the focus, turns half a turn around it at a height of the world, and stops where it is when the orbit ends.
 /// <para/>
 /// The cutscene runs on a clock the demo advances at 5 steps per second. The director poses the camera at each of its steps,
 /// after the coroutines of that step; the characters and the camera are drawn interpolated between their steps (ADR-0323), the
 /// demo attaches the camera to the same <see cref="RenderInterpolationClock"/> and commits it right after its steps.
 /// <para/>
 /// Types to look at: <see cref="CameraShotCutsceneActionData"/>, <see cref="CameraShotPointData"/> (the anchor: a fixed
-/// position, an entity or a bone, an offset, <see cref="CameraShotPointData.Follow"/>), <see cref="CameraShotTransitionData"/>
+/// position, an entity or a bone, an offset, <see cref="CameraShotPointData.Follow"/>, <see cref="CameraShotPointData.RelativeTo"/>,
+/// <see cref="CameraShotPointData.AnchorHeight"/>), <see cref="CameraShotOrbitData"/>, <see cref="CameraShotTransitionData"/>
 /// (<see cref="CameraShotCurve"/>), <see cref="CutsceneDirector"/>.
 /// </summary>
 public sealed class CutsceneCameraShotDemo : Demo
@@ -69,8 +71,8 @@ public sealed class CutsceneCameraShotDemo : Demo
 
     public override string Description =>
         "Two skinned characters framed by CameraShot actions on a clock the demo advances at 5 steps per second: a cut on the " +
-        "first one, an ease to the second, a shot that follows the moving hand of the second one, then a damped return to a rest " +
-        "pose whose gap is halved at every step.";
+        "first one, an ease to the second, a shot that follows the moving hand of the second one, a damped return to a rest " +
+        "pose whose gap is halved at every step, then an orbit of the eye around a focus that slides to the moving hand.";
 
     public override IReadOnlyList<DemoControl> Controls { get; } = new DemoControl[]
     {
@@ -84,7 +86,10 @@ public sealed class CutsceneCameraShotDemo : Demo
         "The first shot is a cut: the eye and the focus take their value at once, on the first character.",
         "The second shot eases (slow at the start and at the end) the eye and the focus to the second character in two seconds.",
         "The third shot follows the right hand of the second character, which moves with its running clip; the eye reads its anchor once.",
-        "The last shot goes back to a fixed rest pose with a damped transition: the gap to the rest eye is halved at every step.",
+        "The fourth shot goes back to a fixed rest pose with a damped transition: the gap to the rest eye is halved at every step.",
+        "The fifth shot slides the focus to the moving hand in two seconds while the eye, relative to the focus, turns half a turn around it.",
+        "Its orbit has a height of the world (the eye does not rise and fall with the hand), a radius that shrinks and a height that rises.",
+        "When the orbit ends the eye stops where it is (hold at end) while the focus keeps following the hand; then the rest pose again.",
         "The shots are live: between two shots the camera keeps following the anchors of the last one.",
         "Each play alternates step-sampled anchors and the default current pose; the overlay names the active mode.",
     };
@@ -306,6 +311,31 @@ public sealed class CutsceneCameraShotDemo : Demo
                             },
                             new EventCutsceneActionData { Name = "at rest" },
                             new WaitCutsceneActionData { Seconds = 1f },
+
+                            // 5. An orbit around a moving focus (ADR-0360): the focus slides from the rest focus to the hand in two
+                            // seconds; the eye, anchored on the focus without its height, starts on the rest eye (0 degrees, the +Z
+                            // side, 7 m away, 2 m high) and turns 180 degrees in two seconds, the radius shrinking to 3 m and the
+                            // height rising to 3.5 m. It stops where it is when the orbit ends; the action waits for that end.
+                            new EventCutsceneActionData { Name = "shot 5: orbit around the sliding focus" },
+                            new CameraShotCutsceneActionData
+                            {
+                                EntityName = CameraName,
+                                Eye = OrbitAroundFocus(),
+                                Focus = Anchor(SecondName, HandBone, Vector3.Zero, follow: true, CameraShotCurve.Linear, 2f),
+                            },
+                            new EventCutsceneActionData { Name = "orbit ended: the eye holds" },
+                            new WaitCutsceneActionData { Seconds = 1f },
+
+                            // Then the same damped return to the rest pose as shot 4.
+                            new EventCutsceneActionData { Name = "back to the rest pose" },
+                            new CameraShotCutsceneActionData
+                            {
+                                EntityName = CameraName,
+                                Eye = FixedPoint(RestEye, 1f / StepsPerSecond),
+                                Focus = FixedPoint(RestFocus, 1f / StepsPerSecond),
+                            },
+                            new EventCutsceneActionData { Name = "at rest" },
+                            new WaitCutsceneActionData { Seconds = 1f },
                         },
                     },
                 },
@@ -319,6 +349,22 @@ public sealed class CutsceneCameraShotDemo : Demo
         var point = new CameraShotPointData { Target = entity, Bone = bone, Offset = offset, Follow = follow };
         point.Transition.Curve = curve;
         point.Transition.Seconds = seconds;
+        return point;
+    }
+
+    // An eye relative to the focus, at a height of the world, on an orbit that holds at its end (ADR-0360).
+    private static CameraShotPointData OrbitAroundFocus()
+    {
+        var point = new CameraShotPointData { RelativeTo = CameraShotRelativePoint.Focus, AnchorHeight = false };
+        CameraShotOrbitData orbit = point.Orbit;
+        orbit.Degrees = 0f;
+        orbit.Radius = RestEye.Z;
+        orbit.Height = RestEye.Y;
+        orbit.DegreesPerSecond = 90f;
+        orbit.RadiusPerSecond = -2f;
+        orbit.HeightPerSecond = 0.75f;
+        orbit.Seconds = 2f;
+        orbit.HoldAtEnd = true;
         return point;
     }
 
