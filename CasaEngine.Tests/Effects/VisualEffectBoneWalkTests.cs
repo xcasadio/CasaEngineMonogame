@@ -119,6 +119,53 @@ public sealed partial class VisualEffectRuntimeTests
         Assert.NotNull(chain);
     }
 
+    /// <summary>
+    /// R1: the bone of an element of step 0 is drawn before its initial placement is read. An element that keeps its first placement
+    /// (it does not follow) therefore sits on the bone it drew, rank 1 from initial 0 here, never on the rank-0 bone.
+    /// </summary>
+    [Fact]
+    public void ElementOfStep0_WithAnExtendedPlacement_IsPlacedOnTheBoneItDrew()
+    {
+        var fixture = new Fixture();
+        AddChain(fixture, "Chain");
+        VisualEffectAsset effect = ChainEffect(fixture.ModelId, VisualEffectBoneWalkLaw.Walk, stepMin: 1, stepMax: 1, initial: 0, starts: [0]);
+        ((VisualEffectMeshElement)effect.Elements[0]).Anchor!.InheritBoneRotation = true;
+        CutsceneDirector director = fixture.Director();
+        int id = director.PlayEffect(effect);
+        Assert.True(id > 0, director.LastEffectFailure);
+        Assert.True(director.FindEffect(id)!.TryGetDrawnBone(0, out _, out int rank));
+        Assert.Equal(1, rank);
+
+        // The chain goes up one unit per joint from the root at the origin: rank 1 is B1, at y = 2 (rank 0 would be y = 1).
+        Entity element = Assert.Single(fixture.Elements());
+        AssertNear(new Vector3(0f, 2f, 0f), element.RootComponent!.LocalPosition);
+        director.Step();
+        AssertNear(new Vector3(0f, 2f, 0f), element.RootComponent!.LocalPosition);
+    }
+
+    /// <summary>The skin list is in palette order, not in the order of the joints of the skeleton.</summary>
+    [Fact]
+    public void SkinRanks_FollowThePaletteOrder_NotTheOrderOfTheJoints()
+    {
+        var fixture = new Fixture();
+        var mesh = new SkinnedMeshComponent { SkinnedMesh = CreateChainMesh(skin: true, reversePalettes: true) };
+        fixture.EnterRoot("Chain", mesh);
+        VisualEffectAsset effect = ChainEffect(fixture.ModelId, VisualEffectBoneWalkLaw.Walk, stepMin: 1, stepMax: 1, initial: 0, starts: [0, 0, 0]);
+        CutsceneDirector director = fixture.Director();
+        int id = director.PlayEffect(effect);
+        Assert.True(id > 0, director.LastEffectFailure);
+        VisualEffectRuntime runtime = director.FindEffect(id)!;
+
+        // The palettes are 5 to 1 along the joints B0 to B4: rank r is the joint of palette r + 1, that is B(4 - r).
+        string[] expected = ["B3", "B2", "B1"];
+        for (int element = 0; element < expected.Length; element++)
+        {
+            Assert.True(runtime.TryGetDrawnBone(element, out string joint, out int rank));
+            Assert.Equal(element + 1, rank);
+            Assert.Equal(expected[element], joint);
+        }
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -391,7 +438,7 @@ public sealed partial class VisualEffectRuntimeTests
     /// A chain of <see cref="ChainLength"/> skin bones B0 to B4, each one unit above its parent, with palettes 1 to 5 as the glTF
     /// reader gives them, listed in reverse palette order, and an attach point "Tip" (no palette) at the top.
     /// </summary>
-    private static SkinnedMesh CreateChainMesh(bool skin)
+    private static SkinnedMesh CreateChainMesh(bool skin, bool reversePalettes = false)
     {
         var joints = new List<SkeletonJointDefinition>();
         var names = new List<string>();
@@ -399,7 +446,7 @@ public sealed partial class VisualEffectRuntimeTests
         {
             names.Add($"B{index}");
             joints.Add(new SkeletonJointDefinition(
-                $"B{index}", index - 1, new BoneTransform(Vector3.UnitY, Quaternion.Identity, Vector3.One), Matrix.Identity, skin ? index + 1 : -1));
+                $"B{index}", index - 1, new BoneTransform(Vector3.UnitY, Quaternion.Identity, Vector3.One), Matrix.Identity, skin ? (reversePalettes ? ChainLength - index : index + 1) : -1));
         }
 
         names.Add("Tip");

@@ -71,6 +71,27 @@ public sealed partial class VisualEffectRuntimeTests
         }
     }
 
+    /// <summary>
+    /// 180 steps at 1.4 images a second on 4 steps a second is 63 images, but 180 × 1.4 / 4 is 62.99999999999999 in doubles: the
+    /// image is the whole number it is within 1e-9 of, as for the particles.
+    /// </summary>
+    [Fact]
+    public void MeshFlipbook_CountsAValueWithin1e9OfAWholeNumber_AsThatNumber()
+    {
+        var fixture = new Fixture();
+        VisualEffectMeshElement mesh = Mesh(fixture, 0.0, null);
+        mesh.Flipbook = new VisualEffectMeshFlipbook { Columns = 64, Rows = 1, FramesPerSecond = 1.4 };
+        CutsceneDirector director = fixture.Director();
+        Assert.True(director.PlayEffect(Effect(100.0, mesh)) > 0, director.LastEffectFailure);
+        Entity element = Assert.Single(fixture.Elements());
+        for (int step = 0; step < 180; step++)
+        {
+            director.Step();
+        }
+
+        Assert.Equal(ExpectedCell(63, 64, 1, 64, 64), Draw(element).UvTransform);
+    }
+
     [Fact]
     public void MeshFlipbook_OnTheWorldTime_FollowsTheAgeOfTheElement()
     {
