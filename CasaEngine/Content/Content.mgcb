@@ -147,6 +147,13 @@
 /processorParam:Defines=
 /build:Shaders/PsxQuad.fx
 
+#begin Shaders/LayeredComposite.fx
+/importer:EffectImporter
+/processor:EffectProcessor
+/processorParam:DebugMode=Auto
+/processorParam:Defines=
+/build:Shaders/LayeredComposite.fx
+
 #begin Shaders/ScreenTexelSprite.fx
 /importer:EffectImporter
 /processor:EffectProcessor

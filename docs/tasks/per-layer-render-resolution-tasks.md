@@ -197,7 +197,7 @@ Réponses de l'auteur du 2026-12-22.
 
 ## Phase 2 — Rendu
 
-### ⏳ T2.1 — Passe 2D virtuelle, composition, passe 3D native
+### ✅ T2.1 — Passe 2D virtuelle, composition, passe 3D native
 
 - Objectif : étapes 1, 2 et 4 de l'option A, couleur seulement.
 - Fichiers : `CasaEngine/Framework/Rendering/RenderPipeline.cs` et un pipeline de vue dédié (nouveau fichier dans `CasaEngine/Framework/Rendering/`, branché par `RenderView.Pipeline` ou par la création de la vue ; choix à justifier par la lecture du code), selon O3 la marque des renderers 2D.
@@ -207,6 +207,7 @@ Réponses de l'auteur du 2026-12-22.
   3. Tout état GPU modifié est restauré ; aucune allocation par image.
 - Validation : build ; tests existants inchangés ; test GPU T2.4 (a), (b) et (e).
 - Commit : `feat(rendering): draw the 2D layers at the virtual size and the 3D passes at native size`
+- Note (2026-12-22) : étape 1 vérifiée dans le code : pendant `World.Draw`, le viewport du cadre n'est lu que par le tri `ScreenProjected` de `DepthSortable2DComponent.cs:127` (clé de tri 2D) ; `TileMapComponent` (lots statiques, `TryDrawStaticChunkBatch`) dessine directement dans la cible liée pendant `World.Draw` ; les halos lisent le viewport à leur vidage. `World.Draw` est donc appelé une seule fois, cible virtuelle liée et cadre virtuel : clés de tri 2D et dessins directs en pixels virtuels, comme en `BufferedIntegerFit` ; aucun blocage. Nouveau `CasaEngine/Framework/Rendering/LayeredViewPipeline.cs` (une instance par vue, branchée par `ViewDefinition.Pipeline` à la création de la vue par défaut : la création connaît le mode, et `RenderView.Pipeline` est le point d'extension existant) : cible virtuelle liée et vidée, `World.Draw` et renderers 2D (`ViewBackgroundRendererComponent`, `SpriteRendererComponent`) avec le cadre virtuel, puis cible native, copie au point par un quad plein (nouvel effet `CasaEngine/Content/Shaders/LayeredComposite.fx`, technique `Colour`, ajouté à `Content.mgcb`), puis les autres renderers par `DefaultViewPipeline.FlushRenderers` (file transparente inchangée) avec le cadre natif, puis l'UI. Liste native mise en cache (aucune allocation par image), états GPU de la composition restaurés. Sans cibles ou sans effet : pipeline par défaut, signalé une fois. `dotnet build CasaEngine.MonoGame.sln` : 0 erreur ; `dotnet test` : 12 449 réussis, 1 échec `WalkMeshStep_DoesNotAllocate` (le même, hors sujet) ; tests GPU (a), (b), (e) du futur `PerLayerResolutionGpuTests` écrits et réussis localement (blocs 3 × 3 uniformes pour une couche décalée de 0,37 pixel virtuel ; 63 blocs mixtes au bord d'un triangle incliné ; sprite et carré de maillage au même point : centres (61,5 ; 25,5) tous deux, attendu (61,5 ; 25,5)) ; ils sont committés avec T2.4.
 
 ### ⏳ T2.2 — Profondeur des couches 2D dans la cible native
 

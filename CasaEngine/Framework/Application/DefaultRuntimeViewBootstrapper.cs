@@ -113,6 +113,7 @@ public sealed class DefaultRuntimeViewBootstrapper : IRuntimeViewBootstrapper
                 Camera = camera,
                 Surface = target,
                 Presenter = presenter,
+                Pipeline = layered ? new LayeredViewPipeline() : null,
                 Name = "Default view",
                 ClearColor = Color.CornflowerBlue,
             });
