@@ -87,7 +87,7 @@ Ce plan ne livre aucune évolution du moteur : le premier changement s'arrête �
 
 ## Phase 0 — Prérequis machine (communs aux deux dépôts)
 
-### ⏳ T0.1 — Activer les liens symboliques (action de l'auteur)
+### ✅ T0.1 — Activer les liens symboliques (action de l'auteur)
 
 - Objectif : permettre à git et à OpenSpec de créer des liens symboliques sans droits administrateur (D6).
 - Fichiers : aucun dans le dépôt. Ce sont des réglages de la machine.
@@ -98,6 +98,7 @@ Ce plan ne livre aucune évolution du moteur : le premier changement s'arrête �
   - `git config --get core.symlinks` renvoie `true`.
   - `New-Item -ItemType SymbolicLink -Path $env:TEMP\oslink -Target $env:TEMP` réussit sans élévation (supprimer le lien ensuite).
 - Commit : `docs(openspec): record the symlink prerequisites as done`
+- Note (2026-12-22) : mode développeur activé par l'auteur (`AllowDevelopmentWithoutDevLicense` = 1) ; `core.symlinks=true` global posé par l'auteur. Les deux dépôts avaient `core.symlinks=false` dans leur `.git/config`, qui l'emportait : passé à `true` par l'agent (`git config core.symlinks true`) dans CasaEngineMonogame et dbz-legends-decomp. `New-Item -ItemType SymbolicLink` réussit sans élévation.
 
 ### ✅ T0.2 — Installer le CLI OpenSpec 2.4.2
 
