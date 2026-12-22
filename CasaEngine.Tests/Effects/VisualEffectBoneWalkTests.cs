@@ -1,0 +1,400 @@
+using CasaEngine.Framework.Animations;
+using CasaEngine.Framework.Assets.Animations;
+using CasaEngine.Framework.Cutscenes;
+using CasaEngine.Framework.Effects;
+using CasaEngine.Framework.Particles.Authoring;
+using CasaEngine.Framework.Particles.Runtime;
+using CasaEngine.Framework.Rendering.Models;
+using CasaEngine.Framework.Scene.Entities;
+using CasaEngine.Framework.Scene.Entities.Components;
+using Microsoft.Xna.Framework;
+using Xunit;
+
+namespace CasaEngine.Tests.Effects;
+
+/// <summary>Anchors that draw their bone from a bone walk when their element is activated (ADR-0358).</summary>
+public sealed partial class VisualEffectRuntimeTests
+{
+    private const int ChainLength = 5;
+
+    [Fact]
+    public void BoneWalkSeed_IsTheSeedOfThePlayMixedWithTheIndexOfTheWalk()
+    {
+        Assert.Equal(7u ^ 0x9E3779B9u, VisualEffectRuntime.GetBoneWalkSeed(7u, 0));
+        Assert.Equal(7u ^ unchecked(2u * 0x9E3779B9u), VisualEffectRuntime.GetBoneWalkSeed(7u, 1));
+        Assert.Equal(0x9E3779B9u, VisualEffectRuntime.GetBoneWalkSeed(0u, 0));
+    }
+
+    /// <summary>
+    /// The walk law, written again here: rank = (previous + an integer drawn in [step_min, step_max]) mod n, one draw per element
+    /// in the order of the activation steps then of the element indices, on a stream seeded by <see cref="VisualEffectRuntime.GetBoneWalkSeed"/>.
+    /// </summary>
+    [Fact]
+    public void WalkLaw_DrawsOneBonePerElement_InTheOrderOfTheStepsThenOfTheIndices()
+    {
+        var fixture = new Fixture();
+        SkinnedMeshComponent chain = AddChain(fixture, "Chain");
+        VisualEffectAsset effect = ChainEffect(fixture.ModelId, VisualEffectBoneWalkLaw.Walk, stepMin: 1, stepMax: 3, initial: 2, starts: [2, 0, 1, 0, 2]);
+        CutsceneDirector director = fixture.Director();
+        int id = director.PlayEffect(effect);
+        Assert.True(id > 0, director.LastEffectFailure);
+        VisualEffectRuntime runtime = director.FindEffect(id)!;
+        director.Step();
+        director.Step();
+
+        var random = new ParticleRandom(VisualEffectRuntime.GetBoneWalkSeed(effect.Seed, 0));
+        long previous = 2;
+        int[] order = [1, 3, 2, 0, 4];
+        var expected = new int[order.Length];
+        foreach (int element in order)
+        {
+            previous = (previous + random.NextInt(1, 3)) % ChainLength;
+            expected[element] = (int)previous;
+        }
+
+        for (int element = 0; element < order.Length; element++)
+        {
+            Assert.True(runtime.TryGetDrawnBone(element, out string joint, out int rank));
+            Assert.Equal(expected[element], rank);
+
+            // The skin bones in palette order: rank r is the joint of palette r + 1 here, never the attach point.
+            Assert.Equal($"B{rank}", joint);
+            Assert.Equal(rank + 1, chain.CurrentModelPose.Skeleton.GetJoint(chain.CurrentModelPose.Skeleton.Joints.ToList().FindIndex(j => j.Name == joint)).SkinPaletteIndex);
+        }
+    }
+
+    [Fact]
+    public void UniformLaw_DrawsARankInTheWholeList()
+    {
+        var fixture = new Fixture();
+        AddChain(fixture, "Chain");
+        VisualEffectAsset effect = ChainEffect(fixture.ModelId, VisualEffectBoneWalkLaw.Uniform, stepMin: VisualEffectBoneWalk.DefaultStepMin, stepMax: null, initial: 0, starts: [0, 0, 0, 1, 1, 1]);
+        CutsceneDirector director = fixture.Director();
+        int id = director.PlayEffect(effect);
+        Assert.True(id > 0, director.LastEffectFailure);
+        VisualEffectRuntime runtime = director.FindEffect(id)!;
+        director.Step();
+
+        var random = new ParticleRandom(VisualEffectRuntime.GetBoneWalkSeed(effect.Seed, 0));
+        for (int element = 0; element < 6; element++)
+        {
+            Assert.True(runtime.TryGetDrawnBone(element, out _, out int rank));
+            Assert.Equal(random.NextInt(0, ChainLength - 1), rank);
+        }
+    }
+
+    [Fact]
+    public void NamedBones_AreTheCandidatesInTheirOrder()
+    {
+        var fixture = new Fixture();
+        AddChain(fixture, "Chain");
+        VisualEffectAsset effect = ChainEffect(fixture.ModelId, VisualEffectBoneWalkLaw.Walk, stepMin: 1, stepMax: 1, initial: 0, starts: [0, 0, 0, 0]);
+        effect.BoneWalks[0].Bones = ["B3", "Tip", "B0"];
+        CutsceneDirector director = fixture.Director();
+        int id = director.PlayEffect(effect);
+        Assert.True(id > 0, director.LastEffectFailure);
+        VisualEffectRuntime runtime = director.FindEffect(id)!;
+
+        string[] expected = ["Tip", "B0", "B3", "Tip"];
+        for (int element = 0; element < expected.Length; element++)
+        {
+            Assert.True(runtime.TryGetDrawnBone(element, out string joint, out int rank));
+            Assert.Equal(expected[element], joint);
+            Assert.Equal((element + 1) % 3, rank);
+        }
+    }
+
+    [Fact]
+    public void DrawnBone_IsReadAsAFixedBone()
+    {
+        var fixture = new Fixture();
+        SkinnedMeshComponent chain = AddChain(fixture, "Chain");
+        VisualEffectAsset effect = ChainEffect(fixture.ModelId, VisualEffectBoneWalkLaw.Walk, stepMin: 2, stepMax: 2, initial: 0, starts: [0]);
+        CutsceneDirector director = fixture.Director();
+        Assert.True(director.PlayEffect(effect) > 0, director.LastEffectFailure);
+
+        // The chain goes up one unit per joint from the root at the origin: rank 2 is B2, at y = 3.
+        Entity element = Assert.Single(fixture.Elements());
+        AssertNear(new Vector3(0f, 3f, 0f), element.RootComponent!.LocalPosition);
+        Assert.NotNull(chain);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ElementsOfStep0_DrawInTheOrderOfTheirIndices_WithOrWithoutAnExtendedPlacement(bool extendedFirst)
+    {
+        var fixture = new Fixture();
+        AddChain(fixture, "Chain");
+        VisualEffectAsset effect = ChainEffect(fixture.ModelId, VisualEffectBoneWalkLaw.Walk, stepMin: 1, stepMax: 4, initial: 0, starts: [0, 0]);
+        ((VisualEffectMeshElement)effect.Elements[extendedFirst ? 0 : 1]).Anchor!.InheritBoneRotation = true;
+        CutsceneDirector director = fixture.Director();
+        int id = director.PlayEffect(effect);
+        Assert.True(id > 0, director.LastEffectFailure);
+        VisualEffectRuntime runtime = director.FindEffect(id)!;
+
+        var random = new ParticleRandom(VisualEffectRuntime.GetBoneWalkSeed(effect.Seed, 0));
+        int first = random.NextInt(1, 4) % ChainLength;
+        int second = (first + random.NextInt(1, 4)) % ChainLength;
+        Assert.True(runtime.TryGetDrawnBone(0, out _, out int rank0));
+        Assert.True(runtime.TryGetDrawnBone(1, out _, out int rank1));
+        Assert.Equal(first, rank0);
+        Assert.Equal(second, rank1);
+    }
+
+    [Fact]
+    public void SameSeed_SameBones_AnotherSeed_AnotherStream_AndARestartDrawsAgain()
+    {
+        int[] Draws(uint? seed)
+        {
+            var fixture = new Fixture();
+            AddChain(fixture, "Chain");
+            VisualEffectAsset effect = ChainEffect(fixture.ModelId, VisualEffectBoneWalkLaw.Walk, stepMin: 1, stepMax: 4, initial: 0, starts: [0, 0, 0, 0, 0, 0]);
+            CutsceneDirector director = fixture.Director();
+            var parameters = seed is { } value ? new Dictionary<string, float> { ["seed"] = value } : null;
+            int id = director.PlayEffect(effect, parameters: parameters);
+            Assert.True(id > 0, director.LastEffectFailure);
+            int[] ranks = Ranks(director.FindEffect(id)!);
+
+            // Played again in the same world, the effect draws again from the initial rank: the same bones.
+            director.StopEffect(id);
+            int again = director.PlayEffect(effect, parameters: parameters);
+            Assert.True(again > 0, director.LastEffectFailure);
+            Assert.Equal(ranks, Ranks(director.FindEffect(again)!));
+            return ranks;
+        }
+
+        static int[] Ranks(VisualEffectRuntime runtime)
+        {
+            var ranks = new int[6];
+            for (int element = 0; element < ranks.Length; element++)
+            {
+                Assert.True(runtime.TryGetDrawnBone(element, out _, out ranks[element]));
+            }
+
+            return ranks;
+        }
+
+        int[] first = Draws(null);
+        Assert.Equal(first, Draws(null));
+        int[] reseeded = Draws(4242u);
+        var random = new ParticleRandom(VisualEffectRuntime.GetBoneWalkSeed(4242u, 0));
+        long previous = 0;
+        for (int element = 0; element < reseeded.Length; element++)
+        {
+            previous = (previous + random.NextInt(1, 4)) % ChainLength;
+            Assert.Equal((int)previous, reseeded[element]);
+        }
+
+        Assert.NotEqual(first, reseeded);
+    }
+
+    [Fact]
+    public void ParticlesOnADrawnBone_KeepTheSeedOfTheirElement()
+    {
+        Vector3[] Births(bool walk)
+        {
+            var fixture = new Fixture();
+            AddChain(fixture, "Chain");
+            VisualEffectParticlesElement element = fixture.Particles(Emitter(Rate));
+            element.Anchor = walk
+                ? new EffectAnchorData { Target = "Chain", BoneWalk = "walk" }
+                : new EffectAnchorData { Target = "Chain", Bone = "B1" };
+            VisualEffectAsset effect = Effect(2.0, element);
+            effect.BoneWalks.Add(new VisualEffectBoneWalk { Name = "walk", Target = "Chain", StepMin = 1, StepMax = 1, Initial = 0 });
+            CutsceneDirector director = fixture.Director();
+            Assert.True(director.PlayEffect(effect) > 0, director.LastEffectFailure);
+            director.Step();
+            director.Step();
+            ParticleEmitterRuntime emitter = GetEmitters(fixture)[0];
+            var positions = new Vector3[emitter.AliveCount];
+            for (int index = 0; index < positions.Length; index++)
+            {
+                positions[index] = emitter.Particles[emitter.AliveParticleIndices[index]].Position;
+            }
+
+            return positions;
+        }
+
+        Vector3[] fixedBone = Births(walk: false);
+        Vector3[] drawnBone = Births(walk: true);
+        Assert.NotEmpty(fixedBone);
+        Assert.Equal(fixedBone.Length, drawnBone.Length);
+        for (int index = 0; index < fixedBone.Length; index++)
+        {
+            AssertNear(fixedBone[index], drawnBone[index]);
+        }
+    }
+
+    [Fact]
+    public void BoneWalk_WithoutACandidate_IsRefusedAtStart_NamingTheElement()
+    {
+        var fixture = new Fixture();
+        fixture.EnterRoot("Chain", new SkinnedMeshComponent { SkinnedMesh = CreateChainMesh(skin: false) });
+        VisualEffectAsset effect = ChainEffect(fixture.ModelId, VisualEffectBoneWalkLaw.Walk, stepMin: 1, stepMax: 1, initial: 0, starts: [0]);
+        effect.Elements[0].Name = "Spark";
+        CutsceneDirector director = fixture.Director();
+        Assert.Equal(0, director.PlayEffect(effect));
+        Assert.Contains("'Spark'", director.LastEffectFailure);
+        Assert.Contains("has no skin bone to draw", director.LastEffectFailure);
+
+        effect.BoneWalks[0].Bones = ["Missing"];
+        Assert.Equal(0, director.PlayEffect(effect));
+        Assert.Contains("joint 'Missing' was not found", director.LastEffectFailure);
+    }
+
+    [Fact]
+    public void BoneWalks_AllocateNothingByStep_ActivationsIncluded()
+    {
+        var fixture = new Fixture();
+        AddChain(fixture, "Chain");
+        VisualEffectAsset effect = ChainEffect(fixture.ModelId, VisualEffectBoneWalkLaw.Walk, stepMin: 1, stepMax: 3, initial: 0, starts: [0, 10, 40, 120]);
+        effect.DurationSeconds = 100.0;
+        ((VisualEffectMeshElement)effect.Elements[1]).Anchor!.InheritBoneRotation = true;
+        CutsceneDirector director = fixture.Director();
+        int id = director.PlayEffect(effect);
+        Assert.True(id > 0, director.LastEffectFailure);
+        for (int step = 0; step < 4; step++)
+        {
+            director.Step();
+        }
+
+        long before = AllocationWindow.Start();
+        for (int step = 0; step < 200; step++)
+        {
+            director.Step();
+        }
+
+        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
+        Assert.True(director.FindEffect(id)!.TryGetDrawnBone(3, out _, out _));
+    }
+
+    /// <summary>
+    /// O12 on a model read by the glTF reader of the engine: palette 0 is its dummy bone, which is not a joint; the skin list has n
+    /// entries, rank r is the joint of palette r + 1, and from initial 0 a step d draws rank d mod n.
+    /// </summary>
+    [Theory]
+    [InlineData(1)]
+    [InlineData(7)]
+    [InlineData(40)]
+    public void SkinRanks_OfAGltfModel_AreThePalettesMinusOne(int step)
+    {
+        string path = Path.Combine(FindSolutionRoot(), "CasaEngine.Demos", "Content", "SkinnedMesh", "Soldier.glb");
+        RiggedModel rigged = new GltfRiggedModelReader().LoadAsset(path)!;
+        rigged.Meshes = Array.Empty<RiggedModel.RiggedModelMesh>();
+        var skinned = new SkinnedMesh();
+        skinned.SetRiggedModel(rigged);
+        var fixture = new Fixture();
+        var mesh = new SkinnedMeshComponent { SkinnedMesh = skinned };
+        fixture.EnterRoot("Soldier", mesh);
+        SkeletonDefinition skeleton = mesh.CurrentModelPose.Skeleton;
+        int skinCount = skeleton.Joints.Count(joint => joint.SkinPaletteIndex >= 0);
+        Assert.True(skinCount > 1);
+        Assert.DoesNotContain(skeleton.Joints, joint => joint.SkinPaletteIndex == 0);
+
+        VisualEffectMeshElement element = Mesh(fixture, 0.0, null);
+        element.Anchor = new EffectAnchorData { Target = "Soldier", BoneWalk = "walk" };
+        VisualEffectAsset effect = Effect(1.0, element);
+        effect.BoneWalks.Add(new VisualEffectBoneWalk { Name = "walk", Target = "Soldier", StepMin = step, StepMax = step, Initial = 0 });
+        CutsceneDirector director = fixture.Director();
+        int id = director.PlayEffect(effect);
+        Assert.True(id > 0, director.LastEffectFailure);
+
+        Assert.True(director.FindEffect(id)!.TryGetDrawnBone(0, out string joint, out int rank));
+        Assert.Equal(step % skinCount, rank);
+        Assert.True(skeleton.TryGetJointIndex(joint, out int jointIndex));
+        Assert.Equal(rank + 1, skeleton.GetJoint(jointIndex).SkinPaletteIndex);
+    }
+
+    private static string FindSolutionRoot()
+    {
+        DirectoryInfo directory = new(AppContext.BaseDirectory);
+        while (directory != null && !File.Exists(Path.Combine(directory.FullName, "CasaEngine.Editor.MonoGame.sln")))
+        {
+            directory = directory.Parent;
+        }
+
+        return directory?.FullName ?? throw new DirectoryNotFoundException("repository root not found");
+    }
+
+    /// <summary>One mesh element per start step (in steps of the fixture clock), each on the walk "walk" of the entity "Chain".</summary>
+    private static VisualEffectAsset ChainEffect(Guid modelId, VisualEffectBoneWalkLaw law, int stepMin, int? stepMax, int initial, int[] starts)
+    {
+        var effect = new VisualEffectAsset { DurationSeconds = 3.0 };
+        effect.BoneWalks.Add(new VisualEffectBoneWalk { Name = "walk", Target = "Chain", Law = law, StepMin = stepMin, StepMax = stepMax, Initial = initial });
+        foreach (int start in starts)
+        {
+            effect.Elements.Add(new VisualEffectMeshElement
+            {
+                ModelAssetId = modelId,
+                StartSeconds = start / (double)Rate,
+                Anchor = new EffectAnchorData { Target = "Chain", BoneWalk = "walk" },
+            });
+        }
+
+        return effect;
+    }
+
+    private static SkinnedMeshComponent AddChain(Fixture fixture, string name)
+    {
+        var mesh = new SkinnedMeshComponent { SkinnedMesh = CreateChainMesh(skin: true) };
+        fixture.EnterRoot(name, mesh);
+        return mesh;
+    }
+
+    /// <summary>
+    /// A chain of <see cref="ChainLength"/> skin bones B0 to B4, each one unit above its parent, with palettes 1 to 5 as the glTF
+    /// reader gives them, listed in reverse palette order, and an attach point "Tip" (no palette) at the top.
+    /// </summary>
+    private static SkinnedMesh CreateChainMesh(bool skin)
+    {
+        var joints = new List<SkeletonJointDefinition>();
+        var names = new List<string>();
+        for (int index = 0; index < ChainLength; index++)
+        {
+            names.Add($"B{index}");
+            joints.Add(new SkeletonJointDefinition(
+                $"B{index}", index - 1, new BoneTransform(Vector3.UnitY, Quaternion.Identity, Vector3.One), Matrix.Identity, skin ? index + 1 : -1));
+        }
+
+        names.Add("Tip");
+        joints.Add(new SkeletonJointDefinition("Tip", ChainLength - 1, new BoneTransform(Vector3.UnitY, Quaternion.Identity, Vector3.One), Matrix.Identity));
+        var skeleton = new SkeletonDefinition(joints);
+
+        var riggedModel = new RiggedModel();
+        RiggedModel.RiggedModelNode parent = null;
+        foreach (string nodeName in names)
+        {
+            var node = new RiggedModel.RiggedModelNode
+            {
+                Name = nodeName,
+                IsTheRootNode = parent == null,
+                IsThisARealBone = true,
+                BoneShaderFinalTransformIndex = riggedModel.FlatListToAllNodes.Count,
+                BindLocalTransformMg = Matrix.CreateTranslation(Vector3.UnitY),
+                LocalTransformMg = Matrix.CreateTranslation(Vector3.UnitY),
+                CombinedTransformMg = Matrix.Identity,
+                OffsetMatrixMg = Matrix.Identity,
+                Parent = parent,
+            };
+            parent?.Children.Add(node);
+            riggedModel.FlatListToAllNodes.Add(node);
+            riggedModel.FlatListToBoneNodes.Add(node);
+            if (parent == null)
+            {
+                riggedModel.RootNodeOfTree = node;
+                riggedModel.FirstRealBoneInTree = node;
+            }
+
+            parent = node;
+        }
+
+        riggedModel.Meshes = Array.Empty<RiggedModel.RiggedModelMesh>();
+        riggedModel.NumberOfBonesInUse = names.Count;
+        riggedModel.NumberOfNodesInUse = names.Count;
+        riggedModel.OverrideRuntimeAnimationAssets(skeleton, new[] { new AnimationClip("Idle", skeleton, Array.Empty<JointAnimationTrack>(), 1f) });
+        var skinnedMesh = new SkinnedMesh();
+        skinnedMesh.SetRiggedModel(riggedModel);
+        return skinnedMesh;
+    }
+}
