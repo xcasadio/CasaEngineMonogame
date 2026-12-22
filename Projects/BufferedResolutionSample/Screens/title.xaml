@@ -12,6 +12,9 @@
     <Button Name="btnNative" CommandName="Native">
       <TextBlock FontFamily="pixel-block" Foreground="White" Text="NATIVE 4:3" />
     </Button>
+    <Button Name="btnLayered" CommandName="Layered">
+      <TextBlock FontFamily="pixel-block" Foreground="White" Text="LAYERED 320 X 240" />
+    </Button>
     <Button Name="btnWindow" CommandName="Window">
       <TextBlock FontFamily="pixel-block" Foreground="White" Text="WHOLE WINDOW" />
     </Button>

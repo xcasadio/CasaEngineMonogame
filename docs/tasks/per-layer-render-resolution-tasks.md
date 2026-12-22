@@ -267,19 +267,21 @@ Réponses de l'auteur du 2026-12-22.
 - Commit : `docs(engine): describe the per-layer render resolution`
 - Note (2026-12-22) : `docs/engine/rendering-2d-3d-spaces.md` : ligne `LayeredIntegerFit` dans le tableau des modes et section « Couches 2D à la taille virtuelle, 3D à la taille native (ADR-0333) » (forme du `.world`, les cinq étapes, refus, coût, limites, exemple) ; en-tête `Verified against` et `Code` mis à jour. `docs/engine/static-sprite-component.md` : une ligne sur les sprites translucides dans ce mode (`screen_texel_snap` n'y est pas décrit et ne change pas de rôle : grille sur le viewport virtuel pour les entrées qui écrivent la profondeur, natif pour les autres, déjà dit dans la section du mode). `bash Tools/check-docs.sh --strict --only` sur les deux fichiers : 0 violation.
 
-### ⏳ T4.2 — Monde de démonstration
+### ✅ T4.2 — Monde de démonstration
 
 - Objectif : une démo minimale visible.
 - Fichiers : `Projects/BufferedResolutionSample/` : un nouveau monde (nom en anglais, par exemple `LayeredWorld.world`), un bouton de l'écran de titre, `README.md` ; un modèle déjà présent dans un autre sample, recopié (par exemple `Projects/PerspectiveCameraSample/Models/box.staticModel`, à confirmer en O9).
 - Étapes : une caméra perspective, une couche de fond et une couche de premier plan à motif de damier (images faites pour la démo), un maillage qui tourne entre les deux.
 - Validation : `dotnet run --project CasaEngine.Launcher -- Projects/BufferedResolutionSample/BufferedResolutionSample.json` ; observer ce que décrit « Validation globale ».
 - Commit : `feat(samples): show the per-layer render resolution`
+- Note (2026-12-22) : `LayeredWorld.world` (320×240, `LayeredIntegerFit`) : caméra perspective (45°, à 289,7056 du plan Z = 0), couche de fond 320×240 (damier bleu, anneau jaune) à Z = 0, couche de premier plan 320×240 à Z = 100 (transparente sauf un bord et une barre oblique en damier vert), échelle telle que chaque couche couvre le cadre à un texel par pixel virtuel ; boîte de 60 unités à Z = 50 entre les deux. Aucun composant de rotation n'existe sans DLL de gameplay : la boîte tourne par la cinématique de démarrage du monde (`Cutscenes/turn.cutscene`, `Repeat` de quatre `FaceEntity` de 1,5 s vers quatre repères `TransformComponent` est, sud, ouest, nord). `box.staticModel`, `box.material`, `box.texture` et `box.png` recopiés tels quels de `Projects/PerspectiveCameraSample` (le modèle seul ne suffit pas : il nomme son matériau). Bouton `LAYERED 320 X 240` sur l'écran de titre, `README.md` mis à jour. `CutsceneSaveTests` : recensement des fichiers `.cutscene` du dépôt passé de 21 à 22 ; nouveau `LayeredWorldSampleDataTests` (mode et caméra, couverture du cadre par chaque couche, boîte entre les couches pendant sa rotation, cibles de la cinématique, fichiers du catalogue). `dotnet build CasaEngine.MonoGame.sln` : 0 erreur ; `dotnet test` : 12 464 réussis, 1 échec `WalkMeshStep_WithSolidsAndPush_DoesNotAllocate` (mesure d'allocation déjà vue, réussit seul). Démo lancée (`CasaEngine.Launcher`, clic sur le bouton) : fenêtre 960×540 et 1000×700 → k = 2, 960×720 → k = 3, 1280×960 → k = 4 ; couches en blocs k×k avec marches d'escalier, arêtes de la boîte fines, boîte devant le fond et derrière la barre, coupée sur ses marches ; même monde en `BufferedIntegerFit` (modification temporaire, non commitée) : arêtes de la boîte en marches. Captures hors dépôt, sous `%TEMP%\per-layer-captures\`.
 
 ### 🧪 T4.3 — Recette de l'auteur
 
 - Objectif : vérification visuelle par l'auteur, fenêtre redimensionnée à la main.
 - Validation : retour de l'auteur, noté ici.
 - Commit : `docs(tasks): record the review of the per-layer render resolution`
+- Note (2026-12-22) : en attente de l'auteur. Captures de l'agent pour la recette, hors dépôt, dans `%TEMP%\per-layer-captures\` : `layered-*` (mode du chantier) et `buffered-comparison-*` (même monde en `BufferedIntegerFit`), à des tailles de fenêtre non entière (1000×700) et entières (960×720, 1280×960).
 
 ---
 
