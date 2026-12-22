@@ -262,11 +262,24 @@ public sealed class CollisionTriangleMesh
     /// smallest |delta| wins, then on a tie the triangle below (delta &gt;= 0), then the lowest index. -1 when there is none or
     /// when the height is not a number. A triangle whose group is set in <paramref name="disabledGroups"/> (ADR-0327) is
     /// skipped; null skips none. A triangle set in <paramref name="fallbackTriangles"/> and touched on its edge (see
-    /// <see cref="IsTouchedOnEdge"/>, ADR-0328) is returned only when no other triangle qualifies; null marks none.
+    /// <see cref="IsTouchedOnEdge"/>, ADR-0328) is returned only when no other triangle qualifies; null marks none. The edges
+    /// that count are the ones of <paramref name="fallbackEdges"/> (bits of <see cref="CollisionTriangleEdges"/>, ADR-0332);
+    /// null counts all three. With <paramref name="tieBreak"/> set to <see cref="NearestGroundTieBreak.TriangleOrder"/>, a tie
+    /// of |delta| goes to the first ordinary triangle, or to the last fallback triangle when only those remain (ADR-0332).
     /// Allocation-free.
     /// </summary>
-    internal int FindNearestGround(float a, float b, float height, float maxAbove, float maxBelow, bool[] disabledGroups = null, bool[] fallbackTriangles = null)
+    internal int FindNearestGround(
+        float a,
+        float b,
+        float height,
+        float maxAbove,
+        float maxBelow,
+        bool[] disabledGroups = null,
+        bool[] fallbackTriangles = null,
+        byte[] fallbackEdges = null,
+        NearestGroundTieBreak tieBreak = NearestGroundTieBreak.BelowThenLowestIndex)
     {
+        var byOrder = tieBreak == NearestGroundTieBreak.TriangleOrder;
         var best = -1;
         var bestDelta = 0f;
         var bestDistance = 0f;
@@ -294,9 +307,13 @@ public sealed class CollisionTriangleMesh
 
             var distance = MathF.Abs(delta);
 
-            if (fallbackTriangles != null && fallbackTriangles[t] && IsTouchedOnEdge(t, a, b))
+            if (fallbackTriangles != null && fallbackTriangles[t]
+                && IsTouchedOnEdge(t, a, b, fallbackEdges == null ? CollisionTriangleEdges.All : (CollisionTriangleEdges)fallbackEdges[t]))
             {
-                if (IsNearer(fallback, distance, delta, fallbackDistance, fallbackDelta))
+                // Cells list their triangles in increasing order: "<=" keeps the last one on a tie.
+                if (byOrder
+                    ? fallback < 0 || distance <= fallbackDistance
+                    : IsNearer(fallback, distance, delta, fallbackDistance, fallbackDelta))
                 {
                     fallback = t;
                     fallbackDelta = delta;
@@ -306,7 +323,9 @@ public sealed class CollisionTriangleMesh
                 continue;
             }
 
-            if (IsNearer(best, distance, delta, bestDistance, bestDelta))
+            if (byOrder
+                ? best < 0 || distance < bestDistance
+                : IsNearer(best, distance, delta, bestDistance, bestDelta))
             {
                 best = t;
                 bestDelta = delta;
@@ -326,10 +345,18 @@ public sealed class CollisionTriangleMesh
     /// signed edge distances is at most <see cref="Tolerance"/>. Above it, the point is inside the triangle.
     /// </summary>
     internal bool IsTouchedOnEdge(int triangle, float a, float b)
+        => IsTouchedOnEdge(triangle, a, b, CollisionTriangleEdges.All);
+
+    /// <summary>
+    /// Whether a triangle that holds the horizontal point (a, b) touches it on one of <paramref name="edges"/> (ADR-0332): the
+    /// signed distance to one of those edges is at most <see cref="Tolerance"/>. With all three edges, the rule of ADR-0328.
+    /// </summary>
+    internal bool IsTouchedOnEdge(int triangle, float a, float b, CollisionTriangleEdges edges)
     {
         var e = triangle * 3;
-        var smallest = MathF.Min(EdgeDistance(e, a, b), MathF.Min(EdgeDistance(e + 1, a, b), EdgeDistance(e + 2, a, b)));
-        return smallest <= Tolerance;
+        return ((edges & CollisionTriangleEdges.Edge0) != 0 && EdgeDistance(e, a, b) <= Tolerance)
+            || ((edges & CollisionTriangleEdges.Edge1) != 0 && EdgeDistance(e + 1, a, b) <= Tolerance)
+            || ((edges & CollisionTriangleEdges.Edge2) != 0 && EdgeDistance(e + 2, a, b) <= Tolerance);
     }
 
     /// <summary>

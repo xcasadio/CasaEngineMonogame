@@ -31,7 +31,9 @@ public sealed partial class TriangleMeshCollisionField : ICollisionField
     private readonly bool[] _groupInactive;
     private readonly bool[] _groupCollisionDisabled;
     private readonly bool[] _triangleFallback;
+    private readonly byte[] _fallbackEdges;
     private readonly byte[] _masks;
+    private NearestGroundTieBreak _nearestGroundTieBreak;
 
     public TriangleMeshCollisionField(CollisionTriangleMesh mesh, float maxWalkableSlope = DefaultMaxWalkableSlope)
     {
@@ -42,6 +44,7 @@ public sealed partial class TriangleMeshCollisionField : ICollisionField
         _groupInactive = new bool[mesh.GroupCount];
         _groupCollisionDisabled = new bool[mesh.GroupCount];
         _triangleFallback = new bool[mesh.TriangleCount];
+        _fallbackEdges = new byte[mesh.TriangleCount];
         _masks = new byte[mesh.TriangleCount];
         Locator = new TriangleMeshLocator(this);
 
@@ -130,8 +133,9 @@ public sealed partial class TriangleMeshCollisionField : ICollisionField
     /// The floor nearest to the height of <paramref name="worldPosition"/>, above or below it (ADR-0326). Among the triangles
     /// that hold the position horizontally, with delta = height of the position along <see cref="Up"/> - ground height, a
     /// triangle qualifies when -<paramref name="maxAbove"/> &lt;= delta &lt;= <paramref name="maxBelow"/>; the smallest |delta|
-    /// wins, then on a tie the triangle below, then the lowest index. A fallback triangle (<see cref="SetTriangleFallback"/>,
-    /// ADR-0328) touched on its edge is returned only when no other triangle qualifies. The sample is filled like the one of
+    /// wins, then on a tie the triangle below, then the lowest index, unless <see cref="NearestGroundTieBreak"/> asks for the
+    /// order of the triangles (ADR-0332). A fallback triangle (<see cref="SetTriangleFallback"/>, ADR-0328) touched on one of its
+    /// fallback edges (<see cref="SetTriangleFallbackEdges"/>) is returned only when no other triangle qualifies. The sample is filled like the one of
     /// <see cref="TrySampleGround(in Vector3, float, uint, out GroundSample)"/>. Unlike <see cref="ICollisionField.TrySampleGround(in Vector3, float, out GroundSample)"/>,
     /// it may return a floor above the position. Allocation-free.
     /// </summary>
@@ -156,7 +160,7 @@ public sealed partial class TriangleMeshCollisionField : ICollisionField
         sample = default;
         var a = CollisionTriangleMesh.Component(worldPosition, Mesh.AxisA);
         var b = CollisionTriangleMesh.Component(worldPosition, Mesh.AxisB);
-        var triangle = Mesh.FindNearestGround(a, b, Mesh.HeightOf(worldPosition), maxAbove, maxBelow, _groupCollisionDisabled, _triangleFallback);
+        var triangle = Mesh.FindNearestGround(a, b, Mesh.HeightOf(worldPosition), maxAbove, maxBelow, _groupCollisionDisabled, _triangleFallback, _fallbackEdges, _nearestGroundTieBreak);
 
         if (triangle < 0)
         {
@@ -257,8 +261,89 @@ public sealed partial class TriangleMeshCollisionField : ICollisionField
     }
 
     /// <summary>
+    /// The edges of a triangle that count as its fallback edge in <see cref="TrySampleNearestGround"/> (ADR-0332); all three
+    /// until set. A fallback triangle is touched on its edge only near one of these edges.
+    /// </summary>
+    public CollisionTriangleEdges GetTriangleFallbackEdges(int triangle)
+    {
+        CheckTriangle(triangle);
+        return (CollisionTriangleEdges)_fallbackEdges[triangle];
+    }
+
+    /// <summary>
+    /// Chooses the edges of a triangle that count as its fallback edge (ADR-0332): a fallback triangle (<see cref="SetTriangleFallback"/>)
+    /// is touched on its edge only when the point is within <see cref="CollisionTriangleMesh.Tolerance"/> of one of them;
+    /// elsewhere it is an ordinary candidate. <see cref="CollisionTriangleEdges.None"/> leaves the fallback flag without effect.
+    /// The fallback flag itself does not change. Other fields sharing the mesh are unaffected.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">The triangle does not exist, or <paramref name="edges"/> has bits outside <see cref="CollisionTriangleEdges.All"/>.</exception>
+    public void SetTriangleFallbackEdges(int triangle, CollisionTriangleEdges edges)
+    {
+        CheckTriangle(triangle);
+        CheckEdges(edges);
+        _fallbackEdges[triangle] = (byte)edges;
+    }
+
+    /// <summary>
+    /// How <see cref="TrySampleNearestGround"/> breaks a tie between floors at the same distance (ADR-0332):
+    /// <see cref="NearestGroundTieBreak.BelowThenLowestIndex"/> by default. A setting of the field, not part of its dynamic
+    /// state: <see cref="CaptureState"/>, <see cref="RestoreState"/> and <see cref="ResetState"/> leave it.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">The value is not defined.</exception>
+    public NearestGroundTieBreak NearestGroundTieBreak
+    {
+        get => _nearestGroundTieBreak;
+        set
+        {
+            if (value != NearestGroundTieBreak.BelowThenLowestIndex && value != NearestGroundTieBreak.TriangleOrder)
+            {
+                throw new ArgumentOutOfRangeException(nameof(value), value, "Unknown tie-break of the nearest floor query.");
+            }
+
+            _nearestGroundTieBreak = value;
+        }
+    }
+
+    /// <summary>
     /// Makes a fallback (<see cref="SetTriangleFallback"/>) of every triangle whose free flags (<see cref="CollisionMeshTriangle.Flags"/>)
-    /// share a bit with <paramref name="flagMask"/>. The other triangles keep their state.
+    /// share a bit with <paramref name="flagMask"/>, and rebuilds its fallback edges (ADR-0332) from its flags: edge 0, 1 or 2
+    /// counts when the flags share a bit with <paramref name="edge0FlagMask"/>, <paramref name="edge1FlagMask"/> or
+    /// <paramref name="edge2FlagMask"/>. The other triangles keep their state.
+    /// </summary>
+    public void MarkFallbackTrianglesFromFlags(uint flagMask, uint edge0FlagMask, uint edge1FlagMask, uint edge2FlagMask)
+    {
+        for (var t = 0; t < _triangleFallback.Length; t++)
+        {
+            var flags = Mesh.GetTriangle(t).Flags;
+            if ((flags & flagMask) == 0)
+            {
+                continue;
+            }
+
+            var edges = CollisionTriangleEdges.None;
+            if ((flags & edge0FlagMask) != 0)
+            {
+                edges |= CollisionTriangleEdges.Edge0;
+            }
+
+            if ((flags & edge1FlagMask) != 0)
+            {
+                edges |= CollisionTriangleEdges.Edge1;
+            }
+
+            if ((flags & edge2FlagMask) != 0)
+            {
+                edges |= CollisionTriangleEdges.Edge2;
+            }
+
+            _triangleFallback[t] = true;
+            _fallbackEdges[t] = (byte)edges;
+        }
+    }
+
+    /// <summary>
+    /// Makes a fallback (<see cref="SetTriangleFallback"/>) of every triangle whose free flags (<see cref="CollisionMeshTriangle.Flags"/>)
+    /// share a bit with <paramref name="flagMask"/>. The other triangles keep their state, and no fallback edges change.
     /// </summary>
     public void MarkFallbackTrianglesFromFlags(uint flagMask)
     {
@@ -295,8 +380,8 @@ public sealed partial class TriangleMeshCollisionField : ICollisionField
 
     /// <summary>
     /// Puts every triangle and group back to active, the collision of every group back to enabled, every triangle back to an
-    /// ordinary one (not a fallback), every mask back to the one of the mesh, the filter back to 0xFF, and unlocks the entry of
-    /// every triangle.
+    /// ordinary one (not a fallback) with its three edges as fallback edges, every mask back to the one of the mesh, the filter
+    /// back to 0xFF, and unlocks the entry of every triangle. <see cref="NearestGroundTieBreak"/> is a setting and stays.
     /// </summary>
     public void ResetState()
     {
@@ -304,6 +389,7 @@ public sealed partial class TriangleMeshCollisionField : ICollisionField
         Array.Clear(_groupInactive);
         Array.Clear(_groupCollisionDisabled);
         Array.Clear(_triangleFallback);
+        Array.Fill(_fallbackEdges, (byte)CollisionTriangleEdges.All);
         Locator.ClearEntryLocks();
 
         for (var i = 0; i < _masks.Length; i++)
@@ -319,7 +405,7 @@ public sealed partial class TriangleMeshCollisionField : ICollisionField
     /// serialized with the world (ADR-0167).
     /// </summary>
     public TriangleMeshCollisionFieldState CaptureState()
-        => new(Mesh, (bool[])_triangleInactive.Clone(), (bool[])_groupInactive.Clone(), (bool[])_groupCollisionDisabled.Clone(), (bool[])_triangleFallback.Clone(), (byte[])_masks.Clone(), MaskFilter, Locator.CopyEntryLocks());
+        => new(Mesh, (bool[])_triangleInactive.Clone(), (bool[])_groupInactive.Clone(), (bool[])_groupCollisionDisabled.Clone(), (bool[])_triangleFallback.Clone(), (byte[])_fallbackEdges.Clone(), (byte[])_masks.Clone(), MaskFilter, Locator.CopyEntryLocks());
 
     /// <summary>Restores a state captured from a field over the same mesh.</summary>
     public void RestoreState(TriangleMeshCollisionFieldState state)
@@ -331,9 +417,17 @@ public sealed partial class TriangleMeshCollisionField : ICollisionField
             throw new ArgumentException("The state was captured from a field over another mesh.", nameof(state));
         }
 
-        state.CopyTo(_triangleInactive, _groupInactive, _groupCollisionDisabled, _triangleFallback, _masks);
+        state.CopyTo(_triangleInactive, _groupInactive, _groupCollisionDisabled, _triangleFallback, _fallbackEdges, _masks);
         Locator.SetEntryLocks(state.EntryLocks);
         MaskFilter = state.MaskFilter;
+    }
+
+    private static void CheckEdges(CollisionTriangleEdges edges)
+    {
+        if ((edges & ~CollisionTriangleEdges.All) != 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(edges), edges, "The fallback edges of a triangle are among its three edges.");
+        }
     }
 
     private void CheckTriangle(int triangle)
