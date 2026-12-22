@@ -1,0 +1,9 @@
+# Architecture documentation (`docs/architecture/`)
+
+One line per document. A document of this folder describes how a system is built, for contributors and AI agents: projects, responsibilities, entry points, life cycles, update and draw order, data flow, ownership, serialization, extension points. It starts with a header block (`Status`, `Verified against`, `Verification`, `Summary`, `Code`) and describes what the code contains (ADR-0173, ADR-0321).
+
+The architecture references written before 2026-12-22 stay in [../engine/README.md](../engine/README.md) and [../editor/README.md](../editor/README.md); the documents of this folder link to them. Decisions are in [../decisions/README.md](../decisions/README.md). Coverage by system is in [../documentation-coverage.md](../documentation-coverage.md).
+
+## Documents
+
+No document yet.

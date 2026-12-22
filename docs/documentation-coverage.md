@@ -1,0 +1,283 @@
+# Documentation coverage
+
+Living tracker of the documentation of CasaEngine: one row per system, updated in the commit of each task that changes the documents of a system ([ADR-0321](decisions/0321-documentation-categories-verification-line-and-coverage-tracker.md)). It was initialised on 2026-12-22 from the matrix of the audit [audits/retrodoc-audit.md](audits/retrodoc-audit.md) (section 3.2, measured at `a9ee85c17`). The audit is a photograph and no longer changes; this file does.
+
+## Values
+
+- **Implementation**: `in use` (tests or a demo exercise the system; a lone TODO, empty body or `[Obsolete]` goes to the known limits), `partial` (part of the API of the system throws `NotImplementedException`), `unverified` (neither test nor demo found, or nothing launched).
+- **Engine guide, Editor guide, Architecture, Tutorial**: `verified`, `incomplete`, `outdated`, `missing`, `n/a`. No document carries the `Verification` header line yet, so every existing document starts as `incomplete`.
+- **Verification**: the values of the `Verification` header line reached by the documents of the system (`code`, `build`, `tests`, `demo`, `editor`, `manual check missing`). Empty until the system is documented.
+- **PSX imitation**: `established` when the code, a comment, a document or an ADR names the PSX, the decompilation, or the original game or engine for a feature of the system; `suspected` when a behaviour only looks like it; `none` otherwise. A starting value is confirmed or discarded by the review of the system.
+- **Review audit**: the review audit of the system in `docs/audits/`, once written.
+
+## Systems
+
+| Id | System | Slug | Implementation | Engine guide | Editor guide | Architecture | Tutorial | Verification | Spec | PSX imitation | Review audit | Manual screenshots to take | Known limits |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| S01 | Application and game loop | `application-and-game-loop` | in use | missing | n/a | missing | n/a |  | — | none | — | — | — |
+| S02 | World, scene, entities and components | `world-and-entities` | in use | incomplete | missing | incomplete | missing |  | — | none | — | — | incomplete-implementation markers (audit, section 6.2) |
+| S03 | Cameras and views | `cameras-and-views` | in use | incomplete | n/a | missing | n/a |  | — | none | — | — | incomplete-implementation markers (audit, section 6.2) |
+| S04 | Input | `input` | in use | incomplete | n/a | missing | n/a |  | — | none | — | — | — |
+| S05 | Physics and collision | `physics-and-collision` | partial | incomplete | n/a | incomplete | n/a |  | — | established | — | — | part of the API throws `NotImplementedException` (audit, section 6.2) |
+| S06 | Character motion | `character-motion` | in use | incomplete | n/a | missing | missing |  | — | established | — | — | one failing test in the baseline (`CharacterControllerSolidTests.WalkMeshStep_WithSolidsAndPush_DoesNotAllocate`) |
+| S07 | Scripting and coroutines | `scripting-and-coroutines` | in use | incomplete | incomplete | incomplete | n/a |  | — | suspected | — | — | — |
+| S08 | Save games | `save-games-guide` | in use | incomplete | n/a | n/a | missing |  | — | none | — | — | — |
+| S09 | Assets: catalogue, loading, serialization | `assets` | in use | incomplete | incomplete | missing | n/a |  | — | established | — | — | — |
+| S10 | 3D render pipeline | `render-pipeline` | in use | incomplete | n/a | incomplete | n/a |  | — | established | — | — | incomplete-implementation markers (audit, section 6.2) |
+| S11 | Environment, sky and lens flare | `environment-and-sky` | in use | incomplete | n/a | missing | n/a |  | — | none | — | — | — |
+| S12 | Materials and shaders | `materials-and-shaders` | in use | incomplete | missing | incomplete | missing |  | — | established | — | — | — |
+| S13 | Static and skinned 3D models | `models` | in use | missing | incomplete | missing | n/a |  | — | established | — | — | incomplete-implementation markers (audit, section 6.2) |
+| S14 | Skeletal animation | `skeletal-animation` | in use | incomplete | incomplete | incomplete | missing |  | — | established | — | — | — |
+| S15 | Sprites (pilot) | `sprites` | in use | incomplete | missing | missing | missing |  | `sprite-rendering` | established | — | — | — |
+| S16 | 2D animation | `animation2d` | in use | incomplete | incomplete | incomplete | missing |  | `animation2d` | established | — | — | — |
+| S17 | Tile maps | `tilemaps` | in use | incomplete | missing | missing | missing |  | — | established | — | — | — |
+| S18 | 2D backdrop layers and screen effects | `backdrop-layers-and-screen-effects` | in use | incomplete | n/a | incomplete | n/a |  | `sprite-rendering` (une exigence) | established | — | — | — |
+| S19 | Particles | `particles` | in use | incomplete | missing | incomplete | missing |  | — | none | — | — | — |
+| S20 | Audio | `audio` | in use | incomplete | incomplete | missing | missing |  | — | established | — | — | — |
+| S21 | MDEC video | `video-guide` | in use | incomplete | n/a | missing | n/a |  | — | established | — | — | — |
+| S22 | Cutscenes | `cutscenes` | in use | incomplete | incomplete | missing | missing |  | `cutscene-actions` | established | — | — | — |
+| S23 | Dialogue and bitmap fonts | `dialogue-and-fonts` | in use | incomplete | n/a | incomplete | n/a |  | — | established | — | — | — |
+| S24 | UI screens | `ui-screens` | partial | incomplete | incomplete | incomplete | missing |  | `screen-editor`, `ui-screen-commands` | none | — | — | part of the API throws `NotImplementedException` (audit, section 6.2) |
+| S25 | AI: navigation and steering | `ai-navigation` | in use | incomplete | n/a | missing | n/a |  | — | none | — | — | grid pathfinding is exercised; steering was found with neither test nor demo |
+| S26 | AI: decision and learning | `ai-decision` | unverified | incomplete | n/a | n/a | n/a |  | — | none | — | — | neither test nor demo found by the audit |
+| S27 | Core utilities | `core-utilities` | partial | missing | n/a | n/a | n/a |  | — | none | — | — | part of the API throws `NotImplementedException` (audit, section 6.2) |
+| S28 | Editor shell | `editor-shell` | in use | n/a | incomplete | incomplete | n/a |  | — | none | — | — | incomplete-implementation markers (audit, section 6.2) |
+| S29 | World editing | `world-editing` | in use | n/a | incomplete | missing | missing |  | — | none | — | — | incomplete-implementation markers (audit, section 6.2) |
+| S30 | Play in editor | `play-in-editor-guide` | in use | n/a | incomplete | missing | n/a |  | — | none | — | — | — |
+| S31 | Content Browser | `content-browser` | in use | n/a | missing | n/a | n/a |  | — | none | — | — | — |
+| S32 | Remote control and automation | `remote-control-and-automation` | in use | n/a | incomplete | missing | n/a |  | — | none | — | — | — |
+| S33 | Demos and sample projects | `demos-and-samples` | unverified | incomplete | n/a | n/a | n/a |  | — | established | — | — | demos built by the baseline build, none launched |
+| S34 | Repository tooling | `repo-tooling` | in use | missing | n/a | n/a | n/a |  | — | none | — | — | — |
+
+S27 and S34 are reviewed for PSX imitations and duplicates only; they receive no guide.
+
+## Cross-cutting documents
+
+| Document | Folder | State | Verification |
+|---|---|---|---|
+| `overview.md` (architecture overview) | `docs/architecture/` | missing |  |
+| `overview.md` (engine overview) | `docs/engine/` | missing |  |
+| `core-concepts.md` (core concepts) | `docs/engine/` | missing |  |
+
+## Planned tutorials
+
+| Tutorial | System | Demo or sample | State |
+|---|---|---|---|
+| First scene in code | S02 | `HelloWorldDemo` | missing |
+| First world in the editor | S29 | copy of `Projects/EmptyProject` | missing |
+| Sprites | S15 | copy of `Projects/SpriteDrawOrderSample` | missing |
+| Tile map | S17 | `TileMapDemo` | missing |
+| 2D animation | S16 | chosen by the task of the system | missing |
+| Materials | S12 | `MaterialDemo` | missing |
+| Skinned character | S14 | `Projects/SkinnedAnimationSample` | missing |
+| Particles | S19 | `ParticleSystemDemo` | missing |
+| Cutscene | S22 | chosen by the task of the system | missing |
+| UI screen | S24 | `Projects/SampleProject` | missing |
+| Sound and mixer | S20 | `AudioDemo` | missing |
+| Character on a walk mesh | S06 | `Projects/WalkMeshSample` | missing |
+| Save game | S08 | `SaveGameDemo` | missing |
+
+## Existing documents by system
+
+The 114 documents that existed on 2026-12-22, with their `Status` header and the role proposed by the audit annex [audits/retrodoc-audit-existing-docs.md](audits/retrodoc-audit-existing-docs.md). The task of each system confirms the role when it reads the document in full. S01, S13, S27, S31 and S34 had no document.
+
+### S02 — World, scene, entities and components
+
+- [engine/component-persistence.md](engine/component-persistence.md) — Implemented, architecture reference.
+- [engine/entity-component-lifecycle.md](engine/entity-component-lifecycle.md) — Implemented, linked page.
+- [engine/gameplay-mode-design-notes.md](engine/gameplay-mode-design-notes.md) — Design only, design notes.
+- [engine/gameplay-mode.md](engine/gameplay-mode.md) — Partial, linked page.
+- [engine/gameplay-possession.md](engine/gameplay-possession.md) — Implemented, linked page.
+- [engine/world-execution-policy.md](engine/world-execution-policy.md) — Implemented, architecture reference.
+
+### S03 — Cameras and views
+
+- [engine/camera-behaviour-components.md](engine/camera-behaviour-components.md) — Implemented, linked page (to confirm).
+- [engine/perspective-camera-component.md](engine/perspective-camera-component.md) — Implemented, linked page (to confirm).
+- [engine/rendering-2d-3d-spaces.md](engine/rendering-2d-3d-spaces.md) — Implemented, linked page.
+
+### S04 — Input
+
+- [engine/player-input.md](engine/player-input.md) — Implemented, guide.
+
+### S05 — Physics and collision
+
+- [engine/collision-2d-3d-architecture-design-notes.md](engine/collision-2d-3d-architecture-design-notes.md) — Design only, design notes.
+- [engine/collision-2d-3d-architecture.md](engine/collision-2d-3d-architecture.md) — Partial, architecture reference.
+- [engine/ground-regions.md](engine/ground-regions.md) — Implemented, linked page.
+- [engine/triangle-collision-field.md](engine/triangle-collision-field.md) — Implemented, linked page.
+
+### S06 — Character motion
+
+- [engine/character-controller-features-design-notes.md](engine/character-controller-features-design-notes.md) — Design only, design notes.
+- [engine/character-controller-features.md](engine/character-controller-features.md) — Partial, linked page.
+- [engine/walk-mesh.md](engine/walk-mesh.md) — Implemented, guide.
+
+### S07 — Scripting and coroutines
+
+- [engine/coroutines_specifications-design-notes.md](engine/coroutines_specifications-design-notes.md) — Design only, design notes.
+- [engine/coroutines_specifications.md](engine/coroutines_specifications.md) — Partial, linked page.
+- [editor/gameplay-csproj-scaffolding-design-notes.md](editor/gameplay-csproj-scaffolding-design-notes.md) — Design only, design notes.
+- [editor/gameplay-csproj-scaffolding.md](editor/gameplay-csproj-scaffolding.md) — Partial, architecture reference.
+
+### S08 — Save games
+
+- [engine/save-games.md](engine/save-games.md) — Implemented, guide.
+
+### S09 — Assets: catalogue, loading, serialization
+
+- [engine/asset-handles-and-bitmap-fonts-design-notes.md](engine/asset-handles-and-bitmap-fonts-design-notes.md) — Design only, design notes.
+- [engine/asset-handles-and-bitmap-fonts.md](engine/asset-handles-and-bitmap-fonts.md) — Partial, linked page.
+- [engine/texture-mipmaps.md](engine/texture-mipmaps.md) — Implemented, guide.
+- [editor/asset-documents.md](editor/asset-documents.md) — Implemented, linked page; attachment to this system to confirm.
+
+### S10 — 3D render pipeline
+
+- [engine/color-pipeline.md](engine/color-pipeline.md) — Implemented, linked page.
+- [engine/light-component.md](engine/light-component.md) — Implemented, linked page (to confirm).
+- [engine/lit-ambient-and-ambient-source.md](engine/lit-ambient-and-ambient-source.md) — Implemented, architecture reference.
+- [engine/render-stats-demo-workflow.md](engine/render-stats-demo-workflow.md) — Implemented, journal or note; attachment to this system to confirm.
+- [engine/shadow-settings.md](engine/shadow-settings.md) — Implemented, linked page (to confirm).
+
+### S11 — Environment, sky and lens flare
+
+- [engine/environment-system-v1.md](engine/environment-system-v1.md) — Implemented, linked page.
+- [engine/lens-flare-component.md](engine/lens-flare-component.md) — Implemented, guide.
+
+### S12 — Materials and shaders
+
+- [engine/effect-file-inventory.md](engine/effect-file-inventory.md) — Implemented, reference.
+- [engine/lit-detail-texture.md](engine/lit-detail-texture.md) — Implemented, linked page (to confirm).
+- [engine/material-hot-reload-flow.md](engine/material-hot-reload-flow.md) — Implemented, architecture reference.
+- [engine/materials-sources-of-truth.md](engine/materials-sources-of-truth.md) — Implemented, reference.
+- [engine/materials-workflow.md](engine/materials-workflow.md) — Implemented, linked page.
+- [engine/pbr-rendering.md](engine/pbr-rendering.md) — Implemented, linked page (to confirm).
+- [engine/project-effect-cache.md](engine/project-effect-cache.md) — Implemented, architecture reference.
+- [engine/shader-naming-convention.md](engine/shader-naming-convention.md) — Implemented, reference.
+
+### S14 — Skeletal animation
+
+- [engine/animation-blend-demo.md](engine/animation-blend-demo.md) — Implemented, linked page (to confirm); attachment to this system to confirm.
+- [engine/animation-clip-loop-period.md](engine/animation-clip-loop-period.md) — Implemented, linked page (to confirm).
+- [engine/animation-deformer-support-policy-design-notes.md](engine/animation-deformer-support-policy-design-notes.md) — Design only, design notes.
+- [engine/animation-deformer-support-policy.md](engine/animation-deformer-support-policy.md) — Partial, architecture reference.
+- [engine/animation-foot-lock.md](engine/animation-foot-lock.md) — Implemented, linked page (to confirm).
+- [engine/animation-ik-demo.md](engine/animation-ik-demo.md) — Implemented, linked page (to confirm); attachment to this system to confirm.
+- [engine/animation-motion-matching.md](engine/animation-motion-matching.md) — Design only, design notes.
+- [engine/skinned-mesh-animation.md](engine/skinned-mesh-animation.md) — Implemented, linked page (to confirm).
+
+### S15 — Sprites (pilot)
+
+- [engine/oriented-sprites.md](engine/oriented-sprites.md) — Implemented, linked page.
+- [engine/sprite-psx-semi-transparency.md](engine/sprite-psx-semi-transparency.md) — Implemented, linked page.
+- [engine/static-sprite-component.md](engine/static-sprite-component.md) — Implemented, guide.
+
+### S16 — 2D animation
+
+- [engine/animation2d-composed-format-v1.md](engine/animation2d-composed-format-v1.md) — Implemented, architecture reference.
+- [editor/animation2d_editor_casaengine-design-notes.md](editor/animation2d_editor_casaengine-design-notes.md) — Design only, design notes.
+- [editor/animation2d_editor_casaengine.md](editor/animation2d_editor_casaengine.md) — Partial, linked page.
+
+### S17 — Tile maps
+
+- [engine/tilemaps-gestion-profondeur-design-notes.md](engine/tilemaps-gestion-profondeur-design-notes.md) — Design only, design notes.
+- [engine/tilemaps-gestion-profondeur.md](engine/tilemaps-gestion-profondeur.md) — Partial, linked page.
+
+### S18 — 2D backdrop layers and screen effects
+
+- [engine/cellular-layers.md](engine/cellular-layers.md) — Implemented, architecture reference.
+- [engine/effect-quads.md](engine/effect-quads.md) — Implemented, architecture reference.
+- [engine/frozen-frame.md](engine/frozen-frame.md) — Implemented, linked page.
+- [engine/screen-effects.md](engine/screen-effects.md) — Implemented, linked page.
+- [engine/screen-feedback-pass.md](engine/screen-feedback-pass.md) — Implemented, linked page.
+- [engine/scrolling-layers.md](engine/scrolling-layers.md) — Implemented, architecture reference.
+
+### S19 — Particles
+
+- [engine/particle-system-features-design-notes.md](engine/particle-system-features-design-notes.md) — Design only, design notes.
+- [engine/particle-system-features.md](engine/particle-system-features.md) — Partial, linked page.
+- [engine/particle-system-v1-v2-migration-design-notes.md](engine/particle-system-v1-v2-migration-design-notes.md) — Design only, design notes.
+- [engine/particle-system-v1-v2-migration.md](engine/particle-system-v1-v2-migration.md) — Partial, architecture reference.
+
+### S20 — Audio
+
+- [engine/audio-system-design-notes.md](engine/audio-system-design-notes.md) — Design only, design notes.
+- [engine/audio-system.md](engine/audio-system.md) — Partial, linked page.
+- [engine/psx-spu.md](engine/psx-spu.md) — Implemented, linked page.
+- [editor/audio-mixer-panel.md](editor/audio-mixer-panel.md) — Implemented, linked page (to confirm).
+- [editor/audio-profiler-panel.md](editor/audio-profiler-panel.md) — Implemented, linked page (to confirm).
+
+### S21 — MDEC video
+
+- [engine/video.md](engine/video.md) — Implemented, linked page.
+
+### S22 — Cutscenes
+
+- [engine/cutscene_commandes_sequentielles_async_coroutine-design-notes.md](engine/cutscene_commandes_sequentielles_async_coroutine-design-notes.md) — Design only, design notes.
+- [engine/cutscene_commandes_sequentielles_async_coroutine.md](engine/cutscene_commandes_sequentielles_async_coroutine.md) — Partial, linked page.
+- [editor/cutscene-editor-design-notes.md](editor/cutscene-editor-design-notes.md) — Design only, design notes.
+- [editor/cutscene-editor.md](editor/cutscene-editor.md) — Implemented, linked page.
+
+### S23 — Dialogue and bitmap fonts
+
+- [engine/dialogue-choices-and-bitmap-fonts.md](engine/dialogue-choices-and-bitmap-fonts.md) — Implemented, architecture reference.
+- [engine/yarn_spinner_integration-design-notes.md](engine/yarn_spinner_integration-design-notes.md) — Design only, design notes.
+- [engine/yarn_spinner_integration.md](engine/yarn_spinner_integration.md) — Partial, linked page.
+
+### S24 — UI screens
+
+- [engine/casaengine-mgui-backend-extensibility-design-notes.md](engine/casaengine-mgui-backend-extensibility-design-notes.md) — Design only, design notes.
+- [engine/casaengine-mgui-backend-extensibility.md](engine/casaengine-mgui-backend-extensibility.md) — Partial, architecture reference.
+- [engine/casaengine-mgui-backend.md](engine/casaengine-mgui-backend.md) — Implemented, linked page.
+- [engine/data-driven-screens.md](engine/data-driven-screens.md) — Implemented, linked page (to confirm).
+- [editor/ui-screen-editor/architecture-design-notes.md](editor/ui-screen-editor/architecture-design-notes.md) — Design only, design notes.
+- [editor/ui-screen-editor/architecture-entry-points.md](editor/ui-screen-editor/architecture-entry-points.md) — Implemented, reference.
+- [editor/ui-screen-editor/architecture.md](editor/ui-screen-editor/architecture.md) — Partial, architecture reference.
+- [editor/ui-screen-editor/screen-authoring-conventions.md](editor/ui-screen-editor/screen-authoring-conventions.md) — Implemented, linked page (to confirm).
+- [editor/ui-screen-editor/xaml-support-matrix-design-notes.md](editor/ui-screen-editor/xaml-support-matrix-design-notes.md) — Design only, design notes.
+- [editor/ui-screen-editor/xaml-support-matrix.md](editor/ui-screen-editor/xaml-support-matrix.md) — Partial, reference.
+
+### S25 — AI: navigation and steering
+
+- [engine/navigation-engine-features-design-notes.md](engine/navigation-engine-features-design-notes.md) — Design only, design notes.
+- [engine/navigation-engine-features.md](engine/navigation-engine-features.md) — Partial, linked page.
+
+### S26 — AI: decision and learning
+
+- [engine/world-message-bus-migration-notes.md](engine/world-message-bus-migration-notes.md) — Implemented, journal or note.
+
+### S28 — Editor shell
+
+- [editor/editor-history.md](editor/editor-history.md) — Implemented, architecture reference.
+- [editor/editor-input-routing-architecture.md](editor/editor-input-routing-architecture.md) — Implemented, architecture reference.
+- [editor/editor-inspector.md](editor/editor-inspector.md) — Implemented, linked page.
+- [editor/editor-message-boxes.md](editor/editor-message-boxes.md) — Implemented, linked page.
+- [editor/editor-preferences.md](editor/editor-preferences.md) — Implemented, reference.
+- [editor/editor-workspace-layouts.md](editor/editor-workspace-layouts.md) — Implemented, architecture reference.
+- [editor/graph_node_architecture_recommendation-design-notes.md](editor/graph_node_architecture_recommendation-design-notes.md) — Design only, design notes.
+- [editor/graph_node_architecture_recommendation.md](editor/graph_node_architecture_recommendation.md) — Partial, architecture reference.
+- [editor/timeline-generic-design-notes.md](editor/timeline-generic-design-notes.md) — Design only, design notes.
+- [editor/timeline-generic.md](editor/timeline-generic.md) — Partial, architecture reference.
+- [editor/timeline_control_architecture-design-notes.md](editor/timeline_control_architecture-design-notes.md) — Design only, design notes.
+- [editor/timeline_control_architecture.md](editor/timeline_control_architecture.md) — Partial, architecture reference.
+
+### S29 — World editing
+
+- [editor/editor-2d-viewport.md](editor/editor-2d-viewport.md) — Implemented, linked page.
+- [editor/viewport-camera-controls.md](editor/viewport-camera-controls.md) — Implemented, linked page (to confirm).
+- [editor/world-viewport-cameras.md](editor/world-viewport-cameras.md) — Implemented, linked page (to confirm).
+- [editor/world-viewport-hidden-entities-and-up-axis.md](editor/world-viewport-hidden-entities-and-up-axis.md) — Implemented, linked page.
+
+### S30 — Play in editor
+
+- [editor/play-in-editor-design-notes.md](editor/play-in-editor-design-notes.md) — Design only, design notes.
+- [editor/play-in-editor.md](editor/play-in-editor.md) — Implemented, linked page.
+
+### S32 — Remote control and automation
+
+- [editor/editor-remote-control.md](editor/editor-remote-control.md) — Implemented, linked page.
+
+### S33 — Demos and sample projects
+
+- [engine/demos-check-notes.md](engine/demos-check-notes.md) — Implemented, journal or note.
+- [engine/demos-main-menu.md](engine/demos-main-menu.md) — Implemented, guide.
