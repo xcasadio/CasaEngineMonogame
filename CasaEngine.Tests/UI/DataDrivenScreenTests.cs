@@ -1130,6 +1130,269 @@ public sealed class DataDrivenScreenTests : IDisposable
     private static JObject Open(params JObject[] actions)
         => new() { ["name"] = "Open", ["actions"] = new JArray(actions) };
 
+    // ADR-0334: element animations.
+
+    private static JObject Animate(string target, string property, JToken? from, JToken? to, double? duration, double? delay = null, string? easing = null)
+    {
+        var action = new JObject { ["type"] = "animate", ["target"] = target, ["property"] = property };
+        if (from != null)
+        {
+            action["from"] = from;
+        }
+
+        if (to != null)
+        {
+            action["to"] = to;
+        }
+
+        if (duration != null)
+        {
+            action["duration_seconds"] = duration.Value;
+        }
+
+        if (delay != null)
+        {
+            action["delay_seconds"] = delay.Value;
+        }
+
+        if (easing != null)
+        {
+            action["easing"] = easing;
+        }
+
+        return action;
+    }
+
+    private static readonly JObject WaitAnimations = JObject.Parse("""{ "type": "wait_animations" }""");
+
+    private static MGElement Element(XamlUIScreenBase screen, string name)
+    {
+        var window = Assert.Single(screen.GetWindows());
+        Assert.True(window.TryGetElementByName(name, out MGElement element));
+        return element;
+    }
+
+    [Fact]
+    public void AnOpenAnimation_WithItsWait_SuspendsTheScreen_UntilItEnds_OnItsEndValue()
+    {
+        var screen = Build(
+            new UIScreenAsset { OnOpenCommand = "Open" },
+            Open(Animate("lblTitle", "Opacity", 0, 1, 0.1), WaitAnimations, Action("play_sound", "Confirm")),
+            CommandOf(Action("quit")));
+        var title = Element(screen, "lblTitle");
+
+        Assert.True(screen.IsCommandSuspended);
+        Assert.Equal(0f, title.Opacity);
+
+        Step(Away, screen);
+        Step(Away, screen);
+        Assert.True(title.Opacity > 0f && title.Opacity < 1f);
+        Assert.True(screen.IsCommandSuspended);
+        Assert.Empty(_calls);
+
+        for (int i = 0; i < 6; i++)
+        {
+            Step(Away, screen);
+        }
+
+        Assert.False(screen.IsCommandSuspended);
+        Assert.Equal(1f, title.Opacity);
+        Assert.Equal(new[] { "sound:Confirm" }, _calls);
+    }
+
+    [Fact]
+    public void AnimationsWithNoWaitBetweenThem_PlayTogether_AndTheWaitHoldsForTheLongest()
+    {
+        var screen = Build(
+            new UIScreenAsset { OnOpenCommand = "Open" },
+            Open(
+                Animate("lblTitle", "Opacity", 0, 1, 0.05),
+                Animate("btnPlain", "RenderTransform.Translation", new JArray(-16, 0), new JArray(0, 8), 0.2, easing: "QuadOut"),
+                WaitAnimations,
+                Action("play_sound", "Confirm")),
+            CommandOf(Action("quit")));
+        var title = Element(screen, "lblTitle");
+        var plain = Element(screen, "btnPlain");
+
+        for (int i = 0; i < 5; i++)
+        {
+            Step(Away, screen);
+        }
+
+        Assert.Equal(1f, title.Opacity);
+        Assert.True(screen.IsCommandSuspended);
+
+        for (int i = 0; i < 10; i++)
+        {
+            Step(Away, screen);
+        }
+
+        Assert.False(screen.IsCommandSuspended);
+        Assert.Equal(new Vector2(0, 8), plain.RenderTransform.Translation);
+        Assert.Equal(new[] { "sound:Confirm" }, _calls);
+    }
+
+    [Fact]
+    public void ADelayedAnimation_WritesNothingDuringItsDelay_AndTheWaitCoversIt()
+    {
+        var screen = Build(
+            new UIScreenAsset { OnOpenCommand = "Open" },
+            Open(Animate("lblTitle", "Opacity", 0, 0.5, 0.05, delay: 0.1), WaitAnimations),
+            CommandOf(Action("quit")));
+        var title = Element(screen, "lblTitle");
+
+        Step(Away, screen);
+        Step(Away, screen);
+        Assert.Equal(1f, title.Opacity);
+        Assert.True(screen.IsCommandSuspended);
+
+        for (int i = 0; i < 12; i++)
+        {
+            Step(Away, screen);
+        }
+
+        Assert.False(screen.IsCommandSuspended);
+        Assert.Equal(0.5f, title.Opacity);
+    }
+
+    [Fact]
+    public void AnAnimationWithoutFrom_StartsFromTheCurrentValue()
+    {
+        var screen = Build(new UIScreenAsset { OnOpenCommand = "Open" }, Open(Animate("lblTitle", "Opacity", null, 0, 0.1)), CommandOf(Action("quit")));
+        var title = Element(screen, "lblTitle");
+
+        Step(Away, screen);
+        Assert.True(title.Opacity < 1f && title.Opacity > 0.5f);
+    }
+
+    [Fact]
+    public void AClickedCommand_AnimatesThenWaits_AndRunningItAgainRestartsTheAnimation()
+    {
+        var screen = Build(new UIScreenAsset(), CommandOf(Animate("lblTitle", "Opacity", 0, 1, 0.05), WaitAnimations, Action("play_sound", "Confirm")));
+        Settle(screen);
+        var title = Element(screen, "lblTitle");
+
+        Click(ButtonCentre(screen, "btnPlay"), screen);
+        Assert.True(screen.IsCommandSuspended);
+
+        for (int i = 0; i < 6; i++)
+        {
+            Step(Away, screen);
+        }
+
+        Assert.Equal(new[] { "sound:Confirm" }, _calls);
+        Assert.Equal(1f, title.Opacity);
+
+        Click(ButtonCentre(screen, "btnPlay"), screen);
+        Assert.True(screen.IsCommandSuspended);
+        Assert.True(title.Opacity < 1f);
+    }
+
+    [Fact]
+    public void AWaitForAnimations_WithNothingStarted_DoesNotHold()
+    {
+        var screen = Build(new UIScreenAsset { OnOpenCommand = "Open" }, Open(WaitAnimations, Action("play_sound", "Confirm")), CommandOf(Action("quit")));
+
+        Assert.False(screen.IsCommandSuspended);
+        Assert.Equal(new[] { "sound:Confirm" }, _calls);
+    }
+
+    [Fact]
+    public void DisposingTheScreen_CancelsItsAnimations()
+    {
+        var screen = Build(new UIScreenAsset { OnOpenCommand = "Open" }, Open(Animate("lblTitle", "Opacity", 0, 1, 1)), CommandOf(Action("quit")));
+        var title = Element(screen, "lblTitle");
+        Step(Away, screen);
+        Assert.True(title.Animations.Count > 0);
+
+        screen.Dispose();
+
+        Assert.Equal(0, title.Animations.Count);
+    }
+
+    [Fact]
+    public void ATintPath_IsRegisteredForImagesOnly_AsAColour()
+    {
+        UIEngineAnimationTargets.EnsureRegistered();
+
+        Assert.Equal(typeof(Color), MGUI.Core.UI.Animation.UIAnimationTargets.GetValueType(UIEngineAnimationTargets.ImageTextureColor));
+        Assert.Equal(typeof(MGImage), MGUI.Core.UI.Animation.UIAnimationTargets.GetOwnerType(UIEngineAnimationTargets.ImageTextureColor));
+    }
+
+    public static TheoryData<JObject, string> RefusedAnimations => new()
+    {
+        { Animate("lblMissing", "Opacity", 0, 1, 1), "which the XAML does not declare" },
+        { Animate("lblTitle", "", 0, 1, 1), "no 'property'" },
+        { Animate("lblTitle", "Sparkle", 0, 1, 1), "'Sparkle', which is not an animation path" },
+        { Animate("lblTitle", "Image.TextureColor", null, new JArray(255, 0, 0), 1), "does not apply to a MGTextBlock" },
+        { Animate("lblTitle", "Margin", null, 1, 1), "only a float, a Vector2 or a Color" },
+        { Animate("lblTitle", "Opacity", 0, null, 1), "no 'to'" },
+        { Animate("lblTitle", "Opacity", 0, 1, null), "no 'duration_seconds'" },
+        { Animate("lblTitle", "Opacity", 0, 1, -1), "'duration_seconds' of -1" },
+        { Animate("lblTitle", "Opacity", 0, 1, 1, delay: -0.5), "'delay_seconds' of -0.5" },
+        { Animate("lblTitle", "Opacity", 0, 1, 1, easing: "Wobbly"), "the easing 'Wobbly'" },
+        { Animate("lblTitle", "Opacity", new JArray(0, 0), 1, 1), "'from' must be a number" },
+        { Animate("lblTitle", "RenderTransform.Scale", null, 2, 1), "'to' must be [x, y]" },
+        { Animate("lblTitle", "Foreground", null, new JArray(255, 0), 1), "'to' must be [r, g, b]" },
+        { Animate("lblTitle", "Foreground", null, new JArray(255, 0, 0.5), 1), "'to' must be [r, g, b]" },
+        { Animate("lblTitle", "Foreground", null, new JArray(256, 0, 0), 1), "'to' must be [r, g, b]" },
+    };
+
+    [Theory]
+    [MemberData(nameof(RefusedAnimations))]
+    public void AnInvalidAnimation_IsRefusedAtLoad_NamingTheCommandAndTheElement(JObject animate, string expected)
+    {
+        var exception = Assert.Throws<InvalidOperationException>(() => Build(new UIScreenAsset(), CommandOf(animate)));
+
+        Assert.Contains(_envelopePath, exception.Message);
+        Assert.Contains("Command 'Play' has an 'animate' action on", exception.Message);
+        Assert.Contains(expected, exception.Message);
+    }
+
+    [Fact]
+    public void AScreenWaitingForItsAnimations_AllocatesNothingPerUpdate()
+    {
+        var screen = Build(new UIScreenAsset { OnOpenCommand = "Open" }, Open(Animate("lblTitle", "Opacity", 0, 1, 60), WaitAnimations), CommandOf(Action("quit")));
+        Settle(screen);
+        var gameTime = new GameTime();
+        screen.Update(gameTime);
+        Assert.True(screen.IsCommandSuspended);
+
+        long before = AllocationWindow.Start();
+        for (int i = 0; i < 1000; i++)
+        {
+            screen.Update(gameTime);
+        }
+
+        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
+    }
+
+    [Fact]
+    public void AnAnimationWithNoTarget_IsRefusedAtLoad()
+    {
+        var exception = Assert.Throws<InvalidOperationException>(
+            () => Build(new UIScreenAsset(), CommandOf(JObject.Parse("""{ "type": "animate", "property": "Opacity", "to": 1, "duration_seconds": 1 }"""))));
+
+        Assert.Contains("'animate' action with no target", exception.Message);
+    }
+
+    [Fact]
+    public void AWaitForAnimations_WithATarget_IsRefusedAtLoad()
+    {
+        var exception = Assert.Throws<InvalidOperationException>(() => Build(new UIScreenAsset(), CommandOf(Action("wait_animations", "lblTitle"))));
+
+        Assert.Contains("'wait_animations', which takes none", exception.Message);
+    }
+
+    [Fact]
+    public void AWaitForAnimations_AfterWhatLeavesTheScreen_IsRefusedAtLoad()
+    {
+        var exception = Assert.Throws<InvalidOperationException>(
+            () => Build(new UIScreenAsset(), CommandOf(Animate("lblTitle", "Opacity", 0, 1, 1), Action("quit"), WaitAnimations)));
+
+        Assert.Contains("'wait_animations' after 'quit'", exception.Message);
+    }
+
     private const string MarkerMarkup = """
         <Window xmlns="clr-namespace:MGUI.Core.UI.XAML;assembly=MGUI.Core"
                 Left="0" Top="0" Width="320" Height="200">

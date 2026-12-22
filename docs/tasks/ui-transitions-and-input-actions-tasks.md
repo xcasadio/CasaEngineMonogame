@@ -214,7 +214,7 @@ Seules les affirmations dont je suis sûr sont écrites sans réserve ; les autr
 - Commit : `feat(ui): declare element animations in screen commands`
 - Note de validation : types `Animate` et `WaitAnimations` ajoutés en fin d'énumération ; `UIScreenActionData` gagne `Property`, `AnimationFrom`, `AnimationTo` (`UIScreenAnimationValue` : un nombre ou un tableau de nombres, le sens dépend du type de la cible et n'est vérifié qu'au chargement de l'écran, T2.2), `DelaySeconds`, `Easing` ; `DurationSeconds` sert aussi à `animate`. Écriture éditeur dans l'ordre `type`, `target`, `property`, `from`, `to`, `duration_seconds`, `delay_seconds`, `easing`, nombre entier écrit en entier. Jusqu'à T2.2, un écran qui contient `animate` est refusé au chargement (type d'action non exécuté). Les deux solutions buildent ; tests 12530/12531, seul échec `WalkMeshStep_DoesNotAllocate` (instable connu), qui passe seul ; 15 nouveaux tests dans `UIScreenAssetSerializationTests`.
 
-### ⏳ T2.2 — Exécution dans `DataDrivenScreen`
+### ✅ T2.2 — Exécution dans `DataDrivenScreen`
 
 - Objectif : jouer et attendre les animations, élargir les règles d'ouverture et d'attente.
 - Fichiers : `CasaEngine/Framework/UI/DataDrivenScreen.cs`, `CasaEngine/Framework/UI/UIScreenActionContext.cs` si besoin, `CasaEngine.Tests/UI/DataDrivenScreenTests.cs`.
@@ -227,6 +227,7 @@ Seules les affirmations dont je suis sûr sont écrites sans réserve ; les autr
   6. Tests : refus au chargement avec contexte, valeur finale après la durée, attente puis suite de la liste.
 - Validation : build, tests.
 - Commit : `feat(ui): run and wait for element animations in data-driven screens`
+- Note de validation : chaque `animate` construit une fois au chargement un `UIPropertyAnimation<float|Vector2|Color>` de MGUI (élément nommé, chemin enregistré et applicable, type accepté, valeurs à la forme du type, courbe connue, durée et délai finis et positifs ou nuls ; refus avec la commande, l'élément et le chemin nommés) ; `animate` le démarre par `element.Animations.Start`, `wait_animations` arrête la liste tant qu'une animation de l'écran est active ; les deux entrent dans `on_open_command` et avant une attente ; `Dispose` annule les animations. Chemin `Image.TextureColor` enregistré par `UIEngineAnimationTargets` (moteur, MGUI inchangé). `CasaEngine.MonoGame.sln` builde ; tests 12557/12558 au dernier passage complet, les échecs vus (`WalkMeshStep_DoesNotAllocate`, `WalkMeshStep_WithSolidsAndPush_DoesNotAllocate`, `OpenAlCallbackDeviceLossTests`, physique et audio, hors chantier) passent seuls ; 32 nouveaux tests dans `DataDrivenScreenTests`, dont l'absence d'allocation par `Update` pendant l'attente.
 
 ---
 

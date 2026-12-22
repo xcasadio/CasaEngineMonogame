@@ -4,6 +4,8 @@ using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.UI.MGUI;
 using CasaEngine.Framework.Video;
 using MGUI.Core.UI;
+using MGUI.Core.UI.Animation;
+using MGUI.Core.UI.Animation.Easing;
 using MGUI.Shared.Assets;
 using MGUI.Shared.Input.Keyboard;
 using Microsoft.Xna.Framework;
@@ -30,9 +32,10 @@ namespace CasaEngine.Framework.UI;
 /// <b>Navigation comes from the envelope too</b> (ADR-0080): the focus can wrap at the ends, and a Cancel nothing
 /// consumed and a focus move can each run a command.
 /// <para/>
-/// <b>A command can wait for a screen fade</b> (ADR-0081): <see cref="Update"/> then goes on with its list on a later
-/// frame. Meanwhile no other command runs, and while the screen is at the top <see cref="UIRoot"/> stops the navigation
-/// of the keyboard and the gamepad, which leaves a focus that exists in place.
+/// <b>A command can wait for a screen fade</b> (ADR-0081) <b>or for the animations of its elements</b> (ADR-0334):
+/// <see cref="Update"/> then goes on with its list on a later frame. Meanwhile no other command runs, and while the
+/// screen is at the top <see cref="UIRoot"/> stops the navigation of the keyboard and the gamepad, which leaves a focus
+/// that exists in place.
 /// </summary>
 public sealed class DataDrivenScreen : XamlUIScreenBase
 {
@@ -70,6 +73,12 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
 
     // Set when the screen leaves its stack (Hide): its videos no longer play, whatever disposes them later.
     private bool _hasLeftTheStack;
+
+    // The animation of each animate action, built at load and started each time the action runs (ADR-0334).
+    private readonly Dictionary<UIScreenActionData, (MGElement Element, UIAnimation Animation)> _animationsByAction = new();
+
+    // The same animations, for the wait to look at without enumerating a dictionary.
+    private readonly List<UIAnimation> _animations = new();
 
     // The pairs of focus_markers, resolved at load: element, then marker.
     private readonly List<(MGElement Element, MGElement Marker)> _focusMarkers = new();
@@ -111,8 +120,8 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
     public override bool IsModal => Asset.IsModal;
 
     /// <summary>
-    /// True while a list of actions waits for a screen fade, frozen under a modal screen or not. See
-    /// <see cref="ScreenStack.IsNavigationSuspended"/> (ADR-0081).
+    /// True while a list of actions waits for a screen fade or for the screen's animations, frozen under a modal screen
+    /// or not. See <see cref="ScreenStack.IsNavigationSuspended"/> (ADR-0081, ADR-0334).
     /// </summary>
     public bool IsCommandSuspended => _runningCommand != null;
 
@@ -305,6 +314,13 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
         }
 
         _fonts.Clear();
+        for (int i = 0; i < _animations.Count; i++)
+        {
+            _animations[i].Cancel();
+        }
+
+        _animations.Clear();
+        _animationsByAction.Clear();
         _focusMarkers.Clear();
         _markedFocus = null;
         _lastFocused = null;
@@ -361,7 +377,7 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
 
             foreach (var action in command.Actions)
             {
-                PrepareAction(command, action);
+                PrepareAction(window, command, action);
             }
 
             CheckWaits(command);
@@ -396,10 +412,11 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
 
         foreach (var action in _onOpenCommand.Actions)
         {
-            if (action.Type is not (UIScreenActionType.PlaySound or UIScreenActionType.FadeScreen or UIScreenActionType.WaitFade))
+            if (action.Type is not (UIScreenActionType.PlaySound or UIScreenActionType.FadeScreen or UIScreenActionType.WaitFade
+                or UIScreenActionType.Animate or UIScreenActionType.WaitAnimations))
             {
                 throw InvalidEnvelope(
-                    $"'on_open_command' names '{_onOpenCommand.Name}', which has a '{UIScreenActionTypeNames.ToName(action.Type)}' action: only 'play_sound', 'fade_screen' and 'wait_fade' can run when a screen opens.");
+                    $"'on_open_command' names '{_onOpenCommand.Name}', which has a '{UIScreenActionTypeNames.ToName(action.Type)}' action: only 'play_sound', 'fade_screen', 'wait_fade', 'animate' and 'wait_animations' can run when a screen opens.");
             }
         }
     }
@@ -441,8 +458,8 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
         throw InvalidEnvelope($"'{field}' names command '{name}', which 'ui_commands' does not declare.");
     }
 
-    /// <summary>Checks one action, and takes the hold a sound needs.</summary>
-    private void PrepareAction(UIScreenCommandData command, UIScreenActionData action)
+    /// <summary>Checks one action, and takes the hold a sound needs or builds the animation an <c>animate</c> starts.</summary>
+    private void PrepareAction(MGWindow window, UIScreenCommandData command, UIScreenActionData action)
     {
         switch (action.Type)
         {
@@ -472,7 +489,13 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
             case UIScreenActionType.CloseScreen:
             case UIScreenActionType.Quit:
             case UIScreenActionType.WaitFade:
+            case UIScreenActionType.WaitAnimations:
                 RefuseTarget(command, action);
+                break;
+
+            case UIScreenActionType.Animate:
+                RequireTarget(command, action);
+                PrepareAnimation(window, command, action);
                 break;
 
             case UIScreenActionType.FadeScreen:
@@ -529,6 +552,160 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
     }
 
     /// <summary>
+    /// Builds the animation once (ADR-0334). The path must be registered, apply to the element and animate a
+    /// <c>float</c>, a <c>Vector2</c> or a <c>Color</c>; the values must have the form of that type.
+    /// </summary>
+    private void PrepareAnimation(MGWindow window, UIScreenCommandData command, UIScreenActionData action)
+    {
+        UIEngineAnimationTargets.EnsureRegistered();
+
+        string where = $"Command '{command.Name}' has an 'animate' action on '{action.Target}'";
+
+        if (!window.TryGetElementByName(action.Target, out MGElement element))
+        {
+            throw InvalidEnvelope($"{where}, which the XAML does not declare.");
+        }
+
+        if (string.IsNullOrWhiteSpace(action.Property))
+        {
+            throw InvalidEnvelope($"{where} with no 'property'.");
+        }
+
+        if (!UIAnimationTargets.IsRegistered(action.Property))
+        {
+            throw InvalidEnvelope($"{where} with the property '{action.Property}', which is not an animation path. Known paths: {string.Join(", ", UIAnimationTargets.Paths)}.");
+        }
+
+        if (!UIAnimationTargets.IsApplicable(action.Property, element))
+        {
+            throw InvalidEnvelope(
+                $"{where} with the property '{action.Property}', which does not apply to a {element.GetType().Name}: it animates a {UIAnimationTargets.GetOwnerType(action.Property)?.Name}.");
+        }
+
+        if (action.AnimationTo == null)
+        {
+            throw InvalidEnvelope($"{where} with no 'to'.");
+        }
+
+        if (action.DurationSeconds is not { } duration)
+        {
+            throw InvalidEnvelope($"{where} with no 'duration_seconds'.");
+        }
+
+        CheckSeconds(where, "duration_seconds", duration);
+        float delay = action.DelaySeconds ?? 0f;
+        CheckSeconds(where, "delay_seconds", delay);
+
+        IUIEasingFunction easing = UIEasing.Linear;
+        if (!string.IsNullOrEmpty(action.Easing) && !UIEasing.TryGet(action.Easing, out easing))
+        {
+            throw InvalidEnvelope($"{where} with the easing '{action.Easing}', which is unknown. Known easings: {string.Join(", ", UIEasing.Names)}.");
+        }
+
+        var valueType = UIAnimationTargets.GetValueType(action.Property);
+        UIAnimation animation;
+
+        if (valueType == typeof(float))
+        {
+            animation = BuildAnimation(action, easing, ReadNumber(where, "from", action.AnimationFrom), ReadNumber(where, "to", action.AnimationTo).Value);
+        }
+        else if (valueType == typeof(Vector2))
+        {
+            animation = BuildAnimation(action, easing, ReadVector2(where, "from", action.AnimationFrom), ReadVector2(where, "to", action.AnimationTo).Value);
+        }
+        else if (valueType == typeof(Color))
+        {
+            animation = BuildAnimation(action, easing, ReadColor(where, "from", action.AnimationFrom), ReadColor(where, "to", action.AnimationTo).Value);
+        }
+        else
+        {
+            throw InvalidEnvelope(
+                $"{where} with the property '{action.Property}', which animates a {valueType?.Name}: only a float, a Vector2 or a Color path can be animated from a screen.");
+        }
+
+        animation.Duration = TimeSpan.FromSeconds(duration);
+        animation.Delay = TimeSpan.FromSeconds(delay);
+
+        _animationsByAction.Add(action, (element, animation));
+        _animations.Add(animation);
+    }
+
+    private static UIAnimation BuildAnimation<T>(UIScreenActionData action, IUIEasingFunction easing, T? from, T to)
+        where T : struct
+    {
+        var animation = new UIPropertyAnimation<T>(action.Property) { To = to, Easing = easing };
+        if (from is { } start)
+        {
+            animation.From = start;
+        }
+
+        return animation;
+    }
+
+    private void CheckSeconds(string where, string field, float seconds)
+    {
+        if (!float.IsFinite(seconds) || seconds < 0f)
+        {
+            throw InvalidEnvelope($"{where} with a '{field}' of {seconds.ToString(System.Globalization.CultureInfo.InvariantCulture)}: it must be zero or more.");
+        }
+    }
+
+    private float? ReadNumber(string where, string field, UIScreenAnimationValue value)
+    {
+        if (value == null)
+        {
+            return null;
+        }
+
+        if (value.IsArray || !float.IsFinite(value.Components[0]))
+        {
+            throw InvalidEnvelope($"{where}: '{field}' must be a number for this property.");
+        }
+
+        return value.Components[0];
+    }
+
+    private Vector2? ReadVector2(string where, string field, UIScreenAnimationValue value)
+    {
+        if (value == null)
+        {
+            return null;
+        }
+
+        if (!value.IsArray || value.Components.Count != 2 || !float.IsFinite(value.Components[0]) || !float.IsFinite(value.Components[1]))
+        {
+            throw InvalidEnvelope($"{where}: '{field}' must be [x, y] for this property.");
+        }
+
+        return new Vector2(value.Components[0], value.Components[1]);
+    }
+
+    private Color? ReadColor(string where, string field, UIScreenAnimationValue value)
+    {
+        if (value == null)
+        {
+            return null;
+        }
+
+        bool isColor = value.IsArray && value.Components.Count is 3 or 4;
+        var channels = new byte[] { 0, 0, 0, byte.MaxValue };
+
+        for (int i = 0; isColor && i < value.Components.Count; i++)
+        {
+            float channel = value.Components[i];
+            isColor = channel >= 0f && channel <= 255f && channel == MathF.Floor(channel);
+            channels[i] = isColor ? (byte)channel : (byte)0;
+        }
+
+        if (!isColor)
+        {
+            throw InvalidEnvelope($"{where}: '{field}' must be [r, g, b] or [r, g, b, a], each a whole number from 0 to 255, for this property.");
+        }
+
+        return new Color(channels[0], channels[1], channels[2], channels[3]);
+    }
+
+    /// <summary>
     /// Only what surely leaves the screen running may come before a wait: a modal screen opened by the list freezes
     /// this one, and a list that closed it, changed the world or quit has nobody left to resume it. It would die with
     /// no sign. A non-modal screen would not stop it and is refused all the same: this reads the type of the action,
@@ -540,15 +717,15 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
 
         foreach (var action in command.Actions)
         {
-            if (action.Type == UIScreenActionType.WaitFade)
+            if (action.Type is UIScreenActionType.WaitFade or UIScreenActionType.WaitAnimations)
             {
                 if (blocker != null)
                 {
                     throw InvalidEnvelope(
-                        $"Command '{command.Name}' has a 'wait_fade' after '{UIScreenActionTypeNames.ToName(blocker.Type)}': only 'play_sound' and 'fade_screen' can come before a wait.");
+                        $"Command '{command.Name}' has a '{UIScreenActionTypeNames.ToName(action.Type)}' after '{UIScreenActionTypeNames.ToName(blocker.Type)}': only 'play_sound', 'fade_screen' and 'animate' can come before a wait.");
                 }
             }
-            else if (action.Type is not (UIScreenActionType.PlaySound or UIScreenActionType.FadeScreen))
+            else if (action.Type is not (UIScreenActionType.PlaySound or UIScreenActionType.FadeScreen or UIScreenActionType.Animate))
             {
                 blocker ??= action;
             }
@@ -987,7 +1164,7 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
         }
     }
 
-    /// <returns>True when the list stopped on a fade that is still running.</returns>
+    /// <returns>True when the list stopped on a fade or on animations that are still running.</returns>
     private bool RunUntilWait()
     {
         var actions = _runningCommand.Actions;
@@ -997,6 +1174,11 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
             var action = actions[_nextActionIndex];
 
             if (action.Type == UIScreenActionType.WaitFade && _context.IsFadeRunning())
+            {
+                return true;
+            }
+
+            if (action.Type == UIScreenActionType.WaitAnimations && IsAnyAnimationActive())
             {
                 return true;
             }
@@ -1036,8 +1218,27 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
                 _context.StartFade(action);
                 break;
 
-            // WaitFade does nothing here: reaching this line means no fade runs.
+            case UIScreenActionType.Animate:
+                var (element, animation) = _animationsByAction[action];
+                element.Animations.Start(animation);
+                break;
+
+            // WaitFade and WaitAnimations do nothing here: reaching this line means nothing they wait for runs.
         }
+    }
+
+    /// <summary>True while an animation an <c>animate</c> of this screen started is delayed, running or paused.</summary>
+    private bool IsAnyAnimationActive()
+    {
+        for (int i = 0; i < _animations.Count; i++)
+        {
+            if (_animations[i].IsActive)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private InvalidOperationException InvalidEnvelope(string problem)
