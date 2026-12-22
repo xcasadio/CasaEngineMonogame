@@ -2,7 +2,7 @@
 
 Demande d'un projet consommateur, arbitrée par l'auteur : un fond 2D pré-calculé est rendu à une résolution virtuelle basse et fixe (par exemple 320 × 224), agrandie d'un facteur entier, pixels carrés, bandes noires si besoin ; des personnages 3D sont composés par-dessus, **rendus à la résolution native de la fenêtre**, alignés sur le fond (même projection de caméra, même rectangle présenté, profondeur et ordre cohérents avec les couches de profondeur du fond). Toutes les coordonnées sont en virgule flottante.
 
-**Ce plan est soumis à l'auteur. Aucune décision D1 → Dn n'est encore verrouillée** : les choix de conception et de format sont dans « Options de conception » et « Points ouverts ». Aucun code n'est écrit avant l'approbation du plan et la réponse aux points ouverts.
+**Plan approuvé et lancé par l'auteur le 2026-12-22.** Les décisions de l'auteur sont dans « Décisions verrouillées » (D1 → D5) ; O1, O3, O5, O8 et O9 sont proposés par l'agent dans l'ADR de T0.2, que l'auteur relit avant toute tâche T1.x. Aucun code de rendu n'est écrit avant cette relecture.
 
 Ce fichier doit être mis à jour pendant le travail : l'icône au début de chaque tâche indique son statut courant.
 
@@ -102,7 +102,14 @@ Option A, avec la variante de profondeur décidée après la mesure T0.1 : A2 si
 
 ## Décisions verrouillées
 
-Aucune pour l'instant. Elles seront recopiées ici, D1 → Dn, après la réponse de l'auteur aux points ouverts O1 à O10.
+Réponses de l'auteur du 2026-12-22.
+
+- **D1 (O2). Option A** : une seule vue à deux résolutions. Les couches 2D sont rendues dans la cible virtuelle, agrandies au point d'un facteur entier dans une cible native, leur profondeur y est reportée, puis les passes 3D sont rendues à la résolution native avec la même projection.
+- **D2 (O6). Méthode de report de la profondeur** (A1 ou A2) choisie par l'agent après la mesure T0.1, selon les critères de ce plan (A2 si l'écriture de `DEPTH` depuis le pixel shader est respectée, A1 sinon), et enregistrée dans l'ADR de T0.2.
+- **D3 (O7). Première version** : caméra perspective et facteur entier seulement.
+- **D4 (O4). Entrées 2D translucides et `IgnoresDepth`** qui doivent apparaître au-dessus de la 3D : dessinées à la résolution native, après la 3D.
+- **D5 (O10). ADR-0300 et ADR-0301 passent en `Accepted`** (leur code est fusionné), dans un commit dédié `docs(adr): accept ADR-0300 and ADR-0301`.
+- **O1, O3, O5, O8, O9** : l'auteur demande à l'agent de les proposer dans l'ADR de T0.2, avec un raisonnement fondé sur le code (fichier:ligne) et sur la pratique d'Unity, Unreal et Godot (connaissances générales, signalées comme telles), en préférant le choix le moins perturbant, générique et rétrocompatible avec les `.world` existants. Ils deviennent des décisions après la relecture de l'ADR par l'auteur.
 
 ## Règles d'exécution pour l'agent
 
@@ -268,7 +275,7 @@ Aucune pour l'instant. Elles seront recopiées ici, D1 → Dn, après la répons
 
 ## Points ouverts
 
-À trancher par l'auteur avant le lancement.
+Réponses de l'auteur du 2026-12-22 : O2, O4, O6, O7 et O10 sont tranchés (D1 → D5) ; O1, O3, O5, O8 et O9 sont proposés par l'agent dans l'ADR de T0.2, à relire par l'auteur.
 
 | Réf | Sujet | Tâche concernée |
 |---|---|---|
@@ -282,6 +289,19 @@ Aucune pour l'instant. Elles seront recopiées ici, D1 → Dn, après la répons
 | O8 | **Passe plein écran et pipeline de couleur.** La passe plein écran (ADR-0288, ADR-0294) s'applique-t-elle à l'image native finale ? Le pipeline de couleur HDR (ADR-0106), les ombres, la SSAO et la FXAA : seulement dans la passe 3D, ou refusés dans ce mode pour une première version ? | T2.3 |
 | O9 | **Démo** : nouveau monde dans `Projects/BufferedResolutionSample` (proposition) ou nouveau sample ; modèle à recopier (`box.staticModel` d'un autre sample). | T4.2 |
 | O10 | **ADR-0300 est `Proposed`** alors que son code (`Window`, `NativeFit`) est fusionné dans `main`, comme ADR-0301 (`screen_texel_snap`). Ce plan s'appuie sur les deux : l'auteur les accepte-t-il (passage en `Accepted`) avant ou avec ce chantier ? | T0.2 |
+
+Résolution :
+
+- O1 → proposé dans l'ADR de T0.2 (agent), à relire par l'auteur.
+- O2 → D1 (option A). La question « réglage du projet ou seulement `.world` » est proposée dans l'ADR de T0.2 avec O1.
+- O3 → proposé dans l'ADR de T0.2 (agent), à relire par l'auteur.
+- O4 → D4 (choix (a)).
+- O5 → proposé dans l'ADR de T0.2 (agent), à relire par l'auteur.
+- O6 → D2 (choix après T0.1).
+- O7 → D3 (perspective et facteur entier seulement).
+- O8 → proposé dans l'ADR de T0.2 (agent), à relire par l'auteur.
+- O9 → proposé dans l'ADR de T0.2 (agent), à relire par l'auteur.
+- O10 → D5 (ADR-0300 et ADR-0301 acceptées).
 
 ## Hors périmètre
 
