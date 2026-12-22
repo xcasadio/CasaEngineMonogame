@@ -182,7 +182,7 @@ Ce plan ne livre aucune évolution du moteur : le premier changement s'arrête �
 
 Chaque spec ne décrit que des comportements vus dans le code, avec le fichier source cité. Une affirmation non vérifiée n'est pas écrite. Les noms de capacités sont une proposition (P4).
 
-### ⏳ T2.1 — Spec `cutscene-actions`
+### ✅ T2.1 — Spec `cutscene-actions`
 
 - Objectif : décrire les actions de cinématique existantes et leurs paramètres (Wait, MoveTo, MoveSprite, TintSprite, ShowSprite, HideSprite, Repeat, At, ExitOnInput, WaitFrames, FadeScreenFrames, OpenScreen, ChangeWorld…).
 - Sources : `CutsceneActionTypes.cs` et les classes d'actions (chemins relevés avec `fd`).
@@ -191,6 +191,7 @@ Chaque spec ne décrit que des comportements vus dans le code, avec le fichier s
   2. Écrire les exigences et les scénarios.
 - Validation : `openspec validate` ; chaque exigence cite son fichier source.
 - Commit : `docs(openspec): add the baseline spec of cutscene actions`
+- Note (2026-12-22) : 18 exigences, rédigée par un agent (sonnet) à partir du code et des docs « Implemented » ; chaque exigence cite sa source ; relue par la session principale ; `openspec validate --all` passe (seulement des avertissements « requirement text is very long »). Vérifié : CutsceneActionTypes.cs liste 32 types (et non 33), aucun n'anime l'échelle ni la rotation. Non écrits faute de lecture du runtime : sémantique d'arrêt de MoveTo/NavigateTo, cas d'échec, valeur par défaut du blend_mode de FadeScreen.
 
 ### ⏳ T2.2 — Spec `ui-screen-commands`
 
