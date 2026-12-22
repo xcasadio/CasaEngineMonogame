@@ -62,6 +62,11 @@ namespace CasaEngine.Demos.Demos;
 /// texture stretched along it, and an alpha ribbon whose colour fades with the age of its samples. The clock runs at 15 steps per
 /// second, or at CASAENGINE_VFX_TRAIL_STEPS_PER_SECOND (15 or 30), for the effect and for the clip director that drives the run.
 /// <para/>
+/// Use CASAENGINE_VFX_DISSOLVE_SAMPLE for three soldiers that dissolve with an orange edge (ADR-0359): opaque, alpha at an opacity
+/// of 0.6, and additive on its nearest layer, the amount going from 0 to 1 in 14 steps. CASAENGINE_VFX_DISSOLVE_AMOUNT (0 to 1)
+/// holds the three at that amount instead of playing the effect, with the edge, the noise size and the seed the effect gives, so
+/// that an amount between two steps can be captured.
+/// <para/>
 /// Types to look at: <see cref="VisualEffectAsset"/>, <see cref="VisualEffectMeshElement"/>, <see cref="VisualEffectParticlesElement"/>,
 /// <see cref="VisualEffectBoundMeshesElement"/>, <see cref="VisualEffectTrailElement"/>, <see cref="EffectTrack"/>, <see cref="EffectAnchorData"/>.
 /// </summary>
@@ -86,6 +91,8 @@ public sealed class EffectAssetDemo : Demo
     private const string TrailSampleVariable = "CASAENGINE_VFX_TRAIL_SAMPLE";
     private const string TrailStepsVariable = "CASAENGINE_VFX_TRAIL_STEPS_PER_SECOND";
     private const string TrailClip = "Soldier_Run";
+    private const string DissolveSampleVariable = "CASAENGINE_VFX_DISSOLVE_SAMPLE";
+    private const string DissolveAmountVariable = "CASAENGINE_VFX_DISSOLVE_AMOUNT";
     private const string FreezeAlphaVariable = "CASAENGINE_EFFECT_DEMO_FREEZE_ALPHA";
     private const string RenderClockIdleClip = "Soldier_Idle";
     private const string RenderClockRunClip = "Soldier_Run";
@@ -109,6 +116,9 @@ public sealed class EffectAssetDemo : Demo
     private static readonly Vector3 ImpactPosition = new(4.2f, 1.2f, 0f);
     private static readonly Vector3 CameraEye = new(0f, 2.6f, 12.5f);
     private static readonly Vector3 CameraFocus = new(0f, 1.2f, 0f);
+    private static readonly string[] DissolveVariantNames = ["DissolveOpaque", "DissolveAlpha", "DissolveAdditive"];
+    // The camera looks along +Z, so +X is on the left of the screen: opaque on the left, alpha in the centre, additive on the right.
+    private static readonly float[] DissolveVariantX = [2.2f, 0f, -2.2f];
 
     private readonly List<string> _trace = [];
     private readonly List<Vector3> _firstPlaySparks = [];
@@ -148,6 +158,11 @@ public sealed class EffectAssetDemo : Demo
     private VisualEffectAsset _anchorPoseEffect;
     private VisualEffectAsset _renderClockEffect;
     private VisualEffectAsset _trailEffect;
+    private VisualEffectAsset _dissolveEffect;
+    private Entity[] _dissolveSoldiers;
+    private SkinnedMeshComponent[] _dissolveMeshes;
+    private float _dissolveHeldAmount = -1f;
+    private Guid _sampleStandInId;
     private int _stepsPerSecond = StepsPerSecond;
     private RenderInterpolationClock _renderClock;
     private float _freezeAlpha = DefaultFreezeAlpha;
@@ -217,7 +232,17 @@ public sealed class EffectAssetDemo : Demo
         string billboardPivotSample = Environment.GetEnvironmentVariable(BillboardPivotSampleVariable);
         string renderClockSample = Environment.GetEnvironmentVariable(RenderClockSampleVariable);
         string trailSample = Environment.GetEnvironmentVariable(TrailSampleVariable);
-        if (!string.IsNullOrWhiteSpace(trailSample))
+        string dissolveSample = Environment.GetEnvironmentVariable(DissolveSampleVariable);
+        if (!string.IsNullOrWhiteSpace(dissolveSample))
+        {
+            _dissolveEffect = LoadSample(Path.GetFullPath(dissolveSample), "SoldierDissolve");
+            _dissolveHeldAmount = float.TryParse(Environment.GetEnvironmentVariable(DissolveAmountVariable), NumberStyles.Float, CultureInfo.InvariantCulture, out float held)
+                && held >= 0f && held <= 1f
+                ? held
+                : -1f;
+            SetUpDissolveSoldiers();
+        }
+        else if (!string.IsNullOrWhiteSpace(trailSample))
         {
             _trailEffect = LoadSample(Path.GetFullPath(trailSample), "HandTrail", "AnchorPoseRig");
             _stepsPerSecond = Environment.GetEnvironmentVariable(TrailStepsVariable) == "30" ? 30 : StepsPerSecond;
@@ -320,6 +345,10 @@ public sealed class EffectAssetDemo : Demo
         {
             camera.SetPositionAndTarget(new Vector3(-2.6f, 1.6f, -2.8f), new Vector3(0f, 1.0f, -0.2f));
         }
+        else if (_dissolveEffect != null)
+        {
+            camera.SetPositionAndTarget(new Vector3(1.1f, 1.8f, -5.6f), new Vector3(0f, 0.95f, 0f));
+        }
         else if (_usingBillboardPivotSample)
         {
             camera.SetPositionAndTarget(new Vector3(0f, 0.1f, 5.5f), new Vector3(0f, 0.1f, 1.1f));
@@ -353,7 +382,7 @@ public sealed class EffectAssetDemo : Demo
         }
 
         if (_fadeEffect == null && _contactEffect == null && _spawnFrameEffect == null && _anchorPoseEffect == null && _renderClockEffect == null
-            && _trailEffect == null)
+            && _trailEffect == null && _dissolveEffect == null)
         {
             return;
         }
@@ -417,6 +446,14 @@ public sealed class EffectAssetDemo : Demo
         {
             _traceText.AppendLine("Gold: step start | Cyan: current logical pose")
                 .AppendLine("Upper pair: fixed at birth | Lower pair: followed");
+        }
+        else if (_dissolveEffect != null)
+        {
+            _traceText.AppendLine("SoldierDissolve | left: opaque | centre: alpha, opacity 0.6 | right: additive, nearest layer")
+                .AppendLine(_dissolveHeldAmount >= 0f
+                    ? string.Create(CultureInfo.InvariantCulture, $"Held at amount {_dissolveHeldAmount:0.###} (CASAENGINE_VFX_DISSOLVE_AMOUNT); the effect is not played.")
+                    : "Amount 0 to 1 in 14 steps, an orange edge 0.08 wide; the soldiers stay dissolved until the next play.")
+                .AppendLine(_sparkComparison);
         }
         else if (_trailEffect != null)
         {
@@ -496,7 +533,7 @@ public sealed class EffectAssetDemo : Demo
         }
 
         _holds.Clear();
-        if (_usingContactSample || _spawnFrameEffect != null || _anchorPoseEffect != null || _renderClockEffect != null || _trailEffect != null)
+        if (_usingContactSample || _spawnFrameEffect != null || _anchorPoseEffect != null || _renderClockEffect != null || _trailEffect != null || _dissolveEffect != null)
         {
             _game.AssetContentManager.RuntimeContext.ResolveAssetInfo = _previousAssetResolver;
         }
@@ -509,6 +546,11 @@ public sealed class EffectAssetDemo : Demo
         _anchorPoseEffect = null;
         _renderClockEffect = null;
         _trailEffect = null;
+        _dissolveEffect = null;
+        _dissolveSoldiers = null;
+        _dissolveMeshes = null;
+        _dissolveHeldAmount = -1f;
+        _sampleStandInId = Guid.Empty;
         _stepsPerSecond = StepsPerSecond;
         _freezeAlpha = DefaultFreezeAlpha;
         _committedStep = 0;
@@ -565,6 +607,12 @@ public sealed class EffectAssetDemo : Demo
             _renderClock = _world.RuntimeSystems.CreateRenderInterpolationClock(1d / StepsPerSecond);
             _renderClock.AdvancesWithWorld = false;
             _character.AttachRenderInterpolation(_renderClock);
+            return;
+        }
+
+        if (_dissolveEffect != null)
+        {
+            // The soldiers keep their bind pose: the dissolve is fixed to the body, a pose would not change it (ADR-0359).
             return;
         }
 
@@ -925,7 +973,7 @@ public sealed class EffectAssetDemo : Demo
     private void PlayFromStart()
     {
         if (_director == null || (_fadeEffect == null && _contactEffect == null && _spawnFrameEffect == null && _anchorPoseEffect == null && _renderClockEffect == null
-            && _trailEffect == null))
+            && _trailEffect == null && _dissolveEffect == null))
         {
             return;
         }
@@ -963,6 +1011,33 @@ public sealed class EffectAssetDemo : Demo
             }
 
             LogRenderClockStep();
+            return;
+        }
+
+        if (_dissolveEffect != null)
+        {
+            if (_dissolveHeldAmount >= 0f)
+            {
+                HoldDissolve();
+            }
+            else
+            {
+                for (int index = 0; index < _dissolveSoldiers.Length; index++)
+                {
+                    if (_director.PlayEffect(_dissolveEffect, roles: new Dictionary<string, Entity> { ["actor"] = _dissolveSoldiers[index] }) <= 0)
+                    {
+                        throw new InvalidOperationException($"Cannot play {_dissolveEffect.Name}: {_director.LastEffectFailure}");
+                    }
+                }
+            }
+
+            if (_playCount == 1 && _pauseAtStep == 0)
+            {
+                _paused = true;
+                _accumulatedSeconds = 0d;
+            }
+
+            LogDissolveStep();
             return;
         }
 
@@ -1101,6 +1176,10 @@ public sealed class EffectAssetDemo : Demo
         {
             LogAnchorPoseStep();
         }
+        else if (_dissolveEffect != null)
+        {
+            LogDissolveStep();
+        }
         else if (_trailEffect != null)
         {
             LogTrailStep();
@@ -1130,7 +1209,7 @@ public sealed class EffectAssetDemo : Demo
             _sparkComparison = _playCount == 1
                 ? "first play recorded"
                 : !_sparksSame ? "DIFFERENT from the first play"
-                : _usingContactSample || _spawnFrameEffect != null || _anchorPoseEffect != null || _renderClockEffect != null || _trailEffect != null
+                : _usingContactSample || _spawnFrameEffect != null || _anchorPoseEffect != null || _renderClockEffect != null || _trailEffect != null || _dissolveEffect != null
                     ? "same trace as the first play" : "same sparks as the first play";
             Logs.WriteInfo($"[EffectAssetDemo] play {_playCount} ended at step {_playStep}: {_sparkComparison}.");
             _restartCountdown = RestartDelaySteps;
@@ -1154,7 +1233,7 @@ public sealed class EffectAssetDemo : Demo
             return;
         }
 
-        if (_anchorPoseEffect != null || _trailEffect != null)
+        if (_anchorPoseEffect != null || _trailEffect != null || _dissolveEffect != null)
         {
             return;
         }
@@ -1299,6 +1378,7 @@ public sealed class EffectAssetDemo : Demo
 
         _previousAssetResolver = assets.RuntimeContext.ResolveAssetInfo;
         assets.RuntimeContext.ResolveAssetInfo = id => sample.TryGetValue(id, out var item) ? item : _previousAssetResolver(id);
+        _sampleStandInId = standIn;
         _characterEntity = assets.LoadCopy<Entity>(standIn);
         _character = _characterEntity.RootComponent as SkinnedMeshComponent ?? _characterEntity.Children.Single(item => item.Name == "Rig")
             .Children.Single(item => item.Name == "Soldier").GetComponent<SkinnedMeshComponent>();
@@ -1321,6 +1401,72 @@ public sealed class EffectAssetDemo : Demo
             string line = $"step {_playStep} | {element.Name}: joint {Point(root.LocalPosition - element.Anchor.Offset)}";
             _trace.Add(line);
             Logs.WriteInfo($"[AnchorStepPose] {line}");
+        }
+
+        CompareSampleStep(string.Join('\n', _trace));
+    }
+
+    // Three copies of the stand-in side by side, one per blend variant (ADR-0359); the first is the character the demo adds to the world.
+    private void SetUpDissolveSoldiers()
+    {
+        _dissolveSoldiers = new Entity[DissolveVariantNames.Length];
+        _dissolveMeshes = new SkinnedMeshComponent[DissolveVariantNames.Length];
+        for (int index = 0; index < _dissolveSoldiers.Length; index++)
+        {
+            Entity soldier = index == 0 ? _characterEntity : _game.AssetContentManager.LoadCopy<Entity>(_sampleStandInId);
+            soldier.Name = DissolveVariantNames[index];
+            soldier.RootComponent.LocalPosition = new Vector3(DissolveVariantX[index], 0f, 0f);
+            SkinnedMeshComponent mesh = soldier.Children.Single(item => item.Name == "Rig")
+                .Children.Single(item => item.Name == "Soldier").GetComponent<SkinnedMeshComponent>();
+            if (index == 1)
+            {
+                mesh.BlendModeOverride = RiggedMaterialBlendMode.Alpha;
+                mesh.Opacity = 0.6f;
+            }
+            else if (index == 2)
+            {
+                mesh.BlendModeOverride = RiggedMaterialBlendMode.Additive;
+                mesh.BlendLayering = SkinnedBlendLayering.NearestLayer;
+            }
+
+            _dissolveSoldiers[index] = soldier;
+            _dissolveMeshes[index] = mesh;
+            if (index > 0)
+            {
+                _world.AddEntity(soldier);
+            }
+        }
+
+        _character = _dissolveMeshes[0];
+    }
+
+    // The values the effect gives at its first key, at the held amount: the same edge, noise size and seed as a play.
+    private void HoldDissolve()
+    {
+        var element = (VisualEffectBoundMeshesElement)_dissolveEffect.Elements[0];
+        Vector4 edge = element.FindTrack(VisualEffectProperty.DissolveEdgeColor)?.Keys[0].Value ?? Vector4.One;
+        float width = element.FindTrack(VisualEffectProperty.DissolveEdgeWidth)?.Keys[0].Value.X ?? 0f;
+        for (int index = 0; index < _dissolveMeshes.Length; index++)
+        {
+            SkinnedMeshComponent mesh = _dissolveMeshes[index];
+            mesh.DissolveAmount = _dissolveHeldAmount;
+            mesh.DissolveEdgeColor = new Vector3(edge.X, edge.Y, edge.Z);
+            mesh.DissolveEdgeWidth = width;
+            mesh.DissolveNoiseCells = element.DissolveNoiseCells;
+            mesh.DissolveSeed = _dissolveEffect.Seed;
+        }
+    }
+
+    private void LogDissolveStep()
+    {
+        _trace.Clear();
+        for (int index = 0; index < _dissolveMeshes.Length; index++)
+        {
+            SkinnedMeshComponent mesh = _dissolveMeshes[index];
+            string line = string.Create(CultureInfo.InvariantCulture,
+                $"step {_playStep} | {DissolveVariantNames[index]}: amount {mesh.DissolveAmount:0.000}, edge {Point(mesh.DissolveEdgeColor)} width {mesh.DissolveEdgeWidth:0.000}, cells {mesh.DissolveNoiseCells:0.##}, seed {mesh.DissolveSeed}");
+            _trace.Add(line);
+            Logs.WriteInfo($"[SoldierDissolve] {line}");
         }
 
         CompareSampleStep(string.Join('\n', _trace));

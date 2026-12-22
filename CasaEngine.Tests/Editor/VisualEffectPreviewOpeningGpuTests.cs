@@ -398,6 +398,37 @@ public sealed class VisualEffectPreviewOpeningGpuTests
     }
 
     [GpuFact]
+    public void TheCataloguedSoldierDissolveDissolvesTheSoldierStepByStepInThePreview()
+    {
+        WithSample((viewport, sample, standInId) =>
+        {
+            var effect = new VisualEffectAsset();
+            effect.Load(JObject.Parse(File.ReadAllText(Path.Combine(sample, "Effects", "SoldierDissolve.vfx"))));
+            Assert.True(effect.Validate().IsValid, string.Join("; ", effect.Validate().Errors));
+            viewport.SetStandIn(standInId);
+            viewport.Open(effect);
+            Assert.Equal(VisualEffectPreviewState.Ready, viewport.Assessment.State);
+            var soldier = Assert.Single(Assert.Single(viewport.StandIn!.Children).Children);
+            var mesh = Assert.IsType<SkinnedMeshComponent>(soldier.RootComponent);
+
+            // Opened paused on a frame with visible bounds; from the start, 14 steps of 15 per second take the amount from 0 to 1.
+            viewport.Playback.Pause();
+            Assert.True(viewport.Playback.Start(effect), viewport.Playback.Failure);
+            Assert.Equal(0, viewport.Playback.StepIndex);
+            Assert.Equal(0f, mesh.DissolveAmount);
+            for (int step = 0; step < 7; step++)
+            {
+                viewport.Playback.StepOnce();
+            }
+
+            Assert.Equal(0.5f, mesh.DissolveAmount, 4);
+            Assert.Equal(new Vector3(1f, 0.45f, 0.15f), mesh.DissolveEdgeColor);
+            Assert.Equal(0.08f, mesh.DissolveEdgeWidth, 4);
+            Assert.Null(mesh.BlendModeOverride);
+        });
+    }
+
+    [GpuFact]
     public void TheSoldierFadeBlendsTheSameVisibleSurfaceAsExplicitNearestLayer()
     {
         WithSample((viewport, sample, standInId) =>

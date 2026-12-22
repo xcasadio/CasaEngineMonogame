@@ -281,7 +281,7 @@ Aucun format de matériau ni de modèle ne change.
   - `dotnet build` des deux solutions : 0 erreur. Suite complète : 13 938 réussis, 1 échec, `VideoSpriteComponentGpuTests.InitializeWithWorld_WhenTheFirstPictureCannotBeDecoded_ThrowsDisposesThePlayer_AndReleasesTheHold`, déjà relevé comme instable (`alloc-test-stability-tasks.md`), sans rapport ; le test d'allocation de `ApplyBound` passe en suite complète.
 - Commit : `feat(effects): play dissolve tracks on bound skinned meshes`
 
-### 🧪 T1.5 — Éditeur
+### ✅ T1.5 — Éditeur
 
 - Objectif : éditer et prévisualiser la dissolution dans l'éditeur d'effets.
 - Fichiers : `CasaEngine.EditorServices/Effects/VisualEffectAssetEditing.cs` (valeurs initiales), `CasaEngine.Editor/Controls/VisualEffectAssetInspectorPanel.cs` (clé `Bound dissolve noise cells`), timeline si elle filtre les propriétés ; tests sous `CasaEngine.Tests/Editor/` et `CasaEngine.Tests/EditorServices/Effects/`.
@@ -296,10 +296,10 @@ Aucun format de matériau ni de modèle ne change.
   - Ligne `Dissolve noise cells` dans la liaison de `bound_meshes` (0,5 à 256, pas 0,5), par l'historique.
   - Tests : `VisualEffectDissolveInspectorTests` (taille du bruit éditée, annulée, rétablie ; trois pistes ajoutées, clé éditée, annulation et rétablissement de l'ajout et de l'édition ; bord au-delà de 1 saisi en nombres, ligne absente des autres pistes de couleur ; enregistrement en v8 et réouverture). Tests de l'inspecteur d'effets et de l'édition : 129 réussis.
   - `dotnet build` des deux solutions : 0 erreur.
-  - Reste 🧪 : la capture de l'aperçu à la quantité 0,5 demande l'échantillon de T1.6 ; elle est faite avec les captures de la recette.
+  - Capture de l'aperçu faite le 2026-12-22 avec l'échantillon de T1.6 (`D:/development/r7-runs/model-dissolve-20261222/editor/caps/`) : entité d'aperçu `SoldierHierarchy`, **Restart** puis sept **Step**, pas 7, quantité 0,5, bord orangé ; ligne `Color (r, g, b)` visible sur la clé du bord.
 - Commit : `feat(editor): edit and preview dissolve tracks of visual effects`
 
-### ⏳ T1.6 — Échantillon, démo et documentation
+### ✅ T1.6 — Échantillon, démo et documentation
 
 - Objectif : un exemple catalogué et la documentation.
 - Fichiers : `Projects/SkinnedAnimationSample/Effects/SoldierDissolve.vfx` et son catalogue, `CasaEngine.Demos/Demos/EffectAssetDemo.cs` (variable `CASAENGINE_VFX_DISSOLVE_SAMPLE`), `docs/engine/visual-effects.md`, `docs/engine/skinned-mesh-animation.md` (si elle décrit les teintes), `docs/engine/demos-check-notes.md`.
@@ -307,6 +307,13 @@ Aucun format de matériau ni de modèle ne change.
   1. L'échantillon joue trois variantes sur le soldat : opaque, `alpha` à opacité 0,6, `additive` en `nearest_layer`, chacune avec bord orangé, quantité de 0 à 1 en 14 pas à 15 pas par seconde.
   2. Documenter la loi, les pistes, la clé, l'usage et les limites : bruit discontinu entre maillages (P2), une octave (P3), bord qui remplace (P4), version v8 (P6), pas d'ombre en mode mélangé (P8), glissement sous morphose (P9).
 - Validation : démo lancée une fois ; `bash Tools/check-docs.sh --strict`.
+- Fait le 2026-12-22 :
+  - `SoldierDissolve.vfx` (v8, 1,4 s, `bound_meshes` sur `$actor` en `Rig/Soldier`, `keep_at_end`, quantité linéaire de 0 à 1 entre 0 et 0,9333 s, bord (1 ; 0,45 ; 0,15), largeur 0,08) et son entrée au catalogue ; relu et réécrit à l'octet près (`VisualEffectTrailFormatTests`), joué pas à pas dans l'aperçu (`VisualEffectPreviewOpeningGpuTests`).
+  - Démo : `CASAENGINE_VFX_DISSOLVE_SAMPLE` joue l'effet sur trois copies de `SoldierHierarchy` (opaque à gauche, `alpha` 0,6 au centre, `additive` en `nearest_layer` à droite) ; `CASAENGINE_VFX_DISSOLVE_AMOUNT` tient les trois soldats à une quantité sans jouer l'effet. La caméra regarde vers +Z : +X est à gauche de l'écran, les positions sont choisies en conséquence.
+  - Documentation : `visual-effects.md` (version 8, pistes, clé `dissolve_noise_cells`, section Dissolve, validation, tests, limites P2, P3, P4, P8, P9), `skinned-mesh-animation.md` (section Dissolve per component), `demos-check-notes.md` (Catalogued dissolve), `README.md` de l'échantillon.
+  - Démo lancée : 20 captures (quantités tenues 0 ; 0,25 ; 0,5 ; 0,75 ; 1 et premier jeu arrêté aux pas 0 à 14), préparées pour T1.7 dans `D:/development/r7-runs/model-dissolve-20261222/` avec planche, GIF et mesures. La quantité 0,5 tenue et le pas 7 joué donnent la même image au pixel.
+  - Validation : `dotnet build` des deux solutions, 0 erreur, aucun avertissement sur les fichiers touchés ; suite complète 13 944 réussis, 0 échec ; `bash Tools/check-docs.sh --strict --only` sur les quatre documents de `docs/` touchés, 0 violation (lancement complet arrêté au bout d'une heure, machine partagée).
+  - Constat hors périmètre : aucune ombre de soldat n'est visible sur le sol de la démo, même à la quantité 0 ; la cause n'a pas été cherchée. L'ombre rongée reste prouvée par le test GPU de T1.2.
 - Commit : `docs(effects): document and sample skinned mesh dissolve`
 
 ### ⏳ T1.7 — Recette sur captures

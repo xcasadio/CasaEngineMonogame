@@ -249,6 +249,17 @@ Set `CASAENGINE_VFX_TRAIL_SAMPLE` to the absolute folder of `Projects/SkinnedAni
 - Checked on 2026-12-21 with captures held at steps 0, 1 and 8 at 15 steps per second and at step 16 at 30, and complete replays at both rates. Author acceptance is pending.
 - The [sample README](../../Projects/SkinnedAnimationSample/README.md#trails-adr-0353) describes opening the same asset in the editor.
 
+### Catalogued dissolve
+
+Set `CASAENGINE_VFX_DISSOLVE_SAMPLE` to the absolute folder of `Projects/SkinnedAnimationSample` (or a copy) and launch **Visual effect asset demo** from `CasaEngine.Demos` ([ADR-0359](../decisions/0359-skinned-meshes-dissolve-with-a-glowing-edge.md)). It plays `Effects/SoldierDissolve.vfx` on three copies of `Entities/SoldierHierarchy.entity` in their bind pose, at 15 steps per second: on the left an opaque soldier, in the centre one in `alpha` at opacity 0.6, on the right one in `additive` with `nearest_layer`.
+
+- Each soldier dissolves from amount 0 to 1 in 14 steps, with an orange edge (1, 0.45, 0.15) 0.08 wide, 8 noise cells and seed 1; the three use the same pattern. The effect keeps its values at the end (`keep_at_end`), so the soldiers stay dissolved until the next play.
+- `CASAENGINE_EFFECT_DEMO_PAUSE_STEP=7` holds the first play at step 7, amount 0.5. Space replays, S pauses or resumes, R advances one step while paused.
+- `CASAENGINE_VFX_DISSOLVE_AMOUNT=<0 to 1>` does not play the effect: it holds the three soldiers at that amount with the edge, noise size and seed of the effect. Held at 0.5, the image is the one of the play paused at step 7.
+- The screen and `log.txt` give, at each step, the amount, edge colour, width, noise size and seed of each soldier. Each play after the first ends with `same trace as the first play`.
+- Checked on 2026-12-22 with captures held at 0, 0.25, 0.5, 0.75 and 1 and the first play paused at each step from 0 to 14. Author acceptance is pending.
+- The [sample README](../../Projects/SkinnedAnimationSample/README.md#dissolve-adr-0359) describes opening the same asset in the editor.
+
 ## Cutscene manual clock demo
 
 The attack of the gestures demo, built in code, played on one pair of skinned actors by a director on a game-driven clock

@@ -67,6 +67,22 @@ mesh.BlendLayering = SkinnedBlendLayering.NearestLayer;   // AllLayers (default)
 - The target is a display colour, mixed before the decoding: pass the same value in the `Legacy` and the `LinearHdr` colour pipelines (in `LinearHdr` the tone mapping and the exposure of the view then apply). It can be used with `TintColor` and `TintAmount`: the base tint is applied first, the tint of the final colour last. At a `BaseTintAmount` of 0 the image is the one of a component without the property. Not covered: static models, serialization, a tint per primitive or per bone.
 - `BlendLayering` (ADR-0316), runtime-only with the same status, decides what happens where the blended primitives of the component cover each other: `AllLayers` blends them all (they add up), `NearestLayer` blends only the nearest one, so the component has one opacity or one intensity everywhere. Limits: a transparent primitive of another component behind it, sorted after it, and the particles and 3D lines behind it are hidden where it covers it; texels of alpha 0 of a blended primitive write depth too. Details: [pbr-rendering.md](pbr-rendering.md), section Transparency.
 
+## Dissolve per component
+
+```csharp
+mesh.DissolveAmount = 0.5f;                          // 0 = no effect, 1 = nothing drawn; clamped to [0, 1]
+mesh.DissolveEdgeColor = new Vector3(1f, 0.45f, 0.15f); // the colour of the band; 0 or more, no upper bound
+mesh.DissolveEdgeWidth = 0.08f;                      // the band, in noise values; clamped to [0, 1]
+mesh.DissolveNoiseCells = 8f;                        // noise cells across the largest dimension of the bind box; above 0
+mesh.DissolveSeed = 3;                               // another pattern
+```
+
+- Runtime-only like the tints ([ADR-0359](../decisions/0359-skinned-meshes-dissolve-with-a-glowing-edge.md)): not serialized, hidden from the editor grid, copied by `Clone`, captured with the render pose (ADR-0351). A NaN amount or width becomes 0; a NaN or infinite component of the edge colour becomes 0; a noise size that is not finite or not above 0 throws.
+- Each pixel reads a 3D value noise `n` in [0, 1) on the bind position of its vertex, so the pattern stays on the body whatever the pose. At an amount `a` above 0, a pixel with `n < a` is discarded (every pixel at `a` = 1), a pixel with `a <= n < a + width` takes `DissolveEdgeColor`, the others are unchanged. At 0 the image is the one of a component without the properties.
+- The edge replaces the final colour after both tints: it is neither lit nor tinted, and the opacity of a blended component still applies to it. It is a display colour, like the base tint target.
+- The shadow and the depth pre-pass discard the same pixels, so an opaque component casts an eroded shadow. A blended component casts no shadow, dissolved or not.
+- The `.vfx` tracks `dissolve_amount`, `dissolve_edge_color` and `dissolve_edge_width` animate these properties on a `bound_meshes` element: see [visual-effects.md](visual-effects.md#dissolve). Limits: one octave of noise; a model whose meshes use different vertex spaces has a discontinuous noise between them; the noise is read after morph targets and slides on the parts a morph moves; the immediate `RiggedModel.Draw` is never dissolved.
+
 ## Bounds
 
 - `SkinnedMeshComponent.GetBoundingBox` gives the world box of the mesh in its current pose. On first use, `RiggedModel.GetSkinnedJointBoxes` builds one box for each skinning palette slot of each mesh (`SkinnedMeshBounds`): the box encloses the bind-space vertices that the slot weighs. Each box is then moved by its palette matrix, then by the mesh world, in the order the shader skins: bone first, then world. A vertex that no slot weighs follows the mesh world only.

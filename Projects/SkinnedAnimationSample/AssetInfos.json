@@ -73,6 +73,12 @@
       "asset_type": "vfx"
     },
     {
+      "id": "ae958b26-a11a-47bd-a719-cb22fd7902f4",
+      "name": "SoldierDissolve",
+      "file_name": "Effects\\SoldierDissolve.vfx",
+      "asset_type": "vfx"
+    },
+    {
       "id": "91626dba-8c3d-4623-ac38-c8eec56d184d",
       "name": "AnchorPoseRig",
       "file_name": "Entities\\AnchorPoseRig.entity",

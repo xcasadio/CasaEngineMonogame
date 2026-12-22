@@ -386,10 +386,14 @@ public sealed class VisualEffectTrailFormatTests(ITestOutputHelper output)
     /// <summary>The trail sample, written by the serializer: it is read and written back with the bytes of the file.</summary>
     private const string TrailSample = "HandTrail.vfx";
 
+    /// <summary>The dissolve sample (ADR-0359), written by the serializer: it is read and written back with the bytes of the file.</summary>
+    private const string DissolveSample = "SoldierDissolve.vfx";
+
     /// <summary>
     /// Every <c>.vfx</c> of <c>Projects/</c> that existed at the base commit is read and written back with the same version and
     /// the same bytes as the serializer of the base commit wrote them, and the same bytes from one write to the next. None holds a
-    /// trail, so none moves to version 5. The trail sample is read and written back at version 5 with the bytes of its file.
+    /// trail, so none moves to version 5. The trail sample is read and written back at version 5 with the bytes of its file, and the
+    /// dissolve sample at version 8.
     /// </summary>
     [Fact]
     public void ProjectEffects_AreWrittenBackWithTheBytesOfTheBaseCommit()
@@ -397,7 +401,7 @@ public sealed class VisualEffectTrailFormatTests(ITestOutputHelper output)
         string root = FindRepositoryRoot();
         string[] files = Directory.GetFiles(Path.Combine(root, "Projects"), "*.vfx", SearchOption.AllDirectories);
         Array.Sort(files, StringComparer.Ordinal);
-        Assert.Equal(BaseWrites.Keys.Append(TrailSample).OrderBy(name => name, StringComparer.Ordinal), files.Select(Path.GetFileName));
+        Assert.Equal(BaseWrites.Keys.Append(TrailSample).Append(DissolveSample).OrderBy(name => name, StringComparer.Ordinal), files.Select(Path.GetFileName));
 
         foreach (string file in files)
         {
@@ -411,9 +415,10 @@ public sealed class VisualEffectTrailFormatTests(ITestOutputHelper output)
             string written = saved.ToString(Formatting.Indented);
             string hash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(written)));
             output.WriteLine($"{hash} {Path.GetFileName(file)}");
-            if (Path.GetFileName(file) == TrailSample)
+            if (Path.GetFileName(file) is TrailSample or DissolveSample)
             {
-                Assert.Equal(VisualEffectAsset.TrailVersion, (int)saved["version"]!);
+                int expectedVersion = Path.GetFileName(file) == TrailSample ? VisualEffectAsset.TrailVersion : VisualEffectAsset.DissolveVersion;
+                Assert.Equal(expectedVersion, (int)saved["version"]!);
                 Assert.Equal(File.ReadAllText(file).ReplaceLineEndings("\n"), written.ReplaceLineEndings("\n"));
             }
             else
