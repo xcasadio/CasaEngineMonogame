@@ -6,4 +6,4 @@ The guides are in [../engine/README.md](../engine/README.md) and [../editor/READ
 
 ## Tutorials
 
-No tutorial yet.
+- [sprites.md](sprites.md): show a sprite, set its draw order and its blend mode, on a copy of `Projects/SpriteDrawOrderSample`.

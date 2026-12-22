@@ -25,6 +25,7 @@ What the measure showed, to know before taking a screenshot:
 - The world viewport of route A showed the default 3D camera of the editor, zoomed on the sprites: the three discs were not readable. A viewport screenshot needs its framing checked by looking at the image.
 - The editor wrote one file in the copy, `.casaeditor/viewport.editor.json`. Nothing changed under `Projects/` in the repository.
 - Not measured: `panel.activate`, `--activate-panel`, a screenshot in play mode (`play.start` was not run).
+- `CasaEngine.Launcher.exe` has no capture option, so none of the three routes shows a sample of `Projects/` running. The three screenshots of the sprite tutorial were taken on 2026-12-22 by a PowerShell script kept outside the repository: it starts `CasaEngine.Launcher.exe <copy>/SpriteDrawOrderSample.json`, waits 8 seconds, copies the main window of the process with the Win32 call `PrintWindow`, saves the PNG and stops the process by its id. Their rows give the command and the state of the copy, but no file of the repository replays them. Whether to keep this fourth route is a question for the author.
 
 A scenario row of the table below has this form:
 
@@ -39,3 +40,6 @@ A scenario row of the table below has this form:
 | File | Shows | Sample copied | Launch command | Driving commands | Date | Commit |
 |---|---|---|---|---|---|---|
 | [editor/sprites-editor-panel.png](editor/sprites-editor-panel.png) | The sprite document of `disc-red`: preview, hotspot cross, Collisions and Hotspot boxes, Inspector (Texture Rectangle, Origin, Sockets (0), Collisions (0)) | `Projects/SpriteDrawOrderSample` | `CasaEngine.Editor.exe --project <copy>/SpriteDrawOrderSample.json --open-asset Images/disc-red.sprite --screenshot-out <out>/panel.png --capture-delay 4` (the file taken is `<out>/panel-final.png`) | none | 2026-12-22 | `5488b53b3` |
+| [tutorials/sprites-start.png](tutorials/sprites-start.png) | Launcher window, 976x579: the red disc over the green one over the blue one (starting stack) | `Projects/SpriteDrawOrderSample` | `CasaEngine.Launcher.exe <copy>/SpriteDrawOrderSample.json`, window copied after 8 s by the script described above (`PrintWindow`) | none | 2026-12-22 | `8ae432136` |
+| [tutorials/sprites-draw-order.png](tutorials/sprites-draw-order.png) | Same window, the green disc over the red one (`draw_order` 3) | `Projects/SpriteDrawOrderSample` | same | none; by hand on the copy before the launch: in `DrawOrderWorld.world`, entity `disc-green`, `"draw_order": 1` becomes `3` | 2026-12-22 | `8ae432136` |
+| [tutorials/sprites-additive.png](tutorials/sprites-additive.png) | Same window, the green disc additive: white over the background, yellow over red, cyan over blue | `Projects/SpriteDrawOrderSample` | same | none; by hand on the copy before the launch: `disc-green` has `"draw_order": 3` and `"blend_mode": "Additive"` | 2026-12-22 | `8ae432136` |
