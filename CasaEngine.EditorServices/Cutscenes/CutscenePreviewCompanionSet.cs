@@ -188,6 +188,8 @@ public sealed class CutscenePreviewCompanionSet
                 companion.Director.Stop();
             }
         }
+
+        RebuildNote();
     }
 
     /// <summary>Releases the directors of the companions from their world and forgets them; the note becomes empty.</summary>

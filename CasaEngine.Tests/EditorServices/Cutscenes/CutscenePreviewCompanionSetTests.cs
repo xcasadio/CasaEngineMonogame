@@ -466,6 +466,24 @@ public sealed class CutscenePreviewCompanionSetTests
     }
 
     [Fact]
+    public void TheEndOfTheEditedCutscene_NotesALateCompanionAsNotStarted_WhenNoCompanionPlays()
+    {
+        var world = new World();
+        var preview = new Preview(world);
+        preview.Launch(
+            Asset("Short", Wait(0.5f)),
+            id => Asset("Late", Wait(1f), SecondId),
+            Companion(SecondId, 1f));
+
+        Assert.Contains("from 1 s, waiting", preview.Companions.Note, StringComparison.Ordinal);
+
+        preview.Steps(60);
+
+        Assert.False(preview.Companions.IsLaunched(0));
+        Assert.Contains("from 1 s, not started", preview.Companions.Note, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Release_ReleasesTheDirectorsOfTheCompanions_AndALaunchCreatesNewOnes()
     {
         var world = new World();
