@@ -356,7 +356,7 @@ Aucune : les choix sont dans « Points à valider ». Contraintes de cadrage don
 
 ## Phase 4 — E3 : zone morte d'axe
 
-### ⏳ T4.1 — Manette : lecture brute du stick
+### ⚠️ T4.1 — Manette : lecture brute du stick
 
 - Objectif : P14.
 - Fichiers : `CasaEngine/Engine/Input/GamePad.cs`, tests d'entrée (`CasaEngine.Tests/Input/`).
@@ -367,7 +367,7 @@ Aucune : les choix sont dans « Points à valider ». Contraintes de cadrage don
 - Validation : build, tests.
 - Commit : `feat(input): read raw stick values next to the filtered ones`
 
-### ⏳ T4.2 — Mapping : `axis_dead_zone`
+### ⚠️ T4.2 — Mapping : `axis_dead_zone`
 
 - Objectif : P13, P15.
 - Fichiers : `CasaEngine/Framework/Input/InputMapping.cs`, nouveau `AxisDeadZone.cs` (forme, seuils, calcul pur), `CasaEngine.EditorServices/EditorAssetJsonSerializer.cs`, `CasaEngine.Tests/Input/ButtonsMappingAssetLoaderTests.cs`, nouveau `CasaEngine.Tests/Input/AxisDeadZoneTests.cs`.
@@ -379,7 +379,7 @@ Aucune : les choix sont dans « Points à valider ». Contraintes de cadrage don
 - Validation : build des deux solutions, tests.
 - Commit : `feat(input): rescale an analog mapping through an axis dead zone`
 
-### ⏳ T4.3 — `axis_dead_zone` sur un demi-axe d'`additional_bindings`
+### ⚠️ T4.3 — `axis_dead_zone` sur un demi-axe d'`additional_bindings`
 
 - Objectif : C4.
 - Condition : la T1.1 du plan voisin est fusionnée dans `main` et la branche rebasée ; sinon ⚠️ Blocked (O6).
@@ -388,7 +388,7 @@ Aucune : les choix sont dans « Points à valider ». Contraintes de cadrage don
 - Validation : build des deux solutions, tests.
 - Commit : `feat(input): apply an axis dead zone to an additional stick binding`
 
-### ⏳ T4.4 — Démo et documentation
+### ⚠️ T4.4 — Démo et documentation
 
 - Fichiers : `CasaEngine.Demos/Demos/PlayerInputDemo.cs` (à confirmer à la lecture, O4), mapping de la démo, `docs/engine/player-input.md`.
 - Étapes : afficher la valeur brute et la valeur traitée du stick gauche, en radial et en axial ; doc de la clé, de l'ordre des traitements et du sens de `dead_zone` (seuil d'appui).
@@ -423,7 +423,7 @@ Aucune : les choix sont dans « Points à valider ». Contraintes de cadrage don
 - Validation : build, tests.
 - Commit : `refactor(cutscenes): move engine demos and tests off frame-counted actions`
 
-### ⏳ T5.3 — Retrait
+### ⚠️ T5.3 — Retrait
 
 - Condition : T5.2 faite, et l'auteur confirme que les consommateurs hors du dépôt ont migré (O8). Sinon la tâche reste ⏳ et le plan passe en « à trancher ».
 - Fichiers : définitions des trois API, `CutsceneActionTypes.cs`, sérialiseur, validateur, fabrique, `CutsceneDirector.cs:473`, services de l'éditeur, `FrameCutsceneActionsTests.cs`, tests de `StartFadeFrames`, docs, ADR de E2 (statut et date du retrait).
@@ -448,6 +448,8 @@ Aucune : les choix sont dans « Points à valider ». Contraintes de cadrage don
 | O6 | Ordre de fusion avec la T1.1 du plan voisin (`additional_bindings`). | T4.2, T4.3 |
 | O7 | Un shader intégré utilisable à la fois par `SpriteRendererComponent` et par un `SpriteBatch` de l'éditeur : une technique chacun dans un même `.fx`, ou deux fichiers ; et faut-il l'inscrire dans `BuiltInShaderCatalog` (`ScreenTexelSprite` n'y est pas) ? | T3.2 |
 | O8 | Consommateurs hors du dépôt des actions en frames : le moteur ne peut pas les recenser ; l'auteur confirme leur migration avant T5.3. | T5.3 |
+| O9 | Décision de lancement du 2026-12-22 : la phase 4 (E3) attend que la T1.1 du plan voisin (`additional_bindings`, `docs/tasks/ui-transitions-and-input-actions-tasks.md`) soit fusionnée dans `main` ; ensuite rebaser cette branche et reprendre T4.1 à T4.4. Rien n'est implémenté d'ici là ; ADR-0342 consigne déjà la décision. | T4.1, T4.2, T4.3, T4.4 |
+| O10 | Décision de lancement du 2026-12-22 : le retrait T5.3 attend la confirmation de l'auteur (O8) ; seules la dépréciation (T5.1) et la migration des utilisateurs du moteur (T5.2) sont faites dans ce lancement. | T5.3 |
 
 ## Hors périmètre
 
