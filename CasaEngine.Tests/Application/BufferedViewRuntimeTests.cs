@@ -172,6 +172,80 @@ public class BufferedViewRuntimeTests
         Assert.Equal(720, presenter.TargetHeight);
     }
 
+    // ADR-0333 D3 and D8: the native target has the presented size at the whole factor of BufferedIntegerFit and follows the
+    // window, the window maps 1:1 to it, and the factor from virtual to native pixels is exact.
+    [Theory]
+    [InlineData(320, 224, 320, 224, 1, 0, 0)]
+    [InlineData(800, 600, 320, 224, 2, 80, 76)]
+    [InlineData(1280, 896, 320, 224, 4, 0, 0)]
+    [InlineData(1300, 1000, 320, 224, 4, 10, 52)]
+    [InlineData(200, 100, 320, 224, 1, -60, -62)]
+    public void ALayeredPresenter_HasANativeTargetAtTheWholeFactor(
+        int windowWidth, int windowHeight, int virtualWidth, int virtualHeight, int factor, int x, int y)
+    {
+        var presenter = new VirtualResolutionPresenter(
+            null, VirtualResolutionMode.LayeredIntegerFit, virtualWidth, virtualHeight, windowWidth, windowHeight);
+
+        Assert.Equal(new Rectangle(x, y, virtualWidth * factor, virtualHeight * factor), presenter.PresentedRect);
+        Assert.Equal(virtualWidth * factor, presenter.TargetWidth);
+        Assert.Equal(virtualHeight * factor, presenter.TargetHeight);
+        Assert.Equal(factor, presenter.LayeredScale);
+        Assert.Equal(new Point(5, 7), presenter.WindowToVirtualPixel(new Point(x + 5, y + 7)));
+        Assert.Null(presenter.LayeredTargets);
+    }
+
+    [Fact]
+    public void ALayeredPresenter_FollowsTheWindow_AndOtherModesHaveAFactorOfOne()
+    {
+        var presenter = new VirtualResolutionPresenter(null, VirtualResolutionMode.LayeredIntegerFit, 320, 224, 1280, 896);
+        presenter.Resize(700, 500);
+
+        Assert.Equal(2, presenter.LayeredScale);
+        Assert.Equal(640, presenter.TargetWidth);
+        Assert.Equal(448, presenter.TargetHeight);
+        Assert.Equal(1, new VirtualResolutionPresenter(null, VirtualResolutionMode.BufferedIntegerFit, 320, 224, 1280, 896).LayeredScale);
+    }
+
+    [Fact]
+    public void ALayeredView_FramesAPerspectiveCameraOnTheNativeTarget_AfterAResize()
+    {
+        var surface = new OwnedSurface();
+        var presenter = new VirtualResolutionPresenter(surface, VirtualResolutionMode.LayeredIntegerFit, 320, 224, 1280, 896);
+        var camera = new PerspectiveCameraComponent();
+        var viewManager = new ViewManager();
+        viewManager.CreateView(new ViewDefinition
+        {
+            World = new World(),
+            Camera = camera,
+            Surface = surface,
+            Presenter = presenter,
+            Name = "Default view",
+        });
+
+        camera.OnScreenResized(700, 500);
+        Assert.True(VirtualResolutionRuntime.TryResizeBufferedView(viewManager.Views, 700, 500));
+
+        Assert.Equal(640, camera.Viewport.Width);
+        Assert.Equal(448, camera.Viewport.Height);
+    }
+
+    [Fact]
+    public void ALayeredView_RefusesACameraThatIsNotPerspective()
+    {
+        var presenter = new VirtualResolutionPresenter(null, VirtualResolutionMode.LayeredIntegerFit, 320, 224, 1280, 896);
+        var camera = new Camera2dComponent();
+
+        var error = Assert.Throws<InvalidOperationException>(() => VirtualResolutionRuntime.FrameBufferedCamera(camera, presenter));
+
+        // The world is named from the camera's entity; a camera outside any world names none.
+        Assert.Contains("World '(none)'", error.Message);
+        Assert.Contains("LayeredIntegerFit", error.Message);
+        Assert.Contains(nameof(PerspectiveCameraComponent), error.Message);
+
+        // Another buffered mode keeps any camera.
+        VirtualResolutionRuntime.FrameBufferedCamera(camera, new VirtualResolutionPresenter(null, VirtualResolutionMode.NativeFit, 320, 224, 1280, 896));
+    }
+
     [Fact]
     public void ABufferedFitPresenter_KeepsATargetOfTheVirtualSize()
     {
