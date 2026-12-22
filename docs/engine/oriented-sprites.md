@@ -1,7 +1,8 @@
 # Oriented sprites
 
 > **Status:** Implemented
-> **Verified against:** `bf5aa3c2`
+> **Verified against:** `be96259fb`
+> **Verification:** code, build, tests, manual check missing
 > **Summary:** A `StaticSpriteComponent` is drawn with its full world transform (position, orientation, scale, parents included), so a sprite can be turned or attached to a camera; the document covers usage, visibility and limits.
 > **Code:** `CasaEngine/Framework/Scene/Entities/Components/StaticSpriteComponent.cs`, `SceneComponent.ExpandByDrawableDescendants`, `Projects/OrientedSpriteSample`
 
@@ -64,6 +65,7 @@ The world draws an entity when its bounds meet the frustum. The bounds of an ent
 - `AnimatedSpriteComponent` and `VideoSpriteComponent` are not oriented: they still ignore the orientation of their component.
 - The sort key of a `DepthSortable2DComponent` is computed from the summed position of the sprite.
 - The debug shapes of a sprite (border, origin, collisions) are flat: they take the place and the size the transform gives, not its rotation.
+- Unverified: the bullet on dynamic bodies above was not traced to the code that writes the body pose into the component; only `angular_factor` and its planar default were seen.
 
 ## Sample and tests
 

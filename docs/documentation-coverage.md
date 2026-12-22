@@ -28,7 +28,7 @@ Living tracker of the documentation of CasaEngine: one row per system, updated i
 | S12 | Materials and shaders | `materials-and-shaders` | in use | incomplete | missing | incomplete | missing |  | — | established | — | — | — |
 | S13 | Static and skinned 3D models | `models` | in use | missing | incomplete | missing | n/a |  | — | established | — | — | incomplete-implementation markers (audit, section 6.2) |
 | S14 | Skeletal animation | `skeletal-animation` | in use | incomplete | incomplete | incomplete | missing |  | — | established | — | — | — |
-| S15 | Sprites (pilot) | `sprites` | in use | incomplete | missing | missing | missing |  | `sprite-rendering` | established | [review](audits/retrodoc-review-sprites.md) | — | Review: 1 blocking and 7 major code defects. Two suspected PSX imitations await the author (H1 `color_scale` over 128, H2 screen texel margin of 1/4096). The review flags `Renderer2DComponent` and `Rendering/Draw2D/` as misplaced in S15. |
+| S15 | Sprites (pilot) | `sprites` | in use | incomplete | missing | missing | missing | code, build, tests | `sprite-rendering` | established | [review](audits/retrodoc-review-sprites.md) | — | Review: 1 blocking and 7 major code defects. Two suspected PSX imitations await the author (H1 `color_scale` over 128, H2 screen texel margin of 1/4096). The review flags `Renderer2DComponent` and `Rendering/Draw2D/` as misplaced in S15. |
 | S16 | 2D animation | `animation2d` | in use | incomplete | incomplete | incomplete | missing |  | `animation2d` | established | — | — | — |
 | S17 | Tile maps | `tilemaps` | in use | incomplete | missing | missing | missing |  | — | established | — | — | — |
 | S18 | 2D backdrop layers and screen effects | `backdrop-layers-and-screen-effects` | in use | incomplete | n/a | incomplete | n/a |  | `sprite-rendering` (une exigence) | established | — | — | — |
@@ -170,7 +170,8 @@ The 114 documents that existed on 2026-12-22, with their `Status` header and the
 
 - [engine/oriented-sprites.md](engine/oriented-sprites.md) — Implemented, linked page.
 - [engine/sprite-psx-semi-transparency.md](engine/sprite-psx-semi-transparency.md) — Implemented, linked page.
-- [engine/static-sprite-component.md](engine/static-sprite-component.md) — Implemented, guide.
+- [engine/sprites.md](engine/sprites.md) — Implemented, guide (written by the retrodocumentation).
+- [engine/static-sprite-component.md](engine/static-sprite-component.md) — Implemented, linked page.
 
 ### S16 — 2D animation
 
