@@ -105,12 +105,36 @@ Règle de toutes les décisions (décision de l'auteur du 2026-12-22) : « Toute
 
 ## 5. Sample, documentation et ADR
 
-- [ ] ⏳ 5.1 Ajouter à `Projects/PixelUiSample` un écran qui :
+- [x] ✅ 5.1 Ajouter à `Projects/PixelUiSample` un écran qui :
   - entre par une animation (fondu par `Opacity`, glissement par `RenderTransform.Translation`) ;
   - fait clignoter un texte (`RepeatCount`) ;
   - se quitte sur une entrée nommée de `ui-input.buttonsMapping`, ou seul à la fin de son animation.
 
   Validation : le sample se lance, l'enchaînement est vu et noté sous la tâche (entrée, clignotement, sortie par l'entrée, sortie au délai).
+
+  Fait :
+  - écran `Splash` (`Screens/splash.xaml`, `Screens/splash.uiscreen`), ouvert par le bouton SPLASH de l'écran titre ;
+  - entrée `start` ajoutée à `ui-input.buttonsMapping` (clavier S, manette Start) ;
+  - `on_open_command` : un `fade_screen` (0,5 s), puis `play_animation Intro` ;
+  - `Intro` est une Sequence de trois feuilles :
+    - un Delay de 0,5 s ;
+    - le glissement du logo (`RenderTransform.Translation`, de -320,0 à 0,0, en 0,4 s) ;
+    - le clignotement en fondu de « PRESS S OR START » (`Opacity` de 0 à 1 en 0,4 s, `autoReverse`, `repeatCount` 5) ;
+  - `completed_command` `Leave` ferme l'écran ; `input_commands` lie `start` à `Leave` ;
+  - `ProjectScreenAssetTests` vérifie aussi `splash` (ce qui demande `InputExists` lu dans le mapping du projet).
+
+  Vu dans le lanceur, sur une copie du projet ayant `FirstScreenName` à `Splash` :
+  - le logo glisse, puis le texte clignote en fondu ;
+  - sans entrée, l'écran se ferme seul à la fin de l'animation (vers 5,7 s) ;
+  - un appui sur S le ferme à 1,9 s.
+
+  L'ouverture par le bouton SPLASH du projet réel a été vue une fois (`splash.uiscreen` chargé dans le log). Les essais suivants au clavier simulé n'atteignaient pas la fenêtre de façon fiable : ce défaut vient de l'outil d'injection, pas du moteur.
+
+  Limite MGUI constatée (non corrigée, hors périmètre : « MGUI : aucun changement prévu ») :
+  - un groupe (`Sequence` ou `Storyboard`) imbriqué dans une `Sequence` compte pour une durée nulle au départ du parent : `UIAnimationGroup.LengthOf` lit `child.Duration`, qu'un groupe ne calcule que dans son propre `OnStarting` ;
+  - le parent se termine donc avant le groupe enfant, et sa `completed_command` part trop tôt ;
+  - le sample l'évite en n'imbriquant aucun groupe ;
+  - un clignotement franc (tout ou rien) demanderait un groupe imbriqué, ou une easing en marches qui n'existe pas. Question à l'auteur dans le rapport.
 - [ ] ⏳ 5.2 Écrire l'ADR (design, décision 8, skill `adr`) et mettre à jour :
   - `docs/engine/data-driven-screens.md` : les deux champs, l'action, les règles, et l'horloge non liée au temps du monde ;
   - `docs/editor/ui-screen-editor/` : conservation et lecture dans l'aperçu ;
