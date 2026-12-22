@@ -161,6 +161,57 @@ public sealed partial class VisualEffectRuntimeTests
     }
 
     [Fact]
+    public void TheEdgeWidth_IsScaledByItsOwnParameter_NotByTheOneOfTheAmount()
+    {
+        var fixture = new Fixture();
+        SkinnedMeshComponent body = fixture.AddActor("Hero");
+        var bound = new VisualEffectBoundMeshesElement { Target = "Hero", KeepAtEnd = true };
+        EffectTrack amount = Number(EffectTrackInterpolation.Step, (0.0, 0.25f));
+        amount.ScaleByParameter = "strength";
+        EffectTrack width = Number(EffectTrackInterpolation.Step, (0.0, 0.2f));
+        width.ScaleByParameter = "thickness";
+        bound.Tracks.Add(new VisualEffectPropertyTrack(VisualEffectProperty.DissolveAmount, amount));
+        bound.Tracks.Add(new VisualEffectPropertyTrack(VisualEffectProperty.DissolveEdgeWidth, width));
+        VisualEffectAsset effect = Effect(1.0, bound);
+        effect.Parameters.Add(new VisualEffectParameter("strength", 1f));
+        effect.Parameters.Add(new VisualEffectParameter("thickness", 1f));
+        CutsceneDirector director = fixture.Director();
+        director.PlayEffect(effect, parameters: new Dictionary<string, float> { ["strength"] = 2f, ["thickness"] = 0.5f });
+
+        Assert.Equal(0.5f, body.DissolveAmount, 4);
+        Assert.Equal(0.1f, body.DissolveEdgeWidth, 4);
+    }
+
+    [Fact]
+    public void ABoundElementWithoutADissolveTrack_LeavesTheDissolveOfTheMeshAlone_AlsoAtTheEnd()
+    {
+        var fixture = new Fixture();
+        SkinnedMeshComponent body = fixture.AddActor("Hero");
+        body.DissolveAmount = 0.3f;
+        body.DissolveEdgeColor = new Vector3(0.5f, 0.25f, 0.125f);
+        body.DissolveEdgeWidth = 0.07f;
+        body.DissolveNoiseCells = 5f;
+        body.DissolveSeed = 3u;
+        SkinnedDissolve before = body.Dissolve;
+        var bound = new VisualEffectBoundMeshesElement { Target = "Hero" };
+        bound.Tracks.Add(new VisualEffectPropertyTrack(VisualEffectProperty.TintAmount, Number(EffectTrackInterpolation.Step, (0.0, 0.5f))));
+        CutsceneDirector director = fixture.Director();
+        director.PlayEffect(Effect(1.0, bound));
+
+        director.Step();
+        body.DissolveAmount = 0.8f;
+        body.DissolveSeed = 11u;
+        SkinnedDissolve changedByTheGame = body.Dissolve;
+        for (int step = 0; step < 6; step++)
+        {
+            director.Step();
+        }
+
+        Assert.NotEqual(before, changedByTheGame);
+        Assert.Equal(changedByTheGame, body.Dissolve);
+    }
+
+    [Fact]
     public void AdvancingADissolve_AllocatesNothing()
     {
         var fixture = new Fixture();
