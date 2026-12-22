@@ -368,7 +368,7 @@ Aucune : les choix sont dans « Points à valider ». Contraintes de cadrage don
 
 ## Phase 4 — E3 : zone morte d'axe
 
-### ⚠️ T4.1 — Manette : lecture brute du stick
+### ✅ T4.1 — Manette : lecture brute du stick
 
 - Objectif : P14.
 - Fichiers : `CasaEngine/Engine/Input/GamePad.cs`, tests d'entrée (`CasaEngine.Tests/Input/`).
@@ -378,6 +378,7 @@ Aucune : les choix sont dans « Points à valider ». Contraintes de cadrage don
   3. Tests par un fournisseur d'état injecté.
 - Validation : build, tests.
 - Commit : `feat(input): read raw stick values next to the filtered ones`
+- Note (2026-12-22) : lancée après la fusion de `main` (41d8e883c, plan voisin avec `additional_bindings` et `release_threshold`) dans cette branche, commit `624786756` (conflits d'index seulement : `docs/decisions/README.md`, `docs/tasks/README.md`, en-tête de `docs/engine/data-driven-screens.md`). `GamePad.RawState` (lu avec `GamePadDeadZone.None`), `RawLeftStick`, `RawRightStick`, `RawLeftTrigger`, `RawRightTrigger`. O3 : le coût du second `GetState` n'est pas mesuré ; il est évité par construction, l'état brut n'étant lu qu'au premier accès après un `Update`, par le même fournisseur, une fois par mise à jour ; une manette déjà lue en `None` le donne sans second appel. Un jeu dont aucun mapping ne demande l'état brut ne lit donc la manette qu'une fois. Les valeurs de `IndependentAxes` ne sont plus nécessaires (zone morte de MonoGame contournée). Tests : `CasaEngine.Tests/Input/GamePadRawStateTests.cs` (5, fournisseur injecté, lecture paresseuse, aucune allocation). Builds des deux solutions : 0 erreur ; filtre Input réussi.
 
 ### ⚠️ T4.2 — Mapping : `axis_dead_zone`
 
@@ -456,7 +457,7 @@ Aucune : les choix sont dans « Points à valider ». Contraintes de cadrage don
 |---|---|---|
 | O1 | `CoroutineUpdateContext.DeltaTime` est-il multiplié par l'échelle de temps du monde, alors que `ScreenEffectComponent` avance le service sur `ElapsedGameTime` sans échelle (`:102`) ? Non vérifié ; si oui, l'action `FadeScreen` actuelle et sa rampe se décalent avec une échelle ≠ 1. P3 (a) supprime l'écart pour la forme explicite. | T1.2 |
 | O2 | Tranché en T3.3 : `GameManager.FindTextureAsset` puis `AssetContentManager.Acquire<Texture>` ; tenue rendue à la fin de l'action ; masque retiré à l'arrivée à 1 (ADR-0343). | T3.3 |
-| O3 | Valeurs de la zone morte `IndependentAxes` de MonoGame, et coût d'un second `GetState` par manette et par mise à jour sur DesktopGL : à mesurer. | T4.1 |
+| O3 | Tranché en T4.1 : état brut lu seulement à la demande, une fois par mise à jour ; coût non mesuré, nul pour un jeu qui ne s'en sert pas. | T4.1 |
 | O4 | `PlayerInputDemo` a-t-il un affichage de valeurs où ajouter le stick ? Non lu en détail. | T4.4 |
 | O5 | Tranché en T2.2 : barre mesurée sur la rangée Flow, estimée tant qu'aucune lecture ne l'a mesurée, comme `MoveTo`. | T2.2 |
 | O6 | Ordre de fusion avec la T1.1 du plan voisin (`additional_bindings`). | T4.2, T4.3 |

@@ -10,6 +10,12 @@ public class GamePad
 
     private readonly PlayerIndex _playerIndex;
 
+    // The state read with GamePadDeadZone.None (ADR-0342), read from the provider of the last Update the first time it is
+    // asked for in an update, so that a game whose mappings never ask for it does not read the pad twice.
+    private IGamePadStateProvider _stateProvider;
+    private GamePadState _rawState;
+    private bool _isRawStateRead;
+
     public GamePadState CurrentState => _currentState;
 
     public bool IsConnected => _currentState.IsConnected;
@@ -92,6 +98,38 @@ public class GamePad
 
     public float RightTrigger => _currentState.Triggers.Right;
 
+    /// <summary>
+    /// The state of the pad read with <see cref="GamePadDeadZone.None"/>, whatever <see cref="DeadZoneMode"/> is: the
+    /// values an axis dead zone of a mapping rescales (ADR-0342), so that MonoGame's dead zone does not add to it. It is
+    /// read on the first access after an <see cref="Update"/>, from the same provider, and kept for the rest of the
+    /// update; the default state before the first update.
+    /// </summary>
+    public GamePadState RawState
+    {
+        get
+        {
+            if (!_isRawStateRead)
+            {
+                _rawState = _stateProvider?.GetState(_playerIndex, GamePadDeadZone.None) ?? default;
+                _isRawStateRead = true;
+            }
+
+            return _rawState;
+        }
+    }
+
+    /// <summary>The left stick of <see cref="RawState"/>, with no dead zone.</summary>
+    public Vector2 RawLeftStick => RawState.ThumbSticks.Left;
+
+    /// <summary>The right stick of <see cref="RawState"/>, with no dead zone.</summary>
+    public Vector2 RawRightStick => RawState.ThumbSticks.Right;
+
+    /// <summary>The left trigger of <see cref="RawState"/>, with no dead zone.</summary>
+    public float RawLeftTrigger => RawState.Triggers.Left;
+
+    /// <summary>The right trigger of <see cref="RawState"/>, with no dead zone.</summary>
+    public float RawRightTrigger => RawState.Triggers.Right;
+
     public GamePad(PlayerIndex playerIndex)
     {
         _playerIndex = playerIndex;
@@ -111,5 +149,9 @@ public class GamePad
     {
         _previousState = _currentState;
         _currentState = gamePadStateProvider.GetState(_playerIndex, DeadZoneMode);
+        _stateProvider = gamePadStateProvider;
+        // A pad already read with no dead zone gives its raw state at once.
+        _isRawStateRead = DeadZoneMode == GamePadDeadZone.None;
+        _rawState = _currentState;
     }
 }
