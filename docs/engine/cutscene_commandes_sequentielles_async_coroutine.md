@@ -542,6 +542,24 @@ The sample uses the clip's loop period, stays just below the duration until the 
 
 **Failures.** The play ends `Failed`, with a message that begins with `CameraShot:`, when the entity is missing, has no `PerspectiveCameraComponent` or has a parent, or when an anchor entity is missing, is the camera itself, has no root component or has no usable bone. A source that is lost while following (entity removed, bone no longer readable) keeps the last value of the point, with one warning. The validator refuses a missing `entity`, no `eye` and no `focus`, a point without exactly one of `position`, `target` and `targets`, `bone` without `target`, a negative `seconds`, a `damp` without a positive `half_life_seconds`, empty parameter names, values that are not finite, and an undeclared `$role`. Format errors (a value of the wrong type) are named by their key, for example `eye.follow`.
 
+**Eye relative to the focus and orbit (ADR-0360; design, not implemented yet).** Three additive keys of a point:
+
+| Key | Meaning |
+|---|---|
+| `relative_to` | `"focus"`: the source of the eye is the current focus of the same camera, read at the same pass after the focus is posed (else the kept target of the camera). Exclusive of `position`, `target` and `targets`; refused with `bone` and on the focus. |
+| `anchor_height` | Default true. `false` removes the component along the world up axis from the anchor read, so that the offset and the orbit give a height of the world. Refused with `position`. |
+| `orbit` | `degrees`, `radius`, `height`, their rates `degrees_per_second`, `radius_per_second`, `height_per_second`, a duration `seconds` and `hold_at_end` (default false). At the time `u = min(t, d)` of the shot, the point is offset by `radius * turn(up, angle) * ref + height * up` around its current anchor; 0 degrees is the +Z side, positive by the right-hand rule about the up axis. `d` is `seconds` rounded to whole steps on a game-driven clock. `hold_at_end: true` stops the point where it is at the end of the orbit. `wait: true` also waits for the end of the orbit. |
+
+```json
+{ "type": "CameraShot", "entity": "camera",
+  "focus": { "target": "$hero", "bone": "Hand", "blend": { "curve": "linear", "seconds": 2.0 } },
+  "eye":   { "relative_to": "focus", "anchor_height": false,
+             "orbit": { "degrees": 0, "radius": 4, "height": 1.5, "degrees_per_second": 90,
+                        "radius_per_second": -1, "height_per_second": 0.5, "seconds": 2, "hold_at_end": true } } }
+```
+
+Limits of this design: only the eye can be relative; the play parameters (`offset_*`) do not turn the orbit; rates are constant; the centre is the focus of the live shot of the same camera in the same director (a focus posed by another director is seen only through the kept target, one pass late).
+
 **In the editor.** Category `Camera`; the Inspector has one row per key (`eye.target`, `eye.bone`, `eye.offset`, `eye.blend.curve`, ..., `focus.*`, `wait`). A row creates its point when written, and a point set back to its defaults is removed, which is how the eye or the focus is deleted. Renaming or removing a role covers `target` and `targets`.
 
 **Limits.**

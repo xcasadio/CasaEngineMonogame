@@ -6,6 +6,8 @@ Réponse de l'auteur à O3 (2026-12-22), mot pour mot : « Toujours l'image en c
 
 Réponse de l'auteur à O11 (2026-12-22), mot pour mot : « Case « s'arrêter » (Recommandé) — Une case « s'arrêter à la fin de l'orbite » sur l'orbite elle-même, décochée par défaut. Une seule action, sans calcul à la main. »
 
+Lancement de l'exécution ordonné par l'auteur le 2026-12-22, mot pour mot : « Oui, lance — L'exécution démarre dès que le plan est corrigé. La recette se fera sur captures. » Exécution en cours depuis le 2026-12-22 sur `chantier/camera-shot-relative-point`, tête `4b77ff809` au lancement.
+
 Ce fichier doit être mis à jour pendant le travail : l'icône au début de chaque tâche indique son statut courant.
 
 ## Objectif
@@ -117,12 +119,13 @@ Ce qu'il ne livre pas est dans « Hors périmètre ».
 
 ## Phase 0 — Décision
 
-### ⏳ T0.1 — ADR-0360 et section de format
+### ✅ T0.1 — ADR-0360 et section de format
 
 - Objectif : enregistrer P1 à P12 (et les réponses aux points ouverts) dans `docs/decisions/0360-a-camera-shot-point-may-orbit-the-other-point.md`, `Proposed`, avec les alternatives écartées (options A, C, D) ; l'inscrire dans `docs/decisions/README.md` ; ajouter à la section « CameraShot » de `docs/engine/cutscene_commandes_sequentielles_async_coroutine.md` les trois clés, un exemple JSON et les limites, marquées « design, not implemented yet » jusqu'à T1.3.
 - Fichiers : `docs/decisions/0360-…md` (nouveau), `docs/decisions/README.md`, `docs/engine/cutscene_commandes_sequentielles_async_coroutine.md`, ce plan.
 - Validation : `bash Tools/check-docs.sh --strict` complet, à relancer ici au plus tard (la vérification du plan n'a pu le lancer : verrou pris par une autre tâche ; à la rédaction, `--only` sur ce plan et l'index : 0 violation) ; contrôle des noms (P12).
 - Commit : `docs(decisions): record camera shot point relative to the other point`
+- Note de validation (2026-12-22) : ADR-0360 écrite en `Proposed` et inscrite dans l'index ; section « CameraShot » complétée, marquée « design, not implemented yet ». `bash Tools/check-docs.sh --strict` sous Git Bash : arrêté au bout de 30 minutes sans résultat (trop lent sur cette machine). Les cinq contrôles du script (NO-README, NOT-INDEXED, BROKEN-LINK, MISSING-DOC, NO-HEADER) ont été repris tels quels dans un script PowerShell hors dépôt, sur tout l'arbre : 779 fichiers, 2 497 liens, **0 violation**. Le premier passage a trouvé 7 liens cassés vers `MGUI/`, parce que le sous-module n'était pas initialisé dans ce worktree ; ils ont disparu après l'initialisation de `MGUI` au commit épinglé `eef1f78` et de `NvgSharp` à `9c0da03`. Contrôle des noms : voir le commit.
 
 ---
 
