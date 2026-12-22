@@ -25,7 +25,7 @@ Decisions: see [ADR-0010](../decisions/0010-shader-naming-convention.md).
 - The 2D utility shader is `SpriteBatch.fx`, cased like the other utility effects.
 - `TexturedPrimitive.fx` follows the 2D/blit rule rather than the `Debug` prefix: it is a shipping UI and particle rendering path, not a tooling helper.
 - `skinEffect.fx` keeps a lower-case first letter: it is the one material-facing shader that does not follow the PascalCase rule.
-- Other effects of `Content.mgcb` follow the same rules: `LitPbr.fx`, `ShadowDepth.fx`, `SceneDepth.fx`, `SkyCubemap.fx`, `LegacySkyCube.fx`, `PsxQuad.fx`, `ScreenTexelSprite.fx`, `Tonemap.fx`, `Bloom.fx`, `Fxaa.fx`, `Ssao.fx`, `IblConvolution.fx`.
+- Other effects of `Content.mgcb` follow the same rules: `LitPbr.fx`, `ShadowDepth.fx`, `SceneDepth.fx`, `SkyCubemap.fx`, `LegacySkyCube.fx`, `PsxQuad.fx`, `ScreenTexelSprite.fx`, `ScreenTransitionMask.fx`, `Tonemap.fx`, `Bloom.fx`, `Fxaa.fx`, `Ssao.fx`, `IblConvolution.fx`.
 
 ## Practical rules
 

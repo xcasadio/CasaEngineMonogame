@@ -113,6 +113,19 @@ public class CutsceneScreenFadeOverlayTests
         Assert.False(CutsceneScreenFadeOverlay.ShouldDraw(effect));
     }
 
+    [Fact]
+    public void AVeilThroughAMask_WithoutContentOrWithoutATexture_IsNotDrawn()
+    {
+        var effect = new ScreenEffectService();
+        effect.StartFade(0, 0, 0, 255, 0, 0, 0, 255, 0f, SpriteBlendMode.AlphaBlend, new ScreenTransitionMask(null, Rectangle.Empty), 0.5f, 0.5f, 0.1f, false);
+        var overlay = new CutsceneScreenFadeOverlay(effect);
+
+        Assert.True(CutsceneScreenFadeOverlay.ShouldDraw(effect));
+        overlay.Draw(null!, null!, default);
+
+        Assert.Equal(0, overlay.DrawCount);
+    }
+
     [Collection(GpuDeviceCollection.Name)]
     public class OnARealDevice
     {

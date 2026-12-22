@@ -6,6 +6,7 @@ using CasaEngine.Framework.Assets.Sprites;
 using CasaEngine.Engine.Geometry;
 using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.Rendering.Depth;
+using CasaEngine.Framework.Rendering.ScreenEffects;
 using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Framework.Rendering.Shaders;
 using Microsoft.Xna.Framework;
@@ -85,6 +86,13 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
         // ADR-0301: the quad of the entry before its world transform, for the grid of an entry owned by a scene component.
         public Matrix QuadMatrix;
         public Rectangle SourceInTexture;
+
+        // ADR-0343: the mask of an entry drawn through a screen transition mask, null for every other entry, with its advance,
+        // soft edge and inversion. Assigned on every entry, like DrawOrder.
+        public ScreenTransitionMask TransitionMask;
+        public float MaskCoverage;
+        public float MaskSoftness;
+        public bool MaskInvert;
     }
 
     private const int NbSprites = 10000;
@@ -127,6 +135,7 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
     private Effect _alphaWindowEffect;
     private Effect _psxQuadEffect;
     private Effect _screenTexelEffect;
+    private Effect _screenTransitionMaskEffect;
 
     // ADR-0301: the owners already reported for a sprite without a screen grid; filled once per owner, never per frame.
     private readonly HashSet<object> _screenTexelWarnedOwners = new(ReferenceEqualityComparer.Instance);
@@ -403,6 +412,9 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
         var viewProjection = view * projection;
         var screenTexelFramePosed = false;
 
+        // ADR-0343: the same for the screen transition mask effect.
+        var transitionMaskFramePosed = false;
+
         for (var i = 0; i < _spriteDatas.Count; i++)
         {
             var spriteDisplayData = _spriteDatas[i];
@@ -430,6 +442,26 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
             {
                 currentNoCull = spriteDisplayData.NoCull;
                 graphicsDevice.RasterizerState = currentNoCull ? RasterizerState.CullNone : RasterizerState.CullCounterClockwise;
+            }
+
+            if (spriteDisplayData.TransitionMask != null)
+            {
+                // A veil ignores depth, so it is never in the depth draw; the guard keeps it out of any other.
+                if (depthOnly)
+                {
+                    continue;
+                }
+
+                var maskEffect = GetScreenTransitionMaskEffect();
+                if (!transitionMaskFramePosed)
+                {
+                    maskEffect.Parameters["ViewProj"].SetValue(viewProjection);
+                    PoseColorPipeline(maskEffect, _linearColor);
+                    transitionMaskFramePosed = true;
+                }
+
+                DrawScreenTransitionMaskEntry(maskEffect, in spriteDisplayData, i, graphicsDevice);
+                continue;
             }
 
             if (spriteDisplayData.ScreenTexelOwner != null
@@ -1071,6 +1103,7 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
         spriteDisplayData.NoCull = true;
         spriteDisplayData.PsxQuad = true;
         spriteDisplayData.ScreenTexelOwner = null;
+        spriteDisplayData.TransitionMask = null;
         spriteDisplayData.SourceInTexture = sourceInTexture;
         spriteDisplayData.DrawOrder = 0;
         spriteDisplayData.Translucent = false;
@@ -1100,6 +1133,52 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
 
         return ScreenTexelGrid.TryCompute(in entry.WorldMatrix, in viewProjection, viewport.Width, viewport.Height,
             entry.SourceInTexture.Width, entry.SourceInTexture.Height, out gridOrigin, out gridTexelSize);
+    }
+
+    private Effect GetScreenTransitionMaskEffect()
+    {
+        if (_screenTransitionMaskEffect == null)
+        {
+            _screenTransitionMaskEffect = _game.Content.Load<Effect>(BuiltInShaderCatalog.ScreenTransitionMaskContentName);
+            _screenTransitionMaskEffect.CurrentTechnique = _screenTransitionMaskEffect.Techniques[BuiltInShaderCatalog.ScreenTransitionMaskSpriteTechnique];
+        }
+
+        return _screenTransitionMaskEffect;
+    }
+
+    /// <summary>
+    /// Draws one entry through its screen transition mask (ADR-0343). Same blend, depth, culling and scissor as the plain
+    /// entry; the mask is read with linear filtering, so that a mask smaller than the view gives a smooth edge, and the
+    /// point sampling of the sprites is set back after the draw. The blends that ignore alpha scale the colour by the cover.
+    /// </summary>
+    private static void DrawScreenTransitionMaskEntry(Effect effect, in SpriteDisplayData entry, int index, GraphicsDevice graphicsDevice)
+    {
+        effect.Parameters["Texture"].SetValue(entry.Texture);
+        effect.Parameters["Color"].SetValue(ToShaderColor(entry.Color, entry.ColorScale));
+        effect.Parameters["World"].SetValue(entry.WorldMatrix);
+        effect.Parameters["Coverage"].SetValue(entry.MaskCoverage);
+        effect.Parameters["Softness"].SetValue(entry.MaskSoftness);
+        effect.Parameters["Invert"].SetValue(entry.MaskInvert ? 1f : 0f);
+        effect.Parameters["ColorCover"].SetValue(ScalesColorByCover(entry.BlendMode) ? 1f : 0f);
+        graphicsDevice.ScissorRectangle = entry.ScissorRectangle;
+        graphicsDevice.SamplerStates[0] = SamplerState.LinearClamp;
+
+        for (var j = 0; j < effect.CurrentTechnique.Passes.Count; j++)
+        {
+            effect.CurrentTechnique.Passes[j].Apply();
+            graphicsDevice.DrawIndexedPrimitives(PrimitiveType.TriangleList, index * 4, 0, 2);
+        }
+
+        graphicsDevice.SamplerStates[0] = SamplerState.PointClamp;
+    }
+
+    /// <summary>
+    /// True for the blend modes that ignore the alpha of what they draw (ADR-0343): a screen transition mask scales their
+    /// colour by the cover, where it scales only the alpha of the others.
+    /// </summary>
+    public static bool ScalesColorByCover(SpriteBlendMode blendMode)
+    {
+        return blendMode == SpriteBlendMode.Additive || blendMode == SpriteBlendMode.Subtractive;
     }
 
     private Effect GetScreenTexelEffect()
@@ -1321,6 +1400,38 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
         DrawSprite(texture2d, sourceInTexture, origin, position, rotation, scale, color, z, effects,
             scissorRectangle, drawDebug: false, hasSortKey: true, in sortKey,
             hasWorldTransform: false, worldTransform: default, blendMode: blendMode, ignoresDepth: ignoresDepth);
+    }
+
+    /// <summary>
+    /// Queues a veil of <paramref name="color"/> drawn through <paramref name="mask"/> (ADR-0343): the
+    /// <see cref="ScreenTransitionMask.Source"/> of its texture is placed like the sprite of
+    /// <see cref="DrawSprite(Texture2D,Rectangle,Point,Vector2,float,Vector2,Color,float,in RenderSortKey2D,SpriteEffects,Rectangle,SpriteBlendMode,bool)"/>
+    /// at <paramref name="position"/> and <paramref name="scale"/>, without rotation, ignoring depth (ADR-0034), and each
+    /// pixel shows the colour with its alpha times <see cref="ScreenTransitionMask.Cover"/> of the grey level of the mask
+    /// (the colour too for <see cref="SpriteBlendMode.Additive"/> and <see cref="SpriteBlendMode.Subtractive"/>, which ignore
+    /// alpha). The effect is loaded on the first such entry.
+    /// </summary>
+    /// <exception cref="ArgumentNullException"><paramref name="mask"/> is null.</exception>
+    /// <exception cref="ArgumentException">The mask has no texture.</exception>
+    public void DrawScreenTransitionMask(ScreenTransitionMask mask, float coverage, float softness, bool invert, Vector2 position,
+        Vector2 scale, Color color, float z, in RenderSortKey2D sortKey, Rectangle scissorRectangle, SpriteBlendMode blendMode)
+    {
+        ArgumentNullException.ThrowIfNull(mask);
+        if (mask.Texture == null)
+        {
+            throw new ArgumentException("A screen transition mask without a texture cannot be drawn.", nameof(mask));
+        }
+
+        DrawSprite(mask.Texture, mask.Source, Point.Zero, position, 0f, scale, color, z, SpriteEffects.None,
+            scissorRectangle, drawDebug: false, hasSortKey: true, in sortKey,
+            hasWorldTransform: false, worldTransform: default, blendMode: blendMode, ignoresDepth: true);
+
+        var entry = _spriteDatas[_spriteDatas.Count - 1];
+        entry.TransitionMask = mask;
+        entry.MaskCoverage = coverage;
+        entry.MaskSoftness = softness;
+        entry.MaskInvert = invert;
+        _spriteDatas[_spriteDatas.Count - 1] = entry;
     }
 
     /// <summary>
@@ -1574,6 +1685,7 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
         spriteDisplayData.Translucent = translucent;
         spriteDisplayData.ColorScale = colorScale;
         spriteDisplayData.ScreenTexelOwner = screenTexelOwner;
+        spriteDisplayData.TransitionMask = null;
         spriteDisplayData.SourceInTexture = sourceInTexture;
         spriteDisplayData.Submission = _spriteDatas.Count;
         _spriteDatas.Add(spriteDisplayData);

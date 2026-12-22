@@ -161,6 +161,13 @@
 /processorParam:Defines=
 /build:Shaders/ScreenTexelSprite.fx
 
+#begin Shaders/ScreenTransitionMask.fx
+/importer:EffectImporter
+/processor:EffectProcessor
+/processorParam:DebugMode=Auto
+/processorParam:Defines=
+/build:Shaders/ScreenTransitionMask.fx
+
 #begin Shaders/TexturedPrimitive.fx
 /importer:EffectImporter
 /processor:EffectProcessor

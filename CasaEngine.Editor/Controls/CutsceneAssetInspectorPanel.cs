@@ -1380,7 +1380,7 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
         if (_preview != null)
         {
             // The veil of a fade is drawn over the image of the preview, from the screen effect of the play (ADR-0142).
-            _screenFadeOverlay = new CutsceneScreenFadeOverlay(_preview.ScreenEffects);
+            _screenFadeOverlay = new CutsceneScreenFadeOverlay(_preview.ScreenEffects, _editorRuntime?.Content);
             _previewViewport.SetPostUiOverlay(_screenFadeOverlay);
         }
 
