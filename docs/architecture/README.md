@@ -6,4 +6,4 @@ The architecture references written before 2026-12-22 stay in [../engine/README.
 
 ## Documents
 
-No document yet.
+- [sprites.md](sprites.md) — Implemented. How a `.sprite` asset becomes pixels: asset types, the sprite renderer queue and its sort and draw order, the three sprite shaders, GPU states, ownership, serialization, the editor tooling and the defects found by the review.
