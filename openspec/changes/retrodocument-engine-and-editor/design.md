@@ -40,7 +40,7 @@ Voir `proposal.md` pour le pourquoi. Les faits qui cadrent la méthode viennent 
 
 ### Décisions de l'auteur (verrouillées)
 
-D1 à D17 sont recopiées telles que l'auteur les a arbitrées le 2026-12-22, avant l'audit. D18 à D21 sont ses réponses du même jour aux questions groupées de l'audit.
+D1 à D17 sont recopiées telles que l'auteur les a arbitrées le 2026-12-22, avant l'audit. D18 à D21 sont ses réponses du même jour aux questions groupées de l'audit. D22 à D25 sont ses réponses du même jour à l'approbation du plan.
 
 | Réf | Décision |
 |---|---|
@@ -65,6 +65,10 @@ D1 à D17 sont recopiées telles que l'auteur les a arbitrées le 2026-12-22, av
 | D19 | Captures et tutoriels : chaque scénario copie un projet existant de `Projects/` dans un dossier temporaire hors du dépôt, et l'éditeur n'ouvre que cette copie. |
 | D20 | Le système pilote est celui des sprites (rendu des sprites et éditeur de sprites). |
 | D21 | `CasaEngine.AposShapes` et `CasaEngine.Launcher` entrent dans le périmètre de D16. |
+| D22 | Le plan est approuvé sans réserve le 2026-12-22, tel que commité en `b7307aff0` : 93 tâches, 34 systèmes, propositions P1 à P21. |
+| D23 | Les trois écarts à la lettre de D13, D7 et D3 sont acceptés : un commentaire qui nomme le jeu ou le moteur d'origine compte comme imitation PSX établie (P6) ; les captures emploient les trois voies sans intervention (P8) ; l'agent de projet `build-ci` fait le build et les tests (P15). |
+| D24 | Les 114 documents existants restent en place : aucun n'est déplacé, fusionné ni renommé (P2). |
+| D25 | L'ADR de la tâche 1.1 nomme `docs/editor/ui-screen-editor/` comme une exception existante et conservée à la règle « pas de sous-dossier par thème ». |
 
 ### Exigences de l'auteur
 
@@ -130,9 +134,9 @@ Il vaut pour toute tâche future, après ce chantier.
 - **Niveau de revue selon le risque** : contrôle mécanique pour index et liens ; auto-vérification pour un changement mineur ; relecture sonnet pour une modification bornée ; `doc-verifier` pour les documents complexes, l'architecture et les workflows transverses.
 - **Intégration** : modifications ciblées d'`AGENTS.md` (règles communes) et de `CLAUDE.md` (seulement ce qui est propre à Claude Code), sans dupliquer l'un dans l'autre ; règles par chemin existantes réutilisées, jumeaux Copilot maintenus ; les agents de développement existants connaissent le processus sans charger tous les skills documentaires. Les règles globales de l'utilisateur ne sont pas modifiées.
 
-### Propositions du coordinateur (à approuver avec ce plan)
+### Propositions du coordinateur (approuvées le 2026-12-22)
 
-Chaque proposition ci-dessous est la mienne, pas une décision de l'auteur. L'approbation du plan vaut accord ; un désaccord se règle avant la tâche 1.1. Quand une proposition s'écarte de la lettre d'une décision ou d'une exigence ci-dessus, elle le dit.
+Chaque proposition ci-dessous est la mienne. L'auteur les a approuvées avec le plan (D22 à D25). Quand une proposition s'écarte de la lettre d'une décision ou d'une exigence ci-dessus, elle le dit.
 
 **P1. Trente-quatre systèmes canoniques.** L'unité de documentation, de revue et de suivi est le système, numéroté S01 à S34 (`docs/audits/retrodoc-audit.md`, matrice de couverture). Le regroupement vient de l'inventaire du code : 27 systèmes du runtime, 7 de l'éditeur et de l'outillage. *Alternative écartée* : une unité par dossier de code, qui donne plus de 70 unités dont beaucoup trop petites pour un guide.
 
@@ -141,15 +145,16 @@ Chaque proposition ci-dessous est la mienne, pas une décision de l'auteur. L'ap
 - *Ce qui est une contrainte.* 36 documents sont cités par du code et 7 par une spec. Le chantier ne modifie ni le code ni les specs (D5) : déplacer ou fusionner un de ces documents laisserait un chemin faux que rien dans le chantier ne peut corriger. ADR-0173 donne la même raison pour dire qu'un document garde son chemin.
 - *Ce qui est un choix.* Pour les autres documents, rien dans le chantier n'empêche un déplacement : ADR-0173 autorise à remplacer le chemin d'un document déplacé dans les audits et dans les ADR, et `check-docs` n'y compte pas un lien cassé comme une violation. Il faudrait toutefois que l'ADR de la tâche 1.1 amende aussi la règle d'ADR-0173 qui dit que ces documents gardent leur chemin. Je propose de ne pas les déplacer non plus, pour ne pas répartir les références d'architecture d'un même système entre deux dossiers selon que du code les cite ou non. Combien des 22 références d'architecture sont libres de toute citation par le code ou par une spec n'a pas été compté.
 
-Chaque document reçoit un rôle (`guide`, `page liée`, `référence d'architecture`, `référence`, `notes de conception`, `journal ou note`), listé dans `docs/audits/retrodoc-audit-existing-docs.md`. *Alternative que l'auteur peut préférer* : déplacer vers `docs/architecture/` les références d'architecture que ni le code ni une spec ne citent, en remplaçant leur chemin dans les audits et les ADR ; elle ajoute une tâche de comptage et une tâche de déplacement aux fondations.
+Chaque document reçoit un rôle (`guide`, `page liée`, `référence d'architecture`, `référence`, `notes de conception`, `journal ou note`), listé dans `docs/audits/retrodoc-audit-existing-docs.md`. *Alternative écartée par l'auteur (D24)* : déplacer vers `docs/architecture/` les références d'architecture que ni le code ni une spec ne citent, en remplaçant leur chemin dans les audits et les ADR ; elle ajoute une tâche de comptage et une tâche de déplacement aux fondations.
 
-**P3. Nouveaux dossiers, et ce que l'ADR de la tâche 1.1 change à ADR-0173.** `docs/architecture/`, `docs/tutorials/` et `docs/images/` ne reçoivent que des fichiers nouveaux. Chacun a son `README.md` qui cite chaque fichier. `docs/images/` a trois sous-dossiers par nature de document, `engine/`, `editor/` et `tutorials/`, sans sous-dossier par système : le nom du fichier porte le système. L'ADR de 1.1 nomme un par un ses écarts à ADR-0173 :
+**P3. Nouveaux dossiers, et ce que l'ADR de la tâche 1.1 change à ADR-0173.** `docs/architecture/`, `docs/tutorials/` et `docs/images/` ne reçoivent que des fichiers nouveaux. Chacun a son `README.md` qui cite chaque fichier. `docs/images/` a trois sous-dossiers par nature de document, `engine/`, `editor/` et `tutorials/`, sans sous-dossier par système : le nom du fichier porte le système. L'ADR de 1.1 nomme un par un ses six écarts à ADR-0173 :
 
 1. trois dossiers ajoutés à la liste des dossiers de `docs/` ;
 2. l'en-tête, aujourd'hui exigé pour `docs/engine` et `docs/editor`, étendu à `docs/architecture` et `docs/tutorials` ;
 3. une cinquième ligne d'en-tête, `Verification` (D6) ;
 4. les sous-dossiers de `docs/images/`, qui ne contiennent que des images et dont l'index est la table de `docs/images/README.md` ;
-5. le suivi de couverture, fichier à la racine de `docs/` (P6).
+5. le suivi de couverture, fichier à la racine de `docs/` (P6) ;
+6. `docs/editor/ui-screen-editor/`, sous-dossier par thème qui existe déjà, nommé comme exception conservée (D25).
 
 **P4. Un point d'entrée par système et par catégorie.**
 
@@ -179,14 +184,14 @@ Le guide d'un système est un fichier nouveau, sauf si la lecture complète mont
 - Un tableau, une ligne par système : identifiant, nom, `slug`, état d'implémentation, guide du moteur, guide de l'éditeur, architecture, tutoriel, niveau de vérification, spec OpenSpec, imitation PSX, audit de revue, captures manuelles à faire, limites connues. Un second tableau, court, porte les documents transverses (P19).
 - État d'implémentation : `in use` (des tests ou une démo exercent le système ; un TODO, un corps vide ou un `[Obsolete]` isolé va dans les limites connues), `partial` (une partie de l'API du système lève `NotImplementedException`), `unverified` (ni test ni démo trouvés, ou rien de lancé).
 - État d'un document : `verified`, `incomplete`, `outdated`, `missing`, `n/a`.
-- Imitation PSX : `established` dès qu'une source nomme la PSX ou la décompilation pour une feature du système (D13), sinon `suspected` s'il existe un soupçon, sinon `none`. Le détail est dans l'audit de revue. *Lecture de D13 à confirmer* : je compte comme « nommer la décompilation » un commentaire qui nomme le jeu ou le moteur d'origine sans le mot (« the original engine keeps its positions in 16.16 », `SimulationSpacePolicy.cs:169`). Sans cet accord, ces mentions passent en `suspected`.
+- Imitation PSX : `established` dès qu'une source nomme la PSX ou la décompilation pour une feature du système (D13), sinon `suspected` s'il existe un soupçon, sinon `none`. Le détail est dans l'audit de revue. *Lecture de D13 approuvée (D23)* : compte comme « nommer la décompilation » un commentaire qui nomme le jeu ou le moteur d'origine sans le mot (« the original engine keeps its positions in 16.16 », `SimulationSpacePolicy.cs:169`).
 - La tâche 1.2 l'initialise depuis la matrice de l'audit, avec la table de correspondance écrite dans cette tâche. La ligne d'un système est ensuite mise à jour dans le commit de chacune de ses tâches. L'audit, lui, ne change plus.
 
 **P7. Modèles par catégorie.** Les quatre modèles (engine, editor, architecture, tutorial) sont les fichiers de référence du skill `documentation-write`, dans `.claude/skills/documentation-write/references/`. Chacun reprend les rubriques de sa catégorie dans les exigences. Le pilote les éprouve ; la tâche 2.6 les corrige si besoin, avant l'arrêt.
 
 **P8. Captures et scénarios rejouables.** Une capture va dans `docs/images/<nature>/<slug>-<nom>.png`. `docs/images/README.md` tient une table des captures : fichier, sample copié (D19), commande de lancement, commandes de pilotage, date et commit. Une capture se refait en rejouant sa ligne. Une capture hors d'atteinte est inscrite dans le suivi de couverture comme « capture manuelle à faire », avec ce qu'elle doit montrer.
 
-*Écart à la lettre de D7, à approuver* : D7 nomme le pilotage distant de l'éditeur. Le code offre deux autres voies sans intervention (options de démarrage de l'éditeur, variables d'environnement de `CasaEngine.Demos`). Je propose de les employer aussi, puisque le critère de D7 est qu'un agent atteigne la capture seul. Sans cet accord, seules les captures du pilotage distant sont faites.
+*Écart à la lettre de D7, approuvé (D23)* : D7 nomme le pilotage distant de l'éditeur. Le code offre deux autres voies sans intervention (options de démarrage de l'éditeur, variables d'environnement de `CasaEngine.Demos`). Elles sont employées aussi, puisque le critère de D7 est qu'un agent atteigne la capture seul.
 
 *Alternative écartée pour l'instant* : un script par capture dans `Tools/` ; le pilote dira si les commandes sont assez stables pour le justifier.
 
@@ -239,7 +244,7 @@ Pendant la production le lien vise l'audit du système. La tâche 6.4 le fait po
 
 Aucun sous-agent ne tourne sur Fable ni n'hérite du modèle du coordinateur. Si un modèle n'est pas disponible, la tâche passe en ⚠️. Le coordinateur garde les arbitrages, l'écriture des audits de revue et des rapports globaux, la tenue de `tasks.md` et du suivi, et les commits.
 
-*Écart à la lettre de D3, à approuver* : D3 nomme `general-purpose` pour tout ce qui n'est pas de l'exploration. Je propose d'employer l'agent de projet `build-ci`, qui existe déjà et déclare son modèle, pour le build et les tests de la tâche 7.1, comme pour la référence de la session 1. Sans cet accord, `general-purpose` en sonnet le remplace.
+*Écart à la lettre de D3, approuvé (D23)* : D3 nomme `general-purpose` pour tout ce qui n'est pas de l'exploration. L'agent de projet `build-ci`, qui existe déjà et déclare son modèle, fait le build et les tests de la tâche 7.1, comme pour la référence de la session 1.
 
 **P16. Déroulé d'un système.** Les exigences listent la production par catégorie (moteur par système, éditeur par outil, architecture par sous-système, tutoriels). Je propose de la découper par système, toutes catégories ensemble, parce que la revue d'un système précède sa documentation et que ses documents se lient entre eux. Deux tâches par système :
 
@@ -307,7 +312,7 @@ Aucune migration de code ni de données. L'ordre des tâches est l'ordre de mise
 
 Ces questions ne changent ni l'approche ni le découpage des tâches.
 
-- **Q1.** `docs/editor/ui-screen-editor/` est un sous-dossier, alors qu'ADR-0173 dit que les thèmes sont des sections du `README.md`. ADR-0173 ne cite pas ce dossier. Le chantier le laisse tel quel ; l'ADR de la tâche 1.1 doit-il le nommer comme exception ?
+- **Q1.** Tranchée le 2026-12-22 (D25) : l'ADR de la tâche 1.1 nomme `docs/editor/ui-screen-editor/` comme exception conservée.
 - **Q2.** `docs/editor/README.md` décrit `editor-inspector.md` comme « Partial » alors que son en-tête dit « Implemented ». La tâche du système S28 tranchera par le code ; si le code ne tranche pas, la question reviendra à l'auteur.
 - **Q3.** Le test en échec de la référence est consigné, pas corrigé. L'auteur veut-il le traiter hors de ce chantier avant la vérification finale, qui compare les résultats ?
 - **Q4.** Les copies utilisateur des règles (`~/.claude/`, `~/.codex/`) ne sont pas modifiées par ce chantier. Si elles citent encore des rôles de Pilotfish, la correction revient à l'auteur.
