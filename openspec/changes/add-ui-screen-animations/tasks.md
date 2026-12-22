@@ -91,7 +91,7 @@ Règle de toutes les décisions (décision de l'auteur du 2026-12-22) : « Toute
 
 ## 4. Éditeur d'écrans
 
-- [ ] 🧪 4.1 Dans `UIScreenPreviewPanel` :
+- [x] ✅ 4.1 Dans `UIScreenPreviewPanel` :
   - choisir une animation du document, la lire et la remettre à zéro par reconstruction de l'aperçu (design, décision 7) ;
   - signaler une animation invalide en la nommant ;
   - ne lancer aucune commande.
@@ -116,10 +116,11 @@ Règle de toutes les décisions (décision de l'auteur du 2026-12-22) : « Toute
 
   Validation faite : les deux solutions buildent ; suite complète 12154/12154.
 
-  Reste 🧪 : la vérification manuelle dans l'éditeur n'est pas faite. Étapes :
-  1. ouvrir `Projects/PixelUiSample`, puis `Screens/splash.uiscreen` depuis le Content Browser ;
-  2. choisir `Intro`, faire Play (le logo glisse, le texte clignote), puis Reset (retour aux valeurs du XAML) ;
-  3. renommer `lblPress` dans le JSON : l'animation apparaît « (invalid) » et Play est grisé.
+  Vérification manuelle faite le 2026-12-22, dans l'éditeur lancé par `--project Projects/PixelUiSample/PixelUiSample.json --open-asset Screens/splash.uiscreen --remote`. Captures par `casa-editor call capture.window`, clics par la souris système :
+  1. la ligne « Animation: Intro | Play | Reset » s'affiche ; l'aperçu montre la pose du XAML (logo hors champ, texte à opacité 0) ;
+  2. Play : le logo arrive à sa place, et le texte s'allume puis s'éteint d'une capture à l'autre (série de 10 captures toutes les 250 ms). Un second Play repart du début (logo de nouveau hors champ) ;
+  3. Reset : l'aperçu revient à la pose du XAML et y reste (aucun pixel allumé, 0,6 s puis 2,6 s après) ;
+  4. sur une copie du projet où `lblPress` est renommé `lblMissing` dans le JSON : « Intro (invalid) » en orange, Play grisé, et la barre d'état affiche « Animation 'Intro': root/2: cannot resolve element 'lblMissing'. ».
 
 ## 5. Sample, documentation et ADR
 
