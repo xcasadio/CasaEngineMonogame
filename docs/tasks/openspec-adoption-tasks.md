@@ -209,12 +209,13 @@ Chaque spec ne décrit que des comportements vus dans le code, avec le fichier s
 - Commit : `docs(openspec): add the baseline spec of the screen editor`
 - Note (2026-12-22) : 14 exigences, rédigée par un agent (sonnet) à partir du code et des docs « Implemented » ; chaque exigence cite sa source ; relue par la session principale ; `openspec validate --all` passe (seulement des avertissements « requirement text is very long »). Les docs ne disent rien d'explicite sur l'édition des animations ou des ui_commands : non écrit (architecture.md est Partial, seules ses parties confirmées sont reprises).
 
-### ⏳ T2.4 — Spec `animation2d`
+### ✅ T2.4 — Spec `animation2d`
 
 - Objectif : décrire les pistes d'Animation2d (Sprite, Position, Visible, DrawOrder, FlipX, FlipY, Rotation, Corners) et leur interpolation.
 - Sources : les types Animation2d du runtime.
 - Validation : `openspec validate`.
 - Commit : `docs(openspec): add the baseline spec of 2D animation`
+- Note (2026-12-22) : 17 exigences, rédigée par un agent (sonnet) à partir du code et des docs « Implemented » ; chaque exigence cite sa source ; relue par la session principale ; `openspec validate --all` passe (seulement des avertissements « requirement text is very long »). Vérifié : l'interpolation Step est la seule valeur de l'enum (Animation2dTrackData.cs:19) et le sampler lève NotSupportedException pour toute autre (Animation2dCompositionSampler.cs:218). AnimationType.PingPong existe mais le sampler ne distingue que Loop et non-Loop : omis.
 
 ### ⏳ T2.5 — Spec `sprite-rendering`
 
