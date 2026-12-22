@@ -37,7 +37,7 @@ The editor shows the properties of the selected object in `MGInspector`, the MGU
 | Cutscene | `CutsceneDetailsPanel` (history in `CutsceneAssetInspectorPanel`) | `cutscene` | cutscene document `SetProperty`, recorded by the cutscene panel |
 | UIScreen | `UIScreenInspectorPanel` | `uiscreen` | `UICommandStack` |
 
-Notes: the Physics, StaticModel and SubMesh component sections are rows of the control, not a separate grid. `CutsceneBindingComponentEditor` (ADR-0313) edits the cutscene of a `CutsceneBindingComponent` and its roles as properties shown by `CutsceneChoiceValueEditor` ("(none)", the choices, a stored value that is none of them marked "(missing)" and kept), and one number per play parameter.
+Notes: the Physics, StaticModel and SubMesh component sections are rows of the control, not a separate grid. `CutsceneBindingComponentEditor` (ADR-0313) edits the cutscene of a `CutsceneBindingComponent` and its roles as properties shown by `CutsceneChoiceValueEditor` ("(none)", the choices, a stored value that is none of them marked "(missing)" and kept), and one number per play parameter, then a "Companions" category (ADR-0356): one group per companion cutscene, with its cutscene, its `Start seconds` and Up, Down and Remove buttons, and an "Add companion" button. Each change of the list is one history entry.
 
 ## Undo and redo
 

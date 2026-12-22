@@ -402,6 +402,27 @@ Limits of the sound:
 - Stopping the music acts on the music player shared by the editor; `StopMusic` and a `PlayMusic` with a crossfade played by a cutscene act on it too. The voices are stopped only for the preview world.
 - No sample plays a sound: the sound is checked by tests with a fake audio backend, and by ear.
 
+### Companion cutscenes
+
+A camera cutscene often moves no actor itself: the actors are moved by another cutscene that the game plays at the same time, on another director (ADR-0302). The binding of the cutscene in the demo world can list such cutscenes as **companions** (key `companions` of the `CutsceneBindingComponent`, ADR-0356), and the preview plays them with the opened cutscene.
+
+- **Which.** The companions of the binding the preview already uses for the opened cutscene (see "Roles"). Each companion is played with its own binding in the same world, found by the same rule, with its roles and play parameters; without a binding it plays without roles, and a companion that declares a role is then `Invalid`. The companions of a companion's binding are not played (one level), and the status line says so.
+- **Directors.** The opened cutscene stays on the director of the world. Each companion gets an extra director of the world (`WorldRuntimeSystems.CreateCutsceneDirector()`), created at every launch and released before the world is rebuilt, when the preview stops and when the document closes. All advance on the time of the world, so a `CameraShot` of the opened cutscene that follows a bone animated by a companion reads the bone of the same update.
+- **Start.** `start_seconds` is the instant of the clock of the opened cutscene where the companion starts, rounded to the step: a companion is launched before the step where the clock reaches its start, give or take half a step (1/120 s). At 0, the companions are launched before the opened cutscene, in the order of the list. A positive start launches the companion at its instant, so a `RestoreTransform` of the companion goes back to the pose of that instant, as in the game. A negative start is a pre-roll: at each launch, before the opened cutscene starts, the world advances by fixed steps of 1/60 s, without sound and without counting them in the play time, until the earliest companion has played for the length of its offset; the timeline keeps its 0.
+- **Transport.** Play, pause, frame steps, speed, seeks and Restart act on the whole set, since everything advances with the world. Every replay from the start replays the companions from their start.
+- **End.** The state, the time and the end of the preview are those of the opened cutscene. When it ends, the companions still running are stopped; a stopped companion leaves its entities in their pose of that instant, and a clip it started goes on.
+- **Effects.** A companion's sounds, music, fades and its `ChangeWorld` act as in the opened cutscene. Its `ExitOnInput` is not armed: the simulated input stays the one of the opened cutscene, and the status line says that the companion's watch is not armed.
+- **Failures.** A companion whose asset is missing or cannot be loaded, whose binding names an entity the world lacks, or whose play is `Invalid` or `Failed` does not stop the opened cutscene.
+- **Status line.** After `Bindings: ...`, the line reads `Companions: '<name>' from <start> s, <state>` for each companion, separated by `;`: the state of its director (`Playing`, `Completed`, `Stopped` when the opened cutscene ended first, `Invalid`, `Failed`), `waiting` before its start, `not started` when the play ended before its start, `not played` when it cannot play, followed by the message of a failure.
+- **Not in the timeline.** Only the opened cutscene has rows and measured durations; the companions are only named in the status line.
+- **Sample.** `Projects/SkinnedAnimationSample`, `Cutscenes/ApproachCamera.cutscene`: its binding `CameraBindings` plays `Approach` as a companion; with `World camera` on, the camera follows the head of `Hero` while `Approach` walks it to `Enemy` and back.
+
+Limits of the companions:
+
+- The pre-roll of a negative start is made at once, at every launch, without the per-frame budget of a seek: its cost grows with the offset.
+- A stopped companion is not put back: the pose of its entities depends on the instant the opened cutscene ended.
+- The preview plays on the time of the editor world, while the game may play a cutscene on a game clock with fixed steps (ADR-0304). Compared with the game, the camera may be up to half a step of the game clock ahead or behind what it follows (about 33 ms at 15 steps per second), a wait or a gesture may end one game step earlier or later (about 67 ms at 15 steps per second), `damp` follows a close but not identical curve, and an action the game refuses under a stepped director is played without notice. The preview shows that the camera follows the motion; it is not a measuring tool and is not compared frame by frame with the game.
+
 ### Limits
 
 - Gameplay scripts are not updated in the preview (see "A live preview world"). A video played on a sprite does play.
