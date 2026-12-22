@@ -916,6 +916,8 @@ public sealed class VisualEffectRuntime
             SampleStepStart = anchor.BonePoseSample == EffectBonePoseSample.StepStart,
             InheritBoneRotation = anchor.InheritBoneRotation,
             OffsetInBoneSpace = anchor.OffsetInBoneSpace,
+            Axes = anchor.Axes,
+            Up = up.LengthSquared() > 0f ? Vector3.Normalize(up) : Vector3.Up,
             GroundHeight = anchor.GroundHeight,
         };
         if (anchor.Position.HasValue)
@@ -1828,6 +1830,8 @@ public sealed class VisualEffectRuntime
         public bool SampleStepStart;
         public bool InheritBoneRotation;
         public bool OffsetInBoneSpace;
+        public EffectAnchorAxes Axes;
+        public Vector3 Up;
         public float? GroundHeight;
         public bool RequireValidPlacement;
 
@@ -1843,8 +1847,10 @@ public sealed class VisualEffectRuntime
             Vector3 position;
             if (RequiresBonePose)
             {
-                // The joint of the bone, or the root of the target without a bone (ADR-0358).
-                if (!TryReadRigidFrame(world, out position, out rotation, out usedLogicalFallback))
+                // The joint of the bone, or the root of the target without a bone (ADR-0358); the axes from the root or its heading,
+                // the position still from the bone (ADR-0362).
+                if (!TryReadRigidFrame(world, out position, out rotation, out usedLogicalFallback)
+                    || (Axes != EffectAnchorAxes.Bone && !TryReadRootAxes(out rotation)))
                 {
                     return false;
                 }
@@ -1946,6 +1952,22 @@ public sealed class VisualEffectRuntime
             return IsFinite(position) && TryReadRigidRotation(matrix, out rotation);
         }
 
+        /// <summary>
+        /// The rigid rotation of the root of the resolved entity (ADR-0362), or only its heading about <see cref="Up"/>: the rotation
+        /// about up by the signed angle from the projection of the world forward to the projection of the forward of the root.
+        /// False when the root gives no proper rotation, or when a projection is shorter than 1e-6.
+        /// </summary>
+        public bool TryReadRootAxes(out Quaternion rotation)
+        {
+            rotation = default;
+            if (Sources[0].Entity.RootComponent is not { } root || !TryReadRigidRotation(root.WorldMatrixWithScale, out rotation))
+            {
+                return false;
+            }
+
+            return Axes != EffectAnchorAxes.RootYaw || TryReduceToHeading(rotation, Up, out rotation);
+        }
+
         private SkeletonPoseModel ReadBonePose(in CutsceneActionCoroutineFactory.SoundSource source, out bool usedLogicalFallback)
         {
             if (SampleStepStart && source.Mesh.StepStartAnchorPose is { } sample)
@@ -1997,6 +2019,25 @@ public sealed class VisualEffectRuntime
         Matrix joint = pose.GetTransform(source.Joint) * source.Mesh.WorldMatrixWithScale;
         position = joint.Translation;
         return IsFinite(position) && TryReadRigidRotation(joint, out rotation);
+    }
+
+    /// <summary>The heading of <paramref name="rotation"/> about <paramref name="up"/> (a unit vector), ADR-0362.</summary>
+    internal static bool TryReduceToHeading(Quaternion rotation, Vector3 up, out Quaternion heading)
+    {
+        heading = default;
+        Vector3 forward = Vector3.Transform(Vector3.Forward, rotation);
+        Vector3 projected = forward - up * Vector3.Dot(forward, up);
+        Vector3 reference = Vector3.Forward - up * Vector3.Dot(Vector3.Forward, up);
+        if (projected.Length() < 1e-6f || reference.Length() < 1e-6f)
+        {
+            return false;
+        }
+
+        projected.Normalize();
+        reference.Normalize();
+        float angle = MathF.Atan2(Vector3.Dot(Vector3.Cross(reference, projected), up), Vector3.Dot(reference, projected));
+        heading = Quaternion.CreateFromAxisAngle(up, angle);
+        return true;
     }
 
     private static bool TryReadRigidRotation(Matrix matrix, out Quaternion rotation)
