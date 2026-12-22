@@ -792,6 +792,24 @@ public sealed class CameraShotCutsceneActionTests
     }
 
     [Fact]
+    public void AnOrbitedPointWhoseSourceIsLostAtItsFirstPose_KeepsTheLiveValueWithoutAStep()
+    {
+        using var scene = new Scene();
+        // The point state is built directly: the action refuses a source that is not in the world when it starts.
+        Entity gone = scene.Mesh.Owner!;
+        scene.World.Entities.Remove(gone);
+        var orbit = new CameraShotOrbitData { Radius = 2f, Height = 1f, DegreesPerSecond = 90f, Seconds = 1f };
+        var sources = new[] { new CutsceneActionCoroutineFactory.SoundSource(gone, null, null, 0) };
+        var point = new CameraShotPointState(scene.World, true, null, sources, true, false, true, Vector3.Up, new Vector3(0f, 0.5f, 0f), orbit, new CameraShotTransitionData(), "the eye anchor entity 'Model'", "Shots");
+        Vector3 live = scene.Camera.LocalPosition;
+
+        // ADR-0360 R3: the orbit offset of the first pass (0 degrees: (0, 1, 2), not zero) is not part of the kept anchor.
+        point.Advance(scene.Director, scene.Camera, 1, StepSeconds);
+
+        AssertNear(live, point.Current, "first pose");
+    }
+
+    [Fact]
     public void AnOrbitAroundAFixedPoint_FollowsTheFormulaAtEachStep_AndKeepsItsLastValueAfterItsDuration()
     {
         using var scene = new Scene();
