@@ -39,7 +39,7 @@ public sealed class ParticleProjectFilesFormatTests(ITestOutputHelper output)
     /// The samples created after the base commit, written by the serializer: they are read and written back with the bytes of their
     /// file, at the version of their file.
     /// </summary>
-    private static readonly string[] WrittenSamples = Array.Empty<string>();
+    private static readonly string[] WrittenSamples = ["SkinnedAnimationSample/Particles/MeshMotionRows.particle"];
 
     [Fact]
     public void ProjectParticles_AreWrittenBackWithTheBytesOfTheBaseCommit()

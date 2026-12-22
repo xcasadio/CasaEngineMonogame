@@ -321,6 +321,47 @@
       "name": "AttachPoints",
       "file_name": "Cutscenes\\AttachPoints.cutscene",
       "asset_type": "cutscene"
+    },
+    {
+      "id": "be9ead23-c844-580b-ac1c-1cbcc8f957f8",
+      "name": "numbered-card-image-0",
+      "file_name": "Models\\MeshMotion\\numbered-card-image-0.png"
+    },
+    {
+      "id": "5102dd97-9a64-54c2-8ab5-7941d24a35e5",
+      "name": "numbered-card-image-0-texture",
+      "file_name": "Models\\MeshMotion\\numbered-card-image-0.texture"
+    },
+    {
+      "id": "c3190fb9-8c99-5de3-b21a-64b8027dc2b0",
+      "name": "numbered-card-material",
+      "file_name": "Models\\MeshMotion\\numbered-card.material"
+    },
+    {
+      "id": "ba3cf659-0d9c-5fb4-8e15-3e51b5c488bc",
+      "name": "numbered-card",
+      "file_name": "Models\\MeshMotion\\numbered-card.staticModel"
+    },
+    {
+      "id": "f1f9711a-8707-54ec-ab15-1d47ef0dedc8",
+      "name": "row-strip-image",
+      "file_name": "Textures\\MeshMotion\\row-strip.png"
+    },
+    {
+      "id": "ac5ae9b7-beee-5b2a-8f79-ed1bfda8caea",
+      "name": "row-strip",
+      "file_name": "Textures\\MeshMotion\\row-strip.texture"
+    },
+    {
+      "id": "343298d7-43b3-515d-8858-45fc6897bab9",
+      "name": "MeshMotionRows",
+      "file_name": "Particles\\MeshMotionRows.particle"
+    },
+    {
+      "id": "e16017c0-91c7-5361-bb03-8d67381502f2",
+      "name": "MeshMotion",
+      "file_name": "Effects\\MeshMotion.vfx",
+      "asset_type": "vfx"
     }
   ]
 }

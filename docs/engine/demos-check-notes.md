@@ -249,6 +249,14 @@ Set `CASAENGINE_VFX_TRAIL_SAMPLE` to the absolute folder of `Projects/SkinnedAni
 - Checked on 2026-12-21 with captures held at steps 0, 1 and 8 at 15 steps per second and at step 16 at 30, and complete replays at both rates. Author acceptance is pending.
 - The [sample README](../../Projects/SkinnedAnimationSample/README.md#trails-adr-0353) describes opening the same asset in the editor.
 
+### Mesh motion sample
+
+`Effects/MeshMotion.vfx` of `Projects/SkinnedAnimationSample` ([ADR-0357](../decisions/0357-effect-mesh-rotation-flipbook-and-particle-rows.md)) is checked in the editor preview, at 15 steps per second: a numbered card turned on three axes by a `rotation` track and animated by a mesh `flipbook` of two pages of 4 cells, and particles that play one row each. The [sample README](../../Projects/SkinnedAnimationSample/README.md#mesh-rotation-mesh-flipbooks-and-particle-rows-adr-0357) gives, for steps 0, 1, 2, 3, 4, 8, 9 and 16, the expected angles and the expected cell.
+
+- The card turns 6, 24 and 3 degrees per step about X, Y and Z; it shows cells 1 to 4 twice, then 5 to 8 twice, then 1 again at step 16.
+- Each particle keeps its row, discs or squares, for its whole life; the two rows appear among the particles of one play.
+- Captures of the editor preview at the eight steps were made on 2026-12-22 for the author's acceptance, which is pending.
+
 ## Cutscene manual clock demo
 
 The attack of the gestures demo, built in code, played on one pair of skinned actors by a director on a game-driven clock

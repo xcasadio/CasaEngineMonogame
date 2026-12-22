@@ -1,0 +1,121 @@
+{
+  "asset": {
+    "version": "2.0",
+    "generator": "CasaEngine mesh motion sample"
+  },
+  "scene": 0,
+  "scenes": [
+    {
+      "nodes": [
+        0
+      ]
+    }
+  ],
+  "nodes": [
+    {
+      "name": "numbered-card",
+      "mesh": 0
+    }
+  ],
+  "meshes": [
+    {
+      "primitives": [
+        {
+          "attributes": {
+            "POSITION": 0,
+            "NORMAL": 1,
+            "TEXCOORD_0": 2
+          },
+          "indices": 3,
+          "material": 0
+        }
+      ]
+    }
+  ],
+  "accessors": [
+    {
+      "bufferView": 0,
+      "componentType": 5126,
+      "count": 4,
+      "type": "VEC3",
+      "min": [
+        -0.5,
+        -0.5,
+        0
+      ],
+      "max": [
+        0.5,
+        0.5,
+        0
+      ]
+    },
+    {
+      "bufferView": 1,
+      "componentType": 5126,
+      "count": 4,
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 2,
+      "componentType": 5126,
+      "count": 4,
+      "type": "VEC2"
+    },
+    {
+      "bufferView": 3,
+      "componentType": 5123,
+      "count": 6,
+      "type": "SCALAR"
+    }
+  ],
+  "bufferViews": [
+    {
+      "buffer": 0,
+      "byteOffset": 0,
+      "byteLength": 48
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 48,
+      "byteLength": 48
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 96,
+      "byteLength": 32
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 128,
+      "byteLength": 12
+    }
+  ],
+  "buffers": [
+    {
+      "byteLength": 140,
+      "uri": "data:application/octet-stream;base64,AAAAvwAAAD8AAAAAAAAAvwAAAL8AAAAAAAAAPwAAAL8AAAAAAAAAPwAAAD8AAAAAAAAAAAAAAAAAAIA/AAAAAAAAAAAAAIA/AAAAAAAAAAAAAIA/AAAAAAAAAAAAAIA/AAAAAAAAAAAAAAAAAACAPwAAgD8AAIA/AACAPwAAAAAAAAEAAgAAAAIAAwA="
+    }
+  ],
+  "materials": [
+    {
+      "name": "numbered-card",
+      "pbrMetallicRoughness": {
+        "metallicFactor": 0,
+        "roughnessFactor": 1,
+        "baseColorTexture": {
+          "index": 0
+        }
+      }
+    }
+  ],
+  "images": [
+    {
+      "uri": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAABACAYAAADS1n9/AAABfElEQVR42u3boVUEMRQF0O0ARwHr8CsRKzA0QR0oDgZLDTSwBbCaGigBTwVwEDGY7IT8/GVy3zl/zMhc8SbJbL5k6mx+Hu/7XcqUfDxsU6bk8+0iZUqO99cpAwAAAAAAAAAAANC8eCXRAGqJBlBLNIDfWfoeAAAAAAAAAFoB1JJdAltA9CyBLSAAAAAAAAAAQAkcs+A9AWSXwFoAAAAAAAAAYK0bQed2GBRdAv9aEgEAAAAAAAAgaiOoBUTPw6DojaDswyAAAAAAAAAAOJcS6FKoW8EAAAAAAAAAAMA/ByCT/x4ukwO4enxNmZLLl6eUKXm+OaRMye72LmUAAAAAAAAAAAAATl6sUxMNoJbeAJamN4ClAQAAAAAAAIAoAKNLYMsCjyyBowEsfQ8AAAAAAAAAUSVwNIDRJbDHgq/6KwAAAAAAAIDVAogoiT1L4GwAhpdAAAAAAAAApgWgBPoKAAAAAAAAwD6AS6FuBQMAAAAAAAAAACsAIPP+Hv4N3K2KrIIpmysAAAAASUVORK5CYII="
+    }
+  ],
+  "textures": [
+    {
+      "source": 0
+    }
+  ]
+}

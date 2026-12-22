@@ -80,6 +80,8 @@ Lu dans le worktree `chantier/effect-mesh-motion`, créé depuis `a065f1ec1`. Au
 
 ## Équivalent moderne
 
+**Règle moderne.** Toute décision suit cette règle : le moteur implémente les features comme un moteur de jeu moderne (Unity, Unreal, Godot). On ne reproduit pas le fonctionnement interne d'une plateforme d'origine ; on n'ajoute pas d'exception de feature qui ne soit pas « moderne » ; un jeu ne doit pas avoir à contourner les features du moteur dans son code de gameplay. (Règle de l'auteur du 2026-12-22, transmise par le coordinateur.)
+
 | Point | Unity (Shuriken, VFX Graph, Shader Graph) | Unreal (Niagara) | Godot 4 | Choix de ce plan |
 |---|---|---|---|---|
 | 1. Rotation à clés | Angles d'Euler d'un `Transform` animés ; ordre documenté : « rotations are performed around the Z axis, the X axis, and the Y axis, in that order » ([Transform.eulerAngles](https://docs.unity3d.com/ScriptReference/Transform-eulerAngles.html)) | Orientation des maillages de particules par les modules de mise à jour ([Particle Update group reference](https://dev.epicgames.com/documentation/unreal-engine/particle-update-group-reference-for-niagara-effects-in-unreal-engine) ; contenu exact du module non relu pour ce plan) | Propriété `rotation` de `Node3D` animable, composée selon `rotation_order` (six ordres, défaut YXZ) ([Node3D](https://docs.godotengine.org/en/stable/classes/class_node3d.html)) | Piste `rotation` en degrés, trois axes, interpolée comme les autres pistes, composée comme `rotation_degrees`. Écart assumé : pas de vitesse angulaire intégrée (une piste linéaire à deux clés donne une vitesse constante, exacte au pas). |
@@ -253,7 +255,7 @@ Piste `rotation` (élément `mesh` seulement) et objet `flipbook` d'un `mesh` :
 - Commit : `feat(editor): edit mesh rotation tracks, mesh flipbooks and particle row modes`
 - Fait (2026-12-22) : la piste `rotation` est offerte par `GetAddableProperties` et éditée comme toute piste vectorielle (la timeline est générique, sans code de plus) ; groupe **Flipbook** du `mesh` par `VisualEffectAssetEditing.TrySetMeshFlipbook` et `TryEditMeshFlipbook` (édition sur une copie, refusée avec la raison du format) ; `cells_per_page` et `frames_per_page` égaux à leur défaut repassent à la clé absente ; un flipbook activé part de 10 images par seconde (`DefaultMeshFlipbookFramesPerSecond`, valeur d'éditeur : le format exige une valeur). Particules : lignes **Flipbook Animation**, **Flipbook Row Mode** et **Flipbook Row** ; `single_row` plus long que les colonnes est refusé avec sa raison, revenir à `whole_sheet` efface `row_mode` et `row` (que le format refuse hors `single_row`), la rangée est bornée à `rows − 1`. Aperçu : test de lecture au pas sans code d'aperçu. Build des deux solutions : 0 erreur ; tests `Editor` et `EditorServices` : 0 échec.
 
-### ⏳ T1.6 — Échantillon, documentation et recette sur captures
+### 🧪 T1.6 — Échantillon, documentation et recette sur captures
 
 - Objectif : un effet catalogué que l'éditeur ouvre et prévisualise, et les captures de recette.
 - Fichiers : `Projects/SkinnedAnimationSample/Effects/MeshMotion.vfx`, un modèle statique et un atlas de cases numérotées créés pour l'échantillon (aucune donnée tierce), un `.particle` à deux rangées, `Projects/SkinnedAnimationSample/README.md`, `docs/engine/visual-effects.md`, `docs/engine/particle-system-features.md`, `docs/engine/demos-check-notes.md`.
@@ -263,6 +265,7 @@ Piste `rotation` (élément `mesh` seulement) et objet `flipbook` d'un `mesh` :
   3. Documentation : clés, lois, limites, ordre de composition (T1.2).
 - Validation : `bash Tools/check-docs.sh --strict` ; échantillon ouvert dans l'éditeur ; captures remises à l'auteur. La tâche reste 🧪 jusqu'à sa recette.
 - Commit : `docs(effects): sample and document mesh rotation, mesh flipbooks and particle rows`
+- Fait (2026-12-22) : `Tools/generate-mesh-motion-sample.py` écrit une carte de 1 m (`Models/MeshMotion/`), un atlas de 4 × 2 cases numérotées de 1 à 8 (filtrage point), une bande de deux rangées (`Textures/MeshMotion/`), `Particles/MeshMotionRows.particle` (v6, `single_row` + `random`) et `Effects/MeshMotion.vfx` (v6, piste `rotation` de (0, 0, 0) à (180, 720, 90) en 2 s, flipbook 2 pages × 4 cases à 15 images/s), dans la forme exacte du sérialiseur ; les deux fichiers entrent dans les tests d'aller-retour (`VisualEffectTrailFormatTests`, `ParticleProjectFilesFormatTests`). Documentation : `visual-effects.md` (clés, lois, ordre Ry·Rx·Rz, limites), `particle-system-features.md`, `demos-check-notes.md`, README de l'échantillon (tableau des angles et cases attendus). Build des deux solutions : 0 erreur ; suite complète : 13 953 réussis, 0 échec ; `check-docs.sh --strict --only` sur les docs touchées. Captures de l'éditeur aux pas 0, 1, 2, 3, 4, 8, 9 et 16 (15 pas/s, commande `capture.window`) dans `D:/development/r7-runs/effect-mesh-motion-20261222/` avec leur README : chaque case vue est la case attendue, les deux rangées de particules sont présentes. Reste : la recette de l'auteur sur ces captures.
 
 ### ⏳ T1.7 — Vérification indépendante de la phase 1
 

@@ -21,6 +21,7 @@ An editor sample with a rigged character and its animation clips, to see a `.ske
 - `Cutscenes/UnboundPreview.cutscene`: a one-second sequence with a midpoint event, no roles, and no demo or startup world association. Use `Approach.cutscene` as the linked control.
 - `Models/AttachPoints/attach-point-rig.gltf` and `AttachPointRig.model`: a two-bone column, `root` and `arm`, whose glTF holds an empty node, `tip_socket`, under `arm`, offset to the side and turned by 45 degrees: an attach point (ADR-0354). Its clip `Swing` turns the arm. The model has no separate skeleton: its clips are those of the glTF. `Entities/AttachPointRig.entity` is the stand-in for the effect preview.
 - `Effects/AttachPointSpark.vfx`: a box marker and the `PreviewSparks` particles, both anchored on `$target` at `tip_socket` with the rotation of the node.
+- `Effects/MeshMotion.vfx`, `Models/MeshMotion/numbered-card.*`, `Textures/MeshMotion/row-strip.*` and `Particles/MeshMotionRows.particle`: a square card of 1 m whose UV cover one cell of an atlas of 4 × 2 numbered cells (1 to 4 warm, 5 to 8 cold), turned on three axes by a `rotation` track and animated by a mesh `flipbook` of two pages of 4 cells (ADR-0357), and particles that play one row each of a 4 × 2 sheet, orange discs or cyan squares, drawn at birth.
 - `Cutscenes/AttachPoints.cutscene` and `Audio/AttachPointBip.sound`: with its role `target` bound to the `AttachPointRig` entity of `DemoWorld.world` by the entity `AttachPointBindings`, the camera looks at `tip_socket`, the arm swings, the effect plays on the socket and a short spatial beep starts there and follows it. The beep is a synthesized tone.
 
 ## Open
@@ -143,3 +144,23 @@ Open `Particles/BillboardPivotBottom.particle` and select **Contact quad → Ren
 6. Without a pose to read, the **Bone** rows stay text fields: in a copy of the project, remove the binding from `AttachPointBindings`, or open the cutscene with no preview world.
 
 The rig, its clip and the beep were made for this repository and are distributed under its MIT license. To regenerate them, from the repository root with Python 3: `python Tools/generate-attach-points-sample.py Projects/SkinnedAnimationSample`. Identifiers are derived from the file paths; running the script again rewrites the same files, catalog entries and demo world entities.
+
+### Mesh rotation, mesh flipbooks and particle rows (ADR-0357)
+
+1. Open `Effects/MeshMotion.vfx`. Under **Preview**, keep **Steps per second** at **15** and use **Restart**, then **Step**. The card, 1.2 m above the origin, turns 6, 24 and 3 degrees per step about X, Y and Z (90, 360 and 45 degrees per second), composed Ry · Rx · Rz: Z first, then X, then Y. It shows one cell per step: cells 1 to 4 twice (steps 0 to 7), then 5 to 8 twice (steps 8 to 15), then 1 again at step 16. Below it, each particle plays the 4 cells of one row, discs or squares, drawn at its birth.
+
+   | Step | Angles X, Y, Z (degrees) | Cell shown |
+   |---|---|---|
+   | 0 | 0, 0, 0 | 1 |
+   | 1 | 6, 24, 3 | 2 |
+   | 2 | 12, 48, 6 | 3 |
+   | 3 | 18, 72, 9 | 4 |
+   | 4 | 24, 96, 12 | 1 |
+   | 8 | 48, 192, 24 | 5 |
+   | 9 | 54, 216, 27 | 6 |
+   | 16 | 96, 384, 48 | 1 |
+
+2. Select the card element. **Tracks** holds the `rotation` track, keys in degrees; the **Flipbook** group edits its grid, its pages, its images per second and its start image. A page that does not divide the cells, or zero images per second, is refused with its reason and adds no history entry.
+3. Open `Particles/MeshMotionRows.particle`: **Rendering** shows **Flipbook Animation** Single Row and **Flipbook Row Mode** Random. Save, close and reopen either file: both stay at version 6.
+
+The card, its atlas and the particle sheet were made for this repository and are distributed under its MIT license. To regenerate them, from the repository root with Python 3: `python Tools/generate-mesh-motion-sample.py Projects/SkinnedAnimationSample`. Identifiers are derived from the file paths; running the script again rewrites the same files and catalog entries.
