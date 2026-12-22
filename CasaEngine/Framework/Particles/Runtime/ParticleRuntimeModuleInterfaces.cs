@@ -76,7 +76,6 @@ internal sealed class FixedParticleEmitterRuntimeModules : IParticleEmitterIniti
         particle.FlipbookStartFrame = flipbook != null && flipbook.RandomStartFrame
             ? random.NextInt(0, flipbook.EffectiveFrameCount - 1)
             : 0;
-        particle.FlipbookFrame = ParticleEmitterRuntime.ResolveFlipbookFrame(flipbook, particle.FlipbookStartFrame, particle.Age, 0.0f);
 
         // Drawn last and only for a probability above 0, so an emitter without flips keeps the random sequence it always had.
         ParticleFlipModule flip = _definition.Flip;
@@ -116,6 +115,12 @@ internal sealed class FixedParticleEmitterRuntimeModules : IParticleEmitterIniti
             particle.WorldMeshOrientation = Quaternion.Concatenate(
                 ParticleMeshResources.Yaw(particle.MeshYawDegrees), worldEmissionRotation ?? ParticleMeshResources.EmitterOrientation(worldMatrix));
         }
+
+        // Drawn after every other draw (ADR-0357), so an emitter without a random row keeps the random sequence it always had.
+        particle.FlipbookRow = flipbook == null || flipbook.Animation != ParticleFlipbookAnimation.SingleRow
+            ? 0
+            : flipbook.DrawsRandomRow ? random.NextInt(0, Math.Max(1, flipbook.Rows) - 1) : flipbook.Row;
+        particle.FlipbookFrame = ParticleEmitterRuntime.ResolveFlipbookFrame(flipbook, particle.FlipbookStartFrame, particle.Age, 0.0f, particle.FlipbookRow);
     }
 
     /// <summary>
@@ -144,7 +149,7 @@ internal sealed class FixedParticleEmitterRuntimeModules : IParticleEmitterIniti
         {
             return false;
         }
-        particle.FlipbookFrame = ParticleEmitterRuntime.ResolveFlipbookFrame(_definition.Renderer.Flipbook, particle.FlipbookStartFrame, particle.Age, normalizedLifetime);
+        particle.FlipbookFrame = ParticleEmitterRuntime.ResolveFlipbookFrame(_definition.Renderer.Flipbook, particle.FlipbookStartFrame, particle.Age, normalizedLifetime, particle.FlipbookRow);
         return true;
     }
 
@@ -173,7 +178,7 @@ internal sealed class FixedParticleEmitterRuntimeModules : IParticleEmitterIniti
         {
             return false;
         }
-        particle.FlipbookFrame = ParticleEmitterRuntime.ResolveFlipbookFrameStep(_definition.Renderer.Flipbook, particle.FlipbookStartFrame, particle.AgeSteps, stepsPerSecond, normalizedLifetime);
+        particle.FlipbookFrame = ParticleEmitterRuntime.ResolveFlipbookFrameStep(_definition.Renderer.Flipbook, particle.FlipbookStartFrame, particle.AgeSteps, stepsPerSecond, normalizedLifetime, particle.FlipbookRow);
         return true;
     }
 

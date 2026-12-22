@@ -228,7 +228,7 @@ Piste `rotation` (élément `mesh` seulement) et objet `flipbook` d'un `mesh` :
 - Commit : `feat(effects): animate effect mesh textures with a cell flipbook`
 - Fait (2026-12-22) : constante `EffectUvTransform` lue par les deux sommets d'effet, `UvTransform` de `StaticEffectMaterial` posé à chaque `Bind`, valeur de `StaticModelEffectDrawValues` (P et L), image comptée depuis l'activation de l'élément (pas du jeu ou temps du monde). Constat : le clone du shader que garde le renderer de particules part des valeurs du shader partagé, case comprise ; l'identité vient de ce que chaque particule `Mesh` lie le `StaticModelEffectDraw` de son émetteur, qui ne pose jamais de case. Le test GPU le prouve sur le clone. Tests `Effects`, `Rendering` et particules : 0 échec ; build des deux solutions.
 
-### ⏳ T1.4 — Rangée fixe ou tirée du flipbook des particules
+### ✅ T1.4 — Rangée fixe ou tirée du flipbook des particules
 
 - Objectif : `single_row` avec `row_mode` `fixed` ou `random`, exact au pas.
 - Fichiers : `CasaEngine/Framework/Particles/Runtime/Particle.cs` (`FlipbookRow`), `ParticleRuntimeModuleInterfaces.cs` (tirage), `ParticleEmitterRuntime.cs` (`ResolveFlipbookFrame`, `ResolveFlipbookFrameStep`) ; tests `CasaEngine.Tests/Particles/ParticleFlipbookRowTests.cs`.
@@ -238,6 +238,7 @@ Piste `rotation` (élément `mesh` seulement) et objet `flipbook` d'un `mesh` :
   3. Tests : séquence aléatoire d'un émetteur sans `single_row` inchangée (mêmes valeurs pour la même graine) ; rangées tirées identiques pour une graine ; couverture des rangées sur 1 000 naissances ; cadence et courbe ; copie P et L d'ADR-0351 ; zéro allocation.
 - Validation : build ; tests `Particles`.
 - Commit : `feat(particles): play one flipbook row per particle, fixed or drawn at birth`
+- Fait (2026-12-22) : `Particle.FlipbookRow` posé à chaque naissance, la rangée `random` tirée en dernier, après l'orientation du mesh ; `FlipbookFrame` porte la case de l'atlas (`rangée × columns + image`), donc l'instantané d'ADR-0351 la copie sans code de plus. La case de naissance est calculée à la fin de la naissance (elle ne tire rien). Les séquences existantes sont gardées par `ParticleLegacyBaselineTests`, inchangés. Tests `Particle` : 528 réussis, 0 échec.
 
 ### ⏳ T1.5 — Éditeur de la phase 1
 
