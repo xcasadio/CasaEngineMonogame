@@ -201,12 +201,13 @@ Chaque spec ne décrit que des comportements vus dans le code, avec le fichier s
 - Commit : `docs(openspec): add the baseline spec of UI screen commands`
 - Note (2026-12-22) : 12 exigences, rédigée par un agent (sonnet) à partir du code et des docs « Implemented » ; chaque exigence cite sa source ; relue par la session principale ; `openspec validate --all` passe (seulement des avertissements « requirement text is very long »). Vérifié : la restriction avant wait_fade (DataDrivenScreen.cs:536, CheckWaits). Non écrits : autres champs de l'enveloppe .uiscreen (is_modal, focus_wrap, focus_markers, fonts, default_focus), navigation clavier et manette, effet exact d'OpenScreen et CloseScreen sur la pile d'écrans.
 
-### ⏳ T2.3 — Spec `screen-editor`
+### ✅ T2.3 — Spec `screen-editor`
 
 - Objectif : décrire ce que l'éditeur d'écrans sait faire aujourd'hui, avec ses limites (pas d'édition des animations).
 - Sources : `CasaEngine.EditorServices/ScreenEditor`.
 - Validation : `openspec validate`.
 - Commit : `docs(openspec): add the baseline spec of the screen editor`
+- Note (2026-12-22) : 14 exigences, rédigée par un agent (sonnet) à partir du code et des docs « Implemented » ; chaque exigence cite sa source ; relue par la session principale ; `openspec validate --all` passe (seulement des avertissements « requirement text is very long »). Les docs ne disent rien d'explicite sur l'édition des animations ou des ui_commands : non écrit (architecture.md est Partial, seules ses parties confirmées sont reprises).
 
 ### ⏳ T2.4 — Spec `animation2d`
 
