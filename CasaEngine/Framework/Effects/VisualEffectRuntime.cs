@@ -418,6 +418,10 @@ public sealed class VisualEffectRuntime
                 case VisualEffectProperty.Visible:
                     state.VisibleTrack = track;
                     break;
+                case VisualEffectProperty.Rotation:
+                    state.RotationTrack = track;
+                    state.RotationMultiplier = multiplier;
+                    break;
             }
         }
     }
@@ -442,12 +446,10 @@ public sealed class VisualEffectRuntime
         Vector3 rotation = mesh.RotationDegrees;
         if (rotation != Vector3.Zero)
         {
-            model.LocalOrientation = Quaternion.CreateFromYawPitchRoll(
-                MathHelper.ToRadians(rotation.Y),
-                MathHelper.ToRadians(rotation.X),
-                MathHelper.ToRadians(rotation.Z));
+            model.LocalOrientation = ComposeRotation(rotation);
         }
 
+        state.BaseRotationDegrees = rotation;
         state.ElementOrientation = model.LocalOrientation;
         state.Draw = draw;
         state.Root = model;
@@ -1287,8 +1289,36 @@ public sealed class VisualEffectRuntime
         }
     }
 
+    /// <summary>
+    /// The orientation of <c>rotation_degrees</c> (and of a <c>rotation</c> track, ADR-0357): <c>CreateFromYawPitchRoll(Y, X, Z)</c>,
+    /// the column-vector matrix Ry · Rx · Rz, so Z turns a vertex first, then X, then Y.
+    /// </summary>
+    internal static Quaternion ComposeRotation(Vector3 degrees)
+        => Quaternion.CreateFromYawPitchRoll(
+            MathHelper.ToRadians(degrees.Y),
+            MathHelper.ToRadians(degrees.X),
+            MathHelper.ToRadians(degrees.Z));
+
+    // ADR-0357: the angles of the track are added axis by axis to rotation_degrees, composed again, and written at every step, with
+    // the rotation the anchor keeps (follow: false included) applied after that of the element.
+    private void ApplyRotation(ElementState state)
+    {
+        if (state.RotationTrack == null)
+        {
+            return;
+        }
+
+        Vector4 value = Evaluate(state.RotationTrack, state.RotationMultiplier);
+        state.ElementOrientation = ComposeRotation(state.BaseRotationDegrees + new Vector3(value.X, value.Y, value.Z));
+        AnchorState anchor = state.Anchor;
+        state.Root.LocalOrientation = anchor is { InheritBoneRotation: true, HasLast: true }
+            ? Quaternion.Concatenate(state.ElementOrientation, anchor.Last.Rotation)
+            : state.ElementOrientation;
+    }
+
     private void ApplyMesh(ElementState state)
     {
+        ApplyRotation(state);
         ApplyScale(state);
         ApplyVisible(state);
         StaticModelEffectDraw draw = state.Draw;
@@ -1781,6 +1811,8 @@ public sealed class VisualEffectRuntime
         public EffectTrack BlendTrack;
         public EffectTrack LayeringTrack;
         public EffectTrack VisibleTrack;
+        public EffectTrack RotationTrack;
+        public float RotationMultiplier = 1f;
         public float ScaleMultiplier = 1f;
         public float ColorMultiplier = 1f;
         public float OpacityMultiplier = 1f;
@@ -1791,6 +1823,7 @@ public sealed class VisualEffectRuntime
         public AnchorState Anchor;
         public VelocityFrameState VelocityFrame;
         public Quaternion ElementOrientation = Quaternion.Identity;
+        public Vector3 BaseRotationDegrees;
         public Entity Entity;
         public SceneComponent Root;
         public StaticModelEffectDraw Draw;

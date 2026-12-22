@@ -202,7 +202,7 @@ Piste `rotation` (élément `mesh` seulement) et objet `flipbook` d'un `mesh` :
 - Commit : `feat(effects): add mesh rotation tracks, mesh flipbooks and particle row modes to the formats`
 - Fait (2026-12-22) : formats, validation et tests (`VisualEffectMeshMotionFormatTests`, `ParticleFlipbookRowFormatTests`, `ParticleProjectFilesFormatTests` pour R4, 16 `.particle` de `Projects/` avec les empreintes du sérialiseur de la base). Corrections liées : les tests qui attendaient la version 5 comme version courante (`ParticleEffectAssetJsonSerializerTests`, `VisualEffectTrailFormatTests`) et `VisualEffectAssetEditing.GetDefaultValue`, qui doit connaître la nouvelle propriété (défaut zéro, 8 pistes au lieu de 7). Build des deux solutions : 0 erreur ; suite complète : 13 912 réussis, 0 échec.
 
-### ⏳ T1.2 — Piste de rotation au runtime
+### ✅ T1.2 — Piste de rotation au runtime
 
 - Objectif : l'orientation d'un `mesh` suit sa piste `rotation` à chaque pas, exacte au pas et sans allocation.
 - Fichiers : `CasaEngine/Framework/Effects/VisualEffectRuntime.cs` (`ResolveTracks`, `BuildMesh`, `ApplyMesh` ou `Place`) ; tests `CasaEngine.Tests/Effects/VisualEffectMeshRotationTests.cs`.
@@ -213,6 +213,7 @@ Piste `rotation` (élément `mesh` seulement) et objet `flipbook` d'un `mesh` :
   4. Tests : valeur au pas k pour `step`, `linear`, `ease` ; `scale_by` ; héritage d'os ; **`follow: false` + `inherit_bone_rotation` + piste `rotation` (R2)** : l'ancre garde son `Last` et l'orientation de l'élément est quand même réécrite à chaque pas, composée avec la rotation gardée de l'ancre ; horloge de rendu (orientation interpolée par slerp entre deux pas) ; zéro allocation sur 200 pas.
 - Validation : build ; tests `Effects`.
 - Commit : `feat(effects): drive the orientation of effect meshes with a rotation track`
+- Fait (2026-12-22) : `ComposeRotation` partagée par `BuildMesh` et la piste, orientation réécrite à chaque pas dans `ApplyMesh` (avec la rotation gardée de l'ancre, `follow: false` compris). L'ordre Ry·Rx·Rz est écrit dans ADR-0357 ; `visual-effects.md` le reçoit en T1.6 avec la documentation de la phase. Tests `Effects` : 329 réussis, 0 échec. Le test d'horloge de rendu lit P et L après le commit du pas 2 (un commit au même instant garde l'état P, comme `AtAlphaOne_TheLastStepIsDrawn_AndACommitAtTheSameInstantKeepsTheStateBefore`).
 
 ### ⏳ T1.3 — Flipbook d'un `mesh` : shader, matériau et runtime
 
