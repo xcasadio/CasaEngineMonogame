@@ -193,12 +193,13 @@ Chaque spec ne décrit que des comportements vus dans le code, avec le fichier s
 - Commit : `docs(openspec): add the baseline spec of cutscene actions`
 - Note (2026-12-22) : 18 exigences, rédigée par un agent (sonnet) à partir du code et des docs « Implemented » ; chaque exigence cite sa source ; relue par la session principale ; `openspec validate --all` passe (seulement des avertissements « requirement text is very long »). Vérifié : CutsceneActionTypes.cs liste 32 types (et non 33), aucun n'anime l'échelle ni la rotation. Non écrits faute de lecture du runtime : sémantique d'arrêt de MoveTo/NavigateTo, cas d'échec, valeur par défaut du blend_mode de FadeScreen.
 
-### ⏳ T2.2 — Spec `ui-screen-commands`
+### ✅ T2.2 — Spec `ui-screen-commands`
 
 - Objectif : décrire les commandes d'écran UI (OpenScreen, CloseScreen, ChangeWorld, PlaySound, Quit, FadeScreen, WaitFade) et le format `.uiscreen`.
 - Sources : `UIScreenActionType` et son exécution.
 - Validation : `openspec validate`.
 - Commit : `docs(openspec): add the baseline spec of UI screen commands`
+- Note (2026-12-22) : 12 exigences, rédigée par un agent (sonnet) à partir du code et des docs « Implemented » ; chaque exigence cite sa source ; relue par la session principale ; `openspec validate --all` passe (seulement des avertissements « requirement text is very long »). Vérifié : la restriction avant wait_fade (DataDrivenScreen.cs:536, CheckWaits). Non écrits : autres champs de l'enveloppe .uiscreen (is_modal, focus_wrap, focus_markers, fonts, default_focus), navigation clavier et manette, effet exact d'OpenScreen et CloseScreen sur la pile d'écrans.
 
 ### ⏳ T2.3 — Spec `screen-editor`
 
