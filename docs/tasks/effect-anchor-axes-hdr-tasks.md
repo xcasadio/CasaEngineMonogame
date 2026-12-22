@@ -184,7 +184,7 @@ Les pages citées sont relues en T0.1 ; une page qui ne dit pas ce que ce tablea
 
 ## Phase 0 — Décisions
 
-### ⏳ T0.1 — ADR-0362 (placement) et ADR-0363 (couleurs HDR)
+### ✅ T0.1 — ADR-0362 (placement) et ADR-0363 (couleurs HDR)
 
 - Objectif : enregistrer en anglais les choix approuvés des points ouverts, avec l'équivalent moderne cité. Si O17 est tranché pour une seule ADR, ADR-0362 couvre les trois points et ADR-0363 n'est pas créée.
 - Fichiers : `docs/decisions/0362-effect-anchor-axes-and-mesh-position-tracks.md`, `docs/decisions/0363-hdr-colours-for-effect-meshes-and-particles.md` (titres indicatifs), `docs/decisions/README.md`.
@@ -195,6 +195,7 @@ Les pages citées sont relues en T0.1 ; une page qui ne dit pas ce que ce tablea
   4. Les indexer.
 - Validation : `bash Tools/check-docs.sh --strict` ; contrôle de nommage.
 - Commit : `docs(decisions): record effect anchor axes, mesh position tracks and HDR effect colours`
+- Fait (2026-12-22) : ADR-0362 et ADR-0363 `Proposed`, indexées. Pages relues (copies hors dépôt dans `D:/development/r7-runs/effect-anchor-axes-hdr-20261222/docs-pages/`) : Unreal `FAttachmentTransformRules` (règles séparées de position, rotation, échelle), Unity `PositionConstraint`, `RotationConstraint` (`rotationAxis` : « The axes affected »), `Transform.localPosition`, Godot `RemoteTransform3D` (`update_position`, `update_rotation`, `update_scale`) ; Unity `ColorUsageAttribute.hdr`, `GradientUsageAttribute.hdr` et le manuel du sélecteur HDR (« each positive step along the slider provides twice as much light ») ; Godot `Color` (« values greater than 1.0, for overbright or HDR »). Retirés de l'ADR faute de lecture : `SpawnSystemAtLocation` d'Unreal, l'« Emissive Color » des matériaux Unreal. Constat sur la citation Unity (O10) : les pages lues ne disent pas dans quel espace une couleur HDR est stockée ; l'ADR-0363 l'écrit et ne dit pas « comme Unity » pour l'espace, seulement pour l'intensité qui double la lumière. Borne d'édition retenue (R6) : 100 par canal, celle de `Vector3ColorEditor`. Contrôle docs par le port Python de `check-docs.sh --strict` (`D:/development/r7-runs/camera-orbit-20261222/verify/check-docs/check_docs_port.py`) : 789 fichiers, 0 violation.
 
 ---
 
