@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
 # Checks the layout of docs/ (see docs/decisions, "documentation layout").
 #
-# Usage: bash Tools/check-docs.sh [--strict] [--no-header] [--root <dir>] [--only <file>...]
+# Usage: bash Tools/check-docs.sh [--strict] [--no-header] [--require-verification] [--root <dir>] [--only <file>...]
 #
 #   --strict     exit 1 when at least one violation is found
-#   --no-header  skip the header block check of docs/engine and docs/editor
+#   --no-header  skip the header block check of the document folders
+#   --require-verification
+#                also report the documents whose header block has no "Verification" line
 #   --root       tree to check (default: the repository that holds this script)
 #   --only       must come last; limits the per-file checks to the listed files
 #
@@ -12,8 +14,13 @@
 #   NO-README   folder holding .md files without a README.md
 #   NOT-INDEXED .md file whose name is not cited by the README.md of its folder
 #   BROKEN-LINK relative Markdown link whose target does not exist
-#   MISSING-DOC docs/(engine|editor)/*.md path cited outside docs/ that does not exist
-#   NO-HEADER   docs/engine or docs/editor file without "Status:" and "Verified against:" in its first 12 lines
+#   MISSING-DOC docs/(engine|editor|architecture|tutorials)/*.md path cited outside docs/ that does not exist
+#   NO-HEADER   document without "Status:" and "Verified against:" in its first 12 lines
+#   NO-VERIFICATION
+#               document without "**Verification:**" in its first 12 lines (only with --require-verification)
+#
+# The document folders are docs/engine, docs/editor, docs/architecture and docs/tutorials
+# (ADR-0173, ADR-0321). Their README.md files carry no header block.
 #
 # Broken links found in read-only files (existing audits, numbered ADRs) are printed
 # as INFO-LINK and never counted: those files cannot be edited. A link that leaves the
@@ -24,6 +31,7 @@ set -u
 
 strict=0
 header=1
+require_verification=0
 root="$(cd "$(dirname "$0")/.." && pwd)"
 only=()
 
@@ -31,6 +39,7 @@ while [ $# -gt 0 ]; do
   case "$1" in
     --strict) strict=1 ;;
     --no-header) header=0 ;;
+    --require-verification) require_verification=1 ;;
     --root) shift; root="$1" ;;
     --only) shift; only=("$@"); break ;;
     *) echo "unknown argument: $1" >&2; exit 2 ;;
@@ -135,7 +144,7 @@ done < "$out.links"
 
 # --- doc paths cited outside the documents ------------------------------------
 if [ ${#only[@]} -eq 0 ]; then
-  rg -o --no-line-number --with-filename --path-separator // 'docs/(engine|editor)/[A-Za-z0-9_./-]+\.md' \
+  rg -o --no-line-number --with-filename --path-separator // 'docs/(engine|editor|architecture|tutorials)/[A-Za-z0-9_./-]+\.md' \
      -g '!docs/**' -g '!CasaEngine.Tests/UI/MainMenuScreenTests.cs' -g '!MGUI/**' -g '!NvgSharp/**' -g '!Tools/check-docs.sh' . 2>/dev/null \
     | LC_ALL=C sort -u \
     | while IFS= read -r line; do
@@ -147,13 +156,27 @@ fi
 # --- header block -------------------------------------------------------------
 if [ "$header" -eq 1 ]; then
   while IFS= read -r f; do
-    case "$f" in docs/engine/*|docs/editor/*) ;; *) continue ;; esac
+    case "$f" in docs/engine/*|docs/editor/*|docs/architecture/*|docs/tutorials/*) ;; *) continue ;; esac
     [ "${f##*/}" = "README.md" ] && continue
     in_scope "$f" || continue
     top="$(head -n 12 "$f")"
     case "$top" in
       *"Status:"*"Verified against:"*) ;;
       *) printf 'NO-HEADER\t%s\t\n' "$f" >> "$out" ;;
+    esac
+  done < "$out.files"
+fi
+
+# --- verification line of the header block (ADR-0321) ---------------------------
+if [ "$require_verification" -eq 1 ]; then
+  while IFS= read -r f; do
+    case "$f" in docs/engine/*|docs/editor/*|docs/architecture/*|docs/tutorials/*) ;; *) continue ;; esac
+    [ "${f##*/}" = "README.md" ] && continue
+    in_scope "$f" || continue
+    top="$(head -n 12 "$f")"
+    case "$top" in
+      *"**Verification:**"*) ;;
+      *) printf 'NO-VERIFICATION\t%s\t\n' "$f" >> "$out" ;;
     esac
   done < "$out.files"
 fi
