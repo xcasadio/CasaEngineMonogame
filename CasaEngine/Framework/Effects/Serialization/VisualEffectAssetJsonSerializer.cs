@@ -198,10 +198,17 @@ public static class VisualEffectAssetJsonSerializer
 
             ValidateDissolveKeys(element, elementNode, path, version, errors);
 
-            if (element != null && version < VisualEffectAsset.PlacementVersion
-                && GetAnyAnchor(element) is { Axes: not EffectAnchorAxes.Bone })
+            if (element != null && version < VisualEffectAsset.PlacementVersion)
             {
-                AddError(errors, Join(path, "anchor.axes"), "requires visual effect version 9.");
+                if (GetAnyAnchor(element) is { Axes: not EffectAnchorAxes.Bone })
+                {
+                    AddError(errors, Join(path, "anchor.axes"), "requires visual effect version 9.");
+                }
+
+                if (element.FindTrack(VisualEffectProperty.Position) != null)
+                {
+                    AddError(errors, Join(path, "tracks.position"), "requires visual effect version 9.");
+                }
             }
 
             if (element != null)
@@ -227,9 +234,10 @@ public static class VisualEffectAssetJsonSerializer
     private static bool UsesAnchorDraw(VisualEffectElement element)
         => GetAnchor(element) is { } anchor && (anchor.BoneWalk != null || anchor.UsesRootAxes);
 
-    // ADR-0362: an anchor that takes its axes from another source than its bone (a trail too, so that the validator reports it).
+    // ADR-0362: an anchor that takes its axes from another source than its bone, or a position track (on any element, so that the
+    // validator reports them where they are not allowed).
     private static bool UsesPlacement(VisualEffectElement element)
-        => GetAnyAnchor(element) is { Axes: not EffectAnchorAxes.Bone };
+        => GetAnyAnchor(element) is { Axes: not EffectAnchorAxes.Bone } || element.FindTrack(VisualEffectProperty.Position) != null;
 
     private static EffectAnchorData? GetAnyAnchor(VisualEffectElement element)
         => element is VisualEffectTrailElement trail ? trail.Anchor : GetAnchor(element);

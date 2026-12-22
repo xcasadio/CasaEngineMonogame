@@ -58,6 +58,12 @@ public enum VisualEffectProperty
 
     /// <summary>The width of the edge band of the dissolve, in noise units, 0 to 1 (ADR-0359, bound meshes only).</summary>
     DissolveEdgeWidth,
+
+    /// <summary>
+    /// Metres added to the position of the anchor, a vector in the axes of the offset of the anchor (meshes only, ADR-0362): the
+    /// model is placed at this pivot and grows and turns about it.
+    /// </summary>
+    Position,
 }
 
 /// <summary>A property and the track that animates it.</summary>
@@ -98,6 +104,7 @@ public static class VisualEffectProperties
             VisualEffectProperty.DissolveAmount => "dissolve_amount",
             VisualEffectProperty.DissolveEdgeColor => "dissolve_edge_color",
             VisualEffectProperty.DissolveEdgeWidth => "dissolve_edge_width",
+            VisualEffectProperty.Position => "position",
             _ => throw new ArgumentOutOfRangeException(nameof(property), property, "Unknown effect property."),
         };
     }
@@ -141,14 +148,16 @@ public static class VisualEffectProperties
             VisualEffectProperty.DissolveAmount => EffectTrackKind.Number,
             VisualEffectProperty.DissolveEdgeColor => EffectTrackKind.Color,
             VisualEffectProperty.DissolveEdgeWidth => EffectTrackKind.Number,
+            VisualEffectProperty.Position => EffectTrackKind.Vector3,
             _ => throw new ArgumentOutOfRangeException(nameof(property), property, "Unknown effect property."),
         };
     }
 
     /// <summary>
     /// True when an element of this type can animate the property: a mesh takes every property but the layering and the
-    /// dissolve (the rotation only on a mesh, ADR-0357); the meshes of an entity take every property but the scale, the colour
-    /// and the rotation (a skinned mesh has the base tint, not a colour multiplier: use <c>tint_color</c> and <c>tint_amount</c>),
+    /// dissolve (the rotation and the position only on a mesh, ADR-0357, ADR-0362); the meshes of an entity take every property
+    /// but the scale, the colour, the rotation and the position (a skinned mesh has the base tint, not a colour multiplier: use
+    /// <c>tint_color</c> and <c>tint_amount</c>),
     /// and they alone take the dissolve (ADR-0359); a particle element takes the scale and the visibility; a trail takes the
     /// colour, the opacity, the blend mode and the visibility (ADR-0353).
     /// </summary>
@@ -159,7 +168,7 @@ public static class VisualEffectProperties
             VisualEffectElementType.Mesh => property != VisualEffectProperty.Layering && !IsDissolve(property),
             VisualEffectElementType.Particles => property is VisualEffectProperty.Scale or VisualEffectProperty.Visible,
             VisualEffectElementType.BoundMeshes => property is not (VisualEffectProperty.Scale or VisualEffectProperty.Color
-                or VisualEffectProperty.Rotation),
+                or VisualEffectProperty.Rotation or VisualEffectProperty.Position),
             VisualEffectElementType.Trail => property is VisualEffectProperty.Color or VisualEffectProperty.Opacity
                 or VisualEffectProperty.Blend or VisualEffectProperty.Visible,
             _ => false,

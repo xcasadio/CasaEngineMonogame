@@ -471,6 +471,10 @@ public sealed class VisualEffectRuntime
                     state.DissolveEdgeWidthTrack = track;
                     state.DissolveEdgeWidthMultiplier = multiplier;
                     break;
+                case VisualEffectProperty.Position:
+                    state.PositionTrack = track;
+                    state.PositionMultiplier = multiplier;
+                    break;
             }
         }
     }
@@ -1529,8 +1533,25 @@ public sealed class VisualEffectRuntime
         return Math.Abs(value - nearest) < 1e-9 ? nearest : Math.Floor(value);
     }
 
+    // ADR-0362: the pivot of the model is the position of the anchor (offset and ground_height included) plus the track, in the axes
+    // of the offset; written at every step from the placement the anchor keeps (follow: false included). Neither the scale nor
+    // the orientation of the element moves it. Without a placement the element keeps its place, as without the track.
+    private void ApplyPosition(ElementState state)
+    {
+        AnchorState anchor = state.Anchor;
+        if (state.PositionTrack == null || anchor is not { HasLast: true })
+        {
+            return;
+        }
+
+        Vector4 value = Evaluate(state.PositionTrack, state.PositionMultiplier);
+        var pivot = new Vector3(value.X, value.Y, value.Z);
+        state.Root.LocalPosition = anchor.Last.Position + (anchor.OffsetInBoneSpace ? Vector3.Transform(pivot, anchor.Last.Rotation) : pivot);
+    }
+
     private void ApplyMesh(ElementState state, double time)
     {
+        ApplyPosition(state);
         ApplyRotation(state);
         ApplyFlipbook(state, time);
         ApplyScale(state);
@@ -2106,7 +2127,9 @@ public sealed class VisualEffectRuntime
         public EffectTrack LayeringTrack;
         public EffectTrack VisibleTrack;
         public EffectTrack RotationTrack;
+        public EffectTrack PositionTrack;
         public float RotationMultiplier = 1f;
+        public float PositionMultiplier = 1f;
         public EffectTrack DissolveAmountTrack;
         public EffectTrack DissolveEdgeColorTrack;
         public EffectTrack DissolveEdgeWidthTrack;

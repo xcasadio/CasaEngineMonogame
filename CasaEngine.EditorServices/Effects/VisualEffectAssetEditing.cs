@@ -511,7 +511,7 @@ public static class VisualEffectAssetEditing
     /// <summary>
     /// Gives <paramref name="element"/> a track for <paramref name="property"/> with one key at time 0 that holds the value the
     /// property has without a track (a scale of 1, a white colour, an opacity of 1, no tint, alpha blending, all layers, visible,
-    /// no rotation added to <c>rotation_degrees</c>, no dissolve), or, for the edge of the dissolve, a suggested orange edge
+    /// no rotation added to <c>rotation_degrees</c>, no dissolve, the pivot on the anchor), or, for the edge of the dissolve, a suggested orange edge
     /// 0.09 wide (ADR-0359).
     /// False when the element cannot animate the property or already has a track for it.
     /// </summary>
@@ -826,6 +826,7 @@ public static class VisualEffectAssetEditing
             VisualEffectProperty.DissolveAmount => new Vector4(0f, 0f, 0f, 0f),
             VisualEffectProperty.DissolveEdgeColor => new Vector4(1f, 0.43f, 0.2f, 0f),
             VisualEffectProperty.DissolveEdgeWidth => new Vector4(0.09f, 0f, 0f, 0f),
+            VisualEffectProperty.Position => Vector4.Zero,
             _ => throw new ArgumentOutOfRangeException(nameof(property), property, "Unknown effect property."),
         };
     }

@@ -144,7 +144,7 @@ Les pages citées sont relues en T0.1 ; une page qui ne dit pas ce que ce tablea
 | D3 | R2 : facteur final `lerp(k, 1, tint_amount)` dans `ShadeEffect`. |
 | D4 | R3 : `base = c / k` et `k` calculés sur le CPU. |
 | D5 | R4 : intensité de départ = `start_color.EvaluateIntensity(0)`. |
-| D6 | R5 : piste `position` sans ancre : position de la racine à l'activation, axes du monde. |
+| D6 | R5 : piste `position` sans ancre : position de la racine à l'activation, axes du monde. Constat de T2.1 : ce cas n'existe pas au runtime, un élément sans ancre prend celle du jeu et, sans les deux, le jeu est déjà refusé ; ADR-0362 l'écrit, le refus est testé. |
 | D7 | R6 : la clé `hdr_color` enregistre l'éditeur existant `Vector3ColorEditor` ; une seule borne d'édition, écrite dans ADR-0363. |
 | D8 | Deux ADR : ADR-0362 (placement), ADR-0363 (couleurs HDR). |
 
@@ -241,7 +241,7 @@ Les pages citées sont relues en T0.1 ; une page qui ne dit pas ce que ce tablea
 
 ## Phase 2 — Position d'un `mesh` d'effet (point 2)
 
-### ⏳ T2.1 — Format et runtime de la piste `position`
+### ✅ T2.1 — Format et runtime de la piste `position`
 
 - Objectif : le modèle d'un `mesh` est posé au pivot que donne la piste, et grandit et tourne autour de lui.
 - Fichiers : `VisualEffectElements.cs` (`VisualEffectProperty.Position` en dernier, `GetFixedKind` : `Vector3`, `IsAllowed` : `mesh` seulement), sérialiseur (refus sous v8 avec `elements[i].tracks.position`), validateur, `VisualEffectRuntime.cs` (`ResolveTracks`, `Place`, `ApplyMesh`), `CasaEngine.EditorServices/Effects/VisualEffectAssetEditing.cs` (`GetDefaultValue` connaît la propriété, défaut zéro) ; tests `CasaEngine.Tests/Effects/VisualEffectMeshPositionTests.cs`, ajout aux tests de format.
@@ -251,6 +251,7 @@ Les pages citées sont relues en T0.1 ; une page qui ne dit pas ce que ce tablea
   3. Tests : modèle d'échelle 0 → 2 autour d'un pivot à 1 m (le pivot ne bouge pas avec l'échelle, un sommet à (0, 1, 0) du modèle passe de 1 m à 3 m) ; `scale_by` sur la piste seule (deuxième échelle, celle du décalage) ; `offset_in_bone_space` avec `axes: root` (pivot dans le repère de la racine) ; `ground_height` puis piste ; `follow: false` ; piste `rotation` sans effet sur la position ; horloge de rendu (position interpolée entre deux pas) ; refus sur `particles`, `bound_meshes` et `trail` ; `mesh` sans ancre (R5) ; zéro allocation sur 200 pas.
 - Validation : build ; tests `Effects`.
 - Commit : `feat(effects): place effect meshes with a position track around their pivot`
+- Fait (2026-12-23) : `VisualEffectProperty.Position` (`position`, `Vector3`), permise sur `mesh` seulement (`bound_meshes` l'exclut, `particles` et `trail` ne la listent pas) ; `UsesPlacement` la compte pour la version 9, refus sous v8 à `elements[i].tracks.position` ; `ApplyPosition`, appelée en tête d'`ApplyMesh` : `Root.LocalPosition = Last.Position + R × piste`, R = rotation de l'ancre avec `offset_in_bone_space`, identité sinon, à chaque pas depuis le placement gardé (`follow: false` compris) ; défaut zéro dans `GetDefaultValue`. Constat sur R5 : `BuildAnchor` refuse déjà un élément sans ancre quand le jeu n'en donne pas (« the element has no anchor and the play gives none ») ; il n'y a donc pas de base « racine à l'activation » à écrire. ADR-0362 corrigée dans ce sens ; tant que l'ancre n'a jamais été lue, l'élément garde sa place et la piste n'est pas appliquée. Une ancre `position` fixe est dessinée sur l'horloge du directeur (règle existante) : le test d'horloge de rendu la lui donne. Tests `VisualEffectMeshPositionTests` (10 : pivot et échelle 0 → 2, `scale_by` sur le décalage seul, repère de la racine, après `ground_height`, `follow` vrai et faux, rotation sans effet, refus sans ancre et ancre du jeu, zéro allocation sur 200 pas, position interpolée entre deux pas) ; format dans `VisualEffectAnchorAxesFormatTests` (+5 : aller-retour v9, refus sous v8, refus sur `particles`, `bound_meshes`, `trail`) ; `VisualEffectAssetEditingTests.AddTrack_…` compte 9 pistes. Build des deux solutions : 0 erreur ; suite complète (sans `--no-build`) : 14 249 réussis, 1 échec, `VideoSpriteComponentGpuTests.InitializeWithWorld_WhenTheFirstPictureCannotBeDecoded_ThrowsDisposesThePlayer_AndReleasesTheHold` (test GPU vidéo sans lien), 14 sur 14 trois fois relancé seul.
 
 ### ⏳ T2.2 — Éditeur de la phase 2
 

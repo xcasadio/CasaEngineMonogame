@@ -7,7 +7,7 @@ using Xunit;
 
 namespace CasaEngine.Tests.Effects;
 
-/// <summary>The axes source of an anchor: version 9 format, default and validation (ADR-0362).</summary>
+/// <summary>The axes source of an anchor and the position track of a mesh: version 9 format, default and validation (ADR-0362).</summary>
 public sealed class VisualEffectAnchorAxesFormatTests
 {
     private const string ModelId = "11111111-1111-1111-1111-111111111111";
@@ -178,6 +178,80 @@ public sealed class VisualEffectAnchorAxesFormatTests
             SegmentLifetimeSeconds = 0.5,
         });
         AssertError(asset.Validate(), "elements[0].anchor.axes", "The base and the tip are in the axes of the bone");
+        Assert.Equal(9, (int)Save(asset)["version"]!);
+    }
+
+    private static string PositionTrackJson(int version = 9, string type = "mesh", string source = "\"model\": \"" + ModelId + "\"") => $$"""
+        {
+          "id": "66666666-6666-6666-6666-666666666666",
+          "name": "Pivot",
+          "type": "VisualEffectAsset",
+          "version": {{version}},
+          "schema_version": {{version}},
+          "duration_seconds": 1.0,
+          "elements": [
+            {
+              "type": "{{type}}",
+              {{source}},
+              "anchor": { "position": { "x": 0.0, "y": 0.0, "z": 0.0 } },
+              "tracks": {
+                "position": {
+                  "keys": [
+                    { "t": 0.0, "v": { "x": 0.0, "y": 1.0, "z": 0.0 } },
+                    { "t": 1.0, "v": { "x": 0.0, "y": 1.5, "z": 0.0 } }
+                  ]
+                }
+              }
+            }
+          ]
+        }
+        """;
+
+    [Fact]
+    public void APositionTrack_IsReadAndWrittenBackAtVersion9()
+    {
+        VisualEffectAsset asset = Load(PositionTrackJson());
+        Assert.True(asset.Validate().IsValid, string.Join("; ", asset.Validate().Errors));
+        EffectTrack track = asset.Elements[0].FindTrack(VisualEffectProperty.Position)!;
+        Assert.Equal(EffectTrackKind.Vector3, track.Kind);
+        Assert.Equal(new Vector3(0f, 1.5f, 0f), new Vector3(track.Keys[1].Value.X, track.Keys[1].Value.Y, track.Keys[1].Value.Z));
+
+        JObject saved = Save(asset);
+        Assert.Equal(VisualEffectAsset.PlacementVersion, (int)saved["version"]!);
+        Assert.True(JToken.DeepEquals(JObject.Parse(PositionTrackJson()), saved), saved.ToString());
+    }
+
+    [Fact]
+    public void APositionTrack_IsRefusedUnderVersion8WithItsPath()
+    {
+        AssertError(Load(PositionTrackJson(version: 8)).Validate(), "elements[0].tracks.position", "requires visual effect version 9");
+    }
+
+    [Theory]
+    [InlineData("particles", "\"particle\": \"" + ParticleId + "\"")]
+    [InlineData("bound_meshes", "\"target\": \"$target\"")]
+    public void APositionTrack_IsRefusedOnOtherElementsThanMeshes(string type, string source)
+    {
+        VisualEffectValidationResult result = Load(PositionTrackJson(type: type, source: source)).Validate();
+        Assert.Contains(result.Errors, error => error.Message.Contains("cannot animate position", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void APositionTrack_IsRefusedOnATrail()
+    {
+        var asset = new VisualEffectAsset { DurationSeconds = 1.0 };
+        var trail = new VisualEffectTrailElement
+        {
+            Anchor = new EffectAnchorData { Target = "Actor", Bone = "Hand" },
+            Base = Vector3.Zero,
+            Tip = Vector3.UnitY,
+            SegmentLifetimeSeconds = 0.5,
+        };
+        var track = new EffectTrack(EffectTrackKind.Vector3, EffectTrackInterpolation.Linear);
+        track.AddVectorKey(0.0, Vector3.UnitY);
+        trail.Tracks.Add(new VisualEffectPropertyTrack(VisualEffectProperty.Position, track));
+        asset.Elements.Add(trail);
+        Assert.Contains(asset.Validate().Errors, error => error.Message.Contains("cannot animate position", StringComparison.Ordinal));
         Assert.Equal(9, (int)Save(asset)["version"]!);
     }
 }

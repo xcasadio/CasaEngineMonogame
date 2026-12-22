@@ -114,7 +114,9 @@ public sealed class VisualEffectAssetEditingTests
             Assert.True(VisualEffectAssetEditing.TryAddTrack(mesh, property));
         }
 
-        Assert.Equal(8, mesh.Tracks.Count);
+        Assert.Equal(9, mesh.Tracks.Count);
+        Assert.Equal(Vector3.Zero, mesh.FindTrack(VisualEffectProperty.Position)!.EvaluateVector3(0));
+        Assert.Equal(EffectTrackKind.Vector3, mesh.FindTrack(VisualEffectProperty.Position)!.Kind);
         Assert.Equal(Vector3.Zero, mesh.FindTrack(VisualEffectProperty.Rotation)!.EvaluateVector3(0));
         Assert.Equal(EffectTrackKind.Vector3, mesh.FindTrack(VisualEffectProperty.Rotation)!.Kind);
         Assert.Equal(1f, mesh.FindTrack(VisualEffectProperty.Opacity)!.Evaluate(0).X);
