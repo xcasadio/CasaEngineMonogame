@@ -145,7 +145,7 @@ Réponses de l'auteur du 2026-12-22.
 
 ## Phase 0 — Mesure et décision
 
-### ⏳ T0.1 — Mesurer l'écriture de la profondeur depuis un pixel shader
+### ✅ T0.1 — Mesurer l'écriture de la profondeur depuis un pixel shader
 
 - Objectif : savoir si la variante A2 est possible sur la plateforme du moteur (O6).
 - Fichiers : `CasaEngine.Tests/Rendering/PixelDepthOutputGpuTests.cs` (nouveau), un effet de test compilé par la chaîne existante des tests GPU (emplacement à reprendre des tests GPU existants, par exemple `SceneDepthPrepassGpuTests.cs`).
@@ -155,6 +155,7 @@ Réponses de l'auteur du 2026-12-22.
   3. Dessiner un quad plein écran avec cet effet dans une cible `Depth24`, puis un second quad à une profondeur de part et d'autre de la valeur ; relire la couleur.
 - Validation : le test conclut, par les pixels relus, que la profondeur écrite est respectée ou ignorée. Le résultat est noté sous la tâche, sans supposition. Si l'effet ne compile pas, le noter : A2 est alors écartée.
 - Commit : `test(rendering): measure pixel shader depth output`
+- Note (2026-12-22) : `PixelDepthOutputGpuTests`, deux tests, effet compilé par `ShaderCompiler` pour DesktopGL (`ps_3_0`, sortie `DEPTH0`), cible `Color` + `Depth24` de 64 × 8, quad à la profondeur de fenêtre 0,9, sonde de 64 bandes à `colonne / 64` en `LessEqual`. Mesuré sur AMD Radeon RX 9060 XT, profil HiDef : quad témoin sans sortie de profondeur, 58 colonnes de sonde visibles sur chaque ligne (profondeur 0,9) ; quad qui écrit la constante 0,3, 20 colonnes (profondeur 0,3) ; quad qui écrit une profondeur lue au point dans une texture `Single` (0,27 à gauche, 0,73 à droite), 0 pixel différent de la prédiction sur la ligne relue (`G×18 R×14 | G×15 R×17`). **La profondeur écrite par le pixel shader est respectée, y compris lue dans une texture flottante : A2 est possible.** Une seule carte et un seul pilote mesurés. `dotnet test --filter PixelDepthOutputGpuTests` : 2 réussis.
 
 ### ⏳ T0.2 — ADR de la résolution par couche
 
