@@ -266,7 +266,7 @@ Aucun format de matériau ni de modèle ne change.
   - `dotnet build` des deux solutions : 0 erreur.
 - Commit : `feat(effects): add dissolve tracks to bound mesh elements`
 
-### ⏳ T1.4 — Runtime des effets
+### ✅ T1.4 — Runtime des effets
 
 - Objectif : `ApplyBound` pose les valeurs à chaque pas, `ActivateBound` les enregistre, `RestoreBound` les remet.
 - Fichiers : `VisualEffectRuntime.cs` ; tests sous `CasaEngine.Tests/Effects/`.
@@ -275,6 +275,10 @@ Aucun format de matériau ni de modèle ne change.
   2. Graine de l'élément et `dissolve_noise_cells` posées à l'activation.
   3. Valeur au pas exacte sur une horloge du jeu (`EvaluateAtStep`), et au temps de rendu par la capture de T1.2.
 - Validation : valeurs au pas k égales aux clés ; remise à la fin et à l'arrêt ; `keep_at_end` ; deux jeux de même graine donnent les mêmes valeurs ; test d'allocation nulle de `ApplyBound` en suite complète.
+- Fait le 2026-12-22 :
+  - Pistes et multiplicateurs `dissolve_*` dans `ElementState`, tableau `SavedDissolve` créé au jeu de l'effet avec les autres. À l'activation, chaque maillage enregistre sa dissolution ; si l'élément a une piste de dissolution, il reçoit `dissolve_noise_cells` de l'élément et la graine `graine de l'instance + index de l'élément`, comme les particules. `ApplyBound` pose la quantité, la couleur et la largeur au pas ; `RestoreBound` remet les cinq valeurs, sauf `keep_at_end`. Un élément sans piste de dissolution ne touche pas à la dissolution du maillage, même avec une taille de bruit.
+  - Tests : `VisualEffectRuntimeDissolveTests` (partie de `VisualEffectRuntimeTests` : valeurs au pas k égales aux clés, remise à la fin et à l'arrêt, `keep_at_end`, même graine mêmes valeurs et graine décalée par l'index, élément sans piste, `scale_by` borné par le composant, allocation nulle de `ApplyBound`). Tests des effets : 324 réussis.
+  - `dotnet build` des deux solutions : 0 erreur. Suite complète : 13 938 réussis, 1 échec, `VideoSpriteComponentGpuTests.InitializeWithWorld_WhenTheFirstPictureCannotBeDecoded_ThrowsDisposesThePlayer_AndReleasesTheHold`, déjà relevé comme instable (`alloc-test-stability-tasks.md`), sans rapport ; le test d'allocation de `ApplyBound` passe en suite complète.
 - Commit : `feat(effects): play dissolve tracks on bound skinned meshes`
 
 ### ⏳ T1.5 — Éditeur

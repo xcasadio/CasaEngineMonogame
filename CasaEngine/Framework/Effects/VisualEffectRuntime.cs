@@ -418,6 +418,18 @@ public sealed class VisualEffectRuntime
                 case VisualEffectProperty.Visible:
                     state.VisibleTrack = track;
                     break;
+                case VisualEffectProperty.DissolveAmount:
+                    state.DissolveAmountTrack = track;
+                    state.DissolveAmountMultiplier = multiplier;
+                    break;
+                case VisualEffectProperty.DissolveEdgeColor:
+                    state.DissolveEdgeColorTrack = track;
+                    state.DissolveEdgeColorMultiplier = multiplier;
+                    break;
+                case VisualEffectProperty.DissolveEdgeWidth:
+                    state.DissolveEdgeWidthTrack = track;
+                    state.DissolveEdgeWidthMultiplier = multiplier;
+                    break;
             }
         }
     }
@@ -692,6 +704,7 @@ public sealed class VisualEffectRuntime
         state.SavedBaseTintAmount = new float[meshes.Count];
         state.SavedBlend = new (RiggedMaterialBlendMode?, bool)[meshes.Count];
         state.SavedLayering = new SkinnedBlendLayering[meshes.Count];
+        state.SavedDissolve = new SkinnedDissolve[meshes.Count];
         failure = null;
         return true;
     }
@@ -1124,6 +1137,14 @@ public sealed class VisualEffectRuntime
             state.SavedBaseTintAmount[index] = mesh.BaseTintAmount;
             state.SavedBlend[index] = mesh.BlendOverride;
             state.SavedLayering[index] = mesh.BlendLayering;
+            state.SavedDissolve[index] = mesh.Dissolve;
+            if (state.HasDissolveTrack)
+            {
+                // The noise of the element: its size from the file, its offset from the seed of the instance and the index of
+                // the element, as for particles, so two plays of the same seed dissolve the same way (ADR-0359).
+                mesh.DissolveNoiseCells = ((VisualEffectBoundMeshesElement)state.Element).DissolveNoiseCells;
+                mesh.DissolveSeed = _seed + (uint)state.Index;
+            }
         }
 
         state.SavedVisible = state.Target.IsVisible;
@@ -1387,6 +1408,22 @@ public sealed class VisualEffectRuntime
             {
                 mesh.BlendLayering = (SkinnedBlendLayering)(int)MathF.Round(Evaluate(state.LayeringTrack, 1f).X);
             }
+
+            if (state.DissolveAmountTrack != null)
+            {
+                mesh.DissolveAmount = Evaluate(state.DissolveAmountTrack, state.DissolveAmountMultiplier).X;
+            }
+
+            if (state.DissolveEdgeColorTrack != null)
+            {
+                Vector4 edge = Evaluate(state.DissolveEdgeColorTrack, state.DissolveEdgeColorMultiplier);
+                mesh.DissolveEdgeColor = new Vector3(edge.X, edge.Y, edge.Z);
+            }
+
+            if (state.DissolveEdgeWidthTrack != null)
+            {
+                mesh.DissolveEdgeWidth = Evaluate(state.DissolveEdgeWidthTrack, state.DissolveEdgeWidthMultiplier).X;
+            }
         }
 
         state.ImplicitBlendApplied = useImplicitBlend;
@@ -1509,6 +1546,16 @@ public sealed class VisualEffectRuntime
             if (state.LayeringTrack != null)
             {
                 mesh.BlendLayering = state.SavedLayering[index];
+            }
+
+            if (state.HasDissolveTrack)
+            {
+                SkinnedDissolve saved = state.SavedDissolve[index];
+                mesh.DissolveAmount = saved.Amount;
+                mesh.DissolveEdgeColor = saved.EdgeColor;
+                mesh.DissolveEdgeWidth = saved.EdgeWidth;
+                mesh.DissolveNoiseCells = saved.NoiseCells;
+                mesh.DissolveSeed = saved.Seed;
             }
         }
 
@@ -1781,11 +1828,19 @@ public sealed class VisualEffectRuntime
         public EffectTrack BlendTrack;
         public EffectTrack LayeringTrack;
         public EffectTrack VisibleTrack;
+        public EffectTrack DissolveAmountTrack;
+        public EffectTrack DissolveEdgeColorTrack;
+        public EffectTrack DissolveEdgeWidthTrack;
         public float ScaleMultiplier = 1f;
         public float ColorMultiplier = 1f;
         public float OpacityMultiplier = 1f;
         public float TintColorMultiplier = 1f;
         public float TintAmountMultiplier = 1f;
+        public float DissolveAmountMultiplier = 1f;
+        public float DissolveEdgeColorMultiplier = 1f;
+        public float DissolveEdgeWidthMultiplier = 1f;
+
+        public bool HasDissolveTrack => DissolveAmountTrack != null || DissolveEdgeColorTrack != null || DissolveEdgeWidthTrack != null;
 
         // Mesh and particles elements.
         public AnchorState Anchor;
@@ -1809,6 +1864,7 @@ public sealed class VisualEffectRuntime
         public float[] SavedBaseTintAmount;
         public (RiggedMaterialBlendMode? Mode, bool UseNearestFadedSurface)[] SavedBlend;
         public SkinnedBlendLayering[] SavedLayering;
+        public SkinnedDissolve[] SavedDissolve;
         public bool SavedVisible;
 
         // Trail elements (ADR-0353).
