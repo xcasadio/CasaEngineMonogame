@@ -1,6 +1,6 @@
 # Plan agent IA — Boîtes posées sur un plan de coupe de l'octree
 
-Plan proposé le 2026-12-22 à partir d'une lecture du code au commit `fa582a23f` (`main`). **Non approuvé** : aucune modification de code avant l'accord de l'auteur et sa réponse à O1.
+Plan proposé le 2026-12-22 à partir d'une lecture du code au commit `fa582a23f` (`main`). O1 et O2 tranchés par l'auteur le 2026-12-22 (option A′, pas d'ADR). **Lancement non demandé** : aucune modification de code avant que l'auteur demande le départ.
 
 Ce fichier doit être mis à jour pendant le travail : l'icône au début de chaque tâche indique son statut courant.
 
@@ -46,13 +46,15 @@ Lecture du code au commit `fa582a23f`.
 | A | Supprimer l'assertion `OctreeNode.cs:494` ; garder le dernier enfant qui contient la boîte, et le dire dans un commentaire | Aucun : même enfant, même structure | **Recommandée** : correction minimale, comportement Release identique |
 | B | Garder le **premier** enfant qui contient la boîte (`childBigEnough ??= newChild`), sans assertion | L'objet qui déclenche la découpe passe de l'enfant du haut à celui du bas ; ordre des résultats de requête possiblement changé ; ensemble des résultats identique | Plus cohérent avec `CoreAddItem`, `PushItemsToChildren` et `MoveContainedItem`, qui prennent tous le premier enfant |
 | C | Une boîte contenue par plusieurs enfants reste dans le parent | Change le placement dans tous les chemins d'ajout et de déplacement, et oblige à revoir les assertions `447` et `536` | Écartée : trop large pour le besoin |
+| A′ | Parmi les enfants qui contiennent la boîte, garder celui qui est du côté « supérieur ou égal » au centre du nœud sur chaque axe, selon le centre de la boîte (règle d'octree lâche) ; une seule fonction, utilisée par tous les chemins qui choisissent un enfant | Dans `SplitChildren`, même enfant qu'aujourd'hui (le dernier de la boucle est le côté +1 sur chaque axe où la boîte est sur le plan) ; dans `CoreAddItem`, `PushItemsToChildren` et `MoveContainedItem`, une boîte d'épaisseur nulle sur un plan passe du côté −1 au côté +1 : ensemble des résultats identique, ordre possiblement changé | **Retenue** par l'auteur (D1) |
 | D | Contenance semi-ouverte (`[min, max[`) pour le choix d'un enfant | Change la sémantique de contenance de l'octree entier | Écartée : changement de comportement transverse |
 
-Recommandation : **A**, sauf avis contraire de l'auteur (O1). B reste un changement de quelques lignes si l'auteur préfère la cohérence du « premier enfant » partout.
+Décision : **A′** (D1). Une boîte qui ne tient que dans un enfant va dans cet enfant, comme avant : la règle ne départage que les boîtes d'épaisseur nulle posées exactement sur un plan de coupe.
 
 ## Décisions verrouillées
 
-Aucune pour l'instant. D1 sera la réponse de l'auteur à O1.
+- **D1** (O1, auteur, 2026-12-22) : option A′, choix de l'enfant par le centre de la boîte, côté « supérieur ou égal », dans tous les chemins qui choisissent un enfant.
+- **D2** (O2, auteur, 2026-12-22) : pas d'ADR ; la règle est documentée dans le code et dans ce plan.
 
 ## Règles d'exécution pour l'agent
 
@@ -94,7 +96,7 @@ Aucune pour l'instant. D1 sera la réponse de l'auteur à O1.
   1. Cas « découpe » : `Octree<object>` de racine `[-100000, 100000]³` et `maxChildren = 64` (les valeurs de `WorldSpatialServices`) ; ajouter 64 petites boîtes hors des plans de coupe, puis une boîte `Min = (10, 0, 10)`, `Max = (20, 0, 20)`.
   2. Cas « agrandissement » : racine `[-1, 1]³` ; ajouter une boîte `Min = (1.5, 1, 1.5)`, `Max = (2.5, 1, 2.5)`, hors de la racine. Le code donne une nouvelle racine `[-1, 3]³` de plans de coupe `1` (`OctreeNode.cs:549-580`) : la boîte tient dans deux de ses enfants. À vérifier par le test lui-même (bornes de `CurrentRoot`) avant de s'y fier.
   3. Cas symétriques en X et en Z, et une boîte réduite à un point au centre (contenue par les huit enfants).
-  4. Assertions : l'ajout réussit ; `GetAllContainedObjects` rend chaque objet une seule fois ; une requête par boîte et une requête par frustum qui couvrent le plan rendent l'objet plat ; l'objet est rangé dans un seul nœud (`OctreeItem<T>.Container`), et ce nœud est l'enfant prévu par l'option choisie en O1.
+  4. Assertions : l'ajout réussit ; `GetAllContainedObjects` rend chaque objet une seule fois ; une requête par boîte et une requête par frustum qui couvrent le plan rendent l'objet plat ; l'objet est rangé dans un seul nœud (`OctreeItem<T>.Container`), et ce nœud est l'enfant du côté « supérieur ou égal » sur chaque axe où la boîte est sur le plan (D1), quel que soit le chemin (découpe, nœud déjà découpé, poussée des objets existants, déplacement).
   5. Avant la correction, lancer ces tests en Debug et consigner ce qui se passe réellement. En .NET, un `Debug.Assert` qui échoue sans débogueur arrête normalement le processus (connaissance générale, à constater ici et non à supposer) : si l'hôte de test s'arrête, le noter et ne committer les tests qu'avec T1.2.
 - Validation : `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj --filter OctreeSplitPlaneTests` avant la correction : échec constaté et décrit dans la note de la tâche.
 - Commit : regroupé avec T1.2 si l'hôte de test s'arrête (un commit ne doit pas casser la suite de tests) ; sinon `test(scene): reproduce flat boxes on an octree split plane`.
@@ -104,9 +106,10 @@ Aucune pour l'instant. D1 sera la réponse de l'auteur à O1.
 - Objectif : `SplitChildren` n'échoue plus en Debug quand plusieurs enfants contiennent la boîte, avec le choix d'enfant de l'option retenue en O1.
 - Fichiers : `CasaEngine/Framework/Scene/Spatial/Octree/OctreeNode.cs`.
 - Étapes :
-  1. Option A : supprimer `System.Diagnostics.Debug.Assert(childBigEnough == null);` (`OctreeNode.cs:494`) et écrire un commentaire court : des enfants voisins partagent leurs faces et le test de contenance est inclusif, donc une boîte posée sur un plan de coupe tient dans plusieurs enfants ; le dernier dans l'ordre de la boucle est gardé.
-  2. Option B, si l'auteur la choisit : remplacer l'affectation par `childBigEnough ??= newChild;`, sans assertion, avec un commentaire qui dit que le premier enfant est gardé comme dans `CoreAddItem` et `PushItemsToChildren`.
-  3. Ne rien changer d'autre : `CoreAddItem`, `PushItemsToChildren`, `MoveContainedItem`, `ResizeAndAdd` et les assertions `447`, `536` restent tels quels.
+  1. Ajouter une méthode privée, sans allocation, qui rend l'indice de l'enfant du côté « supérieur ou égal » au centre du nœud selon le centre de la boîte, puis vérifie que cet enfant contient la boîte (sinon : aucun enfant). Commentaire court : des enfants voisins partagent leurs faces et la contenance est inclusive ; une boîte posée sur un plan de coupe tient dans plusieurs enfants, et la règle du centre (octree lâche) en choisit un seul.
+  2. `SplitChildren` : supprimer `Debug.Assert(childBigEnough == null)` (`OctreeNode.cs:494`) et choisir l'enfant par cette méthode une fois les huit enfants créés.
+  3. `CoreAddItem`, `PushItemsToChildren`, `MoveContainedItem` : remplacer la recherche du premier enfant qui contient l'objet par la même méthode. Vérifier que l'ordre de création des enfants permet de passer d'un indice à l'enfant ; sinon ⚠️ et question.
+  4. Les assertions `447` et `536` restent : un objet resté dans un nœud ne tient toujours dans aucun enfant (si un enfant le contient, la méthode en rend un). `ResizeAndAdd` n'est pas changé en dehors de son appel à `SplitChildren`.
 - Validation : `dotnet build CasaEngine.MonoGame.sln` (0 erreur) ; `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj` en Debug, tous les tests verts, `OctreeSplitPlaneTests` compris.
 - Commit : `fix(scene): place boxes lying on an octree split plane without asserting`
 
@@ -127,8 +130,8 @@ Aucune pour l'instant. D1 sera la réponse de l'auteur à O1.
 
 | Réf | Sujet | Tâche concernée |
 |---|---|---|
-| O1 | Choix de l'enfant quand plusieurs enfants contiennent la boîte lors d'une découpe : (a) **option A**, garder le dernier, comportement Release identique (recommandé) ; (b) option B, garder le premier, cohérent avec les autres chemins d'ajout mais qui change l'enfant choisi en Release. | T1.1, T1.2 |
-| O2 | ADR : la correction ne change ni API publique, ni format, ni architecture ; je ne propose pas d'ADR. À confirmer par l'auteur. | T1.2 |
+| O1 | Résolu le 2026-12-22 : option A′ (D1). | T1.1, T1.2 |
+| O2 | Résolu le 2026-12-22 : pas d'ADR (D2). | T1.2 |
 
 ## Hors périmètre
 
