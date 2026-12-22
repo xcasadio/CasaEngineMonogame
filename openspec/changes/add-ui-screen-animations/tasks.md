@@ -91,7 +91,7 @@ Règle de toutes les décisions (décision de l'auteur du 2026-12-22) : « Toute
 
 ## 4. Éditeur d'écrans
 
-- [ ] ⏳ 4.1 Dans `UIScreenPreviewPanel` :
+- [ ] 🧪 4.1 Dans `UIScreenPreviewPanel` :
   - choisir une animation du document, la lire et la remettre à zéro par reconstruction de l'aperçu (design, décision 7) ;
   - signaler une animation invalide en la nommant ;
   - ne lancer aucune commande.
@@ -102,6 +102,24 @@ Règle de toutes les décisions (décision de l'auteur du 2026-12-22) : « Toute
   - une vérification manuelle notée sous la tâche : l'aperçu de l'écran du sample joue et remet à zéro son animation.
 
   Build `CasaEngine.Editor.MonoGame.sln` et tests verts.
+
+  Fait :
+  - nouveau `CasaEngine.EditorServices/ScreenEditor/Preview/UIScreenPreviewAnimations.cs` : lit chaque animation du document sur la fenêtre de l'aperçu ;
+  - une ligne « Animation: » dans `UIScreenPreviewPanel` :
+    - un bouton qui fait défiler les animations, une animation refusée y apparaît comme « (invalid) » en orange ;
+    - Play, grisé pour une animation refusée ; Play ne s'abonne pas à `Completed`, donc aucune commande ne part ;
+    - Reset, qui reconstruit l'aperçu ; toute reconstruction arrête l'animation en cours ;
+  - une animation refusée est nommée dans la barre d'état et dans les logs ;
+  - écart avec le design : `UIScreenAnimationReader.Read` gagne une surcharge qui prend un résolveur de noms. Les éléments de l'aperçu portent leurs propres noms (`_cse_<id>`), et les noms du document passent par la table des nœuds du constructeur de l'aperçu ;
+  - conservation : l'enregistrement de l'éditeur n'écrit que le XAML, l'enveloppe reste identique octet pour octet (test) ;
+  - 8 tests dans `CasaEngine.Tests/ScreenEditor/UIScreenPreviewAnimationsTests.cs`.
+
+  Validation faite : les deux solutions buildent ; suite complète 12154/12154.
+
+  Reste 🧪 : la vérification manuelle dans l'éditeur n'est pas faite. Étapes :
+  1. ouvrir `Projects/PixelUiSample`, puis `Screens/splash.uiscreen` depuis le Content Browser ;
+  2. choisir `Intro`, faire Play (le logo glisse, le texte clignote), puis Reset (retour aux valeurs du XAML) ;
+  3. renommer `lblPress` dans le JSON : l'animation apparaît « (invalid) » et Play est grisé.
 
 ## 5. Sample, documentation et ADR
 

@@ -25,8 +25,53 @@ public static class UIScreenAnimationReader
     /// names the animation, not the envelope.</exception>
     public static UIAnimation Read(UIScreenAnimationData data, MGWindow window)
     {
-        ArgumentNullException.ThrowIfNull(data);
         ArgumentNullException.ThrowIfNull(window);
+
+        return Read(
+            data,
+            window,
+            name => window.TryGetElementByName(name, out MGElement element) ? element : null,
+            owner => string.IsNullOrEmpty(owner.Name) ? "the window" : $"element '{owner.Name}'");
+    }
+
+    /// <summary>
+    /// Same as <see cref="Read(UIScreenAnimationData, MGWindow)"/>, for a window whose elements do not carry the names
+    /// of the document that declares them (the screen editor's preview tags its elements with its own names): the
+    /// names of the animation document are resolved by <paramref name="resolveElement"/>, and an error names an
+    /// element by the name it was resolved from.
+    /// </summary>
+    /// <param name="resolveElement">Returns the element a name of the animation document designates, or null.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="data"/>, <paramref name="window"/> or
+    /// <paramref name="resolveElement"/> is null.</exception>
+    /// <exception cref="InvalidOperationException">As <see cref="Read(UIScreenAnimationData, MGWindow)"/>.</exception>
+    public static UIAnimation Read(UIScreenAnimationData data, MGWindow window, Func<string, MGElement> resolveElement)
+    {
+        ArgumentNullException.ThrowIfNull(window);
+        ArgumentNullException.ThrowIfNull(resolveElement);
+
+        var resolvedNames = new Dictionary<MGElement, string>(ReferenceEqualityComparer.Instance);
+        return Read(
+            data,
+            window,
+            name =>
+            {
+                var element = resolveElement(name);
+                if (element != null)
+                {
+                    resolvedNames.TryAdd(element, name);
+                }
+
+                return element;
+            },
+            owner => resolvedNames.TryGetValue(owner, out string name)
+                ? $"element '{name}'"
+                : ReferenceEquals(owner, window) ? "the window" : $"element '{owner.Name}'");
+    }
+
+    private static UIAnimation Read(UIScreenAnimationData data, MGWindow window, Func<string, MGElement> resolveElement,
+        Func<MGElement, string> describeElement)
+    {
+        ArgumentNullException.ThrowIfNull(data);
 
         if (data.Animation == null)
         {
@@ -36,16 +81,14 @@ public static class UIScreenAnimationReader
         UIAnimation root;
         try
         {
-            root = UIAnimationSerializer.Deserialize(
-                data.Animation.ToString(Formatting.None),
-                name => window.TryGetElementByName(name, out MGElement element) ? element : null);
+            root = UIAnimationSerializer.Deserialize(data.Animation.ToString(Formatting.None), resolveElement);
         }
         catch (Exception exception) when (exception is InvalidOperationException or ArgumentException or System.Text.Json.JsonException)
         {
             throw new InvalidOperationException($"Animation '{data.Name}': {exception.Message}", exception);
         }
 
-        CheckTargets(data.Name, root, window, "root");
+        CheckTargets(data.Name, root, window, "root", describeElement);
         return root;
     }
 
@@ -53,7 +96,8 @@ public static class UIScreenAnimationReader
     /// MGUI resolves a node's element the same way when it plays it (<see cref="UIAnimationGroup"/>): a child with no
     /// owner runs on its group's, and the root with no owner on the element that starts it, here the window.
     /// </summary>
-    private static void CheckTargets(string animationName, UIAnimation node, MGElement inheritedOwner, string path)
+    private static void CheckTargets(string animationName, UIAnimation node, MGElement inheritedOwner, string path,
+        Func<MGElement, string> describeElement)
     {
         var owner = node.Owner ?? inheritedOwner;
 
@@ -61,7 +105,7 @@ public static class UIScreenAnimationReader
         {
             for (int i = 0; i < group.Children.Count; i++)
             {
-                CheckTargets(animationName, group.Children[i], owner, $"{path}/{i}");
+                CheckTargets(animationName, group.Children[i], owner, $"{path}/{i}", describeElement);
             }
 
             return;
@@ -70,7 +114,7 @@ public static class UIScreenAnimationReader
         string property = PropertyOf(node);
         if (property != null && !UIAnimationTargets.IsApplicable(property, owner))
         {
-            string elementName = string.IsNullOrEmpty(owner.Name) ? "the window" : $"element '{owner.Name}'";
+            string elementName = describeElement(owner);
             throw new InvalidOperationException(
                 $"Animation '{animationName}': {path} animates '{property}', which {elementName}, a {owner.GetType().Name}, does not have.");
         }
