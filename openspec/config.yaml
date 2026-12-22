@@ -33,6 +33,7 @@ rules:
   design:
     - "Toute décision d'architecture, de format d'asset, d'API publique ou de backend donne un ADR dans docs/decisions/ (skill adr, modèle docs/decisions/template.md, index docs/decisions/README.md)."
     - "Respecter la séparation runtime / éditeur : le runtime ne dépend jamais de l'éditeur."
+    - "Fonctionner comme un moteur moderne : tout composant et toute action avancent avec le temps écoulé (secondes, échelle de temps comprise), jamais avec un nombre de frames ; le résultat à un instant donné ne dépend pas de la cadence des mises à jour (décision de l'auteur du 2026-12-22)."
     - "Pas d'allocation, de LINQ ni de closure dans les chemins chauds (Update, Draw, layout, input, rendu)."
   tasks:
     - "Préfixer chaque tâche d'une icône de statut : ⏳ Todo, 🚧 In progress, 🧪 Needs testing, ✅ Done, ⚠️ Blocked."

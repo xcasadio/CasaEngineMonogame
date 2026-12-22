@@ -2,7 +2,7 @@
 
 ### Requirement: Jeu d'actions reconnues
 
-Le moteur SHALL reconnaître exactement 36 types d'action, identifiés par la chaîne du champ JSON `type` : Wait, MoveTo, NavigateTo, Sequence, Parallel, PlaySound, PlayMusic, StopMusic, FadeMusic, FadeScreen, WaitFrames, FadeScreenFrames, OpenScreen, PlayVideo, ChangeWorld, ShowSprite, HideSprite, PlayVideoSprite, StartVideoSprite, PlayCameraTrack, StartCameraTrack, MoveSprite, TintSprite, ScaleSprite, ScaleSpriteFrames, RotateSprite, RotateSpriteFrames, Repeat, At, ExitOnInput, Event, PlayClip, FaceEntity, MoveRelative, MoveBy, RestoreTransform.
+Le moteur SHALL reconnaître exactement 34 types d'action, identifiés par la chaîne du champ JSON `type` : Wait, MoveTo, NavigateTo, Sequence, Parallel, PlaySound, PlayMusic, StopMusic, FadeMusic, FadeScreen, WaitFrames, FadeScreenFrames, OpenScreen, PlayVideo, ChangeWorld, ShowSprite, HideSprite, PlayVideoSprite, StartVideoSprite, PlayCameraTrack, StartCameraTrack, MoveSprite, TintSprite, ScaleSprite, RotateSprite, Repeat, At, ExitOnInput, Event, PlayClip, FaceEntity, MoveRelative, MoveBy, RestoreTransform.
 
 Source : `CasaEngine/Framework/Cutscenes/CutsceneActionTypes.cs`
 
@@ -13,8 +13,8 @@ Source : `CasaEngine/Framework/Cutscenes/CutsceneActionTypes.cs`
 
 #### Scenario: Nouveau type d'animation de sprite
 
-- **WHEN** un nœud d'action porte `"type": "ScaleSpriteFrames"`
-- **THEN** le chargeur produit une action de type ScaleSpriteFrames, et non une action inconnue
+- **WHEN** un nœud d'action porte `"type": "ScaleSprite"`
+- **THEN** le chargeur produit une action de type ScaleSprite, et non une action inconnue
 
 ### Requirement: Actions de sprite
 
@@ -41,7 +41,7 @@ Source : `CasaEngine/Framework/Cutscenes/ShowSpriteCutsceneActionData.cs`, `Casa
 
 ### Requirement: Aucune action n'anime l'échelle ni la rotation d'un sprite
 
-**Reason** : ScaleSprite, ScaleSpriteFrames, RotateSprite et RotateSpriteFrames animent désormais l'échelle et la rotation d'un sprite.
+**Reason** : ScaleSprite et RotateSprite animent désormais l'échelle et la rotation d'un sprite.
 
 **Migration** : aucune ; aucun fichier existant ne dépendait de cette absence.
 
@@ -49,17 +49,12 @@ Source : `CasaEngine/Framework/Cutscenes/ShowSpriteCutsceneActionData.cs`, `Casa
 
 ### Requirement: Animation d'échelle d'un sprite
 
-Le moteur SHALL fournir ScaleSprite (`entity`, `scale_x`, `scale_y`, `duration` en secondes) et ScaleSpriteFrames (`entity`, `scale_x`, `scale_y`, `frames` en nombre de mises à jour) : l'échelle X et l'échelle Y du sprite SHALL aller linéairement et indépendamment de leurs valeurs courantes vers les cibles, l'échelle Z restant inchangée. L'action rend la main dans la même mise à jour.
+Le moteur SHALL fournir ScaleSprite (`entity`, `scale_x`, `scale_y`, `duration` en secondes) : l'échelle X et l'échelle Y du sprite SHALL aller linéairement et indépendamment de leurs valeurs courantes vers les cibles, l'échelle Z restant inchangée. L'action rend la main dans la même mise à jour.
 
-#### Scenario: Zoom anisotrope en frames
+#### Scenario: Zoom anisotrope
 
-- **WHEN** un sprite d'échelle (2, 0) reçoit ScaleSpriteFrames `scale_x` 1, `scale_y` 1, `frames` 4
-- **THEN** son échelle vaut (1.75, 0.25) après une mise à jour, (1.5, 0.5) après deux, et exactement (1, 1) après quatre
-
-#### Scenario: Durée en secondes
-
-- **WHEN** un sprite d'échelle (1, 1) reçoit ScaleSprite `scale_x` 3, `scale_y` 1, `duration` 1, et que le monde avance de 0.5 seconde
-- **THEN** son échelle vaut (2, 1)
+- **WHEN** un sprite d'échelle (2, 0) reçoit ScaleSprite `scale_x` 1, `scale_y` 1, `duration` 0.4, et que le monde avance de 0.1 seconde
+- **THEN** son échelle vaut (1.75, 0.25), puis exactement (1, 1) une fois 0.4 seconde écoulée
 
 #### Scenario: La séquence continue
 
@@ -68,17 +63,31 @@ Le moteur SHALL fournir ScaleSprite (`entity`, `scale_x`, `scale_y`, `duration` 
 
 ### Requirement: Animation de rotation d'un sprite
 
-Le moteur SHALL fournir RotateSprite (`entity`, `angle` en degrés, `duration` en secondes) et RotateSpriteFrames (`entity`, `angle` en degrés, `frames`) : la rotation du sprite autour de l'axe perpendiculaire à l'écran SHALL aller linéairement de l'angle courant vers l'angle cible, sans ramener la cible dans un tour, de sorte qu'une cible à 720 degrés depuis 0 fait deux tours. L'action rend la main dans la même mise à jour.
+Le moteur SHALL fournir RotateSprite (`entity`, `angle` en degrés, `duration` en secondes) : la rotation du sprite autour de l'axe perpendiculaire à l'écran SHALL aller linéairement de l'angle courant vers l'angle cible, sans ramener la cible dans un tour, de sorte qu'une cible à 720 degrés depuis 0 fait deux tours. L'action rend la main dans la même mise à jour.
 
 #### Scenario: Deux tours
 
-- **WHEN** un sprite à 0 degré reçoit RotateSpriteFrames `angle` 720, `frames` 8
-- **THEN** son angle vaut 90 degrés après une mise à jour et 720 degrés après huit, et il a fait deux tours complets
+- **WHEN** un sprite à 0 degré reçoit RotateSprite `angle` 720, `duration` 2, et que le monde avance de 0.25 seconde
+- **THEN** son angle vaut 90 degrés, et il vaut 720 degrés après 2 secondes, soit deux tours complets
 
-#### Scenario: Rotation en secondes
+#### Scenario: Rotation négative
 
 - **WHEN** un sprite à 0 degré reçoit RotateSprite `angle` -90, `duration` 2, et que le monde avance de 1 seconde
 - **THEN** son angle vaut -45 degrés
+
+### Requirement: Animations pilotées par le temps
+
+ScaleSprite et RotateSprite SHALL avancer avec le temps de jeu écoulé, échelle de temps comprise, comme TintSprite : le résultat à un instant donné ne dépend pas du nombre de mises à jour ni de la cadence d'affichage.
+
+#### Scenario: Cadence différente, même résultat
+
+- **WHEN** une RotateSprite de 0 à 90 degrés sur 1 seconde avance une fois par mises à jour de 1/30 de seconde et une fois par mises à jour de 1/144 de seconde
+- **THEN** l'angle vaut 45 degrés à 0.5 seconde écoulée dans les deux cas, à l'arrondi flottant près
+
+#### Scenario: Échelle de temps doublée
+
+- **WHEN** l'échelle de temps du monde vaut 2 et qu'une ScaleSprite de (1, 1) vers (3, 3) sur 1 seconde démarre
+- **THEN** l'échelle vaut exactement (3, 3) après 0.5 seconde réelle
 
 ### Requirement: Pivot des animations d'échelle et de rotation
 
@@ -91,7 +100,7 @@ L'échelle et la rotation animées SHALL s'appliquer autour de l'origine défini
 
 ### Requirement: Fin exacte, durée nulle et remplacement
 
-Une animation d'échelle ou de rotation SHALL poser exactement la cible à sa fin ; une `duration` de 0 ou des `frames` à 0 SHALL appliquer la cible dans la mise à jour de l'action ; une nouvelle animation du même genre (échelle ou rotation) sur la même entité SHALL remplacer celle en cours en partant de la valeur courante ; une animation d'échelle et une animation de rotation SHALL pouvoir tourner ensemble, et ensemble avec MoveSprite et TintSprite.
+Une animation d'échelle ou de rotation SHALL poser exactement la cible à sa fin ; une `duration` de 0 SHALL appliquer la cible dans la mise à jour de l'action ; une nouvelle animation du même genre sur la même entité SHALL remplacer celle en cours en partant de la valeur courante ; échelle, rotation, MoveSprite et TintSprite SHALL pouvoir tourner ensemble sur la même entité.
 
 #### Scenario: Durée nulle
 
@@ -100,40 +109,31 @@ Une animation d'échelle ou de rotation SHALL poser exactement la cible à sa fi
 
 #### Scenario: Remplacement en cours de route
 
-- **WHEN** un ScaleSpriteFrames de (1, 1) vers (3, 3) sur 4 frames est remplacé après 2 frames par un ScaleSpriteFrames vers (1, 1) sur 2 frames
-- **THEN** l'échelle part de (2, 2) et vaut exactement (1, 1) deux mises à jour plus tard
+- **WHEN** une ScaleSprite de (1, 1) vers (3, 3) sur 1 seconde est remplacée après 0.5 seconde par une ScaleSprite vers (1, 1) sur 0.5 seconde
+- **THEN** l'échelle part de (2, 2) et vaut exactement (1, 1) 0.5 seconde plus tard
 
 #### Scenario: Échelle, rotation et déplacement ensemble
 
 - **WHEN** un ScaleSprite, un RotateSprite et un MoveSprite visent la même entité dans un Parallel
 - **THEN** les trois animations avancent dans les mêmes mises à jour sans s'interrompre
 
-### Requirement: Durée en frames indépendante du temps
-
-ScaleSpriteFrames et RotateSpriteFrames SHALL avancer d'un pas par mise à jour du monde, quels que soient le temps écoulé et l'échelle de temps, comme WaitFrames ; ScaleSprite et RotateSprite SHALL avancer avec le temps de jeu écoulé, échelle de temps comprise, comme TintSprite.
-
-#### Scenario: Échelle de temps doublée
-
-- **WHEN** l'échelle de temps du monde vaut 2 et qu'un RotateSpriteFrames de 0 à 80 degrés sur 8 frames démarre
-- **THEN** l'angle vaut 10 degrés après une mise à jour, comme avec une échelle de temps de 1
-
 ### Requirement: Validation des animations d'échelle et de rotation
 
-La validation SHALL refuser ScaleSprite, ScaleSpriteFrames, RotateSprite et RotateSpriteFrames lorsqu'un champ requis manque ou est hors domaine : `entity` présent ; `scale_x` et `scale_y` nombres finis supérieurs ou égaux à 0 ; `angle` nombre fini ; `duration` nombre fini supérieur ou égal à 0 ; `frames` entier supérieur ou égal à 0. Le message nomme l'action et le champ.
+La validation SHALL refuser ScaleSprite et RotateSprite lorsqu'un champ requis manque ou est hors domaine : `entity` présent ; `scale_x` et `scale_y` nombres finis supérieurs ou égaux à 0 ; `angle` nombre fini ; `duration` nombre fini supérieur ou égal à 0. Le message nomme l'action et le champ.
 
 #### Scenario: Échelle négative
 
 - **WHEN** ScaleSprite porte `"scale_x": -1`
 - **THEN** la validation produit une erreur qui nomme `ScaleSprite.scale_x`
 
-#### Scenario: Frames non entières
+#### Scenario: Durée absente
 
-- **WHEN** RotateSpriteFrames porte `"frames": 2.5`
-- **THEN** la validation produit une erreur qui nomme `RotateSpriteFrames.frames`
+- **WHEN** RotateSprite ne porte pas `duration`
+- **THEN** la validation produit une erreur qui nomme `RotateSprite.duration`
 
 ### Requirement: Entité sans composant sprite
 
-À l'exécution, ScaleSprite, ScaleSpriteFrames, RotateSprite et RotateSpriteFrames SHALL faire échouer la lecture lorsque le composant racine de l'entité visée n'est pas un StaticSpriteComponent, comme MoveSprite.
+À l'exécution, ScaleSprite et RotateSprite SHALL faire échouer la lecture lorsque le composant racine de l'entité visée n'est pas un StaticSpriteComponent, comme MoveSprite.
 
 #### Scenario: Entité sans sprite
 
@@ -142,18 +142,18 @@ La validation SHALL refuser ScaleSprite, ScaleSpriteFrames, RotateSprite et Rota
 
 ### Requirement: Refus sur l'horloge avancée par le jeu
 
-ScaleSprite, ScaleSpriteFrames, RotateSprite et RotateSpriteFrames SHALL être refusées à la validation d'une lecture sur l'horloge avancée par le jeu, avec la raison qu'elles suivent le temps du monde, comme MoveSprite et TintSprite.
+ScaleSprite et RotateSprite SHALL être refusées à la validation d'une lecture sur l'horloge avancée par le jeu, avec la raison qu'elles suivent le temps du monde, comme MoveSprite et TintSprite.
 
 #### Scenario: Lecture pas à pas refusée
 
-- **WHEN** une cinématique qui contient ScaleSpriteFrames est lancée sur un directeur avancé par `Step()`
-- **THEN** la lecture est invalide, et le message nomme ScaleSpriteFrames et le temps du monde
+- **WHEN** une cinématique qui contient ScaleSprite est lancée sur un directeur avancé par `Step()`
+- **THEN** la lecture est invalide, et le message nomme ScaleSprite et le temps du monde
 
 ### Requirement: Sérialisation additive des nouvelles actions
 
-Le format `.cutscene` SHALL lire et écrire les quatre nouvelles actions avec les clés `entity`, `scale_x`, `scale_y`, `angle`, `duration` et `frames` ; un fichier qui ne les utilise pas SHALL se lire et s'écrire à l'identique.
+Le format `.cutscene` SHALL lire et écrire ScaleSprite et RotateSprite avec les clés `entity`, `scale_x`, `scale_y`, `angle` et `duration` ; un fichier qui ne les utilise pas SHALL se lire et s'écrire à l'identique.
 
 #### Scenario: Aller-retour
 
-- **WHEN** une cinématique contenant les quatre actions est enregistrée puis relue
+- **WHEN** une cinématique contenant ScaleSprite et RotateSprite est enregistrée puis relue
 - **THEN** chaque action relue porte les mêmes valeurs que l'originale

@@ -243,6 +243,7 @@ Chaque spec ne décrit que des comportements vus dans le code, avec le fichier s
   - Questions posées à l'auteur et tranchées : un seul changement ; `scale_x` et `scale_y` ; paires secondes et frames ; interpolation linéaire ; pas de pivot par action, l'`Origin` de l'asset fait pivot (le rendu et les collisions l'utilisent déjà) ; éditeur et sample inclus.
   - Artefacts écrits : `proposal.md`, `design.md`, `tasks.md` (11 tâches en 5 groupes, statuts à icônes devant la case à cocher) et le delta `specs/cutscene-actions/spec.md` (2 exigences modifiées, 1 retirée, 7 ajoutées).
   - Validation : `openspec validate add-sprite-scale-rotation-tween` passe. Un seul avertissement de longueur, sur une exigence MODIFIED recopiée en entier comme l'exige OpenSpec. `openspec status` affiche les 4 artefacts complets. `openspec instructions apply --json` restitue le contexte, les 5 consignes d'apply et les actions `build-and-test` et `independent-review` (contrôle reporté de T1.2).
+  - Révision (2026-12-22) : l'auteur décide que tous les composants fonctionnent par le temps et non par le nombre de frames. Les variantes `ScaleSpriteFrames` et `RotateSpriteFrames` sont retirées : il reste `ScaleSprite` et `RotateSprite` (34 types au lieu de 36), avec une exigence « Animations pilotées par le temps ». Le principe est ajouté aux règles `design` de `openspec/config.yaml`. `openspec validate` passe.
   - 🧪 : en attente de la revue de la proposition par l'auteur.
 
 ---
