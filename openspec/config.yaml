@@ -68,8 +68,9 @@ lifecycle:
     independent-review:
       title: Revue indépendante
       instructions: |
-        Pour un changement non trivial, faire vérifier l'implémentation par l'agent verifier
-        (AGENTS.md §8) avant de la déclarer faite. Rapporter son verdict tel quel.
+        Pour un changement non trivial, faire vérifier l'implémentation par un agent indépendant
+        avant de la déclarer faite : general-purpose avec le modèle opus pour le code, doc-verifier
+        pour un document (AGENTS.md §8). Rapporter son verdict tel quel.
     adr-and-docs-check:
       title: Vérification des ADR et de la documentation
       instructions: |
