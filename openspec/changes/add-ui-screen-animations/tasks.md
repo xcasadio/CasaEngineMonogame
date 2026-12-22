@@ -38,7 +38,7 @@ Règle de toutes les décisions (décision de l'auteur du 2026-12-22) : « Toute
     - les erreurs `System.Text.Json` et `ArgumentException` de MGUI sont aussi converties en erreurs d'enveloppe.
   - Limite : MGUI refuse au démarrage, pas à la lecture, un enfant de storyboard en `RepeatForever` et un groupe en `AutoReverse` ou avec un `FillBehavior` autre que `HoldEnd`. Ces cas ne sont pas vérifiés au chargement : l'action échouerait à l'exécution et arrêterait la liste.
   - Validation : 17 tests dans `CasaEngine.Tests/UI/DataDrivenScreenAnimationTests.cs`. Tests UI 680/680. Builds des deux solutions : 0 erreur. Contrôle négatif : sans la vérification par élément, 3 tests échouent.
-- [ ] ⏳ 2.2 Exécuter `play_animation` sans bloquer la liste, lancer la `completed_command` par `Remember` à `Completed`, et annuler les animations en cours à la fermeture de l'écran (design, décisions 3 à 5).
+- [x] ✅ 2.2 Exécuter `play_animation` sans bloquer la liste, lancer la `completed_command` par `Remember` à `Completed`, et annuler les animations en cours à la fermeture de l'écran (design, décisions 3 à 5).
   Validation : tests en faisant avancer l'horloge du desktop :
   - la liste continue dans la même image ;
   - même valeur animée à 0,5 s avec des pas de 1/30 et de 1/60 de seconde ;
@@ -48,6 +48,11 @@ Règle de toutes les décisions (décision de l'auteur du 2026-12-22) : « Toute
   - aucune allocation par image pendant une animation.
 
   Build et tests verts.
+  - Fait : `DataDrivenScreen.ScreenAnimation` (privée) s'abonne une fois à `Completed` et passe la commande à `Remember`. `play_animation` lance `(root.Owner ?? Window).Animations.Start(root)`. `Hide` et `Dispose` annulent les animations et se désabonnent. Un `play_animation` placé après l'action qui a fermé l'écran ne lance rien.
+  - Validation : 10 tests, dont `APlayingAnimation_DoesNotAllocate_PerFrame` (0 octet sur 120 images). Tests UI 690/690. Builds des deux solutions : 0 erreur.
+  - Contrôles négatifs :
+    - sans l'abonnement à `Completed`, 2 tests échouent ;
+    - sans l'arrêt explicite, aucun test n'échoue sur le chemin `Hide`, car MGUI annule déjà les animations quand `Hide` ferme la fenêtre ; le test dédié au chemin `Dispose` échoue.
 
 ## 3. Commandes d'entrée
 

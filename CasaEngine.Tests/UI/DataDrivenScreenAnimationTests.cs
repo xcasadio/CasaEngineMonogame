@@ -4,6 +4,7 @@ using CasaEngine.Framework.Audio;
 using CasaEngine.Framework.UI;
 using CasaEngine.Framework.UI.MGUI;
 using MGUI.Core.UI;
+using Microsoft.Xna.Framework;
 using Newtonsoft.Json.Linq;
 using Xunit;
 
@@ -227,7 +228,242 @@ public sealed class DataDrivenScreenAnimationTests : IDisposable
         Assert.Contains("only 'play_sound', 'fade_screen' and 'play_animation' can come before a wait.", error);
     }
 
+    // ---- Playback ----
+
+    [Fact]
+    public void PlayAnimation_DoesNotHoldTheList_TheNextActionRunsInTheSameFrame()
+    {
+        var envelope = Envelope(
+            animations: new JArray(Animation("intro", FadeIn(duration: "00:00:02"))),
+            commands: new JArray(Command("Play", Action("play_animation", "intro"), Action("play_sound", "Confirm"))));
+        envelope["cancel_command"] = "Play";
+        var screen = Build(envelope);
+        var title = Element(screen, "lblTitle");
+        Assert.Equal(1f, title.Opacity);
+
+        screen.ReportCancel();
+        screen.Update(Frame);
+
+        Assert.Equal(new[] { "sound:Confirm" }, _calls);
+        Assert.Equal(0f, title.Opacity);
+        Assert.False(screen.IsCommandSuspended);
+    }
+
+    [Fact]
+    public void PlayAnimation_InTheOpenCommand_StartsWithTheFade_BeforeTheFirstFrame()
+    {
+        var envelope = Envelope(
+            animations: new JArray(Animation("intro", FadeIn())),
+            commands: new JArray(Command("Open", Fade(), Action("play_animation", "intro"))));
+        envelope["on_open_command"] = "Open";
+
+        var screen = Build(envelope);
+
+        Assert.Equal(new[] { "fade:0.5" }, _calls);
+        Assert.Equal(0f, Element(screen, "lblTitle").Opacity);
+        Assert.Equal(1, _desktop.Animations.ActiveCount);
+    }
+
+    [Fact]
+    public void TheAnimatedValue_AtHalfASecond_IsTheSame_At30And60FramesASecond()
+    {
+        float at30 = OpacityAfterHalfASecond(TimeSpan.FromSeconds(1.0 / 30.0), 15);
+        float at60 = OpacityAfterHalfASecond(TimeSpan.FromSeconds(1.0 / 60.0), 30);
+
+        Assert.Equal(0.5f, at30, 0.0001f);
+        Assert.Equal(at30, at60, 0.0001f);
+    }
+
+    [Fact]
+    public void ARestart_StartsOverFromTheBeginning_AndRunsTheCompletedCommandOnce_TwoSecondsLater()
+    {
+        var envelope = Envelope(
+            animations: new JArray(Animation("intro", FadeIn(duration: "00:00:02"), completedCommand: "Exit")),
+            commands: new JArray(Command("Play", Action("play_animation", "intro")), Command("Exit", Action("quit"))));
+        envelope["cancel_command"] = "Play";
+        var screen = Build(envelope);
+        var title = Element(screen, "lblTitle");
+
+        screen.ReportCancel();
+        screen.Update(Frame);
+        Advance(screen, TenthOfASecond, 10);
+        Assert.Equal(0.5f, title.Opacity, 0.0001f);
+
+        screen.ReportCancel();
+        screen.Update(Frame);
+        Assert.Equal(0f, title.Opacity);
+
+        Advance(screen, TenthOfASecond, 19);
+        Assert.Empty(_calls);
+        Assert.Equal(0.95f, title.Opacity, 0.0001f);
+
+        Advance(screen, TenthOfASecond, 1);
+        Assert.Equal(new[] { "quit" }, _calls);
+
+        Advance(screen, TenthOfASecond, 30);
+        Assert.Equal(new[] { "quit" }, _calls);
+    }
+
+    [Fact]
+    public void TheCompletedCommand_RunsWhenTheAnimationEnds()
+    {
+        var screen = Build(OpenedBy("intro", completedCommand: "Exit"));
+
+        Advance(screen, TenthOfASecond, 9);
+        Assert.Empty(_calls);
+
+        Advance(screen, TenthOfASecond, 1);
+        Assert.Equal(new[] { "quit" }, _calls);
+    }
+
+    [Fact]
+    public void TheCompletedCommand_IsDropped_WhileAnotherCommandWaitsForAFade()
+    {
+        var envelope = OpenedBy("intro", completedCommand: "Exit");
+        ((JArray)envelope["ui_commands"]).Add(Command("Leave", Fade(), Action("wait_fade"), Action("change_world", "Level1.world")));
+        envelope["cancel_command"] = "Leave";
+        var screen = Build(envelope);
+
+        _isFadeRunning = true;
+        screen.ReportCancel();
+        screen.Update(Frame);
+        Assert.True(screen.IsCommandSuspended);
+
+        Advance(screen, TenthOfASecond, 12);
+        _isFadeRunning = false;
+        Advance(screen, TenthOfASecond, 5);
+
+        Assert.Equal(new[] { "fade:0.5", "world:Level1.world" }, _calls);
+    }
+
+    [Fact]
+    public void TheCompletedCommand_IsDropped_WhenTheScreenIsNotAtTheTop()
+    {
+        var screen = Build(OpenedBy("intro", completedCommand: "Exit"));
+
+        _isTop = false;
+        Advance(screen, TenthOfASecond, 12);
+        _isTop = true;
+        Advance(screen, TenthOfASecond, 5);
+
+        Assert.Empty(_calls);
+    }
+
+    [Fact]
+    public void ClosingTheScreen_DuringPlayback_StopsTheAnimation_AndRunsNoCompletedCommand()
+    {
+        var screen = Build(OpenedBy("intro", completedCommand: "Exit"));
+        var title = Element(screen, "lblTitle");
+        var window = Assert.Single(screen.GetWindows());
+        Advance(screen, TenthOfASecond, 5);
+        Assert.Equal(1, _desktop.Animations.ActiveCount);
+
+        screen.Hide();
+        _desktop.Windows.Remove(window);
+
+        Assert.Equal(0, _desktop.Animations.ActiveCount);
+        Assert.Equal(1f, title.Opacity);
+
+        for (int i = 0; i < 20; i++)
+        {
+            _desktop.Animations.Update(TenthOfASecond);
+        }
+
+        Assert.Empty(_calls);
+        Assert.Equal(1f, title.Opacity);
+    }
+
+    [Fact]
+    public void DisposingTheScreen_DuringPlayback_StopsTheAnimation_WithoutMGUIClosingTheWindow()
+    {
+        var screen = Build(OpenedBy("intro", completedCommand: "Exit"));
+        var title = Element(screen, "lblTitle");
+        Advance(screen, TenthOfASecond, 5);
+
+        screen.Dispose();
+
+        Assert.Equal(0, _desktop.Animations.ActiveCount);
+        Assert.Equal(1f, title.Opacity);
+    }
+
+    [Fact]
+    public void APlayingAnimation_DoesNotAllocate_PerFrame()
+    {
+        var storyboard = Storyboard(
+            Property("Opacity", "Single", "0", "1", duration: "00:00:10", element: "lblTitle"),
+            Property("RenderTransform.Translation", "Vector2", "-320,0", "0,0", duration: "00:00:10", element: "btnPlain"));
+        var envelope = Envelope(
+            animations: new JArray(Animation("intro", storyboard, completedCommand: "Exit")),
+            commands: new JArray(Command("Open", Action("play_animation", "intro")), Command("Exit", Action("quit"))));
+        envelope["on_open_command"] = "Open";
+        var screen = Build(envelope);
+        var step = TimeSpan.FromSeconds(1.0 / 60.0);
+        Advance(screen, step, 10);
+        var title = Element(screen, "lblTitle");
+        float before = title.Opacity;
+
+        long allocated = AllocationWindow.Start();
+        for (int i = 0; i < 120; i++)
+        {
+            _desktop.Animations.Update(step);
+            screen.Update(Frame);
+        }
+
+        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - allocated);
+        Assert.True(title.Opacity > before);
+        Assert.Equal(3, _desktop.Animations.ActiveCount);
+    }
+
     // ---- Helpers ----
+
+    private static readonly TimeSpan TenthOfASecond = TimeSpan.FromSeconds(0.1);
+
+    // Cached: GameTime is a class, and DataDrivenScreen.Update does not read it.
+    private static readonly GameTime Frame = new();
+
+    /// <summary>One frame of the game: the desktop's animation clock advances, then the screen updates.</summary>
+    private void Advance(DataDrivenScreen screen, TimeSpan step, int frames)
+    {
+        for (int i = 0; i < frames; i++)
+        {
+            _desktop.Animations.Update(step);
+            screen.Update(Frame);
+        }
+    }
+
+    /// <summary>A screen whose open command plays <paramref name="name"/>, a one-second fade in of the title.</summary>
+    private static JObject OpenedBy(string name, string completedCommand = null)
+    {
+        var envelope = Envelope(
+            animations: new JArray(Animation(name, FadeIn(), completedCommand)),
+            commands: new JArray(Command("Open", Action("play_animation", name)), Command("Exit", Action("quit"))));
+        envelope["on_open_command"] = "Open";
+        return envelope;
+    }
+
+    private float OpacityAfterHalfASecond(TimeSpan step, int frames)
+    {
+        (var desktop, _) = HeadlessUiTestHarness.NewDesktop(1024, 768);
+        var envelope = Envelope(
+            animations: new JArray(Animation("intro", FadeIn())),
+            commands: new JArray(Command("Open", Action("play_animation", "intro"))));
+        envelope["on_open_command"] = "Open";
+        var screen = Build(envelope, desktop);
+
+        for (int i = 0; i < frames; i++)
+        {
+            desktop.Animations.Update(step);
+            screen.Update(Frame);
+        }
+
+        return Element(screen, "lblTitle").Opacity;
+    }
+
+    private static MGElement Element(DataDrivenScreen screen, string name)
+    {
+        Assert.True(Assert.Single(screen.GetWindows()).TryGetElementByName(name, out MGElement element));
+        return element;
+    }
 
     private void AddSound(string name)
     {
@@ -236,7 +472,7 @@ public sealed class DataDrivenScreenAnimationTests : IDisposable
         _ownHolds.Add(_assets.Register(id, new SoundAsset { Name = name }));
     }
 
-    private static JObject Envelope(JArray? animations = null, JArray? commands = null)
+    private static JObject Envelope(JArray animations = null, JArray commands = null)
     {
         var envelope = new JObject
         {
@@ -253,21 +489,22 @@ public sealed class DataDrivenScreenAnimationTests : IDisposable
         return envelope;
     }
 
-    private DataDrivenScreen Build(JObject envelope)
+    private DataDrivenScreen Build(JObject envelope, MGDesktop desktop = null)
     {
+        desktop ??= _desktop;
         var asset = new UIScreenAsset();
         asset.Load(envelope);
         asset.SourceXamlFile = "menu.xaml";
 
         var screen = new DataDrivenScreen(asset, _envelopePath, _context);
-        _desktop.Windows.Add(screen.BuildWindow(_desktop));
+        desktop.Windows.Add(screen.BuildWindow(desktop));
         return screen;
     }
 
     private string LoadFails(JObject envelope)
         => Assert.Throws<InvalidOperationException>(() => Build(envelope)).Message;
 
-    private static JObject Animation(string name, JObject root, string? completedCommand = null)
+    private static JObject Animation(string name, JObject root, string completedCommand = null)
     {
         var animation = new JObject { ["name"] = name, ["animation"] = Document(root) };
         if (completedCommand != null)
@@ -283,7 +520,7 @@ public sealed class DataDrivenScreenAnimationTests : IDisposable
     private static JObject Storyboard(params JObject[] children)
         => new() { ["kind"] = "Storyboard", ["children"] = new JArray(children) };
 
-    private static JObject Property(string path, string valueType, string from, string to, string duration = "00:00:01", string? element = null)
+    private static JObject Property(string path, string valueType, string from, string to, string duration = "00:00:01", string element = null)
     {
         var node = new JObject
         {
@@ -303,13 +540,13 @@ public sealed class DataDrivenScreenAnimationTests : IDisposable
         return node;
     }
 
-    /// <summary>The title goes from transparent to opaque in one second, linearly.</summary>
-    private static JObject FadeIn() => Property("Opacity", "Single", "0", "1", element: "lblTitle");
+    /// <summary>The title goes from transparent to opaque, linearly, in one second by default.</summary>
+    private static JObject FadeIn(string duration = "00:00:01") => Property("Opacity", "Single", "0", "1", duration, element: "lblTitle");
 
     private static JObject Command(string name, params JObject[] actions)
         => new() { ["name"] = name, ["actions"] = new JArray(actions) };
 
-    private static JObject Action(string type, string? target = null)
+    private static JObject Action(string type, string target = null)
         => target == null ? new JObject { ["type"] = type } : new JObject { ["type"] = type, ["target"] = target };
 
     private static JObject Fade() => JObject.Parse("""

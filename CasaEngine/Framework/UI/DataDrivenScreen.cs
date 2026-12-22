@@ -34,6 +34,10 @@ namespace CasaEngine.Framework.UI;
 /// <b>A command can wait for a screen fade</b> (ADR-0081): <see cref="Update"/> then goes on with its list on a later
 /// frame. Meanwhile no other command runs, and while the screen is at the top <see cref="UIRoot"/> stops the navigation
 /// of the keyboard and the gamepad, which leaves a focus that exists in place.
+/// <para/>
+/// <b>Named animations come from the envelope too</b> (<c>ui_animations</c>): each is read and checked once at load,
+/// <c>play_animation</c> starts one without holding the list, they advance with the time of the desktop's animation
+/// clock, and the end of one can run a command, under the same rule as a click. Closing the screen stops them.
 /// </summary>
 public sealed class DataDrivenScreen : XamlUIScreenBase
 {
@@ -87,8 +91,9 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
     // Where the XAML puts the window, in design pixels. The window's own Left and Top hold the scaled position.
     private Point _designTopLeft;
 
-    // The animations of ui_animations by name, read once at load and kept for the screen's lifetime.
-    private readonly Dictionary<string, UIAnimation> _animations = new(StringComparer.Ordinal);
+    // The animations of ui_animations by name, read once at load and kept for the screen's lifetime: playing one again
+    // starts the same instance over, which raises no Cancelled.
+    private readonly Dictionary<string, ScreenAnimation> _animations = new(StringComparer.Ordinal);
 
     /// <summary>Builds the screen from a catalogued asset, held for the screen's lifetime.</summary>
     /// <exception cref="InvalidOperationException">No screen asset of that id or name can be resolved.</exception>
@@ -281,6 +286,7 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
     public override void Hide()
     {
         _hasLeftTheStack = true;
+        StopAnimations();
         CloseWindow();
 
         if (_isRunningCommand)
@@ -296,6 +302,8 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
     public override void Dispose()
     {
         _runningCommand = null;
+        StopAnimations();
+        _animations.Clear();
 
         foreach (var sound in _sounds.Values)
         {
@@ -366,9 +374,10 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
                 throw InvalidEnvelope($"Animation '{data.Name}' is declared twice.");
             }
 
-            if (!string.IsNullOrWhiteSpace(data.CompletedCommand) && !IsDeclaredCommand(data.CompletedCommand))
+            UIScreenCommandData completedCommand = null;
+            if (!string.IsNullOrWhiteSpace(data.CompletedCommand))
             {
-                throw InvalidEnvelope(
+                completedCommand = DeclaredCommand(data.CompletedCommand) ?? throw InvalidEnvelope(
                     $"Animation '{data.Name}' names completed command '{data.CompletedCommand}', which 'ui_commands' does not declare.");
             }
 
@@ -382,21 +391,35 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
                 throw new InvalidOperationException($"UIScreen asset '{AssetFilePath}': {exception.Message}", exception);
             }
 
-            _animations.Add(data.Name, root);
+            _animations.Add(data.Name, new ScreenAnimation(this, root, completedCommand));
         }
     }
 
-    private bool IsDeclaredCommand(string name)
+    /// <summary>The entry of <c>ui_commands</c> of that name, null when there is none.</summary>
+    private UIScreenCommandData DeclaredCommand(string name)
     {
         foreach (var command in Asset.UICommands)
         {
             if (command.Name == name)
             {
-                return true;
+                return command;
             }
         }
 
-        return false;
+        return null;
+    }
+
+    /// <summary>
+    /// Cancels the animations still running and lets go of their completion, without waiting for MGUI:
+    /// <see cref="ScreenStack"/> takes the window off the desktop's list directly, which does not promise MGUI cancels
+    /// them. A cancelled animation runs no command.
+    /// </summary>
+    private void StopAnimations()
+    {
+        foreach (var animation in _animations.Values)
+        {
+            animation.Stop();
+        }
     }
 
     private void RegisterCommands(MGWindow window)
@@ -1102,10 +1125,63 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
                 _context.StartFade(action);
                 break;
 
+            case UIScreenActionType.PlayAnimation:
+                // An action after the one that closed the screen: its animations are stopped for good.
+                if (!_hasLeftTheStack)
+                {
+                    _animations[action.Target].Play(Window);
+                }
+
+                break;
+
             // WaitFade does nothing here: reaching this line means no fade runs.
         }
     }
 
     private InvalidOperationException InvalidEnvelope(string problem)
         => new($"UIScreen asset '{AssetFilePath}': {problem}");
+
+    /// <summary>
+    /// One animation of <c>ui_animations</c>, with its completion subscribed once, at load. The completed command goes
+    /// through <see cref="Remember"/>, under the same rule as a click.
+    /// </summary>
+    private sealed class ScreenAnimation
+    {
+        private readonly DataDrivenScreen _screen;
+        private readonly UIAnimation _root;
+        private readonly UIScreenCommandData _completedCommand;
+
+        public ScreenAnimation(DataDrivenScreen screen, UIAnimation root, UIScreenCommandData completedCommand)
+        {
+            _screen = screen;
+            _root = root;
+            _completedCommand = completedCommand;
+
+            if (_completedCommand != null)
+            {
+                _root.Completed += OnCompleted;
+            }
+        }
+
+        /// <summary>
+        /// Starts the animation, or starts it over from its beginning when it runs: on the element its root names, else
+        /// on the window. The list of actions goes on at once.
+        /// </summary>
+        public void Play(MGWindow window) => (_root.Owner ?? window).Animations.Start(_root);
+
+        public void Stop()
+        {
+            if (_root.IsActive)
+            {
+                _root.Cancel();
+            }
+
+            if (_completedCommand != null)
+            {
+                _root.Completed -= OnCompleted;
+            }
+        }
+
+        private void OnCompleted(object sender, EventArgs e) => _screen.Remember(_completedCommand);
+    }
 }
