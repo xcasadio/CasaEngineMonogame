@@ -133,7 +133,7 @@ Ce plan ne livre aucune évolution du moteur : le premier changement s'arrête �
   - Codex et Copilot lisent directement `.agents/skills/` : seul Claude Code reçoit une copie.
   - Validation : `openspec validate --all` répond « No items found to validate. » (aucune spec ni aucun changement pour l'instant). Fichiers indexés un par un. Télémétrie d'OpenSpec coupée sur la machine (`openspec config set telemetry.enabled false`, D13).
 
-### ⏳ T1.2 — Écrire `openspec/config.yaml`
+### ✅ T1.2 — Écrire `openspec/config.yaml`
 
 - Objectif : faire porter à chaque artefact OpenSpec les règles d'`AGENTS.md`, sans les recopier en entier.
 - Fichiers : `openspec/config.yaml`.
@@ -150,6 +150,14 @@ Ce plan ne livre aucune évolution du moteur : le premier changement s'arrête �
   6. **Actions de cycle de vie** : à la fin de l'apply, build, tests et revue ; avant l'archive, vérification des ADR et de la doc. Seuls les crochets documentés sont utilisés.
 - Validation : `openspec validate` passe ; `openspec lifecycle` liste les actions déclarées ; `openspec instructions apply` restitue les règles des tâches.
 - Commit : `chore(openspec): configure project context, artifact rules and lifecycle actions`
+- Note (2026-12-22) :
+  - Format pris dans la doc officielle (O2).
+  - Le contexte garde les trois lignes de langue écrites par `init`.
+  - Règles écrites pour `proposal`, `specs`, `design` et `tasks`, plus des consignes pour `apply` et `archive`.
+  - Actions de cycle de vie : `build-and-test` (auto) et `independent-review` (suggest) sur `change.apply.completed`, `adr-and-docs-check` (auto) sur `change.archive.before`.
+  - Piège relevé : un élément de liste YAML qui contient « : » (fréquent en français) devient un objet, et OpenSpec ignore alors toutes les règles de l'artefact en n'affichant qu'un avertissement. Tous les éléments de `rules` et d'`operations` sont donc entre guillemets.
+  - Validation : `openspec validate --all` passe (config/lifecycle) ; `openspec lifecycle actions` liste les trois actions ; `openspec update --dry-run --json` ne montre aucun avertissement et aucun changement.
+  - `openspec instructions apply` demande un changement existant : ce contrôle est reporté à T3.1.
 
 ### ⏳ T1.3 — Mettre à jour les règles des agents
 
