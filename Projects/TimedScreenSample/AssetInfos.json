@@ -47,6 +47,18 @@
       "name": "pixel-block-page",
       "file_name": "Fonts\\pixel-block.png",
       "asset_type": "png"
+    },
+    {
+      "id": "2879e692-9817-4332-bc5a-87407d6a479d",
+      "name": "diagonal-mask-image",
+      "file_name": "Images\\diagonal-mask.png",
+      "asset_type": "png"
+    },
+    {
+      "id": "812b89c4-898c-4754-a5a4-61bda9ba380e",
+      "name": "diagonal-mask",
+      "file_name": "Images\\diagonal-mask.texture",
+      "asset_type": "texture"
     }
   ]
 }

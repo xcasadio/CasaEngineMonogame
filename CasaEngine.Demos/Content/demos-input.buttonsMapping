@@ -2355,6 +2355,27 @@
       }
     },
     {
+      "id": "357b2caa-5f01-42ca-8e75-75a1df37ad73",
+      "name": "TileMap.MaskTransition",
+      "game_pad_number": "One",
+      "button_behavior": "DigitalInput",
+      "analog_axis": "MouseX",
+      "invert": false,
+      "dead_zone": 0.75,
+      "key_button": {
+        "key": "D4",
+        "game_pad_button": "None",
+        "mouse_button": "LeftButton",
+        "input_device": "Keyboard"
+      },
+      "alternative_key_button": {
+        "key": "None",
+        "game_pad_button": "A",
+        "mouse_button": "LeftButton",
+        "input_device": "GamePad"
+      }
+    },
+    {
       "id": "301d3e7b-b18d-49d3-bb0c-b02a84473588",
       "name": "TriangleField.Interact",
       "game_pad_number": "One",

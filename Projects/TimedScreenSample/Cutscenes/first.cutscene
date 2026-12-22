@@ -31,7 +31,7 @@
       },
       {
         "type": "FadeScreen",
-        "duration_seconds": 0.5,
+        "duration_seconds": 1,
         "blend_mode": "AlphaBlend",
         "from": [
           0,
@@ -43,9 +43,13 @@
           0,
           0,
           0,
-          0
+          255
         ],
-        "layer": "AboveUI"
+        "layer": "AboveUI",
+        "mask": "diagonal-mask",
+        "mask_from": 1,
+        "mask_to": 0,
+        "mask_softness": 0.15
       },
       {
         "type": "Wait",

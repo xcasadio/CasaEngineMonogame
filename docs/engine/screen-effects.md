@@ -1,8 +1,8 @@
 # Effets d'écran CasaEngine — fondu / teinte plein écran
 
 > **Status:** Implemented
-> **Verified against:** `7473a9908`
-> **Summary:** `ScreenEffectService` and `ScreenEffectComponent` draw a full-screen tint, or a band anchored to an edge (wipe), with an optional fade (seconds or frames, alpha, additive/subtractive blend, below or above the UI); the document covers their use, cutscene and UI actions, and limits.
+> **Verified against:** `2ec0779e0`
+> **Summary:** `ScreenEffectService` and `ScreenEffectComponent` draw a full-screen tint, a band anchored to an edge (wipe), or a transition through a greyscale mask, with an optional fade (seconds or frames, alpha, additive/subtractive blend, below or above the UI); the document covers their use, cutscene and UI actions, and limits.
 > **Code:** `CasaEngine/Framework/Rendering/ScreenEffects/ScreenEffectService.cs`, `CasaEngine/Framework/Application/Components/ScreenEffectComponent.cs`
 
 Une teinte plein écran, avec fondu optionnel : le mécanisme générique dont le premier consommateur
@@ -114,6 +114,27 @@ screenEffects.ClearOverlayPicture();
 - Without a picture nothing changes: the scale given to the renderer is the covered size divided by the source size, and the white pixel's source is 1×1.
 - Cutscene data and the editor's cutscene preview do not set or draw a picture.
 - Demo: key 3 of the tile map demo (`TileMapDemo`, action `TileMap.GradientOverlay`) subtracts a tilted grey gradient from the whole screen, above the UI.
+
+### 2.0.2 Transition through a mask (`Mask`)
+
+[ADR-0343](../decisions/0343-screen-fades-can-reveal-through-a-mask-texture.md). The overlay can cover the view in the order of the grey levels of a texture: the darker pixels first, the lighter ones last.
+
+```csharp
+var service = game.ScreenEffectComponent.Service;
+
+// Opaque black, above the UI, covers the view through `maskTexture` over 0.8 s, with a soft edge of 0.15 grey levels.
+service.Layer = ScreenEffectLayer.AboveUI;
+service.StartFade(0, 0, 0, 255, 0, 0, 0, 255, 0.8f, SpriteBlendMode.AlphaBlend,
+    new ScreenTransitionMask(maskTexture), fromCoverage: 0f, toCoverage: 1f, softness: 0.15f, invert: false);
+```
+
+- `ScreenTransitionMask(texture)` takes the whole texture, `ScreenTransitionMask(texture, source)` a part of it; a source whose width or height is 0 or less throws `ArgumentOutOfRangeException`. The service keeps a reference to it (`Mask`, `MaskSoftness`, `MaskInvert`) and never disposes the texture.
+- `Coverage` carries the advance of the mask, ramped in seconds with the colour: 0 covers nothing, 1 the whole view. `IsFading` is true during the ramp, so a reader of `IsFading` waits for it as for a fade. A coverage or a softness outside 0..1 or NaN throws `ArgumentOutOfRangeException`, a null mask `ArgumentNullException`.
+- Formula, for a pixel of grey `m` (0 to 1, `1 - m` with `invert`), the coverage `c` and the softness `s`: `w = max(s, 1/255) / 2`, `x = saturate((c * (1 + 2w) - m) / (2w))`, and the alpha of the overlay is multiplied by `x * x * (3 - 2x)`. `ScreenTransitionMask.Cover` is that formula in C#; the shader `ScreenTransitionMask.fx` holds the same one. The mask is read with linear filtering, from its red channel.
+- `Additive` and `Subtractive` ignore the alpha of what they draw: their colour is multiplied by the cover too. `Opaque` shows the overlay where the cover is above the discard threshold.
+- A ramp that arrives at a coverage of 1 removes the mask: the plain overlay covers the whole view, and no longer depends on the texture. A ramp that ends between 0 and 1 keeps the mask until `SetOverlay`, another `StartFade`, `StartFadeFrames` or `Clear` removes it.
+- The mask is stretched over the whole view, whatever its aspect ratio (P11); the covered area of §2.0 is then the whole view. A texture that is null or disposed draws nothing.
+- Demo: key 4 of the tile map demo (`TileMapDemo`, action `TileMap.MaskTransition`) covers the screen in black through a grainy diagonal mask made by its code, then reveals it the same way.
 
 ### 2.1 Alpha channel (`A`, byte)
 
@@ -257,6 +278,29 @@ Le `from` de la rampe est la couleur courante du service au moment de la créati
 - The explicit form sets the layer and starts the ramp in the update in which the action is reached, like `FadeScreenFrames`, so the first value drawn belongs to the ramp and the result does not depend on a previous fade. It ends when the service's ramp it started is over (`IsFading` false) or replaced (`RampSerial` changed): it keeps no clock of its own, the service is advanced by whatever draws it. A duration of 0 applies the target and runs the next action in the same update.
 - Like the colour-only form, it is refused on a director whose clock the game advances (ADR-0304).
 - `Projects/TimedScreenSample` uses it: fades in and out above the UI, and a wipe from the left in `second.cutscene`.
+
+### 5.0.1 Transition through a mask in `FadeScreen` (ADR-0343)
+
+[ADR-0343](../decisions/0343-screen-fades-can-reveal-through-a-mask-texture.md). The explicit form also takes the keys of a transition through a mask (§2.0.2):
+
+```json
+{ "type": "FadeScreen", "from": [0, 0, 0, 255], "to": [0, 0, 0, 255], "duration_seconds": 1,
+  "layer": "AboveUI", "blend_mode": "AlphaBlend",
+  "mask": "diagonal-mask", "mask_from": 1, "mask_to": 0, "mask_softness": 0.15 }
+```
+
+| Key | Value | Default |
+|---|---|---|
+| `mask` | The catalogue name or the GUID of a `.texture` asset (catalogue type `texture`) | none: no mask |
+| `mask_from`, `mask_to` | The coverage at the start and at the end, 0 to 1 | required with `mask` |
+| `mask_softness` | The width of the soft edge, in grey levels, 0 to 1 | 0.1 |
+| `mask_invert` | `true` covers the lighter pixels first | `false` |
+
+- Any of these keys puts the action in the explicit form. The validator refuses a `mask_*` key without `mask`, `mask` without `mask_from` or `mask_to`, a value outside 0..1, and `mask` together with `wipe_edge`: a fade is either a wipe or a transition through a mask.
+- The texture is found when the action starts. An unknown name, an asset that is not a texture, a texture without an image, or a world without a running game fails the play with the reason.
+- Texture lifetime: the action holds the texture asset from its start to its end, stop and failure included. The asset manager then keeps it until it collects the assets nobody holds, at the next world change (ADR-0036). A mask ramp that ends at 1 removes the mask (§2.0.2); one that ends between 0 and 1 and is left in place across a world change is not drawn once its texture is freed.
+- The editor offers the five keys in the Inspector, `mask` as a list of the project's textures, and its preview draws the mask ([cutscene-editor.md](../editor/cutscene-editor.md)).
+- `Projects/TimedScreenSample` uses it: `first.cutscene` reveals the first screen from opaque black through `Images/diagonal-mask.png`, above the UI.
 Les deux figurent dans le catalogue d'actions de l'éditeur de cutscene (`CutsceneActionCatalog`, catégorie écran).
 
 ### 5.1 UI screens: the `fade_screen` action
@@ -299,6 +343,7 @@ Limits:
 - **Camera that is not 2d.** Above the UI, the overlay of a view without a `Camera2dComponent` (a perspective camera, for instance) is drawn through its own orthographic frame and covers the whole view. Below the UI it is still drawn through the frame of the view, and covers only a part of the screen under a perspective camera.
 - **Une seule couche** : le service ne gère qu'un overlay, plein écran ou en bande ancrée à un bord (volet, §2.0), pas une pile d'effets.
 - **No picture in data.** A picture (§2.0.1) is set only by code: no cutscene or UI action sets one, and the editor's cutscene preview draws the plain colour.
+- **Mask stretched over the view.** A transition through a mask (§2.0.2) stretches its texture over the whole view; no crop keeps its aspect ratio. Gradients generated without a texture, and a mask in the UI action `fade_screen`, are not provided (ADR-0343, "Out of this record").
 - **Aucune caméra autre que `ViewManager.ActiveView` n'est consultée.** Un jeu avec plusieurs vues
   actives simultanément ne recevrait qu'une seule position caméra pour l'overlay.
 - Toute la fidélité PSX (16.16, échange de canaux, division tronquante, verrous de persistance,

@@ -1,3 +1,4 @@
+using System.Drawing;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Audio;
 using CasaEngine.Framework.Cutscenes;
@@ -87,6 +88,55 @@ public class TimedScreenSampleDataTests
         }
 
         Assert.Equal(["SecondWorld.world", "FirstWorld.world"], targets);
+    }
+
+    [Fact]
+    public void TheCommittedMask_HoldsThePixelsOfTheGenerator()
+    {
+        using var bitmap = new Bitmap(Path.Combine(ProjectPath(), "Images", "diagonal-mask.png"));
+
+        Assert.Equal(TimedScreenSampleImages.MaskSize, bitmap.Width);
+        Assert.Equal(TimedScreenSampleImages.MaskSize, bitmap.Height);
+        for (var y = 0; y < bitmap.Height; y++)
+        {
+            for (var x = 0; x < bitmap.Width; x++)
+            {
+                var actual = bitmap.GetPixel(x, y);
+                var color = TimedScreenSampleImages.MaskPixel(x, y);
+                Assert.True(
+                    actual.A == color.A && actual.R == color.R && actual.G == color.G && actual.B == color.B,
+                    $"diagonal-mask.png differs at ({x}, {y}): committed ({actual.R},{actual.G},{actual.B},{actual.A}), generated ({color.R},{color.G},{color.B},{color.A}).");
+            }
+        }
+    }
+
+    [Fact]
+    public void TheMask_SpansTheGreyLevels_DarkAtTheTopLeftAndLightAtTheBottomRight()
+    {
+        const int last = TimedScreenSampleImages.MaskSize - 1;
+
+        Assert.InRange(TimedScreenSampleImages.Grey(0, 0), 0, TimedScreenSampleImages.NoiseMask);
+        Assert.InRange(TimedScreenSampleImages.Grey(last, last), TimedScreenSampleImages.GradientMaximum, 254);
+    }
+
+    [Fact]
+    public void TheMaskFade_NamesACataloguedTextureWhoseImageIsCatalogued()
+    {
+        var catalog = Catalog();
+        var cutscene = LoadCutscene(Path.Combine(ProjectPath(), "Cutscenes", "first.cutscene"));
+
+        var fade = Assert.Single(Flatten(cutscene.RootAction).OfType<FadeScreenCutsceneActionData>(), action => action.Mask != null);
+        Assert.Equal(1f, fade.MaskFrom);
+        Assert.Equal(0f, fade.MaskTo);
+        Assert.Equal(Framework.Rendering.ScreenEffects.ScreenEffectLayer.AboveUI, fade.Layer);
+
+        var textureInfo = catalog.Single(info => (string?)info["name"] == fade.Mask && (string?)info["asset_type"] == "texture");
+        var texture = JObject.Parse(File.ReadAllText(Path.Combine(ProjectPath(), (string)textureInfo["file_name"]!)));
+        Assert.Equal((string?)textureInfo["id"], (string?)texture["id"]);
+        var imageId = (string?)texture["texture_asset_id"];
+        var imageInfo = catalog.Single(info => (string?)info["id"] == imageId);
+        Assert.Equal("png", (string?)imageInfo["asset_type"]);
+        Assert.True(File.Exists(Path.Combine(ProjectPath(), (string)imageInfo["file_name"]!)));
     }
 
     [Fact]
