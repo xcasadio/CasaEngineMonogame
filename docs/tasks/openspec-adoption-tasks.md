@@ -114,7 +114,7 @@ Ce plan ne livre aucune évolution du moteur : le premier changement s'arrête �
 
 ## Phase 1 — Initialisation et règles
 
-### ⏳ T1.1 — Lancer `openspec init`
+### ⚠️ T1.1 — Lancer `openspec init`
 
 - Objectif : créer `openspec/`, `.agents/skills/` et les liens par outil.
 - Fichiers : `openspec/` et `.agents/skills/` (créés), plus les liens ajoutés sous `.claude/skills/` et sous les dossiers Codex et Copilot. La liste exacte est relevée après exécution.
@@ -125,6 +125,11 @@ Ce plan ne livre aucune évolution du moteur : le premier changement s'arrête �
   4. Vérifier que les liens sont de vrais liens (`git ls-files -s` après `git add`, mode `120000`).
 - Validation : `openspec validate` passe ; `git ls-files -s` montre les liens en mode `120000`.
 - Commit : `chore(openspec): initialize OpenSpec 2.4.2 for Claude Code, Codex and Copilot`
+- Note (2026-12-22), bloquée sur O4 :
+  - `openspec init --tools claude,codex,github-copilot --scope project --language "French (fr-FR)" --no-copilot-cloud --no-animation .` a réussi. Il a créé `openspec/config.yaml` (avec la langue, `githubCopilot.cloudAgent: false` et `skillsScope: project`), `openspec/specs/`, `openspec/changes/archive/`, 7 skills dans `.agents/skills/`, et 7 dossiers `.claude/skills/openspec*`. Les huit skills existants n'ont pas été touchés.
+  - Les dossiers `.claude/skills/openspec*` sont des copies complètes, pas des liens, alors que le mode développeur est actif et que Node crée des liens sans erreur. La cause est dans `@fission-ai/openspec/dist/core/shared/shared-skill-install.js` (vers la ligne 124) : la condition `dir === shared || tool === 'eve' || process.platform === 'win32'` écrit une copie. Sous Windows, OpenSpec 2.4.2 ne lie donc jamais les skills ; c'est voulu, ce n'est pas un échec.
+  - Codex et Copilot lisent directement `.agents/skills/` : seul Claude Code reçoit une copie.
+  - Rien n'est commité. Les fichiers créés restent non suivis dans le worktree.
 
 ### ⏳ T1.2 — Écrire `openspec/config.yaml`
 
@@ -230,9 +235,10 @@ Chaque spec ne décrit que des comportements vus dans le code, avec le fichier s
 
 | Réf | Sujet | Tâche concernée |
 |---|---|---|
-| O1 | Valeur attendue par `openspec init --language` (`French`, `fr` ou autre) : à lire dans la doc officielle avant T1.1. | T1.1 |
-| O2 | Format exact de `config.yaml` (clés de contexte, de règles et `lifecycle:`) : à lire dans la doc officielle ([Customize](https://openspec.dev/docs/customize)) avant T1.2. | T1.2 |
+| O1 | ✅ Résolu : `--language "French (fr-FR)"` ([multi-language.md](https://github.com/Fission-AI/OpenSpec/blob/main/docs/multi-language.md)). Les titres de structure et les mots-clés SHALL/MUST restent en anglais, parce que la validation en dépend. Question d'origine : valeur attendue par `openspec init --language` (`French`, `fr` ou autre) : à lire dans la doc officielle avant T1.1. | T1.1 |
+| O2 | ✅ Résolu : clés `schema`, `context`, `rules.<artefact>`, `operations.apply|archive.guidance` ([customization.md](https://github.com/Fission-AI/OpenSpec/blob/main/docs/customization.md)) ; `lifecycle.actions` et `lifecycle.triggers` avec `on`, `action` et `mode: auto|suggest` ([lifecycle-actions.md](https://github.com/Fission-AI/OpenSpec/blob/main/docs-lab/customize/lifecycle-actions.md)). Question d'origine : format exact de `config.yaml` (clés de contexte, de règles et `lifecycle:`) : à lire dans la doc officielle ([Customize](https://openspec.dev/docs/customize)) avant T1.2. | T1.2 |
 | O3 | Les liens créés par OpenSpec sous `.claude/skills/` cohabitent avec les huit skills suivis par git : vérifier en T1.1 qu'aucun n'est touché. | T1.1 |
+| O4 | D6 (skills liés) est impossible avec OpenSpec 2.4.2 sous Windows, qui écrit toujours des copies pour `.claude/skills/` (voir la note de T1.1). L'auteur choisit : (a) accepter les copies (7 dossiers en double, régénérés par `openspec update`), (b) remplacer les copies à la main par des liens après chaque `init` ou `update`, (c) autre. | T1.1 |
 
 ## Hors périmètre
 
