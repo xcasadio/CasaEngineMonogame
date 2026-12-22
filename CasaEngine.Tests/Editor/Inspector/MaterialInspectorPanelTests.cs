@@ -231,4 +231,52 @@ public sealed class MaterialInspectorPanelTests : IDisposable
 
         Assert.False(panel.TryApplyPropertyValue("uv_wrap_rect_max", "0.5", (_, _) => null, out _));
     }
+
+    [Fact]
+    public void The_Render_States_Are_Set_As_One_History_Entry_Undone_Redone_And_Saved()
+    {
+        var (panel, material, _) = OpenMaterial();
+        Assert.Equal(new MaterialAssetInspectorPanel.RenderStateSnapshot("Opaque", "Default", "CullCounterClockwise", "AnisotropicClamp", 0f, 0f), panel.GetRenderStates());
+
+        var states = new MaterialAssetInspectorPanel.RenderStateSnapshot("Opaque", "Default", "cullnone", "PointWrap", -2e-5f, -1f);
+        Assert.True(panel.TryApplyRenderStates(states, out string error), error);
+        Assert.Equal("CullNone", material.RasterizerStateName);
+        Assert.Equal("PointWrap", material.SamplerStateName);
+        Assert.Equal(-2e-5f, material.DepthBias);
+        Assert.Equal(-1f, material.SlopeScaleDepthBias);
+        Assert.True(panel.IsDirty);
+
+        EditorHistoryService.Current.SetActiveContext(Context);
+        Assert.True(EditorHistoryService.Current.Undo());
+        Assert.Equal("CullCounterClockwise", material.RasterizerStateName);
+        Assert.Equal("AnisotropicClamp", material.SamplerStateName);
+        Assert.Equal(0f, material.DepthBias);
+        Assert.Equal(0f, material.SlopeScaleDepthBias);
+        Assert.False(panel.IsDirty);
+
+        Assert.True(EditorHistoryService.Current.Redo());
+        Assert.Equal(-2e-5f, material.DepthBias);
+        Assert.True(panel.TrySaveLoadedAsset(out string saveError), saveError);
+        JObject saved = JObject.Parse(File.ReadAllText(Path.Combine(_projectDirectory, "Brick.material")));
+        Assert.Equal("CullNone", saved["rasterizer_state"]!.Value<string>());
+        Assert.Equal(-2e-5f, saved["depth_bias"]!.Value<float>());
+        Assert.Equal(-1f, saved["slope_scale_depth_bias"]!.Value<float>());
+    }
+
+    [Fact]
+    public void Refused_Render_States_Change_Nothing()
+    {
+        var (panel, material, _) = OpenMaterial();
+
+        Assert.False(panel.TryApplyRenderStates(new MaterialAssetInspectorPanel.RenderStateSnapshot("Opaque", "Default", "Wireframe", "PointWrap", -1e-4f, 0f), out string error));
+        Assert.Contains("Wireframe", error);
+        Assert.False(panel.TryApplyRenderStates(new MaterialAssetInspectorPanel.RenderStateSnapshot("Opaque", "Default", "CullNone", "PointWrap", float.NaN, 0f), out _));
+
+        Assert.Equal("CullCounterClockwise", material.RasterizerStateName);
+        Assert.Equal("AnisotropicClamp", material.SamplerStateName);
+        Assert.Equal(0f, material.DepthBias);
+        Assert.False(panel.IsDirty);
+        EditorHistoryService.Current.SetActiveContext(Context);
+        Assert.False(EditorHistoryService.Current.CanUndo);
+    }
 }

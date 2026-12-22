@@ -26,7 +26,7 @@ Two fields of the `.material`, next to `rasterizer_state`, written only when the
 }
 ```
 
-A value that is not a finite number is refused when it is set (`ArgumentOutOfRangeException`). In code, the same two properties exist on `MaterialAsset` and on the runtime `MaterialBase`. The material inspector does not show them.
+A value that is not a finite number is refused when it is set (`ArgumentOutOfRangeException`). In code, the same two properties exist on `MaterialAsset` and on the runtime `MaterialBase`. The material inspector does not show them; the remote control of the editor sets them, with the other render states, by `material.set_render_states` (ADR-0331, `docs/editor/editor-remote-control.md`).
 
 ## Unit
 

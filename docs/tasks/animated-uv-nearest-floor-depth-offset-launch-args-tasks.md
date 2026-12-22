@@ -607,7 +607,7 @@ Ordre d'exécution : T2.1 → T2.8. A2 est porté par T2.3 et T2.4, A3 par T2.5 
 - Commit : `docs(decisions): record the remote command of the material render states`
 - **Fait le 2026-12-22.** [ADR-0331](../decisions/0331-remote-command-for-material-render-states.md) (`Proposed`), 0331 revérifié libre sur toutes les branches locales et distantes. Bornes fixées : `depth_bias` dans [-1, 1] (une unité déplace de 0,5 à 2 la profondeur de fenêtre mesurée, donc 1 dépasse déjà toute la plage), `slope_scale_depth_bias` dans [-100, 100] ; un fichier écrit à la main peut garder des valeurs finies plus larges. Noms comparés sans casse et rangés dans leur graphie canonique ; aucun changement si un argument est refusé. `check-docs --strict` : 0 violation.
 
-### ⏳ T3.6 — Commande distante des états de rendu (O16)
+### ✅ T3.6 — Commande distante des états de rendu (O16)
 
 - Objectif : D29.
 - Fichiers : `CasaEngine.Editor/Remote/EditorRemoteMaterialCommands.cs`, `EditorRemoteControl.cs` (hôte), `CasaEngine.Editor/GameEditor.Remote.cs`, `CasaEngine.Editor/Controls/MaterialAssetInspectorPanel.cs` (application par l'historique) ; `CasaEngine.Tests/Editor/Remote/` (`RemoteTestHost.cs`, tests de la commande), tests du panneau ; `docs/editor/editor-remote-control.md`.
@@ -615,6 +615,12 @@ Ordre d'exécution : T2.1 → T2.8. A2 est porté par T2.3 et T2.4, A3 par T2.5 
 - Tests : commande (champs facultatifs, au moins un exigé, noms refusés, nombres non finis ou hors bornes refusés, mode Play refusé) ; panneau (valeurs posées, annulées et rétablies, fichier sauvegardé avec `depth_bias`).
 - Validation : builds, tests, `check-docs --strict`.
 - Commit : `feat(editor): set the render states of a material from the remote control`
+- **Fait le 2026-12-22.**
+  - Commande `material.set_render_states` : `asset` (obligatoire), `blend_state`, `depth_stencil_state`, `rasterizer_state`, `sampler_state` (chaînes, noms autorisés de `MaterialAsset`, sans casse), `depth_bias` ([-1, 1]) et `slope_scale_depth_bias` ([-100, 100]) ; au moins un état ; les autres gardent leur valeur ; rien ne change si un argument est refusé ; mode Play refusé ; une entrée d'historique « Set render states ». Elle rend `render_states`. `material.get` rend en plus `render_states`.
+  - API de l'éditeur : `MaterialAssetInspectorPanel.RenderStateSnapshot` (enregistrement des six états), `GetRenderStates()`, `TryApplyRenderStates(RenderStateSnapshot, out string)` ; `IEditorRemoteHost.GetMaterialRenderStates(Guid)` et `TrySetMaterialRenderStates(Guid, RenderStateSnapshot, out string)` (hôte de l'éditeur et hôte de test) ; constantes `EditorRemoteMaterialCommands.MaxDepthBias` et `MaxSlopeScaleDepthBias`.
+  - Documentation : `docs/editor/editor-remote-control.md` (ligne de la commande, `render_states` de `material.get`, ADR-0331) ; `docs/engine/material-depth-bias.md` (renvoi).
+  - Tests : `EditorRemoteMaterialCommandsTests` (3 cas : fusion avec les états courants et résultat, terme omis gardé ; appel vide, nom inconnu, borne dépassée, nombre en texte et mode Play refusés sans appel à l'hôte ; `material.get` rend les états) ; `MaterialInspectorPanelTests` (2 cas : une entrée d'historique annulée puis rétablie, nom rangé dans sa graphie canonique, fichier sauvegardé avec `depth_bias` ; états refusés sans changement ni entrée d'historique).
+  - Validation : builds des deux solutions, 0 erreur (246 et 449 avertissements ; le 246ᵉ venait de la démo de T3.4, corrigé par le commit `fix(demos)` qui précède, retour à 245). Tests : 12 411 sur 12 412 ; l'échec `CharacterControllerWalkMeshTests.WalkMeshStep_DoesNotAllocate` (allocation instable connue) réussit seul (30 sur 30). `check-docs --strict` : 0 violation. Commande non essayée dans un éditeur lancé (les tests passent par l'hôte de test et le panneau réel sans fenêtre).
 
 ---
 

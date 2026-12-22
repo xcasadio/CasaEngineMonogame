@@ -509,6 +509,24 @@ public partial class GameEditor
             return panel.TryApplyPropertyValue(property, rawValue, validate, out error);
         }
 
+        public Controls.MaterialAssetInspectorPanel.RenderStateSnapshot? GetMaterialRenderStates(Guid assetId)
+        {
+            string panelId = EditorPanelIds.MaterialAssetDocumentPrefix + assetId.ToString("N");
+            return _editor._materialInspectorPanels.TryGetValue(panelId, out var panel) ? panel.GetRenderStates() : null;
+        }
+
+        public bool TrySetMaterialRenderStates(Guid assetId, Controls.MaterialAssetInspectorPanel.RenderStateSnapshot states, out string error)
+        {
+            string panelId = EditorPanelIds.MaterialAssetDocumentPrefix + assetId.ToString("N");
+            if (!_editor._materialInspectorPanels.TryGetValue(panelId, out var panel))
+            {
+                error = "The material is not open.";
+                return false;
+            }
+
+            return panel.TryApplyRenderStates(states, out error);
+        }
+
         public void SaveAssetCatalog() => EditorAssetCatalogService.Save();
 
         /// <summary>The particle creation of the content browser, at a file the command reserved first (ADR-0093 P4).</summary>
