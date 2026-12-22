@@ -71,15 +71,19 @@ public sealed class CutsceneActionPropertyEditorTests
             foreach (var property in CutsceneActionPropertyEditor.GetProperties(action))
             {
                 // The last enum name is never the default of an optional key, so Save writes it. A camera shot (ADR-0328) and a
-                // visual effect (ADR-0324) leave a key out at its default, so their flags, which default to true, take their other value.
+                // visual effect (ADR-0324) leave a key out at its default, so their flags take the value other than their default
+                // (most default to true; the hold at the end of an orbit, ADR-0360, defaults to false).
                 bool otherFlag = type is CutsceneActionTypes.CameraShot or CutsceneActionTypes.PlayEffect && property.Kind == CutsceneActionPropertyKind.Boolean;
-                property.SetValue(action, property.Kind == CutsceneActionPropertyKind.Enum || otherFlag ? Samples(property).Last() : Sample(property));
+                object? value = otherFlag
+                    ? !(bool)property.GetValue(action)!
+                    : property.Kind == CutsceneActionPropertyKind.Enum ? Samples(property).Last() : Sample(property);
+                property.SetValue(action, value);
             }
 
             var node = new JObject();
             CutsceneAssetJsonSerializer.Save(new CutsceneAsset { RootAction = action }, node);
 
-            // The eye, the focus and their blend are nested objects: their rows are named by the path of their keys.
+            // The eye, the focus, their blend and their orbit are nested objects: their rows are named by the path of their keys.
             var saved = Flatten((JObject)node["root_action"]!, string.Empty, type == CutsceneActionTypes.CameraShot)
                 .Where(name => name is not "type" and not "actions")
                 .Order()
@@ -94,7 +98,7 @@ public sealed class CutsceneActionPropertyEditorTests
     {
         foreach (var property in node.Properties())
         {
-            bool nested = nestedPoints && property.Name is "eye" or "focus" or "blend" && property.Value is JObject;
+            bool nested = nestedPoints && property.Name is "eye" or "focus" or "blend" or "orbit" && property.Value is JObject;
             if (nested)
             {
                 foreach (string name in Flatten((JObject)property.Value, $"{prefix}{property.Name}.", nestedPoints))

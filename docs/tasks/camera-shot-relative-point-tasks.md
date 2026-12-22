@@ -174,12 +174,13 @@ Ce qu'il ne livre pas est dans « Hors périmètre ».
 
 ## Phase 2 — Éditeur, démo, documentation
 
-### ⏳ T2.1 — Inspecteur, résumé, document en lecture seule
+### ✅ T2.1 — Inspecteur, résumé, document en lecture seule
 
 - Objectif : P11.
 - Fichiers : `CasaEngine.EditorServices/Cutscenes/CutsceneActionPropertyEditor.cs`, `CasaEngine.EditorServices/Cutscenes/CutsceneActionSummary.cs`, `CasaEngine.EditorServices/Cutscenes/CutsceneReadOnlyDocumentBuilder.cs` si les chemins imbriqués ne suffisent pas, `CasaEngine.Tests/EditorServices/Cutscenes/CameraShotEditorTests.cs`, `CutsceneActionPropertyMetadataTests.cs`.
 - Validation : build de l'éditeur ; tests : chaque ligne lit et écrit son champ, dont la case `eye.orbit.hold_at_end` ; aucune ligne `focus.relative_to` (R6) ; un point remis à ses défauts est retiré, `hold_at_end` compris ; le résumé ; une annulation remet le fichier à l'octet. Contrôle à la main dans l'éditeur (inspecteur d'une action `CameraShot`, aperçu joué) ; capture jointe à la note.
 - Commit : `feat(editor): edit relative camera shot points and orbits`
+- Note de validation (2026-12-22) : lignes `eye.relative_to` (énumération `None`, `Focus`), `eye.anchor_height`, `eye.orbit.*` (sept nombres, `orbit.seconds` borné à 0) et la case `eye.orbit.hold_at_end` ; sous `focus.`, les mêmes sans `relative_to` (R6). `IsDefaultCameraShotPoint` compte les nouveaux champs. Résumé : `eye around focus  orbit 30° 90°/s 2 s`. Le document en lecture seule les montre par les lignes existantes, sans code nouveau. Deux tests existants ajustés : l'aplatissement des clés enregistrées connaît l'objet `orbit`, et un booléen de plan prend la valeur autre que son défaut lu (`hold_at_end` vaut `false` par défaut, les autres `true`). Build des deux solutions : 0 erreur, aucun avertissement dans les fichiers touchés. Suite : 13 940 réussis, 0 échec. Tests nouveaux : ordre et type des lignes, aucune ligne `focus.relative_to`, chaque ligne écrit sa clé, point remis à ses défauts retiré (`hold_at_end` en dernier), annulation complète qui rend le texte enregistré identique, résumé, document en lecture seule. Contrôle à la main dans l'éditeur, sur une copie du sample hors dépôt (`D:/development/r7-runs/camera-orbit-20261222/orbit-project`, O9) : inspecteur du `CameraShot` relatif (`editor-inspector-top.png`, `editor-inspector-orbit.png` filtré sur « orbit ») et aperçu joué par la caméra du monde de 0,05 s à 3,5 s (`editor-preview-*.png`). Écart vu, hors de ce chantier : sur la ligne « Other » de la timeline, les étiquettes de deux `CameraShot` au même instant se chevauchent.
 
 ### ⏳ T2.2 — Démo
 
