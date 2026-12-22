@@ -248,7 +248,7 @@ Aucune : les choix sont dans « Points à valider ». Contraintes de cadrage don
 - Commit : `feat(editor): edit the colour, layer and wipe of a seconds screen fade`
 - Note (2026-12-22) : six propriétés nullables ajoutées ; modifier `r`/`g`/`b` demande la forme couleur seule (`HasColourChannels`), modifier une clé explicite la quitte, pour que la sauvegarde n'écrive pas `r`, `g`, `b` à côté de `from`/`to`. Résumé `#from → #to over N s` et document en lecture seule de la forme explicite ; la forme couleur seule est inchangée. Tests : `ExplicitFadeScreenEditingTests` (nouveau), `CutsceneActionPropertyEditorTests`, `CutsceneActionPropertyMetadataTests`, `CutsceneDetailsPanelTests` (9 propriétés), test GPU d'un balayage en secondes dans `CutsceneScreenFadeOverlayTests`. `dotnet build CasaEngine.Editor.MonoGame.sln` : 0 erreur ; tests de cinématique et d'éditeur : 1278 réussis. 🧪 : ouverture à la main d'un `.cutscene` à la forme explicite dans l'éditeur non faite.
 
-### ⏳ T1.4 — Sample et documentation
+### 🧪 T1.4 — Sample et documentation
 
 - Objectif : démontrer E1.
 - Fichiers : `Projects/TimedScreenSample/Cutscenes/first.cutscene`, `second.cutscene`, `Projects/TimedScreenSample/README.md`, `docs/engine/screen-effects.md`, `docs/engine/cutscene_commandes_sequentielles_async_coroutine.md`.
@@ -258,6 +258,7 @@ Aucune : les choix sont dans « Points à valider ». Contraintes de cadrage don
   3. Docs : forme explicite, exemple JSON, limites ; en-tête `Verified against` mis à jour.
 - Validation : `check-docs --strict` ; sample lancé, les deux mondes s'enchaînent avec leurs fondus (🧪 si la vue manque).
 - Commit : `docs(samples): chain the timed screens with seconds fades`
+- Note (2026-12-22) : les deux cinématiques en `FadeScreen` explicite et `Wait` (0,5 s, 1,5 s, 0,5 s ; balayage de 0,75 s depuis la gauche dans `second.cutscene`), au-dessus de l'UI. Docs : `screen-effects.md` (§2.0 balayage en secondes, §2.0.0 `RampSerial`, §5.0 forme explicite), `cutscene_commandes_sequentielles_async_coroutine.md` (ligne `FadeScreen`), `data-driven-screens.md` (le sample en secondes), README du sample. `CutsceneSaveFingerprintTests` : les deux fichiers du sample sortent de la table des fichiers d'avant `At` (contenu réécrit), 12 entrées. Sample lancé (`CasaEngine.Launcher`) : fondu d'entrée, attente, fondu de sortie, changement de monde, puis balayage depuis la gauche au-dessus du texte ; captures `tts-01-fondus-secondes.gif`, `tts-02-balayage-secondes.png`. 🧪 : validation visuelle de l'auteur. `check-docs --strict` non lancé : liens relatifs ajoutés vérifiés à la main.
 
 ---
 

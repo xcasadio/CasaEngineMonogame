@@ -1,7 +1,7 @@
 # Effets d'écran CasaEngine — fondu / teinte plein écran
 
 > **Status:** Implemented
-> **Verified against:** `4b947e4c`
+> **Verified against:** `7473a9908`
 > **Summary:** `ScreenEffectService` and `ScreenEffectComponent` draw a full-screen tint, or a band anchored to an edge (wipe), with an optional fade (seconds or frames, alpha, additive/subtractive blend, below or above the UI); the document covers their use, cutscene and UI actions, and limits.
 > **Code:** `CasaEngine/Framework/Rendering/ScreenEffects/ScreenEffectService.cs`, `CasaEngine/Framework/Application/Components/ScreenEffectComponent.cs`
 
@@ -79,7 +79,18 @@ effects.StartFadeFrames(0, 0, 0, 255, 0, 0, 0, 255, frames: 30, SpriteBlendMode.
 - `SetOverlay`, `StartFade` and the `StartFadeFrames` overload without an edge set the coverage back to 1. `Clear` leaves it, like the colour; the next overlay sets it.
 - `GetCoveredArea(width, height, out x, out y, out w, out h)` gives the covered rectangle of a view in pixels, x to the right and y down from the top-left corner: its extent along the swept axis is `Coverage` times the view size, rounded to the nearest pixel. It returns false when that rectangle is empty, and nothing is drawn. `ScreenEffectComponent.SubmitOverlay` and the overlay of the cutscene preview in the editor both draw that rectangle.
 - Cutscene data reaches it through the keys `wipe_edge`, `wipe_from` and `wipe_to` of `FadeScreenFrames` (see [data-driven-screens.md](data-driven-screens.md#timed-screens-from-a-cutscene)).
-- A band in the middle of the view, a diagonal wipe and a wipe through a fixed mask are not supported; the ramp in seconds (`StartFade`) has no wipe. A picture (§2.0.1) is stretched over the band, it moves with it.
+- The ramp in seconds has the same wipe ([ADR-0340](../decisions/0340-cutscene-screen-fades-in-seconds-match-frame-fades.md)): `StartFade(fromR, fromG, fromB, fromA, toR, toG, toB, toA, durationSeconds, blend, edge, fromCoverage, toCoverage)` ramps the coverage with the progress of the ramp, without rounding, and sets the exact target on arrival; a duration of zero (or NaN) sets the target colour and coverage at once. It validates like the frame overload. The cutscene action `FadeScreen` reaches it through the same `wipe_*` keys (§5).
+- A band in the middle of the view, a diagonal wipe and a wipe through a fixed mask are not supported. A picture (§2.0.1) is stretched over the band, it moves with it.
+
+```csharp
+// The same wipe over 0.5 s, whatever the update rate.
+effects.StartFade(0, 0, 0, 255, 0, 0, 0, 255, 0.5f, SpriteBlendMode.Opaque,
+    ScreenWipeEdge.Left, fromCoverage: 0f, toCoverage: 1f);
+```
+
+### 2.0.0 Ramp serial (`RampSerial`)
+
+`RampSerial` is an integer incremented by every `StartFade`, `StartFadeFrames`, `SetOverlay` and `Clear`, of any overload; advancing a ramp with `Update` does not change it. A caller that notes it when it starts a ramp knows that ramp is still the current one while the number is unchanged: the ramp is over when `IsFading` is false, or replaced when the number changed. The explicit form of the cutscene action `FadeScreen` ends this way (§5).
 
 ### 2.0.1 Picture (`SetOverlayPicture`)
 
@@ -230,6 +241,22 @@ fabrique de coroutines, qui appelle la commodité `StartFade` du service au prem
 
 Le `from` de la rampe est la couleur courante du service au moment de la création de l'instruction (`FadeScreenInstruction`) ; l'alpha est
 255 et la couche n'est pas posée. Une seconde action, `FadeScreenFrames`, est décrite au §2 (rampe comptée en images).
+
+### 5.0 Explicit form of `FadeScreen` (ADR-0340)
+
+[ADR-0340](../decisions/0340-cutscene-screen-fades-in-seconds-match-frame-fades.md). `FadeScreen` also takes the keys of `FadeScreenFrames`, in seconds:
+
+```json
+{ "type": "FadeScreen", "from": [0, 0, 0, 255], "to": [0, 0, 0, 0], "duration_seconds": 0.5,
+  "layer": "AboveUI", "blend_mode": "AlphaBlend" }
+{ "type": "FadeScreen", "from": [0, 0, 0, 255], "to": [0, 0, 0, 255], "duration_seconds": 0.75,
+  "layer": "AboveUI", "blend_mode": "AlphaBlend", "wipe_edge": "Left", "wipe_from": 0, "wipe_to": 1 }
+```
+
+- The action is in the explicit form as soon as it has `from`, `to`, `layer`, `wipe_edge`, `wipe_from` or `wipe_to`. `from` and `to` are then required (`[r, g, b]`, opaque, or `[r, g, b, a]`, integers 0 to 255); `layer` (`BelowUI`, `AboveUI`) defaults to `BelowUI`; the wipe keys follow the rules of `FadeScreenFrames`; `r`, `g` or `b` together with these keys is a validation error. Without any of them the action is the colour-only form above, read, saved and played as before.
+- The explicit form sets the layer and starts the ramp in the update in which the action is reached, like `FadeScreenFrames`, so the first value drawn belongs to the ramp and the result does not depend on a previous fade. It ends when the service's ramp it started is over (`IsFading` false) or replaced (`RampSerial` changed): it keeps no clock of its own, the service is advanced by whatever draws it. A duration of 0 applies the target and runs the next action in the same update.
+- Like the colour-only form, it is refused on a director whose clock the game advances (ADR-0304).
+- `Projects/TimedScreenSample` uses it: fades in and out above the UI, and a wipe from the left in `second.cutscene`.
 Les deux figurent dans le catalogue d'actions de l'éditeur de cutscene (`CutsceneActionCatalog`, catégorie écran).
 
 ### 5.1 UI screens: the `fade_screen` action

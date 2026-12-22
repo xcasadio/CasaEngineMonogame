@@ -1,7 +1,7 @@
 # Système de séquences scriptées avec commandes séquentielles async/coroutine
 
 > **Status:** Partial
-> **Verified against:** `95cccdf8b`
+> **Verified against:** `7473a9908`
 > **Summary:** Data-driven cutscenes: a typed action tree in a `.cutscene` asset, validated, then played by `CutsceneDirector` on the world coroutine manager. Lists the 32 actions, their JSON, roles that bind one asset to different entities, demo worlds that bind them for the editor preview, play parameters, the `Event` action, the entity gestures (clip, turn, approach, step, return to the start pose, sound at an entity), extra directors, directors on a game-driven clock, failures, events and limits.
 > **Code:** `CasaEngine/Framework/Scene/World/DemoWorldFlag.cs`, `CasaEngine/Framework/Scene/Entities/Components/CutsceneBindingComponent.cs`, `CasaEngine/Framework/Cutscenes/` (`CutsceneDirector`, `CutsceneAsset`, `CutsceneActionData`, `CutsceneValidator`, `CutsceneRoles`, `CutscenePlayParameters`, `EventCutsceneActionData`, `PlayClipCutsceneActionData`, `FaceEntityCutsceneActionData`, `MoveRelativeCutsceneActionData`, `MoveByCutsceneActionData`, `RestoreTransformCutsceneActionData`), `CutsceneAssetJsonSerializer`, `WorldRuntimeSystems`, `World`
 
@@ -62,7 +62,7 @@ Names are in `CutsceneActionTypes`; each has a `<Name>CutsceneActionData` class.
 | `PlayMusic` | `sound_asset_id`, `fade_in_seconds`, `crossfade` (default true) | no | streams the track; with `crossfade` the previous tracks fade out over `fade_in_seconds` |
 | `StopMusic` | `fade_out_seconds` | no | `Music.StopAll(fade)` |
 | `FadeMusic` | `target_volume` (0..1), `duration_seconds` | yes | ramps the Music bus volume; a duration of 0 applies the target at once |
-| `FadeScreen` | `r`, `g`, `b`, `duration_seconds`, `blend_mode` | yes | ramps the screen effect overlay from its current colour; `blend_mode` defaults to `Additive` when absent or unparsable |
+| `FadeScreen` | `r`, `g`, `b`, `duration_seconds`, `blend_mode`; explicit form: `from`, `to`, `layer`, `wipe_edge`, `wipe_from`, `wipe_to` | yes | colour-only form: ramps the screen effect overlay from its current colour, starting one update later; explicit form ([ADR-0340](../decisions/0340-cutscene-screen-fades-in-seconds-match-frame-fades.md)): ramps from `from` to `to` (alpha included) on `layer` (`BelowUI` by default), optionally as a wipe, from the update it is reached, and ends with the service's ramp; `blend_mode` defaults to `Additive` when absent or unparsable. Details in [screen-effects.md](screen-effects.md) §5.0 |
 | `FadeScreenFrames` | `from`, `to` (colours), `frames`, `layer`, `blend_mode`, all required | yes | ramp counted in updates, from an explicit colour; frames 0 applies the target at once |
 | `OpenScreen` | `target` (screen id or name) | no | opens a data-driven screen on the active UI view |
 | `PlayVideo` | `target` (screen id or name) | yes | opens a screen with `Video` elements, waits until none plays, removes it; fails if the screen has no `Video` element |

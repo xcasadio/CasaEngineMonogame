@@ -1,7 +1,7 @@
 # Data-driven screens
 
 > **Status:** Implemented
-> **Verified against:** `4b947e4c`
+> **Verified against:** `7473a9908`
 > **Summary:** How a project with no gameplay DLL opens XAML screens, wires buttons to data-declared command actions, navigates with a UI input mapping, fades, plays videos and chains timed screens from a startup cutscene.
 > **Code:** `CasaEngine/Framework/UI/DataDrivenScreen.cs`, `CasaEngine/Framework/UI/MGUI/UIScreenAsset.cs`, `CasaEngine/Framework/UI/UINavigationInput.cs`, `GameManager.OpenFirstScreen`
 
@@ -273,7 +273,7 @@ A command keeps its usual rules: the top of the stack only, run in `Update`, one
 
 ## Timed screens from a cutscene
 
-A world can start a cutscene when it loads, and a cutscene can open a screen, wait a number of frames, fade the screen over a number of frames and change world, so a project with no gameplay DLL can chain timed screens from data. The decision is ADR-0088. `Projects/TimedScreenSample` is the working example: two worlds, each starting a cutscene that opens its screen, fades in, waits, fades out and loads the other world.
+A world can start a cutscene when it loads, and a cutscene can open a screen, wait a number of frames, fade the screen over a number of frames and change world, so a project with no gameplay DLL can chain timed screens from data. The decision is ADR-0088. `Projects/TimedScreenSample` is the working example: two worlds, each starting a cutscene that opens its screen, fades in, waits, fades out and loads the other world. Its cutscenes are written in seconds, with `Wait` and the explicit form of `FadeScreen` ([ADR-0340](../decisions/0340-cutscene-screen-fades-in-seconds-match-frame-fades.md), [screen-effects.md](screen-effects.md) §5.0); the frame-counted actions below remain available.
 
 ### The startup cutscene of a world
 
@@ -327,7 +327,7 @@ For an action reached at update U, with N frames:
 - `WaitFrames`: the next action runs at U+N. With N = 0 it runs at U.
 - `FadeScreenFrames`: the action sets `layer` and starts the ramp during update U, unlike `FadeScreen`, which starts one update later and does not set the layer. For k from 1 to N, the value drawn at U+k-1 is `Lerp(from, to, k/N)`, rounded like the ramp in seconds. `from` is frame 0 and is never drawn. The target is drawn exactly from U+N-1, and the next action runs at U+N. With N = 0 the target is set at once and the next action runs at U.
 
-The service behind it is `ScreenEffectService.StartFadeFrames`, which advances one step per `Update` call whatever the elapsed time. `StartFade`, `SetOverlay` and `Clear` cancel it. The service belongs to the game, not to the world, so an overlay left by a fade outlives `ChangeWorld`, as for the `fade_screen` of a screen: a fade to black before a world change stays black in the next world until something changes it. Each cutscene of the sample starts with a `FadeScreenFrames` of 0 frames that sets the overlay.
+The service behind it is `ScreenEffectService.StartFadeFrames`, which advances one step per `Update` call whatever the elapsed time. `StartFade`, `SetOverlay` and `Clear` cancel it. The service belongs to the game, not to the world, so an overlay left by a fade outlives `ChangeWorld`, as for the `fade_screen` of a screen: a fade to black before a world change stays black in the next world until something changes it. Each cutscene of the sample starts with a `FadeScreen` of 0 seconds, in the explicit form, that sets the overlay.
 
 A screen opened by `OpenScreen` is pushed during `UpdateWorld`, after the UI views have updated. By the same order as the first screen and as `open_screen`, whose window ADR-0082 measured as drawn from the next frame, it is first updated and drawn on the next frame (see [Limits](#limits)). This follows from the code and has not been measured frame by frame for `OpenScreen`.
 
