@@ -16,6 +16,9 @@ internal sealed class CameraShotPointState
     private readonly Vector3? _fixed;
     private readonly CutsceneActionCoroutineFactory.SoundSource[] _sources;
     private readonly bool _follow;
+    private readonly bool _relative;
+    private readonly bool _anchorHeight;
+    private readonly Vector3 _up;
     private readonly Vector3 _offset;
     private readonly string _description;
     private readonly string _cutsceneName;
@@ -33,6 +36,9 @@ internal sealed class CameraShotPointState
         Vector3? fixedPosition,
         CutsceneActionCoroutineFactory.SoundSource[] sources,
         bool follow,
+        bool relative,
+        bool anchorHeight,
+        Vector3 up,
         Vector3 offset,
         CameraShotTransitionData transition,
         string description,
@@ -43,6 +49,9 @@ internal sealed class CameraShotPointState
         _fixed = fixedPosition;
         _sources = sources;
         _follow = follow;
+        _relative = relative;
+        _anchorHeight = anchorHeight;
+        _up = up;
         _offset = offset;
         _description = description;
         _cutsceneName = cutsceneName;
@@ -59,6 +68,9 @@ internal sealed class CameraShotPointState
     public float HalfLifeSeconds { get; }
 
     public float Tolerance { get; }
+
+    /// <summary>True when the anchor of this point is the other point of the shot (ADR-0360): its centre is passed to <see cref="Advance"/>.</summary>
+    public bool IsRelative => _relative;
 
     /// <summary>The pass at which this point starts: its first pose is at elapsed zero.</summary>
     public long StartTick { get; set; }
@@ -85,7 +97,12 @@ internal sealed class CameraShotPointState
         _hasStart = true;
     }
 
-    public void Advance(CutsceneDirector director, PerspectiveCameraComponent camera, long tick, float dt)
+    /// <summary>
+    /// Poses the point for the pass <paramref name="tick"/>; a second call at the same pass does nothing.
+    /// <paramref name="centre"/> is the anchor of a relative point (ADR-0360): the focus of this pass, else the kept target of
+    /// the camera; null when there is none, which reads as a lost source. Ignored by the other points.
+    /// </summary>
+    public void Advance(CutsceneDirector director, PerspectiveCameraComponent camera, long tick, float dt, Vector3? centre = null)
     {
         if (tick <= _lastTick)
         {
@@ -101,8 +118,14 @@ internal sealed class CameraShotPointState
         {
             anchor = _lastAnchor;
         }
-        else if (TryReadAnchor(out anchor))
+        else if (TryReadAnchor(centre, out anchor))
         {
+            if (!_anchorHeight)
+            {
+                // ADR-0360 P4: the anchor gives no height; the offset gives a height of the world.
+                anchor -= _up * Vector3.Dot(anchor, _up);
+            }
+
             _lastAnchor = anchor;
             _hasAnchor = true;
         }
@@ -116,6 +139,7 @@ internal sealed class CameraShotPointState
 
             if (!_hasAnchor)
             {
+                // The kept anchor is taken as already locked (ADR-0360 P4), so that the point keeps its live value without a step.
                 _lastAnchor = LiveValue(camera, null) - _offset;
                 _hasAnchor = true;
             }
@@ -162,8 +186,14 @@ internal sealed class CameraShotPointState
         }
     }
 
-    private bool TryReadAnchor(out Vector3 anchor)
+    private bool TryReadAnchor(Vector3? centre, out Vector3 anchor)
     {
+        if (_relative)
+        {
+            anchor = centre.GetValueOrDefault();
+            return centre.HasValue;
+        }
+
         if (_fixed.HasValue)
         {
             anchor = _fixed.Value;
@@ -265,14 +295,27 @@ internal sealed class CameraShotRuntime
     /// <summary>
     /// Puts the points of a new shot in place of the live ones. A replaced point is first advanced to <paramref name="tick"/>,
     /// the pass of the step the new shot starts on, so that the new point continues from the value the old one has at that step.
+    /// The focus goes first (ADR-0360 P2): a replaced eye that is relative to the focus is advanced around the focus of that
+    /// same pass, the old focus advanced to it (a replaced focus starts from that value and is not read before its first pose).
     /// </summary>
     public void Install(CameraShotPointState eye, CameraShotPointState focus, PerspectiveCameraComponent camera, CutsceneDirector director, long tick, float dt)
     {
-        Eye = Replace(Eye, eye, camera, director, tick, dt);
-        Focus = Replace(Focus, focus, camera, director, tick, dt);
+        Vector3? centre = null;
+        if (eye != null && Eye != null && Eye.IsRelative)
+        {
+            Focus?.Advance(director, camera, tick, dt);
+            centre = CentreOf(Focus, camera);
+        }
+
+        Focus = Replace(Focus, focus, camera, director, tick, dt, null);
+        Eye = Replace(Eye, eye, camera, director, tick, dt, centre);
     }
 
-    private static CameraShotPointState Replace(CameraShotPointState old, CameraShotPointState replacement, PerspectiveCameraComponent camera, CutsceneDirector director, long tick, float dt)
+    /// <summary>The centre of a relative eye (ADR-0360 P1): the focus once posed, else the target kept by the camera.</summary>
+    private static Vector3? CentreOf(CameraShotPointState focus, PerspectiveCameraComponent camera)
+        => focus != null && focus.Started ? focus.Current : camera.KeptTarget;
+
+    private static CameraShotPointState Replace(CameraShotPointState old, CameraShotPointState replacement, PerspectiveCameraComponent camera, CutsceneDirector director, long tick, float dt, Vector3? centre)
     {
         if (replacement == null)
         {
@@ -282,7 +325,7 @@ internal sealed class CameraShotRuntime
         replacement.StartTick = tick;
         if (old != null)
         {
-            old.Advance(director, camera, tick, dt);
+            old.Advance(director, camera, tick, dt, centre);
             replacement.StartFrom(old.Current);
             old.Dead = true;
         }
@@ -308,8 +351,10 @@ internal sealed class CameraShotRuntime
     public bool Pose(CutsceneDirector director, long tick, float dt, Vector3 up, string cutsceneName)
     {
         PerspectiveCameraComponent camera = Camera;
-        Eye?.Advance(director, camera, tick, dt);
+
+        // ADR-0360 P2: the focus first, so that an eye relative to it turns around the focus of this same pass.
         Focus?.Advance(director, camera, tick, dt);
+        Eye?.Advance(director, camera, tick, dt, CentreOf(Focus, camera));
 
         Vector3 eye = Eye != null ? Eye.Current : camera.LocalPosition;
         camera.LocalPosition = eye;

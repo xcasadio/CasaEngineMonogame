@@ -1406,6 +1406,13 @@ internal static class CutsceneActionCoroutineFactory
             return false;
         }
 
+        // ADR-0360 P1: a relative eye needs a centre when it starts: this focus, the live focus of the shot, or the kept target.
+        if (eye != null && eye.IsRelative && focus == null && !camera.KeptTarget.HasValue && !owner.HasLiveCameraShotFocus(camera, playToken))
+        {
+            failure = $"CameraShot: the eye is relative to the focus, but camera '{action.EntityName}' has no focus.";
+            return false;
+        }
+
         owner.StartCameraShot(camera, cameraEntity.GetComponent<CameraTrackComponent>(), eye, focus, playToken);
         failure = null;
         return true;
@@ -1420,9 +1427,15 @@ internal static class CutsceneActionCoroutineFactory
         }
 
         Vector3? fixedPosition = data.Position;
+        bool relative = data.RelativeTo == CameraShotRelativePoint.Focus;
         SoundSource[] sources = null;
         string description = null;
-        if (!fixedPosition.HasValue)
+        if (relative)
+        {
+            sources = Array.Empty<SoundSource>();
+            description = $"the {pointName} anchor on the focus";
+        }
+        else if (!fixedPosition.HasValue)
         {
             int count = data.Targets.Count > 0 ? data.Targets.Count : 1;
             sources = new SoundSource[count];
@@ -1463,7 +1476,7 @@ internal static class CutsceneActionCoroutineFactory
                 : string.IsNullOrEmpty(data.Bone) ? $"the {pointName} anchor entity '{data.Target}'" : $"the {pointName} anchor bone '{data.Bone}' of entity '{data.Target}'";
         }
 
-        point = new CameraShotPointState(world, isEye, fixedPosition, sources, data.Follow, offset, data.Transition, description, cutsceneName);
+        point = new CameraShotPointState(world, isEye, fixedPosition, sources, data.Follow, relative, data.AnchorHeight, ResolveUp(world), offset, data.Transition, description, cutsceneName);
         failure = null;
         return true;
     }

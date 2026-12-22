@@ -60,6 +60,14 @@ public sealed class CameraShotCutsceneActionTests
         return point;
     }
 
+    private static CameraShotPointData Relative(Vector3 offset, bool follow = true, bool anchorHeight = true, CameraShotCurve curve = CameraShotCurve.Cut, float seconds = 0f)
+    {
+        var point = new CameraShotPointData { RelativeTo = CameraShotRelativePoint.Focus, Offset = offset, Follow = follow, AnchorHeight = anchorHeight };
+        point.Transition.Curve = curve;
+        point.Transition.Seconds = seconds;
+        return point;
+    }
+
     private static CameraShotCutsceneActionData Shot(CameraShotPointData eye, CameraShotPointData focus, bool wait = true)
         => new() { EntityName = "Camera", Eye = eye, Focus = focus, Wait = wait };
 
@@ -599,10 +607,176 @@ public sealed class CameraShotCutsceneActionTests
     }
 
     [Fact]
-    public void ThePose_DoesNotAllocate()
+    public void ARelativeEye_IsTheFocusOfTheSamePassPlusItsOffset_WhileTheFocusSlidesToAMovingBone()
     {
         using var scene = new Scene();
-        var damped = At(new Vector3(8f, 0f, 0f));
+        var offset = new Vector3(0.5f, 1f, 3f);
+        var focus = OnBone("Model", "Hand", Vector3.Zero, follow: true);
+        focus.Transition.Curve = CameraShotCurve.Linear;
+        focus.Transition.Seconds = 20 * StepSeconds;
+        var parallel = new ParallelCutsceneActionData();
+        parallel.Actions.Add(new PlayClipCutsceneActionData { EntityName = "Model", Clip = "Reach", Wait = PlayClipWait.None });
+        parallel.Actions.Add(new WaitCutsceneActionData { Seconds = 2f });
+        parallel.Actions.Add(Shot(Relative(offset), focus));
+        scene.Play(parallel);
+
+        Vector3? first = null;
+        for (int step = 0; step < 24; step++)
+        {
+            scene.Step();
+            Vector3 centre = scene.Camera.KeptTarget!.Value;
+            first ??= centre;
+            AssertNear(centre + offset, scene.Camera.LocalPosition, $"step {step}");
+        }
+
+        AssertNear(scene.Bone(), scene.Camera.KeptTarget!.Value, "the focus reached the bone");
+        Assert.True(Vector3.Distance(first!.Value, scene.Camera.KeptTarget!.Value) > 0.5f, "the focus moved");
+    }
+
+    [Fact]
+    public void AFocusAndARelativeEyeReplacedOnTheSameStep_GoOnWithoutAStep()
+    {
+        using var scene = new Scene();
+        var offset = new Vector3(0f, 1f, 3f);
+        scene.Play(Sequence(
+            Shot(Relative(offset), At(new Vector3(4f, 0f, 0f)), wait: false),
+            new WaitCutsceneActionData { Seconds = 3 * StepSeconds },
+            Shot(Relative(offset, curve: CameraShotCurve.Linear, seconds: 3 * StepSeconds), At(new Vector3(-4f, 2f, 0f), CameraShotCurve.Linear, 6 * StepSeconds))));
+
+        for (int step = 0; step < 10; step++)
+        {
+            scene.Step();
+            Vector3 focus = scene.Camera.KeptTarget!.Value;
+            if (step <= 3 || step >= 6)
+            {
+                // At the step of the replacement the old eye was advanced around the old focus of that step, never around the
+                // origin of the world, and the new eye starts from it.
+                AssertNear(focus + offset, scene.Camera.LocalPosition, $"step {step}");
+            }
+        }
+
+        AssertNear(new Vector3(-4f, 3f, 3f), scene.Camera.LocalPosition, "end");
+    }
+
+    [Fact]
+    public void ARelativeEyeReplacedAloneWhileTheFocusSlides_StartsFromTheOldEyeOfTheSameStep()
+    {
+        using var scene = new Scene();
+        scene.Camera.SetPositionAndTarget(new Vector3(0f, 0f, 10f), Vector3.Zero);
+        var first = new Vector3(0f, 1f, 3f);
+        var second = new Vector3(2f, 0f, 0f);
+        scene.Play(Sequence(
+            Shot(Relative(first), At(new Vector3(6f, 0f, 0f), CameraShotCurve.Linear, 6 * StepSeconds), wait: false),
+            new WaitCutsceneActionData { Seconds = 3 * StepSeconds },
+            Shot(Relative(second, curve: CameraShotCurve.Linear, seconds: 3 * StepSeconds), null)));
+
+        for (int step = 0; step < 9; step++)
+        {
+            scene.Step();
+            Vector3 focus = scene.Camera.KeptTarget!.Value;
+            Assert.Equal(new Vector3(MathF.Min(step, 6), 0f, 0f), focus);
+            if (step <= 3)
+            {
+                // Step 3 is the first of the new eye: it starts from the old eye around the focus of step 3, not of step 2.
+                AssertNear(focus + first, scene.Camera.LocalPosition, $"step {step}");
+            }
+            else if (step >= 6)
+            {
+                AssertNear(focus + second, scene.Camera.LocalPosition, $"step {step}");
+            }
+        }
+    }
+
+    [Fact]
+    public void AReadOnceRelativeEye_KeepsTheCentreOfItsFirstPose()
+    {
+        using var scene = new Scene();
+        var offset = new Vector3(0f, 1f, 3f);
+        var parallel = new ParallelCutsceneActionData();
+        parallel.Actions.Add(new PlayClipCutsceneActionData { EntityName = "Model", Clip = "Reach", Wait = PlayClipWait.None });
+        parallel.Actions.Add(new WaitCutsceneActionData { Seconds = 2f });
+        parallel.Actions.Add(Shot(Relative(offset, follow: false), OnBone("Model", "Hand", Vector3.Zero, follow: true)));
+        scene.Play(parallel);
+
+        scene.Step();
+        Vector3 held = scene.Bone() + offset;
+        for (int step = 0; step < 6; step++)
+        {
+            AssertNear(held, scene.Camera.LocalPosition, $"step {step}");
+            AssertNear(scene.Bone(), scene.Camera.KeptTarget!.Value, $"focus {step}");
+            scene.Step();
+        }
+
+        Assert.True(scene.Bone().X > held.X + 0.5f, "the focus went on moving");
+    }
+
+    [Fact]
+    public void ALostFocusSource_KeepsTheRelativeEyeStill_WithOneWarning()
+    {
+        using var scene = new Scene();
+        var offset = new Vector3(0f, 1f, 3f);
+        scene.Play(Sequence(
+            Shot(Relative(offset), OnBone("Model", null, Vector3.Zero, follow: true), wait: false),
+            new WaitCutsceneActionData { Seconds = 1f }));
+        scene.Step();
+        scene.Step();
+        Vector3 last = scene.Camera.LocalPosition;
+        AssertNear(ModelStart + offset, last, "followed");
+        int before = Warnings.Messages.Count;
+
+        scene.World.Entities.Remove(scene.Mesh.Owner!);
+        for (int step = 0; step < 5; step++)
+        {
+            scene.Step();
+            Assert.Equal(last, scene.Camera.LocalPosition);
+            Assert.Equal(ModelStart, scene.Camera.KeptTarget);
+        }
+
+        Assert.Equal(1, Warnings.Messages.Skip(before).Count(message => message.Contains("cannot be read any more", StringComparison.Ordinal)));
+    }
+
+    [Fact]
+    public void AnAnchorWithoutHeight_GivesTheEyeAHeightOfTheWorld()
+    {
+        using var scene = new Scene();
+        var offset = new Vector3(0f, 1.5f, 3f);
+        scene.Play(Sequence(
+            Shot(null, At(Vector3.Zero)),
+            Shot(Relative(offset, anchorHeight: false), At(new Vector3(2f, 5f, 0f), CameraShotCurve.Linear, 4 * StepSeconds))));
+
+        float highest = 0f;
+        for (int step = 0; step < 6; step++)
+        {
+            scene.Step();
+            Vector3 focus = scene.Camera.KeptTarget!.Value;
+            highest = MathF.Max(highest, focus.Y);
+            AssertNear(new Vector3(focus.X, 1.5f, focus.Z + 3f), scene.Camera.LocalPosition, $"step {step}");
+        }
+
+        Assert.Equal(5f, highest, 1e-5f);
+    }
+
+    [Fact]
+    public void ARelativeEyeWithoutAFocusOrAKeptTarget_FailsTheShot_NamingTheCamera()
+    {
+        using var scene = new Scene();
+        Assert.Null(scene.Camera.KeptTarget);
+
+        scene.Play(Shot(Relative(Vector3.One), null));
+        scene.Step();
+
+        CutsceneDebugSnapshot snapshot = scene.Director.GetDebugSnapshot();
+        Assert.Equal(CutsceneRuntimeState.Failed, snapshot.State);
+        Assert.Contains("the eye is relative to the focus, but camera 'Camera' has no focus", snapshot.ActiveActionStopReason ?? string.Empty, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ThePose_DoesNotAllocate(bool relativeEye)
+    {
+        using var scene = new Scene();
+        var damped = relativeEye ? Relative(new Vector3(0f, 1f, 3f), anchorHeight: false) : At(new Vector3(8f, 0f, 0f));
         damped.Transition.Curve = CameraShotCurve.Damp;
         damped.Transition.HalfLifeSeconds = 1f;
         var focus = new CameraShotPointData { Target = "Model", Follow = true };
