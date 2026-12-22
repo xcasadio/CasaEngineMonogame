@@ -217,12 +217,13 @@ Chaque spec ne décrit que des comportements vus dans le code, avec le fichier s
 - Commit : `docs(openspec): add the baseline spec of 2D animation`
 - Note (2026-12-22) : 17 exigences, rédigée par un agent (sonnet) à partir du code et des docs « Implemented » ; chaque exigence cite sa source ; relue par la session principale ; `openspec validate --all` passe (seulement des avertissements « requirement text is very long »). Vérifié : l'interpolation Step est la seule valeur de l'enum (Animation2dTrackData.cs:19) et le sampler lève NotSupportedException pour toute autre (Animation2dCompositionSampler.cs:218). AnimationType.PingPong existe mais le sampler ne distingue que Loop et non-Loop : omis.
 
-### ⏳ T2.5 — Spec `sprite-rendering`
+### ✅ T2.5 — Spec `sprite-rendering`
 
 - Objectif : décrire `StaticSpriteComponent` (Color, ColorScale, BlendMode, DrawOrder, Translucent, SpriteEffect) et les modes `SpriteBlendMode`.
 - Sources : `StaticSpriteComponent`, `SpriteBlendMode`.
 - Validation : `openspec validate`.
 - Commit : `docs(openspec): add the baseline spec of sprite rendering`
+- Note (2026-12-22) : 14 exigences, rédigée par un agent (sonnet) à partir du code et des docs « Implemented » ; chaque exigence cite sa source ; relue par la session principale ; `openspec validate --all` passe (seulement des avertissements « requirement text is very long »). Vérifié : SpritePsxSemiTransparency.Mode3 = 4 (back + front/4) ; color_scale de 0 à 2 et screen_texel_snap (StaticSpriteComponent.cs:409-421). Écart relevé : docs/engine/static-sprite-component.md ne cite pas la clé screen_texel_snap que le code lit (doc non modifiée, hors périmètre).
 
 ---
 
