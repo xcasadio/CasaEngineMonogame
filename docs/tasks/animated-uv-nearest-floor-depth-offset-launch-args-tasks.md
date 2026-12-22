@@ -586,12 +586,17 @@ Ordre d'exécution : T2.1 → T2.8. A2 est porté par T2.3 et T2.4, A3 par T2.5 
   - Tests : `MaterialDepthBiasTests` (11 cas : sauvegarde sans clé et relecture identique, aller-retour de chaque terme écrit seul, valeurs non finies refusées par l'asset, le matériau et le cache, préréglage gardé sans biais, copie biaisée du préréglage partagée par deux matériaux égaux et distincte pour un autre biais, recalcul au changement, choix des passes, zéro allocation de la recherche) ; `MaterialDepthBiasGpuTests` (1 cas : `RenderStateCache` pose l'état biaisé pour un élément de rendu et le préréglage pour un matériau seul).
   - Validation : builds des deux solutions, 0 erreur. Tests : 12 407 sur 12 407. Non-régression des démos statiques : aucun matériau existant n'a de biais, l'état choisi est donc la même référence de préréglage qu'avant ; les captures de T0.1, gardées hors du dépôt, n'ont pas été retrouvées : la comparaison au pixel est remplacée par le cycle des démos de T3.4.
 
-### ⏳ T3.4 — Démo et documentation
+### ✅ T3.4 — Démo et documentation
 
 - Fichiers : `CasaEngine.Demos/Demos/DepthOffsetDemo.cs` (nouveau), `CasaEngine.Demos/DemosGame.cs`, `docs/engine/materials-workflow.md`, `docs/engine/demos-main-menu.md`.
 - Étapes : une route coplanaire au sol, une touche qui active ou coupe le biais, SSAO actif pour voir la prépasse.
 - Validation : démo regardée ; cycle `CASAENGINE_DEMO_CYCLE` ; `check-docs --strict`.
 - Commit : `docs(materials): document the depth bias and add its demo`
+- **Fait le 2026-12-22.**
+  - Démo `Depth offset` (`DepthOffsetDemo.cs`, thème Rendering, après « UV scroll ») : une route et un passage piéton dans le plan du sol (autres tailles, donc autre triangulation), une boîte posée sur la route, SSAO et ombres actifs ; biais des deux matériaux de la route `-2e-05` et `-1` ; action `DepthOffset.Bias` (B, manette X) ajoutée à `demos-input.buttonsMapping` ; variable `CASAENGINE_DEPTH_OFFSET_DEMO_BIAS_OFF=1`.
+  - Écart au plan : la documentation est un nouveau document en anglais, `docs/engine/material-depth-bias.md` (listé dans `docs/engine/README.md`), au lieu d'une section de `materials-workflow.md`, écrit en français ; celui-ci y renvoie dans « Documents associes ». `demos-main-menu.md` : ligne Rendering et variable.
+  - Validation : build de `CasaEngine.Demos`, 0 erreur ; `DemoInputConfigurationTests` et `DemoMainMenuTests` : 25 sur 25. Démo lancée deux fois (`CASAENGINE_START_DEMO="Depth offset"`, capture à 4 s), code 0, aucun avertissement ni erreur dans `log.txt` : avec biais, la route et le passage sont entiers ; sans biais, des bandes du sol traversent la route sur toute sa longueur (z-fighting), la boîte et son ombre inchangées. Captures regardées, gardées hors du dépôt. `CASAENGINE_DEMO_CYCLE=30` : `result=PASS steps=209 failedChecks=0 errors=0` (205 + la nouvelle démo), les 4 mêmes avertissements qu'en T2.8 et T4.3. `check-docs --strict` (complet) : 0 violation.
+  - **Reste à la main** : la touche B n'a pas été pressée dans la fenêtre (les deux états ont été posés par la variable de démarrage, qui appelle la même méthode).
 
 ### ⏳ T3.5 — ADR de la commande distante des états de rendu (O16)
 

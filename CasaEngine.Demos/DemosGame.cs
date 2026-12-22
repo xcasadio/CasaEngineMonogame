@@ -177,6 +177,7 @@ public class DemosGame : CasaEngineGame
         AddDemo(new FogDemo(), ThemeRendering);
         AddDemo(new DepthWarpDemo(), ThemeRendering);
         AddDemo(new UvScrollDemo(), ThemeRendering);
+        AddDemo(new DepthOffsetDemo(), ThemeRendering);
 
         AddDemo(new SkinnedMeshDemo(), ThemeAnimation);
         AddDemo(new RigidCharacterDemo(), ThemeAnimation);
