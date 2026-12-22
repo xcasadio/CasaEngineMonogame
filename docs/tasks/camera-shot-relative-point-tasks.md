@@ -131,7 +131,7 @@ Ce qu'il ne livre pas est dans « Hors périmètre ».
 
 ## Phase 1 — Runtime et format
 
-### ⏳ T1.1 — Données, lecture, écriture et validation
+### ✅ T1.1 — Données, lecture, écriture et validation
 
 - Objectif : `CameraShotPointData` gagne `RelativeTo` (énumération `CameraShotRelativePoint { None, Focus }`), `AnchorHeight` (`true` par défaut) et `Orbit` (`CameraShotOrbitData` : sept nombres et `HoldAtEnd`) ; le sérialiseur lit et écrit `relative_to`, `anchor_height`, `orbit.*` (dont `orbit.hold_at_end`) hors défaut ; le validateur applique P1, P4, P5 (sources exclusives, `bone` refusé avec `relative_to`, `relative_to` refusé sur le focus, `anchor_height: false` refusé avec `position`, nombres finis, `seconds ≥ 0`, valeur inconnue de `relative_to` nommée).
 - Fichiers : `CasaEngine/Framework/Cutscenes/CameraShotCutsceneActionData.cs`, `CasaEngine/Framework/Cutscenes/Serialization/CutsceneAssetJsonSerializer.cs`, `CasaEngine/Framework/Cutscenes/CutsceneValidator.cs`, `CasaEngine.Tests/Cutscenes/CameraShotSerializationTests.cs`, un test du validateur à côté des existants.
@@ -141,6 +141,7 @@ Ce qu'il ne livre pas est dans « Hors périmètre ».
   3. Règles du validateur, une erreur nommée par cas.
 - Validation : build des deux solutions ; tests : aller-retour d'un fichier sans les clés identique à l'octet ; aller-retour avec chaque clé, `orbit.hold_at_end` compris (non écrit quand il vaut `false`) ; chaque refus nommé.
 - Commit : `feat(cutscenes): read and validate relative camera shot points and orbits`
+- Note de validation (2026-12-22) : `CameraShotRelativePoint`, `AnchorHeight`, `CameraShotOrbitData` (sept nombres et `HoldAtEnd`, `IsDefault`) ; le sérialiseur lit et écrit `relative_to`, `anchor_height` et `orbit.*` hors défaut, erreurs sous `eye.orbit.<clé>` ; le validateur ajoute `relative_to` aux sources exclusives, refuse `focus.relative_to`, `anchor_height: false` avec `position` et `orbit.seconds` négatif ; `bone` avec `relative_to` est refusé par la règle existante (`eye.bone needs target`). Build des deux solutions : 0 erreur, aucun avertissement dans les fichiers touchés. `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj` (le projet de test n'est dans aucune des deux solutions : `--no-build` ne lance rien, il faut le builder par `dotnet test`) : 13 884 réussis, 0 échec. Tests nouveaux : aller-retour à l'octet d'un plan sans les clés, aller-retour de chaque clé (ordre écrit vérifié), `hold_at_end: false` non écrit, douze refus nommés, œil relatif seul valide. T1.1 a été buildée et testée seule, les changements de T1.2 mis de côté.
 
 ### ⏳ T1.2 — Ancre relative, ordre de pose et verrou de hauteur
 
