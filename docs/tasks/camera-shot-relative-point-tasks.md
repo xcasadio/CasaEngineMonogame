@@ -190,12 +190,13 @@ Ce qu'il ne livre pas est dans « Hors périmètre ».
 - Commit : `feat(samples): orbit the camera around a moving focus in the shot demo`
 - Note de validation (2026-12-22) : plan 5 ajouté après le repos du plan 4 : focus `linear` 2 s vers la main droite du second personnage, œil `relative_to: "focus"`, `anchor_height: false`, orbite de 0° à 180° (90°/s), rayon 7 → 3 (−2/s), hauteur 2 → 3,5 (+0,75/s), `seconds: 2`, `hold_at_end: true` ; événement « orbit ended: the eye holds », une seconde, puis le retour amorti au repos (repris du plan 4). Texte d'aide, description et `Highlights` mis à jour. Build des deux solutions : 0 erreur. Démo lancée sur la branche et sur la base `a065f1ec1` (copie `git archive`, hors dépôt), interpolation coupée (touche I), images regroupées par identité : une image par pas. Plans 1 à 4 : les 48 pas capturés (14 à 61) sont identiques au pixel près entre la base et la branche, trace comprise. Plan 5 : la trace donne, au pas k du plan (pas global 63 + k), la formule de P5 et P6 au centre sans hauteur : k = 3, (5,23 ; 2,45 ; 3,37) ; k = 6, (5,39 ; 2,90 ; −1,62) ; k = 10, (1,78 ; 3,50 ; −3,13), fin de l'orbite ; aux pas suivants l'œil reste en (1,78 ; 3,50 ; −3,13) pendant que le focus suit encore la main (`hold_at_end`). Première pose au pas qui suit l'événement du plan, comme l'`ease` du plan 2 de la base (événement au pas 8, fin au pas 19) : comportement existant, non changé ici. Captures et GIF hors dépôt dans `D:/development/r7-runs/camera-orbit-20261222/` (`demo-shot5-*.png`, `demo-shots1-4-{before,after}-step*.png`, `shot5-orbit.gif`).
 
-### ⏳ T2.3 — Documentation
+### ✅ T2.3 — Documentation
 
 - Objectif : la section « CameraShot » décrit ce que le code fait (plus de « design ») ; tableau des clés, exemple, limites (P9, P7, O2) ; `docs/engine/` met à jour son en-tête `Verified against`.
 - Fichiers : `docs/engine/cutscene_commandes_sequentielles_async_coroutine.md`, ce plan.
 - Validation : `bash Tools/check-docs.sh --strict`.
 - Commit : `docs(cutscenes): document relative camera shot points and orbits`
+- Note de validation (2026-12-22) : la section « CameraShot » décrit le code livré, sans le mot « design » : tableau des clés `relative_to`, `anchor_height`, `orbit` et `orbit.hold_at_end`, exemple JSON, ordre de pose (focus avant l'œil, `Install`, `wait`), message d'échec d'un œil relatif sans focus, refus du validateur, limites (P7, P9, O2), lignes de l'inspecteur et résumé, plan 5 de la démo. En-tête `Verified against` complété (`a5ca1ae53`). `docs/editor/cutscene-editor.md` n'a pas de ligne à changer : la liste des os ne vaut que pour `bone`, refusé avec `relative_to`. Contrôle des documents : `Tools/check-docs.sh --strict` sous Git Bash ne finit pas en 30 minutes sur cette machine ; ses cinq contrôles, portés en PowerShell hors dépôt, donnent 0 violation (779 fichiers, 2 497 liens).
 
 ---
 

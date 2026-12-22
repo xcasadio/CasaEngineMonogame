@@ -1,7 +1,7 @@
 # Système de séquences scriptées avec commandes séquentielles async/coroutine
 
 > **Status:** Partial
-> **Verified against:** `6ddade01d` (runtime); render-time camera tracks against `310f333eb`
+> **Verified against:** `6ddade01d` (runtime); render-time camera tracks against `310f333eb`; the eye relative to the focus and the orbit of `CameraShot` (ADR-0360) against `a5ca1ae53`
 > **Summary:** Data-driven cutscenes: a typed action tree in a `.cutscene` asset, validated, then played by `CutsceneDirector` on the world coroutine manager. Lists the 36 actions (the camera shot and the visual effect included), their JSON, roles that bind one asset to different entities, demo worlds that bind them for the editor preview, play parameters, the `Event` action, the entity gestures (clip, turn, approach, step, return to the start pose, sound at an entity, show or hide an entity, fade it), extra directors, directors on a game-driven clock, failures, events and limits.
 > **Code:** `CasaEngine/Framework/Scene/World/DemoWorldFlag.cs`, `CasaEngine/Framework/Scene/Entities/Components/CutsceneBindingComponent.cs`, `CasaEngine/Framework/Cutscenes/` (`CutsceneDirector`, `CutsceneAsset`, `CutsceneActionData`, `CutsceneValidator`, `CutsceneRoles`, `CutscenePlayParameters`, `EventCutsceneActionData`, `PlayClipCutsceneActionData`, `FaceEntityCutsceneActionData`, `MoveRelativeCutsceneActionData`, `MoveByCutsceneActionData`, `RestoreTransformCutsceneActionData`, `SetVisibleCutsceneActionData`, `FadeEntityCutsceneActionData`, `PlayEffectCutsceneActionData`), `CasaEngine/Framework/Effects/VisualEffectRuntime.cs`, `CutsceneAssetJsonSerializer`, `WorldRuntimeSystems`, `World`
 
@@ -503,7 +503,7 @@ Example, the sprite actions of one lap:
 | `eye`, `focus` | Points. At least one is required; a point that is absent keeps its live value, so two sequences in a `Parallel` can move the eye and the focus at different rhythms. |
 | `wait` | Default true: the action ends when the transitions are done (timed laws last their `seconds`; a damped law lasts until it is within its `tolerance`). `false` ends the action at once; the shot stays live. Not written when true. |
 
-A point has exactly one source and optional adjustments:
+A point has exactly one source (`position`, `target`, `targets`, or for the eye `relative_to`, below) and optional adjustments:
 
 | Key | Meaning |
 |---|---|
@@ -511,7 +511,7 @@ A point has exactly one source and optional adjustments:
 | `target` | An entity, by name or `$role`; its root position is read. Optional `bone` reads the origin of that joint instead (same lookup and failures as `PlaySound` and `PlayCameraTrack.follow`; `bone` needs `target`). |
 | `targets` | A list of entities; the point is the mean of their root positions. |
 | `offset` | `{x,y,z}` added to the source, in world axes (not turned with the entity). |
-| `follow` | Default true: the source is read at every step. `false` reads it once when the shot starts. Not written when true. A point that follows an entity for some steps and is then frozen is two shots: a followed one, then a read-once one on the same anchor. |
+| `follow` | Default true: the source is read at every step. `false` reads it once when the shot starts. Not written when true. A point that follows an entity for some steps and is then frozen is two shots: a followed one, then a read-once one on the same anchor (or one shot with `orbit.hold_at_end`, below). |
 | `offset_scale` | Three play parameter names that multiply the offset axis by axis. |
 | `offset_turn_degrees` | One play parameter name: degrees that turn the (scaled) offset about the world up axis. |
 | `offset_add` | Three play parameter names whose values are added to the offset last. |
@@ -540,15 +540,16 @@ The sample uses the clip's loop period, stays just below the duration until the 
 
 **Tracks.** A shot stops a camera track that plays on the same camera, and a `Play` of a track on that camera ends the live shot.
 
-**Failures.** The play ends `Failed`, with a message that begins with `CameraShot:`, when the entity is missing, has no `PerspectiveCameraComponent` or has a parent, or when an anchor entity is missing, is the camera itself, has no root component or has no usable bone. A source that is lost while following (entity removed, bone no longer readable) keeps the last value of the point, with one warning. The validator refuses a missing `entity`, no `eye` and no `focus`, a point without exactly one of `position`, `target` and `targets`, `bone` without `target`, a negative `seconds`, a `damp` without a positive `half_life_seconds`, empty parameter names, values that are not finite, and an undeclared `$role`. Format errors (a value of the wrong type) are named by their key, for example `eye.follow`.
+**Failures.** The play ends `Failed`, with a message that begins with `CameraShot:`, when the entity is missing, has no `PerspectiveCameraComponent` or has a parent, or when an anchor entity is missing, is the camera itself, has no root component or has no usable bone. A source that is lost while following (entity removed, bone no longer readable) keeps the last value of the point, with one warning. The validator refuses a missing `entity`, no `eye` and no `focus`, a point without exactly one of `position`, `target`, `targets` and `relative_to`, `bone` without `target`, `relative_to` on the focus, `anchor_height: false` with `position`, a negative `seconds` or `orbit.seconds`, a `damp` without a positive `half_life_seconds`, empty parameter names, values that are not finite, and an undeclared `$role`. Format errors (a value of the wrong type) are named by their key, for example `eye.follow` or `eye.orbit.degrees`.
 
-**Eye relative to the focus and orbit (ADR-0360; design, not implemented yet).** Three additive keys of a point:
+**Eye relative to the focus and orbit (ADR-0360).** Three additive keys of a point, written only when they differ from their default:
 
 | Key | Meaning |
 |---|---|
-| `relative_to` | `"focus"`: the source of the eye is the current focus of the same camera, read at the same pass after the focus is posed (else the kept target of the camera). Exclusive of `position`, `target` and `targets`; refused with `bone` and on the focus. |
-| `anchor_height` | Default true. `false` removes the component along the world up axis from the anchor read, so that the offset and the orbit give a height of the world. Refused with `position`. |
-| `orbit` | `degrees`, `radius`, `height`, their rates `degrees_per_second`, `radius_per_second`, `height_per_second`, a duration `seconds` and `hold_at_end` (default false). At the time `u = min(t, d)` of the shot, the point is offset by `radius * turn(up, angle) * ref + height * up` around its current anchor; 0 degrees is the +Z side, positive by the right-hand rule about the up axis. `d` is `seconds` rounded to whole steps on a game-driven clock. `hold_at_end: true` stops the point where it is at the end of the orbit. `wait: true` also waits for the end of the orbit. |
+| `relative_to` | `"focus"`: the source of the eye is the current focus of the same camera, read at the same pass after the focus is posed: the focus of the live shot once posed, else the target kept by the camera. Exclusive of `position`, `target` and `targets`; refused with `bone` (`eye.bone needs target`) and on the focus. |
+| `anchor_height` | Default true. `false` removes the component along the world up axis (`ResolveUp`) from the anchor read, so that the offset and the orbit give a height of the world: x and z follow the anchor, the height does not. Refused with `position`. |
+| `orbit` | `degrees`, `radius`, `height` (at the start of the shot), their rates `degrees_per_second`, `radius_per_second`, `height_per_second`, a duration `seconds` (zero or more) and `hold_at_end` (default false); an absent key is 0. At the time `u = min(t, d)` of the shot, the point is offset by `radius * turn(up, angle) * ref + height * up` around its current anchor, on top of `offset`. 0 degrees is the +Z side (the projection of +Z on the plane perpendicular to the up axis, +X when it is null), positive by the right-hand rule about the up axis, like `offset_turn_degrees`: with Y up the orbit offset is `(r sin a, h, r cos a)`. `d` is `seconds` rounded to whole steps by the rule of the transitions on a game-driven clock (0.11 s at 30 steps per second ends on step 4, at `degrees + degrees_per_second * 4/30`), and `seconds` under the director of the world. After `d` the orbit offset keeps its last value. |
+| `orbit.hold_at_end` | `true`: the anchor is read a last time at the pass where the orbit ends, then no more; the point stops where it is (a `cut` point at once, a timed or damped point when its transition ends) while the anchor goes on moving. Without `seconds`, the point is frozen at its first pose. |
 
 ```json
 { "type": "CameraShot", "entity": "camera",
@@ -558,17 +559,19 @@ The sample uses the clip's loop period, stays just below the duration until the 
                         "radius_per_second": -1, "height_per_second": 0.5, "seconds": 2, "hold_at_end": true } } }
 ```
 
-Limits of this design: only the eye can be relative; the play parameters (`offset_*`) do not turn the orbit; rates are constant; the centre is the focus of the live shot of the same camera in the same director (a focus posed by another director is seen only through the kept target, one pass late).
+**Pose order.** The focus is posed before the eye at every pass, so a relative eye turns around the focus of the same pass, transition included. When a shot replaces a relative eye, the old eye is advanced around the focus of the start pass (the old focus, which the new focus starts from), so the new eye starts from it without a step. Shots without a relative eye are unchanged. `wait: true` waits for the longest of the `linear` and `ease` transitions and of the orbits, then for the `damp` laws. A relative eye with no focus in its action, no live focus of the same play and no kept target fails the play: `CameraShot: the eye is relative to the focus, but camera 'X' has no focus.` A focus whose source is lost keeps its last value with one warning, and the relative eye stays still with it.
 
-**In the editor.** Category `Camera`; the Inspector has one row per key (`eye.target`, `eye.bone`, `eye.offset`, `eye.blend.curve`, ..., `focus.*`, `wait`). A row creates its point when written, and a point set back to its defaults is removed, which is how the eye or the focus is deleted. Renaming or removing a role covers `target` and `targets`.
+Limits: only the eye can be relative (no cycle between the points); the play parameters (`offset_*`) turn `offset`, not the orbit; the rates are constant (no curve per axis, no pitch, no sphere or rings of orbits); the angle is in world axes, not in a frame bound to the target; the centre is the focus of the live shot of the same camera in the same director (a focus posed by another director is seen only through the kept target, one pass late). An older engine refuses an eye that has only `relative_to`, and ignores `anchor_height` and `orbit` next to another source.
+
+**In the editor.** Category `Camera`; the Inspector has one row per key (`eye.target`, `eye.bone`, `eye.relative_to`, `eye.offset`, `eye.anchor_height`, `eye.orbit.degrees`, ..., `eye.orbit.hold_at_end`, `eye.blend.curve`, ..., `focus.*`, `wait`); the focus has no `relative_to` row. A row creates its point when written, and a point set back to its defaults is removed, which is how the eye or the focus is deleted. The summary shows a relative eye as `eye around focus` and an orbit as `orbit 30° 90°/s 2 s`. Renaming or removing a role covers `target` and `targets`.
 
 **Limits.**
 
 - A direct write of the camera orientation by the game (`LocalOrientation`, or any code that turns the camera without `SetPositionAndTarget`) does not clear the kept target: the next shot starts its focus from the old target, not from where the camera now looks. Aim the camera with `SetPositionAndTarget` or play a camera track to reset it.
-- No orbit (angle, radius and height varying around a point), no animated field of view or roll, no priority mixer of several virtual cameras, no camera collision.
+- No animated field of view or roll, no priority mixer of several virtual cameras, no camera collision. The orbit (ADR-0360) has constant rates and no pitch.
 - The centre of `targets` is the mean of the roots, not a bounding box.
 - The offset is in world axes; it follows the rotation of an entity only through the play parameters.
-- Demo: `CutsceneCameraShotDemo` (cut, ease, a followed bone, a damped return to rest, on a clock the demo advances at 5 steps per second). Tests: `CameraShotBlendTests`, `CameraShotSerializationTests`, `CameraShotCutsceneActionTests` and `CameraShotEditorTests`.
+- Demo: `CutsceneCameraShotDemo` (cut, ease, a followed bone, a damped return to rest, then an eye relative to the focus that orbits it at a height of the world while the focus slides to a moving hand, and holds at the end of the orbit; on a clock the demo advances at 5 steps per second). Tests: `CameraShotBlendTests`, `CameraShotSerializationTests`, `CameraShotCutsceneActionTests` and `CameraShotEditorTests`.
 
 ---
 
