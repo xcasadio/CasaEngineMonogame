@@ -208,7 +208,7 @@ Aucun format de matériau ni de modèle ne change.
 
 ## Phase 1 — Moteur, format, éditeur
 
-### ⏳ T1.1 — Shader : bruit, rejet et bord
+### ✅ T1.1 — Shader : bruit, rejet et bord
 
 - Objectif : la loi du shader dans `skinEffect.fx`, neutre à l'octet quand la quantité est nulle.
 - Fichiers : `CasaEngine/Content/Shaders/skinEffect.fx` ; `ShaderParameterNames` (constantes de nom) ; tests GPU sous `CasaEngine.Tests/Rendering/`.
@@ -220,6 +220,12 @@ Aucun format de matériau ni de modèle ne change.
   5. Compiler pour `OPENGL` et `DirectX_11`, et lire la sortie compilée : le test de la quantité doit rester une vraie branche.
   6. Si le budget `ps_3_0` (instructions, constantes, interpolateurs) ne tient pas, en particulier pour les pixel shaders PBR, la tâche passe en ⚠️ avec les chiffres du compilateur : le bruit n'est ni réduit ni simplifié sans accord.
 - Validation : tests GPU sur le modèle de `SkinnedMeshBaseTintGpuTests` : à `a = 0`, pixels identiques à une référence d'avant le changement ; à `a = 1`, aucun pixel du modèle ; à `a = 0,5`, part de pixels rejetés dans une tolérance écrite dans le test ; bande du bord de la couleur exacte en `Legacy` ; l'ombre et la pré-passe de profondeur rejettent les mêmes pixels.
+- Fait le 2026-12-22 :
+  - Compilation lue avec `fxc` (`/Gec` pour `ps_5_0`), 0 avertissement. Instructions des pixel shaders, avant puis après : `ps_3_0` `RiggedModelDraw` 1668 → 1771, `RiggedModelDrawPbr` 2179 → 2281, ombre 56 → 144, profondeur de scène 39 → 127 ; `ps_5_0` 1590 → 1692, 1936 → 2038, 39 → 134, 34 → 129. Normales et débogage inchangés ; un emplacement de sortie de plus par vertex shader. Le budget `ps_3_0` tient.
+  - Vraie branche dans la sortie compilée : `ps_3_0` `if_lt -c121.x, r1.w` … `texkill` … `endif` (`c121` = `SkinnedDissolveAmount`) ; `ps_5_0` `lt r0.w, l(0), cb0[102].x` puis `if_nz r0.w` … `discard_nz` (`cb0[102]` = décalage 1632 = `SkinnedDissolveAmount`).
+  - Boîte de liaison : `RiggedModel.GetBindLargestDimension()` la calcule une fois, au premier dessin dissous et non au chargement, sur les sommets de tous les maillages, puis la garde tant que le tableau des maillages ne change pas ; aucune allocation.
+  - Tests : `SkinnedMeshDissolveShaderGpuTests` (à `a = 0`, empreintes figées avec le shader d'avant pour les quatre techniques en LB et DQ, lumière linéaire et d'affichage ; à `a = 1`, aucun pixel ; part rejetée croissante ; à `a = 0,5`, part dans ]0,3 ; 0,7[ ; bande du bord de la couleur du bord après décodage ; bande étroite qui borde le corps gardé ; ombre et profondeur de scène qui rejettent exactement les pixels de la couleur) et `RiggedModelBindDimensionTests`. Lot filtré : 215 réussis.
+  - `dotnet build CasaEngine.MonoGame.sln` et `CasaEngine.Editor.MonoGame.sln` : 0 erreur. Suite complète `CasaEngine.Tests` : 13 877 réussis, 1 échec, `OpenAlCallbackDeviceLossTests.After_the_device_is_lost_game_commands_beyond_the_ring_capacity_do_not_wait_and_the_backend_stays_available`, borne de durée de 5 ms déjà relevée comme instable (`alloc-test-stability-tasks.md`, 4 suites sur 20), sans rapport avec ce changement.
 - Commit : `feat(rendering): dissolve skinned meshes against a body-fixed noise with an edge band`
 
 ### ⏳ T1.2 — Composant, transport et valeurs dessinées

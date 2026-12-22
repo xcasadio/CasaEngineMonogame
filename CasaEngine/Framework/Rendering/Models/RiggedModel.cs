@@ -111,6 +111,8 @@ public class RiggedModel : IAssetable
     private readonly List<MorphClip> _morphClips = new();
     private SkinnedMeshBounds.JointBox[][] _skinnedJointBoxes;
     private RiggedModelMesh[] _skinnedJointBoxesMeshes;
+    private float _bindLargestDimension;
+    private RiggedModelMesh[] _bindLargestDimensionMeshes;
     int _currentAnimation = 0;
     public int CurrentFrame = 0;
     public bool AnimationRunning = false;
@@ -1053,6 +1055,44 @@ public class RiggedModel : IAssetable
         }
 
         return _skinnedJointBoxes[meshIndex];
+    }
+
+    /// <summary>
+    /// The largest dimension of the box around the bind positions of every vertex of the model (the positions the skinning shader
+    /// reads, without the morph targets), computed once for the current meshes; 0 when the model has no vertex. The dissolve noise is
+    /// sized on it (ADR-0359).
+    /// </summary>
+    internal float GetBindLargestDimension()
+    {
+        if (ReferenceEquals(_bindLargestDimensionMeshes, Meshes))
+        {
+            return _bindLargestDimension;
+        }
+
+        var min = new Vector3(float.PositiveInfinity);
+        var max = new Vector3(float.NegativeInfinity);
+        if (Meshes != null)
+        {
+            for (var meshIndex = 0; meshIndex < Meshes.Length; meshIndex++)
+            {
+                var vertices = Meshes[meshIndex]?.Vertices;
+                if (vertices == null)
+                {
+                    continue;
+                }
+
+                for (var vertexIndex = 0; vertexIndex < vertices.Length; vertexIndex++)
+                {
+                    min = Vector3.Min(min, vertices[vertexIndex].Position);
+                    max = Vector3.Max(max, vertices[vertexIndex].Position);
+                }
+            }
+        }
+
+        var size = max - min;
+        _bindLargestDimension = min.X <= max.X ? MathF.Max(size.X, MathF.Max(size.Y, size.Z)) : 0.0f;
+        _bindLargestDimensionMeshes = Meshes;
+        return _bindLargestDimension;
     }
 
     public Matrix GetMeshNodeTransform(RiggedModelMesh mesh)

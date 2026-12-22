@@ -40,6 +40,10 @@ public static class ShaderParameterNames
     internal const string SkinnedTintAmount = "SkinnedTintAmount";
     internal const string SkinnedBaseTintColor = "SkinnedBaseTintColor";
     internal const string SkinnedBaseTintAmount = "SkinnedBaseTintAmount";
+    internal const string SkinnedDissolveAmount = "SkinnedDissolveAmount";
+    internal const string SkinnedDissolveEdgeColor = "SkinnedDissolveEdgeColor";
+    internal const string SkinnedDissolveEdgeWidth = "SkinnedDissolveEdgeWidth";
+    internal const string SkinnedDissolveNoise = "SkinnedDissolveNoise";
     public const string EffectBaseTintColor = "EffectBaseTintColor";
     public const string EffectBaseTintAmount = "EffectBaseTintAmount";
     public const string NormalTexture = "NormalTexture";
