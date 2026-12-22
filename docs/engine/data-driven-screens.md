@@ -278,6 +278,7 @@ An entry can bind more than its two inputs with `additional_bindings` (ADR-0336)
 - The UI reads every binding, its first two inputs included: an action is held while any of them is. A half axis binds only a direction, so the left stick can move the focus next to the D-pad. Repeat treats it like a held key.
 - For gameplay, `Pressed` is true while any binding is held. `Value` still comes from the entry's own analog fields.
 - The editor writes `additional_bindings` only when the list is not empty.
+- A half axis also takes `axis_dead_zone`, the continuous dead zone of an analog entry (ADR-0342). It rescales the raw axis before `invert`, `dead_zone` and `release_threshold` apply; see [player-input.md](player-input.md#axis-dead-zone-of-an-analog-action).
 
 ### The `AnyKey` device
 

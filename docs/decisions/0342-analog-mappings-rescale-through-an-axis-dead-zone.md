@@ -23,4 +23,11 @@ How modern engines do it: Unity's Input System has the processors `AxisDeadzone`
 - The cost of a second gamepad read per update is measured when it is implemented; if it is not negligible, the raw state is read only when an entry asks for it.
 - Deferred: a 2D (vector) action type, a hysteresis of the press threshold, an editor for mappings.
 
+## Fixed while building it (2026-12-22)
+
+- The `additional_bindings` task of the other plan, with the release threshold of a half axis (ADR-0338), was merged into `main` and `main` merged into this branch, so both landed here.
+- **Raw state read on demand.** `GamePad.RawState` is read with `GamePadDeadZone.None` the first time it is asked for after an update, by the same provider, once per update; a pad already read with `None` gives its state with no second read. The second read was not measured: a game whose mappings do not ask for it does not pay it.
+- **With `release_threshold` (ADR-0338).** A half axis with `axis_dead_zone` reads the raw axis, rescales it, applies `invert`, then compares the result with `dead_zone` to press and with `dead_zone * release_threshold` to release. Both thresholds apply to the rescaled value.
+- **Where the key is refused.** On an entry whose `button_behavior` is not `AnalogInput`, and on a key or button binding of `additional_bindings`. In code, `InputBinding.ForHalfAxis` gains an overload with the dead zone; `AxisDeadZone` and `AxisDeadZoneShape` live in `CasaEngine.Framework.Input`.
+
 See also: ADR-0340, ADR-0343, ADR-0344.

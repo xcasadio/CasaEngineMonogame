@@ -507,6 +507,110 @@
       }
     },
     {
+      "id": "e420128a-c539-4f71-8832-86d0e7fce16a",
+      "name": "PlayerInput.AxialX",
+      "game_pad_number": "One",
+      "button_behavior": "AnalogInput",
+      "analog_axis": "LeftStickX",
+      "invert": false,
+      "dead_zone": 0.5,
+      "axis_dead_zone": {
+        "shape": "Axial",
+        "lower": 0.2,
+        "upper": 0.9
+      },
+      "key_button": {
+        "key": "None",
+        "game_pad_button": "None",
+        "mouse_button": "LeftButton",
+        "input_device": "Keyboard"
+      },
+      "alternative_key_button": {
+        "key": "None",
+        "game_pad_button": "None",
+        "mouse_button": "LeftButton",
+        "input_device": "GamePad"
+      }
+    },
+    {
+      "id": "1424ed82-8a8f-4353-8315-a82db7247c78",
+      "name": "PlayerInput.AxialY",
+      "game_pad_number": "One",
+      "button_behavior": "AnalogInput",
+      "analog_axis": "LeftStickY",
+      "invert": false,
+      "dead_zone": 0.5,
+      "axis_dead_zone": {
+        "shape": "Axial",
+        "lower": 0.2,
+        "upper": 0.9
+      },
+      "key_button": {
+        "key": "None",
+        "game_pad_button": "None",
+        "mouse_button": "LeftButton",
+        "input_device": "Keyboard"
+      },
+      "alternative_key_button": {
+        "key": "None",
+        "game_pad_button": "None",
+        "mouse_button": "LeftButton",
+        "input_device": "GamePad"
+      }
+    },
+    {
+      "id": "d56e4c28-cb2a-4440-acd1-dcbd8d61d9e7",
+      "name": "PlayerInput.RadialX",
+      "game_pad_number": "One",
+      "button_behavior": "AnalogInput",
+      "analog_axis": "LeftStickX",
+      "invert": false,
+      "dead_zone": 0.5,
+      "axis_dead_zone": {
+        "shape": "Radial",
+        "lower": 0.2,
+        "upper": 0.9
+      },
+      "key_button": {
+        "key": "None",
+        "game_pad_button": "None",
+        "mouse_button": "LeftButton",
+        "input_device": "Keyboard"
+      },
+      "alternative_key_button": {
+        "key": "None",
+        "game_pad_button": "None",
+        "mouse_button": "LeftButton",
+        "input_device": "GamePad"
+      }
+    },
+    {
+      "id": "1e5573b8-d84e-465b-a8ee-9421c7a0f471",
+      "name": "PlayerInput.RadialY",
+      "game_pad_number": "One",
+      "button_behavior": "AnalogInput",
+      "analog_axis": "LeftStickY",
+      "invert": false,
+      "dead_zone": 0.5,
+      "axis_dead_zone": {
+        "shape": "Radial",
+        "lower": 0.2,
+        "upper": 0.9
+      },
+      "key_button": {
+        "key": "None",
+        "game_pad_button": "None",
+        "mouse_button": "LeftButton",
+        "input_device": "Keyboard"
+      },
+      "alternative_key_button": {
+        "key": "None",
+        "game_pad_button": "None",
+        "mouse_button": "LeftButton",
+        "input_device": "GamePad"
+      }
+    },
+    {
       "id": "60d3a08f-8fc0-493e-d5e3-a87f720a715d",
       "name": "SaveGame.Save",
       "game_pad_number": "One",
