@@ -44,7 +44,7 @@ Voir `proposal.md` (Why, et la règle « moteur moderne » qui gouverne chaque d
 2. **Désérialisation et vérification dans `DataDrivenScreen`, au chargement.**
    - Après le XAML, chaque animation est relue avec `resolveElement = window.TryGetElementByName`.
    - Les erreurs de MGUI (`InvalidOperationException` : version, type, chemin, valeur, élément) deviennent une `InvalidOperationException` qui nomme l'enveloppe et l'animation, comme les autres erreurs d'enveloppe.
-   - Chaque nœud propriété ou keyframes est en plus vérifié avec `UIAnimationTargets.CanAnimate` sur son élément effectif (le sien, sinon celui de son parent, sinon la fenêtre). MGUI ne le contrôle qu'au démarrage, trop tard.
+   - Chaque nœud propriété ou keyframes est en plus vérifié avec `UIAnimationTargets.IsApplicable(path, element)` sur son élément effectif (le sien, sinon celui de son parent, sinon la fenêtre). MGUI ne le contrôle qu'au démarrage, trop tard.
    - L'instance désérialisée est gardée pour toute la vie de l'écran : une relance est un nouveau `Start` de la même instance, donc pas de `Cancelled` (exigence « Relance d'une animation en cours »).
 3. **`play_animation` ne bloque pas.** L'action démarre l'animation sur la fenêtre de l'écran (`window.Animations.Start(root)`), ou sur l'élément de la racine quand elle en nomme un. La liste continue, comme `fade_screen`.
    - Elle est ajoutée aux actions permises dans `on_open_command` et avant un `wait_fade` : elle ne change ni la pile ni le monde.

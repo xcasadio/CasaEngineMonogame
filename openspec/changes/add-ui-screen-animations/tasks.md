@@ -18,7 +18,7 @@ Règle de toutes les décisions (décision de l'auteur du 2026-12-22) : « Toute
 
 ## 2. Animations dans l'écran piloté par les données
 
-- [ ] ⏳ 2.1 Dans `DataDrivenScreen`, au chargement :
+- [x] ✅ 2.1 Dans `DataDrivenScreen`, au chargement :
   - désérialiser chaque animation sur la fenêtre et vérifier chaque nœud sur son élément effectif (design, décision 2) ;
   - vérifier les noms, les `completed_command` et les cibles de `play_animation` ;
   - ajouter `play_animation` aux actions permises dans `on_open_command` et avant un `wait_fade`.
@@ -31,6 +31,13 @@ Règle de toutes les décisions (décision de l'auteur du 2026-12-22) : « Toute
   - `play_animation` acceptée à l'ouverture et avant un `wait_fade`.
 
   Build et tests verts.
+  - Fait : `CasaEngine/Framework/UI/MGUI/UIScreenAnimationReader.cs` (`Read(UIScreenAnimationData, MGWindow)`, réutilisable par l'aperçu), appelé par `DataDrivenScreen` avant la vérification des commandes. Messages d'erreur mis à jour avec `play_animation`.
+  - Écarts avec le design (faits, pas des questions) :
+    - la vérification par élément utilise `UIAnimationTargets.IsApplicable(path, element)`, car `CanAnimate` n'existe pas dans MGUI ; design corrigé ;
+    - la propriété d'un nœud se lit par réflexion, au chargement seulement, car MGUI n'a pas d'accès non générique ;
+    - les erreurs `System.Text.Json` et `ArgumentException` de MGUI sont aussi converties en erreurs d'enveloppe.
+  - Limite : MGUI refuse au démarrage, pas à la lecture, un enfant de storyboard en `RepeatForever` et un groupe en `AutoReverse` ou avec un `FillBehavior` autre que `HoldEnd`. Ces cas ne sont pas vérifiés au chargement : l'action échouerait à l'exécution et arrêterait la liste.
+  - Validation : 17 tests dans `CasaEngine.Tests/UI/DataDrivenScreenAnimationTests.cs`. Tests UI 680/680. Builds des deux solutions : 0 erreur. Contrôle négatif : sans la vérification par élément, 3 tests échouent.
 - [ ] ⏳ 2.2 Exécuter `play_animation` sans bloquer la liste, lancer la `completed_command` par `Remember` à `Completed`, et annuler les animations en cours à la fermeture de l'écran (design, décisions 3 à 5).
   Validation : tests en faisant avancer l'horloge du desktop :
   - la liste continue dans la même image ;

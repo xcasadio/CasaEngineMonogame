@@ -4,6 +4,7 @@ using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.UI.MGUI;
 using CasaEngine.Framework.Video;
 using MGUI.Core.UI;
+using MGUI.Core.UI.Animation;
 using MGUI.Shared.Assets;
 using MGUI.Shared.Input.Keyboard;
 using Microsoft.Xna.Framework;
@@ -86,6 +87,9 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
     // Where the XAML puts the window, in design pixels. The window's own Left and Top hold the scaled position.
     private Point _designTopLeft;
 
+    // The animations of ui_animations by name, read once at load and kept for the screen's lifetime.
+    private readonly Dictionary<string, UIAnimation> _animations = new(StringComparer.Ordinal);
+
     /// <summary>Builds the screen from a catalogued asset, held for the screen's lifetime.</summary>
     /// <exception cref="InvalidOperationException">No screen asset of that id or name can be resolved.</exception>
     public DataDrivenScreen(AssetContentManager assetContentManager, string assetIdOrName, UIScreenActionContext context)
@@ -165,6 +169,7 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
             throw InvalidEnvelope(string.Join(" ", Asset.CommandFormatErrors));
         }
 
+        ReadAnimations(window);
         RegisterCommands(window);
         ResolveNavigationCommands();
         CollectFocusCandidates(window);
@@ -343,6 +348,57 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
         }
     }
 
+    /// <summary>
+    /// Before the commands, whose <c>play_animation</c> actions name these animations. Each document is read once, on
+    /// the window, whose elements exist only once the XAML is loaded.
+    /// </summary>
+    private void ReadAnimations(MGWindow window)
+    {
+        foreach (var data in Asset.UIAnimations)
+        {
+            if (string.IsNullOrWhiteSpace(data.Name))
+            {
+                throw InvalidEnvelope("An animation in 'ui_animations' has no name.");
+            }
+
+            if (_animations.ContainsKey(data.Name))
+            {
+                throw InvalidEnvelope($"Animation '{data.Name}' is declared twice.");
+            }
+
+            if (!string.IsNullOrWhiteSpace(data.CompletedCommand) && !IsDeclaredCommand(data.CompletedCommand))
+            {
+                throw InvalidEnvelope(
+                    $"Animation '{data.Name}' names completed command '{data.CompletedCommand}', which 'ui_commands' does not declare.");
+            }
+
+            UIAnimation root;
+            try
+            {
+                root = UIScreenAnimationReader.Read(data, window);
+            }
+            catch (InvalidOperationException exception)
+            {
+                throw new InvalidOperationException($"UIScreen asset '{AssetFilePath}': {exception.Message}", exception);
+            }
+
+            _animations.Add(data.Name, root);
+        }
+    }
+
+    private bool IsDeclaredCommand(string name)
+    {
+        foreach (var command in Asset.UICommands)
+        {
+            if (command.Name == name)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     private void RegisterCommands(MGWindow window)
     {
         var resources = window.GetResources();
@@ -396,10 +452,11 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
 
         foreach (var action in _onOpenCommand.Actions)
         {
-            if (action.Type is not (UIScreenActionType.PlaySound or UIScreenActionType.FadeScreen or UIScreenActionType.WaitFade))
+            if (action.Type is not (UIScreenActionType.PlaySound or UIScreenActionType.FadeScreen or UIScreenActionType.WaitFade
+                or UIScreenActionType.PlayAnimation))
             {
                 throw InvalidEnvelope(
-                    $"'on_open_command' names '{_onOpenCommand.Name}', which has a '{UIScreenActionTypeNames.ToName(action.Type)}' action: only 'play_sound', 'fade_screen' and 'wait_fade' can run when a screen opens.");
+                    $"'on_open_command' names '{_onOpenCommand.Name}', which has a '{UIScreenActionTypeNames.ToName(action.Type)}' action: only 'play_sound', 'fade_screen', 'wait_fade' and 'play_animation' can run when a screen opens.");
             }
         }
     }
@@ -480,6 +537,15 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
                 CheckFade(command, action);
                 break;
 
+            case UIScreenActionType.PlayAnimation:
+                RequireTarget(command, action);
+                if (!_animations.ContainsKey(action.Target))
+                {
+                    throw InvalidEnvelope($"Command '{command.Name}' plays animation '{action.Target}', which 'ui_animations' does not declare.");
+                }
+
+                break;
+
             default:
                 throw InvalidEnvelope(
                     $"Command '{command.Name}' has an action of unknown type: {action.UnknownData?.ToString(Newtonsoft.Json.Formatting.None)}.");
@@ -545,10 +611,10 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
                 if (blocker != null)
                 {
                     throw InvalidEnvelope(
-                        $"Command '{command.Name}' has a 'wait_fade' after '{UIScreenActionTypeNames.ToName(blocker.Type)}': only 'play_sound' and 'fade_screen' can come before a wait.");
+                        $"Command '{command.Name}' has a 'wait_fade' after '{UIScreenActionTypeNames.ToName(blocker.Type)}': only 'play_sound', 'fade_screen' and 'play_animation' can come before a wait.");
                 }
             }
-            else if (action.Type is not (UIScreenActionType.PlaySound or UIScreenActionType.FadeScreen))
+            else if (action.Type is not (UIScreenActionType.PlaySound or UIScreenActionType.FadeScreen or UIScreenActionType.PlayAnimation))
             {
                 blocker ??= action;
             }
