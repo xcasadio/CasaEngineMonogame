@@ -115,7 +115,7 @@ Décision : **A′** (D1). Une boîte qui ne tient que dans un enfant va dans ce
 - Commit : `fix(scene): place boxes lying on an octree split plane without asserting`
 - Note de validation (2026-12-22) : méthode privée `GetChildContaining(ref BoundingBox)` ajoutée ; indice `4·(x ≥ cx) + 2·(y ≥ cy) + (z ≥ cz)`, qui correspond à l'ordre de création des enfants de `SplitChildren` (boucles `x`, `y`, `z` de −1 à +1, `i++`) ; l'enfant est rendu seulement s'il contient la boîte. Utilisée par `SplitChildren` (assertion `childBigEnough == null` et variable `childBigEnough` supprimées ; le choix est fait après `PushItemsToChildren`), `CoreAddItem`, `PushItemsToChildren` et `MoveContainedItem`. Assertions « aucun enfant ne contient l'objet resté dans le nœud » de `CoreAddItem` et `PushItemsToChildren` conservées ; `ResizeAndAdd` inchangé. Ni LINQ, ni closure, ni allocation. `dotnet build CasaEngine.MonoGame.sln -c Debug` : 0 erreur (245 avertissements). `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj -c Debug` : 12444 réussis, 0 échec, dont les 21 `OctreeSplitPlaneTests`. Limite : voir O3.
 
-### 🧪 T1.3 — Validation globale et démo
+### ✅ T1.3 — Validation globale et démo
 
 - Objectif : confirmer qu'aucun autre comportement ne change.
 - Fichiers : ce plan.
@@ -128,7 +128,7 @@ Décision : **A′** (D1). Une boîte qui ne tient que dans un enfant va dans ce
 - Note de validation (2026-12-22) :
   1. `dotnet build CasaEngine.MonoGame.sln -c Debug` : 0 erreur. `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj -c Debug` : 12444 réussis, 0 échec (voir T1.2).
   2. `CasaEngine.Demos` en Debug, démo 3D « Static model demo » (`CASAENGINE_START_DEMO`, capture automatique `CASAENGINE_CAPTURE_SCREENSHOT_PATH` hors du dépôt, délai 4 s) : code de sortie 0, aucune assertion ; la capture montre le damier, le cube et la sphère attendus. Pas de capture d'avant la correction : « rendu identique » n'est pas comparé au pixel. Parcours complet `CASAENGINE_DEMO_CYCLE=60` en Debug (toutes les démos, deux tours) : `result=PASS steps=209 failedChecks=0 errors=0`, code de sortie 0, aucune assertion.
-  3. En attente : chargement par l'auteur, en Debug, du monde qui reproduit le cas. `CasaEngine.Launcher` construit en Debug dans ce worktree (`CasaEngine.Launcher/bin/Debug/net9.0-windows/CasaEngine.Launcher.exe`).
+  3. Monde qui reproduit le cas chargé en Debug le 2026-12-22 avec `CasaEngine.Launcher` construit dans ce worktree : aucune assertion, le monde s'affiche comme en Release (capture hors du dépôt).
 
 ---
 
