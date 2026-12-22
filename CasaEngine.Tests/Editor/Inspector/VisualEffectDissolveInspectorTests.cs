@@ -49,7 +49,7 @@ public sealed class VisualEffectDissolveInspectorTests : IDisposable
 
     private string FilePath => Path.Combine(_projectDirectory, "dissolve.vfx");
 
-    private VisualEffectAssetInspectorPanel Open(VisualEffectAsset? asset = null)
+    private VisualEffectAssetInspectorPanel Open(VisualEffectAsset asset = null)
     {
         var (desktop, _) = HeadlessUiTestHarness.NewDesktop();
         var window = new MGWindow(desktop, 0, 0, 640, 900);
@@ -142,11 +142,11 @@ public sealed class VisualEffectDissolveInspectorTests : IDisposable
             panel.FlushPendingRefresh();
             Assert.True(InspectorAdoptionAssert.Property<float>(panel.Inspector!, Binding + "/dissolve_noise_cells").TrySetValue(4f));
             Assert.True(InspectorAdoptionAssert.Property<Vector3>(panel.Inspector!, Tracks + "/track_dissolve_edge_color/key0/value_components").TrySetValue(new Vector3(2f, 0.5f, 0f)));
-            Assert.True(panel.TrySaveLoadedAsset(out string? error), error);
+            Assert.True(panel.TrySaveLoadedAsset(out string error), error);
             saved = panel.Asset!;
         }
 
-        Assert.True(VisualEffectAssetInspectorPanel.TryLoadAsset(FilePath, out VisualEffectAsset? reopened, out string loadError), loadError);
+        Assert.True(VisualEffectAssetInspectorPanel.TryLoadAsset(FilePath, out VisualEffectAsset reopened, out string loadError), loadError);
         Assert.Equal(VisualEffectAsset.CurrentVersion, reopened!.Version);
         VisualEffectBoundMeshesElement bound = Assert.IsType<VisualEffectBoundMeshesElement>(Assert.Single(reopened.Elements));
         Assert.Equal(4f, bound.DissolveNoiseCells);

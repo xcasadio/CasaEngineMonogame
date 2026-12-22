@@ -163,7 +163,7 @@ public static class VisualEffectAssetJsonSerializer
         => element is VisualEffectBoundMeshesElement { DissolveNoiseCells: not SkinnedDissolve.DefaultNoiseCells }
             || element.Tracks.Exists(static track => VisualEffectProperties.IsDissolve(track.Property));
 
-    private static void ValidateDissolveKeys(VisualEffectElement? element, JObject elementNode, string path, int version, List<VisualEffectValidationMessage> errors)
+    private static void ValidateDissolveKeys(VisualEffectElement element, JObject elementNode, string path, int version, List<VisualEffectValidationMessage> errors)
     {
         if (elementNode[DissolveNoiseCellsKey] != null)
         {

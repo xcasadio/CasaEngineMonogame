@@ -392,7 +392,7 @@ public class SkinnedMeshDissolveShaderGpuTests
             _effect.CurrentTechnique.Passes[0].Apply();
             _device.SetVertexBuffer(_mesh.VertexBuffer);
             _device.Indices = _mesh.IndexBuffer;
-            _device.DrawIndexedPrimitives(PrimitiveType.TriangleList, 0, 0, _mesh.NumberOfVertices, 0, _mesh.NumberOfIndices / 3);
+            _device.DrawIndexedPrimitives(PrimitiveType.TriangleList, 0, 0, _mesh.NumberOfIndices / 3);
 
             _device.SetRenderTarget(null);
             var pixels = new Color[Size * Size];
