@@ -1,0 +1,93 @@
+# Tasks
+
+Chaque tâche cochée correspond à un commit qui inclut la mise à jour de ce fichier. L'icône donne le statut : ⏳ Todo, 🚧 In progress, 🧪 Needs testing, ✅ Done (case cochée), ⚠️ Blocked (question écrite sous la tâche, arrêt). Branche dédiée `xcasadio/ui-screen-timeline`, créée depuis `main`. Builds : `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Editor.MonoGame.sln`. Tests : `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj`.
+
+Règle de toutes les décisions (décision de l'auteur du 2026-12-22) : « Toutes decission doit suivre cette regle : il faut implementer le jeu et les featurs comme si on le faisait dans un moteur de jeu moderne (unity, unreal, godot). On ne recréé pas le fonctionnement de la PSX et on ne rajoutes pas d'exception de feature qui ne sont pas dites "moderne" dans le moteur et on ne contourne pas le features du moteur dans la DLL gameplay. »
+
+## 1. Format de l'enveloppe
+
+- [ ] ⏳ 1.1 Ajouter à `UIScreenAsset` les champs `ui_animations` (`name`, `animation` gardé en JSON brut, `completed_command`) et `input_commands` (`input`, `command`). Ajouter le type `play_animation` à `UIScreenActionType` et à `UIScreenActionTypeNames`. Écrire les deux champs dans `EditorAssetJsonSerializer`, seulement quand ils ne sont pas vides (design, décision 1).
+  Validation : tests dans `CasaEngine.Tests/UI/UIScreenAssetSerializationTests.cs` :
+  - aller-retour des deux champs, avec l'arbre d'animation réécrit à l'identique ;
+  - une erreur de format par emplacement (champ qui n'est pas un tableau, entrée qui n'est pas un objet, `animation` qui n'est pas un objet) ;
+  - un `.uiscreen` sans les nouveaux champs se relit et se réécrit à l'identique.
+
+  Builds des deux solutions et tests verts.
+
+## 2. Animations dans l'écran piloté par les données
+
+- [ ] ⏳ 2.1 Dans `DataDrivenScreen`, au chargement :
+  - désérialiser chaque animation sur la fenêtre et vérifier chaque nœud sur son élément effectif (design, décision 2) ;
+  - vérifier les noms, les `completed_command` et les cibles de `play_animation` ;
+  - ajouter `play_animation` aux actions permises dans `on_open_command` et avant un `wait_fade`.
+
+  Validation : tests dans `CasaEngine.Tests/UI/DataDrivenScreenTests.cs` pour chaque scénario d'erreur des specs `ui-screen-animations` et `ui-screen-commands` :
+  - nom absent ou en double ;
+  - élément absent, propriété inconnue, propriété refusée par l'élément ;
+  - commande de fin inconnue ;
+  - animation cible inconnue ;
+  - `play_animation` acceptée à l'ouverture et avant un `wait_fade`.
+
+  Build et tests verts.
+- [ ] ⏳ 2.2 Exécuter `play_animation` sans bloquer la liste, lancer la `completed_command` par `Remember` à `Completed`, et annuler les animations en cours à la fermeture de l'écran (design, décisions 3 à 5).
+  Validation : tests en faisant avancer l'horloge du desktop :
+  - la liste continue dans la même image ;
+  - même valeur animée à 0,5 s avec des pas de 1/30 et de 1/60 de seconde ;
+  - une relance reprend au début et ne lance la commande de fin qu'une fois ;
+  - la commande de fin est lancée à la fin, et ignorée quand une autre commande tourne ;
+  - fermeture pendant la lecture : aucune commande de fin ;
+  - aucune allocation par image pendant une animation.
+
+  Build et tests verts.
+
+## 3. Commandes d'entrée
+
+- [ ] ⏳ 3.1 Ajouter à `UINavigationInput` la lecture du front d'appui d'une entrée nommée, et à `UIScreenActionContext` les délégués « l'entrée existe » et « l'entrée vient d'être appuyée ». Relier ces délégués dans `UIRoot` au mapping UI du projet (design, décision 6).
+  Validation : tests dans `CasaEngine.Tests/UI/UINavigationInputTests.cs` avec les états injectés :
+  - un front par appui, aucun en maintien ;
+  - une entrée enfoncée à la construction ne déclenche rien avant d'avoir été relâchée ;
+  - une entrée de gameplay n'est pas prise pour de la navigation.
+
+  Build et tests verts.
+- [ ] ⏳ 3.2 Dans `DataDrivenScreen`, vérifier `input_commands` au chargement : mapping UI présent, entrée existante qui n'est pas de la navigation, commande déclarée. Lancer la commande à l'appui par `Remember`. Les entrées sont lues avant les fins d'animation dans `Update`.
+  Validation : tests pour chaque scénario de l'exigence « Commandes liées à une entrée » et de « Lancement d'une commande d'entrée » :
+  - projet sans mapping, entrée inconnue, entrée `Submit` refusée ;
+  - lancement une fois à l'appui ;
+  - rien quand un autre écran est au-dessus ;
+  - un appui et une fin d'animation dans la même image : la commande de l'entrée gagne.
+
+  Build et tests verts.
+
+## 4. Éditeur d'écrans
+
+- [ ] ⏳ 4.1 Dans `UIScreenPreviewPanel` :
+  - choisir une animation du document, la lire et la remettre à zéro par reconstruction de l'aperçu (design, décision 7) ;
+  - signaler une animation invalide en la nommant ;
+  - ne lancer aucune commande.
+
+  Validation :
+  - un test de conservation : un écran avec `ui_animations` et `input_commands` ouvert puis enregistré par le flux de l'éditeur garde les deux champs ;
+  - un test de la vérification utilisée par l'aperçu ;
+  - une vérification manuelle notée sous la tâche : l'aperçu de l'écran du sample joue et remet à zéro son animation.
+
+  Build `CasaEngine.Editor.MonoGame.sln` et tests verts.
+
+## 5. Sample, documentation et ADR
+
+- [ ] ⏳ 5.1 Ajouter à `Projects/PixelUiSample` un écran qui :
+  - entre par une animation (fondu par `Opacity`, glissement par `RenderTransform.Translation`) ;
+  - fait clignoter un texte (`RepeatCount`) ;
+  - se quitte sur une entrée nommée de `ui-input.buttonsMapping`, ou seul à la fin de son animation.
+
+  Validation : le sample se lance, l'enchaînement est vu et noté sous la tâche (entrée, clignotement, sortie par l'entrée, sortie au délai).
+- [ ] ⏳ 5.2 Écrire l'ADR (design, décision 8, skill `adr`) et mettre à jour :
+  - `docs/engine/data-driven-screens.md` : les deux champs, l'action, les règles, et l'horloge non liée au temps du monde ;
+  - `docs/editor/ui-screen-editor/` : conservation et lecture dans l'aperçu ;
+  - les index.
+
+  Validation : `bash Tools/check-docs.sh --strict` passe, et `openspec validate add-ui-screen-animations` passe.
+
+## Workflow follow-up
+
+- Revue indépendante par l'agent verifier, puis archivage du changement.
+- Côté dbz-legends-decomp : le changement `add-casaengine-project-converter` cite ce changement par son identifiant. Sa tâche de l'écran titre en interface reste ⚠️ tant que ce changement n'est pas archivé.
