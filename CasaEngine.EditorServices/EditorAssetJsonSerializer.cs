@@ -689,6 +689,11 @@ internal static class EditorAssetJsonSerializer
             node.Add("target", action.Target);
         }
 
+        if (!string.IsNullOrWhiteSpace(action.Property))
+        {
+            node.Add("property", action.Property);
+        }
+
         if (action.Layer is { } layer)
         {
             node.Add("layer", layer.ToString());
@@ -703,10 +708,18 @@ internal static class EditorAssetJsonSerializer
         {
             node.Add("from", SaveFadeColor(from));
         }
+        else if (action.AnimationFrom is { } animationFrom)
+        {
+            node.Add("from", SaveAnimationValue(animationFrom));
+        }
 
         if (action.To is { } to)
         {
             node.Add("to", SaveFadeColor(to));
+        }
+        else if (action.AnimationTo is { } animationTo)
+        {
+            node.Add("to", SaveAnimationValue(animationTo));
         }
 
         if (action.DurationSeconds is { } durationSeconds)
@@ -714,8 +727,43 @@ internal static class EditorAssetJsonSerializer
             node.Add("duration_seconds", durationSeconds);
         }
 
+        if (action.DelaySeconds is { } delaySeconds)
+        {
+            node.Add("delay_seconds", delaySeconds);
+        }
+
+        if (!string.IsNullOrWhiteSpace(action.Easing))
+        {
+            node.Add("easing", action.Easing);
+        }
+
         return node;
     }
+
+    /// <summary>
+    /// A whole number is written as an integer, so that a colour stays <c>[255, 128, 0]</c> and reads back the same
+    /// (ADR-0334).
+    /// </summary>
+    private static JToken SaveAnimationValue(UIScreenAnimationValue value)
+    {
+        if (!value.IsArray)
+        {
+            return SaveAnimationNumber(value.Components[0]);
+        }
+
+        var components = new JArray();
+        foreach (float component in value.Components)
+        {
+            components.Add(SaveAnimationNumber(component));
+        }
+
+        return components;
+    }
+
+    private static JToken SaveAnimationNumber(float number)
+        => float.IsFinite(number) && number == MathF.Round(number) && MathF.Abs(number) < 1e9f
+            ? new JValue((long)number)
+            : new JValue(number);
 
     /// <summary>The fourth value is only written when it is not the opaque one <c>[r, g, b]</c> stands for.</summary>
     private static JArray SaveFadeColor(Color color)

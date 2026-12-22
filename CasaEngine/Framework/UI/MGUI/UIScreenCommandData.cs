@@ -33,6 +33,15 @@ public enum UIScreenActionType
 
     /// <summary>Holds the rest of the list until no screen fade runs (ADR-0081).</summary>
     WaitFade,
+
+    /// <summary>
+    /// Starts an animation of the element named by <see cref="UIScreenActionData.Target"/>, from the animation fields of
+    /// <see cref="UIScreenActionData"/> (ADR-0334).
+    /// </summary>
+    Animate,
+
+    /// <summary>Holds the rest of the list until no animation started by the screen's <see cref="Animate"/> actions is active (ADR-0334).</summary>
+    WaitAnimations,
 }
 
 /// <summary>The names of <see cref="UIScreenActionType"/> in a <c>.uiscreen</c> file.</summary>
@@ -45,6 +54,8 @@ public static class UIScreenActionTypeNames
     public const string Quit = "quit";
     public const string FadeScreen = "fade_screen";
     public const string WaitFade = "wait_fade";
+    public const string Animate = "animate";
+    public const string WaitAnimations = "wait_animations";
 
     /// <summary>The type a file name stands for, <see cref="UIScreenActionType.Unknown"/> when it stands for none.</summary>
     public static UIScreenActionType Parse(string name)
@@ -57,6 +68,8 @@ public static class UIScreenActionTypeNames
             Quit => UIScreenActionType.Quit,
             FadeScreen => UIScreenActionType.FadeScreen,
             WaitFade => UIScreenActionType.WaitFade,
+            Animate => UIScreenActionType.Animate,
+            WaitAnimations => UIScreenActionType.WaitAnimations,
             _ => UIScreenActionType.Unknown,
         };
 
@@ -72,6 +85,8 @@ public static class UIScreenActionTypeNames
             UIScreenActionType.Quit => Quit,
             UIScreenActionType.FadeScreen => FadeScreen,
             UIScreenActionType.WaitFade => WaitFade,
+            UIScreenActionType.Animate => Animate,
+            UIScreenActionType.WaitAnimations => WaitAnimations,
             _ => throw new ArgumentOutOfRangeException(nameof(type), type, "This action type has no name in a file."),
         };
 }
@@ -146,8 +161,35 @@ public sealed class UIScreenActionData
     /// <summary>The overlay a <see cref="UIScreenActionType.FadeScreen"/> ends on. Null when the file does not say.</summary>
     public Color? To { get; set; }
 
-    /// <summary>How long a <see cref="UIScreenActionType.FadeScreen"/> lasts. Null when the file does not say.</summary>
+    /// <summary>
+    /// How long a <see cref="UIScreenActionType.FadeScreen"/> or an <see cref="UIScreenActionType.Animate"/> lasts. Null
+    /// when the file does not say.
+    /// </summary>
     public float? DurationSeconds { get; set; }
+
+    /// <summary>
+    /// The path of <c>UIAnimationTargets</c> an <see cref="UIScreenActionType.Animate"/> animates, such as <c>Opacity</c>
+    /// (ADR-0334). Empty when the file does not say.
+    /// </summary>
+    public string Property { get; set; } = string.Empty;
+
+    /// <summary>
+    /// The value an <see cref="UIScreenActionType.Animate"/> starts from. Null when the file does not say: the
+    /// animation then starts from the current value.
+    /// </summary>
+    public UIScreenAnimationValue AnimationFrom { get; set; }
+
+    /// <summary>The value an <see cref="UIScreenActionType.Animate"/> ends on. Null when the file does not say.</summary>
+    public UIScreenAnimationValue AnimationTo { get; set; }
+
+    /// <summary>How long an <see cref="UIScreenActionType.Animate"/> waits before it starts. Null when the file does not say: no delay.</summary>
+    public float? DelaySeconds { get; set; }
+
+    /// <summary>
+    /// The name of the easing of an <see cref="UIScreenActionType.Animate"/>, a name of <c>UIEasing</c>. Empty when the
+    /// file does not say: <c>Linear</c>.
+    /// </summary>
+    public string Easing { get; set; } = string.Empty;
 
     /// <summary>
     /// The JSON an <see cref="UIScreenActionType.Unknown"/> action was read from, written back as it was. Null for
@@ -157,8 +199,45 @@ public sealed class UIScreenActionData
 }
 
 /// <summary>
+/// A value of an <see cref="UIScreenActionType.Animate"/> as the file writes it (ADR-0334): a number, or an array of
+/// numbers. What it means depends on the type of the animated path, which is only known when the screen loads: a
+/// number for a <c>float</c>, <c>[x, y]</c> for a <c>Vector2</c>, <c>[r, g, b]</c> or <c>[r, g, b, a]</c> from 0 to 255
+/// for a <c>Color</c>.
+/// </summary>
+public sealed class UIScreenAnimationValue
+{
+    private readonly float[] _components;
+
+    /// <summary>A number.</summary>
+    public UIScreenAnimationValue(float number)
+    {
+        _components = new[] { number };
+        IsArray = false;
+    }
+
+    /// <summary>An array of numbers.</summary>
+    public UIScreenAnimationValue(IReadOnlyList<float> components)
+    {
+        ArgumentNullException.ThrowIfNull(components);
+        _components = new float[components.Count];
+        for (int i = 0; i < _components.Length; i++)
+        {
+            _components[i] = components[i];
+        }
+
+        IsArray = true;
+    }
+
+    /// <summary>False for a number, true for an array of numbers.</summary>
+    public bool IsArray { get; }
+
+    /// <summary>The number, or the numbers of the array, in order.</summary>
+    public IReadOnlyList<float> Components => _components;
+}
+
+/// <summary>
 /// A named list of actions a button reaches through its <c>CommandName</c> (ADR-0078). The list runs in order, with no
-/// conditions. It can only wait for a screen fade (ADR-0081).
+/// conditions. It can only wait for a screen fade (ADR-0081) or for the animations of its screen (ADR-0334).
 /// </summary>
 public sealed class UIScreenCommandData
 {

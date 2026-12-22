@@ -294,8 +294,60 @@ public sealed class UIScreenAsset : ObjectBase
         {
             ReadFade(element, action, location);
         }
+        else if (type == UIScreenActionType.Animate)
+        {
+            ReadAnimation(element, action, location);
+        }
 
         return action;
+    }
+
+    /// <summary>
+    /// Reports what is malformed. Only the shape of a value is known here: whether it suits the animated path is checked
+    /// by <see cref="DataDrivenScreen"/>, which also refuses a required field left out (ADR-0334).
+    /// </summary>
+    private void ReadAnimation(JObject element, UIScreenActionData action, string location)
+    {
+        action.Property = ReadOptionalString(element, "property", $"{location}.property");
+        action.AnimationFrom = ReadAnimationValue(element, "from", location);
+        action.AnimationTo = ReadAnimationValue(element, "to", location);
+        action.DurationSeconds = ReadSeconds(element, "duration_seconds", location);
+        action.DelaySeconds = ReadSeconds(element, "delay_seconds", location);
+        action.Easing = ReadOptionalString(element, "easing", $"{location}.easing");
+    }
+
+    /// <summary>A number, or an array of numbers.</summary>
+    private UIScreenAnimationValue ReadAnimationValue(JObject element, string key, string location)
+    {
+        if (element[key] is not { } value)
+        {
+            return null;
+        }
+
+        if (value.Type is JTokenType.Float or JTokenType.Integer)
+        {
+            return new UIScreenAnimationValue(value.GetSingle());
+        }
+
+        if (value is JArray { Count: > 0 } array)
+        {
+            var components = new float[array.Count];
+            int read = 0;
+
+            while (read < array.Count && array[read].Type is JTokenType.Float or JTokenType.Integer)
+            {
+                components[read] = array[read].GetSingle();
+                read++;
+            }
+
+            if (read == array.Count)
+            {
+                return new UIScreenAnimationValue(components);
+            }
+        }
+
+        CommandFormatErrors.Add($"{location}.{key} must be a number or an array of numbers, but is {value.ToString(Newtonsoft.Json.Formatting.None)}.");
+        return null;
     }
 
     /// <summary>

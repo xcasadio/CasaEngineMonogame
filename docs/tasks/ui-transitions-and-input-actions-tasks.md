@@ -202,7 +202,7 @@ Seules les affirmations dont je suis sûr sont écrites sans réserve ; les autr
 
 ## Phase 2 — Animations d'éléments (fonction 1)
 
-### ⏳ T2.1 — Format : actions `animate` et `wait_animations`
+### ✅ T2.1 — Format : actions `animate` et `wait_animations`
 
 - Objectif : l'enveloppe déclare une animation d'élément et son attente.
 - Fichiers : `CasaEngine/Framework/UI/MGUI/UIScreenCommandData.cs`, `CasaEngine/Framework/UI/MGUI/UIScreenAsset.cs`, `CasaEngine.EditorServices/EditorAssetJsonSerializer.cs`, tests de chargement de l'enveloppe.
@@ -212,6 +212,7 @@ Seules les affirmations dont je suis sûr sont écrites sans réserve ; les autr
   3. Écriture éditeur des nouvelles clés, ordre stable.
 - Validation : build des deux solutions, tests.
 - Commit : `feat(ui): declare element animations in screen commands`
+- Note de validation : types `Animate` et `WaitAnimations` ajoutés en fin d'énumération ; `UIScreenActionData` gagne `Property`, `AnimationFrom`, `AnimationTo` (`UIScreenAnimationValue` : un nombre ou un tableau de nombres, le sens dépend du type de la cible et n'est vérifié qu'au chargement de l'écran, T2.2), `DelaySeconds`, `Easing` ; `DurationSeconds` sert aussi à `animate`. Écriture éditeur dans l'ordre `type`, `target`, `property`, `from`, `to`, `duration_seconds`, `delay_seconds`, `easing`, nombre entier écrit en entier. Jusqu'à T2.2, un écran qui contient `animate` est refusé au chargement (type d'action non exécuté). Les deux solutions buildent ; tests 12530/12531, seul échec `WalkMeshStep_DoesNotAllocate` (instable connu), qui passe seul ; 15 nouveaux tests dans `UIScreenAssetSerializationTests`.
 
 ### ⏳ T2.2 — Exécution dans `DataDrivenScreen`
 
