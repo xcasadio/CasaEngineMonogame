@@ -49,6 +49,9 @@ public sealed class UINavigationInput
 
     private readonly MGDesktop _desktop;
     private readonly Slot[] _slots;
+
+    // Every named entry of the mapping, navigation or not, for WasEntryPressed. Built once.
+    private readonly NamedEntry[] _namedEntries;
     private readonly TimeSpan _repeatInitialDelay;
     private readonly TimeSpan _repeatInterval;
 
@@ -79,6 +82,7 @@ public sealed class UINavigationInput
 
         _desktop = desktop;
         _slots = BuildSlots(desktop, mapping);
+        _namedEntries = BuildNamedEntries(desktop, mapping);
         _repeatInitialDelay = TimeSpan.FromMilliseconds(mapping.RepeatInitialDelayMs ?? DefaultRepeatInitialDelayMs);
         _repeatInterval = TimeSpan.FromMilliseconds(mapping.RepeatIntervalMs ?? DefaultRepeatIntervalMs);
         _isHeldOnDevices = IsHeldOnDevices;
@@ -115,6 +119,23 @@ public sealed class UINavigationInput
     /// </summary>
     public bool IsSuspended { get; set; }
 
+    /// <summary>
+    /// True when <paramref name="name"/> is that of a UI <see cref="InputAction"/>: the entries a mapping reads as
+    /// navigation. Any other entry is not looked at by navigation, and a mapping can serve gameplay as well.
+    /// </summary>
+    public static bool IsNavigationEntryName(string name) => TryGetUIAction(name, out _);
+
+    /// <summary>True when the mapping has an entry of that exact name, navigation or not.</summary>
+    public bool HasEntry(string name) => FindNamedEntry(name) != null;
+
+    /// <summary>
+    /// True only on the frame of the last <see cref="Update(TimeSpan)"/> where the named entry went from released to
+    /// pressed: never on a repeat, never while it is held. An entry held when this object was built, or during a
+    /// suspension, gives nothing until it is released and pressed again, as for navigation. False when there is no
+    /// such entry. An entry that binds no key or button of the keyboard or of the UI's gamepad is never pressed.
+    /// </summary>
+    public bool WasEntryPressed(string name) => FindNamedEntry(name)?.Pressed == true;
+
     /// <summary>Reads the devices through the desktop's input tracker, and acts on what changed.</summary>
     /// <param name="now">The total elapsed time of the frame.</param>
     public void Update(TimeSpan now) => Update(now, _isHeldOnDevices);
@@ -125,6 +146,8 @@ public sealed class UINavigationInput
     internal void Update(TimeSpan now, Func<KeyButton, bool> isHeld)
     {
         ulong held = ReadHeldInputs(isHeld);
+
+        UpdateNamedEntries(isHeld, resetIgnored: !_hasReadDevices || IsSuspended);
 
         if (!_hasReadDevices || IsSuspended)
         {
@@ -152,6 +175,33 @@ public sealed class UINavigationInput
             _lastRepeatAt = now;
             FireRepeats(held, now, isHeld);
         }
+    }
+
+    private void UpdateNamedEntries(Func<KeyButton, bool> isHeld, bool resetIgnored)
+    {
+        for (int i = 0; i < _namedEntries.Length; i++)
+        {
+            var entry = _namedEntries[i];
+            bool held = (entry.First != null && isHeld(entry.First)) || (entry.Second != null && isHeld(entry.Second));
+
+            entry.IsIgnored = (entry.IsIgnored || resetIgnored) && held;
+            bool counted = held && !entry.IsIgnored;
+            entry.Pressed = counted && !entry.WasCounted;
+            entry.WasCounted = counted;
+        }
+    }
+
+    private NamedEntry FindNamedEntry(string name)
+    {
+        for (int i = 0; i < _namedEntries.Length; i++)
+        {
+            if (string.Equals(_namedEntries[i].Name, name, StringComparison.Ordinal))
+            {
+                return _namedEntries[i];
+            }
+        }
+
+        return null;
     }
 
     private ulong ReadHeldInputs(Func<KeyButton, bool> isHeld)
@@ -318,6 +368,33 @@ public sealed class UINavigationInput
         return slots.ToArray();
     }
 
+    private static NamedEntry[] BuildNamedEntries(MGDesktop desktop, ButtonsMapping mapping)
+    {
+        var entries = new List<NamedEntry>(mapping.Buttons.Count);
+
+        foreach (var entry in mapping.Buttons)
+        {
+            if (!string.IsNullOrEmpty(entry.Name))
+            {
+                entries.Add(new NamedEntry(
+                    entry.Name,
+                    ReadNamedInput(desktop, entry, entry.KeyButton),
+                    ReadNamedInput(desktop, entry, entry.AlternativeKeyButton)));
+            }
+        }
+
+        return entries.ToArray();
+    }
+
+    /// <summary>The input when the UI reads it, or null: no binding, a mouse button, or another gamepad than the UI's.</summary>
+    private static KeyButton ReadNamedInput(MGDesktop desktop, InputMapping entry, KeyButton input)
+        => input?.InputDevice switch
+        {
+            InputDevices.Keyboard => input.Key != Keys.None ? input : null,
+            InputDevices.GamePad => input.GamePadButton != 0 && entry.GamePadNumber == desktop.InputTracker.GamePad.PlayerIndex ? input : null,
+            _ => null,
+        };
+
     /// <summary>An exact name of a UI action: a number parses as an enum too, and <c>Pause</c> is not for the UI.</summary>
     private static bool TryGetUIAction(string name, out InputAction action)
     {
@@ -377,6 +454,30 @@ public sealed class UINavigationInput
 
     private static InvalidOperationException Refused(ButtonsMapping mapping, string problem)
         => new($"UI input mapping '{(string.IsNullOrEmpty(mapping.FileName) ? mapping.Name : mapping.FileName)}': {problem}");
+
+    /// <summary>One named entry of the mapping and what was read of it on the last update.</summary>
+    private sealed class NamedEntry
+    {
+        public NamedEntry(string name, KeyButton first, KeyButton second)
+        {
+            Name = name;
+            First = first;
+            Second = second;
+        }
+
+        public string Name { get; }
+
+        public KeyButton First { get; }
+
+        public KeyButton Second { get; }
+
+        /// <summary>Held at the start, or during a suspension: it counts once it has been released.</summary>
+        public bool IsIgnored { get; set; }
+
+        public bool WasCounted { get; set; }
+
+        public bool Pressed { get; set; }
+    }
 
     /// <summary>One action and the inputs that give it. <see cref="First"/> is never null.</summary>
     private sealed class Slot

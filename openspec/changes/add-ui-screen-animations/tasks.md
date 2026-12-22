@@ -44,13 +44,20 @@ Règle de toutes les décisions (décision de l'auteur du 2026-12-22) : « Toute
 
 ## 3. Commandes d'entrée
 
-- [ ] ⏳ 3.1 Ajouter à `UINavigationInput` la lecture du front d'appui d'une entrée nommée, et à `UIScreenActionContext` les délégués « l'entrée existe » et « l'entrée vient d'être appuyée ». Relier ces délégués dans `UIRoot` au mapping UI du projet (design, décision 6).
+- [x] ✅ 3.1 Ajouter à `UINavigationInput` la lecture du front d'appui d'une entrée nommée, et à `UIScreenActionContext` les délégués « l'entrée existe » et « l'entrée vient d'être appuyée ». Relier ces délégués dans `UIRoot` au mapping UI du projet (design, décision 6).
   Validation : tests dans `CasaEngine.Tests/UI/UINavigationInputTests.cs` avec les états injectés :
   - un front par appui, aucun en maintien ;
   - une entrée enfoncée à la construction ne déclenche rien avant d'avoir été relâchée ;
   - une entrée de gameplay n'est pas prise pour de la navigation.
 
   Build et tests verts.
+  - Fait : `UINavigationInput.IsNavigationEntryName(string)` (statique), `HasEntry(string)` et `WasEntryPressed(string)`. Les entrées nommées sont lues une fois par `Update` dans un tableau précalculé. `UIScreenActionContext.InputExists` et `WasInputPressed` sont optionnels ; null = projet sans mapping UI.
+  - Écart avec le design (fait, pas une question) : c'est `GameManager.CreateScreenActionContext`, et non `UIRoot`, qui construit le contexte. Il relie les deux délégués à `UIRoot.InputExists` et `UIRoot.WasInputPressed` quand le projet a un mapping UI. `RunFrame` est inchangé.
+  - Comportements à connaître :
+    - pendant une suspension de la navigation, une entrée tenue ne déclenche rien avant d'avoir été relâchée, comme la navigation ;
+    - une entrée de gameplay liée à la souris ou à une autre manette que celle de l'interface n'est jamais vue comme appuyée, sans erreur ;
+    - noms comparés à la casse près ; en cas de doublon, la première entrée l'emporte.
+  - Validation : 7 tests ajoutés à `UINavigationInputTests` (front d'appui, maintien, répétition, entrée tenue à la construction, entrée de gameplay, aucune allocation sur de nombreuses images). Tests UI 670/670. Builds des deux solutions : 0 erreur. Contrôle négatif : sans la détection de front, 2 tests sur 60 échouent.
 - [ ] ⏳ 3.2 Dans `DataDrivenScreen`, vérifier `input_commands` au chargement : mapping UI présent, entrée existante qui n'est pas de la navigation, commande déclarée. Lancer la commande à l'appui par `Remember`. Les entrées sont lues avant les fins d'animation dans `Update`.
   Validation : tests pour chaque scénario de l'exigence « Commandes liées à une entrée » et de « Lancement d'une commande d'entrée » :
   - projet sans mapping, entrée inconnue, entrée `Submit` refusée ;
