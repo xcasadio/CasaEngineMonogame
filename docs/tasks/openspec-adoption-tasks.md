@@ -1,0 +1,236 @@
+# Plan agent IA — Adoption d'OpenSpec 2 dans CasaEngineMonogame
+
+Plan d'amorçage d'OpenSpec dans ce dépôt, issu de l'analyse des écrans de menu de DBZ Legends (session du 2026-12-22 : inventaire des animations de TITLE.EXE et SELECT.EXE, et liste des manques de l'éditeur).
+Les décisions D1 → D7 ci-dessous ont été arbitrées avec l'auteur le 2026-12-22 : **ce plan les applique, il ne les rediscute pas**.
+
+Ce fichier doit être mis à jour pendant le travail : l'icône au début de chaque tâche indique son statut courant.
+
+> **Quand écrire un plan** : dès que le travail demande plus d'un commit. En dessous, exécution directe avec le rapport de fin de tâche d'`AGENTS.md`.
+> **Avant d'écrire le plan** : poser toutes les questions en une seule fois ; ne rien inventer, ne rien supposer.
+> **Après approbation** : exécution autonome, tâche par tâche ; arrêt uniquement sur ⚠️ Blocked.
+
+## Objectif
+
+Rendre ce dépôt prêt à planifier ses évolutions du moteur et de l'éditeur avec OpenSpec 2 :
+
+- CLI installé ;
+- `openspec/` initialisé, avec les skills liés pour Claude Code, Codex et Copilot ;
+- `openspec/config.yaml` qui reprend les règles d'`AGENTS.md` (statuts, un commit par tâche, build et tests, ADR) ;
+- règles des agents mises à jour ;
+- specs de base qui décrivent l'existant touché par les menus de DBZ Legends ;
+- un premier changement proposé, pour valider le circuit complet.
+
+Ce plan ne livre aucune évolution du moteur : le premier changement s'arrête à sa proposition.
+
+## État vérifié du dépôt (2026-12-22)
+
+- **OpenSpec.** La dernière version publiée est la 2.4.2 du 2026-12-21 (`npm view @fission-ai/openspec version`). Il n'existe pas de version 3. Le paquet demande Node ≥ 22.20.0 (`npm view … engines`) ; la machine a Node v26.8.2 et npm 11.19.1.
+- **Ce que fait la V2.** OpenSpec 2.0 installe uniquement des skills, une seule fois dans `.agents/skills/`, avec un lien vers le dossier `skills/` de chaque outil. Sous Windows, il faut `git config --global core.symlinks true` et le mode développeur pour créer ces liens ; sinon chaque lien devient une copie ([CHANGELOG 2.0.0](https://github.com/Fission-AI/OpenSpec/blob/main/CHANGELOG.md)).
+- **Options de `openspec init` en 2.4.2** (lues avec `npx @fission-ai/openspec@2.4.2 init --help`) : `--tools`, `--language`, `--force`, `--profile`, `--no-animation`, `--copilot-cloud` et `--no-copilot-cloud`, `--scope global|project`. Les identifiants d'outils `claude`, `codex` et `github-copilot` existent.
+- **Machine.**
+  - `git config --get core.symlinks` renvoie `false`.
+  - La valeur `AllowDevelopmentWithoutDevLicense` de `HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\AppModelUnlock` est vide, donc le mode développeur n'est pas activé.
+- **Dépôt.**
+  - Il est public : `https://api.github.com/repos/xcasadio/CasaEngineMonogame` répond 200 sans authentification.
+  - Il n'a pas encore de `openspec/` ni de `.agents/` (`fd -d 2 -i openspec`, `ls .agents`).
+  - `.claude/skills/` est suivi par git et contient `adr`, `feature-workflow`, `mgui-control-scaffold`, `new-sample-template`, `physics-backend-adapter`, `plan`, `render-pass-scaffold` et `shader-variant-workflow`.
+  - `AGENTS.md` §3 rend le plan `docs/tasks/<sujet>-tasks.md` obligatoire, et `AGENTS.md` §5 met les documents de `docs/` en anglais. `.claude/skills/plan/SKILL.md` renvoie à `docs/tasks/` et `plan-template`.
+- **Arbre de travail.** Ce plan s'exécute dans le worktree `.claude/worktrees/openspec-adoption`, sur la branche `openspec-adoption` créée depuis `main` (99903019a). Le checkout principal a des modifications de l'auteur qui ne sont pas concernées : `Projects/SampleProject/AssetInfos.json`, `.vscode/settings.json`, plusieurs `.casaeditor/` et les fichiers `PC7000_00.*`. Ne jamais les indexer.
+
+## Décisions verrouillées
+
+| Réf | Décision |
+|---|---|
+| D1 | OpenSpec version 2 (2.4.2), puisqu'aucune version 3 n'existe. |
+| D2 | Deux `openspec/` indépendants, sans store. Celui de ce dépôt couvre les évolutions du moteur et de l'éditeur. Les menus de DBZ Legends et le convertisseur vivent dans `dbz-legends-decomp`, qui a son propre `openspec/` (plan `docs/tasks/openspec-adoption-tasks.md` de ce dépôt-là). |
+| D3 | Coordination entre les deux dépôts. Un changement DBZ cite dans son `proposal.md` l'identifiant du changement CasaEngine dont il dépend, et la tâche DBZ concernée reste ⚠️ tant que ce changement n'est pas archivé. Le besoin est formulé de façon générique ici, sans rien de propre à DBZ dans le moteur. |
+| D4 | Pour les nouveaux chantiers, un changement OpenSpec remplace le plan `docs/tasks/` et le skill `plan`. Les plans existants de `docs/tasks/` restent où ils sont. |
+| D5 | Les artefacts OpenSpec sont écrits en français. |
+| D6 | Skills liés, pas copiés : le mode développeur Windows et `core.symlinks` sont des prérequis. |
+| D7 | Outils : Claude Code, Codex et GitHub Copilot. |
+
+## Règles d'exécution pour l'agent
+
+- **Branche dédiée `openspec-adoption`**, créée depuis `main`, dans le worktree `.claude/worktrees/openspec-adoption`. Ne jamais committer sur `main`.
+- **Une seule tâche à la fois.** Avant de commencer une tâche, remplacer son icône `⏳` par `🚧`. À la fin, lancer la validation indiquée, remplacer l'icône par `✅`, `🧪` ou `⚠️`, ajouter une courte note de validation sous la tâche, puis **créer un commit dédié** qui inclut la mise à jour de ce fichier.
+- **Un commit par tâche**, atomique et compilable, message en anglais au format `type(area): summary`. Le message suggéré est donné dans chaque tâche.
+- **Ne jamais pousser.** Le merge sur `main` reste une décision humaine.
+- **Ne rien inventer** : toute option du CLI, toute clé de `config.yaml`, tout comportement décrit dans une spec existe dans la doc officielle d'OpenSpec (URL citée) ou dans le code du dépôt (fichier:ligne). Sinon : passer la tâche en ⚠️ Blocked, écrire la question dans « Points ouverts », et **s'arrêter**.
+- **Build** : aucune tâche de ce plan ne touche de code C#. Si l'une en touche quand même, `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Editor.MonoGame.sln` sont obligatoires, avec les tests `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj`.
+- **Validation OpenSpec** : `openspec validate` après toute modification de `openspec/`.
+- Si une vérification manuelle manque, utiliser `🧪 Needs testing` et noter précisément ce qui manque.
+- **Ne jamais laisser une tâche en 🚧** à la fin d'une session.
+- **Ne jamais indexer** les modifications préexistantes de l'auteur : `git add` fichier par fichier, jamais `git add -A` ni `git add .`.
+- **Langue** : ce plan et les artefacts OpenSpec en français (D5) ; code, messages de commit et ADR en anglais.
+
+## Légende des statuts
+
+- ⏳ Todo : pas encore commencé.
+- 🚧 In progress : en cours de modification locale.
+- 🧪 Needs testing : code écrit, validation incomplète ou en attente.
+- ✅ Done : code validé, build/tests OK, commit effectué.
+- ⚠️ Blocked : bloqué par une erreur non résolue ou une décision manquante.
+
+## Validation globale
+
+- `openspec --version` affiche `2.4.2`.
+- `openspec validate` passe sans erreur sur les specs et les changements.
+- `git ls-files -s .claude/skills` montre les skills OpenSpec en mode `120000` (lien symbolique), et non en fichiers ordinaires.
+- Dans une nouvelle session Claude Code, `/openspec-explore` est proposé. Les skills apparaissent aussi dans Codex et dans Copilot.
+- `openspec instructions apply` restitue les règles de `config.yaml` (statuts, commit par tâche, build et tests).
+
+---
+
+## Phase 0 — Prérequis machine (communs aux deux dépôts)
+
+### ⏳ T0.1 — Activer les liens symboliques (action de l'auteur)
+
+- Objectif : permettre à git et à OpenSpec de créer des liens symboliques sans droits administrateur (D6).
+- Fichiers : aucun dans le dépôt. Ce sont des réglages de la machine.
+- Étapes :
+  1. **L'auteur** active le mode développeur (Paramètres Windows → Système → Pour les développeurs → Mode développeur). Cette opération demande des droits administrateur.
+  2. **L'auteur** lance `git config --global core.symlinks true`. C'est une modification de sa configuration git globale ; l'agent ne la fait pas à sa place.
+- Validation :
+  - `git config --get core.symlinks` renvoie `true`.
+  - `New-Item -ItemType SymbolicLink -Path $env:TEMP\oslink -Target $env:TEMP` réussit sans élévation (supprimer le lien ensuite).
+- Commit : `docs(openspec): record the symlink prerequisites as done`
+
+### ⏳ T0.2 — Installer le CLI OpenSpec 2.4.2
+
+- Objectif : avoir la commande `openspec` sur la machine.
+- Fichiers : aucun dans le dépôt.
+- Étapes :
+  1. `npm install -g @fission-ai/openspec@2.4.2` (version figée, et non `@latest`, pour que les deux dépôts aient la même).
+- Validation : `openspec --version` affiche `2.4.2`.
+- Commit : `docs(openspec): record the OpenSpec CLI install`
+
+---
+
+## Phase 1 — Initialisation et règles
+
+### ⏳ T1.1 — Lancer `openspec init`
+
+- Objectif : créer `openspec/`, `.agents/skills/` et les liens par outil.
+- Fichiers : `openspec/` et `.agents/skills/` (créés), plus les liens ajoutés sous `.claude/skills/` et sous les dossiers Codex et Copilot. La liste exacte est relevée après exécution.
+- Étapes :
+  1. Lire la doc de `--language` pour connaître la valeur attendue (O1).
+  2. `openspec init --tools claude,codex,github-copilot --scope project --language <valeur O1> --no-copilot-cloud --no-animation` (pour `--no-copilot-cloud`, voir P2).
+  3. `git status --short` : relever chaque fichier créé ou modifié. Vérifier qu'aucun skill existant de `.claude/skills/` n'a été modifié.
+  4. Vérifier que les liens sont de vrais liens (`git ls-files -s` après `git add`, mode `120000`).
+- Validation : `openspec validate` passe ; `git ls-files -s` montre les liens en mode `120000`.
+- Commit : `chore(openspec): initialize OpenSpec 2.4.2 for Claude Code, Codex and Copilot`
+
+### ⏳ T1.2 — Écrire `openspec/config.yaml`
+
+- Objectif : faire porter à chaque artefact OpenSpec les règles d'`AGENTS.md`, sans les recopier en entier.
+- Fichiers : `openspec/config.yaml`.
+- Étapes :
+  1. Lire la doc officielle du format : contexte, règles par artefact, guidance d'apply et d'archive, `lifecycle:` (O2). Citer les URL dans la note de validation.
+  2. **Contexte** : moteur C# / MonoGame avec un runtime et un éditeur ; MGUI et NvgSharp sont des sous-modules ; renvoi vers `AGENTS.md` pour les principes.
+  3. **Règles pour `proposal`** : questions groupées avant la proposition ; ne rien inventer ; faits séparés des hypothèses ; périmètre et hors-périmètre explicites.
+  4. **Règles pour `tasks`** :
+     - icônes ⏳ 🚧 🧪 ✅ ⚠️ ;
+     - une tâche, un commit qui inclut la mise à jour de `tasks.md`, message `type(area): summary` ;
+     - les commandes de build et de tests ;
+     - arrêt sur ⚠️ avec la question écrite.
+  5. **Règles pour `design`** : toute décision d'architecture, de format de sérialisation ou d'API publique donne un ADR dans `docs/decisions/` (skill `adr`).
+  6. **Actions de cycle de vie** : à la fin de l'apply, build, tests et revue ; avant l'archive, vérification des ADR et de la doc. Seuls les crochets documentés sont utilisés.
+- Validation : `openspec validate` passe ; `openspec lifecycle` liste les actions déclarées ; `openspec instructions apply` restitue les règles des tâches.
+- Commit : `chore(openspec): configure project context, artifact rules and lifecycle actions`
+
+### ⏳ T1.3 — Mettre à jour les règles des agents
+
+- Objectif : que les agents sachent qu'un nouveau chantier se planifie en changement OpenSpec (D4), en français (D5).
+- Fichiers : `AGENTS.md` (§3 workflow, §5 langue, §11 organisation des documents) ; `docs/tasks/README.md` (une phrase : les nouveaux chantiers sont dans `openspec/changes/`) ; `.claude/skills/plan/SKILL.md` si P3 = (a).
+- Étapes :
+  1. §3 : quand le dépôt a `openspec/`, le plan d'un nouveau chantier est un changement OpenSpec (`/openspec-propose`). Les statuts, l'approbation et le commit par tâche restent les mêmes.
+  2. §5 : les artefacts OpenSpec sont en français.
+  3. §11 : ajouter `openspec/` à l'organisation des documents.
+  4. Relire `.github/instructions/` et `.claude/rules/` : aucun ne cite `docs/tasks` (vérifié avec `rg`), donc rien à y changer.
+- Validation : `rg -n "openspec" AGENTS.md docs/tasks/README.md` montre les ajouts ; il ne reste aucune contradiction entre `AGENTS.md` §3 et `config.yaml`.
+- Commit : `docs(agents): make OpenSpec changes the plan format for new work`
+
+---
+
+## Phase 2 — Specs de base de l'existant
+
+Chaque spec ne décrit que des comportements vus dans le code, avec le fichier source cité. Une affirmation non vérifiée n'est pas écrite. Les noms de capacités sont une proposition (P4).
+
+### ⏳ T2.1 — Spec `cutscene-actions`
+
+- Objectif : décrire les actions de cinématique existantes et leurs paramètres (Wait, MoveTo, MoveSprite, TintSprite, ShowSprite, HideSprite, Repeat, At, ExitOnInput, WaitFrames, FadeScreenFrames, OpenScreen, ChangeWorld…).
+- Sources : `CutsceneActionTypes.cs` et les classes d'actions (chemins relevés avec `fd`).
+- Étapes :
+  1. Relever chaque action, ses paramètres et son unité (secondes, frames, vitesse).
+  2. Écrire les exigences et les scénarios.
+- Validation : `openspec validate` ; chaque exigence cite son fichier source.
+- Commit : `docs(openspec): add the baseline spec of cutscene actions`
+
+### ⏳ T2.2 — Spec `ui-screen-commands`
+
+- Objectif : décrire les commandes d'écran UI (OpenScreen, CloseScreen, ChangeWorld, PlaySound, Quit, FadeScreen, WaitFade) et le format `.uiscreen`.
+- Sources : `UIScreenActionType` et son exécution.
+- Validation : `openspec validate`.
+- Commit : `docs(openspec): add the baseline spec of UI screen commands`
+
+### ⏳ T2.3 — Spec `screen-editor`
+
+- Objectif : décrire ce que l'éditeur d'écrans sait faire aujourd'hui, avec ses limites (pas d'édition des animations).
+- Sources : `CasaEngine.EditorServices/ScreenEditor`.
+- Validation : `openspec validate`.
+- Commit : `docs(openspec): add the baseline spec of the screen editor`
+
+### ⏳ T2.4 — Spec `animation2d`
+
+- Objectif : décrire les pistes d'Animation2d (Sprite, Position, Visible, DrawOrder, FlipX, FlipY, Rotation, Corners) et leur interpolation.
+- Sources : les types Animation2d du runtime.
+- Validation : `openspec validate`.
+- Commit : `docs(openspec): add the baseline spec of 2D animation`
+
+### ⏳ T2.5 — Spec `sprite-rendering`
+
+- Objectif : décrire `StaticSpriteComponent` (Color, ColorScale, BlendMode, DrawOrder, Translucent, SpriteEffect) et les modes `SpriteBlendMode`.
+- Sources : `StaticSpriteComponent`, `SpriteBlendMode`.
+- Validation : `openspec validate`.
+- Commit : `docs(openspec): add the baseline spec of sprite rendering`
+
+---
+
+## Phase 3 — Essai du circuit
+
+### ⏳ T3.1 — Proposer le premier changement (sans l'implémenter)
+
+- Objectif : valider le circuit complet (`/openspec-propose` → revue de l'auteur) sur un vrai besoin, le premier manque de l'analyse : l'échelle et la rotation animées des sprites dans les cinématiques.
+- Fichiers : `openspec/changes/add-sprite-scale-rotation-tween/` (`proposal.md`, `design.md`, `tasks.md`, deltas de specs).
+- Étapes :
+  1. `/openspec-propose add-sprite-scale-rotation-tween`, avec les questions groupées posées à l'auteur avant d'écrire.
+  2. `openspec validate add-sprite-scale-rotation-tween`.
+  3. Soumettre la proposition à l'auteur. **Aucune implémentation dans ce plan.**
+- Validation : `openspec validate` passe ; `openspec status --change add-sprite-scale-rotation-tween` montre les artefacts complets.
+- Commit : `docs(openspec): propose animated sprite scale and rotation in cutscenes`
+
+---
+
+## Points à valider (arbitrages proposés par l'agent)
+
+| Réf | Proposition | Alternative |
+|---|---|---|
+| P1 | « oui et en français » est compris comme : tous les artefacts OpenSpec en français, `specs/` compris. Cela déroge à `AGENTS.md` §5 (documents de `docs/` en anglais) ; ce n'en est pas une contradiction directe, puisque `openspec/` n'est pas sous `docs/`. | (b) proposals et tasks en français, specs en anglais. |
+| P2 | `--no-copilot-cloud` : ne pas installer les fichiers de l'agent Copilot cloud, seulement les skills locaux de Copilot. | (b) les installer aussi. |
+| P3 | (a) Ajouter au skill `plan` du dépôt une ligne qui renvoie vers OpenSpec quand `openspec/` existe. Les règles globales (`~/.claude/rules/agent-workflow.instructions.md`, `~/.codex/AGENTS.md`) restent inchangées : elles relèvent de l'auteur et de ses trois copies. | (b) Mettre aussi à jour les règles globales, dans les trois copies. |
+| P4 | Specs de base limitées aux cinq capacités touchées par les menus (T2.1 à T2.5). | (b) Aucune spec de base, les specs naissent des changements. (c) Décrire tout le moteur. |
+
+## Points ouverts
+
+| Réf | Sujet | Tâche concernée |
+|---|---|---|
+| O1 | Valeur attendue par `openspec init --language` (`French`, `fr` ou autre) : à lire dans la doc officielle avant T1.1. | T1.1 |
+| O2 | Format exact de `config.yaml` (clés de contexte, de règles et `lifecycle:`) : à lire dans la doc officielle ([Customize](https://openspec.dev/docs/customize)) avant T1.2. | T1.2 |
+| O3 | Les liens créés par OpenSpec sous `.claude/skills/` cohabitent avec les huit skills suivis par git : vérifier en T1.1 qu'aucun n'est touché. | T1.1 |
+
+## Hors périmètre
+
+- Toute évolution du moteur ou de l'éditeur : elles passeront chacune par un changement OpenSpec approuvé.
+- Les stores et les presets OpenSpec. Un preset pourrait plus tard partager la configuration entre les deux dépôts.
+- La migration des plans existants de `docs/tasks/` vers OpenSpec.
+- Le push et le merge sur `main`.
