@@ -362,6 +362,12 @@
       "name": "MeshMotion",
       "file_name": "Effects\\MeshMotion.vfx",
       "asset_type": "vfx"
+    },
+    {
+      "id": "8f990413-7fcd-46b5-b5b4-acc6bf3c191d",
+      "name": "AnchorDraws",
+      "file_name": "Effects\\AnchorDraws.vfx",
+      "asset_type": "vfx"
     }
   ]
 }

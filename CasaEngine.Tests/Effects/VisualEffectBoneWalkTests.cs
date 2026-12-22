@@ -306,6 +306,51 @@ public sealed partial class VisualEffectRuntimeTests
         Assert.Equal(rank + 1, skeleton.GetJoint(jointIndex).SkinPaletteIndex);
     }
 
+    /// <summary>
+    /// The sample <c>AnchorDraws.vfx</c> on its rigged model draws the bones its README lists: the walk "sparks" goes from rank 0
+    /// by steps of 1 to 16 over the 49 skin bones of <c>Soldier.glb</c>, one draw per spark element, in the order of their starts.
+    /// </summary>
+    [Theory]
+    [InlineData(1u, 9, "mixamorig:LeftHand", 25, "mixamorig:RightForeArm", 41, "mixamorig:LeftUpLeg")]
+    [InlineData(7u, 15, "mixamorig:LeftHandMiddle1", 25, "mixamorig:RightForeArm", 35, "mixamorig:RightHandMiddle3")]
+    public void AnchorDrawsSample_DrawsTheBonesItsReadmeLists(uint seed, int rank1, string bone1, int rank2, string bone2, int rank3, string bone3)
+    {
+        string sample = Path.Combine(FindSolutionRoot(), "Projects", "SkinnedAnimationSample");
+        var effect = new VisualEffectAsset();
+        effect.Load(Newtonsoft.Json.Linq.JObject.Parse(File.ReadAllText(Path.Combine(sample, "Effects", "AnchorDraws.vfx"))));
+        Assert.True(effect.Validate().IsValid, string.Join("; ", effect.Validate().Errors));
+        effect.Seed = seed;
+
+        var fixture = new Fixture();
+        fixture.Add(new StaticModel(), "box", ((VisualEffectMeshElement)effect.Elements[0]).ModelAssetId);
+        var sparks = new ParticleEffectAsset();
+        sparks.Emitters.Add(Emitter(Rate));
+        fixture.Add(sparks, "sparks", ((VisualEffectParticlesElement)effect.Elements[1]).ParticleAssetId);
+        RiggedModel rigged = new GltfRiggedModelReader().LoadAsset(Path.Combine(sample, "Models", "Soldier.glb"))!;
+        rigged.Meshes = Array.Empty<RiggedModel.RiggedModelMesh>();
+        var skinned = new SkinnedMesh();
+        skinned.SetRiggedModel(rigged);
+        var mesh = new SkinnedMeshComponent { SkinnedMesh = skinned };
+        Entity actor = fixture.EnterRoot("AnchorPoseRig", mesh);
+        Assert.Equal(49, mesh.CurrentModelPose.Skeleton.Joints.Count(joint => joint.SkinPaletteIndex >= 0));
+
+        CutsceneDirector director = fixture.Director();
+        int id = director.PlayEffect(effect, roles: new Dictionary<string, Entity> { ["actor"] = actor });
+        Assert.True(id > 0, director.LastEffectFailure);
+        VisualEffectRuntime runtime = director.FindEffect(id)!;
+        for (int step = 0; step < 5; step++)
+        {
+            director.Step();
+        }
+
+        (int Rank, string Bone)[] expected = [(rank1, bone1), (rank2, bone2), (rank3, bone3)];
+        for (int spark = 0; spark < expected.Length; spark++)
+        {
+            Assert.True(runtime.TryGetDrawnBone(spark + 1, out string joint, out int rank));
+            Assert.Equal(expected[spark], (rank, joint));
+        }
+    }
+
     private static string FindSolutionRoot()
     {
         DirectoryInfo directory = new(AppContext.BaseDirectory);

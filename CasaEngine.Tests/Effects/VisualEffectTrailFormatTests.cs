@@ -395,6 +395,7 @@ public sealed class VisualEffectTrailFormatTests(ITestOutputHelper output)
     {
         [TrailSample] = VisualEffectAsset.TrailVersion,
         ["MeshMotion.vfx"] = VisualEffectAsset.MeshMotionVersion,
+        ["AnchorDraws.vfx"] = VisualEffectAsset.AnchorDrawVersion,
     };
 
     /// <summary>

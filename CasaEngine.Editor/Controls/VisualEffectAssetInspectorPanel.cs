@@ -553,6 +553,12 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
             UpdatePreviewProblemsText();
         }
 
+        // ADR-0358, O18: the Drawn bone rows read the preview, which draws as it steps: they are read again each frame.
+        if (_asset?.BoneWalks.Count > 0)
+        {
+            _inspector?.RefreshValues();
+        }
+
         UpdatePlaybackText();
     }
 

@@ -531,6 +531,77 @@ public sealed class VisualEffectPreviewOpeningGpuTests
         }
     }
 
+    /// <summary>
+    /// The catalogued bone walk sample (ADR-0358) on its stand-in: each spark draws its bone when it starts, and the Drawn bone row
+    /// of the inspector shows it at the step the preview is on, read again as the preview steps.
+    /// </summary>
+    [GpuFact]
+    public void TheCataloguedBoneWalkSampleShowsTheBoneEachSparkDrewAtThePreviewedStep()
+    {
+        WithSample((viewport, sample, _) =>
+        {
+            var catalog = JObject.Parse(File.ReadAllText(Path.Combine(sample, "AssetInfos.json")));
+            var standInEntry = Assert.Single(catalog["asset_infos"]!, entry => (string)entry["name"] == "AnchorPoseRig");
+            var effectEntry = Assert.Single(catalog["asset_infos"]!, entry => (string)entry["name"] == "AnchorDraws");
+            string effectPath = Path.Combine(sample, ((string)effectEntry["file_name"]).Replace('\\', Path.DirectorySeparatorChar));
+            var effect = new VisualEffectAsset();
+            effect.Load(JObject.Parse(File.ReadAllText(effectPath)));
+            viewport.SetStandIn((Guid)standInEntry["id"]);
+            viewport.Playback.StepsPerSecond = 15;
+            viewport.Open(effect);
+            Assert.True(viewport.Playback.HasEffect, string.Join("\n", viewport.Assessment.Problems));
+            Assert.Equal(VisualEffectPreviewState.Ready, viewport.Assessment.State);
+
+            var (desktop, runtime) = HeadlessUiTestHarness.NewDesktop(640, 900);
+            var window = new MGWindow(desktop, 0, 0, 640, 900);
+            desktop.Windows.Add(window);
+            const string historyId = "visual-effect-bone-walk-gpu-test";
+            var context = new EditorHistoryContext(EditorHistoryContextKind.VisualEffect, historyId);
+            try
+            {
+                using var panel = new VisualEffectAssetInspectorPanel(window, null, null);
+                panel.SetHistoryContextId(historyId);
+                window.SetContent(panel.CreateInspectorContent());
+                panel.LoadAsset(effect, effectPath);
+                typeof(VisualEffectAssetInspectorPanel).GetField("_viewport", BindingFlags.Instance | BindingFlags.NonPublic)!
+                    .SetValue(panel, viewport);
+                var frame = new GameTime(TimeSpan.Zero, TimeSpan.FromSeconds(1.0 / 60.0));
+                int elapsed = 0;
+
+                Assert.Equal("mixamorig:LeftHand", Shown(1));
+                Assert.Equal("(not drawn yet)", Shown(2));
+
+                // Spark 2 starts at 0.4 s, step 6 at 15 steps/s.
+                for (int step = 0; step < 6; step++)
+                {
+                    viewport.Playback.StepOnce();
+                }
+
+                Assert.Equal("mixamorig:RightForeArm", Shown(2));
+                Assert.Equal("(not drawn yet)", Shown(3));
+
+                string Shown(int element)
+                {
+                    string id = $"elements/element{element}/anchor/drawn_bone";
+                    Assert.True(panel.Selection.Select(panel.Selection.GetId($"elements/element{element}/anchor")));
+                    panel.Update(frame);
+                    HeadlessUiTestHarness.AdvanceFrame(runtime, desktop, elapsed += 16);
+                    panel.Update(frame);
+                    Assert.True(panel.Inspector!.Tree.TryFind(id, out var node), id);
+                    Assert.True(panel.Inspector.TryGetRow(node, out var row), $"The row of '{id}' is not built.");
+                    string text = CasaEngine.Tests.Editor.Inspector.InspectorAdoptionAssert.TextBoxOf(row.Editor!).Text;
+                    Assert.Equal(CasaEngine.Tests.Editor.Inspector.InspectorAdoptionAssert.Property<string>(panel.Inspector, id).GetValue(), text);
+                    return text;
+                }
+            }
+            finally
+            {
+                EditorHistoryService.Current.Remove(context);
+                EditorDirtyStateService.Current.Remove(context);
+            }
+        });
+    }
+
     private static void WithSample(Action<VisualEffectPreviewViewport, string, Guid> test)
     {
         GpuDeviceHost.Instance.Invoke(() =>

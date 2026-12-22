@@ -257,6 +257,14 @@ Set `CASAENGINE_VFX_TRAIL_SAMPLE` to the absolute folder of `Projects/SkinnedAni
 - Each particle keeps its row, discs or squares, for its whole life; the two rows appear among the particles of one play.
 - Captures of the editor preview at the eight steps were made on 2026-12-22 for the author's acceptance, which is pending.
 
+### Anchor draws sample
+
+`Effects/AnchorDraws.vfx` of `Projects/SkinnedAnimationSample` ([ADR-0358](../decisions/0358-effect-anchors-root-axes-and-bone-walks.md)) is checked in the editor preview with **AnchorPoseRig** as **Preview entity**, at 15 steps per second: an orange bar one metre up and half a metre in front of the root of the soldier, turned with it, and three sparks that draw their bone from the walk `sparks` (law `walk`, steps 1 to 16, over the 49 skin bones). The [sample README](../../Projects/SkinnedAnimationSample/README.md#root-axes-and-bone-walks-adr-0358) gives the bones expected for seeds 1 and 7.
+
+- With the stand-in turned by 90 degrees about Y in a copy of the project, the bar turns with the soldier and stays in front of him; the drawn bones do not change.
+- The **Drawn bone** row of each spark shows `(not drawn yet)` before its start (steps 0, 6 and 12), then its bone; the sparks burst on those bones.
+- Captures of the editor preview at steps 0, 2, 8 and 14, for the two orientations and the two seeds, were made on 2026-12-22 for the author's acceptance, which is pending.
+
 ## Cutscene manual clock demo
 
 The attack of the gestures demo, built in code, played on one pair of skinned actors by a director on a game-driven clock
