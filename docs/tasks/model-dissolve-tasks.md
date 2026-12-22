@@ -4,7 +4,9 @@ Plan d'un chantier moteur qui ajoute aux modèles à squelette un effet de **dis
 
 Demande du coordinateur du 2026-12-22, d'après la réponse de l'auteur du même jour, citée mot pour mot : « Un plan moteur générique pour un effet « dissolve » sur un modèle à squelette, avec un bord lumineux paramétrable, éditable dans un .vfx. » Un projet hôte veut s'en servir comme option de disparition d'un personnage, à côté d'une lueur additive qu'il obtient déjà avec les pistes existantes. Une maquette du rendu visé, faite hors moteur par un post-traitement d'images, a été lue : le corps se ronge par plaques irrégulières, un liseré rouge orangé lumineux borde les parties restantes, et la part rongée croît régulièrement jusqu'à la disparition complète. ADR réservée : **ADR-0359**.
 
-**État : approuvé le 2026-12-22** par le coordinateur, sur délégation de l'auteur, après la vérification indépendante du plan (APPROVE avec réserves R1 à R7, appliquées dans ce fichier). Les points ouverts P1 à P10 sont pris à leur recommandation ; P6 est tranché par le coordinateur (`.vfx` v8). **Le lancement attend l'ordre de l'auteur** : aucune ligne de code avant.
+**État : approuvé le 2026-12-22** par le coordinateur, sur délégation de l'auteur, après la vérification indépendante du plan (APPROVE avec réserves R1 à R7, appliquées dans ce fichier). Les points ouverts P1 à P10 sont pris à leur recommandation ; P6 est tranché par le coordinateur (`.vfx` v8).
+
+**Lancé le 2026-12-22** sur l'ordre de l'auteur, transmis par le coordinateur et cité mot pour mot : « Oui, lance — Les réserves sont appliquées, puis le code commence. La recette se fera sur captures. Ensuite, le jeu ajoute C comme option de mort. » `main` n'a pas avancé : il est toujours à `a065f1ec1`.
 
 Ce fichier doit être mis à jour pendant le travail : l'icône au début de chaque tâche indique son statut courant.
 
@@ -156,7 +158,7 @@ Aucun format de matériau ni de modèle ne change.
 | D2 | ADR réservée : **ADR-0359**. Branche `chantier/model-dissolve` depuis `main` local `a065f1ec1`. |
 | D3 | Le moteur reste générique : aucun fichier, commit ni message de ce chantier ne nomme le projet hôte ni ses données. |
 | D4 | La recette de l'auteur se fait sur captures. |
-| D5 | Plan approuvé le 2026-12-22 par le coordinateur, sur délégation de l'auteur, après APPROVE avec réserves (R1 à R7 appliquées) : P1 à P10 pris à leur recommandation, `.vfx` en v8 (P6). Le lancement attend l'ordre de l'auteur. |
+| D5 | Plan approuvé le 2026-12-22 par le coordinateur, sur délégation de l'auteur, après APPROVE avec réserves (R1 à R7 appliquées) : P1 à P10 pris à leur recommandation, `.vfx` en v8 (P6). Lancement ordonné par l'auteur le 2026-12-22 (citation dans l'en-tête). |
 
 ## Règles d'exécution pour l'agent
 
@@ -193,7 +195,7 @@ Aucun format de matériau ni de modèle ne change.
 
 ## Phase 0 — Décision
 
-### ⏳ T0.1 — ADR-0359
+### ✅ T0.1 — ADR-0359
 
 - Objectif : enregistrer la décision (option A, loi du shader, API, format, points ouverts tranchés) avant le code.
 - Fichiers : `docs/decisions/0359-skinned-meshes-dissolve-with-a-glowing-edge.md`, `docs/decisions/README.md`.
@@ -201,6 +203,7 @@ Aucun format de matériau ni de modèle ne change.
   1. Écrire l'ADR avec le skill `adr` et le modèle `docs/decisions/template.md`, statut `Proposed`, sources officielles de la ligne « Équivalent moderne », options rejetées (B, C, variante `MaterialPropertyBlock`) et leurs raisons, dont l'argument de l'ombre et de la profondeur pour B. Limites écrites : morphose (P9), pas d'ombre en mode mélangé (P8), bruit discontinu entre maillages d'espaces différents (P2), version v8 renumérotable à la fusion (P6).
   2. Lier ADR-0295, ADR-0296, ADR-0316, ADR-0324, ADR-0338 et ADR-0351 en « See also » sans les réécrire.
 - Validation : `bash Tools/check-docs.sh --strict`.
+- Fait le 2026-12-22 : ADR-0359 `Proposed`, ajoutée à l'index. `bash Tools/check-docs.sh --strict`, lancé par PowerShell sous Git Bash : 0 violation (1 266 s).
 - Commit : `docs(decisions): record skinned mesh dissolve with a glowing edge`
 
 ## Phase 1 — Moteur, format, éditeur
