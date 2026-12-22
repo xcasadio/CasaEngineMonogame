@@ -127,7 +127,7 @@ Dans l'aperçu de l'éditeur, une cutscene ouverte peut être jouée avec d'autr
 
 ## Phase 1 — Donnée et résolution
 
-### ⏳ T1.1 — Liste `companions` de la liaison d'aperçu
+### ✅ T1.1 — Liste `companions` de la liaison d'aperçu
 
 - Objectif : P1.
 - Fichiers : `CasaEngine/Framework/Scene/Entities/Components/CutsceneBindingComponent.cs`, `CasaEngine.EditorServices/EditorEntityJsonSerializer.cs`, `CasaEngine.Tests/Scene/CutsceneBindingComponentTests.cs`.
@@ -136,6 +136,7 @@ Dans l'aperçu de l'éditeur, une cutscene ouverte peut être jouée avec d'autr
   2. `Load` : clé `companions` facultative ; entrées invalides signalées et laissées de côté.
   3. Sauvegarde : clé écrite seulement si la liste n'est pas vide, `start_seconds` seulement s'il n'est pas 0, dans l'ordre de la liste.
 - Validation : tests : aller-retour (ordre et valeurs gardés) ; fichier sans `companions` sauvé à l'identique ; défauts non écrits ; chaque entrée invalide signalée avec son contexte et laissée de côté ; copie indépendante. Build, tests.
+- Résultat (2026-12-22) : type `CutscenePreviewCompanion` dans son propre fichier (`CasaEngine/Framework/Scene/Entities/Components/CutscenePreviewCompanion.cs`) ; API de P1 plus `SetCompanionCutscene(index, id)`, qu'exige le choix de la cutscene d'une ligne en P11. Les deux solutions et `CasaEngine.Tests` buildent sans erreur, aucun avertissement dans les fichiers touchés ; 8 tests nouveaux, `CutsceneBindingComponentTests` vert. L'aller-retour d'un fichier sans compagne compare le nœud du composant sans les `id` (l'entité reçoit un nouvel id au chargement).
 - Commit : `feat(cutscenes): preview bindings list companion cutscenes`
 
 ### ⏳ T1.2 — Résoudre les compagnes d'une liaison
