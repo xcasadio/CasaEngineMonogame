@@ -159,7 +159,7 @@ Ce plan ne livre aucune évolution du moteur : le premier changement s'arrête �
   - Validation : `openspec validate --all` passe (config/lifecycle) ; `openspec lifecycle actions` liste les trois actions ; `openspec update --dry-run --json` ne montre aucun avertissement et aucun changement.
   - `openspec instructions apply` demande un changement existant : ce contrôle est reporté à T3.1.
 
-### ⏳ T1.3 — Mettre à jour les règles des agents
+### ✅ T1.3 — Mettre à jour les règles des agents
 
 - Objectif : que les agents sachent qu'un nouveau chantier se planifie en changement OpenSpec (D4), en français (D5).
 - Fichiers : `AGENTS.md` (§3 workflow, §5 langue, §11 organisation des documents) ; `docs/tasks/README.md` (une phrase : les nouveaux chantiers sont dans `openspec/changes/`) ; `.claude/skills/plan/SKILL.md` si P3 = (a).
@@ -170,6 +170,11 @@ Ce plan ne livre aucune évolution du moteur : le premier changement s'arrête �
   4. Relire `.github/instructions/` et `.claude/rules/` : aucun ne cite `docs/tasks` (vérifié avec `rg`), donc rien à y changer.
 - Validation : `rg -n "openspec" AGENTS.md docs/tasks/README.md` montre les ajouts ; il ne reste aucune contradiction entre `AGENTS.md` §3 et `config.yaml`.
 - Commit : `docs(agents): make OpenSpec changes the plan format for new work`
+- Note (2026-12-22) :
+  - `AGENTS.md` : §3 a un paragraphe « Nouveaux chantiers : OpenSpec », §5 met les artefacts OpenSpec en français, §11 ajoute `openspec/`.
+  - `docs/tasks/README.md` renvoie vers `openspec/changes/`. Le skill `plan` du dépôt renvoie vers `openspec-propose` pour les nouveaux chantiers.
+  - Les règles globales ne sont pas modifiées (D10).
+  - `bash Tools/check-docs.sh --strict`, même avec `--only`, tournait encore au bout de plus de 10 minutes sans rien afficher (arrêté). Je l'ai remplacé par une vérification à la main : tous les liens relatifs des quatre fichiers modifiés existent, et le plan est cité dans l'index. Le contrôle complet reste à relancer par l'auteur.
 
 ---
 

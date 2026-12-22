@@ -1,5 +1,7 @@
 # Plans de tâches (`docs/tasks/`)
 
+Depuis le 2026-12-22, les nouveaux chantiers sont planifiés en changements OpenSpec dans [`openspec/changes/`](../../openspec/changes/) (`AGENTS.md` §3) ; ce tableau ne liste que les plans ouverts avant cette date.
+
 Plans avec du travail restant, un fichier par chantier, selon le modèle [plan-template.md](../plan-template.md). Légende des statuts : ⏳ Todo · 🚧 In progress · 🧪 Needs testing · ✅ Done · ⚠️ Blocked.
 
 - Plans terminés, réduits à un résumé : [archive/README.md](archive/README.md).
