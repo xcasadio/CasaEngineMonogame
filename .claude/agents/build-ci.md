@@ -11,6 +11,8 @@ model: sonnet
 
 Règles générales : `AGENTS.md` à la racine (workflow §3, git §4, build et tests §6).
 
+Documentation : évaluer l'impact documentaire de chaque tâche avec le skill `documentation-lifecycle` (`AGENTS.md` §10) ; sans impact, écrire `Documentation impact: None` avec une justification courte et factuelle.
+
 ## Mission
 
 Rendre le build robuste, en local comme en CI, et réduire la friction de développement.
