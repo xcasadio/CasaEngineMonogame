@@ -249,7 +249,7 @@ Aucun format de matériau ni de modèle ne change.
   - `dotnet build` des deux solutions : 0 erreur. Suite complète : 13 906 réussis, 1 échec, `AllocationWindowGuardTests` sur une fenêtre ouverte par une lecture directe dans le nouveau test, corrigée puis vérifiée (garde et tests GPU de la dissolution : 11 réussis).
 - Commit : `feat(rendering): carry per-component dissolve values to the skinned renderer`
 
-### ⏳ T1.3 — Format `.vfx` et validation
+### ✅ T1.3 — Format `.vfx` et validation
 
 - Objectif : les trois pistes et la clé d'élément, lues, validées et écrites de façon additive.
 - Fichiers : `VisualEffectElements.cs` (`VisualEffectProperty`, noms, genres, `IsAllowed`, élément `bound_meshes`), `VisualEffectAsset.cs` (version), `VisualEffectAssetJsonSerializer.cs`, `VisualEffectValidator.cs` ; tests sous `CasaEngine.Tests/Effects/`.
@@ -259,6 +259,11 @@ Aucun format de matériau ni de modèle ne change.
   3. Version **v8** (P6) : une seule constante `DissolveVersion = 8` dans `VisualEffectAsset.cs`, `CurrentVersion` porté à 8, exigée par les nouvelles clés avec le message du chemin de la clé comme pour `trail`, posée en dernier dans `Save`. Le lecteur accepte les versions 6 et 7 sans clé nouvelle tant que `effect-mesh-motion` n'est pas fusionné (P6).
   4. Bornes refusées par le validateur avec le chemin de la clé.
 - Validation : aller-retour d'un fichier avec dissolution, écrit en version 8 ; les `.vfx` existants des tests et des échantillons sont relus et réécrits à l'octet ; refus sur `mesh`, `particles` et `trail` ; refus des valeurs hors bornes.
+- Fait le 2026-12-22 :
+  - `DissolveAmount`, `DissolveEdgeColor`, `DissolveEdgeWidth` en fin d'énumération (8, 9, 10 ; `Visible` reste 7), `VisualEffectProperties.IsDissolve`, `dissolve_noise_cells` sur `bound_meshes` (écrit seulement s'il diffère de 8). `DissolveVersion = 8`, `CurrentVersion = 8`, posée en dernier dans `Save` ; sous une version plus ancienne, chaque clé nouvelle est refusée à son chemin (« requires visual effect version 8. ») ; les versions 6 et 7 sans clé nouvelle sont lues. Bornes refusées par le validateur avec le chemin de la clé : quantité et largeur hors de [0, 1], composante négative ou non finie de la couleur du bord, taille du bruit non finie ou pas au-dessus de 0, `dissolve_noise_cells` hors d'un `bound_meshes`.
+  - Écart de répartition : `GetDefaultValue` de `VisualEffectAssetEditing` (étape 1 de T1.5) est étendu ici, car l'éditeur propose les pistes que `IsAllowed` admet et lèverait une exception sans valeur initiale : quantité 0, bord (1 ; 0,43 ; 0,2), largeur 0,09.
+  - Tests : `VisualEffectDissolveFormatTests` (24 cas : énumération, aller-retour en v8 à l'octet, sérialiseur de l'éditeur, version minimale, refus sous v1, v5, v7, lecture des v6 et v7, refus sur `mesh`, `particles`, `trail`, bornes) ; `VisualEffectTrailFormatTests` passe de « plus récent que 5 » à « plus récent que 8 ». Les `.vfx` des projets sont relus et réécrits à l'octet (test existant). Tests des effets et de l'éditeur d'effets : 449 réussis.
+  - `dotnet build` des deux solutions : 0 erreur.
 - Commit : `feat(effects): add dissolve tracks to bound mesh elements`
 
 ### ⏳ T1.4 — Runtime des effets

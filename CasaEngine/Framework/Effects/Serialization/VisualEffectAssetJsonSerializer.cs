@@ -15,6 +15,7 @@ namespace CasaEngine.Framework.Effects.Serialization;
 public static class VisualEffectAssetJsonSerializer
 {
     private const string BonePoseSampleKey = "bone_pose_sample";
+    private const string DissolveNoiseCellsKey = "dissolve_noise_cells";
     private const string TrailTypeName = "trail";
 
     public static void Save(VisualEffectAsset asset, JObject node)
@@ -40,6 +41,11 @@ public static class VisualEffectAssetJsonSerializer
         if (asset.Elements.Exists(static element => element is VisualEffectTrailElement))
         {
             version = VisualEffectAsset.TrailVersion;
+        }
+
+        if (asset.Elements.Exists(UsesDissolve))
+        {
+            version = VisualEffectAsset.DissolveVersion;
         }
 
         node["version"] = version;
@@ -136,6 +142,8 @@ public static class VisualEffectAssetJsonSerializer
                 AddError(errors, Join(path, "type"), "trail requires visual effect version 5.");
             }
 
+            ValidateDissolveKeys(element, elementNode, path, version, errors);
+
             if (element != null)
             {
                 if (version < VisualEffectAsset.ExtendedAnchorVersion && UsesExtendedPlacement(element))
@@ -150,6 +158,41 @@ public static class VisualEffectAssetJsonSerializer
 
     public static bool CanMigrate(int version)
         => version > 0 && version <= VisualEffectAsset.CurrentVersion;
+
+    private static bool UsesDissolve(VisualEffectElement element)
+        => element is VisualEffectBoundMeshesElement { DissolveNoiseCells: not SkinnedDissolve.DefaultNoiseCells }
+            || element.Tracks.Exists(static track => VisualEffectProperties.IsDissolve(track.Property));
+
+    private static void ValidateDissolveKeys(VisualEffectElement? element, JObject elementNode, string path, int version, List<VisualEffectValidationMessage> errors)
+    {
+        if (elementNode[DissolveNoiseCellsKey] != null)
+        {
+            string cellsPath = Join(path, DissolveNoiseCellsKey);
+            if (element is not (null or VisualEffectBoundMeshesElement))
+            {
+                AddError(errors, cellsPath, "is only supported on bound_meshes elements.");
+            }
+
+            if (version < VisualEffectAsset.DissolveVersion)
+            {
+                AddError(errors, cellsPath, "requires visual effect version 8.");
+            }
+        }
+
+        if (element == null || version >= VisualEffectAsset.DissolveVersion)
+        {
+            return;
+        }
+
+        for (int index = 0; index < element.Tracks.Count; index++)
+        {
+            VisualEffectProperty property = element.Tracks[index].Property;
+            if (VisualEffectProperties.IsDissolve(property))
+            {
+                AddError(errors, Join(Join(path, "tracks"), VisualEffectProperties.GetName(property)), "requires visual effect version 8.");
+            }
+        }
+    }
 
     private static bool UsesExtendedPlacement(VisualEffectElement element)
         => element is VisualEffectMeshElement { Anchor.HasExtendedPlacement: true }
@@ -285,6 +328,11 @@ public static class VisualEffectAssetJsonSerializer
                 if (bound.KeepAtEnd)
                 {
                     node["keep_at_end"] = true;
+                }
+
+                if (bound.DissolveNoiseCells != SkinnedDissolve.DefaultNoiseCells)
+                {
+                    node[DissolveNoiseCellsKey] = bound.DissolveNoiseCells;
                 }
 
                 break;
@@ -692,6 +740,7 @@ public static class VisualEffectAssetJsonSerializer
             ChildPath = ReadString(node, "child_path", path, errors),
             ComponentNameFilter = ReadString(node, "component_filter", path, errors),
             KeepAtEnd = ReadBoolean(node, "keep_at_end", path, errors) ?? false,
+            DissolveNoiseCells = ReadFloat(node, DissolveNoiseCellsKey, path, errors) ?? SkinnedDissolve.DefaultNoiseCells,
         };
     }
 

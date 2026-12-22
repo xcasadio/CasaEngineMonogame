@@ -167,6 +167,11 @@ public static class VisualEffectValidator
                 break;
             case VisualEffectBoundMeshesElement bound:
                 ValidateBoundTarget(bound, path, result);
+                if (!float.IsFinite(bound.DissolveNoiseCells) || bound.DissolveNoiseCells <= 0f)
+                {
+                    result.AddError($"{path}.dissolve_noise_cells", $"{bound.DissolveNoiseCells} must be a finite number above 0.");
+                }
+
                 break;
             case VisualEffectTrailElement trail:
                 ValidateTrail(trail, path, result);
@@ -559,6 +564,16 @@ public static class VisualEffectValidator
                 && (int)MathF.Round(key.Value.X) == (int)RiggedMaterialBlendMode.Subtractive)
             {
                 result.AddError($"{path}.keys[{index}].v", "a trail element is drawn alpha or additive.");
+            }
+            else if (property is VisualEffectProperty.DissolveAmount or VisualEffectProperty.DissolveEdgeWidth
+                && !(key.Value.X >= 0f && key.Value.X <= 1f))
+            {
+                result.AddError($"{path}.keys[{index}].v", $"{key.Value.X} is outside the range of {VisualEffectProperties.GetName(property)} (0 to 1).");
+            }
+            else if (property == VisualEffectProperty.DissolveEdgeColor
+                && !(key.Value.X >= 0f && key.Value.Y >= 0f && key.Value.Z >= 0f && IsFinite(key.Value)))
+            {
+                result.AddError($"{path}.keys[{index}].v", "the components of the edge colour must be finite numbers, 0 or more (above 1 is allowed).");
             }
         }
 

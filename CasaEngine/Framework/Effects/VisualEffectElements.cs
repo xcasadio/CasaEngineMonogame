@@ -45,6 +45,15 @@ public enum VisualEffectProperty
 
     /// <summary>Visibility, a boolean.</summary>
     Visible,
+
+    /// <summary>How much of a skinned mesh is dissolved, 0 to 1 (ADR-0359, bound meshes only).</summary>
+    DissolveAmount,
+
+    /// <summary>The colour of the edge band of the dissolve, components 0 or more, above 1 allowed (ADR-0359, bound meshes only).</summary>
+    DissolveEdgeColor,
+
+    /// <summary>The width of the edge band of the dissolve, in noise units, 0 to 1 (ADR-0359, bound meshes only).</summary>
+    DissolveEdgeWidth,
 }
 
 /// <summary>A property and the track that animates it.</summary>
@@ -81,6 +90,9 @@ public static class VisualEffectProperties
             VisualEffectProperty.Blend => "blend",
             VisualEffectProperty.Layering => "layering",
             VisualEffectProperty.Visible => "visible",
+            VisualEffectProperty.DissolveAmount => "dissolve_amount",
+            VisualEffectProperty.DissolveEdgeColor => "dissolve_edge_color",
+            VisualEffectProperty.DissolveEdgeWidth => "dissolve_edge_width",
             _ => throw new ArgumentOutOfRangeException(nameof(property), property, "Unknown effect property."),
         };
     }
@@ -120,21 +132,25 @@ public static class VisualEffectProperties
             VisualEffectProperty.Blend => EffectTrackKind.Enum,
             VisualEffectProperty.Layering => EffectTrackKind.Enum,
             VisualEffectProperty.Visible => EffectTrackKind.Boolean,
+            VisualEffectProperty.DissolveAmount => EffectTrackKind.Number,
+            VisualEffectProperty.DissolveEdgeColor => EffectTrackKind.Color,
+            VisualEffectProperty.DissolveEdgeWidth => EffectTrackKind.Number,
             _ => throw new ArgumentOutOfRangeException(nameof(property), property, "Unknown effect property."),
         };
     }
 
     /// <summary>
-    /// True when an element of this type can animate the property: a mesh takes every property but the layering; the
-    /// meshes of an entity take every property but the scale and the colour (a skinned mesh has the base tint, not a colour
-    /// multiplier: use <c>tint_color</c> and <c>tint_amount</c>); a particle element takes the scale and the visibility; a
-    /// trail takes the colour, the opacity, the blend mode and the visibility (ADR-0353).
+    /// True when an element of this type can animate the property: a mesh takes every property but the layering and the
+    /// dissolve; the meshes of an entity take every property but the scale and the colour (a skinned mesh has the base tint,
+    /// not a colour multiplier: use <c>tint_color</c> and <c>tint_amount</c>), and they alone take the dissolve (ADR-0359); a
+    /// particle element takes the scale and the visibility; a trail takes the colour, the opacity, the blend mode and the
+    /// visibility (ADR-0353).
     /// </summary>
     public static bool IsAllowed(VisualEffectElementType elementType, VisualEffectProperty property)
     {
         return elementType switch
         {
-            VisualEffectElementType.Mesh => property != VisualEffectProperty.Layering,
+            VisualEffectElementType.Mesh => property != VisualEffectProperty.Layering && !IsDissolve(property),
             VisualEffectElementType.Particles => property is VisualEffectProperty.Scale or VisualEffectProperty.Visible,
             VisualEffectElementType.BoundMeshes => property is not (VisualEffectProperty.Scale or VisualEffectProperty.Color),
             VisualEffectElementType.Trail => property is VisualEffectProperty.Color or VisualEffectProperty.Opacity
@@ -142,6 +158,10 @@ public static class VisualEffectProperties
             _ => false,
         };
     }
+
+    /// <summary>True for the properties of the dissolve of a skinned mesh (ADR-0359), which only bound meshes animate.</summary>
+    public static bool IsDissolve(VisualEffectProperty property)
+        => property is VisualEffectProperty.DissolveAmount or VisualEffectProperty.DissolveEdgeColor or VisualEffectProperty.DissolveEdgeWidth;
 
     /// <summary>The names of an enum track, in the order of the enum values.</summary>
     public static string GetEnumValueName(VisualEffectProperty property, int value)
@@ -407,6 +427,12 @@ public sealed class VisualEffectBoundMeshesElement : VisualEffectElement
 
     /// <summary>True keeps the properties at the value they reached instead of putting back the value they had.</summary>
     public bool KeepAtEnd { get; set; }
+
+    /// <summary>
+    /// The size of the dissolve noise, in cells over the largest dimension of the bind box of the model (ADR-0359): the same
+    /// value gives the same grain whatever the scale of the model. A finite number above 0; 8 when the file does not say.
+    /// </summary>
+    public float DissolveNoiseCells { get; set; } = SkinnedDissolve.DefaultNoiseCells;
 }
 
 /// <summary>How the texture of a trail is laid along the ribbon (ADR-0353).</summary>
