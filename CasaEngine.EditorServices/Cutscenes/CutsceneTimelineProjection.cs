@@ -258,6 +258,10 @@ public static class CutsceneTimelineProjection
                     AddMarker(action, CutsceneTimelineRowKind.Flow, null, start);
                     return 0;
 
+                // How long the game holds it is only known once played (ADR-0344): a measured bar, like MoveTo.
+                case WaitSignalCutsceneActionData:
+                    return PlaceMeasured(action, CutsceneTimelineRowKind.Flow, null, start, true);
+
                 case ExitOnInputCutsceneActionData:
                     Add(action, CutsceneTimelineItemRole.Action, CutsceneTimelineItemShape.OpenBar, CutsceneTimelineRowKind.WorldAndInput, null, start, 0, CutsceneActionSummary.Describe(action), false, false);
                     return 0;

@@ -278,7 +278,7 @@ Aucune : les choix sont dans « Points à valider ». Contraintes de cadrage don
 - Commit : `feat(cutscenes): wait for a signal from the game`
 - Note (2026-12-22) : `WaitSignalCutsceneActionData`, `CutsceneDirector.Signal`, `IsWaitingForSignal`, compteurs par nom (dictionnaire gardé, vidé à `Play`, `Stop` et fin de lecture), instruction sans allocation ; délai par `WaitFor` (pas exacts sur l'horloge avancée par le jeu) ; `CutsceneDebugSnapshot.ActiveActionSignalName` (constructeur additif) avec état `Waiting`/`Signalled`/`TimedOut` et raison `Signal`/`Timeout`. `Signal` refuse un nom vide (`ArgumentException`). Les tests de l'éditeur parcourent `CutsceneActionTypes` par réflexion : l'inscription minimale dans l'éditeur (catalogue, propriétés `name` et `timeout_seconds`, résumé, erreurs de format) est donc dans ce commit ; T2.2 fait le reste. Tests : `WaitSignalCutsceneActionTests` (23). Build des deux solutions : 0 erreur ; suite complète : 12569 réussis, 1 échec connu instable (`WalkMeshStep_WithSolidsAndPush_DoesNotAllocate`).
 
-### ⏳ T2.2 — Éditeur : `WaitSignal`
+### 🧪 T2.2 — Éditeur : `WaitSignal`
 
 - Objectif : ajouter et modifier l'action ; l'aperçu peut envoyer le signal.
 - Fichiers : `CasaEngine.EditorServices/Cutscenes/CutsceneActionCatalog.cs`, `CutsceneActionPropertyEditor.cs`, `CutsceneActionSummary.cs`, `CutsceneReadOnlyDocumentBuilder.cs`, `CutsceneActionDuration.cs`, `CutsceneTimelineProjection.cs`, tests liés.
@@ -288,6 +288,7 @@ Aucune : les choix sont dans « Points à valider ». Contraintes de cadrage don
   3. Aperçu : bouton ou commande « Send signal » qui appelle `Signal(name)` sur le directeur de l'aperçu ; si l'aperçu par relecture (ADR-0138) ne le permet pas, consigner la limite.
 - Validation : build des deux solutions, tests ; aperçu à la main (🧪 si non fait).
 - Commit : `feat(editor): edit and preview the cutscene signal wait`
+- Note (2026-12-22) : catalogue, propriétés, résumé et erreurs de format étaient déjà dans T2.1. O5 tranché après lecture de `ExitOnInput` (barre ouverte sans durée) et de `MoveTo` (barre mesurée) : `WaitSignal` est une barre mesurée sur la rangée Flow, estimée à 1 s tant qu'aucune lecture ne l'a mesurée, et la séquence l'attend. `CutsceneActionDuration` inchangé : l'action n'a pas de durée déclarée. Aperçu : `CutsceneSignalNames.Collect` relève les noms à chaque lancement ; le panneau ajoute un bouton `Signal "name"` par nom à la rangée des entrées et `SendPreviewSignal(name)` appelle `CutsceneDirector.Signal`. Limite consignée : une recherche (seek, ADR-0138) rejoue la lecture depuis son début sans renvoyer les signaux, et l'envoi est refusé pendant la recherche. Tests : `WaitSignalEditorServicesTests` (4), `SendPreviewSignal_WithoutAPreview_ReturnsFalse`. Build de la solution de l'éditeur : 0 erreur ; filtre « Cutscene » : 2239 réussis. Reste : ouverture et envoi du signal à la main dans l'éditeur (🧪).
 
 ### ⏳ T2.3 — Démo et documentation
 
@@ -449,7 +450,7 @@ Aucune : les choix sont dans « Points à valider ». Contraintes de cadrage don
 | O2 | Comment une action de cinématique résout un asset texture par id ou par nom (`GameManager.Find…Asset` pour `Texture`) : non trouvé pendant l'écriture du plan. | T3.3 |
 | O3 | Valeurs de la zone morte `IndependentAxes` de MonoGame, et coût d'un second `GetState` par manette et par mise à jour sur DesktopGL : à mesurer. | T4.1 |
 | O4 | `PlayerInputDemo` a-t-il un affichage de valeurs où ajouter le stick ? Non lu en détail. | T4.4 |
-| O5 | Représentation sur la timeline d'une action de durée inconnue (`WaitSignal`, avec ou sans délai). | T2.2 |
+| O5 | Tranché en T2.2 : barre mesurée sur la rangée Flow, estimée tant qu'aucune lecture ne l'a mesurée, comme `MoveTo`. | T2.2 |
 | O6 | Ordre de fusion avec la T1.1 du plan voisin (`additional_bindings`). | T4.2, T4.3 |
 | O7 | Un shader intégré utilisable à la fois par `SpriteRendererComponent` et par un `SpriteBatch` de l'éditeur : une technique chacun dans un même `.fx`, ou deux fichiers ; et faut-il l'inscrire dans `BuiltInShaderCatalog` (`ScreenTexelSprite` n'y est pas) ? | T3.2 |
 | O8 | Consommateurs hors du dépôt des actions en frames : le moteur ne peut pas les recenser ; l'auteur confirme leur migration avant T5.3. | T5.3 |

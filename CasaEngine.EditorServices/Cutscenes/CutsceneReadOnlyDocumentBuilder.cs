@@ -86,6 +86,11 @@ public static class CutsceneReadOnlyDocumentBuilder
 
                 break;
 
+            case WaitSignalCutsceneActionData waitSignalAction:
+                node.AddProperty("name", waitSignalAction.Name ?? string.Empty);
+                node.AddProperty("timeout_seconds", waitSignalAction.TimeoutSeconds is { } timeoutSeconds ? FormatNumber(timeoutSeconds) : string.Empty);
+                break;
+
             case WaitFramesCutsceneActionData waitFramesAction:
                 AddFrames(node, waitFramesAction.Frames);
                 break;
