@@ -170,7 +170,7 @@ Réponses de l'auteur du 2026-12-22.
 
 ## Phase 1 — Lecture et vue
 
-### ⏳ T1.1 — Lire la forme du `.world`
+### ✅ T1.1 — Lire la forme du `.world`
 
 - Objectif : la forme choisie en O1 est lue, validée et exposée (`VirtualResolutionSettings` et `World`).
 - Fichiers : `CasaEngine/Framework/Scene/World/WorldVirtualResolutionReader.cs`, `CasaEngine/Framework/Configuration/Project/VirtualResolutionSettings.cs`, `CasaEngine.Tests/Scene/WorldVirtualResolutionTests.cs`, selon O2 `CasaEngine/Framework/Configuration/Project/ProjectSettingsHelper.cs` et `CasaEngine.Tests/Configuration/ProjectSettingsVirtualResolutionTests.cs`.
@@ -179,6 +179,7 @@ Réponses de l'auteur du 2026-12-22.
   2. Un monde sans la clé reste lu comme avant.
 - Validation : tests de lecture (forme valide, chaque refus, forme absente) ; `dotnet test`.
 - Commit : `feat(rendering): read the per-layer render resolution of a world`
+- Note (2026-12-22) : `VirtualResolutionMode.LayeredIntegerFit` (dernière valeur de l'enum, `IsBuffered()` vrai) ; le lecteur du `.world` l'accepte et le cite dans son message d'erreur ; le réglage du projet le refuse en disant qu'il vaut dans un `.world` seulement (D6) ; un monde de ce mode dont `environment.color_pipeline` demande `LinearHdr`, la SSAO ou la FXAA échoue au chargement en nommant le monde et la clé (`WorldVirtualResolutionReader.ThrowIfUnsupportedEnvironment`, appelé à la fin de `World.Load`, D9). Les autres modes et un monde sans bloc sont lus comme avant. Le refus d'une caméra non perspective (D3) est fait au cadrage de la caméra, en T1.2. Tests : aller-retour du mode, trois refus d'environnement, monde `Legacy` accepté et `NativeFit` HDR inchangé, refus du projet, `IsBuffered`. `dotnet build CasaEngine.MonoGame.sln` : 0 erreur ; `dotnet test --filter VirtualResolution|BufferedView` : 170 réussis ; suite complète : 12 432 réussis, 0 échec.
 
 ### ⏳ T1.2 — Cibles de la vue et redimensionnement
 

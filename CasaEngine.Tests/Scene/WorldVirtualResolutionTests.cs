@@ -26,6 +26,7 @@ public class WorldVirtualResolutionTests
     [InlineData(VirtualResolutionMode.BufferedIntegerFit)]
     [InlineData(VirtualResolutionMode.BufferedFit)]
     [InlineData(VirtualResolutionMode.NativeFit)]
+    [InlineData(VirtualResolutionMode.LayeredIntegerFit)]
     public void SaveThenLoad_RoundTripsTheBlock(VirtualResolutionMode mode)
     {
         var world = new World
@@ -115,6 +116,41 @@ public class WorldVirtualResolutionTests
         {
             Assert.Contains(key, error.Message);
         }
+    }
+
+    // ADR-0333 D9: a layered world draws with the legacy colour pipeline only.
+    [Theory]
+    [InlineData("{ \"mode\": \"LinearHdr\" }", "color_pipeline.mode")]
+    [InlineData("{ \"ssao_enabled\": true }", "color_pipeline.ssao_enabled")]
+    [InlineData("{ \"anti_aliasing\": \"Fxaa\" }", "color_pipeline.anti_aliasing")]
+    public void ALayeredWorld_WithAnHdrEnvironment_FailsNamingTheWorldAndTheKey(string colorPipeline, string key)
+    {
+        var node = SavedWorld(new World { Name = "Layered" });
+        node["environment"] = new JObject { ["color_pipeline"] = JObject.Parse(colorPipeline) };
+        node["virtual_resolution"] = new JObject { ["width"] = 320, ["height"] = 224, ["mode"] = "LayeredIntegerFit" };
+
+        var error = Assert.Throws<InvalidDataException>(() => new World().Load(node));
+
+        Assert.Contains("Layered", error.Message);
+        Assert.Contains(key, error.Message);
+        Assert.Contains("LayeredIntegerFit", error.Message);
+    }
+
+    [Fact]
+    public void ALayeredWorld_WithTheLegacyPipeline_Loads_AndAnotherModeKeepsItsHdrEnvironment()
+    {
+        var layered = SavedWorld(new World { Name = "W" });
+        layered["environment"] = new JObject { ["color_pipeline"] = new JObject { ["mode"] = "Legacy" } };
+        layered["virtual_resolution"] = new JObject { ["width"] = 320, ["height"] = 224, ["mode"] = "LayeredIntegerFit" };
+        var world = new World();
+        world.Load(layered);
+        Assert.Equal(VirtualResolutionMode.LayeredIntegerFit, world.VirtualResolution.Mode);
+
+        var native = SavedWorld(new World { Name = "W" });
+        native["environment"] = new JObject { ["color_pipeline"] = new JObject { ["mode"] = "LinearHdr" } };
+        native["virtual_resolution"] = new JObject { ["width"] = 320, ["height"] = 224, ["mode"] = "NativeFit" };
+        world.Load(native);
+        Assert.Equal(VirtualResolutionMode.NativeFit, world.VirtualResolution.Mode);
     }
 
     [Fact]

@@ -96,6 +96,14 @@ public static class ProjectSettingsHelper
                 + $"'{nameof(VirtualResolutionMode.BufferedIntegerFit)}', '{nameof(VirtualResolutionMode.BufferedFit)}' and '{nameof(VirtualResolutionMode.NativeFit)}'.");
         }
 
+        // ADR-0333: the layered mode needs a perspective camera and the legacy colour pipeline in every world that uses it, so
+        // it is declared by a world, never for the whole project.
+        if (mode == VirtualResolutionMode.LayeredIntegerFit)
+        {
+            throw new InvalidDataException(
+                $"Project setting 'VirtualResolution.Mode' is '{modeName}', which is accepted in the 'virtual_resolution' block of a .world only.");
+        }
+
         return new VirtualResolutionSettings { Width = width, Height = height, Mode = mode, ScaleUI = ReadScaleUI(declaration) };
     }
 
