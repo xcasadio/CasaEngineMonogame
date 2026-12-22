@@ -174,7 +174,7 @@ Ce plan ne livre aucune évolution du moteur : le premier changement s'arrête �
   - `AGENTS.md` : §3 a un paragraphe « Nouveaux chantiers : OpenSpec », §5 met les artefacts OpenSpec en français, §11 ajoute `openspec/`.
   - `docs/tasks/README.md` renvoie vers `openspec/changes/`. Le skill `plan` du dépôt renvoie vers `openspec-propose` pour les nouveaux chantiers.
   - Les règles globales ne sont pas modifiées (D10).
-  - `bash Tools/check-docs.sh --strict`, même avec `--only`, tournait encore au bout de plus de 10 minutes sans rien afficher (arrêté). Je l'ai remplacé par une vérification à la main : tous les liens relatifs des quatre fichiers modifiés existent, et le plan est cité dans l'index. Le contrôle complet reste à relancer par l'auteur.
+  - `bash Tools/check-docs.sh --strict`, même avec `--only`, tournait encore au bout de plus de 10 minutes sans rien afficher (arrêté). Je l'ai remplacé par une vérification à la main : tous les liens relatifs des quatre fichiers modifiés existent, et le plan est cité dans l'index. Relancé ensuite en arrière-plan avec `--strict --only docs/tasks/README.md docs/tasks/openspec-adoption-tasks.md` : `# violations: 0`, sortie 0, mais il a mis 29 minutes.
 
 ---
 
