@@ -613,4 +613,43 @@ public sealed class VisualEffectAssetEditingTests
         Assert.Equal("$caster", cited.Anchor.Target);
         Assert.False(VisualEffectAssetEditing.TryEditBoneWalk(effect, 1, w => w.StepMax = 2, out _));
     }
+
+    [Fact]
+    public void AnchorAxes_AreChosenOnlyWithAnAxesOption_AndAValueTheFormatRefusesIsRefusedWithItsReason()
+    {
+        var anchor = new EffectAnchorData { Target = "$target" };
+        Assert.False(VisualEffectAssetEditing.HasAnchorAxesChoice(anchor));
+        Assert.False(VisualEffectAssetEditing.TrySetAnchorAxes(anchor, EffectAnchorAxes.RootYaw, out string error));
+        Assert.Contains("inherit_bone_rotation", error);
+        Assert.Equal(EffectAnchorAxes.Bone, anchor.Axes);
+
+        anchor.InheritBoneRotation = true;
+        Assert.True(VisualEffectAssetEditing.HasAnchorAxesChoice(anchor));
+        Assert.True(VisualEffectAssetEditing.TrySetAnchorAxes(anchor, EffectAnchorAxes.RootYaw, out _));
+        Assert.False(VisualEffectAssetEditing.TrySetAnchorAxes(anchor, EffectAnchorAxes.Root, out error));
+        Assert.Contains("root needs a bone", error);
+        Assert.Equal(EffectAnchorAxes.RootYaw, anchor.Axes);
+
+        anchor.Bone = "Hand";
+        Assert.True(VisualEffectAssetEditing.TrySetAnchorAxes(anchor, EffectAnchorAxes.Root, out _));
+        Assert.False(VisualEffectAssetEditing.HasAnchorAxesChoice(new EffectAnchorData { Position = Vector3.Zero, InheritBoneRotation = true }));
+    }
+
+    [Fact]
+    public void ResetAnchorAxesIfUnusable_PutsBackTheBoneAxesOnlyWhenAnEditLeftAValueTheFormatRefuses()
+    {
+        var anchor = new EffectAnchorData { Target = "$target", Bone = "Hand", OffsetInBoneSpace = true, Axes = EffectAnchorAxes.Root };
+        Assert.False(VisualEffectAssetEditing.ResetAnchorAxesIfUnusable(anchor));
+        Assert.Equal(EffectAnchorAxes.Root, anchor.Axes);
+
+        anchor.Bone = null;
+        Assert.True(VisualEffectAssetEditing.ResetAnchorAxesIfUnusable(anchor));
+        Assert.Equal(EffectAnchorAxes.Bone, anchor.Axes);
+
+        anchor.Axes = EffectAnchorAxes.RootYaw;
+        Assert.False(VisualEffectAssetEditing.ResetAnchorAxesIfUnusable(anchor));
+        anchor.OffsetInBoneSpace = false;
+        Assert.True(VisualEffectAssetEditing.ResetAnchorAxesIfUnusable(anchor));
+        Assert.Equal(EffectAnchorAxes.Bone, anchor.Axes);
+    }
 }

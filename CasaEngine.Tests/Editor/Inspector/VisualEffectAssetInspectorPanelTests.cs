@@ -920,6 +920,74 @@ public sealed class VisualEffectAssetInspectorPanelTests : IDisposable
         };
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void TheAxesRow_ShowsWithAnAxesOption_EditsThroughHistory_AndRefusesWhatTheFormatRefuses(bool particles)
+    {
+        var (panel, _) = Open();
+        using var document = panel;
+        int index = particles ? 1 : 0;
+        if (particles)
+        {
+            Assert.True(panel.AddElement(VisualEffectElementType.Particles));
+            panel.FlushPendingRefresh();
+        }
+
+        string path = $"elements/element{index}/anchor";
+        string file = Path.Combine(_projectDirectory, "impact.vfx");
+        Assert.True(Property<VisualEffectAnchorSource>("source").TrySetValue(VisualEffectAnchorSource.Target));
+        panel.FlushPendingRefresh();
+        Assert.False(HasAxesRow());
+        Assert.True(Property<bool>("inherit_bone_rotation").TrySetValue(true));
+        panel.FlushPendingRefresh();
+        Assert.True(HasAxesRow());
+
+        // Without a bone the root already gives the axes: Root is refused with its reason, the effect is left as it was.
+        Assert.False(Property<EffectAnchorAxes>("axes").TrySetValue(EffectAnchorAxes.Root));
+        Assert.Contains("root needs a bone", panel.StatusMessage);
+        Assert.Equal(EffectAnchorAxes.Bone, Property<EffectAnchorAxes>("axes").GetValue());
+
+        Assert.True(Property<string>("bone").TrySetValue("Hand"));
+        panel.FlushPendingRefresh();
+        Assert.True(Property<EffectAnchorAxes>("axes").TrySetValue(EffectAnchorAxes.Root));
+        var history = EditorHistoryService.Current;
+        history.SetActiveContext(Context);
+        Assert.True(history.Undo());
+        panel.FlushPendingRefresh();
+        Assert.Equal(EffectAnchorAxes.Bone, Property<EffectAnchorAxes>("axes").GetValue());
+        Assert.True(history.Redo());
+        panel.FlushPendingRefresh();
+        Assert.Equal(EffectAnchorAxes.Root, SavedAxes());
+        Assert.Equal(9, JObject.Parse(File.ReadAllText(file)).Value<int>("version"));
+
+        // Clearing the bone leaves Root without a bone: one entry clears it and puts back the bone axes; undo restores both.
+        Assert.True(Property<string>("bone").TrySetValue(string.Empty));
+        panel.FlushPendingRefresh();
+        Assert.Equal(EffectAnchorAxes.Bone, Property<EffectAnchorAxes>("axes").GetValue());
+        Assert.True(history.Undo());
+        panel.FlushPendingRefresh();
+        Assert.Equal("Hand", Property<string>("bone").GetValue());
+        Assert.Equal(EffectAnchorAxes.Root, Property<EffectAnchorAxes>("axes").GetValue());
+
+        // Turning the last axes option off hides the row and puts back the bone axes.
+        Assert.True(Property<bool>("inherit_bone_rotation").TrySetValue(false));
+        panel.FlushPendingRefresh();
+        Assert.False(HasAxesRow());
+        Assert.Equal(EffectAnchorAxes.Bone, SavedAxes());
+        Assert.Equal(1, JObject.Parse(File.ReadAllText(file)).Value<int>("version"));
+        Assert.DoesNotContain("\"axes\"", File.ReadAllText(file));
+
+        bool HasAxesRow() => InspectorAdoptionAssert.HasNode(panel.Inspector!, $"{path}/axes");
+        IInspectorProperty<T> Property<T>(string field) => InspectorAdoptionAssert.Property<T>(panel.Inspector!, $"{path}/{field}");
+        EffectAnchorAxes SavedAxes() => SaveAndRead(panel).Elements[index] switch
+        {
+            VisualEffectMeshElement mesh => mesh.Anchor!.Axes,
+            VisualEffectParticlesElement element => element.Anchor!.Axes,
+            _ => throw new InvalidOperationException("Expected an anchored element."),
+        };
+    }
+
     [Fact]
     public void A_Saved_Effect_Reads_Back_And_Opens_As_A_Document()
     {

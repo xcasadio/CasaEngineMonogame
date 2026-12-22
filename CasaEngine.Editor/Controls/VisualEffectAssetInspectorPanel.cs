@@ -80,6 +80,7 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
     internal const string CadenceEditorKey = "vfx-cadence";
 
     private const string BonePoseSampleEditorKey = "vfx-bone-pose-sample";
+    private const string AnchorAxesEditorKey = "vfx-anchor-axes";
     internal const string PreviewClipEditorKey = "vfx-preview-clip";
     internal const string PreviewJointEditorKey = "vfx-preview-joint";
 
@@ -469,6 +470,7 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
         registry.Register<Guid>(EntityEditorKey, window => CreateAssetEditor(window, EntityAssetType));
         registry.Register<int>(CadenceEditorKey, window => new IntChoiceValueEditor(window, VisualEffectPreviewPlayback.CadenceChoices));
         registry.Register<EffectBonePoseSample>(BonePoseSampleEditorKey, CreateBonePoseSampleEditor);
+        registry.Register<EffectAnchorAxes>(AnchorAxesEditorKey, CreateAnchorAxesEditor);
         registry.Register<CutsceneChoice>(PreviewClipEditorKey, window => new CutsceneChoiceValueEditor(window));
         registry.Register<CutsceneChoice>(PreviewJointEditorKey, window => new CutsceneChoiceValueEditor(window));
         return registry;
@@ -489,6 +491,28 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
 
         static string Label(EffectBonePoseSample value) => value == EffectBonePoseSample.StepStart ? "Step start" : "Current logical pose";
     }
+
+    private static IInspectorValueEditor CreateAnchorAxesEditor(MGWindow window)
+    {
+        var editor = new InspectorEnumEditor<EffectAnchorAxes>(window);
+        var combo = editor.ComboBox;
+        combo.DropdownItemTemplate = value =>
+        {
+            var button = combo.CreateDefaultDropdownButton();
+            button.SetContent(DescribeAnchorAxes(value));
+            return button;
+        };
+        combo.SelectedItemTemplate = value => new MGTextBlock(window, DescribeAnchorAxes(value));
+        return editor;
+    }
+
+    internal static string DescribeAnchorAxes(EffectAnchorAxes value)
+        => value switch
+        {
+            EffectAnchorAxes.Root => "Root",
+            EffectAnchorAxes.RootYaw => "Root yaw",
+            _ => "Bone",
+        };
 
     private static IInspectorValueEditor CreateAssetEditor(MGWindow window, string assetType)
     {
@@ -1878,6 +1902,7 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
                 {
                     a.Target = value.Trim();
                     ResetBonePoseSampleIfUnbound(a);
+                    VisualEffectAssetEditing.ResetAnchorAxesIfUnusable(a);
                 }, string.Empty, rebuild: true),
                 "Target",
                 "The name of an entity of the world, or a $role.");
@@ -1921,6 +1946,7 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
                         {
                             a.Bone = NullIfEmpty(value);
                             ResetBonePoseSampleIfUnbound(a);
+                            VisualEffectAssetEditing.ResetAnchorAxesIfUnusable(a);
                         }, string.Empty, rebuild: true),
                         data.Targets.Count == 0 ? data.Target : null,
                         data.ChildPath),
@@ -1954,16 +1980,37 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
             AnchorProperty(index, "Anchor offset", a => a.Offset, (a, value) => a.Offset = RoundVector(value), Vector3.Zero),
             "Offset (m)",
             "In world axes unless the bone or root axes offset is on.");
+        // ADR-0362: the two options rebuild the inspector, which shows the axes row while one of them is on.
         anchor.Property(
             "inherit_bone_rotation",
-            AnchorProperty(index, "Inherit bone rotation", a => a.InheritBoneRotation, (a, value) => a.InheritBoneRotation = value, false),
+            AnchorProperty(index, "Inherit bone rotation", a => a.InheritBoneRotation, (a, value) =>
+            {
+                a.InheritBoneRotation = value;
+                VisualEffectAssetEditing.ResetAnchorAxesIfUnusable(a);
+            }, false, rebuild: true),
             "Inherit rotation (bone or root)",
-            "Off: use the element orientation. On: the rotation of the bone, or of the root of the single target without a bone.");
+            "Off: use the element orientation. On: the rotation of the axes the axes row chooses.");
         anchor.Property(
             "offset_in_bone_space",
-            AnchorProperty(index, "Bone-space offset", a => a.OffsetInBoneSpace, (a, value) => a.OffsetInBoneSpace = value, false),
+            AnchorProperty(index, "Bone-space offset", a => a.OffsetInBoneSpace, (a, value) =>
+            {
+                a.OffsetInBoneSpace = value;
+                VisualEffectAssetEditing.ResetAnchorAxesIfUnusable(a);
+            }, false, rebuild: true),
             "Offset in bone or root axes",
-            "Off: world axes. On: the rigid axes of the bone, or of the root of the single target without a bone.");
+            "Off: world axes. On: the rigid axes the axes row chooses.");
+        if (VisualEffectAssetEditing.HasAnchorAxesChoice(data))
+        {
+            anchor.Property(
+                "axes",
+                new InspectorProperty<EffectAnchorAxes>(
+                        () => AnchorAt(index)?.Axes ?? EffectAnchorAxes.Bone,
+                        value => TryEdit("Anchor axes", () => SetAnchorAxes(index, value)))
+                    .WithDefaultValue(EffectAnchorAxes.Bone)
+                    .WithEditorKey(AnchorAxesEditorKey),
+                "Axes",
+                "Bone: the axes of the bone, or of the root without one. Root: the position follows the bone, the axes are those of the root. Root yaw: the heading of the root only.");
+        }
         anchor.Property(
             "project_to_height",
             AnchorProperty(index, "Project to world Y", a => a.GroundHeight.HasValue, (a, value) => a.GroundHeight = value ? a.GroundHeight ?? 0f : null, false),
@@ -2034,6 +2081,7 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
         if (source == VisualEffectBoneSource.Bone)
         {
             anchor.BoneWalk = null;
+            VisualEffectAssetEditing.ResetAnchorAxesIfUnusable(anchor);
             return null;
         }
 
@@ -2055,6 +2103,7 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
         if (name == null)
         {
             anchor.BoneWalk = null;
+            VisualEffectAssetEditing.ResetAnchorAxesIfUnusable(anchor);
             return null;
         }
 
@@ -2912,6 +2961,7 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
         anchor.Bone = null;
         anchor.BoneWalk = null;
         anchor.BonePoseSample = EffectBonePoseSample.CurrentLogicalPose;
+        anchor.Axes = EffectAnchorAxes.Bone;
         anchor.Targets.Clear();
         switch (source)
         {
@@ -2927,6 +2977,16 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
         }
 
         return null;
+    }
+
+    private string? SetAnchorAxes(int index, EffectAnchorAxes axes)
+    {
+        if (AnchorAt(index) is not { } anchor)
+        {
+            return "This element has no anchor.";
+        }
+
+        return VisualEffectAssetEditing.TrySetAnchorAxes(anchor, axes, out string error) ? null : error;
     }
 
     private static void SetAnchor(VisualEffectElement element, EffectAnchorData? anchor)

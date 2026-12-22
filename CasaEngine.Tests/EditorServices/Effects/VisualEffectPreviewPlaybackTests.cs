@@ -1147,6 +1147,43 @@ public sealed class VisualEffectPreviewPlaybackTests
         => Assert.Equal(Placements(expected), Placements(actual));
 
     // Four markers on the hand: followed and fixed step_start, fixed and followed logical pose.
+    [Fact]
+    public void AnAnchorWithTheYawOfTheRoot_PlaysInThePreview_WithoutPreviewCode()
+    {
+        using var fixture = new Fixture();
+        var actor = fixture.AddClipStandIn();
+        Quaternion yaw = Quaternion.CreateFromAxisAngle(Vector3.Up, MathHelper.PiOver2);
+        Quaternion tilted = yaw * Quaternion.CreateFromAxisAngle(Vector3.Right, 0.5f);
+        actor.LocalOrientation = tilted;
+        fixture.World.Update(0f);
+
+        var effect = new VisualEffectAsset { Name = "axes", DurationSeconds = 1.0 };
+        effect.Elements.Add(Follower(EffectAnchorAxes.Bone));
+        effect.Elements.Add(Follower(EffectAnchorAxes.RootYaw));
+        using var playback = new VisualEffectPreviewPlayback(fixture.World)
+        {
+            StepsPerSecond = 0, Target = actor.Owner, ClipName = "Reach", Loop = false,
+        };
+        Assert.True(playback.Start(effect), playback.Failure);
+
+        var bone = fixture.Elements()[0].RootComponent!;
+        var heading = fixture.Elements()[1].RootComponent!;
+        for (int frame = 1; frame <= 3; frame++)
+        {
+            playback.Update(0.1f);
+            // The position follows the hand in both; only the axes differ: the yaw of the root, without its tilt.
+            Assert.Equal(bone.LocalPosition, heading.LocalPosition);
+            Assert.True(MathF.Abs(Quaternion.Dot(yaw, heading.LocalOrientation)) >= 1f - 1e-5f);
+            Assert.True(MathF.Abs(Quaternion.Dot(yaw, bone.LocalOrientation)) < 0.99f);
+        }
+
+        VisualEffectMeshElement Follower(EffectAnchorAxes axes) => new()
+        {
+            ModelAssetId = fixture.ModelId,
+            Anchor = new EffectAnchorData { Target = "$actor", Bone = "Hand", InheritBoneRotation = true, Axes = axes },
+        };
+    }
+
     private static VisualEffectAsset ClipMarkers(Fixture fixture, double duration = 1.0)
     {
         var effect = new VisualEffectAsset { Name = "markers", DurationSeconds = duration };

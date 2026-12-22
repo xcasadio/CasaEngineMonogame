@@ -441,6 +441,54 @@ public static class VisualEffectAssetEditing
         target.Bones = source.Bones == null ? null : new List<string>(source.Bones);
     }
 
+    // ---- Anchor axes (ADR-0362) -----------------------------------------------------------------------------
+
+    /// <summary>
+    /// True when the axes of <paramref name="anchor"/> can be chosen: a single target with <c>inherit_bone_rotation</c> or
+    /// <c>offset_in_bone_space</c> on. Without these options the anchor takes no axes and only <see cref="EffectAnchorAxes.Bone"/> is valid.
+    /// </summary>
+    public static bool HasAnchorAxesChoice(EffectAnchorData anchor)
+    {
+        ArgumentNullException.ThrowIfNull(anchor);
+        return anchor.RequiresBonePose && anchor.HasSingleTarget;
+    }
+
+    /// <summary>
+    /// Sets the axes source of <paramref name="anchor"/>, or refuses a value the format refuses: the anchor is left as it was and
+    /// <paramref name="error"/> gives the reason.
+    /// </summary>
+    public static bool TrySetAnchorAxes(EffectAnchorData anchor, EffectAnchorAxes axes, out string error)
+    {
+        ArgumentNullException.ThrowIfNull(anchor);
+        EffectAnchorAxes previous = anchor.Axes;
+        anchor.Axes = axes;
+        if (VisualEffectValidator.GetAxesError(anchor) is { } reason)
+        {
+            anchor.Axes = previous;
+            error = $"Axes {reason}";
+            return false;
+        }
+
+        error = string.Empty;
+        return true;
+    }
+
+    /// <summary>
+    /// Puts the axes of <paramref name="anchor"/> back to <see cref="EffectAnchorAxes.Bone"/> when an edit of its bone, of its
+    /// source or of its options left a value the format refuses. True when it changed the anchor.
+    /// </summary>
+    public static bool ResetAnchorAxesIfUnusable(EffectAnchorData anchor)
+    {
+        ArgumentNullException.ThrowIfNull(anchor);
+        if (VisualEffectValidator.GetAxesError(anchor) == null)
+        {
+            return false;
+        }
+
+        anchor.Axes = EffectAnchorAxes.Bone;
+        return true;
+    }
+
     // ---- Tracks --------------------------------------------------------------------------------------------
 
     /// <summary>The properties <paramref name="element"/> can still animate: the ones its type allows that have no track yet, in enum order.</summary>
