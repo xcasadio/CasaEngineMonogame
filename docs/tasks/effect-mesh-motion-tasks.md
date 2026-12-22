@@ -12,7 +12,7 @@ Demande du coordinateur du 2026-12-22, d'après les réponses de l'auteur du mê
 
 Réponses de l'hôte du 2026-12-22, prouvées sur ses données et transmises par le coordinateur : O2, O8, O12 et O13 sont tranchés (voir « Points ouverts »).
 
-**État : Proposed.** Aucune ligne de code n'est écrite avant l'approbation de ce plan, et aucune tâche ne démarre sans l'accord explicite de lancement.
+**État : approuvé le 2026-12-22** par le coordinateur, sur délégation de l'auteur, après la vérification indépendante du plan (APPROVE avec réserves R1 à R4, appliquées dans ce fichier). Les points ouverts encore ouverts sont pris à leur recommandation. Lancement ordonné par l'auteur, cité mot pour mot : « Oui, lance — Les réserves sont appliquées, puis le code commence, phase 1 puis phase 2. La recette se fera sur captures. »
 
 Ce fichier doit être mis à jour pendant le travail : l'icône au début de chaque tâche indique son statut courant.
 
@@ -83,7 +83,7 @@ Lu dans le worktree `chantier/effect-mesh-motion`, créé depuis `a065f1ec1`. Au
 | Point | Unity (Shuriken, VFX Graph, Shader Graph) | Unreal (Niagara) | Godot 4 | Choix de ce plan |
 |---|---|---|---|---|
 | 1. Rotation à clés | Angles d'Euler d'un `Transform` animés ; ordre documenté : « rotations are performed around the Z axis, the X axis, and the Y axis, in that order » ([Transform.eulerAngles](https://docs.unity3d.com/ScriptReference/Transform-eulerAngles.html)) | Orientation des maillages de particules par les modules de mise à jour ([Particle Update group reference](https://dev.epicgames.com/documentation/unreal-engine/particle-update-group-reference-for-niagara-effects-in-unreal-engine) ; contenu exact du module non relu pour ce plan) | Propriété `rotation` de `Node3D` animable, composée selon `rotation_order` (six ordres, défaut YXZ) ([Node3D](https://docs.godotengine.org/en/stable/classes/class_node3d.html)) | Piste `rotation` en degrés, trois axes, interpolée comme les autres pistes, composée comme `rotation_degrees`. Écart assumé : pas de vitesse angulaire intégrée (une piste linéaire à deux clés donne une vitesse constante, exacte au pas). |
-| 2. Flipbook sur un maillage | Nœud Flipbook du Shader Graph (UV, Width, Height, Tile ; [Flipbook Node](https://docs.unity3d.com/Packages/com.unity.shadergraph@12.1/manual/Flipbook-Node.html)) | Sub UV des renderers ; pour un maillage, réglage « Sub Image Size » cité par la communauté, non confirmé dans la doc officielle (voir les sources du rapport) | `uv1_offset` et `uv1_scale` de `BaseMaterial3D` animables, `particles_anim_h_frames` / `_v_frames` ([BaseMaterial3D](https://docs.godotengine.org/en/stable/classes/class_basematerial3d.html)) | Grille de cases d'un seul atlas, transformation d'UV par instance (échelle et décalage), case par la cadence, page par blocs de cases. Écart assumé : les « pages » sont des blocs de cases du même atlas, pas des textures séparées ni un `Texture2DArray`. |
+| 2. Flipbook sur un maillage | Nœud Flipbook du Shader Graph (UV, Width, Height, Tile ; [Flipbook Node](https://docs.unity3d.com/Packages/com.unity.shadergraph@12.1/manual/Flipbook-Node.html)) | Sub UV du renderer de maillages : `UNiagaraMeshRendererProperties.SubImageSize`, un `FVector2D` qui donne les colonnes en X et les rangées en Y ([référence de l'API](https://dev.epicgames.com/documentation/unreal-engine/API/Plugins/Niagara/UNiagaraMeshRendererProperties), R3) | `uv1_offset` et `uv1_scale` de `BaseMaterial3D` animables, `particles_anim_h_frames` / `_v_frames` ([BaseMaterial3D](https://docs.godotengine.org/en/stable/classes/class_basematerial3d.html)) | Grille de cases d'un seul atlas, transformation d'UV par instance (échelle et décalage), case par la cadence, page par blocs de cases. Écart assumé : les « pages » sont des blocs de cases du même atlas, pas des textures séparées ni un `Texture2DArray`. |
 | 3. Rangée tirée | Texture Sheet Animation, `Animation: Single Row`, `Row Mode: Random` (une rangée par particule) ou `Custom` (rangée fixe) ([module](https://docs.unity3d.com/Manual/PartSysTexSheetAnimModule.html), [rowMode](https://docs.unity3d.com/2023.2/Documentation/ScriptReference/ParticleSystem.TextureSheetAnimationModule-rowMode.html)) | — | — | Même modèle que Unity : `animation: single_row`, `row_mode: random` ou `fixed` avec `row`. |
 | 4. Rotation de la racine | — | `AttachToComponent(Parent, Rules, SocketName)` : la règle de rotation (`KeepRelative`, `KeepWorld`, `SnapToTarget`) vaut pour un socket ou pour le composant lui-même ([FAttachmentTransformRules](https://dev.epicgames.com/documentation/en-us/unreal-engine/API/Runtime/Engine/FAttachmentTransformRules), [EAttachmentRule](https://dev.epicgames.com/documentation/unreal-engine/API/Runtime/Engine/EAttachmentRule)) | Enfant d'un `Node3D` : hérite de sa transformation | L'os devient facultatif pour les deux options d'axes rigides : sans os, la racine de la cible, comme `velocity_frame` et `trail` le font déjà. |
 | 5. Os tiré au hasard | — | Interface de données Skeletal Mesh : os filtrés (« Filtered Bones »), accès aléatoire `RandomFilteredBone` ([NiagaraDataInterfaceSkeletalMesh](https://dev.epicgames.com/documentation/en-us/unreal-engine/python-api/class/NiagaraDataInterfaceSkeletalMesh)) | — | Marche d'os déclarée dans l'effet, lois `uniform` et `walk`, liste d'os candidats. Écart assumé : la marche `walk` n'est pas un module Niagara (elle s'y écrit en module personnalisé) ; le tirage se fait par élément, pas par particule. |
@@ -173,16 +173,15 @@ Piste `rotation` (élément `mesh` seulement) et objet `flipbook` d'un `mesh` :
 
 ## Phase 0 — Décisions
 
-### ⏳ T0.1 — ADR-0357 (phase 1) et ADR-0358 (phase 2)
+### ⏳ T0.1 — ADR-0357 (phase 1)
 
-- Objectif : enregistrer les choix approuvés des points ouverts (O1 à O18) en anglais, avec l'équivalent moderne cité.
-- Fichiers : `docs/decisions/0357-effect-mesh-rotation-flipbook-and-particle-rows.md` (titre indicatif), `docs/decisions/0358-effect-anchors-root-rotation-and-bone-walks.md` (titre indicatif), `docs/decisions/README.md`.
+- Objectif : enregistrer les choix approuvés des points ouverts de la phase 1 (O1 à O9, O15, O16) en anglais, avec l'équivalent moderne cité. ADR-0358 est écrite en tête de la phase 2 (T2.0), pour que la phase 1 se fusionne seule sans ADR sans code (détail non bloquant de la vérification du plan).
+- Fichiers : `docs/decisions/0357-effect-mesh-rotation-flipbook-and-particle-rows.md` (titre indicatif), `docs/decisions/README.md`.
 - Étapes :
   1. Écrire ADR-0357 (`Proposed`) : piste `rotation`, `flipbook` de `mesh`, `single_row` des particules, versions, limites.
-  2. Écrire ADR-0358 (`Proposed`) : racine sans os, `bone_walks`, numérotation des rangs, version, limites.
-  3. Indexer les deux dans `docs/decisions/README.md`.
+  2. L'indexer dans `docs/decisions/README.md`.
 - Validation : `bash Tools/check-docs.sh --strict` ; relecture du contrôle de nommage.
-- Commit : `docs(decisions): record effect mesh motion and anchor draws`
+- Commit : `docs(decisions): record effect mesh rotation, mesh flipbooks and particle rows`
 
 ---
 
@@ -197,6 +196,7 @@ Piste `rotation` (élément `mesh` seulement) et objet `flipbook` d'un `mesh` :
   2. Version écrite : 6 seulement si un ajout est employé ; refus sous une version plus ancienne avec le chemin de la clé.
   3. Validation : `frames_per_second` fini et > 0 ; `columns`, `rows`, `cells_per_page`, `frames_per_page` entiers > 0 ; `columns × rows` multiple de `cells_per_page` ; `start_frame` ≥ 0 ; `rotation` sur un autre type que `mesh` refusé ; `single_row` avec `frame_count > columns` refusé ; `row` dans `[0, rows − 1]`.
   4. Tests : aller-retour, refus sous v5, fichiers de `Projects/` réécrits à l'octet près, messages d'erreur.
+  5. **Empreinte des `.particle` (R4).** Aucun test d'empreinte des `.particle` de `Projects/` n'existe à `a065f1ec1` (celui des `.vfx` est `VisualEffectTrailFormatTests.ProjectEffects_AreWrittenBackWithTheBytesOfTheBaseCommit`) : T1.1 le crée, sur le même modèle (SHA-256 du texte que le sérialiseur de la base écrit pour chaque `.particle`, version relue égale, deux écritures identiques). Les échantillons créés par ce plan (`MeshMotion.vfx` et son `.particle` en T1.6, `AnchorDraws.vfx` en T2.5) n'ont pas d'empreinte de la base : ils entrent dans la liste des fichiers des deux tests comme le `HandTrail.vfx` d'ADR-0353, relus et réécrits à leur version (6 ou 7) avec les octets de leur fichier.
 - Validation : build moteur ; tests du format et suite `Effects` et `Particles`.
 - Commit : `feat(effects): add mesh rotation tracks, mesh flipbooks and particle row modes to the formats`
 
@@ -208,7 +208,7 @@ Piste `rotation` (élément `mesh` seulement) et objet `flipbook` d'un `mesh` :
   1. Garder les degrés de base (`rotation_degrees`) dans l'état de l'élément ; à chaque avance, `ElementOrientation = Compose(base + piste(t))` par la même fonction que `BuildMesh`.
   2. Écrire `Root.LocalOrientation` à chaque avance quand une piste existe, avec ou sans héritage d'os (`Concatenate(ElementOrientation, rotation de l'ancre)` inchangé).
   3. Test qui fixe l'ordre de composition existant (O2, tranché) : l'orientation de `rotation_degrees` (x, y, z) et de la piste est égale à M = Ry·Rx·Rz en vecteurs colonnes, Z appliqué d'abord à un sommet, à 1e-6 près, sur plusieurs triplets d'angles dont des angles au-delà de 180° ; le résultat va en mots dans ADR-0357 et `visual-effects.md`.
-  4. Tests : valeur au pas k pour `step`, `linear`, `ease` ; `scale_by` ; héritage d'os ; horloge de rendu (orientation interpolée par slerp entre deux pas) ; zéro allocation sur 200 pas.
+  4. Tests : valeur au pas k pour `step`, `linear`, `ease` ; `scale_by` ; héritage d'os ; **`follow: false` + `inherit_bone_rotation` + piste `rotation` (R2)** : l'ancre garde son `Last` et l'orientation de l'élément est quand même réécrite à chaque pas, composée avec la rotation gardée de l'ancre ; horloge de rendu (orientation interpolée par slerp entre deux pas) ; zéro allocation sur 200 pas.
 - Validation : build ; tests `Effects`.
 - Commit : `feat(effects): drive the orientation of effect meshes with a rotation track`
 
@@ -268,6 +268,14 @@ Piste `rotation` (élément `mesh` seulement) et objet `flipbook` d'un `mesh` :
 
 ## Phase 2 — Orientation de la racine et os tiré (points 4 et 5)
 
+### ⏳ T2.0 — ADR-0358 (phase 2)
+
+- Objectif : enregistrer les choix approuvés de la phase 2 (O10 à O14, O17, O18) en anglais, avec l'équivalent moderne cité.
+- Fichiers : `docs/decisions/0358-effect-anchors-root-rotation-and-bone-walks.md` (titre indicatif), `docs/decisions/README.md`.
+- Étapes : écrire ADR-0358 (`Proposed`) : racine sans os, `bone_walks`, numérotation des rangs, ordre des tirages (R1), version, limites ; l'indexer.
+- Validation : `bash Tools/check-docs.sh --strict` ; contrôle de nommage.
+- Commit : `docs(decisions): record root-axes anchors and bone walks`
+
 ### ⏳ T2.1 — Format `.vfx` v7
 
 - Objectif : racine sans os et `bone_walks`.
@@ -297,7 +305,8 @@ Piste `rotation` (élément `mesh` seulement) et objet `flipbook` d'un `mesh` :
 - Étapes :
   1. Au démarrage : résoudre la cible, la liste des candidats (`skin` dans l'ordre de `SkinPaletteIndex`, ou les noms), refuser une liste vide en nommant l'élément.
   2. À l'activation de chaque élément, dans l'ordre (pas, puis indice) : tirer, poser la source de joint, puis lire l'ancre comme avec un os fixe (`bone_pose_sample`, `inherit_bone_rotation` admis).
-  3. Tests : loi `walk` vérifiée pas à pas contre une réécriture indépendante de la formule ; **décalage de numérotation** (O12) : sur un modèle glTF lu par le lecteur du moteur, la liste `skin` a n entrées, le rang r désigne le joint de palette r + 1, aucun candidat n'a la palette 0, et `initial: 0` suivi d'un pas d tire le rang d mod n ; `uniform` ; même graine, même suite ; graine changée, suite changée ; graines des particules inchangées ; relance de l'effet ; aucune allocation par pas (le tirage a lieu à l'activation, sans allocation).
+  2 bis. **Pas 0 (R1).** `TrySampleInitialPlacements` (`VisualEffectRuntime.cs:348-372`) lit, au démarrage, l'ancre des éléments qui commencent à 0 et ont un placement étendu, avant `Apply` ; ensuite `Place(starting)` ne relit pas une ancre qui a déjà `HasLast` (`:1148`). L'os des marches de **tous** les éléments du pas 0 est donc tiré en un seul endroit, **avant** `TrySampleInitialPlacements`, dans l'ordre des indices d'éléments, qu'ils aient un placement étendu ou non. Les éléments des pas suivants tirent à leur activation, après tous ceux du pas 0.
+  3. Tests : loi `walk` vérifiée pas à pas contre une réécriture indépendante de la formule ; **décalage de numérotation** (O12) : sur un modèle glTF lu par le lecteur du moteur, la liste `skin` a n entrées, le rang r désigne le joint de palette r + 1, aucun candidat n'a la palette 0, et `initial: 0` suivi d'un pas d tire le rang d mod n ; `uniform` ; **deux éléments du pas 0 sur la même marche, l'un avec `inherit_bone_rotation`, l'autre sans, dans les deux ordres d'indices (R1)** : les os tirés suivent l'ordre des indices ; même graine, même suite ; graine changée, suite changée ; graines des particules inchangées ; relance de l'effet ; aucune allocation par pas (le tirage a lieu à l'activation, sans allocation).
 - Validation : build ; tests `Effects`.
 - Commit : `feat(effects): draw anchor bones from bone walks`
 
@@ -330,7 +339,7 @@ Piste `rotation` (élément `mesh` seulement) et objet `flipbook` d'un `mesh` :
 
 ## Points ouverts
 
-À trancher avant le lancement (recommandation en gras), ou à remonter en ⚠️ Blocked si la réponse manque.
+Approuvés le 2026-12-22 à leur recommandation (en gras), par le coordinateur sur délégation de l'auteur. Une question nouvelle s'ajoute ici et passe sa tâche en ⚠️ Blocked.
 
 | Réf | Sujet | Options | Recommandation | Tâche |
 |---|---|---|---|---|
@@ -342,7 +351,7 @@ Piste `rotation` (élément `mesh` seulement) et objet `flipbook` d'un `mesh` :
 | O6 | Horloge du flipbook | âge de l'élément ; temps de l'effet | **Âge de l'élément**, comme l'âge d'une particule ; `start_frame` décale. | T1.3 |
 | O7 | Emplacements touchés | tous les emplacements texturés du modèle ; un emplacement choisi | **Tous** ; un filtre par emplacement viendrait plus tard si un besoin réel suit. | T1.3 |
 | O8 | Rangées de longueurs différentes | (a) même longueur (`frame_count`) ; (b) liste de longueurs par rangée | **Tranché (a), réponse de l'hôte du 2026-12-22** : ses deux rangées ont la même longueur, 8 cases, et chaque particule vit 8 images. | T1.1, T1.4 |
-| O9 | Combinaisons de `single_row` | avec `random_start_frame` et la courbe `frame_over_lifetime` ; refusées | **Admises** : la case de départ est tirée dans la rangée ; la rangée est tirée après tous les tirages existants. | T1.4 |
+| O9 | Combinaisons de `single_row` | avec `random_start_frame` et la courbe `frame_over_lifetime` ; refusées | **Admises** : la case de départ est tirée dans la rangée ; la rangée est tirée après tous les tirages existants, c'est-à-dire à la fin de la fonction de naissance, après les tirages de vitesse qui suivent le `flip`, et seulement en `single_row` + `random` (précision de la vérification du plan). | T1.4 |
 | O10 | Clés de la racine | (a) mêmes clés, os facultatif ; (b) nouvelles clés `inherit_rotation`, `offset_in_target_axes` ; (c) énumération `rotation_source` | **(a)** : aucun champ sérialisé renommé (AGENTS §9.7), comme le socket facultatif d'Unreal et la racine de `velocity_frame` et `trail`. | T2.1, T2.2 |
 | O11 | Où déclarer la loi d'os | (a) `bone_walks` de l'asset, citées par les ancres ; (b) loi dans chaque ancre, avec un nom de chaîne commun | **(a)** : une loi déclarée une fois, l'état « précédent » partagé par les éléments qui la citent. | T2.1, T2.3 |
 | O12 | Que compte « le nombre d'os », et sur quelle numérotation la loi tire | (a) os de la peau, ordre de la palette ; (b) tous les joints (points d'attache compris), ordre du squelette ; (c) liste de noms | **Tranché (a) par défaut, (c) en option, réponse de l'hôte du 2026-12-22** : l'ordre de ses os est celui de la palette, décalé de 1 ; il tire un os dans [0, nombre d'os), l'os 0 étant sa racine, et son os i a la palette i + 1 (mesuré sur trois modèles), la palette 0 étant l'os factice du lecteur glTF, qui n'est pas un joint (« État vérifié », point 5). La loi tire un **rang** de 0 à n − 1 dans la liste des candidats rangés par palette croissante ; le test de T2.3 couvre le décalage. | T2.1, T2.3 |
