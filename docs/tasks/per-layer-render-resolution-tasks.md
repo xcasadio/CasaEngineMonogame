@@ -2,7 +2,7 @@
 
 Demande d'un projet consommateur, arbitrée par l'auteur : un fond 2D pré-calculé est rendu à une résolution virtuelle basse et fixe (par exemple 320 × 224), agrandie d'un facteur entier, pixels carrés, bandes noires si besoin ; des personnages 3D sont composés par-dessus, **rendus à la résolution native de la fenêtre**, alignés sur le fond (même projection de caméra, même rectangle présenté, profondeur et ordre cohérents avec les couches de profondeur du fond). Toutes les coordonnées sont en virgule flottante.
 
-**Plan approuvé et lancé par l'auteur le 2026-12-22.** Les décisions de l'auteur sont dans « Décisions verrouillées » (D1 → D5) ; O1, O3, O5, O8 et O9 sont proposés par l'agent dans l'ADR de T0.2, que l'auteur relit avant toute tâche T1.x. Aucun code de rendu n'est écrit avant cette relecture.
+**Plan approuvé et lancé par l'auteur le 2026-12-22.** Les décisions de l'auteur sont dans « Décisions verrouillées » (D1 → D5) ; O1, O3, O5, O8 et O9 ont été proposés par l'agent dans l'ADR-0333 (D6 → D10), **acceptée par l'auteur le 2026-12-22** (« ADR-0333 OK »).
 
 Ce fichier doit être mis à jour pendant le travail : l'icône au début de chaque tâche indique son statut courant.
 
@@ -109,7 +109,7 @@ Réponses de l'auteur du 2026-12-22.
 - **D3 (O7). Première version** : caméra perspective et facteur entier seulement.
 - **D4 (O4). Entrées 2D translucides et `IgnoresDepth`** qui doivent apparaître au-dessus de la 3D : dessinées à la résolution native, après la 3D.
 - **D5 (O10). ADR-0300 et ADR-0301 passent en `Accepted`** (leur code est fusionné), dans un commit dédié `docs(adr): accept ADR-0300 and ADR-0301`.
-- **O1, O3, O5, O8, O9** : l'auteur demande à l'agent de les proposer dans l'ADR de T0.2, avec un raisonnement fondé sur le code (fichier:ligne) et sur la pratique d'Unity, Unreal et Godot (connaissances générales, signalées comme telles), en préférant le choix le moins perturbant, générique et rétrocompatible avec les `.world` existants. Ils deviennent des décisions après la relecture de l'ADR par l'auteur.
+- **O1, O3, O5, O8, O9** : proposés par l'agent dans l'ADR-0333 (D6 → D10), acceptés par l'auteur le 2026-12-22 : D6 mode `LayeredIntegerFit` dans un `.world` seulement ; D7 partage fixe par type de renderer, `Renderer2DComponent` en natif ; D8 UI, entrée et caméra comme `NativeFit` ; D9 passe plein écran sur l'image native, pipeline `Legacy` seulement, demande `LinearHdr` à l'exécution ignorée avec un avertissement par vue ; D10 `LayeredWorld.world` dans `Projects/BufferedResolutionSample`.
 
 ## Règles d'exécution pour l'agent
 
@@ -277,7 +277,7 @@ Réponses de l'auteur du 2026-12-22.
 
 ## Points ouverts
 
-Réponses de l'auteur du 2026-12-22 : O2, O4, O6, O7 et O10 sont tranchés (D1 → D5) ; O1, O3, O5, O8 et O9 sont proposés par l'agent dans l'ADR de T0.2, à relire par l'auteur.
+Réponses de l'auteur du 2026-12-22 : O2, O4, O6, O7 et O10 sont tranchés (D1 → D5) ; O1, O3, O5, O8 et O9 sont tranchés par l'acceptation de l'ADR-0333 (D6 → D10).
 
 | Réf | Sujet | Tâche concernée |
 |---|---|---|
@@ -304,7 +304,7 @@ Résolution :
 - O8 → proposé dans l'ADR de T0.2 (agent), à relire par l'auteur.
 - O9 → proposé dans l'ADR de T0.2 (agent), à relire par l'auteur.
 - O10 → D5 (ADR-0300 et ADR-0301 acceptées).
-- **Relecture de l'ADR-0333 (en attente de l'auteur)** : D6 → D10, propositions de l'agent pour O1, O3, O5, O8 et O9. Aucune tâche T1.x ne commence avant cette relecture.
+- **Relecture de l'ADR-0333 : résolue le 2026-12-22.** L'auteur accepte l'ADR telle qu'écrite (« ADR-0333 OK ») : D6 → D10 deviennent des décisions, le nom de mode `LayeredIntegerFit` est accepté, et une demande `LinearHdr` à l'exécution dans ce mode est ignorée avec un avertissement par vue (D9). O1, O3, O5, O8 et O9 sont donc tranchés.
 
 ## Hors périmètre
 

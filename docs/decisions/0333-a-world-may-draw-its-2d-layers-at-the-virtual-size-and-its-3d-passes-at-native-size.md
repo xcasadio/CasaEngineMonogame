@@ -1,8 +1,8 @@
 # ADR-0333: A world may draw its 2D layers at the virtual size and its 3D passes at native size
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-12-22
-- **Source**: this chantier: [per-layer-render-resolution-tasks.md](../tasks/per-layer-render-resolution-tasks.md) (decisions D1 to D5 of the author, 2026-12-22; D6 to D10 proposed by the agent for the author's review; measurement T0.1, `CasaEngine.Tests/Rendering/PixelDepthOutputGpuTests.cs`)
+- **Source**: this chantier: [per-layer-render-resolution-tasks.md](../tasks/per-layer-render-resolution-tasks.md) (decisions D1 to D5 of the author, 2026-12-22; D6 to D10 proposed by the agent and accepted by the author on 2026-12-22; measurement T0.1, `CasaEngine.Tests/Rendering/PixelDepthOutputGpuTests.cs`)
 
 ## Context
 
@@ -30,7 +30,7 @@ Decisions of the author (D1 to D5):
 - **D4. Blended 2D entries at native resolution, after the 3D.** The translucent (ADR-0170) and `IgnoresDepth` (ADR-0034) entries of `SpriteRendererComponent` are drawn in the native target after the meshes and their transparent queue, at the sprites' slot, before particles, 3D lines and flares. This is the order of one target today (all sprites after the meshes), so they test against, or cover, the meshes as they do now. They are drawn with point sampling, and `screen_texel_snap` computes its grid on the native viewport. Their sort order is unchanged.
 - **D5. ADR-0300 and ADR-0301 are accepted** (their code is merged).
 
-Proposed by the agent for the author's review (D6 to D10):
+Proposed by the agent and accepted by the author on 2026-12-22 (D6 to D10):
 
 - **D6 (O1). A new mode, `LayeredIntegerFit`, in a `.world` only.** `"virtual_resolution": { "width": 320, "height": 224, "mode": "LayeredIntegerFit" }`. `IsBuffered()` is true for it. Reasons: the enum is the axis ADR-0300 already extended with `NativeFit`; a mode cannot be combined with another mode, while a key valid with one mode only would have to be refused with the four others and with `Window`; an engine that does not know the mode refuses the world at load (`WorldVirtualResolutionReader.cs:55-61`), while it would silently ignore an unknown key (`:48-64`) and draw everything at the virtual size; the editor writes it with no new branch (`EditorEntityJsonSerializer.cs:89`); it matches Godot's choice of a mode enum (general knowledge). The project setting refuses it, saying it is accepted in a `.world` only, as for `Window` (ADR-0300 D1): under D3, a project-wide setting would make every world of the project with a 2D camera fail. A `.world` without the mode is read and drawn as before.
 - **D7 (O3). A fixed split by renderer type, no new interface.** In the virtual pass: `ViewBackgroundRendererComponent`, and the entries of `SpriteRendererComponent` that write depth. In the native pass: the static and skinned meshes with their transparent queue, the blended sprite entries (D4), `ParticleRendererComponent`, `Line3dRendererComponent`, `LensFlareRendererComponent`, `Renderer2DComponent`, and any other renderer of the list. The split is made in a dedicated view pipeline, as `DefaultViewPipeline` already tells renderers apart by type (`DefaultViewPipeline.cs:102-103`), with the renderer list of `CasaEngineGame.cs:491-502` unchanged. `Renderer2DComponent` is native: it draws heads-up displays and debug shapes in pixels of the view's target and is already flushed after the scene in the HDR path (`IPostTonemapRenderer`); in the virtual target it would be hidden by the characters. A renderer a project adds is native by default, which is how it renders under `NativeFit` today. A marker interface that lets a renderer ask for the virtual pass is left out of this version; it would be an additive change. Unity's per-camera layer masks (general knowledge) are the alternative this engine does not have (plan option C).
