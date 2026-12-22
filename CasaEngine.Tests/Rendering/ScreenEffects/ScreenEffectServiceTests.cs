@@ -2,6 +2,8 @@ using CasaEngine.Framework.Rendering.Depth;
 using CasaEngine.Framework.Rendering.ScreenEffects;
 using Xunit;
 
+#pragma warning disable CS0618 // The tests of StartFadeFrames prove the deprecated frame ramps (ADR-0341), which keep their behaviour until they are removed.
+
 namespace CasaEngine.Tests.Rendering.ScreenEffects;
 
 /// <summary>

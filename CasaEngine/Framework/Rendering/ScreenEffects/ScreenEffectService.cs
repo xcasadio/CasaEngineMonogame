@@ -383,6 +383,7 @@ public sealed class ScreenEffectService
     /// started. <see cref="StartFade(byte,byte,byte,byte,byte,byte,byte,byte,float,SpriteBlendMode)"/>,
     /// <see cref="SetOverlay(byte,byte,byte,byte,SpriteBlendMode)"/> and <see cref="Clear"/> cancel it.
     /// </summary>
+    [Obsolete("A frame has no fixed duration. Use StartFade with a duration in seconds (frames / rate). See docs/decisions/0341-frame-counted-cutscene-and-fade-apis-are-deprecated.md.")]
     public void StartFadeFrames(byte fromR, byte fromG, byte fromB, byte fromA, byte toR, byte toG, byte toB, byte toA, int frames, SpriteBlendMode blend)
     {
         StartFadeFrames(fromR, fromG, fromB, fromA, toR, toG, toB, toA, frames, blend, ScreenWipeEdge.Left, 1f, 1f);
@@ -397,6 +398,7 @@ public sealed class ScreenEffectService
     /// less applies the target coverage immediately.
     /// </summary>
     /// <exception cref="ArgumentOutOfRangeException">A coverage is outside 0..1 or NaN, or the edge is not a <see cref="ScreenWipeEdge"/>.</exception>
+    [Obsolete("A frame has no fixed duration. Use the wipe overload of StartFade with a duration in seconds (frames / rate). See docs/decisions/0341-frame-counted-cutscene-and-fade-apis-are-deprecated.md.")]
     public void StartFadeFrames(byte fromR, byte fromG, byte fromB, byte fromA, byte toR, byte toG, byte toB, byte toA, int frames, SpriteBlendMode blend, ScreenWipeEdge edge, float fromCoverage, float toCoverage)
     {
         ValidateWipe(edge, fromCoverage, toCoverage);

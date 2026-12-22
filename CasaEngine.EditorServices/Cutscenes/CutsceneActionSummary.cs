@@ -17,7 +17,9 @@ public static class CutsceneActionSummary
         return action switch
         {
             WaitCutsceneActionData wait => $"{action.Type}  {Number(wait.Seconds)} s",
+#pragma warning disable CS0618 // ADR-0341: the engine still reads, writes and runs the deprecated frame actions.
             WaitFramesCutsceneActionData waitFrames => $"{action.Type}  {Number(waitFrames.Frames)} frames",
+#pragma warning restore CS0618
             MoveToCutsceneActionData moveTo => $"{action.Type}  {Text(moveTo.EntityName)} → {Vector(moveTo.Destination)}",
             NavigateToCutsceneActionData navigateTo => $"{action.Type}  {Text(navigateTo.EntityName)} → {Vector(navigateTo.Destination)}",
             SequenceCutsceneActionData sequence => $"{action.Type}  {Count(sequence.Actions.Count)}",
@@ -31,7 +33,9 @@ public static class CutsceneActionSummary
             FadeScreenCutsceneActionData { IsExplicit: true, Mask: not null } maskScreen => $"{action.Type}  {Hex(maskScreen.From)} → {Hex(maskScreen.To)} over {Number(maskScreen.DurationSeconds)} s  mask {maskScreen.Mask}",
             FadeScreenCutsceneActionData { IsExplicit: true } fadeScreen => $"{action.Type}  {Hex(fadeScreen.From)} → {Hex(fadeScreen.To)} over {Number(fadeScreen.DurationSeconds)} s",
             FadeScreenCutsceneActionData fadeScreen => $"{action.Type}  → #{fadeScreen.R:X2}{fadeScreen.G:X2}{fadeScreen.B:X2} over {Number(fadeScreen.DurationSeconds)} s",
+#pragma warning disable CS0618 // ADR-0341: the engine still reads, writes and runs the deprecated frame actions.
             FadeScreenFramesCutsceneActionData fadeFrames => $"{action.Type}  {Hex(fadeFrames.From)} → {Hex(fadeFrames.To)}  {Number(fadeFrames.Frames)} frames",
+#pragma warning restore CS0618
             OpenScreenCutsceneActionData openScreen => $"{action.Type}  {Text(openScreen.Target)}",
             PlayVideoCutsceneActionData playVideo => $"{action.Type}  {Text(playVideo.Target)}",
             ChangeWorldCutsceneActionData changeWorld => $"{action.Type}  {Text(changeWorld.Target)}",

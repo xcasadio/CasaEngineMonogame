@@ -187,6 +187,7 @@ public static class CutsceneAssetJsonSerializer
                 SaveFadeScreen(fadeScreenAction, node);
                 break;
 
+#pragma warning disable CS0618 // ADR-0341: the engine still reads, writes and runs the deprecated frame actions.
             case WaitFramesCutsceneActionData waitFramesAction:
                 if (waitFramesAction.Frames is { } waitFrames)
                 {
@@ -196,6 +197,7 @@ public static class CutsceneAssetJsonSerializer
                 break;
 
             case FadeScreenFramesCutsceneActionData fadeFramesAction:
+#pragma warning restore CS0618
                 if (fadeFramesAction.From is { } from)
                 {
                     node["from"] = SaveColor(from);
@@ -711,6 +713,7 @@ public static class CutsceneAssetJsonSerializer
         }
     }
 
+#pragma warning disable CS0618 // ADR-0341: the engine still reads, writes and runs the deprecated frame actions.
     private static WaitFramesCutsceneActionData LoadWaitFrames(JObject node)
     {
         var action = new WaitFramesCutsceneActionData();
@@ -721,6 +724,7 @@ public static class CutsceneAssetJsonSerializer
     private static FadeScreenFramesCutsceneActionData LoadFadeScreenFrames(JObject node)
     {
         var action = new FadeScreenFramesCutsceneActionData();
+#pragma warning restore CS0618
         action.From = ReadColor(node, "from", action.FormatErrors);
         action.To = ReadColor(node, "to", action.FormatErrors);
         action.Frames = ReadFrames(node, action.FormatErrors);

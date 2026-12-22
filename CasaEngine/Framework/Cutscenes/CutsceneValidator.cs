@@ -157,17 +157,24 @@ public static class CutsceneValidator
 
                 break;
 
+#pragma warning disable CS0618 // ADR-0341: the engine still reads, writes and runs the deprecated frame actions.
             case WaitFramesCutsceneActionData waitFramesAction:
                 ValidateFrames(waitFramesAction.Frames, waitFramesAction.FormatErrors, path, "WaitFrames", result);
+                result.AddWarning(path, DeprecatedFramesMessage("WaitFrames", waitFramesAction.Frames, "Wait with seconds"));
                 break;
 
             case FadeScreenFramesCutsceneActionData fadeFramesAction:
+#pragma warning restore CS0618
                 ValidateRequired(fadeFramesAction.From, "from", fadeFramesAction.FormatErrors, path, "FadeScreenFrames", result);
                 ValidateRequired(fadeFramesAction.To, "to", fadeFramesAction.FormatErrors, path, "FadeScreenFrames", result);
                 ValidateFrames(fadeFramesAction.Frames, fadeFramesAction.FormatErrors, path, "FadeScreenFrames", result);
                 ValidateRequired(fadeFramesAction.Layer, "layer", fadeFramesAction.FormatErrors, path, "FadeScreenFrames", result);
                 ValidateRequired(fadeFramesAction.BlendMode, "blend_mode", fadeFramesAction.FormatErrors, path, "FadeScreenFrames", result);
                 ValidateWipe(fadeFramesAction, path, result);
+                result.AddWarning(path, DeprecatedFramesMessage(
+                    "FadeScreenFrames",
+                    fadeFramesAction.Frames,
+                    "the explicit FadeScreen with the same from, to, layer, blend_mode and wipe keys, and duration_seconds"));
                 break;
 
             case OpenScreenCutsceneActionData openScreenAction:
@@ -488,6 +495,19 @@ public static class CutsceneValidator
         result.AddError(path, $"{action.Type}.{field} '{reference}' is not a declared role of the cutscene.");
     }
 
+    /// <summary>
+    /// The warning of a deprecated frame action (ADR-0341): its replacement in seconds, and the equivalent of its count at
+    /// MonoGame's default rate of 60 updates a second, given as an example only, since the rate is the one the content was
+    /// written for.
+    /// </summary>
+    private static string DeprecatedFramesMessage(string actionName, int? frames, string replacement)
+    {
+        string example = frames is int count and > 0
+            ? $" For example, {count.ToString(System.Globalization.CultureInfo.InvariantCulture)} frames at 60 updates a second last {(count / 60.0).ToString("0.###", System.Globalization.CultureInfo.InvariantCulture)} s."
+            : string.Empty;
+        return $"{actionName} is deprecated (ADR-0341): a frame has no fixed duration. Use {replacement} = frames / rate, the rate the content was written for.{example}";
+    }
+
     private static void ValidateFrames(int? frames, Dictionary<string, string> formatErrors, string path, string actionName, CutsceneValidationResult result)
     {
         if (frames == null)
@@ -604,7 +624,9 @@ public static class CutsceneValidator
     }
 
     /// <summary>Reports what the loader found malformed in an optional field.</summary>
+#pragma warning disable CS0618 // ADR-0341: the engine still reads, writes and runs the deprecated frame actions.
     private static void ValidateWipe(FadeScreenFramesCutsceneActionData action, string path, CutsceneValidationResult result)
+#pragma warning restore CS0618
         => ValidateWipe(action.WipeEdge, action.WipeFrom, action.WipeTo, action.FormatErrors, path, "FadeScreenFrames", result);
 
     private static void ValidateWipe(ScreenWipeEdge? wipeEdge, float? wipeFrom, float? wipeTo, Dictionary<string, string> formatErrors, string path, string actionName, CutsceneValidationResult result)

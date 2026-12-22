@@ -100,11 +100,13 @@ public static class CutsceneReadOnlyDocumentBuilder
                 node.AddProperty("timeout_seconds", waitSignalAction.TimeoutSeconds is { } timeoutSeconds ? FormatNumber(timeoutSeconds) : string.Empty);
                 break;
 
+#pragma warning disable CS0618 // ADR-0341: the engine still reads, writes and runs the deprecated frame actions.
             case WaitFramesCutsceneActionData waitFramesAction:
                 AddFrames(node, waitFramesAction.Frames);
                 break;
 
             case FadeScreenFramesCutsceneActionData fadeFramesAction:
+#pragma warning restore CS0618
                 node.AddProperty("from", FormatColor(fadeFramesAction.From));
                 node.AddProperty("to", FormatColor(fadeFramesAction.To));
                 AddFrames(node, fadeFramesAction.Frames);

@@ -1,7 +1,7 @@
 # Système de séquences scriptées avec commandes séquentielles async/coroutine
 
 > **Status:** Partial
-> **Verified against:** `2ec0779e0`
+> **Verified against:** `e7625543e`
 > **Summary:** Data-driven cutscenes: a typed action tree in a `.cutscene` asset, validated, then played by `CutsceneDirector` on the world coroutine manager. Lists the 33 actions, their JSON, roles that bind one asset to different entities, demo worlds that bind them for the editor preview, play parameters, the `Event` action, the `WaitSignal` action that the game releases, the entity gestures (clip, turn, approach, step, return to the start pose, sound at an entity), extra directors, directors on a game-driven clock, failures, events and limits.
 > **Code:** `CasaEngine/Framework/Scene/World/DemoWorldFlag.cs`, `CasaEngine/Framework/Scene/Entities/Components/CutsceneBindingComponent.cs`, `CasaEngine/Framework/Cutscenes/` (`CutsceneDirector`, `CutsceneAsset`, `CutsceneActionData`, `CutsceneValidator`, `CutsceneRoles`, `CutscenePlayParameters`, `EventCutsceneActionData`, `WaitSignalCutsceneActionData`, `PlayClipCutsceneActionData`, `FaceEntityCutsceneActionData`, `MoveRelativeCutsceneActionData`, `MoveByCutsceneActionData`, `RestoreTransformCutsceneActionData`), `CutsceneAssetJsonSerializer`, `WorldRuntimeSystems`, `World`
 
@@ -51,7 +51,7 @@ Names are in `CutsceneActionTypes`; each has a `<Name>CutsceneActionData` class.
 | Action | JSON fields | Waits | Behaviour |
 |---|---|---|---|
 | `Wait` | `seconds` | yes | `WaitForSeconds` (scaled game time); nothing if `seconds` is 0 or less; the validator refuses a negative value |
-| `WaitFrames` | `frames` (integer, required) | yes | `WaitForFrames`: counts updates, ignores elapsed time and time scale; 0 ends at once; negative refused |
+| `WaitFrames` | `frames` (integer, required) | yes | deprecated ([ADR-0341](../decisions/0341-frame-counted-cutscene-and-fade-apis-are-deprecated.md), a validation warning; use `Wait`): `WaitForFrames`, counts updates, ignores elapsed time and time scale; 0 ends at once; negative refused |
 | `WaitSignal` | `name` (required), `timeout_seconds` (optional, above 0) | yes | waits until the game calls `CutsceneDirector.Signal(name)`, or until the delay ends; see "WaitSignal" |
 | `MoveTo` | `entity`, `destination` {x,y,z}, `stopping_distance` (default 0.1), `timeout_seconds` (default 0) | yes | see "MoveTo" |
 | `NavigateTo` | same four fields | yes | see "NavigateTo" |
@@ -64,7 +64,7 @@ Names are in `CutsceneActionTypes`; each has a `<Name>CutsceneActionData` class.
 | `StopMusic` | `fade_out_seconds` | no | `Music.StopAll(fade)` |
 | `FadeMusic` | `target_volume` (0..1), `duration_seconds` | yes | ramps the Music bus volume; a duration of 0 applies the target at once |
 | `FadeScreen` | `r`, `g`, `b`, `duration_seconds`, `blend_mode`; explicit form: `from`, `to`, `layer`, `wipe_edge`, `wipe_from`, `wipe_to`, `mask`, `mask_from`, `mask_to`, `mask_softness`, `mask_invert` | yes | colour-only form: ramps the screen effect overlay from its current colour, starting one update later; explicit form ([ADR-0340](../decisions/0340-cutscene-screen-fades-in-seconds-match-frame-fades.md)): ramps from `from` to `to` (alpha included) on `layer` (`BelowUI` by default), optionally as a wipe or through a mask texture ([ADR-0343](../decisions/0343-screen-fades-can-reveal-through-a-mask-texture.md)), from the update it is reached, and ends with the service's ramp; `blend_mode` defaults to `Additive` when absent or unparsable. Details in [screen-effects.md](screen-effects.md) §5.0 and §5.0.1 |
-| `FadeScreenFrames` | `from`, `to` (colours), `frames`, `layer`, `blend_mode`, all required | yes | ramp counted in updates, from an explicit colour; frames 0 applies the target at once |
+| `FadeScreenFrames` | `from`, `to` (colours), `frames`, `layer`, `blend_mode`, all required | yes | deprecated ([ADR-0341](../decisions/0341-frame-counted-cutscene-and-fade-apis-are-deprecated.md), a validation warning; use the explicit `FadeScreen`): ramp counted in updates, from an explicit colour; frames 0 applies the target at once. Migration note in [screen-effects.md](screen-effects.md) §5.0.2 |
 | `OpenScreen` | `target` (screen id or name) | no | opens a data-driven screen on the active UI view |
 | `PlayVideo` | `target` (screen id or name) | yes | opens a screen with `Video` elements, waits until none plays, removes it; fails if the screen has no `Video` element |
 | `Event` | `name` (required), `payload` (optional text) | no | raises `CutsceneDirector.EventRaised` at once and goes on in the same update; see "Event" |
@@ -89,7 +89,7 @@ Same fields as `MoveTo`, but the entity is driven through the navigation stack. 
 
 ### Validation
 
-`CutsceneValidator.Validate` returns messages with a path (`root_action.actions[2]`) and a severity (`Error`, `Warning`). It refuses: a missing `root_action`; unknown action types; a negative `Wait.seconds`, `stopping_distance` or `timeout_seconds` (`MoveTo`, `NavigateTo`), `PlayMusic.fade_in_seconds`, `StopMusic.fade_out_seconds`, `FadeMusic.duration_seconds`, `FadeScreen.duration_seconds`, `At.seconds`; `MoveTo` or `NavigateTo` without `entity`; `PlaySound` or `PlayMusic` with an empty `sound_asset_id`; `PlaySound.volume` or `FadeMusic.target_volume` outside 0..1; `PlaySound.bone` or `PlaySound.follow` without `entity`; a missing or negative `frames`; a missing `target` for `OpenScreen`, `PlayVideo`, `ChangeWorld`; and the field rules of the sprite, repeat and exit actions below. With roles (below), it also refuses an `Event` without `name`, an empty, duplicated or non-identifier role name, and an `entity` of the form `$name` whose role the asset does not declare. The rules of the entity gestures are in "Entity gestures". Empty `Sequence`, `Parallel`, `Repeat` and `At` are warnings.
+`CutsceneValidator.Validate` returns messages with a path (`root_action.actions[2]`) and a severity (`Error`, `Warning`). It refuses: a missing `root_action`; unknown action types; a negative `Wait.seconds`, `stopping_distance` or `timeout_seconds` (`MoveTo`, `NavigateTo`), `PlayMusic.fade_in_seconds`, `StopMusic.fade_out_seconds`, `FadeMusic.duration_seconds`, `FadeScreen.duration_seconds`, `At.seconds`; `MoveTo` or `NavigateTo` without `entity`; `PlaySound` or `PlayMusic` with an empty `sound_asset_id`; `PlaySound.volume` or `FadeMusic.target_volume` outside 0..1; `PlaySound.bone` or `PlaySound.follow` without `entity`; a missing or negative `frames`; a missing `target` for `OpenScreen`, `PlayVideo`, `ChangeWorld`; and the field rules of the sprite, repeat and exit actions below. With roles (below), it also refuses an `Event` without `name`, an empty, duplicated or non-identifier role name, and an `entity` of the form `$name` whose role the asset does not declare. The rules of the entity gestures are in "Entity gestures". Empty `Sequence`, `Parallel`, `Repeat` and `At` are warnings, and so is every `WaitFrames` and `FadeScreenFrames`, deprecated by ADR-0341: the warning names the replacement in seconds, `frames / rate`, with the example of 60 updates a second.
 
 ## CutsceneDirector
 

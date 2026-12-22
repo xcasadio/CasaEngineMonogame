@@ -194,6 +194,7 @@ internal static class CutsceneActionCoroutineFactory
 
                 break;
 
+#pragma warning disable CS0618 // ADR-0341: the engine still reads, writes and runs the deprecated frame actions.
             case WaitFramesCutsceneActionData waitFramesAction:
                 if (waitFramesAction.Frames is > 0)
                 {
@@ -230,6 +231,7 @@ internal static class CutsceneActionCoroutineFactory
                             fadeTo.R, fadeTo.G, fadeTo.B, fadeTo.A,
                             fadeFrames,
                             fadeFramesAction.BlendMode.GetValueOrDefault());
+#pragma warning restore CS0618
                     }
 
                     if (fadeFrames > 0)

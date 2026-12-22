@@ -179,7 +179,9 @@ public static class CutsceneTimelineProjection
                     return seconds;
                 }
 
+#pragma warning disable CS0618 // ADR-0341: the engine still reads, writes and runs the deprecated frame actions.
                 case WaitFramesCutsceneActionData waitFrames:
+#pragma warning restore CS0618
                 {
                     double seconds = FramesToSeconds(waitFrames.Frames);
                     AddBar(action, CutsceneTimelineRowKind.Flow, null, start, seconds, true, false);
@@ -193,7 +195,9 @@ public static class CutsceneTimelineProjection
                     return seconds;
                 }
 
+#pragma warning disable CS0618 // ADR-0341: the engine still reads, writes and runs the deprecated frame actions.
                 case FadeScreenFramesCutsceneActionData fadeFrames:
+#pragma warning restore CS0618
                 {
                     double seconds = FramesToSeconds(fadeFrames.Frames);
                     AddBar(action, CutsceneTimelineRowKind.Screen, null, start, seconds, true, false);

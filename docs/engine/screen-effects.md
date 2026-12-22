@@ -1,7 +1,7 @@
 # Effets d'écran CasaEngine — fondu / teinte plein écran
 
 > **Status:** Implemented
-> **Verified against:** `2ec0779e0`
+> **Verified against:** `e7625543e`
 > **Summary:** `ScreenEffectService` and `ScreenEffectComponent` draw a full-screen tint, a band anchored to an edge (wipe), or a transition through a greyscale mask, with an optional fade (seconds or frames, alpha, additive/subtractive blend, below or above the UI); the document covers their use, cutscene and UI actions, and limits.
 > **Code:** `CasaEngine/Framework/Rendering/ScreenEffects/ScreenEffectService.cs`, `CasaEngine/Framework/Application/Components/ScreenEffectComponent.cs`
 
@@ -63,6 +63,8 @@ supplémentaire, il ne fait que ramper entre les deux valeurs qu'on lui donne.
 `Update(elapsedSeconds)` avance la rampe ; sans rampe en cours, c'est un no-op sans allocation.
 
 `StartFadeFrames(…, int frames, blend)` ajoute une rampe comptée en appels d'`Update` : le pas k donne l'interpolation par k / `frames`, le pas `frames` pose la cible exacte, quel que soit le temps écoulé. `StartFade`, `SetOverlay` et `Clear` l'annulent. Elle sert l'action de cutscene `FadeScreenFrames` ; voir [data-driven-screens.md](data-driven-screens.md#timed-screens-from-a-cutscene) (ADR-0088).
+
+> **Deprecated** ([ADR-0341](../decisions/0341-frame-counted-cutscene-and-fade-apis-are-deprecated.md)): the two overloads of `StartFadeFrames` carry `[Obsolete]` (a compiler warning, CS0618) and keep their behaviour until they are removed. A frame has no fixed duration: use `StartFade` with `durationSeconds` = frames / rate, the rate the code was written for; the wipe has its own `StartFade` overload in seconds (§2.0). See the migration note in §5.0.2.
 
 ### 2.0 Wipe (`Coverage`, `WipeEdge`)
 
@@ -274,7 +276,7 @@ Le `from` de la rampe est la couleur courante du service au moment de la créati
   "layer": "AboveUI", "blend_mode": "AlphaBlend", "wipe_edge": "Left", "wipe_from": 0, "wipe_to": 1 }
 ```
 
-- The action is in the explicit form as soon as it has `from`, `to`, `layer`, `wipe_edge`, `wipe_from` or `wipe_to`. `from` and `to` are then required (`[r, g, b]`, opaque, or `[r, g, b, a]`, integers 0 to 255); `layer` (`BelowUI`, `AboveUI`) defaults to `BelowUI`; the wipe keys follow the rules of `FadeScreenFrames`; `r`, `g` or `b` together with these keys is a validation error. Without any of them the action is the colour-only form above, read, saved and played as before.
+- The action is in the explicit form as soon as it has `from`, `to`, `layer`, `wipe_edge`, `wipe_from` or `wipe_to` (or a key of §5.0.1). `from` and `to` are then required (`[r, g, b]`, opaque, or `[r, g, b, a]`, integers 0 to 255); `layer` (`BelowUI`, `AboveUI`) defaults to `BelowUI`; the wipe keys follow the rules of `FadeScreenFrames`; `r`, `g` or `b` together with these keys is a validation error. Without any of them the action is the colour-only form above, read, saved and played as before.
 - The explicit form sets the layer and starts the ramp in the update in which the action is reached, like `FadeScreenFrames`, so the first value drawn belongs to the ramp and the result does not depend on a previous fade. It ends when the service's ramp it started is over (`IsFading` false) or replaced (`RampSerial` changed): it keeps no clock of its own, the service is advanced by whatever draws it. A duration of 0 applies the target and runs the next action in the same update.
 - Like the colour-only form, it is refused on a director whose clock the game advances (ADR-0304).
 - `Projects/TimedScreenSample` uses it: fades in and out above the UI, and a wipe from the left in `second.cutscene`.
@@ -302,6 +304,21 @@ Le `from` de la rampe est la couleur courante du service au moment de la créati
 - The editor offers the five keys in the Inspector, `mask` as a list of the project's textures, and its preview draws the mask ([cutscene-editor.md](../editor/cutscene-editor.md)).
 - `Projects/TimedScreenSample` uses it: `first.cutscene` reveals the first screen from opaque black through `Images/diagonal-mask.png`, above the UI.
 Les deux figurent dans le catalogue d'actions de l'éditeur de cutscene (`CutsceneActionCatalog`, catégorie écran).
+
+### 5.0.2 Migration from the frame actions (ADR-0341)
+
+[ADR-0341](../decisions/0341-frame-counted-cutscene-and-fade-apis-are-deprecated.md). `WaitFrames`, `FadeScreenFrames` and `ScreenEffectService.StartFadeFrames` are deprecated: a frame has no fixed duration, its length depends on the rate the game runs at. Files that use them still load, save and play as before; the validator adds a warning to each of these actions, and the editor no longer offers them in its add menu, though an existing action stays editable. They will be removed in a later step, once the projects that use them have migrated.
+
+| Deprecated | Replacement |
+|---|---|
+| `{ "type": "WaitFrames", "frames": N }` | `{ "type": "Wait", "seconds": N / rate }` |
+| `{ "type": "FadeScreenFrames", "from": …, "to": …, "frames": N, "layer": …, "blend_mode": …, "wipe_edge": …, "wipe_from": …, "wipe_to": … }` | `{ "type": "FadeScreen", "from": …, "to": …, "duration_seconds": N / rate, "layer": …, "blend_mode": …, "wipe_edge": …, "wipe_from": …, "wipe_to": … }`: the explicit form (§5.0), with the same keys |
+| `StartFadeFrames(…, frames, blend)` | `StartFade(…, durationSeconds: frames / rate, blend)` |
+| `StartFadeFrames(…, frames, blend, edge, fromCoverage, toCoverage)` | `StartFade(…, durationSeconds: frames / rate, blend, edge, fromCoverage, toCoverage)` |
+
+- The rate is the one the content was written for; only its author knows it, so no converter is provided. At MonoGame's default rate of 60 updates a second (§5.2), 30 frames are 0.5 s.
+- On a clock the game advances (ADR-0304), a `Wait` of N / `StepsPerSecond` seconds lasts exactly N steps (`CutsceneDirector.StepsFor`). A `WaitFrames` that never ends (`int.MaxValue`), used to hold a sequence, becomes a `WaitSignal` that no one signals (ADR-0344).
+- The coroutine instruction `WaitForFrames` and the counter `CutsceneDirector.PlayElapsedFrames` are not deprecated.
 
 ### 5.1 UI screens: the `fade_screen` action
 
@@ -337,7 +354,7 @@ Limits:
 
 ## 6. Limites connues (V1)
 
-- **No dedicated editor panel for the service itself**: the editor reaches it through the cutscene actions `FadeScreen` and `FadeScreenFrames` (`CutsceneActionCatalog`). The UI action `fade_screen` is written by hand in the JSON: the editor has no panel for UI screen actions (ADR-0078).
+- **No dedicated editor panel for the service itself**: the editor reaches it through the cutscene action `FadeScreen` (`CutsceneActionCatalog`), and edits an existing `FadeScreenFrames`, which its add menu no longer offers (ADR-0341). The UI action `fade_screen` is written by hand in the JSON: the editor has no panel for UI screen actions (ADR-0078).
 
   > **Unverified:** "no panel for UI screen actions" rests on ADR-0078; the only editor-side `fade_screen` code found is the asset serializer `CasaEngine.EditorServices/EditorAssetJsonSerializer.cs`.
 - **Camera that is not 2d.** Above the UI, the overlay of a view without a `Camera2dComponent` (a perspective camera, for instance) is drawn through its own orthographic frame and covers the whole view. Below the UI it is still drawn through the frame of the view, and covers only a part of the screen under a perspective camera.

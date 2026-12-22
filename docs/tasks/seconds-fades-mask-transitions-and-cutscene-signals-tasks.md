@@ -411,7 +411,7 @@ Aucune : les choix sont dans « Points à valider ». Contraintes de cadrage don
 
 ## Phase 5 — E2 : dépréciation puis retrait des API en frames
 
-### ⏳ T5.1 — Dépréciation
+### ✅ T5.1 — Dépréciation
 
 - Objectif : P16, P17.
 - Fichiers : `ScreenEffectService.cs` (`StartFadeFrames`, les deux surcharges), `WaitFramesCutsceneActionData.cs`, `FadeScreenFramesCutsceneActionData.cs`, `CutsceneValidator.cs`, `CasaEngine.EditorServices/Cutscenes/CutsceneActionCatalog.cs`, `docs/engine/screen-effects.md`, `docs/engine/cutscene_commandes_sequentielles_async_coroutine.md`.
@@ -423,6 +423,7 @@ Aucune : les choix sont dans « Points à valider ». Contraintes de cadrage don
   5. Les usages internes et les tests gardent leur comportement ; les avertissements de compilation sont supprimés localement (`#pragma warning disable CS0618`) là où le moteur doit encore les lire.
 - Validation : build des deux solutions sans nouvel avertissement hors des lignes signalées ; tests.
 - Commit : `chore(cutscenes): deprecate frame-counted waits and fades`
+- Note (2026-12-22) : `[Obsolete]` (avertissement CS0618) sur les deux surcharges de `StartFadeFrames`, `WaitFramesCutsceneActionData` et `FadeScreenFramesCutsceneActionData`, message qui nomme le remplacement en secondes et l'ADR-0341. Validateur : un avertissement par action en frames, qui donne le remplacement (`frames / rate`) et, à titre d'exemple seulement, la durée à la cadence par défaut de MonoGame, 60 mises à jour par seconde (`docs/engine/screen-effects.md` §5.2) ; l'action reste valide. `CutsceneActionCatalog.Kinds` ne liste plus les deux actions (menu d'ajout) ; `Create` les construit encore, et une action existante reste éditable. `#pragma warning disable CS0618` local dans la fabrique, le sérialiseur, le validateur, `CutsceneDirector` et les services de l'éditeur ; au niveau du fichier dans `FrameCutsceneActionsTests` et `ScreenEffectServiceTests`, qui prouvent le comportement déprécié. Tests : `CutsceneActionCatalogTests` (menu sans les deux actions), `CutscenePlacementCommandTests` (défaut du catalogue prouvé par `Repeat.count`), trois tests d'avertissement dans `FrameCutsceneActionsTests`, dont le filtre des messages ignore désormais l'avertissement de dépréciation. Note de migration : `docs/engine/screen-effects.md` §5.0.2 ; mentions dans §2, la table et la validation de `cutscene_commandes_sequentielles_async_coroutine.md`, et `docs/editor/cutscene-editor.md`. Liens vérifiés à la main ; `check-docs.sh --strict` non lancé. Builds des deux solutions : 0 erreur ; seul avertissement CS0618 de dépréciation hors des lignes signalées : `CutsceneManualClockDemo.cs:310`, migré en T5.2. Le projet de tests garde 48 usages signalés dans 19 fichiers, traités en T5.2. Suite complète : 12666 réussis, 0 échec.
 
 ### ⏳ T5.2 — Migration des utilisateurs du moteur
 

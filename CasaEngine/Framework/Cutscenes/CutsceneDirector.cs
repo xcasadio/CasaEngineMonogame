@@ -566,7 +566,9 @@ public sealed class CutsceneDirector
         MoveToCutsceneActionData => "the character motion system moves the entity on the world's updates",
         NavigateToCutsceneActionData => "the navigation agent moves the entity on the world's updates",
         FadeScreenCutsceneActionData => "the screen effect service ramps the fade on the world's updates",
+#pragma warning disable CS0618 // ADR-0341: the engine still reads, writes and runs the deprecated frame actions.
         FadeScreenFramesCutsceneActionData => "the screen effect service ramps the fade on the world's frames",
+#pragma warning restore CS0618
         PlayVideoCutsceneActionData => "a video plays on its own time",
         PlayVideoSpriteCutsceneActionData => "a video plays on its own time",
         StartVideoSpriteCutsceneActionData => "a video plays on its own time",

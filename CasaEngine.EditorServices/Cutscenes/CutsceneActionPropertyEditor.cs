@@ -69,8 +69,10 @@ public static class CutsceneActionPropertyEditor
             PlaySoundCutsceneActionData playSound => playSound.FormatErrors,
             PlayMusicCutsceneActionData playMusic => playMusic.FormatErrors,
             FadeScreenCutsceneActionData fadeScreen => fadeScreen.FormatErrors,
+#pragma warning disable CS0618 // ADR-0341: the engine still reads, writes and runs the deprecated frame actions.
             WaitFramesCutsceneActionData waitFrames => waitFrames.FormatErrors,
             FadeScreenFramesCutsceneActionData fadeScreenFrames => fadeScreenFrames.FormatErrors,
+#pragma warning restore CS0618
             ShowSpriteCutsceneActionData showSprite => showSprite.FormatErrors,
             HideSpriteCutsceneActionData hideSprite => hideSprite.FormatErrors,
             PlayVideoSpriteCutsceneActionData playVideoSprite => playVideoSprite.FormatErrors,
@@ -174,6 +176,7 @@ public static class CutsceneActionPropertyEditor
             ],
             [CutsceneActionTypes.WaitFrames] =
             [
+#pragma warning disable CS0618 // ADR-0341: the engine still reads, writes and runs the deprecated frame actions.
                 NullableInteger<WaitFramesCutsceneActionData>("frames", a => a.Frames, (a, v) => a.Frames = v).Within(0),
             ],
             [CutsceneActionTypes.FadeScreenFrames] =
@@ -186,6 +189,7 @@ public static class CutsceneActionPropertyEditor
                 NullableChoice<FadeScreenFramesCutsceneActionData, ScreenWipeEdge>("wipe_edge", a => a.WipeEdge, (a, v) => a.WipeEdge = v),
                 NullableNumber<FadeScreenFramesCutsceneActionData>("wipe_from", a => a.WipeFrom, (a, v) => a.WipeFrom = v).Within(0, 1),
                 NullableNumber<FadeScreenFramesCutsceneActionData>("wipe_to", a => a.WipeTo, (a, v) => a.WipeTo = v).Within(0, 1),
+#pragma warning restore CS0618
             ],
             [CutsceneActionTypes.OpenScreen] =
             [
