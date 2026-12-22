@@ -122,7 +122,7 @@ Les moteurs courants valident un champ nombre de l'inspecteur de deux façons : 
 - `dotnet build CasaEngine.Editor.MonoGame.sln` : 0 erreur.
 - `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj --filter "FullyQualifiedName~InspectorHistoryShortcutTests"` : tout réussi. Ensuite, la suite complète, sans nouvel échec.
 - `bash Tools/check-docs.sh --strict` : 0 violation.
-- Recette manuelle de l'auteur (T1.3) : Entrée, tapé au clavier par un appui normal puis par un appui très bref, valide `Seed` et `Clip speed` dans l'éditeur réel.
+- Recette manuelle de l'auteur (T1.3, faite le 2026-12-22) : Entrée, tapé au clavier par un appui normal puis par un appui très bref, valide `Seed` et `Clip speed` dans l'éditeur réel.
 
 ---
 
@@ -164,7 +164,7 @@ Les moteurs courants valident un champ nombre de l'inspecteur de deux façons : 
 - Commit : `docs(samples): state what another preview entity does to the preview clip`
 - Validation du 2026-12-21 : `bash Tools/check-docs.sh --strict` : 0 violation. Étape relue en entier ; aucun code touché, donc ni build ni test.
 
-### 🧪 T1.3 — Recette de l'auteur : Entrée tapé au clavier
+### ✅ T1.3 — Recette de l'auteur : Entrée tapé au clavier
 
 - Objectif : trancher ce que les tests ne couvrent pas, c'est-à-dire l'éditeur réel avec sa source clavier et une vue d'aperçu.
 - Fichiers : ce plan seulement (note de recette).
@@ -184,7 +184,10 @@ Les moteurs courants valident un champ nombre de l'inspecteur de deux façons : 
   - Si les deux appuis valident les deux champs : ✅, avec un commit de ce plan seul, et le plan est clos.
   - Sinon : ⚠️ Blocked, avec dans la note quel appui échoue sur quel champ et les deux journaux. La suite est un plan à part (O1). ADR-0352 seulement si une décision d'architecture ou d'API en sort.
 - Commit : `docs(tasks): record the Enter commit recipe`
-- Statut du 2026-12-21 : 🧪, en attente de la recette à la main de l'auteur. Les étapes ci-dessus sont prêtes, dans l'éditeur Debug de cette branche (`chantier/inspector-enter-commit`). T1.1 et T1.2 sont faites ; aucune validation manuelle n'est possible par l'agent.
+- Statut du 2026-12-22 : ✅. Recette de l'auteur OK, faite sur les captures `D:/development/r7-runs/inspector-enter-20261222/` (rapport `inspector-enter-caps.md`). Citation de l'auteur : « Recette OK, fusionne — Je consigne la recette sur la branche et je fusionne dans le main local du moteur, sans push. Comme la branche part d'une base plus ancienne, j'intègre d'abord main 49f486154 et je relance les tests. » Le plan est clos.
+- Limites de la recette, relevées par le rapport de captures :
+  - les touches ont été envoyées par `SendInput` et non par un clavier physique ;
+  - Échap n'a aucun effet sur une saisie non validée : le comportement n'est pas cité par ce plan, donc ni attendu ni exclu.
 
 ---
 
