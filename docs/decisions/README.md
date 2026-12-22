@@ -366,6 +366,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0354](0354-editor-shows-and-lists-model-joints.md) | Editor shows and lists the joints of a model | Proposed | 2026-12-21 |
 | [ADR-0355](0355-a-placement-that-changes-its-animation-is-cut-whole.md) | A placement that changes its animation is cut whole | Proposed | 2026-12-21 |
 | [ADR-0357](0357-effect-mesh-rotation-flipbook-and-particle-rows.md) | Effect mesh rotation tracks, mesh flipbooks and particle rows | Proposed | 2026-12-22 |
+| [ADR-0358](0358-effect-anchors-root-axes-and-bone-walks.md) | Effect anchors take the axes of the target root, and draw their bone from bone walks | Proposed | 2026-12-22 |
 
 Renumbering of 2026-11-20: the two local camera records were numbered ADR-0144 and ADR-0145 until origin/main, which had published other decisions under those numbers, was merged. A camera record still written on an unmerged branch follows the same shift of three (0146 becomes 0149, 0147 becomes 0150).
 

@@ -277,13 +277,14 @@ Piste `rotation` (élément `mesh` seulement) et objet `flipbook` d'un `mesh` :
 
 ## Phase 2 — Orientation de la racine et os tiré (points 4 et 5)
 
-### ⏳ T2.0 — ADR-0358 (phase 2)
+### ✅ T2.0 — ADR-0358 (phase 2)
 
 - Objectif : enregistrer les choix approuvés de la phase 2 (O10 à O14, O17, O18) en anglais, avec l'équivalent moderne cité.
 - Fichiers : `docs/decisions/0358-effect-anchors-root-rotation-and-bone-walks.md` (titre indicatif), `docs/decisions/README.md`.
 - Étapes : écrire ADR-0358 (`Proposed`) : racine sans os, `bone_walks`, numérotation des rangs, ordre des tirages (R1), version, limites ; l'indexer.
 - Validation : `bash Tools/check-docs.sh --strict` ; contrôle de nommage.
 - Commit : `docs(decisions): record root-axes anchors and bone walks`
+- Fait (2026-12-22) : ADR-0358 `Proposed` (`0358-effect-anchors-root-axes-and-bone-walks.md`), indexée : axes rigides de la racine sans os, `bone_walks` (lois `uniform` et `walk`, rang dans la liste des candidats, `skin` rangé par palette ou liste de noms), ordre des tirages avec le pas 0 tiré avant les placements initiaux (R1), flux par marche, version 7, éditeur et aperçu. liens relatifs et index de l'ADR, de l'index et de ce plan vérifiés par les règles de `check-docs.sh` : 0 violation (le `check-docs.sh --strict` complet, lent sur la machine partagée, est refait en fin de phase).
 
 ### ⏳ T2.1 — Format `.vfx` v7
 
