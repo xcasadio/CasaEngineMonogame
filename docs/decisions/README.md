@@ -344,6 +344,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0328](0328-fallback-triangles-of-the-nearest-floor-query.md) | Fallback triangles lose the nearest floor query on their edge | Proposed | 2026-12-21 |
 | [ADR-0329](0329-material-depth-bias.md) | A material carries a depth bias applied by the rasterizer state | Proposed | 2026-12-21 |
 | [ADR-0330](0330-launch-arguments-reach-the-gameplay-code.md) | Launch arguments reach the gameplay code through the runtime context | Proposed | 2026-12-22 |
+| [ADR-0331](0331-remote-command-for-material-render-states.md) | The editor remote control sets the render states of a material | Proposed | 2026-12-22 |
 
 Renumbering of 2026-11-20: the two local camera records were numbered ADR-0144 and ADR-0145 until origin/main, which had published other decisions under those numbers, was merged. A camera record still written on an unmerged branch follows the same shift of three (0146 becomes 0149, 0147 becomes 0150).
 

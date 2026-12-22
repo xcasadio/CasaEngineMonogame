@@ -598,13 +598,14 @@ Ordre d'exécution : T2.1 → T2.8. A2 est porté par T2.3 et T2.4, A3 par T2.5 
   - Validation : build de `CasaEngine.Demos`, 0 erreur ; `DemoInputConfigurationTests` et `DemoMainMenuTests` : 25 sur 25. Démo lancée deux fois (`CASAENGINE_START_DEMO="Depth offset"`, capture à 4 s), code 0, aucun avertissement ni erreur dans `log.txt` : avec biais, la route et le passage sont entiers ; sans biais, des bandes du sol traversent la route sur toute sa longueur (z-fighting), la boîte et son ombre inchangées. Captures regardées, gardées hors du dépôt. `CASAENGINE_DEMO_CYCLE=30` : `result=PASS steps=209 failedChecks=0 errors=0` (205 + la nouvelle démo), les 4 mêmes avertissements qu'en T2.8 et T4.3. `check-docs --strict` (complet) : 0 violation.
   - **Reste à la main** : la touche B n'a pas été pressée dans la fenêtre (les deux états ont été posés par la variable de démarrage, qui appelle la même méthode).
 
-### ⏳ T3.5 — ADR de la commande distante des états de rendu (O16)
+### ✅ T3.5 — ADR de la commande distante des états de rendu (O16)
 
 - Objectif : enregistrer D29.
 - Fichiers : `docs/decisions/0331-remote-command-for-material-render-states.md` (numéro à revérifier), `docs/decisions/README.md`.
 - Étapes : ADR `Proposed` qui complète ADR-0093 (commandes de l'éditeur) et ADR-0329 : nom, paramètres, bornes, historique, lecture par `material.get`, états non couverts.
 - Validation : `check-docs --strict`.
 - Commit : `docs(decisions): record the remote command of the material render states`
+- **Fait le 2026-12-22.** [ADR-0331](../decisions/0331-remote-command-for-material-render-states.md) (`Proposed`), 0331 revérifié libre sur toutes les branches locales et distantes. Bornes fixées : `depth_bias` dans [-1, 1] (une unité déplace de 0,5 à 2 la profondeur de fenêtre mesurée, donc 1 dépasse déjà toute la plage), `slope_scale_depth_bias` dans [-100, 100] ; un fichier écrit à la main peut garder des valeurs finies plus larges. Noms comparés sans casse et rangés dans leur graphie canonique ; aucun changement si un argument est refusé. `check-docs --strict` : 0 violation.
 
 ### ⏳ T3.6 — Commande distante des états de rendu (O16)
 
