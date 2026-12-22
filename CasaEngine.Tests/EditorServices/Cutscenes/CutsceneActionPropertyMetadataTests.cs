@@ -39,6 +39,7 @@ public sealed class CutsceneActionPropertyMetadataTests
         ["FadeMusic.target_volume"] = new(Minimum: 0, Maximum: 1),
         ["FadeMusic.duration_seconds"] = new(Minimum: 0),
         ["FadeScreen.duration_seconds"] = new(Minimum: 0),
+        ["WaitSignal.timeout_seconds"] = new(Minimum: 0, IsMinimumExclusive: true),
         ["FadeScreen.wipe_from"] = new(Minimum: 0, Maximum: 1),
         ["FadeScreen.wipe_to"] = new(Minimum: 0, Maximum: 1),
         ["WaitFrames.frames"] = new(Minimum: 0),

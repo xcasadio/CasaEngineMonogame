@@ -46,6 +46,9 @@ public static class CutsceneActionSummary
             TintSpriteCutsceneActionData tintSprite => $"{action.Type}  {Text(tintSprite.EntityName)} → {Hex(tintSprite.Color)} over {Number(tintSprite.Duration)} s",
             ExitOnInputCutsceneActionData exitOnInput => $"{action.Type}  {Text(exitOnInput.Mapping)}: {(exitOnInput.Inputs.Count == 0 ? None : string.Join(", ", exitOnInput.Inputs))} → {Text(exitOnInput.NextCutscene)}",
             EventCutsceneActionData eventAction => $"{action.Type}  {Text(eventAction.Name)}",
+            WaitSignalCutsceneActionData waitSignal => waitSignal.TimeoutSeconds is { } timeout
+                ? $"{action.Type}  {Text(waitSignal.Name)}  timeout {Number(timeout)} s"
+                : $"{action.Type}  {Text(waitSignal.Name)}",
             PlayClipCutsceneActionData playClip => $"{action.Type}  {Text(playClip.EntityName)}: {Text(playClip.Clip)}",
             FaceEntityCutsceneActionData faceEntity => $"{action.Type}  {Text(faceEntity.EntityName)} → {Text(faceEntity.TowardName)}",
             MoveRelativeCutsceneActionData moveRelative => $"{action.Type}  {Text(moveRelative.EntityName)} → {Text(moveRelative.TowardName)}",

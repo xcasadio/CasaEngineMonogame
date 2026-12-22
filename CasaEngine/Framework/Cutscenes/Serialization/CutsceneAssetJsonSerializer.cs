@@ -380,6 +380,19 @@ public static class CutsceneAssetJsonSerializer
 
                 break;
 
+            case WaitSignalCutsceneActionData waitSignalAction:
+                if (waitSignalAction.Name != null)
+                {
+                    node["name"] = waitSignalAction.Name;
+                }
+
+                if (waitSignalAction.TimeoutSeconds is { } timeoutSeconds)
+                {
+                    node["timeout_seconds"] = timeoutSeconds;
+                }
+
+                break;
+
             case EventCutsceneActionData eventAction:
                 if (eventAction.Name != null)
                 {
@@ -563,6 +576,7 @@ public static class CutsceneAssetJsonSerializer
             CutsceneActionTypes.At => LoadAt(node),
             CutsceneActionTypes.ExitOnInput => LoadExitOnInput(node),
             CutsceneActionTypes.Event => LoadEvent(node),
+            CutsceneActionTypes.WaitSignal => LoadWaitSignal(node),
             CutsceneActionTypes.PlayClip => LoadPlayClip(node),
             CutsceneActionTypes.FaceEntity => LoadFaceEntity(node),
             CutsceneActionTypes.MoveRelative => LoadMoveRelative(node),
@@ -751,6 +765,14 @@ public static class CutsceneAssetJsonSerializer
         action.EntityName = ReadString(node, "entity", action.FormatErrors);
         action.Color = ReadColor(node, "color", action.FormatErrors);
         action.Duration = ReadNumber(node, "duration", action.FormatErrors);
+        return action;
+    }
+
+    private static WaitSignalCutsceneActionData LoadWaitSignal(JObject node)
+    {
+        var action = new WaitSignalCutsceneActionData();
+        action.Name = ReadString(node, "name", action.FormatErrors);
+        action.TimeoutSeconds = ReadNumber(node, "timeout_seconds", action.FormatErrors);
         return action;
     }
 

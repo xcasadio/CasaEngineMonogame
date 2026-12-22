@@ -16,6 +16,11 @@ public sealed class CutsceneDirector
     private readonly Dictionary<string, Entity> _roleBindings = new(StringComparer.Ordinal);
     private readonly Dictionary<string, float> _playParameters = new(StringComparer.Ordinal);
     private readonly Dictionary<string, RolePose> _rolePoses = new(StringComparer.Ordinal);
+    // Signals sent during the play and not consumed yet, by name (ADR-0344). Kept between plays and cleared, so that it
+    // only allocates when a new name is first seen.
+    private readonly Dictionary<string, int> _pendingSignals = new(StringComparer.Ordinal);
+    private readonly List<string> _signalWaits = [];
+    private string _activeActionSignalName;
     private CutsceneAsset _currentAsset;
     private CutsceneValidationResult _lastValidation = new();
     private CoroutineHandle _activeHandle = CoroutineHandle.Invalid;
@@ -179,6 +184,95 @@ public sealed class CutsceneDirector
 
     public bool IsPlaying => _activeHandle.IsValid && Coroutines.IsRunning(_activeHandle);
 
+    /// <summary>
+    /// Sends the signal <paramref name="name"/> to the play in progress (ADR-0344). The first <c>WaitSignal</c> of that name
+    /// that waits, or that is reached later in the same play, consumes it and lets the sequence go on at its next check. A
+    /// signal nobody consumed is kept for the rest of the play and forgotten when it ends, is stopped or is replaced. Without a
+    /// play in progress nothing is done. Names compare ordinally. May be called from a handler of <see cref="EventRaised"/>.
+    /// </summary>
+    /// <exception cref="ArgumentException"><paramref name="name"/> is null, empty or blank.</exception>
+    public void Signal(string name)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            throw new ArgumentException("A signal has a name.", nameof(name));
+        }
+
+        if (_state != CutsceneRuntimeState.Playing || _endRaised)
+        {
+            return;
+        }
+
+        _pendingSignals[name] = _pendingSignals.TryGetValue(name, out int count) ? count + 1 : 1;
+    }
+
+    /// <summary>True while a <c>WaitSignal</c> of the play in progress waits for <paramref name="name"/> (ADR-0344).</summary>
+    public bool IsWaitingForSignal(string name)
+    {
+        for (int index = 0; index < _signalWaits.Count; index++)
+        {
+            if (string.Equals(_signalWaits[index], name, StringComparison.Ordinal))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>Consumes one signal of that name sent to the play identified by <paramref name="playToken"/>, if there is one.</summary>
+    internal bool TryConsumeSignal(string name, int playToken)
+    {
+        if (!IsPlayingToken(playToken) || !_pendingSignals.TryGetValue(name, out int count) || count <= 0)
+        {
+            return false;
+        }
+
+        _pendingSignals[name] = count - 1;
+        return true;
+    }
+
+    /// <summary>Notes that a WaitSignal of the play waits, for <see cref="IsWaitingForSignal"/> and the debug snapshot.</summary>
+    internal void BeginSignalWait(string name, int playToken)
+    {
+        if (!IsPlayingToken(playToken))
+        {
+            return;
+        }
+
+        _signalWaits.Add(name);
+        _activeActionType = CutsceneActionTypes.WaitSignal;
+        _activeActionEntityName = null;
+        _activeActionDestination = null;
+        _activeActionSignalName = name;
+        _activeActionState = "Waiting";
+        _activeActionStopReason = string.Empty;
+    }
+
+    /// <summary>Notes how a WaitSignal of the play ended: <paramref name="stopReason"/> is <c>Signal</c> or <c>Timeout</c>.</summary>
+    internal void EndSignalWait(string name, int playToken, string state, string stopReason)
+    {
+        if (playToken != _playToken)
+        {
+            return;
+        }
+
+        _signalWaits.Remove(name);
+        if (stopReason != null && _state == CutsceneRuntimeState.Playing)
+        {
+            _activeActionType = CutsceneActionTypes.WaitSignal;
+            _activeActionSignalName = name;
+            _activeActionState = state;
+            _activeActionStopReason = stopReason;
+        }
+    }
+
+    private void ClearSignals()
+    {
+        _pendingSignals.Clear();
+        _signalWaits.Clear();
+    }
+
     /// <summary>Plays an asset that binds no role. An asset that declares roles is invalid for this call.</summary>
     public void Play(CutsceneAsset asset)
     {
@@ -246,6 +340,7 @@ public sealed class CutsceneDirector
         _roleBindings.Clear();
         _playParameters.Clear();
         _rolePoses.Clear();
+        ClearSignals();
         // Copied first, so that the check below reads the bindings the actions will read: role names compare ordinally,
         // whatever the comparer of the caller's dictionary.
         if (roles != null)
@@ -325,7 +420,8 @@ public sealed class CutsceneDirector
                 _activeActionEntityName,
                 _activeActionDestination,
                 _activeActionState,
-                _activeActionStopReason);
+                _activeActionStopReason,
+                _activeActionSignalName);
     }
 
     public override string ToString()
@@ -558,10 +654,12 @@ public sealed class CutsceneDirector
         _endRaised = true;
         StopInputWatch();
 
-        // The bindings, the parameters and the recorded poses end with their play, before a handler can start the next one with its own.
+        // The bindings, the parameters, the recorded poses and the signals end with their play, before a handler can start the
+        // next one with its own.
         _roleBindings.Clear();
         _playParameters.Clear();
         _rolePoses.Clear();
+        ClearSignals();
         EventHandler<CutsceneEndedEventArgs> handler = Ended;
         if (handler == null)
         {
@@ -793,5 +891,6 @@ public sealed class CutsceneDirector
         _activeActionDestination = null;
         _activeActionState = null;
         _activeActionStopReason = null;
+        _activeActionSignalName = null;
     }
 }

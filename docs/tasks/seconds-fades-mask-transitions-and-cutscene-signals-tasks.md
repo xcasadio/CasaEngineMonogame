@@ -264,7 +264,7 @@ Aucune : les choix sont dans « Points à valider ». Contraintes de cadrage don
 
 ## Phase 2 — E8 : attente d'un signal
 
-### ⏳ T2.1 — `CutsceneDirector.Signal` et action `WaitSignal`
+### ✅ T2.1 — `CutsceneDirector.Signal` et action `WaitSignal`
 
 - Objectif : le jeu relâche une séquence retenue (P4, P5, P6).
 - Fichiers : `CasaEngine/Framework/Cutscenes/CutsceneDirector.cs`, nouveau `WaitSignalCutsceneActionData.cs`, `CutsceneActionTypes.cs`, `Serialization/CutsceneAssetJsonSerializer.cs`, `CutsceneValidator.cs`, `CutsceneActionCoroutineFactory.cs`, nouveau `CasaEngine.Tests/Cutscenes/WaitSignalCutsceneActionTests.cs`.
@@ -276,6 +276,7 @@ Aucune : les choix sont dans « Points à valider ». Contraintes de cadrage don
   5. Tests : signal avant et après l'action, deux signaux pour deux attentes, signal d'un autre nom ignoré, délai sur les deux horloges, `Stop` pendant l'attente, `Signal` appelé dans un gestionnaire d'`EventRaised`, `Play` qui efface les signaux mémorisés, branches de `Parallel`.
 - Validation : build, tests.
 - Commit : `feat(cutscenes): wait for a signal from the game`
+- Note (2026-12-22) : `WaitSignalCutsceneActionData`, `CutsceneDirector.Signal`, `IsWaitingForSignal`, compteurs par nom (dictionnaire gardé, vidé à `Play`, `Stop` et fin de lecture), instruction sans allocation ; délai par `WaitFor` (pas exacts sur l'horloge avancée par le jeu) ; `CutsceneDebugSnapshot.ActiveActionSignalName` (constructeur additif) avec état `Waiting`/`Signalled`/`TimedOut` et raison `Signal`/`Timeout`. `Signal` refuse un nom vide (`ArgumentException`). Les tests de l'éditeur parcourent `CutsceneActionTypes` par réflexion : l'inscription minimale dans l'éditeur (catalogue, propriétés `name` et `timeout_seconds`, résumé, erreurs de format) est donc dans ce commit ; T2.2 fait le reste. Tests : `WaitSignalCutsceneActionTests` (23). Build des deux solutions : 0 erreur ; suite complète : 12569 réussis, 1 échec connu instable (`WalkMeshStep_WithSolidsAndPush_DoesNotAllocate`).
 
 ### ⏳ T2.2 — Éditeur : `WaitSignal`
 

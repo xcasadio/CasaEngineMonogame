@@ -287,6 +287,24 @@ public static class CutsceneValidator
 
                 break;
 
+            case WaitSignalCutsceneActionData waitSignalAction:
+                if (waitSignalAction.FormatErrors.ContainsKey("name"))
+                {
+                    ReportFormatError("name", waitSignalAction.FormatErrors, path, "WaitSignal", result);
+                }
+                else if (string.IsNullOrWhiteSpace(waitSignalAction.Name))
+                {
+                    result.AddError(path, "WaitSignal.name is required.");
+                }
+
+                ReportFormatError("timeout_seconds", waitSignalAction.FormatErrors, path, "WaitSignal", result);
+                if (waitSignalAction.TimeoutSeconds is { } timeoutSeconds && !(timeoutSeconds > 0f))
+                {
+                    result.AddError(path, $"WaitSignal.timeout_seconds must be greater than zero, but is {timeoutSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture)}.");
+                }
+
+                break;
+
             case EventCutsceneActionData eventAction:
                 if (eventAction.FormatErrors.ContainsKey("name"))
                 {

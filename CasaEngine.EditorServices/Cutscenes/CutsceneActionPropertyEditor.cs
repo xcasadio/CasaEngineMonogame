@@ -83,6 +83,7 @@ public static class CutsceneActionPropertyEditor
             AtCutsceneActionData at => at.FormatErrors,
             ExitOnInputCutsceneActionData exitOnInput => exitOnInput.FormatErrors,
             EventCutsceneActionData eventAction => eventAction.FormatErrors,
+            WaitSignalCutsceneActionData waitSignal => waitSignal.FormatErrors,
             PlayClipCutsceneActionData playClip => playClip.FormatErrors,
             FaceEntityCutsceneActionData faceEntity => faceEntity.FormatErrors,
             MoveRelativeCutsceneActionData moveRelative => moveRelative.FormatErrors,
@@ -232,6 +233,11 @@ public static class CutsceneActionPropertyEditor
                 Text<TintSpriteCutsceneActionData>("entity", a => a.EntityName, (a, v) => a.EntityName = v).Means(CutsceneActionPropertySemantic.Entity),
                 NullableColor<TintSpriteCutsceneActionData>("color", a => a.Color, (a, v) => a.Color = v),
                 NullableNumber<TintSpriteCutsceneActionData>("duration", a => a.Duration, (a, v) => a.Duration = v).Within(0),
+            ],
+            [CutsceneActionTypes.WaitSignal] =
+            [
+                Text<WaitSignalCutsceneActionData>("name", a => a.Name, (a, v) => a.Name = v),
+                NullableNumber<WaitSignalCutsceneActionData>("timeout_seconds", a => a.TimeoutSeconds, (a, v) => a.TimeoutSeconds = v).Within(0, null, true),
             ],
             [CutsceneActionTypes.Event] =
             [

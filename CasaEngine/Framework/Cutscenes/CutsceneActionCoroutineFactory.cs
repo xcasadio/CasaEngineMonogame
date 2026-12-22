@@ -447,6 +447,31 @@ internal static class CutsceneActionCoroutineFactory
                     break;
                 }
 
+            case WaitSignalCutsceneActionData waitSignalAction:
+                {
+                    string signalName = waitSignalAction.Name;
+                    if (owner.TryConsumeSignal(signalName, playToken))
+                    {
+                        // A signal sent before the action was reached: the sequence goes on in the same update.
+                        owner.EndSignalWait(signalName, playToken, "Signalled", WaitSignalInstruction.SignalReason);
+                        break;
+                    }
+
+                    float timeout = waitSignalAction.TimeoutSeconds.GetValueOrDefault();
+                    var waitSignal = new WaitSignalInstruction(owner, signalName, playToken, timeout > 0f ? WaitFor(owner, timeout) : null);
+                    owner.BeginSignalWait(signalName, playToken);
+                    try
+                    {
+                        yield return waitSignal;
+                    }
+                    finally
+                    {
+                        owner.EndSignalWait(signalName, playToken, waitSignal.State, waitSignal.StopReason);
+                    }
+                }
+
+                break;
+
             case EventCutsceneActionData eventAction:
                 owner.RaiseEvent(eventAction, playToken);
                 if (owner.IsPlayAborted(playToken))
@@ -2069,6 +2094,54 @@ internal static class CutsceneActionCoroutineFactory
 
         public bool IsCompleted(CoroutineUpdateContext context)
             => !_service.IsFading || _service.RampSerial != _rampSerial;
+    }
+
+    /// <summary>
+    /// Completes when the director holds a signal of its name for its play (ADR-0344), or when its delay, if any, is over.
+    /// Checked once per update of the director, on either clock. Allocation free.
+    /// </summary>
+    private sealed class WaitSignalInstruction : ICoroutineInstruction
+    {
+        public const string SignalReason = "Signal";
+        public const string TimeoutReason = "Timeout";
+
+        private readonly CutsceneDirector _owner;
+        private readonly string _name;
+        private readonly int _playToken;
+        private readonly ICoroutineInstruction _timeout;
+
+        public WaitSignalInstruction(CutsceneDirector owner, string name, int playToken, ICoroutineInstruction timeout)
+        {
+            _owner = owner;
+            _name = name;
+            _playToken = playToken;
+            _timeout = timeout;
+        }
+
+        /// <summary>Waiting, Signalled or TimedOut.</summary>
+        public string State { get; private set; } = "Waiting";
+
+        /// <summary>Null while waiting and when the wait was cut short (stop, replaced play); then Signal or Timeout.</summary>
+        public string StopReason { get; private set; }
+
+        public bool IsCompleted(CoroutineUpdateContext context)
+        {
+            if (_owner.TryConsumeSignal(_name, _playToken))
+            {
+                State = "Signalled";
+                StopReason = SignalReason;
+                return true;
+            }
+
+            if (_timeout != null && _timeout.IsCompleted(context))
+            {
+                State = "TimedOut";
+                StopReason = TimeoutReason;
+                return true;
+            }
+
+            return false;
+        }
     }
 
     /// <summary>Completes once no video of the screen is playing: each has ended or been skipped.</summary>
