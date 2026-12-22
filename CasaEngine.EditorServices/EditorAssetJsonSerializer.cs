@@ -181,6 +181,30 @@ internal static class EditorAssetJsonSerializer
         var alternativeKeyButtonNode = new JObject();
         SaveKeyButton(inputMapping.AlternativeKeyButton, alternativeKeyButtonNode);
         node.Add("alternative_key_button", alternativeKeyButtonNode);
+
+        // ADR-0336: only written when there is one, so a mapping without extra bindings saves as it always did.
+        if (inputMapping.AdditionalBindings.Count > 0)
+        {
+            var bindingsNode = new JArray();
+            foreach (var binding in inputMapping.AdditionalBindings)
+            {
+                var bindingNode = new JObject();
+                if (binding.IsHalfAxis)
+                {
+                    bindingNode.Add("analog_axis", binding.AnalogAxis.ToString());
+                    bindingNode.Add("invert", binding.Invert);
+                    bindingNode.Add("dead_zone", binding.DeadZone);
+                }
+                else
+                {
+                    SaveKeyButton(binding.KeyButton, bindingNode);
+                }
+
+                bindingsNode.Add(bindingNode);
+            }
+
+            node.Add("additional_bindings", bindingsNode);
+        }
     }
 
     private static void SaveKeyButton(KeyButton keyButton, JObject node)

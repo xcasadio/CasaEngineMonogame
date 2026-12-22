@@ -172,7 +172,7 @@ Seules les affirmations dont je suis sûr sont écrites sans réserve ; les autr
 
 ## Phase 1 — Liaisons multiples (fonction 3)
 
-### ⏳ T1.1 — Format : `additional_bindings` sur une entrée de mapping
+### ✅ T1.1 — Format : `additional_bindings` sur une entrée de mapping
 
 - Objectif : une entrée lit et écrit un nombre quelconque de liaisons en plus des deux existantes.
 - Fichiers : `CasaEngine/Framework/Input/InputMapping.cs`, nouveau type de liaison (par exemple `CasaEngine/Framework/Input/InputBinding.cs`), `CasaEngine.EditorServices/EditorAssetJsonSerializer.cs`, `CasaEngine.Tests/Input/ButtonsMappingAssetLoaderTests.cs`.
@@ -183,6 +183,7 @@ Seules les affirmations dont je suis sûr sont écrites sans réserve ; les autr
   4. Tests : chargement sans la clé (inchangé), avec touches, boutons et demi-axes, aller-retour d'écriture, valeurs invalides refusées.
 - Validation : build des deux solutions, tests.
 - Commit : `feat(input): let a mapping entry bind any number of inputs`
+- Note de validation : `InputBinding` (touche ou bouton, ou demi-axe de manette avec seuil dans ]0, 1]), `InputMapping.AdditionalBindings` et `AddBinding`, lecture stricte de `additional_bindings` (erreur `InvalidDataException` qui nomme l'entrée, l'index et la clé), écriture éditeur seulement si la liste n'est pas vide. Gameplay : `Pressed` vrai si une liaison quelconque l'est, `Value` inchangée. Les deux solutions buildent (0 erreur) ; tests 12508/12509, le seul échec `WalkMeshStep_DoesNotAllocate` (instable connu) passe seul ; 31 tests de `ButtonsMappingAssetLoaderTests` dont 21 nouveaux. O3 : aucune interface d'édition des mappings trouvée hors sérialiseur ; `CasaEngine.Demos/DemoInput.cs` décrit toujours les deux premières liaisons pour ses fiches (hors périmètre, non modifié).
 
 ### ⏳ T1.2 — Lecteur UI : N liaisons par action, demi-axes
 
