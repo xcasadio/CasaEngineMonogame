@@ -194,6 +194,12 @@ internal static class EditorAssetJsonSerializer
                     bindingNode.Add("analog_axis", binding.AnalogAxis.ToString());
                     bindingNode.Add("invert", binding.Invert);
                     bindingNode.Add("dead_zone", binding.DeadZone);
+
+                    // ADR-0338: only written when it is not the default, so an older binding saves as it was.
+                    if (binding.ReleaseThreshold != InputBinding.DefaultReleaseThreshold)
+                    {
+                        bindingNode.Add("release_threshold", binding.ReleaseThreshold);
+                    }
                 }
                 else
                 {

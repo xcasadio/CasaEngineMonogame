@@ -910,6 +910,51 @@ public sealed class UINavigationInputTests
     }
 
     [Fact]
+    public void AHeldHalfAxis_DoesNotMoveAgain_WhenItDipsAboveItsReleasePoint_AndMovesOnceReleasedBelowIt()
+    {
+        var mapping = Mapping(initialDelayMs: 10000, intervalMs: 10000);
+        mapping.Buttons[3].AddBinding(InputBinding.ForHalfAxis(AnalogAxis.LeftStickY, invert: true, deadZone: 0.5f));
+        var navigation = Ready(mapping);
+
+        _axes[AnalogAxis.LeftStickY] = -0.6f;
+        Step(navigation);
+        Assert.Equal("btnB", Focused());
+
+        _axes[AnalogAxis.LeftStickY] = -0.4f;
+        Step(navigation);
+        _axes[AnalogAxis.LeftStickY] = -0.6f;
+        Step(navigation);
+        Assert.Equal("btnB", Focused());
+
+        _axes[AnalogAxis.LeftStickY] = -0.3f;
+        Step(navigation);
+        _axes[AnalogAxis.LeftStickY] = -0.4f;
+        Step(navigation);
+        Assert.Equal("btnB", Focused());
+
+        _axes[AnalogAxis.LeftStickY] = -0.6f;
+        Step(navigation);
+        Assert.Equal("btnC", Focused());
+    }
+
+    [Fact]
+    public void AHalfAxisWithAReleaseThresholdOfOne_MovesAgain_AfterADipBelowItsThreshold()
+    {
+        var mapping = Mapping(initialDelayMs: 10000, intervalMs: 10000);
+        mapping.Buttons[3].AddBinding(InputBinding.ForHalfAxis(AnalogAxis.LeftStickY, invert: true, deadZone: 0.5f, releaseThreshold: 1f));
+        var navigation = Ready(mapping);
+
+        _axes[AnalogAxis.LeftStickY] = -0.6f;
+        Step(navigation);
+        _axes[AnalogAxis.LeftStickY] = -0.4f;
+        Step(navigation);
+        _axes[AnalogAxis.LeftStickY] = -0.6f;
+        Step(navigation);
+
+        Assert.Equal("btnC", Focused());
+    }
+
+    [Fact]
     public void AHalfAxisHeldThroughASuspension_FiresNothing_UntilItIsReleased()
     {
         var mapping = Mapping(initialDelayMs: 10, intervalMs: 10);

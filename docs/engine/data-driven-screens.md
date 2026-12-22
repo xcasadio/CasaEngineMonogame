@@ -1,11 +1,11 @@
 # Data-driven screens
 
 > **Status:** Implemented
-> **Verified against:** `e662f842a`
+> **Verified against:** `3237decb3`
 > **Summary:** How a project with no gameplay DLL opens XAML screens, wires buttons to data-declared command actions, navigates with a UI input mapping, fades, animates its elements, plays videos and chains timed screens from a startup cutscene.
 > **Code:** `CasaEngine/Framework/UI/DataDrivenScreen.cs`, `CasaEngine/Framework/UI/MGUI/UIScreenAsset.cs`, `CasaEngine/Framework/UI/UINavigationInput.cs`, `GameManager.OpenFirstScreen`
 
-A project with no gameplay DLL can open a XAML screen, wire its buttons to actions and change world from its data alone. The decisions are ADR-0078, ADR-0079, ADR-0080, ADR-0081, ADR-0082, ADR-0334, ADR-0335, ADR-0336 and ADR-0337. `Projects/SampleProject` is the working example, and `Projects/PixelUiSample` adds a design resolution, a bitmap font, its own keys, a screen fade, a subtractive image, a fade when a screen opens, choices that fade and slide in after it, a marker on the focused button hidden during waits, several inputs per action and a title that navigates up and down only.
+A project with no gameplay DLL can open a XAML screen, wire its buttons to actions and change world from its data alone. The decisions are ADR-0078, ADR-0079, ADR-0080, ADR-0081, ADR-0082, ADR-0334, ADR-0335, ADR-0336, ADR-0337 and ADR-0338. `Projects/SampleProject` is the working example, and `Projects/PixelUiSample` adds a design resolution, a bitmap font, its own keys, a screen fade, a subtractive image, a fade when a screen opens, choices that fade and slide in after it, a marker on the focused button hidden during waits, several inputs per action and a title that navigates up and down only.
 
 A project with a DLL keeps every existing path: a `XamlUIScreenBase` subclass reads none of the fields below. `FirstScreenName` applies to every project, though: a value left in a project with a DLL opens that screen, and one that names no screen stops the game when the first world loads.
 
@@ -268,12 +268,13 @@ An entry can bind more than its two inputs with `additional_bindings` (ADR-0336)
 "additional_bindings": [
   { "input_device": "Keyboard", "key": "Enter" },
   { "input_device": "GamePad", "game_pad_button": "Start" },
-  { "analog_axis": "LeftStickY", "invert": true, "dead_zone": 0.5 }
+  { "analog_axis": "LeftStickY", "invert": true, "dead_zone": 0.5, "release_threshold": 0.75 }
 ]
 ```
 
 - A key button gives `input_device` and the field of that device only: `key` for `Keyboard`, `game_pad_button` for `GamePad`, `mouse_button` for `Mouse`. The names are those of the enums, compared without case. A number is refused.
 - A half axis gives `analog_axis`: `LeftStickX`, `LeftStickY`, `RightStickX`, `RightStickY` or `Triggers`, the right trigger minus the left one. It is held while the axis value, negated when `invert` is `true`, is at or above `dead_zone`. `invert` is `false` by default and `dead_zone` 0.75, which must be greater than 0 and at most 1. A binding with both `analog_axis` and `input_device` is refused.
+- Once held, a half axis stays held until its value drops below `dead_zone` times `release_threshold`, so a stick resting on the threshold does not press again and again (ADR-0338). `release_threshold` is a fraction greater than 0 and at most 1, 0.75 by default, the value Unity's source gives its `buttonReleaseThreshold`. 1 releases the axis below `dead_zone`, with no hysteresis. It is written back only when it is not the default. The UI and gameplay both apply it.
 - The UI reads every binding, its first two inputs included: an action is held while any of them is. A half axis binds only a direction, so the left stick can move the focus next to the D-pad. Repeat treats it like a held key.
 - For gameplay, `Pressed` is true while any binding is held. `Value` still comes from the entry's own analog fields.
 - The editor writes `additional_bindings` only when the list is not empty.
@@ -508,7 +509,7 @@ A project's mapping stops the game at one of two moments. While the game initial
 - An `animate` drives one property. There is no nested storyboard, no keyframe and no loop: chain several `animate` and a `wait_animations`.
 - A `Thickness` path, such as `Margin`, and the other paths that are neither a float, a `Vector2` nor a `Color` cannot be animated from a screen.
 - `navigation_directions` applies to the whole screen, not to a part of it. Without a mapping it is refused rather than ignored.
-- A half axis has one threshold: it is released below the same `dead_zone` it was pressed at, so a stick held right on the threshold can flicker. No hysteresis is added.
+- `release_threshold` is set per binding: there is no project-wide setting.
 - The left stick of the sample has not been tried on a real gamepad: half axes are proved on injected values only.
 - `FirstScreenName` runs once, on the first world. A world loaded later opens a screen from its startup cutscene, see [Timed screens from a cutscene](#timed-screens-from-a-cutscene).
 - A marker of `focus_markers` jumps with the focus, nothing slides it, and it stays hidden until a focus arrives. With `default_focus`, that is the third `Update` after the load. Without it, a first screen gets no focus before the first key or gamepad press or a click: MGUI's input mode starts as Pointer, and MGUI gives no focus in that mode.

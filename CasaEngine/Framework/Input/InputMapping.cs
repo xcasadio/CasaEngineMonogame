@@ -23,6 +23,9 @@ public class InputMapping : ObjectBase
 
     private readonly List<InputBinding> _additionalBindings = new();
 
+    // Whether each additional binding was held on the last update, for the release threshold of a half axis (ADR-0338).
+    private readonly List<bool> _isAdditionalBindingHeld = new();
+
     /// <summary>
     /// The inputs bound after <see cref="KeyButton"/> and <see cref="AlternativeKeyButton"/>, in order (ADR-0336). Empty
     /// when the file has no <c>additional_bindings</c>. The entry is pressed when any of them is held.
@@ -39,6 +42,7 @@ public class InputMapping : ObjectBase
     {
         ArgumentNullException.ThrowIfNull(binding);
         _additionalBindings.Add(binding);
+        _isAdditionalBindingHeld.Add(false);
     }
 
     internal void Update(KeyboardManager keyboardManager, MouseManager mouseManager, GamePadManager gamePadManager)
@@ -75,23 +79,25 @@ public class InputMapping : ObjectBase
             Pressed = valueRaw >= DeadZone;
         }
 
-        if (!Pressed && _additionalBindings.Count > 0)
+        // Every binding is read, even once the entry is pressed: a half axis needs its own state for its release threshold.
+        if (_additionalBindings.Count > 0
+            && UpdateAdditionalBindings(keyboardManager, mouseManager, gamePadManager.GetGamePad(GamePadNumber)))
         {
-            Pressed = IsAnyAdditionalBindingPressed(keyboardManager, mouseManager, gamePadManager.GetGamePad(GamePadNumber));
+            Pressed = true;
         }
     }
 
-    private bool IsAnyAdditionalBindingPressed(KeyboardManager keyboardManager, MouseManager mouseManager, GamePad gamePad)
+    private bool UpdateAdditionalBindings(KeyboardManager keyboardManager, MouseManager mouseManager, GamePad gamePad)
     {
+        bool isAnyHeld = false;
         for (int i = 0; i < _additionalBindings.Count; i++)
         {
-            if (_additionalBindings[i].IsPressed(keyboardManager, mouseManager, gamePad))
-            {
-                return true;
-            }
+            bool isHeld = _additionalBindings[i].IsPressed(keyboardManager, mouseManager, gamePad, _isAdditionalBindingHeld[i]);
+            _isAdditionalBindingHeld[i] = isHeld;
+            isAnyHeld |= isHeld;
         }
 
-        return false;
+        return isAnyHeld;
     }
 
     public override void Load(JObject element)
@@ -116,6 +122,7 @@ public class InputMapping : ObjectBase
     private void LoadAdditionalBindings(JObject element)
     {
         _additionalBindings.Clear();
+        _isAdditionalBindingHeld.Clear();
 
         if (element["additional_bindings"] is not { } bindings)
         {
@@ -136,7 +143,7 @@ public class InputMapping : ObjectBase
                 throw Invalid($"{location} must be an object, but is a {bindingArray[i].Type}.");
             }
 
-            _additionalBindings.Add(binding.ContainsKey("analog_axis") ? ReadHalfAxis(binding, location) : ReadKeyButton(binding, location));
+            AddBinding(binding.ContainsKey("analog_axis") ? ReadHalfAxis(binding, location) : ReadKeyButton(binding, location));
         }
     }
 
@@ -179,7 +186,23 @@ public class InputMapping : ObjectBase
             }
         }
 
-        return InputBinding.ForHalfAxis(axis, invert, deadZone);
+        float releaseThreshold = InputBinding.DefaultReleaseThreshold;
+        if (binding["release_threshold"] is { } releaseToken)
+        {
+            if (releaseToken.Type is not (JTokenType.Float or JTokenType.Integer))
+            {
+                throw Invalid($"{location}.release_threshold must be a number, but is a {releaseToken.Type}.");
+            }
+
+            releaseThreshold = releaseToken.GetSingle();
+            if (!(releaseThreshold > 0f && releaseThreshold <= 1f))
+            {
+                throw Invalid(
+                    $"{location}.release_threshold is {releaseThreshold.ToString(System.Globalization.CultureInfo.InvariantCulture)}: it must be greater than 0 and at most 1, a fraction of dead_zone.");
+            }
+        }
+
+        return InputBinding.ForHalfAxis(axis, invert, deadZone, releaseThreshold);
     }
 
     /// <summary>The form of <c>key_button</c>. Only <c>input_device</c> and the field of that device are required.</summary>

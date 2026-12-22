@@ -208,6 +208,9 @@ public class ButtonsMappingAssetLoaderTests
     [InlineData("""[ { "analog_axis": "LeftStickX", "dead_zone": 1.5 } ]""", "dead_zone")]
     [InlineData("""[ { "analog_axis": "LeftStickX", "dead_zone": "0.5" } ]""", "dead_zone")]
     [InlineData("""[ { "analog_axis": "LeftStickX", "invert": 1 } ]""", "invert")]
+    [InlineData("""[ { "analog_axis": "LeftStickX", "release_threshold": 0 } ]""", "release_threshold is 0")]
+    [InlineData("""[ { "analog_axis": "LeftStickX", "release_threshold": 1.5 } ]""", "release_threshold is 1.5")]
+    [InlineData("""[ { "analog_axis": "LeftStickX", "release_threshold": "0.5" } ]""", "release_threshold must be a number")]
     [InlineData("""[ { "analog_axis": "LeftStickX", "input_device": "GamePad" } ]""", "both")]
     public void AMalformedAdditionalBinding_FailsTheLoad_NamingTheEntryAndTheKey(string bindings, string expected)
     {
@@ -231,6 +234,84 @@ public class ButtonsMappingAssetLoaderTests
         var binding = InputBinding.ForHalfAxis(AnalogAxis.LeftStickX, invert, deadZone);
 
         Assert.Equal(expected, binding.IsHeldAt(value));
+    }
+
+    // ADR-0338: the release threshold of a half axis.
+
+    [Fact]
+    public void AHalfAxis_HasTheDefaultReleaseThreshold_WhenTheFileGivesNone_AndReadsTheOneItGives()
+    {
+        var mapping = new ButtonsMapping();
+        mapping.Load(MappingWithEntry("""
+            [
+              { "analog_axis": "LeftStickY", "dead_zone": 0.5 },
+              { "analog_axis": "LeftStickX", "dead_zone": 0.8, "release_threshold": 0.5 },
+              { "analog_axis": "Triggers", "release_threshold": 1 }
+            ]
+            """));
+
+        var bindings = mapping.Buttons[0].AdditionalBindings;
+        Assert.Equal(0.75f, InputBinding.DefaultReleaseThreshold);
+        Assert.Equal(InputBinding.DefaultReleaseThreshold, bindings[0].ReleaseThreshold);
+        Assert.Equal(0.375f, bindings[0].ReleasePoint);
+        Assert.Equal(0.5f, bindings[1].ReleaseThreshold);
+        Assert.Equal(0.4f, bindings[1].ReleasePoint, 5);
+        Assert.Equal(1f, bindings[2].ReleaseThreshold);
+    }
+
+    [Fact]
+    public void AReleaseThreshold_IsWrittenBack_OnlyWhenItIsNotTheDefault()
+    {
+        var mapping = new ButtonsMapping();
+        mapping.Load(MappingWithEntry("""
+            [
+              { "analog_axis": "LeftStickY", "dead_zone": 0.5 },
+              { "analog_axis": "LeftStickX", "dead_zone": 0.5, "release_threshold": 0.5 }
+            ]
+            """));
+
+        Assert.True(EditorAssetJsonSerializer.TrySerialize(mapping, out var document));
+
+        var written = (JArray)document["buttons"]![0]!["additional_bindings"]!;
+        Assert.False(((JObject)written[0]).ContainsKey("release_threshold"));
+        Assert.Equal(0.5f, written[1]["release_threshold"]!.Value<float>());
+
+        var reloaded = new ButtonsMapping();
+        reloaded.Load(document);
+        Assert.Equal(InputBinding.DefaultReleaseThreshold, reloaded.Buttons[0].AdditionalBindings[0].ReleaseThreshold);
+        Assert.Equal(0.5f, reloaded.Buttons[0].AdditionalBindings[1].ReleaseThreshold);
+    }
+
+    [Theory]
+    [InlineData(false, 0.4f, false, false)]
+    [InlineData(false, 0.4f, true, true)]
+    [InlineData(false, 0.375f, true, true)]
+    [InlineData(false, 0.37f, true, false)]
+    [InlineData(false, 0.5f, false, true)]
+    [InlineData(true, -0.4f, true, true)]
+    [InlineData(true, -0.37f, true, false)]
+    public void AHeldHalfAxis_IsReleasedOnlyBelowItsReleasePoint(bool invert, float value, bool wasHeld, bool expected)
+    {
+        var binding = InputBinding.ForHalfAxis(AnalogAxis.LeftStickX, invert, 0.5f, 0.75f);
+
+        Assert.Equal(expected, binding.IsHeldAt(value, wasHeld));
+    }
+
+    [Fact]
+    public void AReleaseThresholdOfOne_ReleasesAtThePressThreshold()
+    {
+        var binding = InputBinding.ForHalfAxis(AnalogAxis.LeftStickX, false, 0.5f, 1f);
+
+        Assert.True(binding.IsHeldAt(0.5f, true));
+        Assert.False(binding.IsHeldAt(0.49f, true));
+    }
+
+    [Fact]
+    public void AHalfAxis_RefusesAReleaseThresholdOutOfRange()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => InputBinding.ForHalfAxis(AnalogAxis.LeftStickX, false, 0.5f, 0f));
+        Assert.Throws<ArgumentOutOfRangeException>(() => InputBinding.ForHalfAxis(AnalogAxis.LeftStickX, false, 0.5f, 1.01f));
+        Assert.Throws<ArgumentOutOfRangeException>(() => InputBinding.ForHalfAxis(AnalogAxis.LeftStickX, false, 0.5f, float.NaN));
     }
 
     [Fact]

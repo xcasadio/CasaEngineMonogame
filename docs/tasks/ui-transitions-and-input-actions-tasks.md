@@ -200,6 +200,15 @@ Seules les affirmations dont je suis sûr sont écrites sans réserve ; les autr
 
 ---
 
+### ✅ T1.3 — Hystérésis du relâchement d'un demi-axe (O2)
+
+- Objectif : décision de l'auteur du 2026-12-22 sur O2 : un demi-axe de `additional_bindings` tenu n'est relâché que sous un seuil plus bas que son seuil d'appui, réglable.
+- Fichiers : `CasaEngine/Framework/Input/InputBinding.cs`, `CasaEngine/Framework/Input/InputMapping.cs`, `CasaEngine/Framework/UI/UINavigationInput.cs`, `CasaEngine.EditorServices/EditorAssetJsonSerializer.cs`, tests, `docs/engine/data-driven-screens.md`, `docs/decisions/0338-half-axis-release-threshold.md`.
+- Étapes : clé optionnelle `release_threshold`, fraction de `dead_zone` dans ]0, 1], 0,75 par défaut (valeur par défaut dans le source d'Unity de `InputSettings.buttonReleaseThreshold`, lue le 2026-12-22 ; la page de documentation ne donne pas de défaut) ; écrite seulement si elle diffère du défaut ; lecteur UI et lecteur de gameplay.
+- Validation : build, tests.
+- Commit : `feat(input): release a held half axis below a lower threshold`
+- Note de validation : `InputBinding.ReleaseThreshold`, `ReleasePoint`, `IsHeldAt(valeur, wasHeld)`, surcharges additives de `ForHalfAxis` et `IsPressed`. `UINavigationInput` passe l'état tenu de l'image précédente (une entrée ignorée jusqu'au relâchement comptée comme tenue) ; `InputMapping.Update` garde un état par liaison et lit toutes les liaisons à chaque mise à jour. 16 nouveaux tests (14 dans `ButtonsMappingAssetLoaderTests`, 2 dans `UINavigationInputTests`). Le chemin de gameplay n'est couvert que par `IsHeldAt` : `GamePad` n'a pas d'état injectable. Aucune allocation par image (tableaux et liste créés au chargement). ADR-0338.
+
 ## Phase 2 — Animations d'éléments (fonction 1)
 
 ### ✅ T2.1 — Format : actions `animate` et `wait_animations`
@@ -299,7 +308,7 @@ Seules les affirmations dont je suis sûr sont écrites sans réserve ; les autr
 | Réf | Sujet | Tâche concernée |
 |---|---|---|
 | O1 | Mesuré le 2026-12-22 (bureau sans affichage des tests) : pendant une attente, le survol d'un bouton ne déplace pas le focus (test `TheMouseOverAButtonDuringAWait_DoesNotMoveTheFocus`) ; un clic sur un autre bouton déplace le focus MGUI vers ce bouton, sa commande étant ignorée (`DataDrivenScreen.Remember`). Décision de l'auteur le 2026-12-22 : toutes les entrées sont bloquées, souris comprise ; fait en T3.3 (amendement de l'ADR-0335). | T3.1, T3.3 |
-| O2 | Hystérésis du seuil d'un demi-axe (relâchement sous un seuil plus bas) : non demandée ; à ne pas ajouter sans besoin. | T1.2 |
+| O2 | Décision de l'auteur le 2026-12-22 : hystérésis ajoutée en T1.3 (`release_threshold`, ADR-0338). | T1.2, T1.3 |
 | O3 | Éditeur : aucune interface d'édition des mappings ni des commandes d'enveloppe n'a été trouvée hors sérialiseur ; si elle existe, elle doit montrer les nouvelles clés. | T1.1, T2.1 |
 | O4 | Résolu le 2026-12-22 : le format `.buttonsMapping` est décrit dans `docs/engine/data-driven-screens.md` (« The input mapping »), complété par « Several inputs for one action ». | T4.2 |
 

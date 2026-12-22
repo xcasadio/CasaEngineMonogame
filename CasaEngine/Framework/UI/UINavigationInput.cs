@@ -156,7 +156,7 @@ public sealed class UINavigationInput
     internal void Update(TimeSpan now, Func<KeyButton, bool> isHeld, Func<AnalogAxis, float> readAxis)
     {
         var read = _readBindings;
-        ReadBindings(read, isHeld, readAxis);
+        ReadBindings(read, _heldBindings, isHeld, readAxis);
 
         bool ignoresWhatIsHeld = !_hasReadDevices || IsSuspended;
         _hasReadDevices = true;
@@ -202,12 +202,15 @@ public sealed class UINavigationInput
         => slot.Axis == DirectionAxis.None
            || UIScreenNavigationDirectionsNames.Accepts(NavigationDirections, slot.Axis == DirectionAxis.Vertical);
 
-    private void ReadBindings(bool[] read, Func<KeyButton, bool> isHeld, Func<AnalogAxis, float> readAxis)
+    private void ReadBindings(bool[] read, bool[] held, Func<KeyButton, bool> isHeld, Func<AnalogAxis, float> readAxis)
     {
         for (int i = 0; i < read.Length; i++)
         {
+            // A half axis held on the last frame, or ignored until released, is released below its release point (ADR-0338).
             var halfAxis = _halfAxes[i];
-            read[i] = halfAxis != null ? halfAxis.IsHeldAt(readAxis(halfAxis.AnalogAxis)) : isHeld(_keyButtons[i]);
+            read[i] = halfAxis != null
+                ? halfAxis.IsHeldAt(readAxis(halfAxis.AnalogAxis), held[i] || _ignoredBindings[i])
+                : isHeld(_keyButtons[i]);
         }
     }
 
