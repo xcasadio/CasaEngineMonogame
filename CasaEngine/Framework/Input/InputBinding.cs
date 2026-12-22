@@ -9,7 +9,8 @@ namespace CasaEngine.Framework.Input;
 /// a key or a button, as <see cref="InputMapping.KeyButton"/> is, or one half of a gamepad axis, held while the value of
 /// the axis, negated when <see cref="Invert"/> is true, reaches <see cref="DeadZone"/>. Once held, a half axis is released
 /// only below <see cref="ReleasePoint"/>, a fraction <see cref="ReleaseThreshold"/> of <see cref="DeadZone"/>, so a stick
-/// that rests on the threshold does not flicker (ADR-0338).
+/// that rests on the threshold does not flicker (ADR-0338). A half axis with an <see cref="AxisDeadZone"/> reads the raw
+/// axis through it first (ADR-0342): raw value, dead zone, <see cref="Invert"/>, then the press and release thresholds.
 /// </summary>
 public sealed class InputBinding
 {
@@ -22,8 +23,9 @@ public sealed class InputBinding
     /// </summary>
     public const float DefaultReleaseThreshold = 0.75f;
 
-    private InputBinding(KeyButton keyButton, AnalogAxis analogAxis, bool invert, float deadZone, float releaseThreshold)
+    private InputBinding(KeyButton keyButton, AnalogAxis analogAxis, bool invert, float deadZone, float releaseThreshold, AxisDeadZone axisDeadZone = null)
     {
+        AxisDeadZone = axisDeadZone;
         KeyButton = keyButton;
         AnalogAxis = analogAxis;
         Invert = invert;
@@ -55,6 +57,13 @@ public sealed class InputBinding
     /// <summary>The value below which a held half axis is released: <see cref="DeadZone"/> times <see cref="ReleaseThreshold"/>.</summary>
     public float ReleasePoint => DeadZone * ReleaseThreshold;
 
+    /// <summary>
+    /// The continuous dead zone of a half axis (key <c>axis_dead_zone</c>, ADR-0342), null when it has none. With one, the axis
+    /// is read raw and rescaled through it before <see cref="Invert"/>, <see cref="DeadZone"/> and <see cref="ReleasePoint"/>
+    /// apply to the rescaled value. Without one, the axis is read as MonoGame filters it.
+    /// </summary>
+    public AxisDeadZone AxisDeadZone { get; }
+
     /// <summary>A binding of a key or a button.</summary>
     public static InputBinding ForKeyButton(KeyButton keyButton)
     {
@@ -76,6 +85,17 @@ public sealed class InputBinding
     /// is not greater than 0 and at most 1.
     /// </exception>
     public static InputBinding ForHalfAxis(AnalogAxis analogAxis, bool invert, float deadZone, float releaseThreshold)
+        => ForHalfAxis(analogAxis, invert, deadZone, releaseThreshold, null);
+
+    /// <summary>
+    /// A binding of one half of a gamepad axis, read raw through <paramref name="axisDeadZone"/> when it is not null, then
+    /// pressed at <paramref name="deadZone"/> and released below <paramref name="releaseThreshold"/> times it.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">
+    /// <paramref name="analogAxis"/> is not a gamepad axis, <paramref name="deadZone"/> or <paramref name="releaseThreshold"/>
+    /// is not greater than 0 and at most 1, or <paramref name="axisDeadZone"/> has a shape the axis does not accept.
+    /// </exception>
+    public static InputBinding ForHalfAxis(AnalogAxis analogAxis, bool invert, float deadZone, float releaseThreshold, AxisDeadZone axisDeadZone)
     {
         if (!IsGamePadAxis(analogAxis))
         {
@@ -92,7 +112,12 @@ public sealed class InputBinding
             throw new ArgumentOutOfRangeException(nameof(releaseThreshold), releaseThreshold, "The release threshold of a half axis must be greater than 0 and at most 1.");
         }
 
-        return new InputBinding(null, analogAxis, invert, deadZone, releaseThreshold);
+        if (axisDeadZone != null && !AxisDeadZone.Accepts(analogAxis, axisDeadZone.Shape))
+        {
+            throw new ArgumentOutOfRangeException(nameof(axisDeadZone), axisDeadZone.Shape, "Triggers accept an Axial dead zone only.");
+        }
+
+        return new InputBinding(null, analogAxis, invert, deadZone, releaseThreshold, axisDeadZone);
     }
 
     /// <summary>True for the axes a half axis may bind: the two sticks and the triggers.</summary>
@@ -131,6 +156,6 @@ public sealed class InputBinding
     /// <summary>True when the binding is held on the devices. <paramref name="wasHeld"/> only matters to a half axis.</summary>
     public bool IsPressed(KeyboardManager keyboardManager, MouseManager mouseManager, GamePad gamePad, bool wasHeld)
         => IsHalfAxis
-            ? IsHeldAt(ReadGamePadAxis(AnalogAxis, gamePad.CurrentState), wasHeld)
+            ? IsHeldAt(AxisDeadZone != null ? AxisDeadZone.Apply(AnalogAxis, gamePad.RawState) : ReadGamePadAxis(AnalogAxis, gamePad.CurrentState), wasHeld)
             : KeyButton.IsPressed(keyboardManager, mouseManager, gamePad);
 }

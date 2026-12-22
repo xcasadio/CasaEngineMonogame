@@ -393,14 +393,15 @@ Aucune : les choix sont dans « Points à valider ». Contraintes de cadrage don
 - Commit : `feat(input): rescale an analog mapping through an axis dead zone`
 - Note (2026-12-22) : `AxisDeadZoneShape` (`Axial`, `Radial`) et `AxisDeadZone` (immuable, `Lower`, `Upper`, `AreValidThresholds`, `Accepts`, `ApplyAxial`, `ApplyRadial`, `Apply(axis, in GamePadState)`), dans `CasaEngine/Framework/Input/AxisDeadZone.cs`. `InputMapping.AxisDeadZone` (null par défaut) : si elle est posée, l'entrée analogique lit `GamePad.RawState`, applique la zone morte, puis `Invert`, puis `Pressed = Value >= DeadZone` ; sinon le chemin existant est inchangé et l'état brut n'est jamais lu (testé). `Triggers` = droite − gauche, comme le chemin existant. Lecture : objet requis, `shape` par la lecture d'énumération exacte du plan voisin, `lower` et `upper` requis et numériques, `0 ≤ lower < upper ≤ 1`, `Triggers` en `Axial` seulement, souris refusée, clé refusée sur une entrée `DigitalInput` ; chaque erreur nomme l'entrée. Écriture par `EditorAssetJsonSerializer` seulement si la zone est posée. Tests : `CasaEngine.Tests/Input/AxisDeadZoneTests.cs` (calcul axial et radial, diagonale, gâchettes, refus, ordre brut → zone → inversion → seuil, entrée sans la clé, aller-retour, erreurs de chargement, aucune allocation). Builds des deux solutions : 0 erreur ; filtres Input, Navigation et Serializ : 592 réussis.
 
-### ⚠️ T4.3 — `axis_dead_zone` sur un demi-axe d'`additional_bindings`
+### ✅ T4.3 — `axis_dead_zone` sur un demi-axe d'`additional_bindings`
 
 - Objectif : C4.
-- Condition : la T1.1 du plan voisin est fusionnée dans `main` et la branche rebasée ; sinon ⚠️ Blocked (O6).
+- Condition : la T1.1 du plan voisin est fusionnée dans `main` et `main` fusionnée dans la branche (consigne du 2026-12-22 : merge, pas de rebase) ; sinon ⚠️ Blocked (O6).
 - Fichiers : `CasaEngine/Framework/Input/InputMapping.cs`, type de liaison du plan voisin, `EditorAssetJsonSerializer.cs`, tests liés.
 - Étapes : même clé dans un demi-axe, même ordre (P15) ; tests.
 - Validation : build des deux solutions, tests.
 - Commit : `feat(input): apply an axis dead zone to an additional stick binding`
+- Note (2026-12-22) : `InputBinding.AxisDeadZone` (null par défaut) et la surcharge additive `ForHalfAxis(axis, invert, deadZone, releaseThreshold, axisDeadZone)`, qui refuse une forme `Radial` sur `Triggers`. `IsPressed` lit alors `GamePad.RawState` à travers la zone morte, sinon l'état filtré comme avant. Interaction avec `release_threshold` (ADR-0338) : brut → zone morte → `invert` → `dead_zone` à l'appui, `dead_zone × release_threshold` à la relâche ; les deux seuils s'appliquent à la valeur remise à l'échelle. Lecture par la même fonction que l'entrée (`additional_bindings[i].axis_dead_zone`, erreurs nommant la liaison) ; la clé est refusée sur une liaison touche ou bouton. Écriture seulement si la zone est posée. Tests ajoutés à `AxisDeadZoneTests.cs` : appui et relâche sur la valeur remise à l'échelle avec inversion, liaison sans la clé (état brut jamais lu), refus radial sur les gâchettes, aller-retour, 4 erreurs de chargement. Builds des deux solutions : 0 erreur ; suite complète : 12821 réussis, 1 échec instable connu (`WalkMeshStep_WithSolidsAndPush_DoesNotAllocate`), réussi relancé seul.
 
 ### ⚠️ T4.4 — Démo et documentation
 
@@ -461,10 +462,10 @@ Aucune : les choix sont dans « Points à valider ». Contraintes de cadrage don
 | O3 | Tranché en T4.1 : état brut lu seulement à la demande, une fois par mise à jour ; coût non mesuré, nul pour un jeu qui ne s'en sert pas. | T4.1 |
 | O4 | `PlayerInputDemo` a-t-il un affichage de valeurs où ajouter le stick ? Non lu en détail. | T4.4 |
 | O5 | Tranché en T2.2 : barre mesurée sur la rangée Flow, estimée tant qu'aucune lecture ne l'a mesurée, comme `MoveTo`. | T2.2 |
-| O6 | Ordre de fusion avec la T1.1 du plan voisin (`additional_bindings`). | T4.2, T4.3 |
+| O6 | Tranché le 2026-12-22 : la T1.1 du plan voisin est dans `main` (41d8e883c), fusionnée dans cette branche (`624786756`) ; la T4.3 est faite ici. | T4.2, T4.3 |
 | O7 | Tranché en T3.2 : un seul `.fx` avec deux techniques (`Sprite`, `SpriteBatch`), nom de contenu dans `BuiltInShaderCatalog`, hors de `RuntimeShaders`. | T3.2 |
 | O8 | Consommateurs hors du dépôt des actions en frames : le moteur ne peut pas les recenser ; l'auteur confirme leur migration avant T5.3. | T5.3 |
-| O9 | Décision de lancement du 2026-12-22 : la phase 4 (E3) attend que la T1.1 du plan voisin (`additional_bindings`, `docs/tasks/ui-transitions-and-input-actions-tasks.md`) soit fusionnée dans `main` ; ensuite rebaser cette branche et reprendre T4.1 à T4.4. Rien n'est implémenté d'ici là ; ADR-0342 consigne déjà la décision. | T4.1, T4.2, T4.3, T4.4 |
+| O9 | Décision de lancement du 2026-12-22 : la phase 4 (E3) attend que la T1.1 du plan voisin (`additional_bindings`, `docs/tasks/ui-transitions-and-input-actions-tasks.md`) soit fusionnée dans `main` ; ensuite rebaser cette branche et reprendre T4.1 à T4.4. Rien n'est implémenté d'ici là ; ADR-0342 consigne déjà la décision. Levé le 2026-12-22 : `main` fusionnée (merge, pas de rebase), T4.1 à T4.3 faites. | T4.1, T4.2, T4.3, T4.4 |
 | O10 | Décision de lancement du 2026-12-22 : le retrait T5.3 attend la confirmation de l'auteur (O8) ; seules la dépréciation (T5.1) et la migration des utilisateurs du moteur (T5.2) sont faites dans ce lancement. | T5.3 |
 
 ## Hors périmètre

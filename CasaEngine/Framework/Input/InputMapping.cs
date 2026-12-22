@@ -274,12 +274,18 @@ public class InputMapping : ObjectBase
             }
         }
 
-        return InputBinding.ForHalfAxis(axis, invert, deadZone, releaseThreshold);
+        var axisDeadZone = ReadAxisDeadZone(binding, $"{location}.axis_dead_zone", axis);
+        return InputBinding.ForHalfAxis(axis, invert, deadZone, releaseThreshold, axisDeadZone);
     }
 
     /// <summary>The form of <c>key_button</c>. Only <c>input_device</c> and the field of that device are required.</summary>
     private InputBinding ReadKeyButton(JObject binding, string location)
     {
+        if (binding.ContainsKey("axis_dead_zone"))
+        {
+            throw Invalid($"{location} has 'axis_dead_zone' but no 'analog_axis': an axis dead zone applies to a half axis, not to a key or a button.");
+        }
+
         var device = ReadExactEnum<InputDevices>(binding, "input_device", location, required: true);
 
         var keyButton = new KeyButton

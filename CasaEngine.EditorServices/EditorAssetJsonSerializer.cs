@@ -214,6 +214,12 @@ internal static class EditorAssetJsonSerializer
                     {
                         bindingNode.Add("release_threshold", binding.ReleaseThreshold);
                     }
+
+                    // ADR-0342: only written when there is one.
+                    if (binding.AxisDeadZone != null)
+                    {
+                        bindingNode.Add("axis_dead_zone", SaveAxisDeadZone(binding.AxisDeadZone));
+                    }
                 }
                 else
                 {

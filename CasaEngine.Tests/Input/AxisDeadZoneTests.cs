@@ -213,6 +213,114 @@ public sealed class AxisDeadZoneTests
         Assert.Contains("analog entry", error.Message);
     }
 
+    // A half axis of additional_bindings (ADR-0342 with ADR-0338): raw value, dead zone, invert, press and release thresholds.
+
+    [Fact]
+    public void AHalfAxisWithADeadZone_IsPressedAndReleasedOnTheRescaledValue()
+    {
+        var provider = new FakeGamePadStateProvider { FilteredLeft = Vector2.Zero };
+        var pad = new CasaEngine.Engine.Input.GamePad(PlayerIndex.One);
+        var keyboard = new KeyboardManager();
+        var mouse = new MouseManager();
+
+        // Pressed at 0.5 of the rescaled value, released below 0.25 of it.
+        var binding = InputBinding.ForHalfAxis(AnalogAxis.LeftStickX, true, 0.5f, 0.5f, new AxisDeadZone(AxisDeadZoneShape.Axial, 0.2f, 0.8f));
+
+        bool Held(float raw, bool wasHeld)
+        {
+            provider.RawLeft = new Vector2(raw, 0f);
+            pad.Update(provider);
+            return binding.IsPressed(keyboard, mouse, pad, wasHeld);
+        }
+
+        // Raw -0.45 rescales to -0.4167, inverted 0.4167: under the press threshold.
+        Assert.False(Held(-0.45f, false));
+
+        // Raw -0.5 rescales to -0.5, inverted 0.5: pressed.
+        Assert.True(Held(-0.5f, false));
+
+        // Raw -0.36 rescales to -0.2667, inverted 0.2667: above the release point, still held.
+        Assert.True(Held(-0.36f, true));
+
+        // Raw -0.34 rescales to -0.2333: below the release point, released.
+        Assert.False(Held(-0.34f, true));
+
+        // The axis is read from the raw state.
+        Assert.True(provider.RawReads > 0);
+    }
+
+    [Fact]
+    public void AHalfAxisWithoutADeadZone_ReadsTheFilteredStick()
+    {
+        var provider = new FakeGamePadStateProvider { FilteredLeft = new Vector2(0.9f, 0f), RawLeft = Vector2.Zero };
+        var pad = new CasaEngine.Engine.Input.GamePad(PlayerIndex.One);
+        var binding = InputBinding.ForHalfAxis(AnalogAxis.LeftStickX, false, 0.5f);
+
+        pad.Update(provider);
+
+        Assert.True(binding.IsPressed(new KeyboardManager(), new MouseManager(), pad, false));
+        Assert.Equal(0, provider.RawReads);
+        Assert.Null(binding.AxisDeadZone);
+    }
+
+    [Fact]
+    public void AHalfAxisOnTheTriggers_RefusesARadialDeadZone()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            InputBinding.ForHalfAxis(AnalogAxis.Triggers, false, 0.5f, 0.75f, new AxisDeadZone(AxisDeadZoneShape.Radial, 0.1f, 0.9f)));
+    }
+
+    [Fact]
+    public void ADeadZoneOfAHalfAxis_IsLoaded_AndWrittenBackOnlyWhenItIsSet()
+    {
+        var entry = Entry("Submit", "LeftStickX", null);
+        entry["button_behavior"] = "DigitalInput";
+        entry["additional_bindings"] = JArray.Parse("""
+            [
+              { "analog_axis": "LeftStickX", "dead_zone": 0.5, "release_threshold": 0.5, "axis_dead_zone": { "shape": "Radial", "lower": 0.15, "upper": 0.95 } },
+              { "analog_axis": "Triggers", "axis_dead_zone": { "shape": "Axial", "lower": 0, "upper": 0.5 } },
+              { "analog_axis": "LeftStickY" }
+            ]
+            """);
+        var mapping = new ButtonsMapping();
+        mapping.Load(Mapping(entry));
+
+        var bindings = mapping.Buttons[0].AdditionalBindings;
+        Assert.Equal(AxisDeadZoneShape.Radial, bindings[0].AxisDeadZone.Shape);
+        Assert.Equal(0.15f, bindings[0].AxisDeadZone.Lower, 5);
+        Assert.Equal(0.5f, bindings[0].ReleaseThreshold);
+        Assert.Equal(0.5f, bindings[1].AxisDeadZone.Upper, 5);
+        Assert.Null(bindings[2].AxisDeadZone);
+
+        Assert.True(EditorAssetJsonSerializer.TrySerialize(mapping, out var document));
+        var written = (JArray)document["buttons"]![0]!["additional_bindings"]!;
+        Assert.Equal("Radial", written[0]["axis_dead_zone"]!["shape"]!.Value<string>());
+        Assert.False(((JObject)written[2]).ContainsKey("axis_dead_zone"));
+
+        var reloaded = new ButtonsMapping();
+        reloaded.Load(document);
+        Assert.Equal(0.95f, reloaded.Buttons[0].AdditionalBindings[0].AxisDeadZone.Upper, 5);
+        Assert.Equal(AxisDeadZoneShape.Axial, reloaded.Buttons[0].AdditionalBindings[1].AxisDeadZone.Shape);
+        Assert.Null(reloaded.Buttons[0].AdditionalBindings[2].AxisDeadZone);
+    }
+
+    [Theory]
+    [InlineData("""[ { "analog_axis": "Triggers", "axis_dead_zone": { "shape": "Radial", "lower": 0.1, "upper": 0.9 } } ]""", "additional_bindings[0].axis_dead_zone.shape")]
+    [InlineData("""[ { "analog_axis": "LeftStickX", "axis_dead_zone": { "shape": "Axial", "lower": 0.5, "upper": 0.5 } } ]""", "additional_bindings[0].axis_dead_zone has lower")]
+    [InlineData("""[ { "analog_axis": "LeftStickX", "axis_dead_zone": [] } ]""", "additional_bindings[0].axis_dead_zone must be an object")]
+    [InlineData("""[ { "input_device": "Keyboard", "key": "Enter", "axis_dead_zone": { "shape": "Axial", "lower": 0.1, "upper": 0.9 } } ]""", "no 'analog_axis'")]
+    public void AMalformedDeadZoneOfAHalfAxis_FailsTheLoad_NamingTheBinding(string bindings, string expected)
+    {
+        var entry = Entry("Submit", "LeftStickX", null);
+        entry["button_behavior"] = "DigitalInput";
+        entry["additional_bindings"] = JArray.Parse(bindings);
+
+        var error = Assert.Throws<InvalidDataException>(() => new ButtonsMapping().Load(Mapping(entry)));
+
+        Assert.Contains("'Submit'", error.Message);
+        Assert.Contains(expected, error.Message);
+    }
+
     private static JObject Entry(string name, string axis, string? zone)
     {
         var entry = JObject.Parse($$"""
