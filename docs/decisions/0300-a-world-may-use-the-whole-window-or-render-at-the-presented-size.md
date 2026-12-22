@@ -1,6 +1,6 @@
 # ADR-0300: A world may use the whole window, or render at the presented size
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-12-10
 - **Source**: this chantier: `docs/tasks/native-resolution-tasks.md` (decisions D1 to D5, approved by the author on 2026-12-10)
 
