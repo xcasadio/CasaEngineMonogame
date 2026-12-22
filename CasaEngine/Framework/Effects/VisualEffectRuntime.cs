@@ -1589,6 +1589,12 @@ public sealed class VisualEffectRuntime
     {
         ApplyScale(state);
         ApplyVisible(state);
+        if (state.ColorTrack != null)
+        {
+            // ADR-0363: the HDR factor of every particle of the element, after the tint of the component.
+            Vector4 color = Evaluate(state.ColorTrack, state.ColorMultiplier);
+            state.Particles.ColorScale = new Vector3(color.X, color.Y, color.Z);
+        }
         if (_stepsPerSecond > 0)
         {
             state.Particles.StepByOwner(_stepsPerSecond);

@@ -21,6 +21,23 @@ public struct ParticleRenderPacket
     public float Rotation;
     public Color Color;
     public float Alpha;
+
+    private Vector3 _colorScale;
+    private bool _hasColorScale;
+
+    /// <summary>
+    /// The HDR factor of the colour of the particle (ADR-0363): its intensity times the colour factor of its effect element,
+    /// kept apart from the 8-bit <see cref="Color"/>. (1, 1, 1) for a packet that has none, a default one included.
+    /// </summary>
+    internal Vector3 ColorScale
+    {
+        readonly get => _hasColorScale ? _colorScale : Vector3.One;
+        set
+        {
+            _colorScale = value;
+            _hasColorScale = true;
+        }
+    }
     public Guid TextureAssetId;
     public int FlipbookColumns;
     public int FlipbookRows;

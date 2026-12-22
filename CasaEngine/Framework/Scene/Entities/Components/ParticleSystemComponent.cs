@@ -77,6 +77,12 @@ public class ParticleSystemComponent : SceneComponent
 
     public Color ColorTint { get; set; } = Color.White;
 
+    /// <summary>
+    /// The HDR factor of the colour of every particle, after <see cref="ColorTint"/>, components 0 or more, above 1 allowed
+    /// (ADR-0363): set by the colour track of a particles element of a visual effect. Runtime only, not saved.
+    /// </summary>
+    internal Vector3 ColorScale { get; set; } = Vector3.One;
+
     public float EmissionScale
     {
         get => _emissionScale;
@@ -155,6 +161,7 @@ public class ParticleSystemComponent : SceneComponent
         SimulateInEditor = other.SimulateInEditor;
         SimulationSpeed = other.SimulationSpeed;
         ColorTint = other.ColorTint;
+        ColorScale = other.ColorScale;
         EmissionScale = other.EmissionScale;
     }
 
@@ -307,18 +314,18 @@ public class ParticleSystemComponent : SceneComponent
         }
 
         long extractionStartTimestamp;
-        if (EffectRenderState != null && EffectRenderState.TryGetDrawnParticles(out ParticleRenderSnapshot snapshot))
+        if (EffectRenderState != null && EffectRenderState.TryGetDrawnParticles(out ParticleRenderSnapshot snapshot, out Vector3 drawnColorScale))
         {
             // Inside the render scope of its clock: the particles of the drawn step, placed by the drawn root; the matrix of the
             // instance stays the logic one (ADR-0351).
             extractionStartTimestamp = Stopwatch.GetTimestamp();
-            LastExtractedPacketCount = ParticleRenderPacketExtractor.Extract(_runtimeInstance, snapshot, WorldMatrixWithScale, frame.CameraPosition, ColorTint, _renderPackets);
+            LastExtractedPacketCount = ParticleRenderPacketExtractor.Extract(_runtimeInstance, snapshot, WorldMatrixWithScale, frame.CameraPosition, ColorTint, drawnColorScale, _renderPackets);
         }
         else
         {
             _runtimeInstance.WorldMatrix = WorldMatrixWithScale;
             extractionStartTimestamp = Stopwatch.GetTimestamp();
-            LastExtractedPacketCount = ParticleRenderPacketExtractor.Extract(_runtimeInstance, frame.CameraPosition, ColorTint, _renderPackets);
+            LastExtractedPacketCount = ParticleRenderPacketExtractor.Extract(_runtimeInstance, frame.CameraPosition, ColorTint, ColorScale, _renderPackets);
         }
 
         LastExtractionCpuMilliseconds = GetElapsedMilliseconds(extractionStartTimestamp);
