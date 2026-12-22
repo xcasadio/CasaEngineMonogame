@@ -6,13 +6,15 @@ Règle de toutes les décisions (décision de l'auteur du 2026-12-22) : « Toute
 
 ## 1. Format de l'enveloppe
 
-- [ ] ⏳ 1.1 Ajouter à `UIScreenAsset` les champs `ui_animations` (`name`, `animation` gardé en JSON brut, `completed_command`) et `input_commands` (`input`, `command`). Ajouter le type `play_animation` à `UIScreenActionType` et à `UIScreenActionTypeNames`. Écrire les deux champs dans `EditorAssetJsonSerializer`, seulement quand ils ne sont pas vides (design, décision 1).
+- [x] ✅ 1.1 Ajouter à `UIScreenAsset` les champs `ui_animations` (`name`, `animation` gardé en JSON brut, `completed_command`) et `input_commands` (`input`, `command`). Ajouter le type `play_animation` à `UIScreenActionType` et à `UIScreenActionTypeNames`. Écrire les deux champs dans `EditorAssetJsonSerializer`, seulement quand ils ne sont pas vides (design, décision 1).
   Validation : tests dans `CasaEngine.Tests/UI/UIScreenAssetSerializationTests.cs` :
   - aller-retour des deux champs, avec l'arbre d'animation réécrit à l'identique ;
   - une erreur de format par emplacement (champ qui n'est pas un tableau, entrée qui n'est pas un objet, `animation` qui n'est pas un objet) ;
   - un `.uiscreen` sans les nouveaux champs se relit et se réécrit à l'identique.
 
   Builds des deux solutions et tests verts.
+  - Fait : `UIScreenAnimationData` et `UIScreenInputCommandData` (`UIScreenCommandData.cs`), lecture dans `UIScreenAsset` (`LoadAnimations`, `LoadInputCommands`), écriture dans `EditorAssetJsonSerializer` seulement quand les listes ne sont pas vides, type `PlayAnimation` / `play_animation`. Jusqu'à la 2.1, `DataDrivenScreen` refuse encore `play_animation` comme type inconnu.
+  - Validation : `UIScreenAssetSerializationTests` 86/86, dont 7 nouveaux tests (17 cas avec la théorie). Contrôle négatif : la clé `ui_animations` écrite sous un autre nom fait échouer 2 tests. Builds `CasaEngine.MonoGame.sln` et `CasaEngine.Editor.MonoGame.sln` : 0 erreur. Suite complète : 12094/12095, puis 12090/12095 sur un autre lancement. Les échecs changent d'un lancement à l'autre (`OpenAlCallbackDeviceLossTests`, des tests `*_DoesNotAllocate` de physique) et passent seuls (44/44) : ils sont instables en parallèle et sans rapport avec ce changement.
 
 ## 2. Animations dans l'écran piloté par les données
 

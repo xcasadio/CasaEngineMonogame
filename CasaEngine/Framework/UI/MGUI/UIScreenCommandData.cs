@@ -33,6 +33,12 @@ public enum UIScreenActionType
 
     /// <summary>Holds the rest of the list until no screen fade runs (ADR-0081).</summary>
     WaitFade,
+
+    /// <summary>
+    /// Starts the animation of <see cref="UIScreenAsset.UIAnimations"/> named by <see cref="UIScreenActionData.Target"/>;
+    /// the list goes on at once.
+    /// </summary>
+    PlayAnimation,
 }
 
 /// <summary>The names of <see cref="UIScreenActionType"/> in a <c>.uiscreen</c> file.</summary>
@@ -45,6 +51,7 @@ public static class UIScreenActionTypeNames
     public const string Quit = "quit";
     public const string FadeScreen = "fade_screen";
     public const string WaitFade = "wait_fade";
+    public const string PlayAnimation = "play_animation";
 
     /// <summary>The type a file name stands for, <see cref="UIScreenActionType.Unknown"/> when it stands for none.</summary>
     public static UIScreenActionType Parse(string name)
@@ -57,6 +64,7 @@ public static class UIScreenActionTypeNames
             Quit => UIScreenActionType.Quit,
             FadeScreen => UIScreenActionType.FadeScreen,
             WaitFade => UIScreenActionType.WaitFade,
+            PlayAnimation => UIScreenActionType.PlayAnimation,
             _ => UIScreenActionType.Unknown,
         };
 
@@ -72,6 +80,7 @@ public static class UIScreenActionTypeNames
             UIScreenActionType.Quit => Quit,
             UIScreenActionType.FadeScreen => FadeScreen,
             UIScreenActionType.WaitFade => WaitFade,
+            UIScreenActionType.PlayAnimation => PlayAnimation,
             _ => throw new ArgumentOutOfRangeException(nameof(type), type, "This action type has no name in a file."),
         };
 }
@@ -173,4 +182,30 @@ public sealed class UIScreenFocusMarkerData
     public string Element { get; set; } = string.Empty;
 
     public string Marker { get; set; } = string.Empty;
+}
+
+/// <summary>
+/// A named animation of a screen built from its envelope alone: <see cref="Animation"/> is a document in MGUI's
+/// animation format (<c>UIAnimationSerializer</c>), kept as read so that saving the envelope writes it back unchanged.
+/// The screen reads it once its XAML is loaded, since only then do the elements it names exist.
+/// </summary>
+public sealed class UIScreenAnimationData
+{
+    public string Name { get; set; } = string.Empty;
+
+    /// <summary>The animation document, null when the entry has none.</summary>
+    public JObject Animation { get; set; }
+
+    /// <summary>Name of the entry of <see cref="UIScreenAsset.UICommands"/> run when the animation completes. Empty runs nothing.</summary>
+    public string CompletedCommand { get; set; } = string.Empty;
+}
+
+/// <summary>A named input of the project's UI mapping that runs a command when it is pressed.</summary>
+public sealed class UIScreenInputCommandData
+{
+    /// <summary>Name of an entry of the project's UI <c>ButtonsMapping</c>.</summary>
+    public string Input { get; set; } = string.Empty;
+
+    /// <summary>Name of the entry of <see cref="UIScreenAsset.UICommands"/> the input runs.</summary>
+    public string Command { get; set; } = string.Empty;
 }

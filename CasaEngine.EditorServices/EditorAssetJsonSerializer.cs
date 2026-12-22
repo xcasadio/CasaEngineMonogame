@@ -634,6 +634,39 @@ internal static class EditorAssetJsonSerializer
 
             node.Add("ui_commands", commandsNode);
         }
+
+        if (uiScreenAsset.UIAnimations.Count > 0)
+        {
+            var animationsNode = new JArray();
+            foreach (var animation in uiScreenAsset.UIAnimations)
+            {
+                var animationNode = new JObject { ["name"] = animation.Name };
+                if (animation.Animation != null)
+                {
+                    animationNode.Add("animation", animation.Animation.DeepClone());
+                }
+
+                if (!string.IsNullOrWhiteSpace(animation.CompletedCommand))
+                {
+                    animationNode.Add("completed_command", animation.CompletedCommand);
+                }
+
+                animationsNode.Add(animationNode);
+            }
+
+            node.Add("ui_animations", animationsNode);
+        }
+
+        if (uiScreenAsset.InputCommands.Count > 0)
+        {
+            var inputCommandsNode = new JArray();
+            foreach (var inputCommand in uiScreenAsset.InputCommands)
+            {
+                inputCommandsNode.Add(new JObject { ["input"] = inputCommand.Input, ["command"] = inputCommand.Command });
+            }
+
+            node.Add("input_commands", inputCommandsNode);
+        }
     }
 
     private static JObject SaveUIScreenCommand(UIScreenCommandData command)
