@@ -1,0 +1,363 @@
+# Plan agent IA — Axes de la racine pour une ancre à os, position d'un `mesh` d'effet et couleurs HDR
+
+**Règle moderne.** Toute décision suit cette règle : le moteur implémente les features comme un moteur de jeu moderne (Unity, Unreal, Godot). On ne reproduit pas le fonctionnement interne d'une plateforme d'origine ; on n'ajoute pas d'exception de feature qui ne soit pas « moderne » ; un jeu ne doit pas avoir à contourner les features du moteur dans son code de gameplay.
+
+Plan d'un chantier moteur qui ajoute trois capacités aux effets visuels `.vfx` ([ADR-0324](../decisions/0324-visual-effect-assets.md) et suivantes) et aux particules `.particle` :
+
+1. une **ancre placée sur un os mais orientée par la racine** de l'entité cible, avec un décalage exprimé dans les axes de la racine (par exemple « en arrière d'un rayon ») ;
+2. un **`mesh` d'effet qui grandit autour d'un pivot décalé de l'ancre**, le décalage n'étant pas multiplié par l'échelle du modèle (deux échelles : celle du modèle et celle du décalage) ;
+3. des **couleurs HDR** : une valeur de couleur au-delà de 1 (2,0 = lumière doublée) pour les particules et les `mesh`, afin qu'une gerbe additive soit plus claire que le blanc, canal par canal.
+
+Demande du coordinateur du 2026-12-22, d'après le besoin générique d'un jeu qui utilise le moteur. ADR réservée : **ADR-0362**. Ce plan propose de la scinder en ADR-0362 (placement, points 1 et 2) et **ADR-0363** (couleurs HDR, point 3), voir O17 : le numéro 0363 est à réserver par le coordinateur.
+
+**État : à approuver.** Aucune ligne de code n'est écrite avant l'approbation du plan et l'ordre explicite de lancement.
+
+Ce fichier doit être mis à jour pendant le travail : l'icône au début de chaque tâche indique son statut courant.
+
+> **Quand écrire un plan** : dès que le travail demande plus d'un commit. En dessous, exécution directe avec le rapport de fin de tâche d'`AGENTS.md`.
+> **Avant d'écrire le plan** : poser toutes les questions en une seule fois ; ne rien inventer, ne rien supposer.
+> **Après approbation** : exécution autonome, tâche par tâche ; arrêt uniquement sur ⚠️ Blocked.
+
+## Objectif
+
+Livrer, en trois phases livrables séparément :
+
+- **Phase 1 (point 1), les axes de l'ancre** : une clé d'ancre `axes` qui choisit la source des axes rigides, indépendamment de la source de la position : l'os (défaut, comportement actuel), la racine de la cible (`root`), ou le seul cap de la racine autour de l'axe vertical (`root_yaw`). La position reste celle de l'os (fixe ou tiré par une marche d'os, ADR-0358) ; `inherit_bone_rotation` et `offset_in_bone_space` lisent les axes choisis.
+- **Phase 2 (point 2), la position d'un `mesh`** : une piste `position` sur les éléments `mesh`, en mètres, ajoutée à la position de l'ancre dans les axes du décalage de l'ancre, ni multipliée par la piste `scale`, ni tournée par `rotation_degrees` ou la piste `rotation`. Le modèle grandit et tourne autour de son origine, posée au pivot.
+- **Phase 3 (point 3), les couleurs HDR** : une loi unique « couleur × facteur HDR » dans les shaders des `mesh` d'effet et des particules ; une piste `color` sur les éléments `particles` du `.vfx` ; une intensité par clé de couleur des gradients `.particle` ; une ligne de couleur HDR avec intensité dans l'éditeur.
+
+Pour chaque capacité : format additif (les fichiers existants sont relus et réécrits à l'octet près, une clé nouvelle est refusée sous une version ancienne avec le chemin de la clé), validation, runtime exact au pas d'une horloge du jeu et sans allocation par pas, dessin au temps de rendu de l'horloge ([ADR-0351](../decisions/0351-visual-effects-drawn-at-the-render-time-of-their-clock.md)), éditeur (inspecteur, timeline, aperçu, annulation), tests, échantillon catalogué, documentation, recette de l'auteur sur captures et vérification indépendante.
+
+Ce qui n'est pas livré est dans « Hors périmètre ».
+
+## État vérifié du dépôt (2026-12-22, `main` local `0dbbce38d`)
+
+Lu dans le worktree `chantier/effect-anchor-axes-hdr` (`D:/development/repo/CasaEngineMonogame-effect-anchor-axes`), créé depuis `0dbbce38d`. Aucune modification préexistante dans l'arbre de travail. Le sous-module `MGUI` n'est pas initialisé dans ce worktree (`git ls-tree HEAD MGUI` : `eef1f783`) ; ses fichiers ont été lus dans le checkout principal du moteur, au même commit `eef1f783`. L'exécution commence par `git submodule update --init MGUI` dans le worktree.
+
+### Point 1 — position et axes d'une ancre viennent de la même source
+
+- `EffectAnchorData` (`CasaEngine/Framework/Effects/VisualEffectElements.cs:273`) : `Bone`, `BoneWalk`, `InheritBoneRotation` (`:301`), `OffsetInBoneSpace` (`:307`). `RequiresBonePose` (`:330`) vaut `InheritBoneRotation || OffsetInBoneSpace` ; `UsesRootAxes` (`:342`) vaut ces options **sans** os ni marche d'os (ADR-0358). Aucune clé ne sépare la source des axes de celle de la position.
+- Runtime : `AnchorState.TryRead` (`CasaEngine/Framework/Effects/VisualEffectRuntime.cs:1832-1865`) lit, quand `RequiresBonePose`, **un seul** repère par `TryReadRigidFrame` (`:1917-1941`) : le joint de l'os (`TryReadRigidJoint`, `:1983-1994`, `pose.GetTransform(joint) * mesh.WorldMatrixWithScale`) ou, sans os, `root.WorldMatrixWithScale` de l'entité ; la rotation sort de `TryReadRigidRotation` (échelle et cisaillement retirés). Le décalage est tourné par cette même rotation (`position += OffsetInBoneSpace ? Vector3.Transform(Offset, rotation) : Offset`, `:1851`).
+- La rotation de l'ancre oriente l'élément (`Concatenate(ElementOrientation, anchor.Last.Rotation)`, `:1349-1357`) et la direction d'émission des émetteurs (`WorldEmissionRotation`, même bloc).
+- Le paramètre `offset_turn` tourne le décalage autour de `Vector3.Up` quand `offset_in_bone_space` (axe local +Y), autour de l'`up` du monde sinon (`CutsceneActionCoroutineFactory.ResolveUp`, `CasaEngine/Framework/Cutscenes/CutsceneActionCoroutineFactory.cs:2123`, appelé par `BuildAnchor`, `VisualEffectRuntime.cs:318`, `:891-897`).
+- Contournement possible sans moteur : le jeu calcule chaque pas la position de l'os et la rotation de la racine et joue un effet par élément avec une ancre fixe qu'il redonne. C'est le contournement que la règle moderne interdit.
+
+### Point 2 — le modèle d'un `mesh` est posé à l'ancre et grandit autour d'elle
+
+- `BuildMesh` (`VisualEffectRuntime.cs:478-512`) fait d'un `StaticModelComponent` la racine de l'élément ; `Place` écrit `Root.LocalPosition = anchor.Last.Position` (`:1347`) ; `ApplyScale` écrit `Root.LocalScale` depuis la piste `scale` (`:1444-1455`) ; `ApplyRotation` écrit `Root.LocalOrientation` (`:1488-1496`). L'origine du modèle est donc toujours à l'ancre ; aucune piste ne la déplace pendant la vie de l'élément.
+- `VisualEffectProperty` (`VisualEffectElements.cs:23-59`) n'a pas de position ; `scale` accepte un nombre ou un vecteur.
+- Le décalage d'ancre (`offset`, ses paramètres `offset_scale`, `offset_turn`, `offset_add`) est fixe pour la vie de l'élément ; `ground_height` est posé après le décalage (`:1857-1860`).
+- Au temps de rendu, la position de la racine est interpolée entre deux pas comme celle de toute racine d'élément (ADR-0351).
+
+### Point 3 — couleurs : les `mesh` admettent déjà plus de 1, les particules sont sur 8 bits
+
+- `mesh` : la piste `color` est lue comme trois nombres finis quelconques (`VisualEffectAssetJsonSerializer.cs:1408-1419`), sans borne au validateur (seul `dissolve_edge_color` est borné, `VisualEffectValidator.cs:758-762`). `StaticModelEffectDraw.ColorMultiplier` ramène les composantes à 0 ou plus, sans borne haute (`CasaEngine/Framework/Rendering/Models/StaticModelEffectDraw.cs:41-50`). Le shader ne sature pas : `ShadeEffect` calcule `DecodeColor(texel.rgb * modulation)` (`CasaEngine/Content/Shaders/UnlitTexture.fx:135-141`), où `DecodeColor` élève **toute** la valeur à la puissance 2,2 dans le pipeline linéaire et la laisse telle quelle sinon (`CasaEngine/Content/Shaders/ColorPipeline.fxh`). Une valeur 2,0 double donc la couleur dans le pipeline hérité, mais la multiplie par 2^2,2 ≈ 4,6 en lumière linéaire.
+- Éditeur : la couleur d'une clé passe par l'éditeur `color` de MGUI (`InspectorColorEditor`, `MGUI/MGUI.Core/UI/Inspector/InspectorValueEditors.cs:599-620`), qui ne pose pas `AllowHdr` ; `ColorPickerConstraints.AllowHdr` vaut `false` par défaut et borne les canaux à 1 (`MGUI/MGUI.Core/UI/Color/ColorPickerConstraints.cs:6,15`). ADR-0359 (P7) a contourné cette borne pour la seule piste `dissolve_edge_color` par une ligne de trois nombres (`CasaEngine.Editor/Controls/VisualEffectAssetInspectorPanel.cs:2225-2235`). Le sélecteur de MGUI sait faire du HDR avec intensité (`ColorPickerOptions.IsHdr`, `ShowIntensity`, `UseExposureSlider`) : `CasaEngine.Editor/Controls/Vector3ColorEditor.cs:39-60` s'en sert déjà. Le registre d'éditeurs de l'éditeur ajoute ses propres clés (`EditorInspectorOptions.CreateEditorRegistry`, `CasaEngine.Editor/Inspector/EditorInspectorOptions.cs:96-100`).
+- Particules : un élément `particles` du `.vfx` n'anime que `scale` et `visible` (`VisualEffectProperties.IsAllowed`, `VisualEffectElements.cs:160`). Les couleurs d'un `.particle` sont des `Color` XNA sur 8 bits par canal à chaque étage : clés de gradient (`ColorGradientKey.Color`, `CasaEngine/Framework/Particles/Authoring/ColorGradient.cs:8-23`), évaluation (`ColorGradient.Evaluate`, `:114-126`), particule (`Particle.StartColor`, `Particle.Color`, `CasaEngine/Framework/Particles/Runtime/Particle.cs:17-18`), teinte du composant (`ParticleSystemComponent.ColorTint`, `CasaEngine/Framework/Scene/Entities/Components/ParticleSystemComponent.cs:78`), paquet (`ParticleRenderPacket.Color`, `CasaEngine/Framework/Particles/Rendering/ParticleRenderPacket.cs:22`, produit octet par octet par `ApplyTint`, `ParticleRenderPacketExtractor.cs:114-121`), sommets `VertexPositionColorTexture` (`CasaEngine/Framework/Application/Components/ParticleRendererComponent.cs:31`, `:296-299`) et particules `Mesh` (`draw.ColorMultiplier = packet.Color / 255`, `:406`). Le format écrit chaque clé par `SaveColor` et la relit par `GetColor` (`CasaEngine/Framework/Particles/Serialization/ParticleEffectAssetJsonSerializer.cs:967-1014`).
+- Shader des particules : clone de `TexturedPrimitive.fx` (`ParticleRendererComponent.cs:68`), `DecodeColor4(texel * vertexColor)` (`CasaEngine/Content/Shaders/TexturedPrimitive.fx:66-69`). Ce fichier sert aussi au backend UI de MGUI (en-tête du fichier) : sa technique existante ne doit pas changer.
+- Modes de mélange des particules : `AlphaBlend`, `Additive`, et un `Multiply` (`DestinationColor`, `Zero`) (`ParticleRendererComponent.cs:17-25`, `:570-576`).
+- Cible : le pipeline linéaire dessine la scène dans une cible HDR `HalfVector4`, repli `HdrBlendable` puis `Color` si le périphérique refuse (`CasaEngine/Framework/Rendering/RenderPipeline.cs:69`, `:1100-1104`). Sur une cible 8 bits, la sortie est bornée à [0, 1] par canal : une valeur au-delà de 1 ne garde son effet que tant qu'elle multiplie une couleur sombre (0,3 × 2 = 0,6). Le pipeline hérité, sans cible HDR, est dans ce cas (à confirmer par lecture de `RenderPipeline` en T3.3).
+- Versions : `.vfx` `CurrentVersion = 8` (`CasaEngine/Framework/Effects/VisualEffectAsset.cs:17-25`, `DissolveVersion = 8` posé en dernier dans `Save`, `VisualEffectAssetJsonSerializer.cs:21-60`) ; `.particle` `CurrentVersion = 6` (`CasaEngine/Framework/Particles/Authoring/ParticleEffectAsset.cs:12`, `FlipbookRowVersion = 6`).
+
+## Équivalent moderne
+
+Les pages citées sont relues en T0.1 ; une page qui ne dit pas ce que ce tableau lui prête est retirée de l'ADR et le point revient en « Points ouverts ».
+
+| Point | Unity | Unreal | Godot 4 | Choix de ce plan |
+|---|---|---|---|---|
+| 1. Position d'une source, axes d'une autre | `PositionConstraint` et `RotationConstraint` posés sur le même objet avec des sources différentes ; `RotationConstraint.rotationAxis` limite la rotation à certains axes (cap seul : Y) ([PositionConstraint](https://docs.unity3d.com/ScriptReference/Animations.PositionConstraint.html), [RotationConstraint](https://docs.unity3d.com/ScriptReference/Animations.RotationConstraint.html)) | `UNiagaraFunctionLibrary::SpawnSystemAtLocation(…, Location, Rotation, …)` avec la position d'un socket (`GetSocketLocation`) et la rotation de l'acteur ; règles d'attache séparées pour la position et la rotation ([FAttachmentTransformRules](https://dev.epicgames.com/documentation/en-us/unreal-engine/API/Runtime/Engine/FAttachmentTransformRules)) | `RemoteTransform3D` : `update_position`, `update_rotation`, `update_scale` séparés ([RemoteTransform3D](https://docs.godotengine.org/en/stable/classes/class_remotetransform3d.html)) | Clé d'ancre `axes` : `bone` (défaut), `root`, `root_yaw`. La position ne change pas de source. |
+| 2. Pivot décalé, échelle du modèle seule | Objet enfant : la `localPosition` de l'enfant est dans l'espace du parent, l'échelle de l'enfant ne la change pas ([Transform](https://docs.unity3d.com/ScriptReference/Transform.html)) | `RelativeLocation`, `RelativeRotation`, `RelativeScale3D` d'un `USceneComponent` | `Node3D.position`, `rotation`, `scale` d'un enfant | Piste `position` d'un `mesh` : la translation locale d'une transformation TRS ordinaire, appliquée avant l'échelle et la rotation de l'élément. Écart assumé : pas de clé `pivot` dans l'espace du modèle (O8). |
+| 3. Couleur HDR | `ColorUsageAttribute(showAlpha, hdr)` et `GradientUsageAttribute(hdr)` : sélecteur avec intensité ([ColorUsageAttribute](https://docs.unity3d.com/ScriptReference/ColorUsageAttribute.html), [GradientUsageAttribute](https://docs.unity3d.com/ScriptReference/GradientUsageAttribute.html)) | `FLinearColor` sans borne dans Niagara ; « Emissive Color » au-delà de 1 dans les matériaux | `Color` au-delà de 1 (« overbright ») ([Color](https://docs.godotengine.org/en/stable/classes/class_color.html)) | Couleur de base (0 à 1) et intensité linéaire (O10) ; une piste `color` par élément de particules ; intensité par clé de gradient `.particle`. |
+
+## Format proposé
+
+### Phases 1 et 2 — `.vfx` version 9
+
+```json
+{
+    "type": "mesh",
+    "name": "Ring",
+    "model": "00000000-0000-0000-0000-000000000000",
+    "blend": "additive",
+    "anchor": {
+        "target": "$actor",
+        "bone": "Hand_L",
+        "axes": "root_yaw",
+        "inherit_bone_rotation": true,
+        "offset_in_bone_space": true,
+        "offset": { "x": 0, "y": 0, "z": 0.5 },
+        "offset_scale": [ "radius", "radius", "radius" ]
+    },
+    "tracks": {
+        "scale": { "keys": [ { "t": 0, "v": 0 }, { "t": 0.5, "v": 2 } ] },
+        "position": { "keys": [ { "t": 0, "v": { "x": 0, "y": 0, "z": 0 } }, { "t": 0.5, "v": { "x": 0, "y": 1, "z": 0 } } ] }
+    }
+}
+```
+
+- **`axes`** (O1 à O6) : `bone` (défaut, non écrit), `root` ou `root_yaw`.
+  - `root` : la rotation rigide de la racine de l'entité résolue (cible, ou descendant `child_path`), `WorldMatrixWithScale` sans échelle ni cisaillement, par le calcul de l'ancre sans os d'ADR-0358.
+  - `root_yaw` : le seul cap de cette rotation autour de l'`up` du monde (`ResolveUp`) : rotation d'angle θ autour de `up`, θ étant l'angle signé, autour de `up`, de la projection de l'avant du monde à la projection de l'avant de la racine sur le plan orthogonal à `up`. Une projection de longueur inférieure à 1e-6 rend l'ancre illisible (avertissement unique, politique existante).
+  - La position reste celle de l'os (fixe ou tiré, ADR-0358), lue dans la pose choisie par `bone_pose_sample`. `inherit_bone_rotation` oriente l'élément par les axes choisis ; `offset_in_bone_space` y exprime le décalage et `offset_turn` tourne autour de leur +Y.
+  - Refus (validateur et démarrage) : `axes` sur un `trail` ; `axes` sans `inherit_bone_rotation` ni `offset_in_bone_space` (« has no effect ») ; `axes: root` sans `bone` ni `bone_walk` (ce sont déjà les axes de l'ancre sans os) ; une valeur inconnue. `root_yaw` est admis sans os (cap de la racine à la position de la racine).
+- **Piste `position`** (O7 à O9) : `VisualEffectProperty.Position`, ajoutée en dernier ; trois nombres en mètres `{x, y, z}` ; `step`, `linear` (défaut) ou `ease` ; `scale_by`, `min` et `max` par axe. Éléments `mesh` seulement. À chaque pas, `Root.LocalPosition = position de l'ancre + R × piste(t)`, où R est la rotation de l'ancre quand `offset_in_bone_space`, l'identité (axes du monde) sinon ; ajoutée après `ground_height` ; ni l'échelle (`scale`) ni la rotation de l'élément (`rotation_degrees`, `rotation`) ne la changent. Avec `follow: false`, l'ancre garde sa dernière position et la piste est quand même appliquée à chaque pas (comme la rotation, ADR-0357 R2).
+- Version : 9 (`PlacementVersion = 9`, nom indicatif) seulement si `axes` ou une piste `position` existe ; sinon version et octets inchangés. Une clé de version 9 lue sous une version plus ancienne est refusée avec « requires visual effect version 9 » et le chemin de la clé ; un lecteur de version 8 refuse un fichier de version 9.
+
+### Phase 3 — `.vfx` version 10, `.particle` version 7
+
+```json
+{
+    "type": "particles",
+    "particle": "00000000-0000-0000-0000-000000000000",
+    "tracks": {
+        "color": { "keys": [ { "t": 0, "v": [ 2, 1.2, 0.4 ] }, { "t": 0.3, "v": [ 1, 1, 1 ] } ] }
+    }
+}
+```
+
+```json
+"color_over_lifetime": {
+    "color_keys": [
+        { "time": 0, "color": "#FFC080FF", "intensity": 2 },
+        { "time": 1, "color": "#FF4000FF" }
+    ]
+}
+```
+
+(Les noms exacts des clés existantes du gradient sont ceux de `SaveColorGradient`, relus en T3.2 ; seule `intensity` est ajoutée.)
+
+- **Loi HDR unique** (O10) : pour une couleur `c` dont un canal dépasse 1, `k = max(1, max(c.r, c.g, c.b))` et `base = c / k` ; le pixel vaut `DecodeColor(texel × base × …) × k`. Pour `c ≤ 1`, `k = 1` et le calcul est celui d'aujourd'hui, bit pour bit (un `select`, pas une branche, comme `DecodeColor`). Dans le pipeline hérité, `DecodeColor` est l'identité et la loi donne `texel × c`, comme aujourd'hui ; dans le pipeline linéaire, 2,0 double la lumière linéaire. L'alpha ne change pas.
+- **`mesh`** : la piste `color` garde son format (déjà sans borne) ; seule la loi du shader change au-delà de 1 (O10). Le validateur ne change pas pour elle (O16).
+- **`particles` du `.vfx`** (O12) : piste `color` (`EffectTrackKind.Color`, trois nombres finis, 0 ou plus, au-delà de 1 admis), qui multiplie canal par canal la couleur de toutes les particules de l'élément, après la teinte `ColorTint` du composant. Pas de version `.vfx` nouvelle pour une piste `color` de `mesh` ; version 10 (`ParticleColorVersion = 10`, nom indicatif) seulement si un élément `particles` a une piste `color`.
+- **`.particle` version 7** (O11, O14) : `intensity` sur une clé de couleur de `start_color` et de `color_over_lifetime`, nombre fini, 0 ou plus, sans borne haute, 1 par défaut (non écrit). L'intensité d'un gradient à l'instant t est l'interpolation linéaire des intensités des clés de couleur qui encadrent t. Intensité d'une particule = intensité de `start_color` à la naissance × intensité de `color_over_lifetime` à l'âge relatif. Version 7 seulement si une intensité différente de 1 existe.
+- **Dessin des particules** : la couleur 8 bits reste dans le sommet (aucun pixel existant ne change) ; un facteur HDR `float3` par sommet porte `intensité de la particule × piste color de l'élément`, appliqué par une technique nouvelle du shader des particules selon la loi HDR ; la technique de l'UI ne change pas. Les particules `Mesh` reçoivent le même facteur dans `ColorMultiplier`. Les quads explicites (traînées) passent le facteur 1.
+- Modes de mélange : la loi s'applique avant le mélange, identique pour `alpha`, `additive`, `multiply` (particules) et `alpha`, `additive`, `subtractive` (`mesh`). Sur une cible 8 bits, chaque canal est borné à 1 par la cible ; sur la cible HDR, la valeur au-delà de 1 reste jusqu'au tone mapping et au bloom (O19).
+
+## Décisions verrouillées
+
+| Réf | Décision |
+|---|---|
+| — | Aucune à ce jour. Les choix des sections « Format proposé » sont les recommandations des points ouverts O1 à O19 ; l'approbation du plan les verrouille ou les change. |
+
+## Règles d'exécution pour l'agent
+
+- **Branche dédiée `chantier/effect-anchor-axes-hdr`**, créée depuis `0dbbce38d` (`main` local, non poussé), worktree `D:/development/repo/CasaEngineMonogame-effect-anchor-axes`. Ne jamais committer sur `main`. Si `main` a avancé au lancement, demander la base au coordinateur.
+- **Une seule tâche à la fois.** Avant de commencer une tâche, remplacer son icône `⏳` par `🚧`. À la fin, lancer la validation indiquée, remplacer l'icône par `✅`, `🧪` ou `⚠️`, ajouter une courte note de validation sous la tâche, puis **créer un commit dédié** qui inclut la mise à jour de ce fichier.
+- **Un commit par tâche**, atomique et compilable, message en anglais au format `type(area): summary`. Le message suggéré est donné dans chaque tâche.
+- **Ne jamais pousser.** Le merge sur `main` reste une décision humaine.
+- **Ne rien inventer** : toute API, tout fichier, toute règle utilisée existe dans le dépôt, vient d'une réponse de l'auteur, ou d'une doc officielle citée (URL). Sinon : passer la tâche en ⚠️ Blocked, écrire la question dans « Points ouverts », et **s'arrêter**.
+- **Build obligatoire** avant de passer une tâche en ✅ dès que du code est touché (`dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Editor.MonoGame.sln` pour les tâches d'éditeur et de shader) ; **tests** `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj` dès qu'une tâche touche du code testé. Si le build est impossible, la tâche reste 🧪 avec la raison écrite.
+- Si le code est écrit mais qu'une vérification visuelle ou manuelle manque, utiliser `🧪 Needs testing` et noter précisément ce qui manque.
+- **Ne jamais laisser une tâche en 🚧** à la fin d'une session.
+- **Ne jamais indexer** les modifications préexistantes de l'auteur : `git add` fichier par fichier, jamais `git add -A` ni `git add .`.
+- **Langue** : ce plan en français ; code, messages de commit, docs de `docs/` et ADR en anglais.
+- **Nommage** : le dépôt est public ; aucun fichier, commit, asset d'échantillon ni texte ne nomme le jeu hôte, sa source ni le projet hôte. Contrôle par `git show <sha> | grep -niE` avec le motif du coordinateur avant chaque commit (faux positifs connus : `Matrix.Decompose`, empreintes, `Co-Authored-By`).
+- **Captures** : pilotage de l'éditeur par la commande à distance (ADR-0092, `capture.window`) seulement ; jamais de clic ni de touche synthétiques.
+- Rappel moteur : pas d'allocation, de LINQ ni de closure dans les chemins chauds (pas d'effet, commit, naissance et mise à jour de particule, extraction, dessin) ; restaurer tout état GPU modifié ; le runtime ne dépend pas de l'éditeur ; sérialisation additive.
+
+## Légende des statuts
+
+- ⏳ Todo : pas encore commencé.
+- 🚧 In progress : en cours de modification locale.
+- 🧪 Needs testing : code écrit, validation incomplète ou en attente.
+- ✅ Done : code validé, build/tests OK, commit effectué.
+- ⚠️ Blocked : bloqué par une erreur non résolue ou une décision manquante.
+
+## Validation globale
+
+- `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Editor.MonoGame.sln` : 0 erreur.
+- `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj` : 0 échec ; les tests de zéro allocation passent en suite filtrée et en suite complète (instabilité connue : [alloc-test-stability-tasks.md](alloc-test-stability-tasks.md)).
+- Compatibilité : chaque `.vfx` et `.particle` de `Projects/` est relu puis réécrit à l'octet près (`VisualEffectTrailFormatTests.ProjectEffects_AreWrittenBackWithTheBytesOfTheBaseCommit`, `ParticleProjectFilesFormatTests`) ; un effet existant rendu avant et après le chantier donne 0 pixel différent (pipeline hérité et pipeline linéaire).
+- `bash Tools/check-docs.sh --strict` : 0 erreur.
+- Recette : captures de l'échantillon aux pas listés en T4.2, regardées par l'auteur.
+
+---
+
+## Phase 0 — Décisions
+
+### ⏳ T0.1 — ADR-0362 (placement) et ADR-0363 (couleurs HDR)
+
+- Objectif : enregistrer en anglais les choix approuvés des points ouverts, avec l'équivalent moderne cité. Si O17 est tranché pour une seule ADR, ADR-0362 couvre les trois points et ADR-0363 n'est pas créée.
+- Fichiers : `docs/decisions/0362-effect-anchor-axes-and-mesh-position-tracks.md`, `docs/decisions/0363-hdr-colours-for-effect-meshes-and-particles.md` (titres indicatifs), `docs/decisions/README.md`.
+- Étapes :
+  1. Relire chaque page citée dans « Équivalent moderne » ; retirer ce qu'une page ne dit pas, et remonter le point en « Points ouverts » s'il en dépendait.
+  2. Écrire ADR-0362 (`Proposed`) : clé `axes` (trois valeurs, définition du cap, refus), piste `position` (repère, ordre avec `ground_height`, `follow: false`), `.vfx` v9, limites (pose de début de pas, O5).
+  3. Écrire ADR-0363 (`Proposed`) : loi HDR, piste `color` des particules, intensité des clés `.particle`, facteur par sommet, cibles 8 bits, `.vfx` v10 et `.particle` v7, éditeur HDR, écarts (bord de dissolution et teinte de base inchangés, O10).
+  4. Les indexer.
+- Validation : `bash Tools/check-docs.sh --strict` ; contrôle de nommage.
+- Commit : `docs(decisions): record effect anchor axes, mesh position tracks and HDR effect colours`
+
+---
+
+## Phase 1 — Axes de la racine pour une ancre à os (point 1)
+
+### ⏳ T1.1 — Format `.vfx` v9 : clé `axes`
+
+- Objectif : modèle, sérialisation et validation de `axes`.
+- Fichiers : `CasaEngine/Framework/Effects/VisualEffectElements.cs` (`EffectAnchorAxes { Bone, Root, RootYaw }`, `EffectAnchorData.Axes`, défaut `Bone`), `VisualEffectAsset.cs` (`PlacementVersion = 9`, `CurrentVersion = 9`), `Serialization/VisualEffectAssetJsonSerializer.cs` (écriture seulement hors défaut ; version 9 posée après `DissolveVersion` dans `Save`, la plus haute gagnant), `VisualEffectValidator.cs` ; tests `CasaEngine.Tests/Effects/VisualEffectAnchorAxesFormatTests.cs`.
+- Étapes :
+  1. Ajouter le type et la clé ; `bone` ne s'écrit pas.
+  2. Refus sous v8 avec le chemin `elements[i].anchor.axes` ; refus du validateur : `trail`, sans option d'axes, `root` sans os ni marche, valeur inconnue.
+  3. Tests : aller-retour des trois valeurs ; refus sous v8 ; un fichier v1 à v8 de `Projects/` relu et réécrit à l'octet près ; messages d'erreur avec le chemin.
+- Validation : build moteur ; tests `Effects`.
+- Commit : `feat(effects): add the anchor axes source to the visual effect format`
+
+### ⏳ T1.2 — Runtime : position de l'os, axes de la racine ou de son cap
+
+- Objectif : une ancre lit sa position et ses axes de deux sources, exacte au pas et sans allocation.
+- Fichiers : `CasaEngine/Framework/Effects/VisualEffectRuntime.cs` (`BuildAnchor`, `AnchorState`, `TryRead`, `TryReadRigidFrame` ou une lecture voisine de la rotation de la racine, cap autour de `up`) ; tests `CasaEngine.Tests/Effects/VisualEffectAnchorAxesTests.cs`.
+- Étapes :
+  1. Garder `Axes` et `up` dans `AnchorState` ; avec `root` ou `root_yaw`, lire la position de l'os (logique ou début de pas) puis la rotation rigide de la racine de l'entité résolue (`TryReadRigidRotation` sur `root.WorldMatrixWithScale`), réduite à son cap pour `root_yaw`.
+  2. Le décalage, `offset_turn`, l'orientation de l'élément et `WorldEmissionRotation` prennent cette rotation ; une marche d'os (ADR-0358) se combine sans code de plus.
+  3. Tests : os qui tourne alors que la racine ne tourne pas (l'élément garde l'orientation de la racine) ; racine tournée de 90° (décalage `z = 0,5` en arrière dans le repère de la racine) ; `root_yaw` sur une racine inclinée de 30° (seul le cap reste, à 1e-6) ; racine dont l'avant est parallèle à `up` (ancre illisible, un avertissement) ; `bone_walk` + `root` ; `follow: false` ; `bone_pose_sample: step_start` (position du début de pas, axes de la racine à la matrice de logique, O5) ; horloge de rendu (orientation interpolée par slerp) ; zéro allocation sur 200 pas.
+- Validation : build ; tests `Effects`.
+- Commit : `feat(effects): read the anchor axes from the target root while the position follows a bone`
+
+### ⏳ T1.3 — Éditeur de la phase 1
+
+- Objectif : éditer, annuler et prévisualiser `axes`.
+- Fichiers : `CasaEngine.EditorServices/Effects/VisualEffectAssetEditing.cs`, `CasaEngine.Editor/Controls/VisualEffectAssetInspectorPanel.cs` (ligne **Axes** près de « Inherit rotation (bone or root) », `:1959-1965`), `VisualEffectPreviewViewport.cs` si le repère d'ancre de l'aperçu montre les axes ; tests `CasaEngine.Tests/EditorServices/Effects/VisualEffectAssetEditingTests.cs`, `CasaEngine.Tests/Editor/Inspector/VisualEffectAssetInspectorPanelTests.cs`.
+- Étapes :
+  1. Ligne **Axes** (`Bone`, `Root`, `Root yaw`), visible pour un `mesh` ou un `particles` avec une option d'axes ; une valeur que le format refuse est refusée avec sa raison.
+  2. Chaque édition passe par `EditorHistoryService`.
+  3. Aperçu : l'aperçu existant joue l'ancre sans code de plus (test de lecture au pas avec le clip de remplacement, ADR-0350).
+- Validation : build éditeur ; tests `EditorServices` et `Editor`.
+- Commit : `feat(editor): choose the axes source of an effect anchor`
+
+---
+
+## Phase 2 — Position d'un `mesh` d'effet (point 2)
+
+### ⏳ T2.1 — Format et runtime de la piste `position`
+
+- Objectif : le modèle d'un `mesh` est posé au pivot que donne la piste, et grandit et tourne autour de lui.
+- Fichiers : `VisualEffectElements.cs` (`VisualEffectProperty.Position` en dernier, `GetFixedKind` : `Vector3`, `IsAllowed` : `mesh` seulement), sérialiseur (refus sous v8 avec `elements[i].tracks.position`), validateur, `VisualEffectRuntime.cs` (`ResolveTracks`, `Place`, `ApplyMesh`), `CasaEngine.EditorServices/Effects/VisualEffectAssetEditing.cs` (`GetDefaultValue` connaît la propriété, défaut zéro) ; tests `CasaEngine.Tests/Effects/VisualEffectMeshPositionTests.cs`, ajout aux tests de format.
+- Étapes :
+  1. Garder la position d'ancre lue (`anchor.Last`) et écrire `Root.LocalPosition = Last.Position + R × piste(t)` à chaque avance ; R comme le décalage de l'ancre (O7).
+  2. Tests : modèle d'échelle 0 → 2 autour d'un pivot à 1 m (le pivot ne bouge pas avec l'échelle, un sommet à (0, 1, 0) du modèle passe de 1 m à 3 m) ; `scale_by` sur la piste seule (deuxième échelle, celle du décalage) ; `offset_in_bone_space` avec `axes: root` (pivot dans le repère de la racine) ; `ground_height` puis piste ; `follow: false` ; piste `rotation` sans effet sur la position ; horloge de rendu (position interpolée entre deux pas) ; refus sur `particles`, `bound_meshes` et `trail` ; zéro allocation sur 200 pas.
+- Validation : build ; tests `Effects`.
+- Commit : `feat(effects): place effect meshes with a position track around their pivot`
+
+### ⏳ T2.2 — Éditeur de la phase 2
+
+- Objectif : ajouter, éditer, annuler la piste `position` dans **Tracks** et sur la timeline.
+- Fichiers : `VisualEffectAssetEditing.cs` (`GetAddableProperties`), `VisualEffectAssetInspectorPanel.cs` si une ligne propre est nécessaire (la clé `{x, y, z}` passe déjà par `EffectTrackKind.Vector3`, `:2213-2217`) ; tests `Editor` et `EditorServices`.
+- Étapes : offrir la piste pour `mesh` seulement ; vérifier la timeline générique ; test de lecture au pas dans l'aperçu.
+- Validation : build éditeur ; tests `EditorServices` et `Editor`.
+- Commit : `feat(editor): edit the position track of effect meshes`
+
+---
+
+## Phase 3 — Couleurs HDR (point 3)
+
+### ⏳ T3.1 — Format : piste `color` des particules (`.vfx` v10) et intensité des clés (`.particle` v7)
+
+- Objectif : stocker et valider les valeurs HDR.
+- Fichiers : `VisualEffectElements.cs` (`IsAllowed` : `Color` admis pour `particles`), `VisualEffectAsset.cs` (`ParticleColorVersion = 10`), sérialiseur et validateur du `.vfx` (piste `color` des particules : composantes finies, 0 ou plus) ; `CasaEngine/Framework/Particles/Authoring/ColorGradient.cs` (`ColorGradientKey.Intensity`, constructeur surchargé, défaut 1 ; `ColorGradient.EvaluateIntensity(float)`), `ParticleEffectAsset.cs` (`HdrColorVersion = 7`), `ParticleEffectAssetJsonSerializer.cs` (`SaveColorGradient`, `LoadColorGradient`), validation de l'émetteur ; tests `CasaEngine.Tests/Effects/VisualEffectParticleColorFormatTests.cs`, `CasaEngine.Tests/Particles/ParticleHdrColorFormatTests.cs`.
+- Étapes :
+  1. Clés et valeurs par défaut non écrites ; versions 10 et 7 seulement si employées ; refus sous la version précédente avec le chemin de la clé.
+  2. Validation : intensité finie et ≥ 0 ; composantes de la piste finies et ≥ 0.
+  3. Tests : aller-retour ; refus sous v9 (`.vfx`) et v6 (`.particle`) ; fichiers de `Projects/` inchangés à l'octet ; `ColorGradient.Evaluate` inchangé (mêmes octets) ; interpolation de l'intensité entre deux clés.
+- Validation : build ; tests `Effects` et `Particles`.
+- Commit : `feat(effects): store HDR colours for effect particles and particle gradients`
+
+### ⏳ T3.2 — Runtime des particules : intensité par particule et facteur de l'élément
+
+- Objectif : chaque particule porte son intensité ; chaque élément `particles` porte son facteur HDR.
+- Fichiers : `CasaEngine/Framework/Particles/Runtime/Particle.cs` (`ColorIntensity`, champ ajouté), `ParticleRuntimeModuleInterfaces.cs` (naissance `:51-72`, mise à jour `:235-236`), `ParticleSystemComponent.cs` (`ColorScale`, `Vector3`, runtime seulement, non sérialisé, copié par le constructeur de copie, défaut (1, 1, 1)), `ParticleRenderPacket.cs` (`ColorScale`), `ParticleRenderPacketExtractor.cs`, `ParticleRenderSnapshot.cs` et `EffectElementRenderState.cs` (le facteur fait partie de l'état P et L, ADR-0351), `VisualEffectRuntime.cs` (`ResolveTracks`, `ApplyParticles`, valeur rendue à la fin de l'élément comme les autres pistes) ; tests `CasaEngine.Tests/Particles/ParticleHdrColorTests.cs`, `CasaEngine.Tests/Effects/VisualEffectParticleColorTests.cs`.
+- Étapes :
+  1. Lire en premier comment `ParticleRenderSnapshot` copie les particules (le champ ajouté suit-il sans code ?) et noter le constat.
+  2. Intensité = `start_color` à la naissance × `color_over_lifetime` à l'âge relatif ; aucun tirage aléatoire ajouté (la séquence d'un émetteur ne change pas).
+  3. Paquet : `ColorScale = intensité × facteur de l'élément`.
+  4. Tests : intensité au pas k ; séquence aléatoire inchangée (`ParticleLegacyBaselineTests`) ; piste `color` de l'élément évaluée au pas ; P et L au commit ; zéro allocation (naissance, mise à jour, extraction).
+- Validation : build ; tests `Particles` et `Effects`.
+- Commit : `feat(particles): carry an HDR colour scale per particle and per effect element`
+
+### ⏳ T3.3 — Rendu : loi HDR des `mesh` et des particules
+
+- Objectif : la loi HDR dans les deux shaders, sans changer un seul pixel des effets existants.
+- Fichiers : `CasaEngine/Content/Shaders/UnlitTexture.fx` (`ShadeEffect`), `CasaEngine/Content/Shaders/TexturedPrimitive.fx` (technique nouvelle à facteur par sommet ; la technique de l'UI inchangée), `CasaEngine/Content/Content.mgcb` si nécessaire, un sommet de particule `Position, Color, TextureCoordinate, ColorScale` (déclaration de sommets), `ParticleRendererComponent.cs` (sommets, quads explicites à facteur 1, particules `Mesh` : `ColorMultiplier` × facteur) ; tests `CasaEngine.Tests/Rendering/StaticModelEffectGpuTests.cs`, `CasaEngine.Tests/Particles/ParticleHdrColorGpuTests.cs`.
+- Étapes :
+  1. Confirmer par lecture de `RenderPipeline` la cible du pipeline hérité (8 bits ou non) ; l'écrire dans la note de tâche et dans la doc.
+  2. Écrire la loi par un `select` ; pour `c ≤ 1`, l'expression d'aujourd'hui.
+  3. Tests GPU : un effet existant avant et après (0 pixel différent, pipeline hérité et linéaire) ; facteur 2 en additif sur une cible HDR (valeur lue ≈ 2 × la valeur du facteur 1, à la précision du demi-flottant) ; même facteur sur une cible 8 bits (canal borné à 1) ; modes `alpha`, `additive`, `multiply` et `subtractive` ; l'UI rend les mêmes pixels ; état GPU restauré ; zéro allocation par dessin.
+- Validation : build des deux solutions (shaders compilés) ; tests `Rendering` et `Particles`.
+- Commit : `feat(rendering): draw HDR colours of effect meshes and particles with a linear intensity`
+
+### ⏳ T3.4 — Éditeur : ligne de couleur HDR avec intensité
+
+- Objectif : éditer une couleur au-delà de 1 sans saisir trois nombres.
+- Fichiers : `CasaEngine.Editor/Inspector/EditorInspectorOptions.cs` (clé `hdr_color` enregistrée dans `CreateEditorRegistry`, éditeur bâti sur `MGColorField` avec `IsHdr`, `AllowHdr`, `ShowIntensity`, comme `Vector3ColorEditor`), un éditeur dans `CasaEngine.Editor/Inspector/` ; `VisualEffectAssetInspectorPanel.cs` (clés des pistes `color` de `mesh` et de `particles`) ; `ParticleAssetInspectorPanel.cs` (clés de gradient : couleur et intensité, `CreateGradientEditor`, `:1338`) ; `ParticleAssetEditing.cs` ; tests `Editor` et `EditorServices`.
+- Étapes :
+  1. Vérifier d'abord, par un test, que `MGColorField` en HDR rend et rend à l'inspecteur des canaux au-delà de 1 ; s'il faut changer MGUI, ⚠️ Blocked et question au coordinateur (le sous-module a ses propres règles).
+  2. Borne d'édition : intensité 0 à 64 (comme la ligne d'ADR-0359 P7) ; aucune borne dans le format.
+  3. La ligne `Color (r, g, b)` de `dissolve_edge_color` (ADR-0359) ne change pas.
+  4. Chaque édition passe par `EditorHistoryService`.
+- Validation : build éditeur ; tests `Editor` et `EditorServices`.
+- Commit : `feat(editor): edit HDR effect and particle colours with an intensity`
+
+---
+
+## Phase 4 — Échantillon, documentation, recette, vérification
+
+### ⏳ T4.1 — Échantillon et documentation
+
+- Objectif : un effet catalogué qui montre les trois points, et la documentation.
+- Fichiers : `Tools/generate-anchor-axes-hdr-sample.py` (sur le modèle de `Tools/generate-mesh-motion-sample.py`), `Projects/SkinnedAnimationSample/Effects/AnchorAxesHdr.vfx`, un `.particle` à intensité, un modèle et une texture créés pour l'échantillon (aucune donnée tierce), `Projects/SkinnedAnimationSample/README.md`, `docs/engine/visual-effects.md`, `docs/engine/particle-system-features.md`, `docs/engine/demos-check-notes.md`.
+- Étapes :
+  1. Effet sur `$actor` : (a) une barre sur la main gauche avec `axes: root`, à 0,5 m en arrière dans le repère de la racine, et une seconde avec `axes: bone` pour comparer ; (b) un `mesh` qui passe d'une échelle 0 à 2 autour d'un pivot monté de 0 à 1 m par la piste `position` ; (c) trois gerbes additives côte à côte, intensité 1, 2 et 4, et un `mesh` additif de couleur 2,0.
+  2. Les fichiers entrent dans les tests d'aller-retour, relus et réécrits à leur version avec les octets du fichier.
+  3. Documentation : clés, lois, repères, limites, cibles 8 bits.
+- Validation : `bash Tools/check-docs.sh --strict` ; échantillon ouvert dans l'éditeur ; suite complète.
+- Commit : `docs(effects): sample and document anchor axes, mesh position tracks and HDR colours`
+
+### ⏳ T4.2 — Recette sur captures
+
+- Objectif : captures de l'aperçu remises à l'auteur.
+- Étapes :
+  1. Éditeur lancé avec `--remote` ; captures par `capture.window` (ADR-0092) aux pas 0, 3, 8 et 15 de l'aperçu à 15 pas par seconde, pipeline hérité puis pipeline linéaire, sans entrée synthétique.
+  2. Un tableau donne pour chaque pas l'orientation attendue des deux barres, la hauteur du pivot, l'échelle du modèle et la luminance relative des trois gerbes.
+- Validation : captures et README dans un dossier de recette hors dépôt ; la tâche reste 🧪 jusqu'à la recette de l'auteur.
+- Commit : `docs(tasks): record the anchor axes and HDR colour captures`
+
+### ⏳ T4.3 — Vérification indépendante
+
+- Objectif : relecture par un vérificateur (rôle `verifier`) du diff complet : lois au pas, format et migrations, zéro allocation, état GPU, pixels inchangés des effets existants, mutations sur le code nouveau.
+- Validation : verdict CONFIRMED, ou constats corrigés dans une tâche ajoutée.
+- Commit : `docs(tasks): record the anchor axes and HDR colour verification`
+
+---
+
+## Points ouverts
+
+À trancher à l'approbation, ou à remonter en ⚠️ Blocked si la réponse manque. Une recommandation par point.
+
+| Réf | Sujet | Recommandation | Tâche |
+|---|---|---|---|
+| O1 | Forme de la clé qui sépare les axes de la position. | Une clé d'ancre `axes`, chaîne `bone` (défaut, non écrit), `root` ou `root_yaw` : une seule clé, éditable, extensible ; les clés `inherit_bone_rotation` et `offset_in_bone_space` gardent leur nom, comme ADR-0358. | T1.1 |
+| O2 | Offrir le cap seul (`root_yaw`), puisque le besoin parle des axes de lacet de la racine. | Oui : équivalent de `RotationConstraint.rotationAxis` limité à Y ; il garde le décalage horizontal quand la racine s'incline. Défini autour de l'`up` du monde (`ResolveUp`). | T1.2 |
+| O3 | `axes: root` sans os ni marche d'os. | Refusé (ce sont déjà les axes de l'ancre sans os, ADR-0358) : une seule écriture par sens, fichiers stables. `root_yaw` reste admis sans os. | T1.1 |
+| O4 | `axes` sans `inherit_bone_rotation` ni `offset_in_bone_space`. | Refusé, « has no effect ». | T1.1 |
+| O5 | Pose de début de pas (`bone_pose_sample: step_start`) avec les axes de la racine. | Admis : position de l'os au début de pas, axes de la racine à la matrice de logique courante (il n'existe pas d'échantillon de début de pas d'une racine) ; limite écrite dans l'ADR, comme celle d'ADR-0353. | T1.2 |
+| O6 | `axes` sur `trail` et sur `velocity_frame`. | Refusé sur `trail` (base et pointe sont dans les axes de l'os) ; `velocity_frame` inchangé, il a déjà son os facultatif. | T1.1 |
+| O7 | Repère de la piste `position`. | Celui du décalage de l'ancre : axes de l'ancre quand `offset_in_bone_space`, axes du monde sinon ; ajoutée après `ground_height` ; ni échelle ni rotation de l'élément. C'est la translation locale d'une transformation TRS. | T2.1 |
+| O8 | Piste `position` ou clé `pivot` dans l'espace du modèle (point du modèle autour duquel il grandit). | Piste `position` seule : elle couvre « pivot décalé non multiplié par l'échelle » et « deux échelles » (la piste et son `scale_by`) ; un pivot intérieur au modèle se règle par l'origine du modèle. Une clé `pivot` seulement si un besoin la demande. | T2.1 |
+| O9 | Piste `position` sur `particles` aussi. | Non dans ce chantier : le besoin vise les `mesh` ; une particule a déjà le décalage d'ancre. | T2.1 |
+| O10 | Loi d'une valeur au-delà de 1 dans le pipeline linéaire : décoder toute la valeur (loi actuelle des `mesh`, 2,0 → × 4,6 en linéaire) ou couleur de base décodée × intensité linéaire. | Intensité linéaire (`k = max(1, max canal)`, `DecodeColor(texel × c / k) × k`) : 2,0 double la lumière dans les deux pipelines, comme l'intensité HDR de Unity ; bit pour bit identique pour `c ≤ 1`. Change le rendu linéaire des seuls `mesh` dont une couleur dépasse déjà 1 (l'éditeur ne permet pas de l'écrire aujourd'hui). Le bord de dissolution (ADR-0359) et la teinte de base (ADR-0296) gardent leur loi ; écart écrit dans ADR-0363, alignement en suite possible. | T3.3 |
+| O11 | Stockage HDR des gradients `.particle` : intensité par clé ou couleurs flottantes. | Intensité par clé (`intensity`, défaut 1) : la couleur 8 bits reste partout, aucun pixel ni octet existant ne change, modèle du sélecteur HDR de Unity. | T3.1 |
+| O12 | Une piste `color` sur les éléments `particles` du `.vfx`, en plus des intensités du `.particle`. | Oui : facteur HDR par élément, canal par canal ; sans lui, un jeu dupliquerait un `.particle` par couleur (contournement). Multiplié après `ColorTint`. | T3.1, T3.2 |
+| O13 | HDR des traînées (`trail`). | Hors périmètre : facteur 1 dans les quads explicites ; à ajouter par la même voie si un besoin vient. | T3.3 |
+| O14 | Interpolation de l'intensité. | Linéaire entre les clés de couleur qui encadrent l'instant ; intensité de la particule = départ × durée de vie, comme la couleur. | T3.1, T3.2 |
+| O15 | Éditeur HDR : changer MGUI ou ajouter une clé d'éditeur côté éditeur. | Clé `hdr_color` enregistrée par `EditorInspectorOptions.CreateEditorRegistry`, bâtie sur les options HDR existantes de `MGColorField` ; aucun changement de MGUI sauf blocage constaté en T3.4. Borne d'édition 64. | T3.4 |
+| O16 | Validation des composantes négatives de la piste `color` d'un `mesh`. | Inchangée (le runtime les ramène à 0, des fichiers existants restent valides) ; la nouvelle piste `color` des particules refuse les négatives. | T3.1 |
+| O17 | Une ADR ou deux. | Deux : ADR-0362 pour le placement (points 1 et 2), ADR-0363 pour les couleurs HDR (point 3) — deux sous-systèmes (ancre et transformation d'un élément ; shaders, format `.particle`, éditeur de couleur) livrables séparément. Numéro 0363 à réserver par le coordinateur ; sinon tout en ADR-0362. | T0.1 |
+| O18 | Numéros de version. | `.vfx` v9 pour les phases 1 et 2 (`axes`, `position`), `.vfx` v10 pour la phase 3 (piste `color` des particules), `.particle` v7 (intensité) : chaque phase se fusionne seule. Si une autre branche prend 9 ou 10 avant la fusion, renuméroter à la fusion (constantes, ordre dans `Save`, tests, échantillon, doc, ADR). | T1.1, T3.1 |
+| O19 | Cibles 8 bits. | Documenter seulement : sur une cible 8 bits chaque canal est borné à 1 après la loi ; sur la cible HDR la valeur reste jusqu'au tone mapping et au bloom. Pas de changement du pipeline. | T3.3, T4.1 |
+
+## Hors périmètre
+
+- Piste `position` sur `particles`, `bound_meshes` ou `trail` ; clé `pivot` dans l'espace du modèle.
+- Axes de la racine pour `velocity_frame` ; échantillon de début de pas d'une racine.
+- HDR des traînées, de la teinte de base (ADR-0296), du bord de dissolution (ADR-0359) et de la teinte `ColorTint` du composant de particules.
+- Changement du tone mapping, du bloom ou du format des cibles du pipeline.
+- Changement du format `.cutscene` ; changement de MGUI (sauf blocage remonté en T3.4).
