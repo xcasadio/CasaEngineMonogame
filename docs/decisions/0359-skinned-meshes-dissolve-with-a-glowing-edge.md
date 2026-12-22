@@ -27,7 +27,7 @@ Common engines do this effect in the material of the object, not in a post-proce
 
 - **Option A: the dissolve is built into the skinned mesh shader.** `skinEffect.fx` gets the effect, driven by per-component runtime values like the tints of ADR-0295 and ADR-0296, and animated by `bound_meshes` tracks of a `.vfx`.
 - **Shader law.** For every pixel of the lit techniques and of the depth techniques, when the amount `a` is above 0:
-  - `p = bind position x S + offset(seed)`, where `S` is `dissolve_noise_cells` divided by the largest dimension of the bind box of the whole model, computed once when the model is loaded (P2);
+  - `p = bind position x S + offset(seed)`, where `S` is `dissolve_noise_cells` divided by the largest dimension of the bind box of the whole model, computed once, at the first draw of a skinned model, not at load, then kept while its meshes do not change (P2);
   - `n = noise(p)` in [0, 1), a 3D value noise computed in the shader: a hash of the eight lattice corners without `sin`, a smoothed trilinear interpolation, one octave (P1, P3);
   - `a >= 1`: the pixel is rejected; otherwise `n < a`: rejected; `a <= n < a + w`: the pixel takes the edge colour; otherwise it is unchanged.
 - **Edge (P4).** The edge **replaces** the final colour by `DecodeColor(edge colour)`, after the final tint of ADR-0295 and before the premultiplication. It is neither lit nor tinted; its coverage is the coverage of the surface (the opacity applies). The depth techniques only reject.
