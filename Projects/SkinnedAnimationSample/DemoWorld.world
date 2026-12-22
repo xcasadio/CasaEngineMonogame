@@ -230,6 +230,39 @@
     {
       "asset_id": "00000000-0000-0000-0000-000000000000",
       "entity": {
+        "id": "21c6f563-dcde-4370-b29a-d2f430ff924f",
+        "name": "CameraBindings",
+        "root_component": null,
+        "components": [
+          {
+            "id": "93e54f51-b930-42d2-8cb9-603902f93a33",
+            "name": "Cutscene Binding",
+            "type": "CutsceneBindingComponent",
+            "cutscene_asset_id": "67500ab7-f864-4fd2-91b5-36048a36fc20",
+            "roles": {
+              "subject": "Hero"
+            },
+            "parameters": {},
+            "companions": [
+              {
+                "cutscene_asset_id": "7ba387d1-2e79-4f2a-849d-ab04f4df9a81"
+              }
+            ]
+          }
+        ],
+        "script_class_name": null,
+        "flow_graph": {
+          "type": "sequence",
+          "id": 1,
+          "name": "sequence",
+          "description": null,
+          "nodes": []
+        }
+      }
+    },
+    {
+      "asset_id": "00000000-0000-0000-0000-000000000000",
+      "entity": {
         "id": "887bc15e-206a-5a26-b7a2-e7799143098c",
         "name": "AttachPointRig",
         "root_component": {
