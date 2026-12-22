@@ -201,7 +201,7 @@ Les pages citées sont relues en T0.1 ; une page qui ne dit pas ce que ce tablea
 
 ## Phase 1 — Axes de la racine pour une ancre à os (point 1)
 
-### ⏳ T1.1 — Format `.vfx` v9 : clé `axes`
+### ✅ T1.1 — Format `.vfx` v9 : clé `axes`
 
 - Objectif : modèle, sérialisation et validation de `axes`.
 - Fichiers : `CasaEngine/Framework/Effects/VisualEffectElements.cs` (`EffectAnchorAxes { Bone, Root, RootYaw }`, `EffectAnchorData.Axes`, défaut `Bone`), `VisualEffectAsset.cs` (`PlacementVersion = 9`, `CurrentVersion = 9`), `Serialization/VisualEffectAssetJsonSerializer.cs` (écriture seulement hors défaut ; version 9 posée après `DissolveVersion` dans `Save`, la plus haute gagnant), `VisualEffectValidator.cs` ; tests `CasaEngine.Tests/Effects/VisualEffectAnchorAxesFormatTests.cs`.
@@ -211,6 +211,7 @@ Les pages citées sont relues en T0.1 ; une page qui ne dit pas ce que ce tablea
   3. Tests : aller-retour des trois valeurs ; refus sous v8 ; un fichier v1 à v8 de `Projects/` relu et réécrit à l'octet près ; messages d'erreur avec le chemin.
 - Validation : build moteur ; tests `Effects`.
 - Commit : `feat(effects): add the anchor axes source to the visual effect format`
+- Fait (2026-12-22) : `EffectAnchorAxes` (`Bone`, `Root`, `RootYaw`) et `EffectAnchorData.Axes` ; `PlacementVersion = 9`, `CurrentVersion = 9`, posée en dernier dans `Save` ; refus sous v8 à `elements[i].anchor.axes` (trail compris, pour que le validateur le dise) ; `VisualEffectValidator.GetAxesError` partagé par le validateur et le démarrage (`BuildAnchor`, qui contrôle aussi l'ancre donnée par le jeu) ; refus sur `trail`. Tests `VisualEffectAnchorAxesFormatTests` (10) ; les tests qui figeaient la version courante 8 (`VisualEffectTrailFormatTests`, `VisualEffectDissolveFormatTests`, `VisualEffectMeshMotionFormatTests`) suivent la version 9. Build des deux solutions : 0 erreur ; suite complète (sans `--no-build`) : 14 216 réussis, 0 échec.
 
 ### ⏳ T1.2 — Runtime : position de l'os, axes de la racine ou de son cap
 

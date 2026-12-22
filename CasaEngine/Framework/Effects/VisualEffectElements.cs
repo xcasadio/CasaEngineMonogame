@@ -263,6 +263,22 @@ public enum EffectBonePoseSample
 }
 
 /// <summary>
+/// Where an anchor reads the rigid axes that <see cref="EffectAnchorData.InheritBoneRotation"/> and
+/// <see cref="EffectAnchorData.OffsetInBoneSpace"/> use (ADR-0362). The position of the anchor does not change source.
+/// </summary>
+public enum EffectAnchorAxes
+{
+    /// <summary>The axes of the bone (fixed or drawn), or of the root of the target without a bone: the default.</summary>
+    Bone,
+
+    /// <summary>The rigid axes of the root of the resolved entity, while the position follows the bone.</summary>
+    Root,
+
+    /// <summary>Only the heading of the root about the up of the world.</summary>
+    RootYaw,
+}
+
+/// <summary>
 /// Where an element of an effect is placed: the anchor of a camera shot point (ADR-0328) without its transition. It has
 /// exactly one source: <see cref="Position"/> (fixed), <see cref="Target"/> (an entity or a <c>$role</c>, optionally a
 /// <see cref="Bone"/> of it) or <see cref="Targets"/> (the centre of the roots of several entities), plus an
@@ -305,6 +321,12 @@ public sealed class EffectAnchorData
     /// instead of world axes. False by default.
     /// </summary>
     public bool OffsetInBoneSpace { get; set; }
+
+    /// <summary>
+    /// The source of the rigid axes of the two options above (ADR-0362): the bone (default), the root of the target, or only the
+    /// heading of the root. The position keeps its source.
+    /// </summary>
+    public EffectAnchorAxes Axes { get; set; }
 
     /// <summary>Optional world Y height in meters, applied to the anchor position after adding the offset.</summary>
     public float? GroundHeight { get; set; }

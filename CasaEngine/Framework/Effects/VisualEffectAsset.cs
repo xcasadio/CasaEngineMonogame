@@ -8,13 +8,13 @@ namespace CasaEngine.Framework.Effects;
 /// A visual effect (ADR-0324): an ordered list of timed <see cref="Elements"/> (a mesh, a particle system, the meshes of an
 /// entity, a trail), each with keyed property tracks. Version 6 adds the rotation track and the flipbook of a mesh (ADR-0357);
 /// version 7 the anchors on the axes of the target root and the bone walks (ADR-0358); version 8 the dissolve tracks of the
-/// meshes of an entity (ADR-0359). The effect lives from 0 inclusive to
+/// meshes of an entity (ADR-0359); version 9 the axes source of an anchor (ADR-0362). The effect lives from 0 inclusive to
 /// <see cref="DurationSeconds"/> exclusive.
 /// An editor opens, previews and edits it; a game only triggers it.
 /// </summary>
 public sealed class VisualEffectAsset : ObjectBase
 {
-    public const int CurrentVersion = 8;
+    public const int CurrentVersion = 9;
     internal const int LegacyWriteVersion = 1;
     internal const int ExtendedAnchorVersion = 2;
     internal const int VelocityFrameVersion = 3;
@@ -23,6 +23,7 @@ public sealed class VisualEffectAsset : ObjectBase
     internal const int MeshMotionVersion = 6;
     internal const int AnchorDrawVersion = 7;
     internal const int DissolveVersion = 8;
+    internal const int PlacementVersion = 9;
 
     /// <summary>The seed an effect has when its file does not say: the default seed of a particle instance.</summary>
     public const uint DefaultSeed = 1u;

@@ -882,6 +882,12 @@ public sealed class VisualEffectRuntime
             return false;
         }
 
+        if (VisualEffectValidator.GetAxesError(anchor) is { } axesError)
+        {
+            failure = $"axes: {axesError}";
+            return false;
+        }
+
         if (anchor.GroundHeight is { } height && !float.IsFinite(height))
         {
             failure = "ground_height must be a finite number.";
