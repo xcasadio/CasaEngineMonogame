@@ -71,6 +71,7 @@ public sealed class DataDrivenScreenTests : IDisposable
         _envelopePath = Path.Combine(_root, "menu.uiscreen");
         File.WriteAllText(Path.Combine(_root, "menu.xaml"), Markup);
         (_desktop, _runtime) = HeadlessUiTestHarness.NewDesktop(1024, 768);
+        UIRoot.BlockPointerWhileSuspended(_desktop);
         AddSound("Confirm");
 
         _context = new UIScreenActionContext
@@ -2003,6 +2004,102 @@ public sealed class DataDrivenScreenTests : IDisposable
         Assert.False(stack.IsNavigationSuspended);
     }
 
+    // ADR-0335: the mouse is blocked during a wait as well.
+
+    /// <summary>A press and a release on <paramref name="point"/>, one frame each, through <see cref="UIRoot.RunFrame"/>.</summary>
+    private void ClickRoot(ScreenStack stack, Point point)
+    {
+        RootStep(stack, mouse: point, left: ButtonState.Pressed);
+        RootStep(stack, mouse: point);
+    }
+
+    [Fact]
+    public void DuringAWait_AClickOnAnotherButton_DoesNotMoveTheFocus_AndAClickAfterTheWaitDoes()
+    {
+        var screen = Build(new UIScreenAsset { DefaultFocus = "btnPlay" }, CommandOf(Fade, Wait));
+        var stack = StackOf(screen);
+        var plain = ButtonCentre(screen, "btnPlain");
+
+        _isFadeRunning = true;
+        TapRoot(stack, Keys.Enter);
+        Assert.True(_desktop.IsNavigationInputSuspended);
+
+        ClickRoot(stack, plain);
+        ClickRoot(stack, plain);
+
+        Assert.Same(Button(screen, "btnPlay"), _desktop.FocusedKeyboardHandler);
+
+        _isFadeRunning = false;
+        RootStep(stack);
+        Assert.False(_desktop.IsNavigationInputSuspended);
+
+        ClickRoot(stack, plain);
+        RootStep(stack);
+
+        Assert.Same(Button(screen, "btnPlain"), _desktop.FocusedKeyboardHandler);
+    }
+
+    [Fact]
+    public void AButtonPressedDuringAWait_AndReleasedAfterIt_RunsNothing()
+    {
+        var screen = Build(new UIScreenAsset { DefaultFocus = "btnPlay" }, CommandOf(Fade, Wait));
+        var stack = StackOf(screen);
+        var play = ButtonCentre(screen, "btnPlay");
+
+        _isFadeRunning = true;
+        TapRoot(stack, Keys.Enter);
+        Assert.Single(_calls, StartedFade);
+
+        RootStep(stack, mouse: play, left: ButtonState.Pressed);
+        _isFadeRunning = false;
+        RootStep(stack, mouse: play, left: ButtonState.Pressed);
+        RootStep(stack, mouse: play, left: ButtonState.Pressed);
+        Assert.False(screen.IsCommandSuspended);
+
+        RootStep(stack, mouse: play);
+        RootSteps(stack, 2);
+
+        Assert.Single(_calls, StartedFade);
+    }
+
+    [Fact]
+    public void DuringAWait_TheWheelReachesNoWindow_AndReachesItAgainAfterTheWait()
+    {
+        var screen = Build(new UIScreenAsset { DefaultFocus = "btnPlay" }, CommandOf(Fade, Wait));
+        var stack = StackOf(screen);
+        var window = Assert.Single(screen.GetWindows());
+        var inside = ButtonCentre(screen, "btnPlain");
+        int scrolls = 0;
+        window.MouseHandler.Scrolled += (_, _) => scrolls++;
+
+        _isFadeRunning = true;
+        TapRoot(stack, Keys.Enter);
+        RootStep(stack, mouse: inside);
+        RootStep(stack, mouse: inside, scrollWheel: 120);
+        RootStep(stack, mouse: inside, scrollWheel: 240);
+
+        Assert.Equal(0, scrolls);
+
+        _isFadeRunning = false;
+        RootStep(stack, mouse: inside, scrollWheel: 240);
+        RootStep(stack, mouse: inside, scrollWheel: 360);
+
+        Assert.Equal(1, scrolls);
+    }
+
+    [Fact]
+    public void WithNoWait_AClick_MovesTheFocus()
+    {
+        var screen = Build(new UIScreenAsset { DefaultFocus = "btnPlay" }, CommandOf(Fade, Wait));
+        var stack = StackOf(screen);
+
+        ClickRoot(stack, ButtonCentre(screen, "btnPlain"));
+        RootStep(stack);
+
+        Assert.False(_desktop.IsNavigationInputSuspended);
+        Assert.Same(Button(screen, "btnPlain"), _desktop.FocusedKeyboardHandler);
+    }
+
     [Fact]
     public void DuringAWait_MGUIsOwnPathStops_AndTheFocusStays()
     {
@@ -3043,12 +3140,19 @@ public sealed class DataDrivenScreenTests : IDisposable
     }
 
     /// <summary>One frame through the code <see cref="UIRoot.Update"/> runs, with no mapping unless one is given.</summary>
-    private void RootStep(ScreenStack stack, KeyboardState keyboard = default, GamePadState? gamePad = null, UINavigationInput? navigation = null)
+    private void RootStep(
+        ScreenStack stack,
+        KeyboardState keyboard = default,
+        GamePadState? gamePad = null,
+        UINavigationInput? navigation = null,
+        Point? mouse = null,
+        ButtonState left = ButtonState.Released,
+        int scrollWheel = 0)
     {
         var runtime = _activeRuntime!;
         _frame++;
         runtime.Input.GamePad.StateOverride = gamePad ?? NoButton;
-        runtime.ApplyFrame(Frame(Away, ButtonState.Released, keyboard));
+        runtime.ApplyFrame(Frame(mouse ?? Away, left, keyboard, scrollWheel));
         UIRoot.RunFrame(_activeDesktop!, navigation!, stack, new GameTime(TimeSpan.FromMilliseconds(16 * _frame), TimeSpan.FromMilliseconds(16)));
     }
 
@@ -3082,10 +3186,10 @@ public sealed class DataDrivenScreenTests : IDisposable
         screen.Update(new GameTime());
     }
 
-    private UpdateBaseArgs Frame(Point mouse, ButtonState left, KeyboardState keyboard = default)
+    private UpdateBaseArgs Frame(Point mouse, ButtonState left, KeyboardState keyboard = default, int scrollWheel = 0)
         => new(
             TimeSpan.FromMilliseconds(16 * _frame),
             TimeSpan.FromMilliseconds(16),
-            new MouseState(mouse.X, mouse.Y, 0, left, ButtonState.Released, ButtonState.Released, ButtonState.Released, ButtonState.Released),
+            new MouseState(mouse.X, mouse.Y, scrollWheel, left, ButtonState.Released, ButtonState.Released, ButtonState.Released, ButtonState.Released),
             keyboard);
 }

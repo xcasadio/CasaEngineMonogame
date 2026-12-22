@@ -103,6 +103,7 @@ Only `play_sound`, `fade_screen` and `animate` can come before a `wait_fade` or 
 While a list waits:
 
 - no command runs: a second confirm, a Cancel and a focus move are dropped;
+- the mouse presses nothing, gives no focus and scrolls nothing: a press and a wheel turn are marked as handled before any window sees them, so a button pressed during the wait and released after it runs nothing (ADR-0335). Hovering goes on and moves no focus;
 - the keyboard and the gamepad run nothing and move no focus, for as long as the waiting screen is at the top, so a focus that exists stays where it is. With nothing focused, a key or a button still gives the focus, as outside a wait, and the marker of that element shows, because MGUI's input mode and auto-focus do not stop. Measured with a key on a headless desktop, with and without a mapping: the first key gives the focus to the first button, and the next ones move nothing;
   > **Unverified:** that headless-desktop measurement was not repeated and no test of `CasaEngine.Tests/UI` was found for it; `DataDrivenScreenTests.DuringAWait_AMappedProjectIgnoresItsKeys_AndTheFocusStays` and `DuringAWait_MGUIsOwnPathStops_AndTheFocusStays` cover the focus that already exists.
 - the markers of `focus_markers` stay as they are, unless the screen sets `hide_focus_markers_while_blocked`: then all of them hide on the frame the wait starts and the marker of the focused element shows again on the frame it ends;
@@ -508,7 +509,6 @@ A project's mapping stops the game at one of two moments. While the game initial
 - A `Thickness` path, such as `Margin`, and the other paths that are neither a float, a `Vector2` nor a `Color` cannot be animated from a screen.
 - `navigation_directions` applies to the whole screen, not to a part of it. Without a mapping it is refused rather than ignored.
 - A half axis has one threshold: it is released below the same `dead_zone` it was pressed at, so a stick held right on the threshold can flicker. No hysteresis is added.
-- With `hide_focus_markers_while_blocked`, a click during a wait can still move the focus: the marker of the clicked element shows when the wait ends. Hovering moves nothing.
 - The left stick of the sample has not been tried on a real gamepad: half axes are proved on injected values only.
 - `FirstScreenName` runs once, on the first world. A world loaded later opens a screen from its startup cutscene, see [Timed screens from a cutscene](#timed-screens-from-a-cutscene).
 - A marker of `focus_markers` jumps with the focus, nothing slides it, and it stays hidden until a focus arrives. With `default_focus`, that is the third `Update` after the load. Without it, a first screen gets no focus before the first key or gamepad press or a click: MGUI's input mode starts as Pointer, and MGUI gives no focus in that mode.
@@ -520,7 +520,7 @@ A project's mapping stops the game at one of two moments. While the game initial
   > **Unverified:** the 389 and 404 ms are Launcher measurements (two runs), not reproduced; when the sound is heard has not been measured at all.
 - A project that suppresses or overrides drawing while a world starts leaves its time frozen: the discard only moves on when a frame is presented, and until the first one is, every `Update` runs at time zero. Measured in the Launcher with `Game.SuppressDraw` on the first 300 Updates: all of them read 0 and the fade stayed at `from`, MGUI's clock moved, and time ran again from the first frame presented. An override of `BeginDraw` that returns false leaves `Game.DoDraw` the same way, which comes from reading its IL and has not been run.
   > **Unverified:** the Launcher measurement with `Game.SuppressDraw` (300 Updates all at time zero) was not repeated; the `BeginDraw` case comes from reading MonoGame's IL, outside this repository, and was never run.
-- The mouse is not blocked during a wait: hover goes on, and a click can move the focus. Commands stay refused.
+- During a wait, hovering is not blocked, and from reading the code the mouse still sets MGUI's input mode to Pointer when it moves. Only presses and the wheel are blocked.
 - A focused control that reads keys itself, such as a text box, still sees them during a wait: only navigation stops. This comes from reading the code and has not been run.
   > **Unverified:** from reading the code, never run; no test covers a text box during a wait (the gate is `UINavigationInput.IsSuspended`, which only stops the mapping's own reading).
 - During a wait, a screen pushed by code on top of the waiting one gets the keyboard and the gamepad at once, with or without a mapping. The waiting screen is no longer protected meanwhile, and its commands stay refused.

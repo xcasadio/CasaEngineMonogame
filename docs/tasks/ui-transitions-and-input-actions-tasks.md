@@ -260,6 +260,15 @@ Seules les affirmations dont je suis sûr sont écrites sans réserve ; les autr
 
 ---
 
+### ✅ T3.3 — Souris bloquée pendant l'attente (O1)
+
+- Objectif : décision de l'auteur du 2026-12-22 sur O1 : pendant une attente (`wait_fade`, `wait_animations`), un clic ne déplace pas non plus le focus ; toutes les entrées sont bloquées, comme CommonUI suspend l'entrée pendant une transition.
+- Fichiers : `CasaEngine/Framework/UI/UIRoot.cs`, `CasaEngine.Tests/UI/DataDrivenScreenTests.cs`, `docs/engine/data-driven-screens.md`, `docs/decisions/0335-input-blocking-and-focus-markers-during-transitions.md` (amendement).
+- Étapes : `UIRoot.BlockPointerWhileSuspended` s'abonne une fois au gestionnaire souris prioritaire du bureau MGUI et marque l'appui et la molette comme traités tant que `MGDesktop.IsNavigationInputSuspended` est vrai, avant toute fenêtre ; MGUI n'est pas modifié.
+- Validation : build, tests.
+- Commit : `feat(ui): block the mouse while a screen waits`
+- Note de validation : 4 nouveaux tests dans `DataDrivenScreenTests` (clic sans effet sur le focus pendant l'attente puis effectif après, bouton appuyé pendant l'attente et relâché après sans commande, molette bloquée puis rétablie, clic hors attente) ; sans l'appel, 3 d'entre eux échouent. Le survol reste libre (il ne déplaçait déjà pas le focus). Abonnement unique, aucune allocation par image.
+
 ## Phase 4 — Sample et documentation
 
 ### ✅ T4.1 — Sample
@@ -289,7 +298,7 @@ Seules les affirmations dont je suis sûr sont écrites sans réserve ; les autr
 
 | Réf | Sujet | Tâche concernée |
 |---|---|---|
-| O1 | Mesuré le 2026-12-22 (bureau sans affichage des tests) : pendant une attente, le survol d'un bouton ne déplace pas le focus (test `TheMouseOverAButtonDuringAWait_DoesNotMoveTheFocus`) ; un clic sur un autre bouton déplace le focus MGUI vers ce bouton, sa commande étant ignorée (`DataDrivenScreen.Remember`). Rien n'est coupé : **à décider par l'auteur** si un clic pendant l'attente doit laisser le focus en place (le marqueur suit alors le bouton cliqué dès la fin de l'attente). | T3.1 |
+| O1 | Mesuré le 2026-12-22 (bureau sans affichage des tests) : pendant une attente, le survol d'un bouton ne déplace pas le focus (test `TheMouseOverAButtonDuringAWait_DoesNotMoveTheFocus`) ; un clic sur un autre bouton déplace le focus MGUI vers ce bouton, sa commande étant ignorée (`DataDrivenScreen.Remember`). Décision de l'auteur le 2026-12-22 : toutes les entrées sont bloquées, souris comprise ; fait en T3.3 (amendement de l'ADR-0335). | T3.1, T3.3 |
 | O2 | Hystérésis du seuil d'un demi-axe (relâchement sous un seuil plus bas) : non demandée ; à ne pas ajouter sans besoin. | T1.2 |
 | O3 | Éditeur : aucune interface d'édition des mappings ni des commandes d'enveloppe n'a été trouvée hors sérialiseur ; si elle existe, elle doit montrer les nouvelles clés. | T1.1, T2.1 |
 | O4 | Résolu le 2026-12-22 : le format `.buttonsMapping` est décrit dans `docs/engine/data-driven-screens.md` (« The input mapping »), complété par « Several inputs for one action ». | T4.2 |
