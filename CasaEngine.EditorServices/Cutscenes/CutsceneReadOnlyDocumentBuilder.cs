@@ -71,6 +71,21 @@ public static class CutsceneReadOnlyDocumentBuilder
                 AddChildren(node, repeatAction.Actions, path);
                 break;
 
+            case FadeScreenCutsceneActionData { IsExplicit: true } fadeScreenAction:
+                node.AddProperty("from", FormatColor(fadeScreenAction.From));
+                node.AddProperty("to", FormatColor(fadeScreenAction.To));
+                node.AddProperty("duration_seconds", FormatNumber(fadeScreenAction.DurationSeconds));
+                node.AddProperty("layer", fadeScreenAction.Layer?.ToString() ?? string.Empty);
+                node.AddProperty("blend_mode", fadeScreenAction.BlendMode.ToString());
+                if (fadeScreenAction.WipeEdge is { } wipeEdge)
+                {
+                    node.AddProperty("wipe_edge", wipeEdge.ToString());
+                    node.AddProperty("wipe_from", fadeScreenAction.WipeFrom is { } wipeFrom ? FormatNumber(wipeFrom) : string.Empty);
+                    node.AddProperty("wipe_to", fadeScreenAction.WipeTo is { } wipeTo ? FormatNumber(wipeTo) : string.Empty);
+                }
+
+                break;
+
             case WaitFramesCutsceneActionData waitFramesAction:
                 AddFrames(node, waitFramesAction.Frames);
                 break;

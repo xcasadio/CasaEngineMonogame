@@ -28,6 +28,7 @@ public static class CutsceneActionSummary
                       PlayMusicCutsceneActionData playMusic => $"{action.Type}  {ShortId(playMusic.SoundAssetId)}  fade in {Number(playMusic.FadeInSeconds)} s{LifetimeSuffix(playMusic.Lifetime)}",
             StopMusicCutsceneActionData stopMusic => $"{action.Type}  fade out {Number(stopMusic.FadeOutSeconds)} s",
             FadeMusicCutsceneActionData fadeMusic => $"{action.Type}  → {Number(fadeMusic.TargetVolume)} over {Number(fadeMusic.DurationSeconds)} s",
+            FadeScreenCutsceneActionData { IsExplicit: true } fadeScreen => $"{action.Type}  {Hex(fadeScreen.From)} → {Hex(fadeScreen.To)} over {Number(fadeScreen.DurationSeconds)} s",
             FadeScreenCutsceneActionData fadeScreen => $"{action.Type}  → #{fadeScreen.R:X2}{fadeScreen.G:X2}{fadeScreen.B:X2} over {Number(fadeScreen.DurationSeconds)} s",
             FadeScreenFramesCutsceneActionData fadeFrames => $"{action.Type}  {Hex(fadeFrames.From)} → {Hex(fadeFrames.To)}  {Number(fadeFrames.Frames)} frames",
             OpenScreenCutsceneActionData openScreen => $"{action.Type}  {Text(openScreen.Target)}",

@@ -206,6 +206,23 @@ public class CutsceneScreenFadeOverlayTests
         }
 
         [GpuFact]
+        public void AWipeInSeconds_CoversTheSweptPartOfTheView()
+        {
+            var effect = new ScreenEffectService();
+            effect.StartFade(255, 255, 255, 255, 255, 255, 255, 255, 1f, SpriteBlendMode.Subtractive, ScreenWipeEdge.Left, 0f, 1f);
+            effect.Update(0.5f);
+
+            var pixels = DrawVeil(effect, null, out int drawCount, out bool restored);
+
+            Assert.Equal(1, drawCount);
+            Assert.True(restored);
+            Assert.Equal(0, pixels[(Size / 2) * Size + 4].R);
+            Assert.Equal(0, pixels[(Size / 2) * Size + (Size / 2) - 1].R);
+            Assert.Equal(200, pixels[(Size / 2) * Size + (Size / 2) + 1].R);
+            Assert.Equal(200, pixels[(Size / 2) * Size + Size - 1].R);
+        }
+
+        [GpuFact]
         public void AnAdditiveVeil_LightensTheImage()
         {
             var effect = new ScreenEffectService();

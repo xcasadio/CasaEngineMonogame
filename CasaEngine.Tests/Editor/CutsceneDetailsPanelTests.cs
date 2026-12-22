@@ -220,7 +220,8 @@ public sealed class CutsceneDetailsPanelTests : IDisposable
         rig.Property<float>("fade_in_seconds");
         rig.Property<bool>("crossfade");
 
-        // The three channels of the fade are one colour property; the duration and the blend mode follow.
+        // The three channels of the fade are one colour property; the duration and the blend mode follow, then the six
+        // keys of the explicit form (ADR-0340).
         rig.Add<FadeScreenCutsceneActionData>(CutsceneActionTypes.FadeScreen);
         rig.Property<Color>("r,g,b");
         Assert.False(rig.Has("r"));
@@ -228,7 +229,12 @@ public sealed class CutsceneDetailsPanelTests : IDisposable
         Assert.False(rig.Has("b"));
         rig.Property<float>("duration_seconds");
         rig.Property<SpriteBlendMode>("blend_mode");
-        Assert.Equal(3, rig.PropertyCount());
+        foreach (string key in new[] { "from", "to", "layer", "wipe_edge", "wipe_from", "wipe_to" })
+        {
+            Assert.True(rig.Has(key), key);
+        }
+
+        Assert.Equal(9, rig.PropertyCount());
 
         // A nullable value shows its default and is not overridden until the action holds a value; a nullable number shows no value.
         rig.Add<ShowSpriteCutsceneActionData>(CutsceneActionTypes.ShowSprite);

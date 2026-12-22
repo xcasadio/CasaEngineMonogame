@@ -68,6 +68,7 @@ public static class CutsceneActionPropertyEditor
         {
             PlaySoundCutsceneActionData playSound => playSound.FormatErrors,
             PlayMusicCutsceneActionData playMusic => playMusic.FormatErrors,
+            FadeScreenCutsceneActionData fadeScreen => fadeScreen.FormatErrors,
             WaitFramesCutsceneActionData waitFrames => waitFrames.FormatErrors,
             FadeScreenFramesCutsceneActionData fadeScreenFrames => fadeScreenFrames.FormatErrors,
             ShowSpriteCutsceneActionData showSprite => showSprite.FormatErrors,
@@ -149,11 +150,19 @@ public static class CutsceneActionPropertyEditor
             ],
             [CutsceneActionTypes.FadeScreen] =
             [
-                Channel<FadeScreenCutsceneActionData>("r", a => a.R, (a, v) => a.R = v),
-                Channel<FadeScreenCutsceneActionData>("g", a => a.G, (a, v) => a.G = v),
-                Channel<FadeScreenCutsceneActionData>("b", a => a.B, (a, v) => a.B = v),
+                // Editing a channel asks for the colour-only form; editing a key of the explicit form (ADR-0340) leaves it,
+                // so that the save writes no r, g, b next to from and to.
+                Channel<FadeScreenCutsceneActionData>("r", a => a.R, (a, v) => { a.R = v; a.HasColourChannels = true; }),
+                Channel<FadeScreenCutsceneActionData>("g", a => a.G, (a, v) => { a.G = v; a.HasColourChannels = true; }),
+                Channel<FadeScreenCutsceneActionData>("b", a => a.B, (a, v) => { a.B = v; a.HasColourChannels = true; }),
                 Number<FadeScreenCutsceneActionData>("duration_seconds", a => a.DurationSeconds, (a, v) => a.DurationSeconds = v).Within(0),
                 Choice<FadeScreenCutsceneActionData, SpriteBlendMode>("blend_mode", a => a.BlendMode, (a, v) => a.BlendMode = v),
+                NullableColor<FadeScreenCutsceneActionData>("from", a => a.From, (a, v) => { a.From = v; a.HasColourChannels = false; }),
+                NullableColor<FadeScreenCutsceneActionData>("to", a => a.To, (a, v) => { a.To = v; a.HasColourChannels = false; }),
+                NullableChoice<FadeScreenCutsceneActionData, ScreenEffectLayer>("layer", a => a.Layer, (a, v) => { a.Layer = v; a.HasColourChannels = false; }),
+                NullableChoice<FadeScreenCutsceneActionData, ScreenWipeEdge>("wipe_edge", a => a.WipeEdge, (a, v) => { a.WipeEdge = v; a.HasColourChannels = false; }),
+                NullableNumber<FadeScreenCutsceneActionData>("wipe_from", a => a.WipeFrom, (a, v) => { a.WipeFrom = v; a.HasColourChannels = false; }).Within(0, 1),
+                NullableNumber<FadeScreenCutsceneActionData>("wipe_to", a => a.WipeTo, (a, v) => { a.WipeTo = v; a.HasColourChannels = false; }).Within(0, 1),
             ],
             [CutsceneActionTypes.WaitFrames] =
             [

@@ -236,7 +236,7 @@ Aucune : les choix sont dans « Points à valider ». Contraintes de cadrage don
 - Commit : `feat(cutscenes): fade the screen over seconds from an explicit colour, layer and wipe`
 - Note (2026-12-22) : forme explicite dès qu'une clé `from`, `to`, `layer` ou `wipe_*` est présente (`IsExplicit`) ; `HasColourChannels` mémorise `r`/`g`/`b` du fichier ; calque `BelowUI` par défaut ; fin par `WaitForScreenRampInstruction` (`IsFading` ou `RampSerial`). Nouveau `CasaEngine.Tests/Cutscenes/SecondsFadeCutsceneActionTests.cs`. `dotnet build CasaEngine.MonoGame.sln` : 0 erreur ; suite complète : 12520 réussis, 2 échecs connus instables (allocation `WalkMeshStep_WithSolidsAndPush_DoesNotAllocate`, `OpenAlCallbackDeviceLossTests`), réussis relancés seuls. O1 : `CoroutineUpdateContext` porte un `DeltaTime` mis à l'échelle et un `TimeScale` ; la forme explicite ne dépend plus de ce compteur (P3), la forme ancienne est inchangée.
 
-### ⏳ T1.3 — Éditeur : nouvelles clés de `FadeScreen`
+### 🧪 T1.3 — Éditeur : nouvelles clés de `FadeScreen`
 
 - Objectif : l'éditeur de cinématiques montre et modifie les nouvelles clés ; l'aperçu les dessine.
 - Fichiers : `CasaEngine.EditorServices/Cutscenes/CutsceneActionPropertyEditor.cs`, `CutsceneActionSummary.cs`, `CutsceneReadOnlyDocumentBuilder.cs`, `CutsceneActionDuration.cs`, tests liés dans `CasaEngine.Tests/EditorServices/Cutscenes/`.
@@ -246,6 +246,7 @@ Aucune : les choix sont dans « Points à valider ». Contraintes de cadrage don
   3. Aperçu : `CutsceneScreenFadeOverlay` lit déjà `Layer`, `A` et `GetCoveredArea` ; vérifier par un test qu'un balayage en secondes y est couvert.
 - Validation : build des deux solutions, tests ; ouverture d'un `.cutscene` à la forme explicite dans l'éditeur (🧪 si non faite).
 - Commit : `feat(editor): edit the colour, layer and wipe of a seconds screen fade`
+- Note (2026-12-22) : six propriétés nullables ajoutées ; modifier `r`/`g`/`b` demande la forme couleur seule (`HasColourChannels`), modifier une clé explicite la quitte, pour que la sauvegarde n'écrive pas `r`, `g`, `b` à côté de `from`/`to`. Résumé `#from → #to over N s` et document en lecture seule de la forme explicite ; la forme couleur seule est inchangée. Tests : `ExplicitFadeScreenEditingTests` (nouveau), `CutsceneActionPropertyEditorTests`, `CutsceneActionPropertyMetadataTests`, `CutsceneDetailsPanelTests` (9 propriétés), test GPU d'un balayage en secondes dans `CutsceneScreenFadeOverlayTests`. `dotnet build CasaEngine.Editor.MonoGame.sln` : 0 erreur ; tests de cinématique et d'éditeur : 1278 réussis. 🧪 : ouverture à la main d'un `.cutscene` à la forme explicite dans l'éditeur non faite.
 
 ### ⏳ T1.4 — Sample et documentation
 
