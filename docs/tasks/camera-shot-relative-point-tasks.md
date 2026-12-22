@@ -202,17 +202,22 @@ Ce qu'il ne livre pas est dans « Hors périmètre ».
 
 ## Phase 3 — Vérification et recette
 
-### ⏳ T3.1 — Vérification indépendante
+### ✅ T3.1 — Vérification indépendante
 
 - Objectif : relecture du diff par un vérificateur qui n'a pas écrit le code (règles d'`AGENTS.md`, chemins chauds, format additif, tests), verdict écrit sous la tâche.
 - Validation : verdict `CONFIRMED`, ou corrections faites dans des commits dédiés puis nouveau verdict.
 - Commit : `docs(tasks): record camera orbit verification`
+- Verdict (vérificateur indépendant, 2026-12-22, plage `a065f1ec1..eb8c7a4b2`) : **CONFIRMED avec réserves F1 à F5**. Contrôles : conformité au plan (P1 à P11, R1 à R7, O3, O11), format additif, 15 mutations dont 14 tuées et un survivant (M8), deux solutions à 0 erreur, `CasaEngine.Tests` 13 940 réussis et 0 échec, check-docs (port Python de ses cinq contrôles, le script bash ne finit pas) 0 violation, D-23 sans résultat, règle moderne sans contradiction.
+  - F1 (ADR-0360 P2 disait que `Install` avance toujours le focus vivant ; le code ne le fait que si l'œil remplacé est relatif) : **corrigée**, texte de l'ADR aligné sur le code (`docs(adr): align ADR-0360 P2 with the focus advance in Install`), ADR toujours `Proposed`.
+  - F2 (retirer `- orbitOffset` de l'ancre gardée d'une source jamais lue passait tous les tests, M8) : **corrigée**, test `AnOrbitedPointWhoseSourceIsLostAtItsFirstPose_KeepsTheLiveValueWithoutAStep` (état du point construit directement, car l'action refuse une source absente au démarrage) ; il échoue avec M8 appliquée (position `(0, 1, 2)` au lieu de la valeur vivante) et passe sans.
+  - F3 (« plans 1 à 4 identiques » : les captures diffèrent seulement dans le panneau d'aide, dont le texte change par conception ; la trace est identique), F4 (l'événement « orbit ended » tombe au pas 72 alors que la pose de fin est au pas 73 : la première pose a lieu au pas qui suit le démarrage de l'action, comme l'adoucissement du plan 2) et F5 (la ligne `hold_at_end` est sous le pli de la capture de l'inspecteur ; couverte par M15, tuée) : **notées**, sans changement de code.
 
-### ⏳ T3.2 — Recette de l'auteur sur captures
+### ✅ T3.2 — Recette de l'auteur sur captures
 
 - Objectif : l'auteur valide sur les captures de T2.1 et T2.2 (inspecteur, plan 5 de la démo, non-régression des plans 1 à 4).
 - Validation : réponse de l'auteur écrite sous la tâche ; l'ADR-0360 reste `Proposed` jusqu'à sa décision.
 - Commit : `docs(tasks): record camera orbit recipe`
+- Recette (auteur, 2026-12-22, sur les captures `D:/development/r7-runs/camera-orbit-20261222/`) : « OK, corrige F1+F2, fusionne ». F1 et F2 corrigées (voir T3.1). L'ADR-0360 reste `Proposed` jusqu'à sa décision.
 
 ---
 
