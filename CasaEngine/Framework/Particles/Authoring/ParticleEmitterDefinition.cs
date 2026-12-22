@@ -560,6 +560,26 @@ public sealed class ParticleRendererModule
     }
 }
 
+/// <summary>What a particle flipbook plays (ADR-0357).</summary>
+public enum ParticleFlipbookAnimation
+{
+    /// <summary>The cells of the whole sheet, row by row from the top (the default).</summary>
+    WholeSheet,
+
+    /// <summary>The cells of one row: <see cref="ParticleFlipbookModule.FrameCount"/> counts the cells of a row.</summary>
+    SingleRow,
+}
+
+/// <summary>Which row a <see cref="ParticleFlipbookAnimation.SingleRow"/> flipbook plays (ADR-0357).</summary>
+public enum ParticleFlipbookRowMode
+{
+    /// <summary>The row <see cref="ParticleFlipbookModule.Row"/> for every particle (the default).</summary>
+    Fixed,
+
+    /// <summary>A row drawn at the birth of each particle, from 0 to <c>Rows - 1</c>.</summary>
+    Random,
+}
+
 /// <summary>
 /// Authoring data for texture-sheet particle animation.
 /// </summary>
@@ -577,11 +597,26 @@ public sealed class ParticleFlipbookModule
 
     public FloatCurve FrameOverLifetime { get; set; } = FloatCurve.Constant(0.0f);
 
+    /// <summary>The whole sheet (default) or one row (ADR-0357).</summary>
+    public ParticleFlipbookAnimation Animation { get; set; }
+
+    /// <summary>In <see cref="ParticleFlipbookAnimation.SingleRow"/>: a fixed row (default) or a row drawn at birth.</summary>
+    public ParticleFlipbookRowMode RowMode { get; set; }
+
+    /// <summary>The row of <see cref="ParticleFlipbookRowMode.Fixed"/>, from 0 (top, the default) to <c>Rows - 1</c>.</summary>
+    public int Row { get; set; }
+
+    /// <summary>True when the module uses a key of particle version 6: a row animation, a row mode or a row (ADR-0357).</summary>
+    internal bool UsesRowKeys => Animation != ParticleFlipbookAnimation.WholeSheet || RowMode != ParticleFlipbookRowMode.Fixed || Row != 0;
+
+    /// <summary>True when the row of each particle is drawn at its birth.</summary>
+    internal bool DrawsRandomRow => Animation == ParticleFlipbookAnimation.SingleRow && RowMode == ParticleFlipbookRowMode.Random;
+
     internal bool IsDefault
     {
         get
         {
-            if (Columns != 1 || Rows != 1 || FrameCount != 1 || RandomStartFrame || FramesPerSecond != 0f)
+            if (Columns != 1 || Rows != 1 || FrameCount != 1 || RandomStartFrame || FramesPerSecond != 0f || UsesRowKeys)
             {
                 return false;
             }
@@ -597,12 +632,16 @@ public sealed class ParticleFlipbookModule
         }
     }
 
+    /// <summary>
+    /// The frames the flipbook plays: <see cref="FrameCount"/>, at most the cells of the sheet, or of a row in
+    /// <see cref="ParticleFlipbookAnimation.SingleRow"/>.
+    /// </summary>
     public int EffectiveFrameCount
     {
         get
         {
-            int atlasCapacity = GetAtlasCapacity();
-            return Math.Clamp(FrameCount, 1, atlasCapacity);
+            int capacity = Animation == ParticleFlipbookAnimation.SingleRow ? Math.Max(1, Columns) : GetAtlasCapacity();
+            return Math.Clamp(FrameCount, 1, capacity);
         }
     }
 
@@ -632,6 +671,37 @@ public sealed class ParticleFlipbookModule
         if (FrameOverLifetime == null)
         {
             errors.Add($"{label} flipbook frame-over-lifetime curve is missing.");
+        }
+
+        if (!Enum.IsDefined(Animation))
+        {
+            errors.Add($"{label} flipbook animation {(int)Animation} is not an animation.");
+        }
+
+        if (!Enum.IsDefined(RowMode))
+        {
+            errors.Add($"{label} flipbook row mode {(int)RowMode} is not a row mode.");
+        }
+
+        if (Animation == ParticleFlipbookAnimation.SingleRow)
+        {
+            if (Columns > 0 && FrameCount > Columns)
+            {
+                errors.Add($"{label} flipbook single_row frame count ({FrameCount}) must not exceed the columns ({Columns}).");
+            }
+
+            if (RowMode == ParticleFlipbookRowMode.Fixed && (Row < 0 || (Rows > 0 && Row >= Rows)))
+            {
+                errors.Add($"{label} flipbook row ({Row}) must be from 0 to rows - 1 ({Rows - 1}).");
+            }
+            else if (RowMode == ParticleFlipbookRowMode.Random && Row != 0)
+            {
+                errors.Add($"{label} flipbook row is only read with row_mode fixed: a random row is drawn at birth.");
+            }
+        }
+        else if (RowMode != ParticleFlipbookRowMode.Fixed || Row != 0)
+        {
+            errors.Add($"{label} flipbook row_mode and row need animation single_row.");
         }
     }
 

@@ -48,6 +48,7 @@ public sealed class VisualEffectRuntime
     private readonly RenderInterpolationClock _directorClock;
     private readonly List<EffectElementRenderState> _pendingReleases;
     private readonly int _totalSteps;
+    private readonly BoneWalkState[] _walks;
     private int _step;
     private double _time;
     private float _delta;
@@ -71,6 +72,7 @@ public sealed class VisualEffectRuntime
         PlayToken = playToken;
         _label = label;
         _seed = seed;
+        _walks = new BoneWalkState[asset.BoneWalks.Count];
         if (stepsPerSecond > 0)
         {
             // The steps k that live: k / c < duration, an instant within the snap of a step being that step.
@@ -95,6 +97,31 @@ public sealed class VisualEffectRuntime
 
     /// <summary>The number of steps an effect on a game-driven clock shows before it ends (0 without a clock).</summary>
     public int TotalSteps => _totalSteps;
+
+    /// <summary>
+    /// The seed of the random stream of the bone walk at <paramref name="walkIndex"/> in <see cref="VisualEffectAsset.BoneWalks"/>
+    /// (ADR-0358): the seed of the play mixed with the index of the walk, so that the streams of the particles (seed of the play
+    /// plus element index) do not change.
+    /// </summary>
+    public static uint GetBoneWalkSeed(uint seed, int walkIndex) => unchecked(seed ^ ((uint)(walkIndex + 1) * 0x9E3779B9u));
+
+    /// <summary>
+    /// The joint the anchor of the element at <paramref name="elementIndex"/> drew from its bone walk (ADR-0358), with its rank in
+    /// the candidates of the walk. False when the element names no walk or has not drawn yet.
+    /// </summary>
+    public bool TryGetDrawnBone(int elementIndex, out string jointName, out int rank)
+    {
+        jointName = null;
+        rank = -1;
+        if ((uint)elementIndex >= (uint)_elements.Count || _elements[elementIndex].Anchor is not { BoneDrawn: true } anchor)
+        {
+            return false;
+        }
+
+        jointName = anchor.Sources[0].Skeleton.GetJoint(anchor.Sources[0].Joint).Name;
+        rank = anchor.DrawnRank;
+        return true;
+    }
 
     /// <summary>The time the effect shows, in seconds: <c>step / stepsPerSecond</c> on a game-driven clock.</summary>
     public double ElapsedSeconds => _stepsPerSecond > 0 ? _step / (double)_stepsPerSecond : _time;
@@ -347,6 +374,16 @@ public sealed class VisualEffectRuntime
 
     private bool TrySampleInitialPlacements(out string failure)
     {
+        // ADR-0358, R1: the bones of every element of step 0 are drawn here, in the order of the element indices, before any
+        // anchor of step 0 is read; the elements of later steps draw at their activation.
+        foreach (ElementState state in _elements)
+        {
+            if (state.Anchor is { Walk: not null } drawn && AtOrAfter(0.0, state.Start))
+            {
+                DrawBone(drawn);
+            }
+        }
+
         foreach (ElementState state in _elements)
         {
             if (state.Anchor is not { HasExtendedPlacement: true } anchor || !AtOrAfter(0.0, state.Start))
@@ -418,6 +455,10 @@ public sealed class VisualEffectRuntime
                 case VisualEffectProperty.Visible:
                     state.VisibleTrack = track;
                     break;
+                case VisualEffectProperty.Rotation:
+                    state.RotationTrack = track;
+                    state.RotationMultiplier = multiplier;
+                    break;
                 case VisualEffectProperty.DissolveAmount:
                     state.DissolveAmountTrack = track;
                     state.DissolveAmountMultiplier = multiplier;
@@ -454,13 +495,12 @@ public sealed class VisualEffectRuntime
         Vector3 rotation = mesh.RotationDegrees;
         if (rotation != Vector3.Zero)
         {
-            model.LocalOrientation = Quaternion.CreateFromYawPitchRoll(
-                MathHelper.ToRadians(rotation.Y),
-                MathHelper.ToRadians(rotation.X),
-                MathHelper.ToRadians(rotation.Z));
+            model.LocalOrientation = ComposeRotation(rotation);
         }
 
+        state.BaseRotationDegrees = rotation;
         state.ElementOrientation = model.LocalOrientation;
+        state.Flipbook = mesh.Flipbook;
         state.Draw = draw;
         state.Root = model;
         if (!CreateEntity(state, model, path, out failure))
@@ -829,9 +869,10 @@ public sealed class VisualEffectRuntime
             return false;
         }
 
-        if (anchor.RequiresBonePose && !anchor.HasSingleBone)
+        // ADR-0358: without a bone, the two options read the rigid axes of the root of the single target.
+        if (anchor.RequiresBonePose && !anchor.HasSingleTarget)
         {
-            failure = "inherit_bone_rotation and offset_in_bone_space need a single target with a named bone.";
+            failure = "inherit_bone_rotation and offset_in_bone_space need a single target, with or without a bone.";
             return false;
         }
 
@@ -895,7 +936,18 @@ public sealed class VisualEffectRuntime
                     return false;
                 }
 
-                if (string.IsNullOrEmpty(anchor.Bone))
+                if (anchor.BoneWalk != null)
+                {
+                    if (!TryResolveBoneWalk(anchor, entity, out BoneWalkState walk, out failure))
+                    {
+                        return false;
+                    }
+
+                    // Read once its bone is drawn, when the element is activated.
+                    anchorState.Walk = walk;
+                    anchorState.Sources[index] = new CutsceneActionCoroutineFactory.SoundSource(entity, walk.Mesh, walk.Skeleton, walk.Candidates[0]);
+                }
+                else if (string.IsNullOrEmpty(anchor.Bone))
                 {
                     anchorState.Sources[index] = new CutsceneActionCoroutineFactory.SoundSource(entity, null, null, -1);
                 }
@@ -917,15 +969,116 @@ public sealed class VisualEffectRuntime
             else
             {
                 string description = DescribeTarget(anchor.Target, anchor.ChildPath);
-                anchorState.Description = string.IsNullOrEmpty(anchor.Bone)
-                    ? $"the anchor entity {description}"
-                    : $"the anchor bone '{anchor.Bone}' of entity {description}";
+                anchorState.Description = anchor.BoneWalk != null
+                    ? $"the anchor bone drawn by bone walk '{anchor.BoneWalk}' of entity {description}"
+                    : string.IsNullOrEmpty(anchor.Bone)
+                        ? $"the anchor entity {description}"
+                        : $"the anchor bone '{anchor.Bone}' of entity {description}";
             }
         }
 
         state.Anchor = anchorState;
         failure = null;
         return true;
+    }
+
+    // ADR-0358: a walk is resolved once, by the first anchor that names it; every anchor that names it shares its stream and its
+    // previous rank. The candidates are the skin bones sorted by palette index, or the named joints in their order.
+    private bool TryResolveBoneWalk(EffectAnchorData anchor, Entity entity, out BoneWalkState walk, out string failure)
+    {
+        walk = null;
+        int walkIndex = -1;
+        for (int index = 0; index < _asset.BoneWalks.Count; index++)
+        {
+            if (string.Equals(_asset.BoneWalks[index].Name, anchor.BoneWalk, StringComparison.Ordinal))
+            {
+                walkIndex = index;
+                break;
+            }
+        }
+
+        if (walkIndex < 0)
+        {
+            failure = $"bone_walk '{anchor.BoneWalk}' names no bone walk of the effect.";
+            return false;
+        }
+
+        VisualEffectBoneWalk data = _asset.BoneWalks[walkIndex];
+        if (anchor.Bone != null || !string.Equals(data.Target, anchor.Target, StringComparison.Ordinal)
+            || !string.Equals(data.ChildPath, anchor.ChildPath, StringComparison.Ordinal))
+        {
+            failure = $"bone_walk '{data.Name}' needs an anchor without bone, on the target and child_path of the walk.";
+            return false;
+        }
+
+        if (_walks[walkIndex] is { } resolved)
+        {
+            walk = resolved;
+            failure = null;
+            return true;
+        }
+
+        string target = DescribeTarget(data.Target, data.ChildPath);
+        SkinnedMeshComponent mesh = entity.RootComponent as SkinnedMeshComponent ?? entity.GetComponent<SkinnedMeshComponent>();
+        if (mesh?.CurrentModelPose?.Skeleton is not { } skeleton)
+        {
+            failure = $"bone walk '{data.Name}': entity {target} has no SkinnedMeshComponent with a skeleton to draw bones from.";
+            return false;
+        }
+
+        int[] candidates;
+        if (data.Bones == null)
+        {
+            var skin = new List<int>();
+            for (int joint = 0; joint < skeleton.Count; joint++)
+            {
+                if (skeleton.GetJoint(joint).SkinPaletteIndex >= 0)
+                {
+                    skin.Add(joint);
+                }
+            }
+
+            skin.Sort((left, right) => skeleton.GetJoint(left).SkinPaletteIndex.CompareTo(skeleton.GetJoint(right).SkinPaletteIndex));
+            candidates = skin.ToArray();
+        }
+        else
+        {
+            candidates = new int[data.Bones.Count];
+            for (int index = 0; index < candidates.Length; index++)
+            {
+                if (!skeleton.TryGetJointIndex(data.Bones[index], out candidates[index]))
+                {
+                    failure = $"bone walk '{data.Name}': joint '{data.Bones[index]}' was not found in the skeleton of entity {target}.";
+                    return false;
+                }
+            }
+        }
+
+        if (candidates.Length == 0)
+        {
+            failure = $"bone walk '{data.Name}': entity {target} has no skin bone to draw.";
+            return false;
+        }
+
+        walk = new BoneWalkState(data, mesh, skeleton, candidates, GetBoneWalkSeed(_seed, walkIndex));
+        _walks[walkIndex] = walk;
+        failure = null;
+        return true;
+    }
+
+    // ADR-0358: one draw per element, when it is activated (step 0 before the initial placements). Allocates nothing.
+    private static void DrawBone(AnchorState anchor)
+    {
+        BoneWalkState walk = anchor.Walk;
+        int count = walk.Candidates.Length;
+        int rank = walk.Data.Law == VisualEffectBoneWalkLaw.Uniform
+            ? walk.Random.NextInt(0, count - 1)
+            : (int)((walk.Previous + (long)walk.Random.NextInt(walk.Data.StepMin, walk.Data.StepMax ?? walk.Data.StepMin)) % count);
+        walk.Previous = rank;
+        CutsceneActionCoroutineFactory.SoundSource source = anchor.Sources[0];
+        anchor.Sources[0] = new CutsceneActionCoroutineFactory.SoundSource(source.Entity, walk.Mesh, walk.Skeleton, walk.Candidates[rank]);
+        anchor.DrawnRank = rank;
+        anchor.BoneDrawn = true;
     }
 
     private bool BuildVelocityFrame(ElementState state, EffectVelocityFrameData frame, out string failure)
@@ -993,6 +1146,13 @@ public sealed class VisualEffectRuntime
             }
 
             state.Phase = ElementPhase.Active;
+            state.ActivationStep = _step;
+            state.ActivationTime = time;
+            if (state.Anchor is { Walk: not null, BoneDrawn: false } drawn)
+            {
+                DrawBone(drawn);
+            }
+
             if (state.Element.Type == VisualEffectElementType.BoundMeshes)
             {
                 ActivateBound(state);
@@ -1047,7 +1207,7 @@ public sealed class VisualEffectRuntime
         switch (state.Element.Type)
         {
             case VisualEffectElementType.Mesh:
-                ApplyMesh(state);
+                ApplyMesh(state, time);
                 break;
             case VisualEffectElementType.Particles:
                 ApplyParticles(state);
@@ -1308,8 +1468,63 @@ public sealed class VisualEffectRuntime
         }
     }
 
-    private void ApplyMesh(ElementState state)
+    /// <summary>
+    /// The orientation of <c>rotation_degrees</c> (and of a <c>rotation</c> track, ADR-0357): <c>CreateFromYawPitchRoll(Y, X, Z)</c>,
+    /// the column-vector matrix Ry · Rx · Rz, so Z turns a vertex first, then X, then Y.
+    /// </summary>
+    internal static Quaternion ComposeRotation(Vector3 degrees)
+        => Quaternion.CreateFromYawPitchRoll(
+            MathHelper.ToRadians(degrees.Y),
+            MathHelper.ToRadians(degrees.X),
+            MathHelper.ToRadians(degrees.Z));
+
+    // ADR-0357: the angles of the track are added axis by axis to rotation_degrees, composed again, and written at every step, with
+    // the rotation the anchor keeps (follow: false included) applied after that of the element.
+    private void ApplyRotation(ElementState state)
     {
+        if (state.RotationTrack == null)
+        {
+            return;
+        }
+
+        Vector4 value = Evaluate(state.RotationTrack, state.RotationMultiplier);
+        state.ElementOrientation = ComposeRotation(state.BaseRotationDegrees + new Vector3(value.X, value.Y, value.Z));
+        AnchorState anchor = state.Anchor;
+        state.Root.LocalOrientation = anchor is { InheritBoneRotation: true, HasLast: true }
+            ? Quaternion.Concatenate(state.ElementOrientation, anchor.Last.Rotation)
+            : state.ElementOrientation;
+    }
+
+    // ADR-0357: the image is counted from the activation of the element, after start_frame; the cell of the atlas comes from the
+    // pages of the flipbook and is drawn by the UV transform of the draw, identity without a flipbook.
+    private void ApplyFlipbook(ElementState state, double time)
+    {
+        VisualEffectMeshFlipbook flipbook = state.Flipbook;
+        if (flipbook == null)
+        {
+            return;
+        }
+
+        double images = _stepsPerSecond > 0
+            ? FloorNear((_step - state.ActivationStep) * flipbook.FramesPerSecond / _stepsPerSecond)
+            : Math.Floor(Math.Max(0d, time - state.ActivationTime) * flipbook.FramesPerSecond);
+        int cell = flipbook.GetCell(flipbook.StartFrame + (long)images);
+        int columns = flipbook.Columns;
+        int rows = flipbook.Rows;
+        state.Draw.UvTransform = new Vector4(1f / columns, 1f / rows, cell % columns / (float)columns, cell / columns / (float)rows);
+    }
+
+    // The floor of a number of images, a value within 1e-9 of a whole number counting as that number (as the particles).
+    private static double FloorNear(double value)
+    {
+        double nearest = Math.Round(value, MidpointRounding.AwayFromZero);
+        return Math.Abs(value - nearest) < 1e-9 ? nearest : Math.Floor(value);
+    }
+
+    private void ApplyMesh(ElementState state, double time)
+    {
+        ApplyRotation(state);
+        ApplyFlipbook(state, time);
         ApplyScale(state);
         ApplyVisible(state);
         StaticModelEffectDraw draw = state.Draw;
@@ -1576,8 +1791,23 @@ public sealed class VisualEffectRuntime
 
     private readonly record struct AnchorPlacement(Vector3 Position, Quaternion Rotation);
 
+    // The random stream and the previous rank of one bone walk of a play (ADR-0358), shared by the anchors that name it.
+    private sealed class BoneWalkState(
+        VisualEffectBoneWalk data, SkinnedMeshComponent mesh, SkeletonDefinition skeleton, int[] candidates, uint seed)
+    {
+        public VisualEffectBoneWalk Data { get; } = data;
+        public SkinnedMeshComponent Mesh { get; } = mesh;
+        public SkeletonDefinition Skeleton { get; } = skeleton;
+        public int[] Candidates { get; } = candidates;
+        public ParticleRandom Random = new(seed);
+        public long Previous = data.Initial;
+    }
+
     private sealed class AnchorState
     {
+        public BoneWalkState Walk;
+        public bool BoneDrawn;
+        public int DrawnRank = -1;
         public bool HasFixed;
         public Vector3 Fixed;
         public CutsceneActionCoroutineFactory.SoundSource[] Sources;
@@ -1607,9 +1837,8 @@ public sealed class VisualEffectRuntime
             Vector3 position;
             if (RequiresBonePose)
             {
-                var source = Sources[0];
-                if (!SourceIsInWorld(world, source.Entity) || source.Entity.ToBeRemoved
-                    || !TryReadRigidJoint(source, ReadBonePose(source, out usedLogicalFallback), out position, out rotation))
+                // The joint of the bone, or the root of the target without a bone (ADR-0358).
+                if (!TryReadRigidFrame(world, out position, out rotation, out usedLogicalFallback))
                 {
                     return false;
                 }
@@ -1681,8 +1910,9 @@ public sealed class VisualEffectRuntime
         }
 
         /// <summary>
-        /// The rigid frame of the single source of a trail (ADR-0353): the joint of its bone in the chosen pose, or the root of its
-        /// entity without a bone; scale and shear removed. False when the source left the world or gives no proper rotation.
+        /// The rigid frame of the single source of a trail (ADR-0353) or of an anchor that inherits rotation or offsets in bone
+        /// axes (ADR-0358): the joint of its bone in the chosen pose, or the root of its entity without a bone; scale and shear
+        /// removed. False when the source left the world or gives no proper rotation.
         /// </summary>
         public bool TryReadRigidFrame(World world, out Vector3 position, out Quaternion rotation, out bool usedLogicalFallback)
         {
@@ -1828,6 +2058,8 @@ public sealed class VisualEffectRuntime
         public EffectTrack BlendTrack;
         public EffectTrack LayeringTrack;
         public EffectTrack VisibleTrack;
+        public EffectTrack RotationTrack;
+        public float RotationMultiplier = 1f;
         public EffectTrack DissolveAmountTrack;
         public EffectTrack DissolveEdgeColorTrack;
         public EffectTrack DissolveEdgeWidthTrack;
@@ -1846,6 +2078,10 @@ public sealed class VisualEffectRuntime
         public AnchorState Anchor;
         public VelocityFrameState VelocityFrame;
         public Quaternion ElementOrientation = Quaternion.Identity;
+        public Vector3 BaseRotationDegrees;
+        public VisualEffectMeshFlipbook Flipbook;
+        public int ActivationStep;
+        public double ActivationTime;
         public Entity Entity;
         public SceneComponent Root;
         public StaticModelEffectDraw Draw;

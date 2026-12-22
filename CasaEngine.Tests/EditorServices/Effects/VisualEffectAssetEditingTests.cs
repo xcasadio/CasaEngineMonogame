@@ -114,7 +114,9 @@ public sealed class VisualEffectAssetEditingTests
             Assert.True(VisualEffectAssetEditing.TryAddTrack(mesh, property));
         }
 
-        Assert.Equal(7, mesh.Tracks.Count);
+        Assert.Equal(8, mesh.Tracks.Count);
+        Assert.Equal(Vector3.Zero, mesh.FindTrack(VisualEffectProperty.Rotation)!.EvaluateVector3(0));
+        Assert.Equal(EffectTrackKind.Vector3, mesh.FindTrack(VisualEffectProperty.Rotation)!.Kind);
         Assert.Equal(1f, mesh.FindTrack(VisualEffectProperty.Opacity)!.Evaluate(0).X);
         Assert.Equal(0f, mesh.FindTrack(VisualEffectProperty.TintAmount)!.Evaluate(0).X);
         Assert.Equal(new Vector3(1f), mesh.FindTrack(VisualEffectProperty.Color)!.EvaluateVector3(0));
@@ -479,5 +481,136 @@ public sealed class VisualEffectAssetEditingTests
         Assert.Equal(VisualEffectTrailElement.DefaultMaxSamples, restored.MaxSamples);
         Assert.Equal(0.5f, restored.FindTrack(VisualEffectProperty.Opacity)!.Keys[0].Value.X);
         Assert.Equal(snapshot, VisualEffectAssetEditing.Capture(undone));
+    }
+
+    [Fact]
+    public void A_Mesh_Flipbook_Is_Set_Edited_On_A_Copy_And_Refused_Without_Changing_The_Effect()
+    {
+        var effect = NewEffect();
+        var mesh = (VisualEffectMeshElement)VisualEffectAssetEditing.AddElement(effect, VisualEffectElementType.Mesh);
+        Assert.False(VisualEffectAssetEditing.TryEditMeshFlipbook(effect, 0, flipbook => flipbook.Columns = 2, out string error));
+        Assert.Contains("no mesh flipbook", error);
+
+        Assert.True(VisualEffectAssetEditing.TrySetMeshFlipbook(effect, 0, enabled: true));
+        Assert.False(VisualEffectAssetEditing.TrySetMeshFlipbook(effect, 0, enabled: true));
+        VisualEffectMeshFlipbook flipbook = mesh.Flipbook!;
+        Assert.Equal(VisualEffectAssetEditing.DefaultMeshFlipbookFramesPerSecond, flipbook.FramesPerSecond);
+
+        Assert.True(VisualEffectAssetEditing.TryEditMeshFlipbook(effect, 0, f =>
+        {
+            f.Columns = 4;
+            f.Rows = 2;
+            f.CellsPerPage = 4;
+        }, out error), error);
+        Assert.Same(flipbook, mesh.Flipbook);
+        Assert.Equal((4, 2, (int?)4), (flipbook.Columns, flipbook.Rows, flipbook.CellsPerPage));
+
+        string before = VisualEffectAssetEditing.Capture(effect);
+        Assert.False(VisualEffectAssetEditing.TryEditMeshFlipbook(effect, 0, f => f.CellsPerPage = 3, out error));
+        Assert.Contains("cells_per_page", error);
+        Assert.False(VisualEffectAssetEditing.TryEditMeshFlipbook(effect, 0, f => f.FramesPerSecond = double.NaN, out error));
+        Assert.Contains("frames_per_second", error);
+        Assert.Equal(before, VisualEffectAssetEditing.Capture(effect));
+        Assert.Same(flipbook, mesh.Flipbook);
+
+        Assert.True(VisualEffectAssetEditing.TrySetMeshFlipbook(effect, 0, enabled: false));
+        Assert.Null(mesh.Flipbook);
+        Assert.False(VisualEffectAssetEditing.TrySetMeshFlipbook(effect, 1, enabled: true));
+    }
+
+    // ---- Bone walks (ADR-0358) ----
+
+    private static (VisualEffectAsset Effect, VisualEffectParticlesElement Cited, VisualEffectParticlesElement Other) NewWalkEffect()
+    {
+        var effect = NewEffect();
+        VisualEffectBoneWalk walk = VisualEffectAssetEditing.AddBoneWalk(effect);
+        var cited = new VisualEffectParticlesElement { Name = "cited", ParticleAssetId = Guid.NewGuid(), Anchor = new EffectAnchorData { Target = walk.Target, BoneWalk = walk.Name } };
+        var other = new VisualEffectParticlesElement { Name = "other", ParticleAssetId = Guid.NewGuid(), Anchor = new EffectAnchorData { Target = "$other", Bone = "Hand" } };
+        effect.Elements.Add(cited);
+        effect.Elements.Add(other);
+        return (effect, cited, other);
+    }
+
+    [Fact]
+    public void AddBoneWalk_TakesANameNoOtherWalkHas_OnTheTarget_OneBonePerDraw()
+    {
+        var effect = NewEffect();
+        VisualEffectBoneWalk first = VisualEffectAssetEditing.AddBoneWalk(effect);
+        Assert.True(VisualEffectAssetEditing.TryRenameBoneWalk(effect, 0, "walk2", out string error), error);
+        VisualEffectBoneWalk second = VisualEffectAssetEditing.AddBoneWalk(effect);
+
+        Assert.Equal(("walk2", "$target", VisualEffectBoneWalkLaw.Walk), (first.Name, first.Target, first.Law));
+        Assert.Equal((1, (int?)1, 0, (List<string>?)null), (first.StepMin, first.StepMax, first.Initial, first.Bones));
+        Assert.Equal("walk3", second.Name);
+        Assert.DoesNotContain(effect.Validate().Errors, problem => problem.Path.StartsWith("bone_walks", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void TryRenameBoneWalk_RenamesTheCitations_AndRefusesAnEmptyOrTakenName()
+    {
+        var (effect, cited, other) = NewWalkEffect();
+        VisualEffectAssetEditing.AddBoneWalk(effect);
+
+        Assert.True(VisualEffectAssetEditing.TryRenameBoneWalk(effect, 0, "  sparks  ", out string error), error);
+        Assert.Equal("sparks", effect.BoneWalks[0].Name);
+        Assert.Equal("sparks", cited.Anchor!.BoneWalk);
+        Assert.Null(other.Anchor!.BoneWalk);
+
+        Assert.False(VisualEffectAssetEditing.TryRenameBoneWalk(effect, 0, " ", out error));
+        Assert.Contains("needs a name", error);
+        Assert.False(VisualEffectAssetEditing.TryRenameBoneWalk(effect, 0, effect.BoneWalks[1].Name, out error));
+        Assert.Contains("already named", error);
+        Assert.False(VisualEffectAssetEditing.TryRenameBoneWalk(effect, 2, "x", out error));
+        Assert.Equal("sparks", cited.Anchor.BoneWalk);
+        Assert.Empty(effect.Validate().Errors);
+    }
+
+    [Fact]
+    public void TryRemoveBoneWalk_IsRefusedWhileAnAnchorCitesTheWalk()
+    {
+        var (effect, cited, _) = NewWalkEffect();
+
+        Assert.False(VisualEffectAssetEditing.TryRemoveBoneWalk(effect, 0, out string error));
+        Assert.Contains("Element 1 cites this bone walk", error);
+        Assert.Single(effect.BoneWalks);
+
+        cited.Anchor!.BoneWalk = null;
+        Assert.True(VisualEffectAssetEditing.TryRemoveBoneWalk(effect, 0, out error), error);
+        Assert.Empty(effect.BoneWalks);
+        Assert.False(VisualEffectAssetEditing.TryRemoveBoneWalk(effect, 0, out _));
+    }
+
+    [Fact]
+    public void TryEditBoneWalk_GivesTheCitingAnchorsTheNewTarget_AndRefusesWhatTheFormatRefuses()
+    {
+        var (effect, cited, other) = NewWalkEffect();
+        VisualEffectBoneWalk walk = effect.BoneWalks[0];
+
+        Assert.True(VisualEffectAssetEditing.TryEditBoneWalk(effect, 0, w =>
+        {
+            w.Target = "$caster";
+            w.ChildPath = "Weapon";
+            w.StepMax = 3;
+            w.Bones = ["Root", "Hand"];
+        }, out string error), error);
+        Assert.Same(walk, effect.BoneWalks[0]);
+        Assert.Equal(("$caster", "Weapon", (int?)3), (walk.Target, walk.ChildPath, walk.StepMax));
+        Assert.Equal(["Root", "Hand"], walk.Bones!);
+        Assert.Equal(("$caster", "Weapon"), (cited.Anchor!.Target, cited.Anchor.ChildPath));
+        Assert.Equal(("$other", (string?)null), (other.Anchor!.Target, other.Anchor.ChildPath));
+        Assert.Empty(effect.Validate().Errors);
+
+        string before = VisualEffectAssetEditing.Capture(effect);
+        Assert.False(VisualEffectAssetEditing.TryEditBoneWalk(effect, 0, w =>
+        {
+            w.Target = "$elsewhere";
+            w.StepMax = 0;
+        }, out error));
+        Assert.Contains("step_max", error);
+        Assert.False(VisualEffectAssetEditing.TryEditBoneWalk(effect, 0, w => w.Bones = ["Hand", "Hand"], out error));
+        Assert.True(VisualEffectAssetEditing.TryEditBoneWalk(effect, 0, w => w.Name = "renamed", out error), error);
+        Assert.Equal(before, VisualEffectAssetEditing.Capture(effect));
+        Assert.Equal("$caster", cited.Anchor.Target);
+        Assert.False(VisualEffectAssetEditing.TryEditBoneWalk(effect, 1, w => w.StepMax = 2, out _));
     }
 }

@@ -1177,6 +1177,27 @@ public sealed class VisualEffectPreviewPlaybackTests
         public override EntityComponent Clone() => new UpdateObserver();
     }
 
+    [Fact]
+    public void ARotationTrackAndAMeshFlipbook_PlayInThePreview_WithoutPreviewCode()
+    {
+        using var fixture = new Fixture();
+        using var playback = new VisualEffectPreviewPlayback(fixture.World) { StepsPerSecond = Rate };
+        VisualEffectAsset effect = fixture.Effect(4.0);
+        var mesh = Assert.IsType<VisualEffectMeshElement>(effect.Elements[0]);
+        var turn = new EffectTrack(EffectTrackKind.Vector3, EffectTrackInterpolation.Linear);
+        turn.AddVectorKey(0.0, Vector3.Zero);
+        turn.AddVectorKey(1.0, new Vector3(0f, 40f, 0f));
+        mesh.Tracks.Add(new VisualEffectPropertyTrack(VisualEffectProperty.Rotation, turn));
+        mesh.Flipbook = new VisualEffectMeshFlipbook { Columns = 4, Rows = 1, FramesPerSecond = Rate };
+
+        Assert.True(playback.Start(effect, startStep: 3));
+
+        // Step 3 at 4 steps per second: 30 degrees about Y, and image 3, the last cell of the row.
+        var model = Assert.IsType<StaticModelComponent>(Assert.Single(fixture.Elements()).RootComponent);
+        Assert.True(Quaternion.Dot(VisualEffectRuntime.ComposeRotation(new Vector3(0f, 30f, 0f)), model.LocalOrientation) >= 1f - 1e-6f);
+        Assert.Equal(new Vector4(0.25f, 1f, 0.75f, 0f), model.EffectDraw!.UvTransform);
+    }
+
     private sealed class Fixture : IDisposable
     {
         private readonly Dictionary<Guid, AssetInfo> _infos = new();

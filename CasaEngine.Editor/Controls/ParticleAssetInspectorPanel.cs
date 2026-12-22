@@ -747,6 +747,7 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
         rendering.Property("flipbookrows", CreateInt("Flipbook Rows", () => emitter.Renderer.Flipbook.Rows, 1, 64, value => emitter.Renderer.Flipbook.Rows = value, Defaults.Renderer.Flipbook.Rows), "Flipbook Rows");
         rendering.Property("flipbookframes", CreateInt("Flipbook Frames", () => emitter.Renderer.Flipbook.FrameCount, 1, 4096, value => emitter.Renderer.Flipbook.FrameCount = value, Defaults.Renderer.Flipbook.FrameCount), "Flipbook Frames");
         rendering.Property("randomframe", CreateProperty("Random Frame", () => emitter.Renderer.Flipbook.RandomStartFrame, value => emitter.Renderer.Flipbook.RandomStartFrame = value, Defaults.Renderer.Flipbook.RandomStartFrame), "Random Frame");
+        BuildFlipbookRowRows(rendering, emitter);
         rendering.Property("flipxprobability", CreateFloat("Flip X Probability", () => emitter.Flip.XProbability, 0f, 1f, 0.05f, value => emitter.Flip.XProbability = value, Defaults.Flip.XProbability), "Flip X Probability");
         rendering.Property("flipyprobability", CreateFloat("Flip Y Probability", () => emitter.Flip.YProbability, 0f, 1f, 0.05f, value => emitter.Flip.YProbability = value, Defaults.Flip.YProbability), "Flip Y Probability");
         rendering.Property("cameraoffset", CreateFloat("Camera Offset", () => emitter.Renderer.CameraOffset, -1000f, 1000f, 0.05f, value => emitter.Renderer.CameraOffset = value, Defaults.Renderer.CameraOffset), "Camera Offset");
@@ -778,6 +779,63 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
         AddCurveRow(curves, curvesPath, "alphacurve", "Alpha Curve", emitter.Simulation.AlphaOverLifetime, value => emitter.Simulation.AlphaOverLifetime = value);
         AddCurveRow(curves, curvesPath, "velocitycurve", "Velocity Curve", emitter.Simulation.VelocityOverLifetime, value => emitter.Simulation.VelocityOverLifetime = value);
         AddGradientRow(curves, curvesPath, "colorlifetime", "Color Lifetime", emitter.Simulation.ColorOverLifetime, value => emitter.Simulation.ColorOverLifetime = value);
+    }
+
+    // ADR-0357: one row of the sheet per particle, fixed or drawn at birth. Leaving single_row clears the row keys, which the format
+    // refuses outside it; a single row longer than the columns is refused with its reason.
+    private void BuildFlipbookRowRows(InspectorNodeBuilder rendering, ParticleEmitterDefinition emitter)
+    {
+        string animationError = null;
+        rendering.Property(
+            "flipbookanimation",
+            new InspectorProperty<ParticleFlipbookAnimation>(
+                    () => emitter.Renderer.Flipbook.Animation,
+                    value =>
+                    {
+                        ParticleFlipbookModule flipbook = emitter.Renderer.Flipbook;
+                        if (value == ParticleFlipbookAnimation.SingleRow && flipbook.FrameCount > Math.Max(1, flipbook.Columns))
+                        {
+                            animationError = $"Single Row plays the cells of one row: Flipbook Frames ({flipbook.FrameCount}) must not exceed the columns ({flipbook.Columns}).";
+                            SetStatus(animationError);
+                            return false;
+                        }
+
+                        animationError = null;
+                        ApplyChange(() =>
+                        {
+                            flipbook.Animation = value;
+                            if (value == ParticleFlipbookAnimation.WholeSheet)
+                            {
+                                flipbook.RowMode = ParticleFlipbookRowMode.Fixed;
+                                flipbook.Row = 0;
+                            }
+                        }, "Flipbook Animation", refreshInspector: true);
+                        return true;
+                    })
+                .WithDefaultValue(Defaults.Renderer.Flipbook.Animation)
+                .WithErrorMessage(() => animationError),
+            "Flipbook Animation",
+            "Whole Sheet: the cells of the sheet one after the other. Single Row: the cells of one row; Flipbook Frames counts the cells of a row.");
+        rendering.Property(
+            "flipbookrowmode",
+            CreateProperty("Flipbook Row Mode", () => emitter.Renderer.Flipbook.RowMode, value =>
+                {
+                    emitter.Renderer.Flipbook.RowMode = value;
+                    if (value == ParticleFlipbookRowMode.Random)
+                    {
+                        emitter.Renderer.Flipbook.Row = 0;
+                    }
+                }, Defaults.Renderer.Flipbook.RowMode, refreshInspector: true)
+                .WithIsEnabled(() => emitter.Renderer.Flipbook.Animation == ParticleFlipbookAnimation.SingleRow),
+            "Flipbook Row Mode",
+            "Single Row only. Fixed: every particle plays Flipbook Row. Random: each particle draws its row at birth.");
+        rendering.Property(
+            "flipbookrow",
+            CreateInt("Flipbook Row", () => emitter.Renderer.Flipbook.Row, 0, 63,
+                    value => emitter.Renderer.Flipbook.Row = Math.Min(value, Math.Max(1, emitter.Renderer.Flipbook.Rows) - 1), Defaults.Renderer.Flipbook.Row)
+                .WithIsEnabled(() => emitter.Renderer.Flipbook is { Animation: ParticleFlipbookAnimation.SingleRow, RowMode: ParticleFlipbookRowMode.Fixed }),
+            "Flipbook Row",
+            "Single Row with a fixed row only. From 0, the top row, to the rows minus one.");
     }
 
     private void BuildGrid(InspectorNodeBuilder parent, string id, string label, string disabled, Func<DiscreteFloatRange> read, Action<DiscreteFloatRange> write)

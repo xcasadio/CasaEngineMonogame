@@ -325,6 +325,7 @@ public static class CutsceneActionPropertyEditor
     /// The rows of a camera shot (ADR-0328): the entity, then one row per field of the eye and of the focus under the path of its
     /// JSON key (<c>eye.target</c>, <c>eye.blend.curve</c>), then <c>wait</c>. A row writes into its point, which it creates when
     /// the point is absent; a point left with only default values is removed, which is how the eye or the focus is dropped.
+    /// <c>relative_to</c> (ADR-0360) is a row of the eye only: the focus may not be relative, so the row would always be refused.
     /// </summary>
     private static CutsceneActionProperty[] BuildCameraShotProperties()
     {
@@ -344,11 +345,25 @@ public static class CutsceneActionPropertyEditor
         rows.Add(PointRow(slot, "target", CutsceneActionPropertyKind.String, true, typeof(string), point => point.Target ?? string.Empty, (point, v) => point.Target = NullIfEmpty(v)).Means(CutsceneActionPropertySemantic.Entity));
         rows.Add(PointListRow(slot, "targets", point => point.Targets));
         rows.Add(PointRow(slot, "bone", CutsceneActionPropertyKind.String, true, typeof(string), point => point.Bone ?? string.Empty, (point, v) => point.Bone = NullIfEmpty(v)).JointOf(slot.Name + ".target", slot.Name + ".targets"));
+        if (slot.Name == "eye")
+        {
+            rows.Add(PointRow(slot, "relative_to", CutsceneActionPropertyKind.Enum, false, typeof(CameraShotRelativePoint), point => point.RelativeTo, (point, v) => point.RelativeTo = (CameraShotRelativePoint)v!));
+        }
+
         rows.Add(PointRow(slot, "offset", CutsceneActionPropertyKind.Vector3, false, typeof(Vector3), point => point.Offset, (point, v) => point.Offset = (Vector3)v!));
         rows.Add(PointRow(slot, "follow", CutsceneActionPropertyKind.Boolean, false, typeof(bool), point => point.Follow, (point, v) => point.Follow = (bool)v!));
+        rows.Add(PointRow(slot, "anchor_height", CutsceneActionPropertyKind.Boolean, false, typeof(bool), point => point.AnchorHeight, (point, v) => point.AnchorHeight = (bool)v!));
         rows.Add(PointListRow(slot, "offset_scale", point => point.OffsetScaleParameters));
         rows.Add(PointRow(slot, "offset_turn_degrees", CutsceneActionPropertyKind.String, true, typeof(string), point => point.OffsetTurnParameter ?? string.Empty, (point, v) => point.OffsetTurnParameter = NullIfEmpty(v)));
         rows.Add(PointListRow(slot, "offset_add", point => point.OffsetAddParameters));
+        rows.Add(PointRow(slot, "orbit.degrees", CutsceneActionPropertyKind.Number, false, typeof(float), point => point.Orbit.Degrees, (point, v) => point.Orbit.Degrees = (float)v!));
+        rows.Add(PointRow(slot, "orbit.radius", CutsceneActionPropertyKind.Number, false, typeof(float), point => point.Orbit.Radius, (point, v) => point.Orbit.Radius = (float)v!));
+        rows.Add(PointRow(slot, "orbit.height", CutsceneActionPropertyKind.Number, false, typeof(float), point => point.Orbit.Height, (point, v) => point.Orbit.Height = (float)v!));
+        rows.Add(PointRow(slot, "orbit.degrees_per_second", CutsceneActionPropertyKind.Number, false, typeof(float), point => point.Orbit.DegreesPerSecond, (point, v) => point.Orbit.DegreesPerSecond = (float)v!));
+        rows.Add(PointRow(slot, "orbit.radius_per_second", CutsceneActionPropertyKind.Number, false, typeof(float), point => point.Orbit.RadiusPerSecond, (point, v) => point.Orbit.RadiusPerSecond = (float)v!));
+        rows.Add(PointRow(slot, "orbit.height_per_second", CutsceneActionPropertyKind.Number, false, typeof(float), point => point.Orbit.HeightPerSecond, (point, v) => point.Orbit.HeightPerSecond = (float)v!));
+        rows.Add(PointRow(slot, "orbit.seconds", CutsceneActionPropertyKind.Number, false, typeof(float), point => point.Orbit.Seconds, (point, v) => point.Orbit.Seconds = (float)v!).Within(0));
+        rows.Add(PointRow(slot, "orbit.hold_at_end", CutsceneActionPropertyKind.Boolean, false, typeof(bool), point => point.Orbit.HoldAtEnd, (point, v) => point.Orbit.HoldAtEnd = (bool)v!));
         rows.Add(PointRow(slot, "blend.curve", CutsceneActionPropertyKind.Enum, false, typeof(CameraShotCurve), point => point.Transition.Curve, (point, v) => point.Transition.Curve = (CameraShotCurve)v!));
         rows.Add(PointRow(slot, "blend.seconds", CutsceneActionPropertyKind.Number, false, typeof(float), point => point.Transition.Seconds, (point, v) => point.Transition.Seconds = (float)v!).Within(0));
         rows.Add(PointRow(slot, "blend.half_life_seconds", CutsceneActionPropertyKind.Number, false, typeof(float), point => point.Transition.HalfLifeSeconds, (point, v) => point.Transition.HalfLifeSeconds = (float)v!));
@@ -406,8 +421,11 @@ public static class CutsceneActionPropertyEditor
            && point.Target == null
            && point.Bone == null
            && point.Targets.Count == 0
+           && point.RelativeTo == CameraShotRelativePoint.None
            && point.Offset == Vector3.Zero
            && point.Follow
+           && point.AnchorHeight
+           && point.Orbit.IsDefault
            && point.OffsetScaleParameters.Count == 0
            && point.OffsetTurnParameter == null
            && point.OffsetAddParameters.Count == 0

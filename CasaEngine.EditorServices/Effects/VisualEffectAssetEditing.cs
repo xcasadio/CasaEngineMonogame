@@ -90,6 +90,83 @@ public static class VisualEffectAssetEditing
         return true;
     }
 
+    /// <summary>The frames per second of a flipbook the editor gives a mesh element (ADR-0357): the format requires a value.</summary>
+    public const double DefaultMeshFlipbookFramesPerSecond = 10.0;
+
+    /// <summary>
+    /// Gives the mesh element at <paramref name="index"/> a flipbook of one cell at <see cref="DefaultMeshFlipbookFramesPerSecond"/>,
+    /// or removes its flipbook (ADR-0357). False when there is no mesh element at this place or nothing changes.
+    /// </summary>
+    public static bool TrySetMeshFlipbook(VisualEffectAsset asset, int index, bool enabled)
+    {
+        ArgumentNullException.ThrowIfNull(asset);
+
+        if (index < 0 || index >= asset.Elements.Count || asset.Elements[index] is not VisualEffectMeshElement mesh
+            || (mesh.Flipbook != null) == enabled)
+        {
+            return false;
+        }
+
+        mesh.Flipbook = enabled ? new VisualEffectMeshFlipbook { FramesPerSecond = DefaultMeshFlipbookFramesPerSecond } : null;
+        return true;
+    }
+
+    /// <summary>
+    /// Edits the flipbook of the mesh element at <paramref name="index"/> (ADR-0357), as <see cref="TryEditTrail"/> edits a trail:
+    /// <paramref name="change"/> is made on a copy, kept only when it adds no problem to the element; a refused edit leaves the
+    /// effect as it was and gives the first problem in <paramref name="error"/>.
+    /// </summary>
+    public static bool TryEditMeshFlipbook(VisualEffectAsset asset, int index, Action<VisualEffectMeshFlipbook> change, out string error)
+    {
+        ArgumentNullException.ThrowIfNull(asset);
+        ArgumentNullException.ThrowIfNull(change);
+
+        if (index < 0 || index >= asset.Elements.Count || asset.Elements[index] is not VisualEffectMeshElement { Flipbook: { } flipbook } mesh)
+        {
+            error = "There is no mesh flipbook at this place.";
+            return false;
+        }
+
+        string path = $"elements[{index}]";
+        var before = new HashSet<VisualEffectValidationMessage>(ElementProblems(asset.Validate(), path));
+        var trial = new VisualEffectMeshFlipbook();
+        CopyFlipbook(flipbook, trial);
+        change(trial);
+        VisualEffectValidationResult after;
+        mesh.Flipbook = trial;
+        try
+        {
+            after = asset.Validate();
+        }
+        finally
+        {
+            mesh.Flipbook = flipbook;
+        }
+
+        foreach (VisualEffectValidationMessage problem in ElementProblems(after, path))
+        {
+            if (!before.Contains(problem))
+            {
+                error = $"{problem.Path}: {problem.Message}";
+                return false;
+            }
+        }
+
+        CopyFlipbook(trial, flipbook);
+        error = string.Empty;
+        return true;
+    }
+
+    private static void CopyFlipbook(VisualEffectMeshFlipbook source, VisualEffectMeshFlipbook target)
+    {
+        target.Columns = source.Columns;
+        target.Rows = source.Rows;
+        target.FramesPerSecond = source.FramesPerSecond;
+        target.CellsPerPage = source.CellsPerPage;
+        target.FramesPerPage = source.FramesPerPage;
+        target.StartFrame = source.StartFrame;
+    }
+
     /// <summary>Moves the element at <paramref name="index"/> by <paramref name="delta"/> places. False when the target place does not exist.</summary>
     public static bool TryMoveElement(VisualEffectAsset asset, int index, int delta)
     {
@@ -179,6 +256,191 @@ public static class VisualEffectAssetEditing
         return true;
     }
 
+    // ---- Bone walks (ADR-0358) -----------------------------------------------------------------------------
+
+    /// <summary>
+    /// Adds a bone walk under a name no other walk has (<c>walk1</c>, <c>walk2</c>...): on <c>$target</c>, law <c>walk</c>, one bone
+    /// per draw (step 1 to 1) from rank 0, over the skin bones.
+    /// </summary>
+    public static VisualEffectBoneWalk AddBoneWalk(VisualEffectAsset asset)
+    {
+        ArgumentNullException.ThrowIfNull(asset);
+
+        int number = asset.BoneWalks.Count + 1;
+        string name;
+        do
+        {
+            name = $"walk{number++}";
+        }
+        while (asset.BoneWalks.Exists(walk => walk.Name == name));
+
+        var added = new VisualEffectBoneWalk { Name = name, Target = "$target", Law = VisualEffectBoneWalkLaw.Walk, StepMax = VisualEffectBoneWalk.DefaultStepMin };
+        asset.BoneWalks.Add(added);
+        return added;
+    }
+
+    /// <summary>
+    /// Renames a bone walk and the anchors that cite it. Refused for an empty name or a name another walk has: the .vfx file keys
+    /// the walks by name.
+    /// </summary>
+    public static bool TryRenameBoneWalk(VisualEffectAsset asset, int index, string name, out string error)
+    {
+        ArgumentNullException.ThrowIfNull(asset);
+
+        if (index < 0 || index >= asset.BoneWalks.Count)
+        {
+            error = "There is no such bone walk.";
+            return false;
+        }
+
+        name = name?.Trim() ?? string.Empty;
+        if (name.Length == 0)
+        {
+            error = "A bone walk needs a name.";
+            return false;
+        }
+
+        for (int other = 0; other < asset.BoneWalks.Count; other++)
+        {
+            if (other != index && asset.BoneWalks[other].Name == name)
+            {
+                error = $"Another bone walk is already named '{name}'.";
+                return false;
+            }
+        }
+
+        string previous = asset.BoneWalks[index].Name;
+        foreach (EffectAnchorData anchor in CitingAnchors(asset, previous))
+        {
+            anchor.BoneWalk = name;
+        }
+
+        asset.BoneWalks[index].Name = name;
+        error = string.Empty;
+        return true;
+    }
+
+    /// <summary>Removes a bone walk. Refused while an anchor cites it: the element would lose its bone.</summary>
+    public static bool TryRemoveBoneWalk(VisualEffectAsset asset, int index, out string error)
+    {
+        ArgumentNullException.ThrowIfNull(asset);
+
+        if (index < 0 || index >= asset.BoneWalks.Count)
+        {
+            error = "There is no such bone walk.";
+            return false;
+        }
+
+        for (int element = 0; element < asset.Elements.Count; element++)
+        {
+            if (GetAnchor(asset.Elements[element]) is { } anchor && anchor.BoneWalk == asset.BoneWalks[index].Name)
+            {
+                error = $"Element {element + 1} cites this bone walk: give its anchor another bone source first.";
+                return false;
+            }
+        }
+
+        asset.BoneWalks.RemoveAt(index);
+        error = string.Empty;
+        return true;
+    }
+
+    /// <summary>
+    /// Changes a bone walk through <paramref name="change"/>, applied to a copy that the validator checks first: the walk is left
+    /// as it was when the change adds a problem to the effect. The anchors that cite the walk take its new target and child path,
+    /// which they must share (ADR-0358).
+    /// </summary>
+    public static bool TryEditBoneWalk(VisualEffectAsset asset, int index, Action<VisualEffectBoneWalk> change, out string error)
+    {
+        ArgumentNullException.ThrowIfNull(asset);
+        ArgumentNullException.ThrowIfNull(change);
+
+        if (index < 0 || index >= asset.BoneWalks.Count)
+        {
+            error = "There is no such bone walk.";
+            return false;
+        }
+
+        VisualEffectBoneWalk walk = asset.BoneWalks[index];
+        var before = new HashSet<VisualEffectValidationMessage>(asset.Validate().Errors);
+        var trial = new VisualEffectBoneWalk();
+        CopyBoneWalk(walk, trial);
+        change(trial);
+        trial.Name = walk.Name;
+        List<EffectAnchorData> citing = CitingAnchors(asset, walk.Name);
+        var targets = new (string? Target, string? ChildPath)[citing.Count];
+        for (int anchor = 0; anchor < citing.Count; anchor++)
+        {
+            targets[anchor] = (citing[anchor].Target, citing[anchor].ChildPath);
+            citing[anchor].Target = trial.Target;
+            citing[anchor].ChildPath = trial.ChildPath;
+        }
+
+        VisualEffectValidationResult after;
+        asset.BoneWalks[index] = trial;
+        try
+        {
+            after = asset.Validate();
+        }
+        finally
+        {
+            asset.BoneWalks[index] = walk;
+        }
+
+        foreach (VisualEffectValidationMessage problem in after.Errors)
+        {
+            if (!before.Contains(problem))
+            {
+                for (int anchor = 0; anchor < citing.Count; anchor++)
+                {
+                    citing[anchor].Target = targets[anchor].Target;
+                    citing[anchor].ChildPath = targets[anchor].ChildPath;
+                }
+
+                error = $"{problem.Path}: {problem.Message}";
+                return false;
+            }
+        }
+
+        CopyBoneWalk(trial, walk);
+        error = string.Empty;
+        return true;
+    }
+
+    private static List<EffectAnchorData> CitingAnchors(VisualEffectAsset asset, string walkName)
+    {
+        var anchors = new List<EffectAnchorData>();
+        foreach (VisualEffectElement element in asset.Elements)
+        {
+            if (GetAnchor(element) is { } anchor && anchor.BoneWalk == walkName)
+            {
+                anchors.Add(anchor);
+            }
+        }
+
+        return anchors;
+    }
+
+    private static EffectAnchorData? GetAnchor(VisualEffectElement element)
+        => element switch
+        {
+            VisualEffectMeshElement mesh => mesh.Anchor,
+            VisualEffectParticlesElement particles => particles.Anchor,
+            _ => null,
+        };
+
+    private static void CopyBoneWalk(VisualEffectBoneWalk source, VisualEffectBoneWalk target)
+    {
+        target.Name = source.Name;
+        target.Target = source.Target;
+        target.ChildPath = source.ChildPath;
+        target.Law = source.Law;
+        target.StepMin = source.StepMin;
+        target.StepMax = source.StepMax;
+        target.Initial = source.Initial;
+        target.Bones = source.Bones == null ? null : new List<string>(source.Bones);
+    }
+
     // ---- Tracks --------------------------------------------------------------------------------------------
 
     /// <summary>The properties <paramref name="element"/> can still animate: the ones its type allows that have no track yet, in enum order.</summary>
@@ -201,7 +463,8 @@ public static class VisualEffectAssetEditing
     /// <summary>
     /// Gives <paramref name="element"/> a track for <paramref name="property"/> with one key at time 0 that holds the value the
     /// property has without a track (a scale of 1, a white colour, an opacity of 1, no tint, alpha blending, all layers, visible,
-    /// no dissolve), or, for the edge of the dissolve, a suggested orange edge 0.09 wide (ADR-0359).
+    /// no rotation added to <c>rotation_degrees</c>, no dissolve), or, for the edge of the dissolve, a suggested orange edge
+    /// 0.09 wide (ADR-0359).
     /// False when the element cannot animate the property or already has a track for it.
     /// </summary>
     public static bool TryAddTrack(VisualEffectElement element, VisualEffectProperty property)
@@ -511,6 +774,7 @@ public static class VisualEffectAssetEditing
             VisualEffectProperty.Blend => new Vector4((float)RiggedMaterialBlendMode.Alpha, 0f, 0f, 0f),
             VisualEffectProperty.Layering => new Vector4((float)SkinnedBlendLayering.AllLayers, 0f, 0f, 0f),
             VisualEffectProperty.Visible => new Vector4(1f, 0f, 0f, 0f),
+            VisualEffectProperty.Rotation => Vector4.Zero,
             VisualEffectProperty.DissolveAmount => new Vector4(0f, 0f, 0f, 0f),
             VisualEffectProperty.DissolveEdgeColor => new Vector4(1f, 0.43f, 0.2f, 0f),
             VisualEffectProperty.DissolveEdgeWidth => new Vector4(0.09f, 0f, 0f, 0f),
@@ -680,6 +944,7 @@ public static class VisualEffectAssetEditing
             Target = source.Target,
             ChildPath = source.ChildPath,
             Bone = source.Bone,
+            BoneWalk = source.BoneWalk,
             BonePoseSample = source.BonePoseSample,
             InheritBoneRotation = source.InheritBoneRotation,
             OffsetInBoneSpace = source.OffsetInBoneSpace,

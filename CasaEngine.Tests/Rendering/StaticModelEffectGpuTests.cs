@@ -4,6 +4,7 @@ using CasaEngine.Framework.Materials.Runtime;
 using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.Rendering.Draw;
 using CasaEngine.Framework.Rendering.Models;
+using CasaEngine.Framework.Rendering.Shaders;
 using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Tests.UI.Backend;
 using CasaEngine.Tests.Video;
@@ -276,6 +277,81 @@ public class StaticModelEffectGpuTests
             AssertColor(new Vector3(0.0f, 0.5f, 0.0f), withEffect, "with the effect draw");
             // Lit without a light: black.
             Assert.True(withoutEffect.Y < 0.1f, $"without the effect draw the model is lit: {withoutEffect}");
+        });
+    }
+
+    /// <summary>
+    /// ADR-0357: an atlas of 2 × 4 cells of plain colours, sampled by points; the centre of the quad (UV 0.5) shows the centre of
+    /// the cell the UV transform selects. The identity is drawn by the other cases of this class.
+    /// </summary>
+    [GpuFact]
+    public void TheUvTransform_ShowsOneCellOfTheAtlas()
+    {
+        Run(scene =>
+        {
+            const int columns = 2;
+            const int rows = 4;
+            var colors = new Color[columns * rows];
+            for (int cell = 0; cell < colors.Length; cell++)
+            {
+                colors[cell] = new Color(cell * 32, 255 - cell * 32, cell % 2 == 0 ? 255 : 0);
+            }
+
+            using var atlas = new Texture2D(scene.Device, columns, rows);
+            atlas.SetData(colors);
+            var source = new LitDiffuseMaterial
+            {
+                RasterizerState = RasterizerState.CullNone,
+                BasColor = atlas,
+                SamplerState = SamplerState.PointClamp,
+                DiffuseColor = Color.White,
+            };
+
+            for (int cell = 0; cell < colors.Length; cell++)
+            {
+                var effect = new StaticModelEffectDraw
+                {
+                    UvTransform = new Vector4(1f / columns, 1f / rows, cell % columns / (float)columns, cell / columns / (float)rows),
+                };
+                Vector4 pixel = scene.Draw(source, effect);
+                AssertColor(colors[cell].ToVector3(), pixel, $"cell {cell}");
+            }
+        });
+    }
+
+    /// <summary>
+    /// ADR-0357: the particle renderer keeps its own clone of the shader, taken with the values the shared shader holds, a
+    /// flipbook cell included. A mesh particle binds the effect draw of its emitter, which never sets the UV transform: every
+    /// bind writes the identity, so the cell of an effect mesh never reaches a particle.
+    /// </summary>
+    [GpuFact]
+    public void AMeshParticle_BindsTheIdentityUvTransform_AfterACellOfAnEffectMesh()
+    {
+        Run(scene =>
+        {
+            using var texture = new Texture2D(scene.Device, 1, 1);
+            texture.SetData(new[] { Color.White });
+            var source = new LitDiffuseMaterial { RasterizerState = RasterizerState.CullNone, BasColor = texture };
+            scene.Draw(source, new StaticModelEffectDraw { UvTransform = new Vector4(0.5f, 0.25f, 0.5f, 0.75f) });
+
+            var particles = new ParticleRendererComponent(GpuDeviceHost.Instance.Game);
+            try
+            {
+                particles.Initialize();
+                var shader = (ShaderWrapper)typeof(ParticleRendererComponent)
+                    .GetField("_meshShader", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(particles)!;
+                shader.SetParameter(ShaderParameterNames.EffectUvTransform, new Vector4(0.5f, 0.25f, 0.5f, 0.75f));
+
+                // The draw of a mesh particle: the effect draw of ParticleMeshResources, resolved and bound to the clone.
+                var context = new RenderContext { Device = scene.Device, Frame = new RenderFrame { ViewProjection = Matrix.Identity } };
+                new StaticModelEffectDraw().Resolve(source).Bind(shader, in context, Matrix.Identity);
+                Assert.Equal(StaticModelEffectDraw.IdentityUvTransform, shader.GetParameter(ShaderParameterNames.EffectUvTransform)!.GetValueVector4());
+            }
+            finally
+            {
+                GpuDeviceHost.Instance.Game.Components.Remove(particles);
+                particles.Dispose();
+            }
         });
     }
 

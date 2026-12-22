@@ -818,7 +818,14 @@ public sealed class ParticleEmitterRuntime
     private Vector3 ToWorld(Vector3 position)
         => Definition.Simulation.SimulationSpace == ParticleSimulationSpace.World ? position : Vector3.Transform(position, WorldMatrix);
 
-    internal static int ResolveFlipbookFrame(ParticleFlipbookModule flipbook, int startFrame, float ageSeconds, float normalizedLifetime)
+    /// <summary>
+    /// The cell of the sheet a particle shows at <paramref name="ageSeconds"/>: the frame of the sequence, after
+    /// <paramref name="row"/> whole rows in a single row animation (ADR-0357).
+    /// </summary>
+    internal static int ResolveFlipbookFrame(ParticleFlipbookModule flipbook, int startFrame, float ageSeconds, float normalizedLifetime, int row = 0)
+        => RowCell(flipbook, row, ResolveSequenceFrame(flipbook, startFrame, ageSeconds, normalizedLifetime));
+
+    private static int ResolveSequenceFrame(ParticleFlipbookModule flipbook, int startFrame, float ageSeconds, float normalizedLifetime)
     {
         if (flipbook == null)
         {
@@ -847,9 +854,13 @@ public sealed class ParticleEmitterRuntime
     /// <summary>
     /// The flipbook frame of a particle that has lived <paramref name="ageSteps"/> whole steps of a clock of
     /// <paramref name="stepsPerSecond"/>: with frames per second, <c>floor(ageSteps * fps / stepsPerSecond)</c> frames after the
-    /// first (to 1e-9), otherwise the frame curve at the normalized lifetime.
+    /// first (to 1e-9), otherwise the frame curve at the normalized lifetime; after <paramref name="row"/> whole rows in a single
+    /// row animation (ADR-0357).
     /// </summary>
-    internal static int ResolveFlipbookFrameStep(ParticleFlipbookModule flipbook, int startFrame, int ageSteps, int stepsPerSecond, float normalizedLifetime)
+    internal static int ResolveFlipbookFrameStep(ParticleFlipbookModule flipbook, int startFrame, int ageSteps, int stepsPerSecond, float normalizedLifetime, int row = 0)
+        => RowCell(flipbook, row, ResolveSequenceFrameStep(flipbook, startFrame, ageSteps, stepsPerSecond, normalizedLifetime));
+
+    private static int ResolveSequenceFrameStep(ParticleFlipbookModule flipbook, int startFrame, int ageSteps, int stepsPerSecond, float normalizedLifetime)
     {
         if (flipbook == null)
         {
@@ -871,6 +882,12 @@ public sealed class ParticleEmitterRuntime
 
         return ResolveFlipbookFrameFromCurve(flipbook, frameCount, startFrameOffset, normalizedLifetime);
     }
+
+    // A single row plays the frames of one row: the cell is row × columns + frame. The whole sheet ignores the row.
+    private static int RowCell(ParticleFlipbookModule flipbook, int row, int frame)
+        => flipbook?.Animation == ParticleFlipbookAnimation.SingleRow
+            ? Math.Clamp(row, 0, Math.Max(1, flipbook.Rows) - 1) * Math.Max(1, flipbook.Columns) + frame
+            : frame;
 
     private static int ResolveFlipbookFrameFromCurve(ParticleFlipbookModule flipbook, int frameCount, int startFrameOffset, float normalizedLifetime)
     {

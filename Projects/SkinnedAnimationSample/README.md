@@ -22,7 +22,10 @@ An editor sample with a rigged character and its animation clips, to see a `.ske
 - `Cutscenes/UnboundPreview.cutscene`: a one-second sequence with a midpoint event, no roles, and no demo or startup world association. Use `Approach.cutscene` as the linked control.
 - `Models/AttachPoints/attach-point-rig.gltf` and `AttachPointRig.model`: a two-bone column, `root` and `arm`, whose glTF holds an empty node, `tip_socket`, under `arm`, offset to the side and turned by 45 degrees: an attach point (ADR-0354). Its clip `Swing` turns the arm. The model has no separate skeleton: its clips are those of the glTF. `Entities/AttachPointRig.entity` is the stand-in for the effect preview.
 - `Effects/AttachPointSpark.vfx`: a box marker and the `PreviewSparks` particles, both anchored on `$target` at `tip_socket` with the rotation of the node.
+- `Effects/MeshMotion.vfx`, `Models/MeshMotion/numbered-card.*`, `Textures/MeshMotion/row-strip.*` and `Particles/MeshMotionRows.particle`: a square card of 1 m whose UV cover one cell of an atlas of 4 × 2 numbered cells (1 to 4 warm, 5 to 8 cold), turned on three axes by a `rotation` track and animated by a mesh `flipbook` of two pages of 4 cells (ADR-0357), and particles that play one row each of a 4 × 2 sheet, orange discs or cyan squares, drawn at birth.
+- `Effects/AnchorDraws.vfx`: on `$actor` without a bone, an orange bar one metre up and half a metre in front of the root, turned with it (`inherit_bone_rotation` and `offset_in_bone_space` on the root, ADR-0358), and three `PreviewSparks` elements, at 0, 0.4 and 0.8 s, whose bones are drawn by the bone walk `sparks` (law `walk`, steps 1 to 16, over the skin bones).
 - `Cutscenes/AttachPoints.cutscene` and `Audio/AttachPointBip.sound`: with its role `target` bound to the `AttachPointRig` entity of `DemoWorld.world` by the entity `AttachPointBindings`, the camera looks at `tip_socket`, the arm swings, the effect plays on the socket and a short spatial beep starts there and follows it. The beep is a synthesized tone.
+- `Cutscenes/ApproachCamera.cutscene`: a camera shot whose eye follows the role `subject` with an offset and whose focus follows its bone `mixamorig:Head`, then a four-second wait. It does not move `subject` itself. The entity `CameraBindings` of `DemoWorld.world` binds `subject` to `Hero` and plays `Approach` as a companion from 0 s (ADR-0356), so the preview shows the camera following the hero that `Approach` moves.
 
 ## Open
 
@@ -53,6 +56,17 @@ CasaEngine.Editor/bin/Debug/net9.0-windows/CasaEngine.Editor.exe --project Proje
 - `World camera` shows the play through the camera `Camera` of the world, at its 16:9 aspect.
 - Select the entity `Bindings` of `DemoWorld.world`: the Inspector shows the cutscene, one list per role with the entities of the world, and `reach`. Bind `target` to `Hero`, or `self` to `<none>`, then play the preview again: the status line names the role.
 - In a copy of `SkinnedAnimationSample.json` whose `FirstWorldLoaded` is `DemoWorld.world`, the Launcher stops with an `InvalidOperationException` that names the world: the game does not load a demo world.
+
+### Companion cutscenes (ADR-0356)
+
+```bash
+CasaEngine.Editor/bin/Debug/net9.0-windows/CasaEngine.Editor.exe --project Projects/SkinnedAnimationSample/SkinnedAnimationSample.json --open-asset Cutscenes/ApproachCamera.cutscene --cutscene-preview-play
+```
+
+- The status line reads `Bindings: 'CameraBindings'. Companions: 'Approach' from 0 s, Playing.`; the state becomes `Completed` when `Approach` ends, before the camera cutscene does.
+- Turn `World camera` on: `Hero` walks to `Enemy` and back while the camera follows its head. Clicking the ruler or pressing Home in the timeline replays `Approach` with the opened cutscene.
+- Select the entity `CameraBindings`: the Inspector lists the companion under **Companions**, with its cutscene and its start. A start of -1 s plays `Approach` one second ahead: at 0 s the hero is already walking.
+- The preview runs on the clock of the editor world; it is not meant to match the game frame by frame.
 
 ### The rows of the timeline (ADR-0314)
 
@@ -150,3 +164,38 @@ Open `Particles/BillboardPivotBottom.particle` and select **Contact quad → Ren
 6. Without a pose to read, the **Bone** rows stay text fields: in a copy of the project, remove the binding from `AttachPointBindings`, or open the cutscene with no preview world.
 
 The rig, its clip and the beep were made for this repository and are distributed under its MIT license. To regenerate them, from the repository root with Python 3: `python Tools/generate-attach-points-sample.py Projects/SkinnedAnimationSample`. Identifiers are derived from the file paths; running the script again rewrites the same files, catalog entries and demo world entities.
+
+### Mesh rotation, mesh flipbooks and particle rows (ADR-0357)
+
+1. Open `Effects/MeshMotion.vfx`. Under **Preview**, keep **Steps per second** at **15** and use **Restart**, then **Step**. The card, 1.2 m above the origin, turns 6, 24 and 3 degrees per step about X, Y and Z (90, 360 and 45 degrees per second), composed Ry · Rx · Rz: Z first, then X, then Y. It shows one cell per step: cells 1 to 4 twice (steps 0 to 7), then 5 to 8 twice (steps 8 to 15), then 1 again at step 16. Below it, each particle plays the 4 cells of one row, discs or squares, drawn at its birth.
+
+   | Step | Angles X, Y, Z (degrees) | Cell shown |
+   |---|---|---|
+   | 0 | 0, 0, 0 | 1 |
+   | 1 | 6, 24, 3 | 2 |
+   | 2 | 12, 48, 6 | 3 |
+   | 3 | 18, 72, 9 | 4 |
+   | 4 | 24, 96, 12 | 1 |
+   | 8 | 48, 192, 24 | 5 |
+   | 9 | 54, 216, 27 | 6 |
+   | 16 | 96, 384, 48 | 1 |
+
+2. Select the card element. **Tracks** holds the `rotation` track, keys in degrees; the **Flipbook** group edits its grid, its pages, its images per second and its start image. A page that does not divide the cells, or zero images per second, is refused with its reason and adds no history entry.
+3. Open `Particles/MeshMotionRows.particle`: **Rendering** shows **Flipbook Animation** Single Row and **Flipbook Row Mode** Random. Save, close and reopen either file: both stay at version 6.
+
+The card, its atlas and the particle sheet were made for this repository and are distributed under its MIT license. To regenerate them, from the repository root with Python 3: `python Tools/generate-mesh-motion-sample.py Projects/SkinnedAnimationSample`. Identifiers are derived from the file paths; running the script again rewrites the same files and catalog entries.
+
+### Root axes and bone walks (ADR-0358)
+
+1. Open `Effects/AnchorDraws.vfx`. Under **Preview**, choose **AnchorPoseRig** as **Preview entity** and keep **Steps per second** at **15**. The orange bar stands one metre up and half a metre in front of the soldier's root, along the root's +Z.
+2. Type `Drawn` in the Inspector search: each spark shows **Drawn bone**, `(not drawn yet)` until its start (steps 0, 6 and 12), then the bone it drew. Use **Restart**, then **Step**: the sparks burst on those bones. Select a spark: the 49 skin bones, the candidates of the walk, are highlighted.
+
+   | Seed | Spark 1 (step 0) | Spark 2 (step 6) | Spark 3 (step 12) |
+   |---|---|---|---|
+   | 1 (saved) | rank 9, `mixamorig:LeftHand` | rank 25, `mixamorig:RightForeArm` | rank 41, `mixamorig:LeftUpLeg` |
+   | 7 | rank 15, `mixamorig:LeftHandMiddle1` | rank 25, `mixamorig:RightForeArm` | rank 35, `mixamorig:RightHandMiddle3` |
+
+   The walk starts at rank 0 and adds a step drawn in [1, 16] at each spark, modulo 49; rank r is the bone of palette r + 1. `VisualEffectBoneWalkTests.AnchorDrawsSample_DrawsTheBonesItsReadmeLists` pins this table.
+3. Set **Seed** to 7 under **Effect**: the preview replays and the sparks draw the second row of the table. Undo restores seed 1.
+4. In a copy of the project, turn `Entities/AnchorPoseRig.entity` by 90 degrees about Y (`"rotation": { "x": 0, "y": 0.70710677, "z": 0, "w": 0.70710677 }`) and open the effect again: the bar turns with the soldier and stays in front of him; the drawn bones are the same.
+5. Under **Bone walks**, try a `step_max` below `step_min`, or **Remove** while the sparks cite the walk: both are refused with their reason, and the effect does not change.

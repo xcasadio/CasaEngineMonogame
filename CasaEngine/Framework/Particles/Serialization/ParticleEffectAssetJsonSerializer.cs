@@ -16,6 +16,7 @@ public static class ParticleEffectAssetJsonSerializer
     private const int ExtendedModulesVersion = 3;
     private const int RestSpeedVersion = 4;
     private const int BillboardPivotVersion = 5;
+    private const int FlipbookRowVersion = 6;
 
     public static void Save(ParticleEffectAsset asset, JObject node)
         => Save(asset, node, preserveEditorIds: false);
@@ -30,7 +31,11 @@ public static class ParticleEffectAssetJsonSerializer
         node["type"] = nameof(ParticleEffectAsset);
         var subEmitterTargets = GetSubEmitterTargets(asset);
         int version = ParticleEffectAsset.LegacyWriteVersion;
-        if (asset.Emitters.Exists(static emitter => emitter.Renderer.BillboardPivot != Vector2.Zero))
+        if (asset.Emitters.Exists(static emitter => emitter.Renderer.Flipbook is { UsesRowKeys: true }))
+        {
+            version = FlipbookRowVersion;
+        }
+        else if (asset.Emitters.Exists(static emitter => emitter.Renderer.BillboardPivot != Vector2.Zero))
         {
             version = BillboardPivotVersion;
         }
@@ -727,7 +732,7 @@ public static class ParticleEffectAssetJsonSerializer
         renderer.RenderMode = node["render_mode"] is { } renderModeToken ? renderModeToken.GetEnum<ParticleRenderMode>() : renderer.RenderMode;
         renderer.TextureAssetId = node["texture_asset_id"]?.GetGuid() ?? renderer.TextureAssetId;
         renderer.ModelAssetId = node["model_asset_id"]?.GetGuid() ?? renderer.ModelAssetId;
-        renderer.Flipbook = LoadFlipbook(node["flipbook"] as JObject, renderer.Flipbook);
+        renderer.Flipbook = LoadFlipbook(node["flipbook"] as JObject, renderer.Flipbook, version, $"emitters[{emitterIndex}].renderer.flipbook");
         renderer.BlendMode = node["blend_mode"] is { } blendModeToken ? blendModeToken.GetEnum<ParticleBlendMode>() : renderer.BlendMode;
         renderer.SortMode = node["sort_mode"] is { } sortModeToken ? sortModeToken.GetEnum<ParticleSortMode>() : renderer.SortMode;
         renderer.DepthTest = node["depth_test"]?.GetBoolean() ?? renderer.DepthTest;
@@ -761,7 +766,8 @@ public static class ParticleEffectAssetJsonSerializer
     }
 
     private static JObject SaveFlipbook(ParticleFlipbookModule flipbook)
-        => new()
+    {
+        var node = new JObject
         {
             ["columns"] = flipbook.Columns,
             ["rows"] = flipbook.Rows,
@@ -771,7 +777,42 @@ public static class ParticleEffectAssetJsonSerializer
             ["frame_over_lifetime"] = SaveFloatCurve(flipbook.FrameOverLifetime ?? FloatCurve.Constant(0.0f)),
         };
 
-    private static ParticleFlipbookModule LoadFlipbook(JObject node, ParticleFlipbookModule fallback)
+        // Version 6 keys (ADR-0357), written only when they differ from their default.
+        if (flipbook.Animation != ParticleFlipbookAnimation.WholeSheet)
+        {
+            node["animation"] = GetFlipbookAnimationName(flipbook.Animation);
+        }
+        if (flipbook.RowMode != ParticleFlipbookRowMode.Fixed)
+        {
+            node["row_mode"] = GetFlipbookRowModeName(flipbook.RowMode);
+        }
+        if (flipbook.Row != 0)
+        {
+            node["row"] = flipbook.Row;
+        }
+
+        return node;
+    }
+
+    /// <summary>The name of a flipbook animation in a <c>.particle</c> file (ADR-0357).</summary>
+    public static string GetFlipbookAnimationName(ParticleFlipbookAnimation animation)
+        => animation switch
+        {
+            ParticleFlipbookAnimation.WholeSheet => "whole_sheet",
+            ParticleFlipbookAnimation.SingleRow => "single_row",
+            _ => throw new ArgumentOutOfRangeException(nameof(animation), animation, "Unknown flipbook animation."),
+        };
+
+    /// <summary>The name of a flipbook row mode in a <c>.particle</c> file (ADR-0357).</summary>
+    public static string GetFlipbookRowModeName(ParticleFlipbookRowMode rowMode)
+        => rowMode switch
+        {
+            ParticleFlipbookRowMode.Fixed => "fixed",
+            ParticleFlipbookRowMode.Random => "random",
+            _ => throw new ArgumentOutOfRangeException(nameof(rowMode), rowMode, "Unknown flipbook row mode."),
+        };
+
+    private static ParticleFlipbookModule LoadFlipbook(JObject node, ParticleFlipbookModule fallback, int version, string path)
     {
         if (node == null)
         {
@@ -787,8 +828,47 @@ public static class ParticleEffectAssetJsonSerializer
             FramesPerSecond = node["frames_per_second"]?.GetSingle() ?? fallback.FramesPerSecond,
         };
         flipbook.FrameOverLifetime = LoadFloatCurve(node["frame_over_lifetime"] as JObject, fallback.FrameOverLifetime);
+
+        foreach (string key in FlipbookRowKeys)
+        {
+            if (node[key] != null && version < FlipbookRowVersion)
+            {
+                throw new JsonSerializationException($"{path}.{key}: requires particle version {FlipbookRowVersion}.");
+            }
+        }
+
+        if (node["animation"] is { } animationToken)
+        {
+            string name = animationToken.Type == JTokenType.String ? animationToken.GetString() : null;
+            flipbook.Animation = name switch
+            {
+                "whole_sheet" => ParticleFlipbookAnimation.WholeSheet,
+                "single_row" => ParticleFlipbookAnimation.SingleRow,
+                _ => throw new JsonSerializationException($"{path}.animation: must be whole_sheet or single_row, but is {animationToken.ToString(Formatting.None)}."),
+            };
+        }
+        if (node["row_mode"] is { } rowModeToken)
+        {
+            string name = rowModeToken.Type == JTokenType.String ? rowModeToken.GetString() : null;
+            flipbook.RowMode = name switch
+            {
+                "fixed" => ParticleFlipbookRowMode.Fixed,
+                "random" => ParticleFlipbookRowMode.Random,
+                _ => throw new JsonSerializationException($"{path}.row_mode: must be fixed or random, but is {rowModeToken.ToString(Formatting.None)}."),
+            };
+        }
+        if (node["row"] is { } rowToken)
+        {
+            if (rowToken is not JValue { Value: long row } || row is < int.MinValue or > int.MaxValue)
+            {
+                throw new JsonSerializationException($"{path}.row: must be an integer, but is {rowToken.ToString(Formatting.None)}.");
+            }
+            flipbook.Row = (int)row;
+        }
         return flipbook;
     }
+
+    private static readonly string[] FlipbookRowKeys = { "animation", "row_mode", "row" };
 
     private static JObject SaveFloatRange(FloatRange range)
         => new()

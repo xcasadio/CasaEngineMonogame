@@ -74,9 +74,10 @@ public sealed class VisualEffectDissolveFormatTests
     public void TheNewProperties_AreAddedAtTheEndOfTheEnum()
     {
         Assert.Equal(7, (int)VisualEffectProperty.Visible);
-        Assert.Equal(8, (int)VisualEffectProperty.DissolveAmount);
-        Assert.Equal(9, (int)VisualEffectProperty.DissolveEdgeColor);
-        Assert.Equal(10, (int)VisualEffectProperty.DissolveEdgeWidth);
+        Assert.Equal(8, (int)VisualEffectProperty.Rotation);
+        Assert.Equal(9, (int)VisualEffectProperty.DissolveAmount);
+        Assert.Equal(10, (int)VisualEffectProperty.DissolveEdgeColor);
+        Assert.Equal(11, (int)VisualEffectProperty.DissolveEdgeWidth);
         Assert.Equal("dissolve_amount", VisualEffectProperties.GetName(VisualEffectProperty.DissolveAmount));
         Assert.Equal("dissolve_edge_color", VisualEffectProperties.GetName(VisualEffectProperty.DissolveEdgeColor));
         Assert.Equal("dissolve_edge_width", VisualEffectProperties.GetName(VisualEffectProperty.DissolveEdgeWidth));

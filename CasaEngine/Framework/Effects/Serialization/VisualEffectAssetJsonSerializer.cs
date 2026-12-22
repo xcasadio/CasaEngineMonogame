@@ -43,6 +43,16 @@ public static class VisualEffectAssetJsonSerializer
             version = VisualEffectAsset.TrailVersion;
         }
 
+        if (asset.Elements.Exists(UsesMeshMotion))
+        {
+            version = VisualEffectAsset.MeshMotionVersion;
+        }
+
+        if (asset.BoneWalks.Count > 0 || asset.Elements.Exists(UsesAnchorDraw))
+        {
+            version = VisualEffectAsset.AnchorDrawVersion;
+        }
+
         if (asset.Elements.Exists(UsesDissolve))
         {
             version = VisualEffectAsset.DissolveVersion;
@@ -66,6 +76,17 @@ public static class VisualEffectAssetJsonSerializer
             }
 
             node["parameters"] = parameters;
+        }
+
+        if (asset.BoneWalks.Count > 0)
+        {
+            var walks = new JObject();
+            for (int index = 0; index < asset.BoneWalks.Count; index++)
+            {
+                walks[asset.BoneWalks[index].Name] = SaveBoneWalk(asset.BoneWalks[index]);
+            }
+
+            node["bone_walks"] = walks;
         }
 
         if (asset.Elements.Count > 0)
@@ -93,6 +114,7 @@ public static class VisualEffectAssetJsonSerializer
 
         asset.Version = VisualEffectAsset.CurrentVersion;
         asset.Parameters.Clear();
+        asset.BoneWalks.Clear();
         asset.Elements.Clear();
         asset.LoadErrors.Clear();
         List<VisualEffectValidationMessage> errors = asset.LoadErrors;
@@ -101,6 +123,7 @@ public static class VisualEffectAssetJsonSerializer
         asset.DurationSeconds = ReadNumber(node, "duration_seconds", string.Empty, errors) ?? 1.0;
         asset.Seed = ReadSeed(node, errors) ?? VisualEffectAsset.DefaultSeed;
         LoadParameters(asset, node, errors);
+        LoadBoneWalks(asset, node, version, errors);
 
         if (node["elements"] is not { } elementsToken)
         {
@@ -142,6 +165,32 @@ public static class VisualEffectAssetJsonSerializer
                 AddError(errors, Join(path, "type"), "trail requires visual effect version 5.");
             }
 
+            if (element != null && version < VisualEffectAsset.MeshMotionVersion)
+            {
+                if (element.FindTrack(VisualEffectProperty.Rotation) != null)
+                {
+                    AddError(errors, Join(path, "tracks.rotation"), "requires visual effect version 6.");
+                }
+
+                if (element is VisualEffectMeshElement { Flipbook: not null })
+                {
+                    AddError(errors, Join(path, "flipbook"), "requires visual effect version 6.");
+                }
+            }
+
+            if (element != null && version < VisualEffectAsset.AnchorDrawVersion && GetAnchor(element) is { } anchor)
+            {
+                if (anchor.BoneWalk != null)
+                {
+                    AddError(errors, Join(path, "anchor.bone_walk"), "requires visual effect version 7.");
+                }
+
+                if (anchor.UsesRootAxes)
+                {
+                    AddError(errors, Join(path, "anchor"), "inherit_bone_rotation and offset_in_bone_space without a bone require visual effect version 7.");
+                }
+            }
+
             ValidateDissolveKeys(element, elementNode, path, version, errors);
 
             if (element != null)
@@ -158,6 +207,22 @@ public static class VisualEffectAssetJsonSerializer
 
     public static bool CanMigrate(int version)
         => version > 0 && version <= VisualEffectAsset.CurrentVersion;
+
+    // ADR-0357: a rotation track (on any element, so that the validator reports it where it is not allowed) or a mesh flipbook.
+    private static bool UsesMeshMotion(VisualEffectElement element)
+        => element.FindTrack(VisualEffectProperty.Rotation) != null || element is VisualEffectMeshElement { Flipbook: not null };
+
+    // ADR-0358: an anchor on the rigid axes of the target root, or one that draws its bone from a bone walk.
+    private static bool UsesAnchorDraw(VisualEffectElement element)
+        => GetAnchor(element) is { } anchor && (anchor.BoneWalk != null || anchor.UsesRootAxes);
+
+    private static EffectAnchorData? GetAnchor(VisualEffectElement element)
+        => element switch
+        {
+            VisualEffectMeshElement mesh => mesh.Anchor,
+            VisualEffectParticlesElement particles => particles.Anchor,
+            _ => null,
+        };
 
     private static bool UsesDissolve(VisualEffectElement element)
         => element is VisualEffectBoundMeshesElement { DissolveNoiseCells: not SkinnedDissolve.DefaultNoiseCells }
@@ -268,6 +333,11 @@ public static class VisualEffectAssetJsonSerializer
                 if (mesh.Anchor != null)
                 {
                     node["anchor"] = SaveAnchor(mesh.Anchor);
+                }
+
+                if (mesh.Flipbook != null)
+                {
+                    node["flipbook"] = SaveMeshFlipbook(mesh.Flipbook);
                 }
 
                 break;
@@ -426,6 +496,38 @@ public static class VisualEffectAssetJsonSerializer
         }
     }
 
+    private static JObject SaveMeshFlipbook(VisualEffectMeshFlipbook flipbook)
+    {
+        var node = new JObject();
+        if (flipbook.Columns != 1)
+        {
+            node["columns"] = flipbook.Columns;
+        }
+
+        if (flipbook.Rows != 1)
+        {
+            node["rows"] = flipbook.Rows;
+        }
+
+        if (flipbook.CellsPerPage is { } cells)
+        {
+            node["cells_per_page"] = cells;
+        }
+
+        if (flipbook.FramesPerPage is { } frames)
+        {
+            node["frames_per_page"] = frames;
+        }
+
+        node["frames_per_second"] = flipbook.FramesPerSecond;
+        if (flipbook.StartFrame != 0)
+        {
+            node["start_frame"] = flipbook.StartFrame;
+        }
+
+        return node;
+    }
+
     /// <summary>The name of a texture mode in a <c>.vfx</c> file.</summary>
     public static string GetTextureModeName(VisualEffectTrailTextureMode mode)
     {
@@ -474,6 +576,11 @@ public static class VisualEffectAssetJsonSerializer
         if (anchor.Bone != null)
         {
             node["bone"] = anchor.Bone;
+        }
+
+        if (anchor.BoneWalk != null)
+        {
+            node["bone_walk"] = anchor.BoneWalk;
         }
 
         if (anchor.BonePoseSample != EffectBonePoseSample.CurrentLogicalPose)
@@ -525,6 +632,46 @@ public static class VisualEffectAssetJsonSerializer
 
         return node;
     }
+
+    private static JObject SaveBoneWalk(VisualEffectBoneWalk walk)
+    {
+        var node = new JObject { ["target"] = walk.Target };
+        if (walk.ChildPath != null)
+        {
+            node["child_path"] = walk.ChildPath;
+        }
+
+        node["law"] = GetBoneWalkLawName(walk.Law);
+        if (walk.StepMin != VisualEffectBoneWalk.DefaultStepMin)
+        {
+            node["step_min"] = walk.StepMin;
+        }
+
+        if (walk.StepMax is { } stepMax)
+        {
+            node["step_max"] = stepMax;
+        }
+
+        if (walk.Initial != 0)
+        {
+            node["initial"] = walk.Initial;
+        }
+
+        if (walk.Bones != null)
+        {
+            node["bones"] = new JArray(walk.Bones);
+        }
+
+        return node;
+    }
+
+    public static string GetBoneWalkLawName(VisualEffectBoneWalkLaw law)
+        => law switch
+        {
+            VisualEffectBoneWalkLaw.Uniform => "uniform",
+            VisualEffectBoneWalkLaw.Walk => "walk",
+            _ => throw new ArgumentOutOfRangeException(nameof(law), law, "Unknown bone walk law."),
+        };
 
     private static JObject SaveTrack(VisualEffectProperty property, EffectTrack track)
     {
@@ -626,6 +773,74 @@ public static class VisualEffectAssetJsonSerializer
         }
     }
 
+    private static void LoadBoneWalks(VisualEffectAsset asset, JObject node, int version, List<VisualEffectValidationMessage> errors)
+    {
+        if (node["bone_walks"] is not { } token)
+        {
+            return;
+        }
+
+        if (version < VisualEffectAsset.AnchorDrawVersion)
+        {
+            AddError(errors, "bone_walks", "requires visual effect version 7.");
+        }
+
+        if (token is not JObject walksNode)
+        {
+            AddError(errors, "bone_walks", $"must be an object of walk names and walks, but is {Describe(token)}.");
+            return;
+        }
+
+        foreach (JProperty property in walksNode.Properties())
+        {
+            string path = $"bone_walks.{property.Name}";
+            var walk = new VisualEffectBoneWalk { Name = property.Name };
+            asset.BoneWalks.Add(walk);
+            if (property.Value is not JObject walkNode)
+            {
+                AddError(errors, path, $"must be an object, but is {Describe(property.Value)}.");
+                continue;
+            }
+
+            foreach (JProperty key in walkNode.Properties())
+            {
+                if (key.Name is not ("target" or "child_path" or "law" or "step_min" or "step_max" or "initial" or "bones"))
+                {
+                    AddError(errors, Join(path, key.Name), "is not supported in a bone walk.");
+                }
+            }
+
+            walk.Target = ReadString(walkNode, "target", path, errors) ?? string.Empty;
+            walk.ChildPath = ReadString(walkNode, "child_path", path, errors);
+            string? law = ReadString(walkNode, "law", path, errors);
+            if (law == "uniform")
+            {
+                walk.Law = VisualEffectBoneWalkLaw.Uniform;
+            }
+            else if (law != "walk")
+            {
+                AddError(errors, Join(path, "law"), $"must be \"uniform\" or \"walk\", but is {Describe(walkNode["law"])}.");
+            }
+
+            walk.StepMin = ReadInteger(walkNode, "step_min", path, errors) ?? VisualEffectBoneWalk.DefaultStepMin;
+            walk.StepMax = ReadInteger(walkNode, "step_max", path, errors);
+            walk.Initial = ReadInteger(walkNode, "initial", path, errors) ?? 0;
+            // "skin" (the default, not written) or the names of the candidate joints in rank order.
+            if (walkNode["bones"] is { } bonesToken && !(bonesToken.Type == JTokenType.String && bonesToken.GetString() == "skin"))
+            {
+                walk.Bones = new List<string>();
+                if (bonesToken.Type == JTokenType.String)
+                {
+                    AddError(errors, Join(path, "bones"), $"must be \"skin\" or an array of joint names, but is {Describe(bonesToken)}.");
+                }
+                else
+                {
+                    ReadStringList(walkNode, "bones", path, errors, walk.Bones);
+                }
+            }
+        }
+    }
+
     private static VisualEffectElement? LoadElement(JObject node, string path, List<VisualEffectValidationMessage> errors)
     {
         string? typeName = ReadString(node, "type", path, errors);
@@ -672,6 +887,7 @@ public static class VisualEffectAssetJsonSerializer
             DoubleSided = ReadBoolean(node, "double_sided", path, errors) ?? false,
             RotationDegrees = ReadVector3(node, "rotation_degrees", path, errors) ?? Vector3.Zero,
             Anchor = ReadAnchor(node, "anchor", path, errors),
+            Flipbook = ReadMeshFlipbook(node, path, errors),
         };
 
         string? blendName = ReadString(node, "blend", path, errors);
@@ -688,6 +904,46 @@ public static class VisualEffectAssetJsonSerializer
         }
 
         return mesh;
+    }
+
+    private static VisualEffectMeshFlipbook? ReadMeshFlipbook(JObject node, string path, List<VisualEffectValidationMessage> errors)
+    {
+        if (node["flipbook"] is not { } token)
+        {
+            return null;
+        }
+
+        string flipbookPath = Join(path, "flipbook");
+        var flipbook = new VisualEffectMeshFlipbook();
+        if (token is not JObject flipbookNode)
+        {
+            AddError(errors, flipbookPath, $"must be an object, but is {Describe(token)}.");
+            return flipbook;
+        }
+
+        foreach (JProperty property in flipbookNode.Properties())
+        {
+            if (property.Name is not ("columns" or "rows" or "cells_per_page" or "frames_per_page" or "frames_per_second" or "start_frame"))
+            {
+                AddError(errors, Join(flipbookPath, property.Name), "is not supported in a flipbook: use columns, rows, cells_per_page, frames_per_page, frames_per_second and start_frame.");
+            }
+        }
+
+        flipbook.Columns = ReadInteger(flipbookNode, "columns", flipbookPath, errors) ?? 1;
+        flipbook.Rows = ReadInteger(flipbookNode, "rows", flipbookPath, errors) ?? 1;
+        flipbook.CellsPerPage = ReadInteger(flipbookNode, "cells_per_page", flipbookPath, errors);
+        flipbook.FramesPerPage = ReadInteger(flipbookNode, "frames_per_page", flipbookPath, errors);
+        flipbook.StartFrame = ReadInteger(flipbookNode, "start_frame", flipbookPath, errors) ?? 0;
+        if (ReadNumber(flipbookNode, "frames_per_second", flipbookPath, errors) is { } framesPerSecond)
+        {
+            flipbook.FramesPerSecond = framesPerSecond;
+        }
+        else if (flipbookNode["frames_per_second"] == null)
+        {
+            AddError(errors, Join(flipbookPath, "frames_per_second"), "is missing.");
+        }
+
+        return flipbook;
     }
 
     private static VisualEffectParticlesElement LoadParticles(JObject node, string path, List<VisualEffectValidationMessage> errors)
@@ -950,6 +1206,7 @@ public static class VisualEffectAssetJsonSerializer
         anchor.Target = ReadString(anchorNode, "target", anchorPath, errors);
         anchor.ChildPath = ReadString(anchorNode, "child_path", anchorPath, errors);
         anchor.Bone = ReadString(anchorNode, "bone", anchorPath, errors);
+        anchor.BoneWalk = ReadString(anchorNode, "bone_walk", anchorPath, errors);
         ReadBonePoseSample(anchorNode, anchorPath, errors, anchor);
         anchor.InheritBoneRotation = ReadBoolean(anchorNode, "inherit_bone_rotation", anchorPath, errors) ?? false;
         anchor.OffsetInBoneSpace = ReadBoolean(anchorNode, "offset_in_bone_space", anchorPath, errors) ?? false;
@@ -1235,6 +1492,22 @@ public static class VisualEffectAssetJsonSerializer
         }
 
         AddError(errors, Join(path, key), NumberMessage(token));
+        return null;
+    }
+
+    private static int? ReadInteger(JObject node, string key, string path, List<VisualEffectValidationMessage> errors)
+    {
+        if (node[key] is not { } token)
+        {
+            return null;
+        }
+
+        if (token is JValue { Value: long value } && value is >= int.MinValue and <= int.MaxValue)
+        {
+            return (int)value;
+        }
+
+        AddError(errors, Join(path, key), $"must be an integer, but is {Describe(token)}.");
         return null;
     }
 

@@ -46,6 +46,10 @@ public enum VisualEffectProperty
     /// <summary>Visibility, a boolean.</summary>
     Visible,
 
+    /// <summary>
+    /// Degrees about the three axes, a vector added axis by axis to the fixed rotation of a mesh (meshes only, ADR-0357).
+    /// </summary>
+    Rotation,
     /// <summary>How much of a skinned mesh is dissolved, 0 to 1 (ADR-0359, bound meshes only).</summary>
     DissolveAmount,
 
@@ -90,6 +94,7 @@ public static class VisualEffectProperties
             VisualEffectProperty.Blend => "blend",
             VisualEffectProperty.Layering => "layering",
             VisualEffectProperty.Visible => "visible",
+            VisualEffectProperty.Rotation => "rotation",
             VisualEffectProperty.DissolveAmount => "dissolve_amount",
             VisualEffectProperty.DissolveEdgeColor => "dissolve_edge_color",
             VisualEffectProperty.DissolveEdgeWidth => "dissolve_edge_width",
@@ -132,6 +137,7 @@ public static class VisualEffectProperties
             VisualEffectProperty.Blend => EffectTrackKind.Enum,
             VisualEffectProperty.Layering => EffectTrackKind.Enum,
             VisualEffectProperty.Visible => EffectTrackKind.Boolean,
+            VisualEffectProperty.Rotation => EffectTrackKind.Vector3,
             VisualEffectProperty.DissolveAmount => EffectTrackKind.Number,
             VisualEffectProperty.DissolveEdgeColor => EffectTrackKind.Color,
             VisualEffectProperty.DissolveEdgeWidth => EffectTrackKind.Number,
@@ -141,10 +147,10 @@ public static class VisualEffectProperties
 
     /// <summary>
     /// True when an element of this type can animate the property: a mesh takes every property but the layering and the
-    /// dissolve; the meshes of an entity take every property but the scale and the colour (a skinned mesh has the base tint,
-    /// not a colour multiplier: use <c>tint_color</c> and <c>tint_amount</c>), and they alone take the dissolve (ADR-0359); a
-    /// particle element takes the scale and the visibility; a trail takes the colour, the opacity, the blend mode and the
-    /// visibility (ADR-0353).
+    /// dissolve (the rotation only on a mesh, ADR-0357); the meshes of an entity take every property but the scale, the colour
+    /// and the rotation (a skinned mesh has the base tint, not a colour multiplier: use <c>tint_color</c> and <c>tint_amount</c>),
+    /// and they alone take the dissolve (ADR-0359); a particle element takes the scale and the visibility; a trail takes the
+    /// colour, the opacity, the blend mode and the visibility (ADR-0353).
     /// </summary>
     public static bool IsAllowed(VisualEffectElementType elementType, VisualEffectProperty property)
     {
@@ -152,7 +158,8 @@ public static class VisualEffectProperties
         {
             VisualEffectElementType.Mesh => property != VisualEffectProperty.Layering && !IsDissolve(property),
             VisualEffectElementType.Particles => property is VisualEffectProperty.Scale or VisualEffectProperty.Visible,
-            VisualEffectElementType.BoundMeshes => property is not (VisualEffectProperty.Scale or VisualEffectProperty.Color),
+            VisualEffectElementType.BoundMeshes => property is not (VisualEffectProperty.Scale or VisualEffectProperty.Color
+                or VisualEffectProperty.Rotation),
             VisualEffectElementType.Trail => property is VisualEffectProperty.Color or VisualEffectProperty.Opacity
                 or VisualEffectProperty.Blend or VisualEffectProperty.Visible,
             _ => false,
@@ -277,13 +284,26 @@ public sealed class EffectAnchorData
     /// <summary>A bone of the resolved entity: the anchor reads the origin of that joint instead of the root. Needs <see cref="Target"/>.</summary>
     public string? Bone { get; set; }
 
+    /// <summary>
+    /// The name of a <see cref="VisualEffectAsset.BoneWalks"/> entry: the element draws its bone from that walk when it is
+    /// activated, then reads it as a fixed <see cref="Bone"/> (ADR-0358). Exclusive with <see cref="Bone"/>; the target of the
+    /// anchor is the target of the walk.
+    /// </summary>
+    public string? BoneWalk { get; set; }
+
     /// <summary>Sample the logical pose (default) or the start of the last valid driven clip step (ADR-0349).</summary>
     public EffectBonePoseSample BonePoseSample { get; set; }
 
-    /// <summary>Orient the element with the rigid rotation of <see cref="Bone"/>. False by default.</summary>
+    /// <summary>
+    /// Orient the element with the rigid rotation of <see cref="Bone"/>, or of the root of the target without a bone (ADR-0358).
+    /// False by default.
+    /// </summary>
     public bool InheritBoneRotation { get; set; }
 
-    /// <summary>Read and adjust the offset in the rigid axes of <see cref="Bone"/> instead of world axes. False by default.</summary>
+    /// <summary>
+    /// Read and adjust the offset in the rigid axes of <see cref="Bone"/>, or of the root of the target without a bone (ADR-0358),
+    /// instead of world axes. False by default.
+    /// </summary>
     public bool OffsetInBoneSpace { get; set; }
 
     /// <summary>Optional world Y height in meters, applied to the anchor position after adding the offset.</summary>
@@ -311,8 +331,60 @@ public sealed class EffectAnchorData
 
     internal bool HasExtendedPlacement => RequiresBonePose || GroundHeight.HasValue;
 
-    internal bool HasSingleBone => !string.IsNullOrWhiteSpace(Target) && !string.IsNullOrWhiteSpace(Bone)
-        && !Position.HasValue && Targets.Count == 0;
+    internal bool HasSingleTarget => !string.IsNullOrWhiteSpace(Target) && !Position.HasValue && Targets.Count == 0;
+
+    internal bool HasSingleBone => HasSingleTarget && !string.IsNullOrWhiteSpace(Bone);
+
+    /// <summary>A single target with a fixed bone or a bone walk.</summary>
+    internal bool HasSingleBoneSource => HasSingleTarget && (!string.IsNullOrWhiteSpace(Bone) || !string.IsNullOrWhiteSpace(BoneWalk));
+
+    /// <summary>The rigid axes of the root of the target (ADR-0358): the bone options without a bone nor a bone walk.</summary>
+    internal bool UsesRootAxes => RequiresBonePose && Target != null && Bone == null && BoneWalk == null;
+}
+
+/// <summary>How a bone walk draws the rank of its next bone (ADR-0358).</summary>
+public enum VisualEffectBoneWalkLaw
+{
+    /// <summary>A rank drawn in <c>[0, n - 1]</c>.</summary>
+    Uniform,
+
+    /// <summary>The previous rank plus an integer drawn in <c>[step_min, step_max]</c>, modulo n.</summary>
+    Walk,
+}
+
+/// <summary>
+/// A law that draws the bone of the anchors that name it (ADR-0358). The law draws a rank in the list of the candidate bones,
+/// from 0 to n - 1: by default the skin bones of the target, sorted by increasing palette index; or the joints named by
+/// <see cref="Bones"/>, in that order. Each element that names the walk draws one bone when it is activated, in the order of
+/// the activation steps, then of the element indices; the walk keeps the previous rank between the draws of one play.
+/// </summary>
+public sealed class VisualEffectBoneWalk
+{
+    /// <summary>The name the anchors cite. Not empty, unique in the effect.</summary>
+    public string Name { get; set; } = string.Empty;
+
+    /// <summary>The entity whose skeleton is walked, by name or <c>$role</c>.</summary>
+    public string Target { get; set; } = string.Empty;
+
+    /// <summary>A slash-separated path to a descendant of <see cref="Target"/>, or null for the target itself.</summary>
+    public string? ChildPath { get; set; }
+
+    /// <summary>How the next rank is drawn.</summary>
+    public VisualEffectBoneWalkLaw Law { get; set; } = VisualEffectBoneWalkLaw.Walk;
+
+    /// <summary>The smallest step of the <see cref="VisualEffectBoneWalkLaw.Walk"/> law, 0 or more. 1 by default.</summary>
+    public int StepMin { get; set; } = DefaultStepMin;
+
+    /// <summary>The largest step of the <see cref="VisualEffectBoneWalkLaw.Walk"/> law, at least <see cref="StepMin"/>. Required by that law.</summary>
+    public int? StepMax { get; set; }
+
+    /// <summary>The "previous" rank before the first draw of the <see cref="VisualEffectBoneWalkLaw.Walk"/> law, 0 or more. 0 by default.</summary>
+    public int Initial { get; set; }
+
+    /// <summary>The candidate joints by name, in rank order, or null for the skin bones sorted by palette index.</summary>
+    public List<string>? Bones { get; set; }
+
+    public const int DefaultStepMin = 1;
 }
 
 /// <summary>
@@ -367,11 +439,73 @@ public sealed class VisualEffectMeshElement : VisualEffectElement
     /// <summary>True draws both faces of every triangle.</summary>
     public bool DoubleSided { get; set; }
 
-    /// <summary>The orientation added to that of the model, in degrees about the world axes.</summary>
+    /// <summary>
+    /// The orientation added to that of the model, in degrees about the world axes. A <c>rotation</c> track adds its angles to it,
+    /// axis by axis (ADR-0357).
+    /// </summary>
     public Vector3 RotationDegrees { get; set; }
 
     /// <summary>Where the mesh is placed, or null to take the anchor of the action.</summary>
     public EffectAnchorData? Anchor { get; set; }
+
+    /// <summary>The cells of an atlas the mesh shows one after the other, or null to show its texture as it is (ADR-0357).</summary>
+    public VisualEffectMeshFlipbook? Flipbook { get; set; }
+}
+
+/// <summary>
+/// The texture of a mesh played as a grid of cells (ADR-0357): <see cref="Columns"/> × <see cref="Rows"/> cells of one atlas, read
+/// row by row from the top. The UV of the model cover one cell, 0 to 1. At the image <c>f</c> of the element
+/// (<c>StartFrame + floor(age × FramesPerSecond)</c>, the age counted from the activation of the element), the cell in the page
+/// is <c>f mod C</c> and the page <c>floor(f / N) mod (Columns × Rows / C)</c>, where C is <see cref="EffectiveCellsPerPage"/>
+/// and N is <see cref="EffectiveFramesPerPage"/>; the cell of the atlas is <c>page × C + cell</c>.
+/// </summary>
+public sealed class VisualEffectMeshFlipbook
+{
+    /// <summary>The columns of the atlas, 1 or more (default 1).</summary>
+    public int Columns { get; set; } = 1;
+
+    /// <summary>The rows of the atlas, 1 or more (default 1).</summary>
+    public int Rows { get; set; } = 1;
+
+    /// <summary>The images per second, finite and above zero. Required.</summary>
+    public double FramesPerSecond { get; set; }
+
+    /// <summary>The cells of one page (C), or null for every cell of the atlas. <c>Columns × Rows</c> is a multiple of it.</summary>
+    public int? CellsPerPage { get; set; }
+
+    /// <summary>The images a page is shown for (N), or null for <see cref="EffectiveCellsPerPage"/>.</summary>
+    public int? FramesPerPage { get; set; }
+
+    /// <summary>The image shown at the activation of the element, 0 or more (default 0).</summary>
+    public int StartFrame { get; set; }
+
+    /// <summary>The cells of the atlas, <c>Columns × Rows</c>, or 0 when that is not a positive integer.</summary>
+    public int CellCount
+    {
+        get
+        {
+            long cells = (long)Columns * Rows;
+            return Columns > 0 && Rows > 0 && cells <= int.MaxValue ? (int)cells : 0;
+        }
+    }
+
+    /// <summary>C: <see cref="CellsPerPage"/>, or <see cref="CellCount"/> when it is not set.</summary>
+    public int EffectiveCellsPerPage => CellsPerPage ?? CellCount;
+
+    /// <summary>N: <see cref="FramesPerPage"/>, or <see cref="EffectiveCellsPerPage"/> when it is not set.</summary>
+    public int EffectiveFramesPerPage => FramesPerPage ?? EffectiveCellsPerPage;
+
+    /// <summary>
+    /// The cell of the atlas at image <paramref name="frame"/> (0 or more), for a valid flipbook: <c>page × C + frame mod C</c>.
+    /// </summary>
+    public int GetCell(long frame)
+    {
+        int cellsPerPage = EffectiveCellsPerPage;
+        long pages = CellCount / cellsPerPage;
+        long cell = frame % cellsPerPage;
+        long page = frame / EffectiveFramesPerPage % pages;
+        return (int)(page * cellsPerPage + cell);
+    }
 }
 
 /// <summary>The rigid axes used to initialize the velocity of world-space particles (ADR-0346).</summary>

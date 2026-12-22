@@ -166,7 +166,7 @@ public sealed class VisualEffectTrailFormatTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public void VersionNewerThanEight_Throws()
+    public void VersionNewerThanTheReader_Throws()
     {
         Assert.Equal(8, VisualEffectAsset.CurrentVersion);
         Assert.Throws<InvalidOperationException>(() => Load(FullTrail(9)));
@@ -390,10 +390,23 @@ public sealed class VisualEffectTrailFormatTests(ITestOutputHelper output)
     private const string DissolveSample = "SoldierDissolve.vfx";
 
     /// <summary>
+    /// The samples written by the serializer after the base commit, with the version they are written at: they are read and
+    /// written back with the bytes of their file. The trail sample holds trails (ADR-0353), <c>MeshMotion.vfx</c> a rotation
+    /// track and a mesh flipbook (ADR-0357), the dissolve sample the dissolve tracks (ADR-0359).
+    /// </summary>
+    private static readonly Dictionary<string, int> WrittenSamples = new(StringComparer.Ordinal)
+    {
+        [TrailSample] = VisualEffectAsset.TrailVersion,
+        ["MeshMotion.vfx"] = VisualEffectAsset.MeshMotionVersion,
+        ["AnchorDraws.vfx"] = VisualEffectAsset.AnchorDrawVersion,
+        [DissolveSample] = VisualEffectAsset.DissolveVersion,
+    };
+
+    /// <summary>
     /// Every <c>.vfx</c> of <c>Projects/</c> that existed at the base commit is read and written back with the same version and
     /// the same bytes as the serializer of the base commit wrote them, and the same bytes from one write to the next. None holds a
-    /// trail, so none moves to version 5. The trail sample is read and written back at version 5 with the bytes of its file, and the
-    /// dissolve sample at version 8.
+    /// trail, so none moves to version 5. The written samples are read and written back at their version with the bytes of their
+    /// file.
     /// </summary>
     [Fact]
     public void ProjectEffects_AreWrittenBackWithTheBytesOfTheBaseCommit()
@@ -401,7 +414,7 @@ public sealed class VisualEffectTrailFormatTests(ITestOutputHelper output)
         string root = FindRepositoryRoot();
         string[] files = Directory.GetFiles(Path.Combine(root, "Projects"), "*.vfx", SearchOption.AllDirectories);
         Array.Sort(files, StringComparer.Ordinal);
-        Assert.Equal(BaseWrites.Keys.Append(TrailSample).Append(DissolveSample).OrderBy(name => name, StringComparer.Ordinal), files.Select(Path.GetFileName));
+        Assert.Equal(BaseWrites.Keys.Concat(WrittenSamples.Keys).OrderBy(name => name, StringComparer.Ordinal), files.Select(Path.GetFileName));
 
         foreach (string file in files)
         {
@@ -415,10 +428,9 @@ public sealed class VisualEffectTrailFormatTests(ITestOutputHelper output)
             string written = saved.ToString(Formatting.Indented);
             string hash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(written)));
             output.WriteLine($"{hash} {Path.GetFileName(file)}");
-            if (Path.GetFileName(file) is TrailSample or DissolveSample)
+            if (WrittenSamples.TryGetValue(Path.GetFileName(file), out int sampleVersion))
             {
-                int expectedVersion = Path.GetFileName(file) == TrailSample ? VisualEffectAsset.TrailVersion : VisualEffectAsset.DissolveVersion;
-                Assert.Equal(expectedVersion, (int)saved["version"]!);
+                Assert.Equal(sampleVersion, (int)saved["version"]!);
                 Assert.Equal(File.ReadAllText(file).ReplaceLineEndings("\n"), written.ReplaceLineEndings("\n"));
             }
             else

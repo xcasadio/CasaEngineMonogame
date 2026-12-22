@@ -494,7 +494,7 @@ public sealed class VisualEffectAssetSerializationTests
               "anchor": { "position": { "x": 0, "y": 0, "z": 0 }, "inherit_bone_rotation": true, "ground_height": 1e100 } }
             """);
         AssertError(asset.Validate(), "elements[0].anchor", "require visual effect version 2");
-        AssertError(asset.Validate(), "elements[0].anchor", "single target with a named bone");
+        AssertError(asset.Validate(), "elements[0].anchor", "need a single target, with or without a bone");
         AssertError(asset.Validate(), "elements[0].anchor.ground_height", "finite number");
     }
 

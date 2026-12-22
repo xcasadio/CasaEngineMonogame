@@ -18,7 +18,14 @@ public struct Particle
     public Color Color;
     public float Alpha;
     public int FlipbookStartFrame;
+
+    /// <summary>
+    /// The cell of the sheet drawn: the frame of the sequence, plus <c>FlipbookRow × columns</c> in a single row animation.
+    /// </summary>
     public int FlipbookFrame;
+
+    /// <summary>The row a single row flipbook plays, fixed or drawn at birth (ADR-0357); 0 for the whole sheet.</summary>
+    public int FlipbookRow;
 
     /// <summary>Drawn mirrored along X (drawn once, at birth, from the flip module of the emitter).</summary>
     public bool FlipX;

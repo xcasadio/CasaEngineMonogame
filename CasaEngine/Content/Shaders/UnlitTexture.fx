@@ -95,6 +95,10 @@ TECHNIQUE(Unlit_Colored,  VS_Main, PS_Colored)
 float3 EffectBaseTintColor = float3(1, 1, 1);
 float  EffectBaseTintAmount = 0.0f;
 
+// The cell of an atlas a mesh flipbook shows (ADR-0357): uv * xy + zw, the identity by default. Read by the two effect vertex
+// shaders only; StaticEffectMaterial sets it at every bind.
+float4 EffectUvTransform = float4(1, 1, 0, 0);
+
 struct VS_INPUT_VC
 {
     float3 Position : POSITION;
@@ -114,7 +118,7 @@ VS_OUTPUT_EFFECT VS_Effect(VS_INPUT input)
 {
     VS_OUTPUT_EFFECT output;
     output.Position = mul(float4(input.Position, 1.0f), WorldViewProj);
-    output.TexCoord = input.TexCoord;
+    output.TexCoord = input.TexCoord * EffectUvTransform.xy + EffectUvTransform.zw;
     output.Color = float4(1.0f, 1.0f, 1.0f, 1.0f);
     return output;
 }
@@ -123,7 +127,7 @@ VS_OUTPUT_EFFECT VS_EffectVertexColor(VS_INPUT_VC input)
 {
     VS_OUTPUT_EFFECT output;
     output.Position = mul(float4(input.Position, 1.0f), WorldViewProj);
-    output.TexCoord = input.TexCoord;
+    output.TexCoord = input.TexCoord * EffectUvTransform.xy + EffectUvTransform.zw;
     output.Color = input.Color;
     return output;
 }

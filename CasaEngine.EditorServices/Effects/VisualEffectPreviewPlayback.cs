@@ -126,6 +126,22 @@ public sealed class VisualEffectPreviewPlayback : IDisposable
     /// <summary>The identifier of the playing effect on its director, or 0.</summary>
     public int EffectId => _effectId;
 
+    /// <summary>
+    /// The joint the element at <paramref name="elementIndex"/> drew from its bone walk in the effect the preview plays (ADR-0358),
+    /// or false when it names no walk, has not been activated yet or no effect plays.
+    /// </summary>
+    public bool TryGetDrawnBone(int elementIndex, out string jointName)
+    {
+        jointName = string.Empty;
+        if (_director?.FindEffect(_effectId) is not { } effect || !effect.TryGetDrawnBone(elementIndex, out string? joint, out _))
+        {
+            return false;
+        }
+
+        jointName = joint ?? string.Empty;
+        return true;
+    }
+
     internal double? ReplayTargetSeconds => _replayTargetSeconds;
 
     internal double GetReplayTarget(double seconds)

@@ -249,6 +249,22 @@ Set `CASAENGINE_VFX_TRAIL_SAMPLE` to the absolute folder of `Projects/SkinnedAni
 - Checked on 2026-12-21 with captures held at steps 0, 1 and 8 at 15 steps per second and at step 16 at 30, and complete replays at both rates. Author acceptance is pending.
 - The [sample README](../../Projects/SkinnedAnimationSample/README.md#trails-adr-0353) describes opening the same asset in the editor.
 
+### Mesh motion sample
+
+`Effects/MeshMotion.vfx` of `Projects/SkinnedAnimationSample` ([ADR-0357](../decisions/0357-effect-mesh-rotation-flipbook-and-particle-rows.md)) is checked in the editor preview, at 15 steps per second: a numbered card turned on three axes by a `rotation` track and animated by a mesh `flipbook` of two pages of 4 cells, and particles that play one row each. The [sample README](../../Projects/SkinnedAnimationSample/README.md#mesh-rotation-mesh-flipbooks-and-particle-rows-adr-0357) gives, for steps 0, 1, 2, 3, 4, 8, 9 and 16, the expected angles and the expected cell.
+
+- The card turns 6, 24 and 3 degrees per step about X, Y and Z; it shows cells 1 to 4 twice, then 5 to 8 twice, then 1 again at step 16.
+- Each particle keeps its row, discs or squares, for its whole life; the two rows appear among the particles of one play.
+- Captures of the editor preview at the eight steps were made on 2026-12-22 for the author's acceptance, which is pending.
+
+### Anchor draws sample
+
+`Effects/AnchorDraws.vfx` of `Projects/SkinnedAnimationSample` ([ADR-0358](../decisions/0358-effect-anchors-root-axes-and-bone-walks.md)) is checked in the editor preview with **AnchorPoseRig** as **Preview entity**, at 15 steps per second: an orange bar one metre up and half a metre in front of the root of the soldier, turned with it, and three sparks that draw their bone from the walk `sparks` (law `walk`, steps 1 to 16, over the 49 skin bones). The [sample README](../../Projects/SkinnedAnimationSample/README.md#root-axes-and-bone-walks-adr-0358) gives the bones expected for seeds 1 and 7.
+
+- With the stand-in turned by 90 degrees about Y in a copy of the project, the bar turns with the soldier and stays in front of him; the drawn bones do not change.
+- The **Drawn bone** row of each spark shows `(not drawn yet)` before its start (steps 0, 6 and 12), then its bone; the sparks burst on those bones.
+- Captures of the editor preview at steps 0, 2, 8 and 14, for the two orientations and the two seeds, were made on 2026-12-22 for the author's acceptance, which is pending.
+
 ### Catalogued dissolve
 
 Set `CASAENGINE_VFX_DISSOLVE_SAMPLE` to the absolute folder of `Projects/SkinnedAnimationSample` (or a copy) and launch **Visual effect asset demo** from `CasaEngine.Demos` ([ADR-0359](../decisions/0359-skinned-meshes-dissolve-with-a-glowing-edge.md)). It plays `Effects/SoldierDissolve.vfx` on three copies of `Entities/SoldierHierarchy.entity` in their bind pose, at 15 steps per second: on the left an opaque soldier, in the centre one in `alpha` at opacity 0.6, on the right one in `additive` with `nearest_layer`.

@@ -2366,7 +2366,8 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
         uint FadeColor,
         int WorldCount,
         bool SoundSilentAtSpeed,
-        string BindingNote);
+        string BindingNote,
+        string CompanionNote);
 
     /// <summary>Rebuilds the status text only when what it shows changes, never every frame.</summary>
     private void RefreshPreviewStatus()
@@ -2392,7 +2393,8 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
             fade.IsFading ? 0u : ((uint)fade.R << 24) | ((uint)fade.G << 16) | ((uint)fade.B << 8) | fade.A,
             _previewWorlds.Count,
             _preview.IsSoundOn && _previewSpeed != CutscenePreviewTransport.NormalSpeed,
-            _preview.BindingNote);
+            _preview.BindingNote,
+            _preview.CompanionNote);
         if (key.Equals(_lastPreviewStatusKey))
         {
             return;
@@ -2426,6 +2428,12 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
         if (_preview.BindingNote.Length > 0)
         {
             text.Append(' ').Append(_preview.BindingNote);
+        }
+
+        // ADR-0356: the companion cutscenes the binding lists, with their state; nothing without one.
+        if (_preview.CompanionNote.Length > 0)
+        {
+            text.Append(' ').Append(_preview.CompanionNote);
         }
 
         if (_preview.Error.Length > 0)
