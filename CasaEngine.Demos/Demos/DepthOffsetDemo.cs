@@ -40,7 +40,7 @@ public sealed class DepthOffsetDemo : Demo
     private static readonly Vector3 CameraPosition = new(0.0f, 4.0f, 18.0f);
     private static readonly Vector3 CameraTarget = new(0.0f, 0.0f, -6.0f);
 
-    private CasaEngineGame? _game;
+    private CasaEngineGame _game;
     private bool _biasOn = true;
     private string _biasKey = string.Empty;
     private readonly List<MaterialBase> _roadMaterials = new();
