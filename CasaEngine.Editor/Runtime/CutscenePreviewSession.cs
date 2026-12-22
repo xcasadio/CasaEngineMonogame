@@ -32,6 +32,10 @@ internal sealed class CutscenePreviewSession : IDisposable, ICutscenePreviewStep
     private readonly HostedEditorGameAdapter _editorRuntime;
     private readonly PreviewWorldDriver _driver;
     private readonly CutscenePreviewEffectHost _host;
+
+    // ADR-0356: the companion cutscenes of the binding, each on a director of its own in the preview world.
+    private readonly CutscenePreviewCompanionSet _companions;
+    private readonly Func<Guid, CutsceneAsset> _loadCompanion;
     private readonly List<string> _entityNames = [];
     private readonly CutscenePlayTimings _timings = new();
     private readonly CutscenePreviewTransport _transport = new();
@@ -76,6 +80,8 @@ internal sealed class CutscenePreviewSession : IDisposable, ICutscenePreviewStep
         _clipDurations = (entityName, clipName) => CutsceneClipDurations.Find(_driver.World, _binding.ResolveEntityName(entityName), clipName);
         _spritePositions = entityName => _spriteStarts.TryGetValue(entityName, out var position) ? position : null;
         _host = new CutscenePreviewEffectHost(editorRuntime.AudioSystemComponent?.Service);
+        _companions = new CutscenePreviewCompanionSet(_host);
+        _loadCompanion = id => _editorRuntime.AssetContentManager.LoadCopy<CutsceneAsset>(id);
         _driver = new PreviewWorldDriver(
             editorRuntime,
             new PreviewWorldDriverOptions
@@ -106,6 +112,15 @@ internal sealed class CutscenePreviewSession : IDisposable, ICutscenePreviewStep
     /// parameters, and that the first is used when there are several. Empty when the world does not bind the cutscene.
     /// </summary>
     public string BindingNote { get; private set; } = string.Empty;
+
+    /// <summary>
+    /// The line about the companion cutscenes of the last launch (ADR-0356): each one, its start, its state and why it does not
+    /// play. Empty when the binding lists none. Rebuilt when a companion starts or ends, not every frame.
+    /// </summary>
+    public string CompanionNote => _companions.Note;
+
+    /// <summary>The companion cutscenes of the last launch, playable or not. Read by the automation.</summary>
+    public int CompanionCount => _companions.Count;
 
     /// <summary>State of the last play: Idle before the first one, Playing while it runs, then how it ended.</summary>
     public CutsceneRuntimeState State { get; private set; } = CutsceneRuntimeState.Idle;
@@ -585,6 +600,11 @@ internal sealed class CutscenePreviewSession : IDisposable, ICutscenePreviewStep
             return true;
         }
 
+        // ADR-0356: the companions are prepared on directors of their own; those of a negative start play their steps before
+        // the edited cutscene (O2), then those of start 0 are started before it, in their order (P6).
+        _companions.Launch(_driver.World!, binding.Companions, _loadCompanion);
+        _companions.RunUntilEditedStart(this);
+
         if (binding.IsBound)
         {
             _director!.Play(copy, binding.Roles, binding.Parameters);
@@ -595,6 +615,12 @@ internal sealed class CutscenePreviewSession : IDisposable, ICutscenePreviewStep
         }
 
         LaunchCount++;
+        if (!_director.IsPlaying)
+        {
+            // The companions end with the edited cutscene (P8), which raises no Ended when it starts nothing.
+            _companions.Stop();
+        }
+
         if (!_director.IsPlaying && State == CutsceneRuntimeState.Idle)
         {
             // An invalid asset starts nothing and raises no Ended.
@@ -616,6 +642,7 @@ internal sealed class CutscenePreviewSession : IDisposable, ICutscenePreviewStep
     public void Stop()
     {
         _director?.Stop();
+        _companions.Stop();
         RestoreEditorAudio();
     }
 
@@ -650,6 +677,12 @@ internal sealed class CutscenePreviewSession : IDisposable, ICutscenePreviewStep
 
     void ICutscenePreviewStepper.Step(float seconds)
     {
+        // ADR-0356, P5: a companion starts before the first step at which the clock of the edited cutscene reached its start.
+        if (_director != null && _director.IsPlaying)
+        {
+            _companions.LaunchDue(_director.PlayElapsedSeconds);
+        }
+
         _driver.Tick(seconds);
         _host.Update(seconds);
         UpdateMoveTracks();
@@ -722,6 +755,8 @@ internal sealed class CutscenePreviewSession : IDisposable, ICutscenePreviewStep
 
     private void DetachDirector()
     {
+        // The directors of the companions are released from the world they were created in, before it is rebuilt or dropped.
+        _companions.Release();
         if (_director != null)
         {
             _director.Ended -= OnEnded;
@@ -734,6 +769,8 @@ internal sealed class CutscenePreviewSession : IDisposable, ICutscenePreviewStep
 
     private void OnEnded(object? sender, CutsceneEndedEventArgs e)
     {
+        // P8: the companions do not outlive the edited cutscene; their entities keep the pose they have (O3).
+        _companions.Stop();
         State = e.State;
         FailureReason = e.State == CutsceneRuntimeState.Failed
             ? _director?.GetDebugSnapshot().ActiveActionStopReason ?? string.Empty
