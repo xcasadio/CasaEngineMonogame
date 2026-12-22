@@ -1,9 +1,9 @@
 # Triangle collision field
 
 > **Status:** Implemented
-> **Verified against:** `10b133265`
+> **Verified against:** `9b5972c23`
 > **Summary:** An analytic collision field made of edge-linked triangles (floors, ramps, platforms, floors stacked above one another), its binary `.collisionMesh` asset (version 2: flags, segments and points), a stateful move query and the character controller modes that use it.
-> **Code:** `CasaEngine/Engine/Physics/TriangleMeshCollisionField*.cs`, `CollisionTriangleMesh*.cs`, `ITriangleFieldMover`, `CasaEngine.EditorServices/Physics/CollisionTriangleMeshWriter.cs`, `CharacterControllerComponent`
+> **Code:** `CasaEngine/Engine/Physics/TriangleMeshCollisionField*.cs`, `CollisionTriangleMesh*.cs`, `CollisionTriangleEdges.cs`, `NearestGroundTieBreak.cs`, `ITriangleFieldMover`, `CasaEngine.EditorServices/Physics/CollisionTriangleMeshWriter.cs`, `CharacterControllerComponent`
 
 A `TriangleMeshCollisionField` (`CasaEngine/Engine/Physics`) is a `World.CollisionField` made of triangles linked by
 their edges: floors, ramps and platforms side by side. It is analytic: it never creates a physics body (ADR-0006). It
@@ -18,7 +18,8 @@ Decisions: [ADR-0165](../decisions/0165-a-triangle-mesh-collision-field-is-an-an
 (version 2 of the file, stacked floors, segments and points), [ADR-0326](../decisions/0326-nearest-floor-query-of-the-triangle-field.md)
 (nearest floor query and its controller option), [ADR-0327](../decisions/0327-disabled-collision-groups-are-ignored-by-ground-queries.md)
 (collision state of the groups), [ADR-0328](../decisions/0328-fallback-triangles-of-the-nearest-floor-query.md)
-(fallback triangles). The walking by heading, the solids and the segment events
+(fallback triangles), [ADR-0332](../decisions/0332-fallback-edges-and-triangle-order-tie-break.md) (fallback edges
+and tie-break by triangle order). The walking by heading, the solids and the segment events
 are described in [walk-mesh.md](walk-mesh.md).
 
 ## Data: `CollisionTriangleMesh`
@@ -82,6 +83,25 @@ qualifies; touched inside, it is an ordinary floor. "Touched on its edge": the s
 distances from the point to the edge lines of the triangle (positive inside) is between `-Tolerance` and `Tolerance`;
 above `Tolerance` the point is inside. `TrySampleGround` and `Locate` ignore the flag.
 
+Fallback edges (ADR-0332): only the edges of the triangle's mask count (`SetTriangleFallbackEdges`, `CollisionTriangleEdges`:
+`Edge0` = v0-v1, `Edge1` = v1-v2, `Edge2` = v2-v0, `All` by default). A fallback triangle is touched on its edge when the
+point is within `Tolerance` of an edge of its mask; near another edge, or inside, it is an ordinary floor. With `All` this
+is the rule above; with `None` the fallback flag has no effect.
+
+```csharp
+// A filler that yields only along its edge v2-v0, where it meets the real floor.
+field.SetTriangleFallback(filler, true);
+field.SetTriangleFallbackEdges(filler, CollisionTriangleEdges.Edge2);
+
+// Or from the free flags at load time: bit 0x10 marks a fallback, bits 0x100, 0x200, 0x400 its edges 0, 1, 2.
+field.MarkFallbackTrianglesFromFlags(0x10, 0x100, 0x200, 0x400);
+```
+
+Tie-break (ADR-0332): `field.NearestGroundTieBreak = NearestGroundTieBreak.TriangleOrder` replaces the tie rule above
+(floor below, then lowest index) at an equal `|delta|`: among ordinary floors the first triangle of the mesh wins, above
+or below; when only fallback triangles touched on their fallback edge remain, the last one wins. The smallest `|delta|`
+still wins first. Default: `BelowThenLowestIndex`. It is a setting of the field, not part of its dynamic state.
+
 ## Move query: `ITriangleFieldMover`
 
 - `Locate(position, hint)`: the triangle that contains the point, starting from the given index, or -1. Without a usable hint the nearest floor at or below the height of the point is taken, else the lowest-index triangle that holds it horizontally. A hint that ends on a triangle whose group has its collision disabled falls back to that search, which skips those triangles too.
@@ -107,11 +127,16 @@ above `Tolerance` the point is inside. `TrySampleGround` and `Locate` ignore the
   `MarkFallbackTrianglesFromFlags(flagMask)`, which marks every triangle whose free `Flags` share a bit with the mask
   (without clearing the others). Read by `TrySampleNearestGround` only. Runtime state: the `.collisionMesh` format does
   not change, a game marks the triangles after it builds the field.
+- Fallback edges (ADR-0332): `SetTriangleFallbackEdges(triangle, edges)`, `GetTriangleFallbackEdges(triangle)` (`All`
+  until set; a value outside `All` throws), and `MarkFallbackTrianglesFromFlags(flagMask, edge0FlagMask, edge1FlagMask,
+  edge2FlagMask)`, which also rebuilds the edges of every triangle it marks from its free `Flags`. The mask and the
+  fallback flag are independent; the one-mask overload does not change the edges.
 - Masks: `SetTriangleMask` (8 bits per triangle), the field's `MaskFilter` (0xFF by default), a blocking mask per
   request. The meaning of the bits belongs to the game.
 - `ResetState()` restores the initial state. `CaptureState()` returns an immutable snapshot; `RestoreState` applies it
   to a field of the same mesh (same instance, otherwise `ArgumentException`). Both include the collision state of the
-  groups and the fallback triangles.
+  groups, the fallback triangles and their fallback edges (`ResetState` sets every mask back to `All`), not
+  `NearestGroundTieBreak`.
 
 ## Character controller (ADR-0168, ADR-0283)
 
@@ -172,5 +197,6 @@ The demo also shows the ground regions and the interaction target by facing, whi
 - Overlapping triangles at the same height are accepted and not reported; the lowest index wins.
 - The collision of a group is switched per group, not per triangle; a game that needs one triangle gives it a group of
   its own. A character of the heading mode standing on a triangle when its group is disabled keeps it until it leaves it.
-- The fallback flag is runtime state, not part of the file.
+- The fallback flag, the fallback edges and the tie-break are runtime state or settings, not part of the file.
+- The debug view marks a fallback triangle with its star whatever its fallback edges.
 - The move query is not thread-safe.

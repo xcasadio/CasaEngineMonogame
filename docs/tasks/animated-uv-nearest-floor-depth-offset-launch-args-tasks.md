@@ -519,11 +519,12 @@ Ordre d'exécution : T2.1 → T2.8. A2 est porté par T2.3 et T2.4, A3 par T2.5 
   - Tests : `TriangleMeshCollisionFieldFallbackEdgeTests` (11 cas : défaut `All` et règle d'A3 inchangée ; arête hors masque candidat ordinaire, arête du masque perdante à ±`Tolerance` ; coin : une arête du masque suffit ; masque vide ; drapeau et masque indépendants ; marquage par bits d'arêtes, bits absents, surcharge courte qui garde les arêtes ; capture, restauration, `ResetState`, départage gardé ; valeurs refusées ; égalité ordinaire : dessous par défaut, premier en `TriangleOrder` ; replis seuls : dessous par défaut, dernier en `TriangleOrder` ; zéro allocation). Les tests d'A3 (`TriangleMeshCollisionFieldFallbackTests`) passent sans changement.
   - Validation : builds des deux solutions, 0 erreur (245 et 449 avertissements). Tests : 12 422 sur 12 423 ; l'échec `CharacterControllerSolidTests.WalkMeshStep_WithSolidsAndPush_DoesNotAllocate` (allocation instable connue) réussit seul (27 sur 27).
 
-### ⏳ T2.11 — Documentation des arêtes de repli et du départage (A4)
+### ✅ T2.11 — Documentation des arêtes de repli et du départage (A4)
 
 - Fichiers : `docs/engine/triangle-collision-field.md` ; la démo `Stacked floors` si un réglage y est utile.
 - Validation : `check-docs --strict` ; démo lancée si elle change.
 - Commit : `docs(physics): document the fallback edges and the tie-break order`
+- **Fait le 2026-12-22.** `docs/engine/triangle-collision-field.md` : ADR-0332 dans la liste des décisions, arêtes de repli et départage dans « Nearest floor » avec exemple, état dynamique (arêtes capturées, restaurées, remises à `All` ; départage hors de l'état), limites (vue de débogage qui ne montre pas les arêtes), `Code` et `Verified against` (`9b5972c23`). **Démo non modifiée** (« si utile ») : la géométrie de la bande de repli de `Stacked floors` n'a pas été étudiée pour y montrer un masque ; les cas sont couverts par les tests unitaires de T2.10. `check-docs --strict` : 0 violation.
 
 ---
 
