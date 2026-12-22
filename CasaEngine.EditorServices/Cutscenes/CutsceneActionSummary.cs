@@ -77,8 +77,9 @@ public static class CutsceneActionSummary
             : $"  follows {playCameraTrack.FollowName}" + (string.IsNullOrEmpty(playCameraTrack.Bone) ? string.Empty : $":{playCameraTrack.Bone}");
 
     /// <summary>
-    /// A point of a camera shot (ADR-0328): "  eye A:head", "  focus (1, 2, 3)", "  eye centre of 2", then its transition
-    /// ("  ease 2 s", "  damp 0.5 s") unless it cuts; nothing when the shot has no such point.
+    /// A point of a camera shot (ADR-0328): "  eye A:head", "  focus (1, 2, 3)", "  eye centre of 2", "  eye around focus"
+    /// (ADR-0360), then its orbit when it has one ("  orbit 0° 90°/s 2 s"), then its transition ("  ease 2 s", "  damp 0.5 s")
+    /// unless it cuts; nothing when the shot has no such point.
     /// </summary>
     private static string CameraShotPointSuffix(string name, CameraShotPointData? point)
     {
@@ -87,7 +88,9 @@ public static class CutsceneActionSummary
             return string.Empty;
         }
 
-        string source = point.Position is { } position
+        string source = point.RelativeTo == CameraShotRelativePoint.Focus
+            ? "around focus"
+            : point.Position is { } position
             ? Vector(position)
             : !string.IsNullOrEmpty(point.Target)
                 ? point.Target + (string.IsNullOrEmpty(point.Bone) ? string.Empty : $":{point.Bone}")
@@ -100,7 +103,11 @@ public static class CutsceneActionSummary
             CameraShotCurve.Damp => $"  damp {Number(transition.HalfLifeSeconds)} s",
             _ => string.Empty,
         };
-        return $"  {name} {source}{blend}";
+        CameraShotOrbitData orbit = point.Orbit;
+        string orbitText = orbit.IsDefault
+            ? string.Empty
+            : $"  orbit {Number(orbit.Degrees)}° {Number(orbit.DegreesPerSecond)}°/s {Number(orbit.Seconds)} s";
+        return $"  {name} {source}{orbitText}{blend}";
     }
 
     private static string LifetimeSuffix(CutsceneAudioLifetime lifetime) => lifetime == CutsceneAudioLifetime.World ? string.Empty : "  (game)";

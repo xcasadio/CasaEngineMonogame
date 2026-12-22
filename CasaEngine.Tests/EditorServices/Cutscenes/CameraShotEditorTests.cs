@@ -51,12 +51,15 @@ public sealed class CameraShotEditorTests
     [Fact]
     public void TheRows_AreTheEntity_ThenTheEyeThenTheFocusByThePathOfTheirKey_ThenWait()
     {
-        string[] point =
+        string[] Point(bool relative) =>
         [
-            "position", "target", "targets", "bone", "offset", "follow", "offset_scale", "offset_turn_degrees", "offset_add",
+            "position", "target", "targets", "bone", .. (relative ? new[] { "relative_to" } : []), "offset", "follow", "anchor_height",
+            "offset_scale", "offset_turn_degrees", "offset_add",
+            "orbit.degrees", "orbit.radius", "orbit.height", "orbit.degrees_per_second", "orbit.radius_per_second", "orbit.height_per_second",
+            "orbit.seconds", "orbit.hold_at_end",
             "blend.curve", "blend.seconds", "blend.half_life_seconds", "blend.tolerance",
         ];
-        string[] expected = ["entity", .. point.Select(key => $"eye.{key}"), .. point.Select(key => $"focus.{key}"), "wait"];
+        string[] expected = ["entity", .. Point(true).Select(key => $"eye.{key}"), .. Point(false).Select(key => $"focus.{key}"), "wait"];
 
         var rows = CutsceneActionPropertyEditor.GetProperties(CutsceneActionTypes.CameraShot);
 
@@ -65,6 +68,70 @@ public sealed class CameraShotEditorTests
         Assert.Equal(CutsceneActionPropertyKind.Vector3, rows.Single(row => row.Key == "focus.position").Kind);
         Assert.True(rows.Single(row => row.Key == "focus.position").IsNullable);
         Assert.Equal(CutsceneActionPropertyKind.Enum, rows.Single(row => row.Key == "eye.blend.curve").Kind);
+        Assert.Equal(CutsceneActionPropertyKind.Enum, rows.Single(row => row.Key == "eye.relative_to").Kind);
+        Assert.Equal(CutsceneActionPropertyKind.Boolean, rows.Single(row => row.Key == "eye.orbit.hold_at_end").Kind);
+        Assert.Equal(CutsceneActionPropertyKind.Boolean, rows.Single(row => row.Key == "focus.anchor_height").Kind);
+        Assert.DoesNotContain(rows, row => row.Key == "focus.relative_to");
+    }
+
+    [Fact]
+    public void TheRowsOfARelativeEyeInOrbit_WriteTheirFields_AndAPointSetBackToItsDefaultsIsRemoved_AndUndoRestoresTheFile()
+    {
+        var shot = new CameraShotCutsceneActionData { EntityName = "Camera", Focus = new CameraShotPointData { Target = "Hero" } };
+        var session = Session([], shot);
+        string before = SavedAction(session).ToString();
+
+        Assert.Equal(CameraShotRelativePoint.None, CutsceneActionPropertyEditor.FindProperty(shot, "eye.relative_to")!.GetValue(shot));
+        Assert.Equal(true, CutsceneActionPropertyEditor.FindProperty(shot, "eye.anchor_height")!.GetValue(shot));
+        Assert.Equal(false, CutsceneActionPropertyEditor.FindProperty(shot, "eye.orbit.hold_at_end")!.GetValue(shot));
+        Assert.Null(shot.Eye);
+
+        history.Execute(Set(session, shot, "eye.relative_to", CameraShotRelativePoint.Focus));
+        history.Execute(Set(session, shot, "eye.anchor_height", false));
+        history.Execute(Set(session, shot, "eye.orbit.degrees", 30f));
+        history.Execute(Set(session, shot, "eye.orbit.radius", 4f));
+        history.Execute(Set(session, shot, "eye.orbit.height", 1.5f));
+        history.Execute(Set(session, shot, "eye.orbit.degrees_per_second", 90f));
+        history.Execute(Set(session, shot, "eye.orbit.radius_per_second", -1f));
+        history.Execute(Set(session, shot, "eye.orbit.height_per_second", 0.5f));
+        history.Execute(Set(session, shot, "eye.orbit.seconds", 2f));
+        history.Execute(Set(session, shot, "eye.orbit.hold_at_end", true));
+        history.Execute(Set(session, shot, "focus.anchor_height", false));
+
+        var eye = (JObject)SavedAction(session)["eye"]!;
+        Assert.Equal(["relative_to", "anchor_height", "orbit"], eye.Properties().Select(property => property.Name).ToArray());
+        Assert.Equal("focus", (string?)eye["relative_to"]);
+        var orbit = (JObject)eye["orbit"]!;
+        Assert.Equal(30f, (float)orbit["degrees"]!);
+        Assert.Equal(4f, (float)orbit["radius"]!);
+        Assert.Equal(1.5f, (float)orbit["height"]!);
+        Assert.Equal(90f, (float)orbit["degrees_per_second"]!);
+        Assert.Equal(-1f, (float)orbit["radius_per_second"]!);
+        Assert.Equal(0.5f, (float)orbit["height_per_second"]!);
+        Assert.Equal(2f, (float)orbit["seconds"]!);
+        Assert.True((bool)orbit["hold_at_end"]!);
+        Assert.False((bool)SavedAction(session)["focus"]!["anchor_height"]!);
+        Assert.Equal(true, CutsceneActionPropertyEditor.FindProperty(shot, "eye.orbit.hold_at_end")!.GetValue(shot));
+        Assert.True(session.Asset.Validate().IsValid);
+
+        // Each field set back to its default: the last one (the hold at end) removes the eye.
+        history.Execute(Set(session, shot, "eye.relative_to", CameraShotRelativePoint.None));
+        history.Execute(Set(session, shot, "eye.anchor_height", true));
+        foreach (string key in new[] { "degrees", "radius", "height", "degrees_per_second", "radius_per_second", "height_per_second", "seconds" })
+        {
+            history.Execute(Set(session, shot, $"eye.orbit.{key}", 0f));
+        }
+
+        Assert.NotNull(shot.Eye);
+        history.Execute(Set(session, shot, "eye.orbit.hold_at_end", false));
+        Assert.Null(shot.Eye);
+
+        while (history.CanUndo)
+        {
+            history.Undo();
+        }
+
+        Assert.Equal(before, SavedAction(session).ToString());
     }
 
     [Fact]
@@ -249,6 +316,12 @@ public sealed class CameraShotEditorTests
         shot.Focus.Transition.Curve = CameraShotCurve.Damp;
         shot.Focus.Transition.HalfLifeSeconds = 0.5f;
         Assert.Equal("CameraShot  Camera  eye $actor:head  ease 2 s  focus centre of 2  damp 0.5 s", CutsceneActionSummary.Describe(shot));
+
+        shot.Eye = new CameraShotPointData { RelativeTo = CameraShotRelativePoint.Focus };
+        shot.Eye.Orbit.Degrees = 30f;
+        shot.Eye.Orbit.DegreesPerSecond = 90f;
+        shot.Eye.Orbit.Seconds = 2f;
+        Assert.Equal("CameraShot  Camera  eye around focus  orbit 30° 90°/s 2 s  focus centre of 2  damp 0.5 s", CutsceneActionSummary.Describe(shot));
     }
 
     [Fact]
@@ -265,5 +338,7 @@ public sealed class CameraShotEditorTests
         Assert.Contains("eye.blend.curve", lines);
         Assert.DoesNotContain(lines, name => name.StartsWith("focus.", StringComparison.Ordinal));
         Assert.Equal("Hero", node.Properties.Single(property => property.Name == "eye.target").Value);
+        Assert.Contains("eye.relative_to", lines);
+        Assert.Contains("eye.orbit.hold_at_end", lines);
     }
 }

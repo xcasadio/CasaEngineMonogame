@@ -890,6 +890,24 @@ public sealed class CutsceneDirector
     }
 
     /// <summary>
+    /// True when the camera has a live shot of the play <paramref name="playToken"/> with a focus point (ADR-0360 P1): the
+    /// centre a new relative eye of that play turns around.
+    /// </summary>
+    internal bool HasLiveCameraShotFocus(PerspectiveCameraComponent camera, int playToken)
+    {
+        for (int index = 0; index < _cameraShots.Count; index++)
+        {
+            CameraShotRuntime shot = _cameraShots[index];
+            if (ReferenceEquals(shot.Camera, camera))
+            {
+                return shot.PlayToken == playToken && shot.OwnsCamera && shot.Focus != null;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
     /// The phase that poses the camera shots (ADR-0328 P7): at the end of <see cref="Step"/> after the camera tracks, and for a
     /// director the world advances at the end of the update of the world, by <c>WorldRuntimeSystems.PoseCameraShots</c>. A shot
     /// whose play ended, was stopped or replaced, whose camera left the world, or that a camera track took over, is dropped

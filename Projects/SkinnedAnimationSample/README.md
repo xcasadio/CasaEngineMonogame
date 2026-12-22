@@ -24,6 +24,7 @@ An editor sample with a rigged character and its animation clips, to see a `.ske
 - `Effects/MeshMotion.vfx`, `Models/MeshMotion/numbered-card.*`, `Textures/MeshMotion/row-strip.*` and `Particles/MeshMotionRows.particle`: a square card of 1 m whose UV cover one cell of an atlas of 4 × 2 numbered cells (1 to 4 warm, 5 to 8 cold), turned on three axes by a `rotation` track and animated by a mesh `flipbook` of two pages of 4 cells (ADR-0357), and particles that play one row each of a 4 × 2 sheet, orange discs or cyan squares, drawn at birth.
 - `Effects/AnchorDraws.vfx`: on `$actor` without a bone, an orange bar one metre up and half a metre in front of the root, turned with it (`inherit_bone_rotation` and `offset_in_bone_space` on the root, ADR-0358), and three `PreviewSparks` elements, at 0, 0.4 and 0.8 s, whose bones are drawn by the bone walk `sparks` (law `walk`, steps 1 to 16, over the skin bones).
 - `Cutscenes/AttachPoints.cutscene` and `Audio/AttachPointBip.sound`: with its role `target` bound to the `AttachPointRig` entity of `DemoWorld.world` by the entity `AttachPointBindings`, the camera looks at `tip_socket`, the arm swings, the effect plays on the socket and a short spatial beep starts there and follows it. The beep is a synthesized tone.
+- `Cutscenes/ApproachCamera.cutscene`: a camera shot whose eye follows the role `subject` with an offset and whose focus follows its bone `mixamorig:Head`, then a four-second wait. It does not move `subject` itself. The entity `CameraBindings` of `DemoWorld.world` binds `subject` to `Hero` and plays `Approach` as a companion from 0 s (ADR-0356), so the preview shows the camera following the hero that `Approach` moves.
 
 ## Open
 
@@ -54,6 +55,17 @@ CasaEngine.Editor/bin/Debug/net9.0-windows/CasaEngine.Editor.exe --project Proje
 - `World camera` shows the play through the camera `Camera` of the world, at its 16:9 aspect.
 - Select the entity `Bindings` of `DemoWorld.world`: the Inspector shows the cutscene, one list per role with the entities of the world, and `reach`. Bind `target` to `Hero`, or `self` to `<none>`, then play the preview again: the status line names the role.
 - In a copy of `SkinnedAnimationSample.json` whose `FirstWorldLoaded` is `DemoWorld.world`, the Launcher stops with an `InvalidOperationException` that names the world: the game does not load a demo world.
+
+### Companion cutscenes (ADR-0356)
+
+```bash
+CasaEngine.Editor/bin/Debug/net9.0-windows/CasaEngine.Editor.exe --project Projects/SkinnedAnimationSample/SkinnedAnimationSample.json --open-asset Cutscenes/ApproachCamera.cutscene --cutscene-preview-play
+```
+
+- The status line reads `Bindings: 'CameraBindings'. Companions: 'Approach' from 0 s, Playing.`; the state becomes `Completed` when `Approach` ends, before the camera cutscene does.
+- Turn `World camera` on: `Hero` walks to `Enemy` and back while the camera follows its head. Clicking the ruler or pressing Home in the timeline replays `Approach` with the opened cutscene.
+- Select the entity `CameraBindings`: the Inspector lists the companion under **Companions**, with its cutscene and its start. A start of -1 s plays `Approach` one second ahead: at 0 s the hero is already walking.
+- The preview runs on the clock of the editor world; it is not meant to match the game frame by frame.
 
 ### The rows of the timeline (ADR-0314)
 

@@ -891,6 +891,11 @@ public static class CutsceneAssetJsonSerializer
             node["bone"] = point.Bone;
         }
 
+        if (point.RelativeTo == CameraShotRelativePoint.Focus)
+        {
+            node["relative_to"] = "focus";
+        }
+
         if (point.Offset != Vector3.Zero)
         {
             node["offset"] = SaveVector3(point.Offset);
@@ -899,6 +904,11 @@ public static class CutsceneAssetJsonSerializer
         if (!point.Follow)
         {
             node["follow"] = false;
+        }
+
+        if (!point.AnchorHeight)
+        {
+            node["anchor_height"] = false;
         }
 
         if (point.OffsetScaleParameters.Count > 0)
@@ -914,6 +924,11 @@ public static class CutsceneAssetJsonSerializer
         if (point.OffsetAddParameters.Count > 0)
         {
             node["offset_add"] = new JArray(point.OffsetAddParameters);
+        }
+
+        if (!point.Orbit.IsDefault)
+        {
+            node["orbit"] = SaveCameraShotOrbit(point.Orbit);
         }
 
         var blend = new JObject();
@@ -941,6 +956,53 @@ public static class CutsceneAssetJsonSerializer
         if (blend.Count > 0)
         {
             node["blend"] = blend;
+        }
+
+        return node;
+    }
+
+    private static JObject SaveCameraShotOrbit(CameraShotOrbitData orbit)
+    {
+        // ADR-0360: each key only when it differs from its default, like the other keys of a point.
+        var node = new JObject();
+        if (orbit.Degrees != 0f)
+        {
+            node["degrees"] = orbit.Degrees;
+        }
+
+        if (orbit.Radius != 0f)
+        {
+            node["radius"] = orbit.Radius;
+        }
+
+        if (orbit.Height != 0f)
+        {
+            node["height"] = orbit.Height;
+        }
+
+        if (orbit.DegreesPerSecond != 0f)
+        {
+            node["degrees_per_second"] = orbit.DegreesPerSecond;
+        }
+
+        if (orbit.RadiusPerSecond != 0f)
+        {
+            node["radius_per_second"] = orbit.RadiusPerSecond;
+        }
+
+        if (orbit.HeightPerSecond != 0f)
+        {
+            node["height_per_second"] = orbit.HeightPerSecond;
+        }
+
+        if (orbit.Seconds != 0f)
+        {
+            node["seconds"] = orbit.Seconds;
+        }
+
+        if (orbit.HoldAtEnd)
+        {
+            node["hold_at_end"] = true;
         }
 
         return node;
@@ -990,11 +1052,14 @@ public static class CutsceneAssetJsonSerializer
         point.Target = ReadString(pointNode, "target", local);
         point.Bone = ReadString(pointNode, "bone", local);
         ReadStringList(pointNode, "targets", point.Targets, local);
+        point.RelativeTo = ReadCameraShotRelativePoint(pointNode, local);
         point.Offset = ReadVector3(pointNode, "offset", local) ?? Vector3.Zero;
         point.Follow = ReadBoolean(pointNode, "follow", local) ?? true;
+        point.AnchorHeight = ReadBoolean(pointNode, "anchor_height", local) ?? true;
         ReadStringList(pointNode, "offset_scale", point.OffsetScaleParameters, local);
         point.OffsetTurnParameter = ReadString(pointNode, "offset_turn_degrees", local);
         ReadStringList(pointNode, "offset_add", point.OffsetAddParameters, local);
+        ReadCameraShotOrbit(pointNode, point.Orbit, local);
         ReadCameraShotTransition(pointNode, point.Transition, local);
 
         foreach (KeyValuePair<string, string> error in local)
@@ -1003,6 +1068,53 @@ public static class CutsceneAssetJsonSerializer
         }
 
         return point;
+    }
+
+    /// <summary><c>"focus"</c> (ADR-0360); anything else is a format error, a missing key reads as none.</summary>
+    private static CameraShotRelativePoint ReadCameraShotRelativePoint(JObject pointNode, Dictionary<string, string> errors)
+    {
+        if (pointNode["relative_to"] is not { } value)
+        {
+            return CameraShotRelativePoint.None;
+        }
+
+        if (value is { Type: JTokenType.String } && value.GetString() == "focus")
+        {
+            return CameraShotRelativePoint.Focus;
+        }
+
+        errors["relative_to"] = $"relative_to must be \"focus\", but is {value.ToString(Newtonsoft.Json.Formatting.None)}.";
+        return CameraShotRelativePoint.None;
+    }
+
+    /// <summary>The <c>orbit</c> object of a point (ADR-0360); its format errors are named <c>orbit.key</c>.</summary>
+    private static void ReadCameraShotOrbit(JObject pointNode, CameraShotOrbitData orbit, Dictionary<string, string> errors)
+    {
+        if (pointNode["orbit"] is not { } value)
+        {
+            return;
+        }
+
+        if (value is not JObject orbitNode)
+        {
+            errors["orbit"] = $"orbit must be an object, but is {value.ToString(Newtonsoft.Json.Formatting.None)}.";
+            return;
+        }
+
+        var orbitErrors = new Dictionary<string, string>();
+        orbit.Degrees = ReadNumber(orbitNode, "degrees", orbitErrors) ?? 0f;
+        orbit.Radius = ReadNumber(orbitNode, "radius", orbitErrors) ?? 0f;
+        orbit.Height = ReadNumber(orbitNode, "height", orbitErrors) ?? 0f;
+        orbit.DegreesPerSecond = ReadNumber(orbitNode, "degrees_per_second", orbitErrors) ?? 0f;
+        orbit.RadiusPerSecond = ReadNumber(orbitNode, "radius_per_second", orbitErrors) ?? 0f;
+        orbit.HeightPerSecond = ReadNumber(orbitNode, "height_per_second", orbitErrors) ?? 0f;
+        orbit.Seconds = ReadNumber(orbitNode, "seconds", orbitErrors) ?? 0f;
+        orbit.HoldAtEnd = ReadBoolean(orbitNode, "hold_at_end", orbitErrors) ?? false;
+
+        foreach (KeyValuePair<string, string> error in orbitErrors)
+        {
+            errors[$"orbit.{error.Key}"] = $"orbit.{error.Value}";
+        }
     }
 
     private static void ReadCameraShotTransition(JObject pointNode, CameraShotTransitionData transition, Dictionary<string, string> errors)

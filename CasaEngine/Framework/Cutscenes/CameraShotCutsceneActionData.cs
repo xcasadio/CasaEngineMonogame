@@ -22,10 +22,59 @@ public sealed class CameraShotTransitionData
     public float Tolerance { get; set; } = CameraShotBlend.DefaultTolerance;
 }
 
+/// <summary>The other point of the same camera shot a point may be anchored on (ADR-0360).</summary>
+public enum CameraShotRelativePoint
+{
+    /// <summary>The point has its own source: a position, a target or targets.</summary>
+    None,
+
+    /// <summary>The source is the current focus of the same camera, read at the same pass after the focus is posed. Eye only.</summary>
+    Focus,
+}
+
+/// <summary>
+/// An orbit offset of a camera shot point (ADR-0360): an angle about the world up axis, a horizontal radius and a height,
+/// each advancing at a constant rate for <see cref="Seconds"/>, computed at every pass around the current anchor. All zero
+/// by default, which adds nothing.
+/// </summary>
+public sealed class CameraShotOrbitData
+{
+    /// <summary>Angle at the start of the shot, in degrees about the world up axis; 0 is the +Z side, positive by the right-hand rule.</summary>
+    public float Degrees { get; set; }
+
+    /// <summary>Horizontal distance from the anchor at the start of the shot, in meters of the world.</summary>
+    public float Radius { get; set; }
+
+    /// <summary>Height above the anchor along the world up axis at the start of the shot, in meters of the world.</summary>
+    public float Height { get; set; }
+
+    /// <summary>Degrees added to the angle per second of the shot, while the orbit lasts.</summary>
+    public float DegreesPerSecond { get; set; }
+
+    /// <summary>Meters added to the radius per second of the shot, while the orbit lasts.</summary>
+    public float RadiusPerSecond { get; set; }
+
+    /// <summary>Meters added to the height per second of the shot, while the orbit lasts.</summary>
+    public float HeightPerSecond { get; set; }
+
+    /// <summary>Seconds of the clock the rates apply; zero or more. After them the orbit offset keeps its last value.</summary>
+    public float Seconds { get; set; }
+
+    /// <summary>True: the anchor is read a last time when the orbit ends, then the point stops where it is. False by default.</summary>
+    public bool HoldAtEnd { get; set; }
+
+    /// <summary>True when every field has its default value: the orbit adds nothing and is not written.</summary>
+    public bool IsDefault
+        => Degrees == 0f && Radius == 0f && Height == 0f
+           && DegreesPerSecond == 0f && RadiusPerSecond == 0f && HeightPerSecond == 0f
+           && Seconds == 0f && !HoldAtEnd;
+}
+
 /// <summary>
 /// One point of a camera shot (the eye or the focus): an anchor and a transition. The anchor has exactly one source:
 /// <see cref="Position"/> (fixed), <see cref="Target"/> (an entity or a <c>$role</c>, optionally a <see cref="Bone"/> of it) or
-/// <see cref="Targets"/> (the centre of the roots of several entities), plus an <see cref="Offset"/> in world axes. The
+/// <see cref="Targets"/> (the centre of the roots of several entities) or <see cref="RelativeTo"/> (the other point, ADR-0360),
+/// plus an <see cref="Offset"/> in world axes and an <see cref="Orbit"/>. The
 /// play parameters named by <see cref="OffsetScaleParameters"/>, <see cref="OffsetTurnParameter"/> and
 /// <see cref="OffsetAddParameters"/> adjust the offset for the entities the game binds to the roles, in that order: multiply
 /// axis by axis, turn about the world up axis, add.
@@ -43,6 +92,18 @@ public sealed class CameraShotPointData
 
     /// <summary>The entities whose root positions are averaged, by name or <c>$role</c>. Empty when not used.</summary>
     public List<string> Targets { get; } = new();
+
+    /// <summary>The other point of the shot the anchor reads (ADR-0360), or <see cref="CameraShotRelativePoint.None"/> (default).</summary>
+    public CameraShotRelativePoint RelativeTo { get; set; }
+
+    /// <summary>
+    /// True (default) keeps the height of the anchor. False removes the component of the anchor along the world up axis, so that
+    /// the offset and the orbit give a height of the world (ADR-0360). Not used with <see cref="Position"/>.
+    /// </summary>
+    public bool AnchorHeight { get; set; } = true;
+
+    /// <summary>The orbit offset around the anchor (ADR-0360). Every field zero by default.</summary>
+    public CameraShotOrbitData Orbit { get; } = new();
 
     /// <summary>The offset added to the source, in world axes and meters. Zero by default.</summary>
     public Vector3 Offset { get; set; }

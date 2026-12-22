@@ -281,6 +281,12 @@
       "asset_type": "vfx"
     },
     {
+      "id": "67500ab7-f864-4fd2-91b5-36048a36fc20",
+      "name": "ApproachCamera",
+      "file_name": "Cutscenes\\ApproachCamera.cutscene",
+      "asset_type": "cutscene"
+    },
+    {
       "id": "f08aeefd-91c9-5cf2-9ead-264ae2408478",
       "name": "attach-point-rig.gltf",
       "file_name": "Models\\AttachPoints\\attach-point-rig.gltf",

@@ -563,11 +563,30 @@ public static class CutsceneValidator
 
         bool Has(string key) => actionErrors.ContainsKey(errorPrefix + key);
 
-        bool sourceKnown = Has("position") || Has("target") || Has("targets");
-        int sources = (point.Position.HasValue ? 1 : 0) + (point.Target != null ? 1 : 0) + (point.Targets.Count > 0 ? 1 : 0);
+        bool sourceKnown = Has("position") || Has("target") || Has("targets") || Has("relative_to");
+        bool relative = point.RelativeTo != CameraShotRelativePoint.None;
+        int sources = (point.Position.HasValue ? 1 : 0) + (point.Target != null ? 1 : 0) + (point.Targets.Count > 0 ? 1 : 0) + (relative ? 1 : 0);
         if (sources > 1 || (sources == 0 && !sourceKnown))
         {
-            result.AddError(path, $"{actionName}.{name} needs exactly one of position, target and targets.");
+            result.AddError(path, relative
+                ? $"{actionName}.{name} needs exactly one of position, target, targets and relative_to."
+                : $"{actionName}.{name} needs exactly one of position, target and targets.");
+        }
+
+        // ADR-0360 O2: only the eye may be anchored on the other point, so the two points never read each other.
+        if (relative && name == "focus")
+        {
+            result.AddError(path, $"{actionName}.focus.relative_to is refused: only the eye may be relative to the focus.");
+        }
+
+        if (!point.AnchorHeight && point.Position.HasValue)
+        {
+            result.AddError(path, $"{actionName}.{name}.anchor_height false needs an anchor that reads an entity or the other point, not a position.");
+        }
+
+        if (!Has("orbit.seconds") && !(point.Orbit.Seconds >= 0f))
+        {
+            result.AddError(path, $"{actionName}.{name}.orbit.seconds must be greater than or equal to zero.");
         }
 
         if (point.Bone != null && point.Target == null && !Has("target"))
