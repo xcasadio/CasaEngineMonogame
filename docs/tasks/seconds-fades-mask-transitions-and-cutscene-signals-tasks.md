@@ -305,7 +305,7 @@ Aucune : les choix sont dans « Points à valider ». Contraintes de cadrage don
 
 ## Phase 3 — E5 : transition par masque
 
-### ⏳ T3.1 — Service et composant : état du masque
+### ✅ T3.1 — Service et composant : état du masque
 
 - Objectif : rampe de la part couverte par le masque, en secondes (P8, P10).
 - Fichiers : `CasaEngine/Framework/Rendering/ScreenEffects/ScreenEffectService.cs`, nouveau `ScreenTransitionMask.cs`, `ScreenEffectServiceTests.cs`.
@@ -316,6 +316,7 @@ Aucune : les choix sont dans « Points à valider ». Contraintes de cadrage don
   4. Tests avec un masque à texture nulle : avancement, arrivée exacte, douceur bornée à 0..1, masque retiré par `SetOverlay`, `Clear` et `StartFade`.
 - Validation : build, tests.
 - Commit : `feat(rendering): ramp a screen transition through a mask`
+- Note (2026-12-22) : `ScreenTransitionMask` (texture non possédée, rectangle source, `Cover(grey, coverage, softness, invert)` = formule de l'ADR-0343, `IsValidSoftness`, `MinimumSoftness` = 1/255). Un masque sans texture est permis pour les tests ; rien ne le dessine (à appliquer en T3.2). Une texture avec un rectangle vide est refusée. Service : surcharge `StartFade(…, ScreenTransitionMask mask, fromCoverage, toCoverage, softness, invert)`, propriétés `Mask`, `MaskSoftness`, `MaskInvert` ; `GetCoveredArea` rend la vue entière quand un masque est posé ; `SetOverlay`, `Clear`, les autres `StartFade` et les deux `StartFadeFrames` retirent le masque. Tests : `ScreenTransitionMaskTests` (formule bornée à 0 et 1 quelle que soit la douceur, ordre sombre puis clair et inversion, monotonie, bord doux, rampe, durée nulle, aire couverte, numéro de rampe, retrait, erreurs). Build de `CasaEngine.MonoGame.sln` : 0 erreur ; filtre ScreenEffect, ScreenTransitionMask et Fade : 399 réussis.
 
 ### ⏳ T3.2 — Shader et dessin, sous et au-dessus de l'UI, et dans l'aperçu
 
