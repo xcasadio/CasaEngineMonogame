@@ -209,7 +209,7 @@ Aucune : les choix sont dans « Points à valider ». Contraintes de cadrage don
 
 ## Phase 1 — E1 : fondu en secondes à parité
 
-### ⏳ T1.1 — Service : balayage et numéro de rampe en secondes
+### ✅ T1.1 — Service : balayage et numéro de rampe en secondes
 
 - Objectif : `ScreenEffectService` sait faire en secondes tout ce qu'il fait en frames.
 - Fichiers : `CasaEngine/Framework/Rendering/ScreenEffects/ScreenEffectService.cs`, `CasaEngine.Tests/Rendering/ScreenEffects/ScreenEffectServiceTests.cs`.
@@ -220,6 +220,7 @@ Aucune : les choix sont dans « Points à valider ». Contraintes de cadrage don
   4. Tests : balayage en secondes à mi-parcours et à l'arrivée, durée nulle, couverture invalide refusée, numéro de rampe.
 - Validation : build, tests.
 - Commit : `feat(rendering): ramp a screen wipe over seconds`
+- Note (2026-12-22) : surcharge `StartFade(…, ScreenWipeEdge, float, float)` et `RampSerial` ajoutés ; validation du balayage factorisée (`ValidateWipe`) entre les deux surcharges. Build de `CasaEngine.Tests` (moteur compris) : 0 erreur ; `ScreenEffectServiceTests` + `FrameCutsceneActionsTests` : tous passent. Le sous-module MGUI et NvgSharp du worktree ont dû être initialisés (`git submodule update --init --reference`) pour builder.
 
 ### ⏳ T1.2 — Action `FadeScreen` : départ, alpha, calque, balayage
 

@@ -61,6 +61,15 @@ public sealed class ScreenEffectService
     public bool IsFading => _isFading;
 
     /// <summary>
+    /// A number that changes each time the overlay is set or a ramp is started or cancelled: every call of
+    /// <see cref="StartFade(byte,byte,byte,byte,byte,byte,byte,byte,float,SpriteBlendMode)"/>, <see cref="StartFadeFrames(byte,byte,byte,byte,byte,byte,byte,byte,int,SpriteBlendMode)"/>,
+    /// <see cref="SetOverlay(byte,byte,byte,byte,SpriteBlendMode)"/> and <see cref="Clear"/>, of any overload, increments it
+    /// (ADR-0340). A caller that noted it when it started a ramp knows the ramp is still its own while it has not changed:
+    /// the ramp is over when <see cref="IsFading"/> is false, or replaced when this number changed.
+    /// </summary>
+    public int RampSerial { get; private set; }
+
+    /// <summary>
     /// Where the overlay draws relative to the composed UI. Defaults to
     /// <see cref="ScreenEffectLayer.BelowUI"/>, the behaviour every existing consumer already gets,
     /// so setting this has no effect until something reads it (decision D1 of the above-UI screen
@@ -72,8 +81,9 @@ public sealed class ScreenEffectService
 
     /// <summary>
     /// Part of the view the overlay covers, from 0 (nothing) to 1 (the whole view, the default),
-    /// anchored to <see cref="WipeEdge"/>. Only the wipe overload of <see cref="StartFadeFrames(byte,byte,byte,byte,byte,byte,byte,byte,int,SpriteBlendMode,ScreenWipeEdge,float,float)"/>
-    /// sets it below 1; every other way of setting the overlay resets it to 1.
+    /// anchored to <see cref="WipeEdge"/>. Only the wipe overloads of <see cref="StartFadeFrames(byte,byte,byte,byte,byte,byte,byte,byte,int,SpriteBlendMode,ScreenWipeEdge,float,float)"/>
+    /// and <see cref="StartFade(byte,byte,byte,byte,byte,byte,byte,byte,float,SpriteBlendMode,ScreenWipeEdge,float,float)"/>
+    /// set it below 1; every other way of setting the overlay resets it to 1.
     /// </summary>
     public float Coverage { get; private set; } = 1f;
 
@@ -170,6 +180,7 @@ public sealed class ScreenEffectService
         Active = true;
         _isFading = false;
         ResetCoverage();
+        RampSerial++;
     }
 
     /// <summary>Deactivates the overlay: nothing is submitted until <see cref="SetOverlay"/> or
@@ -180,6 +191,7 @@ public sealed class ScreenEffectService
     {
         Active = false;
         _isFading = false;
+        RampSerial++;
     }
 
     /// <summary>
@@ -210,9 +222,34 @@ public sealed class ScreenEffectService
     /// </summary>
     public void StartFade(byte fromR, byte fromG, byte fromB, byte fromA, byte toR, byte toG, byte toB, byte toA, float durationSeconds, SpriteBlendMode blend)
     {
+        ResetCoverage();
+        StartSecondsRamp(fromR, fromG, fromB, fromA, toR, toG, toB, toA, durationSeconds, blend);
+    }
+
+    /// <summary>
+    /// The seconds ramp of <see cref="StartFade(byte,byte,byte,byte,byte,byte,byte,byte,float,SpriteBlendMode)"/>, with the
+    /// covered part of the view (<see cref="Coverage"/>) ramped as well, from <paramref name="fromCoverage"/> to
+    /// <paramref name="toCoverage"/>, anchored to <paramref name="edge"/>: the wipe of ADR-0172 over seconds (ADR-0340). The
+    /// coverage follows the progress of the ramp, without rounding, and the arrival sets the exact target. A duration of zero
+    /// (or NaN) applies the target colour and coverage immediately.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">A coverage is outside 0..1 or NaN, or the edge is not a <see cref="ScreenWipeEdge"/>.</exception>
+    public void StartFade(byte fromR, byte fromG, byte fromB, byte fromA, byte toR, byte toG, byte toB, byte toA, float durationSeconds, SpriteBlendMode blend, ScreenWipeEdge edge, float fromCoverage, float toCoverage)
+    {
+        ValidateWipe(edge, fromCoverage, toCoverage);
+
+        WipeEdge = edge;
+        _coverageFrom = fromCoverage;
+        _coverageTo = toCoverage;
+        Coverage = durationSeconds <= 0f || float.IsNaN(durationSeconds) ? toCoverage : fromCoverage;
+        StartSecondsRamp(fromR, fromG, fromB, fromA, toR, toG, toB, toA, durationSeconds, blend);
+    }
+
+    private void StartSecondsRamp(byte fromR, byte fromG, byte fromB, byte fromA, byte toR, byte toG, byte toB, byte toA, float durationSeconds, SpriteBlendMode blend)
+    {
         Blend = blend;
         Active = true;
-        ResetCoverage();
+        RampSerial++;
 
         if (durationSeconds <= 0f || float.IsNaN(durationSeconds))
         {
@@ -243,6 +280,24 @@ public sealed class ScreenEffectService
         _isFading = true;
     }
 
+    private static void ValidateWipe(ScreenWipeEdge edge, float fromCoverage, float toCoverage)
+    {
+        if (!Enum.IsDefined(edge))
+        {
+            throw new ArgumentOutOfRangeException(nameof(edge), edge, "The wipe edge is not a ScreenWipeEdge.");
+        }
+
+        if (!IsValidCoverage(fromCoverage))
+        {
+            throw new ArgumentOutOfRangeException(nameof(fromCoverage), fromCoverage, "A coverage is a number from 0 to 1.");
+        }
+
+        if (!IsValidCoverage(toCoverage))
+        {
+            throw new ArgumentOutOfRangeException(nameof(toCoverage), toCoverage, "A coverage is a number from 0 to 1.");
+        }
+    }
+
     /// <summary>
     /// Ramps the overlay colour and opacity from <paramref name="fromR"/>/<paramref name="fromG"/>/
     /// <paramref name="fromB"/>/<paramref name="fromA"/> to <paramref name="toR"/>/
@@ -271,23 +326,11 @@ public sealed class ScreenEffectService
     /// <exception cref="ArgumentOutOfRangeException">A coverage is outside 0..1 or NaN, or the edge is not a <see cref="ScreenWipeEdge"/>.</exception>
     public void StartFadeFrames(byte fromR, byte fromG, byte fromB, byte fromA, byte toR, byte toG, byte toB, byte toA, int frames, SpriteBlendMode blend, ScreenWipeEdge edge, float fromCoverage, float toCoverage)
     {
-        if (!Enum.IsDefined(edge))
-        {
-            throw new ArgumentOutOfRangeException(nameof(edge), edge, "The wipe edge is not a ScreenWipeEdge.");
-        }
-
-        if (!IsValidCoverage(fromCoverage))
-        {
-            throw new ArgumentOutOfRangeException(nameof(fromCoverage), fromCoverage, "A coverage is a number from 0 to 1.");
-        }
-
-        if (!IsValidCoverage(toCoverage))
-        {
-            throw new ArgumentOutOfRangeException(nameof(toCoverage), toCoverage, "A coverage is a number from 0 to 1.");
-        }
+        ValidateWipe(edge, fromCoverage, toCoverage);
 
         Blend = blend;
         Active = true;
+        RampSerial++;
         WipeEdge = edge;
         _coverageFrom = fromCoverage;
         _coverageTo = toCoverage;
