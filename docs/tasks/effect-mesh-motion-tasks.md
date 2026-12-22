@@ -298,7 +298,7 @@ Piste `rotation` (élément `mesh` seulement) et objet `flipbook` d'un `mesh` :
 - Commit : `feat(effects): add root-axes anchors and bone walks to the visual effect format`
 - Fait (2026-12-22) : `EffectAnchorData.BoneWalk`, `VisualEffectBoneWalk` et `VisualEffectBoneWalkLaw`, `VisualEffectAsset.BoneWalks`, `AnchorDrawVersion = 7` (`CurrentVersion = 7`), lecture et écriture de `bone_walks` et de `bone_walk`, version 7 écrite seulement avec une marche ou une ancre sur la racine, refus sous v6 avec le chemin de la clé. Validation : `bone` et `bone_walk` exclusifs, marche inconnue, cible ou `child_path` différents de ceux de la marche, cible unique, `law` requise, `step_max` requis par `walk` et au moins `step_min`, entiers ≥ 0, `step_min`, `step_max` et `initial` refusés avec `uniform`, `bones` vide, en double ou blanc refusé (`"skin"` admis, non écrit), clé inconnue refusée ; `bone_walk` refusé dans l'ancre d'un `trail` et dans un `velocity_frame`. Les options d'axes demandent une cible unique, plus un os. `step_start` admet une marche à la place d'un os. `CopyAnchor` de l'édition copie `BoneWalk`. Tests mis à jour : versions courantes (7), message d'ancre sans os (`VisualEffectAssetSerializationTests`). Build des deux solutions : 0 erreur ; tests `Effects` et `EditorServices.Effects` : 446 réussis, 0 échec. Le runtime lit la racine en T2.2 et tire les os en T2.3.
 
-### ⏳ T2.2 — Axes de la racine au runtime
+### ✅ T2.2 — Axes de la racine au runtime
 
 - Objectif : `inherit_bone_rotation` et `offset_in_bone_space` sans os lisent la racine de la cible.
 - Fichiers : `VisualEffectRuntime.cs` (`BuildAnchor`, `AnchorState.TryRead`, réemploi de `TryReadRigidRotation`) ; tests `CasaEngine.Tests/Effects/VisualEffectRootAnchorTests.cs`.
@@ -308,6 +308,7 @@ Piste `rotation` (élément `mesh` seulement) et objet `flipbook` d'un `mesh` :
   3. Tests : cible tournée de 90° en lacet, décalage `(0, 0, r)` devant elle ; `follow` vrai et faux ; `child_path` ; racine à échelle non uniforme (échelle retirée) ; horloge de rendu ; ancres avec os inchangées.
 - Validation : build ; tests `Effects`.
 - Commit : `feat(effects): let effect anchors take the rigid axes of the target root`
+- Fait (2026-12-22) : une ancre qui hérite de la rotation ou décale en axes d'os lit, sans os, le cadre rigide de la racine de sa cible (ou du descendant de `child_path`) par `AnchorState.TryReadRigidFrame`, déjà employé par le `trail` (échelle et cisaillement retirés) ; le refus au démarrage demande une cible unique, plus un os. Les particules reçoivent la rotation par `WorldEmissionRotation` comme avec un os, sans changement. Tests `VisualEffectRootAnchorTests` : décalage `(0, 0, 2)` devant une racine tournée de 90° en lacet, `follow` vrai et faux, `child_path`, échelle non uniforme retirée, émission des particules, refus de plusieurs cibles (effet et ancre donnée par le jeu), ancre avec os inchangée, slerp au temps de rendu. Build des deux solutions : 0 erreur ; tests `Effects` et `EditorServices.Effects` : 456 réussis, 0 échec.
 
 ### ⏳ T2.3 — Marches d'os au runtime
 

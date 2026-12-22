@@ -819,9 +819,10 @@ public sealed class VisualEffectRuntime
             return false;
         }
 
-        if (anchor.RequiresBonePose && !anchor.HasSingleBone)
+        // ADR-0358: without a bone, the two options read the rigid axes of the root of the single target.
+        if (anchor.RequiresBonePose && !anchor.HasSingleTarget)
         {
-            failure = "inherit_bone_rotation and offset_in_bone_space need a single target with a named bone.";
+            failure = "inherit_bone_rotation and offset_in_bone_space need a single target, with or without a bone.";
             return false;
         }
 
@@ -1620,9 +1621,8 @@ public sealed class VisualEffectRuntime
             Vector3 position;
             if (RequiresBonePose)
             {
-                var source = Sources[0];
-                if (!SourceIsInWorld(world, source.Entity) || source.Entity.ToBeRemoved
-                    || !TryReadRigidJoint(source, ReadBonePose(source, out usedLogicalFallback), out position, out rotation))
+                // The joint of the bone, or the root of the target without a bone (ADR-0358).
+                if (!TryReadRigidFrame(world, out position, out rotation, out usedLogicalFallback))
                 {
                     return false;
                 }
@@ -1694,8 +1694,9 @@ public sealed class VisualEffectRuntime
         }
 
         /// <summary>
-        /// The rigid frame of the single source of a trail (ADR-0353): the joint of its bone in the chosen pose, or the root of its
-        /// entity without a bone; scale and shear removed. False when the source left the world or gives no proper rotation.
+        /// The rigid frame of the single source of a trail (ADR-0353) or of an anchor that inherits rotation or offsets in bone
+        /// axes (ADR-0358): the joint of its bone in the chosen pose, or the root of its entity without a bone; scale and shear
+        /// removed. False when the source left the world or gives no proper rotation.
         /// </summary>
         public bool TryReadRigidFrame(World world, out Vector3 position, out Quaternion rotation, out bool usedLogicalFallback)
         {
