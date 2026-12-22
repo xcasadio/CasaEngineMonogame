@@ -1,6 +1,6 @@
 # Plan agent IA — Animations d'éléments d'écran, entrée bloquée pendant les transitions, actions à liaisons multiples
 
-Statut : **approuvé avec les recommandations, non lancé** (2026-12-22). Aucune modification de code avant la demande explicite de départ de l'auteur.
+Statut : **approuvé avec les recommandations, lancé le 2026-12-22**.
 
 Ce fichier doit être mis à jour pendant le travail : l'icône au début de chaque tâche indique son statut courant.
 
@@ -70,7 +70,7 @@ Lecture faite dans le worktree de la branche, créé depuis `main` à `521052afc
 
 ## Décisions verrouillées
 
-Aucune : le plan est proposé. Les choix à faire sont dans « Points à valider ». Contraintes de cadrage déjà données par l'auteur :
+Les recommandations de P1.1 à P4.3 (« Points à valider ») sont approuvées par l'auteur le 2026-12-22 et enregistrées dans ADR-0334 à ADR-0337. Contraintes de cadrage déjà données par l'auteur :
 
 | Réf | Contrainte |
 |---|---|
@@ -156,7 +156,7 @@ Seules les affirmations dont je suis sûr sont écrites sans réserve ; les autr
 
 ## Phase 0 — ADR
 
-### ⏳ T0.1 — ADR des quatre décisions
+### ✅ T0.1 — ADR des quatre décisions
 
 - Objectif : enregistrer les choix validés de P1 à P4 avant le code.
 - Fichiers : `docs/decisions/<n>-data-driven-screen-element-animations.md`, `docs/decisions/<n+1>-input-blocking-and-focus-markers-during-transitions.md`, `docs/decisions/<n+2>-input-mappings-bind-any-number-of-inputs.md`, `docs/decisions/<n+3>-per-screen-navigation-directions.md`, `docs/decisions/README.md`.
@@ -166,6 +166,7 @@ Seules les affirmations dont je suis sûr sont écrites sans réserve ; les autr
   3. Index.
 - Validation : `bash Tools/check-docs.sh --strict`.
 - Commit : `docs(decisions): record UI animation, transition input blocking, multi-binding and navigation directions`
+- Note de validation : ADR-0334 (animations), ADR-0335 (blocage et marqueurs), ADR-0336 (liaisons multiples), ADR-0337 (directions), au statut `Accepted` (approbation des recommandations par l'auteur), numéros 0334 à 0337 réservés à ce chantier. P1.5 vérifié : `<Image BlendType="..."/>` règle déjà `MGImage.BlendMode` (`MGUI/MGUI.Core/UI/XAML/Controls.cs:1278-1308`), rien à ajouter. `Tools/check-docs.sh --strict` non lancé (plus de 30 minutes) : liens relatifs des quatre ADR et lignes de `docs/decisions/README.md` vérifiés à la main.
 
 ---
 
