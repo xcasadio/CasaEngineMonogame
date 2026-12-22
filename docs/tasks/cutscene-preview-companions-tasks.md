@@ -175,11 +175,12 @@ Dans l'aperçu de l'éditeur, une cutscene ouverte peut être jouée avec d'autr
 
 ## Phase 3 — Édition, sample, docs
 
-### ⏳ T3.1 — Éditer les compagnes dans l'Inspector
+### ✅ T3.1 — Éditer les compagnes dans l'Inspector
 
 - Objectif : P11.
 - Fichiers : `CasaEngine.Editor/Controls/ComponentEditors/CutsceneBindingComponentEditor.cs`, `CasaEngine.Tests/Editor/Inspector/CutsceneBindingComponentEditorTests.cs`.
 - Validation : tests : ajouter, changer la cutscene, changer le décalage, retirer, réordonner ; chaque geste est une entrée d'historique annulable ; refus pendant une suspension de l'historique, comme les rôles. Build, tests.
+- Résultat (2026-12-22) : catégorie « Companions » listée après les rôles et les paramètres (le corps qui les liste est passé dans `AddSlotCategories`, pour que les compagnes restent visibles quand la cutscene liée ne se lit pas) ; un groupe par compagne (cutscene parmi celles du catalogue, `Start seconds`, boutons « Up », « Down », « Remove »), puis « Add companion », qui prend la première cutscene du catalogue, par nom, ni liée ni déjà compagne. Chaque geste remplace la liste entière par une seule entrée d'historique (copie comparée par valeur : un geste sans effet n'ajoute rien) et est refusé pendant une suspension. Les boutons demandent une fenêtre : sans elle (les tests), seules les propriétés sont listées. 6 tests nouveaux ; 25 tests de la liaison verts ; les deux solutions buildent sans erreur ni avertissement nouveau.
 - Commit : `feat(editor): edit companion cutscenes of a binding`
 
 ### ⏳ T3.2 — Sample et données de démo
