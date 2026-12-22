@@ -7,6 +7,7 @@ using CasaEngine.Engine.Environment;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Cutscenes;
 using CasaEngine.Framework.Rendering.Depth;
+using CasaEngine.Framework.Rendering.ScreenEffects;
 using CasaEngine.Tests.ContentBrowser;
 using CasaEngine.Tests.Editor.Inspector;
 using Microsoft.Xna.Framework;
@@ -243,6 +244,35 @@ public sealed class CutsceneDetailsPanelTests : IDisposable
         Assert.False(rig.Property<float?>("x").CanResetToDefault);
         Assert.Null(rig.Property<float?>("x").GetValue());
         Assert.False(rig.Property<string>("sprite").CanResetToDefault);
+    }
+
+    [Fact]
+    public void AnOptionalEnumeration_ShowsNone_WhileUnset_AndNoneClearsIt()
+    {
+        var rig = Open();
+        var fade = rig.Add<FadeScreenCutsceneActionData>(CutsceneActionTypes.FadeScreen);
+        var wipeEdge = rig.Property<CutsceneChoice>("wipe_edge");
+
+        // Unset: the list shows "(none)", not the first name of the enumeration, and the label is not bold.
+        Assert.Null(fade.WipeEdge);
+        Assert.Equal("(none)", wipeEdge.GetValue().Label);
+        Assert.False(wipeEdge.IsOverridden);
+        Assert.Equal(
+            new[] { "(none)", "Left", "Right", "Top", "Bottom" },
+            ((ICutsceneChoiceSource)wipeEdge).Choices.Select(choice => choice.Label).ToArray());
+
+        ClearHistory();
+        Assert.True(wipeEdge.TrySetValue(new CutsceneChoice("Top", "Top")));
+        Assert.Equal(ScreenWipeEdge.Top, fade.WipeEdge);
+        Assert.Equal("Top", wipeEdge.GetValue().Label);
+        Assert.True(wipeEdge.IsOverridden);
+
+        Assert.True(wipeEdge.TrySetValue(new CutsceneChoice("(none)", string.Empty)));
+        Assert.Null(fade.WipeEdge);
+        Assert.Equal("(none)", wipeEdge.GetValue().Label);
+
+        // The layer, another optional enumeration, follows the same rule.
+        Assert.Equal("(none)", rig.Property<CutsceneChoice>("layer").GetValue().Label);
     }
 
     [Fact]

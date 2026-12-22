@@ -15,7 +15,7 @@ public sealed class ExplicitFadeScreenEditingTests
     {
         var fade = new FadeScreenCutsceneActionData { From = new Color(0, 0, 0, 0), To = new Color(16, 32, 48, 255), DurationSeconds = 1.5f };
 
-        Assert.Equal("FadeScreen  #00000000 → #102030 over 1.5 s", CutsceneActionSummary.Describe(fade));
+        Assert.Equal("FadeScreen  1.5 s  #00000000 → #102030", CutsceneActionSummary.Describe(fade));
     }
 
     [Fact]
