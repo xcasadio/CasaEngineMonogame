@@ -173,7 +173,7 @@ Piste `rotation` (élément `mesh` seulement) et objet `flipbook` d'un `mesh` :
 
 ## Phase 0 — Décisions
 
-### ⏳ T0.1 — ADR-0357 (phase 1)
+### ✅ T0.1 — ADR-0357 (phase 1)
 
 - Objectif : enregistrer les choix approuvés des points ouverts de la phase 1 (O1 à O9, O15, O16) en anglais, avec l'équivalent moderne cité. ADR-0358 est écrite en tête de la phase 2 (T2.0), pour que la phase 1 se fusionne seule sans ADR sans code (détail non bloquant de la vérification du plan).
 - Fichiers : `docs/decisions/0357-effect-mesh-rotation-flipbook-and-particle-rows.md` (titre indicatif), `docs/decisions/README.md`.
@@ -182,6 +182,7 @@ Piste `rotation` (élément `mesh` seulement) et objet `flipbook` d'un `mesh` :
   2. L'indexer dans `docs/decisions/README.md`.
 - Validation : `bash Tools/check-docs.sh --strict` ; relecture du contrôle de nommage.
 - Commit : `docs(decisions): record effect mesh rotation, mesh flipbooks and particle rows`
+- Fait (2026-12-22) : ADR-0357 `Proposed`, indexée. Elle ajoute une précision issue de la validation du format : `row_mode` et `row` sont refusés hors `single_row`, `row` est refusé avec `random`. `check-docs.sh --strict --only` sur l'ADR, l'index et ce plan : 0 violation.
 
 ---
 
