@@ -75,6 +75,7 @@ A `color` without one of the four keys, with a non-integer or a value outside 0.
 * **Order.** Every translucent entry without a sort key is drawn after every other entry without a sort key. Among translucent entries the smaller Z is drawn first, then the smaller `draw_order`, then the earlier submission.
 * **Depth.** A translucent entry tests depth with `LessEqual` and does not write it: what was drawn nearer before still hides it, and it never hides what is drawn after it.
 * **Limits.** The flag has no effect on a sprite sorted by a sort key. The order assumes that a smaller Z is farther, as for the cameras that look towards smaller Z; the Z is the one of the world transform, not a depth in the view.
+* **Two resolutions.** In a world of the virtual resolution mode `LayeredIntegerFit` ([ADR-0333](../decisions/0333-a-world-may-draw-its-2d-layers-at-the-virtual-size-and-its-3d-passes-at-native-size.md)) the other sprites are drawn at the virtual size and hide the 3D by depth, while a translucent sprite is drawn after the meshes, at native resolution, so it blends over them (see [rendering-2d-3d-spaces.md](rendering-2d-3d-spaces.md)).
 
 ## Colour scale
 

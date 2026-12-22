@@ -95,6 +95,78 @@
       "name": "layer-back-snapped",
       "file_name": "Images\\layer-back-snapped.sprite",
       "asset_type": "sprite"
+    },
+    {
+      "id": "5396873c-f16a-49e6-bceb-d6d9dc3b099e",
+      "name": "LayeredWorld",
+      "file_name": "LayeredWorld.world",
+      "asset_type": "world"
+    },
+    {
+      "id": "e396b31a-fdd5-4643-a9b2-763fc812003c",
+      "name": "turn",
+      "file_name": "Cutscenes\\turn.cutscene",
+      "asset_type": "cutscene"
+    },
+    {
+      "id": "9a767131-63e0-438a-9196-007a19872d18",
+      "name": "layered-back-image",
+      "file_name": "Images\\layered-back.png",
+      "asset_type": "png"
+    },
+    {
+      "id": "64ad075c-f35b-406e-8bff-b5289c3582ed",
+      "name": "layered-back-sheet",
+      "file_name": "Images\\layered-back.texture",
+      "asset_type": "texture"
+    },
+    {
+      "id": "caa53452-384c-4624-a718-da72b81bbb69",
+      "name": "layered-back",
+      "file_name": "Images\\layered-back.sprite",
+      "asset_type": "sprite"
+    },
+    {
+      "id": "9d52ace1-6b56-4fe1-ad80-135862a411b7",
+      "name": "layered-front-image",
+      "file_name": "Images\\layered-front.png",
+      "asset_type": "png"
+    },
+    {
+      "id": "119f7a11-16f2-4a41-8494-1de95b3ab860",
+      "name": "layered-front-sheet",
+      "file_name": "Images\\layered-front.texture",
+      "asset_type": "texture"
+    },
+    {
+      "id": "33b16fca-11e8-4548-bc9b-1bc1e3a57160",
+      "name": "layered-front",
+      "file_name": "Images\\layered-front.sprite",
+      "asset_type": "sprite"
+    },
+    {
+      "id": "8ed1c091-cca6-4150-a98d-ab9fabb27190",
+      "name": "box-image",
+      "file_name": "Images\\box.png",
+      "asset_type": "png"
+    },
+    {
+      "id": "49a964dd-7d63-47bd-a0ff-4af7f831789d",
+      "name": "box-texture",
+      "file_name": "Images\\box.texture",
+      "asset_type": "texture"
+    },
+    {
+      "id": "1fb5d6a9-c54d-4491-a89e-dbdc873d9950",
+      "name": "box-material",
+      "file_name": "Models\\box.material",
+      "asset_type": "material"
+    },
+    {
+      "id": "5cbc44f3-ae47-429f-bc20-de1bc8ee9ae6",
+      "name": "box-model",
+      "file_name": "Models\\box.staticModel",
+      "asset_type": "staticmodel"
     }
   ]
 }

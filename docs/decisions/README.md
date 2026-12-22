@@ -313,8 +313,8 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0297](0297-a-project-effect-is-catalogued-as-its-source-and-loaded-from-a-derived-cache.md) | A project effect is catalogued as its source and loaded from a derived cache | Proposed | 2026-12-09 |
 | [ADR-0298](0298-one-gltf-reader-for-the-game-and-the-editor.md) | One glTF reader for the game and the editor | Proposed | 2026-12-09 |
 | [ADR-0299](0299-a-static-model-keeps-the-vertex-colours-and-embedded-images-of-its-gltf-source.md) | A static model keeps the vertex colours and embedded images of its glTF source | Proposed | 2026-12-09 |
-| [ADR-0300](0300-a-world-may-use-the-whole-window-or-render-at-the-presented-size.md) | A world may use the whole window, or render at the presented size | Proposed | 2026-12-10 |
-| [ADR-0301](0301-a-sprite-may-pick-its-texel-from-its-position-on-the-screen.md) | A sprite may pick its texel from its position on the screen | Proposed | 2026-12-11 |
+| [ADR-0300](0300-a-world-may-use-the-whole-window-or-render-at-the-presented-size.md) | A world may use the whole window, or render at the presented size | Accepted | 2026-12-10 |
+| [ADR-0301](0301-a-sprite-may-pick-its-texel-from-its-position-on-the-screen.md) | A sprite may pick its texel from its position on the screen | Accepted | 2026-12-11 |
 | [ADR-0302](0302-cutscenes-take-roles-run-concurrently-and-raise-events.md) | Cutscenes take roles, run concurrently and raise events | Proposed | 2026-12-11 |
 | [ADR-0303](0303-cutscenes-drive-entity-gestures.md) | Cutscenes drive entity gestures | Accepted (P6 no-follow superseded in part by ADR-0316) | 2026-12-11 |
 | [ADR-0304](0304-cutscene-directors-may-run-on-a-clock-the-game-advances.md) | Cutscene directors may run on a clock the game advances | Proposed | 2026-12-11 |
@@ -346,6 +346,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0330](0330-launch-arguments-reach-the-gameplay-code.md) | Launch arguments reach the gameplay code through the runtime context | Proposed | 2026-12-22 |
 | [ADR-0331](0331-remote-command-for-material-render-states.md) | The editor remote control sets the render states of a material | Proposed | 2026-12-22 |
 | [ADR-0332](0332-fallback-edges-and-triangle-order-tie-break.md) | Fallback triangles choose their fallback edges, and the nearest floor query may break ties by triangle order | Proposed | 2026-12-22 |
+| [ADR-0333](0333-a-world-may-draw-its-2d-layers-at-the-virtual-size-and-its-3d-passes-at-native-size.md) | A world may draw its 2D layers at the virtual size and its 3D passes at native size | Accepted | 2026-12-22 |
 
 Renumbering of 2026-11-20: the two local camera records were numbered ADR-0144 and ADR-0145 until origin/main, which had published other decisions under those numbers, was merged. A camera record still written on an unmerged branch follows the same shift of three (0146 becomes 0149, 0147 becomes 0150).
 

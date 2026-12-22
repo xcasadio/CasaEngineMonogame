@@ -27,6 +27,14 @@ public enum VirtualResolutionMode
     /// window, then copied 1:1: the scene is drawn at the native resolution (ADR-0300).
     /// </summary>
     NativeFit,
+
+    /// <summary>
+    /// Shown where <see cref="BufferedIntegerFit"/> shows its image (the largest whole factor that fits, black bands), but
+    /// drawn in two resolutions (ADR-0333): the 2D layers into a target of the virtual size, enlarged with point sampling
+    /// into a target of the presented size, which follows the window, and the 3D passes straight into that native target
+    /// with the same projection. Accepted in a <c>.world</c> only, with a perspective camera and the legacy colour pipeline.
+    /// </summary>
+    LayeredIntegerFit,
 }
 
 /// <summary>Helpers on <see cref="VirtualResolutionMode"/>.</summary>
@@ -34,10 +42,12 @@ public static class VirtualResolutionModeExtensions
 {
     /// <summary>
     /// True for the modes that render into a target before showing it (ADR-0087): of the virtual size, or of the
-    /// presented size for <see cref="VirtualResolutionMode.NativeFit"/> (ADR-0300).
+    /// presented size for <see cref="VirtualResolutionMode.NativeFit"/> (ADR-0300) and
+    /// <see cref="VirtualResolutionMode.LayeredIntegerFit"/> (ADR-0333).
     /// </summary>
     public static bool IsBuffered(this VirtualResolutionMode mode)
-        => mode is VirtualResolutionMode.BufferedIntegerFit or VirtualResolutionMode.BufferedFit or VirtualResolutionMode.NativeFit;
+        => mode is VirtualResolutionMode.BufferedIntegerFit or VirtualResolutionMode.BufferedFit or VirtualResolutionMode.NativeFit
+            or VirtualResolutionMode.LayeredIntegerFit;
 }
 
 /// <summary>

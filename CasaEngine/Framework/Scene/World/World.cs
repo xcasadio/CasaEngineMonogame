@@ -1681,6 +1681,7 @@ public sealed class World : ObjectBase
         // Absent means absent: a reload never keeps the block of the previous document.
         VirtualResolution = WorldVirtualResolutionReader.Read(element["virtual_resolution"], Name, out bool usesWindow);
         UsesWindowResolution = usesWindow;
+        WorldVirtualResolutionReader.ThrowIfUnsupportedEnvironment(VirtualResolution, EnvironmentSettings.ColorPipeline, Name);
     }
 
     public bool IsPlayerController(Entity entity)
