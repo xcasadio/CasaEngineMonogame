@@ -1509,6 +1509,13 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
             ElementProperty<VisualEffectBoundMeshesElement, bool>(index, "Bound keep at end", e => e.KeepAtEnd, (e, value) => e.KeepAtEnd = value, false),
             "Keep at end",
             "On: the properties keep the value they reached instead of the value they had.");
+        group.Property(
+            "dissolve_noise_cells",
+            ElementProperty<VisualEffectBoundMeshesElement, float>(
+                    index, "Bound dissolve noise cells", e => e.DissolveNoiseCells, (e, value) => e.DissolveNoiseCells = MathF.Round(value, 4), SkinnedDissolve.DefaultNoiseCells)
+                .WithMetadata(new InspectorPropertyMetadata { Minimum = 0.5, Maximum = 256.0, Step = 0.5 }),
+            "Dissolve noise cells",
+            "The grain of the dissolve: noise cells over the largest dimension of the model. More cells, smaller patches.");
     }
 
     // ADR-0353: every row of a trail goes through VisualEffectAssetEditing.TryEditTrail, so a value the format refuses is refused here
@@ -1934,6 +1941,18 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
                     KeyValueProperty(elementIndex, property, keyIndex, key => new Vector3(key.Value.X, key.Value.Y, key.Value.Z), value => new Vector4(RoundVector(value), 0f), Vector3.One)
                         .WithEditorKey(InspectorEditorRegistry.ColorEditorKey),
                     "Color");
+                if (property == VisualEffectProperty.DissolveEdgeColor)
+                {
+                    // ADR-0359 P7: the colour picker stops at 1; the edge of a dissolve may be brighter, so its three components
+                    // are also typed as numbers, for this track only.
+                    group.Property(
+                        "value_components",
+                        KeyValueProperty(elementIndex, property, keyIndex, key => new Vector3(key.Value.X, key.Value.Y, key.Value.Z), value => new Vector4(RoundVector(value), 0f), Vector3.One)
+                            .WithMetadata(new InspectorPropertyMetadata { Minimum = 0.0, Maximum = 64.0, Step = 0.05 }),
+                        "Color (r, g, b)",
+                        "The components of the edge colour, above 1 for a brighter edge.");
+                }
+
                 break;
             case EffectTrackKind.Boolean:
                 group.Property(

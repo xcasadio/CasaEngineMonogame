@@ -281,7 +281,7 @@ Aucun format de matériau ni de modèle ne change.
   - `dotnet build` des deux solutions : 0 erreur. Suite complète : 13 938 réussis, 1 échec, `VideoSpriteComponentGpuTests.InitializeWithWorld_WhenTheFirstPictureCannotBeDecoded_ThrowsDisposesThePlayer_AndReleasesTheHold`, déjà relevé comme instable (`alloc-test-stability-tasks.md`), sans rapport ; le test d'allocation de `ApplyBound` passe en suite complète.
 - Commit : `feat(effects): play dissolve tracks on bound skinned meshes`
 
-### ⏳ T1.5 — Éditeur
+### 🧪 T1.5 — Éditeur
 
 - Objectif : éditer et prévisualiser la dissolution dans l'éditeur d'effets.
 - Fichiers : `CasaEngine.EditorServices/Effects/VisualEffectAssetEditing.cs` (valeurs initiales), `CasaEngine.Editor/Controls/VisualEffectAssetInspectorPanel.cs` (clé `Bound dissolve noise cells`), timeline si elle filtre les propriétés ; tests sous `CasaEngine.Tests/Editor/` et `CasaEngine.Tests/EditorServices/Effects/`.
@@ -290,6 +290,13 @@ Aucun format de matériau ni de modèle ne change.
   2. Vérifier que l'éditeur de couleur des clés admet une composante au-delà de 1 ; sinon, P7.
   3. Ajout, modification, annulation et rétablissement d'une piste ; enregistrement et réouverture.
 - Validation : tests de l'inspecteur et de l'édition ; capture de l'aperçu sur l'entité d'aperçu, quantité à 0,5.
+- Fait le 2026-12-22, sauf la capture de l'aperçu :
+  - Étape 1 faite en T1.3 (valeurs initiales de `GetDefaultValue`).
+  - Étape 2 : le sélecteur de couleur de l'inspecteur borne à 1 (`ColorPickerConstraints.AllowHdr` vaut `false` par défaut, `MGUI/MGUI.Core/UI/Color/ColorPickerConstraints.cs:6,15`, et `InspectorColorEditor` ne le change pas). P7 s'applique : la clé de la piste `dissolve_edge_color`, et elle seule, a en plus une ligne `Color (r, g, b)` de trois nombres (0 à 64, pas 0,05) ; l'éditeur de couleur commun ne change pas.
+  - Ligne `Dissolve noise cells` dans la liaison de `bound_meshes` (0,5 à 256, pas 0,5), par l'historique.
+  - Tests : `VisualEffectDissolveInspectorTests` (taille du bruit éditée, annulée, rétablie ; trois pistes ajoutées, clé éditée, annulation et rétablissement de l'ajout et de l'édition ; bord au-delà de 1 saisi en nombres, ligne absente des autres pistes de couleur ; enregistrement en v8 et réouverture). Tests de l'inspecteur d'effets et de l'édition : 129 réussis.
+  - `dotnet build` des deux solutions : 0 erreur.
+  - Reste 🧪 : la capture de l'aperçu à la quantité 0,5 demande l'échantillon de T1.6 ; elle est faite avec les captures de la recette.
 - Commit : `feat(editor): edit and preview dissolve tracks of visual effects`
 
 ### ⏳ T1.6 — Échantillon, démo et documentation
