@@ -202,6 +202,12 @@ Règle de toutes les décisions (décision de l'auteur du 2026-12-22) : « Toute
   Non corrigé :
   - **F6** : l'éditeur réordonne les clés d'une entrée de `ui_animations` à l'enregistrement, et perd une entrée mal formée. C'est le comportement des autres champs de l'enveloppe.
 
+- [x] ✅ 6.2 Traiter ce que la contre-vérification a relevé. Verdict CONFIRMED sur F1 à F5, avec une remarque P4 (N1).
+  - N1 : pour mesurer un groupe imbriqué, la correction de 6.1 appelait `ComputeDuration`, qui remet aussi à zéro le calendrier du groupe. Si le parent redémarre pendant que le groupe imbriqué tourne encore, ce groupe rejoue d'un coup les enfants qu'il avait déjà lancés.
+  - Corrigé dans MGUI (`14681d28`) : une `MeasureDuration` pure par groupe, qui ne touche pas au calendrier, et `LengthOf` passe par elle.
+  - Test `RestartingASequence_WhileItsNestedGroupRuns_DoesNotReplayTheNestedChildrenAtOnce` : il échoue avant la correction. Suite MGUI : 5383/5383.
+  - N2, pas de changement : une erreur `RepeatForever` dans un groupe imbriqué part maintenant au départ du parent. Un débordement sur des durées énormes était déjà possible avant.
+
 ## Workflow follow-up
 
 - Revue indépendante par l'agent verifier, puis archivage du changement.
