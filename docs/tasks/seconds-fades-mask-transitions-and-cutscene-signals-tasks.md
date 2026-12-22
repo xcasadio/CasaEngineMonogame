@@ -1,6 +1,6 @@
 # Plan agent IA — Fondus en secondes, transitions par masque, zones mortes d'axe et signaux de cinématique
 
-Statut : **proposé, non approuvé** (2026-12-22). Aucune modification de code avant l'approbation de l'auteur et sa demande explicite de départ.
+Statut : **approuvé avec les recommandations, lancé le 2026-12-22** (P1 à P18 retenues telles que recommandées). Limites du lancement : la phase 4 (E3) attend la fusion dans `main` de la T1.1 du plan voisin (`additional_bindings`) ; le retrait T5.3 (E2) attend la confirmation de l'auteur (O8).
 
 Ce fichier doit être mis à jour pendant le travail : l'icône au début de chaque tâche indique son statut courant.
 
