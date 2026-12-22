@@ -1235,6 +1235,27 @@ public sealed class VisualEffectPreviewPlaybackTests
         Assert.Equal(new Vector4(0.25f, 1f, 0.75f, 0f), model.EffectDraw!.UvTransform);
     }
 
+    [Fact]
+    public void APositionTrack_PlaysInThePreview_WithoutPreviewCode()
+    {
+        using var fixture = new Fixture();
+        using var playback = new VisualEffectPreviewPlayback(fixture.World) { StepsPerSecond = Rate };
+        VisualEffectAsset effect = fixture.Effect(4.0);
+        var mesh = Assert.IsType<VisualEffectMeshElement>(effect.Elements[0]);
+        var pivot = new EffectTrack(EffectTrackKind.Vector3, EffectTrackInterpolation.Linear);
+        pivot.AddVectorKey(0.0, Vector3.Zero);
+        pivot.AddVectorKey(1.0, new Vector3(0f, 2f, 0f));
+        mesh.Tracks.Add(new VisualEffectPropertyTrack(VisualEffectProperty.Position, pivot));
+
+        Assert.True(playback.Start(effect, startStep: 2));
+
+        // Step 2 at 4 steps per second: half of the way, 1 m above the anchor at the origin.
+        var model = Assert.Single(fixture.Elements()).RootComponent!;
+        Assert.Equal(new Vector3(0f, 1f, 0f), model.LocalPosition);
+        playback.StepOnce();
+        Assert.Equal(new Vector3(0f, 1.5f, 0f), model.LocalPosition);
+    }
+
     private sealed class Fixture : IDisposable
     {
         private readonly Dictionary<Guid, AssetInfo> _infos = new();

@@ -1493,6 +1493,41 @@ public sealed class VisualEffectAssetInspectorPanelTests : IDisposable
     }
 
     [Fact]
+    public void A_Mesh_Places_Its_Pivot_With_A_Position_Track_In_The_Inspector_And_On_The_Timeline()
+    {
+        var (panel, _) = Open();
+        using var document = panel;
+        string file = Path.Combine(_projectDirectory, "impact.vfx");
+        Assert.True(panel.AddTrack(0, VisualEffectProperty.Position));
+        panel.FlushPendingRefresh();
+        Assert.True(InspectorAdoptionAssert.HasNode(panel.Inspector!, $"{MeshNode}/tracks/track_position"));
+        Assert.Equal(Vector3.Zero, MeshRow<Vector3>(panel, "tracks/track_position/key0/value").GetValue());
+        Assert.True(MeshRow<Vector3>(panel, "tracks/track_position/key0/value").TrySetValue(new Vector3(0f, 1f, 0f)));
+        Assert.Equal(new Vector4(0f, 1f, 0f, 0f), MeshOf(panel).FindTrack(VisualEffectProperty.Position)!.Keys[0].Value);
+
+        // The generic timeline shows the track and adds a key that holds the value of the track there.
+        Assert.True(panel.AddTimelineKey(0, VisualEffectProperty.Position, 0.25));
+        EffectTrack track = MeshOf(panel).FindTrack(VisualEffectProperty.Position)!;
+        Assert.Equal(new[] { 0d, 0.25d }, track.Keys.Select(key => key.Time));
+        Assert.Equal(new Vector4(0f, 1f, 0f, 0f), track.Keys[1].Value);
+        Assert.NotEqual(Guid.Empty, panel.GetTimelineTrackId(0, VisualEffectProperty.Position));
+
+        Assert.True(panel.TrySaveLoadedAsset(out string? error), error);
+        Assert.Equal(9, JObject.Parse(File.ReadAllText(file)).Value<int>("version"));
+
+        var history = EditorHistoryService.Current;
+        history.SetActiveContext(Context);
+        Assert.True(history.Undo());
+        Assert.Equal(1, MeshOf(panel).FindTrack(VisualEffectProperty.Position)!.KeyCount);
+        Assert.True(history.Undo());
+        Assert.Equal(Vector4.Zero, MeshOf(panel).FindTrack(VisualEffectProperty.Position)!.Keys[0].Value);
+        Assert.True(history.Undo());
+        Assert.Null(MeshOf(panel).FindTrack(VisualEffectProperty.Position));
+        Assert.True(history.Redo());
+        Assert.NotNull(MeshOf(panel).FindTrack(VisualEffectProperty.Position));
+    }
+
+    [Fact]
     public void A_Mesh_Flipbook_Is_Turned_On_Edited_And_Undone_Through_The_History()
     {
         var (panel, _) = Open();

@@ -2259,6 +2259,14 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
                     KeyValueProperty(elementIndex, property, keyIndex, key => key.Value.X, value => new Vector4(MathF.Round(value, 4), 0f, 0f, 0f), 0f),
                     "Value");
                 break;
+            case EffectTrackKind.Vector3 when property == VisualEffectProperty.Position:
+                // ADR-0362: the pivot of the model, in metres from the anchor, in the axes of the offset of the anchor.
+                group.Property(
+                    "value",
+                    KeyValueProperty(elementIndex, property, keyIndex, key => new Vector3(key.Value.X, key.Value.Y, key.Value.Z), value => new Vector4(RoundVector(value), 0f), Vector3.Zero),
+                    "Pivot (m)",
+                    "Added to the anchor position, in world axes unless the bone or root axes offset is on. The model grows and turns about it.");
+                break;
             case EffectTrackKind.Vector3:
                 group.Property(
                     "value",
