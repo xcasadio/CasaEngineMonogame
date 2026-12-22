@@ -39,6 +39,13 @@ internal enum VisualEffectAnchorSource
     Targets,
 }
 
+/// <summary>Where the bone of an anchor on a single target comes from (ADR-0358): a fixed bone (or the root), or a bone walk.</summary>
+internal enum VisualEffectBoneSource
+{
+    Bone,
+    Walk,
+}
+
 /// <summary>
 /// Document for a <c>.vfx</c> visual effect asset (ADR-0324): the effect played in the standard viewport (ADR-0307) with
 /// play, pause, one step and restart, and in the Inspector its parameters, its elements, their anchors, tracks and keys, the
@@ -757,6 +764,19 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
     internal bool RemoveParameter(int index)
         => TryEdit("Remove parameter", () => VisualEffectAssetEditing.TryRemoveParameter(_asset!, index) ? null : "There is no such parameter.", rebuildInspector: true);
 
+    internal bool AddBoneWalk()
+        => TryEdit("Add bone walk", () =>
+        {
+            VisualEffectAssetEditing.AddBoneWalk(_asset!);
+            return null;
+        }, rebuildInspector: true);
+
+    internal bool RenameBoneWalk(int index, string name)
+        => TryEdit("Bone walk name", () => VisualEffectAssetEditing.TryRenameBoneWalk(_asset!, index, name, out string error) ? null : error, rebuildInspector: true);
+
+    internal bool RemoveBoneWalk(int index)
+        => TryEdit("Remove bone walk", () => VisualEffectAssetEditing.TryRemoveBoneWalk(_asset!, index, out string error) ? null : error, rebuildInspector: true);
+
     internal bool AddTrack(int elementIndex, VisualEffectProperty property)
         => TryEdit(
             $"Add {VisualEffectProperties.GetName(property)} track",
@@ -1305,6 +1325,104 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
         }
 
         parameters.CustomRow("add", CreateButton("Add parameter", () => AddParameter(), preferredWidth: null), spansRow: true);
+        BuildBoneWalkRows(effect);
+    }
+
+    // ADR-0358: the bone walks the anchors cite, edited through VisualEffectAssetEditing so that a refused value leaves the walk as it was.
+    private void BuildBoneWalkRows(InspectorNodeBuilder effect)
+    {
+        var walks = effect.Group("bone_walks", "Bone walks");
+        for (int index = 0; index < _asset!.BoneWalks.Count; index++)
+        {
+            int walkIndex = index;
+            var group = walks.Group($"walk{walkIndex}", $"Walk {walkIndex + 1}  {_asset.BoneWalks[walkIndex].Name}");
+            group.Property(
+                "name",
+                new InspectorProperty<string>(
+                        () => BoneWalkAt(walkIndex)?.Name ?? string.Empty,
+                        value =>
+                        {
+                            RenameBoneWalk(walkIndex, value);
+                            return true;
+                        })
+                    .WithDefaultValue(string.Empty),
+                "Name",
+                "The name the anchors cite; renaming the walk renames their citations.");
+            group.Property(
+                "target",
+                BoneWalkProperty(walkIndex, "Bone walk target", w => w.Target, (w, value) => w.Target = value.Trim(), string.Empty),
+                "Target",
+                "The entity whose skeleton is walked, or a $role. The anchors that cite the walk take it.");
+            group.Property(
+                "child_path",
+                BoneWalkProperty(walkIndex, "Bone walk child path", w => w.ChildPath ?? string.Empty, (w, value) => w.ChildPath = OptionalChildPath(value), string.Empty),
+                "Child path",
+                "Case-sensitive child names separated by '/'. Empty: the target itself.");
+            group.Property(
+                "law",
+                BoneWalkProperty(walkIndex, "Bone walk law", w => w.Law, (w, value) =>
+                {
+                    w.Law = value;
+                    if (value == VisualEffectBoneWalkLaw.Uniform)
+                    {
+                        w.StepMin = VisualEffectBoneWalk.DefaultStepMin;
+                        w.StepMax = null;
+                        w.Initial = 0;
+                    }
+                    else
+                    {
+                        w.StepMax ??= w.StepMin;
+                    }
+                }, VisualEffectBoneWalkLaw.Walk, rebuild: true),
+                "Law",
+                "Walk: the previous rank plus a step drawn between the bounds, modulo the number of bones. Uniform: any rank.");
+            if (BoneWalkAt(walkIndex)?.Law == VisualEffectBoneWalkLaw.Walk)
+            {
+                group.Property(
+                    "step_min",
+                    BoneWalkProperty(walkIndex, "Bone walk step min", w => w.StepMin, (w, value) => w.StepMin = value, VisualEffectBoneWalk.DefaultStepMin)
+                        .WithMetadata(new InspectorPropertyMetadata { Minimum = 0, Step = 1 }),
+                    "Step min",
+                    "The smallest step, 0 or more.");
+                group.Property(
+                    "step_max",
+                    BoneWalkProperty(walkIndex, "Bone walk step max", w => w.StepMax ?? w.StepMin, (w, value) => w.StepMax = value, VisualEffectBoneWalk.DefaultStepMin)
+                        .WithMetadata(new InspectorPropertyMetadata { Minimum = 0, Step = 1 }),
+                    "Step max",
+                    "The largest step, at least the smallest.");
+                group.Property(
+                    "initial",
+                    BoneWalkProperty(walkIndex, "Bone walk initial", w => w.Initial, (w, value) => w.Initial = value, 0)
+                        .WithMetadata(new InspectorPropertyMetadata { Minimum = 0, Step = 1 }),
+                    "Initial rank",
+                    "The previous rank before the first draw.");
+            }
+
+            group.Property(
+                "bones",
+                BoneWalkProperty(walkIndex, "Bone walk bones", w => w.Bones == null ? string.Empty : string.Join(", ", w.Bones), (w, value) =>
+                {
+                    var names = new List<string>();
+                    SetList(names, value);
+                    w.Bones = names.Count == 0 ? null : names;
+                }, string.Empty),
+                "Bones",
+                "Joint names in rank order, separated by commas. Empty: the skin bones of the target, by palette index.");
+            group.CustomRow("remove", CreateButton("Remove", () => RemoveBoneWalk(walkIndex)), spansRow: true);
+        }
+
+        walks.CustomRow("add", CreateButton("Add bone walk", () => AddBoneWalk(), preferredWidth: null), spansRow: true);
+    }
+
+    private InspectorProperty<T> BoneWalkProperty<T>(int index, string label, Func<VisualEffectBoneWalk, T> read, Action<VisualEffectBoneWalk, T> write, T defaultValue, bool rebuild = false)
+    {
+        return new InspectorProperty<T>(
+                () => BoneWalkAt(index) is { } walk ? read(walk) : defaultValue,
+                value => TryEdit(
+                    label,
+                    () => VisualEffectAssetEditing.TryEditBoneWalk(_asset!, index, walk => write(walk, value), out string error) ? null : error,
+                    rebuild))
+            .WithDefaultValue(defaultValue);
     }
 
     private void BuildElementsCategory(InspectorBuilder builder)
@@ -1760,19 +1878,42 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
                     "Case-sensitive child names separated by '/'. Empty: the target itself.");
             }
 
-            // Under targets a bone is never valid (ADR-0354 D9): no list, the text shows what is stored.
-            anchor.Property(
-                "bone",
-                JointOrText(
-                    AnchorProperty(index, "Anchor bone", a => a.Bone ?? string.Empty, (a, value) =>
-                    {
-                        a.Bone = NullIfEmpty(value);
-                        ResetBonePoseSampleIfUnbound(a);
-                    }, string.Empty, rebuild: true),
-                    data.Targets.Count == 0 ? data.Target : null,
-                    data.ChildPath),
-                "Bone",
-                "A joint of the resolved entity. Empty: its root.");
+            if (!data.Position.HasValue && data.Targets.Count == 0)
+            {
+                anchor.Property(
+                    "bone_source",
+                    new InspectorProperty<VisualEffectBoneSource>(
+                            () => AnchorAt(index)?.BoneWalk != null ? VisualEffectBoneSource.Walk : VisualEffectBoneSource.Bone,
+                            value =>
+                            {
+                                TryEdit("Anchor bone source", () => SetBoneSource(index, value), rebuildInspector: true);
+                                return true;
+                            })
+                        .WithDefaultValue(VisualEffectBoneSource.Bone),
+                    "Bone source",
+                    "Bone: a fixed bone, or the root without one. Walk: a bone drawn by a bone walk of the effect when the element starts.");
+            }
+
+            if (data.BoneWalk != null)
+            {
+                BuildBoneWalkSourceRows(anchor, index);
+            }
+            else
+            {
+                // Under targets a bone is never valid (ADR-0354 D9): no list, the text shows what is stored.
+                anchor.Property(
+                    "bone",
+                    JointOrText(
+                        AnchorProperty(index, "Anchor bone", a => a.Bone ?? string.Empty, (a, value) =>
+                        {
+                            a.Bone = NullIfEmpty(value);
+                            ResetBonePoseSampleIfUnbound(a);
+                        }, string.Empty, rebuild: true),
+                        data.Targets.Count == 0 ? data.Target : null,
+                        data.ChildPath),
+                    "Bone",
+                    "A joint of the resolved entity. Empty: its root.");
+            }
         }
 
         if (HasBonePoseSource(data))
@@ -1799,17 +1940,17 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
             "offset",
             AnchorProperty(index, "Anchor offset", a => a.Offset, (a, value) => a.Offset = RoundVector(value), Vector3.Zero),
             "Offset (m)",
-            "In world axes unless Bone-space offset is on.");
+            "In world axes unless the bone or root axes offset is on.");
         anchor.Property(
             "inherit_bone_rotation",
             AnchorProperty(index, "Inherit bone rotation", a => a.InheritBoneRotation, (a, value) => a.InheritBoneRotation = value, false),
-            "Inherit bone rotation",
-            "Off: use the element orientation. On: requires a single target with a named bone.");
+            "Inherit rotation (bone or root)",
+            "Off: use the element orientation. On: the rotation of the bone, or of the root of the single target without a bone.");
         anchor.Property(
             "offset_in_bone_space",
             AnchorProperty(index, "Bone-space offset", a => a.OffsetInBoneSpace, (a, value) => a.OffsetInBoneSpace = value, false),
-            "Bone-space offset",
-            "Off: world axes. On: use the rigid axes of the named bone on a single target.");
+            "Offset in bone or root axes",
+            "Off: world axes. On: the rigid axes of the bone, or of the root of the single target without a bone.");
         anchor.Property(
             "project_to_height",
             AnchorProperty(index, "Project to world Y", a => a.GroundHeight.HasValue, (a, value) => a.GroundHeight = value ? a.GroundHeight ?? 0f : null, false),
@@ -1841,6 +1982,80 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
             AnchorProperty(index, "Anchor offset add", a => string.Join(", ", a.OffsetAddParameters), (a, value) => SetList(a.OffsetAddParameters, value), string.Empty),
             "Offset add parameters",
             "Three play parameter names (x, y, z) added to the offset. Empty: none.");
+    }
+
+    // ADR-0358: the walk an anchor draws its bone from, and the bone it drew at the step the preview shows (O18).
+    private void BuildBoneWalkSourceRows(InspectorNodeBuilder anchor, int index)
+    {
+        var walks = new List<PreviewJoint>(_asset!.BoneWalks.Count);
+        for (int walk = 0; walk < _asset.BoneWalks.Count; walk++)
+        {
+            walks.Add(new PreviewJoint(_asset.BoneWalks[walk].Name, walk, IsSkinBone: true));
+        }
+
+        anchor.Property(
+            "bone_walk",
+            new PreviewJointProperty(
+                walks,
+                () => AnchorAt(index)?.BoneWalk,
+                value => TryEdit("Anchor bone walk", () => SetBoneWalk(index, value), rebuildInspector: true)),
+            "Bone walk",
+            "The bone walk of the effect that draws the bone. The anchor takes the target and child path of the walk.");
+        anchor.Property(
+            "drawn_bone",
+            new InspectorProperty<string>(() => DescribeDrawnBone(index)),
+            "Drawn bone",
+            "The bone the element drew at the step the preview shows.");
+    }
+
+    private string DescribeDrawnBone(int index)
+        => _viewport?.Playback is { } playback && playback.TryGetDrawnBone(index, out string joint) ? joint : "(not drawn yet)";
+
+    private string? SetBoneSource(int index, VisualEffectBoneSource source)
+    {
+        if (AnchorAt(index) is not { } anchor)
+        {
+            return "This element has no anchor.";
+        }
+
+        if (source == VisualEffectBoneSource.Bone)
+        {
+            anchor.BoneWalk = null;
+            return null;
+        }
+
+        if (_asset!.BoneWalks.Count == 0)
+        {
+            return "Add a bone walk to the effect first.";
+        }
+
+        return anchor.BoneWalk != null ? null : SetBoneWalk(index, _asset.BoneWalks[0].Name);
+    }
+
+    private string? SetBoneWalk(int index, string? name)
+    {
+        if (AnchorAt(index) is not { } anchor)
+        {
+            return "This element has no anchor.";
+        }
+
+        if (name == null)
+        {
+            anchor.BoneWalk = null;
+            return null;
+        }
+
+        VisualEffectBoneWalk? walk = _asset!.BoneWalks.Find(candidate => candidate.Name == name);
+        if (walk == null)
+        {
+            return $"The effect has no bone walk named '{name}'.";
+        }
+
+        anchor.Bone = null;
+        anchor.BoneWalk = walk.Name;
+        anchor.Target = walk.Target;
+        anchor.ChildPath = walk.ChildPath;
+        return null;
     }
 
     private void BuildTrackRows(InspectorNodeBuilder group, int index)
@@ -2311,7 +2526,14 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
             // Under targets a bone is never valid (ADR-0354 D9): nothing is cited there, as nothing is listed.
             if (AnchorAt(element) is { } anchor && anchor.Targets.Count == 0)
             {
-                AddHighlightedJoint(standIn, anchor.Target, anchor.ChildPath, anchor.Bone);
+                if (anchor.BoneWalk != null)
+                {
+                    AddBoneWalkCandidates(standIn, anchor);
+                }
+                else
+                {
+                    AddHighlightedJoint(standIn, anchor.Target, anchor.ChildPath, anchor.Bone);
+                }
             }
 
             if (ElementAt<VisualEffectParticlesElement>(element)?.VelocityFrame is { } frame)
@@ -2326,6 +2548,35 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
         }
 
         _viewportPanel?.SetHighlightedJoints(_highlightedJoints);
+    }
+
+    // ADR-0358, O18: the candidates of the cited walk, as the joints a fixed bone cites: the named joints, or the skin bones.
+    private void AddBoneWalkCandidates(CasaEngine.Framework.Scene.Entities.Entity standIn, EffectAnchorData anchor)
+    {
+        if (_asset!.BoneWalks.Find(walk => walk.Name == anchor.BoneWalk) is not { } walk)
+        {
+            return;
+        }
+
+        if (walk.Bones != null)
+        {
+            foreach (string bone in walk.Bones)
+            {
+                AddHighlightedJoint(standIn, walk.Target, walk.ChildPath, bone);
+            }
+
+            return;
+        }
+
+        var joints = new List<PreviewJoint>();
+        VisualEffectPreviewViewport.CollectJoints(standIn, walk.Target, walk.ChildPath, joints);
+        foreach (PreviewJoint joint in joints)
+        {
+            if (joint.IsSkinBone)
+            {
+                AddHighlightedJoint(standIn, walk.Target, walk.ChildPath, joint.Name);
+            }
+        }
     }
 
     private void AddHighlightedJoint(CasaEngine.Framework.Scene.Entities.Entity standIn, string? target, string? childPath, string? bone)
@@ -2567,6 +2818,9 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
         return false;
     }
 
+    private VisualEffectBoneWalk? BoneWalkAt(int index)
+        => _asset != null && index >= 0 && index < _asset.BoneWalks.Count ? _asset.BoneWalks[index] : null;
+
     private VisualEffectParameter? ParameterAt(int index)
         => _asset != null && index >= 0 && index < _asset.Parameters.Count ? _asset.Parameters[index] : null;
 
@@ -2595,7 +2849,8 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
 
     private static bool HasBonePoseSource(EffectAnchorData anchor)
         => GetAnchorSource(anchor) == VisualEffectAnchorSource.Target && anchor.Targets.Count == 0
-            && !string.IsNullOrWhiteSpace(anchor.Target) && !string.IsNullOrWhiteSpace(anchor.Bone);
+            && !string.IsNullOrWhiteSpace(anchor.Target)
+            && (!string.IsNullOrWhiteSpace(anchor.Bone) || !string.IsNullOrWhiteSpace(anchor.BoneWalk));
 
     private static void ResetBonePoseSampleIfUnbound(EffectAnchorData anchor)
     {
@@ -2630,6 +2885,7 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
         anchor.Target = null;
         anchor.ChildPath = null;
         anchor.Bone = null;
+        anchor.BoneWalk = null;
         anchor.BonePoseSample = EffectBonePoseSample.CurrentLogicalPose;
         anchor.Targets.Clear();
         switch (source)

@@ -136,6 +136,7 @@ public sealed record VisualEffectPreviewAssessment(
                         anchor.Targets.Clear();
                         anchor.ChildPath = null;
                         anchor.Bone = null;
+                        anchor.BoneWalk = null;
                         anchor.Position = Vector3.Zero;
                         string? neutralFailure = probe(single);
                         if (neutralFailure != null)

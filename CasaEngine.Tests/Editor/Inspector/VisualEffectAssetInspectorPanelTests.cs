@@ -1483,4 +1483,98 @@ public sealed class VisualEffectAssetInspectorPanelTests : IDisposable
         Assert.True(EditorHistoryService.Current.Undo());
         Assert.Equal(1, MeshOf(panel).Flipbook!.Columns);
     }
+
+    // ---- Bone walks and the bone source of an anchor (ADR-0358) ----
+
+    private const string FirstWalk = "effect/bone_walks/walk0";
+
+    [Fact]
+    public void A_Bone_Walk_Is_Added_Edited_And_Undone_From_The_Effect_Rows()
+    {
+        using var panel = OpenJoints();
+        Assert.True(panel.AddBoneWalk());
+        panel.FlushPendingRefresh();
+
+        Assert.Equal("walk1", InspectorAdoptionAssert.Property<string>(panel.Inspector!, $"{FirstWalk}/name").GetValue());
+        Assert.Equal("$target", InspectorAdoptionAssert.Property<string>(panel.Inspector!, $"{FirstWalk}/target").GetValue());
+        Assert.Equal(VisualEffectBoneWalkLaw.Walk, InspectorAdoptionAssert.Property<VisualEffectBoneWalkLaw>(panel.Inspector!, $"{FirstWalk}/law").GetValue());
+        Assert.True(InspectorAdoptionAssert.Property<int>(panel.Inspector!, $"{FirstWalk}/step_max").TrySetValue(16));
+        Assert.Equal(16, panel.Asset!.BoneWalks[0].StepMax);
+
+        Assert.True(InspectorAdoptionAssert.Property<string>(panel.Inspector!, $"{FirstWalk}/bones").TrySetValue("Root, Hand"));
+        Assert.Equal(["Root", "Hand"], panel.Asset!.BoneWalks[0].Bones!);
+
+        // Going uniform clears the fields of the walk law, which the format refuses with it.
+        Assert.True(InspectorAdoptionAssert.Property<VisualEffectBoneWalkLaw>(panel.Inspector!, $"{FirstWalk}/law").TrySetValue(VisualEffectBoneWalkLaw.Uniform));
+        VisualEffectBoneWalk walk = panel.Asset!.BoneWalks[0];
+        Assert.Equal((VisualEffectBoneWalkLaw.Uniform, VisualEffectBoneWalk.DefaultStepMin, (int?)null, 0), (walk.Law, walk.StepMin, walk.StepMax, walk.Initial));
+        Assert.Empty(panel.Asset!.Validate().Errors);
+
+        EditorHistoryService.Current.SetActiveContext(Context);
+        Assert.True(EditorHistoryService.Current.Undo());
+        Assert.Equal((VisualEffectBoneWalkLaw.Walk, (int?)16), (panel.Asset!.BoneWalks[0].Law, panel.Asset!.BoneWalks[0].StepMax));
+
+        Assert.True(panel.RemoveBoneWalk(0));
+        Assert.Empty(panel.Asset!.BoneWalks);
+    }
+
+    [Fact]
+    public void The_Bone_Source_Of_An_Anchor_Takes_A_Bone_Walk_And_Gives_The_Bone_Back_On_Undo()
+    {
+        using var panel = OpenJoints();
+        var source = InspectorAdoptionAssert.Property<VisualEffectBoneSource>(panel.Inspector!, $"{JointAnchor}/bone_source");
+        Assert.Equal(VisualEffectBoneSource.Bone, source.GetValue());
+
+        // No walk to draw from: refused, the bone stays.
+        source.TrySetValue(VisualEffectBoneSource.Walk);
+        Assert.Equal("tip_socket", ((VisualEffectParticlesElement)panel.Asset!.Elements[0]).Anchor!.Bone);
+        Assert.Contains("bone walk", panel.StatusMessage);
+
+        Assert.True(panel.AddBoneWalk());
+        panel.FlushPendingRefresh();
+        InspectorAdoptionAssert.Property<VisualEffectBoneSource>(panel.Inspector!, $"{JointAnchor}/bone_source").TrySetValue(VisualEffectBoneSource.Walk);
+        EffectAnchorData anchor = ((VisualEffectParticlesElement)panel.Asset!.Elements[0]).Anchor!;
+        Assert.Equal(("walk1", (string?)null, "$target"), (anchor.BoneWalk, anchor.Bone, anchor.Target));
+        Assert.Empty(panel.Asset!.Validate().Errors);
+
+        panel.FlushPendingRefresh();
+        var walk = InspectorAdoptionAssert.Property<CutsceneChoice>(panel.Inspector!, $"{JointAnchor}/bone_walk");
+        Assert.Equal(new CutsceneChoice("walk1", "walk1"), walk.GetValue());
+        Assert.Equal(["(none)", "walk1"], JointLabels(walk));
+        Assert.Equal("(not drawn yet)", InspectorAdoptionAssert.Property<string>(panel.Inspector!, $"{JointAnchor}/drawn_bone").GetValue());
+
+        // The walk is cited: removing it is refused, renaming it renames the citation.
+        Assert.False(panel.RemoveBoneWalk(0));
+        Assert.Single(panel.Asset!.BoneWalks);
+        Assert.True(panel.RenameBoneWalk(0, "sparks"));
+        Assert.Equal("sparks", anchor.BoneWalk);
+
+        EditorHistoryService.Current.SetActiveContext(Context);
+        Assert.True(EditorHistoryService.Current.Undo());
+        Assert.True(EditorHistoryService.Current.Undo());
+        anchor = ((VisualEffectParticlesElement)panel.Asset!.Elements[0]).Anchor!;
+        Assert.Equal(((string?)null, "tip_socket"), (anchor.BoneWalk, anchor.Bone));
+    }
+
+    [Fact]
+    public void Selecting_An_Element_On_A_Bone_Walk_Highlights_The_Candidates_Of_The_Walk()
+    {
+        using var panel = OpenJoints();
+        var standIn = new CasaEngine.Framework.Scene.Entities.Entity { Name = "Actor", RootComponent = ActorMesh() };
+        Assert.True(panel.AddBoneWalk());
+        panel.FlushPendingRefresh();
+        InspectorAdoptionAssert.Property<VisualEffectBoneSource>(panel.Inspector!, $"{JointAnchor}/bone_source").TrySetValue(VisualEffectBoneSource.Walk);
+        panel.SetStandInForTests(standIn);
+        panel.FlushPendingRefresh();
+
+        Assert.True(panel.Selection.Select(panel.Selection.GetId("elements/element0")));
+        panel.FlushPendingRefresh();
+        // The skin bones of the stand-in; the velocity frame cites "arm", which it lacks.
+        Assert.Equal([Highlight(standIn, "Root"), Highlight(standIn, "Hand")], panel.HighlightedJoints);
+
+        Assert.True(InspectorAdoptionAssert.Property<string>(panel.Inspector!, $"{FirstWalk}/bones").TrySetValue("Hand"));
+        Assert.True(panel.Selection.Select(panel.Selection.GetId("elements/element0")));
+        panel.FlushPendingRefresh();
+        Assert.Equal([Highlight(standIn, "Hand")], panel.HighlightedJoints);
+    }
 }
