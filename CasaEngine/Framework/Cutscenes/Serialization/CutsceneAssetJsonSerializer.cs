@@ -184,11 +184,7 @@ public static class CutsceneAssetJsonSerializer
                 break;
 
             case FadeScreenCutsceneActionData fadeScreenAction:
-                node["r"] = fadeScreenAction.R;
-                node["g"] = fadeScreenAction.G;
-                node["b"] = fadeScreenAction.B;
-                node["duration_seconds"] = fadeScreenAction.DurationSeconds;
-                node["blend_mode"] = fadeScreenAction.BlendMode.ToString();
+                SaveFadeScreen(fadeScreenAction, node);
                 break;
 
             case WaitFramesCutsceneActionData waitFramesAction:
@@ -547,14 +543,7 @@ public static class CutsceneAssetJsonSerializer
                 TargetVolume = node["target_volume"]?.GetSingle() ?? 0f,
                 DurationSeconds = node["duration_seconds"]?.GetSingle() ?? 0f,
             },
-            CutsceneActionTypes.FadeScreen => new FadeScreenCutsceneActionData
-            {
-                R = node["r"]?.GetByte() ?? 0,
-                G = node["g"]?.GetByte() ?? 0,
-                B = node["b"]?.GetByte() ?? 0,
-                DurationSeconds = node["duration_seconds"]?.GetSingle() ?? 0f,
-                BlendMode = ParseBlendMode(node["blend_mode"]),
-            },
+            CutsceneActionTypes.FadeScreen => LoadFadeScreen(node),
             CutsceneActionTypes.WaitFrames => LoadWaitFrames(node),
             CutsceneActionTypes.FadeScreenFrames => LoadFadeScreenFrames(node),
             CutsceneActionTypes.OpenScreen => new OpenScreenCutsceneActionData { Target = ReadTarget(node) },
@@ -608,6 +597,74 @@ public static class CutsceneAssetJsonSerializer
         };
         action.Lifetime = ReadEnum<CutsceneAudioLifetime>(node, "lifetime", action.FormatErrors) ?? CutsceneAudioLifetime.World;
         return action;
+    }
+
+    /// <summary>
+    /// The colour-only keys are read as before; the keys of the explicit form (ADR-0340) are read like those of
+    /// FadeScreenFrames, absent ones staying null.
+    /// </summary>
+    private static FadeScreenCutsceneActionData LoadFadeScreen(JObject node)
+    {
+        var action = new FadeScreenCutsceneActionData
+        {
+            R = node["r"]?.GetByte() ?? 0,
+            G = node["g"]?.GetByte() ?? 0,
+            B = node["b"]?.GetByte() ?? 0,
+            DurationSeconds = node["duration_seconds"]?.GetSingle() ?? 0f,
+            BlendMode = ParseBlendMode(node["blend_mode"]),
+            HasColourChannels = node["r"] != null || node["g"] != null || node["b"] != null,
+        };
+        action.From = ReadColor(node, "from", action.FormatErrors);
+        action.To = ReadColor(node, "to", action.FormatErrors);
+        action.Layer = ReadEnum<ScreenEffectLayer>(node, "layer", action.FormatErrors);
+        action.WipeEdge = ReadEnum<ScreenWipeEdge>(node, "wipe_edge", action.FormatErrors);
+        action.WipeFrom = ReadNumber(node, "wipe_from", action.FormatErrors);
+        action.WipeTo = ReadNumber(node, "wipe_to", action.FormatErrors);
+        return action;
+    }
+
+    /// <summary>The colour-only form writes what it always wrote; the explicit form writes only the keys that are set.</summary>
+    private static void SaveFadeScreen(FadeScreenCutsceneActionData action, JObject node)
+    {
+        if (!action.IsExplicit || action.HasColourChannels)
+        {
+            node["r"] = action.R;
+            node["g"] = action.G;
+            node["b"] = action.B;
+        }
+
+        node["duration_seconds"] = action.DurationSeconds;
+        node["blend_mode"] = action.BlendMode.ToString();
+
+        if (action.From is { } from)
+        {
+            node["from"] = SaveColor(from);
+        }
+
+        if (action.To is { } to)
+        {
+            node["to"] = SaveColor(to);
+        }
+
+        if (action.Layer is { } layer)
+        {
+            node["layer"] = layer.ToString();
+        }
+
+        if (action.WipeEdge is { } wipeEdge)
+        {
+            node["wipe_edge"] = wipeEdge.ToString();
+        }
+
+        if (action.WipeFrom is { } wipeFrom)
+        {
+            node["wipe_from"] = wipeFrom;
+        }
+
+        if (action.WipeTo is { } wipeTo)
+        {
+            node["wipe_to"] = wipeTo;
+        }
     }
 
     private static WaitFramesCutsceneActionData LoadWaitFrames(JObject node)

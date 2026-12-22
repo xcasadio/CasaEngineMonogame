@@ -222,7 +222,7 @@ Aucune : les choix sont dans « Points à valider ». Contraintes de cadrage don
 - Commit : `feat(rendering): ramp a screen wipe over seconds`
 - Note (2026-12-22) : surcharge `StartFade(…, ScreenWipeEdge, float, float)` et `RampSerial` ajoutés ; validation du balayage factorisée (`ValidateWipe`) entre les deux surcharges. Build de `CasaEngine.Tests` (moteur compris) : 0 erreur ; `ScreenEffectServiceTests` + `FrameCutsceneActionsTests` : tous passent. Le sous-module MGUI et NvgSharp du worktree ont dû être initialisés (`git submodule update --init --reference`) pour builder.
 
-### ⏳ T1.2 — Action `FadeScreen` : départ, alpha, calque, balayage
+### ✅ T1.2 — Action `FadeScreen` : départ, alpha, calque, balayage
 
 - Objectif : la forme explicite de `FadeScreen` (P1, P2, P3).
 - Fichiers : `CasaEngine/Framework/Cutscenes/FadeScreenCutsceneActionData.cs`, `Serialization/CutsceneAssetJsonSerializer.cs`, `CutsceneValidator.cs`, `CutsceneActionCoroutineFactory.cs`, `CasaEngine.Tests/Cutscenes/ScreenAndWorldCutsceneActionsTests.cs` (ou un fichier de test voisin `SecondsFadeCutsceneActionTests.cs`).
@@ -234,6 +234,7 @@ Aucune : les choix sont dans « Points à valider ». Contraintes de cadrage don
   5. Tests : la forme ancienne donne exactement les mêmes valeurs qu'avant ; forme explicite au-dessus de l'UI, alpha de départ et d'arrivée, balayage, durée nulle, fichier aller-retour, erreurs de validation.
 - Validation : build, tests.
 - Commit : `feat(cutscenes): fade the screen over seconds from an explicit colour, layer and wipe`
+- Note (2026-12-22) : forme explicite dès qu'une clé `from`, `to`, `layer` ou `wipe_*` est présente (`IsExplicit`) ; `HasColourChannels` mémorise `r`/`g`/`b` du fichier ; calque `BelowUI` par défaut ; fin par `WaitForScreenRampInstruction` (`IsFading` ou `RampSerial`). Nouveau `CasaEngine.Tests/Cutscenes/SecondsFadeCutsceneActionTests.cs`. `dotnet build CasaEngine.MonoGame.sln` : 0 erreur ; suite complète : 12520 réussis, 2 échecs connus instables (allocation `WalkMeshStep_WithSolidsAndPush_DoesNotAllocate`, `OpenAlCallbackDeviceLossTests`), réussis relancés seuls. O1 : `CoroutineUpdateContext` porte un `DeltaTime` mis à l'échelle et un `TimeScale` ; la forme explicite ne dépend plus de ce compteur (P3), la forme ancienne est inchangée.
 
 ### ⏳ T1.3 — Éditeur : nouvelles clés de `FadeScreen`
 

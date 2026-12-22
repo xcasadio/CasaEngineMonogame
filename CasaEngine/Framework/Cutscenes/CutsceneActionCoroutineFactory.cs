@@ -144,9 +144,23 @@ internal static class CutsceneActionCoroutineFactory
 
             case FadeScreenCutsceneActionData fadeScreenAction:
                 ScreenEffectService fadeScreenService = GetScreenEffectService(world, owner);
-                if (fadeScreenService != null)
+                if (fadeScreenService == null)
+                {
+                    break;
+                }
+
+                if (!fadeScreenAction.IsExplicit)
                 {
                     yield return new FadeScreenInstruction(fadeScreenService, fadeScreenAction);
+                    break;
+                }
+
+                // The explicit form (ADR-0340): like FadeScreenFrames, the layer is set and the ramp started during this
+                // very update, and the action ends with the service's ramp, on the clock that draws it.
+                StartExplicitScreenFade(fadeScreenService, fadeScreenAction);
+                if (fadeScreenService.IsFading)
+                {
+                    yield return new WaitForScreenRampInstruction(fadeScreenService);
                 }
 
                 break;
@@ -971,6 +985,34 @@ internal static class CutsceneActionCoroutineFactory
     {
         Logs.WriteError($"Cutscene action failed: {reason}");
         owner.MarkRuntimeFailure(reason, playToken);
+    }
+
+    /// <summary>Sets the layer and starts the ramp of the explicit form of FadeScreen (ADR-0340).</summary>
+    private static void StartExplicitScreenFade(ScreenEffectService service, FadeScreenCutsceneActionData action)
+    {
+        Color from = action.From.GetValueOrDefault();
+        Color to = action.To.GetValueOrDefault();
+        float duration = Math.Max(0f, action.DurationSeconds);
+        service.Layer = action.Layer.GetValueOrDefault(ScreenEffectLayer.BelowUI);
+        if (action.WipeEdge is { } wipeEdge)
+        {
+            service.StartFade(
+                from.R, from.G, from.B, from.A,
+                to.R, to.G, to.B, to.A,
+                duration,
+                action.BlendMode,
+                wipeEdge,
+                action.WipeFrom.GetValueOrDefault(1f),
+                action.WipeTo.GetValueOrDefault(1f));
+        }
+        else
+        {
+            service.StartFade(
+                from.R, from.G, from.B, from.A,
+                to.R, to.G, to.B, to.A,
+                duration,
+                action.BlendMode);
+        }
     }
 
     private static ScreenEffectService GetScreenEffectService(World world, CutsceneDirector owner)
@@ -2007,6 +2049,26 @@ internal static class CutsceneActionCoroutineFactory
             _elapsed += context.DeltaTime;
             return _elapsed >= _duration;
         }
+    }
+
+    /// <summary>
+    /// Completes when the ramp of the service that was current when this instruction was built is over, or when another
+    /// ramp or overlay replaced it (<see cref="ScreenEffectService.RampSerial"/>, ADR-0340). It keeps no clock of its own:
+    /// the service is advanced by whatever draws it.
+    /// </summary>
+    private sealed class WaitForScreenRampInstruction : ICoroutineInstruction
+    {
+        private readonly ScreenEffectService _service;
+        private readonly int _rampSerial;
+
+        public WaitForScreenRampInstruction(ScreenEffectService service)
+        {
+            _service = service;
+            _rampSerial = service.RampSerial;
+        }
+
+        public bool IsCompleted(CoroutineUpdateContext context)
+            => !_service.IsFading || _service.RampSerial != _rampSerial;
     }
 
     /// <summary>Completes once no video of the screen is playing: each has ended or been skipped.</summary>

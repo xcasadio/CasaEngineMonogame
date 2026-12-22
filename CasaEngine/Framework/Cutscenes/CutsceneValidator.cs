@@ -150,6 +150,11 @@ public static class CutsceneValidator
                     result.AddError(path, "FadeScreen.duration_seconds must be greater than or equal to zero.");
                 }
 
+                if (fadeScreenAction.IsExplicit)
+                {
+                    ValidateExplicitFadeScreen(fadeScreenAction, path, result);
+                }
+
                 break;
 
             case WaitFramesCutsceneActionData waitFramesAction:
@@ -510,24 +515,44 @@ public static class CutsceneValidator
         }
     }
 
+    /// <summary>
+    /// The explicit form of FadeScreen (ADR-0340): <c>from</c> and <c>to</c> required, no <c>r</c>, <c>g</c> or <c>b</c>,
+    /// a well-formed layer, and the wipe rules of FadeScreenFrames.
+    /// </summary>
+    private static void ValidateExplicitFadeScreen(FadeScreenCutsceneActionData action, string path, CutsceneValidationResult result)
+    {
+        const string actionName = "FadeScreen";
+        ValidateRequired(action.From, "from", action.FormatErrors, path, actionName, result);
+        ValidateRequired(action.To, "to", action.FormatErrors, path, actionName, result);
+        ReportFormatError("layer", action.FormatErrors, path, actionName, result);
+        if (action.HasColourChannels)
+        {
+            result.AddError(path, $"{actionName}.r, g and b belong to the colour-only form: with from, to, layer or a wipe, give the target colour in to.");
+        }
+
+        ValidateWipe(action.WipeEdge, action.WipeFrom, action.WipeTo, action.FormatErrors, path, actionName, result);
+    }
+
     /// <summary>Reports what the loader found malformed in an optional field.</summary>
     private static void ValidateWipe(FadeScreenFramesCutsceneActionData action, string path, CutsceneValidationResult result)
-    {
-        const string actionName = "FadeScreenFrames";
-        ReportFormatError("wipe_edge", action.FormatErrors, path, actionName, result);
-        ReportFormatError("wipe_from", action.FormatErrors, path, actionName, result);
-        ReportFormatError("wipe_to", action.FormatErrors, path, actionName, result);
+        => ValidateWipe(action.WipeEdge, action.WipeFrom, action.WipeTo, action.FormatErrors, path, "FadeScreenFrames", result);
 
-        var hasEdge = action.WipeEdge.HasValue || action.FormatErrors.ContainsKey("wipe_edge");
-        ValidateWipeCoverage(action.WipeFrom, "wipe_from", hasEdge, action.FormatErrors, path, result);
-        ValidateWipeCoverage(action.WipeTo, "wipe_to", hasEdge, action.FormatErrors, path, result);
-        if (!hasEdge && (action.WipeFrom.HasValue || action.WipeTo.HasValue || action.FormatErrors.ContainsKey("wipe_from") || action.FormatErrors.ContainsKey("wipe_to")))
+    private static void ValidateWipe(ScreenWipeEdge? wipeEdge, float? wipeFrom, float? wipeTo, Dictionary<string, string> formatErrors, string path, string actionName, CutsceneValidationResult result)
+    {
+        ReportFormatError("wipe_edge", formatErrors, path, actionName, result);
+        ReportFormatError("wipe_from", formatErrors, path, actionName, result);
+        ReportFormatError("wipe_to", formatErrors, path, actionName, result);
+
+        var hasEdge = wipeEdge.HasValue || formatErrors.ContainsKey("wipe_edge");
+        ValidateWipeCoverage(wipeFrom, "wipe_from", hasEdge, formatErrors, path, actionName, result);
+        ValidateWipeCoverage(wipeTo, "wipe_to", hasEdge, formatErrors, path, actionName, result);
+        if (!hasEdge && (wipeFrom.HasValue || wipeTo.HasValue || formatErrors.ContainsKey("wipe_from") || formatErrors.ContainsKey("wipe_to")))
         {
             result.AddError(path, $"{actionName}.wipe_edge is required with wipe_from and wipe_to.");
         }
     }
 
-    private static void ValidateWipeCoverage(float? value, string key, bool hasEdge, Dictionary<string, string> formatErrors, string path, CutsceneValidationResult result)
+    private static void ValidateWipeCoverage(float? value, string key, bool hasEdge, Dictionary<string, string> formatErrors, string path, string actionName, CutsceneValidationResult result)
     {
         if (formatErrors.ContainsKey(key))
         {
@@ -538,12 +563,12 @@ public static class CutsceneValidator
         {
             if (hasEdge)
             {
-                result.AddError(path, $"FadeScreenFrames.{key} is required with a wipe_edge.");
+                result.AddError(path, $"{actionName}.{key} is required with a wipe_edge.");
             }
         }
         else if (!ScreenEffectService.IsValidCoverage(value.Value))
         {
-            result.AddError(path, $"FadeScreenFrames.{key} must be a number from 0 to 1, but is {value.Value.ToString(System.Globalization.CultureInfo.InvariantCulture)}.");
+            result.AddError(path, $"{actionName}.{key} must be a number from 0 to 1, but is {value.Value.ToString(System.Globalization.CultureInfo.InvariantCulture)}.");
         }
     }
 
