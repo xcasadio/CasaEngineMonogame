@@ -316,7 +316,7 @@ Aucun format de matériau ni de modèle ne change.
   - Constat hors périmètre : aucune ombre de soldat n'est visible sur le sol de la démo, même à la quantité 0 ; la cause n'a pas été cherchée. L'ombre rongée reste prouvée par le test GPU de T1.2.
 - Commit : `docs(effects): document and sample skinned mesh dissolve`
 
-### ⏳ T1.7 — Recette sur captures
+### ✅ T1.7 — Recette sur captures
 
 - Objectif : faire valider l'aspect par l'auteur.
 - Étapes :
@@ -324,6 +324,11 @@ Aucun format de matériau ni de modèle ne change.
   2. Mesures écrites sous la planche : part des pixels du modèle restants à chaque quantité, couleur relevée dans la bande. La planche dit que les variantes `alpha` et `additive` ne projettent pas d'ombre, comme avant ce chantier (P8) ; seule la variante opaque montre l'ombre rongée.
   3. Remettre la planche à l'auteur ; la tâche reste 🧪 jusqu'à sa réponse, citée mot pour mot dans ce plan.
 - Validation : réponse de l'auteur.
+- Fait le 2026-12-22. L'auteur a vu les captures de `D:/development/r7-runs/model-dissolve-20261222/` et répondu : « OK, corrige les réserves, fusionne ». Constats acceptés tels quels :
+  - La part rongée n'est pas linéaire en la quantité (100 / 87,8 / 42,9 / 6,5 / 0 % aux quantités 0 ; 0,25 ; 0,5 ; 0,75 ; 1) : acceptée, la forme de la courbe se règle par les clés de la piste (P10).
+  - Dans un trou, l'intérieur du corps paraît creux (faces arrière non dessinées) : noté, non corrigé.
+  - Aucune ombre au sol visible dans la démo : le rejet dans l'ombre est couvert par le test GPU (`TheShadowAndTheSceneDepth_OfAnOpaqueBody_AreEatenLikeItsColour`).
+  - Réserves du vérificateur (T1.8) appliquées après la recette, un commit chacune : réserves 1 et 2 (deux tests, mutants R03 et R04 tués), réserve 3 (texte de l'ADR-0359 et de T1.1), réserve 4 (cinq avertissements retirés sans changement de comportement ; build des deux solutions 0 erreur, suite complète 13 946 réussis, 0 échec).
 - Commit : `docs(tasks): record the model dissolve recipe`
 
 ### ✅ T1.8 — Vérification indépendante
