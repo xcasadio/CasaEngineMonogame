@@ -188,7 +188,7 @@ Piste `rotation` (élément `mesh` seulement) et objet `flipbook` d'un `mesh` :
 
 ## Phase 1 — Rotation, flipbook de `mesh`, rangée des particules (points 1 à 3)
 
-### ⏳ T1.1 — Format `.vfx` v6 et `.particle` v6
+### ✅ T1.1 — Format `.vfx` v6 et `.particle` v6
 
 - Objectif : modèle, sérialisation et validation des trois ajouts de la phase 1.
 - Fichiers : `CasaEngine/Framework/Effects/VisualEffectElements.cs` (`VisualEffectProperty.Rotation` ajouté en dernier, `IsAllowed` : `mesh` seulement ; `VisualEffectMeshFlipbook`, `VisualEffectMeshElement.Flipbook`), `VisualEffectAsset.cs` (`MeshMotionVersion = 6`, `CurrentVersion = 6`), `Serialization/VisualEffectAssetJsonSerializer.cs`, `VisualEffectValidator.cs` ; `CasaEngine/Framework/Particles/Authoring/ParticleEmitterDefinition.cs` (`ParticleFlipbookModule.Animation`, `RowMode`, `Row`, validation), `ParticleEffectAsset.cs`, `Serialization/ParticleEffectAssetJsonSerializer.cs` ; tests `CasaEngine.Tests/Effects/VisualEffectMeshMotionFormatTests.cs`, `CasaEngine.Tests/Particles/ParticleFlipbookRowFormatTests.cs`.
@@ -200,6 +200,7 @@ Piste `rotation` (élément `mesh` seulement) et objet `flipbook` d'un `mesh` :
   5. **Empreinte des `.particle` (R4).** Aucun test d'empreinte des `.particle` de `Projects/` n'existe à `a065f1ec1` (celui des `.vfx` est `VisualEffectTrailFormatTests.ProjectEffects_AreWrittenBackWithTheBytesOfTheBaseCommit`) : T1.1 le crée, sur le même modèle (SHA-256 du texte que le sérialiseur de la base écrit pour chaque `.particle`, version relue égale, deux écritures identiques). Les échantillons créés par ce plan (`MeshMotion.vfx` et son `.particle` en T1.6, `AnchorDraws.vfx` en T2.5) n'ont pas d'empreinte de la base : ils entrent dans la liste des fichiers des deux tests comme le `HandTrail.vfx` d'ADR-0353, relus et réécrits à leur version (6 ou 7) avec les octets de leur fichier.
 - Validation : build moteur ; tests du format et suite `Effects` et `Particles`.
 - Commit : `feat(effects): add mesh rotation tracks, mesh flipbooks and particle row modes to the formats`
+- Fait (2026-12-22) : formats, validation et tests (`VisualEffectMeshMotionFormatTests`, `ParticleFlipbookRowFormatTests`, `ParticleProjectFilesFormatTests` pour R4, 16 `.particle` de `Projects/` avec les empreintes du sérialiseur de la base). Corrections liées : les tests qui attendaient la version 5 comme version courante (`ParticleEffectAssetJsonSerializerTests`, `VisualEffectTrailFormatTests`) et `VisualEffectAssetEditing.GetDefaultValue`, qui doit connaître la nouvelle propriété (défaut zéro, 8 pistes au lieu de 7). Build des deux solutions : 0 erreur ; suite complète : 13 912 réussis, 0 échec.
 
 ### ⏳ T1.2 — Piste de rotation au runtime
 

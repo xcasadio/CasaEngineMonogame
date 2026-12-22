@@ -42,6 +42,11 @@ public static class VisualEffectAssetJsonSerializer
             version = VisualEffectAsset.TrailVersion;
         }
 
+        if (asset.Elements.Exists(UsesMeshMotion))
+        {
+            version = VisualEffectAsset.MeshMotionVersion;
+        }
+
         node["version"] = version;
         node["schema_version"] = version;
         node["duration_seconds"] = asset.DurationSeconds;
@@ -136,6 +141,19 @@ public static class VisualEffectAssetJsonSerializer
                 AddError(errors, Join(path, "type"), "trail requires visual effect version 5.");
             }
 
+            if (element != null && version < VisualEffectAsset.MeshMotionVersion)
+            {
+                if (element.FindTrack(VisualEffectProperty.Rotation) != null)
+                {
+                    AddError(errors, Join(path, "tracks.rotation"), "requires visual effect version 6.");
+                }
+
+                if (element is VisualEffectMeshElement { Flipbook: not null })
+                {
+                    AddError(errors, Join(path, "flipbook"), "requires visual effect version 6.");
+                }
+            }
+
             if (element != null)
             {
                 if (version < VisualEffectAsset.ExtendedAnchorVersion && UsesExtendedPlacement(element))
@@ -150,6 +168,10 @@ public static class VisualEffectAssetJsonSerializer
 
     public static bool CanMigrate(int version)
         => version > 0 && version <= VisualEffectAsset.CurrentVersion;
+
+    // ADR-0357: a rotation track (on any element, so that the validator reports it where it is not allowed) or a mesh flipbook.
+    private static bool UsesMeshMotion(VisualEffectElement element)
+        => element.FindTrack(VisualEffectProperty.Rotation) != null || element is VisualEffectMeshElement { Flipbook: not null };
 
     private static bool UsesExtendedPlacement(VisualEffectElement element)
         => element is VisualEffectMeshElement { Anchor.HasExtendedPlacement: true }
@@ -225,6 +247,11 @@ public static class VisualEffectAssetJsonSerializer
                 if (mesh.Anchor != null)
                 {
                     node["anchor"] = SaveAnchor(mesh.Anchor);
+                }
+
+                if (mesh.Flipbook != null)
+                {
+                    node["flipbook"] = SaveMeshFlipbook(mesh.Flipbook);
                 }
 
                 break;
@@ -376,6 +403,38 @@ public static class VisualEffectAssetJsonSerializer
 
             node["age_color"] = ageColor;
         }
+    }
+
+    private static JObject SaveMeshFlipbook(VisualEffectMeshFlipbook flipbook)
+    {
+        var node = new JObject();
+        if (flipbook.Columns != 1)
+        {
+            node["columns"] = flipbook.Columns;
+        }
+
+        if (flipbook.Rows != 1)
+        {
+            node["rows"] = flipbook.Rows;
+        }
+
+        if (flipbook.CellsPerPage is { } cells)
+        {
+            node["cells_per_page"] = cells;
+        }
+
+        if (flipbook.FramesPerPage is { } frames)
+        {
+            node["frames_per_page"] = frames;
+        }
+
+        node["frames_per_second"] = flipbook.FramesPerSecond;
+        if (flipbook.StartFrame != 0)
+        {
+            node["start_frame"] = flipbook.StartFrame;
+        }
+
+        return node;
     }
 
     /// <summary>The name of a texture mode in a <c>.vfx</c> file.</summary>
@@ -624,6 +683,7 @@ public static class VisualEffectAssetJsonSerializer
             DoubleSided = ReadBoolean(node, "double_sided", path, errors) ?? false,
             RotationDegrees = ReadVector3(node, "rotation_degrees", path, errors) ?? Vector3.Zero,
             Anchor = ReadAnchor(node, "anchor", path, errors),
+            Flipbook = ReadMeshFlipbook(node, path, errors),
         };
 
         string? blendName = ReadString(node, "blend", path, errors);
@@ -640,6 +700,46 @@ public static class VisualEffectAssetJsonSerializer
         }
 
         return mesh;
+    }
+
+    private static VisualEffectMeshFlipbook? ReadMeshFlipbook(JObject node, string path, List<VisualEffectValidationMessage> errors)
+    {
+        if (node["flipbook"] is not { } token)
+        {
+            return null;
+        }
+
+        string flipbookPath = Join(path, "flipbook");
+        var flipbook = new VisualEffectMeshFlipbook();
+        if (token is not JObject flipbookNode)
+        {
+            AddError(errors, flipbookPath, $"must be an object, but is {Describe(token)}.");
+            return flipbook;
+        }
+
+        foreach (JProperty property in flipbookNode.Properties())
+        {
+            if (property.Name is not ("columns" or "rows" or "cells_per_page" or "frames_per_page" or "frames_per_second" or "start_frame"))
+            {
+                AddError(errors, Join(flipbookPath, property.Name), "is not supported in a flipbook: use columns, rows, cells_per_page, frames_per_page, frames_per_second and start_frame.");
+            }
+        }
+
+        flipbook.Columns = ReadInteger(flipbookNode, "columns", flipbookPath, errors) ?? 1;
+        flipbook.Rows = ReadInteger(flipbookNode, "rows", flipbookPath, errors) ?? 1;
+        flipbook.CellsPerPage = ReadInteger(flipbookNode, "cells_per_page", flipbookPath, errors);
+        flipbook.FramesPerPage = ReadInteger(flipbookNode, "frames_per_page", flipbookPath, errors);
+        flipbook.StartFrame = ReadInteger(flipbookNode, "start_frame", flipbookPath, errors) ?? 0;
+        if (ReadNumber(flipbookNode, "frames_per_second", flipbookPath, errors) is { } framesPerSecond)
+        {
+            flipbook.FramesPerSecond = framesPerSecond;
+        }
+        else if (flipbookNode["frames_per_second"] == null)
+        {
+            AddError(errors, Join(flipbookPath, "frames_per_second"), "is missing.");
+        }
+
+        return flipbook;
     }
 
     private static VisualEffectParticlesElement LoadParticles(JObject node, string path, List<VisualEffectValidationMessage> errors)
@@ -1186,6 +1286,22 @@ public static class VisualEffectAssetJsonSerializer
         }
 
         AddError(errors, Join(path, key), NumberMessage(token));
+        return null;
+    }
+
+    private static int? ReadInteger(JObject node, string key, string path, List<VisualEffectValidationMessage> errors)
+    {
+        if (node[key] is not { } token)
+        {
+            return null;
+        }
+
+        if (token is JValue { Value: long value } && value is >= int.MinValue and <= int.MaxValue)
+        {
+            return (int)value;
+        }
+
+        AddError(errors, Join(path, key), $"must be an integer, but is {Describe(token)}.");
         return null;
     }
 

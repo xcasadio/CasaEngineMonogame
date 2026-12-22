@@ -140,6 +140,11 @@ public static class VisualEffectValidator
                 }
 
                 ValidateAnchor(asset, mesh.Anchor, $"{path}.anchor", result);
+                if (mesh.Flipbook != null)
+                {
+                    ValidateMeshFlipbook(mesh.Flipbook, $"{path}.flipbook", result);
+                }
+
                 break;
             case VisualEffectParticlesElement particles:
                 if (particles.ParticleAssetId == Guid.Empty)
@@ -174,6 +179,53 @@ public static class VisualEffectValidator
         }
 
         ValidateTracks(asset, element, path, result);
+    }
+
+    // ADR-0357: a grid of cells, a cadence and pages made of whole blocks of cells.
+    private static void ValidateMeshFlipbook(VisualEffectMeshFlipbook flipbook, string path, VisualEffectValidationResult result)
+    {
+        if (!double.IsFinite(flipbook.FramesPerSecond) || flipbook.FramesPerSecond <= 0.0)
+        {
+            result.AddError($"{path}.frames_per_second", "must be a finite number greater than zero.");
+        }
+
+        bool gridValid = true;
+        if (flipbook.Columns <= 0)
+        {
+            result.AddError($"{path}.columns", "must be an integer greater than zero.");
+            gridValid = false;
+        }
+
+        if (flipbook.Rows <= 0)
+        {
+            result.AddError($"{path}.rows", "must be an integer greater than zero.");
+            gridValid = false;
+        }
+
+        if (gridValid && flipbook.CellCount == 0)
+        {
+            result.AddError(path, $"columns × rows ({(long)flipbook.Columns * flipbook.Rows}) is more cells than an atlas can have.");
+            gridValid = false;
+        }
+
+        if (flipbook.CellsPerPage is <= 0)
+        {
+            result.AddError($"{path}.cells_per_page", "must be an integer greater than zero.");
+        }
+        else if (gridValid && flipbook.EffectiveCellsPerPage is var cells && flipbook.CellCount % cells != 0)
+        {
+            result.AddError($"{path}.cells_per_page", $"{cells} does not divide columns × rows ({flipbook.CellCount}): a page is a whole block of cells.");
+        }
+
+        if (flipbook.FramesPerPage is <= 0)
+        {
+            result.AddError($"{path}.frames_per_page", "must be an integer greater than zero.");
+        }
+
+        if (flipbook.StartFrame < 0)
+        {
+            result.AddError($"{path}.start_frame", "must be zero or more.");
+        }
     }
 
     private static void ValidateTrail(VisualEffectTrailElement trail, string path, VisualEffectValidationResult result)

@@ -45,6 +45,11 @@ public enum VisualEffectProperty
 
     /// <summary>Visibility, a boolean.</summary>
     Visible,
+
+    /// <summary>
+    /// Degrees about the three axes, a vector added axis by axis to the fixed rotation of a mesh (meshes only, ADR-0357).
+    /// </summary>
+    Rotation,
 }
 
 /// <summary>A property and the track that animates it.</summary>
@@ -81,6 +86,7 @@ public static class VisualEffectProperties
             VisualEffectProperty.Blend => "blend",
             VisualEffectProperty.Layering => "layering",
             VisualEffectProperty.Visible => "visible",
+            VisualEffectProperty.Rotation => "rotation",
             _ => throw new ArgumentOutOfRangeException(nameof(property), property, "Unknown effect property."),
         };
     }
@@ -120,15 +126,17 @@ public static class VisualEffectProperties
             VisualEffectProperty.Blend => EffectTrackKind.Enum,
             VisualEffectProperty.Layering => EffectTrackKind.Enum,
             VisualEffectProperty.Visible => EffectTrackKind.Boolean,
+            VisualEffectProperty.Rotation => EffectTrackKind.Vector3,
             _ => throw new ArgumentOutOfRangeException(nameof(property), property, "Unknown effect property."),
         };
     }
 
     /// <summary>
-    /// True when an element of this type can animate the property: a mesh takes every property but the layering; the
-    /// meshes of an entity take every property but the scale and the colour (a skinned mesh has the base tint, not a colour
-    /// multiplier: use <c>tint_color</c> and <c>tint_amount</c>); a particle element takes the scale and the visibility; a
-    /// trail takes the colour, the opacity, the blend mode and the visibility (ADR-0353).
+    /// True when an element of this type can animate the property: a mesh takes every property but the layering (the rotation
+    /// only on a mesh, ADR-0357); the meshes of an entity take every property but the scale, the colour and the rotation (a
+    /// skinned mesh has the base tint, not a colour multiplier: use <c>tint_color</c> and <c>tint_amount</c>); a particle
+    /// element takes the scale and the visibility; a trail takes the colour, the opacity, the blend mode and the visibility
+    /// (ADR-0353).
     /// </summary>
     public static bool IsAllowed(VisualEffectElementType elementType, VisualEffectProperty property)
     {
@@ -136,7 +144,8 @@ public static class VisualEffectProperties
         {
             VisualEffectElementType.Mesh => property != VisualEffectProperty.Layering,
             VisualEffectElementType.Particles => property is VisualEffectProperty.Scale or VisualEffectProperty.Visible,
-            VisualEffectElementType.BoundMeshes => property is not (VisualEffectProperty.Scale or VisualEffectProperty.Color),
+            VisualEffectElementType.BoundMeshes => property is not (VisualEffectProperty.Scale or VisualEffectProperty.Color
+                or VisualEffectProperty.Rotation),
             VisualEffectElementType.Trail => property is VisualEffectProperty.Color or VisualEffectProperty.Opacity
                 or VisualEffectProperty.Blend or VisualEffectProperty.Visible,
             _ => false,
@@ -347,11 +356,73 @@ public sealed class VisualEffectMeshElement : VisualEffectElement
     /// <summary>True draws both faces of every triangle.</summary>
     public bool DoubleSided { get; set; }
 
-    /// <summary>The orientation added to that of the model, in degrees about the world axes.</summary>
+    /// <summary>
+    /// The orientation added to that of the model, in degrees about the world axes. A <c>rotation</c> track adds its angles to it,
+    /// axis by axis (ADR-0357).
+    /// </summary>
     public Vector3 RotationDegrees { get; set; }
 
     /// <summary>Where the mesh is placed, or null to take the anchor of the action.</summary>
     public EffectAnchorData? Anchor { get; set; }
+
+    /// <summary>The cells of an atlas the mesh shows one after the other, or null to show its texture as it is (ADR-0357).</summary>
+    public VisualEffectMeshFlipbook? Flipbook { get; set; }
+}
+
+/// <summary>
+/// The texture of a mesh played as a grid of cells (ADR-0357): <see cref="Columns"/> × <see cref="Rows"/> cells of one atlas, read
+/// row by row from the top. The UV of the model cover one cell, 0 to 1. At the image <c>f</c> of the element
+/// (<c>StartFrame + floor(age × FramesPerSecond)</c>, the age counted from the activation of the element), the cell in the page
+/// is <c>f mod C</c> and the page <c>floor(f / N) mod (Columns × Rows / C)</c>, where C is <see cref="EffectiveCellsPerPage"/>
+/// and N is <see cref="EffectiveFramesPerPage"/>; the cell of the atlas is <c>page × C + cell</c>.
+/// </summary>
+public sealed class VisualEffectMeshFlipbook
+{
+    /// <summary>The columns of the atlas, 1 or more (default 1).</summary>
+    public int Columns { get; set; } = 1;
+
+    /// <summary>The rows of the atlas, 1 or more (default 1).</summary>
+    public int Rows { get; set; } = 1;
+
+    /// <summary>The images per second, finite and above zero. Required.</summary>
+    public double FramesPerSecond { get; set; }
+
+    /// <summary>The cells of one page (C), or null for every cell of the atlas. <c>Columns × Rows</c> is a multiple of it.</summary>
+    public int? CellsPerPage { get; set; }
+
+    /// <summary>The images a page is shown for (N), or null for <see cref="EffectiveCellsPerPage"/>.</summary>
+    public int? FramesPerPage { get; set; }
+
+    /// <summary>The image shown at the activation of the element, 0 or more (default 0).</summary>
+    public int StartFrame { get; set; }
+
+    /// <summary>The cells of the atlas, <c>Columns × Rows</c>, or 0 when that is not a positive integer.</summary>
+    public int CellCount
+    {
+        get
+        {
+            long cells = (long)Columns * Rows;
+            return Columns > 0 && Rows > 0 && cells <= int.MaxValue ? (int)cells : 0;
+        }
+    }
+
+    /// <summary>C: <see cref="CellsPerPage"/>, or <see cref="CellCount"/> when it is not set.</summary>
+    public int EffectiveCellsPerPage => CellsPerPage ?? CellCount;
+
+    /// <summary>N: <see cref="FramesPerPage"/>, or <see cref="EffectiveCellsPerPage"/> when it is not set.</summary>
+    public int EffectiveFramesPerPage => FramesPerPage ?? EffectiveCellsPerPage;
+
+    /// <summary>
+    /// The cell of the atlas at image <paramref name="frame"/> (0 or more), for a valid flipbook: <c>page × C + frame mod C</c>.
+    /// </summary>
+    public int GetCell(long frame)
+    {
+        int cellsPerPage = EffectiveCellsPerPage;
+        long pages = CellCount / cellsPerPage;
+        long cell = frame % cellsPerPage;
+        long page = frame / EffectiveFramesPerPage % pages;
+        return (int)(page * cellsPerPage + cell);
+    }
 }
 
 /// <summary>The rigid axes used to initialize the velocity of world-space particles (ADR-0346).</summary>

@@ -200,7 +200,8 @@ public static class VisualEffectAssetEditing
 
     /// <summary>
     /// Gives <paramref name="element"/> a track for <paramref name="property"/> with one key at time 0 that holds the value the
-    /// property has without a track (a scale of 1, a white colour, an opacity of 1, no tint, alpha blending, all layers, visible).
+    /// property has without a track (a scale of 1, a white colour, an opacity of 1, no tint, alpha blending, all layers, visible,
+    /// no rotation added to <c>rotation_degrees</c>).
     /// False when the element cannot animate the property or already has a track for it.
     /// </summary>
     public static bool TryAddTrack(VisualEffectElement element, VisualEffectProperty property)
@@ -510,6 +511,7 @@ public static class VisualEffectAssetEditing
             VisualEffectProperty.Blend => new Vector4((float)RiggedMaterialBlendMode.Alpha, 0f, 0f, 0f),
             VisualEffectProperty.Layering => new Vector4((float)SkinnedBlendLayering.AllLayers, 0f, 0f, 0f),
             VisualEffectProperty.Visible => new Vector4(1f, 0f, 0f, 0f),
+            VisualEffectProperty.Rotation => Vector4.Zero,
             _ => throw new ArgumentOutOfRangeException(nameof(property), property, "Unknown effect property."),
         };
     }
