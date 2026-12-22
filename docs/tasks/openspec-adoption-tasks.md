@@ -229,7 +229,7 @@ Chaque spec ne décrit que des comportements vus dans le code, avec le fichier s
 
 ## Phase 3 — Essai du circuit
 
-### ⏳ T3.1 — Proposer le premier changement (sans l'implémenter)
+### 🧪 T3.1 — Proposer le premier changement (sans l'implémenter)
 
 - Objectif : valider le circuit complet (`/openspec-propose` → revue de l'auteur) sur un vrai besoin, le premier manque de l'analyse : l'échelle et la rotation animées des sprites dans les cinématiques.
 - Fichiers : `openspec/changes/add-sprite-scale-rotation-tween/` (`proposal.md`, `design.md`, `tasks.md`, deltas de specs).
@@ -239,6 +239,11 @@ Chaque spec ne décrit que des comportements vus dans le code, avec le fichier s
   3. Soumettre la proposition à l'auteur. **Aucune implémentation dans ce plan.**
 - Validation : `openspec validate` passe ; `openspec status --change add-sprite-scale-rotation-tween` montre les artefacts complets.
 - Commit : `docs(openspec): propose animated sprite scale and rotation in cutscenes`
+- Note (2026-12-22) :
+  - Questions posées à l'auteur et tranchées : un seul changement ; `scale_x` et `scale_y` ; paires secondes et frames ; interpolation linéaire ; pas de pivot par action, l'`Origin` de l'asset fait pivot (le rendu et les collisions l'utilisent déjà) ; éditeur et sample inclus.
+  - Artefacts écrits : `proposal.md`, `design.md`, `tasks.md` (11 tâches en 5 groupes, statuts à icônes devant la case à cocher) et le delta `specs/cutscene-actions/spec.md` (2 exigences modifiées, 1 retirée, 7 ajoutées).
+  - Validation : `openspec validate add-sprite-scale-rotation-tween` passe. Un seul avertissement de longueur, sur une exigence MODIFIED recopiée en entier comme l'exige OpenSpec. `openspec status` affiche les 4 artefacts complets. `openspec instructions apply --json` restitue le contexte, les 5 consignes d'apply et les actions `build-and-test` et `independent-review` (contrôle reporté de T1.2).
+  - 🧪 : en attente de la revue de la proposition par l'auteur.
 
 ---
 
