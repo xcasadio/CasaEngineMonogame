@@ -1,0 +1,366 @@
+# Plan agent IA — Mouvements et tirages des éléments d'effet `.vfx`
+
+Plan d'un chantier moteur qui ajoute cinq capacités aux effets visuels `.vfx` ([ADR-0324](../decisions/0324-visual-effect-assets.md) et suivantes) :
+
+1. une **piste de rotation** d'un élément `mesh`, évaluée à chaque pas (trois axes) ;
+2. une **texture animée par cases** (flipbook) sur un élément `mesh` : une case par image, une page toutes les N images ;
+3. le **tirage, par particule, de la rangée** du flipbook d'un `.particle` (« Random Row ») ;
+4. l'**orientation héritée de la racine** d'une entité cible, et pas seulement d'un os ;
+5. une **ancre dont l'os est tiré au hasard** sur le squelette de la cible, avec une loi réglable, au moins « os suivant = (précédent + entier tiré dans [1, K]) modulo nombre d'os ».
+
+Demande du coordinateur du 2026-12-22, d'après les réponses de l'auteur du même jour : un projet hôte a besoin de ces cinq capacités et s'arrête tant que le moteur ne les a pas. ADR réservée : **ADR-0357**. Ce plan en demande une seconde pour la phase 2 (point ouvert O16) ; son numéro est à réserver par le coordinateur et s'écrit ici `ADR-B` jusque-là.
+
+**État : Proposed.** Aucune ligne de code n'est écrite avant l'approbation de ce plan, et aucune tâche ne démarre sans l'accord explicite de lancement.
+
+Ce fichier doit être mis à jour pendant le travail : l'icône au début de chaque tâche indique son statut courant.
+
+> **Quand écrire un plan** : dès que le travail demande plus d'un commit. En dessous, exécution directe avec le rapport de fin de tâche d'`AGENTS.md`.
+> **Avant d'écrire le plan** : poser toutes les questions en une seule fois ; ne rien inventer, ne rien supposer.
+> **Après approbation** : exécution autonome, tâche par tâche ; arrêt uniquement sur ⚠️ Blocked.
+
+## Objectif
+
+Livrer, en deux phases livrables séparément :
+
+- **Phase 1 (points 1 à 3), le mouvement et l'image** : une piste `rotation` sur les éléments `mesh` ; un objet `flipbook` sur les éléments `mesh` (grille de cases d'un atlas, cadence, pages) ; un mode « une rangée » du flipbook des particules, avec une rangée fixe ou tirée à la naissance de chaque particule.
+- **Phase 2 (points 4 et 5), l'ancre** : `inherit_bone_rotation` et `offset_in_bone_space` admis sans `bone`, pour lire les axes rigides de la racine de la cible ; des marches d'os (`bone_walks`) déclarées dans l'effet, que l'ancre d'un `mesh` ou d'un `particles` cite pour tirer son os à l'activation de l'élément.
+
+Pour chaque capacité : format additif (les fichiers existants sont relus et réécrits à l'octet près), validation avec le chemin de la clé fautive, runtime exact au pas d'une horloge du jeu et sans allocation par pas, dessin au temps de rendu de l'horloge (ADR-0351), éditeur (inspecteur, timeline, aperçu, annulation), tests, échantillon catalogué, documentation et recette de l'auteur sur captures.
+
+Ce qui n'est pas livré est dans « Hors périmètre ».
+
+## État vérifié du dépôt (2026-12-22, `main` local `a065f1ec1`)
+
+Lu dans le worktree `chantier/effect-mesh-motion`, créé depuis `a065f1ec1`. Aucune modification préexistante dans l'arbre de travail.
+
+### Point 1 — rotation d'un `mesh` : absente, une rotation fixe existe
+
+- `VisualEffectProperty` (`CasaEngine/Framework/Effects/VisualEffectElements.cs:23`) n'a que `Scale`, `Color`, `Opacity`, `TintColor`, `TintAmount`, `Blend`, `Layering`, `Visible`. Aucune piste de rotation.
+- `VisualEffectMeshElement.RotationDegrees` (`VisualEffectElements.cs:351`) est une rotation fixe. `BuildMesh` la compose une fois par `Quaternion.CreateFromYawPitchRoll(Y, X, Z)` dans `model.LocalOrientation` et la garde dans `state.ElementOrientation` (`VisualEffectRuntime.cs:442-451`).
+- `Place` n'écrit l'orientation de la racine que si l'ancre hérite de l'os : `Concatenate(ElementOrientation, anchor.Last.Rotation)` (`VisualEffectRuntime.cs:1168-1172`). Sans héritage, l'orientation n'est jamais réécrite après la construction.
+- `EffectTrackKind.Vector3` existe (`EffectTrack.cs`) et sert déjà à `scale` vectoriel : une piste de trois nombres interpolée `step`, `linear` ou `ease` est disponible telle quelle.
+- Au temps de rendu, l'orientation de la racine est interpolée par `Quaternion.Slerp` entre deux pas (`CasaEngine/Core/Math/LocalTransform.cs:229`, `:260`, ADR-0351).
+
+### Point 2 — flipbook sur un `mesh` : absent
+
+- `StaticModelEffectDraw` (`CasaEngine/Framework/Rendering/Models/StaticModelEffectDraw.cs`) porte le mode de mélange, l'opacité, la couleur, la teinte de base et `DoubleSided`, pas de transformation d'UV.
+- `StaticEffectMaterial.Bind` (`CasaEngine/Framework/Materials/Runtime/StaticEffectMaterial.cs:84-96`) pose les matrices, la couleur, l'opacité, la teinte et la texture ; les techniques `UnlitEffect_*` de `CasaEngine/Content/Shaders/UnlitTexture.fx` (constantes à partir de la ligne 85, compilées par `CasaEngine/Content/Content.mgcb:163-167`) recopient l'UV du sommet sans le transformer (`output.TexCoord = input.TexCoord`, `UnlitTexture.fx:117`, `:126`).
+- Le renderer de particules garde **son propre clone** de `UnlitTexture.fx` pour les particules `Mesh` (`ParticleRendererComponent.cs:68-75`) : une constante ajoutée garde sa valeur par défaut tant qu'il ne la pose pas.
+- Précédent de format : ADR-0324 P10 a déjà ajouté quatre techniques et deux constantes à ce shader sans toucher aux techniques canoniques.
+- Le dessin par pas d'ADR-0351 garde un état avant (P) et après (L) des valeurs du `StaticModelEffectDraw` (`EffectElementRenderState.cs:219`, `StepState(bool Visible, StaticModelEffectDrawValues Values)`) : une valeur d'UV ajoutée doit entrer dans ces valeurs, sinon la case serait dessinée un pas avant la pose.
+- Contournement possible sans moteur : un modèle par case, montré tour à tour par des pistes `visible`. Lourd à éditer et contraire à la règle d'un format éditable (« Équivalent moderne »).
+
+### Point 3 — rangée tirée par particule : absente, une case de départ tirée existe
+
+- `ParticleFlipbookModule` (`CasaEngine/Framework/Particles/Authoring/ParticleEmitterDefinition.cs:566-600`) : `Columns`, `Rows`, `FrameCount`, `RandomStartFrame`, `FramesPerSecond`, `FrameOverLifetime`. Les cases se suivent sur toute la planche ; il n'y a pas de mode « une rangée ».
+- À la naissance, `RandomStartFrame` tire une case de départ dans `[0, EffectiveFrameCount - 1]` (`ParticleRuntimeModuleInterfaces.cs:75-79`). La case courante vient de `ResolveFlipbookFrame` et `ResolveFlipbookFrameStep` (`ParticleEmitterRuntime.cs:821-870`), qui bouclent par modulo sur `EffectiveFrameCount`.
+- Le renderer convertit l'indice de case en colonne et rangée (`column = index % columns`, `row = index / columns`, `ParticleRendererComponent.cs:483-495`) : une case calculée comme `rangée × colonnes + case dans la rangée` se dessine sans changer le renderer ni le paquet.
+- Précédent de tirage : le module `flip` est tiré en dernier et seulement pour une probabilité non nulle, « so an emitter without flips keeps the random sequence it always had » (`ParticleRuntimeModuleInterfaces.cs:81-87`).
+- `.particle` : `CurrentVersion = 5` (`ParticleEffectAsset.cs:12`).
+
+### Point 4 — orientation de la racine : absente pour l'ancre, déjà lue ailleurs
+
+- `inherit_bone_rotation` et `offset_in_bone_space` exigent une cible unique **et** un os (`EffectAnchorData.RequiresBonePose`, `HasSingleBone`, `VisualEffectElements.cs:290-295` ; refus au démarrage `VisualEffectRuntime.cs:819-823` et à la validation `VisualEffectValidator.cs:396`).
+- Le moteur lit déjà les **axes rigides de la racine** d'une entité sans os à deux endroits : `AnchorState.TryReadRigidFrame` pour le `trail` (`VisualEffectRuntime.cs:1640-1663`, `root.WorldMatrixWithScale` puis `TryReadRigidRotation`, échelle et cisaillement retirés) et `velocity_frame` sans `bone` (« the entity root supplies the rotation », `docs/engine/visual-effects.md`, section « Initial particle velocity frame »).
+- Une ancre sans os ne transmet donc aujourd'hui que la position de la racine ; l'élément garde l'orientation de son modèle.
+
+### Point 5 — os tiré au hasard : absent
+
+- L'os d'une ancre est un nom fixe (`EffectAnchorData.Bone`), résolu une fois au démarrage par `CutsceneActionCoroutineFactory.TryGetJointSource` (`CutsceneActionCoroutineFactory.cs:1334-1362`) sur le `SkinnedMeshComponent` racine, sinon le premier trouvé, et sa `CurrentModelPose`.
+- Le squelette (`SkeletonDefinition`, `CasaEngine/Framework/Animations/SkeletonDefinition.cs`) compte **tous les nœuds** du glTF ; un joint est un os de la peau quand `SkinPaletteIndex >= 0`, un point d'attache sinon (`SkeletonJointDefinition.cs:5-10`, `docs/editor/world-viewport-joints-and-attach-points.md`). « Le nombre d'os » doit donc être défini (O12).
+- Aléa disponible : `ParticleRandom` (xorshift32, `NextInt(min, max)` inclusif, `Authoring/ParticleRandom.cs:53-63`) ; la graine d'un jeu d'effet est celle de l'asset ou le paramètre réservé `seed`, et la graine des particules d'un élément est « graine + indice de l'élément » (ADR-0324 P9, P11).
+- Contournement possible : l'hôte tire l'os et joue un effet par élément avec une ancre qu'il donne (`CutsceneDirector.PlayEffect`). L'auteur a choisi le module moteur le 2026-12-22.
+
+### Format `.vfx`
+
+- `VisualEffectAsset.CurrentVersion = 5` (`VisualEffectAsset.cs:14-19`) ; l'écrivain pose la plus petite version qui représente l'asset (1 à 5) et le lecteur refuse une clé employée sous une version trop ancienne (`VisualEffectAssetJsonSerializer.cs:110-175`). Aucune branche en cours ne passe le `.vfx` ou le `.particle` au-delà de 5 (vérifié dans les worktrees `particle-overlife`, `particle-events`, `attach-points`, `vfx-editor`, `gestures-hit`).
+
+## Équivalent moderne
+
+| Point | Unity (Shuriken, VFX Graph, Shader Graph) | Unreal (Niagara) | Godot 4 | Choix de ce plan |
+|---|---|---|---|---|
+| 1. Rotation à clés | Angles d'Euler d'un `Transform` animés ; ordre documenté : « rotations are performed around the Z axis, the X axis, and the Y axis, in that order » ([Transform.eulerAngles](https://docs.unity3d.com/ScriptReference/Transform-eulerAngles.html)) | Orientation des maillages de particules par les modules de mise à jour ([Particle Update group reference](https://dev.epicgames.com/documentation/unreal-engine/particle-update-group-reference-for-niagara-effects-in-unreal-engine) ; contenu exact du module non relu pour ce plan) | Propriété `rotation` de `Node3D` animable, composée selon `rotation_order` (six ordres, défaut YXZ) ([Node3D](https://docs.godotengine.org/en/stable/classes/class_node3d.html)) | Piste `rotation` en degrés, trois axes, interpolée comme les autres pistes, composée comme `rotation_degrees`. Écart assumé : pas de vitesse angulaire intégrée (une piste linéaire à deux clés donne une vitesse constante, exacte au pas). |
+| 2. Flipbook sur un maillage | Nœud Flipbook du Shader Graph (UV, Width, Height, Tile ; [Flipbook Node](https://docs.unity3d.com/Packages/com.unity.shadergraph@12.1/manual/Flipbook-Node.html)) | Sub UV des renderers ; pour un maillage, réglage « Sub Image Size » cité par la communauté, non confirmé dans la doc officielle (voir les sources du rapport) | `uv1_offset` et `uv1_scale` de `BaseMaterial3D` animables, `particles_anim_h_frames` / `_v_frames` ([BaseMaterial3D](https://docs.godotengine.org/en/stable/classes/class_basematerial3d.html)) | Grille de cases d'un seul atlas, transformation d'UV par instance (échelle et décalage), case par la cadence, page par blocs de cases. Écart assumé : les « pages » sont des blocs de cases du même atlas, pas des textures séparées ni un `Texture2DArray`. |
+| 3. Rangée tirée | Texture Sheet Animation, `Animation: Single Row`, `Row Mode: Random` (une rangée par particule) ou `Custom` (rangée fixe) ([module](https://docs.unity3d.com/Manual/PartSysTexSheetAnimModule.html), [rowMode](https://docs.unity3d.com/2023.2/Documentation/ScriptReference/ParticleSystem.TextureSheetAnimationModule-rowMode.html)) | — | — | Même modèle que Unity : `animation: single_row`, `row_mode: random` ou `fixed` avec `row`. |
+| 4. Rotation de la racine | — | `AttachToComponent(Parent, Rules, SocketName)` : la règle de rotation (`KeepRelative`, `KeepWorld`, `SnapToTarget`) vaut pour un socket ou pour le composant lui-même ([FAttachmentTransformRules](https://dev.epicgames.com/documentation/en-us/unreal-engine/API/Runtime/Engine/FAttachmentTransformRules), [EAttachmentRule](https://dev.epicgames.com/documentation/unreal-engine/API/Runtime/Engine/EAttachmentRule)) | Enfant d'un `Node3D` : hérite de sa transformation | L'os devient facultatif pour les deux options d'axes rigides : sans os, la racine de la cible, comme `velocity_frame` et `trail` le font déjà. |
+| 5. Os tiré au hasard | — | Interface de données Skeletal Mesh : os filtrés (« Filtered Bones »), accès aléatoire `RandomFilteredBone` ([NiagaraDataInterfaceSkeletalMesh](https://dev.epicgames.com/documentation/en-us/unreal-engine/python-api/class/NiagaraDataInterfaceSkeletalMesh)) | — | Marche d'os déclarée dans l'effet, lois `uniform` et `walk`, liste d'os candidats. Écart assumé : la marche `walk` n'est pas un module Niagara (elle s'y écrit en module personnalisé) ; le tirage se fait par élément, pas par particule. |
+
+## Format proposé
+
+### Phase 1 — `.vfx` version 6, `.particle` version 6
+
+Piste `rotation` (élément `mesh` seulement) et objet `flipbook` d'un `mesh` :
+
+```json
+{
+    "type": "mesh",
+    "name": "Crystal",
+    "model": "00000000-0000-0000-0000-000000000000",
+    "blend": "additive",
+    "rotation_degrees": { "x": 0, "y": 0, "z": 0 },
+    "flipbook": { "columns": 2, "rows": 4, "cells_per_page": 4, "frames_per_page": 8, "frames_per_second": 15 },
+    "tracks": {
+        "rotation": { "keys": [ { "t": 0, "v": { "x": 0, "y": 0, "z": 0 } }, { "t": 1, "v": { "x": 337.5, "y": 168.75, "z": 84.375 } } ] }
+    }
+}
+```
+
+- **`rotation`** : `{x,y,z}` en degrés, ajoutés axe par axe à `rotation_degrees`, puis composés comme `rotation_degrees` (O1) ; `step`, `linear` (défaut) ou `ease` ; `scale_by`, `min`, `max` admis. Avec `inherit_bone_rotation`, la rotation de l'élément reste appliquée avant celle de l'ancre.
+- **`flipbook`** (O4 à O7) : `columns`, `rows` (grille de l'atlas, 1 par défaut), `frames_per_second` (> 0, requis), `cells_per_page` (C, défaut `columns × rows`), `frames_per_page` (N, défaut C), `start_frame` (défaut 0). À l'image `f = floor(âge × fps)` de l'élément (`floor(k × fps / c)` au pas, tolérance 1e-9 comme les particules), la case dans la page est `f mod C`, la page `floor(f / N) mod (columns × rows / C)`, la case de l'atlas `page × C + case`, rangée par rangée à partir du haut comme les particules. Les UV du modèle couvrent une case, de 0 à 1 (O5). `columns × rows` doit être un multiple de C.
+- `.particle`, module `flipbook` : `animation` (`whole_sheet` par défaut, `single_row`), `row_mode` (`fixed` par défaut, `random`), `row` (défaut 0). En `single_row`, `frame_count` compte les cases d'une rangée (au plus `columns`) et la case dessinée est `rangée × columns + case`. La rangée `random` est tirée à la naissance, après tous les tirages existants (O9).
+- Version : 6 seulement si un `rotation`, un `flipbook` de `mesh` (`.vfx`) ou un `single_row` (`.particle`) existe ; sinon version et octets inchangés. Un lecteur de version 5 refuse un fichier de version 6 (`CanMigrate`) ; une clé de version 6 lue sous une version plus ancienne est refusée avec « requires visual effect version 6 » (ou « particle version 6 »).
+
+### Phase 2 — `.vfx` version 7 (O15)
+
+```json
+{
+    "bone_walks": { "sparks": { "target": "$target", "law": "walk", "step_min": 1, "step_max": 16, "initial": 0 } },
+    "elements": [
+        { "type": "particles", "particle": "…", "anchor": { "target": "$target", "bone_walk": "sparks", "follow": false } },
+        { "type": "mesh", "model": "…", "anchor": { "target": "$target", "inherit_bone_rotation": true, "offset_in_bone_space": true, "offset": { "x": 0, "y": 0, "z": 1.2 } } }
+    ]
+}
+```
+
+- **Racine** (O10) : `inherit_bone_rotation` et `offset_in_bone_space` admis sans `bone`. Sans os, ils lisent les axes rigides de la racine de la cible (ou de son descendant par `child_path`), échelle et cisaillement retirés, par le même calcul que `trail` et `velocity_frame`. Avec un os, rien ne change. Une cible unique reste requise.
+- **`bone_walks`** (O11 à O14) : objet de l'asset, nom → marche. `target` (nom ou `$rôle`, `child_path` facultatif), `law` (`uniform` : indice tiré dans `[0, n − 1]` ; `walk` : `(précédent + entier tiré dans [step_min, step_max]) mod n`), `step_min` (défaut 1), `step_max` (requis pour `walk`), `initial` (indice « précédent » avant le premier tirage, défaut 0), `bones` (`skin` par défaut : les os de la peau dans l'ordre de la palette ; ou une liste de noms). Une ancre cite une marche par `bone_walk`, à la place de `bone` ; la cible de l'ancre doit être celle de la marche. Chaque élément qui la cite tire un os à son activation, dans l'ordre des pas d'activation puis des indices d'éléments. Un flux aléatoire par marche, de graine dérivée de la graine du jeu et de l'indice de la marche (O14).
+
+## Décisions verrouillées
+
+| Réf | Décision |
+|---|---|
+| D1 | Un seul plan moteur pour les cinq capacités (réponse de l'auteur du 2026-12-22, transmise par le coordinateur). |
+| D2 | L'os d'une ancre tiré au hasard est un module du moteur, avec une loi réglable, au moins « os suivant = (précédent + entier tiré dans [1, K]) modulo nombre d'os », sur le modèle de l'échantillonnage d'un squelette de Niagara (réponse de l'auteur du 2026-12-22). |
+| D3 | L'auteur valide la recette sur captures. |
+| D4 | ADR réservée : ADR-0357. Une seconde ADR se demande au coordinateur (O16). |
+| D5 | Branche `chantier/effect-mesh-motion` depuis `main` `a065f1ec1`. Si `main` a bougé au lancement, demander la base à l'auteur avant tout code. |
+
+## Règles d'exécution pour l'agent
+
+- **Branche dédiée `chantier/effect-mesh-motion`**, créée depuis `main`. Ne jamais committer sur `main`.
+- **Une seule tâche à la fois.** Avant de commencer une tâche, remplacer son icône `⏳` par `🚧`. À la fin, lancer la validation indiquée, remplacer l'icône par `✅`, `🧪` ou `⚠️`, ajouter une courte note de validation sous la tâche, puis **créer un commit dédié** qui inclut la mise à jour de ce fichier.
+- **Un commit par tâche**, atomique et compilable, message en anglais au format `type(area): summary`.
+- **Ne jamais pousser.** Le merge sur `main` reste une décision humaine.
+- **Ne rien inventer** : toute API, tout fichier, toute règle utilisée existe dans le dépôt, vient d'une réponse de l'auteur, ou d'une doc officielle citée (URL). Sinon : passer la tâche en ⚠️ Blocked, écrire la question dans « Points ouverts », et **s'arrêter**.
+- **Build obligatoire** avant de passer une tâche en ✅ dès que du code est touché (`dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Editor.MonoGame.sln` pour les tâches d'éditeur) ; **tests** `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj` dès qu'une tâche touche du code testé. Si le build est impossible, la tâche reste 🧪 avec la raison écrite.
+- Si le code est écrit mais qu'une vérification visuelle ou manuelle manque, utiliser `🧪 Needs testing` et noter précisément ce qui manque.
+- **Ne jamais laisser une tâche en 🚧** à la fin d'une session.
+- **Ne jamais indexer** les modifications préexistantes de l'auteur : `git add` fichier par fichier, jamais `git add -A` ni `git add .`.
+- **Langue** : ce plan en français ; code, messages de commit, docs de `docs/` et ADR en anglais.
+- **Nommage** : aucun fichier, commit, asset d'échantillon ni texte ne nomme le projet hôte ni sa source ; contrôle par `git show <sha> | grep -niE` avec le motif du coordinateur avant chaque commit.
+- Rappel moteur : pas d'allocation, de LINQ ni de closure dans les chemins chauds (pas d'effet, commit, dessin, naissance de particule) ; restaurer tout état GPU modifié ; le runtime ne dépend pas de l'éditeur ; sérialisation additive.
+
+## Légende des statuts
+
+- ⏳ Todo : pas encore commencé.
+- 🚧 In progress : en cours de modification locale.
+- 🧪 Needs testing : code écrit, validation incomplète ou en attente.
+- ✅ Done : code validé, build/tests OK, commit effectué.
+- ⚠️ Blocked : bloqué par une erreur non résolue ou une décision manquante.
+
+## Validation globale
+
+- `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Editor.MonoGame.sln` : 0 erreur.
+- `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj` : 0 échec ; les tests de zéro allocation passent en suite filtrée et en suite complète (voir [alloc-test-stability-tasks.md](alloc-test-stability-tasks.md) pour l'instabilité connue).
+- Compatibilité : chaque `.vfx` et `.particle` de `Projects/` est relu puis réécrit à l'octet près (test golden).
+- `bash Tools/check-docs.sh --strict` : 0 erreur.
+- Recette : captures de l'échantillon catalogué aux pas listés dans T1.6 et T2.5, regardées par l'auteur.
+
+---
+
+## Phase 0 — Décisions
+
+### ⏳ T0.1 — ADR-0357 (phase 1) et ADR-B (phase 2)
+
+- Objectif : enregistrer les choix approuvés des points ouverts (O1 à O18) en anglais, avec l'équivalent moderne cité.
+- Fichiers : `docs/decisions/0357-effect-mesh-rotation-flipbook-and-particle-rows.md` (titre indicatif), `docs/decisions/<ADR-B>-effect-anchors-root-rotation-and-bone-walks.md`, `docs/decisions/README.md`.
+- Étapes :
+  1. Écrire ADR-0357 (`Proposed`) : piste `rotation`, `flipbook` de `mesh`, `single_row` des particules, versions, limites.
+  2. Écrire ADR-B (`Proposed`) une fois son numéro réservé : racine sans os, `bone_walks`, version, limites. Sans numéro : ⚠️ Blocked sur O16.
+  3. Indexer les deux dans `docs/decisions/README.md`.
+- Validation : `bash Tools/check-docs.sh --strict` ; relecture du contrôle de nommage.
+- Commit : `docs(decisions): record effect mesh motion and anchor draws`
+
+---
+
+## Phase 1 — Rotation, flipbook de `mesh`, rangée des particules (points 1 à 3)
+
+### ⏳ T1.1 — Format `.vfx` v6 et `.particle` v6
+
+- Objectif : modèle, sérialisation et validation des trois ajouts de la phase 1.
+- Fichiers : `CasaEngine/Framework/Effects/VisualEffectElements.cs` (`VisualEffectProperty.Rotation` ajouté en dernier, `IsAllowed` : `mesh` seulement ; `VisualEffectMeshFlipbook`, `VisualEffectMeshElement.Flipbook`), `VisualEffectAsset.cs` (`MeshMotionVersion = 6`, `CurrentVersion = 6`), `Serialization/VisualEffectAssetJsonSerializer.cs`, `VisualEffectValidator.cs` ; `CasaEngine/Framework/Particles/Authoring/ParticleEmitterDefinition.cs` (`ParticleFlipbookModule.Animation`, `RowMode`, `Row`, validation), `ParticleEffectAsset.cs`, `Serialization/ParticleEffectAssetJsonSerializer.cs` ; tests `CasaEngine.Tests/Effects/VisualEffectMeshMotionFormatTests.cs`, `CasaEngine.Tests/Particles/ParticleFlipbookRowFormatTests.cs`.
+- Étapes :
+  1. Ajouter les types et clés ; les valeurs par défaut ne s'écrivent pas.
+  2. Version écrite : 6 seulement si un ajout est employé ; refus sous une version plus ancienne avec le chemin de la clé.
+  3. Validation : `frames_per_second` fini et > 0 ; `columns`, `rows`, `cells_per_page`, `frames_per_page` entiers > 0 ; `columns × rows` multiple de `cells_per_page` ; `start_frame` ≥ 0 ; `rotation` sur un autre type que `mesh` refusé ; `single_row` avec `frame_count > columns` refusé ; `row` dans `[0, rows − 1]`.
+  4. Tests : aller-retour, refus sous v5, fichiers de `Projects/` réécrits à l'octet près, messages d'erreur.
+- Validation : build moteur ; tests du format et suite `Effects` et `Particles`.
+- Commit : `feat(effects): add mesh rotation tracks, mesh flipbooks and particle row modes to the formats`
+
+### ⏳ T1.2 — Piste de rotation au runtime
+
+- Objectif : l'orientation d'un `mesh` suit sa piste `rotation` à chaque pas, exacte au pas et sans allocation.
+- Fichiers : `CasaEngine/Framework/Effects/VisualEffectRuntime.cs` (`ResolveTracks`, `BuildMesh`, `ApplyMesh` ou `Place`) ; tests `CasaEngine.Tests/Effects/VisualEffectMeshRotationTests.cs`.
+- Étapes :
+  1. Garder les degrés de base (`rotation_degrees`) dans l'état de l'élément ; à chaque avance, `ElementOrientation = Compose(base + piste(t))` par la même fonction que `BuildMesh`.
+  2. Écrire `Root.LocalOrientation` à chaque avance quand une piste existe, avec ou sans héritage d'os (`Concatenate(ElementOrientation, rotation de l'ancre)` inchangé).
+  3. Test qui fixe en mots l'ordre de composition existant (quel axe est appliqué d'abord à un sommet) et le compare aux définitions citées de Unity et Godot ; le résultat va dans ADR-0357 et `visual-effects.md` (O2).
+  4. Tests : valeur au pas k pour `step`, `linear`, `ease` ; `scale_by` ; héritage d'os ; horloge de rendu (orientation interpolée par slerp entre deux pas) ; zéro allocation sur 200 pas.
+- Validation : build ; tests `Effects`.
+- Commit : `feat(effects): drive the orientation of effect meshes with a rotation track`
+
+### ⏳ T1.3 — Flipbook d'un `mesh` : shader, matériau et runtime
+
+- Objectif : la case de l'atlas d'un `mesh` change selon la loi du flipbook, dessinée par pas avec la pose (ADR-0351).
+- Fichiers : `CasaEngine/Content/Shaders/UnlitTexture.fx` (constante `EffectUvTransform`, `float4` échelle xy et décalage zw, défaut `(1, 1, 0, 0)`, lue par les seuls sommets des techniques `UnlitEffect_*`), `CasaEngine/Framework/Rendering/Shaders/ShaderParameterNames.cs`, `StaticEffectMaterial.cs` (`UvTransform` posé à **chaque** `Bind`, identité sans flipbook), `StaticModelEffectDraw.cs` et `StaticModelEffectDrawValues` (valeur ajoutée, donc P et L), `VisualEffectRuntime.cs` (loi de case) ; tests `CasaEngine.Tests/Effects/VisualEffectMeshFlipbookTests.cs`, `CasaEngine.Tests/Rendering/StaticModelEffectGpuTests.cs`.
+- Étapes :
+  1. Ajouter la constante et la transformation `uv × échelle + décalage` aux deux sommets d'effet ; les techniques canoniques ne changent pas.
+  2. Poser la transformation dans tous les emplacements texturés du modèle (O7).
+  3. Calculer l'image par l'âge de l'élément (O6), la case et la page par la loi du format ; aucune allocation.
+  4. Tests : case et page aux pas 0 à 2N + 1 ; `start_frame` ; transformation identité bit à bit sans flipbook (pixels inchangés) ; pixels d'un atlas à cases de couleurs unies sur un vrai périphérique ; P et L au commit ; le renderer de particules `Mesh` reste à l'identité.
+- Validation : build ; tests `Effects` et `Rendering`.
+- Commit : `feat(effects): animate effect mesh textures with a cell flipbook`
+
+### ⏳ T1.4 — Rangée fixe ou tirée du flipbook des particules
+
+- Objectif : `single_row` avec `row_mode` `fixed` ou `random`, exact au pas.
+- Fichiers : `CasaEngine/Framework/Particles/Runtime/Particle.cs` (`FlipbookRow`), `ParticleRuntimeModuleInterfaces.cs` (tirage), `ParticleEmitterRuntime.cs` (`ResolveFlipbookFrame`, `ResolveFlipbookFrameStep`) ; tests `CasaEngine.Tests/Particles/ParticleFlipbookRowTests.cs`.
+- Étapes :
+  1. À la naissance, en `single_row` : rangée fixe, ou `random.NextInt(0, rows − 1)` tiré après tous les tirages existants.
+  2. Case dessinée : `rangée × columns + (case de départ + avance) mod frame_count` ; le mode `whole_sheet` ne change pas.
+  3. Tests : séquence aléatoire d'un émetteur sans `single_row` inchangée (mêmes valeurs pour la même graine) ; rangées tirées identiques pour une graine ; couverture des rangées sur 1 000 naissances ; cadence et courbe ; copie P et L d'ADR-0351 ; zéro allocation.
+- Validation : build ; tests `Particles`.
+- Commit : `feat(particles): play one flipbook row per particle, fixed or drawn at birth`
+
+### ⏳ T1.5 — Éditeur de la phase 1
+
+- Objectif : éditer, annuler et prévisualiser les trois ajouts.
+- Fichiers : `CasaEngine.EditorServices/Effects/VisualEffectAssetEditing.cs`, `ParticleAssetEditing.cs`, `CasaEngine.Editor/Controls/VisualEffectAssetInspectorPanel.cs`, `ParticleAssetInspectorPanel.cs` ; tests `CasaEngine.Tests/EditorServices/Effects/VisualEffectAssetEditingTests.cs`, `CasaEngine.Tests/Editor/Inspector/VisualEffectAssetInspectorPanelTests.cs`, `ParticleAssetInspectorPanelTests.cs`.
+- Étapes :
+  1. `mesh` : `rotation` offerte dans **Tracks** et sur la timeline (clé `{x,y,z}`) ; groupe **Flipbook** (activer, colonnes, rangées, cases par page, images par page, images par seconde, image de départ).
+  2. `.particle` : lignes **Animation** et **Row mode** (et **Row** en `fixed`) du module flipbook.
+  3. Chaque édition passe par `EditorHistoryService` ; une valeur refusée laisse l'effet inchangé et donne la raison.
+  4. Aperçu : l'aperçu existant joue les ajouts sans code de plus (vérifié par un test de lecture au pas).
+- Validation : build éditeur ; tests `EditorServices` et `Editor`.
+- Commit : `feat(editor): edit mesh rotation tracks, mesh flipbooks and particle row modes`
+
+### ⏳ T1.6 — Échantillon, documentation et recette sur captures
+
+- Objectif : un effet catalogué que l'éditeur ouvre et prévisualise, et les captures de recette.
+- Fichiers : `Projects/SkinnedAnimationSample/Effects/MeshMotion.vfx`, un modèle statique et un atlas de cases numérotées créés pour l'échantillon (aucune donnée tierce), un `.particle` à deux rangées, `Projects/SkinnedAnimationSample/README.md`, `docs/engine/visual-effects.md`, `docs/engine/particle-system-features.md`, `docs/engine/demos-check-notes.md`.
+- Étapes :
+  1. Effet : un `mesh` qui tourne sur trois axes avec un flipbook de 2 pages × 4 cases, et des particules à deux rangées tirées.
+  2. Captures de l'aperçu à 15 pas par seconde, aux pas 0, 1, 2, 3, 4, 8, 9 et 16, par la commande de capture de l'éditeur (ADR-0092) ; un tableau donne pour chaque pas l'angle attendu et la case attendue.
+  3. Documentation : clés, lois, limites, ordre de composition (T1.2).
+- Validation : `bash Tools/check-docs.sh --strict` ; échantillon ouvert dans l'éditeur ; captures remises à l'auteur. La tâche reste 🧪 jusqu'à sa recette.
+- Commit : `docs(effects): sample and document mesh rotation, mesh flipbooks and particle rows`
+
+### ⏳ T1.7 — Vérification indépendante de la phase 1
+
+- Objectif : relecture par un vérificateur (rôle `verifier`) du diff de la phase 1 : lois au pas, format, zéro allocation, état GPU, compatibilité.
+- Validation : verdict CONFIRMED, ou constats corrigés dans une tâche ajoutée.
+- Commit : `docs(tasks): record effect mesh motion phase 1 verification`
+
+---
+
+## Phase 2 — Orientation de la racine et os tiré (points 4 et 5)
+
+### ⏳ T2.1 — Format `.vfx` v7
+
+- Objectif : racine sans os et `bone_walks`.
+- Fichiers : `VisualEffectElements.cs` (`EffectAnchorData.BoneWalk`, `RequiresBonePose` sans exigence d'os pour une cible unique), `VisualEffectAsset.cs` (`BoneWalks`, `AnchorDrawVersion = 7`), sérialiseur, validateur ; tests `CasaEngine.Tests/Effects/VisualEffectAnchorDrawFormatTests.cs`.
+- Étapes :
+  1. Clés et valeurs par défaut non écrites ; version 7 seulement si un ajout est employé.
+  2. Validation : `bone` et `bone_walk` exclusifs ; `bone_walk` sur `trail` ou `velocity_frame` refusé ; marche inconnue ; cible de l'ancre différente de celle de la marche ; `step_min` ≤ `step_max`, entiers ≥ 0 ; `initial` ≥ 0 ; liste `bones` vide ou en double.
+  3. Tests : aller-retour, refus sous v6, fichiers de `Projects/` inchangés.
+- Validation : build ; tests `Effects`.
+- Commit : `feat(effects): add root-axes anchors and bone walks to the visual effect format`
+
+### ⏳ T2.2 — Axes de la racine au runtime
+
+- Objectif : `inherit_bone_rotation` et `offset_in_bone_space` sans os lisent la racine de la cible.
+- Fichiers : `VisualEffectRuntime.cs` (`BuildAnchor`, `AnchorState.TryRead`, réemploi de `TryReadRigidRotation`) ; tests `CasaEngine.Tests/Effects/VisualEffectRootAnchorTests.cs`.
+- Étapes :
+  1. Sans source d'os, lire `RootComponent.WorldMatrixWithScale`, position et rotation rigide.
+  2. Particules : `WorldEmissionRotation` comme avec un os.
+  3. Tests : cible tournée de 90° en lacet, décalage `(0, 0, r)` devant elle ; `follow` vrai et faux ; `child_path` ; racine à échelle non uniforme (échelle retirée) ; horloge de rendu ; ancres avec os inchangées.
+- Validation : build ; tests `Effects`.
+- Commit : `feat(effects): let effect anchors take the rigid axes of the target root`
+
+### ⏳ T2.3 — Marches d'os au runtime
+
+- Objectif : chaque élément qui cite une marche tire son os à l'activation, selon la loi, de façon déterministe pour une graine.
+- Fichiers : `VisualEffectRuntime.cs` (état de marche par jeu d'effet : liste d'indices de joints candidats construite au démarrage, `ParticleRandom` par marche, indice précédent) ; tests `CasaEngine.Tests/Effects/VisualEffectBoneWalkTests.cs`.
+- Étapes :
+  1. Au démarrage : résoudre la cible, la liste des candidats (`skin` dans l'ordre de `SkinPaletteIndex`, ou les noms), refuser une liste vide en nommant l'élément.
+  2. À l'activation de chaque élément, dans l'ordre (pas, puis indice) : tirer, poser la source de joint, puis lire l'ancre comme avec un os fixe (`bone_pose_sample`, `inherit_bone_rotation` admis).
+  3. Tests : loi `walk` vérifiée pas à pas contre une réécriture indépendante de la formule ; `uniform` ; même graine, même suite ; graine changée, suite changée ; graines des particules inchangées ; relance de l'effet ; aucune allocation par pas (le tirage a lieu à l'activation, sans allocation).
+- Validation : build ; tests `Effects`.
+- Commit : `feat(effects): draw anchor bones from bone walks`
+
+### ⏳ T2.4 — Éditeur de la phase 2
+
+- Objectif : éditer la racine sans os et les marches ; voir les os tirés dans l'aperçu.
+- Fichiers : `VisualEffectAssetEditing.cs`, `VisualEffectPreviewAssessment.cs`, `VisualEffectAssetInspectorPanel.cs` ; tests d'édition et d'inspecteur.
+- Étapes :
+  1. Les cases « inherit rotation » et « offset in bone axes » ne demandent plus d'os ; libellé « bone or root ».
+  2. Catégorie **Bone walks** de l'effet (ajouter, renommer, supprimer, lois et bornes) ; ligne **Bone source** de l'ancre : os fixe ou marche.
+  3. Aperçu : les os candidats de la marche citée surlignés comme les joints cités (ADR-0354), et l'os tiré au pas montré (O18).
+- Validation : build éditeur ; tests `EditorServices` et `Editor`.
+- Commit : `feat(editor): edit root-axes anchors and bone walks`
+
+### ⏳ T2.5 — Échantillon, documentation et recette sur captures
+
+- Fichiers : `Projects/SkinnedAnimationSample/Effects/AnchorDraws.vfx`, README de l'échantillon, `docs/engine/visual-effects.md`, `docs/engine/demos-check-notes.md`.
+- Étapes :
+  1. Effet : un `mesh` posé devant la racine de l'entité d'aperçu et tourné avec elle ; trois éléments `particles` sur une marche `walk` (`step_min` 1, `step_max` 16).
+  2. Captures de l'aperçu avec deux orientations de l'entité d'aperçu et deux graines ; un tableau donne les os attendus pour chaque graine.
+- Validation : `bash Tools/check-docs.sh --strict` ; captures remises à l'auteur ; 🧪 jusqu'à sa recette.
+- Commit : `docs(effects): sample and document root-axes anchors and bone walks`
+
+### ⏳ T2.6 — Vérification indépendante de la phase 2
+
+- Validation : verdict CONFIRMED, ou constats corrigés.
+- Commit : `docs(tasks): record effect mesh motion phase 2 verification`
+
+---
+
+## Points ouverts
+
+À trancher avant le lancement (recommandation en gras), ou à remonter en ⚠️ Blocked si la réponse manque.
+
+| Réf | Sujet | Options | Recommandation | Tâche |
+|---|---|---|---|---|
+| O1 | Composition de la piste `rotation` avec `rotation_degrees` | (a) degrés ajoutés axe par axe, puis composés comme `rotation_degrees` ; (b) piste composée après la rotation fixe (deux quaternions) ; (c) piste qui remplace `rotation_degrees` | **(a)** : une piste linéaire à deux clés donne une vitesse constante sur chaque axe, exacte au pas, et `rotation_degrees` sert d'angle initial. | T1.1, T1.2 |
+| O2 | Ordre de composition des trois angles | (a) l'ordre actuel de `rotation_degrees`, fixé et écrit par le test de T1.2 ; (b) clé `rotation_order` à six valeurs, comme `Node3D.rotation_order` de Godot | **(a)**, et (b) seulement si l'hôte montre, avant T1.1, que ses angles se composent dans un autre ordre que celui écrit par T1.2 ; (b) resterait dans la version 6. | T1.1, T1.2 |
+| O3 | Piste `rotation` sur d'autres éléments | `mesh` seulement ; aussi `particles` (orientation de l'émetteur) | **`mesh` seulement** : c'est le besoin ; ajouter ensuite reste additif. | T1.1 |
+| O4 | Loi du flipbook de `mesh` | (a) grille d'un atlas, cadence, cases par page, images par page ; (b) suite simple de cases ; (c) piste `uv_frame` en marches ; (d) pages en textures séparées | **(a)** : couvre « une case par image, une page toutes les N images » sans clé par image ; avec ses défauts, (a) se réduit à (b). (c) demande une clé par image ; (d) change de texture par page dans le matériau. | T1.1, T1.3 |
+| O5 | Convention des UV du modèle | (a) les UV couvrent une case, de 0 à 1 ; transformation échelle et décalage ; (b) les UV pointent la case 0 de l'atlas ; décalage seul | **(a)**, comme le nœud Flipbook de Unity ; le convertisseur de l'hôte écrit ses UV ainsi. | T1.1, T1.3 |
+| O6 | Horloge du flipbook | âge de l'élément ; temps de l'effet | **Âge de l'élément**, comme l'âge d'une particule ; `start_frame` décale. | T1.3 |
+| O7 | Emplacements touchés | tous les emplacements texturés du modèle ; un emplacement choisi | **Tous** ; un filtre par emplacement viendrait plus tard si un besoin réel suit. | T1.3 |
+| O8 | Rangées de longueurs différentes | (a) même longueur (`frame_count`) ; (b) liste de longueurs par rangée | **(a)**, comme Unity ; l'hôte confirme avant T1.1 que ses deux animations ont la même longueur, ou demande (b). | T1.1, T1.4 |
+| O9 | Combinaisons de `single_row` | avec `random_start_frame` et la courbe `frame_over_lifetime` ; refusées | **Admises** : la case de départ est tirée dans la rangée ; la rangée est tirée après tous les tirages existants. | T1.4 |
+| O10 | Clés de la racine | (a) mêmes clés, os facultatif ; (b) nouvelles clés `inherit_rotation`, `offset_in_target_axes` ; (c) énumération `rotation_source` | **(a)** : aucun champ sérialisé renommé (AGENTS §9.7), comme le socket facultatif d'Unreal et la racine de `velocity_frame` et `trail`. | T2.1, T2.2 |
+| O11 | Où déclarer la loi d'os | (a) `bone_walks` de l'asset, citées par les ancres ; (b) loi dans chaque ancre, avec un nom de chaîne commun | **(a)** : une loi déclarée une fois, l'état « précédent » partagé par les éléments qui la citent. | T2.1, T2.3 |
+| O12 | Que compte « le nombre d'os » | (a) os de la peau, ordre de la palette ; (b) tous les joints (points d'attache compris), ordre du squelette ; (c) liste de noms | **(a) par défaut, (c) en option** : un point d'attache n'est pas un os ; Niagara a ses os filtrés. L'hôte vérifie que l'ordre de la palette est celui de ses os. | T2.1, T2.3 |
+| O13 | Premier tirage et ordre | `initial` entier (défaut 0) ; aussi un paramètre de jeu ; ordre d'activation | **`initial` entier, ordre (pas d'activation, indice d'élément)** ; un paramètre de jeu seulement si l'hôte doit passer l'os de départ. | T2.1, T2.3 |
+| O14 | Flux aléatoire des marches | graine dérivée de la graine du jeu et de l'indice de la marche, formule écrite et figée par un test ; flux des particules | **Graine dérivée**, sans toucher aux graines des particules (graine + indice de l'élément). | T2.3 |
+| O15 | Versions | (a) phase 1 en v6, phase 2 en v7 ; (b) tout en v6 | **(a)** : les phases se livrent séparément et la règle « la plus petite version qui représente l'asset » reste exacte ; (b) si les deux phases sont fusionnées ensemble. | T1.1, T2.1 |
+| O16 | Nombre d'ADR | une ADR pour les cinq points ; deux | **Deux** : ADR-0357 pour la phase 1 (pistes et rendu), une seconde pour la phase 2 (ancres) ; **numéro à réserver par le coordinateur**. | T0.1 |
+| O17 | Marche d'os sur un `trail` ou un `velocity_frame` | refusée ; admise | **Refusée** : le besoin porte sur `mesh` et `particles`. | T2.1 |
+| O18 | Aperçu des os tirés | candidats surlignés ; os tiré au pas montré ; rien | **Les deux**, par le surlignage existant des joints cités (ADR-0354). | T2.4 |
+
+## Limites connues (écrites dans les ADR et la documentation)
+
+- **Rotation au temps de rendu** : entre deux pas, l'orientation est interpolée par slerp sur le plus court chemin ; un saut de plus de 180° en un pas tourne dans l'autre sens à l'écran. La logique, elle, est exacte.
+- **Angles d'Euler** : trois angles composés gardent le blocage de cardan habituel ; la piste est faite pour des vitesses constantes par axe, comme le besoin.
+- **Atlas** : avec un filtrage linéaire ou des mipmaps, une case peut baver sur sa voisine ; l'échantillon de l'atlas est celui du matériau du modèle (gardé par `StaticEffectMaterial`), et l'auteur de l'atlas laisse une marge ou choisit un filtrage point.
+- **Marche d'os** : un tirage par élément à son activation ; pas de tirage par particule ni de nouvelle tirée en cours de vie.
+
+## Hors périmètre
+
+- Piste `rotation` sur `particles`, `bound_meshes` ou `trail` ; vitesse angulaire intégrée ; pistes de Bézier.
+- Flipbook par emplacement, textures séparées par page, `Texture2DArray`, flipbook d'un `bound_meshes`.
+- Rangées de longueurs différentes (sauf réponse contraire à O8).
+- Naissance de particules sur les os d'un squelette (« Skeletal Mesh Location » par particule) ; marche d'os pour `trail` et `velocity_frame`.
+- Fusion dans `main`, push, statut `Accepted` des ADR : décisions de l'auteur.
