@@ -70,7 +70,7 @@ Règle de toutes les décisions (décision de l'auteur du 2026-12-22) : « Toute
     - une entrée de gameplay liée à la souris ou à une autre manette que celle de l'interface n'est jamais vue comme appuyée, sans erreur ;
     - noms comparés à la casse près ; en cas de doublon, la première entrée l'emporte.
   - Validation : 7 tests ajoutés à `UINavigationInputTests` (front d'appui, maintien, répétition, entrée tenue à la construction, entrée de gameplay, aucune allocation sur de nombreuses images). Tests UI 670/670. Builds des deux solutions : 0 erreur. Contrôle négatif : sans la détection de front, 2 tests sur 60 échouent.
-- [ ] ⏳ 3.2 Dans `DataDrivenScreen`, vérifier `input_commands` au chargement : mapping UI présent, entrée existante qui n'est pas de la navigation, commande déclarée. Lancer la commande à l'appui par `Remember`. Les entrées sont lues avant les fins d'animation dans `Update`.
+- [x] ✅ 3.2 Dans `DataDrivenScreen`, vérifier `input_commands` au chargement : mapping UI présent, entrée existante qui n'est pas de la navigation, commande déclarée. Lancer la commande à l'appui par `Remember`. Les entrées sont lues avant les fins d'animation dans `Update`.
   Validation : tests pour chaque scénario de l'exigence « Commandes liées à une entrée » et de « Lancement d'une commande d'entrée » :
   - projet sans mapping, entrée inconnue, entrée `Submit` refusée ;
   - lancement une fois à l'appui ;
@@ -78,6 +78,16 @@ Règle de toutes les décisions (décision de l'auteur du 2026-12-22) : « Toute
   - un appui et une fin d'animation dans la même image : la commande de l'entrée gagne.
 
   Build et tests verts.
+  - Fait :
+    - les vérifications de `input_commands` se font juste après celles des commandes de navigation ;
+    - entrées et commandes sont précalculées dans deux tableaux au chargement ;
+    - une fin d'animation ne fait plus que poser un drapeau ; `Update` lit les entrées, puis les fins en attente, qui passent par `Remember` et sont consommées dans les deux cas ;
+    - un écran gelé sous un écran modal (`FollowFocusWhileFrozen`) ignore les fins de cette image, conformément à « rien si l'écran n'est pas en haut de sa pile ».
+  - Validation : 17 tests dans `CasaEngine.Tests/UI/DataDrivenScreenInputCommandTests.cs`, dont `InputCommands_DoNotAllocate_PerFrame` (0 octet sur 120 images). Tests UI 713/713. Builds des deux solutions : 0 erreur.
+  - Contrôles négatifs :
+    - fins lues avant les entrées : seul le test de la même image échoue ;
+    - fins non ignorées pendant le gel : seul le test de l'écran gelé échoue.
+  - Point ouvert (pas bloquant) : deux entrées de `input_commands` qui nomment la même entrée ne sont pas refusées ; à l'appui, la première déclarée l'emporte. À trancher par l'auteur.
 
 ## 4. Éditeur d'écrans
 

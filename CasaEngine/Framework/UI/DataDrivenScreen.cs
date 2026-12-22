@@ -38,6 +38,10 @@ namespace CasaEngine.Framework.UI;
 /// <b>Named animations come from the envelope too</b> (<c>ui_animations</c>): each is read and checked once at load,
 /// <c>play_animation</c> starts one without holding the list, they advance with the time of the desktop's animation
 /// clock, and the end of one can run a command, under the same rule as a click. Closing the screen stops them.
+/// <para/>
+/// <b>A named input can run a command</b> (<c>input_commands</c>): an entry of the UI input mapping that is no
+/// navigation action runs its command on its press, under the same rule as a click. <see cref="Update"/> reads the
+/// inputs before the ends of animations, so a press wins over an animation that ends on the same frame.
 /// </summary>
 public sealed class DataDrivenScreen : XamlUIScreenBase
 {
@@ -94,6 +98,13 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
     // The animations of ui_animations by name, read once at load and kept for the screen's lifetime: playing one again
     // starts the same instance over, which raises no Cancelled.
     private readonly Dictionary<string, ScreenAnimation> _animations = new(StringComparer.Ordinal);
+
+    // The animations that have a completed command, in declaration order, so Update walks them without an enumerator.
+    private readonly List<ScreenAnimation> _completingAnimations = new();
+
+    // The pairs of input_commands, resolved at load: entry of the UI input mapping, then the command it runs.
+    private string[] _inputNames = Array.Empty<string>();
+    private UIScreenCommandData[] _inputCommands = Array.Empty<UIScreenCommandData>();
 
     /// <summary>Builds the screen from a catalogued asset, held for the screen's lifetime.</summary>
     /// <exception cref="InvalidOperationException">No screen asset of that id or name can be resolved.</exception>
@@ -177,6 +188,7 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
         ReadAnimations(window);
         RegisterCommands(window);
         ResolveNavigationCommands();
+        ResolveInputCommands();
         CollectFocusCandidates(window);
         CheckButtons(window);
         CheckVideos();
@@ -190,9 +202,11 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
     protected override void OnScreenBoundsChanged(Rectangle bounds) => ApplyDesignScale(bounds);
 
     /// <summary>
-    /// Gives the default focus, sets the wrap up, and runs the command a click, a Submit, a Cancel or a focus move left,
-    /// or goes on with the one waiting for a fade. A move is looked at first: the default focus it must not count is
-    /// only asked for afterwards.
+    /// Gives the default focus, sets the wrap up, and runs the command a click, a Submit, a Cancel, a focus move, the
+    /// press of a named input or the end of an animation left, or goes on with the one waiting for a fade. A move is
+    /// looked at first: the default focus it must not count is only asked for afterwards. The inputs are read before
+    /// the ends of animations: both reach this frame, as the desktop raises the end while it updates, and the first one
+    /// <see cref="Remember"/> keeps wins.
     /// </summary>
     public override void Update(GameTime gameTime)
     {
@@ -201,6 +215,8 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
         ApplyDefaultFocus();
         ApplyFocusWrap();
         ShowFocusMarkers();
+        ReadInputCommands();
+        TakeAnimationCompletions();
 
         if (_pendingCommand != null)
         {
@@ -304,6 +320,7 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
         _runningCommand = null;
         StopAnimations();
         _animations.Clear();
+        _completingAnimations.Clear();
 
         foreach (var sound in _sounds.Values)
         {
@@ -391,7 +408,13 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
                 throw new InvalidOperationException($"UIScreen asset '{AssetFilePath}': {exception.Message}", exception);
             }
 
-            _animations.Add(data.Name, new ScreenAnimation(this, root, completedCommand));
+            var animation = new ScreenAnimation(root, completedCommand);
+            _animations.Add(data.Name, animation);
+
+            if (completedCommand != null)
+            {
+                _completingAnimations.Add(animation);
+            }
         }
     }
 
@@ -460,6 +483,87 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
         }
 
         CheckOnOpenCommand();
+    }
+
+    /// <summary>
+    /// Checks <c>input_commands</c> and resolves each pair once. An entry of the UI input mapping that names a navigation
+    /// action is refused: <see cref="UINavigationInput"/> already reads it, and one press must not do two things.
+    /// </summary>
+    private void ResolveInputCommands()
+    {
+        var inputCommands = Asset.InputCommands;
+        if (inputCommands.Count == 0)
+        {
+            return;
+        }
+
+        if (_context.InputExists == null || _context.WasInputPressed == null)
+        {
+            throw InvalidEnvelope("'input_commands' needs a project with a UIInputMapping: nothing else reads a named input.");
+        }
+
+        var names = new string[inputCommands.Count];
+        var commands = new UIScreenCommandData[inputCommands.Count];
+
+        for (int i = 0; i < inputCommands.Count; i++)
+        {
+            var pair = inputCommands[i];
+
+            if (string.IsNullOrWhiteSpace(pair.Input))
+            {
+                throw InvalidEnvelope($"input_commands[{i}] names no input.");
+            }
+
+            if (UINavigationInput.IsNavigationEntryName(pair.Input))
+            {
+                throw InvalidEnvelope(
+                    $"'input_commands' names input '{pair.Input}', a navigation action of the UI: navigation actions cannot run an input command.");
+            }
+
+            if (!_context.InputExists(pair.Input))
+            {
+                throw InvalidEnvelope($"'input_commands' names input '{pair.Input}', which the UI input mapping does not declare.");
+            }
+
+            if (string.IsNullOrWhiteSpace(pair.Command))
+            {
+                throw InvalidEnvelope($"'input_commands' gives input '{pair.Input}' no command.");
+            }
+
+            names[i] = pair.Input;
+            commands[i] = DeclaredCommand(pair.Command) ?? throw InvalidEnvelope(
+                $"'input_commands' gives input '{pair.Input}' command '{pair.Command}', which 'ui_commands' does not declare.");
+        }
+
+        _inputNames = names;
+        _inputCommands = commands;
+    }
+
+    /// <summary>Hands the command of each named input pressed on this frame to <see cref="Remember"/>.</summary>
+    private void ReadInputCommands()
+    {
+        for (int i = 0; i < _inputNames.Length; i++)
+        {
+            if (_context.WasInputPressed(_inputNames[i]))
+            {
+                Remember(_inputCommands[i]);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Hands the completed command of each animation that ended since the last update to <see cref="Remember"/>. An end
+    /// is consumed whether <see cref="Remember"/> keeps it or not: it never runs later.
+    /// </summary>
+    private void TakeAnimationCompletions()
+    {
+        for (int i = 0; i < _completingAnimations.Count; i++)
+        {
+            if (_completingAnimations[i].TakeCompletion() is { } command)
+            {
+                Remember(command);
+            }
+        }
     }
 
     /// <summary>
@@ -1020,10 +1124,19 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
     /// here, and the first <see cref="Update"/> after it would take that for a move of its own frame. A move nothing
     /// watched runs no <c>move_command</c>.
     /// </summary>
+    /// <remarks>
+    /// It also drops the ends of animations of that frame: a frozen screen is not at the top, so the rule of a click
+    /// drops their commands, as it did when an end went to <see cref="Remember"/> at once.
+    /// </remarks>
     internal void FollowFocusWhileFrozen()
     {
         _lastFocused = Window.Desktop.FocusedKeyboardHandler;
         _isDefaultFocusArriving = false;
+
+        for (int i = 0; i < _completingAnimations.Count; i++)
+        {
+            _completingAnimations[i].TakeCompletion();
+        }
     }
 
     /// <summary>
@@ -1142,18 +1255,18 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
         => new($"UIScreen asset '{AssetFilePath}': {problem}");
 
     /// <summary>
-    /// One animation of <c>ui_animations</c>, with its completion subscribed once, at load. The completed command goes
-    /// through <see cref="Remember"/>, under the same rule as a click.
+    /// One animation of <c>ui_animations</c>, with its completion subscribed once, at load. The end only marks the
+    /// animation as completed: MGUI raises it while the desktop updates, before the screen's <see cref="Update"/>, which
+    /// takes it after the inputs and hands the completed command to <see cref="Remember"/>, under the same rule as a click.
     /// </summary>
     private sealed class ScreenAnimation
     {
-        private readonly DataDrivenScreen _screen;
         private readonly UIAnimation _root;
         private readonly UIScreenCommandData _completedCommand;
+        private bool _isCompleted;
 
-        public ScreenAnimation(DataDrivenScreen screen, UIAnimation root, UIScreenCommandData completedCommand)
+        public ScreenAnimation(UIAnimation root, UIScreenCommandData completedCommand)
         {
-            _screen = screen;
             _root = root;
             _completedCommand = completedCommand;
 
@@ -1180,8 +1293,22 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
             {
                 _root.Completed -= OnCompleted;
             }
+
+            _isCompleted = false;
         }
 
-        private void OnCompleted(object sender, EventArgs e) => _screen.Remember(_completedCommand);
+        /// <summary>The completed command when the animation ended since the last call, else null. Clears the end.</summary>
+        public UIScreenCommandData TakeCompletion()
+        {
+            if (!_isCompleted)
+            {
+                return null;
+            }
+
+            _isCompleted = false;
+            return _completedCommand;
+        }
+
+        private void OnCompleted(object sender, EventArgs e) => _isCompleted = true;
     }
 }
