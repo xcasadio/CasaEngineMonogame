@@ -259,12 +259,13 @@ Réponses de l'auteur du 2026-12-22.
 
 ## Phase 4 — Documentation et démo
 
-### ⏳ T4.1 — Documentation moteur
+### ✅ T4.1 — Documentation moteur
 
 - Objectif : décrire le mode, ses limites et son coût.
 - Fichiers : `docs/engine/rendering-2d-3d-spaces.md` (bloc d'en-tête mis à jour), `docs/engine/static-sprite-component.md` si `screen_texel_snap` y change de rôle.
 - Validation : `bash Tools/check-docs.sh --strict`.
 - Commit : `docs(engine): describe the per-layer render resolution`
+- Note (2026-12-22) : `docs/engine/rendering-2d-3d-spaces.md` : ligne `LayeredIntegerFit` dans le tableau des modes et section « Couches 2D à la taille virtuelle, 3D à la taille native (ADR-0333) » (forme du `.world`, les cinq étapes, refus, coût, limites, exemple) ; en-tête `Verified against` et `Code` mis à jour. `docs/engine/static-sprite-component.md` : une ligne sur les sprites translucides dans ce mode (`screen_texel_snap` n'y est pas décrit et ne change pas de rôle : grille sur le viewport virtuel pour les entrées qui écrivent la profondeur, natif pour les autres, déjà dit dans la section du mode). `bash Tools/check-docs.sh --strict --only` sur les deux fichiers : 0 violation.
 
 ### ⏳ T4.2 — Monde de démonstration
 
