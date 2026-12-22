@@ -139,7 +139,7 @@ Dans l'aperçu de l'éditeur, une cutscene ouverte peut être jouée avec d'autr
 - Résultat (2026-12-22) : type `CutscenePreviewCompanion` dans son propre fichier (`CasaEngine/Framework/Scene/Entities/Components/CutscenePreviewCompanion.cs`) ; API de P1 plus `SetCompanionCutscene(index, id)`, qu'exige le choix de la cutscene d'une ligne en P11. Les deux solutions et `CasaEngine.Tests` buildent sans erreur, aucun avertissement dans les fichiers touchés ; 8 tests nouveaux, `CutsceneBindingComponentTests` vert. L'aller-retour d'un fichier sans compagne compare le nœud du composant sans les `id` (l'entité reçoit un nouvel id au chargement).
 - Commit : `feat(cutscenes): preview bindings list companion cutscenes`
 
-### ⏳ T1.2 — Résoudre les compagnes d'une liaison
+### ✅ T1.2 — Résoudre les compagnes d'une liaison
 
 - Objectif : P2, P3 côté données.
 - Fichiers : `CasaEngine.EditorServices/Cutscenes/CutscenePreviewBindings.cs` (ou fichier voisin selon T0.1), `CasaEngine.Tests/EditorServices/Cutscenes/CutscenePreviewBindingsTests.cs`.
@@ -147,6 +147,7 @@ Dans l'aperçu de l'éditeur, une cutscene ouverte peut être jouée avec d'autr
   1. `CutscenePreviewBinding` gagne la liste des compagnes de la liaison utilisée (vide sans liaison : `None` inchangé).
   2. Pour chaque compagne : sa propre liaison par `Resolve`, avec son erreur éventuelle ; les compagnes de cette liaison ne sont pas suivies (P2).
 - Validation : tests : sans compagne, résultat égal à aujourd'hui ; deux compagnes, ordre gardé ; compagne sans liaison ; compagne dont la liaison nomme une entité absente (message qui nomme la compagne, le rôle et l'entité) ; compagne qui a elle-même des compagnes (ignorées, noté). Build, tests.
+- Résultat (2026-12-22) : `CutscenePreviewBinding.Companions` (propriété `init`, constructeur du record inchangé) et record `CutscenePreviewCompanionBinding` (id, départ, liaison propre, nombre de compagnes ignorées). Une compagne égale à la cutscene liée (liaison reliée après coup à l'une de ses compagnes) est laissée de côté. Le message d'une liaison de compagne nomme le rôle et l'entité ; le nom de la compagne est ajouté par la ligne d'état de T2.1. Les deux solutions et `CasaEngine.Tests` buildent sans erreur ; aucun avertissement nouveau (ceux de `EditorEntityJsonSerializer.cs` sont antérieurs, lignes 22 à 329) ; 5 tests nouveaux, 31 tests des liaisons verts.
 - Commit : `feat(editor): resolve preview companion cutscenes`
 
 ## Phase 2 — Lecture dans l'aperçu
