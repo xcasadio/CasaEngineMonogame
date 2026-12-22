@@ -55,6 +55,8 @@ Décision : **A′** (D1). Une boîte qui ne tient que dans un enfant va dans ce
 
 - **D1** (O1, auteur, 2026-12-22) : option A′, choix de l'enfant par le centre de la boîte, côté « supérieur ou égal », dans tous les chemins qui choisissent un enfant.
 - **D2** (O2, auteur, 2026-12-22) : pas d'ADR ; la règle est documentée dans le code et dans ce plan.
+- **D3** (O3, auteur, 2026-12-22) : si l'enfant désigné par le centre ne contient pas la boîte (faces arrondies), garder le premier enfant qui la contient.
+- **D4** (auteur, 2026-12-22) : fusion locale dans `main` après la validation, sans push.
 
 ## Règles d'exécution pour l'agent
 
@@ -115,6 +117,13 @@ Décision : **A′** (D1). Une boîte qui ne tient que dans un enfant va dans ce
 - Commit : `fix(scene): place boxes lying on an octree split plane without asserting`
 - Note de validation (2026-12-22) : méthode privée `GetChildContaining(ref BoundingBox)` ajoutée ; indice `4·(x ≥ cx) + 2·(y ≥ cy) + (z ≥ cz)`, qui correspond à l'ordre de création des enfants de `SplitChildren` (boucles `x`, `y`, `z` de −1 à +1, `i++`) ; l'enfant est rendu seulement s'il contient la boîte. Utilisée par `SplitChildren` (assertion `childBigEnough == null` et variable `childBigEnough` supprimées ; le choix est fait après `PushItemsToChildren`), `CoreAddItem`, `PushItemsToChildren` et `MoveContainedItem`. Assertions « aucun enfant ne contient l'objet resté dans le nœud » de `CoreAddItem` et `PushItemsToChildren` conservées ; `ResizeAndAdd` inchangé. Ni LINQ, ni closure, ni allocation. `dotnet build CasaEngine.MonoGame.sln -c Debug` : 0 erreur (245 avertissements). `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj -c Debug` : 12444 réussis, 0 échec, dont les 21 `OctreeSplitPlaneTests`. Limite : voir O3.
 
+### ✅ T1.4 — Repli sur le premier enfant (D3)
+
+- Objectif : une boîte logée dans l'écart d'arrondi des faces des enfants va dans l'enfant qui la contient.
+- Fichiers : `CasaEngine/Framework/Scene/Spatial/Octree/OctreeNode.cs`, `CasaEngine.Tests/Scene/OctreeSplitPlaneTests.cs`.
+- Commit : `fix(scene): fall back to the first containing octree child when faces are rounded`
+- Note de validation (2026-12-22) : `GetChildContaining` parcourt les enfants si celui du centre ne contient pas la boîte (sans allocation). Test ajouté ; sans le repli il échoue sur l'assertion Debug de `CoreAddItem` (constaté). `dotnet build CasaEngine.MonoGame.sln -c Debug` : 0 erreur. Suite complète en Debug, trois passages : 12 445/12 445 au deuxième ; 2 échecs au premier et au troisième, sans lien avec l'octree et non reproduits d'un passage à l'autre (`CharacterControllerWalkMeshTests.WalkMeshStep_DoesNotAllocate`, `StaticModelImportOutputTests.TheImportReadsTheReferenceOutput(probe: "unlit")`).
+
 ### ✅ T1.3 — Validation globale et démo
 
 - Objectif : confirmer qu'aucun autre comportement ne change.
@@ -138,7 +147,7 @@ Décision : **A′** (D1). Une boîte qui ne tient que dans un enfant va dans ce
 |---|---|---|
 | O1 | Résolu le 2026-12-22 : option A′ (D1). | T1.1, T1.2 |
 | O2 | Résolu le 2026-12-22 : pas d'ADR (D2). | T1.2 |
-| O3 | Non bloquant. La garantie « si un enfant contient l'objet, la méthode en rend un » (T1.2, étape 4) suppose que les faces des enfants tombent exactement sur le centre du nœud. C'est le cas pour la racine du monde et ses premiers niveaux (valeurs `100000 / 2ⁿ` exactes en `float`), mais les bornes des enfants sont calculées (`center ± quaterDimensions`) et peuvent être arrondies dans un octree quelconque. Une boîte très fine logée dans l'écart d'arrondi pourrait tenir dans un seul enfant sans que ce soit celui du centre : la méthode rend alors `null`, l'objet reste dans le parent (requêtes inchangées) et l'assertion de `CoreAddItem` échoue en Debug. Faut-il, si l'enfant du centre ne contient pas la boîte, retomber sur le premier enfant qui la contient ? Non mesuré, déduit du calcul des bornes. | T1.2 |
+| O3 | Résolu le 2026-12-22 (D3) : repli sur le premier enfant qui contient la boîte quand l'enfant du centre ne la contient pas. Le cas est mesuré, pas seulement déduit : le test `Flat_box_in_a_rounded_face_gap_goes_to_the_child_that_contains_it` trouve une racine où les faces arrondies des enfants ne tombent pas sur le centre, et échoue sans le repli (assertion Debug de `CoreAddItem`). | T1.2 |
 
 ## Hors périmètre
 

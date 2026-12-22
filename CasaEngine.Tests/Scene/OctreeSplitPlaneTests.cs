@@ -163,4 +163,56 @@ public sealed class OctreeSplitPlaneTests
         Assert.Equal(new BoundingBox(Vector3.One, Vector3.One * 3f), octreeItem.Container.Bounds);
         AssertFoundOnce(octree, "flat", bounds);
     }
+
+    // Splits a one-item root [min, max] on each axis and returns its children.
+    private static OctreeNode<string>[] SplitRootChildren(float min, float max)
+    {
+        var octree = new Octree<string>(new BoundingBox(Vector3.One * min, Vector3.One * max), 1);
+        octree.AddItem(new BoundingBox(Vector3.One * min, Vector3.One * min), "low corner");
+        octree.AddItem(new BoundingBox(Vector3.One * max, Vector3.One * max), "high corner");
+        return octree.CurrentRoot.Children;
+    }
+
+    [Fact]
+    public void Flat_box_in_a_rounded_face_gap_goes_to_the_child_that_contains_it()
+    {
+        // The children's faces are computed (centre -/+ quarter, then -/+ quarter again) and may be rounded away from the
+        // node centre. Search a root where a flat box next to the centre in Y fits only in the child its centre does not
+        // pick; the octree must then keep the child that contains it.
+        for (var i = 1; i < 200000; i++)
+        {
+            var min = (i * 1.37f) - 5000f;
+            var max = min + 3.3f + (i * 0.917f);
+            var rootBounds = new BoundingBox(Vector3.One * min, Vector3.One * max);
+            var center = rootBounds.GetCenter().Y;
+            var children = SplitRootChildren(min, max);
+            var lower = children[0].Bounds;
+            var upper = children[2].Bounds;
+
+            foreach (var y in new[] { MathF.BitDecrement(center), center, MathF.BitIncrement(center) })
+            {
+                var inLower = y <= lower.Max.Y;
+                var inUpper = y >= upper.Min.Y;
+                var picksUpper = y >= center;
+                if ((picksUpper && inUpper) || (!picksUpper && inLower) || (!inLower && !inUpper))
+                {
+                    continue;
+                }
+
+                // One item per node; the first item sits in the opposite corner child so the flat box is alone in its child.
+                var octree = new Octree<string>(rootBounds, 1);
+                octree.AddItem(new BoundingBox(Vector3.One * max, Vector3.One * max), "high corner");
+                var corner = new Vector3(lower.Min.X, y, lower.Min.Z);
+                var bounds = new BoundingBox(corner, corner);
+
+                var octreeItem = octree.AddItem(bounds, "flat");
+
+                Assert.Same(octree.CurrentRoot, octreeItem.Container.Parent);
+                Assert.Equal(inLower ? lower : upper, octreeItem.Container.Bounds);
+                return;
+            }
+        }
+
+        Assert.Fail("No root with a rounded face gap was found: the test needs other bounds.");
+    }
 }

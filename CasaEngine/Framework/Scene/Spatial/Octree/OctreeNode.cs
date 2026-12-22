@@ -503,7 +503,8 @@ public class OctreeNode<T>
     // Neighbouring children share their faces and containment is inclusive, so a box lying on a split plane fits in
     // several children. As in a loose octree, the centre of the box picks a single one: on each axis, the child on the
     // "greater or equal" side of the node centre. SplitChildren creates the children in x, then y, then z order, from
-    // -1 to +1, hence the index. Returns null when that child does not contain the box.
+    // -1 to +1, hence the index. The children's faces are computed and may be rounded away from the node centre: when
+    // that child does not contain the box, the first child that contains it is kept. Returns null when none does.
     private OctreeNode<T> GetChildContaining(ref BoundingBox itemBounds)
     {
         if (Children.Length == 0)
@@ -532,7 +533,20 @@ public class OctreeNode<T>
         }
 
         var child = Children[index];
-        return child.Bounds.Contains(itemBounds) == ContainmentType.Contains ? child : null;
+        if (child.Bounds.Contains(itemBounds) == ContainmentType.Contains)
+        {
+            return child;
+        }
+
+        for (var i = 0; i < Children.Length; i++)
+        {
+            if (Children[i].Bounds.Contains(itemBounds) == ContainmentType.Contains)
+            {
+                return Children[i];
+            }
+        }
+
+        return null;
     }
 
     private void PushItemsToChildren()
