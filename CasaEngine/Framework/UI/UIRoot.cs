@@ -177,6 +177,7 @@ public sealed class UIRoot : IUIViewRuntime
         if (navigationInput != null)
         {
             navigationInput.IsSuspended = screenStack.IsNavigationSuspended;
+            navigationInput.NavigationDirections = screenStack.NavigationDirections;
             navigationInput.Update(gameTime.TotalGameTime);
         }
 

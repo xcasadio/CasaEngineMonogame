@@ -764,6 +764,47 @@ public class UIScreenAssetSerializationTests
         Assert.Contains(loaded.CommandFormatErrors, error => error.Contains("'hide_focus_markers_while_blocked' must be a boolean", StringComparison.Ordinal));
     }
 
+    [Theory]
+    [InlineData("vertical", UIScreenNavigationDirections.Vertical)]
+    [InlineData("horizontal", UIScreenNavigationDirections.Horizontal)]
+    public void NavigationDirections_RoundTrip(string name, UIScreenNavigationDirections expected)
+    {
+        var loaded = new UIScreenAsset();
+        loaded.Load(WithIdentity($$"""{ "navigation_directions": "{{name}}" }"""));
+
+        Assert.Empty(loaded.CommandFormatErrors);
+        Assert.Equal(expected, loaded.NavigationDirections);
+        Assert.True(EditorAssetJsonSerializer.TrySerialize(loaded, out var document));
+        Assert.Equal(name, document["navigation_directions"]!.Value<string>());
+    }
+
+    [Theory]
+    [InlineData("{}")]
+    [InlineData("""{ "navigation_directions": "all" }""")]
+    public void AllDirections_AreTheDefault_AndAreNotWritten(string json)
+    {
+        var loaded = new UIScreenAsset();
+        loaded.Load(WithIdentity(json));
+
+        Assert.Empty(loaded.CommandFormatErrors);
+        Assert.Equal(UIScreenNavigationDirections.All, loaded.NavigationDirections);
+        Assert.True(EditorAssetJsonSerializer.TrySerialize(loaded, out var document));
+        Assert.False(document.ContainsKey("navigation_directions"));
+    }
+
+    [Theory]
+    [InlineData("""{ "navigation_directions": "Vertical" }""", "'navigation_directions' is 'Vertical'")]
+    [InlineData("""{ "navigation_directions": "diagonal" }""", "'navigation_directions' is 'diagonal'")]
+    [InlineData("""{ "navigation_directions": 1 }""", "'navigation_directions' must be a string")]
+    public void AMalformedNavigationDirections_IsReported_AndLoadsAll(string json, string expected)
+    {
+        var loaded = new UIScreenAsset();
+        loaded.Load(WithIdentity(json));
+
+        Assert.Equal(UIScreenNavigationDirections.All, loaded.NavigationDirections);
+        Assert.Contains(loaded.CommandFormatErrors, error => error.Contains(expected, StringComparison.Ordinal));
+    }
+
     private static JObject EnvelopeWith(JObject action)
     {
         var envelope = WithIdentity("{}");

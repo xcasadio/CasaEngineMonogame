@@ -993,6 +993,69 @@ public sealed class UINavigationInputTests
         Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
     }
 
+    [Fact]
+    public void ADirectionTheScreenLeavesOut_SendsNothing_AndDoesNotRepeat()
+    {
+        var navigation = Ready(Mapping(initialDelayMs: 10, intervalMs: 10));
+        navigation.NavigationDirections = UIScreenNavigationDirections.Horizontal;
+
+        _keys.Add(Keys.Down);
+        Step(navigation);
+        Step(navigation, 50);
+        Step(navigation, 50);
+
+        Assert.Equal("btnA", Focused());
+    }
+
+    [Fact]
+    public void AVerticalScreen_IgnoresLeftAndRight_EvenToAnExplicitNeighbour_AndKeepsUpAndDown()
+    {
+        Assert.True(_window.TryGetElementByName("btnA", out MGButton first));
+        Assert.True(_window.TryGetElementByName("btnC", out MGButton third));
+        first.NavigationNeighbors[NavigationDirection.Left] = third;
+        var navigation = Ready(Mapping());
+        navigation.NavigationDirections = UIScreenNavigationDirections.Vertical;
+
+        _keys.Add(Keys.Left);
+        Step(navigation);
+        _keys.Clear();
+        Step(navigation);
+        Assert.Equal("btnA", Focused());
+
+        _keys.Add(Keys.Down);
+        Step(navigation);
+        _keys.Clear();
+        Step(navigation);
+        Assert.Equal("btnB", Focused());
+
+        navigation.NavigationDirections = UIScreenNavigationDirections.All;
+        first.Focus();
+        Step(navigation);
+        _keys.Add(Keys.Left);
+        Step(navigation);
+        Assert.Equal("btnC", Focused());
+    }
+
+    [Fact]
+    public void ADirectionHeldWhileLeftOut_CountsOnlyOnceReleased_WhenTheScreenAcceptsItAgain()
+    {
+        var navigation = Ready(Mapping());
+        navigation.NavigationDirections = UIScreenNavigationDirections.Horizontal;
+
+        _pad.Add(Buttons.DPadDown);
+        Step(navigation);
+        navigation.NavigationDirections = UIScreenNavigationDirections.All;
+        Step(navigation);
+        Step(navigation, 400);
+        Assert.Equal("btnA", Focused());
+
+        _pad.Clear();
+        Step(navigation);
+        _pad.Add(Buttons.DPadDown);
+        Step(navigation);
+        Assert.Equal("btnB", Focused());
+    }
+
     /// <summary>Presses with <paramref name="press"/> for one frame, then releases everything.</summary>
     private void Press(UINavigationInput navigation, Action press)
     {

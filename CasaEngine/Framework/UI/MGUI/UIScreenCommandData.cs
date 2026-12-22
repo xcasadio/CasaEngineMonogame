@@ -141,6 +141,67 @@ public static class UIScreenFocusWrapNames
         };
 }
 
+/// <summary>The directions that move the focus of a screen, read through a UI input mapping (ADR-0337).</summary>
+public enum UIScreenNavigationDirections
+{
+    /// <summary>Up, down, left and right.</summary>
+    All,
+
+    /// <summary>Up and down; left and right send nothing.</summary>
+    Vertical,
+
+    /// <summary>Left and right; up and down send nothing.</summary>
+    Horizontal,
+}
+
+/// <summary>The names of <see cref="UIScreenNavigationDirections"/> in a <c>.uiscreen</c> file.</summary>
+public static class UIScreenNavigationDirectionsNames
+{
+    public const string All = "all";
+    public const string Vertical = "vertical";
+    public const string Horizontal = "horizontal";
+
+    /// <summary>Reads a file name.</summary>
+    /// <returns>False when the name stands for no set of directions.</returns>
+    public static bool TryParse(string name, out UIScreenNavigationDirections directions)
+    {
+        switch (name)
+        {
+            case All:
+                directions = UIScreenNavigationDirections.All;
+                return true;
+
+            case Vertical:
+                directions = UIScreenNavigationDirections.Vertical;
+                return true;
+
+            case Horizontal:
+                directions = UIScreenNavigationDirections.Horizontal;
+                return true;
+
+            default:
+                directions = UIScreenNavigationDirections.All;
+                return false;
+        }
+    }
+
+    /// <summary>The file name of <paramref name="directions"/>.</summary>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="directions"/> has no name.</exception>
+    public static string ToName(UIScreenNavigationDirections directions)
+        => directions switch
+        {
+            UIScreenNavigationDirections.All => All,
+            UIScreenNavigationDirections.Vertical => Vertical,
+            UIScreenNavigationDirections.Horizontal => Horizontal,
+            _ => throw new ArgumentOutOfRangeException(nameof(directions), directions, "This value has no name in a file."),
+        };
+
+    /// <summary>True when <paramref name="directions"/> lets the direction <paramref name="isVertical"/> describes move the focus.</summary>
+    public static bool Accepts(UIScreenNavigationDirections directions, bool isVertical)
+        => directions == UIScreenNavigationDirections.All
+           || (directions == UIScreenNavigationDirections.Vertical) == isVertical;
+}
+
 /// <summary>One step of a <see cref="UIScreenCommandData"/>.</summary>
 public sealed class UIScreenActionData
 {

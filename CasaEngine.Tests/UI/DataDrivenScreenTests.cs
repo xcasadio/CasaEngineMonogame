@@ -2973,6 +2973,53 @@ public sealed class DataDrivenScreenTests : IDisposable
         Step(mouse, screen, desktop, runtime);
     }
 
+    // ADR-0337: the directions a screen accepts.
+
+    [Fact]
+    public void NavigationDirections_WithoutAUIMapping_AreRefusedAtLoad()
+    {
+        var exception = Assert.Throws<InvalidOperationException>(
+            () => Build(new UIScreenAsset { NavigationDirections = UIScreenNavigationDirections.Vertical }, CommandOf(Action("quit"))));
+
+        Assert.Contains(_envelopePath, exception.Message);
+        Assert.Contains("'navigation_directions' needs a project with a UIInputMapping", exception.Message);
+    }
+
+    [Fact]
+    public void TheStack_GivesTheDirectionsOfTheScreenAtTheTop()
+    {
+        var below = BuildOn(_desktop, _runtime, new UIScreenAsset { NavigationDirections = UIScreenNavigationDirections.Vertical }, Mapped(), CommandOf(Action("quit")));
+        var stack = StackOf(below);
+        Assert.Equal(UIScreenNavigationDirections.Vertical, stack.NavigationDirections);
+
+        var above = BuildOn(_desktop, _runtime, new UIScreenAsset(), Mapped(), CommandOf(Action("quit")));
+        Settle(above);
+        stack.PushBuilt(above);
+        Assert.Equal(UIScreenNavigationDirections.All, stack.NavigationDirections);
+
+        stack.RemoveBuilt(above);
+        Assert.Equal(UIScreenNavigationDirections.Vertical, stack.NavigationDirections);
+    }
+
+    [Fact]
+    public void UnderAMapping_AHorizontalScreen_IgnoresUp_AndAVerticalOneMoves()
+    {
+        var desktop = NewDesktop(out var runtime);
+        var navigation = NavigationOf(desktop);
+        var asset = new UIScreenAsset { DefaultFocus = "btnPlay", NavigationDirections = UIScreenNavigationDirections.Horizontal };
+        var screen = BuildOn(desktop, runtime, asset, Mapped(), CommandOf(Action("quit")));
+        var stack = StackOf(screen);
+        RootSteps(stack, 2, navigation: navigation);
+
+        TapRoot(stack, Keys.Up, navigation);
+        Assert.Equal("btnPlay", FocusedName());
+        Assert.Equal(UIScreenNavigationDirections.Horizontal, navigation.NavigationDirections);
+
+        asset.NavigationDirections = UIScreenNavigationDirections.Vertical;
+        TapRoot(stack, Keys.Up, navigation);
+        Assert.Equal("btnPlain", FocusedName());
+    }
+
     private const int FramesPastARepeat = 40; // At 16 ms a frame: a held button repeats after 350 ms, then every 120.
 
     private static readonly GamePadState NoButton = new(Vector2.Zero, Vector2.Zero, 0f, 0f, Array.Empty<Buttons>());

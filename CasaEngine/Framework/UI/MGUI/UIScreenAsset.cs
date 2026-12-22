@@ -54,6 +54,12 @@ public sealed class UIScreenAsset : ObjectBase
     public UIScreenFocusWrap FocusWrap { get; set; }
 
     /// <summary>
+    /// The directions that move the focus of a screen built from this envelope alone while it is at the top, read
+    /// through a UI input mapping (ADR-0337). <see cref="UIScreenNavigationDirections.All"/> when the file does not say.
+    /// </summary>
+    public UIScreenNavigationDirections NavigationDirections { get; set; }
+
+    /// <summary>
     /// Name of the entry of <see cref="UICommands"/> a screen built from this envelope alone runs on a Cancel nothing
     /// consumed (ADR-0080). Empty runs nothing.
     /// </summary>
@@ -162,6 +168,7 @@ public sealed class UIScreenAsset : ObjectBase
         MoveCommand = ReadOptionalString(element, "move_command", "'move_command'");
         OnOpenCommand = ReadOptionalString(element, "on_open_command", "'on_open_command'");
         LoadFocusWrap(element);
+        LoadNavigationDirections(element);
         LoadFocusMarkers(element);
         LoadFonts(element);
 
@@ -207,6 +214,27 @@ public sealed class UIScreenAsset : ObjectBase
         {
             CommandFormatErrors.Add(
                 $"'focus_wrap' is '{name}', which is neither '{UIScreenFocusWrapNames.Vertical}' nor '{UIScreenFocusWrapNames.Horizontal}'.");
+        }
+    }
+
+    private void LoadNavigationDirections(JObject element)
+    {
+        NavigationDirections = UIScreenNavigationDirections.All;
+
+        string name = ReadOptionalString(element, "navigation_directions", "'navigation_directions'");
+        if (name.Length == 0)
+        {
+            return;
+        }
+
+        if (UIScreenNavigationDirectionsNames.TryParse(name, out var directions))
+        {
+            NavigationDirections = directions;
+        }
+        else
+        {
+            CommandFormatErrors.Add(
+                $"'navigation_directions' is '{name}', which is not '{UIScreenNavigationDirectionsNames.All}', '{UIScreenNavigationDirectionsNames.Vertical}' or '{UIScreenNavigationDirectionsNames.Horizontal}'.");
         }
     }
 

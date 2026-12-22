@@ -245,7 +245,7 @@ Seules les affirmations dont je suis sûr sont écrites sans réserve ; les autr
 - Commit : `feat(ui): optionally hide focus markers while a screen waits`
 - Note de validation : clé `hide_focus_markers_while_blocked` lue (booléen, sinon erreur de format), écrite seulement si vraie. `ShowFocusMarkers` cache tous les marqueurs tant que la commande attend et les réécrit seulement quand le focus ou l'état d'attente change ; un second appel après la commande, limité au changement d'état d'attente, fait apparaître le marqueur sur l'image où l'attente finit (un marqueur d'un écran gelé sous un écran modal n'est pas touché, ADR-0082). O1 mesuré (voir « Points ouverts »). Les deux solutions buildent ; tests 12563/12566, échecs `EvaluatingTheSegments_AllocatesNothing`, `WalkMeshStep_DoesNotAllocate`, `OpenAlCallbackDeviceLossTests` (hors chantier) qui passent seuls ; 8 nouveaux tests (5 dans `DataDrivenScreenTests`, 3 dans `UIScreenAssetSerializationTests`).
 
-### ⏳ T3.2 — `navigation_directions` par écran
+### ✅ T3.2 — `navigation_directions` par écran
 
 - Objectif : un écran au sommet de pile limite les directions qui naviguent.
 - Fichiers : `CasaEngine/Framework/UI/MGUI/UIScreenAsset.cs`, `CasaEngine/Framework/UI/DataDrivenScreen.cs`, `CasaEngine/Framework/UI/ScreenStack.cs`, `CasaEngine/Framework/UI/UIRoot.cs`, `CasaEngine/Framework/UI/UINavigationInput.cs`, `CasaEngine.EditorServices/EditorAssetJsonSerializer.cs`, tests UI.
@@ -256,6 +256,7 @@ Seules les affirmations dont je suis sûr sont écrites sans réserve ; les autr
   4. Tests : gauche et droite ignorées sur un écran vertical, rétablies sur un écran `all` au-dessus.
 - Validation : build des deux solutions, tests.
 - Commit : `feat(ui): let a data-driven screen choose the directions that navigate`
+- Note de validation : `UIScreenNavigationDirections` (`all`, `vertical`, `horizontal`) lu par l'enveloppe (erreur de format sinon), écrit seulement s'il n'est pas `all` ; refus au chargement sans mapping UI. `ScreenStack.NavigationDirections` donne celles de l'écran au sommet (`All` sinon), recopiées chaque image dans `UINavigationInput.NavigationDirections` par `UIRoot.RunFrame`. Une liaison d'une direction écartée est ignorée jusqu'à son relâchement (même mécanique que la suspension), donc ne déclenche ni ne répète. Les deux solutions buildent ; tests 12578/12579, échec `EvaluatingTheSegments_AllocatesNothing` (hors chantier) qui passe seul ; 13 nouveaux tests (3 dans `UINavigationInputTests`, 3 dans `DataDrivenScreenTests`, 7 dans `UIScreenAssetSerializationTests`).
 
 ---
 

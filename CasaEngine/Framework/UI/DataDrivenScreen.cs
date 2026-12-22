@@ -120,6 +120,9 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
     /// <inheritdoc/>
     public override bool IsModal => Asset.IsModal;
 
+    /// <summary>The directions that move the focus while this screen is at the top (ADR-0337).</summary>
+    public UIScreenNavigationDirections NavigationDirections => Asset.NavigationDirections;
+
     /// <summary>
     /// True while a list of actions waits for a screen fade or for the screen's animations, frozen under a modal screen
     /// or not. See <see cref="ScreenStack.IsNavigationSuspended"/> (ADR-0081, ADR-0334).
@@ -399,6 +402,11 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
         if (_cancelCommand != null && !_context.HasUIInputMapping)
         {
             throw InvalidEnvelope("'cancel_command' needs a project with a UIInputMapping: nothing else reports a Cancel.");
+        }
+
+        if (Asset.NavigationDirections != UIScreenNavigationDirections.All && !_context.HasUIInputMapping)
+        {
+            throw InvalidEnvelope("'navigation_directions' needs a project with a UIInputMapping: only its reader leaves a direction out.");
         }
 
         CheckOnOpenCommand();

@@ -617,6 +617,11 @@ internal static class EditorAssetJsonSerializer
             node.Add("focus_wrap", UIScreenFocusWrapNames.ToName(uiScreenAsset.FocusWrap));
         }
 
+        if (uiScreenAsset.NavigationDirections != UIScreenNavigationDirections.All)
+        {
+            node.Add("navigation_directions", UIScreenNavigationDirectionsNames.ToName(uiScreenAsset.NavigationDirections));
+        }
+
         if (!string.IsNullOrWhiteSpace(uiScreenAsset.CancelCommand))
         {
             node.Add("cancel_command", uiScreenAsset.CancelCommand);

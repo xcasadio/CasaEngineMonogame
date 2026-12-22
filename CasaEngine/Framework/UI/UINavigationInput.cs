@@ -1,5 +1,6 @@
 using CasaEngine.Engine.Input;
 using CasaEngine.Framework.Input;
+using CasaEngine.Framework.UI.MGUI;
 using MGUI.Core.UI;
 using MGUI.Shared.Input.Keyboard;
 using MGUI.Shared.Input.Semantic;
@@ -132,6 +133,13 @@ public sealed class UINavigationInput
     /// </summary>
     public bool IsSuspended { get; set; }
 
+    /// <summary>
+    /// The directions that move the focus (ADR-0337). A binding of another direction sends nothing and does not repeat;
+    /// one held while its direction is left out counts once it has been released, as through a suspension.
+    /// <see cref="UIScreenNavigationDirections.All"/> by default.
+    /// </summary>
+    public UIScreenNavigationDirections NavigationDirections { get; set; }
+
     /// <summary>Reads the devices through the desktop's input tracker, and acts on what changed.</summary>
     /// <param name="now">The total elapsed time of the frame.</param>
     public void Update(TimeSpan now) => Update(now, _isHeldOnDevices, _readAxisOnDevices);
@@ -159,7 +167,7 @@ public sealed class UINavigationInput
 
         for (int i = 0; i < read.Length; i++)
         {
-            if (ignoresWhatIsHeld && read[i])
+            if (read[i] && (ignoresWhatIsHeld || !IsAccepted(_slots[_slotOfBinding[i]])))
             {
                 _ignoredBindings[i] = true;
             }
@@ -189,6 +197,10 @@ public sealed class UINavigationInput
             FireRepeats(held, now, isHeld);
         }
     }
+
+    private bool IsAccepted(Slot slot)
+        => slot.Axis == DirectionAxis.None
+           || UIScreenNavigationDirectionsNames.Accepts(NavigationDirections, slot.Axis == DirectionAxis.Vertical);
 
     private void ReadBindings(bool[] read, Func<KeyButton, bool> isHeld, Func<AnalogAxis, float> readAxis)
     {
@@ -490,6 +502,12 @@ public sealed class UINavigationInput
             BindingCount = bindingCount;
             Repeats = repeats;
             FollowsShift = followsShift;
+            Axis = action switch
+            {
+                InputAction.NavigateUp or InputAction.NavigateDown => DirectionAxis.Vertical,
+                InputAction.NavigateLeft or InputAction.NavigateRight => DirectionAxis.Horizontal,
+                _ => DirectionAxis.None,
+            };
         }
 
         public InputAction Action { get; }
@@ -502,5 +520,15 @@ public sealed class UINavigationInput
 
         /// <summary>True when the mapper decides the action from Shift, which is the case of a fallback Tab.</summary>
         public bool FollowsShift { get; }
+
+        /// <summary>The axis of a direction, <see cref="DirectionAxis.None"/> for every other action.</summary>
+        public DirectionAxis Axis { get; }
+    }
+
+    private enum DirectionAxis
+    {
+        None,
+        Vertical,
+        Horizontal,
     }
 }
