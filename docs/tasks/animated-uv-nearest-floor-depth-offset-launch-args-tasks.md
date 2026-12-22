@@ -563,7 +563,7 @@ Ordre d'exécution : T2.1 → T2.8. A2 est porté par T2.3 et T2.4, A3 par T2.5 
   - **Arrêt de la phase 3** : T3.3 et T3.4 ne sont pas commencées ; aucun code du moteur n'est changé.
   - **Clôture le 2026-12-22** (réponse (c) à O17, D28) : l'unité de D12 est fixée comme « dépendante du backend et du format de profondeur », la mesure restant un exemple d'une machine. [ADR-0329](../decisions/0329-material-depth-bias.md) mise à jour : décision D28, repli en espace de clip écarté par l'auteur, conséquence sur la portabilité de `depth_bias`, et citations lues le 2026-12-22 de `glPolygonOffset` (<https://registry.khronos.org/OpenGL-Refpages/gl4/html/glPolygonOffset.xhtml> : « implementation-specific value ») et du biais de Direct3D 11 (<https://learn.microsoft.com/en-us/windows/win32/direct3d11/d3d10-graphics-programming-guide-output-merger-stage-depth-bias> : `r` dépend du format de profondeur), à côté de la page d'Unity déjà citée. `check-docs --strict` : 0 violation.
 
-### ⏳ T3.3 — Données, cache des états et passes
+### ✅ T3.3 — Données, cache des états et passes
 
 - Objectif : D12 → D14.
 - Fichiers :
@@ -580,6 +580,11 @@ Ordre d'exécution : T2.1 → T2.8. A2 est porté par T2.3 et T2.4, A3 par T2.5 
 - Tests : aller-retour de sérialisation, `.material` existant inchangé à l'octet ; deux matériaux égaux partagent la même référence d'état ; la passe d'ombres reçoit un état sans biais ; test d'allocation du dessin.
 - Validation : builds, tests ; démos statiques identiques au pixel près contre T0.1.
 - Commit : `feat(materials): add the depth bias of materials`
+- **Fait le 2026-12-22.**
+  - API publique : `MaterialAsset.DepthBias` et `SlopeScaleDepthBias` (`float`, défaut 0, valeur non finie refusée par `ArgumentOutOfRangeException`), sérialisés en `depth_bias` et `slope_scale_depth_bias` seulement quand ils ne valent pas 0 ; `MaterialBase.DepthBias`, `SlopeScaleDepthBias` et `DepthBiasedRasterizerState` (lecture, recalculé quand l'état ou un terme change) ; `CompiledMaterial.DepthBiasedRasterizerState` (nouveau paramètre facultatif en fin de constructeur, `RasterizerState` par défaut) ; `DepthBiasRasterizerStateCache.Get(RasterizerState source, float depthBias, float slopeScaleDepthBias)` (statique, à l'échelle du processus, verrouillé, la source elle-même sans biais).
+  - Écart de forme à D13, même effet : `RasterizerState` du matériau et du matériau compilé **reste le préréglage sans biais** (ombres, modèles à squelette, nom écrit dans le format JSON d'exécution), et l'état biaisé est une propriété à part. Les sites choisissent par `MaterialRasterizerStates` (interne) : avec biais pour `RenderStateCache.Apply(in RenderItem)` (passe de couleur et groupes instanciés des modèles statiques) et `SceneDepthPass` ; sans biais pour `ShadowPass` (D14) et les surcharges de `RenderStateCache.Apply` par matériau seul, celles du chemin à squelette (O10). Aucun shader touché.
+  - Tests : `MaterialDepthBiasTests` (11 cas : sauvegarde sans clé et relecture identique, aller-retour de chaque terme écrit seul, valeurs non finies refusées par l'asset, le matériau et le cache, préréglage gardé sans biais, copie biaisée du préréglage partagée par deux matériaux égaux et distincte pour un autre biais, recalcul au changement, choix des passes, zéro allocation de la recherche) ; `MaterialDepthBiasGpuTests` (1 cas : `RenderStateCache` pose l'état biaisé pour un élément de rendu et le préréglage pour un matériau seul).
+  - Validation : builds des deux solutions, 0 erreur. Tests : 12 407 sur 12 407. Non-régression des démos statiques : aucun matériau existant n'a de biais, l'état choisi est donc la même référence de préréglage qu'avant ; les captures de T0.1, gardées hors du dépôt, n'ont pas été retrouvées : la comparaison au pixel est remplacée par le cycle des démos de T3.4.
 
 ### ⏳ T3.4 — Démo et documentation
 

@@ -28,6 +28,17 @@ public static class MaterialAssetJsonSerializer
         node["blend_state"] = materialAsset.BlendStateName;
         node["depth_stencil_state"] = materialAsset.DepthStencilStateName;
         node["rasterizer_state"] = materialAsset.RasterizerStateName;
+        // ADR-0329: written only when not 0, so that a material without bias is unchanged to the byte.
+        if (materialAsset.DepthBias != 0f)
+        {
+            node["depth_bias"] = materialAsset.DepthBias;
+        }
+
+        if (materialAsset.SlopeScaleDepthBias != 0f)
+        {
+            node["slope_scale_depth_bias"] = materialAsset.SlopeScaleDepthBias;
+        }
+
         node["sampler_state"] = materialAsset.SamplerStateName;
 
         var propertiesNode = new JObject();
@@ -70,6 +81,8 @@ public static class MaterialAssetJsonSerializer
         materialAsset.BlendStateName = node["blend_state"]?.Value<string>() ?? MaterialAsset.DefaultBlendStateName;
         materialAsset.DepthStencilStateName = node["depth_stencil_state"]?.Value<string>() ?? MaterialAsset.DefaultDepthStencilStateName;
         materialAsset.RasterizerStateName = node["rasterizer_state"]?.Value<string>() ?? MaterialAsset.DefaultRasterizerStateName;
+        materialAsset.DepthBias = node["depth_bias"]?.Value<float>() ?? 0f;
+        materialAsset.SlopeScaleDepthBias = node["slope_scale_depth_bias"]?.Value<float>() ?? 0f;
         materialAsset.SamplerStateName = node["sampler_state"]?.Value<string>() ?? MaterialAsset.DefaultSamplerStateName;
 
         if (node["properties"] is not JObject propertiesNode)

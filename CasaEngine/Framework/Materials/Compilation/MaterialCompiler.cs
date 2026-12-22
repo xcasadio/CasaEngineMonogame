@@ -75,7 +75,8 @@ public sealed class MaterialCompiler
                 isTransparent: runtimeMaterial.IsTransparent,
                 queue: runtimeMaterial.Queue,
                 castShadows: runtimeMaterial.CastShadows,
-                receiveShadows: runtimeMaterial.ReceiveShadows);
+                receiveShadows: runtimeMaterial.ReceiveShadows,
+                depthBiasedRasterizerState: runtimeMaterial.DepthBiasedRasterizerState);
 
             return (compiledMaterial, runtimeMaterial, textureHolds);
         }
@@ -398,6 +399,8 @@ public sealed class MaterialCompiler
         material.SetBlendStateByName(resolvedRenderState.BlendStateName);
         material.SetDepthStateByName(resolvedRenderState.DepthStencilStateName);
         material.SetRasterizerStateByName(materialAsset.RasterizerStateName);
+        material.DepthBias = materialAsset.DepthBias;
+        material.SlopeScaleDepthBias = materialAsset.SlopeScaleDepthBias;
         material.SetSamplerStateByName(materialAsset.SamplerStateName);
         ApplyUvTransform(material, effectiveValues);
     }

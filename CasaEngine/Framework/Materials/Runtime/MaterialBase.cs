@@ -33,8 +33,69 @@ public abstract class MaterialBase : ISerializable
 
     public BlendState BlendState { get; set; }
     public DepthStencilState DepthStencilState { get; set; }
-    public RasterizerState RasterizerState { get; set; }
+    /// <summary>The rasterizer state of the material, without its depth bias: the shadow pass and the skinned path use it.</summary>
+    public RasterizerState RasterizerState
+    {
+        get => _rasterizerState;
+        set
+        {
+            _rasterizerState = value;
+            _depthBiasedRasterizerState = null;
+        }
+    }
+
     public SamplerState SamplerState { get; set; }
+
+    // --- Depth bias (ADR-0329) ---
+
+    private RasterizerState _rasterizerState;
+    private RasterizerState _depthBiasedRasterizerState;
+    private float _depthBias;
+    private float _slopeScaleDepthBias;
+
+    /// <summary>
+    /// Constant term of the depth bias, the <see cref="Microsoft.Xna.Framework.Graphics.RasterizerState.DepthBias"/> of MonoGame;
+    /// a negative value brings the surface closer to the camera. The size of one unit depends on the backend and the depth
+    /// format (ADR-0329, D28). Default 0.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">The value is not a finite number.</exception>
+    public float DepthBias
+    {
+        get => _depthBias;
+        set
+        {
+            _depthBias = CheckDepthBiasTerm(value, nameof(DepthBias));
+            _depthBiasedRasterizerState = null;
+        }
+    }
+
+    /// <summary>
+    /// Slope term of the depth bias, the <see cref="Microsoft.Xna.Framework.Graphics.RasterizerState.SlopeScaleDepthBias"/> of
+    /// MonoGame: it multiplies the largest depth slope of the triangle. Default 0.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">The value is not a finite number.</exception>
+    public float SlopeScaleDepthBias
+    {
+        get => _slopeScaleDepthBias;
+        set
+        {
+            _slopeScaleDepthBias = CheckDepthBiasTerm(value, nameof(SlopeScaleDepthBias));
+            _depthBiasedRasterizerState = null;
+        }
+    }
+
+    /// <summary>
+    /// <see cref="RasterizerState"/> with the depth bias added (ADR-0329, D13), shared by the materials of equal states
+    /// (<see cref="Rendering.Draw.DepthBiasRasterizerStateCache"/>); the state itself, or the renderer default when it is null,
+    /// without bias. The colour pass and the scene depth pre-pass of the static meshes use it.
+    /// </summary>
+    public RasterizerState DepthBiasedRasterizerState
+        => _depthBiasedRasterizerState ??= Rendering.Draw.DepthBiasRasterizerStateCache.Get(_rasterizerState, _depthBias, _slopeScaleDepthBias);
+
+    private static float CheckDepthBiasTerm(float value, string name)
+        => float.IsFinite(value)
+            ? value
+            : throw new ArgumentOutOfRangeException(name, value, "A depth bias term must be a finite number.");
 
     // --- Sorting ---
 

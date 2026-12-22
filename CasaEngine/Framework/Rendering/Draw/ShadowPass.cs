@@ -102,9 +102,8 @@ public sealed class ShadowPass : RenderPass
         RenderStats stats = context.Stats;
         device.SetVertexBuffer(item.Mesh.VertexBuffer);
         device.Indices = item.Mesh.IndexBuffer;
-        device.RasterizerState = item.CompiledMaterial?.RasterizerState
-            ?? item.Material.RasterizerState
-            ?? RasterizerState.CullCounterClockwise;
+        // ADR-0329, D14: the shadow pass keeps the state without the depth bias of the material; the light has its own bias.
+        device.RasterizerState = MaterialRasterizerStates.WithoutDepthBias(item.Material, item.CompiledMaterial);
 
         bool usesTextureAlpha = ConfigureMaterialMask(item.Material, stats, out float alphaCutoff);
         if (usesTextureAlpha)
