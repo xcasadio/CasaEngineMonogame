@@ -731,6 +731,39 @@ public class UIScreenAssetSerializationTests
         Assert.False(asset.FillView);
     }
 
+    [Fact]
+    public void HidingTheMarkersWhileBlocked_IsFalseWithoutTheKey_RoundTripsWhenTrue_AndIsNotWrittenWhenFalse()
+    {
+        var without = new UIScreenAsset();
+        without.Load(WithIdentity("{}"));
+        Assert.False(without.HideFocusMarkersWhileBlocked);
+        Assert.True(EditorAssetJsonSerializer.TrySerialize(without, out var withoutDocument));
+        Assert.False(withoutDocument.ContainsKey("hide_focus_markers_while_blocked"));
+
+        var with = new UIScreenAsset();
+        with.Load(WithIdentity("""{ "hide_focus_markers_while_blocked": true }"""));
+        Assert.True(with.HideFocusMarkersWhileBlocked);
+        Assert.True(EditorAssetJsonSerializer.TrySerialize(with, out var withDocument));
+        Assert.True(withDocument["hide_focus_markers_while_blocked"]!.Value<bool>());
+
+        var off = new UIScreenAsset();
+        off.Load(WithIdentity("""{ "hide_focus_markers_while_blocked": false }"""));
+        Assert.True(EditorAssetJsonSerializer.TrySerialize(off, out var offDocument));
+        Assert.False(offDocument.ContainsKey("hide_focus_markers_while_blocked"));
+    }
+
+    [Theory]
+    [InlineData("""{ "hide_focus_markers_while_blocked": "true" }""")]
+    [InlineData("""{ "hide_focus_markers_while_blocked": 1 }""")]
+    public void AHideFocusMarkersKeyThatIsNotABoolean_IsReported_AndLoadsFalse(string json)
+    {
+        var loaded = new UIScreenAsset();
+        loaded.Load(WithIdentity(json));
+
+        Assert.False(loaded.HideFocusMarkersWhileBlocked);
+        Assert.Contains(loaded.CommandFormatErrors, error => error.Contains("'hide_focus_markers_while_blocked' must be a boolean", StringComparison.Ordinal));
+    }
+
     private static JObject EnvelopeWith(JObject action)
     {
         var envelope = WithIdentity("{}");

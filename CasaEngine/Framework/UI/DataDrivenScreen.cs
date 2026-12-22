@@ -83,8 +83,9 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
     // The pairs of focus_markers, resolved at load: element, then marker.
     private readonly List<(MGElement Element, MGElement Marker)> _focusMarkers = new();
 
-    // The focus the markers last showed.
+    // The focus the markers last showed, and whether they were last hidden for a wait (ADR-0335).
     private MGElement _markedFocus;
+    private bool _areMarkersHiddenForAWait;
 
     // Where the focus was at the last Update, whichever window held it.
     private MGElement _lastFocused;
@@ -211,6 +212,10 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
         if (_runningCommand != null)
         {
             RunCommand();
+
+            // Again, so that a wait that began or ended in this list shows on this frame, not on the next one. Only for
+            // that: an action that moved the focus leaves the markers as they were until the next frame (ADR-0082).
+            ShowFocusMarkers(onlyWhenTheWaitChanged: true);
         }
     }
 
@@ -881,25 +886,34 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
     }
 
     /// <summary>
-    /// Writes only when the focus changed: this runs every frame, and a marker is not expected to change otherwise.
-    /// This reads the focus rather than listening to <see cref="MGDesktop.FocusedKeyboardHandlerChanged"/>, which also
-    /// fires for a screen frozen under a modal one: that screen gets no <see cref="Update"/>, so it keeps its markers.
+    /// Writes only when the focus changed, or when a wait that hides the markers began or ended (ADR-0335): this runs
+    /// every frame, and a marker is not expected to change otherwise. This reads the focus rather than listening to
+    /// <see cref="MGDesktop.FocusedKeyboardHandlerChanged"/>, which also fires for a screen frozen under a modal one:
+    /// that screen gets no <see cref="Update"/>, so it keeps its markers.
     /// </summary>
-    private void ShowFocusMarkers()
+    private void ShowFocusMarkers(bool onlyWhenTheWaitChanged = false)
     {
-        var focused = Window.Desktop.FocusedKeyboardHandler;
+        if (_focusMarkers.Count == 0)
+        {
+            return;
+        }
 
-        if (focused == _markedFocus)
+        var focused = Window.Desktop.FocusedKeyboardHandler;
+        bool isHiddenForAWait = Asset.HideFocusMarkersWhileBlocked && IsCommandSuspended;
+        bool hasTheWaitChanged = isHiddenForAWait != _areMarkersHiddenForAWait;
+
+        if (!hasTheWaitChanged && (onlyWhenTheWaitChanged || focused == _markedFocus))
         {
             return;
         }
 
         _markedFocus = focused;
+        _areMarkersHiddenForAWait = isHiddenForAWait;
 
         for (int i = 0; i < _focusMarkers.Count; i++)
         {
             var (element, marker) = _focusMarkers[i];
-            marker.Visibility = element == focused ? Visibility.Visible : Visibility.Hidden;
+            marker.Visibility = !isHiddenForAWait && element == focused ? Visibility.Visible : Visibility.Hidden;
         }
     }
 

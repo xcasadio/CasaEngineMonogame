@@ -75,6 +75,13 @@ public sealed class UIScreenAsset : ObjectBase
     public List<UIScreenFocusMarkerData> FocusMarkers { get; } = new();
 
     /// <summary>
+    /// True when a screen built from this envelope alone hides every one of its <see cref="FocusMarkers"/> while its
+    /// command waits, for a fade or for its animations, its input being blocked then (ADR-0335). False by default: the
+    /// markers follow the focus during a wait.
+    /// </summary>
+    public bool HideFocusMarkersWhileBlocked { get; set; }
+
+    /// <summary>
     /// What <see cref="Load"/> could not read in the fields above. It reports here instead of throwing because
     /// <c>AssetLoader</c> swallows what a load throws and returns a null asset, which would lose the cause.
     /// <see cref="DataDrivenScreen"/> refuses an envelope with an entry here; other screens never read those fields.
@@ -134,6 +141,19 @@ public sealed class UIScreenAsset : ObjectBase
             else
             {
                 CommandFormatErrors.Add($"'fill_view' must be a boolean, but is a {fillView.Type}.");
+            }
+        }
+
+        HideFocusMarkersWhileBlocked = false;
+        if (element["hide_focus_markers_while_blocked"] is { } hideMarkers)
+        {
+            if (hideMarkers.Type == JTokenType.Boolean)
+            {
+                HideFocusMarkersWhileBlocked = hideMarkers.GetBoolean();
+            }
+            else
+            {
+                CommandFormatErrors.Add($"'hide_focus_markers_while_blocked' must be a boolean, but is a {hideMarkers.Type}.");
             }
         }
 

@@ -643,6 +643,11 @@ internal static class EditorAssetJsonSerializer
             node.Add("focus_markers", markersNode);
         }
 
+        if (uiScreenAsset.HideFocusMarkersWhileBlocked)
+        {
+            node.Add("hide_focus_markers_while_blocked", true);
+        }
+
         if (uiScreenAsset.Fonts.Count > 0)
         {
             node.Add("fonts", new JArray(uiScreenAsset.Fonts));

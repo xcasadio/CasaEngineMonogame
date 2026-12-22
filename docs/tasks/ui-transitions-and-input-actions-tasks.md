@@ -227,13 +227,13 @@ Seules les affirmations dont je suis sûr sont écrites sans réserve ; les autr
   6. Tests : refus au chargement avec contexte, valeur finale après la durée, attente puis suite de la liste.
 - Validation : build, tests.
 - Commit : `feat(ui): run and wait for element animations in data-driven screens`
-- Note de validation : chaque `animate` construit une fois au chargement un `UIPropertyAnimation<float|Vector2|Color>` de MGUI (élément nommé, chemin enregistré et applicable, type accepté, valeurs à la forme du type, courbe connue, durée et délai finis et positifs ou nuls ; refus avec la commande, l'élément et le chemin nommés) ; `animate` le démarre par `element.Animations.Start`, `wait_animations` arrête la liste tant qu'une animation de l'écran est active ; les deux entrent dans `on_open_command` et avant une attente ; `Dispose` annule les animations. Chemin `Image.TextureColor` enregistré par `UIEngineAnimationTargets` (moteur, MGUI inchangé). `CasaEngine.MonoGame.sln` builde ; tests 12557/12558 au dernier passage complet, les échecs vus (`WalkMeshStep_DoesNotAllocate`, `WalkMeshStep_WithSolidsAndPush_DoesNotAllocate`, `OpenAlCallbackDeviceLossTests`, physique et audio, hors chantier) passent seuls ; 32 nouveaux tests dans `DataDrivenScreenTests`, dont l'absence d'allocation par `Update` pendant l'attente.
+- Note de validation : chaque `animate` construit une fois au chargement un `UIPropertyAnimation<float|Vector2|Color>` de MGUI (élément nommé, chemin enregistré et applicable, type accepté, valeurs à la forme du type, courbe connue, durée et délai finis et positifs ou nuls ; refus avec la commande, l'élément et le chemin nommés) ; `animate` le démarre par `element.Animations.Start`, `wait_animations` arrête la liste tant qu'une animation de l'écran est active ; les deux entrent dans `on_open_command` et avant une attente ; `Dispose` annule les animations. Chemin `Image.TextureColor` enregistré par `UIEngineAnimationTargets` (moteur, MGUI inchangé). `CasaEngine.MonoGame.sln` builde ; tests 12557/12558 au dernier passage complet, les échecs vus (`WalkMeshStep_DoesNotAllocate`, `WalkMeshStep_WithSolidsAndPush_DoesNotAllocate`, `OpenAlCallbackDeviceLossTests`, physique et audio, hors chantier) passent seuls ; 27 nouveaux tests dans `DataDrivenScreenTests`, dont l'absence d'allocation par `Update` pendant l'attente.
 
 ---
 
 ## Phase 3 — Entrée bloquée et directions par écran (fonctions 2 et 4)
 
-### ⏳ T3.1 — Marqueurs de focus cachés pendant le blocage
+### ✅ T3.1 — Marqueurs de focus cachés pendant le blocage
 
 - Objectif : `hide_focus_markers_while_blocked` cache les marqueurs tant que la commande de l'écran attend (fondu ou animation).
 - Fichiers : `CasaEngine/Framework/UI/MGUI/UIScreenAsset.cs`, `CasaEngine/Framework/UI/DataDrivenScreen.cs`, `CasaEngine.EditorServices/EditorAssetJsonSerializer.cs`, `CasaEngine.Tests/UI/DataDrivenScreenTests.cs`.
@@ -243,6 +243,7 @@ Seules les affirmations dont je suis sûr sont écrites sans réserve ; les autr
   3. Tests : marqueur caché pendant `wait_fade` et `wait_animations`, réapparu au focus ensuite, comportement inchangé sans la clé.
 - Validation : build des deux solutions, tests.
 - Commit : `feat(ui): optionally hide focus markers while a screen waits`
+- Note de validation : clé `hide_focus_markers_while_blocked` lue (booléen, sinon erreur de format), écrite seulement si vraie. `ShowFocusMarkers` cache tous les marqueurs tant que la commande attend et les réécrit seulement quand le focus ou l'état d'attente change ; un second appel après la commande, limité au changement d'état d'attente, fait apparaître le marqueur sur l'image où l'attente finit (un marqueur d'un écran gelé sous un écran modal n'est pas touché, ADR-0082). O1 mesuré (voir « Points ouverts »). Les deux solutions buildent ; tests 12563/12566, échecs `EvaluatingTheSegments_AllocatesNothing`, `WalkMeshStep_DoesNotAllocate`, `OpenAlCallbackDeviceLossTests` (hors chantier) qui passent seuls ; 8 nouveaux tests (5 dans `DataDrivenScreenTests`, 3 dans `UIScreenAssetSerializationTests`).
 
 ### ⏳ T3.2 — `navigation_directions` par écran
 
@@ -285,7 +286,7 @@ Seules les affirmations dont je suis sûr sont écrites sans réserve ; les autr
 
 | Réf | Sujet | Tâche concernée |
 |---|---|---|
-| O1 | Pendant le blocage, le survol de la souris peut-il déplacer le focus MGUI ? Non vérifié ; à mesurer par un test avant de décider s'il faut le couper. | T3.1 |
+| O1 | Mesuré le 2026-12-22 (bureau sans affichage des tests) : pendant une attente, le survol d'un bouton ne déplace pas le focus (test `TheMouseOverAButtonDuringAWait_DoesNotMoveTheFocus`) ; un clic sur un autre bouton déplace le focus MGUI vers ce bouton, sa commande étant ignorée (`DataDrivenScreen.Remember`). Rien n'est coupé : **à décider par l'auteur** si un clic pendant l'attente doit laisser le focus en place (le marqueur suit alors le bouton cliqué dès la fin de l'attente). | T3.1 |
 | O2 | Hystérésis du seuil d'un demi-axe (relâchement sous un seuil plus bas) : non demandée ; à ne pas ajouter sans besoin. | T1.2 |
 | O3 | Éditeur : aucune interface d'édition des mappings ni des commandes d'enveloppe n'a été trouvée hors sérialiseur ; si elle existe, elle doit montrer les nouvelles clés. | T1.1, T2.1 |
 | O4 | Doc existante du format `.buttonsMapping` à localiser (non trouvée pendant l'écriture du plan). | T4.2 |

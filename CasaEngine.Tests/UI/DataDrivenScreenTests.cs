@@ -1421,6 +1421,107 @@ public sealed class DataDrivenScreenTests : IDisposable
         return element.Visibility;
     }
 
+    // ADR-0335: markers hidden while the screen waits.
+
+    private DataDrivenScreen BuildMarkedOpening(bool hidesMarkers, params JObject[] openActions)
+    {
+        File.WriteAllText(Path.Combine(_root, "menu.xaml"), MarkerMarkup);
+
+        var asset = new UIScreenAsset { DefaultFocus = "btnPlain", OnOpenCommand = "Open", HideFocusMarkersWhileBlocked = hidesMarkers };
+        asset.FocusMarkers.Add(new UIScreenFocusMarkerData { Element = "btnPlain", Marker = "lblFirst" });
+        asset.FocusMarkers.Add(new UIScreenFocusMarkerData { Element = "btnPlay", Marker = "lblSecond" });
+        return Build(asset, Open(openActions), CommandOf(Action("quit")));
+    }
+
+    [Fact]
+    public void WithTheKey_TheMarkersStayHiddenWhileTheScreenWaitsForItsAnimations_AndShowOnTheFrameTheWaitEnds()
+    {
+        var screen = BuildMarkedOpening(true, Animate("btnPlay", "Opacity", 0, 1, 0.2), WaitAnimations);
+        var window = Assert.Single(screen.GetWindows());
+
+        Settle(screen);
+        Assert.Same(Button(screen, "btnPlain"), _desktop.FocusedKeyboardHandler);
+        Assert.True(screen.IsCommandSuspended);
+        Assert.Equal(Visibility.Hidden, VisibilityOf(window, "lblFirst"));
+        Assert.Equal(Visibility.Hidden, VisibilityOf(window, "lblSecond"));
+
+        while (screen.IsCommandSuspended)
+        {
+            Step(Away, screen);
+            Assert.Equal(screen.IsCommandSuspended ? Visibility.Hidden : Visibility.Visible, VisibilityOf(window, "lblFirst"));
+        }
+
+        Assert.Equal(Visibility.Hidden, VisibilityOf(window, "lblSecond"));
+    }
+
+    [Fact]
+    public void WithTheKey_TheMarkersStayHiddenWhileTheScreenWaitsForAFade()
+    {
+        _isFadeRunning = true;
+        var screen = BuildMarkedOpening(true, Fade, Wait);
+        var window = Assert.Single(screen.GetWindows());
+
+        Settle(screen);
+        Assert.True(screen.IsCommandSuspended);
+        Assert.Equal(Visibility.Hidden, VisibilityOf(window, "lblFirst"));
+
+        _isFadeRunning = false;
+        Step(Away, screen);
+
+        Assert.False(screen.IsCommandSuspended);
+        Assert.Equal(Visibility.Visible, VisibilityOf(window, "lblFirst"));
+    }
+
+    [Fact]
+    public void WithoutTheKey_TheMarkersFollowTheFocusDuringAWait_AsBefore()
+    {
+        _isFadeRunning = true;
+        var screen = BuildMarkedOpening(false, Fade, Wait);
+        var window = Assert.Single(screen.GetWindows());
+
+        Settle(screen);
+
+        Assert.True(screen.IsCommandSuspended);
+        Assert.Equal(Visibility.Visible, VisibilityOf(window, "lblFirst"));
+        Assert.Equal(Visibility.Hidden, VisibilityOf(window, "lblSecond"));
+    }
+
+    [Fact]
+    public void WithTheKey_AFocusMovedDuringTheWait_IsMarkedOnceTheWaitEnds()
+    {
+        _isFadeRunning = true;
+        var screen = BuildMarkedOpening(true, Fade, Wait);
+        var window = Assert.Single(screen.GetWindows());
+        Settle(screen);
+
+        Button(screen, "btnPlay").Focus(KeyboardFocusSource.Programmatic);
+        Settle(screen);
+        Assert.Equal(Visibility.Hidden, VisibilityOf(window, "lblSecond"));
+
+        _isFadeRunning = false;
+        Step(Away, screen);
+
+        Assert.Equal(Visibility.Hidden, VisibilityOf(window, "lblFirst"));
+        Assert.Equal(Visibility.Visible, VisibilityOf(window, "lblSecond"));
+    }
+
+    [Fact]
+    public void TheMouseOverAButtonDuringAWait_DoesNotMoveTheFocus()
+    {
+        _isFadeRunning = true;
+        var screen = BuildMarkedOpening(true, Fade, Wait);
+        Settle(screen);
+        Assert.Same(Button(screen, "btnPlain"), _desktop.FocusedKeyboardHandler);
+
+        var play = ButtonCentre(screen, "btnPlay");
+        for (int i = 0; i < 6; i++)
+        {
+            Step(play, screen);
+        }
+
+        Assert.Same(Button(screen, "btnPlain"), _desktop.FocusedKeyboardHandler);
+    }
+
     [Fact]
     public void AMarker_IsHiddenAtLoad()
     {
