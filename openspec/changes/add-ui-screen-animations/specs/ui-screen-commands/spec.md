@@ -20,7 +20,7 @@ Source : `CasaEngine/Framework/UI/MGUI/UIScreenCommandData.cs`
 
 Le moteur SHALL exiger un champ `target` non vide pour `open_screen` (nom ou id d'un écran existant), `change_world` (fichier d'un monde du catalogue), `play_sound` (asset son) et `play_animation` (nom d'une animation déclarée dans `ui_animations`), et SHALL refuser un `target` pour `close_screen`, `quit`, `wait_fade` et `fade_screen` ; la vérification se fait au chargement de l'écran.
 
-Source : `CasaEngine/Framework/UI/DataDrivenScreen.cs:445`
+Source : `CasaEngine/Framework/UI/DataDrivenScreen.cs:642`
 
 #### Scenario: Écran cible inexistant
 
@@ -41,7 +41,7 @@ Source : `CasaEngine/Framework/UI/DataDrivenScreen.cs:445`
 
 Le moteur SHALL refuser au chargement un `wait_fade` précédé d'une action autre que `play_sound`, `fade_screen` ou `play_animation`, car un écran ouvert, fermé, un monde changé ou un arrêt du jeu ne laisse personne pour reprendre la liste.
 
-Source : `CasaEngine/Framework/UI/DataDrivenScreen.cs:533`
+Source : `CasaEngine/Framework/UI/DataDrivenScreen.cs:739`
 
 #### Scenario: wait_fade après open_screen
 
@@ -57,7 +57,7 @@ Source : `CasaEngine/Framework/UI/DataDrivenScreen.cs:533`
 
 Le moteur SHALL refuser au chargement une `on_open_command` qui contient une action autre que `play_sound`, `fade_screen`, `wait_fade` ou `play_animation`, l'écran n'étant pas encore sur la pile quand elle démarre.
 
-Source : `CasaEngine/Framework/UI/DataDrivenScreen.cs:390`
+Source : `CasaEngine/Framework/UI/DataDrivenScreen.cs:586`
 
 #### Scenario: Ouverture avec change_world
 

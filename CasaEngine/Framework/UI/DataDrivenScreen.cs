@@ -80,6 +80,9 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
     // Set when the screen leaves its stack (Hide): its videos no longer play, whatever disposes them later.
     private bool _hasLeftTheStack;
 
+    // Set by the first Update, which reads no input command (see ReadInputCommands).
+    private bool _hasReadInputs;
+
     // The pairs of focus_markers, resolved at load: element, then marker.
     private readonly List<(MGElement Element, MGElement Marker)> _focusMarkers = new();
 
@@ -539,9 +542,19 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
         _inputCommands = commands;
     }
 
-    /// <summary>Hands the command of each named input pressed on this frame to <see cref="Remember"/>.</summary>
+    /// <summary>
+    /// Hands the command of each named input pressed on this frame to <see cref="Remember"/>. Not on the screen's first
+    /// <see cref="Update"/>: a screen opened by a command gets it on the frame that command ran, and the press of that
+    /// frame belongs to the screen that opened it. An input held since then gives nothing until it is pressed again.
+    /// </summary>
     private void ReadInputCommands()
     {
+        if (!_hasReadInputs)
+        {
+            _hasReadInputs = true;
+            return;
+        }
+
         for (int i = 0; i < _inputNames.Length; i++)
         {
             if (_context.WasInputPressed(_inputNames[i]))

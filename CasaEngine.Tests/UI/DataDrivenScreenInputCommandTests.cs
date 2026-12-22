@@ -130,6 +130,27 @@ public sealed class DataDrivenScreenInputCommandTests : IDisposable
     {
         var screen = Build(Envelope(Input("start", "Exit")));
 
+        // The frame that opened the screen, which reads no input command.
+        screen.Update(Frame);
+
+        _pressedInputs.Add("start");
+        screen.Update(Frame);
+
+        Assert.Equal(new[] { "quit" }, _calls);
+    }
+
+    [Fact]
+    public void APress_OnTheFrameTheScreenOpens_RunsNothing_UntilItIsPressedAgain()
+    {
+        var screen = Build(Envelope(Input("start", "Exit")));
+
+        // A screen opened by a command gets its first Update on the frame of the press that ran that command.
+        _pressedInputs.Add("start");
+        screen.Update(Frame);
+        _pressedInputs.Clear();
+        screen.Update(Frame);
+        Assert.Empty(_calls);
+
         _pressedInputs.Add("start");
         screen.Update(Frame);
 
@@ -140,6 +161,9 @@ public sealed class DataDrivenScreenInputCommandTests : IDisposable
     public void AHeldInput_DoesNotRunTheCommandAgain()
     {
         var screen = Build(Envelope(Input("start", "Exit")));
+
+        // The frame that opened the screen, which reads no input command.
+        screen.Update(Frame);
 
         _pressedInputs.Add("start");
         screen.Update(Frame);
@@ -159,6 +183,9 @@ public sealed class DataDrivenScreenInputCommandTests : IDisposable
     {
         var screen = Build(Envelope(Input("start", "Exit"), Input("select", "Ping")));
 
+        // The frame that opened the screen, which reads no input command.
+        screen.Update(Frame);
+
         _pressedInputs.Add("select");
         screen.Update(Frame);
 
@@ -169,6 +196,9 @@ public sealed class DataDrivenScreenInputCommandTests : IDisposable
     public void APress_RunsNothing_WhenAnotherScreenIsOnTop()
     {
         var screen = Build(Envelope(Input("start", "Exit")));
+
+        // The frame that opened the screen, which reads no input command.
+        screen.Update(Frame);
 
         _isTop = false;
         _pressedInputs.Add("start");
@@ -222,6 +252,31 @@ public sealed class DataDrivenScreenInputCommandTests : IDisposable
         Advance(screen, TenthOfASecond, 10);
 
         Assert.Equal(new[] { "sound:Confirm" }, _calls);
+    }
+
+    [Fact]
+    public void AnAnimationEnd_WhileTheCommandOfAPressWaitsForAFade_IsDropped()
+    {
+        var envelope = Envelope(Input("start", "Leave"));
+        envelope["ui_animations"] = new JArray(Animation("intro", FadeIn(), completedCommand: "Exit"));
+        ((JArray)envelope["ui_commands"]).Add(Command("Open", Action("play_animation", "intro")));
+        ((JArray)envelope["ui_commands"]).Add(Command("Leave", Fade(), Action("wait_fade"), Action("change_world", "Level1.world")));
+        envelope["on_open_command"] = "Open";
+        var screen = Build(envelope);
+        Advance(screen, TenthOfASecond, 2);
+
+        _isFadeRunning = true;
+        _pressedInputs.Add("start");
+        Advance(screen, TenthOfASecond, 1);
+        _pressedInputs.Clear();
+        Assert.True(screen.IsCommandSuspended);
+
+        // The animation ends while Leave waits for its fade.
+        Advance(screen, TenthOfASecond, 10);
+        _isFadeRunning = false;
+        Advance(screen, TenthOfASecond, 5);
+
+        Assert.Equal(new[] { "fade:0.5", "world:Level1.world" }, _calls);
     }
 
     [Fact]

@@ -37,6 +37,9 @@ public sealed class DataDrivenScreenAnimationTests : IDisposable
     private bool _isTop = true;
     private bool _isFadeRunning;
 
+    // When set, close_screen takes the screen off the stack as the real stack does (Hide), not only recording the call.
+    private bool _closeHides;
+
     public DataDrivenScreenAnimationTests()
     {
         _envelopePath = Path.Combine(_root, "menu.uiscreen");
@@ -51,7 +54,14 @@ public sealed class DataDrivenScreenAnimationTests : IDisposable
             AcquireSound = name => _assets.Acquire<SoundAsset>(_soundIds[name]),
             IsTopScreen = _ => _isTop,
             OpenScreen = name => _calls.Add($"open:{name}"),
-            CloseScreen = _ => _calls.Add("close"),
+            CloseScreen = screen =>
+            {
+                _calls.Add("close");
+                if (_closeHides)
+                {
+                    screen.Hide();
+                }
+            },
             ChangeWorld = name => _calls.Add($"world:{name}"),
             PlaySound = sound => _calls.Add($"sound:{sound.Name}"),
             Quit = () => _calls.Add("quit"),
@@ -317,6 +327,31 @@ public sealed class DataDrivenScreenAnimationTests : IDisposable
     }
 
     [Fact]
+    public void TheCompletedCommand_OfASequenceEndingWithANestedGroup_RunsAfterTheNestedGroupEnds()
+    {
+        // Half a second of delay, then a nested sequence played twice (0.2 s of fade, 0.2 s of delay): 1.3 s in all.
+        var blink = new JObject
+        {
+            ["kind"] = "Sequence",
+            ["element"] = "lblTitle",
+            ["repeatCount"] = 1,
+            ["children"] = new JArray(Property("Opacity", "Single", "0", "1", "00:00:00.2"), Delay("00:00:00.2")),
+        };
+        var root = new JObject { ["kind"] = "Sequence", ["children"] = new JArray(Delay("00:00:00.5"), blink) };
+        var envelope = Envelope(
+            animations: new JArray(Animation("intro", root, completedCommand: "Exit")),
+            commands: new JArray(Command("Open", Action("play_animation", "intro")), Command("Exit", Action("quit"))));
+        envelope["on_open_command"] = "Open";
+        var screen = Build(envelope);
+
+        Advance(screen, TenthOfASecond, 12);
+        Assert.Empty(_calls);
+
+        Advance(screen, TenthOfASecond, 1);
+        Assert.Equal(new[] { "quit" }, _calls);
+    }
+
+    [Fact]
     public void TheCompletedCommand_IsDropped_WhileAnotherCommandWaitsForAFade()
     {
         var envelope = OpenedBy("intro", completedCommand: "Exit");
@@ -334,6 +369,56 @@ public sealed class DataDrivenScreenAnimationTests : IDisposable
         Advance(screen, TenthOfASecond, 5);
 
         Assert.Equal(new[] { "fade:0.5", "world:Level1.world" }, _calls);
+    }
+
+    [Fact]
+    public void ASlide_MovesTheNamedElement_ByElapsedTime()
+    {
+        var slide = Property("RenderTransform.Translation", "Vector2", "-100,0", "0,0", element: "lblTitle");
+        var envelope = Envelope(
+            animations: new JArray(Animation("intro", slide)),
+            commands: new JArray(Command("Open", Action("play_animation", "intro"))));
+        envelope["on_open_command"] = "Open";
+        var screen = Build(envelope);
+
+        Advance(screen, TenthOfASecond, 5);
+
+        var translation = Element(screen, "lblTitle").RenderTransform.Translation;
+        Assert.Equal(-50f, translation.X, 3);
+        Assert.Equal(0f, translation.Y, 3);
+    }
+
+    [Fact]
+    public void ARootThatNamesNoElement_PlaysOnTheWindow()
+    {
+        var envelope = Envelope(
+            animations: new JArray(Animation("intro", Property("Opacity", "Single", "0", "1"))),
+            commands: new JArray(Command("Open", Action("play_animation", "intro"))));
+        envelope["on_open_command"] = "Open";
+        var screen = Build(envelope);
+
+        Advance(screen, TenthOfASecond, 5);
+
+        Assert.Equal(0.5f, Assert.Single(screen.GetWindows()).Opacity, 3);
+        Assert.Equal(1f, Element(screen, "lblTitle").Opacity);
+    }
+
+    [Fact]
+    public void PlayAnimation_AfterTheCloseScreenOfItsOwnList_PlaysNothing()
+    {
+        var envelope = Envelope(
+            animations: new JArray(Animation("intro", FadeIn())),
+            commands: new JArray(Command("Leave", Action("close_screen"), Action("play_animation", "intro"))));
+        envelope["cancel_command"] = "Leave";
+        var screen = Build(envelope);
+        _closeHides = true;
+
+        screen.ReportCancel();
+        screen.Update(Frame);
+
+        Assert.Equal(new[] { "close" }, _calls);
+        Assert.Equal(0, _desktop.Animations.ActiveCount);
+        Assert.Equal(1f, Element(screen, "lblTitle").Opacity);
     }
 
     [Fact]
@@ -542,6 +627,8 @@ public sealed class DataDrivenScreenAnimationTests : IDisposable
 
     /// <summary>The title goes from transparent to opaque, linearly, in one second by default.</summary>
     private static JObject FadeIn(string duration = "00:00:01") => Property("Opacity", "Single", "0", "1", duration, element: "lblTitle");
+
+    private static JObject Delay(string duration) => new() { ["kind"] = "Delay", ["duration"] = duration };
 
     private static JObject Command(string name, params JObject[] actions)
         => new() { ["name"] = name, ["actions"] = new JArray(actions) };

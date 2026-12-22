@@ -148,7 +148,7 @@ Règle de toutes les décisions (décision de l'auteur du 2026-12-22) : « Toute
 
   L'ouverture par le bouton SPLASH du projet réel a été vue une fois (`splash.uiscreen` chargé dans le log). Les essais suivants au clavier simulé n'atteignaient pas la fenêtre de façon fiable : ce défaut vient de l'outil d'injection, pas du moteur.
 
-  Limite MGUI constatée (non corrigée, hors périmètre : « MGUI : aucun changement prévu ») :
+  Limite MGUI constatée (corrigée ensuite en 6.1, et le sample clignote de nouveau par une Sequence imbriquée) :
   - un groupe (`Sequence` ou `Storyboard`) imbriqué dans une `Sequence` compte pour une durée nulle au départ du parent : `UIAnimationGroup.LengthOf` lit `child.Duration`, qu'un groupe ne calcule que dans son propre `OnStarting` ;
   - le parent se termine donc avant le groupe enfant, et sa `completed_command` part trop tôt ;
   - le sample l'évite en n'imbriquant aucun groupe ;
@@ -171,6 +171,36 @@ Règle de toutes les décisions (décision de l'auteur du 2026-12-22) : « Toute
   - la phrase « un bouton déjà enfoncé au chargement de l'écran ne lance rien » est retirée de la doc et de l'ADR. La détection de front se fait par vue, pas au chargement d'un écran ; la doc dit maintenant ce que teste `AHeldInput_DoesNotRunTheCommandAgain` ;
   - la limite des groupes imbriqués (voir 5.1) est ajoutée à la doc et aux conséquences de l'ADR ;
   - le redémarrage d'une animation en cours est couvert par `ARestart_StartsOverFromTheBeginning_AndRunsTheCompletedCommandOnce_TwoSecondsLater`.
+
+## 6. Revue indépendante
+
+- [x] ✅ 6.1 Corriger ce que la revue indépendante a trouvé (verdict REFUTED, un P2).
+
+  Corrigé :
+  - **F1 (P2)** : un appui qui ouvrait un écran lançait aussi la commande liée à la même entrée dans le nouvel écran. `ScreenStack.Update` met à jour, dans la même frame, l'écran qu'on vient d'empiler.
+    - Correction : un écran ne lit aucune `input_command` à sa première `Update`.
+    - Test : `DataDrivenScreenInputCommandFrameTests`, qui passe par la vraie frame (`UIRoot.RunFrame`, `UINavigationInput` réel, `ScreenStack` réel). Il échoue sans la correction (`["open:Next", "quit"]`).
+    - Test unitaire : `APress_OnTheFrameTheScreenOpens_RunsNothing_UntilItIsPressedAgain`.
+    - Quatre tests qui appuyaient dès la première `Update` passent maintenant d'abord par la frame d'ouverture.
+    - Limite : un écran ouvert hors de la pile (par une cinématique) ignore lui aussi les entrées de sa première frame.
+  - **F3** : la correction MGUI des groupes imbriqués.
+    - `UIAnimationGroup.LengthOf` mesure un groupe enfant à partir de ses propres enfants. Avant, il lisait sa `Duration`, que ce groupe ne calcule qu'à son propre départ.
+    - Commit MGUI `51396cde` sur la branche `xcasadio/nested-group-length`, avec 3 tests dans `CompositionTests`, qui échouaient avant la correction. Suite MGUI : 5382/5382. `Docs/animation-architecture.md` est à jour.
+    - Côté moteur : `TheCompletedCommand_OfASequenceEndingWithANestedGroup_RunsAfterTheNestedGroupEnds`.
+    - Le sample `Splash` clignote de nouveau en tout ou rien, par une Sequence imbriquée. Vu dans le lanceur : le texte est soit éteint, soit allumé, sans valeur intermédiaire, puis l'écran se ferme seul.
+    - La doc et l'ADR ne parlent plus de limite.
+  - **F2** : la doc donne les chemins animables comme exemples, sans prétendre à une liste fermée.
+  - **F4** : tests ajoutés :
+    - le glissement d'un élément nommé ;
+    - une racine sans élément, jouée sur la fenêtre ;
+    - un `play_animation` après le `close_screen` de sa propre liste ;
+    - une fin d'animation pendant qu'une commande lancée par une entrée attend un fondu.
+
+    Sans la garde `_hasLeftTheStack`, le test `close_screen` passe encore : `CloseWindow` ferme la fenêtre avant l'action suivante, et MGUI ne joue alors plus rien. La garde est redondante dans ce cas, et le test vérifie le comportement.
+  - **F5** : les lignes « Source » de la spec `ui-screen-commands` pointent vers le code actuel ; l'ADR parle de durées en `TimeSpan`, pas en secondes.
+
+  Non corrigé :
+  - **F6** : l'éditeur réordonne les clés d'une entrée de `ui_animations` à l'enregistrement, et perd une entrée mal formée. C'est le comportement des autres champs de l'enveloppe.
 
 ## Workflow follow-up
 

@@ -290,9 +290,9 @@ A screen can play named animations and start a command on an input of the projec
 - `animation`: the MGUI animation document of `UIAnimationSerializer` (`version`, `root`), kept as written: storyboard, sequence, delay, property or keyframes nodes, nested. A node targets the XAML element named by its `element`, else the element of its parent; the root targets the window of the screen. Durations are times, never frames.
 - `completed_command`: optional, the name of an entry of `ui_commands`.
 
-A group nested in another group is not supported yet. MGUI computes the length of a `Sequence` or a `Storyboard` when it starts, from the `Duration` of each child (`UIAnimationGroup.LengthOf`), and a group only computes its own `Duration` when it starts in turn. The nested group therefore counts as zero. A `Sequence` holding a nested `Sequence` was seen to end, and to run its `completed_command`, before the nested children had run; a `Storyboard` computes its length the same way. Keep the children of a group to `Delay`, `Property` and `KeyFrames` nodes.
+A group may hold other groups, at any depth: a nested group counts on its parent's timeline for its whole length, delay and repeats included, so a `Sequence` ends, and runs its `completed_command`, only after the last of its nested children.
 
-Only the paths of `UIAnimationTargets` can be animated (`Opacity`, `RenderTransform.Translation`, `RenderTransform.Scale`, `RenderTransform.Rotation`). A fade or a blink uses `Opacity`, or `fade_screen` for the whole screen.
+Only the paths of `UIAnimationTargets` can be animated, for example `Opacity`, `RenderTransform.Translation`, `RenderTransform.Scale`, `RenderTransform.Rotation`, `Margin` or `TextBlock.TextProgress`. A fade or a blink uses `Opacity`, or `fade_screen` for the whole screen.
 
 ### `input_commands`
 
@@ -324,6 +324,7 @@ The load fails, naming the envelope and the animation or input, on:
 - **Completed or cancelled.** Only an animation that ends starts its `completed_command`; a cancelled one starts nothing. An idle delay is therefore the length of an animation: there is no timer.
 - **Close.** When the screen closes, its running animations are cancelled and no `completed_command` starts.
 - **A held input** starts its command once, on its press: it starts nothing more while it stays down, and nothing on a repeat.
+- **The frame a screen opens.** A screen reads no input command on its first `Update`. A screen opened by a command gets that `Update` on the frame of the press that ran the command, and that press belongs to the screen that opened it: one press of `start` that opens a screen does not also run the `start` command of the new screen. The input runs it once released and pressed again.
 
 ### The UI clock
 
@@ -347,8 +348,11 @@ Animations advance with the MGUI animation clock, fed with the elapsed time of e
           { "kind": "Delay", "duration": "00:00:00.5" },
           { "kind": "Property", "element": "lblLogo", "path": "RenderTransform.Translation", "valueType": "Vector2",
             "duration": "00:00:00.4", "from": "-320,0", "to": "0,0", "easing": "Linear" },
-          { "kind": "Property", "element": "lblPress", "path": "Opacity", "valueType": "Single",
-            "duration": "00:00:00.4", "from": "0", "to": "1", "easing": "Linear", "autoReverse": true, "repeatCount": 5 }
+          { "kind": "Sequence", "element": "lblPress", "repeatCount": 5, "children": [
+            { "kind": "Property", "path": "Opacity", "valueType": "Single", "duration": "00:00:00", "to": "1" },
+            { "kind": "Delay", "duration": "00:00:00.4" },
+            { "kind": "Property", "path": "Opacity", "valueType": "Single", "duration": "00:00:00", "to": "0" },
+            { "kind": "Delay", "duration": "00:00:00.4" } ] }
         ]
       }
     }
@@ -363,7 +367,7 @@ Animations advance with the MGUI animation clock, fed with the elapsed time of e
 ]
 ```
 
-`splash.xaml` declares `lblLogo` (translated by `-320,0`) and `lblPress` (`Opacity="0"`), and the project's UI mapping has a `start` entry (key S, gamepad Start). The logo slides in after half a second, then the prompt fades in and out. `repeatCount` counts the iterations after the first, and `autoReverse` makes one iteration twice its `duration`, so the blink lasts 6 x 0.8 s and `Intro` ends 5.7 s after the screen opens. The press of `start` runs `Leave` at any time; with no press, the end of `Intro` runs it.
+`splash.xaml` declares `lblLogo` (translated by `-320,0`) and `lblPress` (`Opacity="0"`), and the project's UI mapping has a `start` entry (key S, gamepad Start). The logo slides in after half a second, then the prompt blinks: a nested sequence shows it for 0.4 s and hides it for 0.4 s, and its children animate `lblPress`, the element of their group. `repeatCount` counts the iterations after the first, so the blink lasts 6 x 0.8 s and `Intro` ends 5.7 s after the screen opens. The press of `start` runs `Leave` at any time; with no press, the end of `Intro` runs it.
 
 ## Timed screens from a cutscene
 

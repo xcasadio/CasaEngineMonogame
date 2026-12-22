@@ -38,16 +38,33 @@
               "easing": "Linear"
             },
             {
-              "kind": "Property",
+              "kind": "Sequence",
               "element": "lblPress",
-              "path": "Opacity",
-              "valueType": "Single",
-              "duration": "00:00:00.4",
-              "from": "0",
-              "to": "1",
-              "easing": "Linear",
-              "autoReverse": true,
-              "repeatCount": 5
+              "repeatCount": 5,
+              "children": [
+                {
+                  "kind": "Property",
+                  "path": "Opacity",
+                  "valueType": "Single",
+                  "duration": "00:00:00",
+                  "to": "1"
+                },
+                {
+                  "kind": "Delay",
+                  "duration": "00:00:00.4"
+                },
+                {
+                  "kind": "Property",
+                  "path": "Opacity",
+                  "valueType": "Single",
+                  "duration": "00:00:00",
+                  "to": "0"
+                },
+                {
+                  "kind": "Delay",
+                  "duration": "00:00:00.4"
+                }
+              ]
             }
           ]
         }

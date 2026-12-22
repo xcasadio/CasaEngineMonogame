@@ -48,7 +48,7 @@ Aucun changement incompatible : les deux champs sont optionnels et vides par dé
   - `UIScreenCommandData.cs` : type `play_animation` et son nom ;
   - `CasaEngine/Framework/UI/DataDrivenScreen.cs` : vérifications au chargement, exécution de `play_animation`, commande de fin, commandes d'entrée ;
   - `UIScreenActionContext.cs` et `UIRoot.cs` / `UINavigationInput.cs` : lecture d'une entrée nommée du mapping UI.
-- **MGUI** : aucun changement prévu. `UIAnimationSerializer` et `UIAnimation.Completed` sont utilisés tels quels.
+- **MGUI** : `UIAnimationSerializer` et `UIAnimation.Completed` sont utilisés tels quels. Une correction s'est ajoutée pendant l'implémentation (tâche 6.1). Un groupe imbriqué dans un autre comptait pour une durée nulle, donc le parent finissait avant lui. Le correctif est sur la branche MGUI `xcasadio/nested-group-length` (`51396cde`), et le pointeur du sous-module avance.
 - **Éditeur** :
   - `CasaEngine.EditorServices/EditorAssetJsonSerializer.cs` : écriture des deux champs ;
   - `CasaEngine.Editor/Controls/UIScreenPreviewPanel.cs` : jouer et remettre à zéro une animation.

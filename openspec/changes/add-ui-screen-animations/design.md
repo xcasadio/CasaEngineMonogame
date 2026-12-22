@@ -22,7 +22,7 @@ Voir `proposal.md` (Why, et la règle « moteur moderne » qui gouverne chaque d
 
 **Goals**
 
-- Réutiliser tel quel le format d'arbre d'animation de MGUI, sans format parallèle ni changement de MGUI.
+- Réutiliser tel quel le format d'arbre d'animation de MGUI, sans format parallèle. Le format ne change pas ; seule une correction de durée des groupes imbriqués a été faite dans MGUI (tâche 6.1).
 - Des animations qui avancent avec le temps, en secondes. Le résultat ne dépend pas de la cadence.
 - Aucune allocation par image pendant une animation ou à la lecture des entrées : chaque arbre est désérialisé et ses événements abonnés une fois, au chargement.
 - Conservation sans perte des deux champs par l'éditeur.
