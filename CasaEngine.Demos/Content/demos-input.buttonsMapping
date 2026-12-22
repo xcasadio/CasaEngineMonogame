@@ -318,6 +318,27 @@
       }
     },
     {
+      "id": "8a64c657-56d6-4879-8491-a9cd4bc4b08c",
+      "name": "Cutscene.Answer",
+      "game_pad_number": "One",
+      "button_behavior": "DigitalInput",
+      "analog_axis": "MouseX",
+      "invert": false,
+      "dead_zone": 0.75,
+      "key_button": {
+        "key": "Enter",
+        "game_pad_button": "None",
+        "mouse_button": "LeftButton",
+        "input_device": "Keyboard"
+      },
+      "alternative_key_button": {
+        "key": "None",
+        "game_pad_button": "X",
+        "mouse_button": "LeftButton",
+        "input_device": "GamePad"
+      }
+    },
+    {
       "id": "d58e980d-d4a5-ec9e-fdea-296c4d3fee5c",
       "name": "Environment.Background",
       "game_pad_number": "One",

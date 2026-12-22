@@ -1,9 +1,9 @@
 # Système de séquences scriptées avec commandes séquentielles async/coroutine
 
 > **Status:** Partial
-> **Verified against:** `7473a9908`
-> **Summary:** Data-driven cutscenes: a typed action tree in a `.cutscene` asset, validated, then played by `CutsceneDirector` on the world coroutine manager. Lists the 32 actions, their JSON, roles that bind one asset to different entities, demo worlds that bind them for the editor preview, play parameters, the `Event` action, the entity gestures (clip, turn, approach, step, return to the start pose, sound at an entity), extra directors, directors on a game-driven clock, failures, events and limits.
-> **Code:** `CasaEngine/Framework/Scene/World/DemoWorldFlag.cs`, `CasaEngine/Framework/Scene/Entities/Components/CutsceneBindingComponent.cs`, `CasaEngine/Framework/Cutscenes/` (`CutsceneDirector`, `CutsceneAsset`, `CutsceneActionData`, `CutsceneValidator`, `CutsceneRoles`, `CutscenePlayParameters`, `EventCutsceneActionData`, `PlayClipCutsceneActionData`, `FaceEntityCutsceneActionData`, `MoveRelativeCutsceneActionData`, `MoveByCutsceneActionData`, `RestoreTransformCutsceneActionData`), `CutsceneAssetJsonSerializer`, `WorldRuntimeSystems`, `World`
+> **Verified against:** `11ceb9eb5`
+> **Summary:** Data-driven cutscenes: a typed action tree in a `.cutscene` asset, validated, then played by `CutsceneDirector` on the world coroutine manager. Lists the 33 actions, their JSON, roles that bind one asset to different entities, demo worlds that bind them for the editor preview, play parameters, the `Event` action, the `WaitSignal` action that the game releases, the entity gestures (clip, turn, approach, step, return to the start pose, sound at an entity), extra directors, directors on a game-driven clock, failures, events and limits.
+> **Code:** `CasaEngine/Framework/Scene/World/DemoWorldFlag.cs`, `CasaEngine/Framework/Scene/Entities/Components/CutsceneBindingComponent.cs`, `CasaEngine/Framework/Cutscenes/` (`CutsceneDirector`, `CutsceneAsset`, `CutsceneActionData`, `CutsceneValidator`, `CutsceneRoles`, `CutscenePlayParameters`, `EventCutsceneActionData`, `WaitSignalCutsceneActionData`, `PlayClipCutsceneActionData`, `FaceEntityCutsceneActionData`, `MoveRelativeCutsceneActionData`, `MoveByCutsceneActionData`, `RestoreTransformCutsceneActionData`), `CutsceneAssetJsonSerializer`, `WorldRuntimeSystems`, `World`
 
 Not built, kept as design: a command-object model, gameplay commands (dialogue, camera, input lock, animation, quests), async/await runner, skip with `CompleteImmediately`, state restoration, a stable entity binding, a C# script builder. They are in [cutscene_commandes_sequentielles_async_coroutine-design-notes.md](cutscene_commandes_sequentielles_async_coroutine-design-notes.md). Decisions: [ADR-0020](../decisions/0020-cutscenes-v1-on-the-world-coroutine-manager.md) and the later cutscene ADRs quoted below, the entity gestures in [ADR-0303](../decisions/0303-cutscenes-drive-entity-gestures.md), the game-driven clock in [ADR-0304](../decisions/0304-cutscene-directors-may-run-on-a-clock-the-game-advances.md), its parallel branches in [ADR-0306](../decisions/0306-parallel-branches-start-on-the-step-of-a-game-driven-clock.md), the start time of a clip in [ADR-0305](../decisions/0305-cutscene-clips-may-start-at-a-given-time.md). The editor is described in [../editor/cutscene-editor.md](../editor/cutscene-editor.md).
 
@@ -52,6 +52,7 @@ Names are in `CutsceneActionTypes`; each has a `<Name>CutsceneActionData` class.
 |---|---|---|---|
 | `Wait` | `seconds` | yes | `WaitForSeconds` (scaled game time); nothing if `seconds` is 0 or less; the validator refuses a negative value |
 | `WaitFrames` | `frames` (integer, required) | yes | `WaitForFrames`: counts updates, ignores elapsed time and time scale; 0 ends at once; negative refused |
+| `WaitSignal` | `name` (required), `timeout_seconds` (optional, above 0) | yes | waits until the game calls `CutsceneDirector.Signal(name)`, or until the delay ends; see "WaitSignal" |
 | `MoveTo` | `entity`, `destination` {x,y,z}, `stopping_distance` (default 0.1), `timeout_seconds` (default 0) | yes | see "MoveTo" |
 | `NavigateTo` | same four fields | yes | see "NavigateTo" |
 | `Sequence` | `actions` | yes | children one after the other; an empty list is a validation warning |
@@ -92,7 +93,7 @@ Same fields as `MoveTo`, but the entity is driven through the navigation stack. 
 
 ## CutsceneDirector
 
-Public API: `Play(CutsceneAsset)`, `Play(CutsceneAsset, IReadOnlyDictionary<string, Entity>)` (roles, below), `Play(CutsceneAsset, IReadOnlyDictionary<string, Entity>, IReadOnlyDictionary<string, float>)` (roles and play parameters, see "Entity gestures"), `Stop()`, `IsPlaying`, `GetDebugSnapshot()`, events `Ended`, `ActionStarted`, `ActionEnded`, `EventRaised`, properties `PlayElapsedSeconds`, `PlayElapsedFrames`, `EffectHost`.
+Public API: `Play(CutsceneAsset)`, `Play(CutsceneAsset, IReadOnlyDictionary<string, Entity>)` (roles, below), `Play(CutsceneAsset, IReadOnlyDictionary<string, Entity>, IReadOnlyDictionary<string, float>)` (roles and play parameters, see "Entity gestures"), `Stop()`, `IsPlaying`, `Signal(name)` and `IsWaitingForSignal(name)` (see "WaitSignal"), `GetDebugSnapshot()`, events `Ended`, `ActionStarted`, `ActionEnded`, `EventRaised`, properties `PlayElapsedSeconds`, `PlayElapsedFrames`, `EffectHost`.
 
 - **States** (`CutsceneRuntimeState`): `Idle`, `Playing`, `Completed`, `Stopped`, `Invalid`, `Failed`.
 - **Play.** A null asset throws `ArgumentNullException`. It stops the play in progress, validates the asset (an invalid asset goes to `Invalid`, starts nothing and raises no `Ended`), then starts one coroutine owned by the director and named `Cutscene:<asset name>` on `World.CoroutineManager`.
@@ -101,7 +102,7 @@ Public API: `Play(CutsceneAsset)`, `Play(CutsceneAsset, IReadOnlyDictionary<stri
 - **`ActionStarted` / `ActionEnded`** (`CutsceneActionNotification`: `Action`, `ElapsedSeconds`, `ElapsedFrames`): raised when the code of an action starts and ends, containers included, only while the play is neither failed, superseded nor stopped. `ActionEnded` is not raised for a failing action nor for the running actions of a stopped, failed or replaced play; for `MoveSprite` and `TintSprite` it follows `ActionStarted` at once (the effect outlasts the action). Without a subscriber nothing is done; handler exceptions are handled like those of `Ended`.
 - **Play clock.** `PlayElapsedSeconds` (scaled frame delta) and `PlayElapsedFrames` are zero at each `Play` and advance after the coroutine update of every update that leaves the same play running, so the first step of a play sees 0.
 - **`ICutsceneEffectHost`** (`EffectHost`): lets the caller supply `Audio` (`AudioService`) and `ScreenEffects` (`ScreenEffectService`) for the play, and `AllowGameRequest(action)`, asked before `ChangeWorld`, `OpenScreen`, `PlayVideo` and `ExitOnInput`; returning false skips the action and the play carries on. With no host the services of the world's game are used. A host with a null service plays no sound and makes fades end at once (it never falls back on the game's service). The editor preview uses it (`CutscenePreviewEffectHost`).
-- **Debug snapshot** (`CutsceneDebugSnapshot`): `State`, `AssetId`, `AssetName`, `AssetFileName`, `ActiveHandle`, `ValidationMessages`, `ActiveCoroutines` (the coroutines owned by the director, from `CoroutineManager.GetActiveCoroutines`), and, for the navigation action, `ActiveActionType`, `ActiveActionEntityName`, `ActiveActionDestination`, `ActiveActionState`, `ActiveActionStopReason`. The editor shows it read-only (`CutsceneReadOnlyDocumentBuilder`, `CutsceneDetailsPanel`).
+- **Debug snapshot** (`CutsceneDebugSnapshot`): `State`, `AssetId`, `AssetName`, `AssetFileName`, `ActiveHandle`, `ValidationMessages`, `ActiveCoroutines` (the coroutines owned by the director, from `CoroutineManager.GetActiveCoroutines`), and, for the navigation action, `ActiveActionType`, `ActiveActionEntityName`, `ActiveActionDestination`, `ActiveActionState`, `ActiveActionStopReason`, and for a `WaitSignal` the same type, state (`Waiting`, `Signalled`, `TimedOut`) and reason (`Signal`, `Timeout`) with `ActiveActionSignalName`. The editor shows it read-only (`CutsceneReadOnlyDocumentBuilder`, `CutsceneDetailsPanel`).
 
 Entity binding: an `entity` field that does not start with `$` is an entity name: the action finds it by exact `Entity.Name` with a linear search in `World.Entities` and takes the first match, so two entities with one name are not told apart. A field of the form `$name` targets a role, which a play binds to one entity (next section). There is no binding to a camera, dialogue or input system.
 
@@ -145,6 +146,35 @@ A cutscene that declares roles cannot be previewed without entities for them. A 
 - A failed, stopped or replaced play raises nothing. A handler exception is logged with its context and does not interrupt the play, like the one of `ActionStarted` (rethrown only when `CoroutineManager.ThrowCoroutineExceptionsInDebug` is set).
 - **A handler may act on the director.** If it calls `Stop`, nothing more of that play runs in the same update (a stopped play counts as aborted for the code of its actions that is still on the stack); if it calls `Play`, the new play stands and the old one ends `Stopped` without running anything more. This is the same rule as for `Ended`.
 - The editor preview ignores the event (nobody subscribes); the timeline shows an `Event` as a marker on the Flow row.
+
+## WaitSignal (ADR-0344)
+
+`WaitSignal` holds a sequence until the game says it may go on: a choice made, a dialogue line read, a door opened. It is the answer to `Event`: the cutscene tells the game with an `Event`, then waits with `WaitSignal`, and the game releases it with `CutsceneDirector.Signal`. The decision is [ADR-0344](../decisions/0344-a-cutscene-can-wait-for-a-signal-from-the-game.md).
+
+```json
+{ "type": "Event", "name": "ask" },
+{ "type": "WaitSignal", "name": "answered", "timeout_seconds": 10 }
+```
+
+```csharp
+director.EventRaised += (in CutsceneEventNotification notification) =>
+{
+    if (notification.Name == "ask") { ShowTheQuestion(); }
+};
+// later, when the player has answered:
+director.Signal("answered");
+```
+
+- **Fields.** `name` is required (`WaitSignal.name is required.`); `timeout_seconds` is optional and, when given, above 0 (`WaitSignal.timeout_seconds must be greater than zero, but is X.`). Without it the action waits until the play ends.
+- **`Signal(name)`.** Throws `ArgumentException` for a null, empty or blank name. It does nothing when no play is in progress (idle, ended, stopped, failed). Names compare ordinally. It may be called from a handler of `EventRaised`, and from any code of the game between updates.
+- **Kept until consumed.** A signal is a count per name. The first `WaitSignal` of that name that waits, or that is reached later in the same play, consumes one signal: a signal sent before the action is reached lets it go on in the update it is reached, without waiting. Signals nobody consumed are forgotten when the play ends, is stopped or is replaced by another `Play`. Send a signal only when the game knows the play waits for it, or accept that an early one will release the next wait of that name.
+- **When the sequence goes on.** A waiting action checks its signal at each coroutine update: a signal sent between two updates releases it at the next update of its director, and the next action runs in that update.
+- **Delay.** At the end of `timeout_seconds` the action ends without a signal and the play goes on; it does not fail. The delay follows the clock of the director: scaled game time under the world's director, steps by the P2 rule on a game-driven clock (below).
+- **`IsWaitingForSignal(name)`.** True while a `WaitSignal` of the play in progress waits for that name. A game can poll it instead of listening to an `Event`.
+- **Game-driven clock.** `WaitSignal` is allowed: it follows the steps the game advances, and a signal sent between two `Step()` calls releases it on the next step.
+- **Limits.** The director has no pause (P7): a waiting `WaitSignal` holds its own sequence only. A `Parallel` branch that does not wait, a sprite movement or tint, a camera track or a music fade started before goes on. A signal carries no value: give the answer through game state, or use several names.
+
+The `CutsceneRolesDemo` demo raises `ask` when each cube arrives, shows `Press Enter to continue` and signals `answered` to the plays that asked when the `Cutscene.Answer` action is pressed.
 
 ## Extra directors (ADR-0302)
 
@@ -420,7 +450,7 @@ Example, the sprite actions of one lap:
 
 ## Editor
 
-Cutscenes are opened, edited (action tree, typed properties, timeline, preview in an isolated world), saved and previewed in the editor: see [../editor/cutscene-editor.md](../editor/cutscene-editor.md). The editor services are in `CasaEngine.EditorServices/Cutscenes/` (`CutsceneActionCatalog`, `CutsceneEditSession`, `CutsceneTimelineProjection`, `CutscenePreviewEffectHost`, ...) and the panels in `CasaEngine.Editor/Controls/Cutscene*Panel.cs`. The editor adds, renames and removes the roles of a cutscene and edits the `Event` action; its preview does not bind roles or supply play parameters, and reports an unbound role or a missing parameter instead of playing. The entity gestures have catalogue entries, typed properties and declared durations in the editor (see the editor page).
+Cutscenes are opened, edited (action tree, typed properties, timeline, preview in an isolated world), saved and previewed in the editor: see [../editor/cutscene-editor.md](../editor/cutscene-editor.md). The editor services are in `CasaEngine.EditorServices/Cutscenes/` (`CutsceneActionCatalog`, `CutsceneEditSession`, `CutsceneTimelineProjection`, `CutscenePreviewEffectHost`, ...) and the panels in `CasaEngine.Editor/Controls/Cutscene*Panel.cs`. The editor adds, renames and removes the roles of a cutscene and edits the `Event` and `WaitSignal` actions; its preview can send the signals a cutscene waits for; its preview does not bind roles or supply play parameters, and reports an unbound role or a missing parameter instead of playing. The entity gestures have catalogue entries, typed properties and declared durations in the editor (see the editor page).
 
 ## Limits
 
@@ -430,6 +460,6 @@ Cutscenes are opened, edited (action tree, typed properties, timeline, preview i
 
 ## Samples and tests
 
-- Demos: `CutsceneMoveToDemo` (`Content/Cutscenes/move_to_direct.cutscene`), `CutsceneNavigateToDemo` (`Content/Cutscenes/navigate_to_grid.cutscene`) and `CutsceneRolesDemo` (an asset built in code: one role, two cubes, two extra directors, an `Event` that flashes the cube) and `CutsceneGesturesDemo` (an asset built in code: two roles, a play parameter and the entity gestures, played on two pairs of skinned actors by the world's director and an extra one, with a reaction clip played by the demo on the `hit` event) and `CutsceneManualClockDemo` (the same attack on a director at 15 steps per second that the demo advances, with the step of each event), registered under the Cutscenes theme of `DemosGame`.
+- Demos: `CutsceneMoveToDemo` (`Content/Cutscenes/move_to_direct.cutscene`), `CutsceneNavigateToDemo` (`Content/Cutscenes/navigate_to_grid.cutscene`) and `CutsceneRolesDemo` (an asset built in code: one role, two cubes, two extra directors, an `Event` that flashes the cube, then an `Event` that asks and a `WaitSignal` that the demo releases with `Signal`) and `CutsceneGesturesDemo` (an asset built in code: two roles, a play parameter and the entity gestures, played on two pairs of skinned actors by the world's director and an extra one, with a reaction clip played by the demo on the `hit` event) and `CutsceneManualClockDemo` (the same attack on a director at 15 steps per second that the demo advances, with the step of each event), registered under the Cutscenes theme of `DemosGame`.
 - Sample projects with a README: `Projects/SpriteCutsceneSample`, `Projects/SpriteDrawOrderSample`, `Projects/TimedScreenSample`, `Projects/VideoSpriteSample`, `Projects/VideoSpriteExitSample`, `Projects/VideoSample`.
 - Tests: `CasaEngine.Tests/Cutscenes/` (director, serializer, each action family, effect host, notifications, `Ended` handler exceptions, sample data) and `CasaEngine.Tests/EditorServices/Cutscenes/`.

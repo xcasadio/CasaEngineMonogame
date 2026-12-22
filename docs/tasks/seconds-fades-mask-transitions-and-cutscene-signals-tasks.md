@@ -290,7 +290,7 @@ Aucune : les choix sont dans « Points à valider ». Contraintes de cadrage don
 - Commit : `feat(editor): edit and preview the cutscene signal wait`
 - Note (2026-12-22) : catalogue, propriétés, résumé et erreurs de format étaient déjà dans T2.1. O5 tranché après lecture de `ExitOnInput` (barre ouverte sans durée) et de `MoveTo` (barre mesurée) : `WaitSignal` est une barre mesurée sur la rangée Flow, estimée à 1 s tant qu'aucune lecture ne l'a mesurée, et la séquence l'attend. `CutsceneActionDuration` inchangé : l'action n'a pas de durée déclarée. Aperçu : `CutsceneSignalNames.Collect` relève les noms à chaque lancement ; le panneau ajoute un bouton `Signal "name"` par nom à la rangée des entrées et `SendPreviewSignal(name)` appelle `CutsceneDirector.Signal`. Limite consignée : une recherche (seek, ADR-0138) rejoue la lecture depuis son début sans renvoyer les signaux, et l'envoi est refusé pendant la recherche. Tests : `WaitSignalEditorServicesTests` (4), `SendPreviewSignal_WithoutAPreview_ReturnsFalse`. Build de la solution de l'éditeur : 0 erreur ; filtre « Cutscene » : 2239 réussis. Reste : ouverture et envoi du signal à la main dans l'éditeur (🧪).
 
-### ⏳ T2.3 — Démo et documentation
+### 🧪 T2.3 — Démo et documentation
 
 - Objectif : démontrer E8.
 - Fichiers : `CasaEngine.Demos/Demos/CutsceneRolesDemo.cs` (ou une démo voisine si sa structure ne s'y prête pas, à décider à la lecture), `docs/engine/cutscene_commandes_sequentielles_async_coroutine.md`.
@@ -299,6 +299,7 @@ Aucune : les choix sont dans « Points à valider ». Contraintes de cadrage don
   2. Doc : action, API, mémorisation, délai, exemple, limites (pas de pause du directeur, P7).
 - Validation : `check-docs --strict` ; démo lancée, la séquence attend puis repart (🧪 si la vue manque).
 - Commit : `docs(demos): hold a cutscene until the game signals`
+- Note (2026-12-22) : `CutsceneRolesDemo` garde sa structure : après `arrived`, la séquence attend 0,6 s, lève `ask`, attend `WaitSignal` « answered », puis lève `done`. La démo affiche « Press Enter to continue » (touche lue dans la configuration d'entrées) tant qu'un cube attend ; la nouvelle action `Cutscene.Answer` (Entrée, bouton X) de `Content/demos-input.buttonsMapping` n'envoie `Signal("answered")` qu'aux lectures qui ont demandé, puisqu'un signal envoyé trop tôt serait gardé. Stop efface la demande. Docs : section « WaitSignal (ADR-0344) » de `cutscene_commandes_sequentielles_async_coroutine.md` (action, API, mémorisation, délai, horloge avancée par le jeu, limites dont l'absence de pause P7), section « WaitSignal », boutons de signal et limite de la recherche dans `docs/editor/cutscene-editor.md`. Cette page décrit aussi la forme explicite de `FadeScreen` dans l'Inspector, qui manquait depuis T1.3. Index `docs/engine/README.md` et `docs/editor/README.md` mis à jour. Liens et index vérifiés à la main ; `check-docs --strict` non lancé (plus de 30 min ici). Démo lancée sous verrou d'écran (`CASAENGINE_START_DEMO`), 75 images : les cubes arrivent, passent au doré, le texte s'affiche et la séquence attend environ 6 s jusqu'à Entrée, puis les couleurs reviennent et le texte disparaît. Captures `tts-03-attente-signal.gif` et `tts-04-attente-signal-question.png`. Build de la démo : 0 erreur ; tests filtrés (Cutscene, Demo) : 2388 réussis. Reste : validation visuelle de l'auteur (🧪).
 
 ---
 
