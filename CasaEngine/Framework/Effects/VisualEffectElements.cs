@@ -266,13 +266,26 @@ public sealed class EffectAnchorData
     /// <summary>A bone of the resolved entity: the anchor reads the origin of that joint instead of the root. Needs <see cref="Target"/>.</summary>
     public string? Bone { get; set; }
 
+    /// <summary>
+    /// The name of a <see cref="VisualEffectAsset.BoneWalks"/> entry: the element draws its bone from that walk when it is
+    /// activated, then reads it as a fixed <see cref="Bone"/> (ADR-0358). Exclusive with <see cref="Bone"/>; the target of the
+    /// anchor is the target of the walk.
+    /// </summary>
+    public string? BoneWalk { get; set; }
+
     /// <summary>Sample the logical pose (default) or the start of the last valid driven clip step (ADR-0349).</summary>
     public EffectBonePoseSample BonePoseSample { get; set; }
 
-    /// <summary>Orient the element with the rigid rotation of <see cref="Bone"/>. False by default.</summary>
+    /// <summary>
+    /// Orient the element with the rigid rotation of <see cref="Bone"/>, or of the root of the target without a bone (ADR-0358).
+    /// False by default.
+    /// </summary>
     public bool InheritBoneRotation { get; set; }
 
-    /// <summary>Read and adjust the offset in the rigid axes of <see cref="Bone"/> instead of world axes. False by default.</summary>
+    /// <summary>
+    /// Read and adjust the offset in the rigid axes of <see cref="Bone"/>, or of the root of the target without a bone (ADR-0358),
+    /// instead of world axes. False by default.
+    /// </summary>
     public bool OffsetInBoneSpace { get; set; }
 
     /// <summary>Optional world Y height in meters, applied to the anchor position after adding the offset.</summary>
@@ -300,8 +313,60 @@ public sealed class EffectAnchorData
 
     internal bool HasExtendedPlacement => RequiresBonePose || GroundHeight.HasValue;
 
-    internal bool HasSingleBone => !string.IsNullOrWhiteSpace(Target) && !string.IsNullOrWhiteSpace(Bone)
-        && !Position.HasValue && Targets.Count == 0;
+    internal bool HasSingleTarget => !string.IsNullOrWhiteSpace(Target) && !Position.HasValue && Targets.Count == 0;
+
+    internal bool HasSingleBone => HasSingleTarget && !string.IsNullOrWhiteSpace(Bone);
+
+    /// <summary>A single target with a fixed bone or a bone walk.</summary>
+    internal bool HasSingleBoneSource => HasSingleTarget && (!string.IsNullOrWhiteSpace(Bone) || !string.IsNullOrWhiteSpace(BoneWalk));
+
+    /// <summary>The rigid axes of the root of the target (ADR-0358): the bone options without a bone nor a bone walk.</summary>
+    internal bool UsesRootAxes => RequiresBonePose && Target != null && Bone == null && BoneWalk == null;
+}
+
+/// <summary>How a bone walk draws the rank of its next bone (ADR-0358).</summary>
+public enum VisualEffectBoneWalkLaw
+{
+    /// <summary>A rank drawn in <c>[0, n - 1]</c>.</summary>
+    Uniform,
+
+    /// <summary>The previous rank plus an integer drawn in <c>[step_min, step_max]</c>, modulo n.</summary>
+    Walk,
+}
+
+/// <summary>
+/// A law that draws the bone of the anchors that name it (ADR-0358). The law draws a rank in the list of the candidate bones,
+/// from 0 to n - 1: by default the skin bones of the target, sorted by increasing palette index; or the joints named by
+/// <see cref="Bones"/>, in that order. Each element that names the walk draws one bone when it is activated, in the order of
+/// the activation steps, then of the element indices; the walk keeps the previous rank between the draws of one play.
+/// </summary>
+public sealed class VisualEffectBoneWalk
+{
+    /// <summary>The name the anchors cite. Not empty, unique in the effect.</summary>
+    public string Name { get; set; } = string.Empty;
+
+    /// <summary>The entity whose skeleton is walked, by name or <c>$role</c>.</summary>
+    public string Target { get; set; } = string.Empty;
+
+    /// <summary>A slash-separated path to a descendant of <see cref="Target"/>, or null for the target itself.</summary>
+    public string? ChildPath { get; set; }
+
+    /// <summary>How the next rank is drawn.</summary>
+    public VisualEffectBoneWalkLaw Law { get; set; } = VisualEffectBoneWalkLaw.Walk;
+
+    /// <summary>The smallest step of the <see cref="VisualEffectBoneWalkLaw.Walk"/> law, 0 or more. 1 by default.</summary>
+    public int StepMin { get; set; } = DefaultStepMin;
+
+    /// <summary>The largest step of the <see cref="VisualEffectBoneWalkLaw.Walk"/> law, at least <see cref="StepMin"/>. Required by that law.</summary>
+    public int? StepMax { get; set; }
+
+    /// <summary>The "previous" rank before the first draw of the <see cref="VisualEffectBoneWalkLaw.Walk"/> law, 0 or more. 0 by default.</summary>
+    public int Initial { get; set; }
+
+    /// <summary>The candidate joints by name, in rank order, or null for the skin bones sorted by palette index.</summary>
+    public List<string>? Bones { get; set; }
+
+    public const int DefaultStepMin = 1;
 }
 
 /// <summary>

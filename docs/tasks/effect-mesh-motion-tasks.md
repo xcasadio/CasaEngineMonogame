@@ -286,7 +286,7 @@ Piste `rotation` (élément `mesh` seulement) et objet `flipbook` d'un `mesh` :
 - Commit : `docs(decisions): record root-axes anchors and bone walks`
 - Fait (2026-12-22) : ADR-0358 `Proposed` (`0358-effect-anchors-root-axes-and-bone-walks.md`), indexée : axes rigides de la racine sans os, `bone_walks` (lois `uniform` et `walk`, rang dans la liste des candidats, `skin` rangé par palette ou liste de noms), ordre des tirages avec le pas 0 tiré avant les placements initiaux (R1), flux par marche, version 7, éditeur et aperçu. liens relatifs et index de l'ADR, de l'index et de ce plan vérifiés par les règles de `check-docs.sh` : 0 violation (le `check-docs.sh --strict` complet, lent sur la machine partagée, est refait en fin de phase).
 
-### ⏳ T2.1 — Format `.vfx` v7
+### ✅ T2.1 — Format `.vfx` v7
 
 - Objectif : racine sans os et `bone_walks`.
 - Fichiers : `VisualEffectElements.cs` (`EffectAnchorData.BoneWalk`, `RequiresBonePose` sans exigence d'os pour une cible unique), `VisualEffectAsset.cs` (`BoneWalks`, `AnchorDrawVersion = 7`), sérialiseur, validateur ; tests `CasaEngine.Tests/Effects/VisualEffectAnchorDrawFormatTests.cs`.
@@ -296,6 +296,7 @@ Piste `rotation` (élément `mesh` seulement) et objet `flipbook` d'un `mesh` :
   3. Tests : aller-retour, refus sous v6, fichiers de `Projects/` inchangés.
 - Validation : build ; tests `Effects`.
 - Commit : `feat(effects): add root-axes anchors and bone walks to the visual effect format`
+- Fait (2026-12-22) : `EffectAnchorData.BoneWalk`, `VisualEffectBoneWalk` et `VisualEffectBoneWalkLaw`, `VisualEffectAsset.BoneWalks`, `AnchorDrawVersion = 7` (`CurrentVersion = 7`), lecture et écriture de `bone_walks` et de `bone_walk`, version 7 écrite seulement avec une marche ou une ancre sur la racine, refus sous v6 avec le chemin de la clé. Validation : `bone` et `bone_walk` exclusifs, marche inconnue, cible ou `child_path` différents de ceux de la marche, cible unique, `law` requise, `step_max` requis par `walk` et au moins `step_min`, entiers ≥ 0, `step_min`, `step_max` et `initial` refusés avec `uniform`, `bones` vide, en double ou blanc refusé (`"skin"` admis, non écrit), clé inconnue refusée ; `bone_walk` refusé dans l'ancre d'un `trail` et dans un `velocity_frame`. Les options d'axes demandent une cible unique, plus un os. `step_start` admet une marche à la place d'un os. `CopyAnchor` de l'édition copie `BoneWalk`. Tests mis à jour : versions courantes (7), message d'ancre sans os (`VisualEffectAssetSerializationTests`). Build des deux solutions : 0 erreur ; tests `Effects` et `EditorServices.Effects` : 446 réussis, 0 échec. Le runtime lit la racine en T2.2 et tire les os en T2.3.
 
 ### ⏳ T2.2 — Axes de la racine au runtime
 

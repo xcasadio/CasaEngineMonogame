@@ -755,6 +755,7 @@ public static class VisualEffectAssetEditing
             Target = source.Target,
             ChildPath = source.ChildPath,
             Bone = source.Bone,
+            BoneWalk = source.BoneWalk,
             BonePoseSample = source.BonePoseSample,
             InheritBoneRotation = source.InheritBoneRotation,
             OffsetInBoneSpace = source.OffsetInBoneSpace,

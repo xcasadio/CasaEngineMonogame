@@ -41,6 +41,7 @@ public static class VisualEffectValidator
         }
 
         ValidateParameters(asset, result);
+        ValidateBoneWalks(asset, result);
 
         if (asset.Elements.Count == 0 && asset.LoadErrors.Count == 0)
         {
@@ -84,6 +85,108 @@ public static class VisualEffectValidator
                 result.AddError(path, "the default value must be a finite number.");
             }
         }
+    }
+
+    // ADR-0358: a target, a law and its bounds, and the candidate joints.
+    private static void ValidateBoneWalks(VisualEffectAsset asset, VisualEffectValidationResult result)
+    {
+        for (int index = 0; index < asset.BoneWalks.Count; index++)
+        {
+            VisualEffectBoneWalk walk = asset.BoneWalks[index];
+            string path = $"bone_walks.{walk.Name}";
+            if (string.IsNullOrWhiteSpace(walk.Name))
+            {
+                result.AddError(path, "a bone walk needs a name.");
+            }
+
+            for (int other = 0; other < index; other++)
+            {
+                if (string.Equals(asset.BoneWalks[other].Name, walk.Name, StringComparison.Ordinal))
+                {
+                    result.AddError(path, "names another bone walk too.");
+                    break;
+                }
+            }
+
+            ValidateEntityReference(walk.Target, $"{path}.target", result);
+            ValidateChildPath(walk.ChildPath, $"{path}.child_path", result);
+            if (!Enum.IsDefined(walk.Law))
+            {
+                result.AddError($"{path}.law", $"{(int)walk.Law} is not a bone walk law.");
+            }
+
+            if (walk.Law == VisualEffectBoneWalkLaw.Walk)
+            {
+                if (walk.StepMin < 0)
+                {
+                    result.AddError($"{path}.step_min", "must be 0 or more.");
+                }
+
+                if (walk.StepMax is not { } stepMax)
+                {
+                    result.AddError($"{path}.step_max", "is required by the walk law.");
+                }
+                else if (stepMax < walk.StepMin)
+                {
+                    result.AddError($"{path}.step_max", $"{stepMax} must be step_min ({walk.StepMin}) or more.");
+                }
+
+                if (walk.Initial < 0)
+                {
+                    result.AddError($"{path}.initial", "must be 0 or more.");
+                }
+            }
+            else
+            {
+                if (walk.StepMin != VisualEffectBoneWalk.DefaultStepMin)
+                {
+                    result.AddError($"{path}.step_min", "is only used by the walk law.");
+                }
+
+                if (walk.StepMax.HasValue)
+                {
+                    result.AddError($"{path}.step_max", "is only used by the walk law.");
+                }
+
+                if (walk.Initial != 0)
+                {
+                    result.AddError($"{path}.initial", "is only used by the walk law.");
+                }
+            }
+
+            if (walk.Bones is { } bones)
+            {
+                if (bones.Count == 0)
+                {
+                    result.AddError($"{path}.bones", "must name at least one joint, or be omitted for the skin bones.");
+                }
+
+                for (int bone = 0; bone < bones.Count; bone++)
+                {
+                    if (string.IsNullOrWhiteSpace(bones[bone]))
+                    {
+                        result.AddError($"{path}.bones[{bone}]", "must name a joint.");
+                    }
+                    else if (bones.IndexOf(bones[bone]) != bone)
+                    {
+                        result.AddError($"{path}.bones[{bone}]", $"'{bones[bone]}' is listed twice.");
+                    }
+                }
+            }
+        }
+    }
+
+    internal static VisualEffectBoneWalk? FindBoneWalk(VisualEffectAsset asset, string? name)
+    {
+        for (int index = 0; index < asset.BoneWalks.Count; index++)
+        {
+            if (string.Equals(asset.BoneWalks[index].Name, name, StringComparison.Ordinal))
+            {
+                return asset.BoneWalks[index];
+            }
+        }
+
+        return null;
     }
 
     private static void ValidateElement(VisualEffectAsset asset, VisualEffectElement element, string path, VisualEffectValidationResult result)
@@ -368,6 +471,11 @@ public static class VisualEffectValidator
             result.AddError($"{path}.ground_height", unsupported);
         }
 
+        if (anchor.BoneWalk != null)
+        {
+            result.AddError($"{path}.bone_walk", unsupported);
+        }
+
         if (!anchor.Follow)
         {
             result.AddError($"{path}.follow", unsupported + " A trail follows its anchor at every step.");
@@ -409,7 +517,7 @@ public static class VisualEffectValidator
         => anchor.BonePoseSample switch
         {
             EffectBonePoseSample.CurrentLogicalPose => null,
-            EffectBonePoseSample.StepStart => anchor.HasSingleBone ? null : "step_start needs a single target with a named bone.",
+            EffectBonePoseSample.StepStart => anchor.HasSingleBoneSource ? null : "step_start needs a single target with a named bone or a bone walk.",
             _ => "must select the current logical pose or step_start.",
         };
 
@@ -443,9 +551,34 @@ public static class VisualEffectValidator
             }
         }
 
-        if (anchor.RequiresBonePose && !anchor.HasSingleBone)
+        if (anchor.BoneWalk != null)
         {
-            result.AddError(path, "inherit_bone_rotation and offset_in_bone_space need a single target with a named bone.");
+            string walkPath = $"{path}.bone_walk";
+            if (anchor.Bone != null)
+            {
+                result.AddError(walkPath, "bone and bone_walk are exclusive.");
+            }
+
+            if (!anchor.HasSingleTarget)
+            {
+                result.AddError(walkPath, "needs a single target.");
+            }
+
+            if (FindBoneWalk(asset, anchor.BoneWalk) is not { } walk)
+            {
+                result.AddError(walkPath, $"'{anchor.BoneWalk}' names no bone walk of the effect.");
+            }
+            else if (!string.Equals(walk.Target, anchor.Target, StringComparison.Ordinal)
+                     || !string.Equals(walk.ChildPath, anchor.ChildPath, StringComparison.Ordinal))
+            {
+                result.AddError(walkPath, $"the target and child_path of the anchor must be those of the bone walk '{walk.Name}'.");
+            }
+        }
+
+        // ADR-0358: without a bone, the two options read the rigid axes of the root of the single target.
+        if (anchor.RequiresBonePose && !anchor.HasSingleTarget)
+        {
+            result.AddError(path, "inherit_bone_rotation and offset_in_bone_space need a single target, with or without a bone.");
         }
 
         if (GetBonePoseSampleError(anchor) is { } bonePoseSampleError)

@@ -47,6 +47,11 @@ public static class VisualEffectAssetJsonSerializer
             version = VisualEffectAsset.MeshMotionVersion;
         }
 
+        if (asset.BoneWalks.Count > 0 || asset.Elements.Exists(UsesAnchorDraw))
+        {
+            version = VisualEffectAsset.AnchorDrawVersion;
+        }
+
         node["version"] = version;
         node["schema_version"] = version;
         node["duration_seconds"] = asset.DurationSeconds;
@@ -65,6 +70,17 @@ public static class VisualEffectAssetJsonSerializer
             }
 
             node["parameters"] = parameters;
+        }
+
+        if (asset.BoneWalks.Count > 0)
+        {
+            var walks = new JObject();
+            for (int index = 0; index < asset.BoneWalks.Count; index++)
+            {
+                walks[asset.BoneWalks[index].Name] = SaveBoneWalk(asset.BoneWalks[index]);
+            }
+
+            node["bone_walks"] = walks;
         }
 
         if (asset.Elements.Count > 0)
@@ -92,6 +108,7 @@ public static class VisualEffectAssetJsonSerializer
 
         asset.Version = VisualEffectAsset.CurrentVersion;
         asset.Parameters.Clear();
+        asset.BoneWalks.Clear();
         asset.Elements.Clear();
         asset.LoadErrors.Clear();
         List<VisualEffectValidationMessage> errors = asset.LoadErrors;
@@ -100,6 +117,7 @@ public static class VisualEffectAssetJsonSerializer
         asset.DurationSeconds = ReadNumber(node, "duration_seconds", string.Empty, errors) ?? 1.0;
         asset.Seed = ReadSeed(node, errors) ?? VisualEffectAsset.DefaultSeed;
         LoadParameters(asset, node, errors);
+        LoadBoneWalks(asset, node, version, errors);
 
         if (node["elements"] is not { } elementsToken)
         {
@@ -154,6 +172,19 @@ public static class VisualEffectAssetJsonSerializer
                 }
             }
 
+            if (element != null && version < VisualEffectAsset.AnchorDrawVersion && GetAnchor(element) is { } anchor)
+            {
+                if (anchor.BoneWalk != null)
+                {
+                    AddError(errors, Join(path, "anchor.bone_walk"), "requires visual effect version 7.");
+                }
+
+                if (anchor.UsesRootAxes)
+                {
+                    AddError(errors, Join(path, "anchor"), "inherit_bone_rotation and offset_in_bone_space without a bone require visual effect version 7.");
+                }
+            }
+
             if (element != null)
             {
                 if (version < VisualEffectAsset.ExtendedAnchorVersion && UsesExtendedPlacement(element))
@@ -172,6 +203,18 @@ public static class VisualEffectAssetJsonSerializer
     // ADR-0357: a rotation track (on any element, so that the validator reports it where it is not allowed) or a mesh flipbook.
     private static bool UsesMeshMotion(VisualEffectElement element)
         => element.FindTrack(VisualEffectProperty.Rotation) != null || element is VisualEffectMeshElement { Flipbook: not null };
+
+    // ADR-0358: an anchor on the rigid axes of the target root, or one that draws its bone from a bone walk.
+    private static bool UsesAnchorDraw(VisualEffectElement element)
+        => GetAnchor(element) is { } anchor && (anchor.BoneWalk != null || anchor.UsesRootAxes);
+
+    private static EffectAnchorData? GetAnchor(VisualEffectElement element)
+        => element switch
+        {
+            VisualEffectMeshElement mesh => mesh.Anchor,
+            VisualEffectParticlesElement particles => particles.Anchor,
+            _ => null,
+        };
 
     private static bool UsesExtendedPlacement(VisualEffectElement element)
         => element is VisualEffectMeshElement { Anchor.HasExtendedPlacement: true }
@@ -487,6 +530,11 @@ public static class VisualEffectAssetJsonSerializer
             node["bone"] = anchor.Bone;
         }
 
+        if (anchor.BoneWalk != null)
+        {
+            node["bone_walk"] = anchor.BoneWalk;
+        }
+
         if (anchor.BonePoseSample != EffectBonePoseSample.CurrentLogicalPose)
         {
             node[BonePoseSampleKey] = anchor.BonePoseSample == EffectBonePoseSample.StepStart
@@ -536,6 +584,46 @@ public static class VisualEffectAssetJsonSerializer
 
         return node;
     }
+
+    private static JObject SaveBoneWalk(VisualEffectBoneWalk walk)
+    {
+        var node = new JObject { ["target"] = walk.Target };
+        if (walk.ChildPath != null)
+        {
+            node["child_path"] = walk.ChildPath;
+        }
+
+        node["law"] = GetBoneWalkLawName(walk.Law);
+        if (walk.StepMin != VisualEffectBoneWalk.DefaultStepMin)
+        {
+            node["step_min"] = walk.StepMin;
+        }
+
+        if (walk.StepMax is { } stepMax)
+        {
+            node["step_max"] = stepMax;
+        }
+
+        if (walk.Initial != 0)
+        {
+            node["initial"] = walk.Initial;
+        }
+
+        if (walk.Bones != null)
+        {
+            node["bones"] = new JArray(walk.Bones);
+        }
+
+        return node;
+    }
+
+    public static string GetBoneWalkLawName(VisualEffectBoneWalkLaw law)
+        => law switch
+        {
+            VisualEffectBoneWalkLaw.Uniform => "uniform",
+            VisualEffectBoneWalkLaw.Walk => "walk",
+            _ => throw new ArgumentOutOfRangeException(nameof(law), law, "Unknown bone walk law."),
+        };
 
     private static JObject SaveTrack(VisualEffectProperty property, EffectTrack track)
     {
@@ -633,6 +721,74 @@ public static class VisualEffectAssetJsonSerializer
             {
                 AddError(errors, path, NumberMessage(property.Value));
                 asset.Parameters.Add(new VisualEffectParameter(property.Name, 0f));
+            }
+        }
+    }
+
+    private static void LoadBoneWalks(VisualEffectAsset asset, JObject node, int version, List<VisualEffectValidationMessage> errors)
+    {
+        if (node["bone_walks"] is not { } token)
+        {
+            return;
+        }
+
+        if (version < VisualEffectAsset.AnchorDrawVersion)
+        {
+            AddError(errors, "bone_walks", "requires visual effect version 7.");
+        }
+
+        if (token is not JObject walksNode)
+        {
+            AddError(errors, "bone_walks", $"must be an object of walk names and walks, but is {Describe(token)}.");
+            return;
+        }
+
+        foreach (JProperty property in walksNode.Properties())
+        {
+            string path = $"bone_walks.{property.Name}";
+            var walk = new VisualEffectBoneWalk { Name = property.Name };
+            asset.BoneWalks.Add(walk);
+            if (property.Value is not JObject walkNode)
+            {
+                AddError(errors, path, $"must be an object, but is {Describe(property.Value)}.");
+                continue;
+            }
+
+            foreach (JProperty key in walkNode.Properties())
+            {
+                if (key.Name is not ("target" or "child_path" or "law" or "step_min" or "step_max" or "initial" or "bones"))
+                {
+                    AddError(errors, Join(path, key.Name), "is not supported in a bone walk.");
+                }
+            }
+
+            walk.Target = ReadString(walkNode, "target", path, errors) ?? string.Empty;
+            walk.ChildPath = ReadString(walkNode, "child_path", path, errors);
+            string? law = ReadString(walkNode, "law", path, errors);
+            if (law == "uniform")
+            {
+                walk.Law = VisualEffectBoneWalkLaw.Uniform;
+            }
+            else if (law != "walk")
+            {
+                AddError(errors, Join(path, "law"), $"must be \"uniform\" or \"walk\", but is {Describe(walkNode["law"])}.");
+            }
+
+            walk.StepMin = ReadInteger(walkNode, "step_min", path, errors) ?? VisualEffectBoneWalk.DefaultStepMin;
+            walk.StepMax = ReadInteger(walkNode, "step_max", path, errors);
+            walk.Initial = ReadInteger(walkNode, "initial", path, errors) ?? 0;
+            // "skin" (the default, not written) or the names of the candidate joints in rank order.
+            if (walkNode["bones"] is { } bonesToken && !(bonesToken.Type == JTokenType.String && bonesToken.GetString() == "skin"))
+            {
+                walk.Bones = new List<string>();
+                if (bonesToken.Type == JTokenType.String)
+                {
+                    AddError(errors, Join(path, "bones"), $"must be \"skin\" or an array of joint names, but is {Describe(bonesToken)}.");
+                }
+                else
+                {
+                    ReadStringList(walkNode, "bones", path, errors, walk.Bones);
+                }
             }
         }
     }
@@ -1001,6 +1157,7 @@ public static class VisualEffectAssetJsonSerializer
         anchor.Target = ReadString(anchorNode, "target", anchorPath, errors);
         anchor.ChildPath = ReadString(anchorNode, "child_path", anchorPath, errors);
         anchor.Bone = ReadString(anchorNode, "bone", anchorPath, errors);
+        anchor.BoneWalk = ReadString(anchorNode, "bone_walk", anchorPath, errors);
         ReadBonePoseSample(anchorNode, anchorPath, errors, anchor);
         anchor.InheritBoneRotation = ReadBoolean(anchorNode, "inherit_bone_rotation", anchorPath, errors) ?? false;
         anchor.OffsetInBoneSpace = ReadBoolean(anchorNode, "offset_in_bone_space", anchorPath, errors) ?? false;
