@@ -1,6 +1,6 @@
 # Plan agent IA — Animations d'éléments d'écran, entrée bloquée pendant les transitions, actions à liaisons multiples
 
-Statut : **proposé, non approuvé** (2026-12-22). Aucune modification de code avant l'approbation de l'auteur et sa demande explicite de départ.
+Statut : **approuvé avec les recommandations, non lancé** (2026-12-22). Aucune modification de code avant la demande explicite de départ de l'auteur.
 
 Ce fichier doit être mis à jour pendant le travail : l'icône au début de chaque tâche indique son statut courant.
 
