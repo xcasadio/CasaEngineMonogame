@@ -66,6 +66,12 @@ Les audits sont en lecture seule. Ceux marqués « historique » décrivent un �
 - [docs-restructure-baseline.md](docs-restructure-baseline.md) — mesure de départ du contrôle `Tools/check-docs.sh`.
 - [docs-restructure-plan-triage.md](docs-restructure-plan-triage.md) — classement des plans de `docs/tasks/` et copie mot pour mot de leurs restes à faire.
 
+## Rétrodocumentation (2026-12-22)
+
+- [retrodoc-audit.md](retrodoc-audit.md) — audit initial du chantier de rétrodocumentation à `a9ee85c17` : référence de build et de tests, matrice de couverture des 34 systèmes, ce que l'automatisation peut capturer, écarts consignés, points de départ des audits PSX et doublons. Plan : `openspec/changes/retrodocument-engine-and-editor/`.
+- [retrodoc-audit-systems.md](retrodoc-audit-systems.md) — annexe : fiche de chaque système (types d'entrée, outil d'éditeur, démos et tests, marqueurs, mentions PSX, doublons candidats, limites de lecture) et dépendances entre projets.
+- [retrodoc-audit-existing-docs.md](retrodoc-audit-existing-docs.md) — annexe : tri des 114 documents de `docs/engine/` et `docs/editor/` par système, citations de chacun, rôle proposé et travail prévu, passages « Unverified ».
+
 ## Sous-dossiers
 
 - [editor-remote-control-2-baseline/README.md](editor-remote-control-2-baseline/README.md) — sorties de référence des smokes d'automation du pilotage de l'éditeur.
