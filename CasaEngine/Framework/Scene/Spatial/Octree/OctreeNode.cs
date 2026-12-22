@@ -81,13 +81,10 @@ public class OctreeNode<T>
             newRoot = null;
 
             // It may have moved into the bounds of a child node.
-            for (var i = 0; i < Children.Length; i++)
+            var child = GetChildContaining(ref item.Bounds);
+            if (child != null && child.CoreAddItem(item))
             {
-                if (Children[i].CoreAddItem(item))
-                {
-                    _items.Remove(item);
-                    break;
-                }
+                _items.Remove(item);
             }
         }
         else
@@ -431,12 +428,10 @@ public class OctreeNode<T>
         }
         else if (Children.Length > 0)
         {
-            for (var i = 0; i < Children.Length; i++)
+            var child = GetChildContaining(ref item.Bounds);
+            if (child != null && child.CoreAddItem(item))
             {
-                if (Children[i].CoreAddItem(item))
-                {
-                    return true;
-                }
+                return true;
             }
         }
 
@@ -459,7 +454,6 @@ public class OctreeNode<T>
     {
         System.Diagnostics.Debug.Assert(Children.Length == 0, "Children must be empty before SplitChildren is called.");
 
-        OctreeNode<T> childBigEnough = null;
         Children = _nodeCache.GetChildrenArray();
         var boundingBox = Bounds;
         var center = boundingBox.GetCenter();
@@ -489,12 +483,6 @@ public class OctreeNode<T>
                         newChild = _nodeCache.GetNode(ref childBounds);
                     }
 
-                    if (childBounds.Contains(itemBounds) == ContainmentType.Contains)
-                    {
-                        System.Diagnostics.Debug.Assert(childBigEnough == null);
-                        childBigEnough = newChild;
-                    }
-
                     newChild.Parent = this;
                     Children[i] = newChild;
                     i++;
@@ -509,7 +497,42 @@ public class OctreeNode<T>
             System.Diagnostics.Debug.Assert(Children[g] != null);
         }
 #endif
-        return childBigEnough;
+        return GetChildContaining(ref itemBounds);
+    }
+
+    // Neighbouring children share their faces and containment is inclusive, so a box lying on a split plane fits in
+    // several children. As in a loose octree, the centre of the box picks a single one: on each axis, the child on the
+    // "greater or equal" side of the node centre. SplitChildren creates the children in x, then y, then z order, from
+    // -1 to +1, hence the index. Returns null when that child does not contain the box.
+    private OctreeNode<T> GetChildContaining(ref BoundingBox itemBounds)
+    {
+        if (Children.Length == 0)
+        {
+            return null;
+        }
+
+        var nodeBounds = Bounds;
+        var nodeCenter = nodeBounds.GetCenter();
+        var itemCenter = itemBounds.GetCenter();
+
+        var index = 0;
+        if (itemCenter.X >= nodeCenter.X)
+        {
+            index += 4;
+        }
+
+        if (itemCenter.Y >= nodeCenter.Y)
+        {
+            index += 2;
+        }
+
+        if (itemCenter.Z >= nodeCenter.Z)
+        {
+            index += 1;
+        }
+
+        var child = Children[index];
+        return child.Bounds.Contains(itemBounds) == ContainmentType.Contains ? child : null;
     }
 
     private void PushItemsToChildren()
@@ -517,14 +540,11 @@ public class OctreeNode<T>
         for (var i = 0; i < _items.Count; i++)
         {
             var item = _items[i];
-            for (var c = 0; c < Children.Length; c++)
+            var child = GetChildContaining(ref item.Bounds);
+            if (child != null && child.CoreAddItem(item))
             {
-                if (Children[c].CoreAddItem(item))
-                {
-                    _items.Remove(item);
-                    i--;
-                    break;
-                }
+                _items.Remove(item);
+                i--;
             }
         }
 

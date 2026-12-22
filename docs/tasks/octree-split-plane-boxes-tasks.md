@@ -102,7 +102,7 @@ Décision : **A′** (D1). Une boîte qui ne tient que dans un enfant va dans ce
 - Commit : regroupé avec T1.2 si l'hôte de test s'arrête (un commit ne doit pas casser la suite de tests) ; sinon `test(scene): reproduce flat boxes on an octree split plane`.
 - Note de validation (2026-12-22) : `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj -c Debug --filter OctreeSplitPlaneTests` avant la correction : 21 tests, 21 échecs, l'hôte de test ne s'arrête pas. L'hôte de test VSTest intercepte `Debug.Fail` et le traduit en `Microsoft.VisualStudio.TestPlatform.TestHost.DebugAssertException` (« translated … to avoid terminating the process hosting the test ») : les 6 cas de découpe (5 boîtes, chemin `CoreAddItem`, et le cas d'agrandissement `ResizeAndAdd`) échouent sur `childBigEnough == null`. Les 15 cas des chemins nœud déjà découpé, poussée des objets existants et déplacement échouent sur l'enfant attendu : l'objet est rangé dans le premier enfant qui le contient (côté −1), et non du côté « supérieur ou égal ». L'hôte ne s'étant pas arrêté, les tests sont committés seuls, selon la règle de commit de la tâche.
 
-### ⏳ T1.2 — Placement déterministe d'une boîte contenue par plusieurs enfants
+### ✅ T1.2 — Placement déterministe d'une boîte contenue par plusieurs enfants
 
 - Objectif : `SplitChildren` n'échoue plus en Debug quand plusieurs enfants contiennent la boîte, avec le choix d'enfant de l'option retenue en O1.
 - Fichiers : `CasaEngine/Framework/Scene/Spatial/Octree/OctreeNode.cs`.
@@ -113,6 +113,7 @@ Décision : **A′** (D1). Une boîte qui ne tient que dans un enfant va dans ce
   4. Les assertions `447` et `536` restent : un objet resté dans un nœud ne tient toujours dans aucun enfant (si un enfant le contient, la méthode en rend un). `ResizeAndAdd` n'est pas changé en dehors de son appel à `SplitChildren`.
 - Validation : `dotnet build CasaEngine.MonoGame.sln` (0 erreur) ; `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj` en Debug, tous les tests verts, `OctreeSplitPlaneTests` compris.
 - Commit : `fix(scene): place boxes lying on an octree split plane without asserting`
+- Note de validation (2026-12-22) : méthode privée `GetChildContaining(ref BoundingBox)` ajoutée ; indice `4·(x ≥ cx) + 2·(y ≥ cy) + (z ≥ cz)`, qui correspond à l'ordre de création des enfants de `SplitChildren` (boucles `x`, `y`, `z` de −1 à +1, `i++`) ; l'enfant est rendu seulement s'il contient la boîte. Utilisée par `SplitChildren` (assertion `childBigEnough == null` et variable `childBigEnough` supprimées ; le choix est fait après `PushItemsToChildren`), `CoreAddItem`, `PushItemsToChildren` et `MoveContainedItem`. Assertions « aucun enfant ne contient l'objet resté dans le nœud » de `CoreAddItem` et `PushItemsToChildren` conservées ; `ResizeAndAdd` inchangé. Ni LINQ, ni closure, ni allocation. `dotnet build CasaEngine.MonoGame.sln -c Debug` : 0 erreur (245 avertissements). `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj -c Debug` : 12444 réussis, 0 échec, dont les 21 `OctreeSplitPlaneTests`. Limite : voir O3.
 
 ### ⏳ T1.3 — Validation globale et démo
 
@@ -133,6 +134,7 @@ Décision : **A′** (D1). Une boîte qui ne tient que dans un enfant va dans ce
 |---|---|---|
 | O1 | Résolu le 2026-12-22 : option A′ (D1). | T1.1, T1.2 |
 | O2 | Résolu le 2026-12-22 : pas d'ADR (D2). | T1.2 |
+| O3 | Non bloquant. La garantie « si un enfant contient l'objet, la méthode en rend un » (T1.2, étape 4) suppose que les faces des enfants tombent exactement sur le centre du nœud. C'est le cas pour la racine du monde et ses premiers niveaux (valeurs `100000 / 2ⁿ` exactes en `float`), mais les bornes des enfants sont calculées (`center ± quaterDimensions`) et peuvent être arrondies dans un octree quelconque. Une boîte très fine logée dans l'écart d'arrondi pourrait tenir dans un seul enfant sans que ce soit celui du centre : la méthode rend alors `null`, l'objet reste dans le parent (requêtes inchangées) et l'assertion de `CoreAddItem` échoue en Debug. Faut-il, si l'enfant du centre ne contient pas la boîte, retomber sur le premier enfant qui la contient ? Non mesuré, déduit du calcul des bornes. | T1.2 |
 
 ## Hors périmètre
 
