@@ -276,12 +276,12 @@ Réponses de l'auteur du 2026-12-22.
 - Commit : `feat(samples): show the per-layer render resolution`
 - Note (2026-12-22) : `LayeredWorld.world` (320×240, `LayeredIntegerFit`) : caméra perspective (45°, à 289,7056 du plan Z = 0), couche de fond 320×240 (damier bleu, anneau jaune) à Z = 0, couche de premier plan 320×240 à Z = 100 (transparente sauf un bord et une barre oblique en damier vert), échelle telle que chaque couche couvre le cadre à un texel par pixel virtuel ; boîte de 60 unités à Z = 50 entre les deux. Aucun composant de rotation n'existe sans DLL de gameplay : la boîte tourne par la cinématique de démarrage du monde (`Cutscenes/turn.cutscene`, `Repeat` de quatre `FaceEntity` de 1,5 s vers quatre repères `TransformComponent` est, sud, ouest, nord). `box.staticModel`, `box.material`, `box.texture` et `box.png` recopiés tels quels de `Projects/PerspectiveCameraSample` (le modèle seul ne suffit pas : il nomme son matériau). Bouton `LAYERED 320 X 240` sur l'écran de titre, `README.md` mis à jour. `CutsceneSaveTests` : recensement des fichiers `.cutscene` du dépôt passé de 21 à 22 ; nouveau `LayeredWorldSampleDataTests` (mode et caméra, couverture du cadre par chaque couche, boîte entre les couches pendant sa rotation, cibles de la cinématique, fichiers du catalogue). `dotnet build CasaEngine.MonoGame.sln` : 0 erreur ; `dotnet test` : 12 464 réussis, 1 échec `WalkMeshStep_WithSolidsAndPush_DoesNotAllocate` (mesure d'allocation déjà vue, réussit seul). Démo lancée (`CasaEngine.Launcher`, clic sur le bouton) : fenêtre 960×540 et 1000×700 → k = 2, 960×720 → k = 3, 1280×960 → k = 4 ; couches en blocs k×k avec marches d'escalier, arêtes de la boîte fines, boîte devant le fond et derrière la barre, coupée sur ses marches ; même monde en `BufferedIntegerFit` (modification temporaire, non commitée) : arêtes de la boîte en marches. Captures hors dépôt, sous `%TEMP%\per-layer-captures\`.
 
-### 🧪 T4.3 — Recette de l'auteur
+### ✅ T4.3 — Recette de l'auteur
 
 - Objectif : vérification visuelle par l'auteur, fenêtre redimensionnée à la main.
 - Validation : retour de l'auteur, noté ici.
 - Commit : `docs(tasks): record the review of the per-layer render resolution`
-- Note (2026-12-22) : en attente de l'auteur. Captures de l'agent pour la recette, hors dépôt, dans `%TEMP%\per-layer-captures\` : `layered-*` (mode du chantier) et `buffered-comparison-*` (même monde en `BufferedIntegerFit`), à des tailles de fenêtre non entière (1000×700) et entières (960×720, 1280×960).
+- Note (2026-12-22) : recette acceptée par l'auteur le 2026-12-22, sur les captures ci-dessous ; fusion locale dans `main` demandée, sans push. Captures de l'agent pour la recette, hors dépôt, dans `%TEMP%\per-layer-captures\` : `layered-*` (mode du chantier) et `buffered-comparison-*` (même monde en `BufferedIntegerFit`), à des tailles de fenêtre non entière (1000×700) et entières (960×720, 1280×960).
 
 ---
 
