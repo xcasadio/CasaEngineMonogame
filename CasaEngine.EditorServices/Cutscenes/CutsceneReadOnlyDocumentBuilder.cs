@@ -84,6 +84,15 @@ public static class CutsceneReadOnlyDocumentBuilder
                     node.AddProperty("wipe_to", fadeScreenAction.WipeTo is { } wipeTo ? FormatNumber(wipeTo) : string.Empty);
                 }
 
+                if (fadeScreenAction.Mask != null)
+                {
+                    node.AddProperty("mask", fadeScreenAction.Mask);
+                    node.AddProperty("mask_from", fadeScreenAction.MaskFrom is { } maskFrom ? FormatNumber(maskFrom) : string.Empty);
+                    node.AddProperty("mask_to", fadeScreenAction.MaskTo is { } maskTo ? FormatNumber(maskTo) : string.Empty);
+                    node.AddProperty("mask_softness", FormatNumber(fadeScreenAction.MaskSoftness ?? FadeScreenCutsceneActionData.DefaultMaskSoftness));
+                    node.AddProperty("mask_invert", fadeScreenAction.MaskInvert == true ? "true" : "false");
+                }
+
                 break;
 
             case WaitSignalCutsceneActionData waitSignalAction:

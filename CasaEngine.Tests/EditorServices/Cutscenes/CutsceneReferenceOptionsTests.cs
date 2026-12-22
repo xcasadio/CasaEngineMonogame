@@ -9,6 +9,7 @@ public sealed class CutsceneReferenceOptionsTests
     private static readonly Guid SoundId = Guid.Parse("11111111-1111-1111-1111-111111111111");
     private static readonly Guid ScreenId = Guid.Parse("22222222-2222-2222-2222-222222222222");
     private static readonly Guid WorldId = Guid.Parse("33333333-3333-3333-3333-333333333333");
+    private static readonly Guid TextureId = Guid.Parse("44444444-4444-4444-4444-444444444444");
 
     private static AssetInfo Asset(Guid id, string name, string fileName, string type)
         => new(id) { Name = name, FileName = fileName, AssetType = type };
@@ -22,6 +23,7 @@ public sealed class CutsceneReferenceOptionsTests
         Asset(WorldId, "Cave", "Worlds/cave.world", "world"),
         Asset(Guid.NewGuid(), "exit", "Cutscenes/exit.cutscene", "cutscene"),
         Asset(Guid.NewGuid(), "menu", "Mappings/menu.buttonsmapping", "buttonsmapping"),
+        Asset(TextureId, "diagonal", "Textures/diagonal.texture", "texture"),
     ];
 
     [Theory]
@@ -31,6 +33,7 @@ public sealed class CutsceneReferenceOptionsTests
     [InlineData(CutsceneActionPropertySemantic.World, "world", 1)]
     [InlineData(CutsceneActionPropertySemantic.Cutscene, "cutscene", 1)]
     [InlineData(CutsceneActionPropertySemantic.ButtonsMapping, "buttonsmapping", 1)]
+    [InlineData(CutsceneActionPropertySemantic.Texture, "texture", 1)]
     public void EachAssetSense_ListsOnlyAssetsOfItsType(CutsceneActionPropertySemantic semantic, string assetType, int count)
     {
         var catalogue = Catalogue();
@@ -104,6 +107,7 @@ public sealed class CutsceneReferenceOptionsTests
                  {
                      CutsceneActionPropertySemantic.Sound, CutsceneActionPropertySemantic.Sprite, CutsceneActionPropertySemantic.Screen,
                      CutsceneActionPropertySemantic.World, CutsceneActionPropertySemantic.Cutscene, CutsceneActionPropertySemantic.ButtonsMapping,
+                     CutsceneActionPropertySemantic.Texture,
                  })
         {
             var options = CutsceneReferenceOptions.Build(semantic, catalogue);
@@ -121,6 +125,10 @@ public sealed class CutsceneReferenceOptionsTests
 
         Assert.Equal("Title", CutsceneReferenceOptions.Find(CutsceneActionPropertySemantic.Screen, screens, ScreenId.ToString())!.Value);
         Assert.Equal("Title", CutsceneReferenceOptions.Find(CutsceneActionPropertySemantic.Screen, screens, ScreenId.ToString("N"))!.Value);
+
+        // The mask of a screen transition is read by name or by GUID (ADR-0343).
+        var textures = CutsceneReferenceOptions.Build(CutsceneActionPropertySemantic.Texture, Catalogue());
+        Assert.Equal("diagonal", CutsceneReferenceOptions.Find(CutsceneActionPropertySemantic.Texture, textures, TextureId.ToString())!.Value);
     }
 
     [Fact]

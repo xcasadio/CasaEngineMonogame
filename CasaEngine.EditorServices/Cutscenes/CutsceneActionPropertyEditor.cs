@@ -164,6 +164,13 @@ public static class CutsceneActionPropertyEditor
                 NullableChoice<FadeScreenCutsceneActionData, ScreenWipeEdge>("wipe_edge", a => a.WipeEdge, (a, v) => { a.WipeEdge = v; a.HasColourChannels = false; }),
                 NullableNumber<FadeScreenCutsceneActionData>("wipe_from", a => a.WipeFrom, (a, v) => { a.WipeFrom = v; a.HasColourChannels = false; }).Within(0, 1),
                 NullableNumber<FadeScreenCutsceneActionData>("wipe_to", a => a.WipeTo, (a, v) => { a.WipeTo = v; a.HasColourChannels = false; }).Within(0, 1),
+                // The keys of a transition through a mask (ADR-0343) belong to the explicit form too. An empty mask is no
+                // mask: the save then writes no mask key, rather than an empty one that the loader refuses.
+                Text<FadeScreenCutsceneActionData>("mask", a => a.Mask ?? string.Empty, (a, v) => { a.Mask = string.IsNullOrEmpty(v) ? null : v; a.HasColourChannels = false; }).Means(CutsceneActionPropertySemantic.Texture),
+                NullableNumber<FadeScreenCutsceneActionData>("mask_from", a => a.MaskFrom, (a, v) => { a.MaskFrom = v; a.HasColourChannels = false; }).Within(0, 1),
+                NullableNumber<FadeScreenCutsceneActionData>("mask_to", a => a.MaskTo, (a, v) => { a.MaskTo = v; a.HasColourChannels = false; }).Within(0, 1),
+                NullableNumber<FadeScreenCutsceneActionData>("mask_softness", a => a.MaskSoftness, (a, v) => { a.MaskSoftness = v; a.HasColourChannels = false; }).Within(0, 1),
+                NullableFlag<FadeScreenCutsceneActionData>("mask_invert", a => a.MaskInvert, (a, v) => { a.MaskInvert = v; a.HasColourChannels = false; }),
             ],
             [CutsceneActionTypes.WaitFrames] =
             [
@@ -313,6 +320,10 @@ public static class CutsceneActionPropertyEditor
     private static CutsceneActionProperty Flag<TAction>(string key, Func<TAction, bool> get, Action<TAction, bool> set)
         where TAction : CutsceneActionData
         => new(key, CutsceneActionPropertyKind.Boolean, false, typeof(bool), a => get((TAction)a), (a, v) => set((TAction)a, (bool)v!));
+
+    private static CutsceneActionProperty NullableFlag<TAction>(string key, Func<TAction, bool?> get, Action<TAction, bool?> set)
+        where TAction : CutsceneActionData
+        => new(key, CutsceneActionPropertyKind.Boolean, true, typeof(bool), a => get((TAction)a), (a, v) => set((TAction)a, (bool?)v));
 
     private static CutsceneActionProperty Identifier<TAction>(string key, Func<TAction, Guid> get, Action<TAction, Guid> set)
         where TAction : CutsceneActionData
