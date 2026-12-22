@@ -185,7 +185,7 @@ Seules les affirmations dont je suis sûr sont écrites sans réserve ; les autr
 - Commit : `feat(input): let a mapping entry bind any number of inputs`
 - Note de validation : `InputBinding` (touche ou bouton, ou demi-axe de manette avec seuil dans ]0, 1]), `InputMapping.AdditionalBindings` et `AddBinding`, lecture stricte de `additional_bindings` (erreur `InvalidDataException` qui nomme l'entrée, l'index et la clé), écriture éditeur seulement si la liste n'est pas vide. Gameplay : `Pressed` vrai si une liaison quelconque l'est, `Value` inchangée. Les deux solutions buildent (0 erreur) ; tests 12508/12509, le seul échec `WalkMeshStep_DoesNotAllocate` (instable connu) passe seul ; 31 tests de `ButtonsMappingAssetLoaderTests` dont 21 nouveaux. O3 : aucune interface d'édition des mappings trouvée hors sérialiseur ; `CasaEngine.Demos/DemoInput.cs` décrit toujours les deux premières liaisons pour ses fiches (hors périmètre, non modifié).
 
-### ⏳ T1.2 — Lecteur UI : N liaisons par action, demi-axes
+### ✅ T1.2 — Lecteur UI : N liaisons par action, demi-axes
 
 - Objectif : `UINavigationInput` lit toutes les liaisons d'une action UI, demi-axes de stick compris pour les directions.
 - Fichiers : `CasaEngine/Framework/UI/UINavigationInput.cs`, `CasaEngine.Tests/UI/UINavigationInputTests.cs`.
@@ -196,6 +196,7 @@ Seules les affirmations dont je suis sûr sont écrites sans réserve ; les autr
   4. Tests : trois liaisons sur `Submit`, front unique quand deux liaisons sont tenues, répétition d'un demi-axe, seuil, entrée tenue pendant la suspension ignorée jusqu'au relâchement (comportement existant conservé).
 - Validation : build, tests.
 - Commit : `feat(ui): read every binding of a UI action, stick directions included`
+- Note de validation : masques de 2 bits remplacés par des tableaux plats (touche ou demi-axe par liaison, emplacement de chaque liaison) et deux tableaux d'états échangés au changement ; règles d'origine conservées (front par action, liaison tenue à la construction ou pendant la suspension ignorée jusqu'au relâchement, minuterie unique). Demi-axe accepté sur les quatre directions seulement, refusé avec l'index sur une autre action ; même contrôle de manette que les boutons. Surcharge interne `Update(TimeSpan, Func<KeyButton,bool>, Func<AnalogAxis,float>)`, l'ancienne garde un stick au repos. `CasaEngine.MonoGame.sln` builde (0 erreur) ; tests 12517/12517 ; 61 tests de `UINavigationInputTests` dont 8 nouveaux (trois liaisons, front unique, seuil et répétition d'un demi-axe, suspension, refus, aucune allocation par image).
 
 ---
 

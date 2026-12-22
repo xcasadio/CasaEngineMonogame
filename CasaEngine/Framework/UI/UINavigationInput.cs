@@ -12,13 +12,15 @@ namespace CasaEngine.Framework.UI;
 /// turns MGUI's own reading off and sends the desktop an <see cref="InputAction"/> on each input edge.
 /// <para/>
 /// An entry of the mapping is a UI action when its name is that of a UI <see cref="InputAction"/>. Other entries are
-/// not looked at, so a mapping can serve gameplay as well.
+/// not looked at, so a mapping can serve gameplay as well. An action reads every binding of its entry: the two
+/// key buttons, then its <see cref="InputMapping.AdditionalBindings"/>, half axes of a stick included on the four
+/// directions (ADR-0336).
 /// <para/>
 /// <b>Repeat:</b> a direction moves when it is pressed, then repeats. There is one timer for all of them, started
-/// again whenever the set of held inputs changes. Every other action fires on its edge only.
+/// again whenever the set of held bindings changes. Every other action fires on its edge only.
 /// <para/>
 /// <b>Why the states are injected:</b> repeat has to be proved on a gamepad, and a test has none. See
-/// <see cref="Update(TimeSpan, Func{KeyButton, bool})"/>.
+/// <see cref="Update(TimeSpan, Func{KeyButton, bool}, Func{AnalogAxis, float})"/>.
 /// </summary>
 public sealed class UINavigationInput
 {
@@ -44,29 +46,35 @@ public sealed class UINavigationInput
     private static readonly KeyButton LeftShift = new(Keys.LeftShift);
     private static readonly KeyButton RightShift = new(Keys.RightShift);
 
-    private const int InputsPerSlot = 2;
-    private const ulong SlotInputsMask = 0b11;
+    // What a caller that injects key states only reads for an axis: a stick at rest.
+    private static readonly Func<AnalogAxis, float> AxesAtRest = static _ => 0f;
 
     private readonly MGDesktop _desktop;
     private readonly Slot[] _slots;
     private readonly TimeSpan _repeatInitialDelay;
     private readonly TimeSpan _repeatInterval;
 
-    // Kept so that reading the devices allocates no delegate per frame.
-    private readonly Func<KeyButton, bool> _isHeldOnDevices;
+    // Every binding of every slot, slot after slot: a binding is a key button or a half axis, never both. The states
+    // below are indexed the same way; a state is a binding's, not an action's: the timer speaks of bindings.
+    private readonly KeyButton[] _keyButtons;
+    private readonly InputBinding[] _halfAxes;
+    private readonly int[] _slotOfBinding;
 
-    // Two bits per slot, one per input. A slot exists per UI action at most, and the fallback keys are five, so this
-    // stays well under 64 bits. A set bit in a mask is an input, not an action: the timer speaks of inputs.
-    private ulong _heldInputs;
-    private ulong _repeatingInputs;
+    // The bindings held at the last change, and the ones read on this frame. Swapped when they differ.
+    private bool[] _heldBindings;
+    private bool[] _readBindings;
 
-    // Held when this object first read the devices, or while it was suspended: an input in here counts once it has
+    // Held when this object first read the devices, or while it was suspended: a binding in here counts once it has
     // been released.
-    private ulong _ignoredInputs;
+    private readonly bool[] _ignoredBindings;
     private bool _hasReadDevices;
 
     private TimeSpan _heldSince;
     private TimeSpan? _lastRepeatAt;
+
+    // Kept so that reading the devices allocates no delegate per frame.
+    private readonly Func<KeyButton, bool> _isHeldOnDevices;
+    private readonly Func<AnalogAxis, float> _readAxisOnDevices;
 
     /// <summary>Builds the navigation of <paramref name="desktop"/> from <paramref name="mapping"/>.</summary>
     /// <exception cref="InvalidOperationException">The mapping is refused. The message names it and the problem.</exception>
@@ -78,18 +86,27 @@ public sealed class UINavigationInput
         CheckRepeat(mapping);
 
         _desktop = desktop;
-        _slots = BuildSlots(desktop, mapping);
         _repeatInitialDelay = TimeSpan.FromMilliseconds(mapping.RepeatInitialDelayMs ?? DefaultRepeatInitialDelayMs);
         _repeatInterval = TimeSpan.FromMilliseconds(mapping.RepeatIntervalMs ?? DefaultRepeatIntervalMs);
         _isHeldOnDevices = IsHeldOnDevices;
+        _readAxisOnDevices = ReadAxisOnDevices;
 
-        for (int i = 0; i < _slots.Length; i++)
+        var bindings = new List<SlotBinding>();
+        _slots = BuildSlots(desktop, mapping, bindings);
+
+        _keyButtons = new KeyButton[bindings.Count];
+        _halfAxes = new InputBinding[bindings.Count];
+        _slotOfBinding = new int[bindings.Count];
+        for (int i = 0; i < bindings.Count; i++)
         {
-            if (_slots[i].Repeats)
-            {
-                _repeatingInputs |= SlotInputsMask << (i * InputsPerSlot);
-            }
+            _keyButtons[i] = bindings[i].KeyButton;
+            _halfAxes[i] = bindings[i].HalfAxis;
+            _slotOfBinding[i] = bindings[i].Slot;
         }
+
+        _heldBindings = new bool[bindings.Count];
+        _readBindings = new bool[bindings.Count];
+        _ignoredBindings = new bool[bindings.Count];
 
         desktop.UseRawNavigationInput = false;
     }
@@ -117,36 +134,55 @@ public sealed class UINavigationInput
 
     /// <summary>Reads the devices through the desktop's input tracker, and acts on what changed.</summary>
     /// <param name="now">The total elapsed time of the frame.</param>
-    public void Update(TimeSpan now) => Update(now, _isHeldOnDevices);
+    public void Update(TimeSpan now) => Update(now, _isHeldOnDevices, _readAxisOnDevices);
 
-    /// <summary>The same, with the inputs read through <paramref name="isHeld"/>.</summary>
+    /// <summary>The same, with the key buttons read through <paramref name="isHeld"/> and every axis at rest.</summary>
     /// <param name="now">The total elapsed time of the frame.</param>
-    /// <param name="isHeld">Whether an input is held. A caller on a frame path passes a delegate it keeps.</param>
-    internal void Update(TimeSpan now, Func<KeyButton, bool> isHeld)
-    {
-        ulong held = ReadHeldInputs(isHeld);
+    /// <param name="isHeld">Whether a key button is held. A caller on a frame path passes a delegate it keeps.</param>
+    internal void Update(TimeSpan now, Func<KeyButton, bool> isHeld) => Update(now, isHeld, AxesAtRest);
 
-        if (!_hasReadDevices || IsSuspended)
+    /// <summary>The same, with the key buttons read through <paramref name="isHeld"/> and the axes through <paramref name="readAxis"/>.</summary>
+    /// <param name="now">The total elapsed time of the frame.</param>
+    /// <param name="isHeld">Whether a key button is held. A caller on a frame path passes a delegate it keeps.</param>
+    /// <param name="readAxis">The value of a gamepad axis, from -1 to 1. A caller on a frame path passes a delegate it keeps.</param>
+    internal void Update(TimeSpan now, Func<KeyButton, bool> isHeld, Func<AnalogAxis, float> readAxis)
+    {
+        var read = _readBindings;
+        ReadBindings(read, isHeld, readAxis);
+
+        bool ignoresWhatIsHeld = !_hasReadDevices || IsSuspended;
+        _hasReadDevices = true;
+
+        bool hasChanged = false;
+        bool isRepeatingHeld = false;
+        var held = _heldBindings;
+
+        for (int i = 0; i < read.Length; i++)
         {
-            _hasReadDevices = true;
-            _ignoredInputs |= held;
+            if (ignoresWhatIsHeld && read[i])
+            {
+                _ignoredBindings[i] = true;
+            }
+
+            _ignoredBindings[i] &= read[i];
+            read[i] &= !_ignoredBindings[i];
+
+            hasChanged |= read[i] != held[i];
+            isRepeatingHeld |= read[i] && _slots[_slotOfBinding[i]].Repeats;
         }
 
-        _ignoredInputs &= held;
-        held &= ~_ignoredInputs;
-
-        ulong previous = _heldInputs;
-
-        if (held != previous)
+        if (hasChanged)
         {
-            _heldInputs = held;
+            // The new state becomes the held one before the actions fire: a desktop that throws leaves no stale state.
+            _heldBindings = read;
+            _readBindings = held;
             _heldSince = now;
             _lastRepeatAt = null;
-            FireEdges(held, previous, now, isHeld);
+            FireEdges(read, held, now, isHeld);
             return;
         }
 
-        if ((held & _repeatingInputs) != 0
+        if (isRepeatingHeld
             && KeyboardTracker.IsRepeatDue(now, _heldSince, _lastRepeatAt, _repeatInitialDelay, _repeatInterval))
         {
             _lastRepeatAt = now;
@@ -154,60 +190,66 @@ public sealed class UINavigationInput
         }
     }
 
-    private ulong ReadHeldInputs(Func<KeyButton, bool> isHeld)
+    private void ReadBindings(bool[] read, Func<KeyButton, bool> isHeld, Func<AnalogAxis, float> readAxis)
     {
-        ulong held = 0;
+        for (int i = 0; i < read.Length; i++)
+        {
+            var halfAxis = _halfAxes[i];
+            read[i] = halfAxis != null ? halfAxis.IsHeldAt(readAxis(halfAxis.AnalogAxis)) : isHeld(_keyButtons[i]);
+        }
+    }
 
+    private void FireEdges(bool[] held, bool[] previous, TimeSpan now, Func<KeyButton, bool> isHeld)
+    {
         for (int i = 0; i < _slots.Length; i++)
         {
             var slot = _slots[i];
-            int shift = i * InputsPerSlot;
+            int first = FirstHeld(slot, held);
 
-            if (slot.First != null && isHeld(slot.First))
+            if (first >= 0 && FirstHeld(slot, previous) < 0)
             {
-                held |= 1UL << shift;
-            }
-
-            if (slot.Second != null && isHeld(slot.Second))
-            {
-                held |= 2UL << shift;
+                Fire(slot, first, isRepeat: false, now, isHeld);
             }
         }
-
-        return held;
     }
 
-    private void FireEdges(ulong held, ulong previous, TimeSpan now, Func<KeyButton, bool> isHeld)
+    private void FireRepeats(bool[] held, TimeSpan now, Func<KeyButton, bool> isHeld)
     {
         for (int i = 0; i < _slots.Length; i++)
         {
-            int shift = i * InputsPerSlot;
-            ulong inputs = (held >> shift) & SlotInputsMask;
-
-            if (inputs != 0 && ((previous >> shift) & SlotInputsMask) == 0)
+            var slot = _slots[i];
+            if (!slot.Repeats)
             {
-                Fire(_slots[i], inputs, isRepeat: false, now, isHeld);
+                continue;
+            }
+
+            int first = FirstHeld(slot, held);
+            if (first >= 0)
+            {
+                Fire(slot, first, isRepeat: true, now, isHeld);
             }
         }
     }
 
-    private void FireRepeats(ulong held, TimeSpan now, Func<KeyButton, bool> isHeld)
+    /// <summary>The index of the first binding of <paramref name="slot"/> held in <paramref name="states"/>, -1 for none.</summary>
+    private static int FirstHeld(Slot slot, bool[] states)
     {
-        for (int i = 0; i < _slots.Length; i++)
+        int end = slot.FirstBinding + slot.BindingCount;
+        for (int i = slot.FirstBinding; i < end; i++)
         {
-            ulong inputs = (held >> (i * InputsPerSlot)) & SlotInputsMask;
-
-            if (_slots[i].Repeats && inputs != 0)
+            if (states[i])
             {
-                Fire(_slots[i], inputs, isRepeat: true, now, isHeld);
+                return i;
             }
         }
+
+        return -1;
     }
 
-    private void Fire(Slot slot, ulong inputs, bool isRepeat, TimeSpan now, Func<KeyButton, bool> isHeld)
+    private void Fire(Slot slot, int binding, bool isRepeat, TimeSpan now, Func<KeyButton, bool> isHeld)
     {
-        var input = (inputs & 1) != 0 ? slot.First : slot.Second;
-        Keys? key = input.InputDevice == InputDevices.Keyboard ? input.KeyOnLayout() : null;
+        var input = _keyButtons[binding];
+        Keys? key = input is { InputDevice: InputDevices.Keyboard } ? input.KeyOnLayout() : null;
 
         if (key is { } typed && IsTextForAFocusedTextBox(typed))
         {
@@ -215,9 +257,9 @@ public sealed class UINavigationInput
         }
 
         var action = slot.Action;
-        if (slot.FollowsShift)
+        if (slot.FollowsShift && key is { } shifted)
         {
-            InputActionMapper.TryMapKeyboardAction(input.KeyOnLayout(), isHeld(LeftShift) || isHeld(RightShift), out action);
+            InputActionMapper.TryMapKeyboardAction(shifted, isHeld(LeftShift) || isHeld(RightShift), out action);
         }
 
         if (!isRepeat && action is InputAction.Submit or InputAction.Cancel && SubmitOrCancelPressed?.Invoke() == true)
@@ -265,7 +307,10 @@ public sealed class UINavigationInput
             _ => false,
         };
 
-    private static Slot[] BuildSlots(MGDesktop desktop, ButtonsMapping mapping)
+    private float ReadAxisOnDevices(AnalogAxis axis)
+        => InputBinding.ReadGamePadAxis(axis, _desktop.InputTracker.GamePad.CurrentState);
+
+    private static Slot[] BuildSlots(MGDesktop desktop, ButtonsMapping mapping, List<SlotBinding> bindings)
     {
         var slots = new List<Slot>(RequiredActions.Length + FallbackKeys.Length);
 
@@ -289,12 +334,26 @@ public sealed class UINavigationInput
                 throw Refused(mapping, $"UI action '{action}' is an analog input.");
             }
 
-            var first = ReadInput(desktop, mapping, entry, action, entry.KeyButton);
-            var second = ReadInput(desktop, mapping, entry, action, entry.AlternativeKeyButton);
+            int first = bindings.Count;
+            AddKeyButton(bindings, slots.Count, ReadInput(desktop, mapping, entry, action, entry.KeyButton));
+            AddKeyButton(bindings, slots.Count, ReadInput(desktop, mapping, entry, action, entry.AlternativeKeyButton));
 
-            if (first != null || second != null)
+            for (int i = 0; i < entry.AdditionalBindings.Count; i++)
             {
-                slots.Add(new Slot(action, first ?? second, first != null ? second : null, IsDirection(action), false));
+                var binding = entry.AdditionalBindings[i];
+                if (binding.IsHalfAxis)
+                {
+                    bindings.Add(new SlotBinding(slots.Count, null, ReadHalfAxis(desktop, mapping, entry, action, binding, i)));
+                }
+                else
+                {
+                    AddKeyButton(bindings, slots.Count, ReadInput(desktop, mapping, entry, action, binding.KeyButton));
+                }
+            }
+
+            if (bindings.Count > first)
+            {
+                slots.Add(new Slot(action, first, bindings.Count - first, IsDirection(action), false));
             }
         }
 
@@ -308,14 +367,36 @@ public sealed class UINavigationInput
 
         foreach (var key in FallbackKeys)
         {
-            if (!slots.Exists(slot => slot.Binds(key)))
+            if (!IsKeyBound(bindings, key))
             {
                 InputActionMapper.TryMapKeyboardAction(key, false, out var action);
-                slots.Add(new Slot(action, new KeyButton(key), null, false, key == Keys.Tab));
+                bindings.Add(new SlotBinding(slots.Count, new KeyButton(key), null));
+                slots.Add(new Slot(action, bindings.Count - 1, 1, false, key == Keys.Tab));
             }
         }
 
         return slots.ToArray();
+    }
+
+    private static void AddKeyButton(List<SlotBinding> bindings, int slot, KeyButton input)
+    {
+        if (input != null)
+        {
+            bindings.Add(new SlotBinding(slot, input, null));
+        }
+    }
+
+    private static bool IsKeyBound(List<SlotBinding> bindings, Keys key)
+    {
+        foreach (var binding in bindings)
+        {
+            if (binding.KeyButton is { InputDevice: InputDevices.Keyboard } input && input.KeyOnLayout() == key)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /// <summary>An exact name of a UI action: a number parses as an enum too, and <c>Pause</c> is not for the UI.</summary>
@@ -342,13 +423,7 @@ public sealed class UINavigationInput
                     return null;
                 }
 
-                if (entry.GamePadNumber != desktop.InputTracker.GamePad.PlayerIndex)
-                {
-                    throw Refused(
-                        mapping,
-                        $"UI action '{action}' reads gamepad {entry.GamePadNumber}, but the UI reads gamepad {desktop.InputTracker.GamePad.PlayerIndex}.");
-                }
-
+                CheckGamePad(desktop, mapping, entry, action);
                 return input;
 
             case InputDevices.Mouse:
@@ -356,6 +431,30 @@ public sealed class UINavigationInput
 
             default:
                 return null;
+        }
+    }
+
+    /// <summary>A half axis moves the focus: only a direction takes one.</summary>
+    private static InputBinding ReadHalfAxis(MGDesktop desktop, ButtonsMapping mapping, InputMapping entry, InputAction action, InputBinding binding, int index)
+    {
+        if (!IsDirection(action))
+        {
+            throw Refused(
+                mapping,
+                $"UI action '{action}' binds the half axis {binding.AnalogAxis} in additional_bindings[{index}]: only a direction takes a half axis.");
+        }
+
+        CheckGamePad(desktop, mapping, entry, action);
+        return binding;
+    }
+
+    private static void CheckGamePad(MGDesktop desktop, ButtonsMapping mapping, InputMapping entry, InputAction action)
+    {
+        if (entry.GamePadNumber != desktop.InputTracker.GamePad.PlayerIndex)
+        {
+            throw Refused(
+                mapping,
+                $"UI action '{action}' reads gamepad {entry.GamePadNumber}, but the UI reads gamepad {desktop.InputTracker.GamePad.PlayerIndex}.");
         }
     }
 
@@ -378,33 +477,30 @@ public sealed class UINavigationInput
     private static InvalidOperationException Refused(ButtonsMapping mapping, string problem)
         => new($"UI input mapping '{(string.IsNullOrEmpty(mapping.FileName) ? mapping.Name : mapping.FileName)}': {problem}");
 
-    /// <summary>One action and the inputs that give it. <see cref="First"/> is never null.</summary>
+    /// <summary>One binding while the slots are built: a key button or a half axis, and the slot it gives.</summary>
+    private readonly record struct SlotBinding(int Slot, KeyButton KeyButton, InputBinding HalfAxis);
+
+    /// <summary>One action and the range of bindings that give it. <see cref="BindingCount"/> is never 0.</summary>
     private sealed class Slot
     {
-        public Slot(InputAction action, KeyButton first, KeyButton second, bool repeats, bool followsShift)
+        public Slot(InputAction action, int firstBinding, int bindingCount, bool repeats, bool followsShift)
         {
             Action = action;
-            First = first;
-            Second = second;
+            FirstBinding = firstBinding;
+            BindingCount = bindingCount;
             Repeats = repeats;
             FollowsShift = followsShift;
         }
 
         public InputAction Action { get; }
 
-        public KeyButton First { get; }
+        public int FirstBinding { get; }
 
-        public KeyButton Second { get; }
+        public int BindingCount { get; }
 
         public bool Repeats { get; }
 
         /// <summary>True when the mapper decides the action from Shift, which is the case of a fallback Tab.</summary>
         public bool FollowsShift { get; }
-
-        public bool Binds(Keys key)
-            => IsKey(First, key) || IsKey(Second, key);
-
-        private static bool IsKey(KeyButton input, Keys key)
-            => input is { InputDevice: InputDevices.Keyboard } && input.KeyOnLayout() == key;
     }
 }
