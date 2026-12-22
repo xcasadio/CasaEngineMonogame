@@ -95,7 +95,7 @@ Ce plan ne livre aucune évolution du moteur : le premier changement s'arrête �
   - `New-Item -ItemType SymbolicLink -Path $env:TEMP\oslink -Target $env:TEMP` réussit sans élévation (supprimer le lien ensuite).
 - Commit : `docs(openspec): record the symlink prerequisites as done`
 
-### ⏳ T0.2 — Installer le CLI OpenSpec 2.4.2
+### ✅ T0.2 — Installer le CLI OpenSpec 2.4.2
 
 - Objectif : avoir la commande `openspec` sur la machine.
 - Fichiers : aucun dans le dépôt.
@@ -103,6 +103,7 @@ Ce plan ne livre aucune évolution du moteur : le premier changement s'arrête �
   1. `npm install -g @fission-ai/openspec@2.4.2` (version figée, et non `@latest`, pour que les deux dépôts aient la même).
 - Validation : `openspec --version` affiche `2.4.2`.
 - Commit : `docs(openspec): record the OpenSpec CLI install`
+- Note (2026-12-22) : `npm install -g @fission-ai/openspec@2.4.2` a ajouté 66 paquets ; `openspec --version` affiche `2.4.2`. Fait avant T0.1, qui n'en dépend pas et attend le mode développeur.
 
 ---
 
