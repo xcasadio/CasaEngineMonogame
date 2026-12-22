@@ -15,8 +15,12 @@ namespace CasaEngine.Framework.Rendering;
 ///   and cleared, the world is drawn with a frame on the virtual viewport (so the 2D sort keys and the direct draws of the world
 ///   are in virtual pixels, as in a target of the virtual size), then the 2D renderers are flushed with that frame:
 ///   <see cref="ViewBackgroundRendererComponent"/> and <see cref="SpriteRendererComponent"/> (D7).</item>
-///   <item>The composition: the native target of the view is bound again and one quad over it copies the 2D colour, enlarged by
-///   the whole factor with point sampling.</item>
+///   <item>The depth of the 2D layers (D2): the depth target of the virtual size is bound and cleared to 1, and the sprite renderer
+///   draws there the window depth of its entries that write depth, with the same texels as their colour. Its translucent and
+///   <c>IgnoresDepth</c> entries are then drawn into the colour target, after the others, as in one target.</item>
+///   <item>The composition: the native target of the view is bound again and one quad over it copies the 2D colour and writes the 2D
+///   depth from the pixel shader, both enlarged by the whole factor with point sampling, so the depth edges are the colour edges. A
+///   mesh behind an opaque 2D layer then fails the depth test, a mesh in front of it passes.</item>
 ///   <item>The 3D pass: every other renderer, in the order given, with the frame of the native viewport and the same projection
 ///   (a perspective projection depends only on the aspect ratio, which a whole factor keeps), through
 ///   <see cref="DefaultViewPipeline.FlushRenderers"/>, so the transparent queue of the meshes is unchanged.</item>
@@ -30,7 +34,17 @@ public sealed class LayeredViewPipeline : IViewRenderPipeline
     /// <summary>Content name of the effect that composes the 2D layers into the native target.</summary>
     internal const string CompositeContentName = "Shaders\\LayeredComposite";
 
-    private const string ColourTechniqueName = "Colour";
+    private const string ColourAndDepthTechniqueName = "ColourAndDepth";
+
+    // The composition writes the depth of every native pixel whatever the depth buffer holds: no test, writes on (a disabled depth
+    // test would also disable the writes).
+    private static readonly DepthStencilState WriteDepthAlways = new()
+    {
+        DepthBufferEnable = true,
+        DepthBufferWriteEnable = true,
+        DepthBufferFunction = CompareFunction.Always,
+        StencilEnable = false,
+    };
 
     // The quad over the whole target, in clip space, texture coordinates (0, 0) at the top-left corner. Two triangles, no culling.
     private static readonly VertexPositionTexture[] FullTargetQuad =
@@ -102,9 +116,29 @@ public sealed class LayeredViewPipeline : IViewRenderPipeline
         long rendererFlushStartTimestamp = Stopwatch.GetTimestamp();
         for (int i = 0; i < renderers.Count; i++)
         {
-            if (IsVirtualPassRenderer(renderers[i]))
+            FlushVirtual(renderers[i], in virtualFrame, view.RenderStats, SpriteRendererComponent.EntryPass.DepthWriting);
+        }
+
+        // The depth of the entries that write depth, into the floating-point target of the virtual size, far where none is drawn.
+        graphicsDevice.SetRenderTarget(targets.Depth);
+        graphicsDevice.Viewport = new Viewport(0, 0, targets.Width, targets.Height);
+        graphicsDevice.Clear(ClearOptions.Target | ClearOptions.DepthBuffer, Vector4.One, 1.0f, 0);
+        for (int i = 0; i < renderers.Count; i++)
+        {
+            if (renderers[i] is SpriteRendererComponent sprites)
             {
-                renderers[i].Flush(in virtualFrame, view.RenderStats);
+                sprites.FlushDepth(in virtualFrame);
+            }
+        }
+
+        // The blended entries over the others, in the colour target, which keeps its contents and its depth.
+        graphicsDevice.SetRenderTarget(targets.Color);
+        graphicsDevice.Viewport = new Viewport(0, 0, targets.Width, targets.Height);
+        for (int i = 0; i < renderers.Count; i++)
+        {
+            if (renderers[i] is SpriteRendererComponent)
+            {
+                FlushVirtual(renderers[i], in virtualFrame, view.RenderStats, SpriteRendererComponent.EntryPass.Blended);
             }
         }
 
@@ -120,6 +154,27 @@ public sealed class LayeredViewPipeline : IViewRenderPipeline
         long uiComposeStartTimestamp = Stopwatch.GetTimestamp();
         (view.UICompositionService ?? DefaultUICompositionService.Instance).Compose(graphicsDevice, view, in frame);
         view.RenderStats.UiComposeCpuMilliseconds += GetElapsedMilliseconds(uiComposeStartTimestamp);
+    }
+
+    // A 2D renderer of the virtual pass; the sprite renderer draws only the entries of `spritePass`.
+    private static void FlushVirtual(IViewFlushableRenderer renderer, in RenderFrame virtualFrame, RenderStats stats, SpriteRendererComponent.EntryPass spritePass)
+    {
+        if (renderer is SpriteRendererComponent sprites)
+        {
+            sprites.Pass = spritePass;
+            try
+            {
+                sprites.Flush(in virtualFrame, stats);
+            }
+            finally
+            {
+                sprites.Pass = SpriteRendererComponent.EntryPass.All;
+            }
+        }
+        else if (IsVirtualPassRenderer(renderer))
+        {
+            renderer.Flush(in virtualFrame, stats);
+        }
     }
 
     private Effect ResolveCompositeEffect(RenderView view)
@@ -162,27 +217,32 @@ public sealed class LayeredViewPipeline : IViewRenderPipeline
         var previousDepthStencil = graphicsDevice.DepthStencilState;
         var previousRasterizer = graphicsDevice.RasterizerState;
         var previousSampler0 = graphicsDevice.SamplerStates[0];
+        var previousSampler1 = graphicsDevice.SamplerStates[1];
 
         graphicsDevice.BlendState = BlendState.Opaque;
-        graphicsDevice.DepthStencilState = DepthStencilState.None;
+        graphicsDevice.DepthStencilState = WriteDepthAlways;
         graphicsDevice.RasterizerState = RasterizerState.CullNone;
         graphicsDevice.SamplerStates[0] = SamplerState.PointClamp;
+        graphicsDevice.SamplerStates[1] = SamplerState.PointClamp;
 
-        effect.CurrentTechnique = effect.Techniques[ColourTechniqueName];
+        effect.CurrentTechnique = effect.Techniques[ColourAndDepthTechniqueName];
         effect.Parameters["ColorTexture"].SetValue(targets.Color);
+        effect.Parameters["DepthTexture"].SetValue(targets.Depth);
         for (int i = 0; i < effect.CurrentTechnique.Passes.Count; i++)
         {
             effect.CurrentTechnique.Passes[i].Apply();
             graphicsDevice.DrawUserPrimitives(PrimitiveType.TriangleList, FullTargetQuad, 0, 2);
         }
 
-        // The colour target is read here only: unbind it, so the next pass may draw into it.
+        // The targets of the virtual size are read here only: unbind them, so the next frame may draw into them.
         graphicsDevice.Textures[0] = null;
+        graphicsDevice.Textures[1] = null;
 
         graphicsDevice.BlendState = previousBlend;
         graphicsDevice.DepthStencilState = previousDepthStencil;
         graphicsDevice.RasterizerState = previousRasterizer;
         graphicsDevice.SamplerStates[0] = previousSampler0;
+        graphicsDevice.SamplerStates[1] = previousSampler1;
     }
 
     private static double GetElapsedMilliseconds(long startTimestamp)
