@@ -31,4 +31,4 @@ ADR-0087 lets a world declare its own virtual resolution in its `.world`, and ad
 - The editor still ignores the world's block when it renders, and does not show it in the inspector.
 - Limits: no render scale other than 1 for `NativeFit`; no band colour; a project without any setting keeps ignoring user resizes, as before.
 
-See also: ADR-0087, ADR-0294, ADR-0048.
+See also: ADR-0087, ADR-0294, ADR-0048, ADR-0333 (2D layers at the virtual size, 3D passes at native size).

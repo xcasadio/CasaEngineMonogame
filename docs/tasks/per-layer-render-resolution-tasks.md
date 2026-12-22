@@ -157,13 +157,14 @@ Réponses de l'auteur du 2026-12-22.
 - Commit : `test(rendering): measure pixel shader depth output`
 - Note (2026-12-22) : `PixelDepthOutputGpuTests`, deux tests, effet compilé par `ShaderCompiler` pour DesktopGL (`ps_3_0`, sortie `DEPTH0`), cible `Color` + `Depth24` de 64 × 8, quad à la profondeur de fenêtre 0,9, sonde de 64 bandes à `colonne / 64` en `LessEqual`. Mesuré sur AMD Radeon RX 9060 XT, profil HiDef : quad témoin sans sortie de profondeur, 58 colonnes de sonde visibles sur chaque ligne (profondeur 0,9) ; quad qui écrit la constante 0,3, 20 colonnes (profondeur 0,3) ; quad qui écrit une profondeur lue au point dans une texture `Single` (0,27 à gauche, 0,73 à droite), 0 pixel différent de la prédiction sur la ligne relue (`G×18 R×14 | G×15 R×17`). **La profondeur écrite par le pixel shader est respectée, y compris lue dans une texture flottante : A2 est possible.** Une seule carte et un seul pilote mesurés. `dotnet test --filter PixelDepthOutputGpuTests` : 2 réussis.
 
-### ⏳ T0.2 — ADR de la résolution par couche
+### ✅ T0.2 — ADR de la résolution par couche
 
 - Objectif : enregistrer les décisions de l'auteur (option, forme du `.world`, profondeur, translucides, UI, passe plein écran).
 - Fichiers : `docs/decisions/<numéro libre>-*.md` (numéro revérifié à l'écriture), `docs/decisions/README.md` ; ligne « See also » dans ADR-0087 et ADR-0300.
 - Étapes : recopier D1 → Dn de ce plan ; citer T0.1.
 - Validation : `bash Tools/check-docs.sh --strict`.
 - Commit : `docs(decisions): record the per-layer render resolution`
+- Note (2026-12-22) : ADR-0333 (`Proposed`), index, « See also » dans ADR-0087 et ADR-0300. D1 → D5 recopiés ; D2 = variante A2, choisie sur T0.1. D6 → D10 proposés par l'agent pour O1, O3, O5, O8 et O9, **à relire par l'auteur avant T1.1** : D6 nouveau mode `LayeredIntegerFit`, `.world` seulement ; D7 partage fixe par type de renderer, `Renderer2DComponent` en natif ; D8 UI, entrée et caméra comme `NativeFit` ; D9 passe plein écran sur l'image native, pipeline de couleur `Legacy` seulement (HDR, SSAO, FXAA refusés au chargement) ; D10 `LayeredWorld.world` dans `Projects/BufferedResolutionSample`, `box.staticModel` recopié. `bash Tools/check-docs.sh --strict` : 0 violation.
 
 ---
 
@@ -303,6 +304,7 @@ Résolution :
 - O8 → proposé dans l'ADR de T0.2 (agent), à relire par l'auteur.
 - O9 → proposé dans l'ADR de T0.2 (agent), à relire par l'auteur.
 - O10 → D5 (ADR-0300 et ADR-0301 acceptées).
+- **Relecture de l'ADR-0333 (en attente de l'auteur)** : D6 → D10, propositions de l'agent pour O1, O3, O5, O8 et O9. Aucune tâche T1.x ne commence avant cette relecture.
 
 ## Hors périmètre
 
