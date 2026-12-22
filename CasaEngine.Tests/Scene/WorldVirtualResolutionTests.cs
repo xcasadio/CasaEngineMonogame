@@ -153,6 +153,26 @@ public class WorldVirtualResolutionTests
         Assert.Equal(VirtualResolutionMode.NativeFit, world.VirtualResolution.Mode);
     }
 
+    // ADR-0333 D6: the editor writes the block of a layered world back exactly as it read it, and the play-mode snapshot keeps it.
+    [Fact]
+    public void TheEditor_WritesALayeredBlockBackAsItWasRead_AndThePlayModeKeepsIt()
+    {
+        var block = new JObject { ["width"] = 320, ["height"] = 224, ["mode"] = "LayeredIntegerFit" };
+        var node = SavedWorld(new World { Name = "W" });
+        node["virtual_resolution"] = block.DeepClone();
+
+        var loaded = new World { FileName = "W.world" };
+        loaded.Load(node);
+        var saved = SavedWorld(loaded);
+
+        Assert.True(JToken.DeepEquals(block, saved["virtual_resolution"]), saved["virtual_resolution"]?.ToString());
+
+        var playWorld = EditorWorldPlaySnapshot.CreatePlayWorld(loaded);
+        Assert.Equal(VirtualResolutionMode.LayeredIntegerFit, playWorld.VirtualResolution.Mode);
+        Assert.Equal(320, playWorld.VirtualResolution.Width);
+        Assert.Equal(224, playWorld.VirtualResolution.Height);
+    }
+
     [Fact]
     public void ThePlayModeSnapshot_KeepsTheBlock()
     {

@@ -247,12 +247,13 @@ Réponses de l'auteur du 2026-12-22.
 
 ## Phase 3 — Éditeur
 
-### ⏳ T3.1 — Relire et réécrire la forme dans l'éditeur
+### ✅ T3.1 — Relire et réécrire la forme dans l'éditeur
 
 - Objectif : l'éditeur réécrit la forme choisie à l'identique ; un monde sans elle reste inchangé.
 - Fichiers : `CasaEngine.EditorServices/EditorEntityJsonSerializer.cs` (`:81-85`), son test.
 - Validation : test d'aller-retour ; `dotnet build CasaEngine.Editor.MonoGame.sln`.
 - Commit : `feat(editor): write the per-layer render resolution of a world`
+- Note (2026-12-22) : l'éditeur écrit déjà tout mode par son nom avec la taille (`EditorEntityJsonSerializer.cs:89`, `Mode.ToString()`) : aucune branche nouvelle (D6), seul le commentaire nomme le mode. Test `TheEditor_WritesALayeredBlockBackAsItWasRead_AndThePlayModeKeepsIt` : le bloc `{ width 320, height 224, mode LayeredIntegerFit }` relu puis réécrit est identique (`JToken.DeepEquals`), et l'instantané du mode Play le garde ; un monde sans bloc reste sans clé (test existant `AWorldWithoutTheBlock_WritesNoKey_AndLoadsNull`). `dotnet build CasaEngine.Editor.MonoGame.sln` : 0 erreur ; `dotnet test` : 12 456 réussis, 1 échec `WalkMeshStep_WithSolidsAndPush_DoesNotAllocate` (mesure d'allocation, déjà vue avant tout code de rendu de ce chantier, hors sujet).
 
 ---
 
