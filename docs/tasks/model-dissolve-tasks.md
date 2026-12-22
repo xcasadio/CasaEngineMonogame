@@ -4,7 +4,7 @@ Plan d'un chantier moteur qui ajoute aux modèles à squelette un effet de **dis
 
 Demande du coordinateur du 2026-12-22, d'après la réponse de l'auteur du même jour, citée mot pour mot : « Un plan moteur générique pour un effet « dissolve » sur un modèle à squelette, avec un bord lumineux paramétrable, éditable dans un .vfx. » Un projet hôte veut s'en servir comme option de disparition d'un personnage, à côté d'une lueur additive qu'il obtient déjà avec les pistes existantes. Une maquette du rendu visé, faite hors moteur par un post-traitement d'images, a été lue : le corps se ronge par plaques irrégulières, un liseré rouge orangé lumineux borde les parties restantes, et la part rongée croît régulièrement jusqu'à la disparition complète. ADR réservée : **ADR-0359**.
 
-**État : proposé, à approuver.** Aucune ligne de code n'est écrite avant l'approbation et l'ordre de lancement de l'auteur.
+**État : approuvé le 2026-12-22** par le coordinateur, sur délégation de l'auteur, après la vérification indépendante du plan (APPROVE avec réserves R1 à R7, appliquées dans ce fichier). Les points ouverts P1 à P10 sont pris à leur recommandation ; P6 est tranché par le coordinateur (`.vfx` v8). **Le lancement attend l'ordre de l'auteur** : aucune ligne de code avant.
 
 Ce fichier doit être mis à jour pendant le travail : l'icône au début de chaque tâche indique son statut courant.
 
@@ -31,10 +31,14 @@ Lu dans le worktree `chantier/model-dissolve`, créé depuis `a065f1ec1`. Aucune
 ### Rejet par pixel (discard, alpha-test) : il existe, sans seuil animé ni bruit
 
 - `skinEffect.fx` coupe déjà des pixels avec `clip` : le test alpha hérité `ApplySkinnedAlphaTest` sur `AlphaCutoff` (`CasaEngine/Content/Shaders/skinEffect.fx:215-222`) et la couverture `MASK` de `ComputeSkinnedCoverage` (`skinEffect.fx:224-250`, `clip(sourceAlpha - SkinnedSourceCoverage.z)` et `clip(overrideAlpha - SkinnedOverrideCoverage.z)`).
-- Les techniques de profondeur passent par la même fonction : l'ombre (`PixelShaderRiggedModelShadowDepth`, `skinEffect.fx:619-624`) et la pré-passe de profondeur de scène d'ADR-0116 (`PixelShaderRiggedModelSceneDepth`, `skinEffect.fx:681-683`). La passe de profondeur de la couche la plus proche (ADR-0316) reprend la technique de la passe de couleur (`SkinnedMeshRendererComponent.cs`, `DrawRiggedMesh`, branche `depthOnly`).
+- Les techniques de profondeur passent par la même fonction : l'ombre (`PixelShaderRiggedModelShadowDepth`, `skinEffect.fx:619-624`) et la pré-passe de profondeur de scène d'ADR-0116 (`PixelShaderRiggedModelSceneDepth`, `skinEffect.fx:681-683`). La passe de profondeur de la couche la plus proche (ADR-0316) reprend la technique de la passe de couleur (`DrawNearestLayerDepth`, `SkinnedMeshRendererComponent.cs:818-846`, qui appelle `DrawRiggedMesh` avec `depthOnly`).
+- Côté C#, quatre chemins de dessin de `SkinnedMeshRendererComponent` posent leurs paramètres : la couleur (`DrawRiggedMesh`, `:923`), la couche la plus proche (`DrawNearestLayerDepth`, `:818`), l'ombre (`DrawShadowCasters` `:590` → `DrawRiggedModelShadowCasters` `:882` → `DrawRiggedMeshShadowCaster` `:1164`, technique posée sur le shader intégré `_shader`, `:1195`) et la pré-passe de profondeur (`DrawSceneDepth` `:654` → `DrawSceneDepthMesh` `:729`, `:743`, technique `:775`). L'ombre et la pré-passe de profondeur passent toujours par `skinEffect.fx`, quel que soit le matériau.
+- En mode mélangé, le corps ne projette déjà aucune ombre : `DrawRiggedModelShadowCasters` saute les primitives dont la couverture est `IsBlend` (`:892-899`).
 - Aucune technique n'a de bruit, de seuil animé par composant ni de bande de bord. Les seules constantes par composant sont la teinte finale (`SkinnedTintColor`, `SkinnedTintAmount`, `skinEffect.fx:172-173`, ADR-0295), la teinte de base (`SkinnedBaseTintColor`, `SkinnedBaseTintAmount`, `:177-178`, ADR-0296), et la couverture qui porte l'opacité et le mélange (`SkinnedSourceCoverage`, `SkinnedOverrideCoverage`, `:166-167`).
 - Interpolateurs de `VsOutputSkinnedQuad` : `Color0`, `TEXCOORD0` à `TEXCOORD2` (`skinEffect.fx:311-318`) ; `VsShadowDepthOutput` et `VsSceneDepthOutput` en ont trois (`:320-326`, `:641-647`). Textures déclarées aux registres 0, 1, 3, 4, 5 et 6 (`skinEffect.fx:17-22`).
-- La position d'entrée du vertex shader est la position de liaison du sommet, avant les os (`ApplyBoneTransforms`) : l'unique fournisseur de pose ne remplace pas le tampon de sommets (`RiggedModelPoseProvider.GetVertexBufferOverride` rend `null`, `CasaEngine/Framework/Rendering/Models/RiggedModelPoseProvider.cs:21-27`). Un bruit lu à cette position suit donc le corps quand il s'anime.
+- La position d'entrée du vertex shader est la position de liaison du sommet, avant les os (`ApplyBoneTransforms`). Un bruit lu à cette position suit le corps quand il s'anime. Deux fournisseurs de tampon existent :
+  - `RiggedModelPoseProvider.GetVertexBufferOverride` rend `null` (`CasaEngine/Framework/Rendering/Models/RiggedModelPoseProvider.cs:21-27`) : le tampon du modèle, position de liaison pure ;
+  - `SkinnedMeshAnimationRuntime.GetVertexBufferOverride` (`CasaEngine/Framework/Animations/SkinnedMeshAnimationRuntime.cs:151-180`), auquel `SkinnedMeshRenderPose` délègue (`SkinnedMeshRenderPose.cs:195-197`), rend un tampon morphosé quand des cibles de morphose sont actives (`MorphVertexApplicator.Apply`). La position d'entrée est alors la position de liaison **après morphose** : le bruit glisse sur les parties qu'une morphose déplace (limite connue, P9).
 - Aucun `Texture3D` n'est utilisé dans le moteur (`rg Texture3D CasaEngine` : aucun résultat).
 
 ### Valeurs par composant : le chemin existe et sert de modèle
@@ -54,7 +58,8 @@ Lu dans le worktree `chantier/model-dissolve`, créé depuis `a065f1ec1`. Aucune
 - `VisualEffectProperty` : `Scale`, `Color`, `Opacity`, `TintColor`, `TintAmount`, `Blend`, `Layering`, `Visible` (`CasaEngine/Framework/Effects/VisualEffectElements.cs:23-48`). `IsAllowed` refuse `Scale` et `Color` à `bound_meshes` (`:133-144`). Les genres de piste sont `Number`, `Vector3`, `Color`, `Boolean`, `Enum` (`EffectTrack.cs`).
 - `ApplyBound` écrit les valeurs à chaque pas (`VisualEffectRuntime.cs:1337-1393`) ; `ActivateBound` les enregistre (`:1115-1128`) et `RestoreBound` les remet (`:1478-1512`), sauf `keep_at_end`.
 - L'éditeur propose les pistes en parcourant l'énumération filtrée par `IsAllowed` (`CasaEngine.EditorServices/Effects/VisualEffectAssetEditing.cs:190-215`), avec une valeur initiale par propriété (`:505-512`) ; il édite les clés par genre (`CasaEngine.Editor/Controls/VisualEffectAssetInspectorPanel.cs:1919-1970`) et les clés d'élément par `ElementProperty` (`:1504-1509`).
-- Le format est versionné : le sérialiseur écrit la plus petite version qui couvre les clés employées (`VisualEffectAssetJsonSerializer.cs:28-46`) ; la v5 est celle de `trail`. Le plan `effect-mesh-motion-tasks.md` (branche `chantier/effect-mesh-motion`, non fusionnée) prévoit les v6 et v7.
+- Le format est versionné : `Save` écrit la plus petite version qui couvre les clés employées, par écrasements successifs (`VisualEffectAssetJsonSerializer.cs:28-46`) ; les numéros sont des constantes de `VisualEffectAsset.cs:14-19` (`CurrentVersion = 5`, `TrailVersion = 5`). Le plan `effect-mesh-motion-tasks.md` (branche `chantier/effect-mesh-motion`, non fusionnée) prend les v6 et v7.
+- Les `switch` sur `VisualEffectProperty` qui lèvent une exception pour une valeur inconnue : `GetName` et `GetFixedKind` (`VisualEffectElements.cs`), `GetDefaultValue` (`VisualEffectAssetEditing.cs:501-514`) et la construction des pistes d'un élément (`VisualEffectRuntime.cs:392-420`).
 - Échantillon existant : `Projects/SkinnedAnimationSample/Effects/SoldierFade.vfx` ; démo : `CasaEngine.Demos/Demos/EffectAssetDemo.cs`, qui choisit ses échantillons par variables d'environnement (`:78-89`).
 
 ## Équivalent moderne
@@ -81,7 +86,8 @@ Des constantes dans `skinEffect.fx`, posées par composant comme les teintes d'A
 Un matériau dont `shader_asset_id` nomme un `.fx` de projet, et une piste `.vfx` générique « paramètre de shader ».
 
 - Pour : ouvert à tout effet de surface écrit par le projet.
-- Contre : le chemin existe à moitié et n'est pas prouvé sur un modèle à squelette (voir l'état vérifié) ; il faudrait un matériau sérialisé pour `SkinnedMeshComponent`, des paramètres par instance, une sélection de technique pour un shader de projet, et chaque `.fx` recopierait le skinning, la couverture et l'éclairage ; une piste de paramètre nommé par une chaîne est moins éditable qu'une piste typée. C'est un chantier d'architecture du rendu, bien plus grand que le besoin.
+- Contre : le chemin existe à moitié et n'est pas prouvé sur un modèle à squelette (voir l'état vérifié) ; il faudrait un matériau sérialisé pour `SkinnedMeshComponent`, des paramètres par instance, une sélection de technique pour un shader de projet, et chaque `.fx` recopierait le skinning, la couverture et l'éclairage ; une piste de paramètre nommé par une chaîne est moins éditable qu'une piste typée. Surtout, **l'ombre et la pré-passe de profondeur ne passent pas par le shader du matériau** : elles posent leur technique sur le `skinEffect.fx` intégré (`DrawRiggedMeshShadowCaster`, `:1195` ; `DrawSceneDepthMesh`, `:775`). Avec B, un corps rongé garderait une ombre et une profondeur entières, sauf à refaire ces deux chemins, ce qui contredit P8. C'est un chantier d'architecture du rendu, bien plus grand que le besoin.
+- Variante écartée : étendre `MaterialPropertyBlock` aux modèles à squelette. Ce n'est qu'un autre transport : le code du shader reste à écrire dans `skinEffect.fx`, et ADR-0295 et ADR-0296 ont déjà choisi le transport par composant.
 
 ### C. Masque en espace écran, en post-traitement
 
@@ -101,7 +107,7 @@ Pour chaque pixel des techniques éclairées et des techniques de profondeur, qu
 - `n = bruit(p)` dans [0, 1), bruit de valeur 3D calculé dans le shader (P1) ;
 - `a ≥ 1` : le pixel est rejeté ; sinon `n < a` : rejeté ; `a ≤ n < a + w` : le pixel prend la couleur du bord ; sinon il est inchangé.
 
-Le bord (P4) **remplace** la couleur finale par `DecodeColor(couleur du bord)` après la teinte finale d'ADR-0295 et avant la prémultiplication ; il n'est ni éclairé ni teinté ; sa couverture est celle de la surface (l'opacité s'y applique). Les passes de profondeur ne font que le rejet. À `a = 0` la sortie est celle d'avant, à l'octet : la branche n'est pas prise.
+Le bord (P4) **remplace** la couleur finale par `DecodeColor(couleur du bord)` après la teinte finale d'ADR-0295 et avant la prémultiplication ; il n'est ni éclairé ni teinté ; sa couverture est celle de la surface (l'opacité s'y applique). Les passes de profondeur ne font que le rejet. Le test de la quantité porte l'attribut `[branch]` (aucun shader du moteur ne l'emploie aujourd'hui) : à `a = 0` la branche n'est pas prise et la sortie est celle d'avant, à l'octet.
 
 Constantes ajoutées à `skinEffect.fx`, sans registre imposé, hors de la garde `HasParameter` du chemin de couverture : `SkinnedDissolveAmount` (`float`), `SkinnedDissolveEdgeColor` (`float3`), `SkinnedDissolveEdgeWidth` (`float`), `SkinnedDissolveNoise` (`float4` : échelle, décalage xyz). Un interpolateur `float3` de position de liaison est ajouté aux trois structures de sortie (P3).
 
@@ -138,7 +144,7 @@ Transport (P5) : un `readonly struct SkinnedDissolve` public regroupe ces cinq v
 - `dissolve_noise_cells` : clé d'élément de `bound_meshes`, nombre > 0, écrite seulement si elle diffère de 8.
 - Graine : celle de l'instance de l'effet plus l'indice de l'élément, comme les particules (ADR-0324 P9, P11) ; une même graine donne la même dissolution.
 - Enregistrées au début de l'élément et remises à la fin, sauf `keep_at_end`, comme les autres valeurs de `bound_meshes`. Les pistes de dissolution ne posent pas de mélange implicite (ADR-0338 inchangée).
-- Version : une nouvelle version du format, la prochaine libre au moment de T1.3 (P6), écrite seulement par un fichier qui emploie une de ces clés ; les fichiers existants sont relus et réécrits à l'octet près.
+- Version : **v8** (P6), écrite seulement par un fichier qui emploie une de ces clés, et posée **en dernier** dans `Save` puisque c'est la plus haute ; les fichiers existants sont relus et réécrits à l'octet près.
 
 Aucun format de matériau ni de modèle ne change.
 
@@ -150,6 +156,7 @@ Aucun format de matériau ni de modèle ne change.
 | D2 | ADR réservée : **ADR-0359**. Branche `chantier/model-dissolve` depuis `main` local `a065f1ec1`. |
 | D3 | Le moteur reste générique : aucun fichier, commit ni message de ce chantier ne nomme le projet hôte ni ses données. |
 | D4 | La recette de l'auteur se fait sur captures. |
+| D5 | Plan approuvé le 2026-12-22 par le coordinateur, sur délégation de l'auteur, après APPROVE avec réserves (R1 à R7 appliquées) : P1 à P10 pris à leur recommandation, `.vfx` en v8 (P6). Le lancement attend l'ordre de l'auteur. |
 
 ## Règles d'exécution pour l'agent
 
@@ -191,7 +198,7 @@ Aucun format de matériau ni de modèle ne change.
 - Objectif : enregistrer la décision (option A, loi du shader, API, format, points ouverts tranchés) avant le code.
 - Fichiers : `docs/decisions/0359-skinned-meshes-dissolve-with-a-glowing-edge.md`, `docs/decisions/README.md`.
 - Étapes :
-  1. Écrire l'ADR avec le skill `adr` et le modèle `docs/decisions/template.md`, statut `Proposed`, sources officielles de la ligne « Équivalent moderne », options rejetées (B, C) et leurs raisons.
+  1. Écrire l'ADR avec le skill `adr` et le modèle `docs/decisions/template.md`, statut `Proposed`, sources officielles de la ligne « Équivalent moderne », options rejetées (B, C, variante `MaterialPropertyBlock`) et leurs raisons, dont l'argument de l'ombre et de la profondeur pour B. Limites écrites : morphose (P9), pas d'ombre en mode mélangé (P8), bruit discontinu entre maillages d'espaces différents (P2), version v8 renumérotable à la fusion (P6).
   2. Lier ADR-0295, ADR-0296, ADR-0316, ADR-0324, ADR-0338 et ADR-0351 en « See also » sans les réécrire.
 - Validation : `bash Tools/check-docs.sh --strict`.
 - Commit : `docs(decisions): record skinned mesh dissolve with a glowing edge`
@@ -205,9 +212,10 @@ Aucun format de matériau ni de modèle ne change.
 - Étapes :
   1. Ajouter l'interpolateur de position de liaison (`TEXCOORD3`) à `VsOutputSkinnedQuad`, `VsShadowDepthOutput` et `VsSceneDepthOutput`, rempli par les six vertex shaders de couleur et de profondeur (`skinEffect.fx:444`, `:502`, `:587`, `:603`, `:649`, `:665`) ; le vertex shader de débogage (`:715`), qui partage `VsOutputSkinnedQuad`, le remplit aussi.
   2. Écrire le bruit de valeur 3D (P1) : hachage des huit coins du réseau sans `sin`, interpolation trilinéaire lissée, une octave par défaut (P3).
-  3. Écrire `ApplySkinnedDissolve` (rejet, bande du bord) et l'appeler dans les deux pixel shaders éclairés (après la teinte finale, avant la prémultiplication) et dans les deux pixel shaders de profondeur (rejet seul). Les techniques de normales et de débogage ne changent pas.
-  4. Vérifier la boîte de liaison (P2) : `SkinnedMeshBounds.Build` lit déjà les sommets du modèle (`RiggedModel.cs:1051`) ; si aucune boîte de liaison du modèle entier n'est calculable au chargement sans allocation par image, passer en ⚠️.
-  5. Compiler pour `OPENGL` et `DirectX_11`.
+  3. Écrire `ApplySkinnedDissolve` (rejet, bande du bord), le test de la quantité sous `[branch]`, et l'appeler dans les deux pixel shaders éclairés (après la teinte finale, avant la prémultiplication) et dans les deux pixel shaders de profondeur (rejet seul). Les techniques de normales et de débogage ne changent pas.
+  4. Boîte de liaison (P2) : `SkinnedMeshBounds.Build` (`RiggedModel.cs:1051`) ne donne que des boîtes par articulation ; calculer une fois au chargement la boîte du modèle entier depuis `mesh.Vertices`. Si ce n'est pas possible sans allocation par image, passer en ⚠️.
+  5. Compiler pour `OPENGL` et `DirectX_11`, et lire la sortie compilée : le test de la quantité doit rester une vraie branche.
+  6. Si le budget `ps_3_0` (instructions, constantes, interpolateurs) ne tient pas, en particulier pour les pixel shaders PBR, la tâche passe en ⚠️ avec les chiffres du compilateur : le bruit n'est ni réduit ni simplifié sans accord.
 - Validation : tests GPU sur le modèle de `SkinnedMeshBaseTintGpuTests` : à `a = 0`, pixels identiques à une référence d'avant le changement ; à `a = 1`, aucun pixel du modèle ; à `a = 0,5`, part de pixels rejetés dans une tolérance écrite dans le test ; bande du bord de la couleur exacte en `Legacy` ; l'ombre et la pré-passe de profondeur rejettent les mêmes pixels.
 - Commit : `feat(rendering): dissolve skinned meshes against a body-fixed noise with an edge band`
 
@@ -218,8 +226,10 @@ Aucun format de matériau ni de modèle ne change.
 - Étapes :
   1. Ajouter `SkinnedDissolve` et les cinq propriétés (bornes du tableau ci-dessus), copiées par le constructeur de copie.
   2. Ajouter la surcharge publique de `AddMesh` ; les surcharges existantes passent `SkinnedDissolve.None`.
-  3. Porter la valeur dans `SkinnedMaterialValues` ; poser les constantes pour chaque maillage dessiné, neutres comprises ; remise au neutre aux mêmes endroits que `ResetTint`.
-- Validation : tests du composant (bornes, NaN, copie) ; test de la capture au temps de rendu sur le modèle de `SkinnedMaterialRenderClockTests` ; test d'allocation nulle du dessin (`AllocationWindow`).
+  3. Porter la valeur dans `SkinnedMaterialValues` et dans les informations de file du renderer.
+  4. Poser les constantes, neutres comprises, dans **les quatre chemins de dessin**, dont les signatures privées reçoivent le struct : `DrawRiggedMesh` (`:923`, couleur) ; `DrawNearestLayerDepth` (`:818`, couche la plus proche) ; `DrawRiggedModelShadowCasters` (`:882`) et `DrawRiggedMeshShadowCaster` (`:1164`), ombre ; `DrawSceneDepth` (`:654`) et `DrawSceneDepthMesh` (`:729`, `:743`), pré-passe de profondeur. La loi de P8 ne tient que si les quatre reçoivent la valeur.
+  5. Remise au neutre aux mêmes endroits que `ResetTint`.
+- Validation : tests du composant (bornes, NaN, copie) ; test GPU d'un corps dissous en mode opaque : ombre et pré-passe de profondeur rongées comme la couleur ; test de la capture au temps de rendu sur le modèle de `SkinnedMaterialRenderClockTests` ; test d'allocation nulle du dessin (`AllocationWindow`).
 - Commit : `feat(rendering): carry per-component dissolve values to the skinned renderer`
 
 ### ⏳ T1.3 — Format `.vfx` et validation
@@ -228,9 +238,10 @@ Aucun format de matériau ni de modèle ne change.
 - Fichiers : `VisualEffectElements.cs` (`VisualEffectProperty`, noms, genres, `IsAllowed`, élément `bound_meshes`), `VisualEffectAsset.cs` (version), `VisualEffectAssetJsonSerializer.cs`, `VisualEffectValidator.cs` ; tests sous `CasaEngine.Tests/Effects/`.
 - Étapes :
   1. Ajouter `DissolveAmount`, `DissolveEdgeColor`, `DissolveEdgeWidth` **à la fin** de l'énumération (les valeurs existantes ne bougent pas) et `DissolveNoiseCells` à `VisualEffectBoundMeshesElement`.
-  2. Version : la prochaine libre (P6), exigée par les nouvelles clés, avec le message du chemin de la clé comme pour `trail`.
-  3. Bornes refusées par le validateur avec le chemin de la clé.
-- Validation : aller-retour d'un fichier avec dissolution ; les `.vfx` existants des tests et des échantillons sont relus et réécrits à l'octet ; refus sur `mesh`, `particles` et `trail` ; refus des valeurs hors bornes.
+  2. Étendre les `switch` sur `VisualEffectProperty` : `GetName`, `GetFixedKind`, `IsAllowed` (`VisualEffectElements.cs`).
+  3. Version **v8** (P6) : une seule constante `DissolveVersion = 8` dans `VisualEffectAsset.cs`, `CurrentVersion` porté à 8, exigée par les nouvelles clés avec le message du chemin de la clé comme pour `trail`, posée en dernier dans `Save`. Le lecteur accepte les versions 6 et 7 sans clé nouvelle tant que `effect-mesh-motion` n'est pas fusionné (P6).
+  4. Bornes refusées par le validateur avec le chemin de la clé.
+- Validation : aller-retour d'un fichier avec dissolution, écrit en version 8 ; les `.vfx` existants des tests et des échantillons sont relus et réécrits à l'octet ; refus sur `mesh`, `particles` et `trail` ; refus des valeurs hors bornes.
 - Commit : `feat(effects): add dissolve tracks to bound mesh elements`
 
 ### ⏳ T1.4 — Runtime des effets
@@ -238,7 +249,7 @@ Aucun format de matériau ni de modèle ne change.
 - Objectif : `ApplyBound` pose les valeurs à chaque pas, `ActivateBound` les enregistre, `RestoreBound` les remet.
 - Fichiers : `VisualEffectRuntime.cs` ; tests sous `CasaEngine.Tests/Effects/`.
 - Étapes :
-  1. Pistes et multiplicateurs dans `ElementState`, tableaux d'enregistrement créés au jeu de l'effet (ADR-0324 P12).
+  1. Étendre le `switch` de construction des pistes (`VisualEffectRuntime.cs:392-420`) ; pistes et multiplicateurs dans `ElementState`, tableaux d'enregistrement créés au jeu de l'effet (ADR-0324 P12).
   2. Graine de l'élément et `dissolve_noise_cells` posées à l'activation.
   3. Valeur au pas exacte sur une horloge du jeu (`EvaluateAtStep`), et au temps de rendu par la capture de T1.2.
 - Validation : valeurs au pas k égales aux clés ; remise à la fin et à l'arrêt ; `keep_at_end` ; deux jeux de même graine donnent les mêmes valeurs ; test d'allocation nulle de `ApplyBound` en suite complète.
@@ -249,7 +260,7 @@ Aucun format de matériau ni de modèle ne change.
 - Objectif : éditer et prévisualiser la dissolution dans l'éditeur d'effets.
 - Fichiers : `CasaEngine.EditorServices/Effects/VisualEffectAssetEditing.cs` (valeurs initiales), `CasaEngine.Editor/Controls/VisualEffectAssetInspectorPanel.cs` (clé `Bound dissolve noise cells`), timeline si elle filtre les propriétés ; tests sous `CasaEngine.Tests/Editor/` et `CasaEngine.Tests/EditorServices/Effects/`.
 - Étapes :
-  1. Valeurs initiales : quantité 0, couleur du bord (1 ; 0,43 ; 0,2), largeur 0,09.
+  1. Étendre `GetDefaultValue` (`VisualEffectAssetEditing.cs:501-514`) : quantité 0, couleur du bord (1 ; 0,43 ; 0,2), largeur 0,09.
   2. Vérifier que l'éditeur de couleur des clés admet une composante au-delà de 1 ; sinon, P7.
   3. Ajout, modification, annulation et rétablissement d'une piste ; enregistrement et réouverture.
 - Validation : tests de l'inspecteur et de l'édition ; capture de l'aperçu sur l'entité d'aperçu, quantité à 0,5.
@@ -261,7 +272,7 @@ Aucun format de matériau ni de modèle ne change.
 - Fichiers : `Projects/SkinnedAnimationSample/Effects/SoldierDissolve.vfx` et son catalogue, `CasaEngine.Demos/Demos/EffectAssetDemo.cs` (variable `CASAENGINE_VFX_DISSOLVE_SAMPLE`), `docs/engine/visual-effects.md`, `docs/engine/skinned-mesh-animation.md` (si elle décrit les teintes), `docs/engine/demos-check-notes.md`.
 - Étapes :
   1. L'échantillon joue trois variantes sur le soldat : opaque, `alpha` à opacité 0,6, `additive` en `nearest_layer`, chacune avec bord orangé, quantité de 0 à 1 en 14 pas à 15 pas par seconde.
-  2. Documenter la loi, les pistes, la clé, les limites (P2, P3, P4) et l'usage.
+  2. Documenter la loi, les pistes, la clé, l'usage et les limites : bruit discontinu entre maillages (P2), une octave (P3), bord qui remplace (P4), version v8 (P6), pas d'ombre en mode mélangé (P8), glissement sous morphose (P9).
 - Validation : démo lancée une fois ; `bash Tools/check-docs.sh --strict`.
 - Commit : `docs(effects): document and sample skinned mesh dissolve`
 
@@ -270,7 +281,7 @@ Aucun format de matériau ni de modèle ne change.
 - Objectif : faire valider l'aspect par l'auteur.
 - Étapes :
   1. Planche de captures de la démo : quantités 0 ; 0,25 ; 0,5 ; 0,75 ; 1, pour les trois variantes, plus une capture de l'aperçu de l'éditeur et un GIF.
-  2. Mesures écrites sous la planche : part des pixels du modèle restants à chaque quantité, couleur relevée dans la bande.
+  2. Mesures écrites sous la planche : part des pixels du modèle restants à chaque quantité, couleur relevée dans la bande. La planche dit que les variantes `alpha` et `additive` ne projettent pas d'ombre, comme avant ce chantier (P8) ; seule la variante opaque montre l'ombre rongée.
   3. Remettre la planche à l'auteur ; la tâche reste 🧪 jusqu'à sa réponse, citée mot pour mot dans ce plan.
 - Validation : réponse de l'auteur.
 - Commit : `docs(tasks): record the model dissolve recipe`
@@ -285,19 +296,19 @@ Aucun format de matériau ni de modèle ne change.
 
 ## Points ouverts
 
-Chacun a une recommandation, prise par défaut si l'auteur approuve le plan sans la changer.
+Chacun a une recommandation ; toutes sont retenues par l'approbation du 2026-12-22 (D5).
 
 | Réf | Sujet | Recommandation | Tâche |
 |---|---|---|---|
 | P1 | Source du bruit : (a) bruit de valeur 3D calculé dans le shader sur la position de liaison ; (b) texture 3D de bruit générée par le moteur ; (c) texture de bruit du projet lue aux UV. | **(a)** : aucune ressource ni registre de texture, fixé au corps, indépendant des UV. (b) n'a aucun précédent (`Texture3D` absent du moteur). (c) dépend du dépliage : des UV d'atlas ou superposés font des coutures et des motifs répétés ; elle reste une option additive plus tard (clé `dissolve_noise_texture`). | T1.1 |
 | P2 | Taille du bruit : en cellules sur la plus grande dimension de la boîte de liaison du modèle, ou en unités du modèle. | **Cellules sur la plus grande dimension**, défaut 8 : la même valeur donne le même grain quelle que soit l'échelle du modèle. Limite : un modèle fait de maillages dans des espaces de sommets différents aura un bruit discontinu entre eux. | T1.1, T1.3 |
-| P3 | Une ou deux octaves de bruit ; coût de `ps_3_0`. | **Une octave**, ajout d'une seconde seulement si la recette la demande et si le budget `ps_3_0` tient. La branche n'est prise que si la quantité est > 0 : coût nul sur les modèles non dissous. | T1.1 |
+| P3 | Une ou deux octaves de bruit ; coût de `ps_3_0`. | **Une octave**, ajout d'une seconde seulement si la recette la demande et si le budget `ps_3_0` tient. Le test de la quantité est sous `[branch]`, vérifié dans la sortie compilée : coût nul sur les modèles non dissous. Si `ps_3_0` ne suffit pas, T1.1 passe en ⚠️. | T1.1 |
 | P4 | Bord : remplace la couleur, ou s'ajoute (émission). | **Remplace**, non éclairé, après la teinte finale : le bord garde sa couleur quels que soient l'éclairage et la teinte du corps, comme la maquette ; en mode `additive` il s'ajoute de toute façon au décor. L'ajout pourra devenir une option (`dissolve_edge_mode`). | T1.1 |
 | P5 | Transport : un struct `SkinnedDissolve` dans une surcharge, ou cinq arguments de plus. | **Struct** : la chaîne de `AddMesh` a déjà cinq surcharges publiques ; un struct arrête sa croissance pour cet effet sans casser les signatures existantes. | T1.2 |
-| P6 | Numéro de version du `.vfx` : d'autres chantiers non fusionnés prévoient les v6 et v7. | **La prochaine version libre sur `main` au moment de T1.3**, demandée au coordinateur avant d'écrire la constante ; renumérotée à la fusion si un autre chantier passe avant. | T1.3 |
+| P6 | Numéro de version du `.vfx` : `effect-mesh-motion` prend les v6 et v7. | **Tranché par le coordinateur le 2026-12-22 : v8.** Une renumérotation à la fusion touche : la constante `DissolveVersion` et `CurrentVersion` (`VisualEffectAsset.cs`) ; l'ordre dans `Save` ; les tests qui vérifient la version ; le `"version"` de `SoldierDissolve.vfx` ; `docs/engine/visual-effects.md` et ADR-0359. Si ce chantier est fusionné avant `effect-mesh-motion`, le coordinateur choisit à la fusion : garder v8 avec un trou v6-v7 que le lecteur accepte sans clé nouvelle, ou passer en v6. | T1.3 |
 | P7 | Couleur du bord au-delà de 1 (HDR) si l'éditeur de couleur borne à 1. | **Admettre au-delà de 1 dans le format et le runtime** ; si l'éditeur de couleur borne, ajouter la saisie numérique des trois composantes pour cette piste seulement, sans changer l'éditeur de couleur commun. | T1.5 |
-| P8 | Ombre et pré-passe de profondeur : rejeter les mêmes pixels ou non. | **Les mêmes pixels** : une ombre ou une profondeur qui resterait entière contredirait l'image. Unity a un seuil d'ombre distinct ; il n'est pas proposé tant qu'aucun besoin ne le demande. | T1.1 |
-| P9 | Cibles de morphose : la position de liaison lue est celle du tampon de sommets, avant ou après morphose selon le chemin des morph targets. | **La lire telle que le vertex shader la reçoit** et noter la limite ; un modèle à morphose est hors du besoin. À vérifier en T1.1 ; si la morphose change la position d'entrée par image, le noter dans l'ADR. | T1.1 |
+| P8 | Ombre et pré-passe de profondeur : rejeter les mêmes pixels ou non. | **Les mêmes pixels** : une ombre ou une profondeur qui resterait entière contredirait l'image. Unity a un seuil d'ombre distinct ; il n'est pas proposé tant qu'aucun besoin ne le demande. En mode mélangé (`alpha`, `additive`, `subtractive`), le corps ne projette déjà aucune ombre (`:892-899`) : la règle ne vaut alors que pour la pré-passe de profondeur et la couche la plus proche, et la recette n'attend pas d'ombre. | T1.1, T1.2 |
+| P9 | Cibles de morphose : `SkinnedMeshAnimationRuntime` remplace le tampon de sommets par un tampon morphosé quand des morphs sont actives (`SkinnedMeshAnimationRuntime.cs:151-180`). | **Limite connue** : le bruit est lu sur la position que reçoit le vertex shader, donc après morphose ; il glisse sur les parties qu'une morphose déplace. Un modèle à morphose est hors du besoin. Écrite dans l'ADR-0359 et la documentation ; pas de position de liaison séparée dans ce chantier. | T0.1, T1.6 |
 | P10 | Part rongée en fonction de la quantité : un bruit de valeur ne se répartit pas uniformément, la part rongée n'est pas linéaire en `a`. | **Garder la loi simple** et mesurer la courbe en T1.7 ; l'auteur règle la forme par les clés et l'interpolation de la piste. Une égalisation dans le shader n'est ajoutée que si la recette l'exige. | T1.7 |
 
 ## Hors périmètre
