@@ -1,0 +1,459 @@
+# Plan agent IA — Fondus en secondes, transitions par masque, zones mortes d'axe et signaux de cinématique
+
+Statut : **proposé, non approuvé** (2026-12-22). Aucune modification de code avant l'approbation de l'auteur et sa demande explicite de départ.
+
+Ce fichier doit être mis à jour pendant le travail : l'icône au début de chaque tâche indique son statut courant.
+
+> **Quand écrire un plan** : dès que le travail demande plus d'un commit. En dessous, exécution directe avec le rapport de fin de tâche d'`AGENTS.md`.
+> **Avant d'écrire le plan** : poser toutes les questions en une seule fois ; ne rien inventer, ne rien supposer.
+> **Après approbation** : exécution autonome, tâche par tâche ; arrêt uniquement sur ⚠️ Blocked.
+
+## Objectif
+
+Cinq fonctions génériques, toutes exprimées en secondes, comme dans un moteur moderne (Unity, Unreal, Godot) :
+
+1. **E1 — Fondu d'écran en secondes à parité avec le fondu en frames** : l'action de cinématique `FadeScreen` gagne ce que `FadeScreenFrames` sait faire (couleur de départ explicite, alpha de départ et d'arrivée, calque, y compris au-dessus de l'UI, balayage depuis un bord), avec une durée en secondes.
+2. **E2 — Dépréciation puis retrait des API comptées en frames** (`ScreenEffectService.StartFadeFrames`, actions `WaitFrames` et `FadeScreenFrames`) : `[Obsolete]` et avertissement d'abord, note de migration, retrait seulement quand plus rien ne s'en sert.
+3. **E3 — Zone morte d'axe analogique avec remise à l'échelle** sur une entrée de mapping : seuils bas et haut, forme radiale (sur le stick entier) ou par axe. Le `dead_zone` actuel reste un seuil d'appui.
+4. **E5 — Transition d'écran par texture de masque (dégradé)** : une texture dont les niveaux de gris donnent l'ordre d'apparition, avancement en secondes, bord adouci, couleur, calque ; utilisable par les cinématiques et par l'API des effets d'écran.
+5. **E8 — Attente d'un signal dans une cinématique** : une action bloquante attend un signal nommé envoyé par le code de gameplay, pour qu'un système de jeu (par exemple un dialogue) retienne une séquence.
+
+Ce que le plan ne livre pas est dans « Hors périmètre ».
+
+## État vérifié du dépôt (2026-12-22, `main` = `521052afc`)
+
+Branche de travail `chantier/seconds-fades-mask-transitions-and-cutscene-signals`, créée depuis `main` dans un worktree dédié. Arbre propre à la création.
+
+### Effets d'écran (E1, E5)
+
+- `ScreenEffectService` (`CasaEngine/Framework/Rendering/ScreenEffects/ScreenEffectService.cs`) : un voile d'une couleur, sans type MonoGame (commentaire `:9-18`) ; alpha `A`, 255 par défaut (`:55`) ; calque `Layer` (`BelowUI` par défaut, `:71`) ; part couverte `Coverage` et bord `WipeEdge` (`:78-81`), lus par `GetCoveredArea` (`:89-129`).
+- Rampe en secondes : `StartFade` RVB (`:199-202`, alpha forcé à 255 au départ et à l'arrivée) et RVBA (`:211-244`). Elle **remet la couverture à 1** (`ResetCoverage`, `:215`) : aucun balayage en secondes n'existe.
+- Rampe en frames : `StartFadeFrames` (`:258-261`) et sa surcharge à balayage, bord, `fromCoverage` et `toCoverage` (`:272-324`). `Update` avance d'un pas par appel en mode frames et par le temps écoulé sinon (`:327-363`).
+- `ScreenEffectLayer` : `BelowUI` et `AboveUI` (`ScreenEffectLayer.cs`).
+- `ScreenEffectComponent` (`CasaEngine/Framework/Application/Components/ScreenEffectComponent.cs`) avance le service avec `gameTime.ElapsedGameTime` (`:102`), soumet le voile sous l'UI dans `Update` (`:106-126`) ou au-dessus dans `Draw` via `IPostUIOverlay` (`:175-198`) ; `SubmitOverlay` étire une texture (pixel blanc ou image) sur la zone couverte par `SpriteRendererComponent.DrawSprite`, sans effet propre (`:312-353`). `SetOverlayPicture` (`:81`, ADR-0284) étire une image avec la bande : ce n'est pas un masque fixe révélé (ADR-0284, « Consequences »). ADR-0284 rappelle qu'ADR-0172 a reporté un balayage par texture de masque.
+- Le moteur sait déjà dessiner une entrée de sprite avec un effet à part : chemin `ScreenTexelOwner` → `ScreenTexelSprite.fx` (`SpriteRendererComponent.cs:117`, `:434-459`, ADR-0301). Les shaders intégrés sont listés dans `BuiltInShaderCatalog` (`CasaEngine/Framework/Rendering/Shaders/BuiltInShaderCatalog.cs:28-44`). Aucun shader de transition par masque (`CasaEngine/Content/Shaders/*.fx`).
+- Aperçu des cinématiques dans l'éditeur : `CutscenePreviewEffectHost` fournit son propre `ScreenEffectService` (`CasaEngine.EditorServices/Cutscenes/CutscenePreviewEffectHost.cs:84`) ; `CutsceneScreenFadeOverlay` le dessine par un `SpriteBatch` et un pixel blanc (`CasaEngine.Editor/Runtime/Overlays/CutsceneScreenFadeOverlay.cs:104-125`). `ICutsceneEffectHost` est une interface publique (`CasaEngine/Framework/Cutscenes/ICutsceneEffectHost.cs:11-32`).
+- Écrans pilotés par les données : `fade_screen` lit déjà `from`, `to` (RVB ou RVBA), `layer`, `blend_mode`, `duration_seconds` (`CasaEngine/Framework/UI/MGUI/UIScreenAsset.cs:305-312`, ADR-0081).
+
+### Actions de fondu et d'attente (E1, E2)
+
+- `FadeScreen` : `R`, `G`, `B`, `DurationSeconds`, `BlendMode` (`CasaEngine/Framework/Cutscenes/FadeScreenCutsceneActionData.cs:15-28`) ; clés `r`, `g`, `b`, `duration_seconds`, `blend_mode` (`Serialization/CutsceneAssetJsonSerializer.cs:186-191` écriture, `:550-557` lecture).
+- Exécution de `FadeScreen` (`CutsceneActionCoroutineFactory.cs:145-152`, `FadeScreenInstruction` `:1973-2010`) : part de la couleur courante du service, appelle la surcharge RVB (alpha 255), ne touche pas au calque, démarre la rampe une mise à jour après avoir été atteinte (ADR-0088, « Consequences »), et finit sur son propre compteur `context.DeltaTime`, alors que le service avance sur `ElapsedGameTime`.
+- `FadeScreenFrames` : `From`, `To` (couleurs avec alpha), `Frames`, `Layer`, `BlendMode`, `WipeEdge`, `WipeFrom`, `WipeTo` (`FadeScreenFramesCutsceneActionData.cs:18-42`) ; lecture `:620-632` ; validation `CutsceneValidator.cs:159-164` et `:514-546` ; exécution dans la mise à jour atteinte (`CutsceneActionCoroutineFactory.cs:162-197`).
+- `WaitFrames` : `Frames` (`WaitFramesCutsceneActionData.cs:12`), exécution `CutsceneActionCoroutineFactory.cs:154-160`.
+- `Wait` en secondes : `WaitCutsceneActionData.cs` ; sur une horloge avancée par le jeu, il devient un nombre exact de pas (`WaitFor`, `CutsceneActionCoroutineFactory.cs:957-958` ; `CutsceneDirector.StepsFor`, `CutsceneDirector.cs:70-74`, ADR-0304). L'instruction de coroutine `WaitForFrames` (`CasaEngine/Framework/Scripting/Coroutines/WaitForFrames.cs`) sert donc aussi de mécanisme interne aux pas.
+- `CutsceneDirector.GetWorldTimeReason` refuse `FadeScreen` et `FadeScreenFrames` sur une horloge avancée par le jeu (`CutsceneDirector.cs:468-473`).
+- ADR-0088 (frames = une mise à jour de jeu), ADR-0172 (balayage d'un fondu en frames), ADR-0284 (image du voile).
+
+### Utilisateurs moteur des API en frames (E2)
+
+Recherche `rg "FadeScreenFrames|StartFadeFrames|WaitFrames|WaitForFrames"` hors `docs/`, fichiers de définition exclus :
+
+| Zone | Fichiers (occurrences) |
+|---|---|
+| Runtime | `CutsceneActionCoroutineFactory.cs` (7), `CutsceneValidator.cs` (12), `CutsceneAssetJsonSerializer.cs` (8), `CutsceneActionTypes.cs` (2), `CutsceneDirector.cs` (1), `ScreenEffectService.cs` (6), `WaitForFrames.cs` (2) |
+| Éditeur | `CasaEngine.EditorServices/Cutscenes/` : `CutsceneActionCatalog.cs` (5), `CutsceneActionDuration.cs` (3), `CutsceneActionPropertyEditor.cs` (13), `CutsceneActionSummary.cs` (2), `CutsceneReadOnlyDocumentBuilder.cs` (2), `CutsceneTimelineProjection.cs` (2) ; `CasaEngine.Editor/GameEditor.cs` (13) ne contient que des compteurs internes d'automatisation nommés `...WaitFrames`, sans rapport avec l'API |
+| Démos et samples | `CasaEngine.Demos/Demos/CutsceneManualClockDemo.cs:310` (`WaitFrames` à `int.MaxValue` pour tenir la boucle) ; `Projects/TimedScreenSample/Cutscenes/first.cutscene` et `second.cutscene` (4 chacun) et son `README.md` |
+| Tests | `CasaEngine.Tests/Cutscenes/FrameCutsceneActionsTests.cs` (38), `Rendering/ScreenEffects/ScreenEffectServiceTests.cs` (22), `ManualClockParallelTests.cs` (7), `ExitOnInputCutsceneActionTests.cs` (6), et 1 à 10 occurrences dans 23 autres fichiers de `CasaEngine.Tests` (cinématiques, éditeur de cinématiques, scène, coroutines) |
+
+Des consommateurs hors de ce dépôt peuvent écrire `FadeScreenFrames` et `WaitFrames` dans leurs fichiers `.cutscene` : le moteur ne peut pas les recenser (O8).
+
+### Signaux et directeur (E8)
+
+- `Event` lève `CutsceneDirector.EventRaised` sans attendre de réponse (`CutsceneActionCoroutineFactory.cs:436-444` ; `CutsceneDirector.cs:168`, `:625-646` ; clés `name`, `payload`, `Serialization/CutsceneAssetJsonSerializer.cs:700-706`, ADR-0302).
+- Le directeur offre `Play` (`CutsceneDirector.cs:183-292`), `Stop` (`:294-312`) et `Step` pour l'horloge avancée par le jeu (`:89-117`). Pas de pause, aucune action n'attend un signal (`rg "Signal" CasaEngine/Framework/Cutscenes` vide).
+- Les coroutines d'une cinématique ont le directeur pour propriétaire (`CutsceneDirector.cs:291`) ; `CoroutineManager.IsOwnerInactive` ne met en attente que les entités et composants inactifs (`CasaEngine/Framework/Scripting/Coroutines/CoroutineManager.cs:289-297`). `WaitUntil` existe (`WaitUntil.cs`).
+
+### Entrées (E3)
+
+- `InputMapping.DeadZone` (défaut 0,75, `CasaEngine/Framework/Input/InputMapping.cs:19`, `:24`) n'est qu'un **seuil d'appui** : `Pressed = valueRaw >= DeadZone`, et `Value` reste la valeur brute après `Invert` (`:52-58`). Clé `dead_zone` (`:70` lecture ; `CasaEngine.EditorServices/EditorAssetJsonSerializer.cs:175` écriture).
+- Un mapping analogique lit un seul axe (`AnalogAxis` : `MouseX`, `MouseY`, `MouseWheel`, `LeftStickX`, `LeftStickY`, `RightStickX`, `RightStickY`, `Triggers`, `CasaEngine/Engine/Input/AnalogAxis.cs`).
+- La manette est lue avec la zone morte fixe de MonoGame, `GamePadDeadZone.IndependentAxes` (`CasaEngine/Engine/Input/GamePad.cs:21`, `:98`, `:113`). Un état de manette injectable existe pour les tests (`IGamePadStateProvider`, `GamePadManager.Update`, `GamePadManager.cs:64`).
+- Aucun traitement de zone morte avec remise à l'échelle dans `CasaEngine/Framework/Input` ni `CasaEngine/Engine/Input`.
+
+### Plan moteur voisin
+
+`docs/tasks/ui-transitions-and-input-actions-tasks.md` (branche `chantier/ui-transitions-and-input-actions`, approuvé avec ses recommandations, non lancé) :
+
+- sa T1.1 ajoute `additional_bindings` à une entrée de mapping, chaque liaison étant un `key_button` ou un demi-axe `{ "analog_axis", "invert", "dead_zone" }`, et touche `InputMapping.cs`, `EditorAssetJsonSerializer.cs`, `ButtonsMappingAssetLoaderTests.cs` ;
+- son point O2 écarte l'hystérésis du seuil ;
+- sa fonction 2 bloque l'entrée pendant `wait_fade`, qui lit `ScreenEffectService.IsFading` ;
+- ses T2.1 et T2.2 touchent `UIScreenAsset.cs` et `DataDrivenScreen.cs`.
+
+Voir « Séquencement avec le plan voisin ».
+
+## Comment les moteurs modernes le font
+
+Affirmations sûres seulement ; ce qui n'est pas certain est marqué « à vérifier ».
+
+### E1 — fondu en secondes
+
+- **Unreal** : `APlayerCameraManager::StartCameraFade(FromAlpha, ToAlpha, Duration, Color, bShouldFadeAudio, bHoldWhenFinished)`, durée en secondes, alpha de départ et d'arrivée explicites. Sequencer a une piste Fade (valeur 0 à 1 et couleur, clés en temps).
+- **Unity** : pas de fondu d'écran intégré ; l'usage est une `Image` plein écran sur un `Canvas` d'ordre élevé, dont on anime la couleur ou l'alpha d'un `CanvasGroup` en secondes (`Graphic.CrossFadeAlpha`, `CrossFadeColor`).
+- **Godot** : un `ColorRect` plein écran sur un `CanvasLayer` dont `layer` le place au-dessus ou au-dessous de l'UI, animé par un `Tween` (`tween_property(rect, "modulate", ...)`) ou un `AnimationPlayer`, durées en secondes.
+- Commun : départ et arrivée explicites (couleur et alpha), durée en secondes, ordre de dessin réglable.
+
+### E2 — pas d'unité frame
+
+- Les trois moteurs expriment les durées de gameplay et de séquence en secondes (`Time.deltaTime`, `DeltaSeconds`, `delta`). Un compteur de frames existe pour le diagnostic (`Time.frameCount` de Unity, `Engine.get_process_frames()` de Godot), pas comme unité de durée d'une séquence.
+- Dépréciation : `[Obsolete]` est la pratique .NET, utilisée par Unity pour ses API (`[System.Obsolete]` puis retrait dans une version majeure).
+
+### E3 — zone morte avec remise à l'échelle
+
+- **Unity Input System** : processeur `AxisDeadzone` (float) et `StickDeadzone` (Vector2, radial), paramètres `min` et `max` ; sous `min` la valeur vaut 0, au-dessus de `max` elle vaut 1, entre les deux elle est remise à l'échelle sur 0..1. Valeurs par défaut prises dans `InputSettings.defaultDeadzoneMin` et `defaultDeadzoneMax` (0,125 et 0,925, à vérifier).
+- **Unreal Enhanced Input** : modificateur Dead Zone, `LowerThreshold`, `UpperThreshold` et `Type` (`Axial`, `Radial` ; `UnscaledRadial` dans les versions récentes, à vérifier), avec remise à l'échelle entre les deux seuils.
+- **Godot** : chaque action a un `deadzone` ; `Input.get_vector(negative_x, positive_x, negative_y, positive_y, deadzone)` applique une zone morte circulaire au vecteur. La remise à l'échelle de `get_action_strength` entre la zone morte et 1 est à vérifier.
+- Commun : seuils bas et haut, forme radiale pour un stick (le vecteur entier) ou axiale, remise à l'échelle continue, distincte du seuil d'appui d'une action numérique.
+
+### E5 — transition par masque
+
+- **Unity** : pas de transition intégrée ; l'usage courant est une `Image` plein écran dont le matériau échantillonne une texture en niveaux de gris et la compare à un paramètre d'avancement animé (Shader Graph ou shader d'UI). URP a une Full Screen Pass Renderer Feature pour un matériau plein écran (2022.2 et après, à vérifier).
+- **Godot** : un `ColorRect` sur un `CanvasLayer` avec un `ShaderMaterial` `canvas_item` qui échantillonne une texture de masque et un `uniform float progress` animé par `Tween` ou `AnimationPlayer` ; `smoothstep` donne le bord adouci. Pratique documentée par la communauté, pas un nœud intégré.
+- **Unreal** : une `Image` UMG avec un matériau d'UI (texture de masque, paramètre scalaire d'avancement) animé par une animation UMG ou par `SetScalarParameterValue` sur une instance dynamique.
+- Commun : texture en niveaux de gris = ordre d'apparition, avancement 0..1 piloté en secondes, largeur de bord adouci, couleur, ordre de dessin par rapport à l'UI.
+
+### E8 — séquence retenue par le gameplay
+
+- **Unity Timeline** : `SignalEmitter` et `SignalReceiver` envoient des signaux de la timeline vers le jeu ; pour attendre le jeu, on appelle `PlayableDirector.Pause()` puis `Resume()`. Pas de bloc « attendre un signal » intégré (à vérifier).
+- **Unreal Sequencer** : pistes d'événements (Event Track) vers le Blueprint ; `ULevelSequencePlayer::Pause()` puis `Play()` pour attendre le jeu.
+- **Godot** : pistes d'appel de méthode d'`AnimationPlayer`, `pause()` puis `play()` ; en script, `await` d'un signal suspend une coroutine jusqu'à son émission.
+- Commun : la séquence lève des événements vers le jeu, et le jeu la retient (pause, ou attente explicite d'un signal) puis la relâche.
+
+## Décisions verrouillées
+
+Aucune : les choix sont dans « Points à valider ». Contraintes de cadrage données par l'auteur :
+
+| Réf | Contrainte |
+|---|---|
+| C1 | Chaque fonction est générique et décrite comme un moteur moderne l'offrirait ; durées en secondes, aucune unité frame nouvelle. |
+| C2 | Formats additifs : un fichier existant se charge et joue comme avant, sauf ce qu'un ADR dit explicitement (E2). |
+| C3 | API publique : changements additifs ; retrait seulement par E2, après `[Obsolete]` et note de migration. |
+| C4 | E3 reste compatible avec `additional_bindings` du plan voisin. |
+
+## Points à valider (avec recommandation)
+
+| Réf | Sujet | Options | Recommandation |
+|---|---|---|---|
+| P1 | Forme de E1 | (a) clés optionnelles sur `FadeScreen` : `from`, `to` (`[r, g, b]` ou `[r, g, b, a]`, comme `fade_screen` des écrans), `layer`, `wipe_edge`, `wipe_from`, `wipe_to` ; `r`, `g`, `b` restent lus ; (b) nouvelle action | **(a)** : un seul fondu en secondes, mêmes clés que `FadeScreenFrames` et que `fade_screen`. `to` et `r`/`g`/`b` ensemble sont une erreur de validation. |
+| P2 | Moment du départ de la rampe | (a) forme explicite (`from` présent) : rampe démarrée dans la mise à jour où l'action est atteinte, comme `FadeScreenFrames` (ADR-0088) ; forme ancienne inchangée ; (b) toutes les `FadeScreen` démarrent dans la mise à jour atteinte | **(a)** : aucun fichier existant ne change de comportement ; la forme explicite ne dépend pas du fondu précédent. |
+| P3 | Fin de l'action | (a) l'action finit quand **sa** rampe atteint la cible dans le service (numéro de rampe, pas seulement `IsFading`) ; (b) compteur propre comme aujourd'hui | **(a)** : une seule horloge, celle qui dessine (O1). Un fondu remplacé par un autre termine l'action qui attendait. |
+| P4 | Forme de E8 | (a) action `WaitSignal` (`name`, `timeout_seconds` optionnel) et méthode publique `CutsceneDirector.Signal(string name)` ; (b) clé `wait_signal` sur `Event` (lever puis attendre) ; (c) les deux | **(a)**, avec la mémorisation de P5 : une action, une API, utilisable aussi sans `Event` avant elle. |
+| P5 | Signal reçu avant que l'action soit atteinte | (a) mémorisé pour la lecture en cours, consommé une fois par le premier `WaitSignal` du même nom ; effacé à chaque `Play` et `Stop` ; (b) perdu | **(a)** : un gestionnaire d'`Event` qui répond tout de suite ne bloque pas la séquence pour toujours. |
+| P6 | Délai dépassé | (a) `timeout_seconds` optionnel ; à l'échéance l'action finit et `ActionEnded` porte la raison `Timeout`, comme `NavigateTo` ; (b) échec de la lecture | **(a)**. Sans `timeout_seconds`, l'attente est sans fin. |
+| P7 | Pause et reprise du directeur | (a) hors de ce plan ; (b) `Pause()`, `Resume()`, `IsPaused` limités aux coroutines et à l'horloge de la lecture | **(a)** : une pause juste doit aussi suspendre les clips, les déplacements, l'audio et les fondus déjà lancés, comme `PlayableDirector.Pause` ; c'est un chantier à part. `WaitSignal` couvre le besoin de blocage. |
+| P8 | Forme de E5 | (a) clés optionnelles sur `FadeScreen` : `mask` (texture), `mask_from`, `mask_to` (part couverte 0..1), `mask_softness`, `mask_invert` ; (b) nouvelle action `ScreenTransition` | **(a)** : un balayage depuis un bord est un cas particulier de masque ; même couleur, calque, mélange et durée. `mask` et `wipe_edge` ensemble sont une erreur. |
+| P9 | Source du masque | (a) un asset texture du projet ; (b) en plus, dégradés générés (linéaire orienté, radial) sans asset | **(a)** ; (b) dans un plan à part si un projet en a besoin. Le sample fournit une image de masque générée par script. |
+| P10 | Qui porte la texture du masque | (a) `ScreenEffectService` garde une référence à un petit type moteur `ScreenTransitionMask` (texture et rectangle source), lu par le composant et par l'aperçu de l'éditeur ; la rampe reste testable avec une texture nulle ; (b) le composant, comme `SetOverlayPicture` (ADR-0284) | **(a)** : l'hôte de cinématique (`ICutsceneEffectHost`) ne fournit que le service ; (b) obligerait à changer cette interface publique. |
+| P11 | Placement du masque | (a) étiré sur la vue entière ; (b) option de recadrage selon le rapport d'aspect | **(a)** ; (b) si besoin. |
+| P12 | Masque dans `fade_screen` des écrans | (a) plus tard, après le plan voisin ; (b) dans ce plan | **(a)** : le plan voisin modifie `UIScreenAsset.cs` et `DataDrivenScreen.cs`. |
+| P13 | Forme de E3 | (a) objet optionnel `axis_dead_zone` sur une entrée analogique : `{ "shape": "Radial" \| "Axial", "lower": 0.2, "upper": 1.0 }` ; en `Radial`, la norme du stick entier (axe partenaire de la même manette) est remise à l'échelle et la composante de l'axe du mapping est rendue ; (b) un nouveau type d'action 2D | **(a)** : additif, sans nouveau type d'action ; la forme radiale a besoin du stick entier, que la manette fournit. Refusé (erreur de chargement avec contexte) sur `MouseX`, `MouseY`, `MouseWheel` ; `Triggers` en `Axial` seulement. |
+| P14 | Lecture brute du stick | (a) la manette garde aussi un état lu avec `GamePadDeadZone.None`, utilisé seulement par une entrée qui a `axis_dead_zone` ; les autres gardent `IndependentAxes` ; (b) tout passer en `None` | **(a)** : sans lecture brute, la zone morte de MonoGame s'ajoute à la nôtre ; (b) changerait toutes les entrées existantes (O3). |
+| P15 | Ordre des traitements | lecture brute → `axis_dead_zone` → `invert` → seuil d'appui `dead_zone` | Recommandé, et le même ordre pour un demi-axe d'`additional_bindings`. Le nom `dead_zone` ne change pas (§9.7) ; la doc dit qu'il est un seuil d'appui. |
+| P16 | `WaitForFrames` (coroutine) et `PlayElapsedFrames` | (a) gardés, non dépréciés ; (b) dépréciés aussi | **(a)** : `WaitForFrames` sert aux pas exacts de l'horloge avancée par le jeu (`CutsceneActionCoroutineFactory.cs:957-958`) ; `PlayElapsedFrames` est un compteur de diagnostic. |
+| P17 | Sévérité à la dépréciation | (a) avertissement de validation sur chaque `WaitFrames` et `FadeScreenFrames`, la lecture continue ; actions retirées du menu d'ajout de l'éditeur, toujours éditables ; (b) rien avant le retrait | **(a)**. |
+| P18 | Après le retrait | (a) `WaitFrames` et `FadeScreenFrames` deviennent des types inconnus : erreur de validation qui renvoie à la note de migration ; (b) convertisseur automatique frames → secondes | **(a)** : une frame n'a pas de durée fixe (ADR-0088), la conversion demande une cadence que seul l'auteur du contenu connaît. |
+
+## Séquencement avec le plan voisin
+
+- **E1, E2, E8** : aucun fichier commun avec le plan voisin. Indépendants.
+- **E5** : le plan voisin lit `ScreenEffectService.IsFading` pour `wait_fade` et le blocage de l'entrée. Une transition par masque doit donc mettre `IsFading` à vrai pendant sa rampe (T3.1). Le masque dans `fade_screen` des écrans attend le plan voisin (P12).
+- **E3** : même fichier que la T1.1 voisine (`InputMapping.cs`, `EditorAssetJsonSerializer.cs`, `ButtonsMappingAssetLoaderTests.cs`). Recommandé : faire la phase 4 après la fusion de la T1.1 voisine dans `main`, rebaser, puis appliquer `axis_dead_zone` à l'entrée et à chaque demi-axe d'`additional_bindings` (T4.3). Si la phase 4 passe avant, la T4.3 est reportée au plan voisin (O6).
+- Ordre recommandé : Phase 0 → 1 (E1) → 2 (E8) → 3 (E5) → 4 (E3) → 5 (E2). E2 vient en dernier : la migration des tests de l'horloge avancée par le jeu remplace `WaitFrames` à `int.MaxValue` par `WaitSignal` sans signal (E8) et les autres par `Wait` en secondes.
+
+## Règles d'exécution pour l'agent
+
+- **Branche dédiée `chantier/seconds-fades-mask-transitions-and-cutscene-signals`**, créée depuis `main` (`521052afc`). Ne jamais committer sur `main`.
+- **Une seule tâche à la fois.** Avant de commencer une tâche, remplacer son icône `⏳` par `🚧`. À la fin, lancer la validation indiquée, remplacer l'icône par `✅`, `🧪` ou `⚠️`, ajouter une courte note de validation sous la tâche, puis **créer un commit dédié** qui inclut la mise à jour de ce fichier.
+- **Un commit par tâche**, atomique et compilable, message en anglais au format `type(area): summary`.
+- **Ne jamais pousser.** Le merge sur `main` reste une décision humaine.
+- **Ne rien inventer** : toute API, tout fichier, toute règle utilisée existe dans le dépôt, vient d'une réponse de l'auteur, ou d'une doc officielle citée (URL). Sinon : ⚠️ Blocked, question dans « Points ouverts », arrêt.
+- **Build obligatoire** avant ✅ dès que du code est touché : `dotnet build CasaEngine.MonoGame.sln`, et `dotnet build CasaEngine.Editor.MonoGame.sln` pour toute tâche qui touche `CasaEngine.EditorServices`, `CasaEngine.Editor` ou un shader ; **tests** `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj`.
+- Vérification visuelle manquante : `🧪 Needs testing`, avec ce qui manque.
+- **Ne jamais laisser une tâche en 🚧** en fin de session.
+- `git add` fichier par fichier.
+- **Langue** : ce plan en français ; code, commits, docs de `docs/` et ADR en anglais.
+- Rappel moteur : pas d'allocation, de LINQ ni de closure dans `Update`, `Draw` et la lecture des entrées ; restaurer tout état GPU modifié ; le runtime ne dépend pas de l'éditeur ; sérialisation additive.
+
+## Légende des statuts
+
+- ⏳ Todo : pas encore commencé.
+- 🚧 In progress : en cours de modification locale.
+- 🧪 Needs testing : code écrit, validation incomplète ou en attente.
+- ✅ Done : code validé, build/tests OK, commit effectué.
+- ⚠️ Blocked : bloqué par une erreur non résolue ou une décision manquante.
+
+## Validation globale
+
+- `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Editor.MonoGame.sln` : 0 erreur.
+- `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj` : tous les tests passent, nouveaux tests compris.
+- `bash Tools/check-docs.sh --strict` : sans erreur.
+- Smoke : `dotnet run --project CasaEngine.Launcher -- Projects/TimedScreenSample/TimedScreenSample.json` : fondus en secondes au-dessus de l'UI, un balayage en secondes, une transition par masque ; la démo des signaux attend une touche ; la démo d'entrée montre la valeur brute et la valeur traitée du stick.
+
+---
+
+## Phase 0 — ADR
+
+### ⏳ T0.1 — ADR des cinq décisions
+
+- Objectif : enregistrer les choix validés de P1 à P18 avant le code.
+- Fichiers : `docs/decisions/<n>-cutscene-screen-fades-in-seconds-match-frame-fades.md`, `<n+1>-frame-counted-cutscene-and-fade-apis-are-deprecated.md`, `<n+2>-analog-mappings-rescale-through-an-axis-dead-zone.md`, `<n+3>-screen-fades-can-reveal-through-a-mask-texture.md`, `<n+4>-a-cutscene-can-wait-for-a-signal-from-the-game.md`, `docs/decisions/README.md`. Numéros pris à la suite du dernier ADR de `main` au moment de l'écriture (0333 au 2026-12-22), et à revoir si le plan voisin a déjà pris les suivants.
+- Étapes :
+  1. Écrire les ADR (skill `adr`, modèle `docs/decisions/template.md`), statut `Proposed`, chacun avec « How modern engines do it », clés de format ajoutées, API ajoutées, note de migration.
+  2. ADR de E2 : liste des utilisateurs du moteur (table de « État vérifié »), étapes `[Obsolete]` puis retrait, condition du retrait (T5.3), migration `frames` → `seconds` laissée à l'auteur du contenu (P18).
+  3. Index.
+- Validation : `bash Tools/check-docs.sh --strict`.
+- Commit : `docs(decisions): record seconds fades, frame API deprecation, axis dead zones, mask transitions and cutscene signals`
+
+---
+
+## Phase 1 — E1 : fondu en secondes à parité
+
+### ⏳ T1.1 — Service : balayage et numéro de rampe en secondes
+
+- Objectif : `ScreenEffectService` sait faire en secondes tout ce qu'il fait en frames.
+- Fichiers : `CasaEngine/Framework/Rendering/ScreenEffects/ScreenEffectService.cs`, `CasaEngine.Tests/Rendering/ScreenEffects/ScreenEffectServiceTests.cs`.
+- Étapes :
+  1. Surcharge additive `StartFade(fromR, fromG, fromB, fromA, toR, toG, toB, toA, float durationSeconds, SpriteBlendMode blend, ScreenWipeEdge edge, float fromCoverage, float toCoverage)`, mêmes validations que la surcharge en frames (`:274-287`) ; la couverture suit la progression comme dans `Update` (`:355-357`).
+  2. Propriété `RampSerial` (entier incrémenté à chaque `StartFade`, `StartFadeFrames`, `SetOverlay`, `Clear`) pour qu'une action sache si sa rampe est finie ou remplacée (P3).
+  3. Les surcharges existantes ne changent pas.
+  4. Tests : balayage en secondes à mi-parcours et à l'arrivée, durée nulle, couverture invalide refusée, numéro de rampe.
+- Validation : build, tests.
+- Commit : `feat(rendering): ramp a screen wipe over seconds`
+
+### ⏳ T1.2 — Action `FadeScreen` : départ, alpha, calque, balayage
+
+- Objectif : la forme explicite de `FadeScreen` (P1, P2, P3).
+- Fichiers : `CasaEngine/Framework/Cutscenes/FadeScreenCutsceneActionData.cs`, `Serialization/CutsceneAssetJsonSerializer.cs`, `CutsceneValidator.cs`, `CutsceneActionCoroutineFactory.cs`, `CasaEngine.Tests/Cutscenes/ScreenAndWorldCutsceneActionsTests.cs` (ou un fichier de test voisin `SecondsFadeCutsceneActionTests.cs`).
+- Étapes :
+  1. Données : `From`, `To` (`Color?`), `Layer`, `WipeEdge`, `WipeFrom`, `WipeTo` (nullables) et `FormatErrors`, sur le modèle de `FadeScreenFramesCutsceneActionData.cs:18-48`.
+  2. Lecture et écriture avec les lecteurs existants (`ReadColor`, `ReadEnum`, `ReadNumber`, comme `:620-632`) ; une clé absente n'est pas écrite ; `r`, `g`, `b` restent lus et écrits seulement s'ils étaient la forme du fichier.
+  3. Validation : `to` et `r`/`g`/`b` ensemble refusés ; `wipe_from` et `wipe_to` requis avec `wipe_edge`, de 0 à 1 (réutiliser `ValidateWipe`, `CutsceneValidator.cs:514-546`) ; `duration_seconds` ≥ 0.
+  4. Exécution de la forme explicite : calque posé et rampe démarrée dans la mise à jour atteinte ; fin quand la rampe de l'action est finie ou remplacée (`RampSerial`). Forme ancienne inchangée.
+  5. Tests : la forme ancienne donne exactement les mêmes valeurs qu'avant ; forme explicite au-dessus de l'UI, alpha de départ et d'arrivée, balayage, durée nulle, fichier aller-retour, erreurs de validation.
+- Validation : build, tests.
+- Commit : `feat(cutscenes): fade the screen over seconds from an explicit colour, layer and wipe`
+
+### ⏳ T1.3 — Éditeur : nouvelles clés de `FadeScreen`
+
+- Objectif : l'éditeur de cinématiques montre et modifie les nouvelles clés ; l'aperçu les dessine.
+- Fichiers : `CasaEngine.EditorServices/Cutscenes/CutsceneActionPropertyEditor.cs`, `CutsceneActionSummary.cs`, `CutsceneReadOnlyDocumentBuilder.cs`, `CutsceneActionDuration.cs`, tests liés dans `CasaEngine.Tests/EditorServices/Cutscenes/`.
+- Étapes :
+  1. Propriétés de la forme explicite, sur le modèle de celles de `FadeScreenFrames`.
+  2. Résumé (`from → to  durée s`), document en lecture seule, durée (inchangée : `duration_seconds`).
+  3. Aperçu : `CutsceneScreenFadeOverlay` lit déjà `Layer`, `A` et `GetCoveredArea` ; vérifier par un test qu'un balayage en secondes y est couvert.
+- Validation : build des deux solutions, tests ; ouverture d'un `.cutscene` à la forme explicite dans l'éditeur (🧪 si non faite).
+- Commit : `feat(editor): edit the colour, layer and wipe of a seconds screen fade`
+
+### ⏳ T1.4 — Sample et documentation
+
+- Objectif : démontrer E1.
+- Fichiers : `Projects/TimedScreenSample/Cutscenes/first.cutscene`, `second.cutscene`, `Projects/TimedScreenSample/README.md`, `docs/engine/screen-effects.md`, `docs/engine/cutscene_commandes_sequentielles_async_coroutine.md`.
+- Étapes :
+  1. Passer les deux cinématiques du sample en `FadeScreen` explicite et en `Wait` (secondes), au-dessus de l'UI ; ajouter un balayage en secondes dans `second.cutscene`.
+  2. README : la séquence est en secondes.
+  3. Docs : forme explicite, exemple JSON, limites ; en-tête `Verified against` mis à jour.
+- Validation : `check-docs --strict` ; sample lancé, les deux mondes s'enchaînent avec leurs fondus (🧪 si la vue manque).
+- Commit : `docs(samples): chain the timed screens with seconds fades`
+
+---
+
+## Phase 2 — E8 : attente d'un signal
+
+### ⏳ T2.1 — `CutsceneDirector.Signal` et action `WaitSignal`
+
+- Objectif : le jeu relâche une séquence retenue (P4, P5, P6).
+- Fichiers : `CasaEngine/Framework/Cutscenes/CutsceneDirector.cs`, nouveau `WaitSignalCutsceneActionData.cs`, `CutsceneActionTypes.cs`, `Serialization/CutsceneAssetJsonSerializer.cs`, `CutsceneValidator.cs`, `CutsceneActionCoroutineFactory.cs`, nouveau `CasaEngine.Tests/Cutscenes/WaitSignalCutsceneActionTests.cs`.
+- Étapes :
+  1. Format : `{ "type": "WaitSignal", "name": "…", "timeout_seconds": 2.5 }` ; `name` requis et non vide ; `timeout_seconds` > 0 s'il est donné.
+  2. `public void Signal(string name)` : sans lecture en cours, ne fait rien ; sinon mémorise le nom pour la lecture en cours (compteur par nom, conteneur réutilisé, effacé à `Play`, `Stop` et fin de lecture). `public bool IsWaitingForSignal(string name)` pour le diagnostic.
+  3. Exécution : consomme un signal mémorisé s'il y en a un, sinon attend ; l'attente est vérifiée à chaque mise à jour du directeur, horloge avancée par le jeu comprise (pas de refus dans `GetWorldTimeReason`) ; `timeout_seconds` passe par `WaitFor` (`:957-958`), donc en pas exacts sur l'horloge avancée par le jeu ; `ActionEnded` avec la raison `Signal` ou `Timeout`.
+  4. Snapshot de débogage : action active `WaitSignal` et nom attendu.
+  5. Tests : signal avant et après l'action, deux signaux pour deux attentes, signal d'un autre nom ignoré, délai sur les deux horloges, `Stop` pendant l'attente, `Signal` appelé dans un gestionnaire d'`EventRaised`, `Play` qui efface les signaux mémorisés, branches de `Parallel`.
+- Validation : build, tests.
+- Commit : `feat(cutscenes): wait for a signal from the game`
+
+### ⏳ T2.2 — Éditeur : `WaitSignal`
+
+- Objectif : ajouter et modifier l'action ; l'aperçu peut envoyer le signal.
+- Fichiers : `CasaEngine.EditorServices/Cutscenes/CutsceneActionCatalog.cs`, `CutsceneActionPropertyEditor.cs`, `CutsceneActionSummary.cs`, `CutsceneReadOnlyDocumentBuilder.cs`, `CutsceneActionDuration.cs`, `CutsceneTimelineProjection.cs`, tests liés.
+- Étapes :
+  1. Catalogue (catégorie du minutage), propriétés `name` et `timeout_seconds`, résumé.
+  2. Durée inconnue sur la timeline : représentation à décider après lecture de l'existant pour `ExitOnInput` et `Event` (O5).
+  3. Aperçu : bouton ou commande « Send signal » qui appelle `Signal(name)` sur le directeur de l'aperçu ; si l'aperçu par relecture (ADR-0138) ne le permet pas, consigner la limite.
+- Validation : build des deux solutions, tests ; aperçu à la main (🧪 si non fait).
+- Commit : `feat(editor): edit and preview the cutscene signal wait`
+
+### ⏳ T2.3 — Démo et documentation
+
+- Objectif : démontrer E8.
+- Fichiers : `CasaEngine.Demos/Demos/CutsceneRolesDemo.cs` (ou une démo voisine si sa structure ne s'y prête pas, à décider à la lecture), `docs/engine/cutscene_commandes_sequentielles_async_coroutine.md`.
+- Étapes :
+  1. Une séquence lève un `Event` « ask », la démo affiche « Press Enter to continue », puis `WaitSignal` « answered » ; Entrée appelle `Signal("answered")` par une action du mapping de la démo.
+  2. Doc : action, API, mémorisation, délai, exemple, limites (pas de pause du directeur, P7).
+- Validation : `check-docs --strict` ; démo lancée, la séquence attend puis repart (🧪 si la vue manque).
+- Commit : `docs(demos): hold a cutscene until the game signals`
+
+---
+
+## Phase 3 — E5 : transition par masque
+
+### ⏳ T3.1 — Service et composant : état du masque
+
+- Objectif : rampe de la part couverte par le masque, en secondes (P8, P10).
+- Fichiers : `CasaEngine/Framework/Rendering/ScreenEffects/ScreenEffectService.cs`, nouveau `ScreenTransitionMask.cs`, `ScreenEffectServiceTests.cs`.
+- Étapes :
+  1. `ScreenTransitionMask` : texture et rectangle source, sans propriété du service sur la texture (ADR-0284).
+  2. Surcharge `StartFade(…, float durationSeconds, SpriteBlendMode blend, ScreenTransitionMask mask, float fromCoverage, float toCoverage, float softness, bool invert)` ; propriétés `Mask`, `MaskSoftness`, `MaskInvert` ; `Coverage` porte l'avancement ; `IsFading` vrai pendant la rampe (compatibilité avec `wait_fade` du plan voisin).
+  3. Les autres façons de poser le voile retirent le masque, comme elles remettent la couverture à 1 (`ResetCoverage`).
+  4. Tests avec un masque à texture nulle : avancement, arrivée exacte, douceur bornée à 0..1, masque retiré par `SetOverlay`, `Clear` et `StartFade`.
+- Validation : build, tests.
+- Commit : `feat(rendering): ramp a screen transition through a mask`
+
+### ⏳ T3.2 — Shader et dessin, sous et au-dessus de l'UI, et dans l'aperçu
+
+- Objectif : dessiner le voile masqué.
+- Fichiers : nouveau `CasaEngine/Content/Shaders/ScreenTransitionMask.fx`, `CasaEngine/Framework/Rendering/Shaders/BuiltInShaderCatalog.cs` (selon O7), `CasaEngine/Framework/Application/Components/SpriteRendererComponent.cs`, `ScreenEffectComponent.cs`, `CasaEngine.Editor/Runtime/Overlays/CutsceneScreenFadeOverlay.cs`, tests de soumission (`ScreenEffectComponentSubmissionTests.cs`).
+- Étapes :
+  1. Pixel : `m` = niveau de gris du masque (inversé si `invert`) ; part couverte `c` = avancement ; alpha = couleur.a × `smoothstep(c - s, c + s, …)` selon une formule écrite dans l'ADR, qui donne tout couvert à 1 et rien à 0 quelle que soit la douceur ; pipeline de couleur posé comme `ScreenTexelSprite.fx` (`PoseColorPipeline`).
+  2. Entrée de sprite avec effet à part, sur le modèle du chemin `ScreenTexelOwner` (`SpriteRendererComponent.cs:434-459`) ; mélange du service ; `ignoresDepth` comme le voile.
+  3. Aperçu de l'éditeur : même shader par une technique compatible `SpriteBatch` (O7) ; états du device restaurés (`GraphicsStateGuard`).
+  4. Tests : soumission avec masque (texture, paramètres, tri), sans masque inchangée.
+- Validation : build des deux solutions, tests ; vue d'un masque à mi-parcours (🧪 si la vue manque).
+- Commit : `feat(rendering): draw a screen transition through a mask texture`
+
+### ⏳ T3.3 — Clés de masque sur `FadeScreen`
+
+- Objectif : une cinématique lance la transition (P8, P9, P11).
+- Fichiers : `FadeScreenCutsceneActionData.cs`, `Serialization/CutsceneAssetJsonSerializer.cs`, `CutsceneValidator.cs`, `CutsceneActionCoroutineFactory.cs`, tests de cinématique.
+- Étapes :
+  1. Clés `mask` (id ou nom d'un asset texture), `mask_from`, `mask_to` (0..1, requis avec `mask`), `mask_softness` (0..1, défaut 0,1 à valider avec l'ADR), `mask_invert` (défaut false). Valable seulement en forme explicite (P1).
+  2. Validation : `mask` et `wipe_edge` ensemble refusés ; valeurs hors bornes refusées.
+  3. Résolution de la texture au départ de l'action ; texture inconnue = échec de la lecture avec la raison, comme un mapping inconnu d'`ExitOnInput` (`CutsceneActionCoroutineFactory.cs:1844`, O2).
+  4. Tests : aller-retour, erreurs, rampe démarrée avec le masque, échec sur texture inconnue.
+- Validation : build, tests.
+- Commit : `feat(cutscenes): reveal the screen through a mask texture`
+
+### ⏳ T3.4 — Éditeur : clés de masque
+
+- Fichiers : `CasaEngine.EditorServices/Cutscenes/CutsceneActionPropertyEditor.cs`, `CutsceneActionSummary.cs`, `CutsceneReadOnlyDocumentBuilder.cs`, tests liés.
+- Étapes : propriétés, choix de la texture parmi les assets, résumé ; aperçu déjà couvert par T3.2.
+- Validation : build des deux solutions, tests ; aperçu à la main (🧪 si non fait).
+- Commit : `feat(editor): edit the mask of a screen transition`
+
+### ⏳ T3.5 — Sample, démo et documentation
+
+- Fichiers : `Projects/TimedScreenSample/` (image de masque générée, `AssetInfos.json`, `first.cutscene`), `CasaEngine.Demos/Demos/TileMapDemo.cs` (touche de démonstration de l'API), `docs/engine/screen-effects.md`.
+- Étapes :
+  1. Image de masque 256×256 en niveaux de gris (dégradé diagonal et bruit), produite par un script décrit dans le README du sample.
+  2. `first.cutscene` : apparition de l'écran par le masque, au-dessus de l'UI.
+  3. `TileMapDemo` : une touche lance la même transition par l'API.
+  4. Doc : clés, API, formule, limites (étirement sur la vue, P11).
+- Validation : `check-docs --strict` ; sample et démo lancés (🧪 si la vue manque).
+- Commit : `docs(samples): show a screen transition through a mask`
+
+---
+
+## Phase 4 — E3 : zone morte d'axe
+
+### ⏳ T4.1 — Manette : lecture brute du stick
+
+- Objectif : P14.
+- Fichiers : `CasaEngine/Engine/Input/GamePad.cs`, tests d'entrée (`CasaEngine.Tests/Input/`).
+- Étapes :
+  1. Garder l'état actuel ; lire en plus l'état `GamePadDeadZone.None` par `IGamePadStateProvider` dans `Update` (`:110-114`) ; exposer `RawLeftStick`, `RawRightStick`, `RawLeftTrigger`, `RawRightTrigger`.
+  2. Mesurer le coût d'un second `GetState` par manette (O3) ; si ce coût n'est pas négligeable, ne lire l'état brut que si une entrée le demande.
+  3. Tests par un fournisseur d'état injecté.
+- Validation : build, tests.
+- Commit : `feat(input): read raw stick values next to the filtered ones`
+
+### ⏳ T4.2 — Mapping : `axis_dead_zone`
+
+- Objectif : P13, P15.
+- Fichiers : `CasaEngine/Framework/Input/InputMapping.cs`, nouveau `AxisDeadZone.cs` (forme, seuils, calcul pur), `CasaEngine.EditorServices/EditorAssetJsonSerializer.cs`, `CasaEngine.Tests/Input/ButtonsMappingAssetLoaderTests.cs`, nouveau `CasaEngine.Tests/Input/AxisDeadZoneTests.cs`.
+- Étapes :
+  1. Calcul pur, sans allocation : axial `sign(v) × saturate((|v| - lower) / (upper - lower))` ; radial sur le vecteur du stick, norme remise à l'échelle de la même façon, direction gardée, composante de l'axe du mapping rendue.
+  2. Lecture : clé optionnelle `axis_dead_zone`, `0 ≤ lower < upper ≤ 1`, axe compatible (P13) ; erreur avec le nom de l'entrée et la clé fautive. Écriture seulement si l'objet est présent.
+  3. `Update` : lecture brute, zone morte, `Invert`, `Value`, puis `Pressed = Value >= DeadZone` (inchangé pour une entrée sans la clé).
+  4. Tests : axial et radial (sous le seuil bas, entre, au-dessus du seuil haut, diagonale), entrée sans la clé identique à avant, aller-retour, refus sur la souris.
+- Validation : build des deux solutions, tests.
+- Commit : `feat(input): rescale an analog mapping through an axis dead zone`
+
+### ⏳ T4.3 — `axis_dead_zone` sur un demi-axe d'`additional_bindings`
+
+- Objectif : C4.
+- Condition : la T1.1 du plan voisin est fusionnée dans `main` et la branche rebasée ; sinon ⚠️ Blocked (O6).
+- Fichiers : `CasaEngine/Framework/Input/InputMapping.cs`, type de liaison du plan voisin, `EditorAssetJsonSerializer.cs`, tests liés.
+- Étapes : même clé dans un demi-axe, même ordre (P15) ; tests.
+- Validation : build des deux solutions, tests.
+- Commit : `feat(input): apply an axis dead zone to an additional stick binding`
+
+### ⏳ T4.4 — Démo et documentation
+
+- Fichiers : `CasaEngine.Demos/Demos/PlayerInputDemo.cs` (à confirmer à la lecture, O4), mapping de la démo, `docs/engine/player-input.md`.
+- Étapes : afficher la valeur brute et la valeur traitée du stick gauche, en radial et en axial ; doc de la clé, de l'ordre des traitements et du sens de `dead_zone` (seuil d'appui).
+- Validation : `check-docs --strict` ; démo lancée avec une manette (🧪 si aucune manette).
+- Commit : `docs(demos): show raw and rescaled stick values`
+
+---
+
+## Phase 5 — E2 : dépréciation puis retrait des API en frames
+
+### ⏳ T5.1 — Dépréciation
+
+- Objectif : P16, P17.
+- Fichiers : `ScreenEffectService.cs` (`StartFadeFrames`, les deux surcharges), `WaitFramesCutsceneActionData.cs`, `FadeScreenFramesCutsceneActionData.cs`, `CutsceneValidator.cs`, `CasaEngine.EditorServices/Cutscenes/CutsceneActionCatalog.cs`, `docs/engine/screen-effects.md`, `docs/engine/cutscene_commandes_sequentielles_async_coroutine.md`.
+- Étapes :
+  1. `[Obsolete("… Use … in seconds. See docs/decisions/<n+1>-….")]` sur les trois API, sans `error: true`.
+  2. Avertissement de validation sur chaque action en frames, avec l'équivalent en secondes.
+  3. Menu d'ajout de l'éditeur : les deux actions retirées ; un fichier existant reste éditable.
+  4. Note de migration dans les docs : `WaitFrames` N → `Wait` N / cadence ; `FadeScreenFrames` → `FadeScreen` explicite avec les mêmes `from`, `to`, `layer`, `blend_mode`, `wipe_*` et `duration_seconds` = N / cadence ; la cadence est celle pour laquelle le contenu a été écrit.
+  5. Les usages internes et les tests gardent leur comportement ; les avertissements de compilation sont supprimés localement (`#pragma warning disable CS0618`) là où le moteur doit encore les lire.
+- Validation : build des deux solutions sans nouvel avertissement hors des lignes signalées ; tests.
+- Commit : `chore(cutscenes): deprecate frame-counted waits and fades`
+
+### ⏳ T5.2 — Migration des utilisateurs du moteur
+
+- Objectif : plus aucun utilisateur dans le dépôt, hors des tests qui prouvent la dépréciation.
+- Fichiers : `CasaEngine.Demos/Demos/CutsceneManualClockDemo.cs`, les fichiers de `CasaEngine.Tests` de la table d'« État vérifié » (sauf `FrameCutsceneActionsTests.cs` et les tests de `StartFadeFrames` de `ScreenEffectServiceTests.cs`).
+- Étapes :
+  1. `WaitFrames` à `int.MaxValue` → `WaitSignal` sans signal ; `WaitFrames` N sur l'horloge avancée par le jeu → `Wait` N / `StepsPerSecond` (même nombre de pas par `StepsFor`) ; ailleurs → `Wait` en secondes ou une attente adaptée au test.
+  2. Vérifier que chaque test migré prouve toujours la même chose.
+  3. `rg "FadeScreenFrames|StartFadeFrames|WaitFrames"` hors définitions, tests de dépréciation et docs : vide.
+- Validation : build, tests.
+- Commit : `refactor(cutscenes): move engine demos and tests off frame-counted actions`
+
+### ⏳ T5.3 — Retrait
+
+- Condition : T5.2 faite, et l'auteur confirme que les consommateurs hors du dépôt ont migré (O8). Sinon la tâche reste ⏳ et le plan passe en « à trancher ».
+- Fichiers : définitions des trois API, `CutsceneActionTypes.cs`, sérialiseur, validateur, fabrique, `CutsceneDirector.cs:473`, services de l'éditeur, `FrameCutsceneActionsTests.cs`, tests de `StartFadeFrames`, docs, ADR de E2 (statut et date du retrait).
+- Étapes :
+  1. Retirer les API et leurs branches ; `WaitFrames` et `FadeScreenFrames` deviennent des types inconnus, avec un message de validation qui renvoie à la note de migration (P18) ; test de ce message.
+  2. Garder `WaitForFrames` et `PlayElapsedFrames` (P16).
+  3. ADR-0088 et ADR-0172 : ne pas les modifier ; l'ADR de E2 dit qu'il les remplace sur ce point.
+- Validation : build des deux solutions, tests, `check-docs --strict`.
+- Commit : `refactor(cutscenes): remove frame-counted waits and fades`
+
+---
+
+## Points ouverts
+
+| Réf | Sujet | Tâche concernée |
+|---|---|---|
+| O1 | `CoroutineUpdateContext.DeltaTime` est-il multiplié par l'échelle de temps du monde, alors que `ScreenEffectComponent` avance le service sur `ElapsedGameTime` sans échelle (`:102`) ? Non vérifié ; si oui, l'action `FadeScreen` actuelle et sa rampe se décalent avec une échelle ≠ 1. P3 (a) supprime l'écart pour la forme explicite. | T1.2 |
+| O2 | Comment une action de cinématique résout un asset texture par id ou par nom (`GameManager.Find…Asset` pour `Texture`) : non trouvé pendant l'écriture du plan. | T3.3 |
+| O3 | Valeurs de la zone morte `IndependentAxes` de MonoGame, et coût d'un second `GetState` par manette et par mise à jour sur DesktopGL : à mesurer. | T4.1 |
+| O4 | `PlayerInputDemo` a-t-il un affichage de valeurs où ajouter le stick ? Non lu en détail. | T4.4 |
+| O5 | Représentation sur la timeline d'une action de durée inconnue (`WaitSignal`, avec ou sans délai). | T2.2 |
+| O6 | Ordre de fusion avec la T1.1 du plan voisin (`additional_bindings`). | T4.2, T4.3 |
+| O7 | Un shader intégré utilisable à la fois par `SpriteRendererComponent` et par un `SpriteBatch` de l'éditeur : une technique chacun dans un même `.fx`, ou deux fichiers ; et faut-il l'inscrire dans `BuiltInShaderCatalog` (`ScreenTexelSprite` n'y est pas) ? | T3.2 |
+| O8 | Consommateurs hors du dépôt des actions en frames : le moteur ne peut pas les recenser ; l'auteur confirme leur migration avant T5.3. | T5.3 |
+
+## Hors périmètre
+
+- Pause et reprise du directeur (P7), et pause des clips, déplacements, audio et fondus en cours.
+- Dégradés générés sans texture (P9 b) ; recadrage du masque selon l'aspect (P11 b).
+- Masque dans `fade_screen` des écrans pilotés par les données (P12), après le plan voisin.
+- Type d'action 2D (vecteur) dans les mappings ; hystérésis du seuil d'appui.
+- Convertisseur automatique de contenu en frames vers les secondes (P18).
+- Retrait de `WaitForFrames` et de `PlayElapsedFrames` (P16).
+- Interface d'édition dédiée des mappings dans l'éditeur.
