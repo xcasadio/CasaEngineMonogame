@@ -48,6 +48,7 @@ Ce plan ne livre aucune évolution du moteur : le premier changement s'arrête �
 | D5 | Les artefacts OpenSpec sont écrits en français. |
 | D6 | Skills liés, pas copiés : le mode développeur Windows et `core.symlinks` sont des prérequis. |
 | D7 | Outils : Claude Code, Codex et GitHub Copilot. |
+| D8 | Tous les artefacts OpenSpec sont en français, `specs/` compris (P1 tranché par l'auteur le 2026-12-22). |
 
 ## Règles d'exécution pour l'agent
 
@@ -216,7 +217,7 @@ Chaque spec ne décrit que des comportements vus dans le code, avec le fichier s
 
 | Réf | Proposition | Alternative |
 |---|---|---|
-| P1 | « oui et en français » est compris comme : tous les artefacts OpenSpec en français, `specs/` compris. Cela déroge à `AGENTS.md` §5 (documents de `docs/` en anglais) ; ce n'en est pas une contradiction directe, puisque `openspec/` n'est pas sous `docs/`. | (b) proposals et tasks en français, specs en anglais. |
+| P1 | ✅ Tranché (a) le 2026-12-22 : voir D8. | — |
 | P2 | `--no-copilot-cloud` : ne pas installer les fichiers de l'agent Copilot cloud, seulement les skills locaux de Copilot. | (b) les installer aussi. |
 | P3 | (a) Ajouter au skill `plan` du dépôt une ligne qui renvoie vers OpenSpec quand `openspec/` existe. Les règles globales (`~/.claude/rules/agent-workflow.instructions.md`, `~/.codex/AGENTS.md`) restent inchangées : elles relèvent de l'auteur et de ses trois copies. | (b) Mettre aussi à jour les règles globales, dans les trois copies. |
 | P4 | Specs de base limitées aux cinq capacités touchées par les menus (T2.1 à T2.5). | (b) Aucune spec de base, les specs naissent des changements. (c) Décrire tout le moteur. |
