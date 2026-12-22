@@ -427,7 +427,8 @@ internal static class CutsceneActionCoroutineFactory
                         break;
                     }
 
-                    // The timed laws last their duration, like a Wait; a damped point is done when its gap fell under the tolerance.
+                    // The timed laws and the orbits last their duration, like a Wait; a damped point is done when its gap fell under
+                    // the tolerance.
                     float timedSeconds = Math.Max(TimedSeconds(eyePoint), TimedSeconds(focusPoint));
                     if (timedSeconds > 0f)
                     {
@@ -1361,8 +1362,9 @@ internal static class CutsceneActionCoroutineFactory
         return true;
     }
 
+    /// <summary>The seconds a point moves on the clock: its linear or ease law, and its orbit (ADR-0360 P8), the longest.</summary>
     private static float TimedSeconds(CameraShotPointState point)
-        => point != null && point.Curve is CameraShotCurve.Linear or CameraShotCurve.Ease ? point.Seconds : 0f;
+        => point == null ? 0f : Math.Max(point.Curve is CameraShotCurve.Linear or CameraShotCurve.Ease ? point.Seconds : 0f, point.OrbitSeconds);
 
     private static bool IsDampPending(CameraShotPointState point)
         => point != null && point.Curve == CameraShotCurve.Damp && !point.Finished && !point.Dead;
@@ -1476,7 +1478,7 @@ internal static class CutsceneActionCoroutineFactory
                 : string.IsNullOrEmpty(data.Bone) ? $"the {pointName} anchor entity '{data.Target}'" : $"the {pointName} anchor bone '{data.Bone}' of entity '{data.Target}'";
         }
 
-        point = new CameraShotPointState(world, isEye, fixedPosition, sources, data.Follow, relative, data.AnchorHeight, ResolveUp(world), offset, data.Transition, description, cutsceneName);
+        point = new CameraShotPointState(world, isEye, fixedPosition, sources, data.Follow, relative, data.AnchorHeight, ResolveUp(world), offset, data.Orbit, data.Transition, description, cutsceneName);
         failure = null;
         return true;
     }

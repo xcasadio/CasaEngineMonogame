@@ -20,6 +20,14 @@ internal sealed class CameraShotPointState
     private readonly bool _anchorHeight;
     private readonly Vector3 _up;
     private readonly Vector3 _offset;
+    private readonly bool _hasOrbit;
+    private readonly float _orbitDegrees;
+    private readonly float _orbitRadius;
+    private readonly float _orbitHeight;
+    private readonly float _orbitDegreesPerSecond;
+    private readonly float _orbitRadiusPerSecond;
+    private readonly float _orbitHeightPerSecond;
+    private readonly bool _holdAtEnd;
     private readonly string _description;
     private readonly string _cutsceneName;
     private Vector3 _start;
@@ -29,6 +37,7 @@ internal sealed class CameraShotPointState
     private Vector3 _lastAnchor;
     private bool _hasAnchor;
     private bool _lostWarned;
+    private bool _held;
 
     public CameraShotPointState(
         World world,
@@ -40,6 +49,7 @@ internal sealed class CameraShotPointState
         bool anchorHeight,
         Vector3 up,
         Vector3 offset,
+        CameraShotOrbitData orbit,
         CameraShotTransitionData transition,
         string description,
         string cutsceneName)
@@ -53,6 +63,15 @@ internal sealed class CameraShotPointState
         _anchorHeight = anchorHeight;
         _up = up;
         _offset = offset;
+        _hasOrbit = !orbit.IsDefault;
+        _orbitDegrees = orbit.Degrees;
+        _orbitRadius = orbit.Radius;
+        _orbitHeight = orbit.Height;
+        _orbitDegreesPerSecond = orbit.DegreesPerSecond;
+        _orbitRadiusPerSecond = orbit.RadiusPerSecond;
+        _orbitHeightPerSecond = orbit.HeightPerSecond;
+        OrbitSeconds = orbit.Seconds;
+        _holdAtEnd = orbit.HoldAtEnd;
         _description = description;
         _cutsceneName = cutsceneName;
         Curve = transition.Curve;
@@ -68,6 +87,9 @@ internal sealed class CameraShotPointState
     public float HalfLifeSeconds { get; }
 
     public float Tolerance { get; }
+
+    /// <summary>Seconds of the clock the orbit offset moves (ADR-0360 P5); zero when it does not.</summary>
+    public float OrbitSeconds { get; }
 
     /// <summary>True when the anchor of this point is the other point of the shot (ADR-0360): its centre is passed to <see cref="Advance"/>.</summary>
     public bool IsRelative => _relative;
@@ -112,9 +134,19 @@ internal sealed class CameraShotPointState
         _lastTick = tick;
         bool first = !Started;
         JustCut = false;
+        bool manual = director.IsManualClock;
+        if (!first)
+        {
+            _elapsed = manual ? (double)(tick - StartTick) / director.StepsPerSecond : _elapsed + dt;
+        }
+
+        // ADR-0360 P5: the orbit runs on the time of the shot, bounded by its duration rounded to whole steps like a transition.
+        double elapsed = first ? 0d : _elapsed;
+        double orbitDuration = manual && OrbitSeconds > 0f ? (double)director.StepsFor(OrbitSeconds) / director.StepsPerSecond : OrbitSeconds;
+        Vector3 orbitOffset = _hasOrbit ? OrbitOffsetAt(Math.Min(elapsed, orbitDuration)) : Vector3.Zero;
 
         Vector3 anchor;
-        if (!first && !_follow && _hasAnchor)
+        if (!first && (!_follow || _held) && _hasAnchor)
         {
             anchor = _lastAnchor;
         }
@@ -139,16 +171,22 @@ internal sealed class CameraShotPointState
 
             if (!_hasAnchor)
             {
-                // The kept anchor is taken as already locked (ADR-0360 P4), so that the point keeps its live value without a step.
-                _lastAnchor = LiveValue(camera, null) - _offset;
+                // The kept anchor is taken as already locked (ADR-0360 P4) and without the orbit of this pass, so that the point
+                // keeps its live value without a step.
+                _lastAnchor = LiveValue(camera, null) - _offset - orbitOffset;
                 _hasAnchor = true;
             }
 
             anchor = _lastAnchor;
         }
 
-        Vector3 target = anchor + _offset;
-        bool manual = director.IsManualClock;
+        // ADR-0360 P8: the anchor read at the pass where the orbit ends is the last one.
+        if (_holdAtEnd && elapsed >= orbitDuration)
+        {
+            _held = true;
+        }
+
+        Vector3 target = anchor + _offset + orbitOffset;
         if (first)
         {
             if (!_hasStart)
@@ -159,10 +197,6 @@ internal sealed class CameraShotPointState
             Current = _start;
             _elapsed = 0d;
             Started = true;
-        }
-        else
-        {
-            _elapsed = manual ? (double)(tick - StartTick) / director.StepsPerSecond : _elapsed + dt;
         }
 
         switch (Curve)
@@ -184,6 +218,27 @@ internal sealed class CameraShotPointState
                 Finished = timedFinished;
                 break;
         }
+    }
+
+    private Vector3 OrbitOffsetAt(double seconds)
+        => OrbitOffset(
+            _up,
+            _orbitDegrees + _orbitDegreesPerSecond * seconds,
+            _orbitRadius + _orbitRadiusPerSecond * seconds,
+            _orbitHeight + _orbitHeightPerSecond * seconds);
+
+    /// <summary>
+    /// The orbit offset of ADR-0360 P6: <paramref name="radius"/> along the world direction at <paramref name="degrees"/> about
+    /// <paramref name="up"/>, plus <paramref name="height"/> along it. 0 degrees is the +Z side (the projection of +Z on the plane
+    /// perpendicular to the up axis, +X when it is null), positive by the right-hand rule: with Y up, (r sin a, h, r cos a).
+    /// </summary>
+    internal static Vector3 OrbitOffset(Vector3 up, double degrees, double radius, double height)
+    {
+        Vector3 reference = Vector3.Backward - up * Vector3.Dot(Vector3.Backward, up);
+        reference = reference.LengthSquared() > 1e-12f ? Vector3.Normalize(reference) : Vector3.Right;
+        Vector3 side = Vector3.Cross(up, reference);
+        double radians = degrees * (Math.PI / 180d);
+        return reference * (float)(radius * Math.Cos(radians)) + side * (float)(radius * Math.Sin(radians)) + up * (float)height;
     }
 
     private bool TryReadAnchor(Vector3? centre, out Vector3 anchor)

@@ -770,6 +770,168 @@ public sealed class CameraShotCutsceneActionTests
         Assert.Contains("the eye is relative to the focus, but camera 'Camera' has no focus", snapshot.ActiveActionStopReason ?? string.Empty, StringComparison.Ordinal);
     }
 
+    private static void SetOrbit(CameraShotPointData point, float degrees = 0f, float radius = 0f, float height = 0f, float degreesPerSecond = 0f, float radiusPerSecond = 0f, float heightPerSecond = 0f, float seconds = 0f, bool holdAtEnd = false)
+    {
+        CameraShotOrbitData orbit = point.Orbit;
+        orbit.Degrees = degrees;
+        orbit.Radius = radius;
+        orbit.Height = height;
+        orbit.DegreesPerSecond = degreesPerSecond;
+        orbit.RadiusPerSecond = radiusPerSecond;
+        orbit.HeightPerSecond = heightPerSecond;
+        orbit.Seconds = seconds;
+        orbit.HoldAtEnd = holdAtEnd;
+    }
+
+    /// <summary>The orbit offset of ADR-0360 P5 and P6 with Y up, at <paramref name="u"/> seconds of the orbit.</summary>
+    private static Vector3 OrbitAt(double u, double degrees, double degreesPerSecond, double radius, double radiusPerSecond, double height, double heightPerSecond)
+    {
+        double angle = (degrees + degreesPerSecond * u) * Math.PI / 180d;
+        double r = radius + radiusPerSecond * u;
+        return new Vector3((float)(r * Math.Sin(angle)), (float)(height + heightPerSecond * u), (float)(r * Math.Cos(angle)));
+    }
+
+    [Fact]
+    public void AnOrbitAroundAFixedPoint_FollowsTheFormulaAtEachStep_AndKeepsItsLastValueAfterItsDuration()
+    {
+        using var scene = new Scene();
+        var centre = new Vector3(1f, 2f, 3f);
+        var eye = At(centre);
+        // 30 degrees per step for 15 steps: 0, 90 at step 3, 450 at the end; the radius goes from 2 to 1, the height from 1 to 2.
+        SetOrbit(eye, radius: 2f, height: 1f, degreesPerSecond: 900f, radiusPerSecond: -2f, heightPerSecond: 2f, seconds: 0.5f);
+        scene.Play(Sequence(Shot(eye, At(Far), wait: false), new WaitCutsceneActionData { Seconds = 1f }));
+
+        for (int step = 0; step < 20; step++)
+        {
+            scene.Step();
+            double u = Math.Min(step / (double)StepsPerSecond, 0.5);
+            AssertNear(centre + OrbitAt(u, 0, 900, 2, -2, 1, 2), scene.Camera.LocalPosition, $"step {step}");
+            if (step == 0)
+            {
+                AssertNear(centre + new Vector3(0f, 1f, 2f), scene.Camera.LocalPosition, "0 degrees is the +Z side");
+            }
+            else if (step == 3)
+            {
+                AssertNear(centre + new Vector3(1.8f, 1.2f, 0f), scene.Camera.LocalPosition, "90 degrees is the +X side");
+            }
+            else if (step >= 15)
+            {
+                AssertNear(centre + new Vector3(1f, 2f, 0f), scene.Camera.LocalPosition, $"450 degrees, held at step {step}");
+            }
+        }
+    }
+
+    [Fact]
+    public void ARelativeEyeInOrbitWithoutAnchorHeight_TurnsAroundTheSlidingFocusAtAHeightOfTheWorld()
+    {
+        using var scene = new Scene();
+        var eye = Relative(Vector3.Zero, anchorHeight: false);
+        SetOrbit(eye, degrees: 30f, radius: 2f, height: 1.5f, degreesPerSecond: 270f, radiusPerSecond: 1f, seconds: 10 * StepSeconds);
+        scene.Play(Sequence(
+            Shot(null, At(Vector3.Zero)),
+            Shot(eye, At(new Vector3(3f, 4f, -2f), CameraShotCurve.Linear, 10 * StepSeconds), wait: false),
+            new WaitCutsceneActionData { Seconds = 1f }));
+
+        float highest = 0f;
+        for (int step = 0; step < 14; step++)
+        {
+            scene.Step();
+            Vector3 focus = scene.Camera.KeptTarget!.Value;
+            highest = MathF.Max(highest, focus.Y);
+            double u = Math.Min(step / (double)StepsPerSecond, 10d / StepsPerSecond);
+            Vector3 orbit = OrbitAt(u, 30, 270, 2, 1, 1.5, 0);
+            AssertNear(new Vector3(focus.X + orbit.X, 1.5f, focus.Z + orbit.Z), scene.Camera.LocalPosition, $"step {step}");
+        }
+
+        Assert.Equal(4f, highest, 1e-5f);
+    }
+
+    [Fact]
+    public void AnOrbitWhoseDurationIsNotAWholeNumberOfSteps_EndsOnTheStepOfItsRoundedDuration()
+    {
+        using var scene = new Scene();
+        var eye = At(Vector3.Zero);
+        // 0.11 s is 3.3 steps: the orbit ends on step 4, at 300 * 4 / 30 = 40 degrees, not at 33.
+        SetOrbit(eye, radius: 2f, degreesPerSecond: 300f, seconds: 0.11f);
+        scene.Play(Sequence(Shot(eye, At(Far), wait: false), new WaitCutsceneActionData { Seconds = 1f }));
+
+        for (int step = 0; step < 8; step++)
+        {
+            scene.Step();
+            double degrees = 300d * Math.Min(step, 4) / StepsPerSecond;
+            AssertNear(OrbitAt(0, degrees, 0, 2, 0, 0, 0), scene.Camera.LocalPosition, $"step {step}");
+        }
+
+        AssertNear(OrbitAt(0, 40, 0, 2, 0, 0, 0), scene.Camera.LocalPosition, "end");
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void HoldAtEnd_StopsARelativeEyeWhereItIsWhenTheOrbitEnds_WhileTheFocusGoesOn(bool holdAtEnd)
+    {
+        using var scene = new Scene();
+        var eye = Relative(Vector3.Zero, anchorHeight: false);
+        SetOrbit(eye, radius: 2f, height: 1f, degreesPerSecond: 450f, seconds: 6 * StepSeconds, holdAtEnd: holdAtEnd);
+        var parallel = new ParallelCutsceneActionData();
+        parallel.Actions.Add(new PlayClipCutsceneActionData { EntityName = "Model", Clip = "Reach", Wait = PlayClipWait.None });
+        parallel.Actions.Add(new WaitCutsceneActionData { Seconds = 2f });
+        parallel.Actions.Add(Shot(eye, OnBone("Model", "Hand", Vector3.Zero, follow: true)));
+        scene.Play(parallel);
+
+        Vector3 atEnd = default;
+        Vector3 focusAtEnd = default;
+        for (int step = 0; step < 14; step++)
+        {
+            scene.Step();
+            Vector3 focus = scene.Camera.KeptTarget!.Value;
+            AssertNear(scene.Bone(), focus, $"focus {step}");
+            Vector3 orbit = OrbitAt(Math.Min(step, 6) / (double)StepsPerSecond, 0, 450, 2, 0, 1, 0);
+            Vector3 followed = new(focus.X + orbit.X, 1f, focus.Z + orbit.Z);
+            if (step == 6)
+            {
+                atEnd = followed;
+                focusAtEnd = focus;
+            }
+
+            AssertNear(holdAtEnd && step > 6 ? atEnd : followed, scene.Camera.LocalPosition, $"step {step}");
+        }
+
+        Assert.True(scene.Bone().X > focusAtEnd.X + 0.5f, "the focus went on moving");
+    }
+
+    [Fact]
+    public void AShotThatWaits_EndsOnTheLastStepOfItsOrbit()
+    {
+        using var scene = new Scene();
+        var eye = At(Vector3.Zero);
+        SetOrbit(eye, radius: 2f, degreesPerSecond: 90f, seconds: 6 * StepSeconds);
+        var next = new Vector3(5f, 0f, 0f);
+        scene.Play(Sequence(Shot(eye, At(Far)), Shot(null, At(next))));
+
+        for (int step = 0; step < 8; step++)
+        {
+            scene.Step();
+            Assert.Equal(step < 6 ? Far : next, scene.Camera.KeptTarget);
+        }
+    }
+
+    [Fact]
+    public void TheOrbitFrame_IsTheWorldPlusZSideTurnedByTheRightHandRule_AboutAnyUpAxis()
+    {
+        AssertNear(new Vector3(0f, 1f, 2f), CameraShotPointState.OrbitOffset(Vector3.Up, 0, 2, 1), "Y up, 0 degrees");
+        AssertNear(new Vector3(2f, 1f, 0f), CameraShotPointState.OrbitOffset(Vector3.Up, 90, 2, 1), "Y up, 90 degrees");
+        AssertNear(new Vector3(2f, 1f, 0f), CameraShotPointState.OrbitOffset(Vector3.Up, 450, 2, 1), "Y up, 450 degrees");
+
+        // Z up: +Z is the up axis, so 0 degrees is the +X side, and 90 degrees turns it to +Y (Z cross X).
+        AssertNear(new Vector3(2f, 0f, 1f), CameraShotPointState.OrbitOffset(Vector3.UnitZ, 0, 2, 1), "Z up, 0 degrees");
+        AssertNear(new Vector3(0f, 2f, 1f), CameraShotPointState.OrbitOffset(Vector3.UnitZ, 90, 2, 1), "Z up, 90 degrees");
+
+        // The frame turns like offset_turn_degrees: a quaternion about the up axis.
+        Vector3 turned = Vector3.Transform(new Vector3(0f, 0f, 2f), Quaternion.CreateFromAxisAngle(Vector3.Up, MathHelper.ToRadians(37f)));
+        AssertNear(turned + Vector3.Up, CameraShotPointState.OrbitOffset(Vector3.Up, 37, 2, 1), "same direction as offset_turn_degrees");
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -777,6 +939,11 @@ public sealed class CameraShotCutsceneActionTests
     {
         using var scene = new Scene();
         var damped = relativeEye ? Relative(new Vector3(0f, 1f, 3f), anchorHeight: false) : At(new Vector3(8f, 0f, 0f));
+        if (relativeEye)
+        {
+            SetOrbit(damped, degrees: 10f, radius: 2f, height: 1f, degreesPerSecond: 45f, radiusPerSecond: -0.01f, heightPerSecond: 0.01f, seconds: 50f, holdAtEnd: true);
+        }
+
         damped.Transition.Curve = CameraShotCurve.Damp;
         damped.Transition.HalfLifeSeconds = 1f;
         var focus = new CameraShotPointData { Target = "Model", Follow = true };
