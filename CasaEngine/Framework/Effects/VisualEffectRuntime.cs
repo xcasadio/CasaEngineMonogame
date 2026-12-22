@@ -451,6 +451,7 @@ public sealed class VisualEffectRuntime
 
         state.BaseRotationDegrees = rotation;
         state.ElementOrientation = model.LocalOrientation;
+        state.Flipbook = mesh.Flipbook;
         state.Draw = draw;
         state.Root = model;
         if (!CreateEntity(state, model, path, out failure))
@@ -982,6 +983,8 @@ public sealed class VisualEffectRuntime
             }
 
             state.Phase = ElementPhase.Active;
+            state.ActivationStep = _step;
+            state.ActivationTime = time;
             if (state.Element.Type == VisualEffectElementType.BoundMeshes)
             {
                 ActivateBound(state);
@@ -1036,7 +1039,7 @@ public sealed class VisualEffectRuntime
         switch (state.Element.Type)
         {
             case VisualEffectElementType.Mesh:
-                ApplyMesh(state);
+                ApplyMesh(state, time);
                 break;
             case VisualEffectElementType.Particles:
                 ApplyParticles(state);
@@ -1316,9 +1319,36 @@ public sealed class VisualEffectRuntime
             : state.ElementOrientation;
     }
 
-    private void ApplyMesh(ElementState state)
+    // ADR-0357: the image is counted from the activation of the element, after start_frame; the cell of the atlas comes from the
+    // pages of the flipbook and is drawn by the UV transform of the draw, identity without a flipbook.
+    private void ApplyFlipbook(ElementState state, double time)
+    {
+        VisualEffectMeshFlipbook flipbook = state.Flipbook;
+        if (flipbook == null)
+        {
+            return;
+        }
+
+        double images = _stepsPerSecond > 0
+            ? FloorNear((_step - state.ActivationStep) * flipbook.FramesPerSecond / _stepsPerSecond)
+            : Math.Floor(Math.Max(0d, time - state.ActivationTime) * flipbook.FramesPerSecond);
+        int cell = flipbook.GetCell(flipbook.StartFrame + (long)images);
+        int columns = flipbook.Columns;
+        int rows = flipbook.Rows;
+        state.Draw.UvTransform = new Vector4(1f / columns, 1f / rows, cell % columns / (float)columns, cell / columns / (float)rows);
+    }
+
+    // The floor of a number of images, a value within 1e-9 of a whole number counting as that number (as the particles).
+    private static double FloorNear(double value)
+    {
+        double nearest = Math.Round(value, MidpointRounding.AwayFromZero);
+        return Math.Abs(value - nearest) < 1e-9 ? nearest : Math.Floor(value);
+    }
+
+    private void ApplyMesh(ElementState state, double time)
     {
         ApplyRotation(state);
+        ApplyFlipbook(state, time);
         ApplyScale(state);
         ApplyVisible(state);
         StaticModelEffectDraw draw = state.Draw;
@@ -1824,6 +1854,9 @@ public sealed class VisualEffectRuntime
         public VelocityFrameState VelocityFrame;
         public Quaternion ElementOrientation = Quaternion.Identity;
         public Vector3 BaseRotationDegrees;
+        public VisualEffectMeshFlipbook Flipbook;
+        public int ActivationStep;
+        public double ActivationTime;
         public Entity Entity;
         public SceneComponent Root;
         public StaticModelEffectDraw Draw;

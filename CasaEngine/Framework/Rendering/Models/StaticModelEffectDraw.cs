@@ -23,6 +23,9 @@ public sealed class StaticModelEffectDraw
     private Vector3 _colorMultiplier = Vector3.One;
     private Vector3 _baseTintColor = Vector3.One;
 
+    /// <summary>The UV transform that draws the whole texture: scale 1, offset 0.</summary>
+    public static readonly Vector4 IdentityUvTransform = new(1f, 1f, 0f, 0f);
+
     /// <summary>How the model combines with the target. Default <see cref="RiggedMaterialBlendMode.Alpha"/>.</summary>
     public RiggedMaterialBlendMode BlendMode { get; set; } = RiggedMaterialBlendMode.Alpha;
 
@@ -67,13 +70,19 @@ public sealed class StaticModelEffectDraw
     public bool DoubleSided { get; set; }
 
     /// <summary>
+    /// The transform of the UV of every textured slot, scale in xy and offset in zw: the cell of an atlas a flipbook shows
+    /// (ADR-0357). <see cref="IdentityUvTransform"/> by default.
+    /// </summary>
+    public Vector4 UvTransform { get; set; } = IdentityUvTransform;
+
+    /// <summary>
     /// The drawn state of the effect element this draw belongs to, when the element is drawn at the render time of a clock
     /// (ADR-0351); null otherwise, and the values above are drawn as they are.
     /// </summary>
     internal Effects.EffectElementRenderState RenderState { get; set; }
 
     /// <summary>The values set on this object, as the logic left them.</summary>
-    internal StaticModelEffectDrawValues LogicValues => new(BlendMode, _opacity, _colorMultiplier, _baseTintColor, _baseTintAmount);
+    internal StaticModelEffectDrawValues LogicValues => new(BlendMode, _opacity, _colorMultiplier, _baseTintColor, _baseTintAmount, UvTransform);
 
     /// <summary>False when the element is drawn on a clock and its drawn state hides it (ADR-0351).</summary>
     internal bool IsDrawn => RenderState == null || RenderState.IsDrawnVisible;
@@ -121,6 +130,7 @@ public sealed class StaticModelEffectDraw
         material.Opacity = values.Opacity;
         material.BaseTintColor = values.BaseTintColor;
         material.BaseTintAmount = values.BaseTintAmount;
+        material.UvTransform = values.UvTransform;
         material.Modulation = new Vector4(
             values.ColorMultiplier.X * factor.R / 255.0f,
             values.ColorMultiplier.Y * factor.G / 255.0f,
@@ -142,4 +152,5 @@ internal readonly record struct StaticModelEffectDrawValues(
     float Opacity,
     Vector3 ColorMultiplier,
     Vector3 BaseTintColor,
-    float BaseTintAmount);
+    float BaseTintAmount,
+    Vector4 UvTransform);

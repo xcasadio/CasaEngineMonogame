@@ -55,6 +55,12 @@ public sealed class StaticEffectMaterial : MaterialBase
     /// <summary>How far the modulation goes towards <see cref="BaseTintColor"/>, 0 to 1.</summary>
     public float BaseTintAmount { get; set; }
 
+    /// <summary>
+    /// The transform of the UV of the mesh, scale in xy and offset in zw: the cell of a flipbook (ADR-0357). The identity
+    /// <c>(1, 1, 0, 0)</c> by default; set at every bind, so a draw never keeps the cell of another.
+    /// </summary>
+    public Vector4 UvTransform { get; set; } = StaticModelEffectDraw.IdentityUvTransform;
+
     /// <summary>How the draw combines with the target. Setting it picks the blend state.</summary>
     public RiggedMaterialBlendMode BlendMode
     {
@@ -89,6 +95,7 @@ public sealed class StaticEffectMaterial : MaterialBase
         shader.SetParameter(ShaderParameterNames.Alpha, Opacity);
         shader.SetParameter(ShaderParameterNames.EffectBaseTintColor, BaseTintColor);
         shader.SetParameter(ShaderParameterNames.EffectBaseTintAmount, BaseTintAmount);
+        shader.SetParameter(ShaderParameterNames.EffectUvTransform, UvTransform);
         if (BasColor is not null)
         {
             shader.SetTextureParameter(ShaderParameterNames.BasColorTexture, BasColor, context.Stats);

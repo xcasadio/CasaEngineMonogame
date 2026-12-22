@@ -215,7 +215,7 @@ Piste `rotation` (élément `mesh` seulement) et objet `flipbook` d'un `mesh` :
 - Commit : `feat(effects): drive the orientation of effect meshes with a rotation track`
 - Fait (2026-12-22) : `ComposeRotation` partagée par `BuildMesh` et la piste, orientation réécrite à chaque pas dans `ApplyMesh` (avec la rotation gardée de l'ancre, `follow: false` compris). L'ordre Ry·Rx·Rz est écrit dans ADR-0357 ; `visual-effects.md` le reçoit en T1.6 avec la documentation de la phase. Tests `Effects` : 329 réussis, 0 échec. Le test d'horloge de rendu lit P et L après le commit du pas 2 (un commit au même instant garde l'état P, comme `AtAlphaOne_TheLastStepIsDrawn_AndACommitAtTheSameInstantKeepsTheStateBefore`).
 
-### ⏳ T1.3 — Flipbook d'un `mesh` : shader, matériau et runtime
+### ✅ T1.3 — Flipbook d'un `mesh` : shader, matériau et runtime
 
 - Objectif : la case de l'atlas d'un `mesh` change selon la loi du flipbook, dessinée par pas avec la pose (ADR-0351).
 - Fichiers : `CasaEngine/Content/Shaders/UnlitTexture.fx` (constante `EffectUvTransform`, `float4` échelle xy et décalage zw, défaut `(1, 1, 0, 0)`, lue par les seuls sommets des techniques `UnlitEffect_*`), `CasaEngine/Framework/Rendering/Shaders/ShaderParameterNames.cs`, `StaticEffectMaterial.cs` (`UvTransform` posé à **chaque** `Bind`, identité sans flipbook), `StaticModelEffectDraw.cs` et `StaticModelEffectDrawValues` (valeur ajoutée, donc P et L), `VisualEffectRuntime.cs` (loi de case) ; tests `CasaEngine.Tests/Effects/VisualEffectMeshFlipbookTests.cs`, `CasaEngine.Tests/Rendering/StaticModelEffectGpuTests.cs`.
@@ -226,6 +226,7 @@ Piste `rotation` (élément `mesh` seulement) et objet `flipbook` d'un `mesh` :
   4. Tests : case et page aux pas 0 à 2N + 1 ; `start_frame` ; transformation identité bit à bit sans flipbook (pixels inchangés) ; pixels d'un atlas à cases de couleurs unies sur un vrai périphérique ; P et L au commit ; le renderer de particules `Mesh` reste à l'identité.
 - Validation : build ; tests `Effects` et `Rendering`.
 - Commit : `feat(effects): animate effect mesh textures with a cell flipbook`
+- Fait (2026-12-22) : constante `EffectUvTransform` lue par les deux sommets d'effet, `UvTransform` de `StaticEffectMaterial` posé à chaque `Bind`, valeur de `StaticModelEffectDrawValues` (P et L), image comptée depuis l'activation de l'élément (pas du jeu ou temps du monde). Constat : le clone du shader que garde le renderer de particules part des valeurs du shader partagé, case comprise ; l'identité vient de ce que chaque particule `Mesh` lie le `StaticModelEffectDraw` de son émetteur, qui ne pose jamais de case. Le test GPU le prouve sur le clone. Tests `Effects`, `Rendering` et particules : 0 échec ; build des deux solutions.
 
 ### ⏳ T1.4 — Rangée fixe ou tirée du flipbook des particules
 
