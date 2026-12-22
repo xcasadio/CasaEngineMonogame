@@ -1,0 +1,412 @@
+using System.Reflection;
+using CasaEngine.Framework.Application;
+using CasaEngine.Framework.Application.Components;
+using CasaEngine.Framework.Assets;
+using CasaEngine.Framework.Materials.Runtime;
+using CasaEngine.Framework.Particles;
+using CasaEngine.Framework.Particles.Authoring;
+using CasaEngine.Framework.Particles.Rendering;
+using CasaEngine.Framework.Rendering;
+using CasaEngine.Framework.Rendering.Models;
+using CasaEngine.Framework.Rendering.Shaders;
+using CasaEngine.Tests.UI.Backend;
+using CasaEngine.Tests.Video;
+using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
+using Microsoft.Xna.Framework.Graphics.PackedVector;
+using Xunit;
+
+namespace CasaEngine.Tests.Particles;
+
+/// <summary>
+/// The HDR colour factor of a particle drawn by the particle renderer (ADR-0363): the base technique and the HDR one draw the same
+/// pixels with the factor 1, a quad and a mesh particle read the same value, the factor scales the light before the blending,
+/// an 8-bit target clamps, the UI keeps its technique, the device states come back and a draw allocates nothing. The camera
+/// looks down on the origin through a 2 × 2 orthographic projection; the cases read the centre pixel of a 32 × 32 target.
+/// </summary>
+[Collection(GpuDeviceCollection.Name)]
+public sealed class ParticleHdrColorGpuTests
+{
+    private const int Size = 32;
+    private const float Tolerance = 0.01f;
+    private static readonly Guid ModelId = Guid.Parse("3f0c8d0e-58a3-4d55-9a3b-6f3f1d4e0a63");
+
+    /// <summary>
+    /// The before and after of the existing particles: with the factor 1 the HDR technique draws, pixel for pixel and bit for
+    /// bit, what the base technique draws, in both pipelines, on an 8-bit and on a half-float target, in every blend mode.
+    /// </summary>
+    [GpuTheory]
+    [InlineData(false, SurfaceFormat.Color)]
+    [InlineData(true, SurfaceFormat.Color)]
+    [InlineData(false, SurfaceFormat.HalfVector4)]
+    [InlineData(true, SurfaceFormat.HalfVector4)]
+    public void AtTheFactorOne_TheHdrTechnique_DrawsThePixelsOfTheBaseTechnique(bool linear, SurfaceFormat format)
+    {
+        Run(format, linear, (scene, renderer) =>
+        {
+            var packets = new[]
+            {
+                Quad(new Color(200, 100, 50, 255), ParticleBlendMode.Alpha, new Vector3(-0.4f, 0f, 0.3f), 1.2f),
+                Quad(new Color(30, 160, 220, 128), ParticleBlendMode.Additive, new Vector3(0.3f, 0f, -0.2f), 1.0f),
+                Quad(new Color(240, 80, 120, 200), ParticleBlendMode.Multiply, new Vector3(0.1f, 0f, 0.4f), 0.9f),
+                Quad(new Color(90, 250, 10, 64), ParticleBlendMode.Alpha, Vector3.Zero, 0.7f),
+            };
+
+            var hdr = scene.RenderAll(renderer, packets);
+            Assert.Equal(ParticleRendererComponent.HdrScaleTechniqueName, Effect(renderer).CurrentTechnique.Name);
+
+            Effect(renderer).CurrentTechnique = Effect(renderer).Techniques["TexturedPrimitive"];
+            var baseline = scene.RenderAll(renderer, packets);
+
+            Assert.Equal(baseline, hdr);
+            Assert.Contains(baseline, value => value != scene.ClearBits);
+        });
+    }
+
+    /// <summary>ADR-0363 R1: one HDR particle, drawn as a quad and as a mesh, has the same value: k from its factor alone.</summary>
+    [GpuTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AnHdrParticle_HasTheSameValue_AsAQuadAndAsAMesh(bool linear)
+    {
+        Run(SurfaceFormat.HalfVector4, linear, (scene, renderer) =>
+        {
+            var model = CreateModel();
+            var assets = new AssetContentManager();
+            assets.Initialize(scene.Device);
+            ConfigureCatalog(assets, model);
+            using var resources = new ParticleMeshResources(CreateMeshAsset().Emitters[0], assets);
+            var factor = new Vector3(2.0f, 1.0f, 0.5f);
+            var colour = new Color(255, 255, 128, 255);
+            try
+            {
+                var quad = Quad(colour, ParticleBlendMode.Alpha, Vector3.Zero, 1.5f);
+                quad.ColorScale = factor;
+                var mesh = new ParticleRenderPacket
+                {
+                    RenderMode = ParticleRenderMode.Mesh, MeshResources = resources, MeshOrientation = Quaternion.Identity,
+                    Color = colour, Alpha = 1f, Size = Vector2.One, ColorScale = factor,
+                };
+
+                var asQuad = scene.RenderCentre(renderer, quad);
+                var asMesh = scene.RenderCentre(renderer, mesh);
+
+                var expected = 2.0f * Decode(new Vector3(1.0f, 0.5f, 0.25f * 128.0f / 255.0f), linear);
+                AssertColor(expected, asQuad, "quad");
+                AssertColor(expected, asMesh, "mesh");
+            }
+            finally
+            {
+                model.Meshes[0].VertexBuffer?.Dispose();
+                model.Meshes[0].IndexBuffer?.Dispose();
+            }
+        });
+    }
+
+    /// <summary>ADR-0363: in additive on the HDR target, the factor 2 adds twice the light of the factor 1, in both pipelines.</summary>
+    [GpuTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void TheFactorTwo_AddsTwiceTheLightOfTheFactorOne_OnTheHdrTarget(bool linear)
+    {
+        Run(SurfaceFormat.HalfVector4, linear, (scene, renderer) =>
+        {
+            var packet = Quad(new Color(200, 100, 50, 255), ParticleBlendMode.Additive, Vector3.Zero, 1.5f);
+            var once = scene.RenderCentre(renderer, packet);
+            packet.ColorScale = new Vector3(2.0f);
+            var twice = scene.RenderCentre(renderer, packet);
+
+            var background = new Vector3(scene.Clear.X, scene.Clear.Y, scene.Clear.Z);
+            AssertColor(background + 2.0f * (new Vector3(once.X, once.Y, once.Z) - background), twice, $"linear {linear}");
+            Assert.True(twice.X > 1.0f, $"above 1 on the HDR target: {twice}");
+        });
+    }
+
+    /// <summary>
+    /// ADR-0363: on an 8-bit target a channel above 1 is clamped to 1. Without decoding, a channel of factor 1 keeps its byte; in
+    /// the linear pipeline the intensity k is the same for the three channels, so the others are k × decode(c / k).
+    /// </summary>
+    [GpuTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AnHdrFactor_OnAnEightBitTarget_IsClampedChannelByChannel(bool linear)
+    {
+        Run(SurfaceFormat.Color, linear, (scene, renderer) =>
+        {
+            scene.Clear = new Vector4(0.0f, 0.0f, 0.0f, 1.0f);
+            var packet = Quad(new Color(200, 100, 100, 255), ParticleBlendMode.Additive, Vector3.Zero, 1.5f);
+            var once = scene.RenderCentre(renderer, packet);
+            packet.ColorScale = new Vector3(2.0f, 1.0f, 1.0f);
+            var clamped = scene.RenderCentre(renderer, packet);
+
+            Assert.True(once.X < 1.0f, $"below 1 with the factor 1: {once}");
+            Assert.Equal(1.0f, clamped.X);
+            if (!linear)
+            {
+                // Without decoding, k × c / k is c: a channel of factor 1 keeps its byte.
+                Assert.Equal(once.Y, clamped.Y);
+                Assert.Equal(once.Z, clamped.Z);
+            }
+
+            // The other channels follow the law: k × decode(colour × factor / k), with k = 2.
+            var expected = 2.0f * Decode(new Vector3(200.0f, 50.0f, 50.0f) / 255.0f, linear);
+            Assert.InRange(clamped.Y, expected.Y - 1.0f / 255.0f, expected.Y + 1.0f / 255.0f);
+            Assert.InRange(clamped.Z, expected.Z - 1.0f / 255.0f, expected.Z + 1.0f / 255.0f);
+        });
+    }
+
+    /// <summary>ADR-0363: the factor scales the colour before the blending, the same for the three blend modes of particles.</summary>
+    [GpuFact]
+    public void TheBlendModes_CombineAnHdrParticleWithTheTarget()
+    {
+        Run(SurfaceFormat.HalfVector4, linear: false, (scene, renderer) =>
+        {
+            var colour = new Color(128, 64, 0, 128);
+            var source = colour.ToVector4();
+            var rgb = new Vector3(source.X, source.Y, source.Z);
+            var target = new Vector3(scene.Clear.X, scene.Clear.Y, scene.Clear.Z);
+
+            Vector4 Draw(ParticleBlendMode mode)
+            {
+                var packet = Quad(colour, mode, Vector3.Zero, 1.5f);
+                packet.ColorScale = new Vector3(2.0f);
+                return scene.RenderCentre(renderer, packet);
+            }
+
+            // BlendState.AlphaBlend: source × 1 + target × (1 − alpha).
+            AssertColor(2.0f * rgb + target * (1.0f - source.W), Draw(ParticleBlendMode.Alpha), "alpha");
+            // BlendState.Additive: source × alpha + target.
+            AssertColor(target + 2.0f * rgb * source.W, Draw(ParticleBlendMode.Additive), "additive");
+            // Multiply: source × target.
+            AssertColor(target * 2.0f * rgb, Draw(ParticleBlendMode.Multiply), "multiply");
+        });
+    }
+
+    /// <summary>The UI draws with the shared instance of the effect and its first technique; only the clone of the particles changes.</summary>
+    [GpuFact]
+    public void TheUiKeepsTheBaseTechnique_OfTheSharedEffect()
+    {
+        Run(SurfaceFormat.Color, linear: false, (scene, renderer) =>
+        {
+            var shared = GpuDeviceHost.Instance.Game.Content.Load<Effect>(BuiltInShaderCatalog.TexturedPrimitiveContentName);
+
+            Assert.NotSame(shared, Effect(renderer));
+            Assert.Same(shared.Techniques[0], shared.CurrentTechnique);
+            Assert.Equal("TexturedPrimitive", shared.CurrentTechnique.Name);
+            Assert.Equal(ParticleRendererComponent.HdrScaleTechniqueName, Effect(renderer).CurrentTechnique.Name);
+        });
+    }
+
+    /// <summary>An HDR draw gives the device states back and allocates nothing once warm.</summary>
+    [GpuFact]
+    public void AnHdrDraw_RestoresTheDeviceStates_AndAllocatesNothing()
+    {
+        Run(SurfaceFormat.HalfVector4, linear: true, (scene, renderer) =>
+        {
+            var packets = new[]
+            {
+                Quad(new Color(200, 100, 50, 255), ParticleBlendMode.Additive, Vector3.Zero, 1.5f),
+                Quad(new Color(30, 160, 220, 128), ParticleBlendMode.Alpha, new Vector3(0.3f, 0f, 0f), 1.0f),
+            };
+            packets[0].ColorScale = new Vector3(4.0f, 2.0f, 1.0f);
+            packets[1].ColorScale = new Vector3(0.5f, 3.0f, 1.0f);
+            var device = scene.Device;
+            device.SetRenderTarget(scene.Target);
+            device.BlendState = BlendState.NonPremultiplied;
+            device.DepthStencilState = DepthStencilState.None;
+            device.RasterizerState = RasterizerState.CullClockwise;
+            device.SamplerStates[0] = SamplerState.PointWrap;
+            var frame = scene.Frame;
+            var gameTime = new GameTime();
+
+            void Draw()
+            {
+                renderer.Update(gameTime);
+                renderer.Submit(packets);
+                renderer.Flush(in frame);
+            }
+
+            for (int i = 0; i < 30; i++)
+            {
+                Draw();
+            }
+
+            long before = AllocationWindow.Start();
+            for (int i = 0; i < 60; i++)
+            {
+                Draw();
+            }
+
+            Assert.Equal(0L, GC.GetAllocatedBytesForCurrentThread() - before);
+            Assert.Same(BlendState.NonPremultiplied, device.BlendState);
+            Assert.Same(DepthStencilState.None, device.DepthStencilState);
+            Assert.Same(RasterizerState.CullClockwise, device.RasterizerState);
+            Assert.Same(SamplerState.PointWrap, device.SamplerStates[0]);
+            device.SetRenderTarget(null);
+        });
+    }
+
+    private static void Run(SurfaceFormat format, bool linear, Action<Scene, ParticleRendererComponent> body)
+    {
+        GpuDeviceHost.Instance.Invoke(() =>
+        {
+            var device = GpuDeviceHost.Instance.GraphicsDevice;
+            var previousTargets = device.GetRenderTargets();
+            using var target = new RenderTarget2D(device, Size, Size, false, format, DepthFormat.Depth24, 0, RenderTargetUsage.PreserveContents);
+            var renderer = new ParticleRendererComponent(GpuDeviceHost.Instance.Game);
+            try
+            {
+                renderer.Initialize();
+                // A white billboard texture, so a value read is the colour of the particle (the fallback one is a checker).
+                var field = typeof(ParticleRendererComponent).GetField("_fallbackTexture", BindingFlags.Instance | BindingFlags.NonPublic)!;
+                var white = new Texture2D(device, 1, 1);
+                white.SetData(new[] { Color.White });
+                ((Texture2D)field.GetValue(renderer)!).Dispose();
+                field.SetValue(renderer, white);
+                body(new Scene(device, target, linear), renderer);
+            }
+            finally
+            {
+                device.SetRenderTargets(previousTargets);
+                GpuDeviceHost.Instance.Game.Components.Remove(renderer);
+                renderer.Dispose();
+            }
+        });
+    }
+
+    private static Effect Effect(ParticleRendererComponent renderer)
+        => (Effect)typeof(ParticleRendererComponent).GetField("_effect", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(renderer)!;
+
+    private static ParticleRenderPacket Quad(Color color, ParticleBlendMode mode, Vector3 position, float size) => new()
+    {
+        Position = position, Size = new Vector2(size), Color = color, BlendMode = mode, FlipbookColumns = 1, FlipbookRows = 1,
+    };
+
+    private static Vector3 Decode(Vector3 color, bool linear)
+        => linear ? new Vector3(MathF.Pow(color.X, 2.2f), MathF.Pow(color.Y, 2.2f), MathF.Pow(color.Z, 2.2f)) : color;
+
+    private static void AssertColor(Vector3 expected, Vector4 actual, string label)
+        => Assert.True(
+            MathF.Abs(expected.X - actual.X) < Tolerance && MathF.Abs(expected.Y - actual.Y) < Tolerance
+            && MathF.Abs(expected.Z - actual.Z) < Tolerance,
+            $"{label}: expected {expected}, got {actual}");
+
+    private static ParticleEffectAsset CreateMeshAsset()
+    {
+        var asset = new ParticleEffectAsset();
+        var emitter = new ParticleEmitterDefinition { Name = "Hdr mesh", MaxParticles = 1, Looping = false };
+        emitter.Renderer.RenderMode = ParticleRenderMode.Mesh;
+        emitter.Renderer.ModelAssetId = ModelId;
+        asset.Emitters.Add(emitter);
+        return asset;
+    }
+
+    /// <summary>A flat white square of side 1 on the ground plane, without vertex colours, texture or light.</summary>
+    private static StaticModel CreateModel()
+    {
+        var mesh = new StaticModelMesh
+        {
+            Material = new LitDiffuseMaterial { RasterizerState = RasterizerState.CullNone, DiffuseColor = Color.White },
+        };
+        mesh.SetData(
+        [
+            new VertexPositionNormalTexture(new Vector3(-0.5f, 0f, -0.5f), Vector3.Up, Vector2.Zero),
+            new VertexPositionNormalTexture(new Vector3(0.5f, 0f, -0.5f), Vector3.Up, Vector2.UnitX),
+            new VertexPositionNormalTexture(new Vector3(0.5f, 0f, 0.5f), Vector3.Up, Vector2.One),
+            new VertexPositionNormalTexture(new Vector3(-0.5f, 0f, 0.5f), Vector3.Up, Vector2.UnitY),
+        ], [0, 1, 2, 0, 2, 3]);
+        var model = new StaticModel { RootNode = new StaticModelNode() };
+        model.RootNode.Children.Add(new StaticModelNode { MeshIndex = 0 });
+        model.Meshes.Add(mesh);
+        return model;
+    }
+
+    private static void ConfigureCatalog(AssetContentManager assets, StaticModel model)
+    {
+        var info = new AssetInfo(ModelId) { Name = "Hdr square", FileName = "square.staticModel" };
+        assets.RuntimeContext = new EngineRuntimeContext(null, Path.GetTempPath(), id => id == ModelId ? info : null);
+        assets.RegisterAssetLoader(typeof(StaticModel), new ModelLoader(model));
+    }
+
+    private sealed class ModelLoader(StaticModel model) : IAssetLoader
+    {
+        public bool IsFileSupported(string fileName) => true;
+
+        public object LoadAsset(string fileName, AssetContentManager assetContentManager) => model;
+    }
+
+    private sealed class Scene
+    {
+        public Scene(GraphicsDevice device, RenderTarget2D target, bool linear)
+        {
+            Device = device;
+            Target = target;
+            var eye = new Vector3(0f, 3f, 0f);
+            var frame = new RenderFrame(Matrix.CreateLookAt(eye, Vector3.Zero, Vector3.Forward),
+                Matrix.CreateOrthographic(2f, 2f, 0.1f, 10f), eye, new Rectangle(0, 0, Size, Size));
+            Frame = frame with { Environment = frame.Environment with { LinearColorActive = linear } };
+        }
+
+        public GraphicsDevice Device { get; }
+
+        public RenderTarget2D Target { get; }
+
+        public RenderFrame Frame { get; }
+
+        public Vector4 Clear { get; set; } = new(0.5f, 0.5f, 0.5f, 1.0f);
+
+        /// <summary>The raw bits of a pixel of the clear colour, as <see cref="RenderAll"/> returns them.</summary>
+        public ulong ClearBits => Target.Format == SurfaceFormat.Color
+            ? new Color(Clear).PackedValue
+            : new HalfVector4(Clear).PackedValue;
+
+        /// <summary>Draws the packets over the clear colour and returns the raw bits of every pixel.</summary>
+        public ulong[] RenderAll(ParticleRendererComponent renderer, IReadOnlyList<ParticleRenderPacket> packets)
+        {
+            Begin();
+            var frame = Frame;
+            renderer.Submit(packets);
+            renderer.Flush(in frame);
+            Device.SetRenderTarget(null);
+            if (Target.Format == SurfaceFormat.Color)
+            {
+                var bytes = new Color[Size * Size];
+                Target.GetData(bytes);
+                return bytes.Select(pixel => (ulong)pixel.PackedValue).ToArray();
+            }
+
+            var halves = new HalfVector4[Size * Size];
+            Target.GetData(halves);
+            return halves.Select(pixel => pixel.PackedValue).ToArray();
+        }
+
+        public Vector4 RenderCentre(ParticleRendererComponent renderer, in ParticleRenderPacket packet)
+        {
+            Begin();
+            var frame = Frame;
+            renderer.Submit(in packet);
+            renderer.Flush(in frame);
+            Device.SetRenderTarget(null);
+            int centre = (Size / 2) * Size + Size / 2;
+            if (Target.Format == SurfaceFormat.Color)
+            {
+                var bytes = new Color[Size * Size];
+                Target.GetData(bytes);
+                return bytes[centre].ToVector4();
+            }
+
+            var halves = new HalfVector4[Size * Size];
+            Target.GetData(halves);
+            return halves[centre].ToVector4();
+        }
+
+        private void Begin()
+        {
+            Device.SetRenderTarget(Target);
+            Device.Viewport = new Viewport(0, 0, Size, Size);
+            Device.BlendState = BlendState.Opaque;
+            Device.DepthStencilState = DepthStencilState.Default;
+            Device.Clear(ClearOptions.Target | ClearOptions.DepthBuffer, Clear, 1.0f, 0);
+        }
+    }
+}

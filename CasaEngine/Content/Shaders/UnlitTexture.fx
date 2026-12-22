@@ -89,11 +89,15 @@ TECHNIQUE(Unlit_Colored,  VS_Main, PS_Colored)
 // The constants and techniques above are not touched.
 //
 //   modulation = lerp(TintColor.rgb * vertexColor.rgb, EffectBaseTintColor, EffectBaseTintAmount)   (display colours)
-//   rgb        = DecodeColor(texel.rgb * modulation)
+//   rgb        = DecodeColor(texel.rgb * modulation) * EffectColorIntensity
 //   alpha      = texel.a * TintColor.a * vertexColor.a * Alpha
+//
+// An HDR colour c (ADR-0363) reaches TintColor as c / k, k = max(1, max(c)), and EffectColorIntensity is lerp(k, 1,
+// EffectBaseTintAmount), both computed on the CPU: for c <= 1 the factor is exactly 1 and the pixel is the one it always was.
 
 float3 EffectBaseTintColor = float3(1, 1, 1);
 float  EffectBaseTintAmount = 0.0f;
+float  EffectColorIntensity = 1.0f;
 
 // The cell of an atlas a mesh flipbook shows (ADR-0357): uv * xy + zw, the identity by default. Read by the two effect vertex
 // shaders only; StaticEffectMaterial sets it at every bind.
@@ -136,7 +140,7 @@ float4 ShadeEffect(float4 vertexColor, float4 texel)
 {
     float3 modulation = lerp(TintColor.rgb * vertexColor.rgb, EffectBaseTintColor, EffectBaseTintAmount);
     float alpha = texel.a * TintColor.a * vertexColor.a * Alpha;
-    float3 rgb = DecodeColor(texel.rgb * modulation);
+    float3 rgb = DecodeColor(texel.rgb * modulation) * EffectColorIntensity;
     return float4(rgb * alpha, alpha);
 }
 
