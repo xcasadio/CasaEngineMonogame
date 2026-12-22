@@ -882,6 +882,7 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
     private const string RibbonGroup = "ribbon";
     private const string AppearanceGroup = "appearance";
     private const string TracksGroup = "tracks";
+    private const string FlipbookGroup = "flipbook";
 
     private static string TrackPath(int elementIndex, VisualEffectProperty property)
         => $"{ElementPrefix}{elementIndex}/{TracksGroup}/track_{VisualEffectProperties.GetName(property)}";
@@ -1366,6 +1367,7 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
             case VisualEffectMeshElement:
                 BuildAnchorRows(group, index);
                 BuildMeshRows(group.Group(ResourcesGroup, "Resources"), index);
+                BuildMeshFlipbookRows(group.Group(FlipbookGroup, "Flipbook"), index);
                 break;
             case VisualEffectParticlesElement:
                 BuildAnchorRows(group, index);
@@ -1414,6 +1416,64 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
             "rotation",
             ElementProperty<VisualEffectMeshElement, Vector3>(index, "Mesh rotation", e => e.RotationDegrees, (e, value) => e.RotationDegrees = RoundVector(value), Vector3.Zero),
             "Rotation (degrees)");
+    }
+
+    // ADR-0357: the cells of a texture atlas the mesh shows one after the other. Every row goes through
+    // VisualEffectAssetEditing.TryEditMeshFlipbook, so a value the format refuses is refused here with its reason.
+    private void BuildMeshFlipbookRows(InspectorNodeBuilder group, int index)
+    {
+        group.Property(
+            "enabled",
+            new InspectorProperty<bool>(
+                    () => ElementAt<VisualEffectMeshElement>(index)?.Flipbook != null,
+                    value => TryEdit(
+                        "Mesh flipbook",
+                        () => VisualEffectAssetEditing.TrySetMeshFlipbook(_asset!, index, value) ? null : "The flipbook is already in this state.",
+                        rebuildInspector: true))
+                .WithDefaultValue(false),
+            "Animate cells",
+            "On: the mesh shows one cell of its texture at a time, read row by row from the top; its UV cover one cell.");
+        if (ElementAt<VisualEffectMeshElement>(index)?.Flipbook == null)
+        {
+            return;
+        }
+
+        var whole = new InspectorPropertyMetadata { Step = 1.0 };
+        group.Property("columns", FlipbookProperty(index, "Flipbook columns", f => f.Columns, (f, value) => f.Columns = value, 1).WithMetadata(whole), "Columns");
+        group.Property("rows", FlipbookProperty(index, "Flipbook rows", f => f.Rows, (f, value) => f.Rows = value, 1).WithMetadata(whole), "Rows");
+        group.Property(
+            "cells_per_page",
+            FlipbookProperty(index, "Flipbook cells per page", f => f.EffectiveCellsPerPage, (f, value) => f.CellsPerPage = value == f.CellCount ? null : value, 1)
+                .WithMetadata(whole),
+            "Cells per page",
+            "A page is a block of cells that plays in turn; columns × rows is a multiple of it. All the cells by default.");
+        group.Property(
+            "frames_per_page",
+            FlipbookProperty(index, "Flipbook images per page", f => f.EffectiveFramesPerPage, (f, value) => f.FramesPerPage = value == f.EffectiveCellsPerPage ? null : value, 1)
+                .WithMetadata(whole),
+            "Images per page",
+            "The images shown before the next page. The cells per page by default.");
+        group.Property(
+            "frames_per_second",
+            FlipbookProperty(index, "Flipbook images per second", f => f.FramesPerSecond, (f, value) => f.FramesPerSecond = Math.Round(value, 6),
+                    VisualEffectAssetEditing.DefaultMeshFlipbookFramesPerSecond)
+                .WithMetadata(new InspectorPropertyMetadata { Step = 1.0 }),
+            "Images per second");
+        group.Property(
+            "start_frame",
+            FlipbookProperty(index, "Flipbook start image", f => f.StartFrame, (f, value) => f.StartFrame = value, 0).WithMetadata(whole),
+            "Start image",
+            "The image shown when the element starts.");
+    }
+
+    private InspectorProperty<T> FlipbookProperty<T>(int index, string label, Func<VisualEffectMeshFlipbook, T> read, Action<VisualEffectMeshFlipbook, T> write, T defaultValue)
+    {
+        return new InspectorProperty<T>(
+                () => ElementAt<VisualEffectMeshElement>(index)?.Flipbook is { } flipbook ? read(flipbook) : defaultValue,
+                value => TryEdit(
+                    label,
+                    () => VisualEffectAssetEditing.TryEditMeshFlipbook(_asset!, index, flipbook => write(flipbook, value), out string error) ? null : error))
+            .WithDefaultValue(defaultValue);
     }
 
     private void BuildParticlesRows(InspectorNodeBuilder group, int index)

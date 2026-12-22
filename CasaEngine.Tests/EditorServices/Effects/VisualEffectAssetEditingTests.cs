@@ -482,4 +482,39 @@ public sealed class VisualEffectAssetEditingTests
         Assert.Equal(0.5f, restored.FindTrack(VisualEffectProperty.Opacity)!.Keys[0].Value.X);
         Assert.Equal(snapshot, VisualEffectAssetEditing.Capture(undone));
     }
+
+    [Fact]
+    public void A_Mesh_Flipbook_Is_Set_Edited_On_A_Copy_And_Refused_Without_Changing_The_Effect()
+    {
+        var effect = NewEffect();
+        var mesh = (VisualEffectMeshElement)VisualEffectAssetEditing.AddElement(effect, VisualEffectElementType.Mesh);
+        Assert.False(VisualEffectAssetEditing.TryEditMeshFlipbook(effect, 0, flipbook => flipbook.Columns = 2, out string error));
+        Assert.Contains("no mesh flipbook", error);
+
+        Assert.True(VisualEffectAssetEditing.TrySetMeshFlipbook(effect, 0, enabled: true));
+        Assert.False(VisualEffectAssetEditing.TrySetMeshFlipbook(effect, 0, enabled: true));
+        VisualEffectMeshFlipbook flipbook = mesh.Flipbook!;
+        Assert.Equal(VisualEffectAssetEditing.DefaultMeshFlipbookFramesPerSecond, flipbook.FramesPerSecond);
+
+        Assert.True(VisualEffectAssetEditing.TryEditMeshFlipbook(effect, 0, f =>
+        {
+            f.Columns = 4;
+            f.Rows = 2;
+            f.CellsPerPage = 4;
+        }, out error), error);
+        Assert.Same(flipbook, mesh.Flipbook);
+        Assert.Equal((4, 2, (int?)4), (flipbook.Columns, flipbook.Rows, flipbook.CellsPerPage));
+
+        string before = VisualEffectAssetEditing.Capture(effect);
+        Assert.False(VisualEffectAssetEditing.TryEditMeshFlipbook(effect, 0, f => f.CellsPerPage = 3, out error));
+        Assert.Contains("cells_per_page", error);
+        Assert.False(VisualEffectAssetEditing.TryEditMeshFlipbook(effect, 0, f => f.FramesPerSecond = double.NaN, out error));
+        Assert.Contains("frames_per_second", error);
+        Assert.Equal(before, VisualEffectAssetEditing.Capture(effect));
+        Assert.Same(flipbook, mesh.Flipbook);
+
+        Assert.True(VisualEffectAssetEditing.TrySetMeshFlipbook(effect, 0, enabled: false));
+        Assert.Null(mesh.Flipbook);
+        Assert.False(VisualEffectAssetEditing.TrySetMeshFlipbook(effect, 1, enabled: true));
+    }
 }

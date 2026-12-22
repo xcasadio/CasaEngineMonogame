@@ -1198,4 +1198,39 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
         Assert.Equal("Other", Prop<string>(rig, "asset/name").GetValue());
         Assert.False(rig.Panel.IsDirty);
     }
+
+    [Fact]
+    public void The_Flipbook_Row_Rows_Edit_Refuse_And_Clear_The_Row_Keys_Through_The_History()
+    {
+        var rig = Open();
+        using var panel = rig.Panel;
+        const string rendering = "emitters/emitter0/rendering/";
+        Assert.True(Prop<int>(rig, rendering + "flipbookcolumns").TrySetValue(4));
+        Assert.True(Prop<int>(rig, rendering + "flipbookrows").TrySetValue(3));
+        Assert.True(Prop<int>(rig, rendering + "flipbookframes").TrySetValue(8));
+
+        // Eight frames do not fit in a row of four: single row is refused and the emitter is unchanged.
+        Assert.False(Prop<ParticleFlipbookAnimation>(rig, rendering + "flipbookanimation").TrySetValue(ParticleFlipbookAnimation.SingleRow));
+        Assert.Equal(ParticleFlipbookAnimation.WholeSheet, rig.Emitter(0).Renderer.Flipbook.Animation);
+
+        Assert.True(Prop<int>(rig, rendering + "flipbookframes").TrySetValue(4));
+        Assert.True(Prop<ParticleFlipbookAnimation>(rig, rendering + "flipbookanimation").TrySetValue(ParticleFlipbookAnimation.SingleRow));
+        Assert.True(Prop<int>(rig, rendering + "flipbookrow").TrySetValue(7));
+        Assert.Equal(2, rig.Emitter(0).Renderer.Flipbook.Row);
+        Assert.True(Prop<ParticleFlipbookRowMode>(rig, rendering + "flipbookrowmode").TrySetValue(ParticleFlipbookRowMode.Random));
+        Assert.Equal((ParticleFlipbookRowMode.Random, 0), (rig.Emitter(0).Renderer.Flipbook.RowMode, rig.Emitter(0).Renderer.Flipbook.Row));
+        Assert.True(panel.TrySaveLoadedAsset(out string? error), error);
+
+        // Leaving single row clears the row keys, which the format refuses outside it.
+        Assert.True(Prop<ParticleFlipbookAnimation>(rig, rendering + "flipbookanimation").TrySetValue(ParticleFlipbookAnimation.WholeSheet));
+        ParticleFlipbookModule flipbook = rig.Emitter(0).Renderer.Flipbook;
+        Assert.Equal((ParticleFlipbookAnimation.WholeSheet, ParticleFlipbookRowMode.Fixed, 0), (flipbook.Animation, flipbook.RowMode, flipbook.Row));
+
+        Stack().Undo();
+        flipbook = rig.Emitter(0).Renderer.Flipbook;
+        Assert.Equal((ParticleFlipbookAnimation.SingleRow, ParticleFlipbookRowMode.Random), (flipbook.Animation, flipbook.RowMode));
+        Assert.Equal(7, UndoAll());
+        Assert.Equal(ParticleFlipbookAnimation.WholeSheet, rig.Emitter(0).Renderer.Flipbook.Animation);
+        Assert.Equal(1, rig.Emitter(0).Renderer.Flipbook.Columns);
+    }
 }

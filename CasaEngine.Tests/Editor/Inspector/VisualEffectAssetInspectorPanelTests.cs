@@ -1393,4 +1393,94 @@ public sealed class VisualEffectAssetInspectorPanelTests : IDisposable
         Assert.True(EditorHistoryService.Current.Undo());
         Assert.Null(TrailOf(panel).Anchor!.Bone);
     }
+
+    // ---- Mesh rotation track and mesh flipbook (ADR-0357) -------------------------------------------------------
+
+    private const string MeshNode = "elements/element0";
+
+    private static VisualEffectMeshElement MeshOf(VisualEffectAssetInspectorPanel panel)
+        => Assert.IsType<VisualEffectMeshElement>(panel.Asset!.Elements[0]);
+
+    private static IInspectorProperty<T> MeshRow<T>(VisualEffectAssetInspectorPanel panel, string row)
+        => InspectorAdoptionAssert.Property<T>(panel.Inspector!, $"{MeshNode}/{row}");
+
+    [Fact]
+    public void A_Mesh_Animates_Its_Rotation_With_Vector_Keys_Through_The_History()
+    {
+        var (panel, _) = Open();
+        Assert.Contains(VisualEffectProperty.Rotation, VisualEffectAssetEditing.GetAddableProperties(MeshOf(panel)));
+
+        Assert.True(panel.AddTrack(0, VisualEffectProperty.Rotation));
+        panel.FlushPendingRefresh();
+        Assert.True(InspectorAdoptionAssert.HasNode(panel.Inspector!, $"{MeshNode}/tracks/track_rotation"));
+        Assert.Equal(Vector3.Zero, MeshRow<Vector3>(panel, "tracks/track_rotation/key0/value").GetValue());
+        Assert.True(MeshRow<Vector3>(panel, "tracks/track_rotation/key0/value").TrySetValue(new Vector3(0f, 90f, 45f)));
+        Assert.Equal(new Vector4(0f, 90f, 45f, 0f), MeshOf(panel).FindTrack(VisualEffectProperty.Rotation)!.Keys[0].Value);
+
+        EditorHistoryService.Current.SetActiveContext(Context);
+        Assert.True(EditorHistoryService.Current.Undo());
+        Assert.Equal(Vector4.Zero, MeshOf(panel).FindTrack(VisualEffectProperty.Rotation)!.Keys[0].Value);
+        Assert.True(EditorHistoryService.Current.Undo());
+        Assert.Null(MeshOf(panel).FindTrack(VisualEffectProperty.Rotation));
+    }
+
+    [Fact]
+    public void A_Mesh_Flipbook_Is_Turned_On_Edited_And_Undone_Through_The_History()
+    {
+        var (panel, _) = Open();
+        Assert.False(InspectorAdoptionAssert.HasNode(panel.Inspector!, $"{MeshNode}/flipbook/columns"));
+
+        Assert.True(MeshRow<bool>(panel, "flipbook/enabled").TrySetValue(true));
+        panel.FlushPendingRefresh();
+        Assert.Equal(VisualEffectAssetEditing.DefaultMeshFlipbookFramesPerSecond, MeshOf(panel).Flipbook!.FramesPerSecond);
+        Assert.True(MeshRow<int>(panel, "flipbook/columns").TrySetValue(2));
+        Assert.True(MeshRow<int>(panel, "flipbook/rows").TrySetValue(4));
+        Assert.Equal(8, MeshRow<int>(panel, "flipbook/cells_per_page").GetValue());
+        Assert.True(MeshRow<int>(panel, "flipbook/cells_per_page").TrySetValue(4));
+        Assert.True(MeshRow<int>(panel, "flipbook/frames_per_page").TrySetValue(8));
+        Assert.True(MeshRow<double>(panel, "flipbook/frames_per_second").TrySetValue(15.0));
+        Assert.True(MeshRow<int>(panel, "flipbook/start_frame").TrySetValue(3));
+
+        VisualEffectMeshFlipbook flipbook = MeshOf(panel).Flipbook!;
+        Assert.Equal((2, 4, 4, 8, 15.0, 3), (flipbook.Columns, flipbook.Rows, flipbook.CellsPerPage, flipbook.FramesPerPage, flipbook.FramesPerSecond, flipbook.StartFrame));
+
+        // All the cells of the atlas is the default page, which the file does not write.
+        Assert.True(MeshRow<int>(panel, "flipbook/cells_per_page").TrySetValue(8));
+        Assert.Null(MeshOf(panel).Flipbook!.CellsPerPage);
+
+        EditorHistoryService.Current.SetActiveContext(Context);
+        for (int entry = 0; entry < 7; entry++)
+        {
+            Assert.True(EditorHistoryService.Current.Undo());
+        }
+
+        Assert.Equal((1, 1, (int?)null), (MeshOf(panel).Flipbook!.Columns, MeshOf(panel).Flipbook!.Rows, MeshOf(panel).Flipbook!.CellsPerPage));
+        Assert.True(EditorHistoryService.Current.Undo());
+        Assert.Null(MeshOf(panel).Flipbook);
+    }
+
+    [Fact]
+    public void A_Mesh_Flipbook_Value_The_Format_Refuses_Leaves_The_Effect_And_Writes_The_Reason()
+    {
+        var (panel, _) = Open();
+        Assert.True(MeshRow<bool>(panel, "flipbook/enabled").TrySetValue(true));
+        panel.FlushPendingRefresh();
+        Assert.True(MeshRow<int>(panel, "flipbook/columns").TrySetValue(4));
+        string before = VisualEffectAssetEditing.Capture(panel.Asset!);
+
+        Assert.False(MeshRow<int>(panel, "flipbook/cells_per_page").TrySetValue(3));
+        Assert.Contains("does not divide columns", panel.StatusMessage);
+        Assert.False(MeshRow<double>(panel, "flipbook/frames_per_second").TrySetValue(0.0));
+        Assert.Contains("greater than zero", panel.StatusMessage);
+        Assert.False(MeshRow<int>(panel, "flipbook/rows").TrySetValue(0));
+        Assert.False(MeshRow<int>(panel, "flipbook/start_frame").TrySetValue(-1));
+        Assert.Contains("zero or more", panel.StatusMessage);
+
+        Assert.Equal(before, VisualEffectAssetEditing.Capture(panel.Asset!));
+
+        // The refused edits left no entry: the next undo puts back one column.
+        EditorHistoryService.Current.SetActiveContext(Context);
+        Assert.True(EditorHistoryService.Current.Undo());
+        Assert.Equal(1, MeshOf(panel).Flipbook!.Columns);
+    }
 }

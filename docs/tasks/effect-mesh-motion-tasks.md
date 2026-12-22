@@ -240,7 +240,7 @@ Piste `rotation` (élément `mesh` seulement) et objet `flipbook` d'un `mesh` :
 - Commit : `feat(particles): play one flipbook row per particle, fixed or drawn at birth`
 - Fait (2026-12-22) : `Particle.FlipbookRow` posé à chaque naissance, la rangée `random` tirée en dernier, après l'orientation du mesh ; `FlipbookFrame` porte la case de l'atlas (`rangée × columns + image`), donc l'instantané d'ADR-0351 la copie sans code de plus. La case de naissance est calculée à la fin de la naissance (elle ne tire rien). Les séquences existantes sont gardées par `ParticleLegacyBaselineTests`, inchangés. Tests `Particle` : 528 réussis, 0 échec.
 
-### ⏳ T1.5 — Éditeur de la phase 1
+### ✅ T1.5 — Éditeur de la phase 1
 
 - Objectif : éditer, annuler et prévisualiser les trois ajouts.
 - Fichiers : `CasaEngine.EditorServices/Effects/VisualEffectAssetEditing.cs`, `ParticleAssetEditing.cs`, `CasaEngine.Editor/Controls/VisualEffectAssetInspectorPanel.cs`, `ParticleAssetInspectorPanel.cs` ; tests `CasaEngine.Tests/EditorServices/Effects/VisualEffectAssetEditingTests.cs`, `CasaEngine.Tests/Editor/Inspector/VisualEffectAssetInspectorPanelTests.cs`, `ParticleAssetInspectorPanelTests.cs`.
@@ -251,6 +251,7 @@ Piste `rotation` (élément `mesh` seulement) et objet `flipbook` d'un `mesh` :
   4. Aperçu : l'aperçu existant joue les ajouts sans code de plus (vérifié par un test de lecture au pas).
 - Validation : build éditeur ; tests `EditorServices` et `Editor`.
 - Commit : `feat(editor): edit mesh rotation tracks, mesh flipbooks and particle row modes`
+- Fait (2026-12-22) : la piste `rotation` est offerte par `GetAddableProperties` et éditée comme toute piste vectorielle (la timeline est générique, sans code de plus) ; groupe **Flipbook** du `mesh` par `VisualEffectAssetEditing.TrySetMeshFlipbook` et `TryEditMeshFlipbook` (édition sur une copie, refusée avec la raison du format) ; `cells_per_page` et `frames_per_page` égaux à leur défaut repassent à la clé absente ; un flipbook activé part de 10 images par seconde (`DefaultMeshFlipbookFramesPerSecond`, valeur d'éditeur : le format exige une valeur). Particules : lignes **Flipbook Animation**, **Flipbook Row Mode** et **Flipbook Row** ; `single_row` plus long que les colonnes est refusé avec sa raison, revenir à `whole_sheet` efface `row_mode` et `row` (que le format refuse hors `single_row`), la rangée est bornée à `rows − 1`. Aperçu : test de lecture au pas sans code d'aperçu. Build des deux solutions : 0 erreur ; tests `Editor` et `EditorServices` : 0 échec.
 
 ### ⏳ T1.6 — Échantillon, documentation et recette sur captures
 

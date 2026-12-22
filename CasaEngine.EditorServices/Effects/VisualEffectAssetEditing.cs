@@ -90,6 +90,83 @@ public static class VisualEffectAssetEditing
         return true;
     }
 
+    /// <summary>The frames per second of a flipbook the editor gives a mesh element (ADR-0357): the format requires a value.</summary>
+    public const double DefaultMeshFlipbookFramesPerSecond = 10.0;
+
+    /// <summary>
+    /// Gives the mesh element at <paramref name="index"/> a flipbook of one cell at <see cref="DefaultMeshFlipbookFramesPerSecond"/>,
+    /// or removes its flipbook (ADR-0357). False when there is no mesh element at this place or nothing changes.
+    /// </summary>
+    public static bool TrySetMeshFlipbook(VisualEffectAsset asset, int index, bool enabled)
+    {
+        ArgumentNullException.ThrowIfNull(asset);
+
+        if (index < 0 || index >= asset.Elements.Count || asset.Elements[index] is not VisualEffectMeshElement mesh
+            || (mesh.Flipbook != null) == enabled)
+        {
+            return false;
+        }
+
+        mesh.Flipbook = enabled ? new VisualEffectMeshFlipbook { FramesPerSecond = DefaultMeshFlipbookFramesPerSecond } : null;
+        return true;
+    }
+
+    /// <summary>
+    /// Edits the flipbook of the mesh element at <paramref name="index"/> (ADR-0357), as <see cref="TryEditTrail"/> edits a trail:
+    /// <paramref name="change"/> is made on a copy, kept only when it adds no problem to the element; a refused edit leaves the
+    /// effect as it was and gives the first problem in <paramref name="error"/>.
+    /// </summary>
+    public static bool TryEditMeshFlipbook(VisualEffectAsset asset, int index, Action<VisualEffectMeshFlipbook> change, out string error)
+    {
+        ArgumentNullException.ThrowIfNull(asset);
+        ArgumentNullException.ThrowIfNull(change);
+
+        if (index < 0 || index >= asset.Elements.Count || asset.Elements[index] is not VisualEffectMeshElement { Flipbook: { } flipbook } mesh)
+        {
+            error = "There is no mesh flipbook at this place.";
+            return false;
+        }
+
+        string path = $"elements[{index}]";
+        var before = new HashSet<VisualEffectValidationMessage>(ElementProblems(asset.Validate(), path));
+        var trial = new VisualEffectMeshFlipbook();
+        CopyFlipbook(flipbook, trial);
+        change(trial);
+        VisualEffectValidationResult after;
+        mesh.Flipbook = trial;
+        try
+        {
+            after = asset.Validate();
+        }
+        finally
+        {
+            mesh.Flipbook = flipbook;
+        }
+
+        foreach (VisualEffectValidationMessage problem in ElementProblems(after, path))
+        {
+            if (!before.Contains(problem))
+            {
+                error = $"{problem.Path}: {problem.Message}";
+                return false;
+            }
+        }
+
+        CopyFlipbook(trial, flipbook);
+        error = string.Empty;
+        return true;
+    }
+
+    private static void CopyFlipbook(VisualEffectMeshFlipbook source, VisualEffectMeshFlipbook target)
+    {
+        target.Columns = source.Columns;
+        target.Rows = source.Rows;
+        target.FramesPerSecond = source.FramesPerSecond;
+        target.CellsPerPage = source.CellsPerPage;
+        target.FramesPerPage = source.FramesPerPage;
+        target.StartFrame = source.StartFrame;
+    }
+
     /// <summary>Moves the element at <paramref name="index"/> by <paramref name="delta"/> places. False when the target place does not exist.</summary>
     public static bool TryMoveElement(VisualEffectAsset asset, int index, int delta)
     {
