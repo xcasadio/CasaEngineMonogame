@@ -538,7 +538,7 @@ Ordre d'exécution : T2.1 → T2.8. A2 est porté par T2.3 et T2.4, A3 par T2.5 
   - Écart à D15 : la commande distante `material.set_property` n'édite que les propriétés de la définition, pas les états de rendu (elle ne pose pas `rasterizer_state` aujourd'hui) ; le biais s'écrit donc dans le `.material` seulement. Aucune commande nouvelle n'est ajoutée (voir O16).
   - Validation : `check-docs --strict` : 0 violation.
 
-### ⚠️ T3.2 — Mesure du biais sur les deux backends
+### ✅ T3.2 — Mesure du biais sur les deux backends
 
 - Objectif : savoir ce que vaut une unité de `DepthBias` en `DesktopGL` et en `Windows`, et si MonoGame accepte un `RasterizerState` créé à la compilation puis lié plusieurs fois.
 - Fichiers : un test GPU dans `CasaEngine.Tests/Rendering/` : deux quads coplanaires, un biais croissant, lecture de la profondeur ou de la couleur gagnante.
@@ -561,6 +561,7 @@ Ordre d'exécution : T2.1 → T2.8. A2 est porté par T2.3 et T2.4, A3 par T2.5 
   - Le test ne fige que ce qui est commun aux deux backends ; l'unité est écrite dans la sortie du test, pas vérifiée.
   - Validation : `dotnet build CasaEngine.MonoGame.sln` et `CasaEngine.Editor.MonoGame.sln` : 0 erreur ; `RasterizerDepthBiasGpuTests` : 4 sur 4. ADR-0329 complétée par la mesure. `check-docs --strict` : 0 violation.
   - **Arrêt de la phase 3** : T3.3 et T3.4 ne sont pas commencées ; aucun code du moteur n'est changé.
+  - **Clôture le 2026-12-22** (réponse (c) à O17, D28) : l'unité de D12 est fixée comme « dépendante du backend et du format de profondeur », la mesure restant un exemple d'une machine. [ADR-0329](../decisions/0329-material-depth-bias.md) mise à jour : décision D28, repli en espace de clip écarté par l'auteur, conséquence sur la portabilité de `depth_bias`, et citations lues le 2026-12-22 de `glPolygonOffset` (<https://registry.khronos.org/OpenGL-Refpages/gl4/html/glPolygonOffset.xhtml> : « implementation-specific value ») et du biais de Direct3D 11 (<https://learn.microsoft.com/en-us/windows/win32/direct3d11/d3d10-graphics-programming-guide-output-merger-stage-depth-bias> : `r` dépend du format de profondeur), à côté de la page d'Unity déjà citée. `check-docs --strict` : 0 violation.
 
 ### ⏳ T3.3 — Données, cache des états et passes
 

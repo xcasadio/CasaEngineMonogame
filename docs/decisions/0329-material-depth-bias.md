@@ -2,7 +2,7 @@
 
 - **Status**: Proposed
 - **Date**: 2026-12-21
-- **Source**: this chantier: `docs/tasks/animated-uv-nearest-floor-depth-offset-launch-args-tasks.md` (decisions D12 to D15, answers O9 to O12 of the author), branch `chantier/animated-uv-nearest-floor-depth-offset-launch-args`.
+- **Source**: this chantier: `docs/tasks/animated-uv-nearest-floor-depth-offset-launch-args-tasks.md` (decisions D12 to D15 and D28, answers O9 to O12 and O17 of the author), branch `chantier/animated-uv-nearest-floor-depth-offset-launch-args`.
 
 ## Context
 
@@ -18,15 +18,21 @@
 
 ## Decision
 
-- **D12, data.** `MaterialAsset` gains two additive fields next to `rasterizer_state`: `DepthBias` and `SlopeScaleDepthBias` (`float`, default 0), serialized as `depth_bias` and `slope_scale_depth_bias` only when they are not 0. A missing field reads as 0, so every existing `.material` is unchanged to the byte and renders as before. A non-finite value is refused. The values are the ones of MonoGame's `RasterizerState`, unconverted; a negative value brings the polygon closer to the camera, like Unity's `units`. The size of one unit on each backend is measured first (answer O9; the measurement is recorded below by its task). If the two backends disagree, the bias moves to a clip-space depth offset in the vertex shaders instead.
+- **D12, data.** `MaterialAsset` gains two additive fields next to `rasterizer_state`: `DepthBias` and `SlopeScaleDepthBias` (`float`, default 0), serialized as `depth_bias` and `slope_scale_depth_bias` only when they are not 0. A missing field reads as 0, so every existing `.material` is unchanged to the byte and renders as before. A non-finite value is refused. The values are the ones of MonoGame's `RasterizerState`, unconverted; a negative value brings the polygon closer to the camera, like Unity's `units`. The size of one unit was measured first (answer O9; the measurement is recorded below). The two backends disagree on the constant term, and the author then chose to keep both terms in the rasterizer state (answer O17, D28, below).
 - **D13, mechanism.** The bias goes through `RasterizerState.DepthBias` and `SlopeScaleDepthBias`, with no shader change. At compilation, a material with a bias receives a state that copies the cull mode of its named preset and adds the bias. The states are cached by the triple (preset, bias, slope scale), so equal materials share one reference, which keeps the reference comparison of `RenderStateCache`. Nothing is created at draw time. The cache lives for the process, like the custom states of the interface backend (`CasaMonoGameRenderInterop`), which assumes one graphics device per process.
 - **D14, passes.** The bias applies to the colour pass and to the scene depth pre-pass, so that the SSAO and the other readers of the pre-pass see the road above the ground. It does not apply to the shadow pass (answer O11): the light has its own bias, and the shadow pass uses the unbiased preset of the material.
 - **D13 and O10, skinned meshes are excluded.** The skinned path uses the unbiased preset of the material; its double-sided override (`CullNone`) does not change.
-- **D15, editor.** The render states are not edited in the material Inspector (answer O12). The bias is written in the `.material` file.
+- **D15, editor.** The render states are not edited in the material Inspector (answer O12). The bias is written in the `.material` file, and by the remote command of the render states (answer O16, ADR-0331).
+- **D28, the unit depends on the backend** (answer O17, 2026-12-22). Both terms, constant and slope, stay in `RasterizerState`: D13 applies as written, and no shader changes. The size of one unit of the constant term is documented as dependent on the graphics backend, the depth format and the implementation, as it is for the hardware bias of the other APIs:
+  - Unity's `Offset <factor>, <units>` scales `units` by the smallest resolvable depth value (page cited in Context);
+  - OpenGL's `glPolygonOffset`: `units` "is multiplied by an implementation-specific value to create a constant depth offset", the value `r` being "the smallest value that is guaranteed to produce a resolvable offset for a given implementation" (<https://registry.khronos.org/OpenGL-Refpages/gl4/html/glPolygonOffset.xhtml>, read on 2026-12-22);
+  - Direct3D 11: `Bias = (float)DepthBias * r + SlopeScaledDepthBias * MaxDepthSlope` for a UNORM depth buffer, where `r` is "the minimum representable value > 0 in the depth-buffer format converted to float32", with another formula for a floating-point depth buffer (<https://learn.microsoft.com/en-us/windows/win32/direct3d11/d3d10-graphics-programming-guide-output-merger-stage-depth-bias>, read on 2026-12-22).
+
+  The measurement below is given as an example of one machine, not as a guarantee. A game tunes the value on its target backend, and prefers the slope term, measured equal on both backends, when it is enough.
 
 Rejected options:
 
-- **A clip-space depth offset in the vertex shader.** Portable and independent of the depth format, but without a slope term, and it touches every shader of the static meshes. It stays the fallback if the measurement shows units that differ between the backends.
+- **A clip-space depth offset in the vertex shader** (the fallback of answer O9, options (a) and (b) of O17). Portable and independent of the depth format, but without a slope term for (a), and it touches every shader of the static meshes. Rejected by the author in answer O17.
 - **A bias converted from resolvable units, like Unity's `units`.** The conversion needs the depth format of the target, which the compiled material does not know, and MonoGame already scales its value by the depth format.
 - **One state per draw, or per material without a cache.** A state per draw allocates; a state per material breaks the sharing of equal states by reference.
 
@@ -34,7 +40,8 @@ Rejected options:
 
 - A coplanar surface wins the depth test with a small negative `depth_bias`, or a negative `slope_scale_depth_bias` for a surface seen at a grazing angle.
 - The runtime JSON format of `MaterialBase` (`LoadRenderStates`, `SaveRenderStates`, the editor's `SaveMaterialBase`) does not carry the bias: it lives in the `.material` only. The name of a biased state reads as the name of its preset.
-- The remote command `material.set_property` edits the properties of the material definition only, not its render states: it does not set `rasterizer_state` today, and it does not set the bias either.
+- The remote command `material.set_property` edits the properties of the material definition only, not its render states; the render states, the bias included, are set by `material.set_render_states` (ADR-0331).
+- The same `depth_bias` moves a surface by a different depth on another backend or depth format (D28): the measured DesktopGL offset is about four times the WindowsDX one with a 24-bit depth buffer.
 - The cache keeps every distinct triple for the life of the process. A process that creates a second graphics device cannot share a biased state with it, like the other custom states of the engine.
 - On WindowsDX the integer bias drops the fraction of `DepthBias x k`, and the state keeps the depth format of its first use.
 
@@ -49,4 +56,4 @@ Measured with `CasaEngine.Tests/Rendering/RasterizerDepthBiasProbe.cs` on one ma
 | `SlopeScaleDepthBias` | 1.00 to 1.06 times `m` | 1.00 to 1.06 times `m` |
 
 - Both backends agree on the sign of both terms, on the slope term, and on a state created once and bound again and again, which cannot be modified once bound.
-- The constant term differs between the backends, and on DesktopGL between the depth formats. Following answer O9, the mechanism of D13 is therefore not applied until the author chooses how to follow up (open point O17 of the plan). The measurement covers one graphics card and one driver for each backend.
+- The constant term differs between the backends, and on DesktopGL between the depth formats. The author chose to keep the mechanism of D13 and to document the unit as dependent on the backend (answer O17, D28). The measurement covers one graphics card and one driver for each backend.
