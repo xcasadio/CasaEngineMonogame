@@ -43,10 +43,10 @@ It may also declare these optional fields (all read by `UIScreenAsset.Load`):
 | `resource_files` | List of extra file names. Read and written by `UIScreenAsset`; no editor or runtime code reads the list. |
 | `design_time_data_file` | Path (same resolution rules as `source_xaml_file`) of a JSON document naming a view-model type and giving it property values. The editor preview instantiates that type from the loaded gameplay assembly, populates it, and uses it as the preview's data context; a missing or invalid file is logged and reported in the preview, which then renders without a data context (ADR-0038). The runtime never reads this field. |
 
-`UIScreenAsset` also carries the fields of a data-driven screen (`is_modal`, `default_focus`, `ui_commands`, `fonts`, `focus_wrap`, `cancel_command`, `move_command`, `on_open_command`, `focus_markers`), read by `DataDrivenScreen`: see ADR-0078 to ADR-0082.
+`UIScreenAsset` also carries the fields of a data-driven screen (`is_modal`, `default_focus`, `ui_commands`, `fonts`, `focus_wrap`, `cancel_command`, `move_command`, `on_open_command`, `focus_markers`, `ui_animations`, `input_commands`), read by `DataDrivenScreen`: see ADR-0078 to ADR-0082 and ADR-0321. The formats of the last two are in [data-driven-screens.md](../../engine/data-driven-screens.md#screen-animations-and-input-commands).
 
 The `.uiscreen` format is additive: an envelope written before a field existed loads with that field at its default.
-`EditorAssetJsonSerializer.SaveUIScreenAsset` always writes `theme_name`, `preview_resolution` and `resource_files`; the other fields are written only when set (non-empty, or true for `is_modal`).
+`EditorAssetJsonSerializer.SaveUIScreenAsset` always writes `theme_name`, `preview_resolution` and `resource_files`; the other fields are written only when set (non-empty, or true for `is_modal`). The screen editor keeps `ui_animations` and `input_commands` on save, with the same animations, names, completed commands and input bindings; an animation document is rewritten as it was read. A screen with neither field is saved without them.
 
 The `source_xaml_file` path may be:
 - Absolute, or
@@ -296,7 +296,8 @@ Place each category in a matching sub-directory under `Content/Screens/`.
    attributes change), and loses its `*`; the screen keeps its selection and undo history. Closing a modified screen,
    or quitting the editor with one, asks whether to save it first. A XAML file changed on disk by another program
    reloads the preview automatically.
-8. All edits are undoable with `Ctrl+Z` / `Ctrl+Y` (or `Ctrl+Shift+Z` to redo).
+8. A screen that declares `ui_animations` shows them in the preview: pick an animation, play it and reset it. Playing advances the animation with the elapsed time at its real duration and runs no command, so its `completed_command` does not start. Reset stops it and rebuilds the preview from the document, so the animated elements take back the values the document declares. An animation that is invalid, for example one that names an element absent from the XAML, is reported by name in the preview and cannot be played. The editor does not edit animations: they are written in the JSON (ADR-0321).
+9. All edits are undoable with `Ctrl+Z` / `Ctrl+Y` (or `Ctrl+Shift+Z` to redo).
 
 ---
 

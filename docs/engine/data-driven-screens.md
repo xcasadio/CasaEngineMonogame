@@ -2,7 +2,7 @@
 
 > **Status:** Implemented
 > **Verified against:** `4b947e4c`
-> **Summary:** How a project with no gameplay DLL opens XAML screens, wires buttons to data-declared command actions, navigates with a UI input mapping, fades, plays videos and chains timed screens from a startup cutscene.
+> **Summary:** How a project with no gameplay DLL opens XAML screens, wires buttons to data-declared command actions, navigates with a UI input mapping, fades, plays named animations, starts commands on inputs, plays videos and chains timed screens from a startup cutscene.
 > **Code:** `CasaEngine/Framework/UI/DataDrivenScreen.cs`, `CasaEngine/Framework/UI/MGUI/UIScreenAsset.cs`, `CasaEngine/Framework/UI/UINavigationInput.cs`, `GameManager.OpenFirstScreen`
 
 A project with no gameplay DLL can open a XAML screen, wire its buttons to actions and change world from its data alone. The decisions are ADR-0078, ADR-0079, ADR-0080, ADR-0081 and ADR-0082. `Projects/SampleProject` is the working example, and `Projects/PixelUiSample` adds a design resolution, a bitmap font, its own keys, a screen fade, a subtractive image, a fade when a screen opens and a marker on the focused button.
@@ -21,7 +21,7 @@ The engine opens it once, after the first `WorldLoaded`, on the active view. In 
 
 ## The envelope
 
-A `.uiscreen` has nine optional fields besides its XAML source. A field left out keeps its default and is not written back.
+A `.uiscreen` has eleven optional fields besides its XAML source. A field left out keeps its default and is not written back.
 
 ```json
 {
@@ -48,7 +48,8 @@ A `.uiscreen` has nine optional fields besides its XAML source. A field left out
 - `fonts`: the catalogue names or ids of the `.fnt` assets the screen holds for its lifetime. See [Pixel screens](#pixel-screens).
 - `ui_commands`: the commands the screen offers. A command name is unique within a screen, and two screens may use the same name.
 - `focus_wrap`, `cancel_command`, `move_command`: how the screen reacts to navigation. See [Navigation](#navigation).
-- `on_open_command`: the name of a command that starts when the screen loads, before its first frame. It accepts only `play_sound`, `fade_screen` and `wait_fade`: the screen is not on the stack yet, so anything else is refused at load (ADR-0082). A `wait_fade` here blocks the screen until the fade ends, like any wait. A fade started here shows `from` on its first frame on a project's first screen only: a screen opened by `open_screen` opens on a frame with a normal elapsed time, so its fade shows a first step at once, see [Fades](#fades). The command starts at load because every way of opening a screen goes through it, so the fade runs from the frame the screen opens, whichever way it opened. A first screen gets its first `Update` before its first frame, and a screen opened by `open_screen` gets it on the frame it opens, inside the loop that ran the action. The window of a screen opened by `open_screen` is first drawn on the next frame, see [Limits](#limits).
+- `on_open_command`: the name of a command that starts when the screen loads, before its first frame. It accepts only `play_sound`, `fade_screen`, `wait_fade` and `play_animation`: the screen is not on the stack yet, so anything else is refused at load (ADR-0082). A `wait_fade` here blocks the screen until the fade ends, like any wait. A fade started here shows `from` on its first frame on a project's first screen only: a screen opened by `open_screen` opens on a frame with a normal elapsed time, so its fade shows a first step at once, see [Fades](#fades). The command starts at load because every way of opening a screen goes through it, so the fade runs from the frame the screen opens, whichever way it opened. A first screen gets its first `Update` before its first frame, and a screen opened by `open_screen` gets it on the frame it opens, inside the loop that ran the action. The window of a screen opened by `open_screen` is first drawn on the next frame, see [Limits](#limits).
+- `ui_animations`, `input_commands`: named animations and inputs that start commands. See [Screen animations and input commands](#screen-animations-and-input-commands).
 - `focus_markers`: pairs `{ "element": "btnStart", "marker": "cursorStart" }` of XAML names. The marker is visible only while the element holds the keyboard focus, and it keeps its place when hidden. A marker can sit beside its button on a `Canvas` or inside the button, and one element can have several markers. The load refuses a marker named by two pairs, because only the last pair would drive it, and a marker that is, or contains, the element of any pair, its own or another one: hiding it would hide that element too and take its keyboard input. `CanHandleInputsWhileHidden` does not lift this refusal (ADR-0082).
 
 A button reaches a command with its existing XAML property, also shown in the screen editor's inspector:
@@ -72,6 +73,7 @@ A command runs its actions in order, on the `Update` that follows the click or t
 | `quit` | None | Quits the game |
 | `fade_screen` | None | Starts a screen fade. See [Fades](#fades) |
 | `wait_fade` | None | Holds the rest of the list until no fade runs |
+| `play_animation` | Name of an animation declared in `ui_animations` | Starts the animation and goes on at once. See [Screen animations and input commands](#screen-animations-and-input-commands) |
 
 ## Fades
 
@@ -95,7 +97,7 @@ A command runs its actions in order, on the `Update` that follows the click or t
 
 `wait_fade` waits for any fade of the service, not only the one of its own list. With no fade running it goes straight on.
 
-Only `play_sound` and `fade_screen` can come before a `wait_fade`, along with another `wait_fade`. What comes after it is free. `close_screen`, `change_world`, `quit` and an `open_screen` that opens a modal screen would leave nothing to resume the list, so the file is refused rather than the list dying with no sign. An `open_screen` that opens a non-modal screen would not stop the list, and is refused all the same: the check reads the type of the action, not the screen it opens.
+Only `play_sound`, `fade_screen` and `play_animation` can come before a `wait_fade`, along with another `wait_fade`. What comes after it is free. `close_screen`, `change_world`, `quit` and an `open_screen` that opens a modal screen would leave nothing to resume the list, so the file is refused rather than the list dying with no sign. An `open_screen` that opens a non-modal screen would not stop the list, and is refused all the same: the check reads the type of the action, not the screen it opens.
 
 While a list waits:
 
@@ -271,6 +273,98 @@ Repeat follows the game time, checked once a frame, so a real interval is rounde
 
 A command keeps its usual rules: the top of the stack only, run in `Update`, one at a time. A click, a Submit or a Cancel already waiting on that frame takes precedence over a move, which is then dropped.
 
+## Screen animations and input commands
+
+A screen can play named animations and start a command on an input of the project's UI mapping, with no code. The decision is ADR-0321.
+
+### `ui_animations`
+
+```json
+"ui_animations": [
+  { "name": "intro", "animation": { "version": 1, "root": { "kind": "Storyboard", "children": [ ... ] } } },
+  { "name": "idle", "completed_command": "Exit", "animation": { "version": 1, "root": { ... } } }
+]
+```
+
+- `name`: required, non-empty, unique within the screen.
+- `animation`: the MGUI animation document of `UIAnimationSerializer` (`version`, `root`), kept as written: storyboard, sequence, delay, property or keyframes nodes, nested. A node targets the XAML element named by its `element`, else the element of its parent; the root targets the window of the screen. Durations are times, never frames.
+- `completed_command`: optional, the name of an entry of `ui_commands`.
+
+A group nested in another group is not supported yet. MGUI computes the length of a `Sequence` or a `Storyboard` when it starts, from the `Duration` of each child (`UIAnimationGroup.LengthOf`), and a group only computes its own `Duration` when it starts in turn. The nested group therefore counts as zero. A `Sequence` holding a nested `Sequence` was seen to end, and to run its `completed_command`, before the nested children had run; a `Storyboard` computes its length the same way. Keep the children of a group to `Delay`, `Property` and `KeyFrames` nodes.
+
+Only the paths of `UIAnimationTargets` can be animated (`Opacity`, `RenderTransform.Translation`, `RenderTransform.Scale`, `RenderTransform.Rotation`). A fade or a blink uses `Opacity`, or `fade_screen` for the whole screen.
+
+### `input_commands`
+
+```json
+"input_commands": [ { "input": "start", "command": "Exit" } ]
+```
+
+`input` is the name of an entry of the project's UI `ButtonsMapping` (ADR-0080), `command` an entry of `ui_commands`. The command starts when the input is pressed, never while it stays down or repeats. Navigation inputs (the entries named after a UI `InputAction`, such as `Submit`) are refused: the navigation already reads them.
+
+### `play_animation`
+
+`{ "type": "play_animation", "target": "intro" }` starts the animation and the list goes on at once, in the same frame, like `fade_screen`. Nothing waits for the end of an animation: a chain is declared inside the tree (sequence, delay). The action is allowed in `on_open_command`, where the animation starts with the screen before its first frame, and before a `wait_fade`.
+
+### What the load checks
+
+The load fails, naming the envelope and the animation or input, on:
+
+- an animation with no name, or a name declared twice;
+- an animation that is absent or malformed: unknown version or node type, unknown property or a property its element does not carry, unreadable value, or a named element the XAML does not declare;
+- a `completed_command` that names no declared command;
+- a `play_animation` whose `target` is not a declared animation;
+- an `input_commands` entry in a project with no `UIInputMapping`, with an input that is not in the mapping or that names a navigation action, or with an undeclared command.
+
+### At run time
+
+- **Same rules as a button click.** A `completed_command` or an input command goes through the same pending command: nothing starts while another command runs, or when the screen is not at the top of its stack. Inputs are read first in each `Update`, then animation endings; the first command retained wins. An animation that ends while a command started by an input waits for a fade starts nothing.
+- **The list continues.** `play_animation` never blocks.
+- **Restart.** Playing an animation that still runs restarts it from its beginning. Its `completed_command` starts once, at the end of the last play.
+- **Completed or cancelled.** Only an animation that ends starts its `completed_command`; a cancelled one starts nothing. An idle delay is therefore the length of an animation: there is no timer.
+- **Close.** When the screen closes, its running animations are cancelled and no `completed_command` starts.
+- **A held input** starts its command once, on its press: it starts nothing more while it stays down, and nothing on a repeat.
+
+### The UI clock
+
+Animations advance with the MGUI animation clock, fed with the elapsed time of each frame, so a given time gives the same value at 30 and at 60 frames per second. That clock is not linked to the world time scale or to the pause of the world: a menu animation keeps its speed under both.
+
+### Example
+
+`Projects/PixelUiSample/Screens/splash.uiscreen`, opened by the SPLASH button of the sample's title screen:
+
+```json
+"on_open_command": "Open",
+"ui_animations": [
+  {
+    "name": "Intro",
+    "completed_command": "Leave",
+    "animation": {
+      "version": 1,
+      "root": {
+        "kind": "Sequence",
+        "children": [
+          { "kind": "Delay", "duration": "00:00:00.5" },
+          { "kind": "Property", "element": "lblLogo", "path": "RenderTransform.Translation", "valueType": "Vector2",
+            "duration": "00:00:00.4", "from": "-320,0", "to": "0,0", "easing": "Linear" },
+          { "kind": "Property", "element": "lblPress", "path": "Opacity", "valueType": "Single",
+            "duration": "00:00:00.4", "from": "0", "to": "1", "easing": "Linear", "autoReverse": true, "repeatCount": 5 }
+        ]
+      }
+    }
+  }
+],
+"input_commands": [ { "input": "start", "command": "Leave" } ],
+"ui_commands": [
+  { "name": "Open", "actions": [
+    { "type": "fade_screen", "layer": "AboveUI", "blend_mode": "Subtractive", "from": [ 255, 255, 255 ], "to": [ 0, 0, 0 ], "duration_seconds": 0.5 },
+    { "type": "play_animation", "target": "Intro" } ] },
+  { "name": "Leave", "actions": [ { "type": "close_screen" } ] }
+]
+```
+
+`splash.xaml` declares `lblLogo` (translated by `-320,0`) and `lblPress` (`Opacity="0"`), and the project's UI mapping has a `start` entry (key S, gamepad Start). The logo slides in after half a second, then the prompt fades in and out. `repeatCount` counts the iterations after the first, and `autoReverse` makes one iteration twice its `duration`, so the blink lasts 6 x 0.8 s and `Intro` ends 5.7 s after the screen opens. The press of `start` runs `Leave` at any time; with no press, the end of `Intro` runs it.
+
 ## Timed screens from a cutscene
 
 A world can start a cutscene when it loads, and a cutscene can open a screen, wait a number of frames, fade the screen over a number of frames and change world, so a project with no gameplay DLL can chain timed screens from data. The decision is ADR-0088. `Projects/TimedScreenSample` is the working example: two worlds, each starting a cutscene that opens its screen, fades in, waits, fades out and loads the other world.
@@ -428,9 +522,11 @@ Invalid data throws an `InvalidOperationException` when the screen opens, naming
 - a `focus_wrap` that is neither `vertical` nor `horizontal`;
 - a `cancel_command`, a `move_command` or an `on_open_command` that names no entry of `ui_commands`;
 - a `cancel_command` in a project with no `UIInputMapping`;
-- an `on_open_command` with an action other than `play_sound`, `fade_screen` or `wait_fade`;
+- an `on_open_command` with an action other than `play_sound`, `fade_screen`, `wait_fade` or `play_animation`;
 - a `fade_screen` with a field missing or malformed, a negative or endless `duration_seconds`, or a target;
-- a `wait_fade` with a target, or after anything other than `play_sound`, `fade_screen` or `wait_fade`;
+- a `wait_fade` with a target, or after anything other than `play_sound`, `fade_screen`, `play_animation` or `wait_fade`;
+- an animation with no name or a name declared twice, a malformed animation document, an element it names that the XAML does not declare, a property that is not animatable or that its element does not carry, a `completed_command` that names no command, or a `play_animation` that names no declared animation;
+- an `input_commands` entry in a project with no `UIInputMapping`, whose input is not in that mapping or is the name of a UI navigation action, or whose command is not declared;
 - a `focus_markers` pair that names nothing, an element that cannot take the focus, a marker named by two pairs, or a marker that is or contains the element of any pair.
 
 An unknown action type stays in the asset with its JSON, so saving an envelope keeps it.

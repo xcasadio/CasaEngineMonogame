@@ -153,12 +153,24 @@ Règle de toutes les décisions (décision de l'auteur du 2026-12-22) : « Toute
   - le parent se termine donc avant le groupe enfant, et sa `completed_command` part trop tôt ;
   - le sample l'évite en n'imbriquant aucun groupe ;
   - un clignotement franc (tout ou rien) demanderait un groupe imbriqué, ou une easing en marches qui n'existe pas. Question à l'auteur dans le rapport.
-- [ ] ⏳ 5.2 Écrire l'ADR (design, décision 8, skill `adr`) et mettre à jour :
+- [x] ✅ 5.2 Écrire l'ADR (design, décision 8, skill `adr`) et mettre à jour :
   - `docs/engine/data-driven-screens.md` : les deux champs, l'action, les règles, et l'horloge non liée au temps du monde ;
   - `docs/editor/ui-screen-editor/` : conservation et lecture dans l'aperçu ;
   - les index.
 
   Validation : `bash Tools/check-docs.sh --strict` passe, et `openspec validate add-ui-screen-animations` passe.
+
+  Fait :
+  - ADR-0321 (statut `Proposed`, à valider par l'auteur) et sa ligne dans `docs/decisions/README.md` ;
+  - `docs/engine/data-driven-screens.md` : une section « Screen animations and input commands », et `play_animation` dans la table des actions, dans les règles de `on_open_command` et de `wait_fade`, et dans la liste des erreurs de chargement ;
+  - `docs/engine/README.md` ;
+  - `docs/editor/ui-screen-editor/screen-authoring-conventions.md` et `architecture.md`.
+
+  Relu contre le code avant intégration :
+  - l'exemple inventé, jamais chargé, est remplacé par l'écran `Splash` du sample, vu dans le lanceur (5.1) ;
+  - la phrase « un bouton déjà enfoncé au chargement de l'écran ne lance rien » est retirée de la doc et de l'ADR. La détection de front se fait par vue, pas au chargement d'un écran ; la doc dit maintenant ce que teste `AHeldInput_DoesNotRunTheCommandAgain` ;
+  - la limite des groupes imbriqués (voir 5.1) est ajoutée à la doc et aux conséquences de l'ADR ;
+  - le redémarrage d'une animation en cours est couvert par `ARestart_StartsOverFromTheBeginning_AndRunsTheCompletedCommandOnce_TwoSecondsLater`.
 
 ## Workflow follow-up
 
