@@ -139,7 +139,15 @@ A cutscene that declares roles cannot be previewed without entities for them. A 
 ```
 
   A role or parameter name that is not valid (the rule of `CutsceneRoles.IsValidName`), an empty entity name and a value that is not a finite number are left out at load, with a warning. One component binds one cutscene; a world may hold several, for several cutscenes. The game never reads the component: the `.cutscene` stays generic, and the game binds its roles with `Play(asset, roles, parameters)` as before.
-- **What the editor does with it.** The cutscene preview plays the cutscene with the first binding of that cutscene in the preview world (entities first, then their children, in the order of the world), each entity name resolved to the first entity of that name; see [../editor/cutscene-editor.md](../editor/cutscene-editor.md#preview).
+- **Companions (ADR-0356).** A binding may also list, under `companions`, other cutscenes that its preview plays along with the bound one, each with its own binding in the same world and a start on the clock of the bound cutscene, in seconds:
+
+```json
+  "companions": [ { "cutscene_asset_id": "7ba387d1-2e79-4f2a-849d-ab04f4df9a81" },
+                  { "cutscene_asset_id": "58ea7a95-48d2-5cb4-8f32-961f1a65db5a", "start_seconds": -1.0 } ]
+```
+
+  The key is written only when the list is not empty, and `start_seconds` only when it is not 0; the order of the list is kept. An entry that is not an object, has an empty or unreadable id, names the bound cutscene itself or a cutscene already listed, or has a start that is not a finite number is left out at load, with a warning that names the component and the index. The API (`Companions`, `AddCompanion`, `SetCompanionCutscene`, `SetCompanionStart`, `RemoveCompanionAt`, `MoveCompanion`) throws on the same cases. Like the rest of the component, the game never reads it.
+- **What the editor does with it.** The cutscene preview plays the cutscene with the first binding of that cutscene in the preview world (entities first, then their children, in the order of the world), each entity name resolved to the first entity of that name, and plays the companions of that binding; see [../editor/cutscene-editor.md](../editor/cutscene-editor.md#preview).
 
 
 ## Event (ADR-0302)
