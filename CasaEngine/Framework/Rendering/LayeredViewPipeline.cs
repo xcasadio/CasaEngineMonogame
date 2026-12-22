@@ -16,17 +16,21 @@ namespace CasaEngine.Framework.Rendering;
 ///   are in virtual pixels, as in a target of the virtual size), then the 2D renderers are flushed with that frame:
 ///   <see cref="ViewBackgroundRendererComponent"/> and <see cref="SpriteRendererComponent"/> (D7).</item>
 ///   <item>The depth of the 2D layers (D2): the depth target of the virtual size is bound and cleared to 1, and the sprite renderer
-///   draws there the window depth of its entries that write depth, with the same texels as their colour. Its translucent and
-///   <c>IgnoresDepth</c> entries are then drawn into the colour target, after the others, as in one target.</item>
+///   draws there the window depth of its entries that write depth, with the same texels as their colour.</item>
 ///   <item>The composition: the native target of the view is bound again and one quad over it copies the 2D colour and writes the 2D
 ///   depth from the pixel shader, both enlarged by the whole factor with point sampling, so the depth edges are the colour edges. A
 ///   mesh behind an opaque 2D layer then fails the depth test, a mesh in front of it passes.</item>
-///   <item>The 3D pass: every other renderer, in the order given, with the frame of the native viewport and the same projection
-///   (a perspective projection depends only on the aspect ratio, which a whole factor keeps), through
-///   <see cref="DefaultViewPipeline.FlushRenderers"/>, so the transparent queue of the meshes is unchanged.</item>
+///   <item>The 3D pass: every renderer but the view background, in the order given, with the frame of the native viewport and the
+///   same projection (a perspective projection depends only on the aspect ratio, which a whole factor keeps), through
+///   <see cref="DefaultViewPipeline.FlushRenderers"/>, so the transparent queue of the meshes is unchanged. The sprite renderer
+///   draws there, at its slot (after the meshes and their transparent queue), its translucent (ADR-0170) and <c>IgnoresDepth</c>
+///   (ADR-0034) entries, at native resolution with point sampling, the screen texel snap on the native viewport (D4).</item>
 ///   <item>The interface, composed in the native target as <see cref="DefaultViewPipeline"/> does.</item>
 /// </list>
-/// A view without layered targets (another presenter) is drawn by <see cref="DefaultViewPipeline"/>, reported once. One instance
+/// The full-screen pass (ADR-0288, ADR-0294) and the presentation are those of <see cref="Configuration.Project.VirtualResolutionMode.NativeFit"/>:
+/// they work on the native target, which holds the final image (D9). <see cref="RenderPipeline"/> draws such a view with the
+/// legacy colour pipeline only. A view without layered targets (another presenter) is drawn by <see cref="DefaultViewPipeline"/>,
+/// reported once. One instance
 /// per view; it holds no graphics resource of its own (the composition effect belongs to the content manager of the game).
 /// </summary>
 public sealed class LayeredViewPipeline : IViewRenderPipeline
@@ -69,9 +73,16 @@ public sealed class LayeredViewPipeline : IViewRenderPipeline
     /// </summary>
     internal Effect CompositeEffect { get; set; }
 
-    /// <summary>True for the renderers drawn in the 2D pass, at the virtual size (ADR-0333 D7).</summary>
+    /// <summary>
+    /// True for the renderers drawn in the 2D pass, at the virtual size (ADR-0333 D7): the view background, and the sprite
+    /// renderer for its entries that write depth (its blended entries are drawn in the native pass).
+    /// </summary>
     internal static bool IsVirtualPassRenderer(IViewFlushableRenderer renderer)
         => renderer is ViewBackgroundRendererComponent or SpriteRendererComponent;
+
+    /// <summary>True for the renderers drawn in the native pass (ADR-0333 D7): all but the view background.</summary>
+    internal static bool IsNativePassRenderer(IViewFlushableRenderer renderer)
+        => renderer is not ViewBackgroundRendererComponent;
 
     /// <inheritdoc/>
     public void RenderView(
@@ -131,29 +142,38 @@ public sealed class LayeredViewPipeline : IViewRenderPipeline
             }
         }
 
-        // The blended entries over the others, in the colour target, which keeps its contents and its depth.
-        graphicsDevice.SetRenderTarget(targets.Color);
-        graphicsDevice.Viewport = new Viewport(0, 0, targets.Width, targets.Height);
-        for (int i = 0; i < renderers.Count; i++)
-        {
-            if (renderers[i] is SpriteRendererComponent)
-            {
-                FlushVirtual(renderers[i], in virtualFrame, view.RenderStats, SpriteRendererComponent.EntryPass.Blended);
-            }
-        }
-
         // 2. The composition, into the native target of the view.
         view.Surface.Apply(graphicsDevice);
         Compose(graphicsDevice, effect, targets);
 
-        // 3. The 3D pass, at the native size.
-        DefaultViewPipeline.FlushRenderers(graphicsDevice, view, in frame, _nativeRenderers);
+        // 3. The 3D pass, at the native size; the sprite renderer draws its blended entries at its slot, then clears its queue.
+        SetSpritePass(SpriteRendererComponent.EntryPass.Blended);
+        try
+        {
+            DefaultViewPipeline.FlushRenderers(graphicsDevice, view, in frame, _nativeRenderers);
+        }
+        finally
+        {
+            SetSpritePass(SpriteRendererComponent.EntryPass.All);
+        }
+
         view.RenderStats.RendererFlushCpuMilliseconds += GetElapsedMilliseconds(rendererFlushStartTimestamp);
 
         // 4. The interface, above the 3D.
         long uiComposeStartTimestamp = Stopwatch.GetTimestamp();
         (view.UICompositionService ?? DefaultUICompositionService.Instance).Compose(graphicsDevice, view, in frame);
         view.RenderStats.UiComposeCpuMilliseconds += GetElapsedMilliseconds(uiComposeStartTimestamp);
+    }
+
+    private void SetSpritePass(SpriteRendererComponent.EntryPass pass)
+    {
+        for (int i = 0; i < _nativeRenderers.Count; i++)
+        {
+            if (_nativeRenderers[i] is SpriteRendererComponent sprites)
+            {
+                sprites.Pass = pass;
+            }
+        }
     }
 
     // A 2D renderer of the virtual pass; the sprite renderer draws only the entries of `spritePass`.
@@ -199,7 +219,7 @@ public sealed class LayeredViewPipeline : IViewRenderPipeline
         _nativeRenderers.Clear();
         for (int i = 0; i < renderers.Count; i++)
         {
-            if (!IsVirtualPassRenderer(renderers[i]))
+            if (IsNativePassRenderer(renderers[i]))
             {
                 _nativeRenderers.Add(renderers[i]);
             }

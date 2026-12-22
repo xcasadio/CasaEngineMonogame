@@ -246,6 +246,26 @@ public class BufferedViewRuntimeTests
         VirtualResolutionRuntime.FrameBufferedCamera(camera, new VirtualResolutionPresenter(null, VirtualResolutionMode.NativeFit, 320, 224, 1280, 896));
     }
 
+    // ADR-0333 D9: a LinearHdr request on a layered view (an environment override at run time) is ignored, with one warning.
+    [Theory]
+    [InlineData(VirtualResolutionMode.LayeredIntegerFit, CasaEngine.Framework.Rendering.Environment.ColorPipelineMode.Legacy, true)]
+    [InlineData(VirtualResolutionMode.NativeFit, CasaEngine.Framework.Rendering.Environment.ColorPipelineMode.LinearHdr, false)]
+    public void ALayeredView_IgnoresALinearHdrRequest(
+        VirtualResolutionMode mode, CasaEngine.Framework.Rendering.Environment.ColorPipelineMode expected, bool warned)
+    {
+        var environment = new CasaEngine.Framework.Rendering.Environment.WorldEnvironmentSettings();
+        environment.ColorPipeline.Mode = CasaEngine.Framework.Rendering.Environment.ColorPipelineMode.LinearHdr;
+        var view = new RenderView(new World(), new PerspectiveCameraComponent(), new OwnedSurface())
+        {
+            Presenter = new VirtualResolutionPresenter(null, mode, 320, 224, 1280, 896),
+            EnvironmentOverride = environment,
+        };
+
+        Assert.Equal(expected, RenderPipeline.ResolveColorPipelineMode(view));
+        Assert.Equal(expected, RenderPipeline.ResolveColorPipelineMode(view));
+        Assert.Equal(warned, view.LayeredLinearHdrWarningLogged);
+    }
+
     [Fact]
     public void ABufferedFitPresenter_KeepsATargetOfTheVirtualSize()
     {

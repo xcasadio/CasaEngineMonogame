@@ -16,9 +16,7 @@ public sealed class LayeredViewTargets : IDisposable
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(virtualWidth, 0);
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(virtualHeight, 0);
 
-        // The colour target is bound again after the depth pass, for the blended entries: it keeps its contents and its depth.
-        Color = new RenderTarget2D(graphicsDevice, virtualWidth, virtualHeight, false, SurfaceFormat.Color, DepthFormat.Depth24, 0,
-            RenderTargetUsage.PreserveContents);
+        Color = new RenderTarget2D(graphicsDevice, virtualWidth, virtualHeight, false, SurfaceFormat.Color, DepthFormat.Depth24);
         Depth = new RenderTarget2D(graphicsDevice, virtualWidth, virtualHeight, false, SurfaceFormat.Single, DepthFormat.Depth24);
     }
 
