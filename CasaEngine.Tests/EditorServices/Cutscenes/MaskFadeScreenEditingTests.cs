@@ -23,7 +23,7 @@ public sealed class MaskFadeScreenEditingTests
     [Fact]
     public void TheSummary_NamesTheMask()
     {
-        Assert.Equal("FadeScreen  #000000 → #000000 over 1 s  mask diagonal", CutsceneActionSummary.Describe(MaskFade()));
+        Assert.Equal("FadeScreen  1 s  mask diagonal  #000000 → #000000", CutsceneActionSummary.Describe(MaskFade()));
     }
 
     [Fact]

@@ -16,6 +16,7 @@ using CasaEngine.Framework.Application;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Cutscenes;
 using CasaEngine.Framework.Input;
+using CasaEngine.Framework.Rendering.ScreenEffects;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using Microsoft.Xna.Framework;
@@ -2325,9 +2326,32 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
         bool FadeActive,
         bool Fading,
         uint FadeColor,
+        float FadeCoverage,
+        bool FadeMasked,
+        ScreenWipeEdge FadeWipeEdge,
         int WorldCount,
         bool SoundSilentAtSpeed,
         string BindingNote);
+
+    /// <summary>
+    /// The resting overlay of the preview for the status line: its colour, then, when it does not cover the whole view, how it is
+    /// cut (through a mask or wiped from an edge) and its coverage. An overlay that a mask or a wipe has fully drawn back covers
+    /// nothing, and the line says so rather than only giving an opaque colour.
+    /// </summary>
+    internal static string DescribeOverlay(ScreenEffectService fade)
+    {
+        string colour = $" Screen overlay rgba({fade.R},{fade.G},{fade.B},{fade.A})";
+        if (fade.Coverage >= 1f)
+        {
+            return fade.Mask != null ? colour + " through a mask, coverage 1." : colour + ".";
+        }
+
+        string cut = fade.Mask != null ? " through a mask" : $" wiped from {fade.WipeEdge}";
+        string coverage = fade.Coverage.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+        return fade.Coverage <= 0f
+            ? $"{colour}{cut}, coverage 0: nothing is covered."
+            : $"{colour}{cut}, coverage {coverage}.";
+    }
 
     /// <summary>Rebuilds the status text only when what it shows changes, never every frame.</summary>
     private void RefreshPreviewStatus()
@@ -2351,6 +2375,9 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
             fade.Active,
             fade.IsFading,
             fade.IsFading ? 0u : ((uint)fade.R << 24) | ((uint)fade.G << 16) | ((uint)fade.B << 8) | fade.A,
+            fade.IsFading ? 0f : fade.Coverage,
+            !fade.IsFading && fade.Mask != null,
+            fade.IsFading ? default : fade.WipeEdge,
             _previewWorlds.Count,
             _preview.IsSoundOn && _previewSpeed != CutscenePreviewTransport.NormalSpeed,
             _preview.BindingNote);
@@ -2423,9 +2450,7 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
 
         if (fade.Active)
         {
-            text.Append(fade.IsFading
-                ? " Screen fade in progress."
-                : $" Screen overlay rgba({fade.R},{fade.G},{fade.B},{fade.A}).");
+            text.Append(fade.IsFading ? " Screen fade in progress." : DescribeOverlay(fade));
         }
 
         if (key.SoundSilentAtSpeed)
