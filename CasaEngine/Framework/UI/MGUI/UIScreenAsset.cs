@@ -54,6 +54,12 @@ public sealed class UIScreenAsset : ObjectBase
     public UIScreenFocusWrap FocusWrap { get; set; }
 
     /// <summary>
+    /// The directions that move the focus of a screen built from this envelope alone while it is at the top, read
+    /// through a UI input mapping (ADR-0337). <see cref="UIScreenNavigationDirections.All"/> when the file does not say.
+    /// </summary>
+    public UIScreenNavigationDirections NavigationDirections { get; set; }
+
+    /// <summary>
     /// Name of the entry of <see cref="UICommands"/> a screen built from this envelope alone runs on a Cancel nothing
     /// consumed (ADR-0080). Empty runs nothing.
     /// </summary>
@@ -73,6 +79,13 @@ public sealed class UIScreenAsset : ObjectBase
 
     /// <summary>The elements of a screen built from this envelope alone that show which element holds the focus (ADR-0082).</summary>
     public List<UIScreenFocusMarkerData> FocusMarkers { get; } = new();
+
+    /// <summary>
+    /// True when a screen built from this envelope alone hides every one of its <see cref="FocusMarkers"/> while its
+    /// command waits, for a fade or for its animations, its input being blocked then (ADR-0335). False by default: the
+    /// markers follow the focus during a wait.
+    /// </summary>
+    public bool HideFocusMarkersWhileBlocked { get; set; }
 
     /// <summary>
     /// What <see cref="Load"/> could not read in the fields above. It reports here instead of throwing because
@@ -137,11 +150,25 @@ public sealed class UIScreenAsset : ObjectBase
             }
         }
 
+        HideFocusMarkersWhileBlocked = false;
+        if (element["hide_focus_markers_while_blocked"] is { } hideMarkers)
+        {
+            if (hideMarkers.Type == JTokenType.Boolean)
+            {
+                HideFocusMarkersWhileBlocked = hideMarkers.GetBoolean();
+            }
+            else
+            {
+                CommandFormatErrors.Add($"'hide_focus_markers_while_blocked' must be a boolean, but is a {hideMarkers.Type}.");
+            }
+        }
+
         DefaultFocus = ReadOptionalString(element, "default_focus", "'default_focus'");
         CancelCommand = ReadOptionalString(element, "cancel_command", "'cancel_command'");
         MoveCommand = ReadOptionalString(element, "move_command", "'move_command'");
         OnOpenCommand = ReadOptionalString(element, "on_open_command", "'on_open_command'");
         LoadFocusWrap(element);
+        LoadNavigationDirections(element);
         LoadFocusMarkers(element);
         LoadFonts(element);
 
@@ -187,6 +214,27 @@ public sealed class UIScreenAsset : ObjectBase
         {
             CommandFormatErrors.Add(
                 $"'focus_wrap' is '{name}', which is neither '{UIScreenFocusWrapNames.Vertical}' nor '{UIScreenFocusWrapNames.Horizontal}'.");
+        }
+    }
+
+    private void LoadNavigationDirections(JObject element)
+    {
+        NavigationDirections = UIScreenNavigationDirections.All;
+
+        string name = ReadOptionalString(element, "navigation_directions", "'navigation_directions'");
+        if (name.Length == 0)
+        {
+            return;
+        }
+
+        if (UIScreenNavigationDirectionsNames.TryParse(name, out var directions))
+        {
+            NavigationDirections = directions;
+        }
+        else
+        {
+            CommandFormatErrors.Add(
+                $"'navigation_directions' is '{name}', which is not '{UIScreenNavigationDirectionsNames.All}', '{UIScreenNavigationDirectionsNames.Vertical}' or '{UIScreenNavigationDirectionsNames.Horizontal}'.");
         }
     }
 
@@ -294,8 +342,60 @@ public sealed class UIScreenAsset : ObjectBase
         {
             ReadFade(element, action, location);
         }
+        else if (type == UIScreenActionType.Animate)
+        {
+            ReadAnimation(element, action, location);
+        }
 
         return action;
+    }
+
+    /// <summary>
+    /// Reports what is malformed. Only the shape of a value is known here: whether it suits the animated path is checked
+    /// by <see cref="DataDrivenScreen"/>, which also refuses a required field left out (ADR-0334).
+    /// </summary>
+    private void ReadAnimation(JObject element, UIScreenActionData action, string location)
+    {
+        action.Property = ReadOptionalString(element, "property", $"{location}.property");
+        action.AnimationFrom = ReadAnimationValue(element, "from", location);
+        action.AnimationTo = ReadAnimationValue(element, "to", location);
+        action.DurationSeconds = ReadSeconds(element, "duration_seconds", location);
+        action.DelaySeconds = ReadSeconds(element, "delay_seconds", location);
+        action.Easing = ReadOptionalString(element, "easing", $"{location}.easing");
+    }
+
+    /// <summary>A number, or an array of numbers.</summary>
+    private UIScreenAnimationValue ReadAnimationValue(JObject element, string key, string location)
+    {
+        if (element[key] is not { } value)
+        {
+            return null;
+        }
+
+        if (value.Type is JTokenType.Float or JTokenType.Integer)
+        {
+            return new UIScreenAnimationValue(value.GetSingle());
+        }
+
+        if (value is JArray { Count: > 0 } array)
+        {
+            var components = new float[array.Count];
+            int read = 0;
+
+            while (read < array.Count && array[read].Type is JTokenType.Float or JTokenType.Integer)
+            {
+                components[read] = array[read].GetSingle();
+                read++;
+            }
+
+            if (read == array.Count)
+            {
+                return new UIScreenAnimationValue(components);
+            }
+        }
+
+        CommandFormatErrors.Add($"{location}.{key} must be a number or an array of numbers, but is {value.ToString(Newtonsoft.Json.Formatting.None)}.");
+        return null;
     }
 
     /// <summary>
