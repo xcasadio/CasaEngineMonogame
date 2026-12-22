@@ -262,7 +262,7 @@ Seules les affirmations dont je suis sûr sont écrites sans réserve ; les autr
 
 ## Phase 4 — Sample et documentation
 
-### 🧪 T4.1 — Sample
+### ✅ T4.1 — Sample
 
 - Objectif : montrer les quatre fonctions dans `Projects/PixelUiSample`.
 - Fichiers : `Projects/PixelUiSample/Screens/title.uiscreen`, `Projects/PixelUiSample/ui-input.buttonsMapping`, `Projects/PixelUiSample/README.md`.
@@ -272,7 +272,7 @@ Seules les affirmations dont je suis sûr sont écrites sans réserve ; les autr
   3. `navigation_directions: "vertical"` sur le titre.
 - Validation : lancer le sample, observer le smoke de « Validation globale » ; 🧪 jusqu'à la recette de l'auteur.
 - Commit : `feat(samples): show element animations, multi-binding and vertical navigation`
-- Note de validation : `title.xaml` regroupe les quatre boutons dans un panneau `Choices` (`Opacity="0"`) ; `on_open_command` fait le fondu existant, `wait_fade`, puis deux `animate` (opacité 0 à 1 et translation de [0, 8] à [0, 0], 0,6 s, `QuadOut`) et `wait_animations` ; `hide_focus_markers_while_blocked` et `navigation_directions: "vertical"` sur le titre ; `Submit` reçoit Entrée et Start, chaque direction un demi-axe du stick gauche au seuil 0,5. `ProjectScreenAssetTests` (écrans et mapping du sample) passe. Sample lancé le 2026-12-22 sous verrou d'écran : ouverture animée observée image par image, gauche et droite sans effet sur le titre, Entrée lance FADE OUT, curseur caché pendant ce fondu. Manette non essayée (aucune branchée). Reste 🧪 jusqu'à la recette de l'auteur (page `uit-recette.html`).
+- Note de validation : `title.xaml` regroupe les quatre boutons dans un panneau `Choices` (`Opacity="0"`) ; `on_open_command` fait le fondu existant, `wait_fade`, puis deux `animate` (opacité 0 à 1 et translation de [0, 8] à [0, 0], 0,6 s, `QuadOut`) et `wait_animations` ; `hide_focus_markers_while_blocked` et `navigation_directions: "vertical"` sur le titre ; `Submit` reçoit Entrée et Start, chaque direction un demi-axe du stick gauche au seuil 0,5. `ProjectScreenAssetTests` (écrans et mapping du sample) passe. Sample lancé le 2026-12-22 sous verrou d'écran : ouverture animée observée image par image, gauche et droite sans effet sur le titre, Entrée lance FADE OUT, curseur caché pendant ce fondu. Manette non essayée (aucune branchée). Recette de l'auteur le 2026-12-22 sur la page `uit-recette.html` : « Conforme, recommandations OK, fusion locale OK ».
 
 ### ✅ T4.2 — Documentation
 
