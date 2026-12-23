@@ -70,7 +70,14 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
     private SpriteRendererComponent _spriteRenderer;
     private DepthSortable2DComponent _depthSortable2DComponent;
 
+    private SpriteTint _tint;
+
     public Color Color { get; set; }
+
+    /// <summary>True while a tint started by <see cref="StartTint"/> has not ended nor been stopped.</summary>
+    [Browsable(false)]
+    public bool IsTinting => _tint.IsActive;
+
     public SpriteEffects SpriteEffect { get; set; }
 
     /// <summary>
@@ -211,6 +218,22 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
             ReferenceEquals(CurrentDirectionalAnimation, directionalAnimation), forceReset);
     }
 
+    /// <summary>
+    /// Changes <see cref="Color"/> linearly from its current value to the target over the duration in seconds of the time
+    /// received by <see cref="Update"/>, whether an animation plays, is paused or is missing. The target is set exactly at the end;
+    /// a duration of 0 sets it at once. Replaces a tint in progress.
+    /// </summary>
+    public void StartTint(Color target, float duration)
+    {
+        Color = _tint.Start(Color, target, duration);
+    }
+
+    /// <summary>Stops the tint in progress, if any, on the current colour.</summary>
+    public void StopTint()
+    {
+        _tint.Stop();
+    }
+
     private void SetCurrentAnimation(Animation2d anim, DirectionalAnimation2d directionalAnimation, bool isCurrent, bool forceReset)
     {
         if (isCurrent)
@@ -325,18 +348,21 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
     }
 
     /// <summary>
-    /// Whether the animation, or else the directional animation, of this name repeats by its asset. Returns false when the
-    /// component has neither.
+    /// Whether the animation, or else the directional animation, of this name repeats by its asset, and how long one turn lasts.
+    /// Returns false when the component has neither.
     /// </summary>
-    internal bool TryGetAssetLoop(string name, out bool loops)
+    internal bool TryGetAssetPlayback(string name, out bool loops, out float durationSeconds)
     {
         loops = false;
+        durationSeconds = 0f;
         if (!TryFindAnimation(name, out var animation, out var directionalAnimation))
         {
             return false;
         }
 
-        loops = (directionalAnimation?.LeadAnimation ?? animation).Animation2dData.AnimationType == AnimationType.Loop;
+        var data = (directionalAnimation?.LeadAnimation ?? animation).Animation2dData;
+        loops = data.AnimationType == AnimationType.Loop;
+        durationSeconds = data.GetDurationSeconds();
         return true;
     }
 
@@ -451,7 +477,7 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
     public bool ShouldUpdateWhenConditional(Entity owner)
     {
         ArgumentNullException.ThrowIfNull(owner);
-        return CurrentAnimation != null && owner.World?.ExecutionPolicy?.UpdateAnimatedSprites == true;
+        return (CurrentAnimation != null || _tint.IsActive) && owner.World?.ExecutionPolicy?.UpdateAnimatedSprites == true;
     }
 
     public override void Update(float elapsedTime)
@@ -459,6 +485,11 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
         if (!Owner.World.ExecutionPolicy.UpdateAnimatedSprites)
         {
             return;
+        }
+
+        if (_tint.IsActive)
+        {
+            Color = _tint.Advance(elapsedTime);
         }
 
         if (CurrentAnimation != null && !IsPlaybackPaused)
