@@ -17,9 +17,10 @@ using Microsoft.Xna.Framework.Graphics;
 namespace CasaEngine.Demos.Demos;
 
 /// <summary>
-/// The distance fog of the world environment (ADR-0321): a ground and seven columns of objects that recede in depth, one column per
+/// The distance fog of the world environment (ADR-0321): a ground and eight columns of objects that recede in depth, one column per
 /// kind of surface (a lit diffuse sphere, an opaque PBR sphere, an alpha-tested PBR sphere whose base colour texture has an alpha below 1, a
-/// transparent PBR sphere, an unlit sphere and two skinned characters, one drawn by the PBR skinning technique). The fog is a block of the world
+/// transparent PBR sphere, an unlit sphere, two skinned characters, one drawn by the PBR skinning technique, and an unlit sphere whose material
+/// ignores the fog). The fog is a block of the world
 /// environment, <c>world.EnvironmentSettings.Fog</c>. Every field of that block is tuned live: one key goes through the modes, one toggles the
 /// height attenuation, one picks the field to change and two raise or lower it; the text in the corner shows the current values.
 /// <para>
@@ -37,7 +38,7 @@ public sealed class FogDemo : Demo
     private const string IncreaseAction = "Fog.Increase";
     private const string DecreaseAction = "Fog.Decrease";
 
-    private const int Columns = 7;
+    private const int Columns = 8;
     private const int Rows = 4;
     private const float ColumnSpacing = 3.2f;
     private const float RowSpacing = 14.0f;
@@ -57,7 +58,7 @@ public sealed class FogDemo : Demo
 
     private static readonly string[] FieldNames =
     {
-        "Start", "End", "Density", "Height", "Height falloff", "Max opacity", "Colour",
+        "Start", "End", "Density", "Height", "Height falloff", "Max opacity", "Colour", "Colour intensity",
     };
     private static readonly Vector3 CameraPosition = new(0.0f, 5.0f, 22.0f);
     private static readonly Vector3 CameraTarget = new(0.0f, 2.0f, -30.0f);
@@ -80,13 +81,14 @@ public sealed class FogDemo : Demo
 
     public override string Description =>
         "A distance fog set on the world environment. The same fog reaches a lit diffuse surface, an opaque and a " +
-        "transparent PBR surface, an unlit surface and a skinned character, near to far.";
+        "transparent PBR surface, an unlit surface and a skinned character, near to far. The material of the last column " +
+        "ignores it.";
 
     public override IReadOnlyList<DemoControl> Controls { get; } = new DemoControl[]
     {
         DemoControl.ForActions("go through the fog modes: off, linear, exponential, exponential squared", ModeAction),
         DemoControl.ForActions("turn the height attenuation on or off", HeightAction),
-        DemoControl.ForActions("pick the field to change: start, end, density, height, height falloff, max opacity, colour", NextFieldAction),
+        DemoControl.ForActions("pick the field to change: start, end, density, height, height falloff, max opacity, colour, colour intensity", NextFieldAction),
         DemoControl.ForActions("raise or lower the picked field (the colour field goes through four colours)", IncreaseAction, DecreaseAction),
     };
 
@@ -94,7 +96,9 @@ public sealed class FogDemo : Demo
 
     public override IReadOnlyList<string> Highlights { get; } = new[]
     {
-        "Each column keeps one kind of surface; the far rows fade into the fog colour in every column.",
+        "Each column keeps one kind of surface; the far rows fade into the fog colour in every column but the last one.",
+        "The two columns of red unlit spheres have the same material settings but one, Disable Fog: the last column keeps its colour at any distance.",
+        "A colour intensity above 1 makes the fog brighten the far rows; below 1 it darkens them.",
         "The two blue spheres of the PBR columns, one with an opaque base colour and one whose alpha-tested base colour texture has an alpha below 1, receive the same fog.",
         "Every field of the fog block can be changed live; the values read in the corner of the screen.",
     };
@@ -213,6 +217,7 @@ public sealed class FogDemo : Demo
                 3 => fog.Height.ToString("F1", culture),
                 4 => fog.HeightFalloff.ToString("F2", culture),
                 5 => fog.MaxOpacity.ToString("F2", culture),
+                7 => fog.ColorIntensity.ToString("F2", culture),
                 _ => $"({(int)MathF.Round(fog.Color.X * 255.0f)}, {(int)MathF.Round(fog.Color.Y * 255.0f)}, {(int)MathF.Round(fog.Color.Z * 255.0f)})",
             };
             _hudBuilder.AppendLine($"{(i == _field ? ">" : " ")} {FieldNames[i]}: {value}");
@@ -250,6 +255,9 @@ public sealed class FogDemo : Demo
                 break;
             case 5:
                 fog.MaxOpacity += direction * 0.05f;
+                break;
+            case 7:
+                fog.ColorIntensity += direction * 0.25f;
                 break;
             default:
                 _colorPreset = (_colorPreset + direction + ColorPresets.Length) % ColorPresets.Length;
@@ -342,6 +350,7 @@ public sealed class FogDemo : Demo
             BlendState = BlendState.Opaque,
         };
         var unlit = new UnlitTextureMaterial { Name = "FogUnlit", Tint = new Color(230, 90, 80) };
+        var unlitWithoutFog = new UnlitTextureMaterial { Name = "FogUnlitDisabled", Tint = new Color(230, 90, 80), DisableFog = true };
         var glass = new LitPbrMaterial
         {
             Name = "FogGlass",
@@ -371,6 +380,7 @@ public sealed class FogDemo : Demo
                 "Fog skinned pbr " + row,
                 new Vector3(ColumnX(6), 0.0f, z),
                 new LitPbrMaterial { Name = "FogSkinnedPbr", BaseColor = Color.White, Metallic = 0.0f, Roughness = 0.5f });
+            AddSphere(world, graphicsDevice, "Fog unlit without fog " + row, new Vector3(ColumnX(7), SphereRadius, z), unlitWithoutFog);
         }
     }
 

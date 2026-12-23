@@ -243,7 +243,7 @@ public sealed class EntityDetailsInspectorTests : IDisposable
                  {
                      "script/script", "modes/gameMode", "modes/defaultPawn", "modes/gameplayMode",
                      "environment/backgroundMode", "environment/ambientTint", "environment/exposure", "environment/ssaoBias",
-                     "fog/mode", "fog/color", "fog/start", "fog/end", "fog/density", "fog/heightAttenuation", "fog/height",
+                     "fog/mode", "fog/color", "fog/colorIntensity", "fog/start", "fog/end", "fog/density", "fog/heightAttenuation", "fog/height",
                      "fog/heightFalloff", "fog/maxOpacity",
                      "depthWarp/enabled", "depthWarp/pivotHeight", "depthWarp/strength",
                      "shadows/enabled", "shadows/resolution", "shadows/shadowColor", "shadows/depthRange",
@@ -306,6 +306,29 @@ public sealed class EntityDetailsInspectorTests : IDisposable
         Undo();
         Assert.Equal(FogMode.Off, world.EnvironmentSettings.Fog.Mode);
         Assert.Equal(FogMode.Off, fogMode.GetValue());
+    }
+
+    [Fact]
+    public void The_Fog_Color_Intensity_Changes_The_World_At_Once_And_Can_Be_Undone_And_Redone()
+    {
+        var (panel, _) = OpenPanelWithContent();
+        var world = new World();
+        panel.SetSelectedWorld(world);
+        var intensity = InspectorAdoptionAssert.Property<float>(panel.ComponentInspector, "fog/colorIntensity");
+        Assert.Equal(1.0f, intensity.GetValue());
+
+        Assert.True(intensity.TrySetValue(8.0f));
+
+        Assert.Equal(8.0f, world.EnvironmentSettings.Fog.ColorIntensity);
+        Assert.True(world.EnvironmentSettings.IsDirty);
+        Assert.True(EditorHistoryService.Current.TryGet(Context, out var stack));
+        Assert.Equal("Change Fog Color Intensity", stack.UndoDescription);
+
+        Undo();
+        Assert.Equal(1.0f, world.EnvironmentSettings.Fog.ColorIntensity);
+        Assert.Equal(1.0f, intensity.GetValue());
+        Assert.True(EditorHistoryService.Current.Redo());
+        Assert.Equal(8.0f, world.EnvironmentSettings.Fog.ColorIntensity);
     }
 
     [Fact]

@@ -59,6 +59,7 @@ public class UnlitTextureMaterial : MaterialBase
         DepthWarpShaderBinder.Bind(shader, in context);
         // ADR-0324: the identity; the draw of a RenderItem writes the transform of the item after Bind.
         UvTransformShaderBinder.BindIdentity(shader);
+        shader.SetParameter(ShaderParameterNames.FogDisabled, DisableFog ? 1.0f : 0.0f);
 
         // -- Material params --
         shader.SetParameter(ShaderParameterNames.TintColor, Tint.ToVector4());

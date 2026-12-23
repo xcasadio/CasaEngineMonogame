@@ -69,11 +69,12 @@ public class LitPbrSampleMaterialTests
     [InlineData("uv_scroll_velocity", "UV", "Vector2Editor")]
     [InlineData("uv_wrap_rect_min", "UV", "Vector2Editor")]
     [InlineData("uv_wrap_rect_max", "UV", "Vector2Editor")]
+    [InlineData("disable_fog", "Advanced", "CheckBox")]
     public void Registry_ClassifiesTheLitPbrKeys(string key, string category, string hint)
     {
         var descriptors = MaterialDefinitionEditorRegistry.Default.GetDescriptors("lit-pbr");
 
-        Assert.Equal(23, descriptors.Count);
+        Assert.Equal(24, descriptors.Count);
         var descriptor = descriptors.Single(d => d.Key == key);
         Assert.Equal(category, descriptor.Category);
         Assert.Equal(hint, descriptor.EditorControlHint);

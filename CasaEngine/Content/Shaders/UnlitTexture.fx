@@ -34,6 +34,7 @@ float    FogMode;
 float3   FogColor;
 float4   FogDistanceParameters;
 float4   FogHeightParameters;
+float    FogDisabled;
 
 // The depth warp constants, written by DepthWarpShaderBinder at every draw: see DepthWarp.fxh.
 float4   WarpEyeStrength;

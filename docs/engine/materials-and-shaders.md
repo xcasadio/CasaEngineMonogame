@@ -67,6 +67,12 @@ State names are checked when the asset is read: an unknown name throws (`Materia
 
 Property values are encoded by type (`MaterialValueJsonSerializer`): a float or integer is a number, a boolean is `true` or `false`, a colour is `{ "r", "g", "b", "a" }` with bytes from 0 to 255, a vector is `{ "x", "y" }`, `{ "x", "y", "z" }` or `{ "x", "y", "z", "w" }`, a texture is a GUID string (or `null`), an enum or a string is a string. A key is read by its name or by one of its legacy aliases. A key that the definition does not have throws.
 
+### Key shared by the three definitions
+
+| Key | Type, default | Meaning |
+|---|---|---|
+| `disable_fog` | boolean, false | The fog of the world does not affect this material ([fog.md](fog.md#materials-without-fog), ADR-0409). No per-slot override. |
+
 ### `lit-diffuse` keys
 
 Source: `BuiltInMaterialDefinitions.CreateLitDiffuseDefinition`.
@@ -97,7 +103,7 @@ Source: `CreateUnlitTextureDefinition`.
 
 ### `lit-pbr` keys
 
-Eighteen keys, listed with their units in [pbr-rendering.md](pbr-rendering.md#the-lit-pbr-material). `lit-pbr` names its own technique and has its own effect, `LitPbr.fx`.
+Its keys are listed with their units in [pbr-rendering.md](pbr-rendering.md#the-lit-pbr-material). `lit-pbr` names its own technique and has its own effect, `LitPbr.fx`.
 
 ### Queue, transparency and states
 

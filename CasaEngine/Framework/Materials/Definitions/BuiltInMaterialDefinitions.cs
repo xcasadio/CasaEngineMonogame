@@ -166,7 +166,7 @@ internal static class BuiltInMaterialDefinitions
                     minValue: 0.0f,
                     maxValue: 2.0f,
                     step: 0.01f),
-            }.Concat(CreateUvTransformProperties()));
+            }.Concat(CreateUvTransformProperties()).Concat(CreateFogProperties()));
 
     private static MaterialDefinition CreateUnlitTextureDefinition()
         => new(
@@ -216,7 +216,7 @@ internal static class BuiltInMaterialDefinitions
                     minValue: 0.0f,
                     maxValue: 1.0f,
                     step: 0.01f),
-            }.Concat(CreateUvTransformProperties()));
+            }.Concat(CreateUvTransformProperties()).Concat(CreateFogProperties()));
 
     private static MaterialDefinition CreateLitPbrDefinition()
         => new(
@@ -400,7 +400,20 @@ internal static class BuiltInMaterialDefinitions
                     minValue: 0.0f,
                     maxValue: 1.0f,
                     step: 0.01f),
-            }.Concat(CreateUvTransformProperties()));
+            }.Concat(CreateUvTransformProperties()).Concat(CreateFogProperties()));
+
+    // Shared by the three built-in definitions, whose shaders apply the fog of the world. Not overridable per slot: an exempted
+    // object uses its own material.
+    private static IEnumerable<MaterialPropertyDefinition> CreateFogProperties()
+    {
+        yield return new MaterialPropertyDefinition(
+            key: "disable_fog",
+            displayName: "Disable Fog",
+            valueType: MaterialPropertyType.Boolean,
+            group: MaterialPropertyGroup.Rendering,
+            defaultValue: false,
+            description: "When true, the fog of the world does not affect this material, at any distance. For a distant backdrop painted in advance, for example.");
+    }
 
     // ADR-0324: the texture coordinate transform shared by the three built-in definitions, with its wrap sub-rectangle (ADR-0325). Not overridable per slot: a slot
     // override reaches the colour pass only and cannot depend on time; the game overrides the offset through

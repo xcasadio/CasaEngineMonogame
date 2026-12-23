@@ -37,6 +37,7 @@ public class LitPbrMaterialDefinitionTests
         "uv_scroll_velocity",
         "uv_wrap_rect_min",
         "uv_wrap_rect_max",
+        "disable_fog",
     };
 
     [Fact]

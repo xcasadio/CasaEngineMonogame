@@ -88,11 +88,19 @@ Replayed on the copy: `material.set_property` with `metallic` 1.5 answered `'met
 
 ## Editable properties
 
-The Inspector lists the properties of the definition of the material, in the order of the definition, in four sections. A property goes to a section by a rule on its key, tried in this order: contains `uv` is UV; contains `normal`, `tangent` or `height` is Normals; contains `emissive`, `ambient` or `emission` is Emission; contains `alpha` or `opacity` is Surface; contains `specular`, `roughness`, `metal`, `reflection` or `occlusion` is PBR; any other key goes by the group of its definition (Surface and Textures to Surface, Lighting to PBR, Rendering and Advanced to Advanced) (`MaterialDefinitionEditorRegistry.GetCategory`). A section with no property is not shown. The sections UV and Advanced exist in the code, but no built-in definition puts a property in them.
+The Inspector lists the properties of the definition of the material, in the order of the definition, in sections. A property goes to a section by a rule on its key, tried in this order: contains `uv` is UV; contains `normal`, `tangent` or `height` is Normals; contains `emissive`, `ambient` or `emission` is Emission; contains `alpha` or `opacity` is Surface; contains `specular`, `roughness`, `metal`, `reflection` or `occlusion` is PBR; any other key goes by the group of its definition (Surface and Textures to Surface, Lighting to PBR, Rendering and Advanced to Advanced) (`MaterialDefinitionEditorRegistry.GetCategory`). A section with no property is not shown. UV holds the texture coordinate transform ([material-uv-transform.md](../engine/material-uv-transform.md)) and Advanced holds the check box **Disable Fog**.
 
 A texture row is an asset selector filtered by the kind of the property; a colour row is a colour field with a hex value; a number with both a minimum and a maximum is a slider with the step of the definition; a number with at most one bound is a text field (`MaterialAssetInspectorPanel.AddProperty`, `MaterialDefinitionEditorRegistry.GetEditorControlHint`). The bounds and the step come from the definition. What the control does with a typed value outside the bounds is described in [editor-inspector.md](editor-inspector.md); the remote command refuses it.
 
 A new material has no property set: every row shows the default of its column below. The reset button of a row returns to the parent value or to that default.
+
+### All definitions
+
+| Row label | Section | Control | Range | Default |
+|---|---|---|---|---|
+| Disable Fog | Advanced | Check box | | off |
+
+When it is on, the fog of the world does not affect the material ([fog.md](../engine/fog.md#materials-without-fog)).
 
 ### Unlit Texture
 

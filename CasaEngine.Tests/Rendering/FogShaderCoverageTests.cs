@@ -25,6 +25,7 @@ public class FogShaderCoverageTests
         Assert.Equal("FogColor", ShaderParameterNames.FogColor);
         Assert.Equal("FogDistanceParameters", ShaderParameterNames.FogDistanceParameters);
         Assert.Equal("FogHeightParameters", ShaderParameterNames.FogHeightParameters);
+        Assert.Equal("FogDisabled", ShaderParameterNames.FogDisabled);
     }
 
     [Theory]
@@ -42,6 +43,7 @@ public class FogShaderCoverageTests
             "float3 FogColor;",
             "float4 FogDistanceParameters;",
             "float4 FogHeightParameters;",
+            "float FogDisabled;",
         })
         {
             Assert.Equal(1, CountOccurrences(constants, declaration));
@@ -68,6 +70,7 @@ public class FogShaderCoverageTests
             @"^float3\s+FogColor;",
             @"^float4\s+FogDistanceParameters;",
             @"^float4\s+FogHeightParameters;",
+            @"^float\s+FogDisabled;",
         })
         {
             Assert.Equal(1, Regex.Matches(source, declaration, RegexOptions.Multiline).Count);
@@ -101,7 +104,7 @@ public class FogShaderCoverageTests
         Assert.Contains("float3 ApplyFog(float3 color, float3 positionWS, float fogColorScale)", source);
 
         string body = ExtractFunctionBody(source, "float3 ApplyFog(");
-        Assert.Contains("if (FogMode < 0.5f)", body);
+        Assert.Contains("if (FogMode < 0.5f || FogDisabled > 0.5f)", body);
         Assert.Contains("return color;", body);
         Assert.Contains("lerp(color, FogColor * fogColorScale, ComputeFogFactor(positionWS))", body);
 
@@ -265,11 +268,13 @@ public class FogShaderBindingGpuTests
             Assert.NotNull(effect.Parameters[ShaderParameterNames.FogColor]);
             Assert.NotNull(effect.Parameters[ShaderParameterNames.FogDistanceParameters]);
             Assert.NotNull(effect.Parameters[ShaderParameterNames.FogHeightParameters]);
+            Assert.NotNull(effect.Parameters[ShaderParameterNames.FogDisabled]);
 
             var environment = new ResolvedEnvironmentSettings
             {
                 FogMode = FogMode.Exponential,
                 FogColor = new Vector3(0.5f, 0.25f, 0.125f),
+                FogColorIntensity = 3.0f,
                 FogStart = 4.0f,
                 FogEnd = 40.0f,
                 FogDensity = 0.05f,
@@ -283,7 +288,7 @@ public class FogShaderBindingGpuTests
             EnvironmentShaderBinder.Bind(shader, in environment);
 
             Assert.Equal(2.0f, effect.Parameters[ShaderParameterNames.FogMode].GetValueSingle());
-            Assert.Equal(new Vector3(0.5f, 0.25f, 0.125f), effect.Parameters[ShaderParameterNames.FogColor].GetValueVector3());
+            Assert.Equal(new Vector3(1.5f, 0.75f, 0.375f), effect.Parameters[ShaderParameterNames.FogColor].GetValueVector3());
             Assert.Equal(new Vector4(4.0f, 40.0f, 0.05f, 0.75f), effect.Parameters[ShaderParameterNames.FogDistanceParameters].GetValueVector4());
             Assert.Equal(new Vector4(1.0f, 3.0f, 0.2f, 0.0f), effect.Parameters[ShaderParameterNames.FogHeightParameters].GetValueVector4());
 
@@ -309,6 +314,7 @@ public class FogShaderBindingGpuTests
             {
                 FogMode = FogMode.Linear,
                 FogColor = new Vector3(0.5f, 0.5f, 0.5f),
+                FogColorIntensity = 1.0f,
                 LinearColorActive = true,
             };
 

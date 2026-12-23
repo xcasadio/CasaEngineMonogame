@@ -45,6 +45,7 @@ Decisions: ADR-0103 (scope), ADR-0104 to ADR-0107 (colour pipeline, see [color-p
 | `clear_coat` | 0 to 1 | 0 | Weight of a clear varnish layer (car paint), ADR-0115. 0 renders exactly like a material without the layer. |
 | `clear_coat_roughness` | 0 to 1 | 0.1 | Perceptual roughness of the varnish, floored at 0.045 in the shader. |
 | `alpha_cutoff` | 0 to 1 | 0.5 | Used by the `AlphaTest` queue only (it is bound as 0 elsewhere). |
+| `disable_fog` | boolean | false | The fog of the world does not affect this material: see [fog.md](fog.md#materials-without-fog). |
 
 Per-instance overrides (`MaterialPropertyBlock`, same mechanism as `lit-diffuse`) exist for `base_color`, `metallic`, `roughness`, `emissive_color`, `clear_coat` and `clear_coat_roughness`: one material and one model can draw a whole grid of different surfaces, as `PBR material demo` does. The block wins over the material for the draw, and the next bind restores the material values.
 

@@ -258,6 +258,12 @@ public abstract class MaterialBase : ISerializable
     public bool CastShadows { get; set; } = true;
     public bool ReceiveShadows { get; set; } = true;
 
+    /// <summary>
+    /// True when the fog of the world does not affect the surfaces drawn with this material, static or skinned. False by default.
+    /// It has no effect on a material whose shader applies no fog, such as <see cref="StaticEffectMaterial"/>.
+    /// </summary>
+    public bool DisableFog { get; set; }
+
     // --- Shader reference ---
 
     /// <summary>Asset ID of the Effect used to render this material. Resolved at load time.</summary>
