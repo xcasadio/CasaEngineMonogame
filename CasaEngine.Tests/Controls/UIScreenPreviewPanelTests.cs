@@ -194,6 +194,29 @@ public class UIScreenPreviewPanelTests
     }
 
     [Fact]
+    public void LoadAsset_OfAScreenAlreadyShown_SaysItsNodesWereReplaced_SoTheHistoryIsForgotten()
+    {
+        var (panel, assetPath, tempDirectory) = LoadFixedWindowScreen(368, 240, null);
+        try
+        {
+            var document = panel.CurrentDocument!;
+            int reloads = 0;
+            panel.ReloadedFromDisk += () => reloads++;
+
+            // What GameEditor does when an open, unmodified screen is opened again.
+            var asset = new UIScreenAsset { Name = "FixedScreen", FileName = "FixedScreen.uiscreen", SourceXamlFile = panel.LoadedSourceXamlPath };
+            panel.LoadAsset(asset, assetPath);
+
+            Assert.NotSame(document, panel.CurrentDocument);
+            Assert.Equal(1, reloads);
+        }
+        finally
+        {
+            Directory.Delete(tempDirectory, recursive: true);
+        }
+    }
+
+    [Fact]
     public void ReloadFromDisk_OfAFileThatCannotBeParsed_KeepsTheDocument()
     {
         var (panel, _, tempDirectory) = LoadFixedWindowScreen(368, 240, null);

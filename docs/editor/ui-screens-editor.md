@@ -21,7 +21,7 @@ Edit an MGUI screen of a game without writing its XAML by hand: pick controls fr
 
 Double-click a `.uiscreen` file in the Content Browser, or call `asset.open` from the remote control (see [Remote control](#remote-control)). The screen opens as a document tab titled with the asset name, in the document tab group. Its panel id is `panel_ui_screen_<asset id>`.
 
-Opening a screen that is already open activates its tab. If that screen has unsaved changes, they are kept and the file is not reloaded; the log gets `Unsaved changes kept for <xaml path>`.
+Opening a screen that is already open activates its tab. If that screen has unsaved changes, they are kept and the file is not reloaded; the log gets `Unsaved changes kept for <xaml path>`. Otherwise the files are read again and the undo history of the screen is cleared.
 
 ## Interface
 

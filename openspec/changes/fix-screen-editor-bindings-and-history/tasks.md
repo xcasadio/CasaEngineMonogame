@@ -9,7 +9,10 @@ Validation commune : `dotnet build CasaEngine.Editor.MonoGame.sln`, tests ciblé
 - [x] ✅ 1. Bindings. Commit : `fix(screen-editor): clear and restore property bindings`.
   - Fichiers : `UIScreenPropertyValue.cs`, `UIScreenNode.cs`, `SetPropertyCommand.cs`, `ApplyConstraintCommand.cs` (même défaut : annuler une contrainte perdait une taille liée), `UIScreenInspectorPanel.cs`.
   - Échec avant correctif (2026-12-23) : 5 tests de `UIScreenBindingPropertyTests` et `ABoundProperty_…` de `UIScreenInspectorPanelInspectorTests` rouges ; `Undo_OfAConstraint_…` rouge avec l'ancien `ApplyConstraintCommand` seul. `ADataBindingMarkup_StaysText` est un garde-fou. Après : 170/170 sur `ScreenEditor.` et les deux classes d'inspecteur, `UIScreenBindingPropertyTests` 7/7.
-- [ ] ⏳ 2. Historique d'un écran rechargé. Commit : `fix(screen-editor): forget the history of a reloaded screen`.
+- [ ] 🧪 2. Historique d'un écran rechargé. Commit : `fix(screen-editor): forget the history of a reloaded screen`.
+  - Fichiers : `UIScreenPreviewPanel.cs` (`LoadAsset` signale le remplacement ; `GameEditor` y branche déjà `ForgetScreenHistory`).
+  - Échec avant correctif (2026-12-23) : `LoadAsset_OfAScreenAlreadyShown_…` rouge. Après : `UIScreenPreviewPanelTests` 50/50.
+  - 🧪 À la main : modifier un écran, enregistrer, le rouvrir depuis le Content Browser ; Ctrl+Z ne fait rien et l'onglet n'a pas d'astérisque.
 - [ ] ⏳ 3. Commentaires à l'enveloppe de la racine. Commit : `fix(screen-editor): keep xaml comments when the root is wrapped`.
 
 ## Points ouverts
