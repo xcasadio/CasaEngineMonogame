@@ -15,7 +15,7 @@ Les quatre tâches E0 à E3 sont ✅. E0 a mesuré trois états (branche 8458, b
 
 ## Décisions
 
-- E1 : les décisions D1 à D5 et points P1 à P9 du plan du jeu `rgce-render-reunion-tasks.md` valent ici (contenu non écrit dans ce plan) ; sans ADR.
+- E1 : les décisions D1 à D5 et points P1 à P9 du plan de réunion du rendu du jeu valent ici (contenu non écrit dans ce plan) ; sans ADR.
 - E2, E4 : fusion `--no-ff` d'`origin/main`, résolution des conflits d'index ; sans ADR.
 - E3 : renumérotation des ADR 0146 à 0148 en 0154 à 0156 avant la fusion ; sans ADR.
 - E5 à E9 : quatre adaptations de test seulement, mesure des trois états, shaders inchangés et démos, règles d'exécution, clôture ; sans ADR.

@@ -1,6 +1,6 @@
 # Plan agent IA — Ordre de dessin déterministe et émissive ombrée
 
-Deux évolutions du moteur autorisées par l'auteur le 2026-11-17 pour le chantier RacingGame (plan du jeu `docs/tasks/rgce-render-gaps-tasks.md`, points O16 et O17 de `rgce-pbr-handover-tasks.md`), plus deux corrections de documentation. Mode autonome accordé par l'auteur le 2026-11-17 (« fait toutes les tâches suivantes de manière autonome »).
+Deux évolutions du moteur autorisées par l'auteur le 2026-11-17 pour le chantier d'un projet consommateur (plan des écarts de rendu de ce projet, points O16 et O17 de son plan de reprise PBR), plus deux corrections de documentation. Mode autonome accordé par l'auteur le 2026-11-17 (« fait toutes les tâches suivantes de manière autonome »).
 
 Ce fichier doit être mis à jour pendant le travail : l'icône au début de chaque tâche indique son statut courant.
 

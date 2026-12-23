@@ -99,7 +99,7 @@ Two facts force a change to the original ordering:
 
 ## Phase B — Runtime SharpGLTF readers
 
-- ✅ **B1 — Static glTF reader.** Added `GltfStaticModelReader` (SharpGLTF) at `CasaEngine/Framework/Assets/Loaders/GltfStaticModelReader.cs` building `StaticModel` (geometry, node hierarchy, PBR material metadata, external texture paths) with the same `StaticModelImportResult` contract. Triangle winding reversed to match the legacy `FlipWindingOrder`; glTF UVs kept (no flip). Unit tests in `GltfStaticModelReaderTests.cs` (3 passing). Lives alongside the legacy importer until the cutover. Legacy `.X`/RacingGame effect metadata is intentionally out of scope here (handled editor-side in C2).
+- ✅ **B1 — Static glTF reader.** Added `GltfStaticModelReader` (SharpGLTF) at `CasaEngine/Framework/Assets/Loaders/GltfStaticModelReader.cs` building `StaticModel` (geometry, node hierarchy, PBR material metadata, external texture paths) with the same `StaticModelImportResult` contract. Triangle winding reversed to match the legacy `FlipWindingOrder`; glTF UVs kept (no flip). Unit tests in `GltfStaticModelReaderTests.cs` (3 passing). Lives alongside the legacy importer until the cutover. Legacy `.X` effect metadata from a consuming project is intentionally out of scope here (handled editor-side in C2).
 - ✅ **B2 — Rigged glTF reader.** Added `GltfRiggedModelReader` (SharpGLTF) at `CasaEngine/Framework/Assets/Animations/GltfRiggedModelReader.cs`. Populates `RiggedModel`'s raw structures (node tree, flat node/bone lists with dummy bone 0, inverse-bind `OffsetMatrixMg`, skinned `VertexPositionTextureNormalTangentWeights` meshes with 4-influence weights, `OriginalAnimations`) then calls `InitializeRuntimeAnimation()` to reuse the existing skeleton/clip builders. Structural smoke test in `CasaEngine.Tests/Animation/GltfRiggedModelReaderTests.cs` (2 passing). **Skinning fidelity (matrix convention, winding, bind pose, root scale/orientation) still requires runtime validation in the GPU demos at the cutover — not verifiable headlessly.** Morph-target import is deferred (follow-up); the modern animation path does not require it for the locomotion demos.
 
 ### B2 implementation design (verified against the existing code)
@@ -131,7 +131,7 @@ Two facts force a change to the original ordering:
 ## Phase C — Editor conversion (AssimpNetter → glb)
 
 - ✅ **C1 — Converter.** Add `AssimpToGltfConverter` in `CasaEngine.EditorServices` using AssimpNetter: import any supported non-glTF format and **export `.glb`** (deterministic; embed textures). Unit-test with a small generated source. Commit. Done by the cutover (Option A, commit `726b2f5a`); status reconciled with the code on 2026-11-14.
-- ✅ **C2 — Static import wiring.** Update `EditorAssetImportService.ImportFile` so a non-glTF source is converted to a temp/sibling `.glb` (C1), then read by `GltfStaticModelReader` (B1) and serialized to `.staticmodel`. Preserve legacy `.X`/RacingGame effect metadata handling. Commit. Done by the cutover (Option A, commit `726b2f5a`); status reconciled with the code on 2026-11-14.
+- ✅ **C2 — Static import wiring.** Update `EditorAssetImportService.ImportFile` so a non-glTF source is converted to a temp/sibling `.glb` (C1), then read by `GltfStaticModelReader` (B1) and serialized to `.staticmodel`. Preserve legacy `.X` effect metadata handling for the consuming project. Commit. Done by the cutover (Option A, commit `726b2f5a`); status reconciled with the code on 2026-11-14.
 - ✅ **C3 — Skinned/animation import wiring.** Update `TryImportSeparatedAnimationAssets` / `ImportSeparatedAnimationAssets` to convert non-glTF → `.glb` then read via `GltfRiggedModelReader` (B2) and serialize skeleton/clips. Commit. Done by the cutover (Option A, commit `726b2f5a`); status reconciled with the code on 2026-11-14.
 
 ## Phase D — Convert & rewire demo assets
@@ -159,7 +159,7 @@ Checked:
 - Editor import, through `EditorAssetImportService.ImportFile`, the function the content browser calls (`FileOperationService`), on the sources deleted by the cutover and taken back from the git history into a temporary folder:
   - `Soldier.fbx`: skeleton, 4 clips (`Idle`, `Run`, `TPose`, `Walk`) and `.model` written.
   - `kid_idle.FBX`, `kid_walk.FBX`: skeleton, 1 clip (`Take_001`) and `.model` written, with their PNG textures beside the source.
-  - `Car.x` (RacingGame, deleted by `1ccc9238`): **failed** with `InvalidOperationException: Needs to be in SRT representation` in `GltfStaticModelReader.BuildNode`. Cause: the converted glb stores its nodes as matrices and the reader read their rotation without decomposing them. Fixed in both readers (`GetDecomposed()`), with a test; `Car.staticModel` and 6 `.material` are now written. This answers R2 for this file.
+  - `Car.x` (deleted by `1ccc9238`): **failed** with `InvalidOperationException: Needs to be in SRT representation` in `GltfStaticModelReader.BuildNode`. Cause: the converted glb stores its nodes as matrices and the reader read their rotation without decomposing them. Fixed in both readers (`GetDecomposed()`), with a test; `Car.staticModel` and 6 `.material` are now written. This answers R2 for this file.
 
 Found during the run, fixed on 2026-11-14 at the author's request (branch `chantier/gltf-import-fixes`):
 
@@ -196,7 +196,7 @@ Still not checked: the gesture itself (dialog or drop in the window), R1 parity 
 ## Open risks / to confirm during execution
 
 - **R1** — SharpGLTF rigged-model parity (bind pose, offset matrices, winding/UV flips, morph targets) must match the current Assimp behavior used by existing animation assets/tests. Validate against `Soldier.glb`.
-- **R2** — Legacy `.X` / RacingGame effect metadata is a non-glTF concern; after migration it only flows through the editor convert path. Confirm those scenery assets still import.
+- **R2** — Legacy `.X` effect metadata from a consuming project is a non-glTF concern; after migration it only flows through the editor convert path. Confirm those scenery assets still import.
 - **R3** — `dude.fbx` may be unused; confirm before converting/deleting.
 - **R4** — AssimpNetter (6.0.4) keeps the `Assimp` namespace but switched math types to `System.Numerics`, so it is **not** a drop-in for the legacy AssimpNet 4.1 runtime code, and the two packages cannot coexist in one compilation (CS0433). Handled by the Sequencing correction above. Verified at A3/B1.
 

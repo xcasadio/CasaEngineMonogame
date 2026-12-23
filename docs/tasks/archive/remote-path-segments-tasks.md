@@ -4,7 +4,7 @@
 
 - **Sujet** : fermer le point ouvert O4 du plan `origin-main-integration-2-tasks.md` : le contrôle des liens du pilotage de l'éditeur est trompé par un dossier dont le nom finit par un point ou une espace ; le contrôle commun refuse désormais tout chemin dont un segment finit ainsi.
 - **Période** : 2026-11-19 (plan, approbation, exécution en mode `AUTO`, vérification, archivage).
-- **Branche** : moteur `chantier/remote-path-segments` (sur `9d15c42b8`) ; jeu `chantier/rgce-worlds-as-assets` (pointeur et documents).
+- **Branche** : moteur `chantier/remote-path-segments` (sur `9d15c42b8`) ; jeu : une branche du projet consommateur (pointeur et documents).
 - **Fusion** : correctif `40681136e` ; têtes vérifiées moteur `2a692800b`, jeu `29b99c1` ; avance rapide de `main` et de `remaster` puis push prévus (P9, D2), « faite pour le moteur si ce commit est lu sur `origin/main` » ; hash de fusion non précisé dans le plan.
 - **ADR produites** : aucune nouvelle ; une phrase ajoutée à la note A3 de l'[ADR-0093](../../decisions/0093-editor-remote-control-covers-assets-panels-and-automation.md).
 - **Documents** : [editor-remote-control.md](../../editor/editor-remote-control.md) (règle et limites).
