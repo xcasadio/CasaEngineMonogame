@@ -26,6 +26,19 @@ public sealed class UIScreenActionContext
     /// <summary>Opens the screen the name or id designates, on top of the others.</summary>
     public required Action<string> OpenScreen { get; init; }
 
+    /// <summary>
+    /// Opens the screen the name or id designates with a value by name of parameter (ADR-0413), on top of the others. Null, or
+    /// <see cref="ReadScreenParameters"/> null, when the host cannot: an envelope whose <c>open_screen</c> gives parameters
+    /// then fails at load.
+    /// </summary>
+    public Action<string, IReadOnlyDictionary<string, string>> OpenScreenWithParameters { get; init; }
+
+    /// <summary>
+    /// The parameters declared by the screen the name or id designates, one that <see cref="ScreenExists"/> knows. Only asked
+    /// for a screen that is given parameters.
+    /// </summary>
+    public Func<string, IReadOnlyList<UIScreenParameterData>> ReadScreenParameters { get; init; }
+
     /// <summary>Closes the screen.</summary>
     public required Action<IUIScreen> CloseScreen { get; init; }
 

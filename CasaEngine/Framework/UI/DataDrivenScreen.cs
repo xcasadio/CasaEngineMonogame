@@ -808,6 +808,12 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
                 $"Command '{command.Name}' has a '{UIScreenActionTypeNames.ToName(action.Type)}' action whose target depends on a parameter: only the one of 'reset_setting' can.");
         }
 
+        if (action.Parameters.Count > 0 && action.Type != UIScreenActionType.OpenScreen)
+        {
+            throw InvalidEnvelope(
+                $"Command '{command.Name}' gives 'parameters' to '{UIScreenActionTypeNames.ToName(action.Type)}': only 'open_screen' takes them.");
+        }
+
         switch (action.Type)
         {
             case UIScreenActionType.OpenScreen:
@@ -817,6 +823,7 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
                     throw InvalidEnvelope($"Command '{command.Name}' opens screen '{action.Target}', which does not exist.");
                 }
 
+                CheckGivenParameters(command, action);
                 break;
 
             case UIScreenActionType.ChangeWorld:
@@ -885,6 +892,29 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
             default:
                 throw InvalidEnvelope(
                     $"Command '{command.Name}' has an action of unknown type: {action.UnknownData?.ToString(Newtonsoft.Json.Formatting.None)}.");
+        }
+    }
+
+    /// <summary>
+    /// Reads only the declaration of the other screen, and only when the action gives values: two screens can open each other,
+    /// and the others cost nothing more.
+    /// </summary>
+    private void CheckGivenParameters(UIScreenCommandData command, UIScreenActionData action)
+    {
+        if (action.Parameters.Count == 0)
+        {
+            return;
+        }
+
+        if (_context.OpenScreenWithParameters == null || _context.ReadScreenParameters == null)
+        {
+            throw InvalidEnvelope(
+                $"Command '{command.Name}' opens screen '{action.Target}' with parameters, which needs a host that opens screens with parameters.");
+        }
+
+        if (ScreenParameters.FindProblem(_context.ReadScreenParameters(action.Target), action.Parameters) is { } problem)
+        {
+            throw InvalidEnvelope($"Command '{command.Name}' opens screen '{action.Target}' with {problem}.");
         }
     }
 
@@ -1791,7 +1821,15 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
         switch (action.Type)
         {
             case UIScreenActionType.OpenScreen:
-                _context.OpenScreen(action.Target);
+                if (action.Parameters.Count > 0)
+                {
+                    _context.OpenScreenWithParameters(action.Target, action.Parameters);
+                }
+                else
+                {
+                    _context.OpenScreen(action.Target);
+                }
+
                 break;
 
             case UIScreenActionType.CloseScreen:

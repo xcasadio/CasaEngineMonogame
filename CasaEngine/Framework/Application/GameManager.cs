@@ -464,8 +464,17 @@ public class GameManager
         }
     }
 
-    private DataDrivenScreen CreateDataDrivenScreen(string assetIdOrName, IUIViewRuntime view)
-        => new(_game.AssetContentManager, assetIdOrName, CreateScreenActionContext(view, ReadScreenGameServices()));
+    private DataDrivenScreen CreateDataDrivenScreen(string assetIdOrName, IUIViewRuntime view) => CreateDataDrivenScreen(assetIdOrName, view, null);
+
+    private DataDrivenScreen CreateDataDrivenScreen(string assetIdOrName, IUIViewRuntime view, IReadOnlyDictionary<string, string> parameters)
+        => new(_game.AssetContentManager, assetIdOrName, CreateScreenActionContext(view, ReadScreenGameServices()), parameters);
+
+    /// <summary>The parameters a catalogued screen declares (ADR-0413). Its envelope is held only for the reading.</summary>
+    internal static IReadOnlyList<UIScreenParameterData> ReadScreenParameters(AssetContentManager assetContentManager, string assetIdOrName)
+    {
+        using var handle = XamlUIScreenBase.AcquireScreenAsset(assetContentManager, assetIdOrName, out _);
+        return handle.Asset.Parameters;
+    }
 
     private ScreenGameServices ReadScreenGameServices()
         => new(
@@ -490,6 +499,8 @@ public class GameManager
             AcquireSound = AcquireSound,
             IsTopScreen = screen => view is UIRoot root && ReferenceEquals(root.ScreenStack.Top, screen),
             OpenScreen = assetIdOrName => PushNewScreen(view, CreateDataDrivenScreen(assetIdOrName, view)),
+            OpenScreenWithParameters = (assetIdOrName, parameters) => PushNewScreen(view, CreateDataDrivenScreen(assetIdOrName, view, parameters)),
+            ReadScreenParameters = assetIdOrName => ReadScreenParameters(_game.AssetContentManager, assetIdOrName),
             CloseScreen = view.RemoveScreen,
             ChangeWorld = SetWorldToLoad,
             PlaySound = PlaySound,

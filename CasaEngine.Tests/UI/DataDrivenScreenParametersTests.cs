@@ -46,10 +46,12 @@ public sealed partial class DataDrivenScreenParametersTests : IDisposable
     private readonly InputBindingSettingTests.Rig _players = new();
     private readonly UserSettingsService _volumes = new();
     private readonly ScreenMemory _memory = new();
+    private readonly Dictionary<string, UIScreenAsset> _targets = new();
     private readonly MGDesktop _desktop;
     private readonly HeadlessUiTestHarness.HeadlessRuntime _runtime;
     private readonly ScreenStack _stack = new(null);
     private readonly UINavigationInput _navigation;
+    private bool _opensWithParameters = true;
     private TimeSpan _now;
     private TimeSpan _step = TimeSpan.FromMilliseconds(16);
 
@@ -295,6 +297,62 @@ public sealed partial class DataDrivenScreenParametersTests : IDisposable
         Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
     }
 
+    // ---- Given by open_screen ----
+
+    [Fact]
+    public void AnAction_OpensTheScreenWithItsValues_AndWithoutThemAsBefore()
+    {
+        _targets["Buttons"] = Load(Envelope(PlayerParameter));
+        var screen = Open(Opener("""{ "type": "open_screen", "target": "Buttons", "parameters": { "player": "two" } }"""));
+        Click(screen, "btnReset");
+        Assert.Equal("open:Buttons player=two", Assert.Single(_calls));
+
+        screen = Open(Opener("""{ "type": "open_screen", "target": "Buttons" }"""));
+        _calls.Clear();
+        Click(screen, "btnReset");
+        Assert.Equal("open:Buttons", Assert.Single(_calls));
+    }
+
+    [Theory]
+    [InlineData("""{ "type": "open_screen", "target": "Buttons", "parameters": { "player": "three" } }""",
+        "Command 'Reset' opens screen 'Buttons' with the value 'three' for the parameter 'player', which does not take it (it takes: one, two)")]
+    [InlineData("""{ "type": "open_screen", "target": "Buttons", "parameters": { "side": "one" } }""",
+        "Command 'Reset' opens screen 'Buttons' with the value 'one' for the parameter 'side', which it does not declare (it declares: player)")]
+    [InlineData("""{ "type": "open_screen", "target": "Plain", "parameters": { "player": "one" } }""",
+        "Command 'Reset' opens screen 'Plain' with the value 'one' for the parameter 'player', but it declares none")]
+    [InlineData("""{ "type": "change_world", "target": "a.world", "parameters": { "player": "one" } }""",
+        "Command 'Reset' gives 'parameters' to 'change_world': only 'open_screen' takes them")]
+    public void AWrongValueInAnAction_FailsTheLoadOfTheCaller(string action, string expected)
+    {
+        _targets["Buttons"] = Load(Envelope(PlayerParameter));
+        _targets["Plain"] = Load(Envelope(""));
+
+        string error = LoadFails(Opener(action));
+
+        Assert.Contains("menu.uiscreen", error);
+        Assert.Contains(expected, error);
+    }
+
+    [Fact]
+    public void TwoScreensThatOpenEachOther_Load()
+    {
+        var envelope = Opener("""{ "type": "open_screen", "target": "Buttons", "parameters": { "player": "two" } }""", PlayerParameter);
+        _targets["Buttons"] = Load(envelope);
+
+        Assert.Equal("title2 groupTwo", Shown(Open(envelope, ("player", "two"))));
+    }
+
+    [Fact]
+    public void AHostWithoutParameters_RefusesOnlyTheActionsThatGiveSome()
+    {
+        _opensWithParameters = false;
+
+        Open(Opener("""{ "type": "open_screen", "target": "Buttons" }"""));
+        Assert.Contains(
+            "Command 'Reset' opens screen 'Buttons' with parameters, which needs a host that opens screens with parameters",
+            LoadFails(Opener("""{ "type": "open_screen", "target": "Buttons", "parameters": { "player": "two" } }""")));
+    }
+
     // ---- Helpers ----
 
     /// <summary>A screen whose button "btnReset" runs one action.</summary>
@@ -363,6 +421,10 @@ public sealed partial class DataDrivenScreenParametersTests : IDisposable
         AcquireFont = _ => new MemoryStream(),
         IsTopScreen = screen => ReferenceEquals(_stack.Top, screen),
         OpenScreen = name => _calls.Add($"open:{name}"),
+        OpenScreenWithParameters = _opensWithParameters
+            ? (name, parameters) => _calls.Add($"open:{name} {string.Join(" ", parameters.Select(pair => $"{pair.Key}={pair.Value}"))}")
+            : null,
+        ReadScreenParameters = _opensWithParameters ? name => _targets[name].Parameters : null,
         CloseScreen = Close,
         ChangeWorld = name => _calls.Add($"world:{name}"),
         PlaySound = _ => { },

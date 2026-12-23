@@ -139,6 +139,30 @@ public sealed class ScreenActionContextWiringTests : IDisposable
     }
 
     [Fact]
+    public void AScreen_CanBeOpenedWithParameters()
+    {
+        var context = Context();
+
+        Assert.NotNull(context.OpenScreenWithParameters);
+        Assert.NotNull(context.ReadScreenParameters);
+    }
+
+    [Fact]
+    public void ReadScreenParameters_ReadsTheCataloguedScreen_AndGivesItsHoldBack()
+    {
+        var id = Guid.NewGuid();
+        AssetCatalog.AddInternal(new AssetInfo(id) { Name = "Buttons", FileName = "buttons.uiscreen", AssetType = "uiscreen" });
+        var asset = new UIScreenAsset { FileName = "buttons.uiscreen" };
+        asset.Parameters.Add(new UIScreenParameterData { Name = "player" });
+        var assets = new AssetContentManager();
+        assets.Register(id, asset).Dispose();
+
+        Assert.Equal("player", Assert.Single(GameManager.ReadScreenParameters(assets, "Buttons")).Name);
+        Assert.Equal("player", Assert.Single(GameManager.ReadScreenParameters(assets, id.ToString())).Name);
+        Assert.Equal(1, assets.CollectUnreferenced());
+    }
+
+    [Fact]
     public void Quit_ReachesTheGame()
     {
         Context().Quit();
