@@ -170,11 +170,12 @@ Les tâches 1.1 à 1.5 et 4.1 n'attendent donc aucun autre changement, et E2 les
 
 ## 6. Options de Play
 
-- [ ] ⏳ 6.1 Ajouter `EditorPlayOptions`, `EditorPlayOptionsStore` (fichier, découpage des arguments), la surcharge `TryStartPlay(EditorPlayOptions)` et `StartSession(EditorPlayOptions)`, dont l'implémentation par défaut appelle `StartSession()`.
+- [x] ✅ 6.1 Ajouter `EditorPlayOptions`, `EditorPlayOptionsStore` (fichier, découpage des arguments), la surcharge `TryStartPlay(EditorPlayOptions)` et `StartSession(EditorPlayOptions)`, dont l'implémentation par défaut appelle `StartSession()`.
   - Dépend de : 1.1.
   - Fichiers : deux nouveaux dans `CasaEngine.EditorServices/PlayMode/`, `EditorPlayModeService.cs`, `IEditorPlaySessionController.cs`.
   - Validation : builds ; `EditorPlayOptionsStoreTests.cs` (aller-retour, fichier absent, illisible, guillemets) et `EditorPlayModeServiceTests` étendu.
   - Commit : `feat(editor): add the play options and their project file`
+  > Validation (2026-12-23) : les deux solutions se compilent avec 0 erreur ; tests `EditorPlay*` : 43 réussis, 0 échec. `TryStartPlay()` appelle la surcharge avec les options par défaut. Le découpage n'a pas d'échappement : un argument ne peut pas contenir de guillemet double. Aucun fichier de l'éditeur n'appelle encore ces types : c'est la tâche 5.2.
 
 ## 7. Sample
 

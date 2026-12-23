@@ -20,8 +20,14 @@ public sealed class EditorPlayModeService
         _controller = controller;
     }
 
-    public bool TryStartPlay()
+    /// <summary>Plays the open world, without arguments.</summary>
+    public bool TryStartPlay() => TryStartPlay(EditorPlayOptions.Default);
+
+    /// <summary>Plays with <paramref name="options"/>.</summary>
+    public bool TryStartPlay(EditorPlayOptions options)
     {
+        ArgumentNullException.ThrowIfNull(options);
+
         if (State != EditorPlayModeState.Editing)
         {
             return false;
@@ -32,7 +38,7 @@ public sealed class EditorPlayModeService
         bool started;
         try
         {
-            started = _controller.StartSession();
+            started = _controller.StartSession(options);
         }
         catch
         {

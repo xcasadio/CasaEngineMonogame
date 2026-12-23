@@ -1,4 +1,5 @@
 using CasaEngine.EditorServices.PlayMode;
+using CasaEngine.Framework.Application;
 using Xunit;
 
 namespace CasaEngine.Tests.EditorServices;
@@ -64,6 +65,56 @@ public class EditorPlayModeServiceTests
         Assert.True(service.IsPlaySessionActive);
         Assert.Equal(1, controller.StartCount);
         Assert.Equal(new[] { EditorPlayModeState.Starting, EditorPlayModeState.Playing }, states);
+    }
+
+    private sealed class OptionsController : IEditorPlaySessionController
+    {
+        public EditorPlayOptions? Options;
+
+        public bool StartSession() => throw new InvalidOperationException("The options must be used.");
+
+        public bool StartSession(EditorPlayOptions options)
+        {
+            Options = options;
+            return true;
+        }
+
+        public void StopSession() { }
+
+        public void SetPaused(bool paused) { }
+    }
+
+    [Fact]
+    public void TryStartPlay_WithOptions_GivesThemToTheController()
+    {
+        var controller = new OptionsController();
+        var options = new EditorPlayOptions { Mode = GameStartMode.FullGame, LaunchArguments = ["--track", "2"] };
+
+        Assert.True(new EditorPlayModeService(controller).TryStartPlay(options));
+
+        Assert.Same(options, controller.Options);
+    }
+
+    [Fact]
+    public void TryStartPlay_WithoutOptions_IsTheOpenWorld()
+    {
+        var controller = new OptionsController();
+
+        Assert.True(new EditorPlayModeService(controller).TryStartPlay());
+
+        Assert.Equal(GameStartMode.OpenWorld, controller.Options!.Mode);
+        Assert.Empty(controller.Options.LaunchArguments);
+    }
+
+    [Fact]
+    public void TryStartPlay_WithOptions_StartsAControllerThatKnowsOnlyTheOpenWorld()
+    {
+        var (service, controller, _) = CreateService();
+
+        Assert.True(service.TryStartPlay(new EditorPlayOptions { Mode = GameStartMode.FullGame }));
+        Assert.False(service.TryStartPlay(new EditorPlayOptions()));
+
+        Assert.Equal(1, controller.StartCount);
     }
 
     [Fact]
