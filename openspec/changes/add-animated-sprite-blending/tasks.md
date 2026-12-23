@@ -10,11 +10,11 @@ Tests : ciblés par classe ; tests graphiques en série, sous le verrou commun (
 
 ## 1. Rendu
 
-- [ ] 🧪 1.1 Ajouter les deux réglages à `AnimatedSpriteComponent` et les appliquer aux entrées envoyées (design, décisions 1 à 3 et 5). Validation :
+- [x] ✅ 1.1 Ajouter les deux réglages à `AnimatedSpriteComponent` et les appliquer aux entrées envoyées (design, décisions 1 à 3 et 5). Validation :
   - tests des entrées : identiques avec les valeurs par défaut ; mélange sur les huit chemins de dessin ; `Translucent` sans effet avec une clé de tri ; copie du composant ; aucune allocation ;
   - tests sur carte graphique : couleur attendue en alpha et en additif, objet opaque devant et derrière, ordre des parties en `Planar` et en orienté, vue directionnelle ;
   - contrôle négatif : sans l'application du mélange, ces tests échouent.
-  - Fait : 685 tests ciblés sans carte graphique passent, avec ceux de 2.1. Les chemins `Planar` lisent la zone de découpe de la carte graphique : ils sont testés seulement par `AnimatedSpriteBlendingGpuTests`. Ces tests sont écrits et compilés, et attendent le verrou commun.
+  - Fait : 685 tests ciblés sans carte graphique passent, avec ceux de 2.1. Les chemins `Planar` lisent la zone de découpe de la carte graphique : ils sont testés seulement par `AnimatedSpriteBlendingGpuTests`. Sur carte graphique, 67 tests de sprites sur 67 passent (2026-12-23) ; contrôle négatif sans l'application du mélange : 24 échouent, tous dans `AnimatedSpriteBlendingGpuTests`.
 
 ## 2. Format et éditeur
 

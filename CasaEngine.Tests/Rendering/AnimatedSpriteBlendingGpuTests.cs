@@ -1,3 +1,4 @@
+using CasaEngine.Framework.Application.Components;
 using CasaEngine.Framework.Assets.Sprites;
 using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.Rendering.Depth;
@@ -5,6 +6,7 @@ using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Tests.UI.Backend;
 using CasaEngine.Tests.Video;
 using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
 using Xunit;
 
 namespace CasaEngine.Tests.Rendering;
@@ -46,6 +48,8 @@ public sealed class AnimatedSpriteBlendingGpuTests
         GpuDeviceHost.Instance.Invoke(() =>
         {
             using var scene = new SpriteOrientationGpuTests.Scene();
+            SpriteRendererQueueProbe.SetField(scene.Harness.Renderer, "_psxQuadEffect",
+                GpuDeviceHost.Instance.Game.Content.Load<Effect>(SpriteRendererComponent.PsxQuadContentName));
             AddPart(scene, First, 0, corners);
             scene.Rig.Play();
             scene.Rig.Sprite.OrientationMode = mode;
