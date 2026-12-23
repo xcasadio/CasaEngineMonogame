@@ -488,6 +488,59 @@ public class OrientedSpriteSampleDataTests
         Assert.Equal((string?)Project()["GameplayDllName"], (string?)project["GameplayDllName"]);
     }
 
+    // ---- GroundWorld: sprites whose picture goes below the ground, with and without a depth offset (ADR-0414) ----
+
+    [Theory]
+    [InlineData("FaceCamera", SpriteOrientationMode.FaceCamera)]
+    [InlineData("FaceCameraUpright", SpriteOrientationMode.FaceCameraUpright)]
+    public void TheGroundWorld_HoldsTheSameSprite_CutByTheGround_AndWholeThroughItsOffset(string suffix, SpriteOrientationMode mode)
+    {
+        var entities = GroundEntities();
+        var cut = Assert.IsType<AnimatedSpriteComponent>(LoadEntity(entities, "cut-" + suffix).RootComponent);
+        var whole = Assert.IsType<AnimatedSpriteComponent>(LoadEntity(entities, "whole-" + suffix).RootComponent);
+        var ground = Assert.IsType<StaticModelComponent>(LoadEntity(entities, "ground").RootComponent);
+        var smallBox = LoadEntity(entities, "small-box-of-whole-" + suffix).RootComponent!;
+        var orbit = LoadEntity(entities, "camera").GetComponent<OrbitCameraComponent>()!;
+
+        Assert.Equal(mode, cut.OrientationMode);
+        Assert.Equal(mode, whole.OrientationMode);
+        Assert.Equal(0f, cut.DepthOffset);
+        Assert.Equal(0f, ground.LocalPosition.Y + ground.LocalScale.Y * 0.5f);
+        Assert.True(cut.LocalPosition.Y < 0f && whole.LocalPosition.Y == cut.LocalPosition.Y, "The feet of both figures are below the ground.");
+
+        for (int degrees = 0; degrees < 360; degrees += 5)
+        {
+            float yaw = MathHelper.ToRadians(degrees);
+            Vector3 camera = orbit.Target
+                + new Vector3(MathF.Sin(yaw) * MathF.Cos(orbit.Pitch), -MathF.Sin(orbit.Pitch), MathF.Cos(yaw) * MathF.Cos(orbit.Pitch)) * orbit.Distance;
+            Vector3 forward = Vector3.Normalize(orbit.Target - camera);
+            Vector3 right = Vector3.Normalize(Vector3.Cross(forward, Vector3.Up));
+            foreach (float side in new[] { -32f, 32f })
+            {
+                //  From a foot to the camera, the line of sight leaves the ground after this distance in depth.
+                Vector3 foot = whole.LocalPosition + right * side;
+                Vector3 toCamera = camera - foot;
+                float needed = Vector3.Dot(toCamera, -forward) * (-foot.Y / toCamera.Y);
+                Assert.True(needed < whole.DepthOffset, $"yaw {degrees}: {needed} needed");
+            }
+        }
+
+        float toSmallBox = (whole.LocalPosition - smallBox.LocalPosition with { Y = whole.LocalPosition.Y }).Length();
+        Assert.True(toSmallBox + smallBox.LocalScale.X < whole.DepthOffset, "The small box is within the offset: the sprite covers it.");
+        Assert.True((whole.LocalPosition with { Y = 0f }).Length() - 30f * MathF.Sqrt(2f) > whole.DepthOffset, "The large box is beyond it.");
+    }
+
+    [Fact]
+    public void TheGroundProject_StartsOnItsWorld_WithTheTurningCamera()
+    {
+        var project = JObject.Parse(File.ReadAllText(Path.Combine(ProjectPath(), "GroundWorldSample.json")));
+
+        Assert.Equal("GroundWorld.world", (string?)project["FirstWorldLoaded"]);
+        Assert.Equal((string?)Project()["GameplayDllName"], (string?)project["GameplayDllName"]);
+        Assert.Equal("CasaEngine.PerspectiveCameraSample.TurningCamera", (string?)GroundEntities()["camera"]["script_class_name"]);
+        Assert.Contains(Catalog(), info => (string?)info["file_name"] == "GroundWorld.world" && (string?)info["asset_type"] == "world");
+    }
+
     // ---- DirectionalWorld: a walker drawn from eight angles, seen by a camera that turns ----
 
     [Fact]
@@ -603,6 +656,10 @@ public class OrientedSpriteSampleDataTests
 
     private static Dictionary<string, JToken> FacingEntities()
         => JObject.Parse(File.ReadAllText(Path.Combine(ProjectPath(), "FacingWorld.world")))["entity_references"]!
+            .ToDictionary(reference => (string)reference["entity"]!["name"]!, reference => reference["entity"]!);
+
+    private static Dictionary<string, JToken> GroundEntities()
+        => JObject.Parse(File.ReadAllText(Path.Combine(ProjectPath(), "GroundWorld.world")))["entity_references"]!
             .ToDictionary(reference => (string)reference["entity"]!["name"]!, reference => reference["entity"]!);
 
     private static Entity LoadFacing(string name) => LoadEntity(FacingEntities(), name);

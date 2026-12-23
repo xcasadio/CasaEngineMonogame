@@ -1,8 +1,10 @@
 ﻿using System.ComponentModel;
+using CasaEngine.Core.Inspection;
 using CasaEngine.Core.Serialization;
 using CasaEngine.Engine.Physics;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Assets.Sprites;
+using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.Rendering.Depth;
 using CasaEngine.Framework.Application;
 using CasaEngine.Framework.Application.Components;
@@ -133,6 +135,25 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
 
     private SpriteOrientationMode _orientationMode = SpriteOrientationMode.World;
 
+    /// <summary>
+    /// How much nearer to the camera the sprite is for the depth test, in units of the world; 0 by default (ADR-0414). Its picture
+    /// on the screen, its transform, its bounds and its sort order do not change. It lets a sprite show whole although its picture
+    /// goes below the ground, and it covers any object that stands less than this distance in front of it. The offset is reduced
+    /// when it would take the sprite past the near plane of the camera.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">The value is negative, infinite or not a number.</exception>
+    [InspectorRange(0.0, float.MaxValue)]
+    [InspectorStep(0.1)]
+    public float DepthOffset
+    {
+        get => _depthOffset;
+        set => _depthOffset = SpriteOrientation.IsValidDepthOffset(value)
+            ? value
+            : throw new ArgumentOutOfRangeException(nameof(value), value, "The depth offset of a sprite is a finite distance, 0 or more.");
+    }
+
+    private float _depthOffset;
+
     private static bool IsSupportedOrientationMode(SpriteOrientationMode mode)
     {
         return mode == SpriteOrientationMode.World || SpriteOrientation.FacesCamera(mode);
@@ -164,6 +185,7 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
         ScreenTexelSnap = other.ScreenTexelSnap;
         _colorScale = other._colorScale;
         _orientationMode = other._orientationMode;
+        _depthOffset = other._depthOffset;
     }
 
     protected override void InitializePrivate()
@@ -393,12 +415,8 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
     {
         if (_spriteData != null && SpriteOrientation.FacesCamera(_orientationMode))
         {
-            var bounds = SpriteDataBoundsCalculator.CalculateLocalBounds(_spriteData);
-            var scale = Scale;
-            var farthest = new Vector2(
-                MathF.Max(MathF.Abs(bounds.Min.X), MathF.Abs(bounds.Max.X)) * scale.X,
-                MathF.Max(MathF.Abs(bounds.Min.Y), MathF.Abs(bounds.Max.Y)) * scale.Y);
-            return SpriteOrientation.ComputeFacingBounds(this, farthest.Length());
+            var radius = SpriteOrientation.ComputeRadius(SpriteDataBoundsCalculator.CalculateLocalBounds(_spriteData), new Vector2(Scale.X, Scale.Y));
+            return SpriteOrientation.ComputeFacingBounds(this, radius);
         }
 
         if (_spriteData != null)
@@ -426,6 +444,20 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
     /// sort key; any other goes through the z of its transform, then its draw order.
     /// </summary>
     internal void Submit(Rectangle scissorRectangle)
+    {
+        var firstEntry = _spriteRendererComponent.QueuedCount;
+        QueueSprite(scissorRectangle);
+        if (_depthOffset > 0f && Owner?.World?.CurrentRenderFrame is { } view)
+        {
+            //  The entry keeps its matrix, so its order, its bounds and its picture (ADR-0414).
+            var plane = SpriteOrientation.ComputePlane(_orientationMode, this, view);
+            var radius = SpriteOrientation.ComputeRadius(SpriteDataBoundsCalculator.CalculateLocalBounds(_spriteData), Vector2.One);
+            _spriteRendererComponent.BringNearer(firstEntry,
+                SpriteDepthOffset.Create(in plane, _depthOffset, radius, 1, new ViewBasis(view.View), view.Projection));
+        }
+    }
+
+    private void QueueSprite(Rectangle scissorRectangle)
     {
         if (SpriteOrientation.FacesCamera(_orientationMode))
         {
@@ -493,6 +525,7 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
         OrientationMode = element.ContainsKey("orientation_mode")
             ? SpriteOrientation.ReadMode(element["orientation_mode"], nameof(StaticSpriteComponent), Array.FindAll(Enum.GetValues<SpriteOrientationMode>(), IsSupportedOrientationMode))
             : SpriteOrientationMode.World;
+        DepthOffset = SpriteOrientation.ReadDepthOffset(element, nameof(StaticSpriteComponent));
     }
 
     private static bool ReadScreenTexelSnap(JToken token)

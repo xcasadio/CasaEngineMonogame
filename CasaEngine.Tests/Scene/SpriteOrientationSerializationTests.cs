@@ -6,7 +6,7 @@ using Xunit;
 
 namespace CasaEngine.Tests.Scene;
 
-/// <summary>The 'orientation_mode' key of the sprite components, in both directions (ADR-0411).</summary>
+/// <summary>The 'orientation_mode' (ADR-0411) and 'depth_offset' (ADR-0414) keys of the sprite components, in both directions.</summary>
 public sealed class SpriteOrientationSerializationTests
 {
     [Theory]
@@ -65,13 +65,51 @@ public sealed class SpriteOrientationSerializationTests
         Assert.Equal(SpriteOrientationMode.Planar, Load<AnimatedSpriteComponent>(animated).OrientationMode);
     }
 
-    private static void AssertRefused<T>(JObject node, string json)
+    [Fact]
+    public void A_Depth_Offset_Survives_A_Round_Trip()
+    {
+        var animated = Save(new AnimatedSpriteComponent { DepthOffset = 12.5f });
+        var fixedSprite = Save(new StaticSpriteComponent { DepthOffset = 12.5f });
+
+        Assert.Equal(12.5f, (float)animated["root_component"]!["depth_offset"]);
+        Assert.Equal(12.5f, (float)fixedSprite["root_component"]!["depth_offset"]);
+        Assert.Equal(12.5f, Load<AnimatedSpriteComponent>(animated).DepthOffset);
+        Assert.Equal(12.5f, Load<StaticSpriteComponent>(fixedSprite).DepthOffset);
+    }
+
+    [Fact]
+    public void A_File_Without_A_Depth_Offset_Loads_Zero_And_Is_Written_Back_The_Same()
+    {
+        var animated = Save(new AnimatedSpriteComponent());
+        var fixedSprite = Save(new StaticSpriteComponent());
+
+        Assert.Null(animated["root_component"]!["depth_offset"]);
+        Assert.Null(fixedSprite["root_component"]!["depth_offset"]);
+        Assert.Equal(0f, Load<AnimatedSpriteComponent>(animated).DepthOffset);
+        Assert.Equal(0f, Load<StaticSpriteComponent>(fixedSprite).DepthOffset);
+        Assert.True(JToken.DeepEquals(animated["root_component"], Save(Load<AnimatedSpriteComponent>(animated))["root_component"]));
+        Assert.True(JToken.DeepEquals(fixedSprite["root_component"], Save(Load<StaticSpriteComponent>(fixedSprite))["root_component"]));
+    }
+
+    [Theory]
+    [InlineData("-1")]
+    [InlineData("\"3\"")]
+    [InlineData("null")]
+    [InlineData("\"NaN\"")]
+    [InlineData("1E+300")]
+    public void An_Invalid_Depth_Offset_Fails_The_Load_And_Names_The_Key_And_The_Value(string json)
+    {
+        AssertRefused<AnimatedSpriteComponent>(Save(new AnimatedSpriteComponent()), json, "depth_offset");
+        AssertRefused<StaticSpriteComponent>(Save(new StaticSpriteComponent()), json, "depth_offset");
+    }
+
+    private static void AssertRefused<T>(JObject node, string json, string key = "orientation_mode")
         where T : SceneComponent
     {
-        node["root_component"]!["orientation_mode"] = JToken.Parse(json);
+        node["root_component"]![key] = JToken.Parse(json);
 
         var error = Assert.Throws<InvalidDataException>(() => Load<T>(node));
-        Assert.Contains("orientation_mode", error.Message);
+        Assert.Contains(key, error.Message);
         Assert.Contains(json, error.Message);
         Assert.Contains(typeof(T).Name, error.Message);
     }

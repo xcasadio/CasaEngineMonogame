@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using CasaEngine.Core.Logging;
+using CasaEngine.Core.Inspection;
 using CasaEngine.Core.Serialization;
 using CasaEngine.Engine.Physics;
 using CasaEngine.Framework.Assets;
@@ -99,6 +100,26 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
     private SpriteOrientationMode _orientationMode = SpriteOrientationMode.Planar;
 
     /// <summary>
+    /// How much nearer to the camera the sprite is for the depth test, in units of the world; 0 by default (ADR-0414). Its picture
+    /// on the screen, its transform, its bounds and its sort order do not change. It lets a sprite show whole although its picture
+    /// goes below the ground, and it covers any object that stands less than this distance in front of it. The offset is reduced
+    /// when it would take the sprite past the near plane of the camera. It has no effect in the
+    /// <see cref="SpriteOrientationMode.Planar"/> mode.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">The value is negative, infinite or not a number.</exception>
+    [InspectorRange(0.0, float.MaxValue)]
+    [InspectorStep(0.1)]
+    public float DepthOffset
+    {
+        get => _depthOffset;
+        set => _depthOffset = SpriteOrientation.IsValidDepthOffset(value)
+            ? value
+            : throw new ArgumentOutOfRangeException(nameof(value), value, "The depth offset of a sprite is a finite distance, 0 or more.");
+    }
+
+    private float _depthOffset;
+
+    /// <summary>
     /// The animation being played. While a directional animation plays, it is the one of its first direction, whatever the
     /// direction shown.
     /// </summary>
@@ -159,6 +180,7 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
         Color = other.Color;
         SpriteEffect = other.SpriteEffect;
         _orientationMode = other._orientationMode;
+        _depthOffset = other._depthOffset;
         CurrentAnimation = other.CurrentAnimation;
         CurrentDirectionalAnimation = other.CurrentDirectionalAnimation;
         Animations.AddRange(other.Animations);
@@ -824,6 +846,8 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
         var sortZ = plane.Translation.Z;
         var baseSortKey = BuildComposedAnimationBaseSortKey();
         var depthStep = default(SpriteDepthStep);
+        var depthOffset = default(SpriteDepthOffset);
+        var firstEntry = _spriteRenderer.QueuedCount;
         var twoSided = SpriteOrientation.FacesCamera(_orientationMode);
         var drawsCorners = true;
         if (frame is { } view)
@@ -831,6 +855,10 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
             var basis = new ViewBasis(view.View);
             depthStep = new SpriteDepthStep(in basis, view.Projection, plane.Translation);
             drawsCorners = twoSided || SpriteOrientation.IsSeenFromTheFront(in plane, in basis, view.Projection);
+            if (_depthOffset > 0f && Animation2dBoundsCalculator.TryCalculateRadius(runtimeState, _spriteDataById, Vector2.One, out var radius))
+            {
+                depthOffset = SpriteDepthOffset.Create(in plane, _depthOffset, radius, runtimeState.DrawPartIndices.Count, in basis, view.Projection);
+            }
         }
 
         var rank = 0;
@@ -873,6 +901,11 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
 
             _spriteRenderer.DrawSprite(sprite, partPosition, rotation, spriteEffects, in partPlane, Color, sortZ,
                 part.DrawOrder, scissorRectangle, drawDebug: true, twoSided);
+        }
+
+        if (!depthOffset.IsNone)
+        {
+            _spriteRenderer.BringNearer(firstEntry, in depthOffset);
         }
     }
 
@@ -1447,6 +1480,7 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
         OrientationMode = element.ContainsKey("orientation_mode")
             ? SpriteOrientation.ReadMode(element["orientation_mode"], nameof(AnimatedSpriteComponent), Enum.GetValues<SpriteOrientationMode>())
             : SpriteOrientationMode.Planar;
+        DepthOffset = SpriteOrientation.ReadDepthOffset(element, nameof(AnimatedSpriteComponent));
 
         foreach (var animationNode in element["animations"])
         {

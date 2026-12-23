@@ -251,6 +251,12 @@
       "name": "walker",
       "file_name": "Images\\walker.directionalAnim2d",
       "asset_type": "directionalanim2d"
+    },
+    {
+      "id": "0a9dd4d1-8a35-5989-b3dd-5da44b9d7564",
+      "name": "GroundWorld",
+      "file_name": "GroundWorld.world",
+      "asset_type": "world"
     }
   ]
 }

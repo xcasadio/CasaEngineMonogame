@@ -1,6 +1,6 @@
 # Proposal
 
-**Statut : plan à approuver par l'auteur. Aucun code avant son accord.**
+**Statut : plan approuvé par l'auteur le 2026-12-23, avec les trois options recommandées.**
 
 ## Règle moteur moderne
 
@@ -42,7 +42,7 @@ Le réglage proposé est donc de la famille du Pixel Depth Offset, avec une unit
 - Un décalage par pixel ou par partie d'animation.
 - `VideoSpriteComponent`, les cartes de tuiles, les particules et les maillages.
 - Un changement de `depth_bias` des matériaux.
-- L'éloignement du sprite (valeur négative) : voir la question 2.
+- L'éloignement du sprite (valeur négative) : écarté par la réponse à la question 2.
 
 ## Capabilities
 
@@ -74,6 +74,8 @@ Aucune. Avec la valeur 0, tous les chemins de dessin restent ceux d'aujourd'hui.
 - **Documentation validation** : contrôle ciblé des liens et des ancres ; ligne S15 de `docs/documentation-coverage.md`.
 
 ## Questions pour l'auteur
+
+**Décision de l'auteur du 2026-12-23 : plan approuvé, avec les trois recommandations ci-dessous.** Le réglage agit dans tous les modes sauf `Planar`, une valeur négative est refusée, et le décalage est réduit en silence pour rester derrière le plan proche.
 
 1. **Dans quels modes d'orientation le réglage agit-il ?** Recommandation : `World`, `FaceCamera` et `FaceCameraUpright`. En `Planar`, il est sans effet, et la documentation le dit : ce mode est fait pour la 2D, où l'ordre se règle par le Z et l'ordre de dessin, et son code reste intact.
 2. **Accepte-t-on une valeur négative, qui éloigne le sprite ?** Recommandation : non pour l'instant. Aucun besoin connu ; l'ajouter plus tard ne casse aucun fichier.

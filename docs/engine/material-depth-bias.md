@@ -48,6 +48,7 @@ At compilation, a material with a bias receives a rasterizer state that copies i
 - On WindowsDX, MonoGame turns `DepthBias x k` into an integer and keeps the depth format of the first use of the state.
 - The runtime JSON format of `MaterialBase` (`rasterizer_state` of the legacy material files) does not carry the bias: it lives in the `.material` only.
 - Skinned meshes have no material depth bias.
+- Sprites have no material: they carry a [depth offset](oriented-sprites.md#depth-offset), a distance in units of the world that is the same on every backend. Its sign is the opposite: a positive offset is nearer, as a negative bias is.
 
 ## Demo
 

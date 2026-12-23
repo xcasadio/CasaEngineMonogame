@@ -22,6 +22,7 @@ internal readonly struct SpriteDepthStep
     private readonly Vector3 _viewer;
     private readonly Vector3 _backward;
     private readonly float _step;
+    private readonly float _rounding;
     private readonly bool _isPerspective;
 
     public SpriteDepthStep(in ViewBasis view, in Matrix projection, Vector3 position)
@@ -32,6 +33,7 @@ internal readonly struct SpriteDepthStep
 
         const float depthResolution = DepthBufferSteps / (1 << 24);
         var coordinates = CoordinateSteps * MathF.Max(MaxCoordinate(position), MaxCoordinate(view.Position));
+        _rounding = coordinates;
         if (_isPerspective)
         {
             //  Depth in the buffer: M43 / distance, up to a constant. As a part of the distance, one step is distance / M43.
@@ -69,6 +71,17 @@ internal readonly struct SpriteDepthStep
         advanced.M33 *= factor;
         advanced.Translation = _viewer + (plane.Translation - _viewer) * factor;
         return advanced;
+    }
+
+    /// <summary>
+    /// The least distance of a sprite of <paramref name="partCount"/> parts whose first one is no nearer than
+    /// <paramref name="depth"/>, the rounding of its coordinates included. One part more than there is gives a margin.
+    /// </summary>
+    internal float GetNearestDepth(float depth, int partCount)
+    {
+        return _isPerspective
+            ? (depth - _rounding) * (1f - MathF.Min(_step * (partCount + 1), MaxAdvance))
+            : depth - _step * (partCount + 1);
     }
 
     private static float MaxCoordinate(Vector3 position)

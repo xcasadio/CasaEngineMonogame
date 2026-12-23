@@ -56,6 +56,24 @@ public sealed class ScreenTexelSnapGpuTests
         AssertTheSnapHidesTheWitness(1092, 819);
     }
 
+    /// <summary>A depth offset (ADR-0414) moves no pixel: the snap still picks the same texels as in the layer without one.</summary>
+    [GpuTheory]
+    [InlineData(5f, 0f)]
+    [InlineData(0f, 20f)]
+    [InlineData(5f, 20f)]
+    public void ADepthOffset_KeepsTheTexelsTheSnapPicks(float frontOffset, float backOffset)
+    {
+        GpuDeviceHost.Instance.Invoke(() =>
+        {
+            Assert.Equal(0, CountWitness(1440, 1080, snap: true, frontOffset, backOffset));
+            Assert.Equal(0, CountWitness(1092, 819, snap: true, frontOffset, backOffset));
+            for (int pose = 1; pose <= 12; pose++)
+            {
+                Assert.Equal(0, CountWitness(1092, 819, snap: true, frontOffset, backOffset, pose));
+            }
+        });
+    }
+
     private void AssertTheSnapHidesTheWitness(int width, int height)
     {
         GpuDeviceHost.Instance.Invoke(() =>
@@ -69,7 +87,7 @@ public sealed class ScreenTexelSnapGpuTests
         });
     }
 
-    private static int CountWitness(int width, int height, bool snap)
+    private static int CountWitness(int width, int height, bool snap, float frontOffset = 0f, float backOffset = 0f, int pose = 0)
     {
         GraphicsDevice device = GpuDeviceHost.Instance.GraphicsDevice;
         var harness = new WorldVideoHarness(null, device);
@@ -83,7 +101,7 @@ public sealed class ScreenTexelSnapGpuTests
         var camera = new PerspectiveCameraComponent
         {
             LocalPosition = new Vector3(5000f, 800f, 3000f),
-            LocalOrientation = Quaternion.CreateFromYawPitchRoll(0.5f, -0.4f, 0.3f),
+            LocalOrientation = Quaternion.CreateFromYawPitchRoll(0.5f + pose * 0.47f, -0.4f + pose * 0.06f, 0.3f - pose * 0.21f),
         };
         camera.NearPlane = 1f;
         camera.FarPlane = 1000f;
@@ -95,9 +113,12 @@ public sealed class ScreenTexelSnapGpuTests
 
         var front = CreateLayer(harness.Renderer, frontTexture, NearDepth, snap);
         var back = CreateLayer(harness.Renderer, backTexture, FarDepth, snap);
+        front.DepthOffset = frontOffset;
+        back.DepthOffset = backOffset;
         camera.AddChildComponent(front);
         camera.AddChildComponent(back);
-        _ = new Entity { Name = "camera", RootComponent = camera };
+        var entity = new Entity { Name = "camera", RootComponent = camera };
+        typeof(Entity).GetProperty(nameof(Entity.World))!.SetValue(entity, harness.World);
 
         var viewport = new Rectangle(0, 0, width, height);
         var frame = RenderFrameFactory.From(camera, viewport);
@@ -107,8 +128,10 @@ public sealed class ScreenTexelSnapGpuTests
         device.SetRenderTarget(target);
         device.Clear(ClearOptions.Target | ClearOptions.DepthBuffer | ClearOptions.Stencil, Color.Black, 1f, 0);
 
+        harness.World.SetCurrentRenderFrame(frame);
         front.Submit(viewport);
         back.Submit(viewport);
+        harness.World.SetCurrentRenderFrame(null);
         harness.Renderer.Flush(frame);
 
         device.SetRenderTargets(previousTargets);

@@ -35,6 +35,28 @@ internal static class SpriteOrientation
             $"{componentName}: invalid 'orientation_mode' {token.ToString(Newtonsoft.Json.Formatting.None)}: expected one of {string.Join(", ", supportedModes)}.");
     }
 
+    /// <summary>Reads the 'depth_offset' key of a sprite component; 0 without it (ADR-0414).</summary>
+    /// <exception cref="InvalidDataException">The value is not a number, or not a finite distance of 0 or more.</exception>
+    public static float ReadDepthOffset(JObject element, string componentName)
+    {
+        if (!element.TryGetValue("depth_offset", out var token))
+        {
+            return 0f;
+        }
+
+        if (token.Type is JTokenType.Integer or JTokenType.Float)
+        {
+            var value = (float)token.Value<double>();
+            if (IsValidDepthOffset(value))
+            {
+                return value;
+            }
+        }
+
+        throw new InvalidDataException(
+            $"{componentName}: invalid 'depth_offset' {token.ToString(Newtonsoft.Json.Formatting.None)}: expected a JSON number, 0 or more.");
+    }
+
     /// <summary>
     /// The matrix that takes a point of the sprite (x to the right, y up, z toward the viewer) to the world, for
     /// <see cref="SpriteOrientationMode.FaceCamera"/> and <see cref="SpriteOrientationMode.FaceCameraUpright"/>.
@@ -96,6 +118,17 @@ internal static class SpriteOrientation
 
         var verticalAxis = component.Owner?.World?.VerticalAxis ?? Vector3.Up;
         return ComputeFacingPlane(mode, world.Translation, component.Scale, new ViewBasis(view.View), verticalAxis);
+    }
+
+    /// <summary>True for a finite distance, 0 or more: the values a depth offset takes (ADR-0414).</summary>
+    public static bool IsValidDepthOffset(float value) => float.IsFinite(value) && value >= 0f;
+
+    /// <summary>Distance from the origin of a sprite to the farthest corner of its local bounds, once scaled.</summary>
+    public static float ComputeRadius(in BoundingBox localBounds, Vector2 scale)
+    {
+        return new Vector2(
+            MathF.Max(MathF.Abs(localBounds.Min.X), MathF.Abs(localBounds.Max.X)) * scale.X,
+            MathF.Max(MathF.Abs(localBounds.Min.Y), MathF.Abs(localBounds.Max.Y)) * scale.Y).Length();
     }
 
     /// <summary>

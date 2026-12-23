@@ -79,6 +79,9 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
         // plane depths that are further apart than the step that separates them. Assigned on every entry, like DrawOrder.
         public bool InViewSpace;
 
+        // ADR-0414: how much nearer the entry is for the depth test. The pool gives entries back without it.
+        public SpriteDepthOffset DepthOffset;
+
         // ADR-0170: an entry without a sort key that blends over what lies behind it. It is drawn after every other entry
         // without a sort key, the farthest first, testing depth without writing it. Assigned on every entry, like DrawOrder.
         public bool Translucent;
@@ -428,6 +431,10 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
         // ADR-0411: true while the sprite effect holds the projection alone, for the entries given in the space of the view.
         var currentInViewSpace = false;
 
+        // ADR-0414: the depth offset held by the view-projection of each of the two effects that draw the sprites.
+        var currentDepthOffset = default(SpriteDepthOffset);
+        var texelDepthOffset = default(SpriteDepthOffset);
+
         // ADR-0343: the same for the screen transition mask effect.
         var transitionMaskFramePosed = false;
 
@@ -504,6 +511,12 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
                     screenTexelFramePosed = true;
                 }
 
+                if (!spriteDisplayData.DepthOffset.Equals(texelDepthOffset))
+                {
+                    texelDepthOffset = spriteDisplayData.DepthOffset;
+                    texelEffect.Parameters["ViewProj"].SetValue(texelDepthOffset.IsNone ? viewProjection : view * texelDepthOffset.Apply(in projection));
+                }
+
                 DrawScreenTexelEntry(texelEffect, in spriteDisplayData, gridOrigin, gridTexelSize, i, graphicsDevice);
                 continue;
             }
@@ -552,10 +565,13 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
 
             _effect.Parameters["Texture"].SetValue(spriteDisplayData.Texture);
             _effect.Parameters["Color"].SetValue(ToShaderColor(spriteDisplayData.Color, spriteDisplayData.ColorScale));
-            if (spriteDisplayData.InViewSpace != currentInViewSpace)
+            if (spriteDisplayData.InViewSpace != currentInViewSpace || !spriteDisplayData.DepthOffset.Equals(currentDepthOffset))
             {
                 currentInViewSpace = spriteDisplayData.InViewSpace;
-                _effect.Parameters["ViewProj"].SetValue(currentInViewSpace ? projection : viewProjection);
+                currentDepthOffset = spriteDisplayData.DepthOffset;
+                var entryProjection = currentDepthOffset.IsNone ? projection : currentDepthOffset.Apply(in projection);
+                _effect.Parameters["ViewProj"].SetValue(currentInViewSpace ? entryProjection
+                    : currentDepthOffset.IsNone ? viewProjection : view * entryProjection);
             }
 
             _effect.Parameters["World"].SetValue(currentInViewSpace ? spriteDisplayData.WorldMatrix * view : spriteDisplayData.WorldMatrix);
@@ -581,7 +597,7 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
             _screenTexelEffect.CurrentTechnique = previousTexelTechnique;
         }
 
-        if (currentInViewSpace)
+        if (currentInViewSpace || !currentDepthOffset.IsNone)
         {
             _effect.Parameters["ViewProj"].SetValue(viewProjection);
         }
@@ -1912,10 +1928,25 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
         }
     }
 
+    /// <summary>Number of entries in the queue: the index of the next one.</summary>
+    internal int QueuedCount => _spriteDatas.Count;
+
+    /// <summary>Gives a depth offset to the entries queued since <paramref name="firstEntry"/> (ADR-0414).</summary>
+    internal void BringNearer(int firstEntry, in SpriteDepthOffset depthOffset)
+    {
+        for (var index = firstEntry; index < _spriteDatas.Count; index++)
+        {
+            var spriteDisplayData = _spriteDatas[index];
+            spriteDisplayData.DepthOffset = depthOffset;
+            _spriteDatas[index] = spriteDisplayData;
+        }
+    }
+
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private void GetSpriteDisplayData(out SpriteDisplayData spriteDisplayData)
     {
         spriteDisplayData = _freeSpriteDatas.Count > 0 ? _freeSpriteDatas.Pop() : new SpriteDisplayData();
+        spriteDisplayData.DepthOffset = default;
     }
 
     private void Clear()
