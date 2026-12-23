@@ -182,6 +182,9 @@ public class ProjectScreenAssetTests
         var mappingEntries = JObject.Parse(File.ReadAllText(Path.Combine(projectPath, mappingFile)))["buttons"]!
             .Select(entry => (string)entry["name"]!).ToHashSet(StringComparer.Ordinal);
 
+        var settings = new UserSettingsService();
+        settings.Declare(LoadPixelSampleSettings(projectPath, catalog, project));
+
         var heldFonts = new List<string>();
         var context = new UIScreenActionContext
         {
@@ -208,6 +211,9 @@ public class ProjectScreenAssetTests
                 return new MemoryStream();
             },
             HasUIInputMapping = !string.IsNullOrEmpty((string?)project["UIInputMapping"]),
+            UserSettings = settings,
+            IsGamePadConnected = static _ => false,
+            Memory = new ScreenMemory(),
         };
 
         var (desktop, _) = HeadlessUiTestHarness.NewDesktop(960, 540);
@@ -264,12 +270,18 @@ public class ProjectScreenAssetTests
         var catalog = JObject.Parse(File.ReadAllText(Path.Combine(projectPath, "AssetInfos.json")))["asset_infos"]!;
         var project = JObject.Parse(File.ReadAllText(Path.Combine(projectPath, "PixelUiSample.json")));
 
+        var asset = LoadPixelSampleSettings(projectPath, catalog, project);
+
+        Assert.Equal("audio.output_mode", asset.Settings.Single(setting => setting.Name == "audio.output").EngineTarget);
+    }
+
+    private static UserSettingsAsset LoadPixelSampleSettings(string projectPath, JToken catalog, JObject project)
+    {
         var info = catalog.Single(entry => (string?)entry["name"] == (string?)project["UserSettings"]);
         Assert.Equal("usersettings", (string?)info["asset_type"]);
         var asset = (UserSettingsAsset)new UserSettingsAssetLoader().LoadAsset(Path.Combine(projectPath, (string)info["file_name"]!), new AssetContentManager());
-
         Assert.Equal((string?)info["id"], asset.Id.ToString());
-        Assert.Equal("audio.output_mode", asset.Settings.Single(setting => setting.Name == "audio.output").EngineTarget);
+        return asset;
     }
 
     private static UIScreenAsset ReadEnvelope(string envelopePath)

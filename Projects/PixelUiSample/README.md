@@ -12,7 +12,8 @@ For the isolated first-world-update diagnostic and its fixed/variable-clock smok
 
 ## Controls
 
-- Arrow keys, D-pad or left stick: move the focus. Held, they repeat. The focus wraps at the ends: up and down on the title, left and right on the options. On the title, left and right do nothing.
+- Arrow keys, D-pad or left stick: move the focus. Held, they repeat. The focus wraps at the ends: up and down on both screens. On the title, left and right do nothing.
+- Left and right on `SOUND` and `SHOW`, on the options screen: change the option in yellow. A click on an option chooses it too.
 - `Z`, Enter, gamepad A or Start: confirm.
 - `X` or gamepad B: cancel, on the options screen.
 - Tab, Shift+Tab: move the focus. The mapping does not bind Tab, so it keeps working.
@@ -24,9 +25,15 @@ For the isolated first-world-update diagnostic and its fixed/variable-clock smok
 
 - `PixelUiSample.json`: `VirtualResolution` declares 320x180, and `ScaleUI` makes the screens follow it. `DebugWidth` and `DebugHeight` set the first window size. `UIInputMapping` names the mapping.
 - `ui-input.buttonsMapping`: the UI actions, each with a key and a gamepad button, and the repeat in milliseconds. `additional_bindings` adds Enter and Start to `Submit`, and a half of the left stick, with a threshold of 0.5, to each direction.
-- `player.userSettings`, named by `UserSettings` in the project file: the settings of the player (ADR-0396). `audio.output` is `stereo` or `mono`, and its `engine_target` makes the sound output follow it. The values live in `%LOCALAPPDATA%/PixelUiSample/UserSettings/settings.json`, for example `{ "settings": { "audio.output": "mono" } }`; delete that file to go back to the defaults. The log gives the values at startup.
+- `player.userSettings`, named by `UserSettings` in the project file: the settings of the player (ADR-0396). `audio.output` is `stereo` or `mono`, and its `engine_target` makes the sound output follow it. The values live in `%LOCALAPPDATA%/PixelUiSample/UserSettings/settings.json`, for example `{ "settings": { "audio.output": "mono" } }`; delete that file to go back to the defaults. The options screen changes and saves them. The log gives the values at startup.
 - `Screens/title.uiscreen`: `fonts` holds the font for the screen's lifetime, `focus_wrap` joins the ends, `move_command` plays a sound when the focus moves.
-- `Screens/options.uiscreen`: a modal screen with `focus_wrap` on a row and a `cancel_command`. Its `EDGES` button opens the next screen.
+- `Screens/options.uiscreen`: a modal options menu with no code (ADR-0397), with a `cancel_command`.
+  - `selectors`, element `rowSound`: bound to the setting `audio.output`. The sound output changes at once, and nothing is written.
+  - `selectors`, element `rowShow`: a state of the screen. Confirming it runs the `command` of the chosen option, which opens the screen `Edges` or the splash. `SPLASH` is available only while a first gamepad is connected (`available_when`), and `wrap` is `false`.
+  - `SAVE` and `RELOAD`: `save_settings` and `reload_settings`, each with a command per result that shows a message for two seconds. `RELOAD` before any `SAVE` says that nothing is saved; damage the file by hand to see the failure, which changes no value.
+  - `RESET`: `reset_setting` gives the declared default back, without writing it.
+  - `remember_state`: leave the screen and open it again, the focus and the option of `SHOW` are where they were. The next launch starts over.
+- `Screens/options.xaml`: an option is a grey text with its yellow `marker` on top, so the chosen one is yellow.
 - `Screens/edges.uiscreen`, field `fill_view` (ADR-0278): the screen's window takes the whole view in design pixels, whatever size its XAML declares, and `Screens/edges.xaml` anchors a label to each corner with `CanvasRight` and `CanvasBottom`. Here the view is the integer-fit image, always 320x180 design pixels, so the window keeps that size; a view that is not letterboxed (a project without `ScaleUI`, a window-level UI) gives the window the extra room, and the labels stay in the corners.
 - `Audio/cursor_move.sound`: `exclusion_group` stops the previous move sound, so a held direction never stacks it.
 - `Screens/title.xaml`: everything is in design pixels, including `Left` and `Top`. A text element names the font in its `FontFamily`, and a button holds a `TextBlock` to carry it.

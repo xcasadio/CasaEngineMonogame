@@ -35,5 +35,6 @@ Tout ce changement attend l'archivage de `add-user-settings`.
 
 ## 4. Sample et documentation
 
-- [ ] ⚠️ 4.1 Faire de l'écran d'options de `Projects/PixelUiSample` un vrai menu : un réglage, un état, enregistrer, recharger, un message d'échec. Validation : contrôles ; test qui charge le sample ; essai de l'auteur au clavier et à la manette (🧪 jusque-là). **Bloquée** : 2.3, 3.1, 3.2.
+- [ ] 🧪 4.1 Faire de l'écran d'options de `Projects/PixelUiSample` un vrai menu : un réglage, un état, enregistrer, recharger, un message d'échec. Validation : contrôles ; test qui charge le sample ; essai de l'auteur au clavier et à la manette (🧪 jusque-là).
+  - **Fait le 2026-12-23, essai de l'auteur à faire.** L'écran d'options a un réglage (son), un état (`SHOW`, avec une option qui attend une manette), enregistrer, recharger, remettre au défaut et un message par résultat. Validation : les tests et le Launcher construits sans erreur ; 89 tests ciblés réussis, dont un qui joue les vrais fichiers du sample au clavier ; mise en page vue sur une copie temporaire lancée dans le Launcher. Il reste à essayer au clavier, à la souris et à la manette dans le Launcher, et à écouter le son en mono.
 - [ ] ⚠️ 4.2 Compléter `docs/engine/data-driven-screens.md` (champs, actions, erreurs, limites). Validation : relecture contre le code. **Bloquée** : 4.1.
