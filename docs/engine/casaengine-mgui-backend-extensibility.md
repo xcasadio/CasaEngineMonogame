@@ -1,7 +1,8 @@
 # CasaEngine extensible MonoGame backend
 
 > **Status:** Partial
-> **Verified against:** `20aedb99`
+> **Verified against:** `6ca39ee7d`
+> **Verification:** code, build, tests, manual check missing
 > **Summary:** The layering of the CasaEngine-owned MonoGame UI backend: runtime, draw transaction, swappable shape renderer (optional Apos.Shapes), clip executors, explicit surface targets, asset adapters and the editor vector overlay stage.
 > **Code:** `CasaEngine/Framework/UI/Backend/MonoGame/`, `CasaEngine.AposShapes/`, `CasaEngine.Editor/Runtime/Rendering/OverlayViewPipeline.cs`
 
@@ -18,7 +19,7 @@ The extensible UI backend keeps a single concrete MonoGame backend owned by Casa
 3. Primitive rendering
    - `IShapeRenderer2D` hides the concrete primitive implementation.
    - The default implementation preserves the current CasaEngine behavior.
-   - `CasaMonoGameBackendOptions.CreateAposShapeRendererFactory()` enables the optional `Apos.Shapes` implementation without changing MGUI code.
+   - `CasaMonoGameBackendOptions.CreateAposShapeRendererFactory()` is meant to enable the optional `Apos.Shapes` implementation without changing MGUI code. No `.sln` or `.csproj` references `CasaEngine.AposShapes` and the factory has no caller (found by `rg`); without the assembly it throws (`CasaMonoGameBackendOptions.cs`). This is candidate C3 of [the review of the UI screens](../audits/retrodoc-review-ui-screens.md).
    - `Apos.Shapes` lives behind that contract in the optional `CasaEngine.AposShapes` backend assembly.
 4. Clipping
    - Logical clip requests stay expressed through `ClipDefinition` and `ClipStrategy`.
@@ -72,8 +73,10 @@ This removes semantic ambiguity from CasaEngine code while preserving the curren
 - `WorldSpaceUIDemo`: offscreen surface routing through `CasaRenderSurfaceAdapter`.
 - CasaEngine editor shell: viewport overlays, gizmos, and MGUI composition order.
 
+Not done in this pass (`manual check missing`): the editor shell check was not run. `UIOverlayDemo` and `WorldSpaceUIDemo` were launched once with a screenshot capture, and nothing was clicked, so clipping behaviour under interaction and the composition order of the editor overlays are not observed.
+
 ## Acceptance checkpoints
 
 - Primitive rendering can be swapped without modifying `MGUI.Core`.
 - Backbuffer and render-target surfaces are explicit in CasaEngine code.
-- GPU state restoration remains owned by backend services and overlay implementations.
+- GPU state is not restored at the end of the transaction: a clip changes the scissor and the rasterizer type and restores them when it is pushed and popped, but `CasaDrawTransaction.Dispose` does not restore the device state, and the caller's `GraphicsStateGuard` does (`RenderPipeline` around each view, `CasaEngineGame` around the window UI). The earlier wording of this checkpoint, which gave the restoration to the backend services, did not match the code. Whether the transaction should restore it is an open question (see [UI screens architecture](../architecture/ui-screens.md)).

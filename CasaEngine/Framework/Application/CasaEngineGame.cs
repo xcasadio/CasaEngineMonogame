@@ -30,6 +30,7 @@ public class CasaEngineGame : Game, IObservableUpdate
 {
     private readonly string _projectFileName;
     private readonly GraphicsDeviceManager _graphicsDeviceManager;
+    private readonly DisplayRateController _displayRate;
     public GameManager GameManager { get; }
 
     // ---- IObservableUpdate (required by MGUI's GameRenderHost/ViewRenderHost) ----
@@ -90,6 +91,10 @@ public class CasaEngineGame : Game, IObservableUpdate
     /// <summary>Keeps the time a world takes to start off the game clock.</summary>
     internal LoadTimeDiscard LoadTimeDiscard { get; }
 
+#if CASAENGINE_FIRST_WORLD_UPDATE_PROBE
+    internal FirstWorldUpdateProbe StartupUpdateProbe { get; private set; }
+#endif
+
     /// <summary>
     /// The virtual resolution in force (ADR-0048, ADR-0087) when this game manages its own window: the loaded world's
     /// own declaration when it has one, otherwise the project's. Null when neither declares one or an external host
@@ -113,6 +118,7 @@ public class CasaEngineGame : Game, IObservableUpdate
         => !ExecutionPolicy.UseExternalViewManagement && _worldVirtualResolution.UsesWindow;
 
     private readonly MaterialDependencyIndex _materialDependencyIndex = new();
+    private readonly List<Scene.World.World> _renderScopeWorlds = [];
 
     // ---- Multi-view render pipeline ----
     private RenderPipeline _renderPipeline;
@@ -183,6 +189,7 @@ public class CasaEngineGame : Game, IObservableUpdate
         MaterialCache = RuntimeContext.MaterialCache ?? new MaterialCache();
         RuntimeContext.MaterialCache = MaterialCache;
         RuntimeContext.MaterialAuthoringCache ??= new MaterialAuthoringAssetCache();
+        _displayRate = new DisplayRateController(new GameLoop(this), new FrameRateLimiter());
         LoadTimeDiscard = new LoadTimeDiscard(ResetElapsedTime);
         GameManager = new GameManager(this);
         UIViewRuntimeFactory = RuntimeContext.UIViewRuntimeFactory;
@@ -219,36 +226,74 @@ public class CasaEngineGame : Game, IObservableUpdate
         }
     }
 
+    /// <summary>The current display settings, with the update and draw rate (<see cref="DisplaySettings.Rate"/>).</summary>
     public DisplaySettings GetDisplaySettings()
     {
         bool isFullScreen = _graphicsDeviceManager?.IsFullScreen
             ?? RuntimeContext.ProjectSettings.DebugIsFullScreen;
         bool isVSyncEnabled = _graphicsDeviceManager?.SynchronizeWithVerticalRetrace
             ?? RuntimeContext.ProjectSettings.VSyncEnabled;
-        return new DisplaySettings(ScreenSizeWidth, ScreenSizeHeight, isFullScreen, isVSyncEnabled);
+        return new DisplaySettings(ScreenSizeWidth, ScreenSizeHeight, isFullScreen, isVSyncEnabled, GetDisplayRate());
     }
 
+    private DisplayRateSettings GetDisplayRate() => _displayRate.HasRate ? _displayRate.Rate : ProjectDisplayRate();
+
+    // The timing of this game, for the display rate controller.
+    private sealed class GameLoop : DisplayRateController.ILoop
+    {
+        private readonly Game _game;
+
+        public GameLoop(Game game) => _game = game;
+
+        public bool IsFixedTimeStep
+        {
+            get => _game.IsFixedTimeStep;
+            set => _game.IsFixedTimeStep = value;
+        }
+
+        public TimeSpan TargetElapsedTime
+        {
+            get => _game.TargetElapsedTime;
+            set => _game.TargetElapsedTime = value;
+        }
+
+        public TimeSpan MaxElapsedTime => _game.MaxElapsedTime;
+    }
+
+    /// <summary>
+    /// Applies the settings; with a <see cref="DisplaySettings.Rate"/>, also the fixed or variable step, the rate of the fixed
+    /// step and the frame rate cap, at once and without a restart (ADR-0349). Returns true when something changed.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">
+    /// The fixed step of the rate, or the frame of its cap, is longer than <c>MaxElapsedTime</c>; nothing changes.
+    /// </exception>
     public bool ApplyDisplaySettings(DisplaySettings displaySettings, bool persistToProjectSettings = true)
     {
+        if (displaySettings.Rate is { } checkedRate)
+        {
+            _displayRate.EnsureFits(checkedRate, nameof(displaySettings));
+        }
+
         if (persistToProjectSettings)
         {
-            RuntimeContext.ProjectSettings.DebugWidth = displaySettings.Width;
-            RuntimeContext.ProjectSettings.DebugHeight = displaySettings.Height;
-            RuntimeContext.ProjectSettings.DebugIsFullScreen = displaySettings.IsFullScreen;
-            RuntimeContext.ProjectSettings.VSyncEnabled = displaySettings.IsVSyncEnabled;
+            StoreInProjectSettings(RuntimeContext.ProjectSettings, displaySettings);
 
             if (!ReferenceEquals(RuntimeContext.ProjectSettings, GameSettings.ProjectSettings))
             {
-                GameSettings.ProjectSettings.DebugWidth = displaySettings.Width;
-                GameSettings.ProjectSettings.DebugHeight = displaySettings.Height;
-                GameSettings.ProjectSettings.DebugIsFullScreen = displaySettings.IsFullScreen;
-                GameSettings.ProjectSettings.VSyncEnabled = displaySettings.IsVSyncEnabled;
+                StoreInProjectSettings(GameSettings.ProjectSettings, displaySettings);
             }
         }
 
-        if (_graphicsDeviceManager == null || ExecutionPolicy.UseExternalViewManagement)
+        if (ExecutionPolicy.UseExternalViewManagement)
         {
             return false;
+        }
+
+        bool rateChanged = displaySettings.Rate is { } rate && _displayRate.Apply(rate);
+
+        if (_graphicsDeviceManager == null)
+        {
+            return rateChanged;
         }
 
         bool settingsChanged = _graphicsDeviceManager.PreferredBackBufferWidth != displaySettings.Width
@@ -258,7 +303,7 @@ public class CasaEngineGame : Game, IObservableUpdate
 
         if (!settingsChanged)
         {
-            return false;
+            return rateChanged;
         }
 
         _graphicsDeviceManager.PreferredBackBufferWidth = displaySettings.Width;
@@ -282,19 +327,57 @@ public class CasaEngineGame : Game, IObservableUpdate
         DisplaySettings currentSettings = GetDisplaySettings();
         DisplaySettings persistedSettings = DisplaySettingsPersistence.Load(fileName, currentSettings);
 
+        // A rate the loop cannot run is replaced by the current one, as an invalid file falls back to the current settings.
+        if (persistedSettings.Rate is { } persistedRate && !_displayRate.Fits(persistedRate))
+        {
+            Logs.WriteWarning($"Display settings '{fileName}': the rate is slower than the longest step of the game; the current rate is kept.");
+            persistedSettings = new DisplaySettings(persistedSettings.Width, persistedSettings.Height, persistedSettings.IsFullScreen,
+                persistedSettings.IsVSyncEnabled, currentSettings.Rate);
+        }
+
         if (applyToGraphicsDevice)
         {
             ApplyDisplaySettings(persistedSettings);
         }
         else
         {
-            RuntimeContext.ProjectSettings.DebugWidth = persistedSettings.Width;
-            RuntimeContext.ProjectSettings.DebugHeight = persistedSettings.Height;
-            RuntimeContext.ProjectSettings.DebugIsFullScreen = persistedSettings.IsFullScreen;
-            RuntimeContext.ProjectSettings.VSyncEnabled = persistedSettings.IsVSyncEnabled;
+            StoreInProjectSettings(RuntimeContext.ProjectSettings, persistedSettings);
         }
 
         return persistedSettings;
+    }
+
+    private static void StoreInProjectSettings(ProjectSettings projectSettings, DisplaySettings displaySettings)
+    {
+        projectSettings.DebugWidth = displaySettings.Width;
+        projectSettings.DebugHeight = displaySettings.Height;
+        projectSettings.DebugIsFullScreen = displaySettings.IsFullScreen;
+        projectSettings.VSyncEnabled = displaySettings.IsVSyncEnabled;
+        if (displaySettings.Rate is { } rate)
+        {
+            projectSettings.IsFixedTimeStep = rate.IsFixedTimeStep;
+            projectSettings.FixedStepsPerSecond = rate.FixedStepsPerSecond;
+            projectSettings.MaxFramesPerSecond = rate.MaxFramesPerSecond;
+        }
+    }
+
+    // The rate the project settings give; a value out of range, or one the loop cannot run, is reported and replaced by the
+    // default rate.
+    private DisplayRateSettings ProjectDisplayRate()
+    {
+        var projectSettings = RuntimeContext.ProjectSettings;
+        DisplayRateSettings rate;
+        try
+        {
+            rate = new DisplayRateSettings(projectSettings.IsFixedTimeStep, projectSettings.FixedStepsPerSecond, projectSettings.MaxFramesPerSecond);
+        }
+        catch (ArgumentOutOfRangeException exception)
+        {
+            Logs.WriteWarning($"Project display rate ignored, the default rate is used: {exception.Message}");
+            return new DisplayRateSettings(projectSettings.IsFixedTimeStep, DisplayRateSettings.DefaultFixedStepsPerSecond);
+        }
+
+        return _displayRate.FittingOrDefault(rate, "Project display rate");
     }
 
     public void SaveDisplaySettings(string fileName)
@@ -445,6 +528,9 @@ public class CasaEngineGame : Game, IObservableUpdate
 
     protected override void Initialize()
     {
+#if CASAENGINE_FIRST_WORLD_UPDATE_PROBE
+        StartupUpdateProbe = FirstWorldUpdateProbe.Create(ExecutionPolicy, Environment.GetEnvironmentVariable, Logs.WriteInfo);
+#endif
         // The graphics device and its OpenGL context exist here: MonoGame creates the device before Initialize, and a hosted
         // game (the editor) receives the device of its host.
         OpenGlSeamlessCubeMaps.Enable();
@@ -563,7 +649,7 @@ public class CasaEngineGame : Game, IObservableUpdate
             Window.Title = RuntimeContext.ProjectSettings.WindowTitle;
             Window.AllowUserResizing = RuntimeContext.ProjectSettings.AllowUserResizing;
             Window.ClientSizeChanged += OnWindowClientSizeChanged;
-            IsFixedTimeStep = RuntimeContext.ProjectSettings.IsFixedTimeStep;
+            _displayRate.Apply(ProjectDisplayRate());
             IsMouseVisible = RuntimeContext.ProjectSettings.IsMouseVisible;
         }
 
@@ -631,7 +717,22 @@ public class CasaEngineGame : Game, IObservableUpdate
 
         try
         {
+#if CASAENGINE_FIRST_WORLD_UPDATE_PROBE
+            var probe = StartupUpdateProbe;
+            if (probe?.IsAwaitingFirstPresentation(ExecutionPolicy) == true)
+            {
+                long timestamp = Stopwatch.GetTimestamp();
+                TimeSpan before = gameTime.ElapsedGameTime;
+                LoadTimeDiscard.UpdateStarting();
+                probe.UpdateStartingReset(timestamp, before, gameTime.ElapsedGameTime);
+            }
+            else
+            {
+                LoadTimeDiscard.UpdateStarting();
+            }
+#else
             LoadTimeDiscard.UpdateStarting();
+#endif
 
             if (RuntimeContext.WindowInputSource is FrameCachedWindowInputSource { CaptureAutomatically: true } frameCachedWindowInputSource)
             {
@@ -713,12 +814,45 @@ public class CasaEngineGame : Game, IObservableUpdate
     }
     */
 
+    private void OpenRenderScopes()
+    {
+        var views = GameManager?.ViewManager?.Views;
+        if (views == null)
+        {
+            return;
+        }
+
+        for (int index = 0; index < views.Count; index++)
+        {
+            var world = views[index].World;
+            if (world != null && !_renderScopeWorlds.Contains(world))
+            {
+                _renderScopeWorlds.Add(world);
+                world.RuntimeSystems.OpenRenderScopes();
+            }
+        }
+    }
+
+    private void CloseRenderScopes()
+    {
+        for (int index = 0; index < _renderScopeWorlds.Count; index++)
+        {
+            _renderScopeWorlds[index].RuntimeSystems.CloseRenderScopes();
+        }
+
+        _renderScopeWorlds.Clear();
+    }
+
     protected override void Draw(GameTime gameTime)
     {
         long drawStartTimestamp = Stopwatch.GetTimestamp();
 
         try
         {
+            // ADR-0350: the whole drawing, from the first component to the window UI, sees the drawn state of the entities
+            // attached to the render interpolation clocks of the drawn worlds. The scopes are open before the render frames
+            // are built, so the cameras follow too.
+            OpenRenderScopes();
             if (_renderPipeline != null)
             {
                 // ---- Multi-view pipeline path ----
@@ -793,6 +927,7 @@ public class CasaEngineGame : Game, IObservableUpdate
         }
         finally
         {
+            CloseRenderScopes();
             var debugOverlay = _renderPipeline?.DebugOverlay;
             if (debugOverlay != null)
             {
@@ -808,6 +943,13 @@ public class CasaEngineGame : Game, IObservableUpdate
     {
         base.EndDraw();
         LoadTimeDiscard.FramePresented();
+
+#if CASAENGINE_FIRST_WORLD_UPDATE_PROBE
+        StartupUpdateProbe?.FramePresented();
+#endif
+
+        // After the presentation and its measure: the wait of the cap is not part of what the frame costs.
+        _displayRate.EndFrame();
     }
 
     /// <summary>

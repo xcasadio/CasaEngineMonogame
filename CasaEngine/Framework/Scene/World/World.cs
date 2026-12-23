@@ -38,6 +38,9 @@ public sealed class World : ObjectBase
     // Child entities destroyed since the last update (ADR-0248): the next update removes them from their parent.
     // Kept and cleared, so the update allocates nothing for it.
     private readonly List<Entity> _destroyedChildEntities = [];
+
+    // Entities that the current update removes. Kept and cleared, so the update allocates nothing for it.
+    private readonly List<Entity> _entitiesToRemove = [];
     private readonly HashSet<Guid> _warnedPolicyEntities = [];
 
     private readonly List<Entity> _entitiesVisible = new(1000);
@@ -730,6 +733,7 @@ public sealed class World : ObjectBase
         Game = game;
         InitializePhysicsWorldContext();
         LoadContent(AssetCatalog.IsLoaded);
+        game.RuntimeContext?.WorldContentLoaded?.Invoke(this);
     }
 
     private void InitializePhysicsWorldContext()
@@ -1076,9 +1080,11 @@ public sealed class World : ObjectBase
         {
             ScaledTime += elapsedTime;
         }
+
+        // ADR-0350: the render interpolation clocks advance before anything of the update can commit a step.
+        RuntimeSystems.AdvanceRenderInterpolationClocks(frameTime);
         GameplayModeRunner.Update(frameTime);
 
-        var toRemove = new List<Entity>();
         var diagnosticsBuilder = new EntityPolicyDiagnosticsBuilder(this);
         bool invalidateOnDemandViews = false;
 
@@ -1087,11 +1093,17 @@ public sealed class World : ObjectBase
         SpatialServices.NeighborhoodService.PrepareForWorldUpdate();
         RuntimeSystems.Update(frameTime);
 
-        foreach (var entity in _entities)
+        // An entity can enter during this loop (a script that plays a visual effect enters the entities of its elements at once,
+        // AddRuntimeEntityImmediate): the loop walks the entities that were there when it began, the new ones are updated
+        // from the next update.
+        var entityCountAtStart = _entities.Count;
+        _entitiesToRemove.Clear();
+        for (var entityIndex = 0; entityIndex < entityCountAtStart && entityIndex < _entities.Count; entityIndex++)
         {
+            var entity = _entities[entityIndex];
             if (entity.ToBeRemoved)
             {
-                toRemove.Add(entity);
+                _entitiesToRemove.Add(entity);
                 SpatialServices.WorldIndex.Remove(entity);
             }
             else
@@ -1117,7 +1129,7 @@ public sealed class World : ObjectBase
             }
         }
 
-        foreach (var entity in toRemove)
+        foreach (var entity in _entitiesToRemove)
         {
             // Destroy has already disabled the entity, so its components got OnDisable; the phase is leaving from here.
             entity.BeginLeaving();
@@ -1132,10 +1144,14 @@ public sealed class World : ObjectBase
             DetachComponentsOfDiscardedEntity(entity);
         }
 
+        _entitiesToRemove.Clear();
         RemoveDestroyedChildEntities();
 
         SpatialServices.WorldIndex.ApplyPendingMoves();
         PolicyDiagnostics = diagnosticsBuilder.Build();
+
+        // ADR-0355 P7: the camera shots are posed after every entity of this update.
+        RuntimeSystems.PoseCameraShots(frameTime);
 
         if (invalidateOnDemandViews)
         {
@@ -1158,9 +1174,11 @@ public sealed class World : ObjectBase
             return true;
         }
 
-        foreach (var component in actor.Components)
+        // Index loop: a foreach over Entity.Components would box its enumerator at every update.
+        var components = actor.ComponentList;
+        for (var index = 0; index < components.Count; index++)
         {
-            if (component is SceneComponent sceneComponent
+            if (components[index] is SceneComponent sceneComponent
                 && (sceneComponent.IsBoundingBoxDirty || sceneComponent.HasBoundingBoxDirtyDescendant()))
             {
                 return true;
@@ -1761,6 +1779,39 @@ public sealed class World : ObjectBase
             // endpoint), and the exception goes up, so the failed command never reaches the history.
             RollBackFailedEntry(entity, addNotificationStarted);
             _entityReferences.Remove(entityReference);
+            throw;
+        }
+    }
+
+    /// <summary>
+    /// Enters a runtime entity at once, the way <see cref="AddEntityReferenceImmediate"/> does, without an entity reference: the
+    /// entity is not part of what the world saves (ADR-0351, the elements of a visual effect). It is active at the end of the call
+    /// when it is enabled, so that an owner that advances its components in the same step finds them active. It leaves the world
+    /// through <see cref="Entity.Destroy"/> like any other entity.
+    /// </summary>
+    internal void AddRuntimeEntityImmediate(Entity entity)
+    {
+        System.Diagnostics.Debug.Assert(entity != null, "AddRuntimeEntityImmediate() : entity can't be null");
+        ThrowIfChildEntity(entity);
+        var addNotificationStarted = false;
+
+        try
+        {
+            entity.AttachDetachedComponents();
+            entity.Initialize();
+            _entities.Add(entity);
+            entity.ListingWorld = this;
+            entity.InitializeWithWorld(this);
+            MessageBus.RegisterEntity(entity);
+            AddInSpacePartitioning(entity);
+            SubscribeEntityTree(entity);
+            addNotificationStarted = true;
+            NotifyEntityAddedRecursive(entity);
+            entity.CompleteEntry();
+        }
+        catch (Exception)
+        {
+            RollBackFailedEntry(entity, addNotificationStarted);
             throw;
         }
     }

@@ -115,7 +115,7 @@ public class OpenAlLatencyWindowTests
         var window = StartedAt(0);
         window.Observe(1, Ms22);
 
-        var before = GC.GetAllocatedBytesForCurrentThread();
+        var before = AllocationWindow.Start();
         for (var i = 0; i < 1000; i++)
         {
             window.Observe(2 + i % 400, i);

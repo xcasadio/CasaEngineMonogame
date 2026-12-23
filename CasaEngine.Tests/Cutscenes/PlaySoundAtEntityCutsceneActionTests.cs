@@ -494,7 +494,7 @@ public sealed class PlaySoundAtEntityCutsceneActionTests
         Assert.Equal(pan, received.Pan, 0.01f);
     }
 
-    private static Entity AddActor(World world, string name, Vector3 position)
+    internal static Entity AddActor(World world, string name, Vector3 position)
     {
         var root = new TestSceneComponent();
         root.LocalPosition = position;
@@ -507,7 +507,7 @@ public sealed class PlaySoundAtEntityCutsceneActionTests
     /// An entity whose root is a CPU-only skinned mesh (as in <c>PlayClipCutsceneActionTests</c>) with two joints: "Root", and
     /// "Hand" under it, both on the root at bind. "Reach" moves the hand from the root to four meters along X in one second.
     /// </summary>
-    private static SkinnedMeshComponent AddSkinnedActor(World world, string name, Vector3 position)
+    internal static SkinnedMeshComponent AddSkinnedActor(World world, string name, Vector3 position)
     {
         var mesh = new SkinnedMeshComponent { SkinnedMesh = CreateSkinnedMesh() };
         mesh.LocalPosition = position;
@@ -515,7 +515,7 @@ public sealed class PlaySoundAtEntityCutsceneActionTests
         return mesh;
     }
 
-    private static SkinnedMesh CreateSkinnedMesh(string secondJoint = "Hand", float reachX = 4f)
+    internal static SkinnedMesh CreateSkinnedMesh(string secondJoint = "Hand", float reachX = 4f, bool rotateHand = false)
     {
         var skeleton = new SkeletonDefinition(
             new[]
@@ -573,7 +573,11 @@ public sealed class PlaySoundAtEntityCutsceneActionTests
                                     new AnimationKeyframe<Vector3>(0f, Vector3.Zero),
                                     new AnimationKeyframe<Vector3>(1f, new Vector3(reachX, 0f, 0f)),
                                 }),
-                            null,
+                            rotateHand ? new QuaternionAnimationTrack(
+                            [
+                                new AnimationKeyframe<Quaternion>(0f, Quaternion.Identity),
+                                new AnimationKeyframe<Quaternion>(1f, Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathHelper.PiOver2)),
+                            ]) : null,
                             null),
                     },
                     1f),

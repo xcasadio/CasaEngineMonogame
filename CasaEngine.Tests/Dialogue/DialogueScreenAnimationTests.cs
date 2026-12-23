@@ -13,8 +13,8 @@ using ButtonState = Microsoft.Xna.Framework.Input.ButtonState;
 
 namespace CasaEngine.Tests.Dialogue;
 
-/// <summary>A dialogue box that opens and closes with an animation in seconds (ADR-0348) and suspends the navigation meanwhile
-/// (ADR-0349), on a headless desktop.</summary>
+/// <summary>A dialogue box that opens and closes with an animation in seconds (ADR-0394) and suspends the navigation meanwhile
+/// (ADR-0395), on a headless desktop.</summary>
 public sealed class DialogueScreenAnimationTests
 {
     private readonly MGDesktop _desktop;
@@ -207,7 +207,7 @@ public sealed class DialogueScreenAnimationTests
         var frame = new GameTime(TimeSpan.Zero, TimeSpan.FromMilliseconds(16));
         screen.Update(frame);
 
-        long before = GC.GetAllocatedBytesForCurrentThread();
+        long before = AllocationWindow.Start();
         for (int i = 0; i < 100; i++)
         {
             screen.Update(frame);

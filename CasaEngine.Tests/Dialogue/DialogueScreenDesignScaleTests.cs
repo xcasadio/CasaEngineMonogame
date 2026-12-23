@@ -10,7 +10,7 @@ using Xunit;
 namespace CasaEngine.Tests.Dialogue;
 
 /// <summary>
-/// The dialogue box at the design scale of its view (ADR-0365): a view of 960 x 672 for a design resolution of 320 x 224 has a
+/// The dialogue box at the design scale of its view (ADR-0411): a view of 960 x 672 for a design resolution of 320 x 224 has a
 /// factor of 3, and the box is drawn at it, its place and margins in pixels of the box. On a headless desktop.
 /// </summary>
 public sealed class DialogueScreenDesignScaleTests

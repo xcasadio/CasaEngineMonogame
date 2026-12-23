@@ -9,7 +9,7 @@ using Xunit;
 namespace CasaEngine.Tests.UI;
 
 /// <summary>
-/// The design scale every screen of a view gets (ADR-0365): the whole factor of the design resolution in the bounds of the
+/// The design scale every screen of a view gets (ADR-0411): the whole factor of the design resolution in the bounds of the
 /// desktop, applied to the window of a screen written in code that chooses to follow it. Drives
 /// <see cref="ScreenStack.NotifyScreenBounds"/> and <see cref="XamlUIScreenBase.BuildWindow"/> on a headless desktop, as
 /// <see cref="UIRoot"/> does each frame.
@@ -161,7 +161,7 @@ public class XamlUIScreenBaseDesignScaleTests
         Rectangle bounds = desktop.ValidScreenBounds;
         stack.NotifyScreenBounds(bounds);
 
-        long before = GC.GetAllocatedBytesForCurrentThread();
+        long before = AllocationWindow.Start();
         for (int i = 0; i < 100; i++)
         {
             stack.NotifyScreenBounds(bounds);

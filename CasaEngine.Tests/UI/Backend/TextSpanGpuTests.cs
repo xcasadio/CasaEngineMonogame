@@ -103,7 +103,7 @@ public class TextSpanGpuTests
                 //  The first draw begins the batch: it is outside the measured window.
                 dt.DrawTextViaEngine(font, buffer.AsSpan(), new Vector2(2, 2), Color.White, font.DrawOrigin, font.ExactScale);
 
-                long before = GC.GetAllocatedBytesForCurrentThread();
+                long before = AllocationWindow.Start();
                 for (int i = 0; i < MeasuredIterations; i++)
                 {
                     dt.DrawTextViaEngine(font, buffer.AsSpan(), new Vector2(2, 2), Color.White, font.DrawOrigin, font.ExactScale);

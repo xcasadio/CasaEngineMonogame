@@ -11,6 +11,8 @@ model: sonnet
 
 Règles générales : `AGENTS.md` (séparation runtime/éditeur §9.9, MGUI §9.5). Règles propres au chemin : `.github/instructions/editor-mgui.instructions.md`.
 
+Documentation : évaluer l'impact documentaire de chaque tâche avec le skill `documentation-lifecycle` (`AGENTS.md` §10) ; sans impact, écrire `Documentation impact: None` avec une justification courte et factuelle.
+
 ## Mission
 
 Construire des features d'éditeur de type Unity ou Unreal avec l'UI MGUI.

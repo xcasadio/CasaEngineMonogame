@@ -243,7 +243,7 @@ public static class CutsceneTimelineProjection
                 case RestoreTransformCutsceneActionData restoreTransform:
                     return PlaceDeclared(action, restoreTransform.EntityName, start, restoreTransform.Seconds);
 
-                // Its seconds, or the time of its last point when it gives none (ADR-0355).
+                // Its seconds, or the time of its last point when it gives none (ADR-0401).
                 case FollowPathCutsceneActionData followPath:
                     return PlaceDeclared(action, followPath.EntityName, start, followPath.GetDurationSeconds());
 
@@ -293,6 +293,13 @@ public static class CutsceneTimelineProjection
 
                 case HideSpriteCutsceneActionData hideSprite:
                     AddMarker(action, CutsceneTimelineRowKind.Entity, hideSprite.EntityName, start);
+                    return 0;
+
+                case FadeEntityCutsceneActionData fadeEntity:
+                    return PlaceDeclared(action, fadeEntity.EntityName, start, fadeEntity.Seconds);
+
+                case SetVisibleCutsceneActionData setVisible:
+                    AddMarker(action, CutsceneTimelineRowKind.Entity, setVisible.EntityName, start);
                     return 0;
 
                 case StartVideoSpriteCutsceneActionData startVideoSprite:

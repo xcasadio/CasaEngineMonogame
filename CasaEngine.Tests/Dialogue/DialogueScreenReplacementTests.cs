@@ -166,7 +166,7 @@ public sealed class DialogueScreenReplacementTests : IDisposable
     [Fact]
     public void AScaledReplacement_AtTheDesignScale_IsDrawnAtBothScales()
     {
-        // ADR-0365, O8 (a): the scale of the markup is multiplied by the design scale of the view.
+        // ADR-0411, O8 (a): the scale of the markup is multiplied by the design scale of the view.
         var assets = NewAssets(setting: _screenId.ToString(), ValidMarkup.Replace("Padding=\"14\">", "Padding=\"14\" Scale=\"2\">"));
         var (desktop, runtime) = HeadlessUiTestHarness.NewDesktop(960, 672);
         var camera = new PerspectiveCameraComponent { FieldOfView = MathHelper.PiOver2, NearPlane = 1f, FarPlane = 100f };

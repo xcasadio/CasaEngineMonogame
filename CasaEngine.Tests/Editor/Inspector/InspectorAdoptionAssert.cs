@@ -61,7 +61,7 @@ internal static class InspectorAdoptionAssert
         where TEditor : class, IInspectorValueEditor
     {
         Assert.True(inspector.Tree.TryFind(id, out InspectorNode node), $"No node '{id}'.");
-        IInspectorValueEditor editor = inspector.CreateValueEditor(node.Property);
+        IInspectorValueEditor editor = inspector.CreateValueEditor(node);
         editor.Bind(node.Property);
         editor.Refresh(true);
         return Assert.IsType<TEditor>(editor);

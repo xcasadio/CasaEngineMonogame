@@ -16,7 +16,7 @@ using ButtonState = Microsoft.Xna.Framework.Input.ButtonState;
 namespace CasaEngine.Tests.Dialogue;
 
 /// <summary>
-/// The dialogue box goes on with the UI submit action (ADR-0364): a press shows the whole line, then asks for what follows or
+/// The dialogue box goes on with the UI submit action (ADR-0410): a press shows the whole line, then asks for what follows or
 /// closes the box. Every press goes through <see cref="UIRoot.RunFrame"/> and a navigation read from a mapping that binds
 /// <c>Submit</c> to Z, with the hook <see cref="UIRoot"/> sets, on a headless desktop.
 /// </summary>
@@ -252,7 +252,7 @@ public sealed class DialogueScreenContinueTests
         _service.ShowLine(new DialogueLine("Hello."));
         screen.HandleSubmit();
 
-        long before = GC.GetAllocatedBytesForCurrentThread();
+        long before = AllocationWindow.Start();
         for (int i = 0; i < 100; i++)
         {
             screen.HandleSubmit();

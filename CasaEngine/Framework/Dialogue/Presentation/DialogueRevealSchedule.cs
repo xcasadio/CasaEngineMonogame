@@ -4,7 +4,7 @@ using CasaEngine.Framework.Dialogue.Runtime;
 namespace CasaEngine.Framework.Dialogue.Presentation;
 
 /// <summary>
-/// When each character of a dialogue line becomes visible while it is typed (ADR-0345): a pure schedule, with no UI, built
+/// When each character of a dialogue line becomes visible while it is typed (ADR-0391): a pure schedule, with no UI, built
 /// once per line and asked for the number of visible characters at a time elapsed since the reveal started.
 /// <para/>
 /// The characters counted are those the formatted text block of the dialogue box counts for <see cref="DialogueLine.Text"/>

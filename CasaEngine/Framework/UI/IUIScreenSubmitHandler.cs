@@ -1,7 +1,7 @@
 namespace CasaEngine.Framework.UI;
 
 /// <summary>
-/// A screen that acts on the UI submit action itself while it is at the top of its <see cref="ScreenStack"/> (ADR-0364), as the
+/// A screen that acts on the UI submit action itself while it is at the top of its <see cref="ScreenStack"/> (ADR-0410), as the
 /// dialogue box does to go on. Optional, read by <see cref="UIRoot"/> on each press of <c>Submit</c> of the project's UI input
 /// mapping, before the desktop sees it; without a mapping it is never called.
 /// </summary>

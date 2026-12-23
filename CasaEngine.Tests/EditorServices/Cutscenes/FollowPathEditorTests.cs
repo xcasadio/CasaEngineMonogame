@@ -8,7 +8,7 @@ using Xunit;
 namespace CasaEngine.Tests.EditorServices.Cutscenes;
 
 /// <summary>
-/// The FollowPath action in the cutscene editor (ADR-0355): the catalogue, the summary, the simple fields of the inspector,
+/// The FollowPath action in the cutscene editor (ADR-0401): the catalogue, the summary, the simple fields of the inspector,
 /// the bar of the timeline, its resize and the read-only document that lists the points. The points themselves are not
 /// edited in the editor: they are shown read-only.
 /// </summary>

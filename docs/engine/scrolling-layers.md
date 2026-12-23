@@ -1,126 +1,83 @@
-# Couches défilantes CasaEngine (mécanisme)
+# CasaEngine scrolling layers (mechanism)
 
 > **Status:** Implemented
-> **Verified against:** `bf5aa3c2`
+> **Verified against:** `4696b8f74`
+> **Verification:** code, build, tests, demo
 > **Summary:** `ScrollingLayerService` and `ScrollingLayerComponent` implement scrolling background layers (camera parallax, auto-scroll, frame animation per integer logic tick, optional full-screen tint); the document covers the push contract, placement, depth, blending and limits.
 > **Code:** `CasaEngine/Framework/Rendering/ScrollingLayers/ScrollingLayerService.cs`, `CasaEngine/Framework/Application/Components/ScrollingLayerComponent.cs`
 
-Le mécanisme moteur derrière les fonds défilants d'Alundra :
-parallaxe caméra, auto-défilement et cadence de V-animation, par tick logique entier, pour un jeu de
-couches et une teinte plein écran optionnelle. Patron d'architecture identique aux effets d'écran
-([screen-effects.md](screen-effects.md)) et à l'audio : service sans type GPU + composant mince.
+> **PSX imitation:** this feature reproduces a behaviour of the original game (the scrolling backdrop layers of Alundra: integer parallax, auto-scroll and V-animation cadence, all advanced one logic tick at a time) and a PlayStation hardware behaviour (the four semi-transparency modes of the GPU, applied to a layer and to its tint). See [the PSX imitations report](../audits/retrodoc-psx-imitations.md), system S18.
 
-**Moteur = mécanisme, DLL = politique** : ce service ne sait pas ce qu'est un compagnon `.backdrop.json`,
-un mode `Tiles`/`Cellular`, ni comment traduire `Ground`/`BlendMode` en passe/fusion/teinte — cette
-traduction reste dans la DLL consommatrice (`AlundraBackdropStage.BuildDefinitions`), exactement comme
-le fondu E10 sépare le mécanisme moteur de la fidélité PSX.
+The engine mechanism behind the scrolling backgrounds of Alundra: camera parallax, auto-scroll and V-animation cadence, per integer logic tick, for a set of layers and an optional full-screen tint. The architecture pattern is the same as the screen effects ([screen-effects.md](screen-effects.md)) and the audio: a service without GPU type plus a thin component. This page is a detail of [the overview](backdrop-layers-and-screen-effects.md).
+
+**Engine = mechanism, DLL = policy**: the service does not know what a `.backdrop.json` companion file is, what a `Tiles`/`Cellular` mode is, nor how to translate `Ground`/`BlendMode` into pass, blend and tint. That translation stays in the consuming DLL (`AlundraBackdropStage.BuildDefinitions`), outside this repository, exactly as the fade separates the engine mechanism from the PSX fidelity rules.
 
 ---
 
-## 1. Vue d'ensemble
+## 1. Overview
 
 ```text
-ScrollingLayerService          définitions de couches/teinte, état par tick, contrat de poussée
-        ↑
-ScrollingLayerComponent        GameComponent : résout les textures, avance, soumet les quads
+ScrollingLayerService          layer/tint definitions, per-tick state, push contract
+        ^
+ScrollingLayerComponent        GameComponent: resolves the textures, advances, submits the quads
 ```
 
-Point d'entrée depuis le jeu : `game.ScrollingLayerComponent.Service`.
+Entry point from the game: `game.ScrollingLayerComponent.Service`. A complete use (configuration, layers, push each update, `Clear`) is `Layers2dDemo` in `CasaEngine.Demos/Demos/Layers2dDemo.cs`.
 
-## 2. Le contrat de poussée et la consommation des ticks
+## 2. The push contract and the consumption of ticks
 
-Chaque frame, l'appelant (la DLL) pousse l'état de défilement de la frame :
+Each frame, the caller (the DLL) pushes the scroll state of the frame:
 
 ```csharp
 service.SetFrame(scrollX, scrollY, ticks, cameraTarget);
 ```
 
-`SetFrame` **arme** une frame en attente (`HasPendingFrame`, `PendingTicks`) sans rien avancer ; une
-seconde poussée avant l'`Advance()` suivant **écrase** la précédente (jamais de cumul — la dernière
-poussée fait foi). `Advance()` **consomme** la frame en attente : pour chacun des `PendingTicks`
-ticks, pour chaque couche, dans l'ordre de l'original — cadence V (`++AnimFrameTimer > AnimTimer` puis
-`++AnimFrameCounter`) puis auto-défilement accumulé (`OffsetX += Speed`, `+= Dir` tous les `|Period|`
-ticks) — puis remet `PendingTicks` à 0. Le décalage final par couche (`LayerOffsetX/Y`, lu par
-`TryGetLayerState`) est recalculé après chaque `Advance()`, **même à zéro tick** : une nouvelle
-poussée doit se refléter immédiatement, exactement comme l'original recalcule à chaque frame quel que
-soit le nombre de ticks.
+`SetFrame` **arms** a pending frame (`HasPendingFrame`, `PendingTicks`) without advancing anything; a second push before the next `Advance()` **overwrites** the first (never accumulated: the last push counts). `Advance()` **consumes** the pending frame: for each of the `PendingTicks` ticks, for each layer, in the order of the original, the V cadence (`++AnimFrameTimer > AnimTimer` then `++AnimFrameCounter`) then the accumulated auto-scroll (`OffsetX += Speed`, `+= Dir` every `|Period|` ticks); then it sets `PendingTicks` back to 0. The final offset of each layer (`LayerOffsetX/Y`, read by `TryGetLayerState`) is recomputed after every `Advance()`, **even for zero ticks**: a new push must show at once, as the original recomputes every frame whatever the number of ticks.
 
-Une seule horloge, entière, aucune forme close : `ticks = 0` n'avance rien, `ticks = 4` avance quatre
-fois — fidèle à l'original sur une frame de rattrapage, identique bit à bit à une frame nominale.
+One integer clock, no closed form: `ticks = 0` advances nothing, `ticks = 4` advances four times, identical bit for bit to four nominal frames. The conversion from elapsed time to ticks is the game's: the engine never does it. `Layers2dDemo.Update` pushes one tick per `Update` (`SetFrame(_scrollX, 0, 1, _cameraTarget)`), so its layers advance one step per call of `Update`, whatever the duration of the frame.
 
-## 3. Formule de placement et origines couvrantes
+## 3. Placement formula and covering origins
 
-Vue et toile poussées en configuration (Alundra : toile 640×480, vue 320×240 — la taille du
-framebuffer original, pas celle de la fenêtre). Coin haut-gauche de la vue en espace monde :
-`cameraTarget + (−vue.Largeur/2, +vue.Hauteur/2)`. Les origines couvrantes sont calculées sans
-allocation par la paire `CoveringOriginStart`/`CoveringOriginCount` (bornes entières, boucle sur
-entiers, au plus 2×2 quads par couche pour une toile 640×480 contre une vue 320×240) ; aucune liste n'est allouée.
+The view and the canvas are pushed in the configuration (`ScrollingLayerConfiguration`; Alundra: canvas 640 x 480, view 320 x 240, the size of the original framebuffer, not the size of the window). The top-left corner of the view in world space is `cameraTarget + (-view.Width/2, +view.Height/2)`. The covering origins are computed without allocation by the pair `CoveringOriginStart`/`CoveringOriginCount` (integer bounds, loop on integers, at most 2 x 2 quads per layer for a 640 x 480 canvas against a 320 x 240 view); no list is allocated.
 
-## 4. Politique de Z
+## 4. Z policy
 
-Une couche de passe `RenderPass2D.Background` est soumise à `cameraTarget.Z - configuration.BackgroundDepth`
-(`ScrollingLayerConfiguration.BackgroundDepth`, défaut 1 : avec une cible caméra à Z = 0, un fond est à z = -1). Toute
-autre passe, et le quad de teinte, restent à `cameraTarget.Z`, tout comme le fondu plein écran
-(`ScreenEffectComponent.SubmitOverlay`, `cameraPosition.Z`).
+A layer of pass `RenderPass2D.Background` is submitted at `cameraTarget.Z - configuration.BackgroundDepth` (`ScrollingLayerConfiguration.BackgroundDepth`, default 1: with a camera target at Z = 0 a background is at z = -1). Every other pass, and the tint quad, stay at `cameraTarget.Z`, as does the full-screen fade (`ScreenEffectComponent.SubmitOverlay`, `cameraPosition.Z`).
 
-Dans ce moteur un Z monde plus petit est plus loin de la caméra : reculer le fond fait perdre son écriture de profondeur contre le
-lot statique de tuiles (Z monde 0, dessiné en premier par `SpriteRendererComponent.DrawStaticBatch`) et contre les sprites triés
-(Z monde 0, dessinés après dans le même flush), au lieu de les recouvrir à profondeur égale.
+In this engine a smaller world Z is farther from the camera: moving the background back makes it lose its depth write against the static tile batch (world Z 0, drawn first by `SpriteRendererComponent.DrawStaticBatch`) and against the sorted sprites (world Z 0, drawn after in the same flush), instead of covering them at equal depth.
 
-## 5. Ciseaux
+## 5. Scissor
 
-`Submit` ne lit jamais le `GraphicsDevice` : le rectangle de ciseaux est un **paramètre**, résolu une
-fois par frame par `ScrollingLayerComponent.Update` (`GraphicsDevice.ScissorRectangle` sous garde,
-repli `(0, 0, ScreenSizeWidth, ScreenSizeHeight)` en pixels si aucun périphérique) puis passé à la
-surcharge `DrawSprite` à ciseaux explicite. Ce qui rend `Submit` exerçable headless en passant un
-rectangle de test.
+`Submit` never reads the `GraphicsDevice`: the scissor rectangle is a **parameter**, resolved once per frame by `ScrollingLayerComponent.Update` (`GraphicsDevice.ScissorRectangle` under a guard, falling back to `(0, 0, ScreenSizeWidth, ScreenSizeHeight)` in pixels when there is no device) then passed to the scissor-explicit `DrawSprite` overload. This lets `Submit` run headless with a test rectangle. See the limits for what this means at update time.
 
-## 6. Fusion et résolution des textures
+## 6. Blending and texture resolution
 
-Chaque couche porte son propre `SpriteBlendMode`/teinte (politique DLL) ; la teinte plein écran est
-soumise en `SpriteBlendMode.AlphaBlend` sauf si elle porte un `PsxSemiTransparency` (ADR-0066) : une seule entrée,
-fenêtre neutre, à l'état du mode (`Mode0` `AlphaBlend` en (R, G, B, 128), `Mode1` additif et `Mode2` soustractif en (R, G, B, 255),
-`Mode3` additif de chaque canal × 64/255) ; sans mode, la couleur telle quelle. Une couche qui porte un `PsxSemiTransparency` autre que
-`None` (ADR-0053, qui étend ADR-0051 aux couches de fond) ignore son `Blend` : chaque quad couvrant est
-soumis en deux entrées de même clé sur deux fenêtres d'alpha brut disjointes, les texels opaques (alpha
-255) à l'état opaque puis les texels STP (alpha 128) à l'état du mode (`Mode0` moyenne, `Mode1` additif,
-`Mode2` soustractif, `Mode3` additif de couleur (64, 64, 64)) ; voir `sprite-psx-semi-transparency.md`.
-Un mode `None` (défaut) garde une entrée au `Blend` de la couche. Les textures sont résolues par
-`ScrollingLayerComponent.ResolveTextures(loader)`, appelé par `Update` seulement quand
-`Service.LayersVersion` change (jamais par frame) — un id nul (`Guid.Empty`) donne une trame nulle
-sans appeler le délégué ; trame 0 nulle → couche ignorée ; trame `f ≥ 1` nulle → repli sur `[frame0]`
-seule, jamais un tableau partiel ; un avertissement est journalisé dans les deux cas d'échec (`ResolveLayerFrames`). Les handles de
-texture sont acquis par `AssetContentManager.Acquire` et libérés à chaque nouvelle résolution et au `Dispose`.
-`ResolveTextures` remet aussi à zéro l'état par tick de chaque couche (`ResetLayerRuntimeState`) : un simple `SetTint`, qui
-incrémente `LayersVersion` sans reconstruire les couches, relance donc les compteurs.
+Each layer carries its own `SpriteBlendMode`/tint (DLL policy). The full-screen tint is submitted as `SpriteBlendMode.AlphaBlend` unless it carries a `PsxSemiTransparency` (ADR-0066): one entry, neutral window, with the state of the mode (`Mode0` `AlphaBlend` at (R, G, B, 128), `Mode1` additive and `Mode2` subtractive at (R, G, B, 255), `Mode3` additive of each channel x 64/255); without a mode, the colour as is.
 
-## 7. Note — cadence RAW
+A layer that carries a `PsxSemiTransparency` other than `None` (ADR-0053, which extends ADR-0051 to the background layers) ignores its `Blend`: each covering quad is submitted as two entries of the same key on two disjoint raw-alpha windows, the opaque texels (alpha 255) in the opaque state then the STP texels (alpha 128) in the state of the mode (`Mode0` average, `Mode1` additive, `Mode2` subtractive, `Mode3` additive of colour (64, 64, 64)); see [sprite-psx-semi-transparency.md](sprite-psx-semi-transparency.md). Mode `None` (default) keeps one entry with the `Blend` of the layer.
 
-`ScrollingLayerService.AdvanceLayerOneTick` fait boucler `AnimFrameCounter` modulo la longueur **RAW**
-de `ScrollingLayerDefinition.FrameTextureAssetIds` (le tableau d'ids poussé par la DLL, avant tout
-repli de chargement), pas modulo la longueur résolue des textures. Le rendu est le même dans les trois cas : la longueur
-résolue vaut 0 (couche ignorée), 1 (repli : `ScrollingLayerComponent.Submit` clampe l'index
-de trame à `frames.Length - 1`, donc la trame 0 est toujours dessinée quel que soit le compteur) ou N (pas de repli).
+Textures are resolved by `ScrollingLayerComponent.ResolveTextures(loader)`, called by `Update` only when `Service.LayersVersion` changes (never per frame). A nil id (`Guid.Empty`) gives a null frame without calling the delegate; a null frame 0 skips the layer; a null frame `f >= 1` falls back to `[frame0]` alone, never to a partial array; a warning is logged in both failure cases (`ResolveLayerFrames`). The texture handles are acquired by `AssetContentManager.Acquire` and released at each new resolution and at `Dispose`. `ResolveTextures` also resets the per-tick state of each layer (`ResetLayerRuntimeState`): a bare `SetTint`, which increments `LayersVersion` without rebuilding the layers, therefore restarts the counters.
 
-**Le compteur brut diffère de la trame dessinée en cas de repli** : avec 4 ids et un repli en trame 1, le service
-compte 0,1,2,3,0,... (modulo 4) alors que la trame dessinée reste la trame 0. Un test qui compare la **valeur** de `AnimFrameCounter` à un
-compteur modulo la longueur résolue verrait une divergence sur une couche dégradée ; il doit comparer la **texture soumise** (ou l'index de
-trame après clamp).
+## 7. Note: raw cadence
 
-## 8. Limites connues
+`ScrollingLayerService.AdvanceLayerOneTick` wraps `AnimFrameCounter` modulo the **raw** length of `ScrollingLayerDefinition.FrameTextureAssetIds` (the array of ids pushed by the DLL, before any load fallback), not modulo the resolved length of the textures. The rendering is the same in the three cases: the resolved length is 0 (layer skipped), 1 (fallback: `ScrollingLayerComponent.Submit` clamps the frame index to `frames.Length - 1`, so frame 0 is always drawn whatever the counter) or N (no fallback).
 
-- **Pas d'éditeur, pas de sérialisation** : le format `.backdrop.json` reste lu par la DLL: zéro
-  changement convertisseur.
-- **Aucune vue autre que celle qui pousse `SetFrame`** : une seule caméra active à la fois.
-- **`Submit` ne soumet rien sans poussée reçue** (`FramesPushed == 0`) : l'aperçu éditeur, qui ne fait
-  jamais tourner la DLL (`UpdateGameplayScripts = false`), ne dessine donc aucun fond — même limite que [screen-effects.md](screen-effects.md).
-- Les comportements jamais portés par la DLL (décalage scripté, marcheur de teinte, mode cellulaire) restent
-  hors de ce mécanisme.
+**The raw counter differs from the drawn frame on a fallback**: with 4 ids and a fallback on frame 1, the service counts 0,1,2,3,0,... (modulo 4) while the drawn frame stays frame 0. A test that compares the **value** of `AnimFrameCounter` with a counter modulo the resolved length would see a divergence on a degraded layer; it must compare the **submitted texture** (or the frame index after the clamp).
 
-## 9. Masque d'une couche (ADR-0049)
+## 8. Known limits
 
-`SetLayerActive(stableId, active)` éteint ou rallume toute couche dont `StableId` vaut `stableId` (l'identifiant
-donné par le jeu, pas la position dans le tableau ; un identifiant absent est sans effet). Une couche éteinte est
-**figée** : `Advance` ne touche ni sa cadence d'animation, ni ses accumulateurs de défilement, ni ses décalages
-enroulés ; `ScrollingLayerComponent.Submit` n'en soumet aucun quad. `SetLayers` et `Clear` remettent toutes les
-couches actives. `IsLayerActive(index)` lit l'état d'une couche par sa position.
+- **No editor, no serialization**: the `.backdrop.json` format is still read by the DLL; zero converter change.
+- **No view other than the one that pushes `SetFrame`**: one active camera at a time.
+- **`Submit` submits nothing without a received push** (`FramesPushed == 0`). The editor preview, which never runs the DLL (`UpdateGameplayScripts = false`), therefore draws no backdrop.
+- The behaviours never ported by the DLL (scripted shift, tint walker, cellular mode) stay out of this mechanism; the cellular mode is [cellular-layers.md](cellular-layers.md).
+- **A texture id missing from the catalog throws at every update (D1).** `LoadTexture` calls `AssetContentManager.Acquire<Texture>` without a `try`; the exception leaves `ResolveTextures` before `_resolvedLayersVersion` is set, so the next `Update` resolves again and throws again, without the layer context that `ResolveLayerFrames` gives for a null texture. See [the review](../audits/retrodoc-review-backdrop-layers-and-screen-effects.md), D1.
+- **Without `SetConfiguration`, `Advance` divides by zero at every update (D2).** The configuration has no default value, `WrapOffset` divides by the canvas size, and the exception comes before `PendingTicks` and `HasPendingFrame` are cleared. The only caller of `SetConfiguration` outside tests is `Layers2dDemo`. See [the review](../audits/retrodoc-review-backdrop-layers-and-screen-effects.md), D2.
+- **Several updates before one draw submit the layers several times (D3, open question).** See [the overview](backdrop-layers-and-screen-effects.md#limitations) and [the review](../audits/retrodoc-review-backdrop-layers-and-screen-effects.md), D3.
+- **The scissor rectangle is the device scissor read at update time (D4, open question)**, although the comment of `Submit` says the device scissor is never used. See [the review](../audits/retrodoc-review-backdrop-layers-and-screen-effects.md), D4.
+- **A public `ResolveTextures` is overwritten by the next `Update` (D6).** Only `Update` records the resolved version, so textures supplied through `ResolveTextures(loader)` by a test or a demo are replaced by a catalog resolution at the next `Update`, which also resets the per-tick state. See [the review](../audits/retrodoc-review-backdrop-layers-and-screen-effects.md), D6.
+- **Texture handles of truncated frames stay held (D9).** When frame `f >= 1` fails, the layer falls back to frame 0 alone, but the handles of frames 1 to `f` (the failing one included) were already acquired and stay held until the next change of `LayersVersion` or `Dispose`. See [the review](../audits/retrodoc-review-backdrop-layers-and-screen-effects.md), D9.
+- The covering quads of a layer with a PSX mode all share one sort key, in two entries each: recorded by [the sprites review](../audits/retrodoc-review-sprites.md), D29.
+
+## 9. Layer mask (ADR-0049)
+
+`SetLayerActive(stableId, active)` switches off or on every layer whose `StableId` is `stableId` (the identifier given by the game, not the position in the array; an absent identifier has no effect). A layer that is off is **frozen**: `Advance` touches neither its animation cadence, nor its scroll accumulators, nor its wrapped offsets; `ScrollingLayerComponent.Submit` submits none of its quads. `SetLayers` and `Clear` make all layers active again. `IsLayerActive(index)` reads the state of a layer by its position.

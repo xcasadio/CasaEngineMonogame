@@ -9,7 +9,7 @@ using Xunit;
 
 namespace CasaEngine.Tests.Dialogue;
 
-/// <summary>The dialogue box driving a Yarn dialogue through <see cref="DialogueScreenYarnBinding"/> (ADR-0364).</summary>
+/// <summary>The dialogue box driving a Yarn dialogue through <see cref="DialogueScreenYarnBinding"/> (ADR-0410).</summary>
 public sealed class DialogueScreenYarnBindingTests
 {
     private const string TwoLines = """

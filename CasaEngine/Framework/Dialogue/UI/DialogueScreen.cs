@@ -63,7 +63,7 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler
     private MGButton _closeButton;
     private bool _subscribed;
 
-    // Hidden after it was shown: removed from its stack, so a later Close has nothing to close (ADR-0364).
+    // Hidden after it was shown: removed from its stack, so a later Close has nothing to close (ADR-0410).
     private bool _hidden;
 
     // While ContinueRequested runs, the end of the dialogue (the presenter closing) is held so that the box keeps its last line
@@ -71,7 +71,7 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler
     private bool _continuing;
     private bool _heldDialogueEnd;
 
-    // The reveal of the current line (ADR-0345): its schedule, reused from line to line, the line it was built for, and the
+    // The reveal of the current line (ADR-0391): its schedule, reused from line to line, the line it was built for, and the
     // time elapsed since it started, in ticks so that the sum of the frames is exact.
     private static readonly IReadOnlyList<DialogueMarkupAttribute> NoAttributes = Array.Empty<DialogueMarkupAttribute>();
     private readonly DialogueRevealSchedule _reveal = new();
@@ -81,7 +81,7 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler
     private bool _isRevealing;
     private float _charactersPerSecond;
 
-    // The placement on a world point (ADR-0347). _isLaidOutAnchored says which of the two layouts the window has now.
+    // The placement on a world point (ADR-0393). _isLaidOutAnchored says which of the two layouts the window has now.
     private DialogueAnchor _anchor;
     private DialogueTailSide _tailSide;
     private MGElement _tailLeft;
@@ -98,7 +98,7 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler
     private int _minWidth = 320;
     private int _maxWidth = 720;
 
-    // The opening and closing animations (ADR-0348), played in Update over elapsed time. The window scales from its top left
+    // The opening and closing animations (ADR-0394), played in Update over elapsed time. The window scales from its top left
     // corner, so an offset of its place keeps the pivot still: _offsetX and _offsetY are the part of Left and Top that the
     // current scale adds, taken off before any layout and put back after it.
     private const float SmallestScale = 0.001f;
@@ -199,7 +199,7 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler
     internal bool UsesReplacementMarkupForTests { get; private set; }
 
     /// <summary>
-    /// The speed at which a line is typed, in characters per second of elapsed time (ADR-0345). 0, the default, shows the
+    /// The speed at which a line is typed, in characters per second of elapsed time (ADR-0391). 0, the default, shows the
     /// whole line at once, as before. The <c>[speed=c]…[/speed]</c> and <c>[pause=s/]</c> attributes of a line change it
     /// locally (<see cref="DialogueRevealSchedule"/>); the speaker is visible from the start. Read when a line is shown, and when
     /// the box is shown again (<see cref="Show"/>), which starts the reveal of its line over.
@@ -229,7 +229,7 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler
     public event EventHandler RevealCompleted;
 
     /// <summary>
-    /// Whether the box acts on the UI submit action itself (ADR-0364): true by default. While it is the top screen, shows no
+    /// Whether the box acts on the UI submit action itself (ADR-0410): true by default. While it is the top screen, shows no
     /// choice and does not open or close, a press of <c>Submit</c> of the project's UI input mapping shows the whole line being
     /// typed; on a whole line it raises <see cref="ContinueRequested"/>, or closes the box (<see cref="Close"/>) when that event
     /// has no subscriber. One press does one thing. False lets the press go on as before. Without a UI input mapping the box
@@ -305,7 +305,7 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler
     }
 
     /// <summary>
-    /// The world point the box follows (ADR-0347), or null, the default: the box is then between 320 and 720 pixels wide,
+    /// The world point the box follows (ADR-0393), or null, the default: the box is then between 320 and 720 pixels wide,
     /// centred and bottom-anchored, as before. With an anchor, the box is as wide as its whole text between
     /// <see cref="MinWidth"/> and <see cref="MaxWidth"/>, and every update puts its <see cref="Pivot"/> on the projection
     /// of the point, kept <see cref="ScreenMargin"/> pixels inside the screen. A point that does not project (behind the
@@ -345,7 +345,7 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler
         }
     }
 
-    /// <summary>The design pixels kept between an anchored box and the edges of the screen, drawn at the design scale (ADR-0365).
+    /// <summary>The design pixels kept between an anchored box and the edges of the screen, drawn at the design scale (ADR-0411).
     /// 8 by default.</summary>
     public int ScreenMargin
     {
@@ -361,7 +361,7 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler
     }
 
     /// <summary>The narrowest an anchored box gets, in pixels of the box (design pixels, times the scale of its markup when it
-    /// has one; ADR-0365). 320 by default. Read when a line is laid out.</summary>
+    /// has one; ADR-0411). 320 by default. Read when a line is laid out.</summary>
     public int MinWidth
     {
         get => _minWidth;
@@ -385,7 +385,7 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler
     }
 
     /// <summary>
-    /// The side whose tail is shown (ADR-0347), chosen by the game: <c>imgTailLeft</c> for <see cref="DialogueTailSide.Left"/>,
+    /// The side whose tail is shown (ADR-0393), chosen by the game: <c>imgTailLeft</c> for <see cref="DialogueTailSide.Left"/>,
     /// <c>imgTailRight</c> for <see cref="DialogueTailSide.Right"/>, none for <see cref="DialogueTailSide.None"/>, the
     /// default. Either element may be left out of a replacement markup: it is then simply not shown. While the box is anchored
     /// and its point projects, the tail shown is moved along its row so that its tip stands under the anchored point, as far as
@@ -429,7 +429,7 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler
     }
 
     /// <summary>
-    /// How the box opens when it is shown (ADR-0348), or null, the default: it appears at once, as before. The box grows from
+    /// How the box opens when it is shown (ADR-0394), or null, the default: it appears at once, as before. The box grows from
     /// the animation's scale and opacity to full ones about its pivot (<see cref="Pivot"/> when anchored, the middle of its
     /// bottom edge otherwise), and the reveal of the line starts at the end. A line shown at once is visible while it opens.
     /// </summary>
@@ -439,14 +439,14 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler
         set => _openAnimation = value;
     }
 
-    /// <summary>How <see cref="Close"/> closes the box (ADR-0348), or null, the default: it asks to close at once.</summary>
+    /// <summary>How <see cref="Close"/> closes the box (ADR-0394), or null, the default: it asks to close at once.</summary>
     public DialogueWindowAnimation CloseAnimation
     {
         get => _closeAnimation;
         set => _closeAnimation = value;
     }
 
-    /// <summary>Whether the box suspends the navigation of the UI while it opens or closes (ADR-0349), so that a press then
+    /// <summary>Whether the box suspends the navigation of the UI while it opens or closes (ADR-0395), so that a press then
     /// neither moves the focus nor presses a choice. True by default.</summary>
     public bool SuspendNavigationWhileAnimating { get; set; } = true;
 
@@ -515,7 +515,7 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler
             GeneralUtils.ReadEmbeddedResourceAsString(Assembly.GetExecutingAssembly(), XamlResourceName),
             "DialogueScreen.xaml");
 
-    /// <summary>The box follows the design scale of its view (ADR-0365): it is drawn at the scale of its markup times that factor,
+    /// <summary>The box follows the design scale of its view (ADR-0411): it is drawn at the scale of its markup times that factor,
     /// and its widths, margins and place are in pixels of the box.</summary>
     protected override bool FollowsDesignScale => true;
 
@@ -789,7 +789,7 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler
     }
 
     /// <summary>The box without an anchor: between 320 and 720 pixels of the box wide, centred, bottom-anchored, all of it in
-    /// pixels of the box drawn at its scale (ADR-0365), so that at scale 1 it is where it always was. Placed again from the current
+    /// pixels of the box drawn at its scale (ADR-0411), so that at scale 1 it is where it always was. Placed again from the current
     /// bounds, which follow the view.</summary>
     private void ResizeUnanchored()
     {
@@ -1150,7 +1150,7 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler
         DialogueLine line = _presenter.CurrentLine;
         bool isNewLine = !ReferenceEquals(line, _revealLine);
 
-        // DialogueService refuses a line with an invalid speed or pause before it changes anything (ADR-0345). Another
+        // DialogueService refuses a line with an invalid speed or pause before it changes anything (ADR-0391). Another
         // presenter may still hand one over: the box then warns once and shows the line whole, since a subscriber that threw
         // would leave that presenter half changed.
         if (isNewLine)

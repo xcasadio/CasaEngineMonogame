@@ -16,14 +16,14 @@ using Microsoft.Xna.Framework;
 namespace CasaEngine.Demos.Demos;
 
 /// <summary>
-/// A dialogue bubble anchored above a walking character (ADR-0345 to ADR-0349): the box follows the character's head on
+/// A dialogue bubble anchored above a walking character (ADR-0391 to ADR-0395): the box follows the character's head on
 /// screen with a tail, types its line in a bitmap font at a speed in characters per second, slows down and pauses where
 /// the line's markup says so, opens and closes with an animation, and a menu written in code declares a vertical
 /// navigation, suspended while it fades in.
 /// <para/>
 /// The world is drawn at a design resolution of 320 x 224 in the layered mode (ADR-0333), with <c>ScaleUI</c>: the bubble
-/// follows the whole factor of the view (ADR-0365), and goes on with the UI submit action of the demos' UI input mapping
-/// (ADR-0364), so the demo reads no device for it.
+/// follows the whole factor of the view (ADR-0411), and goes on with the UI submit action of the demos' UI input mapping
+/// (ADR-0410), so the demo reads no device for it.
 /// </summary>
 public sealed class WorldDialogueDemo : Demo
 {
@@ -186,7 +186,7 @@ public sealed class WorldDialogueDemo : Demo
     {
         Walk((float)gameTime.ElapsedGameTime.TotalSeconds);
 
-        // While the modal bubble is open the game reads no key: the bubble goes on with the UI submit action itself (ADR-0364)
+        // While the modal bubble is open the game reads no key: the bubble goes on with the UI submit action itself (ADR-0410)
         // and asks for what follows (OnContinueRequested). Closed, the gameplay action opens it again.
         if (!_isBubbleShown && !_isMenuShown && DemoInput.WasPressed(_game, "WorldDialogue.Advance"))
         {
@@ -270,7 +270,7 @@ public sealed class WorldDialogueDemo : Demo
         }
     }
 
-    // The bubble asks for what follows a whole line (ADR-0364): the next line, or the end of the bubble after the last one.
+    // The bubble asks for what follows a whole line (ADR-0410): the next line, or the end of the bubble after the last one.
     private void OnContinueRequested(object? sender, EventArgs e)
     {
         if (_bubble == null || _service == null)

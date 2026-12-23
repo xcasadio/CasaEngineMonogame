@@ -63,4 +63,15 @@ public sealed class UIScreenActionContext
     /// consumed, so an envelope with a <c>cancel_command</c> fails at load without it.
     /// </summary>
     public bool HasUIInputMapping { get; init; }
+
+    /// <summary>
+    /// True when the UI input mapping has an entry of that name. Null means the project has no UI input mapping.
+    /// </summary>
+    public Func<string, bool> InputExists { get; init; }
+
+    /// <summary>
+    /// True only on the frame the named entry of the UI input mapping went from released to pressed. Null means the
+    /// project has no UI input mapping.
+    /// </summary>
+    public Func<string, bool> WasInputPressed { get; init; }
 }

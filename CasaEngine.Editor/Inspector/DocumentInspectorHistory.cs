@@ -95,10 +95,16 @@ internal sealed class DocumentInspectorHistory
             throw new InvalidOperationException("This history was built without a snapshot: use the value form of Apply.");
         }
 
-        string before = _capture();
+        return ApplySnapshot(label, change, _capture, _restore, StringComparer.Ordinal, rebuildInspector);
+    }
+
+    internal DocumentChangeOutcome ApplySnapshot<T>(
+        string label, Action change, Func<T> capture, Action<T> restore, IEqualityComparer<T> comparer, bool rebuildInspector)
+    {
+        T before = capture();
         change();
-        string after = _capture();
-        if (string.Equals(before, after, StringComparison.Ordinal))
+        T after = capture();
+        if (comparer.Equals(before, after))
         {
             return DocumentChangeOutcome.Unchanged;
         }
@@ -124,12 +130,12 @@ internal sealed class DocumentInspectorHistory
                         return;
                     }
 
-                    _restore(after);
+                    restore(after);
                     _changed(true);
                 },
                 () =>
                 {
-                    _restore(before);
+                    restore(before);
                     _changed(true);
                 }));
         return DocumentChangeOutcome.Recorded;

@@ -3,7 +3,7 @@ using CasaEngine.Framework.Dialogue.UI;
 namespace CasaEngine.Framework.Dialogue.Yarn;
 
 /// <summary>
-/// Lets the dialogue box drive a Yarn dialogue (ADR-0364): each request of the box to go on from a whole line
+/// Lets the dialogue box drive a Yarn dialogue (ADR-0410): each request of the box to go on from a whole line
 /// (<see cref="DialogueScreen.ContinueRequested"/>) continues the runner, and the box closes when the dialogue is over. The
 /// box does not depend on Yarn; this binding is the only link.
 /// </summary>

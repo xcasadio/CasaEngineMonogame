@@ -30,7 +30,7 @@ public sealed class UIRoot : IUIViewRuntime
     private readonly UIFontRegistry _fonts;
     private readonly FontStashSharpTextEngine _textEngine;
 
-    // Read every frame for the design resolution of the screens (ADR-0365): the virtual resolution in force may change.
+    // Read every frame for the design resolution of the screens (ADR-0411): the virtual resolution in force may change.
     private readonly CasaEngineGame _game;
 
     // Null when the project names no UI input mapping: MGUI then reads the keyboard and the gamepad itself.
@@ -48,7 +48,7 @@ public sealed class UIRoot : IUIViewRuntime
     /// <summary>
     /// The render view this root is the UI of, set by the game when it creates the root of a view; null for a root built
     /// elsewhere. Its <see cref="RenderView.Camera"/> is the camera a screen projects world points with by default
-    /// (<see cref="UIWorldProjection"/>, ADR-0346); read it when needed, the view may change camera.
+    /// (<see cref="UIWorldProjection"/>, ADR-0392); read it when needed, the view may change camera.
     /// </summary>
     public RenderView View { get; internal set; }
 
@@ -114,6 +114,12 @@ public sealed class UIRoot : IUIViewRuntime
         }
     }
 
+    /// <summary>True when the UI input mapping has an entry of that name. False without a mapping.</summary>
+    internal bool InputExists(string name) => _navigationInput?.HasEntry(name) == true;
+
+    /// <summary>True on the frame the named entry of the UI input mapping was pressed. False without a mapping.</summary>
+    internal bool WasInputPressed(string name) => _navigationInput?.WasEntryPressed(name) == true;
+
     private void ReportCancelToTopScreen()
     {
         if (ScreenStack.Top is DataDrivenScreen screen)
@@ -127,7 +133,7 @@ public sealed class UIRoot : IUIViewRuntime
     /// <summary>
     /// What <see cref="UINavigationInput.SubmitOrCancelActionPressed"/> does here: the screen at the top skips its videos
     /// (<see cref="SkipVideosOfTopScreen(ScreenStack)"/>), then, for <see cref="InputAction.Submit"/>, the screen at the top of
-    /// the highest layer acts on it when it is an <see cref="IUIScreenSubmitHandler"/> (ADR-0364). Apart from the instance so
+    /// the highest layer acts on it when it is an <see cref="IUIScreenSubmitHandler"/> (ADR-0410). Apart from the instance so
     /// that a test runs this very code.
     /// </summary>
     /// <returns>True when the press is consumed.</returns>

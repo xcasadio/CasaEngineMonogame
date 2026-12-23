@@ -149,6 +149,7 @@ public sealed class CutsceneActionCatalogTests
             ["StartVideoSprite"] = "StartVideoSprite  (none)",
             ["PlayCameraTrack"] = "PlayCameraTrack  (none)",
             ["StartCameraTrack"] = "StartCameraTrack  (none)",
+            ["CameraShot"] = "CameraShot  (none)",
             ["ExitOnInput"] = "ExitOnInput  (none): (none) → (none)",
             ["Event"] = "Event  (none)",
             ["WaitSignal"] = "WaitSignal  (none)",
@@ -158,6 +159,9 @@ public sealed class CutsceneActionCatalogTests
             ["MoveBy"] = "MoveBy  (none)",
             ["FollowPath"] = "FollowPath  (none)  0 points  0 s",
             ["RestoreTransform"] = "RestoreTransform  (none)",
+            ["SetVisible"] = "SetVisible  (none) → ?",
+            ["FadeEntity"] = "FadeEntity  (none) → ? over 0 s",
+            ["PlayEffect"] = "PlayEffect  (none)",
         };
 
         foreach (string type in AllTypes)

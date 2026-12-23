@@ -8,6 +8,7 @@ using CasaEngine.Framework.Cutscenes;
 using CasaEngine.Framework.Rendering.Models;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
+using CasaEngine.Framework.Scene.Interpolation;
 using CasaEngine.Framework.Scene.World;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
@@ -22,10 +23,18 @@ namespace CasaEngine.Demos.Demos;
 /// The events, the waits, the gestures and the clips end on whole steps, whatever the frame rate: the trace gives the step of
 /// each event, the same at each play. The clock can be paused and advanced one step at a time.
 /// <para/>
+/// The three directors draw their actors on a <see cref="RenderInterpolationClock"/> (ADR-0350,
+/// <see cref="CutsceneDirector.RenderInterpolationClock"/>): the demo commits it once per frame after the steps of that
+/// frame, dated by the remainder of its accumulator, so the actors and their clips are drawn between their two last steps,
+/// the pose drawn at step k being key k. A key turns the interpolation off and on: the trace does not change.
+/// <para/>
+/// With <c>CASAENGINE_PLACEMENT_CUT_SAMPLE=1</c> the demo shows gestures of no duration followed by a clip on the same step
+/// instead, some of them compensated by the clip (see CutsceneManualClockDemo.PlacementCut.cs).
+/// <para/>
 /// Types to look at: <see cref="CutsceneDirector"/> (<see cref="CutsceneDirector.Step"/>, <see cref="CutsceneDirector.IsManualClock"/>,
 /// <see cref="CutsceneDirector.StepsPerSecond"/>) and <see cref="PlayClipCutsceneActionData"/>. Each actor idles through a director of its own that plays one idle asset, whose looping clip starts at the phase given to the play (ADR-0305, <see cref="PlayClipCutsceneActionData.StartSecondsAddParameter"/>).
 /// </summary>
-public sealed class CutsceneManualClockDemo : Demo
+public sealed partial class CutsceneManualClockDemo : Demo
 {
     private const int StepsPerSecond = 15;
     private const string AttackerRole = "attacker";
@@ -56,6 +65,7 @@ public sealed class CutsceneManualClockDemo : Demo
     private CutsceneAsset? _idleAsset;
     private CutsceneDirector? _attackerIdleDirector;
     private CutsceneDirector? _targetIdleDirector;
+    private RenderInterpolationClock? _clock;
     private Entity? _target;
     private SkinnedMeshComponent? _attackerMesh;
     private SkinnedMeshComponent? _targetMesh;
@@ -70,13 +80,15 @@ public sealed class CutsceneManualClockDemo : Demo
     public override string Description =>
         "An attack written as a cutscene asset, played by a director whose clock the game advances at 15 steps per second. " +
         "Its events, gestures and clips end on whole steps: the trace gives the step of each event, the same at every play " +
-        "and whatever the frame rate. The clock can be paused and advanced one step at a time.";
+        "and whatever the frame rate. The clock can be paused and advanced one step at a time. The actors are drawn " +
+        "interpolated between their steps, which a key turns off and on without changing the trace.";
 
     public override IReadOnlyList<DemoControl> Controls { get; } = new DemoControl[]
     {
         DemoControl.ForActions("restart the play from the start", "Cutscene.Restart"),
         DemoControl.ForActions("pause or resume the clock", "Cutscene.Stop"),
         DemoControl.ForActions("while paused, advance the clock by one step", "Cutscene.Reset"),
+        DemoControl.ForActions("turn the render interpolation off or on", "Ik.Toggle"),
     };
 
     public override IReadOnlyList<string> Highlights { get; } = new[]
@@ -85,6 +97,7 @@ public sealed class CutsceneManualClockDemo : Demo
         "Each event is traced with its step: arrived, hit and done fall on the same steps at every play.",
         "Paused, the actors hold their pose; one step moves them by exactly one step of the sequence.",
         "Each actor idles through its own director: one idle cutscene, its looping clip started at a phase given to the play (start_seconds_add).",
+        "Interpolated, the actors move and animate smoothly between the steps; off, they move by whole steps. arrived, hit and done stay on steps 12, 23 and 35.",
     };
 
     public override string DocumentationPath => "docs/engine/cutscene_commandes_sequentielles_async_coroutine.md";
@@ -93,6 +106,10 @@ public sealed class CutsceneManualClockDemo : Demo
     {
         _game = game;
         _world = game.GameManager.CurrentWorld;
+        if (InitializePlacementCut(game))
+        {
+            return;
+        }
 
         var riggedModel = game.AssetContentManager.LoadFromFile<RiggedModel>(@"SkinnedMesh\Soldier.glb");
         var skinnedMesh = new SkinnedMesh();
@@ -111,12 +128,19 @@ public sealed class CutsceneManualClockDemo : Demo
         _roles[TargetRole] = target;
         _parameters[ReachParameter] = 0.5f;
 
+        // The clock the actors are drawn on: committed by the demo once per frame, after the steps of that frame.
+        _clock = _world.RuntimeSystems.CreateRenderInterpolationClock(1d / StepsPerSecond);
+        // Advanced by the demo with the time of its frame, before the steps that commit it, and not while paused.
+        _clock.AdvancesWithWorld = false;
         _director = _world.RuntimeSystems.CreateCutsceneDirector(StepsPerSecond);
+        _director.RenderInterpolationClock = _clock;
         _director.EventRaised += OnEvent;
         _director.Ended += OnEnded;
         _asset = CreateAsset();
         _attackerIdleDirector = _world.RuntimeSystems.CreateCutsceneDirector(StepsPerSecond);
+        _attackerIdleDirector.RenderInterpolationClock = _clock;
         _targetIdleDirector = _world.RuntimeSystems.CreateCutsceneDirector(StepsPerSecond);
+        _targetIdleDirector.RenderInterpolationClock = _clock;
         _idleAsset = CreateIdleAsset();
         ResetPose();
         _autoPlayPending = true;
@@ -134,11 +158,20 @@ public sealed class CutsceneManualClockDemo : Demo
 
     public override void InitializeCamera(CameraComponent camera)
     {
-        camera.SetPositionAndTarget(new Vector3(0f, 2.6f, 7f), new Vector3(0f, 0.9f, 0f));
+        // The placement cut sample stands its actors in two rows: the camera stands back to frame them all.
+        camera.SetPositionAndTarget(
+            Environment.GetEnvironmentVariable(PlacementCutVariable) == "1" ? new Vector3(0f, 3.4f, 10.5f) : new Vector3(0f, 2.6f, 7f),
+            new Vector3(0f, 0.9f, 0f));
     }
 
     public override void Update(GameTime gameTime)
     {
+        if (_placementCut)
+        {
+            UpdatePlacementCut(gameTime);
+            return;
+        }
+
         if (_director == null)
         {
             return;
@@ -161,11 +194,20 @@ public sealed class CutsceneManualClockDemo : Demo
             _accumulatedSeconds = 0d;
         }
 
+        if (_clock != null && DemoInput.WasPressed(_game, "Ik.Toggle"))
+        {
+            _clock.IsEnabled = !_clock.IsEnabled;
+        }
+
         if (_paused)
         {
             if (DemoInput.WasPressed(_game, "Cutscene.Reset"))
             {
+                // One step while paused is drawn where it lands: the clock does not run during a pause.
                 StepOnce();
+                _clock?.Commit();
+                _attackerMesh?.ResetInterpolation();
+                _targetMesh?.ResetInterpolation();
             }
 
             return;
@@ -173,16 +215,31 @@ public sealed class CutsceneManualClockDemo : Demo
 
         // The game's own clock: whole steps of 1/15 s, the remainder kept for the next frame.
         _accumulatedSeconds += gameTime.ElapsedGameTime.TotalSeconds;
+        _clock?.Advance(gameTime.ElapsedGameTime.TotalSeconds);
         double stepSeconds = 1d / StepsPerSecond;
+        bool stepped = false;
         while (_accumulatedSeconds >= stepSeconds)
         {
             _accumulatedSeconds -= stepSeconds;
             StepOnce();
+            stepped = true;
+        }
+
+        // One commit per frame, after all its steps, dated by what the accumulator still holds (ADR-0350).
+        if (stepped)
+        {
+            _clock?.Commit(_accumulatedSeconds);
         }
     }
 
     public override void PostDraw(CasaEngineGame game, GameTime gameTime)
     {
+        if (_placementCut)
+        {
+            DrawPlacementCut(game);
+            return;
+        }
+
         var spriteBatch = game.Renderer2DComponent?.SpriteBatch;
         if (spriteBatch == null || _director == null)
         {
@@ -192,7 +249,8 @@ public sealed class CutsceneManualClockDemo : Demo
         var font = game.FontSystem.GetFont(14);
         _traceText.Clear();
         _traceText.Append("=== Manual clock, ").Append(StepsPerSecond).Append(" steps per second, step ")
-            .Append(_director.PlayElapsedFrames).Append(_paused ? " (paused) ===" : " ===").AppendLine();
+            .Append(_director.PlayElapsedFrames).Append(_paused ? " (paused)" : string.Empty)
+            .Append(_clock is { IsEnabled: true } ? ", interpolated ===" : ", by steps ===").AppendLine();
         for (int index = 0; index < _trace.Count; index++)
         {
             _traceText.AppendLine(_trace[index]);
@@ -206,6 +264,7 @@ public sealed class CutsceneManualClockDemo : Demo
     public override void Clean()
     {
         // The world is cleared before Clean: the director stays registered and is released here.
+        CleanPlacementCut();
         if (_director != null)
         {
             _director.EventRaised -= OnEvent;
@@ -223,6 +282,12 @@ public sealed class CutsceneManualClockDemo : Demo
             _world?.RuntimeSystems.ReleaseCutsceneDirector(_targetIdleDirector);
         }
 
+        if (_clock != null)
+        {
+            _world?.RuntimeSystems.ReleaseRenderInterpolationClock(_clock);
+        }
+
+        _clock = null;
         _director = null;
         _attackerIdleDirector = null;
         _targetIdleDirector = null;
@@ -372,6 +437,10 @@ public sealed class CutsceneManualClockDemo : Demo
         _targetMesh.LocalPosition = new Vector3(1.6f, 0f, 0f);
         _targetMesh.LocalOrientation = Quaternion.CreateFromAxisAngle(Vector3.Up, MathHelper.PiOver2);
         _attackerMesh.AnimationPlaybackSpeed = 1f;
+
+        // A new play puts the actors back: a jump, not a movement to draw.
+        _attackerMesh.ResetInterpolation();
+        _targetMesh.ResetInterpolation();
 
         // The same idle clip on both actors, shifted by a phase given to each play, so that they do not move together.
         PlayIdle(_attackerIdleDirector, _attacker, 0f);

@@ -1,72 +1,72 @@
-# Espaces de rendu 2D / 3D
+# 2D / 3D render spaces
 
 > **Status:** Implemented
 > **Verified against:** `cdb36a13e`
+> **Verification:** manual check missing
 > **Summary:** How 2D data (tilemaps, sprites) reaches the screen: screen-space UI, orthographic `Camera2dComponent`, rotated 3D tilemaps, render-to-texture surfaces, pixel-perfect checks and virtual resolutions.
 > **Code:** `Camera2dComponent`, `TileMapComponent`, `TileMapSurfaceComponent`, `PixelPerfectDiagnostics`, `VirtualResolutionLayout`, `VirtualResolutionPresenter`, `LayeredViewPipeline`, `LayeredViewTargets`
 
-Ce document décrit comment une donnée 2D (tilemap, sprite) arrive à l'écran dans CasaEngine, et
-quel mode choisir selon le rendu voulu.
+Scope of the 2026-12-23 verification pass (made at `766750000`): the sections on the 2D camera (mode 2), the pixel-perfect checklist and diagnostic, the virtual resolutions, the migration of a world that carries `Camera3dIn2dAxisComponent` and the 3D camera with no far plane were read against the code. The sections on tilemaps (modes 3 and 4) and on screen texel snap belong to other systems and were not re-read; the part on the clip of the UI in the virtual resolution section (`CasaDrawTransaction`, `XamlUIScreenBase`) was not re-read either. The other sections were not re-read by that pass. For the overall picture of views, see [cameras-and-views.md](cameras-and-views.md).
+
+This document describes how 2D data (tilemap, sprite) reaches the screen in CasaEngine, and which mode to choose for the wanted rendering.
 
 Decisions: see [ADR-0011](../decisions/0011-tilemap-render-spaces.md).
 
-## Règle de projection
+## Projection rule
 
-> Une tilemap est un objet world-space. Son espace d'affichage est décidé exclusivement par la
-> caméra de la vue (ortho = 2D pixel-perfect, perspective = objet 3D) ou par un render target
-> intermédiaire. Aucune logique d'espace ou de projection ne doit entrer dans `TileMapComponent`
-> ni dans les assets TileMap.
+> A tilemap is a world-space object. Its display space is decided only by the camera of the view
+> (orthographic = pixel-perfect 2D, perspective = 3D object) or by an intermediate render target.
+> No space or projection logic must enter `TileMapComponent` or the TileMap assets.
 
-Conséquence pratique : on ne « met pas une tilemap en 2D », on assigne une caméra orthographique à
-la `RenderView`. Le même asset, le même composant et le même renderer servent les quatre modes
-ci-dessous.
+In practice, you do not "put a tilemap in 2D": you assign an orthographic camera to the `RenderView`. The same asset, the same
+component and the same renderer serve the four modes below.
 
 ```text
-TileMapData / TileSetData / TileMapComponent   données         (indépendantes de l'espace)
-CameraComponent                                projection      (décide l'espace d'affichage)
-SpriteRendererComponent                        interprétation  (consomme RenderFrame)
-RenderPipeline / RenderView                    ordre des passes
+TileMapData / TileSetData / TileMapComponent   data            (independent of the space)
+CameraComponent                                projection      (decides the display space)
+SpriteRendererComponent                        interpretation  (consumes RenderFrame)
+RenderPipeline / RenderView                    order of the passes
 ```
 
 ---
 
 ## Mode 1 — Screen-space 2D (UI / HUD)
 
-`Renderer2DComponent` et MGUI dessinent en coordonnées écran (pixels, `ZOrder` de 0 à 1), sans
-matrice vue/projection de scène.
+`Renderer2DComponent` and MGUI draw in screen coordinates (pixels, `ZOrder` from 0 to 1), with no scene view/projection
+matrix.
 
-Réservé à l'UI et au HUD. **Ne pas y router une tilemap** : la map perdrait le culling, les chunks
-statiques, la profondeur par layer et la cohabitation avec les entities du monde.
+Reserved for the UI and the HUD. **Do not route a tilemap there**: the map would lose culling, static chunks, depth per layer
+and its coexistence with the entities of the world.
 
 ---
 
 ## Mode 2 — World-space 2D pixel-perfect
 
-Mode nominal d'un jeu 2D. La vue utilise `Camera2dComponent`
-([Camera2dComponent.cs](../../CasaEngine/Framework/Scene/Entities/Components/Camera2dComponent.cs)) :
-les unités monde sont des pixels, +Y vers le haut, la caméra regarde le long de −Z.
+The nominal mode of a 2D game. The view uses `Camera2dComponent`
+([Camera2dComponent.cs](../../CasaEngine/Framework/Scene/Entities/Components/Camera2dComponent.cs)):
+world units are pixels, +Y points up, the camera looks along −Z.
 
-La caméra est posée par la transformation de son composant (ADR-0150) : sa vue est l'inverse de
-`WorldMatrixNoScale`, parents compris. Un composant créé par code part à `LocalPosition = (0, 0, DefaultDistance)`
-(`DefaultDistance` = 500) ; `CentreOn(point)` écrit la position locale `(point.X, point.Y, point.Z + 500)` (c'est une
-position monde seulement sans parent) et ne change pas l'orientation. Une rotation fait tourner l'image.
+The camera is posed by the transform of its component (ADR-0150): its view is the inverse of
+`WorldMatrixNoScale`, parents included. A component created in code starts at `LocalPosition = (0, 0, DefaultDistance)`
+(`DefaultDistance` = 500); `CentreOn(point)` writes the local position `(point.X, point.Y, point.Z + 500)` (a world
+position only without a parent) and does not change the orientation. A rotation turns the picture.
 
-Propriétés :
+Properties:
 
-- `Zoom` — facteur de grossissement, clampé à `MinimumZoom` (`0.0001`). Le volume orthographique
-  vaut `viewport / Zoom` ;
-- `PixelSnap` — arrondit X et Y de la caméra sur la grille texel (pas `1 / Zoom`) **au calcul de la view
-  matrix uniquement**. La transformation du composant n'est jamais modifiée.
+- `Zoom` — magnification factor, clamped to `MinimumZoom` (`0.0001`). The orthographic volume is
+  `viewport / Zoom`;
+- `PixelSnap` — rounds the X and Y of the camera to the texel grid (step `1 / Zoom`) **when the view
+  matrix is computed only**. The transform of the component is never modified.
 
-Projection : `Matrix.CreateOrthographic(viewport.Width / Zoom, viewport.Height / Zoom,
-viewport.MinDepth, viewport.MaxDepth)`, recalculée au resize. Avec les valeurs par défaut de
-`CameraComponent.InitializeWithWorld` (near `1`, far `1000`) et une caméra posée par `CentreOn` (500 devant le point),
-la fenêtre de profondeur utile est **`[Z du point − 500, Z du point + 499]`**. Les `zOffset` de
-layers d'une map en pixels y tiennent largement ; du contenu hors de cette plage est clippé.
+Projection: `Matrix.CreateOrthographic(viewport.Width / Zoom, viewport.Height / Zoom,
+viewport.MinDepth, viewport.MaxDepth)`, recomputed on resize. With the default values of
+`CameraComponent.InitializeWithWorld` (near `1`, far `1000`) and a camera posed by `CentreOn` (500 in front of the point),
+the useful depth window is **`[Z of the point − 500, Z of the point + 499]`**. The layer `zOffset` values
+of a map in pixels fit well inside it; content outside this range is clipped.
 
-À `Zoom = 1`, un point du plan situé à `DefaultDistance` devant la caméra se projette au même pixel qu'avec une caméra
-perspective (reculée à `z = (hauteur de vue / 2) / tan(FOV / 2)`) — mais **sans déformation
-perspective** sur les layers placés à un autre Z, ce qui est l'intérêt décisif du mode.
+At `Zoom = 1`, a point of the plane located at `DefaultDistance` in front of the camera projects to the same pixel as with a
+perspective camera (pulled back to `z = (view height / 2) / tan(FOV / 2)`) — but **without perspective
+distortion** on the layers placed at another Z, which is the decisive advantage of the mode.
 
 ```csharp
 // CasaEngine.Demos/Demos/TileMapDemo.cs
@@ -83,53 +83,51 @@ game.GameManager.CurrentWorld.AddEntity(entity);
 
 ---
 
-## Mode 3 — World-space 3D (tilemap orientable)
+## Mode 3 — World-space 3D (orientable tilemap)
 
-Sous caméra perspective, la tilemap est un objet 3D de plein droit : elle peut être posée au sol,
-dressée en mur, tournée librement. `TileMapComponent.Draw` choisit son chemin **une fois par draw**
-selon `IsAxisAlignedWorldMatrix(WorldMatrixWithScale)` (6 comparaisons sur les termes hors-diagonale).
+Under a perspective camera, the tilemap is a full 3D object: it can lie on the ground, stand as a wall, be turned freely.
+`TileMapComponent.Draw` chooses its path **once per draw** according to `IsAxisAlignedWorldMatrix(WorldMatrixWithScale)` (6
+comparisons on the off-diagonal terms).
 
-- **Fast path axis-aligned** — rotation identité : chemin historique inchangé (arithmétique
-  position/échelle, culling par plage de tiles via `TryGetVisibleTileRange`). Aucun coût ajouté.
-- **Chemin rotation** — la géométrie locale des chunks est transformée par la matrice monde
-  complète ; le culling se fait chunk par chunk, `BoundingBox` monde contre un `BoundingFrustum`
-  réutilisé (une seule instance, réaffectée par draw).
+- **Axis-aligned fast path** — identity rotation: the historical path, unchanged (position/scale arithmetic, culling by tile
+  range with `TryGetVisibleTileRange`). No added cost.
+- **Rotation path** — the local geometry of the chunks is transformed by the full world matrix; culling is done chunk by chunk,
+  world `BoundingBox` against a reused `BoundingFrustum` (a single instance, reassigned on each draw).
 
-### Sémantique du `zOffset` de layer
+### Semantics of the layer `zOffset`
 
-Les deux chemins ne l'appliquent pas dans le même espace :
+The two paths do not apply it in the same space:
 
-| Chemin | Application du Z de layer |
+| Path | Application of the layer Z |
 | --- | --- |
-| axis-aligned | `worldZ = position.Z + layerZ` — **Z monde, non scalé** |
-| rotation | `Matrix.CreateTranslation(0, 0, layerZ) * worldMatrix` — **espace local, donc scalé** |
+| axis-aligned | `worldZ = position.Z + layerZ` — **world Z, not scaled** |
+| rotation | `Matrix.CreateTranslation(0, 0, layerZ) * worldMatrix` — **local space, therefore scaled** |
 
-`layerZ` vaut `zOffset`, auquel s'ajoute le décalage de la passe de rendu (`RenderPassDepthOffset.DeriveDepthOffset`) pour
-un layer qui porte des métadonnées de profondeur, reste en chunks statiques et n'est pas trié dynamiquement
+`layerZ` is `zOffset`, to which the depth offset of the render pass (`RenderPassDepthOffset.DeriveDepthOffset`) is added for
+a layer that carries depth metadata, stays in static chunks and is not sorted dynamically
 (`TileMapComponent.GetLayerRenderZOffset`).
 
-Même asset, séparation de layers différente selon le chemin. À `LocalScale = 0.05` (cas de
-`TileMap3dDemo`), un `zOffset` de 1 ne sépare plus les layers que de 0.05 unité monde : risque de
-z-fighting. Contourner en augmentant les `zOffset` de l'asset ou l'échelle du composant.
+Same asset, different layer separation depending on the path. At `LocalScale = 0.05` (the case of
+`TileMap3dDemo`), a `zOffset` of 1 separates the layers by only 0.05 world unit: risk of
+z-fighting. Work around it by increasing the `zOffset` values of the asset or the scale of the component.
 
-### Tri des tiles dynamiques
+### Sorting of dynamic tiles
 
-`SpriteRendererComponent` trie les sprites dynamiques par clé de tri explicite quand ils en portent une, sinon par
-`WorldMatrix.Translation.Z` monde (puis `DrawOrder`, ADR-0131), ce qui
-n'est **pas corrélé à la profondeur caméra dès que la map est tournée** (une map au sol a tous ses
-quads à Z monde quasi constant). Sans conséquence en opaque — le depth buffer tranche — mais des
-artefacts d'ordre sont possibles sur des tiles réellement alpha-blended. Le chemin statique (batches
-indexés) n'est pas concerné.
+`SpriteRendererComponent` sorts dynamic sprites by an explicit sort key when they carry one, otherwise by
+world `WorldMatrix.Translation.Z` (then `DrawOrder`, ADR-0131), which is
+**not correlated with the camera depth once the map is rotated** (a map on the ground has all its
+quads at a nearly constant world Z). This has no consequence when opaque — the depth buffer decides — but ordering
+artefacts are possible on tiles that are really alpha-blended. The static path (indexed
+batches) is not concerned.
 
 ### Collisions
 
-Les corps de collision suivent la transformation monde complète : le centre de la tuile, exprimé en
-pixels locaux, est transformé par `WorldMatrixWithScale`, l'orientation venant de
-`WorldMatrixNoScale`. Le debug physique coïncide donc avec le rendu, map tournée ou mise à l'échelle
-comprise.
+The collision bodies follow the full world transform: the centre of the tile, expressed in local
+pixels, is transformed by `WorldMatrixWithScale`, the orientation coming from
+`WorldMatrixNoScale`. The physics debug therefore matches the rendering, with a rotated or scaled map included.
 
 ```csharp
-// CasaEngine.Demos/Demos/TileMap3dDemo.cs — la même map posée au sol puis dressée en mur
+// CasaEngine.Demos/Demos/TileMap3dDemo.cs — the same map laid on the ground, then stood up as a wall
 var groundTileMap = new TileMapComponent();
 groundEntity.RootComponent = groundTileMap;
 groundTileMap.TileMapData = tileMapData;
@@ -140,8 +138,8 @@ var wallTileMap = new TileMapComponent();
 wallEntity.RootComponent = wallTileMap;
 wallTileMap.TileMapData = tileMapData;
 wallTileMap.LocalScale = new Vector3(MapScale);
-// Les quads de tiles sont simple face (normale vers +Z local, CullCounterClockwise) :
-// +90° autour de Y tourne cette normale vers +X monde, face à la caméra par défaut.
+// The tile quads are single-sided (normal towards local +Z, CullCounterClockwise):
+// +90° around Y turns this normal towards world +X, facing the default camera.
 wallTileMap.LocalOrientation = Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathHelper.PiOver2);
 ```
 
@@ -149,56 +147,55 @@ wallTileMap.LocalOrientation = Quaternion.CreateFromAxisAngle(Vector3.UnitY, Mat
 
 ## Mode 4 — Render-to-texture (`TileMapSurfaceComponent`)
 
-Pour mixer une map 2D pixel-perfect avec une scène 3D (écran d'arcade, minimap, affichage
-in-game), la map est peinte offscreen dans son espace ortho naturel, et c'est la *texture résultat*
-qui vit en 3D.
+To mix a pixel-perfect 2D map with a 3D scene (arcade screen, minimap, in-game display), the map is painted offscreen in its
+natural orthographic space, and it is the *resulting texture* that lives in 3D.
 
 `TileMapSurfaceComponent`
 ([TileMapSurfaceComponent.cs](../../CasaEngine/Framework/Rendering/TileMapSurfaceComponent.cs))
-suit le modèle exact de `WorldUIComponent` : ce n'est **pas** un `SceneComponent`, il n'est ni
-attaché à une entity ni sérialisé. C'est un objet `IDisposable` enregistré sur le monde via
-`World.RegisterTileMapSurface` / `UnregisterTileMapSurface` ; sa passe est déclenchée par
-`World.DrawTileMapSurfacesToTextures()`, appelée dans `RenderPipeline.Render` juste à côté de
-`DrawWorldUIToTextures()`, donc avant la passe monde. `World.Clear()` dispose les surfaces.
+follows the exact model of `WorldUIComponent`: it is **not** a `SceneComponent`, it is neither
+attached to an entity nor serialized. It is an `IDisposable` object registered on the world through
+`World.RegisterTileMapSurface` / `UnregisterTileMapSurface`; its pass is triggered by
+`World.DrawTileMapSurfacesToTextures()`, called in `RenderPipeline.Render` right next to
+`DrawWorldUIToTextures()`, therefore before the world pass. `World.Clear()` disposes the surfaces.
 
-Déroulé de la passe : `GraphicsStateGuard` → `Surface.Apply` → clear → installation d'une
-`RenderFrame` ortho cadrant la map (`World.SetCurrentRenderFrame`, restaurée en `finally`) →
-`TileMapComponent.DrawTileMap()` → `SpriteRendererComponent.Flush(in frame)` (le flush vide aussi
-les files pour ne pas empoisonner la passe monde).
+Course of the pass: `GraphicsStateGuard` → `Surface.Apply` → clear → installation of an orthographic
+`RenderFrame` framing the map (`World.SetCurrentRenderFrame`, restored in a `finally`) →
+`TileMapComponent.DrawTileMap()` → `SpriteRendererComponent.Flush(in frame)` (the flush also empties the
+queues so as not to poison the world pass).
 
-Taille du render target : taille de la map en pixels × `Zoom` (entier, ≥ 1), réduite uniformément
-au-delà de `MaximumSurfaceSize` (4096).
+Size of the render target: size of the map in pixels × `Zoom` (integer, ≥ 1), reduced uniformly
+beyond `MaximumSurfaceSize` (4096).
 
-### Opt-in et compteurs
+### Opt-in and counters
 
-`TileMapComponent.SkipMainPassDraw` (bool runtime, non sérialisé, recopié par le constructeur de
-copie) fait sortir `Draw` immédiatement : la map n'est plus dessinée dans la passe monde. La surface
-appelle `DrawTileMap()`, qui ignore le flag.
+`TileMapComponent.SkipMainPassDraw` (runtime bool, not serialized, copied by the copy constructor)
+makes `Draw` return immediately: the map is no longer drawn in the world pass. The surface
+calls `DrawTileMap()`, which ignores the flag.
 
-Attention aux compteurs : quand `SkipMainPassDraw` est actif, `Draw` sort **avant** la remise à zéro
-des compteurs, donc `LastVisitedTileCount`, `LastDrawnTileCount` et `LastStaticBatch*` décrivent la
-dernière passe offscreen, pas la passe monde (valeurs figées sur une map statique).
+Beware of the counters: when `SkipMainPassDraw` is active, `Draw` returns **before** the reset of the
+counters, so `LastVisitedTileCount`, `LastDrawnTileCount` and `LastStaticBatch*` describe the
+last offscreen pass, not the world pass (frozen values on a static map).
 
 ### Invalidation
 
-La surface ne repeint que si nécessaire. Prédicat `ShouldRedraw` : jamais rendue, `Invalidate()`
-explicite, tiles animées présentes, autotiles sales, ou `TileMapComponent.TileRevision` différente
-de la dernière rendue. Une map statique déjà rendue coûte **une comparaison d'entiers par frame et
-zéro travail GPU**.
+The surface repaints only when needed. `ShouldRedraw` predicate: never rendered, explicit `Invalidate()`,
+animated tiles present, dirty autotiles, or `TileMapComponent.TileRevision` different from
+the last rendered one. A static map already rendered costs **one integer comparison per frame and
+zero GPU work**.
 
-`TileRevision` n'est incrémentée que par les mutations passant par le composant (`SetTileReference`
-et compagnie, refresh d'autotiles dans `Update`, `InitializeWithWorld`).
+`TileRevision` is incremented only by mutations that go through the component (`SetTileReference`
+and the like, autotile refresh in `Update`, `InitializeWithWorld`).
 
-> **Limitation** — une écriture directe sur l'asset (`TileMapData.SetTile*`) contourne le composant :
-> les chunks ne sont pas invalidés et la surface reste sur son dernier rendu. Appeler
-> `TileMapSurfaceComponent.Invalidate()` explicitement dans ce cas.
+> **Limitation** — a direct write on the asset (`TileMapData.SetTile*`) bypasses the component:
+> the chunks are not invalidated and the surface stays on its last rendering. Call
+> `TileMapSurfaceComponent.Invalidate()` explicitly in that case.
 
-> **Limitation** — la frame ortho est construite à partir de la position et de l'échelle de la map
-> uniquement : la map routée vers une surface doit être **axis-aligned** (rotation identité). Pour un
-> affichage orienté, tourner le quad qui consomme la texture, pas la map.
+> **Limitation** — the orthographic frame is built from the position and the scale of the map
+> only: the map routed to a surface must be **axis-aligned** (identity rotation). For an oriented
+> display, rotate the quad that consumes the texture, not the map.
 
-Le consommateur doit poser `SamplerState.PointClamp` sur son matériau : la surface n'expose que la
-texture, la politique d'échantillonnage appartient au matériau.
+The consumer must set `SamplerState.PointClamp` on its material: the surface exposes only the
+texture, the sampling policy belongs to the material.
 
 ```csharp
 // CasaEngine.Demos/Demos/TileMapSurfaceScreenDemo.cs
@@ -223,252 +220,256 @@ _tileMapSurface.BindToMaterial(screenMaterial);
 world.RegisterTileMapSurface(_tileMapSurface);
 ```
 
-`Clean()` doit désenregistrer puis disposer la surface.
+`Clean()` must unregister, then dispose the surface.
 
 ---
 
-## Checklist pixel-perfect
+## Pixel-perfect checklist
 
-Pour qu'un texel de tileset couvre exactement un pixel écran :
+For a tileset texel to cover exactly one screen pixel:
 
-1. `Camera2dComponent` sur la vue (jamais une caméra perspective) ;
-2. `PixelSnap = true` ;
-3. `Zoom` entier (×1, ×2, ×3…) — avec une résolution virtuelle, le moteur le pose (voir ci-dessous) ;
-4. `RenderView.ResolutionScale = 1` ;
-5. `SamplerState.PointClamp` sur les matériaux affichant des textures de tiles.
+1. `Camera2dComponent` on the view (never a perspective camera);
+2. `PixelSnap = true`;
+3. integer `Zoom` (×1, ×2, ×3…) — with a virtual resolution, the engine sets it (see below);
+4. `RenderView.ResolutionScale = 1`;
+5. `SamplerState.PointClamp` on the materials that display tile textures.
 
 ### Diagnostic
 
 `PixelPerfectDiagnostics`
 ([PixelPerfectDiagnostics.cs](../../CasaEngine/Framework/Rendering/PixelPerfectDiagnostics.cs))
-évalue le contrat et renvoie un `PixelPerfectDegradation` (`ResolutionScale`, `NonIntegerZoom`).
+evaluates the contract and returns a `PixelPerfectDegradation` (`ResolutionScale`, `NonIntegerZoom`).
 
-- `RenderPipeline` appelle `WarnOnce(view)` : un avertissement est loggé **une seule fois par vue**
-  (flag `RenderView.PixelPerfectWarningLogged`), jamais par frame.
-- `DebugOverlay` ajoute une ligne `PixelPerfect: OK` / `PixelPerfect: degraded (raison)` quand la
-  caméra de la vue est une `Camera2dComponent`. Les chaînes de cette ligne sont des constantes précomposées (`PixelPerfectDiagnostics.DescribeOverlayLine`).
+- `RenderPipeline` calls `WarnOnce(view)`: a warning is logged **once per view**
+  (flag `RenderView.PixelPerfectWarningLogged`), never per frame.
+- `DebugOverlay` adds a line `PixelPerfect: OK` / `PixelPerfect: degraded (reason)` when the
+  camera of the view is a `Camera2dComponent`. The strings of this line are precomposed constants (`PixelPerfectDiagnostics.DescribeOverlayLine`).
 
-> Note : le diagnostic ne s'applique qu'aux caméras avec `PixelSnap` actif. Une `Camera2dComponent`
-> avec `PixelSnap = false` affiche donc `PixelPerfect: OK` dans l'overlay — la ligne signale « le
-> contrat n'est pas rompu », pas « l'image est snappée ».
+> Limit, D12 (open question): the diagnostic reads the zoom and the resolution scale only and ignores the presentation of the view, so a `BufferedFit` view shown at a non-integer factor can report `PixelPerfect: OK`; after a warning it is not raised again for that view. See [the review](../audits/retrodoc-review-cameras-and-views.md).
+
+> Note: the diagnostic applies only to cameras with `PixelSnap` active. A `Camera2dComponent`
+> with `PixelSnap = false` therefore displays `PixelPerfect: OK` in the overlay — the line says "the
+> contract is not broken", not "the image is snapped".
 
 ---
 
-## Résolution virtuelle à facteur entier
+## Integer-fit virtual resolution
 
-Un jeu 2D à image logique fixe (par exemple 320 × 240) la déclare dans le fichier de projet :
+> **PSX imitation:** this feature reproduces a PlayStation hardware behaviour (a fixed-size picture, as the original game showed, enlarged by a whole factor with point sampling and centred in black bands). See [the PSX imitations report](../audits/retrodoc-psx-imitations.md), system S03.
+
+A 2D game with a fixed logical picture (for example 320 × 240) declares it in the project file:
 
 ```json
 "VirtualResolution": { "Width": 320, "Height": 240, "Mode": "IntegerFit" }
 ```
 
-(`ProjectSettings.VirtualResolution`, `VirtualResolutionSettings`). Réglage absent : la vue unique couvre toute la fenêtre,
-comme avant. L'éditeur (gestion externe des vues) n'applique jamais ce réglage.
+(`ProjectSettings.VirtualResolution`, `VirtualResolutionSettings`). Setting absent: the single view covers the whole window,
+as before. The editor (external view management) never applies this setting.
 
-Avec le réglage, hors éditeur, le moteur calcule `VirtualResolutionLayout.Compute(fenêtre, résolution)` :
+With the setting, outside the editor, the engine computes `VirtualResolutionLayout.Compute(window, resolution)`:
 
-- `k = max(1, floor(min(L / largeur, H / hauteur)))` ;
-- l'image fait `largeur·k × hauteur·k`, centrée avec des décalages arrondis par défaut, puis rognée par la fenêtre (une
-  fenêtre plus petite que l'image montre son centre à l'échelle 1) ;
-- 1280 × 960 → ×4 sans bande ; 1920 × 1080 → ×4, image (320, 60, 1280, 960) ; 1280 × 944 → ×3, image (160, 112, 960, 720).
+- `k = max(1, floor(min(W / width, H / height)))`;
+- the image is `width·k × height·k`, centred with offsets rounded down, then cropped by the window (a window
+  smaller than the image shows its centre at scale 1);
+- 1280 × 960 → ×4 with no band; 1920 × 1080 → ×4, image (320, 60, 1280, 960); 1280 × 944 → ×3, image (160, 112, 960, 720).
 
-Ce qu'il en fait (`DefaultRuntimeViewBootstrapper.CreateDefaultView`, `CasaEngineGame.OnScreenResized`) :
+What it does with it (`DefaultRuntimeViewBootstrapper.CreateDefaultView`, `CasaEngineGame.OnScreenResized`):
 
-- `ViewportRect` de la vue unique = le rectangle de l'image ;
-- sa `Camera2dComponent` reçoit `Zoom = k` **et un viewport de la taille du rectangle rogné**, posé après
-  `World.OnScreenResized` (qui a mis toutes les caméras à la taille de la fenêtre) : sans cela la projection
-  `viewport / Zoom` serait calculée sur la fenêtre entière et l'image serait écrasée. La caméra cadre exactement
-  `largeur × hauteur` unités du monde ;
-- le moteur s'abonne à `Window.ClientSizeChanged` : un redimensionnement de l'utilisateur ne fait que changer le
-  back-buffer (il ne réinitialise pas le périphérique), donc la mise en page est refaite à chaque changement. Une fenêtre
-  réduite à rien garde la dernière mise en page ;
-- quand l'image ne couvre pas la fenêtre, tout le back-buffer est effacé en noir avant les vues, à chaque image ;
-- le jeu ne pose plus le zoom de la caméra : le moteur le possède.
+- the `ViewportRect` of the single view = the rectangle of the image;
+- its `Camera2dComponent` receives `Zoom = k` **and a viewport of the size of the cropped rectangle**, set after
+  `World.OnScreenResized` (which sized every camera to the window): without this, the `viewport / Zoom` projection
+  would be computed on the whole window and the image would be squashed. The camera frames exactly
+  `width × height` world units;
+- the engine subscribes to `Window.ClientSizeChanged`: a user resize only changes the
+  back buffer (it does not reset the device), so the layout is redone at each change. A window
+  reduced to nothing keeps the last layout;
+- when the image does not cover the window, the whole back buffer is cleared to black before the views, at each frame;
+- the game no longer sets the zoom of the camera: the engine owns it.
 
-Le contenu en unités du monde (fonds, couches cellulaires, fondus) est dimensionné par la vue de la caméra et ne change
-pas. L'interface MGUI est locale à la vue, découpes comprises : `CasaDrawTransaction` décale chaque rectangle de découpe par l'origine de la
-vue quand il l'écrit dans le ciseau du périphérique (en pixels absolus du tampon) et le ramène à la relecture, et le ciseau du
-périphérique est remis au tampon entier à chaque `ClientSizeChanged` (ADR-0054) ; un écran XAML qui place sa fenêtre d'après les bornes de son bureau les
-recalcule dans `XamlUIScreenBase.OnScreenBoundsChanged(Rectangle)`, appelé par `UIRoot.Update` (via
-`ScreenStack.NotifyScreenBounds`, écrans gelés sous un modal compris) quand ces bornes changent.
+Content in world units (backgrounds, cellular layers, fades) is sized by the view of the camera and does not change.
+The MGUI interface is local to the view, clips included: `CasaDrawTransaction` shifts each clip rectangle by the origin of the
+view when it writes it into the scissor of the device (in absolute pixels of the buffer) and brings it back when reading it, and the scissor of the
+device is reset to the whole buffer at each `ClientSizeChanged` (ADR-0054); a XAML screen that places its window from the bounds of its desktop
+recomputes them in `XamlUIScreenBase.OnScreenBoundsChanged(Rectangle)`, called by `UIRoot.Update` (through
+`ScreenStack.NotifyScreenBounds`, screens frozen under a modal included) when these bounds change.
 
-Limites : `IntegerFit` dessine droit dans le viewport du back-buffer (pas de cible de rendu) ; les modes qui passent par une
-cible sont décrits plus bas ; l'abonnement à `ClientSizeChanged` et l'effacement des bandes demandent un
-périphérique graphique et se vérifient dans un jeu qui tourne. Decisions: see ADR-0048, ADR-0054.
+Limits: `IntegerFit` draws straight into the viewport of the back buffer (no render target); the modes that go through a
+target are described below; the subscription to `ClientSizeChanged` and the clearing of the bands need a
+graphics device and are checked in a running game. Decisions: see ADR-0048, ADR-0054.
 
-## Résolution par monde et rendu dans un buffer (ADR-0087)
+## Per-world resolution and rendering into a buffer (ADR-0087)
 
-Un monde peut déclarer sa propre résolution virtuelle dans son `.world`. Sans ce bloc, celle du projet s'applique :
+A world can declare its own virtual resolution in its `.world`. Without this block, the one of the project applies:
 
 ```json
 "virtual_resolution": { "width": 200, "height": 150, "mode": "BufferedFit" }
 ```
 
-`mode` est facultatif (`IntegerFit` par défaut). Le `Mode` du projet accepte les mêmes valeurs. Le `ScaleUI` d'un monde qui
-a un bloc vient du projet, faux si le projet n'a pas de `VirtualResolution`. La résolution est fixée au chargement du monde,
-quand ses vues sont reconstruites (`WorldVirtualResolutionState`) ; la fenêtre ne change jamais de taille.
+`mode` is optional (`IntegerFit` by default). The `Mode` of the project accepts the same values. The `ScaleUI` of a world that
+has a block comes from the project, false if the project has no `VirtualResolution`. The resolution is fixed when the world is loaded,
+when its views are rebuilt (`WorldVirtualResolutionState`); the window never changes size.
 
-| Mode | Rendu | Présentation |
+| Mode | Rendering | Presentation |
 |---|---|---|
-| `IntegerFit` | Droit dans la fenêtre, caméra au zoom `k` (section précédente) | Facteur entier, bandes noires |
-| `BufferedIntegerFit` | Dans une cible de la taille virtuelle, caméra au zoom 1 | Facteur entier `k`, échantillonnage au plus proche, bandes noires |
-| `BufferedFit` | Dans une cible de la taille virtuelle, caméra au zoom 1 | Facteur `min(L / largeur, H / hauteur)`, taille arrondie par défaut, échantillonnage linéaire, bandes noires |
-| `NativeFit` | Dans une cible de la taille de l'image présentée, en pixels de la fenêtre, qui suit la fenêtre ; caméra à cette taille | Image de `BufferedFit`, copiée 1:1 (au plus proche), bandes noires (ADR-0300) |
-| `LayeredIntegerFit` | Couches 2D dans une cible de la taille virtuelle, passes 3D dans une cible de la taille de l'image présentée qui suit la fenêtre ; caméra perspective à cette taille | Image de `BufferedIntegerFit`, copiée 1:1, bandes noires (ADR-0333, section suivante) ; `.world` seulement |
+| `IntegerFit` | Straight into the window, camera at zoom `k` (previous section) | Integer factor, black bands |
+| `BufferedIntegerFit` | Into a target of the virtual size, camera at zoom 1 | Integer factor `k`, nearest sampling, black bands |
+| `BufferedFit` | Into a target of the virtual size, camera at zoom 1 | Factor `min(W / width, H / height)`, size rounded down, linear sampling, black bands |
+| `NativeFit` | Into a target of the size of the presented image, in window pixels, which follows the window; camera at that size | Image of `BufferedFit`, copied 1:1 (nearest), black bands (ADR-0300) |
+| `LayeredIntegerFit` | 2D layers into a target of the virtual size, 3D passes into a target of the size of the presented image that follows the window; perspective camera at that size | Image of `BufferedIntegerFit`, copied 1:1, black bands (ADR-0333, see "2D layers at the virtual size, 3D at the native size" below); `.world` only |
 
-Un monde peut aussi écarter la résolution du projet : `"virtual_resolution": { "mode": "Window" }`, sans taille. Il n'a
-alors aucune résolution active, sa vue prend toute la fenêtre et suit ses redimensionnements (ADR-0300).
+A world can also override the resolution of the project: `"virtual_resolution": { "mode": "Window" }`, with no size. It then has
+no active resolution, its view takes the whole window and follows its resizes (ADR-0300).
 
-Pour les modes buffer (`DefaultRuntimeViewBootstrapper.CreateDefaultView`, `VirtualResolutionPresenter`) :
+For the buffer modes (`DefaultRuntimeViewBootstrapper.CreateDefaultView`, `VirtualResolutionPresenter`):
 
-- la vue rend dans une `RenderTargetSurface` de la taille virtuelle (de l'image présentée en `NativeFit`, redimensionnée avec
-  la fenêtre), sans `Host` ; ses écrans MGUI et le fondu d'écran s'y dessinent, et lier la cible met le ciseau du
-  périphérique à ses bornes. Leurs bornes sont celles de la cible : à l'échelle 1 en `BufferedIntegerFit` et `BufferedFit` ;
-  en `NativeFit`, un écran piloté par données d'un projet `ScaleUI` prend le facteur entier de la cible pour sa résolution
-  de conception, placé depuis le coin haut gauche (`DataDrivenScreen.ApplyDesignScale` : 4 pour 320 x 240 dans une cible
-  de 1440 x 1080, soit 1280 x 960), et sans `ScaleUI` il est dessiné 1:1 en pixels de la cible ;
-- `VirtualResolutionPresenter` efface tout le back-buffer en noir, puis y dessine la cible dans `PresentedRect`
-  (`VirtualResolutionLayout.ComputePresentation`, non rogné par la fenêtre). Il n'alloue rien par image et remet les états
-  qu'il change ;
-- à chaque redimensionnement, après `World.OnScreenResized`, la caméra revient au viewport de la cible au zoom 1 ; seul le
-  rectangle présenté change, et la cible avec lui en `NativeFit` ;
-- `PresentedRect` est la seule source du pointeur : `ViewManager.ScreenToView`, `InputRouter` et `ViewRenderHost` trouvent la
-  vue dans toute l'image et donnent des positions en pixels de la cible (`WindowToVirtual`) ; un point dans une bande n'a pas
-  de vue ;
-- la vue par défaut possède sa cible : elle est libérée quand la vue est retirée, par exemple au changement de monde.
+- the view renders into a `RenderTargetSurface` of the virtual size (of the presented image in `NativeFit`, resized with
+  the window), with no `Host`; its MGUI screens and the screen fade are drawn into it, and binding the target sets the scissor of the
+  device to its bounds. Their bounds are those of the target: at scale 1 in `BufferedIntegerFit` and `BufferedFit`;
+  in `NativeFit`, a data-driven screen of a `ScaleUI` project takes the integer factor of the target for its design resolution,
+  placed from the top left corner (`DataDrivenScreen.ApplyDesignScale`: 4 for 320 x 240 in a target
+  of 1440 x 1080, i.e. 1280 x 960), and without `ScaleUI` it is drawn 1:1 in pixels of the target;
+- `VirtualResolutionPresenter` clears the whole back buffer to black, then draws the target in `PresentedRect`
+  (`VirtualResolutionLayout.ComputePresentation`, not cropped by the window). It allocates nothing per frame and puts back the states
+  it changes;
+- at each resize, after `World.OnScreenResized`, the camera goes back to the viewport of the target at zoom 1; only the
+  presented rectangle changes, and the target with it in `NativeFit`;
+- `PresentedRect` is the single source of the pointer: `ViewManager.ScreenToView`, `InputRouter` and `ViewRenderHost` find the
+  view in the whole image and give positions in pixels of the target (`WindowToVirtual`); a point in a band has no
+  view;
+- the default view owns its target: it is released when the view is removed, for example when the world changes.
 
-Exemple : `Projects/BufferedResolutionSample`. `BufferedIntegerFit` à `k` donne les mêmes pixels que `IntegerFit` à `k` pour
-un contenu sur des pixels virtuels entiers (`BufferedPresentationGpuTests`).
+Example: `Projects/BufferedResolutionSample`. `BufferedIntegerFit` at `k` gives the same pixels as `IntegerFit` at `k` for
+content on whole virtual pixels (`BufferedPresentationGpuTests`).
 
-Limites : `BufferedFit` est lissé, donc pas exact au pixel ; les composants dessinés après le pipeline (`Line3d`,
-`PhysicsDebug`, `Axis`) restent en coordonnées de fenêtre, par-dessus l'image présentée ; l'éditeur ignore le bloc du monde
-comme le réglage du projet, et ne l'affiche pas encore dans l'inspecteur ; l'effet des ombres sur une vue buffer n'est pas
-vérifié ; modes Fill et Stretch et couleur des bandes toujours reportés. Decision: see ADR-0087, ADR-0300.
+Limits: `BufferedFit` is smoothed, so not pixel-exact; the components drawn after the pipeline (`Line3d`,
+`PhysicsDebug`, `Axis`) stay in window coordinates, over the presented image; the editor ignores the block of the world
+like the setting of the project, and does not show it in the inspector yet; the effect of shadows on a buffer view is not
+checked; Fill and Stretch modes and the colour of the bands are still postponed. Decision: see ADR-0087, ADR-0300.
 
 ---
 
-## Migration d'un monde portant `Camera3dIn2dAxisComponent`
+## Migrating a world that carries `Camera3dIn2dAxisComponent`
 
-`Camera3dIn2dAxisComponent` n'existe plus dans le moteur ; `Camera2dComponent` la remplace (ADR-0011). Un monde
-sérialisé qui porte encore `"type": "Camera3dIn2dAxisComponent"` échoue au chargement : `ElementFactory` résout les
-composants par nom de type et lève `Unknown type`. Il faut le migrer à la main : remplacer le `type` et le `name` par
-`Camera2dComponent`, retirer `fieldOfView`, ajouter les clés que lit `Camera2dComponent.Load`, et écrire la position de la
-caméra dans `coordinates` : le point à centrer, reculé de 500 en z (ADR-0150).
+`Camera3dIn2dAxisComponent` no longer exists in the engine; `Camera2dComponent` replaces it (ADR-0011). A serialized
+world that still carries `"type": "Camera3dIn2dAxisComponent"` still loads: `ElementFactory.LoadComponent` logs the unknown type
+and keeps the node as an unresolved component (ADR-0119), so the entity has no camera. It must be migrated by hand: replace the `type` and the `name` with
+`Camera2dComponent`, remove `fieldOfView`, add the keys that `Camera2dComponent.Load` reads, and write the position of the
+camera in `coordinates`: the point to centre on, pulled back by 500 in z (ADR-0150).
 
 ```json
 "zoom": 1.0,
 "pixel_snap": false
 ```
 
-`Camera2dComponent.Load` ne lit plus de clé `target` (ADR-0150). Un monde qui la porte encore s'ouvre, la clé est signalée
-au journal (`Logs.WriteError`), et la caméra prend sa transformation enregistrée. Pour le migrer : écrire
-(cible.x, cible.y, cible.z + 500) dans `coordinates.position` de la caméra, puis retirer `target`.
+`Camera2dComponent.Load` no longer reads a `target` key (ADR-0150). A world that still carries it opens, the key is reported
+in the log (`Logs.WriteError`), and the camera takes its saved transform. To migrate it: write
+(target.x, target.y, target.z + 500) in `coordinates.position` of the camera, then remove `target`.
 
-Le cadrage X/Y est équivalent à `Zoom = 1` ; seule la fenêtre de profondeur change (voir mode 2).
+The X/Y framing is equivalent to `Zoom = 1`; only the depth window changes (see mode 2).
 
 ---
 
-## Caméra 3D sans plan lointain (éditeur)
+## 3D camera with no far plane (editor)
 
-Les caméras 3D de l'éditeur (caméra d'édition de la vue du monde, aperçus de modèle, matériau, sprite,
-particules et clip d'animation) n'ont pas de plan lointain : `EditorCameraFactory` leur donne
+The 3D cameras of the editor (edit camera of the world view, previews of model, material, sprite,
+particles and animation clip) have no far plane: `EditorCameraFactory` gives them
 `FarPlane = float.PositiveInfinity` (ADR-0121).
 
-- **Projection** : `Matrix.CreatePerspectiveFieldOfView(…, near, +∞)` donne la perspective à lointain infini
-  exacte (`M33 = M34 = -1`, `M43 = -near`). La précision de profondeur dépend du plan proche ; dans les 1 000
-  premières unités, c'est celle d'un lointain de 1 000.
-- **Ce qui lit la profondeur du viewport de la caméra** (`MinDepth`, `MaxDepth`, donc `NearPlane`, `FarPlane`,
-  `ViewDistance`) : la projection et l'enregistrement. `ViewDistance` vaut `+∞`, et l'enregistrement d'une
-  caméra de scène à lointain infini n'est pas pris en charge ; les caméras de l'éditeur ne sont jamais
-  enregistrées.
+- **Projection**: `Matrix.CreatePerspectiveFieldOfView(…, near, +∞)` gives the exact infinite-far perspective
+  (`M33 = M34 = -1`, `M43 = -near`). The depth precision depends on the near plane; within the first 1,000
+  units, it is that of a far plane of 1,000.
+- **What reads the depth of the viewport of the camera** (`MinDepth`, `MaxDepth`, therefore `NearPlane`, `FarPlane`,
+  `ViewDistance`): the projection and the saving of the camera. `ViewDistance` is `+∞`, and saving a scene camera with an
+  infinite far plane is not supported (ADR-0121): `EditorEntityJsonSerializer.SaveCameraComponent` writes `ViewDistance` and the
+  depths of the viewport as the camera holds them, with no finiteness check. The editor cameras are not saved:
+  `EditorCameraFactory.CreateCameraEntity` initialises their hidden entity in the world, and no `AddEntity` call was found for
+  it in `EditorViewportCameraController`, `EditorCameraPreviewView`, `WorldViewportPanel` or the factory.
+- **Culling**: the frustum of `RenderFrame.ViewProjection` has an undefined (NaN) far plane, but its five other
+  planes cull as before. Its far corners are not finite: the tile range of an aligned tilemap
+  (`TileMapComponent.TryGetFrustumSlabBounds`) then keeps the whole range.
+- **Picking rays**: `RayHelper.CalculateRayFromScreenCoordinate` (and `GizmoRay.FromScreen` for the gizmo)
+  unprojects the clip depths 0 and 0.5 in view space, then moves the origin and the direction to world space. The
+  ray reads only the position and the size of the viewport (D13, open question: `ViewManager.ViewToWorldRay` gives a view-local point and the ray also subtracts the `x` and `y` of the camera viewport read from the file, so a non-zero value there shifts it; see [the review](../audits/retrodoc-review-cameras-and-views.md)), stays defined without a far plane, and keeps its precision
+  when the camera is far from the origin, in perspective as in orthographic.
+- **Cubemap sky**: `SkyCubemap.fx` computes `normalize(worldPosition.xyz - EyePosition * worldPosition.w)`,
+  the same direction as before for a finite projection, and defined at infinity.
+- The cameras of play mode and of the runtime keep their far plane.
 
-  > **Unverified:** the sentence on camera registration (what "enregistrement" refers to) could not be matched to a code path; `CameraComponent.IsValidDepthRange` accepts an infinite far plane and `CameraComponent.Load` reads `viewport`, but no writer was found in the camera class.
-- **Culling** : le frustum de `RenderFrame.ViewProjection` a un plan lointain indéfini (NaN), mais ses cinq autres
-  plans cullent comme avant. Ses coins lointains ne sont pas finis : la plage de tuiles d'une tilemap alignée
-  (`TileMapComponent.TryGetFrustumSlabBounds`) garde alors toute la plage.
-- **Rayons de sélection** : `RayHelper.CalculateRayFromScreenCoordinate` (et `GizmoRay.FromScreen` pour le gizmo)
-  déprojette les profondeurs de clip 0 et 0,5 en espace vue, puis passe l'origine et la direction en monde. Le
-  rayon ne lit que la position et la taille du viewport, reste défini sans plan lointain, et garde sa précision
-  quand la caméra est loin de l'origine, en perspective comme en orthographique.
-- **Ciel par cubemap** : `SkyCubemap.fx` calcule `normalize(worldPosition.xyz - EyePosition * worldPosition.w)`,
-  la même direction qu'avant pour une projection finie, et définie à l'infini.
-- Les caméras du mode Play et du runtime gardent leur plan lointain.
+## 2D layers at the virtual size, 3D at the native size (ADR-0333)
 
-## Couches 2D à la taille virtuelle, 3D à la taille native (ADR-0333)
-
-Un monde dont le décor est fait de couches 2D basse résolution (sprites devant une caméra perspective) et dont les
-personnages 3D doivent être nets déclare `"mode": "LayeredIntegerFit"` :
+A world whose scenery is made of low-resolution 2D layers (sprites in front of a perspective camera) and whose 3D
+characters must be sharp declares `"mode": "LayeredIntegerFit"`:
 
 ```json
 "virtual_resolution": { "width": 320, "height": 224, "mode": "LayeredIntegerFit" }
 ```
 
-Une seule vue, un seul `World.Draw`, deux résolutions (`LayeredViewPipeline`, branché par la vue par défaut) :
+One view, one `World.Draw`, two resolutions (`LayeredViewPipeline`, plugged in by the default view):
 
-1. la cible couleur de la taille virtuelle (`LayeredViewTargets.Color`, `Depth24`) est liée et vidée ; le monde est dessiné
-   avec un cadre sur le viewport virtuel (clés de tri 2D et dessins directs du monde en pixels virtuels) ; le fond de vue et
-   les entrées de `SpriteRendererComponent` qui écrivent la profondeur y sont vidés ;
-2. la cible `Single` de la taille virtuelle (`LayeredViewTargets.Depth`, vidée à 1) reçoit la profondeur de fenêtre de ces
-   mêmes entrées, dessinées une seconde fois avec la technique `Depth` de leur effet (`SpriteBatch.fx`, `PsxQuad.fx`,
-   `ScreenTexelSprite.fx` : mêmes texels gardés, même choix de texel) ;
-3. un quad sur toute la cible native (`LayeredComposite.fx`, technique `ColourAndDepth`) copie la couleur et écrit la
-   profondeur depuis le pixel shader (`DEPTH0`), toutes deux agrandies du facteur entier `k` au plus proche : les bords de
-   profondeur sont ceux de la couleur, en pixels virtuels ;
-4. les autres renderers sont vidés dans la cible native avec le cadre natif et la même projection (une projection
-   perspective ne dépend que du rapport largeur/hauteur, que le facteur entier garde) : maillages et leur file
-   transparente, puis, à la place des sprites, leurs entrées translucides (ADR-0170) et `IgnoresDepth` (ADR-0034), à la
-   résolution native, puis particules, lignes 3D, halos, `Renderer2DComponent` et tout renderer ajouté par un projet ;
-5. l'interface est composée dans la cible native, au-dessus de la 3D ; la passe plein écran (portées `View` et `Window`) et
-   la présentation sont celles de `NativeFit`.
+1. the colour target of the virtual size (`LayeredViewTargets.Color`, `Depth24`) is bound and cleared; the world is drawn
+   with a frame on the virtual viewport (2D sort keys and direct draws of the world in virtual pixels); the view background and
+   the entries of `SpriteRendererComponent` that write depth are flushed into it;
+2. the `Single` target of the virtual size (`LayeredViewTargets.Depth`, cleared to 1) receives the window depth of these
+   same entries, drawn a second time with the `Depth` technique of their effect (`SpriteBatch.fx`, `PsxQuad.fx`,
+   `ScreenTexelSprite.fx`: same texels kept, same texel choice);
+3. a quad over the whole native target (`LayeredComposite.fx`, technique `ColourAndDepth`) copies the colour and writes the
+   depth from the pixel shader (`DEPTH0`), both enlarged by the whole factor `k` with point sampling: the depth
+   edges are those of the colour, in virtual pixels;
+4. the other renderers are flushed into the native target with the native frame and the same projection (a perspective
+   projection depends only on the width/height ratio, which the whole factor keeps): meshes and their transparent
+   queue, then, in place of the sprites, their translucent (ADR-0170) and `IgnoresDepth` (ADR-0034) entries, at the
+   native resolution, then particles, 3D lines, halos, `Renderer2DComponent` and any renderer added by a project;
+5. the interface is composed into the native target, above the 3D; the full-screen pass (`View` and `Window` scopes) and
+   the presentation are those of `NativeFit`.
 
-Un maillage derrière une couche 2D opaque est caché par elle, coupé sur ses pixels virtuels ; devant une couche de fond, il
-la couvre avec ses bords natifs. `TargetWidth`, `TargetHeight`, la caméra et `WindowToVirtual` sont en pixels de la cible
-native ; `VirtualResolutionPresenter.LayeredScale` donne `k`. Un écran `ScaleUI` dessiné à la taille virtuelle prend
-exactement `k`.
+A mesh behind an opaque 2D layer is hidden by it, cut on its virtual pixels; in front of a background layer, it
+covers it with its native edges. `TargetWidth`, `TargetHeight`, the camera and `WindowToVirtual` are in pixels of the
+native target; `VirtualResolutionPresenter.LayeredScale` gives `k`. A `ScaleUI` screen drawn at the virtual size takes
+exactly `k`.
 
-Refus : le réglage du projet refuse le mode (il vaut dans un `.world` seulement) ; un monde de ce mode dont
-`environment.color_pipeline` demande `LinearHdr`, la SSAO ou la FXAA échoue au chargement, en nommant le monde et la clé ;
-une caméra qui n'est pas une `PerspectiveCameraComponent` échoue quand la vue la cadre. Une demande `LinearHdr` faite à
-l'exécution (surcharge d'environnement de la vue) est ignorée, avec un avertissement par vue.
+Refusals: the project setting refuses the mode (it applies in a `.world` only); a world of this mode whose
+`environment.color_pipeline` asks for `LinearHdr`, SSAO or FXAA fails to load, naming the world and the key;
+a camera that is not a `PerspectiveCameraComponent` fails when the view frames it. A `LinearHdr` request made at
+run time (environment override of the view) is ignored, with one warning per view.
 
-Coût par image : deux cibles de la taille virtuelle, un second dessin des entrées 2D qui écrivent la profondeur, un quad
-plein à la taille native qui écrit la profondeur depuis le pixel shader ; la cible native est recréée à chaque
-redimensionnement, comme en `NativeFit`.
+Cost per frame: two targets of the virtual size, a second draw of the 2D entries that write depth, a full quad at the
+native size that writes the depth from the pixel shader; the native target is recreated at each
+resize, as in `NativeFit`.
 
-Limites : facteur entier et caméra perspective seulement ; pas de pipeline de couleur HDR, de SSAO ni de FXAA ; les entrées
-translucides et `IgnoresDepth` sont rastérisées à la résolution native et dessinées après toute la 3D, même une entrée
-`IgnoresDepth` dont la clé de tri la placerait avant d'autres sprites ; les lots statiques des tilemaps
-(`TileMapComponent`), dessinés pendant `World.Draw`, vont dans la couleur virtuelle mais pas dans la profondeur reportée,
-donc ne cachent pas la 3D ; un effet de sprite d'un projet sans technique `Depth` est signalé une fois et ses entrées ne
-cachent pas la 3D ; l'écriture de la profondeur depuis le pixel shader est mesurée sur une seule carte
-(`PixelDepthOutputGpuTests`), et `PerLayerResolutionGpuTests` la refait sur chaque machine de test. Exemple :
-`Projects/BufferedResolutionSample`, monde `LayeredWorld`. Decision: see ADR-0333.
+Limits: whole factor and perspective camera only; no HDR colour pipeline, no SSAO, no FXAA; the translucent
+and `IgnoresDepth` entries are rasterised at the native resolution and drawn after all the 3D, even an
+`IgnoresDepth` entry whose sort key would place it before other sprites; the static batches of the tilemaps
+(`TileMapComponent`), drawn during `World.Draw`, go into the virtual colour but not into the carried-over depth,
+so they do not hide the 3D; a sprite effect of a project with no `Depth` technique is reported once and its entries do not
+hide the 3D; the writing of the depth from the pixel shader is measured on a single card
+(`PixelDepthOutputGpuTests`), and `PerLayerResolutionGpuTests` redoes it on each test machine. Example:
+`Projects/BufferedResolutionSample`, world `LayeredWorld`. Decision: see ADR-0333.
 
 ---
 
-## Sprites calés sur la grille de l'écran (ADR-0301)
+## Sprites snapped to the screen grid (ADR-0301)
 
-Un décor fait de couches de `StaticSpriteComponent` à des profondeurs différentes, chacune mise à l'échelle de sa profondeur pour couvrir le même rectangle de l'écran, montre des liserés d'un pixel à une échelle non entière : à un pixel dont le centre tombe sur un bord de texel, deux couches ne choisissent pas le même texel. `"screen_texel_snap": true` sur chaque couche fait choisir le texel par la position du pixel à l'écran, sur une grille commune (`ScreenTexelGrid`, effet `ScreenTexelSprite.fx`).
+A backdrop made of `StaticSpriteComponent` layers at different depths, each scaled to its depth to cover the same rectangle of the screen, shows one-pixel fringes at a non-integer scale: at a pixel whose centre falls on a texel edge, two layers do not choose the same texel. `"screen_texel_snap": true` on each layer makes the texel be chosen by the position of the pixel on the screen, on a common grid (`ScreenTexelGrid`, effect `ScreenTexelSprite.fx`).
 
 ```json
 { "type": "StaticSpriteComponent", "spriteDataName": "backdrop-layer-1", "screen_texel_snap": true }
 ```
 
-- La grille est recalculée à chaque image depuis la matrice monde de l'entrée, la vue, la projection et le viewport : elle suit la taille de la fenêtre. Pour un composant, la chaîne des matrices locales (quad, composant, parents, racine de l'entité parente) est multipliée en double précision, et la vue est refaite en double précision depuis la caméra de l'image (`RenderFrame.Camera`) : loin de l'origine du monde, la vue inversée en simple précision écartait d'un quart de pixel la grille d'une couche proche de la caméra.
-- Origine arrondie au quart de pixel, taille du texel au 1/1024 : l'image peut bouger d'un huitième de pixel.
-- Un sprite tourné autour de l'axe de vue, incliné ou derrière la caméra n'a pas de grille : il est dessiné sans le calage, avec un avertissement unique.
+- The grid is recomputed at each frame from the world matrix of the entry, the view, the projection and the viewport: it follows the size of the window. For a component, the chain of local matrices (quad, component, parents, root of the parent entity) is multiplied in double precision, and the view is redone in double precision from the camera of the frame (`RenderFrame.Camera`): far from the origin of the world, the view inverted in single precision shifted the grid of a layer close to the camera by a quarter of a pixel.
+- Origin rounded to a quarter of a pixel, texel size to 1/1024: the image can move by an eighth of a pixel.
+- A sprite turned around the view axis, tilted or behind the camera has no grid: it is drawn without the snap, with a single warning.
 
-## Ce qu'il ne faut pas faire
+## What not to do
 
 ```text
-- Ne pas ajouter de logique d'espace ou de projection dans TileMapComponent ou les assets TileMap.
-- Ne pas router une tilemap vers Renderer2DComponent / MGUI (screen-space).
-- Ne pas router une tilemap tournée vers TileMapSurfaceComponent.
-- Ne pas compter sur les compteurs de draw d'une map en SkipMainPassDraw pour mesurer la passe monde.
-- Ne pas attendre un rendu pixel-perfect d'une caméra perspective.
+- Do not add space or projection logic in TileMapComponent or the TileMap assets.
+- Do not route a tilemap to Renderer2DComponent / MGUI (screen-space).
+- Do not route a rotated tilemap to TileMapSurfaceComponent.
+- Do not rely on the draw counters of a map in SkipMainPassDraw to measure the world pass.
+- Do not expect a pixel-perfect rendering from a perspective camera.
 ```
 
-## Voir aussi
+## See also
 
-- [tilemaps-gestion-profondeur.md](tilemaps-gestion-profondeur.md) — modèle de profondeur 2D entre tilemap et entities.
-- [../editor/editor-2d-viewport.md](../editor/editor-2d-viewport.md) — mode 2D du viewport de l'éditeur.
+- [tilemaps-gestion-profondeur.md](tilemaps-gestion-profondeur.md) — depth model of 2D between tilemap and entities.
+- [../editor/editor-2d-viewport.md](../editor/editor-2d-viewport.md) — 2D mode of the editor viewport.

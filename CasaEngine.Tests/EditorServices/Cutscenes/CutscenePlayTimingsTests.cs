@@ -305,7 +305,7 @@ public sealed class CutscenePlayTimingsTests
         timings.OnEnded(At(actions[0], 0.1));
         timings.Clear();
 
-        long before = GC.GetAllocatedBytesForCurrentThread();
+        long before = AllocationWindow.Start();
         for (int index = 0; index < actions.Length; index++)
         {
             var notification = At(actions[index], index);

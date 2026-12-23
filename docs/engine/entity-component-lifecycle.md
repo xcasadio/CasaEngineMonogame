@@ -1,7 +1,8 @@
 # Entity component life cycle
 
 > **Status:** Implemented
-> **Verified against:** `e4ad0255`
+> **Verified against:** `81ab6c5be`
+> **Verification:** code, tests, manual check missing
 > **Summary:** The life cycle contract of an entity's components: entry into a world, activation and visibility, begin and end of play, exit, destruction, what the editor does around play, and how a game leaves a world and comes back to it.
 > **Code:** `CasaEngine/Framework/Scene/Entities/Entity.cs`, `CasaEngine/Framework/Scene/World/World.cs`, `CasaEngine.EditorServices/PlayMode/EditorWorldSleepService.cs`, `CasaEngine/Framework/Application/GameManager.cs`, `CasaEngine.Demos/Demos/WorldResumeDemo.cs`
 
@@ -196,6 +197,7 @@ system. `OnEnable` and `OnDisable` are empty in `EntityComponent`, so calling `b
   component, replaced root, rollback) an `OnDisable` (or legacy `OnEnabledValueChange`) that throws is logged and the exit
   goes to its end; nothing reaches the caller. An `OnEndPlay` that throws is logged too, the world proxy's during `Clear`
   included.
+- **`Detach` is not tolerated**: a `Detach` that throws is tolerated only in the rollback of a failed entry. On the other exit paths it reaches the caller; in `World.Clear` it stops `ClearEntitiesCore` before the entity list, the solids, the spatial index and the message bus are emptied, and before the physics context and the player startup settings are released (D14, see [the review](../audits/retrodoc-review-world-and-entities.md), D14).
 - **Toggles propagate**: `IsEnabled`, `ReActivate`, `AddChild` and `RemoveChild` under a disabled parent run the whole
   cascade, then rethrow the first exception.
 - **Begin propagates**: an `OnEnable`, `OnVisibilityChanged` or `OnBeginPlay` that throws goes up to the caller of the
@@ -220,6 +222,7 @@ system. `OnEnable` and `OnDisable` are empty in `EntityComponent`, so calling `b
 - Shipped games are unaffected (they do not use the migrated components), but projects built in the editor feel the
   behaviour changes: voices stop with a disabled parent, disabled entities are not drawn, bodies follow activity instead of
   existence.
+- **Not verified.** The measurements of section 11 given as facts ("Measured in the demo": the number of screens of the active view before B, in B, right after the return and once the app has reopened its own; the state of world A after the return) were not replayed for this document. The `Verification` value `manual check missing` stands for them.
 - A cleared world stays asleep if it was. The editor wakes the edit world at the end of Play and clears its worlds only when
   it closes; a game that keeps a world asleep owns it (section 11).
 

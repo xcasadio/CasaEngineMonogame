@@ -1,0 +1,8 @@
+{
+  "frame_rate": { "numerator": 15, "denominator": 1 },
+  "interpolation": "linear",
+  "keys": [
+    { "frame": 0, "position": [10.5, 1.2, -3.0], "rotation": [0, 0.70710678, 0, 0.70710678], "field_of_view": 0.9 },
+    { "frame": 14, "position": [9.5, 1.2, -3.0], "rotation": [0, 0.70710678, 0, 0.70710678], "field_of_view": 0.9 }
+  ]
+}

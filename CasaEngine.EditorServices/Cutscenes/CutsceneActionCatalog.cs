@@ -20,6 +20,7 @@ public static class CutsceneActionCatalog
     public const string TimingCategory = "Timing";
     public const string MovementCategory = "Movement";
     public const string AnimationCategory = "Animation";
+    public const string EntityCategory = "Entity";
     public const string SpritesCategory = "Sprites";
     public const string CameraCategory = "Camera";
     public const string AudioCategory = "Audio";
@@ -43,6 +44,9 @@ public static class CutsceneActionCatalog
         new(CutsceneActionTypes.FollowPath, MovementCategory),
         new(CutsceneActionTypes.RestoreTransform, MovementCategory),
         new(CutsceneActionTypes.PlayClip, AnimationCategory),
+        new(CutsceneActionTypes.SetVisible, EntityCategory),
+        new(CutsceneActionTypes.FadeEntity, EntityCategory),
+        new(CutsceneActionTypes.PlayEffect, EntityCategory),
         new(CutsceneActionTypes.ShowSprite, SpritesCategory),
         new(CutsceneActionTypes.HideSprite, SpritesCategory),
         new(CutsceneActionTypes.MoveSprite, SpritesCategory),
@@ -51,6 +55,7 @@ public static class CutsceneActionCatalog
         new(CutsceneActionTypes.StartVideoSprite, SpritesCategory),
         new(CutsceneActionTypes.PlayCameraTrack, CameraCategory),
         new(CutsceneActionTypes.StartCameraTrack, CameraCategory),
+        new(CutsceneActionTypes.CameraShot, CameraCategory),
         new(CutsceneActionTypes.PlaySound, AudioCategory),
         new(CutsceneActionTypes.PlayMusic, AudioCategory),
         new(CutsceneActionTypes.StopMusic, AudioCategory),
@@ -114,6 +119,10 @@ public static class CutsceneActionCatalog
             CutsceneActionTypes.MoveBy => new MoveByCutsceneActionData(),
             CutsceneActionTypes.FollowPath => new FollowPathCutsceneActionData(),
             CutsceneActionTypes.RestoreTransform => new RestoreTransformCutsceneActionData(),
+            CutsceneActionTypes.SetVisible => new SetVisibleCutsceneActionData(),
+            CutsceneActionTypes.FadeEntity => new FadeEntityCutsceneActionData(),
+            CutsceneActionTypes.CameraShot => new CameraShotCutsceneActionData(),
+            CutsceneActionTypes.PlayEffect => new PlayEffectCutsceneActionData(),
             CutsceneActionTypes.ExitOnInput => new ExitOnInputCutsceneActionData(),
             _ => throw new ArgumentException($"'{type}' is not an action type of the catalogue.", nameof(type)),
         };

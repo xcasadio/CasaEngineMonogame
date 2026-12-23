@@ -357,16 +357,9 @@ public class CharacterControllerMovementObstacleTests
 
         Assert.Same(obstacleProbe.FirstObstacle, with.Controller.LastContact.H2Obstacle);
         Assert.True(obstacleProbe.Calls >= 2 * (33 + 27 + 66 * 2), "the series must include a contact tick and pushes against the probe");
-        if (baseline == 0)
-        {
-            Assert.Equal(0, withObstacle);
-        }
-        else
-        {
-            Assert.True(withObstacle <= baseline, $"with probe {withObstacle} bytes, without {baseline} bytes");
-        }
-
-        Assert.Equal(baseline, withNeverBlocking);
+        Assert.Equal(0, baseline);
+        Assert.Equal(0, withObstacle);
+        Assert.Equal(0, withNeverBlocking);
     }
 
     private static long MeasureHundredSteps(Rig rig, Vector3 start)

@@ -2,7 +2,7 @@
 
 ## Why
 
-Deux manques mesurés par un projet qui se sert du moteur, avec la boîte de dialogue livrée par le changement `add-world-anchored-dialogue-and-screen-input-policy` (ADR-0345 à ADR-0349, fusionné dans `main`, pas encore archivé) :
+Deux manques mesurés par un projet qui se sert du moteur, avec la boîte de dialogue livrée par le changement `add-world-anchored-dialogue-and-screen-input-policy` (ADR-0391 à ADR-0395, fusionné dans `main`, pas encore archivé) :
 
 1. **La boîte de dialogue ne peut pas être avancée par le joueur sans lire les périphériques.** Elle est modale et coupe l'entrée de jeu, mais n'a pas d'entrée propre pour « continuer ». Mesuré par le projet : boîte ouverte, trois appuis sur la touche de l'action de jeu « confirmer », aucune lecture de l'action côté jeu, la boîte reste ouverte et la séquence attend. La démo du moteur contourne en lisant le clavier et la manette directement, ce qu'un jeu ne doit pas faire.
 2. **Un écran écrit en code ne suit pas l'échelle de conception.** Dans une vue `LayeredIntegerFit` (ADR-0333) d'un projet `ScaleUI`, seuls les écrans pilotés par données prennent le facteur entier ; la boîte de dialogue (et tout écran dérivé de `XamlUIScreenBase`) est dessinée à l'échelle 1. Mesuré par le projet à 960 × 672 : décor à l'échelle 3, boîte à l'échelle 1.
@@ -35,7 +35,7 @@ Faits vérifiés à `main` = `59e3f0065` (MGUI `1119c961`) :
 - **Action « continuer » de la boîte (option (b), recommandée)** : la boîte consomme elle-même l'action d'UI `Submit` du mapping d'UI quand elle est l'écran du dessus et n'a pas de choix affichés. Un appui pendant la frappe la termine ; un appui sur une ligne entière lève un événement `ContinueRequested` vers le jeu ; si le jeu ne s'y abonne pas, la boîte se ferme (`Close()`, avec son animation) et signale `Closed` à la fin. Une aide relie la boîte à `YarnDialogueRunner.Continue`. Désactivable (`ContinueOnSubmit`, vrai par défaut seulement si le changement est jugé sans rupture, voir O1).
 - **Boîte non modale en option (option (a), gardée en option)** : `IsModal` réglable à la construction, vrai par défaut ; non modale, la boîte laisse l'entrée au jeu, qui appelle `CompleteReveal` et `Close`. Proposée seulement si l'auteur confirme le besoin (O2) ; retirée par sa réponse, hors périmètre.
 - **Échelle de conception pour tout écran** : `UIRoot` connaît la résolution de conception du projet (`ScaleUI`) et en calcule le facteur entier sur ses bornes ; tout `XamlUIScreenBase` peut le lire et le recevoir à chaque changement de bornes ; un écran qui le demande voit sa fenêtre mise à l'échelle comme un `DataDrivenScreen`. `DataDrivenScreen` lit la même source, sans changement de comportement. `DialogueScreen` le suit : ses bornes, marges et placements passent en pixels de conception.
-- **Démo, documentation et ADR** : ADR-0364 (action « continuer » de la boîte) et ADR-0365 (échelle de conception de tout écran).
+- **Démo, documentation et ADR** : ADR-0410 (action « continuer » de la boîte) et ADR-0411 (échelle de conception de tout écran).
 
 Aucun format d'asset ne change. Les changements d'API sont additifs ; le comportement par défaut de la boîte change seulement si O1 est tranchée ainsi.
 
@@ -60,5 +60,5 @@ Aucune dans `openspec/specs/` : la capacité `dialogue-window` du changement `ad
 - **MGUI** : rien, sauf si O3 demande un crochet `Submit` sans mapping (plan propre au sous-module).
 - **Tests** : `CasaEngine.Tests/Dialogue/`, `CasaEngine.Tests/UI/`.
 - **Démo** : `CasaEngine.Demos/Demos/WorldDialogueDemo.cs` cesse de lire les périphériques ; une vue `LayeredIntegerFit` avec `ScaleUI` montre la boîte à l'échelle du décor.
-- **Docs** : `docs/engine/dialogue-choices-and-bitmap-fonts.md`, `docs/engine/data-driven-screens.md`, ADR-0364 et ADR-0365 dans `docs/decisions/` (dernier dans `main` : 0355 ; numéros 0364 et 0365 fixés par la demande, d'autres chantiers non fusionnés en prennent entre les deux).
+- **Docs** : `docs/engine/dialogue-choices-and-bitmap-fonts.md`, `docs/engine/data-driven-screens.md`, ADR-0410 et ADR-0411 dans `docs/decisions/` (dernier dans `main` : 0355 ; numéros 0364 et 0365 fixés par la demande, d'autres chantiers non fusionnés en prennent entre les deux).
 - Aucune nouvelle dépendance. Aucun changement de l'éditeur.

@@ -1,7 +1,8 @@
 # Editor message boxes
 
 > **Status:** Implemented
-> **Verified against:** `6d3557a9`
+> **Verified against:** `354bcf49c`
+> **Verification:** code, build, tests, manual check missing
 > **Summary:** Every question and message of the editor is an MGUI message box shown one at a time over the editor desktop, and every modified document asks to save before its changes are lost.
 > **Code:** `CasaEngine.Editor/Controls/EditorMessageBoxes.cs`, `EditorMessageBoxQueue`, `CasaEngine.Editor/History/ModifiedScreenCloseCoordinator.cs`, `ModifiedScreensExitCoordinator`, `ModifiedDocumentsGate`
 
@@ -14,8 +15,7 @@ in the editor theme, while the game loop keeps running. Decisions: [ADR-0041](..
 - One box at a time, in the order the questions were asked; the next one opens when the previous one is answered.
 - While a box is open, nothing else of the editor takes input: docked and floating panels, menus, the viewports and the
   editor shortcuts (Ctrl+S, Ctrl+Z, F5...) are blocked.
-- Keyboard: Enter (or Space) activates the focused button, which is the default one when the box opens; Tab moves
-  between buttons; Escape chooses the cancel button.
+- Keyboard: the default button has the focus when the box opens, and Enter answers with it ("Yes" for a question, "Save" for a save question); Escape chooses the cancel button ("No", or "Cancel"). Space and Tab are MGUI behaviour that this pass did not trace.
 - Labels: plain messages have "OK"; delete confirmations "Yes" / "No"; save questions "Save" / "Don't Save" / "Cancel".
   No icons.
 
@@ -63,7 +63,7 @@ tile map and the animation clip are not modifiable and never ask.
 | Closing a modified document (tab, Close Others, Close All, floating tab, auto-hide drawer, whole floating window) | `Close <Kind>`, "Save changes to '<title>' before closing?" | `ModifiedScreenCloseCoordinator` (`CasaEngine.Editor/History`) | `MGDockHost.ClosePanel(panel)`; for a whole floating window, `TryCloseWindow()` on it again, which asks about its next modified document |
 | Quitting with modified documents or a modified world (File > Exit, window close button) | `Quit`, "Save changes to the modified documents before quitting?" followed by the list `- <Kind>: <title>` (the world is `World: <name>`) | `ModifiedScreensExitCoordinator` (`CasaEngine.Editor/History`) | `Game.Exit()` again; that one exit is let through |
 | Opening or creating another project while documents or the world are modified | `Open Project`, "Save changes to the modified documents before opening another project?" followed by the same list | `ModifiedDocumentsGate` (`CasaEngine.Editor/History`), asked once the project is chosen in the launcher, before loading | The queued open or create action runs; Cancel keeps the current project and does not reopen the launcher |
-| Opening a world while the current one is modified | `GameEditor.AskSaveBeforeOpeningWorld` | `GameEditor` | `OpenWorldAsset(fullPath, unsavedChangesHandled: true)`, which redoes every other check |
+| Opening a world while the current one is modified | `Open World`, "The current world has unsaved changes." then a blank line and "Save the project before opening '<world name>'?" (`GameEditor.AskSaveBeforeOpeningWorld`) | `GameEditor` | `OpenWorldAsset(fullPath, unsavedChangesHandled: true)`, which redoes every other check |
 
 "Close All" and "Close Others" ask each modified document in turn; Cancel keeps that document only. A whole floating
 window stops at its first modified document and retries after each document it closed; Cancel or a failed save stops
@@ -78,7 +78,7 @@ When another project is loaded, every open document of the previous project is c
 abandoned according to the answer), so none stays open with the paths of the old project.
 
 Under editor automation, nothing is asked on any of the three paths: the exit logs `[Automation] Exiting with N modified
-document(s) abandoned`.
+document(s) abandoned`. "Under automation" is `EditorAutomationOptions.HasAutomation`: an editor started with only `--project`, `--open-asset` or `--remote` still asks.
 
 ## Limits
 
@@ -88,15 +88,12 @@ document(s) abandoned`.
 - No icons in the boxes.
 - The question lists and texts are fixed when the question is queued: a quit question queued behind another question
   lists the documents modified at the time the user asked to quit.
-> **Unverified:** whether text typed in a field and not yet validated counts as a change (the document says it does not, except for the cutscene and the audio mixer); not checked per panel.
-
-- Text typed in a field and not yet validated is not counted as a change, except for the cutscene and the audio mixer.
-> **Unverified:** the behaviour of documents after `Reset Layout` / `Load Layout` stated in the next bullet was not traced in the dock host code.
-
-- After `Reset Layout` or `Load Layout`, open documents lose their tab but stay open: they are saved by "Save project"
-  and listed when quitting. Opening the asset again from the Content Browser brings the tab back.
-- Opening an asset whose document is already open and modified never reloads the file: the unsaved changes are kept
-  and the log says "Unsaved changes kept for <path>".
+- Text typed in a field and not yet validated counts as a change for two kinds only. The cutscene: its pending text is written before the document is asked (`GameEditor.CreateCutsceneSavableDocument`), when that cutscene is the one shown in the details panel. The audio mixer: `AudioMixerPanel.IsDirty` includes a numeric field with changes not written yet. For every other kind, the condition reads the history state and the panel flag only (`GameEditor.Is<Kind>DocumentModified`).
+- After `Reset Layout`, open documents lose their tab but stay open: they are saved by "Save project" and listed when quitting (the dock reset replaces only the docked tree, `GameEditor.ResetDockLayoutToDefault`; the comment of `CloseAllDocumentsOfCurrentProject` states the same). Opening the asset again from the Content Browser docks the tab again. After `Load Layout`, seven kinds of documents get a tab that reads "Panel unavailable" instead of their content (D7 of [the review](../audits/retrodoc-review-editor-shell.md)).
+- Opening an asset whose document is already open and modified keeps the unsaved changes for a screen, a sound, a material, a particle, an Animation2D document, a texture, a static model, an audio mixer, a cutscene and an entity asset: the open route reloads the file only when it creates the panel (`GameEditor` open routes, `if (createdPanel)`). Only the screen and the sound write a message, the log line "Unsaved changes kept for <path>"; the other kinds do nothing visible. The sprite is an exception: its route reloads the file when the panel flag `IsDirty` is false, and a sprite modified through the history does not raise that flag, so reopening it reads the file and loses those changes (D24 of [the sprites review](../audits/retrodoc-review-sprites.md)). The TileMap route calls `LoadAsset` on every opening, without testing the panel state. Nothing is lost, because the tile map document cannot be modified, but reopening it reads the file again and resets the view: zoom, position, layer visibility and selected layer (`TileMapEditorPanel.LoadAsset`; D23 of [the tile maps review](../audits/retrodoc-review-tilemaps.md)).
+- The status-text line "Unsaved changes kept for <path>" of the material, particle and Animation2D panels is a different case: it comes from `ReloadFromDisk` of those panels when a modified document refuses the reload (`GameEditor.OnEditorAssetSaved` calls it on the material and particle panels after an asset save), not from opening the asset again.
+- A second quit request while the quit question is open cancels the exit again without asking twice (`ModifiedScreensExitCoordinator.OnExiting`). A second project open requested while its question is open is ignored, without a message (`ModifiedDocumentsGate.Request`).
+- The questions rely on the modified state of the history. Past 100 history entries, undoing to the start can mark a modified document as unmodified, and no question is asked (D2); a closed Animation2D document keeps its history, so a reopened one can show as modified without a change (D3).
 - Closing a project's documents on a project switch happens before loading: if the load then fails, the documents of
   the previous project are already closed.
 - To be checked by hand in the running editor (automated tests cover the logic, not the clicks): each close gesture,
