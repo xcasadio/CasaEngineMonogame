@@ -90,10 +90,12 @@ Documents : « Docs » donne les pages à corriger dans le même commit, avec le
   - Fichiers : `ContentBrowserTrashService.cs`, `FileOperationService.cs`, `ContentBrowserPanel.cs` (`ExecutedContentBrowserCommand`).
   - Test, dans `FileOperationServiceTests` : fichier puis dossier recréé, contenu intact après l'annulation, élément toujours dans la corbeille ; deux éléments dont un occupé, aucun restauré ; annulation refusée puis rétablissement, aucun fichier touché ; destination libérée, la nouvelle annulation réussit.
   - Docs : `docs/editor/content-browser.md:122` et `:226`.
-- [ ] ⏳ 4.2 S07-D14 : New Project refuse un dossier occupé (décision 11). Commit : `fix(editor): refuse to create a project over an existing one`.
+- [ ] 🧪 4.2 S07-D14 : New Project refuse un dossier occupé (décision 11). Commit : `fix(editor): refuse to create a project over an existing one`.
   - Fichiers : `EditorProjectAuthoringService.cs`, `ProjectLauncherWindow.cs`, `GameEditor.cs` (`QueueProjectCreate`).
   - Test, dans `EditorProjectAuthoringServiceTests` : un cas par fichier témoin, et un projet d'un autre nom seul est accepté ; aucun octet du dossier ne change et le projet ouvert reste ouvert ; un dossier vide est accepté. À la main : le lanceur affiche le refus et reste ouvert.
   - Docs : `gameplay-csproj-scaffolding.md:138`, `scripting-and-coroutines-editor.md:117`, `docs/architecture/scripting-and-coroutines.md:225`, `editor-shell.md:45` ; relire `docs/tutorials/first-world-in-the-editor.md`.
+  - Échec avant correctif (2026-12-23) : `CreateProject_InAFolderThatHoldsAProject_IsRefused_AndChangesNothing`, 3 cas (`Assert.Throws` sans exception). Après : `EditorProjectAuthoringServiceTests` 19/19. Le tutoriel ne parle pas de New Project : inchangé.
+  - 🧪 À la main : dans le lanceur, New Project sur un dossier qui contient un projet affiche le refus et le lanceur reste ouvert.
 - [ ] ⏳ 4.3 S09-D24 : ne plus réécrire le `.texture` d'une autre image (décision 12). Commit : `fix(import): do not overwrite the texture asset of another image`.
   - Fichiers : `EditorAssetImportService.cs`.
   - Test, dans `EditorAssetImportServiceTests` : `wood.png` et son `.texture` présents, importer `wood.jpg` ; l'ancien `.texture` est inchangé et le nouveau désigne `wood.jpg`. Deux images de même nom de base dans un seul import. Réimporter la même image n'ajoute pas de fichier.

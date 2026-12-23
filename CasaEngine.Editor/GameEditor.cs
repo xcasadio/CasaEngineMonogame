@@ -3093,6 +3093,14 @@ public partial class GameEditor : Game, IObservableUpdate
     {
         _projectSwitchGate.Request(() => _pendingProjectLauncherAction = () =>
         {
+            // Checked again before the documents of the current project are closed: the folder may have changed.
+            if (EditorProjectAuthoringService.FindExistingProjectFile(projectName, path) is { } existingFile)
+            {
+                _messageBoxes.ShowMessage("New Project",
+                    EditorProjectAuthoringService.DescribeOccupiedProjectFolder(existingFile), OpenProjectLauncher);
+                return;
+            }
+
             CloseAllDocumentsOfCurrentProject();
             try
             {
