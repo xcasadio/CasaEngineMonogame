@@ -10,6 +10,13 @@ Trois défauts antérieurs de l'éditeur d'écrans, trouvés par les relectures 
 | Réouverture | Rouvrir un écran non modifié recrée ses nœuds sans vider l'historique : annuler ou rétablir vise les anciens nœuds. | `GameEditor.cs:5950-5960` |
 | Enveloppe de racine | Envelopper la racine (duplication ou collage) puis enregistrer perd les commentaires XAML. | `UIScreenXamlSerializer.cs:41` |
 
+Deux défauts ajoutés le 2026-12-23 (relecture finale de `fix-editor-data-loss`) :
+
+| Défaut | Ce qui se passe | Où |
+|---|---|---|
+| Sprite restauré | Un sprite modifié, supprimé, dont le nom est repris puis restauré en `s_2.sprite`, garde dans son onglet l'ancien chemin : Ctrl+S écrase le nouveau `s.sprite`. Les autres inspecteurs d'assets gardent aussi le chemin lu à l'ouverture. | `SpriteAssetInspectorPanel.cs` (`TrySaveLoadedAsset`) |
+| « Project saved » | Journalisé même quand un document n'a pas pu être enregistré. | `GameEditor.cs` (`SaveCurrentProjectCore`) |
+
 ## What Changes
 
 Contenu approuvé par l'auteur le 2026-12-23 (« corrige aussi le défaut des propriétés Binding après ce plan », « d'accord pour les deux »).
@@ -17,6 +24,9 @@ Contenu approuvé par l'auteur le 2026-12-23 (« corrige aussi le défaut des pr
 - Affecter une valeur à une propriété remplace aussi son binding. Annuler rend l'état exact d'avant ; la copie d'un nœud garde le binding.
 - Recharger un écran depuis ses fichiers, à la réouverture comme après un changement externe, vide son historique d'annulation.
 - Envelopper la racine puis enregistrer garde les commentaires XAML.
+
+- Un inspecteur d'asset écrit au chemin actuel de son asset dans le catalogue ; sans chemin établi, l'enregistrement est refusé avec un message.
+- « Project saved » n'est journalisé que si tout est enregistré, sinon un avertissement nomme ce qui reste modifié ; le résultat de `project.save` ne change pas.
 
 ### Hors périmètre
 

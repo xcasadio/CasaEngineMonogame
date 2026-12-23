@@ -18,6 +18,11 @@ Validation commune : `dotnet build CasaEngine.Editor.MonoGame.sln`, tests ciblé
   - Échec avant correctif (2026-12-23) : 5 cas de `UIScreenRootWrapperCommentsTests` sur 5 rouges. L'ajout sous une racine feuille écrivait en plus un `TextBlock` racine portant les attributs et les enfants de l'enveloppe. Après : 970/970 sur `ScreenEditor.`, `UIScreen*`, `UI.` et `InspectorPendingEditTests`, hors `Graphics` ; build de `CasaEngine.Editor.MonoGame.sln` sans erreur.
   - 🧪 À la main : dupliquer la racine `StackPanel` d'un écran commenté, enregistrer, relire le fichier et rouvrir l'écran.
 
+Ajoutées avec l'accord de l'auteur le 2026-12-23, après la fusion de `fix/editor-data-loss` (documents corrigés).
+
+- [ ] ⏳ 4. Sprite restauré sous un nom libre. Commit : `fix(editor): save an open sprite to its current path after a restore`.
+- [ ] ⏳ 5. Message « Project saved ». Commit : `fix(editor): log project saved only when everything was saved`.
+
 ## Points ouverts
 
 Aucun.
