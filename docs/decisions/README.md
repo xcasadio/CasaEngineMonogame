@@ -399,6 +399,8 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0388](0388-catalogue-typed-game-data-with-explicit-schemas.md) | Catalogue typed game data with explicit schemas | Accepted | 2026-12-23 |
 | [ADR-0389](0389-documentation-categories-verification-line-and-coverage-tracker.md) | Documentation categories, verification line and coverage tracker (amends ADR-0173) | Proposed | 2026-12-22 |
 | [ADR-0390](0390-gpu-test-host-owns-no-leaking-window.md) | The GPU test host leaks no USER object and creates no window at discovery | Proposed | 2026-12-23 |
+| [ADR-0391](0391-a-spline-is-control-points-with-free-data-in-an-exact-file.md) | A spline is raw control points with free data, saved in a file that keeps every bit | Proposed | 2026-12-23 |
+| [ADR-0392](0392-spline-changes-have-a-revision-and-an-edit-session.md) | Spline changes are read through a revision and an edit session, and components share the asset | Proposed | 2026-12-23 |
 
 Renumbering of 2026-11-20: the two local camera records were numbered ADR-0144 and ADR-0145 until origin/main, which had published other decisions under those numbers, was merged. A camera record still written on an unmerged branch follows the same shift of three (0146 becomes 0149, 0147 becomes 0150).
 

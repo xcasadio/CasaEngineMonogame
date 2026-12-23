@@ -174,10 +174,12 @@ En parallèle : 1.2 et 2.1 ; puis 2.2, 2.3 et 3.1 ; puis 3.2 et 4.1. La tâche 5
 
   > Validation (2026-12-23) : `dotnet build CasaEngine.MonoGame.sln` : 0 erreur. Tests Splines, `DemoInputConfigurationTests` et `DemoMainMenuTests` : 199 réussis sur 199. Démo lancée quatre fois avec capture, code de sortie 0, aucune erreur ni alerte dans `log.txt`. Observé sur les captures : la courbe, la plage orange, les deux marqueurs et le cube qui change de taille ; pendant le geste, la ligne suit le point et les bornes restent sur l'ancien tracé ; après validation, les bornes sont sur le nouveau tracé ; après annulation, le point revient à (5 ; 1 ; -4,5) et le tracé est celui du départ. Les gestes ont été joués par la variable `CASAENGINE_SPLINE_DEMO_SAMPLE` (`hold`, `commit`, `cancel`), ajoutée à la démo comme dans les autres. Reste à faire : l'auteur essaie Espace et C (ou A et X) et regarde le cube avancer.
 
-- [ ] ⏳ 5.2 Écrire ADR-0391 (modèle de données, marqueurs, format, écriture exacte des `float`) et ADR-0392 (révision, session d'édition, instance partagée et `RuntimeSpline`), avec le skill `adr`. Statut `Proposed`. Mettre à jour `docs/decisions/README.md`.
+- [x] ✅ 5.2 Écrire ADR-0391 (modèle de données, marqueurs, format, écriture exacte des `float`) et ADR-0392 (révision, session d'édition, instance partagée et `RuntimeSpline`), avec le skill `adr`. Statut `Proposed`. Mettre à jour `docs/decisions/README.md`.
 
   Validation : `bash Tools/check-docs.sh --strict` sans violation sur les fichiers touchés.
   Commit : `docs(decisions): record the spline model and its change notification`
+
+  > Validation (2026-12-23) : ADR-0391 et ADR-0392 ecrits (Proposed) et indexes. `bash Tools/check-docs.sh --strict` a ete lance sur tout l'arbre puis avec `--only` : arrete dans les deux cas sans resultat (plus de 30 min et 500 s, chaque processus lance coute environ 1,5 s sur la machine chargee). Les memes controles (index, liens, chemins cites, en-tetes, ligne Verification) refaits en un seul processus Python : aucune violation dans les ADR et leur index ; 20 violations ailleurs, toutes des documents encore a ecrire (5.3 et trois autres changements proposes) sauf un lien casse anterieur dans `docs/tasks/bound-screens-tasks.md`.
 
 - [ ] ⏳ 5.3 Écrire `docs/engine/splines.md` et `docs/architecture/splines.md` avec le skill `documentation-write`. Mettre à jour `docs/engine/assets.md`, `docs/engine/demos-and-samples.md` (nombre de démos compris), les deux index, `docs/images/README.md` et une nouvelle ligne de `docs/documentation-coverage.md`. Le guide couvre :
   - la création par code et par fichier, l'évaluation, la vitesse constante, les données libres ;
