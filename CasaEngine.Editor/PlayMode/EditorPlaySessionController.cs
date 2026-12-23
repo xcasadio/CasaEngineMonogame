@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using CasaEngine.Core.Logging;
 using CasaEngine.Framework.Audio;
 using CasaEngine.Framework.Audio.Mixing;
@@ -46,10 +47,16 @@ internal sealed class EditorPlaySessionController : IEditorPlaySessionController
             return false;
         }
 
-        // Before anything changes: a project that names a mapping it does not have refuses the session.
-        if (game.InputComponent != null)
+        // The mapping first: a setting of the player may change its buttons.
+        if (!TryLoadPlayerInputMappings(game))
         {
-            game.LoadPlayerInputMappings();
+            return false;
+        }
+
+        if (!EditorUserSettingsSession.TryStart(game))
+        {
+            game.InputComponent?.PlayerInputMappings.Clear();
+            return false;
         }
 
         var playWorld = EditorWorldPlaySnapshot.CreatePlayWorld(editWorld);
@@ -67,6 +74,26 @@ internal sealed class EditorPlaySessionController : IEditorPlaySessionController
         Logs.WriteInfo($"Play mode started on world '{_playWorld.Name}'.");
         SessionStarted?.Invoke();
         return true;
+    }
+
+    // False, with the reason in the log, when the project names a player input mapping it does not have or that is refused.
+    private static bool TryLoadPlayerInputMappings(CasaEngineGame game)
+    {
+        if (game.InputComponent == null)
+        {
+            return true;
+        }
+
+        try
+        {
+            game.LoadPlayerInputMappings();
+            return true;
+        }
+        catch (Exception exception) when (exception is InvalidDataException or InvalidOperationException or IOException)
+        {
+            Logs.WriteError($"Play mode: the player input mapping of the project is refused. {exception.Message}");
+            return false;
+        }
     }
 
     public void StopSession()
@@ -92,6 +119,7 @@ internal sealed class EditorPlaySessionController : IEditorPlaySessionController
                 game.InputComponent?.PlayerInputMappings.Clear();
                 game.GameManager.TimeScale = 1f;
                 game.ExecutionPolicy = GameplayExecutionPolicies.EditorPreview;
+                EditorUserSettingsSession.Stop();
             }
 
             // The edit world wakes after the play world was cleared (its listener is gone), then it is current again.

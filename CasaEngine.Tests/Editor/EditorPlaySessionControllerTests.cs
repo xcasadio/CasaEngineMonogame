@@ -128,7 +128,7 @@ public class EditorPlaySessionControllerTests
         try
         {
             settings.PlayerInputMapping = "absent-" + Guid.NewGuid().ToString("N");
-            Assert.Throws<InvalidOperationException>(() => session.Controller.StartSession());
+            Assert.False(session.Controller.StartSession());
         }
         finally
         {

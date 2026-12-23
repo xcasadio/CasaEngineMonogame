@@ -17,6 +17,7 @@ using CasaEngine.Framework.Input;
 
 using CasaEngine.Framework.Configuration.Project;
 using CasaEngine.Framework.Particles.Authoring;
+using CasaEngine.Framework.UserSettings;
 using MGUI.Shared.Rendering;
 using System.Diagnostics;
 using EventArgs = System.EventArgs;
@@ -661,10 +662,12 @@ public class CasaEngineGame : Game, IObservableUpdate
         // Needs the loaders, and comes before base.Initialize(): a UIRoot reads it when its view is added.
         UIInputMapping = LoadUIInputMapping();
 
-        // The editor loads them when a play session starts.
+        // Need the loaders and the audio component, and come before the first world. The mapping is first: a setting of the
+        // player may change its buttons. The editor starts both with each play session.
         if (!ExecutionPolicy.UseExternalViewManagement)
         {
             LoadPlayerInputMappings();
+            ProjectUserSettings.StartGame(GameSettings.UserSettings, RuntimeContext.ProjectSettings, AssetContentManager, AudioSystemComponent.Service);
         }
 
         // Keep the raw TTF bytes so MGUI can share the same FontSystem instance and sizing calibration.
@@ -699,7 +702,7 @@ public class CasaEngineGame : Game, IObservableUpdate
 
     /// <summary>
     /// Gives each player its copy of the gameplay mapping the project names (ADR-0398), or none when the project names none.
-    /// Called once at startup by the game, and at the start of each play session by the editor.
+    /// Called at startup by the game and at the start of each play session by the editor, before the player settings start.
     /// </summary>
     /// <exception cref="InvalidOperationException">The project names a mapping it does not have, or that cannot be read.</exception>
     public void LoadPlayerInputMappings()

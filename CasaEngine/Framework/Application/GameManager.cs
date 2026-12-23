@@ -23,6 +23,7 @@ public class GameManager
     private const string SoundAssetType = "sound";
     private const string FontAssetType = "fnt";
     private const string ButtonsMappingAssetType = "buttonsmapping";
+    private const string UserSettingsAssetType = "usersettings";
     private const string CutsceneAssetType = "cutscene";
     private const string TextureAssetType = "texture";
 
@@ -562,6 +563,17 @@ public class GameManager
         return IsCataloguedAs(assetInfo, ButtonsMappingAssetType)
             ? assetInfo
             : throw new InvalidOperationException($"No buttons mapping asset '{assetIdOrName}' is registered in this project.");
+    }
+
+    /// <summary>The declaration of the player settings the name or id designates (ADR-0396).</summary>
+    /// <exception cref="InvalidOperationException">The project has no such declaration.</exception>
+    internal static AssetInfo FindUserSettingsAsset(string assetIdOrName)
+    {
+        var assetInfo = FindAsset(assetIdOrName);
+
+        return IsCataloguedAs(assetInfo, UserSettingsAssetType)
+            ? assetInfo
+            : throw new InvalidOperationException($"No user settings asset '{assetIdOrName}' is registered in this project.");
     }
 
     /// <summary>The cutscene the name or id designates.</summary>
