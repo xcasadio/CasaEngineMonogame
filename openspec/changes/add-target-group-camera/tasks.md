@@ -9,7 +9,7 @@ Chaque tâche cochée correspond à un commit qui inclut la mise à jour de ce f
 
 ## 1. Calculs
 
-- [ ] ⏳ 1.1 Écrire le calcul du cadrage, sans dépendance au monde (design, décision 3). Commit : `feat(camera): compute the framing of a target group`.
+- [x] ✅ 1.1 Écrire le calcul du cadrage, sans dépendance au monde (design, décision 3). Commit : `feat(camera): compute the framing of a target group`.
 
   Validation, `TargetGroupFramingTests` :
   - deux cibles touchent les bords de la fenêtre, à la même profondeur puis à des profondeurs différentes ;
@@ -18,6 +18,8 @@ Chaque tâche cochée correspond à un commit qui inclut la mise à jour de ce f
   - une cible, rayon nul, minimum et maximum ;
   - les six cadrages du design : distances 738, 1138, 1946, 2270, 2128 et 3840, à 0,5 % près ;
   - aucune allocation.
+
+  Fait : `CasaEngine/Framework/Scene/Cameras/TargetGroupFraming.cs`. `TargetGroupFramingTests` : 17 réussis sur 17. Build du projet de tests, qui référence le moteur et l'éditeur : 0 erreur.
 - [ ] ⏳ 1.2 Écrire l'amortissement exact et le mélange de deux poses (design, décisions 4 et 5). Commit : `feat(camera): add rate-independent damping and pose blending`.
 
   Validation, `TargetGroupMotionTests` :
