@@ -14,30 +14,42 @@ Documents : « Docs » donne les pages à corriger dans le même commit, avec le
   - Fichiers : `UIScreenXamlSerializer.cs`, `UIScreenSemanticSnapshot.cs`.
   - Test, dans `UIScreenXamlLosslessRoundTripTests` : poser `Width` sur un nœud qui ne l'a pas, annuler, sérialiser ; le résultat est identique octet pour octet à l'original. Un second test couvre un nœud ajouté dans l'éditeur, un troisième garde une chaîne vide saisie.
   - Docs : `docs/editor/ui-screen-editor/xaml-support-matrix.md:32`.
-- [ ] ⏳ 1.2 S24-D27 : garder le document quand l'aperçu échoue, et signaler l'enregistrement d'un document sans racine (décision 2). Commit : `fix(screen-editor): keep the document when its preview fails`.
+- [x] ✅ 1.2 S24-D27 : garder le document quand l'aperçu échoue, et signaler l'enregistrement d'un document sans racine (décision 2). Commit : `fix(screen-editor): keep the document when its preview fails`.
   - Fichiers : `UIScreenPreviewPanel.cs` (`LoadDocumentDirectly`, `LoadAsset`, `TrySaveDocument`).
   - Test, dans `UIScreenPreviewPanelTests` : un document dont l'aperçu échoue reste le document courant et s'enregistre ; un document sans racine rend un échec, sans exception.
   - Docs : `ui-screen-editor/architecture.md:87` et `:139`.
-- [ ] ⏳ 1.3 N1 : refuser de supprimer ou de couper la racine (décision 3). Commit : `fix(screen-editor): refuse to delete or cut the root node`.
+  - Échec avant correctif (2026-12-23) : `LoadDocumentDirectly_WhenThePreviewFails…` (`Assert.Same`, document perdu), `LoadAsset_WhenOnlyThePreviewFails…` (`CurrentDocument` nul), `TrySaveDocument_WithoutRootNode…` (`InvalidOperationException`). Après : `UIScreenPreviewPanelTests` et `ScreenEditor.` 164/164.
+- [ ] 🧪 1.3 N1 : refuser de supprimer ou de couper la racine (décision 3). Commit : `fix(screen-editor): refuse to delete or cut the root node`.
   - Fichiers : `RemoveNodeCommand.cs`, `UIScreenHierarchyPanel.cs`, `GameEditor.cs` (`ExecuteCut`).
   - Test, dans `UIScreenDocumentModelTests` : `CanRemove` est faux pour la racine, vrai pour un enfant. À la main : Suppr et Ctrl+X sur la racine affichent un message, et le presse-papiers ne change pas.
   - Docs : `docs/editor/ui-screens-editor.md`, `ui-screen-editor/screen-authoring-conventions.md`.
-- [ ] ⏳ 1.4 S24-D29 : refuser l'ajout sans sélection dans une racine feuille (décision 3). Commit : `fix(screen-editor): refuse to add a control to a leaf root without a selection`.
+  - Échec avant correctif (2026-12-23) : `CanRemove_RefusesTheRoot_AndAllowsAChild` (`Assert.False`, avec un `CanRemove` qui acceptait tout). Après : `UIScreenDocumentModelTests` vert, build de la solution éditeur sans erreur.
+  - 🧪 À la main : l'éditeur d'écrans n'a pas de touche Suppr ; vérifier sur la racine le bouton ✕ de la hiérarchie, « Delete » du menu contextuel et Ctrl+X (message, presse-papiers inchangé).
+- [x] ✅ 1.4 S24-D29 : refuser l'ajout sans sélection dans une racine feuille (décision 3). Commit : `fix(screen-editor): refuse to add a control to a leaf root without a selection`.
   - Fichiers : `AddNodeCommand.cs`, `UIScreenNodeFactory.cs`, `GameEditor.cs` (`OnToolboxControlRequested`).
   - Test, dans `UIScreenRootWrapperTests` : `CanAdd` est faux pour une racine feuille sans parent donné, vrai pour un document vide, une racine conteneur, ou une racine feuille sélectionnée (enveloppe actuelle conservée).
   - Docs : `ui-screens-editor.md`.
-- [ ] ⏳ 1.5 S24-D1 : rétablir remet les mêmes nœuds (décision 4). Commit : `fix(screen-editor): reinsert the same nodes on redo`.
+  - Échec avant correctif (2026-12-23) : `Add_WithoutSelection_IsRefused_OnlyWhenTheRootCannotHaveChildren` (`Assert.False`, avec un `CanAdd` qui acceptait tout). Après : `UIScreenRootWrapperTests` vert, build sans erreur.
+- [x] ✅ 1.5 S24-D1 : rétablir remet les mêmes nœuds (décision 4). Commit : `fix(screen-editor): reinsert the same nodes on redo`.
   - Fichiers : `AddNodeCommand.cs`, `DuplicateNodeCommand.cs`, `PasteNodeCommand.cs`, `UIScreenNodeFactory.cs`.
   - Test, nouveau `CasaEngine.Tests/ScreenEditor/UIScreenRedoIdentityTests.cs` : pour l'ajout, la duplication et le collage, avec et sans enveloppe de racine, poser une propriété sur le nœud créé, tout annuler, tout rétablir ; l'identifiant est le même et la propriété est là.
   - Docs : `docs/architecture/ui-screens.md`, si elle décrit le défaut.
-- [ ] ⏳ 1.6 S24-D2 : garder les modifications non enregistrées devant un changement externe, et avertir (décision 5). Commit : `fix(screen-editor): keep unsaved edits when the file changes on disk`.
+  - Échec avant correctif (2026-12-23) : 5 cas de `UIScreenRedoIdentityTests` sur 6 échouent sur le code de `HEAD` (le collage sans enveloppe réutilisait déjà son nœud). Après : `ScreenEditor.` 145/145. La fabrique n'a pas été découpée : la commande ne l'appelle qu'à la première exécution et replace ensuite ses propres nœuds. `docs/architecture/ui-screens.md` ne décrit pas le défaut.
+- [ ] 🧪 1.6 S24-D2 : garder les modifications non enregistrées devant un changement externe, et avertir (décision 5). Commit : `fix(screen-editor): keep unsaved edits when the file changes on disk`.
   - Fichiers : `UIScreenPreviewPanel.cs`, `GameEditor.cs`.
   - Test, dans `UIScreenPreviewPanelTests` : la règle pure rend « garder et avertir » pour un écran modifié, « recharger » sinon, et n'avertit qu'une fois par version ; une lecture en échec garde le document. À la main : modifier le `.xaml` dans un autre éditeur, avec puis sans modification en cours.
   - Docs : `screen-authoring-conventions.md:300`, `ui-screens-editor.md`.
-- [ ] ⏳ 1.7 S24-D2 : avertir avant d'écraser la version externe (décision 5). Commit : `fix(screen-editor): warn before a save overwrites an external change`.
+  - Échec avant correctif (2026-12-23) : 8 cas sur 10 (règle limitée au comportement d'alors, `ReloadedFromDisk` jamais levé, document perdu sur XAML illisible). Après : `UIScreenPreviewPanelTests` et `ScreenEditor.` 182/182.
+  - 🧪 À la main : modifier le `.xaml` dans un autre éditeur, avec puis sans modification en cours (message, puis rechargement et historique vide).
+- [ ] 🧪 1.7 S24-D2 : avertir avant d'écraser la version externe (décision 5). Commit : `fix(screen-editor): warn before a save overwrites an external change`.
   - Fichiers : `UIScreenPreviewPanel.cs`, `GameEditor.cs`, `GameEditor.Remote.cs` (`SaveProject`), et les coordinateurs `ModifiedScreenCloseCoordinator.cs` et `ModifiedScreensExitCoordinator.cs` si la reprise de l'action passe par eux.
   - Test : la règle de conflit compare les octets du `.xaml` et du `.uiscreen` ; Non laisse le fichier externe intact, l'écran modifié et la fermeture annulée ; Oui écrit et efface le conflit ; un second changement externe repose la question ; sans personne devant l'écran, rien n'est écrit et l'erreur nomme l'écran. À la main : Ctrl+S, fermeture de l'onglet, sortie de l'éditeur et changement de projet avec un conflit ; `project.save` à distance.
   - Docs : les mêmes pages que 1.6, et `docs/editor/editor-remote-control.md` pour le refus de `project.save`.
+  - Échec avant correctif (2026-12-23) : `IsExternalConflict_…` (2 cas `true`) et `TrySaveDocument_AfterAnExternalChange_…`, avec une règle qui ne voyait aucun conflit. Après : aperçu, `ScreenEditor.` et coordinateurs 229/229. Les coordinateurs n'ont pas changé : la question est posée avant de leur rendre la réponse « Save », et un « Non » fait échouer l'enregistrement, ce qui annule la fermeture. La question couvre aussi « Open World ».
+  - Après relecture (2026-12-23) : l'accord porte sur le contenu lu quand la question est posée, et la question revient s'il a changé ; un fichier illisible n'est jamais écrasé ; les octets écrits sont gardés sans relecture ; `project.save` échoue dès qu'un écran reste modifié et le nomme ; l'enchaînement des questions est dans `ScreenOverwriteQuestions`. Tests rouges avant : 6 sur 49 (`ScreenOverwriteQuestionsTests`, `UIScreenPreviewPanelTests`). Après : `Controls.`, `Editor.` et `ScreenEditor.` sans la catégorie `Graphics`, 2342/2342. Le câblage de `GameEditor` (boîte et `project.save`) n'a pas de test.
+  - Mineurs de la relecture : la question et l'avertissement nomment le ou les fichiers changés ; « No » est la réponse d'Entrée et d'Échap ; une version revenue après un enregistrement est annoncée de nouveau ; sous automation, journal seulement. Tests rouges avant : 3 sur 49. Limites écrites dans le guide : `.uiscreen` non rechargé après Oui, double lecture au chargement.
+  - Guides corrigés après relecture : `editor-shell.md`, `editor-workspace-layouts.md` et `editor-message-boxes.md` (erreurs d'enregistrement, sprite rouvert, nouvelle question).
+  - 🧪 À la main : Ctrl+S, File > Save, fermeture de l'onglet, sortie, changement de projet, ouverture d'un monde, avec un conflit (Oui puis Non) ; `project.save` à distance.
 
 ## 2. Édition du monde
 
@@ -57,18 +69,23 @@ Documents : « Docs » donne les pages à corriger dans le même commit, avec le
   - Fichiers : `EditorHistoryStack.cs`.
   - Test, dans `EditorDirtyStateServiceTests` : 101 commandes puis tout annuler laisse le document modifié ; un enregistrement fait à la révision évincée le rend non modifié ; `Clear` garde son comportement.
   - Docs : `docs/editor/editor-history.md`.
-- [ ] ⏳ 3.2 S28-D1 : signaler une erreur de fichier à l'enregistrement du monde (décision 9). Commit : `fix(editor): report a file error when saving the world`.
+- [ ] 🧪 3.2 S28-D1 : signaler une erreur de fichier à l'enregistrement du monde (décision 9). Commit : `fix(editor): report a file error when saving the world`.
   - Fichiers : `GameEditor.cs` (`TryPersistWorld`, `SaveCurrentProject`, `SaveDockLayout`).
   - Test, à côté des tests existants de `TryPersistWorld` : `IOException` et `UnauthorizedAccessException` rendent faux et sont rapportées ; une autre exception remonte. À la main : monde en lecture seule, Ctrl+S puis fermeture.
   - Docs : `docs/editor/editor-shell.md`, `docs/architecture/editor-shell.md`.
-- [ ] ⏳ 3.3 S28-D4 : l'onglet d'un sprite active son document. Commit : `fix(editor): activate the sprite document from its tab`.
+  - Échec avant correctif (2026-12-23) : `TryPersistWorld_ReportsAFileError_…` (les deux exceptions remontaient). Après : `EditorWorldWriterTests` vert.
+  - 🧪 À la main : monde en lecture seule, Ctrl+S puis fermeture.
+- [ ] 🧪 3.3 S28-D4 : l'onglet d'un sprite active son document. Commit : `fix(editor): activate the sprite document from its tab`.
   - Fichiers : `GameEditor.cs` (`SyncActiveEditorDocumentFromDockState` : branche `TryGetSpriteAssetInspectorPanel` vers `ActivateSpriteDocument`).
   - Test : pas de test unitaire, la méthode dépend de l'éditeur entier ; à la main, deux onglets (monde, sprite), modifier les deux, passer de l'un à l'autre, Ctrl+Z et Ctrl+S sur chacun.
   - Docs : `docs/editor/sprites-editor.md`, `docs/editor/editor-shell.md`.
-- [ ] ⏳ 3.4 S15-D24 : rouvrir un sprite modifié garde ses modifications. Commit : `fix(editor): keep unsaved sprite edits when the sprite is opened again`.
+  - Pas de test unitaire (prévu par la tâche) ; build sans erreur. `sprites-editor.md` ne décrivait pas le défaut : inchangé.
+  - 🧪 À la main : deux onglets (monde, sprite), modifier les deux, passer de l'un à l'autre, Ctrl+Z et Ctrl+S sur chacun ; aussi après Load Layout, Reset Layout et la fermeture de l'onglet voisin.
+- [x] ✅ 3.4 S15-D24 : rouvrir un sprite modifié garde ses modifications. Commit : `fix(editor): keep unsaved sprite edits when the sprite is opened again`.
   - Fichiers : `GameEditor.cs:6557` (`IsModified` au lieu de `IsDirty`), avec une règle pure extraite.
   - Test, dans `SpriteAssetInspectorPanelTests` : après une modification passée par l'historique, la règle refuse le rechargement ; après enregistrement, elle l'accepte.
   - Docs : `sprites-editor.md`, `docs/architecture/sprites.md`.
+  - Échec avant correctif (2026-12-23) : `Opening_A_Sprite_Again_Reads_Its_File_Only_When_It_Is_Not_Modified` (`Assert.False`, avec la règle sur `IsDirty`). Après : `SpriteAssetInspectorPanelTests` vert. `docs/architecture/sprites.md` ne décrit pas le défaut : inchangé.
 
 ## 4. Fichiers et projets
 
@@ -76,10 +93,12 @@ Documents : « Docs » donne les pages à corriger dans le même commit, avec le
   - Fichiers : `ContentBrowserTrashService.cs`, `FileOperationService.cs`, `ContentBrowserPanel.cs` (`ExecutedContentBrowserCommand`).
   - Test, dans `FileOperationServiceTests` : fichier puis dossier recréé, contenu intact après l'annulation, élément toujours dans la corbeille ; deux éléments dont un occupé, aucun restauré ; annulation refusée puis rétablissement, aucun fichier touché ; destination libérée, la nouvelle annulation réussit.
   - Docs : `docs/editor/content-browser.md:122` et `:226`.
-- [ ] ⏳ 4.2 S07-D14 : New Project refuse un dossier occupé (décision 11). Commit : `fix(editor): refuse to create a project over an existing one`.
+- [ ] 🧪 4.2 S07-D14 : New Project refuse un dossier occupé (décision 11). Commit : `fix(editor): refuse to create a project over an existing one`.
   - Fichiers : `EditorProjectAuthoringService.cs`, `ProjectLauncherWindow.cs`, `GameEditor.cs` (`QueueProjectCreate`).
   - Test, dans `EditorProjectAuthoringServiceTests` : un cas par fichier témoin, et un projet d'un autre nom seul est accepté ; aucun octet du dossier ne change et le projet ouvert reste ouvert ; un dossier vide est accepté. À la main : le lanceur affiche le refus et reste ouvert.
   - Docs : `gameplay-csproj-scaffolding.md:138`, `scripting-and-coroutines-editor.md:117`, `docs/architecture/scripting-and-coroutines.md:225`, `editor-shell.md:45` ; relire `docs/tutorials/first-world-in-the-editor.md`.
+  - Échec avant correctif (2026-12-23) : `CreateProject_InAFolderThatHoldsAProject_IsRefused_AndChangesNothing`, 3 cas (`Assert.Throws` sans exception). Après : `EditorProjectAuthoringServiceTests` 19/19. Le tutoriel ne parle pas de New Project : inchangé.
+  - 🧪 À la main : dans le lanceur, New Project sur un dossier qui contient un projet affiche le refus et le lanceur reste ouvert.
 - [ ] ⏳ 4.3 S09-D24 : ne plus réécrire le `.texture` d'une autre image (décision 12). Commit : `fix(import): do not overwrite the texture asset of another image`.
   - Fichiers : `EditorAssetImportService.cs`.
   - Test, dans `EditorAssetImportServiceTests` : `wood.png` et son `.texture` présents, importer `wood.jpg` ; l'ancien `.texture` est inchangé et le nouveau désigne `wood.jpg`. Deux images de même nom de base dans un seul import. Réimporter la même image n'ajoute pas de fichier.

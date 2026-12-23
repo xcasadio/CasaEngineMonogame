@@ -639,7 +639,7 @@ public partial class GameEditor : Game, IObservableUpdate
             item.Submenu.AddButton("New Project", _ => OpenProjectLauncher());
             item.Submenu.AddButton("Open Project", _ => OpenProjectLauncher());
             item.Submenu.AddSeparator();
-            item.Submenu.AddButton("Save", _ => SaveCurrentProject());
+            item.Submenu.AddButton("Save", _ => RequestSaveProject());
             item.Submenu.AddSeparator();
             item.Submenu.AddButton("Build Scripts", _ => RebuildScriptsNow());
             item.Submenu.AddSeparator();
@@ -2012,6 +2012,8 @@ public partial class GameEditor : Game, IObservableUpdate
                 RefreshScreenViews();
                 SyncGlobalSelectionFromActiveDocument();
             };
+            _screenHierarchyPanel.RootDeleteRefused += () =>
+                RefuseScreenEdit("Delete", "The root node of a screen cannot be deleted.");
             _screenHierarchyPanel.NodeDuplicateRequested += (doc, nodeId) =>
             {
                 // Checked before the command is built, so a refused duplicate leaves no empty step in the history.
@@ -2454,6 +2456,14 @@ public partial class GameEditor : Game, IObservableUpdate
             parentNode = document.FindNode(_screenSelection.SelectedNodeId.Value);
         }
 
+        // Checked before the command is built, so a refused add leaves no step in the history.
+        if (!AddNodeCommand.CanAdd(document, parentNode))
+        {
+            RefuseScreenEdit("Add",
+                $"The root of this screen ({document.Root.ControlType}) cannot hold a child. Select it to wrap it in a container.");
+            return;
+        }
+
         var cmd = new AddNodeCommand(document, entry, parentNode);
         if (!TryGetActiveScreenCommandStack(out var commandStack))
         {
@@ -2575,6 +2585,17 @@ public partial class GameEditor : Game, IObservableUpdate
             return;
         }
 
+        // Refused before the copy, so the clipboard keeps what it held.
+        var selectedDocument = _activeScreenPreviewPanel?.CurrentDocument;
+        var selectedNode = _screenSelection.SelectedNodeId.HasValue
+            ? selectedDocument?.FindNode(_screenSelection.SelectedNodeId.Value)
+            : null;
+        if (selectedNode != null && !RemoveNodeCommand.CanRemove(selectedDocument, selectedNode))
+        {
+            RefuseScreenEdit("Cut", "The root node of a screen cannot be cut.");
+            return;
+        }
+
         ExecuteCopy();
         if (_nodeClipboard == null || !_screenSelection.SelectedNodeId.HasValue) return;
         var document = _activeScreenPreviewPanel?.CurrentDocument;
@@ -2590,6 +2611,12 @@ public partial class GameEditor : Game, IObservableUpdate
         commandStack.Execute(cmd);
         _screenSelection.ClearSelection();
         RefreshScreenPanelsAfterCommand();
+    }
+
+    private void RefuseScreenEdit(string title, string message)
+    {
+        Logs.WriteWarning(message);
+        _messageBoxes.ShowMessage(title, message);
     }
 
     private void ExecutePaste()
@@ -3066,6 +3093,14 @@ public partial class GameEditor : Game, IObservableUpdate
     {
         _projectSwitchGate.Request(() => _pendingProjectLauncherAction = () =>
         {
+            // Checked again before the documents of the current project are closed: the folder may have changed.
+            if (EditorProjectAuthoringService.FindExistingProjectFile(projectName, path) is { } existingFile)
+            {
+                _messageBoxes.ShowMessage("New Project",
+                    EditorProjectAuthoringService.DescribeOccupiedProjectFolder(existingFile), OpenProjectLauncher);
+                return;
+            }
+
             CloseAllDocumentsOfCurrentProject();
             try
             {
@@ -3091,6 +3126,71 @@ public partial class GameEditor : Game, IObservableUpdate
         action();
     }
 
+    /// <summary>File &gt; Save and Ctrl+S: asks before overwriting the screens another program changed, then saves.
+    /// Under automation nothing is asked, and those screens are refused by their save.</summary>
+    private void RequestSaveProject()
+    {
+        bool canSave = _playModeService?.IsPlaySessionActive != true
+                       && !string.IsNullOrWhiteSpace(EditorProjectSession.CurrentProjectFilePath);
+        if (_automationOptions.HasAutomation || !canSave)
+        {
+            SaveCurrentProject();
+            return;
+        }
+
+        AskBeforeOverwritingScreens(_screenPreviewPanels.Keys, () => SaveCurrentProject());
+    }
+
+    /// <summary>Whether this screen is modified and another program changed its files.</summary>
+    private bool IsScreenInConflict(string panelId)
+        => TryGetUIScreenPreviewPanel(panelId, out var previewPanel)
+           && IsScreenDocumentModified(panelId)
+           && previewPanel.HasExternalConflict();
+
+    /// <summary>One question per screen in conflict, then <paramref name="proceed"/>. A "No" leaves the conflict: the
+    /// save that follows refuses that screen, which cancels a close that needed it.</summary>
+    private void AskBeforeOverwritingScreens(IEnumerable<string> panelIds, Action proceed)
+        => ScreenOverwriteQuestions.Run(panelIds, IsScreenInConflict, AskToOverwriteScreen, proceed);
+
+    private void AskToOverwriteScreen(string panelId, Action<bool> answered)
+    {
+        if (!TryGetUIScreenPreviewPanel(panelId, out var previewPanel))
+        {
+            answered(false);
+            return;
+        }
+
+        // Taken when the question is asked: the answer covers this content, not what is on disk when it is given.
+        var version = previewPanel.ReadExternalVersion();
+        // "No" is the default and the Escape answer: a reflex Enter must not destroy the other program's version.
+        _messageBoxes.Show("Screen changed on disk",
+            $"{previewPanel.DescribeChangedFiles(version)} changed on disk since it was loaded. Save the screen anyway?",
+            new[] { "Yes", "No" }, defaultButtonIndex: 1, cancelButtonIndex: 1,
+            answeredButton =>
+            {
+                bool overwrite = answeredButton == 0;
+                if (overwrite)
+                {
+                    previewPanel.AcceptExternalVersion(version);
+                }
+
+                answered(overwrite);
+            });
+    }
+
+    /// <summary>Passes the answer of a save question on, asking about the screens to overwrite first when it saves.</summary>
+    private void AnswerAfterOverwriteQuestions(EditorSaveAnswer answer, IEnumerable<string> panelIds,
+        Action<EditorSaveAnswer> answered)
+    {
+        if (answer != EditorSaveAnswer.Save)
+        {
+            answered(answer);
+            return;
+        }
+
+        AskBeforeOverwritingScreens(panelIds, () => answered(answer));
+    }
+
     private bool SaveCurrentProject() =>
         TryPersistWorld(SaveCurrentProjectCore, error => ShowWorldPersistenceError("Save Project", error));
 
@@ -3100,8 +3200,9 @@ public partial class GameEditor : Game, IObservableUpdate
         {
             return operation();
         }
-        catch (InvalidOperationException exception)
+        catch (Exception exception) when (exception is InvalidOperationException or IOException or UnauthorizedAccessException)
         {
+            // A locked or read-only file must not close the editor: the message names it and the world stays modified.
             reportRefusal(exception.Message);
             return false;
         }
@@ -3181,7 +3282,14 @@ public partial class GameEditor : Game, IObservableUpdate
 
     private void SaveDockLayout()
     {
-        SavePersistedDockLayout();
+        try
+        {
+            SavePersistedDockLayout();
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            ShowWorldPersistenceError("Save Layout", exception.Message);
+        }
     }
 
     private void LoadDockLayout()
@@ -3490,7 +3598,8 @@ public partial class GameEditor : Game, IObservableUpdate
         }
 
         _messageBoxes.AskSave($"Close {document.Kind}", $"Save changes to '{document.Title}' before closing?",
-            answer => answered(ToModifiedScreenCloseAnswer(answer)));
+            answer => AnswerAfterOverwriteQuestions(answer, new[] { panelId },
+                confirmed => answered(ToModifiedScreenCloseAnswer(confirmed))));
     }
 
     private bool TrySaveDocumentBeforeClose(string panelId)
@@ -3571,7 +3680,8 @@ public partial class GameEditor : Game, IObservableUpdate
     {
         string list = string.Join("\n", titles.Select(title => $"- {title}"));
         _messageBoxes.AskSave("Quit", $"Save changes to the modified documents before quitting?\n\n{list}",
-            answer => answered(ToModifiedScreenCloseAnswer(answer)));
+            answer => AnswerAfterOverwriteQuestions(answer, _screenPreviewPanels.Keys,
+                confirmed => answered(ToModifiedScreenCloseAnswer(confirmed))));
     }
 
     /// <summary>Saves every modified document and the world; false, with <paramref name="failureWarning"/> logged, when one is
@@ -3598,7 +3708,8 @@ public partial class GameEditor : Game, IObservableUpdate
     {
         string list = string.Join("\n", titles.Select(title => $"- {title}"));
         _messageBoxes.AskSave("Open Project", $"Save changes to the modified documents before opening another project?\n\n{list}",
-            answer => answered(ToModifiedScreenCloseAnswer(answer)));
+            answer => AnswerAfterOverwriteQuestions(answer, _screenPreviewPanels.Keys,
+                confirmed => answered(ToModifiedScreenCloseAnswer(confirmed))));
     }
 
     /// <summary>Closes every document of the project being left, with a tab or without one (a layout reset leaves documents
@@ -4824,6 +4935,13 @@ public partial class GameEditor : Game, IObservableUpdate
         }
 
         if (!string.IsNullOrWhiteSpace(activeDocumentPanelId)
+            && TryGetSpriteAssetInspectorPanel(activeDocumentPanelId, out var spriteInspectorPanel))
+        {
+            ActivateSpriteDocument(activeDocumentPanelId, spriteInspectorPanel);
+            return;
+        }
+
+        if (!string.IsNullOrWhiteSpace(activeDocumentPanelId)
             && TryGetEntityAssetEditorPanel(activeDocumentPanelId, out var entityAssetEditorPanel))
         {
             ActivateEntityDocument(activeDocumentPanelId, entityAssetEditorPanel);
@@ -5748,17 +5866,17 @@ public partial class GameEditor : Game, IObservableUpdate
         _messageBoxes.AskSave(
             "Open World",
             $"The current world has unsaved changes.\n\nSave the project before opening '{worldName}'?",
-            answer =>
+            answer => AnswerAfterOverwriteQuestions(answer, _screenPreviewPanels.Keys, confirmed =>
             {
                 _worldOpenQuestionPending = false;
                 var result = ModifiedScreenCloseDecision.ApplyAnswer(
-                    ToModifiedScreenCloseAnswer(answer),
+                    ToModifiedScreenCloseAnswer(confirmed),
                     () => TrySaveProjectAndWorld(worldHistoryContext));
                 if (result.ShouldProceed)
                 {
                     OpenWorldAsset(fullPath, unsavedChangesHandled: true);
                 }
-            });
+            }));
     }
 
     /// <summary>Saves the project and the world, for the Save answer of the questions that would otherwise lose the world's
@@ -5814,6 +5932,17 @@ public partial class GameEditor : Game, IObservableUpdate
             previewPanel.NodeMoveRequested += OnScreenNodeMoveRequested;
             previewPanel.NodeResizeRequested += OnScreenNodeResizeRequested;
             previewPanel.ExportPngRequested += () => ExportPreviewAsPng(previewPanel);
+            previewPanel.IsModifiedSource = () => IsScreenDocumentModified(panelId)
+                || (_screenCommandStacks.TryGetValue(panelId, out var stack) && stack.IsTransactionOpen);
+            previewPanel.ExternalChangeKept += message =>
+            {
+                // Under automation nobody can close a box; the panel already logged the warning.
+                if (!_automationOptions.HasAutomation)
+                {
+                    _messageBoxes.ShowMessage("Screen changed on disk", message);
+                }
+            };
+            previewPanel.ReloadedFromDisk += () => ForgetScreenHistory(panelId);
             _screenPreviewPanels.Add(panelId, previewPanel);
             createdPanel = true;
         }
@@ -5863,6 +5992,15 @@ public partial class GameEditor : Game, IObservableUpdate
         ActivateScreenDocument(panelId, previewPanel);
         ActivateDockPanel(panelId);
         return true;
+    }
+
+    // The reloaded screen has new nodes: the history held the previous ones, and the document is the file again.
+    private void ForgetScreenHistory(string panelId)
+    {
+        var historyContext = new EditorHistoryContext(EditorHistoryContextKind.UIScreen, panelId);
+        _editorHistory.Clear(historyContext);
+        _editorDirtyState.MarkSaved(historyContext);
+        UpdateDockPanelTitle(panelId, GetScreenDocumentTitle(panelId));
     }
 
     private bool TryOpenMaterialAsset(string fullPath)
@@ -6533,6 +6671,11 @@ public partial class GameEditor : Game, IObservableUpdate
         return true;
     }
 
+    /// <summary>Whether opening a sprite reads its file into the panel: a modified sprite that is already open keeps
+    /// its unsaved changes, those the history holds included.</summary>
+    internal static bool ShouldLoadSpriteOnOpen(bool createdPanel, SpriteAssetInspectorPanel inspectorPanel)
+        => createdPanel || !inspectorPanel.IsModified;
+
     private bool TryOpenSpriteAsset(string fullPath)
     {
         if (!SpriteAssetInspectorPanel.TryLoadAsset(fullPath, out var spriteAsset))
@@ -6554,7 +6697,7 @@ public partial class GameEditor : Game, IObservableUpdate
         }
 
         inspectorPanel.SetHistoryContextId(panelId);
-        if (createdPanel || !inspectorPanel.IsDirty)
+        if (ShouldLoadSpriteOnOpen(createdPanel, inspectorPanel))
         {
             inspectorPanel.LoadAsset(spriteAsset, fullPath);
         }
@@ -8328,7 +8471,7 @@ public partial class GameEditor : Game, IObservableUpdate
             else if (IsShortcutJustPressed(kb, _previousShortcutKeyboardState, Keys.S))
             {
                 // D18: the same save as File > Save, guards included (play mode, no project).
-                SaveCurrentProject();
+                RequestSaveProject();
             }
         }
 
