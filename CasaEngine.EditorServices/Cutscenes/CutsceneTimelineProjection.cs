@@ -1067,7 +1067,6 @@ public static class CutsceneTimelineProjection
             }
         }
 
-
         private static double Clamp(float value) => float.IsFinite(value) && value > 0 ? value : 0;
 
         private static double Clamp(double value) => double.IsFinite(value) && value > 0 ? value : 0;

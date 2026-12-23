@@ -46,7 +46,9 @@ public static class CutsceneAssetJsonSerializer
         int version = CutsceneAssetUpgrader.ReadVersion(node);
         if (!CanMigrate(version))
         {
-            throw new InvalidOperationException($"Cutscene asset version {version} is newer than supported version {CutsceneAsset.CurrentVersion}.");
+            throw new InvalidOperationException(version > CutsceneAsset.CurrentVersion
+                ? $"Cutscene asset version {version} is newer than supported version {CutsceneAsset.CurrentVersion}."
+                : $"Cutscene asset version {version} is invalid (the first version is 1).");
         }
 
         asset.UpgradedFrom = null;

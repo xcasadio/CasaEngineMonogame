@@ -465,4 +465,36 @@ public class ScreenEffectServiceTests
         Assert.False(service.IsFading);
         Assert.Equal(serial, service.RampSerial);
     }
+
+    /// <summary>
+    /// A fade of N updates at 144 updates per second ends on its Nth update, not one later: the float delta summed N times
+    /// can fall short of the float duration by less than a microsecond, which the completion tolerance absorbs (ADR-0392).
+    /// At 60 updates per second the final rounding hides it; at 144, without it, durations from N = 5 on (5, 10, 20, 40, 49…)
+    /// end one update late.
+    /// </summary>
+    [Fact]
+    public void AFadeOfNUpdates_At144UpdatesPerSecond_EndsOnItsNthUpdate()
+    {
+        const float step = 1f / 144f;
+        var service = new ScreenEffectService();
+        var late = new List<int>();
+
+        for (int updates = 1; updates <= 3600; updates++)
+        {
+            service.StartFade(0, 0, 0, 255, 255, 255, updates / 144f, SpriteBlendMode.AlphaBlend);
+            for (int update = 1; update < updates; update++)
+            {
+                service.Update(step);
+            }
+
+            Assert.True(service.IsFading, $"{updates} updates: ended early");
+            service.Update(step);
+            if (service.IsFading)
+            {
+                late.Add(updates);
+            }
+        }
+
+        Assert.Empty(late);
+    }
 }

@@ -228,6 +228,18 @@ public sealed class CutsceneAssetUpgradeTests
         Assert.Contains("version 3 is newer than supported version 2", error.Message, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    public void AVersionBelow1_IsRefused_AsInvalid_NotAsNewer(int version)
+    {
+        var node = JObject.Parse(Wrap("""{ "type": "Wait", "seconds": 1 }"""));
+        node["version"] = version;
+
+        var error = Assert.Throws<InvalidOperationException>(() => Load(node.ToString()));
+        Assert.Equal($"Cutscene asset version {version} is invalid (the first version is 1).", error.Message);
+    }
+
     [Fact]
     public void TheUpgrade_LeavesItsSourceUnchanged()
     {
@@ -355,11 +367,10 @@ public sealed class CutsceneAssetUpgradeTests
         Assert.Null(JObject.Parse(Save(asset))["root_action"]!["actions"]![1]!["sort_order"]);
     }
 
-    [Theory]
-    [InlineData("""{ "type": "FadeScreenFrames", "from": [0, 0, 0, 255], "to": [0, 0, 0, 0], "frames": 30, "layer": "BelowUI", "blend_mode": "AlphaBlend", "sort_order": 150 }""")]
-    [InlineData("""{ "type": "FadeScreen", "from": [0, 0, 0, 255], "to": [0, 0, 0, 0], "duration_seconds": 0.5, "layer": "BelowUI", "blend_mode": "AlphaBlend", "sort_order": 150 }""")]
-    public void TheUpgrade_KeepsAnExistingSortOrder(string action)
+    [Fact]
+    public void TheUpgrade_KeepsTheSortOrderOfASecondsFadeScreen()
     {
+        const string action = """{ "type": "FadeScreen", "from": [0, 0, 0, 255], "to": [0, 0, 0, 0], "duration_seconds": 0.5, "layer": "BelowUI", "blend_mode": "AlphaBlend", "sort_order": 150 }""";
         CutsceneAsset asset = Load(Wrap(action));
 
         var fade = Assert.IsType<FadeScreenCutsceneActionData>(asset.RootAction);
@@ -367,6 +378,50 @@ public sealed class CutsceneAssetUpgradeTests
         Assert.Equal(150, fade.SortOrder);
         Assert.True(asset.Validate().IsValid);
         Assert.Equal(150, (int)JObject.Parse(Save(asset))["root_action"]!["sort_order"]!);
+    }
+
+    // Version 1 ignored these keys on a frame action: before or after frames, the converted duration wins and the action
+    // means what it meant (R1 of the verification).
+    [Theory]
+    [InlineData("""{ "type": "WaitFrames", "seconds": 9, "frames": 30 }""")]
+    [InlineData("""{ "type": "WaitFrames", "frames": 30, "seconds": 9 }""")]
+    public void TheUpgrade_OfAWaitFrames_IgnoresASecondsKey_WhateverItsOrder(string action)
+    {
+        CutsceneAsset asset = Load(Wrap(action));
+
+        Assert.Equal(0.5f, Assert.IsType<WaitCutsceneActionData>(asset.RootAction).Seconds);
+        Assert.True(asset.Validate().IsValid);
+        Assert.Equal(0.5f, (float)JObject.Parse(Save(asset))["root_action"]!["seconds"]!);
+    }
+
+    [Theory]
+    [InlineData("""{ "type": "FadeScreenFrames", "duration_seconds": 9, "r": 255, "g": 0, "b": 0, "sort_order": 150, "mask": "x", "mask_from": 1, "mask_to": 0, "mask_softness": 0.2, "mask_invert": true, "from": [0, 0, 0, 255], "to": [0, 0, 0, 0], "frames": 30, "layer": "BelowUI", "blend_mode": "AlphaBlend" }""")]
+    [InlineData("""{ "type": "FadeScreenFrames", "from": [0, 0, 0, 255], "to": [0, 0, 0, 0], "frames": 30, "layer": "BelowUI", "blend_mode": "AlphaBlend", "duration_seconds": 9, "r": 255, "g": 0, "b": 0, "sort_order": 150, "mask": "x", "mask_from": 1, "mask_to": 0, "mask_softness": 0.2, "mask_invert": true }""")]
+    public void TheUpgrade_OfAFadeScreenFrames_IgnoresTheKeysVersion1Ignored_WhateverTheirOrder(string action)
+    {
+        CutsceneAsset asset = Load(Wrap(action));
+
+        var fade = Assert.IsType<FadeScreenCutsceneActionData>(asset.RootAction);
+        Assert.Equal(0.5f, fade.DurationSeconds);
+        Assert.Null(fade.SortOrder);
+        Assert.Null(fade.Mask);
+        Assert.False(fade.HasColourChannels);
+        Assert.True(asset.Validate().IsValid);
+        var saved = (JObject)JObject.Parse(Save(asset))["root_action"]!;
+        Assert.Equal(0.5f, (float)saved["duration_seconds"]!);
+        foreach (var key in new[] { "r", "g", "b", "sort_order", "mask", "mask_from", "mask_to", "mask_softness", "mask_invert" })
+        {
+            Assert.Null(saved[key]);
+        }
+    }
+
+    [Fact]
+    public void TheUpgrade_KeepsAKeyNeitherVersionReads()
+    {
+        var upgraded = CutsceneAssetUpgrader.Upgrade(JObject.Parse(Wrap("""{ "type": "WaitFrames", "frames": 30, "note": "kept" }""")), out _);
+
+        Assert.Equal("kept", (string)upgraded["root_action"]!["note"]!);
+        Assert.Equal(0.5f, (float)upgraded["root_action"]!["seconds"]!);
     }
 
     private static string Wrap(string rootAction)

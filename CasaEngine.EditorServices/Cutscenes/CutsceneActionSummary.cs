@@ -71,10 +71,13 @@ public static class CutsceneActionSummary
            + (string.IsNullOrEmpty(playSound.EntityName) || string.IsNullOrEmpty(playSound.Bone) ? string.Empty : $":{playSound.Bone}")
            + (playSound.Follow ? "  (follow)" : string.Empty);
 
-    /// <summary>The track a camera action names (ADR-0353): "  plays name", nothing when <c>track</c> is not given.</summary>
-    // The screen layer order (sort_order, ADR-0391) comes before the colours, so a narrow tree still shows it.
+    /// <summary>
+    /// The screen layer order of an explicit FadeScreen (<c>sort_order</c>, ADR-0391): "  order n", nothing when it is not
+    /// given. It comes before the colours, so a narrow tree still shows it.
+    /// </summary>
     private static string SortOrderSuffix(int? sortOrder) => sortOrder is { } order ? $"  order {order.ToString(System.Globalization.CultureInfo.InvariantCulture)}" : string.Empty;
 
+    /// <summary>The track a camera action names (ADR-0353): "  plays name", nothing when <c>track</c> is not given.</summary>
     private static string CameraTrackSuffix(string track) => string.IsNullOrEmpty(track) ? string.Empty : $"  plays {track}";
 
     /// <summary>What a camera track follows (ADR-0347): "  follows entity", "  follows entity:bone", nothing when <c>follow</c> is not given.</summary>

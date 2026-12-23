@@ -9,7 +9,10 @@ namespace CasaEngine.Framework.Cutscenes.Serialization;
 /// <summary>
 /// Turns the JSON of a version 1 cutscene into version 2 JSON before it is read (ADR-0392). Version 1 counted two actions in
 /// frames: <c>WaitFrames</c> N becomes a <c>Wait</c> of N / R seconds, and <c>FadeScreenFrames</c> becomes the explicit
-/// <c>FadeScreen</c> with the same keys and <c>duration_seconds</c> = N / R. R is
+/// <c>FadeScreen</c> with the same keys and <c>duration_seconds</c> = N / R. A key the target action reads but the version 1
+/// action ignored (<c>seconds</c> on a <c>WaitFrames</c>; <c>duration_seconds</c>, <c>r</c>, <c>g</c>, <c>b</c>,
+/// <c>sort_order</c> or a <c>mask</c> key on a <c>FadeScreenFrames</c>) is dropped, wherever it stands in the action, so it
+/// changes nothing it did not change before. R is
 /// <see cref="CutsceneAsset.Version1FramesPerSecond"/>, or the root key <c>frames_per_second</c> of the file. An action that
 /// the version 1 validator refused is left as it is, and its cause is reported: no error becomes a valid action. The source
 /// is not changed.
@@ -21,6 +24,15 @@ public static class CutsceneAssetUpgrader
 
     private const string WaitFramesType = "WaitFrames";
     private const string FadeScreenFramesType = "FadeScreenFrames";
+
+    /// <summary>The keys a version 2 <c>Wait</c> reads that a version 1 <c>WaitFrames</c> ignored.</summary>
+    private static readonly HashSet<string> IgnoredByWaitFrames = new(StringComparer.Ordinal) { "seconds" };
+
+    /// <summary>The keys a version 2 <c>FadeScreen</c> reads that a version 1 <c>FadeScreenFrames</c> ignored.</summary>
+    private static readonly HashSet<string> IgnoredByFadeScreenFrames = new(StringComparer.Ordinal)
+    {
+        "duration_seconds", "r", "g", "b", "sort_order", "mask", "mask_from", "mask_to", "mask_softness", "mask_invert",
+    };
 
     /// <summary>The largest integer a <c>float</c> holds exactly: below it, N / R is one correctly rounded division.</summary>
     private const int ExactFloatInteger = 1 << 24;
@@ -111,9 +123,15 @@ public static class CutsceneAssetUpgrader
 
         converted++;
         float seconds = Seconds(node["frames"].GetInt32(), rate);
+        var ignored = type == WaitFramesType ? IgnoredByWaitFrames : IgnoredByFadeScreenFrames;
         var upgraded = new JObject();
         foreach (var property in node.Properties())
         {
+            if (ignored.Contains(property.Name))
+            {
+                continue;
+            }
+
             switch (property.Name)
             {
                 case "type":
