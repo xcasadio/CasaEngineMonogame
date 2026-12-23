@@ -43,7 +43,7 @@ Living tracker of the documentation of CasaEngine: one row per system, updated i
 | S27 | Core utilities | `core-utilities` | partial | missing | n/a | n/a | n/a |  | — | none | — | — | part of the API throws `NotImplementedException` (audit, section 6.2) |
 | S28 | Editor shell | `editor-shell` | in use | n/a | incomplete | incomplete | n/a |  | — | none | [review](audits/retrodoc-review-editor-shell.md) | — | incomplete-implementation markers (audit, section 6.2) |
 | S29 | World editing | `world-editing` | in use | n/a | incomplete | missing | missing |  | — | none | [review](audits/retrodoc-review-world-editing.md) | — | incomplete-implementation markers (audit, section 6.2) |
-| S30 | Play in editor | `play-in-editor-guide` | in use | n/a | incomplete | missing | n/a |  | — | none | — | — | — |
+| S30 | Play in editor | `play-in-editor-guide` | in use | n/a | incomplete | missing | n/a |  | — | none | [review](audits/retrodoc-review-play-in-editor-guide.md) | — | — |
 | S31 | Content Browser | `content-browser` | in use | n/a | missing | n/a | n/a |  | — | none | — | — | — |
 | S32 | Remote control and automation | `remote-control-and-automation` | in use | n/a | incomplete | missing | n/a |  | — | none | — | — | — |
 | S33 | Demos and sample projects | `demos-and-samples` | unverified | incomplete | n/a | n/a | n/a |  | — | established | — | — | demos built by the baseline build, none launched |
