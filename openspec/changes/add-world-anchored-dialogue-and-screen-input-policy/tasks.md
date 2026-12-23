@@ -69,7 +69,9 @@ Changement proposé le 2026-12-23, approuvé et lancé par l'auteur le 2026-12-2
 
 ## 9. Intégration
 
-- [ ] ⏳ 9.1 Builds complets des deux solutions, suite de tests complète, `openspec validate --all`, revue par l'agent `verifier` (action `independent-review`). Validation : sorties et verdict notés sous la tâche.
+- [ ] 🧪 9.1 Builds complets des deux solutions, suite de tests complète, `openspec validate --all`, revue par l'agent `verifier` (action `independent-review`). Validation : sorties et verdict notés sous la tâche.
+  Fait au commit `3082dddff` : `dotnet build CasaEngine.MonoGame.sln` : 0 erreur ; `dotnet build CasaEngine.Editor.MonoGame.sln` : 0 erreur ; `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj` : 12893 réussis, 0 échec ; `openspec validate --all` : 9 réussis, 0 échec (avertissements de longueur des exigences, sur des specs existantes). Liens de la documentation vérifiés à la main (`Tools/check-docs.sh --strict` dépasse 30 min ici).
+  Reste : la revue indépendante (action `independent-review`, mode `suggest`) n'est pas faite : l'agent `verifier` n'est pas disponible dans la session qui a appliqué le changement. Elle est proposée à l'auteur.
 
 ## Workflow follow-up
 
