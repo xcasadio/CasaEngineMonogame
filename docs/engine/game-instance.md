@@ -131,6 +131,7 @@ protected override void OnShutdown()
     // The engine clears the world, the screens and the views. The start may have failed: nothing here needs it.
     _controller = null;
     _status = null;
+    _sky?.Dispose();
     _sky = null;
     Logs.WriteInfo($"Sample: shut down after {EnteredWorlds} worlds.");
 }
