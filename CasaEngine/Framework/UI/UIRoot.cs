@@ -96,7 +96,7 @@ public sealed class UIRoot : IUIViewRuntime
         // ADR-0080: throws on a mapping it refuses, which stops the game when its first view is created.
         if (game.UIInputMapping != null)
         {
-            _navigationInput = new UINavigationInput(Desktop, game.UIInputMapping) { CancelNotHandled = ReportCancelToTopScreen };
+            _navigationInput = new UINavigationInput(Desktop, game.UIInputMapping, game.RuntimeContext.ProjectSettings.UIGamePads) { CancelNotHandled = ReportCancelToTopScreen };
             _navigationInput.SubmitOrCancelPressed = SkipVideosOfTopScreen;
         }
     }
