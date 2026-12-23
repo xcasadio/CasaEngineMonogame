@@ -1,7 +1,7 @@
 # Test resource safety
 
 > **Status:** Implemented
-> **Verified against:** `5588b05ef`
+> **Verified against:** `5b979dbe4`
 > **Verification:** code, build, tests
 > **Summary:** How the test projects keep their native resources bounded: the GPU test host and its window, when the graphics device is created, the categories of the graphics tests, and the watchdog tools that run test groups safely.
 > **Code:** `CasaEngine.Tests/UI/Backend/GpuDeviceHost.cs`, `CasaEngine.Tests/UI/Backend/MissingDevice.cs`, `CasaEngine.Tests/UI/Backend/GpuDeviceHostResourceTests.cs`, `CasaEngine.Tests/UI/Backend/GpuDeviceHostWindowTests.cs`, `CasaEngine.Tests/Video/WorldVideoHarness.cs`, `CasaEngine.Tests/Diagnostics/ResourceLogTestFramework.cs`, `Tools/test-resources/watchdog.ps1`, `Tools/test-resources/run-test-groups.sh`, `Tools/test-resources/summarize-samples.py`
@@ -41,7 +41,7 @@ The skip message, visible with `--logger "console;verbosity=detailed"` or in a `
 
 ## Writing a graphics test
 
-Mark the test `[GpuFact]` or `[GpuTheory]`, put its class in `[Collection(GpuDeviceCollection.Name)]`, and touch MonoGame only inside `GpuDeviceHost.Instance.Invoke`. Do not read `GpuDeviceHost.Instance.IsAvailable` from an attribute constructor, a static initialiser or anything else that runs during discovery. Keep one work item short when you can: the window is only pumped between work items.
+Mark the test `[GpuFact]` or `[GpuTheory]`, put its class in `[Collection(GpuDeviceCollection.Name)]`, and touch MonoGame only inside `GpuDeviceHost.Instance.Invoke`. Do not read `GpuDeviceHost.Instance.IsAvailable` or `MissingDevice` from an attribute constructor, a static initialiser or anything else that runs during discovery. Keep one work item short when you can: the window is only pumped between work items.
 
 ## Selecting tests
 

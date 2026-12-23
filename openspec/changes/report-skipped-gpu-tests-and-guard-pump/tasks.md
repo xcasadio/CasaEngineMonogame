@@ -11,7 +11,15 @@ Périmètre demandé par l'auteur le 2026-12-23 et transmis par le coordinateur.
 - [x] ✅ 1.2 Test de garde de la file de messages (design D3), avec le document. Validation : le test passe ; contrôle négatif : pompe retirée (modification locale non commitée), il échoue, sous le chien de garde.
   - Fait : `GpuDeviceHostWindowTests`, 1 réussi en 232 ms, 14 objets USER au maximum.
   - Contrôle négatif, appel à `PumpSdlEvents` retiré : le test échoue (« The idle GPU test thread did not read its message queue in 10000 ms »), alors que les deux tests de `GpuDeviceHostResourceTests` passent encore. 15 objets USER au maximum, aucun arrêt du chien de garde. Modification retirée.
-- [ ] ⏳ 1.3 Validation d'ensemble : groupe `UI.Backend` sous le chien de garde, build des deux solutions, `openspec validate --all`, contrôle des documents, commit de référence du document.
+- [x] ✅ 1.3 Validation d'ensemble : groupe `UI.Backend` sous le chien de garde, build des deux solutions, `openspec validate --all`, contrôle des documents, commit de référence du document.
+  - Fait à `5b979dbe4` : groupe `UI.Backend` sous le chien de garde, 70 réussis, 0 échec, 0 ignoré, 15 objets USER au maximum. `CasaEngine.Editor.MonoGame.sln` et `CasaEngine.MonoGame.sln` : 0 erreur. `openspec validate --all` : 11 réussis. Port Python de `Tools/check-docs.sh --strict` : 0 violation.
+  - La ligne citée dans le document vient d'une exécution en français : seul le mot « Ignoré » y est traduit.
+  - Suite complète non lancée : le coordinateur décide de la validation finale.
+
+## Workflow follow-up
+
+- `MGUI.Tests` a sa propre copie de l'hôte, avec les deux mêmes manques : raison brute dans le seul message d'ignorance, et aucun test de la pompe. À porter dans le sous-module si l'auteur le demande.
+- `openspec archive report-skipped-gpu-tests-and-guard-pump` après la fusion.
 
 ## Points ouverts
 
