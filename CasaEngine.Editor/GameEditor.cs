@@ -23,6 +23,7 @@ using CasaEngine.EditorServices.PlayMode;
 using CasaEngine.EditorServices.Scripting;
 using CasaEngine.EditorServices.StaticModels;
 using CasaEngine.EditorServices.Textures;
+using CasaEngine.EditorServices.ViewportHandles;
 using CasaEngine.Editor.ProjectLauncher;
 using CasaEngine.Editor.Workspaces;
 using CasaEngine.Framework.Assets;
@@ -62,6 +63,7 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using CasaEngine.Editor.Runtime.Rendering.Environment;
+using CasaEngine.Editor.ViewportHandles;
 using Newtonsoft.Json.Linq;
 using Thickness = MonoGame.Extended.Thickness;
 
@@ -197,6 +199,7 @@ public partial class GameEditor : Game, IObservableUpdate
     private EntityDetailsPanel _entityAssetInspectorPanel;
     // Game modes whose default pawn was edited from the world inspector since the last save (ADR-0077).
     private readonly PendingGameModeEdits _pendingGameModeEdits = new();
+    private readonly HandleEditingLifecycle _handleEditing = new(EditorHistoryService.Current, PendingSharedAssetEdits.Current);
     private MGElement _entityAssetInspectorContent;
     private MaterialInspectorView _materialInspectorView;
     private MGElement _materialInspectorContent;
@@ -410,6 +413,7 @@ public partial class GameEditor : Game, IObservableUpdate
         // shadow copy in a collectible context so it can be rebuilt and reloaded.
         GameSettings.AssemblyManager.AssemblyLoader = EditorScriptAssemblyService.LoadShadowCopy;
         InitializePluginSupport();
+        BuiltInViewportHandleProviders.RegisterAll(ViewportHandleProviderRegistry.Current);
 
         _editorHistory.HistoryChanged += OnEditorHistoryChanged;
         _graphics = new GraphicsDeviceManager(this);
@@ -1463,6 +1467,8 @@ public partial class GameEditor : Game, IObservableUpdate
             return false;
         }
 
+        // The world is about to be copied: it must not hold the provisional content of a gesture.
+        _editorHistory.CancelInteractiveEdit();
         if (TryRebuildPlugins(onlyWhenOutOfDate: false, out bool ready))
         {
             return ready;
@@ -1517,13 +1523,12 @@ public partial class GameEditor : Game, IObservableUpdate
     {
         try
         {
-            if (!EnsureScriptsUpToDateForPlay())
+            if (!_handleEditing.TryStartPlay(
+                    EnsureScriptsUpToDateForPlay,
+                    () => TryPersistWorld(PlayModeService.TryStartPlay, error => ShowWorldPersistenceError("Play Mode", error))))
             {
                 Logs.WriteError("Play mode canceled: gameplay scripts are not buildable.");
-                return;
             }
-
-            TryPersistWorld(PlayModeService.TryStartPlay, error => ShowWorldPersistenceError("Play Mode", error));
         }
         catch (Exception ex)
         {
@@ -1611,8 +1616,9 @@ public partial class GameEditor : Game, IObservableUpdate
             return;
         }
 
-        // Leaving the current world drops the unsaved game mode edits.
+        // Leaving the current world drops the unsaved edits of game modes and shared assets.
         _pendingGameModeEdits.DiscardAll();
+        _handleEditing.DiscardAssets();
         _editorRuntime.GameManager.SetWorldToLoad(firstWorld);
     }
 
@@ -1660,6 +1666,7 @@ public partial class GameEditor : Game, IObservableUpdate
             _worldViewportPanel = new WorldViewportPanel(_mainWindow, GraphicsDevice, _editorRuntime, _windowInputSource);
             _worldViewportPanel.ShowGizmoToolbar = true;
             _worldViewportPanel.AllowsHiddenEntities = true;
+            _worldViewportPanel.ShowsComponentHandles = true;
             _worldViewportPanel.SelectedEntityChanged += OnViewportSelectedEntityChanged;
             _worldViewportPanel.PlayRequested += StartPlayMode;
             _worldViewportPanel.StopRequested += StopPlayMode;
@@ -3280,18 +3287,23 @@ public partial class GameEditor : Game, IObservableUpdate
         // The game modes edited from the world inspector are written first: a failed write keeps the world modified.
         bool gameModesSaved = _pendingGameModeEdits.TrySaveAll(out _);
 
+        // So are the shared assets edited through viewport handles.
+        bool sharedAssetsSaved = _handleEditing.TrySaveAssets();
+
         EditorProjectAuthoringService.SaveProject(_editorRuntime?.GameManager.CurrentWorld);
         EditorAssetCatalogService.Save();
-        if (gameModesSaved)
+        if (gameModesSaved && sharedAssetsSaved)
         {
             _editorDirtyState.MarkSaved(new EditorHistoryContext(EditorHistoryContextKind.World, EditorPanelIds.WorldViewport));
         }
         else
         {
-            Logs.WriteWarning("A game mode could not be saved: the world stays modified.");
+            Logs.WriteWarning(gameModesSaved
+                ? "An asset edited in the viewport could not be saved: the world stays modified."
+                : "A game mode could not be saved: the world stays modified.");
         }
         Logs.WriteInfo($"Project saved: {EditorProjectSession.CurrentProjectFilePath}");
-        return gameModesSaved;
+        return gameModesSaved && sharedAssetsSaved;
     }
 
     private void SaveSelectedAnimation2dInspector()
@@ -5895,6 +5907,7 @@ public partial class GameEditor : Game, IObservableUpdate
         _editorDirtyState.MarkSaved(worldHistoryContext);
         // Unsaved game mode edits are dropped with the world (a script reload keeps them: it does not come here).
         _pendingGameModeEdits.DiscardAll();
+        _handleEditing.DiscardAssets();
         _editorSelection.Clear();
 
         currentWorld?.Clear();

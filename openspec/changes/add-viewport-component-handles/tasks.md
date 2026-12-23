@@ -128,12 +128,13 @@ E1 désigne le changement `add-spline-asset`. Ses tâches 1.2, 2.1 et 2.3 suffis
   - Validation : build ; tests : entité ajoutée pendant un geste, entité retirée, monde changé, délai de 30 secondes mesuré en temps, appui de l'utilisateur pendant un geste distant.
   - Commit : `feat(editor): show and edit component handles in the world viewport`
   > Validation (2026-12-23) : Validation (2026-12-23) : builds sans erreur ; 477 tests réussis (dossiers `ViewportHandles` et `Inspector`, gizmo, vue, `AllocationWindowGuardTests`), dont 16 nouveaux. Le délai est mesuré avec un `TimeProvider`, donc sans dépendre du nombre d'images. `ViewportHandleController` sert aussi d'hôte aux commandes distantes. La vue ne montre des poignées que si `ShowsComponentHandles` est posé, ce que E.3 fait pour la vue principale. Écart : `ViewportHandleSelection.SelectComponent` en plus.
-- [ ] ⏳ E.3 Brancher l'éditeur : sélection du composant, sauvegarde de l'asset avant le monde, abandon avant sauvegarde, contenu d'origine remis à l'ouverture d'un autre monde. Ordre de `StartPlayMode` : abandonner le geste, recharger les scripts, copier le monde, démarrer la session.
+- [x] ✅ E.3 Brancher l'éditeur : sélection du composant, sauvegarde de l'asset avant le monde, abandon avant sauvegarde, contenu d'origine remis à l'ouverture d'un autre monde. Ordre de `StartPlayMode` : abandonner le geste, recharger les scripts, copier le monde, démarrer la session.
   - Dépend de : E.2, D.1, E2 4.4.
   - Fichiers : `CasaEngine.Editor/GameEditor.cs`, `CasaEngine.Tests/Editor/ViewportHandles/HandleEditingLifecycleTests.cs`.
   - Attention : E4 5.1 à 5.5 attendent cette tâche.
   - Validation : build ; tests des parties sorties de `GameEditor`, dont l'ordre de Play ; lancer l'éditeur sur une copie de `Projects/EmptyProject` : déplacer une entité, annuler, sauver, Play, Stop, comme avant.
   - Commit : `feat(editor): save, play and undo with component handle edits`
+  > Validation (2026-12-23) : Validation (2026-12-23) : builds sans erreur ; 227 tests ciblés réussis (`ViewportHandles`, assets partagés, Play), dont 6 nouveaux. Éditeur lancé sur une copie d'`EmptyProject` avec `--remote` : entité créée, déplacée par `property.set` (pas à la souris), annuler, rétablir, sauver, Play, Stop : même résultat qu'avant, sans nouvel avertissement. L'ordre est dans `HandleEditingLifecycle.cs` (fichier en plus). Écarts : `GameEditor.Plugins.cs` remet aussi le contenu d'origine quand un projet avec plugins se ferme, car un état peut venir d'un plugin ; `RebuildScriptsNow` abandonne le geste avant de copier le monde.
 - [ ] ⏳ E.4 Ajouter un test graphique d'un geste complet avec une souris simulée et le vrai gizmo.
   - Dépend de : E.2.
   - Fichiers : `CasaEngine.Tests/Editor/ViewportHandles/HandleDragGpuTests.cs`.
