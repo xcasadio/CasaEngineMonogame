@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using CasaEngine.EditorServices.Physics;
+using CasaEngine.Tests.Audio;
 using CasaEngine.Engine.Physics;
 using CasaEngine.Tests.Cutscenes;
 using Microsoft.Xna.Framework;
@@ -76,6 +77,26 @@ internal static class WalkMeshSampleData
     public const int LadderBottomPointId = 21;
     public const int LadderTopPointId = 22;
 
+    // The walk of the startup cutscene (ADR-0355): a FollowPath that takes the player from its start round the pit, up the ramp and
+    // onto the plateau, a point a metre apart every half second. Each point after the first raises the step event, which the
+    // script answers with the step sound. The root of the player is GroundOffset above the floor at each point.
+
+    public const string WalkCutsceneFile = "Cutscenes/walk.cutscene";
+    public const string WalkCutsceneName = "walk-cutscene";
+    public const string StepEventName = "step";
+    public const double WalkPointInterval = 0.5;
+
+    /// <summary>The floor positions of the walk, in order; the first is the start of the player.</summary>
+    public static readonly (double X, double Y)[] WalkFloorPoints =
+    [
+        (-6.5, -3), (-5.5, -3), (-4.5, -3), (-3.5, -3), (-2.5, -3), (-1.5, -3), (-0.5, -3),
+        (-0.5, -2), (-0.5, -1), (0, 0), (1, 0), (2, 0), (3, 0), (4, 0), (5, 0), (6, 0),
+    ];
+
+    /// <summary>The root positions of the walk: <see cref="WalkFloorPoints"/> at the floor height plus <see cref="GroundOffset"/>.</summary>
+    public static (double X, double Y, double Z) WalkPoint(int index)
+        => (WalkFloorPoints[index].X, WalkFloorPoints[index].Y, FloorHeight(WalkFloorPoints[index].X) + GroundOffset);
+
     // The textures of the boxes.
 
     public const int TextureSize = 8;
@@ -105,6 +126,9 @@ internal static class WalkMeshSampleData
     public static readonly Guid WorldId = Id(1);
     public static readonly Guid BoxModelId = Guid.Parse("d44ad788-099a-44bd-ac40-12a5078b838c");
     public static readonly Guid CollisionMeshId = Id(2);
+    public static readonly Guid WalkCutsceneId = Id(40);
+    public static readonly Guid StepWavId = Id(41);
+    public static readonly Guid StepSoundId = Id(42);
 
     public static Guid ImageId(int color) => Id(10 + color * 3);
 
@@ -366,6 +390,7 @@ internal static class WalkMeshSampleData
             ["game_mode_asset_id"] = Guid.Empty.ToString(),
             ["space_policy"] = "identity_3d_z_up",
             ["character_motion_fixed_step"] = R(FixedStep),
+            ["startup_cutscene_asset_id"] = WalkCutsceneId.ToString(),
             ["environment"] = new JObject
             {
                 ["type"] = "None",
@@ -374,6 +399,72 @@ internal static class WalkMeshSampleData
             },
         };
         return Utf8(world.ToString(Formatting.Indented) + "\n");
+    }
+
+    // The cutscene and its sound.
+
+    public static byte[] BuildWalkCutscene()
+    {
+        var points = new JArray();
+        for (var index = 0; index < WalkFloorPoints.Length; index++)
+        {
+            var (x, y, z) = WalkPoint(index);
+            var point = new JObject { ["time"] = R(index * WalkPointInterval), ["position"] = Vec(x, y, z) };
+            if (index > 0)
+            {
+                point["event"] = new JObject { ["name"] = StepEventName, ["payload"] = index % 2 == 1 ? "left" : "right" };
+            }
+
+            points.Add(point);
+        }
+
+        var cutscene = new JObject
+        {
+            ["id"] = WalkCutsceneId.ToString(),
+            ["name"] = WalkCutsceneName,
+            ["type"] = "CutsceneAsset",
+            ["version"] = 1,
+            ["schema_version"] = 1,
+            ["root_action"] = new JObject { ["type"] = "FollowPath", ["entity"] = "player", ["points"] = points },
+        };
+        return Utf8(cutscene.ToString(Formatting.Indented) + "\n");
+    }
+
+    /// <summary>The step: a short 551 Hz triangle wave (60 ms) that fades out, integer samples so the bytes never change.</summary>
+    public static byte[] BuildStepWav()
+    {
+        const int sampleRate = 22050;
+        const int period = 40;
+        const int count = 1320;
+        const int amplitude = 7000;
+        var quarter = period / 4;
+        var data = new byte[count * 2];
+        for (var i = 0; i < count; i++)
+        {
+            var phase = i % period;
+            var level = phase < period / 2 ? phase - quarter : 3 * quarter - phase;
+            var sample = (short)(level * amplitude / quarter * (count - i) / count);
+            data[i * 2] = (byte)(sample & 0xFF);
+            data[i * 2 + 1] = (byte)((sample >> 8) & 0xFF);
+        }
+
+        return WavBuilder.Create(WavBuilder.PcmFormatTag, sampleRate, 1, 16, data);
+    }
+
+    public static byte[] BuildStepSound()
+    {
+        var sound = new JObject
+        {
+            ["id"] = StepSoundId.ToString(),
+            ["name"] = "step-sound",
+            ["audio_file_asset_id"] = StepWavId.ToString(),
+            ["volume"] = 0.6,
+            ["pitch"] = 0.0,
+            ["is_looped"] = false,
+            ["bus_name"] = "Sfx",
+            ["is_streaming"] = false,
+        };
+        return Utf8(sound.ToString(Formatting.Indented) + "\n");
     }
 
     // The textures, the materials, the catalogue and the project.
@@ -439,6 +530,9 @@ internal static class WalkMeshSampleData
             Info(WorldId, "WalkMeshWorld", WorldFile, "world"),
             Info(CollisionMeshId, CollisionMeshName, "Meshes\\field.collisionMesh", "collisionmesh"),
             Info(BoxModelId, "box-model", "Models\\box.staticModel", "staticmodel"),
+            Info(WalkCutsceneId, WalkCutsceneName, "Cutscenes\\walk.cutscene", "cutscene"),
+            Info(StepWavId, "step-wav", "Audio\\step.wav", "wav"),
+            Info(StepSoundId, "step-sound", "Audio\\step.sound", "sound"),
         };
         for (var color = 0; color < Colors.Length; color++)
         {
@@ -481,6 +575,9 @@ internal static class WalkMeshSampleData
             ["AssetInfos.json"] = BuildAssetInfos(),
             [WorldFile] = BuildWorld(),
             ["Meshes/field.collisionMesh"] = BuildCollisionMesh(),
+            [WalkCutsceneFile] = BuildWalkCutscene(),
+            ["Audio/step.wav"] = BuildStepWav(),
+            ["Audio/step.sound"] = BuildStepSound(),
         };
         for (var color = 0; color < Colors.Length; color++)
         {

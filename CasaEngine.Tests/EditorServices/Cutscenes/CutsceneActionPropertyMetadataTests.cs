@@ -77,6 +77,8 @@ public sealed class CutsceneActionPropertyMetadataTests
         ["MoveRelative.seconds"] = new(Minimum: 0),
         ["MoveBy.entity"] = new(CutsceneActionPropertySemantic.Entity),
         ["MoveBy.seconds"] = new(Minimum: 0),
+        ["FollowPath.entity"] = new(CutsceneActionPropertySemantic.Entity),
+        ["FollowPath.seconds"] = new(Minimum: 0),
         ["RestoreTransform.entity"] = new(CutsceneActionPropertySemantic.Entity),
         ["RestoreTransform.seconds"] = new(Minimum: 0),
         ["ExitOnInput.mapping"] = new(CutsceneActionPropertySemantic.ButtonsMapping),

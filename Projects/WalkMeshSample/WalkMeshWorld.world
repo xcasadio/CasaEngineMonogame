@@ -458,6 +458,7 @@
   "game_mode_asset_id": "00000000-0000-0000-0000-000000000000",
   "space_policy": "identity_3d_z_up",
   "character_motion_fixed_step": 0.03333,
+  "startup_cutscene_asset_id": "7a1f0028-5c3e-4b6d-9a20-0000000f7f00",
   "environment": {
     "type": "None",
     "background_mode": "SolidColor",

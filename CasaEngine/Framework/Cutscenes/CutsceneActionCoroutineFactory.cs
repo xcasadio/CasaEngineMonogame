@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Runtime.CompilerServices;
 using CasaEngine.Engine.Physics;
 using CasaEngine.Framework.AI.Navigation;
 using CasaEngine.Framework.Animations;
@@ -676,6 +677,73 @@ internal static class CutsceneActionCoroutineFactory
                     break;
                 }
 
+            case FollowPathCutsceneActionData followPathAction:
+                {
+                    if (!TryStartFollowPath(followPathAction, world, owner, out FollowPathDrive pathDrive, out string followPathFailure))
+                    {
+                        FailPlay(owner, followPathFailure, playToken);
+                        yield break;
+                    }
+
+                    // Followed on the play clock, like MoveBy: the reading of the next update is the time that has passed since
+                    // the start. The time of the start is posed now, and its events raised. A stopped play leaves the entity
+                    // where it is and raises no more event. A character controller is suspended while the path runs, and
+                    // given back its mode however the action ends.
+                    double pathStart = owner.PlayElapsedSeconds;
+                    long pathStartStep = owner.PlayElapsedFrames;
+                    float pathSeconds = followPathAction.GetDurationSeconds();
+                    int pathSteps = owner.IsManualClock && pathSeconds > 0f ? owner.StepsFor(pathSeconds) : 0;
+                    pathDrive.SuspendController();
+                    try
+                    {
+                        if (!pathDrive.Advance(0d, owner, playToken))
+                        {
+                            yield break;
+                        }
+
+                        while (pathSeconds > 0f)
+                        {
+                            yield return null;
+                            double pathTime;
+                            if (pathSteps > 0)
+                            {
+                                long pathElapsedSteps = owner.PlayElapsedFrames - pathStartStep;
+                                if (pathElapsedSteps >= pathSteps)
+                                {
+                                    break;
+                                }
+
+                                pathTime = (double)pathElapsedSteps / owner.StepsPerSecond;
+                            }
+                            else
+                            {
+                                pathTime = owner.PlayElapsedSeconds - pathStart;
+                                if (pathTime >= pathSeconds)
+                                {
+                                    break;
+                                }
+                            }
+
+                            if (!pathDrive.Advance(pathTime, owner, playToken))
+                            {
+                                yield break;
+                            }
+                        }
+
+                        // The exact last point, never what an interpolation lands on, and the events not raised yet.
+                        if (!pathDrive.Advance(double.PositiveInfinity, owner, playToken))
+                        {
+                            yield break;
+                        }
+                    }
+                    finally
+                    {
+                        pathDrive.RestoreController();
+                    }
+
+                    break;
+                }
+
             case RestoreTransformCutsceneActionData restoreAction:
                 {
                     if (!TryStartRestoreTransform(restoreAction, world, owner, out SceneComponent restoreRoot, out Vector3 restoreFromPosition, out Quaternion restoreFromOrientation, out Vector3 restoreToPosition, out Quaternion restoreToOrientation, out string restoreFailure))
@@ -944,6 +1012,227 @@ internal static class CutsceneActionCoroutineFactory
             {
                 yield break;
             }
+        }
+    }
+
+    /// <summary>
+    /// What a FollowPath action follows, copied once when it starts so that an update allocates nothing: the times and the
+    /// positions of the points, their events, the segment the last time fell in and the next event to raise. The position at a
+    /// time is a function of the points and of that time only, so it does not depend on the rate of the updates.
+    /// </summary>
+    private sealed class FollowPathDrive
+    {
+        private readonly FollowPathCutsceneActionData _action;
+        private readonly SceneComponent _root;
+        private readonly CharacterControllerComponent _controller;
+        private readonly float[] _times;
+        private readonly Vector3[] _positions;
+        private readonly EventCutsceneActionData[] _events;
+        private int _segment;
+        private int _nextEvent;
+        private bool _controllerSuspended;
+
+        // The paths that hold a controller suspended, counted per controller: the first one keeps the mode to give back, the last
+        // one to end gives it back. A play that replaces another, or two paths of a Parallel on one entity, overlap: the old path
+        // releases its hold only when its coroutine is disposed, after the new path has started, and a hold of its own would give
+        // the controller its mode back in the middle of the new path. Weak keys: a controller that leaves keeps nothing alive.
+        private static readonly ConditionalWeakTable<CharacterControllerComponent, ControllerSuspension> Suspensions = new();
+
+        /// <summary>The thousandth of a step of <see cref="CutsceneDirector.StepsFor(double)"/>.</summary>
+        private const double StepTolerance = 0.001;
+
+        private sealed class ControllerSuspension
+        {
+            public int Count;
+            public CharacterControlMode Mode;
+        }
+
+        // Orientation along the path: the start orientation, the vertical axis of the world, the forward axis of the start
+        // projected on the horizontal plane, and the offset in radians. Each turn is worked out from the start orientation, as
+        // FaceEntity does, so that the offset is never added twice.
+        private readonly bool _orients;
+        private readonly Quaternion _startOrientation;
+        private readonly Vector3 _up;
+        private readonly Vector3 _startForward;
+        private readonly float _yawOffset;
+
+        public FollowPathDrive(FollowPathCutsceneActionData action, SceneComponent root, CharacterControllerComponent controller, Vector3 up, Vector3 startForward)
+        {
+            _action = action;
+            _root = root;
+            _controller = controller;
+            _orients = action.Orient == FollowPathOrientation.Path;
+            _startOrientation = root.Orientation;
+            _up = up;
+            _startForward = startForward;
+            _yawOffset = MathHelper.ToRadians(action.YawOffsetDegrees.GetValueOrDefault());
+            int count = action.Points.Count;
+            _times = new float[count];
+            _positions = new Vector3[count];
+            _events = new EventCutsceneActionData[count];
+            for (int index = 0; index < count; index++)
+            {
+                FollowPathPoint point = action.Points[index];
+                _times[index] = point.Time.GetValueOrDefault();
+                _positions[index] = point.Position.GetValueOrDefault();
+                _events[index] = point.Event;
+            }
+        }
+
+        /// <summary>
+        /// Poses the entity at <paramref name="time"/> seconds since the start of the action, then raises, in the order of the
+        /// points, the events of the points whose time it has reached. False when a handler stopped or replaced the play: nothing
+        /// more is raised, and the action must end without moving the entity again. An entity with a
+        /// <see cref="CharacterControllerComponent"/> is posed through <see cref="CharacterControllerComponent.Teleport(Vector3)"/>,
+        /// so that the controller takes the triangle under its new place and keeps no intent nor velocity of its own; the heading
+        /// mode puts the root on the plane of that triangle, so the whole position of the path is written again after it.
+        /// </summary>
+        public bool Advance(double time, CutsceneDirector owner, int playToken)
+        {
+            Vector3 position = PositionAt(time);
+            if (_controller != null)
+            {
+                _controller.Teleport(position);
+            }
+
+            if (_root.Position != position)
+            {
+                _root.Position = position;
+            }
+
+            if (_orients)
+            {
+                Orient();
+            }
+
+            // On a game-driven clock, the event of a point is raised on the step StepsFor gives its time, by the same thousandth
+            // of a step (ADR-0304 P2): step 6 of 60 a second reaches a point at 0.1 s, though 6 / 60 is a hair under 0.1f.
+            double reached = owner.IsManualClock ? time + StepTolerance / owner.StepsPerSecond : time;
+            while (_nextEvent < _times.Length && _times[_nextEvent] <= reached)
+            {
+                EventCutsceneActionData pointEvent = _events[_nextEvent];
+                _nextEvent++;
+                if (pointEvent == null)
+                {
+                    continue;
+                }
+
+                owner.RaiseEvent(pointEvent, playToken);
+                if (owner.IsPlayAborted(playToken))
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        /// <summary>
+        /// Sets a character controller to <see cref="CharacterControlMode.Disabled"/> for the time of the path, so that its own
+        /// update, which runs after the coroutines in the same update of the world, applies no gravity, ground snap or move to
+        /// the pose of the path (measured by the tests of the controller modes: each mode changed the height otherwise). The
+        /// mode to give back is the one the controller had when the first of the paths that hold it started, or the one another
+        /// caller set since, when it is not Disabled.
+        /// </summary>
+        public void SuspendController()
+        {
+            if (_controller == null || _controllerSuspended)
+            {
+                return;
+            }
+
+            if (!Suspensions.TryGetValue(_controller, out ControllerSuspension suspension))
+            {
+                suspension = new ControllerSuspension();
+                Suspensions.Add(_controller, suspension);
+            }
+
+            if (suspension.Count == 0 || _controller.ControlMode != CharacterControlMode.Disabled)
+            {
+                suspension.Mode = _controller.ControlMode;
+            }
+
+            suspension.Count++;
+            _controllerSuspended = true;
+            _controller.SetControlMode(CharacterControlMode.Disabled);
+        }
+
+        /// <summary>
+        /// Releases the hold of this path. The last path to release it gives the controller back its mode, unless another caller
+        /// set a mode meanwhile. Runs once, whether the action ends, fails or the play is stopped.
+        /// </summary>
+        public void RestoreController()
+        {
+            if (!_controllerSuspended)
+            {
+                return;
+            }
+
+            _controllerSuspended = false;
+            if (!Suspensions.TryGetValue(_controller, out ControllerSuspension suspension) || --suspension.Count > 0)
+            {
+                return;
+            }
+
+            if (_controller.ControlMode == CharacterControlMode.Disabled)
+            {
+                _controller.SetControlMode(suspension.Mode);
+            }
+        }
+
+        /// <summary>
+        /// Turns the entity about the vertical axis so that its forward axis, plus the offset, follows the horizontal direction of
+        /// the segment the last time fell in (the first one before the time of the first point, the last one after the time of
+        /// the last point), by the rule of FaceEntity. A segment with no horizontal length, or a path of one point, leaves the
+        /// orientation as it is.
+        /// </summary>
+        private void Orient()
+        {
+            if (_times.Length < 2)
+            {
+                return;
+            }
+
+            Vector3 direction = _positions[_segment + 1] - _positions[_segment];
+            direction -= _up * Vector3.Dot(direction, _up);
+            if (direction.LengthSquared() < PlanarEpsilonSquared)
+            {
+                return;
+            }
+
+            float yaw = MathF.Atan2(Vector3.Dot(_up, Vector3.Cross(_startForward, direction)), Vector3.Dot(_startForward, direction)) + _yawOffset;
+            _root.Orientation = Quaternion.Normalize(Quaternion.Concatenate(_startOrientation, Quaternion.CreateFromAxisAngle(_up, yaw)));
+        }
+
+        /// <summary>The first point before its time, the last one from its time on, the linear position between two points.</summary>
+        private Vector3 PositionAt(double time)
+        {
+            int last = _times.Length - 1;
+            if (last == 0 || time <= _times[0])
+            {
+                return _positions[0];
+            }
+
+            if (time >= _times[last])
+            {
+                _segment = last - 1;
+                return _positions[last];
+            }
+
+            while (_segment > 0 && time < _times[_segment])
+            {
+                _segment--;
+            }
+
+            while (_segment < last - 1 && time >= _times[_segment + 1])
+            {
+                _segment++;
+            }
+
+            float from = _times[_segment];
+            float to = _times[_segment + 1];
+            float amount = (float)((time - from) / (to - from));
+            return Vector3.Lerp(_positions[_segment], _positions[_segment + 1], amount);
         }
     }
 
@@ -1656,6 +1945,26 @@ internal static class CutsceneActionCoroutineFactory
         return null;
     }
 
+    /// <summary>True when the root of the entity, or any scene component of it, holds a dynamic physics body. Allocates nothing.</summary>
+    private static bool HasDynamicBody(Entity entity)
+    {
+        if (HasDynamicBody(entity.RootComponent))
+        {
+            return true;
+        }
+
+        IReadOnlyList<EntityComponent> components = entity.ComponentList;
+        for (int index = 0; index < components.Count; index++)
+        {
+            if (components[index] is SceneComponent sceneComponent && HasDynamicBody(sceneComponent))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     private static bool HasDynamicBody(SceneComponent component)
     {
         if (component == null)
@@ -1876,6 +2185,54 @@ internal static class CutsceneActionCoroutineFactory
         from = root.Position;
         to = from + Vector3.Transform(action.Offset, root.Orientation);
         moves = action.Offset != Vector3.Zero;
+        failure = null;
+        return true;
+    }
+
+    /// <summary>
+    /// Reads what a FollowPath action needs when it starts. Everything is checked before anything changes, so a failure leaves
+    /// the pose as it is.
+    /// </summary>
+    private static bool TryStartFollowPath(FollowPathCutsceneActionData action, World world, CutsceneDirector owner, out FollowPathDrive drive, out string failure)
+    {
+        drive = null;
+        Entity entity = ResolveEntity(world, owner, action.EntityName);
+        if (entity == null)
+        {
+            failure = $"FollowPath: entity '{action.EntityName}' was not found in the world.";
+            return false;
+        }
+
+        if (entity.RootComponent == null)
+        {
+            failure = $"FollowPath: entity '{action.EntityName}' has no root component to move.";
+            return false;
+        }
+
+        if (action.Points.Count == 0)
+        {
+            failure = $"FollowPath: the path of entity '{action.EntityName}' has no point.";
+            return false;
+        }
+
+        // Unlike the gestures of ADR-0303, a character controller is accepted: the drive poses it through the controller. A
+        // dynamic body still copies its pose to the entity at each update, so it is refused like for the gestures.
+        if (HasDynamicBody(entity))
+        {
+            failure = $"FollowPath: entity '{action.EntityName}' cannot be moved, it has a dynamic physics body, which writes its transform at each update.";
+            return false;
+        }
+
+        Vector3 up = ResolveUp(world);
+        Vector3 forward = Vector3.Transform(Vector3.Forward, entity.RootComponent.Orientation);
+        forward -= up * Vector3.Dot(forward, up);
+        if (action.Orient == FollowPathOrientation.Path && forward.LengthSquared() < PlanarEpsilonSquared)
+        {
+            failure = $"FollowPath: the forward axis of entity '{action.EntityName}' is parallel to the vertical axis of the world, so no turn about it can orient the entity along the path.";
+            return false;
+        }
+
+        drive = new FollowPathDrive(action, entity.RootComponent, entity.GetComponent<CharacterControllerComponent>(), up, forward);
         failure = null;
         return true;
     }

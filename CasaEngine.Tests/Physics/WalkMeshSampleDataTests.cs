@@ -1,6 +1,7 @@
 using CasaEngine.Core.Time;
 using CasaEngine.Engine.Physics;
 using CasaEngine.Framework.Assets;
+using CasaEngine.Framework.Cutscenes;
 using CasaEngine.Framework.Scene.CharacterMotion;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
@@ -31,8 +32,9 @@ public sealed class WalkMeshSampleDataTests
         {
             var committed = File.ReadAllBytes(Path.Combine(ProjectPath(), path));
             // A checkout with automatic line ending conversion turns the line feeds of the text files into carriage return and line
-            // feed pairs; the binary files (the pictures and the collision mesh) are compared as they are.
-            var binary = path.EndsWith(".png", StringComparison.Ordinal) || path.EndsWith(".collisionMesh", StringComparison.Ordinal);
+            // feed pairs; the binary files (the pictures, the collision mesh and the sound) are compared as they are.
+            var binary = path.EndsWith(".png", StringComparison.Ordinal) || path.EndsWith(".collisionMesh", StringComparison.Ordinal)
+                || path.EndsWith(".wav", StringComparison.Ordinal);
             var actual = binary ? committed : committed.Where(value => value != 13).ToArray();
 
             Assert.True(expected.AsSpan().SequenceEqual(actual), $"{path} differs from WalkMeshSampleData.");
@@ -346,6 +348,88 @@ public sealed class WalkMeshSampleDataTests
         rig.Go(rig.Player, new Vector3(5f, 0f, 0f));
 
         Assert.Equal([1], crossed);
+    }
+
+    // ---- The walk of the startup cutscene (ADR-0355) ----
+
+    [Fact]
+    public void TheWalkCutscene_IsTheStartupCutsceneOfTheWorld_AndValidatesWithNoErrorAndNoWarning()
+    {
+        var catalog = Catalog();
+        AssertCatalogued(catalog, (string?)LoadWorld()["startup_cutscene_asset_id"], "cutscene");
+        Assert.Equal(WalkMeshSampleData.WalkCutsceneId.ToString(), (string?)LoadWorld()["startup_cutscene_asset_id"]);
+
+        var result = CutsceneValidator.Validate(LoadWalk());
+
+        Assert.Empty(result.Messages);
+    }
+
+    [Fact]
+    public void TheStepSound_PointsAtACataloguedWavAndDoesNotLoop()
+    {
+        var catalog = Catalog();
+        var sound = LoadCatalogued(catalog, info => (string?)info["name"] == "step-sound", "sound");
+
+        AssertCatalogued(catalog, (string?)sound["audio_file_asset_id"], "wav");
+        Assert.False((bool)sound["is_looped"]!);
+        Assert.False((bool)sound["is_streaming"]!);
+    }
+
+    [Fact]
+    public void ThePointsOfTheWalk_StartAtThePlayer_LieGroundOffsetAboveTheSurface_AndStepOnEveryPointButTheFirst()
+    {
+        var rig = CreateRig();
+        var walk = Assert.IsType<FollowPathCutsceneActionData>(LoadWalk().RootAction);
+
+        Assert.Equal("player", walk.EntityName);
+        Assert.Equal(rig.Player.RootComponent!.Position, walk.Points[0].Position!.Value);
+        Assert.Null(walk.Points[0].Event);
+        for (var index = 0; index < walk.Points.Count; index++)
+        {
+            var position = walk.Points[index].Position!.Value;
+            var ground = rig.Sample(position + new Vector3(0f, 0f, 1f));
+            Assert.True(ground.TriangleId >= 0, $"point {index} has no floor");
+            Assert.Equal(ground.GroundHeight + (float)WalkMeshSampleData.GroundOffset, position.Z, Tolerance);
+            if (index > 0)
+            {
+                Assert.Equal("step", walk.Points[index].Event!.Name);
+            }
+        }
+    }
+
+    [Fact]
+    public void PlayingTheWalk_TakesThePlayerToThePlateau_RaisesEveryStep_AndGivesTheControllerBack()
+    {
+        var rig = CreateRig();
+        var controller = rig.Player.GetComponent<CharacterControllerComponent>()!;
+        var walk = LoadWalk();
+        var steps = new List<string>();
+        rig.World.CutsceneDirector.EventRaised += (in CutsceneEventNotification notification) => steps.Add(notification.Action.Payload);
+
+        rig.World.CutsceneDirector.Play(walk);
+        rig.Run(30);
+        Assert.Equal(CharacterControlMode.Disabled, controller.ControlMode);
+        rig.Run(30 * 8);
+
+        var last = ((FollowPathCutsceneActionData)walk.RootAction!).Points[^1].Position!.Value;
+        Assert.Equal(CutsceneRuntimeState.Completed, rig.World.CutsceneDirector.GetDebugSnapshot().State);
+        Assert.Equal(WalkMeshSampleData.WalkFloorPoints.Length - 1, steps.Count);
+        Assert.Equal("left", steps[0]);
+        Assert.Equal("right", steps[1]);
+        Assert.Equal(last, rig.Player.RootComponent!.Position);
+        Assert.Equal(CharacterControlMode.Player, controller.ControlMode);
+        Assert.Equal(rig.Sample(last).TriangleId, controller.CurrentTriangleId);
+
+        // The controller walks again from where the walk left the player.
+        var (_, arrived, _) = rig.Go(rig.Player, new Vector3(6f, -3f, 0f));
+        Assert.True(arrived);
+    }
+
+    private static CutsceneAsset LoadWalk()
+    {
+        var cutscene = new CutsceneAsset();
+        cutscene.Load(JObject.Parse(File.ReadAllText(Path.Combine(ProjectPath(), "Cutscenes", "walk.cutscene"))));
+        return cutscene;
     }
 
     // ---- The rig ----

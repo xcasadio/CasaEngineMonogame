@@ -243,6 +243,10 @@ public static class CutsceneTimelineProjection
                 case RestoreTransformCutsceneActionData restoreTransform:
                     return PlaceDeclared(action, restoreTransform.EntityName, start, restoreTransform.Seconds);
 
+                // Its seconds, or the time of its last point when it gives none (ADR-0355).
+                case FollowPathCutsceneActionData followPath:
+                    return PlaceDeclared(action, followPath.EntityName, start, followPath.GetDurationSeconds());
+
                 case MoveSpriteCutsceneActionData moveSprite:
                     PlaceMeasured(action, CutsceneTimelineRowKind.Entity, moveSprite.EntityName, start, false);
                     return 0;

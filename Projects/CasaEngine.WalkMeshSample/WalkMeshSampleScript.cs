@@ -2,6 +2,9 @@ using System;
 using System.Collections.Generic;
 using CasaEngine.Core.Logging;
 using CasaEngine.Engine.Physics;
+using CasaEngine.Framework.Assets;
+using CasaEngine.Framework.Audio;
+using CasaEngine.Framework.Cutscenes;
 using CasaEngine.Framework.Input;
 using CasaEngine.Framework.Physics;
 using CasaEngine.Framework.Scene.CharacterMotion;
@@ -19,7 +22,8 @@ namespace CasaEngine.WalkMeshSample;
 /// The script of the world of the walk mesh sample. The engine does the walking (the walk mesh, the steps, the walls, the solids,
 /// the segment events, the moves); this script only gives the intentions: the keyboard of the player, the two scripted
 /// characters, the lock of the gate, the jump over the pit and the ladder. It reads its places from the data: the points of the
-/// walk mesh (waypoints, ends of the ladder) and the flag of the gate triangles.
+/// walk mesh (waypoints, ends of the ladder) and the flag of the gate triangles. The walk of the startup cutscene (a FollowPath,
+/// ADR-0355) raises a step event on its points, which the script answers with the step sound; <c>P</c> plays the walk again.
 /// </summary>
 public sealed class WalkMeshSampleScript : GameplayProxy
 {
@@ -51,6 +55,11 @@ public sealed class WalkMeshSampleScript : GameplayProxy
     public const float WalkTimeout = 12f;
 
     private const float PushedLogInterval = 1f;
+
+    /// <summary>The event the points of the walk raise, and the catalogue name of the sound that answers it.</summary>
+    public const string StepEventName = "step";
+
+    public const string StepSoundName = "step-sound";
 
     private World _world;
     private TriangleMeshCollisionField _field;
@@ -93,6 +102,7 @@ public sealed class WalkMeshSampleScript : GameplayProxy
         }
 
         _world.SegmentTriggers.EventRaised -= OnSegmentEvent;
+        _world.CutsceneDirector.EventRaised -= OnCutsceneEvent;
         foreach (var solid in _solids)
         {
             solid.Pushed -= OnPushed;
@@ -156,6 +166,7 @@ public sealed class WalkMeshSampleScript : GameplayProxy
 
         SetGateLocked(true);
         _world.SegmentTriggers.EventRaised += OnSegmentEvent;
+        _world.CutsceneDirector.EventRaised += OnCutsceneEvent;
         for (var index = 0; index < _world.Entities.Count; index++)
         {
             var solid = _world.Entities[index].GetComponent<SolidCylinderComponent>();
@@ -167,7 +178,7 @@ public sealed class WalkMeshSampleScript : GameplayProxy
         }
 
         Logs.WriteInfo($"WalkMeshSample: {_field.Mesh.TriangleCount} triangles, {_waypoints.Count} waypoints, gate locked. " +
-            "Arrows or WASD walk, Space jumps four metres ahead, E climbs the ladder or talks, L locks or unlocks the gate.");
+            "Arrows or WASD walk, Space jumps four metres ahead, E climbs the ladder or talks, L locks or unlocks the gate, P plays the walk again.");
         _setUp = true;
         return true;
     }
@@ -184,6 +195,17 @@ public sealed class WalkMeshSampleScript : GameplayProxy
         if (Pressed(keyboard, Keys.L))
         {
             SetGateLocked(!_gateLocked);
+        }
+
+        if (Pressed(keyboard, Keys.P))
+        {
+            PlayWalk();
+        }
+
+        // The walk of the cutscene holds the controller in Disabled while it moves the player (ADR-0355): the keys wait for it.
+        if (_playerController.ControlMode == CharacterControlMode.Disabled)
+        {
+            return;
         }
 
         var move = _playerController.ExternalMove;
@@ -219,6 +241,40 @@ public sealed class WalkMeshSampleScript : GameplayProxy
             _lastPlayerTriangle = triangle;
             Logs.WriteInfo($"WalkMeshSample: the player is on triangle {triangle}.");
         }
+    }
+
+    // ---- The walk of the cutscene ----
+
+    private void PlayWalk()
+    {
+        var director = _world.CutsceneDirector;
+        if (director.IsPlaying || _world.StartupCutsceneAssetId == Guid.Empty || _world.Game == null)
+        {
+            return;
+        }
+
+        // ADR-0037: a cutscene is read as a copy that the play owns. The walk starts at its first point, where the player is put.
+        director.Play(_world.Game.AssetContentManager.LoadCopy<CutsceneAsset>(_world.StartupCutsceneAssetId));
+        Logs.WriteInfo("WalkMeshSample: the walk plays again from its first point.");
+    }
+
+    private void OnCutsceneEvent(in CutsceneEventNotification notification)
+    {
+        if (notification.Action.Name != StepEventName)
+        {
+            return;
+        }
+
+        var audio = _world.Game?.AudioSystemComponent?.Service;
+        var sound = AssetCatalog.Get(StepSoundName);
+        if (audio == null || sound == null)
+        {
+            return;
+        }
+
+        using var handle = _world.Game.AssetContentManager.Acquire<SoundAsset>(sound.Id);
+        audio.PlaySound(handle.Asset);
+        Logs.WriteInfo($"WalkMeshSample: step ({notification.Action.Payload}) at {notification.ElapsedSeconds:0.00} s.");
     }
 
     private bool Pressed(KeyboardState keyboard, Keys key) => keyboard.IsKeyDown(key) && !_previousKeyboard.IsKeyDown(key);

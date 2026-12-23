@@ -482,6 +482,10 @@ public static class CutsceneAssetJsonSerializer
                 node["seconds"] = moveByAction.Seconds;
                 break;
 
+            case FollowPathCutsceneActionData followPathAction:
+                SaveFollowPath(followPathAction, node);
+                break;
+
             case RestoreTransformCutsceneActionData restoreTransformAction:
                 if (restoreTransformAction.EntityName != null)
                 {
@@ -583,6 +587,7 @@ public static class CutsceneAssetJsonSerializer
             CutsceneActionTypes.FaceEntity => LoadFaceEntity(node),
             CutsceneActionTypes.MoveRelative => LoadMoveRelative(node),
             CutsceneActionTypes.MoveBy => LoadMoveBy(node),
+            CutsceneActionTypes.FollowPath => LoadFollowPath(node),
             CutsceneActionTypes.RestoreTransform => LoadRestoreTransform(node),
             _ => new UnknownCutsceneActionData(actionType)
         };
@@ -847,6 +852,117 @@ public static class CutsceneAssetJsonSerializer
         action.Offset = ReadVector3(node, "offset", action.FormatErrors) ?? Vector3.Zero;
         action.Seconds = ReadNumber(node, "seconds", action.FormatErrors) ?? 0f;
         return action;
+    }
+
+    /// <summary>
+    /// The points are read in the order of the file, each with its own format errors; <c>points</c> that is not a list, or an
+    /// item that is not an object, is a format error of the action under <c>points</c>.
+    /// </summary>
+    private static FollowPathCutsceneActionData LoadFollowPath(JObject node)
+    {
+        var action = new FollowPathCutsceneActionData();
+        action.EntityName = ReadString(node, "entity", action.FormatErrors);
+        action.Seconds = ReadNumber(node, "seconds", action.FormatErrors);
+        action.Orient = ReadEnum<FollowPathOrientation>(node, "orient", action.FormatErrors);
+        action.YawOffsetDegrees = ReadNumber(node, "yaw_offset_degrees", action.FormatErrors);
+        if (node["points"] is not { } pointsNode)
+        {
+            return action;
+        }
+
+        if (pointsNode is not JArray pointsArray)
+        {
+            action.FormatErrors["points"] = $"points must be a list of points, but is {pointsNode.ToString(Newtonsoft.Json.Formatting.None)}.";
+            return action;
+        }
+
+        for (int index = 0; index < pointsArray.Count; index++)
+        {
+            if (pointsArray[index] is not JObject pointNode)
+            {
+                action.FormatErrors["points"] = $"points[{index}] must be an object with time and position, but is {pointsArray[index].ToString(Newtonsoft.Json.Formatting.None)}.";
+                action.Points.Clear();
+                return action;
+            }
+
+            var point = new FollowPathPoint();
+            point.Time = ReadNumber(pointNode, "time", point.FormatErrors);
+            point.Position = ReadVector3(pointNode, "position", point.FormatErrors);
+            if (pointNode["event"] is { } eventNode)
+            {
+                if (eventNode is JObject eventObject)
+                {
+                    point.Event = LoadEvent(eventObject);
+                }
+                else
+                {
+                    point.FormatErrors["event"] = $"event must be an object with a name and an optional payload, but is {eventNode.ToString(Newtonsoft.Json.Formatting.None)}.";
+                }
+            }
+
+            action.Points.Add(point);
+        }
+
+        return action;
+    }
+
+    /// <summary>Writes only what the action holds: an optional field left null is not written.</summary>
+    private static void SaveFollowPath(FollowPathCutsceneActionData action, JObject node)
+    {
+        if (action.EntityName != null)
+        {
+            node["entity"] = action.EntityName;
+        }
+
+        var points = new JArray();
+        for (int index = 0; index < action.Points.Count; index++)
+        {
+            FollowPathPoint point = action.Points[index];
+            var pointNode = new JObject();
+            if (point.Time is { } time)
+            {
+                pointNode["time"] = time;
+            }
+
+            if (point.Position is { } position)
+            {
+                pointNode["position"] = SaveVector3(position);
+            }
+
+            if (point.Event != null)
+            {
+                var eventNode = new JObject();
+                if (point.Event.Name != null)
+                {
+                    eventNode["name"] = point.Event.Name;
+                }
+
+                if (point.Event.Payload != null)
+                {
+                    eventNode["payload"] = point.Event.Payload;
+                }
+
+                pointNode["event"] = eventNode;
+            }
+
+            points.Add(pointNode);
+        }
+
+        node["points"] = points;
+        if (action.Seconds is { } seconds)
+        {
+            node["seconds"] = seconds;
+        }
+
+        if (action.Orient is { } orient)
+        {
+            node["orient"] = orient.ToString();
+        }
+
+        if (action.YawOffsetDegrees is { } yawOffsetDegrees)
+        {
+            node["yaw_offset_degrees"] = yawOffsetDegrees;
+        }
     }
 
     private static RestoreTransformCutsceneActionData LoadRestoreTransform(JObject node)

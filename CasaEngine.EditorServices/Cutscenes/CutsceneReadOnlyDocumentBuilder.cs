@@ -213,6 +213,20 @@ public static class CutsceneReadOnlyDocumentBuilder
                 node.AddProperty("seconds", FormatNumber(moveByAction.Seconds));
                 break;
 
+            // The points are shown here, read-only, one line each: they are edited in the file (ADR-0355).
+            case FollowPathCutsceneActionData followPathAction:
+                node.AddProperty("entity", followPathAction.EntityName ?? string.Empty);
+                node.AddProperty("points", followPathAction.Points.Count.ToString(CultureInfo.InvariantCulture));
+                node.AddProperty("seconds", FormatNumber(followPathAction.GetDurationSeconds()));
+                node.AddProperty("orient", (followPathAction.Orient ?? FollowPathOrientation.None).ToString());
+                node.AddProperty("yaw_offset_degrees", FormatNumber(followPathAction.YawOffsetDegrees ?? 0f));
+                for (int index = 0; index < followPathAction.Points.Count; index++)
+                {
+                    node.AddProperty($"points[{index}]", FormatPathPoint(followPathAction.Points[index]));
+                }
+
+                break;
+
             case RestoreTransformCutsceneActionData restoreTransformAction:
                 node.AddProperty("entity", restoreTransformAction.EntityName ?? string.Empty);
                 node.AddProperty("position", FormatBool(restoreTransformAction.Position));
@@ -275,6 +289,27 @@ public static class CutsceneReadOnlyDocumentBuilder
         {
             node.AddChild(BuildAction(actions[index], $"{path}.actions[{index}]"));
         }
+    }
+
+    /// <summary>A point of a FollowPath: <c>0.5 s at 1, 0, 0  event step: left</c>; "?" for a field the file left out.</summary>
+    private static string FormatPathPoint(FollowPathPoint point)
+    {
+        if (point == null)
+        {
+            return "?";
+        }
+
+        string time = point.Time is { } seconds ? FormatNumber(seconds) : "?";
+        string position = point.Position is { } value ? FormatVector3(value) : "?";
+        string text = $"{time} s at {position}";
+        if (point.Event != null)
+        {
+            text += point.Event.Payload == null
+                ? $"  event {point.Event.Name}"
+                : $"  event {point.Event.Name}: {point.Event.Payload}";
+        }
+
+        return text;
     }
 
     private static string FormatVector3(Microsoft.Xna.Framework.Vector3 value)
