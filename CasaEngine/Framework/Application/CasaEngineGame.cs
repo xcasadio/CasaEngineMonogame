@@ -926,6 +926,11 @@ public class CasaEngineGame : Game, IObservableUpdate
     private void OnViewAddedCreateUIRuntime(RenderView view)
     {
         view.UIView = UIViewRuntimeFactory.Create(this, view.Surface, RuntimeContext);
+        if (view.UIView is UIRoot root)
+        {
+            root.View = view;
+        }
+
         view.UICompositionService ??= DefaultUICompositionService;
         SyncUIViewMetrics(view);
     }

@@ -163,7 +163,17 @@ public sealed class YarnDialogueRunner
     private void OnLine(global::Yarn.Line line)
     {
         string rawText = ResolveLineText(line);
-        _presenter.ShowLine(YarnLineTextParser.Parse(rawText, LocaleCode));
+        DialogueLine parsed = YarnLineTextParser.Parse(rawText, LocaleCode);
+        try
+        {
+            _presenter.ShowLine(parsed);
+        }
+        catch
+        {
+            // A refused line (DialogueService: invalid reveal markup) stops the dialogue, as a throwing command handler does.
+            Stop();
+            throw;
+        }
     }
 
     private void OnOptions(global::Yarn.OptionSet options)

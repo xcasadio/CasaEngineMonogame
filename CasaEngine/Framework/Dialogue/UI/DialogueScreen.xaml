@@ -31,5 +31,12 @@
       <TextBlock Text="Close" />
     </Button>
 
+    <!-- The tails of an anchored box (ADR-0347): only the one of DialogueScreen.TailSide is shown, both are collapsed by
+         default. A replacement markup may leave them out. -->
+    <Polygon Name="imgTailLeft" Visibility="Collapsed" HorizontalAlignment="Left" Margin="12,0,0,0"
+             Points="0,0 20,0 6,12" Stroke="rgba(150,170,200,255)" StrokeThickness="1" Fill="rgba(150,170,200,255)" />
+    <Polygon Name="imgTailRight" Visibility="Collapsed" HorizontalAlignment="Right" Margin="0,0,12,0"
+             Points="0,0 20,0 14,12" Stroke="rgba(150,170,200,255)" StrokeThickness="1" Fill="rgba(150,170,200,255)" />
+
   </StackPanel>
 </Window>
