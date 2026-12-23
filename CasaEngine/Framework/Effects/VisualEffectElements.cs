@@ -58,6 +58,12 @@ public enum VisualEffectProperty
 
     /// <summary>The width of the edge band of the dissolve, in noise units, 0 to 1 (ADR-0386, bound meshes only).</summary>
     DissolveEdgeWidth,
+
+    /// <summary>
+    /// Metres added to the position of the anchor, a vector in the axes of the offset of the anchor (meshes only, ADR-0396): the
+    /// model is placed at this pivot and grows and turns about it.
+    /// </summary>
+    Position,
 }
 
 /// <summary>A property and the track that animates it.</summary>
@@ -98,6 +104,7 @@ public static class VisualEffectProperties
             VisualEffectProperty.DissolveAmount => "dissolve_amount",
             VisualEffectProperty.DissolveEdgeColor => "dissolve_edge_color",
             VisualEffectProperty.DissolveEdgeWidth => "dissolve_edge_width",
+            VisualEffectProperty.Position => "position",
             _ => throw new ArgumentOutOfRangeException(nameof(property), property, "Unknown effect property."),
         };
     }
@@ -141,15 +148,18 @@ public static class VisualEffectProperties
             VisualEffectProperty.DissolveAmount => EffectTrackKind.Number,
             VisualEffectProperty.DissolveEdgeColor => EffectTrackKind.Color,
             VisualEffectProperty.DissolveEdgeWidth => EffectTrackKind.Number,
+            VisualEffectProperty.Position => EffectTrackKind.Vector3,
             _ => throw new ArgumentOutOfRangeException(nameof(property), property, "Unknown effect property."),
         };
     }
 
     /// <summary>
     /// True when an element of this type can animate the property: a mesh takes every property but the layering and the
-    /// dissolve (the rotation only on a mesh, ADR-0384); the meshes of an entity take every property but the scale, the colour
-    /// and the rotation (a skinned mesh has the base tint, not a colour multiplier: use <c>tint_color</c> and <c>tint_amount</c>),
-    /// and they alone take the dissolve (ADR-0386); a particle element takes the scale and the visibility; a trail takes the
+    /// dissolve (the rotation and the position only on a mesh, ADR-0384, ADR-0396); the meshes of an entity take every property
+    /// but the scale, the colour, the rotation and the position (a skinned mesh has the base tint, not a colour multiplier: use
+    /// <c>tint_color</c> and <c>tint_amount</c>),
+    /// and they alone take the dissolve (ADR-0386); a particle element takes the scale, the visibility and the colour, a factor
+    /// of the colour of its particles above 1 allowed (ADR-0397); a trail takes the
     /// colour, the opacity, the blend mode and the visibility (ADR-0380).
     /// </summary>
     public static bool IsAllowed(VisualEffectElementType elementType, VisualEffectProperty property)
@@ -157,9 +167,9 @@ public static class VisualEffectProperties
         return elementType switch
         {
             VisualEffectElementType.Mesh => property != VisualEffectProperty.Layering && !IsDissolve(property),
-            VisualEffectElementType.Particles => property is VisualEffectProperty.Scale or VisualEffectProperty.Visible,
+            VisualEffectElementType.Particles => property is VisualEffectProperty.Scale or VisualEffectProperty.Visible or VisualEffectProperty.Color,
             VisualEffectElementType.BoundMeshes => property is not (VisualEffectProperty.Scale or VisualEffectProperty.Color
-                or VisualEffectProperty.Rotation),
+                or VisualEffectProperty.Rotation or VisualEffectProperty.Position),
             VisualEffectElementType.Trail => property is VisualEffectProperty.Color or VisualEffectProperty.Opacity
                 or VisualEffectProperty.Blend or VisualEffectProperty.Visible,
             _ => false,
@@ -263,6 +273,22 @@ public enum EffectBonePoseSample
 }
 
 /// <summary>
+/// Where an anchor reads the rigid axes that <see cref="EffectAnchorData.InheritBoneRotation"/> and
+/// <see cref="EffectAnchorData.OffsetInBoneSpace"/> use (ADR-0396). The position of the anchor does not change source.
+/// </summary>
+public enum EffectAnchorAxes
+{
+    /// <summary>The axes of the bone (fixed or drawn), or of the root of the target without a bone: the default.</summary>
+    Bone,
+
+    /// <summary>The rigid axes of the root of the resolved entity, while the position follows the bone.</summary>
+    Root,
+
+    /// <summary>Only the heading of the root about the up of the world.</summary>
+    RootYaw,
+}
+
+/// <summary>
 /// Where an element of an effect is placed: the anchor of a camera shot point (ADR-0355) without its transition. It has
 /// exactly one source: <see cref="Position"/> (fixed), <see cref="Target"/> (an entity or a <c>$role</c>, optionally a
 /// <see cref="Bone"/> of it) or <see cref="Targets"/> (the centre of the roots of several entities), plus an
@@ -305,6 +331,12 @@ public sealed class EffectAnchorData
     /// instead of world axes. False by default.
     /// </summary>
     public bool OffsetInBoneSpace { get; set; }
+
+    /// <summary>
+    /// The source of the rigid axes of the two options above (ADR-0396): the bone (default), the root of the target, or only the
+    /// heading of the root. The position keeps its source.
+    /// </summary>
+    public EffectAnchorAxes Axes { get; set; }
 
     /// <summary>Optional world Y height in meters, applied to the anchor position after adding the offset.</summary>
     public float? GroundHeight { get; set; }
@@ -354,9 +386,10 @@ public enum VisualEffectBoneWalkLaw
 
 /// <summary>
 /// A law that draws the bone of the anchors that name it (ADR-0385). The law draws a rank in the list of the candidate bones,
-/// from 0 to n - 1: by default the skin bones of the target, sorted by increasing palette index; or the joints named by
-/// <see cref="Bones"/>, in that order. Each element that names the walk draws one bone when it is activated, in the order of
-/// the activation steps, then of the element indices; the walk keeps the previous rank between the draws of one play.
+/// from 0 to n - 1: by default the skeleton bones of the skin of the target, sorted by increasing palette index, without the
+/// declared attach points (ADR-0395); or the joints named by <see cref="Bones"/>, in that order. Each element that names the
+/// walk draws one bone when it is activated, in the order of the activation steps, then of the element indices; the walk keeps
+/// the previous rank between the draws of one play.
 /// </summary>
 public sealed class VisualEffectBoneWalk
 {
@@ -381,7 +414,7 @@ public sealed class VisualEffectBoneWalk
     /// <summary>The "previous" rank before the first draw of the <see cref="VisualEffectBoneWalkLaw.Walk"/> law, 0 or more. 0 by default.</summary>
     public int Initial { get; set; }
 
-    /// <summary>The candidate joints by name, in rank order, or null for the skin bones sorted by palette index.</summary>
+    /// <summary>The candidate joints by name, in rank order, or null for the skeleton bones of the skin sorted by palette index. A list may name an attach point.</summary>
     public List<string>? Bones { get; set; }
 
     public const int DefaultStepMin = 1;
