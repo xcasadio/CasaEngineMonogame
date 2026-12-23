@@ -395,3 +395,20 @@ Réponses aux points de la fiche :
 - Hypothèses PSX (H) : 0
 - Doublons constatés (X) : 2
 - Doublons candidats (C) : 1
+- Défaut ajouté le 2026-12-23, partie 8 (D21) : 1 (1 mineur)
+
+## 8. Défauts ajoutés pendant la vérification des documents
+
+- Origine : défauts de code trouvés pendant la rédaction et la vérification des documents du système (tâche 4.50), absents des parties 1 à 3. Ils sont consignés ici sur décision de l'auteur (`design.md`, D26).
+- Méthode : chaque entrée vient du rapport d'un agent `doc-verifier` en opus, en lecture seule, qui en a relu la preuve dans le code à `eddd3b224`. Le coordinateur l'a recopiée sans en changer le fond. Aucun build ni test n'a été lancé pour cet ajout.
+- Précision de l'audit, relevée pendant la vérification des documents et contrôlée par le coordinateur : dans D1, la gravité dit « contraire à ADR-0245, E3 et E9 » et les hypothèses disent que le document et l'ADR se contredisent sur qui doit appeler `DispatchDueMessages`. À la lecture de `docs/decisions/0245-backfill-world-message-bus-migration.md:14-19`, le code n'est contraire qu'à E3 (« empties the queue at each world tick ») ; E6 (« counter of the runner ») et E9 (« tickable from a world loop or a deterministic sample loop ») sont compatibles avec l'ancien texte du document, qui laissait l'appel au runner du gameplay. Le fait décrit par D1 ne change pas : aucun code du dépôt n'appelle `DispatchDueMessages`.
+- Correction de l'audit, même origine : le tableau d'usage (ligne `Messaging/MessageType`) et la section 5 rangent `HitSomeone` parmi les valeurs que le sample `RPGDemo` utilise. Le sample n'utilise que `AnimationChanged` et `Hit` ; `HitSomeone` n'apparaît que dans `MessageType.cs:20`, et le sample ne le nomme qu'en commentaire sous un autre nom (`IHitSomeone`, `PlayerWalkState.cs:62`, `PlayerIdleState.cs:61`, `Character.cs:326`).
+- Précision de l'audit, même origine : le tableau d'usage range `DefaultIdleState<T>` avec le code non appelé. Il n'a pas d'appelant hors de `FiniteStateMachine.cs:20-22`, mais ce constructeur à un argument est celui que le sample `RPGDemo` appelle (`Controller.cs:20`) : l'état est donc actif dans le sample comme état initial, précédent et global de chaque machine.
+
+### D21 — `WorldMessageBus.Reset` et `DispatchDueMessages` acceptent un temps négatif, et chaque envoi suivant lève `AiException`
+- Gravité : mineur (`AGENTS.md` §9.10 : l'erreur ne se signale pas à l'endroit fautif mais plus tard, sur un autre appel)
+- Fichier : `CasaEngine/Framework/AI/Messaging/WorldMessageBus.cs:17-19, 79, 91-93`
+- Symbole : `WorldMessageBus.Reset`, `DispatchDueMessages`, `SendMessage`
+- Preuve : `CurrentSimulationTime = currentSimulationTime;` sans contrôle (lignes 19 et 93) ; `Message message = new(senderId, receiverId, type, CurrentSimulationTime, extraInfo);` (ligne 79) ; `Message.ValidateTime` refuse `dispatchTime < 0` et le constructeur lève `AiException("dispatchTime", …)` (`Message.cs:28-31, 113-119`).
+- Faits : après `Reset(-1)` ou `DispatchDueMessages(-1)`, tout `SendMessage`, immédiat ou différé, lève `AiException` jusqu'à ce qu'un temps positif ou nul soit posé de nouveau. Le temps fautif est accepté sans erreur à l'appel qui le pose. Aucun appelant du dépôt ne passe aujourd'hui de temps négatif : `World.cs:550` appelle `Reset()` avec 0, et `DispatchDueMessages` n'a aucun appelant (D1).
+- Hypothèses : aucune.
