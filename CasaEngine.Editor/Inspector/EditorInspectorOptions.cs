@@ -3,6 +3,7 @@ using System.ComponentModel;
 using System.Reflection;
 using CasaEngine.Core.Inspection;
 using CasaEngine.Editor.Runtime;
+using CasaEngine.Framework.Scene.Entities.Components;
 using MGUI.Core.UI.Inspector;
 using Microsoft.Xna.Framework;
 
@@ -21,6 +22,9 @@ public static class EditorInspectorOptions
 
     /// <summary>Editor key of the slider (<see cref="EditorSliderValueEditor{T}"/>) for a <see cref="float"/> or <see cref="int"/> that carries a range (D6 of the inspector adoption plan).</summary>
     public const string SliderEditorKey = "slider";
+
+    /// <summary>Editor key of the orientation mode of a static sprite (<see cref="StaticSpriteOrientationValueEditor"/>).</summary>
+    internal const string StaticSpriteOrientationEditorKey = "static-sprite-orientation";
 
     /// <summary>
     /// Editor key of the HDR colour picker with an intensity (<see cref="EditorHdrColorValueEditor"/>) for a <see cref="Vector3"/>
@@ -79,7 +83,7 @@ public static class EditorInspectorOptions
         };
     }
 
-    /// <summary><see cref="AssetEditorKey"/> for a <see cref="Guid"/> named <c>...AssetId</c>, the color key for a color-like <see cref="Vector3"/>, else null.</summary>
+    /// <summary><see cref="AssetEditorKey"/> for a <see cref="Guid"/> named <c>...AssetId</c>, the color key for a color-like <see cref="Vector3"/>, the key of the static sprite orientation, else null.</summary>
     public static string GetEditorKey(PropertyInfo property)
     {
         ArgumentNullException.ThrowIfNull(property);
@@ -95,6 +99,11 @@ public static class EditorInspectorOptions
             return InspectorEditorRegistry.ColorEditorKey;
         }
 
+        if (property.DeclaringType == typeof(StaticSpriteComponent) && property.Name == nameof(StaticSpriteComponent.OrientationMode))
+        {
+            return StaticSpriteOrientationEditorKey;
+        }
+
         return null;
     }
 
@@ -106,6 +115,7 @@ public static class EditorInspectorOptions
         registry.Register<float>(SliderEditorKey, window => new EditorSliderValueEditor<float>(window));
         registry.Register<int>(SliderEditorKey, window => new EditorSliderValueEditor<int>(window));
         registry.Register<Vector3>(HdrColorEditorKey, window => new EditorHdrColorValueEditor(window));
+        registry.Register<SpriteOrientationMode>(StaticSpriteOrientationEditorKey, window => new StaticSpriteOrientationValueEditor(window));
         registry.Register<float?>(window => new EditorOptionalNumberValueEditor<float>(window));
         registry.Register<int?>(window => new EditorOptionalNumberValueEditor<int>(window));
         registry.Register<byte?>(window => new EditorOptionalNumberValueEditor<byte>(window));

@@ -848,6 +848,13 @@ public partial class GameEditor : Game, IObservableUpdate
         if (e.RelativePath.EndsWith(Constants.FileNameExtensions.Sprite, StringComparison.OrdinalIgnoreCase))
         {
             HandleSavedSpriteAsset(e);
+            RefreshDirectionalAnimation2dReferences();
+            return;
+        }
+
+        if (e.RelativePath.EndsWith(Constants.FileNameExtensions.Animation2d, StringComparison.OrdinalIgnoreCase))
+        {
+            RefreshDirectionalAnimation2dReferences();
             return;
         }
 
@@ -1617,6 +1624,7 @@ public partial class GameEditor : Game, IObservableUpdate
             _contentBrowserPanel.RegisterContextMenuExtension(ContentItemType.Folder, "Create Particle Effect", CreateParticleAssetInFolder);
             _contentBrowserPanel.RegisterContextMenuExtension(ContentItemType.Folder, "Create Sound", CreateSoundAssetInFolder);
             _contentBrowserPanel.RegisterContextMenuExtension(ContentItemType.Folder, "Create Audio Mixer", CreateAudioMixerAssetInFolder);
+            _contentBrowserPanel.RegisterContextMenuExtension(ContentItemType.Folder, "Create Directional Animation", CreateDirectionalAnimation2dAssetInFolder);
             _contentBrowserPanel.RegisterContextMenuExtension(ContentItemType.Folder, "Create Particle Preset - Fire Loop", item => CreateParticleAssetInFolder(item, ParticleEffectPresetKind.FireLoop));
             _contentBrowserPanel.RegisterContextMenuExtension(ContentItemType.Folder, "Create Particle Preset - Smoke Puff", item => CreateParticleAssetInFolder(item, ParticleEffectPresetKind.SmokePuff));
             _contentBrowserPanel.RegisterContextMenuExtension(ContentItemType.Folder, "Create Particle Preset - Spark Burst", item => CreateParticleAssetInFolder(item, ParticleEffectPresetKind.SparkBurst));
@@ -1993,6 +2001,15 @@ public partial class GameEditor : Game, IObservableUpdate
                 Title = "Inspector",
                 ContentFactory = GetOrCreateSoundInspectorContent,
                 Refresh = _ => RefreshSoundViews(),
+            });
+
+            _inspectorPanelHost.Register(new ContextualPanelDefinition
+            {
+                Role = EditorPanelRole.Inspector,
+                DocumentKind = EditorDocumentKind.DirectionalAnimation2d,
+                Title = "Inspector",
+                ContentFactory = GetOrCreateDirectionalAnimation2dInspectorContent,
+                Refresh = _ => RefreshDirectionalAnimation2dViews(),
             });
         }
 
@@ -2990,6 +3007,10 @@ public partial class GameEditor : Game, IObservableUpdate
         {
             ActivateSoundDocument(panel.Id, soundDocumentPanel);
         }
+        else if (_directionalAnimation2dPanels.TryGetValue(panel.Id, out var directionalAnimation2dPanel))
+        {
+            ActivateDirectionalAnimation2dDocument(panel.Id, directionalAnimation2dPanel);
+        }
 
         RefreshActiveHistoryContext(panel.Id);
     }
@@ -3237,6 +3258,7 @@ public partial class GameEditor : Game, IObservableUpdate
         SaveDirtyVisualEffectDocuments();
         SaveDirtySpriteInspectors();
         SaveDirtySoundInspectors();
+        SaveDirtyDirectionalAnimation2dDocuments();
         SaveDirtyParticleInspectors();
         SaveDirtyAudioMixers();
         SaveDirtyAnimation2dInspectors();
@@ -3745,6 +3767,7 @@ public partial class GameEditor : Game, IObservableUpdate
         panelIds.AddRange(_spriteInspectorPanels.Keys);
         panelIds.AddRange(_particleInspectorPanels.Keys);
         panelIds.AddRange(_soundInspectorPanels.Keys);
+        panelIds.AddRange(_directionalAnimation2dPanels.Keys);
         panelIds.AddRange(_audioMixerPanels.Keys);
         panelIds.AddRange(_cutsceneInspectorPanels.Keys);
         panelIds.AddRange(_animation2dInspectorPanels.Keys);
@@ -3916,6 +3939,8 @@ public partial class GameEditor : Game, IObservableUpdate
             _editorHistory.Remove(new EditorHistoryContext(EditorHistoryContextKind.Sound, panelId));
             _editorDirtyState.Remove(new EditorHistoryContext(EditorHistoryContextKind.Sound, panelId));
         }
+
+        CloseDirectionalAnimation2dDocument(panelId);
 
         if (_textureDocumentPanels.TryGetValue(panelId, out var textureDocumentPanel))
         {
@@ -5025,6 +5050,13 @@ public partial class GameEditor : Game, IObservableUpdate
             return;
         }
 
+        if (!string.IsNullOrWhiteSpace(activeDocumentPanelId)
+            && _directionalAnimation2dPanels.TryGetValue(activeDocumentPanelId, out var directionalAnimation2dPanel))
+        {
+            ActivateDirectionalAnimation2dDocument(activeDocumentPanelId, directionalAnimation2dPanel);
+            return;
+        }
+
         ActivateWorldDocument();
     }
 
@@ -5726,6 +5758,7 @@ public partial class GameEditor : Game, IObservableUpdate
             new AssetDocumentRoute(Constants.FileNameExtensions.SkeletonAnimation, TryOpenAnimationClipAsset),
             new AssetDocumentRoute(Constants.FileNameExtensions.Entity, TryOpenEntityAsset),
             new AssetDocumentRoute(Constants.FileNameExtensions.Animation2d, TryOpenAnimation2dAsset),
+            new AssetDocumentRoute(Constants.FileNameExtensions.DirectionalAnimation2d, TryOpenDirectionalAnimation2dAsset),
             new AssetDocumentRoute(Constants.FileNameExtensions.Sprite, TryOpenSpriteAsset),
             new AssetDocumentRoute(Constants.FileNameExtensions.Particle, TryOpenParticleAsset),
             new AssetDocumentRoute(Constants.FileNameExtensions.Sound, TryOpenSoundAsset),
@@ -7515,6 +7548,10 @@ public partial class GameEditor : Game, IObservableUpdate
         {
             document = CreateSoundSavableDocument(panelId, soundInspectorPanel);
         }
+        else if (_directionalAnimation2dPanels.TryGetValue(panelId, out var directionalAnimation2dPanel))
+        {
+            document = CreateDirectionalAnimation2dSavableDocument(panelId, directionalAnimation2dPanel);
+        }
         else if (TryGetTextureDocumentPanel(panelId, out var texturePanel))
         {
             document = CreateTextureSavableDocument(panelId, texturePanel);
@@ -7581,6 +7618,11 @@ public partial class GameEditor : Game, IObservableUpdate
         foreach (var pair in _soundInspectorPanels)
         {
             documents.Add(CreateSoundSavableDocument(pair.Key, pair.Value));
+        }
+
+        foreach (var pair in _directionalAnimation2dPanels)
+        {
+            documents.Add(CreateDirectionalAnimation2dSavableDocument(pair.Key, pair.Value));
         }
 
         foreach (var pair in _textureDocumentPanels)
@@ -7814,6 +7856,14 @@ public partial class GameEditor : Game, IObservableUpdate
                 if (_soundInspectorPanelTitles.ContainsKey(context.Id))
                 {
                     UpdateDockPanelTitle(context.Id, GetSoundDocumentTitle(context.Id));
+                }
+
+                break;
+
+            case EditorHistoryContextKind.DirectionalAnimation2d:
+                if (_directionalAnimation2dPanelTitles.ContainsKey(context.Id))
+                {
+                    UpdateDockPanelTitle(context.Id, GetDirectionalAnimation2dDocumentTitle(context.Id));
                 }
 
                 break;
@@ -8504,6 +8554,11 @@ public partial class GameEditor : Game, IObservableUpdate
         foreach (var animation2dInspectorPanel in _animation2dInspectorPanels.Values)
         {
             animation2dInspectorPanel.Update(gameTime);
+        }
+
+        foreach (var directionalAnimation2dPanel in _directionalAnimation2dPanels.Values)
+        {
+            directionalAnimation2dPanel.Update(gameTime);
         }
 
         foreach (var cutsceneInspectorPanel in _cutsceneInspectorPanels.Values)
@@ -12484,6 +12539,10 @@ public partial class GameEditor : Game, IObservableUpdate
             foreach (var animation2dInspectorPanel in _animation2dInspectorPanels.Values)
             {
                 animation2dInspectorPanel.DrawViewport(gameTime);
+            }
+            foreach (var directionalAnimation2dPanel in _directionalAnimation2dPanels.Values)
+            {
+                directionalAnimation2dPanel.DrawViewport(gameTime);
             }
             foreach (var cutsceneInspectorPanel in _cutsceneInspectorPanels.Values)
             {

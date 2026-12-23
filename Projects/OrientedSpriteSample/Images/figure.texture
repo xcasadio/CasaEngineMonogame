@@ -1,0 +1,22 @@
+{
+  "id": "067000af-8777-5f1b-8d7c-a5146ae413e7",
+  "name": "figure-sheet",
+  "texture_asset_id": "1b057df8-a0c6-5bd7-a0ba-61d7099f45af",
+  "sampler_state": {
+    "texture_filter": "Point",
+    "address_u": "Clamp",
+    "address_v": "Clamp",
+    "address_w": "Clamp",
+    "border_color": {
+      "r": 255,
+      "g": 255,
+      "b": 255,
+      "a": 255
+    },
+    "max_anisotropy": 4,
+    "max_mip_level": 0,
+    "mip_map_level_of_detail_bias": 0.0,
+    "comparison_function": "Never",
+    "filter_mode": "Default"
+  }
+}

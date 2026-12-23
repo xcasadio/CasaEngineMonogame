@@ -89,6 +89,168 @@
       "name": "box-model",
       "file_name": "Models\\box.staticModel",
       "asset_type": "staticmodel"
+    },
+    {
+      "id": "d9cffe2f-a202-53c9-9b2e-7f8d6e27e02e",
+      "name": "FacingWorld",
+      "file_name": "FacingWorld.world",
+      "asset_type": "world"
+    },
+    {
+      "id": "1b057df8-a0c6-5bd7-a0ba-61d7099f45af",
+      "name": "figure-image",
+      "file_name": "Images\\figure.png",
+      "asset_type": "png"
+    },
+    {
+      "id": "067000af-8777-5f1b-8d7c-a5146ae413e7",
+      "name": "figure-sheet",
+      "file_name": "Images\\figure.texture",
+      "asset_type": "texture"
+    },
+    {
+      "id": "caa33a48-489a-57cd-a9bc-a897bbfb2ed1",
+      "name": "figure-step-1",
+      "file_name": "Images\\figure-step-1.sprite",
+      "asset_type": "sprite"
+    },
+    {
+      "id": "7769a60a-516a-5259-8175-14d96c441708",
+      "name": "figure-step-2",
+      "file_name": "Images\\figure-step-2.sprite",
+      "asset_type": "sprite"
+    },
+    {
+      "id": "77f08f7b-b663-5217-b7ac-e2e931b55902",
+      "name": "figure-badge",
+      "file_name": "Images\\figure-badge.sprite",
+      "asset_type": "sprite"
+    },
+    {
+      "id": "2f4c31b4-46d2-5d63-a958-2c8253483a41",
+      "name": "figure",
+      "file_name": "Images\\figure.anim2d",
+      "asset_type": "anim2d"
+    },
+    {
+      "id": "56e2e696-709c-5bfe-b265-e5d23927aa15",
+      "name": "DirectionalWorld",
+      "file_name": "DirectionalWorld.world",
+      "asset_type": "world"
+    },
+    {
+      "id": "71a48d2b-21a8-566d-932b-a499bb5fa4b8",
+      "name": "walker-image",
+      "file_name": "Images\\walker.png",
+      "asset_type": "png"
+    },
+    {
+      "id": "150e85d8-9af0-57b8-bb3e-9f6b648b69b9",
+      "name": "walker-sheet",
+      "file_name": "Images\\walker.texture",
+      "asset_type": "texture"
+    },
+    {
+      "id": "8cd6a066-b0d3-5fa9-a923-15587c441b81",
+      "name": "walker-lantern",
+      "file_name": "Images\\walker-lantern.sprite",
+      "asset_type": "sprite"
+    },
+    {
+      "id": "e54a413f-87bb-5438-bc9e-7117b53ee356",
+      "name": "walker-front-1",
+      "file_name": "Images\\walker-front-1.sprite",
+      "asset_type": "sprite"
+    },
+    {
+      "id": "7b4170a8-337e-521a-908c-9193ca292104",
+      "name": "walker-front-2",
+      "file_name": "Images\\walker-front-2.sprite",
+      "asset_type": "sprite"
+    },
+    {
+      "id": "a1b0281c-0bfb-54f6-947e-ce4f08eafd4d",
+      "name": "walker-front",
+      "file_name": "Images\\walker-front.anim2d",
+      "asset_type": "anim2d"
+    },
+    {
+      "id": "abb30453-8888-5757-b85f-e86923655e1c",
+      "name": "walker-front-side-1",
+      "file_name": "Images\\walker-front-side-1.sprite",
+      "asset_type": "sprite"
+    },
+    {
+      "id": "28ef159f-212a-5340-8e19-695149e86d74",
+      "name": "walker-front-side-2",
+      "file_name": "Images\\walker-front-side-2.sprite",
+      "asset_type": "sprite"
+    },
+    {
+      "id": "186977fc-83c5-50e8-a080-b7ed0785df18",
+      "name": "walker-front-side",
+      "file_name": "Images\\walker-front-side.anim2d",
+      "asset_type": "anim2d"
+    },
+    {
+      "id": "0dcb6274-b443-53ae-b8ce-bd41e7aea983",
+      "name": "walker-side-1",
+      "file_name": "Images\\walker-side-1.sprite",
+      "asset_type": "sprite"
+    },
+    {
+      "id": "5c16782f-5990-5545-9f9a-d165e2108a29",
+      "name": "walker-side-2",
+      "file_name": "Images\\walker-side-2.sprite",
+      "asset_type": "sprite"
+    },
+    {
+      "id": "0d07acb9-1e82-5e51-b72e-f2c1a02be8d9",
+      "name": "walker-side",
+      "file_name": "Images\\walker-side.anim2d",
+      "asset_type": "anim2d"
+    },
+    {
+      "id": "88a65f18-37e3-58e3-b0ed-d9b06b331291",
+      "name": "walker-back-side-1",
+      "file_name": "Images\\walker-back-side-1.sprite",
+      "asset_type": "sprite"
+    },
+    {
+      "id": "72b396c9-fb4a-5324-9d5a-f0fa3d92768a",
+      "name": "walker-back-side-2",
+      "file_name": "Images\\walker-back-side-2.sprite",
+      "asset_type": "sprite"
+    },
+    {
+      "id": "78dd739f-d56e-5a6b-980c-ec580fa38106",
+      "name": "walker-back-side",
+      "file_name": "Images\\walker-back-side.anim2d",
+      "asset_type": "anim2d"
+    },
+    {
+      "id": "e1838437-a34b-56c6-a50d-7d1f80b1b3f5",
+      "name": "walker-back-1",
+      "file_name": "Images\\walker-back-1.sprite",
+      "asset_type": "sprite"
+    },
+    {
+      "id": "08719135-c0fd-5e04-ba67-420a94200982",
+      "name": "walker-back-2",
+      "file_name": "Images\\walker-back-2.sprite",
+      "asset_type": "sprite"
+    },
+    {
+      "id": "c519ea11-5f0c-5e23-ac92-03e7194f85c7",
+      "name": "walker-back",
+      "file_name": "Images\\walker-back.anim2d",
+      "asset_type": "anim2d"
+    },
+    {
+      "id": "1f918747-94d3-5ea7-b829-6558f067c30d",
+      "name": "walker",
+      "file_name": "Images\\walker.directionalAnim2d",
+      "asset_type": "directionalanim2d"
     }
   ]
 }

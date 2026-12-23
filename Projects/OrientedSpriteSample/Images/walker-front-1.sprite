@@ -1,0 +1,17 @@
+{
+  "id": "e54a413f-87bb-5438-bc9e-7117b53ee356",
+  "name": "walker-front-1",
+  "sprite_sheet_asset_id": "150e85d8-9af0-57b8-bb3e-9f6b648b69b9",
+  "location": {
+    "x": 0,
+    "y": 0,
+    "w": 64,
+    "h": 96
+  },
+  "hotspot": {
+    "x": 32,
+    "y": 96
+  },
+  "collisions": [],
+  "sockets": []
+}

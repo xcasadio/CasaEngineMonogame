@@ -110,6 +110,7 @@ Drawing:
 
 - The renderer is created in `CasaEngineGame` (`new SpriteRendererComponent(this)`) and is the fourth entry of the `IViewFlushableRenderer` list given to `RenderPipeline`.
 - `SpriteRendererComponent.DrawSprite` is a family of overloads. They differ by the way the sprite is placed (position, rotation and scale, or a world matrix), the way it is ordered (a `RenderSortKey2D`, or the Z with a `drawOrder`), and the extras (`SpriteBlendMode`, `translucent`, `colorScale`, scissor, PSX mode, `ignoresDepth`, screen texel owner). All of them end in one private `DrawSprite(Texture2D, ...)` that fills a `SpriteDisplayData`.
+- The orientation modes (ADR-0411): `SpriteOrientation` computes the plane of the sprite for the view of `World.CurrentRenderFrame`, `SpriteDepthStep` separates the parts of an animated sprite in depth, and the components queue `DrawFacingSprite`, an overload of `DrawSprite` that takes the plane, or `DrawQuad` (four corners of the world). These entries are sorted by an explicit Z, and the parts of an oriented animated sprite reach the shader in the space of the view.
 - Other entries: `DrawPsxQuad` (four free corners), `DrawStaticBatch` (a prepared vertex buffer, used by the tile map; it draws at once, nothing is queued), `DrawDirectly` (a full-screen texture), `Flush` (called by the view pipeline, and directly by `TileMapSurfaceComponent` and `ScreenEffectComponent`).
 
 Editor:

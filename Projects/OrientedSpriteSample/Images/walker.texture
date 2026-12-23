@@ -1,0 +1,22 @@
+{
+  "id": "150e85d8-9af0-57b8-bb3e-9f6b648b69b9",
+  "name": "walker-sheet",
+  "texture_asset_id": "71a48d2b-21a8-566d-932b-a499bb5fa4b8",
+  "sampler_state": {
+    "texture_filter": "Point",
+    "address_u": "Clamp",
+    "address_v": "Clamp",
+    "address_w": "Clamp",
+    "border_color": {
+      "r": 255,
+      "g": 255,
+      "b": 255,
+      "a": 255
+    },
+    "max_anisotropy": 4,
+    "max_mip_level": 0,
+    "mip_map_level_of_detail_bias": 0.0,
+    "comparison_function": "Never",
+    "filter_mode": "Default"
+  }
+}

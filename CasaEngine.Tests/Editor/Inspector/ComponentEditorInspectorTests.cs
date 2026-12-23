@@ -1,5 +1,6 @@
 using CasaEngine.Editor.Controls.ComponentEditors;
 using CasaEngine.Editor.History;
+using CasaEngine.Editor.Inspector;
 using CasaEngine.EditorServices.History;
 using CasaEngine.Framework.Rendering.Models;
 using CasaEngine.Framework.Scene.Entities.Components;
@@ -199,5 +200,46 @@ public sealed class ComponentEditorInspectorTests : IDisposable
         (MeshRenderLayer, int) GetSettings() => model is SkinnedMeshComponent mesh
             ? (mesh.RenderLayer, mesh.BackgroundPriority)
             : (((StaticModelComponent)model).RenderLayer, ((StaticModelComponent)model).BackgroundPriority);
+    }
+
+    [Fact]
+    public void The_Orientation_Of_An_Animated_Sprite_Is_Editable_And_Undoable()
+    {
+        var sprite = new AnimatedSpriteComponent();
+        var orientation = Find<SpriteOrientationMode>(Build(sprite), "Properties/OrientationMode");
+
+        Assert.True(orientation.TrySetValue(SpriteOrientationMode.FaceCameraUpright));
+        Assert.Equal(SpriteOrientationMode.FaceCameraUpright, sprite.OrientationMode);
+
+        Stack.Undo();
+        Assert.Equal(SpriteOrientationMode.Planar, sprite.OrientationMode);
+        Stack.Redo();
+        Assert.Equal(SpriteOrientationMode.FaceCameraUpright, sprite.OrientationMode);
+    }
+
+    [Fact]
+    public void The_Orientation_Of_A_Static_Sprite_Does_Not_Offer_Planar_And_Is_Undoable()
+    {
+        var sprite = new StaticSpriteComponent();
+        var (desktop, _) = HeadlessUiTestHarness.NewDesktop();
+        var window = new MGWindow(desktop, 0, 0, 480, 640);
+        var property = Find<SpriteOrientationMode>(Build(sprite), "Properties/OrientationMode");
+        var editor = Assert.IsType<StaticSpriteOrientationValueEditor>(
+            EditorInspectorOptions.CreateEditorRegistry().Resolve(property)(window));
+        editor.Bind(property);
+        editor.Refresh(true);
+
+        Assert.DoesNotContain(SpriteOrientationMode.Planar, editor.Combo.ItemsSource);
+        Assert.Equal(SpriteOrientationMode.World, editor.Combo.SelectedItem);
+        Assert.False(Stack.CanUndo);
+
+        editor.Combo.SelectedItem = SpriteOrientationMode.FaceCamera;
+        Assert.Equal(SpriteOrientationMode.FaceCamera, sprite.OrientationMode);
+
+        Stack.Undo();
+        Assert.Equal(SpriteOrientationMode.World, sprite.OrientationMode);
+        editor.Refresh(true);
+        Assert.Equal(SpriteOrientationMode.World, editor.Combo.SelectedItem);
+        Assert.False(Stack.CanUndo);
     }
 }

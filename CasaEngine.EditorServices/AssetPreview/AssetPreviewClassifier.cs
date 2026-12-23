@@ -25,6 +25,7 @@ public static class AssetPreviewClassifier
         Constants.FileNameExtensions.Texture,
         Constants.FileNameExtensions.Sprite,
         Constants.FileNameExtensions.Animation2d,
+        Constants.FileNameExtensions.DirectionalAnimation2d,
         Constants.FileNameExtensions.TileMap,
         Constants.FileNameExtensions.TileSet,
         Constants.FileNameExtensions.UIScreen,

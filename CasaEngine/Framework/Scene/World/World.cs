@@ -87,6 +87,12 @@ public sealed class World : ObjectBase
     public GameplayExecutionPolicy ExecutionPolicy => _executionPolicyOverride ?? Game?.ExecutionPolicy;
 
     public IPhysicsWorld PhysicsWorld { get; private set; } = null!;
+
+    /// <summary>
+    /// The vertical axis of the world: the one of its simulation space policy, or Y-up without a physics world. The rule of
+    /// <c>CharacterControllerComponent</c> (ADR-0303).
+    /// </summary>
+    internal Vector3 VerticalAxis => PhysicsWorld?.SpacePolicy?.Up ?? Vector3.Up;
     public IList<Entity> Entities => _entities;
     public string GameplayProxyClassName { get; set; }
 

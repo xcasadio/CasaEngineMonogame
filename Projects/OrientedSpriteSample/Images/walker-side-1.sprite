@@ -1,0 +1,17 @@
+{
+  "id": "0dcb6274-b443-53ae-b8ce-bd41e7aea983",
+  "name": "walker-side-1",
+  "sprite_sheet_asset_id": "150e85d8-9af0-57b8-bb3e-9f6b648b69b9",
+  "location": {
+    "x": 128,
+    "y": 0,
+    "w": 64,
+    "h": 96
+  },
+  "hotspot": {
+    "x": 32,
+    "y": 96
+  },
+  "collisions": [],
+  "sockets": []
+}

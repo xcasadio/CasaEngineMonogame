@@ -5,11 +5,13 @@ public sealed class Animation2dCompositionRuntimeState
     private readonly List<Animation2dPartRuntimeState> _parts = new();
     private readonly List<int> _drawPartIndices = new();
     private readonly Dictionary<string, int> _partIndexById = new(StringComparer.Ordinal);
-    private readonly DrawPartIndexComparer _drawPartIndexComparer;
+
+    //Kept: the tracks may be applied while drawing, and a sort given a comparer makes a delegate at each call.
+    private readonly Comparison<int> _drawPartIndexComparison;
 
     public Animation2dCompositionRuntimeState()
     {
-        _drawPartIndexComparer = new DrawPartIndexComparer(this);
+        _drawPartIndexComparison = CompareDrawPartIndices;
     }
 
     public IReadOnlyList<Animation2dPartRuntimeState> Parts => _parts;
@@ -57,7 +59,7 @@ public sealed class Animation2dCompositionRuntimeState
 
     internal void UpdateDrawOrder()
     {
-        _drawPartIndices.Sort(_drawPartIndexComparer);
+        _drawPartIndices.Sort(_drawPartIndexComparison);
     }
 
     public Animation2dPartRuntimeState GetPart(int index)
@@ -82,23 +84,13 @@ public sealed class Animation2dCompositionRuntimeState
         return false;
     }
 
-    private sealed class DrawPartIndexComparer : IComparer<int>
+    private int CompareDrawPartIndices(int x, int y)
     {
-        private readonly Animation2dCompositionRuntimeState _state;
-
-        public DrawPartIndexComparer(Animation2dCompositionRuntimeState state)
-        {
-            _state = state;
-        }
-
-        public int Compare(int x, int y)
-        {
-            var xPart = _state._parts[x];
-            var yPart = _state._parts[y];
-            var drawOrderComparison = xPart.DrawOrder.CompareTo(yPart.DrawOrder);
-            return drawOrderComparison != 0
-                ? drawOrderComparison
-                : xPart.SourceIndex.CompareTo(yPart.SourceIndex);
-        }
+        var xPart = _parts[x];
+        var yPart = _parts[y];
+        var drawOrderComparison = xPart.DrawOrder.CompareTo(yPart.DrawOrder);
+        return drawOrderComparison != 0
+            ? drawOrderComparison
+            : xPart.SourceIndex.CompareTo(yPart.SourceIndex);
     }
 }

@@ -315,7 +315,7 @@ public sealed class VisualEffectRuntime
 
     private bool Build(EffectAnchorData actionAnchor, out string failure)
     {
-        Vector3 up = CutsceneActionCoroutineFactory.ResolveUp(_world);
+        Vector3 up = _world.VerticalAxis;
         for (int index = 0; index < _asset.Elements.Count; index++)
         {
             VisualEffectElement element = _asset.Elements[index];

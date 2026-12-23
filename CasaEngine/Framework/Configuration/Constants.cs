@@ -17,6 +17,8 @@ public static class Constants
         public const string Texture = ".texture";
         public const string Sprite = ".sprite";
         public const string Animation2d = ".anim2d";
+        /// <summary>A set of 2D animations, one per angle around the entity.</summary>
+        public const string DirectionalAnimation2d = ".directionalAnim2d";
         public const string TileMap = ".tileMap";
         public const string TileSet = ".tileset";
         /// <summary>A UI screen: a JSON envelope naming the XAML file that declares its control tree.

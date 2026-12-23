@@ -22,7 +22,7 @@ The document itself keeps the transport bar, a status line and a preview of an i
 
 ## Prerequisites
 
-- A project is open and it holds a `.cutscene` asset in its asset catalog. A cutscene is created outside the editor: the context menu of a content browser folder registers only `Create Particle Effect`, `Create Sound`, `Create Audio Mixer` and three particle presets (`GameEditor.cs`).
+- A project is open and it holds a `.cutscene` asset in its asset catalog. A cutscene is created outside the editor: the context menu of a content browser folder registers only `Create Particle Effect`, `Create Sound`, `Create Audio Mixer`, `Create Directional Animation` and three particle presets (`GameEditor.cs`).
 - The preview needs no world asset: without a suitable world, **Automatic** uses an empty neutral preview world (see "Preview").
 - A project with a play session running (`F5`) refuses every edit and every save: see "Undo and redo" and "Saving".
 

@@ -1,0 +1,55 @@
+{
+  "animation_type": "Loop",
+  "id": "2f4c31b4-46d2-5d63-a958-2c8253483a41",
+  "name": "figure",
+  "parts": [
+    {
+      "id": "body",
+      "name": "Body",
+      "default_sprite_id": "caa33a48-489a-57cd-a9bc-a897bbfb2ed1",
+      "default_position": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "default_draw_order": 0,
+      "default_visible": true,
+      "default_flip_x": false,
+      "default_flip_y": false
+    },
+    {
+      "id": "badge",
+      "name": "Badge",
+      "default_sprite_id": "77f08f7b-b663-5217-b7ac-e2e931b55902",
+      "default_position": {
+        "x": 0.0,
+        "y": 45.0
+      },
+      "default_draw_order": 1,
+      "default_visible": true,
+      "default_flip_x": false,
+      "default_flip_y": false
+    }
+  ],
+  "tracks": [
+    {
+      "name": "Track 1",
+      "target_part_id": "body",
+      "property": "Sprite",
+      "interpolation": "Step",
+      "sprite_keyframes": [
+        {
+          "time_seconds": 0.0,
+          "value": "caa33a48-489a-57cd-a9bc-a897bbfb2ed1"
+        },
+        {
+          "time_seconds": 0.3,
+          "value": "7769a60a-516a-5259-8175-14d96c441708"
+        },
+        {
+          "time_seconds": 0.6,
+          "value": "caa33a48-489a-57cd-a9bc-a897bbfb2ed1"
+        }
+      ]
+    }
+  ]
+}

@@ -47,6 +47,7 @@ public static class AssetLoaderRegistry
         assetContentManager.RegisterAssetLoader(typeof(SkinnedMesh), new AssetLoader<SkinnedMesh>());
         assetContentManager.RegisterAssetLoader(typeof(StaticModel), new AssetLoader<StaticModel>());
         assetContentManager.RegisterAssetLoader(typeof(Animation2dData), new AssetLoader<Animation2dData>());
+        assetContentManager.RegisterAssetLoader(typeof(DirectionalAnimation2dData), new DirectionalAnimation2dDataLoader());
         assetContentManager.RegisterAssetLoader(typeof(SpriteData), new AssetLoader<SpriteData>());
         assetContentManager.RegisterAssetLoader(typeof(Texture), new AssetLoader<Texture>());
         assetContentManager.RegisterAssetLoader(typeof(TileMapData), new AssetLoader<TileMapData>());

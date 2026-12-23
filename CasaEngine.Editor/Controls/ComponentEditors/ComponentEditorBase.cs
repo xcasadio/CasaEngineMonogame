@@ -227,7 +227,7 @@ public abstract class ComponentEditorBase
         return false;
     }
 
-    private void ExecuteHistoryCommand(string description, Action execute, Action undo)
+    protected void ExecuteHistoryCommand(string description, Action execute, Action undo)
     {
         EditorHistoryService.Current.Execute(
             EffectiveHistoryContext,

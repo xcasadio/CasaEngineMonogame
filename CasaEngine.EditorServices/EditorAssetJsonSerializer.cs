@@ -50,6 +50,10 @@ internal static class EditorAssetJsonSerializer
                 SaveAnimation2dData(animation2dData, rootObject);
                 return true;
 
+            case DirectionalAnimation2dData directionalAnimation2dData:
+                SaveDirectionalAnimation2dData(directionalAnimation2dData, rootObject);
+                return true;
+
             case Entity entity:
                 EditorEntityJsonSerializer.SaveEntity(entity, rootObject);
                 return true;
@@ -354,6 +358,29 @@ internal static class EditorAssetJsonSerializer
 
             node.Add("collision_keyframes", collisionKeyframesArrayNode);
         }
+    }
+
+    private static void SaveDirectionalAnimation2dData(DirectionalAnimation2dData directionalAnimation2dData, JObject node)
+    {
+        SaveObjectBase(directionalAnimation2dData, node);
+
+        var directionsArrayNode = new JArray();
+        foreach (var direction in directionalAnimation2dData.Directions)
+        {
+            var directionNode = new JObject
+            {
+                ["angle_degrees"] = direction.AngleDegrees,
+                ["animation_id"] = direction.AnimationId,
+            };
+            if (direction.FlipX)
+            {
+                directionNode.Add("flip_x", true);
+            }
+
+            directionsArrayNode.Add(directionNode);
+        }
+
+        node.Add("directions", directionsArrayNode);
     }
 
     private static JObject SaveAnimation2dCollisionKeyframeData(Animation2dCollisionKeyframeData collisionKeyframe)
