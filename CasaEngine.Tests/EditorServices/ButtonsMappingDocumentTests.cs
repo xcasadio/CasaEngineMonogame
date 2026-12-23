@@ -168,6 +168,17 @@ public sealed class ButtonsMappingDocumentTests : IDisposable
         Assert.True(document.TrySave(FileName, out _));
     }
 
+    [Fact]
+    public void ANumberTooLarge_IsAnErrorWithTheFile()
+    {
+        var root = JObject.Parse(_source);
+        root["repeat_initial_delay_ms"] = JToken.Parse("99999999999999999999");
+        File.WriteAllText(FullPath, root.ToString());
+
+        Assert.False(ButtonsMappingDocument.TryLoad(FullPath, out _, out string error));
+        Assert.Contains(FullPath, error);
+    }
+
     [Theory]
     [InlineData("not json")]
     [InlineData("""{ "id": "0e470a8a-1582-5839-9a0c-96d2adc604eb", "name": "x", "buttons": [], "sequences": [ { "name": "A", "steps": [] } ] }""")]

@@ -54,7 +54,7 @@ The engine forgets the sequences in progress and the presses not taken of a play
 - `PlayerController.IsInputEnable` is `false`;
 - the player can read neither the keyboard nor a gamepad (the interface holds the keyboard, or another view has the input, and no pad is connected);
 - the window is not active, for every player;
-- a world begins or is resumed (`GameManager.ResumeWorld`): the button that validated a title screen does not make the character jump either.
+- a world that has a controller for the player begins or is resumed (`GameManager.ResumeWorld`): the button that validated a title screen does not make the character jump either.
 
 When the input comes back, an action already held counts, for the sequences and for `TryConsumeAction`, only once released and pressed again. Read the jump with `TryConsumeAction`, and the button that closed a menu does not make the character jump. `IsActionPressed` and `IsActionJustPressed` do not have this guard: they tell the state of the button as soon as the input is back.
 
@@ -123,7 +123,7 @@ The direction has eight positions, read from the four actions of `directions`; t
 
 - The devices are read once per update. At 30 updates per second a press may be dated 33 ms late, so use limits of 0.1 s or more, and expect different results between frame rates only within one update of a limit.
 - An analog action that trembles around its threshold can count several presses. For a stick, use half axes in `additional_bindings`: they have a release threshold.
-- The `PlayerInput` built last for a player tells whether that player's input is closed, until a world is resumed: the one of that world then does. Build it after `PlayerInputMappings.Load`: `Clear` forgets it. A world does this by itself.
+- The `PlayerInput` built last for a player tells whether that player's input is closed, until a world is resumed: the one of that world then does. Build it after `PlayerInputMappings.Load`: `Clear` forgets it. A world does this by itself for the `PlayerController.Input` of its controllers: use that one. A `PlayerInput` that the game builds itself is not taken back when its world is resumed, and each one built forgets the presses and the progress of its player: build it once and keep it.
 - The keyboard is shared: a sequence made on it is recognized for the four players, as any action.
 - Two sequences with the same start cannot wait for each other. If the short one must not start first, its action has to be one that the longer one can interrupt.
 

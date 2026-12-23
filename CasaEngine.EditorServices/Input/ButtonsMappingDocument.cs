@@ -55,7 +55,7 @@ public sealed class ButtonsMappingDocument
             document = new ButtonsMappingDocument(mapping);
             return true;
         }
-        catch (Exception exception) when (exception is IOException or InvalidDataException or UnauthorizedAccessException or Newtonsoft.Json.JsonException or NullReferenceException or FormatException or ArgumentException or InvalidCastException)
+        catch (Exception exception) when (exception is IOException or InvalidDataException or UnauthorizedAccessException or Newtonsoft.Json.JsonException or NullReferenceException or FormatException or OverflowException or ArgumentException or InvalidCastException)
         {
             error = $"Cannot read buttons mapping '{fullPath}': {exception.Message}";
             return false;
