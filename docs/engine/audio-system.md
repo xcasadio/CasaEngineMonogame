@@ -374,13 +374,13 @@ from this frame to the end of the file repeats. For a resident sound, `PlaySound
 overrides are applied: a loop asked by the call uses it too, and with variation files it applies to the drawn file. A
 value at or past the end of the file warns with the name of the sound, and the whole file loops. The frames are those of
 the file, so neither the pitch nor the frame rate of the game moves the seam. **The MonoGame backend cannot loop a part of
-a resident sound**: it repeats the whole file and says so once in the log. The inspector has no row for this field (its numeric field is a float): set it in
-the `.sound` file; the preview copy of the inspector keeps it.
+a resident sound**: it repeats the whole file and says so once in the log. In the inspector it
+is the row **Loop start**, in samples, enabled for a looped sound; the preview uses it.
 
 In the editor: right-click a folder → **Create Sound**, then double-click to open
 the document (ADR-0307): the tab shows the waveform of the main file and the Play and Stop buttons (preview);
 the parameters are in the Inspector as long as the tab is the active document (file, variation files, volume,
-pitch, variation ranges, priority, exclusion group, loop, bus, spatial mode, model and distances, Doppler,
+pitch, variation ranges, priority, exclusion group, loop, loop start, bus, spatial mode, model and distances, Doppler,
 number of bindings, streaming, with Save and Reload). The list
 of buses offers the four engine buses, then the other buses of the project mixer asset (§2 ter);
 a bus of the `.sound` absent from both shows as "(unknown bus)" and cannot be selected. The waveform
@@ -785,7 +785,7 @@ Defects found by [the review](../audits/retrodoc-review-audio.md) that touch the
   sounds.
 - **Loop point** (§3, §5): one point only, the start of the loop; no end point (the loop starts from the
   end of the data), no seam fade from the engine (it is baked into the file); the MonoGame backend loops a resident
-  sound whole; no inspector row. For a stream, a looped region shorter than a buffer makes short buffers be submitted, so
+  sound whole. For a stream, a looped region shorter than a buffer makes short buffers be submitted, so
   a queue that is shallower in duration (the extreme case, a point on the last frame, submits buffers of one frame).
 - **Variations**: no anti-repetition of the drawn file; a variation file is loaded at its
   first playback, on the game thread (a hitch is possible for a big file), and stays in

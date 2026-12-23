@@ -37,12 +37,14 @@ Règle de l'auteur : « il faut implémenter le jeu et les features comme si on 
 
 ## 2. Éditeur
 
-- [ ] ⏳ 2.1 Ajouter la ligne « Loop start » à `SoundAssetInspectorPanel`, et la clé à `sound.get` et `sound.set_property` (design, décision 6). Mettre à jour `docs/editor/audio-editor.md`.
+- [ ] 🧪 2.1 Ajouter la ligne « Loop start » à `SoundAssetInspectorPanel`, et la clé à `sound.get` et `sound.set_property` (design, décision 6). Mettre à jour `docs/editor/audio-editor.md`.
   Validation :
   - tests du panneau : lecture, écriture, annulation, ligne inactive sans boucle, valeur au-delà de 2^24 gardée exacte ;
   - tests des commandes à distance : valeur acceptée, valeur négative ou non entière refusée ; la ligne `loop_start_sample` de `Validate_RefusesValuesOutsideTheInspectorBounds` est remplacée ;
   - build de `CasaEngine.Editor.MonoGame.sln` et `check-docs` sans violation ;
   - essai dans l'éditeur lancé : régler, écouter, annuler, enregistrer, rouvrir.
+
+  Fait le 2026-12-23 : build de l'éditeur sans erreur ; tests ciblés (`SoundAsset`, `EditorRemoteSound`, `EditorRemoteDoc`) 233/233. Éditeur lancé sur une copie temporaire de `Projects/CutsceneAudioLifetimeSample` : 44101 réglé par `sound.set_property`, -1 refusé, enregistré dans le `.sound`, puis relu dans la ligne « Loop start » (capture de la fenêtre) après un redémarrage de l'éditeur. L'annulation n'est vérifiée que par les tests, et l'aperçu n'a pas été écouté. `check-docs.sh` n'a pas été lancé (trop lent) : contrôle ciblé des liens des documents touchés.
 
   La tâche reste 🧪 tant que l'auteur n'a pas vu la ligne et écouté l'aperçu.
 

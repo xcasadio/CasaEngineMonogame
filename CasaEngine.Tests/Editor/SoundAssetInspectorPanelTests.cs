@@ -833,7 +833,7 @@ public sealed class SoundAssetInspectorPanelTests : IDisposable
         var rig = Open(CreateAsset());
         var roots = rig.Panel.Inspector.Tree.Roots;
 
-        Assert.Equal(new[] { "looped", "streaming", "bus" }, roots.Single(root => root.Name == "playback").Children.Select(node => node.Name));
+        Assert.Equal(new[] { "looped", "streaming", "loopstart", "bus" }, roots.Single(root => root.Name == "playback").Children.Select(node => node.Name));
         Assert.Equal(
             new[] { "mode", "distancemodel", "referencedistance", "nolimit", "maxdistance", "rolloff", "doppler", "spatialhelp", "bindingshelp" },
             roots.Single(root => root.Name == "spatial").Children.Select(node => node.Name));
@@ -863,6 +863,38 @@ public sealed class SoundAssetInspectorPanelTests : IDisposable
 
         Assert.True(rig.Panel.TrySaveLoadedAsset(out var error), error);
         Assert.Equal(OriginalKeys, KeysOf(rig.FullPath));
+    }
+
+    [Fact]
+    public void TheLoopStartRow_IsEnabledForALoopedSound_AndWritesTheExactSampleAsOneUndoableEntry()
+    {
+        var rig = Open(CreateAsset());
+        string contextId = UseAHistoryContext(rig);
+        var context = new EditorHistoryContext(EditorHistoryContextKind.Sound, contextId);
+        try
+        {
+            Assert.Equal(0L, Prop<long>(rig, "playback/loopstart").GetValue());
+            Assert.False(Prop<long>(rig, "playback/loopstart").IsEnabled);
+            Assert.True(Prop<bool>(rig, "playback/looped").TrySetValue(true));
+            Assert.True(Prop<long>(rig, "playback/loopstart").IsEnabled);
+
+            // An odd value above 2^24, which a float cannot hold.
+            Assert.True(Prop<long>(rig, "playback/loopstart").TrySetValue(16_777_217L));
+            Assert.Equal(16_777_217L, rig.Asset.LoopStartSample);
+
+            Assert.True(EditorHistoryService.Current.TryGet(context, out var stack));
+            Assert.Equal("Set Loop start", stack.UndoDescription);
+            stack.Undo();
+            Assert.Equal(0L, rig.Asset.LoopStartSample);
+            Assert.True(rig.Asset.IsLooped);
+
+            stack.Redo();
+            Assert.Equal(16_777_217L, Prop<long>(rig, "playback/loopstart").GetValue());
+        }
+        finally
+        {
+            RemoveHistory(contextId);
+        }
     }
 
     [Fact]

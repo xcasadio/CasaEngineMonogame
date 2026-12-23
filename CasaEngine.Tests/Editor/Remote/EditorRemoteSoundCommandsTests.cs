@@ -178,11 +178,38 @@ public sealed class EditorRemoteSoundCommandsTests : IDisposable
     [InlineData("bus_name", "\"NoSuchBus\"")]
     [InlineData("audio_file_asset_id", "\"not-a-guid\"")]
     [InlineData("variation_audio_file_asset_ids", "\"00000000-0000-0000-0000-000000000000\"")]
-    [InlineData("loop_start_sample", "0")]
+    [InlineData("loop_start_sample", "-1")]
+    [InlineData("loop_start_sample", "1.5")]
+    [InlineData("loop_start_sample", "\"100\"")]
+    [InlineData("loop_start_sample", "2147483648")]
     [InlineData("name", "\"x\"")]
     public void Validate_RefusesValuesOutsideTheInspectorBounds(string property, string json)
     {
         Assert.NotNull(EditorRemoteSoundCommands.Validate(property, Json(json)));
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(16_777_217)]
+    [InlineData(int.MaxValue)]
+    public void LoopStartSample_IsSetAndReadBackExactly(int frame)
+    {
+        Ok(Set("loop_start_sample", frame));
+
+        Assert.Equal(frame, _host.SoundAsset!.LoopStartSample);
+        JsonElement result = Ok(Call("sound.get", new { asset = _soundId.ToString() }));
+        Assert.Equal(frame, result.GetProperty("loop_start_sample").GetInt64());
+    }
+
+    [Fact]
+    public void LoopStartSample_ANegativeValueIsRefusedAndLeavesTheSoundUnchanged()
+    {
+        _host.SoundAsset!.LoopStartSample = 100;
+
+        Assert.Equal(RemoteErrorCodes.InvalidParams, Set("loop_start_sample", -1).Error!.Code);
+
+        Assert.Equal(100L, _host.SoundAsset!.LoopStartSample);
+        Assert.False(_host.SoundModified);
     }
 
     [Fact]
