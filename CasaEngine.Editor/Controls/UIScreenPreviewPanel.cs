@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using CasaEngine.Core.Logging;
 using CasaEngine.Editor.Styling;
 using CasaEngine.EditorServices.ScreenEditor;
@@ -92,6 +93,9 @@ public sealed class UIScreenPreviewPanel
     private MGTextBlock _animationPickText;
     private MGButton _animationPickButton;
     private MGButton _animationPlayButton;
+
+    // ── elements attached to the world (world_attachments, ADR-0399) ──────
+    private UIScreenPreviewWorldAttachments _worldAttachments = UIScreenPreviewWorldAttachments.None;
 
     // ── drag-to-move / drag-to-resize state ──────────────────────────────
     private DocumentNodeId? _draggingNodeId;
@@ -345,6 +349,8 @@ public sealed class UIScreenPreviewPanel
         _previewSurface.MouseHandler.DragEnd += OnPreviewDragEnd;
         _previewSurface.MouseHandler.MovedInside += OnPreviewMouseMoved;
         _previewSurface.OnEndingDraw += OnPreviewSurfaceEndingDraw;
+        // After every layout of the frame, whatever changed it, and before the screen is drawn: as the game does.
+        _previewSurface.OnBeginDraw += (_, _) => PlaceWorldAttachments();
 
         _screenCanvas = new MGCanvas(_window)
         {
@@ -567,7 +573,7 @@ public sealed class UIScreenPreviewPanel
         // Unscaled screen space is the layout space minus the scroll origin (MGElement.GetTransform).
         var origin = element.Origin;
         var unscaled = new Rectangle(layoutBounds.X - origin.X, layoutBounds.Y - origin.Y, layoutBounds.Width, layoutBounds.Height);
-        var drawn = _layout.ToScreen(unscaled, ScreenPivot);
+        var drawn = _layout.ToScreen(unscaled, ScreenPivot, _worldAttachments.GetTranslation(element));
         var visible = Rectangle.Intersect(drawn, _screenFrame.ActualLayoutBounds);
         return visible.Width > 0 && visible.Height > 0 ? visible : null;
     }
@@ -674,12 +680,12 @@ public sealed class UIScreenPreviewPanel
     {
         if (string.IsNullOrWhiteSpace(designTimeDataError))
         {
-            _statusText!.Text = baseStatusMessage + AnimationErrorsStatus();
+            _statusText!.Text = baseStatusMessage + ScreenErrorsStatus();
             return;
         }
 
         Logs.WriteWarning($"UIScreen preview design-time data: {designTimeDataError}");
-        _statusText!.Text = $"{baseStatusMessage} Design-time data: {EscapeMarkup(designTimeDataError)}{AnimationErrorsStatus()}";
+        _statusText!.Text = $"{baseStatusMessage} Design-time data: {EscapeMarkup(designTimeDataError)}{ScreenErrorsStatus()}";
     }
 
     // ─────────────────────────────────────────────────────────────────────
@@ -729,6 +735,7 @@ public sealed class UIScreenPreviewPanel
     private void ShowPreviewWindow(MGWindow previewWindow)
     {
         ReadAnimations(previewWindow);
+        ReadWorldAttachments(previewWindow);
         previewWindow.IsHitTestVisible = false;
         _shownPreviewWindow = previewWindow;
         _screenCanvas!.TryRemoveAll();
@@ -807,7 +814,7 @@ public sealed class UIScreenPreviewPanel
     {
         if (_statusText != null)
         {
-            _statusText.Text = PreviewLayoutText() + AnimationErrorsStatus();
+            _statusText.Text = PreviewLayoutText() + ScreenErrorsStatus();
         }
     }
 
@@ -924,6 +931,7 @@ public sealed class UIScreenPreviewPanel
             _currentAsset = asset;
 
             var document = _xamlParser.ParseFile(sourceXamlPath);
+            document.SetWorldAttachments(asset.WorldAttachments);
             _loadedXamlBytes = File.ReadAllBytes(sourceXamlPath);
             _currentDocument = document;
             documentParsed = true;
@@ -1072,6 +1080,7 @@ public sealed class UIScreenPreviewPanel
     private void ShowPreviewError(string title, string message, string sourcePath)
     {
         DropAnimations();
+        _worldAttachments = UIScreenPreviewWorldAttachments.None;
 
         var errorPanel = new MGStackPanel(_window, Orientation.Vertical)
         {
@@ -1306,12 +1315,41 @@ public sealed class UIScreenPreviewPanel
         _animationPlayButton.IsEnabled = entry.CanPlay;
     }
 
-    /// <summary>The refused animations, each named, as a suffix of the status line; empty when every one was read.</summary>
-    private string AnimationErrorsStatus()
+    /// <summary>The refused animations and attachments to the world, each named, as a suffix of the status line; empty when there are none.</summary>
+    private string ScreenErrorsStatus()
     {
-        string errors = string.Join(" ", _animations.Errors);
+        string errors = string.Join(" ", _animations.Errors.Concat(WorldAttachmentErrors()));
         return errors.Length == 0 ? string.Empty : $" {EscapeMarkup(errors)}";
     }
+
+    // ─────────────────────────────────────────────────────────────────────
+    //  Elements attached to the world (world_attachments, ADR-0399)
+    // ─────────────────────────────────────────────────────────────────────
+
+    private void ReadWorldAttachments(MGWindow previewWindow)
+    {
+        _worldAttachments = _currentDocument != null
+            ? UIScreenPreviewWorldAttachments.Read(_currentDocument, previewWindow, _nodeMap)
+            : UIScreenPreviewWorldAttachments.None;
+
+        foreach (string error in WorldAttachmentErrors())
+        {
+            Logs.WriteWarning($"UIScreen preview: {error}");
+        }
+    }
+
+    /// <summary>What the envelope has wrong in <c>world_attachments</c>, then what its elements have.</summary>
+    private IEnumerable<string> WorldAttachmentErrors()
+        => _currentAsset == null
+            ? _worldAttachments.Errors
+            : _currentAsset.WorldAttachmentFormatErrors.Concat(_currentAsset.WorldAttachmentPreviewErrors).Concat(_worldAttachments.Errors);
+
+    /// <summary>Puts the attached elements on their preview point. Runs before each draw of the preview, and lays nothing out.</summary>
+    internal void PlaceWorldAttachments() => _worldAttachments.Place(in _layout, IsFillViewPreview(_shownPreviewWindow));
+
+    /// <summary>True when a drag cannot move the node: the preview point says where it is, not its place in the document.</summary>
+    private bool IsPlacedByAttachment(DocumentNodeId nodeId)
+        => _nodeMap.TryGetValue(nodeId, out var element) && _worldAttachments.IsAttached(element);
 
     private void SelectNextAnimation()
     {
@@ -1497,7 +1535,7 @@ public sealed class UIScreenPreviewPanel
         }
 
         var nodeId = SelectedNodeId.Value;
-        if (GetElementBounds(nodeId) == null)
+        if (GetElementBounds(nodeId) == null || IsPlacedByAttachment(nodeId))
         {
             _draggingNodeId = null;
             return;

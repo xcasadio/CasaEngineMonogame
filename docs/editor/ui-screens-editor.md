@@ -54,6 +54,8 @@ Interaction in the preview:
 - dragging a node (after a 3 px threshold) moves it: it changes its `Margin`, or its position among the children when its parent is a `StackPanel`; the command is created once, when the mouse is released;
 - the corner handles (12 px) of the selected node resize it: one "Resize" command that sets `Width`, `Height` and, when needed, `Margin`.
 
+An element of `world_attachments` ([ADR-0399](../decisions/0399-screen-elements-are-attached-to-the-world.md)) is `Hidden` in the XAML: the preview shows it on its `preview_point`, with the pivot, the offset and the bounds the game uses, at every resolution and zoom. It is selected and resized where it is shown, and a drag does not move it. The status line names what the game would refuse (an element that is not declared, not `Hidden`, or inside another attached one) and a malformed `preview_point`, for which the centre is used.
+
 ### Hierarchy (tab "Hierarchy")
 
 A tree of the nodes of the screen. Each line shows the control type and, in italics, the node `Name`. Above it: a refresh button, a delete button (shown as an x), a **Filter…** box and a breadcrumb such as `Window › StackPanel › TextBlock[lbl1]`. The status line reads `No screen loaded`, `No matches.` or `N result(s)`. A right-click opens a menu with **Select**, **Duplicate** and **Delete**. Selecting a line selects the node in the preview and in the Inspector, and the reverse.

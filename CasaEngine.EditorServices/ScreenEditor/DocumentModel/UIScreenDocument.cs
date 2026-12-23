@@ -1,4 +1,5 @@
 using System.Xml.Linq;
+using CasaEngine.Framework.UI.MGUI;
 
 namespace CasaEngine.EditorServices.ScreenEditor.DocumentModel;
 
@@ -13,6 +14,22 @@ public sealed class UIScreenDocument
     /// serialized inside <c>Window.Resources</c> in the XAML output.
     /// </summary>
     public List<UIScreenResourceEntry> Resources { get; } = new();
+
+    private UIScreenWorldAttachmentData[] _worldAttachments = Array.Empty<UIScreenWorldAttachmentData>();
+
+    /// <summary>
+    /// The <c>world_attachments</c> of the screen being edited (ADR-0399). They are not in the XAML: whoever opens the screen gives
+    /// them from its envelope and writes them back there. An entry is never changed in place: a change replaces it, so a command
+    /// can keep the former list.
+    /// </summary>
+    public IReadOnlyList<UIScreenWorldAttachmentData> WorldAttachments => _worldAttachments;
+
+    /// <summary>Replaces <see cref="WorldAttachments"/> by copies of <paramref name="attachments"/>.</summary>
+    public void SetWorldAttachments(IEnumerable<UIScreenWorldAttachmentData> attachments)
+    {
+        ArgumentNullException.ThrowIfNull(attachments);
+        _worldAttachments = attachments.Select(attachment => attachment.Clone()).ToArray();
+    }
 
     // ── Lossless round trip (T4.1, engine ADR-0038 "Lossless editor round trip") ──────────────
     //

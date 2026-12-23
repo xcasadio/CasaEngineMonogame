@@ -152,11 +152,11 @@ internal sealed class UIWorldAttachmentSlot
 
         foreach (var slot in slots)
         {
-            for (var parent = slot.Element.Parent; parent != null; parent = parent.Parent)
+            foreach (var other in slots)
             {
-                if (Array.Find(slots, other => ReferenceEquals(other.Element, parent)) is { } outer)
+                if (IsInside(slot.Element, other.Element))
                 {
-                    throw Refuse(slot.Name, $"which is inside '{outer.Name}', attached too: it would be moved twice");
+                    throw Refuse(slot.Name, DescribeNesting(other.Name));
                 }
             }
         }
@@ -164,22 +164,48 @@ internal sealed class UIWorldAttachmentSlot
         return slots;
     }
 
+    /// <summary>True when <paramref name="element"/> is a descendant of <paramref name="other"/>.</summary>
+    internal static bool IsInside(MGElement element, MGElement other)
+    {
+        for (var parent = element.Parent; parent != null; parent = parent.Parent)
+        {
+            if (ReferenceEquals(parent, other))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>Why an element inside the attached element <paramref name="outerName"/> cannot be attached too.</summary>
+    internal static string DescribeNesting(string outerName) => $"which is inside '{outerName}', attached too: it would be moved twice";
+
+    /// <summary>What is wrong with the entry of <c>world_attachments</c> for the element <paramref name="name"/>, as one sentence.</summary>
+    internal static string DescribeRefusal(string name, string reason) => $"'{UIScreenWorldAttachmentReader.FieldName}' names element '{name}', {reason}.";
+
     private static MGElement FindElement(string name, MGWindow window)
     {
         if (!window.TryGetElementByName(name, out MGElement element))
         {
             // The names of a window are those of what it holds: not its own.
-            throw Refuse(name, name == window.Name ? "a window: attach an element inside it" : "which the XAML does not declare");
+            throw Refuse(name, name == window.Name ? WindowReason : UndeclaredReason);
         }
 
+        return FindReasonToRefuse(element) is { } reason ? throw Refuse(name, reason) : element;
+    }
+
+    /// <summary>Why the document cannot have <paramref name="element"/> attached, or null when it can. The screen editor shows it too.</summary>
+    internal static string FindReasonToRefuse(MGElement element)
+    {
         if (element is MGWindow)
         {
-            throw Refuse(name, "a window: attach an element inside it");
+            return WindowReason;
         }
 
         if (element.Visibility != Visibility.Hidden)
         {
-            throw Refuse(name, $"which the XAML declares {element.Visibility}: it must be Hidden until the game attaches it");
+            return $"which the XAML declares {element.Visibility}: it must be Hidden until the game attaches it";
         }
 
         // An exit would keep the element visible after the attachment hid it.
@@ -187,26 +213,30 @@ internal sealed class UIWorldAttachmentSlot
             && (enterExit.EnterAnimation != null || enterExit.ExitAnimation != null
                 || enterExit.EnterEffect != UIEnterExitEffect.None || enterExit.ExitEffect != UIEnterExitEffect.None))
         {
-            throw Refuse(name, "which has an enter or exit effect: put it on a child");
+            return "which has an enter or exit effect: put it on a child";
         }
 
         const string translation = UIBuiltInAnimationTargets.Paths.RenderTransformTranslation;
         if (element.Transitions[translation] != null)
         {
-            throw Refuse(name, $"which has a transition on '{translation}': put it on a child");
+            return $"which has a transition on '{translation}': put it on a child";
         }
 
         foreach (var state in element.VisualStates)
         {
             if (state.HasPath(translation))
             {
-                throw Refuse(name, $"whose visual state '{state.Name}' sets '{translation}': put it on a child");
+                return $"whose visual state '{state.Name}' sets '{translation}': put it on a child";
             }
         }
 
-        return element;
+        return null;
     }
 
-    private static InvalidOperationException Refuse(string name, string reason)
-        => new($"'{UIScreenWorldAttachmentReader.FieldName}' names element '{name}', {reason}.");
+    /// <summary>The reason of a name no element of the document has.</summary>
+    internal const string UndeclaredReason = "which the XAML does not declare";
+
+    private const string WindowReason = "a window: attach an element inside it";
+
+    private static InvalidOperationException Refuse(string name, string reason) => new(DescribeRefusal(name, reason));
 }
