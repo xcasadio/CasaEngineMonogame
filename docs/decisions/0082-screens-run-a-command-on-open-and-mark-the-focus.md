@@ -72,7 +72,7 @@
   - `Game.ResetElapsedTime` leaves `GameTime.TotalGameTime` alone, and `Game.Tick` has already added the time of the frame to it. MGUI's clock comes from there: `CasaDesktopRuntime` derives `FrameElapsed` from it, which drives `MGDesktop.Animations`, `MGTimer`, `MGStopWatch` and `MGImage`. So do the repeat of `UINavigationInput` and `FrameTime.UnscaledTotalTime`. See [Measures](#measures) for what MGUI reads on frame 1.
   - `Game.Tick` writes the elapsed time again before `Draw`, so under a fixed step `Draw` reads one step on frame 1, and 0 under a variable step (measured).
   - A game class that reads `gameTime` in its `Update` before it calls `base.Update` runs before the reset. `DemosGame` does. This comes from reading the code.
-  - A new `UIRoot` starts its clock from zero, so after a change of world its first `FrameElapsed` is all of `TotalGameTime` (see [Measures](#measures)). The discard has no part in this. A timer or an animation that runs on that frame takes the whole of it, which comes from reading the code.
+  - The clock of a new `UIRoot` starts at the total game time of the Update that creates it, so after a change of world its first `FrameElapsed` is one normal frame, like the game's. Until 2026-12-23 it started from zero: that first `FrameElapsed` was all of `TotalGameTime`, and an animation started by the `on_open_command` of a screen of the new world ended on it (see [Measures](#measures)). The first world is created at time zero, so nothing changed for it.
 - Markers are all hidden until a focus arrives. With `default_focus` that is the third `Update` after the load. Without it, no focus arrives by itself: `MGDesktop.ActiveInputMode` starts as Pointer, and MGUI gives no focus in that mode (`UIFocusNavigationService.QueueAutoFocusIfNeeded`). The markers of such a screen wait for the first key or gamepad press, or a click (see [Measures](#measures)). A screen with a button or a `default_focus`, opened while another one holds the focus, takes it without any input (ADR-0078 has the case of a screen with neither), and so does a screen opened after a key press.
 - Known limits, accepted:
   - A marker jumps with the focus: nothing slides it.
@@ -116,6 +116,16 @@ Where the time went. This table comes from an earlier measure on another project
 - A variable step, the default, on the same copy with `"IsFixedTimeStep": false`, four runs, two of them with the fade `BelowUI`. The elapsed time of the Update of frame 2 read 1.7 to 3.0 ms, and that of frame 3 read 0.2 to 0.4 ms. The fade drew 255, 254, 254, then 250 or 251. One Update of 78 to 98 ms came on frame 4 or 5, the size of the first physics step above, though these runs did not trace physics.
 - What MGUI read on frame 1, with the game's elapsed time at 0: 16.667 ms under a fixed step, two runs, and 46 to 63 ms under a variable step, the four runs above. From frame 2 the two clocks agree, because a reset made after a presentation empties the time before `Game.Tick` adds it to `TotalGameTime`.
 - After a `change_world`, one run on each kind of step, the first `FrameElapsed` of the new `UIRoot` read 7967 ms and 8066 ms: all of `TotalGameTime`, about the length of the run.
+- The same reading on 2026-12-23, before and after the clock of a new `UIRoot` was given its start time. The Launcher, Debug build, a copy of `Projects/TimedScreenSample` whose screens animate the `Opacity` of their text from 0 to 1 in 1 second in their `on_open_command`, one run per row, a temporary trace in `UIRoot`. The values are those of the second world, the first after a change:
+
+  | Step | Start time | `FrameElapsed` of the first UI frame | Opacity drawn on it | From that frame to opacity 1 |
+  |---|---|---|---|---|
+  | Fixed | Zero | 3066.67 ms | 1.000 | 0 ms |
+  | Fixed | Creation | 16.67 ms | 0.017 | 983 ms |
+  | Variable | Zero | 3292.36 ms | 1.000 | 0 ms |
+  | Variable | Creation | 22.07 ms | 0.022 | 979 ms |
+
+  The first world under a fixed step read 16.67 ms and 983 ms in both cases. Under a variable step its first UI frame took the start of the game, 196.73 ms before and 220.29 ms after, which the change leaves alone.
 - A popup opened by `open_screen`, with a fade of 51 steps in its `on_open_command`, under a fixed step, two runs: the frame it opens draws 250, then 5 by 5 down to 0 on frame 51 counted from that one. In the run that traced it, its first `Update` came before that frame's Draw. Its window is drawn from the second of those frames, see the next item.
 - What a command draws on the frame it opens a screen. The Launcher, Debug build, copies of `Projects/PixelUiSample` whose `Options` command holds `open_screen`, alone or with `close_screen` on either side, with a fade of 51 steps from 255 to 0, `AboveUI` and `Subtractive`, in the popup's `on_open_command`. A temporary trace read each window after `Desktop.Draw`, and the back buffer. The rows that start in `Update` come from a temporary change that leaves the command pending for the first `Update`. F is the frame of the action. Under a fixed step, two runs of each row, and of each order of the two actions:
 

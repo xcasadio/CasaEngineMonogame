@@ -69,7 +69,7 @@ public sealed class CasaDesktopRuntime : IMonoGameDesktopBackend
     public InputTracker Input { get; }
     public UpdateBaseArgs UpdateArgs { get; private set; }
 
-    private TimeSpan _previousUpdateTimeSpan = TimeSpan.Zero;
+    private TimeSpan _previousUpdateTimeSpan;
 
     public readonly Texture2D ScrollMarker;
 
@@ -83,6 +83,7 @@ public sealed class CasaDesktopRuntime : IMonoGameDesktopBackend
         ArgumentNullException.ThrowIfNull(host);
 
         Options = options ?? CasaMonoGameBackendOptions.Default;
+        _previousUpdateTimeSpan = Options.StartTime;
         Host = host;
         RawInputSource = ResolveInputSource(host, rawInputSource);
         Surface = surface ?? new CasaBackBufferSurface(host);

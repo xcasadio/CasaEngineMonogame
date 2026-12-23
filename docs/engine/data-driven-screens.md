@@ -411,7 +411,7 @@ The load fails, naming the envelope and the animation or input, on:
 
 ### The UI clock
 
-Animations advance with the MGUI animation clock, fed with the elapsed time of each frame, so a given time gives the same value at 30 and at 60 frames per second. That clock is not linked to the world time scale or to the pause of the world: a menu animation keeps its speed under both.
+Animations advance with the MGUI animation clock, fed with the elapsed time of each frame, so a given time gives the same value at 30 and at 60 frames per second. That clock is not linked to the world time scale or to the pause of the world: a menu animation keeps its speed under both. It starts with the view, so a screen opened with a new world after a `change_world` plays its animations from their beginning (ADR-0082).
 
 ### Example
 
