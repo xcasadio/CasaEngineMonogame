@@ -124,6 +124,69 @@ public class UIScreenPreviewPanelTests
         }
     }
 
+    // ── a preview that fails does not own the document ──────────────────────
+
+    [Fact]
+    public void LoadDocumentDirectly_WhenThePreviewFails_KeepsTheDocument_AndItSaves()
+    {
+        var (panel, _, tempDirectory) = LoadFixedWindowScreen(368, 240, null);
+        try
+        {
+            var document = panel.CurrentDocument!;
+            document.Root!.SetProperty("Width", "not-a-number");
+
+            panel.LoadDocumentDirectly(document);
+
+            Assert.Same(document, panel.CurrentDocument);
+            Assert.True(panel.TrySaveDocument(out string errorMessage), errorMessage);
+            Assert.Contains("not-a-number", File.ReadAllText(panel.LoadedSourceXamlPath));
+        }
+        finally
+        {
+            Directory.Delete(tempDirectory, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void LoadAsset_WhenOnlyThePreviewFails_KeepsTheParsedDocument()
+    {
+        var (panel, assetPath, tempDirectory) = LoadFixedWindowScreen(368, 240, null);
+        try
+        {
+            string xamlPath = panel.LoadedSourceXamlPath;
+            File.WriteAllText(xamlPath, FixedWindowXaml.Replace("Width=\"368\"", "Width=\"not-a-number\""));
+            var asset = new UIScreenAsset { Name = "FixedScreen", FileName = "FixedScreen.uiscreen", SourceXamlFile = xamlPath };
+
+            panel.LoadAsset(asset, assetPath);
+
+            Assert.NotNull(panel.CurrentDocument);
+            Assert.True(panel.TrySaveDocument(out string errorMessage), errorMessage);
+        }
+        finally
+        {
+            Directory.Delete(tempDirectory, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void TrySaveDocument_WithoutRootNode_ReportsAFailureWithoutThrowing()
+    {
+        var (panel, _, tempDirectory) = LoadFixedWindowScreen(368, 240, null);
+        try
+        {
+            panel.CurrentDocument!.ClearRoot();
+
+            Assert.False(panel.TrySaveDocument(out string errorMessage));
+
+            Assert.Contains(panel.LoadedSourceXamlPath, errorMessage);
+            Assert.Equal(FixedWindowXaml, File.ReadAllText(panel.LoadedSourceXamlPath));
+        }
+        finally
+        {
+            Directory.Delete(tempDirectory, recursive: true);
+        }
+    }
+
     // ── ADR-0277: resolution, design scale and zoom of the preview ──────────
 
     private const string FixedWindowXaml = """

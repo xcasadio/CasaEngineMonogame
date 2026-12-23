@@ -393,6 +393,12 @@ public sealed class UIScreenPreviewPanel
             errorMessage = $"Failed to save '{_loadedSourceXamlPath}': {ex.Message}";
             return false;
         }
+        catch (InvalidOperationException ex)
+        {
+            // The serializer refuses a document it cannot write, a document without a root for instance.
+            errorMessage = $"Failed to save '{_loadedSourceXamlPath}': {ex.Message}";
+            return false;
+        }
     }
 
     /// <summary>
@@ -736,11 +742,14 @@ public sealed class UIScreenPreviewPanel
 
         CreateContent();
 
+        // The panel owns the document whatever the preview does: a preview that cannot be built must not lose the
+        // edits, which stay undoable and savable.
+        _currentDocument = document;
+
         try
         {
             var (previewWindow, nodeMap, designTimeDataError) = BuildPreviewWithMapping(document);
             _nodeMap = nodeMap;
-            _currentDocument = document;
             ShowPreviewWindow(previewWindow);
             UIDesignModeContext.EnterDesignTime();
             ReportDesignTimeDataOutcome("Preview rebuilt.", designTimeDataError);
@@ -749,8 +758,7 @@ public sealed class UIScreenPreviewPanel
         catch (Exception ex)
         {
             _nodeMap = new Dictionary<DocumentNodeId, MGElement>();
-            _currentDocument = null;
-            DocumentLoaded?.Invoke(null);
+            DocumentLoaded?.Invoke(document);
             ShowPreviewError("Preview rebuild failed", ex.Message, string.Empty);
             _statusText!.Text = "Preview rebuild failed.";
         }
@@ -765,6 +773,7 @@ public sealed class UIScreenPreviewPanel
         _titleText!.Text = $"[b]{EscapeMarkup(asset.Name)}[/b]";
         _sourceText!.Text = EscapeMarkup($"{asset.FileName} -> {asset.SourceXamlFile}");
 
+        bool documentParsed = false;
         try
         {
             var sourceXamlPath = ResolveSourceXamlPath(asset, assetFilePath);
@@ -792,6 +801,7 @@ public sealed class UIScreenPreviewPanel
             var document = _xamlParser.ParseFile(sourceXamlPath);
             _loadedXamlBytes = File.ReadAllBytes(sourceXamlPath);
             _currentDocument = document;
+            documentParsed = true;
             DocumentLoaded?.Invoke(document);
 
             string fontError = HoldFontsOf(asset);
@@ -809,9 +819,14 @@ public sealed class UIScreenPreviewPanel
         catch (Exception ex)
         {
             _nodeMap = new Dictionary<DocumentNodeId, MGElement>();
-            _currentDocument = null;
-            _currentAsset = null;
-            DocumentLoaded?.Invoke(null);
+            // A parsed document is kept when only its preview fails.
+            if (!documentParsed)
+            {
+                _currentDocument = null;
+                _currentAsset = null;
+                DocumentLoaded?.Invoke(null);
+            }
+
             ShowPreviewError("Preview unavailable", ex.Message, asset.SourceXamlFile);
             _statusText!.Text = "Preview build failed.";
         }

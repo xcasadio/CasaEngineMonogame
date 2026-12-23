@@ -14,10 +14,11 @@ Documents : « Docs » donne les pages à corriger dans le même commit, avec le
   - Fichiers : `UIScreenXamlSerializer.cs`, `UIScreenSemanticSnapshot.cs`.
   - Test, dans `UIScreenXamlLosslessRoundTripTests` : poser `Width` sur un nœud qui ne l'a pas, annuler, sérialiser ; le résultat est identique octet pour octet à l'original. Un second test couvre un nœud ajouté dans l'éditeur, un troisième garde une chaîne vide saisie.
   - Docs : `docs/editor/ui-screen-editor/xaml-support-matrix.md:32`.
-- [ ] ⏳ 1.2 S24-D27 : garder le document quand l'aperçu échoue, et signaler l'enregistrement d'un document sans racine (décision 2). Commit : `fix(screen-editor): keep the document when its preview fails`.
+- [x] ✅ 1.2 S24-D27 : garder le document quand l'aperçu échoue, et signaler l'enregistrement d'un document sans racine (décision 2). Commit : `fix(screen-editor): keep the document when its preview fails`.
   - Fichiers : `UIScreenPreviewPanel.cs` (`LoadDocumentDirectly`, `LoadAsset`, `TrySaveDocument`).
   - Test, dans `UIScreenPreviewPanelTests` : un document dont l'aperçu échoue reste le document courant et s'enregistre ; un document sans racine rend un échec, sans exception.
   - Docs : `ui-screen-editor/architecture.md:87` et `:139`.
+  - Échec avant correctif (2026-12-23) : `LoadDocumentDirectly_WhenThePreviewFails…` (`Assert.Same`, document perdu), `LoadAsset_WhenOnlyThePreviewFails…` (`CurrentDocument` nul), `TrySaveDocument_WithoutRootNode…` (`InvalidOperationException`). Après : `UIScreenPreviewPanelTests` et `ScreenEditor.` 164/164.
 - [ ] ⏳ 1.3 N1 : refuser de supprimer ou de couper la racine (décision 3). Commit : `fix(screen-editor): refuse to delete or cut the root node`.
   - Fichiers : `RemoveNodeCommand.cs`, `UIScreenHierarchyPanel.cs`, `GameEditor.cs` (`ExecuteCut`).
   - Test, dans `UIScreenDocumentModelTests` : `CanRemove` est faux pour la racine, vrai pour un enfant. À la main : Suppr et Ctrl+X sur la racine affichent un message, et le presse-papiers ne change pas.
