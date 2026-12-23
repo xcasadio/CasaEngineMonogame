@@ -194,28 +194,7 @@ public sealed class FileOperationService : IDisposable
         var addedAssetEntries = RegisterAssetsUnderPaths(createdPaths);
         RefreshRootModel();
 
-        List<ContentBrowserTrashEntry> trashEntries = null;
-        operation = new ReversibleFileOperation(
-            service => service.TryRedoCopyLikeOperation(trashEntries, addedAssetEntries, createdPaths),
-            service =>
-            {
-                if (trashEntries == null && !service.TryMovePathsToTrash(createdPaths, out trashEntries))
-                {
-                    return false;
-                }
-
-                if (trashEntries != null && !service.TryRemoveAssetEntries(addedAssetEntries))
-                {
-                    service.TryRestoreTrashEntries(trashEntries);
-                    service.RefreshRootModel();
-                    return false;
-                }
-
-                service.RefreshRootModel();
-                return true;
-            },
-            selectionAfterExecute: createdPaths,
-            selectionAfterUndo: normalizedPaths);
+        operation = CreateCopyLikeOperation(createdPaths, addedAssetEntries, selectionAfterUndo: normalizedPaths);
         return true;
     }
 
@@ -239,28 +218,7 @@ public sealed class FileOperationService : IDisposable
         var addedAssetEntries = GetAddedAssetEntries(snapshotBeforeImport, snapshotAfterImport);
         RefreshRootModel();
 
-        List<ContentBrowserTrashEntry> trashEntries = null;
-        operation = new ReversibleFileOperation(
-            service => service.TryRedoCopyLikeOperation(trashEntries, addedAssetEntries, createdPaths),
-            service =>
-            {
-                if (trashEntries == null && !service.TryMovePathsToTrash(createdPaths, out trashEntries))
-                {
-                    return false;
-                }
-
-                if (trashEntries != null && !service.TryRemoveAssetEntries(addedAssetEntries))
-                {
-                    service.TryRestoreTrashEntries(trashEntries);
-                    service.RefreshRootModel();
-                    return false;
-                }
-
-                service.RefreshRootModel();
-                return true;
-            },
-            selectionAfterExecute: createdPaths,
-            selectionAfterUndo: Array.Empty<string>());
+        operation = CreateCopyLikeOperation(createdPaths, addedAssetEntries, selectionAfterUndo: Array.Empty<string>());
         return true;
     }
 
@@ -467,6 +425,45 @@ public sealed class FileOperationService : IDisposable
         }
 
         WarningOccurred?.Invoke(message.ToString());
+    }
+
+    // The first undo moves what was created to the trash; redo and the next undos move those same entries.
+    private static ReversibleFileOperation CreateCopyLikeOperation(
+        IReadOnlyList<string> createdPaths,
+        IReadOnlyList<AssetInfo> addedAssetEntries,
+        IReadOnlyList<string> selectionAfterUndo)
+    {
+        List<ContentBrowserTrashEntry> trashEntries = null;
+        return new ReversibleFileOperation(
+            service => service.TryRedoCopyLikeOperation(trashEntries, addedAssetEntries, createdPaths),
+            service => trashEntries == null
+                ? service.TryFirstUndoCopyLikeOperation(createdPaths, addedAssetEntries, out trashEntries)
+                : service.TryRedoDeleteOperation(trashEntries, addedAssetEntries),
+            selectionAfterExecute: createdPaths,
+            selectionAfterUndo: selectionAfterUndo);
+    }
+
+    private bool TryFirstUndoCopyLikeOperation(
+        IReadOnlyList<string> createdPaths,
+        IReadOnlyList<AssetInfo> addedAssetEntries,
+        out List<ContentBrowserTrashEntry> trashEntries)
+    {
+        if (!TryMovePathsToTrash(createdPaths, out trashEntries))
+        {
+            // Nothing is in the trash: the next undo starts again from the created paths.
+            trashEntries = null;
+            return false;
+        }
+
+        if (!TryRemoveAssetEntries(addedAssetEntries))
+        {
+            ReportRollbackFailures(PutBackFromTrash(trashEntries));
+            RefreshRootModel();
+            return false;
+        }
+
+        RefreshRootModel();
+        return true;
     }
 
     private bool TryRedoCopyLikeOperation(

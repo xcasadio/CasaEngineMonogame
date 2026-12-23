@@ -570,6 +570,102 @@ public sealed class FileOperationServiceTests : IDisposable
         });
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void UndoRedoUndo_OfACopyOrImport_MovesFilesAndCatalogTogether(bool import)
+    {
+        WithProject(() =>
+        {
+            var (history, created) = CopyOrImportWithHistory(import);
+            Guid id = AssetCatalog.GetByFileName(Path.GetFileName(created))!.Id;
+
+            history.Undo();
+            history.Redo();
+            history.Undo();
+
+            Assert.False(File.Exists(created));
+            Assert.Null(AssetCatalog.Get(id));
+            Assert.Single(GetTrashedItems(Path.GetFileName(created)));
+
+            history.Redo();
+
+            Assert.Equal("source", File.ReadAllText(created));
+            Assert.Equal(Path.GetFileName(created), AssetCatalog.Get(id)!.FileName);
+        });
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void UndoOfACopyOrImport_AfterAFailedOne_RemovesFilesAndCatalog(bool import, bool catalogFails)
+    {
+        WithProject(() =>
+        {
+            var (history, created) = CopyOrImportWithHistory(import);
+            Guid id = AssetCatalog.GetByFileName(Path.GetFileName(created))!.Id;
+            string catalogPath = Path.Combine(_rootPath, "AssetInfos.json");
+            if (catalogFails)
+            {
+                File.SetAttributes(catalogPath, FileAttributes.ReadOnly);
+                history.Undo();
+                File.SetAttributes(catalogPath, FileAttributes.Normal);
+            }
+            else
+            {
+                using (Lock(created))
+                {
+                    history.Undo();
+                }
+            }
+
+            Assert.True(File.Exists(created));
+            Assert.NotNull(AssetCatalog.Get(id));
+
+            history.Redo();
+            history.Undo();
+
+            Assert.False(File.Exists(created));
+            Assert.Null(AssetCatalog.Get(id));
+        });
+    }
+
+    // Copies 'a.txt' in place, or imports a file of that content from outside the project.
+    private (EditorHistoryStack History, string Created) CopyOrImportWithHistory(bool import)
+    {
+        ReversibleFileOperation operation;
+        string created;
+        // A project always has its catalog file: without it, an import would count it among the files it created.
+        EditorAssetCatalogService.Save();
+        if (import)
+        {
+            string external = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".txt");
+            File.WriteAllText(external, "source");
+            try
+            {
+                Assert.True(_service.TryImportOperation(new[] { external }, _rootPath, out operation));
+            }
+            finally
+            {
+                File.Delete(external);
+            }
+
+            created = Path.Combine(_rootPath, Path.GetFileName(external));
+        }
+        else
+        {
+            string source = CreateItem("a.txt", false, "source");
+            Assert.True(_service.TryCopyOperation(new[] { source }, _rootPath, out operation));
+            created = Path.Combine(_rootPath, "a (1).txt");
+        }
+
+        var history = new EditorHistoryStack();
+        history.Execute(new ContentBrowserPanel.ExecutedContentBrowserCommand("x", _service, operation, () => { }, () => { }));
+        return (history, created);
+    }
+
     private Guid Register(string path)
     {
         Assert.True(EditorAssetImportService.EnsureFileAssetRegistered(path));
