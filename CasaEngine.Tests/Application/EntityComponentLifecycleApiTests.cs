@@ -138,6 +138,7 @@ public class EntityComponentLifecycleApiTests
         "CasaEngine.Framework.Scene.Entities.Components.CameraComponent",
         "CasaEngine.Framework.Scene.Entities.Components.LensFlareComponent",
         "CasaEngine.Framework.Scene.Entities.Components.CameraTrackComponent",
+        "CasaEngine.Framework.Scene.Entities.Components.TargetGroupCameraComponent",
     ];
 
     private static readonly string[] MotionAndSteeringGroup =

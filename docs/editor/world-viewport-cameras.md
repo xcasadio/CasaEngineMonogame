@@ -41,6 +41,10 @@ With a perspective camera selected, a corner of the view (bottom right, 8 pixel 
 
 The preview draws what the runtime draws for any view, so the physics debug drawing appears in it when it is on, as in the game.
 
+### A group camera
+
+A camera with a [`TargetGroupCameraComponent`](../engine/camera-behaviour-components.md#targetgroupcameracomponent) is posed in the edited world too, at each update, without damping nor blend: moving a target, or undoing the move, changes the preview and the frustum. Select the entity, or its `Perspective Camera` component: with another component selected there is no preview and no frustum. The target and the distance of its orbit are computed again at each update, so a value typed there does not stay while the group has a target.
+
 ## Looking through a camera
 
 The "Pilot" toolbar button (eye icon, after "Camera preview") makes the view look through the selected camera. Navigating the view then moves that camera.
@@ -72,4 +76,5 @@ By the "Pilot" button or Esc (the view must have the keyboard focus), at the sta
 - The preview cannot be clicked or moved.
 - No command of the remote control ([editor-remote-control.md](editor-remote-control.md)) shows or pilots a camera.
 - Seen in the editor, on a copy of `EmptyProject` driven by the remote control (a perspective camera added at 0, 2, 8 and selected): the yellow frustum in the view and, bottom right, the corner preview with the box labelled `Cam` and the sky colour of the world; see [world-editing.md](world-editing.md#screenshots). Not seen: the camera icon in that picture, the click on an icon, the `Pilot` button and everything it does, the hidden-entity and Play cases. They come from the code (`EditorCameraPilotSession`, `EditorCameraPreviewRules`, `EditorCameraFrustum`) and its tests.
+- Seen on a copy of `EmptyProject` driven by the remote control: a group camera with two `Arrow` targets; the preview framed both, framed them again after one was moved, and Play showed the same framing. On a second copy whose targets were static model cubes, the corner preview showed no cube, for the group camera and for a plain perspective camera alike, while the main view and Play showed them. The cause was not looked for.
 - The GPU rendering (the icons, the corner, the bands) is checked by looking at the editor, not by an automated test; the rules behind it (collection, click, corners of the frustum, sizes, eligibility, history) are tested in `CasaEngine.Tests/Editor/`.

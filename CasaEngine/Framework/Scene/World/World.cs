@@ -1156,6 +1156,9 @@ public sealed class World : ObjectBase
         SpatialServices.WorldIndex.ApplyPendingMoves();
         PolicyDiagnostics = diagnosticsBuilder.Build();
 
+        // The group cameras read the place of their targets in this update; a camera shot posed next wins over them.
+        RuntimeSystems.PoseTargetGroupCameras(elapsedTime);
+
         // ADR-0355 P7: the camera shots are posed after every entity of this update.
         RuntimeSystems.PoseCameraShots(frameTime);
 

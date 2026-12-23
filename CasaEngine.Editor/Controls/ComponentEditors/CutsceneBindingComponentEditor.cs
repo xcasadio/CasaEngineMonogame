@@ -475,7 +475,7 @@ public sealed class CutsceneBindingComponentEditor : ComponentEditorBase
     /// first. A stored key that no choice has is shown marked missing and kept; picking it again writes nothing. Reading the value
     /// allocates only when the stored key changes, since the component inspector reads its values every frame.
     /// </summary>
-    private sealed class BindingChoiceProperty<TKey> : IInspectorProperty<CutsceneChoice>, ICutsceneChoiceSource
+    internal sealed class BindingChoiceProperty<TKey> : IInspectorProperty<CutsceneChoice>, ICutsceneChoiceSource
     {
         private readonly List<CutsceneChoice> _choices;
         private readonly List<TKey> _keys;

@@ -1,5 +1,6 @@
 using CasaEngine.Framework.Cutscenes;
 using CasaEngine.Framework.Scene.CharacterMotion;
+using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Framework.Scene.Interpolation;
 using CasaEngine.Framework.Scripting.Coroutines;
 
@@ -10,6 +11,7 @@ public sealed class WorldRuntimeSystems
     private readonly World _world;
     private readonly List<CutsceneDirector> _extraCutsceneDirectors = [];
     private readonly List<RenderInterpolationClock> _renderInterpolationClocks = [];
+    private readonly List<TargetGroupCameraComponent> _targetGroupCameras = [];
     private int _walkDepth;
 
     public WorldRuntimeSystems(World world)
@@ -228,6 +230,41 @@ public sealed class WorldRuntimeSystems
                 extra.AdvanceEffects(frameTime.DeltaTime);
             }
         }
+    }
+
+    /// <summary>A group camera registers while it is active in the world.</summary>
+    internal void RegisterTargetGroupCamera(TargetGroupCameraComponent camera) => _targetGroupCameras.Add(camera);
+
+    internal void UnregisterTargetGroupCamera(TargetGroupCameraComponent camera) => _targetGroupCameras.Remove(camera);
+
+    /// <summary>
+    /// Poses the cameras that frame a group of entities. The world calls it after its entities, so that the framing reads the
+    /// place of every target in this update whatever their order. <paramref name="elapsedTime"/> is zero during a pause.
+    /// </summary>
+    internal void PoseTargetGroupCameras(float elapsedTime)
+    {
+        for (int index = 0; index < _targetGroupCameras.Count; index++)
+        {
+            _targetGroupCameras[index].PoseCamera(elapsedTime);
+        }
+    }
+
+    /// <summary>
+    /// True when a director on a game-driven clock holds the camera with a shot. It poses the shot in its own step, not after the
+    /// group cameras as the directors the world advances do.
+    /// </summary>
+    internal bool IsHeldByManualCameraShot(PerspectiveCameraComponent camera)
+    {
+        for (int index = 0; index < _extraCutsceneDirectors.Count; index++)
+        {
+            CutsceneDirector extra = _extraCutsceneDirectors[index];
+            if (!extra.IsReleased && extra.IsManualClock && extra.HasLiveCameraShot(camera))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     public void Clear()
