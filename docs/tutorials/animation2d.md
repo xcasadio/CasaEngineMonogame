@@ -1,12 +1,10 @@
 # Open a 2D animation in the editor and change its type and length
 
 > **Status:** Partial
-> **Verified against:** `9f08ec813`
-> **Verification:** code, build, tests, editor, manual check missing
-> **Summary:** Copy `SpriteCutsceneSample`, open its `OrbPulse.anim2d` in the editor, read the preview, the Inspector and the timeline, then change the type (`Loop` to `Once`) and the time of the last keyframe (0.7 s to 1.0 s). The editor was opened and read on the replay; the clicks of the editing steps were not replayed, and the same change was replayed by editing the file and opening it again.
+> **Verified against:** `bbb01da66`
+> **Verification:** code, manual check missing
+> **Summary:** Copy `SpriteCutsceneSample`, open its `OrbPulse.anim2d` in the editor, read the preview, the Inspector and the timeline, then change the type (`Loop` to `Once`) and the time of the last keyframe (0.7 s to 1.0 s). The replay was made at `9f08ec813`, before the merge of origin/main: the editor was opened and read, the clicks of the editing steps were not replayed, and the same change was replayed by editing the file and opening it again.
 > **Code:** `Projects/SpriteCutsceneSample` (`Animations/OrbPulse.anim2d`), `CasaEngine.Editor/Controls/Animation2dAssetInspectorPanel.cs`, `CasaEngine.Editor/Controls/Animation2dTimelineControl.cs`, `CasaEngine.Editor/GameEditor.cs` (`TryOpenAnimation2dAsset`)
-
-> **Data loss:** any change made in the Animation2D editor erases the collision keyframes of the animation at the next save (D1). `OrbPulse.anim2d` has none, so nothing is lost here. Do not follow this tutorial on an animation that has `collision_keyframes`, such as most of the `.anim2d` files of `Projects/RPGDemo`. See [the review](../audits/retrodoc-review-animation2d.md) and the "Limitations" of [the editor guide](../editor/animation2d_editor_casaengine.md).
 
 ## Final objective
 
@@ -25,7 +23,7 @@ Beginner, about 10 minutes. The editing steps that use the mouse were not replay
 
 ## Starting project or scene
 
-`Projects/SpriteCutsceneSample`. It was chosen because it has exactly one `.anim2d`, `Animations/OrbPulse.anim2d`, which is small (one part, one `Sprite` track of three keyframes, no collision keyframes), and because its start world `SpriteWorld.world` holds entities, so the editor automation is not blocked by an empty world. `Projects/RPGDemo` has 63 animations with collision keyframes, which the editor erases (D1); `Projects/SampleProject` has 264 `.anim2d` files and is never launched in place.
+`Projects/SpriteCutsceneSample`. It was chosen because it has exactly one `.anim2d`, `Animations/OrbPulse.anim2d`, which is small (one part, one `Sprite` track of three keyframes, no collision keyframes), and because its start world `SpriteWorld.world` holds entities, so the editor automation is not blocked by an empty world. `Projects/RPGDemo` has 63 animations with collision keyframes, which this tutorial does not need; `Projects/SampleProject` has 264 `.anim2d` files and is never launched in place.
 
 `OrbPulse` shows the sprite `orb` at 0 s, the sprite `ring` at 0.35 s and `orb` again at 0.7 s, in a `Loop` clip. The sample also uses it in `LiveWorld.world`, on an `AnimatedSpriteComponent` (see the `README.md` of the project).
 
@@ -54,7 +52,7 @@ cp -r Projects/SpriteCutsceneSample <copy>/
 7. Save with `File > Save` or `Ctrl+S` (`Ctrl+S` does nothing while a text field has the keyboard focus, so click elsewhere first). The ` *` leaves the tab title.
 8. Optional: click **Play**. The clip now plays once and stops at 1 second.
 
-Not replayed, and what the replay did instead:
+Not replayed, and what the replay did instead (replay made at `9f08ec813`, before the merge of origin/main; not repeated since):
 
 - Not replayed: steps 3 (the click on the tab), 4, 5, 6, 7 and 8. The editor remote control reads and captures but does not click, and no mouse or keyboard input was sent by another means.
 - Instead, step 3 was replayed with the remote command `panel.activate` on `panel_animation2d_timeline`, which brings the same tab to the front. Steps 5 and 6 were replayed by their result: the editor was closed, the copy of `OrbPulse.anim2d` was edited by hand (`"animation_type": "Loop"` became `"Once"` and the last `"time_seconds": 0.7` became `1.0`, with `sed`), and the editor was started again with the command of step 1. The tab then showed what step 6 describes (see [Expected result](#expected-result)).
@@ -101,6 +99,8 @@ The preview shows the orb in both captures, because it is at time 0.
 
 ## Screenshots
 
+Both captures were taken before the merge of origin/main and were not retaken.
+
 - `../images/editor/animation2d-editor-document.png`: the start state, taken on the replay (the row is in the editor section of [../images/README.md](../images/README.md)).
 - `animation2d-edited-file.png`: the state of the hand-edited copy opened in the editor. Replaying its row takes it again, but the file edit is made by hand before the launch.
 
@@ -112,4 +112,4 @@ Not taken, to do by hand: the Inspector with the third keyframe selected, and th
 - Editor guide: [animation2d_editor_casaengine.md](../editor/animation2d_editor_casaengine.md); remote control: [editor-remote-control.md](../editor/editor-remote-control.md)
 - Architecture: [animation2d.md](../architecture/animation2d.md)
 - Sample: `Projects/SpriteCutsceneSample` and its `README.md`
-- Review: [retrodoc-review-animation2d.md](../audits/retrodoc-review-animation2d.md). Defects that touch a step: D1 (a change in the editor erases collision keyframes at the next save, see the warning at the top), D10 (`PingPong` is listed in **Type** and plays as `Once`).
+- Review: [retrodoc-review-animation2d.md](../audits/retrodoc-review-animation2d.md). Defects that touch a step: D10 (`PingPong` is listed in **Type** and plays as `Once`).

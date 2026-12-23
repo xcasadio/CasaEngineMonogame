@@ -331,4 +331,8 @@ Rien à signaler. `ParticleRendererComponent` (dans `Application/Components/`) e
 - Seuls les défauts ci-dessous ont été relus sur le code fusionné ; les autres entrées de cet audit n'ont pas été rejouées et peuvent être périmées elles aussi.
 - D1 (émetteur `Local` dessiné autour de l'origine du monde) : corrigé sur `main`. `ParticleRenderPacketExtractor.ExtractEmitter` reçoit `runtimeInstance.WorldMatrix` et traite à part l'espace local (`CasaEngine/Framework/Particles/Rendering/ParticleRenderPacketExtractor.cs:18, 47, 64`).
 - D12 (fichier sans clé `version` lu comme la version courante) : le fait n'est plus vrai. Une clé absente vaut `ParticleEffectAsset.LegacyWriteVersion` (`ParticleEffectAssetJsonSerializer.cs:85`). Le reste de D12 n'a pas été relu.
-- Documents qui décrivent encore D1 ou D12 comme actuels, à mettre à jour : `docs/engine/particles.md`, `docs/editor/particles-editor.md`, `docs/architecture/particles.md`, `docs/tutorials/particles.md`. Le suivi les porte `outdated`.
+- D8 : corrigé en partie. Le mode de rendu `Mesh` est dessiné (`CasaEngine/Framework/Application/Components/ParticleRendererComponent.cs:239, 251, 335-337`) ; `Enabled`, `AlwaysVisible` et le tri `Layer` restent sans effet d'après la relecture de l'agent rédacteur.
+- D12, précision : la version 1 reste lue sans message.
+- D16 : corrigé en partie. L'Inspector a une ligne Simulation Space (`CasaEngine.Editor/Controls/ParticleAssetInspectorPanel.cs:715-717`) ; `particle.set_property` n'a pas de clé pour elle.
+- Relus et toujours vrais d'après l'agent rédacteur (sonnet, lecture du code seule, 2026-12-23) : D2 à D7, D9 à D11, D13, D15, D17, D18. Non tranché : D14.
+- Les quatre documents du système (`docs/engine/particles.md`, `docs/editor/particles-editor.md`, `docs/architecture/particles.md`, `docs/tutorials/particles.md`) ont été mis à jour sur ces points le 2026-12-23, par lecture du code, sans vérification indépendante : le suivi les porte `incomplete`.

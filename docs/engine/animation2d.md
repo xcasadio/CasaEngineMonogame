@@ -1,8 +1,8 @@
 # Animation 2D
 
 > **Status:** Implemented
-> **Verified against:** `3488c77ec`
-> **Verification:** code, build, tests, demo, manual check missing
+> **Verified against:** `bbb01da66`
+> **Verification:** code, manual check missing
 > **Summary:** How to play composed 2D animations in a game: the `.anim2d` asset (parts, tracks, events, collision keyframes), the `AnimatedSpriteComponent` that plays it, `Once` and `Loop` playback, the events and notifications it raises, the collision volumes driven by the animation, the free-quad corner track and the logical clock of animation ends. The file format keys are in the linked format reference.
 > **Code:** `CasaEngine/Framework/Assets/Animations/Animation2d*.cs`, `AnimationType.cs`, `AnimationClipAsset.cs` (`AnimationEventAsset`), `CasaEngine/Framework/Scene/Entities/Components/AnimatedSpriteComponent.cs`, `CasaEngine/Framework/Configuration/Constants.cs` (`Animation2d`)
 
@@ -139,12 +139,14 @@ _animatedSpriteComponent.SetCurrentAnimation("swordman_stand_right", true);
 
 ## Verified examples
 
+The demo run and the test run below were made at `3488c77ec`, before the merge of origin/main; they were not repeated on the merged code.
+
 - `TileMapDemo` ("Tile map demo" in `CasaEngine.Demos`) registers every `.anim2d` of the catalog on the entity `Link`, and `PlayerComponent` switches animations by name. It was started on a copy of the built demo folder (`CASAENGINE_START_DEMO="Tile map demo"`, capture after 4 s): the demo ran and the animated character was drawn, partly behind the HUD window. No capture of it is kept, because the character is too small and half hidden to illustrate the page.
 - Tests, run with `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj --no-build --filter "FullyQualifiedName~Animation2d|FullyQualifiedName~AnimatedSprite|FullyQualifiedName~RpgDemoCollisionKeyframes"`: 117 passed, 0 failed. They cover the sampler (wrap, authoring data, corner track), the collision timeline, the logical clock, world initialisation and the composed sort key. The editor was not opened for this page.
 
 ## Editor integration
 
-`.anim2d` assets are authored in the Animation2D panels of the editor ("Animation2D Timeline" and the Animation2D inspector). The editor guide for 2D animation is [animation2d_editor_casaengine.md](../editor/animation2d_editor_casaengine.md). The tutorial is [animation2d.md](../tutorials/animation2d.md). Saving an Animation2D asset after an edit drops its collision keyframes (D1, below).
+`.anim2d` assets are authored in the Animation2D panels of the editor ("Animation2D Timeline" and the Animation2D inspector). The editor guide for 2D animation is [animation2d_editor_casaengine.md](../editor/animation2d_editor_casaengine.md). The tutorial is [animation2d.md](../tutorials/animation2d.md). The panels do not show the collision keyframes; an edit, its undo and redo, and a save keep them (`Animation2dAssetInspectorPanel.SerializeAnimationData` goes through `EditorAssetWriterService.TrySerializeAsset`, and `EditorAssetJsonSerializer.SaveAnimation2dData` writes `collision_keyframes`).
 
 ## Constraints
 
@@ -160,17 +162,16 @@ _animatedSpriteComponent.SetCurrentAnimation("swordman_stand_right", true);
 
 The defects below come from the [review](../audits/retrodoc-review-animation2d.md); this page corrects none of them.
 
-- **D1.** Any edit made in the Animation2D editor erases the collision keyframes of the clip: the history snapshot of the panel (`Animation2dAssetInspectorPanel.SerializeAnimationData`) has no `collision_keyframes` key, the panel reloads its data from that snapshot, and the next save writes no collision keyframes. Established by reading the code, not by running the editor.
 - **D2.** A `Once` clip whose time lands exactly on its duration is not finished yet: `Animation2dCompositionSampler.Update` tests `CurrentTime > DurationSeconds`, so the end comes on the next update with a positive step. `Seek` tests `>=`.
 - **D3.** `DrawComposedAnimation` writes an error to the log on every frame for each visible part whose sprite is not resolved, including a part with no sprite (`Guid.Empty`).
-- **D5.** A collision keyframe with a fixture without a shape, or naming an unknown collision profile, throws from `Update` the first time the time reaches that keyframe. The keyframe then stays without volume and no later message is written.
+- **D5.** A collision keyframe with a fixture without a shape, or naming an unknown collision profile, throws from `Update` the first time the time reaches that keyframe. The keyframe then stays without volume while it remains the active one; when the time comes back to it (a loop, a seek, a reset), the bodies are built again and it throws again.
 - **D6.** Track keyframes out of order give a wrong duration (the last keyframe of the list, not the largest) and a wrong sampled value, with no message.
 - **D7.** An animation asset id that cannot be acquired makes `InitializeWithWorld` throw, whereas a missing sprite is logged and skipped.
 - **D8.** `Update` reads `World.ExecutionPolicy` without a null check, which other members of the component have.
 - **D9.** `SetCurrentAnimation(Animation2d, bool)` compares animations by `Name`: two different animations with the same name cannot replace each other, and a null argument raises a `NullReferenceException`.
 - **D10.** `AnimationType.PingPong` is accepted and saved, but played as `Once`.
 - **D11.** `AnimatedSpriteComponent.Load` throws a `NullReferenceException` when `animations` or `color` is missing, and a second `Load` appends the ids again.
-- **D12.** `lane_id` is read but not written by the asset save, so a distinct `lane_id` does not survive an editor save (see the format reference).
+- **D12.** `lane_id` is read but not written by the asset save, so a distinct `lane_id` does not survive an editor save (see the format reference). The undo snapshot of the editor panel keeps it; the disk writer does not.
 - **D13.** A numeric value for `property` or `interpolation` loads, then throws at the registration of the animation, not at the load of the asset.
 - **D14.** An event placed at 0 s never fires: the interval is start-exclusive.
 - **D15.** `Seek(Duration)` on a `Loop` clip shows the state of the last key until the next update; a test fixes that behaviour. The spec text may say the opposite; this is a question for the author.
@@ -181,7 +182,8 @@ The defects below come from the [review](../audits/retrodoc-review-animation2d.m
 - **D22.** `AnimatedSpriteComponent.Update` returns before `base.Update` when the world execution policy sets `UpdateAnimatedSprites` to false: the child components of the animated sprite are not updated and its world matrix cache is not refreshed. The pause (`IsPlaybackPaused`) does not have this effect. See [the review](../audits/retrodoc-review-animation2d.md), D22.
 - A sprite with a PSX semi-transparency mode is drawn opaque by a part when the entity has no `DepthSortable2DComponent` (see [Corner track and PSX quads](#corner-track-and-psx-quads)); whether this is intended is a question for the author.
 - The `Corners` track has no editor in the timeline: it exists only in imported files.
-- Not verified: the Animation2D panels were not opened for this page; the effect of D1 on the RPGDemo `.anim2d` files that hold collision keyframes was not reproduced by launching the editor.
+- The collision keyframes are not shown or editable in the Animation2D panels.
+- Not verified: the Animation2D panels were not opened for this page. That an edit and a save keep the collision keyframes was read in the code; a test covers it (`Collision_Timeline_Survives_Inspector_History_And_Save_Reopen` in `CasaEngine.Tests/Editor/Inspector/Animation2dInspectorPanelTests.cs`), but it was not run for this page.
 
 ## Performance
 

@@ -468,4 +468,7 @@ Commit lu : `cc50101d0` (HEAD).
 - Origine : relevé pendant la résolution des conflits de la fusion d'`origin/main` (`b8d0bc6d8`) dans la branche du chantier, commit `369c26ec8`. Les entrées des parties 1 à 8 décrivent le code lu à leur date et ne sont pas réécrites.
 - Seuls les défauts ci-dessous ont été relus sur le code fusionné ; les autres entrées de cet audit n'ont pas été rejouées et peuvent être périmées elles aussi.
 - D1 (toute modification dans l'éditeur efface les keyframes de collision) : corrigé sur `main`. L'écrivain de l'éditeur écrit `collision_keyframes` (`CasaEngine.EditorServices/EditorAssetJsonSerializer.cs:308`), et le guide de l'éditeur fusionné dit que l'historique passe par le sérialiseur natif de l'asset.
-- Documents qui décrivent encore D1 comme actuel, à mettre à jour : `docs/engine/animation2d.md`, `docs/tutorials/animation2d.md`. Le suivi les porte `outdated`.
+- D5, correction : après l'exception levée par des données de collision, les corps restent nuls (`AnimatedSpriteComponent.cs:811-816`), donc un retour sur la keyframe (boucle, seek, reset) les reconstruit et relève l'exception (`:730-741`). La phrase de D5 qui dit qu'aucun message ne suit est à nuancer ainsi.
+- D12, précision : l'instantané d'annulation du panneau garde `lane_id` ; l'écriture disque ne l'écrit toujours pas (`CasaEngine.EditorServices/EditorAssetJsonSerializer.cs:350-356`).
+- Relus et toujours vrais d'après l'agent rédacteur (sonnet, lecture du code seule, 2026-12-23) : D2, D3, D5 à D17, D19, D21, D22.
+- `docs/engine/animation2d.md` et `docs/tutorials/animation2d.md` ont été mis à jour sur ces points le 2026-12-23, par lecture du code, sans vérification indépendante : le suivi les porte `incomplete`.
