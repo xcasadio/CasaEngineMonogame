@@ -68,6 +68,13 @@ public class ProjectSettings
     public string UIInputMapping { get; set; } = string.Empty;
 
     /// <summary>
+    /// Optional id or name of the <c>.userSettings</c> asset that declares the settings of the player (ADR-0396). Empty: the
+    /// game has none, and no settings file is read. No user interface, edited directly in the project file.
+    /// </summary>
+    [Category("Gameplay")]
+    public string UserSettings { get; set; } = string.Empty;
+
+    /// <summary>
     /// Mutes the <see cref="CasaEngine.Framework.Audio.Mixing.AudioBusNames.Master"/> bus for this
     /// project (ADR-0040). Applied at startup and, in the editor, on every project load; no user
     /// interface, edited directly in the project file.

@@ -35,6 +35,7 @@ public static class ProjectSettingsHelper
         projectSettings.GameplayCsprojName = rootElement["GameplayCsprojName"]?.GetString() ?? string.Empty;
         projectSettings.DialogueScreenAsset = rootElement["DialogueScreenAsset"]?.GetString() ?? string.Empty;
         projectSettings.UIInputMapping = rootElement["UIInputMapping"]?.GetString() ?? string.Empty;
+        projectSettings.UserSettings = rootElement["UserSettings"]?.GetString() ?? string.Empty;
         projectSettings.ExternalToolsDirectory = rootElement["ExternalToolsDirectory"]?.GetString() ?? projectSettings.ExternalToolsDirectory;
 
         // Absent means false, not "keep the previous value": otherwise opening an unmuted
@@ -186,6 +187,11 @@ public static class ProjectSettingsHelper
         if (!string.IsNullOrWhiteSpace(settings.UIInputMapping))
         {
             rootElement["UIInputMapping"] = settings.UIInputMapping;
+        }
+
+        if (!string.IsNullOrWhiteSpace(settings.UserSettings))
+        {
+            rootElement["UserSettings"] = settings.UserSettings;
         }
 
         if (settings.IsAudioMuted)

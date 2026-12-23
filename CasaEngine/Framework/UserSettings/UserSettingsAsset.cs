@@ -1,0 +1,123 @@
+using CasaEngine.Framework.Common;
+using Newtonsoft.Json.Linq;
+
+namespace CasaEngine.Framework.UserSettings;
+
+/// <summary>
+/// The settings a project offers its player (<c>.userSettings</c>, ADR-0396): name, type, permitted values and default of
+/// each. Named by <see cref="Configuration.Project.ProjectSettings.UserSettings"/>. It holds the declaration only; the
+/// values the player chose live in <see cref="UserSettingsService"/> and its file.
+/// </summary>
+public sealed class UserSettingsAsset : ObjectBase
+{
+    private static readonly string[] ChoiceKeys = { "name", "type", "values", "default" };
+    private static readonly string[] BooleanKeys = { "name", "type", "default" };
+
+    private readonly List<UserSettingDefinition> _settings = new();
+
+    /// <summary>The declared settings, in the order of the file. Their names are unique.</summary>
+    public IReadOnlyList<UserSettingDefinition> Settings => _settings;
+
+    /// <exception cref="ArgumentException">A setting of that name is already declared.</exception>
+    public void Add(UserSettingDefinition setting)
+    {
+        ArgumentNullException.ThrowIfNull(setting);
+
+        foreach (var declared in _settings)
+        {
+            if (string.Equals(declared.Name, setting.Name, StringComparison.Ordinal))
+            {
+                throw new ArgumentException($"the setting '{setting.Name}' is declared twice.");
+            }
+        }
+
+        _settings.Add(setting);
+    }
+
+    /// <exception cref="InvalidDataException">The declaration is refused. The message names the asset and the setting.</exception>
+    public override void Load(JObject element)
+    {
+        base.Load(element);
+        _settings.Clear();
+
+        if (element["settings"] is not JArray settings)
+        {
+            throw new InvalidDataException($"User settings asset '{Name}': 'settings' must be an array.");
+        }
+
+        for (int i = 0; i < settings.Count; i++)
+        {
+            string settingName = (settings[i] as JObject)?["name"] is JValue { Type: JTokenType.String } name ? (string)name : null;
+
+            try
+            {
+                Add(ReadSetting(settings[i]));
+            }
+            catch (ArgumentException exception)
+            {
+                string setting = string.IsNullOrWhiteSpace(settingName) ? $"settings[{i}]" : $"setting '{settingName}'";
+                throw new InvalidDataException($"User settings asset '{Name}', {setting}: {exception.Message}", exception);
+            }
+        }
+    }
+
+    private static UserSettingDefinition ReadSetting(JToken token)
+    {
+        if (token is not JObject node)
+        {
+            throw new ArgumentException("must be an object.");
+        }
+
+        string name = ReadText(node, "name");
+        string type = ReadText(node, "type");
+
+        switch (type)
+        {
+            case "choice":
+                CheckKeys(node, ChoiceKeys);
+                return UserSettingDefinition.Choice(name, ReadValues(node), ReadText(node, "default"));
+
+            case "boolean":
+                CheckKeys(node, BooleanKeys);
+                return node["default"] is JValue { Type: JTokenType.Boolean } defaultValue
+                    ? UserSettingDefinition.Boolean(name, (bool)defaultValue)
+                    : throw new ArgumentException("'default' must be true or false.");
+
+            default:
+                throw new ArgumentException($"unknown type '{type}' (expected 'choice' or 'boolean').");
+        }
+    }
+
+    private static List<string> ReadValues(JObject node)
+    {
+        if (node["values"] is not JArray array)
+        {
+            throw new ArgumentException("'values' must be an array of texts.");
+        }
+
+        var values = new List<string>(array.Count);
+        foreach (var value in array)
+        {
+            values.Add(value.Type == JTokenType.String ? (string)value : throw new ArgumentException("'values' must be an array of texts."));
+        }
+
+        return values;
+    }
+
+    private static string ReadText(JObject node, string key)
+        => node[key] is JValue { Type: JTokenType.String } value
+            ? (string)value
+            : throw new ArgumentException($"'{key}' must be a text.");
+
+    // A key that is not read is refused: a misspelt one would otherwise do nothing in silence, and an editor save would lose it.
+    private static void CheckKeys(JObject node, string[] accepted)
+    {
+        foreach (var property in node.Properties())
+        {
+            if (Array.IndexOf(accepted, property.Name) < 0)
+            {
+                throw new ArgumentException($"unknown key '{property.Name}'.");
+            }
+        }
+    }
+}

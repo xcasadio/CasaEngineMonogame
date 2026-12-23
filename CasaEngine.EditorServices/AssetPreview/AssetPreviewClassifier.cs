@@ -21,6 +21,7 @@ public static class AssetPreviewClassifier
         Constants.FileNameExtensions.PlayerStartupSettings,
         Constants.FileNameExtensions.GameplayMode,
         Constants.FileNameExtensions.ButtonsMapping,
+        Constants.FileNameExtensions.UserSettings,
         Constants.FileNameExtensions.Texture,
         Constants.FileNameExtensions.Sprite,
         Constants.FileNameExtensions.Animation2d,

@@ -19,6 +19,7 @@ using CasaEngine.Framework.Particles.Serialization;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Rendering.Models;
 using CasaEngine.Framework.UI.MGUI;
+using CasaEngine.Framework.UserSettings;
 using CasaEngine.Framework.Input;
 
 using Microsoft.Xna.Framework;
@@ -39,6 +40,10 @@ internal static class EditorAssetJsonSerializer
         {
             case ButtonsMapping buttonsMapping:
                 SaveButtonsMapping(buttonsMapping, rootObject);
+                return true;
+
+            case UserSettingsAsset userSettingsAsset:
+                SaveUserSettingsAsset(userSettingsAsset, rootObject);
                 return true;
 
             case Animation2dData animation2dData:
@@ -173,6 +178,37 @@ internal static class EditorAssetJsonSerializer
         {
             node.Add("repeat_interval_ms", buttonsMapping.RepeatIntervalMs.Value);
         }
+    }
+
+    private static void SaveUserSettingsAsset(UserSettingsAsset asset, JObject node)
+    {
+        SaveObjectBase(asset, node);
+
+        var settings = new JArray();
+        foreach (var setting in asset.Settings)
+        {
+            var settingNode = new JObject { ["name"] = setting.Name };
+            switch (setting.Type)
+            {
+                case UserSettingType.Choice:
+                    settingNode["type"] = "choice";
+                    settingNode["values"] = new JArray(setting.Values);
+                    settingNode["default"] = setting.Default;
+                    break;
+
+                case UserSettingType.Boolean:
+                    settingNode["type"] = "boolean";
+                    settingNode["default"] = setting.Default == UserSettingDefinition.TrueText;
+                    break;
+
+                default:
+                    throw new InvalidOperationException($"User setting '{setting.Name}' has the unknown type '{setting.Type}'.");
+            }
+
+            settings.Add(settingNode);
+        }
+
+        node.Add("settings", settings);
     }
 
     private static JObject SaveAxisDeadZone(AxisDeadZone axisDeadZone)

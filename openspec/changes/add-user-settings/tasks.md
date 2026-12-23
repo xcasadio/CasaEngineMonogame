@@ -12,7 +12,8 @@ Toute décision suit cette règle : le jeu et les features s'implémentent comme
 
 ## 1. Déclaration et valeurs
 
-- [ ] ⏳ 1.1 Lire l'asset `.userSettings` et la clé de projet `UserSettings` ; les écrire côté éditeur sans perte. Validation : contrôles ; tests d'aller-retour, d'un projet sans la clé, et d'une erreur par règle de déclaration.
+- [x] ✅ 1.1 Lire l'asset `.userSettings` et la clé de projet `UserSettings` ; les écrire côté éditeur sans perte. Validation : contrôles ; tests d'aller-retour, d'un projet sans la clé, et d'une erreur par règle de déclaration.
+  - **Fait le 2026-12-23.** Précision apportée au plan : une clé inconnue dans un réglage est refusée, pour qu'une faute de frappe se voie. Le chargeur lève l'erreur au lieu de rendre `null` comme le chargeur générique : sans cela, le message ne nommerait pas le réglage. Validation : les deux solutions sans erreur ; 26 tests ciblés réussis, dont un cas par règle de déclaration.
 - [ ] ⏳ 1.2 Ajouter le service : lire, changer, remettre au défaut, évènement. Validation : contrôles ; tests des scénarios « Valeur active » ; lecture sans allocation.
 
 ## 2. Fichier

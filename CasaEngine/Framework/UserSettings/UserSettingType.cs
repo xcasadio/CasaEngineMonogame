@@ -1,0 +1,11 @@
+namespace CasaEngine.Framework.UserSettings;
+
+/// <summary>The kind of a declared player setting (ADR-0396).</summary>
+public enum UserSettingType
+{
+    /// <summary>One value of a closed list of texts.</summary>
+    Choice,
+
+    /// <summary>Yes or no.</summary>
+    Boolean,
+}
