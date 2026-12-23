@@ -17,7 +17,7 @@ Write the [input sequences](../engine/input-sequences.md) of a game (double taps
 
 ## Access
 
-Double-click a `.buttonsMapping` in the Content Browser, or start the editor with `--open-asset <path>`. There is one tab per file. Opening a file that is already open brings its tab to the front and keeps its unsaved changes.
+Double-click a `.buttonsMapping` in the Content Browser, or start the editor with `--open-asset <path>`. There is one tab per file. Opening a file that is already open brings its tab to the front and keeps its unsaved changes, unless the file on disk can no longer be read.
 
 A file that cannot be read, or that breaks a rule of the sequences, does not open: the reason is a warning in the Logs panel. Correct it in a text editor.
 
@@ -55,7 +55,7 @@ The order of the sequences changes nothing in the game: the game decides which o
 | Duration (s) | 0.01 to 10 | Repeated presses, a rotation: the longest time in all |
 | Within (s) | 0.01 to 10 | Every step but the first: the longest time since the step before |
 | Has directions | On or off | The file |
-| Up, Down, Left, Right | An action of the file | The directions |
+| Up, Down, Left, Right | An action of the file, a different one for each | The directions |
 
 ## Workflow
 
@@ -66,25 +66,24 @@ The order of the sequences changes nothing in the game: the game decides which o
 
 ## Shortcuts
 
-- **Ctrl+S** runs File > Save, which saves every modified document. No other shortcut belongs to this document.
+- **Ctrl+S** runs File > Save, which saves every modified document. It does nothing while a text field has the keyboard, and during a Play session. No other shortcut belongs to this document.
 
 ## Saving
 
-- "Save" and File > Save write the `.buttonsMapping`, with its actions unchanged. File > Save skips a document that is not modified.
+- "Save" and File > Save write the `.buttonsMapping`, with its actions unchanged. File > Save skips a document that is not modified, and writes nothing during a Play session (a warning is logged); the "Save" button of the document still writes.
 - **A document with a problem is not saved.** The game would refuse the file, so the save stops and says why.
 - A modified document asks before it is closed ([editor-message-boxes.md](editor-message-boxes.md)).
 - A Play session that is running keeps the mapping it started with.
 
 ## Undo and redo
 
-Each change is one entry of the history of the document ([editor-history.md](editor-history.md)), the added, moved and removed sequences and steps included. A change that gives the same value adds none. "Reload" empties the history, "Save" does not.
+Each change is one entry of the history of the document ([editor-history.md](editor-history.md)), the added, moved and removed sequences and steps included. A change that gives the same value adds none. "Reload" empties the history, "Save" does not. During a Play session the history is suspended: a change is made, but it cannot be undone.
 
 ## Limitations
 
 - The actions and their buttons are read-only. Change them in the file.
 - No sequence can be tried in the document: use Play.
 - After a sequence or a step is moved, the open and closed groups keep their places in the list: they do not follow it.
-- Two directions with the same action are accepted, by the editor as by the game, but no rotation can then be complete.
 - `--document-undo-smoke` on this document saves the file with one more sequence and does not restore it: use a copy of the project.
 - Replayed in the editor: opening, and one added sequence undone, redone, saved, reloaded and closed. The drop-downs, the typed fields and the buttons were not tried by hand.
 

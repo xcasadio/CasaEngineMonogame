@@ -207,6 +207,7 @@ public sealed class ButtonsMappingDocumentPanelTests : IDisposable
 
         InspectorAdoptionAssert.Property<string>(panel.Inspector, "directions/up").TrySetValue(down);
         Assert.Equal(down, panel.Document.Directions.Up);
+        Assert.Contains("'down'", panel.ProblemsMessage);
 
         Undo();
         Assert.Equal(up, panel.Document.Directions.Up);

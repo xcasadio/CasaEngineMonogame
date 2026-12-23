@@ -101,6 +101,7 @@ public class InputSequenceFormatTests
     [InlineData("""{ "name": "S", "steps": [ { "press": "Up", "duration": 1 }, { "press": "Up", "within": 1 } ] }""", "'S', step 1", "'duration'")]
     [InlineData("""{ "name": "S", "steps": [ { "rotation": "Left", "degrees": 90, "duration": 1 } ] }""", "'S', step 1", "'Left'")]
     [InlineData("""{ "name": "S", "steps": [ { "press": "Up", "count": 2.5, "duration": 1 } ] }""", "'S', step 1", "'count'")]
+    [InlineData("""{ "name": "S", "steps": [ { "press": "Up", "count": 99999999999999999999, "duration": 1 } ] }""", "'S', step 1", "'count'")]
     // Actions.
     [InlineData("""{ "name": "S", "steps": [ { "press": "Up" }, { "press": "Atack", "within": 0.2 } ] }""", "'S', step 2", "'Atack'")]
     // Times.
@@ -156,6 +157,14 @@ public class InputSequenceFormatTests
         Assert.Contains("'directions'", message);
         Assert.Contains("'Nord'", Assert.Throws<InvalidDataException>(() => Load(Document(null, Directions.Replace("\"Up\"", "\"Nord\"")))).Message);
         Assert.Contains("'right'", Assert.Throws<InvalidDataException>(() => Load(Document(null, """{ "up": "Up", "down": "Down", "left": "Left" }"""))).Message);
+    }
+
+    [Fact]
+    public void TwoDirectionsOfTheSameAction_AreRefused()
+    {
+        var message = Assert.Throws<InvalidDataException>(() => Load(Document(null, Directions.Replace("\"Right\"", "\"Up\"")))).Message;
+
+        Assert.All(new[] { "'Up'", "'up'", "'right'" }, text => Assert.Contains(text, message));
     }
 
     [Fact]

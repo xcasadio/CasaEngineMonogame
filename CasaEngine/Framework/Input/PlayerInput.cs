@@ -55,8 +55,11 @@ public sealed class PlayerInput
         _inputMappingManager = inputMappingManager;
         _inputRouterAccessor = inputRouterAccessor;
         _playerInputMappings = playerInputMappings;
-        _playerInputMappings?.Register(this);
+        TakeCharge();
     }
+
+    /// <summary>Makes this facade the one that says when the input of its player is closed, for the input sequences (ADR-0400).</summary>
+    internal void TakeCharge() => _playerInputMappings?.Register(this);
 
     private static InputComponent RequireInputComponent(InputComponent inputComponent)
     {

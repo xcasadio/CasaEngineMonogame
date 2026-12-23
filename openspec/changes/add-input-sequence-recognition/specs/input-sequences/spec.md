@@ -40,7 +40,7 @@ Chaque délai SHALL être présent, fini, supérieur à 0 et d'au plus 10 second
 
 ### Requirement: Limites des directions
 
-Une rotation SHALL être en première étape, avec un angle multiple de 45, de 90 à 720, et les quatre directions déclarées. Une déclaration hors de ces règles SHALL faire refuser le fichier.
+Une rotation SHALL être en première étape, avec un angle multiple de 45, de 90 à 720, et les quatre directions déclarées. Les quatre directions SHALL nommer quatre actions différentes du fichier. Une déclaration hors de ces règles SHALL faire refuser le fichier.
 
 #### Scenario: Directions absentes
 
@@ -102,6 +102,15 @@ Une étape de rotation SHALL être franchie quand les quatre actions de directio
 #### Scenario: Mauvais sens
 
 - **WHEN** le joueur va de haut à bas par la gauche
+- **THEN** la suite n'est pas signalée
+
+### Requirement: Appui qui termine une rotation
+
+L'appui sur une direction qui termine une rotation SHALL ne pas franchir aussi l'étape suivante.
+
+#### Scenario: Étape suivante sur la même direction
+
+- **WHEN** une suite demande 180 degrés dans le sens horaire puis `Down` en 0,2 s, et que le joueur presse `Up`, `Right`, puis `Down` une seule fois
 - **THEN** la suite n'est pas signalée
 
 ### Requirement: Lecture par joueur
@@ -185,7 +194,7 @@ Les délais SHALL être mesurés en temps réel écoulé, sans l'échelle de tem
 
 ### Requirement: Pause, focus et entrée coupée
 
-Une échelle de temps nulle SHALL ne pas arrêter la reconnaissance. Quand l'entrée du joueur est coupée, quand le joueur ne peut lire ni clavier ni manette, ou quand la fenêtre perd le focus, la progression et les signaux non pris SHALL être effacés, et rien ne SHALL être reconnu. Au retour, une action déjà tenue SHALL être relâchée avant de compter.
+Une échelle de temps nulle SHALL ne pas arrêter la reconnaissance. Quand l'entrée du joueur est coupée, quand le joueur ne peut lire ni clavier ni manette, ou quand la fenêtre perd le focus, la progression et les signaux non pris SHALL être effacés, et rien ne SHALL être reconnu. Au retour, une action déjà tenue SHALL être relâchée avant de compter. Un changement de monde SHALL avoir le même effet, et le joueur du monde qui commence ou qui reprend SHALL décider seul si son entrée est coupée.
 
 #### Scenario: Arrêt sur image
 
@@ -196,6 +205,16 @@ Une échelle de temps nulle SHALL ne pas arrêter la reconnaissance. Quand l'ent
 
 - **WHEN** le jeu coupe l'entrée du joueur, que celui-ci valide un menu avec le bouton de `Jump`, puis que le jeu rend l'entrée avec ce bouton encore tenu
 - **THEN** `Jump` ne peut pas être prise avant un nouvel appui
+
+#### Scenario: Nouveau monde
+
+- **WHEN** le joueur valide un écran titre avec le bouton de `Jump` et qu'un monde commence avec ce bouton encore tenu
+- **THEN** `Jump` ne peut pas être prise avant un nouvel appui
+
+#### Scenario: Monde repris
+
+- **WHEN** un monde coupe l'entrée du joueur, puis que le jeu reprend le monde précédent, où elle est ouverte
+- **THEN** les suites et les appuis du joueur sont de nouveau reconnus
 
 #### Scenario: Perte du focus
 

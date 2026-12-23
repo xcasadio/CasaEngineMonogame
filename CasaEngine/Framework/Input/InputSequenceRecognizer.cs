@@ -121,7 +121,13 @@ internal sealed class InputSequenceRecognizer
         {
             if (_actions[i].Name == name)
             {
-                return _now - _pressedAt[i] <= within + Tolerance && TryTakePress(i, _pressCount[i]);
+                if (_pressCount[i] <= _takenPress[i] || _now - _pressedAt[i] > within + Tolerance)
+                {
+                    return false;
+                }
+
+                TakePress(i, _pressCount[i]);
+                return true;
             }
         }
 
@@ -137,15 +143,14 @@ internal sealed class InputSequenceRecognizer
         return false;
     }
 
-    private bool TryTakePress(int action, long press)
+    // An older press of the same action, which ended another sequence, can still be taken.
+    private void TakePress(int action, long press)
     {
-        if (press <= _takenPress[action])
+        _takenPress[action] = Math.Max(_takenPress[action], press);
+        for (int i = 0; i < _sequences.Length; i++)
         {
-            return false;
+            _sequences[i].OnPressTaken(action, press);
         }
-
-        _takenPress[action] = press;
-        return true;
     }
 
     /// <summary>The state of the sequence of that name (exact, ordinal match). False when there is none.</summary>
@@ -267,7 +272,20 @@ internal sealed class InputSequenceRecognizer
 
             _canBeTaken = false;
             int lastAction = _steps[^1].Action;
-            return lastAction < 0 || _owner.TryTakePress(lastAction, _lastPress);
+            if (lastAction >= 0)
+            {
+                _owner.TakePress(lastAction, _lastPress);
+            }
+
+            return true;
+        }
+
+        public void OnPressTaken(int action, long press)
+        {
+            if (_steps[^1].Action == action && _lastPress == press)
+            {
+                _canBeTaken = false;
+            }
         }
 
         public void Forget()
@@ -293,6 +311,7 @@ internal sealed class InputSequenceRecognizer
                 if (i == 0)
                 {
                     isDoneNow = IsFirstStepDone(now, hasTurned);
+                    bits |= hasTurned && _first.Kind == InputSequenceStepKind.Rotation ? FindBitsOfTurn() : 0;
                 }
                 else if (_owner._wentDown[step.Action])
                 {
@@ -317,6 +336,22 @@ internal sealed class InputSequenceRecognizer
             }
 
             return isPreviousDoneNow;
+        }
+
+        // The presses of directions on the update of a turn made that turn: they do not serve again as a later step.
+        private int FindBitsOfTurn()
+        {
+            int bits = 0;
+            for (int i = 1; i < _steps.Length; i++)
+            {
+                int action = _steps[i].Action;
+                if (_owner._wentDown[action] && _owner._rotation.IsDirection(action))
+                {
+                    bits |= _steps[i].ActionBit;
+                }
+            }
+
+            return bits;
         }
 
         private bool IsFirstStepDone(double now, bool hasTurned)

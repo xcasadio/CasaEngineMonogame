@@ -112,6 +112,20 @@ public class InputConsumptionTests
     }
 
     [Fact]
+    public void TakingANewerPress_KeepsTheSequenceThatAnOlderOneEnded()
+    {
+        var rig = Create();
+        Tap(rig, Right);
+        Tap(rig, Attack);
+        rig.Hold(Attack, Update);
+
+        Assert.True(rig.Input.TryConsumeAction("Attack", 0.2f));
+        Assert.True(rig.Input.TryConsumeAction("RightAttack", 0.2f));
+        Assert.False(rig.Input.TryConsumeAction("RightAttack", 0.2f));
+        Assert.False(rig.Input.TryConsumeAction("Attack", 0.2f));
+    }
+
+    [Fact]
     public void ASequenceEndedByARotation_TakesNoPress()
     {
         var rig = Create();
@@ -240,6 +254,26 @@ public class InputConsumptionTests
         rig.Hold(Attack, Update);
 
         Assert.True(rig.Input.TryConsumeAction("Attack", 0f));
+    }
+
+    /// <summary>The press that validated a title screen does not make the character of the next world jump.</summary>
+    [Fact]
+    public void ANewWorld_ForgetsThePressesOfTheOneBefore()
+    {
+        var rig = Create();
+        Tap(rig, Right);
+        rig.Hold(Attack, Update);
+
+        rig.CreateFacade(0);
+        Assert.False(rig.Input.TryConsumeAction("Attack", 1f));
+        rig.Step();
+        Assert.False(rig.Input.TryConsumeAction("Attack", 1f));
+        Assert.False(rig.Input.TryConsumeAction("RightAttack", 1f));
+
+        rig.Hold(0, Update);
+        rig.Hold(Attack, Update);
+        Assert.True(rig.Input.TryConsumeAction("Attack", 1f));
+        Assert.False(rig.Input.TryConsumeAction("RightAttack", 1f));
     }
 
     /// <summary>Play, Stop, Play: the second session starts with new copies and nothing of the first one.</summary>

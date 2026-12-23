@@ -45,17 +45,18 @@ else if (input.TryConsumeAction("Attack", 0.1f)) { /* ... */ }
 - Taking a sequence does not touch the progress of the others, and `IsActionPressed` and `IsActionJustPressed` do not see what was taken.
 - A time of 0 accepts the last input update only. The time is real time, like the limits of the sequences.
 - A sequence ended by a rotation has no last press: only itself is taken.
-- A name that the player mapping does not have throws, even when the shared list has it: the presses of the shared list have no time.
+- A name that the player mapping does not have throws, even when the shared list has it: the presses of the shared list have no time. While the input of the player is closed (next section), the answer is `false` whatever the name.
 
 ## Pause, menus and focus
 
 The engine forgets the sequences in progress and the presses not taken of a player when:
 
 - `PlayerController.IsInputEnable` is `false`;
-- the player can read neither the keyboard nor a gamepad (the interface holds the keyboard and no pad is connected);
-- the window is not active, for every player.
+- the player can read neither the keyboard nor a gamepad (the interface holds the keyboard, or another view has the input, and no pad is connected);
+- the window is not active, for every player;
+- a world begins or is resumed (`GameManager.ResumeWorld`): the button that validated a title screen does not make the character jump either.
 
-When the input comes back, an action already held counts only once released and pressed again. The button that closed a menu does not make the character jump.
+When the input comes back, an action already held counts, for the sequences and for `TryConsumeAction`, only once released and pressed again. Read the jump with `TryConsumeAction`, and the button that closed a menu does not make the character jump. `IsActionPressed` and `IsActionJustPressed` do not have this guard: they tell the state of the button as soon as the input is back.
 
 **Set `IsInputEnable` to `false` in a pause menu.** A time scale of 0 is not enough: it also serves hit stops, so it stops nothing here. When a gamepad is connected, an interface that holds the keyboard does not close the input either ([player-input.md](player-input.md#limitations)).
 
@@ -90,7 +91,7 @@ Two optional keys of a `.buttonsMapping`, next to `buttons`, written by hand or 
 - Repeated presses and a rotation can only be the first step.
 - A sequence has 1 to 16 steps, and a single simple press is refused: read the action itself.
 - The name of a sequence is not the name of an action of the file, nor of another sequence.
-- `directions` is needed by rotations only. There is one per file, and it names four actions.
+- `directions` is needed by rotations only. There is one per file, and it names four different actions.
 
 ## Rules
 
@@ -115,16 +116,17 @@ The direction has eight positions, read from the four actions of `directions`; t
 - A turn of 90 degrees between two updates counts. A larger one, or a change of sense, starts again.
 - No direction at all between two of them is skipped.
 - A rotation that ends its sequence is pressed for one update only: it has no button to hold.
+- The press of a direction that ends the rotation is not the next step too: a next step on that direction needs another press.
 - A quarter turn does not need a rotation: `Down` then `Right` is enough.
 
 ## Limits
 
 - The devices are read once per update. At 30 updates per second a press may be dated 33 ms late, so use limits of 0.1 s or more, and expect different results between frame rates only within one update of a limit.
 - An analog action that trembles around its threshold can count several presses. For a stick, use half axes in `additional_bindings`: they have a release threshold.
-- The `PlayerInput` built last for a player tells whether that player's input is closed. Build it after `PlayerInputMappings.Load`: `Clear` forgets it. A world does this by itself.
+- The `PlayerInput` built last for a player tells whether that player's input is closed, until a world is resumed: the one of that world then does. Build it after `PlayerInputMappings.Load`: `Clear` forgets it. A world does this by itself.
 - The keyboard is shared: a sequence made on it is recognized for the four players, as any action.
 - Two sequences with the same start cannot wait for each other. If the short one must not start first, its action has to be one that the longer one can interrupt.
 
 ## Common errors
 
-A file that breaks a rule is refused at load with an `InvalidDataException` that names the sequence, the step and the key, for example `Buttons mapping 'game': input sequence 'Fireball', step 2: 'press' is 'Atack', which is not an action of the mapping.` An unknown key is refused too.
+A file that breaks a rule is refused at load. `ButtonsMapping.Load` throws an `InvalidDataException` that names the sequence, the step and the key; when the engine loads the asset, this message is in the log, and the exception that follows only says that the asset cannot be loaded. For example: `Buttons mapping 'game': input sequence 'Fireball', step 2: 'press' is 'Atack', which is not an action of the mapping.` An unknown key is refused too.

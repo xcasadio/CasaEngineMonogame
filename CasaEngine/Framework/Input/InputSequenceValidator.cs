@@ -33,6 +33,7 @@ public static class InputSequenceValidator
             CheckDirection(mapping, "down", directions.Down, problems);
             CheckDirection(mapping, "left", directions.Left, problems);
             CheckDirection(mapping, "right", directions.Right, problems);
+            CheckDifferentDirections(directions, problems);
         }
 
         for (int i = 0; i < mapping.Sequences.Count; i++)
@@ -58,6 +59,23 @@ public static class InputSequenceValidator
         if (!HasAction(mapping, action))
         {
             problems.Add(new InputSequenceProblem(-1, -1, $"'directions' has '{key}' '{action}', which is not an action of the mapping."));
+        }
+    }
+
+    // Two directions of one action would cancel each other or turn together: no rotation would be the one the player makes.
+    private static void CheckDifferentDirections(InputDirections directions, List<InputSequenceProblem> problems)
+    {
+        var all = new[] { ("up", directions.Up), ("down", directions.Down), ("left", directions.Left), ("right", directions.Right) };
+        for (int i = 1; i < all.Length; i++)
+        {
+            for (int other = 0; other < i; other++)
+            {
+                if (all[i].Item2 == all[other].Item2)
+                {
+                    problems.Add(new InputSequenceProblem(-1, -1, $"'directions' has the action '{all[i].Item2}' for '{all[other].Item1}' and for '{all[i].Item1}'."));
+                    return;
+                }
+            }
         }
     }
 

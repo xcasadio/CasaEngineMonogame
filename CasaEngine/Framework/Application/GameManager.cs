@@ -805,6 +805,13 @@ public class GameManager
         // Before the views: a bootstrapper that looks for an active camera must find the cameras of the world active.
         world.Wake();
 
+        // The players of the world that was replaced no longer say when the input is closed (ADR-0400).
+        var playerControllers = world.PlayerControllers;
+        for (int i = 0; i < playerControllers.Count; i++)
+        {
+            playerControllers[i].Input?.TakeCharge();
+        }
+
         // Before the views too: a camera takes the window size on a resize, and the framing of a virtual resolution, done by
         // the bootstrapper, must come last (CasaEngineGame.OnScreenResized does the same).
         world.OnScreenResized(screenWidth, screenHeight);

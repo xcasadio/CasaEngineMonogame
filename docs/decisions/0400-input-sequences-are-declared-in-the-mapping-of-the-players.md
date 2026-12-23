@@ -17,7 +17,7 @@
 - **The latest time of each prefix.** For each sequence the engine keeps the latest time at which each of its beginnings was completed. With only longest times to respect, the latest is always the best, so no valid try is missed, with no history of presses to search.
 - **Real time.** Times ignore the time scale of the game. This is an accepted exception to the rule that everything follows the time scale: the fingers of the player do not slow down with the game, and a freeze on a hit must not lose presses.
 - **Every completed sequence is reported, at once.** The engine never waits to see whether a longer one follows and never chooses between two that end on the same press. The game asks in its own order with `PlayerInput.TryConsumeAction(name, withinSeconds)`, and the first one taken consumes the press. Priorities in the file were refused: a sequence that is useless in the current state of the character could hide a useful one.
-- **Forgotten when the player does not play.** Progress and untaken presses are erased while the input of the player is closed or the window is inactive, and an action held at the return counts only once released. A time scale of 0 closes nothing.
+- **Forgotten when the player does not play.** Progress and untaken presses are erased while the input of the player is closed or the window is inactive, and when a world begins or is resumed. An action held at the return counts only once released. A time scale of 0 closes nothing.
 - **No mirroring.** The engine does not swap left and right by the side a character faces. The game declares one sequence per side and reads the right one.
 
 ## Consequences

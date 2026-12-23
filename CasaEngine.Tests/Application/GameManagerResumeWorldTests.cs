@@ -8,6 +8,7 @@ using CasaEngine.Framework.Configuration.Project;
 using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
+using CasaEngine.Tests.Input;
 using Microsoft.Xna.Framework;
 using Xunit;
 using World = CasaEngine.Framework.Scene.World.World;
@@ -391,6 +392,27 @@ public class GameManagerResumeWorldTests
         Assert.Same(scenario.A, view.World);
         Assert.Same(camera, view.Camera);
         Assert.False(scenario.A.IsAsleep);
+    }
+
+    /// <summary>ADR-0400: the player of the world that is replaced no longer says when the input is closed.</summary>
+    [Fact]
+    public void Resume_GivesTheInputBackToThePlayersOfTheWorld()
+    {
+        var scenario = new Scenario();
+        AddCamera(scenario.A, "ACamera");
+        var rig = new InputSequenceRig(60);
+        var playerOfA = rig.Input;
+        scenario.A.CreateLocalPlayerController(PlayerIndex.One, new Entity(), null).Input = playerOfA;
+        scenario.A.Sleep();
+        rig.CreateFacade(0);
+        rig.Controllers[0].IsInputEnable = false;
+        rig.Step();
+
+        Resume(scenario.Manager, scenario.A, []);
+        rig.Step();
+        rig.Hold(InputSequenceRig.Attack, 1d / 60d);
+
+        Assert.True(playerOfA.TryConsumeAction("Attack", 0f));
     }
 
     [Fact]

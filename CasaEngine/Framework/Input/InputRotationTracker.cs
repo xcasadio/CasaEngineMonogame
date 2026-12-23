@@ -38,6 +38,9 @@ internal sealed class InputRotationTracker
     /// <summary>The number of turns seen since the start. It names the last one.</summary>
     public long TurnCount { get; private set; }
 
+    /// <summary>True for the place of one of the four directions.</summary>
+    public bool IsDirection(int action) => action == _up || action == _down || action == _left || action == _right;
+
     /// <summary>Starts again, as if no direction had been seen.</summary>
     public void Forget()
     {

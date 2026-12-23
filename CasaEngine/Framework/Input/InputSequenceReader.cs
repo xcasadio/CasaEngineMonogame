@@ -131,7 +131,8 @@ internal static class InputSequenceReader
             return null;
         }
 
-        if (token.Type != JTokenType.Integer || (long)token is < int.MinValue or > int.MaxValue)
+        // An integer too large for a long is read as a BigInteger, which is not a long either.
+        if (token is not JValue { Value: long and >= int.MinValue and <= int.MaxValue })
         {
             throw Invalid(location, $"has '{key}' {token.ToString(Newtonsoft.Json.Formatting.None)}, but it must be an integer");
         }

@@ -86,13 +86,20 @@ public sealed class PlayerInputMappings
         Array.Clear(_facades);
     }
 
-    /// <summary>The last facade built for a player decides when its input is closed.</summary>
+    /// <summary>
+    /// The facade of a player that decides from now on when its input is closed: the last one built, or the one of the world that
+    /// is resumed. The world changes, so what the player did in the one before is forgotten.
+    /// </summary>
     internal void Register(PlayerInput facade)
     {
         int index = (int)facade.PlayerIndex;
         if (index >= 0 && index < _facades.Length)
         {
             _facades[index] = facade;
+            if (index < _recognizers.Length)
+            {
+                _recognizers[index].Forget();
+            }
         }
     }
 

@@ -77,6 +77,20 @@ public class InputRotationTests
     public void AFullTurn_IsTwoHalfTurns()
         => AssertPlays("Spin Spin FullTurn", (0, Up), (0.1, Right), (0.2, Down), (0.3, Left), (0.4, Up), (0.5, 0));
 
+    /// <summary>The press that ends the rotation is not the next step too, whether the diagonal before it is read or not.</summary>
+    [Fact]
+    public void ThePressThatEndsTheRotation_IsNotTheNextStep()
+    {
+        var spinDown = new InputSequence("SpinDown", new[] { InputSequenceStep.Rotate(InputRotationSense.Clockwise, 180, 0.4f), InputSequenceStep.Press("Down", 0.2f) });
+
+        AssertPlaysSpinDown("", (0, Up), (0.1, Right), (0.2, Down), (0.3, 0));
+        AssertPlaysSpinDown("", (0, Up), (0.1, Right), (0.15, Down | Right), (0.2, Down), (0.3, 0));
+        AssertPlaysSpinDown("SpinDown", (0, Up), (0.1, Right), (0.2, Down), (0.25, 0), (0.3, Down), (0.4, 0));
+
+        void AssertPlaysSpinDown(string expected, params (double, Buttons)[] changes)
+            => Assert.All(Rates, rate => Assert.Equal((rate, expected), (rate, new InputSequenceRig(rate, spinDown).Play(new[] { "SpinDown" }, changes))));
+    }
+
     [Fact]
     public void ARotationAlone_IsPressedForOneUpdate()
     {

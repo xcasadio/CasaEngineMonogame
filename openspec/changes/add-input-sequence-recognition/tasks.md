@@ -46,6 +46,7 @@
 ## 5. Contrôle final
 
 - [ ] ⏳ 5.1 Contrôler l'ensemble : relecture indépendante du code, `doc-verifier` sur les nouveaux documents, ligne S04 de `docs/documentation-coverage.md`, `bash Tools/check-docs.sh --strict`, `openspec validate add-input-sequence-recognition --strict`, puis la suite complète par groupes avec `Tools/test-resources/run-test-groups.sh` si aucun autre `testhost` ne tourne. Validation : résultats exacts écrits ici. Commit : `docs(input): record the final checks of input sequences`.
+  - **Relectures indépendantes du 2026-12-23**, code et documents, corrigées dans `fix(input): forget the presses of a player when the world changes`. Code : la façade d'un monde remplacé décidait encore après `ResumeWorld` ; un appui de l'écran titre pouvait faire sauter le personnage du monde suivant ; l'appui qui termine une rotation pouvait franchir aussi l'étape suivante ; prendre un appui récent bloquait une suite finie par un appui plus ancien ; un très grand entier donnait une erreur sans nom de suite. Règle ajoutée : `directions` nomme quatre actions différentes. Un test par correction, et un test du clavier pris par l'interface. Documents : six phrases trop larges corrigées dans les deux guides, une septième retirée avec la nouvelle règle. Tests ciblés 530/530, les deux solutions sans erreur.
 
 ## Points ouverts
 

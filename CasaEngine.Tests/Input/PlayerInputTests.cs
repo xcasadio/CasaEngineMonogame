@@ -244,6 +244,56 @@ public class PlayerInputTests
         Assert.Equal(PlayerIndex.One, playerInputNoPlayer.PlayerIndex);
     }
 
+    /// <summary>ADR-0400: without a gamepad, an interface that holds the keyboard closes the input of the player.</summary>
+    [Fact]
+    public void AKeyboardHeldByTheInterface_ForgetsTheSequenceInProgress()
+    {
+        var viewManager = new ViewManager();
+        var capturing = new InputRouter(viewManager);
+        var view = CreateView(viewManager, new Rectangle(0, 0, 100, 100), new StubUIViewRuntime(new UIViewInputState(false, false, true, false)));
+        capturing.RegisterViewInput(view.Id, new StubWindowInputSource());
+        capturing.AssignPlayer(PlayerIndex.One, view.Id);
+
+        InputRouter? router = null;
+        var keyboard = new KeyboardManager();
+        var mouse = new MouseManager();
+        var gamePads = new GamePadManager();
+        var shared = new InputMappingManager();
+        var mappings = new PlayerInputMappings(shared);
+        mappings.Load(() =>
+        {
+            var mapping = new ButtonsMapping { Name = "game" };
+            mapping.Buttons.Add(new InputMapping { Name = "Down", KeyButton = new KeyButton(Keys.Down), AlternativeKeyButton = new KeyButton() });
+            mapping.Buttons.Add(new InputMapping { Name = "Attack", KeyButton = new KeyButton(Keys.Space), AlternativeKeyButton = new KeyButton() });
+            mapping.Sequences.Add(new InputSequence("DownAttack", new[] { InputSequenceStep.Press("Down"), InputSequenceStep.Press("Attack", 0.5f) }));
+            return mapping;
+        });
+        var input = new PlayerInput(new PlayerController(), keyboard, mouse, gamePads, shared, () => router!, mappings);
+
+        Update();
+        Update(Keys.Down);
+        Update();
+        Update(Keys.Space);
+        Assert.True(input.IsActionJustPressed("DownAttack"));
+
+        Update();
+        Update(Keys.Down);
+        router = capturing;
+        Update();
+        Assert.False(input.CanReadActions);
+        router = null;
+        Update();
+        Update(Keys.Space);
+        Assert.False(input.IsActionPressed("DownAttack"));
+        Assert.True(input.TryConsumeAction("Attack", 0f));
+
+        void Update(params Keys[] keys)
+        {
+            keyboard.Update(new KeyboardState(keys));
+            mappings.Update(keyboard, mouse, gamePads, 0.05);
+        }
+    }
+
     private static RenderView CreateView(ViewManager viewManager, Rectangle screenBounds, IUIViewRuntime? uiView = null)
     {
         var surface = new StubRenderSurface(new Rectangle(0, 0, screenBounds.Width, screenBounds.Height));
