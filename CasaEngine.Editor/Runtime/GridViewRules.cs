@@ -6,11 +6,12 @@ internal static class GridViewRules
     /// <summary>
     /// True when the view draws its grid. The "Grid" button and the <c>viewport.show_grid</c> preference belong to the
     /// view that has the toolbar (the main world viewport): a view without toolbar, such as an asset preview, always
-    /// draws its grid.
+    /// draws its grid. No view draws it during Play, paused included, where the view shows the game; the choice of the
+    /// author is left as it is.
     /// </summary>
-    public static bool ShouldDrawGrid(bool showGizmoToolbar, bool showGrid)
+    public static bool ShouldDrawGrid(bool showGizmoToolbar, bool showGrid, bool isPlayModeActive)
     {
-        return !showGizmoToolbar || showGrid;
+        return !isPlayModeActive && (!showGizmoToolbar || showGrid);
     }
 
     /// <summary>

@@ -3149,7 +3149,7 @@ public class WorldViewportPanel : IDisposable
 
     private void RenderEditorGrid2d(GraphicsDevice graphicsDevice, RenderView view, RenderFrame frame)
     {
-        if (UsesCamera2d && GridViewRules.ShouldDrawGrid(ShowGizmoToolbar, _showGrid))
+        if (UsesCamera2d && GridViewRules.ShouldDrawGrid(ShowGizmoToolbar, _showGrid, _isPlayModeActive))
         {
             _grid?.DrawForView2d(graphicsDevice, in frame);
         }
@@ -3165,7 +3165,7 @@ public class WorldViewportPanel : IDisposable
 
     private void RenderEditorGroundGrid(GraphicsDevice graphicsDevice, RenderView view, RenderFrame frame)
     {
-        if (_grid == null || UsesCamera2d || !GridViewRules.ShouldDrawGrid(ShowGizmoToolbar, _showGrid))
+        if (_grid == null || UsesCamera2d || !GridViewRules.ShouldDrawGrid(ShowGizmoToolbar, _showGrid, _isPlayModeActive))
         {
             return;
         }
