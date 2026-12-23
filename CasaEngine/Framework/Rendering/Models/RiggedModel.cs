@@ -829,6 +829,13 @@ public class RiggedModel : IAssetable
             {
                 throw new InvalidOperationException($"The imported skeleton joint '{skeletonDefinition.GetJoint(jointIndex).Name}' does not match rigged model node '{FlatListToAllNodes[jointIndex].Name}' at index {jointIndex}.");
             }
+
+            // ADR-0395: a skeleton imported before its model declared an attach point would give the joint back to the bone walks.
+            bool isDeclaredByTheSkeleton = skeletonDefinition.GetJoint(jointIndex).IsDeclaredAttachPoint;
+            if (FlatListToAllNodes[jointIndex].IsDeclaredAttachPoint != isDeclaredByTheSkeleton)
+            {
+                throw new InvalidOperationException($"The imported skeleton joint '{FlatListToAllNodes[jointIndex].Name}' has attach_point {isDeclaredByTheSkeleton}, but the rigged model node has attach_point {FlatListToAllNodes[jointIndex].IsDeclaredAttachPoint}: import the skeleton again.");
+            }
         }
 
         for (var clipIndex = 0; clipIndex < animationClips.Count; clipIndex++)

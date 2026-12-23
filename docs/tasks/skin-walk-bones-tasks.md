@@ -219,7 +219,7 @@ Toutes les décisions sont tranchées : D0 par la réponse de l'auteur du 2026-1
 - Commit : `feat(animation): read declared attach points from glTF node extras`
 - Validation (2026-12-23) : solution principale et projet de tests construits sans erreur ; 9 tests ajoutés (`GltfAttachPointMarkTests`), 15 174 tests verts, 0 échec.
 
-### ⏳ T1.2 — Marque dans le `.skeleton` et cohérence avec le modèle
+### ✅ T1.2 — Marque dans le `.skeleton` et cohérence avec le modèle
 
 - Objectif : le squelette séparé garde la marque à l'import et la relit. Un squelette sans marque garde ses octets. Un `.skeleton` incohérent avec son modèle est refusé (D7).
 - Fichiers :
@@ -242,6 +242,9 @@ Toutes les décisions sont tranchées : D0 par la réponse de l'auteur du 2026-1
      - un `.skeleton` et un modèle qui ont la même marque sont acceptés, et `"skin"` exclut le joint.
 - Validation : build ; `dotnet test`.
 - Commit : `feat(animation): keep declared attach points in skeleton assets`
+- Validation (2026-12-23) : solution principale et projet de tests construits sans erreur ; 10 tests ajoutés (`SkeletonAttachPointMarkTests`). Suite complète : 15 184 tests exécutés, un échec, `OpenAlCallbackDeviceLossTests` (temporisation, déjà vu sur la branche de base), vert relancé seul. Un premier passage a été écarté : la carte graphique était indisponible et les tests GPU avaient été sautés.
+- Le refus d'une valeur non booléenne n'est pas avalé en silence : `SkeletonDefinitionLoader` attrape l'exception, l'écrit au journal avec le chemin du fichier et rend `null`.
+- L'exclusion de la marche `"skin"` est vérifiée ici par `IsSkeletonBone` ; la marche elle-même l'est en T2.1.
 
 ---
 
