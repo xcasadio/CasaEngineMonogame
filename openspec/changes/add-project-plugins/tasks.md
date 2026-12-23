@@ -133,11 +133,12 @@ Fichiers partagés : `tasks.md` (chaque tâche ne modifie que ses lignes). Chaqu
   - Validation : type et nom d'une extension de plugin ; retour à `Unknown` après retrait ; extension intégrée refusée ; tests `ContentBrowser` verts ; build éditeur.
   - Commit : `feat(editor): show plugin asset types in the content browser`
   > Validation (2026-12-23) : build éditeur sans erreur ; `PluginAssetTypeTests` et tests `ContentBrowser` verts. Fichier en plus : `ContentBrowser/PluginAssetCreation.cs`. Filtre : le content browser n'a pas de filtre par type ; la recherche et les extensions exclues s'appliquent aux assets de plugin (testé). La création par un plugin n'entre pas dans l'historique.
-- [ ] ⏳ 2.5 Ajouter la façade `IViewportHandleProviderRegistry` sur `ViewportHandleProviderRegistry.Current`, avec retrait par la portée du plugin.
+- [x] ✅ 2.5 Ajouter la façade `IViewportHandleProviderRegistry` sur `ViewportHandleProviderRegistry.Current`, avec retrait par la portée du plugin.
   - Dépend de : 2.2, et de la tâche A.1 de `add-viewport-component-handles`. Aucune autre tâche ne l'attend, sauf 6.2 et 6.4.
   - Fichiers : `CasaEngine.Editor.Extensibility/{IViewportHandleProviderRegistry,IEditorPluginContext}.cs`, `CasaEngine.Editor/Extensibility/Registries/` (façade du plugin), `CasaEngine.Tests/Plugins/PluginViewportHandleRegistrationTests.cs`.
   - Validation : fournisseur trouvé après l'enregistrement, absent après la désactivation ; build éditeur.
   - Commit : `feat(editor): let plugins register viewport handle providers`
+  > build éditeur sans erreur ; 302 tests verts (`Plugins`, `ViewportHandle*`). Le fournisseur d'un plugin est trouvé tant que le plugin est actif, absent ensuite, et le type redevient libre ; un second plugin pour le même type est refusé.
 
 - [x] ✅ 2.6 Lire les types de composants des commandes distantes à chaque appel, par `ElementFactory.GetDerivedTypesFrom<EntityComponent>()`, au lieu d'une table calculée une seule fois. Tâche ajoutée le 2026-12-23 : trouvée en vérifiant 1.6. La table actuelle retient l'ancien contexte et rend l'ancien type après un rechargement.
   - Dépend de : rien. Avant 4.3.

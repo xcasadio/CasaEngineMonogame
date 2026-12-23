@@ -25,6 +25,8 @@ public interface IEditorPluginContext
 
     IAssetTypeRegistry AssetTypes { get; }
 
+    IViewportHandleProviderRegistry ViewportHandles { get; }
+
     IEditorSession Session { get; }
 
     /// <summary>The history of the edited world.</summary>
