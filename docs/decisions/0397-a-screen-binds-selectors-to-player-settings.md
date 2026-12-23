@@ -22,6 +22,6 @@
 
 - An options menu needs no DLL. Lists of actions still have no condition.
 - The options of a selector must match the permitted values of its setting exactly: adding a value to a setting makes a screen that does not show it fail at load, with the value in the message.
-- A result command runs on the frame of the save. If it saves or reloads too, the next one waits for the following frame, so a screen that retries for ever does not freeze the game.
+- A result command runs on the frame of the save. If it saves or reloads too, the next one waits for the following frame, so a screen that retries for ever does not freeze the game; it does take the input away, which the documentation advises against.
 - Saving writes the file on the game thread, as the saves do (ADR-0044).
 - The only condition of an option is a connected gamepad (`available_when`). Another condition is a new key, and an unknown one is refused.

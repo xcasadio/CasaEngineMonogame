@@ -125,6 +125,20 @@ public sealed class ScreenActionContextWiringTests : IDisposable
     }
 
     [Fact]
+    public void TheSettingsTheGamepadsAndTheMemory_ReachTheScreen()
+    {
+        var settings = new CasaEngine.Framework.UserSettings.UserSettingsService();
+        var services = new ScreenGameServices(() => _effects, null, HoldFont, true, Quit, settings, static number => number == 2);
+
+        var context = _gameManager.CreateScreenActionContext(new FirstScreenTests.StubUIViewRuntime(), services);
+
+        Assert.Same(settings, context.UserSettings);
+        Assert.True(context.IsGamePadConnected(2));
+        Assert.False(context.IsGamePadConnected(1));
+        Assert.Same(context.Memory, Context().Memory);
+    }
+
+    [Fact]
     public void Quit_ReachesTheGame()
     {
         Context().Quit();

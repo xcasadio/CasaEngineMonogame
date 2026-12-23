@@ -1240,6 +1240,9 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
         _remembered = _context.Memory != null
             ? _context.Memory.Find(Asset.Id)
             : throw InvalidEnvelope("'remember_state' needs a host that keeps the state of its screens.");
+
+        // A screen closed before the focus arrives keeps what it remembered.
+        _lastOwnFocus = _remembered?.Focus;
     }
 
     private void KeepMemory()
@@ -1588,6 +1591,7 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
         _lastFocused = Window.Desktop.FocusedKeyboardHandler;
         _isDefaultFocusArriving = false;
         FollowOwnFocus(_lastFocused);
+        _selectors?.ForgetClick();
 
         for (int i = 0; i < _completingAnimations.Count; i++)
         {

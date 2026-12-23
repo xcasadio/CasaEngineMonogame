@@ -459,7 +459,7 @@ Animations advance with the MGUI animation clock, fed with the elapsed time of e
 
 ## Options menus
 
-A screen can show, change, save and reload the [player settings](user-settings.md) with no code (ADR-0397). `Projects/PixelUiSample/Screens/options.uiscreen` is the working example.
+A screen can show, change, save and reload the [player settings](user-settings.md) with no code (ADR-0397). `Projects/PixelUiSample/Screens/options.uiscreen` is the working example. Try such a screen in the Launcher: a play session of the editor reads no `UIInputMapping` and opens no screen from data.
 
 ### Selectors
 
@@ -530,7 +530,7 @@ The menus read their own copy of their mapping, so an exchange never changes the
 
 ### Coming back to a screen
 
-With `"remember_state": true`, a screen that opens again during the same run of the game gives the focus to the last named element that held it, and its `state` selectors their last option. An element that cannot take the focus any more leaves it to `default_focus`. Nothing is written to disk: the next launch starts over, and so does each play session of the editor.
+With `"remember_state": true`, a screen that opens again during the same run of the game gives the focus to the last named element that held it, and its `state` selectors their last option. An element that cannot take the focus any more leaves it to `default_focus`. Nothing is written to disk: the next launch starts over. Only the screens the game opens from data have this memory: a screen built by code with a `UIScreenActionContext` of its own is refused at load.
 
 ## Timed screens from a cutscene
 
@@ -702,11 +702,12 @@ Invalid data throws an `InvalidOperationException` when the screen opens, naming
 - a `focus_markers` pair that names nothing, an element that cannot take the focus, a marker named by two pairs, or a marker that is or contains the element of any pair;
 - a selector in a project with no `UIInputMapping`; one with no `element`, or with an element that cannot take the focus; one with both or neither of `setting` and `state`; two on one element or one state; fewer than two options, an option with no value or twice the same value;
 - a selector on a setting the project does not declare, with an option the setting does not permit, or with no option for a permitted value;
-- an option whose `marker` the XAML does not declare, is already used by another option or by `focus_markers`, or is or contains a selector or an option button; one whose `button` is not a `Button`, has a `CommandName`, is a selector or already chooses another option; one whose `command` is not declared, or whose selector is not a `Button` or already has a `CommandName`; one with an `available_when` other than `gamepad_connected` from 1 to 4;
+- an option whose `marker` the XAML does not declare, is already used by another option or by `focus_markers`, or is or contains a selector or an option button; a `focus_markers` marker that is or contains one; one whose `button` is not a `Button`, has a `CommandName`, is a selector or already chooses another option; one whose `command` is not declared, or whose selector is not a `Button` or already has a `CommandName`; one with an `available_when` other than `gamepad_connected` from 1 to 4;
 - an `input_binding_rows` in a project with no `UIInputMapping` or no player settings, or on a setting that is not declared or not of the type `input_bindings`; a button of the setting with no row, or in two rows; an action with no image, an image for an unknown action, or an image that cannot be found;
 - a row whose `element` is not a `Button` that can take the focus, has a `CommandName`, or is also a selector, one of its buttons or another row; whose `image` is not an `Image` or is that of another row; whose `held_marker` is already shown and hidden by something else, or is or contains a row or its image; whose animation is not declared, never ends, has a `completed_command` or belongs to another row;
 - a `save_settings`, `reload_settings` or `reset_setting` in a project with no player settings, or a `reset_setting` on a setting that is not declared;
-- a `save_settings` or a `reload_settings` that is not the last action of its list, has a target, names a result command that is not declared, or has one after `open_screen`, `close_screen`, `change_world` or `quit`; a `not_found_command` on `save_settings`.
+- a `save_settings` or a `reload_settings` that is not the last action of its list, has a target, names a result command that is not declared, or has one after `open_screen`, `close_screen`, `change_world` or `quit`; a `not_found_command` on `save_settings`;
+- a `remember_state` or a `wrap` that is not a boolean, or a `remember_state` in a host that keeps no memory.
 
 An unknown action type stays in the asset with its JSON, so saving an envelope keeps it.
 
@@ -721,6 +722,8 @@ A project's mapping stops the game at one of two moments. While the game initial
 ## Limits
 
 - Actions are edited by hand in the JSON: the editor has no panel for them.
+- A result command that saves or reloads again for ever, such as a `failed_command` that names its own command, does not freeze the game but takes the input away for ever: give the player the choice to try again.
+- A click on the `button` of an option gives it the focus, so left and right act on the selector again only once its element has the focus.
 - A selector plays no sound and has no command of its own when its option changes. Its condition is a connected gamepad and nothing else. Selectors have been tried on injected inputs only, not on a real gamepad.
 - The rows of `input_binding_rows` exchange gamepad buttons only, never keys. They have been tried on injected inputs only, not on a real gamepad.
 - An `animate` drives one property. There is no nested storyboard, no keyframe and no loop: chain several `animate` and a `wait_animations`.

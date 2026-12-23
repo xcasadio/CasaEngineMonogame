@@ -3,16 +3,16 @@
   <StackPanel Orientation="Vertical" Spacing="6" Padding="8">
     <TextBlock Name="lblOptions" FontFamily="pixel-block" Foreground="White" Text="OPTIONS" />
     <StackPanel Orientation="Horizontal" Spacing="6">
-      <Button Name="rowSound">
+      <Button Name="rowSound" Width="70">
         <TextBlock FontFamily="pixel-block" Foreground="White" Text="SOUND" />
       </Button>
-      <Button Name="btnStereo">
+      <Button Name="btnStereo" Width="70">
         <OverlayPanel>
           <TextBlock FontFamily="pixel-block" Foreground="Gray" Text="STEREO" />
           <TextBlock Name="stereoOn" FontFamily="pixel-block" Foreground="Yellow" Text="STEREO" />
         </OverlayPanel>
       </Button>
-      <Button Name="btnMono">
+      <Button Name="btnMono" Width="70">
         <OverlayPanel>
           <TextBlock FontFamily="pixel-block" Foreground="Gray" Text="MONO" />
           <TextBlock Name="monoOn" FontFamily="pixel-block" Foreground="Yellow" Text="MONO" />
@@ -20,16 +20,16 @@
       </Button>
     </StackPanel>
     <StackPanel Orientation="Horizontal" Spacing="6">
-      <Button Name="rowShow">
+      <Button Name="rowShow" Width="70">
         <TextBlock FontFamily="pixel-block" Foreground="White" Text="SHOW" />
       </Button>
-      <Button Name="btnEdges">
+      <Button Name="btnEdges" Width="70">
         <OverlayPanel>
           <TextBlock FontFamily="pixel-block" Foreground="Gray" Text="EDGES" />
           <TextBlock Name="edgesOn" FontFamily="pixel-block" Foreground="Yellow" Text="EDGES" />
         </OverlayPanel>
       </Button>
-      <Button Name="btnSplash">
+      <Button Name="btnSplash" Width="70">
         <OverlayPanel>
           <TextBlock FontFamily="pixel-block" Foreground="Gray" Text="SPLASH" />
           <TextBlock Name="splashOn" FontFamily="pixel-block" Foreground="Yellow" Text="SPLASH" />
@@ -37,18 +37,18 @@
       </Button>
     </StackPanel>
     <StackPanel Orientation="Horizontal" Spacing="6">
-      <Button Name="btnSave" CommandName="Save">
+      <Button Name="btnSave" Width="70" CommandName="Save">
         <TextBlock FontFamily="pixel-block" Foreground="White" Text="SAVE" />
       </Button>
-      <Button Name="btnReload" CommandName="Reload">
+      <Button Name="btnReload" Width="70" CommandName="Reload">
         <TextBlock FontFamily="pixel-block" Foreground="White" Text="RELOAD" />
       </Button>
-      <Button Name="btnReset" CommandName="Reset">
+      <Button Name="btnReset" Width="70" CommandName="Reset">
         <TextBlock FontFamily="pixel-block" Foreground="White" Text="RESET" />
       </Button>
     </StackPanel>
     <StackPanel Orientation="Horizontal" Spacing="6">
-      <Button Name="btnBack" CommandName="Back">
+      <Button Name="btnBack" Width="70" CommandName="Back">
         <TextBlock FontFamily="pixel-block" Foreground="White" Text="BACK" />
       </Button>
       <Button Name="btnButtons" CommandName="Buttons">
