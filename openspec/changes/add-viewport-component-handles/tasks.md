@@ -69,11 +69,12 @@ E1 désigne le changement `add-spline-asset`. Ses tâches 1.2, 2.1 et 2.3 suffis
 
 ## B. Historique et session
 
-- [ ] ⏳ B.1 Ajouter l'édition interactive à `EditorHistoryService` (décision 6) et appliquer la règle à `StepHistory`.
+- [x] ✅ B.1 Ajouter l'édition interactive à `EditorHistoryService` (décision 6) et appliquer la règle à `StepHistory`.
   - Dépend de : A.1.
   - Fichiers : `CasaEngine.Editor/History/EditorHistoryService.cs`, `CasaEngine.Editor/History/IEditorInteractiveEdit.cs`, `CasaEngine.Editor/Remote/EditorRemoteEditCommands.cs`, `CasaEngine.Tests/Editor/ViewportHandles/InteractiveEditTests.cs`, `docs/editor/editor-history.md`.
   - Validation : build ; tests : `Execute`, `Clear` et la suspension abandonnent puis continuent ; `Undo`, `Redo` et `history.undo` abandonnent sans dépiler ; sans édition ouverte, rien ne change. Tests existants : `FullyQualifiedName~EditorRemoteEditCommandsTests|FullyQualifiedName~EditorDirtyStateServiceTests|FullyQualifiedName~SliderGestureTests`.
   - Commit : `feat(editor): let the history cancel an open interactive edit`
+  > Validation (2026-12-23) : builds sans erreur ; 105 tests réussis (dossier `ViewportHandles`, `EditorRemoteEditCommandsTests`, `EditorDirtyStateServiceTests`, `SliderGestureTests`). Quand `history.undo` ou `history.redo` ne fait qu'abandonner le geste, la réponse est `done: false, cancelled_edit: true`.
 - [ ] ⏳ B.2 Ajouter la sous-sélection, la session et la commande d'historique (décisions 2 et 5), avec la modification ponctuelle.
   - Dépend de : B.1, D.1.
   - Fichiers : `CasaEngine.Editor/ViewportHandles/ViewportHandleSelection.cs`, `ViewportHandleEditSession.cs`, `ViewportHandleEditCommand.cs`, `CasaEngine.Tests/Editor/ViewportHandles/ViewportHandleEditSessionTests.cs`, `ViewportHandleSelectionTests.cs`.

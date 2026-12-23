@@ -393,6 +393,13 @@ internal static class EditorRemoteEditCommands
             throw new EditorRemoteRefusedException(RemoteErrorReasons.NotFound, $"No open material, particle, UI screen or entity asset panel for asset {assetId}.");
         }
 
+        // The command acts on the stack itself: it follows the same rule as EditorHistoryService.Undo and Redo.
+        if (EditorHistoryService.Current.CancelInteractiveEdit())
+        {
+            Completed(call, host, new { done = false, cancelled_edit = true });
+            return;
+        }
+
         if (!EditorHistoryService.Current.TryGet(context, out EditorHistoryStack stack) || (undo ? !stack.CanUndo : !stack.CanRedo))
         {
             call.Succeed(new { done = false });

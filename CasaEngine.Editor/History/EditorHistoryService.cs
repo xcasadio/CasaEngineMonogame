@@ -15,6 +15,8 @@ public sealed class EditorHistoryService
     private EditorHistoryStack _activeStack;
     private readonly List<EditorHistoryStack> _gestureStacks = new();
     private string _gestureDescription;
+    private IEditorInteractiveEdit _interactiveEdit;
+    private bool _isSuspended;
 
     public event Action<EditorHistoryContext> ActiveContextChanged;
 
@@ -108,8 +110,70 @@ public sealed class EditorHistoryService
     /// <summary>
     /// While suspended (play-in-editor session), commands are refused instead of being
     /// executed: runtime state must not enter the undo stacks nor mutate the documents.
+    /// Suspending cancels the open interactive edit first.
     /// </summary>
-    public bool IsSuspended { get; set; }
+    public bool IsSuspended
+    {
+        get => _isSuspended;
+        set
+        {
+            if (value)
+            {
+                CancelInteractiveEdit();
+            }
+
+            _isSuspended = value;
+        }
+    }
+
+    /// <summary>True between <see cref="BeginInteractiveEdit"/> and the end or the cancellation of the edit.</summary>
+    public bool HasInteractiveEdit => _interactiveEdit != null;
+
+    /// <summary>
+    /// Declares an edit in progress that has no entry yet, such as a handle being dragged (ADR-0395). Another command, undo, redo,
+    /// a clear or a suspension cancels it first; undo and redo then do nothing else. An edit already open is cancelled.
+    /// Returns false, after a warning in the log, when the history is suspended.
+    /// </summary>
+    public bool BeginInteractiveEdit(IEditorInteractiveEdit edit)
+    {
+        ArgumentNullException.ThrowIfNull(edit);
+
+        if (RefuseWhileSuspended(edit.Description))
+        {
+            return false;
+        }
+
+        CancelInteractiveEdit();
+        _interactiveEdit = edit;
+        return true;
+    }
+
+    /// <summary>
+    /// Ends the edit without cancelling it. Its owner calls this before it executes its command. Does nothing when
+    /// <paramref name="edit"/> is not the open one.
+    /// </summary>
+    public void EndInteractiveEdit(IEditorInteractiveEdit edit)
+    {
+        if (ReferenceEquals(_interactiveEdit, edit))
+        {
+            _interactiveEdit = null;
+        }
+    }
+
+    /// <summary>Cancels the open edit. Returns false when there is none.</summary>
+    public bool CancelInteractiveEdit()
+    {
+        var edit = _interactiveEdit;
+        if (edit == null)
+        {
+            return false;
+        }
+
+        // Forgotten first: what the cancellation calls must not cancel it again.
+        _interactiveEdit = null;
+        edit.Cancel();
+        return true;
+    }
 
     public void Execute(EditorHistoryContext context, IEditorCommand command)
     {
@@ -120,6 +184,7 @@ public sealed class EditorHistoryService
             return;
         }
 
+        CancelInteractiveEdit();
         var stack = GetOrCreate(context);
         if (_gestureDescription != null && !stack.IsTransactionOpen)
         {
@@ -203,8 +268,17 @@ public sealed class EditorHistoryService
         }
     }
 
+    /// <summary>
+    /// Returns true when something was done: an entry was undone, or the open interactive edit was cancelled, in which case the
+    /// entries stay as they are.
+    /// </summary>
     public bool Undo()
     {
+        if (CancelInteractiveEdit())
+        {
+            return true;
+        }
+
         if (IsSuspended || _activeStack?.CanUndo != true)
         {
             return false;
@@ -214,8 +288,17 @@ public sealed class EditorHistoryService
         return true;
     }
 
+    /// <summary>
+    /// Returns true when something was done: an entry was redone, or the open interactive edit was cancelled, in which case the
+    /// entries stay as they are.
+    /// </summary>
     public bool Redo()
     {
+        if (CancelInteractiveEdit())
+        {
+            return true;
+        }
+
         if (IsSuspended || _activeStack?.CanRedo != true)
         {
             return false;
@@ -227,6 +310,7 @@ public sealed class EditorHistoryService
 
     public void Clear(EditorHistoryContext context)
     {
+        CancelInteractiveEdit();
         if (TryGet(context, out var stack))
         {
             stack!.Clear();
@@ -240,6 +324,7 @@ public sealed class EditorHistoryService
             return;
         }
 
+        CancelInteractiveEdit();
         if (!_stacks.Remove(context, out var removedStack))
         {
             return;
@@ -259,6 +344,7 @@ public sealed class EditorHistoryService
 
     public void ClearAll()
     {
+        CancelInteractiveEdit();
         DetachActiveStack();
 
         foreach (var stack in _stackContexts.Keys)

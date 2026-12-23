@@ -56,6 +56,20 @@ Examples:
 - Multi-property UI resize and drag interactions are grouped.
 - Content browser operations batch all impacted filesystem and asset-catalog changes into one command.
 
+### Interactive edits
+
+A handle dragged in the world viewport changes its document at every frame and has no entry until the button is released ([ADR-0395](../decisions/0395-viewport-component-handles.md)). Its owner declares it with `EditorHistoryService.BeginInteractiveEdit(IEditorInteractiveEdit)` and closes it with `EndInteractiveEdit` before it executes its command. At most one edit is open.
+
+While an edit is open:
+
+| What happens | Effect |
+|---|---|
+| `Undo`, `Redo`, remote `history.undo` and `history.redo` | the edit is cancelled, no entry is undone or redone |
+| `Execute`, `Clear`, `Remove`, `ClearAll` | the edit is cancelled, then the call goes on |
+| `IsSuspended` set to true (Play starts) | the edit is cancelled, then the history is suspended |
+
+`CancelInteractiveEdit` cancels it on purpose. Cancelling puts the starting content back and adds no entry. The remote commands then answer `done: false` with `cancelled_edit: true`. A command executed directly on an `EditorHistoryStack`, as the audio mixer panel does, does not go through this rule.
+
 ## Dirty State and Save
 
 Dirty tracking is revision-based at the history layer.
@@ -110,6 +124,6 @@ These are defects of the code as read, described in the review [retrodoc-review-
 
 ## Verification notes
 
-`EditorDirtyStateServiceTests`, `ModifiedDocumentsTests`, `AssetDocumentHistoryContextTests` and `MaterialEditorWorkspaceTests` pass in `CasaEngine.Tests`. No test targets `EditorHistoryStack` alone.
+`InteractiveEditTests`, `EditorDirtyStateServiceTests`, `ModifiedDocumentsTests`, `AssetDocumentHistoryContextTests` and `MaterialEditorWorkspaceTests` pass in `CasaEngine.Tests`. No test targets `EditorHistoryStack` alone.
 
 Not verified by hand: the editor was not launched for this document, so the undo and redo behaviour, the Edit menu and the Content Browser operations described above come from the code and the tests only.
