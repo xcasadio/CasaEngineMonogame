@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Runs namespace groups of one test project, one at a time and without parallelization, under the external
 # watchdog (watchdog.ps1). Stops at the first group whose testhost the watchdog killed. Never retries.
+# See docs/architecture/test-resource-safety.md.
 #
 # usage: Tools/test-resources/run-test-groups.sh <test project .csproj> <root namespace> <out dir> <group>...
 #   <group> is the namespace segment under the root namespace: "Rendering" runs FullyQualifiedName~<root>.Rendering.
@@ -10,7 +11,7 @@
 # exit code: 0 when every group ran and passed, 1 when a group failed, 2 when the watchdog killed a testhost.
 set -u
 if [ "$#" -lt 4 ]; then
-  sed -n '2,10p' "$0"
+  sed -n '2,11p' "$0"
   exit 64
 fi
 PROJECT="$1"; ROOT_NS="$2"; OUT="$3"; shift 3

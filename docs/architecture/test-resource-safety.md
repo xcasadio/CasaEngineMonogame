@@ -1,0 +1,86 @@
+# Test resource safety
+
+> **Status:** Implemented
+> **Verified against:** `5588b05ef`
+> **Verification:** code, build, tests
+> **Summary:** How the test projects keep their native resources bounded: the GPU test host and its window, when the graphics device is created, the categories of the graphics tests, and the watchdog tools that run test groups safely.
+> **Code:** `CasaEngine.Tests/UI/Backend/GpuDeviceHost.cs`, `CasaEngine.Tests/UI/Backend/GpuDeviceHostResourceTests.cs`, `CasaEngine.Tests/Video/WorldVideoHarness.cs`, `CasaEngine.Tests/Diagnostics/ResourceLogTestFramework.cs`, `Tools/test-resources/watchdog.ps1`, `Tools/test-resources/run-test-groups.sh`, `Tools/test-resources/summarize-samples.py`
+
+This page is for contributors and AI agents who run or write tests. The decision is [ADR-0390](../decisions/0390-gpu-test-host-owns-no-leaking-window.md); the incident that led to it and its measurements are in the [root cause analysis](../audits/testhost-user-object-exhaustion.md).
+
+## Why it matters
+
+A Windows process may own 10 000 USER objects. A test process that reaches the quota does not only fail: on 2026-12-23 it took the Windows shell down. Before the fix every test process leaked about 1 300 USER objects per second from test discovery on.
+
+## The GPU test host
+
+`GpuDeviceHost` is a singleton of the test assembly. It owns one background thread, and every use of MonoGame by a test goes through `GpuDeviceHost.Instance.Invoke(...)`, which runs the work on that thread.
+
+- **Device creation.** The first `Invoke`, or the first graphics test case that runs, creates a hidden `HeadlessGame`, its SDL window and its device, once per process. Test discovery creates nothing: a process that runs no graphics test never builds the host.
+- **No device.** When the device cannot be created, a graphics test is reported skipped with the reason. `GpuFact` and `GpuTheory` are bound to `GpuFactDiscoverer` and `GpuTheoryDiscoverer`; their test cases (`GpuTestCase`, `GpuTheoryTestCase`) probe the device in `RunAsync`. A plain `[Fact]` that calls `Invoke` without a device fails with the same reason.
+- **Raw-input joystick driver off.** The host sets `SDL_JOYSTICK_RAWINPUT=0` before SDL starts. With the driver on, Windows queues one input handle per report of each HID game device for the thread that owns the window.
+- **Event pump.** After each work item, and every 20 ms while idle, the thread runs MonoGame's queued actions (`Threading.Run`) and `Sdl.PumpEvents`. Both are internal members of MonoGame 3.8.5.1, resolved once by reflection, with an explicit error when one is missing.
+- **Exit.** On `ProcessExit` the work queue is closed, the thread disposes the game, and the exit waits for it for two seconds at most.
+
+`GpuDeviceCollection` disables parallelisation: graphics tests share one device and run one at a time.
+
+## Writing a graphics test
+
+Mark the test `[GpuFact]` or `[GpuTheory]`, put its class in `[Collection(GpuDeviceCollection.Name)]`, and touch MonoGame only inside `GpuDeviceHost.Instance.Invoke`. Do not read `GpuDeviceHost.Instance.IsAvailable` from an attribute constructor, a static initialiser or anything else that runs during discovery. Keep one work item short when you can: the window is only pumped between work items.
+
+## Selecting tests
+
+Graphics tests carry two traits, `Category=Graphics` and `Category=NativeWindow`, set by their test case. Both name the same tests today.
+
+```bash
+dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj --filter "FullyQualifiedName~CasaEngine.Tests.Rendering.&Category!=Graphics"
+dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj --list-tests --filter "Category=Graphics"
+```
+
+The other groups are selected by namespace, the folder of the test under `CasaEngine.Tests/`:
+
+```bash
+dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj --filter "FullyQualifiedName~CasaEngine.Tests.Physics."
+```
+
+| Wanted | Filter |
+|---|---|
+| Graphics, native window | `Category=Graphics` |
+| No window at all | `Category!=Graphics` |
+| Editor | `FullyQualifiedName~CasaEngine.Tests.Editor.`, `.EditorServices.`, `.ScreenEditor.`, `.ContentBrowser.` |
+| Audio | `FullyQualifiedName~CasaEngine.Tests.Audio.` |
+| One system | `FullyQualifiedName~CasaEngine.Tests.<Folder>.` |
+
+## Running groups under the watchdog
+
+`Tools/test-resources/run-test-groups.sh` runs namespace groups one at a time, without parallelisation, while `watchdog.ps1` samples the USER objects, GDI objects and private memory of the `testhost` processes of this working tree every 200 ms and stops one above 2 000 USER objects. The runner stops at the first group whose process was stopped, and retries nothing.
+
+```bash
+bash Tools/test-resources/run-test-groups.sh CasaEngine.Tests/CasaEngine.Tests.csproj CasaEngine.Tests "$TEMP/casa-tests" Core Physics
+python -I Tools/test-resources/summarize-samples.py "$TEMP/casa-tests/samples.csv"
+```
+
+The test project must be built first; the runner passes `--no-build` unless `TEST_NO_BUILD=0`. `TEST_EXTRA_FILTER` adds a filter term to every group, `TEST_USER_LIMIT` and `TEST_SAMPLE_MS` change the threshold and the sampling period. Exit code 0 means every group passed, 1 that a group failed, 2 that the watchdog stopped a process. The output folder holds `samples.csv`, `groups.log` and one `test-<group>.log` per group.
+
+The watchdog only looks at `testhost` processes whose command line contains the path of this working tree, and never touches another one.
+
+## Per-test resource log
+
+For a diagnosis, set `CASAENGINE_TEST_RESOURCE_LOG` to a file path: `ResourceLogTestFramework` then writes one CSV line per executed test of `CasaEngine.Tests` with the USER and GDI objects of the process before and after the test. Without the variable nothing is sampled and no file is written.
+
+```bash
+CASAENGINE_TEST_RESOURCE_LOG="$(cygpath -w "$TEMP/casa-tests-core.csv")" dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj --no-build --filter "FullyQualifiedName~CasaEngine.Tests.Core." -- xUnit.ParallelizeTestCollections=false xUnit.MaxParallelThreads=1
+```
+
+The counters are those of the whole process: a per-test difference only means something when the tests do not run in parallel.
+
+## Regression tests
+
+`GpuDeviceHostResourceTests` reads the USER objects of the process around one second with the GPU thread idle, then around one second with a work item keeping it busy, and fails above a growth of 200. The second test fails when the raw-input driver is on, even with the pump.
+
+## Limits
+
+- The fix depends on two internal members of MonoGame 3.8.5.1.
+- `MGUI.Tests` has its own copy of the host, in the MGUI submodule.
+- A working tree that does not have this fix still leaks; run its tests under the watchdog only.
+- Windows only: the regression tests and the resource log do nothing on another system, and the watchdog is a PowerShell script.
