@@ -111,11 +111,12 @@ Les tâches 1.1 à 1.5 et 4.1 n'attendent donc aucun autre changement, et E2 les
 
 ## 3. Contrôleurs de joueur
 
-- [ ] ⏳ 3.1 Ajouter `World.AddPlayerController`, `RemovePlayerController` et `ClearPlayerControllers`. `CreateLocalPlayerController` passe par l'ajout public. L'ajout branche l'entrée et refuse un contrôleur nul ou déjà présent. Si le monde est le monde courant, les vues des joueurs sont assignées de nouveau.
+- [x] ✅ 3.1 Ajouter `World.AddPlayerController`, `RemovePlayerController` et `ClearPlayerControllers`. `CreateLocalPlayerController` passe par l'ajout public. L'ajout branche l'entrée et refuse un contrôleur nul ou déjà présent. Si le monde est le monde courant, les vues des joueurs sont assignées de nouveau.
   - Dépend de : rien.
   - Fichiers : `CasaEngine/Framework/Scene/World/World.cs`.
   - Validation : builds ; `CasaEngine.Tests/Gameplay/WorldPlayerControllerTests.cs` (ajout avant et après chargement, retrait avec abandon du pion, doublon) ; tests de possession existants verts.
   - Commit : `feat(gameplay): let game code add and remove player controllers`
+  > Validation (2026-12-23) : les deux solutions se construisent sans erreur ; `CasaEngine.Tests.Gameplay` : 38 tests réussis, dont les 7 nouveaux et ceux de possession. Un contrôleur retiré perd aussi son entrée et sa vue. Les contrôleurs du pion par défaut sont créés même si le jeu en a ajouté avant le chargement.
 
 ## 4. Clé de projet
 
