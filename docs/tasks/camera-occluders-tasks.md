@@ -304,7 +304,7 @@ Vérification indépendante du plan (`5936bbed6`), verdict **APPROVE avec réser
   - Part de l'image couverte par la poutre (pixels magenta) : sans marqueur 99,4 % de 2,6 à 3,0 s et 74,5 % à 3,3 s ; `Hide` 0 % tant que la poutre gêne ; `Dither` 0 % jusqu'à 3,6 s, puis retour en fondu tramé : 16,0 % à 3,8 s (visibilité 0,42), 20,8 % à 4,0 s, entière vers 4,1 s ; 6,5 % à 4,5 s dans tous les modes.
   - Réponse de l'auteur (2026-12-23), transmise par le coordinateur, mot pour mot : « OK pour le fondu tramé, fusionne après vérification ».
 
-### 🧪 T4.2 — Vérification indépendante
+### ✅ T4.2 — Vérification indépendante
 
 - Objectif : un vérificateur qui n'a pas écrit le code relit le diff contre P1 à P15, relance build, tests et démo, refait les captures, cherche les défauts (fuite de l'état d'une vue à l'autre, ombre perdue, allocation, vue d'édition, cible perdue, constante de tramage qui fuit) ; verdict écrit ici avec ses réserves.
 - Validation : verdict CONFIRMED, ou réserves corrigées une par une, chacune avec son commit.
@@ -317,6 +317,7 @@ Vérification indépendante du plan (`5936bbed6`), verdict **APPROVE avec réser
   - S2 (basse) : une caméra enfant de scène de la racine n'est pas coupée par `ResetInterpolation()` sur la racine. → T4.10.
   - S3 (basse) : le coût écrit est dépassé (21 à 29 ms par vue en Debug pour 50 000 triangles, œil dans la boîte). → T4.9, mesure refaite après S1.
   - S4 (basse) : mutants n3 (un nouveau squelette lève une coupe) et n6 (profondeur d'un maillage à squelette sans tramage) non attrapés. → T4.11.
+  - Corrections : S1 et S3 en T4.9 (`4cc918967`), S2 en T4.10 (`3e99549ef`), S4 en T4.11 (`1b13cbd32`) ; suite complète finale en T4.12. La tâche passe à ✅ sur ces corrections, sans troisième passage (décision du coordinateur).
 
 ### ✅ T4.3 — V1 : œil à l'intérieur d'un maillage fermé
 
@@ -369,7 +370,7 @@ Vérification indépendante du plan (`5936bbed6`), verdict **APPROVE avec réser
 - Commit : `docs(engine): document camera occluder triangle test cost`
 - Note de validation (2026-12-23) : section « Cost » de `docs/engine/camera-occluders.md` et D12 d'ADR-0394 : le test des triangles n'est pas borné (toute la liste relue à chaque vue quand la boîte est touchée et aucun triangle, une fois de plus pour le test d'intérieur de T4.3), mesure du vérificateur (50 000 triangles, 5,5 ms par vue en Debug, Release non mesuré), conseil de `Bounds` ou d'une pièce légère marquée pour un décor dense. D7 : le rayon de la sphère est divisé par la plus petite échelle de la matrice du monde (texte du code, `CameraOcclusionGeometry.TestStaticMesh`). Contrôle des docs ; aucun code touché.
 
-### ⏳ T4.8 — Fusion de `main` et suite complète
+### ✅ T4.8 — Fusion de `main` et suite complète
 
 - Objectif : fusionner `main` `e1f4dbe54` (correctif de fuite d'origin, MGUI `c4a66eaa`), build et tests ciblés ; puis fusionner le commit de `main` qui portera BelowUI, et lancer une seule fois la suite complète par groupes de namespaces (`Tools/test-resources/run-test-groups.sh`).
 - Validation : builds ; tests ciblés ; suite complète par groupes.
@@ -380,6 +381,7 @@ Vérification indépendante du plan (`5936bbed6`), verdict **APPROVE avec réser
   - Builds des deux solutions à 0 erreur ; projet de tests reconstruit ; 3 823 tests ciblés sans GPU verts (occulteurs, cutscenes, interpolation, pistes de caméra, démos, pipelines de vue et de rendu, couleur, couches et effets d'écran) ; 16 tests GPU des occulteurs verts, sans autre hôte de test du moteur.
   - Suite complète sur `96a6e7265` (binaire de tests compilé du code de la tête), le 2026-12-23 de 17 h 46 à 18 h 01, par `Tools/test-resources/run-test-groups.sh` : 36 groupes (`AllocationWindowGuardTests` et chaque namespace sauf `Diagnostics`, qui n'a pas de test), **15 436 tests, 15 436 réussis**, 0 échec, 0 ignoré, aucun groupe arrêté ni vide ; pics de l'hôte de test 18 objets USER et 17 GDI, aucune `Win32Exception` 1158. Contrôle des docs : 969 fichiers, 0 violation. Contrôle des noms : chaque commit du chantier propre.
   - Reste : S1 à S4 (T4.9 à T4.11), puis une dernière suite complète par groupes sur le code final (T4.12).
+  - Fait : S1 à S4 corrigés, suite finale réussie (T4.12).
 
 ### ✅ T4.9 — S1 et S3 : maillage fermé établi une fois, coût mesuré de nouveau
 
@@ -410,11 +412,12 @@ Vérification indépendante du plan (`5936bbed6`), verdict **APPROVE avec réser
 - Contre-épreuve : n3 (`root.ResetInterpolationState()` → `root.ResetInterpolation()`) 1 échec ; n6 (`if (meshInfo.CameraOcclusion > 0f)` → `if (false)`) 1 échec.
 - Validation : build du projet de test, 0 erreur ; tests `CameraOccl*` 133 sur 133, GPU compris, seuls. Deux premières passes des tests GPU (13 et 2 tests, toutes réussies) ont tourné pendant que l'arbre `ce-plugin-schemas` du moteur faisait tourner ses tests, que mon filtre de processus ne voyait pas ; la contre-épreuve et la passe finale ont attendu qu'aucun hôte de test du moteur ne tourne.
 
-### ⏳ T4.12 — Dernière suite complète
+### ✅ T4.12 — Dernière suite complète
 
 - Objectif : suite complète par groupes sur le code final, `SUITE_WAITING.txt` créé avant et supprimé après ; résultats écrits ici ; T4.2 et T4.8 passent à ✅.
 - Validation : suite complète par groupes.
 - Commit : `docs(tasks): record the final camera occluder suite`
+- Suite complète sur `1b13cbd32` (binaire de tests compilé du code de la tête), le 2026-12-23 de 19 h 21 à 19 h 31, par `Tools/test-resources/run-test-groups.sh`, `SUITE_WAITING.txt` créé à 19 h 19 et supprimé après : 36 groupes (`AllocationWindowGuardTests` et chaque namespace sauf `Diagnostics`, qui n'a pas de test), **15 444 tests, 15 444 réussis**, 0 échec, 0 ignoré, aucun groupe arrêté ni vide ; 8 tests de plus que sur `96a6e7265` (T4.9 : 7 nouveaux, 2 remplacés ; T4.10 : 1 ; T4.11 : 2). Pics de l'hôte de test 18 objets USER et 17 GDI, aucune `Win32Exception` 1158. Lancée quand aucun autre hôte de test du moteur ne tournait et que le verrou machine n'était pas en REPLAY. Contrôle des docs : 969 fichiers, 0 violation. Contrôle des noms : chaque commit du chantier propre.
 
 ---
 
