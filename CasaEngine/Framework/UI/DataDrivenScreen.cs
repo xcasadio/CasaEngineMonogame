@@ -156,6 +156,12 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
     /// </summary>
     public bool IsCommandSuspended => _runningCommand != null;
 
+    /// <summary>True while a selector of this screen holds the focus. See <see cref="ScreenStack.IsHorizontalCaptured"/>.</summary>
+    internal bool IsSelectorFocused => _selectors != null && _selectors.IsOn(Window.Desktop.FocusedKeyboardHandler);
+
+    /// <summary>Moves the option of the focused selector, by -1 for left or 1 for right.</summary>
+    internal void StepFocusedSelector(int direction) => _selectors?.Step(Window.Desktop.FocusedKeyboardHandler, direction);
+
     /// <summary>
     /// Holds the fonts of the envelope, then loads the window. <see cref="OnWindowLoaded"/> would be too late: a text
     /// element resolves its family while the XAML loads, and one nobody holds falls back to the default font for good.
@@ -236,6 +242,7 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
         ApplyDefaultFocus();
         ApplyFocusWrap();
         ShowFocusMarkers();
+        _selectors?.ApplyClick();
         ReadInputCommands();
         TakeAnimationCompletions();
 
@@ -1084,7 +1091,7 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
     {
         try
         {
-            _selectors = ScreenSelectors.Read(Asset, window, _context, DeclaredCommand);
+            _selectors = ScreenSelectors.Read(Asset, window, _context, DeclaredCommand, AcceptsInput);
         }
         catch (InvalidOperationException exception)
         {
@@ -1385,11 +1392,13 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
     /// </summary>
     private void Remember(UIScreenCommandData command)
     {
-        if (_pendingCommand == null && _runningCommand == null && _context.IsTopScreen(this))
+        if (_pendingCommand == null && AcceptsInput())
         {
             _pendingCommand = command;
         }
     }
+
+    private bool AcceptsInput() => _runningCommand == null && _context.IsTopScreen(this);
 
     /// <summary>
     /// Runs the running command from where it stopped. An action that throws ends the list: it is not resumed on the

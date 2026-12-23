@@ -145,6 +145,15 @@ public sealed class UINavigationInput
     public UIScreenNavigationDirections NavigationDirections { get; set; }
 
     /// <summary>
+    /// While true, left and right go to <see cref="HorizontalStep"/> and never to the desktop, whatever
+    /// <see cref="NavigationDirections"/> leaves out (ADR-0397). They still repeat as the mapping says.
+    /// </summary>
+    public bool IsHorizontalCaptured { get; set; }
+
+    /// <summary>Called with -1 for left and 1 for right, on a press and on each repeat, while <see cref="IsHorizontalCaptured"/>.</summary>
+    public Action<int> HorizontalStep { get; set; }
+
+    /// <summary>
     /// True when <paramref name="name"/> is that of a UI <see cref="InputAction"/>: the entries a mapping reads as
     /// navigation. Any other entry is not looked at by navigation, and a mapping can serve gameplay as well.
     /// </summary>
@@ -254,6 +263,7 @@ public sealed class UINavigationInput
 
     private bool IsAccepted(Slot slot)
         => slot.Axis == DirectionAxis.None
+           || (IsHorizontalCaptured && slot.Axis == DirectionAxis.Horizontal)
            || UIScreenNavigationDirectionsNames.Accepts(NavigationDirections, slot.Axis == DirectionAxis.Vertical);
 
     private void ReadBindings(bool[] read, bool[] held, Func<KeyButton, bool> isHeld, Func<AnalogAxis, float> readAxis)
@@ -326,6 +336,12 @@ public sealed class UINavigationInput
         }
 
         var action = slot.Action;
+        if (IsHorizontalCaptured && slot.Axis == DirectionAxis.Horizontal)
+        {
+            HorizontalStep?.Invoke(action == InputAction.NavigateLeft ? -1 : 1);
+            return;
+        }
+
         if (slot.FollowsShift && key is { } shifted)
         {
             InputActionMapper.TryMapKeyboardAction(shifted, isHeld(LeftShift) || isHeld(RightShift), out action);

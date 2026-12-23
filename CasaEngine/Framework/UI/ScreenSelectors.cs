@@ -12,16 +12,31 @@ internal sealed class ScreenSelectors
 {
     private readonly UserSettingsService _settings;
     private readonly Selector[] _selectors;
+    private readonly Func<bool> _acceptsInput;
 
-    private ScreenSelectors(UserSettingsService settings, Selector[] selectors)
+    // The option a click chose since the last ApplyClick, with its selector.
+    private Selector _clickedSelector;
+    private int _clickedOption;
+
+    private ScreenSelectors(UserSettingsService settings, Selector[] selectors, Func<bool> acceptsInput)
     {
         _settings = settings;
         _selectors = selectors;
+        _acceptsInput = acceptsInput;
 
         for (int i = 0; i < selectors.Length; i++)
         {
             var selector = selectors[i];
             Choose(selector, selector.Setting == null ? 0 : selector.IndexOf(settings.GetValue(selector.Setting)));
+
+            for (int j = 0; j < selector.Options.Length; j++)
+            {
+                if (selector.Options[j].Button is { } button)
+                {
+                    int option = j;
+                    button.OnLeftClicked += (_, _) => RememberClick(selector, option);
+                }
+            }
         }
 
         if (_settings != null)
@@ -35,8 +50,10 @@ internal sealed class ScreenSelectors
     /// <param name="window">The loaded window.</param>
     /// <param name="context">What the screen asks of the game.</param>
     /// <param name="findCommand">The entry of <c>ui_commands</c> of a name, or null.</param>
+    /// <param name="acceptsInput">False while the screen drops the clicks it gets.</param>
     /// <exception cref="InvalidOperationException">A selector is refused. The message names it, not the envelope.</exception>
-    public static ScreenSelectors Read(UIScreenAsset asset, MGWindow window, UIScreenActionContext context, Func<string, UIScreenCommandData> findCommand)
+    public static ScreenSelectors Read(
+        UIScreenAsset asset, MGWindow window, UIScreenActionContext context, Func<string, UIScreenCommandData> findCommand, Func<bool> acceptsInput)
     {
         if (asset.Selectors.Count == 0)
         {
@@ -55,7 +72,7 @@ internal sealed class ScreenSelectors
         }
 
         CheckTogether(asset, selectors);
-        return new ScreenSelectors(context.UserSettings, selectors);
+        return new ScreenSelectors(context.UserSettings, selectors, acceptsInput);
     }
 
     /// <summary>Stops following the settings. To call when the screen goes away: the service outlives it.</summary>
@@ -64,6 +81,85 @@ internal sealed class ScreenSelectors
         if (_settings != null)
         {
             _settings.SettingChanged -= OnSettingChanged;
+        }
+    }
+
+    /// <summary>True when a selector is on this element. Allocates nothing: it is asked every frame.</summary>
+    public bool IsOn(MGElement element) => Find(element) != null;
+
+    /// <summary>
+    /// Chooses the option before (-1) or after (1) the chosen one, for the selector on <paramref name="element"/>. Past an end
+    /// it goes to the other one, or stays when the selector does not wrap.
+    /// </summary>
+    public void Step(MGElement element, int direction)
+    {
+        if (Find(element) is not { } selector)
+        {
+            return;
+        }
+
+        int count = selector.Options.Length;
+        int option = selector.Chosen + direction;
+
+        if (selector.Wraps)
+        {
+            option = (option + count) % count;
+        }
+
+        if (option >= 0 && option < count)
+        {
+            Pick(selector, option);
+        }
+    }
+
+    /// <summary>
+    /// Chooses the option whose button was clicked since the last call. Not inside the click: a change of setting calls the
+    /// game, and nothing of a screen runs inside MGUI's input handling.
+    /// </summary>
+    public void ApplyClick()
+    {
+        if (_clickedSelector is { } selector)
+        {
+            _clickedSelector = null;
+            Pick(selector, _clickedOption);
+        }
+    }
+
+    private void RememberClick(Selector selector, int option)
+    {
+        if (_acceptsInput())
+        {
+            _clickedSelector = selector;
+            _clickedOption = option;
+        }
+    }
+
+    private Selector Find(MGElement element)
+    {
+        if (element != null)
+        {
+            for (int i = 0; i < _selectors.Length; i++)
+            {
+                if (_selectors[i].Element == element)
+                {
+                    return _selectors[i];
+                }
+            }
+        }
+
+        return null;
+    }
+
+    private void Pick(Selector selector, int option)
+    {
+        if (selector.Setting == null)
+        {
+            Choose(selector, option);
+        }
+        else
+        {
+            // The markers follow through the event.
+            _settings.SetValue(selector.Setting, selector.Options[option].Value);
         }
     }
 

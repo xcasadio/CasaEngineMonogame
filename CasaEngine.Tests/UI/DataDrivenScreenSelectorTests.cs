@@ -28,10 +28,10 @@ public sealed class DataDrivenScreenSelectorTests : IDisposable
             <Button Name="rowBusy" Content="Busy" CommandName="Ping" />
             <StackPanel Name="group" Orientation="Horizontal">
               <TextBlock Name="focusOn" Text="Focus" />
-              <TextBlock Name="stereoOn" Text="Stereo" />
-              <TextBlock Name="monoOn" Text="Mono" />
-              <TextBlock Name="oneOn" Text="One" />
-              <TextBlock Name="twoOn" Text="Two" />
+              <TextBlock Name="stereoOn" Visibility="Hidden" Text="Stereo" />
+              <TextBlock Name="monoOn" Visibility="Hidden" Text="Mono" />
+              <TextBlock Name="oneOn" Visibility="Hidden" Text="One" />
+              <TextBlock Name="twoOn" Visibility="Hidden" Text="Two" />
               <Button Name="pickOne" Content="1" />
               <Button Name="pickTwo" Content="2" />
             </StackPanel>
@@ -54,7 +54,7 @@ public sealed class DataDrivenScreenSelectorTests : IDisposable
     {
         File.WriteAllText(Path.Combine(_root, "screen.xaml"), Markup);
         (_desktop, _runtime) = HeadlessUiTestHarness.NewDesktop(1024, 768);
-        _navigation = new UINavigationInput(_desktop, Mapping());
+        _navigation = new UINavigationInput(_desktop, Mapping()) { CancelNotHandled = () => (_stack.Top as DataDrivenScreen)?.ReportCancel() };
         _settings.Declare(UserSettingsAssetTests.Load("""
             [ { "name": "audio.output", "type": "choice", "values": [ "stereo", "mono" ], "default": "mono" },
               { "name": "game.hints", "type": "boolean", "default": true } ]
@@ -157,7 +157,159 @@ public sealed class DataDrivenScreenSelectorTests : IDisposable
         Assert.Equal("stereo one", Shown(screen));
     }
 
+    // ---- Left, right and the mouse ----
+
+    [Theory]
+    [InlineData("all")]
+    [InlineData("vertical")]
+    public void LeftAndRight_ChangeTheFocusedSelector_AndLoop_WithoutMovingTheFocus(string directions)
+    {
+        var envelope = Envelope(Sound, Player);
+        envelope["navigation_directions"] = directions;
+        var screen = Open(envelope);
+        Assert.Same(Element(screen, "rowSound"), _desktop.FocusedKeyboardHandler);
+
+        Tap(Keys.Right);
+        Assert.Equal("stereo one", Shown(screen));
+        Assert.Equal("stereo", _settings.GetValue("audio.output"));
+        Tap(Keys.Left);
+        Assert.Equal("mono one", Shown(screen));
+        Assert.Same(Element(screen, "rowSound"), _desktop.FocusedKeyboardHandler);
+
+        Tap(Keys.Down);
+        Tap(Keys.Left);
+        Assert.Equal("mono two", Shown(screen));
+        Assert.Same(Element(screen, "rowPlayer"), _desktop.FocusedKeyboardHandler);
+    }
+
+    [Fact]
+    public void ASelectorThatDoesNotWrap_StopsAtItsEnds()
+    {
+        var player = JObject.Parse(Player);
+        player["element"] = "rowSound";
+        player["wrap"] = false;
+        var screen = Open(Envelope(player.ToString()));
+
+        Tap(Keys.Left);
+        Assert.Equal("one", Shown(screen));
+        Tap(Keys.Right);
+        Tap(Keys.Right);
+        Assert.Equal("two", Shown(screen));
+    }
+
+    [Fact]
+    public void AHeldDirection_RepeatsAsTheMappingSays()
+    {
+        int changes = 0;
+        _settings.SettingChanged += _ => changes++;
+        Open(Envelope(Sound));
+
+        Frames(1, Keys.Right);
+        Assert.Equal(1, changes);
+        Frames(120, Keys.Right);
+
+        Assert.InRange(changes, 3, 60);
+    }
+
+    [Fact]
+    public void AnElementThatIsNoSelector_KeepsTheNavigationOfTheScreen()
+    {
+        var envelope = Envelope(Sound, Player);
+        envelope["default_focus"] = "pickOne";
+        var screen = Open(envelope);
+
+        Tap(Keys.Right);
+
+        Assert.Same(Element(screen, "pickTwo"), _desktop.FocusedKeyboardHandler);
+        Assert.Equal("mono one", Shown(screen));
+    }
+
+    [Fact]
+    public void LeftAndRight_ChangeNothing_WhileACommandWaits()
+    {
+        var envelope = Envelope(Sound);
+        ((JArray)envelope["ui_commands"]).Add(JObject.Parse("""
+            { "name": "Leave", "actions": [
+              { "type": "fade_screen", "layer": "AboveUI", "blend_mode": "Subtractive", "from": [ 0, 0, 0 ], "to": [ 255, 255, 255 ], "duration_seconds": 0.5 },
+              { "type": "wait_fade" } ] }
+            """));
+        envelope["cancel_command"] = "Leave";
+        var screen = Open(envelope);
+        Tap(Keys.X);
+        Assert.True(screen.IsCommandSuspended);
+
+        Tap(Keys.Right);
+        Assert.Equal("mono", Shown(screen));
+
+        _isFadeRunning = false;
+        Frames(2);
+        Tap(Keys.Right);
+        Assert.Equal("stereo", Shown(screen));
+    }
+
+    [Fact]
+    public void AScreenUnderAnotherOne_KeepsItsValues()
+    {
+        var below = Open(Envelope(Player));
+        Element(below, "rowPlayer").Focus(KeyboardFocusSource.Programmatic);
+        Frames(2);
+        var above = Build(Envelope());
+        _stack.PushBuilt(above);
+
+        Tap(Keys.Right);
+
+        Assert.Equal("one", Shown(below));
+    }
+
+    [Fact]
+    public void AClickOnTheButtonOfAnOption_ChoosesIt_WhenTheScreenIsAtTheTop()
+    {
+        var screen = Open(Envelope(Player));
+
+        Click(screen, "pickTwo");
+        Assert.Equal("two", Shown(screen));
+
+        _stack.PushBuilt(Build(Envelope()));
+        Click(screen, "pickOne");
+        Assert.Equal("two", Shown(screen));
+    }
+
+    [Fact]
+    public void ASelector_AllocatesNothingPerFrame()
+    {
+        Open(Envelope(Sound, Player));
+        Assert.True(_stack.IsHorizontalCaptured);
+        var time = TimeSpan.FromSeconds(60);
+        Func<KeyButton, bool> isHeld = static _ => false;
+
+        for (int i = 0; i < 10; i++)
+        {
+            Read(i);
+        }
+
+        long allocated = AllocationWindow.Start();
+        for (int i = 10; i < 130; i++)
+        {
+            Read(i);
+        }
+
+        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - allocated);
+
+        void Read(int frame)
+        {
+            _navigation.IsHorizontalCaptured = _stack.IsHorizontalCaptured;
+            _navigation.Update(time + TimeSpan.FromMilliseconds(16 * frame), isHeld);
+        }
+    }
+
     // ---- Helpers ----
+
+    /// <summary>What a mouse click ends as, once MGUI found the button under the pointer.</summary>
+    private void Click(DataDrivenScreen screen, string name)
+    {
+        Assert.True(((MGButton)Element(screen, name)).TryHandleNavigationAction(UINavigationAction.Submit));
+        Frames(1);
+    }
 
     private const string Sound = """
         { "element": "rowSound", "setting": "audio.output",
@@ -181,6 +333,7 @@ public sealed class DataDrivenScreenSelectorTests : IDisposable
     {
         ["id"] = "7a1c2f50-3a51-4a0e-9a53-0d6a0f0e7c11",
         ["name"] = "menu",
+        ["default_focus"] = "rowSound",
         ["ui_commands"] = JArray.Parse("""
             [ { "name": "Ping", "actions": [ { "type": "open_screen", "target": "Other" } ] },
               { "name": "Quit", "actions": [ { "type": "quit" } ] } ]
