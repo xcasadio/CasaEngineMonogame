@@ -62,7 +62,8 @@ internal sealed class HeadlessGame : Game, IObservableUpdate
 /// MonoGame records the thread that first touches it as its "UI thread" and <c>GraphicsDevice</c> draw calls throw on any other
 /// thread, so all MonoGame work (device creation, drawing, GetData, disposal)
 /// goes through <see cref="Invoke(Action)"/> on one long-lived background thread, whichever thread xunit runs a test on. The
-/// same thread runs the actions MonoGame queues for its UI thread (<c>Threading.Run()</c>), after each work item and while idle.</summary>
+/// same thread runs the actions MonoGame queues for its UI thread (<c>Threading.Run()</c>) and processes the events of the
+/// SDL window it owns, after each work item and while idle.</summary>
 internal sealed class GpuDeviceHost
 {
     public static readonly GpuDeviceHost Instance = new();
@@ -75,9 +76,16 @@ internal sealed class GpuDeviceHost
 
     private HeadlessGame _game;
     private Action _pumpMonoGameQueue;
+    private Func<int> _pumpSdlEvents;
 
     private GpuDeviceHost()
     {
+        // SDL's raw-input joystick driver makes Windows queue one input handle per report of every HID game device to the
+        // thread that owns the SDL window. A test never reads a physical device, and a work item that keeps this thread busy
+        // delays PumpSdlEvents: with the driver on, the USER objects of the process still grow during a long work item
+        // (docs/audits/testhost-user-object-exhaustion.md). SDL reads the hint from the environment when it starts.
+        Environment.SetEnvironmentVariable("SDL_JOYSTICK_RAWINPUT", "0");
+
         _thread = new Thread(RunLoop) { IsBackground = true, Name = "CasaEngine-GPU-Test-Thread" };
         _thread.Start();
         _probe = new Lazy<(bool, string)>(Probe, LazyThreadSafetyMode.ExecutionAndPublication);
@@ -193,6 +201,28 @@ internal sealed class GpuDeviceHost
 
         _pumpMonoGameQueue ??= ResolveMonoGameQueuePump();
         _pumpMonoGameQueue();
+        PumpSdlEvents();
+    }
+
+    /// <summary>Processes the Windows messages of the SDL window this thread owns. <c>RunOneFrame()</c> never enters
+    /// MonoGame's run loop, so nothing else does it, and unprocessed input messages each hold a USER object of the test
+    /// process, whose quota of 10 000 takes the Windows shell down when it is reached
+    /// (docs/audits/testhost-user-object-exhaustion.md).</summary>
+    private void PumpSdlEvents()
+    {
+        _pumpSdlEvents ??= ResolveSdlEventPump();
+        _pumpSdlEvents();
+    }
+
+    // MonoGame 3.8.5.1 keeps SDL_PumpEvents in a static delegate field of its internal Sdl type; its delegate returns an int.
+    private static Func<int> ResolveSdlEventPump()
+    {
+        var pump = typeof(Game).Assembly
+            .GetType("Sdl", throwOnError: true)
+            .GetField("PumpEvents", BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public)
+            ?.GetValue(null) as Delegate
+            ?? throw new InvalidOperationException("MonoGame's Sdl.PumpEvents was not found: the GPU test thread cannot process the events of its window.");
+        return (Func<int>)Delegate.CreateDelegate(typeof(Func<int>), pump, pump.GetType().GetMethod("Invoke")!);
     }
 
     private static Action ResolveMonoGameQueuePump()

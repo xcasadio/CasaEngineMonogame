@@ -62,6 +62,18 @@ turn of its loop. Same protocol as section 3.
 | `Rendering` | 2 163 passed, 17 s | 303, no growth | normal |
 | `Video` | 372 passed | 169 | normal |
 
+The pump alone is not enough. With the pump committed, the `UI` group was stopped by the watchdog at 2 245 USER
+objects after 198 tests: the curve is flat while the thread pumps and rises at the usual rate during each work item
+that keeps the GPU test thread busy for more than a second.
+
+## 4b. Source of the messages
+
+Same code, pump disabled, environment variable `SDL_JOYSTICK_RAWINPUT=0`: 14 USER objects, flat, for `Core` (23 tests)
+and `Physics` (733 tests). With `SDL_JOYSTICK_HIDAPI=0` instead: no change, 2 128 and killed. The source is
+therefore SDL's raw-input joystick driver: it registers the window for the raw input of HID game devices, and Windows
+queues one input handle, a USER object, per device report for the thread that owns the window. The rate depends on
+the devices plugged into the machine.
+
 ## 5. Affected tests
 
 No test in particular: the leak starts at discovery and depends only on how long the process lives. Any run of
@@ -70,12 +82,25 @@ without any graphics test. Tests fail or crash only as a consequence, once the q
 
 ## 6. Not established
 
-- Which messages accumulate (raw input, HID device detection, something else). What is established is the pair of
-  measurements: without a pump the USER objects grow, with a pump they stay bounded.
+- Which device of this machine sends the reports, and whether a machine without any HID game device leaks at all.
 - Any link with the 171 graphics initialisation failures.
 - Whether `PumpEvents` alone lets SDL's internal event queue grow; the final validation of the change records the
   memory of the process.
 
 ## 7. Measurements after the fix
 
-Filled in by the tasks of the OpenSpec change.
+Fix of `CasaEngine.Tests`: the GPU test host sets `SDL_JOYSTICK_RAWINPUT=0` before it creates the game, and its
+thread pumps the SDL events after each work item and while idle.
+
+| Filter | Tests | USER objects (max) before | after |
+|---|---|---|---|
+| matches no test | 0 | 878 | 14 |
+| `Core` | 23 | 956 | 14 |
+| `Physics` | 733 | 2 213, killed | 14 |
+| `Rendering` | 2 163, 20 s | not measured | 14 |
+| `Video` | 372 | not measured | 18 |
+| `UI` | 809, 43 s | not measured | 18 |
+
+Regression tests: `CasaEngine.Tests/UI/Backend/GpuDeviceHostResourceTests.cs`. Negative controls: with both barriers
+off the watchdog stops the process; with the driver on and the pump active, the busy-thread test fails (27 to 1 263
+USER objects in one second).

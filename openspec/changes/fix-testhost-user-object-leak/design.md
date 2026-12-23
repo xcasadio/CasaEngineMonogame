@@ -37,6 +37,16 @@ Contraintes de l'incident, valables pendant tout le chantier : pas de suite comp
 - Écartés : un `PeekMessage` Win32 direct (propre à Windows, alors que SDL sait déjà pomper sa fenêtre) ; un `DllImport` de `SDL_PumpEvents` (il faudrait retrouver la bibliothèque native que MonoGame a déjà chargée) ; ne plus créer de fenêtre du tout (impossible, la création du périphérique de MonoGame passe par la fenêtre de la plateforme).
 - Limite connue : `PumpEvents` déplace les événements dans la file interne de SDL sans la vider. La mémoire du processus est donc relevée dans la validation finale (tâche 5.1) ; si elle croît, la file est vidée par `PollEvent` dans une tâche ajoutée au plan, après accord.
 
+### D1 bis. Le pilote de manettes « raw input » de SDL est désactivé dans les tests (ajout du 2026-12-23, tâche 2.1)
+
+Mesuré pendant la tâche 2.1 : la pompe de D1 ne suffit pas. Un travail qui occupe le thread GPU plus d'une seconde retarde la pompe, et le groupe `UI` a été arrêté par le chien de garde à 2 245 objets USER, pompe active. Mesuré ensuite : avec la variable d'environnement `SDL_JOYSTICK_RAWINPUT=0` et sans pompe, le maximum reste à 14. La source est donc le pilote de manettes « raw input » de SDL : Windows met en file un handle d'entrée par rapport de périphérique HID de jeu, pour le thread qui possède la fenêtre.
+
+L'hôte GPU des tests pose `SDL_JOYSTICK_RAWINPUT=0` dans l'environnement du processus avant de créer le jeu. La pompe de D1 reste, comme seconde barrière pour les autres messages de la fenêtre.
+
+- Pourquoi : aucun test ne lit un périphérique physique ; les pilotes XInput, DirectInput et HIDAPI de SDL ne sont pas touchés.
+- Écarté : compter sur la seule pompe et découper les travaux longs (il faudrait modifier les tests eux-mêmes).
+- Portée : le processus de test seulement. Le jeu et l'éditeur font tourner la boucle de MonoGame, qui pompe ; rien n'y est changé.
+
 ### D2. Le périphérique est créé au premier test graphique, plus à la découverte
 
 Les constructeurs de `GpuFactAttribute` et `GpuTheoryAttribute` ne lisent plus l'hôte. `GpuDeviceHost.Invoke` s'assure du périphérique à son premier appel ; s'il est indisponible, le test est ignoré à l'exécution avec la raison.
