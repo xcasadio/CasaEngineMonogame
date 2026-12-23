@@ -1,6 +1,6 @@
 # Tasks
 
-Changement proposé le 2026-12-23, en attente de l'approbation et du lancement de l'auteur, avec les réponses aux questions O1 à O9 de `design.md` (les specs suivent les recommandations). Branche `chantier/dialogue-continue-and-ui-scale`, créée depuis `main` = `59e3f0065`. Chaque tâche cochée correspond à un commit qui inclut la mise à jour de ce fichier. L'icône donne le statut : ⏳ Todo, 🚧 In progress, 🧪 Needs testing, ✅ Done (case cochée), ⚠️ Blocked (question écrite sous la tâche, arrêt). Builds : `dotnet build CasaEngine.MonoGame.sln` et, si `CasaEngine.EditorServices` est touché, `dotnet build CasaEngine.Editor.MonoGame.sln`. Tests : `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj`.
+Changement proposé le 2026-12-23, approuvé et lancé le 2026-12-23 avec les recommandations O1 à O9 (`design.md`, « Réponses de l'auteur »). Branche `chantier/dialogue-continue-and-ui-scale`, créée depuis `main` = `59e3f0065`. Chaque tâche cochée correspond à un commit qui inclut la mise à jour de ce fichier. L'icône donne le statut : ⏳ Todo, 🚧 In progress, 🧪 Needs testing, ✅ Done (case cochée), ⚠️ Blocked (question écrite sous la tâche, arrêt). Builds : `dotnet build CasaEngine.MonoGame.sln` et, si `CasaEngine.EditorServices` est touché, `dotnet build CasaEngine.Editor.MonoGame.sln`. Tests : `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj`.
 
 ## 1. Vérifications et ADR
 

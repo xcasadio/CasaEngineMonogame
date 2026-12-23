@@ -84,3 +84,17 @@ Aucune migration de données. API additives ; le défaut de `ContinueOnSubmit` (
 | O7 | Écran de code qui suit l'échelle : (a) choix par écran (propriété virtuelle, faux par défaut ; vrai pour `DialogueScreen`) ; (b) tout `XamlUIScreenBase` d'un projet `ScaleUI` | **(a)** : pas de changement silencieux des écrans existants ; une fenêtre placée par alignement est refusée comme pour `DataDrivenScreen`. |
 | O8 | Échelle du balisage de remplacement de la boîte : (a) multipliée par le facteur (spec « Échelle du balisage de remplacement ») ; (b) remplacée par le facteur | **(a)** : le balisage garde son sens actuel. |
 | O9 | Un appui pendant l'ouverture animée : (a) ignoré (navigation suspendue, comportement actuel) ; (b) retenu et appliqué à la fin de l'ouverture | **(a)** : ce que font les moteurs cités ; (b) demanderait une file d'entrée. |
+
+## Réponses de l'auteur (2026-12-23)
+
+Changement approuvé et lancé avec toutes les recommandations (décision consignée par le projet demandeur) :
+
+- **O1** (a) : la boîte consomme `Submit` par défaut (`ContinueOnSubmit` vrai) : terminer la frappe, puis demander la suite ou fermer, `Closed` levé.
+- **O2** : boîte non modale hors périmètre ; la tâche 3.2 est retirée.
+- **O3** (a) : sans mapping d'UI, la boîte n'avance pas d'elle-même ; documenté.
+- **O4** (a) : échelle portée par chaque écran, sur l'échelle de sa fenêtre.
+- **O5** (a) : aide de liaison avec `YarnDialogueRunner` dans ce changement.
+- **O6** (a) : variante du crochet qui reçoit l'action, l'ancienne gardée.
+- **O7** (a) : choix par écran, désactivé par défaut, activé pour la boîte de dialogue.
+- **O8** (a) : échelle du balisage multipliée par le facteur.
+- **O9** (a) : un appui pendant l'ouverture animée est ignoré.
