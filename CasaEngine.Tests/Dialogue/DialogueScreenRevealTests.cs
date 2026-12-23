@@ -266,6 +266,49 @@ public sealed class DialogueScreenRevealTests
         Assert.Equal(2, screen.VisibleCharacterLimitForTests);
     }
 
+    [Fact]
+    public void ASpaceOfTheYarnLine_ReachesTheTextBlock_AsItsSpaceTag_AndTypesNoCharacter()
+    {
+        var screen = Open(60f);
+
+        DialogueLine line = YarnLineTextParser.Parse("Hi[space=8/]there");
+        _service.ShowLine(line);
+
+        Assert.Equal("Hithere", line.Text);
+        Assert.Equal("Hi[space=8]there", screen.LineTextForTests);
+        Advance(screen, TimeSpan.FromSeconds(6.5 / 60d));
+        Assert.Equal(6, screen.VisibleCharacterLimitForTests);
+        Advance(screen, TimeSpan.FromSeconds(1 / 60d));
+        Assert.False(screen.IsRevealing);
+    }
+
+    [Fact]
+    public void ASpaceAfterABackslash_IsPutBeforeIt_SoTheBackslashDoesNotEscapeTheTag()
+    {
+        var screen = Open();
+        var space = new DialogueMarkupAttribute("space", 2, 0, new Dictionary<string, object> { ["space"] = 12 });
+
+        _service.ShowLine(new DialogueLine("a\\b", string.Empty, new[] { space }));
+
+        Assert.Equal("a[space=12]\\b", screen.LineTextForTests);
+    }
+
+    [Fact]
+    public void SpacesAtTheEndAndAtTheSamePlace_AreAllPassedOn_InTheirOrder()
+    {
+        var screen = Open();
+        var attributes = new[]
+        {
+            new DialogueMarkupAttribute("space", 1, 0, new Dictionary<string, object> { ["space"] = 3 }),
+            new DialogueMarkupAttribute("space", 1, 0, new Dictionary<string, object> { ["space"] = 4 }),
+            new DialogueMarkupAttribute("space", 2, 0, new Dictionary<string, object> { ["space"] = 5 }),
+        };
+
+        _service.ShowLine(new DialogueLine("ab", "Bob", attributes));
+
+        Assert.Equal("[b]Bob[/b]\na[space=3][space=4]b[space=5]", screen.LineTextForTests);
+    }
+
     private DialogueScreen Open(float charactersPerSecond = 0f) => OpenOn(_service, charactersPerSecond, out _);
 
     private DialogueScreen OpenOn(DialogueService service, float charactersPerSecond, out DialogueService used)

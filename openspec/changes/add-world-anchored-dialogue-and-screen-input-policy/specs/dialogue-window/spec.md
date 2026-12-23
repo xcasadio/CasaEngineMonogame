@@ -66,6 +66,20 @@ Un attribut auto-fermant `pause` de valeur s, en secondes, positive ou nulle, SH
 - **WHEN** la ligne `abc[pause=1/]` est tapée à 10 caractères par seconde
 - **THEN** `abc` est visible à 0,3 s et la fin de la frappe n'est signalée qu'à 1,3 s
 
+### Requirement: Espace fixe par balisage
+
+Un attribut auto-fermant `space` de valeur n, nombre entier de 1 à 9999, SHALL devenir à sa position un espace horizontal de n pixels de mise en page dans le texte de la boîte, sans compter de caractère pour la frappe. Une autre valeur SHALL refuser la ligne comme une vitesse invalide.
+
+#### Scenario: Espace transmis au texte
+
+- **WHEN** la ligne `Hi[space=8/]there` est tapée à 60 caractères par seconde
+- **THEN** le texte de la boîte contient un espace de 8 pixels entre `Hi` et `there`, et la frappe compte 7 caractères
+
+#### Scenario: Espace invalide
+
+- **WHEN** un attribut `space` vaut 0, plus de 9999, un nombre décimal ou n'est pas un nombre
+- **THEN** la ligne est refusée avec une erreur qui nomme l'attribut et sa valeur, avant que l'état du dialogue ne change
+
 ### Requirement: Fin et saut de la frappe
 
 La boîte SHALL indiquer si une frappe est en cours, SHALL permettre au jeu de la terminer d'un coup (tous les caractères visibles), et SHALL signaler une seule fois par ligne la fin de la frappe, qu'elle soit atteinte ou sautée. Une nouvelle ligne SHALL recommencer la frappe au début.

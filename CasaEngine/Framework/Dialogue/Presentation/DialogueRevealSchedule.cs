@@ -15,7 +15,9 @@ namespace CasaEngine.Framework.Dialogue.Presentation;
 /// <para/>
 /// Markup: <c>[speed=c]…[/speed]</c> types the characters it covers at c characters per second (c above 0), the innermost
 /// attribute winning when two overlap; <c>[pause=s/]</c> holds the reveal s seconds (0 or more) before the character at its
-/// position, or at the end of the line after the last character. Any other attribute is ignored. A value that is not a number, a speed of 0 or less, or a negative pause makes
+/// position, or at the end of the line after the last character. Any other attribute is ignored, <c>[space=n/]</c> included: the box
+/// hands it to its text block as a tag that counts no character (<see cref="DialogueTextBlockMarkup"/>). A value that is not a number, a speed of 0 or less, a negative pause, or a space
+/// that is not a whole number of pixels from 1 to 9999 makes
 /// the line invalid whatever the speed of the box: <see cref="Validate"/> and <see cref="Reset"/> throw a
 /// <see cref="FormatException"/> that names the attribute and its value, <see cref="TryValidate"/> gives the same message.
 /// <see cref="DialogueService"/> refuses such a line before it changes anything.
@@ -201,7 +203,7 @@ public sealed class DialogueRevealSchedule
     /// Throws when the reveal markup of <paramref name="line"/> is invalid, whatever the speed it would be typed at.
     /// <see cref="DialogueService"/> calls it before a line changes its state.
     /// </summary>
-    /// <exception cref="FormatException">A <c>speed</c> or a <c>pause</c> attribute has an invalid value; the message names it and its value.</exception>
+    /// <exception cref="FormatException">A <c>speed</c>, a <c>pause</c> or a <c>space</c> attribute has an invalid value; the message names it and its value.</exception>
     public static void Validate(DialogueLine line)
     {
         ArgumentNullException.ThrowIfNull(line);
@@ -213,8 +215,8 @@ public sealed class DialogueRevealSchedule
     }
 
     /// <summary>
-    /// False, with a message that names the attribute and its value, when a <c>speed</c> or a <c>pause</c> attribute of the line
-    /// has an invalid value. Allocates only for an invalid line.
+    /// False, with a message that names the attribute and its value, when a <c>speed</c>, a <c>pause</c> or a <c>space</c>
+    /// (<see cref="DialogueTextBlockMarkup"/>) attribute of the line has an invalid value. Allocates only for an invalid line.
     /// </summary>
     public static bool TryValidate(string text, IReadOnlyList<DialogueMarkupAttribute> attributes, out string error)
     {
@@ -239,6 +241,11 @@ public sealed class DialogueRevealSchedule
                     error = InvalidValue(text, attribute, PauseAttributeName, "a number of seconds, 0 or more");
                     return false;
                 }
+            }
+            else if (attribute.Name == DialogueTextBlockMarkup.SpaceAttributeName && !DialogueTextBlockMarkup.IsValidSpace(attribute))
+            {
+                error = DialogueTextBlockMarkup.InvalidSpace(text, attribute);
+                return false;
             }
         }
 

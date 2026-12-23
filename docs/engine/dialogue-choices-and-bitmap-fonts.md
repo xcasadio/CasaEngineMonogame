@@ -2,7 +2,7 @@
 
 > **Status:** Implemented
 > **Verified against:** `088fd33f0`
-> **Summary:** Generic choice state of the dialogue pipeline (`DialogueService`, `IDialoguePresenter`, `DialogueScreen`), registration of fixed-size bitmap fonts in the MGUI text engine, replacement of the dialogue box markup by a project asset, the typed reveal of a line (`CharactersPerSecond`, `[speed]`, `[pause]`), a box anchored on a world point with a tail (`Anchor`, `TailSide`), and its opening and closing animations (`OpenAnimation`, `CloseAnimation`).
+> **Summary:** Generic choice state of the dialogue pipeline (`DialogueService`, `IDialoguePresenter`, `DialogueScreen`), registration of fixed-size bitmap fonts in the MGUI text engine, replacement of the dialogue box markup by a project asset, the typed reveal of a line (`CharactersPerSecond`, `[speed]`, `[pause]`, `[space]`), a box anchored on a world point with a tail (`Anchor`, `TailSide`), and its opening and closing animations (`OpenAnimation`, `CloseAnimation`).
 > **Code:** `CasaEngine/Framework/Dialogue/` (`DialogueService`, `IDialoguePresenter`, `DialogueScreen`, `DialogueRevealSchedule`, `DialogueAnchor`, `DialogueWindowAnimation`), `CasaEngine/Framework/UI/UIWorldProjection.cs`, `MGUI/MGUI.FontStashSharp/FontStashSharpTextEngine.cs`, `ProjectSettings.DialogueScreenAsset`
 
 Mécanisme générique du pipeline de dialogue (`DialogueService` / `IDialoguePresenter` /
@@ -235,12 +235,16 @@ if (screen.IsRevealing) screen.CompleteReveal(); else runner.Continue();
     l'emporte ;
   - `[pause=s/]` suspend la frappe s secondes (s >= 0) avant le caractère à sa position ; en fin de ligne, elle retarde la
     fin de la frappe (`IsRevealing` reste vrai, `RevealCompleted` vient s secondes après le dernier caractère) ;
-  - une valeur invalide (pas un nombre, `speed` <= 0, `pause` < 0) refuse la ligne, quelle que soit la vitesse de la boîte :
+  - une valeur invalide (pas un nombre, `speed` <= 0, `pause` < 0, `space` hors des entiers 1 à 9999) refuse la ligne, quelle que soit la vitesse de la boîte :
     `DialogueService.ShowLine` et `TryOpen` lèvent une `FormatException` qui nomme l'attribut et sa valeur
     (`DialogueRevealSchedule.Validate`) avant de changer l'état, la ligne courante ou de lever un événement ; l'erreur
     atteint donc l'appelant, jamais un abonné. `YarnDialogueRunner` arrête alors le dialogue, comme pour un gestionnaire
     de commande qui lève. Une boîte servie par un autre présentateur qui ne vérifie pas avertit une fois et montre la ligne
     entière ;
+  - `[space=n/]` (n entier de 1 à 9999) devient à sa position la balise `[space=n]` du texte formaté de MGUI (MGUI
+    ADR-0047) : un espace horizontal de n pixels de mise en page, qui ne compte aucun caractère et ne change donc pas la
+    frappe (`DialogueTextBlockMarkup.WithSpaceTags`). Une balise qui suivrait une barre oblique inverse est posée avant
+    la suite de barres, qui l'échapperait sinon. Une autre valeur refuse la ligne comme une vitesse invalide ;
   - tout autre attribut est ignoré par la frappe.
 - **Fin et saut.** `IsRevealing` dit si des caractères restent cachés ; `CompleteReveal()` les montre tous d'un coup ;
   `RevealCompleted` est levé une fois par ligne, fin atteinte, sautée, ou ligne montrée d'un coup (pas pour une ligne

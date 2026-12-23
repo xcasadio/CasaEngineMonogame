@@ -144,4 +144,26 @@ public sealed class DialogueServiceTests
         Assert.True(service.CurrentLine.IsEmpty);
         Assert.Equal(0, events);
     }
+
+    [Theory]
+    [InlineData("ab[space=0/]cd")]
+    [InlineData("ab[space=10000/]cd")]
+    [InlineData("ab[space=2.5/]cd")]
+    [InlineData("ab[space=wide/]cd")]
+    [InlineData("ab[space/]cd")]
+    public void ShowLine_InvalidSpaceWidth_IsRefusedBeforeAnythingChanges(string raw)
+    {
+        var service = new DialogueService();
+        var first = new DialogueLine("First.");
+        service.TryOpen(first);
+        int events = 0;
+        service.StateChanged += (_, _) => events++;
+        service.PresentationChanged += (_, _) => events++;
+
+        FormatException error = Assert.Throws<FormatException>(() => service.ShowLine(YarnLineTextParser.Parse(raw)));
+
+        Assert.Contains("'space'", error.Message);
+        Assert.Same(first, service.CurrentLine);
+        Assert.Equal(0, events);
+    }
 }

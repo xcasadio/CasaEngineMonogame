@@ -56,6 +56,8 @@ public sealed class DialogueScreen : XamlUIScreenBase
 
     private MGStackPanel _contentPanel;
     private MGTextBlock _lineText;
+    // The text of the current line as the text block is given it, its space attributes turned into tags.
+    private string _blockLineText = string.Empty;
     private MGStackPanel _choicesPanel;
     private readonly List<MGButton> _choiceButtons = new();
     private MGButton _closeButton;
@@ -1008,17 +1010,20 @@ public sealed class DialogueScreen : XamlUIScreenBase
             if (DialogueRevealSchedule.TryValidate(line.Text, line.Attributes, out string error))
             {
                 _reveal.Reset(line.Text, line.Attributes, _charactersPerSecond);
+                // [space=n/] of the line becomes the space tag of the text block, which counts no character (DialogueTextBlockMarkup).
+                _blockLineText = DialogueTextBlockMarkup.WithSpaceTags(line.Text, line.Attributes);
             }
             else
             {
                 Logs.WriteWarning($"DialogueScreen: {error} The line is shown whole.");
                 _reveal.Reset(line.Text, NoAttributes, 0f);
+                _blockLineText = line.Text;
             }
         }
 
         if (_lineText != null)
         {
-            string text = line.Speaker.Length == 0 ? line.Text : $"[b]{line.Speaker}[/b]\n{line.Text}";
+            string text = line.Speaker.Length == 0 ? _blockLineText : $"[b]{line.Speaker}[/b]\n{_blockLineText}";
             _lineText.SetText(text, MGTextInvalidationMode.ReflowLocal);
         }
 
@@ -1093,6 +1098,8 @@ public sealed class DialogueScreen : XamlUIScreenBase
     }
 
     internal int? VisibleCharacterLimitForTests => _lineText?.MaxVisibleCharacters;
+
+    internal string LineTextForTests => _lineText?.Text;
 
     private void RefreshChoices()
     {
