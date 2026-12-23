@@ -1,6 +1,6 @@
 # Tasks
 
-Mêmes règles et builds que `add-subtractive-particle-blend`. **Dernier** changement du chantier, après `add-particle-ribbons-and-stretch`. Tests ciblés : `CasaEngine.Tests.Effects.`. Aucun code avant l'approbation du plan. La clé de la seconde ancre et le numéro de version `.vfx` sont fixés avant la tâche 1.1 (voir `proposal.md`, « Coordination »).
+Mêmes règles et builds que `add-subtractive-particle-blend`. **Dernier** changement du chantier, après `add-particle-ribbons-and-stretch`. Tests ciblés : `CasaEngine.Tests.Effects.`. Aucun code avant l'approbation du plan. La tâche 1.1 attend la fusion du chantier des éléments d'effet : elle en reprend la clé de la seconde ancre et la version de `.vfx` suivante (voir `proposal.md`, « Coordination »).
 
 ## 1. Runtime
 

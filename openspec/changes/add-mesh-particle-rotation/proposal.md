@@ -42,7 +42,7 @@ Pour un émetteur en mode de rendu `Mesh` :
 
 ## Coordination
 
-Le chantier des éléments d'effet donne à un `mesh` de `.vfx` un mode face à la caméra. Loi proposée pour les deux : le modèle prend l'orientation de la caméra, son avant (`Vector3.Forward`, −Z) dans le sens du regard et son haut sur celui de la caméra. Le premier des deux chantiers fusionné apporte la fonction ; l'autre l'utilise.
+Le chantier des éléments d'effet donne à un `mesh` de `.vfx` un mode face à la caméra. Une seule loi pour les deux (décision du coordinateur du 2026-12-24) : le modèle prend l'orientation de la caméra, son avant (`Vector3.Forward`, −Z) dans le sens du regard et son haut sur celui de la caméra. Le premier des deux chantiers fusionné apporte la fonction ; l'autre l'utilise.
 
 ## Capabilities
 

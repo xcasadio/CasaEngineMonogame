@@ -27,7 +27,7 @@ Le `trail` d'un `.vfx` existe (ADR-0380), mais il balaie une bande entre deux po
 - **Mode `line` de l'élément `trail` d'un `.vfx`**, à côté du mode bande actuel. Il suit un point d'ancrage complet ou un autre élément du même effet, avec une largeur variable et la même gigue.
 - **Largeur face à la caméra ou selon un axe donné**, pour les deux rubans : un ruban vertical qui s'amincit derrière un point en orbite, par exemple.
 - **Mélange `subtractive`** autorisé pour un élément `trail`, dans les deux modes.
-- **Formats** : `.particle` version 8, commune au chantier ; **une seule** nouvelle version de `.vfx`, commune à ce changement, à `add-smoothed-trails` et à `add-visual-effect-beam`, dont le numéro est réservé par le coordinateur (voir « Coordination »).
+- **Formats** : `.particle` version 8, commune au chantier ; **une seule** nouvelle version de `.vfx`, commune à ce changement, à `add-smoothed-trails` et à `add-visual-effect-beam`, celle qui suit le dernier numéro du chantier des éléments d'effet (voir « Coordination »).
 - **Éditeur** : tous les réglages dans les deux inspecteurs, avec annulation, sauvegarde et aperçu.
 - **Démonstration** : `ParticleModulesDemo` et `EffectAssetDemo`.
 
@@ -53,7 +53,7 @@ Aucun changement incompatible : un `trail` existant se lit, se dessine et s'écr
 
 ## Coordination
 
-Un autre chantier modifie les éléments de `.vfx`. Fichiers partagés : `VisualEffectElements.cs`, `VisualEffectAsset.cs`, `VisualEffectRuntime.cs`, `VisualEffectValidator.cs`, `VisualEffectAssetJsonSerializer.cs`, `EffectElementRenderState.cs`, `VisualEffectAssetInspectorPanel.cs`, `VisualEffectAssetEditing.cs`, `docs/engine/visual-effects.md`. Recommandation : fusionner cet autre chantier en premier, puis rebaser la partie 3 de ce changement ; elle prend la version suivante. Les parties 1 et 2 ne touchent pas à ces fichiers.
+Un autre chantier modifie les éléments de `.vfx`. Fichiers partagés : `VisualEffectElements.cs`, `VisualEffectAsset.cs`, `VisualEffectRuntime.cs`, `VisualEffectValidator.cs`, `VisualEffectAssetJsonSerializer.cs`, `EffectElementRenderState.cs`, `VisualEffectAssetInspectorPanel.cs`, `VisualEffectAssetEditing.cs`, `docs/engine/visual-effects.md`. Ordre de fusion (décision du coordinateur du 2026-12-24) : scène et cinématiques, éléments d'effet, puis ce chantier. La partie 3 de ce changement se rebase donc sur les éléments d'effet et prend la version de `.vfx` qui suit leur dernier numéro ; ce numéro est lu dans le code à ce moment-là. Les parties 1 et 2 ne touchent pas à ces fichiers.
 
 ## Capabilities
 

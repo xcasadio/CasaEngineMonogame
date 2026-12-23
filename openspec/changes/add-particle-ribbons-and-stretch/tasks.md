@@ -1,6 +1,6 @@
 # Tasks
 
-Mêmes règles et builds que `add-subtractive-particle-blend`. **Quatrième** changement du chantier : il utilise la direction de déplacement d'`add-mesh-particle-rotation`. Tests ciblés : `CasaEngine.Tests.Particles.` et, pour la partie 3, `CasaEngine.Tests.Effects.`. Aucun code avant l'approbation du plan. La partie 3 attend la fusion de l'autre chantier des éléments d'effet et le numéro de version `.vfx` réservé par le coordinateur.
+Mêmes règles et builds que `add-subtractive-particle-blend`. **Quatrième** changement du chantier : il utilise la direction de déplacement d'`add-mesh-particle-rotation`. Tests ciblés : `CasaEngine.Tests.Particles.` et, pour la partie 3, `CasaEngine.Tests.Effects.`. Aucun code avant l'approbation du plan. La partie 3 attend la fusion du chantier des éléments d'effet et prend la version de `.vfx` qui suit son dernier numéro.
 
 ## 1. Panneau étiré
 

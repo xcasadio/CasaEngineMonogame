@@ -25,7 +25,7 @@ Voir `proposal.md` et `specs/visual-effect-beams/spec.md`. Décision enregistré
 
 - **Longueur nulle** : les deux bouts confondus ne dessinent rien.
 - **Un trait vu de bout** : la géométrie commune évite les valeurs non finies, mais le faisceau devient très mince.
-- **Clé de la seconde ancre** : elle dépend de l'autre chantier (voir `proposal.md`, « Coordination »).
+- **Clé de la seconde ancre** : c'est celle du trajet entre deux ancres de l'autre chantier, qui doit être fusionné avant (voir `proposal.md`, « Coordination »).
 
 ## Migration Plan
 

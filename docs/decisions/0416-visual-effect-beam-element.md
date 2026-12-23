@@ -22,4 +22,4 @@ No element of a `.vfx` links two points at the same instant: a `trail` ([ADR-038
 - A straight ray is a beam without jitter.
 - The shape jumps from one draw to the next, without interpolation.
 - A beam does not stop on an obstacle and does not light the scene.
-- The key of the second anchor must be shared with any other element that uses two anchors.
+- The second anchor uses the key of the path between two anchors of the other effect elements, so that work is merged first.

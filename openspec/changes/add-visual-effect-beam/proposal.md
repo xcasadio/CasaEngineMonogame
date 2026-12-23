@@ -30,7 +30,7 @@ Aucun élément de `.vfx` ne relie deux points. Un arc électrique entre deux ma
 
 ## Coordination
 
-Le chantier des éléments d'effet ajoute un trajet entre deux ancres. La seconde ancre du faisceau doit s'écrire comme la sienne. Recommandation : il fusionne en premier, ce changement reprend son nom de clé et son lecteur. Sinon, la clé proposée est `end_anchor`.
+Le chantier des éléments d'effet ajoute un trajet entre deux ancres. La seconde ancre du faisceau porte la même clé que la sienne (décision du coordinateur du 2026-12-24). Il fusionne en premier : ce changement reprend son nom de clé et son lecteur.
 
 ## Capabilities
 
