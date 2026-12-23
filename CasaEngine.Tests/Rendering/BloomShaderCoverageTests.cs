@@ -152,7 +152,7 @@ public class BloomShaderCoverageTests
         int scene = body.IndexOf("scenePipeline.RenderScene(", StringComparison.Ordinal);
         int bloom = body.IndexOf("ApplyBloom(hdrTarget, in frame);", StringComparison.Ordinal);
         int tonemap = body.IndexOf("DrawTonemap(hdrTarget,", StringComparison.Ordinal);
-        int interfaceCompose = body.IndexOf(".Compose(_graphicsDevice, view, in frame)", StringComparison.Ordinal);
+        int interfaceCompose = body.IndexOf(".Compose(_graphicsDevice, view, in composeFrame)", StringComparison.Ordinal);
 
         Assert.True(scene >= 0 && scene < bloom);
         Assert.True(bloom < tonemap);

@@ -80,6 +80,16 @@ public sealed class ScreenEffectService
     public ScreenEffectLayer Layer { get; set; } = ScreenEffectLayer.BelowUI;
 
     /// <summary>
+    /// The explicit order of the overlay among the screen-space layers of the active view (ADR-0391), or null (the default)
+    /// for the order that follows from <see cref="Layer"/>: <see cref="ScreenEffectLayer.BelowUI"/> is a screen-space layer at
+    /// <c>ScreenLayerOrder.Veil</c> (100) under a camera that is not 2D, and keeps its world quad under a 2D camera while every
+    /// other screen-space layer of the view is above 100; <see cref="ScreenEffectLayer.AboveUI"/> draws after the interface.
+    /// When set, the overlay is a screen-space layer at this order under any camera, whatever <see cref="Layer"/>: the
+    /// explicit order wins. A rendering setting like <see cref="Layer"/>: <see cref="Clear"/> leaves it untouched.
+    /// </summary>
+    public int? SortOrder { get; set; }
+
+    /// <summary>
     /// Part of the view the overlay covers, from 0 (nothing) to 1 (the whole view, the default),
     /// anchored to <see cref="WipeEdge"/>. Only the wipe overloads of <see cref="StartFadeFrames(byte,byte,byte,byte,byte,byte,byte,byte,int,SpriteBlendMode,ScreenWipeEdge,float,float)"/>
     /// and <see cref="StartFade(byte,byte,byte,byte,byte,byte,byte,byte,float,SpriteBlendMode,ScreenWipeEdge,float,float)"/>
