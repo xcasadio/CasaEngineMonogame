@@ -1,3 +1,4 @@
+using CasaEngine.Core.Logging;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.UI.MGUI;
 using CasaEngine.Framework.Video;
@@ -40,6 +41,7 @@ public abstract class XamlUIScreenBase : UIScreenBase, IDisposable
 
     // The entries of world_attachments, resolved once the window is loaded.
     private UIWorldAttachmentSlot[] _worldAttachments = Array.Empty<UIWorldAttachmentSlot>();
+    private bool _hasWarnedOfNoCamera;
 
     /// <summary>The window built from the XAML, or null until the screen has been initialized.</summary>
     protected MGWindow Window { get; private set; }
@@ -173,6 +175,84 @@ public abstract class XamlUIScreenBase : UIScreenBase, IDisposable
     private InvalidOperationException InvalidWorldAttachments(string problem, Exception innerException)
         => new($"UIScreen asset '{_assetFilePath}': {problem}", innerException);
 
+    /// <summary>
+    /// Attaches an element of <c>world_attachments</c> to a point of the world, an entity or a bone (ADR-0399). The element shows
+    /// on the next frame drawn, at a constant size, and follows its anchor until it is detached, attached to something else, or
+    /// the screen leaves its stack. Attaching allocates nothing.
+    /// </summary>
+    /// <param name="elementName">The name of the element, as <c>world_attachments</c> gives it.</param>
+    /// <param name="anchor">What the element follows.</param>
+    /// <exception cref="InvalidOperationException">The screen is not loaded, <c>world_attachments</c> has no such element, or the
+    /// entity has no such bone. What the element was attached to is then kept.</exception>
+    public UIWorldAttachment AttachToWorld(string elementName, in UIWorldAnchor anchor)
+    {
+        if (Window == null)
+        {
+            throw new InvalidOperationException($"Screen '{GetType().Name}' attached element '{elementName}' to the world before its XAML was loaded.");
+        }
+
+        foreach (var slot in _worldAttachments)
+        {
+            if (string.Equals(slot.Name, elementName, StringComparison.Ordinal))
+            {
+                AttachToWorld(slot, in anchor);
+                return new UIWorldAttachment(slot);
+            }
+        }
+
+        throw new InvalidOperationException(
+            $"Screen '{GetType().Name}' attached element '{elementName}' to the world, which 'world_attachments' of '{SourceDescription}' does not declare.");
+    }
+
+    private void AttachToWorld(UIWorldAttachmentSlot slot, in UIWorldAnchor anchor)
+    {
+        try
+        {
+            slot.Attach(in anchor);
+        }
+        catch (InvalidOperationException exception)
+        {
+            throw new InvalidOperationException($"UIScreen '{SourceDescription}': element '{slot.Name}' cannot be attached: {exception.Message}", exception);
+        }
+    }
+
+    /// <summary>Puts the attached elements at their place. Called by <see cref="ScreenStack"/> between the layout and the draw.</summary>
+    internal void PlaceWorldAttachments(in Matrix viewProjection, Rectangle surface)
+    {
+        foreach (var slot in _worldAttachments)
+        {
+            slot.Place(in viewProjection, surface, SourceDescription);
+        }
+    }
+
+    /// <summary>Hides the attached elements: the interface is drawn without a camera.</summary>
+    internal void HideWorldAttachments()
+    {
+        foreach (var slot in _worldAttachments)
+        {
+            if (!slot.IsAttached)
+            {
+                continue;
+            }
+
+            slot.HideForThisFrame();
+            if (!_hasWarnedOfNoCamera)
+            {
+                _hasWarnedOfNoCamera = true;
+                Logs.WriteWarning($"UIScreen '{SourceDescription}': its elements attached to the world stay hidden, its interface is drawn without a camera.");
+            }
+        }
+    }
+
+    /// <summary>Ends every attachment and lets go of the entities. The elements can be attached again.</summary>
+    internal void EndWorldAttachments()
+    {
+        foreach (var slot in _worldAttachments)
+        {
+            slot.End();
+        }
+    }
+
     /// <summary>True when <paramref name="element"/> is an entry of <c>world_attachments</c>, attached now or not.</summary>
     private protected bool IsWorldAttachment(MGElement element) => Array.Exists(_worldAttachments, slot => ReferenceEquals(slot.Element, element));
 
@@ -297,6 +377,7 @@ public abstract class XamlUIScreenBase : UIScreenBase, IDisposable
     /// </summary>
     public virtual void Dispose()
     {
+        EndWorldAttachments();
         Window?.RemoveDataBindings(IncludeChildren: true);
         _assetHandle?.Dispose();
     }

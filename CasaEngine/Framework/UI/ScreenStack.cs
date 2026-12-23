@@ -110,6 +110,7 @@ public sealed class ScreenStack
         var screen = _screens[^1];
         _screens.RemoveAt(_screens.Count - 1);
         screen.Hide();
+        EndWorldAttachments(screen);
 
         foreach (var w in screen.GetWindows())
             _root.Desktop.Windows.Remove(w);
@@ -126,6 +127,7 @@ public sealed class ScreenStack
         }
 
         screen.Hide();
+        EndWorldAttachments(screen);
         foreach (var w in screen.GetWindows())
             _root.Desktop.Windows.Remove(w);
     }
@@ -135,6 +137,38 @@ public sealed class ScreenStack
     {
         while (_screens.Count > 0)
             Pop();
+    }
+
+    /// <summary>Not left to <see cref="IUIScreen.Hide"/>, which a screen can override without calling its base (ADR-0399).</summary>
+    internal static void EndWorldAttachments(IUIScreen screen) => (screen as XamlUIScreenBase)?.EndWorldAttachments();
+
+    /// <summary>
+    /// Puts the elements attached to the world by every <see cref="XamlUIScreenBase"/> on the stack at their place, frozen or not:
+    /// the camera can move under a modal screen (ADR-0399).
+    /// </summary>
+    /// <param name="viewProjection">The camera the view is drawn with.</param>
+    /// <param name="surface">The bounds of the desktop.</param>
+    internal void PlaceWorldAttachments(in Matrix viewProjection, Rectangle surface)
+    {
+        for (int i = 0; i < _screens.Count; i++)
+        {
+            if (_screens[i] is XamlUIScreenBase xamlScreen)
+            {
+                xamlScreen.PlaceWorldAttachments(in viewProjection, surface);
+            }
+        }
+    }
+
+    /// <summary>What <see cref="PlaceWorldAttachments"/> is for an interface drawn without a camera: the elements stay hidden.</summary>
+    internal void HideWorldAttachments()
+    {
+        for (int i = 0; i < _screens.Count; i++)
+        {
+            if (_screens[i] is XamlUIScreenBase xamlScreen)
+            {
+                xamlScreen.HideWorldAttachments();
+            }
+        }
     }
 
     /// <summary>
