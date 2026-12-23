@@ -22,7 +22,7 @@ Living tracker of the documentation of CasaEngine: one row per system, updated i
 | S06 | Character motion | `character-motion` | in use | incomplete | n/a | missing | missing |  | — | established | [review](audits/retrodoc-review-character-motion.md) | — | one failing test in the baseline (`CharacterControllerSolidTests.WalkMeshStep_WithSolidsAndPush_DoesNotAllocate`) |
 | S07 | Scripting and coroutines | `scripting-and-coroutines` | in use | incomplete | incomplete | incomplete | n/a |  | — | suspected | [review](audits/retrodoc-review-scripting-and-coroutines.md) | — | — |
 | S08 | Save games | `save-games-guide` | in use | incomplete | n/a | n/a | missing |  | — | none | [review](audits/retrodoc-review-save-games-guide.md) | — | — |
-| S09 | Assets: catalogue, loading, serialization | `assets` | in use | incomplete | incomplete | missing | n/a |  | — | established | — | — | — |
+| S09 | Assets: catalogue, loading, serialization | `assets` | in use | incomplete | incomplete | missing | n/a |  | — | suspected | [review](audits/retrodoc-review-assets.md) | — | — |
 | S10 | 3D render pipeline | `render-pipeline` | in use | incomplete | n/a | incomplete | n/a |  | — | suspected | [review](audits/retrodoc-review-render-pipeline.md) | — | incomplete-implementation markers (audit, section 6.2) |
 | S11 | Environment, sky and lens flare | `environment-and-sky` | in use | incomplete | n/a | missing | n/a |  | — | none | — | — | — |
 | S12 | Materials and shaders | `materials-and-shaders` | in use | incomplete | missing | incomplete | missing |  | — | established | — | — | — |
