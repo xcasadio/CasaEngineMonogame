@@ -43,6 +43,7 @@ One line per document, grouped by theme. Each document starts with a header bloc
 ## Asset editors
 
 - [sprites-editor.md](sprites-editor.md) — Implemented. The document of a `.sprite` asset: a preview with the hotspot and collision shapes drawn over it, and an Inspector to edit the texture rectangle, origin, sockets and collisions, with undo, redo and save.
+- [world-and-entities-editor.md](world-and-entities-editor.md) — Implemented. The document tab of a `.entity` asset: preview viewport, one-entity Hierarchy, Inspector with Add Component, save, undo, and the `entity_asset.*` remote commands.
 
 ## UI Screen Editor
 

@@ -479,3 +479,47 @@ Les événements de segments et de régions sont émis par pas du système de mo
 - Hypothèses PSX (H) : 1
 - Doublons constatés (X) : 7
 - Doublons candidats (C) : 3
+- Défauts ajoutés le 2026-12-23, partie 8 (D21 à D22) : 2 (2 mineurs)
+- Défauts ajoutés le 2026-12-23, partie 8 (D23 à D24) : 2 (2 mineurs)
+
+## 8. Défauts ajoutés pendant la vérification des documents
+
+- Origine : défauts de code trouvés pendant la rédaction et la vérification des documents du système (tâche 4.4), absents des parties 1 à 3. Ils sont consignés ici sur décision de l'auteur (`design.md`, D26).
+- Méthode : chaque entrée vient du rapport d'un agent `doc-verifier` en opus, en lecture seule, qui en a relu la preuve dans le code à `766750000`. Le coordinateur l'a recopiée sans en changer le fond. Aucun build ni test n'a été lancé pour cet ajout.
+
+### D21 — Enregistrer une entité supprime la clé `flow_graph` du fichier
+- Gravité : mineur (aucun code du moteur ni de l'éditeur ne lit cette clé ; seule une donnée héritée est perdue)
+- Fichier : `CasaEngine.EditorServices/EditorEntityJsonSerializer.cs:94-136`, `CasaEngine.EditorServices/EditorAssetJsonSerializer.cs:33, 45-47`
+- Symbole : `EditorEntityJsonSerializer.SaveEntity`, `EditorAssetJsonSerializer.TrySerialize`
+- Preuve : `rootObject = new JObject();` (`EditorAssetJsonSerializer.cs:33`), puis `SaveEntity` n'écrit que `id`, `name`, les cinq politiques, `is_visible`, `root_component`, `components`, `script_class_name` et `script` (94-136). `rg "flow_graph" --glob "*.cs"` ne trouve que des données de test (`CasaEngine.Tests/Physics/WalkMeshSampleData.cs:265`), aucun code qui lit la clé. Elle est présente dans `Projects/RPGDemo/Entities/character_link.entity:161`, `Projects/SampleProject/Entities/Box.entity` et `CasaEngine.Demos/Content/EditorWorld/Entities/Box.entity`.
+- Faits :
+  - Le document est réécrit à partir d'un `JObject` neuf : toute clé que le chargeur ne relit pas disparaît à l'enregistrement.
+  - Observé sur une copie de `RPGDemo` : après `entity_asset.save`, `flow_graph` est absente du fichier (trace du rédacteur S02b).
+  - 23 fichiers `.world` de `Projects/` contiennent aussi `flow_graph` (5 occurrences dans `Projects/RPGDemo/DefaultWorld.world`).
+- Hypothèses : les entités écrites en ligne dans un `.world` (`SaveEntityReference`, `EditorEntityJsonSerializer.cs:217-226`, qui appelle `SaveEntity`) perdent la clé de la même façon à l'enregistrement du monde ; non observé. Que la clé soit un reste volontairement abandonné : à confirmer par l'auteur.
+
+### D22 — `EntityAssetEditorPanel.ReloadFromDisk` n'a aucun appelant
+- Gravité : mineur (code mort ; conséquence visible : un `.entity` modifié hors de l'éditeur n'est pas relu tant que l'onglet est ouvert)
+- Fichier : `CasaEngine.Editor/Controls/EntityAssetEditorPanel.cs:117-137`, `CasaEngine.Editor/GameEditor.cs:6412-6423`
+- Symbole : `EntityAssetEditorPanel.ReloadFromDisk`, `GameEditor.TryOpenEntityAsset`
+- Preuve : `rg "ReloadFromDisk" --glob "*.cs"` ne trouve, pour l'entité, que la déclaration (`EntityAssetEditorPanel.cs:117`). Les panneaux de matériau, de sprite et de particules sont relus par `RefreshSaved*Panels` (`GameEditor.cs:980, 1003, 1073`), alors qu'aucune méthode équivalente n'existe pour les entités. `TryOpenEntityAsset` n'appelle `LoadAsset` que lorsqu'il crée le panneau (6420-6423).
+- Faits :
+  - Rouvrir un asset d'entité déjà ouvert, modifié ou non, ne relit jamais le fichier.
+  - L'éditeur n'a ni bouton ni menu Reload pour ce document.
+- Hypothèses : aucune.
+
+### D23 — Le cache des politiques d'une entité ne suit pas l'ajout ou le retrait d'un composant enfant
+- Gravité : mineur (résultat faux latent : des valeurs par défaut périmées)
+- Fichier : `CasaEngine/Framework/Scene/Entities/Components/SceneComponent.cs:532-553`
+- Symbole : `SceneComponent.AddChildComponent`, `SceneComponent.RemoveChildComponent`, `EntityPolicyState.GetConfiguredPolicySet`, `EntityPolicyResolver.AccumulateDefaults`
+- Preuve : `AccumulateDefaults` descend dans `sceneComponent.Children` (`EntityPolicyResolver.cs:144-152`). Le cache n'est recalculé que si `_configuredPolicySetDirty` est vrai (`EntityPolicyState.cs:150-159`). `rg InvalidateConfiguredPolicySet` ne trouve que les setters de `EntityPolicyState` et `Entity.cs:108, 878, 930` (`RootComponent`, `AddComponent`, `RemoveComponent`) : rien dans `SceneComponent`.
+- Faits : en mode `EngineDefault`, un composant enfant ajouté ou retiré après la première résolution (le premier `World.Update`) ne change pas les politiques. Par exemple, un `SkinnedMeshComponent` ajouté sous une racine `StaticModelComponent` laisse l'entité en `Never` et `StaticIndex`.
+- Hypothèses : aucun cas observé dans le dépôt. Je n'ai pas vérifié si `component.add` avec `parent_component_id` (`EditorRemoteEditCommands.cs:210`) le déclenche dans un monde déjà mis à jour.
+
+### D24 — La copie d'une entité enfant garde le `Parent` de l'original sans être dans ses enfants
+- Gravité : mineur (latent : aucun appelant du dépôt n'ajoute une telle copie à une liste du monde)
+- Fichier : `CasaEngine/Framework/Scene/Entities/Entity.cs:302-311`
+- Symbole : `Entity(Entity)`, `Entity.Clone`, `World.ThrowIfChildEntity`
+- Preuve : `Parent = entity.Parent;` (308) ; les drapeaux hérités sont calculés sur ce parent (310-311). `ThrowIfChildEntity` ne refuse que si `parent.ChildList.Contains(entity)` (`World.cs:404-405`).
+- Faits : `world.AddEntity(enfant.Clone())` est accepté. La copie devient une entité racine dont `Parent` n'est pas nul. Ses matrices sont alors multipliées par la racine du parent de l'original (`SceneComponent.cs:44-47`), ses drapeaux suivent ce parent (`Entity.cs:576-578`), et `Destroy` passe par `World.OnChildEntityDestroyed` (`Entity.cs:1119-1122`). Le duplicata de l'éditeur reçoit son parent par `EditorWorldOperations.DuplicateEntity` (`EntitiesPanel.cs:812-815`).
+- Hypothèses : je n'ai pas lu `EntityWorldPlacement.Enter` ; je suppose qu'il appelle `AddChild`, qui réaffecte `Parent`.

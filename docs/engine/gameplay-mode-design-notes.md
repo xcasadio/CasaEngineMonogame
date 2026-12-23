@@ -1,7 +1,8 @@
 # GameplayMode: design notes
 
 > **Status:** Design only
-> **Verified against:** `7bb760f7`
+> **Verified against:** `81ab6c5be`
+> **Verification:** code
 > **Summary:** Proposals around `GameplayMode` that the code does not contain: an editor view of the active mode and its state, and migration options for the player startup configuration.
 > **Code:** none yet; related code is described in [gameplay-mode.md](gameplay-mode.md)
 

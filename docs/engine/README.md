@@ -102,6 +102,7 @@ One line per document, grouped by theme. Each document starts with a header bloc
 - [player-input.md](player-input.md) — Implemented. `PlayerInput` is the per-player input facade that gates gameplay reads of keyboard, mouse, gamepad and input mappings behind input enabling, per-view routing and UI capture.
 - [gameplay-possession.md](gameplay-possession.md) — Implemented. Explicit `Controller` to `Entity` possession that drives movement authority (`CharacterControlMode`), and the local multi-player spawn loop of `World` built on it.
 - [input.md](input.md) — Implemented. How a game reads keyboard, mouse and gamepads: the per-frame window snapshot, `InputComponent` and the device managers, named actions (`InputMapping`, the `.buttonsMapping` asset), key positions, `InputRouter` per-view routing, and the `PlayerInput` facade; limits from the review.
+- [world-and-entities.md](world-and-entities.md) — Implemented. Worlds, entities, components, transforms, entity policies, gameplay mode and player start: how to build and use them.
 
 ## Audio
 
