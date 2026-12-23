@@ -26,7 +26,7 @@ Le besoin vient de dbz-legends-decomp (plan `battle-flight-plan`), dont le plugi
 
 - **Probable** : un schéma resté enregistré empêche l'ancienne DLL de se décharger, puisqu'il référence un de ses types. Non mesuré.
 - **Probable** : le cache de `System.Text.Json` la retient aussi, car la lecture utilise les options par défaut (`TypedDataSchemaRegistry.cs:88`). Un [ticket du dépôt .NET](https://github.com/dotnet/runtime/issues/138673) décrit ce défaut ; vu par un extrait de recherche seulement, et pour .NET 11.
-- **Inconnu** : si des options propres à chaque schéma suffisent à libérer la DLL. La tâche 2.1 le mesure.
+- **Mesuré par la tâche 2.1** : des options propres à chaque schéma libèrent la DLL, mais seulement à la lecture suivante d'un document. L'auteur a accepté ce délai le 2026-12-23.
 
 ### Ce que font les autres moteurs (documentations officielles, lues le 2026-12-23)
 

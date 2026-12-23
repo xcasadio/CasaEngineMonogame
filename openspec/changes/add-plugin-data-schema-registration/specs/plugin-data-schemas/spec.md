@@ -76,11 +76,16 @@ Un document chargé avant un rechargement SHALL rester lisible après, avec le t
 - **THEN** la lecture échoue avec un message qui nomme le schéma et sa version
 
 ### Requirement: Déchargement de l'ancienne version
-Les schémas et la lecture des documents MUST NOT empêcher la libération de l'ancienne version du plugin après un rechargement.
+Après un rechargement, les schémas et la lecture des documents MUST NOT retenir l'ancienne version du plugin au-delà de la lecture suivante d'un document par le nouveau plugin, quand cette lecture a lieu plus d'une seconde après la dernière utilisation de l'ancienne version. Sans document lu, ils MUST NOT la retenir du tout.
 
-#### Scenario: Ancienne version libérée
-- **GIVEN** un plugin qui a déclaré un schéma et dont un document a été lu
+#### Scenario: Aucun document chargé
+- **GIVEN** un plugin qui a déclaré un schéma dont aucun document n'a été chargé
 - **WHEN** l'éditeur recharge le plugin et que rien d'autre ne retient l'ancienne version
+- **THEN** l'ancienne version est libérée de la mémoire
+
+#### Scenario: Libération à la lecture suivante
+- **GIVEN** un plugin dont un document a été chargé, lu ou modifié, puis un rechargement
+- **WHEN** un document est lu avec le nouveau plugin, plus d'une seconde après la dernière utilisation de l'ancienne version, et que rien d'autre ne la retient
 - **THEN** l'ancienne version est libérée de la mémoire
 
 ### Requirement: Changement de projet

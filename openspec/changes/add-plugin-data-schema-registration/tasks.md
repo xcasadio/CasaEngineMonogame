@@ -16,10 +16,21 @@ Builds : `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Edit
 
 ## 2. Rechargement dans l'éditeur
 
-- [ ] ⏳ 2.1 Chercher le schéma au moment de la lecture (D5), puis mesurer si l'ancienne DLL est libérée et appliquer D6 si besoin.
+- [x] ✅ 2.1 Chercher le schéma au moment de la lecture (D5), puis mesurer si l'ancienne DLL est libérée et appliquer D6 si besoin.
   - Tests dans la collection `ProjectEnvironmentCollection`, sur le modèle de `AssemblyManagerRegistrationTests` : document tenu puis relu avec la nouvelle classe, schéma retiré, ancienne DLL libérée après une lecture et après une écriture par `TypedDataAssetSerializer`.
   - Noter sous la tâche le résultat mesuré avant et après D6. Si la DLL reste retenue après D6 : ⚠️ et arrêt.
   - Les deux builds passent. Commit : `fix(assets): resolve typed data schemas when a document is read`.
+  - Mesure du 2026-12-23 (.NET 9.0.23), ancienne DLL après un rechargement :
+
+    | État | Document tenu relu | Sans document chargé | Avec un document chargé |
+    |---|---|---|---|
+    | Avant D5 | non | non mesuré | retenue |
+    | D5 seul | oui | libérée | retenue |
+    | D5 et D6 | oui | libérée | retenue, puis libérée à la première lecture faite au moins 1,5 s plus tard |
+
+    Dans un programme isolé, avec les options par défaut (sans D6), elle reste retenue même après cette lecture. La cause restante est probablement un cache interne de `System.Text.Json` (`ReflectionEmitCachingMemberAccessor`), qui semble ne retirer ses vieilles entrées que lors d'un accès suivant.
+  - Décision de l'auteur, le 2026-12-23 (« OK DLL ») : la libération différée est acceptée, au plus tard à la lecture suivante d'un document. Écrite dans la spec, D6 et l'ADR-0404. Vider ce cache tout de suite demanderait d'appeler du code interne de .NET par réflexion, ce qui est écarté.
+  - Sans session de Play, cinq rechargements de suite avec une lecture à chaque fois laissent 0 ancienne version s'ils sont espacés d'au moins 1,5 s, et 1 au plus sans pause.
 - [ ] ⏳ 2.2 Passer le contexte d'exécution au rechargement des scripts (D4) et montrer la déclaration, en commentaire, dans le plugin généré.
   - Tests : rechargement par le chargeur de l'éditeur avec le registre du projet, trois sessions de Play de suite avec un document chargé à chaque fois, tests existants du projet généré.
   - Documentation dans le même commit : `docs/editor/gameplay-csproj-scaffolding.md`, `docs/editor/scripting-and-coroutines-editor.md`, `docs/architecture/scripting-and-coroutines.md`, ligne S07 du suivi de couverture.

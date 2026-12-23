@@ -75,7 +75,9 @@ Limite : un schéma enregistré plus tard par un script compte comme celui d'un 
 
 La tâche 2.1 mesure d'abord, avec un test de déchargement. Si les options par défaut de `System.Text.Json` retiennent la DLL, chaque schéma garde ses propres options, avec les mêmes réglages et son propre résolveur de types ; elles disparaissent avec lui. `TypedDataAssetSerializer` utilise alors les mêmes options.
 
-Si cela ne suffit pas, la tâche passe en ⚠️ et la question revient à l'auteur. Il n'est pas prévu d'appeler par réflexion une méthode interne de .NET.
+Mesuré : les options propres au schéma sont nécessaires, mais la libération est différée. L'ancienne DLL reste en mémoire après le rechargement, puis part à la lecture suivante d'un document. La cause probable est un cache interne de `System.Text.Json`, qui ne retire ses vieilles entrées que lors d'un accès suivant, et seulement si elles n'ont pas servi depuis un court délai (1,5 s suffit dans les mesures).
+
+L'auteur a accepté cette libération différée le 2026-12-23. Avec des rechargements qui se suivent sans pause, une ancienne version au plus reste en mémoire. Écarté : vider ce cache en appelant par réflexion une méthode interne de .NET.
 
 ### D7. Exemple : RPGDemo
 
@@ -85,11 +87,11 @@ Si cela ne suffit pas, la tâche passe en ⚠️ et la question revient à l'aut
 
 ### ADR
 
-Un ADR regroupe D1 à D5, numéro libre au moment de l'écriture, statut `Proposed`. Il cite ADR-0330 et précise la portée d'ADR-0388.
+Un ADR regroupe D1 à D6, numéro libre au moment de l'écriture, statut `Proposed`. Il cite ADR-0330 et précise la portée d'ADR-0388.
 
 ## Risks / Trade-offs
 
-- [La DLL reste retenue par `System.Text.Json`] → test avant correction, puis D6. Aujourd'hui le moteur le signale déjà par un avertissement et continue.
+- [La DLL reste retenue par `System.Text.Json`] → D6 : elle part à la lecture suivante d'un document. Le moteur peut donc écrire son avertissement de déchargement au rechargement, puis il continue.
 - [Deux gestionnaires liés au même contexte partagent leurs schémas] → c'est voulu : un contexte correspond à un projet. Écrit dans l'ADR, car ADR-0388 parlait d'un registre par gestionnaire.
 - [Un jeu garde l'appel dans son script après être passé au plugin] → l'erreur de doublon nomme le schéma. La documentation donne la migration.
 - [Le plugin échoue pendant un rechargement] → l'ancienne DLL est déjà déchargée. Les schémas sont vides et la correction suivante repart proprement ; le reste du comportement ne change pas.

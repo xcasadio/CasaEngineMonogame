@@ -2,7 +2,7 @@
 
 - **Status**: Proposed
 - **Date**: 2026-12-23
-- **Source**: this chantier: `openspec/changes/add-plugin-data-schema-registration` (decisions D1 to D5; the author accepted the plan and its three recommendations on 2026-12-23)
+- **Source**: this chantier: `openspec/changes/add-plugin-data-schema-registration` (decisions D1 to D6; the author accepted the plan and its three recommendations, then the deferred release of the previous assembly, on 2026-12-23)
 
 ## Context
 
@@ -19,6 +19,8 @@
 - **Duplicate.** The same schema and version declared twice is an error that names them, and the project does not open.
 - **Reload.** `EditorScriptReloadCoordinator` passes the runtime context, so a reloaded plugin declares into the same project.
 - **Documents.** A `TypedDataAsset` finds its schema in the registry each time it is read, instead of keeping it.
+- **JSON.** Each schema has its own `JsonSerializerOptions` and type resolver, with the default settings, so the shared default options never cache a type of the gameplay assembly.
+- **Release of the previous assembly.** Once a document was loaded, the previous assembly may stay in memory after a reload. It is released at the latest at the next read of a document by the new plugin, when that read comes more than a second after the last use of the old types.
 
 Rejected options:
 
@@ -26,6 +28,7 @@ Rejected options:
 - **A registry in `GameSettings`**: hidden global state, against decision D20 of ADR-0330.
 - **An attribute on the data class, found by scanning the assembly**: a second mechanism beside the explicit mapping of ADR-0388. It can be added later without breaking anything.
 - **Clear the whole registry at a reload**: it would drop the schemas of the host.
+- **Release the previous assembly at once, by emptying the internal cache of `System.Text.Json` through reflection**: it depends on private code of .NET.
 
 ## Consequences
 
@@ -34,3 +37,4 @@ Rejected options:
 - A schema that a script registers later counts as a schema of the host: a reload does not remove it, and a second registration throws.
 - `AssemblyManager.Load(string)` has no project: it logs a warning when the plugin declared schemas.
 - A document already in memory survives a reload. If its content no longer fits the new type, reading it fails, not loading it.
+- The editor may log that the previous script assembly is still alive at a reload, although the next read releases it. In tests, reloads without a pause left at most one old version.

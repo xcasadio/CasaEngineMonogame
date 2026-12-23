@@ -2,6 +2,7 @@
 using System.Globalization;
 using System.Numerics;
 using System.Text.Json;
+using System.Text.Json.Serialization.Metadata;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using JsonSerializer = System.Text.Json.JsonSerializer;
@@ -96,9 +97,8 @@ public sealed class TypedDataSchemaRegistry
             throw new InvalidDataException("A typed data document requires JSON objects in 'data' and 'provenance'.");
         }
 
-        var schema = Resolve(schemaId, version);
-        schema.Validate(payload);
-        return new TypedDataAsset(id, schemaId, version, document, schema);
+        Resolve(schemaId, version).Validate(payload);
+        return new TypedDataAsset(id, schemaId, version, document, this);
     }
 }
 
@@ -118,12 +118,18 @@ internal abstract class TypedDataSchema
 
 internal sealed class TypedDataSchema<T> : TypedDataSchema where T : class
 {
+    // The default contract, with a resolver of its own: the shared default options cache the metadata of T for the life of
+    // the process, which would keep a reloaded gameplay assembly in memory (ADR-0404).
+    private readonly JsonSerializerOptions _options = new() { TypeInfoResolver = new DefaultJsonTypeInfoResolver() };
+
     internal override Type DataType => typeof(T);
+
+    internal string Serialize(T data) => JsonSerializer.Serialize(data, _options);
 
     internal T Read(JObject payload)
     {
         // The DTO is selected by trusted registration, never by JSON type metadata.
-        var data = JsonSerializer.Deserialize<T>(payload.ToString(Formatting.None));
+        var data = JsonSerializer.Deserialize<T>(payload.ToString(Formatting.None), _options);
         if (data is null || data.GetType() != typeof(T))
         {
             throw new InvalidDataException($"The payload must deserialize to '{typeof(T).FullName}'.");
