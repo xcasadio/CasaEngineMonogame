@@ -26,14 +26,14 @@ Voir `proposal.md`, « Why ». État du code (MGUI `b40f4ceb`, pointeur de `orig
 
 1. **Une surcharge `UIAnimationSerializer.Serialize(UIAnimation animation, IReadOnlyDictionary<UIAnimation, string> elementNames)`.** Un nœud présent dans `elementNames` écrit son `element` depuis ce nom. Le parcours, les contrôles et le JSON sont ceux de la surcharge existante : les deux surcharges passent par le même parcours privé, qui prend une fonction « nom de l'élément de ce nœud, ou rien ».
    - Les clés se comparent par référence (`UIAnimation` ne redéfinit pas `Equals`) : un nœud est nommé, pas une valeur.
-   - Refus, avec le chemin du nœud (`root`, `root/0`, …) : un nom vide ou blanc ; un nœud qui porte un `Owner` et un nom ; une clé qui n'est pas un nœud de l'arbre (sinon une faute de frappe dans l'outil passerait sans bruit).
+   - Refus, avec le chemin du nœud (`root`, `root/0`, …) : un nom vide ou blanc ; un nœud qui porte un `Owner`, nommé ou non (sans nom, son élément disparaîtrait du document sans bruit) ; une clé qui n'est pas un nœud de l'arbre (sinon une faute de frappe dans l'outil passerait sans bruit).
    - Alternatives écartées :
      - rendre publique une écriture des DTO (`Serialize(UIAnimationDocumentDto)`) : l'outil formaterait lui-même les valeurs `from` / `to` et les noms d'easing, sans les contrôles de la surcharge existante ;
      - une propriété publique `UIAnimation.ElementName`, résolue à la lecture : elle ajoute au modèle d'exécution une seconde source de vérité pour l'élément visé (`Owner` et le nom), pour un besoin d'outil ;
      - rendre `PresetOwner` public : il demande toujours un `MGElement` vivant.
 2. **Le document écrit est relu par la lecture existante.** Un test écrit un arbre nommé, le relit par `UIAnimationSerializer.Deserialize` avec un résolveur sur des éléments d'une fenêtre de test, et compare le JSON réécrit par la surcharge existante : les deux écritures donnent le même document.
 3. **CasaEngine ne change pas de code.** Un outil passe le JSON écrit à `JObject.Parse` et le range dans `UIScreenAnimationData.Animation`, puis écrit l'enveloppe par le code d'écriture d'assets de l'éditeur, comme tout autre champ. La doc `docs/engine/data-driven-screens.md` le montre en quelques lignes, et un test de CasaEngine charge un écran dont l'animation vient de la nouvelle surcharge.
-4. **ADR.** La surcharge est une API publique de MGUI : un ADR dans `MGUI/docs/decisions/` (le suivant de l'index, 0047 au moment de la rédaction), cité par `docs/engine/data-driven-screens.md`.
+4. **ADR.** La surcharge est une API publique de MGUI : un ADR dans `MGUI/Docs/decisions/` (0048, le suivant de l'index), cité par `docs/engine/data-driven-screens.md`.
 5. **Sous-module.** Le travail MGUI se fait sur une branche de `develop` de MGUI, fusionnée dans `develop`, puis le pointeur de CasaEngine monte sur ce commit (règles du sous-module).
 
 ## Risks / Trade-offs
