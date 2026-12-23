@@ -49,7 +49,10 @@ Builds : `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Edit
 
 ## 6. Intégration
 
-- [ ] ⏳ 6.1 Lancer les deux builds, toute la suite de tests et `openspec validate --all`, puis faire vérifier le changement par l'agent `verifier`. Validation : sorties et verdict notés ici.
+- [x] ✅ 6.1 Lancer les deux builds, toute la suite de tests et `openspec validate --all`, puis faire vérifier le changement par l'agent `verifier`. Validation : sorties et verdict notés ici.
+  - Fait le 2026-12-23, sur `85c1b6c5c`. `CasaEngine.MonoGame.sln` et `CasaEngine.Editor.MonoGame.sln` : 0 erreur. Suite complète par groupes sous le verrou et le chien de garde : 36 groupes, 15 303 tests verts, 0 échec, 0 ignoré ; pic de 18 objets USER et 16 GDI. Le script rend 1, car le groupe `Diagnostics` ne contient aucun test (un seul fichier d'aide). `openspec validate --all` : 13 sur 13.
+  - Relecture indépendante (`general-purpose`, opus), en lecture seule : CONFIRMED, avec deux corrections demandées (aperçu en pause, phrase du guide sur un jeu enregistré), faites ; second passage sur les corrections : CONFIRMED.
+  - Restes mineurs, non corrigés : si le catalogue ne peut pas être écrit pendant une création, le navigateur d'assets peut montrer l'entrée jusqu'à son rafraîchissement ; le retrait de l'entrée de catalogue, l'abandon d'une saisie par Reload et le câblage de `GameEditor` n'ont pas de test. Un asset enregistré n'est pas relu par un monde ouvert, comme pour un `.anim2d` (documenté).
 
 ## Workflow follow-up
 
