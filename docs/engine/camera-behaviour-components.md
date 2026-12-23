@@ -1,10 +1,10 @@
 # Camera behaviour components
 
 > **Status:** Implemented
-> **Verified against:** `c8089e264`; render-time camera tracks against `f84f76c1d`
+> **Verified against:** `c8089e264`; render-time camera tracks against `f84f76c1d`; the group camera against its own change (ADR-0399)
 > **Verification:** manual check missing
-> **Summary:** Orbit, follow and keyed camera behaviours, including opt-in camera track sampling for drawing; the document covers their values, data keys, navigation helpers and limits.
-> **Code:** `CasaEngine/Framework/Scene/Entities/Components/OrbitCameraComponent.cs`, `Follow2dCameraComponent.cs`, `CameraTrackComponent.cs`, `CasaEngine/Framework/Scene/Cameras/ViewportCameraNavigation.cs`, `CameraTrackAsset.cs`, `CasaEngine/Framework/Scripting/ScriptArcBallCamera.cs`
+> **Summary:** Orbit, group framing, follow and keyed camera behaviours, including opt-in camera track sampling for drawing; the document covers their values, data keys, navigation helpers and limits.
+> **Code:** `CasaEngine/Framework/Scene/Entities/Components/OrbitCameraComponent.cs`, `TargetGroupCameraComponent.cs`, `Follow2dCameraComponent.cs`, `CameraTrackComponent.cs`, `CasaEngine/Framework/Scene/Cameras/ViewportCameraNavigation.cs`, `CameraTrackAsset.cs`, `CasaEngine/Framework/Scripting/ScriptArcBallCamera.cs`
 
 What moves a camera is a component placed on the entity of the camera (ADR-0148). The camera itself stays simple: a [`PerspectiveCameraComponent`](perspective-camera-component.md), posed by its transform. A behaviour component writes that transform.
 
@@ -38,6 +38,49 @@ The saved transform of the camera is replaced by the pose of the orbit when the 
 ### Navigation
 
 `ViewportCameraState.From(orbit)` and `ApplyTo(orbit)` read and write the four values, so the viewport navigation (ADR-0089) drives an orbit. `ScriptArcBallCamera` keeps its name: on an entity that has an orbit component it drives the orbit and changes the field of view of the camera; on an entity with no orbit it does nothing (ADR-0149). The 3d viewport of the editor and the default camera of the demos are a posed camera, an orbit and, in the demos, this script.
+
+## TargetGroupCameraComponent
+
+Keeps a group of entities at a chosen size and place in the picture (ADR-0399). It sits on the entity of a `PerspectiveCameraComponent`, next to an `OrbitCameraComponent`. It writes `Target` and `Distance` of the orbit; `Yaw` and `Pitch` stay free: set them to turn around the group.
+
+```json
+{
+  "name": "TargetGroupCameraComponent",
+  "type": "TargetGroupCameraComponent",
+  "targets": [
+    { "entity": "player_1", "radius": 1.0 },
+    { "entity": "player_2", "radius": 1.0 }
+  ],
+  "target_offset": { "x": 0, "y": 1, "z": 0 },
+  "framing_size": { "x": 0.8, "y": 0.8 },
+  "screen_position": { "x": 0, "y": 0 },
+  "min_distance": 5,
+  "max_distance": 50,
+  "target_half_life_seconds": 0.1,
+  "distance_half_life_seconds": 0.2
+}
+```
+
+| Key | Meaning | Values | Default |
+|---|---|---|---|
+| `targets` | Names of entities, and the radius of the sphere framed around each | unique names, radius 0 or more | none, radius 1 |
+| `target_offset` | Added to the position of every target, in world axes | finite | 0, 0, 0 |
+| `framing_size` | Width and height of the window the group must fit in, in fractions of the picture | above 0, up to 1 | 0.8, 0.8 |
+| `screen_position` | Centre of the window from the centre of the picture, in fractions of the picture, y down | -0.5 to 0.5 | 0, 0 |
+| `min_distance`, `max_distance` | Limits of the distance from the camera to the plane of the centre of the group | above 0, the maximum not below the minimum | 1, 1000 |
+| `target_half_life_seconds`, `distance_half_life_seconds` | Time after which half of the gap to the wanted framing remains; 0 removes the damping | 0 or more | 0.1, 0.2 |
+
+Every key is optional. An invalid value fails the load with an `InvalidDataException` that names the component and the key; the same value given by code throws.
+
+- **Framing.** The camera stands at the smallest distance at which every sphere is inside the window, for the field of view, the shape of the view, the `PictureOffset` and the `PictureScale` of the camera. At a limit of the distance the group stays centred in the window, even when it overflows. The field of view is never changed to frame.
+- **Targets.** A name is looked up in the world until an entity bears it, and again when that entity is destroyed; a name never found is reported once. By code: `AddTarget(entity, radius)`, `RemoveTarget(entity)`, `SetTargetRadius(entity, radius)`, `ClearTargets()` (which forgets the names too), `SetNamedTargets(list)`. An entity given by code is not saved. An entity counts once.
+- A destroyed or disabled entity is ignored; a hidden one is still framed.
+- An empty group leaves the camera where it is.
+- Give a radius to every target of a group of several. When the targets line up behind each other, the camera comes as near as the closest sphere allows: with a radius of 0 it can stand on that target.
+- **Order.** The world poses the camera after all its entities, so it reads their place in the same update. A `CameraTrackComponent` that plays on the same entity, or a cutscene shot on the same camera, wins.
+- **Time.** The damping follows the time of the world: during a pause (time scale 0) the camera stands still. The first pose lands on the framing. When the wanted framing moves at a constant speed, the pose is the same at every frame rate.
+- With no orbit or no perspective camera on the entity, it does nothing and reports it once.
+- A target that moves in fixed steps moves in stairs for the camera too: use [render interpolation](render-interpolation.md).
 
 ## Follow2dCameraComponent
 
@@ -188,7 +231,7 @@ There is no aim component. `PerspectiveCameraComponent.SetPositionAndTarget(posi
 
 ## Limits
 
-- The three components write the local transform of the camera. Use an unparented camera when the logic pose must be
+- The four components write the local transform of the camera. Use an unparented camera when the logic pose must be
   in world coordinates, such as a track following a world position.
 - The follow component reads the world position of its target. It drives a `Camera2dComponent` as well as a perspective camera: both are posed by their transform (ADR-0150).
 - No repository world uses the follow component: it is proven by its tests only.

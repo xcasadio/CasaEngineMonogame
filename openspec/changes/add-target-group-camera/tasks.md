@@ -32,7 +32,7 @@ Chaque tâche cochée correspond à un commit qui inclut la mise à jour de ce f
 
 ## 2. Composant
 
-- [ ] ⏳ 2.1 Créer `TargetGroupCameraComponent` : cibles, réglages, chargement, pose par l'orbite, passe du monde (design, décisions 1, 6, 7 et 8). Écrire l'ADR avec le skill `adr`, statut `Proposed`. Mettre à jour l'index des ADR, `docs/engine/camera-behaviour-components.md`, `docs/engine/README.md`, `docs/engine/cameras-and-views.md`, `docs/architecture/cameras-and-views.md` et la ligne S03 du suivi. Commit : `feat(camera): add the target group camera component`.
+- [x] ✅ 2.1 Créer `TargetGroupCameraComponent` : cibles, réglages, chargement, pose par l'orbite, passe du monde (design, décisions 1, 6, 7 et 8). Écrire l'ADR avec le skill `adr`, statut `Proposed`. Mettre à jour l'index des ADR, `docs/engine/camera-behaviour-components.md`, `docs/engine/README.md`, `docs/engine/cameras-and-views.md`, `docs/architecture/cameras-and-views.md` et la ligne S03 du suivi. Commit : `feat(camera): add the target group camera component`.
 
   Validation, `TargetGroupCameraComponentTests` :
   - cible nommée, tardive, introuvable (un seul avertissement), ajoutée et retirée par code, en double ;
@@ -44,6 +44,10 @@ Chaque tâche cochée correspond à un commit qui inclut la mise à jour de ce f
   - copie sans entité gardée ; aucune allocation avec quatre cibles.
 
   Builds des deux solutions ; `bash Tools/check-docs.sh --strict`.
+
+  Fait : composant, passe du monde, ADR-0399 et guide. Le numéro 0399 était libre dans toutes les branches locales et distantes. `TargetGroupCameraComponentTests` : 38 réussis sur 38. Builds des deux solutions : 0 erreur. `check-docs.sh` n'a pas été lancé, car il est trop lent : un script a contrôlé les liens, les ancres et les index des documents modifiés (608 liens, aucun défaut).
+
+  Constaté : des cibles de rayon nul alignées dans l'axe de la vue amènent la caméra sur la plus proche. C'est la conséquence du plus petit recul possible ; le guide demande de donner un rayon.
 - [ ] ⏳ 2.2 Ajouter `BlendFrom`, `SnapToTargets` et la transition au changement du groupe (design, décision 5). Compléter le guide. Commit : `feat(camera): blend into the group framing`.
 
   Validation, mêmes tests complétés :

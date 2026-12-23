@@ -160,7 +160,17 @@ public class OrbitCameraComponent : EntityComponent
         _pitch = element["pitch"].GetSingle();
     }
 
-    private Quaternion ComputeOrientation()
+    /// <summary>
+    /// Writes the target and the distance together, so that the camera is posed once. For a behaviour that drives the orbit.
+    /// </summary>
+    internal void SetTargetAndDistance(Vector3 target, float distance)
+    {
+        _target = target;
+        _distance = distance;
+        ApplyToCamera();
+    }
+
+    internal Quaternion ComputeOrientation()
     {
         Quaternion orientation = Quaternion.CreateFromAxisAngle(Vector3.Up, -_yaw) * Quaternion.CreateFromAxisAngle(Vector3.Right, _pitch);
 

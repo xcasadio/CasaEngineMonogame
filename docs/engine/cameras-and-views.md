@@ -4,7 +4,7 @@
 > **Verified against:** `766750000`
 > **Verification:** code, build, tests, demo, manual check missing
 > **Summary:** Entry point of the camera and view system: the camera components, the camera behaviours and tracks, the `RenderView` and its `ViewManager`, split screen, render to a texture, the virtual resolution, the presenters and the debug overlay; it links the detailed pages instead of repeating them.
-> **Code:** `CasaEngine/Framework/Scene/Cameras/`, `CasaEngine/Framework/Scene/Entities/Components/CameraComponent.cs`, `Camera2dComponent.cs`, `PerspectiveCameraComponent.cs`, `OrbitCameraComponent.cs`, `Follow2dCameraComponent.cs`, `CameraTrackComponent.cs`, `CasaEngine/Framework/Rendering/RenderView.cs`, `ViewManager.cs`, `ViewDefinition.cs`, `SplitScreenLayout.cs`, `RenderTargetSurface.cs`, `RenderTargetPool.cs`, `VirtualResolutionLayout.cs`, `VirtualResolutionPresenter.cs`, `DebugOverlay.cs`, `PixelPerfectDiagnostics.cs`, `CasaEngine/Framework/Application/DefaultRuntimeViewBootstrapper.cs`, `VirtualResolutionRuntime.cs`
+> **Code:** `CasaEngine/Framework/Scene/Cameras/`, `CasaEngine/Framework/Scene/Entities/Components/CameraComponent.cs`, `Camera2dComponent.cs`, `PerspectiveCameraComponent.cs`, `OrbitCameraComponent.cs`, `TargetGroupCameraComponent.cs`, `Follow2dCameraComponent.cs`, `CameraTrackComponent.cs`, `CasaEngine/Framework/Rendering/RenderView.cs`, `ViewManager.cs`, `ViewDefinition.cs`, `SplitScreenLayout.cs`, `RenderTargetSurface.cs`, `RenderTargetPool.cs`, `VirtualResolutionLayout.cs`, `VirtualResolutionPresenter.cs`, `DebugOverlay.cs`, `PixelPerfectDiagnostics.cs`, `CasaEngine/Framework/Application/DefaultRuntimeViewBootstrapper.cs`, `VirtualResolutionRuntime.cs`
 
 ## Objective
 
@@ -15,7 +15,7 @@ This page is the entry point. The detailed pages are [perspective-camera-compone
 ## Concepts
 
 - **Camera.** A `CameraComponent` (`CasaEngine/Framework/Scene/Entities/Components/CameraComponent.cs`) is an abstract scene component that gives a view matrix, a projection matrix and a `Viewport`. Two concrete cameras exist: `PerspectiveCameraComponent` (3D) and `Camera2dComponent` (orthographic, world units are pixels). Both are posed by the transform of their component.
-- **Camera behaviour.** A component of the same entity that writes the transform of the camera: `OrbitCameraComponent`, `Follow2dCameraComponent`, `CameraTrackComponent`. `ScriptArcBallCamera` (`CasaEngine/Framework/Scripting/ScriptArcBallCamera.cs`) is a script that drives an orbit from the mouse and keyboard. They are not cameras: they find the camera of their entity.
+- **Camera behaviour.** A component of the same entity that writes the transform of the camera: `OrbitCameraComponent`, `TargetGroupCameraComponent` (through the orbit), `Follow2dCameraComponent`, `CameraTrackComponent`. `ScriptArcBallCamera` (`CasaEngine/Framework/Scripting/ScriptArcBallCamera.cs`) is a script that drives an orbit from the mouse and keyboard. They are not cameras: they find the camera of their entity.
 - **View.** `RenderView` (`CasaEngine/Framework/Rendering/RenderView.cs`) carries the world, the camera, the surface, the clear colour, how often it redraws (`UpdateMode`), a resolution scale, an optional pipeline, presenter and host, its own UI runtime and its own render statistics.
 - **Surface.** `IRenderSurface`: `BackBufferSurface` draws in a rectangle of the back buffer, `RenderTargetSurface` draws in a texture (`Texture`).
 - **View manager.** `ViewManager` (`GameManager.ViewManager`) owns the list of views, gives each a `ViewId`, keeps the active view, lays out back-buffer views, and maps a screen point to a view and to a world ray.
@@ -117,6 +117,7 @@ Keys read by the camera components (all in the world file, in the entity data):
 | `PerspectiveCameraComponent` | `fieldOfView`, `picture_offset`, `picture_scale` | same |
 | `Camera2dComponent` | `zoom`, `pixel_snap` | [rendering-2d-3d-spaces.md](rendering-2d-3d-spaces.md) |
 | `OrbitCameraComponent` | `target`, `distance`, `yaw`, `pitch` | [camera-behaviour-components.md](camera-behaviour-components.md#orbitcameracomponent) |
+| `TargetGroupCameraComponent` | `targets`, `target_offset`, `framing_size`, `screen_position`, `min_distance`, `max_distance`, `target_half_life_seconds`, `distance_half_life_seconds` | [camera-behaviour-components.md](camera-behaviour-components.md#targetgroupcameracomponent) |
 | `Follow2dCameraComponent` | `target_entity_name`, `dead_zone`, `limits` | [camera-behaviour-components.md](camera-behaviour-components.md#follow2dcameracomponent) |
 | `CameraTrackComponent` | `track`, `clock` | [camera-behaviour-components.md](camera-behaviour-components.md#cameratrackcomponent) |
 
@@ -137,7 +138,7 @@ A world block, as in `Projects/BufferedResolutionSample/FitWorld.world`:
 ## Required components
 
 - A camera is a `SceneComponent`: it is the root component of its entity, or a child of another scene component. The default view takes the first camera found on a root entity of the world (`DefaultRuntimeViewBootstrapper.BootstrapViews` reads `world.Entities` and `Entity.GetComponent<CameraComponent>()`, which does not look into child entities): a camera held only by a child entity is not found and the runtime creates a default camera instead, and a camera that is not active can be taken. The search of the rebinding of ADR-0260 (`ActiveCameraSearch`) does look into child entities and keeps active cameras only. D17 of [the review](../audits/retrodoc-review-cameras-and-views.md).
-- A behaviour component (orbit, follow, track) is a component of the same entity as the camera. `OrbitCameraComponent` and `Follow2dCameraComponent` find it with `Owner.GetComponent<CameraComponent>()`; `CameraTrackComponent` needs a `PerspectiveCameraComponent`. They expect a camera with no parent.
+- A behaviour component (orbit, follow, track) is a component of the same entity as the camera. `OrbitCameraComponent` and `Follow2dCameraComponent` find it with `Owner.GetComponent<CameraComponent>()`; `CameraTrackComponent` needs a `PerspectiveCameraComponent`; `TargetGroupCameraComponent` needs a `PerspectiveCameraComponent` and an `OrbitCameraComponent`. They expect a camera with no parent.
 - `ScriptArcBallCamera` needs an `OrbitCameraComponent` and a perspective camera on its entity; on an entity with no orbit it does nothing.
 - `CameraTrackComponent.clock` names an entity whose root component is a loaded `VideoSpriteComponent`.
 
