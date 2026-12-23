@@ -1,7 +1,14 @@
 <Window xmlns="clr-namespace:MGUI.Core.UI.XAML;assembly=MGUI.Core"
         Left="40" Top="24" Width="240" Height="132" WindowStyle="None" IsCloseButtonVisible="False" CanCloseWindow="False">
   <StackPanel Orientation="Vertical" Spacing="6" Padding="8">
-    <TextBlock Name="lblOptions" FontFamily="pixel-block" Foreground="White" Text="OPTIONS" />
+    <StackPanel Orientation="Horizontal" Spacing="12">
+      <TextBlock Name="lblOptions" FontFamily="pixel-block" Foreground="White" Text="OPTIONS" />
+      <OverlayPanel VerticalAlignment="Center">
+        <TextBlock Name="msgDone" FontFamily="pixel-block" Foreground="Lime" Opacity="0" Text="DONE" />
+        <TextBlock Name="msgNoFile" FontFamily="pixel-block" Foreground="Yellow" Opacity="0" Text="NOTHING SAVED YET" />
+        <TextBlock Name="msgFailed" FontFamily="pixel-block" Foreground="Red" Opacity="0" Text="THE FILE FAILED" />
+      </OverlayPanel>
+    </StackPanel>
     <StackPanel Orientation="Horizontal" Spacing="6">
       <Button Name="rowSound" Width="70">
         <TextBlock FontFamily="pixel-block" Foreground="White" Text="SOUND" />
@@ -54,11 +61,6 @@
       <Button Name="btnButtons" Width="70" CommandName="Buttons">
         <TextBlock FontFamily="pixel-block" Foreground="White" Text="BUTTONS" />
       </Button>
-      <OverlayPanel VerticalAlignment="Center">
-        <TextBlock Name="msgDone" FontFamily="pixel-block" Foreground="Lime" Opacity="0" Text="DONE" />
-        <TextBlock Name="msgNoFile" FontFamily="pixel-block" Foreground="Yellow" Opacity="0" Text="NOTHING SAVED YET" />
-        <TextBlock Name="msgFailed" FontFamily="pixel-block" Foreground="Red" Opacity="0" Text="THE FILE FAILED" />
-      </OverlayPanel>
     </StackPanel>
   </StackPanel>
 </Window>

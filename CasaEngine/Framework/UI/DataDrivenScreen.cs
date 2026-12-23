@@ -1592,6 +1592,7 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
         _isDefaultFocusArriving = false;
         FollowOwnFocus(_lastFocused);
         _selectors?.ForgetClick();
+        _bindingRows?.ForgetInput();
 
         for (int i = 0; i < _completingAnimations.Count; i++)
         {
