@@ -336,12 +336,115 @@ public sealed class FollowPathCutsceneActionRuntimeTests
     }
 
     [Fact]
+    public void OrientPath_OnASegmentTowardPlusX_FacesPlusX()
+    {
+        World world = new();
+        Entity walker = AddWalker(world, "Walker", Vector3.Zero);
+        FollowPathCutsceneActionData action = Path("Walker", (0f, Vector3.Zero), (1f, new Vector3(1f, 0.5f, 0f)));
+        action.Orient = FollowPathOrientation.Path;
+
+        Play(world, action);
+        AssertVector(Vector3.UnitX, Forward(walker));
+        Tick(world);
+        Tick(world);
+
+        AssertVector(Vector3.UnitX, Forward(walker));
+    }
+
+    [Fact]
+    public void OrientPath_WithAQuarterTurnOfOffset_TurnsCounterClockwiseSeenFromAbove()
+    {
+        World world = new();
+        Entity walker = AddWalker(world, "Walker", Vector3.Zero);
+        FollowPathCutsceneActionData action = Path("Walker", (0f, Vector3.Zero), (1f, new Vector3(1f, 0f, 0f)));
+        action.Orient = FollowPathOrientation.Path;
+        action.YawOffsetDegrees = 90f;
+
+        Play(world, action);
+        Tick(world);
+        Tick(world);
+
+        // A quarter turn about +Y, counter-clockwise seen from above, brings +X onto -Z.
+        AssertVector(-Vector3.UnitZ, Forward(walker));
+        Tick(world);
+        Tick(world);
+        Tick(world);
+        Assert.Equal(CutsceneRuntimeState.Completed, State(world));
+        AssertVector(-Vector3.UnitZ, Forward(walker));
+    }
+
+    [Fact]
+    public void OrientPath_TurnsAtOnceAtEachPoint_AndASegmentWithNoHorizontalLengthKeepsTheOrientation()
+    {
+        World world = new();
+        Entity walker = AddWalker(world, "Walker", Vector3.Zero);
+        FollowPathCutsceneActionData action = Path(
+            "Walker",
+            (0f, Vector3.Zero),
+            (0.5f, new Vector3(0f, 0f, 2f)),
+            (1f, new Vector3(0f, 3f, 2f)),
+            (1.5f, new Vector3(-2f, 3f, 2f)));
+        action.Orient = FollowPathOrientation.Path;
+
+        Play(world, action);
+        AssertVector(Vector3.UnitZ, Forward(walker));
+        Tick(world);
+        Tick(world);
+        Tick(world);
+        AssertVector(Vector3.UnitZ, Forward(walker));
+        Tick(world);
+        AssertVector(new Vector3(0f, 1.5f, 2f), walker.RootComponent!.Position);
+        AssertVector(Vector3.UnitZ, Forward(walker));
+        Tick(world);
+        AssertVector(-Vector3.UnitX, Forward(walker));
+    }
+
+    [Fact]
+    public void OrientNone_LeavesTheOrientationAsItIs()
+    {
+        World world = new();
+        Entity walker = AddWalker(world, "Walker", Vector3.Zero);
+        Quaternion start = Quaternion.CreateFromAxisAngle(Vector3.Up, 0.3f);
+        walker.RootComponent!.LocalOrientation = start;
+        FollowPathCutsceneActionData action = Path("Walker", (0f, Vector3.Zero), (1f, new Vector3(1f, 0f, 0f)));
+        action.Orient = FollowPathOrientation.None;
+
+        Play(world, action);
+        for (int index = 0; index < 5; index++)
+        {
+            Tick(world);
+        }
+
+        Assert.Equal(CutsceneRuntimeState.Completed, State(world));
+        Assert.Equal(start, walker.RootComponent.Orientation);
+    }
+
+    [Fact]
+    public void OrientPath_OfAnEntityWhoseForwardIsVertical_FailsTheActionNamingIt()
+    {
+        World world = new();
+        Entity walker = AddWalker(world, "Walker", Vector3.Zero);
+        walker.RootComponent!.LocalOrientation = Quaternion.CreateFromAxisAngle(Vector3.UnitX, MathHelper.PiOver2);
+        FollowPathCutsceneActionData action = Path("Walker", (0f, Vector3.Zero), (1f, new Vector3(1f, 0f, 0f)));
+        action.Orient = FollowPathOrientation.Path;
+
+        Play(world, action);
+
+        CutsceneDebugSnapshot snapshot = world.CutsceneDirector.GetDebugSnapshot();
+        Assert.Equal(CutsceneRuntimeState.Failed, snapshot.State);
+        Assert.Contains("forward axis of entity 'Walker' is parallel to the vertical axis", snapshot.ActiveActionStopReason);
+        Assert.Equal(Vector3.Zero, walker.RootComponent.Position);
+    }
+
+    [Fact]
     public void TheFollowingUpdate_AllocatesNothing()
     {
         World world = new();
         AddWalker(world, "Walker", Vector3.Zero);
         FollowPathCutsceneActionData action = Path("Walker", (0f, Vector3.Zero), (1f, new Vector3(1f, 0f, 0f)), (2f, new Vector3(1f, 0f, 1f)), (1000f, new Vector3(5f, 0f, 5f)));
         action.Points[1].Event = new EventCutsceneActionData { Name = "step" };
+        action.Orient = FollowPathOrientation.Path;
+        action.YawOffsetDegrees = 15f;
         int raised = 0;
         world.CutsceneDirector.EventRaised += (in CutsceneEventNotification notification) => raised++;
         Play(world, action);
@@ -398,6 +501,14 @@ public sealed class FollowPathCutsceneActionRuntimeTests
         }
 
         return action;
+    }
+
+    /// <summary>The forward axis of the entity, projected on the horizontal plane and normalised.</summary>
+    private static Vector3 Forward(Entity entity)
+    {
+        Vector3 forward = Vector3.Transform(Vector3.Forward, entity.RootComponent!.Orientation);
+        forward.Y = 0f;
+        return Vector3.Normalize(forward);
     }
 
     private static CutsceneAsset Asset(CutsceneActionData action) => new() { Name = "FollowPath", RootAction = action };

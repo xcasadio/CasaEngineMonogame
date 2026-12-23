@@ -120,6 +120,27 @@ public sealed class FollowPathCharacterControllerTests
     }
 
     [Fact]
+    public void OrientPath_OnAControllerInTheHeadingMode_IsNotRewrittenByTheController()
+    {
+        (World world, Entity walker, CharacterControllerComponent controller) = CreateWalker(CharacterFieldMoveMode.HeadingDeflect, new Vector3(1f, 0f, 1f));
+        FollowPathCutsceneActionData action = Path((0f, new Vector3(2f, 0f, 5f)), (1f, new Vector3(6f, 0f, 5f)), (2f, new Vector3(6f, 0f, 1f)));
+        action.Orient = FollowPathOrientation.Path;
+        world.CutsceneDirector.Play(new CutsceneAsset { Name = "FollowPath", RootAction = action });
+
+        Update(world, 0f);
+        Update(world, Step);
+        Update(world, Step);
+        AssertForward(Vector3.UnitX, walker);
+        for (int index = 0; index < 4; index++)
+        {
+            Update(world, Step);
+        }
+
+        AssertForward(-Vector3.UnitZ, walker);
+        Assert.Equal(Vector2.Zero, controller.MoveIntent);
+    }
+
+    [Fact]
     public void TheGesturesOfTransform_StillRefuseAnEntityWithAController()
     {
         (World world, Entity walker, CharacterControllerComponent _) = CreateWalker(CharacterFieldMoveMode.HeadingDeflect, new Vector3(1f, 0f, 1f));
@@ -230,6 +251,14 @@ public sealed class FollowPathCharacterControllerTests
         }
 
         return points[^1].Position!.Value;
+    }
+
+    private static void AssertForward(Vector3 expected, Entity entity)
+    {
+        Vector3 forward = Vector3.Transform(Vector3.Forward, entity.RootComponent!.Orientation);
+        forward.Y = 0f;
+        forward = Vector3.Normalize(forward);
+        Assert.True(Vector3.Distance(expected, forward) < 1e-4f, $"expected {expected}, got {forward}");
     }
 
     private static FollowPathCutsceneActionData Path(params (float Time, Vector3 Position)[] points)

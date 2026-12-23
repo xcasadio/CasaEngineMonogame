@@ -1039,11 +1039,25 @@ internal static class CutsceneActionCoroutineFactory
         private CharacterControlMode _controllerMode;
         private bool _controllerSuspended;
 
-        public FollowPathDrive(FollowPathCutsceneActionData action, SceneComponent root, CharacterControllerComponent controller)
+        // Orientation along the path: the start orientation, the vertical axis of the world, the forward axis of the start
+        // projected on the horizontal plane, and the offset in radians. Each turn is worked out from the start orientation, as
+        // FaceEntity does, so that the offset is never added twice.
+        private readonly bool _orients;
+        private readonly Quaternion _startOrientation;
+        private readonly Vector3 _up;
+        private readonly Vector3 _startForward;
+        private readonly float _yawOffset;
+
+        public FollowPathDrive(FollowPathCutsceneActionData action, SceneComponent root, CharacterControllerComponent controller, Vector3 up, Vector3 startForward)
         {
             _action = action;
             _root = root;
             _controller = controller;
+            _orients = action.Orient == FollowPathOrientation.Path;
+            _startOrientation = root.Orientation;
+            _up = up;
+            _startForward = startForward;
+            _yawOffset = MathHelper.ToRadians(action.YawOffsetDegrees.GetValueOrDefault());
             int count = action.Points.Count;
             _times = new float[count];
             _positions = new Vector3[count];
@@ -1076,6 +1090,11 @@ internal static class CutsceneActionCoroutineFactory
             if (_root.Position != position)
             {
                 _root.Position = position;
+            }
+
+            if (_orients)
+            {
+                Orient();
             }
             while (_nextEvent < _times.Length && _times[_nextEvent] <= time)
             {
@@ -1129,6 +1148,30 @@ internal static class CutsceneActionCoroutineFactory
             {
                 _controller.SetControlMode(_controllerMode);
             }
+        }
+
+        /// <summary>
+        /// Turns the entity about the vertical axis so that its forward axis, plus the offset, follows the horizontal direction of
+        /// the segment the last time fell in (the first one before the time of the first point, the last one after the time of
+        /// the last point), by the rule of FaceEntity. A segment with no horizontal length, or a path of one point, leaves the
+        /// orientation as it is.
+        /// </summary>
+        private void Orient()
+        {
+            if (_times.Length < 2)
+            {
+                return;
+            }
+
+            Vector3 direction = _positions[_segment + 1] - _positions[_segment];
+            direction -= _up * Vector3.Dot(direction, _up);
+            if (direction.LengthSquared() < PlanarEpsilonSquared)
+            {
+                return;
+            }
+
+            float yaw = MathF.Atan2(Vector3.Dot(_up, Vector3.Cross(_startForward, direction)), Vector3.Dot(_startForward, direction)) + _yawOffset;
+            _root.Orientation = Quaternion.Normalize(Quaternion.Concatenate(_startOrientation, Quaternion.CreateFromAxisAngle(_up, yaw)));
         }
 
         /// <summary>The first point before its time, the last one from its time on, the linear position between two points.</summary>
@@ -2143,7 +2186,16 @@ internal static class CutsceneActionCoroutineFactory
             return false;
         }
 
-        drive = new FollowPathDrive(action, entity.RootComponent, entity.GetComponent<CharacterControllerComponent>());
+        Vector3 up = ResolveUp(world);
+        Vector3 forward = Vector3.Transform(Vector3.Forward, entity.RootComponent.Orientation);
+        forward -= up * Vector3.Dot(forward, up);
+        if (action.Orient == FollowPathOrientation.Path && forward.LengthSquared() < PlanarEpsilonSquared)
+        {
+            failure = $"FollowPath: the forward axis of entity '{action.EntityName}' is parallel to the vertical axis of the world, so no turn about it can orient the entity along the path.";
+            return false;
+        }
+
+        drive = new FollowPathDrive(action, entity.RootComponent, entity.GetComponent<CharacterControllerComponent>(), up, forward);
         failure = null;
         return true;
     }
