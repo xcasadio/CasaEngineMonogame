@@ -1,0 +1,33 @@
+# Tasks
+
+## Règle moteur moderne
+
+Toute décision suit cette règle : le jeu et les features s'implémentent comme dans un moteur de jeu moderne (Unity, Unreal, Godot). On ne recrée pas le fonctionnement de la PSX ; on n'ajoute au moteur aucune exception de feature qui ne soit pas « moderne » ; on ne contourne pas les features du moteur dans la DLL gameplay (décision de l'auteur du 2026-12-22).
+
+**Statuts :** ⏳ Todo · 🚧 In progress · 🧪 Needs testing · ✅ Done · ⚠️ Blocked. Une tâche = un commit buildable, qui met à jour ce fichier.
+
+**Contrôles communs**, notés « contrôles » : `dotnet build CasaEngine.MonoGame.sln`, `dotnet build CasaEngine.Editor.MonoGame.sln` et `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj`.
+
+**Avant 1.1 :** accord de l'auteur sur ce plan et réponses aux questions de `proposal.md`.
+
+Tout ce changement attend l'archivage de `add-user-settings`.
+
+## 1. Format
+
+- [ ] ⚠️ 1.1 Lire et écrire `selectors`, `remember_state` et les trois actions. Validation : contrôles ; tests d'aller-retour, d'un fichier sans ces champs, et d'une erreur de format par champ. **Bloquée** : `add-user-settings`.
+
+## 2. Sélecteurs
+
+- [ ] ⚠️ 2.1 Vérifier les sélecteurs au chargement et montrer la valeur par les marqueurs. Validation : contrôles ; un test par règle de la décision 11 ; scénarios « Sélecteur » et « Valeur changée ailleurs ». **Bloquée** : 1.1.
+- [ ] ⚠️ 2.2 Donner gauche et droite au sélecteur qui a le focus, avec boucle, répétition et souris (Q1). Validation : contrôles ; tests avec entrées injectées, dont un écran `vertical` et une attente ; aucune allocation par image. **Bloquée** : 2.1.
+- [ ] ⚠️ 2.3 Ajouter `available_when` et la commande par option. Validation : contrôles ; tests avec une manette branchée puis retirée. **Bloquée** : 2.2.
+
+## 3. Actions et mémoire
+
+- [ ] ⚠️ 3.1 Exécuter `save_settings`, `reload_settings` et `reset_setting`, avec la commande du résultat. Écrire l'ADR et sa ligne d'index. Validation : contrôles ; un test par résultat, avec un service de réglages de test. **Bloquée** : 1.1.
+- [ ] ⚠️ 3.2 Garder le focus et les états pendant la session. Validation : contrôles ; scénarios « Mémoire d'un écran ». **Bloquée** : 2.1.
+
+## 4. Sample et documentation
+
+- [ ] ⚠️ 4.1 Faire de l'écran d'options de `Projects/PixelUiSample` un vrai menu : un réglage, un état, enregistrer, recharger, un message d'échec. Validation : contrôles ; test qui charge le sample ; essai de l'auteur au clavier et à la manette (🧪 jusque-là). **Bloquée** : 2.3, 3.1, 3.2.
+- [ ] ⚠️ 4.2 Compléter `docs/engine/data-driven-screens.md` (champs, actions, erreurs, limites). Validation : relecture contre le code. **Bloquée** : 4.1.
