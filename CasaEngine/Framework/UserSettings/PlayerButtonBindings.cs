@@ -1,3 +1,4 @@
+using System.Linq;
 using CasaEngine.Engine.Input;
 using CasaEngine.Framework.Input;
 using Microsoft.Xna.Framework;
@@ -179,6 +180,9 @@ internal sealed class PlayerButtonBindings
 
         return true;
     }
+
+    /// <summary>For the log: <c>(Attack B, Guard A)</c>.</summary>
+    public override string ToString() => $"({string.Join(", ", _setting.Actions.Select((action, i) => $"{action} {_buttons[i]}"))})";
 
     private static bool TryReadButtons(JToken token, out Dictionary<string, Buttons> buttons)
     {

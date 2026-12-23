@@ -60,6 +60,7 @@ public sealed class InputBindingFileTests : IDisposable
         Assert.Equal("B A X", ButtonsOf(next));
         Assert.Equal("A B X", ButtonsOf(next, Player2));
         Assert.Empty(_logger.Problems);
+        Assert.Contains(_logger.Infos, message => message.Contains("file Loaded, input.player1=(Attack B, Guard A, Jump X), input.player2=(Attack A, Guard B, Jump X), game.hints=true"));
         Assert.True(JToken.DeepEquals(
             JObject.Parse($$"""{ "settings": { "input.player1": { "buttons": { "Attack": "B", "Guard": "A" }, {{Defaults}} }, "game.hints": true } }"""),
             JObject.Parse(File.ReadAllText(FilePath))));
@@ -156,11 +157,12 @@ public sealed class InputBindingFileTests : IDisposable
     private sealed class CapturingLogger : ILogger
     {
         public List<string> Problems { get; } = new();
+        public List<string> Infos { get; } = new();
 
         public void Close() { }
         public void WriteTrace(string msg) { }
         public void WriteDebug(string msg) { }
-        public void WriteInfo(string msg) { }
+        public void WriteInfo(string msg) => Infos.Add(msg);
         public void WriteWarning(string msg) => Problems.Add(msg);
         public void WriteError(string msg) => Problems.Add(msg);
     }
