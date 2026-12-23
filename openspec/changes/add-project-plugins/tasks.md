@@ -204,11 +204,12 @@ Fichiers partagés : `tasks.md` (chaque tâche ne modifie que ses lignes). Chaqu
   - Validation : builds jeu et éditeur ; `Binaries/Runtime` ne contient aucun assembly du moteur.
   - Commit : `feat(samples): add the Spinner plugin with runtime and editor modules`
   > builds jeu et éditeur sans erreur ; `Binaries/Runtime` et `Binaries/Editor` ne contiennent chacun que leur module (`.dll`, `.pdb`, `.deps.json`), sans assembly du moteur. Précisions : les deux `.csproj` lisent les assemblies du moteur donnés par l'éditeur (`CasaEngine.EnginePath.props`), ou les sources du moteur dans une solution ; `DisableTransitiveProjectReferences` est nécessaire, sinon les dépendances du moteur sont copiées malgré `Private=false`.
-- [ ] ⏳ 5.2 Ajouter le projet, son monde et son `README.md`, et prouver la livraison : le sample chargé avec la politique du launcher après suppression de `Binaries/Editor`.
+- [x] ✅ 5.2 Ajouter le projet, son monde et son `README.md`, et prouver la livraison : le sample chargé avec la politique du launcher après suppression de `Binaries/Editor`.
   - Dépend de : 1.5, 5.1.
   - Fichiers : `Projects/PluginSample/{PluginSample.json,SpinnerWorld.world,AssetInfos.json,README.md}`, `CasaEngine.Tests/Plugins/PluginSampleTests.cs`.
   - Validation : même angle à 1 s avec des pas de 1/30 et de 1/60 ; aucun message sur le module éditeur absent ; lancement par le launcher, avec et sans `Binaries/Editor` ; build jeu.
   - Commit : `feat(samples): add the plugin sample project`
+  > Validation (2026-12-23) : builds jeu, éditeur et tests, 0 erreur ; `CasaEngine.Tests.Plugins` 149/149, dont le même angle à 1 s avec des pas de 1/30 et 1/60 et aucun message d'avertissement ou d'erreur sans `Binaries/Editor` ni `Source`. Launcher : projet complet et copie livrée lancés sans avertissement ; deux captures de la copie livrée à 0,7 s d'écart montrent les deux boîtes à des angles différents ; empreintes des réglages du joueur inchangées. Écarts : le modèle, le matériau et la texture de la boîte sont copiés de `GameInstanceSample` (le plan ne les listait pas) ; `SpinnerComponent` implémente `IEntityPolicyDefaultsProvider`, car une entité dont la racine est un modèle statique n'est sinon jamais mise à jour (vu au launcher, boîtes immobiles). Le projet complet a été lancé avant cette correction, la copie livrée après ; le test sans fenêtre vérifie la politique de mise à jour résolue puis le composant, pas la boucle du monde, qui demande un jeu.
 - [ ] ⏳ 5.3 Dérouler le sample dans l'éditeur et corriger le sample seulement : inspecteur, annulation, panneau, commande, modification du code, `Build Scripts`, Play, erreur volontaire d'initialisation.
   - Dépend de : 4.3, 5.2.
   - Fichiers : `Projects/PluginSample/**`.

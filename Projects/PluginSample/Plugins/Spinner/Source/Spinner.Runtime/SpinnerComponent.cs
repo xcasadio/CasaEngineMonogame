@@ -1,11 +1,12 @@
 using CasaEngine.Core.Serialization;
+using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using Microsoft.Xna.Framework;
 
 namespace Spinner;
 
 /// <summary>Turns its entity around the vertical axis.</summary>
-public class SpinnerComponent : EntityComponent
+public class SpinnerComponent : EntityComponent, IEntityPolicyDefaultsProvider
 {
     public SpinnerComponent()
     {
@@ -34,6 +35,9 @@ public class SpinnerComponent : EntityComponent
             root.LocalOrientation = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, MathHelper.ToRadians(degrees)) * root.LocalOrientation;
         }
     }
+
+    /// <summary>Asks for an update every frame: an entity that only shows a static model gets none.</summary>
+    public void ApplyEntityPolicyDefaults(Entity owner, ref EntityPolicyDefaultsBuilder defaults) => defaults.Apply(EntityPolicySet.DynamicDefault);
 
     public override EntityComponent Clone() => new SpinnerComponent(this);
 }
