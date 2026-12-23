@@ -462,3 +462,10 @@ Commit lu : `cc50101d0` (HEAD).
   - `AddAnimationEvent`, qui ajoute un `NewEvent` à 0 s sans passer par l'historique, n'est jamais atteint.
   - Les contrôles de `BuildValidationMessages` (animation sans partie ou sans piste, événements non triés, cibles absentes) ne sont jamais exécutés ni affichés.
 - Hypothèses : aucune.
+
+## 9. État après la fusion d'origin/main (2026-12-23)
+
+- Origine : relevé pendant la résolution des conflits de la fusion d'`origin/main` (`b8d0bc6d8`) dans la branche du chantier, commit `369c26ec8`. Les entrées des parties 1 à 8 décrivent le code lu à leur date et ne sont pas réécrites.
+- Seuls les défauts ci-dessous ont été relus sur le code fusionné ; les autres entrées de cet audit n'ont pas été rejouées et peuvent être périmées elles aussi.
+- D1 (toute modification dans l'éditeur efface les keyframes de collision) : corrigé sur `main`. L'écrivain de l'éditeur écrit `collision_keyframes` (`CasaEngine.EditorServices/EditorAssetJsonSerializer.cs:308`), et le guide de l'éditeur fusionné dit que l'historique passe par le sérialiseur natif de l'asset.
+- Documents qui décrivent encore D1 comme actuel, à mettre à jour : `docs/engine/animation2d.md`, `docs/tutorials/animation2d.md`. Le suivi les porte `outdated`.

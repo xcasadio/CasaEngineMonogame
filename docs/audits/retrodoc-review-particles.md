@@ -324,3 +324,11 @@ Rien à signaler. `ParticleRendererComponent` (dans `Application/Components/`) e
 - Preuve : `CanMigrate` renvoie `version > 0 && version <= ParticleEffectAsset.CurrentVersion` (64-65). Tout refus lève `$"Particle effect asset version {version} is newer than supported version {ParticleEffectAsset.CurrentVersion}."` (40).
 - Faits : un `.particle` dont la clé `version` vaut `0` ou `-1` est refusé avec « version 0 is newer than supported version 2. ». Le même message sert pour une version trop ancienne ou invalide et pour une version future.
 - Hypothèses : aucune.
+
+## 9. État après la fusion d'origin/main (2026-12-23)
+
+- Origine : relevé pendant la résolution des conflits de la fusion d'`origin/main` (`b8d0bc6d8`) dans la branche du chantier, commit `369c26ec8`. Les entrées des parties 1 à 8 décrivent le code lu à leur date et ne sont pas réécrites.
+- Seuls les défauts ci-dessous ont été relus sur le code fusionné ; les autres entrées de cet audit n'ont pas été rejouées et peuvent être périmées elles aussi.
+- D1 (émetteur `Local` dessiné autour de l'origine du monde) : corrigé sur `main`. `ParticleRenderPacketExtractor.ExtractEmitter` reçoit `runtimeInstance.WorldMatrix` et traite à part l'espace local (`CasaEngine/Framework/Particles/Rendering/ParticleRenderPacketExtractor.cs:18, 47, 64`).
+- D12 (fichier sans clé `version` lu comme la version courante) : le fait n'est plus vrai. Une clé absente vaut `ParticleEffectAsset.LegacyWriteVersion` (`ParticleEffectAssetJsonSerializer.cs:85`). Le reste de D12 n'a pas été relu.
+- Documents qui décrivent encore D1 ou D12 comme actuels, à mettre à jour : `docs/engine/particles.md`, `docs/editor/particles-editor.md`, `docs/architecture/particles.md`, `docs/tutorials/particles.md`. Le suivi les porte `outdated`.
