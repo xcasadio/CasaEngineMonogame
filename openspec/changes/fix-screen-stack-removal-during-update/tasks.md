@@ -6,9 +6,11 @@ Préalable : correction approuvée et lancée par l'auteur le 2026-12-23.
 
 ## 1. Correction
 
-- [ ] ⏳ 1.1 Écrire `CasaEngine.Tests/UI/ScreenStackUpdateTests.cs` (écrans qui comptent leurs `Update` et agissent sur la pile pendant le leur), le lancer en échec sur le code actuel, puis corriger `ScreenStack.Update` (curseur corrigé par les retraits, `design.md` décision 1) et faire passer `Remove`, `Pop` et `RemoveBuilt` par la même méthode de retrait.
+- [x] ✅ 1.1 Écrire `CasaEngine.Tests/UI/ScreenStackUpdateTests.cs` (écrans qui comptent leurs `Update` et agissent sur la pile pendant le leur), le lancer en échec sur le code actuel, puis corriger `ScreenStack.Update` (curseur corrigé par les retraits, `design.md` décision 1) et faire passer `Remove`, `Pop` et `RemoveBuilt` par la même méthode de retrait.
 
   Validation : tests nouveaux en échec avant la correction pour les scénarios de retrait, verts après ; un test vérifie l'absence d'allocation de `ScreenStack.Update` ; tests `UI` verts ; build `CasaEngine.MonoGame.sln`.
+
+  Fait : `ScreenStack` garde l'indice de la boucle (`_updateIndex`) ; `Pop`, `Remove` et `RemoveBuilt` retirent par `RemoveAt`, qui le recule quand l'indice retiré est inférieur ou égal. 11 tests dans `ScreenStackUpdateTests` : 6 en échec avant la correction (retrait de soi-même, d'un écran déjà mis à jour, sous un écran modal, retrait puis ajout et ajout puis retrait, retrait hors boucle après un retrait dans la boucle), 11 verts après. Tests filtrés `CasaEngine.Tests.UI` et `Dialogue` : 918 réussis. Build `CasaEngine.MonoGame.sln` : 0 erreur.
 
 ## 2. Décision et documentation
 

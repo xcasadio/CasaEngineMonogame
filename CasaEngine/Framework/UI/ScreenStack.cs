@@ -17,6 +17,10 @@ public sealed class ScreenStack
     private readonly UIRoot         _root;
     private readonly List<IUIScreen> _screens = new();
 
+    // Index of the screen Update is updating, -1 outside its loop. A removal at or below it steps it back one, so that
+    // the loop reaches the screen that followed the removed one instead of skipping it (ADR-0359).
+    private int _updateIndex = -1;
+
     public ScreenStack(UIRoot root) => _root = root;
 
     /// <summary>Read-only ordered view of the stack (bottom = first, top = last).</summary>
@@ -95,7 +99,7 @@ public sealed class ScreenStack
     internal void PushBuilt(IUIScreen screen) => _screens.Add(screen);
 
     /// <summary>Takes a screen off the stack and nothing else. The other half of <see cref="PushBuilt"/>.</summary>
-    internal void RemoveBuilt(IUIScreen screen) => _screens.Remove(screen);
+    internal void RemoveBuilt(IUIScreen screen) => RemoveFromList(screen);
 
     /// <summary>
     /// Pops the topmost screen, calls <see cref="IUIScreen.Hide"/>, and removes
@@ -110,7 +114,7 @@ public sealed class ScreenStack
         }
 
         var screen = _screens[^1];
-        _screens.RemoveAt(_screens.Count - 1);
+        RemoveAt(_screens.Count - 1);
         screen.Hide();
 
         foreach (var w in screen.GetWindows())
@@ -122,7 +126,7 @@ public sealed class ScreenStack
     /// <summary>Removes a specific screen regardless of its stack position.</summary>
     public void Remove(IUIScreen screen)
     {
-        if (!_screens.Remove(screen))
+        if (!RemoveFromList(screen))
         {
             return;
         }
@@ -130,6 +134,31 @@ public sealed class ScreenStack
         screen.Hide();
         foreach (var w in screen.GetWindows())
             _root.Desktop.Windows.Remove(w);
+    }
+
+    /// <summary>Takes the first occurrence of <paramref name="screen"/> off the list, as <see cref="List{T}.Remove"/> does.</summary>
+    /// <returns>False when the screen was not on the stack.</returns>
+    private bool RemoveFromList(IUIScreen screen)
+    {
+        int index = _screens.IndexOf(screen);
+        if (index < 0)
+        {
+            return false;
+        }
+
+        RemoveAt(index);
+        return true;
+    }
+
+    /// <summary>The one place a screen leaves the list, so that a removal during <see cref="Update"/> skips no screen.</summary>
+    private void RemoveAt(int index)
+    {
+        _screens.RemoveAt(index);
+
+        if (index <= _updateIndex)
+        {
+            _updateIndex--;
+        }
     }
 
     /// <summary>Pops every screen from the stack.</summary>
@@ -159,6 +188,8 @@ public sealed class ScreenStack
     /// <summary>
     /// Updates the stack according to the modal-blocking rule.
     /// If a modal screen exists, only screens at or above its index are updated.
+    /// A screen may change the stack during its update (ADR-0359): a screen pushed is updated on this frame, a screen
+    /// removed before the loop reaches it is not, and a removal skips none of the screens that stay.
     /// </summary>
     public void Update(GameTime gameTime)
     {
@@ -178,7 +209,16 @@ public sealed class ScreenStack
             }
         }
 
-        for (int i = startIndex; i < _screens.Count; i++)
-            _screens[i].Update(gameTime);
+        try
+        {
+            for (_updateIndex = startIndex; _updateIndex < _screens.Count; _updateIndex++)
+            {
+                _screens[_updateIndex].Update(gameTime);
+            }
+        }
+        finally
+        {
+            _updateIndex = -1;
+        }
     }
 }
