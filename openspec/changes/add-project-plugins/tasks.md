@@ -106,11 +106,12 @@ Fichiers partagés : `tasks.md` (chaque tâche ne modifie que ses lignes). Chaqu
   - Validation : une exigence de la spec `editor-extensions` par registre ; un plugin qui ne nettoie rien ne laisse aucun élément ; build éditeur.
   - Commit : `feat(editor): add the editor extension registries`
   > Validation (2026-12-23) : build éditeur sans erreur ; `EditorExtensionRegistriesTests` vert. Une extension est refusée si elle est dans `Constants.FileNameExtensions` ou dans la table de `ContentItem` (petit accès interne ajouté).
-- [ ] ⏳ 2.3 Brancher les éditeurs de composants : adaptateur sur `ComponentEditorBase`, choix par distance, repli générique.
+- [x] ✅ 2.3 Brancher les éditeurs de composants : adaptateur sur `ComponentEditorBase`, choix par distance, repli générique.
   - Dépend de : 2.2.
   - Fichiers : `CasaEngine.Editor/Extensibility/PluginComponentEditor.cs`, `Controls/ComponentEditors/ComponentEditorRegistry.cs`, `CasaEngine.Tests/Editor/Inspector/PluginComponentEditorTests.cs`.
   - Validation : `ComponentEditorInspectorTests` vert sans modification ; priorité, annulation et repli testés ; build éditeur.
   - Commit : `feat(editor): let plugins register component editors`
+  > Validation (2026-12-23) : build éditeur sans erreur ; tests `Editor.Inspector` verts, dont `ComponentEditorInspectorTests` sans modification ; priorité, annulation et repli testés. `ComponentEditorBase.BuildTree` devient virtuelle : le repli repart d'un arbre neuf, sans les sections déjà ajoutées par le plugin en échec. Limite : l'éditeur d'un plugin remplace toutes les sections, donc aussi `Transform` pour un composant de scène.
 - [ ] ⏳ 2.4 Brancher les types d'assets dans le content browser : nom, icône générique, filtre, création dans un dossier.
   - Dépend de : 2.2.
   - Fichiers : `CasaEngine.Editor/ContentBrowser/Models/{ContentItemType,ContentItem}.cs`, `ContentBrowser/ContentItemDisplay.cs`, `Controls/ContentBrowserPanel.cs`, `CasaEngine.Tests/ContentBrowser/PluginAssetTypeTests.cs`.

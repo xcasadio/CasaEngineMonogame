@@ -41,7 +41,7 @@ public abstract class ComponentEditorBase
     }
 
     /// <summary>The sections of the component, one category each, for the inspector of the details panel.</summary>
-    public InspectorTree BuildTree()
+    public virtual InspectorTree BuildTree()
     {
         var builder = new InspectorBuilder();
         BuildInspector(builder);
