@@ -73,8 +73,7 @@ public sealed class DialogueScreen : XamlUIScreenBase
     private bool _isRevealing;
     private float _charactersPerSecond;
 
-    // The placement on a world point (ADR-0347). _unanchoredWidth is the width of the box without an anchor, set at load;
-    // _isLaidOutAnchored says which of the two layouts the window has now.
+    // The placement on a world point (ADR-0347). _isLaidOutAnchored says which of the two layouts the window has now.
     private DialogueAnchor _anchor;
     private DialogueTailSide _tailSide;
     private MGElement _tailLeft;
@@ -85,7 +84,6 @@ public sealed class DialogueScreen : XamlUIScreenBase
     private MonoGame.Extended.Thickness _tailRightMargin;
     private HorizontalAlignment _tailLeftAlignment;
     private HorizontalAlignment _tailRightAlignment;
-    private int _unanchoredWidth;
     private bool _isLaidOutAnchored;
     private Vector2 _pivot = new(0.5f, 1f);
     private int _screenMargin = 8;
@@ -112,6 +110,9 @@ public sealed class DialogueScreen : XamlUIScreenBase
     private float _baseOpacity = 1f;
     private int _offsetX;
     private int _offsetY;
+
+    // True from the start of OnWindowLoaded: before it, a change of the design scale only scales the window.
+    private bool _isWindowLoaded;
 
     private enum AnimationPhase
     {
@@ -269,7 +270,8 @@ public sealed class DialogueScreen : XamlUIScreenBase
         }
     }
 
-    /// <summary>The pixels kept between an anchored box and the edges of the screen. 8 by default.</summary>
+    /// <summary>The design pixels kept between an anchored box and the edges of the screen, drawn at the design scale (ADR-0365).
+    /// 8 by default.</summary>
     public int ScreenMargin
     {
         get => _screenMargin;
@@ -283,7 +285,8 @@ public sealed class DialogueScreen : XamlUIScreenBase
         }
     }
 
-    /// <summary>The narrowest an anchored box gets, in pixels. 320 by default. Read when a line is laid out.</summary>
+    /// <summary>The narrowest an anchored box gets, in pixels of the box (design pixels, times the scale of its markup when it
+    /// has one; ADR-0365). 320 by default. Read when a line is laid out.</summary>
     public int MinWidth
     {
         get => _minWidth;
@@ -294,7 +297,8 @@ public sealed class DialogueScreen : XamlUIScreenBase
         }
     }
 
-    /// <summary>The widest an anchored box gets, in pixels, and never more than the screen. 720 by default. Read when a line is laid out.</summary>
+    /// <summary>The widest an anchored box gets, in pixels of the box as <see cref="MinWidth"/>, and never more than the screen. 720
+    /// by default. Read when a line is laid out.</summary>
     public int MaxWidth
     {
         get => _maxWidth;
@@ -395,7 +399,7 @@ public sealed class DialogueScreen : XamlUIScreenBase
         if (_closeAnimation == null || Window == null || _closeAnimation.DurationSeconds <= 0d)
         {
             StopAnimation();
-            _requestClose();
+            RequestClose();
             return;
         }
 
@@ -412,23 +416,64 @@ public sealed class DialogueScreen : XamlUIScreenBase
     private const int TopMargin = 20;
     private const int BottomMargin = 48;
 
+    // The box without an anchor, in pixels of the box: between these widths, the room of the screen less the side margin.
+    private const int UnanchoredMinWidth = 320;
+    private const int UnanchoredMaxWidth = 720;
+    private const int UnanchoredSideMargin = 80;
+    private const int ContentPanelInset = 36;
+
+    // From the room of the screen in pixels of the box, at the scale it is drawn at, and never wider than that room.
+    private int UnanchoredWidth(Rectangle bounds)
+    {
+        int room = Math.Max(1, (int)(bounds.Width / _baseScale));
+        return Math.Min(room, Math.Min(UnanchoredMaxWidth, Math.Max(UnanchoredMinWidth, room - UnanchoredSideMargin)));
+    }
+
+    // A length of the box in pixels of the desktop, at the scale it is drawn at when its animation is full.
+    private int ToDesktopPixels(int length) => (int)MathF.Round(length * _baseScale);
+
+    // The margin to the edges of the screen of an anchored box, in pixels of the desktop.
+    private int ScreenMarginPixels => _screenMargin * DesignScale;
+
     private static XamlDocumentSource EmbeddedXaml()
         => XamlDocumentSource.FromString(
             GeneralUtils.ReadEmbeddedResourceAsString(Assembly.GetExecutingAssembly(), XamlResourceName),
             "DialogueScreen.xaml");
 
+    /// <summary>The box follows the design scale of its view (ADR-0365): it is drawn at the scale of its markup times that factor,
+    /// and its widths, margins and place are in pixels of the box.</summary>
+    protected override bool FollowsDesignScale => true;
+
+    /// <summary>Takes the new design scale: the scale the box is drawn at, then its layout, which depends on it. The box places
+    /// itself, so the place of its markup is not read.</summary>
+    protected override void PlaceAtDesignScale(Rectangle bounds)
+    {
+        _baseScale = MarkupScale * DesignScale;
+        if (!_isWindowLoaded)
+        {
+            Window.Scale = _baseScale;
+            return;
+        }
+
+        ApplyAnimationFrame(_animatedScale, _animatedOpacity);
+        ResizeToFitContent();
+    }
+
+    /// <summary>The view changed size: the box is laid out and placed again in it.</summary>
+    protected override void OnScreenBoundsChanged(Rectangle bounds) => ResizeToFitContent();
+
     protected override void OnWindowLoaded(MGWindow window)
     {
-        Rectangle bounds = window.Desktop.ValidScreenBounds;
-        int width = Math.Min(720, Math.Max(320, bounds.Width - 80));
-
-        _unanchoredWidth = width;
-        window.WindowWidth = width;
-        window.Left = bounds.X + (bounds.Width - width) / 2;
-        window.Top = bounds.Y + Math.Max(TopMargin, bounds.Height - MinWindowHeight - BottomMargin);
-        window.WindowClosed += (_, _) => _requestClose();
+        _isWindowLoaded = true;
         _baseScale = window.Scale;
         _baseOpacity = window.Opacity;
+        Rectangle bounds = window.Desktop.ValidScreenBounds;
+        int width = UnanchoredWidth(bounds);
+
+        window.WindowWidth = width;
+        window.Left = bounds.X + (bounds.Width - ToDesktopPixels(width)) / 2;
+        window.Top = bounds.Y + Math.Max(ToDesktopPixels(TopMargin), bounds.Height - ToDesktopPixels(MinWindowHeight + BottomMargin));
+        window.WindowClosed += (_, _) => RequestClose();
 
         // Tolerant lookups: a missing or mistyped element (only ever possible from a replacement markup -- the
         // embedded one declares all four) leaves the matching field null, and the part it drives is simply not
@@ -436,7 +481,7 @@ public sealed class DialogueScreen : XamlUIScreenBase
         _contentPanel = TryFindElement<MGStackPanel>(window, ContentPanelName);
         if (_contentPanel != null)
         {
-            _contentPanel.PreferredWidth = width - 36;
+            _contentPanel.PreferredWidth = width - ContentPanelInset;
         }
 
         _lineText = TryFindElement<MGTextBlock>(window, LineTextName);
@@ -657,30 +702,39 @@ public sealed class DialogueScreen : XamlUIScreenBase
         ApplyAnimationOffset();
     }
 
+    /// <summary>The box without an anchor: between 320 and 720 pixels of the box wide, centred, bottom-anchored, all of it in
+    /// pixels of the box drawn at its scale (ADR-0365), so that at scale 1 it is where it always was. Placed again from the current
+    /// bounds, which follow the view.</summary>
     private void ResizeUnanchored()
     {
-
         Rectangle bounds = Window.GetDesktop().ValidScreenBounds;
         if (_isLaidOutAnchored)
         {
             _isLaidOutAnchored = false;
             RestoreTail(_tailLeft, _tailLeftMargin, _tailLeftAlignment);
             RestoreTail(_tailRight, _tailRightMargin, _tailRightAlignment);
-            Window.WindowWidth = _unanchoredWidth;
-            Window.Left = bounds.X + (bounds.Width - _unanchoredWidth) / 2;
-            if (_contentPanel != null)
-            {
-                _contentPanel.PreferredWidth = _unanchoredWidth - 36;
-            }
         }
 
-        Window.Top = bounds.Y + TopMargin;
+        int width = UnanchoredWidth(bounds);
+        if (Window.WindowWidth != width)
+        {
+            Window.WindowWidth = width;
+        }
+
+        if (_contentPanel != null && _contentPanel.PreferredWidth != width - ContentPanelInset)
+        {
+            _contentPanel.PreferredWidth = width - ContentPanelInset;
+        }
+
+        int top = bounds.Y + ToDesktopPixels(TopMargin);
+        Window.Left = bounds.X + (bounds.Width - ToDesktopPixels(width)) / 2;
+        Window.Top = top;
         Window.ApplySizeToContent(
             SizeToContent.Height,
             MinHeight: MinWindowHeight,
-            MaxHeight: Math.Max(MinWindowHeight, bounds.Height - TopMargin - BottomMargin),
+            MaxHeight: Math.Max(MinWindowHeight, (int)(bounds.Height / _baseScale) - TopMargin - BottomMargin),
             UpdateLayoutImmediately: true);
-        Window.Top = Math.Max(bounds.Y + TopMargin, bounds.Bottom - BottomMargin - Window.WindowHeight);
+        Window.Top = Math.Max(top, bounds.Bottom - ToDesktopPixels(BottomMargin) - DrawnHeight);
         Window.ValidateWindowSizeAndPosition();
     }
 
@@ -690,9 +744,10 @@ public sealed class DialogueScreen : XamlUIScreenBase
     private void ResizeAnchored()
     {
         Rectangle bounds = Window.GetDesktop().ValidScreenBounds;
-        int maxWidth = Math.Max(1, Math.Min(_maxWidth, (int)((bounds.Width - 2 * _screenMargin) / _baseScale)));
+        int margin = ScreenMarginPixels;
+        int maxWidth = Math.Max(1, Math.Min(_maxWidth, (int)((bounds.Width - 2 * margin) / _baseScale)));
         int minWidth = Math.Min(_minWidth, maxWidth);
-        int maxHeight = Math.Max(1, (int)((bounds.Height - 2 * _screenMargin) / _baseScale));
+        int maxHeight = Math.Max(1, (int)((bounds.Height - 2 * margin) / _baseScale));
         _isLaidOutAnchored = true;
 
         if (_contentPanel != null)
@@ -844,8 +899,9 @@ public sealed class DialogueScreen : XamlUIScreenBase
     {
         int width = DrawnWidth;
         int height = DrawnHeight;
-        int left = ClampInside((int)MathF.Round(position.X - _pivot.X * width), bounds.X + _screenMargin, bounds.Right - _screenMargin - width);
-        int top = ClampInside((int)MathF.Round(position.Y - _pivot.Y * height), bounds.Y + _screenMargin, bounds.Bottom - _screenMargin - height);
+        int margin = ScreenMarginPixels;
+        int left = ClampInside((int)MathF.Round(position.X - _pivot.X * width), bounds.X + margin, bounds.Right - margin - width);
+        int top = ClampInside((int)MathF.Round(position.Y - _pivot.Y * height), bounds.Y + margin, bounds.Bottom - margin - height);
 
         if (Window.Left != left)
         {
@@ -910,9 +966,11 @@ public sealed class DialogueScreen : XamlUIScreenBase
             return false;
         }
 
-        _requestClose();
+        RequestClose();
         return true;
     }
+
+    private void RequestClose() => _requestClose();
 
     private void StopAnimation()
     {
