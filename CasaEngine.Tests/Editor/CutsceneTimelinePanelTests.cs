@@ -415,8 +415,8 @@ public sealed class CutsceneTimelinePanelTests : IDisposable
               "id": "5d0c3c8e-7e64-4e43-9a51-2a3f2f7f6b10",
               "name": "Roles",
               "type": "CutsceneAsset",
-              "version": 1,
-              "schema_version": 1,
+              "version": 2,
+              "schema_version": 2,
               "roles": [ "self", "target", "idle" ],
               "root_action": {
                 "type": "Sequence",
@@ -457,8 +457,8 @@ public sealed class CutsceneTimelinePanelTests : IDisposable
               "id": "8f1d6f0e-0c1b-4a8e-9d55-0b5d0c6a2e31",
               "name": "Retarget",
               "type": "CutsceneAsset",
-              "version": 1,
-              "schema_version": 1,
+              "version": 2,
+              "schema_version": 2,
               "roles": [ "self", "target" ],
               "root_action": {
                 "type": "Parallel",
@@ -505,8 +505,8 @@ public sealed class CutsceneTimelinePanelTests : IDisposable
               "id": "5b7c0d2e-4f1a-4c3b-8e6d-2a9f1b0c7d44",
               "name": "AddHere",
               "type": "CutsceneAsset",
-              "version": 1,
-              "schema_version": 1,
+              "version": 2,
+              "schema_version": 2,
               "roles": [ "self", "target" ],
               "root_action": {
                 "type": "Parallel",
@@ -560,8 +560,8 @@ public sealed class CutsceneTimelinePanelTests : IDisposable
               "id": "c3e8a1f4-6b2d-4d7e-9a10-5f2e8b3c1d77",
               "name": "SameInstant",
               "type": "CutsceneAsset",
-              "version": 1,
-              "schema_version": 1,
+              "version": 2,
+              "schema_version": 2,
               "roles": [ "self", "target" ],
               "root_action": {
                 "type": "Parallel",
@@ -855,8 +855,8 @@ public sealed class CutsceneTimelinePanelTests : IDisposable
             ["id"] = Guid.NewGuid().ToString(),
             ["name"] = "Drag",
             ["type"] = "CutsceneAsset",
-            ["version"] = 1,
-            ["schema_version"] = 1,
+            ["version"] = 2,
+            ["schema_version"] = 2,
             ["root_action"] = root,
         };
         if (roles != null)

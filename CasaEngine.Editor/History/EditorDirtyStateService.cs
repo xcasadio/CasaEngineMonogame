@@ -42,6 +42,23 @@ public sealed class EditorDirtyStateService
         UpdateDirtyState(context, state, EditorDirtyStateChangeKind.Save, forceNotification: true);
     }
 
+    /// <summary>
+    /// Makes a document modified until its next save, whatever its history: an undo back to the revision it was opened at
+    /// leaves it modified. Used for a document opened from a file that only a save rewrites, such as a cutscene upgraded from
+    /// an older version.
+    /// </summary>
+    public void MarkUnsaved(EditorHistoryContext context)
+    {
+        if (context.IsEmpty)
+        {
+            return;
+        }
+
+        var state = GetOrCreateState(context);
+        state.SavedRevision = UnsavedRevision;
+        UpdateDirtyState(context, state, EditorDirtyStateChangeKind.Reset, forceNotification: true);
+    }
+
     public void Remove(EditorHistoryContext context)
     {
         if (context.IsEmpty || !_states.Remove(context, out _))

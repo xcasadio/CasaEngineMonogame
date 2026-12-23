@@ -82,6 +82,20 @@ public sealed class EditorDirtyStateServiceTests : IDisposable
     }
 
     [Fact]
+    public void ADocumentMarkedUnsaved_StaysModified_ThroughAnEditAndItsUndo_UntilItIsSaved()
+    {
+        EditorDirtyStateService.Current.MarkUnsaved(Context);
+        Assert.True(IsDirty);
+
+        Edit();
+        Undo();
+        Assert.True(IsDirty);
+
+        EditorDirtyStateService.Current.MarkSaved(Context);
+        Assert.False(IsDirty);
+    }
+
+    [Fact]
     public void AfterAClearThatKeptItModified_UndoingTheNextEdit_LeavesTheDocumentModified()
     {
         Edit();

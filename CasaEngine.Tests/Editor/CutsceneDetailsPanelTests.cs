@@ -131,8 +131,8 @@ public sealed class CutsceneDetailsPanelTests : IDisposable
             ["id"] = Guid.NewGuid().ToString(),
             ["name"] = "Details",
             ["type"] = "CutsceneAsset",
-            ["version"] = 1,
-            ["schema_version"] = 1,
+            ["version"] = 2,
+            ["schema_version"] = 2,
             ["root_action"] = new JObject
             {
                 ["type"] = "Sequence",

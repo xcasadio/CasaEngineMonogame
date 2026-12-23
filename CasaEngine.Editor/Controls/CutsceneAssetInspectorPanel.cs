@@ -1240,7 +1240,8 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
 
     /// <summary>
     /// Starts editing a session (see <see cref="TryLoadAsset"/>). Whatever was edited before is replaced; the history of the
-    /// context starts again and the document is clean.
+    /// context starts again and the document is clean, unless the session was upgraded from an older version of the format
+    /// (<see cref="CutsceneEditSession.UpgradeNotice"/>): it is then modified until it is saved, and the status line shows the notice.
     /// </summary>
     public void LoadAsset(CutsceneEditSession session, string fullPath)
     {
@@ -1262,6 +1263,11 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
             // The entries of the previous document would undo into a document nobody shows.
             EditorHistoryService.Current.Clear(historyContext);
             _dirtyState.MarkSaved(historyContext);
+            if (session.UpgradeNotice != null)
+            {
+                // Opened from an older version (ADR-0392): modified until the author saves it in the current version.
+                _dirtyState.MarkUnsaved(historyContext);
+            }
         }
 
         RefreshHeader();
@@ -1336,6 +1342,7 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
             _dirtyState.MarkSaved(historyContext);
         }
 
+        _session.MarkUpgradeSaved();
         _message = $"Saved {_loadedRelativePath}";
         RefreshHeader();
         NotifyDirtyStateIfChanged();
@@ -2674,6 +2681,11 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
             ? "Validation OK."
             : $"{issueCount.ToString(CultureInfo.InvariantCulture)} validation issue(s).";
         string text = $"{validity} {(IsDirty ? "Modified." : "Not modified.")}";
+        if (_session?.UpgradeNotice is { } upgradeNotice)
+        {
+            text = $"{text} {upgradeNotice}";
+        }
+
         _statusText.Text = _message.Length == 0 ? text : $"{text}  |  {EscapeMarkup(_message)}";
     }
 
