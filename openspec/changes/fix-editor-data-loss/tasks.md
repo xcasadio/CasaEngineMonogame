@@ -75,7 +75,7 @@ Documents : « Docs » donne les pages à corriger dans le même commit, avec le
 
 ## 4. Fichiers et projets
 
-- [x] ✅ 4.1 S31-D2 : ne rien écraser à la restauration depuis la corbeille (décision 10). Commits : `fix(content-browser): refuse to restore over an existing file`, puis `fix(content-browser): restore under a free name when the destination is taken` (décision de l'auteur du 2026-12-23), puis `fix(content-browser): keep a restored screen on its own xaml`.
+- [ ] ⚠️ 4.1 S31-D2 : ne rien écraser à la restauration depuis la corbeille (décision 10). Commits : `fix(content-browser): refuse to restore over an existing file`, puis `fix(content-browser): restore under a free name when the destination is taken` (décision de l'auteur du 2026-12-23), puis `fix(content-browser): keep a restored screen on its own xaml`.
   - Fichiers : `ContentBrowserTrashService.cs`, `FileOperationService.cs`, `ContentBrowserPanel.cs` (`ExecutedContentBrowserCommand`).
   - Test, dans `FileOperationServiceTests`, avec un vrai `EditorHistoryStack` : fichier puis dossier recréé, restauré sous un nom libre ; nouveau fichier renommé dans l'éditeur entre-temps ; plusieurs éléments dont un occupé ; annuler, rétablir, annuler.
   - Docs : `docs/editor/content-browser.md:122` et `:226`.
@@ -83,6 +83,7 @@ Documents : « Docs » donne les pages à corriger dans le même commit, avec le
   - Relecture (2026-12-23) : un échec en cours de route laissait un état partiel. 4 tests rouges avant correctif (annulation, rétablissement, catalogue en lecture seule dans les deux sens), 11/11 après.
   - Restauration sous un nom libre : 5 tests rouges avant, 12/12 après.
   - Écran restauré avec son XAML : 4 tests rouges avant, 16/16 après.
+  - Seconde relecture : `fix(content-browser): never move or erase a file the trash entry does not own` (7 tests rouges avant, 24/24 après), puis `fix(content-browser): undo a redone copy or import completely` (6 rouges, 30/30). D2 (les autres entrées de l'historique) reste ouvert : voir « Points ouverts ».
 - [ ] ⏳ 4.2 S07-D14 : New Project refuse un dossier occupé (décision 11). Commit : `fix(editor): refuse to create a project over an existing one`.
   - Fichiers : `EditorProjectAuthoringService.cs`, `ProjectLauncherWindow.cs`, `GameEditor.cs` (`QueueProjectCreate`).
   - Test, dans `EditorProjectAuthoringServiceTests` : un cas par fichier témoin, et un projet d'un autre nom seul est accepté ; aucun octet du dossier ne change et le projet ouvert reste ouvert ; un dossier vide est accepté. À la main : le lanceur affiche le refus et reste ouvert.
@@ -90,6 +91,7 @@ Documents : « Docs » donne les pages à corriger dans le même commit, avec le
 - [x] ✅ 4.3 S09-D24 : ne plus réécrire le `.texture` d'une autre image (décision 12). Commit : `fix(import): do not overwrite the texture asset of another image`.
   - Fichiers : `EditorAssetImportService.cs`.
   - Test, dans `EditorAssetImportServiceTests` : `wood.png` et son `.texture` présents, importer `wood.jpg` ; l'ancien `.texture` est inchangé et le nouveau désigne l'image importée (`wood_2.jpg` quand elle vient d'ailleurs, `wood.jpg` quand elle est déjà dans le dossier). Deux images de même nom de base dans un seul import. Réimporter la même image n'ajoute pas de fichier.
+  - Image seule (Import File), seconde relecture : `fix(import): reuse an identical image in a direct file import` (4 tests rouges avant, 82/82 après avec les tests d'import et Tiled).
   - Docs : `docs/architecture/assets.md:184` et `:191`, `docs/editor/assets-editor.md:71`.
   - Échec avant correctif (2026-12-23) : « autre extension, même nom de base » et « deux images du même import » rouges ; « réimport de la même image » est un garde-fou, vert avant et après. Après : 22/22 (`EditorAssetImportServiceTests`, `FileOperationServiceTests`). La nouvelle image prend le nom suivant de la suite (`wood_2.jpg`, `wood_2.texture`), comme le dit la décision 12.
   - Relecture (2026-12-23) : une image déjà dans le dossier avec un nom de base pris gagnait une copie à chaque import. 2 tests rouges avant correctif, 17/17 après.
@@ -146,6 +148,10 @@ Lots possibles dans des worktrees distincts, sans fichier de code, de test ni de
 P1 et P2 ont été tranchées par l'auteur le 2026-12-23 (`design.md`, décisions 5 et 11).
 
 - B1 (4.1), tranchée par l'auteur le 2026-12-23 : restauration sous un nom libre (`design.md`, décision 10).
+- **D2 (4.1), ouverte.** Après une restauration sous un nom libre, les autres entrées de l'historique visent encore le chemin d'origine et agissent sur le fichier qui a pris la place : annuler un renommage renomme le nouveau fichier, annuler une copie ou un import le met à la corbeille sans message, rétablir un renommage le renomme. Rien n'est effacé. Le refus « par identité » demandé ne peut pas reposer sur le catalogue : un fichier ajouté hors de l'éditeur et un dossier n'y ont pas d'entrée. Choix :
+  - A. Identité de fichier NTFS (`GetFileInformationByHandle`), prise après chaque opération et vérifiée avant d'agir. Couvre fichiers, dossiers et changements hors éditeur. Appel Windows natif, et un fichier remplacé à l'enregistrement serait refusé à tort.
+  - B. (recommandé) `FileOperationService` retient les chemins trouvés pris lors d'une restauration sous un nom libre, et toute entrée qui viserait un de ces chemins refuse avec un message. Couvre les trois scénarios, sans identité ni réécriture de chemins. Ne voit pas un remplacement fait hors de l'éditeur ; il faut décider quand lever le refus (proposé : quand l'élément d'origine revient à ce chemin).
+  - C. Identifiant de catalogue seul, avec la limite documentée pour les fichiers sans entrée et les dossiers.
 
 ## Workflow follow-up
 
