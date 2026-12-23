@@ -692,11 +692,13 @@ The overrides of the component compose with the variations of the asset (§4): `
 priority of the asset. If the asset has a spatial mode, the emitter plays at its world position
 (`PlaySoundAt`) and follows it when it changes (§5 quater); otherwise it plays as a non-spatial sound.
 
-**Sons des événements d'animation** ([ADR-0408](../decisions/0408-an-animation-event-can-play-a-sound.md)).
-Un événement de `.skeletonAnim` peut porter un `sound` que `SkinnedMeshComponent` joue lui-même,
-sur un os ou à la racine de l'entité, avec suivi et groupe par composant : voir
-[skinned-mesh-animation.md](skinned-mesh-animation.md). Le volume de l'événement multiplie celui de
-l'asset, puis le tirage s'applique ; la voix appartient au monde.
+**Animation event sounds** ([ADR-0408](../decisions/0408-an-animation-event-can-play-a-sound.md)).
+An event of a `.skeletonAnim` can carry a `sound` that `SkinnedMeshComponent` plays itself, on a
+bone or at the root of the entity, with follow and a group per component: see
+[skinned-mesh-animation.md](skinned-mesh-animation.md). The volume of the event multiplies the one
+of the asset, then the draw applies; the voice belongs to the world. The service is the one of the
+effect host of the world's cutscene director when a host is set (as for the sound actions of a
+play), otherwise the one of the world's game.
 
 **Préchargement.** `AudioService.PreloadSound(asset)` charge tout de suite, par le fournisseur de
 clips, le fichier principal et les variations de l'asset, pour que la première lecture ne lise aucun

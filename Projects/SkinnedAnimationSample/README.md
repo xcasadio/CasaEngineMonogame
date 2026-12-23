@@ -55,7 +55,7 @@ CasaEngine.Editor/bin/Debug/net9.0-windows/CasaEngine.Editor.exe --project Proje
 ### The footsteps (ADR-0408)
 
 - The `.skeletonAnim` document of `Soldier_Walk` lists its two events in the Events category of the Inspector, with their sound, bone and group. The document plays no event sound: its world runs under the editor preview policy.
-- To hear them, play the cutscene preview (command above): `Hero` walks to `Enemy` and back on `Soldier_Walk`. Listen for one soft, low step at each heel strike, left then right, about two steps a second, and none while `Hero` stands or idles. Two steps in a row do not sound exactly alike (two files, a pitch and a volume range). A step never overlaps the previous one of the same soldier (group `feet`).
+- To hear them, open `Cutscenes/Approach.cutscene`, turn on the `Sound: off` button of the transport bar (or add `--cutscene-preview-sound --keep-open` to the command above), keep the speed at x1 and press Play: `Hero` walks to `Enemy` and back on `Soldier_Walk`. With the button off, during a seek or at another speed, the steps are silent, like the sounds of the cutscene. Listen for one soft, low step at each heel strike, left then right, about two steps a second, and none while `Hero` stands or idles. Two steps in a row do not sound exactly alike (two files, a pitch and a volume range). A step never overlaps the previous one of the same soldier (group `feet`).
 
 ### The cutscene preview (ADR-0313)
 

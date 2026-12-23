@@ -123,6 +123,20 @@ Le moteur SHALL ne jouer aucun son d'événement, sans erreur ni message à chaq
 - **WHEN** un événement qui porte un son est franchi dans un monde sans service audio
 - **THEN** aucun son n'est joué, aucune exception n'est levée, et l'événement est signalé
 
+### Requirement: Service audio des sons d'événement
+
+Le moteur SHALL jouer les sons d'événement sur le service audio de l'hôte d'effets du directeur de cinématique du monde quand un hôte est défini, comme les actions sonores d'une lecture, et sur celui du jeu du monde sinon. Un hôte qui ne donne aucun service SHALL ne faire jouer aucun son. Quand le service change, les voix lancées sur le précédent SHALL n'être ni arrêtées par un groupe ni suivies.
+
+#### Scenario: Hôte d'une lecture
+
+- **WHEN** un événement qui porte un son est franchi dans un monde dont le directeur de cinématique a un hôte d'effets qui donne un service audio
+- **THEN** le son est joué sur ce service, pas sur celui du jeu
+
+#### Scenario: Hôte muet
+
+- **WHEN** l'hôte d'effets du directeur ne donne aucun service audio
+- **THEN** aucun son n'est joué et l'événement est signalé
+
 ### Requirement: Sons acquis avec leur clip
 
 Le moteur SHALL acquérir chaque `.sound` cité par les événements d'un clip quand ce clip ou le modèle qui l'enrichit est chargé, le garder tant que ce clip ou ce modèle est tenu, et le rendre avec lui ; aucun chargement de `.sound` ne SHALL avoir lieu au franchissement d'un événement.

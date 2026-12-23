@@ -29,6 +29,9 @@ internal sealed class AnimationEventSoundPlayer
     private int _followedCount;
 
     private AudioService _preloadedService;
+
+    // The service that started the group and followed voices: a handle means nothing to another service.
+    private AudioService _voiceService;
     private readonly AnimationEventSound[] _distinctSounds;
 
     public AnimationEventSoundPlayer(IReadOnlyList<AnimationClip> clips)
@@ -108,7 +111,9 @@ internal sealed class AnimationEventSoundPlayer
 
     /// <summary>
     /// Plays the queued sounds, then moves the followed voices. Plays nothing, and forgets the queue, without an audio
-    /// service, in an editor preview world or on a component whose entity is disabled or out of a world.
+    /// service, in an editor preview world or on a component whose entity is disabled or out of a world. The service is
+    /// the one of <see cref="ResolveAudioService"/>; when it changes, the voices started on the previous one are no longer
+    /// stopped by a group nor followed.
     /// </summary>
     public void Flush(SkinnedMeshComponent component)
     {
@@ -119,7 +124,13 @@ internal sealed class AnimationEventSoundPlayer
 
         var owner = component.Owner;
         var world = owner?.World;
-        var audioService = world?.Game?.AudioSystemComponent?.Service;
+        var audioService = world == null ? null : ResolveAudioService(world);
+        if (!ReferenceEquals(audioService, _voiceService))
+        {
+            ForgetVoices();
+            _voiceService = audioService;
+        }
+
         if (audioService == null || owner.IsEnabledInHierarchy == false)
         {
             ClearPending();
@@ -161,6 +172,17 @@ internal sealed class AnimationEventSoundPlayer
         }
     }
 
+    /// <summary>
+    /// The audio service the event sounds of <paramref name="world"/> play on: the one of the effect host of the world's
+    /// cutscene director when a host is set, as for the sound actions of a play (a host that gives no service plays
+    /// nothing), otherwise the one of the world's game.
+    /// </summary>
+    internal static AudioService ResolveAudioService(GameWorld world)
+    {
+        var host = world.CutsceneDirector?.EffectHost;
+        return host != null ? host.Audio : world.Game?.AudioSystemComponent?.Service;
+    }
+
     /// <summary>Stops moving the followed voices; they keep playing at their last position.</summary>
     public void StopFollowing()
     {
@@ -170,6 +192,16 @@ internal sealed class AnimationEventSoundPlayer
         }
 
         _followedCount = 0;
+    }
+
+    /// <summary>Forgets the voices of the groups and the followed voices, without stopping them.</summary>
+    private void ForgetVoices()
+    {
+        StopFollowing();
+        for (var index = 0; index < _groupCount; index++)
+        {
+            _groupVoices[index] = AudioVoiceHandle.None;
+        }
     }
 
     private void Play(SkinnedMeshComponent component, GameWorld world, AudioService audioService, AnimationEventSound sound)

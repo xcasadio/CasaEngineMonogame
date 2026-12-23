@@ -8,6 +8,8 @@ using CasaEngine.Framework.Application.Components.Physics;
 using CasaEngine.Framework.Assets.Animations;
 using CasaEngine.Framework.Audio;
 using CasaEngine.Framework.Audio.Spatial;
+using CasaEngine.Framework.Cutscenes;
+using CasaEngine.Framework.Rendering.ScreenEffects;
 using CasaEngine.Framework.Rendering.Models;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
@@ -216,6 +218,66 @@ public sealed class AnimationEventSoundPlaybackTests
         mesh.Update(0.6f);
 
         Assert.Equal(1, signalCount);
+    }
+
+    [Fact]
+    public void AWorldWhoseCutsceneDirectorHasAHost_PlaysOnTheAudioOfTheHost()
+    {
+        var fixture = new Fixture();
+        var (hostBackend, hostService) = fixture.CreateService();
+        fixture.World.CutsceneDirector.EffectHost = new Host { Audio = hostService };
+        var mesh = fixture.AddActor(Event(0.5f, "Footstep", fixture.CreateSound()));
+        Assert.True(mesh.PlayAnimation(ClipName, false));
+
+        mesh.Update(0.6f);
+
+        Assert.Equal(1, hostBackend.PlayCount);
+        Assert.Equal(0, fixture.Backend.PlayCount);
+    }
+
+    [Fact]
+    public void AHostThatGivesNoAudio_PlaysNothing_AndStillSignals()
+    {
+        var fixture = new Fixture();
+        fixture.World.CutsceneDirector.EffectHost = new Host();
+        var mesh = fixture.AddActor(Event(0.5f, "Footstep", fixture.CreateSound()));
+        var signalCount = 0;
+        mesh.AnimationEventTriggered += _ => signalCount++;
+        Assert.True(mesh.PlayAnimation(ClipName, false));
+
+        mesh.Update(0.6f);
+
+        Assert.Equal(1, signalCount);
+        Assert.Equal(0, fixture.Backend.PlayCount);
+    }
+
+    [Fact]
+    public void WhenTheAudioServiceChanges_TheVoicesStartedOnThePreviousOne_AreNeitherStoppedNorFollowed()
+    {
+        var fixture = new Fixture();
+        var (hostBackend, hostService) = fixture.CreateService();
+        var host = new Host();
+        fixture.World.CutsceneDirector.EffectHost = host;
+        var mesh = fixture.AddActor(
+            Event(0.25f, "Left", fixture.CreateSound(boneName: HandBone, group: "feet", follow: true)),
+            Event(0.75f, "Right", fixture.CreateSound(group: "feet")));
+        Assert.True(mesh.PlayAnimation(ClipName, false));
+        host.Audio = hostService;
+        mesh.Update(0.5f);
+        hostService.Update(0.016f);
+        var volumeBefore = hostBackend.GetParameters(FirstVoice).Volume;
+
+        // The host gives another service, whose first voice has the same handle as the one of the previous service.
+        host.Audio = fixture.Service;
+        mesh.Update(0.5f);
+        hostService.Update(0.016f);
+        fixture.Service.Update(0.016f);
+
+        Assert.Equal(1, fixture.Backend.PlayCount);
+        Assert.True(hostBackend.IsVoiceAlive(FirstVoice));
+        Assert.Equal(volumeBefore, hostBackend.GetParameters(FirstVoice).Volume, 0.0001f);
+        // The new voice stays at the root, at a distance of four: it is not taken for the followed voice of the hand.
+        AssertVolume(fixture, FirstVoice, 0.25f);
     }
 
     [Fact]
@@ -461,6 +523,15 @@ public sealed class AnimationEventSoundPlaybackTests
             SetBackingField(World, nameof(World.Game), game);
         }
 
+        /// <summary>Another audio service on its own fake backend, with the same listener and audio files.</summary>
+        public (FakeAudioBackend Backend, AudioService Service) CreateService()
+        {
+            var backend = new FakeAudioBackend();
+            var service = new AudioService(backend) { ClipProvider = _provider };
+            service.SetListener(_listenerSource, AudioListenerPose.Create(NumericsVector3.Zero, new NumericsVector3(0f, 0f, -1f), NumericsVector3.UnitY));
+            return (backend, service);
+        }
+
         public AnimationEventSound CreateSound(string boneName = "", float volume = 1f, bool follow = false, string group = "", bool spatial = true)
         {
             var asset = new SoundAsset
@@ -479,6 +550,15 @@ public sealed class AnimationEventSoundPlaybackTests
 
         public SkinnedMeshComponent AddActor(params AnimationEventKeyframe[] events)
             => AnimationEventSoundPlaybackTests.AddActor(World, events);
+    }
+
+    private sealed class Host : ICutsceneEffectHost
+    {
+        public AudioService Audio { get; set; }
+
+        public ScreenEffectService ScreenEffects => null;
+
+        public bool AllowGameRequest(CutsceneActionData action) => true;
     }
 
     private static void SetBackingField(object instance, string propertyName, object value)
