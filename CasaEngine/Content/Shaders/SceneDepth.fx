@@ -13,12 +13,30 @@
 // SceneDepth_Solid draws a mesh as is; SceneDepth_Textured also discards the pixels whose texture alpha is under AlphaCutoff. The
 // cut-out uses the alpha of the texture alone, the same approximation as ShadowDepth.fx (the colour pass cuts on the product of the
 // material alpha factor and the texture alpha). The skinned meshes have their own techniques in skinEffect.fx.
+//
+// Depth warp (ADR-0322, DepthWarp.fxh): the vertex is moved by the render-only altitude shift of the view, so the depth written
+// here is the one of the geometry the colour pass draws. The constants are written by DepthWarpShaderBinder at every draw.
 //-----------------------------------------------------------------------------
 
 #include "Macros.fxh"
 
 float4x4 WorldViewProj;
+float4x4 World;
 float AlphaCutoff = 0.0f;
+
+// The depth warp constants, written by DepthWarpShaderBinder at every draw: see DepthWarp.fxh.
+float4 WarpEyeStrength;
+float4 WarpForwardPivot;
+float4 WarpViewProjRowY;
+
+// The texture coordinate transform (ADR-0324), written at every draw: the cut-out follows the colour pass. See UvTransform.fxh.
+float4 UvTransform = float4(1, 1, 0, 0);
+// The wrap sub-rectangle (ADR-0325), written at every draw: UvWrapRect xy min, zw size (zero = off); UvWrapClamp xy lower, zw upper bound.
+float4 UvWrapRect;
+float4 UvWrapClamp;
+
+#include "DepthWarp.fxh"
+#include "UvTransform.fxh"
 
 DECLARE_TEXTURE(Texture, 0);
 
@@ -39,9 +57,11 @@ struct VS_OUTPUT
 VS_OUTPUT VS_Main(VS_INPUT input)
 {
     VS_OUTPUT output;
-    float4 clipPosition = mul(float4(input.Position, 1.0f), WorldViewProj);
+    float4 clipPosition = ApplyDepthWarpToClip(
+        mul(float4(input.Position, 1.0f), WorldViewProj),
+        ComputeDepthWarpDeltaY(mul(float4(input.Position, 1.0f), World).xyz));
     output.Position = clipPosition;
-    output.TexCoord = input.TexCoord;
+    output.TexCoord = ApplyUvTransform(input.TexCoord);
     output.ViewDepth = clipPosition.w;
     return output;
 }
@@ -53,6 +73,7 @@ float4 PS_Solid(VS_OUTPUT input) : SV_TARGET
 
 float4 PS_Textured(VS_OUTPUT input) : SV_TARGET
 {
+    input.TexCoord = ApplyUvWrap(input.TexCoord);
     float alpha = SAMPLE_TEXTURE(Texture, input.TexCoord).a;
     if (AlphaCutoff > 0.0f)
     {

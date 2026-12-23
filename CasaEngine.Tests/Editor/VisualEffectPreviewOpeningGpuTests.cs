@@ -563,7 +563,7 @@ public sealed class VisualEffectPreviewOpeningGpuTests
     }
 
     /// <summary>
-    /// The catalogued bone walk sample (ADR-0358) on its stand-in: each spark draws its bone when it starts, and the Drawn bone row
+    /// The catalogued bone walk sample (ADR-0385) on its stand-in: each spark draws its bone when it starts, and the Drawn bone row
     /// of the inspector shows it at the step the preview is on, read again as the preview steps.
     /// </summary>
     [GpuFact]

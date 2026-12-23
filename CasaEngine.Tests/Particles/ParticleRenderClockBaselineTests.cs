@@ -17,7 +17,7 @@ using static CasaEngine.Tests.Effects.VisualEffectRenderClockBaselineTests;
 namespace CasaEngine.Tests.Particles;
 
 /// <summary>
-/// ADR-0351: the particles of an effect that resolves no render clock are extracted as before, bit for bit: every packet,
+/// ADR-0378: the particles of an effect that resolves no render clock are extracted as before, bit for bit: every packet,
 /// in the same order. The references were taken by running these scenarios on the engine before the change, then frozen.
 /// </summary>
 [Collection(ProjectEnvironmentCollection.Name)]
@@ -86,7 +86,7 @@ public sealed class ParticleRenderClockBaselineTests(ITestOutputHelper output)
         => string.Create(CultureInfo.InvariantCulture,
             $"em={packet.EmitterIndex} pi={packet.ParticleIndex} p={Bits(packet.Position)} sz={Bits(packet.Size.X)},{Bits(packet.Size.Y)} r={Bits(packet.Rotation)} c={packet.Color.PackedValue:X8} a={Bits(packet.Alpha)} fb={packet.FlipbookFrameIndex} d={Bits(packet.DistanceToCameraSquared)}");
 
-    // Taken on the engine before ADR-0351 (commit d5288dd3c).
+    // Taken on the engine before ADR-0378 (commit d5288dd3c).
     internal static readonly string[] WithoutClockReference =
     [
         "s0 n=3",
@@ -314,7 +314,7 @@ public sealed class ParticleRenderClockBaselineTests(ITestOutputHelper output)
         "em=2 pi=3 p=40B741AC,3FFC2AD4,3F2FF500 sz=3F800000,3F800000 r=405AAF64 c=FFFFFFFF a=3F800000 fb=0 d=4321D546",
     ];
 
-    // Taken on the engine before ADR-0351 (commit d5288dd3c).
+    // Taken on the engine before ADR-0378 (commit d5288dd3c).
     private static readonly string[] WorldDirectorReference =
     [
         "s0 n=0",

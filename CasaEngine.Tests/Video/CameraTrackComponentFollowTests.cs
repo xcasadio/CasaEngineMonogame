@@ -12,7 +12,7 @@ using Xunit;
 namespace CasaEngine.Tests.Video;
 
 /// <summary>
-/// The camera track component that follows a world position (ADR-0320), without a graphics device: the position of a key
+/// The camera track component that follows a world position (ADR-0347), without a graphics device: the position of a key
 /// becomes an offset added to the source, in world axes, the orientation, the field of view and the depth range are the ones
 /// of the key, a source that moves is followed in every update, a source that is lost is reported once. Runs in
 /// <see cref="ProjectEnvironmentCollection"/>: the asset catalogue and the log seam are global state. The component clocked by a

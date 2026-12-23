@@ -455,9 +455,10 @@ public static class EditorAssetImportService
     /// <summary>
     /// The static model and the imported materials <see cref="ImportFile(string, string, ILegacyMaterialImportProfile?, EditorAssetImportOptions)"/>
     /// builds from a source file that is not imported as a rig, before any texture or material asset is written; null when the
-    /// glTF reader of the runtime refuses the file.
+    /// glTF reader of the runtime refuses the file. Writes no file: tooling reads a model source through it the way the import does
+    /// (ADR-0320).
     /// </summary>
-    internal static StaticModelImportResult? ReadStaticModelForImport(string sourceFilePath, ILegacyMaterialImportProfile? legacyMaterialImportProfile)
+    public static StaticModelImportResult? ReadStaticModel(string sourceFilePath, ILegacyMaterialImportProfile? legacyMaterialImportProfile)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(sourceFilePath);
         RiggedModel? riggedModel = ReadModelForImport(sourceFilePath, out string? temporaryGlbPath, out string readFilePath);

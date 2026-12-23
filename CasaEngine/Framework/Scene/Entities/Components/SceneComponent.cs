@@ -397,11 +397,11 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
         }
     }
 
-    /// <summary>The render interpolation clock this component is attached to (ADR-0323), or null.</summary>
+    /// <summary>The render interpolation clock this component is attached to (ADR-0350), or null.</summary>
     public RenderInterpolationClock RenderInterpolationClock { get; private set; }
 
     /// <summary>
-    /// Attaches this component to <paramref name="clock"/> (ADR-0323): at each step the clock's owner commits, the component
+    /// Attaches this component to <paramref name="clock"/> (ADR-0350): at each step the clock's owner commits, the component
     /// keeps its local transform before and after the step, and while the clock's render scope is open its transform, and so
     /// its world matrices, return their interpolation. Outside the scope they return the logic state. Children and child
     /// entities follow through their parent, without being attached. Attaching starts without interpolation.
@@ -427,7 +427,7 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
     }
 
     // A render projection that derives or snaps its place does it in Update from the logic position of the root: drawn under
-    // an interpolated root, it would be off by the interpolation (ADR-0323). Under a policy that renders where it simulates,
+    // an interpolated root, it would be off by the interpolation (ADR-0350). Under a policy that renders where it simulates,
     // it stays on its root and follows it.
     private void ThrowIfARenderProjectionMovesAway()
     {
@@ -440,7 +440,7 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
 
     /// <summary>
     /// Attaches this root to <paramref name="clock"/> when it can be drawn interpolated and is not attached to a clock yet
-    /// (ADR-0323); otherwise leaves it as it is and gives why in <paramref name="refusal"/> (null when it is already attached).
+    /// (ADR-0350); otherwise leaves it as it is and gives why in <paramref name="refusal"/> (null when it is already attached).
     /// </summary>
     internal bool TryAttachRenderInterpolation(RenderInterpolationClock clock, out string refusal)
     {
@@ -462,7 +462,7 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
 
     private void AttachRenderInterpolationCore(RenderInterpolationClock clock)
     {
-        // The visibility of the entity is captured with the transform of its root, by the same target of the clock (ADR-0351);
+        // The visibility of the entity is captured with the transform of its root, by the same target of the clock (ADR-0378);
         // built once, kept across attachments.
         _visibilityRenderState ??= new EntityVisibilityRenderState(this);
         _visibilityRenderState.Transform = _localTransform.AttachRenderScope(clock);
@@ -490,12 +490,12 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
         var policy = Owner?.World?.PhysicsWorld?.SpacePolicy;
         if (policy == null)
         {
-            return $"The entity '{entityName}' carries a {nameof(RenderProjectionComponent)}: attach it to a render interpolation clock once it is in a world with physics, whose space policy decides whether the projection follows its root (ADR-0323).";
+            return $"The entity '{entityName}' carries a {nameof(RenderProjectionComponent)}: attach it to a render interpolation clock once it is in a world with physics, whose space policy decides whether the projection follows its root (ADR-0350).";
         }
 
         if (projection.MovesAwayFromItsRoot(policy))
         {
-            return $"The entity '{entityName}' cannot be drawn interpolated: its {nameof(RenderProjectionComponent)} places itself from the logic position of its root (space policy '{policy.Name}', snap to pixel {projection.SnapToPixel}) (ADR-0323).";
+            return $"The entity '{entityName}' cannot be drawn interpolated: its {nameof(RenderProjectionComponent)} places itself from the logic position of its root (space policy '{policy.Name}', snap to pixel {projection.SnapToPixel}) (ADR-0350).";
         }
 
         return null;
@@ -571,7 +571,7 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
 
     /// <summary>
     /// Draws this component at its current logic state until the next step, without interpolating from the state before:
-    /// for a teleport or an entry in the world (ADR-0323). On the root of an entity, the skeletons of its components are reset
+    /// for a teleport or an entry in the world (ADR-0350). On the root of an entity, the skeletons of its components are reset
     /// too, since their render pose follows the root's clock. Does nothing for a component without a clock.
     /// </summary>
     public void ResetInterpolation()
@@ -623,7 +623,7 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
 
     /// <summary>
     /// Notes on the skinned meshes of the entity that a gesture of no duration placed this root in this step, before the root
-    /// is reset (ADR-0352): each one judges at the capture of the step whether its new pose compensates the jump of the root,
+    /// is reset (ADR-0379): each one judges at the capture of the step whether its new pose compensates the jump of the root,
     /// and is then cut with it. On the root of an entity attached to a clock only. The meshes are those whose render pose
     /// follows this root, as for <see cref="ResetInterpolation"/>; the child entities are not walked.
     /// </summary>
@@ -687,7 +687,7 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
     }
 
     /// <summary>
-    /// The visibility of the owner of this root at the drawn step, inside the render scope of its clock (ADR-0351); false
+    /// The visibility of the owner of this root at the drawn step, inside the render scope of its clock (ADR-0378); false
     /// without a clock or outside the scope, where the logic visibility is drawn.
     /// </summary>
     internal bool TryGetDrawnVisibility(out bool visible)
@@ -699,7 +699,7 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
             return false;
         }
 
-        // A placement judged at the first drawing may cut the visibility with the body (ADR-0352): judged first.
+        // A placement judged at the first drawing may cut the visibility with the body (ADR-0379): judged first.
         if (_placementCapturePending)
         {
             _placementCapturePending = false;
@@ -712,7 +712,7 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
 
     /// <summary>
     /// The body of the entity was cut with this root at the step committed as <paramref name="commit"/> on
-    /// <paramref name="clock"/> (ADR-0352): its drawn visibility is cut with it. Ignored when this root is not on that clock.
+    /// <paramref name="clock"/> (ADR-0379): its drawn visibility is cut with it. Ignored when this root is not on that clock.
     /// </summary>
     internal void CutDrawnVisibility(RenderInterpolationClock clock, int commit)
     {
@@ -722,7 +722,7 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
         }
     }
 
-    /// <summary>A skinned pose of the entity waits for the first drawing to judge a placement (ADR-0352).</summary>
+    /// <summary>A skinned pose of the entity waits for the first drawing to judge a placement (ADR-0379).</summary>
     internal void MarkPlacementCapturePending()
     {
         _placementCapturePending = true;

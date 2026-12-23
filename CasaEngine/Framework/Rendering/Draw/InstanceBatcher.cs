@@ -115,6 +115,8 @@ public sealed class InstanceBatcher : IDisposable
             firstItem.Material.SelectTechnique(shader, in context, firstItem.Features);
         }
         firstItem.Material.Bind(shader, in context, Microsoft.Xna.Framework.Matrix.Identity);
+        // The transform is part of the group key (StaticMeshRendererComponent): every item of the group has this one.
+        UvTransformShaderBinder.Bind(shader, in firstItem.UvTransform);
         shader.SetParameter(ShaderParameterNames.ReceiveShadows, firstItem.EffectiveReceiveShadows ? 1.0f : 0.0f);
 
         int primCount = mesh.IndexBuffer!.IndexCount / 3;

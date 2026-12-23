@@ -33,13 +33,22 @@ public class TileMapDemo : Demo
     /// <summary>Width and height, in texels, of the gradient picture the overlay draws on key 3.</summary>
     private const int GradientPictureSize = 64;
 
-    private enum FadeSmokeState { Idle, FadingOut, FadingIn }
+    /// <summary>Duration of each half of the transition through a mask on key 4, in seconds.</summary>
+    private const float MaskTransitionSegmentDuration = 0.8f;
+
+    /// <summary>Width and height, in texels, of the mask picture of key 4.</summary>
+    private const int MaskPictureSize = 128;
+
+    /// <summary>Width of the soft edge of the transition through a mask, in grey levels from 0 to 1.</summary>
+    private const float MaskTransitionSoftness = 0.15f;
+
+    private enum FadeSmokeState { Idle, FadingOut, FadingIn, MaskCovering, MaskRevealing }
 
     public override string Title => "Tile map demo";
     public override string Description =>
         "A tile map loaded from assets, with an animated character you walk around it; a 2D camera frames the " +
         "map. Keys 1 and 2 fade the screen to black and back, below or above the HUD; key 3 subtracts a tilted " +
-        "gradient picture from the whole screen, HUD included.";
+        "gradient picture from the whole screen, HUD included; key 4 covers the screen through a mask and reveals it again.";
 
     public override IReadOnlyList<DemoControl> Controls { get; } = new DemoControl[]
     {
@@ -48,6 +57,7 @@ public class TileMapDemo : Demo
         DemoControl.ForActions("fade to black and back below the UI (the HUD stays lit)", "TileMap.FadeBelowUi"),
         DemoControl.ForActions("fade to black and back above the UI (the HUD darkens too)", "TileMap.FadeAboveUi"),
         DemoControl.ForActions("show or hide a subtractive gradient picture above the UI", "TileMap.GradientOverlay"),
+        DemoControl.ForActions("cover the screen in black through a mask, then reveal it the same way", "TileMap.MaskTransition"),
     };
 
     public override IReadOnlyList<string> Highlights { get; } = new[]
@@ -55,6 +65,7 @@ public class TileMapDemo : Demo
         "The map, its tile set and the character's animations are assets, not code.",
         "The character is a physics body: the arrow keys set its velocity, not its position.",
         "The gradient is a picture made by the demo's code and drawn by the screen overlay (ADR-0284): dark at the bottom, untouched at the top.",
+        "The transition through a mask (ADR-0343) covers the darker pixels of a grainy diagonal mask first, through ScreenEffectService.StartFade.",
     };
 
     public override string DocumentationPath => "docs/engine/screen-effects.md";
@@ -65,6 +76,7 @@ public class TileMapDemo : Demo
     private float _fadeStateElapsed;
     private Texture2D? _gradientPicture;
     private bool _gradientShown;
+    private Texture2D? _maskPicture;
 
     public override void Initialize(CasaEngineGame game)
     {
@@ -162,6 +174,7 @@ public class TileMapDemo : Demo
 
         StartAutomationFadeSmokeIfRequested();
         ShowAutomationGradientIfRequested();
+        StartAutomationMaskTransitionIfRequested();
     }
 
     public override void Update(GameTime gameTime)
@@ -181,6 +194,10 @@ public class TileMapDemo : Demo
             {
                 StartFadeSmoke(ScreenEffectLayer.AboveUI);
             }
+            else if (DemoInput.WasPressed(_game, "TileMap.MaskTransition"))
+            {
+                StartMaskTransition();
+            }
         }
 
         AdvanceFadeSmoke((float)gameTime.ElapsedGameTime.TotalSeconds);
@@ -191,6 +208,9 @@ public class TileMapDemo : Demo
         SetGradientShown(false);
         _gradientPicture?.Dispose();
         _gradientPicture = null;
+        _game?.ScreenEffectComponent?.Service.Clear();
+        _maskPicture?.Dispose();
+        _maskPicture = null;
 
         if (_fadeSmokeScreen != null)
         {
@@ -253,6 +273,12 @@ public class TileMapDemo : Demo
             return;
         }
 
+        if (_fadeState is FadeSmokeState.MaskCovering or FadeSmokeState.MaskRevealing)
+        {
+            AdvanceMaskTransition(service);
+            return;
+        }
+
         if (_fadeState == FadeSmokeState.FadingOut)
         {
             service.StartFade(0, 0, 0, 255, 0, 0, 0, 0, FadeSmokeSegmentDuration, SpriteBlendMode.AlphaBlend);
@@ -264,6 +290,101 @@ public class TileMapDemo : Demo
             service.Clear();
             _fadeState = FadeSmokeState.Idle;
             _fadeStateElapsed = 0f;
+        }
+    }
+
+    // ---- Transition through a mask (ADR-0343) ----
+
+    /// <summary>
+    /// Starts the transition of key 4: opaque black, above the UI, covers the view through <see cref="GetOrCreateMaskPicture"/>
+    /// stretched over it, the darker pixels first, as the coverage ramps from 0 to 1 over
+    /// <see cref="MaskTransitionSegmentDuration"/>; <see cref="AdvanceMaskTransition"/> then reveals the view the same way,
+    /// from 1 back to 0, and clears the overlay. The colour stays opaque black: the mask alone shapes the transition.
+    /// </summary>
+    private void StartMaskTransition()
+    {
+        var service = _game?.ScreenEffectComponent?.Service;
+        var picture = GetOrCreateMaskPicture();
+        if (service == null || picture == null)
+        {
+            return;
+        }
+
+        service.Layer = ScreenEffectLayer.AboveUI;
+        service.StartFade(0, 0, 0, 255, 0, 0, 0, 255, MaskTransitionSegmentDuration, SpriteBlendMode.AlphaBlend,
+            new ScreenTransitionMask(picture), 0f, 1f, MaskTransitionSoftness, false);
+        _fadeState = FadeSmokeState.MaskCovering;
+        _fadeStateElapsed = 0f;
+    }
+
+    private void AdvanceMaskTransition(ScreenEffectService service)
+    {
+        if (service.IsFading)
+        {
+            return;
+        }
+
+        if (_fadeState == FadeSmokeState.MaskCovering && _maskPicture != null)
+        {
+            service.StartFade(0, 0, 0, 255, 0, 0, 0, 255, MaskTransitionSegmentDuration, SpriteBlendMode.AlphaBlend,
+                new ScreenTransitionMask(_maskPicture), 1f, 0f, MaskTransitionSoftness, false);
+            _fadeState = FadeSmokeState.MaskRevealing;
+        }
+        else
+        {
+            service.Clear();
+            _fadeState = FadeSmokeState.Idle;
+        }
+
+        _fadeStateElapsed = 0f;
+    }
+
+    /// <summary>
+    /// A grey diagonal gradient, dark at the top left and light at the bottom right, with a fine integer noise on top, so
+    /// that the transition opens from a corner with a grainy edge. Created once against the game's device; the demo owns
+    /// and disposes it.
+    /// </summary>
+    private Texture2D? GetOrCreateMaskPicture()
+    {
+        if (_maskPicture != null)
+        {
+            return _maskPicture;
+        }
+
+        var graphicsDevice = _game?.GraphicsDevice;
+        if (graphicsDevice == null)
+        {
+            return null;
+        }
+
+        const int last = MaskPictureSize - 1;
+        var texels = new Color[MaskPictureSize * MaskPictureSize];
+        for (int y = 0; y < MaskPictureSize; y++)
+        {
+            for (int x = 0; x < MaskPictureSize; x++)
+            {
+                uint hash = unchecked((uint)x * 374761393u + (uint)y * 668265263u);
+                hash = unchecked((hash ^ (hash >> 13)) * 1274126177u);
+                hash ^= hash >> 16;
+                int grey = (x + y) * 191 / (2 * last) + (int)(hash & 63);
+                texels[y * MaskPictureSize + x] = new Color(grey, grey, grey, 255);
+            }
+        }
+
+        _maskPicture = new Texture2D(graphicsDevice, MaskPictureSize, MaskPictureSize);
+        _maskPicture.SetData(texels);
+        return _maskPicture;
+    }
+
+    /// <summary>
+    /// Automation-only entry point, read once at startup: <c>CASAENGINE_TILEMAP_MASK_TRANSITION</c> set to <c>1</c> starts
+    /// the transition of key 4 at once, so a screenshot-driven run can capture it without a key press.
+    /// </summary>
+    private void StartAutomationMaskTransitionIfRequested()
+    {
+        if (Environment.GetEnvironmentVariable("CASAENGINE_TILEMAP_MASK_TRANSITION") == "1")
+        {
+            StartMaskTransition();
         }
     }
 

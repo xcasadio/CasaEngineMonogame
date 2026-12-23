@@ -9,7 +9,7 @@ using World = CasaEngine.Framework.Scene.World.World;
 namespace CasaEngine.Tests.EditorServices.Cutscenes;
 
 /// <summary>
-/// The joints a <c>bone</c> of a cutscene action offers in the preview (ADR-0354): the five bone properties say they name a joint
+/// The joints a <c>bone</c> of a cutscene action offers in the preview (ADR-0381): the five bone properties say they name a joint
 /// of the entity of another property, and the choices are the joints of that entity, resolved as the runtime resolves it.
 /// The meshes are the CPU-only two-joint ones of <see cref="PlaySoundAtEntityCutsceneActionTests"/> ("Root", "Hand"), or the
 /// attach point rig of <see cref="AttachPointJointTests"/> to tell them apart.

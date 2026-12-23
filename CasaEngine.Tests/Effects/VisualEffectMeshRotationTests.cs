@@ -6,7 +6,7 @@ using Xunit;
 
 namespace CasaEngine.Tests.Effects;
 
-/// <summary>The rotation track of a mesh element, read at each step of a game-driven clock (ADR-0357).</summary>
+/// <summary>The rotation track of a mesh element, read at each step of a game-driven clock (ADR-0384).</summary>
 public sealed partial class VisualEffectRuntimeTests
 {
     private static readonly Vector3 BaseDegrees = new(10f, 20f, 30f);
@@ -226,7 +226,7 @@ public sealed partial class VisualEffectRuntimeTests
     }
 }
 
-/// <summary>The rotation track of a mesh drawn at the render time of a clock (ADR-0351, ADR-0357).</summary>
+/// <summary>The rotation track of a mesh drawn at the render time of a clock (ADR-0378, ADR-0384).</summary>
 [Collection(ProjectEnvironmentCollection.Name)]
 public sealed class VisualEffectMeshRotationRenderClockTests
 {

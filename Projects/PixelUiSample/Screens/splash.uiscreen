@@ -1,0 +1,115 @@
+{
+  "id": "d70ba540-9df5-4ffc-9b09-c61d0203aec1",
+  "name": "Splash",
+  "source_xaml_file": "splash.xaml",
+  "theme_name": "",
+  "preview_resolution": {
+    "x": 320,
+    "y": 180
+  },
+  "resource_files": [],
+  "is_modal": true,
+  "fill_view": true,
+  "on_open_command": "Open",
+  "fonts": [
+    "pixel-block"
+  ],
+  "ui_animations": [
+    {
+      "name": "Intro",
+      "completed_command": "Leave",
+      "animation": {
+        "version": 1,
+        "root": {
+          "kind": "Sequence",
+          "children": [
+            {
+              "kind": "Delay",
+              "duration": "00:00:00.5"
+            },
+            {
+              "kind": "Property",
+              "element": "lblLogo",
+              "path": "RenderTransform.Translation",
+              "valueType": "Vector2",
+              "duration": "00:00:00.4",
+              "from": "-320,0",
+              "to": "0,0",
+              "easing": "Linear"
+            },
+            {
+              "kind": "Sequence",
+              "element": "lblPress",
+              "repeatCount": 5,
+              "children": [
+                {
+                  "kind": "Property",
+                  "path": "Opacity",
+                  "valueType": "Single",
+                  "duration": "00:00:00",
+                  "to": "1"
+                },
+                {
+                  "kind": "Delay",
+                  "duration": "00:00:00.4"
+                },
+                {
+                  "kind": "Property",
+                  "path": "Opacity",
+                  "valueType": "Single",
+                  "duration": "00:00:00",
+                  "to": "0"
+                },
+                {
+                  "kind": "Delay",
+                  "duration": "00:00:00.4"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "input_commands": [
+    {
+      "input": "start",
+      "command": "Leave"
+    }
+  ],
+  "ui_commands": [
+    {
+      "name": "Open",
+      "actions": [
+        {
+          "type": "fade_screen",
+          "layer": "AboveUI",
+          "blend_mode": "Subtractive",
+          "from": [
+            255,
+            255,
+            255
+          ],
+          "to": [
+            0,
+            0,
+            0
+          ],
+          "duration_seconds": 0.5
+        },
+        {
+          "type": "play_animation",
+          "target": "Intro"
+        }
+      ]
+    },
+    {
+      "name": "Leave",
+      "actions": [
+        {
+          "type": "close_screen"
+        }
+      ]
+    }
+  ]
+}

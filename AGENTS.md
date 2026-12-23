@@ -20,6 +20,7 @@ Source unique des règles pour tous les agents IA qui travaillent dans ce dépô
 
 1. **Questions groupées.** Avant tout plan ou toute modification, poser en une seule fois toutes les questions dont la réponse change le travail. Ensuite, exécuter en autonomie.
 2. **Plan obligatoire dès que le travail demande plus d'un commit.** Le plan est écrit dans `docs/tasks/<sujet>-tasks.md` selon `docs/plan-template.md` (skill `plan`), ajouté au tableau de `docs/tasks/README.md`, puis soumis à l'auteur. Aucune modification de code avant son approbation. En dessous du seuil : exécution directe, puis rapport de fin (§12).
+   **Nouveaux chantiers : OpenSpec.** Depuis le 2026-12-22, le plan d'un nouveau chantier est un changement OpenSpec dans `openspec/changes/<id>/` (`proposal.md`, `design.md`, `tasks.md`, deltas de `specs/`), créé avec le skill `openspec-propose` et exécuté avec `openspec-apply-change`. Les règles de cette section s'y appliquent sans changement : questions groupées, approbation de l'auteur avant tout code, icônes de statut dans `tasks.md`, un commit par tâche qui inclut la mise à jour de `tasks.md`, arrêt sur ⚠️. Les règles propres à OpenSpec (contexte, règles par artefact, actions de cycle de vie) sont dans `openspec/config.yaml`. Les plans déjà ouverts dans `docs/tasks/` y restent jusqu'à leur fin. Les skills OpenSpec de `.claude/skills/openspec*` sont des copies de `.agents/skills/`, régénérées par `openspec update` : ne pas les modifier à la main.
 3. **Exécution tâche par tâche.** Chaque tâche du plan porte une icône de statut devant son nom : ⏳ Todo · 🚧 In progress · 🧪 Needs testing · ✅ Done · ⚠️ Blocked. Une seule tâche à la fois : passer en 🚧 avant de commencer, en ✅ (ou 🧪 si une validation manuelle manque) à la fin, et mettre à jour le plan **dans le même commit** que la tâche. Ne jamais laisser une tâche en 🚧 en fin de session.
 4. **Blocage.** Information manquante, contradiction, décision à prendre : passer la tâche en ⚠️ Blocked, écrire la question dans « Points ouverts » du plan, et **s'arrêter**. Ne pas contourner, ne pas deviner.
 5. **Rapport de fin** (§12) pour toute tâche, avec ou sans plan.
@@ -34,7 +35,7 @@ Source unique des règles pour tous les agents IA qui travaillent dans ce dépô
 
 ## 5. Langue
 
-- Français : ce fichier, les règles par chemin, les agents, les skills, les plans de `docs/tasks/`, les réponses à l'auteur.
+- Français : ce fichier, les règles par chemin, les agents, les skills, les plans de `docs/tasks/`, tous les artefacts OpenSpec de `openspec/` (specs comprises ; les titres de structure et les mots-clés SHALL/MUST restent en anglais, la validation d'OpenSpec en dépend), les réponses à l'auteur.
 - Anglais : le code (types, membres, commentaires), les messages de commit, les documents de `docs/` et les ADR de `docs/decisions/`.
 
 ## 6. Build, tests, samples
@@ -139,6 +140,7 @@ Sur du code issu de reverse engineering, décompilation, formats binaires ou com
 
 ## 11. Organisation des documents
 
+- `openspec/` : specs du comportement actuel (`openspec/specs/`), changements en cours (`openspec/changes/`) et archivés (`openspec/changes/archive/`), configuration `openspec/config.yaml`. Contrôle : `openspec validate --all`.
 - `docs/` : tous les documents, index `docs/README.md`. Documentation du moteur (`docs/engine/`) et de l'éditeur (`docs/editor/`) ; décisions dans `docs/decisions/`.
 - Travail des agents : `docs/audits/` = analyses et checklists (lecture seule) ; `docs/tasks/` = plans avec du travail restant ; `docs/tasks/archive/` = plans terminés ; index dans `docs/audits/README.md`, `docs/tasks/README.md` (tableau des tâches restantes) et `docs/tasks/archive/README.md` ; modèle `docs/plan-template.md`.
 - Chaque dossier de `docs/` a un `README.md` qui cite chacun de ses fichiers sur une ligne courte. Tout nouveau document va dans le bon dossier et dans le `README.md` de ce dossier. Pas de sous-dossier par thème : les thèmes sont des sections du `README.md` (ADR-0173).

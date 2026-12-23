@@ -84,7 +84,7 @@ Tranchées le 2026-12-21 par le coordinateur, sur délégation explicite de l'au
 - **O1 (a)** : si `World.Update` alloue encore à chaque pas après T1.1, l'allocation est cherchée et corrigée dans ce chantier.
 - **O2 (b)** : les appels de réflexion sur `enum` trouvés par T1.2 sur un chemin par frame sont listés seulement ; exception : un appel qui ferait échouer un test d'allocation au critère final (T3.1) se corrige ici.
 - **O3 (a)** : garde automatique contre les fenêtres directes (T2.3).
-- **O4 (a)** : pas d'ADR ; le numéro réservé ADR-0353 n'est pas utilisé.
+- **O4 (a)** : pas d'ADR ; le numéro réservé ADR-0380 n'est pas utilisé.
 - **O5 (a)** : 10 suites complètes consécutives.
 - **O6 (a)** : renvoi d'une ligne vers ce plan dans les autres plans qui citent ces échecs, dans le commit de T3.1.
 - **O7 (a)** : les tests instables sans rapport avec l'allocation vont à un chantier à part ; ils restent listés à part dans T3.1.
@@ -237,7 +237,7 @@ Tous tranchés le 2026-12-21 (coordinateur, sur délégation explicite de l'aute
 | O1 | Si `World.Update` alloue encore à chaque pas après T1.1 (fenêtres de référence de T2.2) : (a) le chercher et le corriger dans ce chantier, c'est une allocation par frame ; (b) l'écrire comme bug à part, et garder en attendant la comparaison des deux fenêtres. Recommandation : (a), une allocation par frame du moteur, de la même famille que T1.1. | T2.2 |
 | O2 | Appels de réflexion sur `enum` trouvés par T1.2 sur un chemin par frame : (a) les corriger dans ce chantier, une tâche et un commit chacun ; (b) les lister seulement, correction dans un chantier à part. Recommandation : (b), pour garder ce chantier court et prouvable ; exception : un appel sur un chemin dont le test d'allocation échoue au critère de T3.1 se corrige ici. | T1.2 |
 | O3 | Garde automatique contre les fenêtres directes (T2.3) : (a) oui ; (b) non, la règle reste écrite dans le commentaire d'`AllocationWindow`. Recommandation : (a), avec la règle sans faux positif de T2.3. | T2.3 |
-| O4 | Faut-il une ADR pour le protocole de mesure de zéro allocation des tests (numéro réservé ADR-0353) ? (a) Non, c'est une convention de test sans effet sur l'architecture, les formats ou l'API publique, déjà écrite dans `AllocationWindow.cs` ; (b) oui, ADR-0353. Recommandation : (a). | T2.1 |
+| O4 | Faut-il une ADR pour le protocole de mesure de zéro allocation des tests (numéro réservé ADR-0380) ? (a) Non, c'est une convention de test sans effet sur l'architecture, les formats ou l'API publique, déjà écrite dans `AllocationWindow.cs` ; (b) oui, ADR-0380. Recommandation : (a). | T2.1 |
 | O5 | Nombre de suites complètes consécutives du critère de réussite : (a) 10, soit environ 25 min (référence : 5 suites sur 7 avec un échec avant correction) ; (b) autre nombre. Recommandation : (a). | T3.1 |
 | O6 | Les points ouverts d'autres plans qui citent ces échecs (`origin-main-integration-4-tasks.md` O5, notes de validation de `particle-shape-velocity-tasks.md`) : (a) ajouter dans chacun un renvoi d'une ligne vers ce plan, dans le commit de T3.1, sans rien changer d'autre ; (b) les laisser tels quels. Recommandation : (a). | T3.1 |
 | O7 | Tests instables sans rapport avec l'allocation, vus pendant les mesures (`OpenAlCallbackDeviceLossTests…`, borne de 5 ms dépassée 4 suites sur 20 ; `FailedEntryRollbackTests…`, 1 sur 20) : (a) un chantier à part pour les tests de durée et les tests fonctionnels instables, hors de ce plan, ces échecs restant listés à part dans T3.1 ; (b) les traiter dans ce plan. Recommandation : (a). | T3.1 |

@@ -265,4 +265,42 @@ public class EditorGameplayProjectScaffolderTests
             DeleteDirectory(projectPath);
         }
     }
+
+    // ADR-0330: the generated plugin implements IPluginWithContext and compiles against the engine.
+    [Fact]
+    public void Scaffold_GamePlugin_ImplementsThePluginWithContextAndCompiles()
+    {
+        string projectPath = CreateTempDirectory();
+        string engineDirectory = CreateFakeEngineDirectory("CasaEngine.dll");
+        try
+        {
+            EditorGameplayProjectScaffolder.Scaffold(projectPath, "MonProjet", engineDirectory);
+            string source = File.ReadAllText(Path.Combine(projectPath, "Gameplay", "GamePlugin.cs"));
+
+            string runtimeDirectory = System.Runtime.InteropServices.RuntimeEnvironment.GetRuntimeDirectory();
+            var compilation = Microsoft.CodeAnalysis.CSharp.CSharpCompilation.Create(
+                "ScaffoldedGamePlugin",
+                new[] { Microsoft.CodeAnalysis.CSharp.CSharpSyntaxTree.ParseText(source) },
+                new Microsoft.CodeAnalysis.MetadataReference[]
+                {
+                    Microsoft.CodeAnalysis.MetadataReference.CreateFromFile(typeof(object).Assembly.Location),
+                    Microsoft.CodeAnalysis.MetadataReference.CreateFromFile(Path.Combine(runtimeDirectory, "System.Runtime.dll")),
+                    Microsoft.CodeAnalysis.MetadataReference.CreateFromFile(Path.Combine(runtimeDirectory, "netstandard.dll")),
+                    Microsoft.CodeAnalysis.MetadataReference.CreateFromFile(typeof(CasaEngine.Engine.Plugins.IPluginWithContext).Assembly.Location),
+                },
+                new Microsoft.CodeAnalysis.CSharp.CSharpCompilationOptions(Microsoft.CodeAnalysis.OutputKind.DynamicallyLinkedLibrary));
+
+            var errors = compilation.GetDiagnostics().Where(d => d.Severity == Microsoft.CodeAnalysis.DiagnosticSeverity.Error).ToList();
+            Assert.True(errors.Count == 0, string.Join(Environment.NewLine, errors));
+
+            var plugin = compilation.GetTypeByMetadataName("MonProjet.Gameplay.GamePlugin");
+            Assert.NotNull(plugin);
+            Assert.Contains(plugin.AllInterfaces, i => i.ToDisplayString() == typeof(CasaEngine.Engine.Plugins.IPluginWithContext).FullName);
+        }
+        finally
+        {
+            DeleteDirectory(projectPath);
+            DeleteDirectory(engineDirectory);
+        }
+    }
 }

@@ -36,7 +36,8 @@ public readonly struct WalkResult
 /// <summary>
 /// Follows a walker over a <see cref="TriangleMeshCollisionField"/>, from triangle to neighbour triangle, and holds the entry
 /// locks of the triangles (ADR-0282). The entry lock is read by the walk of this class only, which the character controller uses
-/// in its heading mode: the activation, the groups and the masks of the field are read by the glide of the field
+/// in its heading mode; the walk also stops at a triangle whose group has its collision disabled (ADR-0327). The activation, the
+/// groups and the masks of the field are read by the glide of the field
 /// (<see cref="ITriangleFieldMover"/>) and by the walkable flag of a ground sample. Only the horizontal coordinates of the
 /// points matter; the walk is allocation-free.
 /// </summary>
@@ -75,7 +76,8 @@ public sealed class TriangleMeshLocator
     /// <paramref name="toPoint"/>, crossing from triangle to neighbour along the way. A point is in a triangle when its three
     /// edge cross products have the sign of the winding of the triangle or are zero (a point on an edge is inside). When the target
     /// is outside the current triangle, the walk leaves through the edge the segment crosses first (the lowest edge on a tie);
-    /// an edge without neighbour, or whose neighbour has its entry locked, is a wall.
+    /// an edge without neighbour, or whose neighbour has its entry locked or belongs to a group whose collision is disabled
+    /// (<see cref="TriangleMeshCollisionField.SetGroupCollisionEnabled"/>), is a wall.
     /// </summary>
     /// <returns>True when the walk arrived; false when a wall stopped it. Same as <see cref="WalkResult.Arrived"/>.</returns>
     public bool TryWalk(int fromTriangle, in Vector3 fromPoint, in Vector3 toPoint, out WalkResult result)
@@ -125,7 +127,8 @@ public sealed class TriangleMeshLocator
             }
 
             var neighbour = mesh.GetTriangle(current).GetNeighbour(exit);
-            if (neighbour == CollisionMeshTriangle.NoNeighbour || _entryLocked[neighbour])
+            if (neighbour == CollisionMeshTriangle.NoNeighbour || _entryLocked[neighbour]
+                || mesh.IsGroupDisabled(neighbour, _field.GroupCollisionDisabled))
             {
                 break;
             }

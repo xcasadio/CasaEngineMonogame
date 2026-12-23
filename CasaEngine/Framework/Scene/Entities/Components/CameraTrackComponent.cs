@@ -23,7 +23,7 @@ namespace CasaEngine.Framework.Scene.Entities.Components;
 /// <para/>
 /// With a clock, <see cref="Play"/> poses the camera at once for the picture the video shows, then the video poses it again
 /// in each of its updates, with no delay: a step track at each change of picture, a linear or Hermite track at the played time of the
-/// video between its pictures (<see cref="VideoSpriteComponent.PositionSeconds"/>, ADR-0323 D7). The track ends when the
+/// video between its pictures (<see cref="VideoSpriteComponent.PositionSeconds"/>, ADR-0350 D7). The track ends when the
 /// video ends, on the key of its last picture. Without a clock the track counts its own time, scaled like the time of a
 /// <see cref="VideoSpriteComponent"/>, at the frame rate of the track: a step track at each whole frame, a linear or Hermite track at
 /// the exact time; it ends once the last key has been shown for a whole frame. At its end the camera keeps the pose of the
@@ -32,20 +32,20 @@ namespace CasaEngine.Framework.Scene.Entities.Components;
 /// A clock that cannot be found, or an entity without a perspective camera, is reported once by <see cref="Play"/> with its
 /// context; the track then does not play and <see cref="IsEnded"/> is true. Nothing is logged by the frames.
 /// <para/>
-/// The own track is optional (ADR-0326 P9): a blank <c>track</c> is accepted, and the component then plays only a track a
+/// The own track is optional (ADR-0353 P9): a blank <c>track</c> is accepted, and the component then plays only a track a
 /// cutscene action gives it. A <c>track</c> that is given is still checked by <see cref="InitializeWithWorld"/>. A track
-/// given to a play (ADR-0326 P8, the internal <c>Play</c> with a handle) is valid for that play alone: the component holds
+/// given to a play (ADR-0353 P8, the internal <c>Play</c> with a handle) is valid for that play alone: the component holds
 /// it, and gives it back at the next play, at <see cref="Stop"/>, at <see cref="Detach"/> and at <see cref="Dispose"/>. A
 /// play without a given track plays the own track again.
 /// <para/>
-/// A track played with a follow source (ADR-0320, started by the cutscene action PlayCameraTrack) keeps the orientation, the
+/// A track played with a follow source (ADR-0347, started by the cutscene action PlayCameraTrack) keeps the orientation, the
 /// field of view and the depth range of each key, and its position becomes an offset, in world axes, added to the current
 /// position of the source. The source is read each time a pose is written and in every <see cref="Update"/> while the track
 /// plays, so a step track or a track clocked by a video still follows a source that moves between two pictures. It stops
 /// being read, with one warning, when it can no longer be read: the camera then keeps the last position it added. The source
 /// ends with the track, <see cref="Stop"/> and a play without source. A track played without source behaves as before.
 /// <para/>
-/// A track played by a director on a clock the game advances (ADR-0325, started by the cutscene action PlayCameraTrack) is
+/// A track played by a director on a clock the game advances (ADR-0352, started by the cutscene action PlayCameraTrack) is
 /// driven: the component counts no time and reads no source in <see cref="Update"/>, and the director poses it at each of its
 /// steps, after the other actions of the step, by <see cref="PoseDriven"/>. A driven track has no video clock.
 /// </summary>
@@ -81,7 +81,7 @@ public class CameraTrackComponent : EntityComponent, IDisposable
 
     /// <summary>
     /// Name or id of the catalogued <c>cameratrack</c> asset. Resolved by <see cref="InitializeWithWorld"/>. Blank: the
-    /// component has no track of its own and plays only a track a cutscene action gives it (ADR-0326 P9).
+    /// component has no track of its own and plays only a track a cutscene action gives it (ADR-0353 P9).
     /// </summary>
     [SerializedProperty("track")]
     public string Track { get; set; } = string.Empty;
@@ -255,7 +255,7 @@ public class CameraTrackComponent : EntityComponent, IDisposable
     }
 
     /// <summary>
-    /// <see cref="Play()"/> with a position to follow (ADR-0320): the source is set before the first pose, so the first picture
+    /// <see cref="Play()"/> with a position to follow (ADR-0347): the source is set before the first pose, so the first picture
     /// already carries the follow. A later <see cref="Play()"/> or <see cref="Stop"/> clears it.
     /// </summary>
     internal void Play(ICameraTrackFollowSource follow)
@@ -264,7 +264,7 @@ public class CameraTrackComponent : EntityComponent, IDisposable
     }
 
     /// <summary>
-    /// <see cref="Play(ICameraTrackFollowSource)"/> of a track a cutscene action names (ADR-0326 P8). The component takes the
+    /// <see cref="Play(ICameraTrackFollowSource)"/> of a track a cutscene action names (ADR-0353 P8). The component takes the
     /// hold: it gives it back at the next play, at <see cref="Stop"/>, at <see cref="Detach"/> and at <see cref="Dispose"/>,
     /// whatever happens to the play. A null <paramref name="track"/> plays the own track.
     /// </summary>
@@ -275,7 +275,7 @@ public class CameraTrackComponent : EntityComponent, IDisposable
 
     /// <summary>
     /// <see cref="Play(AssetHandle{CameraTrackAsset}, ICameraTrackFollowSource)"/> for a director on a clock the game advances
-    /// (ADR-0325): the play is driven. Nothing is posed here, and <see cref="Update"/> does nothing for it; the director calls
+    /// (ADR-0352): the play is driven. Nothing is posed here, and <see cref="Update"/> does nothing for it; the director calls
     /// <see cref="PoseDriven"/> at each of its steps, the first one on the step of this call.
     /// </summary>
     /// <exception cref="InvalidOperationException">The component has no track to play, or has a video clock: a video plays on
@@ -367,7 +367,7 @@ public class CameraTrackComponent : EntityComponent, IDisposable
 
         if (!_isPlaying || _isDriven)
         {
-            // A driven play (ADR-0325 P4) reads neither the time of the world nor the source: only its director poses it.
+            // A driven play (ADR-0352 P4) reads neither the time of the world nor the source: only its director poses it.
             return;
         }
 
@@ -377,7 +377,7 @@ public class CameraTrackComponent : EntityComponent, IDisposable
             return;
         }
 
-        // ADR-0320: the track may pose the camera or not in this update; the camera follows the source either way.
+        // ADR-0347: the track may pose the camera or not in this update; the camera follows the source either way.
         _followPoseWritten = false;
         UpdateTrack(elapsedTime);
         if (!_followPoseWritten && _hasPose && !_followLost)
@@ -442,7 +442,7 @@ public class CameraTrackComponent : EntityComponent, IDisposable
 
     /// <summary>
     /// Poses a driven play (<see cref="PlayDriven"/>) for the step <paramref name="step"/> of its director, 0 on the step of
-    /// the play, at <paramref name="stepsPerSecond"/> steps per second (ADR-0325 P2, P3). The step is at the position
+    /// the play, at <paramref name="stepsPerSecond"/> steps per second (ADR-0352 P2, P3). The step is at the position
     /// <c>step * rate / stepsPerSecond</c> of the track, computed from the count and never accumulated: a step track shows the
     /// whole key at or before it, a linear or Hermite track the exact value. The track poses its last key and ends on the
     /// step whose successor reaches the frame after it, so that a track at the rate of its director shows each of its keys for
@@ -482,7 +482,7 @@ public class CameraTrackComponent : EntityComponent, IDisposable
     }
 
     /// <summary>
-    /// Draws the camera at its current pose until the next step, when it is attached to <paramref name="clock"/> (ADR-0323):
+    /// Draws the camera at its current pose until the next step, when it is attached to <paramref name="clock"/> (ADR-0350):
     /// the start of a driven track is a cut, not a movement. Does nothing for a camera on another clock, or on none.
     /// </summary>
     internal void ResetRenderInterpolation(RenderInterpolationClock clock)
@@ -713,7 +713,7 @@ public class CameraTrackComponent : EntityComponent, IDisposable
     {
         if (string.IsNullOrEmpty(Track))
         {
-            // ADR-0326 P9: the component may have no track of its own.
+            // ADR-0353 P9: the component may have no track of its own.
             return;
         }
 
@@ -728,7 +728,7 @@ public class CameraTrackComponent : EntityComponent, IDisposable
     }
 
     /// <summary>
-    /// Resolves a catalogued <c>cameratrack</c> by id or by name, checks its type, and takes a hold on it (ADR-0326): the rule
+    /// Resolves a catalogued <c>cameratrack</c> by id or by name, checks its type, and takes a hold on it (ADR-0353): the rule
     /// of <see cref="Track"/>, for the component and for the cutscene actions that name a track. Returns null and says why in
     /// <paramref name="failure"/> when it cannot; nothing is held then.
     /// </summary>
@@ -794,7 +794,7 @@ public class CameraTrackComponent : EntityComponent, IDisposable
         _givenHandle = null;
     }
 
-    // Gives back the track of the last play, if it was given (ADR-0326 P8); the own track, if any, is the track again.
+    // Gives back the track of the last play, if it was given (ADR-0353 P8); the own track, if any, is the track again.
     private void ReleaseGiven()
     {
         if (_givenHandle == null)
@@ -809,7 +809,7 @@ public class CameraTrackComponent : EntityComponent, IDisposable
 }
 
 /// <summary>
-/// A world position a <see cref="CameraTrackComponent"/> follows while a track plays (ADR-0320). Read at every pose, with
+/// A world position a <see cref="CameraTrackComponent"/> follows while a track plays (ADR-0347). Read at every pose, with
 /// nothing allocated by a read.
 /// </summary>
 internal interface ICameraTrackFollowSource

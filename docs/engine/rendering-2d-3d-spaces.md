@@ -1,9 +1,9 @@
 # Espaces de rendu 2D / 3D
 
 > **Status:** Implemented
-> **Verified against:** `bf5aa3c2`
+> **Verified against:** `cdb36a13e`
 > **Summary:** How 2D data (tilemaps, sprites) reaches the screen: screen-space UI, orthographic `Camera2dComponent`, rotated 3D tilemaps, render-to-texture surfaces, pixel-perfect checks and virtual resolutions.
-> **Code:** `Camera2dComponent`, `TileMapComponent`, `TileMapSurfaceComponent`, `PixelPerfectDiagnostics`, `VirtualResolutionLayout`, `VirtualResolutionPresenter`
+> **Code:** `Camera2dComponent`, `TileMapComponent`, `TileMapSurfaceComponent`, `PixelPerfectDiagnostics`, `VirtualResolutionLayout`, `VirtualResolutionPresenter`, `LayeredViewPipeline`, `LayeredViewTargets`
 
 Ce document décrit comment une donnée 2D (tilemap, sprite) arrive à l'écran dans CasaEngine, et
 quel mode choisir selon le rendu voulu.
@@ -314,6 +314,7 @@ quand ses vues sont reconstruites (`WorldVirtualResolutionState`) ; la fenêtre 
 | `BufferedIntegerFit` | Dans une cible de la taille virtuelle, caméra au zoom 1 | Facteur entier `k`, échantillonnage au plus proche, bandes noires |
 | `BufferedFit` | Dans une cible de la taille virtuelle, caméra au zoom 1 | Facteur `min(L / largeur, H / hauteur)`, taille arrondie par défaut, échantillonnage linéaire, bandes noires |
 | `NativeFit` | Dans une cible de la taille de l'image présentée, en pixels de la fenêtre, qui suit la fenêtre ; caméra à cette taille | Image de `BufferedFit`, copiée 1:1 (au plus proche), bandes noires (ADR-0300) |
+| `LayeredIntegerFit` | Couches 2D dans une cible de la taille virtuelle, passes 3D dans une cible de la taille de l'image présentée qui suit la fenêtre ; caméra perspective à cette taille | Image de `BufferedIntegerFit`, copiée 1:1, bandes noires (ADR-0333, section suivante) ; `.world` seulement |
 
 Un monde peut aussi écarter la résolution du projet : `"virtual_resolution": { "mode": "Window" }`, sans taille. Il n'a
 alors aucune résolution active, sa vue prend toute la fenêtre et suit ses redimensionnements (ADR-0300).
@@ -392,6 +393,56 @@ particules et clip d'animation) n'ont pas de plan lointain : `EditorCameraFactor
 - **Ciel par cubemap** : `SkyCubemap.fx` calcule `normalize(worldPosition.xyz - EyePosition * worldPosition.w)`,
   la même direction qu'avant pour une projection finie, et définie à l'infini.
 - Les caméras du mode Play et du runtime gardent leur plan lointain.
+
+## Couches 2D à la taille virtuelle, 3D à la taille native (ADR-0333)
+
+Un monde dont le décor est fait de couches 2D basse résolution (sprites devant une caméra perspective) et dont les
+personnages 3D doivent être nets déclare `"mode": "LayeredIntegerFit"` :
+
+```json
+"virtual_resolution": { "width": 320, "height": 224, "mode": "LayeredIntegerFit" }
+```
+
+Une seule vue, un seul `World.Draw`, deux résolutions (`LayeredViewPipeline`, branché par la vue par défaut) :
+
+1. la cible couleur de la taille virtuelle (`LayeredViewTargets.Color`, `Depth24`) est liée et vidée ; le monde est dessiné
+   avec un cadre sur le viewport virtuel (clés de tri 2D et dessins directs du monde en pixels virtuels) ; le fond de vue et
+   les entrées de `SpriteRendererComponent` qui écrivent la profondeur y sont vidés ;
+2. la cible `Single` de la taille virtuelle (`LayeredViewTargets.Depth`, vidée à 1) reçoit la profondeur de fenêtre de ces
+   mêmes entrées, dessinées une seconde fois avec la technique `Depth` de leur effet (`SpriteBatch.fx`, `PsxQuad.fx`,
+   `ScreenTexelSprite.fx` : mêmes texels gardés, même choix de texel) ;
+3. un quad sur toute la cible native (`LayeredComposite.fx`, technique `ColourAndDepth`) copie la couleur et écrit la
+   profondeur depuis le pixel shader (`DEPTH0`), toutes deux agrandies du facteur entier `k` au plus proche : les bords de
+   profondeur sont ceux de la couleur, en pixels virtuels ;
+4. les autres renderers sont vidés dans la cible native avec le cadre natif et la même projection (une projection
+   perspective ne dépend que du rapport largeur/hauteur, que le facteur entier garde) : maillages et leur file
+   transparente, puis, à la place des sprites, leurs entrées translucides (ADR-0170) et `IgnoresDepth` (ADR-0034), à la
+   résolution native, puis particules, lignes 3D, halos, `Renderer2DComponent` et tout renderer ajouté par un projet ;
+5. l'interface est composée dans la cible native, au-dessus de la 3D ; la passe plein écran (portées `View` et `Window`) et
+   la présentation sont celles de `NativeFit`.
+
+Un maillage derrière une couche 2D opaque est caché par elle, coupé sur ses pixels virtuels ; devant une couche de fond, il
+la couvre avec ses bords natifs. `TargetWidth`, `TargetHeight`, la caméra et `WindowToVirtual` sont en pixels de la cible
+native ; `VirtualResolutionPresenter.LayeredScale` donne `k`. Un écran `ScaleUI` dessiné à la taille virtuelle prend
+exactement `k`.
+
+Refus : le réglage du projet refuse le mode (il vaut dans un `.world` seulement) ; un monde de ce mode dont
+`environment.color_pipeline` demande `LinearHdr`, la SSAO ou la FXAA échoue au chargement, en nommant le monde et la clé ;
+une caméra qui n'est pas une `PerspectiveCameraComponent` échoue quand la vue la cadre. Une demande `LinearHdr` faite à
+l'exécution (surcharge d'environnement de la vue) est ignorée, avec un avertissement par vue.
+
+Coût par image : deux cibles de la taille virtuelle, un second dessin des entrées 2D qui écrivent la profondeur, un quad
+plein à la taille native qui écrit la profondeur depuis le pixel shader ; la cible native est recréée à chaque
+redimensionnement, comme en `NativeFit`.
+
+Limites : facteur entier et caméra perspective seulement ; pas de pipeline de couleur HDR, de SSAO ni de FXAA ; les entrées
+translucides et `IgnoresDepth` sont rastérisées à la résolution native et dessinées après toute la 3D, même une entrée
+`IgnoresDepth` dont la clé de tri la placerait avant d'autres sprites ; les lots statiques des tilemaps
+(`TileMapComponent`), dessinés pendant `World.Draw`, vont dans la couleur virtuelle mais pas dans la profondeur reportée,
+donc ne cachent pas la 3D ; un effet de sprite d'un projet sans technique `Depth` est signalé une fois et ses entrées ne
+cachent pas la 3D ; l'écriture de la profondeur depuis le pixel shader est mesurée sur une seule carte
+(`PixelDepthOutputGpuTests`), et `PerLayerResolutionGpuTests` la refait sur chaque machine de test. Exemple :
+`Projects/BufferedResolutionSample`, monde `LayeredWorld`. Decision: see ADR-0333.
 
 ---
 

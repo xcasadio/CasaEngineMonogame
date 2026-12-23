@@ -51,7 +51,7 @@ public class StaticModelImportOutputTests
         try
         {
             string sourcePath = WriteProbe(probe, directory);
-            var result = EditorAssetImportService.ReadStaticModelForImport(sourcePath, null);
+            var result = EditorAssetImportService.ReadStaticModel(sourcePath, null);
             string actual = Dump(result, directory);
 
             string referencePath = Path.Combine(FindReferenceDirectory(), probe + ".json");

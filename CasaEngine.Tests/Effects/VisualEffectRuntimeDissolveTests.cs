@@ -8,7 +8,7 @@ using Xunit;
 
 namespace CasaEngine.Tests.Effects;
 
-/// <summary>The dissolve tracks of a bound meshes element played on the clock of the game (ADR-0359).</summary>
+/// <summary>The dissolve tracks of a bound meshes element played on the clock of the game (ADR-0386).</summary>
 public sealed partial class VisualEffectRuntimeTests
 {
     private static VisualEffectBoundMeshesElement DissolveElement(bool keepAtEnd = false, float noiseCells = SkinnedDissolve.DefaultNoiseCells)

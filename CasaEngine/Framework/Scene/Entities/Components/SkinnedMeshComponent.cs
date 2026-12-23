@@ -190,17 +190,17 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
 
     internal (RiggedMaterialBlendMode? Mode, bool UseNearestFadedSurface) BlendOverride { get; set; }
 
-    /// <summary>The material values the logic posed, the ones drawn without a render clock (ADR-0351).</summary>
+    /// <summary>The material values the logic posed, the ones drawn without a render clock (ADR-0378).</summary>
     internal SkinnedMaterialValues LogicMaterialValues => new(
         TintColor, _tintAmount, BlendOverride.Mode, BlendOverride.UseNearestFadedSurface, _opacity, _baseTintColor, _baseTintAmount, BlendLayering,
         Dissolve);
 
-    /// <summary>The dissolve of this component (ADR-0359), as its five properties give it.</summary>
+    /// <summary>The dissolve of this component (ADR-0386), as its five properties give it.</summary>
     public SkinnedDissolve Dissolve => new(_dissolveAmount, _dissolveEdgeColor, _dissolveEdgeWidth, _dissolveNoiseCells, DissolveSeed);
 
     /// <summary>
     /// How much of the body is dissolved, from 0 (nothing, the default) to 1 (the whole body): a value noise fixed to the body, read at the
-    /// bind position, rejects the pixels under this amount in every pass that draws the surface (ADR-0359). Clamped to [0, 1]; a NaN
+    /// bind position, rejects the pixels under this amount in every pass that draws the surface (ADR-0386). Clamped to [0, 1]; a NaN
     /// becomes 0. Not serialized, not shown in the editor grid.
     /// </summary>
     [Browsable(false)]
@@ -212,7 +212,7 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
 
     /// <summary>
     /// The colour of the edge band of the dissolve, a display colour that replaces the colour of the pixel, neither lit nor tinted
-    /// (ADR-0359). Default white. Components are brought to 0 or more with no upper bound; a NaN or infinite component becomes 0. Not
+    /// (ADR-0386). Default white. Components are brought to 0 or more with no upper bound; a NaN or infinite component becomes 0. Not
     /// serialized, not shown in the editor grid.
     /// </summary>
     [Browsable(false)]
@@ -223,7 +223,7 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
     }
 
     /// <summary>
-    /// The width of the edge band, in noise values: the pixels whose noise lies in [amount, amount + width) take the edge colour (ADR-0359).
+    /// The width of the edge band, in noise values: the pixels whose noise lies in [amount, amount + width) take the edge colour (ADR-0386).
     /// From 0 (no band, the default) to 1. Clamped to [0, 1]; a NaN becomes 0. Not serialized, not shown in the editor grid.
     /// </summary>
     [Browsable(false)]
@@ -235,7 +235,7 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
 
     /// <summary>
     /// The size of the dissolve noise: its number of cells along the largest dimension of the bind box of the model, so the same value gives
-    /// the same grain whatever the scale of the model (ADR-0359). Default 8. Not serialized, not shown in the editor grid.
+    /// the same grain whatever the scale of the model (ADR-0386). Default 8. Not serialized, not shown in the editor grid.
     /// </summary>
     /// <exception cref="ArgumentOutOfRangeException">The value is not a finite number above 0.</exception>
     [Browsable(false)]
@@ -249,7 +249,7 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
         }
     }
 
-    /// <summary>The seed of the dissolve noise: the same seed gives the same dissolve (ADR-0359). Default 0. Not serialized, not shown in the editor grid.</summary>
+    /// <summary>The seed of the dissolve noise: the same seed gives the same dissolve (ADR-0386). Default 0. Not serialized, not shown in the editor grid.</summary>
     [Browsable(false)]
     public uint DissolveSeed { get; set; }
 
@@ -687,7 +687,7 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
             return;
         }
 
-        // On a render clock the material values are those of the drawn step, captured with the pose (ADR-0351).
+        // On a render clock the material values are those of the drawn step, captured with the pose (ADR-0378).
         SkinnedMaterialValues values = poseProvider != null && _renderPose.TryGetDrawnMaterialValues(out SkinnedMaterialValues drawn)
             ? drawn
             : LogicMaterialValues;
@@ -917,7 +917,7 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
 
     /// <summary>
     /// Gives the time at which the pose of the next step committed on the clock of the entity root is sampled, on the clip of
-    /// the current state (looped or clamped as it plays), instead of the logic pose (ADR-0323). For a driver whose logic time
+    /// the current state (looped or clamped as it plays), instead of the logic pose (ADR-0350). For a driver whose logic time
     /// is not the time to draw, such as a director on a game-driven clock. Set before the commit of its step; used for that
     /// step only; the animation state does not change. Ignored when the root is not attached to a clock, when the current
     /// state is replaced before the step is captured, during a cross-fade, with an animation graph or an enabled layer, where
@@ -933,7 +933,7 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
     }
 
     /// <summary>
-    /// Notes on the render pose that a gesture of no duration placed the root of the entity in this step (ADR-0352): the
+    /// Notes on the render pose that a gesture of no duration placed the root of the entity in this step (ADR-0379): the
     /// pose judges at the capture of the step whether it compensates the jump of the root, and is then cut with it. Does
     /// nothing when the mesh has no render pose on <paramref name="clock"/>, or not yet: its first pose starts from a reset.
     /// </summary>
@@ -946,7 +946,7 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
         }
     }
 
-    /// <summary>Applies the capture of a step still waiting for the first drawing when it judges a placement (ADR-0352).</summary>
+    /// <summary>Applies the capture of a step still waiting for the first drawing when it judges a placement (ADR-0379).</summary>
     internal void ApplyPendingPlacementCapture(Interpolation.RenderInterpolationClock clock)
     {
         if (HasRenderPose(clock) && _renderPose.HasPendingPlacement)
@@ -955,7 +955,7 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
         }
     }
 
-    /// <summary>Draws the skeleton at the pose of the current frame until the next step (ADR-0323); called on a reset of the root.</summary>
+    /// <summary>Draws the skeleton at the pose of the current frame until the next step (ADR-0350); called on a reset of the root.</summary>
     internal void ResetRenderPose()
     {
         if (Owner?.RootComponent?.RenderInterpolationClock?.CaptureSkinnedPosesSynchronously == true)
@@ -1205,6 +1205,16 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
         ClearFootLockConstraints();
         _footLockController = null;
         _footLockContactsProvider = null;
+    }
+
+    /// <summary>
+    /// The pins of an attached foot lock are world positions, so they travel with the entity (ADR-0323) instead of staying
+    /// behind and being released by the maximum lock distance on the next update.
+    /// </summary>
+    internal override void OnEntityShifted(Vector3 offset)
+    {
+        base.OnEntityShifted(offset);
+        _footLockController?.TranslateLockedPositions(offset);
     }
 
     private void UpdateAttachedFootLock(SkeletonPoseModel animatedModelPose)

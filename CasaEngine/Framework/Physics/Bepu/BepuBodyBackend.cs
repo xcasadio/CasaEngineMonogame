@@ -203,6 +203,37 @@ internal sealed class BepuBodyBackend : IPhysicsBodyBackend
         }
     }
 
+    /// <summary>
+    /// Moves the pose by <paramref name="offset"/> and nothing else: the orientation, the velocities and the activity
+    /// settings are kept, and the position the locked axes are held at (<see cref="_lockedPosition"/>) moves with the
+    /// pose, so a locked body stays where it was put after the next step. Like the <see cref="WorldTransform"/> setter,
+    /// it does not touch the broad phase bounds (<see cref="RefreshAabb"/> does), and it wakes a body in the simulation:
+    /// the contacts it had with its old surroundings are void.
+    /// </summary>
+    public void Translate(Vector3 offset)
+    {
+        var delta = offset.ToNumerics();
+        _lockedPosition += delta;
+
+        if (_staticHandle.HasValue)
+        {
+            var staticReference = _engine.Simulation.Statics[_staticHandle.Value];
+            staticReference.Pose.Position += delta;
+            Pose = staticReference.Pose;
+        }
+        else if (_bodyHandle.HasValue)
+        {
+            var bodyReference = _engine.Simulation.Bodies[_bodyHandle.Value];
+            bodyReference.Pose.Position += delta;
+            Pose = bodyReference.Pose;
+            WakeAfterGameplayChange(bodyReference);
+        }
+        else
+        {
+            Pose.Position += delta;
+        }
+    }
+
     public Vector3 LinearVelocity
     {
         get

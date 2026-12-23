@@ -71,11 +71,42 @@ public static class CutsceneReadOnlyDocumentBuilder
                 AddChildren(node, repeatAction.Actions, path);
                 break;
 
+            case FadeScreenCutsceneActionData { IsExplicit: true } fadeScreenAction:
+                node.AddProperty("from", FormatColor(fadeScreenAction.From));
+                node.AddProperty("to", FormatColor(fadeScreenAction.To));
+                node.AddProperty("duration_seconds", FormatNumber(fadeScreenAction.DurationSeconds));
+                node.AddProperty("layer", fadeScreenAction.Layer?.ToString() ?? string.Empty);
+                node.AddProperty("blend_mode", fadeScreenAction.BlendMode.ToString());
+                if (fadeScreenAction.WipeEdge is { } wipeEdge)
+                {
+                    node.AddProperty("wipe_edge", wipeEdge.ToString());
+                    node.AddProperty("wipe_from", fadeScreenAction.WipeFrom is { } wipeFrom ? FormatNumber(wipeFrom) : string.Empty);
+                    node.AddProperty("wipe_to", fadeScreenAction.WipeTo is { } wipeTo ? FormatNumber(wipeTo) : string.Empty);
+                }
+
+                if (fadeScreenAction.Mask != null)
+                {
+                    node.AddProperty("mask", fadeScreenAction.Mask);
+                    node.AddProperty("mask_from", fadeScreenAction.MaskFrom is { } maskFrom ? FormatNumber(maskFrom) : string.Empty);
+                    node.AddProperty("mask_to", fadeScreenAction.MaskTo is { } maskTo ? FormatNumber(maskTo) : string.Empty);
+                    node.AddProperty("mask_softness", FormatNumber(fadeScreenAction.MaskSoftness ?? FadeScreenCutsceneActionData.DefaultMaskSoftness));
+                    node.AddProperty("mask_invert", fadeScreenAction.MaskInvert == true ? "true" : "false");
+                }
+
+                break;
+
+            case WaitSignalCutsceneActionData waitSignalAction:
+                node.AddProperty("name", waitSignalAction.Name ?? string.Empty);
+                node.AddProperty("timeout_seconds", waitSignalAction.TimeoutSeconds is { } timeoutSeconds ? FormatNumber(timeoutSeconds) : string.Empty);
+                break;
+
+#pragma warning disable CS0618 // ADR-0341: the engine still reads, writes and runs the deprecated frame actions.
             case WaitFramesCutsceneActionData waitFramesAction:
                 AddFrames(node, waitFramesAction.Frames);
                 break;
 
             case FadeScreenFramesCutsceneActionData fadeFramesAction:
+#pragma warning restore CS0618
                 node.AddProperty("from", FormatColor(fadeFramesAction.From));
                 node.AddProperty("to", FormatColor(fadeFramesAction.To));
                 AddFrames(node, fadeFramesAction.Frames);
@@ -119,7 +150,7 @@ public static class CutsceneReadOnlyDocumentBuilder
             case PlayCameraTrackCutsceneActionData playCameraTrackAction:
                 node.AddProperty("entity", playCameraTrackAction.EntityName ?? string.Empty);
 
-                // ADR-0326 and ADR-0320: the track, then the entity and the bone that the camera follows, each only when
+                // ADR-0353 and ADR-0347: the track, then the entity and the bone that the camera follows, each only when
                 // given, as they are saved.
                 if (!string.IsNullOrEmpty(playCameraTrackAction.TrackName))
                 {
@@ -141,7 +172,7 @@ public static class CutsceneReadOnlyDocumentBuilder
             case StartCameraTrackCutsceneActionData startCameraTrackAction:
                 node.AddProperty("entity", startCameraTrackAction.EntityName ?? string.Empty);
 
-                // ADR-0326: only when given, as it is saved.
+                // ADR-0353: only when given, as it is saved.
                 if (!string.IsNullOrEmpty(startCameraTrackAction.TrackName))
                 {
                     node.AddProperty("track", startCameraTrackAction.TrackName);
@@ -206,7 +237,7 @@ public static class CutsceneReadOnlyDocumentBuilder
                 node.AddProperty("offset", FormatVector3(moveByAction.Offset));
                 node.AddProperty("seconds", FormatNumber(moveByAction.Seconds));
 
-                // ADR-0327: the turn, only when it is not zero, as it is saved.
+                // ADR-0354: the turn, only when it is not zero, as it is saved.
                 if (moveByAction.TurnDegrees != 0f)
                 {
                     node.AddProperty("turn_degrees", FormatNumber(moveByAction.TurnDegrees));
@@ -233,7 +264,7 @@ public static class CutsceneReadOnlyDocumentBuilder
                 node.AddProperty("entity", cameraShotAction.EntityName ?? string.Empty);
                 node.AddProperty("wait", FormatBool(cameraShotAction.Wait));
 
-                // ADR-0328: every row of a point the shot has, under its path (eye.target, focus.blend.curve).
+                // ADR-0355: every row of a point the shot has, under its path (eye.target, focus.blend.curve).
                 foreach (var row in CutsceneActionPropertyEditor.GetProperties(cameraShotAction))
                 {
                     bool inEye = cameraShotAction.Eye != null && row.Key.StartsWith("eye.", StringComparison.Ordinal);

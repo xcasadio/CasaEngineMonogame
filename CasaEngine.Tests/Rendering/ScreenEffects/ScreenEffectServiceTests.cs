@@ -2,6 +2,8 @@ using CasaEngine.Framework.Rendering.Depth;
 using CasaEngine.Framework.Rendering.ScreenEffects;
 using Xunit;
 
+#pragma warning disable CS0618 // The tests of StartFadeFrames prove the deprecated frame ramps (ADR-0341), which keep their behaviour until they are removed.
+
 namespace CasaEngine.Tests.Rendering.ScreenEffects;
 
 /// <summary>
@@ -545,5 +547,117 @@ public class ScreenEffectServiceTests
         service.StartFadeFrames(0, 0, 0, 255, 0, 0, 0, 255, 0, SpriteBlendMode.AlphaBlend, ScreenWipeEdge.Right, 0f, 0.001f);
         Assert.False(service.GetCoveredArea(320, 240, out x, out y, out w, out h));
         Assert.Equal((0, 0, 0, 0), (x, y, w, h));
+    }
+
+    [Fact]
+    public void WipeSeconds_RampsTheCoverageWithTheProgress_AndEndsOnTheExactTarget()
+    {
+        var service = new ScreenEffectService();
+        service.StartFade(0, 0, 0, 0, 0, 0, 0, 255, 1f, SpriteBlendMode.AlphaBlend, ScreenWipeEdge.Bottom, 0f, 0.8f);
+
+        Assert.True(service.IsFading);
+        Assert.Equal(ScreenWipeEdge.Bottom, service.WipeEdge);
+        Assert.Equal(0f, service.Coverage);
+        Assert.Equal(0, service.A);
+
+        service.Update(0.5f);
+        Assert.Equal(0.4f, service.Coverage, 5);
+        Assert.Equal(128, service.A);
+
+        service.Update(0.75f);
+        Assert.Equal(0.8f, service.Coverage);
+        Assert.Equal(255, service.A);
+        Assert.False(service.IsFading);
+    }
+
+    [Fact]
+    public void WipeSeconds_OfZeroDuration_AppliesTheTargetColourAndCoverage()
+    {
+        var service = new ScreenEffectService();
+        service.StartFade(0, 0, 0, 255, 10, 20, 30, 40, 0f, SpriteBlendMode.Additive, ScreenWipeEdge.Top, 1f, 0.3f);
+
+        Assert.False(service.IsFading);
+        Assert.Equal(0.3f, service.Coverage);
+        Assert.Equal((10, 20, 30, 40), (service.R, service.G, service.B, service.A));
+        Assert.Equal(SpriteBlendMode.Additive, service.Blend);
+        Assert.True(service.Active);
+    }
+
+    [Theory]
+    [InlineData(-0.01f, 1f)]
+    [InlineData(0f, 1.01f)]
+    [InlineData(float.NaN, 1f)]
+    [InlineData(0f, float.NaN)]
+    public void WipeSeconds_WithACoverageOutsideZeroToOne_Throws(float from, float to)
+    {
+        var service = new ScreenEffectService();
+
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            service.StartFade(0, 0, 0, 255, 0, 0, 0, 255, 1f, SpriteBlendMode.AlphaBlend, ScreenWipeEdge.Left, from, to));
+    }
+
+    [Fact]
+    public void WipeSeconds_WithAnUndefinedEdge_Throws()
+    {
+        var service = new ScreenEffectService();
+
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            service.StartFade(0, 0, 0, 255, 0, 0, 0, 255, 1f, SpriteBlendMode.AlphaBlend, (ScreenWipeEdge)42, 0f, 1f));
+    }
+
+    [Fact]
+    public void AFadeInSecondsAfterAWipeInSeconds_CoversTheWholeView()
+    {
+        var service = new ScreenEffectService();
+        service.StartFade(0, 0, 0, 255, 0, 0, 0, 255, 1f, SpriteBlendMode.AlphaBlend, ScreenWipeEdge.Left, 0f, 0.5f);
+        service.Update(0.5f);
+
+        service.StartFade(0, 0, 0, 255, 255, 255, 1f, SpriteBlendMode.AlphaBlend);
+        Assert.Equal(1f, service.Coverage);
+        service.Update(0.5f);
+        Assert.Equal(1f, service.Coverage);
+    }
+
+    [Fact]
+    public void RampSerial_ChangesWithEveryOverlayRampAndClear()
+    {
+        var service = new ScreenEffectService();
+        var serials = new List<int> { service.RampSerial };
+
+        service.StartFade(0, 0, 0, 255, 255, 255, 1f, SpriteBlendMode.AlphaBlend);
+        serials.Add(service.RampSerial);
+        service.StartFade(0, 0, 0, 0, 0, 0, 0, 255, 0f, SpriteBlendMode.AlphaBlend);
+        serials.Add(service.RampSerial);
+        service.StartFade(0, 0, 0, 0, 0, 0, 0, 255, 1f, SpriteBlendMode.AlphaBlend, ScreenWipeEdge.Left, 0f, 1f);
+        serials.Add(service.RampSerial);
+        service.StartFadeFrames(0, 0, 0, 0, 0, 0, 0, 255, 3, SpriteBlendMode.AlphaBlend);
+        serials.Add(service.RampSerial);
+        service.StartFadeFrames(0, 0, 0, 0, 0, 0, 0, 255, 3, SpriteBlendMode.AlphaBlend, ScreenWipeEdge.Top, 0f, 1f);
+        serials.Add(service.RampSerial);
+        service.SetOverlay(1, 2, 3, SpriteBlendMode.Opaque);
+        serials.Add(service.RampSerial);
+        service.SetOverlay(1, 2, 3, 4, SpriteBlendMode.Opaque);
+        serials.Add(service.RampSerial);
+        service.Clear();
+        serials.Add(service.RampSerial);
+
+        for (var i = 1; i < serials.Count; i++)
+        {
+            Assert.Equal(serials[i - 1] + 1, serials[i]);
+        }
+    }
+
+    [Fact]
+    public void RampSerial_DoesNotChangeWhileARampAdvances()
+    {
+        var service = new ScreenEffectService();
+        service.StartFade(0, 0, 0, 255, 255, 255, 1f, SpriteBlendMode.AlphaBlend);
+        var serial = service.RampSerial;
+
+        service.Update(0.5f);
+        service.Update(0.75f);
+
+        Assert.False(service.IsFading);
+        Assert.Equal(serial, service.RampSerial);
     }
 }

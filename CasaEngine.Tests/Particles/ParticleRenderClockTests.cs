@@ -12,7 +12,7 @@ using static CasaEngine.Tests.Particles.ParticleRenderClockBaselineTests;
 namespace CasaEngine.Tests.Particles;
 
 /// <summary>
-/// ADR-0351: the particles of an effect element drawn at the render time of a clock are those of the drawn step, placed by the
+/// ADR-0378: the particles of an effect element drawn at the render time of a clock are those of the drawn step, placed by the
 /// drawn root. The scene is the one of <see cref="ParticleRenderClockBaselineTests"/>: a source that touches the ground and
 /// gives children at its contacts and its deaths, and a Local emitter; its packets out of a clock are the frozen reference.
 /// </summary>

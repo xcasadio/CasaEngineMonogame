@@ -16,7 +16,7 @@ using Xunit;
 namespace CasaEngine.Tests.Effects;
 
 /// <summary>
-/// The samples of a trail element (ADR-0353), on a director whose clock the game advances at <see cref="Rate"/> steps per second:
+/// The samples of a trail element (ADR-0380), on a director whose clock the game advances at <see cref="Rate"/> steps per second:
 /// one pair of world points per active step, read from the rigid axes of a bone, kept in a ring allocated once.
 /// </summary>
 public sealed partial class VisualEffectRuntimeTests
@@ -241,7 +241,7 @@ public sealed partial class VisualEffectRuntimeTests
         Assert.Equal(2, samples.Logic.Count);
 
         // The element ends at step 2: no sample of that step. Without a render clock it is released at once, which empties the ring;
-        // under a clock the ring is kept until the release (ADR-0351, VisualEffectRenderClockTests).
+        // under a clock the ring is kept until the release (ADR-0378, VisualEffectRenderClockTests).
         director.Step();
         director.Step();
         Assert.Equal(0, samples.Logic.Count);
@@ -251,7 +251,7 @@ public sealed partial class VisualEffectRuntimeTests
     }
 
     /// <summary>
-    /// ADR-0353, known limit (a): a step-start pose is composed with the current matrix of the mesh. At the step where the root of the
+    /// ADR-0380, known limit (a): a step-start pose is composed with the current matrix of the mesh. At the step where the root of the
     /// mesh is moved by d, the sample is moved by all of d, and the segment that touches it links the old and the new place. A host
     /// that moves the root while the clip pose compensates the move therefore sees one long segment.
     /// </summary>
@@ -278,7 +278,7 @@ public sealed partial class VisualEffectRuntimeTests
         AssertNear(new Vector3(0.44f, 0f, 0f) + jump, after - before);
     }
 
-    /// <summary>ADR-0353, known limit (b): a teleported anchor draws a segment from its old place to its new one.</summary>
+    /// <summary>ADR-0380, known limit (b): a teleported anchor draws a segment from its old place to its new one.</summary>
     [Fact]
     public void ATeleportedAnchorGivesASegmentBetweenItsTwoPlaces_IsAKnownLimit()
     {

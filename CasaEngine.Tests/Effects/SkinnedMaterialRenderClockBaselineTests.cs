@@ -15,7 +15,7 @@ using static CasaEngine.Tests.Effects.VisualEffectRenderClockBaselineTests;
 namespace CasaEngine.Tests.Effects;
 
 /// <summary>
-/// ADR-0351: a skinned body and its entity without a render clock draw the material values and the visibility its writers
+/// ADR-0378: a skinned body and its entity without a render clock draw the material values and the visibility its writers
 /// posed, as before, bit for bit: a <c>bound_meshes</c> effect and a cutscene that fades, hides and shows. The references
 /// were taken by running these scenarios on the engine before the change, then frozen.
 /// </summary>
@@ -78,7 +78,7 @@ public sealed class SkinnedMaterialRenderClockBaselineTests(ITestOutputHelper ou
         => string.Create(CultureInfo.InvariantCulture,
             $"tc={Bits(info.TintColor)} ta={Bits(info.TintAmount)} b={info.BlendModeOverride?.ToString() ?? "-"} nf={info.UseNearestFadedSurface} o={Bits(info.Opacity)} btc={Bits(info.BaseTintColor)} bta={Bits(info.BaseTintAmount)} l={info.BlendLayering}");
 
-    // Taken on the engine before ADR-0351 (commit d5288dd3c).
+    // Taken on the engine before ADR-0378 (commit d5288dd3c).
     internal static readonly string[] BoundMeshesReference =
     [
         "s0 n=2 visible=True,True",

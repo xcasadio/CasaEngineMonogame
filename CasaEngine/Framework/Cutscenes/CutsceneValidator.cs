@@ -172,19 +172,31 @@ public static class CutsceneValidator
                     result.AddError(path, "FadeScreen.duration_seconds must be greater than or equal to zero.");
                 }
 
+                if (fadeScreenAction.IsExplicit)
+                {
+                    ValidateExplicitFadeScreen(fadeScreenAction, path, result);
+                }
+
                 break;
 
+#pragma warning disable CS0618 // ADR-0341: the engine still reads, writes and runs the deprecated frame actions.
             case WaitFramesCutsceneActionData waitFramesAction:
                 ValidateFrames(waitFramesAction.Frames, waitFramesAction.FormatErrors, path, "WaitFrames", result);
+                result.AddWarning(path, DeprecatedFramesMessage("WaitFrames", waitFramesAction.Frames, "Wait with seconds"));
                 break;
 
             case FadeScreenFramesCutsceneActionData fadeFramesAction:
+#pragma warning restore CS0618
                 ValidateRequired(fadeFramesAction.From, "from", fadeFramesAction.FormatErrors, path, "FadeScreenFrames", result);
                 ValidateRequired(fadeFramesAction.To, "to", fadeFramesAction.FormatErrors, path, "FadeScreenFrames", result);
                 ValidateFrames(fadeFramesAction.Frames, fadeFramesAction.FormatErrors, path, "FadeScreenFrames", result);
                 ValidateRequired(fadeFramesAction.Layer, "layer", fadeFramesAction.FormatErrors, path, "FadeScreenFrames", result);
                 ValidateRequired(fadeFramesAction.BlendMode, "blend_mode", fadeFramesAction.FormatErrors, path, "FadeScreenFrames", result);
                 ValidateWipe(fadeFramesAction, path, result);
+                result.AddWarning(path, DeprecatedFramesMessage(
+                    "FadeScreenFrames",
+                    fadeFramesAction.Frames,
+                    "the explicit FadeScreen with the same from, to, layer, blend_mode and wipe keys, and duration_seconds"));
                 break;
 
             case OpenScreenCutsceneActionData openScreenAction:
@@ -233,7 +245,7 @@ public static class CutsceneValidator
                 ReportFormatError("follow", playCameraTrackAction.FormatErrors, path, "PlayCameraTrack", result);
                 ReportFormatError("bone", playCameraTrackAction.FormatErrors, path, "PlayCameraTrack", result);
 
-                // ADR-0320: a bone is a bone of the followed entity.
+                // ADR-0347: a bone is a bone of the followed entity.
                 if (string.IsNullOrEmpty(playCameraTrackAction.FollowName)
                     && !playCameraTrackAction.FormatErrors.ContainsKey("follow")
                     && !string.IsNullOrEmpty(playCameraTrackAction.Bone))
@@ -313,6 +325,24 @@ public static class CutsceneValidator
                 else if (exitOnInputAction.Inputs.Count == 0)
                 {
                     result.AddError(path, "ExitOnInput.inputs must name at least one input.");
+                }
+
+                break;
+
+            case WaitSignalCutsceneActionData waitSignalAction:
+                if (waitSignalAction.FormatErrors.ContainsKey("name"))
+                {
+                    ReportFormatError("name", waitSignalAction.FormatErrors, path, "WaitSignal", result);
+                }
+                else if (string.IsNullOrWhiteSpace(waitSignalAction.Name))
+                {
+                    result.AddError(path, "WaitSignal.name is required.");
+                }
+
+                ReportFormatError("timeout_seconds", waitSignalAction.FormatErrors, path, "WaitSignal", result);
+                if (waitSignalAction.TimeoutSeconds is { } timeoutSeconds && !(timeoutSeconds > 0f))
+                {
+                    result.AddError(path, $"WaitSignal.timeout_seconds must be greater than zero, but is {timeoutSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture)}.");
                 }
 
                 break;
@@ -540,7 +570,7 @@ public static class CutsceneValidator
     }
 
     /// <summary>
-    /// One point of a CameraShot (ADR-0328): exactly one source, a bone only with a target, valid role references and parameter
+    /// One point of a CameraShot (ADR-0355): exactly one source, a bone only with a target, valid role references and parameter
     /// names, and a transition whose numbers fit its curve. The format errors of the point are the entries of
     /// <paramref name="actionErrors"/> under <c>name.</c>: the editor clears them there, one key at a time.
     /// </summary>
@@ -573,7 +603,7 @@ public static class CutsceneValidator
                 : $"{actionName}.{name} needs exactly one of position, target and targets.");
         }
 
-        // ADR-0360 O2: only the eye may be anchored on the other point, so the two points never read each other.
+        // ADR-0387 O2: only the eye may be anchored on the other point, so the two points never read each other.
         if (relative && name == "focus")
         {
             result.AddError(path, $"{actionName}.focus.relative_to is refused: only the eye may be relative to the focus.");
@@ -667,6 +697,19 @@ public static class CutsceneValidator
         }
     }
 
+    /// <summary>
+    /// The warning of a deprecated frame action (ADR-0341): its replacement in seconds, and the equivalent of its count at
+    /// MonoGame's default rate of 60 updates a second, given as an example only, since the rate is the one the content was
+    /// written for.
+    /// </summary>
+    private static string DeprecatedFramesMessage(string actionName, int? frames, string replacement)
+    {
+        string example = frames is int count and > 0
+            ? $" For example, {count.ToString(System.Globalization.CultureInfo.InvariantCulture)} frames at 60 updates a second last {(count / 60.0).ToString("0.###", System.Globalization.CultureInfo.InvariantCulture)} s."
+            : string.Empty;
+        return $"{actionName} is deprecated (ADR-0341): a frame has no fixed duration. Use {replacement} = frames / rate, the rate the content was written for.{example}";
+    }
+
     private static void ValidateFrames(int? frames, Dictionary<string, string> formatErrors, string path, string actionName, CutsceneValidationResult result)
     {
         if (frames == null)
@@ -712,24 +755,98 @@ public static class CutsceneValidator
         }
     }
 
-    /// <summary>Reports what the loader found malformed in an optional field.</summary>
-    private static void ValidateWipe(FadeScreenFramesCutsceneActionData action, string path, CutsceneValidationResult result)
+    /// <summary>
+    /// The explicit form of FadeScreen (ADR-0340): <c>from</c> and <c>to</c> required, no <c>r</c>, <c>g</c> or <c>b</c>,
+    /// a well-formed layer, and the wipe rules of FadeScreenFrames.
+    /// </summary>
+    private static void ValidateExplicitFadeScreen(FadeScreenCutsceneActionData action, string path, CutsceneValidationResult result)
     {
-        const string actionName = "FadeScreenFrames";
-        ReportFormatError("wipe_edge", action.FormatErrors, path, actionName, result);
-        ReportFormatError("wipe_from", action.FormatErrors, path, actionName, result);
-        ReportFormatError("wipe_to", action.FormatErrors, path, actionName, result);
+        const string actionName = "FadeScreen";
+        ValidateRequired(action.From, "from", action.FormatErrors, path, actionName, result);
+        ValidateRequired(action.To, "to", action.FormatErrors, path, actionName, result);
+        ReportFormatError("layer", action.FormatErrors, path, actionName, result);
+        if (action.HasColourChannels)
+        {
+            result.AddError(path, $"{actionName}.r, g and b belong to the colour-only form: with from, to, layer or a wipe, give the target colour in to.");
+        }
 
-        var hasEdge = action.WipeEdge.HasValue || action.FormatErrors.ContainsKey("wipe_edge");
-        ValidateWipeCoverage(action.WipeFrom, "wipe_from", hasEdge, action.FormatErrors, path, result);
-        ValidateWipeCoverage(action.WipeTo, "wipe_to", hasEdge, action.FormatErrors, path, result);
-        if (!hasEdge && (action.WipeFrom.HasValue || action.WipeTo.HasValue || action.FormatErrors.ContainsKey("wipe_from") || action.FormatErrors.ContainsKey("wipe_to")))
+        ValidateWipe(action.WipeEdge, action.WipeFrom, action.WipeTo, action.FormatErrors, path, actionName, result);
+        ValidateMask(action, path, result);
+    }
+
+    /// <summary>
+    /// The mask keys of FadeScreen (ADR-0343): <c>mask_from</c> and <c>mask_to</c> required with a <c>mask</c>, every value
+    /// from 0 to 1, no mask key without a mask, and no mask together with a wipe.
+    /// </summary>
+    private static void ValidateMask(FadeScreenCutsceneActionData action, string path, CutsceneValidationResult result)
+    {
+        const string actionName = "FadeScreen";
+        ReportFormatError("mask", action.FormatErrors, path, actionName, result);
+        ReportFormatError("mask_from", action.FormatErrors, path, actionName, result);
+        ReportFormatError("mask_to", action.FormatErrors, path, actionName, result);
+        ReportFormatError("mask_softness", action.FormatErrors, path, actionName, result);
+        ReportFormatError("mask_invert", action.FormatErrors, path, actionName, result);
+
+        var hasMask = action.Mask != null || action.FormatErrors.ContainsKey("mask");
+        ValidateMaskValue(action.MaskFrom, "mask_from", hasMask, true, action.FormatErrors, path, result);
+        ValidateMaskValue(action.MaskTo, "mask_to", hasMask, true, action.FormatErrors, path, result);
+        ValidateMaskValue(action.MaskSoftness, "mask_softness", hasMask, false, action.FormatErrors, path, result);
+
+        if (!hasMask && (action.MaskFrom.HasValue || action.MaskTo.HasValue || action.MaskSoftness.HasValue || action.MaskInvert.HasValue
+                         || action.FormatErrors.ContainsKey("mask_from") || action.FormatErrors.ContainsKey("mask_to")
+                         || action.FormatErrors.ContainsKey("mask_softness") || action.FormatErrors.ContainsKey("mask_invert")))
+        {
+            result.AddError(path, $"{actionName}.mask is required with mask_from, mask_to, mask_softness and mask_invert.");
+        }
+
+        if (hasMask && (action.WipeEdge.HasValue || action.FormatErrors.ContainsKey("wipe_edge")))
+        {
+            result.AddError(path, $"{actionName}.mask and wipe_edge cannot be used together: a fade is either a wipe or a transition through a mask.");
+        }
+    }
+
+    private static void ValidateMaskValue(float? value, string key, bool hasMask, bool required, Dictionary<string, string> formatErrors, string path, CutsceneValidationResult result)
+    {
+        if (formatErrors.ContainsKey(key))
+        {
+            return;
+        }
+
+        if (!value.HasValue)
+        {
+            if (hasMask && required)
+            {
+                result.AddError(path, $"FadeScreen.{key} is required with a mask.");
+            }
+        }
+        else if (!(value.Value >= 0f && value.Value <= 1f))
+        {
+            result.AddError(path, $"FadeScreen.{key} must be a number from 0 to 1, but is {value.Value.ToString(System.Globalization.CultureInfo.InvariantCulture)}.");
+        }
+    }
+
+    /// <summary>Reports what the loader found malformed in an optional field.</summary>
+#pragma warning disable CS0618 // ADR-0341: the engine still reads, writes and runs the deprecated frame actions.
+    private static void ValidateWipe(FadeScreenFramesCutsceneActionData action, string path, CutsceneValidationResult result)
+#pragma warning restore CS0618
+        => ValidateWipe(action.WipeEdge, action.WipeFrom, action.WipeTo, action.FormatErrors, path, "FadeScreenFrames", result);
+
+    private static void ValidateWipe(ScreenWipeEdge? wipeEdge, float? wipeFrom, float? wipeTo, Dictionary<string, string> formatErrors, string path, string actionName, CutsceneValidationResult result)
+    {
+        ReportFormatError("wipe_edge", formatErrors, path, actionName, result);
+        ReportFormatError("wipe_from", formatErrors, path, actionName, result);
+        ReportFormatError("wipe_to", formatErrors, path, actionName, result);
+
+        var hasEdge = wipeEdge.HasValue || formatErrors.ContainsKey("wipe_edge");
+        ValidateWipeCoverage(wipeFrom, "wipe_from", hasEdge, formatErrors, path, actionName, result);
+        ValidateWipeCoverage(wipeTo, "wipe_to", hasEdge, formatErrors, path, actionName, result);
+        if (!hasEdge && (wipeFrom.HasValue || wipeTo.HasValue || formatErrors.ContainsKey("wipe_from") || formatErrors.ContainsKey("wipe_to")))
         {
             result.AddError(path, $"{actionName}.wipe_edge is required with wipe_from and wipe_to.");
         }
     }
 
-    private static void ValidateWipeCoverage(float? value, string key, bool hasEdge, Dictionary<string, string> formatErrors, string path, CutsceneValidationResult result)
+    private static void ValidateWipeCoverage(float? value, string key, bool hasEdge, Dictionary<string, string> formatErrors, string path, string actionName, CutsceneValidationResult result)
     {
         if (formatErrors.ContainsKey(key))
         {
@@ -740,12 +857,12 @@ public static class CutsceneValidator
         {
             if (hasEdge)
             {
-                result.AddError(path, $"FadeScreenFrames.{key} is required with a wipe_edge.");
+                result.AddError(path, $"{actionName}.{key} is required with a wipe_edge.");
             }
         }
         else if (!ScreenEffectService.IsValidCoverage(value.Value))
         {
-            result.AddError(path, $"FadeScreenFrames.{key} must be a number from 0 to 1, but is {value.Value.ToString(System.Globalization.CultureInfo.InvariantCulture)}.");
+            result.AddError(path, $"{actionName}.{key} must be a number from 0 to 1, but is {value.Value.ToString(System.Globalization.CultureInfo.InvariantCulture)}.");
         }
     }
 

@@ -744,7 +744,7 @@ public class StaticModelImportReadTests
 
     private static StaticModelImportResult Read(string modelPath)
     {
-        var result = EditorAssetImportService.ReadStaticModelForImport(modelPath, null);
+        var result = EditorAssetImportService.ReadStaticModel(modelPath, null);
         Assert.NotNull(result);
         return result!;
     }

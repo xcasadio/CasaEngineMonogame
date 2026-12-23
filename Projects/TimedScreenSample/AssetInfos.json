@@ -13,6 +13,12 @@
       "asset_type": "world"
     },
     {
+      "id": "93f7df07-fe79-48df-9d68-abf630f1bb6c",
+      "name": "ThirdWorld",
+      "file_name": "ThirdWorld.world",
+      "asset_type": "world"
+    },
+    {
       "id": "11e8363c-0e16-4f5e-8a09-5ac78b803a86",
       "name": "FirstCutscene",
       "file_name": "Cutscenes\\first.cutscene",
@@ -22,6 +28,12 @@
       "id": "ddf71370-d9ca-4ca2-a79a-fc1e9c783409",
       "name": "SecondCutscene",
       "file_name": "Cutscenes\\second.cutscene",
+      "asset_type": "cutscene"
+    },
+    {
+      "id": "8e5edbcf-df2a-45d6-ae20-0f6abc7579c2",
+      "name": "ThirdCutscene",
+      "file_name": "Cutscenes\\third.cutscene",
       "asset_type": "cutscene"
     },
     {
@@ -37,6 +49,12 @@
       "asset_type": "uiscreen"
     },
     {
+      "id": "373242b9-f36c-4d8a-96ee-944ea30db6f8",
+      "name": "ThirdScreen",
+      "file_name": "Screens\\third.uiscreen",
+      "asset_type": "uiscreen"
+    },
+    {
       "id": "954422b0-79e8-447b-8e94-71accdfeb9cc",
       "name": "pixel-block",
       "file_name": "Fonts\\pixel-block.fnt",
@@ -47,6 +65,18 @@
       "name": "pixel-block-page",
       "file_name": "Fonts\\pixel-block.png",
       "asset_type": "png"
+    },
+    {
+      "id": "2879e692-9817-4332-bc5a-87407d6a479d",
+      "name": "diagonal-mask-image",
+      "file_name": "Images\\diagonal-mask.png",
+      "asset_type": "png"
+    },
+    {
+      "id": "812b89c4-898c-4754-a5a4-61bda9ba380e",
+      "name": "diagonal-mask",
+      "file_name": "Images\\diagonal-mask.texture",
+      "asset_type": "texture"
     }
   ]
 }

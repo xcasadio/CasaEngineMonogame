@@ -6,7 +6,7 @@ using Xunit;
 
 namespace CasaEngine.Tests.Particles;
 
-/// <summary>The row animation of a particle flipbook: version 6 format, defaults and validation (ADR-0357).</summary>
+/// <summary>The row animation of a particle flipbook: version 6 format, defaults and validation (ADR-0384).</summary>
 public sealed class ParticleFlipbookRowFormatTests
 {
     private static ParticleEffectAsset AssetWithFlipbook(Action<ParticleFlipbookModule> configure)

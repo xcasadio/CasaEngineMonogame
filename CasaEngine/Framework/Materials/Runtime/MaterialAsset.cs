@@ -20,6 +20,8 @@ public sealed class MaterialAsset : ObjectBase
     private string _depthStencilStateName = DefaultDepthStencilStateName;
     private string _rasterizerStateName = DefaultRasterizerStateName;
     private string _samplerStateName = DefaultSamplerStateName;
+    private float _depthBias;
+    private float _slopeScaleDepthBias;
 
     public MaterialAsset()
     {
@@ -77,6 +79,25 @@ public sealed class MaterialAsset : ObjectBase
     {
         get => _samplerStateName;
         set => _samplerStateName = NormalizeStateName(value, AllowedSamplerStateNames, nameof(SamplerStateName));
+    }
+
+    /// <summary>
+    /// Constant term of the depth bias (ADR-0329), serialized as <c>depth_bias</c> only when it is not 0. A negative value brings
+    /// the surface closer to the camera; the size of one unit depends on the backend and the depth format (D28).
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">The value is not a finite number.</exception>
+    public float DepthBias
+    {
+        get => _depthBias;
+        set => _depthBias = CheckFinite(value, nameof(DepthBias));
+    }
+
+    /// <summary>Slope term of the depth bias (ADR-0329), serialized as <c>slope_scale_depth_bias</c> only when it is not 0.</summary>
+    /// <exception cref="ArgumentOutOfRangeException">The value is not a finite number.</exception>
+    public float SlopeScaleDepthBias
+    {
+        get => _slopeScaleDepthBias;
+        set => _slopeScaleDepthBias = CheckFinite(value, nameof(SlopeScaleDepthBias));
     }
 
     public IReadOnlyDictionary<string, MaterialValue> PropertyValues => _propertyValues;
@@ -370,6 +391,11 @@ public sealed class MaterialAsset : ObjectBase
             $"Unknown material state '{value}' for '{propertyName}'. Allowed values: {string.Join(", ", allowedValues)}.",
             propertyName);
     }
+
+    private static float CheckFinite(float value, string propertyName)
+        => float.IsFinite(value)
+            ? value
+            : throw new ArgumentOutOfRangeException(propertyName, value, $"'{propertyName}' must be a finite number.");
 
     private static string[] CopyStateNames(IReadOnlyList<string> stateNames)
     {

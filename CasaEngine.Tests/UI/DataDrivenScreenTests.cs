@@ -71,6 +71,7 @@ public sealed class DataDrivenScreenTests : IDisposable
         _envelopePath = Path.Combine(_root, "menu.uiscreen");
         File.WriteAllText(Path.Combine(_root, "menu.xaml"), Markup);
         (_desktop, _runtime) = HeadlessUiTestHarness.NewDesktop(1024, 768);
+        UIRoot.BlockPointerWhileSuspended(_desktop);
         AddSound("Confirm");
 
         _context = new UIScreenActionContext
@@ -1130,6 +1131,269 @@ public sealed class DataDrivenScreenTests : IDisposable
     private static JObject Open(params JObject[] actions)
         => new() { ["name"] = "Open", ["actions"] = new JArray(actions) };
 
+    // ADR-0334: element animations.
+
+    private static JObject Animate(string target, string property, JToken? from, JToken? to, double? duration, double? delay = null, string? easing = null)
+    {
+        var action = new JObject { ["type"] = "animate", ["target"] = target, ["property"] = property };
+        if (from != null)
+        {
+            action["from"] = from;
+        }
+
+        if (to != null)
+        {
+            action["to"] = to;
+        }
+
+        if (duration != null)
+        {
+            action["duration_seconds"] = duration.Value;
+        }
+
+        if (delay != null)
+        {
+            action["delay_seconds"] = delay.Value;
+        }
+
+        if (easing != null)
+        {
+            action["easing"] = easing;
+        }
+
+        return action;
+    }
+
+    private static readonly JObject WaitAnimations = JObject.Parse("""{ "type": "wait_animations" }""");
+
+    private static MGElement Element(XamlUIScreenBase screen, string name)
+    {
+        var window = Assert.Single(screen.GetWindows());
+        Assert.True(window.TryGetElementByName(name, out MGElement element));
+        return element;
+    }
+
+    [Fact]
+    public void AnOpenAnimation_WithItsWait_SuspendsTheScreen_UntilItEnds_OnItsEndValue()
+    {
+        var screen = Build(
+            new UIScreenAsset { OnOpenCommand = "Open" },
+            Open(Animate("lblTitle", "Opacity", 0, 1, 0.1), WaitAnimations, Action("play_sound", "Confirm")),
+            CommandOf(Action("quit")));
+        var title = Element(screen, "lblTitle");
+
+        Assert.True(screen.IsCommandSuspended);
+        Assert.Equal(0f, title.Opacity);
+
+        Step(Away, screen);
+        Step(Away, screen);
+        Assert.True(title.Opacity > 0f && title.Opacity < 1f);
+        Assert.True(screen.IsCommandSuspended);
+        Assert.Empty(_calls);
+
+        for (int i = 0; i < 6; i++)
+        {
+            Step(Away, screen);
+        }
+
+        Assert.False(screen.IsCommandSuspended);
+        Assert.Equal(1f, title.Opacity);
+        Assert.Equal(new[] { "sound:Confirm" }, _calls);
+    }
+
+    [Fact]
+    public void AnimationsWithNoWaitBetweenThem_PlayTogether_AndTheWaitHoldsForTheLongest()
+    {
+        var screen = Build(
+            new UIScreenAsset { OnOpenCommand = "Open" },
+            Open(
+                Animate("lblTitle", "Opacity", 0, 1, 0.05),
+                Animate("btnPlain", "RenderTransform.Translation", new JArray(-16, 0), new JArray(0, 8), 0.2, easing: "QuadOut"),
+                WaitAnimations,
+                Action("play_sound", "Confirm")),
+            CommandOf(Action("quit")));
+        var title = Element(screen, "lblTitle");
+        var plain = Element(screen, "btnPlain");
+
+        for (int i = 0; i < 5; i++)
+        {
+            Step(Away, screen);
+        }
+
+        Assert.Equal(1f, title.Opacity);
+        Assert.True(screen.IsCommandSuspended);
+
+        for (int i = 0; i < 10; i++)
+        {
+            Step(Away, screen);
+        }
+
+        Assert.False(screen.IsCommandSuspended);
+        Assert.Equal(new Vector2(0, 8), plain.RenderTransform.Translation);
+        Assert.Equal(new[] { "sound:Confirm" }, _calls);
+    }
+
+    [Fact]
+    public void ADelayedAnimation_WritesNothingDuringItsDelay_AndTheWaitCoversIt()
+    {
+        var screen = Build(
+            new UIScreenAsset { OnOpenCommand = "Open" },
+            Open(Animate("lblTitle", "Opacity", 0, 0.5, 0.05, delay: 0.1), WaitAnimations),
+            CommandOf(Action("quit")));
+        var title = Element(screen, "lblTitle");
+
+        Step(Away, screen);
+        Step(Away, screen);
+        Assert.Equal(1f, title.Opacity);
+        Assert.True(screen.IsCommandSuspended);
+
+        for (int i = 0; i < 12; i++)
+        {
+            Step(Away, screen);
+        }
+
+        Assert.False(screen.IsCommandSuspended);
+        Assert.Equal(0.5f, title.Opacity);
+    }
+
+    [Fact]
+    public void AnAnimationWithoutFrom_StartsFromTheCurrentValue()
+    {
+        var screen = Build(new UIScreenAsset { OnOpenCommand = "Open" }, Open(Animate("lblTitle", "Opacity", null, 0, 0.1)), CommandOf(Action("quit")));
+        var title = Element(screen, "lblTitle");
+
+        Step(Away, screen);
+        Assert.True(title.Opacity < 1f && title.Opacity > 0.5f);
+    }
+
+    [Fact]
+    public void AClickedCommand_AnimatesThenWaits_AndRunningItAgainRestartsTheAnimation()
+    {
+        var screen = Build(new UIScreenAsset(), CommandOf(Animate("lblTitle", "Opacity", 0, 1, 0.05), WaitAnimations, Action("play_sound", "Confirm")));
+        Settle(screen);
+        var title = Element(screen, "lblTitle");
+
+        Click(ButtonCentre(screen, "btnPlay"), screen);
+        Assert.True(screen.IsCommandSuspended);
+
+        for (int i = 0; i < 6; i++)
+        {
+            Step(Away, screen);
+        }
+
+        Assert.Equal(new[] { "sound:Confirm" }, _calls);
+        Assert.Equal(1f, title.Opacity);
+
+        Click(ButtonCentre(screen, "btnPlay"), screen);
+        Assert.True(screen.IsCommandSuspended);
+        Assert.True(title.Opacity < 1f);
+    }
+
+    [Fact]
+    public void AWaitForAnimations_WithNothingStarted_DoesNotHold()
+    {
+        var screen = Build(new UIScreenAsset { OnOpenCommand = "Open" }, Open(WaitAnimations, Action("play_sound", "Confirm")), CommandOf(Action("quit")));
+
+        Assert.False(screen.IsCommandSuspended);
+        Assert.Equal(new[] { "sound:Confirm" }, _calls);
+    }
+
+    [Fact]
+    public void DisposingTheScreen_CancelsItsAnimations()
+    {
+        var screen = Build(new UIScreenAsset { OnOpenCommand = "Open" }, Open(Animate("lblTitle", "Opacity", 0, 1, 1)), CommandOf(Action("quit")));
+        var title = Element(screen, "lblTitle");
+        Step(Away, screen);
+        Assert.True(title.Animations.Count > 0);
+
+        screen.Dispose();
+
+        Assert.Equal(0, title.Animations.Count);
+    }
+
+    [Fact]
+    public void ATintPath_IsRegisteredForImagesOnly_AsAColour()
+    {
+        UIEngineAnimationTargets.EnsureRegistered();
+
+        Assert.Equal(typeof(Color), MGUI.Core.UI.Animation.UIAnimationTargets.GetValueType(UIEngineAnimationTargets.ImageTextureColor));
+        Assert.Equal(typeof(MGImage), MGUI.Core.UI.Animation.UIAnimationTargets.GetOwnerType(UIEngineAnimationTargets.ImageTextureColor));
+    }
+
+    public static TheoryData<JObject, string> RefusedAnimations => new()
+    {
+        { Animate("lblMissing", "Opacity", 0, 1, 1), "which the XAML does not declare" },
+        { Animate("lblTitle", "", 0, 1, 1), "no 'property'" },
+        { Animate("lblTitle", "Sparkle", 0, 1, 1), "'Sparkle', which is not an animation path" },
+        { Animate("lblTitle", "Image.TextureColor", null, new JArray(255, 0, 0), 1), "does not apply to a MGTextBlock" },
+        { Animate("lblTitle", "Margin", null, 1, 1), "only a float, a Vector2 or a Color" },
+        { Animate("lblTitle", "Opacity", 0, null, 1), "no 'to'" },
+        { Animate("lblTitle", "Opacity", 0, 1, null), "no 'duration_seconds'" },
+        { Animate("lblTitle", "Opacity", 0, 1, -1), "'duration_seconds' of -1" },
+        { Animate("lblTitle", "Opacity", 0, 1, 1, delay: -0.5), "'delay_seconds' of -0.5" },
+        { Animate("lblTitle", "Opacity", 0, 1, 1, easing: "Wobbly"), "the easing 'Wobbly'" },
+        { Animate("lblTitle", "Opacity", new JArray(0, 0), 1, 1), "'from' must be a number" },
+        { Animate("lblTitle", "RenderTransform.Scale", null, 2, 1), "'to' must be [x, y]" },
+        { Animate("lblTitle", "Foreground", null, new JArray(255, 0), 1), "'to' must be [r, g, b]" },
+        { Animate("lblTitle", "Foreground", null, new JArray(255, 0, 0.5), 1), "'to' must be [r, g, b]" },
+        { Animate("lblTitle", "Foreground", null, new JArray(256, 0, 0), 1), "'to' must be [r, g, b]" },
+    };
+
+    [Theory]
+    [MemberData(nameof(RefusedAnimations))]
+    public void AnInvalidAnimation_IsRefusedAtLoad_NamingTheCommandAndTheElement(JObject animate, string expected)
+    {
+        var exception = Assert.Throws<InvalidOperationException>(() => Build(new UIScreenAsset(), CommandOf(animate)));
+
+        Assert.Contains(_envelopePath, exception.Message);
+        Assert.Contains("Command 'Play' has an 'animate' action on", exception.Message);
+        Assert.Contains(expected, exception.Message);
+    }
+
+    [Fact]
+    public void AScreenWaitingForItsAnimations_AllocatesNothingPerUpdate()
+    {
+        var screen = Build(new UIScreenAsset { OnOpenCommand = "Open" }, Open(Animate("lblTitle", "Opacity", 0, 1, 60), WaitAnimations), CommandOf(Action("quit")));
+        Settle(screen);
+        var gameTime = new GameTime();
+        screen.Update(gameTime);
+        Assert.True(screen.IsCommandSuspended);
+
+        long before = AllocationWindow.Start();
+        for (int i = 0; i < 1000; i++)
+        {
+            screen.Update(gameTime);
+        }
+
+        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
+    }
+
+    [Fact]
+    public void AnAnimationWithNoTarget_IsRefusedAtLoad()
+    {
+        var exception = Assert.Throws<InvalidOperationException>(
+            () => Build(new UIScreenAsset(), CommandOf(JObject.Parse("""{ "type": "animate", "property": "Opacity", "to": 1, "duration_seconds": 1 }"""))));
+
+        Assert.Contains("'animate' action with no target", exception.Message);
+    }
+
+    [Fact]
+    public void AWaitForAnimations_WithATarget_IsRefusedAtLoad()
+    {
+        var exception = Assert.Throws<InvalidOperationException>(() => Build(new UIScreenAsset(), CommandOf(Action("wait_animations", "lblTitle"))));
+
+        Assert.Contains("'wait_animations', which takes none", exception.Message);
+    }
+
+    [Fact]
+    public void AWaitForAnimations_AfterWhatLeavesTheScreen_IsRefusedAtLoad()
+    {
+        var exception = Assert.Throws<InvalidOperationException>(
+            () => Build(new UIScreenAsset(), CommandOf(Animate("lblTitle", "Opacity", 0, 1, 1), Action("quit"), WaitAnimations)));
+
+        Assert.Contains("'wait_animations' after 'quit'", exception.Message);
+    }
+
     private const string MarkerMarkup = """
         <Window xmlns="clr-namespace:MGUI.Core.UI.XAML;assembly=MGUI.Core"
                 Left="0" Top="0" Width="320" Height="200">
@@ -1156,6 +1420,107 @@ public sealed class DataDrivenScreenTests : IDisposable
     {
         Assert.True(window.TryGetElementByName(name, out MGElement element));
         return element.Visibility;
+    }
+
+    // ADR-0335: markers hidden while the screen waits.
+
+    private DataDrivenScreen BuildMarkedOpening(bool hidesMarkers, params JObject[] openActions)
+    {
+        File.WriteAllText(Path.Combine(_root, "menu.xaml"), MarkerMarkup);
+
+        var asset = new UIScreenAsset { DefaultFocus = "btnPlain", OnOpenCommand = "Open", HideFocusMarkersWhileBlocked = hidesMarkers };
+        asset.FocusMarkers.Add(new UIScreenFocusMarkerData { Element = "btnPlain", Marker = "lblFirst" });
+        asset.FocusMarkers.Add(new UIScreenFocusMarkerData { Element = "btnPlay", Marker = "lblSecond" });
+        return Build(asset, Open(openActions), CommandOf(Action("quit")));
+    }
+
+    [Fact]
+    public void WithTheKey_TheMarkersStayHiddenWhileTheScreenWaitsForItsAnimations_AndShowOnTheFrameTheWaitEnds()
+    {
+        var screen = BuildMarkedOpening(true, Animate("btnPlay", "Opacity", 0, 1, 0.2), WaitAnimations);
+        var window = Assert.Single(screen.GetWindows());
+
+        Settle(screen);
+        Assert.Same(Button(screen, "btnPlain"), _desktop.FocusedKeyboardHandler);
+        Assert.True(screen.IsCommandSuspended);
+        Assert.Equal(Visibility.Hidden, VisibilityOf(window, "lblFirst"));
+        Assert.Equal(Visibility.Hidden, VisibilityOf(window, "lblSecond"));
+
+        while (screen.IsCommandSuspended)
+        {
+            Step(Away, screen);
+            Assert.Equal(screen.IsCommandSuspended ? Visibility.Hidden : Visibility.Visible, VisibilityOf(window, "lblFirst"));
+        }
+
+        Assert.Equal(Visibility.Hidden, VisibilityOf(window, "lblSecond"));
+    }
+
+    [Fact]
+    public void WithTheKey_TheMarkersStayHiddenWhileTheScreenWaitsForAFade()
+    {
+        _isFadeRunning = true;
+        var screen = BuildMarkedOpening(true, Fade, Wait);
+        var window = Assert.Single(screen.GetWindows());
+
+        Settle(screen);
+        Assert.True(screen.IsCommandSuspended);
+        Assert.Equal(Visibility.Hidden, VisibilityOf(window, "lblFirst"));
+
+        _isFadeRunning = false;
+        Step(Away, screen);
+
+        Assert.False(screen.IsCommandSuspended);
+        Assert.Equal(Visibility.Visible, VisibilityOf(window, "lblFirst"));
+    }
+
+    [Fact]
+    public void WithoutTheKey_TheMarkersFollowTheFocusDuringAWait_AsBefore()
+    {
+        _isFadeRunning = true;
+        var screen = BuildMarkedOpening(false, Fade, Wait);
+        var window = Assert.Single(screen.GetWindows());
+
+        Settle(screen);
+
+        Assert.True(screen.IsCommandSuspended);
+        Assert.Equal(Visibility.Visible, VisibilityOf(window, "lblFirst"));
+        Assert.Equal(Visibility.Hidden, VisibilityOf(window, "lblSecond"));
+    }
+
+    [Fact]
+    public void WithTheKey_AFocusMovedDuringTheWait_IsMarkedOnceTheWaitEnds()
+    {
+        _isFadeRunning = true;
+        var screen = BuildMarkedOpening(true, Fade, Wait);
+        var window = Assert.Single(screen.GetWindows());
+        Settle(screen);
+
+        Button(screen, "btnPlay").Focus(KeyboardFocusSource.Programmatic);
+        Settle(screen);
+        Assert.Equal(Visibility.Hidden, VisibilityOf(window, "lblSecond"));
+
+        _isFadeRunning = false;
+        Step(Away, screen);
+
+        Assert.Equal(Visibility.Hidden, VisibilityOf(window, "lblFirst"));
+        Assert.Equal(Visibility.Visible, VisibilityOf(window, "lblSecond"));
+    }
+
+    [Fact]
+    public void TheMouseOverAButtonDuringAWait_DoesNotMoveTheFocus()
+    {
+        _isFadeRunning = true;
+        var screen = BuildMarkedOpening(true, Fade, Wait);
+        Settle(screen);
+        Assert.Same(Button(screen, "btnPlain"), _desktop.FocusedKeyboardHandler);
+
+        var play = ButtonCentre(screen, "btnPlay");
+        for (int i = 0; i < 6; i++)
+        {
+            Step(play, screen);
+        }
+
+        Assert.Same(Button(screen, "btnPlain"), _desktop.FocusedKeyboardHandler);
     }
 
     [Fact]
@@ -1637,6 +2002,102 @@ public sealed class DataDrivenScreenTests : IDisposable
 
         Assert.False(screen.IsCommandSuspended);
         Assert.False(stack.IsNavigationSuspended);
+    }
+
+    // ADR-0335: the mouse is blocked during a wait as well.
+
+    /// <summary>A press and a release on <paramref name="point"/>, one frame each, through <see cref="UIRoot.RunFrame"/>.</summary>
+    private void ClickRoot(ScreenStack stack, Point point)
+    {
+        RootStep(stack, mouse: point, left: ButtonState.Pressed);
+        RootStep(stack, mouse: point);
+    }
+
+    [Fact]
+    public void DuringAWait_AClickOnAnotherButton_DoesNotMoveTheFocus_AndAClickAfterTheWaitDoes()
+    {
+        var screen = Build(new UIScreenAsset { DefaultFocus = "btnPlay" }, CommandOf(Fade, Wait));
+        var stack = StackOf(screen);
+        var plain = ButtonCentre(screen, "btnPlain");
+
+        _isFadeRunning = true;
+        TapRoot(stack, Keys.Enter);
+        Assert.True(_desktop.IsNavigationInputSuspended);
+
+        ClickRoot(stack, plain);
+        ClickRoot(stack, plain);
+
+        Assert.Same(Button(screen, "btnPlay"), _desktop.FocusedKeyboardHandler);
+
+        _isFadeRunning = false;
+        RootStep(stack);
+        Assert.False(_desktop.IsNavigationInputSuspended);
+
+        ClickRoot(stack, plain);
+        RootStep(stack);
+
+        Assert.Same(Button(screen, "btnPlain"), _desktop.FocusedKeyboardHandler);
+    }
+
+    [Fact]
+    public void AButtonPressedDuringAWait_AndReleasedAfterIt_RunsNothing()
+    {
+        var screen = Build(new UIScreenAsset { DefaultFocus = "btnPlay" }, CommandOf(Fade, Wait));
+        var stack = StackOf(screen);
+        var play = ButtonCentre(screen, "btnPlay");
+
+        _isFadeRunning = true;
+        TapRoot(stack, Keys.Enter);
+        Assert.Single(_calls, StartedFade);
+
+        RootStep(stack, mouse: play, left: ButtonState.Pressed);
+        _isFadeRunning = false;
+        RootStep(stack, mouse: play, left: ButtonState.Pressed);
+        RootStep(stack, mouse: play, left: ButtonState.Pressed);
+        Assert.False(screen.IsCommandSuspended);
+
+        RootStep(stack, mouse: play);
+        RootSteps(stack, 2);
+
+        Assert.Single(_calls, StartedFade);
+    }
+
+    [Fact]
+    public void DuringAWait_TheWheelReachesNoWindow_AndReachesItAgainAfterTheWait()
+    {
+        var screen = Build(new UIScreenAsset { DefaultFocus = "btnPlay" }, CommandOf(Fade, Wait));
+        var stack = StackOf(screen);
+        var window = Assert.Single(screen.GetWindows());
+        var inside = ButtonCentre(screen, "btnPlain");
+        int scrolls = 0;
+        window.MouseHandler.Scrolled += (_, _) => scrolls++;
+
+        _isFadeRunning = true;
+        TapRoot(stack, Keys.Enter);
+        RootStep(stack, mouse: inside);
+        RootStep(stack, mouse: inside, scrollWheel: 120);
+        RootStep(stack, mouse: inside, scrollWheel: 240);
+
+        Assert.Equal(0, scrolls);
+
+        _isFadeRunning = false;
+        RootStep(stack, mouse: inside, scrollWheel: 240);
+        RootStep(stack, mouse: inside, scrollWheel: 360);
+
+        Assert.Equal(1, scrolls);
+    }
+
+    [Fact]
+    public void WithNoWait_AClick_MovesTheFocus()
+    {
+        var screen = Build(new UIScreenAsset { DefaultFocus = "btnPlay" }, CommandOf(Fade, Wait));
+        var stack = StackOf(screen);
+
+        ClickRoot(stack, ButtonCentre(screen, "btnPlain"));
+        RootStep(stack);
+
+        Assert.False(_desktop.IsNavigationInputSuspended);
+        Assert.Same(Button(screen, "btnPlain"), _desktop.FocusedKeyboardHandler);
     }
 
     [Fact]
@@ -2609,6 +3070,53 @@ public sealed class DataDrivenScreenTests : IDisposable
         Step(mouse, screen, desktop, runtime);
     }
 
+    // ADR-0337: the directions a screen accepts.
+
+    [Fact]
+    public void NavigationDirections_WithoutAUIMapping_AreRefusedAtLoad()
+    {
+        var exception = Assert.Throws<InvalidOperationException>(
+            () => Build(new UIScreenAsset { NavigationDirections = UIScreenNavigationDirections.Vertical }, CommandOf(Action("quit"))));
+
+        Assert.Contains(_envelopePath, exception.Message);
+        Assert.Contains("'navigation_directions' needs a project with a UIInputMapping", exception.Message);
+    }
+
+    [Fact]
+    public void TheStack_GivesTheDirectionsOfTheScreenAtTheTop()
+    {
+        var below = BuildOn(_desktop, _runtime, new UIScreenAsset { NavigationDirections = UIScreenNavigationDirections.Vertical }, Mapped(), CommandOf(Action("quit")));
+        var stack = StackOf(below);
+        Assert.Equal(UIScreenNavigationDirections.Vertical, stack.NavigationDirections);
+
+        var above = BuildOn(_desktop, _runtime, new UIScreenAsset(), Mapped(), CommandOf(Action("quit")));
+        Settle(above);
+        stack.PushBuilt(above);
+        Assert.Equal(UIScreenNavigationDirections.All, stack.NavigationDirections);
+
+        stack.RemoveBuilt(above);
+        Assert.Equal(UIScreenNavigationDirections.Vertical, stack.NavigationDirections);
+    }
+
+    [Fact]
+    public void UnderAMapping_AHorizontalScreen_IgnoresUp_AndAVerticalOneMoves()
+    {
+        var desktop = NewDesktop(out var runtime);
+        var navigation = NavigationOf(desktop);
+        var asset = new UIScreenAsset { DefaultFocus = "btnPlay", NavigationDirections = UIScreenNavigationDirections.Horizontal };
+        var screen = BuildOn(desktop, runtime, asset, Mapped(), CommandOf(Action("quit")));
+        var stack = StackOf(screen);
+        RootSteps(stack, 2, navigation: navigation);
+
+        TapRoot(stack, Keys.Up, navigation);
+        Assert.Equal("btnPlay", FocusedName());
+        Assert.Equal(UIScreenNavigationDirections.Horizontal, navigation.NavigationDirections);
+
+        asset.NavigationDirections = UIScreenNavigationDirections.Vertical;
+        TapRoot(stack, Keys.Up, navigation);
+        Assert.Equal("btnPlain", FocusedName());
+    }
+
     private const int FramesPastARepeat = 40; // At 16 ms a frame: a held button repeats after 350 ms, then every 120.
 
     private static readonly GamePadState NoButton = new(Vector2.Zero, Vector2.Zero, 0f, 0f, Array.Empty<Buttons>());
@@ -2632,12 +3140,19 @@ public sealed class DataDrivenScreenTests : IDisposable
     }
 
     /// <summary>One frame through the code <see cref="UIRoot.Update"/> runs, with no mapping unless one is given.</summary>
-    private void RootStep(ScreenStack stack, KeyboardState keyboard = default, GamePadState? gamePad = null, UINavigationInput? navigation = null)
+    private void RootStep(
+        ScreenStack stack,
+        KeyboardState keyboard = default,
+        GamePadState? gamePad = null,
+        UINavigationInput? navigation = null,
+        Point? mouse = null,
+        ButtonState left = ButtonState.Released,
+        int scrollWheel = 0)
     {
         var runtime = _activeRuntime!;
         _frame++;
         runtime.Input.GamePad.StateOverride = gamePad ?? NoButton;
-        runtime.ApplyFrame(Frame(Away, ButtonState.Released, keyboard));
+        runtime.ApplyFrame(Frame(mouse ?? Away, left, keyboard, scrollWheel));
         UIRoot.RunFrame(_activeDesktop!, navigation!, stack, new GameTime(TimeSpan.FromMilliseconds(16 * _frame), TimeSpan.FromMilliseconds(16)));
     }
 
@@ -2671,10 +3186,10 @@ public sealed class DataDrivenScreenTests : IDisposable
         screen.Update(new GameTime());
     }
 
-    private UpdateBaseArgs Frame(Point mouse, ButtonState left, KeyboardState keyboard = default)
+    private UpdateBaseArgs Frame(Point mouse, ButtonState left, KeyboardState keyboard = default, int scrollWheel = 0)
         => new(
             TimeSpan.FromMilliseconds(16 * _frame),
             TimeSpan.FromMilliseconds(16),
-            new MouseState(mouse.X, mouse.Y, 0, left, ButtonState.Released, ButtonState.Released, ButtonState.Released, ButtonState.Released),
+            new MouseState(mouse.X, mouse.Y, scrollWheel, left, ButtonState.Released, ButtonState.Released, ButtonState.Released, ButtonState.Released),
             keyboard);
 }
