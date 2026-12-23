@@ -2,6 +2,7 @@
 
 > **Status:** Implemented
 > **Verified against:** `738f78376`
+> **Verification:** manual check missing
 > **Summary:** A `.vfx` asset composes timed elements (a static mesh, a particle system, the skinned meshes of an entity, a ribbon swept by a bone), each with keyed property tracks in seconds; a cutscene action or a director method plays it on an entity, a bone or a position, on the time of the world or on the whole steps of a game-driven clock; the editor opens, edits and previews it. The document covers the format, the tracks, the time laws, the playing API, the particle and static model additions the effects rely on, the editor, the demo and the limits.
 > **Code:** `CasaEngine/Framework/Effects/` (`VisualEffectAsset`, `VisualEffectElements`, `EffectTrack`, `VisualEffectValidator`, `VisualEffectRuntime`, `EffectTrailSamples`, `EffectTrailComponent`, `Serialization/VisualEffectAssetJsonSerializer`), `CasaEngine/Framework/Cutscenes/` (`PlayEffectCutsceneActionData`, `CutsceneDirector`), `CasaEngine/Framework/Rendering/Models/StaticModelEffectDraw.cs`, `CasaEngine/Framework/Materials/Runtime/StaticEffectMaterial.cs`, `CasaEngine.EditorServices/Effects/`, `CasaEngine.Editor/Controls/VisualEffectAssetInspectorPanel.cs`, `CasaEngine.Demos/Demos/EffectAssetDemo.cs`
 

@@ -1,34 +1,35 @@
 # Render Stats Demo Workflow
 
 > **Status:** Implemented
-> **Verified against:** `5dce7cc7`
+> **Verified against:** `19ac21338`
+> **Verification:** code, build, tests, demo, manual check missing
 > **Summary:** Manual checklist that validates the per-view `RenderStats` shown by `DebugOverlay` with `SplitScreenDemo` and `ViewManagerSandbox`, including build and launch commands.
 > **Code:** `CasaEngine/Framework/Rendering/RenderStats.cs`, `CasaEngine/Framework/Rendering/DebugOverlay.cs`, `CasaEngine.Demos/Demos/SplitScreenDemo.cs`, `CasaEngine.Demos/Demos/ViewManagerSandbox.cs`
 
-Ce document decrit le workflow de validation de reference pour les `RenderStats` affichees dans `DebugOverlay`.
+This document describes the reference validation workflow for the `RenderStats` shown in `DebugOverlay`. What the counters measure in the pipeline is described in [render-pipeline.md](render-pipeline.md).
 
-## Demos de reference
+## Reference demos
 
-- `SplitScreenDemo` : verification rapide de l'overlay par vue sur deux viewports backbuffer.
-- `ViewManagerSandbox` : verification des overlays avec ajout/retrait de vues et changement de `UpdateMode`.
+- `SplitScreenDemo`: quick check of the per-view overlay on two back-buffer viewports.
+- `ViewManagerSandbox`: check of the overlays while views are added and removed and while `UpdateMode` changes.
 
-## Build minimal
+## Minimal build
 
 ```powershell
 dotnet build CasaEngine.Editor.MonoGame.sln -c Debug --no-restore
 dotnet build CasaEngine.Demos/CasaEngine.Demos.csproj -c Debug --no-restore
 ```
 
-Le premier build valide le moteur principal. Le second est necessaire quand le harness de demos evolue.
+The first build validates the main engine. The second is needed when the demo harness changes. These commands were not run for this document: the demos were run from a copy of the output already built.
 
-## Lancer directement une demo cible
+## Launch a target demo directly
 
-La variable d'environnement `CASAENGINE_START_DEMO` accepte soit :
+The environment variable `CASAENGINE_START_DEMO` accepts either:
 
-- un titre ou un fragment de titre, insensible a la casse (a preferer : le titre est stable)
-- un index numerique dans la liste `_demos` de `DemosGame` (instable : c'est la place de la demo dans le parcours du menu, ADR-0090)
+- a title or a fragment of a title, case-insensitive (preferred: the title is stable);
+- a numeric index in the `_demos` list of `DemosGame` (unstable: it is the place of the demo in the menu tour, ADR-0090).
 
-Exemple PowerShell pour lancer directement `SplitScreenDemo` :
+PowerShell example that launches `SplitScreenDemo` directly:
 
 ```powershell
 Set-Location CasaEngine.Demos
@@ -36,7 +37,7 @@ $env:CASAENGINE_START_DEMO = 'Split-screen demo (2 views)'
 dotnet run --project CasaEngine.Demos.csproj -c Debug --no-build
 ```
 
-Exemple avec un fragment de titre :
+Example with a fragment of a title:
 
 ```powershell
 Set-Location CasaEngine.Demos
@@ -44,27 +45,26 @@ $env:CASAENGINE_START_DEMO = 'Split-screen'
 dotnet run --project CasaEngine.Demos.csproj -c Debug --no-build
 ```
 
-Nettoyage optionnel apres fermeture :
+Optional cleanup after closing:
 
 ```powershell
 Remove-Item Env:CASAENGINE_START_DEMO
 ```
 
-## Checklist SplitScreenDemo
+## SplitScreenDemo checklist
 
-Attendus minimaux :
+Minimal expectations:
 
-1. Le titre de fenetre devient `Split-screen demo (2 views)`.
-2. Les deux moities de l'ecran affichent chacune un `DebugOverlay` en haut a gauche de leur viewport.
-3. Chaque overlay affiche `Cam:`, `Draws`, `FX`, `Tex`, `State`, `O`, `T` (champs `DrawCalls`, `EffectBinds`, `TextureBinds`, `StateChanges`, `OpaqueItems`, `TransparentItems` de `RenderStats`), puis d'autres lignes de `DebugOverlay`.
-4. La vue gauche affiche `View 1 (stats heavy)` et la vue droite `View 2 (stats light)`.
-5. Les positions camera affichees dans `Cam:` different entre la vue gauche et la vue droite.
-6. Les compteurs `Draws` et `O` de la vue gauche sont strictement superieurs a ceux de la vue droite.
-7. Le compteur `T` de la vue gauche est strictement positif alors que la vue droite reste sur un cas plus leger sans transparence visible.
+1. The window title becomes `Split-screen demo (2 views)`.
+2. Each half of the screen shows a `DebugOverlay` at the top left of its viewport.
+3. Each overlay shows `Cam:`, `Draws`, `FX`, `Tex`, `State`, `O`, `T` (fields `DrawCalls`, `EffectBinds`, `TextureBinds`, `StateChanges`, `OpaqueItems`, `TransparentItems` of `RenderStats`), then other lines of `DebugOverlay`.
+4. The left view shows `View 1 (stats heavy)` and the right view shows `View 2 (stats light)`.
+5. The camera positions shown in `Cam:` differ between the left view and the right view.
+6. The counters of the two views differ, each view counting only what it draws. The first version of this checklist expected `Draws` and `O` of the left view to be strictly above those of the right view, and `T` of the right view to be 0. A capture of 2026-12-23 does not show that: the left view read `Draws: 9`, `O: 6`, `T: 3` and the right view read `Draws: 9`, `O: 8`, `T: 1` (one frame, three seconds after the start; see [render-pipeline.md](render-pipeline.md) for the capture). Only the difference between the two views and the presence of transparent items in the left view hold in that capture.
 
-## Checklist ViewManagerSandbox
+## ViewManagerSandbox checklist
 
-Lancement direct :
+Direct launch:
 
 ```powershell
 Set-Location CasaEngine.Demos
@@ -72,25 +72,28 @@ $env:CASAENGINE_START_DEMO = 'ViewManager v2 Sandbox'
 dotnet run --project CasaEngine.Demos.csproj -c Debug --no-build
 ```
 
-Controles utiles :
+Useful controls:
 
-- `F5` : toggle du debug overlay sur la vue 1
-- `F6..F9` : cycle `UpdateMode` des vues 1 a 4
-- `Tab` : ajoute une vue (jusqu'a 4)
-- `Backspace` : retire la derniere vue
-- `Space` : invalide les vues `OnDemand`
+- `F5`: toggle the debug overlay on view 1
+- `F6..F9`: cycle `UpdateMode` of views 1 to 4
+- `Tab`: add a view (up to 4)
+- `Backspace`: remove the last view
+- `Space`: invalidate the `OnDemand` views
 
-Points a verifier :
+Points to check:
 
-1. `F5` affiche ou masque l'overlay sans decalage hors viewport.
-2. `Tab` et `Backspace` changent le nombre de vues sans fuite evidente du `RenderTargetPool`.
-3. `F6..F9` modifie les modes affiches et permet de verifier que les stats restent bien scopees par vue.
-4. `Space` force le rafraichissement des vues `OnDemand` et les overlays se mettent a jour ensuite.
+1. `F5` shows or hides the overlay with no shift outside the viewport.
+2. `Tab` and `Backspace` change the number of views with no obvious leak of the `RenderTargetPool`.
+3. `F6..F9` changes the displayed modes and lets you check that the stats stay scoped per view.
+4. `Space` forces the refresh of the `OnDemand` views and the overlays update afterwards.
 
-## Notes d'interpretation
+This checklist was not played on 2026-12-23: the keys and the title were read in `ViewManagerSandbox.cs`, the demo itself was not run. `manual check missing`
 
-- Les stats sont stockees par `RenderView` et remises a zero (`RenderStats.Reset`) au debut de chaque rendu de vue par `RenderPipeline`.
-- `Draws` (`DrawCalls`) compte les draws executes par la vue (passes de rendu, `ShadowPass`, `SceneDepthPass`).
-- `Tex` (`TextureBinds`) compte les affectations de textures envoyees aux shaders (materials, `MaterialPropertyBlock`, renderer de particules).
-- `O` et `T` comptent les items opaques et transparents routes vers la vue courante.
-- `SplitScreenDemo` est volontairement asymetrique: il sert de scene de regression pour verifier que les stats sont bien scopees par vue et pas mutualisees globalement.
+## Interpretation notes
+
+- The stats are stored per `RenderView` and reset (`RenderStats.Reset`) at the start of each view render by `RenderPipeline`.
+- `Draws` (`DrawCalls`) counts the draws executed by the view (render passes, `ShadowPass`, `SceneDepthPass`), one per item and not one per shader pass.
+- `Tex` (`TextureBinds`) counts the texture assignments sent to the shaders (materials, `MaterialPropertyBlock`, particle renderer).
+- `O` and `T` count the opaque and transparent items routed to the current view.
+- `SplitScreenDemo` is deliberately asymmetric: it serves as a regression scene to check that the stats are scoped per view and not shared globally.
+- `RenderStats.ClearCpuMilliseconds` is set and then zeroed by `RenderStats.Reset` in the same frame, so it always reads 0. See [the review](../audits/retrodoc-review-render-pipeline.md), D7.

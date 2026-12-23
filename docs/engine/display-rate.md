@@ -2,6 +2,7 @@
 
 > **Status:** Implemented
 > **Verified against:** `17034bc61`
+> **Verification:** manual check missing
 > **Summary:** `DisplayRateSettings` sets how often the game updates and draws: a fixed step at a rate, or a variable step with an optional frame rate cap, applied at run time by `CasaEngineGame.ApplyDisplaySettings` and persisted with the display settings and the project.
 > **Code:** `CasaEngine/Framework/Application/DisplayRateSettings.cs`, `DisplayRateController.cs`, `DisplaySettings.cs`, `DisplaySettingsPersistence.cs`, `FrameRateLimiter.cs`, `CasaEngineGame.cs` (`GetDisplaySettings`, `ApplyDisplaySettings`, `EndDraw`), `CasaEngine/Framework/Configuration/Project/ProjectSettings.cs`
 

@@ -2,6 +2,7 @@
 
 > **Status:** Implemented
 > **Verified against:** `86163cf9a`
+> **Verification:** manual check missing
 > **Summary:** How to declare an attach point (an empty named node of the glTF under a bone), how the editor viewports draw the bones and the points of skinned models, and how the `bone` fields of cutscene actions and visual effects list them.
 > **Code:** `CasaEngine.Editor/Runtime/Overlays/EditorJointOverlayCollector.cs`, `EditorJointWireOverlayRenderer.cs`, `WorldViewportPanel`, `CasaEngine.EditorServices/Cutscenes/PreviewJointLookup.cs`, `CutsceneJointChoices.cs`, `CasaEngine.Editor/Controls/CutsceneDetailsPanel.cs`, `VisualEffectAssetInspectorPanel.cs`, `VisualEffectPreviewViewport.cs`
 

@@ -1,7 +1,8 @@
 # Shader Naming Convention
 
 > **Status:** Implemented
-> **Verified against:** `5dce7cc7`
+> **Verified against:** `b254d97dd`
+> **Verification:** code, build, tests
 > **Summary:** Naming rules for engine shaders (material-facing, debug, 2D utility, includes) and the names the shipping content list `CasaEngine/Content/Content.mgcb` follows today.
 > **Code:** `CasaEngine/Content/Shaders/`, `CasaEngine/Content/Content.mgcb`, `BuiltInShaderCatalog`
 

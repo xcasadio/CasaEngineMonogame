@@ -1,13 +1,14 @@
 # Animation Deformer Support Policy: design notes
 
 > **Status:** Design only
-> **Verified against:** `c164e603`
+> **Verified against:** `de39d5746`
+> **Verification:** code
 > **Summary:** Import-side policy and future extension points of the deformer support policy, moved from the main document because the code does not contain them.
 > **Code:** none (the editor importer converts non-glTF files to glTF with `AssimpToGltfConverter`, and `GltfRiggedModelReader` does not read morph targets)
 
 Main document: [animation-deformer-support-policy.md](animation-deformer-support-policy.md).
 
-> **Unverified:** the passages below describe an Assimp-based import path. `GltfRiggedModelReader` states that non-glTF formats are converted to glTF first (`AssimpToGltfConverter`), and neither the reader nor the converter creates `MorphTarget` or `MorphClip` objects. Nothing below was found in the code.
+> **Checked against the code:** the passages below describe an Assimp-based import path that the code does not contain. `GltfRiggedModelReader` states that non-glTF formats are converted to glTF first (editor side); the editor import does this with `AssimpToGltfConverter` (`CasaEngine.EditorServices/Import/`), and a search for `morph` in `CasaEngine/Framework/Assets/Animations/GltfRiggedModelReader.cs` finds no morph code (it sets `HasMeshAnimations = false`). `new MorphTarget(` appears only in two test files. This document therefore stays "Design only".
 
 ## Supported through import
 
