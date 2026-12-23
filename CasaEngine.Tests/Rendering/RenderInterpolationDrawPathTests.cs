@@ -117,7 +117,8 @@ public sealed class RenderInterpolationDrawPathTests
                 AssertClose(expectedParent, source.WorldMatrixWithScale);
                 AssertClose(expected, SubmitAndRead(child, renderer));
                 _ = SkinnedMeshRenderPoseTests.GetRenderPose(source).SkinningPalette;
-                SubmitAndRead(source, renderer);
+                // A component child is drawn by the source too (ADR-0399), before the source's own submission.
+                SubmitAll(source, renderer, entityChild ? 1 : 2);
                 AssertClose(expected, SubmitAndRead(child, renderer));
                 Assert.Equal(position, child.LocalPosition);
                 Assert.Equal(ordinaryInside, child.WorldMatrixWithScale);
@@ -189,6 +190,20 @@ public sealed class RenderInterpolationDrawPathTests
         typeof(Game).GetField("_components", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(game, new GameComponentCollection());
         typeof(Game).GetField("_services", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(game, new GameServiceContainer());
         return new SkinnedMeshRendererComponent(game);
+    }
+
+    private static void SubmitAll(SkinnedMeshComponent mesh, SkinnedMeshRendererComponent renderer, int expectedCount)
+    {
+        var queue = (List<SkinnedMeshRendererComponent.SkinnedMeshInfo>)typeof(SkinnedMeshRendererComponent)
+            .GetField("_meshInfos", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(renderer)!;
+        mesh.Draw(0f);
+        Assert.Equal(expectedCount, queue.Count);
+        var submitted = queue.ToArray();
+        queue.Clear();
+        foreach (var info in submitted)
+        {
+            renderer.RecycleSubmission(info);
+        }
     }
 
     private static Matrix SubmitAndRead(SkinnedMeshComponent mesh, SkinnedMeshRendererComponent renderer)
