@@ -129,7 +129,7 @@ public sealed class EditorPluginUnloadTests : IDisposable
     {
         var window = new MGWindow(HeadlessUiTestHarness.NewDesktop().Desktop, 0, 0, 640, 480);
         var views = new PluginPanelViews(window, _registries.Panels, _ => new MGTextBlock(window, "unavailable"));
-        var view = Assert.IsType<MGContentPresenter>(views.GetOrCreate(PluginPanels.GetPanelId("Used", "tools")));
+        var view = Assert.IsAssignableFrom<MGContentPresenter>(views.GetOrCreate(PluginPanels.GetPanelId("Used", "tools")));
         Assert.Equal("from the plugin", Assert.IsType<MGTextBlock>(view.Content).Text);
 
         var entity = new Entity { Name = "Hero", RootComponent = CreateComponent() };

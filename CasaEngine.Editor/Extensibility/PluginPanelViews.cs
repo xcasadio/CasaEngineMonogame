@@ -17,7 +17,7 @@ internal sealed class PluginPanelViews
     private readonly MGWindow _window;
     private readonly PluginPanels _panels;
     private readonly Func<string, MGElement> _createUnavailable;
-    private readonly Dictionary<string, MGContentPresenter> _views = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, PluginContentGuard> _views = new(StringComparer.Ordinal);
 
     /// <param name="createUnavailable">Creates what is shown for a panel without its plugin, or whose content could not be created.</param>
     public PluginPanelViews(MGWindow window, PluginPanels panels, Func<string, MGElement> createUnavailable)
@@ -35,7 +35,7 @@ internal sealed class PluginPanelViews
     {
         if (!_views.TryGetValue(panelId, out var view))
         {
-            view = new MGContentPresenter(_window);
+            view = new PluginContentGuard(_window, $"Panel '{panelId}'", guard => Replace(panelId, guard, null));
             _views.Add(panelId, view);
             Fill(panelId, view);
         }
@@ -57,11 +57,8 @@ internal sealed class PluginPanelViews
     {
         if (_views.Remove(panelId, out var view))
         {
-            var content = view.Content;
-
             // Replaced and not only removed: the element keeps its last content as a template part.
-            view.SetContent(new MGSpacer(_window, 0, 0));
-            DisposeContent(panelId, content);
+            Replace(panelId, view, new MGSpacer(_window, 0, 0));
         }
     }
 
@@ -74,11 +71,15 @@ internal sealed class PluginPanelViews
         }
     }
 
-    private void Fill(string panelId, MGContentPresenter view)
+    private void Fill(string panelId, PluginContentGuard view) => Replace(panelId, view, CreateContent(panelId));
+
+    /// <param name="content">Null to say that the panel is unavailable.</param>
+    private void Replace(string panelId, PluginContentGuard view, MGElement content)
     {
         var previous = view.Content;
-        view.SetContent(CreateContent(panelId) ?? _createUnavailable(panelId));
-        DisposeContent(panelId, previous);
+        view.SetContent(content ?? _createUnavailable(panelId));
+        view.Reset();
+        PluginContentGuard.Dispose($"Panel '{panelId}'", previous);
     }
 
     private MGElement CreateContent(string panelId)
@@ -96,18 +97,6 @@ internal sealed class PluginPanelViews
         {
             Logs.WriteError($"Plugin '{entry.PluginId}': panel '{entry.Contribution.Id}' could not be created: {exception}");
             return null;
-        }
-    }
-
-    private static void DisposeContent(string panelId, MGElement content)
-    {
-        try
-        {
-            (content as IDisposable)?.Dispose();
-        }
-        catch (Exception exception)
-        {
-            Logs.WriteError($"Panel '{panelId}': its content could not be disposed: {exception}");
         }
     }
 }

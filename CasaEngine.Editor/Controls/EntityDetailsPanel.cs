@@ -5,6 +5,7 @@ using System.Linq;
 using System.Reflection;
 using CasaEngine.Core.Logging;
 using CasaEngine.Editor.Controls.ComponentEditors;
+using CasaEngine.Editor.Extensibility;
 using CasaEngine.Editor.History;
 using CasaEngine.Editor.Inspector;
 using CasaEngine.Editor.Runtime;
@@ -67,6 +68,7 @@ public sealed class EntityDetailsPanel
     private MGDockPanel _componentDetails;
     private MGTextBlock _componentHeaderText;
     private MGInspector _componentInspector;
+    private PluginContentGuard _componentInspectorGuard;
     // Shared by every panel (the world details and the entity asset inspector) so that neither overwrites the other's saved state.
     private static EditorInspectorSettings s_inspectorSettings;
     private static string s_inspectorSettingsDirectory;
@@ -162,7 +164,10 @@ public sealed class EntityDetailsPanel
         _componentInspector.LabelColumnWidthChanged += OnComponentInspectorLabelColumnWidthChanged;
         _componentDetails = new MGDockPanel(_window);
         _componentDetails.TryAddChild(_componentHeaderText, Dock.Top);
-        _componentDetails.TryAddChild(_componentInspector, Dock.Top);
+        _componentInspectorGuard = new PluginContentGuard(
+            _window, "The component editor of a plugin", _ => ShowGenericEditor(), () => _activeComponentEditor is PluginComponentEditor);
+        _componentInspectorGuard.SetContent(_componentInspector);
+        _componentDetails.TryAddChild(_componentInspectorGuard, Dock.Top);
 
         _detailsArea = new MGGrid(_window);
         _detailsArea.AddRow(GridLength.CreateWeightedLength(1));
@@ -253,7 +258,15 @@ public sealed class EntityDetailsPanel
                 RebuildPropertyEditors();
             }
 
-            _componentInspector.RefreshValues();
+            try
+            {
+                _componentInspector.RefreshValues();
+            }
+            catch (Exception exception) when (_activeComponentEditor is PluginComponentEditor)
+            {
+                ReplacePluginEditor(exception);
+            }
+
             return;
         }
 
@@ -605,10 +618,37 @@ public sealed class EntityDetailsPanel
 
         // Each component type keeps its own expanded groups; the label column width is shared.
         _activeComponentEditor = ComponentEditorRegistry.Create(_window, _selectedComponent, RefreshSelectedComponentEditor, HistoryContext);
-        ShowTree(
+        _componentInspectorGuard.Reset();
+        try
+        {
+            ShowComponentTree();
+        }
+        catch (Exception exception) when (_activeComponentEditor is PluginComponentEditor)
+        {
+            ReplacePluginEditor(exception);
+        }
+    }
+
+    private void ShowComponentTree()
+        => ShowTree(
             $"[b]{EscapeMarkup(GetComponentLabel(_selectedComponent))}[/b]",
             GetInspectorSettingsKey(_selectedComponent),
             _activeComponentEditor.BuildTree());
+
+    private void ReplacePluginEditor(Exception exception)
+    {
+        Logs.WriteError($"{((PluginComponentEditor)_activeComponentEditor).Subject} failed, the generic one is shown: {exception}");
+        ShowGenericEditor();
+    }
+
+    /// <summary>Shows the standard details in place of those of a plugin, until the component is selected again.</summary>
+    private void ShowGenericEditor()
+    {
+        if (_activeComponentEditor is PluginComponentEditor failed)
+        {
+            _activeComponentEditor = failed.CreateGenericEditor();
+            ShowComponentTree();
+        }
     }
 
     /// <summary>Shows <paramref name="tree"/> in the inspector under <paramref name="header"/>, its expanded categories kept under <paramref name="settingsKey"/>.</summary>

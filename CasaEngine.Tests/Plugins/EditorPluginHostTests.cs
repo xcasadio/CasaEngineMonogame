@@ -187,7 +187,7 @@ public sealed class EditorPluginHostTests : IDisposable
         var views = new PluginPanelViews(window, _registries.Panels, panelId => new MGTextBlock(window, "unavailable " + panelId));
         var panelId = PluginPanels.GetPanelId("first", "tools");
 
-        var view = Assert.IsType<MGContentPresenter>(views.GetOrCreate(panelId));
+        var view = Assert.IsAssignableFrom<MGContentPresenter>(views.GetOrCreate(panelId));
         Assert.Equal("unavailable " + panelId, Assert.IsType<MGTextBlock>(view.Content).Text);
 
         var contents = new List<DisposableContent>();
@@ -213,7 +213,7 @@ public sealed class EditorPluginHostTests : IDisposable
         var views = new PluginPanelViews(window, _registries.Panels, _ => new MGTextBlock(window, "unavailable"));
         _registries.Panels.Register("first", CreatePanel(_ => throw new InvalidOperationException()));
 
-        var view = Assert.IsType<MGContentPresenter>(views.GetOrCreate(PluginPanels.GetPanelId("first", "tools")));
+        var view = Assert.IsAssignableFrom<MGContentPresenter>(views.GetOrCreate(PluginPanels.GetPanelId("first", "tools")));
 
         Assert.IsType<MGTextBlock>(view.Content);
     }
