@@ -95,9 +95,16 @@ Chaque tâche cochée correspond à un commit qui inclut la mise à jour de ce f
 
 ## 4. Démo
 
-- [ ] ⏳ 4.1 Créer `TargetGroupCameraDemo` et l'inscrire dans `DemosGame` (design, décision 10). Ajouter la capture et sa ligne dans `docs/images/README.md`. Lier la démo dans le guide. Commit : `feat(demos): add the target group camera demo`.
+- [ ] 🧪 4.1 Créer `TargetGroupCameraDemo` et l'inscrire dans `DemosGame` (design, décision 10). Ajouter la capture et sa ligne dans `docs/images/README.md`. Lier la démo dans le guide. Commit : `feat(demos): add the target group camera demo`.
 
   Validation : la démo est lancée une fois avec la capture automatique ; toutes ses commandes sont essayées ou listées comme non essayées. La tâche reste 🧪 tant que l'auteur ne l'a pas vue.
+
+  Fait : `TargetGroupCameraDemo` inscrite sous « Scene and views », quatre actions ajoutées à `demos-input.buttonsMapping`. Démo lancée avec la capture automatique (code de sortie 0), image `docs/images/engine/camera-behaviour-components-target-group.png`.
+
+  - Commandes déclenchées par un crochet temporaire, non commité, avec relevé de la pose à chaque quart de seconde : ajouter, détruire (jusqu'à zéro cible, puis une fois de trop), caméra fixe et retour, pause et reprise, tourner à droite. Les cibles restent dans l'image. Une cible ajoutée hors champ y entre en 0,5 s environ. La caméra ne bouge ni en pause, ni sans cible.
+  - Non essayé : les touches et la manette elles-mêmes, tourner à gauche, l'allure des transitions vue en mouvement.
+  - Trouvé en cours de route : une entité à `StaticModelComponent` est un décor fixe par défaut. Déplacée par le code, elle est cadrée mais plus dessinée une fois hors de sa place d'entrée. C'est le comportement documenté du moteur (`docs/engine/world-and-entities.md`). La démo donne `EntityPolicySet.DynamicDefault` à ses sphères ; le guide le dit.
+  - Recette de l'auteur : `dotnet build CasaEngine.Demos/CasaEngine.Demos.csproj`, puis `CasaEngine.Demos.exe` dans `CasaEngine.Demos/bin/Debug/net9.0-windows/`, thème « Scene and views », « Target group camera ». Flèches gauche et droite : tourner. Espace : ajouter. X : détruire la dernière. C : caméra fixe, puis C : retour en douceur. P : pause. Juger la douceur des transitions et le cadrage.
 
 ## 5. Intégration
 

@@ -93,6 +93,11 @@ view.Camera = groupCamera;
 - **Editor.** The Inspector edits the settings and the named targets ([editor-inspector.md](../editor/editor-inspector.md)). In the edited world the camera shows the final framing, without damping nor blend: the target and the distance of the orbit are computed again at each update, so they cannot be set by hand.
 - With no orbit or no perspective camera on the entity, it does nothing and reports it once.
 - A target that moves in fixed steps moves in stairs for the camera too: use [render interpolation](render-interpolation.md).
+- The camera frames an entity wherever it is, but the world draws it only where its spatial index knows it. A moving target whose root is a `StaticModelComponent` needs the policies of a moving entity: `entity.Policies.ApplyExplicitPolicies(EntityPolicySet.DynamicDefault)` ([policies of an entity](world-and-entities.md#policies-of-an-entity)).
+
+The "Target group camera" demo (Scene and views, `CasaEngine.Demos/Demos/TargetGroupCameraDemo.cs`) frames spheres that cross, spread and rise. Its commands turn the orbit, add and destroy a sphere, go to a fixed camera and come back with `BlendFrom`, and pause.
+
+![Three spheres framed by the target group camera](../images/engine/camera-behaviour-components-target-group.png)
 
 ## Follow2dCameraComponent
 
