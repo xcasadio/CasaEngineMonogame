@@ -2814,6 +2814,184 @@
         "mouse_button": "LeftButton",
         "input_device": "GamePad"
       }
+    },
+    {
+      "id": "18204f3a-40e3-480b-889c-d14a0cd2bd58",
+      "name": "FlyingCharacter.ToggleMode",
+      "game_pad_number": "One",
+      "button_behavior": "DigitalInput",
+      "analog_axis": "MouseX",
+      "invert": false,
+      "dead_zone": 0.75,
+      "key_button": {
+        "key": "F",
+        "game_pad_button": "None",
+        "mouse_button": "LeftButton",
+        "input_device": "Keyboard"
+      },
+      "alternative_key_button": {
+        "key": "None",
+        "game_pad_button": "Y",
+        "mouse_button": "LeftButton",
+        "input_device": "GamePad"
+      }
+    },
+    {
+      "id": "47a74e30-fd49-4bb6-bb5c-7d247891b62c",
+      "name": "FlyingCharacter.Up",
+      "game_pad_number": "One",
+      "button_behavior": "DigitalInput",
+      "analog_axis": "MouseX",
+      "invert": false,
+      "dead_zone": 0.75,
+      "key_button": {
+        "key": "Space",
+        "game_pad_button": "None",
+        "mouse_button": "LeftButton",
+        "input_device": "Keyboard"
+      },
+      "alternative_key_button": {
+        "key": "None",
+        "game_pad_button": "A",
+        "mouse_button": "LeftButton",
+        "input_device": "GamePad"
+      }
+    },
+    {
+      "id": "8772195f-d13e-4b4c-a541-29c30b0b7e8d",
+      "name": "FlyingCharacter.Down",
+      "game_pad_number": "One",
+      "button_behavior": "DigitalInput",
+      "analog_axis": "MouseX",
+      "invert": false,
+      "dead_zone": 0.75,
+      "key_button": {
+        "key": "LeftControl",
+        "game_pad_button": "None",
+        "mouse_button": "LeftButton",
+        "input_device": "Keyboard"
+      },
+      "alternative_key_button": {
+        "key": "None",
+        "game_pad_button": "B",
+        "mouse_button": "LeftButton",
+        "input_device": "GamePad"
+      }
+    },
+    {
+      "id": "689b17af-4cd8-4df2-9da9-24fd085afad7",
+      "name": "FlyingCharacter.Dash",
+      "game_pad_number": "One",
+      "button_behavior": "DigitalInput",
+      "analog_axis": "MouseX",
+      "invert": false,
+      "dead_zone": 0.75,
+      "key_button": {
+        "key": "LeftShift",
+        "game_pad_button": "None",
+        "mouse_button": "LeftButton",
+        "input_device": "Keyboard"
+      },
+      "alternative_key_button": {
+        "key": "None",
+        "game_pad_button": "X",
+        "mouse_button": "LeftButton",
+        "input_device": "GamePad"
+      }
+    },
+    {
+      "id": "fb2eed43-1e53-4e20-8442-29191fde3607",
+      "name": "FlyingCharacter.Stop",
+      "game_pad_number": "One",
+      "button_behavior": "DigitalInput",
+      "analog_axis": "MouseX",
+      "invert": false,
+      "dead_zone": 0.75,
+      "key_button": {
+        "key": "R",
+        "game_pad_button": "None",
+        "mouse_button": "LeftButton",
+        "input_device": "Keyboard"
+      },
+      "alternative_key_button": {
+        "key": "None",
+        "game_pad_button": "LeftShoulder",
+        "mouse_button": "LeftButton",
+        "input_device": "GamePad"
+      }
+    },
+    {
+      "id": "c15a2a21-cfde-44be-9386-0b4f3b09a996",
+      "name": "FlyingCharacter.Curve",
+      "game_pad_number": "One",
+      "button_behavior": "DigitalInput",
+      "analog_axis": "MouseX",
+      "invert": false,
+      "dead_zone": 0.75,
+      "key_button": {
+        "key": "C",
+        "game_pad_button": "None",
+        "mouse_button": "LeftButton",
+        "input_device": "Keyboard"
+      },
+      "alternative_key_button": {
+        "key": "None",
+        "game_pad_button": "RightShoulder",
+        "mouse_button": "LeftButton",
+        "input_device": "GamePad"
+      }
+    },
+    {
+      "id": "4a4fd248-06dd-446a-826c-2a43b0317a9c",
+      "name": "FlyingCharacter.StickX",
+      "game_pad_number": "One",
+      "button_behavior": "AnalogInput",
+      "analog_axis": "LeftStickX",
+      "invert": false,
+      "dead_zone": 0.5,
+      "axis_dead_zone": {
+        "shape": "Radial",
+        "lower": 0.2,
+        "upper": 0.9
+      },
+      "key_button": {
+        "key": "None",
+        "game_pad_button": "None",
+        "mouse_button": "LeftButton",
+        "input_device": "Keyboard"
+      },
+      "alternative_key_button": {
+        "key": "None",
+        "game_pad_button": "None",
+        "mouse_button": "LeftButton",
+        "input_device": "GamePad"
+      }
+    },
+    {
+      "id": "c504d3c6-0b69-4c2e-9b15-d7785fe803a9",
+      "name": "FlyingCharacter.StickY",
+      "game_pad_number": "One",
+      "button_behavior": "AnalogInput",
+      "analog_axis": "LeftStickY",
+      "invert": false,
+      "dead_zone": 0.5,
+      "axis_dead_zone": {
+        "shape": "Radial",
+        "lower": 0.2,
+        "upper": 0.9
+      },
+      "key_button": {
+        "key": "None",
+        "game_pad_button": "None",
+        "mouse_button": "LeftButton",
+        "input_device": "Keyboard"
+      },
+      "alternative_key_button": {
+        "key": "None",
+        "game_pad_button": "None",
+        "mouse_button": "LeftButton",
+        "input_device": "GamePad"
+      }
     }
   ]
 }

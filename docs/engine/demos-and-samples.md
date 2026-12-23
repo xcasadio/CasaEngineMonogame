@@ -3,7 +3,7 @@
 > **Status:** Implemented
 > **Verified against:** `f041715a5`
 > **Verification:** code, build, tests, demo, manual check missing
-> **Summary:** Catalogue of what `CasaEngine.Demos` (46 demos, in 11 themes) and the 23 folders of `Projects/` show, how to start each, and which guide explains the system it shows.
+> **Summary:** Catalogue of what `CasaEngine.Demos` (47 demos, in 11 themes) and the 23 folders of `Projects/` show, how to start each, and which guide explains the system it shows.
 > **Code:** `CasaEngine.Demos/Program.cs`, `CasaEngine.Demos/DemosGame.cs` (`LoadContentPrivate`, `AddDemo`, `ResolveStartupDemoIndex`), `CasaEngine.Demos/Demo.cs`, `CasaEngine.Demos/DemoCycleAutomation.cs`, `CasaEngine.Demos/DemoFrameStats.cs`, `CasaEngine.Demos/Demos/DemoUI/MainMenuScreen.cs`, `CasaEngine.Launcher/Program.cs`, `Projects/`
 
 ## Objective
@@ -71,6 +71,7 @@ The table of each theme lists the demos in the order of the main screen. "Guide"
 | Player input and possession demo | `PlayerInputDemo` | One player, three pawns: the controller possesses one at a time; the player's input can be cut. | [gameplay-possession.md](gameplay-possession.md), [player-input.md](player-input.md) |
 | Coroutine demo | `CoroutineDemo` | A cube patrols four corners from one coroutine method; its colour shows the running line. | [coroutines_specifications.md](coroutines_specifications.md) |
 | Save game demo | `SaveGameDemo` | Move a cube, save, move, load: the cube returns to the saved place, kept in a file on disk. | [save-games.md](save-games.md) |
+| Flying character | `FlyingCharacterDemo` | A character that walks, then flies in a closed room: dash, immediate stop, a fast curve around a pillar, and the normal of what it touches. | [character-motion.md](character-motion.md#flying-mode) |
 
 ### Scene and views
 

@@ -35,7 +35,7 @@ Branche dédiée créée depuis `main`. Builds : `dotnet build CasaEngine.MonoGa
 
 ## 4. Démo
 
-- [ ] ⏳ 4.1 Créer `FlyingCharacterDemo`, ses commandes et sa ligne dans `demos-and-samples.md` (décision 11). Reprendre ses extraits dans `character-motion.md`. Validation : build ; démo lancée une fois, avec une capture relue. Reste 🧪 jusqu'à l'essai de l'auteur, au clavier et à la manette.
+- [ ] 🧪 4.1 Créer `FlyingCharacterDemo`, ses commandes et sa ligne dans `demos-and-samples.md` (décision 11). Reprendre ses extraits dans `character-motion.md`. Validation : build ; démo lancée une fois, avec une capture relue. Reste 🧪 jusqu'à l'essai de l'auteur, au clavier et à la manette.
   - Commit : `feat(demos): add the flying character demo`
 
 ## 5. Intégration

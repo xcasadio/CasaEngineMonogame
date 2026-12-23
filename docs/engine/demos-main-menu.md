@@ -55,7 +55,7 @@ registered last (for example Skinned tint and blend) appears in its own theme, n
 | Rendering | Static model demo, Material system demo, Particle system demo, Lens flare demo, Environment showcase, Fog, Depth warp, UV scroll, Depth offset, Mesh blend modes, Static model vertex colours, Skinned tint and blend |
 | Animation | Skinned mesh demo, Rigid-part character, Animation blend demo, Animation IK demo, Skeletal animation blending |
 | Physics | Collision 3d basic demo, Collision 2d basic demo, Top down elevation demo, Triangle collision field demo, Stacked floors |
-| Gameplay | Player input and possession demo, Coroutine demo, Save game demo |
+| Gameplay | Player input and possession demo, Coroutine demo, Save game demo, Flying character |
 | Scene and views | Scene management demo, Split-screen demo (2 views), Render-to-texture demo, Entity shift, World resume demo |
 | Cutscenes | Cutscene MoveTo demo, Cutscene NavigateTo demo, Cutscene roles demo, Cutscene gestures demo, Cutscene manual clock demo |
 | 2D and tile maps | Tile map demo, Tile map 3d demo, Tile map surface screen demo, 2D layers demo |

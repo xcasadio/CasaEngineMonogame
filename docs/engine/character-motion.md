@@ -284,6 +284,31 @@ rig.World.CharacterMotion.BeforeStep += dt => log.Add(Format("B", dt));
 rig.World.CharacterMotion.AfterStep += dt => log.Add(Format("A", dt));
 ```
 
+Fly (from `CasaEngine.Demos/Demos/FlyingCharacterDemo.cs`): change the mode, dash, and stop at once:
+
+```csharp
+_controller.SetMovementMode(flies ? CharacterMovementMode.Walking : CharacterMovementMode.Flying);
+_controller.RequestDash(_heldDirection);
+_controller.Stop();
+```
+
+Fly a fast curve around an axis, with orders given at each fixed step (same file, `Initialize`, `GiveOrders` and `CurveDirection`; `MaxFlyingSpeed` is 14 and `FlyingAcceleration` 120):
+
+```csharp
+_world.CharacterMotion.FixedTimeStep = StepSeconds;
+_world.CharacterMotion.BeforeStep += OnBeforeStep;
+
+// In OnBeforeStep, through GiveOrders:
+_controller.SetMoveIntent(CurveDirection(_character.RootComponent.Position, _heldDirection.Y));
+
+// CurveDirection: along the circle, corrected toward it.
+Vector3 tangent = Vector3.Cross(Vector3.Up, outward);
+float correction = MathHelper.Clamp((CurveRadius - distance) * CurveCorrection, -1f, 1f);
+return Vector3.Normalize(tangent + outward * correction + Vector3.Up * vertical);
+```
+
+A circle of radius `r` at speed `v` needs an acceleration of `v * v / r` at least: below that, the character drifts outward.
+
 Build a controller by code (the test helpers `CreateWalkMeshRig` and `CreateRig` of `CasaEngine.Tests/CharacterMotion/CharacterMotionWalkMeshTests.cs`; `TestSceneComponent` is a test class):
 
 ```csharp
@@ -302,6 +327,7 @@ controller.Teleport(position, triangleId);
 
 ## Verified examples
 
+- `FlyingCharacterDemo`, started with `CASAENGINE_START_DEMO="Flying character"` and `CASAENGINE_FLYING_DEMO_AUTOPILOT=1`, which plays a fixed sequence and logs the end of each phase: two runs gave the same values. The character stops under the ceiling with the contact normal (0, -1, 0), and after 4 seconds of curve at speed 14 it is 4.02 from the pillar axis, for a radius of 4. Two captures were read. The keys and the game pad were not tried.
 - `Projects/WalkMeshSample`, run on a temporary copy with `CasaEngine.Launcher.exe`: the window opened, the log reported 64 triangles, 4 waypoints and the player on triangle 0, the patrol (blue) walked on the plateau between two captures, and editing the player's `ground_offset` and root height raised the yellow box. This is replayed in [the tutorial](../tutorials/character-on-a-walk-mesh.md). The keyboard-driven moves (walk, jump, ladder, gate, talk) were **not** run: the replay cannot press keys.
 - Tests: `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj --no-build --filter "FullyQualifiedName~CasaEngine.Tests.CharacterMotion|FullyQualifiedName~CharacterController|FullyQualifiedName~WalkMeshSample|FullyQualifiedName~CharacterFieldMoveMode"` ran 363 tests, 363 passed. They cover the system in `CasaEngine.Tests/CharacterMotion/` (fixed step, walk mesh requests, external moves, solids, ground regions, segments) and the controller in `CasaEngine.Tests/Physics/CharacterController*Tests.cs`; `WalkMeshSampleDataTests` drives the moves the sample's script asks for.
 - The footprint and triangle mover modes were exercised by those tests only. `CasaEngine.Demos` (`TriangleCollisionFieldDemo`, `PlayerInputDemo`, `CutsceneMoveToDemo`) was not launched.
