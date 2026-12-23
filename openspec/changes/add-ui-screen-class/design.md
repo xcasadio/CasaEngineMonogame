@@ -66,6 +66,7 @@ L'éditeur décharge la DLL du jeu et vérifie qu'elle est libérée. Un objet, 
 - L'éditeur ne crée aucune instance, même en Play (voir les faits). L'enveloppe et `ScreenMemory` ne gardent que des textes et des identifiants. L'index des types est vidé quand la DLL est retirée.
 - Le changement n'ajoute aucun cache de type ni champ statique.
 - Un test crée un écran d'une DLL compilée, l'ouvre, le ferme, puis demande le déchargement : la DLL doit être libérée. Il couvre aussi les registres statiques de MGUI.
+- **Dépendance (2026-12-23).** Ce test demande le commit MGUI `4ec6616d` (branche `fix/collectible-assembly-retention`) : sans lui, MGUI garde la DLL (cache des schémas XAML, abonnements des éléments à leur fenêtre). Il échoue avec le sous-module actuel et réussit avec ce commit. Il est donc ignoré, avec cette raison, jusqu'à la mise à jour du sous-module.
 
 La branche `xcasadio/editor-script-unload` corrige d'autres références (monde, physique, assembly dans une variable temporaire). Son travail est en cours et non commité. Ce changement ne touche aucun de ses fichiers et n'en dépend pas. Si l'éditeur ouvre un jour les écrans pendant le Play, l'arrêt de la session devra les fermer avant un rechargement.
 

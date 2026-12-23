@@ -19,7 +19,8 @@ Toute décision suit cette règle : le jeu et les features s'implémentent comme
 
 ## 2. Éditeur
 
-- [ ] ⏳ 2.1 Prouver l'aperçu sans exécution, l'enregistrement qui garde le champ, et le déchargement de la DLL après la fermeture d'un écran. Validation : contrôles ; un test pour chacun. Commit : `test(editor): keep the class of a screen out of the editor`.
+- [ ] 🧪 2.1 Prouver l'aperçu sans exécution, l'enregistrement qui garde le champ, et le déchargement de la DLL après la fermeture d'un écran. Validation : contrôles ; un test pour chacun. Commit : `test(editor): keep the class of a screen out of the editor`.
+  - **Écrit le 2026-12-23.** L'aperçu est prouvé ; l'enregistrement l'est par les tests de 1.1. Le test de déchargement après un écran ouvert puis fermé est ignoré ici : il demande le commit MGUI `4ec6616d`. Vérifié par la session dans un clone temporaire avec ce commit : 4 tests réussis sur 4. Reste à retirer le `Skip` quand le sous-module contient ce commit (prévu sur la branche commune).
 
 ## 3. Documentation
 
@@ -27,4 +28,4 @@ Toute décision suit cette règle : le jeu et les features s'implémentent comme
 
 ## Points ouverts
 
-Aucun.
+- **Dépendance MGUI.** La DLL du jeu ne se décharge après un écran fermé qu'avec le commit MGUI `4ec6616d` (branche `fix/collectible-assembly-retention`). Voir la tâche 2.1.
