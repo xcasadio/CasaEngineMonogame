@@ -420,3 +420,35 @@ Aucune autre feature du périmètre n'avance par frame. `AdvanceKinematic` (`Phy
 - Hypothèses PSX (H) : 2
 - Doublons constatés (X) : 5
 - Doublons candidats (C) : 2
+- Défauts ajoutés le 2026-12-23, partie 8 (D18 à D19) : 2 (2 mineurs)
+
+## 8. Défauts ajoutés pendant la vérification des documents
+
+- Origine : défauts de code trouvés pendant la rédaction et la vérification des documents du système (tâche 4.10), absents des parties 1 à 3. Ils sont consignés ici sur décision de l'auteur (`design.md`, D26).
+- Méthode : chaque entrée vient du rapport d'un agent `doc-verifier` en opus, en lecture seule, qui en a relu la preuve dans le code à `cd06e20b1`. Le coordinateur l'a recopiée sans en changer le fond. Aucun build ni test n'a été lancé pour cet ajout.
+
+### D18 — La réponse `Overlap` n'est pas appliquée par paire : un profil non capteur pousse les canaux auxquels il répond `Overlap`
+- Gravité : mineur (aucun profil mixte n'existe dans le dépôt ; ADR-0005:23-27 écrit pourtant que Bepu traite nativement le cas mixte)
+- Fichier : `CasaEngine/Framework/Physics/Bepu/BepuNarrowPhaseCallbacks.cs:35-40, 129-147`, `CasaEngine/Engine/Physics/CollisionProfiles.cs:155, 158`, `CasaEngine/Framework/Physics/Bepu/BepuCollidableData.cs:14-24`
+- Symbole : `BepuNarrowPhaseCallbacks.AllowContactGeneration`, `BepuNarrowPhaseCallbacks.ComputeMaterial`, `ResolvedCollisionProfile.OverlapMask`, `ResolvedCollisionProfile.IsSensor`
+- Preuve :
+  - Ligne 39 : `return (dataA.BroadphaseMask & dataB.GroupBit) != 0 && (dataB.BroadphaseMask & dataA.GroupBit) != 0;`.
+  - Lignes 141-146 : `if (dataA.IsSensor || dataB.IsSensor) return false; return a.Mobility == CollidableMobility.Dynamic || b.Mobility == CollidableMobility.Dynamic;`.
+  - `CollisionProfiles.cs:158` : `IsSensor => BlockMask == 0u`.
+  - `rg OverlapMask` : aucun lecteur hors de `CollisionProfiles.cs` et des tests.
+- Faits :
+  - `BepuCollidableData` ne porte que `GroupBit`, `BroadphaseMask` et `IsSensor`.
+  - Prenons un profil qui bloque au moins un canal et répond `Overlap` à un canal C. Face à un corps du canal C, la paire passe le filtre ; une contrainte est créée dès qu'un des deux corps est dynamique. Les deux corps se poussent.
+  - `BlockMask` n'est lu que par `IsSensor` et par `CharacterControllerSettings.cs:195`.
+- Hypothèses : aucune. `AddProfile` n'est appelé que dans `PhysicsEngineSettings.cs`, donc aucun profil mixte n'est défini aujourd'hui.
+
+### D19 — `PhysicsDefinition.DebugColor` n'a aucun effet sur un composant `Kinetic`
+- Gravité : mineur (l'Inspector propose « Debug Color » pour tout composant physique, sans effet pour ce type)
+- Fichier : `CasaEngine/Framework/Scene/Entities/Components/PhysicsBaseComponent.cs:267-270`, `CasaEngine/Framework/Physics/Bepu/BepuPhysicsEngine.cs:175-195`, `CasaEngine/Framework/Physics/Bepu/BepuPhysicsDebugRenderer.cs:147-161`
+- Symbole : `PhysicsBaseComponent.CreateBody`, `BepuPhysicsEngine.CreateGhostObjectInternal`, `BepuPhysicsDebugRenderer.ResolveColor`
+- Preuve :
+  - `AddGhostObject(singleFixture.Shape, LocalScale, ref worldMatrix, this, group.ProfileId, singleFixture.Tag)` : aucune couleur n'est passée.
+  - `CreateGhostObjectInternal` : `debugColor: color` reçoit donc null.
+  - Les cas `Static` et `Dynamic` passent `physicsDefinition.DebugColor` (ligne 225).
+- Faits : le ghost d'un composant `Kinetic` est dessiné avec la couleur de son profil, ou en bleu, quelle que soit sa `DebugColor`.
+- Hypothèses : aucune.

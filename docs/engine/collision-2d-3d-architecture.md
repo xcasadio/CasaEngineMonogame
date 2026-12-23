@@ -1,243 +1,140 @@
-# Architecture collision 2D / 2.5D / 3D
+# 2D / 2.5D / 3D collision architecture
 
 > **Status:** Partial
-> **Verified against:** `fd3ea29c`
+> **Verified against:** `cd06e20b1`
+> **Verification:** code, build, tests, manual check missing
 > **Summary:** One 3D physics simulation (bepuphysics2 behind `IPhysicsWorld`) serves 2D, 2.5D and 3D games; dimensionality is a world policy (`SimulationSpacePolicy`). Covers fixtures, collision profiles, animated fixtures, collision fields and their limits; unbuilt proposals are in the design notes.
 > **Code:** `CasaEngine/Engine/Physics/`, `CasaEngine/Framework/Physics/`, `CasaEngine/Framework/Application/Components/Physics/IPhysicsWorld.cs`, `CollisionComponent`, `SimulationSpacePolicy`, `ColliderFixture`, `ICollisionField`
 
-Ce document décrit l'architecture de collision de CasaEngine, qui couvre d'un seul tenant les jeux 2D
-purs, les jeux 2.5D top-down ou isométriques et les jeux 3D. Il répond à la question « faut-il des
-shapes 3D pour un jeu 2D ? » en la reformulant : **la dimensionnalité d'un jeu est une configuration
-du monde, pas une architecture**.
+This document describes the collision architecture of CasaEngine, which covers pure 2D games, top-down or isometric 2.5D games and 3D games in one design. It answers the question "does a 2D game need 3D shapes?" by restating it: **the dimensionality of a game is a world configuration, not an architecture**.
 
-Les propositions non construites (presets de monde, interface de politique d'espace, abaissement en
-disque et en hull, pistes sur le terrain et le mover) sont dans
-[collision-2d-3d-architecture-design-notes.md](collision-2d-3d-architecture-design-notes.md).
+Usage of the system is in [physics-and-collision.md](physics-and-collision.md) (engine guide) and its internals in [the architecture document](../architecture/physics-and-collision.md). Section 2 below, the comparison with other engines, is design rationale taken as it was written: it is not checked against any code, which is why `Verification` carries `manual check missing`.
 
-Décisions : voir [ADR-0003](../decisions/0003-single-3d-simulation.md) à
-[ADR-0009](../decisions/0009-bepu-backend-replaces-bullet.md). Posture de compatibilité
-([ADR-0008](../decisions/0008-compatibility-posture-replace-not-duplicate.md)) : on remplace, on ne
-double pas ; il n'y a pas de second chemin de collision hérité.
+Proposals that were not built (world presets, a simulation space policy interface, disc and hull lowering, hints for the field and the mover) are in [collision-2d-3d-architecture-design-notes.md](collision-2d-3d-architecture-design-notes.md).
 
-## Règle centrale
+Decisions: see [ADR-0003](../decisions/0003-single-3d-simulation.md) to [ADR-0009](../decisions/0009-bepu-backend-replaces-bullet.md). Compatibility posture ([ADR-0008](../decisions/0008-compatibility-posture-replace-not-duplicate.md)): replace, do not duplicate; there is no second, inherited collision path.
 
-> Une seule simulation physique, en 3D, pour tous les jeux. La « 2D » d'un jeu est une politique du
-> monde — plan de simulation, abaissement des formes d'authoring, mapping simulation → rendu —
-> jamais une seconde pile physique, et jamais une hypothèse cachée dans les composants ou les assets.
+## Central rule
 
-C'est le miroir de la règle de projection du rendu
-([rendering-2d-3d-spaces.md](rendering-2d-3d-spaces.md)) : « on ne met pas une tilemap en 2D, on
-assigne une caméra orthographique à la vue ». Côté physique : **on ne crée pas une "collision 2D",
-on assigne une politique d'espace au monde.**
+> One physics simulation, in 3D, for every game. The "2D" of a game is a world policy (simulation plane, lowering of the authoring shapes, simulation to render mapping), never a second physics stack, and never a hidden assumption in components or assets.
+
+It mirrors the rendering projection rule ([rendering-2d-3d-spaces.md](rendering-2d-3d-spaces.md)): "a tilemap is not put in 2D, an orthographic camera is assigned to the view". On the physics side: **a "2D collision" is not created, a space policy is assigned to the world.**
 
 ---
 
-## 1. Ce que contient le code
+## 1. What the code contains
 
 ### Backend
 
-Le backend est bepuphysics2 (`BepuPhysicsEngine`, `CasaEngine/Framework/Physics/Bepu/`), derrière
-l'interface
+The backend is bepuphysics2 (`BepuPhysicsEngine`, `CasaEngine/Framework/Physics/Bepu/`), behind the interface
 [IPhysicsWorld](../../CasaEngine/Framework/Application/Components/Physics/IPhysicsWorld.cs),
-implémentée par `PhysicsWorld`. Conséquences, vérifiées dans le code :
+implemented by `PhysicsWorld`. Consequences, checked in the code:
 
-- Bepu n'a pas d'échelle de forme : l'échelle locale est cuite dans les dimensions et, pour un
-  compound, dans les offsets des enfants à la création (`BepuShapeCache.ComputeDimensions`).
-- Le capteur n'est pas un flag de corps mais une décision prise dans le callback de narrow-phase :
-  `BepuNarrowPhaseCallbacks.ComputeMaterial` retourne `false` (pas de contrainte) quand l'un des deux
-  collidables est capteur (`IsSensor`) ; le contact est tout de même enregistré dans le
-  `ContactBuffer`, donc les événements `OnHit`/`OnHitEnded` sont émis.
-- Le filtrage par canaux se fait par collidable (corps ou static) dans
-  `AllowContactGeneration(CollidableReference, CollidableReference, ...)` ; l'overload par enfant de
-  compound répond toujours `true`.
-- Les contacts portent l'index d'enfant des deux côtés d'une paire, y compris pour les compounds
-  (`ConfigureContactManifold(..., childIndexA, childIndexB, ...)`, `BepuBodyBackend.ResolveFixtureTag`).
-  Les sweeps ne le portent pas : `ISweepHitHandler.AllowTest(collidable, childIndex)` reçoit un index
-  mais `OnHit` ne le reporte pas, donc `HitResult.Tag` reste `null` pour un compound touché par un
-  sweep (test `ShapeSweep_ReportsNoTag_WhenItHitsACompoundBody`).
-- `PhysicsDefinition.LinearFactor` est appliqué par annulation de vitesse dans
-  `BepuPoseIntegratorCallbacks.IntegrateVelocity`.
-- `PhysicsDefinition` porte un unique `SleepThreshold` (défaut `0.64`, négatif = ne dort jamais) et la
-  constante `SleepDelaySeconds` (2 s). `PhysicsDefinition.Load` tolère un nœud sans `physics_type`
-  (le type courant est conservé).
-- Debug draw : `BepuPhysicsDebugRenderer` (Bepu n'a pas de debug draw natif), affiché par
-  `PhysicsDebugViewRendererComponent` (`DisplayPhysics`, `true` par défaut).
+- Bepu has no shape scale: the local scale is baked into the dimensions and, for a compound, into the offsets of the children at creation (`BepuShapeCache.ComputeDimensions`).
+- A sensor is not a body flag but a decision taken in the narrow-phase callback: `BepuNarrowPhaseCallbacks.ComputeMaterial` returns `false` (no constraint) when one of the two collidables is a sensor (`IsSensor`); the contact is still recorded in the `ContactBuffer`, so the `OnHit`/`OnHitEnded` events are raised.
+- Channel filtering is per collidable (body or static) in `AllowContactGeneration(CollidableReference, CollidableReference, ...)`; the per-child overload for compounds always answers `true`.
+- Contacts carry the child index of both sides of a pair, compounds included (`ConfigureContactManifold(..., childIndexA, childIndexB, ...)`, `BepuBodyBackend.ResolveFixtureTag`). Sweeps do not: `ISweepHitHandler.AllowTest(collidable, childIndex)` receives an index but `OnHit` does not report it, so `HitResult.Tag` stays `null` for a compound hit by a sweep (test `ShapeSweep_ReportsNoTag_WhenItHitsACompoundBody`).
+- `PhysicsDefinition.LinearFactor` is applied by cancelling the velocity in `BepuPoseIntegratorCallbacks.IntegrateVelocity`, and the engine clamps the locked axes again after each step (`BepuPhysicsEngine.EnforceLinearLocks`).
+- `PhysicsDefinition` has a single `SleepThreshold` (default `0.64`, negative = never sleeps) and the constant `SleepDelaySeconds` (2 s). `PhysicsDefinition.Load` tolerates a node without `physics_type` (the current type is kept).
+- Debug draw: `BepuPhysicsDebugRenderer` (Bepu has no native debug draw), shown by `PhysicsDebugViewRendererComponent` (`DisplayPhysics`, `true` by default).
 
-### Vocabulaire de formes
+### Shape vocabulary
 
-- [Shape3d](../../CasaEngine/Engine/Geometry/Shape3d.cs) (`Box`, `Capsule`, `Cylinder`, `Sphere`,
-  `Cone`, `Shape3dCompound`) est l'unique vocabulaire public des volumes ; il ne porte pas de pose.
-  `IPhysicsWorld` le consomme directement.
-- [Shape2d](../../CasaEngine/Engine/Geometry/Shape2d.cs) (`ShapeRectangle`, `ShapeCircle`,
-  `ShapePolygone`, `ShapeLine`, `Shape2dCompound`) est l'authoring 2D, sans pose. La pose vit sur
-  [Collision2d](../../CasaEngine/Framework/Assets/Sprites/Collision2d.cs) (`LocalPosition`,
-  `Rotation`, `ProfileName`, `Tag`, `Shape`), l'attache d'authoring commune aux sprites
-  (`SpriteData`) et aux tuiles (`TileData.CollisionShape`).
-- Les sweeps prennent soit un `Shape3d` + échelle, soit un handle
-  [PhysicsQueryShape](../../CasaEngine/Engine/Physics/PhysicsQueryShape.cs) créé par
-  `IPhysicsWorld.CreateQueryShape` et libéré par son appelant (`Dispose`).
+- [Shape3d](../../CasaEngine/Engine/Geometry/Shape3d.cs) (`Box`, `Capsule`, `Cylinder`, `Sphere`, `Cone`, `Shape3dCompound`) is the single public vocabulary of volumes; it carries no pose. `IPhysicsWorld` consumes it directly. The backend lowers only box, sphere, capsule and cylinder (`BepuShapeCache`).
+- [Shape2d](../../CasaEngine/Engine/Geometry/Shape2d.cs) (`ShapeRectangle`, `ShapeCircle`, `ShapePolygone`, `ShapeLine`, `Shape2dCompound`) is the 2D authoring vocabulary, without a pose. The pose lives on
+  [Collision2d](../../CasaEngine/Framework/Assets/Sprites/Collision2d.cs) (`LocalPosition`, `Rotation`, `ProfileName`, `Tag`, `Shape`), the authoring attachment shared by sprites (`SpriteData`) and tiles (`TileData.CollisionShape`).
+- Sweeps take either a `Shape3d` plus a scale, or a
+  [PhysicsQueryShape](../../CasaEngine/Engine/Physics/PhysicsQueryShape.cs) handle created by `IPhysicsWorld.CreateQueryShape` and released (`Dispose`) by its caller.
 
 ### Fixtures
 
-[ColliderFixture](../../CasaEngine/Engine/Physics/ColliderFixture.cs) est la fixture : `Shape`
-(`Shape3d`), `LocalPosition`, `LocalRotation`, `ProfileName` (vide = hérite du profil de la
-`PhysicsDefinition` du composant) et `Tag`. Clés JSON : `shape`, `local_position`, `local_rotation`,
-`collision_profile`, `tag`.
+[ColliderFixture](../../CasaEngine/Engine/Physics/ColliderFixture.cs) is the fixture: `Shape` (`Shape3d`), `LocalPosition`, `LocalRotation`, `ProfileName` (empty = inherits the profile of the component's `PhysicsDefinition`) and `Tag`. JSON keys: `shape`, `local_position`, `local_rotation`, `collision_profile`, `tag`.
 
-[CollisionComponent](../../CasaEngine/Framework/Scene/Entities/Components/CollisionComponent.cs) porte
-une liste `Fixtures`, sérialisée dans un tableau `fixtures` sur le nœud du composant. C'est le seul
-composant de collision d'entité (sous-classe de `PhysicsBaseComponent`).
+[CollisionComponent](../../CasaEngine/Framework/Scene/Entities/Components/CollisionComponent.cs) holds a `Fixtures` list, serialized in a `fixtures` array on the component node. It is the only entity collision component that creates bodies from fixtures (a subclass of `PhysicsBaseComponent`).
 
-Règles de création des corps (`PhysicsBaseComponent.CreatePhysicsObject`, `BuildFixtureGroups`) :
+Body creation rules (`PhysicsBaseComponent.CreatePhysicsObject`, `BuildFixtureGroups`):
 
-- les fixtures sont regroupées par profil résolu, dans l'ordre d'origine : un composant crée **un
-  corps par profil**, parce que le filtrage est par collidable et non par enfant de compound ;
-- un composant `Dynamic` n'accepte qu'un seul profil (`InvalidOperationException` sinon) ;
-- selon `PhysicsType` : `Static` crée un corps statique, `Kinetic` un ghost, `Dynamic` un rigid body ;
-  une fixture unique à pose identité est créée sans compound.
+- fixtures are grouped by resolved profile, in their original order: a component creates **one body per profile**, because filtering is per collidable and not per compound child;
+- a `Dynamic` component accepts a single profile only (`InvalidOperationException` otherwise);
+- by `PhysicsType`: `Static` creates a static body, `Kinetic` a ghost, `Dynamic` a rigid body; a single fixture with an identity pose is created without a compound.
 
-Le seul corps `Dynamic` réécrit la transformation du parent (`PhysicsBaseComponent.Update`) ;
-`Static` et `Kinetic` sont pilotés par le gameplay (`Kinetic` relit la transformation de la scène,
-`SyncTransformFromScene`).
+The only `Dynamic` body writes the transform of the parent back (`PhysicsBaseComponent.Update`); `Static` and `Kinetic` are driven by gameplay (`Kinetic` reads the scene transform again, `SyncTransformFromScene`). The review notes that this write-back puts the body's world pose into the parent's local transform ([D34](../audits/retrodoc-review-sprites.md) of the sprite review).
 
-### Canaux, réponses, profils nommés
+### Channels, responses, named profiles
 
-[CollisionProfiles.cs](../../CasaEngine/Engine/Physics/CollisionProfiles.cs) :
-`CollisionResponse` (`Ignore`, `Overlap`, `Block`), `CollisionProfile` (nom, canal, réponse à chacun
-des 32 canaux, `DebugColor`), `CollisionProfileTable` (table de canaux et de profils, résolue une fois
-en `ResolvedCollisionProfile` : `GroupBit`, `BroadphaseMask`, `BlockMask`, `OverlapMask`) et les
-constantes `CollisionChannels`, `CollisionProfileIds`, `CollisionProfileNames`, `ChannelMask`.
+[CollisionProfiles.cs](../../CasaEngine/Engine/Physics/CollisionProfiles.cs):
+`CollisionResponse` (`Ignore`, `Overlap`, `Block`), `CollisionProfile` (name, channel, response to each of the 32 channels, `DebugColor`), `CollisionProfileTable` (channel and profile table, resolved once into `ResolvedCollisionProfile`: `GroupBit`, `BroadphaseMask`, `BlockMask`, `OverlapMask`) and the constants `CollisionChannels`, `CollisionProfileIds`, `CollisionProfileNames`, `ChannelMask`.
 
-- Profils réservés (`PhysicsEngineSettings.CreateDefaultCollisionProfiles`) : `WorldStatic` (canal 0,
-  bloque tout sauf `WorldStatic`), `WorldDynamic` (1) et `Pawn` (2) (bloquent tout), `Trigger` (3),
-  `AttackVolume` (4, debug rouge) et `DamageableVolume` (5, debug vert), tous trois en `Overlap` sur
-  tous les canaux. Les canaux réservés sont au nombre de 6 (`ReservedCount`), le maximum est 32.
-- Un profil qui ne bloque rien est un capteur (`ResolvedCollisionProfile.IsSensor`).
-- Les assets et composants référencent un profil **par nom** (clé `collision_profile`) ; le nom est
-  résolu en index à la création du corps, le runtime ne manipule que des index et des masques.
-  Un composant sans `ProfileName` prend le profil réservé de son `PhysicsType`
-  (`Static` → `WorldStatic`, `Kinetic` → `Pawn`, sinon `WorldDynamic`,
-  `CollisionProfileTable.ResolveProfileId`).
-- La table vit dans `PhysicsEngineSettings.CollisionProfiles`, instanciée par code dans
-  `GameSettings.PhysicsEngineSettings` (statique). Aucun chargement de la table depuis un fichier de
-  projet n'existe : un projet y ajoute ses canaux et profils par code.
-- Les sweeps filtrent par `channelMask` (défaut `ChannelMask.All`, donc ils touchent aussi les corps
-  statiques) et ne touchent les triggers que sur `hitTriggers`.
-- Un volume de sprite nomme un profil (`Collision2d.ProfileName`, vide = `Trigger`) ; la couleur de
-  debug vient du profil résolu (`SpriteCollisionHelper.GetDebugColor` : nom vide ou inconnu =
-  `Trigger`, couleur du profil, vert à défaut).
-- `CharacterControllerSettings.ProfileName` (défaut `Pawn`, clé `collision_profile`) donne le masque
-  des sweeps du mover (`GetSweepChannelMask` = `BlockMask` du profil).
+- Reserved profiles (`PhysicsEngineSettings.CreateDefaultCollisionProfiles`): `WorldStatic` (channel 0, blocks everything except `WorldStatic`), `WorldDynamic` (1) and `Pawn` (2) (block everything), `Trigger` (3), `AttackVolume` (4, red debug colour) and `DamageableVolume` (5, green debug colour), the last three in `Overlap` on every channel. There are 6 reserved channels (`ReservedCount`), the maximum is 32.
+- A profile that blocks nothing is a sensor (`ResolvedCollisionProfile.IsSensor`).
+- Assets and components reference a profile **by name** (key `collision_profile`); the name is resolved to an index when the body is created, and the runtime only handles indices and masks. A component without a `ProfileName` takes the reserved profile of its `PhysicsType` (`Static` gives `WorldStatic`, `Kinetic` gives `Pawn`, otherwise `WorldDynamic`, `CollisionProfileTable.ResolveProfileId`).
+- The table lives in `PhysicsEngineSettings.CollisionProfiles`, created in code in `GameSettings.PhysicsEngineSettings` (static). No loading of the table from a project file exists: a project adds its channels and profiles in code.
+- Sweeps filter by `channelMask` (default `ChannelMask.All`, so they also hit static bodies) and hit triggers only with `hitTriggers`.
+- A sprite volume names a profile (`Collision2d.ProfileName`, empty = `Trigger`); the debug colour comes from the resolved profile (`SpriteCollisionHelper.GetDebugColor`: an empty or unknown name = `Trigger`, then the profile colour, green by default).
+- `CharacterControllerSettings.ProfileName` (default `Pawn`, key `collision_profile`) gives the mask of the mover's sweeps (`GetSweepChannelMask` = `BlockMask` of the profile).
 
-### Politique d'espace de simulation
+### Simulation space policy
 
-[SimulationSpacePolicy](../../CasaEngine/Engine/Physics/SimulationSpacePolicy.cs) est une classe de
-base à trois sous-classes, nommées par `SimulationSpacePolicyNames` :
+> **PSX imitation:** this feature reproduces a PlayStation hardware behaviour (the original engine keeps its positions in 16.16 fixed point and truncates them to the pixel grid only at render time, which `SnapRenderPosition` of the `TopDownElevation` policy reproduces by taking the floor of X and the ceiling of the inverted Y). See [the review](../audits/retrodoc-review-physics-and-collision.md).
 
-| Politique | `Up` | Contraintes par défaut | Rendu (`DeriveRenderPosition`) |
+[SimulationSpacePolicy](../../CasaEngine/Engine/Physics/SimulationSpacePolicy.cs) is a base class with four subclasses, named by `SimulationSpacePolicyNames`:
+
+| Policy | `Up` | Default constraints | Render (`DeriveRenderPosition`) |
 |---|---|---|---|
-| `Identity3dSimulationSpacePolicy` (défaut) | `Vector3.Up` | aucune | identité |
-| `Planar2dSimulationSpacePolicy` | `Vector3.Up` | `LinearFactor = (1,1,0)`, `AngularFactor = (0,0,1)` | identité |
-| `TopDownElevationSimulationSpacePolicy` | `Vector3.UnitZ` | aucune | `(X, -(Y - Z), 0)` |
+| `Identity3dSimulationSpacePolicy` (default) | `Vector3.Up` | none | identity |
+| `Planar2dSimulationSpacePolicy` | `Vector3.Up` | `LinearFactor = (1,1,0)`, `AngularFactor = (0,0,1)` | identity |
+| `TopDownElevationSimulationSpacePolicy` | `Vector3.UnitZ` | none | `(X, -(Y - Z), 0)` |
+| `Identity3dZUpSimulationSpacePolicy` (`identity_3d_z_up`) | `Vector3.UnitZ` | none | identity, and no pixel snap |
 
-Pour `TopDownElevation`, X est l'est, Y la profondeur au sol et Z l'élévation.
+For `TopDownElevation`, X is east, Y is the depth on the ground and Z is the elevation.
 
-Membres de `SimulationSpacePolicy` : `Name`, `ExtrusionDepth` (défaut `1`), `Up`,
-`Lower(Shape2d)`, `ApplyDefaultConstraints(PhysicsDefinition)`, `DeriveRenderPosition`,
-`SnapRenderPosition` et `CreateByName` (un nom inconnu lève `ArgumentException`).
+Members of `SimulationSpacePolicy`: `Name`, `ExtrusionDepth` (default `1`), `Up`, `Lower(Shape2d)`, `ApplyDefaultConstraints(PhysicsDefinition)`, `DeriveRenderPosition`, `SnapRenderPosition` and `CreateByName` (an unknown name throws `ArgumentException`).
 
-- `Lower` : `ShapeRectangle` → `Box(Width, Height, ExtrusionDepth)` ; `ShapeCircle` →
-  `Sphere(Radius)` ; ligne, polygone et compound lèvent `NotSupportedException`.
-- `SnapRenderPosition` arrondit la position de rendu à la grille pixel (floor sur tous les axes ;
-  `TopDownElevation` prend le plafond de Y, pour suivre l'axe qu'elle inverse).
-- `Planar2d.ApplyDefaultConstraints` : un facteur laissé à `Vector3.One` est un facteur non exprimé,
-  que le monde remplit ; toute autre valeur est un override d'authoring conservé tel quel. Limites :
-  un corps volontairement non contraint dans un monde planaire n'est pas exprimable ; et les
-  contraintes sont écrites dans la `PhysicsDefinition` du composant, donc une entité réinitialisée
-  d'un monde `Planar2d` vers un monde `Identity3d` conserve ses facteurs verrouillés.
+- `Lower`: `ShapeRectangle` gives `Box(Width, Height, ExtrusionDepth)`; `ShapeCircle` gives `Sphere(Radius)`; a line, a polygon and a compound throw `NotSupportedException`.
+- `SnapRenderPosition` rounds the render position to the pixel grid (floor on every axis; `TopDownElevation` takes the ceiling of Y, to follow the axis it inverts; `Identity3dZUp` does not snap).
+- `Planar2d.ApplyDefaultConstraints`: a factor left at `Vector3.One` is an unexpressed factor, which the world fills in; any other value is an authoring override kept as is. Limits: a body deliberately left unconstrained in a planar world cannot be expressed; and the constraints are written into the `PhysicsDefinition` of the component, so an entity moved from a `Planar2d` world to an `Identity3d` world keeps its locked factors.
 
-Un monde nomme sa politique : `World.SpacePolicyName` (clé `space_policy`, vide = politique de
-`GameSettings.PhysicsEngineSettings.SpacePolicy`, `Identity3d` par défaut). Elle est résolue dans
-`PhysicsSystemComponent.GetOrCreateContext` et portée par `PhysicsWorld.SpacePolicy` /
-`IPhysicsWorld.SpacePolicy`. `SpriteCollisionHelper` abaisse via le monde ;
-`PhysicsBaseComponent` applique les contraintes du monde à sa `PhysicsDefinition` avant de créer le
-corps.
+A world names its policy: `World.SpacePolicyName` (key `space_policy`, empty = policy of `GameSettings.PhysicsEngineSettings.SpacePolicy`, `Identity3d` by default). It is resolved in `PhysicsSystemComponent.GetOrCreateContext` and carried by `PhysicsWorld.SpacePolicy` / `IPhysicsWorld.SpacePolicy`. `SpriteCollisionHelper` lowers through the world; `PhysicsBaseComponent` applies the world's constraints to its `PhysicsDefinition` before creating the body.
 
-### Pose logique et pose de rendu
+### Logical pose and render pose
 
-Les corps physiques lisent la pose logique de l'entité (`WorldMatrixNoScale`), jamais une pose de
-rendu projetée. Sous une politique non-identité, les visuels purs s'attachent sous un
+Physics bodies read the logical pose of the entity (`WorldMatrixNoScale`), never a projected render pose. Under a non-identity policy, pure visuals attach under a
 [RenderProjectionComponent](../../CasaEngine/Framework/Scene/Entities/Components/RenderProjectionComponent.cs)
-qui se place à chaque frame à `DeriveRenderPosition` de la position logique de la racine de l'entité
-(translation seule, inerte sous une politique identité). Contraintes :
+which places itself every frame at `DeriveRenderPosition` of the logical position of the entity root (translation only, inert under an identity policy). Constraints:
 
-- il doit être un descendant de la racine de l'entité, pas la racine elle-même ;
-- `SnapToPixel` (défaut `false`) arrondit la position de rendu via `SnapRenderPosition` ;
-- chaque changement réel de position appelle `Owner.RootComponent.MarkBoundingBoxDirty()`
-  (`SceneComponent`), car l'index spatial du monde n'inspecte que la racine et les composants de
-  niveau entité ;
-- il implémente `IEntityPolicyDefaultsProvider` et contribue `EntityPolicySet.DynamicDefault` : une
-  entité projetée n'est donc pas résolue en `StaticMaterialAnimated` ;
-- un `AnimatedSpriteComponent` peut vivre dessous (ses corps de collision sont posés sur la racine) ;
-  un `StaticSpriteComponent` à volumes `Collision2d` authorés non, car il calcule la pose de ses
-  volumes depuis sa propre transformation monde.
+- it must be a descendant of the entity root, not the root itself;
+- `SnapToPixel` (default `false`) rounds the render position through `SnapRenderPosition`;
+- each real position change calls `Owner.RootComponent.MarkBoundingBoxDirty()` (`SceneComponent`), because the spatial index of the world inspects only the root and the entity-level components;
+- it implements `IEntityPolicyDefaultsProvider` and contributes `EntityPolicySet.DynamicDefault`: a projected entity is therefore not resolved as `StaticMaterialAnimated`;
+- an `AnimatedSpriteComponent` can live under it (its collision bodies are placed on the root); a `StaticSpriteComponent` with authored `Collision2d` volumes cannot, because it computes the pose of its volumes from its own world transform.
 
-[TransformComponent](../../CasaEngine/Framework/Scene/Entities/Components/TransformComponent.cs) est
-une racine inerte concrète, sans état ni visuel propre, qui peut porter une pose logique pure. Son
-`GetBoundingBox` renvoie l'union des boîtes de ses descendants dessinables, récursivement, en
-excluant les `PhysicsBaseComponent` (ils vivent dans le monde physique, pas dans l'espace de rendu) ;
-sans descendant dessinable, il garde la boîte héritée.
+[TransformComponent](../../CasaEngine/Framework/Scene/Entities/Components/TransformComponent.cs) is a concrete inert root, without state or visual of its own, that can carry a pure logical pose. Its `GetBoundingBox` returns the union of the boxes of its drawable descendants, recursively, excluding `PhysicsBaseComponent` (they live in the physics world, not in render space); without a drawable descendant it keeps the inherited box.
 
-Démo : `TopDownElevationDemo` (`CasaEngine.Demos/Demos/TopDownElevationDemo.cs`, politique
-`TopDownElevation` sur le monde). `Collision2dBasicDemo` illustre le cas 2D avec un `CollisionComponent` dont les `LinearFactor`/`AngularFactor` sont posés à la main.
+Demo: `TopDownElevationDemo` (`CasaEngine.Demos/Demos/TopDownElevationDemo.cs`, `TopDownElevation` policy on the world). `Collision2dBasicDemo` shows the 2D case with a `CollisionComponent` whose `LinearFactor`/`AngularFactor` are set by hand.
 
-### Volumes de sprite
+### Sprite volumes
 
-[SpriteCollisionHelper](../../CasaEngine/Framework/Scene/Entities/Components/SpriteCollisionHelper.cs)
-crée les corps des volumes `Collision2d` : forme abaissée par la politique du monde, ghost créé sur le
-profil du volume. `UpdateBodyTransformation` place le volume depuis le coin haut-gauche authoré ; il
-gère rectangle et cercle (le cercle est placé par son rayon), et lève `NotSupportedException` pour un
-autre type. `StaticSpriteComponent` porte ses volumes `Collision2d`. Les tuiles
-(`TileMapComponent`) créent des corps statiques par tuile, chacun adossé à un
-`TileCollisionManager` (`ICollideableComponent`) ; le `TileCollisionType` de tuile et sa clé
-`collision_type` sont un concept distinct des profils.
+[SpriteCollisionHelper](../../CasaEngine/Framework/Scene/Entities/Components/SpriteCollisionHelper.cs) creates the bodies of the `Collision2d` volumes: shape lowered by the world policy, ghost created on the profile of the volume. `UpdateBodyTransformation` places the volume from the authored top-left corner; it handles rectangle and circle (the circle is placed by its radius) and throws `NotSupportedException` for any other type. `StaticSpriteComponent` carries its `Collision2d` volumes. Tiles (`TileMapComponent`) create one static body per tile, each backed by a `TileCollisionManager` (`ICollideableComponent`); the tile `TileCollisionType` and its key `collision_type` are a concept distinct from profiles.
 
-### Fixtures animées
+### Animated fixtures
 
-Un asset d'animation 2D porte une liste optionnelle `collision_keyframes` (triée au chargement,
-`Animation2dData`) de sets de `ColliderFixture` au même schéma que ci-dessus, avec `time_seconds`. Elle
-entre dans `GetDurationSeconds`, est recopiée dans le snapshot de composition et est échantillonnée en
-`Step` par `Animation2dCompositionSampler` (`CurrentCollisionKeyframeIndex`, `-1` avant le premier
-keyframe, mis à jour en `Update`, `Seek` et au bouclage).
+An animation 2D asset carries an optional `collision_keyframes` list (sorted at load, `Animation2dData`) of `ColliderFixture` sets with the same schema as above, with `time_seconds`. It enters `GetDurationSeconds`, is copied into the composition snapshot and is sampled as a `Step` by `Animation2dCompositionSampler` (`CurrentCollisionKeyframeIndex`, `-1` before the first keyframe, updated in `Update`, `Seek` and on loop).
 
-`AnimatedSpriteComponent` (opt-in `CreatePhysicsForEachFrame`, `true` par défaut) crée les corps d'un
-set à sa première activation — un ghost par profil résolu, une fixture sans profil étant un
-`Trigger` —, les garde en cache par (sampler, index de keyframe) et se contente de les retirer et
-rajouter au changement de keyframe, sans allocation en régime permanent. Les corps sont posés sur
-`Owner.RootComponent.WorldMatrixNoScale`. Un propriétaire désactivé n'a pas de corps actif ;
-désactivation et `Detach` détruisent les corps mis en cache.
+`AnimatedSpriteComponent` (opt-in `CreatePhysicsForEachFrame`, `true` by default) creates the bodies of a set the first time it is active (one ghost per resolved profile, a fixture without a profile being a `Trigger`), keeps them in a cache by (sampler, keyframe index) and only removes and adds them again when the keyframe changes, without allocation in the steady state. The bodies are placed on `Owner.RootComponent.WorldMatrixNoScale`. A disabled owner has no active body; disabling and `Detach` destroy the cached bodies.
 
-- Règle d'authoring : l'échantillonnage `Step` ne rend rien d'actif avant le premier keyframe, y
-  compris juste après un bouclage ; un volume vivant dès le début de la boucle a besoin d'un keyframe
-  à `t = 0`.
-- Un sprite animé ne consomme pas `SpriteData.CollisionShapes` : la timeline les remplace.
-- `ContactPoint.ColliderA`/`ColliderB` sont des `ICollideableComponent` (et non des
-  `PhysicsBaseComponent`), pour que les contacts d'un corps porté par un composant non physique
-  (le sprite animé) remontent un point de contact.
-- Limite : l'éditeur n'a pas d'UI de timeline pour ces keyframes ; `EditorAssetJsonSerializer` les
-  sérialise seulement.
+- Authoring rule: `Step` sampling returns nothing active before the first keyframe, including right after a loop; a volume alive from the start of the loop needs a keyframe at `t = 0`.
+- An animated sprite does not consume `SpriteData.CollisionShapes`: the timeline replaces them.
+- `ContactPoint.ColliderA`/`ColliderB` are `ICollideableComponent` (not `PhysicsBaseComponent`), so that the contacts of a body carried by a non-physics component (the animated sprite) report a contact point.
+- Limit: the editor has no timeline UI for these keyframes; `EditorAssetJsonSerializer` only serializes them.
 
-### Événements et identité de fixture
+### Events and fixture identity
 
-[Collision](../../CasaEngine/Framework/Physics/Collision.cs) identifie une paire de composants.
-[ContactPoint](../../CasaEngine/Framework/Physics/ContactPoint.cs) porte `FixtureTagA`/`FixtureTagB`,
-obtenus par `IPhysicsWorld.GetContactPoints(Collision)`. [HitResult](../../CasaEngine/Framework/Physics/HitResult.cs)
-porte `Tag`, renseigné seulement pour un corps à fixture unique (voir la limite des sweeps plus haut).
+[Collision](../../CasaEngine/Framework/Physics/Collision.cs) identifies a pair of components.
+[ContactPoint](../../CasaEngine/Framework/Physics/ContactPoint.cs) carries `FixtureTagA`/`FixtureTagB`, obtained through `IPhysicsWorld.GetContactPoints(Collision)`. [HitResult](../../CasaEngine/Framework/Physics/HitResult.cs) carries `Tag`, filled only for a single-fixture body (see the sweep limit above).
 
-### Champs de collision
+### Collision fields
 
-La seconde famille de colliders (ADR-0006) : des données denses d'environnement interrogées
-analytiquement, jamais bakées en corps.
+The second family of colliders (ADR-0006): dense environment data queried analytically, never baked into bodies.
 
 ```csharp
 public interface ICollisionField
@@ -251,196 +148,126 @@ public interface ICollisionField
 }
 ```
 
-`GroundSample` : `HasGround`, `GroundHeight` (mesurée le long de l'axe haut du champ), `Normal`,
-`IsWalkable`, `SurfaceTag`.
+`GroundSample`: `HasGround`, `GroundHeight` (measured along the up axis of the field), `Normal`, `IsWalkable`, `SurfaceTag` (and `TriangleId`).
 
-- Contrat d'axes : haut = l'axe d'élévation déclaré par le champ, qui doit coïncider avec la
-  `SimulationSpacePolicy` du monde ; les deux autres axes sont horizontaux. L'appelant choisit la
-  position d'échantillonnage et possède tout décalage pied/centre.
-- Intervalle d'acceptation : `delta = hauteur du point d'échantillonnage - hauteur de cellule` ; sol
-  trouvé ssi `0 <= delta <= maxDropDistance`. `delta == 0` est du sol, un sol strictement au-dessus
-  ne l'est pas (pas de tolérance vers le haut). Une cellule non marchable dans l'intervalle rapporte
-  quand même `HasGround = true` avec `IsWalkable = false`.
-- [HeightGridCollisionField](../../CasaEngine/Engine/Physics/HeightGridCollisionField.cs) : grille
-  régulière sur les deux axes horizontaux, dont toutes les données (hauteurs, marchabilité, tags de
-  surface) sont fournies par l'appelant. Le paramètre optionnel `Vector3? up` vaut `null` par défaut
-  (`Vector3.Up`, axes horizontaux X et Z) ; avec `up = Vector3.UnitZ` (`TopDownElevation`), les axes
-  horizontaux sont X et Y et la hauteur est lue et retournée sur Z. Toute valeur autre que
-  `±UnitX`/`±UnitY`/`±UnitZ` lève `ArgumentException`. Chaque échantillon rapporte `Up` comme normale
-  (pas de normale de pente par cellule).
-- Un monde porte au plus un champ : `World.CollisionField`, nullable, non sérialisé. `World.Clear()`
-  le remet à `null` ; `World.ClearEntities()` n'y touche pas, pour qu'un chargement de monde ne jette
-  pas un champ posé par le code.
-- Les données de tuiles ne portent aucune hauteur de sol par cellule : un champ issu des tuiles n'est
-  pas dérivable, toutes les données d'un champ viennent de l'appelant. `TileCollisionManager` reste un
-  `ICollideableComponent` par corps de tuile, pas une implémentation de `ICollisionField`.
+- Axis contract: up = the elevation axis declared by the field, which must match the `SimulationSpacePolicy` of the world; the two other axes are horizontal. The caller picks the sampling position and owns any foot/centre offset.
+- Acceptance interval: `delta = height of the sampling point - height of the cell`; ground is found iff `0 <= delta <= maxDropDistance`. `delta == 0` is ground, ground strictly above is not (no upward tolerance). A non-walkable cell in the interval still reports `HasGround = true` with `IsWalkable = false`.
+- [HeightGridCollisionField](../../CasaEngine/Engine/Physics/HeightGridCollisionField.cs): a regular grid on the two horizontal axes, all of whose data (heights, walkability, surface tags) is supplied by the caller. The optional parameter `Vector3? up` is `null` by default (`Vector3.Up`, horizontal axes X and Z); with `up = Vector3.UnitZ` (`TopDownElevation`) the horizontal axes are X and Y and the height is read and returned on Z. Any value other than `±UnitX`/`±UnitY`/`±UnitZ` throws `ArgumentException`. Each sample reports `Up` as its normal (no per-cell slope normal). The constructor accepts a negative axis but the height is read without its sign, so the answers are wrong for it ([D1](../audits/retrodoc-review-physics-and-collision.md) of the review; only tests build this field).
+- A world holds at most one field: `World.CollisionField`, nullable, not serialized. `World.Clear()` resets it to `null`; `World.ClearEntities()` leaves it alone, so that loading a world does not drop a field set by code.
+- Tile data carries no per-cell ground height: a field coming from tiles cannot be derived, all the data of a field comes from the caller. `TileCollisionManager` stays an `ICollideableComponent` per tile body, not an `ICollisionField` implementation.
 
-Premier consommateur : `CharacterControllerComponent` (voir
-[character-controller-features.md](character-controller-features.md)). Quand `World.CollisionField`
-est installé, il remplace le sweep de snap pour le sol (`UpdateGround`) et filtre le déplacement
-horizontal axe par axe (h1 puis h2, `MoveWithCollisions`) contre `IsWalkable`/`GroundHeight`, sous une
-base `(up, h1, h2)` dérivée de `SimulationSpacePolicy.Up`.
+The first consumer is `CharacterControllerComponent` (see [character-controller-features.md](character-controller-features.md)). When `World.CollisionField` is installed, it replaces the snap sweep for the ground (`UpdateGround`) and filters the horizontal move axis by axis (h1 then h2, `MoveWithCollisions`) against `IsWalkable`/`GroundHeight`, under a basis `(up, h1, h2)` derived from `SimulationSpacePolicy.Up`.
 
-**Un pas bloqué avance jusqu'au contact** (ADR-0045) : sur le champ, un axe bloqué n'est pas rejeté en
-entier. Le mover avance jusqu'à la position la plus lointaine non bloquée, par une bisection de
-`ContactBisectionIterations` (24) itérations sur la position de la racine, après un pré-test d'un ULP
-(`AdvanceBlockedAxisToContact`). L'ordre h1 puis h2 est gardé, l'axe suivant partant de la position
-avancée. `H1Curtailed`/`H2Curtailed` signifient « le pas demandé a été raccourci sur cet axe », qu'il
-reste nul ou non. Il n'y a pas de glissement le long d'un mur quand un seul coin touche.
+**A blocked step advances to contact** ([ADR-0045](../decisions/0045-a-blocked-field-step-advances-to-contact.md)): on the field, a blocked axis is not rejected as a whole. The mover advances to the farthest unblocked position, by a bisection of `ContactBisectionIterations` (24) iterations on the root position, after a one-ULP pre-test (`AdvanceBlockedAxisToContact`). The h1 then h2 order is kept, the next axis starting from the advanced position. `H1Curtailed`/`H2Curtailed` mean "the requested step was shortened on that axis", whether or not it stays zero. There is no sliding along a wall when a single corner touches.
 
-**Obstacles dynamiques sur le champ** (ADR-0047) : le champ ne connaît que le terrain ; les obstacles
-qu'un jeu déplace lui-même (personnages, portes, caisses) passent par une sonde optionnelle
-[IMovementObstacleProbe](../../CasaEngine/Framework/Physics/IMovementObstacleProbe.cs), installée sur
-`World.MovementObstacleProbe` (non sérialisée, mêmes règles de vie que `CollisionField`). L'étage
-champ du mover l'interroge avant le champ, avec la racine candidate, à chaque essai de la même
-bisection : contact exact, avance par axe, sans glissement. Le rapport de contact publie par axe
-l'obstacle du dernier essai bloqué (`H1Obstacle`/`H2Obstacle`). Seul l'étage champ est filtré (ni le
-balayage rigide ni la marche d'escalier ne consultent la sonde), seul le point d'arrivée de chaque
-essai est testé, et la sonde dessine ses obstacles dans la vue de débogage physique (`DrawDebug`).
+**Dynamic obstacles on the field** ([ADR-0047](../decisions/0047-dynamic-movement-obstacles-in-the-character-controller-field-stage.md)): the field knows only the terrain; the obstacles a game moves itself (characters, doors, crates) go through an optional probe
+[IMovementObstacleProbe](../../CasaEngine/Framework/Physics/IMovementObstacleProbe.cs), installed on `World.MovementObstacleProbe` (not serialized, same life rules as `CollisionField`). The field stage of the mover queries it before the field, with the candidate root, at each trial of the same bisection: exact contact, advance per axis, no sliding. The contact report publishes per axis the obstacle of the last blocked trial (`H1Obstacle`/`H2Obstacle`). Only the field stage is filtered (neither the rigid sweep nor the stair step consults the probe), only the arrival point of each trial is tested, and the probe draws its obstacles in the physics debug view (`DrawDebug`).
 
 ---
 
-## 2. Ce que font les moteurs modernes
+## 2. What modern engines do
 
-| Moteur | Modèle | À retenir | À éviter |
+> Taken as written; not checked against code (see the introduction).
+
+| Engine | Model | Keep | Avoid |
 |---|---|---|---|
-| Unity | Deux piles parallèles (PhysX 3D / Box2D 2D), matrice de layers | Simplicité de la matrice layer × layer | Le fork 2D/3D intégral : API doublée, 2.5D orphelin |
-| Unreal | Une seule sim 3D ; canaux + réponses (`Ignore`/`Overlap`/`Block`) + **profils nommés** ; corps = agrégat de formes posées | Le modèle sémantique le plus complet ; profils nommés = sérialisation stable et édition centrale | La matrice de réponses complète peut être surdimensionnée |
-| Godot | Serveurs 2D/3D séparés ; corps + nœuds `CollisionShape` (ressource de forme + pose) ; `layer`/`mask` asymétriques | La séparation **ressource de forme / nœud d'attachement** ; layer (ce que je suis) vs mask (ce que je scanne) | Encore un fork 2D/3D |
-| Stride | Descripteurs de formes (liste → compound) ; groupes + flags | L'ascendant direct du code de CasaEngine : sa couche *descripteurs* est le chaînon que la fixture occupe ici | — |
-| Box2D | body / **fixture** (forme + matériau + filtre + sensor) | Le concept de fixture | — |
-| Moteurs de genre (CrossCode, ARPG classiques) | Espace logique `(x, y_sol, z_élévation)` ≠ espace écran ; terrain = heightfield de tuiles interrogé analytiquement ; entités = AABB | Simulation ≠ rendu comme donnée de premier ordre ; séparation **volumes / champs** | Figer la projection en dur dans le gameplay |
-| Jeux de combat (frame data) | Boîtes typées keyframées sur l'animation ; overlap pur, hors solveur ; attribution par boîte | Timelines de fixtures ; identité de la boîte dans l'événement | Faire passer les hitboxes par le solveur |
+| Unity | Two parallel stacks (PhysX 3D / Box2D 2D), layer matrix | The simplicity of the layer x layer matrix | The full 2D/3D fork: doubled API, orphaned 2.5D |
+| Unreal | One 3D sim; channels + responses (`Ignore`/`Overlap`/`Block`) + **named profiles**; body = aggregate of posed shapes | The most complete semantic model; named profiles = stable serialization and central editing | The full response matrix can be oversized |
+| Godot | Separate 2D/3D servers; bodies + `CollisionShape` nodes (shape resource + pose); asymmetric `layer`/`mask` | The separation of **shape resource / attachment node**; layer (what I am) vs mask (what I scan) | Yet another 2D/3D fork |
+| Stride | Shape descriptors (list to compound); groups + flags | The direct ancestor of the CasaEngine code: its *descriptors* layer is the link the fixture fills here | - |
+| Box2D | body / **fixture** (shape + material + filter + sensor) | The fixture concept | - |
+| Genre engines (CrossCode, classic ARPGs) | Logical space `(x, ground_y, z_elevation)` different from screen space; terrain = tile heightfield queried analytically; entities = AABB | Simulation different from render as first-class data; **volumes / fields** separation | Freezing the projection in gameplay |
+| Fighting games (frame data) | Typed boxes keyframed on the animation; pure overlap, outside the solver; per-box attribution | Fixture timelines; box identity in the event | Running hitboxes through the solver |
 
-Trois leçons transversales :
+Three cross-cutting lessons:
 
-1. **Tous convergent vers shape / fixture / body / world.** CasaEngine a les quatre couches : `Shape3d`,
-   `ColliderFixture`, `PhysicsBody` et `IPhysicsWorld`.
-2. **Le fork 2D/3D est l'erreur historique la plus chère** (Unity la paie encore). La simulation
-   unique + contraintes de plan est le chemin moderne — et c'est le choix de CasaEngine, qui n'a
-   qu'un backend, bepuphysics2.
-3. **La sémantique de collision doit être des données de projet nommées** (canaux, profils), pas
-   des enums backend ni des booléens épars.
+1. **They all converge on shape / fixture / body / world.** CasaEngine has the four layers: `Shape3d`, `ColliderFixture`, `PhysicsBody` and `IPhysicsWorld`.
+2. **The 2D/3D fork is the costliest historical mistake** (Unity still pays for it). A single simulation plus plane constraints is the modern path, and the choice of CasaEngine, which has one backend, bepuphysics2.
+3. **Collision semantics must be named project data** (channels, profiles), not backend enums nor scattered booleans.
 
 ---
 
-## 3. Les décisions
+## 3. The decisions
 
-### D1 — Une seule simulation, en 3D ; la dimensionnalité est une politique
+### D1 - One simulation, in 3D; dimensionality is a policy
 
-Le moteur ne crée jamais de seconde pile « 2D ». Un jeu 2D utilise la simulation 3D avec un
-verrouillage de plan ; un jeu 2.5D y ajoute un mapping d'espace ; un jeu 3D est le cas identité.
-Le coût de la 3D pour un jeu 2D est marginal : même broadphase, narrowphase box-box triviale. Les
-leviers sont `LinearFactor = (1,1,0)` + `AngularFactor = (0,0,1)`, que `Planar2d` fournit par défaut.
+The engine never creates a second "2D" stack. A 2D game uses the 3D simulation with a plane lock; a 2.5D game adds a space mapping; a 3D game is the identity case. The cost of 3D for a 2D game is marginal: same broadphase, trivial box-box narrow phase. The levers are `LinearFactor = (1,1,0)` + `AngularFactor = (0,0,1)`, which `Planar2d` provides by default.
 
-### D2 — Quatre couches : Shape, Fixture, Body, World
+### D2 - Four layers: Shape, Fixture, Body, World
 
 ```text
-Shape    géométrie pure, immuable, partageable, SANS pose        Shape3d
-Fixture  forme + pose locale + sémantique (profil, tag)          ColliderFixture
-Body     type de mouvement + pose de simulation + N fixtures     PhysicsBody (un corps par profil, voir §1)
-World    broadphase, dispatch, requêtes, événements, politiques  IPhysicsWorld / PhysicsWorld / BepuPhysicsEngine
+Shape    pure geometry, immutable, shareable, WITHOUT a pose      Shape3d
+Fixture  shape + local pose + semantics (profile, tag)            ColliderFixture
+Body     movement type + simulation pose + N fixtures             PhysicsBody (one body per profile, see section 1)
+World    broadphase, dispatch, queries, events, policies          IPhysicsWorld / PhysicsWorld / BepuPhysicsEngine
 ```
 
-- `Shape3d` est l'unique vocabulaire public des volumes ; aucune forme ne porte de pose.
-- `Shape2d` reste l'authoring 2D et s'abaisse vers `Shape3d` par la politique d'espace du monde
-  (`SimulationSpacePolicy.Lower`, profondeur d'extrusion `ExtrusionDepth`).
-- `Collision2d` est la fixture d'authoring 2D : forme pure + pose + profil + tag.
-- Le backend filtre par collidable (corps ou static) via `AllowContactGeneration`, pas par enfant de
-  compound ; le runtime regroupe donc les fixtures par profil, et une entité qui porte à la fois une
-  hurtbox et une hitbox d'attaque possède plusieurs corps. C'est un détail d'implémentation du
-  backend, pas du modèle de données.
+- `Shape3d` is the single public vocabulary of volumes; no shape carries a pose.
+- `Shape2d` stays the 2D authoring vocabulary and is lowered to `Shape3d` by the world's space policy (`SimulationSpacePolicy.Lower`, extrusion depth `ExtrusionDepth`).
+- `Collision2d` is the 2D authoring fixture: pure shape + pose + profile + tag.
+- The backend filters per collidable (body or static) through `AllowContactGeneration`, not per compound child; the runtime therefore groups fixtures by profile, and an entity that carries both a hurtbox and an attack hitbox owns several bodies. This is a backend implementation detail, not part of the data model.
 
-### D3 — Canaux, réponses, profils nommés
+### D3 - Channels, responses, named profiles
 
-Modèle Unreal réduit à l'essentiel ; types et valeurs réservées décrits au §1. Mapping backend : canal
-→ bit de groupe ; masque broadphase = canaux dont la réponse ≠ `Ignore`
-(`CollisionProfileTable.Resolve`). Un profil qui ne bloque rien est un capteur : `ComputeMaterial`
-n'émet pas de contrainte, le corps garde ses contacts et ses événements. `Attack`/`Defense` sont les
-canaux `AttackVolume`/`DamageableVolume` + un `Tag` de fixture ; les couleurs de debug viennent du
-profil.
+The Unreal model reduced to the essentials; reserved types and values are described in section 1. Backend mapping: channel to group bit; broadphase mask = channels whose response is not `Ignore` (`CollisionProfileTable.Resolve`). A profile that blocks nothing is a sensor: `ComputeMaterial` emits no constraint, the body keeps its contacts and events. `Attack`/`Defense` are the `AttackVolume`/`DamageableVolume` channels + a fixture `Tag`; debug colours come from the profile.
 
-### D4 — L'espace de simulation est une politique du monde
+### D4 - The simulation space is a world policy
 
-Le pendant physique de la règle de rendu. Un monde déclare sa politique (`space_policy`) ; composants
-et assets n'en savent rien. Sous une politique non-identité, **le corps physique lit la pose
-logique, jamais une pose de rendu projetée** : l'entité possède une pose logique canonique, et les
-visuels projetés sont attachés sous un `RenderProjectionComponent`. Le tri visuel appartient au
-chantier [tilemaps-gestion-profondeur.md](tilemaps-gestion-profondeur.md) : la politique fournit
-l'élévation, elle ne trie pas.
+The physics counterpart of the render rule. A world declares its policy (`space_policy`); components and assets know nothing about it. Under a non-identity policy, **the physics body reads the logical pose, never a projected render pose**: the entity owns a canonical logical pose, and the projected visuals are attached under a `RenderProjectionComponent`. Visual sorting belongs to the work item [tilemaps-gestion-profondeur.md](tilemaps-gestion-profondeur.md): the policy provides the elevation, it does not sort.
 
-### D5 — Deux familles de colliders : volumes et champs
+### D5 - Two families of colliders: volumes and fields
 
 ```text
-Volumes   fixtures discrètes dans le broadphase          entités, props, triggers, hitboxes
-Champs    données denses d'environnement, interrogées    heightfield de tuiles, walkability,
-          analytiquement, JAMAIS bakées en corps          pentes, murs
+Volumes   discrete fixtures in the broadphase            entities, props, triggers, hitboxes
+Fields    dense environment data, queried                tile heightfield, walkability,
+          analytically, NEVER baked into bodies          slopes, walls
 ```
 
-Les jeux à tuiles résolvent le mouvement contre une grille par lookup O(1), pas contre des milliers
-de boîtes statiques ; les pentes et le step-up ne sont pas de la géométrie, ce sont des règles. Voir
-« Champs de collision » au §1 pour l'API livrée, le mover et ses obstacles.
+Tile games resolve movement against a grid by an O(1) lookup, not against thousands of static boxes; slopes and step-up are not geometry, they are rules. See "Collision fields" in section 1 for the shipped API, the mover and its obstacles.
 
-### D6 — Les fixtures sont animables par la timeline
+### D6 - Fixtures are animatable by the timeline
 
-Un asset d'animation porte une **timeline de sets de fixtures** (keyframes `Step`, émis au changement :
-le cas « hitbox constante » coûte un seul keyframe). `AnimatedSpriteComponent` échange le set actif au
-changement de keyframe : corps préconstruits et mis en cache par set, groupés par profil, zéro
-allocation en régime permanent. Les contacts portent le `Tag` de la fixture en contact
-(`ContactPoint.FixtureTagA`/`FixtureTagB`) : le gameplay attribue « l'épée a touché la tête », pas
-« l'entité A a touché l'entité B ». Ce chemin est le seul : il n'existe plus de collision par sprite
-id.
+An animation asset carries a **timeline of fixture sets** (`Step` keyframes, emitted on change: the "constant hitbox" case costs a single keyframe). `AnimatedSpriteComponent` swaps the active set on a keyframe change: bodies prebuilt and cached per set, grouped by profile, zero allocation in the steady state. Contacts carry the `Tag` of the fixture in contact (`ContactPoint.FixtureTagA`/`FixtureTagB`): gameplay attributes "the sword hit the head", not "entity A hit entity B". This path is the only one: there is no more collision by sprite id.
 
 ---
 
-## 4. Limites et points d'attention
+## 4. Limits and points of attention
 
-- `PhysicsEngineSettings` (`Flags`, `Gravity`, `MaxSubSteps`, `FixedTimeStep`, `SpacePolicy`,
-  `CollisionProfiles`) est global (`GameSettings.PhysicsEngineSettings`, statique) ; seule la
-  politique d'espace est choisie par monde. `Gravity` vaut `(0, -9.87, 0)` par défaut.
-  `PhysicsEngineFlags.CollisionsOnly` existe dans l'enum mais n'est lu par aucun code du moteur ;
-  seul `ContinuousCollisionDetection` l'est (`BepuPhysicsEngine`).
-- L'abaissement du cercle donne une sphère de même rayon (épaisseur `2r`) ; celui du rectangle une
-  boîte de profondeur `ExtrusionDepth` (défaut `1`) : deux colliders 2D d'une même scène n'ont pas la
-  même épaisseur.
-- Un sweep ne renseigne pas `HitResult.Tag` pour un compound touché (voir §1).
-- Un composant 2D créé à la main sous un monde `Identity3d` doit poser `LinearFactor` et
-  `AngularFactor` lui-même.
-- Les corps de tuiles sont des corps statiques par tuile ; un terrain dense est un champ, pas des
-  volumes, mais aucun champ n'est dérivé des tuiles.
+- `PhysicsEngineSettings` (`Flags`, `Gravity`, `MaxSubSteps`, `FixedTimeStep`, `SpacePolicy`, `CollisionProfiles`) is global (`GameSettings.PhysicsEngineSettings`, static); only the space policy is chosen per world. `Gravity` is `(0, -9.87, 0)` by default ([D8](../audits/retrodoc-review-physics-and-collision.md) of the review notes that the design notes write -9.81 and other settings use 9.81). `PhysicsEngineFlags.CollisionsOnly` exists in the enum but is read by no engine code; only `ContinuousCollisionDetection` is (`BepuPhysicsEngine`).
+- The lowering of a circle gives a sphere of the same radius (thickness `2r`); that of a rectangle gives a box of depth `ExtrusionDepth` (default `1`): two 2D colliders of one scene do not have the same thickness.
+- A sweep does not fill `HitResult.Tag` for a compound it hits (see section 1).
+- A 2D component created by hand under an `Identity3d` world must set `LinearFactor` and `AngularFactor` itself.
+- Tile bodies are static bodies per tile; a dense terrain is a field, not volumes, but no field is derived from tiles.
 
-## 5. Contraintes de performance
+## 5. Performance constraints
 
 ```text
-- corps préconstruits et mis en cache par set de fixtures ; le swap n'alloue rien ;
-- pas de rebuild de compound par frame : échanger des corps préparés, pas reconstruire ;
-- ProfileName résolu en index à la création du corps ; jamais de lookup string dans Update ;
-- les pools d'événements de BepuPhysicsEngine (piles de listes de collisions et de contacts) sont réutilisés ;
-- ordre d'itération des fixtures stable (listes ordonnées) : déterminisme du pas fixe préservé ;
-- les champs (ICollisionField) sont des lookups O(1) sans allocation.
+- bodies prebuilt and cached per fixture set; the swap allocates nothing;
+- no compound rebuild per frame: swap prepared bodies, do not rebuild;
+- ProfileName resolved to an index when the body is created; never a string lookup in Update;
+- the event pools of BepuPhysicsEngine (stacks of collision and contact lists) are reused;
+- stable fixture iteration order (ordered lists): determinism of the fixed step preserved;
+- fields (ICollisionField) are O(1) lookups without allocation.
 ```
 
-## Ce qu'il ne faut pas faire
+## What not to do
 
 ```text
-- Ne pas créer une seconde pile physique « 2D » : API doublée, 2.5D orphelin (l'écueil Unity).
-- Ne pas mettre de logique d'espace ou de projection dans les composants ou les assets
-  (miroir de la règle de rendu).
-- Ne pas donner de pose à Shape3d : la pose appartient à la fixture.
-- Ne pas exposer les types du backend (Bepu) dans les API gameplay.
-- Ne pas garder de double chemin legacy.
-- Ne pas encoder la sémantique gameplay en booléens ou en couleurs : canaux, profils, tags.
-- Ne pas asservir la pose physique à la pose de rendu sous une politique non-identité.
-- Ne pas baker un terrain dense en corps statiques : c'est un champ, pas des volumes.
-- Ne pas résoudre les hitboxes dans le solveur : overlap + événements, et rien d'autre.
-- Ne pas attribuer les hits sans identité de fixture stable.
+- Do not create a second "2D" physics stack: doubled API, orphaned 2.5D (the Unity pitfall).
+- Do not put space or projection logic in components or assets (mirror of the render rule).
+- Do not give Shape3d a pose: the pose belongs to the fixture.
+- Do not expose backend (Bepu) types in the gameplay APIs.
+- Do not keep a legacy double path.
+- Do not encode gameplay semantics in booleans or colours: channels, profiles, tags.
+- Do not tie the physics pose to the render pose under a non-identity policy.
+- Do not bake a dense terrain into static bodies: it is a field, not volumes.
+- Do not resolve hitboxes in the solver: overlap + events, nothing else.
+- Do not attribute hits without a stable fixture identity.
 ```
 
-## Voir aussi
+## See also
 
-- [rendering-2d-3d-spaces.md](rendering-2d-3d-spaces.md) — la règle jumelle côté rendu : l'espace
-  d'affichage est décidé par la caméra.
-- [tilemaps-gestion-profondeur.md](tilemaps-gestion-profondeur.md) — le tri visuel 2D ; consomme
-  l'élévation, ne la simule pas ; sépare déjà collision et ordre visuel.
-- [character-controller-features.md](character-controller-features.md) — le consommateur des
-  requêtes, champs et sweeps décrits ici.
+- [rendering-2d-3d-spaces.md](rendering-2d-3d-spaces.md) - the twin rule on the render side: the display space is decided by the camera.
+- [tilemaps-gestion-profondeur.md](tilemaps-gestion-profondeur.md) - 2D visual sorting; consumes the elevation, does not simulate it; already separates collision from visual order.
+- [character-controller-features.md](character-controller-features.md) - the consumer of the queries, fields and sweeps described here.
+- [physics-and-collision.md](physics-and-collision.md) and [the architecture document](../architecture/physics-and-collision.md) - usage and internals of the system.
