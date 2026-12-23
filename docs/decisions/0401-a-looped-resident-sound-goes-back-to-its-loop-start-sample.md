@@ -1,6 +1,6 @@
 # ADR-0401: A looped resident sound goes back to its loop-start sample
 
-- **Status**: Proposed
+- **Status**: Accepted (by the author on 2026-12-23, after listening; the number is provisional until the merge)
 - **Date**: 2026-12-23
 - **Source**: this chantier: `openspec/changes/add-resident-sound-loop-start/` (proposal and design; plan and its four recommendations approved by the author on 2026-12-23). Supersedes in part ADR-0074: a resident sound no longer ignores the key, and the sound Inspector shows it.
 

@@ -910,4 +910,5 @@ per second, then `Audio stress done: backend=… seconds=60 underruns=… gc=…
 - Tests: `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj --no-build --filter "FullyQualifiedName~CasaEngine.Tests.Audio"`: 1490 passed, 0 failed.
 - Demo: the audio demo was started from a temporary copy of its output folder, once with a screenshot and once in stress mode for 60 s. [The capture](../images/engine/audio-engine-demo-hud.png) was taken again with the `X` key line, from the output folder itself.
 - Loop start of resident sounds (2026-12-23): `AudioService.PlaySoundCore` and `ApplyLoopStart` read; `ResidentSoundLoopStartTests` renders the loop on the software backend. In the demo, `X` started a voice on the software backend; on the MonoGame backend it started one too and the log had the warning once.
-- Manual check missing: what any of this sounds like (levels, clicks, balance, reverb tone, fades, loop seam), on either backend.
+- Loop seam of a resident sound: accepted by the author on 2026-12-23 (demo key `X`, and two sounds in the editor).
+- Manual check missing: what the rest sounds like (levels, clicks, balance, reverb tone, fades, loop seam of a stream), on either backend.

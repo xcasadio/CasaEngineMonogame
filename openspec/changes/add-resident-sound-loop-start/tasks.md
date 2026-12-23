@@ -37,7 +37,7 @@ Règle de l'auteur : « il faut implémenter le jeu et les features comme si on 
 
 ## 2. Éditeur
 
-- [ ] 🧪 2.1 Ajouter la ligne « Loop start » à `SoundAssetInspectorPanel`, et la clé à `sound.get` et `sound.set_property` (design, décision 6). Mettre à jour `docs/editor/audio-editor.md`.
+- [x] ✅ 2.1 Ajouter la ligne « Loop start » à `SoundAssetInspectorPanel`, et la clé à `sound.get` et `sound.set_property` (design, décision 6). Mettre à jour `docs/editor/audio-editor.md`.
   Validation :
   - tests du panneau : lecture, écriture, annulation, ligne inactive sans boucle, valeur au-delà de 2^24 gardée exacte ;
   - tests des commandes à distance : valeur acceptée, valeur négative ou non entière refusée ; la ligne `loop_start_sample` de `Validate_RefusesValuesOutsideTheInspectorBounds` est remplacée ;
@@ -46,11 +46,11 @@ Règle de l'auteur : « il faut implémenter le jeu et les features comme si on 
 
   Fait le 2026-12-23 : build de l'éditeur sans erreur ; tests ciblés (`SoundAsset`, `EditorRemoteSound`, `EditorRemoteDoc`) 233/233. Éditeur lancé sur une copie temporaire de `Projects/CutsceneAudioLifetimeSample` : 44101 réglé par `sound.set_property`, -1 refusé, enregistré dans le `.sound`, puis relu dans la ligne « Loop start » (capture de la fenêtre) après un redémarrage de l'éditeur. L'annulation n'est vérifiée que par les tests, et l'aperçu n'a pas été écouté. `check-docs.sh` n'a pas été lancé (trop lent) : contrôle ciblé des liens des documents touchés.
 
-  La tâche reste 🧪 tant que l'auteur n'a pas vu la ligne et écouté l'aperçu.
+  Accord de l'auteur le 2026-12-23 : « boucle OK », en réponse à une phrase qui couvrait la touche `X` de l'Audio demo, deux bruitages réels ouverts dans l'éditeur (`battle-cue-18` et `scene-05-tone-1`) et la ligne « Loop start ».
 
 ## 3. Démo
 
-- [ ] 🧪 3.1 Ajouter à l'Audio demo une touche qui joue et arrête `loop_point_resident_demo.sound` (design, décision 7) : asset, `AssetInfos.json`, `Content.mgcb`, touche libre dans `demos-input.buttonsMapping`, ligne du texte à l'écran et aide. Mettre à jour la table des touches de `docs/engine/audio-system.md`, l'exemple de `docs/engine/audio.md` et `docs/tutorials/sound-and-mixer.md`.
+- [x] ✅ 3.1 Ajouter à l'Audio demo une touche qui joue et arrête `loop_point_resident_demo.sound` (design, décision 7) : asset, `AssetInfos.json`, `Content.mgcb`, touche libre dans `demos-input.buttonsMapping`, ligne du texte à l'écran et aide. Mettre à jour la table des touches de `docs/engine/audio-system.md`, l'exemple de `docs/engine/audio.md` et `docs/tutorials/sound-and-mixer.md`.
   Validation :
   - build de `CasaEngine.MonoGame.sln`, tests des touches de la démo (`KeyPositionBindingTests`) verts ;
   - démo lancée une fois ; un essai avec `CASAENGINE_AUDIO_BACKEND=MonoGame` montre un seul avertissement ;
@@ -60,7 +60,7 @@ Règle de l'auteur : « il faut implémenter le jeu et les features comme si on 
 
   Pour écouter : lancer `CasaEngine.Demos/bin/Debug/net9.0-windows/CasaEngine.Demos.exe`, ouvrir « Audio demo », appuyer sur `X` (son résident), puis comparer avec la touche `A` d'un clavier AZERTY (position `Q`, musique).
 
-  La tâche reste 🧪 tant que l'auteur n'a pas écouté : 440 Hz une seule fois, puis des bips sans trou ni claquement, comme avec la touche de la musique.
+  Attendu à l'écoute : 440 Hz une seule fois, puis des bips sans trou ni claquement, comme avec la touche de la musique. Même accord de l'auteur qu'en 2.1 : « boucle OK ».
 
 ## 4. Intégration
 
@@ -72,10 +72,10 @@ Règle de l'auteur : « il faut implémenter le jeu et les features comme si on 
   - `openspec validate --all` : 11 sur 11 ;
   - `check-docs.sh` n'a pas été lancé (trop lent) : contrôle ciblé des liens des documents touchés, sans écart ;
   - relecture indépendante du code : **CONFIRMED**, cinq remarques mineures. Corrigé : deux tests passaient sans la fonction. Laissé : l'avertissement de valeur invalide est limité à un toutes les 5 s, tous sons confondus, comme pour la musique (documenté) ; l'avertissement unique du backend MonoGame n'est vu que dans la démo, pas par un test ; la ligne « Loop start » est inactive pour un son que seul l'appelant met en boucle ; à une position non entière, le mixeur interpole le premier échantillon de la région avec la fin de la boucle, même au premier passage (défaut antérieur, un ou deux échantillons) ;
-  - relecture indépendante des documents : `audio-system.md` et `audio-editor.md` **REFUTED**, les autres **CONFIRMED**. Les deux écarts majeurs et les écarts mineurs retenus sont corrigés ; les documents corrigés n'ont pas été relus une seconde fois.
+  - relecture indépendante des documents : `audio-system.md` et `audio-editor.md` **REFUTED**, les autres **CONFIRMED**. Les deux écarts majeurs et les écarts mineurs retenus sont corrigés ; les passages corrigés de ces deux pages ont ensuite été relus contre le code par l'agent qui les a écrits, sans écart (relecture non indépendante).
 
 ## Workflow follow-up
 
-- Écoute de l'auteur (tâches 2.1 et 3.1).
-- Passage de l'ADR à `Accepted` après cette écoute.
+- Fait le 2026-12-23 : accord de l'auteur sur 2.1 et 3.1, ADR-0401 passé à `Accepted`.
+- Numéro de l'ADR provisoire : à confirmer à la fusion.
 - Archivage du changement après la fusion. Le dépôt dbz-legends-decomp met alors à jour son sous-module pour `add-battle-sound-conversion`.

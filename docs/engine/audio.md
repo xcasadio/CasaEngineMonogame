@@ -170,7 +170,7 @@ Other limits (from the code and from [audio-system.md](audio-system.md) section 
 - The bus volumes of the player are not saved.
 - A cutscene has no action that stops a single sound.
 
-Not checked: the sound itself (levels, clicks, balance, reverb tone, latency by ear), the behaviour on another machine or device, and the MonoGame backend beyond one run of the demo (start, and the loop point of a resident sound). `manual check missing`.
+The author accepted the loop of a resident sound on 2026-12-23. Not checked: the rest of the sound itself (levels, clicks, balance, reverb tone, latency by ear), the behaviour on another machine or device, and the MonoGame backend beyond one run of the demo (start, and the loop point of a resident sound). `manual check missing`.
 
 ## Performance
 

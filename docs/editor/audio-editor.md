@@ -179,7 +179,7 @@ No shortcut is specific to the audio tools.
 - The Inspector has no row for parameter bindings; they are edited in the `.sound` file.
 - The preview of a streaming sound is a copy that keeps volume, pitch, loop and loop start but routes to the Editor bus; the spatial settings, variations, priority and exclusion group are not previewed.
 - The waveform draws the main audio file only, not the variations.
-- Not verified: the sound of any preview, of the mixer and of the effects; the clicks on **Play** and **Stop**; the live mixer banner "Live: changes are applied to the mixer" and the play-session lock banner (read from `AudioMixerPanel` only, the replay mixer was not the project mixer, and `play.start` was not run).
+- The author accepted the loop start of resident sounds on 2026-12-23, on two sounds opened in the editor and on the **Loop start** row. Not verified: the sound of any other preview, of the mixer and of the effects; the clicks on **Play** and **Stop**; the live mixer banner "Live: changes are applied to the mixer" and the play-session lock banner (read from `AudioMixerPanel` only, the replay mixer was not the project mixer, and `play.start` was not run).
 
 ## Screenshots
 

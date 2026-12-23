@@ -402,7 +402,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0395](0395-declared-attach-points-are-not-skeleton-bones.md) | Declared attach points are not skeleton bones | Proposed | 2026-12-23 |
 | [ADR-0396](0396-effect-anchor-axes-and-mesh-position-tracks.md) | Effect anchors choose the source of their axes, and effect meshes take a position track | Proposed | 2026-12-22 |
 | [ADR-0397](0397-hdr-colours-for-effect-meshes-and-particles.md) | HDR colours for effect meshes and particles | Proposed | 2026-12-22 |
-| [ADR-0401](0401-a-looped-resident-sound-goes-back-to-its-loop-start-sample.md) | A looped resident sound goes back to its loop-start sample (supersedes ADR-0074 in part) | Proposed | 2026-12-23 |
+| [ADR-0401](0401-a-looped-resident-sound-goes-back-to-its-loop-start-sample.md) | A looped resident sound goes back to its loop-start sample (supersedes ADR-0074 in part) | Accepted | 2026-12-23 |
 
 Renumbering of 2026-11-20: the two local camera records were numbered ADR-0144 and ADR-0145 until origin/main, which had published other decisions under those numbers, was merged. A camera record still written on an unmerged branch follows the same shift of three (0146 becomes 0149, 0147 becomes 0150).
 
