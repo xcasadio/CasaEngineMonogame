@@ -58,14 +58,67 @@ public readonly record struct AnimationEventAsset(float TimeSeconds, string Even
 
 /// <summary>
 /// <c>sound</c> object of an animation event, as written in the file (ADR-0408): keys <c>sound_asset_id</c>,
-/// <c>volume</c>, <c>bone</c>, <c>follow</c> and <c>group</c>. Validated when a skeletal clip is built from it.
+/// <c>volume</c>, <c>bone</c>, <c>follow</c>, <c>group</c> and <c>surfaces</c> (ADR-0418). Validated when a skeletal clip
+/// is built from it.
 /// </summary>
 public sealed record AnimationEventSoundAsset(
     Guid SoundAssetId,
     float Volume = 1f,
     string BoneName = "",
     bool Follow = false,
-    string Group = "");
+    string Group = "")
+{
+    /// <summary>
+    /// Entries of the <c>surfaces</c> key (ADR-0418), in the order of the file: the sound played instead of
+    /// <see cref="SoundAssetId"/> on a ground of that surface tag. Empty by default; never null.
+    /// </summary>
+    public IReadOnlyList<AnimationEventSurfaceSoundAsset> Surfaces { get; init; } = Array.Empty<AnimationEventSurfaceSoundAsset>();
+
+    /// <summary>Equal when every key is equal, the <see cref="Surfaces"/> compared entry by entry.</summary>
+    public bool Equals(AnimationEventSoundAsset other)
+    {
+        if (ReferenceEquals(this, other))
+        {
+            return true;
+        }
+
+        if (other is null
+            || SoundAssetId != other.SoundAssetId
+            || !Volume.Equals(other.Volume)
+            || !string.Equals(BoneName, other.BoneName, StringComparison.Ordinal)
+            || Follow != other.Follow
+            || !string.Equals(Group, other.Group, StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        var surfaces = Surfaces ?? Array.Empty<AnimationEventSurfaceSoundAsset>();
+        var otherSurfaces = other.Surfaces ?? Array.Empty<AnimationEventSurfaceSoundAsset>();
+        if (surfaces.Count != otherSurfaces.Count)
+        {
+            return false;
+        }
+
+        for (var index = 0; index < surfaces.Count; index++)
+        {
+            if (!Equals(surfaces[index], otherSurfaces[index]))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    public override int GetHashCode()
+        => HashCode.Combine(SoundAssetId, Volume, BoneName, Follow, Group, Surfaces?.Count ?? 0);
+}
+
+/// <summary>
+/// One entry of the <c>surfaces</c> of an event sound, as written in the file (ADR-0418): keys <c>surface</c> (a surface tag
+/// of the ground) and <c>sound_asset_id</c> (the <c>.sound</c> played on that surface).
+/// </summary>
+public sealed record AnimationEventSurfaceSoundAsset(string Surface, Guid SoundAssetId);
 
 public static class AnimationClipAssetJsonSerializer
 {

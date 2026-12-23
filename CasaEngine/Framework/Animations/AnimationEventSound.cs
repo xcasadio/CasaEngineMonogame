@@ -26,4 +26,22 @@ public sealed record AnimationEventSound(
 
     /// <summary>The loaded <c>.sound</c>, null when it could not be loaded: nothing is played then.</summary>
     public SoundAsset SoundAsset { get; init; }
+
+    /// <summary>
+    /// Sounds played instead of this one on a ground of their surface tag (ADR-0418), in the order of the file. Empty by
+    /// default; never null. The tags of two entries never differ only by case.
+    /// </summary>
+    public IReadOnlyList<AnimationEventSurfaceSound> Surfaces { get; init; } = Array.Empty<AnimationEventSurfaceSound>();
+}
+
+/// <summary>
+/// Sound an <see cref="AnimationEventSound"/> plays on a ground whose surface tag equals <see cref="Surface"/>, compared
+/// without case (ADR-0418). The volume, bone, follow and group are the ones of the event sound.
+/// </summary>
+/// <param name="Surface">Surface tag of the ground, not empty.</param>
+/// <param name="SoundAssetId">Id of the <c>.sound</c> asset to play on that surface.</param>
+public sealed record AnimationEventSurfaceSound(string Surface, Guid SoundAssetId)
+{
+    /// <summary>The loaded <c>.sound</c>, null when it could not be loaded: nothing is played on that surface then.</summary>
+    public SoundAsset SoundAsset { get; init; }
 }

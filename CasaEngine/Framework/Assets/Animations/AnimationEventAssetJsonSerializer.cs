@@ -11,6 +11,8 @@ public static class AnimationEventAssetJsonSerializer
     private const string BoneKey = "bone";
     private const string FollowKey = "follow";
     private const string GroupKey = "group";
+    private const string SurfacesKey = "surfaces";
+    private const string SurfaceKey = "surface";
 
     public static JObject Save(AnimationEventAsset animationEvent)
     {
@@ -81,6 +83,23 @@ public static class AnimationEventAssetJsonSerializer
             node[GroupKey] = sound.Group;
         }
 
+        // ADR-0418: written only when not empty, in the order of the entries.
+        if (sound.Surfaces is { Count: > 0 })
+        {
+            var surfaces = new JArray();
+            for (var index = 0; index < sound.Surfaces.Count; index++)
+            {
+                var surface = sound.Surfaces[index];
+                surfaces.Add(new JObject
+                {
+                    [SurfaceKey] = surface.Surface,
+                    [SoundAssetIdKey] = surface.SoundAssetId.ToString(),
+                });
+            }
+
+            node[SurfacesKey] = surfaces;
+        }
+
         return node;
     }
 
@@ -101,10 +120,63 @@ public static class AnimationEventAssetJsonSerializer
             ReadVolume(node[VolumeKey], eventName),
             ReadString(node[BoneKey], BoneKey, eventName),
             ReadFollow(node[FollowKey], eventName),
-            ReadString(node[GroupKey], GroupKey, eventName));
+            ReadString(node[GroupKey], GroupKey, eventName))
+        {
+            Surfaces = ReadSurfaces(node[SurfacesKey], eventName),
+        };
+    }
+
+    private static IReadOnlyList<AnimationEventSurfaceSoundAsset> ReadSurfaces(JToken token, string eventName)
+    {
+        if (token == null || token.Type == JTokenType.Null)
+        {
+            return Array.Empty<AnimationEventSurfaceSoundAsset>();
+        }
+
+        if (token is not JArray array)
+        {
+            throw new FormatException($"Animation event '{eventName}': key '{SoundKey}.{SurfacesKey}' must be an array.");
+        }
+
+        if (array.Count == 0)
+        {
+            return Array.Empty<AnimationEventSurfaceSoundAsset>();
+        }
+
+        var surfaces = new AnimationEventSurfaceSoundAsset[array.Count];
+        for (var index = 0; index < array.Count; index++)
+        {
+            var entryKey = $"{SoundKey}.{SurfacesKey}[{index}]";
+            if (array[index] is not JObject entry)
+            {
+                throw new FormatException($"Animation event '{eventName}': key '{entryKey}' must be an object.");
+            }
+
+            var surfaceToken = entry[SurfaceKey];
+            string surface;
+            if (surfaceToken == null || surfaceToken.Type == JTokenType.Null)
+            {
+                surface = string.Empty;
+            }
+            else if (surfaceToken.Type == JTokenType.String)
+            {
+                surface = surfaceToken.Value<string>() ?? string.Empty;
+            }
+            else
+            {
+                throw new FormatException($"Animation event '{eventName}': key '{entryKey}.{SurfaceKey}' must be a string.");
+            }
+
+            surfaces[index] = new AnimationEventSurfaceSoundAsset(surface, ReadAssetId(entry[SoundAssetIdKey], $"{entryKey}.{SoundAssetIdKey}", eventName));
+        }
+
+        return surfaces;
     }
 
     private static Guid ReadSoundAssetId(JToken token, string eventName)
+        => ReadAssetId(token, $"{SoundKey}.{SoundAssetIdKey}", eventName);
+
+    private static Guid ReadAssetId(JToken token, string key, string eventName)
     {
         if (token == null || token.Type == JTokenType.Null)
         {
@@ -121,7 +193,7 @@ public static class AnimationEventAssetJsonSerializer
             return soundAssetId;
         }
 
-        throw new FormatException($"Animation event '{eventName}': key '{SoundKey}.{SoundAssetIdKey}' is not a valid asset id.");
+        throw new FormatException($"Animation event '{eventName}': key '{key}' is not a valid asset id.");
     }
 
     private static float ReadVolume(JToken token, string eventName)

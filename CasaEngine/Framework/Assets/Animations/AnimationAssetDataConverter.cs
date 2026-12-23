@@ -208,14 +208,80 @@ public static class AnimationAssetDataConverter
         {
             JointIndex = jointIndex,
             SoundAsset = soundAssetResolver?.Invoke(soundAsset.SoundAssetId),
+            Surfaces = CreateSurfaceSounds(animationEvent, soundAsset.Surfaces, clipName, soundAssetResolver),
         };
+    }
+
+    /// <summary>
+    /// Validates and converts the <c>surfaces</c> of an event sound (ADR-0418): a surface that is not blank, a
+    /// <c>sound_asset_id</c> that is not empty, no two surfaces equal without case.
+    /// </summary>
+    private static IReadOnlyList<AnimationEventSurfaceSound> CreateSurfaceSounds(
+        AnimationEventAsset animationEvent,
+        IReadOnlyList<AnimationEventSurfaceSoundAsset> surfaceAssets,
+        string clipName,
+        Func<Guid, SoundAsset> soundAssetResolver)
+    {
+        if (surfaceAssets == null || surfaceAssets.Count == 0)
+        {
+            return Array.Empty<AnimationEventSurfaceSound>();
+        }
+
+        var surfaces = new AnimationEventSurfaceSound[surfaceAssets.Count];
+        for (var index = 0; index < surfaceAssets.Count; index++)
+        {
+            var surfaceAsset = surfaceAssets[index];
+            if (string.IsNullOrWhiteSpace(surfaceAsset?.Surface))
+            {
+                throw new InvalidOperationException(
+                    $"Animation clip '{clipName}', event '{animationEvent.EventName}': key 'sound.surfaces[{index}].surface' is empty.");
+            }
+
+            if (surfaceAsset.SoundAssetId == Guid.Empty)
+            {
+                throw new InvalidOperationException(
+                    $"Animation clip '{clipName}', event '{animationEvent.EventName}': key 'sound.surfaces[{index}].sound_asset_id' is missing or empty.");
+            }
+
+            for (var previous = 0; previous < index; previous++)
+            {
+                if (string.Equals(surfaces[previous].Surface, surfaceAsset.Surface, StringComparison.OrdinalIgnoreCase))
+                {
+                    throw new InvalidOperationException(
+                        $"Animation clip '{clipName}', event '{animationEvent.EventName}': key 'sound.surfaces' lists the surface '{surfaceAsset.Surface}' twice (surfaces are compared without case).");
+                }
+            }
+
+            surfaces[index] = new AnimationEventSurfaceSound(surfaceAsset.Surface, surfaceAsset.SoundAssetId)
+            {
+                SoundAsset = soundAssetResolver?.Invoke(surfaceAsset.SoundAssetId),
+            };
+        }
+
+        return surfaces;
     }
 
     private static AnimationEventSoundAsset CreateEventSoundAsset(AnimationEventSound sound)
     {
-        return sound == null
-            ? null
-            : new AnimationEventSoundAsset(sound.SoundAssetId, sound.Volume, sound.BoneName, sound.Follow, sound.Group);
+        if (sound == null)
+        {
+            return null;
+        }
+
+        var surfaces = Array.Empty<AnimationEventSurfaceSoundAsset>();
+        if (sound.Surfaces is { Count: > 0 })
+        {
+            surfaces = new AnimationEventSurfaceSoundAsset[sound.Surfaces.Count];
+            for (var index = 0; index < surfaces.Length; index++)
+            {
+                surfaces[index] = new AnimationEventSurfaceSoundAsset(sound.Surfaces[index].Surface, sound.Surfaces[index].SoundAssetId);
+            }
+        }
+
+        return new AnimationEventSoundAsset(sound.SoundAssetId, sound.Volume, sound.BoneName, sound.Follow, sound.Group)
+        {
+            Surfaces = surfaces,
+        };
     }
 
     private static void CopyVector3Track(Vector3AnimationTrack sourceTrack, List<Vector3AnimationKeyframeAsset> destinationKeyframes)
