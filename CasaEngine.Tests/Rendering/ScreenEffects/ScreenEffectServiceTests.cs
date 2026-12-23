@@ -505,16 +505,16 @@ public class ScreenEffectServiceTests
     {
         var service = new ScreenEffectService();
 
-        service.StartFadeFrames(0, 0, 0, 255, 0, 0, 0, 255, 0, SpriteBlendMode.AlphaBlend, ScreenWipeEdge.Left, 0f, 0.5f);
+        service.StartFade(0, 0, 0, 255, 0, 0, 0, 255, 0f, SpriteBlendMode.AlphaBlend, ScreenWipeEdge.Left, 0f, 0.5f);
         service.SetOverlay(1, 2, 3, SpriteBlendMode.Additive);
         Assert.Equal(1f, service.Coverage);
 
-        service.StartFadeFrames(0, 0, 0, 255, 0, 0, 0, 255, 0, SpriteBlendMode.AlphaBlend, ScreenWipeEdge.Left, 0f, 0.5f);
+        service.StartFade(0, 0, 0, 255, 0, 0, 0, 255, 0f, SpriteBlendMode.AlphaBlend, ScreenWipeEdge.Left, 0f, 0.5f);
         service.StartFade(0, 0, 0, 255, 255, 255, 1f, SpriteBlendMode.AlphaBlend);
         service.Update(0.5f);
         Assert.Equal(1f, service.Coverage);
 
-        service.StartFadeFrames(0, 0, 0, 255, 0, 0, 0, 255, 0, SpriteBlendMode.AlphaBlend, ScreenWipeEdge.Left, 0f, 0.5f);
+        service.StartFade(0, 0, 0, 255, 0, 0, 0, 255, 0f, SpriteBlendMode.AlphaBlend, ScreenWipeEdge.Left, 0f, 0.5f);
         service.StartFadeFrames(0, 0, 0, 255, 0, 0, 0, 255, 2, SpriteBlendMode.AlphaBlend);
         service.Update(0f);
         Assert.Equal(1f, service.Coverage);
@@ -530,7 +530,7 @@ public class ScreenEffectServiceTests
     public void GetCoveredArea_IsAnchoredToTheEdgeAndRoundedToThePixel(ScreenWipeEdge edge, float coverage, int x, int y, int width, int height)
     {
         var service = new ScreenEffectService();
-        service.StartFadeFrames(0, 0, 0, 255, 0, 0, 0, 255, 0, SpriteBlendMode.AlphaBlend, edge, coverage, coverage);
+        service.StartFade(0, 0, 0, 255, 0, 0, 0, 255, 0f, SpriteBlendMode.AlphaBlend, edge, coverage, coverage);
 
         Assert.True(service.GetCoveredArea(320, 240, out var ax, out var ay, out var aw, out var ah));
         Assert.Equal((x, y, width, height), (ax, ay, aw, ah));
@@ -544,7 +544,7 @@ public class ScreenEffectServiceTests
         Assert.True(service.GetCoveredArea(320, 240, out var x, out var y, out var w, out var h));
         Assert.Equal((0, 0, 320, 240), (x, y, w, h));
 
-        service.StartFadeFrames(0, 0, 0, 255, 0, 0, 0, 255, 0, SpriteBlendMode.AlphaBlend, ScreenWipeEdge.Right, 0f, 0.001f);
+        service.StartFade(0, 0, 0, 255, 0, 0, 0, 255, 0f, SpriteBlendMode.AlphaBlend, ScreenWipeEdge.Right, 0f, 0.001f);
         Assert.False(service.GetCoveredArea(320, 240, out x, out y, out w, out h));
         Assert.Equal((0, 0, 0, 0), (x, y, w, h));
     }

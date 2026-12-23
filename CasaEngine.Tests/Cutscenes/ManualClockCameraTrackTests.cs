@@ -66,7 +66,7 @@ public sealed class ManualClockCameraTrackTests
     {
         using var scene = new Scene(TrackJson(6, 100f));
         var sequence = new SequenceCutsceneActionData();
-        sequence.Actions.Add(new WaitFramesCutsceneActionData { Frames = 3 });
+        sequence.Actions.Add(new WaitCutsceneActionData { Seconds = 3f / Rate });
         sequence.Actions.Add(new PlayCameraTrackCutsceneActionData { EntityName = "Camera" });
 
         scene.Play(sequence);
