@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using CasaEngine.Core.Logging;
 using CasaEngine.Editor.Styling;
 using CasaEngine.EditorServices.ScreenEditor;
@@ -92,6 +93,12 @@ public sealed class UIScreenPreviewPanel
     private MGTextBlock _animationPickText;
     private MGButton _animationPickButton;
     private MGButton _animationPlayButton;
+
+    // ── screen parameters (parameters, ADR-0413) ─────────────────────────
+    // The values chosen for the shown screen, kept while its preview is rebuilt. Never part of the document.
+    private readonly Dictionary<string, string> _chosenParameterValues = new();
+    private UIScreenPreviewParameters _parameters = UIScreenPreviewParameters.None;
+    private MGStackPanel _parameterRow;
 
     // ── drag-to-move / drag-to-resize state ──────────────────────────────
     private DocumentNodeId? _draggingNodeId;
@@ -313,6 +320,10 @@ public sealed class UIScreenPreviewPanel
         _animationRow.TryAddChild(animationResetButton);
 
         toolbar.TryAddChild(_animationRow);
+
+        // ── Screen parameters: one button per parameter, that chooses its next value ──
+        _parameterRow = new MGStackPanel(_window, Orientation.Horizontal) { Spacing = 4, Visibility = Visibility.Collapsed };
+        toolbar.TryAddChild(_parameterRow);
 
         // ── Coordinate display (Q-03) ─────────────────────────────────────
         _coordinateText = new MGTextBlock(_window, string.Empty)
@@ -729,6 +740,7 @@ public sealed class UIScreenPreviewPanel
     private void ShowPreviewWindow(MGWindow previewWindow)
     {
         ReadAnimations(previewWindow);
+        ReadParameters();
         previewWindow.IsHitTestVisible = false;
         _shownPreviewWindow = previewWindow;
         _screenCanvas!.TryRemoveAll();
@@ -913,6 +925,7 @@ public sealed class UIScreenPreviewPanel
             if (isNewAsset)
             {
                 _selectedAnimationIndex = 0;
+                _chosenParameterValues.Clear();
             }
 
             ConfigureWatchers(assetFilePath, sourceXamlPath);
@@ -1072,6 +1085,8 @@ public sealed class UIScreenPreviewPanel
     private void ShowPreviewError(string title, string message, string sourcePath)
     {
         DropAnimations();
+        _parameters = UIScreenPreviewParameters.None;
+        RebuildParameterRow();
 
         var errorPanel = new MGStackPanel(_window, Orientation.Vertical)
         {
@@ -1306,10 +1321,10 @@ public sealed class UIScreenPreviewPanel
         _animationPlayButton.IsEnabled = entry.CanPlay;
     }
 
-    /// <summary>The refused animations, each named, as a suffix of the status line; empty when every one was read.</summary>
+    /// <summary>The refused animations and the parameter markers not found, each named, as a suffix of the status line; empty when every one was read.</summary>
     private string AnimationErrorsStatus()
     {
-        string errors = string.Join(" ", _animations.Errors);
+        string errors = string.Join(" ", _animations.Errors.Concat(_parameters.Errors));
         return errors.Length == 0 ? string.Empty : $" {EscapeMarkup(errors)}";
     }
 
@@ -1352,6 +1367,62 @@ public sealed class UIScreenPreviewPanel
     internal void PlaySelectedAnimationForTests() => PlaySelectedAnimation();
 
     internal void ResetAnimationForTests() => ResetAnimation();
+
+    // ─────────────────────────────────────────────────────────────────────
+    //  Screen parameters (parameters)
+    // ─────────────────────────────────────────────────────────────────────
+
+    /// <summary>Shows the elements of the chosen values on the window just built, the defaults at first.</summary>
+    private void ReadParameters()
+    {
+        _parameters = _currentAsset != null && _currentDocument != null
+            ? UIScreenPreviewParameters.Read(_currentAsset, _currentDocument, _nodeMap, _chosenParameterValues)
+            : UIScreenPreviewParameters.None;
+
+        foreach (string error in _parameters.Errors)
+        {
+            Logs.WriteWarning($"UIScreen preview: {error}");
+        }
+
+        RebuildParameterRow();
+    }
+
+    /// <summary>The row shows only for a screen that declares parameters.</summary>
+    private void RebuildParameterRow()
+    {
+        if (_parameterRow == null)
+        {
+            return;
+        }
+
+        _parameterRow.TryRemoveAll();
+        _parameterRow.Visibility = _parameters.Declared.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+
+        for (int i = 0; i < _parameters.Declared.Count; i++)
+        {
+            int index = i;
+            var valueText = new MGTextBlock(_window, EscapeMarkup(_parameters.ValueOf(i) ?? string.Empty));
+            var button = new MGButton(_window, _ => valueText.Text = EscapeMarkup(ChooseNextParameterValue(index)))
+            {
+                Padding = new Thickness(4, 2, 4, 2),
+            };
+            button.SetContent(valueText);
+            _parameterRow.TryAddChild(new MGTextBlock(_window, EscapeMarkup(_parameters.Declared[i].Name) + ":") { VerticalAlignment = VerticalAlignment.Center });
+            _parameterRow.TryAddChild(button);
+        }
+    }
+
+    /// <summary>A view of the preview, not an edit: neither the document nor the history knows about it.</summary>
+    private string ChooseNextParameterValue(int index)
+    {
+        string value = _parameters.ChooseNext(index);
+        _chosenParameterValues[_parameters.Declared[index].Name] = value;
+        return value;
+    }
+
+    /// <summary>The buttons of the parameter row, for the tests; empty when it is not shown.</summary>
+    internal IReadOnlyList<MGButton> ParameterButtonsForTests
+        => _parameterRow is { Visibility: Visibility.Visible } ? _parameterRow.Children.OfType<MGButton>().ToList() : new List<MGButton>();
 
     // ─────────────────────────────────────────────────────────────────────
     //  Resolution preset

@@ -33,7 +33,8 @@ Toute décision suit cette règle : le jeu et les features s'implémentent comme
 
 ## 4. Éditeur
 
-- [ ] ⏳ 4.1 Ajouter le choix des valeurs à l'aperçu d'écran. Validation : contrôles ; tests de l'aperçu (autre valeur, document non modifié, écran sans paramètre) ; vue dans l'éditeur, 🧪 si elle ne peut pas être faite. Commit : `feat(editor): preview a screen with its parameter values`.
+- [ ] 🧪 4.1 Ajouter le choix des valeurs à l'aperçu d'écran. Validation : contrôles ; tests de l'aperçu (autre valeur, document non modifié, écran sans paramètre) ; vue dans l'éditeur, 🧪 si elle ne peut pas être faite. Commit : `feat(editor): preview a screen with its parameter values`.
+  - **Fait le 2026-12-23, vue dans l'éditeur à faire.** Un bouton par paramètre passe à la valeur suivante. Validation : tests ciblés réussis ; solution de l'éditeur construite sans erreur.
 - [ ] ⏳ 4.2 Proposer les paramètres de l'écran visé dans les propriétés de l'action OpenScreen, avec annulation, et les montrer dans le résumé de l'action. Validation : contrôles ; tests d'édition et d'annulation. Commit : `feat(editor): edit the parameters of the OpenScreen action`.
 
 ## 5. Documentation et revue
