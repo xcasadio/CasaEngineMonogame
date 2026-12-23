@@ -98,6 +98,32 @@ public sealed class UINavigationInputGamePadTests
         Assert.Equal(expected, Focused());
     }
 
+    /// <summary>MGUI gives the focus on the activity of its own gamepad, so a gamepad that is not chosen must not be that one.</summary>
+    [Theory]
+    [InlineData(new[] { PlayerIndex.Four, PlayerIndex.Two }, PlayerIndex.Four)]
+    [InlineData(new[] { PlayerIndex.Two, PlayerIndex.One }, PlayerIndex.One)]
+    [InlineData(null, PlayerIndex.One)]
+    public void TheGamepadMGUIReads_IsAChosenOne(PlayerIndex[]? gamePads, PlayerIndex expected)
+    {
+        _ = new UINavigationInput(_desktop, Mapping(), gamePads == null ? null : UIGamePadSelection.Of(gamePads));
+
+        Assert.Equal(expected, _desktop.InputTracker.GamePad.PlayerIndex);
+    }
+
+    [Fact]
+    public void WithNothingFocused_ACancelOfAnotherGamepad_IsReported()
+    {
+        int cancels = 0;
+        var navigation = new UINavigationInput(_desktop, Mapping(), UIGamePadSelection.All) { CancelNotHandled = () => cancels++ };
+        Settle(navigation);
+        Assert.Null(Focused());
+
+        Hold(PlayerIndex.Two, Buttons.B);
+        Step(navigation);
+
+        Assert.Equal(1, cancels);
+    }
+
     [Fact]
     public void EachGamepadIsReadOncePerUpdate()
     {
@@ -282,8 +308,8 @@ public sealed class UINavigationInputGamePadTests
 
     /// <summary>
     /// MGUI gives the focus on any key, or any button of the one gamepad it reads, before the action is sent: the action
-    /// then acts on that focus. Another gamepad only sends the action, which gives the focus and does nothing else: at once
-    /// for a direction, on the next frame for a confirm.
+    /// then acts on that focus. Another gamepad only sends the action: a direction or a confirm then gives the focus and does
+    /// nothing else, at once for a direction, on the next frame for a confirm.
     /// </summary>
     [Theory]
     [InlineData(Keys.Down, null, "btnB", "btnB", 0)]

@@ -18,11 +18,12 @@
 - **An action is held as long as one gamepad holds it.** It fires when it goes from held by none to held by one, so a second press during the first adds nothing. This is the rule two keys of an action already follow. There is one focus, so there is one repeat timer, started again whenever the set of held inputs changes.
 - **What is ignored until released, and the release point of a half axis, belong to each gamepad.** A button one player holds while a screen opens does not mask the button of another.
 - **Each chosen gamepad is read once, at the start of the update of the UI**, with the dead zone of MGUI's tracker. The one MGUI reads is taken from its tracker. A gamepad that is absent is one at rest: unplugged during a press it releases, plugged again it works without loading anything.
+- **The gamepad MGUI reads is a chosen one.** MGUI gives the focus and leaves pointer mode on the activity of its own gamepad, whoever reads the actions. When the list leaves that gamepad out, `UINavigationInput` makes the tracker read the first of the list, so a gamepad that is not chosen drives nothing.
 
 ## Consequences
 
 - Additive: existing projects and mappings load, save and behave the same. MGUI does not change.
 - The choice is fixed for the whole game. A menu driven only by the player who paused, one focus per player, and telling a command which gamepad ran it are out of scope.
 - Two players who press together both move the one focus.
-- MGUI's own activity still comes from its one gamepad. With nothing focused, a key or a button of that gamepad gives the focus and the action acts on it at once, while the first press of another gamepad only gives the focus. While the screen at the top waits with nothing focused, another gamepad gives no focus. The key case and the other gamepads were measured on a headless desktop; that the first gamepad follows the key case is read in `MGDesktop.Update`.
+- MGUI's own activity still comes from its one gamepad. With nothing focused, a key or a button of that gamepad gives the focus and the action acts on it at once, while the first direction or confirm of another gamepad only gives the focus. Its Cancel and its named entries need no focus and act at once. While the screen at the top waits with nothing focused, another gamepad gives no focus. The key case and the other gamepads were measured on a headless desktop; that the gamepad of MGUI follows the key case is read in `MGDesktop.Update`.
 - No real gamepad was used: the states are injected in the tests.

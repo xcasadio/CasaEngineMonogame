@@ -104,7 +104,7 @@ public sealed class UINavigationInput
     /// <param name="mapping">The actions and their inputs.</param>
     /// <param name="gamePads">
     /// The gamepads every action is read on, whatever gamepad it names. Null: the desktop's own, and an action that names
-    /// another one is refused.
+    /// another one is refused. When they leave the desktop's own out, the desktop reads the first of them from then on.
     /// </param>
     /// <exception cref="InvalidOperationException">The mapping is refused. The message names it and the problem.</exception>
     public UINavigationInput(MGDesktop desktop, ButtonsMapping mapping, UIGamePadSelection gamePads)
@@ -142,6 +142,13 @@ public sealed class UINavigationInput
         _ignoredBindings = new bool[bindings.Count];
 
         desktop.UseRawNavigationInput = false;
+
+        // MGUI still gives the focus and changes its input mode on the activity of its gamepad: it must be a chosen one.
+        var tracker = desktop.InputTracker.GamePad;
+        if (_gamePads != null && Array.IndexOf(_gamePads, tracker.PlayerIndex) < 0)
+        {
+            tracker.PlayerIndex = _gamePads[0];
+        }
     }
 
     /// <summary>
@@ -159,7 +166,7 @@ public sealed class UINavigationInput
 
     /// <summary>
     /// While true, nothing goes from here to the desktop, so a focus that exists stays where it is (ADR-0081). The
-    /// desktop's own auto-focus does not stop: with nothing focused, a key or a button gives the focus. The devices are
+    /// desktop's own auto-focus does not stop: with nothing focused, a key or a button of the gamepad MGUI reads gives the focus. The devices are
     /// still read: an input held here counts as one held when this object was built, so it fires nothing once this
     /// turns false, until it is released.
     /// </summary>
