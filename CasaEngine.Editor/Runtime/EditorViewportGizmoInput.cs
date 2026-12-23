@@ -119,6 +119,22 @@ internal static class EditorViewportGizmoInput
     }
 
     /// <summary>
+    /// True when the keyboard asks to delete the selection this frame: a new press of Delete, with the keyboard focus
+    /// on the view. A held key asks once. A press while the left button holds a gizmo handle is ignored for good: the
+    /// deletion would move the selection to the parent, which the drag would then move without a history entry.
+    /// </summary>
+    public static bool ReadDeleteKey(
+        in KeyboardState current,
+        in KeyboardState previous,
+        bool isKeyboardFocused,
+        ButtonState leftButton,
+        bool isOverHandle)
+    {
+        bool isHandleHeld = isOverHandle && leftButton == ButtonState.Pressed;
+        return isKeyboardFocused && !isHandleHeld && IsNewKeyPress(current, previous, Keys.Delete);
+    }
+
+    /// <summary>
     /// Selection pick of this frame. Without a navigation result (2D views) the left press picks, Ctrl adds and Alt
     /// removes; with one (perspective) a released click picks, Ctrl or Shift adds and nothing removes.
     /// </summary>

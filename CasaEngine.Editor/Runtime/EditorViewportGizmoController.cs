@@ -161,6 +161,9 @@ internal sealed class EditorViewportGizmoController : IDisposable
         }
     }
 
+    /// <summary>Asked at each draw: false hides the gizmo, whatever its selection. Null draws it.</summary>
+    public Func<bool> CanDraw { get; set; }
+
     public EditorHistoryContext HistoryContext { get; set; } = DefaultHistoryContext;
 
     public GizmoMode ActiveMode
@@ -269,7 +272,7 @@ internal sealed class EditorViewportGizmoController : IDisposable
         var overlayPipeline = renderView.Pipeline as OverlayViewPipeline ?? new OverlayViewPipeline();
         overlayPipeline.RenderGizmosAction = (_, _, frame) =>
         {
-            if (!_isSuspended)
+            if (!_isSuspended && (CanDraw == null || CanDraw()))
             {
                 _gizmo.DrawForView(in frame);
             }
@@ -377,6 +380,15 @@ internal sealed class EditorViewportGizmoController : IDisposable
         }
     }
 
+    /// <summary>
+    /// For an input frame that skips <see cref="Update"/> (Play, camera pilot, preview without a gizmo): keeps the last
+    /// keyboard state, so that a key held across those frames is not read as a new press afterwards.
+    /// </summary>
+    public void TrackKeyboard(in KeyboardState keyboardState)
+    {
+        _previousKeyboardState = keyboardState;
+    }
+
     public void Update(
         GameTime gameTime,
         ViewInputContext inputContext,
@@ -477,6 +489,11 @@ internal sealed class EditorViewportGizmoController : IDisposable
         if (escape == ViewportEscapeStep.ClearSelection)
         {
             _gizmo.Gizmo.Clear();
+        }
+
+        if (EditorViewportGizmoInput.ReadDeleteKey(keyboardState, _previousKeyboardState, isKeyboardFocused, mouseState.LeftButton, IsHoveringHandle))
+        {
+            _gizmo.Gizmo.RequestDeleteSelection();
         }
 
         if (!receivesInput)
