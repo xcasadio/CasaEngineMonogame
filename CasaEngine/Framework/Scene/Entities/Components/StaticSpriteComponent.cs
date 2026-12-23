@@ -50,6 +50,7 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
     private float _tintElapsed;
     private IPhysicsWorld _physicsWorldContext;
     private float _colorScale = 1f;
+    private SpriteBillboardMode _billboard;
 
     public PhysicsType PhysicsType { get; }
 
@@ -106,6 +107,27 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
 
     public SpriteEffects SpriteEffect { get; set; }
 
+    /// <summary>
+    /// How the sprite turns toward the camera when drawn (ADR-0403). <see cref="SpriteBillboardMode.None"/> (the default)
+    /// draws it with its world transform; <see cref="SpriteBillboardMode.FaceCamera"/> draws it, in each view, with the
+    /// rotation of the camera of that view, its world position and scale kept. Only the drawing changes: the transform, the
+    /// collisions and the sort key of the component do not. Its bounding box then holds the quad in any orientation.
+    /// </summary>
+    public SpriteBillboardMode Billboard
+    {
+        get => _billboard;
+        set
+        {
+            if (_billboard == value)
+            {
+                return;
+            }
+
+            _billboard = value;
+            IsBoundingBoxDirty = true;
+        }
+    }
+
     /// <summary>Name of the sprite read from the data, until the sprite itself is resolved in <see cref="InitializeWithWorld"/>.</summary>
     internal string PendingSpriteDataName => _spriteDataName;
 
@@ -131,6 +153,7 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
         Translucent = other.Translucent;
         ScreenTexelSnap = other.ScreenTexelSnap;
         _colorScale = other._colorScale;
+        _billboard = other._billboard;
     }
 
     protected override void InitializePrivate()
@@ -358,13 +381,30 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
 
     public override BoundingBox GetBoundingBox()
     {
-        if (_spriteData != null)
-        {
-            return SpriteDataBoundsCalculator.CalculateLocalBounds(_spriteData).Transform(WorldMatrixWithScale);
-        }
-
         const float length = 0.5f;
-        return new BoundingBox(Vector3.One * -length, Vector3.One * length).Transform(WorldMatrixWithScale);
+        var local = _spriteData != null
+            ? SpriteDataBoundsCalculator.CalculateLocalBounds(_spriteData)
+            : new BoundingBox(Vector3.One * -length, Vector3.One * length);
+        var world = WorldMatrixWithScale;
+        return _billboard == SpriteBillboardMode.FaceCamera ? GetFaceCameraBounds(local, in world) : local.Transform(world);
+    }
+
+    /// <summary>
+    /// The box that holds <paramref name="local"/> in any orientation about the origin of <paramref name="world"/> (ADR-0403):
+    /// a cube around the world position, of half side the largest distance from the origin to a corner of the local box
+    /// scaled by the lengths of the world axes.
+    /// </summary>
+    internal static BoundingBox GetFaceCameraBounds(BoundingBox local, in Matrix world)
+    {
+        float scaleX = new Vector3(world.M11, world.M12, world.M13).Length();
+        float scaleY = new Vector3(world.M21, world.M22, world.M23).Length();
+        float scaleZ = new Vector3(world.M31, world.M32, world.M33).Length();
+        float x = MathF.Max(MathF.Abs(local.Min.X), MathF.Abs(local.Max.X)) * scaleX;
+        float y = MathF.Max(MathF.Abs(local.Min.Y), MathF.Abs(local.Max.Y)) * scaleY;
+        float z = MathF.Max(MathF.Abs(local.Min.Z), MathF.Abs(local.Max.Z)) * scaleZ;
+        float radius = MathF.Sqrt(x * x + y * y + z * z);
+        var extent = new Vector3(radius);
+        return new BoundingBox(world.Translation - extent, world.Translation + extent);
     }
 
     public override void Draw(float elapsedTime)
@@ -380,21 +420,23 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
     /// <summary>
     /// Queues the sprite on the renderer, placed by the world transform of this component: position, orientation and
     /// scale, parents included (ADR-0151). A sprite sorted by a <see cref="DepthSortable2DComponent"/> goes through its
-    /// sort key; any other goes through the z of its transform, then its draw order.
+    /// sort key; any other goes through the z of its transform, then its draw order. In <see cref="SpriteBillboardMode.FaceCamera"/>
+    /// the renderer replaces the rotation by the one of the camera of each view at its flush (ADR-0403).
     /// </summary>
     internal void Submit(Rectangle scissorRectangle)
     {
         Matrix worldTransform = WorldMatrixWithScale;
+        bool faceCamera = _billboard == SpriteBillboardMode.FaceCamera;
         if (_depthSortable2DComponent != null)
         {
             var sortKey = _depthSortable2DComponent.BuildSortKey(Position, Owner.World.CurrentRenderFrame);
             _spriteRendererComponent.DrawSprite(_sprite, in worldTransform, Color, ColorScale, in sortKey, BlendMode, scissorRectangle,
-                drawDebug: true, ScreenTexelSnap ? this : null);
+                drawDebug: true, ScreenTexelSnap ? this : null, faceCamera);
             return;
         }
 
         _spriteRendererComponent.DrawSprite(_sprite, in worldTransform, Color, ColorScale, BlendMode, DrawOrder, Translucent, scissorRectangle,
-            drawDebug: true, ScreenTexelSnap ? this : null);
+            drawDebug: true, ScreenTexelSnap ? this : null, faceCamera);
     }
 
     protected override void OnEnable()
@@ -424,6 +466,25 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
         Translucent = element.ContainsKey("translucent") && ReadTranslucent(element["translucent"]);
         ColorScale = element.ContainsKey("color_scale") ? ReadColorScale(element["color_scale"]) : 1f;
         ScreenTexelSnap = element.ContainsKey("screen_texel_snap") && ReadScreenTexelSnap(element["screen_texel_snap"]);
+        Billboard = element.ContainsKey("billboard") ? ReadBillboard(element["billboard"]) : SpriteBillboardMode.None;
+    }
+
+    private static SpriteBillboardMode ReadBillboard(JToken token)
+    {
+        if (token.Type == JTokenType.String)
+        {
+            var name = token.Value<string>();
+            foreach (var candidate in Enum.GetValues<SpriteBillboardMode>())
+            {
+                if (string.Equals(candidate.ToString(), name, StringComparison.Ordinal))
+                {
+                    return candidate;
+                }
+            }
+        }
+
+        throw new InvalidDataException(
+            $"{nameof(StaticSpriteComponent)}: invalid 'billboard' {token.ToString(Newtonsoft.Json.Formatting.None)}: expected one of {string.Join(", ", Enum.GetNames<SpriteBillboardMode>())}.");
     }
 
     private static bool ReadScreenTexelSnap(JToken token)

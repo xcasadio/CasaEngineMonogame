@@ -204,6 +204,202 @@ public class BoneAttachmentComponentTests
         Assert.False(copy.FollowRotation);
     }
 
+    // ---- ADR-0402: rotation and scale in world space ----
+
+    [Theory]
+    [InlineData(0f)]
+    [InlineData(0.7f)]
+    [InlineData(2.5f)]
+    [InlineData(-1.9f)]
+    public void AWorldRotation_StaysTheIdentity_WhileTheCharacterTurns_AndThePositionFollowsTheBone(float yaw)
+    {
+        var (mesh, attachment) = Rig(new Vector3(2f, 0f, -3f));
+        attachment.AbsoluteRotation = true;
+        mesh.LocalOrientation = Quaternion.CreateFromAxisAngle(Vector3.UnitY, yaw);
+        mesh.PlayAnimation(ClipName, false);
+        mesh.Update(0.5f);
+
+        AssertRotation(Quaternion.Identity, attachment.WorldMatrixWithScale);
+        AssertRotation(Quaternion.Identity, attachment.WorldMatrixNoParentScale);
+        AssertRotation(Quaternion.Identity, attachment.WorldMatrixNoScale);
+        AssertNear(HandWorldPosition(mesh), attachment.WorldMatrixWithScale.Translation);
+        AssertNear(HandWorldPosition(mesh), attachment.Position);
+    }
+
+    [Theory]
+    [InlineData(0f, 0f)]
+    [InlineData(1.2f, 0.25f)]
+    [InlineData(-2.4f, 1f)]
+    public void AWorldRotation_IsTheLocalRotation_WhateverThePoseAndTheEntity(float yaw, float time)
+    {
+        var (mesh, attachment) = Rig(Vector3.Zero);
+        var local = Quaternion.CreateFromYawPitchRoll(0.4f, -0.3f, 0.2f);
+        attachment.AbsoluteRotation = true;
+        attachment.LocalOrientation = local;
+        mesh.LocalOrientation = Quaternion.CreateFromAxisAngle(Vector3.UnitY, yaw);
+        mesh.PlayAnimation(ClipName, false);
+        mesh.Update(time);
+
+        AssertRotation(local, attachment.WorldMatrixWithScale);
+        AssertRotation(local, attachment.WorldMatrixNoScale);
+    }
+
+    [Fact]
+    public void AWorldScale_IsTheLocalScale_UnderAMeshScaledDown_AndWhatIsUnderItIsNotReduced()
+    {
+        var (mesh, attachment) = Rig(new Vector3(0f, 0f, -4f));
+        mesh.LocalScale = new Vector3(0.01f);
+        attachment.AbsoluteScale = true;
+        attachment.AbsoluteRotation = true;
+        var child = new TestSceneComponent { LocalPosition = new Vector3(0f, 1f, 0f) };
+        attachment.AddChildComponent(child);
+        mesh.PlayAnimation(ClipName, false);
+        mesh.Update(1f);
+
+        attachment.WorldMatrixWithScale.Decompose(out var scale, out _, out _);
+        AssertNear(Vector3.One, scale);
+        attachment.WorldMatrixNoParentScale.Decompose(out var noParentScale, out _, out _);
+        AssertNear(Vector3.One, noParentScale);
+        AssertNear(HandWorldPosition(mesh), attachment.WorldMatrixWithScale.Translation);
+        //  One unit up in world space, not one hundredth.
+        AssertNear(HandWorldPosition(mesh) + new Vector3(0f, 1f, 0f), child.WorldMatrixWithScale.Translation);
+    }
+
+    [Fact]
+    public void AWorldScaleAlone_KeepsTheRotationOfTheChain()
+    {
+        var (mesh, attachment) = Rig(Vector3.Zero);
+        mesh.LocalScale = new Vector3(0.01f);
+        mesh.LocalOrientation = Quaternion.CreateFromAxisAngle(Vector3.UnitY, 0.6f);
+        attachment.AbsoluteScale = true;
+        mesh.PlayAnimation(ClipName, false);
+        mesh.Update(1f);
+
+        //  The hand turned a quarter turn about Y in the space of the mesh, which itself turned by 0.6.
+        var expected = Quaternion.CreateFromAxisAngle(Vector3.UnitY, 0.6f + MathF.PI / 2f);
+        AssertRotation(expected, attachment.WorldMatrixWithScale);
+        attachment.WorldMatrixWithScale.Decompose(out var scale, out _, out _);
+        AssertNear(Vector3.One, scale);
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public void TheWorldRule_KeepsThePositionOfTheAttachment(bool followRotation, bool followScale)
+    {
+        var (mesh, plain) = Rig(new Vector3(1f, -2f, 3f));
+        mesh.LocalScale = new Vector3(0.5f);
+        mesh.LocalOrientation = Quaternion.CreateFromAxisAngle(Vector3.UnitY, 1.1f);
+        var ruled = new BoneAttachmentComponent { BoneName = HandBone, AbsoluteRotation = true, AbsoluteScale = true };
+        mesh.AddChildComponent(ruled);
+        foreach (var attachment in new[] { plain, ruled })
+        {
+            attachment.FollowRotation = followRotation;
+            attachment.FollowScale = followScale;
+            attachment.LocalPosition = new Vector3(0.5f, 0.25f, -1f);
+        }
+
+        mesh.PlayAnimation(ClipName, false);
+        mesh.Update(0.75f);
+
+        var expected = plain.WorldMatrixWithScale.Translation;
+        AssertNear(expected, ruled.WorldMatrixWithScale.Translation);
+        AssertNear(expected, ruled.WorldMatrixNoParentScale.Translation);
+        AssertNear(expected, ruled.WorldMatrixNoScale.Translation);
+        AssertNear(plain.Position, ruled.Position);
+    }
+
+    [Fact]
+    public void UnderAWorldRotation_TheOffsetStaysInTheFrameOfTheFollowedBone()
+    {
+        var (mesh, attachment) = Rig(Vector3.Zero);
+        attachment.AbsoluteRotation = true;
+        attachment.LocalPosition = new Vector3(1f, 0f, 0f);
+        mesh.PlayAnimation(ClipName, false);
+        mesh.Update(1f);
+
+        // The hand turned a quarter turn about Y: its +X is the world -Z, as without the rule.
+        AssertNear(Reach + new Vector3(0f, 0f, -1f), attachment.WorldMatrixWithScale.Translation);
+        AssertRotation(Quaternion.Identity, attachment.WorldMatrixWithScale);
+    }
+
+    [Fact]
+    public void ReadingTheMatricesUnderTheWorldRule_AllocatesNothing()
+    {
+        var (mesh, attachment) = Rig(new Vector3(0f, 0f, -4f));
+        attachment.AddChildComponent(new TestSceneComponent());
+        mesh.PlayAnimation(ClipName, true);
+        mesh.Update(0.3f);
+        var child = attachment.Children[0];
+        attachment.AbsoluteRotation = true;
+        _ = attachment.WorldMatrixWithScale;
+        attachment.AbsoluteScale = true;
+        _ = attachment.WorldMatrixNoScale;
+
+        long before = AllocationWindow.Start();
+        for (int index = 0; index < 1000; index++)
+        {
+            attachment.AbsoluteScale = (index & 1) == 0;
+            _ = attachment.WorldMatrixWithScale;
+            _ = attachment.WorldMatrixNoParentScale;
+            _ = attachment.WorldMatrixNoScale;
+            _ = attachment.Position;
+            _ = child.WorldMatrixWithScale;
+        }
+
+        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
+    }
+
+    [Fact]
+    public void TheEditor_WritesTheWorldKeys_AndTheRuntimeAndAClone_ReadThemBack()
+    {
+        var (mesh, attachment) = Rig(Vector3.Zero);
+        attachment.AbsoluteRotation = true;
+        var entityNode = new JObject();
+        EditorEntityJsonSerializer.SaveEntity(mesh.Owner, entityNode);
+
+        var attachmentNode = (JObject)entityNode["root_component"]!["children_component"]![0]!;
+        Assert.True(attachmentNode["absolute_rotation"]!.Value<bool>());
+        Assert.False(attachmentNode["absolute_scale"]!.Value<bool>());
+
+        var loaded = new Entity();
+        loaded.Load(entityNode);
+        var loadedAttachment = Assert.IsType<BoneAttachmentComponent>(Assert.Single(loaded.RootComponent.Children));
+        Assert.True(loadedAttachment.AbsoluteRotation);
+        Assert.False(loadedAttachment.AbsoluteScale);
+
+        loadedAttachment.AbsoluteScale = true;
+        var copy = (BoneAttachmentComponent)loadedAttachment.Clone();
+        Assert.True(copy.AbsoluteRotation);
+        Assert.True(copy.AbsoluteScale);
+    }
+
+    [Fact]
+    public void AFileWithoutTheWorldKeys_LoadsWithoutTheRule()
+    {
+        var (mesh, _) = Rig(Vector3.Zero);
+        var entityNode = new JObject();
+        EditorEntityJsonSerializer.SaveEntity(mesh.Owner, entityNode);
+        var attachmentNode = (JObject)entityNode["root_component"]!["children_component"]![0]!;
+        Assert.True(attachmentNode.Remove("absolute_rotation"));
+        Assert.True(attachmentNode.Remove("absolute_scale"));
+
+        var loaded = new Entity();
+        loaded.Load(entityNode);
+        var loadedAttachment = Assert.IsType<BoneAttachmentComponent>(Assert.Single(loaded.RootComponent.Children));
+
+        Assert.False(loadedAttachment.AbsoluteRotation);
+        Assert.False(loadedAttachment.AbsoluteScale);
+    }
+
+    private static void AssertRotation(Quaternion expected, Matrix world)
+    {
+        world.Decompose(out _, out var rotation, out _);
+        Assert.True(MathF.Abs(Quaternion.Dot(expected, rotation)) > 1f - Tolerance, $"expected {expected}, got {rotation}");
+    }
+
     private static (SkinnedMeshComponent Mesh, BoneAttachmentComponent Attachment) Rig(Vector3 position)
     {
         var mesh = new SkinnedMeshComponent { SkinnedMesh = CreateSkinnedMesh(), LocalPosition = position };

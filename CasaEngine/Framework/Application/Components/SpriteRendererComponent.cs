@@ -93,6 +93,14 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
         public float MaskCoverage;
         public float MaskSoftness;
         public bool MaskInvert;
+
+        // ADR-0403: an entry drawn facing the camera of the view. At the flush its drawn matrix is QuadMatrix times the scale
+        // (the lengths of the axes of its world transform), the world rotation of the camera of the view and the translation of
+        // its world transform; WorldMatrix keeps the plain product for the sort key and the debug drawing. Assigned on every
+        // entry, like DrawOrder.
+        public bool FaceCamera;
+        public Vector3 FaceCameraScale;
+        public Vector3 FaceCameraPosition;
     }
 
     private const int NbSprites = 10000;
@@ -415,6 +423,9 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
         // ADR-0343: the same for the screen transition mask effect.
         var transitionMaskFramePosed = false;
 
+        // ADR-0403: the world rotation of the camera of this view, for the entries drawn facing it.
+        var cameraRotation = GetCameraRotation(in view);
+
         for (var i = 0; i < _spriteDatas.Count; i++)
         {
             var spriteDisplayData = _spriteDatas[i];
@@ -422,6 +433,12 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
             {
                 continue;
             }
+
+            // The matrix every path below poses as World: the plain one, or the one that faces the camera of this view.
+            var drawWorld = spriteDisplayData.FaceCamera
+                ? GetFaceCameraWorld(in spriteDisplayData.QuadMatrix, spriteDisplayData.FaceCameraScale, in cameraRotation,
+                    spriteDisplayData.FaceCameraPosition)
+                : spriteDisplayData.WorldMatrix;
 
             // The depth draw keeps the opaque blend of the start: a floating-point target is not blended.
             if (!depthOnly && spriteDisplayData.BlendMode != currentBlendMode)
@@ -460,13 +477,13 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
                     transitionMaskFramePosed = true;
                 }
 
-                DrawScreenTransitionMaskEntry(maskEffect, in spriteDisplayData, i, graphicsDevice);
+                DrawScreenTransitionMaskEntry(maskEffect, in spriteDisplayData, in drawWorld, i, graphicsDevice);
                 continue;
             }
 
             if (spriteDisplayData.ScreenTexelOwner != null
-                && TryComputeScreenGrid(in spriteDisplayData, camera, in view, in projection, in viewProjection, graphicsDevice.Viewport,
-                    out var gridOrigin, out var gridTexelSize))
+                && TryComputeScreenGrid(in spriteDisplayData, in drawWorld, camera, in view, in projection, in viewProjection,
+                    graphicsDevice.Viewport, out var gridOrigin, out var gridTexelSize))
             {
                 var texelEffect = GetScreenTexelEffect();
                 if (depthOnly && previousTexelTechnique == null)
@@ -488,7 +505,7 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
                     screenTexelFramePosed = true;
                 }
 
-                DrawScreenTexelEntry(texelEffect, in spriteDisplayData, gridOrigin, gridTexelSize, i, graphicsDevice);
+                DrawScreenTexelEntry(texelEffect, in spriteDisplayData, in drawWorld, gridOrigin, gridTexelSize, i, graphicsDevice);
                 continue;
             }
 
@@ -518,7 +535,7 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
                     psxQuadFramePosed = true;
                 }
 
-                DrawPsxQuadEntry(quadEffect, in spriteDisplayData, i, graphicsDevice);
+                DrawPsxQuadEntry(quadEffect, in spriteDisplayData, in drawWorld, i, graphicsDevice);
                 continue;
             }
 
@@ -536,7 +553,7 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
 
             _effect.Parameters["Texture"].SetValue(spriteDisplayData.Texture);
             _effect.Parameters["Color"].SetValue(ToShaderColor(spriteDisplayData.Color, spriteDisplayData.ColorScale));
-            _effect.Parameters["World"].SetValue(spriteDisplayData.WorldMatrix);
+            _effect.Parameters["World"].SetValue(drawWorld);
             graphicsDevice.ScissorRectangle = spriteDisplayData.ScissorRectangle;
 
             for (var j = 0; j < _effect.CurrentTechnique.Passes.Count; j++)
@@ -1102,6 +1119,7 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
         spriteDisplayData.IgnoresDepth = false;
         spriteDisplayData.NoCull = true;
         spriteDisplayData.PsxQuad = true;
+        spriteDisplayData.FaceCamera = false;
         spriteDisplayData.ScreenTexelOwner = null;
         spriteDisplayData.TransitionMask = null;
         spriteDisplayData.SourceInTexture = sourceInTexture;
@@ -1120,19 +1138,39 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
     /// <summary>
     /// The screen grid of a snapped entry (ADR-0301). An entry owned by a scene component is computed along its whole chain,
     /// and the camera's, in double precision, so that layers far from the origin of the world agree; any other owner from the
-    /// world matrix of the entry.
+    /// world matrix of the entry. An entry drawn facing the camera (ADR-0403) is computed from its drawn matrix
+    /// <paramref name="drawWorld"/>: the chain of its component does not carry the rotation it is drawn with.
     /// </summary>
-    private static bool TryComputeScreenGrid(in SpriteDisplayData entry, CameraComponent camera, in Matrix view, in Matrix projection,
-        in Matrix viewProjection, Viewport viewport, out Vector2 gridOrigin, out Vector2 gridTexelSize)
+    private static bool TryComputeScreenGrid(in SpriteDisplayData entry, in Matrix drawWorld, CameraComponent camera, in Matrix view,
+        in Matrix projection, in Matrix viewProjection, Viewport viewport, out Vector2 gridOrigin, out Vector2 gridTexelSize)
     {
-        if (entry.ScreenTexelOwner is SceneComponent owner)
+        if (entry.ScreenTexelOwner is SceneComponent owner && !entry.FaceCamera)
         {
             return ScreenTexelGrid.TryCompute(owner, in entry.QuadMatrix, camera, in view, in projection, viewport.Width, viewport.Height,
                 entry.SourceInTexture.Width, entry.SourceInTexture.Height, out gridOrigin, out gridTexelSize);
         }
 
-        return ScreenTexelGrid.TryCompute(in entry.WorldMatrix, in viewProjection, viewport.Width, viewport.Height,
+        return ScreenTexelGrid.TryCompute(in drawWorld, in viewProjection, viewport.Width, viewport.Height,
             entry.SourceInTexture.Width, entry.SourceInTexture.Height, out gridOrigin, out gridTexelSize);
+    }
+
+    /// <summary>The world rotation of the camera of <paramref name="view"/> (ADR-0403): the inverse of the view, without translation.</summary>
+    internal static Matrix GetCameraRotation(in Matrix view)
+    {
+        var rotation = Matrix.Invert(view);
+        rotation.Translation = Vector3.Zero;
+        return rotation;
+    }
+
+    /// <summary>
+    /// The drawn matrix of an entry that faces the camera (ADR-0403): its quad, scaled by <paramref name="scale"/>, turned by
+    /// the world rotation of the camera, placed at <paramref name="position"/>. Godot's billboard keeps the scale the same way.
+    /// </summary>
+    internal static Matrix GetFaceCameraWorld(in Matrix quad, Vector3 scale, in Matrix cameraRotation, Vector3 position)
+    {
+        var world = Matrix.CreateScale(scale) * cameraRotation;
+        world.Translation = position;
+        return quad * world;
     }
 
     private Effect GetScreenTransitionMaskEffect()
@@ -1151,11 +1189,12 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
     /// entry; the mask is read with linear filtering, so that a mask smaller than the view gives a smooth edge, and the
     /// point sampling of the sprites is set back after the draw. The blends that ignore alpha scale the colour by the cover.
     /// </summary>
-    private static void DrawScreenTransitionMaskEntry(Effect effect, in SpriteDisplayData entry, int index, GraphicsDevice graphicsDevice)
+    private static void DrawScreenTransitionMaskEntry(Effect effect, in SpriteDisplayData entry, in Matrix world, int index,
+        GraphicsDevice graphicsDevice)
     {
         effect.Parameters["Texture"].SetValue(entry.Texture);
         effect.Parameters["Color"].SetValue(ToShaderColor(entry.Color, entry.ColorScale));
-        effect.Parameters["World"].SetValue(entry.WorldMatrix);
+        effect.Parameters["World"].SetValue(world);
         effect.Parameters["Coverage"].SetValue(entry.MaskCoverage);
         effect.Parameters["Softness"].SetValue(entry.MaskSoftness);
         effect.Parameters["Invert"].SetValue(entry.MaskInvert ? 1f : 0f);
@@ -1190,8 +1229,8 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
     /// Draws one entry with the screen texel snap (ADR-0301): the effect picks the texel of each pixel from the grid of the
     /// entry on the screen. Same blend, depth, culling and scissor as the plain entry; only the effect differs.
     /// </summary>
-    private static void DrawScreenTexelEntry(Effect effect, in SpriteDisplayData entry, Vector2 gridOrigin, Vector2 gridTexelSize,
-        int index, GraphicsDevice graphicsDevice)
+    private static void DrawScreenTexelEntry(Effect effect, in SpriteDisplayData entry, in Matrix world, Vector2 gridOrigin,
+        Vector2 gridTexelSize, int index, GraphicsDevice graphicsDevice)
     {
         var source = entry.SourceInTexture;
         effect.Parameters["Texture"].SetValue(entry.Texture);
@@ -1200,7 +1239,7 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
         effect.Parameters["GridOrigin"].SetValue(gridOrigin);
         effect.Parameters["GridTexelSize"].SetValue(gridTexelSize);
         effect.Parameters["Color"].SetValue(ToShaderColor(entry.Color, entry.ColorScale));
-        effect.Parameters["World"].SetValue(entry.WorldMatrix);
+        effect.Parameters["World"].SetValue(world);
         effect.Parameters["AlphaWindow"].SetValue(new Vector2(entry.AlphaMin, entry.AlphaMax));
         graphicsDevice.ScissorRectangle = entry.ScissorRectangle;
 
@@ -1235,12 +1274,12 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
         effect.Parameters["Scale"].SetValue(projection.M11 * viewport.Width * 0.5f);
     }
 
-    private static void DrawPsxQuadEntry(Effect effect, in SpriteDisplayData entry, int index, GraphicsDevice graphicsDevice)
+    private static void DrawPsxQuadEntry(Effect effect, in SpriteDisplayData entry, in Matrix world, int index, GraphicsDevice graphicsDevice)
     {
         effect.Parameters["Texture"].SetValue(entry.Texture);
         effect.Parameters["TextureSize"].SetValue(new Vector2(entry.Texture.Width, entry.Texture.Height));
         effect.Parameters["Color"].SetValue(entry.Color.ToVector4());
-        effect.Parameters["World"].SetValue(entry.WorldMatrix);
+        effect.Parameters["World"].SetValue(world);
         effect.Parameters["AlphaWindow"].SetValue(new Vector2(entry.AlphaMin, entry.AlphaMax));
         graphicsDevice.ScissorRectangle = entry.ScissorRectangle;
 
@@ -1526,11 +1565,23 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
     internal void DrawSprite(Sprite sprite, in Matrix worldTransform, Color color, float colorScale, SpriteBlendMode blendMode,
         int drawOrder, bool translucent, Rectangle scissorRectangle, bool drawDebug, object screenTexelOwner)
     {
+        DrawSprite(sprite, in worldTransform, color, colorScale, blendMode, drawOrder, translucent, scissorRectangle, drawDebug,
+            screenTexelOwner, faceCamera: false);
+    }
+
+    /// <summary>
+    /// The overload above, drawn facing the camera of each view (ADR-0403) when <paramref name="faceCamera"/> is true: at the
+    /// flush the rotation of <paramref name="worldTransform"/> is replaced by the world rotation of the camera of the view; its
+    /// translation and the lengths of its axes are kept.
+    /// </summary>
+    internal void DrawSprite(Sprite sprite, in Matrix worldTransform, Color color, float colorScale, SpriteBlendMode blendMode,
+        int drawOrder, bool translucent, Rectangle scissorRectangle, bool drawDebug, object screenTexelOwner, bool faceCamera)
+    {
         ValidateColorScale(colorScale);
         DrawSprite(sprite.Texture.Resource, sprite.SpriteData.PositionInTexture, sprite.SpriteData.Origin, Vector2.Zero, 0f, Vector2.One,
             color, 0f, SpriteEffects.None, scissorRectangle, drawDebug, hasSortKey: false, RenderSortKey2D.Default,
             hasWorldTransform: true, in worldTransform, blendMode: blendMode, drawOrder: drawOrder, translucent: translucent,
-            colorScale: colorScale, screenTexelOwner: screenTexelOwner);
+            colorScale: colorScale, screenTexelOwner: screenTexelOwner, faceCamera: faceCamera);
 
         if (drawDebug && IsDrawCollisionsEnabled)
         {
@@ -1564,10 +1615,19 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
     internal void DrawSprite(Sprite sprite, in Matrix worldTransform, Color color, float colorScale, in RenderSortKey2D sortKey,
         SpriteBlendMode blendMode, Rectangle scissorRectangle, bool drawDebug, object screenTexelOwner)
     {
+        DrawSprite(sprite, in worldTransform, color, colorScale, in sortKey, blendMode, scissorRectangle, drawDebug, screenTexelOwner,
+            faceCamera: false);
+    }
+
+    /// <summary>The overload above, drawn facing the camera of each view (ADR-0403) when <paramref name="faceCamera"/> is true.</summary>
+    internal void DrawSprite(Sprite sprite, in Matrix worldTransform, Color color, float colorScale, in RenderSortKey2D sortKey,
+        SpriteBlendMode blendMode, Rectangle scissorRectangle, bool drawDebug, object screenTexelOwner, bool faceCamera)
+    {
         ValidateColorScale(colorScale);
         DrawSprite(sprite.Texture.Resource, sprite.SpriteData.PositionInTexture, sprite.SpriteData.Origin, Vector2.Zero, 0f, Vector2.One,
             color, 0f, SpriteEffects.None, scissorRectangle, drawDebug, hasSortKey: true, in sortKey,
-            hasWorldTransform: true, in worldTransform, blendMode: blendMode, colorScale: colorScale, screenTexelOwner: screenTexelOwner);
+            hasWorldTransform: true, in worldTransform, blendMode: blendMode, colorScale: colorScale, screenTexelOwner: screenTexelOwner,
+            faceCamera: faceCamera);
 
         if (drawDebug && IsDrawCollisionsEnabled)
         {
@@ -1613,6 +1673,15 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
         }
     }
 
+    //  The lengths of the x, y and z axes of a transform: its scale, without its sign (ADR-0403).
+    private static Vector3 GetAxisScale3(in Matrix transform)
+    {
+        return new Vector3(
+            MathF.Sqrt(transform.M11 * transform.M11 + transform.M12 * transform.M12 + transform.M13 * transform.M13),
+            MathF.Sqrt(transform.M21 * transform.M21 + transform.M22 * transform.M22 + transform.M23 * transform.M23),
+            MathF.Sqrt(transform.M31 * transform.M31 + transform.M32 * transform.M32 + transform.M33 * transform.M33));
+    }
+
     //  The lengths of the x and y axes of a transform: its scale, without its sign.
     private static Vector2 GetAxisScale(in Matrix transform)
     {
@@ -1626,7 +1695,7 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
         Vector2 scale, Color color, float z, SpriteEffects effects, Rectangle scissorRectangle, bool drawDebug, bool hasSortKey, in RenderSortKey2D sortKey,
         bool hasWorldTransform = false, in Matrix worldTransform = default, SpriteBlendMode blendMode = SpriteBlendMode.Opaque, bool ignoresDepth = false,
         float alphaMin = NeutralAlphaMin, float alphaMax = NeutralAlphaMax, int drawOrder = 0, bool translucent = false,
-        float colorScale = 1f, object screenTexelOwner = null)
+        float colorScale = 1f, object screenTexelOwner = null, bool faceCamera = false)
     {
         if (texture2d == null)
         {
@@ -1687,6 +1756,9 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
         spriteDisplayData.ScreenTexelOwner = screenTexelOwner;
         spriteDisplayData.TransitionMask = null;
         spriteDisplayData.SourceInTexture = sourceInTexture;
+        spriteDisplayData.FaceCamera = faceCamera && hasWorldTransform;
+        spriteDisplayData.FaceCameraScale = spriteDisplayData.FaceCamera ? GetAxisScale3(in worldTransform) : Vector3.One;
+        spriteDisplayData.FaceCameraPosition = spriteDisplayData.FaceCamera ? worldTransform.Translation : Vector3.Zero;
         spriteDisplayData.Submission = _spriteDatas.Count;
         _spriteDatas.Add(spriteDisplayData);
 

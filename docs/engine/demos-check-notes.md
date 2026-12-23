@@ -547,11 +547,20 @@ vertex reads a white texel. Its asset is `flipbook_character.model`; both are li
 - The left character loops `Poses`. Its right hand is a `BoneAttachmentComponent` that follows the position of `HandR`
   only, with a yellow bar under it. Its left hand is an attachment that follows the whole of `HandL`, and a child entity,
   a small copy of the character playing `Sway`, names it with `parent_attachment` (ADR-0399, ADR-0400).
+- The left character turns on itself (0.6 radian per second). A third attachment on `HandR` takes its rotation and scale in
+  world space (`AbsoluteRotation`, `AbsoluteScale`, ADR-0402), and a child entity names it: its root is a
+  `StaticSpriteComponent` (`TileSets\player_100.sprite`, scale 0.025) drawn facing the camera (`FaceCamera`, ADR-0403),
+  1.6 units above the hand along the up axis of the world. The yellow bar (position only) stays for comparison.
 - Space (or A on a gamepad, action `TextureFlipbook.Toggle`) stops or plays both flipbooks.
-- The text on screen shows the frame (0 to 3) and the current wait of each flipbook, and the `Status` of each attachment.
+- The text on screen shows the frame (0 to 3) and the current wait of each flipbook, and the `Status` of each attachment
+  (three lines, the third for the world-space attachment).
 - Check: only the face changes, the rest of the character keeps its colours; the two characters blink at different
   moments; the yellow bar hangs straight down at the right hand whatever the pose; the small copy stays at the left hand
-  and turns with the arm (upside down when the arm is raised); a stopped flipbook keeps its frame on screen.
+  and turns with the arm (upside down when the arm is raised); while the character turns, the sprite stays above the right
+  hand, upright, of the same size, and faces the camera; a stopped flipbook keeps its frame on screen.
+- Observed on 2026-12-23 (captures at 3 and 6.5 seconds, not kept): the sprite is drawn above the head, upright and facing
+  the camera, with the character seen from the side then from behind; the same size in both; the yellow bar still hangs
+  down. Accepted by the author from captures on 2026-12-23.
 - Capture: `CASAENGINE_START_DEMO="Texture flipbook and bone attachments"`, `CASAENGINE_CAPTURE_SCREENSHOT_PATH`,
   `CASAENGINE_CAPTURE_SCREENSHOT_DELAY_MS`; `CASAENGINE_TEXTURE_FLIPBOOK_HOLD_FRAME=<0 to 3>` stops each flipbook the first
   time it shows that frame (1: eyes closed).

@@ -480,6 +480,165 @@ public sealed class StaticSpriteWorldTransformTests : IDisposable
         }
     }
 
+    // ---- ADR-0403: a sprite that faces the camera of the view ----
+
+    //  The matrix the renderer poses for the single queued entry in a view of `view`.
+    private static Matrix DrawnMatrix(Harness harness, in Matrix view)
+    {
+        object entry = harness.SingleEntry();
+        if (!Harness.Read<bool>(entry, "FaceCamera"))
+        {
+            return Harness.Read<Matrix>(entry, "WorldMatrix");
+        }
+
+        Matrix rotation = SpriteRendererComponent.GetCameraRotation(in view);
+        return SpriteRendererComponent.GetFaceCameraWorld(Harness.Read<Matrix>(entry, "QuadMatrix"),
+            Harness.Read<Vector3>(entry, "FaceCameraScale"), in rotation, Harness.Read<Vector3>(entry, "FaceCameraPosition"));
+    }
+
+    [Theory]
+    [InlineData(Mode.Opaque)]
+    [InlineData(Mode.Blended)]
+    [InlineData(Mode.OpaqueWithSortKey)]
+    public void AFacingSprite_QueuesItsPlainMatrix_ForTheSortKey_AndItsScaleAndPosition(Mode mode)
+    {
+        _source = new Rectangle(8, 4, 48, 32);
+        _origin = new Point(10, 6);
+        var harness = new Harness();
+        var orientation = Quaternion.CreateFromYawPitchRoll(0.6f, -0.3f, 0.25f);
+        StaticSpriteComponent sprite = harness.Place(Placement.Root, mode, new Vector3(40f, -15f, 7f), new Vector3(2f, 3f, 1f), Vector3.Zero, orientation);
+        sprite.Billboard = SpriteBillboardMode.FaceCamera;
+
+        sprite.Submit(Rectangle.Empty);
+
+        object entry = harness.SingleEntry();
+        Assert.True(Harness.Read<bool>(entry, "FaceCamera"));
+        //  The plain product is kept: the z of its translation orders the entry as before.
+        AssertMatrix(LocalQuad(_source, _origin) * sprite.WorldMatrixWithScale, Harness.Read<Matrix>(entry, "WorldMatrix"));
+        AssertPoint(new Vector3(2f, 3f, 1f), Harness.Read<Vector3>(entry, "FaceCameraScale"), "scale");
+        AssertPoint(new Vector3(40f, -15f, 7f), Harness.Read<Vector3>(entry, "FaceCameraPosition"), "position");
+        Assert.Equal(mode == Mode.OpaqueWithSortKey, Harness.Read<bool>(entry, "HasSortKey"));
+    }
+
+    [Fact]
+    public void WithoutTheMode_TheEntryIsDrawnByItsWorldMatrix_AsBefore()
+    {
+        _source = new Rectangle(0, 0, 16, 16);
+        _origin = new Point(8, 8);
+        var harness = new Harness();
+        StaticSpriteComponent sprite = harness.Place(Placement.Root, Mode.Opaque, new Vector3(4f, 5f, 6f), Vector3.One, Vector3.Zero,
+            Quaternion.CreateFromAxisAngle(Vector3.UnitY, 1f));
+
+        sprite.Submit(Rectangle.Empty);
+
+        object entry = harness.SingleEntry();
+        Assert.False(Harness.Read<bool>(entry, "FaceCamera"));
+        AssertMatrix(LocalQuad(_source, _origin) * sprite.WorldMatrixWithScale,
+            DrawnMatrix(harness, Matrix.CreateLookAt(new Vector3(0f, 0f, 50f), Vector3.Zero, Vector3.Up)));
+    }
+
+    [Theory]
+    [InlineData(0f, 0f, 0f)]
+    [InlineData(0.5f, -0.4f, 0.3f)]
+    [InlineData(2.8f, 0.9f, -1.2f)]
+    [InlineData(-1.7f, 0.2f, 2.4f)]
+    public void AFacingSprite_IsDrawnAsASpriteChildOfTheCamera(float yaw, float pitch, float roll)
+    {
+        //  The reference: a picture child of a turned camera, which lies in a plane of the camera and faces it.
+        var (childHarness, camera, plate) = PlaceUnderATiltedCamera(new Rectangle(0, 0, 64, 48), new Point(20, 30), 1.5f, new Vector3(500f, 80f, 300f));
+        camera.LocalOrientation = Quaternion.CreateFromYawPitchRoll(yaw, pitch, roll);
+        plate.Submit(Rectangle.Empty);
+        Matrix reference = childHarness.SingleWorldMatrix();
+
+        //  The same picture in the world, at the place of the plate, turned its own way, in the mode.
+        var harness = new Harness();
+        StaticSpriteComponent sprite = harness.Place(Placement.Root, Mode.Blended, plate.WorldMatrixWithScale.Translation,
+            new Vector3(1.5f, 1.5f, 1f), Vector3.Zero, Quaternion.CreateFromYawPitchRoll(1.1f, 0.7f, -0.5f));
+        sprite.Billboard = SpriteBillboardMode.FaceCamera;
+        sprite.Submit(Rectangle.Empty);
+
+        AssertMatrix(reference, DrawnMatrix(harness, camera.ViewMatrix));
+    }
+
+    [Theory]
+    [InlineData(0f)]
+    [InlineData(1.3f)]
+    [InlineData(-2.6f)]
+    public void AFacingSpriteUnderATurningParent_FollowsItsPosition_AndKeepsItsOrientationOnTheScreen(float parentTurn)
+    {
+        _source = new Rectangle(0, 0, 16, 16);
+        _origin = new Point(8, 8);
+        var harness = new Harness();
+        Quaternion turn = Quaternion.CreateFromAxisAngle(Vector3.UnitY, parentTurn);
+        StaticSpriteComponent sprite = harness.Place(Placement.ChildEntity, Mode.Opaque, new Vector3(10f, 0f, 0f), new Vector3(2f, 2f, 1f),
+            new Vector3(100f, 0f, 0f), parentOrientation: turn);
+        sprite.Billboard = SpriteBillboardMode.FaceCamera;
+        Matrix view = Matrix.CreateLookAt(new Vector3(100f, 40f, 200f), new Vector3(100f, 0f, 0f), Vector3.Up);
+
+        sprite.Submit(Rectangle.Empty);
+        Matrix drawn = DrawnMatrix(harness, view);
+
+        //  The position follows the parent: 10 units along its turned x.
+        Vector3 centre = Vector3.Transform(Vector3.Zero, drawn);
+        AssertPoint(new Vector3(100f, 0f, 0f) + Vector3.Transform(new Vector3(10f, 0f, 0f), turn), centre, "centre");
+        //  In the view, the quad keeps the axes of the camera whatever the turn of the parent.
+        Vector3 right = Vector3.TransformNormal(Vector3.UnitX, drawn * view);
+        Vector3 up = Vector3.TransformNormal(Vector3.UnitY, drawn * view);
+        AssertPoint(new Vector3(32f, 0f, 0f), right, "right edge");
+        AssertPoint(new Vector3(0f, 32f, 0f), up, "up edge");
+    }
+
+    [Fact]
+    public void TheMode_DoesNotChangeTheTransformOfTheComponent()
+    {
+        _source = new Rectangle(0, 0, 16, 16);
+        _origin = new Point(8, 8);
+        var harness = new Harness();
+        var orientation = Quaternion.CreateFromAxisAngle(Vector3.UnitX, 0.9f);
+        StaticSpriteComponent sprite = harness.Place(Placement.Root, Mode.Opaque, new Vector3(1f, 2f, 3f), Vector3.One, Vector3.Zero, orientation);
+        Matrix before = sprite.WorldMatrixWithScale;
+        Vector3 position = sprite.Position;
+        Quaternion worldOrientation = sprite.Orientation;
+
+        sprite.Billboard = SpriteBillboardMode.FaceCamera;
+        sprite.Submit(Rectangle.Empty);
+
+        //  The collision bodies are placed from Position, Orientation and Scale (StaticSpriteComponent.Update): unchanged.
+        Assert.Equal(orientation, sprite.LocalOrientation);
+        Assert.Equal(before, sprite.WorldMatrixWithScale);
+        Assert.Equal(position, sprite.Position);
+        Assert.Equal(worldOrientation, sprite.Orientation);
+    }
+
+    [Fact]
+    public void SubmittingAFacingSprite_AndBuildingItsDrawnMatrix_AllocateNothing()
+    {
+        var (harness, camera, plate) = PlaceUnderATiltedCamera(new Rectangle(0, 0, 64, 48), new Point(32, 24), 1f, new Vector3(500f, 80f, 300f));
+        plate.Billboard = SpriteBillboardMode.FaceCamera;
+        Matrix view = camera.ViewMatrix;
+        for (int index = 0; index < 256; index++)
+        {
+            plate.Submit(Rectangle.Empty);
+        }
+
+        harness.Queue.Clear();
+        var quad = Matrix.CreateScale(64f, 48f, 1f);
+        Matrix drawn = default;
+
+        long before = AllocationWindow.Start();
+        for (int index = 0; index < 200; index++)
+        {
+            plate.Submit(Rectangle.Empty);
+            Matrix rotation = SpriteRendererComponent.GetCameraRotation(in view);
+            drawn = SpriteRendererComponent.GetFaceCameraWorld(in quad, Vector3.One, in rotation, new Vector3(index, 0f, 0f));
+        }
+
+        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        Assert.Equal(0, allocated);
+        Assert.NotEqual(default, drawn);
+    }
+
     // ---- Harness ----
 
     private static JObject SpriteNode(Mode mode)

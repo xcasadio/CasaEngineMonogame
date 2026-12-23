@@ -1,12 +1,12 @@
 # Skinned mesh: vertex colours, meshes without texture, step animation, playback control, texture flipbooks and bone attachments
 
 > **Status:** Implemented
-> **Verified against:** `225eafe42`; texture flipbooks and bone attachments against `c1facfcb9`
+> **Verified against:** `225eafe42`; texture flipbooks and bone attachments against `c1facfcb9`; world-space rotation and scale of bone attachments against `9b0266fb2`
 > **Verification:** manual check missing
 > **Summary:** How `SkinnedMeshComponent` draws rigid-part characters (vertex colour, meshes without texture), how its animation is played (step interpolation, playback control and the sounds of its events), how a texture region plays a flipbook, how a component or an entity follows a bone, and how its bounds follow the pose.
 > **Code:** `SkinnedMeshComponent`, `SkinnedMeshRendererComponent`, `SkinnedMeshBounds`, `GltfRiggedModelReader`, `skinEffect.fx`, `AnimationClipAsset`, `AnimationInterpolationMode`, `AnimationEventSound`, `AnimationEventSoundPlayer`, `SkinnedMeshTextureFlipbook`, `SkinnedMeshTextureFlipbookJsonSerializer`, `SkinnedTextureFlipbookShaderBinder`, `BoneAttachmentComponent`, `Entity.ParentAttachmentName`
 
-How a `SkinnedMeshComponent` draws a character made of rigid parts (every vertex follows one bone, most meshes without a texture, the colour coming from the vertices) and how its animation is played. Decisions: ADR-0157 (colour and texture), ADR-0158 (step tracks and `.skeletonAnim`), ADR-0159 (playback control and signals), ADR-0396 to ADR-0398 (texture flipbooks), ADR-0399 and ADR-0400 (bone attachments), ADR-0408 (animation event sounds), ADR-0409 (events added by a `.model`).
+How a `SkinnedMeshComponent` draws a character made of rigid parts (every vertex follows one bone, most meshes without a texture, the colour coming from the vertices) and how its animation is played. Decisions: ADR-0157 (colour and texture), ADR-0158 (step tracks and `.skeletonAnim`), ADR-0159 (playback control and signals), ADR-0396 to ADR-0398 (texture flipbooks), ADR-0399, ADR-0400 and ADR-0402 (bone attachments), ADR-0408 (animation event sounds), ADR-0409 (events added by a `.model`).
 
 ## Vertex colour and meshes without texture
 
@@ -166,6 +166,28 @@ A `BoneAttachmentComponent` ("Bone Attachment" in the editor) placed under a `Sk
 - The bone is found again when the skeleton of the pose changes (another model set on the mesh).
 - `SkinnedMeshComponent.Draw` draws its child components, so a model under an attachment is drawn.
 - `Position` and the three world matrices include the bone. `Orientation` is the rotation of `WorldMatrixNoScale` ([ADR-0404](../decisions/0404-the-world-orientation-of-a-scene-component-is-the-rotation-of-its-world-matrix.md)), so it includes the bone rotation when `follow_rotation` is true. `Scale` keeps the generic `SceneComponent` getter, which does not include the bone: read the world matrices for the bone scale.
+
+### Rotation and scale in world space
+
+`absolute_rotation` and `absolute_scale` (`AbsoluteRotation`, `AbsoluteScale`), `false` by default, like Unreal's `bAbsoluteRotation` and `bAbsoluteScale` (ADR-0402), let the attachment follow the position of the bone while its rotation or its scale is taken in world space: a sprite held in a hand that keeps facing the same way while the character turns, an offset written in world axes.
+
+```json
+{
+  "type": "BoneAttachmentComponent",
+  "name": "HeldItem",
+  "bone_name": "HandR",
+  "absolute_rotation": true,
+  "absolute_scale": true
+}
+```
+
+- With `absolute_rotation`, the world rotation of the attachment is its `LocalOrientation`: neither the bone, the mesh nor any parent of the mesh or of its entity turns it. With `absolute_scale`, its world scale is its `LocalScale`: a mesh scaled to 0.01 does not shrink what is under the attachment.
+- The position does not change: it is the one the attachment has without the rule, the bone in the current pose placed by the mesh, in all three world matrices (also `WorldMatrixNoScale`, which without the rule takes the translation of the chain without scale).
+- Priority over `follow_*`: a channel in world space ignores its `follow_rotation` or `follow_scale` for the rotation or the scale of the attachment; that setting still chooses the frame of the local offset (`LocalPosition`), which is applied in the frame of the bone or of the mesh before the rule.
+- A channel that is not in world space keeps the value of the chain: the rotation comes from the chain without scale, the scale from the decomposition of the chain with scale.
+- What is under the attachment follows it as usual: a child component, or the root of a child entity that names it with `parent_attachment`, is placed in its frame, so its offset is in world axes and its rotation is a world rotation.
+- Without either key the matrices are computed as before. The editor writes both keys with the other serialized properties; a file without them loads without the rule. Reading the matrices allocates nothing.
+- Limits: the additive `Position` getter of `SceneComponent` does not compose rotations, so a component under an attachment whose world rotation is not the identity reads a wrong `Position` (its world matrices, used to draw, are right). The decomposed scale of a chain that mixes rotation and non-uniform scale is not exact (shear); it is used only for a scale that is not in world space.
 
 An entity follows an attachment of its parent entity with the optional key `parent_attachment` (`Entity.ParentAttachmentName` in code):
 
