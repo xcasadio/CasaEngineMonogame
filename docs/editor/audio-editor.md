@@ -23,7 +23,7 @@ The runtime side is in [audio.md](../engine/audio.md); the mixer asset and the b
 - An open project. The sound document needs the project's asset catalog: its Audio file selector lists the `.wav` and `.ogg` assets of the catalog (`SoundAssetInspectorPanel.CreateAudioFileEditor`).
 - The preview and the live mixer need the editor's audio service. Without it, Play answers "No audio service available for the preview." in the status line of the Inspector.
 - A mixer document is heard only if it is the **project mixer**: the project file names it in the setting `AudioMixerAsset` (there is no settings screen for it). The mixer panel says which case applies, see [audio-mixer-panel.md](audio-mixer-panel.md).
-- Effects, sends and ducking need the software audio backend, the default one (`Audio backend: SoftwareAudioBackend (source: default)` in the log of the replay).
+- Effects, sends, ducking and the loop start of a resident sound need the software audio backend, the default one (`Audio backend: SoftwareAudioBackend (source: default)` in the log of the replay).
 
 ## Access
 
@@ -128,7 +128,7 @@ Behaviour of a few rows:
 - The Variations, Priority and Exclusion rows are ignored for a streaming sound ("Variations, priority and exclusion group are ignored for a streaming asset.").
 - Bus: a bus name that neither the engine nor the project mixer asset has is listed last in orange as "<name> (unknown bus)"; choosing it is refused and the row shows the real bus again. The list is read again from the project mixer asset on disk each time the Inspector is rebuilt, and after the mixer is saved.
 - Unchecking **No limit** gives Max distance the value 100000, the top of its range.
-- **Loop start** applies to resident and streamed sounds: the file plays once, then the part from this sample to the end of the file repeats (ADR-0401). A value at or past the end of the file is kept in the asset, but the sound loops whole and the log says so. **Play** uses the value, so the seam can be heard there; the row has no mark on the waveform.
+- **Loop start** applies to resident and streamed sounds: the file plays once, then the part from this sample to the end of the file repeats (ADR-0401). A value at or past the end of the file is kept in the asset, but the sound loops whole and the log says so. **Play** uses the value, so the seam can be heard there on the software backend; the MonoGame backend repeats the whole file of a resident sound and says so once in the log; the row has no mark on the waveform.
 - The line "Parameter bindings: n (edit the .sound file)" is text only: parameter bindings have no row in the Inspector.
 
 ## Workflow

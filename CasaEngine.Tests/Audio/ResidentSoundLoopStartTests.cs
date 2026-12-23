@@ -285,13 +285,16 @@ public class ResidentSoundLoopStartTests
         Assert.Contains(at30, sample => sample != 0f);
         Assert.Equal(at30, RenderFiveSeconds(60));
         Assert.Equal(at30, RenderFiveSeconds(144));
+
+        // The comparison above also holds for a whole-file loop: the loop start must be what was rendered.
+        Assert.NotEqual(at30, RenderFiveSeconds(30, loopStart: 0));
     }
 
     /// <summary>
     /// Five seconds of a 44.1 kHz sound (a fractional step) with a fade, updated at <paramref name="updatesPerSecond"/>. The device
     /// asks for blocks of 480 frames on its own clock, as it does in a game.
     /// </summary>
-    private static float[] RenderFiveSeconds(int updatesPerSecond)
+    private static float[] RenderFiveSeconds(int updatesPerSecond, long loopStart = 1000)
     {
         using var host = new Host();
         var samples = new short[3000];
@@ -301,7 +304,7 @@ public class ResidentSoundLoopStartTests
             samples[i] = (short)random.Next(-20000, 20000);
         }
 
-        var voice = host.Service.PlaySound(CreateAsset(host, new PcmAudioClip(samples, 44100, 1), 1000));
+        var voice = host.Service.PlaySound(CreateAsset(host, new PcmAudioClip(samples, 44100, 1), loopStart));
         host.Service.FadeVoice(voice, 0.5f, 1f);
 
         const int seconds = 5;
@@ -336,6 +339,11 @@ public class ResidentSoundLoopStartTests
 
         // The test backend may allocate on its own: only what the loop start adds is measured.
         Assert.Equal(MeasurePlays(service, without), MeasurePlays(service, withLoopStart));
+
+        var parameters = backend.GetParameters(service.PlaySound(withLoopStart));
+        Assert.True(parameters.HasLoopRegion);
+        Assert.Equal(1000, parameters.LoopStartFrame);
+        Assert.Equal(3000, parameters.LoopEndFrame);
     }
 
     private static long MeasurePlays(AudioService service, SoundAsset asset)

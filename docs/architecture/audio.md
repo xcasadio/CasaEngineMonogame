@@ -14,7 +14,7 @@ The usage guide is [../engine/audio.md](../engine/audio.md); the mixer, the soun
 |---|---|---|
 | `CasaEngine` | `CasaEngine.MonoGame.sln` | the whole runtime: `Framework/Audio/` (91 files), the asset loaders, `AudioSystemComponent`, `SoundEmitterComponent`, `AudioListenerComponent`, the cutscene sound actions |
 | `CasaEngine.Demos` | `CasaEngine.MonoGame.sln` | `AudioDemo` (`Demos/AudioDemo.cs`, `AudioDemo.Hud.cs`, `AudioDemo.Stress.cs`) |
-| `CasaEngine.Tests` | test project | `CasaEngine.Tests/Audio/` (108 files, namespaces `CasaEngine.Tests.Audio`, `.Output`, `.Psx`, `.Software`, `.Spatial`) |
+| `CasaEngine.Tests` | test project | `CasaEngine.Tests/Audio/` (110 files, namespaces `CasaEngine.Tests.Audio`, `.Output`, `.Psx`, `.Software`, `.Spatial`) |
 | `CasaEngine.Editor` | `CasaEngine.Editor.MonoGame.sln` | the panels: `Controls/AudioMixerPanel.cs`, `AudioProfilerPanel.cs`, `SoundAssetInspectorPanel.cs`, `Runtime/EditorAudioPreviewPlayer.cs`, `Remote/EditorRemoteSoundCommands.cs` |
 | `CasaEngine.EditorServices` | `CasaEngine.Editor.MonoGame.sln` | `Audio/` : `AudioMixerDocument`, `EditorAudioMixerAssetJsonWriter`, `AudioWaveformBuilder`, `SoundBusChoices`, `AudioMixerEffectCatalog`, `AudioMixerSolo` |
 
@@ -238,6 +238,6 @@ Catalog entry (`AssetInfos.json`) → `AssetContentManager.Acquire<T>` → loade
 - [ADR-0060](../decisions/0060-lock-free-bus-metering-and-a-read-only-audio-profiler-panel.md): lock-free metering.
 - [ADR-0061](../decisions/0061-author-decisions-for-the-audio-game-layer-mixer-asset-and-psx-module.md): author decisions for the game layer and the PSX module.
 - [ADR-0063](../decisions/0063-sound-variations-and-voice-priorities.md), [ADR-0064](../decisions/0064-listener-spatial-audio-doppler-and-game-parameters.md), [ADR-0067](../decisions/0067-a-project-mixer-asset-applied-to-the-live-mixer.md): variations and priorities, spatial audio, the mixer asset.
-- [ADR-0073](../decisions/0073-the-default-music-queue-is-24-buffers-deep.md), [ADR-0074](../decisions/0074-a-streamed-music-track-loops-back-to-its-loop-start-sample.md): music queue depth, loop start.
+- [ADR-0073](../decisions/0073-the-default-music-queue-is-24-buffers-deep.md), [ADR-0074](../decisions/0074-a-streamed-music-track-loops-back-to-its-loop-start-sample.md), [ADR-0401](../decisions/0401-a-looped-resident-sound-goes-back-to-its-loop-start-sample.md): music queue depth, loop start of streams and of resident sounds.
 - [ADR-0084](../decisions/0084-the-software-spu-follows-published-captures.md), [ADR-0263](../decisions/0263-the-reverb-output-resampling-has-a-gain-of-two.md): SPU accuracy and reverb gain.
 - [ADR-0133](../decisions/0133-the-openal-output-pulls-the-mix-with-a-small-device-buffer.md): the OpenAL output in callback mode.

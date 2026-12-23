@@ -121,7 +121,7 @@ Mute from code: `game.AudioSystemComponent.IsMuted = true` (mutes `Master` and m
 ## Verified examples
 
 - `AudioDemo` of `CasaEngine.Demos` ("Audio demo"): one-shot, loop, fade, stereo beep, music, crossfade, loop point of a stream and of a resident sound, reverb send, low-pass, ducking, variations, priorities, spatial orbit, Doppler, game parameter, stress mode, bus volumes and mutes. Key table: [audio-system.md](audio-system.md) section 11.
-- Run this session: the demo output was copied to a temporary folder and started there with `CASAENGINE_START_DEMO="Audio demo"` and a screenshot path. The capture below shows the demo screen: the HUD says the audio device is available, the backend is `SoftwareAudioBackend`, output 48000 Hz, 0 voices; the log of the run has `Audio backend: SoftwareAudioBackend (source: default)` and the line `OpenAL audio output: mode=callback, sample rate=48000 Hz, device latency=22.0 ms, lead=0.0 ms`. The stress mode was run once for 60 s with `CASAENGINE_AUDIO_BACKEND=Software CASAENGINE_AUDIO_STRESS_SECONDS=60`: the log ends with `Audio stress done: backend=SoftwareAudioBackend seconds=60 underruns=0 gc=119`. No key was pressed in the first run; what the demo sounds like was not heard.
+- Run this session: the demo output was copied to a temporary folder and started there with `CASAENGINE_START_DEMO="Audio demo"` and a screenshot path. The capture below shows the demo screen: the HUD says the audio device is available, the backend is `SoftwareAudioBackend`, output 48000 Hz, 0 voices; the log of the run has `Audio backend: SoftwareAudioBackend (source: default)` and the line `OpenAL audio output: mode=callback, sample rate=48000 Hz, device latency=22.0 ms, lead=0.0 ms`. The stress mode was run once for 60 s with `CASAENGINE_AUDIO_BACKEND=Software CASAENGINE_AUDIO_STRESS_SECONDS=60`: the log ends with `Audio stress done: backend=SoftwareAudioBackend seconds=60 underruns=0 gc=119`. The capture was taken again later from the output folder itself, with the `X` key line. No key was pressed in these runs; what the demo sounds like was not heard.
 - Tests: `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj --no-build --filter "FullyQualifiedName~CasaEngine.Tests.Audio"`: 1490 passed, 0 failed (namespaces `CasaEngine.Tests.Audio`, `.Output`, `.Psx`, `.Software`, `.Spatial`). They render the software mixer offline, sample by sample, and check the same contract on a fake backend and on the software backend. They do not cover the device output.
 
 ![The audio demo screen: backend, bus volumes and the list of keys](../images/engine/audio-engine-demo-hud.png)
@@ -170,7 +170,7 @@ Other limits (from the code and from [audio-system.md](audio-system.md) section 
 - The bus volumes of the player are not saved.
 - A cutscene has no action that stops a single sound.
 
-Not checked: the sound itself (levels, clicks, balance, reverb tone, latency by ear), the behaviour on another machine or device, and the behaviour of the MonoGame backend in a run. `manual check missing`.
+Not checked: the sound itself (levels, clicks, balance, reverb tone, latency by ear), the behaviour on another machine or device, and the MonoGame backend beyond one run of the demo (start, and the loop point of a resident sound). `manual check missing`.
 
 ## Performance
 

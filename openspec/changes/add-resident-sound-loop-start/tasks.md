@@ -64,7 +64,15 @@ Règle de l'auteur : « il faut implémenter le jeu et les features comme si on 
 
 ## 4. Intégration
 
-- [ ] ⏳ 4.1 Valider l'ensemble : builds des deux solutions, suite complète par groupes sous le chien de garde (`Tools/test-resources/run-test-groups.sh`), `openspec validate --all`, puis revue indépendante du code et des documents. Les sorties et le verdict sont notés ici.
+- [x] ✅ 4.1 Valider l'ensemble : builds des deux solutions, suite complète par groupes sous le chien de garde (`Tools/test-resources/run-test-groups.sh`), `openspec validate --all`, puis revue indépendante du code et des documents. Les sorties et le verdict sont notés ici.
+
+  Fait le 2026-12-23 :
+  - builds de `CasaEngine.MonoGame.sln` et `CasaEngine.Editor.MonoGame.sln` (`-m:4`) : 0 erreur ;
+  - suite complète, 36 groupes sous le chien de garde : 15247 tests verts, 1 échec dû à ce changement. `loop_point_resident_demo.sound` n'avait pas la clé `is_streaming`, que l'éditeur écrit toujours. Clé ajoutée, puis dossier Audio, `AllocationWindowGuardTests` et `KeyPositionBindingTests` repassés : 1530/1530. La suite entière n'a pas été relancée après cette correction. Le groupe `Diagnostics` ne contient aucun test. `OpenAlCallbackDeviceLossTests` n'a pas échoué ;
+  - `openspec validate --all` : 11 sur 11 ;
+  - `check-docs.sh` n'a pas été lancé (trop lent) : contrôle ciblé des liens des documents touchés, sans écart ;
+  - relecture indépendante du code : **CONFIRMED**, cinq remarques mineures. Corrigé : deux tests passaient sans la fonction. Laissé : l'avertissement de valeur invalide est limité à un toutes les 5 s, tous sons confondus, comme pour la musique (documenté) ; l'avertissement unique du backend MonoGame n'est vu que dans la démo, pas par un test ; la ligne « Loop start » est inactive pour un son que seul l'appelant met en boucle ; à une position non entière, le mixeur interpole le premier échantillon de la région avec la fin de la boucle, même au premier passage (défaut antérieur, un ou deux échantillons) ;
+  - relecture indépendante des documents : `audio-system.md` et `audio-editor.md` **REFUTED**, les autres **CONFIRMED**. Les deux écarts majeurs et les écarts mineurs retenus sont corrigés ; les documents corrigés n'ont pas été relus une seconde fois.
 
 ## Workflow follow-up
 

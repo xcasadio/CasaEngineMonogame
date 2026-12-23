@@ -95,7 +95,7 @@ AudioService ─▶ SoftwareAudioBackend         callback of the callback buffer
   for another setting, name your own file with `ALSOFT_CONF`. Windows grants the
   final size in shared mode. With this backend, MonoGame audio is never initialised.
 - **Semantics**: linear volume [0, 1]; pitch in octaves (±1), applied as 2^pitch; looping
-  of the whole clip. A mono clip is panned with **constant power** (−3 dB at the centre), a stereo
+  of the whole clip, or of its loop region (§3). A mono clip is panned with **constant power** (−3 dB at the centre), a stereo
   clip by **balance**; a stereo voice (music, `PlayClipStereo`) is rendered exactly,
   left to left and right to right. This is an audible change from the MonoGame backend,
   which rotates the OpenAL position of the source. A spatial sound (§5 quater) replaces the pan
@@ -372,7 +372,7 @@ type (text, decimal number, boolean) keeps 0 with a warning that names the asset
 only at a non-zero value, right after `is_streaming`. It is used by every looped sound: the file plays once, then the part
 from this frame to the end of the file repeats. For a resident sound, `PlaySound` sets it once the file is drawn and the
 overrides are applied: a loop asked by the call uses it too, and with variation files it applies to the drawn file. A
-value at or past the end of the file warns with the name of the sound, and the whole file loops. The frames are those of
+value at or past the end of the file warns with the name of the sound (one warning at most every 5 s, all sounds together), and the whole file loops. The frames are those of
 the file, so neither the pitch nor the frame rate of the game moves the seam. **The MonoGame backend cannot loop a part of
 a resident sound**: it repeats the whole file and says so once in the log. In the inspector it
 is the row **Loop start**, in samples, enabled for a looped sound; the preview uses it.
@@ -906,8 +906,8 @@ per second, then `Audio stress done: backend=… seconds=60 underruns=… gc=…
 ## 12. Verification notes
 
 - Code read this session against this page: `AudioService` (constructor, `Update`, `TryCreatePsxSpu`, constants), `AudioSystemComponent`, `AudioBackendSelection`, `IAudioBackend`, `SoftwareAudioBackend`, `SoftwareMixer` (constants, `Render`, `RenderBlock`, `MixBuses`), `OpenAlAudioOutput`, `OpenAlCallbackFeeder`, `StreamingWorker`, `MusicPlayer`, `SoundAsset`, `SoundEmitterComponent`, `AudioListenerComponent`, `ProjectAudioSettings`, the effect constructors. The `.sound` key tables, the bindings, the cutscene actions and the editor sections were not re-read line by line.
-- Build: no code file changed since the builds of both solutions at `8ae432136` (`git diff --stat 8ae432136 HEAD` outside the documentation folders is empty).
+- Build (page as a whole, before the loop start of resident sounds): no code file changed since the builds of both solutions at `8ae432136` (`git diff --stat 8ae432136 HEAD` outside the documentation folders is empty).
 - Tests: `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj --no-build --filter "FullyQualifiedName~CasaEngine.Tests.Audio"`: 1490 passed, 0 failed.
-- Demo: the audio demo was started from a temporary copy of its output folder, once with a screenshot ([the capture](../images/engine/audio-engine-demo-hud.png)) and once in stress mode for 60 s.
-- Loop start of resident sounds (2026-12-23): `AudioService.PlaySoundCore` and `ApplyLoopStart` read; `ResidentSoundLoopStartTests` renders the loop on the software backend. The MonoGame backend was read, not run by a test.
-- Manual check missing: what any of this sounds like (levels, clicks, balance, reverb tone, fades, loop seam) and the MonoGame backend in a run.
+- Demo: the audio demo was started from a temporary copy of its output folder, once with a screenshot and once in stress mode for 60 s. [The capture](../images/engine/audio-engine-demo-hud.png) was taken again with the `X` key line, from the output folder itself.
+- Loop start of resident sounds (2026-12-23): `AudioService.PlaySoundCore` and `ApplyLoopStart` read; `ResidentSoundLoopStartTests` renders the loop on the software backend. In the demo, `X` started a voice on the software backend; on the MonoGame backend it started one too and the log had the warning once.
+- Manual check missing: what any of this sounds like (levels, clicks, balance, reverb tone, fades, loop seam), on either backend.
