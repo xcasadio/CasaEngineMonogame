@@ -72,10 +72,12 @@ Documents : « Docs » donne les pages à corriger dans le même commit, avec le
   - Docs : `docs/editor/editor-shell.md`, `docs/architecture/editor-shell.md`.
   - Échec avant correctif (2026-12-23) : `TryPersistWorld_ReportsAFileError_…` (les deux exceptions remontaient). Après : `EditorWorldWriterTests` vert.
   - 🧪 À la main : monde en lecture seule, Ctrl+S puis fermeture.
-- [ ] ⏳ 3.3 S28-D4 : l'onglet d'un sprite active son document. Commit : `fix(editor): activate the sprite document from its tab`.
+- [ ] 🧪 3.3 S28-D4 : l'onglet d'un sprite active son document. Commit : `fix(editor): activate the sprite document from its tab`.
   - Fichiers : `GameEditor.cs` (`SyncActiveEditorDocumentFromDockState` : branche `TryGetSpriteAssetInspectorPanel` vers `ActivateSpriteDocument`).
   - Test : pas de test unitaire, la méthode dépend de l'éditeur entier ; à la main, deux onglets (monde, sprite), modifier les deux, passer de l'un à l'autre, Ctrl+Z et Ctrl+S sur chacun.
   - Docs : `docs/editor/sprites-editor.md`, `docs/editor/editor-shell.md`.
+  - Pas de test unitaire (prévu par la tâche) ; build sans erreur. `sprites-editor.md` ne décrivait pas le défaut : inchangé.
+  - 🧪 À la main : deux onglets (monde, sprite), modifier les deux, passer de l'un à l'autre, Ctrl+Z et Ctrl+S sur chacun ; aussi après Load Layout, Reset Layout et la fermeture de l'onglet voisin.
 - [ ] ⏳ 3.4 S15-D24 : rouvrir un sprite modifié garde ses modifications. Commit : `fix(editor): keep unsaved sprite edits when the sprite is opened again`.
   - Fichiers : `GameEditor.cs:6557` (`IsModified` au lieu de `IsDirty`), avec une règle pure extraite.
   - Test, dans `SpriteAssetInspectorPanelTests` : après une modification passée par l'historique, la règle refuse le rechargement ; après enregistrement, elle l'accepte.

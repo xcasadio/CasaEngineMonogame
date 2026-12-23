@@ -235,7 +235,6 @@ Three entries of the Windows menu manage the layout of the panels. The file is `
 - When a project opens, its saved layout is read without an "Editor layout loaded" line; without a file the default layout is used. A file that cannot be read is not silent: the Logs panel gets the warning "Failed to load persisted editor layout '<path>': <reason>".
 - Reset Layout replaces only the docked tree: the review found no code that resets floating windows or hidden panels. The documents that were open lose their tab but stay open in the editor: they are still saved by Save and listed when quitting, and opening the asset again from the Content Browser docks its tab again (D8).
 - A reloaded layout shows "Panel unavailable: <id>" with the text "The saved layout references a panel that is not registered in this editor build." in place of the tab of a sprite, particle, Animation2D, sound, texture, static model or asset preview document, even when that document is open. This also happens when a project opens: the tabs of the documents of the previous session come back as that text (D7).
-- After Load Layout or Reset Layout, the shell may take the world as the active document when a sprite tab is in front (D4).
 - Without a project the layout and the viewport state would be written in the working folder of the editor (D11). The menu is only reachable once a project is open, so this concerns the closing of the editor only: on every close the editor writes the viewport state when one exists (`GameEditor.Dispose` calls `SavePersistedViewportViewState`, which returns without writing when no world viewport was shown and no saved state was read) and never the layout, so `viewport.editor.json` is rewritten at each such close.
 - The window layout and the Hierarchy, Inspector and Toolbox panels are described in [editor-workspace-layouts.md](editor-workspace-layouts.md).
 
@@ -250,7 +249,6 @@ Defects of [the review](../audits/retrodoc-review-editor-shell.md) that touch th
 - **D1** "Project saved" is written even when a document failed. A write error during Save or Save Layout shows a message naming the file and leaves the editor open (the world stays modified after Save). Not tried here.
 - **D2** Beyond 100 history entries, undoing to the start marks a modified document as unmodified.
 - **D3** An Animation2D document keeps its history after it is closed.
-- **D4** After Load Layout or Reset Layout, the active document can wrongly be the world when a sprite tab is in front.
 - **D6** The shell finds its panels only in the docked tree: the titles of floating and hidden documents are not updated and a second tab can be docked.
 - **D7** A reloaded layout shows "Panel unavailable" for seven kinds of documents.
 - **D8** Reset Layout replaces the docked tree only and removes the tabs of the open documents without closing them.

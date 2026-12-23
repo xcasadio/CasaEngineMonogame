@@ -4938,6 +4938,13 @@ public partial class GameEditor : Game, IObservableUpdate
         }
 
         if (!string.IsNullOrWhiteSpace(activeDocumentPanelId)
+            && TryGetSpriteAssetInspectorPanel(activeDocumentPanelId, out var spriteInspectorPanel))
+        {
+            ActivateSpriteDocument(activeDocumentPanelId, spriteInspectorPanel);
+            return;
+        }
+
+        if (!string.IsNullOrWhiteSpace(activeDocumentPanelId)
             && TryGetEntityAssetEditorPanel(activeDocumentPanelId, out var entityAssetEditorPanel))
         {
             ActivateEntityDocument(activeDocumentPanelId, entityAssetEditorPanel);
