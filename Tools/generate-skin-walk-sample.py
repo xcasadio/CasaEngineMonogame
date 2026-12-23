@@ -79,24 +79,24 @@ def rig_gltf():
         accessors.append(node)
         return len(accessors) - 1
 
-    def primitive(part, material):
+    def primitive(part, color):
         positions, normals, joints, weights, indices = part
         return dict(attributes=dict(POSITION=accessor(positions, "f", "VEC3", 5126, True),
                                     NORMAL=accessor(normals, "f", "VEC3", 5126),
+                                    # The engine draws the vertex colour, not the factors of the material.
+                                    COLOR_0=accessor([color] * len(positions), "f", "VEC3", 5126),
                                     JOINTS_0=accessor(joints, "B", "VEC4", 5121),
                                     WEIGHTS_0=accessor(weights, "f", "VEC4", 5126)),
-                    indices=accessor([(i,) for i in indices], "H", "SCALAR", 5123), material=material)
+                    indices=accessor([(i,) for i in indices], "H", "SCALAR", 5123), material=0)
 
     def translation(x, y, z):
         return (1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1)
 
-    # One box per bone, each a little narrower than the one below, then the prop beside the column.
-    column = [primitive(box((-w, i * SEGMENT, -w), (w, (i + 1) * SEGMENT, w), i), i) for i, w in enumerate((0.16, 0.12, 0.08))]
-    prop = primitive(box((PROP_X - 0.05, 0.0, -0.05), (PROP_X + 0.05, 1.2, 0.05), 3), 3)
+    # One blue box per bone, each a little narrower and lighter than the one below and thin enough to see the sparks, then the orange prop beside the column.
+    blues = ((0.07, 0.11, 0.18), (0.14, 0.21, 0.35), (0.30, 0.41, 0.60))
+    column = [primitive(box((-w, i * SEGMENT, -w), (w, (i + 1) * SEGMENT, w), i), blues[i]) for i, w in enumerate((0.07, 0.05, 0.03))]
+    prop = primitive(box((PROP_X - 0.03, 0.0, -0.03), (PROP_X + 0.03, 1.2, 0.03), 3), (0.85, 0.23, 0.02))
     inverse_binds = accessor([translation(0, -i * SEGMENT, 0) for i in range(3)] + [translation(-PROP_X, 0, 0)], "f", "MAT4", 5126)
-
-    def material(name, color):
-        return dict(name=name, pbrMetallicRoughness=dict(baseColorFactor=[*color, 1], metallicFactor=0, roughnessFactor=0.8))
 
     return dict(
         asset=dict(version="2.0", generator="CasaEngine skin walk sample"),
@@ -114,8 +114,7 @@ def rig_gltf():
         ],
         skins=[dict(joints=[1, 2, 3, 4], inverseBindMatrices=inverse_binds)],
         meshes=[dict(name="rig", primitives=[*column, prop])],
-        materials=[material("lower", (0.30, 0.36, 0.46)), material("middle", (0.42, 0.50, 0.62)),
-                   material("upper", (0.58, 0.67, 0.80)), material("prop", (0.93, 0.52, 0.16))],
+        materials=[dict(name="matte", pbrMetallicRoughness=dict(metallicFactor=0, roughnessFactor=0.8))],
         accessors=accessors,
         bufferViews=views,
         buffers=[dict(byteLength=len(data), uri="data:application/octet-stream;base64," + base64.b64encode(data).decode())],
