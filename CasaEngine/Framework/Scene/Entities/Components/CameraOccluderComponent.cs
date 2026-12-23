@@ -58,6 +58,7 @@ public class CameraOccluderComponent : EntityComponent
 
     private CameraOccluderSystem _registeredSystem;
     private bool _noOwnMeshNoted;
+    private bool _missingDitherNoted;
     private bool _boundsOnlyNoted;
 
     public CameraOccluderComponent()
@@ -202,6 +203,21 @@ public class CameraOccluderComponent : EntityComponent
     {
         CurrentViewVisibility = 1f;
         CurrentViewHit = CameraOcclusionHit.None;
+    }
+
+    /// <summary>
+    /// Called by the renderers when a mesh of this entity fades through a shader without the camera occlusion dither (a project
+    /// effect, ADR-0297): the mesh is shown hidden while it fades. One note, the first time, naming the entity and the material.
+    /// </summary>
+    internal void NoteMissingDither(CasaEngine.Framework.Materials.Runtime.MaterialBase material)
+    {
+        if (_missingDitherNoted)
+        {
+            return;
+        }
+
+        _missingDitherNoted = true;
+        Logs.WriteInfo($"Entity '{Owner?.Name}', CameraOccluderComponent '{Name}': the shader of material '{material?.Name}' has no camera occlusion dither; the mesh is hidden while it fades (ADR-0394).");
     }
 
     /// <summary>

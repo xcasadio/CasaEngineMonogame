@@ -119,4 +119,7 @@ public struct RenderItem
 
     /// <summary>True when <see cref="CameraOcclusion"/> takes the draw out of the colour and depth passes.</summary>
     internal readonly bool IsCameraOccluded => CameraOcclusion >= 1f;
+
+    /// <summary>The camera occluder that gave <see cref="CameraOcclusion"/>, named by the note of a material without the dither; null when none.</summary>
+    internal CasaEngine.Framework.Scene.Entities.Components.CameraOccluderComponent CameraOccluder;
 }

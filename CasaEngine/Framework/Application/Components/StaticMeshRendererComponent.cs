@@ -168,7 +168,8 @@ public class StaticMeshRendererComponent : DrawableGameComponent, IViewFlushable
         int backgroundPriority,
         double uvTime = 0.0,
         MaterialUvOffsetOverrides uvOffsetOverrides = null,
-        float cameraOcclusion = 0f)
+        float cameraOcclusion = 0f,
+        CasaEngine.Framework.Scene.Entities.Components.CameraOccluderComponent cameraOccluder = null)
     {
         var submissions = renderLayer == MeshRenderLayer.Background ? _backgroundMeshes : _meshInfos;
         submissions.Add(new MeshInfo
@@ -188,6 +189,7 @@ public class StaticMeshRendererComponent : DrawableGameComponent, IViewFlushable
             UvTime = uvTime,
             UvOffsetOverrides = uvOffsetOverrides,
             CameraOcclusion = cameraOcclusion,
+            CameraOccluder = cameraOccluder,
         });
     }
 
@@ -678,7 +680,13 @@ public class StaticMeshRendererComponent : DrawableGameComponent, IViewFlushable
             BackgroundPriority = info.BackgroundPriority,
             UvTransform = ResolveUvTransform(material, info.UvTime, info.UvOffsetOverrides, slot),
             CameraOcclusion = info.CameraOcclusion,
+            CameraOccluder = info.CameraOccluder,
         };
+        if (item.CameraOcclusion > 0f)
+        {
+            // A fading mesh carries its own dither constant: it leaves the instanced batches (ADR-0394).
+            item.Features &= ~ShaderFeature.Instanced;
+        }
         item.SortKey = _order.GenerateKey(item.Queue, item.EffectiveShaderId, material.Id, mesh.VertexBuffer, distance);
         _renderItems.Add(item);
     }
@@ -792,5 +800,7 @@ public class StaticMeshRendererComponent : DrawableGameComponent, IViewFlushable
         public MaterialUvOffsetOverrides UvOffsetOverrides;
         /// <summary>The camera occlusion of the submitting entity in the view (ADR-0394); 0 draws the mesh.</summary>
         public float CameraOcclusion;
+        /// <summary>The camera occluder that gave <see cref="CameraOcclusion"/>; null when none.</summary>
+        public CasaEngine.Framework.Scene.Entities.Components.CameraOccluderComponent CameraOccluder;
     }
 }

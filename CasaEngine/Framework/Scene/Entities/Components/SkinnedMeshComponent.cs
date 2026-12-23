@@ -712,7 +712,8 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
             RenderLayer,
             BackgroundPriority,
             values.Dissolve,
-            GetCameraOcclusion());
+            GetCameraOcclusion(),
+            Owner?.CameraOccluder);
     }
 
     private Matrix GetSubmissionWorldMatrix()

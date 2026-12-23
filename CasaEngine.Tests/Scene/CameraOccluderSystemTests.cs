@@ -527,6 +527,22 @@ public sealed class CameraOccluderSystemTests : IDisposable
     }
 
     [Fact]
+    public void AFadingMeshWhoseShaderHasNoDither_GetsOneNote_NamingTheEntityAndTheMaterial()
+    {
+        CameraOccluderComponent marker = AddOccluder("Glasshouse", Plate);
+        var material = new CasaEngine.Framework.Materials.Runtime.UnlitTextureMaterial { Name = "ProjectGlass" };
+
+        for (int draw = 0; draw < 3; draw++)
+        {
+            marker.NoteMissingDither(material);
+        }
+
+        string note = Assert.Single(_logger.Infos, info => info.Contains("Glasshouse", StringComparison.Ordinal));
+        Assert.Contains("'ProjectGlass'", note, StringComparison.Ordinal);
+        Assert.Contains("hidden while it fades", note, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void AChildEntity_IsNotHiddenByTheMarkerOfItsParent()
     {
         CameraOccluderComponent marker = AddOccluder("Beam", Plate);

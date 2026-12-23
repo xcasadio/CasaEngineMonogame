@@ -86,6 +86,11 @@ public sealed class SceneDepthPass : RenderPass
         var device = context.Device;
         var shader = SceneDepthShader!;
 
+        if (!CameraOcclusionShaderBinder.CanDraw(shader, item.CameraOcclusion))
+        {
+            return;
+        }
+
         device.SetVertexBuffer(item.Mesh.VertexBuffer);
         device.Indices = item.Mesh.IndexBuffer;
         // ADR-0329, D14: the pre-pass carries the depth bias of the material, so that its readers (SSAO) see the biased surface.
@@ -111,6 +116,7 @@ public sealed class SceneDepthPass : RenderPass
         shader.SetParameter(ShaderParameterNames.World, item.World);
         DepthWarpShaderBinder.Bind(shader, in context);
         UvTransformShaderBinder.Bind(shader, in item.UvTransform);
+        bool dithered = CameraOcclusionShaderBinder.Begin(shader, item.CameraOcclusion, device);
 
         if (item.SubMesh is { } subMesh)
         {
@@ -128,6 +134,11 @@ public sealed class SceneDepthPass : RenderPass
                 shader.ApplyPass(passIndex);
                 device.DrawIndexedPrimitives(item.Mesh.PrimitiveType, 0, 0, primitiveCount);
             }
+        }
+
+        if (dithered)
+        {
+            CameraOcclusionShaderBinder.End(shader);
         }
 
         if (context.Stats is not null)

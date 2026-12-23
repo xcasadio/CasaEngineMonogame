@@ -40,6 +40,9 @@ float4   WarpEyeStrength;
 float4   WarpForwardPivot;
 float4   WarpViewProjRowY;
 
+// Camera occlusion dither (ADR-0394), written by CameraOcclusionShaderBinder at every draw: see CameraOcclusionDither.fxh.
+float4   CameraOcclusionDither;
+
 // The texture coordinate transform (ADR-0324), written at every draw: see UvTransform.fxh.
 float4   UvTransform = float4(1, 1, 0, 0);
 // The wrap sub-rectangle (ADR-0325), written at every draw: UvWrapRect xy min, zw size (zero = off); UvWrapClamp xy lower, zw upper bound.
@@ -49,6 +52,7 @@ float4   UvWrapClamp;
 #include "ColorPipeline.fxh"
 #include "Fog.fxh"
 #include "DepthWarp.fxh"
+#include "CameraOcclusionDither.fxh"
 #include "UvTransform.fxh"
 
 // --- VS ---
@@ -65,6 +69,7 @@ struct VS_OUTPUT
     float4 Position : SV_POSITION;
     float2 TexCoord : TEXCOORD0;
     float3 PositionWS : TEXCOORD1;
+    float4 OcclusionClip : TEXCOORD2;
 };
 
 void ApplyAlphaTest(float alpha)
@@ -83,6 +88,7 @@ VS_OUTPUT VS_Main(VS_INPUT input)
     output.Position = ApplyDepthWarpToClip(mul(float4(input.Position, 1.0f), WorldViewProj), warpDeltaY);
     output.TexCoord = ApplyUvTransform(input.TexCoord);
     output.PositionWS = positionWS + float3(0.0f, warpDeltaY, 0.0f);
+    output.OcclusionClip = output.Position;
     return output;
 }
 
@@ -90,6 +96,7 @@ VS_OUTPUT VS_Main(VS_INPUT input)
 
 float4 PS_Textured(VS_OUTPUT input) : SV_TARGET
 {
+    ClipCameraOcclusion(input.OcclusionClip);
     input.TexCoord = ApplyUvWrap(input.TexCoord);
 
     // The product is decoded: texture and tint are both display colours (and the power law is multiplicative).
@@ -102,6 +109,7 @@ float4 PS_Textured(VS_OUTPUT input) : SV_TARGET
 
 float4 PS_Colored(VS_OUTPUT input) : SV_TARGET
 {
+    ClipCameraOcclusion(input.OcclusionClip);
     float4 color = float4(DecodeColor(TintColor.rgb), TintColor.a * Alpha);
     ApplyAlphaTest(color.a);
     color.rgb = ApplyFog(color.rgb, input.PositionWS, 1.0f);
@@ -146,6 +154,7 @@ struct VS_OUTPUT_EFFECT
 {
     float4 Position : SV_POSITION;
     float2 TexCoord : TEXCOORD0;
+    float4 OcclusionClip : TEXCOORD1;
     float4 Color    : COLOR0;
 };
 
@@ -155,6 +164,7 @@ VS_OUTPUT_EFFECT VS_Effect(VS_INPUT input)
     output.Position = mul(float4(input.Position, 1.0f), WorldViewProj);
     output.TexCoord = input.TexCoord * EffectUvTransform.xy + EffectUvTransform.zw;
     output.Color = float4(1.0f, 1.0f, 1.0f, 1.0f);
+    output.OcclusionClip = output.Position;
     return output;
 }
 
@@ -164,6 +174,7 @@ VS_OUTPUT_EFFECT VS_EffectVertexColor(VS_INPUT_VC input)
     output.Position = mul(float4(input.Position, 1.0f), WorldViewProj);
     output.TexCoord = input.TexCoord * EffectUvTransform.xy + EffectUvTransform.zw;
     output.Color = input.Color;
+    output.OcclusionClip = output.Position;
     return output;
 }
 
@@ -177,11 +188,13 @@ float4 ShadeEffect(float4 vertexColor, float4 texel)
 
 float4 PS_EffectTextured(VS_OUTPUT_EFFECT input) : SV_TARGET
 {
+    ClipCameraOcclusion(input.OcclusionClip);
     return ShadeEffect(input.Color, SAMPLE_TEXTURE(Texture, input.TexCoord));
 }
 
 float4 PS_EffectColored(VS_OUTPUT_EFFECT input) : SV_TARGET
 {
+    ClipCameraOcclusion(input.OcclusionClip);
     return ShadeEffect(input.Color, float4(1.0f, 1.0f, 1.0f, 1.0f));
 }
 
