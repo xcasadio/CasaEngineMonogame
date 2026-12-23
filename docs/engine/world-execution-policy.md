@@ -1,7 +1,8 @@
 # Execution policy of a world
 
 > **Status:** Implemented
-> **Verified against:** `95cccdf8b`
+> **Verified against:** `81ab6c5be`
+> **Verification:** code, tests
 > **Summary:** `GameplayExecutionPolicy` is a set of booleans that decides what a game runs; a world can carry its own policy instead of the game's, which the cutscene editor preview uses (ADR-0146).
 > **Code:** `CasaEngine/Framework/Application/GameplayExecutionPolicy.cs`, `World.ExecutionPolicyOverride`, `PhysicsSystemComponent`, `PreviewWorldDriver`
 

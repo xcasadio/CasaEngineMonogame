@@ -1,4 +1,5 @@
 using CasaEngine.Core.Logging;
+using CasaEngine.Framework.Assets.Data;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Application;
 using Microsoft.Xna.Framework.Graphics;
@@ -30,6 +31,8 @@ public class AssetContentManager
     public string RootDirectory { get; set; }
 
     public EngineRuntimeContext RuntimeContext { get; set; }
+
+    public TypedDataSchemaRegistry TypedDataSchemas { get; } = new();
 
     public AssetContentManager()
     {
@@ -75,6 +78,11 @@ public class AssetContentManager
         T asset;
         if (_assets.TryGetValue(id, out var cached))
         {
+            if ((cached is TypedDataAsset) != (typeof(T) == typeof(TypedDataAsset)))
+            {
+                throw new InvalidOperationException($"Cached asset '{id}' is '{cached.GetType().FullName}', not '{typeof(T).FullName}'.");
+            }
+
             asset = (T)cached;
         }
         else
@@ -110,6 +118,7 @@ public class AssetContentManager
     public AssetHandle<T> Register<T>(Guid id, T asset) where T : class
     {
         ArgumentNullException.ThrowIfNull(asset);
+        ValidateTypedDataId(id, asset);
 
         if (!_assets.TryAdd(id, asset))
         {
@@ -131,6 +140,7 @@ public class AssetContentManager
     public void Replace<T>(Guid id, T asset) where T : class
     {
         ArgumentNullException.ThrowIfNull(asset);
+        ValidateTypedDataId(id, asset);
 
         _assets[id] = asset;
         if (!_leases.ContainsKey(id))
@@ -190,6 +200,14 @@ public class AssetContentManager
         return freed;
     }
 
+    private static void ValidateTypedDataId(Guid id, object asset)
+    {
+        if (asset is TypedDataAsset document && document.Id != id)
+        {
+            throw new ArgumentException($"Typed data document '{document.Id}' cannot be cached under '{id}'.", nameof(id));
+        }
+    }
+
     // IAssetable declares its own Dispose without deriving from IDisposable (IAssetable.cs); a type that
     // implements both usually satisfies them with one method, so it is called once.
     private static void DisposeFreedAsset(object asset)
@@ -228,9 +246,22 @@ public class AssetContentManager
             throw new InvalidOperationException($"Asset not found with id '{id}'");
         }
 
+        var kind = string.IsNullOrWhiteSpace(assetInfo.AssetType) ? AssetInfo.InferAssetType(assetInfo.FileName) : assetInfo.AssetType;
+        var isTypedData = string.Equals(kind, TypedDataAsset.AssetType, StringComparison.OrdinalIgnoreCase);
+        if (isTypedData != (type == typeof(TypedDataAsset)))
+        {
+            throw new InvalidOperationException($"Asset '{id}' has catalog type '{kind}' and cannot be loaded as '{type.FullName}'.");
+        }
+
         var fullFileName = ResolveAssetPath(assetInfo.FileName);
         Logs.WriteTrace($"Load asset {fullFileName}");
         var newAsset = (T)_assetLoaderByType[type].LoadAsset(fullFileName, this) ?? throw new InvalidOperationException($"IAssetLoader can't load {fullFileName}");
+
+        if (newAsset is TypedDataAsset typedData && (typedData.Id != id || assetInfo.Id != id))
+        {
+            throw new InvalidDataException(
+                $"Typed data asset '{fullFileName}' declares '{typedData.Id}', but was requested as '{id}' (catalog entry '{assetInfo.Id}').");
+        }
 
         if (newAsset is ObjectBase gameObject)
         {

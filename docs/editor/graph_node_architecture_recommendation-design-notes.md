@@ -1,117 +1,118 @@
-# Recommandation d'architecture pour les graphes a noeuds: notes de conception
+# Architecture recommendation for node graphs: design notes
 
 > **Status:** Design only
-> **Verified against:** `a3cc4a29`
+> **Verified against:** `76fcbb6ca`
+> **Verification:** code
 > **Summary:** Recommended, not yet built, integration of node graphs in CasaEngine: editor document, domain node library, runtime representation, dialogue graph as first slice, versions plan.
 > **Code:** none yet in CasaEngine (`CasaEngine.Editor`); the MGUI baseline is in `MGUI/MGUI.Core/UI/Graph/`
 
-Etat reel et contrat MGUI: [graph_node_architecture_recommendation.md](graph_node_architecture_recommendation.md). Verification: aucun type de graphe metier, document de graphe d'editeur ni runtime de dialogue n'existe dans `CasaEngine`, `CasaEngine.Editor` ni `CasaEngine.EditorServices` (seuls `MGGraphView` et le modele `GraphDocument` de MGUI existent).
+Actual state and MGUI contract: [graph_node_architecture_recommendation.md](graph_node_architecture_recommendation.md). Verification: no domain graph type, editor graph document or dialogue runtime exists in `CasaEngine`, `CasaEngine.Editor` or `CasaEngine.EditorServices` (only `MGGraphView` and the MGUI `GraphDocument` model exist).
 
-## Role de CasaEngine.Editor (cible)
+## Role of CasaEngine.Editor (target)
 
-CasaEngine.Editor doit donner un sens metier au graphe dans les outils:
+CasaEngine.Editor must give the graph a domain meaning in the tools:
 
-- l'ouverture d'un asset dans un editeur de graphe;
-- la bibliotheque de noeuds du domaine choisi;
-- la validation metier;
-- les interactions avec l'Asset Browser, les proprietes et les documents de l'editeur;
-- la sauvegarde du format de donnees metier.
+- opening an asset in a graph editor;
+- the node library of the chosen domain;
+- the domain validation;
+- the interactions with the Asset Browser, the properties and the editor documents;
+- saving the domain data format.
 
-Le runtime CasaEngine ne doit pas executer l'UI MGUI. Il doit consommer soit des donnees compilees produites depuis le graphe d'edition, soit une representation runtime specifique au domaine.
+The CasaEngine runtime must not run the MGUI UI. It must consume either compiled data produced from the editing graph, or a domain-specific runtime representation.
 
-## Validation metier a ajouter
+## Domain validation to add
 
-La validation metier reste a faire pour chaque domaine:
+The domain validation remains to be done for each domain:
 
-- presence d'un noeud d'entree obligatoire;
-- presence d'une sortie metier valide;
-- references d'assets resolvables;
-- contraintes semantiques propres au domaine;
-- interdiction de certains noeuds editor-only dans les donnees runtime.
+- presence of a mandatory input node;
+- presence of a valid domain output;
+- resolvable asset references;
+- semantic constraints specific to the domain;
+- ban of some editor-only nodes in the runtime data.
 
-## Serialization recommandee
+## Recommended serialization
 
-- utiliser `GraphSerializer` pour la persistance du document de travail en editeur;
-- definir ensuite, cote CasaEngine, soit un asset qui encapsule ce document, soit une etape de transformation vers un format metier propre;
-- ne pas faire dependre le runtime de controles UI MGUI.
+- use `GraphSerializer` for the persistence of the working document in the editor;
+- then define, on the CasaEngine side, either an asset that encapsulates this document, or a transformation step to a dedicated domain format;
+- do not make the runtime depend on MGUI UI controls.
 
-Toute extension CasaEngine doit conserver le rendu central des edges et ne pas reintroduire un element par edge.
+Any CasaEngine extension must keep the central rendering of edges and must not reintroduce one element per edge.
 
-## Ce qui ne doit pas etre relance comme chantier V1
+## What must not be relaunched as a V1 work item
 
-Creation de `MGGraphView`, du modele de document de base, de l'undo / redo de base, de la serialisation JSON de base, du sample Dialogue Graph de reference et des tests de base du graphe MGUI: ces briques existent dans MGUI.
+Creation of `MGGraphView`, of the base document model, of the base undo / redo, of the base JSON serialization, of the reference Dialogue Graph sample and of the base tests of the MGUI graph: these building blocks exist in MGUI.
 
-## Ce qui reste a implementer dans CasaEngine
+## What remains to implement in CasaEngine
 
-### Besoins editor
+### Editor needs
 
-- un type de document CasaEngine pour ouvrir un graphe dans l'editeur;
-- une facon de lier un asset ou un document a `MGGraphView`;
-- une bibliotheque de noeuds metiers pour un premier domaine;
-- une validation metier exploitable dans l'UI editor;
-- une integration minimale avec les proprietes et la sauvegarde.
+- a CasaEngine document type to open a graph in the editor;
+- a way to bind an asset or a document to `MGGraphView`;
+- a domain node library for a first domain;
+- a domain validation usable in the editor UI;
+- a minimal integration with the properties and the saving.
 
-### Besoins runtime
+### Runtime needs
 
-- une representation runtime propre au domaine choisi;
-- une transformation depuis le document edite vers cette representation;
-- une execution ou evaluation runtime si le domaine le demande.
+- a runtime representation specific to the chosen domain;
+- a transformation from the edited document to this representation;
+- a runtime execution or evaluation if the domain requires it.
 
-## Domaine recommande pour la premiere integration
+## Recommended domain for the first integration
 
-Le premier slice recommande est un graphe de dialogue simple. Pourquoi:
+The recommended first slice is a simple dialogue graph. Why:
 
-- le depot contient un sample `GraphViewDialogue` dans MGUI;
-- le dialogue demande moins de dependances bas niveau que material ou shader graph;
-- le domaine permet de valider le cycle complet edition -> validation -> sauvegarde -> transformation runtime;
-- il permet de prouver l'integration editor sans toucher au pipeline de rendu.
+- the repository contains a `GraphViewDialogue` sample in MGUI;
+- dialogue requires fewer low-level dependencies than a material or shader graph;
+- the domain allows validating the full cycle editing -> validation -> saving -> runtime transformation;
+- it allows proving the editor integration without touching the rendering pipeline.
 
-Ce choix doit rester borne. Le premier objectif n'est pas: un material graph complet, un shader graph, un visual scripting generaliste, un behavior tree complet, une integration animation complete.
+This choice must stay bounded. The first goal is not: a complete material graph, a shader graph, a general-purpose visual scripting, a complete behavior tree, a complete animation integration.
 
-## Cas particulier de l'animation
+## Special case of animation
 
-L'animation n'est pas un domaine vierge: CasaEngine possede une representation runtime de graphe d'animation dans `CasaEngine/Framework/Animations/` (`IAnimationGraphNode`, `AnimationController.PlayGraph`). Un editeur de graphe d'animation ajoute plus tard devra:
+Animation is not a blank domain: CasaEngine has a runtime representation of an animation graph in `CasaEngine/Framework/Animations/` (`IAnimationGraphNode`, `AnimationController.PlayGraph`). An animation graph editor added later will have to:
 
-- soit produire des objets ou des donnees compatibles avec `IAnimationGraphNode` et le runtime existant;
-- soit introduire une nouvelle representation en expliquant explicitement comment elle remplace ou migre l'existant.
+- either produce objects or data compatible with `IAnimationGraphNode` and the existing runtime;
+- or introduce a new representation explaining explicitly how it replaces or migrates the existing one.
 
-Il ne faut pas concevoir un editeur d'animation deconnecte de cette base runtime.
+An animation editor disconnected from this runtime base must not be designed.
 
-## Plan recommande par versions
+## Recommended plan by versions
 
 ### Version 1
 
-Prendre le socle MGUI actuel comme baseline officielle: ne rien reimplementer dans MGUI sur le perimetre deja livre; s'appuyer sur `MGUI/docs/graph-view-v1-guide.md` et `MGUI/docs/Tasks/graph-tasks.md`; verifier que l'integration future CasaEngine consomme les types reels exposes.
+Take the current MGUI foundation as the official baseline: reimplement nothing in MGUI on the scope already delivered; rely on `MGUI/docs/graph-view-v1-guide.md` and `MGUI/docs/Tasks/graph-tasks.md`; check that the future CasaEngine integration consumes the real exposed types.
 
 ### Version 2
 
-Premiere integration CasaEngine.Editor sur un graphe de dialogue simple: ouvrir un document ou asset de dialogue, l'afficher et le manipuler via `MGGraphView`, fournir une palette minimale de noeuds metiers, afficher les erreurs de validation metier. Livrable: un premier editeur de graphe metier utilisable; aucun compiler generique multi-domaines; aucun systeme plugin global de noeuds.
+First CasaEngine.Editor integration on a simple dialogue graph: open a dialogue document or asset, display and manipulate it through `MGGraphView`, provide a minimal palette of domain nodes, display the domain validation errors. Deliverable: a first usable domain graph editor; no generic multi-domain compiler; no global node plugin system.
 
 ### Version 3
 
-Transformation runtime du meme domaine: convertir le document edite en donnees runtime de dialogue, les charger et les executer dans le runtime du domaine, prouver le round-trip minimal editeur / runtime. Livrable: une chaine verticale complete sur un seul domaine.
+Runtime transformation of the same domain: convert the edited document into dialogue runtime data, load and run it in the domain runtime, prove the minimal editor / runtime round trip. Deliverable: a complete vertical chain on a single domain.
 
 ### Version 4
 
-Etendre le pattern a un deuxieme domaine seulement apres validation du premier. Ordre recommande:
+Extend the pattern to a second domain only after the first one is validated. Recommended order:
 
 1. dialogue;
-2. animation si l'integration reutilise proprement le runtime existant;
-3. behavior tree ou autre domaine logique;
-4. material / shader graph seulement si le pipeline de compilation et preview est clairement borne.
+2. animation if the integration cleanly reuses the existing runtime;
+3. behavior tree or another logic domain;
+4. material / shader graph only if the compilation and preview pipeline is clearly bounded.
 
-## Architecture recommandee
+## Recommended architecture
 
-- Cote MGUI: conserver le socle existant sans lui ajouter de semantique CasaEngine.
-- Cote CasaEngine.Editor: une couche d'adaptation entre les assets ou documents editor, le `GraphDocument` MGUI, la bibliotheque de noeuds du domaine, la validation metier et l'etat de presentation de l'editeur.
-- Cote runtime CasaEngine: executer une representation metier propre, eventuellement compilee depuis le document d'edition.
-- A moyen terme: si un besoin reel apparait de reutiliser le modele de graphe hors de MGUI sans la couche UI, une extraction du modele vers un assembly neutre pourra etre etudiee. Ce n'est pas un prerequis.
+- MGUI side: keep the existing foundation without adding CasaEngine semantics to it.
+- CasaEngine.Editor side: an adaptation layer between the editor assets or documents, the MGUI `GraphDocument`, the domain node library, the domain validation and the editor presentation state.
+- CasaEngine runtime side: run a dedicated domain representation, possibly compiled from the editing document.
+- In the medium term: if a real need appears to reuse the graph model outside MGUI without the UI layer, an extraction of the model to a neutral assembly could be studied. It is not a prerequisite.
 
-## Recommandation finale
+## Final recommendation
 
 ```text
-1. accepter le socle V1 MGUI deja present comme base officielle ;
-2. integrer un premier domaine metier dans CasaEngine.Editor ;
-3. produire une representation runtime du meme domaine ;
-4. n'etendre a d'autres graphes qu'apres validation d'un premier slice vertical complet.
+1. accept the MGUI V1 foundation already present as the official base;
+2. integrate a first domain in CasaEngine.Editor;
+3. produce a runtime representation of the same domain;
+4. extend to other graphs only after a first complete vertical slice is validated.
 ```

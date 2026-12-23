@@ -2,6 +2,7 @@
 
 > **Status:** Implemented
 > **Verified against:** `7f3f6593`
+> **Verification:** manual check missing
 > **Summary:** The per-world render-only depth warp: the `depth_warp` settings block and its keys, the formula and its C# reference, which passes and shaders apply it and which do not, how the draw query and the lens flare follow it, per-view resolution, the editor section and the Depth warp demo.
 > **Code:** `CasaEngine/Framework/Rendering/Environment/DepthWarpSettings.cs`, `WorldEnvironmentSettings.cs`, `EnvironmentResolver.cs`, `CasaEngine/Framework/Rendering/DepthWarp.cs`, `DepthWarpShaderBinder.cs`, `CasaEngine/Content/Shaders/DepthWarp.fxh`, `CasaEngine/Framework/Scene/World/World.cs` (draw query), `CasaEngine/Framework/Application/Components/LensFlareRendererComponent.cs`, `CasaEngine.Editor/Controls/EntityDetailsPanel.cs`, `CasaEngine.Demos/Demos/DepthWarpDemo.cs`
 

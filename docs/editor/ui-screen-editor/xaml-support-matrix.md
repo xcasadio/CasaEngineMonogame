@@ -1,77 +1,79 @@
 # XAML Support Matrix
 
 > **Status:** Partial
-> **Verified against:** `531d3c42`
+> **Verified against:** `6ca39ee7d`
+> **Verification:** code, build, editor
 > **Summary:** What the UI screen editor's XAML parser and serializer support, preserve and do not model, including the lossless open/save guarantees. Post-V1 candidates are in the design notes.
 > **Code:** `CasaEngine.EditorServices/ScreenEditor/Xaml/`, `UIScreenDocumentFileWriter`, `UIScreenDocument`
 
-Candidats post-V1 : [xaml-support-matrix-design-notes.md](xaml-support-matrix-design-notes.md).
+Post-V1 candidates: [xaml-support-matrix-design-notes.md](xaml-support-matrix-design-notes.md). The user-facing guide is [ui-screens-editor.md](../ui-screens-editor.md).
 
-## Objectif
+## Objective
 
-Cette matrice décrit le périmètre du parser (`UIScreenXamlParser`) et du serializer (`UIScreenXamlSerializer`) XAML du screen editor : un sous-ensemble stable et déterministe, dont les limites sont explicites.
+This matrix describes the scope of the XAML parser (`UIScreenXamlParser`) and serializer (`UIScreenXamlSerializer`) of the screen editor: a stable, deterministic subset whose limits are explicit.
 
-Garantie centrale : **ouvrir puis sauvegarder un écran ne perd rien**, y compris ce que le document model ne représente pas lui-même (commentaires, déclarations de namespace, préfixes, ordre des attributs, ordre des éléments de propriété). Mécanisme : le parser garde le `XDocument` d'origine (`UIScreenDocument.SourceXDocument`, `UIScreenNode.SourceElement`, `UIScreenPropertyValue.SourceElement` / `ElementQualifiedName`, internes à `CasaEngine.EditorServices`) ; le serializer, quand ce document existe, corrige cet arbre en place au lieu d'en reconstruire un : il ne touche que les attributs et les éléments qui ont réellement changé. Un document créé dans l'éditeur sans texte source (pas de `SourceXDocument`) est synthétisé (`SerializeSynthetic`).
+Central guarantee: **opening then saving a screen loses nothing**, including what the document model does not represent itself (comments, namespace declarations, prefixes, attribute order, order of property elements). Mechanism: the parser keeps the original `XDocument` (`UIScreenDocument.SourceXDocument`, `UIScreenNode.SourceElement`, `UIScreenPropertyValue.SourceElement` / `ElementQualifiedName`, internal to `CasaEngine.EditorServices`); when that document exists, the serializer fixes this tree in place instead of building a new one: it touches only the attributes and elements that really changed. A document created in the editor without source text (no `SourceXDocument`) is synthesized (`SerializeSynthetic`).
 
-## Les garanties de sauvegarde
+## Save guarantees
 
-| Garantie | Comportement | Comment |
+| Guarantee | Behavior | How |
 |---|---|---|
-| Sauvegarde sans modification | Réécrit le fichier source **identique octet pour octet** (mêmes fins de ligne, même encodage, même présence de BOM). | `UIScreenDocumentFileWriter.Write` compare un instantané sémantique du document courant (`UIScreenSemanticSnapshot`, qui ignore la mise en forme) à celui pris après le parsing (`BaselineSemanticSnapshot`) ; s'ils sont égaux, les octets d'origine (`UIScreenDocument.OriginalBytes`) sont réécrits tels quels, sans repasser par le serializer. |
-| Sauvegarde modifiée | Conserve tout ce que le modèle abstrait ne représente pas : commentaires, déclarations de namespace et préfixes (éléments et attributs), ordre des attributs (un attribut ajouté va après les autres), éléments de propriété avec leur nom qualifié complet (`Canvas.Left`, `Window.Resources`) à leur position d'origine, valeurs de markup extension verbatim, texte d'origine de chaque balise ouvrante non modifiée (attributs sur plusieurs lignes, guillemets simples, références de caractères) et de chaque nœud texte non modifié, déclaration XML d'origine ou son absence, style de fin de ligne et BOM de la source. Seule la mise en forme des régions réellement éditées peut changer. | `UIScreenXamlSerializer.SerializeWithFidelity` corrige en place l'arbre `XDocument` gardé, puis `UIScreenXamlSourceWriter.Write` l'écrit : il réutilise le texte relevé au parsing pour chaque balise ouvrante dont les attributs n'ont pas changé et pour chaque nœud texte dont la valeur n'a pas changé. Fins de ligne : `NormalizeLineEndings` ; BOM : `UIScreenDocumentFileWriter`. |
-| Suppression d'un nœud | Supprime ses lignes : l'élément, son indentation et les commentaires attachés juste avant lui. | `UIScreenXamlSerializer.RemoveWithLeadingComments` retire le bloc de tête de l'élément (commentaires et espacements purs qui le précèdent, jusqu'à l'élément précédent) avec lui. |
-| Ajout et réordonnancement | Un nœud ajouté s'insère après son frère précédent, avec la même indentation ; un enfant réordonné se déplace avec son indentation et ses commentaires de tête. Les autres enfants ne bougent pas. | `ReconcileChildren`, `ReorderKeptChildren` (déplacent des blocs entiers) et `InsertCreatedChild`. |
+| Save without modification | Rewrites the source file **byte for byte identical** (same line endings, same encoding, same BOM presence). | `UIScreenDocumentFileWriter.Write` compares a semantic snapshot of the current document (`UIScreenSemanticSnapshot`, which ignores formatting) to the one taken after parsing (`BaselineSemanticSnapshot`); if they are equal, the original bytes (`UIScreenDocument.OriginalBytes`) are rewritten as they are, without going through the serializer. |
+| Modified save | Keeps everything the abstract model does not represent: comments, namespace declarations and prefixes (elements and attributes), attribute order (an added attribute goes after the others), property elements with their full qualified name (`Canvas.Left`, `Window.Resources`) at their original position, markup extension values verbatim, the original text of every unmodified opening tag (attributes on several lines, single quotes, character references) and of every unmodified text node, the original XML declaration or its absence, the line ending style and the BOM of the source. Only the formatting of the regions really edited can change. | `UIScreenXamlSerializer.SerializeWithFidelity` fixes the kept `XDocument` tree in place, then `UIScreenXamlSourceWriter.Write` writes it: it reuses the text recorded at parsing for every opening tag whose attributes did not change and for every text node whose value did not change. Line endings: `NormalizeLineEndings`; BOM: `UIScreenDocumentFileWriter`. |
+| Node removal | Removes its lines: the element, its indentation and the comments attached right before it. | `UIScreenXamlSerializer.RemoveWithLeadingComments` removes the leading block of the element (comments and pure whitespace that precede it, up to the previous element) along with it. |
+| Addition and reordering | An added node is inserted after its previous sibling, with the same indentation; when it has no previous sibling it is inserted before the block of the next sibling, and when there is neither it is appended at the end. A reordered child moves with its indentation and its leading comments. The other children do not move. | `ReconcileChildren`, `ReorderKeptChildren` (move whole blocks) and `InsertCreatedChild`. |
 
-Limites connues du mécanisme :
-- une balise fermante est toujours réécrite `</nom>` (un espace avant le `>` d'origine est perdu) ;
-- un nœud ou un élément de propriété ajouté dans l'éditeur (donc sans `SourceElement`) est synthétisé : attributs triés par nom (`SerializeNode`), espace de noms par défaut `clr-namespace:MGUI.Core.UI.XAML;assembly=MGUI.Core`, sans mise en forme d'origine ; un élément synthétisé dans un espace de noms que rien ne déclare en portée reçoit un `xmlns` par défaut (`UIScreenXamlSourceWriter.AppendSynthesizedStartTag`) ;
-- le contenu d'un élément de propriété modifié est reconstruit à partir du XML brut que garde le modèle (`UIScreenPropertyValue.SerializedValue`) ;
-- remplacer la racine du document par un nœud entièrement nouveau (`UIScreenDocument.SetRoot`) ne renomme pas la balise XML racine d'origine (`ReconcileElement` n'agit que sur les attributs, les éléments de propriété et les enfants) ;
-- déplacer un nœud vers un **autre parent** le ressynthétise (`ReconcileChildren` : son `SourceElement` n'est plus enfant de l'élément courant, donc `SerializeNode`) : il est réécrit sans la mise en forme d'origine, et les commentaires qu'il contenait sont perdus. Le réordonnancement dans le même parent garde tout.
+Known limits of the mechanism:
+- a closing tag is always rewritten `</name>` (a space before the original `>` is lost);
+- a node or property element added in the editor (so without `SourceElement`) is synthesized: the `Name` attribute first, then the other attributes sorted by name (`SerializeNode`), default namespace `clr-namespace:MGUI.Core.UI.XAML;assembly=MGUI.Core`, with no original formatting; a synthesized element in a namespace that nothing in scope declares receives a default `xmlns` (`UIScreenXamlSourceWriter.AppendSynthesizedStartTag`);
+- the content of a modified property element is rebuilt from the raw XML kept by the model (`UIScreenPropertyValue.SerializedValue`);
+- replacing the document root with an entirely new node (`UIScreenDocument.SetRoot`) does not rename the original root XML tag (`ReconcileElement` only acts on attributes, property elements and children);
+- moving a node to **another parent** resynthesizes it (`ReconcileChildren`: its `SourceElement` is no longer a child of the current element, so `SerializeNode`): it is rewritten without the original formatting, and the comments it contained are lost. Reordering inside the same parent keeps everything;
+- a property that stays in the model with a `null` value is serialized as an empty attribute (`property.EffectiveSerializedValue ?? string.Empty` in `ReconcileAttributes`, and in `SerializeNode`), whatever its value was before. Three paths lead there: clearing an existing value in an Inspector field (an empty field becomes `null`), `screen.set_property` with `null`, and undoing the first assignment of a property that was not set (for example the first edit of an unset `Width`). MGUI refuses to load `Width=""`: the next rebuild of the preview fails. Observed in the editor for the undo path, which rebuilds at once (D27 in [the review](../../audits/retrodoc-review-ui-screens.md)); the two other paths patch the live control, and the failure comes at a later rebuild, possibly after the empty attribute was saved to the file (D31).
 
-## Sauvegarde et fermeture dans l'éditeur
+## Save and close in the editor
 
-- La commande « Save » de l'éditeur (`GameEditor.SaveCurrentProject`, via `SaveDirtyScreenDocuments`) écrit chaque document d'écran modifié avec `UIScreenDocumentFileWriter` ; `UIScreenEditorSession.Save` et `UIScreenPreviewPanel.TrySaveDocument` appellent le même writer.
-- Fermer l'onglet d'un document modifié (`MGDockHost.PanelClosing`, traité par `GameEditor.OnDockHostPanelClosing`) et quitter l'éditeur (`GameEditor.OnExiting`) demandent d'enregistrer (Yes/No/Cancel) ; un échec d'enregistrement annule la fermeture ou la sortie. Sous automatisation, rien n'est demandé et les documents abandonnés sont journalisés (`[Automation]`). La décision pure est `CasaEngine.Editor.History.ModifiedScreenCloseDecision`. Ce comportement vaut pour tous les types de documents modifiables de l'éditeur (`TryGetSavableDocument`), pas seulement les screens.
+- The editor "Save" command (`GameEditor.SaveCurrentProject`, through `SaveDirtyScreenDocuments`) writes each modified screen document with `UIScreenDocumentFileWriter`; `UIScreenEditorSession.Save` and `UIScreenPreviewPanel.TrySaveDocument` call the same writer.
+- Closing the tab of a modified document (`MGDockHost.PanelClosing`, handled by `GameEditor.OnDockHostPanelClosing`) and quitting the editor (`GameEditor.OnExiting`) ask to save, with the buttons "Save", "Don't Save" and "Cancel" (`EditorMessageBoxes.AskSave`; the answers are the `Yes`, `No` and `Cancel` values of the decision code); a save failure cancels the close or the exit. Under automation nothing is asked and the abandoned documents are logged (`[Automation]`). The pure decision is `CasaEngine.Editor.History.ModifiedScreenCloseDecision`. This behavior holds for all the modifiable document types of the editor (`TryGetSavableDocument`), not only for screens.
 
 ## Support (base)
 
-| Élément | Statut | Notes |
+| Element | Status | Notes |
 |---|---|---|
-| Type racine unique | Supporté | `UIScreenXamlParser.Parse` lève si le XAML est vide ou sans élément racine. |
-| Attributs simples | Supporté | Stockés comme `UIScreenPropertyValue` (type `string`), par nom local. |
-| `Name` | Supporté | Mappé vers `UIScreenNode.Name`. |
-| Hiérarchie d'enfants | Supporté | Les éléments enfants non qualifiés (sans `.`) deviennent des `UIScreenNode` dans `Children`, quel que soit le conteneur. |
-| Éléments de propriété (`Owner.Prop`) | Supporté | Contenu conservé comme XAML brut dans une propriété de type `xaml`, avec son nom qualifié complet (`ElementQualifiedName`, y compris pour une propriété attachée dont le propriétaire diffère du type du nœud) et sa position d'origine. |
-| Sortie déterministe (document sans source) | Supporté | `SerializeSynthetic` écrit les attributs triés par nom, puis les éléments de propriété triés, puis les enfants. |
-| Round-trip structurel | Supporté | Tests `CasaEngine.Tests/ScreenEditor/UIScreenXamlRoundTripTests.cs`. |
-| Round-trip sans perte | Supporté | Tests `UIScreenXamlLosslessRoundTripTests.cs` : octets identiques sans modification (fins de ligne LF, guillemets simples, BOM, namespace `dataBinding` et propriété attachée), conservation après modification (commentaires, namespaces, préfixes, ordre, éléments de propriété, guillemets et références de caractères des balises non touchées), suppression et réordonnancement d'enfants, document neuf sans source. |
-| Commentaires XML | Supporté | Préservés à leur place tant que le document a une source ; supprimés avec un nœud quand celui-ci est supprimé. |
-| Déclarations de namespace et préfixes | Supporté | Le serializer ne touche pas aux `xmlns:*` ni au préfixe d'un élément ou d'un attribut existant. |
-| Ordre des attributs | Supporté | Un attribut modifié garde sa position ; un attribut ajouté va après les autres ; un attribut supprimé du modèle disparaît. |
-| Valeurs de markup extension | Supporté | Conservées verbatim tant que l'attribut n'est pas modifié (le serializer ne réécrit une valeur que si elle a changé). |
-| Déclaration XML et fin de ligne | Supporté | Présence ou absence de la déclaration et style de fin de ligne (`\r\n` ou `\n`) de la source conservés. |
-| Fidélité d'un écran authored à la main | Supporté | Un test lit un écran Alundra réel (`UnmodifiedSave_OfAlundraInventoryScreen_IsByteIdentical`). |
+| Single root type | Supported | `UIScreenXamlParser.Parse` throws if the XAML is empty or has no root element. |
+| Simple attributes | Supported | Stored as `UIScreenPropertyValue` (type `string`), by local name. |
+| `Name` | Supported | Mapped to `UIScreenNode.Name`. |
+| Child hierarchy | Supported | Unqualified child elements (without `.`) become `UIScreenNode` items in `Children`, whatever the container. |
+| Property elements (`Owner.Prop`) | Supported | Content kept as raw XAML in a property of type `xaml`, with its full qualified name (`ElementQualifiedName`, including for an attached property whose owner differs from the node type) and its original position. |
+| Deterministic output (document without source) | Supported | `SerializeSynthetic` writes the `Name` attribute first, then the attributes sorted by name, then the sorted property elements, then the children. |
+| Structural round trip | Supported | Tests `CasaEngine.Tests/ScreenEditor/UIScreenXamlRoundTripTests.cs`. |
+| Lossless round trip | Supported | Tests `UIScreenXamlLosslessRoundTripTests.cs`: identical bytes without modification (LF line endings, single quotes, BOM, `dataBinding` namespace and attached property), preservation after modification (comments, namespaces, prefixes, order, property elements, quotes and character references of the untouched tags), child removal and reordering, new document without source. |
+| XML comments | Supported | Preserved in place as long as the document has a source; removed with a node when this node is removed. |
+| Namespace declarations and prefixes | Supported | The serializer does not touch the `xmlns:*` declarations nor the prefix of an existing element or attribute. |
+| Attribute order | Supported | A modified attribute keeps its position; an added attribute goes after the others; an attribute removed from the model disappears. |
+| Markup extension values | Supported | Kept verbatim as long as the attribute is not modified (the serializer rewrites a value only if it changed). |
+| XML declaration and line ending | Supported | The presence or absence of the declaration and the line ending style (`\r\n` or `\n`) of the source are kept. |
+| Fidelity of a hand-authored screen | Supported | A test reads a real Alundra screen (`UnmodifiedSave_OfAlundraInventoryScreen_IsByteIdentical`). |
 
-## Support partiel
+## Partial support
 
-| Élément | Statut | Notes |
+| Element | Status | Notes |
 |---|---|---|
-| Espaces de noms additionnels dans le document model | Partiel | Les clés sont des noms locaux (`attribute.Name.LocalName`), sans préfixe ; le serializer garde le préfixe réel dans le XML tant que l'attribut ou l'élément n'est pas modifié, mais le modèle ne distingue pas deux attributs de même nom local et de préfixes différents. |
-| Valeurs complexes en attribut | Partiel | Conservées comme texte brut, sans normalisation sémantique. |
-| Bindings | Partiel | Le parser garde un attribut `{Binding ...}` comme texte (`UIScreenPropertyValue` créé par son constructeur). `UIScreenBindingValue.TryParse` ne convertit `{Binding Path}` en `UIScreenPropertyValue.Binding` que dans `SetValue`, c'est-à-dire quand une valeur est affectée à une propriété déjà présente (par exemple `SetPropertyCommand`) ; la propriété se resérialise alors en `{Binding Path}`. Toute autre markup extension (par exemple `{dataBinding:MGBinding ...}`) reste du texte brut opaque. Le preview peut lier un contexte de données de design-time (ADR-0038, `UIScreenPreviewBuilder`). |
-| `Window.Resources` | Partiel | Lu en `UIScreenDocument.Resources` (entrées avec `x:Key` ou `Key`, les autres sont ignorées par le modèle) ; l'élément d'origine est préservé tant que la signature des ressources (`ComputeResourcesSignature`) égale `BaselineResourcesSignature`, puis reconstruit entièrement (`ReconcileResources`) dès qu'une entrée est ajoutée, retirée ou modifiée : la mise en forme interne du bloc n'est alors plus garantie. Seulement quand la racine est un `Window`. |
-| Réordonnancement d'enfants | Supporté | Chaque enfant déplacé emporte son indentation et ses commentaires de tête ; les autres restent en place. |
+| Additional namespaces in the document model | Partial | Keys are local names (`attribute.Name.LocalName`), without prefix; the serializer keeps the real prefix in the XML as long as the attribute or element is not modified, but the model does not tell apart two attributes with the same local name and different prefixes. |
+| Complex values in attributes | Partial | Kept as raw text, without semantic normalization. |
+| Bindings | Partial | The parser keeps a `{Binding ...}` attribute as text (`UIScreenPropertyValue` created by its constructor). `UIScreenBindingValue.TryParse` converts `{Binding Path}` into `UIScreenPropertyValue.Binding` only in `SetValue`, that is when a value is assigned to a property already present (for example `SetPropertyCommand`); the property is then reserialized as `{Binding Path}`. Any other markup extension (for example `{dataBinding:MGBinding ...}`) stays opaque raw text. The preview can bind a design-time data context (ADR-0038, `UIScreenPreviewBuilder`). |
+| `Window.Resources` | Partial | Read into `UIScreenDocument.Resources` (entries with `x:Key` or `Key`, the others are ignored by the model); the original element is preserved as long as the resources signature (`ComputeResourcesSignature`) equals `BaselineResourcesSignature`, then rebuilt entirely (`ReconcileResources`) as soon as an entry is added, removed or modified: the internal formatting of the block is then no longer guaranteed. Only when the root is a `Window`. |
+| Child reordering | Supported | Each moved child takes its indentation and its leading comments with it; the others stay in place. |
 
-## Non supporté
+## Not supported
 
-| Élément | Statut | Notes |
+| Element | Status | Notes |
 |---|---|---|
-| Styles complexes | Non supporté | Pas de modèle dédié ni d'édition structurée : un style dans `Window.Resources` n'est qu'une entrée de ressource en XAML brut. |
-| Templates de contrôle | Non supporté | Pas de structure éditable ; leur XAML brut est conservé comme contenu d'élément de propriété ou de ressource. (`UIScreenTemplateLibrary` est une autre chose : des sous-arbres de nœuds insérables depuis la toolbox.) |
-| Validation sémantique complète MGUI | Non supporté | `UIScreenValidator.Validate` contrôle seulement que les valeurs des propriétés du registre `UIPropertyRegistry` sont des entiers, nombres ou booléens valides ; il ignore les propriétés de type `xaml`. Le preview charge le XAML sérialisé avec `XAMLParser.LoadRootWindow` de MGUI, et une erreur de chargement est signalée par la session ou le panneau de preview. |
+| Complex styles | Not supported | No dedicated model nor structured editing: a style in `Window.Resources` is only a raw XAML resource entry. |
+| Control templates | Not supported | No editable structure; their raw XAML is kept as the content of a property element or of a resource. (`UIScreenTemplateLibrary` is something else: subtrees of nodes that can be inserted from the toolbox.) |
+| Full MGUI semantic validation | Not supported | `UIScreenValidator.Validate` only checks that the values of the properties of the `UIPropertyRegistry` registry are valid integers, numbers or booleans; it ignores the properties of type `xaml`. No `.cs` file other than its own references it, so no editor path runs it. The preview loads the serialized XAML with MGUI `XAMLParser.LoadRootWindow`, and a loading error is reported by the preview panel (or by the session). |
 
-## Conséquences pratiques
+## Practical consequences
 
-- Le screen editor convient à des écrans simples à modérément structurés ; un écran qui s'appuie sur des styles, templates ou bindings avancés reste ouvrable et sauvegardable sans perte de son texte XAML brut, mais ces parties ne sont pas éditables structurellement.
-- Le preview est construit à partir du XAML sérialisé du document par MGUI : tout ce que MGUI sait charger est prévisualisé, même ce que le modèle ne représente pas.
+- The screen editor suits simple to moderately structured screens; a screen that relies on styles, templates or advanced bindings can still be opened and saved without losing its raw XAML text, but these parts are not structurally editable.
+- The preview is built by MGUI from the serialized XAML of the document: everything MGUI can load is previewed, even what the model does not represent.

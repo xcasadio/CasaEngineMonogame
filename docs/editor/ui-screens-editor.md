@@ -1,0 +1,195 @@
+# UI screen editor
+
+> **Status:** Partial
+> **Verified against:** `6ca39ee7d`
+> **Verification:** code, build, editor, manual check missing
+> **Summary:** How to open, edit, preview and save a UI screen (`.uiscreen` and its XAML) in the editor: the four panels, the commands that exist, what a save writes, undo and redo, the remote commands, and the known defects of the tool. The Export PNG button, the close questions and the reload from disk were read in the code and not replayed.
+> **Code:** `CasaEngine.Editor/Controls/UIScreenPreviewPanel.cs`, `UIScreenHierarchyPanel.cs`, `UIScreenInspectorPanel.cs`, `UIScreenToolboxPanel.cs`, `CasaEngine.Editor/GameEditor.cs`, `CasaEngine.Editor/Remote/EditorRemoteScreenCommands.cs`, `CasaEngine.EditorServices/ScreenEditor/`
+
+Defects of this tool found by the review are listed in [the review](../audits/retrodoc-review-ui-screens.md) and cited by their identifier in [Limitations](#limitations).
+
+## Objective
+
+Edit an MGUI screen of a game without writing its XAML by hand: pick controls from a toolbox, set their properties in an inspector, move and resize them in a preview drawn at a chosen window size, and save the result back to the XAML file. A screen is two files, a `.uiscreen` JSON envelope and the XAML it names (`source_xaml_file`); the authoring rules are in [screen-authoring-conventions.md](ui-screen-editor/screen-authoring-conventions.md).
+
+## Prerequisites
+
+- A project open in the editor, with a `.uiscreen` asset in its catalog whose `source_xaml_file` names an existing XAML file. The editor has no command that creates a screen: write the envelope and the XAML by hand first.
+- `TryLoadUIScreenAsset` returns false without any message when the file has no `source_xaml_file`, or on any exception while reading it: such a file simply does not open (D9 in the review). The legacy `*.screen` extension is routed to the same code and is refused the same way when it has no `source_xaml_file`.
+
+## Access
+
+Double-click a `.uiscreen` file in the Content Browser, or call `asset.open` from the remote control (see [Remote control](#remote-control)). The screen opens as a document tab titled with the asset name, in the document tab group. Its panel id is `panel_ui_screen_<asset id>`.
+
+Opening a screen that is already open activates its tab. If that screen has unsaved changes, they are kept and the file is not reloaded; the log gets `Unsaved changes kept for <xaml path>`.
+
+## Interface
+
+When a screen is active, the editor shows four panels (replayed in the editor, see [Screenshots](#screenshots)):
+
+- the **preview** in the central document tab group, with a header and a toolbar above the drawing and a status line under it;
+- the **Hierarchy** and the **Toolbox** as two tabs of the same group on the left;
+- the **Inspector** on the right.
+
+Hierarchy, Toolbox and Inspector follow the active screen document: there is one panel of each kind, and it is bound to the active screen document.
+
+![The Hierarchy, preview and Inspector of the Main Menu screen of the SampleProject sample](../images/editor/ui-screens-editor-panels.png)
+
+## Panels
+
+### Preview (tab titled with the asset name)
+
+The tab title is the asset name, followed by ` *` while the document is modified. Above the drawing:
+
+- a line `<.uiscreen file> -> <xaml file>`;
+- the resolution presets **1280×720**, **1920×1080**, **375×667**, **768×1024**;
+- **Grid** and **Snap** toggles (snap step 32 design pixels), the zoom buttons **-**, the zoom value (**100%**) and **+** (step 25%, from 25% to 400%), and **Export PNG**.
+
+Under the drawing, a status line, for example `Loaded main-menu.xaml. Preview: 1920×1080, UI ×1, zoom 100%`, then `Preview rebuilt.` or `Preview refreshed.` after an edit. A load or build error is shown in the panel with a **Copy error** button.
+
+The preview is built by MGUI from the serialized document (see [architecture.md](ui-screen-editor/architecture.md)). A newly opened screen starts at the `preview_resolution` of its `.uiscreen` (the sample uses 1920x1080); a preset changes the resolution of that panel only and is written nowhere. The screen is drawn at its design scale inside the chosen window size (ADR-0277), a screen with `fill_view` fills it (ADR-0278), and the bitmap fonts the screen declares are used (ADR-0279). In design time the preview replaces some texts by sample text, see [Limitations](#limitations).
+
+Interaction in the preview:
+- a click selects the node under the pointer; when several overlap, the smallest area wins, then the deepest node;
+- dragging a node (after a 3 px threshold) moves it: it changes its `Margin`, or its position among the children when its parent is a `StackPanel`; the command is created once, when the mouse is released;
+- the corner handles (12 px) of the selected node resize it: one "Resize" command that sets `Width`, `Height` and, when needed, `Margin`.
+
+### Hierarchy (tab "Hierarchy")
+
+A tree of the nodes of the screen. Each line shows the control type and, in italics, the node `Name`. Above it: a refresh button, a delete button (shown as an x), a **Filter…** box and a breadcrumb such as `Window › StackPanel › TextBlock[lbl1]`. The status line reads `No screen loaded`, `No matches.` or `N result(s)`. A right-click opens a menu with **Select**, **Duplicate** and **Delete**. Selecting a line selects the node in the preview and in the Inspector, and the reverse.
+
+### Toolbox (tab "Toolbox")
+
+Click-only (no drag and drop). Buttons by category:
+
+| Category | Controls |
+|---|---|
+| Layout | Stack Panel, Dock Panel, Grid, Uniform Grid, Scroll Viewer, Border, Expander |
+| Controls | Button, Text Block, Text Box, Check Box, Radio Button, Combo Box, List Box, Image |
+| Input | Slider, Progress Bar |
+
+![The Toolbox tab](../images/editor/ui-screens-editor-toolbox.png)
+
+### Inspector (panel "Inspector")
+
+An inspector with a **Search** box that filters the rows. The categories are **General** (the node `Name`), then those of the properties of the control: for example **Layout** (Width, Height, Margin, Padding, alignments, min and max sizes), **Appearance** (Opacity, Visible, Enabled) and one category named after the control type (for example **TextBlock**: Text, Font Size, Wrap Text, Bold, Italic). Rows for a property of an asset reference (an `Image` source, for example) add a second row `<name> asset` that picks the asset from the catalog.
+
+Status texts: `No node selected.`, `No screen loaded.`, `Node not found.`.
+
+## Actions
+
+| Action | Where | Effect |
+|---|---|---|
+| Open a screen | Content Browser | See [Access](#access). |
+| Add a control | Toolbox button | The new node becomes the last child of the selected node if that node can hold children (a `Button` can: it holds a single content child), otherwise the last child of the selected node's parent (D30: the specification says "after" the selected node, the code appends at the end of the parent; see [Limitations](#limitations)). With nothing selected it goes into the root when the root holds children. A screen whose root is a leaf control and nothing selected gets nothing, silently, but the history receives an `Add` entry (D29). When a leaf root is selected, the root is wrapped in a `StackPanel` that receives the new node. The new node is selected and gets a name from its type (`lbl1`, `btn2`, ...); a `TextBlock` starts with `Text="Text"`. |
+| Select a node | Hierarchy line, preview click | Shared by the three panels. |
+| Edit a property | Inspector row | A text value is applied on Enter or when the field loses focus. An empty value is stored as no value (`null`) and a property that had none is left unchanged. A property that had a value keeps its entry with a `null` value, which is written as an empty attribute (`Width=""`), not as the default of the control (D27). An integer field refuses a bad value with `Must be an integer.`, a number field with `Must be a number.`, a boolean field with `Must be True or False.`. |
+| Rename | Inspector, `Name` row | A command of its own (`RenameNodeCommand`). |
+| Duplicate | Hierarchy menu, Edit > Duplicate | A copy of the node next to it, with a new unique name (`btnPlay` gives `btnPlay2`). |
+| Delete | Hierarchy delete button and menu | Removes the node and its leading comments from the XAML on save. |
+| Cut, Copy, Paste | Edit menu | The node is copied as XAML text; a paste parses that text. |
+| Move, resize | Preview | See [Preview](#preview-tab-titled-with-the-asset-name). |
+| Refresh | Hierarchy refresh button | Redraws the tree. |
+| Export PNG | Preview toolbar | Opens a file dialog titled "Export screen as PNG". See [Limitations](#limitations). |
+| Reload | Automatic | A watcher on the `.uiscreen` and its XAML reloads the document when the file bytes change on disk. |
+
+## Editable properties
+
+The properties come from the control registry (`UIPropertyRegistry`) and are the rows the Inspector shows for the selected control. Their labels are in the Inspector; a node can also carry properties the Inspector does not list (`screen.get` names them in `other_properties`). Defaults are those of MGUI: a property that is not set has no attribute in the XAML, and clearing a row does not remove the attribute: it writes it empty (D27, see [Limitations](#limitations) for what this does to the file).
+
+## Workflow
+
+1. Open a screen: double-click its `.uiscreen` in the Content Browser.
+2. Read its hierarchy in the **Hierarchy** tab and click a line to select a node.
+3. Open the **Toolbox** tab and click a control to add it; the tab title gets ` *`.
+4. Edit its properties in the **Inspector**; the preview updates at once.
+5. Adjust the layout in the preview: drag to move, drag a corner handle to resize. Switch presets to check other sizes.
+6. Undo or redo as needed (see [Undo and redo](#undo-and-redo)).
+7. Save with **File > Save** or Ctrl+S (see [Saving](#saving)).
+
+The same path, replayed step by step on a copy of a sample, is the [UI screen tutorial](../tutorials/ui-screen.md).
+
+## Shortcuts
+
+Bound in `GameEditor` (the keyboard handler near `Ctrl+Z`):
+
+| Shortcut | Action |
+|---|---|
+| Ctrl+Z | Undo |
+| Ctrl+Y, Ctrl+Shift+Z | Redo |
+| Ctrl+D | Duplicate |
+| Ctrl+C, Ctrl+X, Ctrl+V | Copy, cut, paste |
+| Ctrl+S | Save (the whole project, see below) |
+
+The Edit menu holds **Undo**, **Redo** (with the description of the entry), **Duplicate**, **Cut**, **Copy** and **Paste**.
+
+## Saving
+
+File > Save and Ctrl+S both call `SaveCurrentProject`, which saves the **whole project**: every modified screen document first (with the other modified asset documents), then the current world and the asset catalog. For a screen, `UIScreenDocumentFileWriter.Write` writes the **XAML file only**:
+
+- if the document did not change semantically, the original bytes are written back unchanged;
+- otherwise the lossless serializer edits the kept XML tree: comments, namespaces, attribute order and the formatting of untouched tags are preserved, a new node is written as a new element (the `Name` attribute first, then the other attributes by name), and the BOM of the source is kept. Details: [xaml-support-matrix.md](ui-screen-editor/xaml-support-matrix.md).
+
+The `.uiscreen` file is never written by the screen editor (D24 in the review): changing the preview resolution or any envelope field is not saved by it. After a successful save the tab loses its ` *`.
+
+Closing the tab of a modified screen, or quitting the editor with one, asks a question with the buttons **Save**, **Don't Save** and **Cancel**. Closing a tab asks `Save changes to '<title>' before closing?` under the title `Close Screen`; quitting asks `Save changes to the modified documents before quitting?` followed by the list of the modified documents, under the title `Quit`. A save failure cancels the close. Under editor automation nothing is asked and the documents are abandoned with a log line. Not replayed.
+
+## Undo and redo
+
+Every screen document has its own history (a `UICommandStack` over an `EditorHistoryStack`, created for the screen asset). Ctrl+Z, Ctrl+Y and the Edit menu apply to the active document. The entries are: add, remove, duplicate, paste, move among children, rename, set property, apply a design constraint, and a composite for a resize. The label of an entry is its description, for example `Add Text Block`, `Set Text = Credits`.
+
+Text typed in the Inspector is grouped into one transaction, so one undo reverts the whole typing.
+
+Defects that touch this behavior:
+- Redo of an add or a duplicate creates a **new** node with a new id, and later property entries that referred to the first node keep pointing at the detached one (D1). After undo and redo of an add, treat the later property edits as lost.
+- Undoing the first edit of a property that was not set serializes an empty attribute and breaks the preview (D27), see [Limitations](#limitations).
+- Undoing the add on a screen whose root is a leaf control, after an add that did nothing, clears the root (D29).
+- Observation: in a replay, the first `history.undo` after a text edit in the Inspector reported the previous entry and changed nothing visible; the second undo then reverted the text edit. The cause is in the code: while an Inspector text transaction is open, `EditorHistoryStack.Undo` returns without doing anything, yet the remote command reports the description of the last entry (`Add Text Block`); the refresh that follows rebuilds the Inspector, which closes the transaction and records the text edit, so the second undo reverts it. This is D13 of [the editor shell review](../audits/retrodoc-review-editor-shell.md). Why the transaction was still open after the click on another row is not established.
+
+## Remote control
+
+The editor can be driven by the CLI `casa-editor` or the MCP server of the same name, see [editor-remote-control.md](editor-remote-control.md) (ADR-0092). For screens:
+
+- `asset.open` opens the screen and returns the panel id.
+- `screen.get` opens the screen and returns its nodes, depth first, 1000 at most (`truncated` says when it was cut): `id`, `parent_id`, `name`, `control_type`, the editable `properties` (`name`, `type`, `value`, `editable`, `asset_types`) and the names of the other set properties (`other_properties`).
+- `screen.set_property` sets a property of a node (`node` is its id or a unique name) through the history of the panel, so it is undoable. The property must be one the Inspector lists as editable and its name must not contain `{`, `:` or `.`. The value is an integer, a finite number, `true` or `false`, a text of at most 4096 characters that does not start with `{` (no markup or binding), an asset id for an image property, or `null` (or an empty text), which leaves the property without a value: it is then written as an empty attribute (D27, D31). The command is refused in play mode and does not change the selection.
+- `history.undo` and `history.redo` with `context` set to the asset id.
+- `panel.list`, `panel.activate`, `capture.window`, `project.save`.
+
+No remote command adds, deletes or selects a node. The launch option `--set-screen-property <Node>:<Prop>=<Value>` of the editor does the same as `screen.set_property` at start-up (`EditorAutomationOptions`).
+
+## Limitations
+
+- Redo of an add or a duplicate creates a new node (D1).
+- On a selected leaf control, the toolbox adds the new node as the last child of the parent, not right after the selected node (D30 in [the review](../audits/retrodoc-review-ui-screens.md)). Whether "after" in the specification means "just after" is an open question; this guide says what the code does.
+- A reload from disk (the file watcher) replaces the document without asking, and drops the unsaved edits (D2).
+- Export PNG: it draws the whole desktop to a render target without restoring the targets in a `finally`, opens the file with `File.OpenWrite` (it does not truncate an existing longer file) and reports an error only to the debug output (D3). ADR-0277 lists it as not done: "Export PNG does not export the preview frame". The button needs a modal Win32 dialog, so no automation can drive it. Not replayed.
+- The preview resolution: the `screen-editor` spec says the preview does not use `preview_resolution`; the code and ADR-0277 apply it when a screen opens (D4). This guide follows the code.
+- Failures to open a screen, and a failed clipboard copy, are silent (D9).
+- The screen editor never writes the `.uiscreen` (D24).
+- A property whose value is `null` stays in the model and is serialized as an empty attribute, for the preview and for the save (D27 in [the review](../audits/retrodoc-review-ui-screens.md); `UIScreenXamlSerializer.ReconcileAttributes`). Three paths lead there: clearing an existing value in an Inspector field, `screen.set_property` with `null` or an empty text, and undoing the first assignment of a property that was not set (`SetPropertyCommand.Undo`). What follows depends on the path:
+  - An undo or a redo rebuilds the preview from the serialized document (`GameEditor.RefreshScreenPanelsAfterCommand`). MGUI cannot load `Width=""`: the rebuild fails with `Preview rebuild failed.`, the Hierarchy shows `No screen loaded`, and `screen.get` and the save are refused while the panel holds no document (`has no document loaded`, `No UIScreen document is currently loaded.`). Replayed with the third undo of a `Width` edit.
+  - A value cleared in the Inspector or by `screen.set_property` does not rebuild the preview: it is patched on the live control (`UIScreenPreviewPanel.TryApplyPropertyUpdate`, `MGElementPropertyApplier`). For `Width` and `Height` an empty value gives the automatic size, so the preview stays right and the panel keeps its document; a save then writes `Width=""` into the XAML file, and the next full rebuild (structural command, undo, redo) fails as above, while a refresh fails with `Preview refresh failed` and keeps the document (D31 in [the review](../audits/retrodoc-review-ui-screens.md)). For a property that the patch does not handle, the preview is refreshed without dropping the document (`RefreshPreviewOnly`): if MGUI refuses the value, the preview shows `Preview refresh failed` and the document can still be saved. Read in the code, not replayed.
+- Once a preview was rebuilt by an edit or a refresh, design time is on for the rest of the session, for every screen built afterwards, and a `Button` without child elements is shown with the mock label `(name)` even though its `Content` is set (observed in the replay: `Play` became `(btnPlay)`). It is not linked to the save. The XAML on disk is not changed by this (D28 in [the review](../audits/retrodoc-review-ui-screens.md); `UIScreenPreviewBuilder.InjectMockData`, `UIDesignModeContext`).
+- Add on a screen whose root is a leaf control and with nothing selected does nothing, yet leaves a history entry whose undo clears the root of the document, after which the rebuild fails as in D27 (code read, not replayed; D29 in [the review](../audits/retrodoc-review-ui-screens.md); `AddNodeCommand`, `UIScreenNodeFactory.InsertNode`).
+- `UIScreenEditorSession` and `UIScreenValidator` are not used by the panels: validation is the Inspector's own, row by row.
+- The editor does not cover styles, control templates or editing of bindings: those parts of a XAML file are kept as raw text (see the [matrix](ui-screen-editor/xaml-support-matrix.md)).
+- Not replayed: Export PNG, cut, copy and paste, duplicate, delete, move and resize in the preview, the close questions, the reload from disk.
+
+Specs: [screen-editor](../../openspec/specs/screen-editor/spec.md) and [ui-screen-commands](../../openspec/specs/ui-screen-commands/spec.md). The first says a toolbox control is inserted "after or inside" the selected node: the code appends it as the last child of the target (see [Actions](#actions); whether that meets "after" is the open question D30). It also says the close questions are Yes/No/Cancel, while the buttons read Save, Don't Save, Cancel.
+
+## Screenshots
+
+- `../images/editor/ui-screens-editor-panels.png`: Hierarchy, preview of the Main Menu screen and Inspector (StackPanel selected).
+- `../images/editor/ui-screens-editor-toolbox.png`: the Toolbox tab with its three categories.
+
+Both are recorded in [../images/README.md](../images/README.md). No screenshot of the Export PNG dialog, which automation cannot reach: manual capture to do.
+
+## Links
+
+- Engine guide: [ui-screens.md](../engine/ui-screens.md)
+- Architecture of the system: [ui-screens.md](../architecture/ui-screens.md)
+- Tutorial: [ui-screen.md](../tutorials/ui-screen.md)
+- Documents of the tool: [ui-screen-editor/README.md](ui-screen-editor/README.md)
+- Remote control: [editor-remote-control.md](editor-remote-control.md)
+- Decisions: [ADR-0016](../decisions/0016-ui-screen-editor-v1.md), [ADR-0038](../decisions/0038-game-screens-are-assets-bound-to-view-models.md), [ADR-0277](../decisions/0277-the-screen-preview-shows-a-screen-at-the-chosen-window-size-and-design-scale.md), [ADR-0278](../decisions/0278-a-screen-may-fill-the-view-in-design-pixels.md), [ADR-0279](../decisions/0279-the-screen-preview-holds-the-bitmap-fonts-a-screen-declares.md)

@@ -2,6 +2,7 @@
 
 > **Status:** Partial
 > **Verified against:** `008bbaffc`, plus the demo and documentation task of the same plan and [discrete spawn sampling](../tasks/particle-events-tasks.md)
+> **Verification:** manual check missing
 > **Summary:** The CPU billboard particle system: `.particle` effect assets, fixed authoring modules, runtime pools, render packets, `ParticleSystemComponent`, the additions used by visual effects (seed, random flip, camera offset, exact step playback driven by an owner, shape arc and orientation, per-axis start velocity and damping, uniform start size), and the editor tools around them. Stackable modules, GPU simulation and the other roadmap items are in the design notes.
 > **Code:** `CasaEngine/Framework/Particles/`, `ParticleSystemComponent`, `ParticleRendererComponent`, `CasaEngine.Editor/Controls/ParticleAssetInspectorPanel.cs`
 
@@ -42,7 +43,7 @@ The asset never holds live particles: several components can share one asset (he
 | `Renderer` (`ParticleRendererModule`) | | module present |
 | `Flip` (`ParticleFlipModule`) | never flips | module present, both probabilities between 0 and 1 |
 
-`Enabled` is serialized and editable but the runtime does not read it (`ParticleEmitterRuntime` and `ParticleRenderPacketExtractor` never test it).
+`Enabled` is serialized and editable but the runtime does not read it (`ParticleEmitterRuntime` and `ParticleRenderPacketExtractor` never test it; D8, see [particles.md](particles.md#limitations)).
 
 ### Modules
 
@@ -162,7 +163,7 @@ The optional [billboard pivot (ADR-0375)](../decisions/0375-particle-billboard-r
 
 The [catalogued contacts demo](demos-check-notes.md#catalogued-particle-contacts) combines the mesh and billboard paths. Mesh resources are shared, but each mesh part has a draw per visible particle; the stable insertion sort over compact keys is quadratic for a reversed distance queue. Use modest mesh counts and profile dense or heavily reordered queues. On the point-contact path, restitutions are not a promise of the same bounce trajectory at different cadences: gravity and the remaining segment are evaluated once per step, and the support threshold is proportional to that step's duration. Even at a fixed cadence and restitution 1, the measured bounce apex dropped by about 7% per bounce at 60 Hz and 14% at 30 Hz.
 
-Textures are resolved from `TextureAssetId` through `AssetContentManager.Acquire<TextureAsset>` and cached; an empty id, a missing asset or a load failure uses a 2x2 magenta/white fallback texture. Flipbook UVs are computed per packet from columns, rows and frame index (`GetFlipbookTextureCoordinates`).
+Textures are resolved from `TextureAssetId` through `AssetContentManager.Acquire<TextureAsset>` and cached; an empty id, a missing asset or a load failure uses a 2x2 magenta/white fallback texture, without a log message; failed loads are not retried on every frame (D3, see [particles.md](particles.md#limitations)). Flipbook UVs are computed per packet from columns, rows and frame index (`GetFlipbookTextureCoordinates`).
 
 Counters on the component (reset each `Update`): `FrameFlushedParticleCount`, `FrameDrawCallCount`, `FrameTextureBindCount`, `FrameStateChangeCount`, `FrameFlushCpuMilliseconds`; they also feed `RenderStats` (`ParticleCount`, `TransparentItems`, `ParticleRenderCpuMilliseconds`, state changes, effect binds).
 
@@ -174,7 +175,7 @@ Counters on the component (reset each `Update`): `FrameFlushedParticleCount`, `F
 |---|---|---|
 | `ParticleEffectAssetId` | `particle_effect_asset_id` | `Guid.Empty` |
 | `PlayOnStart` | `play_on_start` | true |
-| `Looping` | `looping` | true (applied to every emitter when the runtime is rebuilt, overriding the emitter value) |
+| `Looping` | `looping` | true (applied to every emitter when the runtime is rebuilt, overriding the emitter value; D7, see [particles.md](particles.md#limitations)) |
 | `SimulateInEditor` | `simulate_in_editor` | true |
 | `SimulationSpeed` | `simulation_speed` | 1 (finite, not negative) |
 | `EmissionScale` | `emission_scale` | 1 (finite, not negative) |
@@ -184,7 +185,7 @@ Read-only: `ParticleEffectAsset`, `RuntimeInstance`, `LastEmittedCount`, `LastEx
 
 Owner-driven playback (ADR-0351): `OwnerDriven` (runtime value, not saved nor copied; default false) stops `Update` from advancing the instance. Its owner then calls `UpdateByOwner(seconds)` (elapsed time) or `StepByOwner(stepsPerSecond)` (one step of the laws of "Step playback"); both do nothing while the component is not active in the world and return the number of particles born. Drawing, bounds and the rest are unchanged. `ParticleRuntimeInstance.CameraOffsetOverride` (a nullable number, runtime only) replaces the camera offset of every emitter when the packets are extracted.
 
-`InitializeWithWorld` finds the `ParticleRendererComponent` of the game and loads the asset by id (`AssetContentManager.Acquire`), then builds the runtime and plays it when `PlayOnStart`. `Detach` releases the asset handle. `Update` runs at most once per `World.UpdateSequence`, only when the entity is enabled, and not in an editor-preview world when `SimulateInEditor` is false. `Draw` needs `World.CurrentRenderFrame`; it extracts packets with the frame camera position and submits them. `GetBoundingBox` returns the runtime bounds when there are living particles, otherwise an authoring estimate (largest of shape radius or box half-size plus half the largest particle size, at least 0.5, per emitter) transformed by the world matrix. `EditorEntityJsonSerializer.SaveParticleSystemComponent` writes the same keys.
+`InitializeWithWorld` finds the `ParticleRendererComponent` of the game, loads the asset by id (`AssetContentManager.Acquire`) and builds the runtime; it does not play. `OnEnable` restarts the effect from the beginning when `PlayOnStart` (ADR-0257), and `OnDisable` stops it and clears its particles. `Detach` releases the asset handle. `Update` runs at most once per `World.UpdateSequence`, only when the entity is enabled, and not in an editor-preview world when `SimulateInEditor` is false. `Draw` needs `World.CurrentRenderFrame`; it extracts packets with the frame camera position and submits them. `GetBoundingBox` returns the runtime bounds when there are living particles, otherwise an authoring estimate (largest of shape radius or box half-size plus half the largest particle size, at least 0.5, per emitter) transformed by the world matrix. `EditorEntityJsonSerializer.SaveParticleSystemComponent` writes the same keys.
 
 ## Serialization
 
@@ -223,14 +224,14 @@ A discrete range is an object such as `{ "origin": -0.5, "step": 0.25, "count": 
 
 ## Demo and tests
 
-`ParticleSystemDemo` (title "Particle system demo", `CasaEngine.Demos/Demos/ParticleSystemDemo.cs`) shows an additive looping fire, recurring spark bursts, alpha smoke puffs and a dust trail behind an emitter that runs along the scene (the arc, orientation, per-axis start velocity, damping and uniform size of ADR-0356). The same dust trail is the sample file `Projects/SampleProject/Particles/DustTrail_Minimal.particle`. Tests are in `CasaEngine.Tests/Particles/` (curves, gradients, ranges, emission, playback, simulation, flipbook, shape sampler, bounds, buffers, stability, packet extractor and sorter, serializer, asset, component, for the ADR-0351 additions `ParticleStepPlaybackTests` and `ParticleEffectAdditionsTests`, for the ADR-0384 rows `ParticleFlipbookRowFormatTests`, `ParticleFlipbookRowTests` and `ParticleProjectFilesFormatTests` (every `.particle` of `Projects/` written back as the serializer of the base commit wrote it), and for the ADR-0356 additions `ParticlePlaybackIdentityTests` (the playback read identity of an emitter that does not use them), `ParticleShapeSamplerTests`, `ParticleStartVelocityTests`, `ParticleSimulationTests` and `ParticleSampleDustTrailTests`).
+`ParticleSystemDemo` (title "Particle system demo", `CasaEngine.Demos/Demos/ParticleSystemDemo.cs`) shows an additive looping fire, recurring spark bursts, alpha smoke puffs and a dust trail behind an emitter that runs along the scene (the arc, orientation, per-axis start velocity, damping and uniform size of ADR-0356); the spark bursts are simulated but draw nothing visible (D17, see [particles.md](particles.md#limitations)). The same dust trail is the sample file `Projects/SampleProject/Particles/DustTrail_Minimal.particle`. Tests are in `CasaEngine.Tests/Particles/` (curves, gradients, ranges, emission, playback, simulation, flipbook, shape sampler, bounds, buffers, stability, packet extractor and sorter, serializer, asset, component, for the ADR-0351 additions `ParticleStepPlaybackTests` and `ParticleEffectAdditionsTests`, for the ADR-0384 rows `ParticleFlipbookRowFormatTests`, `ParticleFlipbookRowTests` and `ParticleProjectFilesFormatTests` (every `.particle` of `Projects/` written back as the serializer of the base commit wrote it), and for the ADR-0356 additions `ParticlePlaybackIdentityTests` (the playback read identity of an emitter that does not use them), `ParticleShapeSamplerTests`, `ParticleStartVelocityTests`, `ParticleSimulationTests` and `ParticleSampleDustTrailTests`).
 
 ## Limits
 
 - `ParticleRenderMode.Sprite` uses the billboard path. No stretched or velocity-aligned billboards, ribbons, skeletal meshes, or angular motion of meshes.
 - Collision is point-to-ground only. Sub-emission is one level within the same effect, with no public callbacks. No force fields, soft particles, lighting, GPU simulation or instancing.
 - Modules are fixed properties; curves and gradients are linear and normalized to 0..1. An HDR colour is an 8-bit colour and an intensity per key, not a float colour; the tint of a `ParticleSystemComponent` has no intensity.
-- `ParticleEmitterDefinition.Enabled` and `ParticleRendererModule.AlwaysVisible` are stored but not consumed at runtime.
+- `ParticleEmitterDefinition.Enabled` and `ParticleRendererModule.AlwaysVisible` are stored but not consumed at runtime (D8, see [particles.md](particles.md#limitations)).
 - No prewarm and no parameters or overrides on the asset itself; a visual effect ([visual-effects.md](visual-effects.md)) passes a seed and a camera offset per play. The `Seed` of a `.particle` is used when a `ParticleSystemComponent` plays the asset alone.
 - Batching is per texture, blend and depth state, not per custom material.
 - The preview uses an isolated world and does not guarantee identical results in every game world.

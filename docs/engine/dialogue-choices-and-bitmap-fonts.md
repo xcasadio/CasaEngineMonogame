@@ -1,207 +1,223 @@
-# Dialogue : choix et police bitmap (moteur)
+# Dialogue choices and bitmap fonts (engine)
 
 > **Status:** Implemented
-> **Verified against:** `7bb760f7`
+> **Verified against:** `724ba94b7`
+> **Verification:** code, build, tests, manual check missing
 > **Summary:** Generic choice state of the dialogue pipeline (`DialogueService`, `IDialoguePresenter`, `DialogueScreen`), registration of fixed-size bitmap fonts in the MGUI text engine, and replacement of the dialogue box markup by a project asset.
 > **Code:** `CasaEngine/Framework/Dialogue/` (`DialogueService`, `IDialoguePresenter`, `DialogueScreen`), `MGUI/MGUI.FontStashSharp/FontStashSharpTextEngine.cs`, `ProjectSettings.DialogueScreenAsset`
 
-Mécanisme générique du pipeline de dialogue (`DialogueService` / `IDialoguePresenter` /
-`DialogueScreen`, cf. [yarn_spinner_integration.md](yarn_spinner_integration.md) pour le contexte
-architectural). Décision de conception : **le moteur ne porte aucune
-sémantique Alundra** (pas de masque de fermeture, pas de `Result`, pas de codes de contrôle `\` —
-tout cela reste côté DLL). Le moteur expose uniquement le **mécanisme** : un état de choix générique
-et un chemin d'enregistrement de police bitmap.
+Generic mechanism of the dialogue pipeline (`DialogueService` / `IDialoguePresenter` /
+`DialogueScreen`; see [yarn_spinner_integration.md](yarn_spinner_integration.md) for the
+architectural context, and [dialogue-and-fonts.md](dialogue-and-fonts.md) for the entry point of the whole system). Design decision: **the engine carries no
+Alundra semantics** (no closing mask, no `Result`, no `\` control codes: all of that stays on the DLL
+side). The engine exposes only the **mechanism**: a generic choice state and a path to register a
+bitmap font.
 
 ---
 
-## 1. État de choix sur `DialogueService` / `IDialoguePresenter`
+## 1. Choice state on `DialogueService` / `IDialoguePresenter`
 
-`DialogueRuntimeState` a trois membres :
+`DialogueRuntimeState` has three members:
 
 ```text
-Closed            aucun dialogue ouvert
-Open              dialogue ouvert, une ligne affichée
-AwaitingChoice     dialogue ouvert, une liste de choix affichée, en attente de sélection
+Closed            no dialogue open
+Open              dialogue open, one line shown
+AwaitingChoice    dialogue open, a choice list shown, waiting for a selection
 ```
 
-`IsOpen` vaut `true` pour `Open` **et** `AwaitingChoice` — la boîte de dialogue reste ouverte
-pendant qu'un choix est affiché.
+`IsOpen` is `true` for `Open` **and** `AwaitingChoice`: the dialogue box stays open while a choice is
+shown.
 
-`IDialoguePresenter` expose :
+`IDialoguePresenter` exposes:
 
 ```csharp
-IReadOnlyList<string> Choices { get; }   // vide hors AwaitingChoice
+IReadOnlyList<string> Choices { get; }   // empty outside AwaitingChoice
 bool HasChoices { get; }                 // Choices.Count > 0
 
 event EventHandler<DialogueChoiceSelectedEventArgs> ChoiceSelected;
 
-bool ShowChoices(IReadOnlyList<string> labels);  // labels non vide, sinon ArgumentException
-bool SelectChoice(int index);                    // l'UI rapporte l'index sélectionné
+bool ShowChoices(IReadOnlyList<string> labels);  // labels not empty, otherwise ArgumentException
+bool SelectChoice(int index);                    // the UI reports the selected index
 ```
 
-`DialogueChoiceSelectedEventArgs` porte `SelectedIndex` et les `Labels` affichés au moment de la
-sélection.
+`DialogueChoiceSelectedEventArgs` carries `SelectedIndex` and the `Labels` shown at the time of the
+selection.
 
-### Cycle de vie
+### Life cycle
 
 ```text
 ShowLine(...)              → Open
-ShowChoices(["Oui","Non"]) → AwaitingChoice, Choices = ["Oui","Non"]
-SelectChoice(1)            → Open, Choices vide, puis ChoiceSelected(SelectedIndex=1, Labels=["Oui","Non"])
-Close()                    → Closed, Choices vide
+ShowChoices(["Yes","No"])  → AwaitingChoice, Choices = ["Yes","No"]
+SelectChoice(1)            → Open, Choices empty, then ChoiceSelected(SelectedIndex=1, Labels=["Yes","No"])
+Close()                    → Closed, Choices empty
 ```
 
-- `ShowChoices` remplace toujours la liste précédente (copie défensive) : un second appel — avec
-  ou sans sélection entre les deux — ne laisse jamais de libellés de l'appel précédent dans
-  `Choices`.
-- `SelectChoice` hors `AwaitingChoice` retourne `false` sans effet. Un index hors bornes lève
+- `ShowChoices` always replaces the previous list (defensive copy): a second call, with or
+  without a selection in between, never leaves labels of the previous call in `Choices`.
+- `SelectChoice` outside `AwaitingChoice` returns `false` with no effect. An index out of range throws
   `ArgumentOutOfRangeException`.
-- `Close()` efface `Choices` quel que soit l'état courant.
+- `Close()` clears `Choices` whatever the current state.
 
-Toute la logique « qu'est-ce que représente le choix » (OUI/NON, texte système, etc.) est décidée
-par l'appelant (DLL) : le moteur ne fait que porter des `string` et un index.
+All the logic of "what the choice stands for" (YES/NO, system text, etc.) is decided by the caller
+(the DLL): the engine only carries `string` values and an index.
 
-### UI : `DialogueScreen`
+### UI: `DialogueScreen`
 
-`DialogueScreen` affiche la liste de choix sous la ligne de texte, sous forme de `MGButton`
-empilés dans un `MGStackPanel` dédié (masqué — `Visibility.Collapsed` — quand
-`presenter.HasChoices` est faux). La navigation utilise la mécanique de focus **existante** de
-MGUI (`UIFocusNavigationService` : Haut/Bas/manette naviguent entre les boutons focusables par
-position, comme n'importe quel autre écran MGUI) ; valider (`Submit`, clavier Entrée/Espace ou
-bouton A manette) déclenche le clic du bouton focalisé, qui appelle `presenter.SelectChoice(index)`
-avec l'index capturé à la construction du bouton. Aucun `MGListBox` n'est utilisé : la
-sélection ET la validation d'un `MGListBox` sont couplées à la navigation (déplacer le focus
-sélectionne déjà l'item), ce qui aurait rendu ambigu le moment où « sélection = validation » côté
-`SelectChoice` ; des boutons indépendants gardent Submit comme seul déclencheur explicite.
+`DialogueScreen` shows the choice list under the text line, as `MGButton` controls stacked in a
+dedicated `MGStackPanel` (hidden, `Visibility.Collapsed`, when `presenter.HasChoices` is false).
+Navigation uses the **existing** MGUI focus mechanism (`UIFocusNavigationService`: Up/Down/gamepad
+move between the focusable buttons by position, as on any other MGUI screen). Submitting (`Submit`,
+keyboard Enter/Space or gamepad button A) triggers the click of the focused button, which calls
+`presenter.SelectChoice(index)` with the index captured when the button was built. No `MGListBox` is
+used: both selection and validation of an `MGListBox` are tied to navigation (moving the focus
+already selects the item), which would have made the moment when "selection = validation" ambiguous
+on the `SelectChoice` side; independent buttons keep Submit as the only explicit trigger.
 
 ```csharp
 var screen = new DialogueScreen(dialogueService, closeRequestAction);
-// ... plus tard, côté DLL/appelant :
-dialogueService.ShowChoices(new[] { "Oui", "Non" });
-// le joueur navigue et valide dans l'UI → dialogueService.SelectChoice(index) est appelé par DialogueScreen
+// ... later, on the DLL / caller side:
+dialogueService.ShowChoices(new[] { "Yes", "No" });
+// the player navigates and validates in the UI → DialogueScreen calls dialogueService.SelectChoice(index)
 ```
 
 ---
 
-## 2. Enregistrement d'une police bitmap (BMFont)
+## 2. Registering a bitmap font (BMFont)
 
-`FontStashSharpTextEngine` (MGUI.FontStashSharp) consomme des polices TTF via
-`FontSystem` (rasterisation à la taille demandée) et, par `AddStaticFont`, une police à
-taille fixe :
+`FontStashSharpTextEngine` (MGUI.FontStashSharp) consumes TTF fonts through
+`FontSystem` (rasterised at the requested size) and, through `AddStaticFont`, a fixed-size font:
 
 ```csharp
 public void AddStaticFont(string family, CustomFontStyles style, SpriteFontBase font);
 ```
 
-`font` est n'importe quel `FontStashSharp.SpriteFontBase` déjà construit — typiquement un
-`StaticSpriteFont` obtenu via `StaticSpriteFont.FromBMFont(...)` à partir d'un `.fnt` + sa
-texture. La méthode ne connaît rien du contenu de la police (pas de nom `font3`, pas de
-supposition Alundra) : elle se contente de câbler l'objet dans la table `(famille, style)` déjà
-utilisée par `AddFontSystem`.
+`font` is any `FontStashSharp.SpriteFontBase` that is already built, typically a
+`StaticSpriteFont` obtained with `StaticSpriteFont.FromBMFont(...)` from a `.fnt` and its
+texture. The method knows nothing about the content of the font (no `font3` name, no
+Alundra assumption): it only wires the object into the `(family, style)` table already
+used by `AddFontSystem`.
 
-`ResolveFont` consulte cette table **avant** les `FontSystem` TTF : une police statique
-enregistrée pour `(famille, style)` — ou à défaut `(famille, Normal)`, même règle de repli que
-pour les `FontSystem` — est renvoyée telle quelle, **sans re-rasterisation** à la taille demandée
-par le `FontSpec` : c'est tout l'intérêt d'une police « statique ».
+`ResolveFont` consults this table **before** the TTF `FontSystem` objects: a static font
+registered for `(family, style)`, or failing that `(family, Normal)` (same fallback rule as for the
+`FontSystem` objects), is returned as it is, **without re-rasterising** at the size requested by the
+`FontSpec`: that is the whole point of a "static" font.
 
 ```csharp
 StaticSpriteFont font3 = StaticSpriteFont.FromBMFont(fntFileContents, pageName => LoadTexture(pageName));
 engine.AddStaticFont("font3", CustomFontStyles.Normal, font3);
 ```
 
-> **ADR-0036** : un jeu n'enregistre plus sa police bitmap sur un moteur de texte, qui est
-> reconstruit à chaque monde. Il la tient par `CasaEngineGame.UIFonts.Acquire(idDuFnt)`, et le registre la
-> donne à chaque moteur de texte. Voir [asset-handles-and-bitmap-fonts.md](asset-handles-and-bitmap-fonts.md).
+> **ADR-0036**: a game no longer registers its bitmap font on a text engine, which is rebuilt for
+> every world. It holds it through `CasaEngineGame.UIFonts.Acquire(fntId)`, and the registry gives it
+> to each text engine. See [asset-handles-and-bitmap-fonts.md](asset-handles-and-bitmap-fonts.md).
+> The loader that builds the font from a catalogued `.fnt` (`BitmapFontLoader`) is described in
+> [dialogue-and-fonts.md](dialogue-and-fonts.md).
 
-### `DialogueScreen` sur une police enregistrée
+### `DialogueScreen` on a registered font
 
-`DialogueScreen` a un constructeur `(presenter, requestClose, fontFamily)` : si `fontFamily` est
-renseigné, la ligne de texte et les libellés de choix reçoivent `FontFamily = fontFamily` ; sinon
-(constructeurs à 1 ou 2 arguments, inchangés), l'écran garde le TTF par défaut du thème. Aucune
-police n'est câblée en dur : c'est l'appelant qui choisit d'utiliser `"font3"` (ou tout autre nom
-enregistré via `AddStaticFont`) ou de laisser le comportement par défaut.
+`DialogueScreen` has a constructor `(presenter, requestClose, fontFamily)`: when `fontFamily` is
+set, the text line and the choice labels get `FontFamily = fontFamily`; otherwise (the constructors
+with 1 or 2 arguments, unchanged) the screen keeps the default TTF of the theme. No font is wired in
+code: the caller chooses to use `"font3"` (or any other name registered through `AddStaticFont`) or
+to keep the default behaviour.
 
-### Remplacer le balisage de la boîte par un asset du projet
+The constructor with one argument, `DialogueScreen(presenter)`, passes an action that does nothing as `requestClose`, and `ShowCloseButton` is true by default: a box built that way shows a Close button that does not close the dialogue ([D16](../audits/retrodoc-review-dialogue-and-fonts.md)). The repository has no call to that constructor.
 
-Le balisage par défaut (`DialogueScreen.xaml`, ressource embarquée du moteur) peut être remplacé par un écran du
-projet (programme bound-screens, D12, ADR-0038). Le réglage optionnel `DialogueScreenAsset` du fichier de projet
-nomme l'asset `.uiscreen`, par identifiant ou par nom ; vide ou absent, rien ne change.
+### Replacing the box markup with a project asset
+
+The default markup (`DialogueScreen.xaml`, an embedded resource of the engine) can be replaced by a
+project screen (bound-screens programme, D12, ADR-0038). The optional `DialogueScreenAsset` setting of the project
+file names the `.uiscreen` asset, by id or by name; empty or absent, nothing changes.
 
 ```json
-{ "DialogueScreenAsset": "<id de l'asset .uiscreen>" }
+{ "DialogueScreenAsset": "<id of the .uiscreen asset>" }
 ```
 
-L'écran lit ce réglage par le gestionnaire d'assets qu'on lui donne : seul le constructeur
-`(presenter, requestClose, fontFamily, assetContentManager)` le consulte, les autres gardent le balisage embarqué.
-L'enveloppe est tenue de la construction à `Dispose`.
+The screen reads this setting through the asset manager it is given: only the constructor
+`(presenter, requestClose, fontFamily, assetContentManager)` consults it, the others keep the embedded markup.
+The envelope is held from construction to `Dispose`.
 
-Le balisage de remplacement déclare les éléments que l'écran pilote :
+The replacement markup declares the elements that the screen drives:
 
-| Nom | Type XAML | Rôle |
+| Name | XAML type | Role |
 |---|---|---|
-| `pnlContent` | `StackPanel` | conteneur de la boîte ; sa largeur préférée suit celle de la fenêtre |
-| `lblLine` | `TextBlock` | la ligne (orateur en gras, puis le texte) ; reçoit `fontFamily` |
-| `pnlChoices` | `StackPanel` | reçoit un `Button` par choix ; masqué sans choix |
-| `btnClose` | `Button` | requis seulement si `ShowCloseButton` est vrai ; enfant direct de `pnlContent` dans le balisage embarqué, mais sa place n'est pas imposée |
+| `pnlContent` | `StackPanel` | container of the box; its preferred width follows the window width |
+| `lblLine` | `TextBlock` | the line (speaker in bold, then the text); receives `fontFamily` |
+| `pnlChoices` | `StackPanel` | receives one `Button` per choice; hidden when there is no choice |
+| `btnClose` | `Button` | required only if `ShowCloseButton` is true; a direct child of `pnlContent` in the embedded markup, but its place is not imposed |
 
-Le reste du balisage est libre (fond, marges, éléments décoratifs). La position et la taille de la fenêtre sont
-calculées par l'écran : `Left`, `Top`, la largeur et la hauteur déclarés ne sont que des valeurs de départ. La
-fenêtre prend ensuite la hauteur de son contenu, 150 px au minimum, quelle que soit la hauteur déclarée.
+The rest of the markup is free (background, margins, decorative elements). The position and size of the window are
+computed by the screen: the declared `Left`, `Top`, width and height are only starting values. The
+window then takes the height of its content, 150 px at least, whatever height is declared.
 
-Une fois le remplacement chargé, il est **toujours utilisé** (D14) : un élément absent ou mal typé n'est pas un
-motif de rejet, seulement une partie qui ne s'affiche pas (la ligne, les choix, le bouton de fermeture, ou la
-largeur préférée du contenu, selon l'élément qui manque). `btnClose` ne compte que si `ShowCloseButton` est vrai ;
-sinon, sans avertissement, un `btnClose` enfant direct de `pnlContent` en est retiré, et un `btnClose` déclaré
-ailleurs (ou d'un autre type) est masqué (`Visibility="Collapsed"`). À chaque construction de fenêtre, l'écran écrit
-**un seul** avertissement qui nomme le réglage et liste tous les problèmes trouvés. Seul un échec de
-chargement (identifiant ou nom inconnu, fichier absent, enveloppe illisible, XAML invalide) fait retomber l'écran
-sur le balisage embarqué, avec un avertissement qui nomme le réglage et la raison.
-
----
-
-## 3. Ce qui reste hors moteur
-
-Toute sémantique Alundra — masques de fermeture (`g_etcAnimationMode`), `Result` du choix,
-résolution des libellés OUI/NON via `etc-index.json`, découpage en pages, codes de contrôle `\`,
-machine à écrire — est portée par la DLL (`AlundraDialogueDirector`, tranches E12.a-DLL et
-E12.c). Le moteur ne fournit que : un état de choix générique, et un chemin d'enregistrement de
-police bitmap générique.
+Once the replacement is loaded, it is **always used** (D14): a missing or mistyped element is not
+a reason for rejection, only a part that is not shown (the line, the choices, the close button, or the
+preferred width of the content, depending on the missing element). `btnClose` only counts when `ShowCloseButton` is true;
+otherwise, without a warning, a `btnClose` that is a direct child of `pnlContent` is removed from it, and a `btnClose` declared
+elsewhere (or of another type) is hidden (`Visibility="Collapsed"`). At each window build, the screen writes
+**one** warning that names the setting and lists every problem found. Only a load failure (unknown id or name, missing file,
+unreadable envelope, invalid XAML) makes the screen fall back
+to the embedded markup, with a warning that names the setting and the reason.
 
 ---
 
-## 4. Tests
+## 3. What stays outside the engine
 
-- `CasaEngine.Tests/Dialogue/DialogueServiceChoiceTests.cs` : forme miroir de
-  `DialogueServiceTests` — `ShowChoices` expose les libellés, `SelectChoice` complète avec
-  l'index exact, `Close` efface l'état de choix, un second `ShowChoices` (après complétion ou en
-  cours d'attente) repart à neuf, et un test de contrat pilote `DialogueService` uniquement via
-  `IDialoguePresenter` pour vérifier l'ordre des notifications
+All Alundra semantics (closing masks (`g_etcAnimationMode`), the `Result` of the choice,
+resolution of the YES/NO labels through `etc-index.json`, splitting into pages, `\` control codes,
+typewriter effect) is carried by the DLL (`AlundraDialogueDirector`, slices E12.a-DLL and
+E12.c). The engine provides only a generic choice state and a generic bitmap font registration path.
+
+The DLL is not part of this repository: no file outside `docs/` and `openspec/` names `AlundraDialogueDirector`, `etc-index.json` or `g_etcAnimationMode`, so this paragraph describes the intended split and was not checked against that code. [ADR-0042](../decisions/0042-yarn-runner-extension-points.md) names the Alundra port as the consumer of the Yarn extension points. In the code of this system, the mentions are in two test files: `CasaEngine.Tests/Assets/BitmapFontLoaderTests.cs`, where a comment says the sample lines are the first lines of the Alundra export's `UI\font3.fnt`, and `CasaEngine.Tests/UI/FontStashSharpBitmapFontRegistrationTests.cs`, whose comment says that no Alundra-specific knowledge is exercised there; `CasaEngine/Framework/Dialogue`, `CasaEngine/Framework/UI` and `CasaEngine.Tests/Dialogue` have none. None of these names PlayStation hardware, so this page states no PSX imitation.
+
+---
+
+## 4. Limitations
+
+These come from [the review](../audits/retrodoc-review-dialogue-and-fonts.md) and touch the behaviour described above.
+
+- **`StateChanged` (D8).** `ShowLine` on an open box does not raise it, so leaving `AwaitingChoice` through `ShowLine` produces no `StateChanged`; `ShowChoices` raises it without comparing the states, so a second call goes from `AwaitingChoice` to `AwaitingChoice`. `PresentationChanged` is raised on every change.
+- **Labels (D9).** `ShowChoices` rejects a `null` or empty list, not a `null` entry; the entry reaches `MGButton.SetContent`, which was not read.
+- **Speaker and text (D13, open question).** `DialogueScreen` builds `[b]speaker[/b]` and the text into one string for MGUI, which was not read: a bracket that Yarn let through as plain text may be read as MGUI formatting.
+- **Two event argument types (X1).** `DialogueStateChangedEventArgs` and `DialoguePresentationChangedEventArgs` are identical.
+- **Fonts (D10).** The `.fnt` loader checks the `face`, the `page` lines and the catalogue; the other lines are left to FontStashSharp, whose errors do not name the file.
+- **Not checked from this repository.** The claims of section 5 about decompiling FontStashSharp.MonoGame 1.5.6 come from the header comment of `FontStashSharpBitmapFontRegistrationTests.cs`; the library was not read here. The DLL of section 3 is not in the repository.
+
+---
+
+## 5. Tests
+
+- `CasaEngine.Tests/Dialogue/DialogueServiceChoiceTests.cs`: mirror of
+  `DialogueServiceTests`. `ShowChoices` exposes the labels, `SelectChoice` completes with the
+  exact index, `Close` clears the choice state, a second `ShowChoices` (after completion or
+  while waiting) starts afresh, and a contract test drives `DialogueService` only through
+  `IDialoguePresenter` to check the order of the notifications
   (`ShowLine` → `ShowChoices` → `SelectChoice` → `Close`).
-- `CasaEngine.Tests/UI/FontStashSharpBitmapFontRegistrationTests.cs` : `AddStaticFont` puis
-  `ResolveFont` renvoie la police enregistrée quelle que soit la taille demandée dans le
-  `FontSpec` (pas de re-rasterisation) ; repli sur `Normal` si le style demandé n'est pas
-  enregistré ; sans enregistrement, `ResolveFont` retombe sur le placeholder existant. Ces tests
-  n'utilisent pas `StaticSpriteFont.FromBMFont` directement : décompiler FontStashSharp.MonoGame
-  1.5.6 a confirmé que même sa variante « chargement de texture injectable »
-  (`FromBMFont(string, Func<string, TextureWithOffset>)`) exige un `Texture2D` non nul — donc un
-  `GraphicsDevice` vivant — et que `SpriteFontBase` ne peut pas être sous-classée hors de son
-  assembly (`PreDraw`/`GetKerning` sont `internal abstract`). Les tests utilisent donc un
-  `SpriteFontBase` bien réel obtenu de façon 100 % headless via `FontSystem.GetFont(...)` (TTF,
-  rasterisation CPU StbTrueType, déjà exploité sans périphérique par
-  `MGUI.Tests.Text.FSSMeasureDrawConsistencyTests`) pour vérifier le seul point qui nous
-  intéresse ici : `AddStaticFont` + `ResolveFont` câblent correctement une police *fixe* par nom,
-  sans jamais la re-rasteriser.
-- `CasaEngine.Tests/Dialogue/DialogueScreenReplacementTests.cs` : sans réglage, le balisage embarqué, sans
-  avertissement ; un remplacement valide est utilisé, pilote la ligne et rend son enveloppe à `Dispose` ; un
-  `btnClose` de remplacement est gardé quand la boîte en montre un ; un asset inconnu ou un XAML invalide retombent
-  sur le balisage embarqué avec un avertissement qui dit pourquoi. Un remplacement qui manque `pnlChoices` est
-  utilisé, la ligne s'affiche, et `ShowChoices` ne crée aucun bouton ; un qui manque `lblLine` est utilisé et
-  `ShowChoices` garnit toujours `pnlChoices` ; un `lblLine` déclaré comme `Button` est utilisé, l'avertissement
-  nommant le type trouvé et celui attendu ; un `btnClose` hors de `pnlContent` (ou l'absence de `pnlContent`
-  lui-même) avec `ShowCloseButton` à faux est utilisé sans avertissement pour `btnClose`, le bouton étant
-  simplement masqué ; un remplacement sans `btnClose` alors que la boîte en montre un est utilisé, avec un
-  avertissement qui le nomme. Dans tous ces cas le remplacement reste utilisé : seul un échec de chargement
-  retombe sur le balisage embarqué. Le retrait des bindings d'une fenêtre en fin de vie (Dispose) est couvert de
-  façon générique par `CasaEngine.Tests/UI/XamlUIScreenBaseBindingReleaseTests.cs`.
-- `CasaEngine.Tests/Configuration/ProjectSettingsDialogueScreenTests.cs` : `DialogueScreenAsset` n'est écrit que
-  s'il est renseigné et se relit tel quel ; un fichier sans le champ le laisse vide.
+- `CasaEngine.Tests/UI/FontStashSharpBitmapFontRegistrationTests.cs`: `AddStaticFont` then
+  `ResolveFont` returns the registered font whatever size the `FontSpec` asks for
+  (no re-rasterisation); fallback to `Normal` if the requested style is not
+  registered; without registration, `ResolveFont` falls back to the existing placeholder. These tests
+  do not use `StaticSpriteFont.FromBMFont` directly: decompiling FontStashSharp.MonoGame
+  1.5.6 confirmed that even its "injectable texture loading" variant
+  (`FromBMFont(string, Func<string, TextureWithOffset>)`) requires a non-null `Texture2D`, hence a live
+  `GraphicsDevice`, and that `SpriteFontBase` cannot be subclassed outside its
+  assembly (`PreDraw`/`GetKerning` are `internal abstract`). The tests therefore use a really built
+  `SpriteFontBase` obtained fully headless through `FontSystem.GetFont(...)` (TTF,
+  StbTrueType CPU rasterisation, already used without a device by
+  `MGUI.Tests.Text.FSSMeasureDrawConsistencyTests`) to check the only point that matters
+  here: `AddStaticFont` + `ResolveFont` wire a *fixed* font by name correctly,
+  without ever re-rasterising it.
+- `CasaEngine.Tests/Dialogue/DialogueScreenReplacementTests.cs`: without the setting, the embedded markup, with no
+  warning; a valid replacement is used, drives the line and gives its envelope back at `Dispose`; a
+  replacement `btnClose` is kept when the box shows one; an unknown asset or an invalid XAML fall back
+  to the embedded markup with a warning that says why. A replacement that lacks `pnlChoices` is
+  used, the line is shown, and `ShowChoices` creates no button; one that lacks `lblLine` is used and
+  `ShowChoices` still fills `pnlChoices`; an `lblLine` declared as a `Button` is used, the warning
+  naming the type found and the one expected; a `btnClose` outside `pnlContent` (or the absence of `pnlContent`
+  itself) with `ShowCloseButton` false is used with no warning for `btnClose`, the button being
+  simply hidden; a replacement without `btnClose` while the box shows one is used, with a
+  warning that names it. In all these cases the replacement stays in use: only a load failure
+  falls back to the embedded markup. The removal of the bindings of a window at the end of its life (Dispose) is covered
+  generically by `CasaEngine.Tests/UI/XamlUIScreenBaseBindingReleaseTests.cs`.
+- `CasaEngine.Tests/Configuration/ProjectSettingsDialogueScreenTests.cs`: `DialogueScreenAsset` is written only
+  if it is set and reads back unchanged; a file without the field leaves it empty.
