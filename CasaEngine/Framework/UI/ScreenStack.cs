@@ -29,18 +29,20 @@ public sealed class ScreenStack
     public bool HasModalInput => _screens.Exists(static s => s.BlocksViewsBelow);
 
     /// <summary>
-    /// True while the screen at the top waits for a fade, which stops the keyboard and the gamepad (ADR-0081). Only the
-    /// top counts: a waiting screen with another one above it has no say over that one's navigation. Read every frame
-    /// rather than told, so nothing has to give the navigation back when a waiting screen is frozen or goes away.
+    /// True while the screen at the top declares a suspension through <see cref="IUIScreenInputPolicy"/> -- a data-driven
+    /// screen that waits for a fade or its animations (ADR-0081), or a screen written in code (ADR-0349) -- which stops the
+    /// keyboard, the gamepad and the mouse. Only the top counts: a suspended screen with another one above it has no say
+    /// over that one's navigation. Read every frame rather than told, so nothing has to give the navigation back when a
+    /// suspended screen is frozen or goes away.
     /// </summary>
-    public bool IsNavigationSuspended => Top is DataDrivenScreen { IsCommandSuspended: true };
+    public bool IsNavigationSuspended => Top is IUIScreenInputPolicy { IsNavigationSuspended: true };
 
     /// <summary>
-    /// The directions that move the focus, those of the screen at the top when it is a <see cref="DataDrivenScreen"/>,
-    /// all of them otherwise (ADR-0337). Read every frame, as <see cref="IsNavigationSuspended"/> is.
+    /// The directions that move the focus, those the screen at the top declares through <see cref="IUIScreenInputPolicy"/>,
+    /// all of them when it declares nothing (ADR-0337, ADR-0349). Read every frame, as <see cref="IsNavigationSuspended"/> is.
     /// </summary>
     public UIScreenNavigationDirections NavigationDirections
-        => Top is DataDrivenScreen screen ? screen.NavigationDirections : UIScreenNavigationDirections.All;
+        => Top is IUIScreenInputPolicy policy ? policy.NavigationDirections : UIScreenNavigationDirections.All;
 
     /// <summary>
     /// The highest-priority screen that blocks lower-priority consumers, or null when the stack is non-modal.

@@ -23,7 +23,8 @@ Changement proposé le 2026-12-23, approuvé et lancé par l'auteur le 2026-12-2
 
 ## 2. Politique d'entrée de tout écran
 
-- [ ] ⏳ 2.1 Ajouter l'interface optionnelle de politique d'entrée, ses propriétés virtuelles dans `UIScreenBase`, son implémentation par `DataDrivenScreen`, et la lecture par `ScreenStack` (`ScreenStack.cs:36`, `:42-43`). Validation : tests dans `CasaEngine.Tests/UI/` couvrant les scénarios de `ui-screen-input-policy` (écran de code suspendu, clavier et souris ; directions verticales ; entrée tenue ignorée jusqu'au relâchement ; écran ancien inchangé) ; tests existants de `DataDrivenScreen` et `UINavigationInput` verts ; aucune allocation par image ; build et tests verts.
+- [x] ✅ 2.1 Ajouter l'interface optionnelle de politique d'entrée, ses propriétés virtuelles dans `UIScreenBase`, son implémentation par `DataDrivenScreen`, et la lecture par `ScreenStack` (`ScreenStack.cs:36`, `:42-43`). Validation : tests dans `CasaEngine.Tests/UI/` couvrant les scénarios de `ui-screen-input-policy` (écran de code suspendu, clavier et souris ; directions verticales ; entrée tenue ignorée jusqu'au relâchement ; écran ancien inchangé) ; tests existants de `DataDrivenScreen` et `UINavigationInput` verts ; aucune allocation par image ; build et tests verts.
+  Fait : `IUIScreenInputPolicy`, propriétés virtuelles de `UIScreenBase`, surcharges de `DataDrivenScreen`, lecture par `ScreenStack`. Tests `CasaEngine.Tests/UI/UIScreenInputPolicyTests.cs` (6). Build `CasaEngine.MonoGame.sln` : 0 erreur ; tests filtrés `UIScreenInputPolicyTests|DataDrivenScreenTests|UINavigationInputTests` : 283 réussis ; suite complète : 12846 réussis, 0 échec.
 - [ ] ⏳ 2.2 Documenter la politique dans `docs/engine/data-driven-screens.md` (ou un voisin, avec son index). Validation : `bash Tools/check-docs.sh --strict` sans violation.
 
 ## 3. Projection d'un point du monde

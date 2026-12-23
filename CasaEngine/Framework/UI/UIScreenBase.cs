@@ -1,3 +1,4 @@
+using CasaEngine.Framework.UI.MGUI;
 using MGUI.Core.UI;
 using Microsoft.Xna.Framework;
 
@@ -8,7 +9,7 @@ namespace CasaEngine.Framework.UI;
 /// Subclasses implement <see cref="OnInitialize"/> to build their windows and
 /// bind data; all other lifecycle methods are virtual no-ops by default.
 /// </summary>
-public abstract class UIScreenBase : IUIScreen
+public abstract class UIScreenBase : IUIScreen, IUIScreenInputPolicy
 {
     /// <inheritdoc/>
     public abstract UILayer Layer { get; }
@@ -18,6 +19,12 @@ public abstract class UIScreenBase : IUIScreen
 
     /// <inheritdoc/>
     public virtual bool BlocksViewsBelow => IsModal;
+
+    /// <summary>False by default: the screen does not suspend the navigation (ADR-0349).</summary>
+    public virtual bool IsNavigationSuspended => false;
+
+    /// <summary><see cref="UIScreenNavigationDirections.All"/> by default (ADR-0349).</summary>
+    public virtual UIScreenNavigationDirections NavigationDirections => UIScreenNavigationDirections.All;
 
     /// <summary>The <see cref="UIRoot"/> this screen was initialised with.</summary>
     protected UIRoot Root { get; private set; }
