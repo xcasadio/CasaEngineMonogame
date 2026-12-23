@@ -1,7 +1,7 @@
 # Entity asset editor
 
 > **Status:** Implemented
-> **Verified against:** `766750000`
+> **Verified against:** `766750000`; the Character controller section against `60094b11c`
 > **Verification:** code, build, tests, editor, manual check missing
 > **Summary:** The document tab that opens a `.entity` asset: a preview viewport, a one-entity Hierarchy, the Inspector with its Add Component dialog, saving, undo, and the remote commands that edit the same panel.
 > **Code:** `CasaEngine.Editor/Controls/EntityAssetEditorPanel.cs`, `CasaEngine.Editor/Controls/EntityAssetHierarchyPanel.cs`, `CasaEngine.Editor/Controls/EntityDetailsPanel.cs`, `CasaEngine.Editor/GameEditor.cs` (`TryOpenEntityAsset`, `SaveDirtyEntityAssetEditors`, `TrySaveEntityDocument`), `CasaEngine.Editor/Remote/EditorRemoteEntityAssetCommands.cs`, `CasaEngine.Editor/Runtime/EditorWorldOperations.cs`, `CasaEngine.EditorServices/EditorEntityJsonSerializer.cs`
@@ -159,7 +159,6 @@ Checked through the remote control: `entity_asset.set_property` on `SortingLayer
 | File | Shows |
 |---|---|
 | [world-and-entities-entity-asset.png](../images/editor/world-and-entities-entity-asset.png) | The entity asset document of `character_link`, in a temporary copy of `RPGDemo`: the tab, the Hierarchy with `1 entity`, the Inspector with its component tree. Replaying the row of `docs/images/README.md` takes it again. |
-
 | [world-and-entities-character-controller.png](../images/editor/world-and-entities-character-controller.png) | The Inspector on the character controller of `player`, in a temporary copy of `WalkMeshSample` set to `Flying`. |
 
 Not taken: the `Add Component` dialog, which the remote control does not reach (manual screenshot to take).

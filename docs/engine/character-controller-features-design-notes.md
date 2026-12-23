@@ -13,7 +13,7 @@ These subjects are not built; the physics queries (sweeps) and the base solver a
 - Crouch and prone.
 - Full moving platforms: rotation and attachment are not followed, only the linear velocity of the ground is inherited (that part is implemented).
 - Foot IK integrated into the controller; a two-bone IK solver exists on the animation side (`IkSolverTwoBone`, `CasaEngine/Framework/Animations/IkSolverTwoBone.cs`).
-- Ledge grab, wall jump, swimming, flying. Ladders and jumps to a target exist only as the `LadderMove` and `JumpMove` of the heading mode on a walk mesh ([walk-mesh.md](walk-mesh.md#jump-and-ladder)); the other modes have none.
+- Ledge grab, wall jump, swimming (no water volume nor buoyancy; the [flying mode](character-motion.md#flying-mode) can move a swimmer). Ladders and jumps to a target exist only as the `LadderMove` and `JumpMove` of the heading mode on a walk mesh ([walk-mesh.md](walk-mesh.md#jump-and-ladder)); the other modes have none.
 - Network prediction.
 - Deterministic replay.
 

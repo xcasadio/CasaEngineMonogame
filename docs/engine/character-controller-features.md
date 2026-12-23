@@ -1,7 +1,7 @@
 # Character Controller - CasaEngine
 
 > **Status:** Partial
-> **Verified against:** `bb78b7d43`
+> **Verified against:** `bb78b7d43`; the flying mode (ADR-0402) against `60094b11c`
 > **Verification:** code, tests
 > **Summary:** `CharacterControllerComponent` is the kinematic character mover (intent commands, sweep and slide, ground, slope, step, dash, coyote time, jump buffer, optional collision field and obstacle probe) with its companion components; crouch, network prediction and a dedicated debug draw are not built, and ladders exist only as a `LadderMove` in the heading mode.
 > **Code:** `CasaEngine/Framework/Scene/Entities/Components/CharacterController*.cs`, `CasaEngine/Framework/Physics/IMovementObstacleProbe.cs`, `CasaEngine/Framework/Scene/CharacterMotion/CharacterMotionSystem.cs`
@@ -76,7 +76,7 @@ There is no `LayerMask`: filtering goes through the channels of the collision pr
 | `SetMoveIntent(Vector3 direction)` | Same intent as a direction of the world. Only the flying mode uses its vertical part. An overload takes a `MoveIntentSource`. |
 | `SetMovementMode(CharacterMovementMode mode)` | Switches between walking and [flying](character-motion.md#flying-mode). |
 | `RequestJump()` | Requests a jump for the next possible resolution (remembered for `JumpBufferSeconds`). Ignored while flying. |
-| `RequestDash(Vector2 direction)` | Requests a horizontal dash and returns `true` if it is accepted; falls back to the current intent, then to the velocity, if the direction is zero. In flight, the dash has three dimensions ([Flying mode](character-motion.md#flying-mode)). Refused if the dash is disabled (`DashSpeed` or `DashDurationSeconds` is zero), running, cooling down, in `Disabled` mode or without a direction. |
+| `RequestDash(Vector2 direction)` | Requests a horizontal dash and returns `true` if it is accepted; falls back to the current intent, then to the velocity, if the direction is zero. In flight, a non-zero direction gives a horizontal dash and the fallback keeps its three dimensions; `RequestDash(Vector3)` dashes in any direction ([Flying mode](character-motion.md#flying-mode)). Refused if the dash is disabled (`DashSpeed` or `DashDurationSeconds` is zero), running, cooling down, in `Disabled` mode or without a direction. |
 | `RequestDash(Vector3 direction)`, `CancelDash()` | Dash in a direction of the world, and its early end (flying mode only). |
 | `Stop()` | Cancels intent, jump, dash, timers, velocity, last displacements and contact report. |
 | `Move(Vector3 requestedDisplacement)` | Moves the character through the collision solver and returns the displacement actually applied; used by the root motion bridge. |

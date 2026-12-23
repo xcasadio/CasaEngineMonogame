@@ -18,7 +18,7 @@ For a game maker, the repository holds:
 |---|---|---|
 | Runtime | `CasaEngine/` | The engine library a game references. |
 | Editor | `CasaEngine.Editor/` | The editor application. It builds with its services (`CasaEngine.EditorServices/`) in `CasaEngine.Editor.MonoGame.sln`. |
-| Demos | `CasaEngine.Demos/` | One application with 47 small demos behind a main screen (`AddDemo` is called 47 times in `DemosGame.LoadContentPrivate`, and the title of the main screen reads `CasaEngine demos (47)`). |
+| Demos | `CasaEngine.Demos/` | One application with 60 small demos behind a main screen (`AddDemo` is called 60 times in `DemosGame.LoadContentPrivate`, and the title of the main screen reads `CasaEngine demos (60)`). |
 | Launcher | `CasaEngine.Launcher/` | A game host: it takes a project file and runs that project (`Program.Main`). |
 | Sample projects | `Projects/` | Project folders (a JSON project file, `AssetInfos.json`, worlds and assets) that the launcher runs and the editor opens, and four code projects: three gameplay DLLs (`CasaEngine.RPGDemo`, `CasaEngine.PerspectiveCameraSample`, `CasaEngine.WalkMeshSample`) and the `SandBoxGame` executable. |
 | Tests | `CasaEngine.Tests/` | The test project. |

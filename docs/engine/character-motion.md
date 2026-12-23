@@ -1,7 +1,7 @@
 # Character motion
 
 > **Status:** Implemented
-> **Verified against:** `bb78b7d43`
+> **Verified against:** `bb78b7d43`; the flying mode (ADR-0402) against `60094b11c`
 > **Verification:** code, build, tests, demo, manual check missing
 > **Summary:** How a game moves a character: the `CharacterControllerComponent`, its three field move modes (footprint, triangle mover, and the heading mode on a walk mesh), the flying mode, steps, jumps, `MoveTo`, solids and push, ground regions and the settings that tune them. The page also names what is not covered or not verified.
 > **Code:** `CasaEngine/Framework/Scene/CharacterMotion/` (`CharacterMotionSystem`, `ICharacterMotionService`, `ICharacterMotionHandle`, `CharacterMoveToOptions`, `CharacterMotionCommand`, `CharacterMotionAuthority`, `CharacterExternalMove`, `JumpMove`, `LadderMove`), `CasaEngine/Framework/Scene/Entities/Components/CharacterController*.cs`, `CasaEngine/Framework/Scene/Entities/Components/SolidCylinderComponent.cs`, `CasaEngine/Framework/Scene/Solids/SolidRegistry.cs`, `CasaEngine/Framework/Scene/Regions/`, `CasaEngine/Framework/Scene/WalkMeshes/SegmentTriggerSystem.cs`
@@ -95,6 +95,7 @@ A flying character moves in three dimensions, without gravity nor ground ([ADR-0
 - `World.CollisionField` is ignored: it only knows the height of a ground. The log says it once per controller. A world whose ground is only a field needs volumes for its flying characters.
 - The tested volume keeps the orientation it has when walking, whatever the rotation of the entity. To lean a body, turn its model.
 - The character stops within `SkinWidth` of the surface. Far from the origin the distance grows with the rounding of the positions: it passes the default `SkinWidth` from about 8,000 units, and reaches 0.25 at 65,536.
+- Between two walls, `SweepHit` is given at every update that pushes, but after an oblique impact the second wall can be missed for a few updates: `ContactNormal` is then the normal of the other one.
 - The obstacle probe sees the requested displacement, not what a slide adds: a character that slides down a slope can be carried into an obstacle that only the probe knows.
 - Change the mode in `BeforeStep` or between two updates. From a handler of `Landed`, `GroundChanged` or `JumpStarted`, the change is kept, but `MovementState` may be wrong until the next update.
 
@@ -329,6 +330,7 @@ controller.Teleport(position, triangleId);
 
 ## Verified examples
 
+- Flying mode: `CasaEngine.Tests/Physics/CharacterFlyingSettingsTests.cs` and `CharacterControllerFlying*Tests.cs`, with the real physics backend, at 30, 60 and 144 updates per second.
 - `FlyingCharacterDemo`, started with `CASAENGINE_START_DEMO="Flying character"` and `CASAENGINE_FLYING_DEMO_AUTOPILOT=1`, which plays a fixed sequence and logs the end of each phase: two runs gave the same values. The character stops under the ceiling with the contact normal (0, -1, 0), and after 4 seconds of curve at speed 14 it is 4.02 from the pillar axis, for a radius of 4. Two captures were read. The keys and the game pad were not tried.
 - `Projects/WalkMeshSample`, run on a temporary copy with `CasaEngine.Launcher.exe`: the window opened, the log reported 64 triangles, 4 waypoints and the player on triangle 0, the patrol (blue) walked on the plateau between two captures, and editing the player's `ground_offset` and root height raised the yellow box. This is replayed in [the tutorial](../tutorials/character-on-a-walk-mesh.md). The keyboard-driven moves (walk, jump, ladder, gate, talk) were **not** run: the replay cannot press keys.
 - Tests: `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj --no-build --filter "FullyQualifiedName~CasaEngine.Tests.CharacterMotion|FullyQualifiedName~CharacterController|FullyQualifiedName~WalkMeshSample|FullyQualifiedName~CharacterFieldMoveMode"` ran 363 tests, 363 passed. They cover the system in `CasaEngine.Tests/CharacterMotion/` (fixed step, walk mesh requests, external moves, solids, ground regions, segments) and the controller in `CasaEngine.Tests/Physics/CharacterController*Tests.cs`; `WalkMeshSampleDataTests` drives the moves the sample's script asks for.
