@@ -102,4 +102,5 @@ Taken by automation (capture of the editor window through the remote control aft
 - Engine guide: [ui-screens.md](../engine/ui-screens.md)
 - Architecture: [ui-screens.md](../architecture/ui-screens.md)
 - Sample: `Projects/SampleProject/Screens/main-menu.uiscreen`
+- Next: an element that follows the world, such as a name over a character. Set it in the [World attachment section of the Inspector](../editor/ui-screens-editor.md), then attach it from code ([Elements attached to the world](../engine/ui-screens.md#elements-attached-to-the-world)). This one writes to the `.uiscreen` file too.
 - Review of the system: [retrodoc-review-ui-screens.md](../audits/retrodoc-review-ui-screens.md)

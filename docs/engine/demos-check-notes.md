@@ -595,6 +595,21 @@ the high beam has a `camera_radius` of 0.1.
   crossed) and keeps its shadow. The low beam, beside the path, is never hidden. The key light casts shadows (they are on in
   this demo).
 
+## World-attached UI demo
+
+Launch it with `CASAENGINE_START_DEMO="World-attached UI demo"`, from `CasaEngine.Demos/`. Two views side by side show the same
+world: the camera of the left view turns round the scene, the one of the right view does not move. Each view has its own screen
+(`Content/Screens/world-attached-ui.uiscreen`, ADR-0399, [ui-screens.md](ui-screens.md#elements-attached-to-the-world)). There
+is nothing to press.
+
+- "Fixed point" stays on the top of the post in both views.
+- "Moving entity" follows the orange box. The box goes round for 6 s, is out of the world for 1.5 s, then a new one comes: the
+  label is hidden while there is none. When the box goes out of a view by a side, the label stops 60 pixels from that side.
+- "Bone" follows the right hand of the character (`R_Hand`), 24 pixels to its right.
+- Every 0.5 s a text starts from the place of the box and rises 60 pixels in 1.2 s. It stays over that place of the world while
+  it rises: in the left view it moves with the ground. Three texts are used in turn.
+- No label changes size with the distance, trembles, or is late on its target.
+
 ## Static shadow validation demo
 
 Directional shadows on static meshes, in three columns (normal cast and receive, receiving off, casting off). Its measurement

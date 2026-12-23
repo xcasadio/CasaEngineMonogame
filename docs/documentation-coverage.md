@@ -301,7 +301,7 @@ The documents of each system, with their `Status` header: the 114 documents that
 - [editor/ui-screen-editor/screen-authoring-conventions.md](editor/ui-screen-editor/screen-authoring-conventions.md) — Implemented, linked page (to confirm).
 - [editor/ui-screen-editor/xaml-support-matrix-design-notes.md](editor/ui-screen-editor/xaml-support-matrix-design-notes.md) — Design only, design notes.
 - [editor/ui-screen-editor/xaml-support-matrix.md](editor/ui-screen-editor/xaml-support-matrix.md) — Partial, reference.
-- [engine/ui-screens.md](engine/ui-screens.md) — Implemented, guide (written by the retrodocumentation).
+- [engine/ui-screens.md](engine/ui-screens.md) — Implemented, guide (written by the retrodocumentation); its section on the elements attached to the world (ADR-0399) is shown by the "World-attached UI demo", run and captured on 2026-12-24.
 - [editor/ui-screens-editor.md](editor/ui-screens-editor.md) — Partial, guide (written by the retrodocumentation).
 - [architecture/ui-screens.md](architecture/ui-screens.md) — Implemented, architecture (written by the retrodocumentation).
 

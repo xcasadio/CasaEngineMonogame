@@ -29,7 +29,8 @@ Chaque tâche cochée correspond à un commit qui inclut la mise à jour de ce f
 
 ## 4. Démo et documentation
 
-- [ ] ⏳ 4.1 Ajouter la démo « World-attached UI » : deux vues, un point fixe, une entité qui bouge et disparaît, un os, une caméra mobile, et au moins trois textes réutilisés qui montent par l'API d'animation de MGUI sur l'enfant de l'élément attaché, avec une durée en secondes. Compléter `docs/engine/data-driven-screens.md`, `docs/tutorials/ui-screen.md` et `docs/documentation-coverage.md`, avec la recette de plusieurs textes. Validation : démo lancée, captures par le jeu lui-même, `check-docs` vert ; 🧪 jusqu'à la recette de l'auteur.
+- [ ] 🧪 4.1 Ajouter la démo « World-attached UI » : deux vues, un point fixe, une entité qui bouge et disparaît, un os, une caméra mobile, et au moins trois textes réutilisés qui montent par l'API d'animation de MGUI sur l'enfant de l'élément attaché, avec une durée en secondes. Compléter `docs/engine/data-driven-screens.md`, `docs/tutorials/ui-screen.md` et `docs/documentation-coverage.md`, avec la recette de plusieurs textes. Validation : démo lancée, captures par le jeu lui-même, `check-docs` vert ; 🧪 jusqu'à la recette de l'auteur.
+  - Résultat (2026-12-24) : démo « World-attached UI demo » écrite, lancée et capturée par le programme lui-même : 144 images de 3 à 15 s, étiquettes sur leurs cibles dans les deux vues, étiquette cachée sans entité, trois textes qui montent. Deux faits trouvés en la lançant, corrigés dans la démo et écrits dans la documentation : un écran qui a sa propre classe dimensionne sa fenêtre lui-même, car `fill_view` n'est lu que par `DataDrivenScreen` ; MGUI coupe un enfant aux bords de son parent, donc l'élément attaché d'un texte qui monte porte `ClipToBounds="False"`. Lancement par `dotnet <hôte>.dll`, car Windows laissait le `.exe` suspendu. Les deux solutions se construisent, documentation conforme. Reste la recette.
 
 ## 5. Intégration
 

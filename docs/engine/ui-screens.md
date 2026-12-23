@@ -197,13 +197,41 @@ screen.AttachToWorld("targetName", UIWorldAnchor.FollowBone(entity, "Head"));
 - The target is lost when the entity is removed, leaves its world, or changes skeleton. An entity that changes parent leaves its world and comes back: attach it again.
 - The attachments of a screen end when it leaves its stack. A screen pushed again shows nothing until it is attached again.
 - The attachment owns the `Visibility` of the element and its `RenderTransform.Translation`. **Put on a child everything that moves, turns or scales**: a rise, a pop, a layout transition. An enter or exit effect on the element, and an animation, a transition or a visual state that moves it, are refused at load; an animation the code starts itself is not seen, and is written over. A static scale or rotation of the element itself moves its pivot.
-- The element shows only inside the bounds of its parents. A screen with `fill_view` and a canvas that fills it covers the view.
+- The element shows only inside the bounds of its parents. Give it a canvas in a window that takes the whole view: `fill_view` does it for a `DataDrivenScreen`; a screen with its own class sizes its window itself, when it is loaded and in `OnScreenBoundsChanged` (see `WorldAttachedUIScreen` of the demos).
 - It is drawn with its screen: over the scene, never hidden by it, and under the screens above.
 - In split screen, push one screen per view and attach each one.
 - `world_attachments` of the envelope that replaces the markup of the dialogue box is not read.
 - An interface drawn without a camera, on a `WorldUIComponent` or as the window UI, keeps attached elements hidden and writes one warning. A host that composes a view itself calls `IUIViewRuntime.Draw(in RenderFrame)`, not `Draw()`.
 
 Placing allocates nothing and lays nothing out again.
+
+### Several texts that rise
+
+Damage numbers need several elements at once. Declare as many as can be seen together, each with its entry, and use them in turn. The attachment places the parent; the text inside it rises, with an animation of MGUI in seconds:
+
+```xml
+<Border Name="rise0" Visibility="Hidden" ClipToBounds="False" Padding="0" BorderThickness="0">
+  <TextBlock Name="riseText0" FontSize="16" />
+</Border>
+<!-- rise1, rise2: the same -->
+```
+
+```csharp
+// Once for each text, when the screen is loaded.
+_rise = text.Animate("RenderTransform.Translation", Vector2.Zero, new Vector2(0f, -60f), 1.2)
+    .Ease(UIEasing.QuadOut)
+    .Build();
+_rise.Completed += (_, _) => _attachment.Detach();
+
+// For each value: the first text whose attachment is over (_attachment.IsAttached is false).
+_text.Text = value;
+_attachment = screen.AttachToWorld("rise0", UIWorldAnchor.AtPoint(position));
+_text.Animations.Start(_rise);
+```
+
+`ClipToBounds="False"` lets the text go out of its parent: MGUI cuts a child at the bounds of its parent otherwise, and the text would go away as it rises. Attach to the point, not to the entity, when the text must stay where the hit was. The game chooses what happens when every text is in use: the demo shows nothing more.
+
+Source: `CasaEngine.Demos/Demos/WorldAttachedUIScreen.cs`, class `RisingText`, with `Content/Screens/world-attached-ui.xaml` and `.uiscreen`. The demo is "World-attached UI demo" ([what to check](demos-check-notes.md#world-attached-ui-demo)).
 
 ## Verified examples
 
