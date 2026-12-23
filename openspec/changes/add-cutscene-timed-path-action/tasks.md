@@ -72,5 +72,5 @@ Préalable : les questions Q1 à Q11 de `design.md` ont une réponse de l'auteur
 
 ## Workflow follow-up
 
-- Avant l'archivage : appliquer la réponse de l'auteur à Q11 (exigence « Jeu d'actions reconnues », en retard sur le code et modifiée aussi par `add-sprite-scale-rotation-tween`).
+- Q11 appliquée par le changement séparé `split-cutscene-action-type-list` (exigence « Jeu d'actions reconnues » découpée, `WaitSignal` ajouté) ; il s'archive avant ou après celui-ci, et `add-sprite-scale-rotation-tween` doit réécrire son delta de la même exigence avant d'être exécuté.
 - Archiver le changement après l'approbation de l'auteur et la vérification des ADR et de la documentation (`adr-and-docs-check`).
