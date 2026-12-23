@@ -128,10 +128,9 @@ public sealed class ParticleHdrColorFormatTests
     }
 
     [Fact]
-    public void Version7_IsTheCurrentVersion()
+    public void Version7_IsTheVersionOfTheHdrColour()
     {
-        Assert.Equal(7, ParticleEffectAsset.CurrentVersion);
+        Assert.Equal(7, ParticleEffectAsset.HdrColorVersion);
         Assert.True(ParticleEffectAssetJsonSerializer.CanMigrate(7));
-        Assert.False(ParticleEffectAssetJsonSerializer.CanMigrate(8));
     }
 }

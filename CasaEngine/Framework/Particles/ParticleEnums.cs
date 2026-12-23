@@ -11,6 +11,18 @@ public enum ParticleBlendMode
 }
 
 /// <summary>
+/// How the texture of a particle quad is read when it is drawn larger or smaller than its size (ADR-0417).
+/// </summary>
+public enum ParticleTextureFilter
+{
+    /// <summary>The neighbouring texels are mixed: a soft image (the default).</summary>
+    Linear,
+
+    /// <summary>The nearest texel is read: sharp blocks, for pixel art.</summary>
+    Point,
+}
+
+/// <summary>
 /// Sorting strategy used before drawing particle quads.
 /// </summary>
 public enum ParticleSortMode

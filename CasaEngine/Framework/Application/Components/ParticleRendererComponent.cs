@@ -351,6 +351,7 @@ public sealed class ParticleRendererComponent : DrawableGameComponent, IViewFlus
             int segmentStartPacketIndex = 0;
             int quadStart = 0;
             bool afterMesh = false;
+            var textureFilter = ParticleTextureFilter.Linear;
             while (segmentStartPacketIndex < _packets.Count)
             {
                 ParticleRenderPacket segmentPacket = _packets[segmentStartPacketIndex];
@@ -378,10 +379,16 @@ public sealed class ParticleRendererComponent : DrawableGameComponent, IViewFlus
                 {
                     graphicsDevice.SetVertexBuffer(null);
                     graphicsDevice.RasterizerState = RasterizerState.CullNone;
-                    graphicsDevice.SamplerStates[0] = SamplerState.LinearClamp;
+                    graphicsDevice.SamplerStates[0] = GetSamplerState(segmentPacket.TextureFilter);
                     AddStateChanges(stats, 2);
                     afterMesh = false;
                 }
+                else if (segmentPacket.TextureFilter != textureFilter)
+                {
+                    graphicsDevice.SamplerStates[0] = GetSamplerState(segmentPacket.TextureFilter);
+                    AddStateChanges(stats, 1);
+                }
+                textureFilter = segmentPacket.TextureFilter;
                 graphicsDevice.BlendState = GetBlendState(segmentPacket.BlendMode);
                 graphicsDevice.DepthStencilState = GetDepthStencilState(segmentPacket.DepthTest, segmentPacket.DepthWrite);
                 _effect.Parameters[ShaderParameterNames.BasColorTexture].SetValue(UsesWhiteTexture(segmentPacket)
@@ -498,10 +505,14 @@ public sealed class ParticleRendererComponent : DrawableGameComponent, IViewFlus
         }
     }
 
+    private static SamplerState GetSamplerState(ParticleTextureFilter filter)
+        => filter == ParticleTextureFilter.Point ? SamplerState.PointClamp : SamplerState.LinearClamp;
+
     private static bool HasSameRenderState(in ParticleRenderPacket left, in ParticleRenderPacket right)
         => left.BlendMode == right.BlendMode
             && left.DepthTest == right.DepthTest
             && left.DepthWrite == right.DepthWrite
+            && left.TextureFilter == right.TextureFilter
             && left.TextureAssetId == right.TextureAssetId
             && UsesWhiteTexture(left) == UsesWhiteTexture(right);
 

@@ -44,6 +44,7 @@ public struct ParticleRenderPacket
     public int FlipbookFrameIndex;
     public bool FlipX;
     public bool FlipY;
+    public ParticleTextureFilter TextureFilter;
     public ParticleBlendMode BlendMode;
     public ParticleSortMode SortMode;
     public ParticleRenderMode RenderMode;

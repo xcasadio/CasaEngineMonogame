@@ -31,7 +31,11 @@ public static class ParticleEffectAssetJsonSerializer
         node["type"] = nameof(ParticleEffectAsset);
         var subEmitterTargets = GetSubEmitterTargets(asset);
         int version = ParticleEffectAsset.LegacyWriteVersion;
-        if (asset.Emitters.Exists(static emitter => emitter.Initial.StartColor.HasIntensity || emitter.Simulation.ColorOverLifetime.HasIntensity))
+        if (asset.Emitters.Exists(static emitter => emitter.Renderer.TextureFilter != ParticleTextureFilter.Linear))
+        {
+            version = ParticleEffectAsset.TextureFilterVersion;
+        }
+        else if (asset.Emitters.Exists(static emitter => emitter.Initial.StartColor.HasIntensity || emitter.Simulation.ColorOverLifetime.HasIntensity))
         {
             version = ParticleEffectAsset.HdrColorVersion;
         }
@@ -717,6 +721,10 @@ public static class ParticleEffectAssetJsonSerializer
         {
             node["billboard_pivot"] = SaveVector2(renderer.BillboardPivot);
         }
+        if (renderer.TextureFilter != ParticleTextureFilter.Linear)
+        {
+            node["texture_filter"] = renderer.TextureFilter.ToString();
+        }
         if (renderer.ModelAssetId != Guid.Empty)
         {
             node["model_asset_id"] = renderer.ModelAssetId.ToString();
@@ -759,6 +767,21 @@ public static class ParticleEffectAssetJsonSerializer
                 throw new JsonSerializationException($"{path}: expected an object with finite numeric x and y.");
             }
             renderer.BillboardPivot = new Vector2(x, y);
+        }
+        if (node["texture_filter"] is { } filterToken)
+        {
+            string path = $"emitters[{emitterIndex}].renderer.texture_filter";
+            if (version < ParticleEffectAsset.TextureFilterVersion)
+            {
+                throw new JsonSerializationException($"{path}: requires particle version {ParticleEffectAsset.TextureFilterVersion}.");
+            }
+            string name = filterToken.Type == JTokenType.String ? filterToken.GetString() : null;
+            renderer.TextureFilter = name switch
+            {
+                nameof(ParticleTextureFilter.Linear) => ParticleTextureFilter.Linear,
+                nameof(ParticleTextureFilter.Point) => ParticleTextureFilter.Point,
+                _ => throw new JsonSerializationException($"{path}: must be Linear or Point, but is {filterToken.ToString(Formatting.None)}."),
+            };
         }
         return renderer;
     }

@@ -1,6 +1,6 @@
 # Proposal
 
-**Statut : plan écrit le 2026-12-23, en attente d'approbation. Aucun code avant la réponse.**
+**Statut : plan écrit et approuvé le 2026-12-23, sous le mandat de l'auteur.**
 
 ## Règle moteur moderne
 
@@ -65,6 +65,8 @@ Aucune.
 - **Documentation validation** : contrôle ciblé des liens ; ligne S19 de `docs/documentation-coverage.md`.
 
 ## Questions
+
+**Réponse du 2026-12-23 : les deux recommandations sont retenues** (réglage sur l'émetteur ; version 8 écrite seulement avec `Point`).
 
 1. **Où placer le réglage ?** Recommandation : sur l'émetteur, comme le matériau de Godot. Unity et Unreal le placent sur la texture, mais lire ici le filtrage préféré de la texture changerait le rendu des effets existants, puisque son défaut est `AnisotropicWrap` et non `LinearClamp`.
 2. **Faut-il une nouvelle version du format ?** Recommandation : oui, version 8, écrite seulement quand `Point` est utilisé. Un moteur plus ancien refuse alors le fichier au lieu de le dessiner flou sans rien dire, comme pour les quatre derniers ajouts.
