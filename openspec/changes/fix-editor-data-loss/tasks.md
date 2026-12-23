@@ -86,9 +86,10 @@ Documents : « Docs » donne les pages à corriger dans le même commit, avec le
   - Docs : `gameplay-csproj-scaffolding.md:138`, `scripting-and-coroutines-editor.md:117`, `docs/architecture/scripting-and-coroutines.md:225`, `editor-shell.md:45` ; relire `docs/tutorials/first-world-in-the-editor.md`.
 - [x] ✅ 4.3 S09-D24 : ne plus réécrire le `.texture` d'une autre image (décision 12). Commit : `fix(import): do not overwrite the texture asset of another image`.
   - Fichiers : `EditorAssetImportService.cs`.
-  - Test, dans `EditorAssetImportServiceTests` : `wood.png` et son `.texture` présents, importer `wood.jpg` ; l'ancien `.texture` est inchangé et le nouveau désigne `wood.jpg`. Deux images de même nom de base dans un seul import. Réimporter la même image n'ajoute pas de fichier.
+  - Test, dans `EditorAssetImportServiceTests` : `wood.png` et son `.texture` présents, importer `wood.jpg` ; l'ancien `.texture` est inchangé et le nouveau désigne l'image importée (`wood_2.jpg` quand elle vient d'ailleurs, `wood.jpg` quand elle est déjà dans le dossier). Deux images de même nom de base dans un seul import. Réimporter la même image n'ajoute pas de fichier.
   - Docs : `docs/architecture/assets.md:184` et `:191`, `docs/editor/assets-editor.md:71`.
   - Échec avant correctif (2026-12-23) : « autre extension, même nom de base » et « deux images du même import » rouges ; « réimport de la même image » est un garde-fou, vert avant et après. Après : 22/22 (`EditorAssetImportServiceTests`, `FileOperationServiceTests`). La nouvelle image prend le nom suivant de la suite (`wood_2.jpg`, `wood_2.texture`), comme le dit la décision 12.
+  - Relecture (2026-12-23) : une image déjà dans le dossier avec un nom de base pris gagnait une copie à chaque import. 2 tests rouges avant correctif, 17/17 après.
 
 ## 5. Intégration
 

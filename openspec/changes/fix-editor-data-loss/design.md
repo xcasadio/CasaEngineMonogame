@@ -85,6 +85,8 @@ Le contrôle vient avant `ClearProject()` et avant le `try` qui avale les except
 
 `CreateUniqueImportedFileName` refuse aussi un candidat dont le `.texture` existe et désigne une autre image, ou a été pris dans le même import. Le nom suivant de la suite existante est alors essayé. Réimporter la même image garde son `.texture`.
 
+Une image déjà à sa place dans le dossier cible n'est jamais renommée : quand le `.texture` de son nom de base désigne une autre image, l'import réutilise un `.texture` catalogué du dossier qui la désigne déjà, sinon seul le `.texture` prend un nom libre. Un `.texture` dont l'image ne se résout pas n'est ni réécrit ni réutilisé.
+
 ## Risks / Trade-offs
 
 - [`GameEditor` se teste mal seul] → extraire les règles en fonctions pures (refus, résolution de l'onglet, conflit) ; le reste en vérification manuelle, tâche en 🧪.

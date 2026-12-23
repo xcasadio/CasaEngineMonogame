@@ -945,9 +945,18 @@ public static class EditorAssetImportService
             return Guid.Empty;
         }
 
-        string copiedTextureFileName = avoidExistingDestinationFileCollisions
-            ? CreateUniqueImportedFileName(Path.GetFileName(sourceTexturePath), texturesDirectory, sourceTexturePath, usedTextureFileNames, IsTextureWrapperOfAnotherImage)
-            : CreateUniqueImportedFileName(Path.GetFileName(sourceTexturePath), usedTextureFileNames);
+        // An image already at its destination stays there, even when the wrapper name of its base name is taken: only
+        // its wrapper needs another name. Renaming the image would copy it again on each import.
+        string inPlacePath = Path.Combine(texturesDirectory, Path.GetFileName(sourceTexturePath));
+        bool keepInPlaceWithOtherWrapper = IsSameFullPath(sourceTexturePath, inPlacePath)
+            && IsTextureWrapperOfAnotherImage(inPlacePath)
+            && usedTextureFileNames.Add(Path.GetFileName(inPlacePath));
+
+        string copiedTextureFileName = keepInPlaceWithOtherWrapper
+            ? Path.GetFileName(inPlacePath)
+            : avoidExistingDestinationFileCollisions
+                ? CreateUniqueImportedFileName(Path.GetFileName(sourceTexturePath), texturesDirectory, sourceTexturePath, usedTextureFileNames, IsTextureWrapperOfAnotherImage)
+                : CreateUniqueImportedFileName(Path.GetFileName(sourceTexturePath), usedTextureFileNames);
         string copiedTextureFullPath = Path.Combine(texturesDirectory, copiedTextureFileName);
         if (imageBytes != null)
         {
@@ -965,7 +974,19 @@ public static class EditorAssetImportService
         var rawTextureAssetInfo = EnsureAssetInfo(copiedTextureRelativePath, rawTextureAssetName);
 
         string wrapperRelativePath = Path.ChangeExtension(copiedTextureRelativePath, Constants.FileNameExtensions.Texture);
-        string wrapperAssetName = $"{modelBaseName}_{Path.GetFileNameWithoutExtension(copiedTextureFileName)}";
+        if (keepInPlaceWithOtherWrapper)
+        {
+            var existingWrapper = FindTextureWrapperOf(copiedTextureFullPath);
+            if (existingWrapper != null)
+            {
+                importedTexturesBySourcePath[sourceTexturePath] = existingWrapper.Id;
+                return existingWrapper.Id;
+            }
+
+            wrapperRelativePath = GetRelativeProjectPath(GetFreeTextureWrapperPath(copiedTextureFullPath));
+        }
+
+        string wrapperAssetName = $"{modelBaseName}_{Path.GetFileNameWithoutExtension(wrapperRelativePath)}";
         var wrapperAssetInfo = EnsureAssetInfo(wrapperRelativePath, wrapperAssetName);
 
         var wrapperDocument = CreateTextureWrapperDocument(wrapperAssetInfo.Id, wrapperAssetInfo.Name, rawTextureAssetInfo.Id);
@@ -1079,22 +1100,53 @@ public static class EditorAssetImportService
     private static bool IsTextureWrapperOfAnotherImage(string imagePath)
     {
         string wrapperPath = Path.ChangeExtension(imagePath, Constants.FileNameExtensions.Texture);
-        if (!File.Exists(wrapperPath))
-        {
-            return false;
-        }
+        return File.Exists(wrapperPath) && !IsTextureWrapperOf(wrapperPath, imagePath);
+    }
 
-        // A wrapper whose image cannot be told is not ours to rewrite.
+    // False when the sampled image cannot be told: such a wrapper is not ours to rewrite or to reuse.
+    private static bool IsTextureWrapperOf(string wrapperPath, string imagePath)
+    {
         try
         {
             var imageId = JObject.Parse(File.ReadAllText(wrapperPath))["texture_asset_id"]?.Value<string>();
             var image = Guid.TryParse(imageId, out Guid id) ? AssetCatalog.Get(id) : null;
-            return image == null || !IsSameFullPath(Path.Combine(EngineEnvironment.ProjectPath, image.FileName), imagePath);
+            return image != null && IsSameFullPath(Path.Combine(EngineEnvironment.ProjectPath, image.FileName), imagePath);
         }
         catch (Newtonsoft.Json.JsonException)
         {
-            return true;
+            return false;
         }
+    }
+
+    // The catalogued wrapper of the image in its folder, whatever its name; the first one in name order.
+    private static AssetInfo? FindTextureWrapperOf(string imagePath)
+    {
+        var wrapperPaths = Directory.GetFiles(Path.GetDirectoryName(imagePath)!, "*" + Constants.FileNameExtensions.Texture);
+        Array.Sort(wrapperPaths, StringComparer.OrdinalIgnoreCase);
+        foreach (var wrapperPath in wrapperPaths)
+        {
+            var wrapper = AssetCatalog.GetByFileName(GetRelativeProjectPath(wrapperPath));
+            if (wrapper != null && IsTextureWrapperOf(wrapperPath, imagePath))
+            {
+                return wrapper;
+            }
+        }
+
+        return null;
+    }
+
+    private static string GetFreeTextureWrapperPath(string imagePath)
+    {
+        string basePath = Path.Combine(Path.GetDirectoryName(imagePath)!, Path.GetFileNameWithoutExtension(imagePath));
+        string candidate;
+        int suffix = 2;
+        do
+        {
+            candidate = $"{basePath}_{suffix++}{Constants.FileNameExtensions.Texture}";
+        }
+        while (File.Exists(candidate) || Directory.Exists(candidate));
+
+        return candidate;
     }
 
     private static bool IsExistingDifferentPath(string candidatePath, string sourceFilePath)
