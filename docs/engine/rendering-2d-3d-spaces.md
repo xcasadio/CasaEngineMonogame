@@ -1,12 +1,12 @@
 # 2D / 3D render spaces
 
 > **Status:** Implemented
-> **Verified against:** `766750000`
-> **Verification:** code, manual check missing
+> **Verified against:** `cdb36a13e`
+> **Verification:** manual check missing
 > **Summary:** How 2D data (tilemaps, sprites) reaches the screen: screen-space UI, orthographic `Camera2dComponent`, rotated 3D tilemaps, render-to-texture surfaces, pixel-perfect checks and virtual resolutions.
-> **Code:** `Camera2dComponent`, `TileMapComponent`, `TileMapSurfaceComponent`, `PixelPerfectDiagnostics`, `VirtualResolutionLayout`, `VirtualResolutionPresenter`
+> **Code:** `Camera2dComponent`, `TileMapComponent`, `TileMapSurfaceComponent`, `PixelPerfectDiagnostics`, `VirtualResolutionLayout`, `VirtualResolutionPresenter`, `LayeredViewPipeline`, `LayeredViewTargets`
 
-Scope of the 2026-12-23 verification pass: the sections on the 2D camera (mode 2), the pixel-perfect checklist and diagnostic, the virtual resolutions, the migration of a world that carries `Camera3dIn2dAxisComponent` and the 3D camera with no far plane were read against the code. The sections on tilemaps (modes 3 and 4) and on screen texel snap belong to other systems and were not re-read; the part on the clip of the UI in the virtual resolution section (`CasaDrawTransaction`, `XamlUIScreenBase`) was not re-read either. The other sections keep the commit above. For the overall picture of views, see [cameras-and-views.md](cameras-and-views.md).
+Scope of the 2026-12-23 verification pass (made at `766750000`): the sections on the 2D camera (mode 2), the pixel-perfect checklist and diagnostic, the virtual resolutions, the migration of a world that carries `Camera3dIn2dAxisComponent` and the 3D camera with no far plane were read against the code. The sections on tilemaps (modes 3 and 4) and on screen texel snap belong to other systems and were not re-read; the part on the clip of the UI in the virtual resolution section (`CasaDrawTransaction`, `XamlUIScreenBase`) was not re-read either. The other sections were not re-read by that pass. For the overall picture of views, see [cameras-and-views.md](cameras-and-views.md).
 
 This document describes how 2D data (tilemap, sprite) reaches the screen in CasaEngine, and which mode to choose for the wanted rendering.
 
@@ -315,6 +315,7 @@ when its views are rebuilt (`WorldVirtualResolutionState`); the window never cha
 | `BufferedIntegerFit` | Into a target of the virtual size, camera at zoom 1 | Integer factor `k`, nearest sampling, black bands |
 | `BufferedFit` | Into a target of the virtual size, camera at zoom 1 | Factor `min(W / width, H / height)`, size rounded down, linear sampling, black bands |
 | `NativeFit` | Into a target of the size of the presented image, in window pixels, which follows the window; camera at that size | Image of `BufferedFit`, copied 1:1 (nearest), black bands (ADR-0300) |
+| `LayeredIntegerFit` | 2D layers into a target of the virtual size, 3D passes into a target of the size of the presented image that follows the window; perspective camera at that size | Image of `BufferedIntegerFit`, copied 1:1, black bands (ADR-0333, see "2D layers at the virtual size, 3D at the native size" below); `.world` only |
 
 A world can also override the resolution of the project: `"virtual_resolution": { "mode": "Window" }`, with no size. It then has
 no active resolution, its view takes the whole window and follows its resizes (ADR-0300).
@@ -393,6 +394,56 @@ particles and animation clip) have no far plane: `EditorCameraFactory` gives the
 - **Cubemap sky**: `SkyCubemap.fx` computes `normalize(worldPosition.xyz - EyePosition * worldPosition.w)`,
   the same direction as before for a finite projection, and defined at infinity.
 - The cameras of play mode and of the runtime keep their far plane.
+
+## 2D layers at the virtual size, 3D at the native size (ADR-0333)
+
+A world whose scenery is made of low-resolution 2D layers (sprites in front of a perspective camera) and whose 3D
+characters must be sharp declares `"mode": "LayeredIntegerFit"`:
+
+```json
+"virtual_resolution": { "width": 320, "height": 224, "mode": "LayeredIntegerFit" }
+```
+
+One view, one `World.Draw`, two resolutions (`LayeredViewPipeline`, plugged in by the default view):
+
+1. the colour target of the virtual size (`LayeredViewTargets.Color`, `Depth24`) is bound and cleared; the world is drawn
+   with a frame on the virtual viewport (2D sort keys and direct draws of the world in virtual pixels); the view background and
+   the entries of `SpriteRendererComponent` that write depth are flushed into it;
+2. the `Single` target of the virtual size (`LayeredViewTargets.Depth`, cleared to 1) receives the window depth of these
+   same entries, drawn a second time with the `Depth` technique of their effect (`SpriteBatch.fx`, `PsxQuad.fx`,
+   `ScreenTexelSprite.fx`: same texels kept, same texel choice);
+3. a quad over the whole native target (`LayeredComposite.fx`, technique `ColourAndDepth`) copies the colour and writes the
+   depth from the pixel shader (`DEPTH0`), both enlarged by the whole factor `k` with point sampling: the depth
+   edges are those of the colour, in virtual pixels;
+4. the other renderers are flushed into the native target with the native frame and the same projection (a perspective
+   projection depends only on the width/height ratio, which the whole factor keeps): meshes and their transparent
+   queue, then, in place of the sprites, their translucent (ADR-0170) and `IgnoresDepth` (ADR-0034) entries, at the
+   native resolution, then particles, 3D lines, halos, `Renderer2DComponent` and any renderer added by a project;
+5. the interface is composed into the native target, above the 3D; the full-screen pass (`View` and `Window` scopes) and
+   the presentation are those of `NativeFit`.
+
+A mesh behind an opaque 2D layer is hidden by it, cut on its virtual pixels; in front of a background layer, it
+covers it with its native edges. `TargetWidth`, `TargetHeight`, the camera and `WindowToVirtual` are in pixels of the
+native target; `VirtualResolutionPresenter.LayeredScale` gives `k`. A `ScaleUI` screen drawn at the virtual size takes
+exactly `k`.
+
+Refusals: the project setting refuses the mode (it applies in a `.world` only); a world of this mode whose
+`environment.color_pipeline` asks for `LinearHdr`, SSAO or FXAA fails to load, naming the world and the key;
+a camera that is not a `PerspectiveCameraComponent` fails when the view frames it. A `LinearHdr` request made at
+run time (environment override of the view) is ignored, with one warning per view.
+
+Cost per frame: two targets of the virtual size, a second draw of the 2D entries that write depth, a full quad at the
+native size that writes the depth from the pixel shader; the native target is recreated at each
+resize, as in `NativeFit`.
+
+Limits: whole factor and perspective camera only; no HDR colour pipeline, no SSAO, no FXAA; the translucent
+and `IgnoresDepth` entries are rasterised at the native resolution and drawn after all the 3D, even an
+`IgnoresDepth` entry whose sort key would place it before other sprites; the static batches of the tilemaps
+(`TileMapComponent`), drawn during `World.Draw`, go into the virtual colour but not into the carried-over depth,
+so they do not hide the 3D; a sprite effect of a project with no `Depth` technique is reported once and its entries do not
+hide the 3D; the writing of the depth from the pixel shader is measured on a single card
+(`PixelDepthOutputGpuTests`), and `PerLayerResolutionGpuTests` redoes it on each test machine. Example:
+`Projects/BufferedResolutionSample`, world `LayeredWorld`. Decision: see ADR-0333.
 
 ---
 

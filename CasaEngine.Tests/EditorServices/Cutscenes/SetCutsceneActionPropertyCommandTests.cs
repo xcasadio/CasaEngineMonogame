@@ -138,12 +138,12 @@ public sealed class SetCutsceneActionPropertyCommandTests
     [Fact]
     public void AFormatError_IsClearedByExecute_AndBackAfterUndo_AndClearedAgainByRedo_ThroughTheHistoryStack()
     {
-        var session = Load(new JObject { ["type"] = "WaitFrames", ["frames"] = 2.5 });
-        var action = (WaitFramesCutsceneActionData)session.Asset.RootAction!;
+        var session = Load(new JObject { ["type"] = "FadeScreen", ["duration_seconds"] = 1, ["from"] = new JArray(0, 0, 0), ["to"] = "red" });
+        var action = (FadeScreenCutsceneActionData)session.Asset.RootAction!;
         var history = new EditorHistoryStack();
         Assert.False(session.Asset.Validate().IsValid);
 
-        history.Execute(Command(session, action, "frames", 10));
+        history.Execute(Command(session, action, "to", Color.Black));
         Assert.True(session.Asset.Validate().IsValid);
         Assert.Empty(action.FormatErrors);
 

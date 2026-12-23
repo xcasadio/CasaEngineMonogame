@@ -34,6 +34,9 @@ public class ParticleSystemComponent : SceneComponent
     private AssetHandle<ParticleEffectAsset> _particleEffectAssetHandle;
     private ParticleRuntimeInstance _runtimeInstance;
     private ParticleRendererComponent _particleRendererComponent;
+    private ParticleRendererComponent _reservedRenderer;
+    private int _reservedPackets;
+    private int _reservedQuads;
     private readonly List<ParticleRenderPacket> _renderPackets = new(64);
     private float _simulationSpeed = 1.0f;
     private float _emissionScale = 1.0f;
@@ -46,6 +49,13 @@ public class ParticleSystemComponent : SceneComponent
     public bool Looping { get; set; } = true;
 
     public bool SimulateInEditor { get; set; } = true;
+
+    /// <summary>
+    /// When true, the world no longer advances the effect in <see cref="Update"/>: whoever owns the component advances it
+    /// with <see cref="UpdateByOwner"/> (elapsed time) or <see cref="StepByOwner"/> (whole steps of a game-driven clock).
+    /// Drawing, bounds and everything else are unchanged. A runtime value: it is neither saved nor copied.
+    /// </summary>
+    public bool OwnerDriven { get; set; }
 
     public float SimulationSpeed
     {
@@ -88,6 +98,12 @@ public class ParticleSystemComponent : SceneComponent
     public ParticleEffectAsset ParticleEffectAsset => _particleEffectAsset;
 
     public ParticleRuntimeInstance RuntimeInstance => _runtimeInstance;
+
+    /// <summary>
+    /// The drawn state of the effect element this component is the root of, when the element is drawn at the render time of a
+    /// clock (ADR-0378); null otherwise.
+    /// </summary>
+    internal Effects.EffectElementRenderState EffectRenderState { get; set; }
 
     public int LastEmittedCount { get; private set; }
 
@@ -145,12 +161,13 @@ public class ParticleSystemComponent : SceneComponent
     public override void InitializeWithWorld(CasaEngine.Framework.Scene.World.World world)
     {
         base.InitializeWithWorld(world);
-        if (world.Game != null)
-        {
-            _particleRendererComponent = world.Game.GetGameComponent<ParticleRendererComponent>();
-        }
+        _particleRendererComponent = world.Game?.GetGameComponent<ParticleRendererComponent>();
 
         LoadParticleEffectAsset();
+        if (_runtimeInstance != null && _particleEffectAssetHandle == null)
+        {
+            PrepareRendering(_runtimeInstance, world.Game?.AssetContentManager);
+        }
     }
 
     protected override void OnEnable()
@@ -182,6 +199,7 @@ public class ParticleSystemComponent : SceneComponent
 
     public override void Detach()
     {
+        ReleaseRendering(_runtimeInstance);
         ReleaseParticleEffectAssetHandle();
         base.Detach();
     }
@@ -214,7 +232,7 @@ public class ParticleSystemComponent : SceneComponent
     {
         base.Update(elapsedTime);
 
-        if (!CanUpdateRuntime())
+        if (OwnerDriven || !CanUpdateRuntime())
         {
             LastEmittedCount = 0;
             return;
@@ -226,11 +244,50 @@ public class ParticleSystemComponent : SceneComponent
         IsBoundingBoxDirty = true;
     }
 
+    /// <summary>
+    /// Advances the effect by <paramref name="elapsedTime"/> seconds for its owner (<see cref="OwnerDriven"/>); does nothing while
+    /// the component is not active in the world. Returns the number of particles born.
+    /// </summary>
+    public int UpdateByOwner(float elapsedTime)
+    {
+        if (_runtimeInstance == null || !IsActiveInWorld)
+        {
+            LastEmittedCount = 0;
+            return 0;
+        }
+
+        _runtimeInstance.WorldMatrix = WorldMatrixWithScale;
+        LastEmittedCount = _runtimeInstance.Update(elapsedTime);
+        IsBoundingBoxDirty = true;
+        return LastEmittedCount;
+    }
+
+    /// <summary>
+    /// Advances the effect by one whole step of a clock of <paramref name="stepsPerSecond"/> steps per second for its owner
+    /// (<see cref="OwnerDriven"/>), with the exact step laws of <see cref="ParticleRuntimeInstance.Step"/>; does nothing while the
+    /// component is not active in the world. Returns the number of particles born.
+    /// </summary>
+    public int StepByOwner(int stepsPerSecond)
+    {
+        if (_runtimeInstance == null || !IsActiveInWorld)
+        {
+            LastEmittedCount = 0;
+            return 0;
+        }
+
+        _runtimeInstance.WorldMatrix = WorldMatrixWithScale;
+        LastEmittedCount = _runtimeInstance.Step(stepsPerSecond);
+        IsBoundingBoxDirty = true;
+        return LastEmittedCount;
+    }
+
     public override void Draw(float elapsedTime)
     {
         base.Draw(elapsedTime);
 
-        if (_runtimeInstance == null || Owner?.World?.CurrentRenderFrame is not { } frame)
+        // A particles element of an effect drawn at the render time of a clock is shown by the drawn state of its element, not by
+        // the visibility of its entity (ADR-0378).
+        if (_runtimeInstance == null || Owner?.World?.CurrentRenderFrame is not { } frame || EffectRenderState is { IsDrawnVisible: false })
         {
             LastExtractedPacketCount = 0;
             LastExtractionCpuMilliseconds = 0.0;
@@ -249,9 +306,21 @@ public class ParticleSystemComponent : SceneComponent
             return;
         }
 
-        _runtimeInstance.WorldMatrix = WorldMatrixWithScale;
-        long extractionStartTimestamp = Stopwatch.GetTimestamp();
-        LastExtractedPacketCount = ParticleRenderPacketExtractor.Extract(_runtimeInstance, frame.CameraPosition, ColorTint, _renderPackets);
+        long extractionStartTimestamp;
+        if (EffectRenderState != null && EffectRenderState.TryGetDrawnParticles(out ParticleRenderSnapshot snapshot))
+        {
+            // Inside the render scope of its clock: the particles of the drawn step, placed by the drawn root; the matrix of the
+            // instance stays the logic one (ADR-0378).
+            extractionStartTimestamp = Stopwatch.GetTimestamp();
+            LastExtractedPacketCount = ParticleRenderPacketExtractor.Extract(_runtimeInstance, snapshot, WorldMatrixWithScale, frame.CameraPosition, ColorTint, _renderPackets);
+        }
+        else
+        {
+            _runtimeInstance.WorldMatrix = WorldMatrixWithScale;
+            extractionStartTimestamp = Stopwatch.GetTimestamp();
+            LastExtractedPacketCount = ParticleRenderPacketExtractor.Extract(_runtimeInstance, frame.CameraPosition, ColorTint, _renderPackets);
+        }
+
         LastExtractionCpuMilliseconds = GetElapsedMilliseconds(extractionStartTimestamp);
         _particleRendererComponent.Submit(_renderPackets);
     }
@@ -270,19 +339,28 @@ public class ParticleSystemComponent : SceneComponent
     }
 
     protected void RebuildRuntime(ParticleEffectAsset particleEffectAsset)
+        => RebuildRuntime(particleEffectAsset, particleEffectAsset.Seed);
+
+    private void RebuildRuntime(ParticleEffectAsset particleEffectAsset, uint randomSeed)
     {
-        _particleEffectAsset = particleEffectAsset;
-        _renderPackets.Clear();
-        LastEmittedCount = 0;
-        LastExtractedPacketCount = 0;
-        LastExtractionCpuMilliseconds = 0.0;
-        _lastUpdateSequence = -1;
-        _runtimeInstance = new ParticleRuntimeInstance(particleEffectAsset)
+        var next = new ParticleRuntimeInstance(particleEffectAsset, randomSeed)
         {
             SimulationSpeed = SimulationSpeed,
             EmissionScale = EmissionScale,
             WorldMatrix = WorldMatrixWithScale,
         };
+        ReleaseRendering(_runtimeInstance);
+        _runtimeInstance = null;
+        _particleEffectAsset = null;
+        _renderPackets.Clear();
+        LastEmittedCount = 0;
+        LastExtractedPacketCount = 0;
+        LastExtractionCpuMilliseconds = 0.0;
+        _lastUpdateSequence = -1;
+        IsBoundingBoxDirty = true;
+        PrepareRendering(next, Owner?.World?.Game?.AssetContentManager);
+        _particleEffectAsset = particleEffectAsset;
+        _runtimeInstance = next;
 
         for (int emitterIndex = 0; emitterIndex < _runtimeInstance.Emitters.Length; emitterIndex++)
         {
@@ -296,8 +374,6 @@ public class ParticleSystemComponent : SceneComponent
         {
             _runtimeInstance.Play();
         }
-
-        IsBoundingBoxDirty = true;
     }
 
     public void SetParticleEffectAsset(ParticleEffectAsset particleEffectAsset)
@@ -307,8 +383,21 @@ public class ParticleSystemComponent : SceneComponent
         RebuildRuntime(particleEffectAsset);
     }
 
+    /// <summary>
+    /// Plays <paramref name="particleEffectAsset"/> with <paramref name="randomSeed"/> instead of the seed of the asset, so that
+    /// an effect that plays the same asset in several places (ADR-0351 P9) draws a different, reproducible sequence for each.
+    /// The asset is not acquired here: the caller owns it.
+    /// </summary>
+    public void SetParticleEffectAsset(ParticleEffectAsset particleEffectAsset, uint randomSeed)
+    {
+        ArgumentNullException.ThrowIfNull(particleEffectAsset);
+        ReleaseParticleEffectAssetHandle();
+        RebuildRuntime(particleEffectAsset, randomSeed);
+    }
+
     public void ClearParticleEffectAsset()
     {
+        ReleaseRendering(_runtimeInstance);
         ReleaseParticleEffectAssetHandle();
         ParticleEffectAssetId = Guid.Empty;
         _particleEffectAsset = null;
@@ -317,6 +406,23 @@ public class ParticleSystemComponent : SceneComponent
         LastEmittedCount = 0;
         LastExtractedPacketCount = 0;
         LastExtractionCpuMilliseconds = 0.0;
+        IsBoundingBoxDirty = true;
+    }
+
+    /// <summary>
+    /// The live particles of a world-space emitter keep their absolute position, so they are moved by the same vector as the
+    /// entity (ADR-0323) and the effect does not stay behind. A local-space emitter follows the transform and needs nothing.
+    /// </summary>
+    internal override void OnEntityShifted(Vector3 offset)
+    {
+        base.OnEntityShifted(offset);
+
+        if (_runtimeInstance == null)
+        {
+            return;
+        }
+
+        _runtimeInstance.TranslateWorldSpaceParticles(offset);
         IsBoundingBoxDirty = true;
     }
 
@@ -359,8 +465,75 @@ public class ParticleSystemComponent : SceneComponent
         }
 
         ReleaseParticleEffectAssetHandle();
-        _particleEffectAssetHandle = Owner.World.Game.AssetContentManager.Acquire<ParticleEffectAsset>(ParticleEffectAssetId);
-        RebuildRuntime(_particleEffectAssetHandle.Asset);
+        var handle = Owner.World.Game.AssetContentManager.Acquire<ParticleEffectAsset>(ParticleEffectAssetId);
+        try
+        {
+            RebuildRuntime(handle.Asset);
+            _particleEffectAssetHandle = handle;
+        }
+        catch
+        {
+            handle.Dispose();
+            throw;
+        }
+    }
+
+    private void PrepareRendering(ParticleRuntimeInstance instance, AssetContentManager assets)
+    {
+        if (assets == null)
+        {
+            return; // A supplied asset is prepared when its component enters a world with a game.
+        }
+
+        int packets = 0;
+        int quads = 0;
+        try
+        {
+            for (int i = 0; i < instance.Emitters.Length; i++)
+            {
+                var emitter = instance.Emitters[i];
+                packets = checked(packets + emitter.Capacity);
+                if (emitter.Definition.Renderer.RenderMode == ParticleRenderMode.Mesh)
+                {
+                    emitter.MeshResources ??= new ParticleMeshResources(emitter.Definition, assets);
+                }
+                else
+                {
+                    quads = checked(quads + emitter.Capacity);
+                }
+            }
+
+            _renderPackets.EnsureCapacity(packets);
+            if (_reservedRenderer == null && _particleRendererComponent != null)
+            {
+                _particleRendererComponent.ReserveCapacity(packets, quads);
+                _reservedRenderer = _particleRendererComponent;
+                _reservedPackets = packets;
+                _reservedQuads = quads;
+            }
+        }
+        catch
+        {
+            ReleaseRendering(instance);
+            throw;
+        }
+    }
+
+    private void ReleaseRendering(ParticleRuntimeInstance instance)
+    {
+        if (instance != null)
+        {
+            foreach (var emitter in instance.Emitters)
+            {
+                emitter.MeshResources?.Dispose();
+                emitter.MeshResources = null;
+            }
+        }
+
+        _reservedRenderer?.ReleaseCapacity(_reservedPackets, _reservedQuads);
+        _reservedRenderer = null;
+        _reservedPackets = 0;
+        _reservedQuads = 0;
     }
 
     /// <summary>Gives back the hold this component itself took on its particle effect asset (ADR-0037).</summary>

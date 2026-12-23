@@ -1,8 +1,8 @@
 # Editor preferences
 
 > **Status:** Implemented
-> **Verified against:** `354bcf49c`
-> **Verification:** code, build, tests, manual check missing
+> **Verified against:** `738f78376`
+> **Verification:** manual check missing
 > **Summary:** The per-user mouse and camera preferences of the editor viewports: the `Windows > Editor Preferences` panel and the `%APPDATA%/CasaEngine/editor.preferences.json` file with its keys, defaults and bounds.
 > **Code:** `CasaEngine.Editor/Runtime/EditorPreferences.cs`, `EditorPreferencesSerializer`, `EditorPreferencesStore`, `CasaEngine.Editor/Controls/EditorPreferencesPanel.cs`
 
@@ -28,8 +28,9 @@ Windows > Editor Preferences docks the panel, or brings it to the front (see [ed
 | 2D viewport | "Invert Y (pan)" (check box) | `camera_2d.invert_y` |
 
 - Every change applies at once to every viewport: the world viewport, material viewports and asset previews.
-- `Reset to defaults` restores every preference of the file, the three `viewport.*` toggles of the toolbar included (the panel itself has no row for them).
+- `Reset to defaults` restores every preference of the file, the four `viewport.*` toggles of the toolbar included (the panel itself has no row for them).
 - The panel follows the fly speed changed with right button + wheel in any viewport.
+- Over a numeric field, the mouse wheel scrolls the panel instead of changing the preference. Type the value or use the field buttons to edit it.
 - The bottom line shows the path of the file in use.
 
 ## File
@@ -58,7 +59,8 @@ Windows > Editor Preferences docks the panel, or brings it to the front (see [ed
   "viewport": {
     "show_hidden_entities": true,
     "show_grid": true,
-    "show_camera_preview": true
+    "show_camera_preview": true,
+    "show_joints": false
   }
 }
 ```
@@ -79,6 +81,7 @@ Windows > Editor Preferences docks the panel, or brings it to the front (see [ed
 | `camera_2d.invert_y` | Inverts the vertical 2D pan. | false | — |
 | `viewport.show_hidden_entities` | The "Hidden entities" toolbar button of the world viewport: draws, marks and picks the entities whose `is_visible` is false (ADR-0272). Set by the button, not by the panel. | true | — |
 | `viewport.show_grid` | The "Grid" toolbar button of the main view: shows or hides the grid (3D and 2D) (ADR-0275). The asset previews always draw their grid. Set by the button, not by the panel. | true | — |
+| `viewport.show_joints` | The "Joints" toolbar button of the world viewport: draws the bones and attach points of the skinned models (ADR-0381, see [world-viewport-joints-and-attach-points.md](world-viewport-joints-and-attach-points.md)). The cutscene and visual effect previews follow it. Set by the button, not by the panel. | false | — |
 | `viewport.show_camera_preview` | The "Camera preview" toolbar button of the main view: shows in a corner what the selected perspective camera sees (ADR-0276, see [world-viewport-cameras.md](world-viewport-cameras.md)). Set by the button, not by the panel. | true | — |
 
 - A missing key takes its default.

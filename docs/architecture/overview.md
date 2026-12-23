@@ -304,7 +304,7 @@ Not applicable: this page maps the projects, not one system; see the architectur
 
 ## Related ADRs
 
-- [ADR-0321](../decisions/0321-documentation-categories-verification-line-and-coverage-tracker.md): the four documentation categories, the `Verification` line and the coverage tracker.
+- [ADR-0389](../decisions/0389-documentation-categories-verification-line-and-coverage-tracker.md): the four documentation categories, the `Verification` line and the coverage tracker.
 - [ADR-0173](../decisions/0173-documentation-layout.md): one index per folder, finished plans kept as summaries.
 - [ADR-0044](../decisions/0044-runtime-save-games.md): the save game, the runtime write path.
 - [ADR-0092](../decisions/0092-editor-remote-control-for-tools-and-ai-agents.md): the remote control that the `casa-editor` and `casa-editor-mcp` projects serve.

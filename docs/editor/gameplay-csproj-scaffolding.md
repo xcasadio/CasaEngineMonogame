@@ -1,8 +1,8 @@
 # Scaffolding of the gameplay C# project
 
 > **Status:** Partial
-> **Verified against:** `82f80707d`
-> **Verification:** code, build, tests, manual check missing
+> **Verified against:** `6d3557a9`
+> **Verification:** manual check missing
 > **Summary:** `CreateProject` generates a gameplay Visual Studio project (csproj, sln, starter code) that references the editor installation DLLs, wires the project settings and builds once. The NuGet migration (phase 2) is design only.
 > **Code:** `EditorGameplayProjectScaffolder`, `EditorProjectAuthoringService`, `EditorScriptReloadCoordinator`
 
@@ -20,7 +20,7 @@ Phase 1 (the csproj references the DLLs of the editor installation) is implement
 | `ProjectSettings.GameplayCsprojName` / `GameplayDllName` | set by `CreateProject` from the result of the scaffolder |
 | `EditorScriptBuildService` | out-of-process `dotnet build` into `.casaeditor/script-build/<timestamp>/` |
 | `EditorScriptReloadCoordinator` | rebuild + reload on Play (`TryRebuildAndReload`); `TryBuildCanonicalDll` (build + refresh of the canonical DLL without loading); `RefreshCanonicalGameplayDll` copies `dll` + `pdb` to `GameplayDllName` |
-| `AssemblyManager.Load` | loads the canonical DLL and creates the `IPlugin` |
+| `AssemblyManager.Load` | loads the canonical DLL and creates the `IPlugin`; calls `Initialize(PluginContext)` if it implements `IPluginWithContext` ([launch-arguments.md](../engine/launch-arguments.md)) |
 
 The hand-written projects (for example `Projects/CasaEngine.RPGDemo`, `Projects/SandBoxGame`) use a `ProjectReference` to the engine sources: this mode stays supported for development inside the repository.
 
@@ -43,7 +43,7 @@ MyProject/
     ├── MyProject.Gameplay.csproj       (generated once, owned by the user)
     ├── CasaEngine.EnginePath.props     (machine-local, regenerable by the editor)
     ├── .gitignore                      (bin/, obj/, CasaEngine.EnginePath.props)
-    ├── GamePlugin.cs                   (minimal IPlugin)
+    ├── GamePlugin.cs                   (minimal IPluginWithContext)
     └── Scripts/
         └── SampleProxy.cs              (sample GameplayProxy)
 ```
@@ -76,7 +76,7 @@ The project name is turned into a C# identifier (`SanitizeIdentifier`): every ch
 </Project>
 ```
 
-The text of the `Error` is French in the generator (it says: CasaEnginePath is not found: open the project in the CasaEngine editor, the file `CasaEngine.EnginePath.props` will be regenerated, or set the environment variable `CASAENGINE_PATH`); the block above shows it as generated. The comment of `GamePlugin.cs` and the one of the props file are French too. See [D9 of the review](../audits/retrodoc-review-scripting-and-coroutines.md).
+The text of the `Error` is French in the generator (it says: CasaEnginePath is not found: open the project in the CasaEngine editor, the file `CasaEngine.EnginePath.props` will be regenerated, or set the environment variable `CASAENGINE_PATH`); the block above shows it as generated. The comment of the props file is French too. See [D9 of the review](../audits/retrodoc-review-scripting-and-coroutines.md).
 
 - **Explicit TFM**: `EditorGameplayProjectScaffolder.TargetFramework` = `net9.0-windows`, kept by hand in line with `DotNetVersion` / `WindowsTargetFramework` of the `Directory.Build.props` of the repository: the generated project lives outside the repository and does not inherit it. The TFM is fixed to Windows, x64.
 - **References**: `CasaEngine`, `MonoGame.Framework`, `Newtonsoft.Json` (`EngineReferenceAssemblies`). No other DLL of the editor folder (for example `MGUI.Core`) is referenced: the user adds it by hand.
@@ -108,7 +108,7 @@ Generated from a text template (format 12.00, a single project, project GUID dra
 
 ### Starter code
 
-`GamePlugin.cs`: class `GamePlugin : IPlugin` (namespace `MyProject.Gameplay`) with an empty `Initialize()`, which `AssemblyManager.Load` looks for.
+`GamePlugin.cs`: class `GamePlugin : IPluginWithContext` (namespace `MyProject.Gameplay`), which `AssemblyManager.Load` looks for, with an empty `Initialize()` that the engine does not call and an empty `Initialize(PluginContext context)`, called in its place: `context.LaunchArguments` carries the arguments that follow the project file on the command line of the launcher, empty in the editor (ADR-0330, [launch-arguments.md](../engine/launch-arguments.md)).
 
 `Scripts/SampleProxy.cs`: a `SampleProxy : GameplayProxy` (namespace `MyProject.Gameplay.Scripts`) whose overrides (`InitializeWithWorld`, `Update`, `Draw`, `OnHit`, `OnHitEnded`, `OnBeginPlay`, `OnEndPlay`) are empty and whose `Clone` returns a new `SampleProxy`. It is assigned to an entity through `script_class_name`, by its **full name** (namespace included, exact case, [ADR-0075](../decisions/0075-script-objects-by-full-name-from-the-gameplay-assembly.md)). `ElementFactory.CreateScriptObject` resolves the type in the registered script assemblies (`ElementFactory.RegisterScriptAssembly`, called by `EditorScriptAssemblyService` on the editor side and by `AssemblyManager` on the runtime side): a short or unknown name throws `ScriptTypeResolutionException`, except in the editor preview, where it is logged as a warning and the owner keeps no script.
 

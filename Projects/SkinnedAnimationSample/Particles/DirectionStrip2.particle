@@ -1,0 +1,63 @@
+{
+  "id": "124408c7-0d5b-5bac-845d-2a87703835c0",
+  "name": "DirectionStrip2",
+  "type": "ParticleEffectAsset",
+  "version": 3,
+  "schema_version": 3,
+  "seed": 344,
+  "emitters": [
+    {
+      "name": "Fixed-seed horizontal strip",
+      "duration": 0.1,
+      "looping": false,
+      "max_particles": 1,
+      "emission": {
+        "rate_over_time": 0,
+        "bursts": [
+          {
+            "time": 0,
+            "count_min": 1,
+            "count_max": 1
+          }
+        ]
+      },
+      "shape": {
+        "shape_type": "Point"
+      },
+      "initial": {
+        "lifetime": {
+          "min": 2.5,
+          "max": 2.5
+        },
+        "speed": {
+          "min": 0,
+          "max": 0
+        },
+        "size": {
+          "min": {
+            "x": 1.2,
+            "y": 1.2
+          },
+          "max": {
+            "x": 1.2,
+            "y": 1.2
+          }
+        },
+        "mesh_yaw_degrees": {
+          "origin": 55,
+          "step": 5,
+          "count": 3
+        }
+      },
+      "simulation": {
+        "simulation_space": "World"
+      },
+      "renderer": {
+        "render_mode": "Mesh",
+        "model_asset_id": "43c400b2-5486-5649-90f2-b0b690be96c9",
+        "depth_write": false,
+        "blend_mode": "Additive"
+      }
+    }
+  ]
+}

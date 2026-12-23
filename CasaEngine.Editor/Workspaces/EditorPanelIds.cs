@@ -10,6 +10,8 @@ public static class EditorPanelIds
     public const string Output = "panel_output";
     public const string Animation2dTimeline = "panel_animation2d_timeline";
     public const string CutsceneTimeline = "panel_cutscene_timeline";
+    internal const string VisualEffectTimeline = "panel_visual_effect_timeline";
+    internal const string ParticleTimeline = "panel_particle_timeline";
     public const string AudioProfiler = "panel_audio_profiler";
     public const string EditorPreferences = "panel_editor_preferences";
     public const string UIScreenDocumentPrefix = "panel_ui_screen_";
@@ -26,4 +28,5 @@ public static class EditorPanelIds
     public const string AssetPreviewDocumentPrefix = "panel_asset_preview_";
     public const string TextureAssetDocumentPrefix = "panel_texture_asset_";
     public const string StaticModelAssetDocumentPrefix = "panel_static_model_asset_";
+    public const string VisualEffectAssetDocumentPrefix = "panel_visual_effect_asset_";
 }

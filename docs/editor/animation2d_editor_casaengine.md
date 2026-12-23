@@ -1,12 +1,10 @@
 # Animation2D editor
 
 > **Status:** Partial
-> **Verified against:** `9f08ec813`
-> **Verification:** code, build, tests, editor, manual check missing
+> **Verified against:** `400d3b82`
+> **Verification:** manual check missing
 > **Summary:** The document of a `.anim2d` asset: a preview of the composed animation, an Inspector for the animation type and for the part, keyframe or event selected, a timeline panel with Play, Pause and Stop, and keyframe and event editing with undo, redo and save. Corner tracks and collision keyframes are not shown or editable.
-> **Code:** `CasaEngine.Editor/Controls/Animation2dAssetInspectorPanel.cs`, `CasaEngine.Editor/Controls/Animation2dTimelineControl.cs`, `CasaEngine.Editor/Controls/Animation2dTimelinePanel.cs`, `CasaEngine.Editor/Controls/Animation2dInspectorView.cs`, `CasaEngine.Editor/Controls/Animation2dTimelineEditPolicy.cs`, `CasaEngine.Editor/Controls/Animation2dTimelinePlaybackController.cs`, `CasaEngine.Editor/Controls/Timeline/TimelineControl.cs`, `CasaEngine.EditorServices/EditorAssetJsonSerializer.cs` (`SaveAnimation2dData`), `CasaEngine.Editor/GameEditor.cs` (`TryOpenAnimation2dAsset`, `TrySaveAnimation2dDocument`)
-
-> **Data loss:** any change made in this editor erases the collision keyframes of the animation at the next save. Do not edit an animation that has `collision_keyframes` here. See "Limitations" (D1).
+> **Code:** `CasaEngine.Editor/Controls/Animation2dAssetInspectorPanel.cs`, `CasaEngine.Editor/Controls/Animation2dTimelineControl.cs`, `CasaEngine.Editor/Controls/Animation2dTimelinePanel.cs`, `CasaEngine.Editor/Controls/Animation2dInspectorView.cs`, `CasaEngine.Editor/Controls/Animation2dTimelineEditPolicy.cs`, `CasaEngine.Editor/Controls/Animation2dTimelinePlaybackController.cs`, `CasaEngine.Editor/Controls/Timeline/TimelineControl.cs`, `CasaEngine.EditorServices/EditorAssetJsonSerializer.cs` (`SaveAnimation2dData`), `CasaEngine.Editor/GameEditor.cs` (`TryOpenAnimation2dAsset`, `TrySaveAnimation2dDocument`), `CasaEngine/Framework/Assets/Animations/Animation2dData.cs`
 
 The format of the `.anim2d` file and how the engine plays it are in the [engine guide](../engine/animation2d.md) and in [animation2d-composed-format-v1.md](../engine/animation2d-composed-format-v1.md). The conceptual model that the code does not contain (sprite library, clips, interpolation modes, validation panel, later versions) is in [animation2d_editor_casaengine-design-notes.md](animation2d_editor_casaengine-design-notes.md). Decision: [ADR-0015](../decisions/0015-animation2d-editor-v1.md). Requirements of the system: [the animation2d spec](../../openspec/specs/animation2d/spec.md).
 
@@ -150,6 +148,8 @@ A save of a sprite that the animation uses refreshes the preview of every open A
 
 Each change is one entry of the editor history, in the context of the tab (`EditorHistoryContextKind.Animation2d`; see [editor-history.md](editor-history.md)). The entry stores a snapshot of the animation before and after the change (the animation as JSON, the preview time, the selected lane and the selected item). Undo and redo load the animation again from the snapshot, rebuild the preview and the Inspector, and select the same item. A change that leaves the snapshots identical records no entry.
 
+History uses the native asset serializer so that non-editable data such as `collision_keyframes` and `corner_keyframes` survives edits, undo/redo and a subsequent save. The snapshot also keeps each track's `lane_id`; the disk writer is unchanged.
+
 - Undoable: every row of "Editable properties", and every timeline operation of "Actions" (insert, add, paste, duplicate, move, delete, rename, add and delete track).
 - Not undoable: the playback and the zoom. Copy only fills the clipboard of the panel.
 - The Edit menu shows `Undo` or `Redo` followed by the history label (`GameEditor.BuildHistoryMenuLabel`), for example `Undo Update animation type`.
@@ -160,7 +160,6 @@ Each change is one entry of the editor history, in the context of the tab (`Edit
 
 > **PSX imitation:** this feature reproduces a PlayStation hardware behaviour (the `Corners` track draws a part as a free four-vertex textured quad, POLY_FT4, of the GPU). See [the PSX imitations report](../audits/retrodoc-psx-imitations.md), system S16.
 
-- **Any change erases the collision keyframes (D1, blocking).** After the first change recorded by the history, the animation in memory is reloaded from a snapshot (`ApplyHistorySnapshot`), and the snapshot (`SerializeAnimationData`) has no `collision_keyframes`. The next save writes the file without them. 63 of the 64 `.anim2d` files of `Projects/RPGDemo` have a non-empty `collision_keyframes` (counted with `jq`), so they are exposed to it. Established by reading the code; not run on a file that has collision keyframes. See [the review](../audits/retrodoc-review-animation2d.md).
 - **The `Corners` track and the collision keyframes are not editable and not shown.** The `Corners` track is kept by the snapshot and the save; it exists only through an import ([ADR-0069](../decisions/0069-anim2d-corner-track-draws-a-part-as-a-free-psx-quad.md)).
 - **The status line is not shown.** The panel builds a text for its messages (`SetStatus`: "Saved <path>", "Unsaved changes kept for <path>", "An identical event already exists at this time.", "Select a track lane to choose the target part for the new keyframe.", the count of unresolved sprites) but never puts it in a panel; no message of this kind appears on screen (D23). See [the review](../audits/retrodoc-review-animation2d.md).
 - **A file that cannot be read does not open, and nothing says why (D4).** `TryLoadAsset` catches every exception. See [the review](../audits/retrodoc-review-animation2d.md).
@@ -174,7 +173,7 @@ Each change is one entry of the editor history, in the context of the tab (`Edit
 - **Two texts of the timeline panel are rebuilt at every update (D18)**: the time text and the zoom text. See [the review](../audits/retrodoc-review-animation2d.md).
 - **The validation messages are never shown.** `BuildValidationMessages` has no caller, and neither have `SaveLoadedAsset`, `ReloadLoadedAsset` and `AddAnimationEvent` (D24); the design notes keep the idea. See [the review](../audits/retrodoc-review-animation2d.md).
 - Not checked: every mouse and keyboard operation of this document (selection, drag, menus, **Play**, **Insert**, the Inspector fields, `File > Save`, undo and redo), the effect of the shortcuts `Ctrl+C`, `Ctrl+D` and `Ctrl+V` when the timeline has the focus, and the preview of a sprite that cannot be loaded.
-- `manual check missing`: a manual session should confirm the operations above on a copy of a sample, and the D1 loss on a copy of an animation that has collision keyframes.
+- `manual check missing`: a manual session should confirm the operations above on a copy of a sample.
 
 ## Screenshots
 

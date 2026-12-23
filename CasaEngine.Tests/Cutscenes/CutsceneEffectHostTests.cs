@@ -42,7 +42,7 @@ public sealed class CutsceneEffectHostTests
 
         PlayUntilNotPlaying(world, new SequenceCutsceneActionData
         {
-            Actions = { action, new WaitFramesCutsceneActionData { Frames = 1 } },
+            Actions = { action, new WaitCutsceneActionData { Seconds = 0.1f } },
         });
 
         Assert.Same(action, Assert.Single(host.Requests));
@@ -86,11 +86,11 @@ public sealed class CutsceneEffectHostTests
         var repeat = new RepeatCutsceneActionData
         {
             Count = 2,
-            Actions = { new ChangeWorldCutsceneActionData { Target = "a.world" }, new WaitFramesCutsceneActionData { Frames = 1 } },
+            Actions = { new ChangeWorldCutsceneActionData { Target = "a.world" }, new WaitCutsceneActionData { Seconds = 0.1f } },
         };
         var parallel = new ParallelCutsceneActionData
         {
-            Actions = { new OpenScreenCutsceneActionData { Target = "Intro" }, new WaitFramesCutsceneActionData { Frames = 1 } },
+            Actions = { new OpenScreenCutsceneActionData { Target = "Intro" }, new WaitCutsceneActionData { Seconds = 0.1f } },
         };
 
         PlayUntilNotPlaying(world, new SequenceCutsceneActionData { Actions = { repeat, parallel } });

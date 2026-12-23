@@ -1,3 +1,4 @@
+using System.Buffers;
 using CasaEngine.Framework.Particles;
 
 namespace CasaEngine.Framework.Particles.Rendering;
@@ -7,23 +8,77 @@ public static class ParticleRenderPacketSorter
     public static void Sort(List<ParticleRenderPacket> packets)
     {
         ArgumentNullException.ThrowIfNull(packets);
-
-        for (int packetIndex = 1; packetIndex < packets.Count; packetIndex++)
+        if (packets.Count < 2)
         {
-            ParticleRenderPacket packet = packets[packetIndex];
-            int sortedIndex = packetIndex - 1;
+            return;
+        }
 
-            while (sortedIndex >= 0 && Compare(packets[sortedIndex], packet) > 0)
+        SortKey[] keys = ArrayPool<SortKey>.Shared.Rent(packets.Count);
+        try
+        {
+            Sort(packets, keys);
+        }
+        finally
+        {
+            ArrayPool<SortKey>.Shared.Return(keys);
+        }
+    }
+
+    internal static void Sort(List<ParticleRenderPacket> packets, Span<SortKey> keys)
+    {
+        int count = packets.Count;
+        if (count < 2)
+        {
+            return;
+        }
+
+        for (int index = 0; index < count; index++)
+        {
+            keys[index] = new SortKey(packets[index], index);
+        }
+
+        // Keep the original insertion order: distance participates when either key requests it.
+        for (int index = 1; index < count; index++)
+        {
+            SortKey key = keys[index];
+            int sortedIndex = index - 1;
+            while (sortedIndex >= 0 && Compare(keys[sortedIndex], key) > 0)
             {
-                packets[sortedIndex + 1] = packets[sortedIndex];
+                keys[sortedIndex + 1] = keys[sortedIndex];
                 sortedIndex--;
             }
 
-            packets[sortedIndex + 1] = packet;
+            keys[sortedIndex + 1] = key;
+        }
+
+        // Apply each permutation cycle once, marking visited slots with their own index.
+        for (int index = 0; index < count; index++)
+        {
+            int source = keys[index].PacketIndex;
+            if (source == index)
+            {
+                continue;
+            }
+
+            ParticleRenderPacket first = packets[index];
+            int destination = index;
+            while (source != index)
+            {
+                packets[destination] = packets[source];
+                keys[destination].PacketIndex = destination;
+                destination = source;
+                source = keys[destination].PacketIndex;
+            }
+
+            packets[destination] = first;
+            keys[destination].PacketIndex = destination;
         }
     }
 
     public static int Compare(in ParticleRenderPacket left, in ParticleRenderPacket right)
+        => Compare(new SortKey(in left, 0), new SortKey(in right, 0));
+
+    private static int Compare(in SortKey left, in SortKey right)
     {
         int renderQueueComparison = left.RenderQueue.CompareTo(right.RenderQueue);
         if (renderQueueComparison != 0)
@@ -43,5 +98,14 @@ public static class ParticleRenderPacketSorter
         }
 
         return 0;
+    }
+
+    internal struct SortKey(in ParticleRenderPacket packet, int packetIndex)
+    {
+        public readonly int RenderQueue = packet.RenderQueue;
+        public readonly int Layer = packet.Layer;
+        public readonly ParticleSortMode SortMode = packet.SortMode;
+        public readonly float DistanceToCameraSquared = packet.DistanceToCameraSquared;
+        public int PacketIndex = packetIndex;
     }
 }

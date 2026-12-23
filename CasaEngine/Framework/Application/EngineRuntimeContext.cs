@@ -27,11 +27,36 @@ public sealed class EngineRuntimeContext
 
     internal MaterialAuthoringAssetCache MaterialAuthoringCache { get; set; }
 
+    internal Action<Scene.World.World>? WorldContentLoaded { get; set; }
+
     public IUIViewRuntimeFactory UIViewRuntimeFactory { get; set; }
 
     public IUICompositionService UICompositionService { get; set; }
 
     public IWindowInputSource WindowInputSource { get; set; }
+
+    private IReadOnlyList<string> _launchArguments = Array.Empty<string>();
+
+    /// <summary>
+    /// The arguments that followed the project file on the command line of the launcher, in order and uninterpreted
+    /// (ADR-0330). Empty by default and in the editor, never null; setting it keeps a copy of the given list.
+    /// </summary>
+    public IReadOnlyList<string> LaunchArguments
+    {
+        get => _launchArguments;
+        set
+        {
+            ArgumentNullException.ThrowIfNull(value);
+
+            var copy = new string[value.Count];
+            for (int i = 0; i < copy.Length; i++)
+            {
+                copy[i] = value[i] ?? throw new ArgumentException("A launch argument cannot be null.", nameof(value));
+            }
+
+            _launchArguments = Array.AsReadOnly(copy);
+        }
+    }
 
     public EngineRuntimeContext(
         ProjectSettings projectSettings,
@@ -77,6 +102,7 @@ public sealed class EngineRuntimeContext
             MaterialCache = MaterialCache,
             MaterialAuthoringCache = MaterialAuthoringCache,
             WindowInputSource = WindowInputSource,
+            _launchArguments = _launchArguments,
         };
     }
 

@@ -211,6 +211,8 @@ public sealed class LensFlareRendererComponent : DrawableGameComponent, IViewFlu
         int width = frame.ViewportRect.Width;
         int height = frame.ViewportRect.Height;
 
+        DepthWarpView warp = DepthWarpView.Create(in frame);
+
         for (int i = 0; i < _registered.Count; i++)
         {
             LensFlareComponent component = _registered[i];
@@ -229,7 +231,7 @@ public sealed class LensFlareRendererComponent : DrawableGameComponent, IViewFlu
 
             if (owner == null
                 || !ReferenceEquals(owner.World, view.World)
-                || !owner.IsVisibleInHierarchy
+                || !owner.IsDrawnVisibleInHierarchy
                 || component.Intensity <= 0f
                 || component.Elements.Count == 0)
             {
@@ -242,6 +244,9 @@ public sealed class LensFlareRendererComponent : DrawableGameComponent, IViewFlu
             {
                 source += frame.CameraPosition;
             }
+
+            // The scene is drawn warped (ADR-0322): the source is placed, and its depth tested, where the warp puts it.
+            source = DepthWarp.Apply(source, in warp);
 
             if (!LensFlareLayout.TryComputeSourcePoint(source, frame.ViewProjection, width, height, out Point point))
             {
@@ -402,6 +407,8 @@ public sealed class LensFlareRendererComponent : DrawableGameComponent, IViewFlu
         int width = frame.ViewportRect.Width;
         int height = frame.ViewportRect.Height;
 
+        DepthWarpView warp = DepthWarpView.Create(in frame);
+
         for (int i = 0; i < _registered.Count; i++)
         {
             LensFlareComponent component = _registered[i];
@@ -409,7 +416,7 @@ public sealed class LensFlareRendererComponent : DrawableGameComponent, IViewFlu
 
             if (owner == null
                 || !ReferenceEquals(owner.World, _viewWorld)
-                || !owner.IsVisibleInHierarchy
+                || !owner.IsDrawnVisibleInHierarchy
                 || component.Intensity <= 0f
                 || component.Elements.Count == 0)
             {
@@ -437,6 +444,8 @@ public sealed class LensFlareRendererComponent : DrawableGameComponent, IViewFlu
             {
                 source += frame.CameraPosition;
             }
+
+            source = DepthWarp.Apply(source, in warp);
 
             if (!LensFlareLayout.TryComputeSourcePoint(source, frame.ViewProjection, width, height, out Point point))
             {

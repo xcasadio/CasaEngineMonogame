@@ -1,0 +1,538 @@
+using System.Reflection;
+using CasaEngine.Framework.Application.Components;
+using CasaEngine.Framework.Materials.Runtime;
+using CasaEngine.Framework.Rendering;
+using CasaEngine.Framework.Rendering.Draw;
+using CasaEngine.Framework.Rendering.Models;
+using CasaEngine.Framework.Rendering.Shaders;
+using CasaEngine.Framework.Scene.Entities.Components;
+using CasaEngine.Tests.UI.Backend;
+using CasaEngine.Tests.Video;
+using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
+using Microsoft.Xna.Framework.Graphics.PackedVector;
+using Xunit;
+
+namespace CasaEngine.Tests.Rendering;
+
+/// <summary>
+/// A static model drawn by an effect draw (ADR-0351 P10) through the real flush of the static renderer: no lighting, the
+/// vertex colours kept, the four techniques (textured or not, with vertex colours or not), the three blend modes, the opacity,
+/// the colour multiplier, the base tint, the depth read, the two faces, and the wiring from the model component to the renderer.
+/// The render target is a half-float one cleared to a known colour; every case reads the centre pixel. Skipped where no device
+/// can be created.
+/// </summary>
+[Collection(GpuDeviceCollection.Name)]
+public class StaticModelEffectGpuTests
+{
+    private const int Size = 32;
+    private const float Tolerance = 0.01f;
+
+    private static readonly Vector4 Black = new(0.0f, 0.0f, 0.0f, 1.0f);
+
+    [GpuTheory]
+    [InlineData(0.0f)]
+    [InlineData(1.0f)]
+    public void TheEffectDraw_HasNoLighting_AndKeepsTheVertexColours(float ambient)
+    {
+        Run(scene =>
+        {
+            var source = new LitDiffuseMaterial { RasterizerState = RasterizerState.CullNone, DiffuseColor = Color.White };
+            var effect = new StaticModelEffectDraw();
+
+            var drawn = scene.Draw(source, effect, vertexColor: Color.Red, ambient: ambient);
+            var lit = scene.Draw(source, effectDraw: null, vertexColor: Color.Red, ambient: ambient);
+
+            AssertColor(new Vector3(1.0f, 0.0f, 0.0f), drawn, "effect draw");
+            if (ambient == 0.0f)
+            {
+                // The proof discriminates: the same mesh drawn lit is black without a light.
+                Assert.True(lit.X < 0.1f, $"the lit draw has no light ({lit})");
+            }
+        });
+    }
+
+    [GpuTheory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public void EachTechnique_MultipliesTheTexelTheVertexColourAndTheColourMultiplier(bool textured, bool vertexColors)
+    {
+        Run(scene =>
+        {
+            using var texture = new Texture2D(scene.Device, 1, 1);
+            texture.SetData(new[] { new Color(204, 102, 51) });
+            var source = new LitDiffuseMaterial
+            {
+                RasterizerState = RasterizerState.CullNone,
+                BasColor = textured ? texture : null,
+            };
+            var effect = new StaticModelEffectDraw { ColorMultiplier = new Vector3(0.5f, 1.0f, 2.0f) };
+
+            var pixel = scene.Draw(source, effect, vertexColors ? new Color(255, 128, 255) : null);
+
+            var expected = new Vector3(0.5f, 1.0f, 2.0f);
+            if (textured)
+            {
+                expected *= new Vector3(0.8f, 0.4f, 0.2f);
+            }
+
+            if (vertexColors)
+            {
+                expected *= new Vector3(1.0f, 128.0f / 255.0f, 1.0f);
+            }
+
+            // The half-float target holds values above 1.
+            AssertColor(expected, pixel, $"textured {textured}, vertex colours {vertexColors}");
+        });
+    }
+
+    [GpuFact]
+    public void TheBlendModes_AlphaAdditiveAndSubtractive_CombineWithTheTarget()
+    {
+        Run(scene =>
+        {
+            var source = new LitDiffuseMaterial { RasterizerState = RasterizerState.CullNone };
+            var background = new Vector4(0.5f, 0.5f, 0.5f, 1.0f);
+            var colour = new Vector3(0.4f, 0.2f, 0.0f);
+            var effect = new StaticModelEffectDraw { ColorMultiplier = colour, Opacity = 0.5f };
+
+            effect.BlendMode = RiggedMaterialBlendMode.Alpha;
+            AssertColor(colour * 0.5f + new Vector3(0.5f) * 0.5f, scene.Draw(source, effect, clear: background), "alpha");
+
+            effect.BlendMode = RiggedMaterialBlendMode.Additive;
+            AssertColor(new Vector3(0.5f) + colour * 0.5f, scene.Draw(source, effect, clear: background), "additive");
+
+            effect.BlendMode = RiggedMaterialBlendMode.Subtractive;
+            AssertColor(new Vector3(0.5f) - colour * 0.5f, scene.Draw(source, effect, clear: background), "subtractive");
+
+        });
+    }
+
+    [GpuFact]
+    public void TheOpacity_WeightsTheContribution_AndZeroDrawsNothing()
+    {
+        Run(scene =>
+        {
+            var source = new LitDiffuseMaterial { RasterizerState = RasterizerState.CullNone };
+            var effect = new StaticModelEffectDraw { BlendMode = RiggedMaterialBlendMode.Additive };
+            var background = new Vector4(0.1f, 0.2f, 0.3f, 1.0f);
+
+            foreach (float opacity in new[] { 0.0f, 0.25f, 1.0f })
+            {
+                effect.Opacity = opacity;
+                AssertColor(new Vector3(0.1f, 0.2f, 0.3f) + new Vector3(opacity * 0.5f), scene.Draw(source, effect, clear: background, vertexColor: new Color(128, 128, 128)), $"opacity {opacity}");
+            }
+        });
+    }
+
+    [GpuFact]
+    public void TheBaseTint_MovesTheModulationTowardsItsColour_BeforeTheTexel()
+    {
+        Run(scene =>
+        {
+            using var texture = new Texture2D(scene.Device, 1, 1);
+            texture.SetData(new[] { new Color(204, 102, 51) });
+            var source = new LitDiffuseMaterial { RasterizerState = RasterizerState.CullNone, BasColor = texture };
+            var effect = new StaticModelEffectDraw { BaseTintColor = new Vector3(1.0f, 0.0f, 0.0f), BaseTintAmount = 0.0f };
+            var texel = new Vector3(0.8f, 0.4f, 0.2f);
+
+            AssertColor(texel, scene.Draw(source, effect), "amount 0");
+
+            effect.BaseTintAmount = 0.5f;
+            AssertColor(texel * new Vector3(1.0f, 0.5f, 0.5f), scene.Draw(source, effect), "amount 0.5");
+
+            effect.BaseTintAmount = 1.0f;
+            AssertColor(texel * new Vector3(1.0f, 0.0f, 0.0f), scene.Draw(source, effect), "amount 1");
+
+            // A target above 1 brightens the texel; the vertex colour is part of the modulation that tends to the target.
+            effect.BaseTintColor = new Vector3(1.5f, 1.5f, 1.5f);
+            AssertColor(texel * 1.5f, scene.Draw(source, effect, vertexColor: new Color(51, 51, 51)), "target above 1");
+        });
+    }
+
+    [GpuFact]
+    public void TheEffectMesh_ReadsTheDepth_WithoutWritingIt()
+    {
+        Run(scene =>
+        {
+            var opaque = new LitDiffuseMaterial
+            {
+                RasterizerState = RasterizerState.CullNone,
+                DiffuseColor = Color.White,
+                EmissiveColor = new Vector3(1.0f, 0.0f, 0.0f),
+                AmbientColor = Vector3.Zero,
+            };
+            var effectSource = new LitDiffuseMaterial { RasterizerState = RasterizerState.CullNone };
+            var effect = new StaticModelEffectDraw { BlendMode = RiggedMaterialBlendMode.Additive, ColorMultiplier = new Vector3(0.0f, 0.5f, 0.0f) };
+
+            // The effect mesh behind the opaque one is hidden by it; in front of it, it adds its colour.
+            var behind = scene.DrawTwo(opaque, 10.0f, effectSource, effect, 20.0f);
+            var inFront = scene.DrawTwo(opaque, 10.0f, effectSource, effect, 5.0f);
+
+            Assert.True(behind.X > 0.5f && behind.Y < 0.01f, $"behind the opaque mesh: {behind}");
+            Assert.True(inFront.X > 0.5f && MathF.Abs(inFront.Y - 0.5f) < Tolerance, $"in front of the opaque mesh: {inFront}");
+        });
+    }
+
+    [GpuFact]
+    public void DoubleSided_DrawsTheBackFaces_AndTheRasterizerOfTheSourceDecidesOtherwise()
+    {
+        Run(scene =>
+        {
+            // The quad faces the camera clockwise: culling clockwise faces hides it.
+            var source = new LitDiffuseMaterial { RasterizerState = RasterizerState.CullClockwise };
+            var effect = new StaticModelEffectDraw { BlendMode = RiggedMaterialBlendMode.Additive };
+            var background = new Vector4(0.1f, 0.1f, 0.1f, 1.0f);
+
+            AssertColor(new Vector3(0.1f), scene.Draw(source, effect, clear: background), "single sided");
+
+            effect.DoubleSided = true;
+            AssertColor(new Vector3(1.1f), scene.Draw(source, effect, clear: background), "double sided");
+        });
+    }
+
+    [GpuFact]
+    public void TheEffectDraw_LeavesTheTargetTheViewportAndTheScissorAsItFoundThem()
+    {
+        Run(scene =>
+        {
+            var source = new LitDiffuseMaterial { RasterizerState = RasterizerState.CullNone };
+            var effect = new StaticModelEffectDraw { BlendMode = RiggedMaterialBlendMode.Additive };
+            var scissor = new Rectangle(3, 4, 20, 21);
+            var viewport = new Viewport(0, 0, Size, Size);
+            using var quad = scene.CreateQuad(source, vertexColor: null);
+
+            scene.Submit(
+                () =>
+                {
+                    scene.Device.ScissorRectangle = scissor;
+                    scene.Renderer.AddMesh(quad.Mesh, Scene.WorldAt(10.0f), Matrix.Identity, null, null, null, true, true, effect);
+                },
+                Black,
+                afterFlush: () =>
+                {
+                    Assert.Same(scene.Target, scene.Device.GetRenderTargets()[0].RenderTarget);
+                    Assert.Equal(viewport.Bounds, scene.Device.Viewport.Bounds);
+                    Assert.Equal(scissor, scene.Device.ScissorRectangle);
+                });
+        });
+    }
+
+    [GpuTheory]
+    [InlineData(RiggedMaterialBlendMode.Alpha)]
+    [InlineData(RiggedMaterialBlendMode.Additive)]
+    [InlineData(RiggedMaterialBlendMode.Subtractive)]
+    public void TheEffectDraw_ThroughTheViewTransparentQueue_RestoresTheBlendDepthRasterizerAndSamplerStates(RiggedMaterialBlendMode blendMode)
+    {
+        Run(scene =>
+        {
+            var source = new LitDiffuseMaterial { RasterizerState = RasterizerState.CullNone };
+            var effect = new StaticModelEffectDraw { BlendMode = blendMode, ColorMultiplier = new Vector3(0.4f, 0.2f, 0.0f) };
+            var background = new Vector4(0.5f, 0.5f, 0.5f, 1.0f);
+            using var quad = scene.CreateQuad(source, vertexColor: null);
+
+            var pixel = scene.SubmitThroughView(
+                () => scene.Renderer.AddMesh(quad.Mesh, Scene.WorldAt(10.0f), Matrix.Identity, null, null, null, true, true, effect),
+                background);
+
+            // The draw happened through the queue with the blend mode of the effect draw ...
+            var expected = blendMode switch
+            {
+                RiggedMaterialBlendMode.Additive => new Vector3(0.9f, 0.7f, 0.5f),
+                RiggedMaterialBlendMode.Subtractive => new Vector3(0.1f, 0.3f, 0.5f),
+                _ => new Vector3(0.4f, 0.2f, 0.0f),
+            };
+            AssertColor(expected, pixel, blendMode.ToString());
+            Assert.True(scene.ViewStatesRestored, "the queue restored the blend, depth, rasterizer and sampler states it found");
+        });
+    }
+
+    [GpuFact]
+    public void TheModelComponent_PassesItsEffectDrawToTheRenderer_ThroughItsGeneratedSubMeshes()
+    {
+        Run(scene =>
+        {
+            var source = new LitDiffuseMaterial { RasterizerState = RasterizerState.CullNone };
+            var model = new StaticModelComponent
+            {
+                EffectDraw = new StaticModelEffectDraw { BlendMode = RiggedMaterialBlendMode.Additive, ColorMultiplier = new Vector3(0.0f, 0.5f, 0.0f) },
+            };
+            var sub = new StaticModelSubMeshComponent { IsGeneratedFromModel = true };
+            sub.LocalTransform.Scale = new Vector3(20.0f);
+            sub.LocalTransform.Position = new Vector3(0.0f, 0.0f, -10.0f);
+            model.AddChildComponent(sub);
+            typeof(StaticModelSubMeshComponent)
+                .GetField("_meshRendererComponent", BindingFlags.Instance | BindingFlags.NonPublic)!
+                .SetValue(sub, scene.Renderer);
+
+            using var mesh = scene.CreateQuad(source, vertexColor: null);
+            sub.ModelMesh = mesh.Mesh;
+
+            var withEffect = scene.Submit(() => model.Draw(0.0f), Black);
+            model.EffectDraw = null;
+            var withoutEffect = scene.Submit(() => model.Draw(0.0f), Black);
+
+            AssertColor(new Vector3(0.0f, 0.5f, 0.0f), withEffect, "with the effect draw");
+            // Lit without a light: black.
+            Assert.True(withoutEffect.Y < 0.1f, $"without the effect draw the model is lit: {withoutEffect}");
+        });
+    }
+
+    /// <summary>
+    /// ADR-0384: an atlas of 2 × 4 cells of plain colours, sampled by points; the centre of the quad (UV 0.5) shows the centre of
+    /// the cell the UV transform selects. The identity is drawn by the other cases of this class.
+    /// </summary>
+    [GpuFact]
+    public void TheUvTransform_ShowsOneCellOfTheAtlas()
+    {
+        Run(scene =>
+        {
+            const int columns = 2;
+            const int rows = 4;
+            var colors = new Color[columns * rows];
+            for (int cell = 0; cell < colors.Length; cell++)
+            {
+                colors[cell] = new Color(cell * 32, 255 - cell * 32, cell % 2 == 0 ? 255 : 0);
+            }
+
+            using var atlas = new Texture2D(scene.Device, columns, rows);
+            atlas.SetData(colors);
+            var source = new LitDiffuseMaterial
+            {
+                RasterizerState = RasterizerState.CullNone,
+                BasColor = atlas,
+                SamplerState = SamplerState.PointClamp,
+                DiffuseColor = Color.White,
+            };
+
+            for (int cell = 0; cell < colors.Length; cell++)
+            {
+                var effect = new StaticModelEffectDraw
+                {
+                    UvTransform = new Vector4(1f / columns, 1f / rows, cell % columns / (float)columns, cell / columns / (float)rows),
+                };
+                Vector4 pixel = scene.Draw(source, effect);
+                AssertColor(colors[cell].ToVector3(), pixel, $"cell {cell}");
+            }
+        });
+    }
+
+    /// <summary>
+    /// ADR-0384: the particle renderer keeps its own clone of the shader, taken with the values the shared shader holds, a
+    /// flipbook cell included. A mesh particle binds the effect draw of its emitter, which never sets the UV transform: every
+    /// bind writes the identity, so the cell of an effect mesh never reaches a particle.
+    /// </summary>
+    [GpuFact]
+    public void AMeshParticle_BindsTheIdentityUvTransform_AfterACellOfAnEffectMesh()
+    {
+        Run(scene =>
+        {
+            using var texture = new Texture2D(scene.Device, 1, 1);
+            texture.SetData(new[] { Color.White });
+            var source = new LitDiffuseMaterial { RasterizerState = RasterizerState.CullNone, BasColor = texture };
+            scene.Draw(source, new StaticModelEffectDraw { UvTransform = new Vector4(0.5f, 0.25f, 0.5f, 0.75f) });
+
+            var particles = new ParticleRendererComponent(GpuDeviceHost.Instance.Game);
+            try
+            {
+                particles.Initialize();
+                var shader = (ShaderWrapper)typeof(ParticleRendererComponent)
+                    .GetField("_meshShader", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(particles)!;
+                shader.SetParameter(ShaderParameterNames.EffectUvTransform, new Vector4(0.5f, 0.25f, 0.5f, 0.75f));
+
+                // The draw of a mesh particle: the effect draw of ParticleMeshResources, resolved and bound to the clone.
+                var context = new RenderContext { Device = scene.Device, Frame = new RenderFrame { ViewProjection = Matrix.Identity } };
+                new StaticModelEffectDraw().Resolve(source).Bind(shader, in context, Matrix.Identity);
+                Assert.Equal(StaticModelEffectDraw.IdentityUvTransform, shader.GetParameter(ShaderParameterNames.EffectUvTransform)!.GetValueVector4());
+            }
+            finally
+            {
+                GpuDeviceHost.Instance.Game.Components.Remove(particles);
+                particles.Dispose();
+            }
+        });
+    }
+
+    private static void AssertColor(Vector3 expected, Vector4 actual, string label)
+    {
+        Assert.True(
+            MathF.Abs(expected.X - actual.X) < Tolerance && MathF.Abs(expected.Y - actual.Y) < Tolerance
+            && MathF.Abs(expected.Z - actual.Z) < Tolerance,
+            $"{label}: expected {expected}, got {actual}");
+    }
+
+    private static void Run(Action<Scene> body)
+    {
+        GpuDeviceHost.Instance.Invoke(() =>
+        {
+            var device = GpuDeviceHost.Instance.GraphicsDevice;
+            using var target = new RenderTarget2D(device, Size, Size, false, SurfaceFormat.HalfVector4, DepthFormat.Depth24Stencil8, 0, RenderTargetUsage.PreserveContents);
+            var renderer = new StaticMeshRendererComponent(GpuDeviceHost.Instance.Game);
+            renderer.Initialize();
+            try
+            {
+                body(new Scene(device, target, renderer));
+            }
+            finally
+            {
+                GpuDeviceHost.Instance.Game.Components.Remove(renderer);
+                renderer.Dispose();
+            }
+        });
+    }
+
+    private sealed class QuadMesh : IDisposable
+    {
+        public StaticModelMesh Mesh { get; init; } = null!;
+
+        public void Dispose()
+        {
+            Mesh.VertexBuffer?.Dispose();
+            Mesh.IndexBuffer?.Dispose();
+        }
+    }
+
+    private sealed class Scene
+    {
+        public Scene(GraphicsDevice device, RenderTarget2D target, StaticMeshRendererComponent renderer)
+        {
+            Device = device;
+            Target = target;
+            Renderer = renderer;
+        }
+
+        public GraphicsDevice Device { get; }
+
+        public RenderTarget2D Target { get; }
+
+        public StaticMeshRendererComponent Renderer { get; }
+
+        public QuadMesh CreateQuad(MaterialBase material, Color? vertexColor)
+        {
+            var mesh = new StaticModelMesh { Name = "Quad", Material = material };
+            var positions = new[] { new Vector3(-1, -1, 0), new Vector3(-1, 1, 0), new Vector3(1, 1, 0), new Vector3(1, -1, 0) };
+            var uvs = new[] { new Vector2(0, 1), Vector2.Zero, new Vector2(1, 0), Vector2.One };
+            mesh.SetData(
+                positions.Select((p, i) => new VertexPositionNormalTexture(p, Vector3.UnitZ, uvs[i])).ToArray(),
+                new uint[] { 0, 1, 2, 0, 2, 3 });
+            if (vertexColor is { } color)
+            {
+                mesh.SetColors(Enumerable.Repeat(color, positions.Length).ToArray());
+            }
+
+            mesh.Initialize(Device);
+            return new QuadMesh { Mesh = mesh };
+        }
+
+        /// <summary>One quad of the source material, drawn by the effect draw or lit, over <paramref name="clear"/>.</summary>
+        public Vector4 Draw(
+            MaterialBase source,
+            StaticModelEffectDraw? effectDraw,
+            Color? vertexColor = null,
+            Vector4? clear = null,
+            float ambient = 0.5f)
+        {
+            using var quad = CreateQuad(source, vertexColor);
+            return Submit(
+                () => Renderer.AddMesh(quad.Mesh, WorldAt(10.0f), Matrix.Identity, null, null, null, true, true, effectDraw),
+                clear ?? Black,
+                ambient);
+        }
+
+        /// <summary>An opaque quad at one distance and an effect quad at another, in one flush.</summary>
+        public Vector4 DrawTwo(MaterialBase opaque, float opaqueDistance, MaterialBase effectSource, StaticModelEffectDraw effectDraw, float effectDistance)
+        {
+            using var first = CreateQuad(opaque, vertexColor: null);
+            using var second = CreateQuad(effectSource, vertexColor: null);
+            return Submit(
+                () =>
+                {
+                    Renderer.AddMesh(first.Mesh, WorldAt(opaqueDistance), Matrix.Identity, null, null, null, true, true, null);
+                    Renderer.AddMesh(second.Mesh, WorldAt(effectDistance), Matrix.Identity, null, null, null, true, true, effectDraw);
+                },
+                Black,
+                ambient: 0.0f);
+        }
+
+        /// <summary>
+        /// Like <see cref="Submit"/>, but the transparent items go through a <see cref="ViewTransparentQueue"/> as in a view
+        /// (flush, then the queue draw), after sentinel device states were set; <see cref="ViewStatesRestored"/> tells whether
+        /// the queue gave them back.
+        /// </summary>
+        public Vector4 SubmitThroughView(Action submit, Vector4 clear)
+        {
+            var blend = BlendState.NonPremultiplied;
+            var depth = DepthStencilState.None;
+            var rasterizer = RasterizerState.CullClockwise;
+            var sampler0 = SamplerState.PointWrap;
+            var sampler1 = SamplerState.LinearWrap;
+            var queue = new ViewTransparentQueue();
+            Renderer.ViewTransparentQueue = queue;
+            try
+            {
+                return Submit(
+                    submit,
+                    clear,
+                    ambient: 0.0f,
+                    afterFlush: () =>
+                    {
+                        Device.BlendState = blend;
+                        Device.DepthStencilState = depth;
+                        Device.RasterizerState = rasterizer;
+                        Device.SamplerStates[0] = sampler0;
+                        Device.SamplerStates[1] = sampler1;
+                        var frame = new RenderFrame(
+                            Matrix.CreateLookAt(Vector3.Zero, -Vector3.UnitZ, Vector3.Up),
+                            Matrix.CreatePerspectiveFieldOfView(MathF.PI / 3.0f, 1.0f, 0.5f, 100.0f),
+                            Vector3.Zero,
+                            new Rectangle(0, 0, Size, Size))
+                        {
+                            Lighting = new LightingContext { AmbientColor = Vector3.Zero },
+                        };
+                        queue.Draw(Device, in frame, new RenderStats());
+                        ViewStatesRestored =
+                            ReferenceEquals(blend, Device.BlendState)
+                            && ReferenceEquals(depth, Device.DepthStencilState)
+                            && ReferenceEquals(rasterizer, Device.RasterizerState)
+                            && ReferenceEquals(sampler0, Device.SamplerStates[0])
+                            && ReferenceEquals(sampler1, Device.SamplerStates[1]);
+                    });
+            }
+            finally
+            {
+                Renderer.ViewTransparentQueue = null;
+            }
+        }
+
+        public bool ViewStatesRestored { get; private set; }
+
+        public Vector4 Submit(Action submit, Vector4 clear, float ambient = 0.5f, Action? afterFlush = null)
+        {
+            Device.SetRenderTarget(Target);
+            Device.Viewport = new Viewport(0, 0, Size, Size);
+            Device.BlendState = BlendState.Opaque;
+            Device.DepthStencilState = DepthStencilState.Default;
+            Device.Clear(ClearOptions.Target | ClearOptions.DepthBuffer | ClearOptions.Stencil, clear, 1.0f, 0);
+
+            var view = Matrix.CreateLookAt(Vector3.Zero, -Vector3.UnitZ, Vector3.Up);
+            var projection = Matrix.CreatePerspectiveFieldOfView(MathF.PI / 3.0f, 1.0f, 0.5f, 100.0f);
+            var frame = new RenderFrame(view, projection, Vector3.Zero, new Rectangle(0, 0, Size, Size))
+            {
+                Lighting = new LightingContext { AmbientColor = new Vector3(ambient) },
+            };
+            submit();
+            Renderer.Flush(in frame, new RenderStats());
+            afterFlush?.Invoke();
+
+            var pixels = new HalfVector4[Size * Size];
+            Device.SetRenderTarget(null);
+            Target.GetData(pixels);
+            return pixels[(Size / 2) * Size + Size / 2].ToVector4();
+        }
+
+        public static Matrix WorldAt(float distance)
+            => Matrix.CreateScale(20.0f) * Matrix.CreateTranslation(0.0f, 0.0f, -distance);
+    }
+}

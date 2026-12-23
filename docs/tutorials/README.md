@@ -1,6 +1,6 @@
 # Tutorials (`docs/tutorials/`)
 
-One line per tutorial. A tutorial walks a new user through one result, step by step, on a demo of `CasaEngine.Demos` or on a copy of a sample of `Projects/`: goal, difficulty, prerequisites, starting project, ordered steps, expected result and how to check it. It starts with a header block (`Status`, `Verified against`, `Verification`, `Summary`, `Code`) and only uses features that the code contains (ADR-0173, ADR-0321).
+One line per tutorial. A tutorial walks a new user through one result, step by step, on a demo of `CasaEngine.Demos` or on a copy of a sample of `Projects/`: goal, difficulty, prerequisites, starting project, ordered steps, expected result and how to check it. It starts with a header block (`Status`, `Verified against`, `Verification`, `Summary`, `Code`) and only uses features that the code contains (ADR-0173, ADR-0389).
 
 The guides are in [../engine/README.md](../engine/README.md) and [../editor/README.md](../editor/README.md). The planned tutorials and their state are in [../documentation-coverage.md](../documentation-coverage.md).
 

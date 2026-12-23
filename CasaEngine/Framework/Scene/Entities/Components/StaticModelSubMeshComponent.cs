@@ -51,6 +51,12 @@ public class StaticModelSubMeshComponent : PrimitiveComponent
     public IReadOnlyDictionary<int, MaterialPropertyBlock> PropertyOverridesBySlotIndex { get; set; }
 
     /// <summary>
+    /// Runtime-only texture coordinate offsets set by the game per material slot (ADR-0324), shared with the parent
+    /// <see cref="StaticModelComponent"/> (<see cref="StaticModelComponent.SetUvOffset"/>).
+    /// </summary>
+    public MaterialUvOffsetOverrides UvOffsetOverrides { get; set; }
+
+    /// <summary>
     /// <c>true</c> when this component was auto-generated from a <see cref="StaticModelComponent"/>.
     /// The parent's <c>Save()</c> uses this flag to skip serializing generated children.
     /// </summary>
@@ -65,6 +71,7 @@ public class StaticModelSubMeshComponent : PrimitiveComponent
         PropertyOverrides = other.PropertyOverrides;
         MaterialOverridesBySlotIndex = other.MaterialOverridesBySlotIndex;
         PropertyOverridesBySlotIndex = other.PropertyOverridesBySlotIndex;
+        UvOffsetOverrides = other.UvOffsetOverrides;
     }
 
     public override StaticModelSubMeshComponent Clone() => new(this);
@@ -86,7 +93,8 @@ public class StaticModelSubMeshComponent : PrimitiveComponent
 
         var world = WorldMatrixWithScale;
         var invTranspose = Matrix.Transpose(Matrix.Invert(world));
-        var shadowFlagSource = GetShadowFlagSource();
+        var owningModel = IsGeneratedFromModel ? FindOwningModel() : null;
+        var shadowFlagSource = owningModel ?? (PrimitiveComponent)this;
         _meshRendererComponent.AddMesh(
             ModelMesh,
             world,
@@ -95,7 +103,12 @@ public class StaticModelSubMeshComponent : PrimitiveComponent
             propertyOverrides: PropertyOverrides,
             propertyOverridesBySlotIndex: PropertyOverridesBySlotIndex,
             castShadows: shadowFlagSource.CastShadows,
-            receiveShadows: shadowFlagSource.ReceiveShadows);
+            receiveShadows: shadowFlagSource.ReceiveShadows,
+            effectDraw: owningModel?.EffectDraw,
+            renderLayer: owningModel?.RenderLayer ?? MeshRenderLayer.Default,
+            backgroundPriority: owningModel?.BackgroundPriority ?? 0,
+            uvTime: Owner?.World?.ScaledTime ?? 0.0,
+            uvOffsetOverrides: UvOffsetOverrides);
     }
 
     public override BoundingBox GetBoundingBox()
@@ -129,13 +142,9 @@ public class StaticModelSubMeshComponent : PrimitiveComponent
         base.Load(element);
     }
 
-    private PrimitiveComponent GetShadowFlagSource()
+    // The model this sub-mesh was generated from: it owns the shadow flags and the effect draw of all its sub-meshes.
+    private StaticModelComponent FindOwningModel()
     {
-        if (!IsGeneratedFromModel)
-        {
-            return this;
-        }
-
         var current = Parent;
         while (current != null)
         {
@@ -147,7 +156,7 @@ public class StaticModelSubMeshComponent : PrimitiveComponent
             current = current.Parent;
         }
 
-        return this;
+        return null;
     }
 
 }

@@ -1,0 +1,15 @@
+{
+  "id": "e1dea50d-9f72-4fa8-9d3e-80602d6887a3",
+  "name": "UnboundPreview",
+  "type": "CutsceneAsset",
+  "version": 1,
+  "schema_version": 1,
+  "root_action": {
+    "type": "Sequence",
+    "actions": [
+      { "type": "Wait", "seconds": 0.5 },
+      { "type": "Event", "name": "midpoint" },
+      { "type": "Wait", "seconds": 0.5 }
+    ]
+  }
+}

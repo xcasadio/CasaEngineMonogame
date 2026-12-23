@@ -174,6 +174,10 @@ public class DemosGame : CasaEngineGame
         AddDemo(new ParticleSystemDemo(), ThemeRendering);
         AddDemo(new LensFlareDemo(), ThemeRendering);
         AddDemo(new EnvironmentShowcaseDemo(), ThemeRendering);
+        AddDemo(new FogDemo(), ThemeRendering);
+        AddDemo(new DepthWarpDemo(), ThemeRendering);
+        AddDemo(new UvScrollDemo(), ThemeRendering);
+        AddDemo(new DepthOffsetDemo(), ThemeRendering);
 
         AddDemo(new SkinnedMeshDemo(), ThemeAnimation);
         AddDemo(new RigidCharacterDemo(), ThemeAnimation);
@@ -185,6 +189,7 @@ public class DemosGame : CasaEngineGame
         AddDemo(new Collision2dBasicDemo(), ThemePhysics);
         AddDemo(new TopDownElevationDemo(), ThemePhysics);
         AddDemo(new TriangleCollisionFieldDemo(), ThemePhysics);
+        AddDemo(new StackedFloorsDemo(), ThemePhysics);
 
         AddDemo(new PlayerInputDemo(), ThemeGameplay);
         AddDemo(new CoroutineDemo(), ThemeGameplay);
@@ -193,6 +198,7 @@ public class DemosGame : CasaEngineGame
         AddDemo(new SceneManagementDemo(), ThemeSceneAndViews);
         AddDemo(new SplitScreenDemo(), ThemeSceneAndViews);
         AddDemo(new RenderToTextureDemo(), ThemeSceneAndViews);
+        AddDemo(new EntityShiftDemo(), ThemeSceneAndViews);
 
         AddDemo(new CutsceneMoveToDemo(), ThemeCutscenes);
         AddDemo(new CutsceneNavigateToDemo(), ThemeCutscenes);
@@ -228,6 +234,19 @@ public class DemosGame : CasaEngineGame
         AddDemo(new CutsceneGesturesDemo(), ThemeCutscenes);
         // Registered last for the same reason; the main screen shows it in its theme.
         AddDemo(new CutsceneManualClockDemo(), ThemeCutscenes);
+        // Registered last for the same reason; the main screen shows it in its theme.
+        AddDemo(new RenderInterpolationDemo(), ThemeSceneAndViews);
+        // Registered last for the same reason; the main screen shows it in its theme.
+        AddDemo(new CutsceneEntityPresenceDemo(), ThemeCutscenes);
+        // Registered last for the same reason; the main screen shows it in its theme.
+        AddDemo(new CutsceneCameraFollowDemo(), ThemeCutscenes);
+        // Registered last for the same reason; the main screen shows it in its theme.
+        AddDemo(new CutsceneDrivenCameraDemo(), ThemeCutscenes);
+        // Registered last for the same reason; the main screen shows it in its theme.
+        AddDemo(new CutsceneCameraShotDemo(), ThemeCutscenes);
+        // Registered last for the same reason; the main screen shows it in its theme.
+        AddDemo(new EffectAssetDemo(), ThemeRendering);
+        AddDemo(new BackgroundLayerDemo(), ThemeRendering);
 
         _mainMenuEntries = new MainMenuScreen.Entry[_demos.Count];
         for (int i = 0; i < _demos.Count; i++)
@@ -714,6 +733,8 @@ public class DemosGame : CasaEngineGame
         _currentDemo?.Update(gameTime);
 
         base.Update(gameTime);
+
+        _currentDemo?.PostUpdate(gameTime);
     }
 
     /// <summary>Harness of <c>CASAENGINE_THEN_DEMO</c>: one switch to the named demo once the first one has run its frames.</summary>

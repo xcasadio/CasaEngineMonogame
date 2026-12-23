@@ -87,9 +87,8 @@ public sealed class SceneDepthPass : RenderPass
 
         device.SetVertexBuffer(item.Mesh.VertexBuffer);
         device.Indices = item.Mesh.IndexBuffer;
-        device.RasterizerState = item.CompiledMaterial?.RasterizerState
-            ?? item.Material.RasterizerState
-            ?? RasterizerState.CullCounterClockwise;
+        // ADR-0329, D14: the pre-pass carries the depth bias of the material, so that its readers (SSAO) see the biased surface.
+        device.RasterizerState = MaterialRasterizerStates.WithDepthBias(item.Material, item.CompiledMaterial);
 
         Texture2D maskTexture = item.Material.ShadowMaskTexture;
         if (maskTexture is not null)
@@ -108,6 +107,9 @@ public sealed class SceneDepthPass : RenderPass
         }
 
         shader.SetParameter(ShaderParameterNames.WorldViewProj, item.World * context.Frame.ViewProjection);
+        shader.SetParameter(ShaderParameterNames.World, item.World);
+        DepthWarpShaderBinder.Bind(shader, in context);
+        UvTransformShaderBinder.Bind(shader, in item.UvTransform);
 
         if (item.SubMesh is { } subMesh)
         {

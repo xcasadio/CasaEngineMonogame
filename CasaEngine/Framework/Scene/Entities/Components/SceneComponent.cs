@@ -5,6 +5,7 @@ using Microsoft.Xna.Framework;
 using Newtonsoft.Json.Linq;
 
 using CasaEngine.Core.Serialization;
+using CasaEngine.Framework.Scene.Interpolation;
 using CasaEngine.Framework.Scene.Transform;
 using Quaternion = Microsoft.Xna.Framework.Quaternion;
 using Vector3 = Microsoft.Xna.Framework.Vector3;
@@ -19,6 +20,8 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
     private Matrix _lastWorldMatrix;
     private Matrix _lastWorldInvertTransposeMatrix;
     private LocalTransform _localTransform = null!;
+    private EntityVisibilityRenderState _visibilityRenderState;
+    private bool _placementCapturePending;
 
     public LocalTransform LocalTransform
     {
@@ -30,31 +33,34 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
     public SceneComponent Parent { get; set; }
     public List<SceneComponent> Children { get; } = new();
 
-    public Matrix WorldMatrixWithScale
+    public Matrix WorldMatrixWithScale => ComposeWorldMatrixWithScale(GetLocalMatrixWithScale());
+
+    internal Matrix GetLocalMatrixWithScale() => TryGetPresentedLocalMatrix(out var presented)
+        ? Matrix.CreateScale(LocalScale) * presented
+        : LocalTransform.LocalMatrixWithScale;
+
+    internal Matrix ComposeWorldMatrixWithScale(Matrix local)
     {
-        get
+        if (Parent != null)
         {
-            var result = LocalTransform.LocalMatrixWithScale;
-
-            if (Parent != null)
-            {
-                result *= Parent.WorldMatrixWithScale;
-            }
-
-            if (Owner?.Parent?.RootComponent != null)
-            {
-                result *= Owner.Parent.RootComponent.WorldMatrixWithScale;
-            }
-
-            return result;
+            local *= Parent.WorldMatrixWithScale;
         }
+
+        if (Owner?.Parent?.RootComponent != null)
+        {
+            local *= Owner.Parent.RootComponent.WorldMatrixWithScale;
+        }
+
+        return local;
     }
 
     public Matrix WorldMatrixNoParentScale
     {
         get
         {
-            var result = LocalTransform.LocalMatrixWithScale;
+            var result = TryGetPresentedLocalMatrix(out var presented)
+                ? Matrix.CreateScale(LocalScale) * presented
+                : LocalTransform.LocalMatrixWithScale;
 
             if (Parent != null)
             {
@@ -70,24 +76,28 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
         }
     }
 
-    public Matrix WorldMatrixNoScale
+    public Matrix WorldMatrixNoScale => ComposeWorldMatrixNoScale(
+        TryGetPresentedLocalMatrix(out var presented) ? presented : LocalTransform.LocalMatrixNoScale);
+
+    internal virtual bool TryGetPresentedLocalMatrix(out Matrix matrix)
     {
-        get
+        matrix = default;
+        return false;
+    }
+
+    internal Matrix ComposeWorldMatrixNoScale(Matrix local)
+    {
+        if (Parent != null)
         {
-            var result = LocalTransform.LocalMatrixNoScale;
-
-            if (Parent != null)
-            {
-                result *= Parent.WorldMatrixNoScale;
-            }
-
-            if (Owner?.Parent?.RootComponent != null)
-            {
-                result *= Owner.Parent.RootComponent.WorldMatrixNoScale;
-            }
-
-            return result;
+            local *= Parent.WorldMatrixNoScale;
         }
+
+        if (Owner?.Parent?.RootComponent != null)
+        {
+            local *= Owner.Parent.RootComponent.WorldMatrixNoScale;
+        }
+
+        return local;
     }
 
     public Matrix WorldInvertTransposeMatrix => WorldMatrixWithScale.Invert().Transpose();
@@ -114,6 +124,11 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
     {
         get
         {
+            if (TryGetPresentedLocalMatrix(out var presented))
+            {
+                return ComposeWorldMatrixNoScale(presented).Translation;
+            }
+
             var position = LocalPosition;
 
             if (Parent != null)
@@ -150,6 +165,11 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
     {
         get
         {
+            if (TryGetPresentedLocalMatrix(out var presented))
+            {
+                return Quaternion.CreateFromRotationMatrix(ComposeWorldMatrixNoScale(presented));
+            }
+
             var orientation = LocalOrientation;
 
             if (Parent != null)
@@ -351,6 +371,12 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
             return;
         }
 
+        RenderInterpolationClock clock = RenderInterpolationClock;
+        if (clock != null)
+        {
+            DetachLocalRenderInterpolation();
+        }
+
         if (_localTransform != null)
         {
             _localTransform.PositionChanged -= OnLocalTransformChanged;
@@ -363,6 +389,376 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
         _localTransform.OrientationChanged += OnLocalTransformChanged;
         _localTransform.ScaleChanged += OnLocalTransformChanged;
         IsBoundingBoxDirty = true;
+
+        if (clock != null)
+        {
+            // Already validated when it was attached: the new transform takes the attachment over as it is.
+            AttachRenderInterpolationCore(clock);
+        }
+    }
+
+    /// <summary>The render interpolation clock this component is attached to (ADR-0350), or null.</summary>
+    public RenderInterpolationClock RenderInterpolationClock { get; private set; }
+
+    /// <summary>
+    /// Attaches this component to <paramref name="clock"/> (ADR-0350): at each step the clock's owner commits, the component
+    /// keeps its local transform before and after the step, and while the clock's render scope is open its transform, and so
+    /// its world matrices, return their interpolation. Outside the scope they return the logic state. Children and child
+    /// entities follow through their parent, without being attached. Attaching starts without interpolation.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The component is attached to another clock.</exception>
+    public void AttachRenderInterpolation(RenderInterpolationClock clock)
+    {
+        ArgumentNullException.ThrowIfNull(clock);
+        if (ReferenceEquals(RenderInterpolationClock, clock))
+        {
+            ResetInterpolation();
+            return;
+        }
+
+        if (RenderInterpolationClock != null)
+        {
+            throw new InvalidOperationException($"The component '{Name}' is already attached to another render interpolation clock.");
+        }
+
+        ThrowIfARenderProjectionMovesAway();
+
+        AttachRenderInterpolationCore(clock);
+    }
+
+    // A render projection that derives or snaps its place does it in Update from the logic position of the root: drawn under
+    // an interpolated root, it would be off by the interpolation (ADR-0350). Under a policy that renders where it simulates,
+    // it stays on its root and follows it.
+    private void ThrowIfARenderProjectionMovesAway()
+    {
+        string refusal = FindRenderInterpolationRefusal();
+        if (refusal != null)
+        {
+            throw new InvalidOperationException(refusal);
+        }
+    }
+
+    /// <summary>
+    /// Attaches this root to <paramref name="clock"/> when it can be drawn interpolated and is not attached to a clock yet
+    /// (ADR-0350); otherwise leaves it as it is and gives why in <paramref name="refusal"/> (null when it is already attached).
+    /// </summary>
+    internal bool TryAttachRenderInterpolation(RenderInterpolationClock clock, out string refusal)
+    {
+        refusal = null;
+        if (RenderInterpolationClock != null)
+        {
+            return false;
+        }
+
+        refusal = FindRenderInterpolationRefusal();
+        if (refusal != null)
+        {
+            return false;
+        }
+
+        AttachRenderInterpolationCore(clock);
+        return true;
+    }
+
+    private void AttachRenderInterpolationCore(RenderInterpolationClock clock)
+    {
+        // The visibility of the entity is captured with the transform of its root, by the same target of the clock (ADR-0378);
+        // built once, kept across attachments.
+        _visibilityRenderState ??= new EntityVisibilityRenderState(this);
+        _visibilityRenderState.Transform = _localTransform.AttachRenderScope(clock);
+        _visibilityRenderState.Reset();
+        clock.Attach(_visibilityRenderState);
+        RenderInterpolationClock = clock;
+        OnRenderInterpolationClockChanged(null);
+        if (clock.CaptureSkinnedPosesSynchronously)
+        {
+            RefreshSkinnedRenderPoses(detach: false);
+        }
+    }
+
+    private string FindRenderInterpolationRefusal()
+    {
+        // The child entities follow the root too, so a projection anywhere under the entity counts.
+        var projection = FindRenderProjection(this) ?? (Owner != null ? FindRenderProjection(Owner) : null);
+
+        if (projection == null)
+        {
+            return null;
+        }
+
+        string entityName = Owner?.Name ?? Name;
+        var policy = Owner?.World?.PhysicsWorld?.SpacePolicy;
+        if (policy == null)
+        {
+            return $"The entity '{entityName}' carries a {nameof(RenderProjectionComponent)}: attach it to a render interpolation clock once it is in a world with physics, whose space policy decides whether the projection follows its root (ADR-0350).";
+        }
+
+        if (projection.MovesAwayFromItsRoot(policy))
+        {
+            return $"The entity '{entityName}' cannot be drawn interpolated: its {nameof(RenderProjectionComponent)} places itself from the logic position of its root (space policy '{policy.Name}', snap to pixel {projection.SnapToPixel}) (ADR-0350).";
+        }
+
+        return null;
+    }
+
+    private static RenderProjectionComponent FindRenderProjection(Entity entity)
+    {
+        RenderProjectionComponent projection = entity.RootComponent != null ? FindRenderProjection(entity.RootComponent) : null;
+        foreach (var component in entity.Components)
+        {
+            projection ??= component is SceneComponent sceneComponent ? FindRenderProjection(sceneComponent) : null;
+        }
+
+        var children = entity.ChildList;
+        for (int index = 0; projection == null && index < children.Count; index++)
+        {
+            projection = FindRenderProjection(children[index]);
+        }
+
+        return projection;
+    }
+
+    private static RenderProjectionComponent FindRenderProjection(SceneComponent component)
+    {
+        if (component is RenderProjectionComponent projection)
+        {
+            return projection;
+        }
+
+        for (int index = 0; index < component.Children.Count; index++)
+        {
+            var found = FindRenderProjection(component.Children[index]);
+            if (found != null)
+            {
+                return found;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>Detaches this component from its render interpolation clock: it is drawn at its logic state again.</summary>
+    public void DetachRenderInterpolation()
+    {
+        if (RenderInterpolationClock == null)
+        {
+            return;
+        }
+
+        if (RenderInterpolationClock.CaptureSkinnedPosesSynchronously)
+        {
+            RefreshSkinnedRenderPoses(detach: true);
+        }
+
+        DetachLocalRenderInterpolation();
+    }
+
+    private void DetachLocalRenderInterpolation()
+    {
+        _localTransform.DetachRenderScope();
+        if (_visibilityRenderState != null)
+        {
+            _visibilityRenderState.Transform = null;
+            RenderInterpolationClock.Detach(_visibilityRenderState);
+        }
+
+        var previousClock = RenderInterpolationClock;
+        RenderInterpolationClock = null;
+        OnRenderInterpolationClockChanged(previousClock);
+    }
+
+    internal virtual void OnRenderInterpolationClockChanged(RenderInterpolationClock previousClock) { }
+
+    /// <summary>
+    /// Draws this component at its current logic state until the next step, without interpolating from the state before:
+    /// for a teleport or an entry in the world (ADR-0350). On the root of an entity, the skeletons of its components are reset
+    /// too, since their render pose follows the root's clock. Does nothing for a component without a clock.
+    /// </summary>
+    public void ResetInterpolation()
+    {
+        ResetTransformInterpolation();
+        RefreshSkinnedRenderPoses(detach: false);
+    }
+
+    private void RefreshSkinnedRenderPoses(bool detach)
+    {
+        var owner = Owner;
+        if (owner == null || !ReferenceEquals(owner.RootComponent, this))
+        {
+            return;
+        }
+
+        RefreshSkinnedRenderPoses(this, detach);
+        var components = owner.ComponentList;
+        for (int index = 0; index < components.Count; index++)
+        {
+            if (components[index] is SceneComponent sceneComponent)
+            {
+                RefreshSkinnedRenderPoses(sceneComponent, detach);
+            }
+        }
+    }
+
+    // A skinned mesh of the entity, its component list or the scene children of the root, draws on the root's clock.
+    private static void RefreshSkinnedRenderPoses(SceneComponent component, bool detach)
+    {
+        if (component is SkinnedMeshComponent skinnedMesh)
+        {
+            if (detach)
+            {
+                skinnedMesh.ReleaseSynchronousRenderPose();
+            }
+            else
+            {
+                skinnedMesh.ResetRenderPose();
+            }
+        }
+
+        var children = component.Children;
+        for (int index = 0; index < children.Count; index++)
+        {
+            RefreshSkinnedRenderPoses(children[index], detach);
+        }
+    }
+
+    /// <summary>
+    /// Notes on the skinned meshes of the entity that a gesture of no duration placed this root in this step, before the root
+    /// is reset (ADR-0379): each one judges at the capture of the step whether its new pose compensates the jump of the root,
+    /// and is then cut with it. On the root of an entity attached to a clock only. The meshes are those whose render pose
+    /// follows this root, as for <see cref="ResetInterpolation"/>; the child entities are not walked.
+    /// </summary>
+    internal void NotePlacement()
+    {
+        RenderInterpolationClock clock = RenderInterpolationClock;
+        var owner = Owner;
+        if (clock == null || owner == null || !ReferenceEquals(owner.RootComponent, this)
+            || !_localTransform.TryGetRenderStates(out RenderTransformSample previous, out RenderTransformSample current))
+        {
+            return;
+        }
+
+        // Outside a render scope: the logic matrices. A root without a volume places nothing to judge.
+        Matrix rootWorld = WorldMatrixWithScale;
+        float determinant = rootWorld.Determinant();
+        if (determinant == 0f || !float.IsFinite(determinant))
+        {
+            return;
+        }
+
+        var placement = new SkinnedPlacement(clock, previous, current, _localTransform.LogicSample, Matrix.Invert(rootWorld));
+        NoteSkinnedPlacements(this, this, placement);
+        var components = owner.ComponentList;
+        for (int index = 0; index < components.Count; index++)
+        {
+            if (components[index] is SceneComponent sceneComponent)
+            {
+                NoteSkinnedPlacements(this, sceneComponent, placement);
+            }
+        }
+    }
+
+    private readonly record struct SkinnedPlacement(
+        RenderInterpolationClock Clock, RenderTransformSample Previous, RenderTransformSample Current, RenderTransformSample Placed, Matrix WorldToRoot);
+
+    private static void NoteSkinnedPlacements(SceneComponent root, SceneComponent component, in SkinnedPlacement placement)
+    {
+        if (component is SkinnedMeshComponent skinnedMesh)
+        {
+            // The matrix of the mesh in the space of the root; the root itself is the identity.
+            Matrix meshToRoot = ReferenceEquals(component, root) ? Matrix.Identity : skinnedMesh.WorldMatrixWithScale * placement.WorldToRoot;
+            skinnedMesh.NotePlacement(placement.Clock, placement.Previous, placement.Current, placement.Placed, meshToRoot);
+        }
+
+        var children = component.Children;
+        for (int index = 0; index < children.Count; index++)
+        {
+            NoteSkinnedPlacements(root, children[index], placement);
+        }
+    }
+
+    /// <summary>Draws this component's transform at its current logic state until the next step; its skeletons are left as they are.</summary>
+    internal virtual void ResetTransformInterpolation()
+    {
+        _localTransform?.ResetRenderInterpolation();
+        if (RenderInterpolationClock != null)
+        {
+            _visibilityRenderState?.Reset();
+        }
+    }
+
+    /// <summary>
+    /// The visibility of the owner of this root at the drawn step, inside the render scope of its clock (ADR-0378); false
+    /// without a clock or outside the scope, where the logic visibility is drawn.
+    /// </summary>
+    internal bool TryGetDrawnVisibility(out bool visible)
+    {
+        RenderInterpolationClock clock = RenderInterpolationClock;
+        if (clock == null || _visibilityRenderState == null || !clock.IsRenderScopeOpen)
+        {
+            visible = false;
+            return false;
+        }
+
+        // A placement judged at the first drawing may cut the visibility with the body (ADR-0379): judged first.
+        if (_placementCapturePending)
+        {
+            _placementCapturePending = false;
+            ApplyPendingPlacementCaptures(clock);
+        }
+
+        visible = _visibilityRenderState.IsVisibleAt(clock.Alpha);
+        return true;
+    }
+
+    /// <summary>
+    /// The body of the entity was cut with this root at the step committed as <paramref name="commit"/> on
+    /// <paramref name="clock"/> (ADR-0379): its drawn visibility is cut with it. Ignored when this root is not on that clock.
+    /// </summary>
+    internal void CutDrawnVisibility(RenderInterpolationClock clock, int commit)
+    {
+        if (ReferenceEquals(RenderInterpolationClock, clock))
+        {
+            _visibilityRenderState?.CutAt(commit);
+        }
+    }
+
+    /// <summary>A skinned pose of the entity waits for the first drawing to judge a placement (ADR-0379).</summary>
+    internal void MarkPlacementCapturePending()
+    {
+        _placementCapturePending = true;
+    }
+
+    private void ApplyPendingPlacementCaptures(RenderInterpolationClock clock)
+    {
+        var owner = Owner;
+        if (owner == null || !ReferenceEquals(owner.RootComponent, this))
+        {
+            return;
+        }
+
+        ApplyPendingPlacementCaptures(this, clock);
+        var components = owner.ComponentList;
+        for (int index = 0; index < components.Count; index++)
+        {
+            if (components[index] is SceneComponent sceneComponent)
+            {
+                ApplyPendingPlacementCaptures(sceneComponent, clock);
+            }
+        }
+    }
+
+    private static void ApplyPendingPlacementCaptures(SceneComponent component, RenderInterpolationClock clock)
+    {
+        if (component is SkinnedMeshComponent skinnedMesh)
+        {
+            skinnedMesh.ApplyPendingPlacementCapture(clock);
+        }
+
+        var children = component.Children;
+        for (int index = 0; index < children.Count; index++)
+        {
+            ApplyPendingPlacementCaptures(children[index], clock);
+        }
     }
 
     private void OnLocalTransformChanged(object sender, EventArgs e)
@@ -396,6 +792,8 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
 
     public override void Detach()
     {
+        // An entity that leaves its world leaves the clock of that world: the clock no longer keeps it nor captures it.
+        DetachRenderInterpolation();
         base.Detach();
         IsBoundingBoxDirty = true;
 

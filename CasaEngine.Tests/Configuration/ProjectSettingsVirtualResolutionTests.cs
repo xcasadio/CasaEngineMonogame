@@ -108,9 +108,28 @@ public class ProjectSettingsVirtualResolutionTests
     [InlineData(VirtualResolutionMode.IntegerFit, false)]
     [InlineData(VirtualResolutionMode.BufferedIntegerFit, true)]
     [InlineData(VirtualResolutionMode.BufferedFit, true)]
+    [InlineData(VirtualResolutionMode.LayeredIntegerFit, true)]
     public void IsBuffered_IsTrueOnlyForTheBufferedModes(VirtualResolutionMode mode, bool expected)
     {
         Assert.Equal(expected, mode.IsBuffered());
+    }
+
+    // ADR-0333 D6: the layered mode is accepted in a .world only.
+    [Fact]
+    public void Load_WithTheLayeredMode_FailsSayingItBelongsToAWorld()
+    {
+        string directory = NewDirectory();
+        WithCleanGlobals(directory, () =>
+        {
+            string fileName = WriteProject(directory, "P.json",
+                new JObject { ["Width"] = 320, ["Height"] = 224, ["Mode"] = "LayeredIntegerFit" });
+
+            var error = Assert.Throws<InvalidDataException>(() => ProjectSettingsHelper.Load(fileName));
+
+            Assert.Contains("VirtualResolution.Mode", error.Message);
+            Assert.Contains("LayeredIntegerFit", error.Message);
+            Assert.Contains(".world", error.Message);
+        });
     }
 
     [Fact]

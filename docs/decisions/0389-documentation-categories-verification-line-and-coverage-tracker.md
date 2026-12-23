@@ -1,4 +1,4 @@
-# ADR-0321: Documentation categories, verification line and coverage tracker (amends ADR-0173)
+# ADR-0389: Documentation categories, verification line and coverage tracker (amends ADR-0173)
 
 - **Status**: Proposed
 - **Date**: 2026-12-22

@@ -1,8 +1,8 @@
 # Demos main screen
 
 > **Status:** Implemented
-> **Verified against:** `f041715a5`
-> **Verification:** code, build, tests, demo
+> **Verified against:** `09f78dab0`
+> **Verification:** manual check missing
 > **Summary:** The main screen of `CasaEngine.Demos` (themed demo tree, one fresh world per demo), how to add a demo, the demo input mapping and the environment variables that automate a run.
 > **Code:** `CasaEngine.Demos/DemosGame.cs`, `CasaEngine.Demos/Demos/DemoUI/MainMenuScreen.cs`, `DemoInput`, `Demo`
 
@@ -52,11 +52,11 @@ registered last (for example Skinned tint and blend) appears in its own theme, n
 | Theme | Demos (by `Title`) |
 | --- | --- |
 | Getting started | Hello world, Moving an entity, Loading a model, World made in the editor: the minimal, commented demos to read first. |
-| Rendering | Static model demo, Material system demo, Particle system demo, Lens flare demo, Environment showcase, Mesh blend modes, Static model vertex colours, Skinned tint and blend |
+| Rendering | Static model demo, Material system demo, Particle system demo, Lens flare demo, Environment showcase, Fog, Depth warp, UV scroll, Depth offset, Mesh blend modes, Static model vertex colours, Skinned tint and blend |
 | Animation | Skinned mesh demo, Rigid-part character, Animation blend demo, Animation IK demo, Skeletal animation blending |
-| Physics | Collision 3d basic demo, Collision 2d basic demo, Top down elevation demo, Triangle collision field demo |
+| Physics | Collision 3d basic demo, Collision 2d basic demo, Top down elevation demo, Triangle collision field demo, Stacked floors |
 | Gameplay | Player input and possession demo, Coroutine demo, Save game demo |
-| Scene and views | Scene management demo, Split-screen demo (2 views), Render-to-texture demo, World resume demo |
+| Scene and views | Scene management demo, Split-screen demo (2 views), Render-to-texture demo, Entity shift, World resume demo |
 | Cutscenes | Cutscene MoveTo demo, Cutscene NavigateTo demo, Cutscene roles demo, Cutscene gestures demo, Cutscene manual clock demo |
 | 2D and tile maps | Tile map demo, Tile map 3d demo, Tile map surface screen demo, 2D layers demo |
 | UI | MGUI UI Overlay Demo (HUD + Modal Screens), World-space UI demo |
@@ -178,6 +178,12 @@ public override IReadOnlyList<DemoControl> Controls { get; } = new DemoControl[]
   `CASAENGINE_DEMO_AA` (`Fxaa` or `None`), `CASAENGINE_DEMO_BLOOM` and `_BLOOM_THRESHOLD`, `_BLOOM_INTENSITY`, `_BLOOM_RADIUS`,
   `CASAENGINE_DEMO_SSAO` and `_SSAO_RADIUS`, `_SSAO_INTENSITY`, `_SSAO_BIAS`, `CASAENGINE_DEMO_BRIGHTNESS`, `_CONTRAST` and
   `_COLOR_OFFSET`. Numbers use the invariant culture; an unreadable value is logged and ignored. See [color-pipeline.md](color-pipeline.md).
+- `CASAENGINE_DEPTH_OFFSET_DEMO_BIAS_OFF=1` starts the Depth offset demo without the depth bias of its road materials, to capture the flickering road (`B` turns the bias back on).
+- `CASAENGINE_UV_SCROLL_DEMO_PAUSED=1` starts the UV scroll demo paused (time scale 0): two captures at different delays
+  are identical. Without it the demo runs and its pause key (gamepad X) stops and resumes the game.
+- `CASAENGINE_STACKED_FLOORS_DEMO_AUTOWALK=1` walks the pawn of the Stacked floors demo across the deck area;
+  `CASAENGINE_STACKED_FLOORS_DEMO_SELECTION=NearestToFoot` and `CASAENGINE_STACKED_FLOORS_DEMO_DECK_OFF=1` start it with the
+  nearest floor to the foot or with the collision of the deck off ([triangle-collision-field.md](triangle-collision-field.md#demo)).
 - `CASAENGINE_DEMO_CYCLE=<frames>` goes from the main screen to every demo and back, twice, `<frames>` frames per world
   (default 60). It checks every world change and exits with code 0, or 1 when a check failed or an error was logged:
   - the new world is a new instance and the world left holds no entity;

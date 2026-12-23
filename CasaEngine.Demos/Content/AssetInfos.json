@@ -1157,6 +1157,36 @@
       "file_name": "Cutscenes\\navigate_to_grid.cutscene"
     },
     {
+      "id": "9c4e1d27-6b83-4f50-a2d9-7e31b8c05a46",
+      "name": "follow_dolly",
+      "file_name": "Cameras\\follow_dolly.cameratrack",
+      "asset_type": "cameratrack"
+    },
+    {
+      "id": "f0d0967e-810a-489b-a956-19cc59e07327",
+      "name": "driven_demo_optics",
+      "file_name": "Cameras\\driven_demo_optics.cameratrack",
+      "asset_type": "cameratrack"
+    },
+    {
+      "id": "b3a7c1d4-52e8-4f69-8a10-3d7e9f2c6b41",
+      "name": "driven_side_tracking",
+      "file_name": "Cameras\\driven_side_tracking.cameratrack",
+      "asset_type": "cameratrack"
+    },
+    {
+      "id": "e81f4a96-0c3d-4b27-9d5e-6a2b7c18f093",
+      "name": "driven_follow_orbit",
+      "file_name": "Cameras\\driven_follow_orbit.cameratrack",
+      "asset_type": "cameratrack"
+    },
+    {
+      "id": "5d2c9e70-a4b1-48f3-b6e7-1c0a8d3f5927",
+      "name": "driven_front_hold",
+      "file_name": "Cameras\\driven_front_hold.cameratrack",
+      "asset_type": "cameratrack"
+    },
+    {
       "id": "4668ca19-9ff1-4d91-9b4c-64522888d3f1",
       "name": "soft_particle",
       "file_name": "Textures\\soft_particle.png",
@@ -1172,6 +1202,12 @@
       "id": "3f8c1b52-9a47-4c6e-a0d5-1e7b24c9f018",
       "name": "menu_screenclick",
       "file_name": "Audio\\menu_screenclick.wav",
+      "asset_type": "wav"
+    },
+    {
+      "id": "608b795e-df23-4a4b-b0d1-78dd0f8c2250",
+      "name": "cutscene_hit",
+      "file_name": "Audio\\cutscene_hit.wav",
       "asset_type": "wav"
     },
     {
@@ -1196,6 +1232,12 @@
       "id": "f5c920e0-ab46-45d8-81c0-feb6f481b27d",
       "name": "menu_click_varied",
       "file_name": "Audio\\menu_click_varied.sound",
+      "asset_type": "sound"
+    },
+    {
+      "id": "dba0b624-4ac3-4fb6-90a2-5c29b2ee69e5",
+      "name": "entity_shift_speaker",
+      "file_name": "Audio\\entity_shift_speaker.sound",
       "asset_type": "sound"
     },
     {

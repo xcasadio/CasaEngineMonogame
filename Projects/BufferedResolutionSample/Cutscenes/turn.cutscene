@@ -1,0 +1,37 @@
+{
+  "id": "e396b31a-fdd5-4643-a9b2-763fc812003c",
+  "name": "Turn Box",
+  "type": "CutsceneAsset",
+  "version": 1,
+  "schema_version": 1,
+  "root_action": {
+    "type": "Repeat",
+    "count": 0,
+    "actions": [
+      {
+        "type": "FaceEntity",
+        "entity": "box",
+        "toward": "east",
+        "seconds": 1.5
+      },
+      {
+        "type": "FaceEntity",
+        "entity": "box",
+        "toward": "south",
+        "seconds": 1.5
+      },
+      {
+        "type": "FaceEntity",
+        "entity": "box",
+        "toward": "west",
+        "seconds": 1.5
+      },
+      {
+        "type": "FaceEntity",
+        "entity": "box",
+        "toward": "north",
+        "seconds": 1.5
+      }
+    ]
+  }
+}

@@ -186,7 +186,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0170](0170-translucent-sprites-are-drawn-after-the-others-farthest-first.md) | Translucent sprites are drawn after the others, farthest first, without writing depth | Accepted | 2026-11-28 |
 | [ADR-0171](0171-a-static-sprite-scales-its-colour-up-to-twice.md) | A static sprite scales its colour up to twice | Accepted | 2026-11-27 |
 | [ADR-0172](0172-a-frame-fade-can-sweep-the-screen-from-an-edge.md) | A frame fade can sweep the screen from an edge | Accepted | 2026-11-27 |
-| [ADR-0173](0173-documentation-layout.md) | Documentation layout, one index per folder, finished plans kept as summaries | Proposed, amended by ADR-0321 | 2026-11-30 |
+| [ADR-0173](0173-documentation-layout.md) | Documentation layout, one index per folder, finished plans kept as summaries | Proposed, amended by ADR-0389 | 2026-11-30 |
 | [ADR-0174](0174-backfill-casaengine-architecture-audit.md) | CasaEngine architecture audit for hosting a UI framework, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
 | [ADR-0175](0175-backfill-casaengine-architecture-refactor.md) | CasaEngine UI architecture refactor tasks, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
 | [ADR-0176](0176-backfill-screen-editor-implementation.md) | MGUI screen editor implementation, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
@@ -249,7 +249,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0233](0233-backfill-runtime-save-jobject-cleanup.md) | Runtime Save(JObject) cleanup, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
 | [ADR-0234](0234-backfill-screen-effect-above-ui.md) | Screen effect drawn above the UI, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
 | [ADR-0235](0235-backfill-shader-files.md) | Shader files analysis and cleanup, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
-| [ADR-0236](0236-backfill-skeletal-animation-blending-port.md) | Skeletal animation blending demo port, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
+| [ADR-0236](0236-backfill-skeletal-animation-blending-port.md) | Skeletal animation blending demo port, decisions of the plan (backfill) | Proposed (E14 superseded by ADR-0321) | 2026-11-30 (backfill) |
 | [ADR-0237](0237-backfill-sound-exclusion-groups.md) | Sound exclusion groups, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
 | [ADR-0238](0238-backfill-sprite-viewer-and-thumbnails.md) | Sprite viewer and engine-rendered thumbnails, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
 | [ADR-0239](0239-backfill-staticmodel-component-material-overrides.md) | StaticModelComponent per-slot material overrides, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
@@ -279,7 +279,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0263](0263-the-reverb-output-resampling-has-a-gain-of-two.md) | The reverb output resampling has a gain of two (numbered ADR-0160 until 2026-12-04) | Accepted | 2026-11-30 |
 | [ADR-0264](0264-a-video-plays-the-sound-of-its-container-and-follows-its-clock.md) | A video plays the sound of its container and follows its clock (numbered ADR-0161 until 2026-12-04) | Superseded by ADR-0281 | 2026-11-30 |
 | [ADR-0265](0265-a-video-can-be-drawn-as-the-background-of-the-3d-view.md) | A video can be drawn as the background of the 3D view (numbered ADR-0162 until 2026-12-04) | Proposed, amended by ADR-0257 | 2026-11-30 |
-| [ADR-0266](0266-a-camera-track-plays-a-keyed-pose-on-the-video-clock.md) | A camera track plays a keyed pose on the video clock (numbered ADR-0163 until 2026-12-04) | Proposed, amended by ADR-0257 | 2026-11-30 |
+| [ADR-0266](0266-a-camera-track-plays-a-keyed-pose-on-the-video-clock.md) | A camera track plays a keyed pose on the video clock (numbered ADR-0163 until 2026-12-04) | Proposed, amended by ADR-0257, ADR-0352 and ADR-0353 | 2026-11-30 |
 | [ADR-0267](0267-a-walk-mesh-is-a-triangulated-collision-field-installed-by-a-component.md) | A walk mesh is a triangulated collision field installed by a component (numbered ADR-0164 until 2026-12-04) | Superseded by ADR-0282 | 2026-11-30 |
 | [ADR-0268](0268-a-character-controller-walks-a-walk-mesh-at-the-fixed-step-of-the-world.md) | A character controller walks a walk mesh at the fixed step of the world (numbered ADR-0165 until 2026-12-04) | Superseded in part by ADR-0283 | 2026-11-30 |
 | [ADR-0269](0269-solid-cylinders-block-characters-on-a-walk-mesh-and-tell-who-to-talk-to.md) | Solid cylinders block characters on a walk mesh and tell who to talk to (numbered ADR-0166 until 2026-12-04) | Proposed, amended by ADR-0282 and ADR-0257 | 2026-11-30 |
@@ -313,11 +313,11 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0297](0297-a-project-effect-is-catalogued-as-its-source-and-loaded-from-a-derived-cache.md) | A project effect is catalogued as its source and loaded from a derived cache | Proposed | 2026-12-09 |
 | [ADR-0298](0298-one-gltf-reader-for-the-game-and-the-editor.md) | One glTF reader for the game and the editor | Proposed | 2026-12-09 |
 | [ADR-0299](0299-a-static-model-keeps-the-vertex-colours-and-embedded-images-of-its-gltf-source.md) | A static model keeps the vertex colours and embedded images of its glTF source | Proposed | 2026-12-09 |
-| [ADR-0300](0300-a-world-may-use-the-whole-window-or-render-at-the-presented-size.md) | A world may use the whole window, or render at the presented size | Proposed | 2026-12-10 |
-| [ADR-0301](0301-a-sprite-may-pick-its-texel-from-its-position-on-the-screen.md) | A sprite may pick its texel from its position on the screen | Proposed | 2026-12-11 |
+| [ADR-0300](0300-a-world-may-use-the-whole-window-or-render-at-the-presented-size.md) | A world may use the whole window, or render at the presented size | Accepted | 2026-12-10 |
+| [ADR-0301](0301-a-sprite-may-pick-its-texel-from-its-position-on-the-screen.md) | A sprite may pick its texel from its position on the screen | Accepted | 2026-12-11 |
 | [ADR-0302](0302-cutscenes-take-roles-run-concurrently-and-raise-events.md) | Cutscenes take roles, run concurrently and raise events | Proposed | 2026-12-11 |
-| [ADR-0303](0303-cutscenes-drive-entity-gestures.md) | Cutscenes drive entity gestures | Accepted (P6 no-follow superseded in part by ADR-0316) | 2026-12-11 |
-| [ADR-0304](0304-cutscene-directors-may-run-on-a-clock-the-game-advances.md) | Cutscene directors may run on a clock the game advances | Proposed | 2026-12-11 |
+| [ADR-0303](0303-cutscenes-drive-entity-gestures.md) | Cutscenes drive entity gestures | Accepted (P6 no-follow superseded in part by ADR-0317, P5 amended by ADR-0354) | 2026-12-11 |
+| [ADR-0304](0304-cutscene-directors-may-run-on-a-clock-the-game-advances.md) | Cutscene directors may run on a clock the game advances | Proposed, amended by ADR-0352 | 2026-12-11 |
 | [ADR-0305](0305-cutscene-clips-may-start-at-a-given-time.md) | Cutscene clips may start at a given time | Proposed | 2026-12-11 |
 | [ADR-0306](0306-parallel-branches-start-on-the-step-of-a-game-driven-clock.md) | Parallel branches start on the step of a game-driven clock | Proposed | 2026-12-11 |
 | [ADR-0307](0307-a-viewable-asset-opens-in-the-standard-viewport-with-its-details-in-the-inspector.md) | A viewable asset opens in the standard viewport, with its details in the Inspector | Accepted | 2026-12-11 |
@@ -334,7 +334,70 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0318](0318-inspector-open-points-of-the-adoption.md) | The open points of the inspector adoption | Accepted | 2026-12-13 |
 | [ADR-0319](0319-the-engine-enables-seamless-cube-map-filtering-under-opengl.md) | The engine enables seamless cube map filtering under OpenGL (numbered ADR-0157 until 2026-12-14) | Proposed | 2026-11-23 |
 | [ADR-0320](0320-tooling-reads-a-static-model-through-the-import-read.md) | Tooling reads a static model through the import read | Proposed | 2026-12-14 |
-| [ADR-0321](0321-documentation-categories-verification-line-and-coverage-tracker.md) | Documentation categories, verification line and coverage tracker (amends ADR-0173) | Proposed | 2026-12-22 |
+| [ADR-0321](0321-fog-settings-are-a-world-environment-block.md) | Fog settings are a world environment block resolved per view (numbered ADR-0288 until 2026-12-21) | Proposed | 2026-12-07 |
+| [ADR-0322](0322-render-only-depth-based-height-warp.md) | The depth-based height warp is render-only, resolved per view and applied identically in every pass (numbered ADR-0289 until 2026-12-21) | Proposed | 2026-12-08 |
+| [ADR-0323](0323-shifting-a-group-of-entities-is-an-origin-change.md) | Shifting a group of entities is an origin change applied by the world (numbered ADR-0290 until 2026-12-21) | Proposed | 2026-12-08 |
+| [ADR-0324](0324-animated-uv-transform-per-material.md) | A static model material carries one animated UV transform, driven by the time of its world | Proposed | 2026-12-21 |
+| [ADR-0325](0325-uv-scroll-wrapped-in-a-texture-sub-rectangle.md) | The UV scroll of a material can wrap inside a sub-rectangle of its textures | Proposed | 2026-12-21 |
+| [ADR-0326](0326-nearest-floor-query-of-the-triangle-field.md) | The triangle field answers the nearest floor above or below a height | Proposed | 2026-12-21 |
+| [ADR-0327](0327-disabled-collision-groups-are-ignored-by-ground-queries.md) | A disabled collision group of a triangle field is ignored by its ground queries | Proposed | 2026-12-21 |
+| [ADR-0328](0328-fallback-triangles-of-the-nearest-floor-query.md) | Fallback triangles lose the nearest floor query on their edge | Proposed | 2026-12-21 |
+| [ADR-0329](0329-material-depth-bias.md) | A material carries a depth bias applied by the rasterizer state | Proposed | 2026-12-21 |
+| [ADR-0330](0330-launch-arguments-reach-the-gameplay-code.md) | Launch arguments reach the gameplay code through the runtime context | Proposed | 2026-12-22 |
+| [ADR-0331](0331-remote-command-for-material-render-states.md) | The editor remote control sets the render states of a material | Proposed | 2026-12-22 |
+| [ADR-0332](0332-fallback-edges-and-triangle-order-tie-break.md) | Fallback triangles choose their fallback edges, and the nearest floor query may break ties by triangle order | Proposed | 2026-12-22 |
+| [ADR-0333](0333-a-world-may-draw-its-2d-layers-at-the-virtual-size-and-its-3d-passes-at-native-size.md) | A world may draw its 2D layers at the virtual size and its 3D passes at native size | Accepted | 2026-12-22 |
+| [ADR-0334](0334-data-driven-screen-element-animations.md) | Data-driven screens animate their elements with `animate` and `wait_animations` | Accepted | 2026-12-22 |
+| [ADR-0335](0335-input-blocking-and-focus-markers-during-transitions.md) | A waiting screen blocks its input and may hide its focus markers | Accepted | 2026-12-22 |
+| [ADR-0336](0336-input-mappings-bind-any-number-of-inputs.md) | An input mapping entry binds any number of inputs, stick directions included | Accepted | 2026-12-22 |
+| [ADR-0337](0337-per-screen-navigation-directions.md) | A data-driven screen chooses the directions that navigate | Accepted | 2026-12-22 |
+| [ADR-0338](0338-half-axis-release-threshold.md) | A half axis is released below a lower threshold than the one it is pressed at | Accepted | 2026-12-22 |
+| [ADR-0340](0340-cutscene-screen-fades-in-seconds-match-frame-fades.md) | Cutscene screen fades in seconds match frame fades | Accepted | 2026-12-22 |
+| [ADR-0341](0341-frame-counted-cutscene-and-fade-apis-are-deprecated.md) | Frame-counted cutscene and fade APIs are deprecated | Accepted | 2026-12-22 |
+| [ADR-0342](0342-analog-mappings-rescale-through-an-axis-dead-zone.md) | Analog mappings rescale through an axis dead zone | Accepted | 2026-12-22 |
+| [ADR-0343](0343-screen-fades-can-reveal-through-a-mask-texture.md) | Screen fades can reveal through a mask texture | Accepted | 2026-12-22 |
+| [ADR-0344](0344-a-cutscene-can-wait-for-a-signal-from-the-game.md) | A cutscene can wait for a signal from the game | Accepted | 2026-12-22 |
+| [ADR-0345](0345-ui-screens-declare-animations-and-input-commands.md) | Data-driven UI screens declare animation trees and input commands | Accepted | 2026-12-22 |
+| [ADR-0346](0346-a-cutscene-may-show-hide-and-fade-an-entity.md) | A cutscene may show, hide and fade an entity | Accepted | 2026-12-13 |
+| [ADR-0347](0347-a-camera-track-may-follow-an-entity-or-a-bone.md) | A camera track may follow an entity or a bone | Accepted, amended by ADR-0352 | 2026-12-14 |
+| [ADR-0348](0348-camera-tracks-can-use-hermite-keys.md) | Camera tracks can use Hermite keys | Accepted | 2026-12-13 |
+| [ADR-0349](0349-the-display-rate-changes-at-run-time.md) | The display rate changes at run time | Accepted | 2026-12-14 |
+| [ADR-0350](0350-logic-steps-are-drawn-interpolated.md) | Logic steps are drawn interpolated | Accepted, amended by ADR-0378 and ADR-0379 | 2026-12-13 |
+| [ADR-0351](0351-visual-effect-assets.md) | Visual effect assets | Proposed, amended by ADR-0365 | 2026-12-15 |
+| [ADR-0352](0352-a-game-driven-director-poses-camera-tracks-at-its-steps.md) | A game-driven director poses camera tracks at its steps | Proposed | 2026-12-14 |
+| [ADR-0353](0353-a-camera-action-chooses-the-track-it-plays.md) | A camera action chooses the track it plays | Proposed | 2026-12-14 |
+| [ADR-0354](0354-moveby-may-turn-the-entity.md) | MoveBy may turn the entity | Proposed | 2026-12-14 |
+| [ADR-0355](0355-cutscenes-drive-virtual-camera-shots.md) | Cutscenes drive virtual camera shots | Proposed | 2026-12-14 |
+| [ADR-0356](0356-particle-arc-axis-velocity-damping-uniform-size.md) | Particle shape arc and orientation, per-axis start velocity and damping, uniform start size | Proposed | 2026-12-15 |
+| [ADR-0360](0360-opt-in-clip-anchor-pose.md) | Opt-in clip anchor poses at logic steps | Proposed | 2026-12-16 |
+| [ADR-0361](0361-visual-effects-target-child-entities.md) | Visual effects can target child entities | Proposed | 2026-12-16 |
+| [ADR-0363](0363-entity-assets-persist-child-entities.md) | Entity assets persist child entities | Proposed | 2026-12-16 |
+| [ADR-0364](0364-visual-effect-editor-workspace.md) | Visual effect editor workspace | Proposed | 2026-12-16 |
+| [ADR-0365](0365-bound-mesh-opacity-defaults-to-alpha-blending.md) | Bound mesh opacity defaults to alpha blending | Proposed | 2026-12-17 |
+| [ADR-0366](0366-composite-the-editor-ground-grid-before-mesh-transparency.md) | Composite the editor ground grid before mesh transparency | Proposed | 2026-12-17 |
+| [ADR-0367](0367-background-mesh-render-layer.md) | Background mesh render layer | Proposed | 2026-12-17 |
+| [ADR-0368](0368-instrument-the-first-world-update.md) | Instrument the first world update | Proposed | 2026-12-17 |
+| [ADR-0369](0369-read-joints-and-camera-tracks-at-render-time.md) | Read joints and camera tracks at render time | Proposed | 2026-12-17 |
+| [ADR-0370](0370-read-autonomous-tracks-at-commits-and-place-drawn-children.md) | Read autonomous tracks at commits and place drawn children | Proposed | 2026-12-17 |
+| [ADR-0371](0371-particle-meshes-and-contact-events.md) | Particle meshes and contact events | Proposed | 2026-12-18 |
+| [ADR-0372](0372-route-inspector-history-by-text-draft.md) | Route inspector history shortcuts by text draft | Proposed | 2026-12-19 |
+| [ADR-0373](0373-independent-particle-spawn-velocity-frames.md) | Independent particle spawn velocity frames | Proposed | 2026-12-19 |
+| [ADR-0374](0374-configurable-particle-ground-rest-speed.md) | Configurable particle ground rest speed | Proposed | 2026-12-19 |
+| [ADR-0375](0375-particle-billboard-render-pivots.md) | Particle billboard render pivots | Proposed | 2026-12-19 |
+| [ADR-0376](0376-visual-effect-anchor-step-start-poses.md) | Visual effect anchor step-start poses | Proposed | 2026-12-20 |
+| [ADR-0377](0377-visual-effect-preview-drives-a-stand-in-clip.md) | Visual effect preview drives a stand-in clip | Proposed | 2026-12-20 |
+| [ADR-0378](0378-visual-effects-drawn-at-the-render-time-of-their-clock.md) | Visual effects drawn at the render time of their clock | Proposed, amended by ADR-0379 | 2026-12-20 |
+| [ADR-0379](0379-a-placement-compensated-by-its-skeleton-is-cut-with-it.md) | A placement compensated by its skeleton is cut with it | Proposed, amended by ADR-0382 | 2026-12-21 |
+| [ADR-0380](0380-visual-effect-trail-element.md) | Visual effect trail element | Proposed | 2026-12-21 |
+| [ADR-0381](0381-editor-shows-and-lists-model-joints.md) | Editor shows and lists the joints of a model | Proposed | 2026-12-21 |
+| [ADR-0382](0382-a-placement-that-changes-its-animation-is-cut-whole.md) | A placement that changes its animation is cut whole | Proposed | 2026-12-21 |
+| [ADR-0383](0383-cutscene-preview-plays-companion-cutscenes.md) | Cutscene preview plays companion cutscenes | Proposed | 2026-12-22 |
+| [ADR-0384](0384-effect-mesh-rotation-flipbook-and-particle-rows.md) | Effect mesh rotation tracks, mesh flipbooks and particle rows | Proposed | 2026-12-22 |
+| [ADR-0385](0385-effect-anchors-root-axes-and-bone-walks.md) | Effect anchors take the axes of the target root, and draw their bone from bone walks | Proposed | 2026-12-22 |
+| [ADR-0386](0386-skinned-meshes-dissolve-with-a-glowing-edge.md) | Skinned meshes dissolve with a glowing edge | Proposed | 2026-12-22 |
+| [ADR-0387](0387-a-camera-shot-point-may-orbit-the-other-point.md) | A camera shot point may orbit the other point | Proposed | 2026-12-22 |
+| [ADR-0388](0388-catalogue-typed-game-data-with-explicit-schemas.md) | Catalogue typed game data with explicit schemas | Accepted | 2026-12-23 |
+| [ADR-0389](0389-documentation-categories-verification-line-and-coverage-tracker.md) | Documentation categories, verification line and coverage tracker (amends ADR-0173) | Proposed | 2026-12-22 |
 
 Renumbering of 2026-11-20: the two local camera records were numbered ADR-0144 and ADR-0145 until origin/main, which had published other decisions under those numbers, was merged. A camera record still written on an unmerged branch follows the same shift of three (0146 becomes 0149, 0147 becomes 0150).
 
@@ -356,3 +419,13 @@ Renumbering of 2026-12-13 (second): origin/main published the inspector adoption
 Renumbering of 2026-12-14: the inspector open points record was numbered ADR-0316 until origin/main, which had published the nearest-layer blending of skinned meshes under that number and the bone of a cutscene sound under ADR-0317, was merged; it is ADR-0318.
 
 Renumbering of 2026-12-14 (second): the record of seamless cube map filtering was numbered ADR-0157 until origin/main, which had published the vertex colour of skinned meshes under that number, was merged; it is ADR-0319.
+
+Renumbering of 2026-12-14 (eighth origin/main integration): the record of the interpolated drawing of logic steps was numbered ADR-0318 on the local main, which origin/main had meanwhile given to the inspector open points; it is ADR-0323.
+
+Renumbering of 2026-12-21: the three fog, depth warp and entity shift records were numbered ADR-0288, ADR-0289 and ADR-0290 until origin/main, which had published other decisions under ADR-0288 to ADR-0320, was merged; they are ADR-0321, ADR-0322 and ADR-0323, in the same order.
+
+Renumbering of 2026-12-23 (ninth origin/main integration): origin/main published other decisions under ADR-0319 to ADR-0344; the thirty-eight local records ADR-0319 to ADR-0360 (cutscene entity presence and camera follow, Hermite camera keys, run-time display rate, interpolated drawing, visual effect assets and their editor, game-driven camera tracks and shots, particle features, clip anchors, child entities, background mesh layer, render-time joints and tracks, inspector history, placement cuts, joints in the editor, companion cutscenes, effect anchors, dissolve, orbiting shot points) became ADR-0345 to ADR-0386, in the same order (each number plus 26), before origin/main was merged. The numbers 0330 to 0332 and 0335 were not used locally; every citation written on the local side follows, and the citations of the origin/main records are unchanged. A record still written on an unmerged branch under ADR-0361 or a later number follows the same shift of 26.
+
+Renumbering of 2026-12-23 (second): origin/main then published the screen animations and input commands record under ADR-0345; the thirty-eight local records ADR-0345 to ADR-0386 became ADR-0346 to ADR-0387, in the same order (each number plus 1), before origin/main 2a872be57 was merged. Together with the first renumbering of the day, the local ADR-0319 to ADR-0360 of before the ninth integration are ADR-0346 to ADR-0387 (each number plus 27). A record still written on an unmerged branch under ADR-0361 or a later number follows the same shift of 27.
+
+Renumbering of 2026-12-23 (third): the record of the documentation categories, the verification line and the coverage tracker was numbered ADR-0321 on its branch until origin/main, which had published the fog settings record under that number, was merged; it is ADR-0389.

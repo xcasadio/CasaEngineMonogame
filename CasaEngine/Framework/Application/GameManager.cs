@@ -24,6 +24,7 @@ public class GameManager
     private const string FontAssetType = "fnt";
     private const string ButtonsMappingAssetType = "buttonsmapping";
     private const string CutsceneAssetType = "cutscene";
+    private const string TextureAssetType = "texture";
 
     private readonly CasaEngineGame _game;
     private readonly AssetContentManager _assetContentManager;
@@ -74,6 +75,10 @@ public class GameManager
         {
             return;
         }
+
+#if CASAENGINE_FIRST_WORLD_UPDATE_PROBE
+        _game?.StartupUpdateProbe?.StopObserving();
+#endif
 
         if (_currentWorld != null)
         {
@@ -183,6 +188,9 @@ public class GameManager
 
         if (_isNewWorld)
         {
+#if CASAENGINE_FIRST_WORLD_UPDATE_PROBE
+            var loadingWorld = CurrentWorld;
+#endif
             // ADR-0087: the world's own virtual resolution is in force before its views and screens are built.
             _game.UseWorldVirtualResolution(CurrentWorld);
 
@@ -206,7 +214,22 @@ public class GameManager
             OnWorldChange();
             WorldLoaded?.Invoke(this, EventArgs.Empty);
             OpenFirstScreen(_game.ExecutionPolicy, GameSettings.ProjectSettings.FirstScreenName, CreateDataDrivenScreen);
+#if CASAENGINE_FIRST_WORLD_UPDATE_PROBE
+            var probe = _game.StartupUpdateProbe;
+            if (!_isNewWorld && ReferenceEquals(CurrentWorld, loadingWorld)
+                && probe?.BeforeWorldReady(loadingWorld, _game.ExecutionPolicy) == true)
+            {
+                TimeSpan before = gameTime.ElapsedGameTime;
+                DiscardLoadTime(_game.ExecutionPolicy, _game.LoadTimeDiscard);
+                probe.WorldReadyReset(before, gameTime.ElapsedGameTime);
+            }
+            else
+            {
+                DiscardLoadTime(_game.ExecutionPolicy, _game.LoadTimeDiscard);
+            }
+#else
             DiscardLoadTime(_game.ExecutionPolicy, _game.LoadTimeDiscard);
+#endif
         }
 
         float unscaledElapsedTime = GameTimeHelper.ConvertElapsedTimeToSeconds(gameTime);
@@ -214,6 +237,9 @@ public class GameManager
         _frameIndex++;
 
         FrameTime frameTime = GameTimeHelper.CreateFrameTime(gameTime, TimeScale, _scaledTotalTime, _frameIndex);
+#if CASAENGINE_FIRST_WORLD_UPDATE_PROBE
+        frameTime = _game?.StartupUpdateProbe?.ObserveUpdate(CurrentWorld, _game.ExecutionPolicy, frameTime) ?? frameTime;
+#endif
         CurrentWorld?.Update(frameTime);
 
         // ADR-0260: after the whole update, so that a cascade of disables (a parent entity, a script that switches several
@@ -443,7 +469,11 @@ public class GameManager
 
     /// <summary>What a data-driven screen asks of the game. <paramref name="game"/> is a parameter because <c>_game</c> is null in tests.</summary>
     internal UIScreenActionContext CreateScreenActionContext(IUIViewRuntime view, ScreenGameServices game)
-        => new()
+    {
+        // Only a view that reads its UI through a mapping has entries to ask about.
+        var root = game.HasUIInputMapping ? view as UIRoot : null;
+
+        return new()
         {
             ScreenExists = IsScreenAsset,
             WorldExists = IsWorldAsset,
@@ -459,7 +489,10 @@ public class GameManager
             DesignResolution = DesignResolutionOf(game.VirtualResolution),
             AcquireFont = assetIdOrName => game.HoldFont(FindFontAsset(assetIdOrName).Id),
             HasUIInputMapping = game.HasUIInputMapping,
+            InputExists = root != null ? root.InputExists : null,
+            WasInputPressed = root != null ? root.WasInputPressed : null,
         };
+    }
 
     /// <summary>
     /// Starts the fade a checked <c>fade_screen</c> action describes (ADR-0081). The layer goes first: it stays on the
@@ -540,6 +573,17 @@ public class GameManager
         return IsCataloguedAs(assetInfo, CutsceneAssetType)
             ? assetInfo
             : throw new InvalidOperationException($"No cutscene asset '{assetIdOrName}' is registered in this project.");
+    }
+
+    /// <summary>The texture asset (<c>.texture</c>) the name or id designates, for the mask of a screen transition (ADR-0343).</summary>
+    /// <exception cref="InvalidOperationException">The project has no such texture.</exception>
+    internal static AssetInfo FindTextureAsset(string assetIdOrName)
+    {
+        var assetInfo = FindAsset(assetIdOrName);
+
+        return IsCataloguedAs(assetInfo, TextureAssetType)
+            ? assetInfo
+            : throw new InvalidOperationException($"No texture asset '{assetIdOrName}' is registered in this project.");
     }
 
     private static AssetInfo FindAsset(string assetIdOrName)
@@ -728,6 +772,9 @@ public class GameManager
         Action<Scene.World.World, ViewManager> bootstrapViews,
         Action syncPlayerViewAssignments)
     {
+#if CASAENGINE_FIRST_WORLD_UPDATE_PROBE
+        _game?.StartupUpdateProbe?.StopObserving();
+#endif
         SetCurrentWorld(world);
         useWorldVirtualResolution(world);
 
@@ -760,6 +807,9 @@ public class GameManager
     {
         ArgumentNullException.ThrowIfNull(world);
 
+#if CASAENGINE_FIRST_WORLD_UPDATE_PROBE
+        _game?.StartupUpdateProbe?.StopObserving();
+#endif
         _worldToLoad = null;
         _isNewWorld = false;
         _worldToResume = null;

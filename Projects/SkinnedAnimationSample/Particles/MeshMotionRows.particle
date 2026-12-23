@@ -1,0 +1,185 @@
+{
+  "id": "343298d7-43b3-515d-8858-45fc6897bab9",
+  "name": "MeshMotionRows",
+  "type": "ParticleEffectAsset",
+  "version": 6,
+  "schema_version": 6,
+  "seed": 357,
+  "emitters": [
+    {
+      "name": "Two rows drawn at birth",
+      "enabled": true,
+      "duration": 2.0,
+      "looping": true,
+      "start_delay": 0.0,
+      "max_particles": 24,
+      "emission": {
+        "rate_over_time": 6.0,
+        "bursts": []
+      },
+      "shape": {
+        "shape_type": "Sphere",
+        "size": {
+          "x": 1.0,
+          "y": 1.0,
+          "z": 1.0
+        },
+        "radius": 1.0,
+        "angle_degrees": 25.0,
+        "emit_from_shell": false
+      },
+      "initial": {
+        "lifetime": {
+          "min": 1.5,
+          "max": 1.5
+        },
+        "speed": {
+          "min": 0.2,
+          "max": 0.45
+        },
+        "rotation": {
+          "min": 0.0,
+          "max": 360.0
+        },
+        "angular_velocity": {
+          "min": -90.0,
+          "max": 90.0
+        },
+        "size": {
+          "min": {
+            "x": 0.22,
+            "y": 0.22
+          },
+          "max": {
+            "x": 0.22,
+            "y": 0.22
+          }
+        },
+        "start_color": {
+          "color_keys": [
+            {
+              "time": 0.0,
+              "color": {
+                "r": 255,
+                "g": 255,
+                "b": 255,
+                "a": 255
+              }
+            },
+            {
+              "time": 1.0,
+              "color": {
+                "r": 255,
+                "g": 255,
+                "b": 255,
+                "a": 255
+              }
+            }
+          ],
+          "alpha_keys": []
+        }
+      },
+      "simulation": {
+        "simulation_space": "World",
+        "gravity": {
+          "x": 0.0,
+          "y": -9.81,
+          "z": 0.0
+        },
+        "gravity_scale": 0.0,
+        "drag": 0.0,
+        "size_over_lifetime": {
+          "keys": [
+            {
+              "time": 0.0,
+              "value": 1.0
+            },
+            {
+              "time": 1.0,
+              "value": 1.0
+            }
+          ]
+        },
+        "alpha_over_lifetime": {
+          "keys": [
+            {
+              "time": 0.0,
+              "value": 1.0
+            },
+            {
+              "time": 1.0,
+              "value": 1.0
+            }
+          ]
+        },
+        "velocity_over_lifetime": {
+          "keys": [
+            {
+              "time": 0.0,
+              "value": 1.0
+            },
+            {
+              "time": 1.0,
+              "value": 1.0
+            }
+          ]
+        },
+        "color_over_lifetime": {
+          "color_keys": [
+            {
+              "time": 0.0,
+              "color": {
+                "r": 255,
+                "g": 255,
+                "b": 255,
+                "a": 255
+              }
+            },
+            {
+              "time": 1.0,
+              "color": {
+                "r": 255,
+                "g": 255,
+                "b": 255,
+                "a": 255
+              }
+            }
+          ],
+          "alpha_keys": []
+        }
+      },
+      "renderer": {
+        "render_mode": "Billboard",
+        "texture_asset_id": "ac5ae9b7-beee-5b2a-8f79-ed1bfda8caea",
+        "flipbook": {
+          "columns": 4,
+          "rows": 2,
+          "frame_count": 4,
+          "random_start_frame": false,
+          "frames_per_second": 8.0,
+          "frame_over_lifetime": {
+            "keys": [
+              {
+                "time": 0.0,
+                "value": 0.0
+              },
+              {
+                "time": 1.0,
+                "value": 0.0
+              }
+            ]
+          },
+          "animation": "single_row",
+          "row_mode": "random"
+        },
+        "blend_mode": "Alpha",
+        "sort_mode": "None",
+        "depth_test": true,
+        "depth_write": false,
+        "render_queue": 3000,
+        "layer": 0,
+        "always_visible": false
+      }
+    }
+  ]
+}

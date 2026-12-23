@@ -1,6 +1,6 @@
 # Screenshots (`docs/images/`)
 
-Screenshots used by the documents of `docs/`. They come from the real editor or from a real demo, taken without manual intervention; none is drawn or retouched (ADR-0321).
+Screenshots used by the documents of `docs/`. They come from the real editor or from a real demo, taken without manual intervention; none is drawn or retouched (ADR-0389).
 
 - A screenshot lives in `engine/`, `editor/` or `tutorials/`, after the nature of the document that shows it, and is named `<system slug>-<name>.png`.
 - Each screenshot has one row in the table below. The row is the scenario: replaying it takes the screenshot again.

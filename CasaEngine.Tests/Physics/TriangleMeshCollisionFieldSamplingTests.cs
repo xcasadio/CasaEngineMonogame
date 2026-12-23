@@ -103,11 +103,75 @@ public class TriangleMeshCollisionFieldSamplingTests
         var position = new Vector3(3.3f, 5f, 4.4f);
         field.TrySampleGround(position, 10f, 1u, out _);
 
-        var before = GC.GetAllocatedBytesForCurrentThread();
+        var before = AllocationWindow.Start();
         for (var i = 0; i < 1000; i++)
         {
             field.TrySampleGround(position, 10f, out _);
             field.TrySampleGround(position, 10f, 1u, out _);
+        }
+
+        Assert.Equal(before, GC.GetAllocatedBytesForCurrentThread());
+    }
+
+    [Fact]
+    public void The_nearest_floor_query_returns_a_floor_above_the_position()
+    {
+        var field = new TriangleMeshCollisionField(TriangleMeshTestData.StackedSquares([0f, 1f]));
+
+        Assert.True(field.TrySampleNearestGround(new Vector3(1.5f, 0.5f, 0.8f), 0.5f, float.MaxValue, 0u, out var sample));
+        Assert.Equal(1f, sample.GroundHeight);
+        Assert.Equal(Vector3.UnitZ, sample.Normal);
+        Assert.True(sample.IsWalkable);
+        Assert.Equal(2, sample.TriangleId);
+        //  TrySampleGround keeps its rule: never a floor above the position.
+        Assert.True(field.TrySampleGround(new Vector3(1.5f, 0.5f, 0.8f), float.MaxValue, out var ground));
+        Assert.Equal(0, ground.TriangleId);
+        //  Out of the bounds, or outside the mesh.
+        Assert.False(field.TrySampleNearestGround(new Vector3(1.5f, 0.5f, 0.8f), 0.1f, 0.5f, 0u, out var none));
+        Assert.False(none.HasGround);
+        Assert.False(field.TrySampleNearestGround(new Vector3(3f, 0.5f, 0.8f), 10f, 10f, 0u, out _));
+    }
+
+    [Fact]
+    public void The_nearest_floor_query_reports_an_inactive_or_masked_floor_as_not_walkable_like_sampling()
+    {
+        var field = new TriangleMeshCollisionField(TriangleMeshTestData.StackedSquares([0f, 1f]));
+        var position = new Vector3(1.5f, 0.5f, 0.8f);
+
+        field.SetTriangleActive(2, false);
+        Assert.True(field.TrySampleNearestGround(position, 10f, 10f, 0u, out var inactive));
+        Assert.Equal(2, inactive.TriangleId);
+        Assert.False(inactive.IsWalkable);
+
+        field.SetTriangleActive(2, true);
+        field.SetTriangleMask(2, 0x04);
+        Assert.True(field.TrySampleNearestGround(position, 10f, 10f, 0x04u, out var masked));
+        Assert.Equal(2, masked.TriangleId);
+        Assert.False(masked.IsWalkable);
+        Assert.True(field.TrySampleNearestGround(position, 10f, 10f, 0x01u, out var other));
+        Assert.True(other.IsWalkable);
+    }
+
+    [Fact]
+    public void The_nearest_floor_query_rejects_a_negative_or_undefined_bound()
+    {
+        var field = new TriangleMeshCollisionField(TriangleMeshTestData.StackedSquares([0f, 1f]));
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => field.TrySampleNearestGround(Vector3.One, -1f, 1f, 0u, out _));
+        Assert.Throws<ArgumentOutOfRangeException>(() => field.TrySampleNearestGround(Vector3.One, 1f, float.NaN, 0u, out _));
+    }
+
+    [Fact]
+    public void The_nearest_floor_query_allocates_nothing()
+    {
+        var field = new TriangleMeshCollisionField(CollisionTriangleMeshGridTests.CreateJitteredGrid(8, seed: 3));
+        var position = new Vector3(3.3f, 5f, 4.4f);
+        field.TrySampleNearestGround(position, 10f, 10f, 1u, out _);
+
+        var before = AllocationWindow.Start();
+        for (var i = 0; i < 1000; i++)
+        {
+            field.TrySampleNearestGround(position, 10f, float.MaxValue, 1u, out _);
         }
 
         Assert.Equal(before, GC.GetAllocatedBytesForCurrentThread());

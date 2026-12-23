@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using CasaEngine.Core.Logging;
+using CasaEngine.Core.Serialization;
 using CasaEngine.EditorServices;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
@@ -18,6 +19,8 @@ namespace CasaEngine.Tests.Scene;
 public class CutsceneBindingComponentTests
 {
     private static readonly Guid CutsceneId = Guid.Parse("00000000-0000-0000-0000-00000000b310");
+    private static readonly Guid FirstCompanionId = Guid.Parse("00000000-0000-0000-0000-00000000b356");
+    private static readonly Guid SecondCompanionId = Guid.Parse("00000000-0000-0000-0000-00000000b357");
 
     private static JObject SavedComponent(CutsceneBindingComponent binding)
     {
@@ -164,5 +167,148 @@ public class CutsceneBindingComponentTests
 
         Assert.Equal(new[] { "target" }, binding.Roles.Keys);
         Assert.Equal(new[] { "reach" }, binding.Parameters.Keys);
+    }
+    private static CutsceneBindingComponent WithCompanions()
+    {
+        var binding = NewBinding();
+        binding.AddCompanion(FirstCompanionId);
+        binding.AddCompanion(SecondCompanionId, -1.25f);
+        return binding;
+    }
+
+    [Fact]
+    public void Companions_RoundTripInTheirOrder_WithTheirStarts()
+    {
+        var loaded = Loaded(SavedComponent(WithCompanions()));
+
+        Assert.Equal(
+            new[] { new CutscenePreviewCompanion(FirstCompanionId, 0f), new CutscenePreviewCompanion(SecondCompanionId, -1.25f) },
+            loaded.Companions);
+    }
+
+    [Fact]
+    public void Save_WritesNoCompanionKey_WhenThereIsNone_AndNoStartOfZero()
+    {
+        var withoutCompanions = ComponentNode(SavedComponent(NewBinding()));
+        Assert.Null(withoutCompanions[CutsceneBindingComponent.CompanionsKey]);
+
+        var companions = (JArray)ComponentNode(SavedComponent(WithCompanions()))[CutsceneBindingComponent.CompanionsKey]!;
+        Assert.Equal(2, companions.Count);
+        Assert.Null(companions[0][CutsceneBindingComponent.CompanionStartSecondsKey]);
+        Assert.Equal(-1.25f, companions[1][CutsceneBindingComponent.CompanionStartSecondsKey]!.Value<float>());
+        Assert.Equal(FirstCompanionId, companions[0][CutsceneBindingComponent.CutsceneAssetIdKey]!.GetGuid());
+    }
+
+    [Fact]
+    public void AFileWithoutCompanions_IsSavedAsItWas()
+    {
+        // The entity gets a new id when it is loaded: the component nodes are compared, without the ids.
+        var first = SavedComponent(NewBinding());
+        var second = SavedComponent(Loaded(first));
+        var firstComponent = WithoutIds(ComponentNode(first));
+        var secondComponent = WithoutIds(ComponentNode(second));
+
+        Assert.True(JToken.DeepEquals(firstComponent, secondComponent), secondComponent.ToString());
+    }
+
+    private static JObject WithoutIds(JObject node)
+    {
+        var copy = (JObject)node.DeepClone();
+        foreach (var id in copy.Descendants().OfType<JProperty>().Where(property => property.Name == "id").ToList())
+        {
+            id.Remove();
+        }
+
+        return copy;
+    }
+
+    [Fact]
+    public void Load_LeavesOutAndReportsInvalidCompanions_WithTheirIndex()
+    {
+        var entityNode = SavedComponent(WithCompanions());
+        var companions = (JArray)ComponentNode(entityNode)[CutsceneBindingComponent.CompanionsKey]!;
+        companions.Add(new JObject { [CutsceneBindingComponent.CutsceneAssetIdKey] = Guid.Empty.ToString() });
+        companions.Add(new JObject { [CutsceneBindingComponent.CutsceneAssetIdKey] = CutsceneId.ToString() });
+        companions.Add(new JObject { [CutsceneBindingComponent.CutsceneAssetIdKey] = FirstCompanionId.ToString() });
+        companions.Add(new JObject
+        {
+            [CutsceneBindingComponent.CutsceneAssetIdKey] = Guid.NewGuid().ToString(),
+            [CutsceneBindingComponent.CompanionStartSecondsKey] = "soon",
+        });
+        companions.Add(new JObject { [CutsceneBindingComponent.CutsceneAssetIdKey] = "not a guid" });
+        companions.Add(3);
+
+        var logger = new CapturingLogger();
+        Logs.AddLogger(logger);
+        CutsceneBindingComponent loaded;
+        try
+        {
+            loaded = Loaded(entityNode);
+        }
+        finally
+        {
+            Logs.Close();
+        }
+
+        Assert.Equal(new[] { FirstCompanionId, SecondCompanionId }, loaded.Companions.Select(companion => companion.CutsceneAssetId));
+        Assert.Equal(6, logger.Warnings.Count);
+        for (int index = 2; index < 8; index++)
+        {
+            Assert.Contains(logger.Warnings, warning => warning.Contains($"companion {index} ", StringComparison.Ordinal));
+        }
+
+        Assert.Contains(logger.Warnings, warning => warning.Contains("empty", StringComparison.Ordinal));
+        Assert.Contains(logger.Warnings, warning => warning.Contains("the bound cutscene itself", StringComparison.Ordinal));
+        Assert.Contains(logger.Warnings, warning => warning.Contains("already a companion", StringComparison.Ordinal));
+        Assert.Contains(logger.Warnings, warning => warning.Contains("'soon' is not a finite number", StringComparison.Ordinal));
+        Assert.Contains(logger.Warnings, warning => warning.Contains("not a GUID", StringComparison.Ordinal));
+        Assert.Contains(logger.Warnings, warning => warning.Contains("not an object", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void CompanionSetters_RefuseInvalidEntries()
+    {
+        var binding = WithCompanions();
+
+        Assert.Throws<ArgumentException>(() => binding.AddCompanion(Guid.Empty));
+        Assert.Throws<ArgumentException>(() => binding.AddCompanion(CutsceneId));
+        Assert.Throws<ArgumentException>(() => binding.AddCompanion(FirstCompanionId));
+        Assert.Throws<ArgumentException>(() => binding.AddCompanion(Guid.NewGuid(), float.NaN));
+        Assert.Throws<ArgumentException>(() => binding.SetCompanionStart(0, float.PositiveInfinity));
+        Assert.Throws<ArgumentException>(() => binding.SetCompanionCutscene(0, SecondCompanionId));
+        Assert.Throws<ArgumentOutOfRangeException>(() => binding.SetCompanionStart(2, 1f));
+        Assert.Throws<ArgumentOutOfRangeException>(() => binding.RemoveCompanionAt(-1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => binding.MoveCompanion(0, 2));
+        Assert.Equal(2, binding.Companions.Count);
+    }
+
+    [Fact]
+    public void CompanionSetters_ChangeMoveAndRemoveOneEntry()
+    {
+        var binding = WithCompanions();
+        var third = Guid.NewGuid();
+
+        binding.SetCompanionStart(0, 2f);
+        binding.SetCompanionCutscene(1, third);
+        binding.SetCompanionCutscene(0, FirstCompanionId);
+        binding.MoveCompanion(1, 0);
+
+        Assert.Equal(new[] { new CutscenePreviewCompanion(third, -1.25f), new CutscenePreviewCompanion(FirstCompanionId, 2f) }, binding.Companions);
+
+        binding.RemoveCompanionAt(0);
+
+        Assert.Equal(new[] { new CutscenePreviewCompanion(FirstCompanionId, 2f) }, binding.Companions);
+    }
+
+    [Fact]
+    public void Clone_KeepsTheCompanions_InAListOfItsOwn()
+    {
+        var binding = WithCompanions();
+
+        var clone = binding.Clone();
+        binding.RemoveCompanionAt(0);
+
+        Assert.Equal(2, clone.Companions.Count);
+        Assert.Equal(FirstCompanionId, clone.Companions[0].CutsceneAssetId);
     }
 }

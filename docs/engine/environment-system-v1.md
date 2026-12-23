@@ -1,8 +1,8 @@
 # Environment System V1
 
 > **Status:** Implemented
-> **Verified against:** `82f80707d`
-> **Verification:** code, demo, manual check missing
+> **Verified against:** `5dce7cc7`
+> **Verification:** manual check missing
 > **Summary:** Per-world environment (`WorldEnvironmentSettings`), its per-view resolution with an optional override, the shader bindings, the editor authoring and the `EnvironmentShowcaseDemo`; also lists the environment sources and the limits that remain for `lit-diffuse`.
 > **Code:** `CasaEngine/Framework/Rendering/Environment/` (`WorldEnvironmentSettings`, `EnvironmentResolver`, `EnvironmentShaderBinder`), `CasaEngine.Demos/Demos/EnvironmentShowcaseDemo.cs`
 
@@ -39,6 +39,8 @@ Parameters (JSON keys of `WorldEnvironmentSettings.Save`):
 - `ambient_source` (written only when it differs from `Auto`, see `lit-ambient-and-ambient-source.md`)
 - `shadows` (see `shadow-settings.md`)
 - `color_pipeline` (omitted while every field has its default value, see `color-pipeline.md`)
+- `fog` (omitted while every field has its default value, see `fog.md`)
+- `depth_warp` (omitted while every field has its default value, see `depth-warp.md`)
 
 The cubemaps can also be runtime `TextureCube` objects assigned directly (`BackgroundCubemap`, `SpecularEnvironmentCubemap`).
 
@@ -64,6 +66,7 @@ Concrete implementation:
 The editor supports:
 - selecting the `WorldRoot` in the hierarchy (`EditorSelectionKind.WorldRoot`)
 - a world inspector (`EntityDetailsPanel`) for the environment parameters
+  (including the `Fog` and `Depth Warp` sections, see `fog.md` and `depth-warp.md`)
 - undo/redo and dirty state through the editor world history
 - persistence of the parameters in the world serializer of the editor
 

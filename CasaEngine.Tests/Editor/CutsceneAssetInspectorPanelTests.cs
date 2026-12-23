@@ -496,6 +496,16 @@ public sealed class CutsceneAssetInspectorPanelTests : IDisposable
     }
 
     [Fact]
+    public void SendPreviewSignal_WithoutAPreview_ReturnsFalse()
+    {
+        var rig = Open();
+
+        Assert.False(rig.Panel.SendPreviewSignal("answered"));
+        Assert.False(rig.Panel.SendPreviewSignal(string.Empty));
+        Assert.Null(rig.Panel.Preview);
+    }
+
+    [Fact]
     public void SimulatePreviewInput_WithoutAPreview_ReturnsFalseAndDoesNothing()
     {
         var rig = Open();

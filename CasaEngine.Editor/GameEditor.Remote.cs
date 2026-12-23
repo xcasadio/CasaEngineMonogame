@@ -235,16 +235,11 @@ public partial class GameEditor
 
         public void RefreshWorldViews() => _editor.RefreshWorldSelectionViews();
 
-        /// <summary>
-        /// <see cref="GameEditor.SaveCurrentProject"/> reports its failures only in the log; a world still marked
-        /// modified afterwards means something was not written (plan P10).
-        /// </summary>
         public bool SaveProject(out string error)
         {
-            _editor.SaveCurrentProject();
-            if (_editor._editorDirtyState.IsDirty(EditorRemoteEditCommands.WorldContext))
+            if (!_editor.SaveCurrentProject() || _editor._editorDirtyState.IsDirty(EditorRemoteEditCommands.WorldContext))
             {
-                error = "The world still has unsaved changes after the save: see logs.read for the reason.";
+                error = "The project could not be saved: see logs.read for the reason.";
                 return false;
             }
 
@@ -507,6 +502,24 @@ public partial class GameEditor
             }
 
             return panel.TryApplyPropertyValue(property, rawValue, validate, out error);
+        }
+
+        public Controls.MaterialAssetInspectorPanel.RenderStateSnapshot? GetMaterialRenderStates(Guid assetId)
+        {
+            string panelId = EditorPanelIds.MaterialAssetDocumentPrefix + assetId.ToString("N");
+            return _editor._materialInspectorPanels.TryGetValue(panelId, out var panel) ? panel.GetRenderStates() : null;
+        }
+
+        public bool TrySetMaterialRenderStates(Guid assetId, Controls.MaterialAssetInspectorPanel.RenderStateSnapshot states, out string error)
+        {
+            string panelId = EditorPanelIds.MaterialAssetDocumentPrefix + assetId.ToString("N");
+            if (!_editor._materialInspectorPanels.TryGetValue(panelId, out var panel))
+            {
+                error = "The material is not open.";
+                return false;
+            }
+
+            return panel.TryApplyRenderStates(states, out error);
         }
 
         public void SaveAssetCatalog() => EditorAssetCatalogService.Save();

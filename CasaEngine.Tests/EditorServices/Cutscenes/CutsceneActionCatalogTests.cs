@@ -27,11 +27,13 @@ public sealed class CutsceneActionCatalogTests
     }
 
     [Fact]
-    public void Kinds_ContainEveryActionTypeOnceWithACategory()
+    public void Kinds_ContainEveryActionTypeOnceWithACategory_ButTheDeprecatedFrameActions()
     {
         var kindTypes = CutsceneActionCatalog.Kinds.Select(kind => kind.Type).ToList();
 
-        Assert.Equal(AllTypes.OrderBy(type => type), kindTypes.OrderBy(type => type));
+        // The add menu no longer offers WaitFrames and FadeScreenFrames (ADR-0341); Create still builds them, below.
+        var offered = AllTypes.Where(type => type is not (CutsceneActionTypes.WaitFrames or CutsceneActionTypes.FadeScreenFrames));
+        Assert.Equal(offered.OrderBy(type => type), kindTypes.OrderBy(type => type));
         Assert.Equal(kindTypes.Count, kindTypes.Distinct().Count());
         Assert.All(CutsceneActionCatalog.Kinds, kind => Assert.False(string.IsNullOrWhiteSpace(kind.Category)));
         Assert.Equal("Sprites / MoveSprite", CutsceneActionCatalog.Kinds.Single(kind => kind.Type == "MoveSprite").DisplayName);
@@ -56,7 +58,9 @@ public sealed class CutsceneActionCatalogTests
     public void Create_AppliesTheStartingValuesOfRepeatAndWaitFrames()
     {
         Assert.Equal(1, ((RepeatCutsceneActionData)CutsceneActionCatalog.Create("Repeat")).Count);
+#pragma warning disable CS0618 // The deprecated frame actions (ADR-0341) stay editable.
         Assert.Equal(1, ((WaitFramesCutsceneActionData)CutsceneActionCatalog.Create("WaitFrames")).Frames);
+#pragma warning restore CS0618
         Assert.Equal(1f, ((PlaySoundCutsceneActionData)CutsceneActionCatalog.Create("PlaySound")).Volume);
     }
 
@@ -145,13 +149,18 @@ public sealed class CutsceneActionCatalogTests
             ["StartVideoSprite"] = "StartVideoSprite  (none)",
             ["PlayCameraTrack"] = "PlayCameraTrack  (none)",
             ["StartCameraTrack"] = "StartCameraTrack  (none)",
+            ["CameraShot"] = "CameraShot  (none)",
             ["ExitOnInput"] = "ExitOnInput  (none): (none) → (none)",
             ["Event"] = "Event  (none)",
+            ["WaitSignal"] = "WaitSignal  (none)",
             ["PlayClip"] = "PlayClip  (none): (none)",
             ["FaceEntity"] = "FaceEntity  (none) → (none)",
             ["MoveRelative"] = "MoveRelative  (none) → (none)",
             ["MoveBy"] = "MoveBy  (none)",
             ["RestoreTransform"] = "RestoreTransform  (none)",
+            ["SetVisible"] = "SetVisible  (none) → ?",
+            ["FadeEntity"] = "FadeEntity  (none) → ? over 0 s",
+            ["PlayEffect"] = "PlayEffect  (none)",
         };
 
         foreach (string type in AllTypes)

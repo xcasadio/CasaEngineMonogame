@@ -75,6 +75,17 @@ internal static class DemoInput
             && game.InputComponent.GamePadManager.GetGamePad(mapping.GamePadNumber).ButtonPressed(mapping.AlternativeKeyButton.GamePadButton);
     }
 
+    /// <summary>The value of the analog action <paramref name="action"/>, 0 while the game window is inactive.</summary>
+    public static float Value(CasaEngineGame game, string action)
+    {
+        if (game == null || !game.IsActive)
+        {
+            return 0f;
+        }
+
+        return Get(game, action).Value;
+    }
+
     /// <summary>True on the frame the key or the button of <paramref name="action"/> goes down.</summary>
     public static bool WasPressed(CasaEngineGame game, string action)
     {

@@ -1,8 +1,8 @@
 # Architecture
 
 > **Status:** Partial
-> **Verified against:** `6ca39ee7d`
-> **Verification:** code, build, editor
+> **Verified against:** `531d3c42`
+> **Verification:** manual check missing
 > **Summary:** Layered architecture of the UI screen editor: screen asset, document model, XAML parser/serializer, preview builder, editor services and MGUI panels, with the allowed and forbidden dependencies. The deferred V1 decisions are in the design notes.
 > **Code:** `CasaEngine.EditorServices/ScreenEditor/`, `CasaEngine/Framework/UI/MGUI/UIScreenAsset.cs`, `CasaEngine.Editor/Controls/UIScreen*Panel.cs`
 
@@ -29,7 +29,7 @@ Responsibility:
 - reference the XAML source file and the minimal editing metadata
 - fit in the asset catalog and in the open/save/reload cycle of the project
 
-Content (JSON keys read by `UIScreenAsset.Load`): `source_xaml_file` (`SourceXamlFile`), `theme_name` (`ThemeName`), `preview_resolution` (`PreviewResolution`, default 1920x1080), `resource_files` (`ResourceFiles`), `design_time_data_file` (`DesignTimeDataFile`, read by the editor only). It also carries the data-driven screen fields (commands, focus, fonts, modal) read by `DataDrivenScreen`; they do not concern editing.
+Content (JSON keys read by `UIScreenAsset.Load`): `source_xaml_file` (`SourceXamlFile`), `theme_name` (`ThemeName`), `preview_resolution` (`PreviewResolution`, default 1920x1080), `resource_files` (`ResourceFiles`), `design_time_data_file` (`DesignTimeDataFile`, read by the editor only). It also carries the data-driven screen fields (commands, focus, fonts, modal) read by `DataDrivenScreen`; they do not concern editing, except `ui_animations` and `input_commands` (ADR-0345): the editor keeps them on save and the preview can play a declared animation.
 
 This layer does not contain the editable screen tree nor the preview logic, and does not depend on the MGUI runtime controls.
 

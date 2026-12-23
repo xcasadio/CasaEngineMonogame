@@ -125,6 +125,49 @@ public class SkinnedMeshComponentFootLockTests
     }
 
     [Fact]
+    public void AnEntityShift_MovesThePinsWithTheEntity_SoTheFootStaysLocked()
+    {
+        var component = CreateComponentWithSlidingAnkleClip(out var controller);
+        component.AttachFootLock(controller, contacts => contacts[0] = true);
+        component.PlayAnimation(0);
+        for (var frame = 0; frame < 10; frame++)
+        {
+            component.Update(1f / 60f);
+        }
+
+        var before = controller.GetFootState(0);
+        Assert.True(before.IsLocked);
+        var offset = new Vector3(300f, 0f, -80f);
+
+        // The world moves the transform of the entity first, then tells each component.
+        component.LocalPosition += offset;
+        component.OnEntityShifted(offset);
+
+        var after = controller.GetFootState(0);
+        AssertVectorNear(before.LockedWorldPosition + offset, after.LockedWorldPosition, 0.001f);
+        AssertVectorNear(before.AnimatedWorldPosition + offset, after.AnimatedWorldPosition, 0.001f);
+        Assert.True(after.IsLocked);
+
+        // The next update measures the slide from the shifted pin: it did not grow by the length of the shift.
+        component.Update(1f / 60f);
+        var next = controller.GetFootState(0);
+        Assert.True(next.IsLocked);
+        Assert.InRange(next.SlideDistance, 0f, before.SlideDistance + 2f);
+    }
+
+    [Fact]
+    public void AnEntityShift_WithoutAFootLock_DoesNothing()
+    {
+        var component = CreateComponentWithSlidingAnkleClip(out _);
+        component.PlayAnimation(0);
+        component.Update(1f / 60f);
+
+        component.OnEntityShifted(new Vector3(300f, 0f, -80f));
+
+        Assert.Null(component.FootLockController);
+    }
+
+    [Fact]
     public void AttachFootLock_RejectsNullArguments()
     {
         var component = CreateComponentWithSlidingAnkleClip(out var controller);

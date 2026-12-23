@@ -98,6 +98,35 @@ public class CharacterControllerSettingsTests
         Assert.Throws<InvalidOperationException>(() => new CharacterControllerSettings().Load(new JObject { ["field_move_mode"] = "Hover" }));
         Assert.Throws<InvalidOperationException>(() => new CharacterControllerSettings().Load(new JObject { ["field_move_mode"] = "1" }));
         Assert.Throws<InvalidOperationException>(() => new CharacterControllerSettings { FieldMoveMode = (CharacterFieldMoveMode)7 }.Validate());
+        Assert.Throws<InvalidOperationException>(() => new CharacterControllerSettings { FieldMoveMode = (CharacterFieldMoveMode)(-1) }.Validate());
+    }
+
+    [Fact]
+    public void Validate_AcceptsEveryFieldMoveMode()
+    {
+        // Validate lists the members explicitly; a member added to the enum but not to Validate fails here.
+        foreach (var mode in Enum.GetValues<CharacterFieldMoveMode>())
+        {
+            new CharacterControllerSettings { FieldMoveMode = mode }.Validate();
+        }
+    }
+
+    [Fact]
+    public void FieldGroundSelection_DefaultsToAtOrBelowProbe_LoadsByName_Clones_AndRejectsUnknownValues()
+    {
+        Assert.Equal(CharacterFieldGroundSelection.AtOrBelowProbe, new CharacterControllerSettings().FieldGroundSelection);
+
+        var settings = new CharacterControllerSettings();
+        settings.Load(new JObject());
+        Assert.Equal(CharacterFieldGroundSelection.AtOrBelowProbe, settings.FieldGroundSelection);
+
+        settings.Load(new JObject { ["field_ground_selection"] = "NearestToFoot" });
+
+        Assert.Equal(CharacterFieldGroundSelection.NearestToFoot, settings.FieldGroundSelection);
+        Assert.Equal(CharacterFieldGroundSelection.NearestToFoot, settings.Clone().FieldGroundSelection);
+        Assert.Throws<InvalidOperationException>(() => new CharacterControllerSettings().Load(new JObject { ["field_ground_selection"] = "Highest" }));
+        Assert.Throws<InvalidOperationException>(() => new CharacterControllerSettings().Load(new JObject { ["field_ground_selection"] = "1" }));
+        Assert.Throws<InvalidOperationException>(() => new CharacterControllerSettings { FieldGroundSelection = (CharacterFieldGroundSelection)5 }.Validate());
     }
 
     [Fact]

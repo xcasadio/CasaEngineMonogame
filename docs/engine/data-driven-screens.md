@@ -1,12 +1,12 @@
 # Data-driven screens
 
 > **Status:** Implemented
-> **Verified against:** `6ca39ee7d`
-> **Verification:** code, build, tests, manual check missing
-> **Summary:** How a project with no gameplay DLL opens XAML screens, wires buttons to data-declared command actions, navigates with a UI input mapping, fades, plays videos and chains timed screens from a startup cutscene.
+> **Verified against:** `d3493352c`
+> **Verification:** manual check missing
+> **Summary:** How a project with no gameplay DLL opens XAML screens, wires buttons to data-declared command actions, navigates with a UI input mapping, fades, animates its elements, plays named animation trees, starts commands on inputs, plays videos and chains timed screens from a startup cutscene.
 > **Code:** `CasaEngine/Framework/UI/DataDrivenScreen.cs`, `CasaEngine/Framework/UI/MGUI/UIScreenAsset.cs`, `CasaEngine/Framework/UI/UINavigationInput.cs`, `GameManager.OpenFirstScreen`
 
-The system as a whole (stack, bases, world UI, scaling) is in [UI screens](ui-screens.md); this page is the data-driven part. A project with no gameplay DLL can open a XAML screen, wire its buttons to actions and change world from its data alone. The decisions are ADR-0078, ADR-0079, ADR-0080, ADR-0081 and ADR-0082. `Projects/SampleProject` is the working example, and `Projects/PixelUiSample` adds a design resolution, a bitmap font, its own keys, a screen fade, a subtractive image, a fade when a screen opens and a marker on the focused button.
+The system as a whole (stack, bases, world UI, scaling) is in [UI screens](ui-screens.md); this page is the data-driven part. A project with no gameplay DLL can open a XAML screen, wire its buttons to actions and change world from its data alone. The decisions are ADR-0078, ADR-0079, ADR-0080, ADR-0081, ADR-0082, ADR-0334, ADR-0335, ADR-0336, ADR-0337 and ADR-0338. `Projects/SampleProject` is the working example, and `Projects/PixelUiSample` adds a design resolution, a bitmap font, its own keys, a screen fade, a subtractive image, a fade when a screen opens, choices that fade and slide in after it, a marker on the focused button hidden during waits, several inputs per action and a title that navigates up and down only.
 
 A project with a DLL keeps every existing path: a `XamlUIScreenBase` subclass reads none of the fields below. `FirstScreenName` applies to every project, though: a value left in a project with a DLL opens that screen, and one that names no screen stops the game when the first world loads.
 
@@ -49,9 +49,11 @@ A `.uiscreen` has optional fields besides its XAML source. A field left out keep
 - `default_focus`: the name of the XAML element that takes the keyboard focus. Left out, MGUI decides, except when another screen holds the focus: the first button able to take it does.
 - `fonts`: the catalogue names or ids of the `.fnt` assets the screen holds for its lifetime. See [Pixel screens](#pixel-screens).
 - `ui_commands`: the commands the screen offers. A command name is unique within a screen, and two screens may use the same name.
-- `focus_wrap`, `cancel_command`, `move_command`: how the screen reacts to navigation. See [Navigation](#navigation).
-- `on_open_command`: the name of a command that starts when the screen loads, before its first frame. It accepts only `play_sound`, `fade_screen` and `wait_fade`: the screen is not on the stack yet, so anything else is refused at load (ADR-0082). A `wait_fade` here blocks the screen until the fade ends, like any wait. A fade started here shows `from` on its first frame on a project's first screen only: a screen opened by `open_screen` opens on a frame with a normal elapsed time, so its fade shows a first step at once, see [Fades](#fades). The command starts at load because every way of opening a screen goes through it, so the fade runs from the frame the screen opens, whichever way it opened. A first screen gets its first `Update` before its first frame, and a screen opened by `open_screen` gets it on the frame it opens, inside the loop that ran the action, except when the same list of actions closes the screen that opens it (D10, see [Limits](#limits)). Whether the window of a screen opened by `open_screen` is first drawn on the frame of the action or on the next one is an open question, see [Limits](#limits).
+- `focus_wrap`, `cancel_command`, `move_command`, `navigation_directions`: how the screen reacts to navigation. See [Navigation](#navigation).
+- `on_open_command`: the name of a command that starts when the screen loads, before its first frame. It accepts only `play_sound`, `fade_screen`, `wait_fade`, `animate`, `wait_animations` and `play_animation`: the screen is not on the stack yet, so anything else is refused at load (ADR-0082, ADR-0334, ADR-0345). A `wait_fade` or a `wait_animations` here blocks the screen until the fade ends, like any wait. A fade started here shows `from` on its first frame on a project's first screen only: a screen opened by `open_screen` opens on a frame with a normal elapsed time, so its fade shows a first step at once, see [Fades](#fades). The command starts at load because every way of opening a screen goes through it, so the fade runs from the frame the screen opens, whichever way it opened. A first screen gets its first `Update` before its first frame, and a screen opened by `open_screen` gets it on the frame it opens, inside the loop that ran the action, except when the same list of actions closes the screen that opens it (D10, see [Limits](#limits)). Whether the window of a screen opened by `open_screen` is first drawn on the frame of the action or on the next one is an open question, see [Limits](#limits).
+- `ui_animations`, `input_commands`: named animations and inputs that start commands. See [Screen animations and input commands](#screen-animations-and-input-commands).
 - `focus_markers`: pairs `{ "element": "btnStart", "marker": "cursorStart" }` of XAML names. The marker is visible only while the element holds the keyboard focus, and it keeps its place when hidden. A marker can sit beside its button on a `Canvas` or inside the button, and one element can have several markers. The load refuses a marker named by two pairs, because only the last pair would drive it, and a marker that is, or contains, the element of any pair, its own or another one: hiding it would hide that element too and take its keyboard input. `CanHandleInputsWhileHidden` does not lift this refusal (ADR-0082).
+- `hide_focus_markers_while_blocked`: `true` hides every marker of `focus_markers` while a list of this screen waits, see [Fades](#fades). `false` by default, and written back only when `true` (ADR-0335).
 
 A button reaches a command with its existing XAML property, also shown in the screen editor's inspector:
 
@@ -63,7 +65,7 @@ A button with no `CommandName` is legal and does nothing.
 
 ## Actions
 
-A command runs its actions in order, on the `Update` that follows the click or the Enter key. A list has no conditions, and the only thing it can wait for is a screen fade.
+A command runs its actions in order, on the `Update` that follows the click or the Enter key. A list has no conditions, and the only things it can wait for are a screen fade and the element animations of its screen.
 
 | `type` | `target` | Effect |
 |---|---|---|
@@ -74,6 +76,9 @@ A command runs its actions in order, on the `Update` that follows the click or t
 | `quit` | None | Quits the game |
 | `fade_screen` | None | Starts a screen fade. See [Fades](#fades) |
 | `wait_fade` | None | Holds the rest of the list until no fade runs |
+| `animate` | XAML element name | Animates one property of that element. See [Element animations](#element-animations) |
+| `wait_animations` | None | Holds the rest of the list until no animation started by an `animate` of this screen runs |
+| `play_animation` | Name of an animation declared in `ui_animations` | Starts the animation and goes on at once. See [Screen animations and input commands](#screen-animations-and-input-commands) |
 
 ## Fades
 
@@ -97,15 +102,19 @@ A command runs its actions in order, on the `Update` that follows the click or t
 
 `wait_fade` waits for any fade of the service, not only the one of its own list. With no fade running it goes straight on.
 
-Only `play_sound` and `fade_screen` can come before a `wait_fade`, along with another `wait_fade`. What comes after it is free. `close_screen`, `change_world`, `quit` and an `open_screen` that opens a modal screen would leave nothing to resume the list, so the file is refused rather than the list dying with no sign. An `open_screen` that opens a non-modal screen would not stop the list, and is refused all the same: the check reads the type of the action, not the screen it opens.
+Only `play_sound`, `fade_screen`, `animate` and `play_animation` can come before a `wait_fade` or a `wait_animations`, along with another wait. What comes after it is free. `close_screen`, `change_world`, `quit` and an `open_screen` that opens a modal screen would leave nothing to resume the list, so the file is refused rather than the list dying with no sign. An `open_screen` that opens a non-modal screen would not stop the list, and is refused all the same: the check reads the type of the action, not the screen it opens.
 
 While a list waits:
 
 - no command runs: a second confirm, a Cancel and a focus move are dropped;
+- the mouse presses nothing, gives no focus and scrolls nothing: a press and a wheel turn are marked as handled before any window sees them, so a button pressed during the wait and released after it runs nothing (ADR-0335). Hovering goes on and moves no focus;
 - the keyboard and the gamepad run nothing and move no focus, for as long as the waiting screen is at the top, so a focus that exists stays where it is. With nothing focused, a key or a button still gives the focus, as outside a wait, and the marker of that element shows, because MGUI's input mode and auto-focus do not stop. That the input mode and the auto-focus go on is what MGUI documents for `MGDesktop.IsNavigationInputSuspended` ("with nothing focused, a key or a button gives the focus"), and the raw navigation path of `MGDesktop` is the only thing the suspension gates (`ReadsRawNavigationInput`). The measurement that the first key gives the focus to the first button and the next ones move nothing was made on a headless desktop, with and without a mapping;
   > **Unverified:** that measurement was not repeated, and no test of `CasaEngine.Tests/UI` covers a key pressed during a wait with nothing focused. `DataDrivenScreenTests.DuringAWait_AMappedProjectIgnoresItsKeys_AndTheFocusStays` and `DuringAWait_MGUIsOwnPathStops_AndTheFocusStays` cover the focus that already exists. Question: does the first key during a wait give the focus to the first button on both input paths?
+- the markers of `focus_markers` stay as they are, unless the screen sets `hide_focus_markers_while_blocked`: then all of them hide on the frame the wait starts and the marker of the focused element shows again on the frame it ends;
 - a key or a button held through the wait fires nothing when the wait ends, until it is released, with one exception listed in [Limits](#limits) for a change of world;
 - a screen that closes drops the rest of its list, a change of world from code included.
+
+All of this applies to a `wait_animations` as well as to a `wait_fade` (ADR-0335).
 
 The frames, counting the frame of `fade_screen` as the first: the service updates after the UI, so the first step of the fade shows on that frame. The list goes on during the frame after the one that reached `to`, so that frame is drawn at `to` before `change_world` runs. The first frame of the next world still shows the overlay at `to`.
 
@@ -127,6 +136,35 @@ A world used with a fade above the UI declares an entity with a `Camera2dCompone
 > **Unverified:** the 960x540 measurement of the sample without its camera was made outside the repository and was not repeated (no project of `Projects/` was run in this pass). Question: is the veil still fully covering without a `Camera2dComponent`?
 
 A step of exactly so much per frame is described in [screen-effects.md](screen-effects.md), section 5.2.
+
+## Element animations
+
+```json
+"on_open_command": "Open",
+"ui_commands": [
+  {
+    "name": "Open",
+    "actions": [
+      { "type": "animate", "target": "Choices", "property": "Opacity", "from": 0, "to": 1, "duration_seconds": 0.6, "easing": "QuadOut" },
+      { "type": "animate", "target": "Choices", "property": "RenderTransform.Translation", "from": [ 0, 8 ], "to": [ 0, 0 ], "duration_seconds": 0.6, "easing": "QuadOut" },
+      { "type": "wait_animations" }
+    ]
+  }
+]
+```
+
+`animate` starts one MGUI property animation on the XAML element named by `target` (ADR-0334). Two `animate` in a row run together: the action does not wait, a `wait_animations` does.
+
+- `property`: an animation path of MGUI's registry, such as `Opacity`, `RenderTransform.Translation`, `RenderTransform.Scale`, `RenderTransform.Rotation` or a colour path. The engine adds `Image.TextureColor`, the tint of an `Image`, which reads white when the image has none. Only a path whose value is a float, a `Vector2` or a `Color` can be animated from a screen, and the path must apply to the element: `Image.TextureColor` on a `Button` is refused.
+- `to`: required. A number for a float path, `[x, y]` for a `Vector2` path, `[r, g, b]` or `[r, g, b, a]` of whole numbers from 0 to 255 for a `Color` path, the alpha being 255 when left out.
+- `from`: optional, in the same form. Left out, the animation starts from the value the property has when it starts.
+- `duration_seconds`: required, zero or more.
+- `delay_seconds`: optional, zero or more, 0 by default. A delayed animation writes nothing until its delay ends, so the element keeps its value meanwhile: give the XAML the starting value, as the sample does with `Opacity="0"`, rather than counting on `from` during the delay.
+- `easing`: optional, a name of MGUI's easing registry such as `Linear`, `QuadOut` or `CubicInOut`. `Linear` by default.
+
+The animation holds its last value once it ends. A new animation on the same element and path replaces the one that runs. Closing the screen cancels its animations, and so does a window that closes. The editor writes a whole number without a decimal point.
+
+`wait_animations` waits for the animations started by an `animate` of this screen only: a transition of MGUI's theme or an animation started by code does not hold it. With none running it goes straight on. A screen that waits does not allocate while it waits.
 
 ## Subtractive images
 
@@ -228,6 +266,26 @@ The UI then reads that file instead of MGUI's tables. An entry whose name is tha
 - Tab, Home, End, PageUp and PageDown keep their usual meaning when the mapping does not bind them, Shift+Tab included.
 - While an editable text box has the focus, a key MGUI's tables do not know stays text: a letter bound to Cancel does not cancel. A key the focused text box reserves stays its own too: a space bound to Cancel is a space.
 
+### Several inputs for one action
+
+An entry can bind more than its two inputs with `additional_bindings` (ADR-0336). The key is optional, and an entry without it reads as before:
+
+```json
+"additional_bindings": [
+  { "input_device": "Keyboard", "key": "Enter" },
+  { "input_device": "GamePad", "game_pad_button": "Start" },
+  { "analog_axis": "LeftStickY", "invert": true, "dead_zone": 0.5, "release_threshold": 0.75 }
+]
+```
+
+- A key button gives `input_device` and the field of that device only: `key` for `Keyboard`, `game_pad_button` for `GamePad`, `mouse_button` for `Mouse`. The names are those of the enums, compared without case. A number is refused.
+- A half axis gives `analog_axis`: `LeftStickX`, `LeftStickY`, `RightStickX`, `RightStickY` or `Triggers`, the right trigger minus the left one. It is held while the axis value, negated when `invert` is `true`, is at or above `dead_zone`. `invert` is `false` by default and `dead_zone` 0.75, which must be greater than 0 and at most 1. A binding with both `analog_axis` and `input_device` is refused.
+- Once held, a half axis stays held until its value drops below `dead_zone` times `release_threshold`, so a stick resting on the threshold does not press again and again (ADR-0338). `release_threshold` is a fraction greater than 0 and at most 1, 0.75 by default, the value Unity's source gives its `buttonReleaseThreshold`. 1 releases the axis below `dead_zone`, with no hysteresis. It is written back only when it is not the default. The UI and gameplay both apply it.
+- The UI reads every binding, its first two inputs included: an action is held while any of them is. A half axis binds only a direction, so the left stick can move the focus next to the D-pad. Repeat treats it like a held key.
+- For gameplay, `Pressed` is true while any binding is held. `Value` still comes from the entry's own analog fields.
+- The editor writes `additional_bindings` only when the list is not empty.
+- A half axis also takes `axis_dead_zone`, the continuous dead zone of an analog entry (ADR-0342). It rescales the raw axis before `invert`, `dead_zone` and `release_threshold` apply; see [player-input.md](player-input.md#axis-dead-zone-of-an-analog-action).
+
 ### The `AnyKey` device
 
 [ADR-0130](../decisions/0130-a-world-video-component-and-an-any-key-input.md) adds the value `AnyKey` to `input_device`. An entry that carries it reacts to a new press of any key of the keyboard. It is meant for `ExitOnInput` ([cut-scene doc](cutscene_commandes_sequentielles_async_coroutine.md#exitoninput)) and other readers of a mapping that go through `InputMapping`. `Projects/VideoSpriteSample` has an example mapping.
@@ -273,11 +331,111 @@ Repeat follows the game time, checked once a frame, so a real interval is rounde
 - `cancel_command`: the entry of `ui_commands` that runs when Cancel reaches the screen at the top of the stack and nothing consumed it. An open combo box closes first. It needs a project with a `UIInputMapping`.
 - `move_command`: the entry of `ui_commands` that runs when the keyboard or the gamepad moves the focus between two elements of this window, a wrap included. A move that stops at an edge moves nothing, so it runs nothing. It does not run for a default focus, for a focus that arrives from another screen, or in pointer mode. A move made while a modal screen freezes this one runs nothing either, then or later. That needs the focus on the frozen screen, which a modal screen with nothing to focus leaves there and a click on the frozen screen brings there. It works with or without a mapping.
 
+- `navigation_directions`, `all`, `vertical` or `horizontal`: the directions that move the focus while this screen is at the top of the stack (ADR-0337). With `vertical`, left and right do nothing on that screen, and the reverse with `horizontal`. A direction held when it stops counting is ignored until it is released. Tab and the other actions that are not directions keep working. `all` by default, written back only when it is not. It needs a project with a `UIInputMapping`: only its reader leaves a direction out.
+
 A command keeps its usual rules: the top of the stack only, run in `Update`, one at a time. A click, a Submit or a Cancel already waiting on that frame takes precedence over a move, which is then dropped.
+
+## Screen animations and input commands
+
+A screen can play named animations and start a command on an input of the project's UI mapping, with no code. The decision is ADR-0345.
+
+This sits next to [Element animations](#element-animations) (ADR-0334). An `animate` action plays one property of one element, and a `wait_animations` holds the rest of its list, the navigation and the input commands with it. A named animation is a whole MGUI animation tree, with sequences, nested groups and repeats, that `play_animation` starts without holding the list: input commands keep running while it plays, and its end can run a command. A screen that must react to an input during a long animation, such as a title screen waiting for Start, uses a named animation.
+
+### `ui_animations`
+
+```json
+"ui_animations": [
+  { "name": "intro", "animation": { "version": 1, "root": { "kind": "Storyboard", "children": [ ... ] } } },
+  { "name": "idle", "completed_command": "Exit", "animation": { "version": 1, "root": { ... } } }
+]
+```
+
+- `name`: required, non-empty, unique within the screen.
+- `animation`: the MGUI animation document of `UIAnimationSerializer` (`version`, `root`), kept as written: storyboard, sequence, delay, property or keyframes nodes, nested. A node targets the XAML element named by its `element`, else the element of its parent; the root targets the window of the screen. Durations are times, never frames.
+- `completed_command`: optional, the name of an entry of `ui_commands`.
+
+A group may hold other groups, at any depth: a nested group counts on its parent's timeline for its whole length, delay and repeats included, so a `Sequence` ends, and runs its `completed_command`, only after the last of its nested children.
+
+Only the paths of `UIAnimationTargets` can be animated, for example `Opacity`, `RenderTransform.Translation`, `RenderTransform.Scale`, `RenderTransform.Rotation`, `Margin` or `TextBlock.TextProgress`. A fade or a blink uses `Opacity`, or `fade_screen` for the whole screen.
+
+### `input_commands`
+
+```json
+"input_commands": [ { "input": "start", "command": "Exit" } ]
+```
+
+`input` is the name of an entry of the project's UI `ButtonsMapping` (ADR-0080), `command` an entry of `ui_commands`. The command starts when the input is pressed, never while it stays down or repeats. Navigation inputs (the entries named after a UI `InputAction`, such as `Submit`) are refused: the navigation already reads them. Two entries may name the same input: a press runs the first one declared, by the rule of the pending command.
+
+### `play_animation`
+
+`{ "type": "play_animation", "target": "intro" }` starts the animation and the list goes on at once, in the same frame, like `fade_screen`. Nothing waits for the end of an animation: a chain is declared inside the tree (sequence, delay). The action is allowed in `on_open_command`, where the animation starts with the screen before its first frame, and before a `wait_fade`.
+
+### What the load checks
+
+The load fails, naming the envelope and the animation or input, on:
+
+- an animation with no name, or a name declared twice;
+- an animation that is absent or malformed: unknown version or node type, unknown property or a property its element does not carry, unreadable value, or a named element the XAML does not declare;
+- a `completed_command` that names no declared command;
+- a `play_animation` whose `target` is not a declared animation;
+- an `input_commands` entry in a project with no `UIInputMapping`, with an input that is not in the mapping or that names a navigation action, or with an undeclared command.
+
+### At run time
+
+- **Same rules as a button click.** A `completed_command` or an input command goes through the same pending command: nothing starts while another command runs, or when the screen is not at the top of its stack. Inputs are read first in each `Update`, then animation endings; the first command retained wins. An animation that ends while a command started by an input waits for a fade starts nothing.
+- **The list continues.** `play_animation` never blocks.
+- **Restart.** Playing an animation that still runs restarts it from its beginning. Its `completed_command` starts once, at the end of the last play.
+- **Completed or cancelled.** Only an animation that ends starts its `completed_command`; a cancelled one starts nothing. An idle delay is therefore the length of an animation: there is no timer.
+- **Close.** When the screen closes, its running animations are cancelled and no `completed_command` starts.
+- **A held input** starts its command once, on its press: it starts nothing more while it stays down, and nothing on a repeat.
+- **The frame a screen opens.** A screen reads no input command on its first `Update`. A screen opened by a command gets that `Update` on the frame of the press that ran the command, and that press belongs to the screen that opened it: one press of `start` that opens a screen does not also run the `start` command of the new screen. The input runs it once released and pressed again.
+
+### The UI clock
+
+Animations advance with the MGUI animation clock, fed with the elapsed time of each frame, so a given time gives the same value at 30 and at 60 frames per second. That clock is not linked to the world time scale or to the pause of the world: a menu animation keeps its speed under both.
+
+### Example
+
+`Projects/PixelUiSample/Screens/splash.uiscreen`, opened by the SPLASH button of the sample's title screen:
+
+```json
+"on_open_command": "Open",
+"ui_animations": [
+  {
+    "name": "Intro",
+    "completed_command": "Leave",
+    "animation": {
+      "version": 1,
+      "root": {
+        "kind": "Sequence",
+        "children": [
+          { "kind": "Delay", "duration": "00:00:00.5" },
+          { "kind": "Property", "element": "lblLogo", "path": "RenderTransform.Translation", "valueType": "Vector2",
+            "duration": "00:00:00.4", "from": "-320,0", "to": "0,0", "easing": "Linear" },
+          { "kind": "Sequence", "element": "lblPress", "repeatCount": 5, "children": [
+            { "kind": "Property", "path": "Opacity", "valueType": "Single", "duration": "00:00:00", "to": "1" },
+            { "kind": "Delay", "duration": "00:00:00.4" },
+            { "kind": "Property", "path": "Opacity", "valueType": "Single", "duration": "00:00:00", "to": "0" },
+            { "kind": "Delay", "duration": "00:00:00.4" } ] }
+        ]
+      }
+    }
+  }
+],
+"input_commands": [ { "input": "start", "command": "Leave" } ],
+"ui_commands": [
+  { "name": "Open", "actions": [
+    { "type": "fade_screen", "layer": "AboveUI", "blend_mode": "Subtractive", "from": [ 255, 255, 255 ], "to": [ 0, 0, 0 ], "duration_seconds": 0.5 },
+    { "type": "play_animation", "target": "Intro" } ] },
+  { "name": "Leave", "actions": [ { "type": "close_screen" } ] }
+]
+```
+
+`splash.xaml` declares `lblLogo` (translated by `-320,0`) and `lblPress` (`Opacity="0"`), and the project's UI mapping has a `start` entry (key S, gamepad Start). The logo slides in after half a second, then the prompt blinks: a nested sequence shows it for 0.4 s and hides it for 0.4 s, and its children animate `lblPress`, the element of their group. `repeatCount` counts the iterations after the first, so the blink lasts 6 x 0.8 s and `Intro` ends 5.7 s after the screen opens. The press of `start` runs `Leave` at any time; with no press, the end of `Intro` runs it.
 
 ## Timed screens from a cutscene
 
-A world can start a cutscene when it loads, and a cutscene can open a screen, wait a number of frames, fade the screen over a number of frames and change world, so a project with no gameplay DLL can chain timed screens from data. The decision is ADR-0088. `Projects/TimedScreenSample` is the working example: two worlds, each starting a cutscene that opens its screen, fades in, waits, fades out and loads the other world.
+A world can start a cutscene when it loads, and a cutscene can open a screen, wait a number of frames, fade the screen over a number of frames and change world, so a project with no gameplay DLL can chain timed screens from data. The decision is ADR-0088. `Projects/TimedScreenSample` is the working example: three worlds in a loop, each starting a cutscene that opens its screen, fades in, waits, fades out and loads the next world. Its cutscenes are written in seconds, with `Wait` and the explicit form of `FadeScreen` ([ADR-0340](../decisions/0340-cutscene-screen-fades-in-seconds-match-frame-fades.md), [screen-effects.md](screen-effects.md) §5.0); the frame-counted actions below remain available.
 
 ### The startup cutscene of a world
 
@@ -297,6 +455,8 @@ The optional `.world` key `startup_cutscene_asset_id` holds the id of a `.cutsce
 ### Actions
 
 Four actions join `Wait`, `FadeScreen` and the others in a `.cutscene`. Every field below is required. A field that is missing or malformed is a validation error that names the action and the field, and a cutscene with a validation error does not play.
+
+> **Deprecated** ([ADR-0341](../decisions/0341-frame-counted-cutscene-and-fade-apis-are-deprecated.md)): `WaitFrames` and `FadeScreenFrames` still load and play, with a validation warning, but a frame has no fixed duration. New content uses `Wait` in seconds and the explicit form of `FadeScreen` (ADR-0340); the migration note is in [screen-effects.md](screen-effects.md) §5.0.2. `Projects/TimedScreenSample` uses the actions in seconds.
 
 ```json
 { "type": "WaitFrames", "frames": 90 }
@@ -331,7 +491,7 @@ For an action reached at update U, with N frames:
 - `WaitFrames`: the next action runs at U+N. With N = 0 it runs at U.
 - `FadeScreenFrames`: the action sets `layer` and starts the ramp during update U, unlike `FadeScreen`, which starts one update later and does not set the layer. For k from 1 to N, the value drawn at U+k-1 is `Lerp(from, to, k/N)`, rounded like the ramp in seconds. `from` is frame 0 and is never drawn. The target is drawn exactly from U+N-1, and the next action runs at U+N. With N = 0 the target is set at once and the next action runs at U.
 
-The service behind it is `ScreenEffectService.StartFadeFrames`, which advances one step per `Update` call whatever the elapsed time. `StartFade`, `SetOverlay` and `Clear` cancel it. The service belongs to the game, not to the world, so an overlay left by a fade outlives `ChangeWorld`, as for the `fade_screen` of a screen: a fade to black before a world change stays black in the next world until something changes it. Each cutscene of the sample starts with a `FadeScreenFrames` of 0 frames that sets the overlay.
+The service behind it is `ScreenEffectService.StartFadeFrames`, which advances one step per `Update` call whatever the elapsed time. `StartFade`, `SetOverlay` and `Clear` cancel it. The service belongs to the game, not to the world, so an overlay left by a fade outlives `ChangeWorld`, as for the `fade_screen` of a screen: a fade to black before a world change stays black in the next world until something changes it. Each cutscene of the sample starts with a `FadeScreen` of 0 seconds, in the explicit form, that sets the overlay.
 
 A screen opened by `OpenScreen` is pushed during `UpdateWorld`, after the UI views have updated. The UI views have already updated on that frame, so from the code its first `Update` comes on the next frame. When its window is first drawn is not stated: ADR-0082 measured `open_screen` as drawn from the next frame, before ADR-0312 moved the layout to `UIRoot.Draw`, and nothing was measured for `OpenScreen` (see [Limits](#limits)). Question: is the window of a screen opened by `OpenScreen` drawn on the frame of the push or on the next one?
 
@@ -432,9 +592,14 @@ Invalid data throws an `InvalidOperationException` when the screen opens, naming
 - a `focus_wrap` that is neither `vertical` nor `horizontal`;
 - a `cancel_command`, a `move_command` or an `on_open_command` that names no entry of `ui_commands`;
 - a `cancel_command` in a project with no `UIInputMapping`;
-- an `on_open_command` with an action other than `play_sound`, `fade_screen` or `wait_fade`;
+- an `on_open_command` with an action other than `play_sound`, `fade_screen`, `wait_fade`, `animate`, `wait_animations` or `play_animation`;
 - a `fade_screen` with a field missing or malformed, a negative or endless `duration_seconds`, or a target;
-- a `wait_fade` with a target, or after anything other than `play_sound`, `fade_screen` or `wait_fade`;
+- a `wait_fade` or a `wait_animations` with a target, or after anything other than `play_sound`, `fade_screen`, `animate`, `play_animation` or another wait;
+- an `animate` whose target the XAML does not declare, with no `property`, `to` or `duration_seconds`, a path the registry does not know or that does not apply to the element, a path that is neither a float, a `Vector2` nor a `Color`, a `from` or a `to` of the wrong form, a negative or endless duration or delay, or an unknown easing;
+- an animation with no name or a name declared twice, a malformed animation document, an element it names that the XAML does not declare, a property that is not animatable or that its element does not carry, a `completed_command` that names no command, or a `play_animation` that names no declared animation;
+- an `input_commands` entry in a project with no `UIInputMapping`, whose input is not in that mapping or is the name of a UI navigation action, or whose command is not declared;
+- a `hide_focus_markers_while_blocked` that is not a boolean;
+- a `navigation_directions` that is not `all`, `vertical` or `horizontal`, or one in a project with no `UIInputMapping`;
 - a `focus_markers` pair that names nothing, an element that cannot take the focus, a marker named by two pairs, or a marker that is or contains the element of any pair.
 
 An unknown action type stays in the asset with its JSON, so saving an envelope keeps it.
@@ -442,12 +607,19 @@ An unknown action type stays in the asset with its JSON, so saving an envelope k
 A project's mapping stops the game at one of two moments. While the game initializes, when `UIInputMapping` names no `.buttonsMapping` of the catalogue or the file cannot be read. Its content is only checked when the first view is created, as the first world loads, for one of these reasons:
 
 - a required action is missing, or binds no input;
+- an entry's `additional_bindings` is not an array, or one of its bindings is malformed, which the message names by its index and key;
+- a UI action binds a half axis and is not a direction;
 - a UI action is an analog input, is declared twice, even with an entry that binds no input, binds a mouse button, or reads a gamepad other than the first;
 - `repeat_initial_delay_ms` is negative, or `repeat_interval_ms` is not positive.
 
 ## Limits
 
 - Actions are edited by hand in the JSON: the editor has no panel for them.
+- An `animate` drives one property. There is no nested storyboard, no keyframe and no loop: chain several `animate` and a `wait_animations`.
+- A `Thickness` path, such as `Margin`, and the other paths that are neither a float, a `Vector2` nor a `Color` cannot be animated from a screen.
+- `navigation_directions` applies to the whole screen, not to a part of it. Without a mapping it is refused rather than ignored.
+- `release_threshold` is set per binding: there is no project-wide setting.
+- The left stick of the sample has not been tried on a real gamepad: half axes are proved on injected values only.
 - `FirstScreenName` runs once, on the first world. A world loaded later opens a screen from its startup cutscene, see [Timed screens from a cutscene](#timed-screens-from-a-cutscene).
 - A marker of `focus_markers` jumps with the focus, nothing slides it, and it stays hidden until a focus arrives. With `default_focus`, that is the third `Update` after the load. Without it, a first screen gets no focus before the first key or gamepad press or a click: MGUI's input mode starts as Pointer, and MGUI gives no focus in that mode.
 - Without a mapping, a button held through a `change_world` counts as a new press on the next world: the world builds a new `UIRoot`, whose input tracker starts from nothing. Reaching this needs a screen opened on a later world, by code or by the `OpenScreen` action of its startup cutscene. A mapping ignores a held input at its creation.
@@ -458,8 +630,9 @@ A project's mapping stops the game at one of two moments. While the game initial
   > **Unverified:** the 389 and 404 ms are Launcher measurements (two runs), not reproduced in this pass; when the sound is heard has not been measured at all. Question: how long after the action is the sound audible?
 - A project that suppresses or overrides drawing while a world starts leaves its time frozen: the discard only moves on when a frame is presented, and until the first one is, every `Update` runs at time zero. Measured in the Launcher with `Game.SuppressDraw` on the first 300 Updates: all of them read 0 and the fade stayed at `from`, MGUI's clock moved, and time ran again from the first frame presented. An override of `BeginDraw` that returns false leaves `Game.DoDraw` the same way, which comes from reading its IL and has not been run.
   > **Unverified:** the Launcher measurement with `Game.SuppressDraw` (300 Updates all at time zero) was not repeated; the `BeginDraw` case comes from reading MonoGame's IL, outside this repository, and was never run. The mechanism was read: `GameManager.DiscardLoadTime` calls `LoadTimeDiscard.WorldReady` unless the policy uses external view management; `WorldReady` sets two frames to discard, `CasaEngineGame.Update` calls `UpdateStarting`, which resets the elapsed time while both are left, and `CasaEngineGame.EndDraw` calls `FramePresented`, the only thing that lowers the count. So without a presented frame every `Update` resets the elapsed time. That `ResetElapsedTime` then gives zero is MonoGame's behaviour and was not read. Question: does a project that suppresses drawing at world start really read time zero in every `Update`?
-- The mouse is not blocked during a wait: hover goes on, and a click can move the focus. Commands stay refused.
-- A focused control that reads keys itself, such as a text box, still sees them during a wait: only navigation stops. Read in the code: `UINavigationInput.IsSuspended` stops the mapping's own reading, and in `MGDesktop` `IsNavigationInputSuspended` gates only the two navigation dispatches (`TryDispatchNavigationAction` and `TryDispatchGamePadNavigationActions`, both behind `ReadsRawNavigationInput`), not the keyboard handler of a focused control. No test covers a text box during a wait and it was not run.
+- During a wait, hovering is not blocked, and from reading the code the mouse still sets MGUI's input mode to Pointer when it moves. Only presses and the wheel are blocked.
+- A focused control that reads keys itself, such as a text box, still sees them during a wait: only navigation stops. This comes from reading the code and has not been run. Read in the code: `UINavigationInput.IsSuspended` stops the mapping's own reading, and in `MGDesktop` `IsNavigationInputSuspended` gates only the two navigation dispatches (`TryDispatchNavigationAction` and `TryDispatchGamePadNavigationActions`, both behind `ReadsRawNavigationInput`), not the keyboard handler of a focused control.
+  > **Unverified:** from reading the code, never run; no test covers a text box during a wait (the gate is `UINavigationInput.IsSuspended`, which only stops the mapping's own reading).
 - During a wait, a screen pushed by code on top of the waiting one gets the keyboard and the gamepad at once, with or without a mapping. The waiting screen is no longer protected meanwhile, and its commands stay refused.
 - A modal screen pushed that way freezes the waiting one: its list goes on only once that screen has closed, however long ago the fade ended. Pushing one needs code, so this is proved on a real `ScreenStack` in a test, not in the Launcher.
 - A wait has not been tried with a real gamepad: both paths are proved on injected states.

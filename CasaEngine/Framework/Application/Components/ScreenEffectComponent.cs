@@ -296,7 +296,9 @@ public class ScreenEffectComponent : GameComponent, IPostUIOverlay
     /// is null, the component's own 1x1 pixel is used, lazily created against the live
     /// <see cref="GraphicsDevice"/> (bypassed - nothing is submitted - if none is available).
     /// An <see cref="OverlayPicture"/> takes the place of both, its <see cref="OverlayPictureSource"/>
-    /// stretched over the covered area.
+    /// stretched over the covered area. While the service has a <see cref="ScreenEffectService.Mask"/>, the veil is drawn
+    /// through it instead, stretched over the whole view (ADR-0343), and the picture and the texture are not used; a mask
+    /// without a texture submits nothing.
     /// </summary>
     /// <remarks>
     /// The placement formula mirrors the DLL's <c>BackdropRenderer.Draw</c> tint block exactly: a
@@ -313,6 +315,12 @@ public class ScreenEffectComponent : GameComponent, IPostUIOverlay
     {
         if (!Service.Active || renderer == null || viewportWidth <= 0 || viewportHeight <= 0)
         {
+            return;
+        }
+
+        if (Service.Mask != null)
+        {
+            SubmitMaskedOverlay(renderer, cameraPosition, viewportWidth, viewportHeight, scissorRectangle);
             return;
         }
 
@@ -351,6 +359,33 @@ public class ScreenEffectComponent : GameComponent, IPostUIOverlay
             resolvedScissorRectangle,
             Service.Blend,
             ignoresDepth: true);
+    }
+
+    // ADR-0343: the source of the mask stretched over the whole view, placed like the plain veil.
+    private void SubmitMaskedOverlay(SpriteRendererComponent renderer, Vector3 cameraPosition, int viewportWidth, int viewportHeight, Rectangle? scissorRectangle)
+    {
+        var mask = Service.Mask;
+        if (mask.Texture == null || mask.Texture.IsDisposed)
+        {
+            return;
+        }
+
+        var source = mask.Source;
+        var worldPosition = new Vector2(cameraPosition.X - (viewportWidth / 2f), cameraPosition.Y + (viewportHeight / 2f));
+        var sortKey = new RenderSortKey2D((int)RenderPass2D.ScreenEffects, 0, 0, 0, 0, 0, 0);
+
+        renderer.DrawScreenTransitionMask(
+            mask,
+            Service.Coverage,
+            Service.MaskSoftness,
+            Service.MaskInvert,
+            worldPosition,
+            new Vector2(viewportWidth / (float)source.Width, viewportHeight / (float)source.Height),
+            new Color(Service.R, Service.G, Service.B, Service.A),
+            cameraPosition.Z,
+            sortKey,
+            scissorRectangle ?? new Rectangle(0, 0, viewportWidth, viewportHeight),
+            Service.Blend);
     }
 
     private Texture2D GetOrCreatePixelTexture()

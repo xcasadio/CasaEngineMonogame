@@ -21,7 +21,7 @@
 #               document without "**Verification:**" in its first 12 lines (with --strict or --require-verification)
 #
 # The document folders are docs/engine, docs/editor, docs/architecture and docs/tutorials
-# (ADR-0173, ADR-0321). Their README.md files carry no header block.
+# (ADR-0173, ADR-0389). Their README.md files carry no header block.
 #
 # Broken links found in read-only files (existing audits, numbered ADRs) are printed
 # as INFO-LINK and never counted: those files cannot be edited. A link that leaves the
@@ -168,7 +168,7 @@ if [ "$header" -eq 1 ]; then
   done < "$out.files"
 fi
 
-# --- verification line of the header block (ADR-0321) ---------------------------
+# --- verification line of the header block (ADR-0389) ---------------------------
 if [ "$require_verification" -eq 1 ] && [ "$header" -eq 1 ]; then
   while IFS= read -r f; do
     case "$f" in docs/engine/*|docs/editor/*|docs/architecture/*|docs/tutorials/*) ;; *) continue ;; esac

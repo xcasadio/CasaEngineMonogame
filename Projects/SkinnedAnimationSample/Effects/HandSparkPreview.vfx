@@ -1,0 +1,35 @@
+{
+  "id": "e1dea50d-9f72-4fa8-9d3e-80602d6887a1",
+  "name": "HandSparkPreview",
+  "type": "VisualEffectAsset",
+  "version": 1,
+  "schema_version": 1,
+  "duration_seconds": 2,
+  "elements": [
+    {
+      "type": "mesh",
+      "name": "Hand marker",
+      "model": "6a220bb5-1903-4943-a7ff-297fc87f4201",
+      "anchor": {
+        "target": "$actor",
+        "child_path": "Rig/Soldier",
+        "bone": "mixamorig:LeftHand",
+        "offset": { "x": 0, "y": 0.18, "z": 0 }
+      },
+      "tracks": {
+        "scale": {
+          "keys": [
+            { "t": 0, "v": 0 },
+            { "t": 0.35, "v": 0.2 }
+          ]
+        }
+      }
+    },
+    {
+      "type": "particles",
+      "name": "Independent sparks",
+      "particle": "e1dea50d-9f72-4fa8-9d3e-80602d6887a2",
+      "anchor": { "position": { "x": 0.5, "y": 0.25, "z": 0 } }
+    }
+  ]
+}

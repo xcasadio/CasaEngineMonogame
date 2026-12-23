@@ -34,8 +34,14 @@
 #begin Audio/menu_click_varied.sound
 /copy:Audio/menu_click_varied.sound
 
+#begin Audio/entity_shift_speaker.sound
+/copy:Audio/entity_shift_speaker.sound
+
 #begin Audio/menu_screenclick.wav
 /copy:Audio/menu_screenclick.wav
+
+#begin Audio/cutscene_hit.wav
+/copy:Audio/cutscene_hit.wav
 
 #begin Audio/racing_game_music_1.wav
 /copy:Audio/racing_game_music_1.wav
@@ -45,6 +51,21 @@
 
 #begin Audio/racing_game_music.sound
 /copy:Audio/racing_game_music.sound
+
+#begin Cameras/follow_dolly.cameratrack
+/copy:Cameras/follow_dolly.cameratrack
+
+#begin Cameras/driven_demo_optics.cameratrack
+/copy:Cameras/driven_demo_optics.cameratrack
+
+#begin Cameras/driven_follow_orbit.cameratrack
+/copy:Cameras/driven_follow_orbit.cameratrack
+
+#begin Cameras/driven_front_hold.cameratrack
+/copy:Cameras/driven_front_hold.cameratrack
+
+#begin Cameras/driven_side_tracking.cameratrack
+/copy:Cameras/driven_side_tracking.cameratrack
 
 #begin checkboard.png
 /copy:checkboard.png

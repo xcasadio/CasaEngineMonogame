@@ -59,6 +59,327 @@
       "name": "Approach",
       "file_name": "Cutscenes\\Approach.cutscene",
       "asset_type": "cutscene"
+    },
+    {
+      "id": "32e17750-4a63-4a80-9d8b-81f9a8b33a01",
+      "name": "SoldierHierarchy",
+      "file_name": "Entities\\SoldierHierarchy.entity",
+      "asset_type": "entity"
+    },
+    {
+      "id": "32e17750-4a63-4a80-9d8b-81f9a8b33a07",
+      "name": "SoldierFade",
+      "file_name": "Effects\\SoldierFade.vfx",
+      "asset_type": "vfx"
+    },
+    {
+      "id": "ae958b26-a11a-47bd-a719-cb22fd7902f4",
+      "name": "SoldierDissolve",
+      "file_name": "Effects\\SoldierDissolve.vfx",
+      "asset_type": "vfx"
+    },
+    {
+      "id": "91626dba-8c3d-4623-ac38-c8eec56d184d",
+      "name": "AnchorPoseRig",
+      "file_name": "Entities\\AnchorPoseRig.entity",
+      "asset_type": "entity"
+    },
+    {
+      "id": "3a5be55d-4ba8-457a-a27e-140d7c347be0",
+      "name": "AnchorStepPose",
+      "file_name": "Effects\\AnchorStepPose.vfx",
+      "asset_type": "vfx"
+    },
+    {
+      "id": "e1dea50d-9f72-4fa8-9d3e-80602d6887a1",
+      "name": "HandSparkPreview",
+      "file_name": "Effects\\HandSparkPreview.vfx",
+      "asset_type": "vfx"
+    },
+    {
+      "id": "e1dea50d-9f72-4fa8-9d3e-80602d6887a2",
+      "name": "PreviewSparks",
+      "file_name": "Particles\\PreviewSparks.particle",
+      "asset_type": "particle"
+    },
+    {
+      "id": "e1dea50d-9f72-4fa8-9d3e-80602d6887a3",
+      "name": "UnboundPreview",
+      "file_name": "Cutscenes\\UnboundPreview.cutscene",
+      "asset_type": "cutscene"
+    },
+    {
+      "id": "6a220bb5-1903-4943-a7ff-297fc87f4201",
+      "name": "Box",
+      "file_name": "Entities\\Box.staticModel",
+      "asset_type": "staticmodel"
+    },
+    {
+      "id": "2af8c1e7-8d4e-4a87-b146-8b84d888fff2",
+      "name": "soft_particle",
+      "file_name": "Textures\\soft_particle.texture",
+      "asset_type": "texture"
+    },
+    {
+      "id": "4668ca19-9ff1-4d91-9b4c-64522888d3f1",
+      "name": "soft_particle",
+      "file_name": "Textures\\soft_particle.png",
+      "asset_type": "png"
+    },
+    {
+      "id": "a61651ed-aa4b-5273-b331-bbfd9e2e4a21",
+      "name": "direction-strip-image-0",
+      "file_name": "Models\\ParticleEvents\\direction-strip-image-0.png"
+    },
+    {
+      "id": "59ede361-5a3f-5d62-8ef3-814cb570d282",
+      "name": "casing-material",
+      "file_name": "Models\\ParticleEvents\\casing.material"
+    },
+    {
+      "id": "82a24dcc-f5dd-56e1-91fb-baef2170429f",
+      "name": "casing",
+      "file_name": "Models\\ParticleEvents\\casing.staticModel"
+    },
+    {
+      "id": "db81d6ff-7000-5a7c-9651-2badbe5373fa",
+      "name": "direction-strip-image-0-texture",
+      "file_name": "Models\\ParticleEvents\\direction-strip-image-0.texture"
+    },
+    {
+      "id": "f6d451e2-d698-58c5-8f36-5272f529c901",
+      "name": "direction-strip-material",
+      "file_name": "Models\\ParticleEvents\\direction-strip.material"
+    },
+    {
+      "id": "43c400b2-5486-5649-90f2-b0b690be96c9",
+      "name": "direction-strip",
+      "file_name": "Models\\ParticleEvents\\direction-strip.staticModel"
+    },
+    {
+      "id": "a210edc3-454f-5272-9920-78fc047de08d",
+      "name": "spark",
+      "file_name": "Textures\\ParticleEvents\\spark.texture"
+    },
+    {
+      "id": "37f91e41-f701-5c16-bafd-f4565837abb9",
+      "name": "spark-image",
+      "file_name": "Textures\\ParticleEvents\\spark.png"
+    },
+    {
+      "id": "c0045af5-b798-5605-b4a8-2cd1bef00bc8",
+      "name": "dust",
+      "file_name": "Textures\\ParticleEvents\\dust.texture"
+    },
+    {
+      "id": "194f21e0-4bb9-559e-b472-243c5737ebed",
+      "name": "dust-image",
+      "file_name": "Textures\\ParticleEvents\\dust.png"
+    },
+    {
+      "id": "7c47b67a-2080-543a-8fe9-bf883101b3ac",
+      "name": "CasingContacts",
+      "file_name": "Particles\\CasingContacts.particle"
+    },
+    {
+      "id": "6e296c34-1e30-5449-a337-d5f7a015a96a",
+      "name": "ProjectedDust",
+      "file_name": "Particles\\ProjectedDust.particle"
+    },
+    {
+      "id": "1aa959f5-4d9e-5d29-b0ca-6b8a8443999b",
+      "name": "LegacyStar",
+      "file_name": "Particles\\LegacyStar.particle"
+    },
+    {
+      "id": "73688394-69d5-519e-af0f-c49206cb4567",
+      "name": "DirectionStrip1",
+      "file_name": "Particles\\DirectionStrip1.particle"
+    },
+    {
+      "id": "124408c7-0d5b-5bac-845d-2a87703835c0",
+      "name": "DirectionStrip2",
+      "file_name": "Particles\\DirectionStrip2.particle"
+    },
+    {
+      "id": "db5e77de-34d5-5d76-8d40-c85f474a4ad5",
+      "name": "ParticleContacts",
+      "file_name": "Effects\\ParticleContacts.vfx"
+    },
+    {
+      "id": "43e0116c-1be1-46a4-8c17-64163488c30d",
+      "name": "WeakBounceAutomatic",
+      "file_name": "Particles\\WeakBounceAutomatic.particle"
+    },
+    {
+      "id": "a99143d2-30cb-43eb-9c1e-7878fcbf5325",
+      "name": "WeakBounceExplicit",
+      "file_name": "Particles\\WeakBounceExplicit.particle"
+    },
+    {
+      "id": "ba47b665-e8bf-4855-b82b-b0118923365e",
+      "name": "ParticleRestSpeed",
+      "file_name": "Effects\\ParticleRestSpeed.vfx"
+    },
+    {
+      "id": "1547c8b5-b229-4627-9865-e73fbf245903",
+      "name": "SpawnFrameSpark",
+      "file_name": "Particles\\SpawnFrameSpark.particle"
+    },
+    {
+      "id": "f0d38970-5da5-404b-bc5a-da0e6bfdd206",
+      "name": "ParticleSpawnFrames",
+      "file_name": "Effects\\ParticleSpawnFrames.vfx"
+    },
+    {
+      "id": "b552f79d-1092-46cd-90d5-bc47c5dd4a11",
+      "name": "BillboardPivotCentered",
+      "file_name": "Particles\\BillboardPivotCentered.particle"
+    },
+    {
+      "id": "b552f79d-1092-46cd-90d5-bc47c5dd4a12",
+      "name": "BillboardPivotBottom",
+      "file_name": "Particles\\BillboardPivotBottom.particle"
+    },
+    {
+      "id": "b552f79d-1092-46cd-90d5-bc47c5dd4a13",
+      "name": "ParticleBillboardPivot",
+      "file_name": "Effects\\ParticleBillboardPivot.vfx"
+    },
+    {
+      "id": "b552f79d-1092-46cd-90d5-bc47c5dd4a14",
+      "name": "contact-outline",
+      "file_name": "Textures\\ParticleEvents\\contact-outline.texture"
+    },
+    {
+      "id": "b552f79d-1092-46cd-90d5-bc47c5dd4a15",
+      "name": "contact-outline-image",
+      "file_name": "Textures\\ParticleEvents\\contact-outline.png"
+    },
+    {
+      "id": "c80f1ac7-52d3-499a-9040-a0c1bfc6dd59",
+      "name": "RenderClockImpact",
+      "file_name": "Effects\\RenderClockImpact.vfx",
+      "asset_type": "vfx"
+    },
+    {
+      "id": "f0de1d9d-9645-44c5-a7ef-2a86855f10d8",
+      "name": "RenderClockRig",
+      "file_name": "Entities\\RenderClockRig.entity",
+      "asset_type": "entity"
+    },
+    {
+      "id": "8938ef90-f488-4460-877b-d0f6b4f4b5a3",
+      "name": "trail_gradient",
+      "file_name": "Textures\\trail_gradient.texture",
+      "asset_type": "texture"
+    },
+    {
+      "id": "a2d614ca-cde5-436c-b225-3167e859e2fd",
+      "name": "trail_gradient",
+      "file_name": "Textures\\trail_gradient.png",
+      "asset_type": "png"
+    },
+    {
+      "id": "184af07a-fbf2-40a5-98b5-cf47d78089e1",
+      "name": "HandTrail",
+      "file_name": "Effects\\HandTrail.vfx",
+      "asset_type": "vfx"
+    },
+    {
+      "id": "67500ab7-f864-4fd2-91b5-36048a36fc20",
+      "name": "ApproachCamera",
+      "file_name": "Cutscenes\\ApproachCamera.cutscene",
+      "asset_type": "cutscene"
+    },
+    {
+      "id": "f08aeefd-91c9-5cf2-9ead-264ae2408478",
+      "name": "attach-point-rig.gltf",
+      "file_name": "Models\\AttachPoints\\attach-point-rig.gltf",
+      "asset_type": "gltf"
+    },
+    {
+      "id": "db902831-d51b-5b03-ad25-198f427ae53d",
+      "name": "AttachPointRig",
+      "file_name": "Models\\AttachPoints\\AttachPointRig.model",
+      "asset_type": "model"
+    },
+    {
+      "id": "86d73daa-0bfa-5cc0-83cc-d720b2a55f32",
+      "name": "AttachPointRig",
+      "file_name": "Entities\\AttachPointRig.entity",
+      "asset_type": "entity"
+    },
+    {
+      "id": "aeeec615-5d7c-562b-8913-95b484010601",
+      "name": "attach-point-bip",
+      "file_name": "Audio\\attach-point-bip.wav",
+      "asset_type": "wav"
+    },
+    {
+      "id": "1bef531e-33b2-54fe-99ff-58d22177c539",
+      "name": "AttachPointBip",
+      "file_name": "Audio\\AttachPointBip.sound",
+      "asset_type": "sound"
+    },
+    {
+      "id": "bef5e700-53ee-5267-af3e-7a1d99380577",
+      "name": "AttachPointSpark",
+      "file_name": "Effects\\AttachPointSpark.vfx",
+      "asset_type": "vfx"
+    },
+    {
+      "id": "58ea7a95-48d2-5cb4-8f32-961f1a65db5a",
+      "name": "AttachPoints",
+      "file_name": "Cutscenes\\AttachPoints.cutscene",
+      "asset_type": "cutscene"
+    },
+    {
+      "id": "be9ead23-c844-580b-ac1c-1cbcc8f957f8",
+      "name": "numbered-card-image-0",
+      "file_name": "Models\\MeshMotion\\numbered-card-image-0.png"
+    },
+    {
+      "id": "5102dd97-9a64-54c2-8ab5-7941d24a35e5",
+      "name": "numbered-card-image-0-texture",
+      "file_name": "Models\\MeshMotion\\numbered-card-image-0.texture"
+    },
+    {
+      "id": "c3190fb9-8c99-5de3-b21a-64b8027dc2b0",
+      "name": "numbered-card-material",
+      "file_name": "Models\\MeshMotion\\numbered-card.material"
+    },
+    {
+      "id": "ba3cf659-0d9c-5fb4-8e15-3e51b5c488bc",
+      "name": "numbered-card",
+      "file_name": "Models\\MeshMotion\\numbered-card.staticModel"
+    },
+    {
+      "id": "f1f9711a-8707-54ec-ab15-1d47ef0dedc8",
+      "name": "row-strip-image",
+      "file_name": "Textures\\MeshMotion\\row-strip.png"
+    },
+    {
+      "id": "ac5ae9b7-beee-5b2a-8f79-ed1bfda8caea",
+      "name": "row-strip",
+      "file_name": "Textures\\MeshMotion\\row-strip.texture"
+    },
+    {
+      "id": "343298d7-43b3-515d-8858-45fc6897bab9",
+      "name": "MeshMotionRows",
+      "file_name": "Particles\\MeshMotionRows.particle"
+    },
+    {
+      "id": "e16017c0-91c7-5361-bb03-8d67381502f2",
+      "name": "MeshMotion",
+      "file_name": "Effects\\MeshMotion.vfx",
+      "asset_type": "vfx"
+    },
+    {
+      "id": "8f990413-7fcd-46b5-b5b4-acc6bf3c191d",
+      "name": "AnchorDraws",
+      "file_name": "Effects\\AnchorDraws.vfx",
+      "asset_type": "vfx"
     }
   ]
 }

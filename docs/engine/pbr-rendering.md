@@ -33,6 +33,7 @@ Decisions: ADR-0103 (scope), ADR-0104 to ADR-0107 (colour pipeline, see [color-p
 | `emissive_texture` | texture | none | Emitted colour. |
 | `detail_texture` | texture | none | Detail texture (ADR-0117): the base texture is multiplied by `2 * detail(texCoord * detail_tiling)` before the colour is decoded, as in `lit-diffuse` (ADR-0100); mid grey (128/255) leaves it unchanged. Read only together with `base_color_texture`; ignored by the skinned path. |
 | `detail_tiling` | at least 0 | 1 | Repeats of the detail texture over the base texture coordinates. A value that is not finite or not above 0 is read as 1. |
+| `uv_offset`, `uv_scale`, `uv_scroll_velocity`, `uv_wrap_rect_min`, `uv_wrap_rect_max` | Vector2 | identity, no wrap | Animated texture coordinate transform and its wrap sub-rectangle, shared with `lit-diffuse` and `unlit-texture`: see [material-uv-transform.md](material-uv-transform.md). |
 | `base_color` | colour | white | Display colour; its alpha is the opacity. An alpha below 255 makes the material transparent. |
 | `metallic` | 0 to 1 | 0 | Dielectric by default (not the 1 of glTF). |
 | `roughness` | 0 to 1 | 0.5 | Perceptual roughness; `alpha = roughness^2`, floored at 0.045 in the shader. |

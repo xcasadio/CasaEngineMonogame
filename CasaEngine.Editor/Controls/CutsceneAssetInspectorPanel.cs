@@ -1,6 +1,7 @@
 #nullable enable
 
 using System;
+using System.Linq;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -16,6 +17,7 @@ using CasaEngine.Framework.Application;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Cutscenes;
 using CasaEngine.Framework.Input;
+using CasaEngine.Framework.Rendering.ScreenEffects;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using Microsoft.Xna.Framework;
@@ -50,6 +52,10 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
     private readonly IWindowInputSource? _windowInputSource;
     private readonly CutscenePreviewSession? _preview;
     private CutsceneClipDurationLookup? _timelineClipDurationsForTests;
+    private bool _hasPreviewWorldForTests;
+    private readonly List<EditorJointHighlight> _highlightedJoints = [];
+    private CasaEngine.Framework.Scene.World.World? _previewWorldForTests;
+    private CutscenePreviewBinding _previewBindingForTests = CutscenePreviewBinding.None;
     private WorldViewportPanel? _previewViewport;
     private CutsceneScreenFadeOverlay? _screenFadeOverlay;
     private MGComboBox<string>? _worldCombo;
@@ -64,6 +70,7 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
     private float _previewSpeed = CutscenePreviewTransport.NormalSpeed;
     private MGStackPanel? _inputRow;
     private int _lastArmedInputVersion = -1;
+    private int _lastSignalNamesVersion = -1;
     private int _lastTimeTenths = -1;
     private long _lastTimeFrames = -1;
     private CutscenePreviewStatus? _lastTimeStatus;
@@ -72,6 +79,8 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
     private CutscenePreviewSettings? _previewSettings;
     private readonly List<CutscenePreviewWorldCandidate> _previewWorlds = [];
     private readonly List<string> _previewWorldLabels = [];
+    private Guid _automaticPreviewWorldId;
+    private Guid _manualPreviewWorldId;
     private PreviewStatusKey _lastPreviewStatusKey;
 
     private CutsceneClipboard _clipboard = new();
@@ -120,6 +129,63 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
     {
         _timelineClipDurationsForTests = lookup;
     }
+
+    /// <summary>The world the preview plays in, or null; a test may give its own (<see cref="SetPreviewWorldForTests"/>).</summary>
+    internal CasaEngine.Framework.Scene.World.World? PreviewWorld => _hasPreviewWorldForTests ? _previewWorldForTests : _preview?.World;
+
+    /// <summary>The binding of the cutscene in <see cref="PreviewWorld"/> (ADR-0313), or <see cref="CutscenePreviewBinding.None"/>.</summary>
+    internal CutscenePreviewBinding PreviewBinding => _hasPreviewWorldForTests ? _previewBindingForTests : _preview?.Binding ?? CutscenePreviewBinding.None;
+
+    /// <summary>
+    /// Raised each time the preview world is put again in the view: another world was chosen, or the world was loaded again for a
+    /// play, so its entities, and the joints a bone can name (ADR-0381), may have changed.
+    /// </summary>
+    internal event Action<CutsceneAssetInspectorPanel>? PreviewWorldChanged;
+
+    /// <summary>Tests: the world and the binding of <see cref="PreviewWorld"/> and <see cref="PreviewBinding"/>, without a preview session.</summary>
+    internal void SetPreviewWorldForTests(CasaEngine.Framework.Scene.World.World? world, CutscenePreviewBinding binding)
+    {
+        _hasPreviewWorldForTests = true;
+        _previewWorldForTests = world;
+        _previewBindingForTests = binding;
+        PreviewWorldChanged?.Invoke(this);
+        RefreshHighlightedJoints();
+    }
+
+    /// <summary>
+    /// The joints the selected action cites through its <see cref="CutsceneActionPropertySemantic.Joint"/> properties, in the
+    /// preview world (ADR-0381), as given to the preview view to draw highlighted.
+    /// </summary>
+    internal IReadOnlyList<EditorJointHighlight> HighlightedJoints => _highlightedJoints;
+
+    // Resolved again when the selection, the document or the preview world changes: a joint of a replaced world is never kept.
+    private void RefreshHighlightedJoints()
+    {
+        _highlightedJoints.Clear();
+        var action = _selectedAction;
+        var world = PreviewWorld;
+        if (action != null && world != null)
+        {
+            var binding = PreviewBinding;
+            foreach (var property in CutsceneActionPropertyEditor.GetProperties(action))
+            {
+                if (property.Semantic == CutsceneActionPropertySemantic.Joint
+                    && CutsceneJointChoices.TryFindCited(world, binding, action, property, out var mesh, out int index))
+                {
+                    _highlightedJoints.Add(new EditorJointHighlight(mesh!, index));
+                }
+            }
+        }
+
+        _previewViewport?.SetHighlightedJoints(_highlightedJoints);
+    }
+
+    /// <summary>
+    /// Adds the joints <paramref name="property"/> of <paramref name="action"/> can name in the preview world
+    /// (<see cref="CutsceneJointChoices"/>, ADR-0381); nothing without a preview world.
+    /// </summary>
+    internal void CollectJointChoices(CutsceneActionData action, CutsceneActionProperty property, List<PreviewJoint> joints)
+        => CutsceneJointChoices.Collect(PreviewWorld, PreviewBinding, action, property, joints);
 
     public CutsceneAsset? LoadedCutsceneAsset => _session?.Asset;
 
@@ -191,6 +257,7 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
         }
 
         _selectedAction = action;
+        RefreshHighlightedJoints();
         SelectionChanged?.Invoke(this);
     }
 
@@ -1081,6 +1148,7 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
 
         _preview?.ClearTimings();
         RestartPreviewAfterChange();
+        RefreshHighlightedJoints();
 
         DocumentChanged?.Invoke(this);
     }
@@ -1379,7 +1447,7 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
         if (_preview != null)
         {
             // The veil of a fade is drawn over the image of the preview, from the screen effect of the play (ADR-0142).
-            _screenFadeOverlay = new CutsceneScreenFadeOverlay(_preview.ScreenEffects);
+            _screenFadeOverlay = new CutsceneScreenFadeOverlay(_preview.ScreenEffects, _editorRuntime?.Content);
             _previewViewport.SetPostUiOverlay(_screenFadeOverlay);
         }
 
@@ -1400,6 +1468,7 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
             Visibility = Visibility.Collapsed,
         };
         _lastArmedInputVersion = -1;
+        _lastSignalNamesVersion = -1;
         documentRoot.TryAddChild(_inputRow, Dock.Top);
         // The play time and the speed list share one line: the transport row has no room left for the list at a usual panel width.
         var timeRow = new MGStackPanel(_window, Orientation.Horizontal)
@@ -1527,12 +1596,14 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
         }
 
         int version = _preview.ArmedInputVersion;
-        if (version == _lastArmedInputVersion)
+        int signalVersion = _preview.SignalNamesVersion;
+        if (version == _lastArmedInputVersion && signalVersion == _lastSignalNamesVersion)
         {
             return;
         }
 
         _lastArmedInputVersion = version;
+        _lastSignalNamesVersion = signalVersion;
         _inputRow.TryRemoveAll();
         var names = _preview.ArmedInputNames;
         for (int index = 0; index < names.Count; index++)
@@ -1543,7 +1614,17 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
                 () => SimulatePreviewInput(name)));
         }
 
-        _inputRow.Visibility = names.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+        // One button per signal the cutscene waits for (ADR-0344), as the game would send it.
+        var signals = _preview.SignalNames;
+        for (int index = 0; index < signals.Count; index++)
+        {
+            string signal = signals[index];
+            _inputRow.TryAddChild(CreateTransportButton(
+                EscapeMarkup(string.Concat("Signal \"", signal, "\"")),
+                () => SendPreviewSignal(signal)));
+        }
+
+        _inputRow.Visibility = names.Count + signals.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
     }
 
     /// <summary>
@@ -1559,6 +1640,23 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
         }
 
         bool done = _preview.SimulateInput(inputName);
+        RefreshPreviewStatus();
+        RefreshTimeText();
+        return done;
+    }
+
+    /// <summary>
+    /// Sends a signal to the play of the preview (ADR-0344). False, and nothing sent, when the document has no preview or no
+    /// asset, when no play runs or a seek is in progress.
+    /// </summary>
+    public bool SendPreviewSignal(string name)
+    {
+        if (_preview == null || _session == null)
+        {
+            return false;
+        }
+
+        bool done = _preview.SendSignal(name);
         RefreshPreviewStatus();
         RefreshTimeText();
         return done;
@@ -1718,26 +1816,13 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
 
         _suppressControlCallbacks = true;
         _worldCombo.SetItemsSource(_previewWorldLabels.ToArray());
-        int selected = IndexOfPreviewWorld(_preview?.WorldId ?? Guid.Empty);
-        if (selected >= 0)
+        if (_previewWorldLabels.Count > 0)
         {
-            _worldCombo.SelectedItem = _previewWorldLabels[selected];
+            int selected = _previewWorlds.FindIndex(world => world.WorldId == _manualPreviewWorldId);
+            _worldCombo.SelectedItem = _previewWorldLabels[selected + 1];
         }
 
         _suppressControlCallbacks = false;
-    }
-
-    private int IndexOfPreviewWorld(Guid worldId)
-    {
-        for (int index = 0; index < _previewWorlds.Count; index++)
-        {
-            if (_previewWorlds[index].WorldId == worldId)
-            {
-                return index;
-            }
-        }
-
-        return -1;
     }
 
     /// <summary>Lists the worlds of the project and loads the one chosen by default (or remembered) for this cutscene.</summary>
@@ -1774,19 +1859,20 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
         var choice = CutscenePreviewWorldResolver.Resolve(
             candidates,
             cutsceneId,
-            GameSettings.ProjectSettings.FirstWorldLoaded,
             _previewSettings.GetWorldId(cutsceneId));
+        _automaticPreviewWorldId = choice.AutomaticWorldId;
+        _manualPreviewWorldId = choice.RememberedWorldId;
+        string automaticWorld = _automaticPreviewWorldId == Guid.Empty
+            ? "neutral world"
+            : choice.Worlds.First(world => world.WorldId == _automaticPreviewWorldId).FileName;
+        _previewWorldLabels.Add($"Automatic ({automaticWorld})");
         foreach (CutscenePreviewWorldCandidate world in choice.Worlds)
         {
             _previewWorlds.Add(world);
             _previewWorldLabels.Add(world.FileName);
         }
 
-        if (choice.HasWorld)
-        {
-            _preview.SetWorld(choice.Default.WorldId);
-        }
-
+        ApplyPreviewWorldSelection();
         FillWorldCombo();
         ApplyPreviewWorldToViewport();
         _lastPreviewStatusKey = default;
@@ -1835,11 +1921,11 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
             return;
         }
 
-        Guid worldId = _previewWorlds[index].WorldId;
-        _preview.SetWorld(worldId);
+        _manualPreviewWorldId = index == 0 ? Guid.Empty : _previewWorlds[index - 1].WorldId;
+        ApplyPreviewWorldSelection();
         if (_previewSettings != null)
         {
-            _previewSettings.SetWorldId(_session.Asset.AssetId, worldId);
+            _previewSettings.SetWorldId(_session.Asset.AssetId, _manualPreviewWorldId);
             try
             {
                 _previewSettings.Save(EngineEnvironment.ProjectPath);
@@ -1852,6 +1938,19 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
 
         ApplyPreviewWorldToViewport();
         RefreshPreviewStatus();
+    }
+
+    private void ApplyPreviewWorldSelection()
+    {
+        Guid worldId = _manualPreviewWorldId == Guid.Empty ? _automaticPreviewWorldId : _manualPreviewWorldId;
+        if (worldId == Guid.Empty)
+        {
+            _preview!.SetNeutralWorld();
+        }
+        else
+        {
+            _preview!.SetWorld(worldId);
+        }
     }
 
     /// <summary>Starts the preview play as the Play button does. False when the panel has no preview or no asset.</summary>
@@ -1898,6 +1997,7 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
         }
 
         lines.Add($"Preview state: {_preview.State}, failure='{_preview.FailureReason}', error='{_preview.Error}', endedByWorldChange={_preview.EndedByWorldChange}");
+        lines.Add($"Preview world mode: {(_preview.IsNeutralWorld ? "neutral" : _preview.World == null ? "none" : "catalogued")}");
         lines.Add($"Preview status line: {_previewStatusText?.Text}");
         lines.Add(string.Create(
             CultureInfo.InvariantCulture,
@@ -2201,6 +2301,8 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
 
     private void ApplyPreviewWorldToViewport(bool keepCamera = false)
     {
+        PreviewWorldChanged?.Invoke(this);
+        RefreshHighlightedJoints();
         if (_previewViewport == null || _preview == null)
         {
             return;
@@ -2294,9 +2396,33 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
         bool FadeActive,
         bool Fading,
         uint FadeColor,
+        float FadeCoverage,
+        bool FadeMasked,
+        ScreenWipeEdge FadeWipeEdge,
         int WorldCount,
         bool SoundSilentAtSpeed,
-        string BindingNote);
+        string BindingNote,
+        string CompanionNote);
+
+    /// <summary>
+    /// The resting overlay of the preview for the status line: its colour, then, when it does not cover the whole view, how it is
+    /// cut (through a mask or wiped from an edge) and its coverage. An overlay that a mask or a wipe has fully drawn back covers
+    /// nothing, and the line says so rather than only giving an opaque colour.
+    /// </summary>
+    internal static string DescribeOverlay(ScreenEffectService fade)
+    {
+        string colour = $" Screen overlay rgba({fade.R},{fade.G},{fade.B},{fade.A})";
+        if (fade.Coverage >= 1f)
+        {
+            return fade.Mask != null ? colour + " through a mask, coverage 1." : colour + ".";
+        }
+
+        string cut = fade.Mask != null ? " through a mask" : $" wiped from {fade.WipeEdge}";
+        string coverage = fade.Coverage.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+        return fade.Coverage <= 0f
+            ? $"{colour}{cut}, coverage 0: nothing is covered."
+            : $"{colour}{cut}, coverage {coverage}.";
+    }
 
     /// <summary>Rebuilds the status text only when what it shows changes, never every frame.</summary>
     private void RefreshPreviewStatus()
@@ -2320,9 +2446,13 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
             fade.Active,
             fade.IsFading,
             fade.IsFading ? 0u : ((uint)fade.R << 24) | ((uint)fade.G << 16) | ((uint)fade.B << 8) | fade.A,
+            fade.IsFading ? 0f : fade.Coverage,
+            !fade.IsFading && fade.Mask != null,
+            fade.IsFading ? default : fade.WipeEdge,
             _previewWorlds.Count,
             _preview.IsSoundOn && _previewSpeed != CutscenePreviewTransport.NormalSpeed,
-            _preview.BindingNote);
+            _preview.BindingNote,
+            _preview.CompanionNote);
         if (key.Equals(_lastPreviewStatusKey))
         {
             return;
@@ -2356,6 +2486,12 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
         if (_preview.BindingNote.Length > 0)
         {
             text.Append(' ').Append(_preview.BindingNote);
+        }
+
+        // ADR-0383: the companion cutscenes the binding lists, with their state; nothing without one.
+        if (_preview.CompanionNote.Length > 0)
+        {
+            text.Append(' ').Append(_preview.CompanionNote);
         }
 
         if (_preview.Error.Length > 0)
@@ -2392,9 +2528,7 @@ internal sealed class CutsceneAssetInspectorPanel : IDisposable
 
         if (fade.Active)
         {
-            text.Append(fade.IsFading
-                ? " Screen fade in progress."
-                : $" Screen overlay rgba({fade.R},{fade.G},{fade.B},{fade.A}).");
+            text.Append(fade.IsFading ? " Screen fade in progress." : DescribeOverlay(fade));
         }
 
         if (key.SoundSilentAtSpeed)

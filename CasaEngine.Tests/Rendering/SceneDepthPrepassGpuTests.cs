@@ -27,7 +27,7 @@ namespace CasaEngine.Tests.Rendering;
 /// with its target evicted after a size change. Skipped where no device can be created.
 /// </summary>
 [Collection(GpuDeviceCollection.Name)]
-public class SceneDepthPrepassGpuTests
+public partial class SceneDepthPrepassGpuTests
 {
     private const int Size = 64;
     private const float Background = SceneDepthPrepass.BackgroundDepth;
@@ -1485,7 +1485,7 @@ public class SceneDepthPrepassGpuTests
                 for (int i = 0; i < 64; i++)
                 {
                     renderer.AddMesh(allocationModel, Matrix.Identity, pose, SkinningModeSelection.LinearBlend);
-                    long before = GC.GetAllocatedBytesForCurrentThread();
+                    long before = AllocationWindow.Start();
                     renderer.Flush(in frame, rig.Stats);
                     allocated += GC.GetAllocatedBytesForCurrentThread() - before;
                 }
@@ -2191,7 +2191,7 @@ public class SceneDepthPrepassGpuTests
                 {
                     staticRenderer.AddMesh(staticMesh, staticWorld, Matrix.Identity);
                     skinnedRenderer.AddMesh(model, Matrix.Identity, pose, SkinningModeSelection.LinearBlend);
-                    long before = GC.GetAllocatedBytesForCurrentThread();
+                    long before = AllocationWindow.Start();
                     if (shared)
                     {
                         DefaultViewPipeline.FlushRenderers(rig.Device, view, in frame, renderers);

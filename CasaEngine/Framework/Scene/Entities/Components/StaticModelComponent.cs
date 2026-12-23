@@ -41,6 +41,15 @@ public class StaticModelComponent : PrimitiveComponent
     /// <summary>Runtime reference to the loaded model.</summary>
     public StaticModel StaticModel { get; set; }
 
+    /// <summary>Rendering layer for this component and its generated submeshes.</summary>
+    [Category("Rendering"), DisplayName("Render Layer"), DefaultValue(MeshRenderLayer.Default)]
+    public MeshRenderLayer RenderLayer { get; set; }
+
+    /// <summary>Background group priority; ignored for the default layer.</summary>
+    [Category("Rendering"), DisplayName("Background Priority"), DefaultValue(0)]
+    [Description("Background only. Higher priorities draw later.")]
+    public int BackgroundPriority { get; set; }
+
     // ADR-0037: the static model is a shared asset, held through a counted handle for as long as this
     // component references it. Given back in ReleaseStaticModelHandle (InitializeWithWorld's reset and
     // Detach). A StaticModel assigned directly by code, without an asset id, has no handle.
@@ -48,11 +57,51 @@ public class StaticModelComponent : PrimitiveComponent
 
     public List<MaterialSlotOverride> MaterialOverrides { get; } = new();
 
+    /// <summary>
+    /// When set, every sub-mesh of the model is drawn by the effect draw: no lighting, the vertex colours kept, a blend mode, an
+    /// opacity, a colour multiplier and a base tint (ADR-0351 P10). Null (the default) draws the model with its materials.
+    /// Runtime only: not serialized, not copied by <see cref="Clone"/>, not shown in the editor grid.
+    /// </summary>
+    [Browsable(false)]
+    public StaticModelEffectDraw EffectDraw { get; set; }
+    // ADR-0324: runtime-only offsets set by the game, never serialized nor cloned; shared with the generated sub-meshes.
+    private readonly MaterialUvOffsetOverrides _uvOffsetOverrides = new();
+
+    /// <summary>
+    /// Sets the texture coordinate offset of the material slot <paramref name="slotIndex"/> of this model (ADR-0324): it replaces
+    /// the offset and the scroll of the material of that slot, for this component only, in the colour, depth and shadow passes;
+    /// the scale stays the one of the material. Runtime-only: not saved and not copied by <see cref="Clone"/>. Allocation-free
+    /// once the slot has been set once.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="slotIndex"/> is negative.</exception>
+    /// <exception cref="ArgumentException"><paramref name="offset"/> is not finite.</exception>
+    public void SetUvOffset(int slotIndex, Vector2 offset) => _uvOffsetOverrides.Set(slotIndex, offset);
+
+    /// <summary>Gives the slot <paramref name="slotIndex"/> back the offset and scroll of its material; false when it had no offset set.</summary>
+    public bool ClearUvOffset(int slotIndex) => _uvOffsetOverrides.Clear(slotIndex);
+
+    /// <summary>The offset set by <see cref="SetUvOffset"/> for <paramref name="slotIndex"/>, when there is one.</summary>
+    public bool TryGetUvOffset(int slotIndex, out Vector2 offset) => _uvOffsetOverrides.TryGet(slotIndex, out offset);
+
     public StaticModelComponent() { }
+
+    public override void Draw(float elapsedTime)
+    {
+        // A mesh element of an effect drawn at the render time of a clock is shown by the drawn state of its element, not by
+        // the visibility of its entity (ADR-0378).
+        if (EffectDraw is { IsDrawn: false })
+        {
+            return;
+        }
+
+        base.Draw(elapsedTime);
+    }
 
     public StaticModelComponent(StaticModelComponent other) : base(other)
     {
         StaticModelAssetId = other.StaticModelAssetId;
+        RenderLayer = other.RenderLayer;
+        BackgroundPriority = other.BackgroundPriority;
 
         foreach (var materialOverride in other.MaterialOverrides)
         {
@@ -257,6 +306,7 @@ public class StaticModelComponent : PrimitiveComponent
         {
             Name = GetGeneratedComponentName(node, modelMesh),
             IsGeneratedFromModel = true,
+            UvOffsetOverrides = _uvOffsetOverrides,
         };
 
         // Apply the node's local transform.
@@ -372,6 +422,8 @@ public class StaticModelComponent : PrimitiveComponent
     {
         base.Load(element);
 
+        RenderLayer = MeshRenderLayerJson.ReadLayer(element, nameof(StaticModelComponent));
+        BackgroundPriority = MeshRenderLayerJson.ReadPriority(element, nameof(StaticModelComponent));
         MaterialOverrides.Clear();
 
         if (element.ContainsKey("static_model_asset_id"))

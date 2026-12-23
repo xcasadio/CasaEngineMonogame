@@ -442,8 +442,9 @@ public sealed class RenderPipeline : IDisposable
 
             // The colour pipeline is read ahead, like the shadow settings, because it decides how the view's target is
             // bound. Legacy (the default) never takes the HDR path: every line below behaves as before it existed.
+            var colorMode = ResolveColorPipelineMode(view);
             var colorPlan = ColorPipelinePlanner.Plan(new ColorPipelineInputs(
-                (view.EnvironmentOverride ?? view.World.EnvironmentSettings).ColorPipeline.Mode,
+                colorMode,
                 view.ClearColorBuffer,
                 viewRectangle.Width <= 0 || viewRectangle.Height <= 0,
                 view.Surface.IsBackBuffer,
@@ -514,9 +515,8 @@ public sealed class RenderPipeline : IDisposable
             //
             // Solution for BackBuffer color clear: draw a viewport-sized quad via
             // SpriteBatch (which respects the current viewport) instead of calling
-            // Clear(Target). GraphicsDevice.Clear() is still used for depth/stencil
-            // because depth precision artifacts from a leftover depth buffer are
-            // acceptable and no quad-draw trick exists for depth.
+            // Clear(Target). Keep the existing full-surface depth/stencil clear policy.
+            // The background mesh pass has a separate depth-only reset scoped to the view.
             //
             // For RenderTarget surfaces a full Clear(Target) is safe (they are
             // independent textures, not shared with other views).
@@ -568,7 +568,12 @@ public sealed class RenderPipeline : IDisposable
             view.RenderStats.ClearCpuMilliseconds = GetElapsedMilliseconds(clearStartTimestamp);
 
             // 4. Build the camera frame for this view
-            var frame = RenderFrameFactory.From(view.Camera, view.Surface.ViewportRect, in resolvedEnvironment, view.Lighting, shadowSettings) with { Ibl = _iblCache, SceneDepth = _sceneDepth };
+            var frame = RenderFrameFactory.From(view.Camera, view.Surface.ViewportRect, in resolvedEnvironment, view.Lighting, shadowSettings) with
+            {
+                Ibl = _iblCache,
+                SceneDepth = _sceneDepth,
+                PreserveSceneDepth = !view.ClearDepthBuffer,
+            };
 
             // Reset per-view counters before renderer flushes aggregate into them.
             view.RenderStats.Reset();
@@ -771,6 +776,29 @@ public sealed class RenderPipeline : IDisposable
     }
 
     // ---- Linear HDR colour pipeline (ADR-0105) ----
+
+    /// <summary>
+    /// The colour pipeline a view asks for, except for a view drawn in two resolutions (ADR-0333 D9): it renders with the legacy
+    /// pipeline, and a <c>LinearHdr</c> request (an environment override at run time; the world itself is refused at load) is
+    /// ignored, with one warning per view.
+    /// </summary>
+    internal static ColorPipelineMode ResolveColorPipelineMode(RenderView view)
+    {
+        var mode = (view.EnvironmentOverride ?? view.World.EnvironmentSettings).ColorPipeline.Mode;
+        if (mode != ColorPipelineMode.LinearHdr
+            || view.Presenter is not VirtualResolutionPresenter { Mode: Configuration.Project.VirtualResolutionMode.LayeredIntegerFit })
+        {
+            return mode;
+        }
+
+        if (!view.LayeredLinearHdrWarningLogged)
+        {
+            view.LayeredLinearHdrWarningLogged = true;
+            Logs.WriteWarning($"[ColorPipeline] View '{view.Name}' is drawn in two resolutions (LayeredIntegerFit, ADR-0333), which uses the legacy colour pipeline only: its LinearHdr request is ignored.");
+        }
+
+        return ColorPipelineMode.Legacy;
+    }
 
     private bool HasTonemapShader()
     {

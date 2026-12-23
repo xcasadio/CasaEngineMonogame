@@ -87,7 +87,7 @@ Un document `Design only` décrit une conception que le code ne contient pas, ou
 
 ## 4. Niveaux de vérification
 
-Source : ligne `Verification` de l'en-tête de chaque document (ADR-0321). Une valeur n'y figure que si la vérification a réellement été faite.
+Source : ligne `Verification` de l'en-tête de chaque document (ADR-0389). Une valeur n'y figure que si la vérification a réellement été faite.
 
 | Valeur | Documents (sur 198) | Systèmes qui l'atteignent (sur 34) |
 |---|---|---|
@@ -250,9 +250,9 @@ Ces points sortent du périmètre du chantier ou demandent une décision de l'au
 ### 8.4 Suites
 
 - `main` a avancé de 143 commits depuis `a9ee85c17`, la base commune avec cette branche (389 fichiers changés, dont 133 sous `CasaEngine/`). 24 fichiers sont modifiés des deux côtés, tous sous `docs/` : `docs/decisions/README.md`, `docs/engine/README.md`, `docs/editor/README.md` et 21 documents du moteur et de l'éditeur. La fusion demandera de résoudre ces conflits et de relire les documents dont le code a changé sur `main` : leur ligne `Verified against` cite un commit de cette branche.
-- Numéro d'ADR en double : `main` porte maintenant `docs/decisions/0321-fog-settings-are-a-world-environment-block.md`, et ses ADR vont jusqu'à 0345. L'ADR-0321 de cette branche (`0321-documentation-categories-verification-line-and-coverage-tracker.md`) devra recevoir un autre numéro à la fusion ; 11 fichiers la citent en plus de ce rapport (`rg -l "ADR-0321|0321-documentation"`), dont `AGENTS.md` et `Tools/check-docs.sh`.
+- Numéro d'ADR en double : `main` porte maintenant `docs/decisions/0321-fog-settings-are-a-world-environment-block.md`, et ses ADR vont jusqu'à 0345. L'ADR-0389 de cette branche (`0389-documentation-categories-verification-line-and-coverage-tracker.md`) devra recevoir un autre numéro à la fusion ; 11 fichiers la citent en plus de ce rapport (`rg -l "ADR-0389|0321-documentation"`), dont `AGENTS.md` et `Tools/check-docs.sh`.
 - Revue de l'auteur sur ce rapport et sur les deux rapports globaux ; ses décisions sur les défauts, les imitations PSX et les doublons ouvrent, s'il le veut, d'autres changements.
-- Passage de l'ADR de la tâche 1.1 (ADR-0321 sur cette branche) de `Proposed` à `Accepted` après cette revue.
+- Passage de l'ADR de la tâche 1.1 (ADR-0389 sur cette branche) de `Proposed` à `Accepted` après cette revue.
 - Fusion dans `main` sur demande explicite de l'auteur, puis `openspec archive retrodocument-engine-and-editor`.
 
 ## 9. Questions ouvertes à l'auteur

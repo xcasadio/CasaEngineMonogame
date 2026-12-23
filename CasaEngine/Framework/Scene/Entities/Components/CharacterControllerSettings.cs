@@ -65,6 +65,7 @@ public sealed class CharacterControllerSettings
         RaisesPushOnContact = other.RaisesPushOnContact;
         RaisesSegmentEvents = other.RaisesSegmentEvents;
         FieldMoveMode = other.FieldMoveMode;
+        FieldGroundSelection = other.FieldGroundSelection;
         RaisesRegionEvents = other.RaisesRegionEvents;
     }
 
@@ -125,6 +126,13 @@ public sealed class CharacterControllerSettings
 
     /// <summary>How the controller moves against the collision field of its world (ADR-0168, ADR-0283). Serialized as <c>field_move_mode</c>.</summary>
     public CharacterFieldMoveMode FieldMoveMode { get; set; } = CharacterFieldMoveMode.Footprint;
+
+    /// <summary>
+    /// <see cref="CharacterFieldMoveMode.Footprint"/> mode on a triangle field only: which floor of stacked floors the corners
+    /// of the footprint take (ADR-0326). Default <see cref="CharacterFieldGroundSelection.AtOrBelowProbe"/>, the behaviour of
+    /// before. Serialized as <c>field_ground_selection</c>, omitted at its default.
+    /// </summary>
+    public CharacterFieldGroundSelection FieldGroundSelection { get; set; } = CharacterFieldGroundSelection.AtOrBelowProbe;
 
     /// <summary>
     /// Heading mode only (<see cref="CharacterFieldMoveMode.HeadingDeflect"/>): distance, along the up axis, between the plane under the character's center and the root of its
@@ -243,6 +251,7 @@ public sealed class CharacterControllerSettings
         RaisesPushOnContact = ReadBoolean(element, "raises_push_on_contact", RaisesPushOnContact);
         RaisesSegmentEvents = ReadBoolean(element, "raises_segment_events", RaisesSegmentEvents);
         FieldMoveMode = ReadFieldMoveMode(element, "field_move_mode", FieldMoveMode);
+        FieldGroundSelection = ReadFieldGroundSelection(element, "field_ground_selection", FieldGroundSelection);
         RaisesRegionEvents = ReadBoolean(element, "raises_region_events", RaisesRegionEvents);
 
         Validate();
@@ -329,10 +338,37 @@ public sealed class CharacterControllerSettings
         {
             throw new InvalidOperationException("Character controller max passes must be at least 1.");
         }
-        if (!Enum.IsDefined(FieldMoveMode))
+        // Explicit members, not Enum.IsDefined, for both enumerations: Validate runs at every step, and Enum.IsDefined
+        // allocates on its first call after each GC (240 bytes measured on .NET 9).
+        if (FieldMoveMode != CharacterFieldMoveMode.Footprint
+            && FieldMoveMode != CharacterFieldMoveMode.TriangleMover
+            && FieldMoveMode != CharacterFieldMoveMode.HeadingDeflect)
         {
             throw new InvalidOperationException($"Character controller field move mode {(int)FieldMoveMode} is unknown.");
         }
+
+        if (FieldGroundSelection != CharacterFieldGroundSelection.AtOrBelowProbe
+            && FieldGroundSelection != CharacterFieldGroundSelection.NearestToFoot)
+        {
+            throw new InvalidOperationException($"Character controller field ground selection {(int)FieldGroundSelection} is unknown.");
+        }
+    }
+
+    private static CharacterFieldGroundSelection ReadFieldGroundSelection(JObject element, string propertyName, CharacterFieldGroundSelection defaultValue)
+    {
+        var value = element[propertyName]?.Value<string>();
+
+        if (value == null)
+        {
+            return defaultValue;
+        }
+
+        if (!Enum.TryParse<CharacterFieldGroundSelection>(value, ignoreCase: true, out var selection) || !Enum.IsDefined(selection) || int.TryParse(value, out _))
+        {
+            throw new InvalidOperationException($"Character controller field ground selection '{value}' is unknown.");
+        }
+
+        return selection;
     }
 
     private static CharacterFieldMoveMode ReadFieldMoveMode(JObject element, string propertyName, CharacterFieldMoveMode defaultValue)

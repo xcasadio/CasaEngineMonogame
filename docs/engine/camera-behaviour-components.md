@@ -1,9 +1,9 @@
 # Camera behaviour components
 
 > **Status:** Implemented
-> **Verified against:** `766750000`
-> **Verification:** code, build, tests, manual check missing
-> **Summary:** `OrbitCameraComponent` and `Follow2dCameraComponent` move a camera by writing its transform; the document covers their values, data keys, navigation helpers and limits.
+> **Verified against:** `c8089e264`; render-time camera tracks against `f84f76c1d`
+> **Verification:** manual check missing
+> **Summary:** Orbit, follow and keyed camera behaviours, including opt-in camera track sampling for drawing; the document covers their values, data keys, navigation helpers and limits.
 > **Code:** `CasaEngine/Framework/Scene/Entities/Components/OrbitCameraComponent.cs`, `Follow2dCameraComponent.cs`, `CameraTrackComponent.cs`, `CasaEngine/Framework/Scene/Cameras/ViewportCameraNavigation.cs`, `CameraTrackAsset.cs`, `CasaEngine/Framework/Scripting/ScriptArcBallCamera.cs`
 
 What moves a camera is a component placed on the entity of the camera (ADR-0148). The camera itself stays simple: a [`PerspectiveCameraComponent`](perspective-camera-component.md), posed by its transform. A behaviour component writes that transform.
@@ -61,13 +61,18 @@ Makes the camera follow an entity in the XY plane.
 
 ## CameraTrackComponent
 
-Poses the camera from a keyed track, on the clock of a video of the world (ADR-0266). Used by a cut-scene that shows a video behind a 3D scene ([video.md](video.md#96-the-film-as-the-background-of-the-3d-view)): the camera of the scene moves with the pictures of the video.
+Poses the camera from a keyed track on its own time, a game-driven director's steps, or a video clock. For a cut-scene
+that shows a video behind a 3D scene ([video.md](video.md#97-the-film-as-the-background-of-the-3d-view)), the camera moves
+with the pictures of the video (ADR-0266).
 
-- `track`: the name or id of a `cameratrack` asset in the catalogue. Resolved when the entity joins a world; a missing or wrong asset fails the initialisation with an `InvalidDataException` naming the component, the field and the value.
+- `track` (optional, ADR-0353): the name or id of a `cameratrack` asset in the catalogue, the own track of the component. Resolved when the entity joins a world; a missing or wrong asset fails the initialisation with an `InvalidDataException` naming the component, the field and the value. A blank `track` is accepted: the component then plays only a track it is given for a play (below), and a `Play()` with no track at all fails with an `InvalidOperationException` that says whether `track` is blank or not loaded.
 - `clock` (optional): the name of an entity whose root component is a `VideoSpriteComponent`. Looked up by each `Play()`, not at initialisation, so a video declared after the camera is found. Without a clock the track counts its own time, scaled like the time of a video, at the frame rate of the track.
-- `Play()`, `Stop()`, `IsPlaying`, `IsEnded`, `HasPose`. `Play()` poses the camera at once for the picture the clock shows, then each change of picture of the video poses it again, in the update that changes it, with no delay. The track ends when the video ends. At the end the camera keeps the pose of the last key. Before the first key of the track there is no pose (`HasPose` is false) and the camera keeps its own.
+- `Play()`, `Stop()`, `IsPlaying`, `IsEnded`, `HasPose`. `Play()` poses the camera at once for the picture the clock shows, then the video poses it again in each of its updates, with no delay: a `step` track at each change of picture, a `linear` or `hermite` track at the played time of the video between its pictures (`VideoSpriteComponent.PositionSeconds`, ADR-0350 D7), so the camera moves at the rate of the screen, not of the pictures, and never past the last picture: a track keyed beyond it stops on the pose of that picture. The track ends when the video ends, on the key of its last picture. Without a clock, a `linear` or `hermite` track is sampled at its exact own time, a `step` track at each whole frame. At the end the camera keeps the pose of the last key. Before the first key of the track there is no pose (`HasPose` is false) and the camera keeps its own.
 - **It owns the pose** while it plays: the local position and orientation of the camera, its `FieldOfView` and, when the track gives `near_plane` and `far_plane`, its `NearPlane` and `FarPlane`. Without them the camera keeps its depth range. The camera is expected to have no parent.
 - A clock that cannot be found, or an entity with no perspective camera, is logged once by `Play()` with its context; the track does not play and `IsEnded` is true. Nothing is logged by the frames.
+- **Follow (ADR-0347).** A play started by the cutscene action `PlayCameraTrack` with `follow` (and `bone`) gives the component a position to follow (`Play(source)`, internal; the public `Play()` has none and clears it, as do `Stop()`, the end of the track, `OnDisable` and the release). Each pose it writes is the key's position plus the current world position of the source, in world axes; the orientation, the field of view and the depth range are the key's. With a source, the component keeps the last sampled pose and poses it again, with a fresh read of the source, at each `Update` while the track plays, so a `step` track or a track clocked by a video follows the source between two pictures. Without a source nothing is kept and nothing is read: the poses are those of before, and an update allocates nothing in either case. If the source can no longer be read, the follow ends: the camera keeps the last offset added, the track goes on, and one warning is logged. For a camera drawn with render interpolation, the owner commits the clock after the update of the entities: see [the action](cutscene_commandes_sequentielles_async_coroutine.md#playcameratrack-and-startcameratrack-adr-0266).
+- **A track given for a play (ADR-0353).** A play started by the cutscene action `PlayCameraTrack` or `StartCameraTrack` with `track` plays that track instead of the own one (`Play(trackAsset, source)`, internal; the public `Play()` always plays the own track). The component takes the hold on the given asset before anything else, keeps it for that play, and gives it back at the next `Play`, at `Stop()` (so at `OnDisable`), and at the release (`Detach`, `Dispose`); a play without a given track plays the own track again. The given track is acquired by the action (catalogue, then type, then a synchronous load shared by the asset cache); a failure fails the action and nothing is held. A given track that is also the own one is held twice and given back once each. One camera thus plays several tracks one after the other, with no own track.
+- **Driven play (ADR-0352).** A director on a clock the game advances (`CreateCutsceneDirector(rate)`, ADR-0304) plays a `PlayCameraTrack` as a driven play (`PlayDriven` and `PoseDriven`, internal). In a driven play the `Update` of the component does nothing: it reads neither the time of the world nor the followed source. The director poses the camera at each of its steps, after the other actions of the step, with the position `k × (num / den) / rate` of the track (k the steps since the play, never accumulated) through the same `SetPose` and the same sampling; the step that shows the last key for the last time poses it and ends the play. A driven play refuses a track with a video `clock` (`InvalidOperationException`), and `StartCameraTrack` is not driven. Starting a driven play, another play or `Stop()` ends the previous one; the director drops a driven play whose component stopped or left the world. Rules and demo: [the cut-scene doc](cutscene_commandes_sequentielles_async_coroutine.md#game-driven-clock-adr-0304-adr-0306), `CutsceneDrivenCameraDemo`.
 - **Life cycle (ADR-0257).** When the component becomes inactive (`OnDisable`: the entity or a parent is disabled, the entity leaves the world, the edit world sleeps) the track stops where it is, as `Stop()` does: it leaves the clock, `IsPlaying` is false and the camera keeps its pose. It does not start again when the component becomes active: `Play()` starts it. The asset hold lives from `InitializeWithWorld` to `Detach`.
 
 ```json
@@ -96,15 +101,82 @@ JSON, asset type `cameratrack`. One pose per key frame; `frame` is the zero-base
 }
 ```
 
-- `interpolation`: `step` (the default) keeps the last key at or before the frame; `linear` blends position, field of view and depth range, and the rotation along the shortest arc.
+- `interpolation`: `step` (the default) keeps the last key at or before the frame; `linear` blends position, field of view and depth range, and the rotation along the shortest arc. `hermite` (ADR-0348) follows cubic curves through the keys, smooth through them: see below. `CameraTrackAsset.TrySample(double frame, …)` samples at a fractional frame (a whole frame gives what `TrySample(int, …)` gives; a `step` track keeps the key of the whole part); it allocates nothing.
 - `rotation` is a quaternion (x, y, z, w), not zero, normalised on load; the camera looks down its local -Z axis. `field_of_view` is vertical, in radians, in the bounds of `PerspectiveCameraComponent.FieldOfView`.
 - `near_plane` and `far_plane` are optional, but all the keys or none (`near > 0`, `far > near`).
 - Keys are in strictly increasing `frame` order. After the last key the track keeps the last pose.
 - A load error is an `InvalidDataException` that names the asset, the key index and the field.
 
+#### Hermite keys (ADR-0348)
+
+With `"interpolation": "hermite"` a key may give tangents, per frame of the track: `position_in_tangent` and `position_out_tangent` ([x, y, z]), `field_of_view_in_tangent` and `field_of_view_out_tangent`, and with a depth range `near_plane_in_tangent`, `near_plane_out_tangent`, `far_plane_in_tangent` and `far_plane_out_tangent`. The rotation takes control quaternions, `rotation_in_tangent` and `rotation_out_tangent` ([x, y, z, w]), and follows a spherical cubic (SQUAD). Every one is optional: a missing tangent is computed (Catmull-Rom, spaced by the frames of the keys), a missing control too (the SQUAD control point), so a track with no tangent is smooth through its keys (its position and rotation; the field of view and the depth range may bend where their bounds clamp them). In and out tangents that differ make a corner on purpose.
+
+```json
+{
+  "frame_rate": { "numerator": 15, "denominator": 1 },
+  "interpolation": "hermite",
+  "keys": [
+    { "frame": 0, "position": [0, 2, 8], "rotation": [0, 0, 0, 1], "field_of_view": 0.8, "position_out_tangent": [0.2, 0, 0] },
+    { "frame": 30, "position": [4, 2, 6], "rotation": [0, 0.1, 0, 0.995], "field_of_view": 0.8 },
+    { "frame": 60, "position": [6, 3, 2], "rotation": [0, 0.3, 0, 0.954], "field_of_view": 0.7 }
+  ]
+}
+```
+
+- The field of view stays in the bounds of the camera; the depth range between the planes of its two keys. Positions follow the tangents, overshoot included.
+- Rotations are put on the hemisphere of the key before them at load: the track turns the short way and never changes sign. A given control must be within 90 degrees of rotation of its key, as the computed ones are (else a load error): the rotation then stays continuous.
+- A value that huge tangents would make infinite or not a number blends linearly instead.
+- Tangents on a `step` or `linear` track, or depth range tangents without a depth range, are load errors naming the key and the field.
+
 ### Cut-scene actions
 
-`PlayCameraTrack` and `StartCameraTrack` (field `entity`, the entity that holds the component) play the track from a cut-scene; see [the cut-scene doc](cutscene_commandes_sequentielles_async_coroutine.md#playcameratrack-and-startcameratrack-adr-0266).
+`PlayCameraTrack` and `StartCameraTrack` (field `entity`, the entity that holds the component; optional `track`, which names the track to play for that play) play the track from a cut-scene; see [the cut-scene doc](cutscene_commandes_sequentielles_async_coroutine.md#playcameratrack-and-startcameratrack-adr-0266).
+
+### Render-time track sampling (ADR-0369)
+
+`PerspectiveCameraComponent.SampleCameraTrackAtRenderTime` is a runtime-only opt-in (default `false`). Attach the camera
+root to a `RenderInterpolationClock` and commit after the standalone component or the director has posed the logic camera.
+In the enabled render scope, the active track is evaluated at the presented fractional frame, without advancing it.
+`ViewMatrix`, `ProjectionMatrix`, `Position`, world transforms, `FieldOfView`, `NearPlane` and `FarPlane` agree with the
+view. The projection preserves its viewport aspect, `PictureOffset` and `PictureScale`; tracks without depth range keys
+keep the camera's near and far planes.
+
+An unfollowed key poses the local camera; the view includes its parent transforms. A followed key is an offset in world
+axes from the drawn entity root or joint, not an offset rotated by the source. When the source cannot be read on the
+camera's clock (and is not fixed), drawing uses the last valid logic offset. It does not emit another follow warning.
+
+Each new play cuts to its own pose and optics, with no blend from an outgoing track. A driven track opted into render-time
+sampling ends playback and logic follow at the usual step, but still follows the drawn source through that play's final
+presentation interval (ADR-0370). The commit that closes the interval releases it. A new play, takeover, stop, detach or
+change of clock invalidates it. If a commit finds the terminal source unavailable, the rest of the interval uses the last
+valid logic offset. If a read fails only during drawing, just that read falls back. `CameraShot` can take over without
+reading the outgoing follow source; it does not run its own transition evaluation during drawing.
+
+Outside the scope, with the option or clock disabled, or for a video-clocked track, the existing reads and timing are
+unchanged. See [render-interpolation.md](render-interpolation.md) for the commit and draw scopes.
+
+#### Dated commits for a standalone track (ADR-0370)
+
+After `track.Play()`, call `track.AlignPresentationClock(clock, clockSeconds, trackSeconds)` for that standalone play.
+For example, align the clock's current date with `0d` when playing at that date. If starting at a fixed step already
+due in the accumulator, use that step's date instead. The camera must already be attached to the same world clock and
+`SampleCameraTrackAtRenderTime` must be enabled for the dated captures to affect drawing.
+
+Advance the autonomous track as usual. Finalize the rest of each step, then commit it with `Commit(lateSeconds)` or
+advance a manual clock to that step and call `Commit()`. This lets multiple commits after one track advance capture
+distinct positions without seeking, advancing or re-posing the logic track. The request is
+`trackSeconds + (effectiveCommitDate - clockSeconds)`; one clock second is one track second. Identical or earlier commit
+dates reuse the last effective date. Drawing still evaluates the curve between the two captured positions.
+
+The request never reads ahead of the track. History is accepted back to the track time before its first advance of this
+world update, less one nominal presentation step (not below zero). If it has not advanced in the update, the bound is
+based on the current time. A request older than the bound snaps to the reached time, without replaying older positions
+in the same play. Dates before the play or positions before the first key use the ordinary path; the first valid sample
+cuts in. In the update where the track ends, historical commits can still precede the end. The terminal snapshot holds
+the last key when the resolved time reaches the end, or at the first commit in a later update if the clock still lags.
+
+Alignment is runtime-only. Resetting interpolation cuts without redating the play. A new play, stop, replacement of the
+presentation source, detach or change of clock ends the alignment. It does not apply to driven or video-clocked tracks.
 
 ### Editor preview
 
@@ -116,14 +188,15 @@ There is no aim component. `PerspectiveCameraComponent.SetPositionAndTarget(posi
 
 ## Limits
 
-- The three components write the local transform of the camera and expect a camera with no parent.
+- The three components write the local transform of the camera. Use an unparented camera when the logic pose must be
+  in world coordinates, such as a track following a world position.
 - The follow component reads the world position of its target. It drives a `Camera2dComponent` as well as a perspective camera: both are posed by their transform (ADR-0150).
 - No repository world uses the follow component: it is proven by its tests only.
 - `ArcBallCameraComponent`, `CameraLookAtComponent` and `CameraTargeted2dComponent` no longer exist (ADR-0149); [perspective-camera-component.md](perspective-camera-component.md) shows how to migrate a file that names one.
 - **Loading, D5.** `OrbitCameraComponent.Load` reads `target`, `distance`, `yaw` and `pitch` with no presence test: a missing key fails the load with an exception that names no component, entity or key. See [the review](../audits/retrodoc-review-cameras-and-views.md).
 - **Navigation, D11.** `ViewportCameraState.ApplyTo(orbit)` sets five orbit properties, and each setter poses the camera: during a `ScriptArcBallCamera` gesture each moving frame poses it five times. See [the review](../audits/retrodoc-review-cameras-and-views.md).
 - **Clone, D16 (open question).** The copy constructor of `Follow2dCameraComponent` copies `Target`, so a clone made after the target was resolved keeps following the entity of the original. `CameraTrackComponent` copies only `Track` and `Clock`. See [the review](../audits/retrodoc-review-cameras-and-views.md).
-- Not checked in the 2026-12-23 pass: the cut-scene action keys, the "Editor preview" paragraph (ADR-0138, ADR-0264) and the `ScriptArcBallCamera` key bindings. The rest of the page was read against the code of `OrbitCameraComponent`, `Follow2dCameraComponent`, `CameraTrackComponent`, `CameraTrackAsset` and `ViewportCameraState`.
+- Not checked in the 2026-12-23 pass: the cut-scene action keys, the "Editor preview" paragraph (ADR-0138, ADR-0264) and the `ScriptArcBallCamera` key bindings.
 
 ## Tests
 

@@ -1,3 +1,4 @@
+using CasaEngine.Framework.UI.MGUI;
 using Microsoft.Xna.Framework;
 
 namespace CasaEngine.Framework.UI;
@@ -33,6 +34,13 @@ public sealed class ScreenStack
     /// rather than told, so nothing has to give the navigation back when a waiting screen is frozen or goes away.
     /// </summary>
     public bool IsNavigationSuspended => Top is DataDrivenScreen { IsCommandSuspended: true };
+
+    /// <summary>
+    /// The directions that move the focus, those of the screen at the top when it is a <see cref="DataDrivenScreen"/>,
+    /// all of them otherwise (ADR-0337). Read every frame, as <see cref="IsNavigationSuspended"/> is.
+    /// </summary>
+    public UIScreenNavigationDirections NavigationDirections
+        => Top is DataDrivenScreen screen ? screen.NavigationDirections : UIScreenNavigationDirections.All;
 
     /// <summary>
     /// The highest-priority screen that blocks lower-priority consumers, or null when the stack is non-modal.

@@ -14,10 +14,15 @@ namespace CasaEngine.Framework.Materials.Runtime;
 /// </summary>
 public class LitDiffuseMaterial : MaterialBase
 {
+    internal bool IsMissingStaticModelMaterial { get; set; }
+
     public Texture2D BasColor { get; set; }
     public Guid BasColorAssetId { get; set; } = Guid.Empty;
 
     public override Texture2D ShadowMaskTexture => Queue == RenderQueue.AlphaTest ? BasColor : null;
+
+    /// <summary>The base texture gives the half texel of the wrap sub-rectangle (ADR-0325).</summary>
+    public override Texture2D UvWrapReferenceTexture => BasColor;
 
     public Texture2D NormalMap { get; set; }
     public Guid NormalMapAssetId { get; set; } = Guid.Empty;
@@ -133,6 +138,9 @@ public class LitDiffuseMaterial : MaterialBase
         var wit = Matrix.Transpose(Matrix.Invert(world));
         shader.SetParameter(ShaderParameterNames.WorldInverseTranspose, wit);
         shader.SetParameter(ShaderParameterNames.EyePosition, context.Frame.CameraPosition);
+        DepthWarpShaderBinder.Bind(shader, in context);
+        // ADR-0324: the identity; the draw of a RenderItem writes the transform of the item after Bind.
+        UvTransformShaderBinder.BindIdentity(shader);
 
         shader.SetParameter(ShaderParameterNames.DiffuseColor, DiffuseColor.ToVector4());
         shader.SetParameter(ShaderParameterNames.AlphaCutoff, Queue == RenderQueue.AlphaTest ? AlphaCutoff : 0.0f);

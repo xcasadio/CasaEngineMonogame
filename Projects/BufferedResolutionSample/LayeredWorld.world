@@ -1,0 +1,370 @@
+{
+  "id": "5396873c-f16a-49e6-bceb-d6d9dc3b099e",
+  "name": "LayeredWorld",
+  "entity_references": [
+    {
+      "asset_id": "00000000-0000-0000-0000-000000000000",
+      "entity": {
+        "id": "bbac8e48-fdc0-4cdd-895e-b20c63a8987b",
+        "name": "camera",
+        "root_component": {
+          "id": "391246e0-b5f2-4f56-bef5-128c929dd85f",
+          "name": "PerspectiveCameraComponent",
+          "type": "PerspectiveCameraComponent",
+          "coordinates": {
+            "position": {
+              "x": 0,
+              "y": 0,
+              "z": 289.7056
+            },
+            "scale": {
+              "x": 1,
+              "y": 1,
+              "z": 1
+            },
+            "rotation": {
+              "x": 0,
+              "y": 0,
+              "z": 0,
+              "w": 1
+            }
+          },
+          "children_component": [],
+          "view_distance": 999,
+          "viewport": {
+            "x": 0,
+            "y": 0,
+            "w": 320,
+            "h": 240,
+            "min_depth": 1,
+            "max_depth": 1000
+          },
+          "fieldOfView": 0.7853982,
+          "picture_offset": {
+            "x": 0,
+            "y": 0
+          }
+        },
+        "components": [],
+        "script_class_name": null,
+        "flow_graph": {
+          "type": "sequence",
+          "id": 1,
+          "name": "sequence",
+          "description": null,
+          "nodes": []
+        }
+      }
+    },
+    {
+      "asset_id": "00000000-0000-0000-0000-000000000000",
+      "entity": {
+        "id": "f49f746a-62af-4aac-b20c-000d2f11d60d",
+        "name": "back",
+        "root_component": {
+          "id": "89512db2-a10e-4a38-9b90-b4ba7a2f2c65",
+          "name": "StaticSpriteComponent",
+          "type": "StaticSpriteComponent",
+          "coordinates": {
+            "position": {
+              "x": 0,
+              "y": 0,
+              "z": 0
+            },
+            "scale": {
+              "x": 1,
+              "y": 1,
+              "z": 1
+            },
+            "rotation": {
+              "x": 0,
+              "y": 0,
+              "z": 0,
+              "w": 1
+            }
+          },
+          "children_component": [],
+          "spriteDataName": "layered-back"
+        },
+        "components": [],
+        "script_class_name": null,
+        "flow_graph": {
+          "type": "sequence",
+          "id": 1,
+          "name": "sequence",
+          "description": null,
+          "nodes": []
+        }
+      }
+    },
+    {
+      "asset_id": "00000000-0000-0000-0000-000000000000",
+      "entity": {
+        "id": "ec94673d-e63d-4fb6-b3bd-bc76448ec1fd",
+        "name": "front",
+        "root_component": {
+          "id": "7a1d4c95-289b-486e-9c79-e0efe1ef1760",
+          "name": "StaticSpriteComponent",
+          "type": "StaticSpriteComponent",
+          "coordinates": {
+            "position": {
+              "x": 0,
+              "y": 0,
+              "z": 100
+            },
+            "scale": {
+              "x": 0.654822,
+              "y": 0.654822,
+              "z": 1
+            },
+            "rotation": {
+              "x": 0,
+              "y": 0,
+              "z": 0,
+              "w": 1
+            }
+          },
+          "children_component": [],
+          "spriteDataName": "layered-front"
+        },
+        "components": [],
+        "script_class_name": null,
+        "flow_graph": {
+          "type": "sequence",
+          "id": 1,
+          "name": "sequence",
+          "description": null,
+          "nodes": []
+        }
+      }
+    },
+    {
+      "asset_id": "00000000-0000-0000-0000-000000000000",
+      "entity": {
+        "id": "4bbe3869-11dc-4461-beb6-9f05275a9276",
+        "name": "box",
+        "root_component": {
+          "id": "777ef702-27e0-4200-a43a-da1644d0a70c",
+          "name": "StaticModelComponent",
+          "type": "StaticModelComponent",
+          "coordinates": {
+            "position": {
+              "x": 0,
+              "y": -40,
+              "z": 50
+            },
+            "scale": {
+              "x": 60,
+              "y": 60,
+              "z": 60
+            },
+            "rotation": {
+              "x": 0,
+              "y": 0,
+              "z": 0,
+              "w": 1
+            }
+          },
+          "children_component": [],
+          "static_model_asset_id": "5cbc44f3-ae47-429f-bc20-de1bc8ee9ae6",
+          "cast_shadows": false,
+          "receive_shadows": false,
+          "material_slot_overrides": [
+            {
+              "slot_name": "Mesh",
+              "slot_index": 0,
+              "material_asset_id": "1fb5d6a9-c54d-4491-a89e-dbdc873d9950"
+            }
+          ]
+        },
+        "components": [],
+        "script_class_name": null,
+        "flow_graph": {
+          "type": "sequence",
+          "id": 1,
+          "name": "sequence",
+          "description": null,
+          "nodes": []
+        }
+      }
+    },
+    {
+      "asset_id": "00000000-0000-0000-0000-000000000000",
+      "entity": {
+        "id": "be5f3284-8c27-47ea-969f-21c14905181b",
+        "name": "east",
+        "root_component": {
+          "id": "00000000-0000-0000-0000-000000000000",
+          "name": "TransformComponent",
+          "type": "TransformComponent",
+          "coordinates": {
+            "position": {
+              "x": 1000,
+              "y": -40,
+              "z": 50
+            },
+            "scale": {
+              "x": 1,
+              "y": 1,
+              "z": 1
+            },
+            "rotation": {
+              "x": 0,
+              "y": 0,
+              "z": 0,
+              "w": 1
+            }
+          },
+          "children_component": []
+        },
+        "components": [],
+        "script_class_name": null,
+        "flow_graph": {
+          "type": "sequence",
+          "id": 1,
+          "name": "sequence",
+          "description": null,
+          "nodes": []
+        }
+      }
+    },
+    {
+      "asset_id": "00000000-0000-0000-0000-000000000000",
+      "entity": {
+        "id": "5a3a4e45-20ea-438e-bc8b-65ad40ffaf11",
+        "name": "south",
+        "root_component": {
+          "id": "00000000-0000-0000-0000-000000000000",
+          "name": "TransformComponent",
+          "type": "TransformComponent",
+          "coordinates": {
+            "position": {
+              "x": 0,
+              "y": -40,
+              "z": 1050
+            },
+            "scale": {
+              "x": 1,
+              "y": 1,
+              "z": 1
+            },
+            "rotation": {
+              "x": 0,
+              "y": 0,
+              "z": 0,
+              "w": 1
+            }
+          },
+          "children_component": []
+        },
+        "components": [],
+        "script_class_name": null,
+        "flow_graph": {
+          "type": "sequence",
+          "id": 1,
+          "name": "sequence",
+          "description": null,
+          "nodes": []
+        }
+      }
+    },
+    {
+      "asset_id": "00000000-0000-0000-0000-000000000000",
+      "entity": {
+        "id": "37968d19-289d-4c73-85c6-40b4d869a3be",
+        "name": "west",
+        "root_component": {
+          "id": "00000000-0000-0000-0000-000000000000",
+          "name": "TransformComponent",
+          "type": "TransformComponent",
+          "coordinates": {
+            "position": {
+              "x": -1000,
+              "y": -40,
+              "z": 50
+            },
+            "scale": {
+              "x": 1,
+              "y": 1,
+              "z": 1
+            },
+            "rotation": {
+              "x": 0,
+              "y": 0,
+              "z": 0,
+              "w": 1
+            }
+          },
+          "children_component": []
+        },
+        "components": [],
+        "script_class_name": null,
+        "flow_graph": {
+          "type": "sequence",
+          "id": 1,
+          "name": "sequence",
+          "description": null,
+          "nodes": []
+        }
+      }
+    },
+    {
+      "asset_id": "00000000-0000-0000-0000-000000000000",
+      "entity": {
+        "id": "ac4e73a3-a17b-40ca-94b2-b67e9c5ba036",
+        "name": "north",
+        "root_component": {
+          "id": "00000000-0000-0000-0000-000000000000",
+          "name": "TransformComponent",
+          "type": "TransformComponent",
+          "coordinates": {
+            "position": {
+              "x": 0,
+              "y": -40,
+              "z": -950
+            },
+            "scale": {
+              "x": 1,
+              "y": 1,
+              "z": 1
+            },
+            "rotation": {
+              "x": 0,
+              "y": 0,
+              "z": 0,
+              "w": 1
+            }
+          },
+          "children_component": []
+        },
+        "components": [],
+        "script_class_name": null,
+        "flow_graph": {
+          "type": "sequence",
+          "id": 1,
+          "name": "sequence",
+          "description": null,
+          "nodes": []
+        }
+      }
+    }
+  ],
+  "script_class_name": null,
+  "game_mode_asset_id": "00000000-0000-0000-0000-000000000000",
+  "environment": {
+    "type": "None",
+    "background_mode": "SolidColor",
+    "background_color": {
+      "r": 20,
+      "g": 20,
+      "b": 28,
+      "a": 255
+    }
+  },
+  "virtual_resolution": {
+    "width": 320,
+    "height": 240,
+    "mode": "LayeredIntegerFit"
+  },
+  "startup_cutscene_asset_id": "e396b31a-fdd5-4643-a9b2-763fc812003c"
+}

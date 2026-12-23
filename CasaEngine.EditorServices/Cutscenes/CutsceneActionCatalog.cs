@@ -20,6 +20,7 @@ public static class CutsceneActionCatalog
     public const string TimingCategory = "Timing";
     public const string MovementCategory = "Movement";
     public const string AnimationCategory = "Animation";
+    public const string EntityCategory = "Entity";
     public const string SpritesCategory = "Sprites";
     public const string CameraCategory = "Camera";
     public const string AudioCategory = "Audio";
@@ -34,7 +35,7 @@ public static class CutsceneActionCatalog
         new(CutsceneActionTypes.At, FlowCategory),
         new(CutsceneActionTypes.Event, FlowCategory),
         new(CutsceneActionTypes.Wait, TimingCategory),
-        new(CutsceneActionTypes.WaitFrames, TimingCategory),
+        new(CutsceneActionTypes.WaitSignal, TimingCategory),
         new(CutsceneActionTypes.MoveTo, MovementCategory),
         new(CutsceneActionTypes.NavigateTo, MovementCategory),
         new(CutsceneActionTypes.FaceEntity, MovementCategory),
@@ -42,6 +43,9 @@ public static class CutsceneActionCatalog
         new(CutsceneActionTypes.MoveBy, MovementCategory),
         new(CutsceneActionTypes.RestoreTransform, MovementCategory),
         new(CutsceneActionTypes.PlayClip, AnimationCategory),
+        new(CutsceneActionTypes.SetVisible, EntityCategory),
+        new(CutsceneActionTypes.FadeEntity, EntityCategory),
+        new(CutsceneActionTypes.PlayEffect, EntityCategory),
         new(CutsceneActionTypes.ShowSprite, SpritesCategory),
         new(CutsceneActionTypes.HideSprite, SpritesCategory),
         new(CutsceneActionTypes.MoveSprite, SpritesCategory),
@@ -50,24 +54,28 @@ public static class CutsceneActionCatalog
         new(CutsceneActionTypes.StartVideoSprite, SpritesCategory),
         new(CutsceneActionTypes.PlayCameraTrack, CameraCategory),
         new(CutsceneActionTypes.StartCameraTrack, CameraCategory),
+        new(CutsceneActionTypes.CameraShot, CameraCategory),
         new(CutsceneActionTypes.PlaySound, AudioCategory),
         new(CutsceneActionTypes.PlayMusic, AudioCategory),
         new(CutsceneActionTypes.StopMusic, AudioCategory),
         new(CutsceneActionTypes.FadeMusic, AudioCategory),
         new(CutsceneActionTypes.FadeScreen, ScreenCategory),
-        new(CutsceneActionTypes.FadeScreenFrames, ScreenCategory),
         new(CutsceneActionTypes.OpenScreen, WorldAndInputCategory),
         new(CutsceneActionTypes.PlayVideo, WorldAndInputCategory),
         new(CutsceneActionTypes.ChangeWorld, WorldAndInputCategory),
         new(CutsceneActionTypes.ExitOnInput, WorldAndInputCategory),
     ];
 
-    /// <summary>The creatable types, grouped by category in the order of the categories.</summary>
+    /// <summary>
+    /// The creatable types, grouped by category in the order of the categories. The deprecated <c>WaitFrames</c> and
+    /// <c>FadeScreenFrames</c> (ADR-0341) are not offered; an existing action of these types stays editable.
+    /// </summary>
     public static IReadOnlyList<CutsceneActionKind> Kinds => AllKinds;
 
     /// <summary>
     /// Creates an action of a type with the defaults of its class, except <c>Repeat.count</c> and
-    /// <c>WaitFrames.frames</c>, which start at 1. The action can be invalid until its required fields are filled.
+    /// <c>WaitFrames.frames</c>, which start at 1. The action can be invalid until its required fields are filled. The
+    /// deprecated frame actions (ADR-0341) can still be created here, though <see cref="Kinds"/> no longer lists them.
     /// </summary>
     /// <exception cref="ArgumentException">The type is not in the catalogue.</exception>
     public static CutsceneActionData Create(string type)
@@ -85,8 +93,10 @@ public static class CutsceneActionCatalog
             CutsceneActionTypes.StopMusic => new StopMusicCutsceneActionData(),
             CutsceneActionTypes.FadeMusic => new FadeMusicCutsceneActionData(),
             CutsceneActionTypes.FadeScreen => new FadeScreenCutsceneActionData(),
+#pragma warning disable CS0618 // ADR-0341: the engine still reads, writes and runs the deprecated frame actions.
             CutsceneActionTypes.WaitFrames => new WaitFramesCutsceneActionData { Frames = 1 },
             CutsceneActionTypes.FadeScreenFrames => new FadeScreenFramesCutsceneActionData(),
+#pragma warning restore CS0618
             CutsceneActionTypes.OpenScreen => new OpenScreenCutsceneActionData(),
             CutsceneActionTypes.PlayVideo => new PlayVideoCutsceneActionData(),
             CutsceneActionTypes.ChangeWorld => new ChangeWorldCutsceneActionData(),
@@ -101,11 +111,16 @@ public static class CutsceneActionCatalog
             CutsceneActionTypes.Repeat => new RepeatCutsceneActionData { Count = 1 },
             CutsceneActionTypes.At => new AtCutsceneActionData(),
             CutsceneActionTypes.Event => new EventCutsceneActionData(),
+            CutsceneActionTypes.WaitSignal => new WaitSignalCutsceneActionData(),
             CutsceneActionTypes.PlayClip => new PlayClipCutsceneActionData(),
             CutsceneActionTypes.FaceEntity => new FaceEntityCutsceneActionData(),
             CutsceneActionTypes.MoveRelative => new MoveRelativeCutsceneActionData(),
             CutsceneActionTypes.MoveBy => new MoveByCutsceneActionData(),
             CutsceneActionTypes.RestoreTransform => new RestoreTransformCutsceneActionData(),
+            CutsceneActionTypes.SetVisible => new SetVisibleCutsceneActionData(),
+            CutsceneActionTypes.FadeEntity => new FadeEntityCutsceneActionData(),
+            CutsceneActionTypes.CameraShot => new CameraShotCutsceneActionData(),
+            CutsceneActionTypes.PlayEffect => new PlayEffectCutsceneActionData(),
             CutsceneActionTypes.ExitOnInput => new ExitOnInputCutsceneActionData(),
             _ => throw new ArgumentException($"'{type}' is not an action type of the catalogue.", nameof(type)),
         };

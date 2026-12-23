@@ -415,6 +415,35 @@ public abstract class PhysicsBaseComponent : SceneComponent, ICollideableCompone
         IsBoundingBoxDirty = true;
     }
 
+    /// <summary>
+    /// A group shift (ADR-0323) moves the pose of every body by the offset and keeps its velocity (and, for a body whose
+    /// translation is locked on an axis, the position it is held at), then refreshes the broad phase bounds, whatever the
+    /// mobility: a dynamic body would otherwise write its old pose back to the scene, a kinetic one is resynchronized from the
+    /// scene by its next update, and a static one is never moved by anything but gameplay. Under a policy that manages the
+    /// views itself the scene is the authority and a shifted root already pushed its pose through the transform handlers: the
+    /// pose is taken from the scene again, so that it is not moved twice.
+    /// </summary>
+    internal override void OnEntityShifted(Vector3 offset)
+    {
+        if (_bodies.Count == 0)
+        {
+            return;
+        }
+
+        if (Owner?.World?.ExecutionPolicy.UseExternalViewManagement == true)
+        {
+            ApplyPhysicsWorldTransform();
+            return;
+        }
+
+        for (int i = 0; i < _bodies.Count; i++)
+        {
+            var body = _bodies[i];
+            body.Translate(offset);
+            PhysicsWorld?.RefreshBodyAabb(body);
+        }
+    }
+
     private void ApplyPhysicsWorldTransform()
     {
         if (_bodies.Count == 0)

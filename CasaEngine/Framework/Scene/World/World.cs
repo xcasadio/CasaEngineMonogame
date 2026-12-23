@@ -38,12 +38,22 @@ public sealed class World : ObjectBase
     // Child entities destroyed since the last update (ADR-0248): the next update removes them from their parent.
     // Kept and cleared, so the update allocates nothing for it.
     private readonly List<Entity> _destroyedChildEntities = [];
+
+    // Entities that the current update removes. Kept and cleared, so the update allocates nothing for it.
+    private readonly List<Entity> _entitiesToRemove = [];
     private readonly HashSet<Guid> _warnedPolicyEntities = [];
 
     private readonly List<Entity> _entitiesVisible = new(1000);
+    private Vector3[] _warpCullingCorners;
     private readonly List<VideoSpriteComponent> _viewBackgrounds = new();
 
     private readonly List<PlayerController> _playerControllers = [];
+
+    // ADR-0323: the shifts asked during Update, applied at its end; true while Update runs its body.
+    private readonly List<PendingEntityShift> _pendingEntityShifts = [];
+    private bool _isUpdating;
+
+    private readonly record struct PendingEntityShift(Entity[] Entities, Vector3 Offset);
 
     public CasaEngineGame Game { get; private set; }
 
@@ -185,6 +195,14 @@ public sealed class World : ObjectBase
     public GameplayModeRunner GameplayModeRunner { get; } = new();
     public GameplayEventBus GameplayEvents => GameplayModeRunner.Events;
     public int UpdateSequence { get; private set; }
+
+    /// <summary>
+    /// Scaled time, in seconds, this world has been updated for: the sum of the <see cref="FrameTime.DeltaTime"/> of every
+    /// <see cref="Update(FrameTime)"/>, in double precision. It stops when the game is paused (time scale 0) and while the world
+    /// is not updated (asleep, or in the editor outside Play). The clock of the animated texture coordinates of its static models
+    /// (ADR-0324).
+    /// </summary>
+    public double ScaledTime { get; private set; }
     public WorldSpatialServices SpatialServices { get; }
     public WorldEnvironmentSettings EnvironmentSettings { get; } = new();
     public ReflectionProbeCollection ReflectionProbes { get; } = new();
@@ -423,6 +441,157 @@ public sealed class World : ObjectBase
         entity.Destroy();
     }
 
+    /// <summary>
+    /// Moves <paramref name="entities"/> by <paramref name="offset"/> in one frame, as a change of origin: the group is
+    /// translated as a whole, whatever its members were doing, and what is not in the group does not move (ADR-0323).
+    /// The root component of each entity is translated and the spatial index is updated, static entities included. An
+    /// entity listed with one of its ancestors follows that ancestor and is not translated a second time; a child entity
+    /// of a member follows it too, without being listed.
+    /// <para>
+    /// The call has three modes. Outside <see cref="Update(FrameTime)"/> the shift is applied at once. During it (the
+    /// normal case: a component, a proxy, a mode or a system moves the group) the request is queued and applied at the
+    /// end of the update, after the loop over the entities, so that no code ever sees the group moved half way through an
+    /// update; the queued requests are applied in the order they were made. During a step of the physics engine, whose
+    /// callbacks cannot move bodies, the call is refused.
+    /// </para>
+    /// </summary>
+    /// <param name="entities">The entities to move; the list is copied, the caller may change it afterwards.</param>
+    /// <param name="offset">The translation, in world units.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="entities"/> is null or holds a null entity.</exception>
+    /// <exception cref="ArgumentException"><paramref name="offset"/> is not finite, or an entity is not in this world.</exception>
+    /// <exception cref="InvalidOperationException">The call comes from a step of the physics engine.</exception>
+    public void ShiftEntities(IReadOnlyList<Entity> entities, Vector3 offset)
+    {
+        ArgumentNullException.ThrowIfNull(entities);
+
+        if (!float.IsFinite(offset.X) || !float.IsFinite(offset.Y) || !float.IsFinite(offset.Z))
+        {
+            throw new ArgumentException($"The offset of a shift must be finite, got {offset}.", nameof(offset));
+        }
+
+        if (PhysicsWorld is CasaEngine.Framework.Application.Components.Physics.PhysicsWorld { IsStepping: true })
+        {
+            throw new InvalidOperationException(
+                $"World '{Name}': entities cannot be shifted during a step of the physics engine. Ask for the shift from " +
+                "an update instead: it is applied at the end of the update, before the next physics step.");
+        }
+
+        var copy = new Entity[entities.Count];
+        for (int i = 0; i < copy.Length; i++)
+        {
+            Entity entity = entities[i] ?? throw new ArgumentNullException(nameof(entities), "The group of a shift holds a null entity.");
+            if (!ReferenceEquals(entity.World, this))
+            {
+                throw new ArgumentException($"Entity '{entity.Name}' is not in world '{Name}', so it cannot be shifted with it.", nameof(entities));
+            }
+
+            copy[i] = entity;
+        }
+
+        if (copy.Length == 0 || offset == Vector3.Zero)
+        {
+            return;
+        }
+
+        if (_isUpdating)
+        {
+            _pendingEntityShifts.Add(new PendingEntityShift(copy, offset));
+            return;
+        }
+
+        ApplyEntityShift(copy, offset);
+    }
+
+    private void ApplyPendingEntityShifts()
+    {
+        if (_pendingEntityShifts.Count == 0)
+        {
+            return;
+        }
+
+        // Taken out of the queue first: a failing shift is not played again at the next update.
+        var pending = _pendingEntityShifts.ToArray();
+        _pendingEntityShifts.Clear();
+
+        for (int i = 0; i < pending.Length; i++)
+        {
+            ApplyEntityShift(pending[i].Entities, pending[i].Offset);
+        }
+    }
+
+    private void ApplyEntityShift(Entity[] entities, Vector3 offset)
+    {
+        var group = new HashSet<Entity>(entities);
+        var shifted = false;
+        HashSet<Entity> translated = null;
+
+        foreach (var entity in group)
+        {
+            // An entity that left the world since the request has nothing to move; one under a member moves with it.
+            if (!ReferenceEquals(entity.World, this) || entity.ToBeRemoved || entity.RootComponent == null || HasAncestorIn(entity, group))
+            {
+                continue;
+            }
+
+            // The position of a component is its local position plus those of its parents (SceneComponent.Position): a
+            // translation of the root moves the whole entity, its child components and its child entities.
+            entity.RootComponent.LocalPosition += offset;
+            shifted = true;
+            translated ??= new HashSet<Entity>();
+            CollectWithDescendants(entity, translated);
+
+            // Only the entities of the world's list are in the index; a child entity is covered by its root entity.
+            if (entity.Parent == null)
+            {
+                SpatialServices.WorldIndex.Move(entity, entity.GetBoundingBox());
+                entity.ClearBoundingBoxDirty();
+            }
+        }
+
+        if (!shifted)
+        {
+            return;
+        }
+
+        SpatialServices.WorldIndex.ApplyPendingMoves();
+
+        // Every transform is translated before any component is told: a component that looks the world up again at its new
+        // place (the character controller) reads the final positions of the whole group (ADR-0323).
+        foreach (var entity in translated)
+        {
+            entity.NotifyShifted(offset);
+        }
+
+        RuntimeSystems.CharacterMotion.ShiftMoveToRequests(translated, offset);
+    }
+
+    private static void CollectWithDescendants(Entity entity, HashSet<Entity> set)
+    {
+        if (!set.Add(entity))
+        {
+            return;
+        }
+
+        var children = entity.ChildList;
+        for (int i = 0; i < children.Count; i++)
+        {
+            CollectWithDescendants(children[i], set);
+        }
+    }
+
+    private static bool HasAncestorIn(Entity entity, HashSet<Entity> group)
+    {
+        for (var ancestor = entity.Parent; ancestor != null; ancestor = ancestor.Parent)
+        {
+            if (group.Contains(ancestor))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     public void SetGameplayMode(GameplayMode mode)
     {
         ArgumentNullException.ThrowIfNull(mode);
@@ -564,6 +733,7 @@ public sealed class World : ObjectBase
         Game = game;
         InitializePhysicsWorldContext();
         LoadContent(AssetCatalog.IsLoaded);
+        game.RuntimeContext?.WorldContentLoaded?.Invoke(this);
     }
 
     private void InitializePhysicsWorldContext()
@@ -886,12 +1056,35 @@ public sealed class World : ObjectBase
 
     public void Update(FrameTime frameTime)
     {
+        _isUpdating = true;
+        try
+        {
+            UpdateBody(frameTime);
+        }
+        finally
+        {
+            _isUpdating = false;
+        }
+
+        // ADR-0323: a shift asked from the code that ran above lands here, after the entity loop and the proxy, so it never
+        // cuts an update in two; the physics step and the render that follow see the entities at their new place.
+        ApplyPendingEntityShifts();
+    }
+
+    private void UpdateBody(FrameTime frameTime)
+    {
         UpdateSequence++;
 
         float elapsedTime = frameTime.DeltaTime;
+        if (float.IsFinite(elapsedTime) && elapsedTime > 0.0f)
+        {
+            ScaledTime += elapsedTime;
+        }
+
+        // ADR-0350: the render interpolation clocks advance before anything of the update can commit a step.
+        RuntimeSystems.AdvanceRenderInterpolationClocks(frameTime);
         GameplayModeRunner.Update(frameTime);
 
-        var toRemove = new List<Entity>();
         var diagnosticsBuilder = new EntityPolicyDiagnosticsBuilder(this);
         bool invalidateOnDemandViews = false;
 
@@ -900,11 +1093,17 @@ public sealed class World : ObjectBase
         SpatialServices.NeighborhoodService.PrepareForWorldUpdate();
         RuntimeSystems.Update(frameTime);
 
-        foreach (var entity in _entities)
+        // An entity can enter during this loop (a script that plays a visual effect enters the entities of its elements at once,
+        // AddRuntimeEntityImmediate): the loop walks the entities that were there when it began, the new ones are updated
+        // from the next update.
+        var entityCountAtStart = _entities.Count;
+        _entitiesToRemove.Clear();
+        for (var entityIndex = 0; entityIndex < entityCountAtStart && entityIndex < _entities.Count; entityIndex++)
         {
+            var entity = _entities[entityIndex];
             if (entity.ToBeRemoved)
             {
-                toRemove.Add(entity);
+                _entitiesToRemove.Add(entity);
                 SpatialServices.WorldIndex.Remove(entity);
             }
             else
@@ -930,7 +1129,7 @@ public sealed class World : ObjectBase
             }
         }
 
-        foreach (var entity in toRemove)
+        foreach (var entity in _entitiesToRemove)
         {
             // Destroy has already disabled the entity, so its components got OnDisable; the phase is leaving from here.
             entity.BeginLeaving();
@@ -945,10 +1144,14 @@ public sealed class World : ObjectBase
             DetachComponentsOfDiscardedEntity(entity);
         }
 
+        _entitiesToRemove.Clear();
         RemoveDestroyedChildEntities();
 
         SpatialServices.WorldIndex.ApplyPendingMoves();
         PolicyDiagnostics = diagnosticsBuilder.Build();
+
+        // ADR-0355 P7: the camera shots are posed after every entity of this update.
+        RuntimeSystems.PoseCameraShots(frameTime);
 
         if (invalidateOnDemandViews)
         {
@@ -971,9 +1174,11 @@ public sealed class World : ObjectBase
             return true;
         }
 
-        foreach (var component in actor.Components)
+        // Index loop: a foreach over Entity.Components would box its enumerator at every update.
+        var components = actor.ComponentList;
+        for (var index = 0; index < components.Count; index++)
         {
-            if (component is SceneComponent sceneComponent
+            if (components[index] is SceneComponent sceneComponent
                 && (sceneComponent.IsBoundingBoxDirty || sceneComponent.HasBoundingBoxDirtyDescendant()))
             {
                 return true;
@@ -1321,7 +1526,18 @@ public sealed class World : ObjectBase
             SubmitViewBackground();
 
             var boundingFrustum = new BoundingFrustum(frame.ViewProjection);
-            SpatialServices.WorldIndex.Query(boundingFrustum, _entitiesVisible);
+
+            // The depth warp (ADR-0322) draws a point lower or higher than it is stored: with it active, the frustum would
+            // cull an entity that the warp brings into view, so the volume tested is the horizontal extent of the frustum.
+            if (DepthWarpView.Create(in frame).IsActive)
+            {
+                _warpCullingCorners ??= new Vector3[BoundingFrustum.CornerCount];
+                SpatialServices.WorldIndex.Query(DepthWarp.GetCullingBounds(boundingFrustum, _warpCullingCorners), _entitiesVisible);
+            }
+            else
+            {
+                SpatialServices.WorldIndex.Query(boundingFrustum, _entitiesVisible);
+            }
 
             foreach (var entityBase in _entitiesVisible)
             {
@@ -1483,6 +1699,7 @@ public sealed class World : ObjectBase
         // Absent means absent: a reload never keeps the block of the previous document.
         VirtualResolution = WorldVirtualResolutionReader.Read(element["virtual_resolution"], Name, out bool usesWindow);
         UsesWindowResolution = usesWindow;
+        WorldVirtualResolutionReader.ThrowIfUnsupportedEnvironment(VirtualResolution, EnvironmentSettings.ColorPipeline, Name);
     }
 
     public bool IsPlayerController(Entity entity)
@@ -1562,6 +1779,39 @@ public sealed class World : ObjectBase
             // endpoint), and the exception goes up, so the failed command never reaches the history.
             RollBackFailedEntry(entity, addNotificationStarted);
             _entityReferences.Remove(entityReference);
+            throw;
+        }
+    }
+
+    /// <summary>
+    /// Enters a runtime entity at once, the way <see cref="AddEntityReferenceImmediate"/> does, without an entity reference: the
+    /// entity is not part of what the world saves (ADR-0351, the elements of a visual effect). It is active at the end of the call
+    /// when it is enabled, so that an owner that advances its components in the same step finds them active. It leaves the world
+    /// through <see cref="Entity.Destroy"/> like any other entity.
+    /// </summary>
+    internal void AddRuntimeEntityImmediate(Entity entity)
+    {
+        System.Diagnostics.Debug.Assert(entity != null, "AddRuntimeEntityImmediate() : entity can't be null");
+        ThrowIfChildEntity(entity);
+        var addNotificationStarted = false;
+
+        try
+        {
+            entity.AttachDetachedComponents();
+            entity.Initialize();
+            _entities.Add(entity);
+            entity.ListingWorld = this;
+            entity.InitializeWithWorld(this);
+            MessageBus.RegisterEntity(entity);
+            AddInSpacePartitioning(entity);
+            SubscribeEntityTree(entity);
+            addNotificationStarted = true;
+            NotifyEntityAddedRecursive(entity);
+            entity.CompleteEntry();
+        }
+        catch (Exception)
+        {
+            RollBackFailedEntry(entity, addNotificationStarted);
             throw;
         }
     }

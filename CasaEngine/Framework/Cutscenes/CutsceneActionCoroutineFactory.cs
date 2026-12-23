@@ -9,10 +9,14 @@ using CasaEngine.Framework.Scene.World;
 using CasaEngine.Core.Logging;
 using CasaEngine.Framework.Application;
 using CasaEngine.Framework.Assets;
+using CasaEngine.Framework.Effects;
 using CasaEngine.Framework.Audio;
 using CasaEngine.Framework.Audio.Mixing;
 using CasaEngine.Framework.Input;
+using CasaEngine.Framework.Rendering.Models;
 using CasaEngine.Framework.Rendering.ScreenEffects;
+using CasaEngine.Framework.Scene.Cameras;
+using CasaEngine.Framework.Scene.Interpolation;
 using CasaEngine.Framework.UI;
 using CasaEngine.Framework.Scripting.Coroutines;
 using Microsoft.Xna.Framework;
@@ -144,13 +148,57 @@ internal static class CutsceneActionCoroutineFactory
 
             case FadeScreenCutsceneActionData fadeScreenAction:
                 ScreenEffectService fadeScreenService = GetScreenEffectService(world, owner);
-                if (fadeScreenService != null)
+                if (fadeScreenService == null)
+                {
+                    break;
+                }
+
+                if (!fadeScreenAction.IsExplicit)
                 {
                     yield return new FadeScreenInstruction(fadeScreenService, fadeScreenAction);
+                    break;
+                }
+
+                if (fadeScreenAction.Mask != null)
+                {
+                    // ADR-0343: the texture of the mask is read when the action starts; one that cannot be read fails the play.
+                    var (maskHold, maskFailure) = AcquireMaskTexture(fadeScreenAction, world);
+                    if (maskFailure != null)
+                    {
+                        FailPlay(owner, maskFailure, playToken);
+                        yield break;
+                    }
+
+                    // The texture is held while the ramp runs. Given back, it stays loaded until the asset manager collects
+                    // what nobody holds, at the next world change (ADR-0036); a ramp that arrives at a coverage of 1 no
+                    // longer needs it.
+                    try
+                    {
+                        StartMaskScreenFade(fadeScreenService, fadeScreenAction, maskHold.Asset.Resource);
+                        if (fadeScreenService.IsFading)
+                        {
+                            yield return new WaitForScreenRampInstruction(fadeScreenService);
+                        }
+                    }
+                    finally
+                    {
+                        maskHold.Dispose();
+                    }
+
+                    break;
+                }
+
+                // The explicit form (ADR-0340): like FadeScreenFrames, the layer is set and the ramp started during this
+                // very update, and the action ends with the service's ramp, on the clock that draws it.
+                StartExplicitScreenFade(fadeScreenService, fadeScreenAction);
+                if (fadeScreenService.IsFading)
+                {
+                    yield return new WaitForScreenRampInstruction(fadeScreenService);
                 }
 
                 break;
 
+#pragma warning disable CS0618 // ADR-0341: the engine still reads, writes and runs the deprecated frame actions.
             case WaitFramesCutsceneActionData waitFramesAction:
                 if (waitFramesAction.Frames is > 0)
                 {
@@ -187,6 +235,7 @@ internal static class CutsceneActionCoroutineFactory
                             fadeTo.R, fadeTo.G, fadeTo.B, fadeTo.A,
                             fadeFrames,
                             fadeFramesAction.BlendMode.GetValueOrDefault());
+#pragma warning restore CS0618
                     }
 
                     if (fadeFrames > 0)
@@ -342,14 +391,49 @@ internal static class CutsceneActionCoroutineFactory
 
             case PlayCameraTrackCutsceneActionData playCameraTrackAction:
                 {
-                    if (!TryGetCameraTrackEntity(world, owner, playCameraTrackAction.EntityName, "PlayCameraTrack", out Entity trackEntity, out CameraTrackComponent cameraTrack, out string playCameraTrackFailure))
+                    if (!TryGetCameraTrackEntity(world, owner, playCameraTrackAction.EntityName, "PlayCameraTrack", !string.IsNullOrEmpty(playCameraTrackAction.TrackName), out Entity trackEntity, out CameraTrackComponent cameraTrack, out string playCameraTrackFailure))
                     {
                         FailPlay(owner, playCameraTrackFailure, playToken);
                         yield break;
                     }
 
+                    // ADR-0352 P6: a track clocked by a video plays on the time of the video, not on the steps of a director.
+                    if (owner.IsManualClock && !string.IsNullOrEmpty(cameraTrack.Clock))
+                    {
+                        FailPlay(owner, $"PlayCameraTrack: entity '{playCameraTrackAction.EntityName}' cannot play its camera track on a game-driven clock: its CameraTrackComponent is clocked by the video '{cameraTrack.Clock}', and a video plays on its own time.", playToken);
+                        yield break;
+                    }
+
+                    // ADR-0347: with a follow, the position of the entity or of its bone is resolved before the track starts.
+                    ICameraTrackFollowSource follow = null;
+                    if (!string.IsNullOrEmpty(playCameraTrackAction.FollowName)
+                        && !TryGetCameraTrackFollow(world, owner, playCameraTrackAction, trackEntity, out follow, out string followFailure))
+                    {
+                        FailPlay(owner, followFailure, playToken);
+                        yield break;
+                    }
+
+                    // ADR-0353: the track the action names, resolved last so that nothing fails after the hold is taken. The
+                    // component holds it from the play on, and gives it back whatever happens to the play.
+                    AssetHandle<CameraTrackAsset> givenTrack = null;
+                    if (!string.IsNullOrEmpty(playCameraTrackAction.TrackName)
+                        && !TryAcquireCameraTrack(world, "PlayCameraTrack", playCameraTrackAction.TrackName, out givenTrack, out string givenTrackFailure))
+                    {
+                        FailPlay(owner, givenTrackFailure, playToken);
+                        yield break;
+                    }
+
                     // A track that cannot start (clock or camera not found) is reported by the component and is already ended.
-                    cameraTrack.Play();
+                    // On a game-driven clock the director poses it at each of its steps, after the actions of the step (ADR-0352).
+                    if (owner.IsManualClock)
+                    {
+                        owner.PlayDrivenCameraTrack(cameraTrack, givenTrack, follow, playToken);
+                    }
+                    else
+                    {
+                        cameraTrack.Play(givenTrack, follow);
+                    }
+
                     int trackGeneration = cameraTrack.PlayGeneration;
                     try
                     {
@@ -375,17 +459,77 @@ internal static class CutsceneActionCoroutineFactory
                     break;
                 }
 
+            case CameraShotCutsceneActionData cameraShotAction:
+                {
+                    if (!TryStartCameraShot(cameraShotAction, world, owner, playToken, out CameraShotPointState eyePoint, out CameraShotPointState focusPoint, out string cameraShotFailure))
+                    {
+                        FailPlay(owner, cameraShotFailure, playToken);
+                        yield break;
+                    }
+
+                    if (!cameraShotAction.Wait)
+                    {
+                        break;
+                    }
+
+                    // The timed laws and the orbits last their duration, like a Wait; a damped point is done when its gap fell under
+                    // the tolerance.
+                    float timedSeconds = Math.Max(TimedSeconds(eyePoint), TimedSeconds(focusPoint));
+                    if (timedSeconds > 0f)
+                    {
+                        yield return WaitFor(owner, timedSeconds);
+                    }
+
+                    while (IsDampPending(eyePoint) || IsDampPending(focusPoint))
+                    {
+                        yield return null;
+                    }
+
+                    break;
+                }
+
+            case PlayEffectCutsceneActionData playEffectAction:
+                {
+                    if (!TryStartPlayEffect(playEffectAction, world, owner, playToken, out VisualEffectRuntime playedEffect, out string playEffectFailure))
+                    {
+                        FailPlay(owner, playEffectFailure, playToken);
+                        yield break;
+                    }
+
+                    if (!playEffectAction.Wait)
+                    {
+                        break;
+                    }
+
+                    // Done on the step a Wait of the duration of the effect is done: the step before the one that ends the effect.
+                    do
+                    {
+                        yield return null;
+                    }
+                    while (!playedEffect.IsEnded && !playedEffect.EndsOnNextStep);
+
+                    break;
+                }
+
             case StartCameraTrackCutsceneActionData startCameraTrackAction:
                 {
-                    if (!TryGetCameraTrackEntity(world, owner, startCameraTrackAction.EntityName, "StartCameraTrack", out _, out CameraTrackComponent startTrack, out string startCameraTrackFailure))
+                    if (!TryGetCameraTrackEntity(world, owner, startCameraTrackAction.EntityName, "StartCameraTrack", !string.IsNullOrEmpty(startCameraTrackAction.TrackName), out _, out CameraTrackComponent startTrack, out string startCameraTrackFailure))
                     {
                         FailPlay(owner, startCameraTrackFailure, playToken);
                         yield break;
                     }
 
+                    AssetHandle<CameraTrackAsset> startGivenTrack = null;
+                    if (!string.IsNullOrEmpty(startCameraTrackAction.TrackName)
+                        && !TryAcquireCameraTrack(world, "StartCameraTrack", startCameraTrackAction.TrackName, out startGivenTrack, out string startGivenTrackFailure))
+                    {
+                        FailPlay(owner, startGivenTrackFailure, playToken);
+                        yield break;
+                    }
+
                     // Nothing of the cutscene stays with the track: a stop, a replacement or a failure of the play leaves it
-                    // running to its end.
-                    startTrack.Play();
+                    // running to its end. The component holds the track the action names until its next play or its stop.
+                    startTrack.Play(startGivenTrack, null);
                     break;
                 }
 
@@ -433,6 +577,31 @@ internal static class CutsceneActionCoroutineFactory
                     break;
                 }
 
+            case WaitSignalCutsceneActionData waitSignalAction:
+                {
+                    string signalName = waitSignalAction.Name;
+                    if (owner.TryConsumeSignal(signalName, playToken))
+                    {
+                        // A signal sent before the action was reached: the sequence goes on in the same update.
+                        owner.EndSignalWait(signalName, playToken, "Signalled", WaitSignalInstruction.SignalReason);
+                        break;
+                    }
+
+                    float timeout = waitSignalAction.TimeoutSeconds.GetValueOrDefault();
+                    var waitSignal = new WaitSignalInstruction(owner, signalName, playToken, timeout > 0f ? WaitFor(owner, timeout) : null);
+                    owner.BeginSignalWait(signalName, playToken);
+                    try
+                    {
+                        yield return waitSignal;
+                    }
+                    finally
+                    {
+                        owner.EndSignalWait(signalName, playToken, waitSignal.State, waitSignal.StopReason);
+                    }
+                }
+
+                break;
+
             case EventCutsceneActionData eventAction:
                 owner.RaiseEvent(eventAction, playToken);
                 if (owner.IsPlayAborted(playToken))
@@ -456,6 +625,7 @@ internal static class CutsceneActionCoroutineFactory
                         // A game-driven clock poses the clip itself at each step (ADR-0304 P3, P5): the clip is paused, so
                         // that the world never advances it, and the counter is read after this action's own calls.
                         clipMesh.PauseAnimation();
+                        owner.AttachForRendering(clipEntity.RootComponent);
                         int drivenGeneration = clipMesh.AnimationPlayGeneration;
                         var drive = new ClipDrive(playClipAction, owner, clipMesh, drivenGeneration, clipStartSeconds);
 
@@ -513,6 +683,7 @@ internal static class CutsceneActionCoroutineFactory
 
                     // Followed on the play clock, which is advanced after the coroutines: the reading of the next update is
                     // the time that has passed since the start. A stopped play leaves the entity where it is (ADR-0303).
+                    owner.AttachForRendering(faceRoot);
                     double faceStart = owner.PlayElapsedSeconds;
                     long faceStartStep = owner.PlayElapsedFrames;
                     int faceSteps = owner.IsManualClock ? owner.StepsFor(faceEntityAction.Seconds) : 0;
@@ -530,6 +701,7 @@ internal static class CutsceneActionCoroutineFactory
 
                     // The exact value, never what an interpolation lands on.
                     faceRoot.Orientation = faceTo;
+                    ResetIfPlacement(owner, faceRoot, faceEntityAction.Seconds);
                     break;
                 }
 
@@ -543,6 +715,7 @@ internal static class CutsceneActionCoroutineFactory
 
                     // Followed on the play clock, like FaceEntity: the reading of the next update is the time that has passed
                     // since the start. An entity that does not move still waits. A stopped play leaves the entity where it is.
+                    owner.AttachForRendering(moveRoot);
                     double moveStart = owner.PlayElapsedSeconds;
                     long moveStartStep = owner.PlayElapsedFrames;
                     int moveSteps = owner.IsManualClock ? owner.StepsFor(moveRelativeAction.Seconds) : 0;
@@ -565,6 +738,7 @@ internal static class CutsceneActionCoroutineFactory
                     if (moves)
                     {
                         moveRoot.Position = moveTo;
+                        ResetIfPlacement(owner, moveRoot, moveRelativeAction.Seconds);
                     }
 
                     break;
@@ -572,13 +746,14 @@ internal static class CutsceneActionCoroutineFactory
 
             case MoveByCutsceneActionData moveByAction:
                 {
-                    if (!TryStartMoveBy(moveByAction, world, owner, out SceneComponent byRoot, out Vector3 byFrom, out Vector3 byTo, out bool moves, out string moveByFailure))
+                    if (!TryStartMoveBy(moveByAction, world, owner, out SceneComponent byRoot, out Vector3 byFrom, out Vector3 byTo, out bool moves, out Quaternion byFromOrientation, out Vector3 byTurnAxis, out float byTurnRadians, out bool turns, out string moveByFailure))
                     {
                         FailPlay(owner, moveByFailure, playToken);
                         yield break;
                     }
 
                     // Followed on the play clock, like MoveRelative. A stopped play leaves the entity where it is.
+                    owner.AttachForRendering(byRoot);
                     double byStart = owner.PlayElapsedSeconds;
                     long byStartStep = owner.PlayElapsedFrames;
                     int bySteps = owner.IsManualClock ? owner.StepsFor(moveByAction.Seconds) : 0;
@@ -595,12 +770,29 @@ internal static class CutsceneActionCoroutineFactory
                         {
                             byRoot.Position = Vector3.Lerp(byFrom, byTo, byProgress);
                         }
+
+                        // Only an action that turns writes the orientation, so one that does not leaves a turn made by
+                        // another action alone (ADR-0354).
+                        if (turns)
+                        {
+                            byRoot.Orientation = TurnedOrientation(byFromOrientation, byTurnAxis, byTurnRadians, byProgress);
+                        }
                     }
 
                     // The exact value, never what an interpolation lands on.
                     if (moves)
                     {
                         byRoot.Position = byTo;
+                    }
+
+                    if (turns)
+                    {
+                        byRoot.Orientation = TurnedOrientation(byFromOrientation, byTurnAxis, byTurnRadians, 1f);
+                    }
+
+                    if (moves || turns)
+                    {
+                        ResetIfPlacement(owner, byRoot, moveByAction.Seconds);
                     }
 
                     break;
@@ -617,6 +809,7 @@ internal static class CutsceneActionCoroutineFactory
                     // Followed on the play clock, like FaceEntity. The local pose is written, so that a parent that has moved
                     // since the play started does not shift the pose the entity returns to. A stopped play leaves the
                     // entity where it is.
+                    owner.AttachForRendering(restoreRoot);
                     double restoreStart = owner.PlayElapsedSeconds;
                     long restoreStartStep = owner.PlayElapsedFrames;
                     int restoreSteps = owner.IsManualClock ? owner.StepsFor(restoreAction.Seconds) : 0;
@@ -651,6 +844,58 @@ internal static class CutsceneActionCoroutineFactory
                         restoreRoot.LocalOrientation = restoreToOrientation;
                     }
 
+                    ResetIfPlacement(owner, restoreRoot, restoreAction.Seconds);
+                    break;
+                }
+
+            case FadeEntityCutsceneActionData fadeEntityAction:
+                {
+                    if (!TryStartFadeEntity(fadeEntityAction, world, owner, out SkinnedMeshComponent fadeMesh, out float fadeFrom, out float fadeTo, out string fadeEntityFailure))
+                    {
+                        FailPlay(owner, fadeEntityFailure, playToken);
+                        yield break;
+                    }
+
+                    // Followed on the play clock, like MoveBy. A stopped play leaves the component where it is, blended at the
+                    // opacity it reached (ADR-0303); a later fade that ends at 1 still finds what to give back.
+                    double fadeStart = owner.PlayElapsedSeconds;
+                    long fadeStartStep = owner.PlayElapsedFrames;
+                    int fadeSteps = owner.IsManualClock ? owner.StepsFor(fadeEntityAction.Seconds) : 0;
+                    while (fadeEntityAction.Seconds > 0f)
+                    {
+                        yield return null;
+                        float fadeProgress = GestureProgress(owner, fadeStart, fadeStartStep, fadeEntityAction.Seconds, fadeSteps);
+                        if (fadeProgress >= 1f)
+                        {
+                            break;
+                        }
+
+                        fadeMesh.Opacity = fadeFrom + ((fadeTo - fadeFrom) * fadeProgress);
+                    }
+
+                    // The exact value, never what an interpolation lands on.
+                    fadeMesh.Opacity = fadeTo;
+                    EndFadeEntity(fadeMesh, fadeTo);
+                    break;
+                }
+
+            case SetVisibleCutsceneActionData setVisibleAction:
+                {
+                    // ADR-0346: instantaneous. Visibility only affects rendering (ADR-0256), so the entity goes on updating.
+                    Entity visibleEntity = ResolveEntity(world, owner, setVisibleAction.EntityName);
+                    if (visibleEntity == null)
+                    {
+                        FailPlay(owner, $"SetVisible: entity '{setVisibleAction.EntityName}' was not found in the world.", playToken);
+                        yield break;
+                    }
+
+                    if (setVisibleAction.Visible is not { } visible)
+                    {
+                        FailPlay(owner, $"SetVisible: the action on entity '{setVisibleAction.EntityName}' has no visible value.", playToken);
+                        yield break;
+                    }
+
+                    visibleEntity.IsVisible = visible;
                     break;
                 }
 
@@ -945,7 +1190,26 @@ internal static class CutsceneActionCoroutineFactory
                 time = end ? _duration : Math.Min(time, MathF.BitDecrement(_duration));
             }
 
+            AnimationState expectedState = Owner.SampleClipAnchorPoses ? Mesh.CurrentAnimationState : null;
+            int anchorRevision = Owner.SampleClipAnchorPoses ? Mesh.CameraAnchorRevision : 0;
             Mesh.DriveAnimation((float)time, _stepSeconds);
+            if (Owner.SampleClipAnchorPoses)
+            {
+                double anchorTime = _startSeconds + (double)step / Owner.StepsPerSecond * Action.Speed;
+                if (!Action.Loop)
+                {
+                    anchorTime = end ? _duration : Math.Min(anchorTime, MathF.BitDecrement(_duration));
+                }
+
+                Mesh.SampleCameraAnchorPose(expectedState, _generation, anchorRevision, (float)time, (float)anchorTime);
+            }
+            if (Owner.RenderInterpolationClock != null && Mesh.AnimationPlayGeneration == _generation)
+            {
+                // Drawn interpolated, step k shows key k (ADR-0350 D5): the state keeps the middle of the step.
+                double renderTime = _startSeconds + (double)step / Owner.StepsPerSecond * Action.Speed;
+                Mesh.SetRenderAnimationTime((float)(Action.Loop ? renderTime : Math.Min(renderTime, _duration)));
+            }
+
             return !end && Mesh.AnimationPlayGeneration == _generation;
         }
     }
@@ -954,6 +1218,18 @@ internal static class CutsceneActionCoroutineFactory
     /// The wait of a positive duration: in seconds of the world for a director the world advances, in whole steps for a
     /// director on a game-driven clock, so that it ends on the step P2 of ADR-0304 gives, without a float remainder.
     /// </summary>
+    private static void ResetIfPlacement(CutsceneDirector owner, SceneComponent root, float seconds)
+    {
+        // A gesture of no duration places the entity: drawn interpolated, the jump is not drawn as a movement. The skeletons
+        // of the entity note the placement before the root is reset: at the capture of the step, one whose new pose
+        // compensates the jump is cut with the root, the others keep their own render pose (ADR-0379).
+        if (seconds <= 0f && owner.RenderInterpolationClock != null && ReferenceEquals(root.RenderInterpolationClock, owner.RenderInterpolationClock))
+        {
+            root.NotePlacement();
+            root.ResetTransformInterpolation();
+        }
+    }
+
     private static ICoroutineInstruction WaitFor(CutsceneDirector owner, float seconds)
         => owner.IsManualClock ? new WaitForFrames(owner.StepsFor(seconds)) : new WaitForSeconds(seconds);
 
@@ -971,6 +1247,84 @@ internal static class CutsceneActionCoroutineFactory
     {
         Logs.WriteError($"Cutscene action failed: {reason}");
         owner.MarkRuntimeFailure(reason, playToken);
+    }
+
+    /// <summary>Sets the layer and starts the ramp of the explicit form of FadeScreen (ADR-0340).</summary>
+    private static void StartExplicitScreenFade(ScreenEffectService service, FadeScreenCutsceneActionData action)
+    {
+        Color from = action.From.GetValueOrDefault();
+        Color to = action.To.GetValueOrDefault();
+        float duration = Math.Max(0f, action.DurationSeconds);
+        service.Layer = action.Layer.GetValueOrDefault(ScreenEffectLayer.BelowUI);
+        if (action.WipeEdge is { } wipeEdge)
+        {
+            service.StartFade(
+                from.R, from.G, from.B, from.A,
+                to.R, to.G, to.B, to.A,
+                duration,
+                action.BlendMode,
+                wipeEdge,
+                action.WipeFrom.GetValueOrDefault(1f),
+                action.WipeTo.GetValueOrDefault(1f));
+        }
+        else
+        {
+            service.StartFade(
+                from.R, from.G, from.B, from.A,
+                to.R, to.G, to.B, to.A,
+                duration,
+                action.BlendMode);
+        }
+    }
+
+    /// <summary>Sets the layer and starts the ramp of a FadeScreen through a mask texture (ADR-0343).</summary>
+    private static void StartMaskScreenFade(ScreenEffectService service, FadeScreenCutsceneActionData action, Microsoft.Xna.Framework.Graphics.Texture2D texture)
+    {
+        Color from = action.From.GetValueOrDefault();
+        Color to = action.To.GetValueOrDefault();
+        service.Layer = action.Layer.GetValueOrDefault(ScreenEffectLayer.BelowUI);
+        service.StartFade(
+            from.R, from.G, from.B, from.A,
+            to.R, to.G, to.B, to.A,
+            Math.Max(0f, action.DurationSeconds),
+            action.BlendMode,
+            new ScreenTransitionMask(texture),
+            action.MaskFrom.GetValueOrDefault(),
+            action.MaskTo.GetValueOrDefault(),
+            action.MaskSoftness.GetValueOrDefault(FadeScreenCutsceneActionData.DefaultMaskSoftness),
+            action.MaskInvert.GetValueOrDefault());
+    }
+
+    /// <summary>
+    /// Takes a hold on the texture asset of the mask of a FadeScreen and loads its image (ADR-0343), or says why it cannot:
+    /// no running game, no texture asset of that name or id, or an image that cannot be read.
+    /// </summary>
+    private static (AssetHandle<Assets.Textures.Texture> Hold, string Failure) AcquireMaskTexture(FadeScreenCutsceneActionData action, World world)
+    {
+        CasaEngineGame game = world.Game;
+        if (game?.AssetContentManager == null)
+        {
+            return (null, $"FadeScreen: mask '{action.Mask}' needs a running game to read its texture, and this world has none.");
+        }
+
+        AssetHandle<Assets.Textures.Texture> hold = null;
+        try
+        {
+            hold = game.AssetContentManager.Acquire<Assets.Textures.Texture>(GameManager.FindTextureAsset(action.Mask).Id);
+            hold.Asset.Load(game.AssetContentManager);
+            if (hold.Asset.Resource == null)
+            {
+                hold.Dispose();
+                return (null, $"FadeScreen: mask '{action.Mask}' has no image.");
+            }
+
+            return (hold, null);
+        }
+        catch (Exception exception)
+        {
+            hold?.Dispose();
+            return (null, $"FadeScreen: mask '{action.Mask}' cannot be used. {exception.Message}");
+        }
     }
 
     private static ScreenEffectService GetScreenEffectService(World world, CutsceneDirector owner)
@@ -1069,7 +1423,7 @@ internal static class CutsceneActionCoroutineFactory
     /// What a PlaySound action with an entity is played at (ADR-0303, ADR-0317): the root component of the entity, or with a
     /// bone a joint of the mesh <c>PlayClip</c> would use. Read once when the action starts, again on each update when it follows.
     /// </summary>
-    private readonly struct SoundSource
+    internal readonly struct SoundSource
     {
         public SoundSource(Entity entity, SkinnedMeshComponent mesh, SkeletonDefinition skeleton, int joint)
         {
@@ -1118,24 +1472,36 @@ internal static class CutsceneActionCoroutineFactory
             return true;
         }
 
+        return TryGetJointSource("PlaySound", entity, action.EntityName, action.Bone, out source, out failure);
+    }
+
+    /// <summary>
+    /// The joint <paramref name="bone"/> of the mesh <c>PlayClip</c> would animate on <paramref name="entity"/> (ADR-0317 P2,
+    /// shared with the camera track that follows a bone, ADR-0347). Fails naming the entity and the bone, with the name of the
+    /// action first, when the entity has no <see cref="SkinnedMeshComponent"/>, the mesh has no pose, or its skeleton has no such joint.
+    /// </summary>
+    internal static bool TryGetJointSource(string actionName, Entity entity, string entityName, string bone, out SoundSource source, out string failure)
+    {
+        source = default;
+
         // The mesh PlayClip would animate (ADR-0303 P1), so a sound placed on a bone follows the clip a sequence plays.
         SkinnedMeshComponent mesh = entity.RootComponent as SkinnedMeshComponent ?? entity.GetComponent<SkinnedMeshComponent>();
         if (mesh == null)
         {
-            failure = $"PlaySound: entity '{action.EntityName}' has no SkinnedMeshComponent to find bone '{action.Bone}'.";
+            failure = $"{actionName}: entity '{entityName}' has no SkinnedMeshComponent to find bone '{bone}'.";
             return false;
         }
 
         SkeletonPoseModel pose = mesh.CurrentModelPose;
         if (pose == null)
         {
-            failure = $"PlaySound: entity '{action.EntityName}' has no animated pose to find bone '{action.Bone}'.";
+            failure = $"{actionName}: entity '{entityName}' has no animated pose to find bone '{bone}'.";
             return false;
         }
 
-        if (!pose.Skeleton.TryGetJointIndex(action.Bone, out int joint))
+        if (!pose.Skeleton.TryGetJointIndex(bone, out int joint))
         {
-            failure = $"PlaySound: bone '{action.Bone}' was not found in the skeleton of entity '{action.EntityName}'.";
+            failure = $"{actionName}: bone '{bone}' was not found in the skeleton of entity '{entityName}'.";
             return false;
         }
 
@@ -1144,12 +1510,362 @@ internal static class CutsceneActionCoroutineFactory
         return true;
     }
 
+    /// <summary>The seconds a point moves on the clock: its linear or ease law, and its orbit (ADR-0387 P8), the longest.</summary>
+    private static float TimedSeconds(CameraShotPointState point)
+        => point == null ? 0f : Math.Max(point.Curve is CameraShotCurve.Linear or CameraShotCurve.Ease ? point.Seconds : 0f, point.OrbitSeconds);
+
+    private static bool IsDampPending(CameraShotPointState point)
+        => point != null && point.Curve == CameraShotCurve.Damp && !point.Finished && !point.Dead;
+
+    /// <summary>
+    /// Resolves the points of a CameraShot action and starts them on the camera (ADR-0355). Everything is checked before
+    /// anything changes. Says why it cannot, naming the entity, the point and what is missing.
+    /// </summary>
+    private static bool TryStartCameraShot(CameraShotCutsceneActionData action, World world, CutsceneDirector owner, int playToken, out CameraShotPointState eye, out CameraShotPointState focus, out string failure)
+    {
+        eye = null;
+        focus = null;
+        Entity cameraEntity = ResolveEntity(world, owner, action.EntityName);
+        if (cameraEntity == null)
+        {
+            failure = $"CameraShot: entity '{action.EntityName}' was not found in the world.";
+            return false;
+        }
+
+        PerspectiveCameraComponent camera = cameraEntity.GetComponent<PerspectiveCameraComponent>();
+        if (camera == null)
+        {
+            failure = $"CameraShot: entity '{action.EntityName}' has no PerspectiveCameraComponent.";
+            return false;
+        }
+
+        if (camera.Parent != null || cameraEntity.Parent != null)
+        {
+            failure = $"CameraShot: the camera of entity '{action.EntityName}' has a parent; a camera shot poses a camera that has none (its position and its target are world coordinates).";
+            return false;
+        }
+
+        string cutsceneName = owner.CurrentCutsceneName;
+        if (action.Eye != null && !TryBuildShotPoint(action.Eye, true, "eye", action, cameraEntity, world, owner, cutsceneName, out eye, out failure))
+        {
+            return false;
+        }
+
+        if (action.Focus != null && !TryBuildShotPoint(action.Focus, false, "focus", action, cameraEntity, world, owner, cutsceneName, out focus, out failure))
+        {
+            return false;
+        }
+
+        // ADR-0387 P1: a relative eye needs a centre when it starts: this focus, the live focus of the shot, or the kept target.
+        if (eye != null && eye.IsRelative && focus == null && !camera.KeptTarget.HasValue && !owner.HasLiveCameraShotFocus(camera, playToken))
+        {
+            failure = $"CameraShot: the eye is relative to the focus, but camera '{action.EntityName}' has no focus.";
+            return false;
+        }
+
+        owner.StartCameraShot(camera, cameraEntity.GetComponent<CameraTrackComponent>(), eye, focus, playToken);
+        failure = null;
+        return true;
+    }
+
+    private static bool TryBuildShotPoint(CameraShotPointData data, bool isEye, string pointName, CameraShotCutsceneActionData action, Entity cameraEntity, World world, CutsceneDirector owner, string cutsceneName, out CameraShotPointState point, out string failure)
+    {
+        point = null;
+        if (!TryResolveShotOffset(data, pointName, world, owner, cutsceneName, out Vector3 offset, out failure))
+        {
+            return false;
+        }
+
+        Vector3? fixedPosition = data.Position;
+        bool relative = data.RelativeTo == CameraShotRelativePoint.Focus;
+        SoundSource[] sources = null;
+        string description = null;
+        if (relative)
+        {
+            sources = Array.Empty<SoundSource>();
+            description = $"the {pointName} anchor on the focus";
+        }
+        else if (!fixedPosition.HasValue)
+        {
+            int count = data.Targets.Count > 0 ? data.Targets.Count : 1;
+            sources = new SoundSource[count];
+            for (int index = 0; index < count; index++)
+            {
+                string name = data.Targets.Count > 0 ? data.Targets[index] : data.Target;
+                Entity entity = ResolveEntity(world, owner, name);
+                if (entity == null)
+                {
+                    failure = $"CameraShot: {pointName} entity '{name}' was not found in the world.";
+                    return false;
+                }
+
+                if (ReferenceEquals(entity, cameraEntity))
+                {
+                    failure = $"CameraShot: {pointName} entity '{name}' is the camera itself and cannot be its own anchor.";
+                    return false;
+                }
+
+                if (entity.RootComponent == null)
+                {
+                    failure = $"CameraShot: {pointName} entity '{name}' has no root component to read.";
+                    return false;
+                }
+
+                if (string.IsNullOrEmpty(data.Bone))
+                {
+                    sources[index] = new SoundSource(entity, null, null, -1);
+                }
+                else if (!TryGetJointSource("CameraShot", entity, name, data.Bone, out sources[index], out failure))
+                {
+                    return false;
+                }
+            }
+
+            description = data.Targets.Count > 0
+                ? $"the {pointName} anchor of the centre of {count} entities"
+                : string.IsNullOrEmpty(data.Bone) ? $"the {pointName} anchor entity '{data.Target}'" : $"the {pointName} anchor bone '{data.Bone}' of entity '{data.Target}'";
+        }
+
+        point = new CameraShotPointState(world, isEye, fixedPosition, sources, data.Follow, relative, data.AnchorHeight, ResolveUp(world), offset, data.Orbit, data.Transition, description, cutsceneName);
+        failure = null;
+        return true;
+    }
+
+    /// <summary>Reads the play parameter <paramref name="name"/>; false when the play does not supply it.</summary>
+    internal delegate bool PlayParameterReader(string name, out float value);
+
+    /// <summary>
+    /// The offset of an anchor for this play (ADR-0355 P11): the offset of the file multiplied axis by axis by the three scale
+    /// parameters, turned about the up axis of the world by the turn parameter in degrees, then added the three add
+    /// parameters. A parameter the play does not supply is a named error. Shared by the camera shots and the visual effects
+    /// (ADR-0351 P6), whose anchors are the same.
+    /// </summary>
+    private static bool TryResolveShotOffset(CameraShotPointData data, string pointName, World world, CutsceneDirector owner, string cutsceneName, out Vector3 offset, out string failure)
+    {
+        if (TryResolveAnchorOffset(data.Offset, data.OffsetScaleParameters, data.OffsetTurnParameter, data.OffsetAddParameters, ResolveUp(world), owner.TryGetPlayParameter, out offset, out string missing))
+        {
+            failure = null;
+            return true;
+        }
+
+        failure = MissingShotParameter(missing, cutsceneName);
+        return false;
+    }
+
+    /// <summary>
+    /// Works out the offset of an anchor from its file value and the names of the play parameters that adjust it, in that order:
+    /// multiply axis by axis (when three names are given), turn about <paramref name="up"/> by the turn parameter in degrees,
+    /// add (when three names are given). On a parameter the play does not supply, returns false and names it.
+    /// </summary>
+    internal static bool TryResolveAnchorOffset(Vector3 fileOffset, List<string> scaleNames, string turnName, List<string> addNames, Vector3 up, PlayParameterReader read, out Vector3 offset, out string missingParameter)
+    {
+        offset = fileOffset;
+        missingParameter = null;
+        if (scaleNames.Count == 3)
+        {
+            if (!TryReadParameterTriple(scaleNames, read, out Vector3 scale, out missingParameter))
+            {
+                return false;
+            }
+
+            offset = new Vector3(offset.X * scale.X, offset.Y * scale.Y, offset.Z * scale.Z);
+        }
+
+        if (!string.IsNullOrEmpty(turnName))
+        {
+            if (!read(turnName, out float degrees))
+            {
+                missingParameter = turnName;
+                return false;
+            }
+
+            offset = Vector3.Transform(offset, Quaternion.CreateFromAxisAngle(up, MathHelper.ToRadians(degrees)));
+        }
+
+        if (addNames.Count == 3)
+        {
+            if (!TryReadParameterTriple(addNames, read, out Vector3 add, out missingParameter))
+            {
+                return false;
+            }
+
+            offset += add;
+        }
+
+        return true;
+    }
+
+    private static bool TryReadParameterTriple(List<string> names, PlayParameterReader read, out Vector3 value, out string missingParameter)
+    {
+        value = default;
+        missingParameter = null;
+        if (!read(names[0], out float x))
+        {
+            missingParameter = names[0];
+            return false;
+        }
+
+        if (!read(names[1], out float y))
+        {
+            missingParameter = names[1];
+            return false;
+        }
+
+        if (!read(names[2], out float z))
+        {
+            missingParameter = names[2];
+            return false;
+        }
+
+        value = new Vector3(x, y, z);
+        return true;
+    }
+
+    private static string MissingShotParameter(string name, string cutsceneName)
+        => $"CameraShot: play parameter '{name}' of cutscene '{cutsceneName}' is not supplied.";
+
+    /// <summary>
+    /// The position a PlayCameraTrack action follows (ADR-0347), resolved when the action starts. Fails, with a message that starts
+    /// with PlayCameraTrack and names the entity (and the bone), when the entity is not in the world, is the camera itself (its
+    /// position would drift with each pose), has no root component, has no usable bone (as for PlaySound), or its position
+    /// cannot be read.
+    /// </summary>
+    internal static bool TryGetCameraTrackFollow(World world, CutsceneDirector owner, PlayCameraTrackCutsceneActionData action, Entity cameraEntity, out ICameraTrackFollowSource follow, out string failure)
+    {
+        follow = null;
+        Entity entity = ResolveEntity(world, owner, action.FollowName);
+        if (entity == null)
+        {
+            failure = $"PlayCameraTrack: entity '{action.FollowName}' to follow was not found in the world.";
+            return false;
+        }
+
+        if (ReferenceEquals(entity, cameraEntity))
+        {
+            failure = $"PlayCameraTrack: entity '{action.FollowName}' is the camera of the track and cannot follow itself.";
+            return false;
+        }
+
+        if (entity.RootComponent == null)
+        {
+            failure = $"PlayCameraTrack: entity '{action.FollowName}' has no root component to follow.";
+            return false;
+        }
+
+        SoundSource source;
+        if (string.IsNullOrEmpty(action.Bone))
+        {
+            source = new SoundSource(entity, null, null, -1);
+        }
+        else if (!TryGetJointSource("PlayCameraTrack", entity, action.FollowName, action.Bone, out source, out failure))
+        {
+            return false;
+        }
+
+        string description = string.IsNullOrEmpty(action.Bone) ? $"entity '{action.FollowName}'" : $"bone '{action.Bone}' of entity '{action.FollowName}'";
+        var candidate = new CameraTrackFollowSource(world, source, description);
+        if (!candidate.TryGetWorldPosition(out _))
+        {
+            failure = $"PlayCameraTrack: the position of {description} cannot be read.";
+            return false;
+        }
+
+        follow = candidate;
+        failure = null;
+        return true;
+    }
+
+    /// <summary>
+    /// The position a camera track follows (ADR-0347): the origin of the joint, or the root of the entity, now. Created once per
+    /// action; a read allocates nothing. Unreadable once the entity left the world or the joint can no longer be read.
+    /// </summary>
+    private sealed class CameraTrackFollowSource : ICameraTrackFollowSource
+    {
+        private readonly World _world;
+        private readonly SoundSource _source;
+
+        public CameraTrackFollowSource(World world, SoundSource source, string description)
+        {
+            _world = world;
+            _source = source;
+            Description = description;
+        }
+
+        public string Description { get; }
+
+        public bool TryGetWorldPosition(out Vector3 position)
+        {
+            if (IsEntityInWorld(_world, _source.Entity) && TryGetSoundSourcePosition(_source, out System.Numerics.Vector3 world))
+            {
+                position = new Vector3(world.X, world.Y, world.Z);
+                return true;
+            }
+
+            position = default;
+            return false;
+        }
+
+        public bool CanReadDrawnWorldPosition(RenderInterpolationClock clock)
+            => TryResolveDrawnSource(clock, out _) && (_source.Mesh?.CanReadDrawnJoint(_source.Joint) ?? true);
+
+        private bool TryResolveDrawnSource(RenderInterpolationClock clock, out SceneComponent root)
+        {
+            var entity = _source.Entity;
+            root = entity.RootComponent;
+            if (entity.ToBeRemoved || root == null || !IsEntityInWorld(_world, entity))
+            {
+                return false;
+            }
+
+            var mesh = _source.Mesh;
+            if (mesh == null)
+            {
+                return SharesRenderClock(root, clock);
+            }
+
+            return (root.RenderInterpolationClock == null || ReferenceEquals(root.RenderInterpolationClock, clock))
+                && SharesRenderClock(mesh, clock)
+                && ReferenceEquals(mesh.CurrentModelPose?.Skeleton, _source.Skeleton);
+        }
+
+        public bool TryGetDrawnWorldPosition(RenderInterpolationClock clock, out Vector3 position)
+        {
+            position = default;
+            if (!TryResolveDrawnSource(clock, out var root))
+            {
+                return false;
+            }
+
+            var mesh = _source.Mesh;
+            if (mesh == null)
+            {
+                position = root.WorldMatrixWithScale.Translation;
+                return true;
+            }
+
+            if (!mesh.TryGetDrawnJoint(_source.Joint, out var joint))
+            {
+                return false;
+            }
+
+            position = Vector3.Transform(joint.Translation, mesh.WorldMatrixWithScale);
+            return true;
+        }
+
+        private static bool SharesRenderClock(SceneComponent component, RenderInterpolationClock clock)
+        {
+            return (component.RenderInterpolationClock == null || ReferenceEquals(component.RenderInterpolationClock, clock))
+                && (component.Parent == null || SharesRenderClock(component.Parent, clock))
+                && (component.Owner?.Parent?.RootComponent is not { } entityParent || SharesRenderClock(entityParent, clock));
+        }
+    }
+
     /// <summary>
     /// The world position of a sound source now: the root component's, or the origin of the joint in the mesh's current pose,
     /// placed by the mesh's world matrix as the skinned renderer places it. False when the joint can no longer be read (the
     /// mesh lost its pose or changed skeleton), which a follow takes as its end.
     /// </summary>
-    private static bool TryGetSoundSourcePosition(in SoundSource source, out System.Numerics.Vector3 position)
+    internal static bool TryGetSoundSourcePosition(in SoundSource source, out System.Numerics.Vector3 position)
     {
         if (source.Mesh == null)
         {
@@ -1331,7 +2047,82 @@ internal static class CutsceneActionCoroutineFactory
         return true;
     }
 
-    private static bool TryGetCameraTrackEntity(World world, CutsceneDirector owner, string entityName, string actionName, out Entity entity, out CameraTrackComponent track, out string failure)
+    /// <summary>
+    /// Takes a hold on the camera track an action names (ADR-0353): by id or by name, of the <c>cameratrack</c> type, loaded
+    /// through the asset cache. Says why it cannot, naming the action and the value; nothing is held then.
+    /// </summary>
+    /// <summary>
+    /// Starts the effect of a PlayEffect action (ADR-0351 P7): the anchor of the action is the one of the elements that have none of
+    /// their own; without an entity the offset is a position of the world. The effect holds its asset until it ends.
+    /// </summary>
+    private static bool TryStartPlayEffect(PlayEffectCutsceneActionData action, World world, CutsceneDirector owner, int playToken, out VisualEffectRuntime effect, out string failure)
+    {
+        effect = null;
+        AssetContentManager assets = world.Game?.AssetContentManager;
+        if (assets == null)
+        {
+            failure = $"PlayEffect: effect {action.EffectAssetId} cannot be loaded, this world has no game to load assets with.";
+            return false;
+        }
+
+        AssetHandle<VisualEffectAsset> handle;
+        try
+        {
+            handle = assets.Acquire<VisualEffectAsset>(action.EffectAssetId);
+        }
+        catch (Exception exception)
+        {
+            failure = $"PlayEffect: effect {action.EffectAssetId} cannot be loaded: {exception.Message}";
+            return false;
+        }
+
+        var anchor = new EffectAnchorData { Follow = action.Follow };
+        if (string.IsNullOrEmpty(action.EntityName))
+        {
+            anchor.Position = action.Offset;
+        }
+        else
+        {
+            anchor.Target = action.EntityName;
+            anchor.Bone = action.Bone;
+            anchor.Offset = action.Offset;
+        }
+
+        effect = owner.StartPlayEffect(handle.Asset, anchor, playToken, out string reason);
+        if (effect == null)
+        {
+            handle.Dispose();
+            failure = $"PlayEffect: {reason}";
+            return false;
+        }
+
+        effect.AssetHandle = handle;
+        failure = null;
+        return true;
+    }
+
+    private static bool TryAcquireCameraTrack(World world, string actionName, string trackName, out AssetHandle<CameraTrackAsset> handle, out string failure)
+    {
+        handle = null;
+        AssetContentManager assets = world.Game?.AssetContentManager;
+        if (assets == null)
+        {
+            failure = $"{actionName}: track '{trackName}' cannot be loaded, this world has no game to load assets with.";
+            return false;
+        }
+
+        handle = CameraTrackComponent.TryAcquire(trackName, assets, out string reason, out _);
+        if (handle == null)
+        {
+            failure = $"{actionName}: track '{trackName}' cannot be played: {reason}";
+            return false;
+        }
+
+        failure = null;
+        return true;
+    }
+
+    private static bool TryGetCameraTrackEntity(World world, CutsceneDirector owner, string entityName, string actionName, bool trackGiven, out Entity entity, out CameraTrackComponent track, out string failure)
     {
         track = null;
         entity = ResolveEntity(world, owner, entityName);
@@ -1348,9 +2139,12 @@ internal static class CutsceneActionCoroutineFactory
             return false;
         }
 
-        if (!track.IsLoaded)
+        // ADR-0353: a track the action names does not need the own track of the component.
+        if (!trackGiven && !track.IsLoaded)
         {
-            failure = $"{actionName}: the camera track of entity '{entityName}' is not loaded (the component was not initialized in a world).";
+            failure = string.IsNullOrEmpty(track.Track)
+                ? $"{actionName}: entity '{entityName}' has no camera track to play: its CameraTrackComponent names no 'track' and the action gives none."
+                : $"{actionName}: the camera track of entity '{entityName}' is not loaded (the component was not initialized in a world).";
             return false;
         }
 
@@ -1532,6 +2326,87 @@ internal static class CutsceneActionCoroutineFactory
     }
 
     /// <summary>
+    /// What a skinned mesh had before its first fade (ADR-0346): the blend mode override and the layering that a fade ending
+    /// at 1 gives back. Weakly keyed by the component, so that it keeps nothing alive and outlives no play of its own: the entry
+    /// is added when a fade starts on a component that has none, and removed when a fade ends at 1. Read only when a fade
+    /// starts or ends, never per update.
+    /// </summary>
+    private sealed class FadeRestoreState
+    {
+        public FadeRestoreState(RiggedMaterialBlendMode? blendModeOverride, SkinnedBlendLayering blendLayering)
+        {
+            BlendModeOverride = blendModeOverride;
+            BlendLayering = blendLayering;
+        }
+
+        public RiggedMaterialBlendMode? BlendModeOverride { get; }
+
+        public SkinnedBlendLayering BlendLayering { get; }
+    }
+
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<SkinnedMeshComponent, FadeRestoreState> FadeRestoreStates = new();
+
+    /// <summary>
+    /// Works out a FadeEntity action when it starts and puts the component in its blended state: the mesh is the one PlayClip
+    /// would use, the fade starts at its current opacity, and its blend mode and layering are set for the fade, after the ones it
+    /// has now are kept (unless a fade already kept them). Everything is checked before anything changes, so a failure leaves
+    /// the component as it is.
+    /// </summary>
+    private static bool TryStartFadeEntity(FadeEntityCutsceneActionData action, World world, CutsceneDirector owner, out SkinnedMeshComponent mesh, out float from, out float to, out string failure)
+    {
+        mesh = null;
+        from = 0f;
+        to = 0f;
+        Entity entity = ResolveEntity(world, owner, action.EntityName);
+        if (entity == null)
+        {
+            failure = $"FadeEntity: entity '{action.EntityName}' was not found in the world.";
+            return false;
+        }
+
+        if (action.Opacity is not { } opacity)
+        {
+            failure = $"FadeEntity: the action on entity '{action.EntityName}' has no opacity.";
+            return false;
+        }
+
+        mesh = entity.RootComponent as SkinnedMeshComponent ?? entity.GetComponent<SkinnedMeshComponent>();
+        if (mesh == null)
+        {
+            failure = $"FadeEntity: entity '{action.EntityName}' has no SkinnedMeshComponent to fade.";
+            return false;
+        }
+
+        if (!FadeRestoreStates.TryGetValue(mesh, out _))
+        {
+            FadeRestoreStates.Add(mesh, new FadeRestoreState(mesh.BlendModeOverride, mesh.BlendLayering));
+        }
+
+        mesh.BlendModeOverride = action.Blend ?? RiggedMaterialBlendMode.Alpha;
+        mesh.BlendLayering = action.Layering ?? SkinnedBlendLayering.NearestLayer;
+        from = mesh.Opacity;
+        to = Math.Clamp(opacity, 0f, 1f);
+        failure = null;
+        return true;
+    }
+
+    /// <summary>
+    /// Ends a fade: at an opacity of 1 the component gets back the blend mode override and the layering it had before its first
+    /// fade, so that no blending remains; below 1 the fade stays in place.
+    /// </summary>
+    private static void EndFadeEntity(SkinnedMeshComponent mesh, float opacity)
+    {
+        if (opacity < 1f || !FadeRestoreStates.TryGetValue(mesh, out FadeRestoreState before))
+        {
+            return;
+        }
+
+        mesh.BlendModeOverride = before.BlendModeOverride;
+        mesh.BlendLayering = before.BlendLayering;
+        FadeRestoreStates.Remove(mesh);
+    }
+
+    /// <summary>
     /// Works out the turn of a FaceEntity action when it starts. Everything is checked before anything changes, so a failure
     /// leaves the pose as it is. The entity turns about the vertical axis only: <paramref name="to"/> is its orientation
     /// turned by the yaw that brings its forward axis, projected on the horizontal plane, onto the direction of the target in
@@ -1696,14 +2571,20 @@ internal static class CutsceneActionCoroutineFactory
     /// Works out the move of a MoveBy action when it starts. Everything is checked before anything changes, so a failure leaves
     /// the pose as it is. The target is the start position plus the offset turned by the start orientation, which is the frame
     /// of the entity at that moment: the entity keeps going the same way if it turns while it moves.
-    /// An offset of zero does not move the entity: <paramref name="moves"/> is false.
+    /// An offset of zero does not move the entity: <paramref name="moves"/> is false. A turn of zero does not turn it:
+    /// <paramref name="turns"/> is false. The turn is about <paramref name="turnAxis"/>, the vertical axis of the world, from
+    /// <paramref name="fromOrientation"/> (ADR-0354).
     /// </summary>
-    private static bool TryStartMoveBy(MoveByCutsceneActionData action, World world, CutsceneDirector owner, out SceneComponent root, out Vector3 from, out Vector3 to, out bool moves, out string failure)
+    private static bool TryStartMoveBy(MoveByCutsceneActionData action, World world, CutsceneDirector owner, out SceneComponent root, out Vector3 from, out Vector3 to, out bool moves, out Quaternion fromOrientation, out Vector3 turnAxis, out float turnRadians, out bool turns, out string failure)
     {
         root = null;
         from = Vector3.Zero;
         to = Vector3.Zero;
         moves = false;
+        fromOrientation = Quaternion.Identity;
+        turnAxis = Vector3.Up;
+        turnRadians = 0f;
+        turns = false;
         Entity entity = ResolveEntity(world, owner, action.EntityName);
         if (entity == null)
         {
@@ -1726,11 +2607,23 @@ internal static class CutsceneActionCoroutineFactory
 
         root = entity.RootComponent;
         from = root.Position;
-        to = from + Vector3.Transform(action.Offset, root.Orientation);
+        fromOrientation = root.Orientation;
+        to = from + Vector3.Transform(action.Offset, fromOrientation);
         moves = action.Offset != Vector3.Zero;
+        turns = action.TurnDegrees != 0f;
+        turnAxis = ResolveUp(world);
+        turnRadians = MathHelper.ToRadians(action.TurnDegrees);
         failure = null;
         return true;
     }
+
+    /// <summary>
+    /// The orientation of a turn at <paramref name="progress"/>: the start orientation, then a rotation about the world axis of
+    /// <paramref name="radians"/> times the progress. Cumulative, not a slerp from the start to the end, so it keeps the
+    /// direction and the turns of 360 degrees and more; the composition of <c>FaceEntity</c> (ADR-0354).
+    /// </summary>
+    private static Quaternion TurnedOrientation(Quaternion from, Vector3 axis, float radians, float progress)
+        => Quaternion.Normalize(Quaternion.Concatenate(from, Quaternion.CreateFromAxisAngle(axis, radians * progress)));
 
     /// <summary>
     /// Reads what a RestoreTransform action needs when it starts: the local pose of the root component now, and the one the play
@@ -1899,7 +2792,7 @@ internal static class CutsceneActionCoroutineFactory
     }
 
     /// <summary>Whether this very entity is in the world, by reference: two entities may share a name.</summary>
-    private static bool IsEntityInWorld(World world, Entity entity)
+    internal static bool IsEntityInWorld(World world, Entity entity)
     {
         for (int index = 0; index < world.Entities.Count; index++)
         {
@@ -1912,7 +2805,7 @@ internal static class CutsceneActionCoroutineFactory
         return false;
     }
 
-    private static Entity FindEntityByName(World world, string entityName)
+    internal static Entity FindEntityByName(World world, string entityName)
     {
         for (int index = 0; index < world.Entities.Count; index++)
         {
@@ -2006,6 +2899,74 @@ internal static class CutsceneActionCoroutineFactory
 
             _elapsed += context.DeltaTime;
             return _elapsed >= _duration;
+        }
+    }
+
+    /// <summary>
+    /// Completes when the ramp of the service that was current when this instruction was built is over, or when another
+    /// ramp or overlay replaced it (<see cref="ScreenEffectService.RampSerial"/>, ADR-0340). It keeps no clock of its own:
+    /// the service is advanced by whatever draws it.
+    /// </summary>
+    private sealed class WaitForScreenRampInstruction : ICoroutineInstruction
+    {
+        private readonly ScreenEffectService _service;
+        private readonly int _rampSerial;
+
+        public WaitForScreenRampInstruction(ScreenEffectService service)
+        {
+            _service = service;
+            _rampSerial = service.RampSerial;
+        }
+
+        public bool IsCompleted(CoroutineUpdateContext context)
+            => !_service.IsFading || _service.RampSerial != _rampSerial;
+    }
+
+    /// <summary>
+    /// Completes when the director holds a signal of its name for its play (ADR-0344), or when its delay, if any, is over.
+    /// Checked once per update of the director, on either clock. Allocation free.
+    /// </summary>
+    private sealed class WaitSignalInstruction : ICoroutineInstruction
+    {
+        public const string SignalReason = "Signal";
+        public const string TimeoutReason = "Timeout";
+
+        private readonly CutsceneDirector _owner;
+        private readonly string _name;
+        private readonly int _playToken;
+        private readonly ICoroutineInstruction _timeout;
+
+        public WaitSignalInstruction(CutsceneDirector owner, string name, int playToken, ICoroutineInstruction timeout)
+        {
+            _owner = owner;
+            _name = name;
+            _playToken = playToken;
+            _timeout = timeout;
+        }
+
+        /// <summary>Waiting, Signalled or TimedOut.</summary>
+        public string State { get; private set; } = "Waiting";
+
+        /// <summary>Null while waiting and when the wait was cut short (stop, replaced play); then Signal or Timeout.</summary>
+        public string StopReason { get; private set; }
+
+        public bool IsCompleted(CoroutineUpdateContext context)
+        {
+            if (_owner.TryConsumeSignal(_name, _playToken))
+            {
+                State = "Signalled";
+                StopReason = SignalReason;
+                return true;
+            }
+
+            if (_timeout != null && _timeout.IsCompleted(context))
+            {
+                State = "TimedOut";
+                StopReason = TimeoutReason;
+                return true;
+            }
+
+            return false;
         }
     }
 

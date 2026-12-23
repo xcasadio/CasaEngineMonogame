@@ -113,6 +113,19 @@ public class CutsceneScreenFadeOverlayTests
         Assert.False(CutsceneScreenFadeOverlay.ShouldDraw(effect));
     }
 
+    [Fact]
+    public void AVeilThroughAMask_WithoutContentOrWithoutATexture_IsNotDrawn()
+    {
+        var effect = new ScreenEffectService();
+        effect.StartFade(0, 0, 0, 255, 0, 0, 0, 255, 0f, SpriteBlendMode.AlphaBlend, new ScreenTransitionMask(null, Rectangle.Empty), 0.5f, 0.5f, 0.1f, false);
+        var overlay = new CutsceneScreenFadeOverlay(effect);
+
+        Assert.True(CutsceneScreenFadeOverlay.ShouldDraw(effect));
+        overlay.Draw(null!, null!, default);
+
+        Assert.Equal(0, overlay.DrawCount);
+    }
+
     [Collection(GpuDeviceCollection.Name)]
     public class OnARealDevice
     {
@@ -203,6 +216,23 @@ public class CutsceneScreenFadeOverlayTests
             Assert.Equal(200, pixels[60 * Size + 60].R);
             Assert.Equal(200, pixels[15 * Size + 32].R);
             Assert.Equal(200, pixels[49 * Size + 32].R);
+        }
+
+        [GpuFact]
+        public void AWipeInSeconds_CoversTheSweptPartOfTheView()
+        {
+            var effect = new ScreenEffectService();
+            effect.StartFade(255, 255, 255, 255, 255, 255, 255, 255, 1f, SpriteBlendMode.Subtractive, ScreenWipeEdge.Left, 0f, 1f);
+            effect.Update(0.5f);
+
+            var pixels = DrawVeil(effect, null, out int drawCount, out bool restored);
+
+            Assert.Equal(1, drawCount);
+            Assert.True(restored);
+            Assert.Equal(0, pixels[(Size / 2) * Size + 4].R);
+            Assert.Equal(0, pixels[(Size / 2) * Size + (Size / 2) - 1].R);
+            Assert.Equal(200, pixels[(Size / 2) * Size + (Size / 2) + 1].R);
+            Assert.Equal(200, pixels[(Size / 2) * Size + Size - 1].R);
         }
 
         [GpuFact]

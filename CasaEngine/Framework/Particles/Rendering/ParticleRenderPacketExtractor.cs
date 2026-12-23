@@ -1,4 +1,5 @@
 using CasaEngine.Framework.Particles.Runtime;
+using CasaEngine.Framework.Particles.Authoring;
 using Microsoft.Xna.Framework;
 
 namespace CasaEngine.Framework.Particles.Rendering;
@@ -14,30 +15,67 @@ public static class ParticleRenderPacketExtractor
         for (int emitterIndex = 0; emitterIndex < runtimeInstance.Emitters.Length; emitterIndex++)
         {
             ParticleEmitterRuntime emitter = runtimeInstance.Emitters[emitterIndex];
-            ExtractEmitter(emitter, emitterIndex, cameraPosition, colorTint, destination);
+            ExtractEmitter(emitter, emitterIndex, emitter.AliveParticleIndices, emitter.Particles, runtimeInstance.WorldMatrix, cameraPosition, colorTint, runtimeInstance.CameraOffsetOverride, destination);
         }
 
         return destination.Count;
     }
 
-    private static void ExtractEmitter(ParticleEmitterRuntime emitter, int emitterIndex, Vector3 cameraPosition, Color colorTint, List<ParticleRenderPacket> destination)
+    /// <summary>
+    /// Extracts the particles kept in <paramref name="snapshot"/> instead of the living ones of the instance, placed by
+    /// <paramref name="worldMatrix"/> instead of the matrix of the instance, which is not written (ADR-0378). The emitters, their
+    /// definitions and the camera offset are the instance's; the packets come out in the same order as <see cref="Extract(ParticleRuntimeInstance, Vector3, Color, List{ParticleRenderPacket})"/>.
+    /// </summary>
+    internal static int Extract(ParticleRuntimeInstance runtimeInstance, ParticleRenderSnapshot snapshot, Matrix worldMatrix, Vector3 cameraPosition, Color colorTint, List<ParticleRenderPacket> destination)
     {
-        ReadOnlySpan<int> aliveParticleIndices = emitter.AliveParticleIndices;
+        ArgumentNullException.ThrowIfNull(runtimeInstance);
+        ArgumentNullException.ThrowIfNull(snapshot);
+        ArgumentNullException.ThrowIfNull(destination);
+
+        destination.Clear();
+        for (int emitterIndex = 0; emitterIndex < runtimeInstance.Emitters.Length; emitterIndex++)
+        {
+            ParticleEmitterRuntime emitter = runtimeInstance.Emitters[emitterIndex];
+            ExtractEmitter(emitter, emitterIndex, snapshot.AliveParticleIndices(emitterIndex), snapshot.Particles(emitterIndex), worldMatrix, cameraPosition, colorTint, runtimeInstance.CameraOffsetOverride, destination);
+        }
+
+        return destination.Count;
+    }
+
+    private static void ExtractEmitter(ParticleEmitterRuntime emitter, int emitterIndex, ReadOnlySpan<int> aliveParticleIndices, Particle[] particles, Matrix worldMatrix, Vector3 cameraPosition, Color colorTint, float? cameraOffsetOverride, List<ParticleRenderPacket> destination)
+    {
+        bool localSpace = emitter.Definition.Simulation.SimulationSpace == ParticleSimulationSpace.Local;
+        ParticleRendererModule renderer = emitter.Definition.Renderer;
+        bool mesh = renderer.RenderMode == ParticleRenderMode.Mesh;
+        if (mesh && aliveParticleIndices.Length != 0 && emitter.MeshResources == null)
+        {
+            throw new InvalidOperationException($"Emitter '{emitter.Definition.Name}': static model {renderer.ModelAssetId} was not prepared for rendering.");
+        }
+        Quaternion emitterRotation = mesh && localSpace ? ParticleMeshResources.EmitterOrientation(worldMatrix) : Quaternion.Identity;
         for (int aliveIndex = 0; aliveIndex < aliveParticleIndices.Length; aliveIndex++)
         {
             int particleIndex = aliveParticleIndices[aliveIndex];
-            Particle particle = emitter.Particles[particleIndex];
+            Particle particle = particles[particleIndex];
             if (!particle.IsAlive)
             {
                 continue;
             }
 
-            Vector3 cameraDelta = particle.Position - cameraPosition;
-            var flipbook = emitter.Definition.Renderer.Flipbook;
+            // Local-space particles are stored relative to the instance: the drawn position, the distance to the eye and the
+            // camera offset all use the world position (the renderer draws with an identity world).
+            Vector3 position = localSpace ? Vector3.Transform(particle.Position, worldMatrix) : particle.Position;
+            Vector3 cameraDelta = position - cameraPosition;
+            float cameraOffset = cameraOffsetOverride ?? renderer.CameraOffset;
+            var flipbook = renderer.Flipbook;
             destination.Add(new ParticleRenderPacket
             {
-                Position = particle.Position,
+                MeshResources = emitter.MeshResources,
+                MeshOrientation = mesh
+                    ? (localSpace ? Quaternion.Concatenate(ParticleMeshResources.Yaw(particle.MeshYawDegrees), emitterRotation) : particle.WorldMeshOrientation)
+                    : default,
+                Position = cameraOffset == 0.0f ? position : MoveTowardCamera(position, cameraDelta, cameraOffset),
                 Size = particle.Size,
+                BillboardPivot = renderer.BillboardPivot,
                 Rotation = particle.Rotation,
                 Color = ApplyTint(particle.Color, particle.Alpha, colorTint),
                 Alpha = particle.Alpha * (colorTint.A / 255.0f),
@@ -45,6 +83,8 @@ public static class ParticleRenderPacketExtractor
                 FlipbookColumns = flipbook?.Columns ?? 1,
                 FlipbookRows = flipbook?.Rows ?? 1,
                 FlipbookFrameIndex = particle.FlipbookFrame,
+                FlipX = particle.FlipX,
+                FlipY = particle.FlipY,
                 BlendMode = emitter.Definition.Renderer.BlendMode,
                 SortMode = emitter.Definition.Renderer.SortMode,
                 RenderMode = emitter.Definition.Renderer.RenderMode,
@@ -57,6 +97,18 @@ public static class ParticleRenderPacketExtractor
                 DistanceToCameraSquared = cameraDelta.LengthSquared(),
             });
         }
+    }
+
+    /// <summary>The position moved by <paramref name="offset"/> along the line to the eye (a negative offset moves it away). A particle at the eye does not move.</summary>
+    private static Vector3 MoveTowardCamera(Vector3 position, Vector3 cameraDelta, float offset)
+    {
+        float distanceSquared = cameraDelta.LengthSquared();
+        if (distanceSquared <= 0.000001f)
+        {
+            return position;
+        }
+
+        return position - cameraDelta * (offset / MathF.Sqrt(distanceSquared));
     }
 
     private static Color ApplyTint(Color particleColor, float particleAlpha, Color colorTint)

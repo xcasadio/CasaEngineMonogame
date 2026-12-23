@@ -34,11 +34,12 @@ public sealed class CutsceneActionDurationTests
         { CutsceneActionTypes.MoveRelative, "seconds", CutsceneDurationUnit.Seconds },
         { CutsceneActionTypes.MoveBy, "seconds", CutsceneDurationUnit.Seconds },
         { CutsceneActionTypes.RestoreTransform, "seconds", CutsceneDurationUnit.Seconds },
+        { CutsceneActionTypes.FadeEntity, "seconds", CutsceneDurationUnit.Seconds },
     };
 
     [Theory]
     [MemberData(nameof(DeclaredDurations))]
-    public void EachOfTheTwelveTypesWithADeclaredDuration_GivesItsPropertyAndItsUnit(string type, string key, CutsceneDurationUnit unit)
+    public void EachOfTheThirteenTypesWithADeclaredDuration_GivesItsPropertyAndItsUnit(string type, string key, CutsceneDurationUnit unit)
     {
         var action = CutsceneActionCatalog.Create(type);
 
@@ -110,7 +111,9 @@ public sealed class CutsceneActionDurationTests
     [Fact]
     public void ResizingAWaitFramesTo0Point26Seconds_Writes16Frames()
     {
+#pragma warning disable CS0618 // The deprecated frame actions (ADR-0341) stay editable.
         var waitFrames = new WaitFramesCutsceneActionData { Frames = 30 };
+#pragma warning restore CS0618
         var session = Session(waitFrames);
 
         var command = CutsceneActionDuration.TryCreateResize(session, waitFrames, 0.26, out string error);
@@ -127,7 +130,9 @@ public sealed class CutsceneActionDurationTests
     [Fact]
     public void ResizingAFadeScreenFramesWithNoFramesYet_WritesTheFrames()
     {
+#pragma warning disable CS0618 // The deprecated frame actions (ADR-0341) stay editable.
         var fade = new FadeScreenFramesCutsceneActionData();
+#pragma warning restore CS0618
         var session = Session(fade);
 
         var command = CutsceneActionDuration.TryCreateResize(session, fade, 1, out string error);
@@ -163,7 +168,9 @@ public sealed class CutsceneActionDurationTests
     public void ARequestBelowOneFrame_WritesOneFrame(double requested)
     {
         var wait = new WaitCutsceneActionData { Seconds = 2 };
+#pragma warning disable CS0618 // The deprecated frame actions (ADR-0341) stay editable.
         var waitFrames = new WaitFramesCutsceneActionData { Frames = 30 };
+#pragma warning restore CS0618
         var session = Session(wait, waitFrames);
 
         history.Execute(CutsceneActionDuration.TryCreateResize(session, wait, requested, out _)!);
@@ -177,7 +184,9 @@ public sealed class CutsceneActionDurationTests
     public void ADurationThatIsUnchangedAfterAlignment_IsRefusedWithoutACommand()
     {
         var wait = new WaitCutsceneActionData { Seconds = 0.5f };
+#pragma warning disable CS0618 // The deprecated frame actions (ADR-0341) stay editable.
         var waitFrames = new WaitFramesCutsceneActionData { Frames = 16 };
+#pragma warning restore CS0618
         var session = Session(wait, waitFrames);
 
         Assert.Null(CutsceneActionDuration.TryCreateResize(session, wait, 0.5 + 0.001, out string waitError));
@@ -225,7 +234,9 @@ public sealed class CutsceneActionDurationTests
     [Fact]
     public void ResizingAFadeScreenFramesWithAWipeEdge_WritesOnlyTheFrames_AndKeepsTheEdgeAndTheOtherFields()
     {
+#pragma warning disable CS0618 // The deprecated frame actions (ADR-0341) stay editable.
         var fade = new FadeScreenFramesCutsceneActionData
+#pragma warning restore CS0618
         {
             From = Color.Black,
             To = Color.Transparent,
@@ -333,6 +344,7 @@ public sealed class CutsceneActionDurationTests
     [InlineData(CutsceneActionTypes.MoveRelative)]
     [InlineData(CutsceneActionTypes.MoveBy)]
     [InlineData(CutsceneActionTypes.RestoreTransform)]
+    [InlineData(CutsceneActionTypes.FadeEntity)]
     public void ResizingAnEntityGesture_WritesItsSecondsAlignedOnFrames_InOneHistoryEntry_AndUndoPutsTheOldValueBack(string type)
     {
         var action = CutsceneActionCatalog.Create(type);

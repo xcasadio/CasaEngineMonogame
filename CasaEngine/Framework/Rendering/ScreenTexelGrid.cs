@@ -63,7 +63,8 @@ internal static class ScreenTexelGrid
     /// <see cref="SceneComponent.WorldMatrixWithScale"/> of <paramref name="owner"/>, with the whole chain multiplied in double
     /// precision from the single-precision local matrices. The view is the inverse, in double precision, of the
     /// <see cref="SceneComponent.WorldMatrixNoScale"/> of <paramref name="camera"/>, when the camera is given and that inverse
-    /// is <paramref name="view"/> up to single-precision rounding; otherwise <paramref name="view"/> itself.
+    /// is <paramref name="view"/> up to single-precision rounding; otherwise <paramref name="view"/> itself. A camera track
+    /// sampled at render time supplies the local matrix used in the reconstruction.
     /// </summary>
     internal static bool TryCompute(SceneComponent owner, in Matrix quad, CameraComponent camera, in Matrix view, in Matrix projection,
         int viewportWidth, int viewportHeight, int sourceWidth, int sourceHeight, out Vector2 origin, out Vector2 texelSize)
@@ -104,7 +105,8 @@ internal static class ScreenTexelGrid
     /// order of <see cref="SceneComponent.WorldMatrixNoScale"/>.</summary>
     private static void AppendWorldNoScale(SceneComponent component, ref Matrix4d transform)
     {
-        transform = Matrix4d.Multiply(in transform, Matrix4d.From(component.LocalTransform.LocalMatrixNoScale));
+        var local = component.TryGetPresentedLocalMatrix(out var presented) ? presented : component.LocalTransform.LocalMatrixNoScale;
+        transform = Matrix4d.Multiply(in transform, Matrix4d.From(local));
         if (component.Parent != null)
         {
             AppendWorldNoScale(component.Parent, ref transform);

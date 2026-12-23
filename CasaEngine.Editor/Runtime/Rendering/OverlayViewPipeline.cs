@@ -34,6 +34,8 @@ public class OverlayViewPipeline : IViewRenderPipeline
     /// </summary>
     public Action<GraphicsDevice, RenderView, RenderFrame> RenderGridAction { get; set; }
 
+    internal Action<GraphicsDevice, RenderView, RenderFrame> RenderGroundGridAction { get; set; }
+
     /// <summary>
     /// Called to render gizmos (translation/rotation/scale handles).
     /// </summary>
@@ -66,13 +68,13 @@ public class OverlayViewPipeline : IViewRenderPipeline
         in RenderFrame                        frame,
         IReadOnlyList<IViewFlushableRenderer> renderers)
     {
-        // --- Pass 1: Opaque world geometry ---
+        // --- Pass 1: World geometry, with the ground grid before mesh transparency ---
         RenderOpaque(graphicsDevice, view, in frame, renderers);
 
-        // --- Pass 2: Transparent geometry ---
+        // --- Pass 2: Additional transparent draws ---
         RenderTransparent(graphicsDevice, view, in frame, renderers);
 
-        // --- Pass 3: Editor grid ---
+        // --- Pass 3: 2D grid overlay ---
         RenderGrid(graphicsDevice, view, in frame);
 
         // --- Pass 4: Gizmos ---
@@ -94,7 +96,7 @@ public class OverlayViewPipeline : IViewRenderPipeline
     // ---- Overridable stages ----
 
     /// <summary>
-    /// Enqueue opaque world draw commands and flush renderers.
+    /// Enqueue world draw commands and flush renderers.
     /// Override to add custom opaque passes.
     /// </summary>
     protected virtual void RenderOpaque(
@@ -112,12 +114,13 @@ public class OverlayViewPipeline : IViewRenderPipeline
             view.World.Draw(in frame);
         }
 
-        DefaultViewPipeline.FlushRenderers(graphicsDevice, view, in frame, renderers);
+        DefaultViewPipeline.FlushRenderers(graphicsDevice, view, in frame, renderers,
+            skipPostTonemapRenderers: false, drawBeforeMeshTransparency: RenderGroundGridAction);
     }
 
     /// <summary>
-    /// Transparent pass. Override for alpha-blended geometry (e.g. particles, decals).
-    /// Base implementation is a no-op — transparent objects are already enqueued by
+    /// Override for additional transparent draws after the standard renderer flush.
+    /// Base implementation is a no-op — transparent objects have already been drawn by
     /// <see cref="RenderOpaque"/>.
     /// </summary>
     protected virtual void RenderTransparent(
@@ -129,7 +132,7 @@ public class OverlayViewPipeline : IViewRenderPipeline
         // No-op in base. Override to add transparency passes.
     }
 
-    /// <summary>Renders the editor ground grid. Calls <see cref="RenderGridAction"/> if set.</summary>
+    /// <summary>Renders the post-world grid overlay. Calls <see cref="RenderGridAction"/> if set.</summary>
     protected virtual void RenderGrid(GraphicsDevice gd, RenderView view, in RenderFrame frame)
         => RenderGridAction?.Invoke(gd, view, frame);
 

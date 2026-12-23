@@ -95,6 +95,12 @@ internal interface IEditorRemoteHost
         Func<CasaEngine.Framework.Materials.Definitions.MaterialPropertyDefinition, CasaEngine.Framework.Materials.Runtime.MaterialValue, string> validate,
         out string error);
 
+    /// <summary>The render states of an open material panel (ADR-0331), or null when the material is not open.</summary>
+    CasaEngine.Editor.Controls.MaterialAssetInspectorPanel.RenderStateSnapshot? GetMaterialRenderStates(Guid assetId);
+
+    /// <summary>Sets every render state of an open material through its panel's history, as one entry (ADR-0331).</summary>
+    bool TrySetMaterialRenderStates(Guid assetId, CasaEngine.Editor.Controls.MaterialAssetInspectorPanel.RenderStateSnapshot states, out string error);
+
     /// <summary>
     /// Saves one open asset (material, particle, sound or entity asset panel) and marks its history saved. An entity
     /// asset panel writes its file only when it has unsaved changes.

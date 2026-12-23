@@ -13,6 +13,9 @@ public sealed class ManualClockCutsceneDirectorTests
 {
     private const int Rate = 15;
 
+    /// <summary>A wait of <paramref name="steps"/> steps of the director: N / rate seconds last exactly N steps (StepsFor, ADR-0304).</summary>
+    private static WaitCutsceneActionData StepsWait(int steps) => new() { Seconds = (float)steps / Rate };
+
     private long _frame;
 
     [Fact]
@@ -103,7 +106,7 @@ public sealed class ManualClockCutsceneDirectorTests
                 {
                     new SequenceCutsceneActionData
                     {
-                        Actions = { new WaitFramesCutsceneActionData { Frames = 3 }, new EventCutsceneActionData { Name = "late" } },
+                        Actions = { StepsWait(3), new EventCutsceneActionData { Name = "late" } },
                     },
                     new EventCutsceneActionData { Name = "early" },
                 },
@@ -208,11 +211,12 @@ public sealed class ManualClockCutsceneDirectorTests
         new MoveToCutsceneActionData { EntityName = "Actor" },
         new NavigateToCutsceneActionData { EntityName = "Actor" },
         new FadeScreenCutsceneActionData { DurationSeconds = 1f },
+#pragma warning disable CS0618 // The deprecated FadeScreenFrames (ADR-0341) is still refused on a game-driven clock.
         new FadeScreenFramesCutsceneActionData { Frames = 10 },
+#pragma warning restore CS0618
         new PlayVideoCutsceneActionData { Target = "video" },
         new PlayVideoSpriteCutsceneActionData { EntityName = "Actor" },
         new StartVideoSpriteCutsceneActionData { EntityName = "Actor" },
-        new PlayCameraTrackCutsceneActionData { EntityName = "Actor" },
         new StartCameraTrackCutsceneActionData { EntityName = "Actor" },
         new MoveSpriteCutsceneActionData { EntityName = "Actor" },
         new TintSpriteCutsceneActionData { EntityName = "Actor" },
@@ -229,7 +233,7 @@ public sealed class ManualClockCutsceneDirectorTests
         var asset = new CutsceneAsset
         {
             Name = "Mixed",
-            RootAction = new SequenceCutsceneActionData { Actions = { new WaitFramesCutsceneActionData { Frames = 1 }, action } },
+            RootAction = new SequenceCutsceneActionData { Actions = { StepsWait(1), action } },
         };
 
         manual.Play(asset);
@@ -239,6 +243,33 @@ public sealed class ManualClockCutsceneDirectorTests
         Assert.Equal(CutsceneRuntimeState.Invalid, snapshot.State);
         Assert.Contains(snapshot.ValidationMessages, message => message.Path == "root_action.actions[1]" && message.Message.Contains("game-driven clock", StringComparison.Ordinal) && message.Message.Contains(action.Type, StringComparison.Ordinal));
         Assert.DoesNotContain(world.CutsceneDirector.GetDebugSnapshot().ValidationMessages, message => message.Message.Contains("game-driven clock", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void AStartCameraTrack_IsRefusedUnderAManualDirector_WithTheReasonThatTheTrackOutlivesTheCutscene()
+    {
+        var world = new World();
+        CutsceneDirector manual = world.RuntimeSystems.CreateCutsceneDirector(Rate);
+
+        manual.Play(new CutsceneAsset { Name = "Start", RootAction = new StartCameraTrackCutsceneActionData { EntityName = "Actor" } });
+
+        CutsceneValidationMessage message = Assert.Single(manual.GetDebugSnapshot().ValidationMessages);
+        Assert.Equal("root_action", message.Path);
+        Assert.Contains("StartCameraTrack", message.Message, StringComparison.Ordinal);
+        Assert.Contains("camera track outlives the cutscene", message.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("advances on the world's updates", message.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void APlayCameraTrack_IsNotRefusedUnderAManualDirector_ADirectorOfStepsPosesTheTrack()
+    {
+        var world = new World();
+        CutsceneDirector manual = world.RuntimeSystems.CreateCutsceneDirector(Rate);
+
+        manual.Play(new CutsceneAsset { Name = "Track", RootAction = new PlayCameraTrackCutsceneActionData { EntityName = "Actor" } });
+
+        Assert.Equal(CutsceneRuntimeState.Playing, manual.GetDebugSnapshot().State);
+        Assert.Empty(manual.GetDebugSnapshot().ValidationMessages);
     }
 
     [Fact]

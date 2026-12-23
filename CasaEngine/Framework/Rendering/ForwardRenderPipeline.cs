@@ -49,6 +49,14 @@ public sealed class ForwardRenderPipeline : IRenderPipeline3D
         _skyPass.Renderer = skyRenderer;
     }
 
+    internal void DrawSky(in RenderContext context)
+    {
+        if (_passes.Contains(_skyPass))
+        {
+            _skyPass.Execute(context, null, null, null, null);
+        }
+    }
+
     // -----------------------------------------------------------------------
     //  Pass management
     // -----------------------------------------------------------------------

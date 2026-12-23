@@ -21,6 +21,16 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
     private SkinnedMeshAnimationRuntime _indexedPoseRuntime;
     private int _indexedPoseVersion;
     private RiggedModelPoseProvider _legacyPoseProvider;
+    private SkinnedMeshRenderPose _renderPose;
+    private SkeletonPoseModel _anchorPose;
+    private AnimationState _anchorState;
+    private int _anchorGeneration;
+    private int _anchorRevision;
+    private float _anchorStateTime;
+    private Interpolation.RenderInterpolationClock _renderPoseClock;
+    private SkinnedMeshComponent _drawnJointXZSource;
+    private SkeletonDefinition _drawnJointXZSkeleton;
+    private int _drawnJointXZIndex;
     private readonly List<TwoBoneIkConstraint> _twoBoneIkConstraints = new();
     private readonly List<LookAtConstraint> _lookAtConstraints = new();
     private readonly List<BoneRotationConstraint> _boneRotationConstraints = new();
@@ -44,8 +54,22 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
     private Vector3 _baseTintColor = Vector3.One;
     private float _baseTintAmount;
     private float _opacity = 1f;
+    private float _dissolveAmount;
+    private Vector3 _dissolveEdgeColor = Vector3.One;
+    private float _dissolveEdgeWidth;
+    private float _dissolveNoiseCells = SkinnedDissolve.DefaultNoiseCells;
 
     public Guid SkinnedMeshAssetId { get; set; } = Guid.Empty;
+
+    /// <summary>Rendering layer for this component.</summary>
+    [Category("Rendering"), DisplayName("Render Layer"), DefaultValue(MeshRenderLayer.Default)]
+    public MeshRenderLayer RenderLayer { get; set; }
+
+    /// <summary>Background group priority; ignored for the default layer.</summary>
+    [Category("Rendering"), DisplayName("Background Priority"), DefaultValue(0)]
+    [Description("Background only. Higher priorities draw later.")]
+    public int BackgroundPriority { get; set; }
+
     public SkinnedMesh SkinnedMesh
     {
         get => _skinnedMesh;
@@ -56,6 +80,7 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
                 return;
             }
 
+            InvalidateCameraAnchorPose();
             _skinnedMesh = value;
             EnsureAnimationRuntime();
         }
@@ -66,6 +91,11 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
         get => _animationRuntime?.RootMotionMode ?? _rootMotionMode;
         set
         {
+            if (RootMotionMode != value)
+            {
+                InvalidateCameraAnchorPose();
+            }
+
             _rootMotionMode = value;
 
             if (_animationRuntime != null)
@@ -152,7 +182,76 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
     /// left out of the depth prepass and does not cast shadows. Default null: no effect. Not serialized, not shown in the editor grid.
     /// </summary>
     [Browsable(false)]
-    public RiggedMaterialBlendMode? BlendModeOverride { get; set; }
+    public RiggedMaterialBlendMode? BlendModeOverride
+    {
+        get => BlendOverride.Mode;
+        set => BlendOverride = (value, false);
+    }
+
+    internal (RiggedMaterialBlendMode? Mode, bool UseNearestFadedSurface) BlendOverride { get; set; }
+
+    /// <summary>The material values the logic posed, the ones drawn without a render clock (ADR-0378).</summary>
+    internal SkinnedMaterialValues LogicMaterialValues => new(
+        TintColor, _tintAmount, BlendOverride.Mode, BlendOverride.UseNearestFadedSurface, _opacity, _baseTintColor, _baseTintAmount, BlendLayering,
+        Dissolve);
+
+    /// <summary>The dissolve of this component (ADR-0386), as its five properties give it.</summary>
+    public SkinnedDissolve Dissolve => new(_dissolveAmount, _dissolveEdgeColor, _dissolveEdgeWidth, _dissolveNoiseCells, DissolveSeed);
+
+    /// <summary>
+    /// How much of the body is dissolved, from 0 (nothing, the default) to 1 (the whole body): a value noise fixed to the body, read at the
+    /// bind position, rejects the pixels under this amount in every pass that draws the surface (ADR-0386). Clamped to [0, 1]; a NaN
+    /// becomes 0. Not serialized, not shown in the editor grid.
+    /// </summary>
+    [Browsable(false)]
+    public float DissolveAmount
+    {
+        get => _dissolveAmount;
+        set => _dissolveAmount = SkinnedDissolve.NormalizeUnit(value);
+    }
+
+    /// <summary>
+    /// The colour of the edge band of the dissolve, a display colour that replaces the colour of the pixel, neither lit nor tinted
+    /// (ADR-0386). Default white. Components are brought to 0 or more with no upper bound; a NaN or infinite component becomes 0. Not
+    /// serialized, not shown in the editor grid.
+    /// </summary>
+    [Browsable(false)]
+    public Vector3 DissolveEdgeColor
+    {
+        get => _dissolveEdgeColor;
+        set => _dissolveEdgeColor = SkinnedDissolve.NormalizeColor(value);
+    }
+
+    /// <summary>
+    /// The width of the edge band, in noise values: the pixels whose noise lies in [amount, amount + width) take the edge colour (ADR-0386).
+    /// From 0 (no band, the default) to 1. Clamped to [0, 1]; a NaN becomes 0. Not serialized, not shown in the editor grid.
+    /// </summary>
+    [Browsable(false)]
+    public float DissolveEdgeWidth
+    {
+        get => _dissolveEdgeWidth;
+        set => _dissolveEdgeWidth = SkinnedDissolve.NormalizeUnit(value);
+    }
+
+    /// <summary>
+    /// The size of the dissolve noise: its number of cells along the largest dimension of the bind box of the model, so the same value gives
+    /// the same grain whatever the scale of the model (ADR-0386). Default 8. Not serialized, not shown in the editor grid.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">The value is not a finite number above 0.</exception>
+    [Browsable(false)]
+    public float DissolveNoiseCells
+    {
+        get => _dissolveNoiseCells;
+        set
+        {
+            SkinnedDissolve.ValidateNoiseCells(value);
+            _dissolveNoiseCells = value;
+        }
+    }
+
+    /// <summary>The seed of the dissolve noise: the same seed gives the same dissolve (ADR-0386). Default 0. Not serialized, not shown in the editor grid.</summary>
+    [Browsable(false)]
+    public uint DissolveSeed { get; set; }
 
     /// <summary>
     /// Opacity of the blended primitives of this component, from 0 to 1 (default 1). Clamped to [0, 1]. Multiplies the coverage of the
@@ -179,6 +278,103 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
     public SkeletonDefinition SkeletonDefinition => _animationRuntime?.SkeletonDefinition ?? SkinnedMesh?.RiggedModel?.SkeletonDefinition;
 
     public SkeletonPoseModel CurrentModelPose => _animationRuntime?.ModelPose;
+
+    /// <summary>
+    /// Replaces this mesh's local X and Z only at submission, using a joint in its skinned spatial parent's
+    /// model space. The caller resolves the joint index on the current skeleton before binding.
+    /// </summary>
+    public void BindDrawnJointXZ(SkinnedMeshComponent source, int jointIndex)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        if (!IsDrawnJointSpatialParent(source))
+        {
+            throw new ArgumentException("The joint source must be the mesh's direct, unambiguous spatial parent.", nameof(source));
+        }
+
+        var skeleton = source.SkeletonDefinition;
+        if (skeleton == null || (uint)jointIndex >= (uint)skeleton.Count)
+        {
+            throw new ArgumentOutOfRangeException(nameof(jointIndex), jointIndex, "The joint must exist on the source skeleton.");
+        }
+
+        _drawnJointXZSource = source;
+        _drawnJointXZSkeleton = skeleton;
+        _drawnJointXZIndex = jointIndex;
+    }
+
+    /// <summary>Restores ordinary mesh placement at submission.</summary>
+    public void ClearDrawnJointXZ()
+    {
+        _drawnJointXZSource = null;
+        _drawnJointXZSkeleton = null;
+        _drawnJointXZIndex = 0;
+    }
+
+    private bool IsDrawnJointSpatialParent(SkinnedMeshComponent source)
+    {
+        var owner = Owner;
+        if (owner == null || source == this)
+        {
+            return false;
+        }
+
+        var parentRoot = owner.Parent?.RootComponent;
+        return Parent != null
+            ? parentRoot == null && Parent == source && source.Owner == owner
+            : owner.RootComponent == this && parentRoot == source && source.Owner == owner.Parent;
+    }
+
+    internal bool CanReadDrawnJoint(int jointIndex)
+    {
+        var clock = Owner?.RootComponent?.RenderInterpolationClock;
+        return GetReadableJointPose(jointIndex) != null
+            && (clock?.CaptureSkinnedPosesSynchronously != true || HasRenderPose(clock));
+    }
+
+    private SkeletonPoseModel GetReadableJointPose(int jointIndex)
+    {
+        var pose = CurrentModelPose;
+        return pose != null && (uint)jointIndex < (uint)pose.Count
+            && ReferenceEquals(_animationRuntime.RiggedModel, SkinnedMesh?.RiggedModel) ? pose : null;
+    }
+
+    private bool HasRenderPose(Interpolation.RenderInterpolationClock clock)
+        => _renderPose != null && ReferenceEquals(_renderPoseClock, clock);
+
+    /// <summary>
+    /// Gets a joint's model-space transform by value, before the inverse bind transform is applied for skinning.
+    /// Uses the same pose as the renderer inside the mesh's render scope and the current logic pose outside it.
+    /// Returns false if the pose or joint is unavailable.
+    /// </summary>
+    public bool TryGetDrawnJoint(int jointIndex, out Matrix transform)
+    {
+        transform = default;
+        var logicPose = GetReadableJointPose(jointIndex);
+        if (logicPose == null)
+        {
+            return false;
+        }
+
+        var clock = Owner?.RootComponent?.RenderInterpolationClock;
+        if (clock?.IsRenderScopeOpen != true)
+        {
+            transform = logicPose.GetTransform(jointIndex);
+            return true;
+        }
+
+        if (!clock.CaptureSkinnedPosesSynchronously)
+        {
+            SyncRenderPose();
+        }
+
+        if (!HasRenderPose(clock))
+        {
+            return false;
+        }
+
+        transform = _renderPose.GetDrawnJoint(jointIndex);
+        return true;
+    }
 
     public IReadOnlyList<AnimationClip> AnimationClips => _animationRuntime?.AnimationClips ?? SkinnedMesh?.RiggedModel?.AnimationClips ?? Array.Empty<AnimationClip>();
 
@@ -317,6 +513,9 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
 
     public SkinnedMeshComponent(SkinnedMeshComponent other) : base(other)
     {
+        SkinnedMeshAssetId = other.SkinnedMeshAssetId;
+        RenderLayer = other.RenderLayer;
+        BackgroundPriority = other.BackgroundPriority;
         _rootMotionMode = other._rootMotionMode;
         _skinningModeSelection = other._skinningModeSelection;
         Material = other.Material;
@@ -325,9 +524,14 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
         _tintAmount = other._tintAmount;
         _baseTintColor = other._baseTintColor;
         _baseTintAmount = other._baseTintAmount;
-        BlendModeOverride = other.BlendModeOverride;
+        BlendOverride = other.BlendOverride;
         _opacity = other._opacity;
         BlendLayering = other.BlendLayering;
+        _dissolveAmount = other._dissolveAmount;
+        _dissolveEdgeColor = other._dissolveEdgeColor;
+        _dissolveEdgeWidth = other._dissolveEdgeWidth;
+        _dissolveNoiseCells = other._dissolveNoiseCells;
+        DissolveSeed = other.DissolveSeed;
         _animationPlaybackSpeed = other._animationPlaybackSpeed;
 
         for (var constraintIndex = 0; constraintIndex < other._twoBoneIkConstraints.Count; constraintIndex++)
@@ -345,7 +549,9 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
             _boneRotationConstraints.Add(other._boneRotationConstraints[constraintIndex]);
         }
 
-        SkinnedMesh = other.SkinnedMesh;
+        // The copy still carries the original owner until it is attached.
+        _skinnedMesh = other.SkinnedMesh;
+        EnsureAnimationRuntime(registerSynchronousPose: false);
     }
 
     public override void InitializeWithWorld(CasaEngine.Framework.Scene.World.World world)
@@ -364,6 +570,7 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
         }
 
         EnsureAnimationRuntime();
+        RegisterSynchronousRenderPose();
     }
 
     /// <summary>
@@ -372,9 +579,62 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
     /// </summary>
     public override void Detach()
     {
+        ClearDrawnJointXZ();
         ReleaseSkinnedMeshHandle();
         ReleaseAnimationRuntime();
         base.Detach();
+    }
+
+    // Deferred clocks sync on update and draw; synchronous clocks sync only when the root seeds its snapshots.
+    private void SyncRenderPose()
+    {
+        var clock = Owner?.RootComponent?.RenderInterpolationClock;
+        if (ReferenceEquals(clock, _renderPoseClock)
+            && (_renderPose == null ? clock == null || _animationRuntime == null : ReferenceEquals(_renderPose.Runtime, _animationRuntime)))
+        {
+            return;
+        }
+
+        ReleaseRenderPose();
+        if (clock == null || _animationRuntime == null)
+        {
+            return;
+        }
+
+        _renderPose = new SkinnedMeshRenderPose(_animationRuntime, clock, this);
+        _renderPoseClock = clock;
+        clock.Attach(_renderPose);
+    }
+
+    private void RegisterSynchronousRenderPose()
+    {
+        var root = Owner?.RootComponent;
+        var clock = root?.RenderInterpolationClock;
+        if (clock?.CaptureSkinnedPosesSynchronously == true && _animationRuntime != null
+            && (!ReferenceEquals(clock, _renderPoseClock) || !ReferenceEquals(_renderPose?.Runtime, _animationRuntime)))
+        {
+            // The new skeleton has no past pose: start at a matching placement for the entire entity.
+            root.ResetInterpolation();
+        }
+    }
+
+    internal void ReleaseSynchronousRenderPose()
+    {
+        if (_renderPoseClock?.CaptureSkinnedPosesSynchronously == true)
+        {
+            ReleaseRenderPose();
+        }
+    }
+
+    private void ReleaseRenderPose()
+    {
+        if (_renderPose != null)
+        {
+            _renderPoseClock?.Detach(_renderPose);
+        }
+
+        _renderPose = null;
+        _renderPoseClock = null;
     }
 
     private void ReleaseSkinnedMeshHandle()
@@ -396,6 +656,10 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
         // therefore advances the lock blends by 0 s.
         _footLockPendingDeltaSeconds = elapsedTime;
         _animationRuntime?.Update(elapsedTime);
+        if (Owner?.RootComponent?.RenderInterpolationClock?.CaptureSkinnedPosesSynchronously != true)
+        {
+            SyncRenderPose();
+        }
         MarkBoundingBoxDirtyWhenPoseChanged();
 
         base.Update(elapsedTime);
@@ -408,28 +672,63 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
             return;
         }
 
-        var poseProvider = GetPoseProvider(SkinnedMesh.RiggedModel);
-        if (poseProvider == null)
+        var clock = Owner?.RootComponent?.RenderInterpolationClock;
+        bool synchronous = clock?.CaptureSkinnedPosesSynchronously == true;
+        if (!synchronous)
         {
+            SyncRenderPose();
+        }
+
+        ISkinnedMeshPoseProvider poseProvider = _renderPose != null && ReferenceEquals(_renderPoseClock, clock)
+            && ReferenceEquals(_renderPose.Runtime.RiggedModel, SkinnedMesh.RiggedModel) ? _renderPose : null;
+        if (poseProvider == null && synchronous && clock.IsRenderScopeOpen)
+        {
+            // A logic palette cannot be paired with the root's historical transform.
             return;
         }
 
+        // On a render clock the material values are those of the drawn step, captured with the pose (ADR-0378).
+        SkinnedMaterialValues values = poseProvider != null && _renderPose.TryGetDrawnMaterialValues(out SkinnedMaterialValues drawn)
+            ? drawn
+            : LogicMaterialValues;
+        poseProvider ??= GetPoseProvider(SkinnedMesh.RiggedModel);
         _skinnedMeshRendererComponent.AddMesh(
             SkinnedMesh.RiggedModel,
-            WorldMatrixWithScale,
+            GetSubmissionWorldMatrix(),
             poseProvider,
             SkinningModeSelection,
             CastShadows,
             ReceiveShadows,
             Material,
             PbrMaterial,
-            TintColor,
-            _tintAmount,
-            BlendModeOverride,
-            _opacity,
-            _baseTintColor,
-            _baseTintAmount,
-            BlendLayering);
+            values.TintColor,
+            values.TintAmount,
+            values.BlendModeOverride,
+            values.Opacity,
+            values.BaseTintColor,
+            values.BaseTintAmount,
+            values.BlendLayering,
+            values.UseNearestFadedSurface,
+            RenderLayer,
+            BackgroundPriority,
+            values.Dissolve);
+    }
+
+    private Matrix GetSubmissionWorldMatrix()
+    {
+        var source = _drawnJointXZSource;
+        if (source == null || !IsDrawnJointSpatialParent(source)
+            || source.Owner.RootComponent?.RenderInterpolationClock is not { IsEnabled: true, IsRenderScopeOpen: true }
+            || !ReferenceEquals(_drawnJointXZSkeleton, source.SkeletonDefinition)
+            || !source.TryGetDrawnJoint(_drawnJointXZIndex, out var joint))
+        {
+            return WorldMatrixWithScale;
+        }
+
+        var local = GetLocalMatrixWithScale();
+        local.M41 = joint.M41;
+        local.M43 = joint.M43;
+        return ComposeWorldMatrixWithScale(local);
     }
 
     /// <summary>
@@ -483,6 +782,9 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
     public override void Load(JObject element)
     {
         base.Load(element);
+
+        RenderLayer = MeshRenderLayerJson.ReadLayer(element, nameof(SkinnedMeshComponent));
+        BackgroundPriority = MeshRenderLayerJson.ReadPriority(element, nameof(SkinnedMeshComponent));
 
         if (element.ContainsKey("skinned_mesh_id"))
         {
@@ -601,14 +903,67 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
 
     public void ResumeAnimation()
     {
+        InvalidateCameraAnchorPose();
         EnsureAnimationRuntime();
         _animationRuntime?.ResumeAnimation();
     }
 
     public void SeekAnimation(float timeSeconds)
     {
+        InvalidateCameraAnchorPose();
         EnsureAnimationRuntime();
         _animationRuntime?.SeekAnimation(timeSeconds);
+    }
+
+    /// <summary>
+    /// Gives the time at which the pose of the next step committed on the clock of the entity root is sampled, on the clip of
+    /// the current state (looped or clamped as it plays), instead of the logic pose (ADR-0350). For a driver whose logic time
+    /// is not the time to draw, such as a director on a game-driven clock. Set before the commit of its step; used for that
+    /// step only; the animation state does not change. Ignored when the root is not attached to a clock, when the current
+    /// state is replaced before the step is captured, during a cross-fade, with an animation graph or an enabled layer, where
+    /// the logic pose is drawn. Joints only: morph weights stay at the logic time.
+    /// </summary>
+    public void SetRenderAnimationTime(float seconds)
+    {
+        if (Owner?.RootComponent?.RenderInterpolationClock?.CaptureSkinnedPosesSynchronously != true)
+        {
+            SyncRenderPose();
+        }
+        _renderPose?.SetRenderAnimationTime(seconds);
+    }
+
+    /// <summary>
+    /// Notes on the render pose that a gesture of no duration placed the root of the entity in this step (ADR-0379): the
+    /// pose judges at the capture of the step whether it compensates the jump of the root, and is then cut with it. Does
+    /// nothing when the mesh has no render pose on <paramref name="clock"/>, or not yet: its first pose starts from a reset.
+    /// </summary>
+    internal void NotePlacement(Interpolation.RenderInterpolationClock clock, in Core.Math.RenderTransformSample rootPrevious, in Core.Math.RenderTransformSample rootCurrent,
+        in Core.Math.RenderTransformSample rootPlaced, in Matrix meshToRoot)
+    {
+        if (HasRenderPose(clock) && ReferenceEquals(_renderPose.Runtime, _animationRuntime))
+        {
+            _renderPose.NotePlacement(rootPrevious, rootCurrent, rootPlaced, meshToRoot);
+        }
+    }
+
+    /// <summary>Applies the capture of a step still waiting for the first drawing when it judges a placement (ADR-0379).</summary>
+    internal void ApplyPendingPlacementCapture(Interpolation.RenderInterpolationClock clock)
+    {
+        if (HasRenderPose(clock) && _renderPose.HasPendingPlacement)
+        {
+            _renderPose.ApplyPendingCapture();
+        }
+    }
+
+    /// <summary>Draws the skeleton at the pose of the current frame until the next step (ADR-0350); called on a reset of the root.</summary>
+    internal void ResetRenderPose()
+    {
+        if (Owner?.RootComponent?.RenderInterpolationClock?.CaptureSkinnedPosesSynchronously == true)
+        {
+            SyncRenderPose();
+        }
+
+        _renderPose?.Reset();
     }
 
     /// <summary>
@@ -622,12 +977,94 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
         _animationRuntime?.DriveAnimation(timeSeconds, elapsedSeconds);
     }
 
+    internal AnimationState CurrentAnimationState => _animationRuntime?.AnimationController.CurrentState;
+    internal int CameraAnchorRevision => _anchorRevision;
+
+    internal SkeletonPoseModel CameraAnchorPose => StepStartAnchorPose ?? CurrentModelPose;
+
+    internal SkeletonPoseModel StepStartAnchorPose
+    {
+        get
+        {
+            if (_anchorState == null || _animationRuntime == null || _anchorGeneration != _animationPlayGeneration
+                || _anchorState.IsPlaying || _anchorState.TimeSeconds != _anchorStateTime
+                || !_animationRuntime.CanSampleAnchorPose(_anchorState) || HasAnchorPostProcessing())
+            {
+                _anchorState = null;
+                return null;
+            }
+
+            return _anchorPose;
+        }
+    }
+
+    internal void SampleCameraAnchorPose(AnimationState expectedState, int generation, int revision, float stateTime, float sampleTime)
+    {
+        _anchorState = null;
+        var runtime = _animationRuntime;
+        if (runtime == null || generation != _animationPlayGeneration || revision != _anchorRevision || expectedState == null
+            || expectedState.IsPlaying || expectedState.TimeSeconds != stateTime
+            || !runtime.CanSampleAnchorPose(expectedState) || HasAnchorPostProcessing())
+        {
+            return;
+        }
+
+        _anchorPose ??= new SkeletonPoseModel(runtime.SkeletonDefinition);
+        if (runtime.TrySampleAnchorPose(expectedState, sampleTime, _anchorPose))
+        {
+            _anchorState = expectedState;
+            _anchorGeneration = generation;
+            _anchorStateTime = stateTime;
+        }
+    }
+
+    private void InvalidateCameraAnchorPose()
+    {
+        _anchorState = null;
+        _anchorRevision++;
+    }
+
+    private bool HasAnchorPostProcessing()
+    {
+        if (_footLockController != null)
+        {
+            return true;
+        }
+
+        for (int index = 0; index < _twoBoneIkConstraints.Count; index++)
+        {
+            if (_twoBoneIkConstraints[index].Enabled && _twoBoneIkConstraints[index].Weight > 0f)
+            {
+                return true;
+            }
+        }
+
+        for (int index = 0; index < _lookAtConstraints.Count; index++)
+        {
+            if (_lookAtConstraints[index].Enabled && _lookAtConstraints[index].Weight > 0f)
+            {
+                return true;
+            }
+        }
+
+        for (int index = 0; index < _boneRotationConstraints.Count; index++)
+        {
+            if (_boneRotationConstraints[index].Enabled && _boneRotationConstraints[index].Weight > 0f)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     /// <summary>
     /// Advances the animation by a fixed delta even while paused. Used to single-step
     /// the playback (equivalent to advancing the mixer by one step).
     /// </summary>
     public void AdvanceAnimation(float deltaSeconds)
     {
+        InvalidateCameraAnchorPose();
         EnsureAnimationRuntime();
         _animationRuntime?.AdvanceAnimation(deltaSeconds);
     }
@@ -641,18 +1078,21 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
         bool loop = true,
         float speed = 1f)
     {
+        InvalidateCameraAnchorPose();
         EnsureAnimationRuntime();
         _animationRuntime?.SetAnimationLayer(layerIndex, clip, mask, weight, blendMode, loop, speed);
     }
 
     public void ClearAnimationLayer(int layerIndex)
     {
+        InvalidateCameraAnchorPose();
         EnsureAnimationRuntime();
         _animationRuntime?.ClearAnimationLayer(layerIndex);
     }
 
     public void SetAnimationLayerWeight(int layerIndex, float weight)
     {
+        InvalidateCameraAnchorPose();
         EnsureAnimationRuntime();
         _animationRuntime?.SetAnimationLayerWeight(layerIndex, weight);
     }
@@ -664,6 +1104,7 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
             throw new ArgumentOutOfRangeException(nameof(constraintIndex));
         }
 
+        InvalidateCameraAnchorPose();
         while (_twoBoneIkConstraints.Count <= constraintIndex)
         {
             _twoBoneIkConstraints.Add(default);
@@ -679,11 +1120,13 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
             return;
         }
 
+        InvalidateCameraAnchorPose();
         _twoBoneIkConstraints[constraintIndex] = default;
     }
 
     public void ClearTwoBoneIkConstraints()
     {
+        InvalidateCameraAnchorPose();
         _twoBoneIkConstraints.Clear();
     }
 
@@ -739,6 +1182,7 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
             throw new ArgumentOutOfRangeException(nameof(firstConstraintIndex));
         }
 
+        InvalidateCameraAnchorPose();
         DetachFootLock();
 
         _footLockController = controller;
@@ -761,6 +1205,16 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
         ClearFootLockConstraints();
         _footLockController = null;
         _footLockContactsProvider = null;
+    }
+
+    /// <summary>
+    /// The pins of an attached foot lock are world positions, so they travel with the entity (ADR-0323) instead of staying
+    /// behind and being released by the maximum lock distance on the next update.
+    /// </summary>
+    internal override void OnEntityShifted(Vector3 offset)
+    {
+        base.OnEntityShifted(offset);
+        _footLockController?.TranslateLockedPositions(offset);
     }
 
     private void UpdateAttachedFootLock(SkeletonPoseModel animatedModelPose)
@@ -811,6 +1265,7 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
             throw new ArgumentOutOfRangeException(nameof(constraintIndex));
         }
 
+        InvalidateCameraAnchorPose();
         while (_lookAtConstraints.Count <= constraintIndex)
         {
             _lookAtConstraints.Add(default);
@@ -826,11 +1281,13 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
             return;
         }
 
+        InvalidateCameraAnchorPose();
         _lookAtConstraints[constraintIndex] = default;
     }
 
     public void ClearLookAtConstraints()
     {
+        InvalidateCameraAnchorPose();
         _lookAtConstraints.Clear();
     }
 
@@ -841,6 +1298,7 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
             throw new ArgumentOutOfRangeException(nameof(constraintIndex));
         }
 
+        InvalidateCameraAnchorPose();
         while (_boneRotationConstraints.Count <= constraintIndex)
         {
             _boneRotationConstraints.Add(default);
@@ -856,11 +1314,13 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
             return;
         }
 
+        InvalidateCameraAnchorPose();
         _boneRotationConstraints[constraintIndex] = default;
     }
 
     public void ClearBoneRotationConstraints()
     {
+        InvalidateCameraAnchorPose();
         _boneRotationConstraints.Clear();
     }
 
@@ -870,7 +1330,7 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
         return _animationRuntime?.ConsumeRootMotionDelta() ?? RootMotionDelta.Identity;
     }
 
-    private void EnsureAnimationRuntime()
+    private void EnsureAnimationRuntime(bool registerSynchronousPose = true)
     {
         var riggedModel = SkinnedMesh?.RiggedModel;
         if (riggedModel == null || riggedModel.SkeletonDefinition == null)
@@ -898,6 +1358,10 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
         _animationRuntime.AnimationFinished += OnAnimationRuntimeAnimationFinished;
         _animationRuntime.AnimationLooped += OnAnimationRuntimeAnimationLooped;
         _animationRuntime.PosePostProcessing += OnAnimationRuntimePosePostProcessing;
+        if (registerSynchronousPose)
+        {
+            RegisterSynchronousRenderPose();
+        }
     }
 
     // The posed bounds (GetBoundingBox) follow the skinning palette: a world re-indexes the entity only when its bounds are
@@ -925,6 +1389,9 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
 
     private void ReleaseAnimationRuntime()
     {
+        _anchorState = null;
+        _anchorPose = null;
+        ReleaseRenderPose();
         if (_animationRuntime == null)
         {
             return;
