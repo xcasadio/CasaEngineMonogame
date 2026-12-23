@@ -57,7 +57,7 @@ Une racine feuille **sélectionnée** garde le comportement actuel : elle est en
 
 ### 6. Suppr : un appui, une suppression
 
-La décision passe dans `EditorViewportGizmoInput`, sur le modèle de `ReadModeKey(current, previous, isKeyboardFocused, ...)` : nouvel appui, et focus clavier de la vue. `Gizmo.Update` ne lit plus la touche par lui-même. `EntityAssetEditorPanel`, qui utilise le même gizmo, suit la même règle.
+La décision passe dans `EditorViewportGizmoInput`, sur le modèle de `ReadModeKey(current, previous, isKeyboardFocused, ...)` : nouvel appui, et focus clavier de la vue. `Gizmo.Update` ne lit plus la touche par lui-même. `EntityAssetEditorPanel` utilise le même gizmo ; sa vue montre un monde d'aperçu, où la suppression est désactivée (`AllowDeleteSelection = !HasWorldOverride`) : Suppr n'y supprime aucune entité, avant comme après.
 
 ### 7. `GetYawPitchRoll`, inverse exact
 

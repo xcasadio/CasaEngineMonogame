@@ -77,7 +77,7 @@ flowchart LR
 | `EditorCameraPilotSession` | The "look through" session of a camera of the world. |
 | `EditorViewportGizmoController` | Between the view and the gizmo: picking pool, selection, mode and space, drag sessions and their history entries. |
 | `TransformGizmoComponent`, `GizmoTransformableAdapter` | The only bridges between `GizmoTools` and the world's `ITransformableObject`. |
-| `Gizmo` | Handles, hit tests, drag maths, snapping, the delete key; raises translate, rotate and scale events. |
+| `Gizmo` | Handles, hit tests, drag maths, snapping; raises translate, rotate and scale events, and the delete event when the host asks (`RequestDeleteSelection`). |
 
 ## Entry points
 

@@ -1,6 +1,6 @@
-# ADR-0399: GetYawPitchRoll is the inverse of Quaternion.CreateFromYawPitchRoll
+# ADR-0403: GetYawPitchRoll is the inverse of Quaternion.CreateFromYawPitchRoll
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-12-23
 - **Source**: this chantier: `openspec/changes/fix-editor-data-loss/design.md`, decision 7
 
@@ -19,4 +19,4 @@ The method is corrected in place, with the same signature and the same order of 
 
 ## Consequences
 
-The method returns other values than before: a game that read them must be checked. No asset format changes, since orientations are stored as quaternions. The `Rotation` row has a reset button again. Angles outside these ranges are not read back as typed: a typed pitch of 2 radians reads as π − 2 with the yaw and the roll turned by half a turn, for the same rotation. `MatrixExtensions.DecomposeYawPitchRoll`, which has no caller, is not changed.
+The method returns other values than before: a game that read them must be checked. No asset format changes, since orientations are stored as quaternions. The `Rotation` row has a reset button again. Angles outside these ranges are not read back as typed: a typed pitch of 2 radians reads as π − 2 with the yaw and the roll turned by half a turn, for the same rotation. `MatrixExtensions.DecomposeYawPitchRoll`, which has no caller, is not changed. `Geometry3D.AngleTo`, which only the previous method called, has no caller left in the repository; it stays in the public API.

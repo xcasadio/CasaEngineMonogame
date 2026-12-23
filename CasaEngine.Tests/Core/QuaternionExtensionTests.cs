@@ -4,7 +4,7 @@ using Xunit;
 
 namespace CasaEngine.Tests.Core;
 
-/// <summary>ADR-0399: GetYawPitchRoll is the inverse of Quaternion.CreateFromYawPitchRoll.</summary>
+/// <summary>ADR-0403: GetYawPitchRoll is the inverse of Quaternion.CreateFromYawPitchRoll.</summary>
 public sealed class QuaternionExtensionTests
 {
     private const float Tolerance = 1e-4f;
