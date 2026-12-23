@@ -200,11 +200,12 @@ E1 désigne le changement `add-spline-asset`. Ses tâches 1.2, 2.1 et 2.3 suffis
   - Validation : build ; tests : modifier, ajouter, supprimer, plage refusée, plage qui passe par la jonction d'une courbe fermée.
   - Commit : `feat(editor): edit spline ranges in the inspector`
   > Validation (2026-12-23) : 407 tests réussis dans les dossiers `ViewportHandles` et `Inspector`, dont 6 pour les plages.
-- [ ] ⏳ H.4 Éditer les marqueurs : nom, position, valeur, ajout, suppression.
+- [x] ✅ H.4 Éditer les marqueurs : nom, position, valeur, ajout, suppression.
   - Dépend de : H.1.
   - Fichiers : `SplineComponentEditor.Markers.cs`, `CasaEngine.Tests/Editor/Inspector/SplineMarkerRowsTests.cs`.
   - Validation : build ; tests : modifier, ajouter le premier marqueur, supprimer, valeur refusée, annuler au bit près.
   - Commit : `feat(editor): edit spline markers in the inspector`
+  > Validation (2026-12-23) : 407 tests réussis dans les dossiers `ViewportHandles` et `Inspector`, dont 4 pour les marqueurs.
 
 ## I. Exemple, documents et essais
 
