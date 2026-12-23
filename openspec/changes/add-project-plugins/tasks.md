@@ -59,11 +59,12 @@ Fichiers partagés : `tasks.md` (chaque tâche ne modifie que ses lignes). Chaqu
   - Validation : ordre du projet à égalité, dépendance listée après, dépendance absente ou désactivée, échec en chaîne, cycle de deux et de trois, `Id` en double sans casse ; build jeu.
   - Commit : `feat(plugins): compute a deterministic plugin load plan`
   > Validation (2026-12-23) : `PluginLoadPlanTests` vert (ordre, chaîne, cycles d'un, deux et trois plugins, `Id` en double) ; build jeu sans erreur. Fichier ajouté : `PluginFailure.cs` (étape et cause, décision 6).
-- [ ] ⏳ 1.4 Ajouter `PluginAssemblyHost`, contexte unique pour plusieurs modules (décision 5), et le compilateur de plugins de test. `ScriptAssemblyHost` ne change pas.
+- [x] ✅ 1.4 Ajouter `PluginAssemblyHost`, contexte unique pour plusieurs modules (décision 5), et le compilateur de plugins de test. `ScriptAssemblyHost` ne change pas.
   - Dépend de : 1.1.
   - Fichiers : `CasaEngine/Engine/Plugins/PluginAssemblyHost.cs`, `CasaEngine.Tests/Plugins/{PluginAssemblyHostTests,PluginTestCompiler}.cs`.
   - Validation : type partagé entre deux modules ; copie de `CasaEngine.dll` ignorée ; copie d'un assembly de l'hôte pas encore chargé ignorée ; dépendance privée trouvée ; versions incompatibles refusées avec les deux versions ; déchargement vérifié ; `ScriptAssemblyHostTests` vert ; build jeu.
   - Commit : `feat(plugins): host several plugin modules in one load context`
+  > Validation (2026-12-23) : `PluginAssemblyHostTests` et `ScriptAssemblyHostTests` : 12 réussis ; build jeu sans erreur. Les dépendances privées sont chargées avec leur module, car `AssemblyLoadContext.Load` ne dit pas qui demande. Le contexte oublie ses assemblies avant `Unload` : sinon il ne se décharge jamais (constaté par ces tests).
 - [ ] ⏳ 1.5 Ajouter `PluginManager`, `LoadedPlugin`, `PluginLoadException` et `GameSettings.PluginManager`, et y aiguiller `ProjectSettingsHelper.Load` quand un plugin est activé. `Load` commence par `AssemblyManager.ReleaseRegistrations()` (décisions 3, 4 et 6).
   - Dépend de : 1.3, 1.4.
   - Fichiers : `CasaEngine/Engine/Plugins/{PluginManager,LoadedPlugin,PluginLoadException}.cs`, `GameSettings.cs`, `ProjectSettingsHelper.cs` (appel), `CasaEngine.Tests/Plugins/PluginManagerTests.cs`.
