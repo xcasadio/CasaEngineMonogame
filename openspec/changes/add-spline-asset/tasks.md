@@ -181,13 +181,15 @@ En parallèle : 1.2 et 2.1 ; puis 2.2, 2.3 et 3.1 ; puis 3.2 et 4.1. La tâche 5
 
   > Validation (2026-12-23) : ADR-0391 et ADR-0392 ecrits (Proposed) et indexes. `bash Tools/check-docs.sh --strict` a ete lance sur tout l'arbre puis avec `--only` : arrete dans les deux cas sans resultat (plus de 30 min et 500 s, chaque processus lance coute environ 1,5 s sur la machine chargee). Les memes controles (index, liens, chemins cites, en-tetes, ligne Verification) refaits en un seul processus Python : aucune violation dans les ADR et leur index ; 20 violations ailleurs, toutes des documents encore a ecrire (5.3 et trois autres changements proposes) sauf un lien casse anterieur dans `docs/tasks/bound-screens-tasks.md`.
 
-- [ ] ⏳ 5.3 Écrire `docs/engine/splines.md` et `docs/architecture/splines.md` avec le skill `documentation-write`. Mettre à jour `docs/engine/assets.md`, `docs/engine/demos-and-samples.md` (nombre de démos compris), les deux index, `docs/images/README.md` et une nouvelle ligne de `docs/documentation-coverage.md`. Le guide couvre :
+- [ ] 🧪 5.3 Écrire `docs/engine/splines.md` et `docs/architecture/splines.md` avec le skill `documentation-write`. Mettre à jour `docs/engine/assets.md`, `docs/engine/demos-and-samples.md` (nombre de démos compris), les deux index, `docs/images/README.md` et une nouvelle ligne de `docs/documentation-coverage.md`. Le guide couvre :
   - la création par code et par fichier, l'évaluation, la vitesse constante, les données libres ;
   - la règle de scrutation `Revision` et `IsEditing`, et `RuntimeSpline` en jeu ;
   - les limites : `t = 1`, longueur en espace local, forme changée par un partage en Catmull-Rom, un seul thread, clés inconnues perdues à la réécriture.
 
   Validation : extraits repris de la démo ou des tests, `bash Tools/check-docs.sh --strict` sans violation, verdict de l'agent `doc-verifier` noté ici.
   Commit : `docs(engine): document splines`
+
+  > Validation (2026-12-23) : les deux pages, leurs index, le tableau des images, le suivi de couverture (S35) et la vue d'ensemble sont écrits ; les extraits viennent de `SplineDemo` et des tests cités. Contrôles de `check-docs.sh` refaits en un seul processus Python (le script lui-même est trop lent sur la machine chargée, voir 5.2) : aucune violation sur les fichiers touchés. Constat : 60 démos sont enregistrées, pas 46 ; le nombre est corrigé et les 13 démos absentes des tableaux sont nommées dans les limites de `demos-and-samples.md`. Reste à faire : le verdict de l'agent `doc-verifier`, laissé à l'orchestrateur ; les deux pages restent `incomplete` dans le suivi d'ici là.
 
 ## 6. Intégration
 

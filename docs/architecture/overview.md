@@ -3,7 +3,7 @@
 > **Status:** Implemented
 > **Verified against:** `ccaa3ad81`
 > **Verification:** code, build
-> **Summary:** The entry page of the architecture documents: what the two solutions and the git submodules contain, how the projects reference each other, where the runtime and the editor meet, and the 34 systems with the documents that describe each.
+> **Summary:** The entry page of the architecture documents: what the two solutions and the git submodules contain, how the projects reference each other, where the runtime and the editor meet, and the 35 systems with the documents that describe each.
 > **Code:** `CasaEngine.MonoGame.sln`, `CasaEngine.Editor.MonoGame.sln`, `Directory.Build.props`, `Directory.Packages.props`, `.gitmodules`, every `.csproj` named below, `CasaEngine/InternalsVisibleTo.*.cs`, `CasaEngine.Editor/InternalsVisibleTo.*.cs`, `CasaEngine.EditorServices/InternalsVisibleTo.Tests.cs`, `CasaEngine.Shaders/InternalsVisibleTo.Tests.cs`, the `AssemblyInfo.cs` files of `MGUI.Core`, `MGUI.Shared`, `MGUI.MonoGame.Integration` and `NvgSharp`, `CasaEngine.Editor/Program.cs`, `CasaEngine.Launcher/Program.cs`, `CasaEngine.Demos/Program.cs`, `Projects/SandBoxGame/Program.cs`, `Tools/CasaEngine.Editor.Cli/Program.cs`, `Tools/CasaEngine.Editor.Mcp/Program.cs`
 
 This page tells a contributor or an AI agent where things are and which architecture document to open. It does not repeat what the system documents say. The words of the engine (project, world, entity, component, asset) are in [core concepts](../engine/core-concepts.md).
@@ -194,7 +194,7 @@ flowchart LR
 
 ## Responsibilities
 
-The 34 systems of the retrodocumentation (S01 to S34) and where each one is documented. A document is in one folder only: an architecture page here, a guide for someone who makes a game in [`docs/engine/`](../engine/README.md), a guide for someone who uses the editor in [`docs/editor/`](../editor/README.md). `n/a` means the coverage tracker records no document of that kind for the system. S27 and S34 were reviewed only for duplicates and imitations and have no guide.
+The 34 systems of the retrodocumentation (S01 to S34), the splines added later (S35), and where each one is documented. A document is in one folder only: an architecture page here, a guide for someone who makes a game in [`docs/engine/`](../engine/README.md), a guide for someone who uses the editor in [`docs/editor/`](../editor/README.md). `n/a` means the coverage tracker records no document of that kind for the system. S27 and S34 were reviewed only for duplicates and imitations and have no guide.
 
 The code column gives the main folders. A path that starts with a project name (`CasaEngine.Editor/`, `CasaEngine.EditorServices/`, `CasaEngine.Shaders/`, `CasaEngine.Compiler/`, `CasaEngine.DotNetCompiler/`, `CasaEngine.AposShapes/`, `CasaEngine.Demos/`, `CasaEngine.Launcher/`, `GizmoTool/`, `Projects/`, `Tools/`) is relative to the repository root; any other path is relative to `CasaEngine/`. The source of the folders is the system sheets of [the systems inventory](../audits/retrodoc-audit-systems.md), checked against the directory listing.
 
@@ -234,6 +234,7 @@ The code column gives the main folders. A path that starts with a project name (
 | S32 | Remote control and automation | `CasaEngine.Editor/Remote/`, `Tools/CasaEngine.Editor.*`, `Tools/automation-smokes.sh` | [remote-control-and-automation](remote-control-and-automation.md) | n/a | [editor-remote-control](../editor/editor-remote-control.md) | [review](../audits/retrodoc-review-remote-control-and-automation.md) |
 | S33 | Demos and sample projects | `CasaEngine.Demos/`, `Projects/`, `CasaEngine.Launcher/` | n/a | [demos-and-samples](../engine/demos-and-samples.md) | n/a | [review](../audits/retrodoc-review-demos-and-samples.md) |
 | S34 | Repository tooling | `Tools/check-docs.sh`, `Tools/migrate-sprite-collisions-to-keyframes.py` | n/a | n/a | n/a | [review](../audits/retrodoc-review-repo-tooling.md) |
+| S35 | Splines | `Framework/Splines/` | [splines](splines.md) | [splines](../engine/splines.md) | n/a | n/a |
 
 The older reference pages of a system stay in `docs/engine/` and `docs/editor/`; the full list per system is in [the coverage tracker](../documentation-coverage.md) (section "Existing documents by system"). The step-by-step tutorials are in [the tutorials index](../tutorials/README.md). For what the repository holds and how to build and start it, read [the engine overview](../engine/overview.md); for the words of the engine read [core concepts](../engine/core-concepts.md); the one-line list of the architecture documents is [the architecture index](README.md); the reasons behind a choice are in [the decisions (ADR)](../decisions/README.md).
 
