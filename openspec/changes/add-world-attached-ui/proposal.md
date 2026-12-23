@@ -6,11 +6,11 @@ Un jeu affiche souvent un élément d'interface au-dessus d'un point du monde : 
 
 CasaEngine ne l'offre pas. Un écran place ses éléments en pixels de conception, et rien ne les relie à une position du monde. `WorldUIComponent` dessine un écran sur une surface dans la scène : la taille y change avec la distance, ce n'est pas le même besoin.
 
-Un jeu qui projette lui-même un point pendant son `Update` obtient un placement faux d'une image : depuis ADR-0350, les entités et la caméra sont dessinées à une pose interpolée, qui n'existe que pendant le dessin (`CasaEngineGame.OpenRenderScopes`, `CasaEngine/Framework/Application/CasaEngineGame.cs:814`). Le placement doit donc être fait par le moteur, au moment du dessin.
+Un jeu qui projette lui-même un point pendant son `Update` obtient un placement faux d'une image : depuis ADR-0350, les entités et la caméra sont dessinées à une pose interpolée, qui n'existe que pendant le dessin (`CasaEngineGame.OpenRenderScopes`, `CasaEngine/Framework/Application/CasaEngineGame.cs:814`, appelé par `Draw`). Le placement doit donc être fait par le moteur, au moment du dessin.
 
 **Règle de toutes les décisions (décision de l'auteur du 2026-12-22) :** on implémente les features comme dans un moteur de jeu moderne (Unity, Unreal, Godot). On n'ajoute pas au moteur d'exception de feature qui ne soit pas moderne, et le code d'un jeu ne contourne pas les features du moteur.
 
-**Règle du temps :** aucune durée n'est comptée en images. L'attache n'a pas de durée propre : l'apparition, la montée et la fin d'un texte flottant sont des animations d'interface existantes, en secondes (ADR-0345), ou le code du jeu.
+**Règle du temps :** aucune durée n'est comptée en images. L'attache n'a pas de durée propre : l'apparition, la montée et la fin d'un texte flottant sont des animations d'interface existantes, en secondes, ou le code du jeu. Un écran piloté par les données les déclare dans `ui_animations` et les joue par `play_animation` (ADR-0345) ; un écran écrit en C# utilise l'API d'animation de MGUI.
 
 ## What Changes
 
@@ -19,7 +19,7 @@ Un jeu qui projette lui-même un point pendant son `Update` obtient un placement
 - **Règles d'affichage en données.** Un nouveau champ `world_attachments` du `.uiscreen` porte, par élément : le pivot, le décalage en pixels de conception, les bornes (aucune, retenir, cacher) avec leurs marges, et ce que devient l'élément si sa cible disparaît.
 - **Point derrière la caméra :** l'élément n'est pas dessiné.
 - **Éditeur d'écrans :** l'aperçu place l'élément à un point d'essai, et l'inspecteur règle ces champs avec annulation et enregistrement.
-- **Démo :** une scène à deux vues, avec un point fixe, une entité qui bouge et un os.
+- **Démo :** une scène à deux vues, avec un point fixe, une entité qui bouge, un os et plusieurs textes réutilisés.
 - **Documentation et ADR-0399** (`Proposed`).
 
 Aucun changement incompatible : le champ est optionnel, et un écran sans attache se lit, s'écrit et se dessine comme avant.
@@ -44,18 +44,18 @@ Aucun changement incompatible : le champ est optionnel, et un écran sans attach
 
 ## Impact
 
-- **Runtime** : `CasaEngine/Framework/UI/` (`IUIViewRuntime`, `UIRoot`, `ScreenStack`, `XamlUIScreenBase`, nouveaux types d'attache), `CasaEngine/Framework/UI/MGUI/UIScreenAsset.cs`, `CasaEngine/Framework/Rendering/DefaultUICompositionService.cs`.
-- **Éditeur** : `CasaEngine.EditorServices/EditorAssetJsonSerializer.cs`, `CasaEngine.EditorServices/ScreenEditor/`, `CasaEngine.Editor/Controls/UIScreenPreviewPanel.cs`, `CasaEngine.Editor/Controls/UIScreenInspectorPanel.cs`, `CasaEngine.Editor/GameEditor.cs` (enregistrement).
-- **MGUI** : aucun changement. `RenderTransform.Translation`, `Visibility` et `ConvertCoordinateSpace` suffisent.
+- **Runtime** : `CasaEngine/Framework/UI/` (`IUIViewRuntime`, `UIRoot`, `ScreenStack`, `XamlUIScreenBase`, nouveaux types d'attache), `CasaEngine/Framework/UI/MGUI/UIScreenAsset.cs`, `CasaEngine/Framework/Rendering/DefaultUICompositionService.cs`, `CasaEngine/Framework/Scene/Entities/Entity.cs` (un compteur interne de sorties du monde).
+- **Éditeur** : `CasaEngine.EditorServices/EditorAssetJsonSerializer.cs`, `CasaEngine.EditorServices/ScreenEditor/` (commandes, aperçu, `UIScreenDocumentFileWriter`), `CasaEngine.Editor/Controls/UIScreenPreviewPanel.cs` (aperçu, sélection, enregistrement), `CasaEngine.Editor/Controls/UIScreenInspectorPanel.cs`, `CasaEngine.Editor/GameEditor.cs`.
+- **MGUI** : aucun changement. `RenderTransform.Translation` et `Visibility` suffisent.
 - **Tests** : `CasaEngine.Tests/UI/`, `CasaEngine.Tests/Rendering/DefaultUICompositionServiceTests.cs`, tests de l'éditeur d'écrans.
 - **Démo** : `CasaEngine.Demos/Demos/`.
 - Aucune nouvelle dépendance.
 
 ## Documentation Impact
 
-- **Engine** : `docs/engine/ui-screens.md` (section « World attachments », usage, limites) ; `docs/engine/data-driven-screens.md` (le champ de l'enveloppe).
-- **Editor** : `docs/editor/ui-screen-editor/README.md` et `screen-authoring-conventions.md` (aperçu, réglage, enregistrement).
-- **Architecture** : aucun document propre ; l'ordre du dessin de l'interface est complété dans `docs/engine/ui-screens.md`.
+- **Engine** : `docs/engine/ui-screens.md` (section « World attachments », usage, recette de plusieurs textes, limites, qui écrit le `.uiscreen`) ; `docs/engine/data-driven-screens.md` (le champ de l'enveloppe).
+- **Editor** : `docs/editor/ui-screens-editor.md` (aperçu, réglage, enregistrement), `docs/editor/ui-screen-editor/screen-authoring-conventions.md` et `architecture.md`.
+- **Architecture** : `docs/architecture/ui-screens.md` (qui écrit le `.uiscreen`) ; l'ordre du dessin de l'interface est complété dans `docs/engine/ui-screens.md`.
 - **Tutorials** : `docs/tutorials/ui-screen.md`, une courte étape « nom au-dessus d'une entité ».
 - **ADR** : ADR-0399, `Proposed`, et l'index `docs/decisions/README.md`.
 - **Screenshots** : une capture de la démo à deux vues, une de l'aperçu de l'éditeur.

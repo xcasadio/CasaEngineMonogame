@@ -26,10 +26,25 @@ Le moteur SHALL permettre au code d'un jeu d'attacher un élément déclaré dan
 - **WHEN** le jeu attache un élément à un os que le squelette n'a pas
 - **THEN** l'appel échoue avec une erreur qui nomme l'os et l'entité
 
+#### Scenario: Squelette chargé après l'attache
+
+- **WHEN** le jeu attache un élément à un os d'une entité dont le squelette n'est pas encore chargé
+- **THEN** l'élément suit l'os dès que le squelette est chargé et la pose dessinée disponible ; si l'os n'existe pas, un seul avertissement nomme l'os et l'entité, et l'attache est terminée
+
+#### Scenario: Entité enfant ou entité qui vient d'être créée
+
+- **WHEN** un élément est attaché à une entité enfant, ou à une entité ajoutée au monde dans le même pas
+- **THEN** l'élément suit l'entité dès qu'elle est dans le monde, et l'attache n'est pas perdue
+
 #### Scenario: Élément non déclaré
 
 - **WHEN** le jeu attache un élément absent de `world_attachments`
 - **THEN** l'appel échoue avec une erreur qui nomme l'élément et l'écran
+
+#### Scenario: Attache remplacée
+
+- **WHEN** un élément est attaché de nouveau, puis que l'ancienne attache est détachée
+- **THEN** la nouvelle attache continue
 
 ### Requirement: Placement à l'état présenté
 
@@ -61,12 +76,12 @@ Le moteur SHALL placer un élément avec la caméra et les bornes de la vue dont
 
 ### Requirement: Taille, pivot et décalage
 
-Le moteur SHALL garder à l'élément sa taille de mise en page quelle que soit la distance, SHALL poser son pivot sur le point projeté, décalé en pixels de conception, et SHALL arrondir la position au pixel de l'écran.
+Le moteur SHALL garder à l'élément sa taille de mise en page quelle que soit la distance, SHALL poser son pivot sur le point projeté, décalé en pixels de conception, et SHALL arrondir le coin haut gauche de l'élément au pixel de l'écran.
 
 #### Scenario: Échelle de l'interface
 
 - **WHEN** l'écran est dessiné à l'échelle 3 avec un décalage de (0, −4)
-- **THEN** le pivot de l'élément est 12 pixels d'écran au-dessus du point projeté
+- **THEN** le pivot de l'élément est 12 pixels d'écran au-dessus du point projeté, à un demi-pixel près
 
 #### Scenario: Changement de résolution
 
@@ -75,7 +90,7 @@ Le moteur SHALL garder à l'élément sa taille de mise en page quelle que soit 
 
 ### Requirement: Bornes et visibilité
 
-Le moteur SHALL cacher un élément dont le point est derrière la caméra ou hors de ses plans proche et lointain, et SHALL appliquer au point projeté et décalé le mode de bornes de l'élément : `none`, `clamp` ou `hide`, dans la fenêtre de l'écran moins ses marges.
+Le moteur SHALL cacher un élément dont le point est derrière la caméra ou hors de ses plans proche et lointain, et SHALL appliquer au point projeté et décalé le mode de bornes de l'élément : `none`, `clamp` ou `hide`, dans la fenêtre de l'écran moins ses marges. Quand les marges ne laissent aucune place sur un axe, `clamp` SHALL prendre le milieu de la fenêtre sur cet axe et `hide` SHALL cacher l'élément.
 
 #### Scenario: Derrière la caméra
 
@@ -92,9 +107,14 @@ Le moteur SHALL cacher un élément dont le point est derrière la caméra ou ho
 - **WHEN** le mode est `hide` et que le point sort des bornes, puis y revient
 - **THEN** l'élément disparaît, puis réapparaît
 
+#### Scenario: Marges plus grandes que la fenêtre
+
+- **WHEN** le mode est `clamp` et que les marges gauche et droite dépassent la largeur de la fenêtre
+- **THEN** le pivot est au milieu de la fenêtre en largeur, sans erreur
+
 ### Requirement: Cible perdue et fin de l'attache
 
-Le moteur SHALL, quand l'entité quitte le monde ou que son os ne peut plus être lu, cacher l'élément (`hide`, par défaut) ou garder le dernier point lu (`keep`), et SHALL relâcher sa référence à l'entité. Détacher un élément SHALL le cacher. Fermer l'écran SHALL terminer ses attaches.
+Le moteur SHALL, quand l'entité est détruite ou quitte le monde ou que son squelette change, cacher l'élément (`hide`, par défaut) ou garder le dernier point lu (`keep`), et SHALL relâcher sa référence à l'entité. Une cible qui n'est pas encore prête SHALL cacher l'élément sans rompre l'attache. Détacher un élément SHALL le cacher. Retirer l'écran de la pile SHALL terminer ses attaches, même si le jeu garde l'écran.
 
 #### Scenario: Entité détruite, point gardé
 
@@ -109,7 +129,22 @@ Le moteur SHALL, quand l'entité quitte le monde ou que son os ne peut plus êtr
 #### Scenario: Écran fermé
 
 - **WHEN** l'écran est retiré de la pile
-- **THEN** plus aucune attache de cet écran n'est placée
+- **THEN** plus aucune attache de cet écran n'est placée, et l'écran ne garde aucune référence aux entités
+
+#### Scenario: Écran remis dans la pile
+
+- **WHEN** le jeu remet dans la pile un écran qu'il en avait retiré
+- **THEN** ses éléments attachés sont cachés jusqu'à une nouvelle attache
+
+#### Scenario: Entité sortie puis rentrée
+
+- **WHEN** l'entité quitte le monde et y rentre entre deux images dessinées
+- **THEN** la cible est perdue
+
+#### Scenario: Entité reconstruite
+
+- **WHEN** le jeu reconstruit une entité sans qu'elle quitte le monde et sans changer son squelette
+- **THEN** l'attache continue
 
 ### Requirement: Ordre de dessin
 
@@ -122,7 +157,7 @@ Un élément attaché SHALL être dessiné dans l'interface de sa vue, au rang d
 
 ### Requirement: Champ world_attachments
 
-Le moteur SHALL lire dans le `.uiscreen` un tableau optionnel `world_attachments` et SHALL refuser au chargement de l'écran, en nommant l'enveloppe : un `element` vide, inconnu, déclaré deux fois ou qui désigne la fenêtre ; un élément qui n'est pas `Hidden` dans le document ; un pivot ou un point d'essai hors de 0 à 1 ; une marge négative ; un mode inconnu.
+Le moteur SHALL lire dans le `.uiscreen` un tableau optionnel `world_attachments` et SHALL refuser au chargement de l'écran, en nommant l'enveloppe : un `element` vide, inconnu, déclaré deux fois ou qui désigne la fenêtre ; un élément qui n'est pas `Hidden` dans le document ; un pivot hors de 0 à 1 ; une marge négative ; un mode inconnu ; un champ du mauvais type. Le chargement SHALL ignorer `preview_point`, réservé à l'éditeur.
 
 #### Scenario: Écran sans attache
 
@@ -132,6 +167,35 @@ Le moteur SHALL lire dans le `.uiscreen` un tableau optionnel `world_attachments
 #### Scenario: Élément visible dans le document
 
 - **WHEN** l'élément déclaré n'est pas `Hidden` dans le XAML
+- **THEN** le chargement échoue avec une erreur qui nomme l'élément
+
+#### Scenario: Point d'essai mal formé
+
+- **WHEN** `preview_point` est hors de 0 à 1 ou du mauvais type
+- **THEN** l'écran se charge dans le jeu comme sans ce champ
+
+#### Scenario: Refus et vidéos
+
+- **WHEN** le chargement est refusé alors que l'écran contient une vidéo
+- **THEN** le lecteur créé pour cette vidéo est libéré
+
+### Requirement: Animations de l'élément attaché
+
+Le moteur SHALL refuser au chargement de l'écran, en nommant l'élément, un effet d'entrée ou de sortie sur un élément attaché, et une animation de l'écran, une transition ou un état visuel qui vise sa translation de rendu. Il SHALL accepter les mêmes effets sur un enfant.
+
+#### Scenario: Animation sur l'élément attaché
+
+- **WHEN** une animation de `ui_animations` vise `RenderTransform.Translation` de l'élément attaché
+- **THEN** le chargement échoue avec une erreur qui nomme l'animation et l'élément
+
+#### Scenario: Animation sur un enfant
+
+- **WHEN** la même animation vise un enfant de l'élément attaché
+- **THEN** l'écran se charge, et l'enfant s'anime autour du point suivi
+
+#### Scenario: Effet de sortie
+
+- **WHEN** l'élément attaché déclare un effet de sortie
 - **THEN** le chargement échoue avec une erreur qui nomme l'élément
 
 ### Requirement: Coût par image
