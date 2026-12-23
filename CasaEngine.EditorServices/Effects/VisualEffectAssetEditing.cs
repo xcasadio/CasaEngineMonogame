@@ -260,7 +260,7 @@ public static class VisualEffectAssetEditing
 
     /// <summary>
     /// Adds a bone walk under a name no other walk has (<c>walk1</c>, <c>walk2</c>...): on <c>$target</c>, law <c>walk</c>, one bone
-    /// per draw (step 1 to 1) from rank 0, over the skin bones.
+    /// per draw (step 1 to 1) from rank 0, over the skeleton bones of the skin.
     /// </summary>
     public static VisualEffectBoneWalk AddBoneWalk(VisualEffectAsset asset)
     {

@@ -1705,6 +1705,8 @@ public sealed class VisualEffectAssetInspectorPanelTests : IDisposable
             Assert.Contains(Highlight(standIn, "root"), panel.HighlightedJoints);
             Assert.Contains(Highlight(standIn, "arm"), panel.HighlightedJoints);
             Assert.Equal(!declared, panel.HighlightedJoints.Contains(Highlight(standIn, prop)));
+            Assert.True(panel.Inspector!.Tree.TryFind($"{FirstWalk}/bones", out InspectorNode bones));
+            Assert.Contains("skeleton bones of the skin of the target, by palette index, without the declared attach points", bones.ToolTip);
         }
         finally
         {

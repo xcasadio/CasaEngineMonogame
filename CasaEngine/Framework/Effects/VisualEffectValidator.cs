@@ -158,7 +158,7 @@ public static class VisualEffectValidator
             {
                 if (bones.Count == 0)
                 {
-                    result.AddError($"{path}.bones", "must name at least one joint, or be omitted for the skin bones.");
+                    result.AddError($"{path}.bones", "must name at least one joint, or be omitted for the skeleton bones of the skin.");
                 }
 
                 for (int bone = 0; bone < bones.Count; bone++)
