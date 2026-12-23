@@ -2,6 +2,7 @@ using CasaEngine.Engine.Physics;
 using CasaEngine.Engine.Plugins;
 using CasaEngine.Framework.Configuration.Project;
 using CasaEngine.Framework.SaveGames;
+using CasaEngine.Framework.UserSettings;
 
 namespace CasaEngine.Framework.Application;
 
@@ -17,6 +18,9 @@ public static class GameSettings
     /// <see cref="ProjectSettings"/> at the first save-game I/O call.
     /// </summary>
     public static SaveGameService SaveGames { get; } = new();
+
+    /// <summary>The settings the project offers its player, kept apart from the save games (ADR-0406). Empty until the game starts.</summary>
+    public static UserSettingsService UserSettings { get; } = new();
 
     public static EngineRuntimeContext CreateRuntimeContext() => EngineRuntimeContext.FromGlobals();
 }

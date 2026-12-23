@@ -1,10 +1,10 @@
 # PlayerInput in CasaEngine
 
 > **Status:** Implemented
-> **Verified against:** `7bb760f7`
-> **Verification:** manual check missing
+> **Verified against:** `7bb760f7`; sections "Actions of each player" and "Reading an action": `921f4a6b5`
+> **Verification:** code, build, tests, manual check missing
 > **Summary:** `PlayerInput` is the per-player input facade that gates gameplay reads of keyboard, mouse, gamepad and input mappings behind input enabling, per-view routing and UI capture; an analog action or half axis can rescale the raw stick through an axial or radial `axis_dead_zone`.
-> **Code:** `CasaEngine/Framework/Input/PlayerInput.cs`, `PlayerController.Input`, `World.CreateLocalPlayerController`, `CasaEngine/Framework/Input/AxisDeadZone.cs`
+> **Code:** `CasaEngine/Framework/Input/PlayerInput.cs`, `PlayerController.Input`, `World.CreateLocalPlayerController`, `CasaEngine/Framework/Input/PlayerInputMappings.cs`, `CasaEngine/Framework/Input/AxisDeadZone.cs`
 
 This page is part of the input system. The overall guide is [input.md](input.md); the internals are in [../architecture/input.md](../architecture/input.md). Defects quoted below (D numbers) come from the review [retrodoc-review-input.md](../audits/retrodoc-review-input.md).
 
@@ -59,7 +59,32 @@ bool keyboardOpen = _input.IsKeyboardAvailable;
 bool gamePadOpen = _input.IsGamePadAvailable && _input.IsGamePadConnected;
 ```
 
-An action of the `InputMappingManager` is read with `GetButtonState(name)` (`ScriptSign.OnHit` in `Projects/CasaEngine.RPGDemo/Scripts/ScriptSign.cs`).
+### Reading an action
+
+| Member | Gives |
+|---|---|
+| `IsActionPressed(name)` | `true` while the action is pressed |
+| `IsActionJustPressed(name)` | `true` on the update the action becomes pressed |
+| `GetActionValue(name)` | the value of an analog action, 0 for another |
+| `GetButtonState(name)` | the three together, in a new object at each call |
+
+The first three allocate nothing: use them in an update. All four read the same action, chosen in this order: the copy of the player (next section), then the shared `InputMappingManager`. An example of a shared action is `ScriptSign.OnHit` in `Projects/CasaEngine.RPGDemo/Scripts/ScriptSign.cs`.
+
+## Actions of each player
+
+The key `PlayerInputMapping` of the project file names (name or id) one `.buttonsMapping` asset that holds the gameplay actions ([ADR-0408](../decisions/0408-each-player-has-rebindable-copies-of-the-input-mapping.md)):
+
+```json
+"PlayerInputMapping": "game-mapping"
+```
+
+- The engine loads one copy for each of the four players and reads it on the gamepad of that player; the `game_pad_number` of the file is not used. Two players can then read the same action, `Attack` for example, each on its own pad.
+- The copies are loaded at startup, before the first world. The editor loads them at the start of a play session and forgets them at its end. A name that is not a buttons mapping of the project stops the game, and refuses Play with a line in the log.
+- Without the key nothing changes: every player reads the shared list that code fills with `InputMappingManager.AddInputMapping`.
+- An action that is in both is read in the copy of the player, and the log warns once for each time it is added.
+- The copies are `InputComponent.PlayerInputMappings`. The user interface keeps its own copy of its own mapping (`UIInputMapping`).
+
+To let a player exchange the buttons of some actions, declare a setting of the type `input_bindings`: see [user-settings.md](user-settings.md#buttons-of-a-player).
 
 `IsKeyPressed`, `IsKeyJustPressed` and `IsKeyReleased` read the key by letter. They do not translate it to the active keyboard layout, which only mappings do ([ADR-0096](../decisions/0096-keyboard-bindings-are-key-positions.md)).
 
@@ -70,14 +95,14 @@ An action of the `InputMappingManager` is read with `GetButtonState(name)` (`Scr
 | Keyboard | yes | yes | yes (keyboard) |
 | Mouse | yes | yes | yes (mouse) |
 | Gamepad | yes | no | no |
-| Mappings (`GetButtonState`) | yes | through the keyboard | through the keyboard, unless a gamepad is connected (see Limitations) |
+| Actions (`GetButtonState`, `IsActionPressed`, `IsActionJustPressed`, `GetActionValue`) | yes | through the keyboard | through the keyboard, unless a gamepad is connected (see Limitations) |
 
 ## Limitations
 
 - **Mixed keyboard and gamepad mapping (V1).** `GetButtonState(name)` returns a neutral state only when the keyboard is unavailable **and** no gamepad is connected for this player. A mapping that has both a key and a button can therefore read its keyboard side while the UI holds the keyboard, as soon as a pad is connected (D3). The class comment calls this a V1 limitation. [ADR-0027](../decisions/0027-possession-and-per-player-input.md) says the facade returns "nothing" when the UI captures the keyboard; the code and the ADR disagree here. See [the review](../audits/retrodoc-review-input.md).
-- **`GetButtonState` is not per player (D2).** It reads the `InputMappingManager` of the `InputComponent`, shared by all players, and the pad a mapping reads is the mapping's own `GamePadNumber`. Two players that ask for the same name get the same state. The pairing of devices to players is open in ADR-0027. See [the review](../audits/retrodoc-review-input.md).
-- **`GetButtonState` allocates (D4).** Each call returns a new `ButtonState` object and searches the mapping list three times. `PlayerInputDemo` avoids it for that reason. See [the review](../audits/retrodoc-review-input.md).
-- **`GetButtonState` throws for an unknown action name** (`InvalidOperationException`, from `InputMappingManager`). It does not throw when the gates return a neutral state first.
+- **An action of the shared list is not per player (D2).** Every player gets the same state, on the pad of the mapping's own `GamePadNumber`. Name a `PlayerInputMapping` to give each player its own. Even then the keyboard is shared: a key of an action presses it for every player.
+- **`GetButtonState` allocates (D4).** Each call returns a new `ButtonState` object. `IsActionPressed`, `IsActionJustPressed` and `GetActionValue` do not allocate.
+- **Reading an unknown action throws** (`InvalidOperationException`). It does not throw when the gates return a neutral state first.
 - **Controllers created by hand.** A `PlayerController` created outside `World.CreateLocalPlayerController` has no `Input`; the caller builds `PlayerInput` itself.
 
 ## Axis dead zone of an analog action

@@ -9,10 +9,30 @@
   },
   "resource_files": [],
   "is_modal": true,
-  "default_focus": "btnOne",
-  "focus_wrap": "horizontal",
+  "default_focus": "rowSound",
+  "focus_wrap": "vertical",
   "cancel_command": "Back",
   "move_command": "Move",
+  "remember_state": true,
+  "selectors": [
+    {
+      "element": "rowSound",
+      "setting": "audio.output",
+      "options": [
+        { "value": "stereo", "marker": "stereoOn", "button": "btnStereo" },
+        { "value": "mono", "marker": "monoOn", "button": "btnMono" }
+      ]
+    },
+    {
+      "element": "rowShow",
+      "state": "show",
+      "wrap": false,
+      "options": [
+        { "value": "edges", "marker": "edgesOn", "button": "btnEdges", "command": "ShowEdges" },
+        { "value": "splash", "marker": "splashOn", "button": "btnSplash", "command": "ShowSplash", "available_when": { "gamepad_connected": 1 } }
+      ]
+    }
+  ],
   "fonts": [ "pixel-block" ],
   "ui_commands": [
     {
@@ -22,9 +42,63 @@
       ]
     },
     {
-      "name": "Edges",
+      "name": "ShowEdges",
       "actions": [
         { "type": "open_screen", "target": "Edges" }
+      ]
+    },
+    {
+      "name": "ShowSplash",
+      "actions": [
+        { "type": "open_screen", "target": "Splash" }
+      ]
+    },
+    {
+      "name": "Buttons",
+      "actions": [
+        { "type": "open_screen", "target": "Buttons" }
+      ]
+    },
+    {
+      "name": "Save",
+      "actions": [
+        { "type": "save_settings", "succeeded_command": "SayDone", "failed_command": "SayFailed" }
+      ]
+    },
+    {
+      "name": "Reload",
+      "actions": [
+        { "type": "reload_settings", "succeeded_command": "SayDone", "not_found_command": "SayNoFile", "failed_command": "SayFailed" }
+      ]
+    },
+    {
+      "name": "Reset",
+      "actions": [
+        { "type": "reset_setting", "target": "audio.output" }
+      ]
+    },
+    {
+      "name": "SayDone",
+      "actions": [
+        { "type": "animate", "target": "msgNoFile", "property": "Opacity", "to": 0, "duration_seconds": 0 },
+        { "type": "animate", "target": "msgFailed", "property": "Opacity", "to": 0, "duration_seconds": 0 },
+        { "type": "animate", "target": "msgDone", "property": "Opacity", "from": 1, "to": 0, "duration_seconds": 2, "easing": "QuadIn" }
+      ]
+    },
+    {
+      "name": "SayNoFile",
+      "actions": [
+        { "type": "animate", "target": "msgDone", "property": "Opacity", "to": 0, "duration_seconds": 0 },
+        { "type": "animate", "target": "msgFailed", "property": "Opacity", "to": 0, "duration_seconds": 0 },
+        { "type": "animate", "target": "msgNoFile", "property": "Opacity", "from": 1, "to": 0, "duration_seconds": 2, "easing": "QuadIn" }
+      ]
+    },
+    {
+      "name": "SayFailed",
+      "actions": [
+        { "type": "animate", "target": "msgDone", "property": "Opacity", "to": 0, "duration_seconds": 0 },
+        { "type": "animate", "target": "msgNoFile", "property": "Opacity", "to": 0, "duration_seconds": 0 },
+        { "type": "animate", "target": "msgFailed", "property": "Opacity", "from": 1, "to": 0, "duration_seconds": 2, "easing": "QuadIn" }
       ]
     },
     {

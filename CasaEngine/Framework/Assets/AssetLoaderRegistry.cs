@@ -19,6 +19,7 @@ using CasaEngine.Framework.Input;
 using CasaEngine.Framework.Rendering.Environment;
 using CasaEngine.Framework.Rendering.Models;
 using CasaEngine.Framework.UI.MGUI;
+using CasaEngine.Framework.UserSettings;
 using CasaEngine.Framework.Video;
 
 using Microsoft.Xna.Framework.Graphics;
@@ -56,6 +57,7 @@ public static class AssetLoaderRegistry
         assetContentManager.RegisterAssetLoader(typeof(GameplayModeAsset), new AssetLoader<GameplayModeAsset>());
         assetContentManager.RegisterAssetLoader(typeof(TypedDataAsset), new TypedDataAssetLoader());
         assetContentManager.RegisterAssetLoader(typeof(ButtonsMapping), new AssetLoader<ButtonsMapping>());
+        assetContentManager.RegisterAssetLoader(typeof(UserSettingsAsset), new UserSettingsAssetLoader());
         assetContentManager.RegisterAssetLoader(typeof(EnvironmentAsset), new EnvironmentAssetLoader());
         assetContentManager.RegisterAssetLoader(typeof(MaterialAsset), new MaterialAssetLoader());
         assetContentManager.RegisterAssetLoader(typeof(ParticleEffectAsset), new ParticleEffectAssetLoader());

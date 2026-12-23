@@ -6,9 +6,13 @@ public class InputMappingManager
 {
     private readonly List<InputMapping> _inputMappings = new();
 
+    /// <summary>Called with each mapping added. Set by <see cref="PlayerInputMappings"/>.</summary>
+    internal Action<InputMapping> MappingAdded { get; set; }
+
     public void AddInputMapping(InputMapping inputMapping)
     {
         _inputMappings.Add(inputMapping);
+        MappingAdded?.Invoke(inputMapping);
     }
 
     public void RemoveInputMapping(InputMapping inputMapping)

@@ -46,6 +46,10 @@ public sealed class AudioService : IDisposable
     private readonly AudioLogThrottle _limiterLog = new();
     private readonly LimiterEffect _masterLimiter = new();
     private bool _masterLimiterSent;
+    private readonly IAudioOutputModeBackend _outputModeBackend;
+    private readonly AudioLogThrottle _outputModeLog = new();
+    private AudioOutputMode _outputMode;
+    private bool _outputModeSent = true;
     private readonly List<VoiceEntry> _voices = new();
     private long _voiceStartCounter;
     private readonly List<BusFade> _busFades = new();
@@ -95,6 +99,7 @@ public sealed class AudioService : IDisposable
         _meteringBackend = _backend as IAudioMeteringBackend;
         _modulationBackend = _backend as IAudioVoiceModulationBackend;
         _streamPositionBackend = _backend as IAudioStreamPositionBackend;
+        _outputModeBackend = _backend as IAudioOutputModeBackend;
         SyncBuses();
         SyncEffects();
         SyncSends();
@@ -186,6 +191,33 @@ public sealed class AudioService : IDisposable
             }
 
             return _masterLimiter;
+        }
+    }
+
+    /// <summary>
+    /// Whether the final mix leaves in stereo (the default) or folded to mono, for a player with a single speaker or
+    /// earphone (ADR-0405). In mono both channels carry the mean of the two, taken after the Master gain and before the
+    /// Master limiter. A change applies at once, with a 10 ms fade, to the voices being played. This is a choice of the
+    /// player, so no project setting holds it. Without <see cref="IAudioOutputModeBackend"/> the value is kept, the output
+    /// stays in stereo, and one throttled line says so.
+    /// </summary>
+    public AudioOutputMode OutputMode
+    {
+        get => _outputMode;
+        set
+        {
+            if (!Enum.IsDefined(value))
+            {
+                throw new ArgumentOutOfRangeException(nameof(value), value, "Unknown audio output mode.");
+            }
+
+            if (_outputMode == value)
+            {
+                return;
+            }
+
+            _outputMode = value;
+            SendOutputMode();
         }
     }
 
@@ -1678,6 +1710,11 @@ public sealed class AudioService : IDisposable
             SendMasterLimiter();
         }
 
+        if (!_outputModeSent)
+        {
+            SendOutputMode();
+        }
+
         for (var i = 0; i < _voices.Count; i++)
         {
             var entry = _voices[i];
@@ -2162,6 +2199,21 @@ public sealed class AudioService : IDisposable
     private void SendMasterLimiter()
     {
         _masterLimiterSent = _busBackend == null || _busBackend.TrySetMasterLimiter(_masterLimiter);
+    }
+
+    /// <summary>Sends the output mode to the backend that has the capability; a failure is retried at the next <see cref="Update"/>.</summary>
+    private void SendOutputMode()
+    {
+        if (_outputModeBackend != null)
+        {
+            _outputModeSent = _outputModeBackend.TrySetOutputMode(_outputMode);
+            return;
+        }
+
+        if (_outputMode != AudioOutputMode.Stereo)
+        {
+            _outputModeLog.WriteWarning("Audio: this backend has no final mix to fold, so the output stays in stereo (use the software backend).");
+        }
     }
 
     /// <summary>

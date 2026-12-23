@@ -1,0 +1,17 @@
+{
+  "id": "b9424cd2-edc9-4ce7-9a9c-01aa60c9f2df",
+  "name": "label-guard",
+  "sprite_sheet_asset_id": "3132698a-e788-4c05-ab26-c76caf3e66bb",
+  "location": {
+    "x": 0,
+    "y": 8,
+    "w": 36,
+    "h": 7
+  },
+  "hotspot": {
+    "x": 0,
+    "y": 0
+  },
+  "collisions": [],
+  "sockets": []
+}

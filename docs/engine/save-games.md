@@ -14,6 +14,8 @@ A generic runtime service that saves the player's game to named slots and loads 
 
 The design follows the pattern of Unreal's `USaveGame`, Godot's `user://` and Unity's `persistentDataPath` (class comments of `SaveGameService` and `ISaveGameData`; the reasons are in [ADR-0044](../decisions/0044-runtime-save-games.md)). Step by step, with the demo: [tutorial](../tutorials/save-game.md).
 
+Options that hold for every save (sound output, hints) do not belong in a slot: they are the [player settings](user-settings.md), which use the same storage in a folder of their own.
+
 ## Concepts
 
 - **Save object**: a class of the game that implements `ISaveGameData`. Its single `Serialize(SaveGameArchive)` method runs in both directions: each `archive.Value(name, ref field)` writes the field when saving and overwrites it when loading (`SaveGameArchive.IsLoading` tells which).
@@ -201,6 +203,7 @@ Not applicable: the system has no editor tool, panel or asset type, and no compo
 ## Links
 
 - Tutorial: [save-game.md](../tutorials/save-game.md).
+- Options of the player: [user-settings.md](user-settings.md).
 - Decision: [ADR-0044](../decisions/0044-runtime-save-games.md).
 - Review: [retrodoc-review-save-games-guide.md](../audits/retrodoc-review-save-games-guide.md).
 - Where `GameSettings.SaveGames` lives: [application-and-game-loop.md](application-and-game-loop.md).

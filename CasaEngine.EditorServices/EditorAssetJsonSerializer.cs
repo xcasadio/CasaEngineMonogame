@@ -19,6 +19,7 @@ using CasaEngine.Framework.Particles.Serialization;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Rendering.Models;
 using CasaEngine.Framework.UI.MGUI;
+using CasaEngine.Framework.UserSettings;
 using CasaEngine.Framework.Input;
 
 using Microsoft.Xna.Framework;
@@ -39,6 +40,10 @@ internal static class EditorAssetJsonSerializer
         {
             case ButtonsMapping buttonsMapping:
                 SaveButtonsMapping(buttonsMapping, rootObject);
+                return true;
+
+            case UserSettingsAsset userSettingsAsset:
+                SaveUserSettingsAsset(userSettingsAsset, rootObject);
                 return true;
 
             case Animation2dData animation2dData:
@@ -173,6 +178,48 @@ internal static class EditorAssetJsonSerializer
         {
             node.Add("repeat_interval_ms", buttonsMapping.RepeatIntervalMs.Value);
         }
+    }
+
+    private static void SaveUserSettingsAsset(UserSettingsAsset asset, JObject node)
+    {
+        SaveObjectBase(asset, node);
+
+        var settings = new JArray();
+        foreach (var setting in asset.Settings)
+        {
+            var settingNode = new JObject { ["name"] = setting.Name };
+            switch (setting.Type)
+            {
+                case UserSettingType.Choice:
+                    settingNode["type"] = "choice";
+                    settingNode["values"] = new JArray(setting.Values);
+                    settingNode["default"] = setting.Default;
+                    break;
+
+                case UserSettingType.Boolean:
+                    settingNode["type"] = "boolean";
+                    settingNode["default"] = setting.Default == UserSettingDefinition.TrueText;
+                    break;
+
+                case UserSettingType.InputBindings:
+                    settingNode["type"] = "input_bindings";
+                    settingNode["player"] = setting.Player;
+                    settingNode["actions"] = new JArray(setting.Actions);
+                    break;
+
+                default:
+                    throw new InvalidOperationException($"User setting '{setting.Name}' has the unknown type '{setting.Type}'.");
+            }
+
+            if (setting.EngineTarget != null)
+            {
+                settingNode["engine_target"] = setting.EngineTarget;
+            }
+
+            settings.Add(settingNode);
+        }
+
+        node.Add("settings", settings);
     }
 
     private static JObject SaveAxisDeadZone(AxisDeadZone axisDeadZone)
@@ -738,6 +785,87 @@ internal static class EditorAssetJsonSerializer
 
             node.Add("input_commands", inputCommandsNode);
         }
+
+        if (uiScreenAsset.RemembersState)
+        {
+            node.Add("remember_state", true);
+        }
+
+        if (uiScreenAsset.Selectors.Count > 0)
+        {
+            var selectorsNode = new JArray();
+            foreach (var selector in uiScreenAsset.Selectors)
+            {
+                selectorsNode.Add(SaveUIScreenSelector(selector));
+            }
+
+            node.Add("selectors", selectorsNode);
+        }
+
+        if (uiScreenAsset.InputBindingRows is { } bindingRows)
+        {
+            node.Add("input_binding_rows", SaveUIScreenInputBindingRows(bindingRows));
+        }
+    }
+
+    private static JObject SaveUIScreenInputBindingRows(UIScreenInputBindingRowsData bindingRows)
+    {
+        var imagesNode = new JObject();
+        foreach (var image in bindingRows.ActionImages)
+        {
+            imagesNode[image.Action] = image.Image;
+        }
+
+        var rowsNode = new JArray();
+        foreach (var row in bindingRows.Rows)
+        {
+            var rowNode = new JObject { ["element"] = row.Element, ["button"] = row.Button, ["image"] = row.Image };
+            AddWhenSet(rowNode, "held_marker", row.HeldMarker);
+            AddWhenSet(rowNode, "leave_animation", row.LeaveAnimation);
+            AddWhenSet(rowNode, "enter_animation", row.EnterAnimation);
+            rowsNode.Add(rowNode);
+        }
+
+        return new JObject { ["setting"] = bindingRows.Setting, ["action_images"] = imagesNode, ["rows"] = rowsNode };
+    }
+
+    private static JObject SaveUIScreenSelector(UIScreenSelectorData selector)
+    {
+        var node = new JObject { ["element"] = selector.Element };
+        AddWhenSet(node, "setting", selector.Setting);
+        AddWhenSet(node, "state", selector.State);
+
+        if (!selector.Wrap)
+        {
+            node.Add("wrap", false);
+        }
+
+        var optionsNode = new JArray();
+        foreach (var option in selector.Options)
+        {
+            var optionNode = new JObject { ["value"] = option.Value };
+            AddWhenSet(optionNode, "marker", option.Marker);
+            AddWhenSet(optionNode, "button", option.Button);
+            AddWhenSet(optionNode, "command", option.Command);
+
+            if (option.RequiredGamePad is { } gamePad)
+            {
+                optionNode.Add("available_when", new JObject { ["gamepad_connected"] = gamePad });
+            }
+
+            optionsNode.Add(optionNode);
+        }
+
+        node.Add("options", optionsNode);
+        return node;
+    }
+
+    private static void AddWhenSet(JObject node, string key, string value)
+    {
+        if (!string.IsNullOrWhiteSpace(value))
+        {
+            node.Add(key, value);
+        }
     }
 
     private static JObject SaveUIScreenCommand(UIScreenCommandData command)
@@ -816,6 +944,10 @@ internal static class EditorAssetJsonSerializer
         {
             node.Add("easing", action.Easing);
         }
+
+        AddWhenSet(node, "succeeded_command", action.SucceededCommand);
+        AddWhenSet(node, "failed_command", action.FailedCommand);
+        AddWhenSet(node, "not_found_command", action.NotFoundCommand);
 
         return node;
     }

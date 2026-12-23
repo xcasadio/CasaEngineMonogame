@@ -403,6 +403,11 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0396](0396-effect-anchor-axes-and-mesh-position-tracks.md) | Effect anchors choose the source of their axes, and effect meshes take a position track | Proposed | 2026-12-22 |
 | [ADR-0397](0397-hdr-colours-for-effect-meshes-and-particles.md) | HDR colours for effect meshes and particles | Proposed | 2026-12-22 |
 | [ADR-0403](0403-get-yaw-pitch-roll-is-the-inverse-of-create-from-yaw-pitch-roll.md) | GetYawPitchRoll is the inverse of Quaternion.CreateFromYawPitchRoll | Accepted | 2026-12-23 |
+| [ADR-0404](0404-a-project-chooses-the-gamepads-of-its-ui.md) | A project chooses the gamepads that drive its UI | Accepted | 2026-12-23 |
+| [ADR-0405](0405-a-mono-output-mode-folds-the-final-mix.md) | A mono output mode folds the final mix | Accepted | 2026-12-23 |
+| [ADR-0406](0406-player-settings-are-declared-in-data-and-kept-apart-from-saves.md) | Player settings are declared in data and kept apart from the saves | Accepted | 2026-12-23 |
+| [ADR-0407](0407-a-screen-binds-selectors-to-player-settings.md) | A screen binds selectors to the player settings, and a result chooses the next command | Accepted | 2026-12-23 |
+| [ADR-0408](0408-each-player-has-rebindable-copies-of-the-input-mapping.md) | Each player has a copy of the input mapping, and exchanges its buttons | Accepted | 2026-12-23 |
 
 Renumbering of 2026-11-20: the two local camera records were numbered ADR-0144 and ADR-0145 until origin/main, which had published other decisions under those numbers, was merged. A camera record still written on an unmerged branch follows the same shift of three (0146 becomes 0149, 0147 becomes 0150).
 
@@ -436,3 +441,5 @@ Renumbering of 2026-12-23 (second): origin/main then published the screen animat
 Renumbering of 2026-12-23 (third): the record of the documentation categories, the verification line and the coverage tracker was numbered ADR-0321 on its branch until origin/main, which had published the fog settings record under that number, was merged; it is ADR-0389.
 
 Renumbering of 2026-12-23 (fourth, tenth origin/main integration): origin/main published other decisions under ADR-0388 to ADR-0390 (typed game data, documentation categories, GPU test host); the two local records ADR-0389 (effect anchor axes and mesh position tracks) and ADR-0390 (HDR colours for effect meshes and particles) became ADR-0396 and ADR-0397 before origin/main was merged. Every citation written on the local side follows, and the citations of the origin/main records are unchanged. ADR-0395 keeps its number. The record reserved under ADR-0388 on an unmerged branch (screen fades on the game clock) takes ADR-0398; ADR-0391 to ADR-0394 stay reserved for unmerged branches.
+
+Renumbering of 2026-12-23 (fifth, union of the branches for a data-driven game): origin/main had published other decisions under ADR-0395 to ADR-0397 and ADR-0403, so the records of the merged branches follow ADR-0403. From `xcasadio/input-rebinding`, ADR-0393 (gamepads of the UI) became ADR-0404 and ADR-0395 to ADR-0398 (mono output, player settings, screen settings, rebindable input mapping) became ADR-0405 to ADR-0408.

@@ -68,6 +68,29 @@ public class ProjectSettings
     public string UIInputMapping { get; set; } = string.Empty;
 
     /// <summary>
+    /// Optional id or name of the <c>.buttonsMapping</c> asset that holds the gameplay actions (ADR-0408). The engine gives a
+    /// copy to each player, read on the gamepad of that player. Empty: the actions are the ones code adds to the shared list.
+    /// No user interface, edited directly in the project file.
+    /// </summary>
+    [Category("Gameplay")]
+    public string PlayerInputMapping { get; set; } = string.Empty;
+
+    /// <summary>
+    /// The gamepads that drive the UI (ADR-0404). Null (absent from the project file): the first one. Set, every UI action of
+    /// <see cref="UIInputMapping"/>, which it needs, is read on each of them, whatever gamepad the action names. No user
+    /// interface, edited directly in the project file.
+    /// </summary>
+    [Category("UI")]
+    public UIGamePadSelection UIGamePads { get; set; }
+
+    /// <summary>
+    /// Optional id or name of the <c>.userSettings</c> asset that declares the settings of the player (ADR-0406). Empty: the
+    /// game has none, and no settings file is read. No user interface, edited directly in the project file.
+    /// </summary>
+    [Category("Gameplay")]
+    public string UserSettings { get; set; } = string.Empty;
+
+    /// <summary>
     /// Mutes the <see cref="CasaEngine.Framework.Audio.Mixing.AudioBusNames.Master"/> bus for this
     /// project (ADR-0040). Applied at startup and, in the editor, on every project load; no user
     /// interface, edited directly in the project file.

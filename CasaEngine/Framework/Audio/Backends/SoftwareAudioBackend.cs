@@ -40,7 +40,7 @@ namespace CasaEngine.Framework.Audio.Backends;
 /// backend is unavailable and every call is a silent no-op; waiting on a full ring stops at once.
 /// </para>
 /// </remarks>
-public sealed class SoftwareAudioBackend : IAudioBackend, IStereoVoiceBackend, IPsxSpuHost, IAudioBusBackend, IAudioMeteringBackend, IAudioVoiceModulationBackend, IAudioStreamPositionBackend
+public sealed class SoftwareAudioBackend : IAudioBackend, IStereoVoiceBackend, IPsxSpuHost, IAudioBusBackend, IAudioMeteringBackend, IAudioVoiceModulationBackend, IAudioStreamPositionBackend, IAudioOutputModeBackend
 {
     public const int DefaultVoiceCapacity = 64;
 
@@ -790,6 +790,27 @@ public sealed class SoftwareAudioBackend : IAudioBackend, IStereoVoiceBackend, I
         var wait = new RingWait(_output);
         bool sent;
         while (!(sent = _mixer.TrySetMasterLimiter(limiter)) && wait.Next())
+        {
+        }
+
+        if (!sent)
+        {
+            ReportRingFull();
+        }
+
+        return sent;
+    }
+
+    public bool TrySetOutputMode(AudioOutputMode mode)
+    {
+        if (!IsOutputAlive())
+        {
+            return false;
+        }
+
+        var wait = new RingWait(_output);
+        bool sent;
+        while (!(sent = _mixer.TrySetMonoOutput(mode == AudioOutputMode.Mono)) && wait.Next())
         {
         }
 

@@ -30,13 +30,16 @@ public static class ProjectAudioSettings
     /// Applies the Master mute as <see cref="Apply(AudioMixer, ProjectSettings)" /> does, then the Master limiter state:
     /// <see cref="ProjectSettings.IsMasterLimiterEnabled"/>, or on when the setting is absent (a project opened after one
     /// that switched it off gets it back). The limiter is touched only under a backend with the bus capability, so the
-    /// MonoGame backend does not trigger the "limiter is absent" log.</summary>
+    /// MonoGame backend does not trigger the "limiter is absent" log. The output goes back to stereo: a mono output is a
+    /// choice of the player of one game, and must not stay on the editor when it opens another project (ADR-0405).
+    /// </summary>
     public static void Apply(AudioService service, ProjectSettings projectSettings)
     {
         ArgumentNullException.ThrowIfNull(service);
         ArgumentNullException.ThrowIfNull(projectSettings);
 
         Apply(service.Mixer, projectSettings);
+        service.OutputMode = AudioOutputMode.Stereo;
 
         if (service.Backend is IAudioBusBackend)
         {

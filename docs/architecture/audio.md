@@ -12,9 +12,9 @@ The usage guide is [../engine/audio.md](../engine/audio.md); the mixer, the soun
 
 | Project | Solution | What it holds |
 |---|---|---|
-| `CasaEngine` | `CasaEngine.MonoGame.sln` | the whole runtime: `Framework/Audio/` (91 files), the asset loaders, `AudioSystemComponent`, `SoundEmitterComponent`, `AudioListenerComponent`, the cutscene sound actions |
+| `CasaEngine` | `CasaEngine.MonoGame.sln` | the whole runtime: `Framework/Audio/` (93 files), the asset loaders, `AudioSystemComponent`, `SoundEmitterComponent`, `AudioListenerComponent`, the cutscene sound actions |
 | `CasaEngine.Demos` | `CasaEngine.MonoGame.sln` | `AudioDemo` (`Demos/AudioDemo.cs`, `AudioDemo.Hud.cs`, `AudioDemo.Stress.cs`) |
-| `CasaEngine.Tests` | test project | `CasaEngine.Tests/Audio/` (108 files, namespaces `CasaEngine.Tests.Audio`, `.Output`, `.Psx`, `.Software`, `.Spatial`) |
+| `CasaEngine.Tests` | test project | `CasaEngine.Tests/Audio/` (111 files, namespaces `CasaEngine.Tests.Audio`, `.Output`, `.Psx`, `.Software`, `.Spatial`) |
 | `CasaEngine.Editor` | `CasaEngine.Editor.MonoGame.sln` | the panels: `Controls/AudioMixerPanel.cs`, `AudioProfilerPanel.cs`, `SoundAssetInspectorPanel.cs`, `Runtime/EditorAudioPreviewPlayer.cs`, `Remote/EditorRemoteSoundCommands.cs` |
 | `CasaEngine.EditorServices` | `CasaEngine.Editor.MonoGame.sln` | `Audio/` : `AudioMixerDocument`, `EditorAudioMixerAssetJsonWriter`, `AudioWaveformBuilder`, `SoundBusChoices`, `AudioMixerEffectCatalog`, `AudioMixerSolo` |
 
@@ -36,14 +36,14 @@ The usage guide is [../engine/audio.md](../engine/audio.md); the mixer, the soun
 - NVorbis is used by `Decoding/OggDecoder.cs` only.
 - Dependents: `CasaEngine/Framework/Video/MdecVideoAsset.cs` (the video system) uses `MonoGameAudioBackend.MinStreamingSampleRate` for its frequency bounds, and the video player uses `AudioService.PlayStream`, `GetStreamPlayedFrames` and `TryGetPlayedFrames`; cutscene actions (`PlaySound`, `PlayMusic`, `StopMusic`, `FadeMusic`) call `AudioService` and `MusicPlayer`; the editor panels listed above.
 - Graph limits: the facts of this section come from reading the files and from `rg`, not from a CodeGraph query.
-- Backend capabilities are detected by a type test on the backend, not by a flag: `AudioService`'s constructor casts it to `IAudioBusBackend`, `IAudioMeteringBackend`, `IAudioVoiceModulationBackend` and `IAudioStreamPositionBackend`; `TryCreatePsxSpu` tests `IPsxSpuHost`; `PlayClipStereo` uses `IStereoVoiceBackend`. Three places test a concrete backend type instead. The `AudioService` constructor picks the streaming mode of `MusicPlayer` with `_backend is SoftwareAudioBackend or MonoGameAudioBackend`, so a third real backend would be read inline on the game thread; `AudioProfilerModel.ReadStats` casts to `SoftwareAudioBackend`; `MdecVideoAsset` reads a constant of the MonoGame backend. See [the review](../audits/retrodoc-review-audio.md) (D8).
+- Backend capabilities are detected by a type test on the backend, not by a flag: `AudioService`'s constructor casts it to `IAudioBusBackend`, `IAudioMeteringBackend`, `IAudioVoiceModulationBackend`, `IAudioStreamPositionBackend` and `IAudioOutputModeBackend` (ADR-0405); `TryCreatePsxSpu` tests `IPsxSpuHost`; `PlayClipStereo` uses `IStereoVoiceBackend`. Three places test a concrete backend type instead. The `AudioService` constructor picks the streaming mode of `MusicPlayer` with `_backend is SoftwareAudioBackend or MonoGameAudioBackend`, so a third real backend would be read inline on the game thread; `AudioProfilerModel.ReadStats` casts to `SoftwareAudioBackend`; `MdecVideoAsset` reads a constant of the MonoGame backend. See [the review](../audits/retrodoc-review-audio.md) (D8).
 
 ## Responsibilities
 
 | Type (path under `CasaEngine/Framework/Audio/` unless noted) | Duty |
 |---|---|
 | `AudioService` | voice pool (`VoiceEntry`), ownership, bus routing, fades, priorities and voice stealing, exclusion groups, listener stack, spatial and Doppler modulation, game parameters, snapshots, SPU creation. Game thread only. |
-| `IAudioBackend` and the capability interfaces (`IAudioBusBackend`, `IAudioMeteringBackend`, `IStereoVoiceBackend`, `IAudioVoiceModulationBackend`, `IAudioStreamPositionBackend`, `IPsxSpuHost`) | the platform boundary. The base contract is 2D (volume, pan, pitch) and has no MonoGame type. |
+| `IAudioBackend` and the capability interfaces (`IAudioBusBackend`, `IAudioMeteringBackend`, `IStereoVoiceBackend`, `IAudioVoiceModulationBackend`, `IAudioStreamPositionBackend`, `IAudioOutputModeBackend`, `IPsxSpuHost`) | the platform boundary. The base contract is 2D (volume, pan, pitch) and has no MonoGame type. |
 | `Backends/SoftwareAudioBackend` | voice table (`VoiceSlot`), commands to the mixer, event drain; owner of the `IAudioOutput` and of the SPU source. |
 | `Backends/MonoGameAudioBackend` | pre-allocated `SoundEffectInstance` slots, `DynamicSoundEffectInstance` for streams, 8000 to 48000 Hz for streams. |
 | `Backends/NullAudioBackend` | no device: every call has no effect, `IsAvailable` is false. |
@@ -95,7 +95,7 @@ The class comment of `PsxSpu` still says "Not yet implemented: hosting by the so
 Game thread, once per frame, in the update order `ComponentUpdateOrder.Audio` of `AudioSystemComponent`: `AudioService.Update(elapsedSeconds)`:
 
 1. `AdvanceBusFades`, `AdvanceListener` (velocity of each listener from the poses pushed this frame, active listener = top of the stack);
-2. resync of buses, effects and sends to the backend when `Mixer.Version`, `EffectsVersion` or `SendsVersion` changed; send of the master limiter once;
+2. resync of buses, effects and sends to the backend when `Mixer.Version`, `EffectsVersion` or `SendsVersion` changed; send of the master limiter once, and of the output mode when the last send was refused;
 3. for each voice: release if stopped, push modulation (`UpdateModulation`), advance its fade, or reapply gain on backends without the bus capability;
 4. the SPU port is dropped if disposed;
 5. `Music.Update`, then `StereoVoiceMixer.Update`.
@@ -106,7 +106,7 @@ Audio thread, once per device request: `SoftwareMixer.Render` drains all queued 
 2. mix each active voice, by slot index, into the buffer of its bus (`RenderResident` or `RenderStreaming`);
 3. mix the SPU source into its own bus (`_spu?.MixInto`);
 4. `MixBuses`: buses in topological order (a bus after the ones that feed it); for each, insert effects in insertion order, then the bus gain (ramped over the block), then add into the parent buffer (Master writes to the output), and add post-fader sends into the return buffers;
-5. count overs, run the Master limiter, hard clip to [-1, 1], measure the output, publish the meters.
+5. fold the output to mono when `AudioService.OutputMode` asks for it (ADR-0405), count overs, run the Master limiter, hard clip to [-1, 1], measure the output, publish the meters.
 
 Paths outside this order: voice fades are interpolated on the audio thread but their timeline is held on the game thread (`FadeVoice`); modulation and bus gains are published as last values, not queued; the streaming worker fills rings on its own thread; the SPU applies register writes at the start of each block (see Threading).
 

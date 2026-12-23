@@ -1,0 +1,46 @@
+<Window xmlns="clr-namespace:MGUI.Core.UI.XAML;assembly=MGUI.Core"
+        Left="40" Top="4" Width="240" Height="172" WindowStyle="None" IsCloseButtonVisible="False" CanCloseWindow="False">
+  <StackPanel Orientation="Vertical" Spacing="6" Padding="8">
+    <TextBlock Name="lblButtons" FontFamily="pixel-block" Foreground="White" Text="BUTTONS OF PLAYER 1" />
+    <StackPanel Orientation="Horizontal" Spacing="6">
+      <Button Name="rowX">
+        <TextBlock FontFamily="pixel-block" Foreground="White" Text="X" />
+      </Button>
+      <Image Name="imgX" SourceName="label-attack" Stretch="None" VerticalAlignment="Center" />
+      <TextBlock Name="heldX" FontFamily="pixel-block" Foreground="Yellow" VerticalAlignment="Center" Text="TAKEN" />
+    </StackPanel>
+    <StackPanel Orientation="Horizontal" Spacing="6">
+      <Button Name="rowB">
+        <TextBlock FontFamily="pixel-block" Foreground="White" Text="B" />
+      </Button>
+      <Image Name="imgB" SourceName="label-guard" Stretch="None" VerticalAlignment="Center" />
+      <TextBlock Name="heldB" FontFamily="pixel-block" Foreground="Yellow" VerticalAlignment="Center" Text="TAKEN" />
+    </StackPanel>
+    <StackPanel Orientation="Horizontal" Spacing="6">
+      <Button Name="rowA">
+        <TextBlock FontFamily="pixel-block" Foreground="White" Text="A" />
+      </Button>
+      <Image Name="imgA" SourceName="label-jump" Stretch="None" VerticalAlignment="Center" />
+      <TextBlock Name="heldA" FontFamily="pixel-block" Foreground="Yellow" VerticalAlignment="Center" Text="TAKEN" />
+    </StackPanel>
+    <StackPanel Orientation="Horizontal" Spacing="6">
+      <Button Name="btnSave" CommandName="Save">
+        <TextBlock FontFamily="pixel-block" Foreground="White" Text="SAVE" />
+      </Button>
+      <OverlayPanel VerticalAlignment="Center">
+        <TextBlock Name="msgDone" FontFamily="pixel-block" Foreground="Lime" Opacity="0" Text="DONE" />
+        <TextBlock Name="msgFailed" FontFamily="pixel-block" Foreground="Red" Opacity="0" Text="FAILED" />
+      </OverlayPanel>
+    </StackPanel>
+    <StackPanel Orientation="Horizontal" Spacing="6">
+      <Button Name="btnReset" CommandName="Reset">
+        <TextBlock FontFamily="pixel-block" Foreground="White" Text="RESET" />
+      </Button>
+    </StackPanel>
+    <StackPanel Orientation="Horizontal" Spacing="6">
+      <Button Name="btnBack" CommandName="Back">
+        <TextBlock FontFamily="pixel-block" Foreground="White" Text="BACK" />
+      </Button>
+    </StackPanel>
+  </StackPanel>
+</Window>

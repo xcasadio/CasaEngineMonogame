@@ -10,6 +10,8 @@ public static class Constants
         public const string PlayerStartupSettings = ".gameMode";
         public const string GameplayMode = ".gameplayMode";
         public const string ButtonsMapping = ".buttonsMapping";
+        /// <summary>The settings a project offers its player. See ADR-0406.</summary>
+        public const string UserSettings = ".userSettings";
 
         //asset
         public const string Texture = ".texture";

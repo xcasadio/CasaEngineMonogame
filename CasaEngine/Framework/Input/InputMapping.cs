@@ -44,6 +44,10 @@ public class InputMapping : ObjectBase
     /// </summary>
     public IReadOnlyList<InputBinding> AdditionalBindings => _additionalBindings;
 
+    // Set when the gamepad button changed: it counts as released until it really is, so that a button still held from its
+    // previous action does not press this one.
+    private bool _waitsForButtonRelease;
+
     public InputMapping()
     {
         DeadZone = 0.75f;
@@ -57,14 +61,37 @@ public class InputMapping : ObjectBase
         _isAdditionalBindingHeld.Add(false);
     }
 
+    /// <summary>
+    /// Changes the gamepad button among <see cref="KeyButton"/> and <see cref="AlternativeKeyButton"/> (ADR-0408). The new
+    /// button counts only once it was seen released.
+    /// </summary>
+    internal void RebindGamePadButton(Buttons button)
+    {
+        GamePadInput.GamePadButton = button;
+        _waitsForButtonRelease = true;
+    }
+
+    private KeyButton GamePadInput => KeyButton.InputDevice == InputDevices.GamePad ? KeyButton : AlternativeKeyButton;
+
+    // The wait hides the gamepad button only: a key of the same action still presses it.
+    private bool IsHeld(KeyButton input, KeyboardManager keyboardManager, MouseManager mouseManager, GamePad gamePad)
+        => !(_waitsForButtonRelease && input.InputDevice == InputDevices.GamePad)
+           && input.IsPressed(keyboardManager, mouseManager, gamePad);
+
     internal void Update(KeyboardManager keyboardManager, MouseManager mouseManager, GamePadManager gamePadManager)
     {
         PressedPreviousFrame = Pressed;
 
         if (ButtonBehavior == ButtonBehaviors.DigitalInput)
         {
-            Pressed = KeyButton.IsPressed(keyboardManager, mouseManager, gamePadManager.GetGamePad(GamePadNumber))
-                      || AlternativeKeyButton.IsPressed(keyboardManager, mouseManager, gamePadManager.GetGamePad(GamePadNumber));
+            var gamePad = gamePadManager.GetGamePad(GamePadNumber);
+            if (_waitsForButtonRelease && !gamePad.ButtonPressed(GamePadInput.GamePadButton))
+            {
+                _waitsForButtonRelease = false;
+            }
+
+            Pressed = IsHeld(KeyButton, keyboardManager, mouseManager, gamePad)
+                      || IsHeld(AlternativeKeyButton, keyboardManager, mouseManager, gamePad);
         }
         else if (ButtonBehavior == ButtonBehaviors.AnalogInput)
         {

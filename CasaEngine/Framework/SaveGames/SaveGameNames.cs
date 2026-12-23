@@ -57,11 +57,6 @@ internal static class SaveGameNames
         }
     }
 
-    public static string GetSlotFileName(string slotName)
-    {
-        return slotName + SlotFileExtension;
-    }
-
     /// <summary>
     /// Windows refuses these device names in any case, even followed by an extension ("con.txt").
     /// </summary>
