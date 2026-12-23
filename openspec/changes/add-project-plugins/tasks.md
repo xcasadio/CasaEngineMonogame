@@ -262,10 +262,11 @@ Relecture de `ac43ebc09` par le coordinateur : neuf constats, vérifiés dans le
   - Validation : tests ciblés.
   - Commit : `fix(editor): guard every call into plugin code`
   > Validation (2026-12-24) : gestionnaires de sélection, accesseurs, annuler et rétablir, contenu des panneaux, des documents et des détails passent par des gardes ; une panne répétée n'est écrite qu'une ou deux fois, jamais à chaque image. Les tests neufs échouaient avant la correction (2026-12-24, exécution rouge : 9 échecs attendus), dont les 6 de `PluginCallGuardTests`. Après : tests `CasaEngine.Tests.Plugins`, cycle de vie, détails et poignées 516/516 ; jeu, éditeur et tests compilent sans erreur. Les corrections 7.3 à 7.7 ont été compilées et testées ensemble.
-- [ ] ⏳ 7.4 Résoudre les composants de la même façon dans le jeu et dans l'éditeur, même quand un type ne se charge pas (constat 6).
+- [x] ✅ 7.4 Résoudre les composants de la même façon dans le jeu et dans l'éditeur, même quand un type ne se charge pas (constat 6).
   - Fichiers : `CasaEngine/`, tests.
   - Validation : tests ciblés.
   - Commit : `fix(plugins): look components up the same way in the game and the editor`
+  > Validation (2026-12-24) : le jeu parcourait aussi les dépendances privées, l'éditeur non ; les deux ne voient plus que les modules enregistrés, et un type qui ne se charge pas est ignoré. `PluginComponentLookupTests` : le cas du jeu échouait avant, les 2 passent. Après : tests `CasaEngine.Tests.Plugins`, cycle de vie, détails et poignées 516/516 ; jeu, éditeur et tests compilent sans erreur.
 - [ ] ⏳ 7.5 Arrêter les plugins une fois à la sortie du jeu, avant la libération du contenu (constat 7).
   - Fichiers : `CasaEngine/`, tests.
   - Validation : tests ciblés.

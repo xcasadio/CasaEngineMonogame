@@ -103,6 +103,9 @@ public sealed class PluginAssemblyHost
         return TrustedAssemblyNames.Value.Contains(assemblyName);
     }
 
+    /// <summary>True for the context that holds the modules of a project and their private dependencies.</summary>
+    internal static bool IsPluginContext(AssemblyLoadContext context) => context is PluginLoadContext;
+
     private sealed class PluginLoadContext : AssemblyLoadContext
     {
         private readonly Dictionary<string, Assembly> _modules = new(StringComparer.OrdinalIgnoreCase);

@@ -2,6 +2,7 @@ using System.Reflection;
 using System.Runtime.Loader;
 using CasaEngine.Core.Logging;
 using CasaEngine.Core.Serialization;
+using CasaEngine.Engine.Plugins;
 using CasaEngine.Framework.Common;
 using CasaEngine.Framework.Scene.Entities.Components;
 using Newtonsoft.Json.Linq;
@@ -140,7 +141,7 @@ public static class ElementFactory
         index = new ScriptTypeIndex();
         foreach (var assembly in _scriptAssemblies)
         {
-            foreach (var candidate in assembly.GetTypes())
+            foreach (var candidate in GetLoadableTypes(assembly))
             {
                 if (!IsInstantiableScriptType(candidate))
                 {
@@ -258,7 +259,7 @@ public static class ElementFactory
         var sameShortName = new List<string>();
         foreach (var assembly in _scriptAssemblies)
         {
-            foreach (var candidate in assembly.GetTypes())
+            foreach (var candidate in GetLoadableTypes(assembly))
             {
                 var fullName = candidate.FullName;
                 if (fullName == null)
@@ -377,7 +378,9 @@ public static class ElementFactory
     {
         foreach (var assembly in AppDomain.CurrentDomain.GetAssemblies())
         {
-            if (AssemblyLoadContext.GetLoadContext(assembly)?.IsCollectible == true)
+            // A project plugin counts once it is registered below, in the game as in the editor; its private dependencies never do.
+            var context = AssemblyLoadContext.GetLoadContext(assembly);
+            if (context?.IsCollectible == true || PluginAssemblyHost.IsPluginContext(context))
             {
                 continue;
             }
@@ -393,7 +396,7 @@ public static class ElementFactory
 
     private static Dictionary<string, Type> BuildTypeCache() =>
         GetCandidateAssemblies()
-            .SelectMany(x => x.GetTypes())
+            .SelectMany(GetLoadableTypes)
             .GroupBy(x => x.Name, StringComparer.InvariantCultureIgnoreCase)
             .ToDictionary(g => g.Key, g => g.First(), StringComparer.InvariantCultureIgnoreCase);
 
