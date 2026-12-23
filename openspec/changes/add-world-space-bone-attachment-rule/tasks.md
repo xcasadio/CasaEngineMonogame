@@ -32,7 +32,8 @@ Changement proposé le 2026-12-23, approuvé et lancé par l'auteur le 2026-12-2
 
 ## 4. Démo
 
-- [ ] ⏳ 4.1 Étendre `TextureFlipbookBoneAttachmentDemo` : le personnage tourne sur lui-même ; une entité enfant attachée à la main avec `absolute_rotation` et `absolute_scale` porte un sprite `FaceCamera` décalé dans les axes du monde ; la barre actuelle (position seule) reste pour comparaison. Section de `docs/engine/demos-check-notes.md` mise à jour. Validation : démo lancée une fois, observations notées ; reste 🧪 jusqu'à la recette de l'auteur.
+- [ ] 🧪 4.1 Étendre `TextureFlipbookBoneAttachmentDemo` : le personnage tourne sur lui-même ; une entité enfant attachée à la main avec `absolute_rotation` et `absolute_scale` porte un sprite `FaceCamera` décalé dans les axes du monde ; la barre actuelle (position seule) reste pour comparaison. Section de `docs/engine/demos-check-notes.md` mise à jour. Validation : démo lancée une fois, observations notées ; reste 🧪 jusqu'à la recette de l'auteur.
+  - Fait : `TextureFlipbookBoneAttachmentDemo.cs` (le personnage de gauche tourne à 0,6 rad/s ; attache `RightHandWorld` sur `HandR` avec `AbsoluteRotation` et `AbsoluteScale` ; entité enfant `HandMarker` dont la racine est un `StaticSpriteComponent` `FaceCamera`, `TileSets\player_100.sprite` à l'échelle 0,025, décalé de 1,6 vers le haut du monde ; troisième ligne d'état ; barre jaune gardée), section de `demos-check-notes.md`. Build de `CasaEngine.Demos` sans erreur. Démo lancée en capture automatique (3 s et 6,5 s, images hors dépôt) : sprite au-dessus de la tête, droit, face à la caméra, de même taille vu de côté puis de dos ; barre jaune toujours pendante. Reste 🧪 jusqu'à la recette de l'auteur.
 
 ## 5. Intégration
 

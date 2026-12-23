@@ -1,8 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.Text;
+using CasaEngine.Core.Logging;
 using CasaEngine.Engine.Primitives.ThreeD;
 using CasaEngine.Framework.Application;
+using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Materials.Runtime;
 using CasaEngine.Framework.Rendering.Environment;
 using CasaEngine.Framework.Rendering.Models;
@@ -22,7 +24,9 @@ namespace CasaEngine.Demos.Demos;
 /// The left character loops the step animation "Poses" (the arms are raised sideways). Its right hand carries a bar through a
 /// <see cref="BoneAttachmentComponent"/> that follows the position of the bone only: the bar keeps hanging straight down. Its left
 /// hand is an attachment that follows the whole bone, and a child entity, a small copy of the character, names it with
-/// <see cref="Entity.ParentAttachmentName"/>: it turns with the arm. The right character, a second instance of the same model, loops "Sway" and starts its flipbook
+/// <see cref="Entity.ParentAttachmentName"/>: it turns with the arm. The left character also turns on itself; a third attachment on
+/// its right hand takes its rotation and scale in world space (ADR-0356), and a child entity under it carries a sprite drawn facing
+/// the camera (ADR-0357), placed above the hand along the up axis of the world. The right character, a second instance of the same model, loops "Sway" and starts its flipbook
 /// later, so the two blink independently.
 /// </summary>
 /// <remarks>
@@ -37,6 +41,14 @@ public class TextureFlipbookBoneAttachmentDemo : Demo
     private const string ToggleAction = "TextureFlipbook.Toggle";
     private const string TextureName = "Character";
     private const string LeftHandAttachment = "LeftHand";
+    private const string RightHandWorldAttachment = "RightHandWorld";
+    private const string MarkerSpriteFileName = @"TileSets\player_100.sprite";
+    // The marker sprite is 48 pixels high: about 1.2 units, whatever the scale of the character, since the attachment takes its scale in world space.
+    private const float MarkerScale = 0.025f;
+    // Above the hand, and above the head, along the up axis of the world, whatever the turn of the character and the pose of the arm.
+    private static readonly Vector3 MarkerOffset = new(0f, 1.6f, 0f);
+    // The left character turns on itself, in radians per second.
+    private const float TurnSpeed = 0.6f;
     private const float CharacterScale = 1.5f;
     private const float SecondFlipbookDelaySeconds = 0.8f;
     private const string HoldFrameVariable = "CASAENGINE_TEXTURE_FLIPBOOK_HOLD_FRAME";
@@ -58,6 +70,8 @@ public class TextureFlipbookBoneAttachmentDemo : Demo
     private SkinnedMeshComponent _second;
     private BoneAttachmentComponent _rightHand;
     private BoneAttachmentComponent _leftHand;
+    private BoneAttachmentComponent _rightHandWorld;
+    private float _turn;
     private SkinnedMeshComponent _puppet;
     private int _firstBlink;
     private int _secondBlink;
@@ -72,7 +86,8 @@ public class TextureFlipbookBoneAttachmentDemo : Demo
     public override string Description =>
         "Two instances of one character blink: a region of their texture shows, in turn, faces stored elsewhere in the same " +
         "texture, with a random wait drawn by each component. The left character carries a bar that follows the position of " +
-        "its right hand only and keeps hanging down; a small copy of the character, a child entity attached to its left hand, turns with the arm.";
+        "its right hand only and keeps hanging down; a small copy of the character, a child entity attached to its left hand, turns with the arm. " +
+        "The left character turns on itself, and a sprite attached to its right hand in world space stays above the hand and faces the camera.";
 
     public override IReadOnlyList<DemoControl> Controls { get; } = new[]
     {
@@ -86,6 +101,7 @@ public class TextureFlipbookBoneAttachmentDemo : Demo
         "The text shows the current frame of each flipbook (0 to 3) and the wait drawn for the current cycle.",
         "Left character, right hand (yellow bar): position only, the bar hangs straight down whatever the pose of the arm.",
         "Left character, left hand: a small copy of the character, a child entity attached to the hand, turns with the arm (upside down when the arm is raised).",
+        "Left character, right hand (sprite): an attachment with its rotation and scale in world space carries a child entity whose sprite faces the camera; it stays above the hand, upright and of the same size, while the character turns.",
         "Stopping a flipbook keeps its current frame on screen; playing it again resumes from there.",
     };
 
@@ -127,6 +143,7 @@ public class TextureFlipbookBoneAttachmentDemo : Demo
         _holdFrame = int.TryParse(Environment.GetEnvironmentVariable(HoldFrameVariable), out int holdFrame) ? holdFrame : -1;
         _hudText = string.Empty;
         _hudKey = int.MinValue;
+        _turn = 0f;
 
         var skinnedMesh = game.AssetContentManager.LoadFromFile<SkinnedMesh>(ModelFileName);
         skinnedMesh.Initialize(game.AssetContentManager);
@@ -146,6 +163,13 @@ public class TextureFlipbookBoneAttachmentDemo : Demo
         _leftHand = new BoneAttachmentComponent { Name = LeftHandAttachment, BoneName = "HandL" };
         _first.AddChildComponent(_leftHand);
 
+        // Right hand again: the position of the bone, with the rotation and the scale of the world (ADR-0356); a child entity names it.
+        _rightHandWorld = new BoneAttachmentComponent
+        {
+            Name = RightHandWorldAttachment, BoneName = "HandR", FollowRotation = false, FollowScale = false, AbsoluteRotation = true, AbsoluteScale = true,
+        };
+        _first.AddChildComponent(_rightHandWorld);
+
         var firstEntity = new Entity { Name = "BlinkingCharacter", RootComponent = _first };
         // The child entity is a small copy of the character, held by its head under the left hand. Its model is drawn by its root
         // component: a component nested under the root of a child entity would be placed twice by the parent space (see the
@@ -153,6 +177,7 @@ public class TextureFlipbookBoneAttachmentDemo : Demo
         _puppet = new SkinnedMeshComponent { SkinnedMesh = skinnedMesh, LocalPosition = new Vector3(0f, -PuppetHeight, 0f), LocalScale = new Vector3(PuppetScale) };
         var puppetEntity = new Entity { Name = "HeldPuppet", RootComponent = _puppet, ParentAttachmentName = LeftHandAttachment };
         firstEntity.AddChild(puppetEntity);
+        AddHandMarker(firstEntity);
         world.AddEntity(firstEntity);
 
         // Second instance of the same model: its own flipbook state and seed, started later by Update.
@@ -172,6 +197,9 @@ public class TextureFlipbookBoneAttachmentDemo : Demo
         {
             return;
         }
+
+        _turn += TurnSpeed * (float)gameTime.ElapsedGameTime.TotalSeconds;
+        _first.LocalOrientation = Quaternion.CreateFromAxisAngle(Vector3.Up, _turn);
 
         if (_secondDelay > 0f)
         {
@@ -220,7 +248,7 @@ public class TextureFlipbookBoneAttachmentDemo : Demo
         int secondFrame = _second.GetTextureFlipbookFrame(_secondBlink);
         int firstHold = (int)(_first.GetTextureFlipbookHoldSeconds(_firstBlink) * 100.0);
         int secondHold = (int)(_second.GetTextureFlipbookHoldSeconds(_secondBlink) * 100.0);
-        int key = HashCode.Combine(firstFrame, secondFrame, firstHold, secondHold, _stopped, _rightHand.Status, _leftHand.Status,
+        int key = HashCode.Combine(firstFrame, secondFrame, firstHold, secondHold, _stopped, HashCode.Combine(_rightHand.Status, _leftHand.Status, _rightHandWorld.Status),
             _second.IsTextureFlipbookPlaying(_secondBlink));
         if (key != _hudKey)
         {
@@ -231,7 +259,8 @@ public class TextureFlipbookBoneAttachmentDemo : Demo
             _hudBuilder.Append("right: frame ").Append(secondFrame).Append(", wait ").Append(secondHold / 100f).Append(" s");
             _hudBuilder.Append(_second.IsTextureFlipbookPlaying(_secondBlink) ? "" : " (stopped)").AppendLine();
             _hudBuilder.Append("right hand: ").Append(_rightHand.Status).Append(", position only").AppendLine();
-            _hudBuilder.Append("left hand: ").Append(_leftHand.Status).Append(", whole bone, child entity \"HeldPuppet\"");
+            _hudBuilder.Append("left hand: ").Append(_leftHand.Status).Append(", whole bone, child entity \"HeldPuppet\"").AppendLine();
+            _hudBuilder.Append("right hand, world: ").Append(_rightHandWorld.Status).Append(", rotation and scale of the world, facing sprite");
             _hudText = _hudBuilder.ToString();
         }
 
@@ -254,8 +283,26 @@ public class TextureFlipbookBoneAttachmentDemo : Demo
         _second = null;
         _rightHand = null;
         _leftHand = null;
+        _rightHandWorld = null;
         _puppet = null;
         _game = null;
+    }
+
+    // A child entity under the world-space attachment of the right hand: a sprite that faces the camera, offset in the axes of the world.
+    private static void AddHandMarker(Entity parent)
+    {
+        var assetInfo = AssetCatalog.GetByFileName(MarkerSpriteFileName);
+        if (assetInfo == null)
+        {
+            Logs.WriteWarning($"[TextureFlipbookBoneAttachmentDemo] Sprite asset '{MarkerSpriteFileName}' was not found.");
+            return;
+        }
+
+        var marker = new StaticSpriteComponent
+        {
+            SpriteAssetId = assetInfo.Id, Billboard = SpriteBillboardMode.FaceCamera, LocalPosition = MarkerOffset, LocalScale = new Vector3(MarkerScale),
+        };
+        parent.AddChild(new Entity { Name = "HandMarker", RootComponent = marker, ParentAttachmentName = RightHandWorldAttachment });
     }
 
     private void HoldAtFrame(SkinnedMeshComponent mesh, int flipbook)
