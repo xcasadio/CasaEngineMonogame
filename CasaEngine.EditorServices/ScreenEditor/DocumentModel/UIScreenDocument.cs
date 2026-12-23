@@ -31,6 +31,50 @@ public sealed class UIScreenDocument
         _worldAttachments = attachments.Select(attachment => attachment.Clone()).ToArray();
     }
 
+    /// <summary>
+    /// The attachment of <paramref name="node"/>, or null. A name declared twice designates the first node that has it, as in the
+    /// loaded screen. Allocates nothing.
+    /// </summary>
+    public UIScreenWorldAttachmentData? FindWorldAttachment(UIScreenNode node)
+    {
+        ArgumentNullException.ThrowIfNull(node);
+        if (string.IsNullOrEmpty(node.Name))
+        {
+            return null;
+        }
+
+        foreach (var attachment in _worldAttachments)
+        {
+            if (attachment.Element == node.Name)
+            {
+                return ReferenceEquals(FindFirstNamed(node.Name), node) ? attachment : null;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>The first node named <paramref name="name"/> in document order, or null.</summary>
+    public UIScreenNode? FindFirstNamed(string name) => Root != null ? FindFirstNamed(Root, name) : null;
+
+    private static UIScreenNode? FindFirstNamed(UIScreenNode node, string name)
+    {
+        if (node.Name == name)
+        {
+            return node;
+        }
+
+        for (int i = 0; i < node.Children.Count; i++)
+        {
+            if (FindFirstNamed(node.Children[i], name) is { } found)
+            {
+                return found;
+            }
+        }
+
+        return null;
+    }
+
     // ── Lossless round trip (T4.1, engine ADR-0038 "Lossless editor round trip") ──────────────
     //
     // These fields exist only so the parser and the serializer can cooperate to make an

@@ -2056,6 +2056,8 @@ public partial class GameEditor : Game, IObservableUpdate
                 if (_activeScreenPreviewPanel?.TryApplyPropertyUpdate(nodeId, propName, value) != true)
                     _activeScreenPreviewPanel?.RefreshPreviewOnly();
             };
+            // The preview reads the attachments when it is built.
+            _screenInspectorPanel.WorldAttachmentModified += () => _activeScreenPreviewPanel?.RefreshPreviewOnly();
         }
 
         _screenInspectorContent ??= _screenInspectorPanel.CreateContent();

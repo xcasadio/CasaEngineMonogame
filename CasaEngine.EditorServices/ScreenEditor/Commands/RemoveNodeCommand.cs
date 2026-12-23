@@ -1,9 +1,11 @@
 using CasaEngine.EditorServices.ScreenEditor.DocumentModel;
+using CasaEngine.Framework.UI.MGUI;
 
 namespace CasaEngine.EditorServices.ScreenEditor.Commands;
 
 /// <summary>
-/// Reversible command that removes a <see cref="UIScreenNode"/> from the document.
+/// Reversible command that removes a <see cref="UIScreenNode"/> from the document, with the attachments to the world of the node and
+/// of what it holds (<see cref="UIScreenDocument.WorldAttachments"/>).
 /// </summary>
 public sealed class RemoveNodeCommand : IUIScreenCommand
 {
@@ -14,6 +16,7 @@ public sealed class RemoveNodeCommand : IUIScreenCommand
     private UIScreenNode? _originalParent;
     private int _originalIndex;
     private bool _wasRoot;
+    private IReadOnlyList<UIScreenWorldAttachmentData>? _previousAttachments;
 
     public string Description => $"Delete {_node.ControlType}";
 
@@ -37,6 +40,7 @@ public sealed class RemoveNodeCommand : IUIScreenCommand
     {
         _originalParent = _node.Parent;
         _wasRoot = ReferenceEquals(_document.Root, _node);
+        RemoveAttachments();
 
         if (_wasRoot)
         {
@@ -52,6 +56,11 @@ public sealed class RemoveNodeCommand : IUIScreenCommand
 
     public void Undo()
     {
+        if (_previousAttachments != null)
+        {
+            _document.SetWorldAttachments(_previousAttachments);
+        }
+
         if (_wasRoot)
         {
             _document.SetRoot(_node);
@@ -75,6 +84,31 @@ public sealed class RemoveNodeCommand : IUIScreenCommand
     // ─────────────────────────────────────────────────────────────────────
     //  Helpers
     // ─────────────────────────────────────────────────────────────────────
+
+    /// <summary>Runs before the node leaves the document: the names are those of its nodes.</summary>
+    private void RemoveAttachments()
+    {
+        var attachments = _document.WorldAttachments;
+        var kept = attachments.Where(attachment => !IsInsideNode(_document.FindFirstNamed(attachment.Element))).ToList();
+        _previousAttachments = kept.Count == attachments.Count ? null : attachments;
+        if (_previousAttachments != null)
+        {
+            _document.SetWorldAttachments(kept);
+        }
+    }
+
+    private bool IsInsideNode(UIScreenNode? node)
+    {
+        for (; node != null; node = node.Parent)
+        {
+            if (ReferenceEquals(node, _node))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
 
     private static int IndexOf(UIScreenNode parent, UIScreenNode child)
     {
