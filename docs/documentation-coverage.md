@@ -24,7 +24,7 @@ Living tracker of the documentation of CasaEngine: one row per system, updated i
 | S08 | Save games | `save-games-guide` | in use | verified | n/a | n/a | verified | code, build, tests, demo, manual check missing | — | none | [review](audits/retrodoc-review-save-games-guide.md) | — | ListSlots omits hand-renamed files with a different extension case (D1), logs twice for a locked slot (D2), Delete/Exists rely on File.Exists (D3), the demo lamp is grey for a refused existing file (D4); file-system behaviour of D1-D3 not exercised. |
 | S09 | Assets: catalogue, loading, serialization | `assets` | in use | incomplete | incomplete | missing | n/a |  | — | suspected | [review](audits/retrodoc-review-assets.md) | — | — |
 | S10 | 3D render pipeline | `render-pipeline` | in use | incomplete | n/a | incomplete | n/a |  | — | suspected | [review](audits/retrodoc-review-render-pipeline.md) | — | incomplete-implementation markers (audit, section 6.2) |
-| S11 | Environment, sky and lens flare | `environment-and-sky` | in use | incomplete | n/a | missing | n/a |  | — | none | — | — | — |
+| S11 | Environment, sky and lens flare | `environment-and-sky` | in use | incomplete | n/a | missing | n/a |  | — | none | [review](audits/retrodoc-review-environment-and-sky.md) | — | — |
 | S12 | Materials and shaders | `materials-and-shaders` | in use | incomplete | missing | incomplete | missing |  | — | established | — | — | — |
 | S13 | Static and skinned 3D models | `models` | in use | missing | incomplete | missing | n/a |  | — | established | — | — | incomplete-implementation markers (audit, section 6.2) |
 | S14 | Skeletal animation | `skeletal-animation` | in use | incomplete | incomplete | incomplete | missing |  | — | established | — | — | — |
