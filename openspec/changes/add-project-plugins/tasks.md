@@ -231,11 +231,12 @@ Fichiers partagés : `tasks.md` (chaque tâche ne modifie que ses lignes). Chaqu
   - Validation : chaque extrait vient du sample ; `bash Tools/check-docs.sh --strict` ; relecture indépendante (skill `documentation-review`).
   - Commit : `docs(plugins): document project and editor plugins`
   > Validation (2026-12-23) : extraits pris dans le sample ; liens, ancres et index vérifiés par un script ; image prise dans l'éditeur. `Tools/check-docs.sh --strict` est lancé sur l'état final (6.4). La relecture indépendante reste à faire : la ligne S36 de `documentation-coverage.md` est `incomplete`.
-- [ ] ⏳ 6.3 Écrire `docs/tutorials/project-plugin.md` : créer un plugin à deux parties, le compiler, le recharger, le livrer.
+- [x] ✅ 6.3 Écrire `docs/tutorials/project-plugin.md` : créer un plugin à deux parties, le compiler, le recharger, le livrer.
   - Dépend de : 6.2.
   - Fichiers : ce tutoriel, `docs/tutorials/README.md`, `docs/documentation-coverage.md`.
   - Validation : parcours suivi une fois depuis un projet neuf ; `bash Tools/check-docs.sh --strict`.
   - Commit : `docs(tutorials): add the project plugin tutorial`
+  > Validation (2026-12-23) : tutoriel suivi une fois depuis une copie neuve d'`EmptyProject` (commande distante et plugin d'essai qui appuie sur `Build Scripts`, aucun clic à la souris), copie livrée lancée dans le launcher. Premier essai : le composant montait suivant Z, l'axe de la caméra par défaut, donc rien ne montait à l'écran ; il monte maintenant suivant Y, et le parcours a été refait. `Tools/check-docs.sh --strict` est lancé sur l'état final (6.4).
 - [ ] ⏳ 6.4 Validation finale : builds des deux solutions, suite de tests par groupes sous le chien de garde, `openspec validate --all`, relecture indépendante du code.
   - Dépend de : toutes les tâches.
   - Fichiers : `tasks.md` seulement ; un défaut trouvé donne une tâche ajoutée ici.
