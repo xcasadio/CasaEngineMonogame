@@ -28,3 +28,16 @@ L'éditeur SHALL, quand la racine est enveloppée par une duplication, un collag
 
 - **WHEN** un écran avec des commentaires a sa racine dupliquée puis est enregistré
 - **THEN** les commentaires sont dans le fichier
+
+## MODIFIED Requirements
+
+### Requirement: Limites connues de la sérialisation
+
+L'éditeur SHALL, pour un nœud déplacé vers un autre parent ou ajouté dans l'éditeur, le réécrire sans la mise en forme d'origine (attributs triés par nom, namespace par défaut `clr-namespace:MGUI.Core.UI.XAML;assembly=MGUI.Core`) ; les commentaires que contenait un nœud déplacé vers un autre parent sont perdus, et une balise fermante est toujours réécrite `</nom>`. L'enveloppe de la racine fait exception : l'ancienne racine est déplacée telle quelle.
+
+Source : `docs/editor/ui-screen-editor/xaml-support-matrix.md`
+
+#### Scenario: Déplacement vers un autre parent
+
+- **WHEN** un nœud contenant un commentaire est déplacé sous un autre parent
+- **THEN** il est réécrit sans mise en forme d'origine et le commentaire est perdu

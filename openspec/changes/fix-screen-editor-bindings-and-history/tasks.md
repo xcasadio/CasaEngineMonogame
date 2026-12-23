@@ -13,7 +13,10 @@ Validation commune : `dotnet build CasaEngine.Editor.MonoGame.sln`, tests ciblé
   - Fichiers : `UIScreenPreviewPanel.cs` (`LoadAsset` signale le remplacement ; `GameEditor` y branche déjà `ForgetScreenHistory`).
   - Échec avant correctif (2026-12-23) : `LoadAsset_OfAScreenAlreadyShown_…` rouge. Après : `UIScreenPreviewPanelTests` 50/50.
   - 🧪 À la main : modifier un écran, enregistrer, le rouvrir depuis le Content Browser ; Ctrl+Z ne fait rien et l'onglet n'a pas d'astérisque.
-- [ ] ⏳ 3. Commentaires à l'enveloppe de la racine. Commit : `fix(screen-editor): keep xaml comments when the root is wrapped`.
+- [ ] 🧪 3. Commentaires à l'enveloppe de la racine. Commit : `fix(screen-editor): keep xaml comments when the root is wrapped`.
+  - Fichiers : `UIScreenXamlSerializer.cs` (design, décision 3).
+  - Échec avant correctif (2026-12-23) : 5 cas de `UIScreenRootWrapperCommentsTests` sur 5 rouges. L'ajout sous une racine feuille écrivait en plus un `TextBlock` racine portant les attributs et les enfants de l'enveloppe. Après : 970/970 sur `ScreenEditor.`, `UIScreen*`, `UI.` et `InspectorPendingEditTests`, hors `Graphics` ; build de `CasaEngine.Editor.MonoGame.sln` sans erreur.
+  - 🧪 À la main : dupliquer la racine `StackPanel` d'un écran commenté, enregistrer, relire le fichier et rouvrir l'écran.
 
 ## Points ouverts
 
