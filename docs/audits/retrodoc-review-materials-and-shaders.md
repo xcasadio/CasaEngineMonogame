@@ -203,7 +203,7 @@ Aucune relevée à la lecture. `LegacySkyCube.fx` parle d'un « race world » et
 
 ### 3.1 Constatés à la lecture
 
-#### X1 — Ouverture d'un `.material` écrite deux fois
+### X1 — Ouverture d'un `.material` écrite deux fois
 
 - Fichiers : `CasaEngine.Editor/GameEditor.cs:7544-7584` ; `CasaEngine.Editor/Controls/MaterialAssetInspectorPanel.cs:822-861`, `:495-545`
 - Symboles : `GameEditor.TryLoadMaterialAsset`, `MaterialAssetInspectorPanel.TryLoadMaterialAsset`, `ResolveMaterialAsset`
@@ -211,7 +211,7 @@ Aucune relevée à la lecture. `LegacySkyCube.fx` parle d'un « race world » et
 - Dépendants : éditeur de matériaux, commandes distantes `material.*`.
 - Piste : une seule méthode de chargement d'éditeur qui journalise (voir D4).
 
-#### X2 — Deux formats et deux sérialisations de matériau
+### X2 — Deux formats et deux sérialisations de matériau
 
 - Fichiers : `MaterialBase.cs`, `LitDiffuseMaterial.cs`, `UnlitTextureMaterial.cs` (`.Load`, champ `type`) et `EditorAssetJsonSerializer.cs:1103-1170` ; `MaterialAsset.cs` et `MaterialAssetJsonSerializer.cs` (champ `definition_id`)
 - Symboles : `MaterialBase.Load`, `SaveMaterialBase` ; `MaterialAssetJsonSerializer.Load` ; tables d'états de `MaterialBase` recopiées par `MaterialAsset.Allowed*`
@@ -219,7 +219,7 @@ Aucune relevée à la lecture. `LegacySkyCube.fx` parle d'un « race world » et
 - Dépendants : S12, S8 (assets), éditeur.
 - Piste : retirer l'ancien chemin après confirmation qu'aucun fichier ne l'utilise ; une table d'états unique.
 
-#### X3 — Deux suivis de dépendances et deux surveillances de shaders
+### X3 — Deux suivis de dépendances et deux surveillances de shaders
 
 - Fichiers : `CasaEngine.Shaders/ShaderDependencyIndex.cs` ; `ProjectEffectCache.cs` ; `CasaEngine.Editor/Runtime/EditorShaderSourceHotReloadService.cs` ; `EditorProjectEffectService.cs`
 - Symboles : `ShaderDependencyIndex` (regex sur `#include`), `ProjectEffectCache` (lignes « Dependency: » de mgfxc)
@@ -227,7 +227,7 @@ Aucune relevée à la lecture. `LegacySkyCube.fx` parle d'un « race world » et
 - Dépendants : rechargement à chaud de l'éditeur.
 - Piste : un seul suivi des dépendances, celui de mgfxc étant le plus exact.
 
-#### X4 — Noms de techniques LitForward et LitPbr codés à quatre endroits
+### X4 — Noms de techniques LitForward et LitPbr codés à quatre endroits
 
 - Fichiers : `ShaderVariantLibrary.cs:219-243` ; `LitPbrMaterial.cs` ; `LitDiffuseMaterial.cs` ; `StaticMeshRendererComponent.cs:241-258`
 - Symboles : `ResolveLitPbrTechnique`, `ResolveLitForwardTechnique`, `LitPbrMaterial.GetTechniqueName`, `LitDiffuseMaterial.GetTechniqueName`, `ValidateLitPbrTechniques`
@@ -235,7 +235,7 @@ Aucune relevée à la lecture. `LegacySkyCube.fx` parle d'un « race world » et
 - Dépendants : S10 (pipeline), S13 (modèles).
 - Piste : une table unique des techniques par effet, consommée aussi par la validation (lien avec D1 et D2).
 
-#### X5 — `CompiledMaterial` recopie les états de rendu de `MaterialBase`
+### X5 — `CompiledMaterial` recopie les états de rendu de `MaterialBase`
 
 - Fichiers : `CompiledMaterial.cs` ; `MaterialBase.cs` ; `MaterialCompiler.cs:62-78`
 - Symboles : `MaterialCompiler.CompileBoth`
@@ -243,7 +243,7 @@ Aucune relevée à la lecture. `LegacySkyCube.fx` parle d'un « race world » et
 - Dépendants : S10 : D13 de `retrodoc-review-render-pipeline.md` (`item.Material.Queue` contre `item.Queue`).
 - Piste : une seule source des états de rendu.
 
-#### X6 — Transparence déduite à trois endroits
+### X6 — Transparence déduite à trois endroits
 
 - Fichiers : `MaterialRenderStateResolver.cs` ; `MaterialBase.cs` et `MaterialShaderCapabilities.cs` ; `MaterialInstancePropertyBlockMapper.cs:232`
 - Symboles : `MaterialRenderStateResolver.Resolve` (`>= Transparent`), `MaterialBase.IsEffectivelyTransparent` (`DiffuseColor.A`, `BaseColor.A`, `Alpha`), `CanApplyUnlitAlphaOverride` (`Queue == RenderQueue.Transparent`)
@@ -251,7 +251,7 @@ Aucune relevée à la lecture. `LegacySkyCube.fx` parle d'un « race world » et
 - Dépendants : S10.
 - Piste : une seule règle, rattachée au D13 du pipeline.
 
-#### X7 — Deux registres pour les mêmes wrappers de shaders intégrés
+### X7 — Deux registres pour les mêmes wrappers de shaders intégrés
 
 - Fichiers : `StaticMeshRendererComponent.cs:156-159`, `:167-170` ; `EffectiveShaderResolver.cs` ; `BuiltInShaderCatalog.cs:9-12`
 - Symboles : `ShaderManager.RegisterShader`, `RenderShaderSelector.RegisterShader`
@@ -263,14 +263,14 @@ Déjà consignés, non réécrits : X2 et C1 de `retrodoc-review-sprites.md` (sh
 
 ### 3.2 Candidats
 
-#### C1 — `LegacySkyCube.fx` et `SkyCubemap.fx`
+### C1 — `LegacySkyCube.fx` et `SkyCubemap.fx`
 
 - Fichiers : `CasaEngine/Content/Shaders/LegacySkyCube.fx`, `SkyCubemap.fx`
 - Preuve : deux ciels cubiques ; le premier n'est chargé par aucun code C# hors tests (`rg`), son commentaire parle d'un « race world » (lignes 30-31).
 - Dépendants : S11 (environnement) si un contenu l'utilise encore.
 - Piste : demander à l'auteur si un contenu en dépend, sinon le retirer du `Content.mgcb`.
 
-#### C2 — Macros de modèle de shader redéfinies
+### C2 — Macros de modèle de shader redéfinies
 
 - Fichiers : `DebugSolidColor.fx`, `DebugPrimitiveColor.fx`, `Macros.fxh`
 - Preuve : les deux shaders de debug redéfinissent leurs propres macros de modèle au lieu d'inclure `Macros.fxh` (voir D14).
