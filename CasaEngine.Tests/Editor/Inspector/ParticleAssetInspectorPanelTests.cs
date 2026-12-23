@@ -1276,7 +1276,7 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
         pickers[0].Value = new Vector3(3f, 1.5f, 0f);
         ColorGradientKey edited = rig.Emitter(0).Simulation.ColorOverLifetime.ColorKeys[0];
         Assert.Equal(3f, edited.Intensity);
-        Assert.Equal(new Color(new Vector3(1f, 0.5f, 0f)) { A = 200 }, edited.Color);
+        Assert.Equal(new Color(255, 128, 0, 200), edited.Color);
         Assert.Equal(0f, edited.Time);
 
         // Moving a key and adding one keep the intensity.
@@ -1305,7 +1305,31 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
         ParticleAssetInspectorPanel.SplitHdr(new Vector3(r, g, b), 77, out Color color, out float k);
 
         Assert.Equal(intensity, k);
-        Assert.Equal(new Color(new Vector3(baseR, baseG, baseB)) { A = 77 }, color);
+        Assert.Equal(new Color((int)MathF.Round(baseR * 255f), (int)MathF.Round(baseG * 255f), (int)MathF.Round(baseB * 255f), 77), color);
         Assert.InRange(Vector3.Distance(Vector3.Max(new Vector3(r, g, b), Vector3.Zero), ParticleAssetInspectorPanel.HdrValue(new ColorGradientKey(0f, color, k))), 0f, 0.01f * k);
+    }
+
+    /// <summary>
+    /// A key shown by the picker and committed without change keeps its light to the 8-bit level: every key of intensity 1 comes
+    /// back the same, and a key whose colour times its intensity is a whole 8-bit colour, such as (96, 64, 24) × 2, comes back as
+    /// that colour with the intensity 1.
+    /// </summary>
+    [Fact]
+    public void A_Key_Committed_Without_Change_Keeps_Its_Light()
+    {
+        for (int level = 0; level <= 255; level++)
+        {
+            var key = new ColorGradientKey(0f, new Color(level, 255 - level, level / 2, 40), 1f);
+            ParticleAssetInspectorPanel.SplitHdr(ParticleAssetInspectorPanel.HdrValue(key), key.Color.A, out Color color, out float intensity);
+            Assert.Equal((key.Color, 1f), (color, intensity));
+        }
+
+        ParticleAssetInspectorPanel.SplitHdr(
+            ParticleAssetInspectorPanel.HdrValue(new ColorGradientKey(0f, new Color(96, 64, 24, 255), 2f)), 255, out Color doubled, out float one);
+        Assert.Equal((new Color(192, 128, 48, 255), 1f), (doubled, one));
+
+        ParticleAssetInspectorPanel.SplitHdr(
+            ParticleAssetInspectorPanel.HdrValue(new ColorGradientKey(0f, new Color(255, 128, 0, 255), 3f)), 255, out Color bright, out float three);
+        Assert.Equal((new Color(255, 128, 0, 255), 3f), (bright, three));
     }
 }

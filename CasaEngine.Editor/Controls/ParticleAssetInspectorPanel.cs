@@ -2370,14 +2370,17 @@ public sealed class ParticleAssetInspectorPanel : IDisposable
 
     /// <summary>
     /// Splits an HDR value of the picker into the 8-bit colour and the intensity of a colour key (ADR-0363): the intensity is the
-    /// largest channel, at least 1, and the colour is the value divided by it. The alpha of the key is kept.
+    /// largest channel, at least 1, and the colour is the value divided by it, rounded to the nearest 8-bit level. The alpha of
+    /// the key is kept. The split is the one form of a value, as the intensity of an HDR picker is derived from the value: a
+    /// value whose channels are all 1 or less has the intensity 1, so a key (96, 64, 24) × 2 edited without change becomes
+    /// (192, 128, 48) × 1, the same light, and needs no intensity in the file.
     /// </summary>
     internal static void SplitHdr(Vector3 value, byte alpha, out Color color, out float intensity)
     {
         value = Vector3.Max(value, Vector3.Zero);
         intensity = MathF.Max(1.0f, MathF.Max(value.X, MathF.Max(value.Y, value.Z)));
-        Vector3 baseColor = Vector3.Clamp(value / intensity, Vector3.Zero, Vector3.One);
-        color = new Color(baseColor) { A = alpha };
+        Vector3 baseColor = Vector3.Clamp(value / intensity, Vector3.Zero, Vector3.One) * 255.0f;
+        color = new Color((int)MathF.Round(baseColor.X), (int)MathF.Round(baseColor.Y), (int)MathF.Round(baseColor.Z), (int)alpha);
     }
 
     private static ColorGradientKey GetColorKeyOrFallback(ColorGradient gradient, int keyIndex, ColorGradientKey fallback)
