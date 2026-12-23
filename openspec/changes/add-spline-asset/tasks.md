@@ -42,7 +42,7 @@ En parallèle : 1.2 et 2.1 ; puis 2.2, 2.3 et 3.1 ; puis 3.2 et 4.1. La tâche 5
 
 ## 1. Données et changements (lot A)
 
-- [ ] ⏳ 1.1 Créer `Spline` avec ses points, son mode, son état fermé, `Revision`, `Changed`, `BeginEdit` et `SplineEditSession`, `Clone`, `CopyFrom` et `ContentEquals` (design, « Contrat public », décisions 1 et 7). La classe est `partial`. Le calcul des voisins d'un segment y vit, pour être commun à 1.2 et 2.1.
+- [x] ✅ 1.1 Créer `Spline` avec ses points, son mode, son état fermé, `Revision`, `Changed`, `BeginEdit` et `SplineEditSession`, `Clone`, `CopyFrom` et `ContentEquals` (design, « Contrat public », décisions 1 et 7). La classe est `partial`. Le calcul des voisins d'un segment y vit, pour être commun à 1.2 et 2.1.
 
   Validation, `CasaEngine.Tests/Splines/SplineEditingTests.cs` :
   - nombre de segments pour 0, 1, 2 et N points, ouverte et fermée ;
@@ -54,7 +54,9 @@ En parallèle : 1.2 et 2.1 ; puis 2.2, 2.3 et 3.1 ; puis 3.2 et 4.1. La tâche 5
   Build moteur et tests Splines verts.
   Commit : `feat(splines): add the spline curve with revision and edit session`
 
-- [ ] ⏳ 1.2 Ajouter les canaux, les plages et les marqueurs, leur évaluation (`EvaluateChannel`, `IsInRange`), et la règle de déplacement quand les points changent (design, décisions 4 et 5). Étendre `Clone`, `CopyFrom`, `ContentEquals` et l'annulation à ces données.
+  > Validation (2026-12-23) : `dotnet build CasaEngine.MonoGame.sln` : 0 erreur. Tests Splines : 26 réussis sur 26. Précision au contrat : `Commit` et `Cancel` sur une session déjà fermée lèvent `InvalidOperationException` ; `Dispose` est alors sans effet.
+
+- [x] ✅ 1.2 Ajouter les canaux, les plages et les marqueurs, leur évaluation (`EvaluateChannel`, `IsInRange`), et la règle de déplacement quand les points changent (design, décisions 4 et 5). Étendre `Clone`, `CopyFrom`, `ContentEquals` et l'annulation à ces données.
 
   Validation, `CasaEngine.Tests/Splines/SplineDataTests.cs` :
   - chaque scénario de la spec sur les canaux, les plages, les marqueurs et les données conservées ;
@@ -66,9 +68,11 @@ En parallèle : 1.2 et 2.1 ; puis 2.2, 2.3 et 3.1 ; puis 3.2 et 4.1. La tâche 5
   Build moteur et tests Splines verts.
   Commit : `feat(splines): add named channels, ranges and markers`
 
+  > Validation (2026-12-23) : `dotnet build CasaEngine.MonoGame.sln` : 0 erreur. Tests Splines : 53 réussis sur 53. Précisions : la fin d'un segment et le début du suivant sont le même endroit pour `IsInRange` ; un canal en palier rend la valeur du point d'arrivée à `t = 1` ; une plage qui couvre toute une courbe fermée continue de la couvrir quand un point est inséré ou retiré (la règle seule pouvait la réduire à un point).
+
 ## 2. Évaluation (lot B)
 
-- [ ] ⏳ 2.1 Ajouter `EvaluatePosition`, `EvaluateDerivative` et `TryEvaluateDirection` pour les trois modes. Le mode Catmull-Rom appelle `Vector3.CatmullRom` (design, décisions 2 et 3).
+- [x] ✅ 2.1 Ajouter `EvaluatePosition`, `EvaluateDerivative` et `TryEvaluateDirection` pour les trois modes. Le mode Catmull-Rom appelle `Vector3.CatmullRom` (design, décisions 2 et 3).
 
   Validation, `CasaEngine.Tests/Splines/SplineEvaluationTests.cs` :
   - courbe fermée de points irréguliers à grandes coordonnées, échantillonnée à `i / (float)n` : mêmes bits que l'appel direct à MonoGame ;
@@ -81,7 +85,9 @@ En parallèle : 1.2 et 2.1 ; puis 2.2, 2.3 et 3.1 ; puis 3.2 et 4.1. La tâche 5
   Build moteur et tests Splines verts.
   Commit : `feat(splines): evaluate linear, Catmull-Rom and Bezier segments`
 
-- [ ] ⏳ 2.2 Ajouter la longueur d'arc et les conversions entre distance et position (design, décision 6).
+  > Validation (2026-12-23) : `dotnet build CasaEngine.MonoGame.sln` : 0 erreur. Tests Splines : 75 réussis sur 75, dont le contrôle négatif d'un bit et trois résultats figés. Précision : la direction est aussi refusée à un point de Bézier dont la tangente est nulle de ce côté.
+
+- [x] ✅ 2.2 Ajouter la longueur d'arc et les conversions entre distance et position (design, décision 6).
 
   Validation, `CasaEngine.Tests/Splines/SplineArcLengthTests.cs` :
   - longueur exacte d'un tracé linéaire, à la précision du `float` ;
@@ -91,6 +97,8 @@ En parallèle : 1.2 et 2.1 ; puis 2.2, 2.3 et 3.1 ; puis 3.2 et 4.1. La tâche 5
 
   Build moteur et tests Splines verts.
   Commit : `feat(splines): add arc length queries`
+
+  > Validation (2026-12-23) : `dotnet build CasaEngine.MonoGame.sln` : 0 erreur. Tests Splines : 161 réussis sur 161. Correction technique : avec une corde par valeur de la table, une courbe de Bézier très tournante du test dépassait la tolérance (1,7e-4). La table garde 64 valeurs par segment, mais chacune est mesurée sur deux cordes, soit 128 cordes par segment ; la tolérance de 1e-4 est alors tenue.
 
 - [ ] ⏳ 2.3 Ajouter `SplitSegment` et `ComputeSmoothTangents` (design, décision 5).
 
@@ -106,7 +114,7 @@ En parallèle : 1.2 et 2.1 ; puis 2.2, 2.3 et 3.1 ; puis 3.2 et 4.1. La tâche 5
 
 ## 3. Asset (lot C)
 
-- [ ] ⏳ 3.1 Ajouter `SplineAsset`, `SplineAssetLoader`, l'extension `.spline` et son enregistrement dans `AssetLoaderRegistry` (design, « Format `.spline` »).
+- [x] ✅ 3.1 Ajouter `SplineAsset`, `SplineAssetLoader`, l'extension `.spline` et son enregistrement dans `AssetLoaderRegistry` (design, « Format `.spline` »).
 
   Validation, `CasaEngine.Tests/Splines/SplineAssetLoadTests.cs` :
   - l'exemple du design se charge avec toutes ses valeurs ; le fichier minimal prend les valeurs par défaut ;
@@ -117,7 +125,9 @@ En parallèle : 1.2 et 2.1 ; puis 2.2, 2.3 et 3.1 ; puis 3.2 et 4.1. La tâche 5
   Build moteur et tests Splines verts.
   Commit : `feat(assets): load .spline assets`
 
-- [ ] ⏳ 3.2 Écrire l'asset dans `CasaEngine.EditorServices/Splines/EditorSplineAssetJsonWriter.cs`, avec l'écriture exacte des `float` (design, décision 9). Ajouter le cas dans `EditorAssetJsonSerializer` et l'extension dans `AssetPreviewClassifier`.
+  > Validation (2026-12-23) : `dotnet build CasaEngine.MonoGame.sln` : 0 erreur. Tests Splines : 119 réussis sur 119, dont 34 cas de champ invalide.
+
+- [x] ✅ 3.2 Écrire l'asset dans `CasaEngine.EditorServices/Splines/EditorSplineAssetJsonWriter.cs`, avec l'écriture exacte des `float` (design, décision 9). Ajouter le cas dans `EditorAssetJsonSerializer` et l'extension dans `AssetPreviewClassifier`.
 
   Validation, `CasaEngine.Tests/Splines/SplineAssetRoundTripTests.cs` :
   - aller-retour bit à bit de `0x15AE43FD`, -0, la plus petite valeur dénormalisée, `float.MaxValue` et 100 000 motifs finis tirés avec une graine fixe ;
@@ -129,9 +139,11 @@ En parallèle : 1.2 et 2.1 ; puis 2.2, 2.3 et 3.1 ; puis 3.2 et 4.1. La tâche 5
   Builds moteur et éditeur, tests Splines et `AssetPreviewTests` verts.
   Commit : `feat(editor): write .spline assets with exact floats`
 
+  > Validation (2026-12-23) : `dotnet build` de `CasaEngine.MonoGame.sln` et de `CasaEngine.Editor.MonoGame.sln` : 0 erreur. Tests Splines et `AssetPreviewTests` : 211 réussis sur 211, dont 100 008 `float` relus sans aucune différence et le contrôle négatif de `Save(Vector3)`.
+
 ## 4. Composant (lot D)
 
-- [ ] ⏳ 4.1 Ajouter `SplineComponent` (design, décision 10).
+- [x] ✅ 4.1 Ajouter `SplineComponent` (design, décision 10).
 
   Validation, `CasaEngine.Tests/Splines/SplineComponentTests.cs`, sur le modèle de `StaticModelComponentAssetHandleTests` :
   - chaque scénario de la spec sur le placement, les changements relayés et la courbe propre à une instance ;
@@ -143,6 +155,8 @@ En parallèle : 1.2 et 2.1 ; puis 2.2, 2.3 et 3.1 ; puis 3.2 et 4.1. La tâche 5
 
   Builds moteur et éditeur, tests Splines verts.
   Commit : `feat(scene): add SplineComponent`
+
+  > Validation (2026-12-23) : `dotnet build` de `CasaEngine.MonoGame.sln` et de `CasaEngine.Editor.MonoGame.sln` : 0 erreur. Tests Splines : 133 réussis sur 133. Précisions : la première courbe reçue à l'entrée dans un monde est signalée comme un remplacement (`Committed`) ; à `Detach` la révision augmente mais aucun événement n'est levé ; sans courbe, `EvaluateWorldPosition` lève `InvalidOperationException` et `TryEvaluateWorldDirection` rend `false`.
 
 ## 5. Démo et documentation (lots E et F)
 
