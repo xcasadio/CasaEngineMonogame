@@ -251,7 +251,7 @@ public class GameInstanceLifecycleTests
         long least = long.MaxValue;
         for (int i = 0; i < 50; i++)
         {
-            long before = GC.GetAllocatedBytesForCurrentThread();
+            long before = AllocationWindow.Start();
             update(time);
             least = Math.Min(least, GC.GetAllocatedBytesForCurrentThread() - before);
         }
