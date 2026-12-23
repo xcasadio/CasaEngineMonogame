@@ -1,4 +1,5 @@
 using CasaEngine.Framework.Animations;
+using CasaEngine.Framework.Audio;
 using Microsoft.Xna.Framework;
 
 namespace CasaEngine.Framework.Assets.Animations;
@@ -63,7 +64,10 @@ public static class AnimationAssetDataConverter
             for (var eventIndex = 0; eventIndex < animationClip.EventTrack.Count; eventIndex++)
             {
                 var keyframe = animationClip.EventTrack.GetKeyframe(eventIndex);
-                animationClipAsset.Events.Add(new AnimationEventAsset(keyframe.TimeSeconds, keyframe.EventName));
+                animationClipAsset.Events.Add(new AnimationEventAsset(keyframe.TimeSeconds, keyframe.EventName)
+                {
+                    Sound = CreateEventSoundAsset(keyframe.Sound),
+                });
             }
         }
 
@@ -90,6 +94,20 @@ public static class AnimationAssetDataConverter
     }
 
     public static AnimationClip CreateAnimationClip(AnimationClipAsset animationClipAsset, SkeletonDefinition skeletonDefinition)
+        => CreateAnimationClip(animationClipAsset, skeletonDefinition, null);
+
+    /// <summary>
+    /// Builds the runtime clip of <paramref name="animationClipAsset"/>. The <c>sound</c> of each event is validated
+    /// (ADR-0362: a valid <c>sound_asset_id</c>, a finite volume of zero or more, a bone of the skeleton) and
+    /// <paramref name="soundAssetResolver"/>, when given, provides its loaded <see cref="SoundAsset"/> (null when it
+    /// could not be loaded).
+    /// </summary>
+    /// <exception cref="InvalidOperationException">A joint track or an event sound is invalid; the message names
+    /// the clip, the event and the key.</exception>
+    public static AnimationClip CreateAnimationClip(
+        AnimationClipAsset animationClipAsset,
+        SkeletonDefinition skeletonDefinition,
+        Func<Guid, SoundAsset> soundAssetResolver)
     {
         ArgumentNullException.ThrowIfNull(animationClipAsset);
         ArgumentNullException.ThrowIfNull(skeletonDefinition);
@@ -115,6 +133,10 @@ public static class AnimationAssetDataConverter
             jointTracks.Add(new JointAnimationTrack(jointIndex, translationTrack, rotationTrack, scaleTrack));
         }
 
+        var clipName = string.IsNullOrWhiteSpace(animationClipAsset.Name)
+            ? "AnimationClip"
+            : animationClipAsset.Name;
+
         AnimationEventTrack eventTrack = null;
         if (animationClipAsset.Events.Count > 0)
         {
@@ -122,16 +144,78 @@ public static class AnimationAssetDataConverter
             for (var eventIndex = 0; eventIndex < animationClipAsset.Events.Count; eventIndex++)
             {
                 var animationEvent = animationClipAsset.Events[eventIndex];
-                eventKeyframes[eventIndex] = new AnimationEventKeyframe(animationEvent.TimeSeconds, animationEvent.EventName);
+                eventKeyframes[eventIndex] = CreateEventKeyframe(animationEvent, skeletonDefinition, clipName, soundAssetResolver);
             }
 
             eventTrack = new AnimationEventTrack(eventKeyframes);
         }
 
-        var clipName = string.IsNullOrWhiteSpace(animationClipAsset.Name)
-            ? "AnimationClip"
-            : animationClipAsset.Name;
         return new AnimationClip(clipName, skeletonDefinition, jointTracks, animationClipAsset.DurationSeconds, eventTrack, animationClipAsset.LoopPeriodSeconds);
+    }
+
+    /// <summary>
+    /// Builds the runtime keyframe of a file event, its <c>sound</c> validated against <paramref name="skeletonDefinition"/>
+    /// (ADR-0362). Shared by the clips of a <c>.skeletonAnim</c> and the <c>animation_events</c> of a <c>.model</c>.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The sound is invalid; the message names the clip, the event and the key.</exception>
+    public static AnimationEventKeyframe CreateEventKeyframe(
+        AnimationEventAsset animationEvent,
+        SkeletonDefinition skeletonDefinition,
+        string clipName,
+        Func<Guid, SoundAsset> soundAssetResolver = null)
+    {
+        ArgumentNullException.ThrowIfNull(skeletonDefinition);
+
+        return new AnimationEventKeyframe(animationEvent.TimeSeconds, animationEvent.EventName)
+        {
+            Sound = CreateEventSound(animationEvent, skeletonDefinition, clipName, soundAssetResolver),
+        };
+    }
+
+    private static AnimationEventSound CreateEventSound(
+        AnimationEventAsset animationEvent,
+        SkeletonDefinition skeletonDefinition,
+        string clipName,
+        Func<Guid, SoundAsset> soundAssetResolver)
+    {
+        var soundAsset = animationEvent.Sound;
+        if (soundAsset == null)
+        {
+            return null;
+        }
+
+        if (soundAsset.SoundAssetId == Guid.Empty)
+        {
+            throw new InvalidOperationException(
+                $"Animation clip '{clipName}', event '{animationEvent.EventName}': key 'sound.sound_asset_id' is missing or empty.");
+        }
+
+        if (!float.IsFinite(soundAsset.Volume) || soundAsset.Volume < 0f)
+        {
+            throw new InvalidOperationException(
+                $"Animation clip '{clipName}', event '{animationEvent.EventName}': key 'sound.volume' is {soundAsset.Volume}, it must be a finite number of zero or more.");
+        }
+
+        var jointIndex = -1;
+        var boneName = soundAsset.BoneName ?? string.Empty;
+        if (boneName.Length > 0 && !skeletonDefinition.TryGetJointIndex(boneName, out jointIndex))
+        {
+            throw new InvalidOperationException(
+                $"Animation clip '{clipName}', event '{animationEvent.EventName}': key 'sound.bone' references unknown joint '{boneName}'.");
+        }
+
+        return new AnimationEventSound(soundAsset.SoundAssetId, soundAsset.Volume, boneName, soundAsset.Follow, soundAsset.Group ?? string.Empty)
+        {
+            JointIndex = jointIndex,
+            SoundAsset = soundAssetResolver?.Invoke(soundAsset.SoundAssetId),
+        };
+    }
+
+    private static AnimationEventSoundAsset CreateEventSoundAsset(AnimationEventSound sound)
+    {
+        return sound == null
+            ? null
+            : new AnimationEventSoundAsset(sound.SoundAssetId, sound.Volume, sound.BoneName, sound.Follow, sound.Group);
     }
 
     private static void CopyVector3Track(Vector3AnimationTrack sourceTrack, List<Vector3AnimationKeyframeAsset> destinationKeyframes)
