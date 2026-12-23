@@ -13,7 +13,9 @@ using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Framework.Scene.World;
 using CasaEngine.Tests.UI.Backend;
+using CasaEngine.Tests.Video;
 using FontStashSharp;
+using GizmoTools;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
@@ -49,7 +51,10 @@ public sealed class HandleDragGpuTests
         private EntityComponent? _selectedComponent;
         private Vector2 _pointer = new(20f, 20f);
 
-        public DragScene(int framesPerSecond)
+        private readonly EditorViewport2dCameraController _navigation2d = new();
+        private readonly Camera2dComponent? _camera2d;
+
+        public DragScene(int framesPerSecond, bool is2d = false)
         {
             var host = GpuDeviceHost.Instance;
             _frameTime = new GameTime(TimeSpan.Zero, TimeSpan.FromSeconds(1.0 / framesPerSecond));
@@ -72,6 +77,17 @@ public sealed class HandleDragGpuTests
             _navigation.CreateCameraEntity("EditorViewportCamera", _world, out _camera, out _orbit);
             _camera.OnScreenResized(Width, Height);
             _navigation.ApplyTo(_orbit);
+            if (is2d)
+            {
+                _camera2d = _navigation2d.CreateCameraComponent();
+                var cameraEntity = new Entity { Name = "EditorViewport2dCamera", IsVisible = false };
+                cameraEntity.AddComponent(_camera2d);
+                cameraEntity.Initialize();
+                cameraEntity.InitializeWithWorld(_world);
+                _camera2d.OnScreenResized(Width, Height);
+                _navigation2d.ApplyTo(_camera2d);
+            }
+
 
             var registry = new ViewportHandleProviderRegistry();
             registry.Register(typeof(FakeHandleComponent), new FakeHandleProvider());
@@ -83,8 +99,8 @@ public sealed class HandleDragGpuTests
                     return false;
                 }, TimeProvider.System);
 
-            Gizmo = new EditorViewportGizmoController(_runtime) { HistoryContext = _context, Handles = Handles };
-            Gizmo.EnsureInitialized(new RenderView(_world, null, null), _camera, _surface, _world);
+            Gizmo = new EditorViewportGizmoController(_runtime) { HistoryContext = _context, Handles = Handles, ConstrainToXYPlane = is2d };
+            Gizmo.EnsureInitialized(new RenderView(_world, null, null), Camera, _surface, _world);
             Gizmo.SelectedEntityChanged += entity => Select(entity, null);
             Gizmo.DeleteEntitiesRequested += entities => DeletedEntities.AddRange(entities);
             History.SetActiveContext(_context);
@@ -104,20 +120,24 @@ public sealed class HandleDragGpuTests
 
         public Entity? SelectedEntity => _selectedEntity;
 
-        public Vector3 CameraPosition => _camera.Position;
+        public SceneComponent EntityRoot => _component;
+
+        public Vector3 CameraPosition => Camera.Position;
+
+        private CameraComponent Camera => _camera2d != null ? _camera2d : _camera;
 
         public bool IsLeftDown { get; set; }
 
         public Vector2 Project(Vector3 world)
         {
-            var projected = new Viewport(0, 0, Width, Height).Project(world, _camera.ProjectionMatrix, _camera.ViewMatrix, Matrix.Identity);
+            var projected = new Viewport(0, 0, Width, Height).Project(world, Camera.ProjectionMatrix, Camera.ViewMatrix, Matrix.Identity);
             return new Vector2(projected.X, projected.Y);
         }
 
         /// <summary>A position on the X axis of the gizmo when it is at <paramref name="center"/>: 2.5 units of its own size along it.</summary>
         public Vector2 OnAxisX(Vector3 center)
         {
-            float scale = Vector3.Distance(_camera.Position, center) / 25f;
+            float scale = Vector3.Distance(Camera.Position, center) / 25f;
             return Project(center + new Vector3(2.5f, 0.1f, 0.1f) * scale);
         }
 
@@ -133,24 +153,31 @@ public sealed class HandleDragGpuTests
 
             Handles.Refresh(isAvailable: true);
             Gizmo.Deactivate();
-            var navigation = _navigation.Update(
+            // The 2D views have no navigation result: they pick on the press.
+            ViewportNavigationResult? navigation = _camera2d != null ? null : _navigation.Update(
                 _frameTime, _orbit, _camera, input, receivesInput: true, isKeyboardFocused: true, allowFreeCameraMovement: true,
                 canHandleKeyboardInput: true, _ => { }, () => { }, Gizmo.IsHoveringHandle);
-            Gizmo.Update(_frameTime, input, receivesInput: true, isKeyboardFocused: true, _camera, _surface, _world, navigation);
+            Gizmo.Update(_frameTime, input, receivesInput: true, isKeyboardFocused: true, Camera, _surface, _world, navigation);
 
             // As before the drawing of the view.
             Handles.Refresh(isAvailable: true);
-            Gizmo.Synchronize(_camera, _surface, _world);
+            Gizmo.Synchronize(Camera, _surface, _world);
         }
 
-        /// <summary>Moves the pointer in a straight line, in ten steps of a thirtieth of a second.</summary>
-        public void MoveTo(Vector2 pointer, params Keys[] keys)
+        public void MoveTo(Vector2 pointer, params Keys[] keys) => MoveTo(pointer, isReleased: false, keys);
+
+        /// <summary>
+        /// Moves the pointer in a straight line, in ten steps of a thirtieth of a second. With <paramref name="isReleased"/>, the
+        /// button is released in the frame of the last move.
+        /// </summary>
+        public void MoveTo(Vector2 pointer, bool isReleased, params Keys[] keys)
         {
             Vector2 start = _pointer;
             int frames = 10 * _framesPerStep;
             for (int frame = 1; frame <= frames; frame++)
             {
                 _pointer = Vector2.Lerp(start, pointer, frame / (float)frames);
+                IsLeftDown &= !isReleased || frame < frames;
                 Frame(keys);
             }
         }
@@ -166,9 +193,12 @@ public sealed class HandleDragGpuTests
         }
 
         /// <summary>Hovers the X axis of the selected handle and presses.</summary>
-        public void PressAxisX(int index)
+        public void PressAxisX(int index) => PressAxisX(Asset.Points[index]);
+
+        /// <summary>Hovers the X axis of the gizmo placed at <paramref name="center"/> and presses.</summary>
+        public void PressAxisX(Vector3 center)
         {
-            MoveTo(OnAxisX(Asset.Points[index]));
+            MoveTo(OnAxisX(center));
             Assert.True(Gizmo.IsHoveringHandle);
             IsLeftDown = true;
             Frame();
@@ -178,6 +208,8 @@ public sealed class HandleDragGpuTests
         {
             Gizmo.Dispose();
             Handles.Dispose();
+            // The drags of an entity go to the history of the editor.
+            EditorHistoryService.Current.Remove(_context);
             _surface.Dispose();
         }
 
@@ -203,10 +235,12 @@ public sealed class HandleDragGpuTests
             => type.GetField(name, BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(target, value);
     }
 
-    private static void Run(int framesPerSecond, Action<DragScene> test)
+    private static void Run(int framesPerSecond, Action<DragScene> test) => Run(framesPerSecond, is2d: false, test);
+
+    private static void Run(int framesPerSecond, bool is2d, Action<DragScene> test)
         => GpuDeviceHost.Instance.Invoke(() =>
         {
-            using var scene = new DragScene(framesPerSecond);
+            using var scene = new DragScene(framesPerSecond, is2d);
             test(scene);
         });
 
@@ -251,6 +285,79 @@ public sealed class HandleDragGpuTests
         Vector3 at60 = DragPointAlongX(60);
 
         Assert.Equal(at30.X, at60.X, 3);
+    }
+
+    public enum DragSubject
+    {
+        Handle,
+        EntityMove,
+        EntityScale,
+    }
+
+    [GpuTheory]
+    [InlineData(DragSubject.Handle, false)]
+    [InlineData(DragSubject.EntityMove, false)]
+    [InlineData(DragSubject.EntityScale, false)]
+    [InlineData(DragSubject.Handle, true)]
+    [InlineData(DragSubject.EntityMove, true)]
+    [InlineData(DragSubject.EntityScale, true)]
+    public void ADrag_GivesTheSameResultAtThirtyAndSixtyFramesPerSecond(DragSubject subject, bool is2d)
+    {
+        float at30 = DragAlongX(subject, is2d, 30, isReleasedWhileMoving: false);
+        float at60 = DragAlongX(subject, is2d, 60, isReleasedWhileMoving: false);
+
+        Assert.True(at30 > 0.5f, $"The drag changed {at30} only.");
+        Assert.Equal(at30, at60, 3);
+    }
+
+    [GpuTheory]
+    [InlineData(DragSubject.Handle, false)]
+    [InlineData(DragSubject.EntityMove, false)]
+    [InlineData(DragSubject.EntityScale, false)]
+    [InlineData(DragSubject.Handle, true)]
+    [InlineData(DragSubject.EntityMove, true)]
+    [InlineData(DragSubject.EntityScale, true)]
+    public void ReleasingWhileMoving_KeepsTheLastMove(DragSubject subject, bool is2d)
+    {
+        float atRest = DragAlongX(subject, is2d, 60, isReleasedWhileMoving: false);
+
+        Assert.Equal(atRest, DragAlongX(subject, is2d, 30, isReleasedWhileMoving: true), 3);
+        Assert.Equal(atRest, DragAlongX(subject, is2d, 60, isReleasedWhileMoving: true), 3);
+    }
+
+    // The change on X after a drag of sixty pixels.
+    private static float DragAlongX(DragSubject subject, bool is2d, int framesPerSecond, bool isReleasedWhileMoving)
+    {
+        float result = 0f;
+        Run(framesPerSecond, is2d, scene =>
+        {
+            if (subject == DragSubject.Handle)
+            {
+                scene.Handles.Selection.Select(scene.EntityRoot, FakeHandleTarget.Point(1));
+            }
+
+            scene.Gizmo.ActiveMode = subject == DragSubject.EntityScale ? GizmoMode.NonUniformScale : GizmoMode.Translate;
+            scene.Frame();
+            float start = Read();
+            Vector3 center = subject == DragSubject.Handle ? scene.Asset.Points[1] : scene.EntityRoot.Position;
+            scene.PressAxisX(center);
+            Assert.Equal(subject == DragSubject.Handle, scene.Handles.Session.IsActive);
+
+            Vector2 pressed = scene.OnAxisX(center);
+            Vector2 axis = Vector2.Normalize(scene.OnAxisX(center + Vector3.UnitX) - pressed);
+            scene.MoveTo(pressed + axis * 60f, isReleased: isReleasedWhileMoving);
+            scene.IsLeftDown = false;
+            scene.Frame();
+            result = Read() - start;
+
+            float Read() => subject switch
+            {
+                DragSubject.Handle => scene.Asset.Points[1].X,
+                DragSubject.EntityMove => scene.EntityRoot.Position.X,
+                _ => scene.EntityRoot.Scale.X,
+            };
+        });
+        return result;
     }
 
     [GpuFact]

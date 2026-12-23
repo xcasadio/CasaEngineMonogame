@@ -349,8 +349,10 @@ public class Gizmo : IDisposable
             }
 
             selectionChanged |= PickObject(mouseloc, removeFromSelection);
+
+            // Only without an axis: the 2D views pick on the press, right after the start of a drag.
+            ResetDeltas();
         }
-        ResetDeltas();
 
         if (selectionChanged)
         {
