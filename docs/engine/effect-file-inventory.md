@@ -1,7 +1,8 @@
 # Effect File Inventory
 
 > **Status:** Implemented
-> **Verified against:** `5dce7cc7`
+> **Verified against:** `b254d97dd`
+> **Verification:** code, build, tests
 > **Summary:** Inventory of the `.fx` effects and `.fxh` includes of `CasaEngine/Content/Shaders`: type, consumers, role, techniques and refactor risk of each.
 > **Code:** `CasaEngine/Content/Shaders/`, `CasaEngine/Content/Content.mgcb`, `BuiltInShaderCatalog`
 
@@ -9,10 +10,12 @@ This inventory distinguishes material-facing shaders from debug and utility shad
 
 ## Effect files (`.fx`)
 
+> **PSX imitation:** this feature reproduces a PlayStation hardware behaviour (the free `POLY_FT4` quad with the PS1 texel rule, `PsxQuad.fx`). See [the review](../audits/retrodoc-review-sprites.md) (P3).
+
 | File | Type | Current consumers | Role | Refactor risk |
 | --- | --- | --- | --- | --- |
 | `LitForward.fx` | material-facing | `StaticMeshRendererComponent` | main lit static-mesh effect with many technique permutations | high |
-| `LitPbr.fx` | material-facing | `StaticMeshRendererComponent` (loaded, registered in the shader manager, selector and variant library with `ShaderVariantLibrary.BuildLitPbrAliases()`, hot-reloadable; drawn by the `lit-pbr` material) | static-mesh PBR effect (metallic-roughness, glTF conventions), per-pixel lighting, forward: techniques `LitPbr`, `LitPbr_AlphaTest`, `LitPbr_NormalMap`, `LitPbr_NormalMap_AlphaTest`, `LitPbr_Transparent`, `LitPbr_NormalMap_Transparent` (premultiplied output: only the diffuse parts are scaled by the alpha, the specular and the emissive are not); built on `Lighting.fxh` and `Pbr.fxh`; 15 texture slots (`Texture`, `NormalTexture`, `MetallicRoughnessTexture`, `EnvironmentCubeTexture`, two local reflection probe cubes, `ShadowMapTexture`, `OcclusionTexture`, `EmissiveTexture`, `IrradianceCubeTexture`, `PrefilteredSpecularAtlasTexture`, `BrdfLookupTexture`, two prefiltered probe atlases, `DetailTexture`), `Has...` flags for the optional ones; unclamped linear output | high |
+| `LitPbr.fx` | material-facing | `StaticMeshRendererComponent` (loaded, registered in the shader manager, selector and variant library with `ShaderVariantLibrary.BuildLitPbrAliases()`, hot-reloadable; drawn by the `lit-pbr` material) | static-mesh PBR effect (metallic-roughness, glTF conventions), per-pixel lighting, forward: techniques `LitPbr`, `LitPbr_AlphaTest`, `LitPbr_NormalMap`, `LitPbr_NormalMap_AlphaTest`, `LitPbr_Transparent`, `LitPbr_NormalMap_Transparent`, and the six `_VertexColor` variants of these (`LitPbr_VertexColor`, `LitPbr_AlphaTest_VertexColor`, `LitPbr_NormalMap_VertexColor`, `LitPbr_NormalMap_AlphaTest_VertexColor`, `LitPbr_Transparent_VertexColor`, `LitPbr_NormalMap_Transparent_VertexColor`) (premultiplied output: only the diffuse parts are scaled by the alpha, the specular and the emissive are not); built on `Lighting.fxh` and `Pbr.fxh`; 15 texture slots (`Texture`, `NormalTexture`, `MetallicRoughnessTexture`, `EnvironmentCubeTexture`, two local reflection probe cubes, `ShadowMapTexture`, `OcclusionTexture`, `EmissiveTexture`, `IrradianceCubeTexture`, `PrefilteredSpecularAtlasTexture`, `BrdfLookupTexture`, two prefiltered probe atlases, `DetailTexture`), `Has...` flags for the optional ones; unclamped linear output | high |
 | `ShadowDepth.fx` | material-facing (depth) | `StaticMeshRendererComponent` via `ShadowPass` | shadow-map pass for static meshes: writes projected depth into colour; techniques `ShadowDepth_Solid` and `ShadowDepth_Textured` (alpha cut-out); parameters `WorldViewProj`, `AlphaCutoff`; the skinned meshes use the shadow-depth techniques of `skinEffect.fx` | low |
 | `SkyCubemap.fx` | utility/sky | `StaticMeshRendererComponent` through `SkyCubemapRenderer` | environment cubemap sky; technique `SkyCubemap`; parameters `InverseViewProjection`, `EyePosition`, `ColorPipelineIsLinear`, `EnvironmentCubeIsLinear` | low |
 | `LegacySkyCube.fx` | utility/sky | none found in the C# code (built by `Content.mgcb`, read by the text test `ColorPipelineShaderCoverageTests`) | sky cube with `SkyTintColor` and `SkyCubeScale`; technique `SkyCube` | low |
@@ -28,7 +31,7 @@ This inventory distinguishes material-facing shaders from debug and utility shad
 | `Ssao.fx` | utility/post-process | `RenderPipeline`, `SsaoRenderer` (ADR-0116) | pixel-only effect drawn through `SpriteBatch`: screen-space ambient occlusion from the scene depth pre-pass target (view position rebuilt with `1 / M11` and `1 / M22`, normal from the neighbouring positions, 12 hemisphere samples rotated by a computed noise, `tex2D` only, point filter), a separable depth-aware blur and the composite that is multiplied into the HDR scene target; techniques `Ssao_Occlusion`, `Ssao_BlurHorizontal`, `Ssao_BlurVertical`, `Ssao_Composite`; parameters `SsaoTexelSize`, `SsaoProjectionScale`, `SsaoRadius`, `SsaoBias`, `SsaoIntensity`, `SsaoSkyThreshold`, `SsaoSourceTexture`, `SsaoDepthTexture` | medium |
 | `IblConvolution.fx` | utility/post-process | `IblCubeGenerator` via `RenderPipeline.SetIblConvolutionEffect` (ADR-0110) | full-screen quad effect (techniques `Irradiance`, `PrefilterGgx`, `SampleCubeLevel`) that convolves the environment cube into a diffuse irradiance cube and a 2D roughness atlas of prefiltered specular radiance; run once per source cube, outside the view loop | medium |
 | `TexturedPrimitive.fx` | utility/2D | `CasaDrawTransaction` (CasaEngine MGUI backend, through `CasaDesktopRuntime.TexturedPrimitiveEffect`), `ParticleRendererComponent` | unlit textured vertex-color triangle lists, for UI textured paints mapped onto rounded box geometry and for particles | low |
-| `DebugPrimitiveColor.fx` | debug utility | `Line3dRendererComponent`, editor `GridComponent`, `AxisComponent`, `TransformGizmoComponent` (lines), `EditorLightWireOverlayRenderer`, `EditorParticleWireOverlayRenderer` | shared vertex-color debug primitive shader | medium |
+| `DebugPrimitiveColor.fx` | debug utility | `Line3dRendererComponent`, `LensFlareRendererComponent`, editor `GridComponent`, `AxisComponent`, `TransformGizmoComponent` (lines), `EditorLightWireOverlayRenderer`, `EditorParticleWireOverlayRenderer`, `EditorHiddenEntityWireOverlayRenderer`, `EditorCameraFrustumOverlayRenderer` | shared vertex-color debug primitive shader | medium |
 | `DebugSolidColor.fx` | debug utility | editor `TransformGizmoComponent` (solid meshes/quads) | shared solid-color debug shader | medium |
 
 ## Include files (`.fxh`)

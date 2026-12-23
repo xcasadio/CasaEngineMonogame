@@ -1,134 +1,139 @@
 # Material Workflow
 
 > **Status:** Implemented
-> **Verified against:** `5dce7cc7`
+> **Verified against:** `b254d97dd`
+> **Verification:** code, build, tests, manual check missing
 > **Summary:** How a `.material` asset becomes a drawn material: authoring types, compilation, render-state and shader resolution, per-object overrides, hot reload, and the `MaterialDemo` check.
 > **Code:** `CasaEngine/Framework/Materials/`, `CasaEngine/Framework/Rendering/Shaders/`, `CasaEngine/Framework/Rendering/Draw/`, `CasaEngine.Demos/Demos/MaterialDemo.cs`
 
-Ce document decrit le workflow des materials dans CasaEngineMonogame, de l'asset authoring au draw.
+This document describes the material workflow of CasaEngineMonogame, from the authoring asset to the draw. The entry point of the system is [materials-and-shaders.md](materials-and-shaders.md); the internal view is in the [architecture document](../architecture/materials-and-shaders.md).
 
-## Principes
+## Principles
 
-- La source de verite authoring est `MaterialAsset` + `MaterialDefinition`; le runtime ne maintient pas de chemin legacy material/shader parallele.
-- `CompiledMaterial` est la representation compilee partagee entre cache, inspection runtime et draw path (etats de rendu, features et shader effectif via `RenderItem.CompiledMaterial`) ; le binding des parametres au draw reste porte par `MaterialBase` (voir `materials-sources-of-truth.md`).
-- Les renderers runtime CasaEngine n'instancient pas `Microsoft.Xna.Framework.Graphics.BasicEffect` (aucune reference dans le code); les besoins debug/outillage passent par des effects CasaEngine explicites.
-- Le pipeline forward utilise un plafond fixe de 8 directional lights avec `ActiveDirectionalLightCount`, compatible MonoGame/mgfxc.
-- Les shaders utilitaires actifs sont separes de l'architecture material et documentes a part via l'inventaire des effects et la convention de nommage.
+- The authoring source of truth is `MaterialAsset` plus `MaterialDefinition`; the loader of the runtime reads only this format. An older reader for the previous `type`-based material format still exists in `MaterialBase.Load` and its subclasses, and the current loader does not call it (D7 and X2 of [the review of the system](../audits/retrodoc-review-materials-and-shaders.md)).
+- `CompiledMaterial` is the compiled representation shared by the cache, the runtime inspection and the draw path (render states, features and effective shader through `RenderItem.CompiledMaterial`). The binding of parameters at draw time stays with `MaterialBase` (see [materials-sources-of-truth.md](materials-sources-of-truth.md)).
+- The CasaEngine runtime renderers do not instantiate `Microsoft.Xna.Framework.Graphics.BasicEffect` (no reference in the code); debug and tooling needs go through explicit CasaEngine effects.
+- The forward pipeline has a fixed ceiling of 8 directional lights, with `ActiveDirectionalLightCount` selecting the active ones, compatible with MonoGame and `mgfxc`.
+- The active utility shaders are kept apart from the material architecture and documented separately in the effect inventory and the naming convention.
 
-## Pieces du pipeline
+## Pipeline pieces
 
 - `MaterialDefinition` / `MaterialPropertyDefinition`
-  - definissent le schema d'un type de material: cles, types, valeurs par defaut, metadata editoriales et flags.
+  - define the schema of a material type: keys, types, default values, editor metadata and flags.
 - `MaterialAsset`
-  - represente l'asset editable `.material`.
-  - stocke `DefinitionId`, l'heritage (`ParentMaterialAssetId`), les valeurs persistantes et les hints de render state (`Queue`, blend/depth/rasterizer/sampler, transparence).
+  - the editable `.material` asset.
+  - stores `DefinitionId`, the inheritance (`ParentMaterialAssetId`), the persisted values and the render-state hints (`Queue`, blend, depth, rasterizer, sampler, transparency).
 - `CompiledMaterial`
-  - snapshot runtime compile contenant le shader effectif, les features materials, les valeurs compilees, les textures resolues et les etats GPU prets a l'emploi.
-  - utile pour le cache, l'inspection et le hot reload.
-- `MaterialBase` et ses derives (`LitDiffuseMaterial`, `UnlitTextureMaterial`)
-  - objets runtime bindables par le renderer.
-  - ils poussent les parametres shader dans `Bind(...)` et, si necessaire, choisissent une technique dans `SelectTechnique(...)`.
+  - a compiled runtime snapshot holding the effective shader, the material features, the compiled values, the resolved textures and the ready-to-use GPU states.
+  - useful for the cache, the inspection and the hot reload.
+- `MaterialBase` and its derived classes (`LitDiffuseMaterial`, `UnlitTextureMaterial`, `LitPbrMaterial`)
+  - runtime objects bound by the renderer.
+  - they push the shader parameters in `Bind(...)` and, when needed, choose a technique in `SelectTechnique(...)`.
 - `MaterialInstanceData`
-  - overrides authoring par objet / par slot.
-  - persiste des `MaterialValue` types sans dupliquer l'asset material.
+  - authoring overrides per object or per slot.
+  - stores typed `MaterialValue` entries without duplicating the material asset.
 - `MaterialPropertyBlock`
-  - overrides runtime appliques juste avant le draw.
-  - reserve aux modifications locales qui ne doivent pas reconfigurer le pipeline.
+  - runtime overrides applied just before the draw.
+  - reserved for local changes that must not reconfigure the pipeline.
 
-## Flux authoring vers rendu
+## Authoring to render flow
 
-1. Un `MaterialAsset` est charge depuis le content system.
-2. `MaterialCompiler` resolve:
-   - la definition,
-   - les valeurs locales + heritage parent,
-   - les textures,
-   - les valeurs non-texture compilees.
-3. `MaterialRenderStateResolver` centralise la traduction authoring -> etats runtime:
-   - queue opaque / alpha-test / transparent,
+1. A `MaterialAsset` is loaded from the content system.
+2. `MaterialCompiler` resolves:
+   - the definition,
+   - the local values plus the parent inheritance,
+   - the textures,
+   - the compiled non-texture values.
+3. `MaterialRenderStateResolver` centralises the translation from authoring to runtime states:
+   - queue (opaque, alpha-test, transparent),
    - blend state,
    - depth state,
-   - transparence derivee des proprietes (`alpha`, alpha du tint, alpha du diffuse, etc.).
-4. `MaterialCompiler` produit:
-   - un `CompiledMaterial`,
-   - un `MaterialBase` runtime concret.
-5. `MaterialRuntimeResolver` charge le runtime material via `MaterialCache` quand il est disponible.
-6. Au draw:
-   - `RenderFeatureResolver` combine structure du material et capacites du mesh,
-   - `EffectiveShaderResolver` choisit le shader effectif,
-  - `ShaderVariantLibrary` route vers la permutation canonique,
-  - la policy canonique couvre explicitement les dimensions draw-path stables (`BasColorTexture`, `AlphaTest`, `Transparent`, `Skinned`, `VertexColor`, `Instanced`),
-  - les variantes material-specifiques (`NormalMap`, `Reflection`, specialisation `OneLight`) restent sous le controle explicite du material quand elles ne sont pas partagees par toutes les familles de shaders,
-   - le renderer applique les render states,
-   - `MaterialBase.Bind(...)` pousse les parametres,
-   - le `MaterialPropertyBlock` est applique en dernier pour les overrides par instance.
+   - transparency derived from the properties (`alpha`, tint alpha, diffuse alpha, and so on).
+4. `MaterialCompiler` produces:
+   - a `CompiledMaterial`,
+   - a concrete runtime `MaterialBase`.
+5. `MaterialRuntimeResolver` loads the runtime material through `MaterialCache` when one is available.
+6. At draw time:
+   - `RenderFeatureResolver` combines the structure of the material with the capabilities of the mesh,
+   - `EffectiveShaderResolver` chooses the effective shader,
+   - `ShaderVariantLibrary` routes to the canonical permutation,
+   - the canonical policy explicitly covers the stable draw-path dimensions (`BasColorTexture`, `AlphaTest`, `Transparent`, `Skinned`, `VertexColor`, `Instanced`),
+   - the material-specific variants (`NormalMap`, `Reflection`, the `OneLight` specialisation) stay under the explicit control of the material when they are not shared by every shader family,
+   - the renderer applies the render states,
+   - `MaterialBase.Bind(...)` pushes the parameters,
+   - the `MaterialPropertyBlock` is applied last, for the per-instance overrides.
 
 ## Draw order
 
 `StaticMeshRendererComponent.Flush` sorts its items by a 64-bit `SortKey` (queue, then shader, material and mesh for the opaque and alpha-test queues; queue, then reversed distance, shader, material and mesh for the transparent ones), then by `RenderItem.SubmissionIndex`, the rank in which the item was added (ADR-0125). The order is therefore fully determined by what is submitted and in which order: the sort is not stable, but equal keys cannot tie. The material and mesh parts of the key are ids given by order of first appearance in the frame (`RenderItemOrder`), not identity hashes or the random `MaterialBase.Id` of a generated material, so two runs that submit the same things in the same order draw in the same order.
 
-## Overrides par objet
+## Per-object overrides
 
-- `StaticModelComponent` persiste les `MaterialSlotOverride` par slot.
-- Un slot override peut:
-  - remplacer le material asset du slot,
-  - ajouter un `MaterialInstanceData` pour des variations locales.
-- `StaticModelMaterialResolver` et `StaticModelComponent` resolvent ces overrides vers:
-  - un material runtime par slot,
-  - un `MaterialPropertyBlock` par slot.
-- `MaterialInstancePropertyBlockMapper` ne mappe que les overrides sûrs:
-  - `diffuse_color`, `specular_color`, `specular_power` pour `lit-diffuse`,
-  - `tint_color` et `alpha` pour `unlit-texture`, quand le chemin unlit le permet (`alpha` n'est applique que si `CanApplyUnlitAlphaOverride` l'accepte),
-  - `base_color`, `metallic`, `roughness`, `emissive_color`, `clear_coat`, `clear_coat_roughness` pour `lit-pbr`.
-  - Les mappers sont enregistres par id de definition (`RegisterOverrideMapper`) ; une definition sans mapper ne produit aucun override.
-- Regle importante:
-  - un override par instance ne doit pas muter les defaults de l'asset ni changer implicitement la queue, le blend state ou la permutation shader du material source.
+- `StaticModelComponent` persists the `MaterialSlotOverride` entries per slot.
+- A slot override can:
+  - replace the material asset of the slot,
+  - add a `MaterialInstanceData` for local variations.
+- `StaticModelMaterialResolver` and `StaticModelComponent` resolve these overrides into:
+  - one runtime material per slot,
+  - one `MaterialPropertyBlock` per slot.
+- `MaterialInstancePropertyBlockMapper` maps only the safe overrides:
+  - `diffuse_color`, `specular_color`, `specular_power` for `lit-diffuse`,
+  - `tint_color` and `alpha` for `unlit-texture`, when the unlit path allows it (`alpha` is applied only if `CanApplyUnlitAlphaOverride` accepts it),
+  - `base_color`, `metallic`, `roughness`, `emissive_color`, `clear_coat`, `clear_coat_roughness` for `lit-pbr`.
+  - The mappers are registered by definition id (`RegisterOverrideMapper`); a definition without a mapper produces no override.
+- Important rule:
+  - a per-instance override must not mutate the defaults of the asset, nor implicitly change the queue, the blend state or the shader permutation of the source material.
 
-## Editeur, preview et hot reload
+## Editor, preview and hot reload
 
-- `MaterialAssetInspectorPanel` genere l'UI de proprietes depuis `MaterialDefinitionEditorRegistry`.
-- `MaterialPreviewViewport` compile directement le `MaterialAsset` courant avec `MaterialCompiler` et l'affiche sur sphere / cube / plane.
-- Dans le runtime principal, `CasaEngineGame.ReloadMaterialAsset(Guid)` fait quatre choses:
-  - met a jour `MaterialDependencyIndex` puis calcule l'ensemble des assets material affectes (asset modifie + enfants qui heritent de lui),
-  - invalide `MaterialCache` pour tous les materials affectes,
-  - met a jour ou invalide `MaterialAuthoringAssetCache` pour garder une source authoring coherente pendant le refresh,
-  - appelle `RefreshResolvedMaterials(...)` sur les `StaticModelComponent` deja charges puis invalide toutes les `RenderView` pour forcer un redraw.
-- Consequence pratique:
-  - la preview editeur est isolee et immediate,
-  - les vues runtime repassent par le cache, le refresh des modeles charges et l'ensemble des materials affectes plutot que par un chemin ad hoc fragile.
+- `MaterialAssetInspectorPanel` builds the property UI from `MaterialDefinitionEditorRegistry`.
+- `MaterialPreviewViewport` compiles the current `MaterialAsset` directly with `MaterialCompiler` and shows it on a sphere. The class defines a cube and a plane too (`PreviewPrimitiveKind`, `GetOrCreateMesh`), but `_activeShape` is set to the sphere and nothing changes it, so the cube and the plane are never shown (D23, [the review of the system](../audits/retrodoc-review-materials-and-shaders.md)).
+- In the main runtime, `CasaEngineGame.ReloadMaterialAsset(Guid)` does four things:
+  - updates `MaterialDependencyIndex`, then computes the set of affected material assets (the modified asset and the children that inherit from it),
+  - invalidates `MaterialCache` for every affected material,
+  - updates or invalidates `MaterialAuthoringAssetCache` to keep a consistent authoring source during the refresh,
+  - calls `RefreshResolvedMaterialsDetailed(...)` on the `StaticModelComponent` instances of the current world (`GameManager.CurrentWorld`; nothing is refreshed when there is no current world), then invalidates every `RenderView` to force a redraw.
+- Practical consequence:
+  - the editor preview is isolated and immediate,
+  - the runtime views go through the cache, the refresh of the loaded models and the set of affected materials rather than a fragile ad hoc path.
 
-## Notes de compatibilite pipeline
+The step-by-step flow and its known limits are in [material-hot-reload-flow.md](material-hot-reload-flow.md).
 
-- Transparence:
-  - la queue pilote le routage opaque / transparent.
-  - les proprietes marquees `AffectsTransparency` peuvent faire basculer automatiquement vers le pipeline transparent quand l'asset reste sur les defaults.
-- Alpha-test:
-  - `alpha_cutoff` est une propriete material explicite.
-  - le clipping n'est actif que quand le material est route dans `RenderQueue.AlphaTest`.
+## Pipeline compatibility notes
+
+- Transparency:
+  - the queue drives the opaque / transparent routing.
+  - the properties flagged `AffectsTransparency` can switch the material to the transparent pipeline automatically when the asset stays on the defaults.
+- Alpha test:
+  - `alpha_cutoff` is an explicit material property.
+  - the clipping is active only when the material is routed to `RenderQueue.AlphaTest`.
 - Normal map:
-  - la simple presence d'une normal map dans le material ne suffit pas.
-  - le mesh doit fournir un layout tangent-compatible pour que `RenderFeatureResolver` conserve `ShaderFeature.NormalMap`.
-  - cette regle vit dans `RenderFeatureResolver.AdjustToMesh`, utilisee pour un material compile (a partir de `CompiledMaterial.Features`) comme pour un material construit en code ; `RenderItem.Features` porte le resultat.
-- Reflexion (`lit-diffuse`):
-  - `reflection_texture` (cubemap `.dds`) ou `use_scene_reflection_cube` (cubemap speculaire de l'environnement du monde) choisissent les techniques `*_Reflection` de `LitForward.fx`.
-  - `reflection_add_amount` (1), `reflection_multiply_base` (1) et `reflection_multiply_factor` (0) dosent la reflexion ajoutee et multipliee ; ces valeurs par defaut sont celles du runtime, un `.material` qui ne les ecrit pas garde son rendu.
-- Lighting forward:
-  - `LightingContext` expose un plafond fixe de 8 directional lights pour rester compatible avec MonoGame/mgfxc.
-  - `ActiveDirectionalLightCount` pilote le sous-ensemble actif sans reconfigurer les shaders ni les materials (`LightingContext.ClampActiveDirectionalLightCount`, `ForwardLightBinder`).
-- Pas de chemin legacy:
-  - le runtime ne contient pas d'ancien type `Material` ni d'adaptateur de compatibilite legacy.
-  - les utilitaires runtime/debug n'utilisent pas `BasicEffect` MonoGame; ils passent par `DebugPrimitiveColor.fx`, `DebugSolidColor.fx`, `SpriteBatch.fx` ou `TexturedPrimitive.fx` selon le besoin.
-  - `TexturedPrimitive.fx` couvre le cas `VertexPositionColorTexture` (position + couleur de vertex + texture) que les autres utilitaires ne traitaient pas.
+  - the presence of a normal map in the material is not enough.
+  - the mesh must provide a tangent-compatible layout for `RenderFeatureResolver` to keep `ShaderFeature.NormalMap`.
+  - this rule lives in `RenderFeatureResolver.AdjustToMesh`, used for a compiled material (from `CompiledMaterial.Features`) as for a material built in code; `RenderItem.Features` carries the result.
+- Reflection (`lit-diffuse`):
+  - `reflection_texture` (a `.dds` cubemap) or `use_scene_reflection_cube` (the specular cubemap of the world environment) select the `*_Reflection` techniques of `LitForward.fx`.
+  - `reflection_add_amount` (1), `reflection_multiply_base` (1) and `reflection_multiply_factor` (0) set the amount of reflection added and multiplied; these defaults are the runtime ones, so a `.material` that does not write them keeps its rendering.
+- Forward lighting:
+  - `LightingContext` exposes a fixed ceiling of 8 directional lights to stay compatible with MonoGame and `mgfxc`.
+  - `ActiveDirectionalLightCount` drives the active subset without reconfiguring the shaders or the materials (`LightingContext.ClampActiveDirectionalLightCount`, `ForwardLightBinder`).
+- No legacy path:
+  - the runtime has no former `Material` type and no legacy compatibility adapter. The `.Load` methods of `MaterialBase`, `UnlitTextureMaterial` and `LitDiffuseMaterial` still read the previous `type`-based format; the current `MaterialAssetJsonSerializer.Load` does not use them (D7 and X2 of [the review of the system](../audits/retrodoc-review-materials-and-shaders.md)).
+  - the runtime and debug utilities do not use the MonoGame `BasicEffect`; they go through `DebugPrimitiveColor.fx`, `DebugSolidColor.fx`, `SpriteBatch.fx` or `TexturedPrimitive.fx` as needed.
+  - `TexturedPrimitive.fx` covers the `VertexPositionColorTexture` case (position, vertex colour and texture) that the other utilities did not handle.
 
-## Validation manuelle de reference
+## Reference manual check
 
-Build minimal:
+This procedure was not run for this version of the document (manual check missing).
+
+Minimal build:
 
 ```powershell
 dotnet build CasaEngine.Editor.MonoGame.sln -c Debug --no-restore
 dotnet build CasaEngine.Demos/CasaEngine.Demos.csproj -c Debug --no-restore
 ```
 
-Lancer directement `MaterialDemo`:
+Run `MaterialDemo` directly:
 
 ```powershell
 Set-Location CasaEngine.Demos
@@ -136,15 +141,15 @@ $env:CASAENGINE_START_DEMO = 'Material system demo'
 dotnet run --project CasaEngine.Demos.csproj -c Debug --no-build
 ```
 
-Points a verifier dans `MaterialDemo`:
+Points to check in `MaterialDemo`:
 
-1. Les spheres partagent bien le meme material de base et changent de tint via `MaterialPropertyBlock`.
-2. Le panneau `AlphaTest` a une silhouette decoupee et n'apparait pas comme un simple rectangle transparent.
-3. Le cube `Glass` passe dans la queue transparente et reste visible.
-4. Le `NormalMapBox` montre une reponse lumineuse differente du simple checker albedo.
-5. La touche `T` (action `Material.Tint`, `demos-input.buttonsMapping`) fait defiler les teintes par instance des spheres.
+1. The spheres share the same base material and change tint through the `MaterialPropertyBlock`.
+2. The `AlphaTest` panel is built with a `lit-diffuse` asset in the `AlphaTest` queue, `alpha_cutoff` 0.5 and a generated cut-out texture (`MaterialDemo`, `alphaTestAsset`, `CreateAlphaCutoutTexture`), so the code intends a cut-out silhouette. On the capture of the [tutorial](../tutorials/materials.md) the disc was not visible (D24, [the review of the system](../audits/retrodoc-review-materials-and-shaders.md)); this point was not confirmed by a run.
+3. The `Glass` cube is built with an `UnlitTextureMaterial` (`Alpha` 0.55, `IsTransparent`, `Queue` `Transparent`, `AlphaBlend`), so the code intends a translucent cube. It was not visible on the same capture (D24); this point was not confirmed by a run.
+4. The `NormalMapBox` shows a different light response from the plain albedo checker.
+5. The `T` key (action `Material.Tint`, `demos-input.buttonsMapping`) cycles the per-instance tints of the spheres.
 
-Nettoyage optionnel:
+Optional cleanup:
 
 ```powershell
 Remove-Item Env:CASAENGINE_START_DEMO
@@ -152,11 +157,11 @@ Remove-Item Env:CASAENGINE_START_DEMO
 
 ## lit-pbr material
 
-The `lit-pbr` material (`LitPbrMaterial`, ADR-0109) complements `lit-diffuse` without replacing it: same `MaterialAsset` to `MaterialCompiler` to `CompiledMaterial` chain, but the `LitPbr` family resolves the `LitPbr` shader and the material names its own technique (`LitPbr[_NormalMap][_AlphaTest|_Transparent]`). Eighteen keys (two of them the clear coat, ADR-0115, two the detail texture, ADR-0117, one the shadowed emissive, ADR-0126, one the flat ambient of the material, ADR-0154), six per-instance overrides (`base_color`, `metallic`, `roughness`, `emissive_color`, `clear_coat`, `clear_coat_roughness`), glTF import as `lit-pbr` on request through the API (ADR-0112). Details, IBL and limits: `docs/engine/pbr-rendering.md`.
+The `lit-pbr` material (`LitPbrMaterial`, ADR-0109) complements `lit-diffuse` without replacing it: same `MaterialAsset` to `MaterialCompiler` to `CompiledMaterial` chain, but the `LitPbr` family resolves the `LitPbr` shader and the material names its own technique (`LitPbr[_NormalMap][_AlphaTest|_Transparent]`). Eighteen keys (two of them the clear coat, ADR-0115, two the detail texture, ADR-0117, one the shadowed emissive, ADR-0126, one the flat ambient of the material, ADR-0154), six per-instance overrides (`base_color`, `metallic`, `roughness`, `emissive_color`, `clear_coat`, `clear_coat_roughness`), glTF import as `lit-pbr` on request through the API (ADR-0112). Details, IBL and limits: [pbr-rendering.md](pbr-rendering.md).
 
-## Documents associes
+## Related documents
 
-- `docs/engine/effect-file-inventory.md` pour la cartographie effect -> consumers et la separation material/debug.
-- `docs/engine/shader-naming-convention.md` pour la convention de nommage appliquee aux shaders actifs et aux shaders archives.
-- `docs/tasks/shader-source-hot-reload-tasks.md` pour le backlog du hot reload des sources `.fx` / `.fxh`.
-- `docs/engine/pbr-rendering.md` for PBR rendering (`lit-pbr`, IBL, bloom, limits).
+- [effect-file-inventory.md](effect-file-inventory.md) for the effect to consumers map and the split between material and debug shaders.
+- [shader-naming-convention.md](shader-naming-convention.md) for the naming convention applied to the active and archived shaders.
+- `docs/tasks/shader-source-hot-reload-tasks.md` for the backlog of the `.fx` / `.fxh` source hot reload.
+- [pbr-rendering.md](pbr-rendering.md) for PBR rendering (`lit-pbr`, IBL, bloom, limits).

@@ -1,7 +1,8 @@
 # PBR rendering
 
 > **Status:** Implemented
-> **Verified against:** `225eafe42`
+> **Verified against:** `b254d97dd`
+> **Verification:** code, tests, manual check missing
 > **Summary:** The `lit-pbr` material and its keys, image-based lighting, local reflection probes, skinned PBR, transparency, glTF import and the limits of the PBR path next to the Blinn-Phong `lit-diffuse` path.
 > **Code:** `CasaEngine/Framework/Materials/Runtime/LitPbrMaterial.cs`, `BuiltInMaterialDefinitions.CreateLitPbrDefinition`, `CasaEngine/Content/Shaders/LitPbr.fx`, `Pbr.fxh`, `CasaEngine/Framework/Rendering/Environment/IblCubeGenerator.cs`, `IblCache`
 
@@ -169,3 +170,5 @@ FXAA costs about 2 ms, SSAO about 5.5 ms and the row (five more spheres, 39 opaq
 - **glTF import to `lit-pbr` is available through the API only.** The editor and `FileOperationService` still import as `lit-diffuse` (open point O15). Creating a material from the editor is not offered (O13). Specular-glossiness materials get no special treatment; transmission, refraction and the glTF extensions other than clear coat are out of scope.
 - **Not verified by hand.** The keys of the demos (`I`, `B`, `F`, `O`, `T`, `+`, `-`, and `P` in `Skinned mesh demo`), the look of FXAA and SSAO on the clear coat row, the editor preview and hot reload of a `lit-pbr` material (T4.4), and the plausibility of the `LinearHdr` captures by the author's eye (T1.7).
 > **Unverified:** the test suite is reported to abort or hang sometimes with no failing test, most often in `EntityDetailsScriptRowTests` (open point O14, cause unknown); the code does not settle it.
+
+> **Unverified:** at `b254d97dd` only the key table of `The lit-pbr material`, the technique names, `ValidateLitPbrTechniques`, the 15 sampler slots of `LitPbr.fx` and the behaviour without a normal texture were read again against the code. The other sections (`Workflow`, `Shadowed emissive`, `Flat ambient of the material`, `Clear coat`, `FXAA and SSAO`, `Colour pipeline and bloom`, `Transparency`, `Image-based lighting`, `Local reflection probes`, `Skinned meshes`, `glTF import`, `Cost`, `Limitations`) were not re-read at this commit.

@@ -48,6 +48,7 @@ One line per document, grouped by theme. Each document starts with a header bloc
 - [assets-editor.md](assets-editor.md) — Implemented. How content gets into a project (importing files, what each kind of source produces, how the catalog is saved) and the `.texture` document: opening it, viewing the image, editing the sampler, saving, reloading and undoing.
 - [skeletal-animation-editor.md](skeletal-animation-editor.md) — Implemented. The `.skeletonAnim` clip preview: the clip plays on a skinned character in the standard viewport, with Pause/Play, Mode (clip or blend) and Reset, and the Playback settings with undo; nothing is saved.
 - [models-editor.md](models-editor.md) — Implemented. The Static model document of a `.staticModel` asset: 3D preview in a tab, Meshes inspector with the material of each mesh and sub-mesh, Save, Reload, undo, and what `.model`, `.glb` and `.gltf` files get in the editor.
+- [materials-and-shaders-editor.md](materials-and-shaders-editor.md) — Implemented. The `.material` document: lit preview on a sphere, Inspector sections per material definition (Lit Diffuse, Unlit Texture, Lit PBR), undo, redo, save and reload, the static model slot override, and the `material.*` remote commands.
 
 ## UI Screen Editor
 

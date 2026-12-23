@@ -315,3 +315,76 @@ Candidats de la fiche écartés : `MaterialPropertyBlock` contre `MaterialInstan
 - Imitations PSX : établies 0, hypothèses 0.
 - Doublons : constatés 7 (X1 à X7), candidats 2 (C1, C2).
 - Rattachements : 6.
+- Défauts ajoutés le 2026-12-23, partie 8 (D18 à D25) : 8 (5 mineurs, 3 questions)
+
+## 8. Défauts ajoutés pendant la vérification des documents
+
+- Origine : défauts de code trouvés pendant la rédaction et la vérification des documents du système (tâche 4.24), absents des parties 1 à 3. Ils sont consignés ici sur décision de l'auteur (`design.md`, D26).
+- Méthode : chaque entrée vient du rapport d'un agent `doc-verifier` en opus, en lecture seule, qui en a relu la preuve dans le code à `b254d97dd`. Le coordinateur l'a recopiée sans en changer le fond. Aucun build ni test n'a été lancé pour cet ajout.
+
+### D18 — `MaterialCache.Clear`, `ShaderManager.Clear` et `ShaderManager.Dispose` sans appelant de production
+- Gravité : mineur (ADR-0037 : les poignées comptées doivent être rendues ; `AGENTS.md` §9.2 : propriété explicite)
+- Fichier : `CasaEngine/Framework/Materials/Runtime/MaterialCache.cs:89-102` ; `CasaEngine/Framework/Rendering/Shaders/ShaderManager.cs:116-141`
+- Symbole : `MaterialCache.Clear`, `ShaderManager.Clear`, `ShaderManager.Dispose`
+- Preuve : `rg "(?i)materialcache\??\.Clear\("` ne trouve que `CasaEngine.Tests/Rendering/MaterialCacheTests.cs:90`. Les deux seules constructions de production de `ShaderManager` (`StaticMeshRendererComponent.cs:154`, `SkinnedMeshRendererComponent.cs:229`) ne sont jamais suivies d'un `Clear` ni d'un `Dispose` : `rg "hader[Mm]anager\??\.(Dispose|Clear|Invalidate)"` ne trouve rien. Seuls les tests GPU l'utilisent avec `using`.
+- Faits : les prises de texture de `MaterialCache` et les prises d'effet acquises par `ShaderManager.GetShader` ne sont rendues qu'entrée par entrée (`Invalidate`, `Recompile`), jamais en bloc. Un `ShaderManager` remplacé par un nouveau `LoadContent` garde ses prises.
+- Hypothèses : `LoadContent` d'un renderer peut s'exécuter plusieurs fois dans une session (non vérifié) ; rien n'a été observé à l'exécution.
+
+### D19 — Rechargement à chaud des shaders intégrés compilé en DirectX_11 pour un runtime DesktopGL (complément de D11)
+- Gravité : question (le refus éventuel du bytecode par MonoGame ne se tranche pas par le code du dépôt)
+- Fichier : `CasaEngine.Editor/Runtime/EditorShaderSourceHotReloadService.cs:20`, `:52`, `:121-125`, `:273-296` ; `CasaEngine/Content/Content.mgcb:6` ; `CasaEngine.Shaders/ShaderCompiler.cs:24`, `:76-79` ; `CasaEngine/Framework/Application/CasaEngineGame.cs:1032`
+- Symbole : `EditorShaderSourceHotReloadService.ResolveTargetPlatform`, `ReloadRootShader`, `CasaEngineGame.ReloadBuiltInShader`
+- Preuve : la plateforme vient de `/platform:Windows` dans `Content.mgcb` et donne `/Profile:DirectX_11`. Le bytecode est chargé par `new Effect(GraphicsDevice, …)`. Or `CasaEngine` et l'éditeur référencent `MonoGame.Framework.DesktopGL` (`CasaEngine.csproj:22`, `CasaEngine.Editor.csproj:17`), et les effets de projet sont compilés en `DesktopGL` (`ProjectEffectSet.cs:52`, `EditorProjectEffectService.cs:83`) puis vérifiés contre `DesktopGLProfile` (`EffectLoader.cs:22`).
+- Faits : les deux chemins de compilation de l'éditeur n'utilisent pas le même profil. Celui des shaders intégrés ne correspond pas au framework chargé.
+- Hypothèses : MonoGame DesktopGL refuserait ce bytecode, ce qui rendrait le rechargement des shaders intégrés inopérant, avec un avertissement « Shader hot reload failed » (`:151-155`). Le dossier local `CasaEngine/Content/bin/DesktopGL/` laisse penser que `MonoGame.Content.Builder.Task` construit les effets de démarrage en DesktopGL malgré `/platform:Windows`. Rien n'a été exécuté.
+
+### D20 — Le dernier repli de technique perd `AlphaTest`, `Transparent` et `Skinned` sans avertissement
+- Gravité : question (le repli est voulu, mais la découpe alpha ou le mélange disparaissent en silence)
+- Fichier : `CasaEngine/Framework/Rendering/Shaders/ShaderVariantLibrary.cs:277-306`
+- Symbole : `ShaderVariantLibrary.BuildTechniqueFallbackCandidates`, `ApplyTechnique`
+- Preuve : après le retrait de `Instanced` et `VertexColor`, les candidats sont `BasColorTexture` ou `None` (lignes 295-303), soit `Opaque_Textured` ou `Opaque`. Si l'un d'eux existe, `ApplyTechnique` le choisit sans rien journaliser (lignes 265-268).
+- Faits : un effet de projet aux noms canoniques auquel il manque `AlphaTest*` ou `Transparent*` est dessiné avec sa technique opaque, sans message. Les effets intégrés ne sont pas touchés : leurs tables d'alias couvrent tous les noms canoniques.
+- Hypothèses : à l'auteur, ce repli vers une technique opaque est-il voulu ?
+
+### D21 — Libellé surchargé de l'Inspector affiché avec ses balises `[b]…[/b]` (sous-module MGUI)
+- Gravité : mineur (affichage faux, sans perte de données)
+- Fichier : `MGUI/MGUI.Core/UI/Inspector/InspectorRow.cs:79`, `:92`, `:372` ; `MGUI/MGUI.Core/UI/MGTextBlock.cs:1807`
+- Symbole : constructeur et rafraîchissement de `InspectorRow`, `MGTextBlock(…, bool AllowsInlineFormatting = true)`
+- Preuve : l'étiquette d'une ligne de propriété est créée avec `AllowsInlineFormatting` = `node.Kind == Decorator || _IsHeader && node.Kind == Category`, donc `false` (l. 79). `_OverriddenLabelText = "[b]" + DisplayName + "[/b]"` (l. 92) est affecté quand `IsOverridden` est vrai (l. 372), ce qui arrive dès que le matériau fixe la valeur (`CasaEngine.Editor/Inspector/MaterialInspectorProperties.cs:47`). Les captures `materials-and-shaders-unlit-material.png` et `materials-and-shaders-pbr-modified.png` montrent `[b]Metallic[/b]`.
+- Faits : le défaut est dans le dépôt du sous-module `MGUI/`, pas dans CasaEngine ; il est visible dans l'inspecteur de matériau.
+- Hypothèses : toute autre vue de l'Inspector dont une propriété déclare `IsOverridden` affiche les mêmes balises ; non vérifié.
+
+### D22 — `material.set_property` contrôle une texture par l'extension `texture`, sans regarder le type d'asset demandé par la définition
+- Gravité : mineur (refus d'une valeur valide, acceptation d'une valeur que le sélecteur exclut)
+- Fichier : `CasaEngine.Editor/Remote/EditorRemoteMaterialCommands.cs:25`, `:176-179` ; `CasaEngine/Framework/Materials/Definitions/BuiltInMaterialDefinitions.cs:52` ; `CasaEngine.Editor/Inspector/MaterialInspectorProperties.cs:193-196` ; `CasaEngine/Framework/Assets/AssetInfo.cs:98-106`
+- Symbole : `EditorRemoteMaterialCommands.Validate`, `MaterialTextureValueEditor.OnBound`
+- Preuve : `Validate` exige `InferAssetType(texture.FileName) == "texture"`, et `InferAssetType` renvoie l'extension (`.dds` donne `dds`). La définition de **Reflection Cubemap** demande `assetKind: "dds"`, et le sélecteur filtre sur `AssetType == assetKind`.
+- Faits : la commande refuse tout `.dds` pour `reflection_texture` et accepte un `.texture` que le sélecteur ne propose pas. Elle lit le type par l'extension, le sélecteur par `AssetType`.
+- Hypothèses : un `.texture` posé sur `reflection_texture` échouerait au chargement du cube, sans trace (D4) ; non exécuté.
+
+### D23 — L'aperçu de matériau est figé sur la sphère : le cube et le plan sont du code mort
+- Gravité : mineur
+- Fichier : `CasaEngine.Editor/Controls/MaterialPreviewViewport.cs:23-28`, `:39`, `:157-158`, `:172-173`
+- Symbole : `PreviewPrimitiveKind`, `_activeShape`
+- Preuve : la seule affectation de `_activeShape` est son initialisation à `Sphere` (l. 39) ; `rg "_activeShape\s*=" CasaEngine.Editor` ne trouve que cette ligne. Les branches `Cube` et `Plane` ne sont jamais atteintes.
+- Faits : aucune commande ni aucun contrôle ne change la forme.
+- Hypothèses : aucune.
+
+### D24 — MaterialDemo : le cube de verre et le panneau alpha-test ne se voient pas comme le code les décrit
+- Gravité : question (observé sur une seule capture, cause non établie)
+- Fichier : `CasaEngine.Demos/Demos/MaterialDemo.cs:158-168`, `:265-273`, `:316-327` ; `MaterialDemo.Procedural.cs:56-85` ; `CasaEngine/Content/Shaders/UnlitTexture.fx:73-77`
+- Symbole : `MaterialDemo.Initialize` (`AlphaTestPanel`, `GlassCube`)
+- Preuve : ce que le code prévoit est décrit en E3 (disque vert découpé sur un plan de 2,3, cube bleu clair d'opacité ≈ 0,35). Le plan d'indices importés, avec la même texture, apparaît bien en disque (`MaterialDemo.cs:253`, `:261`, `CullNone` sous condition). La capture `docs/images/tutorials/materials-material-demo.png` montre 12 objets, un seul bloc blanc opaque à droite, aucun disque vert, aucun cube translucide.
+- Faits : sur cette capture, ni la découpe ni la transparence des objets d'indices 4 et 5 ne se voient.
+- Hypothèses : le panneau, vu de dos, serait éliminé par le culling par défaut (seul le plan d'indices importés passe en `CullNone`), et le bloc blanc serait le cube rendu opaque et sans teinte ; non établi, un seul lancement.
+
+### D25 — MaterialDemo : les textes affichés par la démo contredisent son code
+- Gravité : mineur
+- Fichier : `CasaEngine.Demos/Demos/MaterialDemo.cs:46-49`, `:59-60`
+- Symbole : `MaterialDemo.Description`, `MaterialDemo.Highlights`
+- Preuve :
+  - « on a row of spheres and panels » : la démo pose un anneau de 13 objets (`:282`, `:459-462`).
+  - « Cutout and transparent panels » : l'objet transparent est un cube (`:322-327`).
+  - « The reflection on the glossy spheres » : les deux sphères teintées (`sphereMat`, `:149-156`) n'activent pas le reflet (`use_scene_reflection_cube` vaut `false` par défaut, `BuiltInMaterialDefinitions.cs:137`) ; seule `ReflectionSphere` a un reflet (`:181-189`).
+- Faits : le texte montré au joueur décrit une scène différente de celle construite.
+- Hypothèses : aucune.
