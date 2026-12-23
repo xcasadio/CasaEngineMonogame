@@ -244,7 +244,7 @@ public class SceneComponentWorldOrientationTests
         return (parent, child);
     }
 
-    private static void AssertSameRotation(Quaternion expected, Quaternion actual)
+    internal static void AssertSameRotation(Quaternion expected, Quaternion actual)
     {
         if (Quaternion.Dot(expected, actual) < 0f)
         {

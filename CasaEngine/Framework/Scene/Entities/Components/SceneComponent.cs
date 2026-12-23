@@ -155,7 +155,8 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
     /// <see cref="BoneAttachmentComponent"/> included; writing it sets the local orientation so that it reads back the written
     /// value, normalized, to single precision rounding (Q or -Q), and keeps the local position and scale. While a render-time pose
     /// is presented (<see cref="TryGetPresentedLocalMatrix"/>), the getter reads the rotation of that pose composed with the parents,
-    /// and the setter still writes the local orientation, relative to the same parent frame. Allocation free.
+    /// and the setter, a write made while the world is drawn (a developer error, ADR-0350), still writes the local
+    /// orientation relative to the same parent frame. Allocation free.
     /// </summary>
     public Quaternion Orientation
     {

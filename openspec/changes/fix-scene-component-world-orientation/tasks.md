@@ -50,6 +50,13 @@ Changement proposé le 2026-12-23, approuvé et lancé par l'auteur le 2026-12-2
   - Le projet de test n'est dans aucune des deux solutions : il se builde à part (`dotnet build CasaEngine.Tests/CasaEngine.Tests.csproj`), 0 erreur.
   - Suite complète selon `AGENTS.md` (`4deb2aaaf`), en Debug, sous le verrou de test partagé, par `Tools/test-resources/run-test-groups.sh` sur les 36 espaces de noms : 15 307 réussites, 0 échec, 0 ignoré ; `Diagnostics` ne contient aucun test (code de sortie 1 du lanceur pour ce seul motif) ; pic de 18 objets USER, aucun arrêt par le chien de garde. Hors groupes (espace de noms racine) : `AllocationWindowGuardTests` 2 sur 2. `Move_ProbeIntroducesNoAllocation` relancé seul : réussi.
 
+- [x] ✅ 3.2 Test de la pose présentée au rendu (demande de l'orchestrateur, test directement lié à la fusion de 3.1) : `CasaEngine.Tests/Scene/SceneComponentPresentedOrientationTests.cs`, caméra perspective qui échantillonne sa piste au rendu (`SampleCameraTrackAtRenderTime`), racine d'une entité enfant sous un parent tourné, piste qui tourne autour de X. Validation : tests ciblés, puis groupes `Scene` et `Rendering` sous le verrou de test.
+  - Lecture : dans la portée de rendu, `Orientation` rend la rotation de la pose présentée composée avec le parent ; hors portée, la pose logique.
+  - Écriture pendant la portée de rendu : c'est une erreur de développement (ADR-0350, `TransformWriteGuard`), le test vérifie l'exception en `DEBUG`. En `Release` l'écriture passe, et le test vérifie qu'elle se relit, relative au repère du parent. Constat : dans la portée, `LocalMatrixNoScale` rend la matrice locale dessinée (interpolée), pas la pose présentée ; le test les rend différentes (orientation logique écrite, validée, dessinée à mi-chemin).
+  - Échec sans la correction montré en `Release` : avec l'ancienne ligne (`LocalTransform.LocalMatrixNoScale` pour le repère), le test d'écriture échoue (attendu `{X:-0,2311 Y:0,4004 Z:0,6029 W:0,6502}`, obtenu `{X:-0,2005 Y:0,4166 Z:0,5525 W:0,6936}`) ; ligne remise, il passe.
+  - `AssertSameRotation` de `SceneComponentWorldOrientationTests` passe en `internal` pour être partagé. ADR-0404 et le commentaire de l'accesseur précisent le cas de l'écriture pendant le rendu.
+  - Tests ciblés (orientation, pose présentée, gizmo imbriqué, garde d'allocation) : 22 sur 22 en `Debug` et en `Release`. Groupes sous le verrou, en `Debug` : `Scene` 841 sur 841, `Rendering` 2 165 sur 2 165, aucun arrêt par le chien de garde. Build du projet de test en `Debug` et `Release` : 0 erreur.
+
 ## Workflow follow-up
 
 - Proposer à part la correction de l'espace de l'entité parente appliqué deux fois (Q2), puis celle de `Position` et `Scale` (Q1), si l'auteur le retient.
