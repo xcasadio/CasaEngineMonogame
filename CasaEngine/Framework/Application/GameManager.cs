@@ -598,7 +598,7 @@ public class GameManager
             _game.ActiveVirtualResolution,
             fontId => _game.UIFonts.Acquire(fontId),
             _game.UIInputMapping != null,
-            _game.Exit);
+            _game.RequestExit);
 
     /// <summary>What a data-driven screen asks of the game. <paramref name="game"/> is a parameter because <c>_game</c> is null in tests.</summary>
     internal UIScreenActionContext CreateScreenActionContext(IUIViewRuntime view, ScreenGameServices game)

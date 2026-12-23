@@ -1,13 +1,16 @@
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using CasaEngine.Framework.Application;
+using CasaEngine.Framework.Application.Components;
 using CasaEngine.Framework.Application.Components.Physics;
 using CasaEngine.Framework.Assets;
+using CasaEngine.Framework.Audio;
 using CasaEngine.Framework.Configuration.Project;
 using CasaEngine.Framework.Input;
 using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
+using CasaEngine.Framework.UI;
 using Microsoft.Xna.Framework;
 using World = CasaEngine.Framework.Scene.World.World;
 
@@ -45,6 +48,8 @@ internal sealed class HeadlessGameRig
         Set(typeof(CasaEngineGame), "<LoadTimeDiscard>k__BackingField", new LoadTimeDiscard(() => { }));
         Set(typeof(CasaEngineGame), "<RuntimeViewBootstrapper>k__BackingField", new BootstrapperWithoutDevice());
         Set(typeof(CasaEngineGame), "_worldVirtualResolution", new WorldVirtualResolutionState());
+        Set(typeof(CasaEngineGame), "_windowUIScaler", new UIScaler(new Point(1920, 1080)));
+        Set(typeof(CasaEngineGame), "_displayRate", new DisplayRateController(new StandInLoop(), new FrameRateLimiter()));
         Game.ExecutionPolicy = policy ?? GameplayExecutionPolicies.Runtime;
         Manager = new GameManager(Game);
         Set(typeof(CasaEngineGame), "<GameManager>k__BackingField", Manager);
@@ -93,6 +98,21 @@ internal sealed class HeadlessGameRig
         => typeof(CasaEngineGame).GetMethod(method, Fields | BindingFlags.DeclaredOnly)!
             .Invoke(Game, BindingFlags.DoNotWrapExceptions, null, arguments, null);
 
+    /// <summary>Gives the game the components of the engine whose state a session ends with.</summary>
+    public void AddServices(IAudioBackend audio)
+    {
+        SetComponent(new AudioSystemComponent(Game, audio));
+        SetComponent(new ScreenEffectComponent(Game));
+        SetComponent(new FrozenFrameComponent(Game));
+        SetComponent(new ScrollingLayerComponent(Game));
+        SetComponent(new CellularLayerComponent(Game));
+        SetComponent(new EffectQuadComponent(Game));
+        SetComponent(new ScreenFeedbackComponent(Game));
+    }
+
+    private void SetComponent(GameComponent component)
+        => Set(typeof(CasaEngineGame), $"<{component.GetType().Name}>k__BackingField", component);
+
     public static GameTime Time() => new(TimeSpan.FromSeconds(1), TimeSpan.FromMilliseconds(20));
 
     public void Set(Type type, string field, object value)
@@ -103,6 +123,13 @@ internal sealed class HeadlessGameRig
     {
         public void BootstrapViews(CasaEngineGame game, World world, ViewManager viewManager)
             => DefaultRuntimeViewBootstrapper.Instance.BootstrapViews(world, viewManager, game.ScreenSizeWidth, game.ScreenSizeHeight, null);
+    }
+
+    private sealed class StandInLoop : DisplayRateController.ILoop
+    {
+        public bool IsFixedTimeStep { get; set; } = true;
+        public TimeSpan TargetElapsedTime { get; set; } = TimeSpan.FromSeconds(1d / 60d);
+        public TimeSpan MaxElapsedTime => TimeSpan.FromMilliseconds(500);
     }
 
     /// <summary>A window that never opens.</summary>

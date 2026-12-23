@@ -89,11 +89,12 @@ Les tâches 1.1 à 1.5 et 4.1 n'attendent donc aucun autre changement, et E2 les
   - Commit : `feat(application): run the game instance from start to shutdown`
   > Validation (2026-12-23) : les deux solutions se compilent avec 0 erreur ; `GameInstanceLifecycleTests` et les tests filtrés de 1.3 : 142 réussis, 0 échec. L'ajout d'un objet n'augmente pas les octets alloués par mise à jour. `WalkMeshSample` par le lanceur : l'image s'affiche, la fermeture de la fenêtre rend le code 0, aucune erreur dans `log.txt`. Avec un hôte ou l'aperçu de l'éditeur (vues gérées à l'extérieur), `LoadContent` ne crée pas l'objet : `StartGameInstance` et `ShutdownGameInstance`, internes, servent à la session.
 
-- [ ] ⏳ 1.5 Ajouter `RequestExit`, `HostWindow`, `IsGameActive`, `GameScreenBounds`, l'affichage simulé avec un hôte, la recréation interne de l'interface d'une vue, et la fin de session interne (design, décision 7, étapes 2 à 5). L'action `quit` et `ScriptTitleScreenWorld` passent à `RequestExit`.
+- [x] ✅ 1.5 Ajouter `RequestExit`, `HostWindow`, `IsGameActive`, `GameScreenBounds`, l'affichage simulé avec un hôte, la recréation interne de l'interface d'une vue, et la fin de session interne (design, décision 7, étapes 2 à 5). L'action `quit` et `ScriptTitleScreenWorld` passent à `RequestExit`.
   - Dépend de : 1.4.
   - Fichiers : `CasaEngineGame.cs`, `GameManager.cs`, `Projects/CasaEngine.RPGDemo/Scripts/ScriptTitleScreenWorld.cs`.
   - Validation : builds ; `GameSessionEndTests.cs` (chaque service remis à zéro, une étape en échec n'arrête pas les autres, volumes rendus) et `HostedDisplaySettingsTests.cs` (projet inchangé, lecture de la valeur demandée, fichier du joueur) ; RPGDemo par le launcher : le bouton Quitter ferme la fenêtre.
   - Commit : `feat(application): add exit requests, hosted display settings and session cleanup`
+  > Validation (2026-12-23) : les deux solutions se compilent avec 0 erreur ; `GameSessionEndTests`, `HostedDisplaySettingsTests` et les tests voisins (affichage, écrans, couches cellulaires, filtre de 1.3 et 1.4) : 551 réussis, 0 échec. RPGDemo : lancé par une copie du `Main` du lanceur, hors du dépôt, qui remplace seulement la source de souris et de clavier ; un clic scripté sur `Exit` ferme la fenêtre, code 0. Le bouton n'a pas été cliqué avec une vraie souris. Précisions techniques : la session commence par `BeginGameSession(host)`, qui relève les volumes et la souris et lit `UIInputMapping` ; le code est dans `GameSession.cs` ; `CellularLayerComponent.RandomSource`, que le jeu remplace, est aussi remis à zéro. La coupure du son d'un bus n'est pas rendue : `ApplySnapshot` n'y touche pas.
 
 ## 2. Écrans et interface
 
