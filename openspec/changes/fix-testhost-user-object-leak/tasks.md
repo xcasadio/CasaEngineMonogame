@@ -35,13 +35,18 @@ Règle de tout le chantier : aucune suite complète en un seul processus ; les t
 
 ## 3. Correctif de MGUI.Tests (sous-module)
 
-- [ ] ⏳ 3.1 Dans MGUI : pompe d'événements SDL et attente bornée dans `MGUI.Tests/Integration/GpuDeviceHost.cs`, création paresseuse et traits comme en 2.2 et 2.4, test de non-régression du repos. Validation : build de `MGUI.Tests` ; filtre sans test et groupe `Integration` sous le lanceur, sans arrêt du chien de garde (avant : 2 052 en 2 s), maxima notés ; contrôle négatif du test de non-régression.
-- [ ] ⏳ 3.2 Dans MGUI : ADR dans `MGUI/Docs/decisions/` avec sa ligne d'index, et règle de tests dans les règles de MGUI (design D7). Validation : l'ADR est dans l'index.
-- [ ] ⏳ 3.3 Fusionner la branche MGUI dans une branche de `develop` (`--no-ff`) et monter le pointeur du sous-module. Validation : `git submodule status` montre le commit ; `CasaEngine.MonoGame.sln` et `CasaEngine.Editor.MonoGame.sln` buildent sans erreur.
+- [x] ✅ 3.1 Dans MGUI : pompe d'événements SDL et attente bornée dans `MGUI.Tests/Integration/GpuDeviceHost.cs`, création paresseuse et traits comme en 2.2 et 2.4, test de non-régression du repos. Validation : build de `MGUI.Tests` ; filtre sans test et groupe `Integration` sous le lanceur, sans arrêt du chien de garde (avant : 2 052 en 2 s), maxima notés ; contrôle négatif du test de non-régression.
+  - Fait : branche MGUI `xcasadio/gpu-test-host-leak` depuis `origin/develop` (`15a00ef0`). Même correctif que 2.1 à 2.4 (désactivation du pilote, pompe avec attente bornée, création paresseuse, libération à la sortie, traits), plus `GpuDeviceHostResourceTests`.
+  - Mesures : filtre sans test 195 → 1 objet USER ; `Integration` 2 052 tué après 36 tests → 15 au maximum, 103 tests réussis en 72 s. `Category=Graphics` : 63 tests. Contrôle négatif (pilote laissé actif, pompe active) : le test du thread occupé échoue (17 → 1 265 en 1 s).
+- [x] ✅ 3.2 Dans MGUI : ADR dans `MGUI/Docs/decisions/` avec sa ligne d'index, et règle de tests dans les règles de MGUI (design D7). Validation : l'ADR est dans l'index.
+  - Fait : MGUI ADR-0049 (`Proposed`) dans l'index ; section « Test runs and native resources » dans `MGUI/.github/copilot-instructions.md`.
+- [x] ✅ 3.3 Fusionner la branche MGUI dans une branche de `develop` (`--no-ff`) et monter le pointeur du sous-module. Validation : `git submodule status` montre le commit ; `CasaEngine.MonoGame.sln` et `CasaEngine.Editor.MonoGame.sln` buildent sans erreur.
+  - Fait : fusion `7b501b25` sur la branche MGUI `xcasadio/develop-gpu-test-host-leak`, partie de `origin/develop` ; pointeur monté. `CasaEngine.MonoGame.sln` : 0 erreur, 389 avertissements ; `CasaEngine.Editor.MonoGame.sln` : 0 erreur, 481 avertissements.
+  - Les mises à jour de ce fichier pour 3.1 et 3.2 sont dans le commit de 3.3 : leurs commits de code sont dans MGUI (`b24c5286`, `8c78d8e8`).
 
 ## 4. Règles des agents
 
-- [ ] ⏳ 4.1 Sous-section de tests dans `AGENTS.md` §6 (design D7), même règle en court dans `.claude/agents/build-ci.md` et `.github/agents/build-ci.agent.md`. Validation : les commandes citées ont été lancées telles quelles ; les deux fichiers jumeaux portent le même texte.
+- [ ] 🚧 4.1 Sous-section de tests dans `AGENTS.md` §6 (design D7), même règle en court dans `.claude/agents/build-ci.md` et `.github/agents/build-ci.agent.md`. Validation : les commandes citées ont été lancées telles quelles ; les deux fichiers jumeaux portent le même texte.
 
 ## 5. Validation d'ensemble
 
