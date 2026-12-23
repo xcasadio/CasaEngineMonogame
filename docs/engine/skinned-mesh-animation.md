@@ -129,7 +129,7 @@ A `BoneAttachmentComponent` ("Bone Attachment" in the editor) placed under a `Sk
 - A bone that is not in the skeleton writes one error per skeleton and the attachment follows the mesh alone. A mesh without an animated pose (no clip) writes one warning and the attachment follows the mesh alone. `Status` tells what the last matrix read followed (`FollowingBone`, `NoPose`, `UnknownBone`, `NotUnderSkinnedMesh`).
 - The bone is found again when the skeleton of the pose changes (another model set on the mesh).
 - `SkinnedMeshComponent.Draw` draws its child components, so a model under an attachment is drawn.
-- `Position` and the three world matrices include the bone. `Orientation` and `Scale` keep the generic `SceneComponent` getters, which do not include it: read the world matrices for the bone rotation and scale.
+- `Position` and the three world matrices include the bone. `Orientation` is the rotation of `WorldMatrixNoScale` ([ADR-0404](../decisions/0404-the-world-orientation-of-a-scene-component-is-the-rotation-of-its-world-matrix.md)), so it includes the bone rotation when `follow_rotation` is true. `Scale` keeps the generic `SceneComponent` getter, which does not include the bone: read the world matrices for the bone scale.
 
 An entity follows an attachment of its parent entity with the optional key `parent_attachment` (`Entity.ParentAttachmentName` in code):
 

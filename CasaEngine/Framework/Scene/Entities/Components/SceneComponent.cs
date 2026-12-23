@@ -149,6 +149,15 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
         }
     }
 
+    /// <summary>
+    /// The world orientation (ADR-0404). Without a parent and without a parent entity space it is <see cref="LocalOrientation"/>,
+    /// read and written exactly. Otherwise it is the rotation of <see cref="WorldMatrixNoScale"/>, normalized, the bone of a
+    /// <see cref="BoneAttachmentComponent"/> included; writing it sets the local orientation so that it reads back the written
+    /// value, normalized, to single precision rounding (Q or -Q), and keeps the local position and scale. While a render-time pose
+    /// is presented (<see cref="TryGetPresentedLocalMatrix"/>), the getter reads the rotation of that pose composed with the parents,
+    /// and the setter, a write made while the world is drawn (a developer error, ADR-0350), still writes the local
+    /// orientation relative to the same parent frame. Allocation free.
+    /// </summary>
     public Quaternion Orientation
     {
         get
@@ -158,37 +167,31 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
                 return Quaternion.CreateFromRotationMatrix(ComposeWorldMatrixNoScale(presented));
             }
 
-            var orientation = LocalOrientation;
-
-            if (Parent != null)
+            if (!HasParentFrame)
             {
-                orientation += Parent.Orientation;
+                return LocalOrientation;
             }
 
-            if (Owner?.ParentSpaceComponent != null)
-            {
-                orientation += Owner.ParentSpaceComponent.Orientation;
-            }
-
-            return orientation;
+            return Quaternion.Normalize(Quaternion.CreateFromRotationMatrix(WorldMatrixNoScale));
         }
         set
         {
-            var orientation = Quaternion.Identity;
-
-            if (Parent != null)
+            if (!HasParentFrame)
             {
-                orientation *= Quaternion.Inverse(Parent.Orientation);
+                LocalOrientation = value;
+                return;
             }
 
-            if (Owner?.ParentSpaceComponent != null)
-            {
-                orientation *= Quaternion.Inverse(Owner.ParentSpaceComponent.Orientation);
-            }
-
-            LocalOrientation = value * orientation;
+            // The frame the local matrix is multiplied by: the parents, the parent entity space, and the bone of an attachment.
+            // The local matrix is the presented one while a render-time pose is shown, as in WorldMatrixNoScale.
+            var local = TryGetPresentedLocalMatrix(out var presented) ? presented : LocalTransform.LocalMatrixNoScale;
+            var frame = Matrix.Invert(local) * WorldMatrixNoScale;
+            var written = Matrix.CreateFromQuaternion(Quaternion.Normalize(value)) * Matrix.Invert(frame);
+            LocalOrientation = Quaternion.Normalize(Quaternion.CreateFromRotationMatrix(written));
         }
     }
+
+    private bool HasParentFrame => Parent != null || Owner?.ParentSpaceComponent != null;
 
     public Vector3 Scale
     {
