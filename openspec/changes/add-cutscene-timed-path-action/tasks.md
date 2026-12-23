@@ -2,7 +2,7 @@
 
 Chaque tâche cochée correspond à un commit qui inclut la mise à jour de ce fichier. L'icône donne le statut : ⏳ Todo, 🚧 In progress, 🧪 Needs testing, ✅ Done (case cochée), ⚠️ Blocked (question écrite sous la tâche, arrêt). Branche dédiée `chantier/cutscene-timed-path`, créée depuis `main`. Builds : `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Editor.MonoGame.sln`. Tests : `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj`.
 
-Préalable : les questions Q1 à Q11 de `design.md` ont une réponse de l'auteur, et ce changement est approuvé et lancé. Une réponse qui diffère d'une recommandation met d'abord à jour `design.md`, la spec et ces tâches.
+Préalable : les questions Q1 à Q11 de `design.md` ont une réponse de l'auteur, et ce changement est approuvé et lancé (fait le 2026-12-23 : réponses recommandées, consignées dans `design.md`). Une réponse qui diffère d'une recommandation met d'abord à jour `design.md`, la spec et ces tâches.
 
 ## 1. Données, format et validation
 

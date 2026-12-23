@@ -71,7 +71,22 @@ Changement additif : aucun fichier existant ne change de sens, aucune migration.
 
 ## Open Questions
 
-Chaque question porte ma recommandation. Les réponses de l'auteur sont attendues avant toute implémentation.
+Chaque question porte ma recommandation.
+
+**Décision de l'auteur du 2026-12-23.** Le changement est approuvé et lancé ; chaque question reçoit la réponse recommandée :
+
+- Q1 : le nom est `FollowPath`.
+- Q2 : (a), l'entité à contrôleur est posée par `Teleport` à chaque mise à jour, contrôleur laissé dans son mode. Repli (b), désactiver le contrôleur pendant le chemin, seulement si la mesure de la tâche 2.2 l'exige.
+- Q3 : (a), un nom et un texte par point.
+- Q4 : (a), cap instantané par segment.
+- Q5 : aucune vitesse publiée par le contrôleur pendant le chemin.
+- Q6 : (a), coordonnées du monde.
+- Q7 : le chemin impose la position complète, hauteur comprise.
+- Q8 : (a), points en lecture seule dans l'éditeur (nombre, durée), édités dans le fichier.
+- Q9 : le sample est `Projects/WalkMeshSample`.
+- Q10 : oui, même règle d'échec que les gestes (`ResolveEntity`).
+- Q11 : un petit changement OpenSpec séparé découpe l'exigence « Jeu d'actions reconnues » et y ajoute `WaitSignal` ; il est écrit et exécuté dans un commit à part.
+
 
 - **Q1. Nom de l'action.** `FollowPath`, `MoveAlongPath` ou `TimedPath` ? **Recommandation : `FollowPath`**, proche de `PathFollow3D` et du vocabulaire des autres actions (verbe + objet).
 - **Q2. Pose sur un contrôleur de personnage.** (a) `Teleport` à chaque mise à jour, contrôleur laissé dans son mode ; (b) contrôleur passé en `Disabled` pendant le chemin, mode rétabli à la fin ; (c) nouveau déplacement externe temporisé (seulement `HeadingDeflect`). **Recommandation : (a)**, valable dans tous les modes, sans API nouvelle ; si la mesure de la tâche 2.2 montre un écart après la mise à jour du contrôleur, revenir vers l'auteur avec (b).
