@@ -6,7 +6,7 @@
 > **Summary:** Run `ParticleSystemDemo` (a looping fire, spark bursts and smoke puffs) from a temporary copy of its output folder and read how it builds an effect in code; then, in the editor on a temporary copy of `SpriteCutsceneSample`, create a fire effect from a preset, change it, undo, save it and put it on an entity.
 > **Code:** `CasaEngine.Demos/Demos/ParticleSystemDemo.cs`, `CasaEngine.Demos/DemosGame.cs` (`CASAENGINE_START_DEMO`, `CASAENGINE_CAPTURE_SCREENSHOT_PATH`), `CasaEngine/Framework/Scene/Entities/Components/ParticleSystemComponent.cs`, `CasaEngine/Framework/Particles/Authoring/ParticleEffectAsset.cs`, `CasaEngine.Editor/Controls/ParticleAssetInspectorPanel.cs`, `CasaEngine.Editor/Remote/EditorRemoteParticleCommands.cs`, `Projects/SpriteCutsceneSample`
 
-> **Limitation first.** The **Fire Loop** preset used in part B draws no visible particle: its start gradient has an alpha of 0 (D17, [the review](../audits/retrodoc-review-particles.md)). The same holds for the spark burst of the demo.
+> **Limitation first.** The spark burst of the demo draws no visible particle: its start gradient has an alpha of 0 (D17, [the review](../audits/retrodoc-review-particles.md)). The presets of part B have no texture: their particles are drawn with the magenta and white fallback texture.
 
 The steps were replayed before the merge of `main`. After the merge they were only checked against the code, and the screenshots were not taken again.
 
@@ -65,7 +65,7 @@ cp -r Projects/SpriteCutsceneSample <copy>/
 
    The editor opens on `SpriteWorld`. Find its process id with `casa-editor editors`; every `casa-editor` call below takes `--pid <pid>`.
 8. In the Content Browser, right-click the `Particles` folder and choose **Create Particle Preset - Fire Loop**. The asset `FireLoop.particle` is created and opens in a tab. The rest of this tutorial names the asset `TutFire`, the name given by the remote replay: if you created it from the menu, read `FireLoop` wherever `TutFire` is written. Remote replay of this step: `casa-editor call particle.create '{"name":"TutFire","folder":"Particles","preset":"fire"}' --pid <pid>`, which answered the asset id and `Particles/TutFire.particle`, then `casa-editor call asset.open '{"asset":"Particles/TutFire.particle"}' --pid <pid>`, which opened the panel `TutFire`. A second `particle.create` with the same name was refused: `The asset catalog already has an asset named 'TutFire'.`
-9. Look at the tab: the **Play**, **Pause**, **Stop**, **Restart** and **Frame effect** buttons, the preview, and in the Inspector the metrics line, **Loop**, **Sim Speed**, and the group `1. Fire Loop`. The preview stops with "No visible particles within the opening preview. Play to continue from the start." (D17).
+9. Look at the tab: the **Play**, **Pause**, **Stop**, **Restart** and **Frame effect** buttons, the preview, and in the Inspector the metrics line, **Loop**, **Sim Speed**, and the group `1. Fire Loop`. The preview pauses on the first visible particle, drawn with the fallback texture (the preset has none); **Play** runs the fire.
 10. In the group `1. Fire Loop`, set **Rate** to 40. The tab title becomes `TutFire *` and the status line `Modified Particles\TutFire.particle`. Remote replay: `casa-editor call particle.set_property '{"asset":"Particles/TutFire.particle","property":"rate","value":40}' --pid <pid>`; `particle.get` then answered `rate: 40`.
 11. Undo with `Edit > Undo` or `Ctrl+Z`: **Rate** goes back to 24. Redo with `Edit > Redo` or `Ctrl+Y`. Remote replay: `casa-editor call history.undo '{"context":"<asset id>"}' --pid <pid>` answered `Set Rate` and `particle.get` showed `rate: 24`; `history.redo` answered `Set Rate`.
 12. Change two more values: **Blend** to `Alpha`, and, in the **Size Curve** group, click **Fade Out**. Remote replay: `particle.set_property` with `emitter0.blend` = `Alpha`, and with `sizecurvepreset` = `FadeOut` (the saved size curve then held two keys, (0, 1) and (1, 0)).
@@ -135,9 +135,9 @@ Part A, the capture of the replay, made before the merge of `main`, when the dem
 
 ![The Particle system demo 3.3 seconds after the start: the fire flame at the centre and the smoke puff at the right edge; no spark visible](../images/tutorials/particles-demo.png)
 
-Part B, the capture after step 8 (the preset just opened, before any edit), made before the merge of `main`. It no longer matches the editor: the preview now opens stopped, and the tab has the System Overview and new rows. It shows: tab `TutFire` beside `World Viewport` and `Sparks *`, the playback buttons, a view with the grid, large yellow circle arcs and thin lines, and white arrows around a sun icon (what these lines belong to was not established: they are not attributed to the emitter), and no particle quad. The **Fire Loop** preset draws no visible particle: its start gradient is `ColorGradient.Fire()` (alpha 0 at time 0) with `Additive` blending (`GameEditor.cs` preset builder), the same cause as the missing sparks (D17, [the review](../audits/retrodoc-review-particles.md)); in that capture the metrics show 17 particles alive. Step 12, which sets **Blend** to `Alpha`, followed by **Play**, is expected to make the particles drawn without occulting what is behind them, by analogy with the smoke of the demo (same `Alpha` blending on a gradient that starts at alpha 0); the preview was not looked at after step 12. The Inspector shows `Source: Particles\TutFire.particle`, the metrics `Alive: 17  Dead: 111  Emit/Kill: 0/1`, `Max: 23`, the **Loop** and **Sim Speed** controls, the **Asset** category with the name `TutFire` and the group `1. Fire Loop`. The tab `Sparks *` is modified because the replay had edited that other asset first.
+Part B, the capture after step 8 (the preset just opened, before any edit), taken with `--create-particle-preset fire` and `--screenshot-out` on a temporary copy of the sample. It shows the tab `FireLoop`, the System Overview, the preview paused on the first visible particle (a magenta and white square: the preset has no texture), and the Inspector with its metrics and the group `1. Fire Loop`.
 
-![The TutFire effect just created from the Fire Loop preset: playback buttons, preview view with lines and a sun icon, Particle Inspector with metrics and the group 1. Fire Loop](../images/tutorials/particles-fire-preset-document.png)
+![The FireLoop effect just created from the Fire Loop preset: playback buttons, preview paused on the first particle drawn with the fallback texture, Particle Inspector with metrics and the group 1. Fire Loop](../images/tutorials/particles-fire-preset-document.png)
 
 At the end of part B: the file `Particles/TutFire.particle` of the copy holds the rate 40, the blend mode `Alpha` and a two-key size curve; the entity `orb-left` can carry a `Particle System` component.
 
@@ -152,7 +152,7 @@ At the end of part B: the file `Particles/TutFire.particle` of the copy holds th
 ## Screenshots
 
 - `particles-demo.png`: the demo window after 3.3 s. Replaying the command of step 1 takes it again (the capture is made by the demo itself; the flame and the smoke differ slightly from one run to the next).
-- `particles-fire-preset-document.png`: the editor window after step 8. Replaying the row of [docs/images/README.md](../images/README.md) takes it again, with the remote commands `particle.create`, `asset.open` and `capture.window`.
+- `particles-fire-preset-document.png`: the editor window after step 8. Replaying the row of [docs/images/README.md](../images/README.md) takes it again.
 
 Not taken, to do by hand: new captures of the demo and of the editor after the merge of `main`; the effect running in the world viewport on an entity; the **Size Curve** and **Color Lifetime** editors in the Inspector; a spark burst visible in the demo (not drawn, D17; see Expected result).
 
@@ -162,4 +162,4 @@ Not taken, to do by hand: new captures of the demo and of the editor after the m
 - Editor guide: [particles-editor.md](../editor/particles-editor.md); remote control: [editor-remote-control.md](../editor/editor-remote-control.md)
 - Architecture: [particles.md](../architecture/particles.md)
 - Demo: `CasaEngine.Demos/Demos/ParticleSystemDemo.cs`; sample: `Projects/SpriteCutsceneSample`
-- Defects of [the review](../audits/retrodoc-review-particles.md) that touch a step: D7 (the component's `Looping` overwrites each emitter's; the C# excerpt), D17 (the Fire, Smoke and Magic gradients make particles transparent; Expected result, part B).
+- Defects of [the review](../audits/retrodoc-review-particles.md) that touch a step: D7 (the component's `Looping` overwrites each emitter's; the C# excerpt), D17 (the Fire, Smoke and Magic gradients make particles transparent as start gradients; Expected result, part A).

@@ -23,11 +23,13 @@ Les trois groupes sont indépendants.
 
 ## 2. Préréglages de particules
 
-- [ ] ⏳ 2.1 S19-D17 : corriger les préréglages de l'éditeur (décision 5). Commit : `fix(editor): make the particle presets visible`.
+- [ ] 🧪 2.1 S19-D17 : corriger les préréglages de l'éditeur (décision 5). Commit : `fix(editor): make the particle presets visible`.
   - Fichiers : `GameEditor.cs`, nouveau `ParticleEmitterPresets.cs` dans `CasaEngine.Editor`.
   - Tests, nouveau `CasaEngine.Tests/Particles/ParticleEmitterPresetsTests.cs` : pour chaque préréglage, simuler ; l'alpha d'une particule est supérieur à 0 au milieu de sa vie ; `StartColor` a un alpha non nul à t = 0.
   - À la main : créer chaque effet dans l'éditeur ; l'aspect est validé par l'auteur (🧪 jusque-là).
   - Docs : `docs/engine/particles.md:9, 208-209`, `docs/editor/particles-editor.md:191`, `docs/tutorials/particles.md:134-138`, avec la façon de corriger un ancien fichier ; captures si elles montrent un effet vide.
+  - Fait : préréglages extraits dans `ParticleEmitterPresets` puis corrigés. Rouge avant le correctif : 6 des 8 cas de `ParticleEmitterPresetsTests` (Default, Fire Loop, Smoke Puff ; alpha à la naissance et à mi-vie), Spark Burst vert ; 77/77 verts après, avec `ParticleAssetInspectorPanelTests` et `EditorRemoteParticleCommandsTests`. Capture du tutoriel reprise.
+  - À la main, par l'auteur : l'aspect (🧪). Les préréglages n'ont pas de texture : leurs particules sont des carrés magenta et blancs (voir Points ouverts).
 - [ ] ⏳ 2.2 S19-D17 : corriger la démo (décision 5). Commit : `fix(demos): make the fire and smoke particles visible`.
   - Fichiers : `ParticleSystemDemo.cs` (289, 376).
   - Test : pas de test unitaire, la démo construit ses émetteurs dans une scène ; lancer `ParticleSystemDemo` et comparer une capture avant et après.
@@ -88,7 +90,9 @@ Lots possibles dans des worktrees distincts, sans fichier de code ni de test en 
 
 ## Points ouverts
 
-Aucun. P1 et P2 ont été tranchées par l'auteur le 2026-12-23 (`design.md`, décision 5).
+P1 et P2 ont été tranchées par l'auteur le 2026-12-23 (`design.md`, décision 5).
+
+- P3 (non bloquant, à l'auteur) : les quatre préréglages de l'éditeur, Spark Burst compris, n'ont pas de texture ; le moteur dessine alors la texture de repli magenta et blanche (`ParticleRendererComponent.ResolveTexture`, ADR-0380). Ils sont visibles mais laids, et la couleur du dégradé s'y lit mal. Faut-il un autre chantier pour leur donner une texture ou un billboard blanc ?
 
 ## Workflow follow-up
 
