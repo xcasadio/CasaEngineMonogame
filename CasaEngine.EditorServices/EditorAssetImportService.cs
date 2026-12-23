@@ -128,8 +128,10 @@ public static class EditorAssetImportService
     /// <summary>
     /// Imports a Tiled JSON map (.tmj) from its text, without reading any file of the source. Produces the same assets as
     /// <see cref="ImportTiledMap"/> given the same map, tilesets and images.
-    /// The bytes returned by <paramref name="readImage"/> are always written to the destination texture file, overwriting an existing
-    /// file, even when the logical image path is that destination path (the path entry skips the copy in that case).
+    /// The bytes returned by <paramref name="readImage"/> are written to the destination texture file, also when the logical image
+    /// path is that destination path (the path entry skips the copy in that case). They are not written when the image comes from
+    /// elsewhere and the folder already holds the same bytes under its name or a numbered one: that file is reused. A file with
+    /// another content at another path is not overwritten: the image takes a free name.
     /// The resolver must return a non-null <see cref="TiledTilesetReference"/> whose tile size and FirstGid match the request: a null
     /// return throws <see cref="InvalidOperationException"/> ("The resolver returned no tileset for '&lt;source&gt;'."), a FirstGid
     /// mismatch throws <see cref="InvalidOperationException"/>, a tile size mismatch <see cref="NotSupportedException"/>. An exception
@@ -1162,8 +1164,6 @@ public static class EditorAssetImportService
         return null;
     }
 
-    // The file of that name or of its numbered suite ("wood.png", "wood_2.png"...) holding the same bytes as the
-    // source, lowest number first. Lengths are compared before any content is read.
     // 'base_2.ext' is how a Tiled or model import numbers a copy, 'base (1).ext' how the Content Browser does.
     private static bool TryReadCopyNumber(string name, string baseName, string extension, out int number)
     {
@@ -1199,6 +1199,8 @@ public static class EditorAssetImportService
     public static string? FindIdenticalImage(string directory, string sourcePath)
         => FindIdenticalImage(directory, Path.GetFileName(sourcePath), sourcePath, null);
 
+    // The file of that name or of its numbered suite ("wood.png", "wood_2.png"...) holding the same bytes as the
+    // source, lowest number first. Lengths are compared before any content is read.
     private static string? FindIdenticalImage(string directory, string fileName, string sourcePath, byte[]? sourceBytes)
     {
         if (!Directory.Exists(directory))

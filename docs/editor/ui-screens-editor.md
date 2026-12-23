@@ -125,7 +125,7 @@ The Edit menu holds **Undo**, **Redo** (with the description of the entry), **Du
 
 ## Saving
 
-File > Save and Ctrl+S both call `SaveCurrentProject`, which saves the **whole project**: every modified screen document first (with the other modified asset documents), then the current world and the asset catalog. For a screen, `UIScreenDocumentFileWriter.Write` writes the **XAML file only**:
+File > Save and Ctrl+S both call `RequestSaveProject`, which asks about the screens another program changed and then calls `SaveCurrentProject`, which saves the **whole project**: every modified screen document first (with the other modified asset documents), then the current world and the asset catalog. For a screen, `UIScreenDocumentFileWriter.Write` writes the **XAML file only**:
 
 - if the document did not change semantically, the original bytes are written back unchanged;
 - otherwise the lossless serializer edits the kept XML tree: comments, namespaces, attribute order and the formatting of untouched tags are preserved, a new node is written as a new element (the `Name` attribute first, then the other attributes by name), and the BOM of the source is kept. Details: [xaml-support-matrix.md](ui-screen-editor/xaml-support-matrix.md).
@@ -162,6 +162,8 @@ No remote command adds, deletes or selects a node. The launch option `--set-scre
 - The preview resolution: the `screen-editor` spec says the preview does not use `preview_resolution`; the code and ADR-0277 apply it when a screen opens (D4). This guide follows the code.
 - Failures to open a screen, and a failed clipboard copy, are silent (D9).
 - The screen editor never writes the `.uiscreen` (D24).
+- A modified screen whose XAML was deleted, replaced and then restored under a free name keeps the path it loaded (`x.xaml`), while the restored `.uiscreen` names `x_2.xaml`. The save asks its question about `x.xaml`; Yes writes over the new `x.xaml`. Nothing is overwritten without that answer. Read in the code, not reproduced.
+- A screen that cannot be saved (locked or unreadable file) only writes a warning in the log, with no message box. It stays marked modified, and closing it is cancelled.
 - Answering Yes to the question about an external change does not reload the `.uiscreen`: the save writes the XAML only, and the open screen keeps the envelope it loaded until it is loaded again.
 - Loading a screen reads its XAML twice, once to parse it and once to remember its bytes. A change made by another program between the two reads is not detected.
 - A value cleared in the Inspector or by `screen.set_property` does not rebuild the preview: it is patched on the live control (`UIScreenPreviewPanel.TryApplyPropertyUpdate`, `MGElementPropertyApplier`), so until the next rebuild the preview may differ from the default the saved file gives. A property without a value is not written (`UIScreenXamlSerializer`, tests `UIScreenXamlLosslessRoundTripTests`; checked by tests, not replayed in the editor).
