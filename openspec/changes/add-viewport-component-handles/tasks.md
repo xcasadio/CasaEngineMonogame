@@ -91,11 +91,12 @@ E1 désigne le changement `add-spline-asset`. Ses tâches 1.2, 2.1 et 2.3 suffis
 
 ## C. Choix et affichage
 
-- [ ] ⏳ C.1 Ajouter le choix à l'écran et la règle de disponibilité (décisions 4 et 7), en calcul pur.
+- [x] ✅ C.1 Ajouter le choix à l'écran et la règle de disponibilité (décisions 4 et 7), en calcul pur.
   - Dépend de : A.1.
   - Fichiers : `CasaEngine.Editor/ViewportHandles/ViewportHandlePicker.cs`, `ViewportHandleRules.cs`, `CasaEngine.Tests/Editor/ViewportHandles/ViewportHandlePickerTests.cs`, `ViewportHandleRulesTests.cs`.
   - Validation : build ; tests : rayon, plus proche du pointeur, égalité, derrière la caméra, hors de la vue, vue 2D, Play, aperçu, pilotage, aucune allocation.
   - Commit : `feat(editor): pick viewport handles in screen space`
+  > Validation (2026-12-23) : builds sans erreur ; 100 tests réussis dans le dossier `ViewportHandles`, lancés avec C.2.
 - [ ] ⏳ C.2 Ajouter la collecte et le dessin des poignées et des lignes (décision 7).
   - Dépend de : A.1.
   - Fichiers : `CasaEngine.Editor/Runtime/Overlays/EditorHandleOverlayCollector.cs`, `EditorHandleOverlayRenderer.cs`, `CasaEngine.Tests/Editor/ViewportHandles/HandleOverlayTests.cs`.
