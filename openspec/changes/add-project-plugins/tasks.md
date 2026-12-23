@@ -169,11 +169,12 @@ Fichiers partagés : `tasks.md` (chaque tâche ne modifie que ses lignes). Chaqu
 
 ## 4. Intégration dans l'éditeur
 
-- [ ] ⏳ 4.1 Activer les modules éditeur au chargement du projet et les désactiver à sa fermeture ; brancher les panneaux, `Windows` et `Tools` ; poser la politique `Continue`. Ajouter dans `GameEditor.cs` tous les appels d'une ligne du changement, y compris ceux de 4.2 et 4.3 (décision 11).
+- [x] ✅ 4.1 Activer les modules éditeur au chargement du projet et les désactiver à sa fermeture ; brancher les panneaux, `Windows` et `Tools` ; poser la politique `Continue`. Ajouter dans `GameEditor.cs` tous les appels d'une ligne du changement, y compris ceux de 4.2 et 4.3 (décision 11).
   - Dépend de : 2.3, 3.1.
   - Fichiers : `CasaEngine.Editor/GameEditor.cs`, `GameEditor.Plugins.cs`, `Extensibility/{EditorPluginHost,EditorSession,EditorHistoryAdapter}.cs`, `Workspaces/EditorPanelRegistry.cs`, `CasaEngine.Tests/Plugins/EditorPluginHostTests.cs`.
   - Validation : hôte testé sans fenêtre (ordre, échec isolé, retrait complet) ; à l'écran, un projet sans plugin a les mêmes menus et la même disposition ; panneau ouvert, disposition enregistrée et relue ; panneau d'un plugin désactivé indisponible ; build éditeur.
   - Commit : `feat(editor): activate project editor plugins`
+  > Validation (2026-12-23) : build éditeur sans erreur ; 146 tests verts (`Plugins`, `MaterialEditorWorkspace`, `ModifiedDocuments`) ; à l'écran, avec un plugin d'essai hors dépôt piloté par `--remote` : entrée dans `Windows`, sous-menu dans `Tools` (commande désactivée grisée, commande en échec journalisée), panneau ouvert, disposition enregistrée puis relue, panneau indisponible une fois le plugin désactivé ; `Projects/EmptyProject` garde ses six panneaux et ses menus. Précisions : le contenu d'un panneau de plugin est posé dans un élément de l'éditeur (`Extensibility/PluginPanelViews.cs`), donc un panneau garde sa place pendant un rechargement ; à la sortie de l'éditeur, les plugins sont arrêtés sans attendre la collecte de leur code (`PluginManager.StopForExit`).
 - [ ] ⏳ 4.2 Ouvrir les documents d'assets des plugins : route après les routes intégrées, onglet, inspecteur, historique `PluginAsset`, questions d'enregistrement, fermeture.
   - Dépend de : 4.1, 2.4.
   - Fichiers : `CasaEngine.Editor/GameEditor.Plugins.cs`, `Extensibility/PluginAssetDocumentPanel.cs`, `History/{EditorHistoryContext,EditorHistoryContextKind}.cs`, `EditorDocumentKind.cs`, `CasaEngine.Tests/Plugins/PluginAssetDocumentTests.cs`.

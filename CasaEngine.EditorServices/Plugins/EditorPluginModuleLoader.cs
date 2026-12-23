@@ -81,6 +81,9 @@ public sealed class EditorPluginModuleLoader
         return modules;
     }
 
+    /// <summary>Stops the plugins when the editor exits: each one can still release what it holds.</summary>
+    public void StopPlugins() => _manager.StopForExit();
+
     /// <summary>The file a module is loaded from: the module itself, or the build that could not replace it.</summary>
     internal string GetSourcePath(string assemblyPath) => _builtAssemblies.GetValueOrDefault(assemblyPath, assemblyPath);
 

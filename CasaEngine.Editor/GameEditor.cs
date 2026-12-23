@@ -5,6 +5,7 @@ using CasaEngine.Editor.Controls.ContextualPanels;
 using CasaEngine.Editor.ContentBrowser.Models;
 using CasaEngine.Editor.Docking;
 using CasaEngine.Editor.Diagnostics;
+using CasaEngine.Editor.Extensibility.Registries;
 using CasaEngine.Editor.History;
 using CasaEngine.Editor.Runtime;
 using CasaEngine.EditorServices;
@@ -408,6 +409,7 @@ public partial class GameEditor : Game, IObservableUpdate
         // The editor must never lock the gameplay dll on disk: load it through a
         // shadow copy in a collectible context so it can be rebuilt and reloaded.
         GameSettings.AssemblyManager.AssemblyLoader = EditorScriptAssemblyService.LoadShadowCopy;
+        InitializePluginSupport();
 
         _editorHistory.HistoryChanged += OnEditorHistoryChanged;
         _graphics = new GraphicsDeviceManager(this);
@@ -541,6 +543,7 @@ public partial class GameEditor : Game, IObservableUpdate
         EditorProjectAuthoringService.ProjectLoaded += OnProjectLoaded;
         EditorProjectAuthoringService.ProjectClosed += OnProjectClosedDetachAudioMixers;
         EditorProjectAuthoringService.ProjectClosed += OnProjectClosedShutdownProjectEffects;
+        EditorProjectAuthoringService.ProjectClosed += OnProjectClosedStopPlugins;
         EditorAssetWriterService.AssetSaved += OnEditorAssetSaved;
 
         if (_automationOptions.HasProjectPath)
@@ -566,7 +569,9 @@ public partial class GameEditor : Game, IObservableUpdate
             EditorAssetWriterService.AssetSaved -= OnEditorAssetSaved;
             EditorProjectAuthoringService.ProjectClosed -= OnProjectClosedDetachAudioMixers;
             EditorProjectAuthoringService.ProjectClosed -= OnProjectClosedShutdownProjectEffects;
+            EditorProjectAuthoringService.ProjectClosed -= OnProjectClosedStopPlugins;
             CloseEditorWorlds();
+            StopPluginsForExit();
             _shaderSourceHotReloadService?.Dispose();
             _projectEffectService?.Dispose();
             _projectAudioMuteSync?.Dispose();
@@ -658,14 +663,10 @@ public partial class GameEditor : Game, IObservableUpdate
         // Windows menu
         _menuBar.AddItem("Windows", item =>
         {
-            item.Submenu = new MGContextMenu(_mainWindow, null);
-            item.Submenu.AddButton("Audio", _ => OpenAudioProfilerPanel());
-            item.Submenu.AddButton("Editor Preferences", _ => OpenEditorPreferencesPanel());
-            item.Submenu.AddSeparator();
-            item.Submenu.AddButton("Save Layout", _ => SaveDockLayout());
-            item.Submenu.AddButton("Load Layout", _ => LoadDockLayout());
-            item.Submenu.AddSeparator();
-            item.Submenu.AddButton("Reset Layout", _ => ResetDockLayout());
+            item.Submenu = new MGContextMenu(_mainWindow, null)
+            {
+                ItemsFactory = BuildWindowsMenu,
+            };
         });
 
         // Tools menu: remote control for the casa-editor CLI and the MCP server (ADR-0092), off by default.
@@ -701,6 +702,18 @@ public partial class GameEditor : Game, IObservableUpdate
         menu.AddButton("Paste", _ => ExecutePaste());
     }
 
+    private void BuildWindowsMenu(MGContextMenu menu)
+    {
+        menu.AddButton("Audio", _ => OpenAudioProfilerPanel());
+        menu.AddButton("Editor Preferences", _ => OpenEditorPreferencesPanel());
+        AddPluginPanelItems(menu);
+        menu.AddSeparator();
+        menu.AddButton("Save Layout", _ => SaveDockLayout());
+        menu.AddButton("Load Layout", _ => LoadDockLayout());
+        menu.AddSeparator();
+        menu.AddButton("Reset Layout", _ => ResetDockLayout());
+    }
+
     private void BuildToolsMenu(MGContextMenu menu)
     {
         MGContextMenuToggle remoteToggle = menu.AddCheckBox("Remote Control", _remoteControl?.IsRunning == true);
@@ -720,6 +733,8 @@ public partial class GameEditor : Game, IObservableUpdate
                 _remoteControl.Stop();
             }
         };
+
+        AddPluginCommandItems(menu);
     }
 
     private static string BuildHistoryMenuLabel(string prefix, string description)
@@ -1220,6 +1235,7 @@ public partial class GameEditor : Game, IObservableUpdate
         _projectEffectService.Reconfigure();
         EnsureShellChromeInitialized();
         EnsureDockHostInitialized();
+        StartEditorPlugins();
 
         if (!TryLoadPersistedDockLayout(logOutcome: false))
         {
@@ -1239,6 +1255,7 @@ public partial class GameEditor : Game, IObservableUpdate
         _contentBrowserPanel?.Refresh();
         ActivateWorldDocument();
         ActivateDockPanel(EditorPanelIds.ContentBrowser);
+        ShowPluginPanels();
         LoadInitialWorldIntoEditorRuntime();
         UpdateWindowTitle();
         _remoteControl?.RefreshDiscovery();
@@ -1423,6 +1440,11 @@ public partial class GameEditor : Game, IObservableUpdate
 
     private bool EnsureScriptsUpToDateForPlay()
     {
+        if (TryRebuildPlugins(onlyWhenOutOfDate: true, out bool ready))
+        {
+            return ready;
+        }
+
         if (!EditorScriptReloadCoordinator.IsRebuildConfigured
             || !EditorScriptReloadCoordinator.AreScriptsOutOfDate())
         {
@@ -1439,6 +1461,11 @@ public partial class GameEditor : Game, IObservableUpdate
         {
             Logs.WriteWarning("Stop the play session before rebuilding the gameplay scripts.");
             return false;
+        }
+
+        if (TryRebuildPlugins(onlyWhenOutOfDate: false, out bool ready))
+        {
+            return ready;
         }
 
         bool reloaded = TryPersistWorld(
@@ -1994,6 +2021,8 @@ public partial class GameEditor : Game, IObservableUpdate
                 ContentFactory = GetOrCreateSoundInspectorContent,
                 Refresh = _ => RefreshSoundViews(),
             });
+
+            RegisterPluginInspector(_inspectorPanelHost);
         }
 
         _inspectorContent ??= _inspectorPanelHost.CreateContent();
@@ -2889,7 +2918,7 @@ public partial class GameEditor : Game, IObservableUpdate
                 Kind = EditorPanelKind.Tool,
                 ContentFactory = GetOrCreateParticleTimelineContent,
             },
-        });
+        }, FindPluginPanelDescriptor);
     }
 
     private void OnDockHostActivePanelChanged(object sender, DockPanelNode panel)
@@ -2962,6 +2991,10 @@ public partial class GameEditor : Game, IObservableUpdate
         else if (TryGetSoundAssetInspectorPanel(panel.Id, out var soundDocumentPanel))
         {
             ActivateSoundDocument(panel.Id, soundDocumentPanel);
+        }
+        else
+        {
+            TryActivatePluginDocument(panel.Id);
         }
 
         RefreshActiveHistoryContext(panel.Id);
@@ -3141,6 +3174,7 @@ public partial class GameEditor : Game, IObservableUpdate
         SaveDirtyAnimation2dInspectors();
         SaveDirtyCutsceneInspectors();
         SaveDirtyEntityAssetEditors();
+        SaveDirtyPluginDocuments();
 
         // The game modes edited from the world inspector are written first: a failed write keeps the world modified.
         bool gameModesSaved = _pendingGameModeEdits.TrySaveAll(out _);
@@ -3204,6 +3238,12 @@ public partial class GameEditor : Game, IObservableUpdate
 
     private Func<MGElement> GetPanelContentFactory(string panelId)
     {
+        if (PluginPanels.IsPluginPanelId(panelId))
+        {
+            // Also without its plugin: the panel then says it is unavailable, and keeps its place for when the plugin is back.
+            return () => PluginPanelViews.GetOrCreate(panelId);
+        }
+
         if (_panelRegistry != null && _panelRegistry.TryGetDescriptor(panelId, out var descriptor))
         {
             return descriptor.ContentFactory;
@@ -3247,7 +3287,7 @@ public partial class GameEditor : Game, IObservableUpdate
         return () => CreateUnavailablePanelContent(panelId);
     }
 
-    private MGElement CreateUnavailablePanelContent(string panelId)
+    private MGElement CreateUnavailablePanelContent(string panelId, string reason = "The saved layout references a panel that is not registered in this editor build.")
     {
         var panel = new MGStackPanel(_mainWindow, Orientation.Vertical)
         {
@@ -3260,7 +3300,7 @@ public partial class GameEditor : Game, IObservableUpdate
             WrapText = true,
         });
 
-        panel.TryAddChild(new MGTextBlock(_mainWindow, "The saved layout references a panel that is not registered in this editor build.")
+        panel.TryAddChild(new MGTextBlock(_mainWindow, reason)
         {
             WrapText = true,
         });
@@ -3399,6 +3439,7 @@ public partial class GameEditor : Game, IObservableUpdate
             var json = File.ReadAllText(layoutPath);
             _dockHost.LoadLayoutFromJson(json, GetPanelContentFactory);
             RefreshAudioProfilerPresence();
+            ReleaseAbsentPluginPanels();
             _ = GetOrCreateLogsContent();
             LoadPersistedViewportViewState();
 
@@ -3425,6 +3466,7 @@ public partial class GameEditor : Game, IObservableUpdate
 
         _dockHost.LayoutModel.RootNode = CreateDefaultDockLayout();
         RefreshAudioProfilerPresence();
+        ReleaseAbsentPluginPanels();
     }
 
     private DockNode CreateDefaultDockLayout()
@@ -3644,6 +3686,7 @@ public partial class GameEditor : Game, IObservableUpdate
         panelIds.AddRange(_animationClipPreviewPanels.Keys);
         panelIds.AddRange(_tileMapEditorPanels.Keys);
         panelIds.AddRange(_assetPreviewPanels.Keys);
+        CollectPluginDocumentPanelIds(panelIds);
     }
 
     /// <summary>The node of the panel <paramref name="panelId"/> wherever <see cref="MGDockHost.ClosePanel"/> looks for it, in
@@ -3691,6 +3734,11 @@ public partial class GameEditor : Game, IObservableUpdate
     /// that has no tab left (<see cref="CloseAllDocumentsOfCurrentProject"/>).</summary>
     private void ReleaseDocumentPanel(string panelId)
     {
+        if (TryReleasePluginPanel(panelId))
+        {
+            return;
+        }
+
         if (string.Equals(panelId, EditorPanelIds.ParticleTimeline, StringComparison.Ordinal))
         {
             _particleTimelinePanel?.SetDocument(null);
@@ -4907,6 +4955,11 @@ public partial class GameEditor : Game, IObservableUpdate
             return;
         }
 
+        if (TryActivatePluginDocument(activeDocumentPanelId))
+        {
+            return;
+        }
+
         ActivateWorldDocument();
     }
 
@@ -5648,6 +5701,11 @@ public partial class GameEditor : Game, IObservableUpdate
             {
                 return route.TryOpenDocument(fullPath);
             }
+        }
+
+        if (TryOpenPluginAsset(fullPath))
+        {
+            return true;
         }
 
         // Fallback for a file without an editing document (plan P6). The classifier refuses every engine asset format, so a
@@ -7384,6 +7442,10 @@ public partial class GameEditor : Game, IObservableUpdate
         {
             document = CreateVisualEffectSavableDocument(panelId, visualEffectPanel);
         }
+        else
+        {
+            document = FindPluginSavableDocument(panelId);
+        }
 
         return document != null;
     }
@@ -7454,6 +7516,8 @@ public partial class GameEditor : Game, IObservableUpdate
         {
             documents.Add(CreateVisualEffectSavableDocument(pair.Key, pair.Value));
         }
+
+        CollectPluginSavableDocuments(documents);
 
         if (includeWorld)
         {
@@ -7581,6 +7645,7 @@ public partial class GameEditor : Game, IObservableUpdate
 
     private void RefreshHistoryContextTitle(EditorHistoryContext context)
     {
+        RefreshPluginDocumentTitle(context);
         switch (context.Kind)
         {
             case EditorHistoryContextKind.World:

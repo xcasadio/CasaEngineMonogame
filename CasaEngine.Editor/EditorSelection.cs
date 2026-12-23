@@ -21,7 +21,8 @@ public sealed class EditorSelection
 
     public EntityComponent SelectedComponent { get; private set; }
 
-    private EditorSelection()
+    /// <summary>Internal for the tests, which need a selection of their own; the editor uses <see cref="Current"/>.</summary>
+    internal EditorSelection()
     {
     }
 

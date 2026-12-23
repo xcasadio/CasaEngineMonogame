@@ -111,6 +111,13 @@ public sealed class PluginManager
         return host?.Unload() ?? true;
     }
 
+    /// <summary>Stops the plugins like <see cref="Unload"/>, for a process that ends: nothing waits for their code to be collected.</summary>
+    internal void StopForExit()
+    {
+        StopAll();
+        _host = null;
+    }
+
     // In its own frame, so that no local of the caller keeps the load context alive.
     [MethodImpl(MethodImplOptions.NoInlining)]
     private void StopAll()
