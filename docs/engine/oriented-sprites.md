@@ -107,6 +107,6 @@ The bounds of a sprite that faces the camera are a box around a sphere centred o
 
 ## Sample and tests
 
-- `Projects/OrientedSpriteSample`: a tilted camera far from the origin, two pictures attached to it, a box between them, a turned sprite of the world; the arrow keys change the picture offset. Its world `FacingWorld.world`, started by `FacingWorldSample.json`, shows one animated sprite per mode and a static sprite that faces the camera, around a cube, under a camera that turns.
+- `Projects/OrientedSpriteSample`: a tilted camera far from the origin, two pictures attached to it, a box between them, a turned sprite of the world; the arrow keys change the picture offset. Its world `FacingWorld.world`, started by `FacingWorldSample.json`, shows one animated sprite per mode and a static sprite that faces the camera, around a cube, under a camera that turns. Its world `DirectionalWorld.world` shows a walker with one view per angle ([directional-animations.md](directional-animations.md)).
 - `StaticSpriteWorldTransformTests` (corners queued on the renderer), `EntityBoundsWithChildrenTests` (visibility), `OrientedSpriteGpuTests` (pixels read back from a real device), `OrientedSpriteSampleDataTests`.
 - Orientation modes: `SpriteOrientationTests` (the plane), `AnimatedSpriteOrientationTests` and `StaticSpriteOrientationTests` (what the renderer receives, bounds), `SpriteOrientationSerializationTests` (the key), `SpriteOrientationGpuTests` (pixels).

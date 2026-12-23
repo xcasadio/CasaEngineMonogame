@@ -115,7 +115,7 @@ To import: in the Grid view (the default), left-click the empty area of the Cont
 - **Save button** (`TextureAssetDocumentPanel.TrySaveLoadedAsset`): writes the `.texture` through `EditorAssetWriterService.SaveAsset`: `id`, `name`, `texture_asset_id`, `generate_mipmaps` (only when true) and the whole `sampler_state`, indented. The file is truncated and rewritten in place, with no temporary file.
 - **File > Save** (`SaveCurrentProject`) saves every modified texture document (an unmodified one is not written), the other documents, the world, and writes `AssetInfos.json` (`EditorAssetCatalogService.Save`). The Save button does not write the catalog.
 - A modified document asks "save before losing changes?" when its tab is closed, when the editor quits and when another project is opened: see [editor-message-boxes.md](editor-message-boxes.md).
-- Saving a `.texture` does not reload anything in a world that is already open: `GameEditor.OnEditorAssetSaved` has branches for `.sprite`, `.particle`, `.audioMixer` and `.material` only. What an open world shows after a texture is saved was not checked.
+- Saving a `.texture` does not reload anything in a world that is already open: `GameEditor.OnEditorAssetSaved` has branches for `.sprite`, `.anim2d`, `.particle`, `.audioMixer` and `.material` only. What an open world shows after a texture is saved was not checked.
 
 ## Undo and redo
 

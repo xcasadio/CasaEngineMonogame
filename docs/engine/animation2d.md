@@ -84,7 +84,7 @@ By default the end of an animation is raised by the real-time update. A game tha
 
 ## Configuration
 
-`AnimatedSpriteComponent` is serialized with four keys of its own, next to the scene component keys (`Load`): `color`, `sprite_effect`, `animations`, a list of animation asset ids, and the optional `orientation_mode`, which places the sprite in a 3D world or makes it face the camera (absent for `Planar`; see [oriented-sprites.md](oriented-sprites.md#orientation-modes)). `CreatePhysicsForEachFrame`, the logical tick rate and the pause flag are not serialized.
+`AnimatedSpriteComponent` is serialized with five keys of its own, next to the scene component keys (`Load`): `color`, `sprite_effect`, `animations`, a list of animation asset ids, the optional `directional_animations`, a list of sets with one animation per angle around the entity (see [directional-animations.md](directional-animations.md)), and the optional `orientation_mode`, which places the sprite in a 3D world or makes it face the camera (absent for `Planar`; see [oriented-sprites.md](oriented-sprites.md#orientation-modes)). `CreatePhysicsForEachFrame`, the logical tick rate and the pause flag are not serialized.
 
 Excerpt of the root component of `Projects/RPGDemo/Entities/animation2d_composed_sample.entity`:
 
@@ -135,7 +135,7 @@ Switch animation by name (from `CasaEngine.Demos/PlayerComponent.cs`):
 _animatedSpriteComponent.SetCurrentAnimation("swordman_stand_right", true);
 ```
 
-`SetCurrentAnimation(string, bool)` returns `false` when no registered animation has that name. For an animation loaded by the asset content manager, the name compared is the catalog name of the asset, which replaces the `name` key of the file (`AssetContentManager`, `gameObject.Name = assetInfo.Name`). The members `AnimationFinished`, `AnimationLooped`, `AnimationEventTriggered`, `SetLogicalTickRate`, `AdvanceLogicalTicks`, `SeekCurrentAnimation`, `IsPlaybackPaused` and `CurrentAnimationTimeSeconds` are public; their behaviour is described above and exercised by `CasaEngine.Tests/Animation/AnimatedSpriteLogicalEndClockTests.cs` and `Animation2dCompositionSamplerLoopWrapTests.cs`. `IsPlaybackPaused`, when true, stops the sampler, the current sprite, the collision timeline and the real-time end notifications; the children of the component are still updated. No snippet for them is given here: none comes from compiled demo code.
+`SetCurrentAnimation(string, bool)` looks among the plain animations, then among the directional animations, and returns `false` when none has that name. For an animation loaded by the asset content manager, the name compared is the catalog name of the asset, which replaces the `name` key of the file (`AssetContentManager`, `gameObject.Name = assetInfo.Name`). The members `AnimationFinished`, `AnimationLooped`, `AnimationEventTriggered`, `SetLogicalTickRate`, `AdvanceLogicalTicks`, `SeekCurrentAnimation`, `IsPlaybackPaused` and `CurrentAnimationTimeSeconds` are public; their behaviour is described above and exercised by `CasaEngine.Tests/Animation/AnimatedSpriteLogicalEndClockTests.cs` and `Animation2dCompositionSamplerLoopWrapTests.cs`. `IsPlaybackPaused`, when true, stops the sampler, the current sprite, the collision timeline and the real-time end notifications; the children of the component are still updated. No snippet for them is given here: none comes from compiled demo code.
 
 ## Verified examples
 
@@ -205,6 +205,7 @@ The defects below come from the [review](../audits/retrodoc-review-animation2d.m
 ## Links
 
 - Spec: [animation2d](../../openspec/specs/animation2d/spec.md).
+- One view per angle around the entity: [directional-animations.md](directional-animations.md).
 - Format reference: [animation2d-composed-format-v1.md](animation2d-composed-format-v1.md).
 - Architecture: [animation2d.md](../architecture/animation2d.md).
 - Editor guide: [animation2d_editor_casaengine.md](../editor/animation2d_editor_casaengine.md). Tutorial: [animation2d.md](../tutorials/animation2d.md).
