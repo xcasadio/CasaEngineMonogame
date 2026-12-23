@@ -54,6 +54,7 @@ One line per document, grouped by theme. Each document starts with a header bloc
 - [effect-quads.md](effect-quads.md) — Implemented. `EffectQuadService` and `EffectQuadComponent` draw, every frame, a list of free PS1 quads pushed by the game through `SpriteRendererComponent.DrawPsxQuad`; the document covers the quad value, the service, the component …
 - [frozen-frame.md](frozen-frame.md) — Implemented. `FrozenFrameService` and `FrozenFrameComponent` keep the last composed frame of the active view and show it frozen below the screen effect veil; the document covers the interface, the capture contract, release duty, …
 - [screen-feedback-pass.md](screen-feedback-pass.md) — Implemented. `ScreenFeedbackService` and `ScreenFeedbackComponent` run a full-screen effect supplied by the game, after the interface and the veil, reading the image of the view and its own previous output (ping-pong history); the game decides when the effect advances (ADR-0288); a `Window` scope covers the whole window, bands included (ADR-0294).
+- [cameras-and-views.md](cameras-and-views.md) — Implemented. Entry point of the camera and view system: camera components and behaviours, `RenderView` and `ViewManager`, update modes, split screen, render to a texture, virtual resolution and presenters, debug overlay and post-UI overlays; limits from the review.
 
 ## Tilemaps, particles, video
 

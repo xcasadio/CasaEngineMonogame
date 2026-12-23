@@ -1,7 +1,8 @@
 # PerspectiveCameraComponent
 
 > **Status:** Implemented
-> **Verified against:** `4b947e4c`
+> **Verified against:** `766750000`
+> **Verification:** code, build, tests, manual check missing
 > **Summary:** `PerspectiveCameraComponent` is the engine's 3D camera, posed by its component transform, with a vertical field of view and an optional picture offset and picture scale; the document covers view, projection, data keys, limits and migration from removed cameras.
 > **Code:** `CasaEngine/Framework/Scene/Entities/Components/PerspectiveCameraComponent.cs`, `CameraComponent`
 
@@ -55,9 +56,12 @@ It is the 3d camera of the engine (ADR-0149); there is no arc ball, look-at, tar
 
 - A static sprite is drawn with its world transform (ADR-0151): a sprite of the world faces the camera only if its own orientation makes it. To keep a picture facing the camera whatever its orientation, make the sprite a child component of the camera: see [oriented-sprites.md](oriented-sprites.md).
 - No cutscene action drives the offset or the scale.
-- The inspector does not show the offset nor the scale: its generic section edits no `Vector2`. They are set in the file or by code.
+- **Inspector, D20 (open question).** The inspector does not show the offset nor the scale: `PictureOffset` and `PictureScale` carry `[InspectorAdvanced]`, but `EditorPropertyRules` does not accept `Vector2` and `EditorInspectorOptions` keeps only the properties it accepts. They are set in the file or by code. See [the review](../audits/retrodoc-review-cameras-and-views.md).
 - A negative scale (a mirrored picture) is refused: it would reverse the winding of the triangles.
 - The offset shifts the whole picture: it is not a per-layer parallax.
+- **Loading, D5.** `PerspectiveCameraComponent.Load` reads `fieldOfView` into the field, so the clamp of the setter does not apply: a value above pi - 0.1 is kept, and a value of 0 or less becomes 45 degrees at world entry without a log. A missing `fieldOfView`, `view_distance` or `viewport` key fails the load with an exception that names no component, entity or key. See [the review](../audits/retrodoc-review-cameras-and-views.md).
+- **`view_distance`, D15 and D32.** The key must be present, but its value is discarded: `CameraComponent.Load` recomputes the distance as `max_depth - min_depth`. The viewport size and `view_distance` are rewritten when an editor save writes the world. See [the review](../audits/retrodoc-review-cameras-and-views.md) and [the sprite review](../audits/retrodoc-review-sprites.md) (D32).
+- Not checked in the 2026-12-23 pass: the editor statement (the "Perspective Camera" entry of the Add Component dialog; the absence of the offset and the scale in the inspector was read in the code only) and the measured figures of "Projection" (the tests named in "Tests" ran and passed; their values were not compared with the figures). The rest of the page was read against `PerspectiveCameraComponent` and `CameraComponent`.
 
 ## Sample
 

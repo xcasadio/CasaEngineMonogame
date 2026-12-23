@@ -381,3 +381,41 @@ Aucune feature du périmètre n'avance par frame ou par appel d'`Update` au lieu
 - Hypothèses PSX (H) : 3
 - Doublons constatés (X) : 7
 - Doublons candidats (C) : 3
+- Défauts ajoutés le 2026-12-23, partie 8 (D17 à D20) : 4 (2 mineurs, 2 questions)
+
+## 8. Défauts ajoutés pendant la vérification des documents
+
+- Origine : défauts de code trouvés pendant la rédaction et la vérification des documents du système (tâche 4.6), absents des parties 1 à 3. Ils sont consignés ici sur décision de l'auteur (`design.md`, D26).
+- Méthode : chaque entrée vient du rapport d'un agent `doc-verifier` en opus, en lecture seule, qui en a relu la preuve dans le code à `766750000`. Le coordinateur l'a recopiée sans en changer le fond. Aucun build ni test n'a été lancé pour cet ajout.
+
+### D17 — La vue par défaut ignore les caméras des entités enfants et ne regarde pas si la caméra est active
+- Gravité : mineur (résultat différent de la recherche d'ADR-0260 sur le même monde)
+- Fichier : `CasaEngine/Framework/Application/DefaultRuntimeViewBootstrapper.cs:51-57`
+- Symbole : `DefaultRuntimeViewBootstrapper.BootstrapViews`
+- Preuve : `world.Entities.Select(static entity => entity.GetComponent<CameraComponent>()).FirstOrDefault(... != null)`. `Entity.GetComponent` (`Entity.cs:945-971`) ne descend pas dans les entités enfants, et `World.cs:1541` (`ThrowIfChildEntity`) garde les enfants hors de la liste du monde. `ActiveCameraSearch.cs:34, 58-60` descend dans les enfants et filtre sur `IsActiveInWorld`.
+- Faits : une caméra posée seulement sur une entité enfant n'est pas trouvée. `World.CreateDefaultCamera` crée alors une caméra et journalise un avertissement. Une caméra inactive d'une entité racine peut être prise. La recherche passe aussi par LINQ et des lambdas, au chargement seulement.
+- Hypothèses : aucune.
+
+### D18 — La description de `RenderToTextureDemo` parle d'un quad que la démo ne dessine pas
+- Gravité : mineur (texte de démo faux, aucun effet sur le moteur)
+- Fichier : `CasaEngine.Demos/Demos/RenderToTextureDemo.cs:42-49, 160-169`
+- Symbole : `RenderToTextureDemo.Description`, `Highlights`, `PostDraw`
+- Preuve : « that texture is shown on a quad inside the main scene » et « The quad shows the scene… », alors que `PostDraw` fait `sb.Draw(_rtSurface.Texture, dest, Color.White)` au `SpriteBatch`. Le rectangle `border` (ligne 161) est calculé et jamais dessiné.
+- Faits : la démo montre une miniature de 128 x 128 en bas à droite, après le pipeline. Son commentaire de classe (lignes 14-22) et la capture le confirment.
+- Hypothèses : aucune.
+
+### D19 — Une vue `OnDemand` sur le back buffer n'est pas redessinée et rien ne garde ses pixels
+- Gravité : question (le contenu du back buffer entre deux images dépend de MonoGame et du pilote)
+- Fichier : `CasaEngine/Framework/Rendering/RenderPipeline.cs:389-394, 692-696`, `CasaEngine.Demos/Demos/ViewManagerSandbox.cs:26, 75-79, 180-201`
+- Symbole : `RenderPipeline.Render`, `ViewManagerSandbox`
+- Preuve : `if (!ShouldRenderThisFrame(view, deltaSeconds)) continue;`. Aucun code ne recopie ni ne garde le rectangle d'une vue `BackBufferSurface` sautée. Les `Highlights` disent « An on-demand view keeps its last image until you press Space. » et « The render-target count stays stable… », alors que la démo n'a que des `BackBufferSurface` (`_rtSurfaces.Add(null)`).
+- Faits : le rédacteur a vu le quadrant `OnDemand` (`dirty=False`) blanc à 3 s et à 8 s.
+- Hypothèses : le back buffer n'est pas conservé après `Present` (MonoGame et DXGI, source non lue), donc `OnDemand` et `Throttled` n'ont de sens que sur une cible de rendu.
+
+### D20 — `[InspectorAdvanced]` sur `PictureOffset` et `PictureScale` est sans effet
+- Gravité : question (intention à confirmer)
+- Fichier : `CasaEngine/Framework/Scene/Entities/Components/PerspectiveCameraComponent.cs:47-48, 66-67`
+- Symbole : `PerspectiveCameraComponent.PictureOffset`, `PictureScale`
+- Preuve : `EditorInspectorOptions.cs:34` ne garde que les propriétés qui passent `IsEditable`. `EditorPropertyRules.cs:37-48` n'accepte pas `Vector2`. `InspectionAttributesTests.cs:20` verrouille pourtant la présence de l'attribut.
+- Faits : les deux propriétés n'apparaissent ni dans le groupe « Advanced » ni ailleurs dans l'inspecteur.
+- Hypothèses : l'attribut annonce un éditeur `Vector2` qui n'existe pas encore.
