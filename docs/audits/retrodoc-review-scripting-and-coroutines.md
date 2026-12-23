@@ -295,3 +295,35 @@ Aucune relevée à la lecture. `rg -i "psx|playstation|ps1|alundra|decompil"` ne
 - Hypothèses PSX (H) : 1
 - Doublons constatés (X) : 3
 - Doublons candidats (C) : 2
+- Défauts ajoutés le 2026-12-23, partie 8 (D12 à D13) : 2 (1 majeur, 1 mineur)
+- Défaut ajouté le 2026-12-23, partie 8 (D14) : 1 (1 bloquant)
+
+## 8. Défauts ajoutés pendant la vérification des documents
+
+- Origine : défauts de code trouvés pendant la rédaction et la vérification des documents du système (tâche 4.14), absents des parties 1 à 3. Ils sont consignés ici sur décision de l'auteur (`design.md`, D26).
+- Méthode : chaque entrée vient du rapport d'un agent `doc-verifier` en opus, en lecture seule, qui en a relu la preuve dans le code à `82f80707d`. Le coordinateur l'a recopiée sans en changer le fond. Aucun build ni test n'a été lancé pour cet ajout.
+
+### D12 — Le proxy de script d'un monde ne reçoit jamais `Draw`, `OnHit` ni `OnHitEnded`
+- Gravité : mineur (rappels abstraits imposés à toute classe de script, jamais appelés pour un monde ; aucun ADR ne les promet au monde)
+- Fichier : `CasaEngine/Framework/Scene/Entities/Entity.cs:1280` ; `CasaEngine/Framework/Physics/Bepu/BepuPhysicsEngine.cs:886-900` ; `CasaEngine/Framework/Scripting/GameplayProxy.cs:28-31`
+- Symbole : `GameplayProxy.Draw`, `GameplayProxy.OnHit`, `GameplayProxy.OnHitEnded`, `Entity.Draw`, `BepuPhysicsEngine.NotifyHit`, `NotifyHitEnded`
+- Preuve : `GameplayProxy?.Draw();` (`Entity.cs:1280`) est le seul appel de `Draw` sur un proxy. `entity.GameplayProxy?.OnHit(collision);` (`BepuPhysicsEngine.cs:890`) et `entity.GameplayProxy?.OnHitEnded(collision);` (`:898`) sont les seuls appels d'`OnHit` et d'`OnHitEnded`. Une recherche `rg "(Proxy|proxy)\??\.(Draw|OnHit|OnHitEnded)\("` sur tous les `.cs` ne trouve que ces trois lignes. `World.cs` n'appelle sur son proxy que `Initialize`, `InitializeWithWorld` (`:612-613`), `OnBeginPlay` (`:802`), `Update` (`:960`) et `OnEndPlay` (`:331`).
+- Faits : une classe de script posée sur un monde doit implémenter `Draw`, `OnHit` et `OnHitEnded` (méthodes abstraites), mais le moteur ne les appelle jamais pour elle.
+- Hypothèses : aucune.
+
+### D13 — `CreateProject` avale toute exception sans message hors Debug
+- Gravité : majeur (AGENTS.md §9.10 : ne jamais avaler une exception en silence)
+- Fichier : `CasaEngine.EditorServices/EditorProjectAuthoringService.cs:77-80, 142-147`
+- Symbole : `EditorProjectAuthoringService.CreateProject`
+- Preuve : `#if !DEBUG try { #endif` autour de tout le corps, puis `#if !DEBUG } catch (Exception) { } #endif`.
+- Faits : dans un build qui n'est pas Debug, une exception de `ClearProject`, de `EditorWorldWriter.SaveWorld`, de `EditorGameplayProjectScaffolder.Scaffold` (par exemple `ArgumentException.ThrowIfNullOrWhiteSpace`), de `SaveProject` ou de `ProjectLoaded` est perdue sans journal. Le projet peut alors rester à moitié créé. Seule la première compilation a son propre `catch`, qui journalise (`:123-138`).
+- Faits relevés par le second lot de vérification : l'appelant `GameEditor.QueueProjectCreate` attrape l'exception pour afficher `Failed to create project:` (`CasaEngine.Editor/GameEditor.cs:2967-2975`) ; hors Debug ce message n'est jamais atteint, et le lanceur est déjà fermé (`ProjectLauncherWindow.cs:241`).
+- Hypothèses : l'éditeur peut rester dans un état partiel (projet vidé, `EngineEnvironment.ProjectPath` changé) ; non vérifié en Release. Le second lot classait ce défaut `mineur` ; la gravité `majeur` est gardée parce que l'échelle de l'audit range en `majeur` un comportement contraire à une règle d'`AGENTS.md` §9.
+
+### D14 — New Project écrase sans prévenir le monde, le catalogue et le fichier projet d'un dossier existant
+- Gravité : bloquant (perte de données)
+- Fichier : `CasaEngine.EditorServices/EditorProjectAuthoringService.cs:81, 95-102, 118-119`
+- Symbole : `EditorProjectAuthoringService.CreateProject`
+- Preuve : `ClearProject()` vide le catalogue (ligne 81, puis `EditorAssetCatalogService.Clear`). `EditorWorldWriter.SaveWorld(world)` écrit un `DefaultWorld.world` vide (ligne 101). `SaveProject(); EditorAssetCatalogService.Save();` (lignes 118-119) écrit les deux fichiers par `File.CreateText` (`EditorAssetWriterService.cs:69`, `EditorAssetCatalogService.cs:93`). Aucun test d'existence, ni ici ni dans `ProjectLauncherWindow.cs:214-243`.
+- Faits : créer un projet dans un dossier qui contient déjà un projet remplace `DefaultWorld.world` par un monde vide et `AssetInfos.json` par un catalogue d'une seule entrée. `<Name>.json` est réécrit aussi s'il porte le même nom. Seuls les fichiers de `Gameplay/` et le `.sln` sont préservés quand le csproj existe (`EditorGameplayProjectScaffolder.cs:56-67`). Le chemin proposé par défaut est la racine du dossier Documents (`ProjectLauncherWindow.cs:188`), et les fichiers y vont directement, sans sous-dossier.
+- Hypothèses : les fichiers d'assets eux-mêmes restent sur le disque, mais ils ne sont plus catalogués.

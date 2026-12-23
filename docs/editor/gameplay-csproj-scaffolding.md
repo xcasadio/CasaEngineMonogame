@@ -1,68 +1,56 @@
-# Scaffolding du projet C# gameplay
+# Scaffolding of the gameplay C# project
 
 > **Status:** Partial
-> **Verified against:** `6d3557a9`
+> **Verified against:** `82f80707d`
+> **Verification:** code, build, tests, manual check missing
 > **Summary:** `CreateProject` generates a gameplay Visual Studio project (csproj, sln, starter code) that references the editor installation DLLs, wires the project settings and builds once. The NuGet migration (phase 2) is design only.
 > **Code:** `EditorGameplayProjectScaffolder`, `EditorProjectAuthoringService`, `EditorScriptReloadCoordinator`
 
-L'éditeur génère un projet Visual Studio de gameplay (`.csproj` + `.sln` + code de départ), câble les
-settings, et le pipeline existant (build sur Play, hot reload, DLL canonique — voir
-[play-in-editor.md](play-in-editor.md)) fonctionne sans étape manuelle.
+The editor generates a gameplay Visual Studio project (`.csproj` + `.sln` + starter code), wires the settings, and the existing pipeline (build on Play, hot reload, canonical DLL; see [play-in-editor.md](play-in-editor.md)) works without a manual step. How to use it from the editor is in [scripting-and-coroutines-editor.md](scripting-and-coroutines-editor.md); the internals of the build and the reload are in [the architecture page](../architecture/scripting-and-coroutines.md).
 
-La phase 1 (le csproj référence les DLL de l'installation de l'éditeur) est implémentée. La phase 2
-(migration de la référence moteur vers des packages NuGet) n'existe pas dans le code : voir
-[gameplay-csproj-scaffolding-design-notes.md](gameplay-csproj-scaffolding-design-notes.md), qui contient aussi
-le positionnement par rapport à Unity, Godot, Stride et Flax, et les risques ouverts.
+Phase 1 (the csproj references the DLLs of the editor installation) is implemented. Phase 2 (migration of the engine reference to NuGet packages) does not exist in the code: see [gameplay-csproj-scaffolding-design-notes.md](gameplay-csproj-scaffolding-design-notes.md), which also holds the positioning against Unity, Godot, Stride and Flax, and the open risks.
 
 ## Pipeline
 
-| Maillon | Rôle |
+| Link | Role |
 | --- | --- |
-| `EditorProjectAuthoringService.CreateProject` | écrit le `.json` projet, `DefaultWorld`, le catalogue d'assets, appelle le scaffolder, câble les settings, lance le premier build |
-| `EditorGameplayProjectScaffolder.Scaffold` | génère `Gameplay/`, le `.sln` et les sources de départ |
-| `EditorGameplayProjectScaffolder.EnsureEnginePathProps` | écrit ou régénère `CasaEngine.EnginePath.props` |
-| `ProjectSettings.GameplayCsprojName` / `GameplayDllName` | renseignés par `CreateProject` à partir du résultat du scaffolder |
-| `EditorScriptBuildService` | `dotnet build` hors process vers `.casaeditor/script-build/<timestamp>/` |
-| `EditorScriptReloadCoordinator` | rebuild + rechargement sur Play (`TryRebuildAndReload`) ; `TryBuildCanonicalDll` (build + rafraîchissement de la DLL canonique sans chargement) ; `RefreshCanonicalGameplayDll` copie `dll` + `pdb` vers `GameplayDllName` |
-| `AssemblyManager.Load` | charge la DLL canonique et instancie l'`IPlugin` |
+| `EditorProjectAuthoringService.CreateProject` | writes the project `.json`, `DefaultWorld`, the asset catalog, calls the scaffolder, wires the settings, runs the first build |
+| `EditorGameplayProjectScaffolder.Scaffold` | generates `Gameplay/`, the `.sln` and the starter sources |
+| `EditorGameplayProjectScaffolder.EnsureEnginePathProps` | writes or regenerates `CasaEngine.EnginePath.props` |
+| `ProjectSettings.GameplayCsprojName` / `GameplayDllName` | set by `CreateProject` from the result of the scaffolder |
+| `EditorScriptBuildService` | out-of-process `dotnet build` into `.casaeditor/script-build/<timestamp>/` |
+| `EditorScriptReloadCoordinator` | rebuild + reload on Play (`TryRebuildAndReload`); `TryBuildCanonicalDll` (build + refresh of the canonical DLL without loading); `RefreshCanonicalGameplayDll` copies `dll` + `pdb` to `GameplayDllName` |
+| `AssemblyManager.Load` | loads the canonical DLL and creates the `IPlugin` |
 
-Les projets écrits à la main (ex. `Projects/CasaEngine.RPGDemo`, `Projects/SandBoxGame`) utilisent un
-`ProjectReference` vers les sources du moteur : ce mode reste supporté pour le développement dans le repo.
+The hand-written projects (for example `Projects/CasaEngine.RPGDemo`, `Projects/SandBoxGame`) use a `ProjectReference` to the engine sources: this mode stays supported for development inside the repository.
 
-## Principes
+## Principles
 
-1. **Généré une fois, possédé par l'utilisateur** : `.csproj`, `.sln`, `.gitignore` et sources de
-   départ ne sont créés que par `Scaffold`. Quand le csproj gameplay existe déjà, `Scaffold` n'en réécrit aucun
-   (`ScaffoldResult.Skipped = true`).
-2. **La référence moteur est isolée** dans `CasaEngine.EnginePath.props`, machine-local, gitignoré. C'est le seul
-   fichier que l'éditeur réécrit après le scaffolding (`EnsureEnginePathProps`).
-3. **Aucun nouveau mécanisme de build** : le scaffolding produit ce que `EditorScriptBuildService` et
-   `EditorScriptReloadCoordinator` consomment.
-4. **Fail-soft** : un projet sans csproj gameplay (assets purs) reste valide ; l'ouverture ne le régénère pas
-   (`EnsureGameplayEnginePathProps` sort si `GameplayCsprojName` est vide ou si le fichier n'existe pas).
+1. **Generated once, owned by the user**: `.csproj`, `.sln`, `.gitignore` and starter sources are only created by `Scaffold`. When the gameplay csproj already exists, `Scaffold` rewrites none of them (`ScaffoldResult.Skipped = true`).
+2. **The engine reference is isolated** in `CasaEngine.EnginePath.props`, machine-local, git-ignored. It is the only file the editor rewrites after the scaffolding (`EnsureEnginePathProps`).
+3. **No new build mechanism**: the scaffolding produces what `EditorScriptBuildService` and `EditorScriptReloadCoordinator` consume.
+4. **Fail-soft**: a project without a gameplay csproj (assets only) stays valid; opening it does not generate one (`EnsureGameplayEnginePathProps` returns if `GameplayCsprojName` is empty or if the file does not exist).
 
-## Structure générée
+## Generated structure
 
 ```text
-MonProjet/
-├── MonProjet.json
+MyProject/
+├── MyProject.json
 ├── DefaultWorld.world
 ├── AssetInfos.json
-├── MonProjet.sln                       (généré une fois, possédé par l'utilisateur)
+├── MyProject.sln                       (generated once, owned by the user)
 └── Gameplay/
-    ├── MonProjet.Gameplay.csproj       (généré une fois, possédé par l'utilisateur)
-    ├── CasaEngine.EnginePath.props     (machine-local, régénérable par l'éditeur)
+    ├── MyProject.Gameplay.csproj       (generated once, owned by the user)
+    ├── CasaEngine.EnginePath.props     (machine-local, regenerable by the editor)
     ├── .gitignore                      (bin/, obj/, CasaEngine.EnginePath.props)
-    ├── GamePlugin.cs                   (IPlugin minimal)
+    ├── GamePlugin.cs                   (minimal IPlugin)
     └── Scripts/
-        └── SampleProxy.cs              (GameplayProxy d'exemple)
+        └── SampleProxy.cs              (sample GameplayProxy)
 ```
 
-Le nom du projet est transformé en identifiant C# (`SanitizeIdentifier`) : tout caractère qui n'est ni lettre,
-ni chiffre, ni `_` devient `_`, un chiffre en tête est préfixé par `_`, un résultat vide devient `Game`. Le nom
-du `.sln` reprend le nom brut du projet.
+The project name is turned into a C# identifier (`SanitizeIdentifier`): every character that is neither a letter, nor a digit, nor `_` becomes `_`, a leading digit is prefixed with `_`, an empty result becomes `Game`. The name of the `.sln` keeps the raw project name.
 
-### `MonProjet.Gameplay.csproj`
+### `MyProject.Gameplay.csproj`
 
 ```xml
 <Project Sdk="Microsoft.NET.Sdk">
@@ -72,8 +60,8 @@ du `.sln` reprend le nom brut du projet.
     <PlatformTarget>x64</PlatformTarget>
     <OutputType>Library</OutputType>
     <ImplicitUsings>enable</ImplicitUsings>
-    <AssemblyName>MonProjet.Gameplay</AssemblyName>
-    <RootNamespace>MonProjet.Gameplay</RootNamespace>
+    <AssemblyName>MyProject.Gameplay</AssemblyName>
+    <RootNamespace>MyProject.Gameplay</RootNamespace>
   </PropertyGroup>
   <Target Name="EnsureCasaEnginePath" BeforeTargets="ResolveAssemblyReferences" Condition="'$(CasaEnginePath)' == ''">
     <Error Text="CasaEnginePath est introuvable : ouvrez le projet dans l'éditeur CasaEngine (le fichier CasaEngine.EnginePath.props sera régénéré) ou définissez la variable d'environnement CASAENGINE_PATH." />
@@ -83,21 +71,17 @@ du `.sln` reprend le nom brut du projet.
       <HintPath>$(CasaEnginePath)\CasaEngine.dll</HintPath>
       <Private>false</Private>
     </Reference>
-    <!-- idem pour MonoGame.Framework et Newtonsoft.Json -->
+    <!-- same for MonoGame.Framework and Newtonsoft.Json -->
   </ItemGroup>
 </Project>
 ```
 
-- **TFM explicite** : `EditorGameplayProjectScaffolder.TargetFramework` = `net9.0-windows`, maintenu à la main
-  en accord avec `DotNetVersion` / `WindowsTargetFramework` du `Directory.Build.props` du repo : le projet
-  généré vit hors du repo et n'en hérite pas. Le TFM est figé Windows, x64.
-- **Références** : `CasaEngine`, `MonoGame.Framework`, `Newtonsoft.Json` (`EngineReferenceAssemblies`). Aucune
-  autre DLL du dossier éditeur (par exemple `MGUI.Core`) n'est référencée : l'utilisateur l'ajoute à la main.
-- **`Private=false`** : les DLL moteur ne sont pas copiées dans `bin/`. `ScriptAssemblyHost.ScriptLoadContext`
-  (collectible) renvoie `null` pour une assembly déjà chargée dans le contexte par défaut (comparaison par nom
-  simple), donc les assemblies partagées gardent leur identité du contexte par défaut ; les autres dépendances
-  se résolvent par `AssemblyDependencyResolver` (`deps.json`).
-- Pas de `MonoGame.Content.Builder.Task` dans le csproj généré.
+The text of the `Error` is French in the generator (it says: CasaEnginePath is not found: open the project in the CasaEngine editor, the file `CasaEngine.EnginePath.props` will be regenerated, or set the environment variable `CASAENGINE_PATH`); the block above shows it as generated. The comment of `GamePlugin.cs` and the one of the props file are French too. See [D9 of the review](../audits/retrodoc-review-scripting-and-coroutines.md).
+
+- **Explicit TFM**: `EditorGameplayProjectScaffolder.TargetFramework` = `net9.0-windows`, kept by hand in line with `DotNetVersion` / `WindowsTargetFramework` of the `Directory.Build.props` of the repository: the generated project lives outside the repository and does not inherit it. The TFM is fixed to Windows, x64.
+- **References**: `CasaEngine`, `MonoGame.Framework`, `Newtonsoft.Json` (`EngineReferenceAssemblies`). No other DLL of the editor folder (for example `MGUI.Core`) is referenced: the user adds it by hand.
+- **`Private=false`**: the engine DLLs are not copied into `bin/`. `ScriptAssemblyHost.ScriptLoadContext` (collectible) returns `null` for an assembly already loaded in the default context (compared by simple name), so the shared assemblies keep the identity of the default context; the other dependencies are resolved by `AssemblyDependencyResolver` (`deps.json`).
+- No `MonoGame.Content.Builder.Task` in the generated csproj.
 
 ### `CasaEngine.EnginePath.props` (machine-local)
 
@@ -106,77 +90,64 @@ du `.sln` reprend le nom brut du projet.
 <Project>
   <PropertyGroup>
     <CasaEnginePath Condition="'$(CASAENGINE_PATH)' != ''">$(CASAENGINE_PATH)</CasaEnginePath>
-    <CasaEnginePath Condition="'$(CasaEnginePath)' == ''">C:\chemin\vers\CasaEngine.Editor</CasaEnginePath>
+    <CasaEnginePath Condition="'$(CasaEnginePath)' == ''">C:\path\to\CasaEngine.Editor</CasaEnginePath>
   </PropertyGroup>
 </Project>
 ```
 
-- Le chemin en dur est `AppContext.BaseDirectory` au moment de la génération.
-- La variable d'environnement `CASAENGINE_PATH` a priorité (CI, machine sans éditeur, installation déplacée).
-- **Régénération à l'ouverture** : `EditorProjectAuthoringService.LoadProject` appelle `EnsureEnginePathProps`
-  quand le csproj gameplay existe. Le fichier est réécrit (log info) s'il manque ou si le chemin en dur qu'il
-  contient n'est plus un dossier contenant `CasaEngine.dll`. Une erreur à cette étape est un avertissement, elle
-  n'empêche pas l'ouverture.
-- Un build Visual Studio hors éditeur après déplacement de l'installation échoue avec le message de la cible
-  `EnsureCasaEnginePath`.
+(The comment line is French in the generator; it says "Generated by the CasaEngine editor. Machine-local: do not commit, do not edit". The path of the last property is an example.)
 
-### `MonProjet.sln`
+- The hard-coded path is `AppContext.BaseDirectory` at the time of the generation. It is written without XML escaping, so an installation path that contains `&` gives a file that is not valid XML (D10 of the review; what MSBuild does with it was not checked).
+- The environment variable `CASAENGINE_PATH` has priority (CI, machine without editor, moved installation).
+- **Regeneration on open**: `EditorProjectAuthoringService.LoadProject` calls `EnsureEnginePathProps` when the gameplay csproj exists. The file is rewritten (info log) if it is missing or if the hard-coded path it holds is no longer a folder that contains `CasaEngine.dll`. An error at this step is a warning, it does not prevent the project from opening.
+- A Visual Studio build outside the editor, after the installation was moved, fails with the message of the `EnsureCasaEnginePath` target.
 
-Généré par template texte (format 12.00, un seul projet, GUID de projet tiré au scaffolding par
-`Guid.NewGuid()`), hors ligne, sans `dotnet new`.
+### `MyProject.sln`
 
-### Code de départ
+Generated from a text template (format 12.00, a single project, project GUID drawn at the scaffolding by `Guid.NewGuid()`), offline, without `dotnet new`.
 
-`GamePlugin.cs` : classe `GamePlugin : IPlugin` (namespace `MonProjet.Gameplay`) avec un `Initialize()` vide,
-que `AssemblyManager.Load` recherche.
+### Starter code
 
-`Scripts/SampleProxy.cs` : un `SampleProxy : GameplayProxy` (namespace `MonProjet.Gameplay.Scripts`) dont les
-overrides (`InitializeWithWorld`, `Update`, `Draw`, `OnHit`, `OnHitEnded`, `OnBeginPlay`, `OnEndPlay`) sont vides
-et dont `Clone` renvoie un nouveau `SampleProxy`. Il s'assigne à une entité via `script_class_name`, par son
-**nom complet** (namespace compris, casse exacte, ADR-0075). `ElementFactory.CreateScriptObject` résout le type
-dans les assemblies de script enregistrées (`ElementFactory.RegisterScriptAssembly`, appelée par
-`EditorScriptAssemblyService` côté éditeur et par `AssemblyManager` côté runtime) : un nom court ou inconnu lève
-`ScriptTypeResolutionException`.
+`GamePlugin.cs`: class `GamePlugin : IPlugin` (namespace `MyProject.Gameplay`) with an empty `Initialize()`, which `AssemblyManager.Load` looks for.
 
-## Câblage des settings et premier build
+`Scripts/SampleProxy.cs`: a `SampleProxy : GameplayProxy` (namespace `MyProject.Gameplay.Scripts`) whose overrides (`InitializeWithWorld`, `Update`, `Draw`, `OnHit`, `OnHitEnded`, `OnBeginPlay`, `OnEndPlay`) are empty and whose `Clone` returns a new `SampleProxy`. It is assigned to an entity through `script_class_name`, by its **full name** (namespace included, exact case, [ADR-0075](../decisions/0075-script-objects-by-full-name-from-the-gameplay-assembly.md)). `ElementFactory.CreateScriptObject` resolves the type in the registered script assemblies (`ElementFactory.RegisterScriptAssembly`, called by `EditorScriptAssemblyService` on the editor side and by `AssemblyManager` on the runtime side): a short or unknown name throws `ScriptTypeResolutionException`, except in the editor preview, where it is logged as a warning and the owner keeps no script.
 
-À la fin de `CreateProject`, après le scaffolding :
+## Wiring of the settings and first build
 
-- `GameplayCsprojName = "Gameplay/MonProjet.Gameplay.csproj"` ;
-- `GameplayDllName = "MonProjet.Gameplay.dll"` (DLL canonique à la racine du projet, entretenue par
-  `RefreshCanonicalGameplayDll`) ;
-- si `GameSettings.ProjectSettings` n'est pas l'instance passée par `runtimeContext`, les deux valeurs sont
-  aussi copiées dans `GameSettings.ProjectSettings`, puis `SaveProject` et le catalogue sont sauvegardés ;
-- **premier build** (paramètre `buildGameplayProject`, `true` par défaut) via
-  `EditorScriptReloadCoordinator.TryBuildCanonicalDll` : build et rafraîchissement de la DLL canonique **sans**
-  chargement d'assembly, pour ne pas verrouiller le fichier via le chargeur par défaut. Fail-soft : un échec
-  (pas de SDK .NET, etc.) ou une exception est loggé en avertissement, le projet reste utilisable et le Play
-  suivant retentera.
+At the end of `CreateProject`, after the scaffolding:
 
-`RefreshCanonicalGameplayDll` ne copie que `dll` + `pdb` ; les dépendances NuGet propres au gameplay restent
-dans `.casaeditor/script-build/<timestamp>/`.
+- `GameplayCsprojName = "Gameplay/MyProject.Gameplay.csproj"`;
+- `GameplayDllName = "MyProject.Gameplay.dll"` (canonical DLL at the root of the project, maintained by `RefreshCanonicalGameplayDll`);
+- if `GameSettings.ProjectSettings` is not the instance passed through `runtimeContext`, the two values are also copied into `GameSettings.ProjectSettings`, then `SaveProject` and the catalog are saved;
+- **first build** (parameter `buildGameplayProject`, `true` by default) through `EditorScriptReloadCoordinator.TryBuildCanonicalDll`: build and refresh of the canonical DLL **without** loading an assembly, so as not to lock the file through the default loader. Fail-soft: a failure (no .NET SDK, and so on) or an exception is logged as a warning, the project stays usable and the next Play tries again.
 
-## Impacts sur l'existant
+`RefreshCanonicalGameplayDll` copies only `dll` + `pdb`; the NuGet dependencies of the gameplay stay in `.casaeditor/script-build/<timestamp>/`.
 
-- `ContentBrowserConfig.ExcludedDirectories` vaut `bin`, `obj`, `.git`, `.casaeditor`, `.vs`.
-- Le runtime standalone charge `GameplayDllName` par `AssemblyManager.Load`, avec le chargeur par défaut
-  `Assembly.LoadFile`.
-- Le SDK .NET est requis sur la machine pour `EditorScriptBuildService`.
-- Tests : `CasaEngine.Tests/EditorServices/EditorGameplayProjectScaffolderTests.cs` et
-  `EditorProjectAuthoringServiceTests.cs` (ces derniers appellent `CreateProject` avec
-  `buildGameplayProject: false`).
+## Impact on the existing code
 
-## Points d'entrée dans le code
+- `ContentBrowserConfig.ExcludedDirectories` is `bin`, `obj`, `.git`, `.casaeditor`, `.vs`.
+- The standalone runtime loads `GameplayDllName` with `AssemblyManager.Load`, with the default loader `Assembly.LoadFile`.
+- The .NET SDK is required on the machine for `EditorScriptBuildService`.
+- Tests: `CasaEngine.Tests/EditorServices/EditorGameplayProjectScaffolderTests.cs` and `EditorProjectAuthoringServiceTests.cs` (the latter call `CreateProject` with `buildGameplayProject: false`). `Scaffold_WithRealEngineInstallation_ProducesACsprojThatCompiles` generates a project and builds it with `EditorScriptBuildService`; it passed on 2026-12-23, as did the 15 tests of `EditorProjectAuthoringServiceTests`.
 
-| Élément | Fichier |
+## Limitations
+
+- Not verified: `New Project` in the running editor, and the opening of the generated `.sln` in Visual Studio. The generation and the build are covered by the tests above only.
+- The first build of `CreateProject` is not covered by a test that goes through `CreateProject` (see the design notes).
+- D9 (French text in the generated files) and D10 (engine path without escaping), above.
+- `CreateProject` rewrites `<Name>.json`, `DefaultWorld.world` and `AssetInfos.json` of an existing folder without any check (D14), and outside the Debug configuration it swallows every other exception without a log (the first build has its own `catch`, which logs a warning) (D13). See [the review](../audits/retrodoc-review-scripting-and-coroutines.md).
+
+## Entry points in the code
+
+| Item | File |
 | --- | --- |
-| Création de projet, régénération du props à l'ouverture | `CasaEngine.EditorServices/EditorProjectAuthoringService.cs` |
+| Project creation, regeneration of the props on open | `CasaEngine.EditorServices/EditorProjectAuthoringService.cs` |
 | Scaffolder | `CasaEngine.EditorServices/Scaffolding/EditorGameplayProjectScaffolder.cs` |
-| Settings gameplay | `CasaEngine/Framework/Configuration/Project/ProjectSettings.cs` |
-| Build hors process | `CasaEngine.EditorServices/Scripting/EditorScriptBuildService.cs` |
-| Orchestration rebuild/reload | `CasaEngine.EditorServices/Scripting/EditorScriptReloadCoordinator.cs` |
-| ALC collectible | `CasaEngine/Engine/Plugins/ScriptAssemblyHost.cs` |
-| Chargement runtime (`IPlugin`) | `CasaEngine/Engine/Plugins/AssemblyManager.cs` |
-| Résolution des types scripts | `CasaEngine/Framework/Assets/ElementFactory.cs` |
-| Exclusions content browser | `CasaEngine.Editor/ContentBrowser/ContentBrowserConfig.cs` |
-| Exemple de csproj manuel (mode in-repo) | `Projects/CasaEngine.RPGDemo/CasaEngine.RPGDemo.csproj` |
+| Gameplay settings | `CasaEngine/Framework/Configuration/Project/ProjectSettings.cs` |
+| Out-of-process build | `CasaEngine.EditorServices/Scripting/EditorScriptBuildService.cs` |
+| Rebuild/reload orchestration | `CasaEngine.EditorServices/Scripting/EditorScriptReloadCoordinator.cs` |
+| Collectible ALC | `CasaEngine/Engine/Plugins/ScriptAssemblyHost.cs` |
+| Runtime loading (`IPlugin`) | `CasaEngine/Engine/Plugins/AssemblyManager.cs` |
+| Resolution of the script types | `CasaEngine/Framework/Assets/ElementFactory.cs` |
+| Content browser exclusions | `CasaEngine.Editor/ContentBrowser/ContentBrowserConfig.cs` |
+| Example of a manual csproj (in-repository mode) | `Projects/CasaEngine.RPGDemo/CasaEngine.RPGDemo.csproj` |

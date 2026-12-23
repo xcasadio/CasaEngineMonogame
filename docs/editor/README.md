@@ -24,6 +24,7 @@ One line per document, grouped by theme. Each document starts with a header bloc
 - [play-in-editor-design-notes.md](play-in-editor-design-notes.md) — Design only. Possible follow-ups of Play-in-Editor that are not built: frame-step, eject camera, HUD in the viewport, source watcher with automatic build, "play from here".
 - [gameplay-csproj-scaffolding.md](gameplay-csproj-scaffolding.md) — Partial. `CreateProject` generates a gameplay Visual Studio project (csproj, sln, starter code) that references the editor installation DLLs, wires the project settings and builds once. The NuGet migration (phase 2) is design …
 - [gameplay-csproj-scaffolding-design-notes.md](gameplay-csproj-scaffolding-design-notes.md) — Design only. Phase 2 (NuGet reference instead of the machine-local props), positioning against other engines, and open risks of the gameplay project scaffolding. None of it is built; phase 1 is in the main document.
+- [scripting-and-coroutines-editor.md](scripting-and-coroutines-editor.md): choosing a script in the Inspector, File > Build Scripts, the reload chain and the Play rebuild.
 
 ## Timeline, 2D animation, graphs, cutscenes
 
