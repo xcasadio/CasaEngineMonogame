@@ -201,7 +201,7 @@ Ctrl+S and File > Save run the same code (`GameEditor.SaveCurrentProject`).
 
 What the user must know about failures:
 
-- A write error during Save is not caught: the review reports that the exception leaves the editor and the changes of the world that were not written are lost (D1, not tried here). Saving a world that has no file name raises the same way.
+- A write error on the world or the project file, or a world that has no file name, shows a message with the error and leaves the editor open; the world stays modified (`GameEditor.TryPersistWorld`). Not tried in the running editor.
 - The line "Project saved" is written even when one document failed to save (D1).
 
 ### Unsaved changes and the questions
