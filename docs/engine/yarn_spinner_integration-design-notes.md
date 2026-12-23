@@ -1,8 +1,9 @@
 # Intégration de Yarn Spinner — design notes
 
 > **Status:** Design only
-> **Verified against:** `caf1c6e8`
-> **Summary:** Yarn Spinner roadmap items that are not built: modal input and Continue/Close flow, Yarn options, variable save, a command dispatcher interface, a StartDialogue cutscene action, localisation, editor tools.
+> **Verified against:** `724ba94b7`
+> **Verification:** code
+> **Summary:** Yarn Spinner roadmap items that are not built: consuming the Action input while the box is open (step 6, not checked; the dialogue screen itself is modal) and a Continue/Close flow in the engine (the demo has one: `UIOverlayDemo.cs` opens, continues and closes the dialogue with one action), Yarn options, variable save, a command dispatcher interface, a StartDialogue cutscene action, localisation, editor tools.
 > **Code:** none (see [yarn_spinner_integration.md](yarn_spinner_integration.md) for what exists)
 
 Text moved unchanged in substance from `yarn_spinner_integration.md`. The names used below (`YarnVariableStore`, `YarnCommandDispatcher`, `DialogueStartRequest`, `StartDialogueCutsceneActionData`, `YarnDialoguePresenter`, ...) do not exist in the code. What exists instead: `YarnDialogueRunner.VariableStorage` (injectable `Yarn.IVariableStorage`), `AddCommandHandler`, `RegisterFunction`, and `DialogueService` as presenter; see the main document. The Yarn options step is not built: the runner's options handler is empty.

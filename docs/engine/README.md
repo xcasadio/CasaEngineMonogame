@@ -115,6 +115,7 @@ One line per document, grouped by theme. Each document starts with a header bloc
 - [world-and-entities.md](world-and-entities.md) — Implemented. Worlds, entities, components, transforms, entity policies, gameplay mode and player start: how to build and use them.
 - [character-motion.md](character-motion.md) — Implemented. How a character moves: the controller, the footprint, triangle mover and heading modes, the fixed step, jump and ladder moves, MoveTo, solids and push, trigger segments and ground regions, settings and common errors.
 - [scripting-and-coroutines.md](scripting-and-coroutines.md): writing gameplay scripts (GameplayProxy) and coroutines, their lifecycle, the update order and the limits.
+- [dialogue-and-fonts.md](dialogue-and-fonts.md) — Partial. Entry point of dialogue and bitmap fonts: the `.dialogue` asset, `DialogueService` and the dialogue box, the Yarn runner (options not connected), and `.fnt` bitmap fonts for UI text.
 
 ## Audio
 

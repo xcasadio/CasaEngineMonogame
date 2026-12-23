@@ -245,3 +245,26 @@ Aucune relevée à la lecture. Rien dans le périmètre n'avance par frame ni pa
 - H : 0
 - X : 1
 - C : 1
+- Défauts ajoutés le 2026-12-23, partie 8 (D15 à D16) : 2 (2 mineurs)
+
+## 8. Défauts ajoutés pendant la vérification des documents
+
+- Origine : défauts de code trouvés pendant la rédaction et la vérification des documents du système (tâche 4.44), absents des parties 1 à 3. Ils sont consignés ici sur décision de l'auteur (`design.md`, D26).
+- Méthode : chaque entrée vient du rapport d'un agent `doc-verifier` en opus, en lecture seule, qui en a relu la preuve dans le code à `724ba94b7`. Le coordinateur l'a recopiée sans en changer le fond. Aucun build ni test n'a été lancé pour cet ajout.
+- Correction de citation, relevée pendant la vérification des documents et contrôlée par le coordinateur : dans D10, les numéros de ligne cités dépassent la longueur des fichiers à `724ba94b7` (`BitmapFontLoader.cs` a 52 lignes, `BitmapFontDescriptor.cs` en a 106). Il faut lire `BitmapFontLoader.cs:34` au lieu de `:194` (appel de `FromBMFont` et indexeur `pageTextures[pageFile]`), `BitmapFontLoader.cs:25-27` au lieu de `:186-187` (page absente du catalogue), `BitmapFontLoader.cs:37-45` au lieu des lignes 197-204 (prises rendues en cas d'échec), et `BitmapFontDescriptor.cs:23-61` au lieu de `:84-111`, avec les messages aux lignes 43, 52 et 57 au lieu de 97, 106 et 111. Le fait décrit par D10 ne change pas.
+
+### D15 — Libérer une police retire du moteur de texte la famille d'une autre police encore tenue
+- Gravité : mineur (cas de deux `.fnt` de même `face` ; AGENTS.md §9.10, rien de signalé)
+- Fichier : `CasaEngine/Framework/UI/UIFontRegistry.cs:129-137`
+- Symbole : `UIFontRegistry.OnFontDisposed`
+- Preuve : `_textEngines[i].RemoveStaticFont(font.Family, CustomFontStyles.Normal);` ; la suppression se fait par clé, sans comparer l'instance : `_staticFonts.Remove((family, style))` (`MGUI/MGUI.FontStashSharp/FontStashSharpTextEngine.cs:296`) ; `AddStaticFont` écrase la clé (ligne 277).
+- Faits : la classe documente que deux polices de même famille se remplacent (`UIFontRegistry.cs:21`). Si A et B ont le même `face` et que B est tenue, la libération de A par le gestionnaire retire la famille, donc B, de chaque moteur de texte, sans message. Les textes retombent sur la police par défaut.
+- Hypothèses : le cas exige deux `.fnt` de même `face` dans un projet ; non observé.
+
+### D16 — `DialogueScreen(IDialoguePresenter)` affiche un bouton Close qui ne fait rien
+- Gravité : mineur (aucun appelant dans le dépôt ; action visible sans effet)
+- Fichier : `CasaEngine/Framework/Dialogue/UI/DialogueScreen.cs:70-73`, `:68`, `:153`, `:175`
+- Symbole : `DialogueScreen..ctor(IDialoguePresenter)`
+- Preuve : `: this(presenter, static () => { })` ; `ShowCloseButton { get; init; } = true;` ; le bouton et `WindowClosed` n'appellent que `_requestClose()`.
+- Faits : la boîte construite ainsi montre « Close » (`DialogueScreen.xaml:30-32`). Le clic n'appelle ni `presenter.Close()` ni rien d'autre, et le dialogue reste ouvert. `rg "new DialogueScreen\("` : aucun appel du constructeur à un argument.
+- Hypothèses : ce que fait MGUI de la fenêtre sur `WindowClosed` n'a pas été lu.
