@@ -109,6 +109,9 @@ public class CasaEngineGame : Game, IObservableUpdate
     /// session under a host (<see cref="BeginGameSession"/>), whose end forgets it.
     /// </summary>
     public ButtonsMapping UIInputMapping { get; private set; }
+    /// <summary>What the end of a session silences; a test puts its own.</summary>
+    internal IGameOutputDevices OutputDevices { get; set; } = new GameOutputDevices();
+
     internal byte[] DefaultFontSystemTtfData { get; private set; } = Array.Empty<byte>();
     public SpriteBatch SpriteBatch { get; set; }
     public InputComponent InputComponent { get; private set; }

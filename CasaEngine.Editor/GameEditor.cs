@@ -3178,6 +3178,26 @@ public partial class GameEditor : Game, IObservableUpdate
         });
     }
 
+    /// <summary>
+    /// Runs what opens or creates a project, once the play session is over: loaded inside it, the project would get back the edited
+    /// world of the previous one at Stop. A session that does not stop refuses the action.
+    /// </summary>
+    internal static void RunProjectAction(Action action, Func<bool> isPlaying, Action stopPlaying)
+    {
+        if (isPlaying())
+        {
+            Logs.WriteInfo("Play mode stops: another project is opened.");
+            stopPlaying();
+            if (isPlaying())
+            {
+                Logs.WriteError("The play session could not be stopped: the project is not changed.");
+                return;
+            }
+        }
+
+        action();
+    }
+
     private void ProcessPendingProjectLauncherAction()
     {
         var action = _pendingProjectLauncherAction;
@@ -3187,7 +3207,7 @@ public partial class GameEditor : Game, IObservableUpdate
         }
 
         _pendingProjectLauncherAction = null;
-        action();
+        RunProjectAction(action, () => _playModeService?.IsPlaySessionActive == true || _playSessionController?.Host != null, StopPlayMode);
     }
 
     /// <summary>File &gt; Save and Ctrl+S: asks before overwriting the screens another program changed, then saves.
@@ -8530,9 +8550,9 @@ public partial class GameEditor : Game, IObservableUpdate
         var kb = _windowInputSource.GetKeyboardState();
         bool editorShellCapturesKeyboard = IsEditorShellCapturingKeyboard();
         bool editorShellBlocksViewportPointer = IsEditorShellBlockingViewportPointer(_desktop);
-        if (!editorShellCapturesKeyboard && IsShortcutJustPressed(kb, _previousShortcutKeyboardState, Keys.F5))
+        if (TryGetPlayShortcut(_desktop, _worldViewportPanel?.PlayArgumentsBox, kb, _previousShortcutKeyboardState, out bool stopsPlaying))
         {
-            if (kb.IsKeyDown(Keys.LeftShift) || kb.IsKeyDown(Keys.RightShift))
+            if (stopsPlaying)
             {
                 StopPlayMode();
             }
@@ -8828,6 +8848,24 @@ public partial class GameEditor : Game, IObservableUpdate
     private static bool IsEditorShellBlockingViewportPointer(MGDesktop? desktop)
         => desktop?.ActiveContextMenu != null
             || (desktop?.OverlayHost?.IsModal == true && desktop.OverlayHost.ActiveOverlay != null);
+
+    /// <summary>
+    /// F5, or Shift+F5 for <paramref name="stop"/>. A text box keeps the key, except the one of the launch arguments
+    /// (<paramref name="argumentsBox"/>), whose text is already in the play options.
+    /// </summary>
+    internal static bool TryGetPlayShortcut(MGDesktop? desktop, MGElement? argumentsBox, KeyboardState current, KeyboardState previous, out bool stop)
+    {
+        stop = current.IsKeyDown(Keys.LeftShift) || current.IsKeyDown(Keys.RightShift);
+        if (!IsShortcutJustPressed(current, previous, Keys.F5))
+        {
+            return false;
+        }
+
+        return desktop?.ShouldCaptureGameplayInput() != true
+            || (argumentsBox != null
+                && ReferenceEquals(desktop.FocusedKeyboardHandler, argumentsBox)
+                && !IsEditorShellBlockingViewportPointer(desktop));
+    }
 
     internal static bool TryGetHistoryShortcut(MGDesktop? desktop, KeyboardState current, KeyboardState previous, out bool redo)
     {

@@ -24,6 +24,7 @@ internal sealed class EditorGameHost : IGameHost
     private readonly Func<Rectangle> _getScreenBounds;
     private readonly Action<World> _showWorld;
     private readonly ViewLook _editorLook;
+    private readonly IPostUIOverlay[] _editorOverlays;
 
     /// <param name="game">The hosted game.</param>
     /// <param name="mainView">The view that shows the game, or null when the world viewport is not open.</param>
@@ -49,6 +50,7 @@ internal sealed class EditorGameHost : IGameHost
         _getScreenBounds = getScreenBounds ?? throw new ArgumentNullException(nameof(getScreenBounds));
         _showWorld = showWorld ?? throw new ArgumentNullException(nameof(showWorld));
         _editorLook = mainView != null ? new ViewLook(mainView) : default;
+        _editorOverlays = mainView != null ? [.. mainView.PostUIOverlays] : [];
     }
 
     public GameStartMode Mode { get; }
@@ -76,6 +78,7 @@ internal sealed class EditorGameHost : IGameHost
 
         _showWorld(world);
         EditorGameSessionService.RecreateViewUI(_game, MainView);
+        RestoreOverlays();
         ApplyDefaultLook();
         BindCamera(world);
     }
@@ -97,8 +100,33 @@ internal sealed class EditorGameHost : IGameHost
         }
         finally
         {
+            RestoreOverlays();
             _editorLook.ApplyTo(MainView);
             MainView.Invalidate();
+        }
+    }
+
+    /// <summary>
+    /// Only the overlays the view had when the session began stay: the launcher gives a new view to each world, without the overlays
+    /// the game registered on the previous one. The effects of the engine register and leave by themselves.
+    /// </summary>
+    private void RestoreOverlays()
+    {
+        var overlays = MainView.PostUIOverlays;
+        for (int i = overlays.Count - 1; i >= 0; i--)
+        {
+            var overlay = overlays[i];
+            if (Array.IndexOf(_editorOverlays, overlay) < 0
+                && !ReferenceEquals(overlay, _game.ScreenEffectComponent)
+                && !ReferenceEquals(overlay, _game.FrozenFrameComponent))
+            {
+                MainView.UnregisterPostUIOverlay(overlay);
+            }
+        }
+
+        foreach (var overlay in _editorOverlays)
+        {
+            MainView.RegisterPostUIOverlay(overlay);
         }
     }
 

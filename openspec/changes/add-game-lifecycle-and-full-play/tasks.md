@@ -173,6 +173,7 @@ Les tâches 1.1 à 1.5 et 4.1 n'attendent donc aucun autre changement, et E2 les
   - Validation : builds ; `EditorRemoteViewCommandsTests` (sans paramètre, chaque mode, mode inconnu refusé) ; un aller-retour réel par `casa-editor`.
   - Commit : `feat(editor): start either play mode by remote control`
   > Validation (2026-12-23) : après fusion de `chantier/add-viewport-component-handles` (b7a0111cb), compilation avec 0 erreur et 856 tests ciblés réussis (commandes distantes, sessions, poignées). Pendant une session, `play.start` ne change rien et renvoie son état, comme avant. Aller-retour réel par `casa-editor` : avec les passages de 5.3 à 5.5.
+  > Relecture du lot 5 (2026-12-24) : sept défauts signalés, tous confirmés, reproduits par un test avant correction (14 cas en échec), puis corrigés : la session s'arrête avant d'ouvrir ou de créer un projet, et l'action est refusée si elle ne s'arrête pas ; les mondes que le jeu a remplacés sans les vider sont vidés à la fin de la session, après l'arrêt de l'objet de jeu ; les surcouches enregistrées par le jeu quittent la vue à chaque monde et à l'arrêt, celles de l'éditeur restent ; la vibration et la musique s'arrêtent avec la session ; la reprise garde une échelle de temps écrite par le jeu pendant la pause ; le jeu complet démarre sans monde ouvert, et l'arrêt rend « aucun monde » ; `F5` et `Maj+F5` sont lus depuis la case Arguments. Après : les deux solutions se compilent avec 0 erreur ; 808 puis 1167 tests ciblés réussis.
 
 ## 6. Options de Play
 

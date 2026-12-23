@@ -25,6 +25,7 @@ internal sealed class EditorPlaySessionController : IEditorPlaySessionController
     private EditorGameHost _host;
     private World _editWorld;
     private float _timeScaleBeforePause = 1f;
+    private int _timeScaleWritesAtPause;
 
     /// <summary>The world the game shows now, or null: no session runs, or its first world is not loaded by name yet.</summary>
     public World PlayWorld => _host != null ? _gameProvider()?.GameManager.CurrentWorld : null;
@@ -35,7 +36,7 @@ internal sealed class EditorPlaySessionController : IEditorPlaySessionController
     /// <summary>The host of the running session, or null.</summary>
     internal EditorGameHost Host => _host;
 
-    /// <summary>Edit world set aside while the session runs; restored on stop.</summary>
+    /// <summary>Edit world set aside while the session runs; restored on stop. Null too when no world was open.</summary>
     internal World HeldEditWorld => _editWorld;
 
     public event Action SessionStarted;
@@ -54,28 +55,28 @@ internal sealed class EditorPlaySessionController : IEditorPlaySessionController
     public bool StartSession() => StartSession(EditorPlayOptions.Default);
 
     /// <summary>
-    /// Starts the game. A copy of the edit world that cannot be made goes up and changes nothing; any later failure, in the start of
-    /// the game instance for example, is logged and the editor is back to what it was.
+    /// Starts the game; the full game needs no open world. A copy of the edit world that cannot be made goes up and changes nothing;
+    /// any later failure, in the start of the game instance for example, is logged and the editor is back to what it was.
     /// </summary>
     public bool StartSession(EditorPlayOptions options)
     {
         ArgumentNullException.ThrowIfNull(options);
 
         var game = _gameProvider();
-        if (game?.GameManager.CurrentWorld == null)
-        {
-            Logs.WriteWarning("Play mode: no world is loaded in the editor runtime.");
-            return false;
-        }
-
-        if (EditorGameSessionService.HasPendingWorld(game))
+        if (game != null && EditorGameSessionService.HasPendingWorld(game))
         {
             // The world was opened in this frame: it is loaded before it is copied and set aside.
             game.GameManager.UpdateWorld(new GameTime());
         }
 
-        var editWorld = game.GameManager.CurrentWorld;
-        var copy = EditorWorldPlaySnapshot.Capture(editWorld);
+        var editWorld = game?.GameManager.CurrentWorld;
+        if (game == null || (editWorld == null && options.Mode != GameStartMode.FullGame))
+        {
+            Logs.WriteWarning("Play mode: no world is loaded in the editor runtime.");
+            return false;
+        }
+
+        var copy = editWorld != null ? EditorWorldPlaySnapshot.Capture(editWorld) : null;
         var host = _hostFactory(options.Mode);
 
         _editWorld = editWorld;
@@ -85,14 +86,21 @@ internal sealed class EditorPlaySessionController : IEditorPlaySessionController
         {
             // The edit world sleeps from the moment it is set aside, before any world of the game takes its place: only one world
             // has an active listener. The game starts without a world, as with the launcher.
-            EditorWorldSleepService.Sleep(editWorld);
-            EditorGameSessionService.DetachCurrentWorld(game);
+            if (editWorld != null)
+            {
+                EditorWorldSleepService.Sleep(editWorld);
+                EditorGameSessionService.DetachCurrentWorld(game);
+            }
 
             game.ExecutionPolicy = options.Mode == GameStartMode.FullGame
                 ? GameplayExecutionPolicies.EditorFullGame
                 : GameplayExecutionPolicies.EditorSimulation;
             EditorGameSessionService.Begin(game, host);
-            EditorGameSessionService.ReplaceWorldFile(game, editWorld.FileName, () => EditorWorldPlaySnapshot.CreatePlayWorld(copy, editWorld.FileName));
+            if (editWorld != null)
+            {
+                EditorGameSessionService.ReplaceWorldFile(game, editWorld.FileName, () => EditorWorldPlaySnapshot.CreatePlayWorld(copy, editWorld.FileName));
+            }
+
             game.GameManager.TimeScale = 1f;
 
             SessionStarted?.Invoke();
@@ -160,14 +168,20 @@ internal sealed class EditorPlaySessionController : IEditorPlaySessionController
         game.ExecutionPolicy = GameplayExecutionPolicies.EditorPreview;
 
         // The edit world wakes once the worlds of the game are cleared (their listener is gone), then it is current again.
-        Try("wake the edited world", () => EditorWorldSleepService.Wake(editWorld));
-        Try("restore the edited world", () => game.GameManager.RestoreWorld(editWorld));
+        if (editWorld != null)
+        {
+            Try("wake the edited world", () => EditorWorldSleepService.Wake(editWorld));
+            Try("restore the edited world", () => game.GameManager.RestoreWorld(editWorld));
+        }
+
         Try("give the view back", _host.ReleaseView);
 
         _host = null;
         _editWorld = null;
 
-        Logs.WriteInfo("Play mode stopped, edit world restored.");
+        Logs.WriteInfo(editWorld != null
+            ? "Play mode stopped, edit world restored."
+            : "Play mode stopped, no world is open.");
         SessionStopped?.Invoke();
     }
 
@@ -252,13 +266,17 @@ internal sealed class EditorPlaySessionController : IEditorPlaySessionController
             return;
         }
 
-        // A slow motion of the game goes on after the pause.
+        // A slow motion of the game goes on after the pause; a time scale the game wrote during the pause is kept.
         if (paused)
         {
             _timeScaleBeforePause = game.GameManager.TimeScale;
+            game.GameManager.TimeScale = 0f;
+            _timeScaleWritesAtPause = EditorGameSessionService.CountTimeScaleWrites(game);
         }
-
-        game.GameManager.TimeScale = paused ? 0f : _timeScaleBeforePause;
+        else if (EditorGameSessionService.CountTimeScaleWrites(game) == _timeScaleWritesAtPause)
+        {
+            game.GameManager.TimeScale = _timeScaleBeforePause;
+        }
 
         // A time scale of zero freezes the simulation but not the audio hardware: the voices
         // have to be paused explicitly. The Editor bus keeps playing.

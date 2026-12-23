@@ -18,7 +18,7 @@ public class EditorGameHostTests
 
     private sealed class Session
     {
-        public Session(GameStartMode mode, bool hasView = true)
+        public Session(GameStartMode mode, bool hasView = true, IPostUIOverlay? editorOverlay = null)
         {
             Rig = new HeadlessGameRig(mode == GameStartMode.FullGame ? GameplayExecutionPolicies.EditorFullGame : GameplayExecutionPolicies.EditorSimulation);
             Rig.Set(typeof(CasaEngineGame), "<UIViewRuntimeFactory>k__BackingField", Interfaces);
@@ -26,6 +26,10 @@ public class EditorGameHostTests
             View.Pipeline = EditorPipeline;
             View.ClearColor = EditorColor;
             Rig.Manager.ViewManager.Add(View);
+            if (editorOverlay != null)
+            {
+                View.RegisterPostUIOverlay(editorOverlay);
+            }
 
             Host = new EditorGameHost(Rig.Game, hasView ? View : null, mode, Rig.Window, () => IsActive, () => Bounds, world =>
             {
@@ -187,6 +191,45 @@ public class EditorGameHostTests
 
         Assert.Same(world, session.Rig.Manager.CurrentWorld);
         Assert.Empty(session.Shown);
+    }
+
+    [Fact]
+    public void TheOverlaysOfTheGame_LeaveWithEachWorldAndWithTheSession_AndTheOnesOfTheEditorStay()
+    {
+        var editorOverlay = new Overlay();
+        var session = new Session(GameStartMode.FullGame, editorOverlay: editorOverlay);
+        session.Load("First", "Camera");
+        session.View.RegisterPostUIOverlay(new Overlay());
+        session.View.RegisterPostUIOverlay(new Overlay());
+
+        session.Load("Second", "Camera");
+        Assert.Same(editorOverlay, Assert.Single(session.View.PostUIOverlays));
+        session.View.UnregisterPostUIOverlay(editorOverlay);
+        session.View.RegisterPostUIOverlay(new Overlay());
+
+        session.Rig.Game.EndGameSession();
+        session.Host.ReleaseView();
+        Assert.Same(editorOverlay, Assert.Single(session.View.PostUIOverlays));
+    }
+
+    [Fact]
+    public void TheScreenEffectAboveTheInterface_StaysRegisteredAcrossWorlds()
+    {
+        var session = new Session(GameStartMode.FullGame);
+        session.Rig.AddServices(new CasaEngine.Tests.Audio.FakeAudioBackend());
+        session.Load("First", "Camera");
+        session.View.RegisterPostUIOverlay(session.Rig.Game.ScreenEffectComponent);
+
+        session.Load("Second", "Camera");
+
+        Assert.Same(session.Rig.Game.ScreenEffectComponent, Assert.Single(session.View.PostUIOverlays));
+    }
+
+    private sealed class Overlay : IPostUIOverlay
+    {
+        public void Draw(Microsoft.Xna.Framework.Graphics.GraphicsDevice graphicsDevice, RenderView view, in RenderFrame frame)
+        {
+        }
     }
 
     private static void ChangeTheLook(RenderView view)

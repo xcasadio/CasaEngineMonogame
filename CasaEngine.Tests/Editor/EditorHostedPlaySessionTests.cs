@@ -1,4 +1,5 @@
 using CasaEngine.Core.Logging;
+using CasaEngine.Editor;
 using CasaEngine.Editor.History;
 using CasaEngine.Editor.PlayMode;
 using CasaEngine.Editor.ViewportHandles;
@@ -460,5 +461,162 @@ public sealed class EditorHostedPlaySessionTests : IDisposable
         var played = Play(GameStartMode.FullGame);
 
         Assert.Equal((_edited, played), _controller.GetWorldsToClose(_rig.Manager));
+    }
+
+    [Theory]
+    [InlineData(GameStartMode.FullGame)]
+    [InlineData(GameStartMode.OpenWorld)]
+    public void AnotherProjectChosenDuringASession_EndsItFirst(GameStartMode mode)
+    {
+        var played = Play(mode);
+        bool isRun = false;
+
+        GameEditor.RunProjectAction(
+            () =>
+            {
+                isRun = true;
+                Assert.Empty(played.Entities);
+                AssertEditing();
+            },
+            () => _service.IsPlaySessionActive,
+            () => _service.TryStopPlay());
+
+        Assert.True(isRun);
+    }
+
+    [Fact]
+    public void AnotherProject_IsRefused_WhenTheSessionDoesNotStop()
+    {
+        bool isRun = false;
+
+        GameEditor.RunProjectAction(() => isRun = true, () => true, () => { });
+
+        Assert.False(isRun);
+        Assert.Contains("project", Assert.Single(_logger.Errors));
+    }
+
+    [Theory]
+    [InlineData(GameStartMode.FullGame, false)]
+    [InlineData(GameStartMode.OpenWorld, false)]
+    [InlineData(GameStartMode.FullGame, true)]
+    [InlineData(GameStartMode.OpenWorld, true)]
+    public void TheWorldsTheGameLeft_AreClearedOnce_WhenTheSessionEnds(GameStartMode mode, bool closesTheEditor)
+    {
+        GameSettings.ProjectSettings.FirstWorldLoaded = _editedFile;
+        var played = Play(mode);
+        played.Sleep();
+        var own = HeadlessGameRig.NewWorld("Own", "Camera");
+        _rig.Manager.SetWorldToLoad(own);
+        _rig.UpdateWorld();
+        // The game may still resume it.
+        Assert.NotEmpty(played.Entities);
+
+        EndTheSession(closesTheEditor);
+
+        Assert.Empty(played.Entities);
+        Assert.Empty(own.Entities);
+        Assert.True(played.IsCleared);
+        Assert.Empty(_logger.Errors);
+        if (!closesTheEditor)
+        {
+            AssertEditing();
+        }
+    }
+
+    [Fact]
+    public void AWorldTheGameLeft_CanBeResumed_AndClearedByTheGameItself()
+    {
+        World? played = null;
+        _onShutdown = () => played!.Clear();
+        played = Play(GameStartMode.OpenWorld);
+        played.Sleep();
+        var own = HeadlessGameRig.NewWorld("Own", "Camera");
+        _rig.Manager.SetWorldToLoad(own);
+        _rig.UpdateWorld();
+
+        _rig.Manager.ResumeWorld(played);
+        _rig.UpdateWorld();
+        Assert.Same(played, _rig.Manager.CurrentWorld);
+        Assert.NotEmpty(played.Entities);
+        played.Sleep();
+        _rig.Manager.SetWorldToLoad(HeadlessGameRig.NewWorld("Last", "Camera"));
+        _rig.UpdateWorld();
+
+        Assert.True(_service.TryStopPlay());
+        Assert.Empty(played.Entities);
+        Assert.Empty(own.Entities);
+        Assert.Empty(_logger.Errors);
+        AssertEditing();
+    }
+
+    [Fact]
+    public void TheResume_KeepsTheTimeScaleTheGameChangedDuringThePause()
+    {
+        Play(GameStartMode.FullGame);
+        _rig.Manager.TimeScale = 0f;
+        Assert.True(_service.TryPause());
+        _rig.Manager.TimeScale = 1f;
+
+        Assert.True(_service.TryResume());
+        Assert.Equal(1f, _rig.Manager.TimeScale);
+
+        Assert.True(_service.TryPause());
+        _rig.Manager.TimeScale = 0f;
+        Assert.True(_service.TryResume());
+        Assert.Equal(0f, _rig.Manager.TimeScale);
+        Assert.True(_service.TryStopPlay());
+        AssertEditing();
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void WithoutAnOpenWorld_TheFullGameIsPlayed_AndStopGivesNoWorldBack(bool isAskedInOnStart)
+    {
+        _rig.Manager.DetachCurrentWorld();
+        if (isAskedInOnStart)
+        {
+            GameSettings.ProjectSettings.FirstWorldLoaded = string.Empty;
+            _onStart = game => game.GameManager.SetWorldToLoad(_otherFile);
+        }
+
+        var played = Play(GameStartMode.FullGame);
+        Assert.Equal("Other", played.Name);
+
+        Assert.True(_service.TryStopPlay());
+
+        Assert.Empty(played.Entities);
+        Assert.Null(_rig.Manager.CurrentWorld);
+        Assert.False(_rig.Manager.HasPendingWorldLoad);
+        Assert.Null(_rig.Game.Host);
+        Assert.Same(GameplayExecutionPolicies.EditorPreview, _rig.Game.ExecutionPolicy);
+        Assert.Empty(_logger.Errors);
+        Assert.DoesNotContain(_logger.Infos, info => info.Contains("edit world restored"));
+        Assert.Equal(["started", "stopped"], _events);
+        Play(GameStartMode.FullGame);
+        Assert.True(_service.TryStopPlay());
+    }
+
+    [Fact]
+    public void WithoutAnOpenWorld_TheOpenWorldIsRefused()
+    {
+        _rig.Manager.DetachCurrentWorld();
+
+        Assert.False(_service.TryStartPlay());
+
+        Assert.Empty(_instances);
+        Assert.Null(_rig.Manager.CurrentWorld);
+    }
+
+    private void EndTheSession(bool closesTheEditor)
+    {
+        if (closesTheEditor)
+        {
+            EditorPlaySessionController.CloseWorlds(_controller, _rig.Game);
+        }
+        else
+        {
+            Assert.True(_service.TryStopPlay());
+        }
     }
 }

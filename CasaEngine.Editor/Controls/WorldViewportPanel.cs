@@ -2513,6 +2513,9 @@ public class WorldViewportPanel : IDisposable
         return surface;
     }
 
+    /// <summary>The text box of the launch arguments, or null without the toolbar.</summary>
+    internal MGElement PlayArgumentsBox => _playArgumentsBox;
+
     private const string OpenWorldLabel = "Open world";
     private const string FullGameLabel = "Full game";
 

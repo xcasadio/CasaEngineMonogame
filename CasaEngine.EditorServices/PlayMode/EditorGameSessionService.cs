@@ -42,6 +42,9 @@ internal static class EditorGameSessionService
             : manager.PendingWorldToLoad ?? manager.PendingWorldToResume?.Name ?? manager.CurrentWorld?.Name;
     }
 
+    /// <summary>How many times the time scale was written: it tells a write of the game from the ones of the editor.</summary>
+    public static int CountTimeScaleWrites(CasaEngineGame game) => game.GameManager.TimeScaleWrites;
+
     /// <summary>
     /// Makes the world of <paramref name="fileName"/> come from <paramref name="create"/>, and not from its file, each time the
     /// game loads it by name.

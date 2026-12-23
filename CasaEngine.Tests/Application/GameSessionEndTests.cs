@@ -77,6 +77,34 @@ public class GameSessionEndTests
         return logger.Errors;
     }
 
+    private sealed class RecordingDevices : IGameOutputDevices
+    {
+        public List<string> Stopped { get; } = [];
+
+        public void StopVibration()
+        {
+            Stopped.Add("vibration");
+            throw new InvalidOperationException("no pad");
+        }
+
+        public void StopMusic() => Stopped.Add("music");
+    }
+
+    [Fact]
+    public void TheEnd_StopsTheVibrationAndTheMusicOfTheGame()
+    {
+        var (rig, host) = NewHostedRig();
+        var devices = new RecordingDevices();
+        rig.Game.OutputDevices = devices;
+        rig.Game.BeginGameSession(host);
+        Assert.Empty(devices.Stopped);
+
+        var errors = ErrorsOf(rig.Game.EndGameSession);
+
+        Assert.Equal(["vibration", "music"], devices.Stopped);
+        Assert.Contains(errors, error => error.Contains("vibration"));
+    }
+
     [Fact]
     public void TheEnd_GivesEveryServiceBack()
     {
