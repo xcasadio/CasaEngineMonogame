@@ -13,11 +13,11 @@ public sealed class ApplyConstraintCommand : IUIScreenCommand
     private readonly UIScreenNode _node;
     private readonly DesignConstraint _constraint;
 
-    // Snapshots of previous values for undo
-    private readonly string? _prevHAlignment;
-    private readonly string? _prevVAlignment;
-    private readonly string? _prevWidth;
-    private readonly string? _prevHeight;
+    // Snapshots of previous values for undo, null for a property the node did not have
+    private readonly (string? Value, UIScreenBindingValue? Binding)? _prevHAlignment;
+    private readonly (string? Value, UIScreenBindingValue? Binding)? _prevVAlignment;
+    private readonly (string? Value, UIScreenBindingValue? Binding)? _prevWidth;
+    private readonly (string? Value, UIScreenBindingValue? Binding)? _prevHeight;
 
     public string Description => "Apply responsive constraint";
 
@@ -29,10 +29,10 @@ public sealed class ApplyConstraintCommand : IUIScreenCommand
         _node = node;
         _constraint = constraint;
 
-        _prevHAlignment = node.Properties.TryGetValue("HorizontalAlignment", out var ha) ? ha.SerializedValue : null;
-        _prevVAlignment = node.Properties.TryGetValue("VerticalAlignment",   out var va) ? va.SerializedValue : null;
-        _prevWidth      = node.Properties.TryGetValue("Width",               out var w)  ? w.SerializedValue  : null;
-        _prevHeight     = node.Properties.TryGetValue("Height",              out var h)  ? h.SerializedValue  : null;
+        _prevHAlignment = Snapshot(node, "HorizontalAlignment");
+        _prevVAlignment = Snapshot(node, "VerticalAlignment");
+        _prevWidth      = Snapshot(node, "Width");
+        _prevHeight     = Snapshot(node, "Height");
     }
 
     public void Execute()
@@ -70,11 +70,15 @@ public sealed class ApplyConstraintCommand : IUIScreenCommand
         RestoreProperty("Height",              _prevHeight);
     }
 
-    private void RestoreProperty(string name, string? value)
+    private static (string? Value, UIScreenBindingValue? Binding)? Snapshot(UIScreenNode node, string name)
+        => node.Properties.TryGetValue(name, out var property) ? (property.SerializedValue, property.Binding) : null;
+
+    private void RestoreProperty(string name, (string? Value, UIScreenBindingValue? Binding)? previous)
     {
-        if (value != null)
+        // A property with no value and no binding is not written: removing it is the same document.
+        if (previous is { } state && (state.Value != null || state.Binding != null))
         {
-            _node.SetProperty(name, value);
+            _node.SetProperty(name, null).Restore(state.Value, state.Binding);
         }
         else
         {

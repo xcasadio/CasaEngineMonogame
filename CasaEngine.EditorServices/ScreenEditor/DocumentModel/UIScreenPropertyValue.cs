@@ -60,15 +60,19 @@ public sealed class UIScreenPropertyValue
             throw new ArgumentException("Value type cannot be null or whitespace.", nameof(valueType));
         }
 
-        SerializedValue = serializedValue;
         ValueType = valueType;
 
-        // If the new value looks like a binding, parse and store it
-        var binding = UIScreenBindingValue.TryParse(serializedValue);
-        if (binding != null)
-        {
-            Binding = binding;
-            SerializedValue = null; // binding takes precedence
-        }
+        // A value replaces whatever the property held, binding included. A {Binding} markup is kept parsed, and the
+        // binding then takes precedence over the literal value.
+        Binding = UIScreenBindingValue.TryParse(serializedValue);
+        SerializedValue = Binding != null ? null : serializedValue;
+    }
+
+    /// <summary>Puts back a literal value and a binding read from this property earlier, as they were: an undo does not
+    /// parse the value again, which would rewrite the text of a binding.</summary>
+    internal void Restore(string? serializedValue, UIScreenBindingValue? binding)
+    {
+        SerializedValue = serializedValue;
+        Binding = binding;
     }
 }
