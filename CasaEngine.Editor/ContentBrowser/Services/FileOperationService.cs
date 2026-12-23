@@ -8,6 +8,7 @@ using CasaEngine.Editor.ContentBrowser.Models;
 using CasaEngine.EditorServices;
 using CasaEngine.EditorServices.Tiled;
 using CasaEngine.Framework.Assets;
+using CasaEngine.Framework.Assets.Loaders;
 
 namespace CasaEngine.Editor.ContentBrowser.Services;
 
@@ -218,6 +219,12 @@ public sealed class FileOperationService : IDisposable
         var addedAssetEntries = GetAddedAssetEntries(snapshotBeforeImport, snapshotAfterImport);
         RefreshRootModel();
 
+        // Everything chosen was already there: nothing to undo.
+        if (createdPaths.Count == 0 && addedAssetEntries.Count == 0)
+        {
+            return false;
+        }
+
         operation = CreateCopyLikeOperation(createdPaths, addedAssetEntries, selectionAfterUndo: Array.Empty<string>());
         return true;
     }
@@ -361,6 +368,7 @@ public sealed class FileOperationService : IDisposable
         try
         {
             bool assetCatalogChanged = false;
+            var reused = new List<string>();
             using (SuspendWatcherNotifications())
             {
                 foreach (string externalPath in externalPaths)
@@ -377,6 +385,17 @@ public sealed class FileOperationService : IDisposable
                     }
                     else if (File.Exists(externalPath))
                     {
+                        // An image the folder already holds is not copied again.
+                        string identicalImage = Texture2DLoader.IsTextureFile(externalPath)
+                            ? EditorAssetImportService.FindIdenticalImage(targetDirectory.FullPath, externalPath)
+                            : null;
+                        if (identicalImage != null)
+                        {
+                            assetCatalogChanged |= EditorAssetImportService.EnsureFileAssetRegistered(identicalImage);
+                            reused.Add($"'{externalPath}' -> '{identicalImage}'");
+                            continue;
+                        }
+
                         string destinationFile = GetUniqueDestinationPath(targetDirectory.FullPath, Path.GetFileName(externalPath), false);
                         File.Copy(externalPath, destinationFile);
                         assetCatalogChanged |= EditorAssetImportService.ImportFile(externalPath, destinationFile);
@@ -391,6 +410,11 @@ public sealed class FileOperationService : IDisposable
             }
 
             RefreshRootModel();
+            if (reused.Count > 0)
+            {
+                WarningOccurred?.Invoke($"Identical image already imported, reused:\n{string.Join("\n", reused)}");
+            }
+
             return true;
         }
         catch (Exception ex)

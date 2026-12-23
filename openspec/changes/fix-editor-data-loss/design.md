@@ -91,7 +91,7 @@ Le contrôle vient avant `ClearProject()` et avant le `try` qui avale les except
 
 Une image déjà à sa place dans le dossier cible n'est jamais renommée : quand le `.texture` de son nom de base désigne une autre image, l'import réutilise un `.texture` catalogué du dossier qui la désigne déjà, sinon seul le `.texture` prend un nom libre. Un `.texture` dont l'image ne se résout pas n'est ni réécrit ni réutilisé.
 
-Une image venue d'ailleurs est d'abord cherchée dans le dossier cible, sous son nom et sous la suite numérotée (`wood_2.png`), taille comparée avant les octets (décision de l'auteur du 2026-12-23). Identique, elle est réutilisée avec le `.texture` qui la désigne, sans le réécrire ; différente, elle prend un nouveau nom et rien n'est écrasé. Les textures cube, sans `.texture`, ne changent pas.
+Une image venue d'ailleurs est d'abord cherchée dans le dossier cible, sous son nom et sous la suite numérotée (`wood_2.png`), taille comparée avant les octets (décision de l'auteur du 2026-12-23). Identique, elle est réutilisée avec le `.texture` qui la désigne, sans le réécrire ; différente, elle prend un nouveau nom et rien n'est écrasé. Les textures cube, sans `.texture`, ne changent pas. Import File sur une image seule suit la même règle (`EditorAssetImportService.FindIdenticalImage`, partagée), pour les deux suites numérotées (`wood_2.png`, `wood (1).png`) ; un message nomme l'image réutilisée, que l'annulation ne retire pas (décision de l'auteur du 2026-12-23).
 
 ## Risks / Trade-offs
 

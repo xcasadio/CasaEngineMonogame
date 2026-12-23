@@ -24,12 +24,17 @@ Source : `CasaEngine.EditorServices/EditorAssetImportService.cs` (`CreateUniqueI
 
 ### Requirement: Image identique déjà importée
 
-L'éditeur SHALL réutiliser, à l'import d'une image venue d'ailleurs, une image du dossier cible de même contenu, sous son nom ou sous sa suite numérotée, avec le `.texture` qui la désigne, sans créer de fichier. Si le contenu diffère, il SHALL prendre un nouveau nom et ne rien écraser.
+L'éditeur SHALL réutiliser, à l'import d'une image venue d'ailleurs, une image du dossier cible de même contenu, sous son nom ou sous sa suite numérotée, avec le `.texture` qui la désigne, sans créer de fichier. La règle vaut pour l'import d'une carte, d'un modèle et d'une image seule. Si le contenu diffère, il SHALL prendre un nouveau nom et ne rien écraser.
 
 #### Scenario: Réimport d'une image identique
 
 - **WHEN** l'utilisateur importe de nouveau une image dont le contenu n'a pas changé
 - **THEN** aucun fichier n'est ajouté et le `.texture` existant n'est pas réécrit
+
+#### Scenario: Image seule déjà présente
+
+- **WHEN** l'utilisateur choisit dans Import File une image dont le dossier cible tient déjà le contenu
+- **THEN** rien n'est copié, un message nomme l'image réutilisée, et une annulation de l'import la laisse en place
 
 #### Scenario: Contenu différent importé deux fois
 

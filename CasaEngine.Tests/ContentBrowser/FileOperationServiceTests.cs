@@ -666,6 +666,96 @@ public sealed class FileOperationServiceTests : IDisposable
         return (history, created);
     }
 
+    [Fact]
+    public void ImportFile_OfAnIdenticalImage_ReusesItAndAddsNoEntry()
+    {
+        WithProject(() => WithExternalDirectory(external =>
+        {
+            string source = WriteExternal(external, "wood.png", "1");
+            Assert.True(_service.TryImportOperation(new[] { source }, _rootPath, out _));
+            var warnings = new List<string>();
+            _service.WarningOccurred += warnings.Add;
+
+            bool imported = _service.TryImportOperation(new[] { source }, _rootPath, out _);
+
+            Assert.False(imported);
+            Assert.Equal(new[] { "wood.png" }, GetImageNames());
+            Assert.Contains(Path.Combine(_rootPath, "wood.png"), Assert.Single(warnings));
+        }));
+    }
+
+    [Fact]
+    public void ImportFile_OfADifferentImage_TakesANewNameThenIsReusedToo()
+    {
+        WithProject(() => WithExternalDirectory(external =>
+        {
+            string first = WriteExternal(external, "wood.png", "1");
+            Assert.True(_service.TryImportOperation(new[] { first }, _rootPath, out _));
+            File.WriteAllText(first, "2");
+
+            Assert.True(_service.TryImportOperation(new[] { first }, _rootPath, out _));
+            Assert.False(_service.TryImportOperation(new[] { first }, _rootPath, out _));
+
+            Assert.Equal(new[] { "wood (1).png", "wood.png" }, GetImageNames());
+            Assert.Equal("1", File.ReadAllText(Path.Combine(_rootPath, "wood.png")));
+        }));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ImportFile_UndoKeepsTheReusedImage(bool catalogued)
+    {
+        WithProject(() => WithExternalDirectory(external =>
+        {
+            // A numbered copy, as a Tiled import names them.
+            string existing = CreateItem("wood_2.png", false, "1");
+            if (catalogued)
+            {
+                Register(existing);
+            }
+
+            EditorAssetCatalogService.Save();
+            string image = WriteExternal(external, "wood.png", "1");
+            string other = WriteExternal(external, "notes.txt", "n");
+            CreateItem("wood.png", false, "other content");
+
+            Assert.True(_service.TryImportOperation(new[] { image, other }, _rootPath, out var operation));
+            var history = new EditorHistoryStack();
+            history.Execute(new ContentBrowserPanel.ExecutedContentBrowserCommand("Import", _service, operation, () => { }, () => { }));
+            Assert.Equal(new[] { "wood.png", "wood_2.png" }, GetImageNames());
+            history.Undo();
+
+            Assert.Equal(new[] { "wood.png", "wood_2.png" }, GetImageNames());
+            Assert.False(File.Exists(Path.Combine(_rootPath, "notes.txt")));
+            Assert.Equal(catalogued, AssetCatalog.GetByFileName("wood_2.png") != null);
+        }));
+    }
+
+    private static void WithExternalDirectory(Action<string> test)
+    {
+        string path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(path);
+        try
+        {
+            test(path);
+        }
+        finally
+        {
+            Directory.Delete(path, true);
+        }
+    }
+
+    private static string WriteExternal(string directory, string name, string content)
+    {
+        string path = Path.Combine(directory, name);
+        File.WriteAllText(path, content);
+        return path;
+    }
+
+    private string[] GetImageNames()
+        => Directory.GetFiles(_rootPath, "*.png").Select(path => Path.GetFileName(path)).Order(StringComparer.Ordinal).ToArray();
+
     private Guid Register(string path)
     {
         Assert.True(EditorAssetImportService.EnsureFileAssetRegistered(path));

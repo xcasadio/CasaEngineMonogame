@@ -1164,6 +1164,41 @@ public static class EditorAssetImportService
 
     // The file of that name or of its numbered suite ("wood.png", "wood_2.png"...) holding the same bytes as the
     // source, lowest number first. Lengths are compared before any content is read.
+    // 'base_2.ext' is how a Tiled or model import numbers a copy, 'base (1).ext' how the Content Browser does.
+    private static bool TryReadCopyNumber(string name, string baseName, string extension, out int number)
+    {
+        number = 0;
+        if (!name.StartsWith(baseName, StringComparison.OrdinalIgnoreCase)
+            || !name.EndsWith(extension, StringComparison.OrdinalIgnoreCase)
+            || name.Length <= baseName.Length + extension.Length)
+        {
+            return false;
+        }
+
+        ReadOnlySpan<char> suffix = name.AsSpan(baseName.Length, name.Length - baseName.Length - extension.Length);
+        if (suffix.StartsWith("_"))
+        {
+            suffix = suffix[1..];
+        }
+        else if (suffix.StartsWith(" (") && suffix.EndsWith(")"))
+        {
+            suffix = suffix[2..^1];
+        }
+        else
+        {
+            return false;
+        }
+
+        return int.TryParse(suffix, NumberStyles.None, CultureInfo.InvariantCulture, out number);
+    }
+
+    /// <summary>
+    /// The image of <paramref name="directory"/> that already holds the content of <paramref name="sourcePath"/>, under
+    /// its name or under a numbered copy of it (<c>wood_2.png</c>, <c>wood (1).png</c>); null when there is none.
+    /// </summary>
+    public static string? FindIdenticalImage(string directory, string sourcePath)
+        => FindIdenticalImage(directory, Path.GetFileName(sourcePath), sourcePath, null);
+
     private static string? FindIdenticalImage(string directory, string fileName, string sourcePath, byte[]? sourceBytes)
     {
         if (!Directory.Exists(directory))
@@ -1181,10 +1216,7 @@ public static class EditorAssetImportService
             {
                 candidates.Add((0, path));
             }
-            else if (name.StartsWith(baseName + "_", StringComparison.OrdinalIgnoreCase)
-                     && name.EndsWith(extension, StringComparison.OrdinalIgnoreCase)
-                     && int.TryParse(name.AsSpan(baseName.Length + 1, name.Length - baseName.Length - 1 - extension.Length),
-                         NumberStyles.None, CultureInfo.InvariantCulture, out int number))
+            else if (TryReadCopyNumber(name, baseName, extension, out int number))
             {
                 candidates.Add((number, path));
             }
