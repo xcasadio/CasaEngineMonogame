@@ -1,6 +1,6 @@
 # ADR-0403: Fog has a colour intensity and a material can ignore it
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-12-23
 - **Source**: this chantier: OpenSpec change `add-fog-color-intensity` (`openspec/changes/add-fog-color-intensity/design.md`), approved by the author on 2026-12-23. Completes ADR-0321.
 - The number is provisional: it is fixed when the branch is integrated.
@@ -27,4 +27,4 @@ Alternatives set aside: colour components above 1 (the colour editor and the fil
 - A game shader that includes `Fog.fxh` must declare `FogDisabled`, otherwise it no longer compiles.
 - An older engine refuses a material that sets `disable_fog`, because it does not know the property.
 - One more constant is written per draw of a built-in material.
-- The status stays Proposed until the author has tried the editor and the demo.
+- Accepted by the author on 2026-12-23 ("brouillard OK"), after opening a DBZ Legends arena that uses both settings in the editor and playing it.

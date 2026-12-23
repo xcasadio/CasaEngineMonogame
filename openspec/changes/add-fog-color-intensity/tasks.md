@@ -28,14 +28,17 @@ Builds : `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Edit
 
 ## 2. Éditeur et démo
 
-- [ ] 🧪 2.1 Ajouter « Color Intensity » à la section Fog du monde et vérifier la case « Disable Fog » dans l'inspecteur de matériau (design, décision 6). Validation : tests de l'inspecteur (valeur, annuler, rétablir) ; essai dans l'éditeur noté ici ; build de `CasaEngine.Editor.MonoGame.sln`. La tâche reste 🧪 tant que l'auteur ne l'a pas vue.
+- [x] ✅ 2.1 Ajouter « Color Intensity » à la section Fog du monde et vérifier la case « Disable Fog » dans l'inspecteur de matériau (design, décision 6). Validation : tests de l'inspecteur (valeur, annuler, rétablir) ; essai dans l'éditeur noté ici ; build de `CasaEngine.Editor.MonoGame.sln`. La tâche reste 🧪 tant que l'auteur ne l'a pas vue.
   - Fait (2026-12-23) : ligne « Color Intensity » du monde (minimum 0, sans maximum), avec valeur, annuler et rétablir
     testés ; « Disable Fog » est une case à cocher de la section « Advanced » de l'inspecteur de matériau, vérifiée par test.
-    `CasaEngine.Editor.MonoGame.sln` : 0 erreur. L'éditeur n'a pas été ouvert à la main : l'essai revient à l'auteur.
-- [ ] 🧪 2.2 Montrer les deux réglages dans `FogDemo` : l'intensité devient un champ réglable, et une colonne d'objets a un matériau sans brouillard. Validation : démo lancée dans les deux pipelines si elle le permet, captures regardées, valeurs affichées justes. La tâche reste 🧪 tant que l'auteur ne l'a pas vue.
+    `CasaEngine.Editor.MonoGame.sln` : 0 erreur. L'éditeur n'a pas été ouvert à la main pendant la tâche.
+  - Accord de l'auteur (2026-12-23) : « brouillard OK », après avoir ouvert l'arène 4 de DBZ Legends dans l'éditeur, Play
+    compris. La phrase proposée couvrait l'éditeur, la démo Fog et les arènes.
+- [x] ✅ 2.2 Montrer les deux réglages dans `FogDemo` : l'intensité devient un champ réglable, et une colonne d'objets a un matériau sans brouillard. Validation : démo lancée dans les deux pipelines si elle le permet, captures regardées, valeurs affichées justes. La tâche reste 🧪 tant que l'auteur ne l'a pas vue.
   - Fait (2026-12-23) : démo lancée en `Legacy` et en `LinearHdr`, captures regardées. La huitième colonne garde sa couleur
     (230, 90, 80 en `Legacy`, la teinte exacte du matériau) ; la même sphère avec brouillard est à 208, 115, 115.
-    L'intensité s'affiche à 1,00. Changer sa valeur au clavier n'a pas été essayé ici : c'est l'essai de l'auteur.
+    L'intensité s'affiche à 1,00. Changer sa valeur au clavier n'a pas été essayé pendant la tâche.
+  - Accord de l'auteur (2026-12-23) : « brouillard OK », dans le même message que pour la tâche 2.1.
 
 ## 3. Documentation
 
@@ -58,6 +61,7 @@ Builds : `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Edit
 
 ## Workflow follow-up
 
-- Recette de l'auteur sur l'éditeur et la démo, puis passage de l'ADR à `Accepted`.
+- Fait (2026-12-23) : recette de l'auteur (« brouillard OK »), ADR-0403 passé à `Accepted`. Son numéro reste provisoire
+  jusqu'à l'intégration.
 - Supprimer la branche `xcasadio/fog-prototype` après la tâche 4.1, avec l'accord de l'auteur.
 - Dans dbz-legends-decomp : avancer le sous-module, puis utiliser les deux réglages dans le convertisseur.
