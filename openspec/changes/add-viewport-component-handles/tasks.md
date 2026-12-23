@@ -194,11 +194,12 @@ E1 désigne le changement `add-spline-asset`. Ses tâches 1.2, 2.1 et 2.3 suffis
   - Validation : build ; tests : modifier, ajouter, supprimer, valeur refusée, annuler au bit près.
   - Commit : `feat(editor): edit spline channels in the inspector`
   > Validation (2026-12-23) : 407 tests réussis dans les dossiers `ViewportHandles` et `Inspector`, dont 6 pour les canaux. Fichier de test en plus : `SplineEditorScene.cs`, partagé par H.2 à H.4.
-- [ ] ⏳ H.3 Éditer les plages : début, fin, nom, ajout, suppression.
+- [x] ✅ H.3 Éditer les plages : début, fin, nom, ajout, suppression.
   - Dépend de : H.1.
   - Fichiers : `SplineComponentEditor.Ranges.cs`, `CasaEngine.Tests/Editor/Inspector/SplineRangeRowsTests.cs`.
   - Validation : build ; tests : modifier, ajouter, supprimer, plage refusée, plage qui passe par la jonction d'une courbe fermée.
   - Commit : `feat(editor): edit spline ranges in the inspector`
+  > Validation (2026-12-23) : 407 tests réussis dans les dossiers `ViewportHandles` et `Inspector`, dont 6 pour les plages.
 - [ ] ⏳ H.4 Éditer les marqueurs : nom, position, valeur, ajout, suppression.
   - Dépend de : H.1.
   - Fichiers : `SplineComponentEditor.Markers.cs`, `CasaEngine.Tests/Editor/Inspector/SplineMarkerRowsTests.cs`.
