@@ -50,6 +50,8 @@ Builds : `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Edit
 ## 4. Intégration
 
 - [ ] ⏳ 4.1 Lancer les deux builds, la suite de tests par groupes sous le chien de garde (`Tools/test-resources/run-test-groups.sh`), `bash Tools/check-docs.sh --strict` et `openspec validate --all`, puis une revue indépendante. Validation : sorties et verdict notés sous la tâche. Commit : `docs(openspec): record the plugin data schema validation`.
+  - État au 2026-12-23, après la fusion de `origin/main` `a7607c40b` (`eefb0900a`) : les deux builds passent, 277 tests ciblés réussis, `openspec validate --all` passe (14 sur 14), liens des documents touchés contrôlés. `check-docs.sh` n'a pas été lancé.
+  - Reste à faire : la suite complète par groupes, jamais commencée (verrou occupé, puis redémarrage du PC), et la revue indépendante, à faire par le coordinateur.
 
 ## Workflow follow-up
 
