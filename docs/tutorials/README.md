@@ -13,3 +13,4 @@ The guides are in [../engine/README.md](../engine/README.md) and [../editor/READ
 - [skinned-character.md](skinned-character.md) — Implemented. Copy `Projects/SkinnedAnimationSample`, see the soldier and its `.glb`, `.model`, `.skeleton` and `.skeletonAnim` assets in the editor, play a clip in the clip preview, then run the sample in the Launcher.
 - [animation2d.md](animation2d.md) — Partial. Copy `Projects/SpriteCutsceneSample`, open its `OrbPulse.anim2d` in the editor, read the preview, the Inspector and the timeline, then change the animation type and the time of the last keyframe.
 - [materials.md](materials.md) — Implemented. Run the `MaterialDemo` from a temporary copy of the demos, capture its ring of 13 objects and tie each object to the lines that build its material.
+- [tile-map.md](tile-map.md) — Implemented. Run the Tile map demo from a temporary copy of the demos output, read its map file and the code that loads it.

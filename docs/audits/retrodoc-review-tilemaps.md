@@ -382,3 +382,46 @@ Le doublon « coordonnée de tri 2D recopiée dans `TileMapComponent` » est dé
 - Hypothèses PSX (H) : 1
 - Doublons constatés (X) : 6
 - Doublons candidats (C) : 2
+- Défauts ajoutés le 2026-12-23, partie 8 (D19 à D22) : 4 (3 mineurs, 1 question)
+
+## 8. Défauts ajoutés pendant la vérification des documents
+
+- Origine : défauts de code trouvés pendant la rédaction et la vérification des documents du système (tâche 4.32), absents des parties 1 à 3. Ils sont consignés ici sur décision de l'auteur (`design.md`, D26).
+- Méthode : chaque entrée vient du rapport d'un agent `doc-verifier` en opus, en lecture seule, qui en a relu la preuve dans le code à `3488c77ec`. Le coordinateur l'a recopiée sans en changer le fond. Aucun build ni test n'a été lancé pour cet ajout.
+
+### D19 — Changer `ChunkTileSize` après l'initialisation désaligne le marquage des chunks
+- Gravité : mineur (le setter est public, mais seuls les tests changent la valeur, D13)
+- Fichier : `CasaEngine/Framework/Scene/Entities/Components/TileMapComponent.cs:187-199, 275, 1420-1422, 1500-1502, 1531-1533`
+- Symbole : `TileMapComponent.ChunkTileSize`, `BuildChunks`, `MarkChunkDirty`, `RebuildCollisionChunkForTile`
+- Preuve : le setter ne fait que `_chunkTileSize = value;` (197). `BuildChunks` n'est appelé que depuis `InitializeWithWorld` (275) et fige `layer.ChunkColumns` (1421). `MarkChunkDirty` et `RebuildCollisionChunkForTile` calculent `x / ChunkTileSize + (y / ChunkTileSize) * layer.ChunkColumns` (1500-1502, 1531-1533), donc la nouvelle taille avec l'ancien nombre de colonnes.
+- Faits : après un changement de taille, une mutation (`SetTileReference`, `RemoveTile`) marque le mauvais chunk visuel, ou aucun quand l'indice sort de la liste. Elle reconstruit aussi le mauvais chunk de collision, ou aucun. Le lot statique du chunk réel n'est pas reconstruit, et ses corps restent ceux d'avant la mutation. Un nouvel `InitializeWithWorld` remet tout en ordre.
+- Hypothèses : une tuile retirée reste dessinée et garde sa collision. Non observé.
+
+### D20 — Une auto-tuile ignore les drapeaux de retournement de sa cellule
+- Gravité : mineur (l'importeur Tiled ne produit jamais d'auto-tuile, le cas ne vient que d'un `.tileset` ou d'un `SetTileFlags` écrit à la main)
+- Fichier : `CasaEngine/Framework/Assets/TileMap/Tile.cs:39-42`, `CasaEngine/Framework/Assets/TileMap/AutoTile.cs:108-149`
+- Symbole : `Tile.Draw(float, float, float, Vector2, TileCellFlags)`, `AutoTile.Draw`
+- Preuve : `Tile.cs:41` : `Draw(x, y, z, scale);`, les drapeaux sont perdus. `AutoTile` ne surcharge pas cette méthode, et sa surcharge à matrice monde passe `SpriteEffects.None` (`AutoTile.cs:145`).
+- Faits : `TileMapComponent.cs:530-531` passe les drapeaux de la cellule à `Tile.Draw`. Une auto-tuile retournée est pourtant dessinée sans retournement, sans message. D6 ne vise que le diagonal et l'hexagonal.
+- Hypothèses : il n'est pas établi que le retournement d'une auto-tuile soit voulu. À confirmer par l'auteur.
+
+### D21 — Correction de D13 : 128 cellules par côté tiennent dans les index 16 bits
+- Gravité : question (le sens dans lequel MonoGame lit les index n'est pas prouvé dans le dépôt)
+- Fichier : `CasaEngine/Framework/Scene/Entities/Components/TileMapComponent.cs:1763-1801`, `CasaEngine/Framework/Assets/TileMap/TileMapChunk.cs:187, 258`, `CasaEngine/Framework/Application/Components/SpriteRendererComponent.cs:537`
+- Symbole : `AddStaticTileQuad`, `TileMapStaticChunkBatch.UploadStaticGeometry`
+- Preuve : quatre sommets par tuile ; `indices[...] = (short)(baseVertex + k)` (1796-1801) ; `new IndexBuffer(graphicsDevice, typeof(short), ...)` (258) ; tracé en `PrimitiveType.TriangleList` (537).
+- Faits :
+  - Un chunk de N x N tuiles d'un seul tileset a 4N² sommets, d'indice maximal 4N² − 1.
+  - Pour N = 128 : 65 536 sommets, indice maximal 65 535. `(short)65535` vaut −1, de motif 0xFFFF, que GPU et API lisent comme 65 535 si les index sont non signés. Le chunk tient.
+  - Pour N = 129 : 66 564 sommets. L'indice 65 536 se tronque en 0 et 66 563 en 1 027 : c'est le premier dépassement.
+  - L'affirmation de D13, « À partir de N = 128, 65 536 sommets ne tiennent plus », est donc fausse sous sa propre hypothèse (limite 65 535 sur l'indice). Sous une lecture signée, la limite serait N = 91 (4·91² = 33 124 > 32 768, alors que 4·90² = 32 400 tient), et non 128.
+  - `docs/engine/tilemaps.md` (« above 128 cells per side ») est juste.
+- Hypothèses : MonoGame lit les index `SixteenBits` comme non signés. 0xFFFF ne sert de coupure de primitive qu'en topologie strip, pas en liste. Aucune des deux n'est vérifiée dans le dépôt.
+
+### D22 — Un import Tiled refusé laisse dans le dossier la copie de la carte et les fichiers déjà écrits, sans entrée d'historique
+- Gravité : mineur (§9.7 et §9.10 : l'erreur est signalée, mais l'état partiel reste et aucune annulation ne le retire)
+- Fichier : `CasaEngine.Editor/ContentBrowser/Services/FileOperationService.cs:221-234, 419-441`, `CasaEngine.EditorServices/EditorAssetImportService.cs:45, 177-210, 364`
+- Symbole : `FileOperationService.Import`, `FileOperationService.TryImportOperation`, `EditorAssetImportService.ImportTiledMapDocument`, `CreateTileMapData`
+- Preuve : `File.Copy(externalPath, destinationFile);` (`FileOperationService.cs:422`) précède `ImportFile` (`:423`) ; le `catch` (`:437-441`) ne fait que `ReportError` ; `if (!Import(...)) { return false; }` (`:231-234`), donc `ContentBrowserPanel.OnImportRequested` (`ContentBrowserPanel.cs:1141-1145`) n'appelle pas `ExecuteHistoryOperation` ; `tileMapData.Validate();` (`EditorAssetImportService.cs:364`) s'exécute après l'écriture des `.tileset` et des textures (`:177-203`).
+- Faits : tout refus de `TiledMapImporter` (orientation, carte infinie, encodage, compression, taille de tuile) laisse la copie `.tmx` ou `.tmj` dans le dossier, et son entrée dans le catalogue en mémoire (`EnsureFileAssetRegistered`, `:45`). Un refus qui survient pendant la boucle des tilesets (image manquante, `:189-191` : seuls les tilesets des tours précédents restent) ou après elle (carte de taille nulle, `Validate`, `TileMapData.cs:131-134`) laisse en plus les `.tileset`, les images et les `.texture` déjà écrits. Aucune entrée « Import » n'est créée, donc l'annulation ne retire rien. Une carte de taille nulle est donc refusée à l'import, et non au chargement comme le dit D14.
+- Hypothèses : aucune.

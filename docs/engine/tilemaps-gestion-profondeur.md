@@ -1,77 +1,78 @@
-# Gestion moderne de la profondeur des TileMaps
+# Modern depth management for TileMaps
 
 > **Status:** Partial
-> **Verified against:** `2c6f8cae`
+> **Verified against:** `3488c77ec`
+> **Verification:** code, build, tests, manual check missing
 > **Summary:** How 2D depth is ordered between TileMap layers and entities: `RenderSortKey2D`, `RenderPass2D`, `DepthSortable2DComponent`, `depth.*` layer properties, dynamically sorted layers, the sorted tile overlay and the per-sprite blend mode. The object-layer-to-entity part and the 2D render queue are not built and live in the design notes.
 > **Code:** `CasaEngine/Framework/Rendering/Depth/`, `CasaEngine/Framework/Assets/TileMap/TileMapDepthSettings.cs`, `CasaEngine/Framework/Scene/Entities/Components/TileMapComponent.cs`, `DepthSortable2DComponent`, `SpriteRendererComponent`
 
-Les elements non construits (resolution d'elevation, objets sortables issus des object layers, `SortingGroup2D`, queue de rendu 2D par vue, cas pratiques cibles, etapes restantes) sont dans [tilemaps-gestion-profondeur-design-notes.md](tilemaps-gestion-profondeur-design-notes.md).
+The parts that are not built (elevation resolution, sortable objects coming from object layers, `SortingGroup2D`, per-view 2D render queue, target use cases, remaining steps) are in [tilemaps-gestion-profondeur-design-notes.md](tilemaps-gestion-profondeur-design-notes.md).
 
-## Objectif
+## Goal
 
-Ce document decrit comment CasaEngine gere la profondeur visuelle dans les mondes 2D, top-down, 2.5D ou isometriques, pour faire cohabiter :
+This document describes how CasaEngine handles visual depth in 2D, top-down, 2.5D or isometric worlds, so that the following coexist:
 
-- les layers de TileMap fixes ;
-- les chunks statiques performants ;
-- les personnages, PNJ et ennemis ;
-- les props, objets interactifs et effets ;
-- les foregrounds comme toits, feuillages, arches et plafonds.
+- fixed TileMap layers;
+- fast static chunks;
+- characters, NPCs and enemies;
+- props, interactive objects and effects;
+- foregrounds such as roofs, foliage, arches and ceilings.
 
-La regle centrale est la suivante :
-
-```text
-La TileMap fournit le decor, les zones, les objets places et les contraintes.
-Les entities restent des entities du monde.
-Le rendu 2D fournit l'ordre visuel commun entre TileMap et entities.
-```
-
-Un personnage n'est pas "integre" dans `TileMapComponent` au sens ownership ou rendu special : il est rendu dans le meme espace visuel que la TileMap, avec les memes regles de profondeur (`RenderSortKey2D`).
-
----
-
-## Rendu de la TileMap
-
-`TileMapComponent.DrawTileMap` (chemin axis-aligned) parcourt les layers de `TileMapData.Layers` dans leur ordre ; `Layers` n'est jamais reordonne (l'index de layer reste une cle d'adressage stable). Un layer dont `Depth.ShouldRenderTiles` est faux (roles `CollisionOnly` et `ObjectSource`) ne dessine rien. Pour les autres :
-
-- les tiles statiques sont regroupees en chunks, envoyes a `SpriteRendererComponent.DrawStaticBatch` ;
-- les tiles non statiques d'un chunk repassent par `Tile.Draw`, donc par la file du chemin sprite, videe apres les lots statiques de la vue ;
-- un layer en tri dynamique (voir plus bas) quitte les chunks et soumet chaque tile avec sa propre `RenderSortKey2D`.
-
-Donnees disponibles : `TileMapData.CustomProperties`, `TileMapLayerData.CustomProperties`, `TileMapObjectLayerData.CustomProperties`, `TileMapObjectData.CustomProperties`, `TileData.CustomProperties`, `TileMapLayerData.zOffset` (cle JSON `z_offset`) et `TileMapObjectLayerData.zOffset`. Seules les cles `depth.*` des layers de tiles et des object layers sont interpretees (`TileMapDepthSettings`) ; celles d'un layer de tiles pilotent le rendu, celles d'un object layer sont parsees mais non consommees au rendu.
-
-Le monde dessine avec un `RenderFrame` : pendant `World.Draw(in RenderFrame frame)` il expose `World.CurrentRenderFrame`. Les renderers implementent `IViewFlushableRenderer` (`Flush(in RenderFrame, RenderStats)`) et sont flushes par vue ; le tri de profondeur 2D s'integre a ce pipeline (le `SpriteRendererComponent` trie sa liste par `RenderSortKey2D`/Z au flush).
-
----
-
-## Probleme resolu
-
-Dans un RPG 2D ou 2.5D, une entity doit passer naturellement devant ou derriere des elements de decor (arbre, arche, coffre, pont, toit, canopee). Un simple `z_offset` par layer ne suffit pas pour ces cas ; trier chaque tile avec chaque entity serait trop couteux et rendrait les chunks statiques inutiles. Le moteur separe donc deux familles :
+The central rule is the following:
 
 ```text
-Rendu fixe / chunkable
-    sol, details plats, foregrounds massifs, grandes zones statiques
+The TileMap provides the scenery, the zones, the placed objects and the constraints.
+Entities stay entities of the world.
+2D rendering provides the common visual order between the TileMap and the entities.
+```
 
-Rendu sortable
-    personnages, PNJ, ennemis, props hauts, objets interactifs, effets lies aux entities
+A character is not "integrated" into `TileMapComponent` in the sense of ownership or special rendering: it is rendered in the same visual space as the TileMap, with the same depth rules (`RenderSortKey2D`).
+
+---
+
+## TileMap rendering
+
+`TileMapComponent.DrawTileMap` (axis-aligned path) walks the layers of `TileMapData.Layers` in their order; `Layers` is never reordered (the layer index stays a stable addressing key). A layer whose `Depth.ShouldRenderTiles` is false (roles `CollisionOnly` and `ObjectSource`) draws nothing. For the others:
+
+- static tiles are grouped into chunks, sent to `SpriteRendererComponent.DrawStaticBatch`;
+- the non-static tiles of a chunk go back through `Tile.Draw`, hence through the queue of the sprite path, emptied after the static batches of the view;
+- a layer in dynamic sort (see below) leaves the chunks and submits each tile with its own `RenderSortKey2D`.
+
+Available data: `TileMapData.CustomProperties`, `TileMapLayerData.CustomProperties`, `TileMapObjectLayerData.CustomProperties`, `TileMapObjectData.CustomProperties`, `TileData.CustomProperties`, `TileMapLayerData.zOffset` (JSON key `z_offset`) and `TileMapObjectLayerData.zOffset`. Only the `depth.*` keys of tile layers and object layers are interpreted (`TileMapDepthSettings`); those of a tile layer drive rendering, those of an object layer are parsed but not consumed at render time.
+
+The world draws with a `RenderFrame`: during `World.Draw(in RenderFrame frame)` it exposes `World.CurrentRenderFrame`. Renderers implement `IViewFlushableRenderer` (`Flush(in RenderFrame, RenderStats)`) and are flushed per view; 2D depth sorting plugs into this pipeline (`SpriteRendererComponent` sorts its list by `RenderSortKey2D`/Z at flush).
+
+---
+
+## Problem solved
+
+In a 2D or 2.5D RPG, an entity must pass naturally in front of or behind scenery elements (tree, arch, chest, bridge, roof, canopy). A simple `z_offset` per layer is not enough for these cases; sorting every tile against every entity would be too costly and would make static chunks useless. The engine therefore separates two families:
+
+```text
+Fixed / chunkable rendering
+    ground, flat details, massive foregrounds, large static areas
+
+Sortable rendering
+    characters, NPCs, enemies, tall props, interactive objects, effects tied to entities
 ```
 
 ---
 
-## Cle de tri 2D
+## 2D sort key
 
-Chaque element rendu sur le chemin trie porte une `RenderSortKey2D` (`CasaEngine/Framework/Rendering/Depth/RenderSortKey2D.cs`) : une `readonly struct` (`IComparable`, `IEquatable`, operateurs `==` et `!=`) de sept entiers, comparee dans l'ordre :
+Every element rendered on the sorted path carries a `RenderSortKey2D` (`CasaEngine/Framework/Rendering/Depth/RenderSortKey2D.cs`): a `readonly struct` (`IComparable`, `IEquatable`, operators `==` and `!=`) of seven integers, compared in this order:
 
 ```text
 RenderPass, SortingLayer, OrderInLayer, Elevation, SortCoordinate, LocalSortOffset, StableId
 ```
 
-Aucun packing en `long` : la comparaison est lexicographique champ par champ. `RenderSortKey2D.Default` vaut `RenderPass = YSortedWorld` (300) et tous les autres champs a 0.
+There is no packing into a `long`: the comparison is lexicographic, field by field. `RenderSortKey2D.Default` is `RenderPass = YSortedWorld` (300) and all other fields at 0.
 
 ### RenderPass2D
 
-`RenderPass2D` (`CasaEngine/Framework/Rendering/Depth/RenderPass2D.cs`) :
+`RenderPass2D` (`CasaEngine/Framework/Rendering/Depth/RenderPass2D.cs`):
 
-| Valeur | Entier |
+| Value | Integer |
 |---|---|
 | `Background` | 0 |
 | `Ground` | 100 |
@@ -82,41 +83,41 @@ Aucun packing en `long` : la comparaison est lexicographique champ par champ. `R
 | `ScreenEffects` | 750 |
 | `UI` | 1000 |
 
-`ScreenEffects` est l'overlay plein ecran de fade/tint (`ScreenEffectComponent`), au-dessus de tout layer monde/effects et sous l'UI. Les passes fixes restent rapides et peuvent contenir des chunks ; `YSortedWorld` contient les entities et les props tries dynamiquement.
+`ScreenEffects` is the full-screen fade/tint overlay (`ScreenEffectComponent`), above any world/effects layer and below the UI. The fixed passes stay fast and can contain chunks; `YSortedWorld` contains the dynamically sorted entities and props.
 
-### SortingLayer et OrderInLayer
+### SortingLayer and OrderInLayer
 
-`SortingLayer` est un entier. Pour un layer de TileMap, `depth.sortingLayer` accepte un entier ou une chaine : une chaine est hachee par `TileMapDepthSettings.GetStableSortingLayerId` (FNV-1a insensible a la casse, resultat positif ; une chaine vide ou blanche donne 0). Le defaut est l'entier de la passe (`(int)RenderPass`). Le moteur ne definit pas de liste de noms de layers : ils sont choisis par le projet. `OrderInLayer` donne les ordres locaux stables.
+`SortingLayer` is an integer. For a TileMap layer, `depth.sortingLayer` accepts an integer or a string: a string is hashed by `TileMapDepthSettings.GetStableSortingLayerId` (case-insensitive FNV-1a, positive result; an empty or blank string gives 0). The default is the integer of the pass (`(int)RenderPass`). The engine defines no list of layer names: the project chooses them. `OrderInLayer` gives stable local orders.
 
 ### Elevation
 
-`Elevation` est le niveau logique (ponts, plateformes), pas la position verticale a l'ecran. Le moteur la compare dans la cle ; il ne la deduit d'aucune zone de la map (la resolution est dans les notes de conception).
+`Elevation` is the logical level (bridges, platforms), not the vertical position on screen. The engine compares it in the key; it does not deduce it from any zone of the map (the resolution is in the design notes).
 
-### SortCoordinate et SortAnchor
+### SortCoordinate and SortAnchor
 
-La coordonnee de tri n'est pas `Entity.Position.Y` : `DepthSortable2DComponent` la calcule a partir d'un `SortAnchorLocal` (decalage local en X/Y ajoute a la position monde) et de son `SortMode` (`DepthSortMode2D`), en `(int)MathF.Round(valeur * 100)` :
+The sort coordinate is not `Entity.Position.Y`: `DepthSortable2DComponent` computes it from a `SortAnchorLocal` (local X/Y offset added to the world position) and its `SortMode` (`DepthSortMode2D`), as `(int)MathF.Round(value * 100)`:
 
-| `DepthSortMode2D` | Coordonnee |
+| `DepthSortMode2D` | Coordinate |
 |---|---|
 | `None` | 0 |
-| `TopDownYDown` | `Y` du point d'ancrage |
-| `TopDownYUp` | `-Y` du point d'ancrage (defaut du composant) |
+| `TopDownYDown` | `Y` of the anchor point |
+| `TopDownYUp` | `-Y` of the anchor point (default of the component) |
 | `IsometricAxis` | `X - Y` |
-| `ScreenProjected` | Y ecran du point d'ancrage projete par `RenderFrame.ViewProjection` ; sans frame, repli sur `-Y` |
+| `ScreenProjected` | screen Y of the anchor point projected by `RenderFrame.ViewProjection`; without a frame, falls back to `-Y` |
 
-Une valeur non reconnue retombe sur `-Y`.
+An unrecognised value falls back to `-Y`.
 
-### LocalSortOffset et StableId
+### LocalSortOffset and StableId
 
-`LocalSortOffset` regle un detail visuel sans changer la position logique. `StableId` departage deux items de meme cle : `DepthSortable2DComponent.StableId` s'il est different de 0, sinon un hash FNV-1a de l'`Id` de l'entity calcule a l'`Attach` ; pour une tile d'un layer trie, c'est l'index de la tile dans son layer.
+`LocalSortOffset` adjusts a visual detail without changing the logical position. `StableId` breaks the tie between two items with the same key: `DepthSortable2DComponent.StableId` if it is not 0, otherwise an FNV-1a hash of the entity `Id` computed at `Attach`; for a tile of a sorted layer, it is the index of the tile in its layer.
 
 ---
 
 ## DepthSortable2DComponent
 
-`DepthSortable2DComponent` (`[DisplayName("2D Depth Sortable")]`, `CasaEngine/Framework/Scene/Entities/Components/DepthSortable2DComponent.cs`) donne a une entity sa profondeur sans dependance a `TileMapComponent`. Proprietes et defauts :
+`DepthSortable2DComponent` (`[DisplayName("2D Depth Sortable")]`, `CasaEngine/Framework/Scene/Entities/Components/DepthSortable2DComponent.cs`) gives an entity its depth with no dependency on `TileMapComponent`. Properties and defaults:
 
-| Propriete | Cle JSON | Defaut |
+| Property | JSON key | Default |
 |---|---|---|
 | `RenderPass` | `render_pass` | `YSortedWorld` |
 | `SortingLayer` | `sorting_layer` | `(int)YSortedWorld` (300) |
@@ -125,19 +126,19 @@ Une valeur non reconnue retombe sur `-Y`.
 | `SortAnchorLocal` | `sort_anchor` (`{x, y}`), `sort_anchor_x`, `sort_anchor_y` | `(0, 0)` |
 | `LocalSortOffset` | `local_sort_offset` | 0 |
 | `SortMode` | `sort_mode` | `TopDownYUp` |
-| `StableId` | `stable_id` | 0 (hash de l'`Id` de l'entity) |
+| `StableId` | `stable_id` | 0 (hash of the entity `Id`) |
 
-`BuildSortKey(Vector3 worldPosition[, RenderFrame? frame])` produit la `RenderSortKey2D`. `StaticSpriteComponent` et `AnimatedSpriteComponent` retrouvent ce composant sur leur entity (`GetComponent<DepthSortable2DComponent>()`) pour ordonner leurs sprites. `EditorEntityJsonSerializer.SaveDepthSortable2DComponent` ecrit les cles du composant. Une entity sans ce composant ou hors TileMap reste rendable.
+`BuildSortKey(Vector3 worldPosition[, RenderFrame? frame])` produces the `RenderSortKey2D`. `StaticSpriteComponent` and `AnimatedSpriteComponent` find this component on their entity (`GetComponent<DepthSortable2DComponent>()`) to order their sprites. `EditorEntityJsonSerializer.SaveDepthSortable2DComponent` writes the keys of the component. An entity without this component, or outside a TileMap, stays renderable.
 
 ---
 
-## Roles de layer et proprietes `depth.*`
+## Layer roles and `depth.*` properties
 
-Un layer de tiles declare sa profondeur par les cles `depth.*` de ses `custom_properties`, lues par `TileMapDepthSettings.FromCustomProperties` (appelee par `TileMapLayerData.Load` avec le role par defaut `Ground`, et par `TileMapObjectLayerData` avec `ObjectSource`). `z_offset` reste lu.
+A tile layer declares its depth through the `depth.*` keys of its `custom_properties`, read by `TileMapDepthSettings.FromCustomProperties` (called by `TileMapLayerData.Load` with the default role `Ground`, and by `TileMapObjectLayerData` with `ObjectSource`). `z_offset` is still read.
 
-`TileMapDepthRole` : `Background`, `Ground`, `GroundDetails`, `YSortedSource`, `Foreground`, `CollisionOnly`, `ObjectSource`, `Debug`. Passe par defaut selon le role : `Background` vers `Background`, `Ground` vers `Ground`, `GroundDetails` vers `GroundDetails`, `YSortedSource` et `ObjectSource` vers `YSortedWorld`, `Foreground` vers `Foreground`, `CollisionOnly` vers `Ground`, `Debug` vers `Effects`. Mode de tri par defaut : `TopDownYUp` pour `YSortedSource` et `ObjectSource`, `None` sinon ; `SpawnAsEntity` vaut vrai par defaut pour `ObjectSource`.
+`TileMapDepthRole`: `Background`, `Ground`, `GroundDetails`, `YSortedSource`, `Foreground`, `CollisionOnly`, `ObjectSource`, `Debug`. Default pass by role: `Background` to `Background`, `Ground` to `Ground`, `GroundDetails` to `GroundDetails`, `YSortedSource` and `ObjectSource` to `YSortedWorld`, `Foreground` to `Foreground`, `CollisionOnly` to `Ground`, `Debug` to `Effects`. Default sort mode: `TopDownYUp` for `YSortedSource` and `ObjectSource`, `None` otherwise; `SpawnAsEntity` is true by default for `ObjectSource`.
 
-Les douze cles lues (`TileMapDepthSettings`) :
+The twelve keys read (`TileMapDepthSettings`):
 
 ```text
 depth.role              depth.renderPass         depth.sortingLayer     depth.orderInLayer
@@ -145,9 +146,9 @@ depth.elevation         depth.sortAnchor ("x,y") depth.sortAnchorX      depth.so
 depth.localSortOffset   depth.sortMode           depth.ySort            depth.spawnAsEntity
 ```
 
-`depth.sortAnchorX` et `depth.sortAnchorY` l'emportent sur `depth.sortAnchor` ; `depth.ySort = true` donne `TopDownYUp` si `depth.sortMode` n'est pas pose (ou vaut `None`). Les enumerations acceptent le nom (insensible a la casse) ou l'entier ; les booleens acceptent `true`/`false`/`1`/`0`.
+`depth.sortAnchorX` and `depth.sortAnchorY` win over `depth.sortAnchor`; `depth.ySort = true` gives `TopDownYUp` if `depth.sortMode` is not set (or is `None`). Enumerations accept the name (case-insensitive) or the integer; booleans accept `true`/`false`/`1`/`0`.
 
-Exemples :
+Examples:
 
 ```text
 depth.role = Ground
@@ -160,105 +161,109 @@ depth.sortingLayer = ForegroundCanopy
 depth.orderInLayer = 10
 ```
 
-`Projects/RPGDemo/Maps/map_1_1.tileMap` porte des `depth.role`, `depth.renderPass`, `depth.orderInLayer` et `depth.elevation` sur ses layers.
+`Projects/RPGDemo/Maps/map_1_1.tileMap` carries `depth.role`, `depth.renderPass`, `depth.orderInLayer` and `depth.elevation` on its layers.
 
-### Validation au chargement
+### Validation at load
 
-`TileMapDepthSettings.FromCustomProperties` (surcharge prenant le nom de layer, appelee par `TileMapLayerData.Load`) emet un `Logs.WriteWarning` pour : une cle `depth.*` non reconnue ; une cle d'enumeration (`role`, `renderPass`, `sortMode`) avec une valeur hors enumeration ; une cle entiere (`orderInLayer`, `elevation`, `localSortOffset`) avec une valeur non entiere ; une cle booleenne (`ySort`, `spawnAsEntity`) avec une valeur non booleenne. Dans chaque cas le defaut s'applique, jamais d'echec de chargement. `depth.sortingLayer` est exempte (toute chaine est hachee). Les valeurs non numeriques de `depth.sortAnchor`, `depth.sortAnchorX` et `depth.sortAnchorY` sont ignorees sans avertissement. La surcharge sans nom de layer reste silencieuse (utilisee par `TileMapObjectLayerData`).
+`TileMapDepthSettings.FromCustomProperties` (the overload that takes the layer name, called by `TileMapLayerData.Load`) emits a `Logs.WriteWarning` for: an unrecognised `depth.*` key; an enumeration key (`role`, `renderPass`, `sortMode`) with a value outside the enumeration; an integer key (`orderInLayer`, `elevation`, `localSortOffset`) with a non-integer value; a boolean key (`ySort`, `spawnAsEntity`) with a non-boolean value. In each case the default applies, never a load failure. `depth.sortingLayer` is exempt (any string is hashed). Non-numeric values of `depth.sortAnchor`, `depth.sortAnchorX` and `depth.sortAnchorY` are ignored without a warning. The overload without a layer name stays silent (used by `TileMapObjectLayerData`).
 
-Il n'existe pas d'erreur d'import pour une valeur invalide : chaque lecteur retombe sur son defaut. Faire echouer un chemin de chargement partage par l'import editeur et les cartes existantes demanderait une decision de mecanisme qu'aucun chantier n'a prise.
+There is no import error for an invalid value: each reader falls back to its default. Making a load path shared by the editor import and existing maps fail would require a mechanism decision that no work item has taken.
 
 ---
 
-## Layers chunkes et passe de rendu
+## Chunked layers and render pass
 
-Un layer **porte des metadonnees de profondeur** (`TileMapLayerData.HasDepthMetadata`) si au moins une cle de ses `CustomProperties` commence par `depth.`. Le test porte sur la cle brute, pas sur la valeur parsee (les reglages sont une structure sans indicateur de presence : `depth.role = Ground` explicite et absence de cle donneraient des reglages identiques). `HasDepthMetadata` est calcule au chargement et transporte par `CreateWorldWorkingCopy` ; c'est cette copie de travail que le composant dessine. Un layer sans aucune cle `depth.*` dessine a `worldZ = translation.Z + layer.zOffset`.
+A layer **carries depth metadata** (`TileMapLayerData.HasDepthMetadata`) if at least one key of its `CustomProperties` starts with `depth.`. The test is on the raw key, not on the parsed value (the settings are a structure without a presence flag: an explicit `depth.role = Ground` and an absent key would give identical settings). `HasDepthMetadata` is computed at load and carried by `CreateWorldWorkingCopy`; the component draws that working copy. A layer without any `depth.*` key draws at `worldZ = translation.Z + layer.zOffset`.
 
-Pour un layer qui porte des metadonnees, dont le role garde le chunking (`KeepsStaticChunking` : `Background`, `Ground`, `GroundDetails`, `Foreground`, `Debug`) et qui n'est pas `UsesDynamicSort` (`GetLayerRenderZOffset`) :
+For a layer that carries metadata, whose role keeps chunking (`KeepsStaticChunking`: `Background`, `Ground`, `GroundDetails`, `Foreground`, `Debug`) and that is not `UsesDynamicSort` (`GetLayerRenderZOffset`):
 
 ```text
 worldZ = translation.Z + DeriveDepthOffset(layer.Depth.RenderPass) + layer.zOffset
 ```
 
-`RenderPassDepthOffset.DeriveDepthOffset` (`CasaEngine/Framework/Rendering/Depth/RenderPassDepthOffset.cs`) est pure et monotone dans l'ordre de `RenderPass2D` : `Background` -3, `Ground` -2, `GroundDetails` -1, `YSortedWorld` 0 (le plan coplanaire des sprites Y-tries), `Foreground` 1, `Effects` 2, `ScreenEffects` 3, `UI` 4 ; toute autre valeur donne 0. Le pas de 1 domine tout `zOffset` de contenu existant (tous inferieurs a 1), qui garde son role de separateur fin entre layers d'une meme passe. Le meme calcul alimente la plage de Z du dessin et `GetBoundingBox` (index spatial du monde), pour ne jamais eliminer un layer que le dessin place ailleurs.
+`RenderPassDepthOffset.DeriveDepthOffset` (`CasaEngine/Framework/Rendering/Depth/RenderPassDepthOffset.cs`) is pure and monotonic in the order of `RenderPass2D`: `Background` -3, `Ground` -2, `GroundDetails` -1, `YSortedWorld` 0 (the coplanar plane of the Y-sorted sprites), `Foreground` 1, `Effects` 2, `ScreenEffects` 3, `UI` 4; any other value gives 0. The step of 1 dominates every `zOffset` of existing content (all below 1), which keeps its role as a fine separator between layers of the same pass. This holds for the existing maps only: the Tiled importer writes `z_offset = layer index * 0.1` (`CasaEngine.EditorServices/Tiled/TiledMapImporter.cs`), so from the eleventh layer on the offset reaches 1.0, the step between two passes (D4, see [Limitations in tilemaps.md](tilemaps.md#limitations) and [the review](../audits/retrodoc-review-tilemaps.md)). The same computation feeds the Z range of the draw and `GetBoundingBox` (the spatial index of the world), so as never to cull a layer that the draw places elsewhere.
 
-**`SortingLayer`, `OrderInLayer` et `Elevation` ne sont pas consommes pour un layer chunke** : seuls la passe (via `DeriveDepthOffset`) et `zOffset` l'ordonnent. Raison : les tiles non statiques d'un layer chunke sont mises en file et videes apres tous les lots statiques de la vue ; a Z egal elles gagneraient toujours contre un lot statique, et seul un Z distinct par layer ordonne correctement des lots dessines a des moments differents du flush.
+**`SortingLayer`, `OrderInLayer` and `Elevation` are not consumed for a chunked layer**: only the pass (through `DeriveDepthOffset`) and `zOffset` order it. Reason: the non-static tiles of a chunked layer are queued and flushed after all the static batches of the view; at equal Z they would always win against a static batch, and only a distinct Z per layer correctly orders batches drawn at different moments of the flush.
 
-Un layer dont le role ne garde pas le chunking (`YSortedSource`) sans tri dynamique dessine a `translation.Z + zOffset`.
-
----
-
-## Layers en tri dynamique
-
-`TileMapDepthSettings.UsesDynamicSort` (`SortMode != None`) est vrai quand `depth.sortMode` est pose, ou quand `depth.ySort = true`, quel que soit le role (`YSortedSource` et `ObjectSource` ont `TopDownYUp` par defaut). Un tel layer quitte le chemin chunke (`DrawDynamicSortedLayerTiles`) : chaque tile visible est soumise a `SpriteRendererComponent.DrawSprite(texture, ..., in RenderSortKey2D, SpriteEffects, Rectangle)` au Z coplanaire `translation.Z`, avec ses `TileCellFlags` reportes en `SpriteEffects` (meme mapping que `StaticTile`/`AnimatedTile`). La cle d'une tile est construite par `BuildDynamicSortedTileKey` : passe, `SortingLayer`, `OrderInLayer`, `Elevation` et `LocalSortOffset` du layer, `StableId` = index de la tile, `SortCoordinate` = `Y` monde de la tile arrondi a 1/100 (`TopDownYDown`) ou `-Y` pour tout autre mode (`IsometricAxis` et `ScreenProjected` ne sont pas distingues et retombent sur `-Y`). C'est le meme chemin trie que l'overlay runtime et les entities Y-triees.
-
-Sur le chemin tourne `DrawWithWorldMatrix` (rotation appliquee), un tel layer dessine a plat par le chemin chunke, avec un avertissement unique par layer : la surcharge `DrawSprite` a cle sur `Texture2D` qu'utilise le composant n'accepte pas de transformee monde.
+A layer whose role does not keep chunking (`YSortedSource`) without dynamic sort draws at `translation.Z + zOffset`.
 
 ---
 
-## Overlay runtime de tuiles triees
+## Dynamically sorted layers
 
-`TileMapComponent` expose un overlay additif, runtime seulement : `AddSortedOverlayTile(TileMapTileReference, gridX, gridY, in RenderSortKey2D)` et `ClearSortedOverlayTiles()` (`SortedOverlayTileCount` donne le nombre d'entrees). Il permet au gameplay (typiquement un world proxy, au chargement) de soumettre une tuile avec une `RenderSortKey2D` explicite, afin qu'elle se trie avec les entities Y-sorted au lieu de dessiner a plat avec le reste de la map. Le composant ne retire pas lui-meme la tuile du layer d'origine ; `RemoveTile(layer, x, y)` existe pour cela.
+`TileMapDepthSettings.UsesDynamicSort` (`SortMode != None`) is true when `depth.sortMode` is set, or when `depth.ySort = true`, whatever the role (`YSortedSource` and `ObjectSource` have `TopDownYUp` by default). Such a layer leaves the chunked path (`DrawDynamicSortedLayerTiles`): each visible tile is submitted to `SpriteRendererComponent.DrawSprite(texture, ..., in RenderSortKey2D, SpriteEffects, Rectangle)` at the coplanar Z `translation.Z`, with its `TileCellFlags` carried over as `SpriteEffects` (same mapping as `StaticTile`/`AnimatedTile`). The key of a tile is built by `BuildDynamicSortedTileKey`: pass, `SortingLayer`, `OrderInLayer`, `Elevation` and `LocalSortOffset` of the layer, `StableId` = index of the tile, `SortCoordinate` = world `Y` of the tile rounded to 1/100 (`TopDownYDown`) or `-Y` for any other mode (`IsometricAxis` and `ScreenProjected` are not distinguished and fall back to `-Y`). This is the same sorted path as the runtime overlay and the Y-sorted entities.
 
-Points cles :
+An auto tile in such a layer makes `DrawDynamicSortedLayerTiles` call `AutoTile.GetCurrentSourceRectangle`, which throws `NotSupportedException` at every draw (D3, see [Limitations in tilemaps.md](tilemaps.md#limitations) and [the review](../audits/retrodoc-review-tilemaps.md)).
 
-- **Runtime seulement** : jamais ecrit par `TileMapComponent.Load` ni par `EditorEntityJsonSerializer` ; vide a chaque `InitializeWithWorld`. `AddSortedOverlayTile` leve `ArgumentException` pour une reference de tuile vide.
-- **Politique de Z** : chaque tuile est soumise au Z monde du composant (`translation.Z`), jamais au `zOffset` d'un layer. Tous les participants tries (overlay, layers en tri dynamique, sprites Y-tries) partagent ce Z coplanaire, de sorte que le test de profondeur `LessEqual` ne puisse jamais l'emporter sur l'ordre de la cle.
-- **Chemin de rendu** : chaque tuile passe par `SpriteRendererComponent.DrawSprite(..., in RenderSortKey2D, ...)`, en reutilisant la resolution tileset/texture ; les tuiles animees sont mises en cache par reference.
-- **Culling** : reutilise la plage de tuiles visibles du chemin axis-aligned. Le chemin avec rotation (`DrawWithWorldMatrix`) ne dessine pas l'overlay.
+On the rotated path `DrawWithWorldMatrix` (rotation applied), such a layer draws flat through the chunked path, with a single warning per layer: the `Texture2D`-keyed `DrawSprite` overload that the component uses does not accept a world transform.
 
 ---
 
-## Blend mode par sprite sur le chemin trie
+## Runtime overlay of sorted tiles
 
-`SpriteRendererComponent` accepte un `SpriteBlendMode` (`CasaEngine/Framework/Rendering/Depth/SpriteBlendMode.cs`) par sprite sur son chemin trie (celui de l'overlay, des layers en tri dynamique et des sprites Y-tries) :
+`TileMapComponent` exposes an additive, runtime-only overlay: `AddSortedOverlayTile(TileMapTileReference, gridX, gridY, in RenderSortKey2D)` and `ClearSortedOverlayTiles()` (`SortedOverlayTileCount` gives the number of entries). It lets gameplay (typically a world proxy, at load) submit a tile with an explicit `RenderSortKey2D`, so that it sorts with the Y-sorted entities instead of drawing flat with the rest of the map. The component does not remove the tile from its original layer itself; `RemoveTile(layer, x, y)` exists for that.
+
+Key points:
+
+- **Runtime only**: never written by `TileMapComponent.Load` nor by `EditorEntityJsonSerializer`; emptied at each `InitializeWithWorld`. `AddSortedOverlayTile` throws `ArgumentException` for an empty tile reference.
+- **Z policy**: each tile is submitted at the world Z of the component (`translation.Z`), never at the `zOffset` of a layer. All sorted participants (overlay, dynamically sorted layers, Y-sorted sprites) share this coplanar Z, so that the `LessEqual` depth test can never win against the order of the key.
+- **Render path**: each tile goes through `SpriteRendererComponent.DrawSprite(..., in RenderSortKey2D, ...)`, reusing the tileset/texture resolution; animated tiles are cached by reference.
+- **Culling**: reuses the visible tile range of the axis-aligned path. The path with rotation (`DrawWithWorldMatrix`) does not draw the overlay.
+
+---
+
+## Per-sprite blend mode on the sorted path
+
+> **PSX imitation:** this feature reproduces a PlayStation hardware behaviour (the "Average", additive and subtractive blend modes of the PSX GPU, and its per-texel semi-transparency rates). See [the review](../audits/retrodoc-review-sprites.md) (P1 and P4).
+
+`SpriteRendererComponent` accepts a `SpriteBlendMode` (`CasaEngine/Framework/Rendering/Depth/SpriteBlendMode.cs`) per sprite on its sorted path (that of the overlay, the dynamically sorted layers and the Y-sorted sprites):
 
 ```csharp
 public enum SpriteBlendMode
 {
-    Opaque = 0,       // etat fixe du composant : ColorSourceBlend = One, ColorDestinationBlend = Zero
+    Opaque = 0,       // fixed state of the component: ColorSourceBlend = One, ColorDestinationBlend = Zero
     AlphaBlend = 1,   // BlendState.NonPremultiplied (SourceAlpha / InverseSourceAlpha)
-    Additive = 2,     // dst' = dst + src, sature par canal : Add, One/One, alpha Add Zero/One (alpha destination preserve)
-    Subtractive = 3   // dst' = dst - src, sature a zero : ReverseSubtract (pas Subtract, qui calculerait src - dst), memes facteurs
+    Additive = 2,     // dst' = dst + src, saturated per channel: Add, One/One, alpha Add Zero/One (destination alpha preserved)
+    Subtractive = 3   // dst' = dst - src, saturated at zero: ReverseSubtract (not Subtract, which would compute src - dst), same factors
 }
 ```
 
-`Additive` et `Subtractive` sont utilises par l'overlay de fade/tint (`ScreenEffectComponent`), par les layers de backdrop marques additifs (`ScrollingLayerComponent`) et par la semi-transparence PSX (`SpritePsxSemiTransparency` : `Mode0` donne `AlphaBlend`, `Mode2` `Subtractive`, les autres `Additive`).
+`Additive` and `Subtractive` are used by the fade/tint overlay (`ScreenEffectComponent`), by the backdrop layers marked additive (`ScrollingLayerComponent`) and by the semi-transparency of `SpritePsxSemiTransparency` (`Mode0` gives `AlphaBlend`, `Mode2` `Subtractive`, the others `Additive`).
 
-Points cles :
+Key points:
 
-- **Pourquoi `NonPremultiplied`** : le shader sprite calcule `texel * Color` sans premultiplier l'alpha. Avec un alpha de sommet de 0.5, `BlendState.NonPremultiplied` donne `0.5 * src + 0.5 * dest` (le mode "Average" du PSX) ; l'equivalent premultiplie (`Blend.One` / `Blend.InverseSourceAlpha`) donnerait `src + 0.5 * dest`, faux avec ce shader.
-- **Ou le declarer** : les surcharges `DrawSprite` avec `SpriteBlendMode` (chemin `Texture2D` brut avec cle, chemin `Sprite` avec cle, chemin `Sprite` avec transformee monde). Toute surcharge sans blend route vers `Opaque`.
-- **Commutation par RUN** : la liste triee (`_spriteDatas`) n'est jamais reordonnee pour le blend. La boucle de dessin n'applique le `BlendState` que lorsque le mode du sprite courant differe du precedent : au plus un changement d'etat par run contigu de sprites de meme mode. La correction de l'ordre de la cle prevaut sur la minimisation des changements d'etat.
-- **Depth stencil** : `DepthStencilState` est fixe pour le chemin trie, avec une seule variante par sprite, le drapeau `IgnoresDepth` (overlay plein ecran, ADR-0034), applique par run comme le blend. L'ecriture de profondeur d'un sprite alpha ne clippe pas un dessin ulterieur car tous les participants tries partagent un Z coplanaire et dessinent en ordre peintre sous `LessEqual`.
-- **Aucune allocation par frame** : `GetBlendState` renvoie une instance en cache (etat opaque du composant, `BlendState.NonPremultiplied` de MonoGame, ou les deux etats statiques `Additive` et `Subtractive`).
-- `SpriteRendererComponent.Flush` sauvegarde et restaure `DepthStencilState`, `RasterizerState`, `SamplerStates[0]` et `BlendState` du `GraphicsDevice`.
+- **Why `NonPremultiplied`**: the sprite shader computes `texel * Color` without premultiplying the alpha. With a vertex alpha of 0.5, `BlendState.NonPremultiplied` gives `0.5 * src + 0.5 * dest` (the "Average" mode); the premultiplied equivalent (`Blend.One` / `Blend.InverseSourceAlpha`) would give `src + 0.5 * dest`, wrong with this shader.
+- **Where to declare it**: the `DrawSprite` overloads with `SpriteBlendMode` (keyed raw `Texture2D` path, keyed `Sprite` path, `Sprite` path with a world transform). Every overload without a blend routes to `Opaque`.
+- **Switching per RUN**: the sorted list (`_spriteDatas`) is never reordered for the blend. The draw loop applies the `BlendState` only when the mode of the current sprite differs from the previous one: at most one state change per contiguous run of sprites of the same mode. The correctness of the key order wins over minimising state changes.
+- **Depth stencil**: `DepthStencilState` is fixed for the sorted path, with a single per-sprite variant, the `IgnoresDepth` flag (full-screen overlay, ADR-0034), applied per run like the blend. The depth write of an alpha sprite does not clip a later draw because all sorted participants share a coplanar Z and draw in painter order under `LessEqual`.
+- **No allocation per frame**: `GetBlendState` returns a cached instance (the opaque state of the component, MonoGame `BlendState.NonPremultiplied`, or the two static `Additive` and `Subtractive` states).
+- `SpriteRendererComponent.Flush` saves and restores `DepthStencilState`, `RasterizerState`, `SamplerStates[0]` and `BlendState` of the `GraphicsDevice`.
 
 ---
 
-## Ce qu'il ne faut pas faire
+## What not to do
 
 ```text
-- Ne pas mettre les personnages dans TileMapComponent.
-- Ne pas trier toute la TileMap tile par tile.
-- Ne pas utiliser Entity.Position comme cle de tri universelle.
-- Ne pas confondre z_offset, elevation logique et SortAnchor.
-- Ne pas creer un renderer 2D parallele ignorant RenderFrame.
-- Ne pas utiliser Action/closures par item de rendu dans Draw.
-- Ne pas melanger collision et ordre visuel.
+- Do not put characters in TileMapComponent.
+- Do not sort the whole TileMap tile by tile.
+- Do not use Entity.Position as a universal sort key.
+- Do not confuse z_offset, logical elevation and SortAnchor.
+- Do not create a parallel 2D renderer that ignores RenderFrame.
+- Do not use Action/closures per render item in Draw.
+- Do not mix collision and visual order.
 ```
 
 ---
 
-## Etat par rapport a la cible
+## State against the target
 
-| Element | Etat |
+| Element | State |
 |---|---|
-| Donnees `depth.*` (`TileMapDepthSettings`) et avertissements de chargement | Construit ; pas d'erreur d'import pour une valeur invalide |
-| `RenderSortKey2D` | Construit |
-| `DepthSortable2DComponent` | Construit |
-| Tri des layers par passe (layers chunkes) et tri dynamique par tile | Construit, par les mecanismes ci-dessus et non par une queue 2D par vue |
-| Overlay runtime de tuiles triees, blend mode par sprite | Construit |
-| Object layers vers entities/props sortables, resolution d'elevation, `SortingGroup2D`, queue 2D par vue, scene d'exemple | Non construit, voir les notes de conception |
+| `depth.*` data (`TileMapDepthSettings`) and load warnings | Built; no import error for an invalid value |
+| `RenderSortKey2D` | Built |
+| `DepthSortable2DComponent` | Built |
+| Layer sorting by pass (chunked layers) and dynamic per-tile sort | Built, through the mechanisms above and not through a per-view 2D queue |
+| Runtime overlay of sorted tiles, per-sprite blend mode | Built |
+| Object layers to sortable entities/props, elevation resolution, `SortingGroup2D`, per-view 2D queue, sample scene | Not built, see the design notes |
 
-> **Unverified:** le document d'origine affirmait que les 483 cartes d'un portage Alundra ne portent qu'une propriete `depth.role = CollisionOnly` ; ces cartes ne sont pas dans ce depot. Le comportement garanti (un layer sans cle `depth.*` dessine a `translation.Z + zOffset`) est verifie dans `GetLayerRenderZOffset`.
+> **Unverified:** the original document claimed that the 483 maps of an Alundra port only carry a `depth.role = CollisionOnly` property; those maps are not in this repository. The guaranteed behaviour (a layer without any `depth.*` key draws at `translation.Z + zOffset`) is verified in `GetLayerRenderZOffset`.

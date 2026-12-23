@@ -1,7 +1,8 @@
 # Gestion de la profondeur des TileMaps : notes de conception
 
 > **Status:** Design only
-> **Verified against:** `2c6f8cae`
+> **Verified against:** `3488c77ec`
+> **Verification:** code
 > **Summary:** Proposals for TileMap depth handling that the code does not contain: elevation resolver, sortable objects from object layers, sorting groups, a per-view 2D render queue, and the matching samples.
 > **Code:** none yet; the built part is described in [tilemaps-gestion-profondeur.md](tilemaps-gestion-profondeur.md)
 

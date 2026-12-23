@@ -49,6 +49,7 @@ One line per document, grouped by theme. Each document starts with a header bloc
 - [skeletal-animation-editor.md](skeletal-animation-editor.md) — Implemented. The `.skeletonAnim` clip preview: the clip plays on a skinned character in the standard viewport, with Pause/Play, Mode (clip or blend) and Reset, and the Playback settings with undo; nothing is saved.
 - [models-editor.md](models-editor.md) — Implemented. The Static model document of a `.staticModel` asset: 3D preview in a tab, Meshes inspector with the material of each mesh and sub-mesh, Save, Reload, undo, and what `.model`, `.glb` and `.gltf` files get in the editor.
 - [materials-and-shaders-editor.md](materials-and-shaders-editor.md) — Implemented. The `.material` document: lit preview on a sphere, Inspector sections per material definition (Lit Diffuse, Unlit Texture, Lit PBR), undo, redo, save and reload, the static model slot override, and the `material.*` remote commands.
+- [tilemaps-editor.md](tilemaps-editor.md) — Partial. The read-only document of a `.tileMap` (layer visibility, collision overlay, pan and zoom, Inspector rows) and the import of a Tiled map from the Content Browser.
 
 ## UI Screen Editor
 
