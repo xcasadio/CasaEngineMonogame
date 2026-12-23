@@ -1,0 +1,17 @@
+{
+  "id": "77f08f7b-b663-5217-b7ac-e2e931b55902",
+  "name": "figure-badge",
+  "sprite_sheet_asset_id": "067000af-8777-5f1b-8d7c-a5146ae413e7",
+  "location": {
+    "x": 128,
+    "y": 0,
+    "w": 24,
+    "h": 24
+  },
+  "hotspot": {
+    "x": 12,
+    "y": 12
+  },
+  "collisions": [],
+  "sockets": []
+}

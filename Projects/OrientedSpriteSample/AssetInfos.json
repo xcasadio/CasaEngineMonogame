@@ -89,6 +89,48 @@
       "name": "box-model",
       "file_name": "Models\\box.staticModel",
       "asset_type": "staticmodel"
+    },
+    {
+      "id": "d9cffe2f-a202-53c9-9b2e-7f8d6e27e02e",
+      "name": "FacingWorld",
+      "file_name": "FacingWorld.world",
+      "asset_type": "world"
+    },
+    {
+      "id": "1b057df8-a0c6-5bd7-a0ba-61d7099f45af",
+      "name": "figure-image",
+      "file_name": "Images\\figure.png",
+      "asset_type": "png"
+    },
+    {
+      "id": "067000af-8777-5f1b-8d7c-a5146ae413e7",
+      "name": "figure-sheet",
+      "file_name": "Images\\figure.texture",
+      "asset_type": "texture"
+    },
+    {
+      "id": "caa33a48-489a-57cd-a9bc-a897bbfb2ed1",
+      "name": "figure-step-1",
+      "file_name": "Images\\figure-step-1.sprite",
+      "asset_type": "sprite"
+    },
+    {
+      "id": "7769a60a-516a-5259-8175-14d96c441708",
+      "name": "figure-step-2",
+      "file_name": "Images\\figure-step-2.sprite",
+      "asset_type": "sprite"
+    },
+    {
+      "id": "77f08f7b-b663-5217-b7ac-e2e931b55902",
+      "name": "figure-badge",
+      "file_name": "Images\\figure-badge.sprite",
+      "asset_type": "sprite"
+    },
+    {
+      "id": "2f4c31b4-46d2-5d63-a958-2c8253483a41",
+      "name": "figure",
+      "file_name": "Images\\figure.anim2d",
+      "asset_type": "anim2d"
     }
   ]
 }

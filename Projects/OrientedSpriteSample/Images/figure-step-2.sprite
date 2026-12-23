@@ -1,0 +1,17 @@
+{
+  "id": "7769a60a-516a-5259-8175-14d96c441708",
+  "name": "figure-step-2",
+  "sprite_sheet_asset_id": "067000af-8777-5f1b-8d7c-a5146ae413e7",
+  "location": {
+    "x": 64,
+    "y": 0,
+    "w": 64,
+    "h": 96
+  },
+  "hotspot": {
+    "x": 32,
+    "y": 96
+  },
+  "collisions": [],
+  "sockets": []
+}

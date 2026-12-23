@@ -1,12 +1,12 @@
 # Static sprite component
 
 > **Status:** Implemented
-> **Verified against:** `be615027a`
+> **Verified against:** `a01c8b470`
 > **Verification:** code, build, tests, manual check missing
 > **Summary:** `StaticSpriteComponent` draws one `.sprite` asset in the world; the document covers its JSON keys (colour, blend mode, draw order, translucent, colour scale), loading rules, draw ordering, motion and tint driven by cutscenes.
 > **Code:** `CasaEngine/Framework/Scene/Entities/Components/StaticSpriteComponent.cs`, `SpriteRendererComponent.DrawSprite`
 
-`StaticSpriteComponent` draws one sprite (a `.sprite` asset, `SpriteData`) as the root component of an entity. This page covers its data fields and the fields that let a cutscene drive it ([ADR-0129](../decisions/0129-cutscene-actions-drive-named-sprite-entities-over-time.md), [cutscene actions](cutscene_commandes_sequentielles_async_coroutine.md#sprite-repeat-and-exit-on-input-actions-adr-0129)). Its placement by the world transform (orientation, parents) is in [oriented-sprites.md](oriented-sprites.md). `Projects/SpriteCutsceneSample` is the working example.
+`StaticSpriteComponent` draws one sprite (a `.sprite` asset, `SpriteData`) as the root component of an entity. This page covers its data fields and the fields that let a cutscene drive it ([ADR-0129](../decisions/0129-cutscene-actions-drive-named-sprite-entities-over-time.md), [cutscene actions](cutscene_commandes_sequentielles_async_coroutine.md#sprite-repeat-and-exit-on-input-actions-adr-0129)). Its placement by the world transform (orientation, parents) and its orientation toward the camera are in [oriented-sprites.md](oriented-sprites.md). `Projects/SpriteCutsceneSample` is the working example.
 
 ## JSON
 
@@ -21,6 +21,7 @@ All keys are on the component node, next to `spriteDataName`. `color`, `blend_mo
 | `translucent` | boolean | `false` | The sprite blends over what lies behind it: drawn after the other sprites without a sort key, the farthest first, without writing depth (see [Translucent sprites](#translucent-sprites)). |
 | `color_scale` | number | `1` | Factor applied to the red, green and blue of `color` before they modulate the texture, from 0 to 2; above 1 the sprite is brighter than its texture (see [Colour scale](#colour-scale)). |
 | `screen_texel_snap` | boolean | `false` | The sprite picks the texel of each pixel from its position on the screen (ADR-0301); see [sprites.md](sprites.md#screen-texel-snap). |
+| `orientation_mode` | string | `World` | How the sprite is turned: exact name `World`, `FaceCamera` or `FaceCameraUpright` (ADR-0391); see [oriented-sprites.md](oriented-sprites.md#orientation-modes). |
 
 The entity node carries `is_visible` (boolean, true when absent). `Entity.IsVisible` false cuts the entity's `Draw`, so an entity can start hidden and a cutscene shows it.
 
@@ -46,11 +47,11 @@ Note the two colour formats: the component uses the object of the entities, a cu
 
 ### Malformed fields
 
-A `color` without one of the four keys, with a non-integer or a value outside 0..255, a `blend_mode` that is not an exact enum name, a `draw_order` that is not a JSON integer of the `int` range (a decimal, a string, a boolean, `null`, an array or an object), a `translucent` or `screen_texel_snap` that is not a JSON boolean, a `color_scale` that is not a JSON number from 0 to 2, or an `is_visible` that is not a boolean, fails the load with an `InvalidDataException` that names the component type (the entity, for `is_visible`), the field and the value. There is no silent default.
+A `color` without one of the four keys, with a non-integer or a value outside 0..255, a `blend_mode` that is not an exact enum name, a `draw_order` that is not a JSON integer of the `int` range (a decimal, a string, a boolean, `null`, an array or an object), a `translucent` or `screen_texel_snap` that is not a JSON boolean, a `color_scale` that is not a JSON number from 0 to 2, an `orientation_mode` that is not one of its three names, or an `is_visible` that is not a boolean, fails the load with an `InvalidDataException` that names the component type (the entity, for `is_visible`), the field and the value. There is no silent default.
 
 ### Sprite name resolution
 
-`Load` only keeps `spriteDataName`. The name is resolved in `InitializeWithWorld`, once the entity and its world are known, through the asset catalogue. A name that is not in the catalogue throws an `InvalidDataException` that names the sprite (also for `TryLoadSpriteData`). The copy constructor carries the sprite name and data, the id, the colour, the blend mode, the draw order, `translucent`, `screen_texel_snap` and the colour scale, and a clone builds its sprite in `InitializeWithWorld`, so an entity declared in a `.world` and a cloned asset entity both draw. The editor saves `color`, `blend_mode` and `draw_order` only when they differ from the defaults (`EditorEntityJsonSerializer`).
+`Load` only keeps `spriteDataName`. The name is resolved in `InitializeWithWorld`, once the entity and its world are known, through the asset catalogue. A name that is not in the catalogue throws an `InvalidDataException` that names the sprite (also for `TryLoadSpriteData`). The copy constructor carries the sprite name and data, the id, the colour, the blend mode, the draw order, `translucent`, `screen_texel_snap`, the orientation mode and the colour scale, and a clone builds its sprite in `InitializeWithWorld`, so an entity declared in a `.world` and a cloned asset entity both draw. The editor saves `color`, `blend_mode` and `draw_order` only when they differ from the defaults (`EditorEntityJsonSerializer`).
 
 ## Draw order of a blended sprite
 

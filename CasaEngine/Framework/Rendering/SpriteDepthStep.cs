@@ -35,7 +35,9 @@ internal readonly struct SpriteDepthStep
         if (_isPerspective)
         {
             //  Depth in the buffer: M43 / distance, up to a constant. As a part of the distance, one step is distance / M43.
-            var distance = MathF.Max(MathF.Abs(Vector3.Dot(view.Position - position, view.Backward)), float.Epsilon);
+            //  The distance is the one to the viewer and not to its plane: the origin of a sprite that goes past the camera can lie
+            //  in that plane. Nothing nearer than the near plane, M43 / M33, is drawn.
+            var distance = MathF.Max(Vector3.Distance(view.Position, position), projection.M43 / projection.M33);
             _step = MathF.Max(depthResolution * distance / MathF.Abs(projection.M43), coordinates / distance);
         }
         else
