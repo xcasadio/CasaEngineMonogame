@@ -72,6 +72,9 @@ internal sealed class EditorPlaySessionController : IEditorPlaySessionController
 
         game.ExecutionPolicy = GameplayExecutionPolicies.EditorSimulation;
         game.GameManager.TimeScale = 1f;
+
+        // At the start and not at the stop, where the views may close their screens later than this controller.
+        game.GameManager.ForgetScreenStates();
         game.GameManager.SetWorldToLoad(_playWorld);
 
         Logs.WriteInfo($"Play mode started on world '{_playWorld.Name}'.");

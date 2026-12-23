@@ -19,7 +19,8 @@ internal sealed class ScreenSelectors
     private Selector _clickedSelector;
     private int _clickedOption;
 
-    private ScreenSelectors(UIScreenActionContext context, Selector[] selectors, Func<bool> acceptsInput, Action<UIScreenCommandData> run)
+    private ScreenSelectors(UIScreenActionContext context, Selector[] selectors, Func<bool> acceptsInput, Action<UIScreenCommandData> run,
+        IReadOnlyDictionary<string, string> rememberedStates)
     {
         _settings = context.UserSettings;
         _isGamePadConnected = context.IsGamePadConnected;
@@ -29,7 +30,7 @@ internal sealed class ScreenSelectors
         for (int i = 0; i < selectors.Length; i++)
         {
             var selector = selectors[i];
-            Choose(selector, selector.Setting == null ? 0 : selector.IndexOf(_settings.GetValue(selector.Setting)));
+            Choose(selector, selector.Setting == null ? FirstOption(selector, rememberedStates) : selector.IndexOf(_settings.GetValue(selector.Setting)));
 
             bool hasCommand = false;
 
@@ -64,10 +65,11 @@ internal sealed class ScreenSelectors
     /// <param name="findCommand">The entry of <c>ui_commands</c> of a name, or null.</param>
     /// <param name="acceptsInput">False while the screen drops the clicks it gets.</param>
     /// <param name="run">Runs a command under the rule of a click.</param>
+    /// <param name="rememberedStates">The value of each state the last time this screen closed, or null.</param>
     /// <exception cref="InvalidOperationException">A selector is refused. The message names it, not the envelope.</exception>
     public static ScreenSelectors Read(
         UIScreenAsset asset, MGWindow window, UIScreenActionContext context, Func<string, UIScreenCommandData> findCommand, Func<bool> acceptsInput,
-        Action<UIScreenCommandData> run)
+        Action<UIScreenCommandData> run, IReadOnlyDictionary<string, string> rememberedStates)
     {
         if (asset.Selectors.Count == 0)
         {
@@ -86,8 +88,29 @@ internal sealed class ScreenSelectors
         }
 
         CheckTogether(asset, selectors);
-        return new ScreenSelectors(context, selectors, acceptsInput, run);
+        return new ScreenSelectors(context, selectors, acceptsInput, run, rememberedStates);
     }
+
+    /// <summary>The value of each state of the screen, by its name.</summary>
+    public Dictionary<string, string> ReadStates()
+    {
+        var states = new Dictionary<string, string>(StringComparer.Ordinal);
+
+        foreach (var selector in _selectors)
+        {
+            if (selector.State != null)
+            {
+                states.Add(selector.State, selector.Options[selector.Chosen].Value);
+            }
+        }
+
+        return states;
+    }
+
+    private static int FirstOption(Selector selector, IReadOnlyDictionary<string, string> rememberedStates)
+        => rememberedStates != null && rememberedStates.TryGetValue(selector.State, out string value)
+            ? Math.Max(0, selector.IndexOf(value))
+            : 0;
 
     /// <summary>Stops following the settings. To call when the screen goes away: the service outlives it.</summary>
     public void Detach()

@@ -16,7 +16,7 @@
 - **Left and right go to the focused selector first,** before the filter of `navigation_directions` and before MGUI. They repeat as the UI input mapping says, so a selector needs a project with one. A click on the optional `button` of an option chooses it.
 - **Confirming runs the command of the chosen option.** This stands in for a condition in a list of actions. A button that also names a command of its own is refused at load.
 - **A save or a reload ends its list, and its result chooses the next command:** `succeeded_command`, `failed_command` and, for a reload, `not_found_command`. A damaged file and a disk error both are a failure.
-- **Memory.** With `remember_state`, a screen finds its focus and its states again during the same run of the game. Nothing of it is written to disk, and it is emptied when a project loads.
+- **Memory.** With `remember_state`, a screen finds its focus and its states again during the same run of the game. Nothing of it is written to disk, and the editor empties it when a play session starts.
 
 ## Consequences
 

@@ -48,7 +48,8 @@ namespace CasaEngine.Framework.UI;
 /// <para/>
 /// <b>An element can pick one option among several</b> (<c>selectors</c>, ADR-0397), a setting of the player or a state of
 /// this screen: see <see cref="ScreenSelectors"/>. A command can save, reload or reset the settings of the player, and the
-/// result of a save or a reload chooses the command that follows it.
+/// result of a save or a reload chooses the command that follows it. With <c>remember_state</c> the screen finds its focus
+/// and its states again the next time it opens, see <see cref="ScreenMemory"/>.
 /// </summary>
 public sealed class DataDrivenScreen : XamlUIScreenBase
 {
@@ -62,6 +63,7 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
 
     // What may take the focus, in order of preference. Emptied once the question is settled.
     private readonly List<MGElement> _focusCandidates = new();
+    private MGElement _rememberedFocus;
     private UIScreenCommandData _pendingCommand;
 
     // The command whose list has begun and not ended, and the action it goes on with. Outside the call that runs it,
@@ -107,6 +109,12 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
 
     // Where the focus was at the last Update, whichever window held it.
     private MGElement _lastFocused;
+
+    // The last named element of this window that held the focus. Followed only when the screen remembers its state.
+    private string _lastOwnFocus;
+
+    // What this screen left the last time it closed, null without remember_state or the first time (ADR-0397).
+    private ScreenMemory.Entry _remembered;
 
     // Set on the frame the default focus is asked for: MGUI applies it on the next one, and that change is no move.
     private bool _isDefaultFocusArriving;
@@ -221,6 +229,7 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
         RegisterCommands(window);
         ResolveNavigationCommands();
         ResolveInputCommands();
+        FindMemory();
         CollectFocusCandidates(window);
         CheckButtons(window);
         CheckVideos();
@@ -345,6 +354,12 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
     /// </summary>
     public override void Hide()
     {
+        // Before the window closes, which gives the focus away. Once: a second Hide has nothing left to read.
+        if (!_hasLeftTheStack)
+        {
+            KeepMemory();
+        }
+
         _hasLeftTheStack = true;
         _selectors?.Detach();
         StopAnimations();
@@ -1088,6 +1103,14 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
     /// </summary>
     private void CollectFocusCandidates(MGWindow window)
     {
+        // First, so it wins over the others on the frame they can all take the focus. An element that no longer can leaves
+        // them the place.
+        if (_remembered?.Focus is { } focus && window.TryGetElementByName(focus, out MGElement remembered) && remembered.CanHandleKeyboardInput)
+        {
+            _rememberedFocus = remembered;
+            _focusCandidates.Add(remembered);
+        }
+
         if (string.IsNullOrWhiteSpace(Asset.DefaultFocus))
         {
             _focusCandidates.AddRange(window.TraverseVisualTree<MGButton>(
@@ -1185,11 +1208,40 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
         }
     }
 
+    private void FindMemory()
+    {
+        if (!Asset.RemembersState)
+        {
+            return;
+        }
+
+        _remembered = _context.Memory != null
+            ? _context.Memory.Find(Asset.Id)
+            : throw InvalidEnvelope("'remember_state' needs a host that keeps the state of its screens.");
+    }
+
+    private void KeepMemory()
+    {
+        if (Asset.RemembersState && _context.Memory != null && Window != null)
+        {
+            FollowOwnFocus(Window.Desktop.FocusedKeyboardHandler);
+            _context.Memory.Keep(Asset.Id, new ScreenMemory.Entry(_lastOwnFocus, _selectors?.ReadStates()));
+        }
+    }
+
+    private void FollowOwnFocus(MGElement focused)
+    {
+        if (Asset.RemembersState && focused != null && !string.IsNullOrEmpty(focused.Name) && focused.SelfOrParentWindow == Window)
+        {
+            _lastOwnFocus = focused.Name;
+        }
+    }
+
     private void ReadSelectors(MGWindow window)
     {
         try
         {
-            _selectors = ScreenSelectors.Read(Asset, window, _context, DeclaredCommand, AcceptsInput, Remember);
+            _selectors = ScreenSelectors.Read(Asset, window, _context, DeclaredCommand, AcceptsInput, Remember, _remembered?.States);
         }
         catch (InvalidOperationException exception)
         {
@@ -1390,7 +1442,7 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
             var candidate = _focusCandidates[i];
             if (((IKeyboardHandlerHost)candidate).CanReceiveKeyboardInput())
             {
-                if (!string.IsNullOrWhiteSpace(Asset.DefaultFocus) || IsFocusHeldByAnotherWindow())
+                if (candidate == _rememberedFocus || !string.IsNullOrWhiteSpace(Asset.DefaultFocus) || IsFocusHeldByAnotherWindow())
                 {
                     candidate.Focus(KeyboardFocusSource.Programmatic);
                     _isDefaultFocusArriving = true;
@@ -1442,6 +1494,7 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
 
         _lastFocused = focused;
         _isDefaultFocusArriving = false;
+        FollowOwnFocus(focused);
 
         if (_moveCommand != null
             && !isDefaultFocus
@@ -1468,6 +1521,7 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
     {
         _lastFocused = Window.Desktop.FocusedKeyboardHandler;
         _isDefaultFocusArriving = false;
+        FollowOwnFocus(_lastFocused);
 
         for (int i = 0; i < _completingAnimations.Count; i++)
         {

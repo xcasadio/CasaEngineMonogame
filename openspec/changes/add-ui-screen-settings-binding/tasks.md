@@ -30,7 +30,8 @@ Tout ce changement attend l'archivage de `add-user-settings`.
 
 - [x] ✅ 3.1 Exécuter `save_settings`, `reload_settings` et `reset_setting`, avec la commande du résultat. Écrire l'ADR et sa ligne d'index. Validation : contrôles ; un test par résultat, avec un service de réglages de test.
   - **Fait le 2026-12-23.** ADR-0397. La commande du résultat part dans la même image que l'enregistrement ; si elle enregistre à son tour, la suivante attend l'image d'après, pour qu'un écran qui réessaie sans fin ne fige pas le jeu. Contrôles ajoutés : pas de `not_found_command` sur `save_settings` ; pas de commande de résultat après une action qui quitte ou couvre l'écran. `reset_setting` peut précéder une attente. Validation : les deux solutions et les tests construits sans erreur ; 352 tests ciblés réussis (enregistré, fichier tenu par un autre programme, absent, abîmé, valeur refusée) ; contrôle négatif : les tests visés échouent.
-- [ ] ⚠️ 3.2 Garder le focus et les états pendant la session. Validation : contrôles ; scénarios « Mémoire d'un écran ». **Bloquée** : 2.1.
+- [x] ✅ 3.2 Garder le focus et les états pendant la session. Validation : contrôles ; scénarios « Mémoire d'un écran ».
+  - **Fait le 2026-12-23.** `ScreenMemory`, une par jeu, vidée au début d'une session de Play : décision 9 corrigée, car le contrôleur de Play peut finir avant la fermeture des écrans. L'écran retient le dernier élément nommé qui avait le focus, même si un autre écran l'a pris ensuite. Validation : build des tests (moteur et éditeur) sans erreur ; 385 tests ciblés réussis ; contrôles négatifs (focus non retrouvé, focus non suivi, états non rendus, mémoire non vidée) : les tests visés échouent.
 
 ## 4. Sample et documentation
 

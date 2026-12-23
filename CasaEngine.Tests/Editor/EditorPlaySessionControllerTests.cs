@@ -6,6 +6,7 @@ using CasaEngine.EditorServices.PlayMode;
 using CasaEngine.Framework.Application;
 using CasaEngine.Framework.Application.Components;
 using CasaEngine.Framework.Audio;
+using CasaEngine.Framework.UI;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Tests.Application;
@@ -112,6 +113,19 @@ public class EditorPlaySessionControllerTests
         session.Controller.StopSession();
 
         Assert.Equal(AudioOutputMode.Stereo, service.OutputMode);
+    }
+
+    [Fact]
+    public void StartingASession_ForgetsTheStateOfTheScreensOfTheOneBefore()
+    {
+        var session = new Session();
+        var context = session.Manager.CreateScreenActionContext(new CasaEngine.Tests.UI.FirstScreenTests.StubUIViewRuntime(), new ScreenGameServices(null!, null!, null!, false, null!));
+        var id = Guid.NewGuid();
+        context.Memory.Keep(id, new ScreenMemory.Entry("row", new Dictionary<string, string>()));
+
+        session.Controller.StartSession();
+
+        Assert.Null(context.Memory.Find(id));
     }
 
     // ---- the worlds to clear when the editor closes ----

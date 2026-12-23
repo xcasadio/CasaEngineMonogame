@@ -45,7 +45,7 @@ Un `.uiscreen` décrit le comportement d'un écran sans code. Ses commandes sont
 
 8. **Un message « en cours » n'a pas besoin de nouveauté.** `animate`, `wait_animations`, puis `save_settings` : l'attente bloque déjà les entrées. Le moteur n'impose aucune durée.
 
-9. **`remember_state` garde le focus et les états en mémoire vive.** La clé est l'identifiant de l'asset. Rien n'est écrit sur le disque. La mémoire est vidée quand un projet est chargé. Un élément retrouvé qui ne peut plus prendre le focus laisse la place à `default_focus`.
+9. **`remember_state` garde le focus et les états en mémoire vive.** La clé est l'identifiant de l'asset. Rien n'est écrit sur le disque. La mémoire est vidée quand une session de Play commence dans l'éditeur ; un jeu n'a qu'une session et ne charge qu'un projet. Un élément retrouvé qui ne peut plus prendre le focus laisse la place à `default_focus`.
 
 10. **Un sélecteur suit la valeur active.** Il s'abonne à l'évènement de changement et se désabonne à la fermeture : un rechargement ou un changement venu du code se voit tout de suite.
 

@@ -87,4 +87,7 @@ public sealed class UIScreenActionContext
     /// for one then fails at load.
     /// </summary>
     public Func<int, bool> IsGamePadConnected { get; init; }
+
+    /// <summary>Where the screens with <c>remember_state</c> keep their state, one per game. Null refuses such a screen.</summary>
+    internal ScreenMemory Memory { get; init; }
 }
