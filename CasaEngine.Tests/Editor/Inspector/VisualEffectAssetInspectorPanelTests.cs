@@ -920,6 +920,74 @@ public sealed class VisualEffectAssetInspectorPanelTests : IDisposable
         };
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void TheAxesRow_ShowsWithAnAxesOption_EditsThroughHistory_AndRefusesWhatTheFormatRefuses(bool particles)
+    {
+        var (panel, _) = Open();
+        using var document = panel;
+        int index = particles ? 1 : 0;
+        if (particles)
+        {
+            Assert.True(panel.AddElement(VisualEffectElementType.Particles));
+            panel.FlushPendingRefresh();
+        }
+
+        string path = $"elements/element{index}/anchor";
+        string file = Path.Combine(_projectDirectory, "impact.vfx");
+        Assert.True(Property<VisualEffectAnchorSource>("source").TrySetValue(VisualEffectAnchorSource.Target));
+        panel.FlushPendingRefresh();
+        Assert.False(HasAxesRow());
+        Assert.True(Property<bool>("inherit_bone_rotation").TrySetValue(true));
+        panel.FlushPendingRefresh();
+        Assert.True(HasAxesRow());
+
+        // Without a bone the root already gives the axes: Root is refused with its reason, the effect is left as it was.
+        Assert.False(Property<EffectAnchorAxes>("axes").TrySetValue(EffectAnchorAxes.Root));
+        Assert.Contains("root needs a bone", panel.StatusMessage);
+        Assert.Equal(EffectAnchorAxes.Bone, Property<EffectAnchorAxes>("axes").GetValue());
+
+        Assert.True(Property<string>("bone").TrySetValue("Hand"));
+        panel.FlushPendingRefresh();
+        Assert.True(Property<EffectAnchorAxes>("axes").TrySetValue(EffectAnchorAxes.Root));
+        var history = EditorHistoryService.Current;
+        history.SetActiveContext(Context);
+        Assert.True(history.Undo());
+        panel.FlushPendingRefresh();
+        Assert.Equal(EffectAnchorAxes.Bone, Property<EffectAnchorAxes>("axes").GetValue());
+        Assert.True(history.Redo());
+        panel.FlushPendingRefresh();
+        Assert.Equal(EffectAnchorAxes.Root, SavedAxes());
+        Assert.Equal(9, JObject.Parse(File.ReadAllText(file)).Value<int>("version"));
+
+        // Clearing the bone leaves Root without a bone: one entry clears it and puts back the bone axes; undo restores both.
+        Assert.True(Property<string>("bone").TrySetValue(string.Empty));
+        panel.FlushPendingRefresh();
+        Assert.Equal(EffectAnchorAxes.Bone, Property<EffectAnchorAxes>("axes").GetValue());
+        Assert.True(history.Undo());
+        panel.FlushPendingRefresh();
+        Assert.Equal("Hand", Property<string>("bone").GetValue());
+        Assert.Equal(EffectAnchorAxes.Root, Property<EffectAnchorAxes>("axes").GetValue());
+
+        // Turning the last axes option off hides the row and puts back the bone axes.
+        Assert.True(Property<bool>("inherit_bone_rotation").TrySetValue(false));
+        panel.FlushPendingRefresh();
+        Assert.False(HasAxesRow());
+        Assert.Equal(EffectAnchorAxes.Bone, SavedAxes());
+        Assert.Equal(1, JObject.Parse(File.ReadAllText(file)).Value<int>("version"));
+        Assert.DoesNotContain("\"axes\"", File.ReadAllText(file));
+
+        bool HasAxesRow() => InspectorAdoptionAssert.HasNode(panel.Inspector!, $"{path}/axes");
+        IInspectorProperty<T> Property<T>(string field) => InspectorAdoptionAssert.Property<T>(panel.Inspector!, $"{path}/{field}");
+        EffectAnchorAxes SavedAxes() => SaveAndRead(panel).Elements[index] switch
+        {
+            VisualEffectMeshElement mesh => mesh.Anchor!.Axes,
+            VisualEffectParticlesElement element => element.Anchor!.Axes,
+            _ => throw new InvalidOperationException("Expected an anchored element."),
+        };
+    }
+
     [Fact]
     public void A_Saved_Effect_Reads_Back_And_Opens_As_A_Document()
     {
@@ -1425,6 +1493,41 @@ public sealed class VisualEffectAssetInspectorPanelTests : IDisposable
     }
 
     [Fact]
+    public void A_Mesh_Places_Its_Pivot_With_A_Position_Track_In_The_Inspector_And_On_The_Timeline()
+    {
+        var (panel, _) = Open();
+        using var document = panel;
+        string file = Path.Combine(_projectDirectory, "impact.vfx");
+        Assert.True(panel.AddTrack(0, VisualEffectProperty.Position));
+        panel.FlushPendingRefresh();
+        Assert.True(InspectorAdoptionAssert.HasNode(panel.Inspector!, $"{MeshNode}/tracks/track_position"));
+        Assert.Equal(Vector3.Zero, MeshRow<Vector3>(panel, "tracks/track_position/key0/value").GetValue());
+        Assert.True(MeshRow<Vector3>(panel, "tracks/track_position/key0/value").TrySetValue(new Vector3(0f, 1f, 0f)));
+        Assert.Equal(new Vector4(0f, 1f, 0f, 0f), MeshOf(panel).FindTrack(VisualEffectProperty.Position)!.Keys[0].Value);
+
+        // The generic timeline shows the track and adds a key that holds the value of the track there.
+        Assert.True(panel.AddTimelineKey(0, VisualEffectProperty.Position, 0.25));
+        EffectTrack track = MeshOf(panel).FindTrack(VisualEffectProperty.Position)!;
+        Assert.Equal(new[] { 0d, 0.25d }, track.Keys.Select(key => key.Time));
+        Assert.Equal(new Vector4(0f, 1f, 0f, 0f), track.Keys[1].Value);
+        Assert.NotEqual(Guid.Empty, panel.GetTimelineTrackId(0, VisualEffectProperty.Position));
+
+        Assert.True(panel.TrySaveLoadedAsset(out string? error), error);
+        Assert.Equal(9, JObject.Parse(File.ReadAllText(file)).Value<int>("version"));
+
+        var history = EditorHistoryService.Current;
+        history.SetActiveContext(Context);
+        Assert.True(history.Undo());
+        Assert.Equal(1, MeshOf(panel).FindTrack(VisualEffectProperty.Position)!.KeyCount);
+        Assert.True(history.Undo());
+        Assert.Equal(Vector4.Zero, MeshOf(panel).FindTrack(VisualEffectProperty.Position)!.Keys[0].Value);
+        Assert.True(history.Undo());
+        Assert.Null(MeshOf(panel).FindTrack(VisualEffectProperty.Position));
+        Assert.True(history.Redo());
+        Assert.NotNull(MeshOf(panel).FindTrack(VisualEffectProperty.Position));
+    }
+
+    [Fact]
     public void A_Mesh_Flipbook_Is_Turned_On_Edited_And_Undone_Through_The_History()
     {
         var (panel, _) = Open();
@@ -1576,5 +1679,49 @@ public sealed class VisualEffectAssetInspectorPanelTests : IDisposable
         Assert.True(panel.Selection.Select(panel.Selection.GetId("elements/element0")));
         panel.FlushPendingRefresh();
         Assert.Equal([Highlight(standIn, "Hand")], panel.HighlightedJoints);
+    }
+
+    // ---- HDR colours (ADR-0390) ---------------------------------------------------------------------------------
+
+    private static IInspectorProperty<Vector3> KeyValueRow(VisualEffectAssetInspectorPanel panel, int element, VisualEffectProperty property)
+        => InspectorAdoptionAssert.Property<Vector3>(panel.Inspector!, $"elements/element{element}/tracks/track_{VisualEffectProperties.GetName(property)}/key0/value");
+
+    [Fact]
+    public void The_Colour_Keys_Of_A_Mesh_And_Of_Particles_Use_The_Hdr_Picker_And_Keep_Components_Above_One()
+    {
+        var (panel, _) = Open();
+        using var document = panel;
+        Assert.True(panel.AddTrack(0, VisualEffectProperty.Color));
+        Assert.True(panel.AddTrack(0, VisualEffectProperty.TintColor));
+        Assert.True(panel.AddElement(VisualEffectElementType.Particles));
+        Assert.True(panel.AddTrack(1, VisualEffectProperty.Color));
+        Assert.True(panel.AddElement(VisualEffectElementType.Trail));
+        Assert.True(panel.AddTrack(2, VisualEffectProperty.Color));
+        panel.FlushPendingRefresh();
+
+        IInspectorProperty<Vector3> mesh = KeyValueRow(panel, 0, VisualEffectProperty.Color);
+        IInspectorProperty<Vector3> particles = KeyValueRow(panel, 1, VisualEffectProperty.Color);
+        Assert.Equal(EditorInspectorOptions.HdrColorEditorKey, mesh.EditorKey);
+        Assert.Equal(EditorInspectorOptions.HdrColorEditorKey, particles.EditorKey);
+
+        // No HDR for the base tint nor for a trail: they keep the colour picker that stops at 1.
+        Assert.Equal(InspectorEditorRegistry.ColorEditorKey, KeyValueRow(panel, 0, VisualEffectProperty.TintColor).EditorKey);
+        Assert.Equal(InspectorEditorRegistry.ColorEditorKey, KeyValueRow(panel, 2, VisualEffectProperty.Color).EditorKey);
+
+        var (desktop, _) = HeadlessUiTestHarness.NewDesktop();
+        var window = new MGWindow(desktop, 0, 0, 320, 200);
+        Assert.IsType<EditorHdrColorValueEditor>(EditorInspectorOptions.CreateEditorRegistry().Resolve(mesh)(window));
+
+        Vector4 particlesBefore = panel.Asset!.Elements[1].FindTrack(VisualEffectProperty.Color)!.Keys[0].Value;
+        Assert.True(mesh.TrySetValue(new Vector3(4f, 2f, 0.5f)));
+        Assert.True(particles.TrySetValue(new Vector3(2f, 1f, 0f)));
+        Assert.Equal(new Vector4(4f, 2f, 0.5f, 0f), MeshOf(panel).FindTrack(VisualEffectProperty.Color)!.Keys[0].Value);
+        Assert.Equal(new Vector4(2f, 1f, 0f, 0f), panel.Asset!.Elements[1].FindTrack(VisualEffectProperty.Color)!.Keys[0].Value);
+
+        var history = EditorHistoryService.Current;
+        history.SetActiveContext(Context);
+        Assert.True(history.Undo());
+        Assert.Equal(particlesBefore, panel.Asset!.Elements[1].FindTrack(VisualEffectProperty.Color)!.Keys[0].Value);
+        Assert.Equal(new Vector4(4f, 2f, 0.5f, 0f), panel.Asset!.Elements[0].FindTrack(VisualEffectProperty.Color)!.Keys[0].Value);
     }
 }
