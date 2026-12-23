@@ -347,7 +347,7 @@ Vérification indépendante du plan (`5936bbed6`), verdict **APPROVE avec réser
 - Note de validation (2026-12-23) :
   - `SceneDepthPass` : un élément statique en estompage (0 < occultation < 1) dont le shader de couleur, résolu par le sélecteur de la passe, n'a pas le tramage est sauté, comme dans la passe de couleur. `SkinnedMeshRendererComponent.DrawSceneDepth` fait de même avec le shader de couleur résolu comme `DrawRiggedMesh` (caractéristiques partagées par `ResolveColourFeatures`).
   - ADR-0394 D11 et la limite de `docs/engine/camera-occluders.md` disent que la profondeur suit la couleur.
-  - Test GPU : profondeur écrite entière à 0 quel que soit le shader de couleur ; à 0,5, rien sans le tramage dans le shader de couleur, le motif de Bayer avec. 16 tests GPU des occulteurs verts, lancés seuls (aucun autre hôte de test). Le chemin à squelette n'a pas de test GPU propre : aucun matériau de squelette sans tramage n'est construit par les tests existants ; il est couvert par la lecture du code et le partage de la résolution avec la passe de couleur.
+  - Test GPU : profondeur écrite entière à 0 quel que soit le shader de couleur ; à 0,5, rien sans le tramage dans le shader de couleur, le motif de Bayer avec. 16 tests GPU des occulteurs verts, lancés sans autre hôte de test du moteur. Contre-épreuve (saut retiré, après la fusion de T4.8) : le nouveau test échoue. Le chemin à squelette n'a pas de test GPU propre : aucun matériau de squelette sans tramage n'est construit par les tests existants ; il est couvert par la lecture du code et le partage de la résolution avec la passe de couleur.
 
 ### ✅ T4.6 — V4 : taille de `MeshInfo`
 
@@ -369,6 +369,11 @@ Vérification indépendante du plan (`5936bbed6`), verdict **APPROVE avec réser
 - Objectif : fusionner `main` `e1f4dbe54` (correctif de fuite d'origin, MGUI `c4a66eaa`), build et tests ciblés ; puis fusionner le commit de `main` qui portera BelowUI, et lancer une seule fois la suite complète par groupes de namespaces (`Tools/test-resources/run-test-groups.sh`).
 - Validation : builds ; tests ciblés ; suite complète par groupes.
 - Commit : commits de fusion.
+- Note d'avancement (2026-12-23), la tâche reste ⏳ jusqu'à la suite complète :
+  - `main` `e1f4dbe54` fusionné (`4862b9ff0`) : conflit de l'index des ADR seul (lignes d'origine gardées, ADR-0394 ajoutée) ; MGUI `c4a66eaa`.
+  - `main` `071167534` (BelowUI, ADR-0391) fusionné (`c8cf9b606`) : conflits de la liste des démos (les deux gardées, celle des occulteurs reste la dernière), de l'index des ADR et de l'index des plans, les deux côtés gardés. Les pipelines de vue (`DefaultViewPipeline`, `LayeredViewPipeline`) ne sont touchés que par ce chantier depuis `e1f4dbe54` (ajout des compteurs de la vue) ; BelowUI change `RenderPipeline.cs` et `CasaEngineGame.cs` (crochet `PrepareViewForRendering`), sans recouvrement avec `BeginCameraOcclusionFrame`.
+  - Builds des deux solutions à 0 erreur ; projet de tests reconstruit ; 3 823 tests ciblés sans GPU verts (occulteurs, cutscenes, interpolation, pistes de caméra, démos, pipelines de vue et de rendu, couleur, couches et effets d'écran) ; 16 tests GPU des occulteurs verts, sans autre hôte de test du moteur.
+  - Reste : revérification de V1 à V3 par le vérificateur sur la branche figée, puis une seule suite complète par groupes de namespaces.
 
 ---
 
