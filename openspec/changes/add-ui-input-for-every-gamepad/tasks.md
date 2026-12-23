@@ -20,3 +20,9 @@ Toute décision suit cette règle : le jeu et les features s'implémentent comme
 ## 2. Sample et documentation
 
 - [ ] 🧪 2.1 Accepter toutes les manettes dans `Projects/PixelUiSample` ; mettre à jour les documents nommés dans `proposal.md`. Validation : contrôles ; test qui charge le sample ; essai de l'auteur avec deux manettes (🧪 jusque-là). Fait le 2026-12-23 : `UIGamePads` à `"All"` dans le sample, documents à jour, liens et en-têtes contrôlés sur les seuls fichiers modifiés (`check-docs.sh` trop lent). Lancé dans le Launcher : le sample s'ouvre ; une copie dont les actions nomment la manette 2 s'ouvre avec la clé et s'arrête sans elle ; `[1, 5]` arrête le chargement avec le message attendu. **Reste** : essai de l'auteur avec deux vraies manettes.
+
+## Validation finale (2026-12-23)
+
+- Relecture indépendante : `CONFIRMED` après correction (`ed47047a5`). Reste sans test automatique : le passage de `UIGamePads` par `UIRoot` (vérifié dans le Launcher) et la lecture des vraies manettes.
+- Suite complète par groupes sous le chien de garde, sans arrêt : tout est vert sauf `OpenAlCallbackDeviceLossTests.After_the_device_is_lost_game_commands_beyond_the_ring_capacity_do_not_wait_and_the_backend_stays_available` (une commande audio mesurée à 12,02 ms, machine chargée). Ce changement ne touche pas l'audio ; le test passe lancé seul.
+- Reste à faire : l'essai de l'auteur avec deux vraies manettes (2.1).
