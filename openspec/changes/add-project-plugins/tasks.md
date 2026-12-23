@@ -100,11 +100,12 @@ Fichiers partagés : `tasks.md` (chaque tâche ne modifie que ses lignes). Chaqu
   - Validation : test qui vérifie que l'assembly ne référence pas `CasaEngine.Editor` ; documentation XML sur chaque type public ; build éditeur.
   - Commit : `feat(editor): add the editor extensibility contract assembly`
   > Validation (2026-12-23) : build éditeur sans erreur ; `EditorExtensibilityContractTests` vert (pas de référence à `CasaEngine.Editor`, résumé XML sur chaque type public, plugin activé par un hôte factice sans fenêtre). `OpenEditor` reçoit un `IAssetEditorContext` (chemin et historique du document), pour donner au document son propre historique.
-- [ ] ⏳ 2.2 Implémenter les registres d'éditeurs de composants, de panneaux, de menus et de types d'assets, et la façade par plugin : refus des doublons, recherche du type le plus proche, préfixe des panneaux, retrait par portée.
+- [x] ✅ 2.2 Implémenter les registres d'éditeurs de composants, de panneaux, de menus et de types d'assets, et la façade par plugin : refus des doublons, recherche du type le plus proche, préfixe des panneaux, retrait par portée.
   - Dépend de : 2.1.
   - Fichiers : `CasaEngine.Editor/Extensibility/Registries/**`, `CasaEngine.Tests/Plugins/EditorExtensionRegistriesTests.cs`.
   - Validation : une exigence de la spec `editor-extensions` par registre ; un plugin qui ne nettoie rien ne laisse aucun élément ; build éditeur.
   - Commit : `feat(editor): add the editor extension registries`
+  > Validation (2026-12-23) : build éditeur sans erreur ; `EditorExtensionRegistriesTests` vert. Une extension est refusée si elle est dans `Constants.FileNameExtensions` ou dans la table de `ContentItem` (petit accès interne ajouté).
 - [ ] ⏳ 2.3 Brancher les éditeurs de composants : adaptateur sur `ComponentEditorBase`, choix par distance, repli générique.
   - Dépend de : 2.2.
   - Fichiers : `CasaEngine.Editor/Extensibility/PluginComponentEditor.cs`, `Controls/ComponentEditors/ComponentEditorRegistry.cs`, `CasaEngine.Tests/Editor/Inspector/PluginComponentEditorTests.cs`.

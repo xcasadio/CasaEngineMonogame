@@ -257,6 +257,9 @@ public sealed class ContentItem : INotifyPropertyChanged
         { ".animation",  ContentItemType.Animation },
     };
 
+    /// <summary>True for an extension the editor knows by itself, which a plugin cannot take.</summary>
+    internal static bool IsBuiltInExtension(string extension) => ExtensionMap.ContainsKey(extension);
+
     private static ContentItemType DeduceType(string extension)
     {
         if (string.IsNullOrEmpty(extension))
