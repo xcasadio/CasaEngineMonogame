@@ -460,13 +460,14 @@ Notations : piste à n / d images par seconde (`numerator`, `denominator`, entie
 
 ## Phase 4 — Recette et vérification
 
-### 🧪 T4.1 — Recette de l'auteur sur captures
+### ✅ T4.1 — Recette de l'auteur sur captures
 
 - Objectif : montrer le résultat sans entrée synthétique.
 - Étapes : éditeur lancé avec `--remote` ; un `.cutscene` v1 d'essai (copie temporaire hors du dépôt, avec un `WaitFrames` et un `FadeScreenFrames` avec volet) ouvert : captures par handle de la timeline en secondes, des détails du `Wait` et du `FadeScreen` mis à niveau et de l'avis ; sauvegarde ; capture après réouverture ; un `.cameratrack` v1 d'essai réécrit par l'opération de T2.4 ; captures de `TimedScreenSample`, `VideoCameraTrackSample` et de la démo de caméra pilotée aux mêmes instants qu'avant le chantier.
 - Validation : captures et journaux rangés hors du dépôt, chemins notés ici ; tâche en 🧪 jusqu'à l'accord de l'auteur.
 - Commit : `docs(tasks): record the cutscene seconds recipe captures`
-- **Captures prises (2026-12-23), en attente de l'accord de l'auteur** : rangées hors du dépôt, dans le dossier de travail de la session (`<scratch>/t41/`, chemin complet donné au coordinateur). Aucune entrée synthétique : les jeux sont capturés par `PrintWindow` sur le handle de leur fenêtre, l'éditeur par sa propre capture ; chaque lancement d'une fenêtre sous le verrou de capture, rendu à la fin du lancement ; objets USER de la session entre 4 258 et 4 588 ; capture d'essai d'abord (`probe/shot-003.png`, image réelle).
+- **Acceptée par l'auteur (2026-12-23)**, transmise par le coordinateur : à la question « Recette des secondes : OK et fusion dans le main local apres verification, ou a corriger ? », réponse « oui à tout ». La fusion dans le `main` local suit la vérification indépendante (T4.2) et la suite complète.
+- **Captures prises (2026-12-23)** : rangées hors du dépôt, dans le dossier de travail de la session (`<scratch>/t41/`, chemin complet donné au coordinateur). Aucune entrée synthétique : les jeux sont capturés par `PrintWindow` sur le handle de leur fenêtre, l'éditeur par sa propre capture ; chaque lancement d'une fenêtre sous le verrou de capture, rendu à la fin du lancement ; objets USER de la session entre 4 258 et 4 588 ; capture d'essai d'abord (`probe/shot-003.png`, image réelle).
   - **Éditeur** (build de la branche, copie temporaire de `SpriteCutsceneSample` dans `proj/`, avec `Cutscenes/upgrade-test.cutscene` v1 à `frames_per_second` 30 : `WaitFrames` 90, puis `FadeScreenFrames` 45 noir opaque avec volet `Left` de 0 à 1 ; et `Tracks/upgrade-test.cameratrack` v1 à 15 images par seconde, clés aux images 0 et 14 ; les deux catalogués ; originaux gardés dans `editor/upgrade-test.v1.*`).
     - `editor/a-wait-final.png` : onglet `UpgradeTest *` (modifié dès l'ouverture), ligne d'état « Validation OK. Modified. Upgraded from version 1 at 30 frames per second (declared by frames_per_second); save to write version 2. », `Wait 3 s` dans la hiérarchie, la timeline (règle en secondes, barre `Wait` de 0 à 3 s, barre `FadeScreen` de 3 à 4,5 s) et l'inspecteur (`Seconds` 3).
     - `editor/b-fade-final.png` : `FadeScreen` sélectionné, `Duration (s)` 1.5, forme explicite gardée (`From`, `To`, `Layer` `AboveUI`, `Wipe edge` `Left`, `Wipe from` 0, `Wipe to` 1).
