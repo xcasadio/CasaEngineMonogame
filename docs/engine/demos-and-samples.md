@@ -3,7 +3,7 @@
 > **Status:** Implemented
 > **Verified against:** `f041715a5`
 > **Verification:** code, build, tests, demo, manual check missing
-> **Summary:** Catalogue of what `CasaEngine.Demos` (60 demos, in 11 themes) and the 26 folders of `Projects/` show, how to start each, and which guide explains the system it shows.
+> **Summary:** Catalogue of what `CasaEngine.Demos` (60 demos, in 11 themes) and the 27 folders of `Projects/` show, how to start each, and which guide explains the system it shows.
 > **Code:** `CasaEngine.Demos/Program.cs`, `CasaEngine.Demos/DemosGame.cs` (`LoadContentPrivate`, `AddDemo`, `ResolveStartupDemoIndex`), `CasaEngine.Demos/Demo.cs`, `CasaEngine.Demos/DemoCycleAutomation.cs`, `CasaEngine.Demos/DemoFrameStats.cs`, `CasaEngine.Demos/Demos/DemoUI/MainMenuScreen.cs`, `CasaEngine.Launcher/Program.cs`, `Projects/`
 
 ## Objective
@@ -161,6 +161,7 @@ Only `RPGDemo` is a game project, with its code project `CasaEngine.RPGDemo`. Al
 | `EmptyProject` | An empty project: `empty.json` and `DefaultWorld.world`. | Not stated. | none | [world-and-entities.md](world-and-entities.md) |
 | `SampleProject` | A menu that opens, wires its buttons and changes world from data alone (ADR-0078). | Launcher. | yes | [data-driven-screens.md](data-driven-screens.md) |
 | `GameInstanceSample` | Two worlds under one game instance: a menu, options, a sky set on the views, a controller made by code, and a count that survives the world changes (ADR-0399). | Launcher, after building the solution for the DLL; `--world BlueWorld` starts in the second world. | none | [game-instance.md](game-instance.md) |
+| `PluginSample` | Two boxes turned by the component of a plugin, `Spinner`, whose editor module adds the details of the component, a panel and a command (ADR-0393, ADR-0394). | Launcher or editor, after building `CasaEngine.Editor.MonoGame.sln` for both modules. | yes | [project-plugins.md](project-plugins.md) |
 | `SkinnedAnimationSample` | A rigged soldier with four clips, a `.skeletonAnim` document, and a cutscene with roles previewed in a demo world; meant for the editor. | Editor, `--open-asset` (see README). | yes | [skeletal-animation.md](skeletal-animation.md) |
 | `SourceEffectSample` | An effect kept as text source in the catalogue (`Effects/Ripple.fx`, asset type `fx`), compiled by the tooling into a cache file. | Editor. | yes | [project-effect-cache.md](project-effect-cache.md) |
 | `SplineEditingSample` | A closed `.spline` of eight points with a `width` channel, a `tunnel` range and two markers, placed by two entities of `SplineWorld.world`; the second one is moved, turned and scaled. A spline draws nothing in the game: the sample is meant for the editor. | Editor. | none | [splines.md](splines.md) |
@@ -202,6 +203,7 @@ Only `RPGDemo` is a game project, with its code project `CasaEngine.RPGDemo`. Al
 
 - Build `CasaEngine.MonoGame.sln`: it contains `CasaEngine.Demos`, `CasaEngine.Launcher`, `SandBoxGame` and the four game-DLL projects. `CasaEngine.Editor.MonoGame.sln` contains none of them.
 - A sample that has a gameplay DLL (`RPGDemo`, `GameInstanceSample`, `PerspectiveCameraSample`, `OrientedSpriteSample`, `WalkMeshSample`) needs the solution built first: the DLLs are not versioned and come from the post-build step of their code project.
+- `PluginSample` needs a build too: the binaries of its plugin are not versioned. `CasaEngine.MonoGame.sln` builds the game module, `CasaEngine.Editor.MonoGame.sln` both.
 - The demos need nothing else: their content is copied next to the executable (`CasaEngine.Demos.csproj`).
 
 ## Configuration

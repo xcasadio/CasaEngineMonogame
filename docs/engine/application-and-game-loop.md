@@ -27,6 +27,7 @@ This document is for the person who makes a game with the engine: how to start o
 | View bootstrapper | The object that builds the views of a world just loaded | `IRuntimeViewBootstrapper`, `DefaultRuntimeViewBootstrapper` |
 | Gameplay DLL | The assembly of your scripts, named by `GameplayDllName` | loaded by `AssemblyManager` |
 | Plugin | The class of the gameplay DLL that implements `IPlugin`; its `Initialize()` runs once after the DLL loads | `CasaEngine/Engine/Plugins/IPlugin.cs` |
+| Project plugin | A folder with a `.casaplugin` manifest, listed by the `Plugins` key of the project; it has a module for the game and, optionally, one for the editor | `PluginManager`, [project-plugins.md](project-plugins.md) |
 | Journal | The static log of the engine, with a verbosity and a list of loggers | `Logs`, `CasaEngine/Core/Logging/Logs.cs` |
 
 A world is one `.world` asset. The game has exactly one current world at a time (`GameManager.CurrentWorld`). The world itself is described in [entity-component-lifecycle.md](entity-component-lifecycle.md).
@@ -46,6 +47,7 @@ A world is one `.world` asset. The game has exactly one current world at a time 
 - Create the game instance of the project, which lives across worlds ([game-instance.md](game-instance.md)).
 - Ask for the end of the game with `CasaEngineGame.RequestExit()`, wherever it runs.
 - Load the gameplay DLL, create the first `IPlugin` it holds and call `Initialize()`.
+- Load the plugins that the project lists, before the gameplay DLL ([project-plugins.md](project-plugins.md)).
 - Write a journal to the debug output and to a file, filtered by verbosity.
 - Install a window-level UI that belongs to no view (`SetWindowUI`, `ClearWindowUI`).
 - Read and apply the display settings (`GetDisplaySettings`, `ApplyDisplaySettings`).
@@ -94,6 +96,7 @@ The reader is `ProjectSettingsHelper.Load`. The writer is `ProjectSettingsHelper
 | `IsMouseVisible` | bool | false | MonoGame `IsMouseVisible`. |
 | `FirstWorldLoaded` | string | empty | File name of the world loaded first. Required key; an empty value stops the start (see Common errors). |
 | `GameplayDllName` | string | empty | File name of the gameplay DLL; empty loads nothing. Required key. |
+| `Plugins` | array | empty | The plugins of the project, each with `Path` and `Enabled` ([project-plugins.md](project-plugins.md)). Loaded before the gameplay DLL. Optional. |
 | `GameplayCsprojName` | string | empty | Path of the gameplay csproj, used by the editor to rebuild the DLL on Play. Optional. |
 | `GameInstanceClass` | string | empty | Full name of the class of the gameplay DLL that lives from the start to the end of the game ([game-instance.md](game-instance.md)). Empty creates nothing; a name that is not found stops the start. Optional. |
 | `DialogueScreenAsset` | string | empty | Screen asset that replaces the built-in dialogue box. Optional. |
@@ -277,6 +280,8 @@ public class Plugin : IPlugin
 ```
 
 `AssemblyManager.Load` loads the DLL, registers it so that scripts are created by their full type name (see [ADR-0075](../decisions/0075-script-objects-by-full-name-from-the-gameplay-assembly.md)), takes the first type that implements `IPlugin` and calls `Initialize()` once. A second plugin type in the same DLL is not used. When the DLL has none, a warning is logged and the scripts still work.
+
+A project with an enabled entry in `Plugins` goes through `PluginManager` instead: it loads the plugins, then this DLL when there is one, all in one load context. See [project-plugins.md](project-plugins.md).
 
 ### The journal
 

@@ -225,11 +225,12 @@ Fichiers partagés : `tasks.md` (chaque tâche ne modifie que ses lignes). Chaqu
   - Validation : `bash Tools/check-docs.sh --strict`.
   - Commit : `docs(adr): record project plugins and the editor extension contract`
   > Validation (2026-12-23) : liens relatifs et lignes d'index des deux ADR vérifiés par un script ; `Tools/check-docs.sh --strict`, très lent sur la machine partagée, est lancé une fois sur l'état final (6.4). La limite de mémoire est notée avec sa mesure et comme temporaire : la correction est faite séparément dans MGUI.
-- [ ] ⏳ 6.2 Écrire `docs/engine/project-plugins.md` et `docs/editor/editor-plugins.md`, et mettre à jour les documents d'`application-and-game-loop`, de `scripting-and-coroutines` (éditeur et architecture) et d'`editor-shell`, ainsi que « Typed data » dans `docs/engine/asset-handles-and-bitmap-fonts.md` (plugin, hôte direct avec `HostAssetRegistry`, un seul des deux chemins), avec les limites connues et la règle d'exclusion.
+- [x] ✅ 6.2 Écrire `docs/engine/project-plugins.md` et `docs/editor/editor-plugins.md`, et mettre à jour les documents d'`application-and-game-loop`, de `scripting-and-coroutines` (éditeur et architecture) et d'`editor-shell`, ainsi que « Typed data » dans `docs/engine/asset-handles-and-bitmap-fonts.md` (plugin, hôte direct avec `HostAssetRegistry`, un seul des deux chemins), avec les limites connues et la règle d'exclusion.
   - Dépend de : 5.3, 2.5, 4.4.
   - Fichiers : ces documents, leurs `README.md`, `docs/images/editor/`, `docs/documentation-coverage.md`.
   - Validation : chaque extrait vient du sample ; `bash Tools/check-docs.sh --strict` ; relecture indépendante (skill `documentation-review`).
   - Commit : `docs(plugins): document project and editor plugins`
+  > Validation (2026-12-23) : extraits pris dans le sample ; liens, ancres et index vérifiés par un script ; image prise dans l'éditeur. `Tools/check-docs.sh --strict` est lancé sur l'état final (6.4). La relecture indépendante reste à faire : la ligne S36 de `documentation-coverage.md` est `incomplete`.
 - [ ] ⏳ 6.3 Écrire `docs/tutorials/project-plugin.md` : créer un plugin à deux parties, le compiler, le recharger, le livrer.
   - Dépend de : 6.2.
   - Fichiers : ce tutoriel, `docs/tutorials/README.md`, `docs/documentation-coverage.md`.

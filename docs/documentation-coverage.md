@@ -53,6 +53,7 @@ The final report of the retrodocumentation, [audits/retrodoc-final-report.md](au
 | S33 | Demos and sample projects | `demos-and-samples` | in use | verified | n/a | n/a | n/a | code, build, tests, demo, manual check missing | — | established | [review](audits/retrodoc-review-demos-and-samples.md) | — | Launcher reads args[0] unchecked (D1); demos depend on the current folder (D2); five sheets name another subject's page (D7) and five have none (D8); SandBoxGame draws one box and allocates in Draw (D3, D4). Sample READMEs not replayed except VideoSample; RPGDemo and SandBoxGame not started. |
 | S34 | Repository tooling | `repo-tooling` | in use | n/a | n/a | n/a | n/a |  | — | none | [review](audits/retrodoc-review-repo-tooling.md) | — | — |
 | S35 | Splines | `splines` | in use | incomplete | n/a | incomplete | n/a | code, build, tests, demo, manual check missing | `splines`, `spline-assets` (in the change `add-spline-asset`, not archived yet) | none | — | — | Added on 2026-12-23, after the retrodocumentation: no review audit and no independent verification yet. No editor document or viewport handle for a curve; keys and gamepad of the demo not tried by hand. |
+| S36 | Project plugins | `project-plugins` | in use | incomplete | incomplete | n/a | incomplete | code, build, tests, demo, editor, manual check missing | `project-plugins`, `editor-extensions` (in the change `add-project-plugins`, not archived yet) | none | — | — | Added on 2026-12-23, after the retrodocumentation: no review audit and no independent verification yet. The old code stays in memory after a reload in the editor (being fixed in MGUI separately). |
 
 S27 and S34 are reviewed for PSX imitations and duplicates only; they receive no guide.
 
@@ -81,6 +82,7 @@ S27 and S34 are reviewed for PSX imitations and duplicates only; they receive no
 | Sound and mixer | S20 | `AudioDemo` | verified: [tutorials/sound-and-mixer.md](tutorials/sound-and-mixer.md) |
 | Character on a walk mesh | S06 | `Projects/WalkMeshSample` | verified: [tutorials/character-on-a-walk-mesh.md](tutorials/character-on-a-walk-mesh.md) |
 | Save game | S08 | `SaveGameDemo` | verified: [tutorials/save-game.md](tutorials/save-game.md) |
+| Project plugin | S36 | copy of `Projects/EmptyProject` | replayed once, independent verification missing: [tutorials/project-plugin.md](tutorials/project-plugin.md) |
 
 ## Existing documents by system
 
@@ -370,3 +372,9 @@ The documents of each system, with their `Status` header: the 114 documents that
 
 - [engine/splines.md](engine/splines.md) — Implemented, guide.
 - [architecture/splines.md](architecture/splines.md) — Implemented, architecture.
+
+### S36 — Project plugins
+
+- [engine/project-plugins.md](engine/project-plugins.md) — Implemented, guide (written with the feature).
+- [editor/editor-plugins.md](editor/editor-plugins.md) — Implemented, guide (written with the feature).
+- [tutorials/project-plugin.md](tutorials/project-plugin.md) — Implemented, tutorial.
