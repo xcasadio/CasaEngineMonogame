@@ -5,6 +5,7 @@ One line per document, grouped by theme. Each document starts with a header bloc
 ## Start here
 
 - [core-concepts.md](core-concepts.md) — Implemented. Entry point to the engine guides: project, world, entity, component, asset and the update and draw loop, each with its type, birth, death, registration and the guide that details it.
+- [demos-and-samples.md](demos-and-samples.md) — Implemented. Catalogue of the 46 demos of CasaEngine.Demos and the 23 projects of Projects/, how to start each, and the guide that explains what it shows.
 
 ## Animation
 
