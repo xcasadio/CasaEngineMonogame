@@ -18,7 +18,7 @@
 1. **Curseur de mise à jour corrigé par les retraits.** La boucle avance un indice gardé en champ (`-1` hors de la boucle). Tout retrait passe par une seule méthode privée qui retire par indice et, si l'indice retiré est inférieur ou égal au curseur, recule le curseur d'un cran : l'écran qui suivait est atteint au tour suivant. Un retrait au-dessus du curseur ne le touche pas, l'écran retiré n'est donc pas mis à jour. Le curseur est remis à `-1` dans un `finally`, sans allocation.
    - *Alternative : itérer sur un instantané de la pile* (liste conservée, remplie à chaque image). *Rejetée :* un écran poussé pendant la boucle ne serait plus mis à jour à la même image, ce dont `DataDrivenScreen` dépend (`DataDrivenScreen.cs:441-445`) ; un écran retiré pendant la boucle serait mis à jour après son `Hide`, sauf à tester sa présence à chaque tour.
    - *Alternative : différer à la fin de la boucle les retraits demandés pendant `Update`*, comme les moteurs modernes diffèrent les destructions demandées pendant une mise à jour. *Rejetée :* un retrait de la pile n'est pas une destruction (l'écran peut être repoussé), et différer change la sémantique publique de `Remove` et `Pop` : `Pop` doit rendre l'écran retiré, `Top`, `Screens` et `IsTopScreen` resteraient faux jusqu'à la fin de la boucle pour les écrans suivants, `Hide` serait retardé, et un retrait suivi d'un `Push` du même écran dans la même image demanderait des règles nouvelles.
-2. **ADR.** Le comportement corrigé lève une limite écrite dans ADR-0082 : ADR-0359 l'enregistre et modifie ADR-0082.
+2. **ADR.** Le comportement corrigé lève une limite écrite dans ADR-0082 : ADR-0405 l'enregistre et modifie ADR-0082.
 
 ## Risks / Trade-offs
 

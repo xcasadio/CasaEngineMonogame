@@ -18,7 +18,7 @@ public sealed class ScreenStack
     private readonly List<IUIScreen> _screens = new();
 
     // Index of the screen Update is updating, -1 outside its loop. A removal at or below it steps it back one, so that
-    // the loop reaches the screen that followed the removed one instead of skipping it (ADR-0359).
+    // the loop reaches the screen that followed the removed one instead of skipping it (ADR-0405).
     private int _updateIndex = -1;
 
     public ScreenStack(UIRoot root) => _root = root;
@@ -188,7 +188,7 @@ public sealed class ScreenStack
     /// <summary>
     /// Updates the stack according to the modal-blocking rule.
     /// If a modal screen exists, only screens at or above its index are updated.
-    /// A screen may change the stack during its update (ADR-0359): a screen pushed is updated on this frame, a screen
+    /// A screen may change the stack during its update (ADR-0405): a screen pushed is updated on this frame, a screen
     /// removed before the loop reaches it is not, and a removal skips none of the screens that stay.
     /// </summary>
     public void Update(GameTime gameTime)

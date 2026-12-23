@@ -1,4 +1,4 @@
-# ADR-0359: A screen leaving the stack during its update skips no other screen
+# ADR-0405: A screen leaving the stack during its update skips no other screen
 
 - **Status**: Proposed
 - **Date**: 2026-12-23

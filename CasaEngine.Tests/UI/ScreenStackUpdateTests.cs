@@ -6,7 +6,7 @@ using Xunit;
 namespace CasaEngine.Tests.UI;
 
 /// <summary>
-/// The order of <see cref="ScreenStack.Update"/> when screens leave or join the stack during it (ADR-0359): no screen that
+/// The order of <see cref="ScreenStack.Update"/> when screens leave or join the stack during it (ADR-0405): no screen that
 /// stays on the stack is skipped, a screen removed before the loop reaches it is not updated, and a screen pushed during
 /// the loop is updated on the same frame. The screens own no window, so the stack needs no <see cref="UIRoot"/>.
 /// </summary>
