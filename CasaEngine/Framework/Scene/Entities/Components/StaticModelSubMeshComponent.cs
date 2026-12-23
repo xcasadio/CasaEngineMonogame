@@ -111,6 +111,31 @@ public class StaticModelSubMeshComponent : PrimitiveComponent
             uvOffsetOverrides: UvOffsetOverrides);
     }
 
+    internal override void SubmitShadowCasters()
+    {
+        base.SubmitShadowCasters();
+
+        if (ModelMesh?.VertexBuffer == null || _meshRendererComponent == null)
+        {
+            return;
+        }
+
+        var owningModel = IsGeneratedFromModel ? FindOwningModel() : null;
+        var shadowFlagSource = owningModel ?? (PrimitiveComponent)this;
+        if (!shadowFlagSource.CastShadows || owningModel?.RenderLayer == MeshRenderLayer.Background)
+        {
+            return;
+        }
+
+        _meshRendererComponent.AddShadowCaster(
+            ModelMesh,
+            WorldMatrixWithScale,
+            MaterialOverridesBySlotIndex,
+            owningModel?.EffectDraw,
+            Owner?.World?.ScaledTime ?? 0.0,
+            UvOffsetOverrides);
+    }
+
     public override BoundingBox GetBoundingBox()
     {
         if (ModelMesh == null)

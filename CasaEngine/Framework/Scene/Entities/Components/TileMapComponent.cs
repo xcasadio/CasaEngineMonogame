@@ -389,6 +389,11 @@ public class TileMapComponent : SceneComponent, ICollideableComponent, IConditio
         return new BoundingBox(Vector3.One * -length, Vector3.One * length).Transform(WorldMatrixWithScale);
     }
 
+    // Draw does not draw the children, so the shadow walk does not visit them either.
+    internal override void SubmitShadowCasters()
+    {
+    }
+
     public override void Draw(float elapsedTime)
     {
         if (SkipMainPassDraw)

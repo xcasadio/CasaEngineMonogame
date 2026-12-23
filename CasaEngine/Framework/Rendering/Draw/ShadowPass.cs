@@ -82,8 +82,20 @@ public sealed class ShadowPass : RenderPass
             context.Stats.EffectBinds++;
         }
 
-        foreach (var item in items)
+        DrawShadowCasterItems(items, in shadowLight, in context);
+        DrawShadowCasterItems(context.ShadowCasterItems, in shadowLight, in context);
+    }
+
+    private void DrawShadowCasterItems(IReadOnlyList<RenderItem> items, in ShadowLight shadowLight, in RenderContext context)
+    {
+        if (items is null)
         {
+            return;
+        }
+
+        for (int i = 0; i < items.Count; i++)
+        {
+            RenderItem item = items[i];
             if (!item.EffectiveCastShadows
                 || item.Material.Queue >= RenderQueue.Transparent
                 || item.Mesh.VertexBuffer is null

@@ -10,11 +10,13 @@ Les trois groupes sont indépendants.
 
 ## 1. Ombres des objets hors champ
 
-- [ ] ⏳ 1.1 Ajouter le chemin de soumission des casters seuls, sans l'appeler encore (design, décisions 2 et 3). Commit : `feat(rendering): add a caster-only submission path for the shadow map`.
+- [x] ✅ 1.1 Ajouter le chemin de soumission des casters seuls, sans l'appeler encore (design, décisions 2 et 3). Commit : `feat(rendering): add a caster-only submission path for the shadow map`.
   - Fichiers : `Entity.cs`, `SceneComponent.cs`, `StaticModelSubMeshComponent.cs`, `SkinnedMeshComponent.cs`, `StaticMeshRendererComponent.cs`, `SkinnedMeshRendererComponent.cs`, `RenderContext`, `ShadowPass.cs`.
   - Tests, nouveau `CasaEngine.Tests/Rendering/ShadowCasterSubmissionTests.cs` : une entité avec maillage, sprite et particules ne soumet que le maillage, dans la liste des casters ; `CastShadows` faux, entité inactive ou cachée, couche d'arrière-plan : rien ; la liste est vide après la vue et après une exception ; le numéro de soumission des objets visibles ne change pas.
   - Builds : les deux solutions.
   - Documentation impact: None, le chemin n'est pas encore appelé.
+  - Fait le 2026-12-23. Aucun test rouge possible : le chemin est nouveau, les tests ne compilaient pas avant. Les deux solutions buildent (0 erreur) ; 69 tests ciblés verts (nouveaux, `RenderInterpolationDrawPath`, `DrawHiddenEntities`, `DepthWarpCulling`, `SkinnedMaterialRenderClock`, `AllocationWindowGuard`).
+  - Écart noté dans `design.md` (décision 2) : les composants dont `Draw` ne dessine pas les enfants redéfinissent aussi `SubmitShadowCasters`.
 - [ ] ⏳ 1.2 S10-D15 : interroger l'index avec le volume de la lumière (décisions 1 et 2), avec l'ADR (`Proposed`) et son index. Commit : `fix(rendering): cast shadows from objects outside the camera frustum`.
   - Fichiers : `World.cs`, `ShadowPass.cs` (recherche de la lumière partagée).
   - Tests : dans la même classe, un caster derrière la caméra est dans la liste des casters et pas dans celle de la couleur ; un objet visible n'y est pas en double ; ombres inactives ou aucune lumière à ombres : aucune deuxième requête ; projection perspective ; depth warp actif ; zéro allocation par image après la première, avec `AllocationWindow`. `[GpuFact]` : la carte d'ombre contient le caster statique, puis le skinné, hors champ, avec le skinné vidé avant puis après le statique ; l'image couleur ne montre pas l'objet, mais son ombre. Verts sans changement : `DepthWarpCullingTests`, `DrawHiddenEntitiesTests`.
