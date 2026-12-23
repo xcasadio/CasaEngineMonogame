@@ -9,7 +9,7 @@
 Generic mechanism of the dialogue pipeline (`DialogueService` / `IDialoguePresenter` /
 `DialogueScreen`; see [yarn_spinner_integration.md](yarn_spinner_integration.md) for the
 architectural context, and [dialogue-and-fonts.md](dialogue-and-fonts.md) for the entry point of the whole system). Design decision: **the engine carries no
-Alundra semantics** (no closing mask, no `Result`, no `\` control codes: all of that stays on the DLL
+game-specific semantics** (no closing mask, no `Result`, no `\` control codes: all of that stays on the DLL
 side). The engine exposes only the **mechanism**: a generic choice state and a path to register a
 bitmap font.
 
@@ -94,7 +94,7 @@ public void AddStaticFont(string family, CustomFontStyles style, SpriteFontBase 
 `font` is any `FontStashSharp.SpriteFontBase` that is already built, typically a
 `StaticSpriteFont` obtained with `StaticSpriteFont.FromBMFont(...)` from a `.fnt` and its
 texture. The method knows nothing about the content of the font (no `font3` name, no
-Alundra assumption): it only wires the object into the `(family, style)` table already
+game-specific assumption): it only wires the object into the `(family, style)` table already
 used by `AddFontSystem`.
 
 `ResolveFont` consults this table **before** the TTF `FontSystem` objects: a static font
@@ -164,12 +164,12 @@ to the embedded markup, with a warning that names the setting and the reason.
 
 ## 3. What stays outside the engine
 
-All Alundra semantics (closing masks (`g_etcAnimationMode`), the `Result` of the choice,
+All game-specific semantics (closing masks (`g_etcAnimationMode`), the `Result` of the choice,
 resolution of the YES/NO labels through `etc-index.json`, splitting into pages, `\` control codes)
-is carried by the DLL (`AlundraDialogueDirector`, slices E12.a-DLL and
+is carried by the DLL (the consuming project's dialogue director, slices E12.a-DLL and
 E12.c). The engine provides only a generic choice state, a generic bitmap font registration path, and a generic typed reveal (§6) that a DLL may use or not.
 
-The DLL is not part of this repository: no file outside `docs/` and `openspec/` names `AlundraDialogueDirector`, `etc-index.json` or `g_etcAnimationMode`, so this paragraph describes the intended split and was not checked against that code. [ADR-0042](../decisions/0042-yarn-runner-extension-points.md) names the Alundra port as the consumer of the Yarn extension points. In the code of this system, the mentions are in two test files: `CasaEngine.Tests/Assets/BitmapFontLoaderTests.cs`, where a comment says the sample lines are the first lines of the Alundra export's `UI\font3.fnt`, and `CasaEngine.Tests/UI/FontStashSharpBitmapFontRegistrationTests.cs`, whose comment says that no Alundra-specific knowledge is exercised there; `CasaEngine/Framework/Dialogue`, `CasaEngine/Framework/UI` and `CasaEngine.Tests/Dialogue` have none. None of these names PlayStation hardware, so this page states no PSX imitation.
+The DLL is not part of this repository: no file outside `docs/` and `openspec/` names that dialogue director, `etc-index.json` or `g_etcAnimationMode`, so this paragraph describes the intended split and was not checked against that code. [ADR-0042](../decisions/0042-yarn-runner-extension-points.md) names a consuming project as the consumer of the Yarn extension points. In the code of this system, the mentions are in two test files: `CasaEngine.Tests/Assets/BitmapFontLoaderTests.cs`, where a comment says the sample lines are the first lines of a consuming project's exported `UI\font3.fnt`, and `CasaEngine.Tests/UI/FontStashSharpBitmapFontRegistrationTests.cs`, whose comment says that no game-specific knowledge is exercised there; `CasaEngine/Framework/Dialogue`, `CasaEngine/Framework/UI` and `CasaEngine.Tests/Dialogue` have none. None of these names PlayStation hardware, so this page states no PSX imitation.
 
 ---
 

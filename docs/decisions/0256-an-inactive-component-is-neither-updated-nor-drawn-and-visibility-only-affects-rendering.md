@@ -38,9 +38,9 @@
 - Behaviour changes once wired: an inactive entity is no longer updated nor drawn and its coroutines wait; a visibility
   change reaches the components. Games touched: RPGDemo, whose sword is disabled when stored (`ScriptPlayer.cs:62-63`,
   `MeleeWeapon.cs:23`, `:33`) stops being updated and drawn while stored (the plan has the executor check that it is already
-  hidden today); the demos and RacingGame write no entity `IsEnabled` (search of 2026-11-23); RacingGame and Alundra write
-  `IsVisible` on roots (`RacingGameCasaEngineGame.cs:581`, `ReferenceViewCaptureValidator.cs:575`, Alundra `ChestAi.cs:88`,
-  `PickupAi.cs:292`, `FrameSyncPasses.cs:109`, `:651`, `:666`): drawing is unchanged because the recursion already hid the
+  hidden today); the demos and RacingGame write no entity `IsEnabled` (search of 2026-11-23); RacingGame and a consuming project write
+  `IsVisible` on roots (`RacingGameCasaEngineGame.cs:581`, `ReferenceViewCaptureValidator.cs:575`, the consuming project's gameplay scripts
+  and frame synchronisation passes): drawing is unchanged because the recursion already hid the
   subtree.
 - Existing tests that update or draw an entity that never entered a world, or that state the old rule, are adapted in B3
   (`AudioListenerComponentTests`, `SoundEmitterComponentSpatialTests`, `WorldExecutionPolicyOverrideTests`, GPU video tests).

@@ -138,7 +138,7 @@ A 2D animation plays on the UI clock, in real time, not on the game's logic tick
 | `AnimationStartOffset` (`TimeSpan`) | The point of the timeline to restart at. Changing it restarts the animation there. |
 | `IsAnimationPlaying` (`bool`, default true) | False restarts the animation at `AnimationStartOffset` and holds that frame; true resumes playing from it. |
 
-Both are bindable, so a view model can start an animation in phase with the game (the Alundra HUD restarts its
+Both are bindable, so a view model can start an animation in phase with the game (for example, a HUD restarts its
 magic pips at the frame the original's counter gives). A collapsed element is not updated (MGUI ADR-0016), so its animation pauses until it shows again.
 
 An image whose visible area is entirely clipped (a zero-size `ActualLayoutBounds`) is not updated either: `MGElement.Update` returns before `UpdateSelf` in that case, unless the element is hidden and can handle inputs while hidden (`MGUI/MGUI.Core/UI/MGElement.cs`, the "fully clipped" fast path of `Update`).
@@ -242,7 +242,7 @@ The file is a JSON document of the shape:
 
 ```json
 {
-  "view_model_type": "AlundraInventoryViewModel",
+  "view_model_type": "InventoryViewModel",
   "values": {
     "WeaponName": "Poignard",
     "Slot0": { "SourceName": "hud-heart" }

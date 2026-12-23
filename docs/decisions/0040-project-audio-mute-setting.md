@@ -2,7 +2,7 @@
 
 - **Status**: Accepted
 - **Date**: 2026-09-25
-- **Source**: this chantier: `docs/tasks/archive/audio-stereo-voices-mute-tasks.md`, consumer plan `docs/plan-audio-mix-exact-muet.md` of the parent repository `alundra-casaengine-project-converter` (decision D4 and proposal P6; the author asked on 2026-09-25 for a persisted setting read at startup, then for that setting to live in the project rather than in the user's local files).
+- **Source**: this chantier: `docs/tasks/archive/audio-stereo-voices-mute-tasks.md`, consumer plan `docs/plan-audio-mix-exact-muet.md` of the parent repository (decision D4 and proposal P6; the author asked on 2026-09-25 for a persisted setting read at startup, then for that setting to live in the project rather than in the user's local files).
 
 ## Context
 
@@ -22,5 +22,5 @@
 
 - A project that is not muted keeps a byte-identical project file.
 - Muting `Master` also silences the editor's sound previews, because the `Editor` bus hangs from `Master`.
-- A tool that regenerates the project file must carry the key over. The Alundra converter does so (parent plan, T1.5).
+- A tool that regenerates the project file must carry the key over. The consuming project's converter does so (parent plan, T1.5).
 - Bus volumes are still not persisted (known V1 limit, ADR-0001).

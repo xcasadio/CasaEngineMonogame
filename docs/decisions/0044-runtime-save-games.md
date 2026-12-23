@@ -4,7 +4,7 @@
 - **Date**: 2026-09-28 (decisions D1-D5 and the answer to O1 taken with the author on 2026-09-27; plan approved on 2026-09-28)
 - **Source**: this chantier: `docs/tasks/save-game-service-tasks.md` (decisions D1-D5, technical
   choices approved with the plan, open point O1), branch `chantier/save-game-service`. Consumer: the
-  Alundra port (`docs/plan-e16-etat-partie.md` of the parent repository, step E16).
+  consuming project (`docs/plan-e16-etat-partie.md` of the parent repository, step E16).
 
 ## Context
 
@@ -15,7 +15,7 @@
   and running to the runtime. The archived chantier
   `docs/tasks/archive/runtime-save-jobject-cleanup-plan.md` removed every `Save(JObject)` from
   `CasaEngine`. A player's game save is, by nature, a write at run time.
-- The Alundra port needs to save and load a player's game. A save file can come from another player
+- A consuming project needs to save and load a player's game. A save file can come from another player
   or be edited by hand: it is untrusted input.
 - The reference engines use named slots in a per-user folder (`user://` in Godot,
   `Application.persistentDataPath` in Unity, `Saved/SaveGames` in Unreal) and, in Unreal, a
@@ -43,7 +43,7 @@
   per-user folder stays the default of `GameSettings.SaveGames`, and `SaveGameService(string folderPath)`
   is public so that a game, a tool or a demo can build a service on a folder it chooses. The other two
   constructors stay internal.
-- **D5** — The first consumer is the Alundra port, step E16, after E15.
+- **D5** — The first consumer is the consuming project, step E16, after E15.
 - Technical choices approved with the plan:
   - **No instantiation driven by the file**: the caller gives the type (`TryLoad<T>()`); the service
     uses neither `TypeNameHandling`, `JsonConvert`, `ToObject`, `JsonSerializer` nor

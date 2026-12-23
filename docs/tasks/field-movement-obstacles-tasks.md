@@ -1,7 +1,7 @@
 # Plan agent IA — Obstacles dynamiques dans l'étage champ du contrôleur de personnage
 
-Plan **approuvé par l'auteur le 2026-10-02** (sans démo moteur, O1). Plan d'exécution de la partie moteur de la tranche E19.d2b du portage Alundra (plan parent
-`docs/plan-e19-opcodes.md`, §1.2h.2, dépôt `alundra-casaengine-project-converter`). Les décisions ci-dessous ont été
+Plan **approuvé par l'auteur le 2026-10-02** (sans démo moteur, O1). Plan d'exécution de la partie moteur de la tranche E19.d2b du portage d'un projet consommateur (plan parent
+`docs/plan-e19-opcodes.md`, §1.2h.2, dépôt du projet consommateur). Les décisions ci-dessous ont été
 arbitrées avec l'auteur le 2026-10-02 : **ce plan les applique, il ne les rediscute pas**.
 
 Ce fichier doit être mis à jour pendant le travail : l'icône au début de chaque tâche indique son statut courant.
@@ -46,7 +46,7 @@ Ce fichier doit être mis à jour pendant le travail : l'icône au début de cha
   existe (`CasaEngine/Engine/Physics/IPhysicsDebugDrawer.cs`) ; rien ne dessine aujourd'hui le champ ni l'étage
   champ du contrôleur ; `CountingDebugDrawer` existe dans les tests mais comme classe privée imbriquée (`BepuDebugDrawTests.cs:20`,
   `BepuContactRecordLifetimeTests.cs:47`), qui ne fait que compter.
-- Le balayage rigide ignore les corps sans réponse de contact (`BepuPhysicsEngine.cs:452-470`) : les entités Alundra
+- Le balayage rigide ignore les corps sans réponse de contact (`BepuPhysicsEngine.cs:452-470`) : les entités du projet consommateur
   sont des corps cinématiques fantômes, invisibles au balayage et à `TryStepMove`.
 - Un pas de longueur ≤ 1e-3 px est abandonné (`:16`, `:1052-1055`) : il ne peut ni contourner l'étage ni s'appliquer
   brut dans un obstacle.
@@ -60,7 +60,7 @@ Ce fichier doit être mis à jour pendant le travail : l'icône au début de cha
 
 | Réf | Décision |
 |---|---|
-| D1 | Le blocage XY entre entités d'Alundra se fait par un **point d'extension du moteur** dans l'étage champ du contrôleur, dont la règle est fournie par le jeu (D-E19-27 du parent ; règle « un manque du moteur se corrige dans le moteur »). |
+| D1 | Le blocage XY entre entités du projet consommateur se fait par un **point d'extension du moteur** dans l'étage champ du contrôleur, dont la règle est fournie par le jeu (D-E19-27 du parent ; règle « un manque du moteur se corrige dans le moteur »). |
 | D2 | Le contact contre un obstacle est **exact**, par la même bisection qu'ADR-0045 ; l'avance reste par axe (h1 puis h2) ; aucun glissement propre aux obstacles (écart au binaire accepté, E19.h du parent). |
 | D3 | Le rapport de contact dit, par axe, quel obstacle a raccourci le pas (D-E19-29 du parent : le contact du dialogue vient de ce rapport). |
 | D4 | Branche partie de `chantier/animation-logical-end-clock` (`f205683a`), non mergée : merge par l'auteur dans cet ordre. |
@@ -100,7 +100,7 @@ Ce fichier doit être mis à jour pendant le travail : l'icône au début de cha
   `WithGround` les recopie (il est appelé après `WithDisplacement` dans `Update`). `H1Curtailed`/`H2Curtailed` gardent
   leur sens (D-E19-11). **Composition dans `Update`**, qui fait deux appels à `MoveWithCollisions` (déplacement hérité
   du sol, puis vitesse) : pour chaque axe, l'obstacle de l'appel de vitesse s'il a raccourci cet axe, sinon celui de
-  l'appel du sol (règle documentée ; le cas d'un sol mobile n'est pas testé, Alundra n'en a pas).
+  l'appel du sol (règle documentée ; le cas d'un sol mobile n'est pas testé, le projet consommateur n'en a pas).
 - **Coût** : par axe non nul, 1 appel quand l'axe est libre, 2 quand le mobile pousse un contact déjà établi
   (pas entier et pré-sonde bloqués), 26 à 30 au seul tick où le contact s'établit. Aucun pré-filtre.
 - **Tracé** : `PhysicsDebugViewRendererComponent` appelle, sous `DisplayPhysics`, un assistant statique interne
@@ -111,7 +111,7 @@ Ce fichier doit être mis à jour pendant le travail : l'icône au début de cha
 - **Limites écrites** (ADR-0047, docs) : la sonde ne filtre que l'étage champ (le balayage rigide et la marche qui
   suivent ne la consultent pas) ; seul le point d'arrivée de chaque essai est testé, donc un obstacle plus fin que le
   pas peut être traversé, dans un pas libre comme dans un pas déjà bloqué par un obstacle plus loin (prédicat non
-  monotone) ; sans effet pour Alundra (pas d'au plus 3 px, boîtes d'au moins 14 px, corps fantômes).
+  monotone) ; sans effet pour le projet consommateur (pas d'au plus 3 px, boîtes d'au moins 14 px, corps fantômes).
 
 ## Règles d'exécution pour l'agent
 
@@ -145,7 +145,7 @@ Ce fichier doit être mis à jour pendant le travail : l'icône au début de cha
 - `dotnet build CasaEngine.MonoGame.sln` : 0 erreur.
 - `CasaEngine.Tests` : base 2405 réussis, 0 échec ; après le chantier, la base plus les nouveaux tests, 0 échec,
   aucun test existant modifié.
-- La règle d'obstacle d'Alundra, les arcs et la recette sont vérifiés dans le plan parent (E19.d2b).
+- La règle d'obstacle du projet consommateur, les arcs et la recette sont vérifiés dans le plan parent (E19.d2b).
 - Aucun test existant n'est modifié : tous les tests de ce plan sont nouveaux.
 
 ---
@@ -157,7 +157,7 @@ Ce fichier doit être mis à jour pendant le travail : l'icône au début de cha
 - Objectif : enregistrer la décision avant le code.
 - Fichiers : `docs/decisions/0047-dynamic-movement-obstacles-in-the-character-controller-field-stage.md` (nouveau),
   ligne de `docs/decisions/README.md`.
-- Contenu : contexte (entités sans blocage dans l'étage champ, contact exact d'ADR-0045, besoin d'Alundra), décision
+- Contenu : contexte (entités sans blocage dans l'étage champ, contact exact d'ADR-0045, besoin d'un projet consommateur), décision
   (conception retenue ci-dessus, interface dans `CasaEngine.Framework.Physics`), conséquences (sans sonde rien ne
   change ; avance par axe gardée, pas de glissement propre ; rapport additif et sa composition dans `Update` ; coût par
   appels ; tracé ; limites écrites ci-dessus).
@@ -309,5 +309,5 @@ Ce fichier doit être mis à jour pendant le travail : l'icône au début de cha
 
 | Réf | Point | Statut |
 |---|---|---|
-| O1 | **Démo moteur** (AGENTS §6, règle par chemin `physics` : « un sample couvre la feature ») : le plan propose le tracé (T1.3) et la recette Alundra du parent comme échantillon, sans démo dans `CasaEngine.Demos`. **Tranché par l'auteur le 2026-10-02 : sans démo** ; le tracé (T1.3) et la recette Alundra du parent tiennent lieu d'échantillon. | tranché |
-| O2 | **Pas fixe** : sous `FixedTimeStep > 0`, les sous-pas d'une image voient l'état des obstacles du moment de chaque appel ; sans effet pour Alundra (pas fixe à 0), documenté. | accepté, documenté |
+| O1 | **Démo moteur** (AGENTS §6, règle par chemin `physics` : « un sample couvre la feature ») : le plan propose le tracé (T1.3) et la recette du projet consommateur comme échantillon, sans démo dans `CasaEngine.Demos`. **Tranché par l'auteur le 2026-10-02 : sans démo** ; le tracé (T1.3) et la recette du projet consommateur tiennent lieu d'échantillon. | tranché |
+| O2 | **Pas fixe** : sous `FixedTimeStep > 0`, les sous-pas d'une image voient l'état des obstacles du moment de chaque appel ; sans effet pour le projet consommateur (pas fixe à 0), documenté. | accepté, documenté |

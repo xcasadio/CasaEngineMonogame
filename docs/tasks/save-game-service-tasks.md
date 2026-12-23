@@ -1,6 +1,6 @@
 # Plan agent IA — Service de sauvegarde de partie
 
-Plan d'exécution du service de sauvegarde générique demandé par le portage Alundra
+Plan d'exécution du service de sauvegarde générique demandé par le portage d'un projet consommateur
 (plan parent `docs/plan-e16-etat-partie.md`, étape E16 de `docs/plan-conversion-totale.md`).
 Les décisions D1 → D5 ci-dessous ont été arbitrées avec l'auteur le 2026-09-27 : **ce plan les applique, il ne les rediscute pas**.
 
@@ -15,7 +15,7 @@ Ce fichier doit être mis à jour pendant le travail : l'icône au début de cha
 > **Révision 3 (2026-09-28)**, après le merge du chantier Yarn dans `main` (`793d1ee8`) : les
 > citations du code sont revérifiées, inchangées. L'ADR de T0.1 prend le numéro **0044**, les
 > ADR-0042 et 0043 venant du chantier Yarn. La ligne citée du document Yarn devient `:164`. Une note
-> est ajoutée sur les variables Yarn d'Alundra (plan parent E16.f). Relecture fraîche de la
+> est ajoutée sur les variables Yarn du projet consommateur (plan parent E16.f). Relecture fraîche de la
 > révision 3 : **READY**. **Approuvé par l'auteur le 2026-09-28** (« fait tout E16 », mode ASK),
 > branche `chantier/save-game-service` créée depuis `main` (`793d1ee8`). **Toutes les tâches faites ;
 > vérification de clôture CONFIRMED le 2026-09-28.** Reste le merge par l'auteur, puis l'archivage.
@@ -40,7 +40,7 @@ référence :
 - une **lecture défensive** : un fichier de sauvegarde peut venir d'un autre joueur ou être édité à
   la main ; le lire ne fait jamais planter le jeu et ne consomme jamais de mémoire sans borne.
 
-Premier consommateur : la DLL Alundra (tranches E16.c à E16.e du plan parent). Ce qui n'est pas livré
+Premier consommateur : la DLL d'un projet consommateur (tranches E16.c à E16.e du plan parent). Ce qui n'est pas livré
 est dans « Hors périmètre ».
 
 ## État vérifié du dépôt (2026-09-27)
@@ -60,8 +60,8 @@ est dans « Hors périmètre ».
 - **Pas de localisateur de services** : les services globaux sont des propriétés statiques
   initialisées à la déclaration de `GameSettings` (`CasaEngine/Framework/Application/GameSettings.cs:9-12`).
 - `ProjectSettings.ProjectName` vaut par défaut `"Project name undefined"` (`ProjectSettings.cs:11`) ;
-  il n'y a ni société ni produit distincts. Le projet Alundra le fixe à `"AlundraGame"`
-  (`alundra-project/AlundraGame.json:3`, dépôt parent).
+  il n'y a ni société ni produit distincts. Le projet consommateur le fixe à son propre nom
+  (fichier de projet du dépôt parent).
 - Sérialisation disponible : Newtonsoft.Json 13.0.4 (`Directory.Packages.props:19`), pas de
   System.Text.Json dans le runtime ; `BinaryWriter`/`BinaryReader` sont dans la BCL. Aucun
   `JsonConvert.DefaultSettings` ni `TypeNameHandling` dans le code du dépôt.
@@ -72,7 +72,7 @@ est dans « Hors périmètre ».
 - Dernière ADR : ADR-0043 (`docs/decisions/README.md`) ; les ADR-0042 et 0043 viennent du chantier
   Yarn, mergé dans `main` le 2026-09-28.
 - `docs/engine/yarn_spinner_integration.md:164` prévoit « la sauvegarde des variables dès la V2 » :
-  ce service pourra la porter plus tard, hors de ce plan. Pour Alundra, la question ne se pose pas :
+  ce service pourra la porter plus tard, hors de ce plan. Pour le projet consommateur, la question ne se pose pas :
   ses variables Yarn sont ses propres drapeaux (plan parent, tranche E16.f, ADR-0010 et ADR-0011 du
   dépôt parent), sauvegardés par l'objet de sauvegarde du jeu.
 - **Modification préexistante de l'auteur** : `CasaEngine.Launcher/Program.cs` (modifié, non indexé).
@@ -115,7 +115,7 @@ Sources (consultées le 2026-09-27) :
 | D2 | Contrat **objet de sauvegarde** (modèle Unreal `USaveGame` + `SaveGameToSlot`) : le jeu remplit un objet, le service l'écrit dans un emplacement nommé. |
 | D3 | **Deux formats**, au choix : JSON lisible et binaire compact. |
 | D4 | Fichiers dans un **dossier propre à l'utilisateur**. |
-| D5 | Premier consommateur : le portage Alundra, étape E16, **après E15**. |
+| D5 | Premier consommateur : un portage de projet, étape E16, **après E15**. |
 
 Choix techniques proposés par ce plan (approuvés avec lui) :
 
@@ -139,7 +139,7 @@ Choix techniques proposés par ce plan (approuvés avec lui) :
 - **Stockage concret, sans interface.** Une seule implémentation (fichiers) : pas d'abstraction
   tant qu'il n'y a pas de second backend (§9.2). Le point d'extension d'Unreal (`ISaveGameSystem`)
   est noté pour plus tard.
-- **API synchrone.** Une sauvegarde d'Alundra pèse quelques kilo-octets ; l'API asynchrone
+- **API synchrone.** Une sauvegarde du projet consommateur pèse quelques kilo-octets ; l'API asynchrone
   qu'Unreal recommande est hors périmètre.
 - **Erreurs** : un mauvais usage développeur lève une exception (`ArgumentException` pour un nom
   d'emplacement, `InvalidOperationException` pour le dossier du projet) ; tout le reste — fichier
@@ -147,7 +147,7 @@ Choix techniques proposés par ce plan (approuvés avec lui) :
   journalisé avec son contexte, jamais une exception vers la boucle de jeu (§9.10). Une exception
   levée par le code du jeu dans son `Serialize` n'est pas avalée : elle remonte.
 - **Aucune démo** : la fonctionnalité n'a rien de visible, la règle §6 des démos ne s'applique pas ;
-  la preuve est la suite de tests plus l'usage réel par Alundra.
+  la preuve est la suite de tests plus l'usage réel par le projet consommateur.
 
 ## Règles d'exécution pour l'agent
 
@@ -196,7 +196,7 @@ Choix techniques proposés par ce plan (approuvés avec lui) :
   1. Créer la branche `chantier/save-game-service` depuis `main` (O4 : la modification de l'auteur
      suit dans l'arbre de travail, jamais indexée) et y commiter ce plan.
   2. Écrire l'ADR-0044 avec le skill `adr` : contexte (§9.9, chantier de nettoyage archivé, besoin
-     d'Alundra), décision (D1 à D5, choix techniques), conséquences, sources citées ; la phrase
+     d'un projet consommateur), décision (D1 à D5, choix techniques), conséquences, sources citées ; la phrase
      « CRC-32 detects accidental corruption only; save files are not authenticated; all bounds checks
      and consumer validation must hold for attacker-crafted files » y figure mot pour mot.
   3. Préciser §9.9 (« sauvegarde et export **des assets** » ; « la sauvegarde de partie du joueur
@@ -267,7 +267,7 @@ Choix techniques proposés par ce plan (approuvés avec lui) :
     `Delete` → « erreur d'entrée-sortie », emplacement précédent intact, aucune exception ;
   - le dossier par défaut suit `ProjectName` lu au premier appel, pas à la construction ;
   - `ProjectName` par défaut, vide, contenant `:`, `..` ou un séparateur → `InvalidOperationException`
-    au premier appel ; `"AlundraGame"` accepté.
+    au premier appel ; un nom de projet ordinaire accepté.
 - Commit : `feat(save-games): add slot file storage`
 - Validation (2026-09-28, exécutant de sécurité) : `SaveGameNames` et `SaveGameFileStorage`
   (internes, une seule classe concrète) ; 76 tests couvrant toute la liste de validation ; build de
@@ -299,7 +299,7 @@ Choix techniques proposés par ce plan (approuvés avec lui) :
      `uint`, `long`, `float`, `string`, et les tableaux de ces types entiers ; `BeginObject(name)` /
      `EndObject()` pour imbriquer.
   3. Tableaux à longueur fixe : `Value(name, array)` remplit le tableau fourni et signale une
-     longueur différente comme donnée invalide (les tableaux d'Alundra ont des tailles fixes).
+     longueur différente comme donnée invalide (les tableaux du projet consommateur ont des tailles fixes).
   4. Les `float` non finis (`NaN`, infinis) sont refusés comme donnée invalide, à l'écriture comme à
      la lecture, dans les deux formats.
   5. Toute erreur de donnée est signalée par `SaveGameDataException` (type interne), qui nomme le
@@ -449,7 +449,7 @@ Choix techniques proposés par ce plan (approuvés avec lui) :
     plus récente acceptée) ont été détectées par les tests puis annulées ; `CasaEngine.Tests` 2355/2355 ;
     recherche des types interdits vide.
   - **À reprendre au plan parent (E16.c)** : les constructeurs du service sont internes, donc les
-    tests de la DLL Alundra ne peuvent pas construire un service sur un dossier temporaire. Constructeur
+    tests de la DLL du projet consommateur ne peuvent pas construire un service sur un dossier temporaire. Constructeur
     public avec dossier, ou tests par `ISaveGameData` seul : à trancher à la planification d'E16.c.
 
 ---

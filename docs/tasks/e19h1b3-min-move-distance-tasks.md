@@ -1,7 +1,7 @@
 # Plan agent IA — Déplacement minimal du contrôleur de personnage (réglage par contrôleur)
 
-Plan d'exécution de la partie moteur de la tranche E19.h1b3 du portage Alundra (plan parent `docs/plan-e19-opcodes.md`, §1.2n.1d,
-dépôt `alundra-casaengine-project-converter`). **Approuvé : plan parent E19.h1b3 READY (relecture n°2), approuvé par l'auteur le
+Plan d'exécution de la partie moteur de la tranche E19.h1b3 du portage d'un projet consommateur (plan parent `docs/plan-e19-opcodes.md`, §1.2n.1d,
+dépôt du projet consommateur). **Approuvé : plan parent E19.h1b3 READY (relecture n°2), approuvé par l'auteur le
 2026-10-06.** Les décisions viennent du plan parent (D-E19-94, D-E19-98, règle H1B3-R1) : **ce plan les applique, il ne les rediscute pas**.
 
 Ce fichier doit être mis à jour pendant le travail : l'icône au début de chaque tâche indique son statut courant.

@@ -6,7 +6,7 @@
 
 ## Context
 
-The plan covers counted resource handles with deferred release, bitmap `.fnt` fonts as resources and a game font registry, following a defect found in play by the Alundra port (font `font3` lost after a map change). All tasks are done; the plan was not merged at closing, the merge being left to the author. Other decisions of the plan are recorded in ADR-0036. These decisions were taken in the plan and had no record. This record copies them as the plan states them; whether each one still holds in the code was not checked.
+The plan covers counted resource handles with deferred release, bitmap `.fnt` fonts as resources and a game font registry, following a defect found in play by a consuming project (font `font3` lost after a map change). All tasks are done; the plan was not merged at closing, the merge being left to the author. Other decisions of the plan are recorded in ADR-0036. These decisions were taken in the plan and had no record. This record copies them as the plan states them; whether each one still holds in the code was not checked.
 
 ## Decision
 

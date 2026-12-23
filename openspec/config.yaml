@@ -15,8 +15,8 @@ context: |
   Principe absolu : ne rien inventer, ne rien supposer, demander. Toute API, tout fichier,
   tout comportement affirmé a été vu dans le code, vient d'une réponse de l'auteur ou
   d'une documentation officielle citée.
-  Les besoins venus du dépôt dbz-legends-decomp (menus de DBZ Legends) sont formulés
-  ici de façon générique : rien de propre à DBZ dans le moteur ni dans l'éditeur.
+  Les besoins venus des projets qui utilisent le moteur sont formulés ici de façon
+  générique : rien de propre à un jeu dans le moteur ni dans l'éditeur.
   Solutions : CasaEngine.MonoGame.sln (moteur, démos, launcher, jeux d'exemple) et
   CasaEngine.Editor.MonoGame.sln (éditeur, services d'édition, compilateurs, shaders).
   Tests : dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj.
@@ -26,7 +26,7 @@ rules:
     - "Poser à l'auteur, en une seule fois, toutes les questions dont la réponse change le travail, avant d'écrire la proposition."
     - "Séparer les faits vérifiés (avec fichier:ligne) des hypothèses ; une hypothèse non confirmée devient une question."
     - "Écrire explicitement le périmètre et le hors-périmètre ; une amélioration hors périmètre se documente, elle ne s'implémente pas."
-    - "Citer l'origine du besoin quand il vient de dbz-legends-decomp (identifiant du changement DBZ)."
+    - "Ne jamais nommer un dépôt de projet consommateur ni son jeu ; formuler le besoin par ce que le moteur doit faire (ADR-0412)."
     - "Porter une section « Documentation Impact » à huit rubriques (Engine, Editor, Architecture, Tutorials, ADR, Screenshots, Examples, Documentation validation), ou la ligne « Documentation impact: None » suivie d'une justification courte et factuelle (skill documentation-lifecycle)."
   specs:
     - "Ne décrire que des comportements vus dans le code ou décidés avec l'auteur ; citer le fichier source des comportements existants."

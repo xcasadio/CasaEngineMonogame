@@ -10,7 +10,7 @@
 ## Context
 
 - The author wants a PlayStation-specific audio path for PSX games (BGM and SFX), on the same platforms as MonoGame.
-  The parent repository plays Alundra's sounds through engine voices and pre-rendered music; nothing in the engine
+  The parent repository plays its game's sounds through engine voices and pre-rendered music; nothing in the engine
   understands SPU registers, ADPCM sound banks, envelopes or the reverb unit.
 - psx-spx (<https://psx-spx.consoledev.net/ps1/spu/soundprocessingunitspu/>) is the only public description of the
   SPU. It declares no licence; the analyser that ships with the parent repository contains GPL-derived code (P.E.Op.S

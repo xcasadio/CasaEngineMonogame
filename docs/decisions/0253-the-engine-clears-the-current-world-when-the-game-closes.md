@@ -61,4 +61,4 @@ Verified in the code at `fc8854d02`:
   the process end releases what it held, as before.
 - A game that overrides `UnloadContent` must call the base method to keep the clear.
 - The steering index no longer registers a component added to an entity after `World.Clear`.
-- Alundra builds against its own copy of the engine and is not changed by this record.
+- A consuming project builds against its own copy of the engine and is not changed by this record.

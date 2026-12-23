@@ -29,4 +29,4 @@ Chaque tâche cochée correspond à un commit qui inclut la mise à jour de ce f
 ## Workflow follow-up
 
 - Revue de l'auteur, push de MGUI `develop` et de CasaEngine `main` sur sa demande.
-- `openspec archive add-ui-animation-document-writer` après la fusion ; la tâche 4.3 de dbz-legends-decomp (`add-casaengine-project-converter`) se débloque alors.
+- `openspec archive add-ui-animation-document-writer` après la fusion ; la tâche du projet consommateur qui en dépend se débloque alors.

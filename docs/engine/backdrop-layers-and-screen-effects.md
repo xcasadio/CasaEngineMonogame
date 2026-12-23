@@ -35,13 +35,13 @@ Every feature is created by `CasaEngineGame` and is inactive until the game uses
 
 ### Scrolling layers
 
-> **PSX imitation:** this feature reproduces a behaviour of the original game (the scrolling backdrop layers of Alundra: integer parallax, auto-scroll and frame animation advanced one logic tick at a time) and a PlayStation hardware behaviour (the four semi-transparency modes of the GPU, applied to a layer and to its tint). See [the PSX imitations report](../audits/retrodoc-psx-imitations.md), system S18.
+> **PSX imitation:** this feature reproduces a behaviour of the original game (its scrolling backdrop layers: integer parallax, auto-scroll and frame animation advanced one logic tick at a time) and a PlayStation hardware behaviour (the four semi-transparency modes of the GPU, applied to a layer and to its tint). See [the PSX imitations report](../audits/retrodoc-psx-imitations.md), system S18.
 
 A layer is a texture, or a short list of textures for animation, that repeats over a canvas. The game gives the camera scroll each frame; the layer moves by a fraction of it (parallax), may also scroll by itself, and may change picture. An optional full-view tint is drawn with the layers. Service: `game.ScrollingLayerComponent.Service`. Details: [scrolling-layers.md](scrolling-layers.md).
 
 ### Cellular layers
 
-> **PSX imitation:** this feature reproduces a behaviour of the original game (the cellular mode of the backdrop layers of Alundra: cell routines, the C library `rand()` and a fixed 320 x 240 screen) and a PlayStation hardware behaviour (the four semi-transparency modes of the GPU, applied to a layer). See [the PSX imitations report](../audits/retrodoc-psx-imitations.md), system S18.
+> **PSX imitation:** this feature reproduces a behaviour of the original game (the cellular mode of its backdrop layers: cell routines, the C library `rand()` and a fixed 320 x 240 screen) and a PlayStation hardware behaviour (the four semi-transparency modes of the GPU, applied to a layer). See [the PSX imitations report](../audits/retrodoc-psx-imitations.md), system S18.
 
 A layer is a list of cells. Each cell is a rectangle cut from a sheet with its own start position, drift, period and parallax. Four cell types: `Normal`, `ScriptTrack` (draws nothing), `FallRespawn` (falls and comes back at the top at a random abscissa) and `WaveX` (position from a lookup table). Service: `game.CellularLayerComponent.Service`; the random numbers come from `game.CellularLayerComponent.RandomSource`. Details: [cellular-layers.md](cellular-layers.md).
 

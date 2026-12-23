@@ -1,7 +1,7 @@
 # Plan agent IA — Surcouche des fonds au mode du binaire (teinte plein écran à mode PSX)
 
-Plan d'exécution de la partie moteur de la tranche E19.g G2d du portage Alundra (plan parent `docs/plan-e19-opcodes.md`, §1.2o.4,
-dépôt `alundra-casaengine-project-converter`). **Approuvé : plan parent §1.2o.4 READY (relecture n°2) le 2026-10-05, travail dans le
+Plan d'exécution de la partie moteur de la tranche E19.g G2d du portage d'un projet consommateur (plan parent `docs/plan-e19-opcodes.md`, §1.2o.4,
+dépôt du projet consommateur). **Approuvé : plan parent §1.2o.4 READY (relecture n°2) le 2026-10-05, travail dans le
 moteur autorisé par l'auteur le 2026-10-03.** Les décisions ci-dessous viennent du plan parent (O-E19-58, règle G2d-R1, tâche G2d-1) :
 **ce plan les applique, il ne les rediscute pas**.
 

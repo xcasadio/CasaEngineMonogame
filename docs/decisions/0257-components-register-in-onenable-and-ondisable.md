@@ -59,7 +59,7 @@ components register in different places:
   no longer counts (L29, L38); a view whose camera is disabled in game moves to another active camera (L48, ADR-0260).
   Games touched: RPGDemo (listener, sword with an animated sprite, tile map, controllers; no tile map nor controller is
   ever disabled; the stored sword loses its bodies as it does today), the demos (the automatic cycle is replayed),
-  RacingGame (no disable; read), Alundra (tile map in a root: flagged in tranche 3).
+  RacingGame (no disable; read), a consuming project (tile map in a root: flagged in tranche 3).
 - A component that registers must do it in the pair and nowhere else; the page `docs/engine/entity-component-lifecycle.md`
   gives the template.
 - Relation to earlier records: extends ADR-0250 (resources tied to existence), ADR-0255 (callbacks and definition of
@@ -97,7 +97,7 @@ components register in different places:
 - Behaviour changes of G1: a voice stops when its entity or a parent is disabled (it kept playing) and restarts from the
   beginning, when `PlayOnStart`, once everything is enabled; a listener follows the inherited enabled state (it already did
   through the old ancestor walk) and is also unregistered when its entity leaves a world, and will be when its world sleeps (B7).
-  No game of the repositories read uses either component (RPGDemo, the demos, RacingGame and Alundra: none; `AudioDemo` talks to
+  No game of the repositories read uses either component (RPGDemo, the demos, RacingGame and a consuming project: none; `AudioDemo` talks to
   the service directly).
 
 ### G2, physics and collisions (task B5, second group)
@@ -132,7 +132,7 @@ components register in different places:
   inactive and marks the chunk clean; `OnEnable` rebuilds them all, so an edit made before the activation is final when the
   objects appear. Order for the games that edit a map: the objects exist once the entry of the entity has finished (`OnEnable` is
   raised by the end of the entry, before the world proxy initializes, `World.LoadContent`: entities are entered, then the proxy
-  runs), and every later edit (Alundra's world proxy, RPGDemo's breakable grass) rebuilds the affected chunk as before.
+  runs), and every later edit (the consuming project's world proxy, RPGDemo's breakable grass) rebuilds the affected chunk as before.
 - **`SceneComponent.OnEnabledValueChange`** was kept after G2 as the only engine override left (it only forwarded to its scene
   children); G4 removed it, see below.
 - Behaviour changes of G2: collisions (bodies, sprite collisions, tile collisions) follow the inherited enabled state (a disabled
@@ -140,7 +140,7 @@ components register in different places:
   (it kept them before). Games: RPGDemo (the characters' collision components and the tile map are never disabled; the sword
   is stored disabled and loses its timeline bodies as it did; the thrown rock keeps its velocity, see above), the demos (no
   entity is disabled; physics and tile map demos set velocities after the entry), RacingGame (uses none of these components),
-  Alundra (kinetic collision components exported as root children, a tile map in a root edited by its proxy after the entry; no
+  a consuming project (kinetic collision components exported as root children, a tile map in a root edited by its proxy after the entry; no
   entity is disabled).
 
 ### G3, rendering and media (task B5, third group)
@@ -176,7 +176,7 @@ components register in different places:
   outgoing world, which never rebinds), the Projects samples (video and cutscene samples: no `is_enabled` false, nothing
   disables a film or a camera), RacingGame (cameras created by the race world and by `CarSelectionCarousel`, whose camera
   entity is initialized with the world but never entered, so it never gets `OnEnable` nor `OnDisable`; no particle, no video;
-  no entity is disabled) and Alundra (`CameraDirector` reads the camera of its world; no particle, no video, no disabled
+  no entity is disabled) and the consuming project (its camera director reads the camera of its world; no particle, no video, no disabled
   entity): none changes unless a game disables an entity.
 
 ### G4, motion and steering (task B5, last group)
@@ -216,7 +216,7 @@ components register in different places:
   changes. The agent is also a motion-driven component (above). An agent held by a child entity is still not listed, as before.
 - **A provider outside the engine.** The index registered any component implementing `ISteeringObstacleProvider` or
   `ISteeringWallProvider`; now only the two engine components register (the registration members are internal, no public
-  signature is added). No other implementer exists in the engine, the demos, the Projects, RacingGame or Alundra; a game that
+  signature is added). No other implementer exists in the engine, the demos, the Projects, RacingGame or a consuming project; a game that
   writes one needs a public registration point, which is not added here (the plan allows no new public API).
 - **`OnEnabledValueChange` is `[Obsolete]`** with a message pointing to `OnEnable`, `OnDisable` and this ADR (a warning, not an
   error; the method stays and keeps its behaviour). `SceneComponent` no longer overrides it. The entity still calls it, for the
@@ -230,8 +230,8 @@ components register in different places:
   Games: RPGDemo (no controller, agent, obstacle nor wall, in code or in data), the demos (`PlayerInputDemo`,
   `CutsceneMoveToDemo` and `CutsceneNavigateToDemo` add their pawn with `AddEntity` and never disable it, so the controller is
   driven from the end of its entry; the cutscene demos read `_hero.World` after a clear, unchanged since `Entity.World` is never
-  reset), RacingGame (none of these components), Alundra (reads the controller of some prefabs and drives its own motion; no
-  entity is disabled). No game overrides `OnEnabledValueChange` (engine, demos, Projects, RacingGame, Alundra).
+  reset), RacingGame (none of these components), the consuming project (reads the controller of some prefabs and drives its own motion; no
+  entity is disabled). No game overrides `OnEnabledValueChange` (engine, demos, Projects, RacingGame, a consuming project).
 
 ## Note (task B8, 2026-11-23)
 
@@ -239,4 +239,4 @@ Superseded intermediate sentences: the migration of B5 is done (groups G1 to G4)
 
 ## Note (task B9, 2026-11-23)
 
-Two statements of this record are corrected by the closing verification of the slice: RPGDemo uses none of the migrated listener, emitter, particle, video, controller or steering components (the "Games touched" sentence of the decision, written before the migration, lists a listener and controllers; the group notes are right); and the Alundra port does rely on `CharacterMotionSystem` for its NPC controllers (`EntityScriptProxy.cs:2799-2802`, `WorldProxy.cs:3858-3859`), so once its engine copy moves to this contract its controllers register in `OnEnable` and stop being driven while their entity is disabled (its entities enter normally through `World.AddEntity`, so nothing breaks).
+Two statements of this record are corrected by the closing verification of the slice: RPGDemo uses none of the migrated listener, emitter, particle, video, controller or steering components (the "Games touched" sentence of the decision, written before the migration, lists a listener and controllers; the group notes are right); and a consuming project does rely on `CharacterMotionSystem` for its NPC controllers, so once its engine copy moves to this contract its controllers register in `OnEnable` and stop being driven while their entity is disabled (its entities enter normally through `World.AddEntity`, so nothing breaks).

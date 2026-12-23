@@ -9,7 +9,7 @@
 
 ## Context
 
-- The effects of the Alundra port (auras, rays, falling pieces) are free PS1 quads taken from a sheet texture. ADR-0068 gives the engine
+- The effects of a consuming project (auras, rays, falling pieces) are free PS1 quads taken from a sheet texture. ADR-0068 gives the engine
   the entry to draw one (`SpriteRendererComponent.DrawPsxQuad`), but nothing lets a game hand the engine a frame of such quads: the
   engine services that exist push backdrops (`ScrollingLayerService`, `CellularLayerService`) or screen fades, not free quads.
 - A game DLL pushes its state from `GameManager.UpdateWorld`, which runs before every `GameComponent.Update`; the sibling components
@@ -44,11 +44,11 @@
 
 ## Consequences
 
-- A game (the Alundra DLL, step G3c) can draw any number of free quads per frame by pushing them; nothing in the engine knows what an
+- A game (a consuming project's DLL, step G3c) can draw any number of free quads per frame by pushing them; nothing in the engine knows what an
   effect is.
 - Because the frame persists, a producer that wants nothing drawn must push an empty frame (or `Clear`); a frame in which it forgets to
   push draws the previous one again.
 - The submission is once per `Update`: a fixed time step running several updates per drawn frame would queue the frame several times. The
-  Alundra project does not use a fixed time step; a game that does must push per update or accept the repeat.
+  consuming project does not use a fixed time step; a game that does must push per update or accept the repeat.
 - One service holds one frame and one list of sheets: several producers need several services.
 - The guard that skips `Texture.Load` when the image is already there is local to the component: `Texture.Load` and its other callers do not change.

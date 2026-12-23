@@ -7,7 +7,7 @@
 - **Branche** : `chantier/component-lifecycle` (moteur, depuis `origin/main` `abcb2942b`, avec la fusion de `1dc1d3ca0`) ; jeu : `chantier/rgce-component-lifecycle` (RacingGame, `fc482ac`, `1e1b803`)
 - **Fusion** : intégrée à `chantier/lens-flare` (tête vérifiée `66f47ef97`), elle-même fusionnée avec `origin/main` `8aba75973` (`21c5bc4c1`) pour avancer `main` du moteur (plan `ai-agent/tasks/rgce-lens-flare-push-tasks.md` du dépôt du jeu)
 - **ADR produites** : [ADR-0248](../../decisions/0248-every-way-an-entity-leaves-a-world-detaches-its-components.md) à [ADR-0260](../../decisions/0260-a-view-keeps-an-active-camera.md) (Proposed ; numérotées 0157 à 0169, puis 0173 à 0185, jusqu'au 2026-12-02)
-- **Documents** : [entity-component-lifecycle.md](../../engine/entity-component-lifecycle.md) ; notes hors dépôt `alundra-et-le-cycle-de-vie.md`, `conclusion-pour-T3.md`
+- **Documents** : [entity-component-lifecycle.md](../../engine/entity-component-lifecycle.md) ; notes hors dépôt sur le cycle de vie dans un projet consommateur et `conclusion-pour-T3.md`
 
 ## Résultat
 
@@ -15,12 +15,12 @@ Toutes les tâches sont ✅ (A0 à A10, B1 à B9, C0 à C6). Chaque sortie d'un 
 
 ## Décisions
 
-- D1 à D8 (auteur, 2026-11-22 et 2026-11-23) : bugs d'abord puis contrat ; corriger partout ; inscription par les rappels du composant ; ré-entrée sûre dans les composants ; « désactivé » désinscrit de tout système, « invisible » ne touche que le rendu ; monde courant vidé à la sortie, monde d'édition en sommeil ; Alundra signalé ; défauts graves et moyens corrigés, faibles reportés avec leur raison. ADR-0248 à ADR-0260.
+- D1 à D8 (auteur, 2026-11-22 et 2026-11-23) : bugs d'abord puis contrat ; corriger partout ; inscription par les rappels du composant ; ré-entrée sûre dans les composants ; « désactivé » désinscrit de tout système, « invisible » ne touche que le rendu ; monde courant vidé à la sortie, monde d'édition en sommeil ; projet consommateur signalé ; défauts graves et moyens corrigés, faibles reportés avec leur raison. ADR-0248 à ADR-0260.
 
 ## Restes à faire et points ouverts
 
 - À l'auteur : accepter ou corriger les ADR 0248 à 0260 ; trancher O4 à O7.
-- Risques : changements de comportement visibles dans les projets de l'éditeur (page du contrat §10) ; Alundra, quand sa copie du moteur avancera (note `alundra-et-le-cycle-de-vie.md`).
+- Risques : changements de comportement visibles dans les projets de l'éditeur (page du contrat §10) ; un projet consommateur, quand sa copie du moteur avancera (note hors dépôt).
 
 | Réf | Sujet | Tâche concernée |
 |---|---|---|
@@ -49,6 +49,6 @@ Note (2026-12-03) sur O7 : depuis la fusion d'`origin/main` `8aba75973`, ce plan
   - L53 (chargement par nom en attente puis `SetWorldToLoad(World)`) : atteignabilité non établie (hypothèse).
   - L54 (coroutines non relancées après annulation ou déplacement dans l'éditeur) : aucun composant du moteur, de `Projects/` ni de RacingGame ne lance de coroutine par lui-même (recherche de `StartCoroutine(` le 2026-11-23) ; le contrat donne l'endroit où les relancer (`OnEnable`, B2).
   - L55 (sélection périmée du panneau des entités) : interface de l'éditeur, sans effet sur les composants.
-- Le portage d'Alundra (dépôt et moteur à part) : signalé seulement (D7).
+- Le portage d'un projet consommateur (dépôt et moteur à part) : signalé seulement (D7).
 - Tout changement de format de fichier ; la culture des entités enfants (L28 restant, question d'élagage, ADR-0152).
 - La tâche T3 du plan `render-fidelity-tasks.md` et les fichiers d'ombre et de shaders.

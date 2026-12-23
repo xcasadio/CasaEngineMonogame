@@ -29,7 +29,7 @@ camera goes away.
 - Behaviour change once wired: a view whose camera is disabled in game moves to another active camera of the world instead of
   keeping the disabled one. `World.Clear()` of the current world, a change of world by name and the close create no default
   camera and no warning. Games touched: none known to disable a camera (the plan has the executor read RPGDemo, the demos,
-  RacingGame; Alundra flagged).
+  RacingGame; a consuming project flagged).
 - Relation to earlier records: uses ADR-0255 (active) and ADR-0257 (registration in the pair). Supersedes none.
 
 ## Implementation notes (task B5, group G3, 2026-11-23)
