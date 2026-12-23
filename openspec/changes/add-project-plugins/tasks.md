@@ -133,11 +133,12 @@ Fichiers partagés : `tasks.md` (chaque tâche ne modifie que ses lignes). Chaqu
 
 ## 3. Services d'édition
 
-- [ ] ⏳ 3.1 Lire la section `Editor`, valider les références interdites, et charger les modules par copie fantôme du dossier entier, y compris les modules éditeur dans le contexte du gestionnaire (décisions 5, 8 et 10). `ClearProject` arrête les plugins et appelle `AssemblyManager.ReleaseRegistrations()` ; entrer dans un projet à plugins décharge `EditorScriptAssemblyService`.
+- [x] ✅ 3.1 Lire la section `Editor`, valider les références interdites, et charger les modules par copie fantôme du dossier entier, y compris les modules éditeur dans le contexte du gestionnaire (décisions 5, 8 et 10). `ClearProject` arrête les plugins et appelle `AssemblyManager.ReleaseRegistrations()` ; entrer dans un projet à plugins décharge `EditorScriptAssemblyService`.
   - Dépend de : 1.5.
   - Fichiers : `CasaEngine.EditorServices/Plugins/{EditorPluginManifest,PluginReferenceValidator,EditorPluginModuleLoader}.cs`, `EditorProjectAuthoringService.cs`, `CasaEngine.Tests/Plugins/EditorPluginModuleLoaderTests.cs`.
   - Validation : DLL d'origine remplaçable pendant le chargement ; dépendance privée trouvée ; dépendance inversée refusée avec le nom ; avertissement pour une référence à `CasaEngine.Editor` ; passages entre projet à DLL unique et projet à plugins dans les deux sens ; build éditeur.
   - Commit : `feat(plugins): load editor modules from shadow copies`
+  > Validation (2026-12-23) : build éditeur sans erreur ; `EditorPluginModuleLoaderTests` vert, tests `Plugins`, `Scripting`, `ContentBrowser` et `EditorProjectAuthoringServiceTests` : 252 réussis. L'ancienne DLL de gameplay est déchargée par un appel interne du gestionnaire juste avant le chargement des plugins (`PluginManager.Loading`), pour qu'aucun de ses types ne masque ceux des plugins. La DLL de gameplay, posée à la racine du projet, est copiée seule avec son `.pdb` et son `.deps.json`, comme aujourd'hui.
 - [ ] ⏳ 3.2 Compiler tous les modules dans l'ordre, chacun dans son dossier, puis copier en une fois ; détecter les modules périmés ; écrire `CasaEngine.EnginePath.props` (décision 9).
   - Dépend de : 1.3.
   - Fichiers : `CasaEngine.EditorServices/Plugins/{EditorPluginBuildService,PluginBuildResult}.cs`, `CasaEngine.Tests/Plugins/EditorPluginBuildServiceTests.cs`.

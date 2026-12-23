@@ -65,6 +65,10 @@ public static class EditorProjectAuthoringService
         EditorProjectSession.CurrentProjectFilePath = null;
         EditorAssetCatalogService.Clear();
         ProjectClosed?.Invoke(GameSettings.ProjectSettings, EventArgs.Empty);
+
+        // After the editor has let go of the project: what it still held would keep the code of the plugins alive.
+        GameSettings.AssemblyManager.ReleaseRegistrations();
+        GameSettings.PluginManager.Unload();
     }
 
     /// <param name="buildGameplayProject">

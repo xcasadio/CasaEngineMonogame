@@ -64,6 +64,19 @@ internal sealed class PluginTestProject : IDisposable
         return assembly;
     }
 
+    /// <summary>Compiles the editor module of a plugin already added, and declares it in its manifest.</summary>
+    /// <returns>The path of the assembly.</returns>
+    public string AddEditorModule(string id, string source, params string[] references)
+    {
+        string folder = System.IO.Path.Combine(Path, "Plugins", id);
+        string assembly = PluginTestCompiler.Compile(System.IO.Path.Combine(folder, "Binaries", "Editor"), id + ".Editor", source, references);
+        string manifestPath = System.IO.Path.Combine(folder, id + ".casaplugin");
+        JObject manifest = JObject.Parse(File.ReadAllText(manifestPath));
+        manifest["Editor"] = new JObject { ["Assembly"] = $"Binaries/Editor/{id}.Editor.dll" };
+        File.WriteAllText(manifestPath, manifest.ToString());
+        return assembly;
+    }
+
     public string AddManifest(string id, JObject manifest, bool enabled = true)
     {
         string relative = $"Plugins/{id}/{id}.casaplugin";

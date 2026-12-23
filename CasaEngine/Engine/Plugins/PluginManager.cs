@@ -42,6 +42,9 @@ public sealed class PluginManager
     /// </summary>
     internal Func<PluginManifest, string, string> PrepareModule { get; set; }
 
+    /// <summary>Called before the plugins of a project are loaded, once the previous ones are stopped.</summary>
+    internal Action Loading { get; set; }
+
     /// <summary>The context of the modules, where the editor loads the editor parts; null when no plugin is loaded.</summary>
     internal PluginAssemblyHost Host => _host;
 
@@ -60,6 +63,7 @@ public sealed class PluginManager
         ArgumentNullException.ThrowIfNull(projectPath);
 
         Unload();
+        Loading?.Invoke();
         _host = new PluginAssemblyHost(IsCollectible);
 
         var failures = new List<PluginFailure>();
@@ -344,7 +348,7 @@ public sealed class PluginManager
     private static Exception Unwrap(Exception exception)
         => exception is TargetInvocationException { InnerException: { } inner } ? inner : exception;
 
-    private static string Describe(Exception exception)
+    internal static string Describe(Exception exception)
     {
         if (Unwrap(exception) is not ReflectionTypeLoadException types)
         {
