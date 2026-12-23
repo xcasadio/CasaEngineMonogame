@@ -72,7 +72,7 @@ C'est une droite en H, comme la formule. Avec le champ du jeu, le poids 1,5 corr
 - Une boîte à la place de la sphère ne gagne rien : 17 % aussi. Un seul rayon suffit.
 - En 16:9, la même part de largeur rapproche la caméra : 1466 au lieu de 1946 pour H = 800. Une part de 0,593 redonne les distances du 4:3.
 
-**Conclusion.** Le cadrage à l'écran couvre le besoin, garder le groupe lisible. Il ne copie pas la distance du jeu. C'est la question 1.
+**Conclusion.** Le cadrage à l'écran couvre le besoin, garder le groupe lisible. Il ne copie pas la distance du jeu. L'auteur a retenu ce choix le 2026-12-23.
 
 ### 3. Un calcul direct
 
@@ -194,7 +194,7 @@ Un seul ADR couvre le composant, le cadrage à l'écran, l'amortissement, la pas
 
 ## Risks / Trade-offs
 
-- **La distance diffère de celle de DBZ Legends** → question 1. `add-battle-flight` devra tester la présence dans l'image plutôt que la distance.
+- **La distance diffère de celle de DBZ Legends** → accepté par l'auteur le 2026-12-23. `add-battle-flight` devra tester la présence dans l'image plutôt que la distance.
 - **Changement de cible dominante** : la distance suit la cible la plus exigeante, sa vitesse peut donc changer d'un coup → l'amortissement l'adoucit ; avec une demi-vie nulle, la distance reste continue mais pas sa vitesse.
 - **Une cible qui avance par pas fixes** bouge en escalier pour la caméra → utiliser l'interpolation de rendu ; documenté.
 - **Caméra avec un parent** : l'orbite écrit une pose locale → même limite que les autres composants de caméra, documentée.

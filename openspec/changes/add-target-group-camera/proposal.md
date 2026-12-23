@@ -8,16 +8,12 @@ Le besoin vient du dépôt dbz-legends-decomp, changement `add-battle-flight`, d
 
 **Règle de l'auteur, appliquée à toutes les décisions :** « il faut implémenter le jeu et les features comme si on le faisait dans un moteur de jeu moderne (Unity, Unreal, Godot). On ne recrée pas le fonctionnement de la PSX, on ne rajoute pas au moteur d'exception de feature qui ne soit pas "moderne", et on ne contourne pas les features du moteur dans la DLL gameplay. » Les durées sont en secondes, jamais en nombre d'images.
 
-## Questions pour l'auteur
+## Décisions de l'auteur
 
-1. **Cadrer par la taille à l'écran, sans la formule du besoin ?** La formule est « distance = base + poids × écart horizontal + poids × écart vertical ».
-   - **A (recommandé)** : on règle la part de l'image que le groupe occupe, comme dans Cinemachine. Le réglage reste juste si le champ, l'angle ou la forme de l'écran changent. La distance diffère de celle du jeu d'origine : 12 % au plus sur les six cadrages comparés, 17 % en moyenne quadratique et 48 % au pire dans toute l'arène. Les deux combattants restent dans l'image dans les 600 placements calculés. Il faudra assouplir l'exigence « à 1 % près » de `add-battle-flight`.
-   - B : ajouter en plus un mode « distance selon les écarts ». Les cadrages seraient exacts. Ce mode n'existe ni dans Unity, ni dans Unreal, ni dans Godot ; seule une extension de Godot a un réglage voisin.
-2. **Où mettre l'entrée en douceur ?**
-   - **A (recommandé)** : dans ce composant. Il part de la pose d'une autre caméra, figée au départ. C'est petit et cela couvre le besoin.
-   - B : une transition générale entre deux caméras d'une vue, comme dans Unity et Unreal. C'est la forme la plus complète, mais elle touche les vues et le rendu. Elle mérite son propre changement et retarderait celui-ci.
+Plan approuvé le 2026-12-23 (« OK caméra »), avec la réponse A aux deux questions posées :
 
-Le plan est écrit pour les réponses A. Une réponse B demande de le réviser avant de coder.
+1. **Cadrage par la taille à l'écran, sans la formule du besoin** (« distance = base + poids × écart horizontal + poids × écart vertical »). La distance diffère donc de celle du jeu d'origine : 12 % au plus sur les six cadrages comparés, 17 % en moyenne quadratique et 48 % au pire dans toute l'arène. Les deux combattants restent dans l'image dans les 600 placements calculés. L'exigence « à 1 % près » de `add-battle-flight` est à assouplir. Le mode « distance selon les écarts » n'est pas ajouté : il n'a été trouvé ni dans Unity, ni dans Unreal, ni dans Godot.
+2. **Entrée en douceur dans ce composant**, depuis la pose figée d'une autre caméra. Une transition générale entre deux caméras d'une vue reste une idée pour un autre changement.
 
 ## What Changes
 
@@ -54,7 +50,7 @@ Pages officielles lues le 2026-12-23.
 - Changer le champ de vision pour cadrer, et les caméras 2D.
 - Un poids par cible, une zone morte, l'évitement des obstacles.
 - Suivre un os ou calculer le rayon d'après le modèle.
-- Une transition générale entre deux caméras quelconques (question 2).
+- Une transition générale entre deux caméras quelconques (décision 2).
 - Une action de cinématique pour ce composant.
 - Les réglages du jeu DBZ : ils appartiennent à `add-battle-flight`.
 

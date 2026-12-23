@@ -4,7 +4,8 @@ Chaque tâche cochée correspond à un commit qui inclut la mise à jour de ce f
 
 - Builds : `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Editor.MonoGame.sln`.
 - Tests ciblés : `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj --filter "FullyQualifiedName~<classe>"`. Suite complète seulement en 5.1, selon `AGENTS.md` §6.
-- Ne pas commencer avant l'approbation du plan et les réponses aux deux questions de `proposal.md`. Une réponse B demande de réviser le plan.
+- Plan approuvé par l'auteur le 2026-12-23, réponse A aux deux questions.
+- Branche : `xcasadio/target-group-camera-plan`.
 
 ## 1. Calculs
 
