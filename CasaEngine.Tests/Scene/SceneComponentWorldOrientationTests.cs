@@ -216,7 +216,7 @@ public class SceneComponentWorldOrientationTests
         parent.AddChild(childEntity);
 
         ReadAndWrite(child, childRoot, 4);
-        long before = GC.GetAllocatedBytesForCurrentThread();
+        long before = AllocationWindow.Start();
         ReadAndWrite(child, childRoot, 100);
         long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
 
