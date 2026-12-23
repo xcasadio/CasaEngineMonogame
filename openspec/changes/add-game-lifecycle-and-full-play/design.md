@@ -263,8 +263,8 @@ RacingGame change de monde par `SetWorldToLoad`, sans écran d'attente animé. U
 
 ### ADR
 
-- **ADR-0396** : `GameInstance`, sa déclaration, l'ordre des appels, `IGameHost`, `GameViews`, contrôleurs publics (décisions 1 à 4, 8, 10).
-- **ADR-0397** : deux modes de Play dans le viewport, premier monde, arrêt, affichage simulé, options (décisions 5 à 7, 9, 11). Il complète les ADR-0018, 0259 et 0260, sans les remplacer.
+- **ADR-0399** : `GameInstance`, sa déclaration, l'ordre des appels, `IGameHost`, `GameViews`, contrôleurs publics (décisions 1 à 4, 8, 10).
+- **ADR-0400** : deux modes de Play dans le viewport, premier monde, arrêt, affichage simulé, options (décisions 5 à 7, 9, 11). Il complète les ADR-0018, 0259 et 0260, sans les remplacer.
 
 ## Besoins adressés aux autres changements
 

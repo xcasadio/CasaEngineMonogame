@@ -40,7 +40,7 @@ Le besoin est formulé ici de façon générique : rien de propre à RacingGame 
 - **Stop** : vide tous les mondes de la session, arrête la `GameInstance`, puis remet les services du moteur dans leur état d'avant Play.
 - **Plein écran et résolution en Play** : simulés, sans toucher à l'éditeur ni au projet.
 - **Commandes distantes et automation** : `play.start` accepte `mode` et `arguments` ; `--play-smoke` a une variante `full-game`.
-- **Sample** `Projects/GameInstanceSample`, documentation, ADR-0396 et ADR-0397.
+- **Sample** `Projects/GameInstanceSample`, documentation, ADR-0399 et ADR-0400.
 
 Aucun changement incompatible. `play.start` sans paramètre lance le monde ouvert.
 
@@ -80,7 +80,7 @@ Aucune. `cutscene-actions` et `ui-screen-commands` gardent leurs exigences : le 
 - **Editor** : `docs/editor/play-in-editor.md` (deux modes, options, D1, D2, D4, « No first screen »), `docs/editor/editor-remote-control.md`.
 - **Architecture** : `docs/architecture/play-in-editor-guide.md` et `docs/architecture/application-and-game-loop.md`.
 - **Tutorials** : aucun. Le `README.md` du sample donne le parcours complet.
-- **ADR** : ADR-0396 (objet de jeu et son hôte) et ADR-0397 (deux modes de Play dans le viewport).
+- **ADR** : ADR-0399 (objet de jeu et son hôte) et ADR-0400 (deux modes de Play dans le viewport).
 - **Screenshots** : deux captures du sample en Play, `Open world` et `Full game`, dans `docs/images/editor/`.
 - **Examples** : les extraits viennent de `Projects/CasaEngine.GameInstanceSample`, qui est compilé et lancé.
 - **Documentation validation** : `bash Tools/check-docs.sh --strict`, agent `doc-verifier`, index des dossiers et lignes concernées de `docs/documentation-coverage.md`.
