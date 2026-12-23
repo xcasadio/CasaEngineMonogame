@@ -441,7 +441,7 @@ public static class VisualEffectAssetEditing
         target.Bones = source.Bones == null ? null : new List<string>(source.Bones);
     }
 
-    // ---- Anchor axes (ADR-0389) -----------------------------------------------------------------------------
+    // ---- Anchor axes (ADR-0396) -----------------------------------------------------------------------------
 
     /// <summary>
     /// True when the axes of <paramref name="anchor"/> can be chosen: a single target with <c>inherit_bone_rotation</c> or

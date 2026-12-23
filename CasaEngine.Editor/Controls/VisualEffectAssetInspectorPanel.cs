@@ -1980,7 +1980,7 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
             AnchorProperty(index, "Anchor offset", a => a.Offset, (a, value) => a.Offset = RoundVector(value), Vector3.Zero),
             "Offset (m)",
             "In world axes unless the bone or root axes offset is on.");
-        // ADR-0389: the two options rebuild the inspector, which shows the axes row while one of them is on.
+        // ADR-0396: the two options rebuild the inspector, which shows the axes row while one of them is on.
         anchor.Property(
             "inherit_bone_rotation",
             AnchorProperty(index, "Inherit bone rotation", a => a.InheritBoneRotation, (a, value) =>
@@ -2260,7 +2260,7 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
                     "Value");
                 break;
             case EffectTrackKind.Vector3 when property == VisualEffectProperty.Position:
-                // ADR-0389: the pivot of the model, in metres from the anchor, in the axes of the offset of the anchor.
+                // ADR-0396: the pivot of the model, in metres from the anchor, in the axes of the offset of the anchor.
                 group.Property(
                     "value",
                     KeyValueProperty(elementIndex, property, keyIndex, key => new Vector3(key.Value.X, key.Value.Y, key.Value.Z), value => new Vector4(RoundVector(value), 0f), Vector3.Zero),
@@ -2275,7 +2275,7 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
                 break;
             case EffectTrackKind.Color when property == VisualEffectProperty.Color
                 && (ElementAt<VisualEffectMeshElement>(elementIndex) != null || ElementAt<VisualEffectParticlesElement>(elementIndex) != null):
-                // ADR-0390: the colour of a mesh or of the particles of an element may go above 1, for more light (not a trail).
+                // ADR-0397: the colour of a mesh or of the particles of an element may go above 1, for more light (not a trail).
                 group.Property(
                     "value",
                     KeyValueProperty(elementIndex, property, keyIndex, key => new Vector3(key.Value.X, key.Value.Y, key.Value.Z), value => new Vector4(RoundVector(value), 0f), Vector3.One)

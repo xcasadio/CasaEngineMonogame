@@ -79,7 +79,7 @@ public class ParticleSystemComponent : SceneComponent
 
     /// <summary>
     /// The HDR factor of the colour of every particle, after <see cref="ColorTint"/>, components 0 or more, above 1 allowed
-    /// (ADR-0390): set by the colour track of a particles element of a visual effect. Runtime only, not saved.
+    /// (ADR-0397): set by the colour track of a particles element of a visual effect. Runtime only, not saved.
     /// </summary>
     internal Vector3 ColorScale { get; set; } = Vector3.One;
 

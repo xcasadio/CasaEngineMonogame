@@ -7,7 +7,7 @@ using Xunit;
 
 namespace CasaEngine.Tests.Particles;
 
-/// <summary>The intensity of the colour keys of a particle gradient: version 7 format, default and evaluation (ADR-0390).</summary>
+/// <summary>The intensity of the colour keys of a particle gradient: version 7 format, default and evaluation (ADR-0397).</summary>
 public sealed class ParticleHdrColorFormatTests
 {
     private static JObject Save(ParticleEffectAsset asset)

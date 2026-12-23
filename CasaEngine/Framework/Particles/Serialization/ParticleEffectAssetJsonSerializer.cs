@@ -981,7 +981,7 @@ public static class ParticleEffectAssetJsonSerializer
                 ["color"] = SaveColor(key.Color),
             };
 
-            // ADR-0390: written only when it differs from 1, so a gradient without intensity is written exactly as before.
+            // ADR-0397: written only when it differs from 1, so a gradient without intensity is written exactly as before.
             if (key.Intensity != 1.0f)
             {
                 keyNode["intensity"] = key.Intensity;

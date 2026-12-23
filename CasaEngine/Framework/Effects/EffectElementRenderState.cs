@@ -109,7 +109,7 @@ internal sealed class EffectElementRenderState : IRenderInterpolated
 
     /// <summary>
     /// The particles to draw inside the render scope of the clock, those of the drawn step, with the colour factor of the element
-    /// at that step (ADR-0390); false outside, where the living particles of the logic are drawn, and for an element whose
+    /// at that step (ADR-0397); false outside, where the living particles of the logic are drawn, and for an element whose
     /// particle instance is no longer the one it was built with.
     /// </summary>
     public bool TryGetDrawnParticles(out ParticleRenderSnapshot snapshot, out Vector3 colorScale)

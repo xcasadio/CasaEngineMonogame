@@ -3,7 +3,7 @@ using Microsoft.Xna.Framework;
 namespace CasaEngine.Framework.Particles.Authoring;
 
 /// <summary>
-/// Color key on a normalized particle gradient, with the intensity that multiplies its colour (ADR-0390): 1 by default, finite,
+/// Color key on a normalized particle gradient, with the intensity that multiplies its colour (ADR-0397): 1 by default, finite,
 /// 0 or more, above 1 for a colour brighter than white.
 /// </summary>
 public readonly struct ColorGradientKey : IEquatable<ColorGradientKey>
@@ -151,7 +151,7 @@ public sealed class ColorGradient
     public void AddColorKey(float time, Color color, float intensity)
         => AddColorKey(new ColorGradientKey(time, color, intensity));
 
-    /// <summary>True when a colour key has an intensity other than 1 (ADR-0390).</summary>
+    /// <summary>True when a colour key has an intensity other than 1 (ADR-0397).</summary>
     public bool HasIntensity
     {
         get
@@ -169,7 +169,7 @@ public sealed class ColorGradient
     }
 
     /// <summary>
-    /// The intensity at <paramref name="time"/> (ADR-0390): the linear interpolation of the intensities of the colour keys around
+    /// The intensity at <paramref name="time"/> (ADR-0397): the linear interpolation of the intensities of the colour keys around
     /// it, held before the first key and after the last, 1 without a key. The colour is evaluated as before, by <see cref="Evaluate"/>.
     /// </summary>
     public float EvaluateIntensity(float time)

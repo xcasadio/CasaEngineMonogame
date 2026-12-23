@@ -49,7 +49,7 @@ public struct Particle
     private bool _hasColorIntensity;
 
     /// <summary>
-    /// The intensity that multiplies the colour of the particle (ADR-0390): that of <c>start_color</c> at 0, times that of
+    /// The intensity that multiplies the colour of the particle (ADR-0397): that of <c>start_color</c> at 0, times that of
     /// <c>color_over_lifetime</c> at the relative age. 1 for a particle that has none, a default one included.
     /// </summary>
     public float ColorIntensity

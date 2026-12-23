@@ -267,7 +267,7 @@ Set `CASAENGINE_VFX_TRAIL_SAMPLE` to the absolute folder of `Projects/SkinnedAni
 
 ### Anchor axes and HDR colours sample
 
-`Effects/AnchorAxesHdr.vfx` of `Projects/SkinnedAnimationSample` ([ADR-0389](../decisions/0389-effect-anchor-axes-and-mesh-position-tracks.md), [ADR-0390](../decisions/0390-hdr-colours-for-effect-meshes-and-particles.md)) is checked in the editor preview with **AnchorPoseRig** as **Preview entity** and **Soldier_Run** as **Preview clip**, at 15 steps per second. The [sample README](../../Projects/SkinnedAnimationSample/README.md#anchor-axes-mesh-position-tracks-and-hdr-colours-adr-0362-adr-0363) describes what to look at.
+`Effects/AnchorAxesHdr.vfx` of `Projects/SkinnedAnimationSample` ([ADR-0396](../decisions/0396-effect-anchor-axes-and-mesh-position-tracks.md), [ADR-0397](../decisions/0397-hdr-colours-for-effect-meshes-and-particles.md)) is checked in the editor preview with **AnchorPoseRig** as **Preview entity** and **Soldier_Run** as **Preview clip**, at 15 steps per second. The [sample README](../../Projects/SkinnedAnimationSample/README.md#anchor-axes-mesh-position-tracks-and-hdr-colours-adr-0362-adr-0363) describes what to look at.
 
 - Two bars centred half a metre from the left hand along −Z: the orange one keeps the axes of the root, the cyan one turns with the hand.
 - A box that grows from 0 to 2 m about a pivot raised from 0 to 1 m: at step k its size is k / 15 m and its centre k / 30 m high, its bottom face on the ground.

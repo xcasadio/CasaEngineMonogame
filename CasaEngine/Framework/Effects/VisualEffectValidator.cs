@@ -523,7 +523,7 @@ public static class VisualEffectValidator
         }
     }
 
-    /// <summary>The reason the axes source of an anchor of a mesh or particles element is refused (ADR-0389), or null.</summary>
+    /// <summary>The reason the axes source of an anchor of a mesh or particles element is refused (ADR-0396), or null.</summary>
     internal static string? GetAxesError(EffectAnchorData anchor)
         => anchor.Axes switch
         {
@@ -786,7 +786,7 @@ public static class VisualEffectValidator
             else if (elementType == VisualEffectElementType.Particles && property == VisualEffectProperty.Color
                 && !(key.Value.X >= 0f && key.Value.Y >= 0f && key.Value.Z >= 0f && IsFinite(key.Value)))
             {
-                // ADR-0390: the factor of the colour of the particles; the colour track of a mesh keeps its rule (O16).
+                // ADR-0397: the factor of the colour of the particles; the colour track of a mesh keeps its rule (O16).
                 result.AddError($"{path}.keys[{index}].v", "the components of the colour of particles must be finite numbers, 0 or more (above 1 is allowed).");
             }
         }

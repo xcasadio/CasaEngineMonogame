@@ -60,7 +60,7 @@ public enum VisualEffectProperty
     DissolveEdgeWidth,
 
     /// <summary>
-    /// Metres added to the position of the anchor, a vector in the axes of the offset of the anchor (meshes only, ADR-0389): the
+    /// Metres added to the position of the anchor, a vector in the axes of the offset of the anchor (meshes only, ADR-0396): the
     /// model is placed at this pivot and grows and turns about it.
     /// </summary>
     Position,
@@ -155,11 +155,11 @@ public static class VisualEffectProperties
 
     /// <summary>
     /// True when an element of this type can animate the property: a mesh takes every property but the layering and the
-    /// dissolve (the rotation and the position only on a mesh, ADR-0384, ADR-0389); the meshes of an entity take every property
+    /// dissolve (the rotation and the position only on a mesh, ADR-0384, ADR-0396); the meshes of an entity take every property
     /// but the scale, the colour, the rotation and the position (a skinned mesh has the base tint, not a colour multiplier: use
     /// <c>tint_color</c> and <c>tint_amount</c>),
     /// and they alone take the dissolve (ADR-0386); a particle element takes the scale, the visibility and the colour, a factor
-    /// of the colour of its particles above 1 allowed (ADR-0390); a trail takes the
+    /// of the colour of its particles above 1 allowed (ADR-0397); a trail takes the
     /// colour, the opacity, the blend mode and the visibility (ADR-0380).
     /// </summary>
     public static bool IsAllowed(VisualEffectElementType elementType, VisualEffectProperty property)
@@ -274,7 +274,7 @@ public enum EffectBonePoseSample
 
 /// <summary>
 /// Where an anchor reads the rigid axes that <see cref="EffectAnchorData.InheritBoneRotation"/> and
-/// <see cref="EffectAnchorData.OffsetInBoneSpace"/> use (ADR-0389). The position of the anchor does not change source.
+/// <see cref="EffectAnchorData.OffsetInBoneSpace"/> use (ADR-0396). The position of the anchor does not change source.
 /// </summary>
 public enum EffectAnchorAxes
 {
@@ -333,7 +333,7 @@ public sealed class EffectAnchorData
     public bool OffsetInBoneSpace { get; set; }
 
     /// <summary>
-    /// The source of the rigid axes of the two options above (ADR-0389): the bone (default), the root of the target, or only the
+    /// The source of the rigid axes of the two options above (ADR-0396): the bone (default), the root of the target, or only the
     /// heading of the root. The position keeps its source.
     /// </summary>
     public EffectAnchorAxes Axes { get; set; }
