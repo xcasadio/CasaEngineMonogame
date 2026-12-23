@@ -1,6 +1,8 @@
 using System.Drawing;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Assets.Animations;
+using CasaEngine.Framework.Cutscenes;
+using CasaEngine.Framework.Cutscenes.Serialization;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using Microsoft.Xna.Framework;
@@ -590,10 +592,55 @@ public class OrientedSpriteSampleDataTests
         Assert.Contains(Catalog(), info => (string?)info["file_name"] == "DirectionalWorld.world");
     }
 
-    private static DirectionalAnimation2dData LoadWalkerSet()
+    // ---- CutsceneWorld: a walker whose animations and colour are played by a cutscene ----
+
+    [Fact]
+    public void TheCutsceneWorld_StartsACutsceneThatPlaysTheTwoAnimationsOfItsWalker()
+    {
+        var world = CutsceneWorld();
+        var cutscene = LoadWalkerCutscene();
+        Assert.Equal((string?)world["startup_cutscene_asset_id"], (string?)Assert.Single(Catalog(), info => (string?)info["name"] == "WalkerCutscene")["id"]);
+        Assert.Empty(cutscene.Validate().Messages);
+
+        var walker = LoadEntity(CutsceneEntities(), "walker").GetComponent<AnimatedSpriteComponent>();
+        var turn = Assert.IsType<RepeatCutsceneActionData>(cutscene.RootAction);
+        Assert.Equal(0, turn.Count);
+        var plays = turn.Actions.OfType<PlaySpriteAnimationCutsceneActionData>().ToList();
+        Assert.Equal(new[] { "walker", "walker-greet", "walker-greet" }, plays.Select(play => play.Animation));
+        Assert.All(plays, play => Assert.Equal("walker", play.EntityName));
+        Assert.All(plays, play => Assert.Contains(LoadWalkerSet(play.Animation).Id, walker.DirectionalAnimationAssetIds));
+        Assert.Equal(2, turn.Actions.OfType<TintSpriteCutsceneActionData>().Count());
+
+        // The walk loops, so the cutscene does not wait for it; the greeting plays once, so it does.
+        Assert.Equal(new[] { PlayClipWait.None, PlayClipWait.End, PlayClipWait.End }, plays.Select(play => play.Wait));
+        foreach (var direction in LoadWalkerSet("walker-greet").Directions)
+        {
+            var animation = new Animation2dData();
+            animation.Load(LoadCatalogued(Catalog(), info => (string?)info["id"] == direction.AnimationId.ToString(), "anim2d"));
+            Assert.Equal(AnimationType.Once, animation.AnimationType);
+            Assert.Equal(1.2f, animation.GetDurationSeconds());
+        }
+
+        var project = JObject.Parse(File.ReadAllText(Path.Combine(ProjectPath(), "CutsceneWorldSample.json")));
+        Assert.Equal("CutsceneWorld.world", (string?)project["FirstWorldLoaded"]);
+    }
+
+    private static JObject CutsceneWorld() => JObject.Parse(File.ReadAllText(Path.Combine(ProjectPath(), "CutsceneWorld.world")));
+
+    private static Dictionary<string, JToken> CutsceneEntities()
+        => CutsceneWorld()["entity_references"]!.ToDictionary(reference => (string)reference["entity"]!["name"]!, reference => reference["entity"]!);
+
+    private static CutsceneAsset LoadWalkerCutscene()
+    {
+        var cutscene = new CutsceneAsset();
+        CutsceneAssetJsonSerializer.Load(cutscene, LoadCatalogued(Catalog(), info => (string?)info["name"] == "WalkerCutscene", "cutscene"));
+        return cutscene;
+    }
+
+    private static DirectionalAnimation2dData LoadWalkerSet(string name = "walker")
     {
         var set = new DirectionalAnimation2dData();
-        set.Load(LoadCatalogued(Catalog(), info => (string?)info["name"] == "walker", "directionalanim2d"));
+        set.Load(LoadCatalogued(Catalog(), info => (string?)info["name"] == name, "directionalanim2d"));
         return set;
     }
 

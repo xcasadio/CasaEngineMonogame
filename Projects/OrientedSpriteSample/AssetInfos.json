@@ -251,6 +251,54 @@
       "name": "walker",
       "file_name": "Images\\walker.directionalAnim2d",
       "asset_type": "directionalanim2d"
+    },
+    {
+      "id": "117b82b9-c4b3-55b0-b97e-e1db87ac6e35",
+      "name": "walker-greet-front",
+      "file_name": "Images\\walker-greet-front.anim2d",
+      "asset_type": "anim2d"
+    },
+    {
+      "id": "a37e347b-d0fb-5025-b6d1-fb5951f10320",
+      "name": "walker-greet-front-side",
+      "file_name": "Images\\walker-greet-front-side.anim2d",
+      "asset_type": "anim2d"
+    },
+    {
+      "id": "58de2b60-3cab-5a10-9eb3-13128b798a2a",
+      "name": "walker-greet-side",
+      "file_name": "Images\\walker-greet-side.anim2d",
+      "asset_type": "anim2d"
+    },
+    {
+      "id": "00d8f232-3a2e-5953-9848-587f5b4551b4",
+      "name": "walker-greet-back-side",
+      "file_name": "Images\\walker-greet-back-side.anim2d",
+      "asset_type": "anim2d"
+    },
+    {
+      "id": "cf6297bc-8fa4-51bd-8d08-c827e4d39f53",
+      "name": "walker-greet-back",
+      "file_name": "Images\\walker-greet-back.anim2d",
+      "asset_type": "anim2d"
+    },
+    {
+      "id": "9a4b117c-f01c-53f0-814e-222897522496",
+      "name": "walker-greet",
+      "file_name": "Images\\walker-greet.directionalAnim2d",
+      "asset_type": "directionalanim2d"
+    },
+    {
+      "id": "eff6ffad-e6ee-55d9-9577-bd333e9ff7ff",
+      "name": "CutsceneWorld",
+      "file_name": "CutsceneWorld.world",
+      "asset_type": "world"
+    },
+    {
+      "id": "5f680e05-bbbd-561f-96ce-71f7191117be",
+      "name": "WalkerCutscene",
+      "file_name": "Cutscenes\\walker.cutscene",
+      "asset_type": "cutscene"
     }
   ]
 }

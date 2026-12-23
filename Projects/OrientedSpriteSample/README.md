@@ -67,6 +67,22 @@ The two walkers play the same set, `Images/walker.directionalAnim2d`: eight dire
 
 What must hold at every moment: the face is seen when the camera is on the side of the cube, the back when it is on the other side; the profile looks toward the cube; the step of the walk goes on when the view changes; and no view flickers when it changes.
 
+## The cutscene of the walker
+
+`CutsceneWorld.world` starts `Cutscenes/walker.cutscene`, which plays the animations of a directional sprite and changes its colour, without a line of game code (ADR-0423). It has its own project file:
+
+```bash
+dotnet run --project CasaEngine.Launcher -- "$PWD/Projects/OrientedSpriteSample/CutsceneWorldSample.json"
+```
+
+The camera is the one of the worlds above. The cutscene repeats for ever:
+
+1. The walker walks (`walker`, which loops, `"wait": "none"`).
+2. It turns orange in 0.6 s while it greets: `walker-greet` raises its lantern twice, once through, and the cutscene waits for its end.
+3. It turns white again and greets a second time, twice as fast.
+
+What must hold: the greeting is seen from the side the camera is on, and goes on when the view changes; the walk starts again as soon as the second greeting ends.
+
 ## Controls
 
 - Right / Left: move the picture to the right / to the left (`PictureOffset.X`, half a viewport per second, from -0.5 to 0.5).
