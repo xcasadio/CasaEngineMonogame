@@ -236,6 +236,8 @@ public class DemosGame : CasaEngineGame
         AddDemo(new CutsceneManualClockDemo(), ThemeCutscenes);
         // Registered last for the same reason; the main screen shows it in its theme.
         AddDemo(new TextureFlipbookBoneAttachmentDemo(), ThemeAnimation);
+        // Registered last for the same reason; the main screen shows it in its theme.
+        AddDemo(new WorldDialogueDemo(), ThemeUI);
 
         _mainMenuEntries = new MainMenuScreen.Entry[_demos.Count];
         for (int i = 0; i < _demos.Count; i++)

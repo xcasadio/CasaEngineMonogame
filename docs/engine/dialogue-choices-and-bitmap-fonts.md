@@ -1,9 +1,9 @@
 # Dialogue : choix et police bitmap (moteur)
 
 > **Status:** Implemented
-> **Verified against:** `7bb760f7`
-> **Summary:** Generic choice state of the dialogue pipeline (`DialogueService`, `IDialoguePresenter`, `DialogueScreen`), registration of fixed-size bitmap fonts in the MGUI text engine, and replacement of the dialogue box markup by a project asset.
-> **Code:** `CasaEngine/Framework/Dialogue/` (`DialogueService`, `IDialoguePresenter`, `DialogueScreen`), `MGUI/MGUI.FontStashSharp/FontStashSharpTextEngine.cs`, `ProjectSettings.DialogueScreenAsset`
+> **Verified against:** `088fd33f0`
+> **Summary:** Generic choice state of the dialogue pipeline (`DialogueService`, `IDialoguePresenter`, `DialogueScreen`), registration of fixed-size bitmap fonts in the MGUI text engine, replacement of the dialogue box markup by a project asset, the typed reveal of a line (`CharactersPerSecond`, `[speed]`, `[pause]`, `[space]`), a box anchored on a world point with a tail (`Anchor`, `TailSide`), and its opening and closing animations (`OpenAnimation`, `CloseAnimation`).
+> **Code:** `CasaEngine/Framework/Dialogue/` (`DialogueService`, `IDialoguePresenter`, `DialogueScreen`, `DialogueRevealSchedule`, `DialogueAnchor`, `DialogueWindowAnimation`), `CasaEngine/Framework/UI/UIWorldProjection.cs`, `MGUI/MGUI.FontStashSharp/FontStashSharpTextEngine.cs`, `ProjectSettings.DialogueScreenAsset`
 
 Mécanisme générique du pipeline de dialogue (`DialogueService` / `IDialoguePresenter` /
 `DialogueScreen`, cf. [yarn_spinner_integration.md](yarn_spinner_integration.md) pour le contexte
@@ -143,6 +143,7 @@ Le balisage de remplacement déclare les éléments que l'écran pilote :
 | `lblLine` | `TextBlock` | la ligne (orateur en gras, puis le texte) ; reçoit `fontFamily` |
 | `pnlChoices` | `StackPanel` | reçoit un `Button` par choix ; masqué sans choix |
 | `btnClose` | `Button` | requis seulement si `ShowCloseButton` est vrai ; enfant direct de `pnlContent` dans le balisage embarqué, mais sa place n'est pas imposée |
+| `imgTailLeft`, `imgTailRight` | tout élément | optionnels, sans avertissement : la queue montrée selon `TailSide` (§6) |
 
 Le reste du balisage est libre (fond, marges, éléments décoratifs). La position et la taille de la fenêtre sont
 calculées par l'écran : `Left`, `Top`, la largeur et la hauteur déclarés ne sont que des valeurs de départ. La
@@ -162,10 +163,10 @@ sur le balisage embarqué, avec un avertissement qui nomme le réglage et la rai
 ## 3. Ce qui reste hors moteur
 
 Toute sémantique Alundra — masques de fermeture (`g_etcAnimationMode`), `Result` du choix,
-résolution des libellés OUI/NON via `etc-index.json`, découpage en pages, codes de contrôle `\`,
-machine à écrire — est portée par la DLL (`AlundraDialogueDirector`, tranches E12.a-DLL et
+résolution des libellés OUI/NON via `etc-index.json`, découpage en pages, codes de contrôle `\`
+— est portée par la DLL (`AlundraDialogueDirector`, tranches E12.a-DLL et
 E12.c). Le moteur ne fournit que : un état de choix générique, et un chemin d'enregistrement de
-police bitmap générique.
+police bitmap générique, et une frappe progressive générique (§5) qu'une DLL peut utiliser ou non.
 
 ---
 
@@ -205,3 +206,160 @@ police bitmap générique.
   façon générique par `CasaEngine.Tests/UI/XamlUIScreenBaseBindingReleaseTests.cs`.
 - `CasaEngine.Tests/Configuration/ProjectSettingsDialogueScreenTests.cs` : `DialogueScreenAsset` n'est écrit que
   s'il est renseigné et se relit tel quel ; un fichier sans le champ le laisse vide.
+
+---
+
+## 5. Frappe progressive
+
+Décision : [ADR-0345](../decisions/0345-the-dialogue-box-reveals-its-line-in-characters-per-second.md).
+`DialogueScreen` tape la ligne à `CharactersPerSecond` caractères par seconde de temps écoulé. La valeur par défaut, 0,
+montre la ligne entière d'un coup, comme avant. Le nom de l'orateur est visible dès le départ.
+
+```csharp
+var screen = new DialogueScreen(dialogueService, closeRequestAction) { CharactersPerSecond = 40f };
+screen.RevealCompleted += (_, _) => ShowNextPrompt();
+// une touche du jeu pendant la frappe :
+if (screen.IsRevealing) screen.CompleteReveal(); else runner.Continue();
+```
+
+- **Mise en page du texte complet.** Le texte entier est posé et mis en page ; `MGTextBlock.MaxVisibleCharacters`
+  (MGUI ADR-0047) n'en dessine que les premiers caractères. Un mot ne saute donc jamais à la ligne suivante pendant la
+  frappe, et la boîte a dès le départ la taille de la ligne complète.
+- **Caractères comptés.** Ceux que le texte formaté de MGUI compte pour `DialogueLine.Text` et pour l'orateur
+  (`DialogueRevealSchedule.CountCharacters`) : un retour à la ligne ne compte rien et ne coûte pas de temps, une
+  tabulation compte les quatre espaces que MGUI dessine (`TabCharacters`), une barre oblique inverse qui échappe un `[` ne
+  compte rien. Une balise MGUI écrite dans le texte de la ligne reste comptée (voir Limites). Le caractère k (à partir de 0) apparaît à la fin de son intervalle : à 60 caractères par
+  seconde, 15 caractères sont visibles à 0,25 s.
+- **Balisage de la ligne** (syntaxe Yarn, déjà analysée en `DialogueLine.Attributes`) :
+  - `[speed=c]…[/speed]` tape les caractères couverts à c caractères par seconde (c > 0) ; l'attribut le plus intérieur
+    l'emporte ;
+  - `[pause=s/]` suspend la frappe s secondes (s >= 0) avant le caractère à sa position ; en fin de ligne, elle retarde la
+    fin de la frappe (`IsRevealing` reste vrai, `RevealCompleted` vient s secondes après le dernier caractère) ;
+  - une valeur invalide (pas un nombre, `speed` <= 0, `pause` < 0, `space` hors des entiers 1 à 9999) refuse la ligne, quelle que soit la vitesse de la boîte :
+    `DialogueService.ShowLine` et `TryOpen` lèvent une `FormatException` qui nomme l'attribut et sa valeur
+    (`DialogueRevealSchedule.Validate`) avant de changer l'état, la ligne courante ou de lever un événement ; l'erreur
+    atteint donc l'appelant, jamais un abonné. `YarnDialogueRunner` arrête alors le dialogue, comme pour un gestionnaire
+    de commande qui lève. Une boîte servie par un autre présentateur qui ne vérifie pas avertit une fois et montre la ligne
+    entière ;
+  - `[space=n/]` (n entier de 1 à 9999) devient à sa position la balise `[space=n]` du texte formaté de MGUI (MGUI
+    ADR-0047) : un espace horizontal de n pixels de mise en page, qui ne compte aucun caractère et ne change donc pas la
+    frappe (`DialogueTextBlockMarkup.WithSpaceTags`). Une balise qui suivrait une barre oblique inverse est posée avant
+    la suite de barres, qui l'échapperait sinon. Une autre valeur refuse la ligne comme une vitesse invalide ;
+  - tout autre attribut est ignoré par la frappe.
+- **Fin et saut.** `IsRevealing` dit si des caractères restent cachés ; `CompleteReveal()` les montre tous d'un coup ;
+  `RevealCompleted` est levé une fois par ligne, fin atteinte, sautée, ou ligne montrée d'un coup (pas pour une ligne
+  vide). Une nouvelle ligne recommence au premier caractère ; un changement des choix sur la même ligne ne la relance pas.
+  Une boîte montrée de nouveau (`Show()`, par exemple poussée de nouveau sur la pile) recommence sa ligne, même si le
+  présentateur garde le même objet ligne, à la vitesse `CharactersPerSecond` du moment.
+- **Temps.** `Update` ajoute le temps écoulé de l'image (en ticks, somme exacte) ; le nombre visible se calcule depuis les
+  bornes des segments de vitesse constante (`DialogueRevealSchedule`), sans cumul : il ne dépend que du temps écoulé, pas
+  de la cadence. Ni `Update` ni la lecture du programme n'allouent.
+- **Limites.** La boîte n'a pas d'entrée propre : le jeu décide quand sauter la frappe. Les choix apparaissent avec la
+  ligne, sans attendre la fin de la frappe. Le texte de la ligne passe par le texte formaté de MGUI : un `[` de la ligne
+  qui forme une balise MGUI est interprété, comme avant, mais la frappe compte ses caractères : elle finit alors plus tard
+  que le dernier caractère dessiné.
+
+Tests : `CasaEngine.Tests/Dialogue/DialogueRevealScheduleTests.cs` (vitesse, `speed`, `pause`, valeurs invalides, retours
+à la ligne, aucune allocation) et `CasaEngine.Tests/Dialogue/DialogueScreenRevealTests.cs` (défaut, orateur, cadences 1/60
+et 1/144, taille de la boîte, saut, fin unique, nouvelle ligne, ligne refusée, aucune allocation).
+
+---
+
+## 6. Boîte ancrée sur un point du monde
+
+Décisions : [ADR-0346](../decisions/0346-a-world-point-is-projected-onto-the-desktop-of-its-view.md) (projection) et
+[ADR-0347](../decisions/0347-the-dialogue-box-can-follow-a-world-point-with-a-tail.md) (ancrage, largeur, queue).
+Sans ancrage, rien ne change : la boîte reste centrée en bas de l'écran.
+
+```csharp
+screen.Anchor = DialogueAnchor.OnEntity(speaker, new Vector3(0f, 2f, 0f)); // 2 unités au-dessus de l'origine de l'entité
+screen.TailSide = DialogueTailSide.Left;
+screen.Pivot = new Vector2(0.1f, 1f);   // le point de la boîte posé sur le point projeté
+// retour à la place habituelle :
+screen.Anchor = null;
+```
+
+- **Point suivi.** `DialogueAnchor.OnEntity(entité, décalage, caméra)` suit la position monde du composant racine de
+  l'entité plus un décalage en unités du monde ; `DialogueAnchor.AtPoint(point, caméra)` reste sur un point fixe. Sans
+  caméra, la boîte prend celle de la vue qui l'affiche (`UIRoot.View`). Le point est projeté par `UIWorldProjection`
+  sur le bureau de la vue (rectangle local de la vue, en pixels) à chaque `Update`, sans allocation.
+- **Pivot.** `Pivot` (fraction de la largeur et de la hauteur de la boîte, (0,5 ; 1) par défaut : milieu du bord bas)
+  est posé sur le point projeté.
+- **Dans l'écran.** La boîte reste à `ScreenMargin` pixels (8 par défaut) des bords ; une boîte plus grande que la place
+  garde son bord gauche ou haut dans l'écran. Un point derrière la caméra ou hors des plans proche et lointain laisse le
+  pivot de la boîte à sa dernière place, même quand la boîte change de taille (nouvelle ligne, ancrage posé pendant que
+  le point est derrière la caméra). Le placement et les bords utilisent la taille dessinée de la boîte : sa taille de mise
+  en page multipliée par le `Scale` de son balisage (un `.uiscreen` de remplacement peut en déclarer un).
+- **Largeur.** Ancrée, la boîte prend la largeur de sa ligne entière (et de ses choix), entre `MinWidth` (320) et
+  `MaxWidth` (720, jamais plus que l'écran moins deux marges, divisé par le `Scale` du balisage), et la hauteur de son
+  contenu ; ces bornes sont en pixels de la boîte avant ce `Scale`. Elle est recalculée à chaque
+  nouvelle ligne, pas pendant la frappe.
+- **Queue.** `TailSide` (`None` par défaut, `Left`, `Right`) montre l'élément `imgTailLeft` ou `imgTailRight` du balisage
+  et masque l'autre. Le balisage embarqué déclare deux triangles sous le contenu ; un balisage de remplacement peut les
+  omettre, sans avertissement : la queue n'est alors pas montrée. Tant que la boîte est ancrée et que son point se
+  projette, la queue montrée glisse le long de sa rangée (sa marge gauche, alignée à gauche) pour que sa pointe tombe
+  sous le point projeté, y compris quand la boîte est retenue au bord de l'écran ; au-delà de la boîte, elle s'arrête au
+  bout de sa rangée. La pointe est le point le plus bas d'un `Polygon` ou d'une `Polyline`, le milieu de tout autre
+  élément. Sans ancrage, ou pour la queue cachée, la marge et l'alignement du balisage sont rendus. `Pivot` ne choisit
+  plus que la place de la boîte autour du point.
+- **Limites.** Seule la position horizontale de la queue suit le point ; sa hauteur est celle du balisage. La boîte reste
+  modale.
+
+Tests : `CasaEngine.Tests/UI/UIWorldProjectionTests.cs` (centre, bords, derrière la caméra, hors plans, rectangle de
+vue) et `CasaEngine.Tests/Dialogue/DialogueScreenAnchorTests.cs` (sans ancrage inchangé, pivot, suivi d'une entité, bord
+de l'écran, point derrière la caméra, largeur bornée, retrait de l'ancrage, queue de chaque côté, pointe sous le point,
+bulle retenue au bord, queue au bout de sa rangée, queue rendue au balisage, aucune allocation) ;
+`DialogueScreenReplacementTests` vérifie qu'un remplacement sans queues est utilisé sans avertissement.
+
+---
+
+## 7. Ouverture et fermeture animées
+
+Décisions : [ADR-0348](../decisions/0348-the-dialogue-box-opens-and-closes-with-an-animation-in-seconds.md) (animations) et
+[ADR-0349](../decisions/0349-any-screen-can-suspend-the-navigation-and-choose-its-directions.md) (navigation suspendue).
+Sans animation réglée (défaut), la boîte s'ouvre et se ferme d'un coup, comme avant.
+
+```csharp
+screen.OpenAnimation = new DialogueWindowAnimation { DurationSeconds = 0.25, Scale = 0.6f, Opacity = 0f, Easing = "BackOut" };
+screen.CloseAnimation = new DialogueWindowAnimation { DurationSeconds = 0.15, Scale = 0.8f, Opacity = 0f, Easing = "CubicIn" };
+// fermer la boîte en jouant l'animation, puis demander la fermeture :
+screen.Close();
+```
+
+- **Valeurs.** `DialogueWindowAnimation` : `DurationSeconds` (secondes de temps écoulé, >= 0), `Scale` (>= 0), `Opacity`
+  (0 à 1), `Easing` (nom connu de `UIEasing.TryGet` : `Linear`, `QuadOut`, `CubicOut`, un littéral de Bézier…). Par défaut :
+  0,2 s, échelle 0,9, opacité 0, `CubicOut`, comme l'effet d'entrée de MGUI (`UIEnterExitSettings`). Un nom de courbe
+  inconnu est refusé à l'affectation (`ArgumentException`) ; une durée, une échelle ou une opacité hors bornes aussi
+  (`ArgumentOutOfRangeException`). L'écran lit les valeurs au départ de l'animation.
+- **Ouverture.** `Show()` lance `OpenAnimation` : la boîte va de l'échelle et de l'opacité de l'animation aux pleines, autour
+  de son pivot (`Pivot` si elle est ancrée, sinon le milieu du bord bas). La frappe commence à la fin de l'ouverture, avec
+  le seul temps écoulé au-delà ; une ligne montrée d'un coup (vitesse 0) est visible pendant l'ouverture.
+- **Fermeture.** `Close()` joue `CloseAnimation` depuis l'échelle et l'opacité du moment, puis appelle l'action de
+  fermeture donnée au constructeur ; sans animation de fermeture, il l'appelle tout de suite. Un `Close()` pendant la
+  fermeture ne fait rien. Le bouton « Close » de la boîte passe par `Close()`. `IsOpening` et `IsClosing` disent la phase.
+- **Navigation.** Pendant l'ouverture et la fermeture, l'écran déclare la navigation suspendue (`IsNavigationSuspended`,
+  ADR-0349) : un appui ne déplace pas le focus et ne valide aucun choix, la souris n'atteint rien.
+  `SuspendNavigationWhileAnimating = false` lève cette suspension.
+- **Temps.** L'animation avance dans `Update`, en ticks de temps écoulé, sans allocation, quelle que soit la cadence.
+- **Limites.** MGUI met à l'échelle une fenêtre depuis son coin haut gauche (`MGWindow.Scale`) : l'écran décale `Left` et
+  `Top` pour que le pivot reste fixe, à un demi-pixel près (positions entières). L'échelle est bornée à 0,001 en bas, pour
+  que la matrice inverse de la fenêtre reste définie. Les clés de l'enveloppe `.uiscreen` pour ces animations sont
+  différées (Q4 (b)).
+
+Tests : `CasaEngine.Tests/Dialogue/DialogueScreenAnimationTests.cs` (sans animation, mi-chemin et fin selon la courbe,
+pivot fixe, frappe après l'ouverture, fermeture différée, navigation suspendue et réglage, appui ignoré pendant l'ouverture
+par `UIRoot.RunFrame`, courbe inconnue, aucune allocation).
+
+---
+
+## 8. Démo
+
+`CasaEngine.Demos`, thème UI, « World-Anchored Dialogue Demo » (`CasaEngine.Demos/Demos/WorldDialogueDemo.cs`) : un
+personnage marche ; la bulle est ancrée au-dessus de sa tête avec une queue à gauche, dans la police bitmap
+`dialogue-block` (`Content/Fonts/`, générée par `make-dialogue-block.ps1` depuis les glyphes du sample pixel, à l'échelle
+2), tapée à 24 caractères par seconde avec `[speed]` et `[pause]`, ouverte et fermée avec une animation. Espace montre
+toute la ligne, continue, ferme ou rouvre la bulle ; Tab ouvre un menu écrit en code (`WorldDialogueMenuScreen`) qui
+déclare une navigation verticale, suspendue pendant son fondu d'entrée. La bulle étant modale, le moteur réserve le
+clavier à l'UI pendant qu'elle est ouverte : la démo lit Espace sur les périphériques. L'app des démos n'a pas de
+configuration d'entrée de l'UI : la navigation par flèches, donc la restriction verticale, n'y est pas active ; le menu
+affiche ce qu'il déclare.
