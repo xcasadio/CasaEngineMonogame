@@ -48,6 +48,46 @@ public sealed class DialogueScreenYarnBindingTests
     }
 
     [Fact]
+    public void AtTheEnd_TheBoxClosesWithItsAnimation_OnItsLastLine()
+    {
+        var runner = new YarnDialogueRunner(_service);
+        var screen = Open();
+        screen.CloseAnimation = new DialogueWindowAnimation { DurationSeconds = 0.2, Scale = 0.5f, Opacity = 0f };
+        using IDisposable binding = DialogueScreenYarnBinding.ContinueWith(screen, runner);
+        runner.Start(Compile(TwoLines));
+        screen.HandleSubmit();
+
+        screen.HandleSubmit();
+
+        Assert.False(_service.IsOpen);
+        Assert.True(screen.IsClosing);
+        Assert.Equal("Second line.", screen.LineTextForTests);
+        Assert.Equal(0, _closeRequests);
+    }
+
+    [Fact]
+    public void ABoxTheGameRemovesWhenTheDialogueEnds_IsNotClosedAgain()
+    {
+        var runner = new YarnDialogueRunner(_service);
+        var screen = Open();
+        _service.StateChanged += (_, args) =>
+        {
+            if (args.CurrentState == DialogueRuntimeState.Closed)
+            {
+                screen.Hide();
+            }
+        };
+        using IDisposable binding = DialogueScreenYarnBinding.ContinueWith(screen, runner);
+        runner.Start(Compile(TwoLines));
+        screen.HandleSubmit();
+
+        screen.HandleSubmit();
+
+        Assert.False(screen.IsClosing);
+        Assert.Equal(0, _closeRequests);
+    }
+
+    [Fact]
     public void WithARunnerThatIsNotRunning_ARequestClosesTheBox()
     {
         var runner = new YarnDialogueRunner(_service);

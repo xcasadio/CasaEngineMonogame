@@ -22,7 +22,7 @@ How modern engines do it:
 - `XamlUIScreenBase` computes `DesignScale` (k, 1 without a design resolution) at build and whenever `ScreenStack.NotifyScreenBounds` brings other bounds or another resolution, frozen screens included, in the update only.
 - A screen chooses to follow it by overriding `FollowsDesignScale` (false by default, O7 (a)): its window is then drawn at `MarkupScale * k` (O8 (a)), and its `Left`/`Top`, read as design pixels at build, are multiplied by k, as for a data-driven screen; a window placed by alignment is refused. `PlaceAtDesignScale` can be overridden by a screen that places itself.
 - `DataDrivenScreen` keeps its own code and source (its context), with no change of behaviour.
-- `DialogueScreen` follows the scale: its widths, margins, unanchored place, pivot, tail and animation are in pixels of the box (design pixels times the markup scale), drawn at `MarkupScale * k`; it lays itself out again when the bounds or k change.
+- `DialogueScreen` follows the scale: its widths, top and bottom margins, unanchored place, pivot, tail and animation are in pixels of the box (design pixels times the markup scale), drawn at `MarkupScale * k`; the margin of an anchored box to the edges of the screen (`ScreenMargin`) is in design pixels, `ScreenMargin * k`, as it ignored the markup scale before; it lays itself out again when the bounds or k change.
 
 ## Consequences
 

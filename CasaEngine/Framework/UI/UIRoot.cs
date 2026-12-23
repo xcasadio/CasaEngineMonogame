@@ -156,7 +156,7 @@ public sealed class UIRoot : IUIViewRuntime
     }
 
     /// <summary>
-    /// What <see cref="UINavigationInput.SubmitOrCancelPressed"/> does here: the screen at the top, when it is a
+    /// The first thing a press of <c>Submit</c> or <c>Cancel</c> does here (<see cref="HandleSubmitOrCancel"/>): the screen at the top, when it is a
     /// <see cref="DataDrivenScreen"/>, skips its playing videos that can be skipped. Apart from the instance so that a
     /// test runs this very code.
     /// </summary>

@@ -180,12 +180,20 @@ public abstract class XamlUIScreenBase : UIScreenBase, IDisposable
     /// <see cref="DesignScale"/>, its top left corner, read in design pixels at build, multiplied by the design scale, as a
     /// data-driven screen does (ADR-0079). Called when the window is built, before <see cref="OnWindowLoaded"/>, then
     /// whenever <see cref="DesignScale"/> changes, from the update. A screen that places its window itself overrides it.
+    /// Without a design resolution (no <c>ScaleUI</c>), a window placed by alignment is left as its markup places it, as a
+    /// data-driven screen is.
     /// </summary>
-    /// <exception cref="InvalidOperationException">The window is placed by alignment, which ignores the scale.</exception>
+    /// <exception cref="InvalidOperationException">The view has a design resolution and the window is placed by alignment,
+    /// which ignores the scale.</exception>
     protected virtual void PlaceAtDesignScale(Rectangle bounds)
     {
         if (Window.HasScreenPlacement)
         {
+            if (DesignResolution is not { X: > 0, Y: > 0 })
+            {
+                return;
+            }
+
             throw new InvalidOperationException(
                 $"Screen '{GetType().Name}' follows the design scale, so its window cannot be placed by alignment: declare its Left and Top.");
         }

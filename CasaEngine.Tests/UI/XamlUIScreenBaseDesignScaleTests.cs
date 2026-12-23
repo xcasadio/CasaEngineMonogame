@@ -102,6 +102,18 @@ public class XamlUIScreenBaseDesignScaleTests
     }
 
     [Fact]
+    public void WithoutADesignResolution_AWindowPlacedByAlignment_IsLeftAsItsMarkupPlacesIt()
+    {
+        var (desktop, _) = HeadlessUiTestHarness.NewDesktop(960, 672);
+        var screen = new CodeScreen(desktop, follows: true, AlignedMarkup);
+
+        screen.BuildWindow(desktop);
+
+        Assert.Equal(1, screen.DesignScale);
+        Assert.Equal(1f, screen.WindowForTests.Scale);
+    }
+
+    [Fact]
     public void TheStack_GivesItsResolutionBeforeTheBuild_AndPlacesAgainWhenTheViewGrows()
     {
         var (desktop, _) = HeadlessUiTestHarness.NewDesktop(960, 672);

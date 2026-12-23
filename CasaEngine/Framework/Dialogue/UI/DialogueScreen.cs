@@ -63,6 +63,14 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler
     private MGButton _closeButton;
     private bool _subscribed;
 
+    // Hidden after it was shown: removed from its stack, so a later Close has nothing to close (ADR-0364).
+    private bool _hidden;
+
+    // While ContinueRequested runs, the end of the dialogue (the presenter closing) is held so that the box keeps its last line
+    // for its closing animation; it is applied after the handlers when the box is not closing.
+    private bool _continuing;
+    private bool _heldDialogueEnd;
+
     // The reveal of the current line (ADR-0345): its schedule, reused from line to line, the line it was built for, and the
     // time elapsed since it started, in ticks so that the sum of the frames is exact.
     private static readonly IReadOnlyList<DialogueMarkupAttribute> NoAttributes = Array.Empty<DialogueMarkupAttribute>();
@@ -231,7 +239,9 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler
 
     /// <summary>
     /// Raised when the player asks to go on from a whole line (<see cref="ContinueOnSubmit"/>): the game shows the next line or
-    /// closes the box. With no subscriber, the press closes the box.
+    /// closes the box. With no subscriber, the press closes the box. While the handlers run, the end of the dialogue (the
+    /// presenter closing) does not empty the box: a handler that closes it plays the closing animation on the last line, and a
+    /// box left open is refreshed after the handlers.
     /// </summary>
     public event EventHandler ContinueRequested;
 
@@ -258,7 +268,26 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler
         EventHandler continueRequested = ContinueRequested;
         if (continueRequested != null)
         {
-            continueRequested(this, EventArgs.Empty);
+            _continuing = true;
+            _heldDialogueEnd = false;
+            try
+            {
+                continueRequested(this, EventArgs.Empty);
+            }
+            finally
+            {
+                _continuing = false;
+            }
+
+            if (_heldDialogueEnd)
+            {
+                _heldDialogueEnd = false;
+                if (_subscribed && _phase != AnimationPhase.Closing)
+                {
+                    RefreshPresentation();
+                }
+            }
+
             return true;
         }
 
@@ -433,11 +462,11 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler
     /// <summary>
     /// Closes the box: plays <see cref="CloseAnimation"/> from the current scale and opacity, then asks to close (the action
     /// given to the constructor); without a closing animation, asks at once. The box's own close button goes through here.
-    /// Does nothing while the closing animation plays.
+    /// Does nothing while the closing animation plays, or once the box was hidden (removed from its stack).
     /// </summary>
     public void Close()
     {
-        if (_phase == AnimationPhase.Closing)
+        if (_phase == AnimationPhase.Closing || _hidden)
         {
             return;
         }
@@ -689,6 +718,8 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler
             _subscribed = true;
         }
 
+        _hidden = false;
+
         // A box shown again starts its line over, at the speed set meanwhile, even when the presenter still holds the same line.
         _revealLine = null;
         RefreshPresentation();
@@ -710,10 +741,19 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler
             _presenter.PresentationChanged -= OnDialoguePresentationChanged;
             _subscribed = false;
         }
+
+        _hidden = true;
     }
 
     private void OnDialoguePresentationChanged(object sender, DialoguePresentationChangedEventArgs args)
     {
+        if (_continuing && args.CurrentState == DialogueRuntimeState.Closed)
+        {
+            _heldDialogueEnd = true;
+            return;
+        }
+
+        _heldDialogueEnd = false;
         RefreshPresentation();
     }
 
