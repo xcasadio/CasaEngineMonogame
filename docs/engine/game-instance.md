@@ -102,7 +102,7 @@ if (FindEntity(world, PlayerName) is { } pawn)
 
 `GameManager.ScreenManager` holds named states: `RegisterFactory(state, factory)` in `OnStart`, then `TransitionTo(state)` and `ClearState()`. A transition without target views opens its screen in every view of `GameViews`. `UnregisterFactory` removes one state.
 
-The interface of a view goes with the view: after a world change no screen of the previous world is open, and a status screen is pushed again in `OnWorldLoaded`.
+The interface of a view goes with the view: after a world change no screen of the previous world is open, `CurrentState` is null, the factories stay, and a status screen is pushed again in `OnWorldLoaded`.
 
 A screen that leaves the stack gives the keyboard back: to the element of a remaining screen that had the focus when it was pushed, or to the game when there was none. While an element of the interface has the focus, `PlayerInput` reads no key.
 

@@ -212,6 +212,54 @@ public class GameManagerGameInstanceTests
         void Open(GameplayExecutionPolicy policy) => manager.OpenFirstScreen(policy, "Menu", (_, _) => new StubScreen());
     }
 
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void ANewWorld_ForgetsTheStateOfTheScreens_AndKeepsTheirFactories(bool isHosted, bool isResumed)
+    {
+        var rig = new HeadlessGameRig(isHosted ? GameplayExecutionPolicies.EditorFullGame : GameplayExecutionPolicies.Runtime);
+        if (isHosted)
+        {
+            var main = HeadlessGameRig.NewView("Play");
+            rig.Manager.ViewManager.Add(main);
+            rig.Manager.Host = new HeadlessGameRig.StandInHost(main);
+        }
+
+        var first = HeadlessGameRig.NewWorld("A", "Camera");
+        rig.Manager.SetWorldToLoad(first);
+        rig.UpdateWorld();
+        first.Sleep();
+        rig.Manager.SetWorldToLoad(HeadlessGameRig.NewWorld("B", "Camera"));
+        rig.UpdateWorld();
+        int opened = 0;
+        rig.Manager.ScreenManager.RegisterFactory("Hud", () =>
+        {
+            opened++;
+            return new StubScreen();
+        });
+        rig.Manager.GameViews[0].UIView = new FirstScreenTests.StubUIViewRuntime();
+        rig.Manager.ScreenManager.TransitionTo("Hud");
+        Assert.Equal(1, opened);
+
+        if (isResumed)
+        {
+            rig.Manager.ResumeWorld(first);
+        }
+        else
+        {
+            rig.Manager.SetWorldToLoad(HeadlessGameRig.NewWorld("C", "Camera"));
+        }
+
+        rig.UpdateWorld();
+        Assert.Null(rig.Manager.ScreenManager.CurrentState);
+        rig.Manager.GameViews[0].UIView = new FirstScreenTests.StubUIViewRuntime();
+        rig.Manager.ScreenManager.TransitionTo("Hud");
+
+        Assert.Equal(2, opened);
+    }
+
     private sealed class StubScreen : IUIScreen
     {
         public UILayer Layer => UILayer.Menu;

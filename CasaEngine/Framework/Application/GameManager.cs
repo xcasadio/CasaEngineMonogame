@@ -224,6 +224,12 @@ public class GameManager
         {
             ViewManager.Clear();
         }
+        else
+        {
+            return;
+        }
+
+        ScreenManager.ForgetState();
     }
 
     private void BindViewsToWorld(Scene.World.World world, GameplayExecutionPolicy policy, Action<Scene.World.World, ViewManager> bootstrapViews)
