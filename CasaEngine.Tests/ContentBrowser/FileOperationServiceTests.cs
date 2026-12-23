@@ -948,6 +948,30 @@ public sealed class FileOperationServiceTests : IDisposable
         });
     }
 
+    // The restored item going back to the trash frees its original path for what was done on the new file.
+    [Fact]
+    public void RedoRename_OfTheNewFile_AfterTheRestoreWasRedone_Works()
+    {
+        WithProject(() =>
+        {
+            string path = CreateItem("a.txt", false, "old");
+            string renamed = Path.Combine(_rootPath, "b.txt");
+            var history = new EditorHistoryStack();
+            Push(history, Delete(path));
+            CreateItem("a.txt", false, "new");
+            Push(history, Rename(path, "b.txt"));
+            history.Undo();
+            history.Undo();
+            var errors = CollectErrors();
+
+            history.Redo();
+            history.Redo();
+
+            Assert.Equal("new", File.ReadAllText(renamed));
+            Assert.Empty(errors);
+        });
+    }
+
     private ReversibleFileOperation Rename(string path, string newName)
     {
         Assert.True(_service.TryRenameOperation(path, newName, out var operation));

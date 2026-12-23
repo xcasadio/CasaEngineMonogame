@@ -1856,7 +1856,10 @@ public class ContentBrowserPanel
 
     private void OnFileOperationWarning(string message)
     {
-        _pendingOperationWarning = message;
+        // One operation can report several warnings before they are shown: none of them replaces another.
+        _pendingOperationWarning = string.IsNullOrEmpty(_pendingOperationWarning)
+            ? message
+            : $"{_pendingOperationWarning}\n\n{message}";
     }
 
     private void OnDeleteSelectedItemsRequested()

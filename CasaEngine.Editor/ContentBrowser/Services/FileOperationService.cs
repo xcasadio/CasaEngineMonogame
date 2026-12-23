@@ -590,6 +590,12 @@ public sealed class FileOperationService : IDisposable
             return false;
         }
 
+        // Back in the trash, the restored items protect nothing: their original paths are free for the newer entries.
+        foreach (var entry in trashEntries)
+        {
+            _takenPaths.Remove(entry);
+        }
+
         RefreshRootModel();
         return true;
     }

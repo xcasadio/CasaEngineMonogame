@@ -105,7 +105,6 @@ These are defects of the code as read, described in the review [retrodoc-review-
 
 - Closing an Animation2D document removes its modified state but not its history stack. The reopened document gets the old stack, whose commands target the disposed panel ([D3](../audits/retrodoc-review-editor-shell.md)).
 - `EditorHistoryService.Undo` returns `true` even when the stack did nothing because a transaction is open. While a Play session suspends the history, `Undo` and `Redo` return `false` without a message (`Execute` logs a warning). `Clear` undoes the pending commands of an open transaction ([D13](../audits/retrodoc-review-editor-shell.md)).
-- Content Browser, copy, duplicate and import: after undo, redo, then undo again, the second undo skips the move to the trash (the captured `trashEntries` is no longer null in `FileOperationService.TryCopyOperation`). The created files stay on disk and only their catalog entries are removed, and the next redo fails ([D1](../audits/retrodoc-review-content-browser.md)).
 - Content Browser, move of several items: `TryMoveOperation` returns `false` when `TryApplyPathMoves` fails, with the items moved so far left in place, outside the catalog and with no history entry ([D5](../audits/retrodoc-review-content-browser.md)).
 
 ## Verification notes
