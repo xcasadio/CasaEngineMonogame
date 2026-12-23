@@ -1,6 +1,6 @@
 # Tasks
 
-Une tâche = un commit qui met aussi ce fichier à jour. Statuts : ⏳ Todo, 🚧 In progress, 🧪 Needs testing, ✅ Done, ⚠️ Blocked. Branche : `xcasadio/fog-color-intensity`. **L'implémentation attend l'accord de l'auteur sur ce plan.**
+Une tâche = un commit qui met aussi ce fichier à jour. Statuts : ⏳ Todo, 🚧 In progress, 🧪 Needs testing, ✅ Done, ⚠️ Blocked. Branche : `xcasadio/fog-color-intensity`. Plan approuvé par l'auteur le 2026-12-23.
 
 Builds : `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Editor.MonoGame.sln`. Tests ciblés pendant les tâches ; suite complète une seule fois, à la tâche 4.1.
 

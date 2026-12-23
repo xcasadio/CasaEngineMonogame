@@ -63,5 +63,7 @@ Aucune. Aucune spec existante ne décrit le brouillard (`openspec/specs/`) ; son
 
 ## Questions pour l'auteur
 
-1. **Faut-il un maximum à l'intensité ?** Recommandé : non, seulement un minimum de 0, comme l'intensité de la lumière ambiante. L'essai a utilisé 8, et une valeur trop haute se voit tout de suite à l'écran.
-2. **La case doit-elle pouvoir changer par instance d'un même matériau ?** Recommandé : non, par matériau seulement, comme dans Godot. Pour un cas à part, on duplique le matériau.
+Réponses de l'auteur du 2026-12-23 (« OK brouillard ») : le plan est approuvé, avec les deux recommandations.
+
+1. **Faut-il un maximum à l'intensité ?** Recommandé : non, seulement un minimum de 0, comme l'intensité de la lumière ambiante. L'essai a utilisé 8, et une valeur trop haute se voit tout de suite à l'écran. **Décidé : pas de maximum, minimum 0.**
+2. **La case doit-elle pouvoir changer par instance d'un même matériau ?** Recommandé : non, par matériau seulement, comme dans Godot. Pour un cas à part, on duplique le matériau. **Décidé : par matériau seulement.**

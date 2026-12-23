@@ -119,4 +119,4 @@ Rien à migrer. Pour revenir en arrière, il suffit d'annuler les commits. Un mo
 
 ## Open Questions
 
-Voir « Questions pour l'auteur » dans `proposal.md`.
+Aucune. Les deux questions de `proposal.md` ont leur réponse.
