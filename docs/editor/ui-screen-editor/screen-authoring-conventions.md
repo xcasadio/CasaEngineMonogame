@@ -287,7 +287,7 @@ Place each category in a matching sub-directory under `Content/Screens/`.
 
 1. Create the `.uiscreen` envelope and its `.xaml` file by hand (section 1); no command of the editor creates a UI screen. The runtime acquires a screen through the asset catalogue, by id or name.
 2. Open the `.uiscreen` file in the screen editor (`GameEditor.TryOpenUIScreenAsset`, routed by file extension from the Content Browser).
-3. Use the **Toolbox** to add controls: clicking a control button appends it as the last child of the selected node when that node can hold children, otherwise as the last child of its parent (`GameEditor.OnToolboxControlRequested`, `UIScreenNodeFactory`); the toolbox has no drag and drop.
+3. Use the **Toolbox** to add controls: clicking a control button appends it as the last child of the selected node when that node can hold children, otherwise as the last child of its parent (`GameEditor.OnToolboxControlRequested`, `UIScreenNodeFactory`); the toolbox has no drag and drop. The root node cannot be deleted or cut: a screen always keeps a root.
 4. Edit properties in the **Inspector** panel.
    An `Image`'s **Source** row edits its `SourceName`: type an asset id or name (or a binding), or use the
    browse button under it to pick a sprite or 2D animation from the catalogue, which writes that asset's id

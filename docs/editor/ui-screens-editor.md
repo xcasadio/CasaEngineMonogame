@@ -86,8 +86,8 @@ Status texts: `No node selected.`, `No screen loaded.`, `Node not found.`.
 | Edit a property | Inspector row | A text value is applied on Enter or when the field loses focus. An empty value is stored as no value (`null`) and a property that had none is left unchanged. A property that had a value keeps its entry with a `null` value, which is written as an empty attribute (`Width=""`), not as the default of the control (D27). An integer field refuses a bad value with `Must be an integer.`, a number field with `Must be a number.`, a boolean field with `Must be True or False.`. |
 | Rename | Inspector, `Name` row | A command of its own (`RenameNodeCommand`). |
 | Duplicate | Hierarchy menu, Edit > Duplicate | A copy of the node next to it, with a new unique name (`btnPlay` gives `btnPlay2`). |
-| Delete | Hierarchy delete button and menu | Removes the node and its leading comments from the XAML on save. |
-| Cut, Copy, Paste | Edit menu | The node is copied as XAML text; a paste parses that text. |
+| Delete | Hierarchy delete button and menu | Removes the node and its leading comments from the XAML on save. The root cannot be deleted: a message says so, and nothing changes. |
+| Cut, Copy, Paste | Edit menu, Ctrl+X, Ctrl+C, Ctrl+V | The node is copied as XAML text; a paste parses that text. The root cannot be cut: a message says so, and neither the document nor the clipboard changes. |
 | Move, resize | Preview | See [Preview](#preview-tab-titled-with-the-asset-name). |
 | Refresh | Hierarchy refresh button | Redraws the tree. |
 | Export PNG | Preview toolbar | Opens a file dialog titled "Export screen as PNG". See [Limitations](#limitations). |

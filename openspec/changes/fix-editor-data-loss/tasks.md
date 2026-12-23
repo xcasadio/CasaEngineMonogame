@@ -19,10 +19,12 @@ Documents : « Docs » donne les pages à corriger dans le même commit, avec le
   - Test, dans `UIScreenPreviewPanelTests` : un document dont l'aperçu échoue reste le document courant et s'enregistre ; un document sans racine rend un échec, sans exception.
   - Docs : `ui-screen-editor/architecture.md:87` et `:139`.
   - Échec avant correctif (2026-12-23) : `LoadDocumentDirectly_WhenThePreviewFails…` (`Assert.Same`, document perdu), `LoadAsset_WhenOnlyThePreviewFails…` (`CurrentDocument` nul), `TrySaveDocument_WithoutRootNode…` (`InvalidOperationException`). Après : `UIScreenPreviewPanelTests` et `ScreenEditor.` 164/164.
-- [ ] ⏳ 1.3 N1 : refuser de supprimer ou de couper la racine (décision 3). Commit : `fix(screen-editor): refuse to delete or cut the root node`.
+- [ ] 🧪 1.3 N1 : refuser de supprimer ou de couper la racine (décision 3). Commit : `fix(screen-editor): refuse to delete or cut the root node`.
   - Fichiers : `RemoveNodeCommand.cs`, `UIScreenHierarchyPanel.cs`, `GameEditor.cs` (`ExecuteCut`).
   - Test, dans `UIScreenDocumentModelTests` : `CanRemove` est faux pour la racine, vrai pour un enfant. À la main : Suppr et Ctrl+X sur la racine affichent un message, et le presse-papiers ne change pas.
   - Docs : `docs/editor/ui-screens-editor.md`, `ui-screen-editor/screen-authoring-conventions.md`.
+  - Échec avant correctif (2026-12-23) : `CanRemove_RefusesTheRoot_AndAllowsAChild` (`Assert.False`, avec un `CanRemove` qui acceptait tout). Après : `UIScreenDocumentModelTests` vert, build de la solution éditeur sans erreur.
+  - 🧪 À la main : l'éditeur d'écrans n'a pas de touche Suppr ; vérifier sur la racine le bouton ✕ de la hiérarchie, « Delete » du menu contextuel et Ctrl+X (message, presse-papiers inchangé).
 - [ ] ⏳ 1.4 S24-D29 : refuser l'ajout sans sélection dans une racine feuille (décision 3). Commit : `fix(screen-editor): refuse to add a control to a leaf root without a selection`.
   - Fichiers : `AddNodeCommand.cs`, `UIScreenNodeFactory.cs`, `GameEditor.cs` (`OnToolboxControlRequested`).
   - Test, dans `UIScreenRootWrapperTests` : `CanAdd` est faux pour une racine feuille sans parent donné, vrai pour un document vide, une racine conteneur, ou une racine feuille sélectionnée (enveloppe actuelle conservée).

@@ -2012,6 +2012,8 @@ public partial class GameEditor : Game, IObservableUpdate
                 RefreshScreenViews();
                 SyncGlobalSelectionFromActiveDocument();
             };
+            _screenHierarchyPanel.RootDeleteRefused += () =>
+                RefuseScreenEdit("Delete", "The root node of a screen cannot be deleted.");
             _screenHierarchyPanel.NodeDuplicateRequested += (doc, nodeId) =>
             {
                 // Checked before the command is built, so a refused duplicate leaves no empty step in the history.
@@ -2575,6 +2577,17 @@ public partial class GameEditor : Game, IObservableUpdate
             return;
         }
 
+        // Refused before the copy, so the clipboard keeps what it held.
+        var selectedDocument = _activeScreenPreviewPanel?.CurrentDocument;
+        var selectedNode = _screenSelection.SelectedNodeId.HasValue
+            ? selectedDocument?.FindNode(_screenSelection.SelectedNodeId.Value)
+            : null;
+        if (selectedNode != null && !RemoveNodeCommand.CanRemove(selectedDocument, selectedNode))
+        {
+            RefuseScreenEdit("Cut", "The root node of a screen cannot be cut.");
+            return;
+        }
+
         ExecuteCopy();
         if (_nodeClipboard == null || !_screenSelection.SelectedNodeId.HasValue) return;
         var document = _activeScreenPreviewPanel?.CurrentDocument;
@@ -2590,6 +2603,12 @@ public partial class GameEditor : Game, IObservableUpdate
         commandStack.Execute(cmd);
         _screenSelection.ClearSelection();
         RefreshScreenPanelsAfterCommand();
+    }
+
+    private void RefuseScreenEdit(string title, string message)
+    {
+        Logs.WriteWarning(message);
+        _messageBoxes.ShowMessage(title, message);
     }
 
     private void ExecutePaste()
