@@ -12,7 +12,8 @@ Toute décision suit cette règle : le jeu et les features s'implémentent comme
 
 ## 1. Mixeur
 
-- [ ] ⏳ 1.1 Ajouter le mode de sortie à `SoftwareMixer` : commande, moyenne, fondu de 10 ms, place avant le limiteur. Validation : contrôles ; tests hors ligne dans `CasaEngine.Tests/Audio/Software` : canaux identiques, son centré, son d'un côté, stéréo inchangée, même fondu à deux tailles de bloc, aucune allocation.
+- [x] ✅ 1.1 Ajouter le mode de sortie à `SoftwareMixer` : commande, moyenne, fondu de 10 ms, place avant le limiteur. Validation : contrôles ; tests hors ligne dans `CasaEngine.Tests/Audio/Software` : canaux identiques, son centré, son d'un côté, stéréo inchangée, même fondu à deux tailles de bloc, aucune allocation.
+  - **Fait le 2026-12-23.** `SoftwareMixer.TrySetMonoOutput`, fondu compté en trames de sortie. Validation : les deux solutions sans erreur ; `Audio.Software`, 252 tests réussis dont 8 nouveaux ; contrôle négatif (moyenne faussée et repli placé après le limiteur) : 4 tests échouent comme prévu.
 
 ## 2. API
 

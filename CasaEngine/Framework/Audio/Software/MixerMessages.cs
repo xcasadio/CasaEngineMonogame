@@ -52,6 +52,9 @@ internal enum MixerCommandKind
 
     /// <summary>Sets <see cref="MixerCommand.Effect"/> as the limiter of the Master output (null removes it).</summary>
     SetMasterLimiter,
+
+    /// <summary>Folds the output to mono when <see cref="MixerCommand.Mono"/> is true, gives it back in stereo otherwise.</summary>
+    SetMonoOutput,
 }
 
 /// <summary>
@@ -98,6 +101,9 @@ internal struct MixerCommand
     /// <see cref="MixerCommandKind.SetStereoGains"/>: unused, the gains are always explicit.
     /// </summary>
     public bool ExplicitGains;
+
+    /// <summary><see cref="MixerCommandKind.SetMonoOutput"/>: true for mono, false for stereo.</summary>
+    public bool Mono;
 
     public float LeftGain;
     public float RightGain;

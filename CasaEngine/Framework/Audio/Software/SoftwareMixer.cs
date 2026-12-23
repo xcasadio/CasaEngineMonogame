@@ -73,6 +73,9 @@ internal sealed class SoftwareMixer
     /// <summary>Maximum number of chunks a single streaming voice can have queued.</summary>
     public const int VoiceChunkQueueCapacity = 128;
 
+    /// <summary>Length of the fade between a stereo and a mono output, in seconds (see <see cref="TrySetMonoOutput"/>).</summary>
+    public const float MonoFadeSeconds = 0.01f;
+
     private const float InverseShortRange = 1f / 32768f;
     private const double QuarterPi = Math.PI / 4.0;
 
@@ -148,6 +151,12 @@ internal sealed class SoftwareMixer
     private AudioEffect _masterLimiter;
     private EffectDspState _masterLimiterState;
 
+    // Render thread: the mono fold of the output (after the Master gain, before the limiter). The step counts output frames:
+    // 0 is stereo, _monoFadeFrames is mono, and a change moves it one frame at a time so that no block size shows.
+    private readonly int _monoFadeFrames;
+    private int _monoStep;
+    private bool _isMonoRequested;
+
     // Level metering (plan decision P22). The render thread measures each bus (after its own gain, effects applied) and the
     // output once per block, and publishes the block in a ring of MeterHistoryBlocks slots guarded by a per-slot sequence
     // number (a seqlock) and a block counter: readers never block the audio thread. A record is (peak left, peak right,
@@ -202,6 +211,7 @@ internal sealed class SoftwareMixer
         ArgumentOutOfRangeException.ThrowIfLessThan(maxChunkCount, Math.Max(initialChunkCount, 1));
 
         OutputSampleRate = outputSampleRate;
+        _monoFadeFrames = Math.Max(1, (int)Math.Round(outputSampleRate * MonoFadeSeconds));
         ChunkSamples = chunkSamples;
         _voices = new MixerVoice[voiceCapacity];
         _producerChannels = new int[voiceCapacity];
@@ -694,6 +704,17 @@ internal sealed class SoftwareMixer
         return _commands.TryEnqueue(in command);
     }
 
+    /// <summary>
+    /// Folds the output to mono (both channels carry the mean of the two), or gives it back in stereo, over
+    /// <see cref="MonoFadeSeconds"/>. It acts on the final mix, after the Master gain and before the Master limiter; the
+    /// voices and the buses are not touched. False when the command ring is full (the caller retries). Producer thread only.
+    /// </summary>
+    public bool TrySetMonoOutput(bool isMono)
+    {
+        var command = new MixerCommand { Kind = MixerCommandKind.SetMonoOutput, Mono = isMono };
+        return _commands.TryEnqueue(in command);
+    }
+
     /// <summary>Removes an insert effect from a bus; the ones after it move up. False when the command could not be sent.</summary>
     public bool TryRemoveEffect(int bus, AudioEffect effect)
     {
@@ -1165,6 +1186,11 @@ internal sealed class SoftwareMixer
 
         MixBuses(output, frameCount);
 
+        if (_isMonoRequested || _monoStep > 0)
+        {
+            FoldToMono(output, frameCount);
+        }
+
         // The overs: samples beyond full scale on the Master mix, counted before the limiter and the hard clip erase them.
         var overs = 0;
 
@@ -1215,6 +1241,39 @@ internal sealed class SoftwareMixer
         _meterBlock[record + 1] = outputPeakRight;
         _meterBlock[record + 2] = (float)outputSumSquares;
         PublishMeters(frameCount, overs);
+    }
+
+    // Render thread. Not called for a settled stereo output, which therefore stays bit for bit the mix.
+    private void FoldToMono(Span<float> output, int frameCount)
+    {
+        var target = _isMonoRequested ? _monoFadeFrames : 0;
+        var step = _monoStep;
+
+        for (var i = 0; i < frameCount * 2; i += 2)
+        {
+            if (step != target)
+            {
+                step += step < target ? 1 : -1;
+            }
+
+            var left = output[i];
+            var right = output[i + 1];
+            var mean = (left + right) * 0.5f;
+
+            if (step == _monoFadeFrames)
+            {
+                output[i] = mean;
+                output[i + 1] = mean;
+            }
+            else if (step > 0)
+            {
+                var amount = step / (float)_monoFadeFrames;
+                output[i] = left + ((mean - left) * amount);
+                output[i + 1] = right + ((mean - right) * amount);
+            }
+        }
+
+        _monoStep = step;
     }
 
     // Render thread. Seqlock publication of the block measured in _meterBlock: the slot sequence is odd while the slot is
@@ -1842,6 +1901,12 @@ internal sealed class SoftwareMixer
         {
             _masterLimiter = command.Effect;
             _masterLimiterState = default;
+            return;
+        }
+
+        if (command.Kind == MixerCommandKind.SetMonoOutput)
+        {
+            _isMonoRequested = command.Mono;
             return;
         }
 
