@@ -508,6 +508,11 @@ internal static class EditorEntityJsonSerializer
         {
             node.Add("screen_texel_snap", true);
         }
+
+        if (component.Billboard != SpriteBillboardMode.None)
+        {
+            node.Add("billboard", component.Billboard.ToString());
+        }
     }
 
     private static void SaveVideoSpriteComponent(VideoSpriteComponent component, JObject node)
