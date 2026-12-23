@@ -91,7 +91,7 @@ Enum values are read case-insensitively by name. Every key of an entry is requir
 
 ### Project setting
 
-`UIInputMapping` in the project file names the mapping the UI navigation reads. It is an empty string by default; the game then builds no UI navigation (`CasaEngineGame.LoadUIInputMapping`, `UIRoot`). The navigation itself (`UINavigationInput`) belongs to the UI system and is not described here; see [ADR-0080](../decisions/0080-data-driven-navigation-through-a-ui-input-mapping.md).
+`UIInputMapping` in the project file names the mapping the UI navigation reads. It is an empty string by default; the game then builds no UI navigation (`CasaEngineGame.LoadUIInputMapping`, `UIRoot`). The navigation itself (`UINavigationInput`) belongs to the UI system and is not described here; see [ADR-0080](../decisions/0080-data-driven-navigation-through-a-ui-input-mapping.md). `UIGamePads`, `"All"` or a list of numbers from 1 to 4, chooses the gamepads that navigation reads; without it, the first one only. See [Data-driven screens](data-driven-screens.md#the-gamepads-that-drive-the-ui).
 
 ## Required components
 
@@ -206,7 +206,7 @@ No editor guide was written for the input system; nothing was opened in the edit
 - Action names are matched exactly (ordinal) and the first mapping with the name wins. Keep names unique: `AddInputMapping` does not check.
 - Keyboard bindings of a mapping are key positions on a US QWERTY keyboard (ADR-0096). `PlayerInput.IsKeyPressed`, `IsKeyJustPressed` and `IsKeyReleased` read the key by letter and do not translate it, as the ADR states. The layout is read once, the first time a key is looked up; a layout changed while the game runs is not followed.
 - An analog mapping is pressed when its value is at least `DeadZone`. The mouse X and Y axes give the movement in pixels since the previous frame, `MouseWheel` gives the wheel change, the stick and trigger axes give the pad value. `Invert` negates before the test, so an inverted axis is pressed when the original value is at most `-DeadZone`.
-- A mapping of the shared list that reads the pad reads the pad named by its own `GamePadNumber`, not the player's pad. The copies of `PlayerInputMapping` read the pad of their player.
+- A mapping of the shared list that reads the pad reads the pad named by its own `GamePadNumber`, not the player's pad. The copies of `PlayerInputMapping` read the pad of their player. The UI is another exception: in a project with `UIGamePads`, it reads its actions on every chosen pad, whatever that number is (ADR-0393).
 - Mapping state is computed once per frame, in `InputComponent.Update`. Read it any time within a frame; do not call `InputMapping.Update`, which is internal.
 - `ProjectSettings.UIInputMapping` and the mapping of an `ExitOnInput` action are resolved by name or id in the asset catalog; a name that is not a `buttonsmapping` asset throws `InvalidOperationException` (`GameManager.FindButtonsMappingAsset`).
 

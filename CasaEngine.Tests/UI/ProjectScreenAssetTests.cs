@@ -265,6 +265,7 @@ public class ProjectScreenAssetTests
         _ = new UINavigationInput(desktop, mapping);
 
         Assert.False(desktop.UseRawNavigationInput);
+        Assert.Equal("All", (string?)project["UIGamePads"]);
 
         var soundInfo = catalog.Single(info => (string?)info["asset_type"] == "sound");
         var sound = JObject.Parse(File.ReadAllText(Path.Combine(projectPath, (string)soundInfo["file_name"]!)));

@@ -4,12 +4,16 @@ using CasaEngine.Framework.Audio;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Application;
 using CasaEngine.Engine.Plugins;
+using Microsoft.Xna.Framework;
+using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 
 namespace CasaEngine.Framework.Configuration.Project;
 
 public static class ProjectSettingsHelper
 {
+    private const string AllUIGamePads = "All";
+
     public static void Load(string fileName, EngineRuntimeContext runtimeContext = null)
     {
         var context = runtimeContext ?? GameSettings.CreateRuntimeContext();
@@ -36,6 +40,10 @@ public static class ProjectSettingsHelper
         projectSettings.DialogueScreenAsset = rootElement["DialogueScreenAsset"]?.GetString() ?? string.Empty;
         projectSettings.UIInputMapping = rootElement["UIInputMapping"]?.GetString() ?? string.Empty;
         projectSettings.PlayerInputMapping = rootElement["PlayerInputMapping"]?.GetString() ?? string.Empty;
+
+        // Absent means the first gamepad (null), never the previous project's choice.
+        projectSettings.UIGamePads = ReadUIGamePads(rootElement["UIGamePads"], projectSettings.UIInputMapping);
+
         projectSettings.UserSettings = rootElement["UserSettings"]?.GetString() ?? string.Empty;
         projectSettings.ExternalToolsDirectory = rootElement["ExternalToolsDirectory"]?.GetString() ?? projectSettings.ExternalToolsDirectory;
 
@@ -77,6 +85,58 @@ public static class ProjectSettingsHelper
 
         AssetCatalog.Load(assetInfoFileName);
     }
+
+    private static UIGamePadSelection ReadUIGamePads(JToken token, string uiInputMapping)
+    {
+        if (token == null)
+        {
+            return null;
+        }
+
+        var selection = ParseUIGamePads(token);
+
+        if (string.IsNullOrWhiteSpace(uiInputMapping))
+        {
+            throw new InvalidDataException("Project setting 'UIGamePads' needs a 'UIInputMapping': without one, MGUI reads the first gamepad only.");
+        }
+
+        return selection;
+    }
+
+    private static UIGamePadSelection ParseUIGamePads(JToken token)
+    {
+        if (token.Type == JTokenType.String && (string)token == AllUIGamePads)
+        {
+            return UIGamePadSelection.All;
+        }
+
+        if (token is not JArray { Count: > 0 } numbers)
+        {
+            throw InvalidUIGamePads(token, "is not accepted");
+        }
+
+        var playerIndices = new PlayerIndex[numbers.Count];
+        for (int i = 0; i < playerIndices.Length; i++)
+        {
+            // Only a JSON integer: no numeric string, boolean or float.
+            if (numbers[i] is not JValue { Type: JTokenType.Integer, Value: long and >= 1 and <= 4 } number)
+            {
+                throw InvalidUIGamePads(token, $"holds {numbers[i].ToString(Formatting.None)}, which is not a gamepad number");
+            }
+
+            playerIndices[i] = (PlayerIndex)(number.Value<int>() - 1);
+            if (Array.IndexOf(playerIndices, playerIndices[i], 0, i) >= 0)
+            {
+                throw InvalidUIGamePads(token, $"names gamepad {number.Value<int>()} twice");
+            }
+        }
+
+        return UIGamePadSelection.Of(playerIndices);
+    }
+
+    private static InvalidDataException InvalidUIGamePads(JToken token, string problem)
+        => new($"Project setting 'UIGamePads' is {token.ToString(Formatting.None)}, which {problem}: "
+               + $"it must be \"{AllUIGamePads}\" or a list, not empty, of distinct numbers from 1 to 4.");
 
     private static VirtualResolutionSettings ReadVirtualResolution(JToken token)
     {
@@ -193,6 +253,13 @@ public static class ProjectSettingsHelper
         if (!string.IsNullOrWhiteSpace(settings.PlayerInputMapping))
         {
             rootElement["PlayerInputMapping"] = settings.PlayerInputMapping;
+        }
+
+        if (settings.UIGamePads != null)
+        {
+            rootElement["UIGamePads"] = settings.UIGamePads.IsAll
+                ? AllUIGamePads
+                : new JArray(settings.UIGamePads.PlayerIndices.Select(index => (int)index + 1));
         }
 
         if (!string.IsNullOrWhiteSpace(settings.UserSettings))

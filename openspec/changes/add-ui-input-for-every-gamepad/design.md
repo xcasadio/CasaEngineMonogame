@@ -40,4 +40,4 @@ Rien à migrer avec Q1-A. Avec Q1-B, le changement de comportement serait à ann
 
 ## Open Questions
 
-Q1 à Q3, en tête de `proposal.md`.
+Aucune. Q1 à Q3 (en tête de `proposal.md`) : option A pour les trois, décision de l'auteur du 2026-12-23.

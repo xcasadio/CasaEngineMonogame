@@ -76,6 +76,14 @@ public class ProjectSettings
     public string PlayerInputMapping { get; set; } = string.Empty;
 
     /// <summary>
+    /// The gamepads that drive the UI (ADR-0393). Null (absent from the project file): the first one. Set, every UI action of
+    /// <see cref="UIInputMapping"/>, which it needs, is read on each of them, whatever gamepad the action names. No user
+    /// interface, edited directly in the project file.
+    /// </summary>
+    [Category("UI")]
+    public UIGamePadSelection UIGamePads { get; set; }
+
+    /// <summary>
     /// Optional id or name of the <c>.userSettings</c> asset that declares the settings of the player (ADR-0396). Empty: the
     /// game has none, and no settings file is read. No user interface, edited directly in the project file.
     /// </summary>

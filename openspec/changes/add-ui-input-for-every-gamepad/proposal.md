@@ -4,9 +4,11 @@
 
 Toute décision suit cette règle : le jeu et les features s'implémentent comme dans un moteur de jeu moderne (Unity, Unreal, Godot). On ne recrée pas le fonctionnement de la PSX ; on n'ajoute au moteur aucune exception de feature qui ne soit pas « moderne » ; on ne contourne pas les features du moteur dans la DLL gameplay (décision de l'auteur du 2026-12-22).
 
-**État : plan seulement. Aucun code avant l'accord de l'auteur.**
+**État : approuvé par l'auteur le 2026-12-23, option A pour Q1, Q2 et Q3.**
 
 ## Questions pour l'auteur
+
+**Réponses du 2026-12-23 : A pour Q1, A pour Q2, A pour Q3.**
 
 **Q1. Que fait un projet qui ne dit rien ?**
 - A (recommandée) : il garde la première manette, comme aujourd'hui. Aucun projet existant ne change ; un projet demande « toutes » en une ligne.

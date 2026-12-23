@@ -67,7 +67,7 @@ The three readers of the envelope inside the editor (`UIScreenEditorSession`, `U
 | `UIScreenActionContext` | Delegates through which a `DataDrivenScreen` acts on the game. Lets tests stand in for the game |
 | `UIScreenAsset`, `UIScreenCommandData` | The envelope and its commands, read from JSON, with a list of format errors instead of exceptions |
 | `UIScreenLoader` | Resolves the XAML path, parses it in strict mode, applies the theme |
-| `UINavigationInput` | Reads keys and gamepad from a `ButtonsMapping`, repeats directions, sends `InputAction` events to the desktop |
+| `UINavigationInput` | Reads keys and the chosen gamepads from a `ButtonsMapping`, repeats directions, sends `InputAction` events to the desktop |
 | `ViewRenderHost` | `IRenderHost` and `IRawInputSource` of one view: view-local bounds and mouse, game events forwarded to the backend |
 | `UIScaler`, `UIViewMetrics` | Scale and safe area of a view from its viewport and a reference resolution |
 | `UIFontRegistry` | Reference-counted bitmap fonts shared by the text engines of all roots |
@@ -142,7 +142,7 @@ sequenceDiagram
 **Input to action.**
 
 1. `CasaEngineGame.Update` fires `PreviewUpdate`. `ViewRenderHost` forwards it and `CasaDesktopRuntime` builds `UpdateBaseArgs` from `ViewRenderHost.GetMouseState()` (view-local, or virtual pixels through the presenter of a buffered view) and the keyboard state of the window input source.
-2. `Desktop.Update()` dispatches to controls. With a `UIInputMapping`, `UINavigationInput.Update` reads the held inputs from the desktop's input tracker, fires edges and repeats, and calls `Desktop.TryHandleInputAction(InputActionEvent)`. Without it, MGUI reads its own tables (`UseRawNavigationInput` stays true).
+2. `Desktop.Update()` dispatches to controls. With a `UIInputMapping`, `UINavigationInput.Update` reads the held inputs from the desktop's input tracker, and the other gamepads of `UIGamePads` from MonoGame (ADR-0393), fires edges and repeats, and calls `Desktop.TryHandleInputAction(InputActionEvent)`. Without it, MGUI reads its own tables (`UseRawNavigationInput` stays true).
 3. A button with a `CommandName` runs the command that `RegisterCommands` added to the window resources, which only calls `Remember(command)`.
 4. `DataDrivenScreen.Update` moves the remembered command to running and calls `RunCommand` / `RunUntilWait`, which calls `UIScreenActionContext` delegates, which `GameManager` implements (`PushNewScreen`, `SetWorldToLoad`, `PlaySound`, `StartScreenFade`, `Quit`).
 5. The pointer and keyboard state of each view is read back by `InputRouter` from `IUIViewRuntime.InputState` (`IsPointerOverUI`, `IsPointerCaptured`, `IsKeyboardCaptured`, `HasModalInput`) to decide whether gameplay gets the input.
