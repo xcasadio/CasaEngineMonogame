@@ -15,7 +15,7 @@ Living tracker of the documentation of CasaEngine: one row per system, updated i
 | Id | System | Slug | Implementation | Engine guide | Editor guide | Architecture | Tutorial | Verification | Spec | PSX imitation | Review audit | Manual screenshots to take | Known limits |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | S01 | Application and game loop | `application-and-game-loop` | in use | missing | n/a | missing | n/a |  | — | none | [review](audits/retrodoc-review-application-and-game-loop.md) | — | — |
-| S02 | World, scene, entities and components | `world-and-entities` | in use | incomplete | missing | incomplete | missing |  | — | none | — | — | incomplete-implementation markers (audit, section 6.2) |
+| S02 | World, scene, entities and components | `world-and-entities` | in use | incomplete | missing | incomplete | missing |  | — | suspected | [review](audits/retrodoc-review-world-and-entities.md) | — | incomplete-implementation markers (audit, section 6.2) |
 | S03 | Cameras and views | `cameras-and-views` | in use | incomplete | n/a | missing | n/a |  | — | established | [review](audits/retrodoc-review-cameras-and-views.md) | — | incomplete-implementation markers (audit, section 6.2) |
 | S04 | Input | `input` | in use | incomplete | n/a | missing | n/a |  | — | none | — | — | — |
 | S05 | Physics and collision | `physics-and-collision` | partial | incomplete | n/a | incomplete | n/a |  | — | established | — | — | part of the API throws `NotImplementedException` (audit, section 6.2) |

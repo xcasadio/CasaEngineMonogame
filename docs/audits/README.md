@@ -74,6 +74,7 @@ Les audits sont en lecture seule. Ceux marqués « historique » décrivent un �
 - [retrodoc-review-sprites.md](retrodoc-review-sprites.md) — revue du système S15, sprites, à `3a5867fcd` : 23 défauts de code (1 bloquant, 7 majeurs), 5 imitations PSX établies et 2 hypothèses à confirmer par l'auteur, 7 doublons constatés et 1 candidat, réponses aux points de la fiche S15 ; complétée le 2026-12-23 par 12 défauts trouvés pendant la vérification des documents (D24 à D35, dont 4 bloquants et 1 majeur).
 - [retrodoc-review-application-and-game-loop.md](retrodoc-review-application-and-game-loop.md) — revue du système S01, application et boucle de jeu, à `012f2f02b` : 22 défauts de code (1 bloquants, 5 majeurs), 0 imitations PSX établies et 0 hypothèses à confirmer par l'auteur, 5 doublons constatés et 1 candidats.
 - [retrodoc-review-cameras-and-views.md](retrodoc-review-cameras-and-views.md) — revue du système S03, caméras et vues, à `1fe3538d0` : 16 défauts de code (2 bloquants, 3 majeurs), 1 imitations PSX établies et 3 hypothèses à confirmer par l'auteur, 7 doublons constatés et 3 candidats.
+- [retrodoc-review-world-and-entities.md](retrodoc-review-world-and-entities.md) — revue du système S02, monde, scène, entités et composants, à `eddae6c67` : 20 défauts de code (3 bloquants, 4 majeurs), 0 imitations PSX établies et 1 hypothèses à confirmer par l'auteur, 7 doublons constatés et 3 candidats.
 
 ## Sous-dossiers
 
