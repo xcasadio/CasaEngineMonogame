@@ -42,7 +42,7 @@ En parallèle : 1.2 et 2.1 ; puis 2.2, 2.3 et 3.1 ; puis 3.2 et 4.1. La tâche 5
 
 ## 1. Données et changements (lot A)
 
-- [ ] ⏳ 1.1 Créer `Spline` avec ses points, son mode, son état fermé, `Revision`, `Changed`, `BeginEdit` et `SplineEditSession`, `Clone`, `CopyFrom` et `ContentEquals` (design, « Contrat public », décisions 1 et 7). La classe est `partial`. Le calcul des voisins d'un segment y vit, pour être commun à 1.2 et 2.1.
+- [x] ✅ 1.1 Créer `Spline` avec ses points, son mode, son état fermé, `Revision`, `Changed`, `BeginEdit` et `SplineEditSession`, `Clone`, `CopyFrom` et `ContentEquals` (design, « Contrat public », décisions 1 et 7). La classe est `partial`. Le calcul des voisins d'un segment y vit, pour être commun à 1.2 et 2.1.
 
   Validation, `CasaEngine.Tests/Splines/SplineEditingTests.cs` :
   - nombre de segments pour 0, 1, 2 et N points, ouverte et fermée ;
@@ -53,6 +53,8 @@ En parallèle : 1.2 et 2.1 ; puis 2.2, 2.3 et 3.1 ; puis 3.2 et 4.1. La tâche 5
 
   Build moteur et tests Splines verts.
   Commit : `feat(splines): add the spline curve with revision and edit session`
+
+  > Validation (2026-12-23) : `dotnet build CasaEngine.MonoGame.sln` : 0 erreur. Tests Splines : 26 réussis sur 26. Précision au contrat : `Commit` et `Cancel` sur une session déjà fermée lèvent `InvalidOperationException` ; `Dispose` est alors sans effet.
 
 - [ ] ⏳ 1.2 Ajouter les canaux, les plages et les marqueurs, leur évaluation (`EvaluateChannel`, `IsInRange`), et la règle de déplacement quand les points changent (design, décisions 4 et 5). Étendre `Clone`, `CopyFrom`, `ContentEquals` et l'annulation à ces données.
 
