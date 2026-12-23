@@ -961,7 +961,10 @@ public class RiggedModel : IAssetable
                 parentJointIndex,
                 bindLocalTransform,
                 inverseBindMatrix,
-                node.IsThisARealBone ? node.BoneShaderFinalTransformIndex : -1);
+                node.IsThisARealBone ? node.BoneShaderFinalTransformIndex : -1)
+            {
+                IsDeclaredAttachPoint = node.IsDeclaredAttachPoint,
+            };
         }
 
         return new SkeletonDefinition(joints);
@@ -1273,6 +1276,10 @@ public class RiggedModel : IAssetable
         /// at their defaults and only <see cref="BindLocalTransformMg"/> holds the node transform.
         /// </summary>
         public bool HasSourceTransform { get; internal set; } = true;
+
+        /// <summary>True when the source file declares the node an attach point (ADR-0395).</summary>
+        public bool IsDeclaredAttachPoint { get; internal set; }
+
         public int BoneShaderFinalTransformIndex = -1;
         public int SkeletonJointIndex = -1;
         public RiggedModelNode Parent;

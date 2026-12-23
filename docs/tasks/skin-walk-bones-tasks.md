@@ -188,13 +188,13 @@ Toutes les décisions sont tranchées : D0 par la réponse de l'auteur du 2026-1
      - Consequences : compatibilité des tirages, rang décalé après un point marqué, clé propre au moteur, moteur plus ancien qui ignore la clé, refus d'un `.skeleton` incohérent.
 - Validation : contrôle des docs ; relecture D-23.
 - Commit : `docs(adr): declared attach points are not skeleton bones`
-Validation (2026-12-23) : contrôle des docs sans violation ; contrôle D-23 des lignes ajoutées fait au commit. L'ADR cite la spécification glTF, Unreal, Godot, Unity et Blender ; la page Niagara ne se lit pas sans JavaScript et n'est donc pas citée ; l'adresse Blender du plan répond 404, l'ADR donne l'adresse actuelle.
+- Validation (2026-12-23) : contrôle des docs sans violation ; contrôle D-23 des lignes ajoutées fait au commit. L'ADR cite la spécification glTF, Unreal, Godot, Unity et Blender ; la page Niagara ne se lit pas sans JavaScript et n'est donc pas citée ; l'adresse Blender du plan répond 404, l'ADR donne l'adresse actuelle.
 
 ---
 
 ## Phase 1 — Lecture et modèle de données
 
-### ⏳ T1.1 — Marque dans le squelette en mémoire et dans le lecteur glTF
+### ✅ T1.1 — Marque dans le squelette en mémoire et dans le lecteur glTF
 
 - Objectif : un joint marqué `extras.attach_point: true` sort du lecteur avec `IsDeclaredAttachPoint`. Rien d'autre ne change.
 - Fichiers :
@@ -217,6 +217,7 @@ Validation (2026-12-23) : contrôle des docs sans violation ; contrôle D-23 des
      - un fichier sans la clé donne les mêmes `SkeletonJointDefinition` qu'avant, comparées champ par champ, sur `Soldier.glb` et sur le rig des points d'attache.
 - Validation : build `CasaEngine.MonoGame.sln` ; `dotnet test` filtré sur les nouveaux tests, puis la suite complète.
 - Commit : `feat(animation): read declared attach points from glTF node extras`
+- Validation (2026-12-23) : solution principale et projet de tests construits sans erreur ; 9 tests ajoutés (`GltfAttachPointMarkTests`), 15 174 tests verts, 0 échec.
 
 ### ⏳ T1.2 — Marque dans le `.skeleton` et cohérence avec le modèle
 
