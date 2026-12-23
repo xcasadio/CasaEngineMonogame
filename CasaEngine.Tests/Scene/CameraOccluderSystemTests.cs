@@ -787,6 +787,31 @@ public sealed class CameraOccluderSystemTests : IDisposable
     }
 
     [Fact]
+    public void ANewSkeleton_UnderASynchronousClock_IsNoCutOfTheRootCamera()
+    {
+        // S4 of the second verification (mutant n3): a skinned mesh that gets a new skeleton resets its root so that the
+        // skeleton starts at a matching placement; it is no jump of the camera that is the root.
+        var camera = new PerspectiveCameraComponent();
+        var rig = new Entity { Name = "Rig", RootComponent = camera };
+        var mesh = new SkinnedMeshComponent();
+        camera.AddChildComponent(mesh);
+        var clock = new RenderInterpolationClock(0.125d, captureSkinnedPosesSynchronously: true);
+        camera.AttachRenderInterpolation(clock);
+        clock.Commit();
+        int cuts = camera.CutCount;
+
+        mesh.SkinnedMesh = CasaEngine.Tests.Cutscenes.PlaySoundAtEntityCutsceneActionTests.CreateSkinnedMesh();
+        Assert.NotNull(CasaEngine.Tests.Animation.SkinnedMeshRenderPoseTests.GetRenderPose(mesh));
+        mesh.SkinnedMesh = CasaEngine.Tests.Cutscenes.PlaySoundAtEntityCutsceneActionTests.CreateSkinnedMesh("Foot");
+        Assert.Equal(cuts, camera.CutCount);
+
+        camera.ResetInterpolation();
+        Assert.Equal(cuts + 1, camera.CutCount);
+        camera.DetachRenderInterpolation();
+        Assert.Same(rig, camera.Owner);
+    }
+
+    [Fact]
     public void TheFade_AdvancesOncePerGameFrame_WhateverTheNumberOfViews()
     {
         CameraOccluderComponent marker = AddOccluder("Beam", Plate);

@@ -401,11 +401,14 @@ Vérification indépendante du plan (`5936bbed6`), verdict **APPROVE avec réser
 - Test : `AResetOfTheRoot_CutsTheCamerasUnderItsComponents_NotThoseOfChildEntities` (enfant de la racine, petit-enfant, caméra de la liste et son enfant coupés ; caméra racine d'une entité enfant non coupée ; la remise à zéro d'un composant qui n'est pas la racine ne coupe pas ses enfants). Contre-épreuve : trois mutants (sans les enfants de la racine, sans ceux de la liste, sans la récursion), chacun 1 échec.
 - Validation : build des deux solutions et du projet de test, 0 erreur ; `CameraOccluderSystemTests` 52 sur 52 ; `Scene` et `Rendering` ciblés.
 
-### ⏳ T4.11 — S4 : tests des mutants n3 et n6
+### ✅ T4.11 — S4 : tests des mutants n3 et n6
 
 - Objectif : un test qui échoue si un nouveau squelette lève une coupe (n3), un test qui échoue si la profondeur d'un maillage à squelette dont le shader de couleur n'a pas le tramage est dessinée (n6).
 - Validation : tests, avec la contre-épreuve de chaque mutant.
 - Commit : `test(scene): cover the skeleton reset and skinned depth of camera occluders`
+- Fait : `ANewSkeleton_UnderASynchronousClock_IsNoCutOfTheRootCamera` (une caméra racine, un maillage à squelette enfant de scène, une horloge à capture synchrone : deux nouveaux squelettes ne comptent aucune coupe, `ResetInterpolation()` en compte une) ; test GPU `TheSceneDepthOfAFadingSkinnedMesh_WhoseColourShaderHasNoDither_IsSkipped` (le dessin de profondeur du rendu à squelette, appelé directement, avec un sélecteur dont le shader de couleur n'a pas le tramage : profondeur entière à 0, rien en fondu ; avec les shaders du moteur, le motif de Bayer).
+- Contre-épreuve : n3 (`root.ResetInterpolationState()` → `root.ResetInterpolation()`) 1 échec ; n6 (`if (meshInfo.CameraOcclusion > 0f)` → `if (false)`) 1 échec.
+- Validation : build du projet de test, 0 erreur ; tests `CameraOccl*` 133 sur 133, GPU compris, seuls. Deux premières passes des tests GPU (13 et 2 tests, toutes réussies) ont tourné pendant que l'arbre `ce-plugin-schemas` du moteur faisait tourner ses tests, que mon filtre de processus ne voyait pas ; la contre-épreuve et la passe finale ont attendu qu'aucun hôte de test du moteur ne tourne.
 
 ### ⏳ T4.12 — Dernière suite complète
 

@@ -394,6 +394,27 @@ public sealed class CameraOccluderDitherGpuTests
         return mesh;
     }
 
+    // S4 of the second verification (mutant n6): the skinned meshes write the scene depth in their own renderer, which must skip
+    // a fading mesh whose colour shader has no dither as the static pass does.
+    [GpuFact]
+    public void TheSceneDepthOfAFadingSkinnedMesh_WhoseColourShaderHasNoDither_IsSkipped()
+    {
+        GpuDeviceHost.Instance.Invoke(() =>
+        {
+            using var scene = new Scene(MaterialKind.Unlit);
+            float[] empty = scene.RenderSkinnedSceneDepth(null, colourShaderHasDither: true);
+
+            // Whole, the mesh writes its depth whatever its colour shader.
+            Assert.All(Written(scene.RenderSkinnedSceneDepth(0f, colourShaderHasDither: false)), Assert.True);
+
+            // Fading: nothing without the dither in the colour shader, the Bayer pixels with it.
+            Assert.All(Written(scene.RenderSkinnedSceneDepth(0.5f, colourShaderHasDither: false)), Assert.False);
+            AssertPattern(Written(scene.RenderSkinnedSceneDepth(0.5f, colourShaderHasDither: true)), 0.5f, new Rectangle(0, 0, Size, Size));
+
+            bool[] Written(float[] values) => values.Select((value, index) => value != empty[index]).ToArray();
+        });
+    }
+
     public enum MaterialKind
     {
         Unlit,
@@ -480,6 +501,56 @@ public sealed class CameraOccluderDitherGpuTests
                 Vector3.One, 0f, SkinnedBlendLayering.AllLayers, false, MeshRenderLayer.Default, 0, SkinnedDissolve.None, occlusion);
             Flush(in frame);
             return DrawnPixels();
+        }
+
+        /// <summary>
+        /// Writes the scene depth of the skinned quad at <paramref name="occlusion"/> (none when null) through the skinned
+        /// renderer's own depth draw, and returns the depth target. Without <paramref name="colourShaderHasDither"/>, the
+        /// renderer resolves its colour shaders to one the engine did not write, standing for a project effect (ADR-0297).
+        /// </summary>
+        public float[] RenderSkinnedSceneDepth(float? occlusion, bool colourShaderHasDither)
+        {
+            var selectorField = typeof(SkinnedMeshRendererComponent).GetField("_shaderSelector", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+            var drawSceneDepth = typeof(SkinnedMeshRendererComponent).GetMethod("DrawSceneDepth", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+            var meshInfos = typeof(SkinnedMeshRendererComponent).GetField("_meshInfos", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+            Assert.NotNull(selectorField);
+            Assert.NotNull(drawSceneDepth);
+            Assert.NotNull(meshInfos);
+            object selector = selectorField.GetValue(_skinnedRenderer);
+            using var depth = new RenderTarget2D(Device, Size, Size, false, SurfaceFormat.Single, DepthFormat.Depth24, 0, RenderTargetUsage.PreserveContents);
+            var prepass = new SceneDepthPrepass();
+            try
+            {
+                Begin(null);
+                Assert.True(prepass.Activate(Device, depth));
+                if (occlusion is float value)
+                {
+                    _skinnedRenderer.AddMesh(_rig, Matrix.Identity, _pose,
+                        SkinningModeSelection.LinearBlend, true, true, null, null, Vector3.One, 0f, null, 1f,
+                        Vector3.One, 0f, SkinnedBlendLayering.AllLayers, false, MeshRenderLayer.Default, 0, SkinnedDissolve.None, value);
+                }
+
+                if (!colourShaderHasDither)
+                {
+                    var shader = new ShaderWrapper(_game.Content.Load<Effect>(BuiltInShaderCatalog.DebugPrimitiveColorContentName));
+                    Assert.False(shader.HasParameter(ShaderParameterNames.CameraOcclusionDither));
+                    selectorField.SetValue(_skinnedRenderer, new RenderShaderSelector(shader));
+                }
+
+                var context = new RenderContext { Device = Device, Frame = SkinnedGpuScene.Frame(), SceneDepth = prepass, Stats = new RenderStats() };
+                drawSceneDepth.Invoke(_skinnedRenderer, [context]);
+                Device.SetRenderTarget(null);
+                var values = new float[Size * Size];
+                depth.GetData(values);
+                return values;
+            }
+            finally
+            {
+                selectorField.SetValue(_skinnedRenderer, selector);
+                ((System.Collections.IList)meshInfos.GetValue(_skinnedRenderer)).Clear();
+                prepass.Deactivate();
+                Device.SetRenderTarget(null);
+            }
         }
 
         public float[] ReadAtlas()
