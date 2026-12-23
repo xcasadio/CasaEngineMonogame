@@ -54,9 +54,15 @@
       ]
     },
     {
-      "name": "Buttons",
+      "name": "ButtonsOfPlayer1",
       "actions": [
-        { "type": "open_screen", "target": "Buttons" }
+        { "type": "open_screen", "target": "Buttons", "parameters": { "player": "one" } }
+      ]
+    },
+    {
+      "name": "ButtonsOfPlayer2",
+      "actions": [
+        { "type": "open_screen", "target": "Buttons", "parameters": { "player": "two" } }
       ]
     },
     {

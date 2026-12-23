@@ -26,7 +26,8 @@ public sealed partial class UIScreenAsset
             var data = new UIScreenSelectorData
             {
                 Element = ReadOptionalString(selector, "element", $"{location}.element"),
-                Setting = ReadOptionalString(selector, "setting", $"{location}.setting"),
+                Setting = ReadTextOrChoice(selector, "setting", $"{location}.setting", out var setting),
+                SettingByParameter = setting,
                 State = ReadOptionalString(selector, "state", $"{location}.state"),
                 Wrap = ReadOptionalBoolean(selector, "wrap", $"{location}.wrap", true),
             };

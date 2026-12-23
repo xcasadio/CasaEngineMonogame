@@ -173,6 +173,9 @@ public sealed class CutsceneActionCatalogTests
 
             Assert.Equal(expected[type], CutsceneActionSummary.Describe(action));
         }
+
+        var openScreen = new OpenScreenCutsceneActionData { Target = "Buttons", Parameters = { ["player"] = "two", ["side"] = "left" } };
+        Assert.Equal("OpenScreen  Buttons (player=two, side=left)", CutsceneActionSummary.Describe(openScreen));
     }
 
     [Fact]

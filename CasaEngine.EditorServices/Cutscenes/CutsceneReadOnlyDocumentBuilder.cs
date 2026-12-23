@@ -116,6 +116,11 @@ public static class CutsceneReadOnlyDocumentBuilder
 
             case OpenScreenCutsceneActionData openScreenAction:
                 node.AddProperty("target", openScreenAction.Target ?? string.Empty);
+                if (openScreenAction.Parameters.Count > 0)
+                {
+                    node.AddProperty(CutsceneScreenParameters.PropertyKey, string.Join(", ", CutsceneScreenParameters.Format(openScreenAction)));
+                }
+
                 break;
 
             case PlayVideoCutsceneActionData playVideoAction:

@@ -32,6 +32,7 @@ public sealed class ScreenAndWorldCutsceneActionsTests : IDisposable
 
     private readonly GameManager _gameManager = new(null);
     private readonly List<string> _created = new();
+    private int _declarationsRead;
 
     public ScreenAndWorldCutsceneActionsTests()
     {
@@ -95,7 +96,88 @@ public sealed class ScreenAndWorldCutsceneActionsTests : IDisposable
         Assert.Contains($"{action}.target", error.Message);
     }
 
+    [Fact]
+    public void TheParametersOfOpenScreen_RoundTrip_AndAnActionWithoutThemIsWrittenAsBefore()
+    {
+        const string With = """{"type":"OpenScreen","target":"Intro","parameters":{"arrival":"first","player":"two"}}""";
+        const string Without = """{"type":"OpenScreen","target":"Intro"}""";
+
+        foreach (string json in new[] { With, Without })
+        {
+            var asset = new CutsceneAsset();
+            CutsceneAssetJsonSerializer.Load(asset, new JObject { ["version"] = 1, ["root_action"] = JObject.Parse(json) });
+            var node = new JObject();
+            CutsceneAssetJsonSerializer.Save(asset, node);
+
+            Assert.True(asset.Validate().IsValid);
+            Assert.Equal(json, node["root_action"]!.ToString(Newtonsoft.Json.Formatting.None));
+        }
+    }
+
+    [Theory]
+    [InlineData("3", "OpenScreen.parameters must be an object, but is 3")]
+    [InlineData("{\"arrival\":3}", "OpenScreen.parameters.arrival must be a string, but is 3")]
+    public void MalformedParameters_AreAValidatorError(string parameters, string expected)
+    {
+        var action = new JObject { ["type"] = "OpenScreen", ["target"] = "Intro", ["parameters"] = JToken.Parse(parameters) };
+        var asset = new CutsceneAsset();
+        CutsceneAssetJsonSerializer.Load(asset, new JObject { ["version"] = 1, ["root_action"] = action });
+
+        Assert.Contains(expected, Assert.Single(asset.Validate().Messages, message => message.Severity == CutsceneValidationSeverity.Error).Message);
+    }
+
     // ---- GameManager.OpenScreenFromCutscene ----
+
+    [Fact]
+    public void TheScreenOpens_WithTheValuesOfTheAction()
+    {
+        var view = AddView();
+
+        Assert.Null(OpenWith(GameplayExecutionPolicies.Runtime, "Intro", ("arrival", "first")));
+        Assert.Null(OpenWith(GameplayExecutionPolicies.Runtime, "Intro"));
+
+        Assert.Equal(new[] { "Intro arrival=first", "Intro " }, _created);
+        Assert.Equal(2, view.Pushed.Count);
+        // Without values, the declaration is not read.
+        Assert.Equal(1, _declarationsRead);
+    }
+
+    [Theory]
+    [InlineData("arrival", "later", "OpenScreen: screen 'Intro' cannot open with the value 'later' for the parameter 'arrival', which does not take it (it takes: back, first)")]
+    [InlineData("side", "one", "OpenScreen: screen 'Intro' cannot open with the value 'one' for the parameter 'side', which it does not declare (it declares: arrival)")]
+    public void AValueTheScreenDoesNotTake_IsTheReason_AndNothingIsCreated(string name, string value, string expected)
+    {
+        var view = AddView();
+
+        Assert.Contains(expected, OpenWith(GameplayExecutionPolicies.Runtime, "Intro", (name, value)));
+
+        Assert.Empty(_created);
+        Assert.Empty(view.Pushed);
+    }
+
+    [Theory]
+    [MemberData(nameof(EditorPolicies))]
+    public void InTheEditor_TheValuesAreNotEvenChecked(string policy)
+    {
+        Assert.Null(OpenWith(EditorPolicy(policy), "Intro", ("arrival", "later")));
+
+        Assert.Equal(0, _declarationsRead);
+    }
+
+    private string OpenWith(GameplayExecutionPolicy policy, string screen, params (string Name, string Value)[] parameters)
+        => _gameManager.OpenScreenFromCutscene(
+            policy,
+            screen,
+            parameters.ToDictionary(pair => pair.Name, pair => pair.Value),
+            _ =>
+            {
+                _declarationsRead++;
+                var arrival = new UIScreenParameterData { Name = "arrival", Default = "back" };
+                arrival.Options.Add(new UIScreenParameterOptionData { Value = "back" });
+                arrival.Options.Add(new UIScreenParameterOptionData { Value = "first" });
+                return new[] { arrival };
+            },
+            (name, view, given) => Create($"{name} {string.Join(" ", given.Select(pair => $"{pair.Key}={pair.Value}"))}", view));
 
     [Fact]
     public void InTheRuntime_TheScreenIsPushedOnTheActiveView()

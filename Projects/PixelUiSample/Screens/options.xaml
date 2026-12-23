@@ -58,8 +58,11 @@
       <Button Name="btnBack" Width="70" CommandName="Back">
         <TextBlock FontFamily="pixel-block" Foreground="White" Text="BACK" />
       </Button>
-      <Button Name="btnButtons" Width="70" CommandName="Buttons">
-        <TextBlock FontFamily="pixel-block" Foreground="White" Text="BUTTONS" />
+      <Button Name="btnButtons1" Width="70" CommandName="ButtonsOfPlayer1">
+        <TextBlock FontFamily="pixel-block" Foreground="White" Text="BUTTONS 1" />
+      </Button>
+      <Button Name="btnButtons2" Width="70" CommandName="ButtonsOfPlayer2">
+        <TextBlock FontFamily="pixel-block" Foreground="White" Text="BUTTONS 2" />
       </Button>
     </StackPanel>
   </StackPanel>

@@ -52,6 +52,13 @@ public sealed partial class DataDrivenScreenSelectorTests
         Tap(Keys.Z);
         Assert.Equal("mono", _settings.GetValue("audio.output"));
 
+        // One screen for the buttons of the two players, opened with a parameter.
+        ((MGButton)Element(screen, "btnButtons1")).TryHandleNavigationAction(UINavigationAction.Submit);
+        Frames(1);
+        ((MGButton)Element(screen, "btnButtons2")).TryHandleNavigationAction(UINavigationAction.Submit);
+        Frames(1);
+        Assert.Equal(new[] { "Buttons player=one", "Buttons player=two" }, _sampleOpened);
+
         // Closed from RELOAD, it opens there again, with SPLASH still chosen.
         Tap(Keys.X);
         Assert.Null(_stack.Top);
@@ -59,6 +66,8 @@ public sealed partial class DataDrivenScreenSelectorTests
         Assert.Same(Element(screen, "btnReload"), _desktop.FocusedKeyboardHandler);
         Assert.Equal(Visibility.Visible, Element(screen, "splashOn").Visibility);
     }
+
+    private readonly List<string> _sampleOpened = new();
 
     private DataDrivenScreen OpenSampleOptions()
     {
@@ -78,6 +87,13 @@ public sealed partial class DataDrivenScreenSelectorTests
             AcquireFont = _ => new MemoryStream(),
             IsTopScreen = context.IsTopScreen,
             OpenScreen = context.OpenScreen,
+            OpenScreenWithParameters = (name, parameters) => _sampleOpened.Add($"{name} player={parameters["player"]}"),
+            ReadScreenParameters = name =>
+            {
+                var target = new UIScreenAsset();
+                target.Load(JObject.Parse(File.ReadAllText(Path.Combine(Path.GetDirectoryName(path)!, name.ToLowerInvariant() + ".uiscreen"))));
+                return target.Parameters;
+            },
             CloseScreen = context.CloseScreen,
             ChangeWorld = context.ChangeWorld,
             PlaySound = context.PlaySound,

@@ -1,7 +1,7 @@
 <Window xmlns="clr-namespace:MGUI.Core.UI.XAML;assembly=MGUI.Core"
         Left="0" Top="0" Width="320" Height="180" WindowStyle="None" IsCloseButtonVisible="False" CanCloseWindow="False"
         BorderThickness="0" Padding="0">
-  <Canvas>
+  <Canvas Name="Corners" Opacity="0">
     <TextBlock Name="lblTopLeft" CanvasLeft="4" CanvasTop="4" FontFamily="pixel-block" Foreground="White" Text="TOP LEFT" />
     <TextBlock Name="lblTopRight" CanvasRight="4" CanvasTop="4" FontFamily="pixel-block" Foreground="White" Text="TOP RIGHT" />
     <TextBlock Name="lblBottomLeft" CanvasLeft="4" CanvasBottom="4" FontFamily="pixel-block" Foreground="White" Text="BOTTOM LEFT" />
@@ -9,5 +9,10 @@
     <Button Name="btnBack" CanvasLeft="4" CanvasTop="24" CommandName="Back">
       <TextBlock FontFamily="pixel-block" Foreground="White" Text="BACK" />
     </Button>
+    <Button Name="btnAgain" CanvasLeft="4" CanvasTop="48" CommandName="Again">
+      <TextBlock FontFamily="pixel-block" Foreground="White" Text="OPEN AGAIN AT ONCE" />
+    </Button>
+    <TextBlock Name="lblAnimated" CanvasLeft="4" CanvasTop="76" FontFamily="pixel-block" Foreground="Yellow" Text="FADED IN" />
+    <TextBlock Name="lblStill" CanvasLeft="4" CanvasTop="76" FontFamily="pixel-block" Foreground="Yellow" Text="SHOWN AT ONCE" />
   </Canvas>
 </Window>

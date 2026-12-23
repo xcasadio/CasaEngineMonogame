@@ -256,7 +256,7 @@ internal static class CutsceneActionCoroutineFactory
                     GameManager openScreenManager = world.Game?.GameManager;
                     string openScreenFailure = openScreenManager == null
                         ? "OpenScreen needs a running game, and this world has none."
-                        : openScreenManager.OpenScreenFromCutscene(openScreenAction.Target);
+                        : openScreenManager.OpenScreenFromCutscene(openScreenAction.Target, openScreenAction.Parameters);
                     if (openScreenFailure != null)
                     {
                         FailPlay(owner, openScreenFailure, playToken);

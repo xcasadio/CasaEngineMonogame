@@ -24,7 +24,11 @@ public sealed partial class UIScreenAsset
             return;
         }
 
-        InputBindingRows = new UIScreenInputBindingRowsData { Setting = ReadOptionalString(node, "setting", $"{key}.setting") };
+        InputBindingRows = new UIScreenInputBindingRowsData
+        {
+            Setting = ReadTextOrChoice(node, "setting", $"{key}.setting", out var setting),
+            SettingByParameter = setting,
+        };
 
         if (node["action_images"] is JObject images)
         {

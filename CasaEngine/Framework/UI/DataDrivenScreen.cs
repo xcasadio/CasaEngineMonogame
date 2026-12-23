@@ -51,10 +51,17 @@ namespace CasaEngine.Framework.UI;
 /// this screen: see <see cref="ScreenSelectors"/>. A command can save, reload or reset the settings of the player, and the
 /// result of a save or a reload chooses the command that follows it. With <c>remember_state</c> the screen finds its focus
 /// and its states again the next time it opens, see <see cref="ScreenMemory"/>.
+/// <para/>
+/// <b>The caller can give values to the screen</b> (<c>parameters</c>, ADR-0419), which choose what it shows, its default
+/// focus, the command it opens with and the settings it is on: see <see cref="ScreenParameters"/>.
 /// </summary>
 public sealed class DataDrivenScreen : XamlUIScreenBase
 {
     private readonly UIScreenActionContext _context;
+
+    // The values the caller gave, null when it gave none, then those of the screen once it is loaded (ADR-0419).
+    private readonly IReadOnlyDictionary<string, string> _givenParameters;
+    private ScreenParameters _parameters;
 
     // Held for the screen's lifetime, so that a sound plays without a load in the middle of a menu.
     private readonly Dictionary<string, AssetHandle<SoundAsset>> _sounds = new(StringComparer.Ordinal);
@@ -147,9 +154,22 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
     /// <summary>Builds the screen from a catalogued asset, held for the screen's lifetime.</summary>
     /// <exception cref="InvalidOperationException">No screen asset of that id or name can be resolved.</exception>
     public DataDrivenScreen(AssetContentManager assetContentManager, string assetIdOrName, UIScreenActionContext context)
+        : this(assetContentManager, assetIdOrName, context, null)
+    {
+    }
+
+    /// <summary>Builds the screen from a catalogued asset, held for the screen's lifetime, with values for its parameters.</summary>
+    /// <param name="assetContentManager">What holds the envelope.</param>
+    /// <param name="assetIdOrName">Id or catalogue name of the screen.</param>
+    /// <param name="context">What the screen asks of the game.</param>
+    /// <param name="parameters">A value by name of parameter (ADR-0419). One left out takes its default; null gives none.</param>
+    /// <exception cref="InvalidOperationException">No screen asset of that id or name can be resolved.</exception>
+    public DataDrivenScreen(
+        AssetContentManager assetContentManager, string assetIdOrName, UIScreenActionContext context, IReadOnlyDictionary<string, string> parameters)
         : base(assetContentManager, assetIdOrName)
     {
         _context = context ?? throw new ArgumentNullException(nameof(context));
+        _givenParameters = parameters;
     }
 
     /// <summary>Builds the screen from an envelope the caller read.</summary>
@@ -157,9 +177,20 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
     /// <param name="assetFilePath">Path of the file <paramref name="asset"/> was read from.</param>
     /// <param name="context">What the screen asks of the game.</param>
     public DataDrivenScreen(UIScreenAsset asset, string assetFilePath, UIScreenActionContext context)
+        : this(asset, assetFilePath, context, null)
+    {
+    }
+
+    /// <summary>Builds the screen from an envelope the caller read, with values for its parameters.</summary>
+    /// <param name="asset">The envelope.</param>
+    /// <param name="assetFilePath">Path of the file <paramref name="asset"/> was read from.</param>
+    /// <param name="context">What the screen asks of the game.</param>
+    /// <param name="parameters">A value by name of parameter (ADR-0419). One left out takes its default; null gives none.</param>
+    public DataDrivenScreen(UIScreenAsset asset, string assetFilePath, UIScreenActionContext context, IReadOnlyDictionary<string, string> parameters)
         : base(asset, assetFilePath)
     {
         _context = context ?? throw new ArgumentNullException(nameof(context));
+        _givenParameters = parameters;
     }
 
     /// <inheritdoc/>
@@ -234,6 +265,7 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
             throw InvalidEnvelope(string.Join(" ", Asset.CommandFormatErrors));
         }
 
+        ReadParameters(window);
         ReadAnimations(window);
         RegisterCommands(window);
         ResolveNavigationCommands();
@@ -464,6 +496,33 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
         }
     }
 
+    /// <summary>First, because the other fields depend on it. The markers are set here, before anything of the screen runs.</summary>
+    private void ReadParameters(MGWindow window)
+    {
+        try
+        {
+            _parameters = ScreenParameters.Read(Asset, _givenParameters);
+            _parameters.ShowMarkers(Asset, window);
+        }
+        catch (InvalidOperationException exception)
+        {
+            throw new InvalidOperationException($"UIScreen asset '{AssetFilePath}': {exception.Message}", exception);
+        }
+    }
+
+    /// <summary>Every text a field can have, see <see cref="ScreenParameters.TextsOf"/>.</summary>
+    private List<(string Value, string Text, bool IsCurrent)> TextsOf(string field, string text, UIScreenParameterChoiceData choice)
+    {
+        try
+        {
+            return _parameters.TextsOf(field, text, choice);
+        }
+        catch (InvalidOperationException exception)
+        {
+            throw new InvalidOperationException($"UIScreen asset '{AssetFilePath}': {exception.Message}", exception);
+        }
+    }
+
     /// <summary>
     /// Before the commands, whose <c>play_animation</c> actions name these animations. Each document is read once, on
     /// the window, whose elements exist only once the XAML is loaded.
@@ -567,7 +626,6 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
     {
         _cancelCommand = FindCommand("cancel_command", Asset.CancelCommand);
         _moveCommand = FindCommand("move_command", Asset.MoveCommand);
-        _onOpenCommand = FindCommand("on_open_command", Asset.OnOpenCommand);
 
         if (_cancelCommand != null && !_context.HasUIInputMapping)
         {
@@ -579,7 +637,16 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
             throw InvalidEnvelope("'navigation_directions' needs a project with a UIInputMapping: only its reader leaves a direction out.");
         }
 
-        CheckOnOpenCommand();
+        foreach (var (_, name, isCurrent) in TextsOf("'on_open_command'", Asset.OnOpenCommand, Asset.OnOpenCommandByParameter))
+        {
+            var command = FindCommand("on_open_command", name);
+            CheckOnOpenCommand(command);
+
+            if (isCurrent)
+            {
+                _onOpenCommand = command;
+            }
+        }
     }
 
     /// <summary>
@@ -677,20 +744,20 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
     /// The screen is not on the stack yet when this command starts, so nothing here may change the stack or the world:
     /// what that would do has no meaning before the screen exists for the game.
     /// </summary>
-    private void CheckOnOpenCommand()
+    private void CheckOnOpenCommand(UIScreenCommandData command)
     {
-        if (_onOpenCommand == null)
+        if (command == null)
         {
             return;
         }
 
-        foreach (var action in _onOpenCommand.Actions)
+        foreach (var action in command.Actions)
         {
             if (action.Type is not (UIScreenActionType.PlaySound or UIScreenActionType.FadeScreen or UIScreenActionType.WaitFade
                 or UIScreenActionType.Animate or UIScreenActionType.WaitAnimations or UIScreenActionType.PlayAnimation))
             {
                 throw InvalidEnvelope(
-                    $"'on_open_command' names '{_onOpenCommand.Name}', which has a '{UIScreenActionTypeNames.ToName(action.Type)}' action: only 'play_sound', 'fade_screen', 'wait_fade', 'animate', 'wait_animations' and 'play_animation' can run when a screen opens.");
+                    $"'on_open_command' names '{command.Name}', which has a '{UIScreenActionTypeNames.ToName(action.Type)}' action: only 'play_sound', 'fade_screen', 'wait_fade', 'animate', 'wait_animations' and 'play_animation' can run when a screen opens.");
             }
         }
     }
@@ -735,6 +802,18 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
     /// <summary>Checks one action, and takes the hold a sound needs or builds the animation an <c>animate</c> starts.</summary>
     private void PrepareAction(MGWindow window, UIScreenCommandData command, UIScreenActionData action)
     {
+        if (action.TargetByParameter != null && action.Type != UIScreenActionType.ResetSetting)
+        {
+            throw InvalidEnvelope(
+                $"Command '{command.Name}' has a '{UIScreenActionTypeNames.ToName(action.Type)}' action whose target depends on a parameter: only the one of 'reset_setting' can.");
+        }
+
+        if (action.Parameters.Count > 0 && action.Type != UIScreenActionType.OpenScreen)
+        {
+            throw InvalidEnvelope(
+                $"Command '{command.Name}' gives 'parameters' to '{UIScreenActionTypeNames.ToName(action.Type)}': only 'open_screen' takes them.");
+        }
+
         switch (action.Type)
         {
             case UIScreenActionType.OpenScreen:
@@ -744,6 +823,7 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
                     throw InvalidEnvelope($"Command '{command.Name}' opens screen '{action.Target}', which does not exist.");
                 }
 
+                CheckGivenParameters(command, action);
                 break;
 
             case UIScreenActionType.ChangeWorld:
@@ -784,11 +864,18 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
                 break;
 
             case UIScreenActionType.ResetSetting:
-                RequireTarget(command, action);
-                RequireSettings(command, action);
-                if (!_context.UserSettings.IsDeclared(action.Target))
+                if (action.TargetByParameter == null)
                 {
-                    throw InvalidEnvelope($"Command '{command.Name}' resets setting '{action.Target}', which the project does not declare.");
+                    RequireTarget(command, action);
+                }
+
+                RequireSettings(command, action);
+                foreach (var (_, setting, _) in TextsOf($"The target of 'reset_setting' in command '{command.Name}'", action.Target, action.TargetByParameter))
+                {
+                    if (!_context.UserSettings.IsDeclared(setting))
+                    {
+                        throw InvalidEnvelope($"Command '{command.Name}' resets setting '{setting}', which the project does not declare.");
+                    }
                 }
 
                 break;
@@ -805,6 +892,29 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
             default:
                 throw InvalidEnvelope(
                     $"Command '{command.Name}' has an action of unknown type: {action.UnknownData?.ToString(Newtonsoft.Json.Formatting.None)}.");
+        }
+    }
+
+    /// <summary>
+    /// Reads only the declaration of the other screen, and only when the action gives values: two screens can open each other,
+    /// and the others cost nothing more.
+    /// </summary>
+    private void CheckGivenParameters(UIScreenCommandData command, UIScreenActionData action)
+    {
+        if (action.Parameters.Count == 0)
+        {
+            return;
+        }
+
+        if (_context.OpenScreenWithParameters == null || _context.ReadScreenParameters == null)
+        {
+            throw InvalidEnvelope(
+                $"Command '{command.Name}' opens screen '{action.Target}' with parameters, which needs a host that opens screens with parameters.");
+        }
+
+        if (ScreenParameters.FindProblem(_context.ReadScreenParameters(action.Target), action.Parameters) is { } problem)
+        {
+            throw InvalidEnvelope($"Command '{command.Name}' opens screen '{action.Target}' with {problem}.");
         }
     }
 
@@ -1133,25 +1243,39 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
             _focusCandidates.Add(remembered);
         }
 
-        if (string.IsNullOrWhiteSpace(Asset.DefaultFocus))
+        if (!HasDefaultFocus)
         {
             _focusCandidates.AddRange(window.TraverseVisualTree<MGButton>(
                 includeComponents: false, includeToolTips: false, includeContextMenus: false));
             return;
         }
 
-        if (!window.TryGetElementByName(Asset.DefaultFocus, out MGElement element))
+        foreach (var (value, name, isCurrent) in TextsOf("'default_focus'", Asset.DefaultFocus, Asset.DefaultFocusByParameter))
         {
-            throw InvalidEnvelope($"'default_focus' names '{Asset.DefaultFocus}', which the XAML does not declare.");
-        }
+            if (!window.TryGetElementByName(name, out MGElement element))
+            {
+                throw InvalidEnvelope($"'default_focus' names '{name}', which the XAML does not declare.");
+            }
 
-        if (!element.CanHandleKeyboardInput)
-        {
-            throw InvalidEnvelope($"'default_focus' names '{Asset.DefaultFocus}', a {element.GetType().Name} that cannot take the focus.");
-        }
+            if (!element.CanHandleKeyboardInput)
+            {
+                throw InvalidEnvelope($"'default_focus' names '{name}', a {element.GetType().Name} that cannot take the focus.");
+            }
 
-        _focusCandidates.Add(element);
+            if (_parameters.FindHidingMarker(element, Asset.DefaultFocusByParameter, value) is { } marker)
+            {
+                string when = value == null ? "for every value of the parameters" : $"for the value '{value}'";
+                throw InvalidEnvelope($"'default_focus' names '{name}' {when}, but the marker '{marker}' of 'parameters' hides it then.");
+            }
+
+            if (isCurrent)
+            {
+                _focusCandidates.Add(element);
+            }
+        }
     }
+
+    private bool HasDefaultFocus => Asset.DefaultFocusByParameter != null || !string.IsNullOrWhiteSpace(Asset.DefaultFocus);
 
     /// <summary>
     /// A button that names no command is legal. One that names a command nobody declared would be a button that does
@@ -1238,7 +1362,7 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
         }
 
         _remembered = _context.Memory != null
-            ? _context.Memory.Find(Asset.Id)
+            ? _context.Memory.Find(Asset.Id, _parameters.MemoryKey)
             : throw InvalidEnvelope("'remember_state' needs a host that keeps the state of its screens.");
 
         // A screen closed before the focus arrives keeps what it remembered.
@@ -1250,7 +1374,7 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
         if (Asset.RemembersState && _context.Memory != null && Window != null)
         {
             FollowOwnFocus(Window.Desktop.FocusedKeyboardHandler);
-            _context.Memory.Keep(Asset.Id, new ScreenMemory.Entry(_lastOwnFocus, _selectors?.ReadStates()));
+            _context.Memory.Keep(Asset.Id, new ScreenMemory.Entry(_lastOwnFocus, _selectors?.ReadStates()), _parameters.MemoryKey);
         }
     }
 
@@ -1266,7 +1390,7 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
     {
         try
         {
-            _selectors = ScreenSelectors.Read(Asset, window, _context, DeclaredCommand, AcceptsInput, Remember, _remembered?.States);
+            _selectors = ScreenSelectors.Read(Asset, window, _context, _parameters, DeclaredCommand, AcceptsInput, Remember, _remembered?.States);
         }
         catch (InvalidOperationException exception)
         {
@@ -1278,7 +1402,7 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
     {
         try
         {
-            _bindingRows = ScreenInputBindingRows.Read(Asset, window, _context, _namedAnimations, AcceptsInput);
+            _bindingRows = ScreenInputBindingRows.Read(Asset, window, _context, _parameters, _namedAnimations, AcceptsInput);
         }
         catch (InvalidOperationException exception)
         {
@@ -1492,7 +1616,7 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
             var candidate = _focusCandidates[i];
             if (((IKeyboardHandlerHost)candidate).CanReceiveKeyboardInput())
             {
-                if (candidate == _rememberedFocus || !string.IsNullOrWhiteSpace(Asset.DefaultFocus) || IsFocusHeldByAnotherWindow())
+                if (candidate == _rememberedFocus || HasDefaultFocus || IsFocusHeldByAnotherWindow())
                 {
                     candidate.Focus(KeyboardFocusSource.Programmatic);
                     _isDefaultFocusArriving = true;
@@ -1697,7 +1821,15 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
         switch (action.Type)
         {
             case UIScreenActionType.OpenScreen:
-                _context.OpenScreen(action.Target);
+                if (action.Parameters.Count > 0)
+                {
+                    _context.OpenScreenWithParameters(action.Target, action.Parameters);
+                }
+                else
+                {
+                    _context.OpenScreen(action.Target);
+                }
+
                 break;
 
             case UIScreenActionType.CloseScreen:
@@ -1749,10 +1881,11 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
                 break;
 
             case UIScreenActionType.ResetSetting:
-                _context.UserSettings.Reset(action.Target);
+                string resetSetting = _parameters.TextOf(action.Target, action.TargetByParameter);
+                _context.UserSettings.Reset(resetSetting);
 
                 // An action after the one that closed the screen has no row left to release.
-                if (!_hasLeftTheStack && _bindingRows != null && _bindingRows.ReleaseAfterReset(action.Target))
+                if (!_hasLeftTheStack && _bindingRows != null && _bindingRows.ReleaseAfterReset(resetSetting))
                 {
                     JoinFocusWrapAgain();
                 }

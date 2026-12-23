@@ -1,7 +1,10 @@
 <Window xmlns="clr-namespace:MGUI.Core.UI.XAML;assembly=MGUI.Core"
         Left="40" Top="4" Width="240" Height="172" WindowStyle="None" IsCloseButtonVisible="False" CanCloseWindow="False">
   <StackPanel Orientation="Vertical" Spacing="6" Padding="8">
-    <TextBlock Name="lblButtons" FontFamily="pixel-block" Foreground="White" Text="BUTTONS OF PLAYER 1" />
+    <OverlayPanel>
+      <TextBlock Name="titlePlayer1" FontFamily="pixel-block" Foreground="White" Text="BUTTONS OF PLAYER 1" />
+      <TextBlock Name="titlePlayer2" FontFamily="pixel-block" Foreground="Yellow" Text="BUTTONS OF PLAYER 2" />
+    </OverlayPanel>
     <StackPanel Orientation="Horizontal" Spacing="6">
       <Button Name="rowX">
         <TextBlock FontFamily="pixel-block" Foreground="White" Text="X" />

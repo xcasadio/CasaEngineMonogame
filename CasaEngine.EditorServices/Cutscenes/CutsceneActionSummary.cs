@@ -37,6 +37,8 @@ public static class CutsceneActionSummary
 #pragma warning disable CS0618 // ADR-0341: the engine still reads, writes and runs the deprecated frame actions.
             FadeScreenFramesCutsceneActionData fadeFrames => $"{action.Type}  {Hex(fadeFrames.From)} → {Hex(fadeFrames.To)}  {Number(fadeFrames.Frames)} frames",
 #pragma warning restore CS0618
+            OpenScreenCutsceneActionData { Parameters.Count: > 0 } openScreen =>
+                $"{action.Type}  {Text(openScreen.Target)} ({string.Join(", ", CutsceneScreenParameters.Format(openScreen))})",
             OpenScreenCutsceneActionData openScreen => $"{action.Type}  {Text(openScreen.Target)}",
             PlayVideoCutsceneActionData playVideo => $"{action.Type}  {Text(playVideo.Target)}",
             ChangeWorldCutsceneActionData changeWorld => $"{action.Type}  {Text(changeWorld.Target)}",
