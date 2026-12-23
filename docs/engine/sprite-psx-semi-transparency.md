@@ -11,7 +11,7 @@ Decisions: see ADR-0051 and, for the background layers, ADR-0053; for the quads 
 A sprite can carry a PSX semi-transparency mode, so that the semi-transparent texels of its sheet (the PSX "STP" texels, stored at
 alpha 128) blend with the scene the way the PSX GPU blends them, while the opaque texels of the same sprite stay opaque.
 
-> **PSX imitation:** this feature reproduces a PlayStation hardware behaviour (the four semi-transparency rates, ABR 0 to 3, applied to the STP texels of a sheet; mode 3 draws a quarter of the front colour with the colour (64, 64, 64) and no per-entity tint). See [the review](../audits/retrodoc-review-sprites.md).
+> **PSX imitation:** this feature reproduces a PlayStation hardware behaviour (the four semi-transparency rates, ABR 0 to 3, applied to the STP texels of a sheet; mode 3 draws a quarter of the front colour with the colour (64, 64, 64) and no per-entity tint). See [the PSX imitations report](../audits/retrodoc-psx-imitations.md), system S15.
 
 ## Data
 
@@ -42,7 +42,7 @@ entity without `DepthSortable2DComponent`) stays opaque. `StaticSpriteComponent`
 
 ## Background layers
 
-> **PSX imitation:** this feature reproduces a PlayStation hardware behaviour (the same per-texel semi-transparency rates, applied to the covering quads and the cells of the background layers). See [the review](../audits/retrodoc-review-sprites.md).
+> **PSX imitation:** this feature reproduces a PlayStation hardware behaviour (the same per-texel semi-transparency rates, applied to the covering quads and the cells of the background layers). See [the PSX imitations report](../audits/retrodoc-psx-imitations.md), system S15.
 
 `ScrollingLayerDefinition` and `CellularLayerDefinition` also carry a `PsxSemiTransparency` (default `None`, ADR-0053). When it is not
 `None`, `ScrollingLayerComponent.Submit` (each covering quad) and `CellularLayerComponent.Submit` (each cell) call an internal overload
@@ -58,7 +58,7 @@ channel times 64/255 (rounded to nearest). The two-argument constructor and `Non
 
 ## Free quads
 
-> **PSX imitation:** this feature reproduces a PlayStation hardware behaviour (the free textured quad of the PS1, `POLY_FT4`, with the PS1 texel rule `floor(u + 1/2)`). See [the review](../audits/retrodoc-review-sprites.md).
+> **PSX imitation:** this feature reproduces a PlayStation hardware behaviour (the free textured quad of the PS1, `POLY_FT4`, with the PS1 texel rule `floor(u + 1/2)`). See [the PSX imitations report](../audits/retrodoc-psx-imitations.md), system S15.
 
 `SpriteRendererComponent.DrawPsxQuad` (ADR-0068) draws a PS1 textured quad: four vertices in the order of the PS1 data (top-left,
 top-right, bottom-left, bottom-right of the texture rectangle) placed anywhere in the world (units = PS1 pixels, y up), so a scaled,

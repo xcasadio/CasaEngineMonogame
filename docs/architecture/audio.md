@@ -66,7 +66,7 @@ The usage guide is [../engine/audio.md](../engine/audio.md). The detailed behavi
 
 ### PlayStation SPU emulation
 
-> **PSX imitation:** this feature reproduces a PlayStation hardware behaviour (the sound processing unit: 24 ADPCM voices, ADSR envelopes, pitch counter and modulation, noise generator, reverb unit, Gaussian interpolation, register-write hosting). See [the review](../audits/retrodoc-review-audio.md).
+> **PSX imitation:** this feature reproduces a PlayStation hardware behaviour (the sound processing unit: 24 ADPCM voices, ADSR envelopes, pitch counter and modulation, noise generator, reverb unit, Gaussian interpolation, register-write hosting). See [the PSX imitations report](../audits/retrodoc-psx-imitations.md), system S20.
 
 `Psx/PsxSpu` is a register-level core written from the psx-spx description of the chip (its class comment cites the two psx-spx pages). It renders 44,100 Hz, 16-bit stereo, one frame at a time: noise and envelope advance once per output frame, the reverb one frame out of two (22,050 Hz, `PsxSpuReverb`). Choices the description leaves open are marked `AMBIGUOUS (psx-spx)` in the code. `PsxSpuHardwareTables` holds the ADPCM filter pairs, the 39-tap reverb FIR and the optional 512-entry Gaussian table; `PsxSpuInterpolation` gives the Gaussian interpolator when the table exists and an engine cubic otherwise. `Software/PsxSpuSource` hosts the core in the mixer and `Psx/PsxSpuPort` is the game-thread handle. User-level description: [../engine/psx-spu.md](../engine/psx-spu.md).
 

@@ -22,7 +22,7 @@ Sections:
 
 ## 1. MDEC bitstream
 
-> **PSX imitation:** this feature reproduces a PlayStation hardware behaviour (the BS frame format and bit reader, the DC and AC codes and MDEC words, dequantisation with the zig-zag scan, the IDCT, and the YCbCr to RGB conversion with the macroblock order). See [the review](../audits/retrodoc-review-video-guide.md). The frame rate is not an imitation.
+> **PSX imitation:** this feature reproduces a PlayStation hardware behaviour (the BS frame format and bit reader, the DC and AC codes and MDEC words, dequantisation with the zig-zag scan, the IDCT, and the YCbCr to RGB conversion with the macroblock order). See [the PSX imitations report](../audits/retrodoc-psx-imitations.md), system S21. The frame rate is not an imitation.
 
 ### 1.0 Sources and conventions
 

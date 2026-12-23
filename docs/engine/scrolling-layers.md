@@ -6,7 +6,7 @@
 > **Summary:** `ScrollingLayerService` and `ScrollingLayerComponent` implement scrolling background layers (camera parallax, auto-scroll, frame animation per integer logic tick, optional full-screen tint); the document covers the push contract, placement, depth, blending and limits.
 > **Code:** `CasaEngine/Framework/Rendering/ScrollingLayers/ScrollingLayerService.cs`, `CasaEngine/Framework/Application/Components/ScrollingLayerComponent.cs`
 
-> **PSX imitation:** this feature reproduces a behaviour of the original game (the scrolling backdrop layers of Alundra: integer parallax, auto-scroll and V-animation cadence, all advanced one logic tick at a time) and a PlayStation hardware behaviour (the four semi-transparency modes of the GPU, applied to a layer and to its tint). See [the review](../audits/retrodoc-review-backdrop-layers-and-screen-effects.md).
+> **PSX imitation:** this feature reproduces a behaviour of the original game (the scrolling backdrop layers of Alundra: integer parallax, auto-scroll and V-animation cadence, all advanced one logic tick at a time) and a PlayStation hardware behaviour (the four semi-transparency modes of the GPU, applied to a layer and to its tint). See [the PSX imitations report](../audits/retrodoc-psx-imitations.md), system S18.
 
 The engine mechanism behind the scrolling backgrounds of Alundra: camera parallax, auto-scroll and V-animation cadence, per integer logic tick, for a set of layers and an optional full-screen tint. The architecture pattern is the same as the screen effects ([screen-effects.md](screen-effects.md)) and the audio: a service without GPU type plus a thin component. This page is a detail of [the overview](backdrop-layers-and-screen-effects.md).
 

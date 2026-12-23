@@ -42,7 +42,7 @@ This page is the entry point of the system. The detailed pages are [static-sprit
 
 ### Blend modes
 
-> **PSX imitation:** this feature reproduces a PlayStation hardware behaviour (the average, additive and subtractive blend modes of the PSX GPU). See [the review](../audits/retrodoc-review-sprites.md).
+> **PSX imitation:** this feature reproduces a PlayStation hardware behaviour (the average, additive and subtractive blend modes of the PSX GPU). See [the PSX imitations report](../audits/retrodoc-psx-imitations.md), system S15.
 
 `blend_mode` applies to the whole sprite. `AlphaBlend` is the non-premultiplied `SourceAlpha / InverseSourceAlpha`; `Additive` is `dst + src`, saturated; `Subtractive` is `dst - src` saturated at zero (`ReverseSubtract`). The renderer sets the blend state once per contiguous run of entries of the same mode, in the order of the sorted queue; it never reorders the queue for a blend state. The additive and subtractive states preserve the destination alpha; `AlphaBlend` does not (`BlendState.NonPremultiplied`), see the [limits of the PSX page](sprite-psx-semi-transparency.md#limits).
 
@@ -64,11 +64,11 @@ The volumes of the sprite are added to the physics world when the component is a
 
 ### PSX semi-transparency and free quads
 
-> **PSX imitation:** this feature reproduces a PlayStation hardware behaviour (the four semi-transparency rates, ABR 0 to 3, applied to the STP texels of a sheet; mode 3 draws a quarter of the front colour with the colour (64, 64, 64) and no per-entity tint). See [the review](../audits/retrodoc-review-sprites.md).
+> **PSX imitation:** this feature reproduces a PlayStation hardware behaviour (the four semi-transparency rates, ABR 0 to 3, applied to the STP texels of a sheet; mode 3 draws a quarter of the front colour with the colour (64, 64, 64) and no per-entity tint). See [the PSX imitations report](../audits/retrodoc-psx-imitations.md), system S15.
 
 A `.sprite` can carry `psx_semi_transparency`, drawn as two entries on disjoint alpha windows. The animated sprite path, the background layers and the free quads use it; `StaticSpriteComponent` does not (see the limitations). All of it is in [sprite-psx-semi-transparency.md](sprite-psx-semi-transparency.md).
 
-> **PSX imitation:** this feature reproduces a PlayStation hardware behaviour (the free textured quad of the PS1, `POLY_FT4`, split along the top-right to bottom-left diagonal, with the PS1 texel rule `floor(u + 1/2)` chosen in `PsxQuad.fx`). See [the review](../audits/retrodoc-review-sprites.md).
+> **PSX imitation:** this feature reproduces a PlayStation hardware behaviour (the free textured quad of the PS1, `POLY_FT4`, split along the top-right to bottom-left diagonal, with the PS1 texel rule `floor(u + 1/2)` chosen in `PsxQuad.fx`). See [the PSX imitations report](../audits/retrodoc-psx-imitations.md), system S15.
 
 `SpriteRendererComponent.DrawPsxQuad` draws a quad of four free vertices; see [the same page](sprite-psx-semi-transparency.md#free-quads).
 

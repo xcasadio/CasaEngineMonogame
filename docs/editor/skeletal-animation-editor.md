@@ -82,7 +82,7 @@ A start-up option exists for automation: `--animation-clip-blend` switches the o
 
 ## Editable properties
 
-> **PSX imitation:** the loop of a clip runs on its loop period, which can be longer than the last keyframe (the case of clips made of PSX frames, such as 18 frames keyed 0..17/30 s). The review (P2) establishes the PSX origin of that data, not an imitation of the console hardware. See [the review](../audits/retrodoc-review-skeletal-animation.md).
+> **PSX imitation:** the loop of a clip runs on its loop period, which can be longer than the last keyframe (the case of clips made of PSX frames, such as 18 frames keyed 0..17/30 s). Entry S14-P2 establishes the PSX origin of that data, not an imitation of the console hardware. See [the PSX imitations report](../audits/retrodoc-psx-imitations.md), entry S14-P2.
 
 The four settings are the rows of the **Playback** category. They are settings of the preview, not data of the asset. A tab starts with the defaults each time its clip is loaded.
 

@@ -35,25 +35,25 @@ Every feature is created by `CasaEngineGame` and is inactive until the game uses
 
 ### Scrolling layers
 
-> **PSX imitation:** this feature reproduces a behaviour of the original game (the scrolling backdrop layers of Alundra: integer parallax, auto-scroll and frame animation advanced one logic tick at a time) and a PlayStation hardware behaviour (the four semi-transparency modes of the GPU, applied to a layer and to its tint). See [the review](../audits/retrodoc-review-backdrop-layers-and-screen-effects.md).
+> **PSX imitation:** this feature reproduces a behaviour of the original game (the scrolling backdrop layers of Alundra: integer parallax, auto-scroll and frame animation advanced one logic tick at a time) and a PlayStation hardware behaviour (the four semi-transparency modes of the GPU, applied to a layer and to its tint). See [the PSX imitations report](../audits/retrodoc-psx-imitations.md), system S18.
 
 A layer is a texture, or a short list of textures for animation, that repeats over a canvas. The game gives the camera scroll each frame; the layer moves by a fraction of it (parallax), may also scroll by itself, and may change picture. An optional full-view tint is drawn with the layers. Service: `game.ScrollingLayerComponent.Service`. Details: [scrolling-layers.md](scrolling-layers.md).
 
 ### Cellular layers
 
-> **PSX imitation:** this feature reproduces a behaviour of the original game (the cellular mode of the backdrop layers of Alundra: cell routines, the C library `rand()` and a fixed 320 x 240 screen) and a PlayStation hardware behaviour (the four semi-transparency modes of the GPU, applied to a layer). See [the review](../audits/retrodoc-review-backdrop-layers-and-screen-effects.md).
+> **PSX imitation:** this feature reproduces a behaviour of the original game (the cellular mode of the backdrop layers of Alundra: cell routines, the C library `rand()` and a fixed 320 x 240 screen) and a PlayStation hardware behaviour (the four semi-transparency modes of the GPU, applied to a layer). See [the PSX imitations report](../audits/retrodoc-psx-imitations.md), system S18.
 
 A layer is a list of cells. Each cell is a rectangle cut from a sheet with its own start position, drift, period and parallax. Four cell types: `Normal`, `ScriptTrack` (draws nothing), `FallRespawn` (falls and comes back at the top at a random abscissa) and `WaveX` (position from a lookup table). Service: `game.CellularLayerComponent.Service`; the random numbers come from `game.CellularLayerComponent.RandomSource`. Details: [cellular-layers.md](cellular-layers.md).
 
 ### Effect quads
 
-> **PSX imitation:** this feature reproduces a PlayStation hardware behaviour (the free textured quad of the PS1, drawn through `SpriteRendererComponent.DrawPsxQuad`). See [the review](../audits/retrodoc-review-backdrop-layers-and-screen-effects.md).
+> **PSX imitation:** this feature reproduces a PlayStation hardware behaviour (the free textured quad of the PS1, drawn through `SpriteRendererComponent.DrawPsxQuad`). See [the PSX imitations report](../audits/retrodoc-psx-imitations.md), system S18.
 
 The game pushes the quads of an effect (sheet, texture window, four corners, mode, sort key). The last pushed list is drawn at each update until the game pushes another. Service: `game.EffectQuadComponent.Service`. Details: [effect-quads.md](effect-quads.md).
 
 ### Screen veil (fade and wipe)
 
-> **PSX imitation:** this feature reproduces a PlayStation hardware behaviour (the additive and subtractive blend modes of the GPU, which the original fades use) and a behaviour of the original game (a fade drawn above the interface, so that it darkens the interface too). See [the review](../audits/retrodoc-review-backdrop-layers-and-screen-effects.md).
+> **PSX imitation:** this feature reproduces a PlayStation hardware behaviour (the additive and subtractive blend modes of the GPU, which the original fades use) and a behaviour of the original game (a fade drawn above the interface, so that it darkens the interface too). See [the PSX imitations report](../audits/retrodoc-psx-imitations.md), system S18.
 
 One colour over the whole view, or over a band that touches an edge (a wipe), with an optional ramp in seconds or in updates, an alpha channel, a blend mode and a layer (below or above the interface). A picture can replace the plain colour. Cutscene and UI screen actions reach the same service. Service: `game.ScreenEffectComponent.Service`. Details: [screen-effects.md](screen-effects.md).
 
@@ -63,7 +63,7 @@ The game gives an `Effect` (a shader). At the end of the rendering of the active
 
 ### Frozen frame
 
-> **PSX imitation:** this feature reproduces a behaviour of the original game (the image shown is the one drawn by the tour before the request). See [the review](../audits/retrodoc-review-backdrop-layers-and-screen-effects.md).
+> **PSX imitation:** this feature reproduces a behaviour of the original game (the image shown is the one drawn by the tour before the request). See [the PSX imitations report](../audits/retrodoc-psx-imitations.md), system S18.
 
 The engine keeps the last composed image of the active view and, when the game asks, shows a copy of it frozen below the veil placed above the interface (the opaque image covers the interface and a veil placed below it). The game releases it. Service: `game.FrozenFrameComponent.Service`. Details: [frozen-frame.md](frozen-frame.md).
 

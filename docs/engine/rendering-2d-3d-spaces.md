@@ -255,7 +255,7 @@ evaluates the contract and returns a `PixelPerfectDegradation` (`ResolutionScale
 
 ## Integer-fit virtual resolution
 
-> **PSX imitation:** this feature reproduces a PlayStation hardware behaviour (a fixed-size picture, as the original game showed, enlarged by a whole factor with point sampling and centred in black bands). See [the review](../audits/retrodoc-review-cameras-and-views.md).
+> **PSX imitation:** this feature reproduces a PlayStation hardware behaviour (a fixed-size picture, as the original game showed, enlarged by a whole factor with point sampling and centred in black bands). See [the PSX imitations report](../audits/retrodoc-psx-imitations.md), system S03.
 
 A 2D game with a fixed logical picture (for example 320 × 240) declares it in the project file:
 

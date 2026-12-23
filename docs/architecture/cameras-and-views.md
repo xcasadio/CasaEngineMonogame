@@ -158,7 +158,7 @@ The order of the two component groups is fixed by `DrawOrder` (`CasaEngineGame.D
 
 ### Virtual resolution
 
-> **PSX imitation:** `IntegerFit` and `BufferedIntegerFit` reproduce a PlayStation hardware behaviour (a fixed-size picture, as the original game showed, enlarged by a whole factor with point sampling and centred in black bands). See [the review](../audits/retrodoc-review-cameras-and-views.md).
+> **PSX imitation:** `IntegerFit` and `BufferedIntegerFit` reproduce a PlayStation hardware behaviour (a fixed-size picture, as the original game showed, enlarged by a whole factor with point sampling and centred in black bands). See [the PSX imitations report](../audits/retrodoc-psx-imitations.md), system S03.
 
 `VirtualResolutionSettings` (project, or the world block composed by `WorldVirtualResolutionState`: size and mode of the world, `ScaleUI` of the project) → `IntegerFit`: `VirtualResolutionLayout.Compute` gives the factor `k` and the cropped image rectangle, which becomes the `BackBufferSurface` rectangle, and the camera gets that size and `Zoom = k`. Buffered modes: `ComputePresentation` gives the `PresentedRect`; the view renders into a `RenderTargetSurface`; the presenter draws it, with point sampling for `BufferedIntegerFit` and `NativeFit`, linear for `BufferedFit`. `ComputeFill` is used by the UI (ADR-0278) to place a screen that fills the view in design pixels.
 

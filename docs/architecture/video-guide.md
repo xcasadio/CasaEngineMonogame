@@ -37,7 +37,7 @@ The player depends on `AudioService` (`CasaEngine.Framework.Audio`), `WavStreamR
 
 ## Responsibilities
 
-> **PSX imitation:** this feature reproduces a PlayStation hardware behaviour (the BS frame format and its halfword bit reader, the DC and AC codes with the MDEC words, dequantisation with the zig-zag scan, the integer IDCT, and the YCbCr to RGB conversion with the macroblock order). See [the review](../audits/retrodoc-review-video-guide.md). The code is written from the public psx-spx description, not from a decompilation; where psx-spx is silent the choice is named "engine choice" in [video.md](../engine/video.md#10-sources-and-conventions). The `.mdecvideo` container and the frame rate fraction are the engine's own format, not a console format.
+> **PSX imitation:** this feature reproduces a PlayStation hardware behaviour (the BS frame format and its halfword bit reader, the DC and AC codes with the MDEC words, dequantisation with the zig-zag scan, the integer IDCT, and the YCbCr to RGB conversion with the macroblock order). See [the PSX imitations report](../audits/retrodoc-psx-imitations.md), system S21. The code is written from the public psx-spx description, not from a decompilation; where psx-spx is silent the choice is named "engine choice" in [video.md](../engine/video.md#10-sources-and-conventions). The `.mdecvideo` container and the frame rate fraction are the engine's own format, not a console format.
 
 | Type | Duty |
 |---|---|

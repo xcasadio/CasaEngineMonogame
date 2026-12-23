@@ -58,7 +58,7 @@ The reserved profiles are built by `PhysicsEngineSettings.CreateDefaultCollision
 
 ### Simulation spaces
 
-> **PSX imitation:** this feature reproduces a PlayStation hardware behaviour (the original engine keeps its positions in 16.16 fixed point and truncates them to the pixel grid only at render time, which `TopDownElevationSimulationSpacePolicy.SnapRenderPosition` reproduces by taking the floor of X and the ceiling of the inverted Y). See [the review](../audits/retrodoc-review-physics-and-collision.md).
+> **PSX imitation:** this feature reproduces a PlayStation hardware behaviour (the original engine keeps its positions in 16.16 fixed point and truncates them to the pixel grid only at render time, which `TopDownElevationSimulationSpacePolicy.SnapRenderPosition` reproduces by taking the floor of X and the ceiling of the inverted Y). See [the PSX imitations report](../audits/retrodoc-psx-imitations.md), system S05.
 
 A world names its policy in the `space_policy` key of the `.world` file (`World.SpacePolicyName`, empty means the project default, `Identity3d`). The name must be set before the world is loaded into a game.
 

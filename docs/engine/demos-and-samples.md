@@ -93,7 +93,7 @@ The table of each theme lists the demos in the order of the main screen. "Guide"
 
 ### 2D and tile maps
 
-> **PSX imitation:** this feature reproduces PlayStation behaviours (scrolling and cellular layers in `Layers2dDemo`; the subtractive veil above the UI in `TileMapDemo`). See [the review](../audits/retrodoc-review-demos-and-samples.md), P4.
+> **PSX imitation:** this feature reproduces PlayStation behaviours (scrolling and cellular layers in `Layers2dDemo`; the subtractive veil above the UI in `TileMapDemo`). See [the PSX imitations report](../audits/retrodoc-psx-imitations.md), entry S33-P4.
 
 | Title | Class | What it shows | Guide |
 | --- | --- | --- | --- |
@@ -111,7 +111,7 @@ The table of each theme lists the demos in the order of the main screen. "Guide"
 
 ### Audio
 
-> **PSX imitation:** this feature reproduces a PlayStation hardware behaviour (the PlayStation SPU, driven through `PsxSpuPort` by the stress test of `AudioDemo`). See [the review](../audits/retrodoc-review-demos-and-samples.md), P1.
+> **PSX imitation:** this feature reproduces a PlayStation hardware behaviour (the PlayStation SPU, driven through `PsxSpuPort` by the stress test of `AudioDemo`). See [the PSX imitations report](../audits/retrodoc-psx-imitations.md), entry S33-P1.
 
 | Title | Class | What it shows | Guide |
 | --- | --- | --- | --- |
@@ -119,7 +119,7 @@ The table of each theme lists the demos in the order of the main screen. "Guide"
 
 ### Engine validation
 
-> **PSX imitation:** this feature reproduces a PlayStation behaviour (the frozen frame of `FrozenFrameDemo`, the image of the previous turn kept and shown as in the original game). See [the review](../audits/retrodoc-review-demos-and-samples.md), P4.
+> **PSX imitation:** this feature reproduces a PlayStation behaviour (the frozen frame of `FrozenFrameDemo`, the image of the previous turn kept and shown as in the original game). See [the PSX imitations report](../audits/retrodoc-psx-imitations.md), entry S33-P4.
 
 These scenes check the engine rather than teach a feature. Two of them (`FrozenFrameDemo` and `ScreenFeedbackDemo`) read their own back buffer and override `Demo.ReadsItsOwnImage`, so the app draws no reminder or help panel over them.
 
@@ -134,7 +134,7 @@ These scenes check the engine rather than teach a feature. Two of them (`FrozenF
 
 ### Content left from removed PSX demos
 
-> **PSX imitation:** this content was made for demos that showed PlayStation semi-transparency and free quads (`BackdropLayersPsxSemiTransparencyDemo`, `BackgroundTintPsxMode0Demo`, `PsxFreeQuadDemo`). See [the review](../audits/retrodoc-review-demos-and-samples.md), P3.
+> **PSX imitation:** this content was made for demos that showed PlayStation semi-transparency and free quads (`BackdropLayersPsxSemiTransparencyDemo`, `BackgroundTintPsxMode0Demo`, `PsxFreeQuadDemo`). See [the PSX imitations report](../audits/retrodoc-psx-imitations.md), entry S33-P3.
 
 `CasaEngine.Demos/Content/PsxBackdropLayers/` holds five PNG files (`background.png`, `cellsheet.png`, `mode0.png`, `mode1.png`, `none.png`) copied to the output by `CasaEngine.Demos.csproj`. The demos that read them were removed (commit `07e354d0b`): no demo of the menu shows them today (D11).
 
@@ -163,7 +163,7 @@ Only `RPGDemo` is a game project, with its code project `CasaEngine.RPGDemo`. Al
 
 #### Video samples
 
-> **PSX imitation:** this feature reproduces a PlayStation hardware behaviour (the MDEC video decoder: the clips are synthetic MDEC streams, `mdecvideo` assets). See [the review](../audits/retrodoc-review-demos-and-samples.md), P2.
+> **PSX imitation:** this feature reproduces a PlayStation hardware behaviour (the MDEC video decoder: the clips are synthetic MDEC streams, `mdecvideo` assets). See [the PSX imitations report](../audits/retrodoc-psx-imitations.md), entry S33-P2.
 
 | Folder | What it shows | Start | README | Guide |
 | --- | --- | --- | --- | --- |
@@ -175,7 +175,7 @@ Only `RPGDemo` is a game project, with its code project `CasaEngine.RPGDemo`. Al
 
 #### Resolution, camera and walk-mesh samples
 
-> **PSX imitation:** this feature reproduces PlayStation behaviours (the virtual resolution at an integer factor with black bands in `BufferedResolutionSample` and `PixelUiSample`; the fixed 30 Hz character step in `WalkMeshSample`). See [the review](../audits/retrodoc-review-demos-and-samples.md), P4.
+> **PSX imitation:** this feature reproduces PlayStation behaviours (the virtual resolution at an integer factor with black bands in `BufferedResolutionSample` and `PixelUiSample`; the fixed 30 Hz character step in `WalkMeshSample`). See [the PSX imitations report](../audits/retrodoc-psx-imitations.md), entry S33-P4.
 
 | Folder | What it shows | Start | README | Guide |
 | --- | --- | --- | --- | --- |

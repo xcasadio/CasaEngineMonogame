@@ -6,7 +6,7 @@
 > **Summary:** `AnimationClip.LoopPeriodSeconds`, the length of one looped cycle when it differs from the clip duration, and what honours it.
 > **Code:** `CasaEngine/Framework/Animations/AnimationClip.cs`, `AnimationClipSampler`, `AnimationClipNode`, `AnimationController`, `AnimationClipAsset`
 
-> **PSX imitation:** the loop period is there for PSX clips whose last keyframe is a distinct frame (18 PSX frames keyed 0..17/30 s, as this page says below): it adapts the engine to that data and does not reproduce hardware. See [the review](../audits/retrodoc-review-skeletal-animation.md).
+> **PSX imitation:** the loop period is there for PSX clips whose last keyframe is a distinct frame (18 PSX frames keyed 0..17/30 s, as this page says below): it adapts the engine to that data and does not reproduce hardware. See [the PSX imitations report](../audits/retrodoc-psx-imitations.md), system S14.
 
 `AnimationClip.DurationSeconds` is the time of the last keyframe (or the explicit duration passed
 to the constructor): the clip's playable range is `[0, DurationSeconds]`.

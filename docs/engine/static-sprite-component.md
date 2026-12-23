@@ -54,7 +54,7 @@ A `color` without one of the four keys, with a non-integer or a value outside 0.
 
 ## Draw order of a blended sprite
 
-> **PSX imitation:** this feature reproduces a PlayStation hardware behaviour (the average, additive and subtractive blend modes of the PSX GPU). See [the review](../audits/retrodoc-review-sprites.md).
+> **PSX imitation:** this feature reproduces a PlayStation hardware behaviour (the average, additive and subtractive blend modes of the PSX GPU). See [the PSX imitations report](../audits/retrodoc-psx-imitations.md), system S15.
 
 - `Opaque` (the default) keeps the plain draw path, with `Color` as the tint.
 - Any other mode applies to the whole sprite. The per-texel semi-transparency of `SpriteData.PsxSemiTransparency` ([sprite-psx-semi-transparency.md](sprite-psx-semi-transparency.md)) is a separate path and is not tied to `blend_mode`; `StaticSpriteComponent` does not use it (D11 of [the review](../audits/retrodoc-review-sprites.md)).

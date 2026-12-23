@@ -214,7 +214,7 @@ Key points:
 
 ## Per-sprite blend mode on the sorted path
 
-> **PSX imitation:** this feature reproduces a PlayStation hardware behaviour (the "Average", additive and subtractive blend modes of the PSX GPU, and its per-texel semi-transparency rates). See [the review](../audits/retrodoc-review-sprites.md) (P1 and P4).
+> **PSX imitation:** this feature reproduces a PlayStation hardware behaviour (the "Average", additive and subtractive blend modes of the PSX GPU, and its per-texel semi-transparency rates). See [the PSX imitations report](../audits/retrodoc-psx-imitations.md), entries S15-P1 and S15-P4.
 
 `SpriteRendererComponent` accepts a `SpriteBlendMode` (`CasaEngine/Framework/Rendering/Depth/SpriteBlendMode.cs`) per sprite on its sorted path (that of the overlay, the dynamically sorted layers and the Y-sorted sprites):
 

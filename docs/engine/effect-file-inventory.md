@@ -10,7 +10,7 @@ This inventory distinguishes material-facing shaders from debug and utility shad
 
 ## Effect files (`.fx`)
 
-> **PSX imitation:** this feature reproduces a PlayStation hardware behaviour (the free `POLY_FT4` quad with the PS1 texel rule, `PsxQuad.fx`). See [the review](../audits/retrodoc-review-sprites.md) (P3).
+> **PSX imitation:** this feature reproduces a PlayStation hardware behaviour (the free `POLY_FT4` quad with the PS1 texel rule, `PsxQuad.fx`). See [the PSX imitations report](../audits/retrodoc-psx-imitations.md), entry S15-P3.
 
 | File | Type | Current consumers | Role | Refactor risk |
 | --- | --- | --- | --- | --- |

@@ -75,7 +75,7 @@ The only `Dynamic` body writes the transform of the parent back (`PhysicsBaseCom
 
 ### Simulation space policy
 
-> **PSX imitation:** this feature reproduces a PlayStation hardware behaviour (the original engine keeps its positions in 16.16 fixed point and truncates them to the pixel grid only at render time, which `SnapRenderPosition` of the `TopDownElevation` policy reproduces by taking the floor of X and the ceiling of the inverted Y). See [the review](../audits/retrodoc-review-physics-and-collision.md).
+> **PSX imitation:** this feature reproduces a PlayStation hardware behaviour (the original engine keeps its positions in 16.16 fixed point and truncates them to the pixel grid only at render time, which `SnapRenderPosition` of the `TopDownElevation` policy reproduces by taking the floor of X and the ceiling of the inverted Y). See [the PSX imitations report](../audits/retrodoc-psx-imitations.md), system S05.
 
 [SimulationSpacePolicy](../../CasaEngine/Engine/Physics/SimulationSpacePolicy.cs) is a base class with four subclasses, named by `SimulationSpacePolicyNames`:
 

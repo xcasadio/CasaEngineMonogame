@@ -158,7 +158,7 @@ Each change is one entry of the editor history, in the context of the tab (`Edit
 
 ## Limitations
 
-> **PSX imitation:** this feature reproduces a PlayStation hardware behaviour (the `Corners` track draws a part as a free four-vertex textured quad, POLY_FT4, of the GPU). See [the review](../audits/retrodoc-review-animation2d.md).
+> **PSX imitation:** this feature reproduces a PlayStation hardware behaviour (the `Corners` track draws a part as a free four-vertex textured quad, POLY_FT4, of the GPU). See [the PSX imitations report](../audits/retrodoc-psx-imitations.md), system S16.
 
 - **Any change erases the collision keyframes (D1, blocking).** After the first change recorded by the history, the animation in memory is reloaded from a snapshot (`ApplyHistorySnapshot`), and the snapshot (`SerializeAnimationData`) has no `collision_keyframes`. The next save writes the file without them. 63 of the 64 `.anim2d` files of `Projects/RPGDemo` have a non-empty `collision_keyframes` (counted with `jq`), so they are exposed to it. Established by reading the code; not run on a file that has collision keyframes. See [the review](../audits/retrodoc-review-animation2d.md).
 - **The `Corners` track and the collision keyframes are not editable and not shown.** The `Corners` track is kept by the snapshot and the save; it exists only through an import ([ADR-0069](../decisions/0069-anim2d-corner-track-draws-a-part-as-a-free-psx-quad.md)).

@@ -176,7 +176,7 @@ Three paths do not follow this order:
 
 An entry whose owner asked for the screen texel snap but has no screen grid is drawn on the plain path after one warning per owner (`WarnNoScreenGrid`).
 
-> **PSX imitation:** this feature reproduces a PlayStation hardware behaviour (the average, additive and subtractive semi-transparency blends of the PSX GPU, used as the three non-opaque `SpriteBlendMode` values). See [the review](../audits/retrodoc-review-sprites.md) (P4).
+> **PSX imitation:** this feature reproduces a PlayStation hardware behaviour (the average, additive and subtractive semi-transparency blends of the PSX GPU, used as the three non-opaque `SpriteBlendMode` values). See [the PSX imitations report](../audits/retrodoc-psx-imitations.md), entry S15-P4.
 
 The review notes that these modes are also generic: only their naming ties them to the PSX.
 
@@ -238,17 +238,17 @@ Steps and symbols:
 
 **Two entries per PSX sprite.** A sprite or a raw texture drawn with a `SpritePsxSemiTransparency` other than `None` is queued as two entries with the same key and Z: the opaque texels (raw alpha in `(0.75 ; 1]`) with the opaque blend state, then the texels flagged STP (raw alpha in `(0.25 ; 0.75]`) with the blend state of the mode (`GetPsxBlendMode`: `Mode0` average, `Mode2` subtractive, `Mode1` and `Mode3` additive). `Mode3` replaces the colour of the second entry with `(64, 64, 64)`. The alpha window is tested in the pixel shader on the sampled alpha, with the point sampling the renderer sets. The mode is read from the `psx_semi_transparency` key of the `.sprite`. The same split is written in three places: `DrawSprite(Sprite, ..., SpritePsxSemiTransparency)`, `DrawPsxQuadCore`, and the internal `DrawSprite(Texture2D, ..., SpritePsxSemiTransparency)`. See [the review](../audits/retrodoc-review-sprites.md) (X7).
 
-> **PSX imitation:** this feature reproduces a PlayStation hardware behaviour (the four semi-transparency rates ABR 0 to 3, applied to the texels flagged STP and stored at alpha 128). See [the review](../audits/retrodoc-review-sprites.md) (P1).
+> **PSX imitation:** this feature reproduces a PlayStation hardware behaviour (the four semi-transparency rates ABR 0 to 3, applied to the texels flagged STP and stored at alpha 128). See [the PSX imitations report](../audits/retrodoc-psx-imitations.md), entry S15-P1.
 
-> **PSX imitation:** this feature reproduces a PlayStation hardware behaviour (mode 3 draws the front colour at a quarter, with no tint per entity). See [the review](../audits/retrodoc-review-sprites.md) (P2).
+> **PSX imitation:** this feature reproduces a PlayStation hardware behaviour (mode 3 draws the front colour at a quarter, with no tint per entity). See [the PSX imitations report](../audits/retrodoc-psx-imitations.md), entry S15-P2.
 
-> **PSX imitation:** this feature reproduces a PlayStation hardware behaviour (the per-texel semi-transparency of the background layers of the original, through the internal raw-texture overload used by the layers). See [the review](../audits/retrodoc-review-sprites.md) (P5).
+> **PSX imitation:** this feature reproduces a PlayStation hardware behaviour (the per-texel semi-transparency of the background layers of the original, through the internal raw-texture overload used by the layers). See [the PSX imitations report](../audits/retrodoc-psx-imitations.md), entry S15-P5.
 
 `StaticSpriteComponent` does not use this path: `Submit` passes no PSX mode, so a `.sprite` that carries `psx_semi_transparency` is drawn by a `StaticSpriteComponent` on the plain path. Whether this is intended is an open question of the review (D11). The entries that use the PSX modes are those of the animated sprite, the background layers and the effect quads.
 
 **Free quads.** `DrawPsxQuad` queues a quad of four free corners (top-left, top-right, bottom-left, bottom-right of the texture window) with the `PsxQuad` flag and `NoCull`. `QueuePsxQuad` stores the corners in the vertex slots so that the shared index buffer draws the triangles along the top-right to bottom-left diagonal, shifts the texture coordinates by `PsxQuadTexelShift` (half a texel plus 1/4096), and centres the quad on the mean of its corners. `PosePsxQuadFrame` gives `PsxQuad.fx` the view-projection, a half-pixel offset and the factor `Scale` read from the projection and the viewport width. The pixel shader chooses the texel itself with `floor`, and reads at the texel centre, so the sampler does not decide.
 
-> **PSX imitation:** this feature reproduces a PlayStation hardware behaviour (the free textured quad `POLY_FT4` of the PS1, its top-left coverage rule and its texel rule `floor(u + 1/2)`). See [the review](../audits/retrodoc-review-sprites.md) (P3).
+> **PSX imitation:** this feature reproduces a PlayStation hardware behaviour (the free textured quad `POLY_FT4` of the PS1, its top-left coverage rule and its texel rule `floor(u + 1/2)`). See [the PSX imitations report](../audits/retrodoc-psx-imitations.md), entry S15-P3.
 
 **Screen texel snap.** When `StaticSpriteComponent.ScreenTexelSnap` is set, `Submit` passes the component as `screenTexelOwner`. At draw time `TryComputeScreenGrid` calls `ScreenTexelGrid.TryCompute` (along the component chain and the camera when the owner is a `SceneComponent`), and `DrawScreenTexelEntry` gives `ScreenTexelSprite.fx` the grid origin and texel size; the shader chooses the texel from the pixel centre with `floor(... + 1/4096)` and reads it with `tex2Dlod`. The mechanism is described by ADR-0301.
 

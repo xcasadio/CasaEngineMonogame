@@ -31,7 +31,7 @@ No OpenSpec spec covers skeletal animation: `openspec/specs/` holds none for it.
 
 ### Loop period
 
-> **PSX imitation:** the loop period is there for PSX clips whose last keyframe is a distinct frame (18 PSX frames keyed 0..17/30 s, per [animation-clip-loop-period.md](animation-clip-loop-period.md)): it adapts the engine to that data and does not reproduce hardware. See [the review](../audits/retrodoc-review-skeletal-animation.md).
+> **PSX imitation:** the loop period is there for PSX clips whose last keyframe is a distinct frame (18 PSX frames keyed 0..17/30 s, per [animation-clip-loop-period.md](animation-clip-loop-period.md)): it adapts the engine to that data and does not reproduce hardware. See [the PSX imitations report](../audits/retrodoc-psx-imitations.md), system S14.
 
 `AnimationClip.LoopPeriodSeconds` is the length of one looped cycle. It equals the duration unless the clip says otherwise (`loop_period_seconds` in the file, or `WithLoopPeriod`). The rules are in [animation-clip-loop-period.md](animation-clip-loop-period.md).
 
@@ -54,7 +54,7 @@ No OpenSpec spec covers skeletal animation: `openspec/specs/` holds none for it.
 
 ### Foot lock
 
-> **PSX imitation:** the default `LockVertical = false` of the foot lock is set for locomotion clips of PlayStation-era games, whose feet bob a few units during a stance (comments of `FootLockController` and `FootLockSettings`): it adapts the engine to that data and does not reproduce hardware. See [the review](../audits/retrodoc-review-skeletal-animation.md).
+> **PSX imitation:** the default `LockVertical = false` of the foot lock is set for locomotion clips of PlayStation-era games, whose feet bob a few units during a stance (comments of `FootLockController` and `FootLockSettings`): it adapts the engine to that data and does not reproduce hardware. See [the PSX imitations report](../audits/retrodoc-psx-imitations.md), system S14.
 
 `FootLockController` pins the ankle of a stance foot to the world position it had when its contact started, through the two-bone IK, with a blend in and a blend out. Details, settings and limits: [animation-foot-lock.md](animation-foot-lock.md).
 

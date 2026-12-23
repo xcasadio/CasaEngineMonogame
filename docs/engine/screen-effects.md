@@ -119,7 +119,7 @@ There are two ways to fade the screen:
 
 ## 3. `ScreenEffectComponent`: the render slot and the placement formula
 
-> **PSX imitation:** this feature reproduces a behaviour of the original game (a fade drawn above the interface, so that it darkens the interface too: the warp fade of Alundra darkening its life gauge, as the comment of `ScreenEffectLayer.AboveUI` says). See [the review](../audits/retrodoc-review-backdrop-layers-and-screen-effects.md).
+> **PSX imitation:** this feature reproduces a behaviour of the original game (a fade drawn above the interface, so that it darkens the interface too: the warp fade of Alundra darkening its life gauge, as the comment of `ScreenEffectLayer.AboveUI` says). See [the PSX imitations report](../audits/retrodoc-psx-imitations.md), system S18.
 
 `RenderPass2D.ScreenEffects = 750`, between `Effects` (500) and `UI` (1000): above all the scene/effects, below the UI **by default** (`ScreenEffectService.Layer == ScreenEffectLayer.BelowUI`, the default value). When `Layer == ScreenEffectLayer.AboveUI`, the component no longer submits the quad in its `Update` but registers as a post-interface overlay (`IPostUIOverlay`, default order `PostUIOverlayOrder.Default`) on the active view, as long as `Service.Active` is true (unregistered as soon as the layer changes, the effect turns off or the active view changes): `DefaultUICompositionService.Compose` draws it after `UIView.Draw()`, submitting to the sprite renderer then flushing it at once, never leaving a queue from one frame to the next (ADR-0033). No view pipeline and no pass is modified by this mode.
 
@@ -141,7 +141,7 @@ The scissor rectangle is resolved by `Update` under the same guard as the 1x1 pi
 
 ## 4. Blending: `SpriteBlendMode.Additive` / `.Subtractive`
 
-> **PSX imitation:** this feature reproduces a PlayStation hardware behaviour (the additive and subtractive blend modes of the PSX GPU, which the original fades use, saturated per channel). See [the review](../audits/retrodoc-review-backdrop-layers-and-screen-effects.md).
+> **PSX imitation:** this feature reproduces a PlayStation hardware behaviour (the additive and subtractive blend modes of the PSX GPU, which the original fades use, saturated per channel). See [the PSX imitations report](../audits/retrodoc-psx-imitations.md), system S18.
 
 Exact formulas of the PSX GPU (per channel, saturated), in addition to the existing `Opaque`/`AlphaBlend` states:
 

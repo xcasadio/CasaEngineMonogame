@@ -54,13 +54,13 @@ When the clip has collision keyframes, the component keeps the ghost bodies of t
 
 ### Corner track and PSX quads
 
-> **PSX imitation:** this feature reproduces a PlayStation hardware behaviour (the free four-vertex textured quad, `POLY_FT4`, and the semi-transparency modes of the PS1 GPU). See [the review](../audits/retrodoc-review-animation2d.md).
+> **PSX imitation:** this feature reproduces a PlayStation hardware behaviour (the free four-vertex textured quad, `POLY_FT4`, and the semi-transparency modes of the PS1 GPU). See [the PSX imitations report](../audits/retrodoc-psx-imitations.md), system S16.
 
 A part whose `Corners` track is active is drawn as a free quad, not as a rectangle: four corner offsets in pixels (y up) from the part position, and a source offset that moves the sprite window. A disabled or absent key puts the part back to a rectangle. For a quad part the rotation and flips of the part and the `SpriteEffect` of the component are ignored. The track has no editor in the timeline; it exists in files that were imported. A sprite that carries a PSX semi-transparency mode keeps it when drawn by a part only if the entity has a `DepthSortable2DComponent`; without that component the part is drawn opaque, whether it is a rectangle or a quad (`AnimatedSpriteComponent.DrawComposedAnimation` and `DrawCornerQuad`; the code comment says the z-order path stays opaque). Whether this is intended is a question for the author. The key fields are in the format reference; the drawing rules are in [sprite-psx-semi-transparency.md](sprite-psx-semi-transparency.md) and [ADR-0069](../decisions/0069-anim2d-corner-track-draws-a-part-as-a-free-psx-quad.md).
 
 ### Logical clock of animation ends
 
-> **PSX imitation:** this feature reproduces a behaviour of the original game (the fixed 50 Hz integer tick of the Alundra port). See [the review](../audits/retrodoc-review-animation2d.md).
+> **PSX imitation:** this feature reproduces a behaviour of the original game (the fixed 50 Hz integer tick of the Alundra port). See [the PSX imitations report](../audits/retrodoc-psx-imitations.md), system S16.
 
 By default the end of an animation is raised by the real-time update. A game that simulates on a fixed integer tick can turn on a second clock: `SetLogicalTickRate(ticksPerSecond)` (0 turns it off, the default) and then `AdvanceLogicalTicks(ticks)` from its own tick. While the clock is on, only `AdvanceLogicalTicks` raises `AnimationFinished` and `AnimationLooped`, at the exact tick. Images, bounds, collision keyframes and authored events stay on real time, so the two clocks can differ by about one tick.
 

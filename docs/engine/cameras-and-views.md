@@ -74,7 +74,7 @@ A `RenderTargetSurface` is a surface that is a `RenderTarget2D`. A view that use
 
 ### Virtual resolution
 
-> **PSX imitation:** `IntegerFit` and `BufferedIntegerFit` reproduce a PlayStation hardware behaviour (a fixed-size picture, as the original game showed, enlarged by a whole factor with point sampling and centred in black bands). See [the review](../audits/retrodoc-review-cameras-and-views.md).
+> **PSX imitation:** `IntegerFit` and `BufferedIntegerFit` reproduce a PlayStation hardware behaviour (a fixed-size picture, as the original game showed, enlarged by a whole factor with point sampling and centred in black bands). See [the PSX imitations report](../audits/retrodoc-psx-imitations.md), system S03.
 
 A project or a world declares a logical picture size; the engine fits it in the window. Four modes (`VirtualResolutionMode`):
 

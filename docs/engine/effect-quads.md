@@ -6,7 +6,7 @@
 > **Summary:** `EffectQuadService` and `EffectQuadComponent` draw, every frame, a list of free PS1 quads pushed by the game through `SpriteRendererComponent.DrawPsxQuad`; the document covers the quad value, the service, the component and limits.
 > **Code:** `CasaEngine/Framework/Rendering/EffectQuads/EffectQuadService.cs`, `EffectQuad.cs`, `CasaEngine/Framework/Application/Components/EffectQuadComponent.cs`
 
-> **PSX imitation:** this feature reproduces a PlayStation hardware behaviour (the free textured quad of the PS1, drawn through `SpriteRendererComponent.DrawPsxQuad`). See [the review](../audits/retrodoc-review-backdrop-layers-and-screen-effects.md).
+> **PSX imitation:** this feature reproduces a PlayStation hardware behaviour (the free textured quad of the PS1, drawn through `SpriteRendererComponent.DrawPsxQuad`). See [the PSX imitations report](../audits/retrodoc-psx-imitations.md), system S18.
 
 The engine side of the effects of the Alundra port (ADR-0071): a game pushes, every drawn frame, a list of **free PS1 quads** with their
 sheet, raw texture window, four world corners, PSX mode and sort key, and the engine draws them through

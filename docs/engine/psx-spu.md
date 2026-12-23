@@ -6,7 +6,7 @@
 > **Summary:** A software PlayStation sound processing unit (24 voices, ADPCM, ADSR, reverb) driven by register writes from the game thread and mixed by the software audio backend. The document covers what it emulates, its tables, usage, threading bounds and known accuracy limits.
 > **Code:** `CasaEngine/Framework/Audio/Psx/` (`PsxSpu`, `PsxSpuPort`, `PsxSpuHardwareTables`, `IPsxSpuHost`), `AudioService.TryCreatePsxSpu`
 
-> **PSX imitation:** this feature reproduces a PlayStation hardware behaviour (the sound processing unit: ADPCM voices, ADSR, pitch counter and modulation, noise generator, reverb unit, Gaussian interpolation, register-write hosting). See [the review](../audits/retrodoc-review-audio.md).
+> **PSX imitation:** this feature reproduces a PlayStation hardware behaviour (the sound processing unit: ADPCM voices, ADSR, pitch counter and modulation, noise generator, reverb unit, Gaussian interpolation, register-write hosting). See [the PSX imitations report](../audits/retrodoc-psx-imitations.md), system S20.
 
 A software PlayStation sound processing unit in the engine (`CasaEngine.Framework.Audio.Psx`, ADR-0058). A game
 drives it with register writes from the game thread, as a PlayStation sound driver would, and hears it mixed with the

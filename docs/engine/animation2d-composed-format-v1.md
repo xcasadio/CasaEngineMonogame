@@ -70,7 +70,7 @@ confirmed from source, the passage is marked `Unverified`.
 
 ### Corner track (`Property == Corners`, ADR-0069)
 
-> **PSX imitation:** this feature reproduces a PlayStation hardware behaviour (the free four-vertex textured quad, `POLY_FT4`). See [the review](../audits/retrodoc-review-animation2d.md).
+> **PSX imitation:** this feature reproduces a PlayStation hardware behaviour (the free four-vertex textured quad, `POLY_FT4`). See [the PSX imitations report](../audits/retrodoc-psx-imitations.md), system S16.
 
 A part whose corner track is active is drawn as a free quad (four free vertices, the way the PS1
 draws its images) instead of a rectangle. One key:
@@ -241,7 +241,7 @@ precomputed `DurationSeconds` and `AnimationType`.
 
 ## Two clocks: rendering and logical ends (`AnimatedSpriteComponent`, ADR-0046)
 
-> **PSX imitation:** this feature reproduces a behaviour of the original game (the fixed 50 Hz integer tick of the Alundra port). See [the review](../audits/retrodoc-review-animation2d.md).
+> **PSX imitation:** this feature reproduces a behaviour of the original game (the fixed 50 Hz integer tick of the Alundra port). See [the PSX imitations report](../audits/retrodoc-psx-imitations.md), system S16.
 
 An animation played by `AnimatedSpriteComponent` has two clocks.
 

@@ -55,7 +55,7 @@ measured at ~0, vertical target frozen at the pinned height). Attached, the comp
 
 ## Settings
 
-> **PSX imitation:** the default `LockVertical = false` is set for locomotion clips of PSX-era games, whose feet bob a few units during a stance (comments of `FootLockController` and `FootLockSettings`): it adapts the engine to that data and does not reproduce hardware. See [the review](../audits/retrodoc-review-skeletal-animation.md).
+> **PSX imitation:** the default `LockVertical = false` is set for locomotion clips of PSX-era games, whose feet bob a few units during a stance (comments of `FootLockController` and `FootLockSettings`): it adapts the engine to that data and does not reproduce hardware. See [the PSX imitations report](../audits/retrodoc-psx-imitations.md), system S14.
 
 - `BlendInSeconds` / `BlendOutSeconds`: weight ramps on contact rising/falling edges (defaults 0.08 s and 0.12 s).
 - `MaxLockDistance` (entity world units, default 60): drift of the animated ankle from the pin beyond which the

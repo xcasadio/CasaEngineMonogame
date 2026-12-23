@@ -80,7 +80,7 @@ flowchart LR
 
 ## Update and render order
 
-> **PSX imitation:** this feature reproduces the logic clock of the original game (Alundra): ticks accumulated from real time, run whole, with a cap per frame. See [the review](../audits/retrodoc-review-character-motion.md).
+> **PSX imitation:** this feature reproduces the logic clock of the original game (Alundra): ticks accumulated from real time, run whole, with a cap per frame. See [the PSX imitations report](../audits/retrodoc-psx-imitations.md), system S06.
 
 The order is fixed in code, in `WorldRuntimeSystems.Update` and `CharacterMotionSystem.RunStep`. For the frame (`World.Update`, also see [application-and-game-loop.md](application-and-game-loop.md)):
 
@@ -141,7 +141,7 @@ flowchart LR
 
 ### The field stage of a footprint step
 
-> **PSX imitation:** this feature reproduces behaviours of the original game (Alundra): the far edge of a collision box exclusive by one 16.16 fixed-point unit, and a blocked step that advances to the contact, testing an entity before the terrain cell. See [the review](../audits/retrodoc-review-character-motion.md).
+> **PSX imitation:** this feature reproduces behaviours of the original game (Alundra): the far edge of a collision box exclusive by one 16.16 fixed-point unit, and a blocked step that advances to the contact, testing an entity before the terrain cell. See [the PSX imitations report](../audits/retrodoc-psx-imitations.md), system S06.
 
 In the footprint and triangle mover modes, `MoveWithCollisions` first calls `ResolveHorizontalDisplacementAgainstField`: per axis (h1, then h2), `IsCandidateBlocked` asks the obstacle probe with the candidate root, then the field at the four corners of the footprint (`CharacterFootprint.GetCorners`, whose far corners are decremented by one ULP). A blocked axis goes to `AdvanceBlockedAxisToContact`: a one-ULP pre-probe, 24 bisection iterations on the position of the root, then a final check that steps back up to four ULPs. The sweep stage follows (up to 3 iterations, step offset, slide). In triangle mover mode the field moves the circle once instead of the corner test.
 

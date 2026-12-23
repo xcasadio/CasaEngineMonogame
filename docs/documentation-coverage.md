@@ -7,7 +7,7 @@ Living tracker of the documentation of CasaEngine: one row per system, updated i
 - **Implementation**: `in use` (tests or a demo exercise the system; a lone TODO, empty body or `[Obsolete]` goes to the known limits), `partial` (part of the API of the system throws `NotImplementedException`), `unverified` (neither test nor demo found, or nothing launched).
 - **Engine guide, Editor guide, Architecture, Tutorial**: `verified`, `incomplete`, `outdated`, `missing`, `n/a`. A document is `verified` once the independent verification returned `CONFIRMED` on it; every existing document starts as `incomplete`, until its system is documented.
 - **Verification**: the values of the `Verification` header line reached by the documents of the system (`code`, `build`, `tests`, `demo`, `editor`, `manual check missing`). Empty until the system is documented.
-- **PSX imitation**: `established` when the code, a comment, a document or an ADR names the PSX, the decompilation, or the original game or engine for a feature of the system; `suspected` when a behaviour only looks like it; `none` otherwise. A starting value is confirmed or discarded by the review of the system.
+- **PSX imitation**: `established` when the code, a comment, a document or an ADR names the PSX, the decompilation, or the original game or engine for a feature of the system; `suspected` when a behaviour only looks like it; `none` otherwise. A starting value is confirmed or discarded by the review of the system. The global report [audits/retrodoc-psx-imitations.md](audits/retrodoc-psx-imitations.md) lists every established imitation and every hypothesis, by system.
 - **Review audit**: the review audit of the system in `docs/audits/`, once written.
 
 ## Systems

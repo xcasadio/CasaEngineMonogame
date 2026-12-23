@@ -37,7 +37,7 @@ Play short sounds, looped sounds and long music in a game, route them through na
 
 ### PlayStation SPU
 
-> **PSX imitation:** this feature reproduces a PlayStation hardware behaviour (the sound processing unit: ADPCM voices, ADSR, pitch modulation, noise, reverb, register writes). See [the review](../audits/retrodoc-review-audio.md).
+> **PSX imitation:** this feature reproduces a PlayStation hardware behaviour (the sound processing unit: ADPCM voices, ADSR, pitch modulation, noise, reverb, register writes). See [the PSX imitations report](../audits/retrodoc-psx-imitations.md), system S20.
 
 A game that ports PlayStation sound drivers can create a software SPU on the software backend and drive it with register writes: `AudioService.TryCreatePsxSpu`. Described in [psx-spu.md](psx-spu.md). There is no sequencer.
 

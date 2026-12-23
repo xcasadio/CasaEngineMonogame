@@ -83,7 +83,7 @@ flowchart TD
 
 ### Simulation space policies
 
-> **PSX imitation:** this feature reproduces a PlayStation hardware behaviour (the original engine keeps its positions in 16.16 fixed point and truncates them to the pixel grid only at render time, which `TopDownElevationSimulationSpacePolicy.SnapRenderPosition` reproduces by taking the floor of X and the ceiling of the inverted Y). See [the review](../audits/retrodoc-review-physics-and-collision.md).
+> **PSX imitation:** this feature reproduces a PlayStation hardware behaviour (the original engine keeps its positions in 16.16 fixed point and truncates them to the pixel grid only at render time, which `TopDownElevationSimulationSpacePolicy.SnapRenderPosition` reproduces by taking the floor of X and the ceiling of the inverted Y). See [the PSX imitations report](../audits/retrodoc-psx-imitations.md), system S05.
 
 `SimulationSpacePolicy` has four subclasses, named by `SimulationSpacePolicyNames`: `Identity3dSimulationSpacePolicy`, `Planar2dSimulationSpacePolicy`, `TopDownElevationSimulationSpacePolicy` and `Identity3dZUpSimulationSpacePolicy`. Their effects (up axis, default constraints, render position) are tabulated in [the engine guide](../engine/physics-and-collision.md). The backend itself has no notion of 2D: `Planar2d` works through `PhysicsDefinition.LinearFactor`, which the integrator callbacks and the post-step clamp apply, and `AngularFactor`, which is baked once into the inverse inertia of a dynamic body at creation. The mapping to a render position is used only by `RenderProjectionComponent`, `CollisionMeshComponent` (to compute a render extent) and the editor's `ViewportUpAxisResolver`; the bodies always read the logical pose.
 

@@ -34,7 +34,7 @@ cp -r Projects/SpriteDrawOrderSample <copy>/
 
 ## Ordered steps
 
-> **PSX imitation:** this feature reproduces a PlayStation hardware behaviour (the additive blend mode of the PSX GPU). See [the review](../audits/retrodoc-review-sprites.md).
+> **PSX imitation:** this feature reproduces a PlayStation hardware behaviour (the additive blend mode of the PSX GPU). See [the PSX imitations report](../audits/retrodoc-psx-imitations.md), system S15.
 
 1. Run the sample on the copy, from the repository root.
 

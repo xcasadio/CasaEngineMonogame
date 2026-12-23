@@ -6,7 +6,7 @@
 > **Summary:** `FrozenFrameService` and `FrozenFrameComponent` keep the last composed frame of the active view and show it frozen below the screen effect veil; the document covers the interface, the capture contract, release duty, overlay order and limits.
 > **Code:** `CasaEngine/Framework/Rendering/FrozenFrames/FrozenFrameService.cs`, `CasaEngine/Framework/Application/Components/FrozenFrameComponent.cs`, `FrameRetention`, `FrameCapturePlanner`
 
-> **PSX imitation:** this feature reproduces a behaviour of the original game (the image shown is the one drawn by the tour before the request, user interface and veils included). See [the review](../audits/retrodoc-review-backdrop-layers-and-screen-effects.md).
+> **PSX imitation:** this feature reproduces a behaviour of the original game (the image shown is the one drawn by the tour before the request, user interface and veils included). See [the PSX imitations report](../audits/retrodoc-psx-imitations.md), system S18.
 
 The engine keeps the last composed frame of the active view and can show it frozen, below the screen effect veil. **Engine = mechanism,
 game DLL = policy**: the engine decides nothing about when to freeze; the game asks, shows and releases. The option (`RetainLastFrame`) is off by default and

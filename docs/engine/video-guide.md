@@ -8,7 +8,7 @@
 
 ## Objective
 
-> **PSX imitation:** this feature reproduces a PlayStation hardware behaviour (the BS frame format and its bit reader, the DC and AC codes and MDEC words, dequantisation with the zig-zag scan, the integer IDCT, and the YCbCr to RGB conversion with the macroblock order). See [the review](../audits/retrodoc-review-video-guide.md). The frame rate is not an imitation: it is a field of the engine's own container.
+> **PSX imitation:** this feature reproduces a PlayStation hardware behaviour (the BS frame format and its bit reader, the DC and AC codes and MDEC words, dequantisation with the zig-zag scan, the integer IDCT, and the YCbCr to RGB conversion with the macroblock order). See [the PSX imitations report](../audits/retrodoc-psx-imitations.md), system S21. The frame rate is not an imitation: it is a field of the engine's own container.
 
 Play a pre-encoded film in a game, either as a sprite or a background of a world, or inside a data-driven UI screen. The film is stored as a `.mdecvideo` file, a container of PlayStation MDEC pictures with an optional WAV sound track ([ADR-0128](../decisions/0128-the-engine-plays-mdec-videos-through-a-video-element.md)). The decoder is written from the public psx-spx description, not from a decompilation.
 
