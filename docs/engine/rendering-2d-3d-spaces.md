@@ -35,6 +35,8 @@ RenderPipeline / RenderView                    ordre des passes
 `Renderer2DComponent` et MGUI dessinent en coordonnées écran (pixels, `ZOrder` de 0 à 1), sans
 matrice vue/projection de scène.
 
+The queue of `Renderer2DComponent` is a screen-space layer of each view (ADR-0391): the composition of the view draws it at `Renderer2DComponent.ScreenLayerOrder`, 200 by default, above the screen effect veil (100) and under the interface (`RenderView.InterfaceOrder`, 1000). See [screen-effects.md](screen-effects.md) §3.1.
+
 Réservé à l'UI et au HUD. **Ne pas y router une tilemap** : la map perdrait le culling, les chunks
 statiques, la profondeur par layer et la cohabitation avec les entities du monde.
 
@@ -417,8 +419,8 @@ Une seule vue, un seul `World.Draw`, deux résolutions (`LayeredViewPipeline`, b
 4. les autres renderers sont vidés dans la cible native avec le cadre natif et la même projection (une projection
    perspective ne dépend que du rapport largeur/hauteur, que le facteur entier garde) : maillages et leur file
    transparente, puis, à la place des sprites, leurs entrées translucides (ADR-0170) et `IgnoresDepth` (ADR-0034), à la
-   résolution native, puis particules, lignes 3D, halos, `Renderer2DComponent` et tout renderer ajouté par un projet ;
-5. l'interface est composée dans la cible native, au-dessus de la 3D ; la passe plein écran (portées `View` et `Window`) et
+   résolution native, puis particules, lignes 3D, halos et tout renderer ajouté par un projet ;
+5. l'interface est composée dans la cible native, au-dessus de la 3D, avec les couches d'écran de la vue dans leur ordre, dont la couche 2D de `Renderer2DComponent` (ADR-0391) ; la passe plein écran (portées `View` et `Window`) et
    la présentation sont celles de `NativeFit`.
 
 Un maillage derrière une couche 2D opaque est caché par elle, coupé sur ses pixels virtuels ; devant une couche de fond, il

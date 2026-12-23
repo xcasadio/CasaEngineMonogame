@@ -1,8 +1,8 @@
 # Effets d'écran CasaEngine — fondu / teinte plein écran
 
 > **Status:** Implemented
-> **Verified against:** `e7625543e`
-> **Summary:** `ScreenEffectService` and `ScreenEffectComponent` draw a full-screen tint, a band anchored to an edge (wipe), or a transition through a greyscale mask, with an optional fade (seconds or frames, alpha, additive/subtractive blend, below or above the UI); the document covers their use, cutscene and UI actions, and limits.
+> **Verified against:** `177dd38e3`
+> **Summary:** `ScreenEffectService` and `ScreenEffectComponent` draw a full-screen tint, a band anchored to an edge (wipe), or a transition through a greyscale mask, with an optional fade (seconds or frames, alpha, additive/subtractive blend, below or above the UI, or at an explicit order among the view's screen-space layers); the document covers their use, cutscene and UI actions, and limits.
 > **Code:** `CasaEngine/Framework/Rendering/ScreenEffects/ScreenEffectService.cs`, `CasaEngine/Framework/Application/Components/ScreenEffectComponent.cs`
 
 Une teinte plein écran, avec fondu optionnel : le mécanisme générique dont le premier consommateur
@@ -20,6 +20,8 @@ ScreenEffectComponent          GameComponent : possède le pixel 1x1, soumet le 
 ```
 
 Point d'entrée depuis le jeu : `game.ScreenEffectComponent.Service`.
+
+The veil is one of the screen-space layers of the active view, drawn at an explicit order with the 2D layer of `Renderer2DComponent` and the interface (ADR-0391); under a 2D camera, by default, it keeps its world quad. See §3.1.
 
 `ScreenEffectService` ne contient **aucun type MonoGame** (pas de `Color`, pas de `Game`) : c'est ce
 qui rend la rampe testable sans périphérique graphique, exactement comme `AudioService`.
@@ -231,6 +233,42 @@ virtuelle à tampon, ADR-0087), le ciseau est le `ViewportRect` de cette surface
 l'update appartient au back-buffer. En mode `AboveUI`, `Draw(graphicsDevice, view, frame)` utilise la caméra de la vue reçue, le ciseau courant du
 périphérique, puis vide immédiatement le renderer de sprites.
 
+### 3.1 Paths and order among the screen-space layers (ADR-0391)
+
+A view draws its screen-space layers (`IScreenLayer`) in the order of an integer, as Godot's `CanvasLayer.layer` or Unity's `Canvas.sortingOrder` do: a higher order draws later, above. The interface is an entry of that order (`RenderView.InterfaceOrder`). The composition of the view (`DefaultUICompositionService.ComposeScreen`) draws the layers below the interface order, then the interface, then the other layers, then the post-interface overlays (`IPostUIOverlay`: the frozen frame at -100, the `AboveUI` veil at 0), which stay above every screen-space layer.
+
+| Layer | Order | Default |
+|---|---|---|
+| Screen effect veil | `ScreenEffectService.SortOrder` (`int?`) | null: the order follows from `Layer` |
+| 2D layer of `Renderer2DComponent` (`DrawSprite`, `DrawText`, `DrawLine`) | `Renderer2DComponent.ScreenLayerOrder` | `ScreenLayerOrder.Screen2D` = 200 |
+| Interface | `RenderView.InterfaceOrder` | `ScreenLayerOrder.Interface` = 1000 |
+
+`ScreenLayerOrder.Veil` = 100 is the order of the veil when it is a screen-space layer without an explicit order. The defaults keep today's look: veil, then 2D layer, then interface.
+
+`Update` chooses the path of the veil on the active view each frame:
+
+| `SortOrder` | `Layer` | Camera of the active view | Path |
+|---|---|---|---|
+| set | any | any | screen-space layer at `SortOrder` |
+| null | `AboveUI` | any | post-interface overlay, as before |
+| null | `BelowUI` | not a `Camera2dComponent` | screen-space layer at 100 |
+| null | `BelowUI` | `Camera2dComponent`, every other screen-space layer of the view (interface included) above 100 | world quad queued at pass 750, as before (§3) |
+| null | `BelowUI` | `Camera2dComponent`, another layer at 100 or below | screen-space layer at 100, so the order asked for holds |
+
+As a screen-space layer the veil, its wipe band, its picture and its mask cover the rectangle of the view (`RenderFrame.ViewportRect`, in pixels of its target), drawn through the screen frame of `ScreenEffectComponent.ResolveScreenSpaceFrame` at that size, with the scissor of the device, without depth. It is drawn after the whole scene, particles and 3D lines included. When the view is composed after the tonemapping of the linear HDR pipeline (`RenderFrame.ComposedAfterTonemap`), the destination holds display colours and the veil is drawn with `LinearColorActive` false, so its colour is the colour asked for; a pipeline that composes in the HDR target (the editor's `OverlayViewPipeline`) keeps the frame's colour settings and tonemaps the veil with the scene. The `AboveUI` veil uses the same colour rule, and the view rectangle under a camera that is not 2D; under a 2D camera it keeps the camera centre and view size.
+
+Under a 2D camera, by default, nothing changes: the veil stays under particles and 3D lines. A game that wants it above them, or above the 2D layer, gives it an order:
+
+```csharp
+var effects = game.ScreenEffectComponent.Service;
+effects.SortOrder = 300;                 // above the 2D layer (200), under the interface (1000)
+effects.StartFade(0, 0, 0, 0, 0, 0, 0, 255, 0.5f, SpriteBlendMode.AlphaBlend);
+
+game.Renderer2DComponent.ScreenLayerOrder = 50; // or: the 2D layer under the default veil (100)
+```
+
+`SortOrder` is a rendering setting like `Layer`: `Clear` leaves it. A UI `fade_screen` always sets it (§5.1). The 2D layer is registered on every view before the view is drawn and drawn by the first view that composes it; a queue no view drew is drawn by the fallback after the render pipeline, with one warning when views were drawn but none composed the layer.
+
 ---
 
 ## 4. Fusion : `SpriteBlendMode.Additive` / `.Subtractive`
@@ -322,12 +360,13 @@ Les deux figurent dans le catalogue d'actions de l'éditeur de cutscene (`Cutsce
 
 ### 5.1 UI screens: the `fade_screen` action
 
-A project with no DLL reaches the same service from a `.uiscreen` (ADR-0081, [data-driven-screens.md](data-driven-screens.md#fades)). `fade_screen` sets `Layer`, then calls `StartFade`, and `wait_fade` holds the rest of the list while `IsFading` is true.
+A project with no DLL reaches the same service from a `.uiscreen` (ADR-0081, [data-driven-screens.md](data-driven-screens.md#fades)). `fade_screen` sets `SortOrder` (null without `sort_order`, ADR-0391), then `Layer`, then calls `StartFade`, and `wait_fade` holds the rest of the list while `IsFading` is true.
 
 | | Cutscene `FadeScreen` | UI `fade_screen` |
 |---|---|---|
 | Waiting | The action blocks | A separate `wait_fade` action |
 | Layer | Not set | `layer`, required |
+| Order | Not set | `sort_order`, optional; null when left out |
 | Start color | The current color | `from`, required |
 | Alpha | 255 | Fourth value of `from` and `to`, 255 when left out |
 | A missing or invalid field | Default value | Refused when the screen opens |
@@ -357,12 +396,15 @@ Limits:
 - **No dedicated editor panel for the service itself**: the editor reaches it through the cutscene action `FadeScreen` (`CutsceneActionCatalog`), and edits an existing `FadeScreenFrames`, which its add menu no longer offers (ADR-0341). The UI action `fade_screen` is written by hand in the JSON: the editor has no panel for UI screen actions (ADR-0078).
 
   > **Unverified:** "no panel for UI screen actions" rests on ADR-0078; the only editor-side `fade_screen` code found is the asset serializer `CasaEngine.EditorServices/EditorAssetJsonSerializer.cs`.
-- **Camera that is not 2d.** Above the UI, the overlay of a view without a `Camera2dComponent` (a perspective camera, for instance) is drawn through its own orthographic frame and covers the whole view. Below the UI it is still drawn through the frame of the view, and covers only a part of the screen under a perspective camera.
+- **Camera that is not 2d.** Fixed by ADR-0391: below or above the UI, the veil of a view without a `Camera2dComponent` covers the rectangle of the view in screen space (§3.1).
+- **Equal orders.** Two screen-space layers of the same order draw in an order that is not guaranteed; the engine writes one warning per view and order. Use distinct orders.
+- **The 2D layer's order is read when the view is drawn.** The veil chooses its path in `Update`, before the views are drawn: a change of `Renderer2DComponent.ScreenLayerOrder` to 100 or below moves the veil under a 2D camera to the screen-space path one frame later.
+- **Composition service provided by the host.** An `IUICompositionService` passed to `EngineRuntimeContext` draws the screen-space layers only if it calls `DefaultUICompositionService.ComposeScreen`; otherwise the veil as a screen-space layer is not drawn and the 2D layer is drawn after the render pipeline.
+- **Editor views.** `OverlayViewPipeline` composes after the world grid and the gizmos: the 2D layer and the screen-space veil pass above them, and in the linear HDR pipeline they are tonemapped with the scene.
 - **Une seule couche** : le service ne gère qu'un overlay, plein écran ou en bande ancrée à un bord (volet, §2.0), pas une pile d'effets.
 - **No picture in data.** A picture (§2.0.1) is set only by code: no cutscene or UI action sets one, and the editor's cutscene preview draws the plain colour.
 - **Mask stretched over the view.** A transition through a mask (§2.0.2) stretches its texture over the whole view; no crop keeps its aspect ratio. Gradients generated without a texture, and a mask in the UI action `fade_screen`, are not provided (ADR-0343, "Out of this record").
-- **Aucune caméra autre que `ViewManager.ActiveView` n'est consultée.** Un jeu avec plusieurs vues
-  actives simultanément ne recevrait qu'une seule position caméra pour l'overlay.
+- **Active view only.** Only `ViewManager.ActiveView` receives the veil: in a split screen the other views are not veiled, and the veil does not spill over them.
 - Toute la fidélité PSX (16.16, échange de canaux, division tronquante, verrous de persistance,
   cadence par tick) est un problème de la DLL consommatrice, pas de ce mécanisme moteur — câblée
   côté jeu (hors de ce dépôt moteur).
