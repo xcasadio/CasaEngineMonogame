@@ -42,6 +42,7 @@ internal readonly struct SaveGameStorageResult
 /// (<see cref="IOException"/>, <see cref="UnauthorizedAccessException"/>) never escape: they become an
 /// <see cref="SaveGameStorageStatus.IoError"/> result, logged with the operation and the path.
 /// Not thread-safe: the game calls it synchronously, off the hot paths.
+/// A <see cref="UserFileKind"/> gives another folder, extension and wording: the player settings use the same storage (ADR-0396).
 /// </summary>
 internal sealed class SaveGameFileStorage
 {
@@ -56,25 +57,29 @@ internal sealed class SaveGameFileStorage
 
     private readonly Func<string> _localApplicationDataProvider;
     private readonly Func<string> _projectNameProvider;
+    private readonly UserFileKind _kind;
     private string _folderPath;
 
     /// <summary>
     /// Default folder: <c>LocalApplicationData/&lt;ProjectName&gt;/SaveGames</c>, resolved at the first I/O
     /// call (the project settings may not be loaded yet at construction), then kept for the storage's lifetime.
     /// </summary>
-    public SaveGameFileStorage()
+    public SaveGameFileStorage(UserFileKind kind = null)
         : this(
             () => Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            () => GameSettings.ProjectSettings.ProjectName)
+            () => GameSettings.ProjectSettings.ProjectName,
+            kind)
     {
     }
 
     /// <summary>An explicit folder (tests, tools). Nothing is created until the first write.</summary>
-    public SaveGameFileStorage(string folderPath)
+    public SaveGameFileStorage(string folderPath, UserFileKind kind = null)
     {
+        _kind = kind ?? UserFileKind.SaveGames;
+
         if (string.IsNullOrWhiteSpace(folderPath))
         {
-            throw new ArgumentException("The save-game folder path must not be empty.", nameof(folderPath));
+            throw new ArgumentException($"The {_kind.Label.ToLowerInvariant()} folder path must not be empty.", nameof(folderPath));
         }
 
         _folderPath = Path.GetFullPath(folderPath);
@@ -84,13 +89,14 @@ internal sealed class SaveGameFileStorage
     /// Default-folder resolution with injectable sources: lets tests exercise it under a temporary root
     /// instead of the real LocalApplicationData.
     /// </summary>
-    internal SaveGameFileStorage(Func<string> localApplicationDataProvider, Func<string> projectNameProvider)
+    internal SaveGameFileStorage(Func<string> localApplicationDataProvider, Func<string> projectNameProvider, UserFileKind kind = null)
     {
         ArgumentNullException.ThrowIfNull(localApplicationDataProvider);
         ArgumentNullException.ThrowIfNull(projectNameProvider);
 
         _localApplicationDataProvider = localApplicationDataProvider;
         _projectNameProvider = projectNameProvider;
+        _kind = kind ?? UserFileKind.SaveGames;
     }
 
     /// <summary>
@@ -101,7 +107,7 @@ internal sealed class SaveGameFileStorage
     {
         if (_folderPath == null)
         {
-            _folderPath = ResolveDefaultFolderPath(_localApplicationDataProvider(), _projectNameProvider());
+            _folderPath = ResolveDefaultFolderPath(_localApplicationDataProvider(), _projectNameProvider(), _kind);
         }
 
         return _folderPath;
@@ -128,7 +134,7 @@ internal sealed class SaveGameFileStorage
             long length = stream.Length;
             if (length > MaxSlotSizeBytes)
             {
-                string message = $"Save-game read refused for '{slotPath}': {length} bytes exceeds the {MaxSlotSizeBytes}-byte slot limit.";
+                string message = $"{_kind.Label} read refused for '{slotPath}': {length} bytes exceeds the {MaxSlotSizeBytes}-byte slot limit.";
                 Logs.WriteWarning(message);
                 return SaveGameStorageResult.TooLarge(message);
             }
@@ -140,7 +146,7 @@ internal sealed class SaveGameFileStorage
             // Probing one byte keeps the total read at most MaxSlotSizeBytes + 1.
             if (totalRead != buffer.Length || stream.ReadByte() != -1)
             {
-                string message = $"Save-game read failed for '{slotPath}': the file changed size while it was being read.";
+                string message = $"{_kind.Label} read failed for '{slotPath}': the file changed size while it was being read.";
                 Logs.WriteError(message);
                 return SaveGameStorageResult.IoError(message);
             }
@@ -252,7 +258,7 @@ internal sealed class SaveGameFileStorage
     }
 
     /// <summary>
-    /// Lists the slots: only files whose extension is exactly ".sav" (ordinal) and whose name passes the slot rule,
+    /// Lists the slots: only files whose extension is exactly the one of the kind, ".sav" for the saves (ordinal), and whose name passes the slot rule,
     /// in ordinal order. A missing folder is an empty list, and is not created.
     /// </summary>
     public SaveGameStorageResult EnumerateSlots(out IReadOnlyList<string> slotNames)
@@ -272,7 +278,7 @@ internal sealed class SaveGameFileStorage
             for (int i = 0; i < filePaths.Length; i++)
             {
                 string fileName = Path.GetFileName(filePaths[i]);
-                if (!string.Equals(Path.GetExtension(fileName), SaveGameNames.SlotFileExtension, StringComparison.Ordinal))
+                if (!string.Equals(Path.GetExtension(fileName), _kind.Extension, StringComparison.Ordinal))
                 {
                     continue;
                 }
@@ -299,40 +305,42 @@ internal sealed class SaveGameFileStorage
         }
     }
 
-    internal static string ResolveDefaultFolderPath(string localApplicationDataPath, string projectName)
+    internal static string ResolveDefaultFolderPath(string localApplicationDataPath, string projectName, UserFileKind kind = null)
     {
+        kind ??= UserFileKind.SaveGames;
+
         if (string.IsNullOrEmpty(localApplicationDataPath))
         {
             throw new InvalidOperationException(
-                "Save games: the LocalApplicationData folder is not available on this system (Environment.GetFolderPath returned an empty path).");
+                $"{kind.Title}: the LocalApplicationData folder is not available on this system (Environment.GetFolderPath returned an empty path).");
         }
 
         if (!Path.IsPathFullyQualified(localApplicationDataPath))
         {
             throw new InvalidOperationException(
-                "Save games: the LocalApplicationData folder path is not fully qualified.");
+                $"{kind.Title}: the LocalApplicationData folder path is not fully qualified.");
         }
 
         if (string.IsNullOrEmpty(projectName) || string.Equals(projectName, UndefinedProjectName, StringComparison.Ordinal))
         {
             throw new InvalidOperationException(
-                "Save games: ProjectSettings.ProjectName is not set; the project name names the save-game folder.");
+                $"{kind.Title}: ProjectSettings.ProjectName is not set; the project name names the {kind.Label.ToLowerInvariant()} folder.");
         }
 
         if (!SaveGameNames.IsValidProjectFolderName(projectName))
         {
             throw new InvalidOperationException(
-                $"Save games: ProjectSettings.ProjectName is not a valid folder name: expected 1 to {SaveGameNames.MaxProjectFolderNameLength} ASCII letters, digits, spaces, '_' and '-', starting with a letter or a digit, not ending with a space, and not a Windows reserved device name. It is not sanitized, so that two projects never share a folder.");
+                $"{kind.Title}: ProjectSettings.ProjectName is not a valid folder name: expected 1 to {SaveGameNames.MaxProjectFolderNameLength} ASCII letters, digits, spaces, '_' and '-', starting with a letter or a digit, not ending with a space, and not a Windows reserved device name. It is not sanitized, so that two projects never share a folder.");
         }
 
         // A drive root keeps its separator after trimming ("C:\"), so the prefix only adds one when missing.
         string rootPath = Path.TrimEndingDirectorySeparator(Path.GetFullPath(localApplicationDataPath));
         string rootPrefix = Path.EndsInDirectorySeparator(rootPath) ? rootPath : rootPath + Path.DirectorySeparatorChar;
-        string folderPath = Path.GetFullPath(Path.Combine(rootPath, projectName, DefaultFolderName));
+        string folderPath = Path.GetFullPath(Path.Combine(rootPath, projectName, kind.FolderName));
         if (!folderPath.StartsWith(rootPrefix, StringComparison.Ordinal))
         {
             throw new InvalidOperationException(
-                $"Save games: the save-game folder '{folderPath}' is not inside LocalApplicationData '{rootPath}'.");
+                $"{kind.Title}: the {kind.Label.ToLowerInvariant()} folder '{folderPath}' is not inside LocalApplicationData '{rootPath}'.");
         }
 
         return folderPath;
@@ -387,7 +395,7 @@ internal sealed class SaveGameFileStorage
     {
         SaveGameNames.ThrowIfInvalidSlotName(slotName, nameof(slotName));
 
-        return Path.Combine(ResolveFolderPath(), SaveGameNames.GetSlotFileName(slotName));
+        return Path.Combine(ResolveFolderPath(), slotName + _kind.Extension);
     }
 
     private static int ReadUpTo(Stream stream, byte[] buffer)
@@ -407,7 +415,7 @@ internal sealed class SaveGameFileStorage
         return totalRead;
     }
 
-    private static void DeleteTemporaryFile(string tempPath)
+    private void DeleteTemporaryFile(string tempPath)
     {
         try
         {
@@ -415,17 +423,17 @@ internal sealed class SaveGameFileStorage
         }
         catch (IOException exception)
         {
-            Logs.WriteWarning($"Save-game cleanup could not delete the temporary file '{tempPath}': {exception.GetType().Name}: {exception.Message}");
+            Logs.WriteWarning($"{_kind.Label} cleanup could not delete the temporary file '{tempPath}': {exception.GetType().Name}: {exception.Message}");
         }
         catch (UnauthorizedAccessException exception)
         {
-            Logs.WriteWarning($"Save-game cleanup could not delete the temporary file '{tempPath}': {exception.GetType().Name}: {exception.Message}");
+            Logs.WriteWarning($"{_kind.Label} cleanup could not delete the temporary file '{tempPath}': {exception.GetType().Name}: {exception.Message}");
         }
     }
 
-    private static SaveGameStorageResult LogIoError(string operation, string path, Exception exception)
+    private SaveGameStorageResult LogIoError(string operation, string path, Exception exception)
     {
-        string message = $"Save-game {operation} failed for '{path}': {exception.GetType().Name}: {exception.Message}";
+        string message = $"{_kind.Label} {operation} failed for '{path}': {exception.GetType().Name}: {exception.Message}";
         Logs.WriteError(message);
         return SaveGameStorageResult.IoError(message);
     }

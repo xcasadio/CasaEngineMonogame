@@ -19,7 +19,8 @@ Toute décision suit cette règle : le jeu et les features s'implémentent comme
 
 ## 2. Fichier
 
-- [ ] ⏳ 2.1 Rendre le dossier et l'extension de `SaveGameFileStorage` paramétrables, sans changer les parties. Validation : contrôles ; les tests de `CasaEngine.Tests/SaveGames` passent sans modification.
+- [x] ✅ 2.1 Rendre le dossier et l'extension de `SaveGameFileStorage` paramétrables, sans changer les parties. Validation : contrôles ; les tests de `CasaEngine.Tests/SaveGames` passent sans modification.
+  - **Fait le 2026-12-23.** `UserFileKind` porte le dossier, l'extension et le début des messages ; sans lui, `SaveGameFileStorage` écrit les parties comme avant. Validation : build des tests (moteur et éditeur) sans erreur ; `SaveGames` et `UserSettings`, 400 tests réussis, ceux des parties sans modification ; contrôle négatif (même dossier pour les deux) : un test échoue comme prévu.
 - [ ] ⏳ 2.2 Enregistrer et recharger, avec résultats typés et tout ou rien ; lire au démarrage. Écrire l'ADR et sa ligne d'index. Validation : contrôles ; tests dans un dossier temporaire : absent, illisible, trop grand, valeur non permise, réglage absent, nom inconnu, disque refusé.
 
 ## 3. Lien avec le moteur
