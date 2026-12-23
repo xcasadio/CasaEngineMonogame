@@ -135,11 +135,12 @@ E1 désigne le changement `add-spline-asset`. Ses tâches 1.2, 2.1 et 2.3 suffis
   - Validation : build ; tests des parties sorties de `GameEditor`, dont l'ordre de Play ; lancer l'éditeur sur une copie de `Projects/EmptyProject` : déplacer une entité, annuler, sauver, Play, Stop, comme avant.
   - Commit : `feat(editor): save, play and undo with component handle edits`
   > Validation (2026-12-23) : Validation (2026-12-23) : builds sans erreur ; 227 tests ciblés réussis (`ViewportHandles`, assets partagés, Play), dont 6 nouveaux. Éditeur lancé sur une copie d'`EmptyProject` avec `--remote` : entité créée, déplacée par `property.set` (pas à la souris), annuler, rétablir, sauver, Play, Stop : même résultat qu'avant, sans nouvel avertissement. L'ordre est dans `HandleEditingLifecycle.cs` (fichier en plus). Écarts : `GameEditor.Plugins.cs` remet aussi le contenu d'origine quand un projet avec plugins se ferme, car un état peut venir d'un plugin ; `RebuildScriptsNow` abandonne le geste avant de copier le monde.
-- [ ] ⏳ E.4 Ajouter un test graphique d'un geste complet avec une souris simulée et le vrai gizmo.
+- [x] ✅ E.4 Ajouter un test graphique d'un geste complet avec une souris simulée et le vrai gizmo.
   - Dépend de : E.2.
   - Fichiers : `CasaEngine.Tests/Editor/ViewportHandles/HandleDragGpuTests.cs`.
   - Validation : tests, en série : choisir, tirer sur X, relâcher, annuler ; puis Échap au milieu ; même résultat avec des images de 1/30 et de 1/60 de seconde. Contrôle négatif : sans l'attente du relâchement après Échap, le test échoue.
   - Commit : `test(editor): cover a full handle drag with a simulated mouse`
+  > Validation (2026-12-23) : Validation (2026-12-23) : builds sans erreur ; 4 tests graphiques nouveaux, 232 tests ciblés réussis (`ViewportHandles`, gizmo). Souris et clavier simulés, avec la vraie navigation, le vrai gizmo et la vraie session : choisir, tirer sur X, relâcher, annuler ; Échap au milieu ; annuler au milieu ; Suppr enfoncée longtemps retire un seul point et jamais l'entité. Contrôle négatif fait : sans l'attente du relâchement, le test d'Échap échoue, car le gizmo garde l'axe. Défaut trouvé et corrigé : le gizmo perdait le premier pas du pointeur, donc la distance dépendait du nombre d'images (5 % d'écart entre 30 et 60). `Gizmo.StartDrag` remplace `ResetDrag` et mesure depuis l'appui, pour les poignées seulement ; le déplacement d'une entité garde ce défaut, hors tâche.
 
 ## F. Commandes distantes
 
