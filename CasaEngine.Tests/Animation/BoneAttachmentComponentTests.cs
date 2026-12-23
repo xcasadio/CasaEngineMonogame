@@ -63,6 +63,33 @@ public class BoneAttachmentComponentTests
     }
 
     [Fact]
+    public void DrawingTheSkinnedMesh_DrawsTheComponentsUnderItsAttachments()
+    {
+        var (mesh, attachment) = Rig(Vector3.Zero);
+        var child = new DrawCountingComponent();
+        attachment.AddChildComponent(child);
+
+        // No renderer in this rig: the mesh itself draws nothing, its children still draw.
+        mesh.Draw(0f);
+        mesh.Draw(0f);
+
+        Assert.Equal(2, child.DrawCount);
+    }
+
+    private sealed class DrawCountingComponent : SceneComponent
+    {
+        public int DrawCount { get; private set; }
+
+        public override void Draw(float elapsedTime)
+        {
+            DrawCount++;
+            base.Draw(elapsedTime);
+        }
+
+        public override EntityComponent Clone() => new DrawCountingComponent();
+    }
+
+    [Fact]
     public void PositionOnly_FollowsTheBonePosition_AndKeepsTheOrientationOfTheMesh()
     {
         var (mesh, attachment) = Rig(new Vector3(0f, 0f, -4f));

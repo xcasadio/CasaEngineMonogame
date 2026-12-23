@@ -126,6 +126,7 @@ A `BoneAttachmentComponent` ("Bone Attachment" in the editor) placed under a `Sk
 - The parent must be a `SkinnedMeshComponent`: otherwise `InitializeWithWorld` throws an `InvalidOperationException` naming the component and the entity.
 - A bone that is not in the skeleton writes one error per skeleton and the attachment follows the mesh alone. A mesh without an animated pose (no clip) writes one warning and the attachment follows the mesh alone. `Status` tells what the last matrix read followed (`FollowingBone`, `NoPose`, `UnknownBone`, `NotUnderSkinnedMesh`).
 - The bone is found again when the skeleton of the pose changes (another model set on the mesh).
+- `SkinnedMeshComponent.Draw` draws its child components, so a model under an attachment is drawn.
 
 An entity follows an attachment of its parent entity with the optional key `parent_attachment` (`Entity.ParentAttachmentName` in code):
 
@@ -136,6 +137,7 @@ An entity follows an attachment of its parent entity with the optional key `pare
 - The name is resolved when the entity enters the world, before its components: the first `BoneAttachmentComponent` of that name in the root component tree of the parent, then in its other components. No parent, or no attachment of that name, fails the entry with an `InvalidOperationException` naming the entity and the attachment (the world logs it and rolls the entry back, ADR-0251). A value that is not a string throws an `InvalidDataException` at load.
 - The components of the entity are then placed by the attachment instead of the root of the parent; every other rule of the parent space is unchanged. Without the key, nothing changes. Changing the parent drops the resolved attachment.
 - The editor writes the key only when it is set; the Inspector does not show it.
+- Known limit, not changed here: a component nested under the root component of any child entity is placed by the parent space twice (`SceneComponent.ToWorldWithScale` multiplies by the world matrix of its parent component, which already includes the parent space, then by the parent space again). Put what the child entity draws on its root component.
 
 Update order: the matrices are read from the pose of the mesh at the time of the read. A draw therefore always sees the pose of the frame. A component that reads an attachment matrix in its own `Update` before the `Update` of the mesh reads the pose of the previous frame; the update order is not changed for attachments.
 

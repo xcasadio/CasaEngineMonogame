@@ -446,6 +446,9 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource, 
 
     public override void Draw(float elapsedTime)
     {
+        // The child components (a model under a bone attachment, ADR-0353) are drawn like those of any scene component.
+        base.Draw(elapsedTime);
+
         if (SkinnedMesh?.RiggedModel == null || _skinnedMeshRendererComponent == null)
         {
             return;
