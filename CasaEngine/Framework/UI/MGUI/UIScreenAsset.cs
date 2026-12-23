@@ -5,7 +5,7 @@ using Newtonsoft.Json.Linq;
 
 namespace CasaEngine.Framework.UI.MGUI;
 
-public sealed class UIScreenAsset : ObjectBase
+public sealed partial class UIScreenAsset : ObjectBase
 {
     public string SourceXamlFile { get; set; } = string.Empty;
 
@@ -179,6 +179,7 @@ public sealed class UIScreenAsset : ObjectBase
         LoadFonts(element);
         LoadAnimations(element);
         LoadInputCommands(element);
+        LoadSettingsFields(element);
 
         if (element["ui_commands"] is not { } commands)
         {
@@ -429,6 +430,10 @@ public sealed class UIScreenAsset : ObjectBase
         else if (type == UIScreenActionType.Animate)
         {
             ReadAnimation(element, action, location);
+        }
+        else if (type is UIScreenActionType.SaveSettings or UIScreenActionType.ReloadSettings)
+        {
+            ReadSettingsCommands(element, action, location);
         }
 
         return action;

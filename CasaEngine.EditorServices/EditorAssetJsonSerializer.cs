@@ -779,6 +779,61 @@ internal static class EditorAssetJsonSerializer
 
             node.Add("input_commands", inputCommandsNode);
         }
+
+        if (uiScreenAsset.RemembersState)
+        {
+            node.Add("remember_state", true);
+        }
+
+        if (uiScreenAsset.Selectors.Count > 0)
+        {
+            var selectorsNode = new JArray();
+            foreach (var selector in uiScreenAsset.Selectors)
+            {
+                selectorsNode.Add(SaveUIScreenSelector(selector));
+            }
+
+            node.Add("selectors", selectorsNode);
+        }
+    }
+
+    private static JObject SaveUIScreenSelector(UIScreenSelectorData selector)
+    {
+        var node = new JObject { ["element"] = selector.Element };
+        AddWhenSet(node, "setting", selector.Setting);
+        AddWhenSet(node, "state", selector.State);
+
+        if (!selector.Wrap)
+        {
+            node.Add("wrap", false);
+        }
+
+        var optionsNode = new JArray();
+        foreach (var option in selector.Options)
+        {
+            var optionNode = new JObject { ["value"] = option.Value };
+            AddWhenSet(optionNode, "marker", option.Marker);
+            AddWhenSet(optionNode, "button", option.Button);
+            AddWhenSet(optionNode, "command", option.Command);
+
+            if (option.RequiredGamePad is { } gamePad)
+            {
+                optionNode.Add("available_when", new JObject { ["gamepad_connected"] = gamePad });
+            }
+
+            optionsNode.Add(optionNode);
+        }
+
+        node.Add("options", optionsNode);
+        return node;
+    }
+
+    private static void AddWhenSet(JObject node, string key, string value)
+    {
+        if (!string.IsNullOrWhiteSpace(value))
+        {
+            node.Add(key, value);
+        }
     }
 
     private static JObject SaveUIScreenCommand(UIScreenCommandData command)
@@ -857,6 +912,10 @@ internal static class EditorAssetJsonSerializer
         {
             node.Add("easing", action.Easing);
         }
+
+        AddWhenSet(node, "succeeded_command", action.SucceededCommand);
+        AddWhenSet(node, "failed_command", action.FailedCommand);
+        AddWhenSet(node, "not_found_command", action.NotFoundCommand);
 
         return node;
     }
