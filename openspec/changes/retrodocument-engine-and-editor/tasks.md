@@ -243,7 +243,8 @@ Documents transverses (design, P19). Ils lient les guides de tous les systèmes 
 ## 5. Revues sans guide
 
 - [ ] ⏳ 5.1 S27 Utilitaires du socle : revue limitée aux imitations PSX et aux doublons (gabarit R, parties 2 et 3), sans document. Le suivi porte `n/a` pour les quatre catégories. Validation R. Commit R (`core-utilities`).
-- [ ] ⏳ 5.2 S34 Outillage du dépôt : même revue limitée, sur les scripts de `Tools/` hors pilotage. Validation R. Commit R (`repo-tooling`).
+- [x] ✅ 5.2 S34 Outillage du dépôt : même revue limitée, sur les scripts de `Tools/` hors pilotage. Validation R. Commit R (`repo-tooling`).
+  - Fait le 2026-12-23. Audit `docs/audits/retrodoc-review-repo-tooling.md`, lu à `04df783fe`. Revue limitée aux imitations PSX et aux doublons (opus, lecture seule), sans document : 0 imitation PSX établie, 0 hypothèse, 4 doublons constatés (X1 à X3 : `migrate-sprite-collisions-to-keyframes.py` recopie le placement de `SpriteCollisionHelper.UpdateBodyTransformation`, écrit `collision_keyframes` à la main à côté du sérialiseur de l'éditeur et relit les `.sprite` comme `SpriteData` ; X4 : deux blocs identiques dans `check-docs.sh`), 1 candidat. Les deux scripts sont lus en entier (190 et 467 lignes). La fiche S34 disait « aucun doublon » : la revue la corrige. Remarque hors revue (section 6) : avec `--swap-profiles`, le script Python réécrit les `.sprite` avant de connaître les erreurs des `.anim2d`. Le suivi porte n/a pour les quatre catégories. L'agent n'a touché aucun fichier du dépôt (rapport écrit hors dépôt, recopié par script sans changement du fond). Suivi : colonne PSX et lien vers l'audit mis à jour. Contrôle : `check-docs` limité aux trois fichiers touchés, 0 violation.
 
 ## 6. Rapports globaux
 

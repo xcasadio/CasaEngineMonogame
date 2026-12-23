@@ -103,6 +103,7 @@ Les audits sont en lecture seule. Ceux marqués « historique » décrivent un �
 - [retrodoc-review-content-browser.md](retrodoc-review-content-browser.md) — revue du système S31, Content Browser, à `76fcbb6ca` : 20 défauts de code (2 bloquants, 4 majeurs), 0 imitations PSX établies et 0 hypothèses à confirmer par l'auteur, 4 doublons constatés et 1 candidats.
 - [retrodoc-review-remote-control-and-automation.md](retrodoc-review-remote-control-and-automation.md) — revue du système S32, Pilotage à distance et automation, à `355ad13c8` : 14 défauts de code (2 bloquants, 0 majeurs), 0 imitations PSX établies et 2 hypothèses à confirmer par l'auteur, 4 doublons constatés et 2 candidats.
 - [retrodoc-review-demos-and-samples.md](retrodoc-review-demos-and-samples.md) — revue du système S33, Démos et projets d'exemple, à `e062cb685` : 12 défauts de code (0 bloquants, 1 majeurs), 4 imitations PSX établies et 2 hypothèses à confirmer par l'auteur, 3 doublons constatés et 4 candidats.
+- [retrodoc-review-repo-tooling.md](retrodoc-review-repo-tooling.md) — revue limitée du système S34, Outillage du dépôt, à `04df783fe` : 0 imitations PSX établies et 0 hypothèses à confirmer par l'auteur, 4 doublons constatés et 1 candidats.
 
 ## Sous-dossiers
 
