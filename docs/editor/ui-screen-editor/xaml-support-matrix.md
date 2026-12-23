@@ -53,7 +53,7 @@ Known limits of the mechanism:
 | Attribute order | Supported | A modified attribute keeps its position; an added attribute goes after the others; an attribute removed from the model disappears. |
 | Markup extension values | Supported | Kept verbatim as long as the attribute is not modified (the serializer rewrites a value only if it changed). |
 | XML declaration and line ending | Supported | The presence or absence of the declaration and the line ending style (`\r\n` or `\n`) of the source are kept. |
-| Fidelity of a hand-authored screen | Supported | A test reads a real Alundra screen (`UnmodifiedSave_OfAlundraInventoryScreen_IsByteIdentical`). |
+| Fidelity of a hand-authored screen | Supported | A test reads a real game screen (`UnmodifiedSave_OfAlundraInventoryScreen_IsByteIdentical`). |
 
 ## Partial support
 

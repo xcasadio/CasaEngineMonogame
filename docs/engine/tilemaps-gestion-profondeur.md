@@ -266,4 +266,4 @@ Key points:
 | Runtime overlay of sorted tiles, per-sprite blend mode | Built |
 | Object layers to sortable entities/props, elevation resolution, `SortingGroup2D`, per-view 2D queue, sample scene | Not built, see the design notes |
 
-> **Unverified:** the original document claimed that the 483 maps of an Alundra port only carry a `depth.role = CollisionOnly` property; those maps are not in this repository. The guaranteed behaviour (a layer without any `depth.*` key draws at `translation.Z + zOffset`) is verified in `GetLayerRenderZOffset`.
+> **Unverified:** the original document claimed that the 483 maps of a consuming project only carry a `depth.role = CollisionOnly` property; those maps are not in this repository. The guaranteed behaviour (a layer without any `depth.*` key draws at `translation.Z + zOffset`) is verified in `GetLayerRenderZOffset`.

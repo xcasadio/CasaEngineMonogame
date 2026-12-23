@@ -3,12 +3,12 @@
 - **Status**: Accepted; its compatibility clause (pinning by `Load<T>` and `AddAsset`) is superseded by [ADR-0037](0037-counted-handles-replace-load-and-categories.md)
 - **Date**: 2026-09-21
 - **Source**: this chantier: `docs/tasks/archive/asset-handles-tasks.md`, branch `chantier/asset-handles`. Decided
-  with the author on 2026-09-21, after the Alundra port's E13.d in-game check found that the inventory texts
+  with the author on 2026-09-21, after a consuming project's E13.d in-game check found that the inventory texts
   lost their bitmap font after a map change.
 
 ## Context
 
-**The finding.** The Alundra gameplay DLL registered its bitmap font `font3` on the UI text engine once per
+**The finding.** A consuming project's gameplay DLL registered its bitmap font `font3` on the UI text engine once per
 process. After a map change, every text of its inventory screen fell back to the default TTF font. This was
 reproduced in game: opened on map 389, the texts use `font3`; through a portal to map 390 and opened again,
 they report `FontFamily = 'Arial'`.
@@ -29,7 +29,7 @@ lives on one text engine only. Only the TTF `FontSystem` is game-level (`CasaEng
 - `Unload(category)` disposes every `IDisposable` asset in the category, whoever still uses it (`:195-211`).
   Nothing in the engine calls it.
 - There is no reference count, no handle type, and no asynchronous loading.
-- The engine has no loader for BMFont `.fnt` files (`AssetLoaderRegistry.cs:25-57`), although the Alundra
+- The engine has no loader for BMFont `.fnt` files (`AssetLoaderRegistry.cs:25-57`), although a consuming project's
   export catalogues `UI\font3.fnt` as an asset of type `fnt`. The DLL parsed it itself.
 
 **MGUI.**
@@ -110,4 +110,4 @@ independent reviewer.
   recorded `b8765bc`; on the author's instruction, the MGUI change is based on `fbd6280`, so the recorded
   reference moves to include it.
 - The engine has no bitmap font in its demo content. On the author's decision, the visible proof is the
-  Alundra port's in-game check rather than an engine demo.
+  consuming project's in-game check rather than an engine demo.

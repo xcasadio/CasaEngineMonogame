@@ -60,7 +60,7 @@ A part whose `Corners` track is active is drawn as a free quad, not as a rectang
 
 ### Logical clock of animation ends
 
-> **PSX imitation:** this feature reproduces a behaviour of the original game (the fixed 50 Hz integer tick of the Alundra port). See [the PSX imitations report](../audits/retrodoc-psx-imitations.md), system S16.
+> **PSX imitation:** this feature reproduces a behaviour of the original game (the fixed 50 Hz integer tick of its port). See [the PSX imitations report](../audits/retrodoc-psx-imitations.md), system S16.
 
 By default the end of an animation is raised by the real-time update. A game that simulates on a fixed integer tick can turn on a second clock: `SetLogicalTickRate(ticksPerSecond)` (0 turns it off, the default) and then `AdvanceLogicalTicks(ticks)` from its own tick. While the clock is on, only `AdvanceLogicalTicks` raises `AnimationFinished` and `AnimationLooped`, at the exact tick. Images, bounds, collision keyframes and authored events stay on real time, so the two clocks can differ by about one tick.
 

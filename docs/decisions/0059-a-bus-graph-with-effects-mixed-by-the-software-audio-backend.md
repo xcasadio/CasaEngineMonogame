@@ -15,7 +15,7 @@
   was no place for effects, sends, ducking or a protection of the output.
 - `AudioBus` is a game-thread class; the audio thread only reads preallocated state fed through lock-free rings, and a
   full command ring drops non-essential commands (ADR-0055).
-- The parent repository implements `IAudioBackend` in a test fake and its tests assume the folded gain; Alundra drives
+- The parent repository implements `IAudioBackend` in a test fake and its tests assume the folded gain; the consuming project drives
   its music fades by writing the Master volume each tick.
 - Effect algorithms must come from cited sources with permissive terms: no GPL, LGPL or MPL code.
 

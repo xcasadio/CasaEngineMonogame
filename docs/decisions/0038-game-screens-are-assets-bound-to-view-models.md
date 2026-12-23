@@ -3,7 +3,7 @@
 - **Status**: Accepted. Amended by ADR-0078 (a screen with no code has no view model)
 - **Date**: 2026-09-24
 - **Source**: this chantier: `docs/tasks/bound-screens-tasks.md`, branch `chantier/bound-screens`. Decided with
-  the author from 2026-09-22 to 2026-09-24, after the Alundra port found that its screens could not be opened
+  the author from 2026-09-22 to 2026-09-24, after a consuming project found that its screens could not be opened
   in the editor. MGUI counterpart: MGUI ADR-0016 (`MGUI/Docs/decisions/0016-host-resolved-image-sources-and-allocation-free-binding.md`).
 
 ## Context
@@ -15,7 +15,7 @@
   (`Projects/CasaEngine.RPGDemo/Scripts/Screens/RpgDemoScreenAssets.cs:20-34`), so no screen asset is held
   through a counted handle as ADR-0037 requires.
 - An `Image` in a screen's markup cannot name its image: code assigns the source at run time, so the editor
-  preview shows empty frames (RPGDemo's `MainHUD.xaml`, the Alundra inventory).
+  preview shows empty frames (RPGDemo's `MainHUD.xaml`, a consuming project's inventory).
 - The editor's XAML parser drops XML comments and every namespace declaration but the default one
   (`CasaEngine.EditorServices/ScreenEditor/Xaml/UIScreenXamlParser.cs:74, 88`), and the serializer sorts
   attributes by name (`UIScreenXamlSerializer.cs:75, 85`). A property element of an attached property,

@@ -2,7 +2,7 @@
 
 ## Why
 
-Un écran piloté par les données (`.uiscreen`) déclare ses animations dans `ui_animations`, au format de document d'animation de MGUI. Un outil (un convertisseur de projet, un générateur d'écrans) ne peut pas écrire ce document avec le code du moteur : `UIAnimationSerializer.Serialize` n'écrit l'`element` d'un nœud que depuis l'élément vivant qui le porte (`node.Owner`), et un élément vivant demande une fenêtre, un bureau MGUI et un runtime graphique. Le besoin vient du convertisseur de l'écran titre de dbz-legends-decomp, bloqué sur ce point (sa tâche 4.3) ; il est formulé ici de façon générique.
+Un écran piloté par les données (`.uiscreen`) déclare ses animations dans `ui_animations`, au format de document d'animation de MGUI. Un outil (un convertisseur de projet, un générateur d'écrans) ne peut pas écrire ce document avec le code du moteur : `UIAnimationSerializer.Serialize` n'écrit l'`element` d'un nœud que depuis l'élément vivant qui le porte (`node.Owner`), et un élément vivant demande une fenêtre, un bureau MGUI et un runtime graphique. Le besoin vient du convertisseur de l'écran titre d'un projet consommateur, bloqué sur ce point ; il est formulé ici de façon générique.
 
 ## What Changes
 

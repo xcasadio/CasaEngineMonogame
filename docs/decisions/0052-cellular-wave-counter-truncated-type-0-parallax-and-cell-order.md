@@ -3,7 +3,7 @@
 - **Status**: Accepted
 - **Date**: 2026-10-03 (plan E19.m3 read until READY, review 2, on 2026-10-03; work in the engine authorized by the author on 2026-10-03)
 - **Source**: this chantier: `docs/tasks/e19m3-cellular-order-tasks.md` (rules M3-R1 to M3-R3). Parent repository:
-  `docs/plan-e19-opcodes.md`, section 1.2s.4 (E19.m3), audit of 2026-10-03 (binary `ALUN_CD.EXE`, France). The author's rule
+  `docs/plan-e19-opcodes.md`, section 1.2s.4 (E19.m3), audit of 2026-10-03 (original game binary, France). The author's rule
   "the binary decides" applies. Amends ADR-0049 for the wave tick only; complements ADR-0050.
 
 ## Context
@@ -40,7 +40,7 @@
   parts), so cell 0 sorts last and is drawn on top, whatever the stability of the queue sort. The offset follows the cell index,
   not the submission count. The layer-level key fields still compare first, so layers with distinct (pass, `SortingLayer`,
   `OrderInLayer`) keep their order. Precondition: layers that share all three fields would have their cells interleaved by
-  index (the comparison reads `LocalSortOffset` before `StableId`); the Alundra game does not build such layers (`OrderInLayer`
+  index (the comparison reads `LocalSortOffset` before `StableId`); the consuming project does not build such layers (`OrderInLayer`
   is 1 for layer 0 and 0 for layer 1).
 - No stable sort of the sprite queue: it would change every equal-key sprite of the engine.
 

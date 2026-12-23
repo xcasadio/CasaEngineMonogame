@@ -11,7 +11,7 @@
 
 ## Résultat
 
-Quatre tâches ✅ (T1.1, T2.1, T3.1, T4.1). `RenderPassDepthOffset.DeriveDepthOffset` et `TileMapLayerData.HasDepthMetadata` plient la passe dans le Z des couches fixes chunkées (`GetLayerRenderZOffset`, culling aligné) ; les couches `UsesDynamicSort` soumettent chaque tuile à la file triée (`DrawDynamicSortedLayerTiles`) ; avertissements de chargement pour les `depth.*` non compris. Suite moteur 1618/1618, `Alundra.Tests` 815 inchangé, les deux solutions à 0 erreur ; vérificateur CONFIRMED sur les 484 `.tileMap` réels (sans métadonnée, bit-identique) ; capture RPGDemo confirmée contre le moteur d'avant.
+Quatre tâches ✅ (T1.1, T2.1, T3.1, T4.1). `RenderPassDepthOffset.DeriveDepthOffset` et `TileMapLayerData.HasDepthMetadata` plient la passe dans le Z des couches fixes chunkées (`GetLayerRenderZOffset`, culling aligné) ; les couches `UsesDynamicSort` soumettent chaque tuile à la file triée (`DrawDynamicSortedLayerTiles`) ; avertissements de chargement pour les `depth.*` non compris. Suite moteur 1618/1618, tests du projet consommateur 815 inchangés, les deux solutions à 0 erreur ; vérificateur CONFIRMED sur les 484 `.tileMap` réels (sans métadonnée, bit-identique) ; capture RPGDemo confirmée contre le moteur d'avant.
 
 ## Décisions
 

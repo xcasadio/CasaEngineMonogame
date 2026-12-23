@@ -59,7 +59,7 @@ The full rules of the heading mode are in [walk-mesh.md](walk-mesh.md#the-headin
 
 ### Footprint mode
 
-> **PSX imitation:** this feature reproduces behaviours of the original game (Alundra): a collision box whose far edge is exclusive by one 16.16 fixed-point unit, and a blocked step that advances to the contact, testing an entity before the terrain cell. See [the PSX imitations report](../audits/retrodoc-psx-imitations.md), system S06.
+> **PSX imitation:** this feature reproduces behaviours of the original game: a collision box whose far edge is exclusive by one 16.16 fixed-point unit, and a blocked step that advances to the contact, testing an entity before the terrain cell. See [the PSX imitations report](../audits/retrodoc-psx-imitations.md), system S06.
 
 The default mode. The controller applies gravity, jumps (`RequestJump`, with optional coyote time and jump buffer), dashes (`RequestDash`), steps over a ledge up to `StepHeight`, snaps to the ground, and sweeps its fixture with `IPhysicsWorld.ShapeSweep`. With a `World.CollisionField` installed, it also tests the four corners of its footprint against the field, axis by axis; a blocked step advances up to the contact instead of being rejected. A game can install a `World.MovementObstacleProbe` (`IMovementObstacleProbe`) that blocks the step before the field is asked. The whole mode is described in [character-controller-features.md](character-controller-features.md).
 
@@ -111,13 +111,13 @@ Once per step, after all the controllers moved, the system evaluates the trigger
 
 ### Vertical motion owned by the caller
 
-> **PSX imitation:** this feature reproduces a behaviour of the original game (Alundra): a vertical displacement declared by the script once per logic tick and latched between frames. See [the PSX imitations report](../audits/retrodoc-psx-imitations.md), system S06.
+> **PSX imitation:** this feature reproduces a behaviour of the original game: a vertical displacement declared by the script once per logic tick and latched between frames. See [the PSX imitations report](../audits/retrodoc-psx-imitations.md), system S06.
 
 Footprint and triangle mover modes only. With `IsVerticalOwnedExternally` true, the controller applies no gravity and integrates no vertical velocity; the owner declares the vertical displacement with `SetExternalVerticalDisplacement(float)`. The value stays in force, frame after frame, until the next call (`Stop`, `Teleport`, the copy constructor and `RestoreStateSnapshot` reset it to 0). `SetVerticalVelocity(float)` sets the vertical component of the velocity without touching the horizontal ones.
 
 ### Fixed step
 
-> **PSX imitation:** this feature reproduces the logic clock of the original game (Alundra): ticks accumulated from real time, with a cap per frame. See [the PSX imitations report](../audits/retrodoc-psx-imitations.md), system S06.
+> **PSX imitation:** this feature reproduces the logic clock of the original game: ticks accumulated from real time, with a cap per frame. See [the PSX imitations report](../audits/retrodoc-psx-imitations.md), system S06.
 
 `CharacterMotionSystem.FixedTimeStep` is 0 by default: one step is one whole frame. With a positive value, the system accumulates the elapsed time and runs as many whole steps of that duration as it holds, up to `MaxStepsPerFrame` (4 by default). When that cap is reached the rest of the accumulator is dropped. In a world file the value is the key `character_motion_fixed_step` (seconds, read as `max(0, value)`). `BeforeStep` and `AfterStep` (`Action<float>`, the duration of the step) run once per step: `BeforeStep` first, `AfterStep` last. `BeforeStep` is the place for a script that must act before the movement.
 
@@ -177,7 +177,7 @@ World keys: `character_motion_fixed_step` (seconds, written only when above 0), 
 
 ### Walkability mask
 
-> **PSX imitation:** this feature reproduces the polarity of the walkability mask of the field of the original game (Alundra): a class bit set in the mask makes a cell non-walkable. See [the PSX imitations report](../audits/retrodoc-psx-imitations.md), system S06.
+> **PSX imitation:** this feature reproduces the polarity of the walkability mask of the field of the original game: a class bit set in the mask makes a cell non-walkable. See [the PSX imitations report](../audits/retrodoc-psx-imitations.md), system S06.
 
 `walkability_mask` (default 0) is an opaque mask passed to the ground probe of the field (`ICollisionField.TrySampleGround`). With 0 nothing is blocked; a class bit set in the mask makes a cell of that class non-walkable. The heading mode does not read it.
 

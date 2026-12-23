@@ -63,7 +63,7 @@ Aucune. Le changement ne modifie aucun comportement du moteur ni de l'éditeur :
 
 **Origine du besoin**
 
-Le besoin vient de l'auteur (demandes des 2026-12-22, décisions D1 à D21 de `design.md`). Il ne vient pas de `dbz-legends-decomp`.
+Le besoin vient de l'auteur (demandes des 2026-12-22, décisions D1 à D21 de `design.md`).
 
 **Faits et limites de l'audit**
 

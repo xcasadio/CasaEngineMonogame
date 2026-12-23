@@ -11,7 +11,7 @@
 - `CharacterControllerComponent` dropped any requested displacement of 0.001 px or less (`MinMoveDistanceSquared`, a `const` of 1e-6):
   in `Move`, in the inherited ground displacement and the velocity displacement of `Update`, at the head of `MoveWithCollisions`, in its
   sweep loop and in the field stage. ADR-0047 relies on it to keep a tiny step from bypassing the field stage.
-- A game that owns the vertical motion itself can legitimately step by one fixed-point unit (1/65536 px). The Alundra port does:
+- A game that owns the vertical motion itself can legitimately step by one fixed-point unit (1/65536 px). A consuming project does:
   the last, clamped step of the descent of a platform at the original's wait-for-height opcode is -1 unit. The engine threw that step
   away, so the wait never ended (measured on the real DLL, map 115: the wait never finished and the hero never regained control).
 - A gap of the engine is fixed in the engine, not worked around in the game.
@@ -29,4 +29,4 @@
 - No behaviour change unless a game sets the value: the engine suite is unchanged apart from the new tests.
 - At `0` the field stage and the sweeps see steps of any size, including horizontal ones and inherited ground displacements; the
   bisection of ADR-0045 and ADR-0047 handles them like any other step. The cost is a few more sweeps per frame for such a controller.
-- The Alundra port sets `0` on its script-driven entities (parent plan E19.h1b3).
+- The consuming project sets `0` on its script-driven entities (parent plan E19.h1b3).

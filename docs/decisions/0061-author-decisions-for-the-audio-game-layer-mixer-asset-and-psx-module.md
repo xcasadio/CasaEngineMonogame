@@ -11,7 +11,7 @@
 - After slices S1-S4, X1 and S6a, the remaining slices of the audio program (S5 game layer, S6b mixer asset and editable
   mixer, X2-X5 PSX data, sequencer and XA) and several open points waited for product, licensing or format decisions
   that only the author can take.
-- Alundra plays its music and sound effects from pre-rendered WAV files through `AudioService.PlayClip`; it uses neither
+- A consuming project plays its music and sound effects from pre-rendered WAV files through `AudioService.PlayClip`; it uses neither
   `.sound` assets nor `SoundEmitterComponent`.
 
 ## Decision
@@ -60,7 +60,7 @@
 
 - S5 and S6b can be detailed and executed; the PSX module gets usable ADPCM decoding and an approximate reverb without
   the caller supplying hardware tables, at the cost of a reverb that does not match the console exactly.
-- The sequencer (X3) and the switch of Alundra's music to the SPU are not pursued; how far the PSX data and the sound
+- The sequencer (X3) and the switch of the consuming project's music to the SPU are not pursued; how far the PSX data and the sound
   effects go through the SPU (X2/X4) still awaits the author's clarification.
-- The plan's open point O22 (choices made in S4, including the Master limiter on by default for Alundra) is not
+- The plan's open point O22 (choices made in S4, including the Master limiter on by default for the consuming project) is not
   covered by this record.

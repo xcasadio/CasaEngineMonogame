@@ -18,7 +18,7 @@
 - `SoundEmitterComponent` and the cutscene `PlaySound` action pass absolute overrides (`asset.Volume * factor`,
   `asset.Pitch + offset`). `SoundPlaybackOverrides.ApplyTo` rebuilt the parameters with the four-argument
   constructor and dropped the loop region and the rate multiplier (open point O17).
-- The parent repository (Alundra) plays through `AudioService.PlayClip` and `PlayClipStereo` and implements its own
+- The parent repository (a consuming project) plays through `AudioService.PlayClip` and `PlayClipStereo` and implements its own
   fake `IAudioBackend`; it uses neither `.sound` assets nor emitters.
 
 ## Decision
@@ -60,7 +60,7 @@ fake backend); virtual voices (D7).
 
 ## Consequences
 
-- A `.sound` without the new keys loads, plays and re-saves exactly as before; Alundra is unchanged (no change to
+- A `.sound` without the new keys loads, plays and re-saves exactly as before; the consuming project is unchanged (no change to
   `IAudioBackend`, `AudioVoiceParameters`, the backends or any public signature), but cannot give priorities to the
   voices it starts through `PlayClip`.
 - An external caller of `SoundPlaybackOverrides.ApplyTo` now keeps the loop region and the rate multiplier of its

@@ -56,7 +56,7 @@ Ce que le chantier ne livre pas est dans « Hors périmètre ».
 - **Ne jamais laisser une tâche en 🚧** à la fin d'une session.
 - **Ne jamais indexer** les modifications préexistantes de l'auteur : `git add` fichier par fichier, jamais `git add -A` ni `git add .`.
 - **Langue** : ce plan en français ; code, messages de commit, docs de `docs/` et ADR en anglais.
-- **Dépôt public** : aucun nom de jeu commercial ni de projet privé dans ce dépôt, ni donnée de jeu. Dire « un projet » ou « consommateur externe ». Alundra peut être nommé.
+- **Dépôt public** : aucun nom de jeu commercial ni de projet privé dans ce dépôt, ni donnée de jeu. Dire « un projet » ou « consommateur externe ».
 - Rappel moteur : pas d'allocation, de LINQ ni de closure dans les chemins chauds ; restaurer tout état GPU modifié ; le runtime ne dépend pas de l'éditeur ; sérialisation additive (détail dans `AGENTS.md` et les règles par chemin).
 
 ## Légende des statuts
