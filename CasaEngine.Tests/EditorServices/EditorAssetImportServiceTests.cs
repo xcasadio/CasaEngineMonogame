@@ -826,6 +826,49 @@ public class EditorAssetImportServiceTests
         });
     }
 
+    [Fact]
+    public void ImportTiledMap_IdenticalExternalImageAgain_ReusesItAndItsTextureAsset()
+    {
+        WithTextureImportProject((projectDirectory, sourceDirectory) =>
+        {
+            string imagePath = WriteImage(sourceDirectory, "wood.png", 1);
+            ImportMap(projectDirectory, "level", imagePath);
+            string wrapperPath = Path.Combine(projectDirectory, "wood.texture");
+            var wrapper = JObject.Parse(File.ReadAllText(wrapperPath));
+            wrapper["sampler_state"] = new JObject { ["kept"] = true };
+            File.WriteAllText(wrapperPath, wrapper.ToString());
+            byte[] wrapperBytes = File.ReadAllBytes(wrapperPath);
+            string[] woodFiles = Directory.GetFiles(projectDirectory, "wood*").Order().ToArray();
+
+            ImportMap(projectDirectory, "other", imagePath);
+
+            Assert.Equal(woodFiles, Directory.GetFiles(projectDirectory, "wood*").Order().ToArray());
+            Assert.Equal(wrapperBytes, File.ReadAllBytes(wrapperPath));
+        });
+    }
+
+    [Fact]
+    public void ImportTiledMap_DifferentExternalImageTwice_AddsOneNumberedCopyAndOverwritesNothing()
+    {
+        WithTextureImportProject((projectDirectory, sourceDirectory) =>
+        {
+            string imagePath = WriteImage(sourceDirectory, "wood.png", 1);
+            ImportMap(projectDirectory, "level", imagePath);
+            byte[] firstWrapperBytes = File.ReadAllBytes(Path.Combine(projectDirectory, "wood.texture"));
+            WriteImage(sourceDirectory, "wood.png", 2);
+
+            ImportMap(projectDirectory, "other", imagePath);
+            string[] woodFiles = Directory.GetFiles(projectDirectory, "wood*").Order().ToArray();
+            ImportMap(projectDirectory, "third", imagePath);
+
+            Assert.Equal(woodFiles, Directory.GetFiles(projectDirectory, "wood*").Order().ToArray());
+            Assert.Equal(new byte[] { 1 }, File.ReadAllBytes(Path.Combine(projectDirectory, "wood.png")));
+            Assert.Equal(firstWrapperBytes, File.ReadAllBytes(Path.Combine(projectDirectory, "wood.texture")));
+            Assert.Equal(new byte[] { 2 }, File.ReadAllBytes(Path.Combine(projectDirectory, "wood_2.png")));
+            Assert.Equal("wood_2.png", GetSampledImage(Path.Combine(projectDirectory, "wood_2.texture")));
+        });
+    }
+
     private static void WithTextureImportProject(Action<string, string> test)
     {
         string projectDirectory = CreateTempDirectory();

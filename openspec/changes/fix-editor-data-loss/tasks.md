@@ -91,6 +91,7 @@ Documents : « Docs » donne les pages à corriger dans le même commit, avec le
   - Docs : `docs/architecture/assets.md:184` et `:191`, `docs/editor/assets-editor.md:71`.
   - Échec avant correctif (2026-12-23) : « autre extension, même nom de base » et « deux images du même import » rouges ; « réimport de la même image » est un garde-fou, vert avant et après. Après : 22/22 (`EditorAssetImportServiceTests`, `FileOperationServiceTests`). La nouvelle image prend le nom suivant de la suite (`wood_2.jpg`, `wood_2.texture`), comme le dit la décision 12.
   - Relecture (2026-12-23) : une image déjà dans le dossier avec un nom de base pris gagnait une copie à chaque import. 2 tests rouges avant correctif, 17/17 après.
+  - Décision de l'auteur (2026-12-23) : une image identique déjà importée est réutilisée, commit `fix(import): reuse an already imported identical image`. 2 tests rouges avant (contenu identique, contenu différent importé deux fois), 19/19 après.
 
 ## 5. Intégration
 
