@@ -89,6 +89,7 @@ Les audits sont en lecture seule. Ceux marqués « historique » décrivent un �
 - [retrodoc-review-animation2d.md](retrodoc-review-animation2d.md) — revue du système S16, Animation 2D, à `a093ccfcd` : 21 défauts de code (1 bloquants, 6 majeurs), 3 imitations PSX établies et 1 hypothèses à confirmer par l'auteur, 5 doublons constatés et 1 candidats.
 - [retrodoc-review-tilemaps.md](retrodoc-review-tilemaps.md) — revue du système S17, Cartes de tuiles, à `235b6ef75` : 18 défauts de code (3 bloquants, 1 majeurs), 0 imitations PSX établies et 1 hypothèses à confirmer par l'auteur, 6 doublons constatés et 2 candidats.
 - [retrodoc-review-particles.md](retrodoc-review-particles.md) — revue du système S19, Particules, à `d0599ae28` : 14 défauts de code (1 bloquants, 5 majeurs), 0 imitations PSX établies et 0 hypothèses à confirmer par l'auteur, 5 doublons constatés et 1 candidats.
+- [retrodoc-review-backdrop-layers-and-screen-effects.md](retrodoc-review-backdrop-layers-and-screen-effects.md) — revue du système S18, Couches de fond 2D et effets d'écran, à `9f08ec813` : 11 défauts de code (0 bloquants, 2 majeurs), 6 imitations PSX établies et 3 hypothèses à confirmer par l'auteur, 6 doublons constatés et 2 candidats.
 
 ## Sous-dossiers
 
