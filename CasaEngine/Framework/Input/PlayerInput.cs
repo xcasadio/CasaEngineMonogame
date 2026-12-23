@@ -178,43 +178,63 @@ public sealed class PlayerInput
 
     /// <summary>
     /// The state of an action: the one of this player when the project names a player input mapping that declares it
-    /// (ADR-0398), else the one of the shared <see cref="InputMappingManager"/>.
+    /// (ADR-0398), else the one of the shared <see cref="InputMappingManager"/>. The name of an input sequence of that mapping
+    /// (ADR-0400) reads the same way: just pressed on the update that completes it, then pressed while the action of its last
+    /// press is held, with a value of 0.
     /// </summary>
     /// <exception cref="InvalidOperationException">Neither declares the action.</exception>
     /// <remarks>Returns a new object at each call. <see cref="IsActionPressed"/>, <see cref="IsActionJustPressed"/> and
     /// <see cref="GetActionValue"/> read the same state and allocate nothing.</remarks>
     public Engine.Input.ButtonState GetButtonState(string name)
     {
-        var action = FindReadableAction(name);
-        return action == null
-            ? new Engine.Input.ButtonState()
-            : new Engine.Input.ButtonState { IsKeyPressed = action.Pressed, IsKeyJustPressed = action.Pressed && !action.PressedPreviousFrame, Value = action.Value };
+        var action = ReadAction(name);
+        return new Engine.Input.ButtonState { IsKeyPressed = action.IsPressed, IsKeyJustPressed = action.IsJustPressed, Value = action.Value };
     }
 
     /// <summary>True while the action is pressed. Same rules as <see cref="GetButtonState"/>.</summary>
     /// <exception cref="InvalidOperationException">No action has this name.</exception>
-    public bool IsActionPressed(string name) => FindReadableAction(name) is { Pressed: true };
+    public bool IsActionPressed(string name) => ReadAction(name).IsPressed;
 
     /// <summary>True on the update the action becomes pressed. Same rules as <see cref="GetButtonState"/>.</summary>
     /// <exception cref="InvalidOperationException">No action has this name.</exception>
-    public bool IsActionJustPressed(string name) => FindReadableAction(name) is { Pressed: true, PressedPreviousFrame: false };
+    public bool IsActionJustPressed(string name) => ReadAction(name).IsJustPressed;
 
     /// <summary>The value of an analog action, 0 for another. Same rules as <see cref="GetButtonState"/>.</summary>
     /// <exception cref="InvalidOperationException">No action has this name.</exception>
-    public float GetActionValue(string name) => FindReadableAction(name)?.Value ?? 0f;
+    public float GetActionValue(string name) => ReadAction(name).Value;
 
-    // Null when the gates of this player are closed. The name is then not checked.
-    private InputMapping FindReadableAction(string name)
+    private readonly record struct ActionReading(bool IsPressed, bool IsJustPressed, float Value)
+    {
+        public ActionReading(InputMapping action)
+            : this(action.Pressed, action.Pressed && !action.PressedPreviousFrame, action.Value)
+        {
+        }
+    }
+
+    // Nothing is pressed when the gates of this player are closed. The name is then not checked.
+    private ActionReading ReadAction(string name)
     {
         if (!IsInputEnabled || !IsKeyboardAvailable && !IsGamePadConnected)
         {
-            return null;
+            return default;
         }
 
-        if (_playerInputMappings != null && _playerInputMappings.TryGet(PlayerIndex, name, out var action)
-            || _inputMappingManager.TryGet(name, out action))
+        if (_playerInputMappings != null)
         {
-            return action;
+            if (_playerInputMappings.TryGet(PlayerIndex, name, out var playerAction))
+            {
+                return new ActionReading(playerAction);
+            }
+
+            if (_playerInputMappings.TryReadSequence(PlayerIndex, name, out bool isPressed, out bool isJustPressed))
+            {
+                return new ActionReading(isPressed, isJustPressed, 0f);
+            }
+        }
+
+        if (_inputMappingManager.TryGet(name, out var action))
+        {
+            return new ActionReading(action);
         }
 
         throw new InvalidOperationException("Input: the button named " + name + " does not exist.");

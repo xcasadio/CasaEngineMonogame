@@ -49,7 +49,7 @@ Les délais n'imposent que des maximums. Le début le plus récent est donc touj
 ### 3. Appuis répétés et rotation en première étape seulement
 
 - **Répétition** : un anneau fixe garde les heures des `count` derniers appuis.
-- **Rotation** : un anneau fixe garde les derniers changements de direction. À chaque changement, le moteur remonte dans le temps jusqu'à l'angle demandé, un changement de sens ou la limite de durée. La durée va du premier au dernier changement compté.
+- **Rotation** : un anneau fixe garde les derniers changements de direction. À chaque changement, le moteur remonte dans le temps jusqu'à l'angle demandé, un changement de sens ou la limite de durée. La durée commence quand la première direction est quittée, et finit au dernier changement compté : tenir la première direction ne compte pas.
 
 Ces deux étapes ont aussi une limite de durée totale. Placées plus loin, elles rendraient fausse la règle « le plus récent est le meilleur ». Aucun besoin connu ne le demande.
 

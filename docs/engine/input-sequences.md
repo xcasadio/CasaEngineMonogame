@@ -3,10 +3,32 @@
 > **Status:** Partial
 > **Verified against:** `132a02eed` and the change that adds this file
 > **Verification:** code, build, tests
-> **Summary:** Double taps, directions followed by a button, rotations and repeated presses, declared in a `.buttonsMapping`. The engine reads and checks them; it does not recognize them yet.
-> **Code:** `CasaEngine/Framework/Input/` (`InputSequence.cs`, `InputSequenceReader.cs`, `InputSequenceValidator.cs`, `ButtonsMapping.cs`)
+> **Summary:** Double taps, directions followed by a button, rotations and repeated presses, declared in a `.buttonsMapping`. The engine recognizes them for each player, and the game reads them by name like an action. The rotations are not covered by tests yet.
+> **Code:** `CasaEngine/Framework/Input/` (`InputSequence.cs`, `InputSequenceReader.cs`, `InputSequenceValidator.cs`, `InputSequenceRecognizer.cs`, `InputRotationTracker.cs`, `PlayerInputMappings.cs`, `PlayerInput.cs`, `ButtonsMapping.cs`)
 
 Decision: [ADR-0400](../decisions/0400-input-sequences-are-declared-in-the-mapping-of-the-players.md).
+
+## Quick use
+
+1. Give the project a `PlayerInputMapping` ([player-input.md](player-input.md#actions-of-each-player)). Sequences exist only in the copies of the players, not in the shared list.
+2. Declare the sequences in that `.buttonsMapping` (next section).
+3. Read them by name, through the `PlayerInput` of the player:
+
+```csharp
+if (input.IsActionJustPressed("Dash"))
+{
+    StartDash();
+}
+```
+
+| Member | For a sequence |
+|---|---|
+| `IsActionJustPressed(name)` | `true` on the update that completes it |
+| `IsActionPressed(name)` | `true` from then on, while the action of its last press is held: run as long as the second tap is held |
+| `GetActionValue(name)` | 0 |
+| `GetButtonState(name)` | the three together, in a new object at each call |
+
+The actions keep their own state: the press that completes a sequence is still a press of its action.
 
 ## Configuration
 
@@ -36,6 +58,27 @@ Two optional keys of a `.buttonsMapping`, next to `buttons`. All times are in se
 - A sequence has 1 to 16 steps, and a single simple press is refused: read the action itself.
 - The name of a sequence is not the name of an action of the file, nor of another sequence.
 - `directions` is needed by rotations only. There is one per file, and it names four actions.
+
+## Rules
+
+- **Real time.** The limits are in seconds of real time. The time scale of the game does not change them, and a time scale of 0 does not stop the recognition.
+- **Actions, not buttons.** A sequence follows the buttons the player chose. After an exchange, a button still held counts once it is released and pressed again.
+- **Each press counts once.** Holding an action does one step only. Other presses in between are ignored, so `Down` then `Right` also accepts the diagonal on the way.
+- **No wait.** A sequence is reported at once, even when a longer one starts the same way. Several sequences ended by the same press are all reported.
+- **Start again.** A reported sequence starts from zero: three quick taps are one double tap, four are two.
+- **Same update.** Different actions pressed between two updates may be successive steps, whatever their order: nobody knows which came first.
+- **Each side is a sequence.** The engine does not mirror left and right. Declare one sequence for each side and read the one of the side the character faces:
+
+```csharp
+string fireball = isFacingLeft ? "FireballLeft" : "FireballRight";
+```
+
+## Limits
+
+- The devices are read once per update. At 30 updates per second a press may be dated 33 ms late, so use limits of 0.1 s or more, and expect different results between frame rates only within one update of a limit.
+- An analog action that trembles around its threshold can count several presses. For a stick, use half axes in `additional_bindings`: they have a release threshold.
+- The keyboard is shared: a sequence made on it is recognized for the four players, as any action.
+- Two sequences with the same start cannot wait for each other. If the short one must not start first, its action has to be one that the longer one can interrupt.
 
 ## Common errors
 

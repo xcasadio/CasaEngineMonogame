@@ -16,11 +16,15 @@ public sealed class PlayerInputMappings
 
     private readonly InputMappingManager _shared;
     private ButtonsMapping[] _copies = Array.Empty<ButtonsMapping>();
+    private InputSequenceRecognizer[] _recognizers = Array.Empty<InputSequenceRecognizer>();
+
+    // Seconds of real time since the start, for the times of the input sequences (ADR-0400).
+    private double _now;
 
     internal PlayerInputMappings(InputMappingManager shared)
     {
         _shared = shared;
-        _shared.MappingAdded = WarnIfDeclaredTwice;
+        _shared.MappingAdded = action => WarnIfDeclaredTwice(action.Name);
     }
 
     /// <summary>True when the project names no player mapping, or none is loaded.</summary>
@@ -51,19 +55,32 @@ public sealed class PlayerInputMappings
             copies[player] = copy;
         }
 
+        _recognizers = Array.ConvertAll(copies, static copy => new InputSequenceRecognizer(copy));
         _copies = copies;
 
         foreach (var action in copies[0].Buttons)
         {
             if (_shared.Contains(action.Name))
             {
-                WarnIfDeclaredTwice(action);
+                WarnIfDeclaredTwice(action.Name);
+            }
+        }
+
+        foreach (var sequence in copies[0].Sequences)
+        {
+            if (_shared.Contains(sequence.Name))
+            {
+                WarnIfDeclaredTwice(sequence.Name);
             }
         }
     }
 
     /// <summary>Forgets the copies: the players read the shared list alone again.</summary>
-    public void Clear() => _copies = Array.Empty<ButtonsMapping>();
+    public void Clear()
+    {
+        _copies = Array.Empty<ButtonsMapping>();
+        _recognizers = Array.Empty<InputSequenceRecognizer>();
+    }
 
     /// <summary>The action of that name in the copy of a player (exact, ordinal match). False when there is none.</summary>
     public bool TryGet(PlayerIndex player, string name, out InputMapping action)
@@ -86,8 +103,23 @@ public sealed class PlayerInputMappings
         return false;
     }
 
-    internal void Update(KeyboardManager keyboardManager, MouseManager mouseManager, GamePadManager gamePadManager)
+    /// <summary>The state of the input sequence of that name for a player (exact, ordinal match). False when there is none.</summary>
+    internal bool TryReadSequence(PlayerIndex player, string name, out bool isPressed, out bool isJustPressed)
     {
+        int index = (int)player;
+        if (index >= 0 && index < _recognizers.Length)
+        {
+            return _recognizers[index].TryRead(name, out isPressed, out isJustPressed);
+        }
+
+        isPressed = isJustPressed = false;
+        return false;
+    }
+
+    /// <param name="elapsedSeconds">The real time since the last update, without the time scale of the game.</param>
+    internal void Update(KeyboardManager keyboardManager, MouseManager mouseManager, GamePadManager gamePadManager, double elapsedSeconds)
+    {
+        _now += elapsedSeconds;
         for (int player = 0; player < _copies.Length; player++)
         {
             var actions = _copies[player].Buttons;
@@ -95,15 +127,17 @@ public sealed class PlayerInputMappings
             {
                 actions[i].Update(keyboardManager, mouseManager, gamePadManager);
             }
+
+            _recognizers[player].Update(_now);
         }
     }
 
     // Code may add an action at any time, so the shared list reports each one it receives.
-    private void WarnIfDeclaredTwice(InputMapping action)
+    private void WarnIfDeclaredTwice(string name)
     {
-        if (TryGet(PlayerIndex.One, action.Name, out _))
+        if (TryGet(PlayerIndex.One, name, out _) || TryReadSequence(PlayerIndex.One, name, out _, out _))
         {
-            Logs.WriteWarning($"Input: the action '{action.Name}' is in the player input mapping and in the shared list. PlayerInput reads the one of the player.");
+            Logs.WriteWarning($"Input: the action '{name}' is in the player input mapping and in the shared list. PlayerInput reads the one of the player.");
         }
     }
 }

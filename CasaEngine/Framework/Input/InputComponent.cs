@@ -107,7 +107,7 @@ public class InputComponent : GameComponent
 
         _axisManager.Update(KeyboardManager, MouseManager, GamePadManager, elapsedTime);
         InputMappingManager.Update(KeyboardManager, MouseManager, GamePadManager);
-        PlayerInputMappings.Update(KeyboardManager, MouseManager, GamePadManager);
+        PlayerInputMappings.Update(KeyboardManager, MouseManager, GamePadManager, gameTime.ElapsedGameTime.TotalSeconds);
 
         base.Update(gameTime);
     }
