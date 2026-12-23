@@ -14,7 +14,8 @@
 
 ## 0. Dépendance
 
-- [ ] ⏳ 0.1 Fusionner dans `xcasadio/input-sequence-plan` le commit de `xcasadio/input-rebinding` donné par le coordinateur, puis relire les fichiers cités dans `proposal.md` et corriger le plan si l'un d'eux a changé. Validation : contrôles, avant tout nouveau code ; `openspec validate add-input-sequence-recognition --strict` ; commit fusionné écrit ici. Commit : celui de la fusion.
+- [x] ✅ 0.1 Fusionner dans `xcasadio/input-sequence-plan` le commit de `xcasadio/input-rebinding` donné par le coordinateur, puis relire les fichiers cités dans `proposal.md` et corriger le plan si l'un d'eux a changé. Validation : contrôles, avant tout nouveau code ; `openspec validate add-input-sequence-recognition --strict` ; commit fusionné écrit ici. Commit : celui de la fusion.
+  - **Fait le 2026-12-23.** Commit fusionné : `814dc0800`. Un seul conflit, l'index des ADR : le statut accepté d'ADR-0390 est gardé, et les cinq lignes de la branche sont ajoutées. Les fichiers cités dans la proposition n'ont pas changé depuis `b2526a6a7`. Sous-modules initialisés (MGUI `c4a66eaa`, NvgSharp `9c0da031`). Validation : les deux solutions et `CasaEngine.Tests` construits, 0 erreur ; dossier `Input` 192/192 ; plan valide.
 
 ## 1. Format et reconnaissance
 
@@ -41,4 +42,4 @@
 
 ## Points ouverts
 
-- Le commit de `xcasadio/input-rebinding` à fusionner (tâche 0.1), donné par le coordinateur.
+Aucun.

@@ -19,7 +19,7 @@ Play short sounds, looped sounds and long music in a game, route them through na
 - **Owner**: an object passed to the play call (usually the current world). `StopVoicesOwnedBy(owner)` stops its voices; a world clear does it. A null owner means the voice outlives world changes (UI, editor preview).
 - **Streaming**: a `.sound` marked `is_streaming` is read by blocks and played through `MusicPlayer`. The same `.wav` can be used both ways. Other sounds are decoded whole at load and kept in memory.
 - **Bus**: a named channel with a volume and a mute. Default buses under `Master`: `Music`, `Sfx`, `Voice`, `Ui`, and `Editor` (editor previews only) (`AudioBusNames`). A bus can hold up to 4 insert effects and 4 sends.
-- **Backend**: the platform layer. `Software` (the engine's own mixer) is the default; `MonoGame` and a silent `Null` backend also exist. Effects, sends, ducking, the Master limiter, meters and the PlayStation SPU need the software backend.
+- **Backend**: the platform layer. `Software` (the engine's own mixer) is the default; `MonoGame` and a silent `Null` backend also exist. Effects, sends, ducking, the Master limiter, the mono output, meters and the PlayStation SPU need the software backend.
 - **Listener**: the point sounds are heard from. Without one nothing is spatialised.
 
 ## Features
@@ -145,7 +145,7 @@ The capture shows the HUD of the demo, not any sound. The key names in the HUD c
 - 64 voices by default on a backend. A refused play is a normal outcome (`AudioVoiceHandle.None`).
 - A streamed track must be a 16-bit PCM WAV file; a `.sound` marked streaming cannot be played with `PlaySound` (use `MusicPlayer.Play`), and a non-streaming `.sound` cannot be played with `MusicPlayer.Play`.
 - The streamed track queues 24 buffers of 16 KiB; `MusicPlayer.Play` opens the file and fills the first queue on the calling thread.
-- Effects, sends, ducking, the Master limiter, meters and the SPU: software backend only.
+- Effects, sends, ducking, the Master limiter, the mono output, meters and the SPU: software backend only.
 
 ## Limitations
 

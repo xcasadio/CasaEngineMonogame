@@ -17,6 +17,7 @@ using CasaEngine.Framework.Input;
 
 using CasaEngine.Framework.Configuration.Project;
 using CasaEngine.Framework.Particles.Authoring;
+using CasaEngine.Framework.UserSettings;
 using MGUI.Shared.Rendering;
 using System.Diagnostics;
 using EventArgs = System.EventArgs;
@@ -661,6 +662,14 @@ public class CasaEngineGame : Game, IObservableUpdate
         // Needs the loaders, and comes before base.Initialize(): a UIRoot reads it when its view is added.
         UIInputMapping = LoadUIInputMapping();
 
+        // Need the loaders and the audio component, and come before the first world. The mapping is first: a setting of the
+        // player may change its buttons. The editor starts both with each play session.
+        if (!ExecutionPolicy.UseExternalViewManagement)
+        {
+            LoadPlayerInputMappings();
+            ProjectUserSettings.StartGame(GameSettings.UserSettings, RuntimeContext.ProjectSettings, AssetContentManager, AudioSystemComponent.Service, InputComponent.PlayerInputMappings);
+        }
+
         // Keep the raw TTF bytes so MGUI can share the same FontSystem instance and sizing calibration.
         DefaultFontSystemTtfData = File.ReadAllBytes(Path.Combine(Content.RootDirectory, "Fonts", "tahoma.ttf"));
         FontSystem.AddFont(DefaultFontSystemTtfData);
@@ -689,6 +698,24 @@ public class CasaEngineGame : Game, IObservableUpdate
         }
 
         return AssetContentManager.LoadCopy<ButtonsMapping>(GameManager.FindButtonsMappingAsset(mappingName).Id);
+    }
+
+    /// <summary>
+    /// Gives each player its copy of the gameplay mapping the project names (ADR-0398), or none when the project names none.
+    /// Called at startup by the game and at the start of each play session by the editor, before the player settings start.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The project names a mapping it does not have, or that cannot be read.</exception>
+    public void LoadPlayerInputMappings()
+    {
+        string mappingName = RuntimeContext.ProjectSettings.PlayerInputMapping;
+        if (string.IsNullOrWhiteSpace(mappingName))
+        {
+            InputComponent.PlayerInputMappings.Clear();
+            return;
+        }
+
+        var mappingId = GameManager.FindButtonsMappingAsset(mappingName).Id;
+        InputComponent.PlayerInputMappings.Load(() => AssetContentManager.LoadCopy<ButtonsMapping>(mappingId));
     }
 
     protected override void LoadContent()

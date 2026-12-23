@@ -202,6 +202,7 @@ public partial class AudioDemo : Demo
         DemoControl.ForActions("Sfx volume down or up", "Audio.SfxDown", "Audio.SfxUp"),
         DemoControl.ForActions("Music volume up or down", "Audio.MusicUp", "Audio.MusicDown"),
         DemoControl.ForActions("mute Master, mute Sfx", "Audio.MuteMaster", "Audio.MuteSfx"),
+        DemoControl.ForActions("stereo or mono output", "Audio.OutputMode"),
         DemoControl.ForActions("reverb, low-pass on Music, ducking of Music by Sfx", "Audio.Reverb", "Audio.LowPass", "Audio.Ducking"),
         DemoControl.ForActions("spatial orbit, Doppler, intensity parameter", "Audio.Orbit", "Audio.Doppler", "Audio.Intensity"),
         DemoControl.ForActions("stereo test, varied click, priority and voice-stealing tests, loop point, GC stress", "Audio.StereoTest", "Audio.VariedClick", "Audio.PriorityTest", "Audio.VoiceStealTest", "Audio.LoopPoint", "Audio.Stress"),
@@ -522,6 +523,12 @@ public partial class AudioDemo : Demo
             CycleIntensity(service);
         }
 
+        if (DemoInput.WasPressed(_game, "Audio.OutputMode"))
+        {
+            service.OutputMode = service.OutputMode == AudioOutputMode.Mono ? AudioOutputMode.Stereo : AudioOutputMode.Mono;
+            _lastAction = $"output in {service.OutputMode}";
+        }
+
         UpdateOrbit(service, (float)gameTime.ElapsedGameTime.TotalSeconds);
     }
 
@@ -534,6 +541,7 @@ public partial class AudioDemo : Demo
         {
             StopDemoEffects(service);
             StopSpatial(service);
+            service.OutputMode = AudioOutputMode.Stereo;
         }
 
         _orbitVoice = AudioVoiceHandle.None;

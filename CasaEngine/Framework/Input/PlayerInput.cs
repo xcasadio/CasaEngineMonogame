@@ -24,6 +24,7 @@ public sealed class PlayerInput
     private readonly GamePadManager _gamePadManager;
     private readonly InputMappingManager _inputMappingManager;
     private readonly Func<InputRouter> _inputRouterAccessor;
+    private readonly PlayerInputMappings _playerInputMappings;
 
     public PlayerInput(PlayerController playerController, InputComponent inputComponent)
         : this(
@@ -32,7 +33,8 @@ public sealed class PlayerInput
             inputComponent.MouseManager,
             inputComponent.GamePadManager,
             inputComponent.InputMappingManager,
-            () => inputComponent.InputRouter)
+            () => inputComponent.InputRouter,
+            inputComponent.PlayerInputMappings)
     {
         ArgumentNullException.ThrowIfNull(playerController);
     }
@@ -43,7 +45,8 @@ public sealed class PlayerInput
         MouseManager mouseManager,
         GamePadManager gamePadManager,
         InputMappingManager inputMappingManager,
-        Func<InputRouter> inputRouterAccessor)
+        Func<InputRouter> inputRouterAccessor,
+        PlayerInputMappings playerInputMappings = null)
     {
         _playerController = playerController;
         _keyboardManager = keyboardManager;
@@ -51,6 +54,7 @@ public sealed class PlayerInput
         _gamePadManager = gamePadManager;
         _inputMappingManager = inputMappingManager;
         _inputRouterAccessor = inputRouterAccessor;
+        _playerInputMappings = playerInputMappings;
     }
 
     private static InputComponent RequireInputComponent(InputComponent inputComponent)
@@ -172,13 +176,47 @@ public sealed class PlayerInput
 
     public Vector2 ThumbStickLeft => IsGamePadAvailable ? GamePadState.ThumbSticks.Left : Vector2.Zero;
 
+    /// <summary>
+    /// The state of an action: the one of this player when the project names a player input mapping that declares it
+    /// (ADR-0398), else the one of the shared <see cref="InputMappingManager"/>.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">Neither declares the action.</exception>
+    /// <remarks>Returns a new object at each call. <see cref="IsActionPressed"/>, <see cref="IsActionJustPressed"/> and
+    /// <see cref="GetActionValue"/> read the same state and allocate nothing.</remarks>
     public Engine.Input.ButtonState GetButtonState(string name)
+    {
+        var action = FindReadableAction(name);
+        return action == null
+            ? new Engine.Input.ButtonState()
+            : new Engine.Input.ButtonState { IsKeyPressed = action.Pressed, IsKeyJustPressed = action.Pressed && !action.PressedPreviousFrame, Value = action.Value };
+    }
+
+    /// <summary>True while the action is pressed. Same rules as <see cref="GetButtonState"/>.</summary>
+    /// <exception cref="InvalidOperationException">No action has this name.</exception>
+    public bool IsActionPressed(string name) => FindReadableAction(name) is { Pressed: true };
+
+    /// <summary>True on the update the action becomes pressed. Same rules as <see cref="GetButtonState"/>.</summary>
+    /// <exception cref="InvalidOperationException">No action has this name.</exception>
+    public bool IsActionJustPressed(string name) => FindReadableAction(name) is { Pressed: true, PressedPreviousFrame: false };
+
+    /// <summary>The value of an analog action, 0 for another. Same rules as <see cref="GetButtonState"/>.</summary>
+    /// <exception cref="InvalidOperationException">No action has this name.</exception>
+    public float GetActionValue(string name) => FindReadableAction(name)?.Value ?? 0f;
+
+    // Null when the gates of this player are closed. The name is then not checked.
+    private InputMapping FindReadableAction(string name)
     {
         if (!IsInputEnabled || !IsKeyboardAvailable && !IsGamePadConnected)
         {
-            return new Engine.Input.ButtonState();
+            return null;
         }
 
-        return _inputMappingManager.GetButtonState(name);
+        if (_playerInputMappings != null && _playerInputMappings.TryGet(PlayerIndex, name, out var action)
+            || _inputMappingManager.TryGet(name, out action))
+        {
+            return action;
+        }
+
+        throw new InvalidOperationException("Input: the button named " + name + " does not exist.");
     }
 }

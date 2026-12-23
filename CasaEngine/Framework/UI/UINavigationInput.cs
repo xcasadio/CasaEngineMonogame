@@ -1,9 +1,11 @@
 using CasaEngine.Engine.Input;
+using CasaEngine.Framework.Configuration.Project;
 using CasaEngine.Framework.Input;
 using CasaEngine.Framework.UI.MGUI;
 using MGUI.Core.UI;
 using MGUI.Shared.Input.Keyboard;
 using MGUI.Shared.Input.Semantic;
+using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Input;
 
 namespace CasaEngine.Framework.UI;
@@ -20,8 +22,12 @@ namespace CasaEngine.Framework.UI;
 /// <b>Repeat:</b> a direction moves when it is pressed, then repeats. There is one timer for all of them, started
 /// again whenever the set of held bindings changes. Every other action fires on its edge only.
 /// <para/>
+/// <b>Gamepads (ADR-0393):</b> by default the desktop's own, and an action that names another one is refused. With a
+/// <see cref="UIGamePadSelection"/>, every action is read on each chosen gamepad, whatever gamepad it names. An action stays
+/// held as long as one of them holds it, and an absent gamepad is one at rest.
+/// <para/>
 /// <b>Why the states are injected:</b> repeat has to be proved on a gamepad, and a test has none. See
-/// <see cref="Update(TimeSpan, Func{KeyButton, bool}, Func{AnalogAxis, float})"/>.
+/// <see cref="Update(TimeSpan, Func{PlayerIndex, GamePadState})"/>.
 /// </summary>
 public sealed class UINavigationInput
 {
@@ -64,6 +70,13 @@ public sealed class UINavigationInput
     private readonly InputBinding[] _halfAxes;
     private readonly int[] _slotOfBinding;
 
+    // Which gamepad a binding reads, an index in _gamePadStates. Not looked at for a key.
+    private readonly int[] _gamePadOfBinding;
+
+    // The chosen gamepads, null for the one the desktop reads. Their states are read once, at the start of an update.
+    private readonly PlayerIndex[] _gamePads;
+    private readonly GamePadState[] _gamePadStates;
+
     // The bindings held at the last change, and the ones read on this frame. Swapped when they differ.
     private bool[] _heldBindings;
     private bool[] _readBindings;
@@ -77,12 +90,24 @@ public sealed class UINavigationInput
     private TimeSpan? _lastRepeatAt;
 
     // Kept so that reading the devices allocates no delegate per frame.
-    private readonly Func<KeyButton, bool> _isHeldOnDevices;
-    private readonly Func<AnalogAxis, float> _readAxisOnDevices;
+    private readonly Func<PlayerIndex, GamePadState> _readGamePadOnDevices;
 
-    /// <summary>Builds the navigation of <paramref name="desktop"/> from <paramref name="mapping"/>.</summary>
+    /// <summary>Builds the navigation of <paramref name="desktop"/> from <paramref name="mapping"/>, read on the desktop's own gamepad.</summary>
     /// <exception cref="InvalidOperationException">The mapping is refused. The message names it and the problem.</exception>
     public UINavigationInput(MGDesktop desktop, ButtonsMapping mapping)
+        : this(desktop, mapping, null)
+    {
+    }
+
+    /// <summary>Builds the navigation of <paramref name="desktop"/> from <paramref name="mapping"/>.</summary>
+    /// <param name="desktop">The desktop to drive.</param>
+    /// <param name="mapping">The actions and their inputs.</param>
+    /// <param name="gamePads">
+    /// The gamepads every action is read on, whatever gamepad it names. Null: the desktop's own, and an action that names
+    /// another one is refused. When they leave the desktop's own out, the desktop reads the first of them from then on.
+    /// </param>
+    /// <exception cref="InvalidOperationException">The mapping is refused. The message names it and the problem.</exception>
+    public UINavigationInput(MGDesktop desktop, ButtonsMapping mapping, UIGamePadSelection gamePads)
     {
         ArgumentNullException.ThrowIfNull(desktop);
         ArgumentNullException.ThrowIfNull(mapping);
@@ -92,21 +117,24 @@ public sealed class UINavigationInput
         _desktop = desktop;
         _repeatInitialDelay = TimeSpan.FromMilliseconds(mapping.RepeatInitialDelayMs ?? DefaultRepeatInitialDelayMs);
         _repeatInterval = TimeSpan.FromMilliseconds(mapping.RepeatIntervalMs ?? DefaultRepeatIntervalMs);
-        _isHeldOnDevices = IsHeldOnDevices;
-        _readAxisOnDevices = ReadAxisOnDevices;
+        _readGamePadOnDevices = ReadGamePadOnDevices;
+        _gamePads = gamePads?.PlayerIndices.ToArray();
+        _gamePadStates = new GamePadState[_gamePads?.Length ?? 1];
 
         var bindings = new List<SlotBinding>();
-        _slots = BuildSlots(desktop, mapping, bindings);
-        _namedEntries = BuildNamedEntries(desktop, mapping);
+        _slots = BuildSlots(desktop, mapping, bindings, _gamePads);
+        _namedEntries = BuildNamedEntries(desktop, mapping, _gamePads);
 
         _keyButtons = new KeyButton[bindings.Count];
         _halfAxes = new InputBinding[bindings.Count];
         _slotOfBinding = new int[bindings.Count];
+        _gamePadOfBinding = new int[bindings.Count];
         for (int i = 0; i < bindings.Count; i++)
         {
             _keyButtons[i] = bindings[i].KeyButton;
             _halfAxes[i] = bindings[i].HalfAxis;
             _slotOfBinding[i] = bindings[i].Slot;
+            _gamePadOfBinding[i] = bindings[i].GamePad;
         }
 
         _heldBindings = new bool[bindings.Count];
@@ -114,6 +142,13 @@ public sealed class UINavigationInput
         _ignoredBindings = new bool[bindings.Count];
 
         desktop.UseRawNavigationInput = false;
+
+        // MGUI still gives the focus and changes its input mode on the activity of its gamepad: it must be a chosen one.
+        var tracker = desktop.InputTracker.GamePad;
+        if (_gamePads != null && Array.IndexOf(_gamePads, tracker.PlayerIndex) < 0)
+        {
+            tracker.PlayerIndex = _gamePads[0];
+        }
     }
 
     /// <summary>
@@ -131,7 +166,7 @@ public sealed class UINavigationInput
 
     /// <summary>
     /// While true, nothing goes from here to the desktop, so a focus that exists stays where it is (ADR-0081). The
-    /// desktop's own auto-focus does not stop: with nothing focused, a key or a button gives the focus. The devices are
+    /// desktop's own auto-focus does not stop: with nothing focused, a key or a button of the gamepad MGUI reads gives the focus. The devices are
     /// still read: an input held here counts as one held when this object was built, so it fires nothing once this
     /// turns false, until it is released.
     /// </summary>
@@ -143,6 +178,15 @@ public sealed class UINavigationInput
     /// <see cref="UIScreenNavigationDirections.All"/> by default.
     /// </summary>
     public UIScreenNavigationDirections NavigationDirections { get; set; }
+
+    /// <summary>
+    /// While true, left and right go to <see cref="HorizontalStep"/> and never to the desktop, whatever
+    /// <see cref="NavigationDirections"/> leaves out (ADR-0397). They still repeat as the mapping says.
+    /// </summary>
+    public bool IsHorizontalCaptured { get; set; }
+
+    /// <summary>Called with -1 for left and 1 for right, on a press and on each repeat, while <see cref="IsHorizontalCaptured"/>.</summary>
+    public Action<int> HorizontalStep { get; set; }
 
     /// <summary>
     /// True when <paramref name="name"/> is that of a UI <see cref="InputAction"/>: the entries a mapping reads as
@@ -157,25 +201,41 @@ public sealed class UINavigationInput
     /// True only on the frame of the last <see cref="Update(TimeSpan)"/> where the named entry went from released to
     /// pressed: never on a repeat, never while it is held. An entry held when this object was built, or during a
     /// suspension, gives nothing until it is released and pressed again, as for navigation. False when there is no
-    /// such entry. Only the keys and buttons of an entry count, from the keyboard or the UI's gamepad: a half axis or a
+    /// such entry. Only the keys and buttons of an entry count, from the keyboard or a gamepad of the UI: a half axis or a
     /// mouse button of the entry is never pressed here.
     /// </summary>
     public bool WasEntryPressed(string name) => FindNamedEntry(name)?.Pressed == true;
 
     /// <summary>Reads the devices through the desktop's input tracker, and acts on what changed.</summary>
     /// <param name="now">The total elapsed time of the frame.</param>
-    public void Update(TimeSpan now) => Update(now, _isHeldOnDevices, _readAxisOnDevices);
+    public void Update(TimeSpan now) => Update(now, _readGamePadOnDevices);
+
+    /// <summary>The same, with the state of each gamepad read through <paramref name="readGamePad"/>, once.</summary>
+    /// <param name="now">The total elapsed time of the frame.</param>
+    /// <param name="readGamePad">The state of a gamepad. A caller on a frame path passes a delegate it keeps.</param>
+    internal void Update(TimeSpan now, Func<PlayerIndex, GamePadState> readGamePad)
+    {
+        for (int i = 0; i < _gamePadStates.Length; i++)
+        {
+            _gamePadStates[i] = readGamePad(_gamePads != null ? _gamePads[i] : _desktop.InputTracker.GamePad.PlayerIndex);
+        }
+
+        UpdateFrom(now, null, null);
+    }
 
     /// <summary>The same, with the key buttons read through <paramref name="isHeld"/> and every axis at rest.</summary>
     /// <param name="now">The total elapsed time of the frame.</param>
     /// <param name="isHeld">Whether a key button is held. A caller on a frame path passes a delegate it keeps.</param>
-    internal void Update(TimeSpan now, Func<KeyButton, bool> isHeld) => Update(now, isHeld, AxesAtRest);
+    internal void Update(TimeSpan now, Func<KeyButton, bool> isHeld) => UpdateFrom(now, isHeld, AxesAtRest);
 
     /// <summary>The same, with the key buttons read through <paramref name="isHeld"/> and the axes through <paramref name="readAxis"/>.</summary>
     /// <param name="now">The total elapsed time of the frame.</param>
     /// <param name="isHeld">Whether a key button is held. A caller on a frame path passes a delegate it keeps.</param>
     /// <param name="readAxis">The value of a gamepad axis, from -1 to 1. A caller on a frame path passes a delegate it keeps.</param>
-    internal void Update(TimeSpan now, Func<KeyButton, bool> isHeld, Func<AnalogAxis, float> readAxis)
+    internal void Update(TimeSpan now, Func<KeyButton, bool> isHeld, Func<AnalogAxis, float> readAxis) => UpdateFrom(now, isHeld, readAxis);
+
+    // Null delegates: the keyboard of the desktop, and the gamepad states read at the start of the update.
+    private void UpdateFrom(TimeSpan now, Func<KeyButton, bool> isHeld, Func<AnalogAxis, float> readAxis)
     {
         var read = _readBindings;
         ReadBindings(read, _heldBindings, isHeld, readAxis);
@@ -226,17 +286,30 @@ public sealed class UINavigationInput
         for (int i = 0; i < _namedEntries.Length; i++)
         {
             var entry = _namedEntries[i];
-            bool held = false;
-            for (int j = 0; j < entry.Inputs.Length && !held; j++)
+            bool counted = false;
+            for (int gamePad = 0; gamePad < entry.IsIgnored.Length; gamePad++)
             {
-                held = isHeld(entry.Inputs[j]);
+                bool held = IsEntryHeld(entry, gamePad, isHeld);
+                entry.IsIgnored[gamePad] = (entry.IsIgnored[gamePad] || resetIgnored) && held;
+                counted |= held && !entry.IsIgnored[gamePad];
             }
 
-            entry.IsIgnored = (entry.IsIgnored || resetIgnored) && held;
-            bool counted = held && !entry.IsIgnored;
             entry.Pressed = counted && !entry.WasCounted;
             entry.WasCounted = counted;
         }
+    }
+
+    private bool IsEntryHeld(NamedEntry entry, int gamePad, Func<KeyButton, bool> isHeld)
+    {
+        for (int i = 0; i < entry.Inputs.Length; i++)
+        {
+            if (entry.Inputs[i].GamePad == gamePad && IsHeld(entry.Inputs[i].KeyButton, gamePad, isHeld))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private NamedEntry FindNamedEntry(string name)
@@ -254,6 +327,7 @@ public sealed class UINavigationInput
 
     private bool IsAccepted(Slot slot)
         => slot.Axis == DirectionAxis.None
+           || (IsHorizontalCaptured && slot.Axis == DirectionAxis.Horizontal)
            || UIScreenNavigationDirectionsNames.Accepts(NavigationDirections, slot.Axis == DirectionAxis.Vertical);
 
     private void ReadBindings(bool[] read, bool[] held, Func<KeyButton, bool> isHeld, Func<AnalogAxis, float> readAxis)
@@ -263,8 +337,8 @@ public sealed class UINavigationInput
             // A half axis held on the last frame, or ignored until released, is released below its release point (ADR-0338).
             var halfAxis = _halfAxes[i];
             read[i] = halfAxis != null
-                ? halfAxis.IsHeldAt(readAxis(halfAxis.AnalogAxis), held[i] || _ignoredBindings[i])
-                : isHeld(_keyButtons[i]);
+                ? halfAxis.IsHeldAt(ReadAxis(halfAxis.AnalogAxis, _gamePadOfBinding[i], readAxis), held[i] || _ignoredBindings[i])
+                : IsHeld(_keyButtons[i], _gamePadOfBinding[i], isHeld);
         }
     }
 
@@ -326,9 +400,15 @@ public sealed class UINavigationInput
         }
 
         var action = slot.Action;
+        if (IsHorizontalCaptured && slot.Axis == DirectionAxis.Horizontal)
+        {
+            HorizontalStep?.Invoke(action == InputAction.NavigateLeft ? -1 : 1);
+            return;
+        }
+
         if (slot.FollowsShift && key is { } shifted)
         {
-            InputActionMapper.TryMapKeyboardAction(shifted, isHeld(LeftShift) || isHeld(RightShift), out action);
+            InputActionMapper.TryMapKeyboardAction(shifted, IsHeld(LeftShift, 0, isHeld) || IsHeld(RightShift, 0, isHeld), out action);
         }
 
         if (!isRepeat && action is InputAction.Submit or InputAction.Cancel && SubmitOrCancelPressed?.Invoke() == true)
@@ -368,18 +448,37 @@ public sealed class UINavigationInput
            && _desktop.FocusedKeyboardHandler is ITextEntryHost textBox
            && textBox.ShouldPreserveTextEntryKey(typed);
 
-    private bool IsHeldOnDevices(KeyButton input)
-        => input.InputDevice switch
+    private bool IsHeld(KeyButton input, int gamePad, Func<KeyButton, bool> injected)
+    {
+        if (injected != null)
+        {
+            return injected(input);
+        }
+
+        return input.InputDevice switch
         {
             InputDevices.Keyboard => _desktop.InputTracker.Keyboard.CurrentState.IsKeyDown(input.KeyOnLayout()),
-            InputDevices.GamePad => _desktop.InputTracker.GamePad.CurrentState.IsButtonDown(input.GamePadButton),
+            InputDevices.GamePad => _gamePadStates[gamePad].IsButtonDown(input.GamePadButton),
             _ => false,
         };
+    }
 
-    private float ReadAxisOnDevices(AnalogAxis axis)
-        => InputBinding.ReadGamePadAxis(axis, _desktop.InputTracker.GamePad.CurrentState);
+    private float ReadAxis(AnalogAxis axis, int gamePad, Func<AnalogAxis, float> injected)
+        => injected != null ? injected(axis) : InputBinding.ReadGamePadAxis(axis, _gamePadStates[gamePad]);
 
-    private static Slot[] BuildSlots(MGDesktop desktop, ButtonsMapping mapping, List<SlotBinding> bindings)
+    /// <summary>
+    /// The gamepad the desktop reads is taken from its tracker, which has this frame's state. The game's own
+    /// <c>GamePadManager</c> is no source for the others: it is updated after the UI, so it holds the last frame's.
+    /// </summary>
+    private GamePadState ReadGamePadOnDevices(PlayerIndex playerIndex)
+    {
+        var tracker = _desktop.InputTracker.GamePad;
+        return playerIndex == tracker.PlayerIndex || !tracker.Enabled
+            ? tracker.CurrentState
+            : Microsoft.Xna.Framework.Input.GamePad.GetState(playerIndex, tracker.DeadZone);
+    }
+
+    private static Slot[] BuildSlots(MGDesktop desktop, ButtonsMapping mapping, List<SlotBinding> bindings, PlayerIndex[] gamePads)
     {
         var slots = new List<Slot>(RequiredActions.Length + FallbackKeys.Length);
 
@@ -404,19 +503,23 @@ public sealed class UINavigationInput
             }
 
             int first = bindings.Count;
-            AddKeyButton(bindings, slots.Count, ReadInput(desktop, mapping, entry, action, entry.KeyButton));
-            AddKeyButton(bindings, slots.Count, ReadInput(desktop, mapping, entry, action, entry.AlternativeKeyButton));
+            AddKeyButton(bindings, slots.Count, ReadInput(desktop, mapping, entry, action, entry.KeyButton, gamePads), gamePads);
+            AddKeyButton(bindings, slots.Count, ReadInput(desktop, mapping, entry, action, entry.AlternativeKeyButton, gamePads), gamePads);
 
             for (int i = 0; i < entry.AdditionalBindings.Count; i++)
             {
                 var binding = entry.AdditionalBindings[i];
                 if (binding.IsHalfAxis)
                 {
-                    bindings.Add(new SlotBinding(slots.Count, null, ReadHalfAxis(desktop, mapping, entry, action, binding, i)));
+                    var halfAxis = ReadHalfAxis(desktop, mapping, entry, action, binding, i, gamePads);
+                    for (int gamePad = 0; gamePad < GamePadCount(gamePads); gamePad++)
+                    {
+                        bindings.Add(new SlotBinding(slots.Count, null, halfAxis, gamePad));
+                    }
                 }
                 else
                 {
-                    AddKeyButton(bindings, slots.Count, ReadInput(desktop, mapping, entry, action, binding.KeyButton));
+                    AddKeyButton(bindings, slots.Count, ReadInput(desktop, mapping, entry, action, binding.KeyButton, gamePads), gamePads);
                 }
             }
 
@@ -439,7 +542,7 @@ public sealed class UINavigationInput
             if (!IsKeyBound(bindings, key))
             {
                 InputActionMapper.TryMapKeyboardAction(key, false, out var action);
-                bindings.Add(new SlotBinding(slots.Count, new KeyButton(key), null));
+                bindings.Add(new SlotBinding(slots.Count, new KeyButton(key), null, 0));
                 slots.Add(new Slot(action, bindings.Count - 1, 1, false, key == Keys.Tab));
             }
         }
@@ -447,10 +550,10 @@ public sealed class UINavigationInput
         return slots.ToArray();
     }
 
-    private static NamedEntry[] BuildNamedEntries(MGDesktop desktop, ButtonsMapping mapping)
+    private static NamedEntry[] BuildNamedEntries(MGDesktop desktop, ButtonsMapping mapping, PlayerIndex[] gamePads)
     {
         var entries = new List<NamedEntry>(mapping.Buttons.Count);
-        var inputs = new List<KeyButton>();
+        var inputs = new List<NamedInput>();
 
         foreach (var entry in mapping.Buttons)
         {
@@ -460,45 +563,66 @@ public sealed class UINavigationInput
             }
 
             inputs.Clear();
-            AddNamedInput(inputs, desktop, entry, entry.KeyButton);
-            AddNamedInput(inputs, desktop, entry, entry.AlternativeKeyButton);
+            AddNamedInput(inputs, desktop, entry, entry.KeyButton, gamePads);
+            AddNamedInput(inputs, desktop, entry, entry.AlternativeKeyButton, gamePads);
             foreach (var binding in entry.AdditionalBindings)
             {
                 if (!binding.IsHalfAxis)
                 {
-                    AddNamedInput(inputs, desktop, entry, binding.KeyButton);
+                    AddNamedInput(inputs, desktop, entry, binding.KeyButton, gamePads);
                 }
             }
 
-            entries.Add(new NamedEntry(entry.Name, inputs.ToArray()));
+            entries.Add(new NamedEntry(entry.Name, inputs.ToArray(), GamePadCount(gamePads)));
         }
 
         return entries.ToArray();
     }
 
-    /// <summary>Adds the input when the UI reads it: not when it binds nothing, is a mouse button, or reads another gamepad than the UI's.</summary>
-    private static void AddNamedInput(List<KeyButton> inputs, MGDesktop desktop, InputMapping entry, KeyButton input)
+    /// <summary>
+    /// Adds the input when the UI reads it: not when it binds nothing or is a mouse button. A gamepad button is added once per
+    /// chosen gamepad; with no choice, only when the entry names the UI's gamepad.
+    /// </summary>
+    private static void AddNamedInput(List<NamedInput> inputs, MGDesktop desktop, InputMapping entry, KeyButton input, PlayerIndex[] gamePads)
     {
         bool isRead = input?.InputDevice switch
         {
             InputDevices.Keyboard => input.Key != Keys.None,
-            InputDevices.GamePad => input.GamePadButton != 0 && entry.GamePadNumber == desktop.InputTracker.GamePad.PlayerIndex,
+            InputDevices.GamePad => input.GamePadButton != 0 && (gamePads != null || entry.GamePadNumber == desktop.InputTracker.GamePad.PlayerIndex),
             _ => false,
         };
 
-        if (isRead)
+        if (!isRead)
         {
-            inputs.Add(input);
+            return;
+        }
+
+        int count = ReadCount(input, gamePads);
+        for (int gamePad = 0; gamePad < count; gamePad++)
+        {
+            inputs.Add(new NamedInput(input, gamePad));
         }
     }
 
-    private static void AddKeyButton(List<SlotBinding> bindings, int slot, KeyButton input)
+    private static void AddKeyButton(List<SlotBinding> bindings, int slot, KeyButton input, PlayerIndex[] gamePads)
     {
-        if (input != null)
+        if (input == null)
         {
-            bindings.Add(new SlotBinding(slot, input, null));
+            return;
+        }
+
+        int count = ReadCount(input, gamePads);
+        for (int gamePad = 0; gamePad < count; gamePad++)
+        {
+            bindings.Add(new SlotBinding(slot, input, null, gamePad));
         }
     }
+
+    private static int GamePadCount(PlayerIndex[] gamePads) => gamePads?.Length ?? 1;
+
+    /// <summary>How many times an input is read: once per gamepad for a button, once for a key.</summary>
+    private static int ReadCount(KeyButton input, PlayerIndex[] gamePads)
+        => input.InputDevice == InputDevices.GamePad ? GamePadCount(gamePads) : 1;
 
     private static bool IsKeyBound(List<SlotBinding> bindings, Keys key)
     {
@@ -524,7 +648,7 @@ public sealed class UINavigationInput
     }
 
     /// <summary>The input, or null when it binds nothing.</summary>
-    private static KeyButton ReadInput(MGDesktop desktop, ButtonsMapping mapping, InputMapping entry, InputAction action, KeyButton input)
+    private static KeyButton ReadInput(MGDesktop desktop, ButtonsMapping mapping, InputMapping entry, InputAction action, KeyButton input, PlayerIndex[] gamePads)
     {
         switch (input?.InputDevice)
         {
@@ -537,7 +661,7 @@ public sealed class UINavigationInput
                     return null;
                 }
 
-                CheckGamePad(desktop, mapping, entry, action);
+                CheckGamePad(desktop, mapping, entry, action, gamePads);
                 return input;
 
             case InputDevices.Mouse:
@@ -549,7 +673,7 @@ public sealed class UINavigationInput
     }
 
     /// <summary>A half axis moves the focus: only a direction takes one.</summary>
-    private static InputBinding ReadHalfAxis(MGDesktop desktop, ButtonsMapping mapping, InputMapping entry, InputAction action, InputBinding binding, int index)
+    private static InputBinding ReadHalfAxis(MGDesktop desktop, ButtonsMapping mapping, InputMapping entry, InputAction action, InputBinding binding, int index, PlayerIndex[] gamePads)
     {
         if (!IsDirection(action))
         {
@@ -558,13 +682,14 @@ public sealed class UINavigationInput
                 $"UI action '{action}' binds the half axis {binding.AnalogAxis} in additional_bindings[{index}]: only a direction takes a half axis.");
         }
 
-        CheckGamePad(desktop, mapping, entry, action);
+        CheckGamePad(desktop, mapping, entry, action, gamePads);
         return binding;
     }
 
-    private static void CheckGamePad(MGDesktop desktop, ButtonsMapping mapping, InputMapping entry, InputAction action)
+    /// <summary>Once the project chose its gamepads, the one an action names says nothing: it is read on all of them.</summary>
+    private static void CheckGamePad(MGDesktop desktop, ButtonsMapping mapping, InputMapping entry, InputAction action, PlayerIndex[] gamePads)
     {
-        if (entry.GamePadNumber != desktop.InputTracker.GamePad.PlayerIndex)
+        if (gamePads == null && entry.GamePadNumber != desktop.InputTracker.GamePad.PlayerIndex)
         {
             throw Refused(
                 mapping,
@@ -591,30 +716,40 @@ public sealed class UINavigationInput
     private static InvalidOperationException Refused(ButtonsMapping mapping, string problem)
         => new($"UI input mapping '{(string.IsNullOrEmpty(mapping.FileName) ? mapping.Name : mapping.FileName)}': {problem}");
 
-    /// <summary>One binding while the slots are built: a key button or a half axis, and the slot it gives.</summary>
     /// <summary>One named entry of the mapping and what was read of it on the last update.</summary>
     private sealed class NamedEntry
     {
-        public NamedEntry(string name, KeyButton[] inputs)
+        public NamedEntry(string name, NamedInput[] inputs, int gamePadCount)
         {
             Name = name;
             Inputs = inputs;
+            IsIgnored = new bool[gamePadCount];
         }
 
         public string Name { get; }
 
         /// <summary>The keys and buttons the UI reads for this entry.</summary>
-        public KeyButton[] Inputs { get; }
+        public NamedInput[] Inputs { get; }
 
-        /// <summary>Held at the start, or during a suspension: it counts once it has been released.</summary>
-        public bool IsIgnored { get; set; }
+        /// <summary>
+        /// For each gamepad, held at the start, or during a suspension: it counts once it has been released. The keys go with
+        /// the first gamepad.
+        /// </summary>
+        public bool[] IsIgnored { get; }
 
         public bool WasCounted { get; set; }
 
         public bool Pressed { get; set; }
     }
 
-    private readonly record struct SlotBinding(int Slot, KeyButton KeyButton, InputBinding HalfAxis);
+    /// <summary>A key or a button of a named entry, and the index of the gamepad it is read on, 0 for a key.</summary>
+    private readonly record struct NamedInput(KeyButton KeyButton, int GamePad);
+
+    /// <summary>
+    /// One binding while the slots are built: a key button or a half axis, the slot it gives, and the index of the gamepad it
+    /// is read on, 0 for a key.
+    /// </summary>
+    private readonly record struct SlotBinding(int Slot, KeyButton KeyButton, InputBinding HalfAxis, int GamePad);
 
     /// <summary>One action and the range of bindings that give it. <see cref="BindingCount"/> is never 0.</summary>
     private sealed class Slot

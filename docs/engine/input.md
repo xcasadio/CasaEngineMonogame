@@ -51,7 +51,7 @@ A game reads its input in three layers.
 
 ### `.buttonsMapping`
 
-The loader is `ButtonsMapping.Load`, the writer `EditorAssetJsonSerializer.SaveButtonsMapping`. Real files: `Projects/RPGDemo/buttonsMapping.buttonsMapping`, `Projects/PixelUiSample/ui-input.buttonsMapping`.
+The loader is `ButtonsMapping.Load`, the writer `EditorAssetJsonSerializer.SaveButtonsMapping`. Real files: `Projects/RPGDemo/buttonsMapping.buttonsMapping`, `Projects/PixelUiSample/ui-input.buttonsMapping`, `Projects/PixelUiSample/game-input.buttonsMapping` (the actions of each player).
 
 ```json
 {
@@ -91,7 +91,7 @@ Enum values are read case-insensitively by name. Every key of an entry is requir
 
 ### Project setting
 
-`UIInputMapping` in the project file names the mapping the UI navigation reads. It is an empty string by default; the game then builds no UI navigation (`CasaEngineGame.LoadUIInputMapping`, `UIRoot`). The navigation itself (`UINavigationInput`) belongs to the UI system and is not described here; see [ADR-0080](../decisions/0080-data-driven-navigation-through-a-ui-input-mapping.md).
+`UIInputMapping` in the project file names the mapping the UI navigation reads. It is an empty string by default; the game then builds no UI navigation (`CasaEngineGame.LoadUIInputMapping`, `UIRoot`). The navigation itself (`UINavigationInput`) belongs to the UI system and is not described here; see [ADR-0080](../decisions/0080-data-driven-navigation-through-a-ui-input-mapping.md). `UIGamePads`, `"All"` or a list of numbers from 1 to 4, chooses the gamepads that navigation reads; without it, the first one only. See [Data-driven screens](data-driven-screens.md#the-gamepads-that-drive-the-ui).
 
 ## Required components
 
@@ -206,16 +206,16 @@ No editor guide was written for the input system; nothing was opened in the edit
 - Action names are matched exactly (ordinal) and the first mapping with the name wins. Keep names unique: `AddInputMapping` does not check.
 - Keyboard bindings of a mapping are key positions on a US QWERTY keyboard (ADR-0096). `PlayerInput.IsKeyPressed`, `IsKeyJustPressed` and `IsKeyReleased` read the key by letter and do not translate it, as the ADR states. The layout is read once, the first time a key is looked up; a layout changed while the game runs is not followed.
 - An analog mapping is pressed when its value is at least `DeadZone`. The mouse X and Y axes give the movement in pixels since the previous frame, `MouseWheel` gives the wheel change, the stick and trigger axes give the pad value. `Invert` negates before the test, so an inverted axis is pressed when the original value is at most `-DeadZone`.
-- A mapping that reads the pad reads the pad named by its own `GamePadNumber`, not the player's pad.
+- A mapping of the shared list that reads the pad reads the pad named by its own `GamePadNumber`, not the player's pad. The copies of `PlayerInputMapping` read the pad of their player. The UI is another exception: in a project with `UIGamePads`, it reads its actions on every chosen pad, whatever that number is (ADR-0393).
 - Mapping state is computed once per frame, in `InputComponent.Update`. Read it any time within a frame; do not call `InputMapping.Update`, which is internal.
 - `ProjectSettings.UIInputMapping` and the mapping of an `ExitOnInput` action are resolved by name or id in the asset catalog; a name that is not a `buttonsmapping` asset throws `InvalidOperationException` (`GameManager.FindButtonsMappingAsset`).
 
 ## Limitations
 
 - **A view's wheel delta can count scrolling done elsewhere (D1).** `InputRouter.CreateInputContext` subtracts the wheel value the view saw the last time it was the target. `ViewInputContext.VerticalWheelDelta` and `HorizontalWheelDelta` can then hold the whole scroll of the window since then. The editor's viewport camera controllers read it. See [the review](../audits/retrodoc-review-input.md).
-- **`PlayerInput.GetButtonState` is not per player (D2).** It goes to the shared `InputMappingManager`, which has no player index. Two players that read the same name get the same answer, and the pad it reads is the mapping's `GamePadNumber`. See [the review](../audits/retrodoc-review-input.md). The pairing of devices to players is left open by ADR-0027.
+- **An action of the shared `InputMappingManager` is not per player (D2).** Two players that read the same name get the same answer, and the pad it reads is the mapping's `GamePadNumber`. A project that names a `PlayerInputMapping` gives each player its own copy, see [player-input.md](player-input.md#actions-of-each-player).
 - **`GetButtonState` reads the keyboard while the UI holds it, as soon as a pad is connected (D3).** See [player-input.md](player-input.md) and [the review](../audits/retrodoc-review-input.md).
-- **`GetButtonState` allocates (D4).** It returns a new `ButtonState` object on every call and looks the name up three times. See [the review](../audits/retrodoc-review-input.md).
+- **`GetButtonState` allocates (D4).** It returns a new `ButtonState` object on every call. `PlayerInput.IsActionPressed`, `IsActionJustPressed` and `GetActionValue` do not.
 - **A `.buttonsMapping` entry is not validated at load (D5).** A missing key gives a null passed to the reader; an unknown enum name gives the exception of `Enum.Parse`. Neither message names the file, the entry or the key. The repeat fields are the exception: they name their key. The exact exception for a missing key was not checked in Newtonsoft's sources. See [the review](../audits/retrodoc-review-input.md).
 - **Mouse deltas and "just pressed" jump when the routing changes source (D10).** `MouseManager` and `KeyboardManager` compare a frame to the one before, whichever view it came from. A frame with no target gives an empty state; the next routed frame then reports the whole position as a move and every held key as just pressed. The first update also reports the whole position. Analog mouse mappings read these deltas. See [the review](../audits/retrodoc-review-input.md).
 - **A modal or captured view without a registered source cuts all input (D11).** `ResolveModalView` and the engine capture do not check that the view has a source. When it has none, `TryDispatchContext` returns false even with a fallback source, and `InputComponent` gives empty states to the managers. The game registers only the fallback source, so a view of the game with modal UI (`HasModalInput`) has no source. `ViewManager.CaptureInput` is called only by the editor, which registers its view. Whether cutting the gameplay under a modal UI is intended is an open question in the review. See [the review](../audits/retrodoc-review-input.md).

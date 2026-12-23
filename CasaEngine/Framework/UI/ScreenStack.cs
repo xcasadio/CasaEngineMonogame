@@ -43,6 +43,15 @@ public sealed class ScreenStack
         => Top is DataDrivenScreen screen ? screen.NavigationDirections : UIScreenNavigationDirections.All;
 
     /// <summary>
+    /// True while a selector of the screen at the top holds the focus: left and right then change its option (ADR-0397).
+    /// Read every frame, as <see cref="IsNavigationSuspended"/> is.
+    /// </summary>
+    public bool IsHorizontalCaptured => Top is DataDrivenScreen { IsSelectorFocused: true };
+
+    /// <summary>Moves the option of the focused selector of the screen at the top, by -1 for left or 1 for right.</summary>
+    internal void StepFocusedSelector(int direction) => (Top as DataDrivenScreen)?.StepFocusedSelector(direction);
+
+    /// <summary>
     /// The highest-priority screen that blocks lower-priority consumers, or null when the stack is non-modal.
     /// Mirrors the same modal rule used by <see cref="Update(GameTime)"/>.
     /// </summary>

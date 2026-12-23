@@ -50,8 +50,9 @@ public partial class AudioDemo
         spriteBatch.Draw(_panelBackground, new Rectangle(10, 10, 520, 614), Color.White);
 
         var y = 16f;
+        var keys = _hudText ??= AudioHudText.Create(action => DemoBindingText.KeyLabel(DemoInput.Describe(game, action).Key));
         DrawLine(spriteBatch, ref y, audio.IsAudioAvailable
-            ? "Audio device: available"
+            ? $"Audio device: available   output ({keys.OutputMode}): {service.OutputMode}{OutputModeNote(service)}"
             : "Audio device: NOT available (everything is silent)");
         DrawLine(spriteBatch, ref y, $"Backend: {service.Backend.GetType().Name}   active voices: {service.ActiveVoiceCount}"
             + (_stressActive ? "   STRESS ON" : string.Empty));
@@ -73,7 +74,6 @@ public partial class AudioDemo
             ? $"Music position {service.Music.GetPosition(_musicTrack):mm\\:ss}"
               + $"  queued buffers {service.Music.GetPendingBufferCount(_musicTrack)}"
             : "Music stopped");
-        var keys = _hudText ??= AudioHudText.Create(action => DemoBindingText.KeyLabel(DemoInput.Describe(game, action).Key));
         DrawLine(spriteBatch, ref y, service.Music.IsAlive(_loopPointTrack)
             ? $"Loop point ({keys.LoopPoint}) position {service.Music.GetPosition(_loopPointTrack).TotalSeconds:0.0} s"
               + $"  queued buffers {service.Music.GetPendingBufferCount(_loopPointTrack)}"
@@ -103,6 +103,11 @@ public partial class AudioDemo
     {
         spriteBatch.DrawString(_font, text, new Vector2(20f, y), Color.White);
         y += 22f;
+    }
+
+    private static string OutputModeNote(AudioService service)
+    {
+        return service.Backend is IAudioOutputModeBackend ? string.Empty : " (always stereo on this backend)";
     }
 
     private static string EffectsNote(AudioService service)

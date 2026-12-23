@@ -2,9 +2,11 @@ using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Audio;
 using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.UI.MGUI;
+using CasaEngine.Framework.UserSettings;
 using CasaEngine.Framework.Video;
 using MGUI.Core.UI;
 using MGUI.Core.UI.Animation;
+using MGUI.Core.UI.Animation.Composition;
 using MGUI.Core.UI.Animation.Easing;
 using MGUI.Shared.Assets;
 using MGUI.Shared.Input.Keyboard;
@@ -44,6 +46,11 @@ namespace CasaEngine.Framework.UI;
 /// <b>A named input can run a command</b> (<c>input_commands</c>, ADR-0345): an entry of the UI input mapping that is no
 /// navigation action runs its command on its press, under the same rule as a click. <see cref="Update"/> reads the
 /// inputs before the ends of animations, so a press wins over an animation that ends on the same frame.
+/// <para/>
+/// <b>An element can pick one option among several</b> (<c>selectors</c>, ADR-0397), a setting of the player or a state of
+/// this screen: see <see cref="ScreenSelectors"/>. A command can save, reload or reset the settings of the player, and the
+/// result of a save or a reload chooses the command that follows it. With <c>remember_state</c> the screen finds its focus
+/// and its states again the next time it opens, see <see cref="ScreenMemory"/>.
 /// </summary>
 public sealed class DataDrivenScreen : XamlUIScreenBase
 {
@@ -57,12 +64,16 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
 
     // What may take the focus, in order of preference. Emptied once the question is settled.
     private readonly List<MGElement> _focusCandidates = new();
+    private MGElement _rememberedFocus;
     private UIScreenCommandData _pendingCommand;
 
     // The command whose list has begun and not ended, and the action it goes on with. Outside the call that runs it,
     // this is a list waiting for a fade.
     private UIScreenCommandData _runningCommand;
     private int _nextActionIndex;
+
+    // The command a save or a reload of the settings chose by its result, null once it begins (ADR-0397).
+    private UIScreenCommandData _resultCommand;
 
     // True only inside the call that runs actions: a Hide outside it, a wait included, disposes at once.
     private bool _isRunningCommand;
@@ -74,6 +85,10 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
     private UIScreenCommandData _onOpenCommand;
 
     private bool _isFocusWrapPending;
+
+    // The ends the focus wrap joined, null before that.
+    private MGElement _firstWrapped;
+    private MGElement _lastWrapped;
 
     // The Video elements of the window, collected at load and disposed with the screen: each holds a player that owns
     // a texture and an open file.
@@ -100,6 +115,12 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
     // Where the focus was at the last Update, whichever window held it.
     private MGElement _lastFocused;
 
+    // The last named element of this window that held the focus. Followed only when the screen remembers its state.
+    private string _lastOwnFocus;
+
+    // What this screen left the last time it closed, null without remember_state or the first time (ADR-0397).
+    private ScreenMemory.Entry _remembered;
+
     // Set on the frame the default focus is asked for: MGUI applies it on the next one, and that change is no move.
     private bool _isDefaultFocusArriving;
 
@@ -116,6 +137,12 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
     // The pairs of input_commands, resolved at load: entry of the UI input mapping, then the command it runs.
     private string[] _inputNames = Array.Empty<string>();
     private UIScreenCommandData[] _inputCommands = Array.Empty<UIScreenCommandData>();
+
+    // Null when the envelope declares none.
+    private ScreenSelectors _selectors;
+
+    // Null when the envelope declares none.
+    private ScreenInputBindingRows _bindingRows;
 
     /// <summary>Builds the screen from a catalogued asset, held for the screen's lifetime.</summary>
     /// <exception cref="InvalidOperationException">No screen asset of that id or name can be resolved.</exception>
@@ -146,9 +173,17 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
 
     /// <summary>
     /// True while a list of actions waits for a screen fade or for the screen's animations, frozen under a modal screen
-    /// or not. See <see cref="ScreenStack.IsNavigationSuspended"/> (ADR-0081, ADR-0334).
+    /// or not. See <see cref="ScreenStack.IsNavigationSuspended"/> (ADR-0081, ADR-0334). Also while the command of a result
+    /// waits for the next frame, see <see cref="Update"/>, and while two rows of <c>input_binding_rows</c> play their exchange
+    /// (ADR-0398).
     /// </summary>
-    public bool IsCommandSuspended => _runningCommand != null;
+    public bool IsCommandSuspended => _runningCommand != null || _resultCommand != null || _bindingRows is { IsExchanging: true };
+
+    /// <summary>True while a selector of this screen holds the focus. See <see cref="ScreenStack.IsHorizontalCaptured"/>.</summary>
+    internal bool IsSelectorFocused => _selectors != null && _selectors.IsOn(Window.Desktop.FocusedKeyboardHandler);
+
+    /// <summary>Moves the option of the focused selector, by -1 for left or 1 for right.</summary>
+    internal void StepFocusedSelector(int direction) => _selectors?.Step(Window.Desktop.FocusedKeyboardHandler, direction);
 
     /// <summary>
     /// Holds the fonts of the envelope, then loads the window. <see cref="OnWindowLoaded"/> would be too late: a text
@@ -203,10 +238,13 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
         RegisterCommands(window);
         ResolveNavigationCommands();
         ResolveInputCommands();
+        FindMemory();
         CollectFocusCandidates(window);
         CheckButtons(window);
         CheckVideos();
         ResolveFocusMarkers(window);
+        ReadSelectors(window);
+        ReadInputBindingRows(window);
         PrepareDesignScale(window);
         _isFocusWrapPending = Asset.FocusWrap != UIScreenFocusWrap.None;
         StartOnOpenCommand();
@@ -221,6 +259,9 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
     /// looked at first: the default focus it must not count is only asked for afterwards. The inputs are read before
     /// the ends of animations: both reach this frame, as the desktop raises the end while it updates, and the first one
     /// <see cref="Remember"/> keeps wins.
+    /// <para/>
+    /// The command of the result of a save or a reload runs on the same frame as that one. If it saves or reloads too, the
+    /// command of its own result waits for the next frame: a screen that retries for ever does not freeze the game.
     /// </summary>
     public override void Update(GameTime gameTime)
     {
@@ -228,20 +269,27 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
         WatchFocusMove();
         ApplyDefaultFocus();
         ApplyFocusWrap();
+
+        // Before the markers, which an exchange that begins or ends hides or shows on this frame.
+        UpdateInputBindingRows();
         ShowFocusMarkers();
+        _selectors?.ApplyClick();
         ReadInputCommands();
         TakeAnimationCompletions();
 
-        if (_pendingCommand != null)
+        if (!TryBegin(ref _resultCommand))
         {
-            _runningCommand = _pendingCommand;
-            _nextActionIndex = 0;
-            _pendingCommand = null;
+            TryBegin(ref _pendingCommand);
         }
 
         if (_runningCommand != null)
         {
             RunCommand();
+
+            if (TryBegin(ref _resultCommand))
+            {
+                RunCommand();
+            }
 
             // Again, so that a wait that began or ended in this list shows on this frame, not on the next one. Only for
             // that: an action that moved the focus leaves the markers as they were until the next frame (ADR-0082).
@@ -251,10 +299,17 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
 
     /// <summary>
     /// Tells the screen a Cancel reached it with nothing having consumed it. It then runs the <c>cancel_command</c> of
-    /// its envelope on its next <see cref="Update"/>, under the same rule as a click.
+    /// its envelope on its next <see cref="Update"/>, under the same rule as a click. While a row of
+    /// <c>input_binding_rows</c> is taken, it releases that row instead (ADR-0398).
     /// </summary>
     public void ReportCancel()
     {
+        if (_bindingRows is { IsHolding: true })
+        {
+            _bindingRows.RememberCancel();
+            return;
+        }
+
         if (_cancelCommand != null)
         {
             Remember(_cancelCommand);
@@ -319,7 +374,15 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
     /// </summary>
     public override void Hide()
     {
+        // Before the window closes, which gives the focus away. Once: a second Hide has nothing left to read.
+        if (!_hasLeftTheStack)
+        {
+            KeepMemory();
+        }
+
         _hasLeftTheStack = true;
+        _selectors?.Detach();
+        _bindingRows?.Detach();
         StopAnimations();
         CloseWindow();
 
@@ -336,6 +399,9 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
     public override void Dispose()
     {
         _runningCommand = null;
+        _resultCommand = null;
+        _selectors?.Detach();
+        _bindingRows?.Detach();
         StopAnimations();
         _namedAnimations.Clear();
         _completingAnimations.Clear();
@@ -491,6 +557,7 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
                 PrepareAction(window, command, action);
             }
 
+            CheckSettingsResult(command);
             CheckWaits(command);
             resources.AddCommand(command.Name, _ => Remember(command));
         }
@@ -710,6 +777,22 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
                 CheckFade(command, action);
                 break;
 
+            case UIScreenActionType.SaveSettings:
+            case UIScreenActionType.ReloadSettings:
+                RefuseTarget(command, action);
+                RequireSettings(command, action);
+                break;
+
+            case UIScreenActionType.ResetSetting:
+                RequireTarget(command, action);
+                RequireSettings(command, action);
+                if (!_context.UserSettings.IsDeclared(action.Target))
+                {
+                    throw InvalidEnvelope($"Command '{command.Name}' resets setting '{action.Target}', which the project does not declare.");
+                }
+
+                break;
+
             case UIScreenActionType.PlayAnimation:
                 RequireTarget(command, action);
                 if (!_namedAnimations.ContainsKey(action.Target))
@@ -740,6 +823,15 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
         {
             throw InvalidEnvelope(
                 $"Command '{command.Name}' gives the target '{action.Target}' to '{UIScreenActionTypeNames.ToName(action.Type)}', which takes none.");
+        }
+    }
+
+    private void RequireSettings(UIScreenCommandData command, UIScreenActionData action)
+    {
+        if (_context.UserSettings == null)
+        {
+            throw InvalidEnvelope(
+                $"Command '{command.Name}' has a '{UIScreenActionTypeNames.ToName(action.Type)}' action, but the project declares no player settings.");
         }
     }
 
@@ -938,15 +1030,74 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
                 if (blocker != null)
                 {
                     throw InvalidEnvelope(
-                        $"Command '{command.Name}' has a '{UIScreenActionTypeNames.ToName(action.Type)}' after '{UIScreenActionTypeNames.ToName(blocker.Type)}': only 'play_sound', 'fade_screen', 'animate' and 'play_animation' can come before a wait.");
+                        $"Command '{command.Name}' has a '{UIScreenActionTypeNames.ToName(action.Type)}' after '{UIScreenActionTypeNames.ToName(blocker.Type)}': only 'play_sound', 'fade_screen', 'animate', 'play_animation' and 'reset_setting' can come before a wait.");
                 }
             }
             else if (action.Type is not (UIScreenActionType.PlaySound or UIScreenActionType.FadeScreen or UIScreenActionType.Animate
-                or UIScreenActionType.PlayAnimation))
+                or UIScreenActionType.PlayAnimation or UIScreenActionType.ResetSetting))
             {
                 blocker ??= action;
             }
         }
+    }
+
+    /// <summary>
+    /// A save or a reload ends its list: what follows depends on its result, and a list has no condition. The command of the
+    /// result needs the screen to be there still, so nothing before may close it, freeze it or leave the world.
+    /// </summary>
+    private void CheckSettingsResult(UIScreenCommandData command)
+    {
+        UIScreenActionData leaving = null;
+
+        for (int i = 0; i < command.Actions.Count; i++)
+        {
+            var action = command.Actions[i];
+            string name = UIScreenActionTypeNames.ToName(action.Type);
+            bool hasResult = action.Type is UIScreenActionType.SaveSettings or UIScreenActionType.ReloadSettings;
+
+            if (!hasResult)
+            {
+                if (action.Type is UIScreenActionType.OpenScreen or UIScreenActionType.CloseScreen or UIScreenActionType.ChangeWorld or UIScreenActionType.Quit)
+                {
+                    leaving ??= action;
+                }
+
+                continue;
+            }
+
+            if (i < command.Actions.Count - 1)
+            {
+                throw InvalidEnvelope($"Command '{command.Name}' has an action after '{name}', which must be the last one: its result commands go on.");
+            }
+
+            if (action.Type == UIScreenActionType.SaveSettings && action.NotFoundCommand.Length > 0)
+            {
+                throw InvalidEnvelope($"Command '{command.Name}' gives a 'not_found_command' to 'save_settings': only 'reload_settings' can miss its file.");
+            }
+
+            bool hasResultCommand = CheckResultCommand(command, "succeeded_command", action.SucceededCommand)
+                | CheckResultCommand(command, "failed_command", action.FailedCommand)
+                | CheckResultCommand(command, "not_found_command", action.NotFoundCommand);
+
+            if (hasResultCommand && leaving != null)
+            {
+                throw InvalidEnvelope(
+                    $"Command '{command.Name}' has a '{name}' with a result command after '{UIScreenActionTypeNames.ToName(leaving.Type)}': the screen may not be there to run it.");
+            }
+        }
+    }
+
+    /// <returns>False when the field names no command.</returns>
+    private bool CheckResultCommand(UIScreenCommandData command, string field, string name)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            return false;
+        }
+
+        return DeclaredCommand(name) != null
+            ? true
+            : throw InvalidEnvelope($"Command '{command.Name}' names '{name}' as its '{field}', which 'ui_commands' does not declare.");
     }
 
     private void HoldSound(UIScreenCommandData command, string target)
@@ -974,6 +1125,14 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
     /// </summary>
     private void CollectFocusCandidates(MGWindow window)
     {
+        // First, so it wins over the others on the frame they can all take the focus. An element that no longer can leaves
+        // them the place.
+        if (_remembered?.Focus is { } focus && window.TryGetElementByName(focus, out MGElement remembered) && remembered.CanHandleKeyboardInput)
+        {
+            _rememberedFocus = remembered;
+            _focusCandidates.Add(remembered);
+        }
+
         if (string.IsNullOrWhiteSpace(Asset.DefaultFocus))
         {
             _focusCandidates.AddRange(window.TraverseVisualTree<MGButton>(
@@ -1068,6 +1227,75 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
         {
             CheckFocusMarker(i);
             _focusMarkers[i].Marker.Visibility = Visibility.Hidden;
+        }
+    }
+
+    private void FindMemory()
+    {
+        if (!Asset.RemembersState)
+        {
+            return;
+        }
+
+        _remembered = _context.Memory != null
+            ? _context.Memory.Find(Asset.Id)
+            : throw InvalidEnvelope("'remember_state' needs a host that keeps the state of its screens.");
+
+        // A screen closed before the focus arrives keeps what it remembered.
+        _lastOwnFocus = _remembered?.Focus;
+    }
+
+    private void KeepMemory()
+    {
+        if (Asset.RemembersState && _context.Memory != null && Window != null)
+        {
+            FollowOwnFocus(Window.Desktop.FocusedKeyboardHandler);
+            _context.Memory.Keep(Asset.Id, new ScreenMemory.Entry(_lastOwnFocus, _selectors?.ReadStates()));
+        }
+    }
+
+    private void FollowOwnFocus(MGElement focused)
+    {
+        if (Asset.RemembersState && focused != null && !string.IsNullOrEmpty(focused.Name) && focused.SelfOrParentWindow == Window)
+        {
+            _lastOwnFocus = focused.Name;
+        }
+    }
+
+    private void ReadSelectors(MGWindow window)
+    {
+        try
+        {
+            _selectors = ScreenSelectors.Read(Asset, window, _context, DeclaredCommand, AcceptsInput, Remember, _remembered?.States);
+        }
+        catch (InvalidOperationException exception)
+        {
+            throw new InvalidOperationException($"UIScreen asset '{AssetFilePath}': {exception.Message}", exception);
+        }
+    }
+
+    private void ReadInputBindingRows(MGWindow window)
+    {
+        try
+        {
+            _bindingRows = ScreenInputBindingRows.Read(Asset, window, _context, _namedAnimations, AcceptsInput);
+        }
+        catch (InvalidOperationException exception)
+        {
+            throw new InvalidOperationException($"UIScreen asset '{AssetFilePath}': {exception.Message}", exception);
+        }
+    }
+
+    /// <summary>
+    /// A taken row leaves the navigation, so the ends the wrap joins may change with it. The focus the rows give is no move of
+    /// the player, like the default one.
+    /// </summary>
+    private void UpdateInputBindingRows()
+    {
+        if (_bindingRows != null && _bindingRows.Update(out bool givesFocus))
+        {
+            _isDefaultFocusArriving |= givesFocus;
+            JoinFocusWrapAgain();
         }
     }
 
@@ -1264,7 +1492,7 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
             var candidate = _focusCandidates[i];
             if (((IKeyboardHandlerHost)candidate).CanReceiveKeyboardInput())
             {
-                if (!string.IsNullOrWhiteSpace(Asset.DefaultFocus) || IsFocusHeldByAnotherWindow())
+                if (candidate == _rememberedFocus || !string.IsNullOrWhiteSpace(Asset.DefaultFocus) || IsFocusHeldByAnotherWindow())
                 {
                     candidate.Focus(KeyboardFocusSource.Programmatic);
                     _isDefaultFocusArriving = true;
@@ -1278,7 +1506,8 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
 
     /// <summary>
     /// Waits for the focus, because the list of <see cref="MGDesktop.GetFocusableElements"/> starts from the window that
-    /// holds it. Runs once: an element shown or enabled later is not in the list. MGUI tries a neighbour before its
+    /// holds it. Runs once, and again when a row of <c>input_binding_rows</c> is taken or released: an element shown or enabled
+    /// later is not in the list. MGUI tries a neighbour before its
     /// geometry, and goes back to its geometry when the neighbour can no longer take the focus.
     /// </summary>
     private void ApplyFocusWrap()
@@ -1301,6 +1530,24 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
         var last = elements[elements.Count - 1];
         first.NavigationNeighbors[isVertical ? NavigationDirection.Up : NavigationDirection.Left] = last;
         last.NavigationNeighbors[isVertical ? NavigationDirection.Down : NavigationDirection.Right] = first;
+        _firstWrapped = first;
+        _lastWrapped = last;
+    }
+
+    private void JoinFocusWrapAgain()
+    {
+        if (Asset.FocusWrap == UIScreenFocusWrap.None)
+        {
+            return;
+        }
+
+        bool isVertical = Asset.FocusWrap == UIScreenFocusWrap.Vertical;
+        _firstWrapped?.NavigationNeighbors.Remove(isVertical ? NavigationDirection.Up : NavigationDirection.Left);
+        _lastWrapped?.NavigationNeighbors.Remove(isVertical ? NavigationDirection.Down : NavigationDirection.Right);
+        _firstWrapped = null;
+        _lastWrapped = null;
+        _isFocusWrapPending = true;
+        ApplyFocusWrap();
     }
 
     /// <summary>
@@ -1316,6 +1563,7 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
 
         _lastFocused = focused;
         _isDefaultFocusArriving = false;
+        FollowOwnFocus(focused);
 
         if (_moveCommand != null
             && !isDefaultFocus
@@ -1342,6 +1590,8 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
     {
         _lastFocused = Window.Desktop.FocusedKeyboardHandler;
         _isDefaultFocusArriving = false;
+        FollowOwnFocus(_lastFocused);
+        _selectors?.ForgetClick();
 
         for (int i = 0; i < _completingAnimations.Count; i++)
         {
@@ -1364,10 +1614,26 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
     /// </summary>
     private void Remember(UIScreenCommandData command)
     {
-        if (_pendingCommand == null && _runningCommand == null && _context.IsTopScreen(this))
+        if (_pendingCommand == null && AcceptsInput())
         {
             _pendingCommand = command;
         }
+    }
+
+    private bool AcceptsInput() => !IsCommandSuspended && _context.IsTopScreen(this);
+
+    /// <summary>Makes the command of <paramref name="next"/> the running one, and empties it. False when it holds none.</summary>
+    private bool TryBegin(ref UIScreenCommandData next)
+    {
+        if (next == null)
+        {
+            return false;
+        }
+
+        _runningCommand = next;
+        _nextActionIndex = 0;
+        next = null;
+        return true;
     }
 
     /// <summary>
@@ -1467,6 +1733,24 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
 
                 break;
 
+            case UIScreenActionType.SaveSettings:
+                _resultCommand = DeclaredCommand(
+                    _context.UserSettings.Save() == UserSettingsSaveStatus.Saved ? action.SucceededCommand : action.FailedCommand);
+                break;
+
+            case UIScreenActionType.ReloadSettings:
+                _resultCommand = DeclaredCommand(_context.UserSettings.Reload() switch
+                {
+                    UserSettingsLoadStatus.Loaded => action.SucceededCommand,
+                    UserSettingsLoadStatus.NotFound => action.NotFoundCommand,
+                    _ => action.FailedCommand,
+                });
+                break;
+
+            case UIScreenActionType.ResetSetting:
+                _context.UserSettings.Reset(action.Target);
+                break;
+
             // WaitFade and WaitAnimations do nothing here: reaching this line means nothing they wait for runs.
         }
     }
@@ -1493,7 +1777,7 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
     /// animation as completed: MGUI raises it while the desktop updates, before the screen's <see cref="Update"/>, which
     /// takes it after the inputs and hands the completed command to <see cref="Remember"/>, under the same rule as a click.
     /// </summary>
-    private sealed class ScreenAnimation
+    internal sealed class ScreenAnimation
     {
         private readonly UIAnimation _root;
         private readonly UIScreenCommandData _completedCommand;
@@ -1509,6 +1793,18 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
                 _root.Completed += OnCompleted;
             }
         }
+
+        /// <summary>True while the animation is delayed, running or paused.</summary>
+        public bool IsActive => _root.IsActive;
+
+        /// <summary>True when the animation ends with a command.</summary>
+        public bool HasCompletedCommand => _completedCommand != null;
+
+        /// <summary>True when the animation, or a part of it, repeats without end.</summary>
+        public bool IsEndless => RepeatsForEver(_root);
+
+        private static bool RepeatsForEver(UIAnimation animation)
+            => animation.RepeatForever || (animation is UIAnimationGroup group && group.Children.Any(RepeatsForEver));
 
         /// <summary>
         /// Starts the animation, or starts it over from its beginning when it runs: on the element its root names, else

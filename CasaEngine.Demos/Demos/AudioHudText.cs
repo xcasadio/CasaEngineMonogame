@@ -14,6 +14,7 @@ internal sealed record AudioHudText(
     string Orbit,
     string Doppler,
     string Intensity,
+    string OutputMode,
     string[] HelpLines)
 {
     /// <param name="keyOf">The label of the key bound to an action of the input configuration.</param>
@@ -30,13 +31,14 @@ internal sealed record AudioHudText(
         string orbit = keyOf("Audio.Orbit");
         string doppler = keyOf("Audio.Doppler");
         string intensity = keyOf("Audio.Intensity");
+        string outputMode = keyOf("Audio.OutputMode");
 
         return new AudioHudText(
-            loopPoint, reverb, lowPass, ducking, orbit, doppler, intensity,
+            loopPoint, reverb, lowPass, ducking, orbit, doppler, intensity, outputMode,
             new[]
             {
                 $"{oneShot} one-shot   {loop} loop on/off   {keyOf("Audio.FadeLoop")} fade out   {stopAll} stop all",
-                $"{keyOf("Audio.StereoTest")} stereo beep: left, then right, then both",
+                $"{keyOf("Audio.StereoTest")} stereo beep: left, right, both   {outputMode} stereo/mono output",
                 $"{keyOf("Audio.VariedClick")} varied click   {keyOf("Audio.PriorityTest")} click with priority 10 (steals a voice)",
                 $"{keyOf("Audio.VoiceStealTest")} fill free voices with priority-1 loops ({stopAll} stops them)",
                 $"{music} music on/off   {keyOf("Audio.Crossfade")} crossfade      {keyOf("Audio.MusicUp")}/{keyOf("Audio.MusicDown")} Music",

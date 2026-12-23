@@ -1,5 +1,7 @@
 using System;
+using System.IO;
 using CasaEngine.Core.Logging;
+using CasaEngine.Framework.Audio;
 using CasaEngine.Framework.Audio.Mixing;
 using CasaEngine.EditorServices.PlayMode;
 using CasaEngine.Framework.Application;
@@ -45,7 +47,30 @@ internal sealed class EditorPlaySessionController : IEditorPlaySessionController
             return false;
         }
 
-        var playWorld = EditorWorldPlaySnapshot.CreatePlayWorld(editWorld);
+        // The mapping first: a setting of the player may change its buttons.
+        if (!TryLoadPlayerInputMappings(game))
+        {
+            return false;
+        }
+
+        if (!EditorUserSettingsSession.TryStart(game))
+        {
+            game.InputComponent?.PlayerInputMappings.Clear();
+            return false;
+        }
+
+        World playWorld;
+        try
+        {
+            playWorld = EditorWorldPlaySnapshot.CreatePlayWorld(editWorld);
+        }
+        catch
+        {
+            // No session begins, so no Stop would end its settings.
+            EndUserSettings(game);
+            throw;
+        }
+
         _editWorld = editWorld;
         _playWorld = playWorld;
 
@@ -55,11 +80,34 @@ internal sealed class EditorPlaySessionController : IEditorPlaySessionController
 
         game.ExecutionPolicy = GameplayExecutionPolicies.EditorSimulation;
         game.GameManager.TimeScale = 1f;
+
+        // At the start and not at the stop, where the views may close their screens later than this controller.
+        game.GameManager.ForgetScreenStates();
         game.GameManager.SetWorldToLoad(_playWorld);
 
         Logs.WriteInfo($"Play mode started on world '{_playWorld.Name}'.");
         SessionStarted?.Invoke();
         return true;
+    }
+
+    // False, with the reason in the log, when the project names a player input mapping it does not have or that is refused.
+    private static bool TryLoadPlayerInputMappings(CasaEngineGame game)
+    {
+        if (game.InputComponent == null)
+        {
+            return true;
+        }
+
+        try
+        {
+            game.LoadPlayerInputMappings();
+            return true;
+        }
+        catch (Exception exception) when (exception is InvalidDataException or InvalidOperationException or IOException)
+        {
+            Logs.WriteError($"Play mode: the player input mapping of the project is refused. {exception.Message}");
+            return false;
+        }
     }
 
     public void StopSession()
@@ -78,6 +126,7 @@ internal sealed class EditorPlaySessionController : IEditorPlaySessionController
             {
                 game.GameManager.TimeScale = 1f;
                 game.ExecutionPolicy = GameplayExecutionPolicies.EditorPreview;
+                EndUserSettings(game);
             }
 
             // The edit world wakes after the play world was cleared (its listener is gone), then it is current again.
@@ -103,6 +152,19 @@ internal sealed class EditorPlaySessionController : IEditorPlaySessionController
             Logs.WriteInfo("Play mode stopped, edit world restored.");
             SessionStopped?.Invoke();
         }
+    }
+
+    // The output mode is a choice of the player: the previews of the editor stay in stereo (ADR-0395). The copies of the input
+    // mapping belong to the session too, and are forgotten after the settings that change them (ADR-0398).
+    private static void EndUserSettings(CasaEngineGame game)
+    {
+        if (game.AudioSystemComponent != null)
+        {
+            game.AudioSystemComponent.Service.OutputMode = AudioOutputMode.Stereo;
+        }
+
+        EditorUserSettingsSession.Stop();
+        game.InputComponent?.PlayerInputMappings.Clear();
     }
 
     /// <summary>

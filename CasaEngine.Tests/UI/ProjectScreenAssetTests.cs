@@ -1,4 +1,6 @@
 using CasaEngine.Framework.Assets;
+using CasaEngine.Framework.Assets.Loaders;
+using CasaEngine.Framework.UserSettings;
 using CasaEngine.Framework.Assets.Fonts;
 using CasaEngine.Framework.Audio;
 using CasaEngine.Framework.Input;
@@ -6,6 +8,7 @@ using CasaEngine.Framework.UI;
 using CasaEngine.Framework.UI.MGUI;
 using MGUI.Core.UI;
 using MGUI.Core.UI.XAML;
+using MGUI.Shared.Assets;
 using Microsoft.Xna.Framework;
 using Newtonsoft.Json.Linq;
 using Xunit;
@@ -160,6 +163,7 @@ public class ProjectScreenAssetTests
     [Theory]
     [InlineData("title")]
     [InlineData("options")]
+    [InlineData("buttons")]
     [InlineData("splash")]
     public void ThePixelSampleScreens_PassTheChecksOfADataDrivenScreen(string screenName)
     {
@@ -179,6 +183,11 @@ public class ProjectScreenAssetTests
         var mappingFile = (string)Find("name", (string)project["UIInputMapping"]!, "buttonsmapping")!["file_name"]!;
         var mappingEntries = JObject.Parse(File.ReadAllText(Path.Combine(projectPath, mappingFile)))["buttons"]!
             .Select(entry => (string)entry["name"]!).ToHashSet(StringComparer.Ordinal);
+
+        var settings = new UserSettingsService();
+        var players = new PlayerInputMappings(new InputMappingManager());
+        players.Load(() => LoadPixelSampleMapping(projectPath, catalog, (string)project["PlayerInputMapping"]!));
+        settings.Start(LoadPixelSampleSettings(projectPath, catalog, project), null, null, players);
 
         var heldFonts = new List<string>();
         var context = new UIScreenActionContext
@@ -206,9 +215,17 @@ public class ProjectScreenAssetTests
                 return new MemoryStream();
             },
             HasUIInputMapping = !string.IsNullOrEmpty((string?)project["UIInputMapping"]),
+            UserSettings = settings,
+            IsGamePadConnected = static _ => false,
+            Memory = new ScreenMemory(),
         };
 
         var (desktop, _) = HeadlessUiTestHarness.NewDesktop(960, 540);
+        foreach (var sprite in catalog.Where(info => (string?)info["asset_type"] == "sprite"))
+        {
+            desktop.Resources.AddTexture((string)sprite["name"]!, new MGTextureData(new StubImage()));
+        }
+
         var envelopePath = Path.Combine(projectPath, "Screens", screenName + ".uiscreen");
         var screen = new DataDrivenScreen(ReadEnvelope(envelopePath), envelopePath, context);
 
@@ -248,10 +265,49 @@ public class ProjectScreenAssetTests
         _ = new UINavigationInput(desktop, mapping);
 
         Assert.False(desktop.UseRawNavigationInput);
+        Assert.Equal("All", (string?)project["UIGamePads"]);
 
         var soundInfo = catalog.Single(info => (string?)info["asset_type"] == "sound");
         var sound = JObject.Parse(File.ReadAllText(Path.Combine(projectPath, (string)soundInfo["file_name"]!)));
         Assert.Contains(catalog, info => (string?)info["id"] == (string?)sound["audio_file_asset_id"]);
+    }
+
+    /// <summary>The player settings PixelUiSample names are catalogued and valid (ADR-0396).</summary>
+    [Fact]
+    public void ThePixelSampleSettings_AreCataloguedAndValid()
+    {
+        var projectPath = Path.Combine(FindRepositoryRoot(), "Projects", "PixelUiSample");
+        var catalog = JObject.Parse(File.ReadAllText(Path.Combine(projectPath, "AssetInfos.json")))["asset_infos"]!;
+        var project = JObject.Parse(File.ReadAllText(Path.Combine(projectPath, "PixelUiSample.json")));
+
+        var asset = LoadPixelSampleSettings(projectPath, catalog, project);
+
+        Assert.Equal("audio.output_mode", asset.Settings.Single(setting => setting.Name == "audio.output").EngineTarget);
+    }
+
+    private sealed class StubImage : IUIImageResource
+    {
+        public int Width => 8;
+        public int Height => 8;
+        public bool IsDisposed => false;
+    }
+
+    private static ButtonsMapping LoadPixelSampleMapping(string projectPath, JToken catalog, string name)
+    {
+        var info = catalog.Single(entry => (string?)entry["name"] == name);
+        Assert.Equal("buttonsmapping", (string?)info["asset_type"]);
+        var mapping = new ButtonsMapping();
+        mapping.Load(JObject.Parse(File.ReadAllText(Path.Combine(projectPath, (string)info["file_name"]!))));
+        return mapping;
+    }
+
+    private static UserSettingsAsset LoadPixelSampleSettings(string projectPath, JToken catalog, JObject project)
+    {
+        var info = catalog.Single(entry => (string?)entry["name"] == (string?)project["UserSettings"]);
+        Assert.Equal("usersettings", (string?)info["asset_type"]);
+        var asset = (UserSettingsAsset)new UserSettingsAssetLoader().LoadAsset(Path.Combine(projectPath, (string)info["file_name"]!), new AssetContentManager());
+        Assert.Equal((string?)info["id"], asset.Id.ToString());
+        return asset;
     }
 
     private static UIScreenAsset ReadEnvelope(string envelopePath)

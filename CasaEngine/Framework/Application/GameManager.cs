@@ -23,6 +23,7 @@ public class GameManager
     private const string SoundAssetType = "sound";
     private const string FontAssetType = "fnt";
     private const string ButtonsMappingAssetType = "buttonsmapping";
+    private const string UserSettingsAssetType = "usersettings";
     private const string CutsceneAssetType = "cutscene";
     private const string TextureAssetType = "texture";
 
@@ -35,6 +36,7 @@ public class GameManager
     // ADR-0293: the world a game gave back with ResumeWorld, waiting for the next UpdateWorld. At most one of this field, a
     // world name and a new world is pending: the last request wins.
     private Scene.World.World _worldToResume;
+    private readonly ScreenMemory _screenMemory = new();
     private bool _firstScreenOpened;
     private float _scaledTotalTime;
     private float _timeScale = 1f;
@@ -424,6 +426,12 @@ public class GameManager
         return null;
     }
 
+    /// <summary>
+    /// Makes the screens with <c>remember_state</c> open as the first time (ADR-0397). The editor calls it when a play session
+    /// starts; a game has one session and never needs it.
+    /// </summary>
+    public void ForgetScreenStates() => _screenMemory.Clear();
+
     /// <summary>The world name waiting for the next <see cref="UpdateWorld"/>, or null.</summary>
     internal string PendingWorldToLoad => _worldToLoad;
 
@@ -465,7 +473,9 @@ public class GameManager
             _game.ActiveVirtualResolution,
             fontId => _game.UIFonts.Acquire(fontId),
             _game.UIInputMapping != null,
-            _game.Exit);
+            _game.Exit,
+            GameSettings.UserSettings.Settings.Count > 0 ? GameSettings.UserSettings : null,
+            number => _game.InputComponent.GamePadManager.IsGamePadConnected((PlayerIndex)(number - 1)));
 
     /// <summary>What a data-driven screen asks of the game. <paramref name="game"/> is a parameter because <c>_game</c> is null in tests.</summary>
     internal UIScreenActionContext CreateScreenActionContext(IUIViewRuntime view, ScreenGameServices game)
@@ -491,6 +501,9 @@ public class GameManager
             HasUIInputMapping = game.HasUIInputMapping,
             InputExists = root != null ? root.InputExists : null,
             WasInputPressed = root != null ? root.WasInputPressed : null,
+            UserSettings = game.UserSettings,
+            IsGamePadConnected = game.IsGamePadConnected,
+            Memory = _screenMemory,
         };
     }
 
@@ -562,6 +575,17 @@ public class GameManager
         return IsCataloguedAs(assetInfo, ButtonsMappingAssetType)
             ? assetInfo
             : throw new InvalidOperationException($"No buttons mapping asset '{assetIdOrName}' is registered in this project.");
+    }
+
+    /// <summary>The declaration of the player settings the name or id designates (ADR-0396).</summary>
+    /// <exception cref="InvalidOperationException">The project has no such declaration.</exception>
+    internal static AssetInfo FindUserSettingsAsset(string assetIdOrName)
+    {
+        var assetInfo = FindAsset(assetIdOrName);
+
+        return IsCataloguedAs(assetInfo, UserSettingsAssetType)
+            ? assetInfo
+            : throw new InvalidOperationException($"No user settings asset '{assetIdOrName}' is registered in this project.");
     }
 
     /// <summary>The cutscene the name or id designates.</summary>

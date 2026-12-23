@@ -1556,6 +1556,27 @@
       }
     },
     {
+      "id": "a41c5d0e-3b7f-4c52-9d86-1e0f7b2c6a93",
+      "name": "Audio.OutputMode",
+      "game_pad_number": "One",
+      "button_behavior": "DigitalInput",
+      "analog_axis": "MouseX",
+      "invert": false,
+      "dead_zone": 0.75,
+      "key_button": {
+        "key": "E",
+        "game_pad_button": "None",
+        "mouse_button": "LeftButton",
+        "input_device": "Keyboard"
+      },
+      "alternative_key_button": {
+        "key": "None",
+        "game_pad_button": "None",
+        "mouse_button": "LeftButton",
+        "input_device": "NoDevice"
+      }
+    },
+    {
       "id": "059500a2-604e-5cf9-c1ac-9b24aea40be1",
       "name": "Audio.StereoTest",
       "game_pad_number": "One",

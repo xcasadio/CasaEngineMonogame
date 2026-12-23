@@ -35,6 +35,7 @@ The engine covers these areas. Each line links its guide.
 - Navigation and decision: [ai-navigation.md](ai-navigation.md), [ai-decision.md](ai-decision.md).
 - Scripts and coroutines: [scripting-and-coroutines.md](scripting-and-coroutines.md).
 - Saving the player's progress: [save-games.md](save-games.md).
+- Keeping the options of the player: [user-settings.md](user-settings.md).
 
 The status of a guide (`Implemented` or `Partial`) is on its first lines. A `Partial` guide says what is missing.
 
@@ -119,6 +120,7 @@ Each row is a system with at least one engine guide, editor guide or tutorial. A
 | Character motion | [character-motion.md](character-motion.md), [walk-mesh.md](walk-mesh.md) | — | [character-on-a-walk-mesh.md](../tutorials/character-on-a-walk-mesh.md) |
 | Scripting and coroutines | [scripting-and-coroutines.md](scripting-and-coroutines.md) | [scripting-and-coroutines-editor.md](../editor/scripting-and-coroutines-editor.md) | — |
 | Save games | [save-games.md](save-games.md) | — | [save-game.md](../tutorials/save-game.md) |
+| Player settings | [user-settings.md](user-settings.md) | — | — |
 | Assets | [assets.md](assets.md) | [assets-editor.md](../editor/assets-editor.md) | — |
 | 3D render pipeline | [render-pipeline.md](render-pipeline.md) | — | — |
 | Environment and sky | [environment-and-sky.md](environment-and-sky.md) | — | — |

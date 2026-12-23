@@ -196,6 +196,7 @@ The loader is chosen by the C# type passed to `Acquire<T>`, `LoadCopy<T>` or `Lo
 | `World` | `.world` | `AssetLoader<World>` |
 | `Entity` | `.entity` | `AssetLoader<Entity>`, by `LoadCopy` only |
 | `PlayerStartupSettings`, `GameplayModeAsset`, `ButtonsMapping` | `.gameMode`, `.gameplayMode`, `.buttonsMapping` | `AssetLoader<...>` |
+| `UserSettingsAsset` | `.userSettings` | `UserSettingsAssetLoader`, which throws on a refused file ([user-settings.md](user-settings.md)) |
 | `EnvironmentAsset`, `MaterialAsset`, `ParticleEffectAsset`, `CutsceneAsset`, `DialogueAsset`, `SoundAsset`, `AudioMixerAsset` | `.environment .material .particle .cutscene .dialogue .sound .audioMixer` | one dedicated loader each |
 | `BitmapFont` | `.fnt` | `BitmapFontLoader` |
 | `MdecVideoAsset` | `.mdecvideo` | `MdecVideoAssetLoader` |

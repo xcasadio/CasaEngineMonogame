@@ -169,7 +169,7 @@ service.MasterLimiter.CeilingDb = -1f;              // active by default
 
 - **Mix order**: a bus is mixed after all the ones that feed it (its children, the buses that send to it,
   the source of a ducking). Inside the buffer of a bus: insert effects in the order they were added,
-  then own gain, then sends and parent. After `Master`: the limiter, then the
+  then own gain, then sends and parent. After `Master`: the mono fold when it is asked for, the limiter, then the
   hard clip kept as a last resort.
 - **Gains**: the own gain of a bus (`muted ? 0 : volume`) is published as a last value, never
   lost, and ramped over one audio block (10 ms). At most 32 buses; beyond that, a warning and the bus
@@ -196,6 +196,12 @@ service.MasterLimiter.CeilingDb = -1f;              // active by default
   A project can turn it off with the setting `IsMasterLimiterEnabled: false` of its project file
   (no interface, like `IsAudioMuted`), applied at startup and, in the editor, at each
   project open; without this setting the limiter is active (ADR-0062).
+- **Stereo or mono output** (capability `IAudioOutputModeBackend`, ADR-0395):
+  `service.OutputMode = AudioOutputMode.Mono` folds the whole mix for a player with one speaker or
+  earphone. Both channels then carry `(left + right) / 2`, taken after the `Master` gain and before
+  the limiter. The change applies at once to the sounds being played, with a 10 ms fade. The mode is
+  `Stereo` by default. It is a choice of the player, so no project setting holds it, and in the editor
+  opening a project or stopping Play gives the output back in stereo. The bus meters stay in stereo; the output meter shows the fold.
 - **Snapshots**: `CaptureSnapshot` keeps the own volume of each bus and the parameters of the inserted
   effects; `ApplySnapshot` restores the volumes through `FadeBus` and the parameters at once.
   The `Editor` bus, the bus mutes (so the project mute of `Master`) and the limiter are never
@@ -788,6 +794,10 @@ Defects found by [the review](../audits/retrodoc-review-audio.md) that touch the
   memory afterwards.
 - **Effects, sends, ducking and limiter: software backend only** (§2 bis). Under the MonoGame
   backend, the output is only clipped.
+- **Mono output: software backend only** (§2 bis). Under the MonoGame backend `OutputMode` keeps its
+  value, the output stays in stereo and one throttled line says so. In mono, sounds in phase
+  opposition cancel out, and a sound on one side only comes out of both at half its amplitude. There
+  is no mono mode per bus and no left/right balance.
 - **Mixer asset** (§2 ter): a bus cannot be removed, renamed or re-parented live;
   after a project change in the editor, the buses of the previous project stay alive (put back to
   their original volume, without effect or send) until restart. The mutes are not in the
@@ -861,6 +871,7 @@ PSX module) are in [audio-system-design-notes.md](audio-system-design-notes.md).
 | `P` | starts the music (fade in 1 s) / fades it out (2 s) |
 | `C` | crossfade to the other track (2 s) |
 | `Q` | loop point (E19.L-a): plays / stops `loop_point_demo.sound`, a 3 s stream at 44.1 kHz whose loop restarts at 1 s (`loop_start_sample` 44 100). To hear: a 440 Hz tone once, then 660 Hz beeps every 0.5 s without end, with no gap or click at the seam; the displayed position goes back from about 3 s to 1 s (it is ahead of the sound by about 2 s, the depth of the queue). The WAV (`CasaEngine.Demos/Content/Audio/loop_point_demo.wav`, 529,260 bytes) is versioned with the demo |
+| `E` | output in stereo or in mono (software backend only): press `B` to hear the left and right beeps come out of both sides |
 | `PageUp` / `PageDown` | volume of the `Music` bus |
 | `Up` / `Down` | volume of the `Master` bus |
 | `Left` / `Right` | volume of the `Sfx` bus |
@@ -904,4 +915,5 @@ per second, then `Audio stress done: backend=… seconds=60 underruns=… gc=…
 - Build: no code file changed since the builds of both solutions at `8ae432136` (`git diff --stat 8ae432136 HEAD` outside the documentation folders is empty).
 - Tests: `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj --no-build --filter "FullyQualifiedName~CasaEngine.Tests.Audio"`: 1490 passed, 0 failed.
 - Demo: the audio demo was started from a temporary copy of its output folder, once with a screenshot ([the capture](../images/engine/audio-engine-demo-hud.png)) and once in stress mode for 60 s.
+- Mono output (2026-12-23, change `add-audio-mono-output`): the code and the offline tests of the fold were checked; the sentence on it in §2 bis, §9 and §11 dates from that change.
 - Manual check missing: what any of this sounds like (levels, clicks, balance, reverb tone, fades, loop seam) and the MonoGame backend in a run.

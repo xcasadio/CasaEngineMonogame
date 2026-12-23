@@ -1,6 +1,7 @@
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Audio;
 using CasaEngine.Framework.UI.MGUI;
+using CasaEngine.Framework.UserSettings;
 
 namespace CasaEngine.Framework.UI;
 
@@ -74,4 +75,19 @@ public sealed class UIScreenActionContext
     /// project has no UI input mapping.
     /// </summary>
     public Func<string, bool> WasInputPressed { get; init; }
+
+    /// <summary>
+    /// The active settings of the player (ADR-0396), or null when the project declares none: an envelope that uses one then
+    /// fails at load.
+    /// </summary>
+    public UserSettingsService UserSettings { get; init; }
+
+    /// <summary>
+    /// True when the gamepad of that number, from 1 to 4, is connected. Null when the host reads none: an envelope that asks
+    /// for one then fails at load.
+    /// </summary>
+    public Func<int, bool> IsGamePadConnected { get; init; }
+
+    /// <summary>Where the screens with <c>remember_state</c> keep their state, one per game. Null refuses such a screen.</summary>
+    internal ScreenMemory Memory { get; init; }
 }
