@@ -116,6 +116,22 @@ public sealed class DialogueScreenReplacementTests : IDisposable
         => screen.WindowForTests.TryGetElementByName(name, out MGElement _);
 
     [Fact]
+    public void AReplacementWithoutTails_IsUsed_WithoutAWarning_AndShowsNoTail()
+    {
+        var assets = NewAssets(setting: _screenId.ToString());
+        DialogueScreen screen = null!;
+
+        var warnings = CaptureWarnings(() =>
+            screen = Build(new DialogueScreen(new DialogueService(), static () => { }, null, assets) { ShowCloseButton = false, TailSide = DialogueTailSide.Right }));
+
+        Assert.True(screen.UsesReplacementMarkupForTests);
+        Assert.Empty(warnings);
+        Assert.False(Declares(screen, "imgTailLeft"));
+        Assert.False(Declares(screen, "imgTailRight"));
+        screen.Dispose();
+    }
+
+    [Fact]
     public void WithoutTheSetting_TheBuiltInMarkupIsUsed_AndNothingIsLogged()
     {
         var assets = NewAssets(setting: string.Empty);

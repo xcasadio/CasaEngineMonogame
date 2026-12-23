@@ -4,6 +4,7 @@ using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Configuration.Project;
 using CasaEngine.Framework.Dialogue.Presentation;
 using CasaEngine.Framework.Dialogue.Runtime;
+using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Framework.UI;
 using CasaEngine.Framework.UI.MGUI;
 using MGUI.Core.UI;
@@ -40,6 +41,8 @@ public sealed class DialogueScreen : XamlUIScreenBase
     private const string LineTextName = "lblLine";
     private const string ChoicesPanelName = "pnlChoices";
     private const string CloseButtonName = "btnClose";
+    private const string TailLeftName = "imgTailLeft";
+    private const string TailRightName = "imgTailRight";
 
     private readonly IDialoguePresenter _presenter;
     private readonly Action _requestClose;
@@ -66,6 +69,19 @@ public sealed class DialogueScreen : XamlUIScreenBase
     private int _speakerCharacters;
     private bool _isRevealing;
     private float _charactersPerSecond;
+
+    // The placement on a world point (ADR-0347). _unanchoredWidth is the width of the box without an anchor, set at load;
+    // _isLaidOutAnchored says which of the two layouts the window has now.
+    private DialogueAnchor _anchor;
+    private DialogueTailSide _tailSide;
+    private MGElement _tailLeft;
+    private MGElement _tailRight;
+    private int _unanchoredWidth;
+    private bool _isLaidOutAnchored;
+    private Vector2 _pivot = new(0.5f, 1f);
+    private int _screenMargin = 8;
+    private int _minWidth = 320;
+    private int _maxWidth = 720;
 
     /// <summary>
     /// Whether the window carries its own "Close" button. Default true, so every existing caller keeps
@@ -138,7 +154,7 @@ public sealed class DialogueScreen : XamlUIScreenBase
 
     /// <summary>
     /// The speed at which a line is typed, in characters per second of elapsed time (ADR-0345). 0, the default, shows the
-    /// whole line at once, as before. The <c>[speed=c]â€¦[/speed]</c> and <c>[pause=s/]</c> attributes of a line change it
+    /// whole line at once, as before. The <c>[speed=c]…[/speed]</c> and <c>[pause=s/]</c> attributes of a line change it
     /// locally (<see cref="DialogueRevealSchedule"/>); the speaker is visible from the start. Read when a line is shown.
     /// </summary>
     /// <exception cref="ArgumentOutOfRangeException">The value is negative, infinite or not a number.</exception>
@@ -174,11 +190,101 @@ public sealed class DialogueScreen : XamlUIScreenBase
         }
     }
 
-    /// <summary>Advances the reveal of the current line by the elapsed time of the frame.</summary>
+    /// <summary>
+    /// The world point the box follows (ADR-0347), or null, the default: the box is then between 320 and 720 pixels wide,
+    /// centred and bottom-anchored, as before. With an anchor, the box is as wide as its whole text between
+    /// <see cref="MinWidth"/> and <see cref="MaxWidth"/>, and every update puts its <see cref="Pivot"/> on the projection
+    /// of the point, kept <see cref="ScreenMargin"/> pixels inside the screen. A point that does not project (behind the
+    /// camera, no camera) leaves the box where it last was.
+    /// </summary>
+    public DialogueAnchor Anchor
+    {
+        get => _anchor;
+        set
+        {
+            if (ReferenceEquals(_anchor, value))
+            {
+                return;
+            }
+
+            _anchor = value;
+            ResizeToFitContent();
+        }
+    }
+
+    /// <summary>The point of the box put on the anchored point, in fractions of its width and height: (0.5, 1), the default, is
+    /// the middle of its bottom edge, so the box stands above the point.</summary>
+    public Vector2 Pivot
+    {
+        get => _pivot;
+        set
+        {
+            if (!float.IsFinite(value.X) || !float.IsFinite(value.Y))
+            {
+                throw new ArgumentOutOfRangeException(nameof(value), value, "The pivot must be finite.");
+            }
+
+            _pivot = value;
+            PlaceAtAnchor();
+        }
+    }
+
+    /// <summary>The pixels kept between an anchored box and the edges of the screen. 8 by default.</summary>
+    public int ScreenMargin
+    {
+        get => _screenMargin;
+        set
+        {
+            ArgumentOutOfRangeException.ThrowIfNegative(value);
+            _screenMargin = value;
+            PlaceAtAnchor();
+        }
+    }
+
+    /// <summary>The narrowest an anchored box gets, in pixels. 320 by default. Read when a line is laid out.</summary>
+    public int MinWidth
+    {
+        get => _minWidth;
+        set
+        {
+            ArgumentOutOfRangeException.ThrowIfNegative(value);
+            _minWidth = value;
+        }
+    }
+
+    /// <summary>The widest an anchored box gets, in pixels, and never more than the screen. 720 by default. Read when a line is laid out.</summary>
+    public int MaxWidth
+    {
+        get => _maxWidth;
+        set
+        {
+            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(value);
+            _maxWidth = value;
+        }
+    }
+
+    /// <summary>
+    /// The side whose tail is shown (ADR-0347), chosen by the game: <c>imgTailLeft</c> for <see cref="DialogueTailSide.Left"/>,
+    /// <c>imgTailRight</c> for <see cref="DialogueTailSide.Right"/>, none for <see cref="DialogueTailSide.None"/>, the
+    /// default. Either element may be left out of a replacement markup: it is then simply not shown. Where the markup puts
+    /// them is the look of the box; a game sets <see cref="Pivot"/> so that the tail stands over the anchored point.
+    /// </summary>
+    public DialogueTailSide TailSide
+    {
+        get => _tailSide;
+        set
+        {
+            _tailSide = value;
+            ApplyTail();
+        }
+    }
+
+    /// <summary>Advances the reveal of the current line by the elapsed time of the frame, and follows the anchor.</summary>
     public override void Update(GameTime gameTime)
     {
         ArgumentNullException.ThrowIfNull(gameTime);
         AdvanceReveal(gameTime.ElapsedGameTime);
+        PlaceAtAnchor();
     }
 
     public override UILayer Layer => UILayer.Modal;
@@ -201,6 +307,7 @@ public sealed class DialogueScreen : XamlUIScreenBase
         Rectangle bounds = window.Desktop.ValidScreenBounds;
         int width = Math.Min(720, Math.Max(320, bounds.Width - 80));
 
+        _unanchoredWidth = width;
         window.WindowWidth = width;
         window.Left = bounds.X + (bounds.Width - width) / 2;
         window.Top = bounds.Y + Math.Max(TopMargin, bounds.Height - MinWindowHeight - BottomMargin);
@@ -222,6 +329,9 @@ public sealed class DialogueScreen : XamlUIScreenBase
         }
 
         _choicesPanel = TryFindElement<MGStackPanel>(window, ChoicesPanelName);
+        _tailLeft = TryFindElement<MGElement>(window, TailLeftName);
+        _tailRight = TryFindElement<MGElement>(window, TailRightName);
+        ApplyTail();
 
         if (ShowCloseButton)
         {
@@ -394,7 +504,24 @@ public sealed class DialogueScreen : XamlUIScreenBase
             return;
         }
 
+        if (_anchor != null)
+        {
+            ResizeAnchored();
+            return;
+        }
+
         Rectangle bounds = Window.GetDesktop().ValidScreenBounds;
+        if (_isLaidOutAnchored)
+        {
+            _isLaidOutAnchored = false;
+            Window.WindowWidth = _unanchoredWidth;
+            Window.Left = bounds.X + (bounds.Width - _unanchoredWidth) / 2;
+            if (_contentPanel != null)
+            {
+                _contentPanel.PreferredWidth = _unanchoredWidth - 36;
+            }
+        }
+
         Window.Top = bounds.Y + TopMargin;
         Window.ApplySizeToContent(
             SizeToContent.Height,
@@ -403,6 +530,89 @@ public sealed class DialogueScreen : XamlUIScreenBase
             UpdateLayoutImmediately: true);
         Window.Top = Math.Max(bounds.Y + TopMargin, bounds.Bottom - BottomMargin - Window.WindowHeight);
         Window.ValidateWindowSizeAndPosition();
+    }
+
+    /// <summary>The layout of an anchored box: as wide as its whole text between the two bounds, as high as its content, measured
+    /// from the top left of the screen so that nothing clamps it, then put on the anchored point.</summary>
+    private void ResizeAnchored()
+    {
+        Rectangle bounds = Window.GetDesktop().ValidScreenBounds;
+        int maxWidth = Math.Max(1, Math.Min(_maxWidth, bounds.Width - 2 * _screenMargin));
+        int minWidth = Math.Min(_minWidth, maxWidth);
+        _isLaidOutAnchored = true;
+
+        if (_contentPanel != null)
+        {
+            _contentPanel.PreferredWidth = null;
+        }
+
+        // Measured from the top left, then put back: a point that does not project leaves the box where it was.
+        int previousLeft = Window.Left;
+        int previousTop = Window.Top;
+        Window.Left = bounds.X;
+        Window.Top = bounds.Y;
+        Window.ApplySizeToContent(
+            SizeToContent.WidthAndHeight,
+            MinWidth: minWidth,
+            MinHeight: 0,
+            MaxWidth: maxWidth,
+            MaxHeight: Math.Max(1, bounds.Height - 2 * _screenMargin),
+            UpdateLayoutImmediately: true);
+        Window.Left = previousLeft;
+        Window.Top = previousTop;
+        PlaceAtAnchor();
+    }
+
+    /// <summary>Puts the pivot of an anchored box on the projection of its point, inside the screen. Allocation-free: every update.</summary>
+    private void PlaceAtAnchor()
+    {
+        if (_anchor == null || Window == null)
+        {
+            return;
+        }
+
+        CameraComponent camera = _anchor.Camera ?? Root?.View?.Camera;
+        if (camera == null || !_anchor.TryGetWorldPoint(out Vector3 worldPoint))
+        {
+            return;
+        }
+
+        Rectangle bounds = Window.GetDesktop().ValidScreenBounds;
+        if (!UIWorldProjection.TryProject(camera, bounds, worldPoint, out Vector2 position))
+        {
+            return;
+        }
+
+        int width = Window.WindowWidth;
+        int height = Window.WindowHeight;
+        int left = ClampInside((int)MathF.Round(position.X - _pivot.X * width), bounds.X + _screenMargin, bounds.Right - _screenMargin - width);
+        int top = ClampInside((int)MathF.Round(position.Y - _pivot.Y * height), bounds.Y + _screenMargin, bounds.Bottom - _screenMargin - height);
+
+        if (Window.Left != left)
+        {
+            Window.Left = left;
+        }
+
+        if (Window.Top != top)
+        {
+            Window.Top = top;
+        }
+    }
+
+    // A box wider or higher than the room keeps its first edge inside.
+    private static int ClampInside(int value, int min, int max) => max < min ? min : Math.Clamp(value, min, max);
+
+    private void ApplyTail()
+    {
+        if (_tailLeft != null)
+        {
+            _tailLeft.Visibility = _tailSide == DialogueTailSide.Left ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        if (_tailRight != null)
+        {
+            _tailRight.Visibility = _tailSide == DialogueTailSide.Right ? Visibility.Visible : Visibility.Collapsed;
+        }
     }
 
     internal MGWindow WindowForTests => Window;

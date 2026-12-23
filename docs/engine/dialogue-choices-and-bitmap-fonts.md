@@ -2,8 +2,8 @@
 
 > **Status:** Implemented
 > **Verified against:** `088fd33f0`
-> **Summary:** Generic choice state of the dialogue pipeline (`DialogueService`, `IDialoguePresenter`, `DialogueScreen`), registration of fixed-size bitmap fonts in the MGUI text engine, replacement of the dialogue box markup by a project asset, and the typed reveal of a line (`CharactersPerSecond`, `[speed]`, `[pause]`).
-> **Code:** `CasaEngine/Framework/Dialogue/` (`DialogueService`, `IDialoguePresenter`, `DialogueScreen`, `DialogueRevealSchedule`), `MGUI/MGUI.FontStashSharp/FontStashSharpTextEngine.cs`, `ProjectSettings.DialogueScreenAsset`
+> **Summary:** Generic choice state of the dialogue pipeline (`DialogueService`, `IDialoguePresenter`, `DialogueScreen`), registration of fixed-size bitmap fonts in the MGUI text engine, replacement of the dialogue box markup by a project asset, the typed reveal of a line (`CharactersPerSecond`, `[speed]`, `[pause]`), and a box anchored on a world point with a tail (`Anchor`, `TailSide`).
+> **Code:** `CasaEngine/Framework/Dialogue/` (`DialogueService`, `IDialoguePresenter`, `DialogueScreen`, `DialogueRevealSchedule`, `DialogueAnchor`), `CasaEngine/Framework/UI/UIWorldProjection.cs`, `MGUI/MGUI.FontStashSharp/FontStashSharpTextEngine.cs`, `ProjectSettings.DialogueScreenAsset`
 
 Mécanisme générique du pipeline de dialogue (`DialogueService` / `IDialoguePresenter` /
 `DialogueScreen`, cf. [yarn_spinner_integration.md](yarn_spinner_integration.md) pour le contexte
@@ -143,6 +143,7 @@ Le balisage de remplacement déclare les éléments que l'écran pilote :
 | `lblLine` | `TextBlock` | la ligne (orateur en gras, puis le texte) ; reçoit `fontFamily` |
 | `pnlChoices` | `StackPanel` | reçoit un `Button` par choix ; masqué sans choix |
 | `btnClose` | `Button` | requis seulement si `ShowCloseButton` est vrai ; enfant direct de `pnlContent` dans le balisage embarqué, mais sa place n'est pas imposée |
+| `imgTailLeft`, `imgTailRight` | tout élément | optionnels, sans avertissement : la queue montrée selon `TailSide` (§6) |
 
 Le reste du balisage est libre (fond, marges, éléments décoratifs). La position et la taille de la fenêtre sont
 calculées par l'écran : `Left`, `Top`, la largeur et la hauteur déclarés ne sont que des valeurs de départ. La
@@ -247,3 +248,42 @@ if (screen.IsRevealing) screen.CompleteReveal(); else runner.Continue();
 Tests : `CasaEngine.Tests/Dialogue/DialogueRevealScheduleTests.cs` (vitesse, `speed`, `pause`, valeurs invalides, retours
 à la ligne, aucune allocation) et `CasaEngine.Tests/Dialogue/DialogueScreenRevealTests.cs` (défaut, orateur, cadences 1/60
 et 1/144, taille de la boîte, saut, fin unique, nouvelle ligne, ligne refusée, aucune allocation).
+
+---
+
+## 6. Boîte ancrée sur un point du monde
+
+Décisions : [ADR-0346](../decisions/0346-a-world-point-is-projected-onto-the-desktop-of-its-view.md) (projection) et
+[ADR-0347](../decisions/0347-the-dialogue-box-can-follow-a-world-point-with-a-tail.md) (ancrage, largeur, queue).
+Sans ancrage, rien ne change : la boîte reste centrée en bas de l'écran.
+
+```csharp
+screen.Anchor = DialogueAnchor.OnEntity(speaker, new Vector3(0f, 2f, 0f)); // 2 unités au-dessus de l'origine de l'entité
+screen.TailSide = DialogueTailSide.Left;
+screen.Pivot = new Vector2(0.1f, 1f);   // le point de la boîte posé sur le point projeté
+// retour à la place habituelle :
+screen.Anchor = null;
+```
+
+- **Point suivi.** `DialogueAnchor.OnEntity(entité, décalage, caméra)` suit la position monde du composant racine de
+  l'entité plus un décalage en unités du monde ; `DialogueAnchor.AtPoint(point, caméra)` reste sur un point fixe. Sans
+  caméra, la boîte prend celle de la vue qui l'affiche (`UIRoot.View`). Le point est projeté par `UIWorldProjection`
+  sur le bureau de la vue (rectangle local de la vue, en pixels) à chaque `Update`, sans allocation.
+- **Pivot.** `Pivot` (fraction de la largeur et de la hauteur de la boîte, (0,5 ; 1) par défaut : milieu du bord bas)
+  est posé sur le point projeté.
+- **Dans l'écran.** La boîte reste à `ScreenMargin` pixels (8 par défaut) des bords ; une boîte plus grande que la place
+  garde son bord gauche ou haut dans l'écran. Un point derrière la caméra ou hors des plans proche et lointain laisse la
+  boîte à sa dernière place.
+- **Largeur.** Ancrée, la boîte prend la largeur de sa ligne entière (et de ses choix), entre `MinWidth` (320) et
+  `MaxWidth` (720, jamais plus que l'écran moins deux marges), et la hauteur de son contenu. Elle est recalculée à chaque
+  nouvelle ligne, pas pendant la frappe.
+- **Queue.** `TailSide` (`None` par défaut, `Left`, `Right`) montre l'élément `imgTailLeft` ou `imgTailRight` du balisage
+  et masque l'autre. Le balisage embarqué déclare deux triangles sous le contenu ; un balisage de remplacement peut les
+  omettre, sans avertissement : la queue n'est alors pas montrée. La place de la queue dans la boîte est celle du
+  balisage : le jeu règle `Pivot` pour que la pointe tombe sur le point.
+- **Limites.** La queue n'est pas déplacée vers le point projeté (elle suit le balisage). La boîte reste modale.
+
+Tests : `CasaEngine.Tests/UI/UIWorldProjectionTests.cs` (centre, bords, derrière la caméra, hors plans, rectangle de
+vue) et `CasaEngine.Tests/Dialogue/DialogueScreenAnchorTests.cs` (sans ancrage inchangé, pivot, suivi d'une entité, bord
+de l'écran, point derrière la caméra, largeur bornée, retrait de l'ancrage, queue de chaque côté, aucune allocation) ;
+`DialogueScreenReplacementTests` vérifie qu'un remplacement sans queues est utilisé sans avertissement.

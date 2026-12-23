@@ -50,7 +50,9 @@ Changement proposé le 2026-12-23, approuvé et lancé par l'auteur le 2026-12-2
 
 ## 6. Boîte ancrée
 
-- [ ] ⏳ 6.1 Ajouter à `DialogueScreen` l'ancrage, la largeur bornée, le maintien dans l'écran et la queue (`TailSide`, éléments optionnels `imgTailLeft` et `imgTailRight`). Validation : tests couvrant les scénarios d'ancrage, de largeur et de queue de `dialogue-window` (sans ancrage inchangé, suivi d'une entité, bord de l'écran, point derrière la caméra, ligne courte, queue à droite, élément absent) ; build et tests verts ; doc de 5.2 complétée.
+- [x] ✅ 6.1 Ajouter à `DialogueScreen` l'ancrage, la largeur bornée, le maintien dans l'écran et la queue (`TailSide`, éléments optionnels `imgTailLeft` et `imgTailRight`). Validation : tests couvrant les scénarios d'ancrage, de largeur et de queue de `dialogue-window` (sans ancrage inchangé, suivi d'une entité, bord de l'écran, point derrière la caméra, ligne courte, queue à droite, élément absent) ; build et tests verts ; doc de 5.2 complétée.
+  Fait : `DialogueAnchor` (`OnEntity`, `AtPoint`), `DialogueTailSide`, et dans `DialogueScreen` `Anchor`, `Pivot`, `ScreenMargin`, `MinWidth`, `MaxWidth`, `TailSide` ; deux `Polygon` repliés `imgTailLeft` et `imgTailRight` dans le balisage embarqué. Tests `DialogueScreenAnchorTests` (12) et un test de remplacement sans queues dans `DialogueScreenReplacementTests`. Doc : §6 de `docs/engine/dialogue-choices-and-bitmap-fonts.md`. Build `CasaEngine.MonoGame.sln` : 0 erreur ; `CasaEngine.Tests` : 12883 réussis, 0 échec. Une passe filtrée `Dialogue` avait vu échouer `YarnLineTextParserTests.Parse_RangedMarker_HasCorrectLength`, vert seul et dans la passe complète : `YarnLineTextParser` partage un `LineParser` statique entre tests parallèles (antérieur à ce chantier, non corrigé ici).
+  Constat : sans ancrage, la fenêtre mesure 556 px et non 560 (contenu préféré `largeur - 36`, puis mesure par `ApplySizeToContent(Height)`) : comportement antérieur, inchangé. La queue suit le balisage, elle n'est pas déplacée vers le point : le jeu règle `Pivot`.
 
 ## 7. Ouverture et fermeture animées
 
