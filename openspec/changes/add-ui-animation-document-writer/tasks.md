@@ -1,0 +1,23 @@
+# Tasks
+
+## Règle moteur moderne
+
+Toute décision suit cette règle : le jeu et les features s'implémentent comme dans un moteur de jeu moderne (Unity, Unreal, Godot). On ne recrée pas le fonctionnement de la PSX ; on n'ajoute au moteur aucune exception de feature qui ne soit pas « moderne » ; on ne contourne pas les features du moteur dans la DLL gameplay (décision de l'auteur du 2026-12-22).
+
+Chaque tâche cochée correspond à un commit qui inclut la mise à jour de ce fichier. L'icône donne le statut : ⏳ Todo, 🚧 In progress, 🧪 Needs testing, ✅ Done (case cochée), ⚠️ Blocked (question écrite sous la tâche, arrêt). Branche `xcasadio/ui-animation-document-writer` de CasaEngine, créée depuis `origin/main` ; branche `xcasadio/animation-element-names` de MGUI, créée depuis `origin/develop`.
+
+## 1. MGUI
+
+- [ ] ⏳ 1.1 Ajouter `UIAnimationSerializer.Serialize(UIAnimation, IReadOnlyDictionary<UIAnimation, string>)` (design, décision 1) : un parcours privé commun aux deux surcharges, les refus du nom vide, du nœud qui porte un `Owner` et un nom, et de la clé hors de l'arbre. Tests dans `MGUI.Tests/Animation/AnimationSerializerTests.cs` : un arbre nommé (séquence, propriété `RenderTransform.Translation`, séquence imbriquée avec `repeatCount`) s'écrit, se relit par `Deserialize` sur une fenêtre de test et se réécrit à l'identique par la surcharge existante ; chaque refus donne le chemin du nœud ; la surcharge existante garde ses tests. Contrôle négatif : sans le refus de la clé hors de l'arbre, son test échoue. Validation : `dotnet test` de `MGUI.Tests` passe.
+- [ ] ⏳ 1.2 Documenter : la section du sérialiseur de `MGUI/docs/animation-architecture.md` (quand utiliser chaque surcharge, extrait d'usage) et un ADR dans `MGUI/docs/decisions/` avec sa ligne d'index (design, décision 4). Validation : l'ADR est dans l'index, et l'extrait de la doc compile tel quel dans un test.
+- [ ] ⏳ 1.3 Fusionner la branche MGUI dans `develop` (`--no-ff`), puis monter le pointeur du sous-module MGUI de CasaEngine sur ce commit. Validation : `git submodule status` montre le commit ; les deux solutions de CasaEngine buildent sans erreur.
+
+## 2. CasaEngine
+
+- [ ] ⏳ 2.1 Test de bout en bout dans `CasaEngine.Tests` : un écran de test dont l'entrée de `ui_animations` est écrite par la nouvelle surcharge (puis `JObject.Parse`) se charge par `DataDrivenScreen`, et `play_animation` déplace l'élément nommé à la position attendue après la durée donnée. Contrôle négatif : un nom d'élément que le XAML ne déclare pas fait échouer le chargement. Validation : le test passe, la suite complète de `CasaEngine.Tests` aussi.
+- [ ] ⏳ 2.2 Documenter dans `docs/engine/data-driven-screens.md` l'écriture d'une entrée de `ui_animations` depuis un outil (extrait de quelques lignes, renvoi à l'ADR MGUI), et synchroniser l'index de la doc s'il le faut. Validation : `scripts/check-docs.sh --strict` sur les fichiers changés, ou à défaut le contrôle ciblé des mêmes règles, noté sous la tâche.
+
+## Workflow follow-up
+
+- Revue de l'auteur, push de MGUI `develop` et de CasaEngine `main` sur sa demande.
+- `openspec archive add-ui-animation-document-writer` après la fusion ; la tâche 4.3 de dbz-legends-decomp (`add-casaengine-project-converter`) se débloque alors.
