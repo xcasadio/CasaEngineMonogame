@@ -78,10 +78,11 @@ Documents : « Docs » donne les pages à corriger dans le même commit, avec le
   - Docs : `docs/editor/sprites-editor.md`, `docs/editor/editor-shell.md`.
   - Pas de test unitaire (prévu par la tâche) ; build sans erreur. `sprites-editor.md` ne décrivait pas le défaut : inchangé.
   - 🧪 À la main : deux onglets (monde, sprite), modifier les deux, passer de l'un à l'autre, Ctrl+Z et Ctrl+S sur chacun ; aussi après Load Layout, Reset Layout et la fermeture de l'onglet voisin.
-- [ ] ⏳ 3.4 S15-D24 : rouvrir un sprite modifié garde ses modifications. Commit : `fix(editor): keep unsaved sprite edits when the sprite is opened again`.
+- [x] ✅ 3.4 S15-D24 : rouvrir un sprite modifié garde ses modifications. Commit : `fix(editor): keep unsaved sprite edits when the sprite is opened again`.
   - Fichiers : `GameEditor.cs:6557` (`IsModified` au lieu de `IsDirty`), avec une règle pure extraite.
   - Test, dans `SpriteAssetInspectorPanelTests` : après une modification passée par l'historique, la règle refuse le rechargement ; après enregistrement, elle l'accepte.
   - Docs : `sprites-editor.md`, `docs/architecture/sprites.md`.
+  - Échec avant correctif (2026-12-23) : `Opening_A_Sprite_Again_Reads_Its_File_Only_When_It_Is_Not_Modified` (`Assert.False`, avec la règle sur `IsDirty`). Après : `SpriteAssetInspectorPanelTests` vert. `docs/architecture/sprites.md` ne décrit pas le défaut : inchangé.
 
 ## 4. Fichiers et projets
 

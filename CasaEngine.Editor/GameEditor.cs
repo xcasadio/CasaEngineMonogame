@@ -6667,6 +6667,11 @@ public partial class GameEditor : Game, IObservableUpdate
         return true;
     }
 
+    /// <summary>Whether opening a sprite reads its file into the panel: a modified sprite that is already open keeps
+    /// its unsaved changes, those the history holds included.</summary>
+    internal static bool ShouldLoadSpriteOnOpen(bool createdPanel, SpriteAssetInspectorPanel inspectorPanel)
+        => createdPanel || !inspectorPanel.IsModified;
+
     private bool TryOpenSpriteAsset(string fullPath)
     {
         if (!SpriteAssetInspectorPanel.TryLoadAsset(fullPath, out var spriteAsset))
@@ -6688,7 +6693,7 @@ public partial class GameEditor : Game, IObservableUpdate
         }
 
         inspectorPanel.SetHistoryContextId(panelId);
-        if (createdPanel || !inspectorPanel.IsDirty)
+        if (ShouldLoadSpriteOnOpen(createdPanel, inspectorPanel))
         {
             inspectorPanel.LoadAsset(spriteAsset, fullPath);
         }
