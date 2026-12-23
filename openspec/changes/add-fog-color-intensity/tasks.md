@@ -39,14 +39,22 @@ Builds : `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Edit
 
 ## 3. Documentation
 
-- [ ] 🧪 3.1 Mettre à jour les documents de la section « Documentation Impact » de `proposal.md`, leurs index et les lignes S11 et S12 de `docs/documentation-coverage.md`. Écrire l'ADR (skill `adr`, statut `Proposed`) avec le premier numéro libre au moment de l'écriture, toutes branches comprises. Validation : `bash Tools/check-docs.sh --strict` sans violation nouvelle.
+- [x] ✅ 3.1 Mettre à jour les documents de la section « Documentation Impact » de `proposal.md`, leurs index et les lignes S11 et S12 de `docs/documentation-coverage.md`. Écrire l'ADR (skill `adr`, statut `Proposed`) avec le premier numéro libre au moment de l'écriture, toutes branches comprises. Validation : `bash Tools/check-docs.sh --strict` sans violation nouvelle.
   - Fait (2026-12-23) : documents, index et suivi à jour ; ADR-0403, numéro provisoire fixé à l'intégration (0402 est le
     plus grand numéro de toutes les branches). `docs/engine/pbr-rendering.md` reçoit aussi la propriété. Liens et ancres
-    des fichiers modifiés vérifiés par un script ciblé. Reste : la fin de `check-docs.sh`, très lent sur cette machine.
+    des fichiers modifiés vérifiés par un script ciblé. `check-docs.sh --strict` : 0 violation.
 
 ## 4. Fin
 
-- [ ] ⏳ 4.1 Lancer les deux builds, la suite complète une fois par groupes (`Tools/test-resources/run-test-groups.sh`) et `openspec validate --all`. Refaire les mesures du design avec le vrai code. Faire vérifier le changement par l'agent `verifier`. Validation : sorties, écarts de couleur et verdict notés ici.
+- [x] ✅ 4.1 Lancer les deux builds, la suite complète une fois par groupes (`Tools/test-resources/run-test-groups.sh`) et `openspec validate --all`. Refaire les mesures du design avec le vrai code. Faire vérifier le changement par l'agent `verifier`. Validation : sorties, écarts de couleur et verdict notés ici.
+  - Fait (2026-12-23) :
+    - les deux solutions : 0 erreur ; suite complète, 37 groupes sous le chien de garde : 15102 réussis, 0 échec, 0 ignoré.
+      Le script sort à 1 parce que le groupe `Diagnostics` ne contient aucun test. `openspec validate --all` : 11 réussis ;
+    - mesures refaites avec le vrai code sur les arènes 1, 4 et 8 de DBZ Legends : 5 à 7 niveaux d'écart au jeu sur 255
+      pour le sol, comme le prototype, contre 7 à 36 avant. Les montagnes et le ciel ne changent pas ;
+    - relecture indépendante : CONFIRMED. L'agent `verifier` n'était pas disponible dans la session, un agent général en
+      lecture seule a tenu ce rôle, sans relancer les tests. Ses remarques de documentation sont corrigées
+      (`059db5947`), dont la règle pour un matériau écrit par un jeu : il doit écrire `FogDisabled` lui-même.
 
 ## Workflow follow-up
 
