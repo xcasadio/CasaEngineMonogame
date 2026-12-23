@@ -15,6 +15,7 @@ Documents : « Docs » donne les pages à corriger dans le même commit, avec le
   - Test, dans `UIScreenXamlLosslessRoundTripTests` : poser `Width` sur un nœud qui ne l'a pas, annuler, sérialiser ; le résultat est identique octet pour octet à l'original. Un second test couvre un nœud ajouté dans l'éditeur, un troisième garde une chaîne vide saisie.
   - Docs : `docs/editor/ui-screen-editor/xaml-support-matrix.md:32`.
   - Échec avant correctif (2026-12-23) : `UndoneFirstAssignment_SerializesByteIdenticalToTheOriginal` et `..._OnANodeAddedInTheEditor_WritesNoAttribute` rouges (`Width=""` écrit) ; `TypedEmptyString_IsStillWritten` est un garde-fou, vert avant et après. Après : 140/140 sur `CasaEngine.Tests.ScreenEditor`.
+  - Relecture (2026-12-23) : `UIScreenSemanticSnapshotTests` couvre l'instantané ; rouge sans la modification de l'instantané, vert avec.
 - [ ] ⏳ 1.2 S24-D27 : garder le document quand l'aperçu échoue, et signaler l'enregistrement d'un document sans racine (décision 2). Commit : `fix(screen-editor): keep the document when its preview fails`.
   - Fichiers : `UIScreenPreviewPanel.cs` (`LoadDocumentDirectly`, `LoadAsset`, `TrySaveDocument`).
   - Test, dans `UIScreenPreviewPanelTests` : un document dont l'aperçu échoue reste le document courant et s'enregistre ; un document sans racine rend un échec, sans exception.
