@@ -147,7 +147,7 @@ Vérification indépendante du plan (`5936bbed6`), verdict **APPROVE avec réser
 
 ## Phase 1 — Marqueur, test et masquage
 
-### ⏳ T1.1 — Composants et format
+### ✅ T1.1 — Composants et format
 
 - Objectif : `CameraOccluderComponent` (P1, P2) et `CameraOcclusionTargetComponent` (P4) : propriétés marquées, défauts, ramenés au défaut avec avertissement unique, constructeur de copie par `SerializedProperties.Copy`, inscription et retrait auprès du système du monde dans `OnEnable` et `OnDisable` (le système lui-même vient en T1.3 ; ici un point d'entrée interne vide de logique).
 - Fichiers : `CasaEngine/Framework/Scene/Entities/Components/CameraOccluderComponent.cs`, `CasaEngine/Framework/Scene/Entities/Components/CameraOcclusionTargetComponent.cs` (nouveaux), énumérations `CameraOccluderResponse` et `CameraOccluderTest` à côté, `CasaEngine.Tests/Scene/CameraOccluderComponentTests.cs` (nouveau).
@@ -156,6 +156,11 @@ Vérification indépendante du plan (`5936bbed6`), verdict **APPROVE avec réser
   2. Tests : défauts ; aller-retour par `ElementFactory.LoadComponent` et `EditorEntityJsonSerializer` (clés absentes = défaut, clés écrites seulement hors défaut si le rédacteur le fait, sinon toutes : constater et écrire le comportement) ; copie ; valeurs invalides ramenées au défaut, un seul avertissement.
 - Validation : build des deux solutions ; tests du lot.
 - Commit : `feat(scene): add camera occluder and camera occlusion target components`
+- Note de validation (2026-12-23) :
+  - Base : `main` du moteur `932d703f9` (fusion de `chantier/effect-anchor-axes-hdr`) fusionné dans la branche par `40f9a8d62`, avant cette tâche, à la demande du coordinateur ; deux conflits, des lignes des index `docs/decisions/README.md` et `docs/tasks/README.md`, gardées toutes deux. Le préalable de T2.1 (R6) est donc rempli.
+  - Écart à l'objectif : l'inscription auprès du système dans `OnEnable` et `OnDisable` vient avec le système en T1.3, plutôt qu'un point d'entrée vide ici.
+  - Constaté : `EditorEntityJsonSerializer` écrit toutes les clés marquées, défauts compris ; une clé absente se lit au défaut, sans avertissement. Une valeur lue avant que le composant ait son entité (fichier édité à la main) est signalée une fois, quand le composant rejoint un monde.
+  - `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Editor.MonoGame.sln` : 0 erreur, aucun avertissement dans les fichiers du chantier. `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj` : 15 192 réussis sur 15 192 ; `CameraOccluderComponentTests` et `CameraOcclusionGeometryTests` : 27 sur 27.
 
 ### ⏳ T1.2 — Géométrie du test
 
