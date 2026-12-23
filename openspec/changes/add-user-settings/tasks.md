@@ -1,0 +1,30 @@
+# Tasks
+
+## Règle moteur moderne
+
+Toute décision suit cette règle : le jeu et les features s'implémentent comme dans un moteur de jeu moderne (Unity, Unreal, Godot). On ne recrée pas le fonctionnement de la PSX ; on n'ajoute au moteur aucune exception de feature qui ne soit pas « moderne » ; on ne contourne pas les features du moteur dans la DLL gameplay (décision de l'auteur du 2026-12-22).
+
+**Statuts :** ⏳ Todo · 🚧 In progress · 🧪 Needs testing · ✅ Done · ⚠️ Blocked. Une tâche = un commit buildable, qui met à jour ce fichier.
+
+**Contrôles communs**, notés « contrôles » : `dotnet build CasaEngine.MonoGame.sln`, `dotnet build CasaEngine.Editor.MonoGame.sln` et `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj`.
+
+**Avant 1.1 :** accord de l'auteur sur ce plan et réponses aux questions de `proposal.md`.
+
+## 1. Déclaration et valeurs
+
+- [ ] ⏳ 1.1 Lire l'asset `.userSettings` et la clé de projet `UserSettings` ; les écrire côté éditeur sans perte. Validation : contrôles ; tests d'aller-retour, d'un projet sans la clé, et d'une erreur par règle de déclaration.
+- [ ] ⏳ 1.2 Ajouter le service : lire, changer, remettre au défaut, évènement. Validation : contrôles ; tests des scénarios « Valeur active » ; lecture sans allocation.
+
+## 2. Fichier
+
+- [ ] ⏳ 2.1 Rendre le dossier et l'extension de `SaveGameFileStorage` paramétrables, sans changer les parties. Validation : contrôles ; les tests de `CasaEngine.Tests/SaveGames` passent sans modification.
+- [ ] ⏳ 2.2 Enregistrer et recharger, avec résultats typés et tout ou rien ; lire au démarrage. Écrire l'ADR et sa ligne d'index. Validation : contrôles ; tests dans un dossier temporaire : absent, illisible, trop grand, valeur non permise, réglage absent, nom inconnu, disque refusé.
+
+## 3. Lien avec le moteur
+
+- [ ] ⚠️ 3.1 Ajouter `engine_target` et la cible `audio.output_mode`. Validation : contrôles ; tests au démarrage, au changement et au rechargement. **Bloquée** : `add-audio-mono-output` archivé.
+
+## 4. Sample et documentation
+
+- [ ] ⏳ 4.1 Déclarer un réglage dans `Projects/PixelUiSample`. Validation : contrôles ; test qui charge le sample ; valeur du fichier écrit à la main retrouvée dans le Launcher.
+- [ ] ⏳ 4.2 Écrire `docs/engine/user-settings.md` (usage, fichier, limites, différence avec les parties et l'affichage) et sa ligne d'index ; mettre à jour `docs/engine/save-games.md` et `docs/engine/audio-system-design-notes.md`. Validation : relecture contre le code.
