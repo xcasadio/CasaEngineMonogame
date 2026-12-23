@@ -854,7 +854,7 @@ public partial class GameEditor
 
         public string PlayState => (_editor._playModeService?.State ?? EditorPlayModeState.Editing).ToString().ToLowerInvariant();
 
-        public void StartPlay() => _editor.StartPlayMode();
+        public void StartPlay() => _editor.StartPlayMode(EditorPlayOptions.Default);
 
         public void StopPlay() => _editor.StopPlayMode();
 

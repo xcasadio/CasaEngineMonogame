@@ -153,11 +153,12 @@ Les tâches 1.1 à 1.5 et 4.1 n'attendent donc aucun autre changement, et E2 les
   - Commit : `feat(editor): wire the two play modes into the editor`
   > Validation (2026-12-23) : les deux solutions se compilent avec 0 erreur ; 164 tests ciblés réussis (sessions, contrôleur, mondes à fermer, ordre geste, scripts, copie, départ, y compris une compilation en échec, viewport). Passage dans l'éditeur sur une copie de `RPGDemo` : à faire avec ceux de 5.4 à 5.6, regroupés pour ne pas garder le verrou de la machine.
 
-- [ ] ⏳ 5.4 Ajouter à la barre du viewport le sélecteur de mode et le champ d'arguments, lus et écrits par `EditorPlayOptionsStore`.
+- [ ] 🧪 5.4 Ajouter à la barre du viewport le sélecteur de mode et le champ d'arguments, lus et écrits par `EditorPlayOptionsStore`.
   - Dépend de : 5.3.
   - Fichiers : `WorldViewportPanel.cs`, `GameEditor.cs`.
   - Validation : builds ; dans l'éditeur : choix gardé après redémarrage, propre à chaque projet, `F5` suit le choix. Clic réel : 🧪 si l'automation ne peut pas le faire.
   - Commit : `feat(editor): choose the play mode and arguments from the viewport toolbar`
+  > Validation (2026-12-23) : la solution de l'éditeur se compile avec 0 erreur ; 158 tests ciblés réussis. Écart au texte de `design.md`, décision 11 : la liste et le champ sont directement dans la barre du viewport, pas dans un menu, car un menu contextuel de MGUI ne porte pas de champ de saisie ; même écriture que dans `ContentBrowserPanel`. Une session demandée par `play.start` ou par la fumée n'utilise pas ce choix. Passage dans l'éditeur (choix gardé, propre au projet, `F5`) : avec ceux de 5.3 à 5.6.
 
 - [ ] ⏳ 5.5 Ajouter `--play-smoke-mode` et les contrôles du mode complet : objet de jeu démarré, premier monde, monde de la vue, monde vidé, monde édité réveillé. Ajouter un scénario au script de fumée.
   - Dépend de : 5.4.

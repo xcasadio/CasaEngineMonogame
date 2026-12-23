@@ -173,6 +173,9 @@ public partial class GameEditor : Game, IObservableUpdate
     private readonly EditorDirtyStateService _editorDirtyState = EditorDirtyStateService.Current;
     private HostedEditorGameAdapter _editorRuntime;
     private EditorPlayModeService _playModeService;
+
+    // The choice of the author for the open project. F5 and the toolbar follow it, a script or a remote client does not.
+    private EditorPlayOptions _playOptions = EditorPlayOptions.Default;
     private EditorRemoteControl _remoteControl;
     private EditorPlaySessionController _playSessionController;
     private EditorShaderSourceHotReloadService _shaderSourceHotReloadService;
@@ -755,6 +758,7 @@ public partial class GameEditor : Game, IObservableUpdate
         _editorHistory.ClearAll();
         _editorDirtyState.ClearAll();
         SynchronizeEditorRuntimeContext();
+        LoadPlayOptions();
         _editorSelection.Clear();
         _screenSelection.ClearSelection();
         _activeScreenPreviewPanel = null;
@@ -1502,7 +1506,31 @@ public partial class GameEditor : Game, IObservableUpdate
         gameManager.SetWorldToLoad(reloadedWorld);
     }
 
-    private void StartPlayMode() => StartPlayMode(EditorPlayOptions.Default);
+    private void StartPlayMode() => StartPlayMode(_playOptions);
+
+    private void LoadPlayOptions()
+    {
+        _playOptions = EditorPlayOptionsStore.Load(GetCurrentProjectDirectory());
+        _worldViewportPanel?.SetPlayOptions(_playOptions);
+    }
+
+    private void OnPlayOptionsChanged(EditorPlayOptions options)
+    {
+        _playOptions = options;
+        if (string.IsNullOrWhiteSpace(EditorProjectSession.CurrentProjectFilePath))
+        {
+            return;
+        }
+
+        try
+        {
+            EditorPlayOptionsStore.Save(GetCurrentProjectDirectory(), options);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            Logs.WriteWarning($"Play options: the choice is kept until the editor closes, its file could not be written: {exception.Message}");
+        }
+    }
 
     /// <summary>
     /// Starts a play session: the gesture in progress is given up, the scripts or the plugins that changed are built and loaded
@@ -1665,6 +1693,8 @@ public partial class GameEditor : Game, IObservableUpdate
             _worldViewportPanel.PlayRequested += StartPlayMode;
             _worldViewportPanel.StopRequested += StopPlayMode;
             _worldViewportPanel.PauseToggleRequested += TogglePlayModePause;
+            _worldViewportPanel.PlayOptionsChanged += OnPlayOptionsChanged;
+            _worldViewportPanel.SetPlayOptions(_playOptions);
         }
 
         _worldViewportContent ??= _worldViewportPanel.CreateContent();
@@ -9012,7 +9042,7 @@ public partial class GameEditor : Game, IObservableUpdate
                 RecordPlaySmoke($"baseline: world='{_automationPlaySmokeEditWorld.Name}' entities={_automationPlaySmokeEditEntityCount} camera={_worldViewportPanel?.DescribeViewCameraForAutomation()}");
                 RecordPlaySmoke($"baseline scripts: {EditorScriptAssemblyService.LoadedSourcePath ?? "<none>"}");
                 CaptureAutomationScreenshot("1-edit");
-                _pendingPlaySmokeAction = StartPlayMode;
+                _pendingPlaySmokeAction = () => StartPlayMode(EditorPlayOptions.Default);
                 AdvancePlaySmokePhase(1, totalGameTime);
                 return;
             }

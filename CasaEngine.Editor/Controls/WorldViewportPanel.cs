@@ -20,6 +20,7 @@ using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Framework.Application.Components.DebugTools;
 using CasaEngine.Framework.Input;
+using CasaEngine.EditorServices.PlayMode;
 using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.Rendering.Environment;
 using CasaEngine.Framework.Scene.World;
@@ -54,6 +55,9 @@ public class WorldViewportPanel : IDisposable
     public event Action PlayRequested;
     public event Action StopRequested;
     public event Action PauseToggleRequested;
+
+    /// <summary>The author chose another play mode or other arguments in the toolbar.</summary>
+    internal event Action<EditorPlayOptions> PlayOptionsChanged;
 
     public bool EnablePreviewSelection { get; set; }
 
@@ -317,6 +321,9 @@ public class WorldViewportPanel : IDisposable
     private MGToggleButton _view2dToggleButton;
     private MGToggleButton _playToggleButton;
     private MGToggleButton _pauseToggleButton;
+    private MGComboBox<string> _playModeComboBox;
+    private MGTextBox _playArgumentsBox;
+    private EditorPlayOptions _playOptions = EditorPlayOptions.Default;
     private MGBorder _playModeBorder;
     private readonly EditorViewportCameraController _cameraController = new();
 
@@ -2473,6 +2480,28 @@ public class WorldViewportPanel : IDisposable
         toolbar.TryAddChild(_playToggleButton);
         toolbar.TryAddChild(_pauseToggleButton);
 
+        _playModeComboBox = new MGComboBox<string>(_window)
+        {
+            MinWidth = 100,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        _playModeComboBox.SetItemsSource(new[] { OpenWorldLabel, FullGameLabel });
+        _playModeComboBox.SelectedItemChanged += OnPlayOptionsEdited;
+        AttachToolbarToolTip(_playModeComboBox, "What Play starts: the open world, or the game from its first world");
+        toolbar.TryAddChild(_playModeComboBox);
+
+        _playArgumentsBox = new MGTextBox(_window, CharacterLimit: 1024)
+        {
+            PlaceholderText = "Arguments",
+            MinWidth = 90,
+            MaxWidth = 160,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        _playArgumentsBox.TextChanged += OnPlayOptionsEdited;
+        AttachToolbarToolTip(_playArgumentsBox, "The launch arguments the game receives; quotes keep spaces");
+        toolbar.TryAddChild(_playArgumentsBox);
+        SetPlayOptions(_playOptions);
+
         var surface = new MGBorder(
             _window,
             new Thickness(0, 0, 0, 1),
@@ -2482,6 +2511,45 @@ public class WorldViewportPanel : IDisposable
         };
         surface.SetContent(toolbar);
         return surface;
+    }
+
+    private const string OpenWorldLabel = "Open world";
+    private const string FullGameLabel = "Full game";
+
+    /// <summary>Shows the play options of the project, without telling the editor they changed.</summary>
+    internal void SetPlayOptions(EditorPlayOptions options)
+    {
+        _playOptions = options;
+        if (_playModeComboBox == null)
+        {
+            return;
+        }
+
+        _suspendToolbarCallbacks = true;
+        try
+        {
+            _playModeComboBox.SelectedItem = options.Mode == GameStartMode.FullGame ? FullGameLabel : OpenWorldLabel;
+            _playArgumentsBox.Text = EditorPlayOptionsStore.JoinArguments(options.LaunchArguments);
+        }
+        finally
+        {
+            _suspendToolbarCallbacks = false;
+        }
+    }
+
+    private void OnPlayOptionsEdited(object sender, EventArgs e)
+    {
+        if (_suspendToolbarCallbacks)
+        {
+            return;
+        }
+
+        _playOptions = new EditorPlayOptions
+        {
+            Mode = _playModeComboBox.SelectedItem == FullGameLabel ? GameStartMode.FullGame : GameStartMode.OpenWorld,
+            LaunchArguments = EditorPlayOptionsStore.SplitArguments(_playArgumentsBox.Text),
+        };
+        PlayOptionsChanged?.Invoke(_playOptions);
     }
 
     private MGToggleButton CreateGizmoToggleButton(Texture2D icon, string fallbackLabel, Action<bool> onToggled)
@@ -2558,6 +2626,8 @@ public class WorldViewportPanel : IDisposable
         {
             _playToggleButton.IsChecked = isSessionActive;
             _pauseToggleButton.IsChecked = isPaused;
+            _playModeComboBox.IsEnabled = !isSessionActive;
+            _playArgumentsBox.IsEnabled = !isSessionActive;
         }
         finally
         {
