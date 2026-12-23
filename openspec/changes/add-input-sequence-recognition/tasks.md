@@ -38,7 +38,8 @@
 
 ## 4. Éditeur
 
-- [ ] ⏳ 4.1 Écrire le document `.buttonsMapping` sans interface : lecture, modification des suites, annulation, problèmes, enregistrement refusé si une suite est invalide. Validation : contrôles ; tests du dossier des services d'édition touché, dont l'annulation de chaque modification et les actions inchangées après enregistrement. Commit : `feat(editor): add the buttons mapping document`.
+- [x] ✅ 4.1 Écrire le document `.buttonsMapping` sans interface : lecture, modification des suites, annulation, problèmes, enregistrement refusé si une suite est invalide. Validation : contrôles ; tests du dossier des services d'édition touché, dont l'annulation de chaque modification et les actions inchangées après enregistrement. Commit : `feat(editor): add the buttons mapping document`.
+  - **Fait le 2026-12-23.** `ButtonsMappingDocument`, dans `CasaEngine.EditorServices/Input`. La place d'une étape décide de son délai : la première le perd, une autre en reçoit un. Un fichier que le jeu refuse n'est pas ouvert, avec le message du chargement. Validation : deux solutions construites, 0 erreur ; dossiers `EditorServices` et `Input` des tests 2151/2151. Deux tests d'allocation ont ensuite échoué une fois, faute d'`AllocationWindow` : corrigé dans un commit à part, 315/315. Avant cette tâche, `061506512` (corrections de relecture d'`add-runtime-input-rebinding`) a été fusionné à la demande du coordinateur, sans conflit : tests ciblés 865/865, deux solutions construites.
 - [ ] ⏳ 4.2 Ajouter le panneau et sa route dans l'éditeur. Écrire `docs/editor/buttons-mapping-editor.md` avec une image, et corriger `asset-documents.md` et `content-browser.md`. Validation : contrôles ; tests du panneau et de la route ; éditeur lancé, une suite ajoutée, annulée, rétablie, enregistrée et relue ; essai de l'auteur (🧪 jusque-là). Commit : `feat(editor): edit input sequences in a document`.
 
 ## 5. Contrôle final
