@@ -412,6 +412,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0410](0410-a-looped-resident-sound-goes-back-to-its-loop-start-sample.md) | A looped resident sound goes back to its loop-start sample (supersedes ADR-0074 in part) | Accepted | 2026-12-23 |
 | [ADR-0411](0411-sprites-choose-how-they-face-the-camera.md) | Sprites choose how they face the camera, computed for each view when they are drawn | Proposed | 2026-12-23 |
 | [ADR-0412](0412-directional-animations-are-an-asset-led-by-their-first-direction.md) | Directional animations are an asset led by their first direction | Accepted | 2026-12-23 |
+| [ADR-0423](0423-cutscenes-play-and-tint-animated-sprites.md) | Cutscenes play and tint animated sprites (provisional number) | Proposed | 2026-12-23 |
 
 Renumbering of 2026-11-20: the two local camera records were numbered ADR-0144 and ADR-0145 until origin/main, which had published other decisions under those numbers, was merged. A camera record still written on an unmerged branch follows the same shift of three (0146 becomes 0149, 0147 becomes 0150).
 

@@ -33,7 +33,7 @@ The usage is in [../engine/cutscenes.md](../engine/cutscenes.md); the editor too
 Depends on:
 
 - `CoroutineManager` and its instructions (`WaitForSeconds`, `WaitForFrames`) for execution (see [scripting-and-coroutines.md](scripting-and-coroutines.md)).
-- `World`, `Entity`, `SceneComponent` for entity lookup and transforms; `CharacterMotionSystem` (`MoveTo`); `NavigationAgentComponent` (`NavigateTo`); `SkinnedMeshComponent` (`PlayClip`, bone sounds); `StaticSpriteComponent`, `VideoSpriteComponent`, `CameraTrackComponent`.
+- `World`, `Entity`, `SceneComponent` for entity lookup and transforms; `CharacterMotionSystem` (`MoveTo`); `NavigationAgentComponent` (`NavigateTo`); `SkinnedMeshComponent` (`PlayClip`, bone sounds); `StaticSpriteComponent`, `AnimatedSpriteComponent` (`PlaySpriteAnimation`, `TintSprite`), `VideoSpriteComponent`, `CameraTrackComponent`.
 - `AudioService`, `ScreenEffectService`, `GameManager` (screens, worlds, catalogue lookup), `AssetContentManager` (`LoadCopy`, `Acquire<SoundAsset>`), the input managers (`ExitOnInput`).
 - `JsonHelper` and Newtonsoft `JObject` for the format.
 
@@ -130,7 +130,7 @@ flowchart LR
 - The asset is given by the caller. The world loads the startup asset as a copy (`LoadCopy`) that the play owns ([ADR-0037](../decisions/0037-counted-handles-replace-load-and-categories.md)). `PlaySound` and `PlayMusic` acquire the `SoundAsset` handle inside `WithSoundAsset`, for the duration of the call only.
 - Coroutines are owned by the director (owner object); `StopAllCoroutines(this)` ends them. `IsOwnerInactive` never suspends a coroutine whose owner is a director.
 - The play clock and states are plain fields. `GetDebugSnapshot` returns a copy: an array of messages (or an empty array) and a new list of coroutine infos.
-- State that outlives a play on purpose: a sprite move or tint and a video started by `StartVideoSprite` live on their component; a clip started by `PlayClip` keeps playing on its mesh.
+- State that outlives a play on purpose: a sprite move or tint and a video started by `StartVideoSprite` live on their component; a clip started by `PlayClip` keeps playing on its mesh, and an animation started by `PlaySpriteAnimation` on its sprite. A wait on that animation compares `AnimatedSpriteComponent.AnimationPlayGeneration`, a counter of starts, to know that another caller took the component.
 
 ## Threading
 

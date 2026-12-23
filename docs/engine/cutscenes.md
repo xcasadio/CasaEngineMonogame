@@ -3,7 +3,7 @@
 > **Status:** Implemented
 > **Verified against:** `0d8e0c04b`
 > **Verification:** code, build, tests, demo, manual check missing
-> **Summary:** How to make a game play a cutscene: the `.cutscene` asset, the 32 actions, roles and play parameters, starting, stopping and ending a play, how time is counted, what is checked at load and at play, and what the code does not do.
+> **Summary:** How to make a game play a cutscene: the `.cutscene` asset, the 38 actions, roles and play parameters, starting, stopping and ending a play, how time is counted, what is checked at load and at play, and what the code does not do.
 > **Code:** `CasaEngine/Framework/Cutscenes/` (`CutsceneDirector`, `CutsceneAsset`, `CutsceneActionData`, `CutsceneActionTypes`, `CutsceneValidator`, `CutsceneRoles`, `CutscenePlayParameters`, `ICutsceneEffectHost`, `CutsceneRuntimeState`, `CutsceneDebugSnapshot`, `Serialization/CutsceneAssetJsonSerializer`), `CasaEngine/Framework/Assets/Loaders/CutsceneAssetLoader.cs`, `CasaEngine/Framework/Scene/World/WorldRuntimeSystems.cs`, `CasaEngine/Framework/Scene/World/World.cs`, `CasaEngine/Framework/Scene/Entities/Components/CutsceneBindingComponent.cs`
 
 ## Objective
@@ -23,15 +23,16 @@ The requirements of the action set and of the file format are in the spec [cutsc
 
 ## Features
 
-The 32 action types are the constants of `CutsceneActionTypes`.
+The 38 action types are the constants of `CutsceneActionTypes`.
 
 | Family | Actions |
 |---|---|
-| Flow | `Sequence`, `Parallel`, `Repeat`, `At`, `Wait`, `WaitFrames`, `Event`, `ExitOnInput` |
+| Flow | `Sequence`, `Parallel`, `Repeat`, `At`, `Wait`, `WaitFrames`, `Event`, `WaitSignal`, `ExitOnInput` |
 | Entity movement and animation | `MoveTo`, `NavigateTo`, `FaceEntity`, `MoveRelative`, `MoveBy`, `RestoreTransform`, `PlayClip` |
+| Entity presence and effects | `SetVisible`, `FadeEntity`, `PlayEffect` |
 | Audio | `PlaySound`, `PlayMusic`, `StopMusic`, `FadeMusic` |
 | Screen and world | `FadeScreen`, `FadeScreenFrames`, `OpenScreen`, `PlayVideo`, `ChangeWorld` |
-| Sprites, video and camera | `ShowSprite`, `HideSprite`, `MoveSprite`, `TintSprite`, `PlayVideoSprite`, `StartVideoSprite`, `PlayCameraTrack`, `StartCameraTrack` |
+| Sprites, video and camera | `ShowSprite`, `HideSprite`, `MoveSprite`, `TintSprite`, `PlaySpriteAnimation`, `PlayVideoSprite`, `StartVideoSprite`, `PlayCameraTrack`, `StartCameraTrack`, `CameraShot` |
 
 Other features:
 
@@ -81,7 +82,7 @@ A cutscene file is JSON. Every action is an object with a `type` and snake_case 
 
 ## Required components
 
-None for the cutscene itself: the director is a member of the world, not a component. `CutsceneBindingComponent` (shown as "Cutscene Binding") is editor data, used only to preview a cutscene in a demo world. Components required by an action are listed in Prerequisites (`CharacterControllerComponent`, `NavigationAgentComponent`, `StaticSpriteComponent` for the sprite actions, `VideoSpriteComponent` for the video sprite actions, `CameraTrackComponent` for the camera track actions, a `SkinnedMeshComponent` for `PlayClip`).
+None for the cutscene itself: the director is a member of the world, not a component. `CutsceneBindingComponent` (shown as "Cutscene Binding") is editor data, used only to preview a cutscene in a demo world. Components required by an action are listed in Prerequisites (`CharacterControllerComponent`, `NavigationAgentComponent`, `StaticSpriteComponent` for the sprite actions, `AnimatedSpriteComponent` for `PlaySpriteAnimation` (and, instead of a static sprite, for `TintSprite`), `VideoSpriteComponent` for the video sprite actions, `CameraTrackComponent` for the camera track actions, a `SkinnedMeshComponent` for `PlayClip`).
 
 ## Visible lifecycle
 
@@ -144,7 +145,7 @@ Cutscenes are opened, edited and previewed in the editor; the guide is [../edito
 ## Constraints
 
 - **Time.** `Wait`, `At`, `FadeMusic`, `FadeScreen`, the delay of `NavigateTo` and the gestures (`FaceEntity`, `MoveRelative`, `MoveBy`, `RestoreTransform`) advance with the elapsed time. `WaitFrames` and `FadeScreenFrames` count game updates: a frame is one update, and elapsed time and time scale are ignored ([ADR-0088](../decisions/0088-a-world-starts-a-cutscene-and-cutscenes-count-frames.md)). Sprite moves and tints, clips and videos advance in the update of their component.
-- **Game-driven clock.** On a director created with a step rate ([ADR-0304](../decisions/0304-cutscene-directors-may-run-on-a-clock-the-game-advances.md)) only `Step()` advances the play. `Wait`, `At`, the gestures and `PlayClip` are counted in whole steps (`ceil(seconds * rate - 0.001)`, at least one). The actions that follow the world's time are refused: `MoveTo`, `NavigateTo`, `FadeScreen`, `FadeScreenFrames`, `PlayVideo`, `PlayVideoSprite`, `StartVideoSprite`, `PlayCameraTrack`, `StartCameraTrack`, `MoveSprite`, `TintSprite`, `ExitOnInput`, and `PlayClip` with `fade_seconds` above 0; the play is `Invalid` with one message per action. `Step()` on a director the world advances, or from one of its own handlers, throws `InvalidOperationException`.
+- **Game-driven clock.** On a director created with a step rate ([ADR-0304](../decisions/0304-cutscene-directors-may-run-on-a-clock-the-game-advances.md)) only `Step()` advances the play. `Wait`, `At`, the gestures and `PlayClip` are counted in whole steps (`ceil(seconds * rate - 0.001)`, at least one). The actions that follow the world's time are refused: `MoveTo`, `NavigateTo`, `FadeScreen`, `FadeScreenFrames`, `PlayVideo`, `PlayVideoSprite`, `StartVideoSprite`, `PlayCameraTrack`, `StartCameraTrack`, `MoveSprite`, `TintSprite`, `PlaySpriteAnimation`, `ExitOnInput`, and `PlayClip` with `fade_seconds` above 0; the play is `Invalid` with one message per action. `Step()` on a director the world advances, or from one of its own handlers, throws `InvalidOperationException`.
 - **Units.** Seconds, world metres, degrees for the angle written in an asset.
 - **Entity names.** A name without `$` is an entity name; a name that starts with `$` is a role reference, so an entity named `$x` cannot be targeted by name.
 - **Handlers.** A handler of `Ended`, `EventRaised` or the action notifications may call `Stop` or `Play`. An exception thrown by a handler is logged and does not interrupt the director (it is rethrown when `CoroutineManager.ThrowCoroutineExceptionsInDebug` is set).
