@@ -28,7 +28,8 @@ Builds : `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Edit
   - Code et tests sans carte graphique faits. **En attente** : `SpriteOrientationGpuTests` après la correction de l'espace de la vue ; d'autres sessions avaient des `testhost` en cours.
 - [x] ✅ 2.3 Ajouter les deux modes face à la caméra à `StaticSpriteComponent`. Validation : tests avec les modes de fusion, `translucent`, `color_scale` et `screen_texel_snap` ; `StaticSpriteWorldTransformTests` passe sans modification.
   - Fait. `StaticSpriteComponent.OrientationMode`, `World` par défaut, `Planar` refusé. En mode face à la caméra, la grille de `screen_texel_snap` vient de la matrice de l'entrée, pas de la chaîne du composant. Tests ciblés verts (248, dont `StaticSpriteWorldTransformTests` sans modification).
-- [ ] ⏳ 2.4 Adapter les limites des deux composants (design, décision 5). Validation : test qui compare les limites aux coins dessinés pour de nombreuses caméras ; limites inchangées en modes `Planar` et `World`.
+- [x] ✅ 2.4 Adapter les limites des deux composants (design, décision 5). Validation : test qui compare les limites aux coins dessinés pour de nombreuses caméras ; limites inchangées en modes `Planar` et `World`.
+  - Fait. Limites testées pour 216 caméras par mode, contre les coins envoyés, avec un rayon exact. 530 tests ciblés verts ; contrôle négatif : position de partie oubliée dans le rayon, test rouge. Le test a trouvé un défaut, corrigé ici : un sprite debout vu de dos par une caméra plongeante disparaissait (design, décision 4 ; scénario ajouté à la spec).
 
 ## 3. Format et éditeur
 

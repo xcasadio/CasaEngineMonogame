@@ -1607,7 +1607,8 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
 
     /// <summary>
     /// Queues a sprite that faces the camera (ADR-0391): <paramref name="worldTransform"/> is its plane, not the transform of
-    /// its component. Without a sort key it is ordered by <paramref name="sortZ"/>, then by <paramref name="drawOrder"/>.
+    /// its component. It is drawn on both sides: a camera that looks down steeply sees the back of an upright sprite standing at
+    /// the bottom of its frame. Without a sort key it is ordered by <paramref name="sortZ"/>, then by <paramref name="drawOrder"/>.
     /// </summary>
     internal void DrawFacingSprite(Sprite sprite, in Matrix worldTransform, Color color, float colorScale, SpriteBlendMode blendMode,
         float sortZ, int drawOrder, bool translucent, Rectangle scissorRectangle, bool drawDebug, object screenTexelOwner)
@@ -1616,7 +1617,7 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
         DrawSprite(sprite.Texture.Resource, sprite.SpriteData.PositionInTexture, sprite.SpriteData.Origin, Vector2.Zero, 0f, Vector2.One,
             color, 0f, SpriteEffects.None, scissorRectangle, drawDebug, hasSortKey: false, RenderSortKey2D.Default,
             hasWorldTransform: true, in worldTransform, blendMode: blendMode, drawOrder: drawOrder, translucent: translucent,
-            colorScale: colorScale, screenTexelOwner: screenTexelOwner, sortZ: sortZ, screenTexelFromWorldMatrix: true);
+            colorScale: colorScale, screenTexelOwner: screenTexelOwner, sortZ: sortZ, screenTexelFromWorldMatrix: true, twoSided: true);
 
         if (drawDebug && IsDrawCollisionsEnabled)
         {
@@ -1632,7 +1633,7 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
         DrawSprite(sprite.Texture.Resource, sprite.SpriteData.PositionInTexture, sprite.SpriteData.Origin, Vector2.Zero, 0f, Vector2.One,
             color, 0f, SpriteEffects.None, scissorRectangle, drawDebug, hasSortKey: true, in sortKey,
             hasWorldTransform: true, in worldTransform, blendMode: blendMode, colorScale: colorScale, screenTexelOwner: screenTexelOwner,
-            screenTexelFromWorldMatrix: true);
+            screenTexelFromWorldMatrix: true, twoSided: true);
 
         if (drawDebug && IsDrawCollisionsEnabled)
         {
@@ -1645,14 +1646,15 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
     /// <paramref name="position"/>, turned by <paramref name="rotation"/> and flipped by <paramref name="effects"/> as the
     /// overloads without a world transform do, then <paramref name="worldTransform"/> takes the plane to the world. The entry
     /// is opaque and has no sort key: it is ordered by <paramref name="sortZ"/>, which the parts of one sprite share, then by
-    /// <paramref name="drawOrder"/> and the order of the calls (ADR-0131).
+    /// <paramref name="drawOrder"/> and the order of the calls (ADR-0131). The back of the plane is culled unless the part is
+    /// <paramref name="twoSided"/>.
     /// </summary>
     public void DrawSprite(Sprite sprite, Vector2 position, float rotation, SpriteEffects effects, in Matrix worldTransform, Color color,
-        float sortZ, int drawOrder, Rectangle scissorRectangle, bool drawDebug)
+        float sortZ, int drawOrder, Rectangle scissorRectangle, bool drawDebug, bool twoSided)
     {
         DrawSprite(sprite.Texture.Resource, sprite.SpriteData.PositionInTexture, sprite.SpriteData.Origin, position, rotation, Vector2.One,
             color, 0f, effects, scissorRectangle, drawDebug, hasSortKey: false, RenderSortKey2D.Default,
-            hasWorldTransform: true, in worldTransform, drawOrder: drawOrder, sortZ: sortZ, inViewSpace: true);
+            hasWorldTransform: true, in worldTransform, drawOrder: drawOrder, sortZ: sortZ, inViewSpace: true, twoSided: twoSided);
 
         DrawPartCollisions(sprite, position, in worldTransform, drawDebug);
     }
@@ -1662,24 +1664,27 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
     /// of the same key on two disjoint raw-alpha windows (ADR-0051), like the overload without a world transform.
     /// </summary>
     public void DrawSprite(Sprite sprite, Vector2 position, float rotation, SpriteEffects effects, in Matrix worldTransform, Color color,
-        in RenderSortKey2D sortKey, SpritePsxSemiTransparency psxSemiTransparency, Rectangle scissorRectangle, bool drawDebug)
+        in RenderSortKey2D sortKey, SpritePsxSemiTransparency psxSemiTransparency, Rectangle scissorRectangle, bool drawDebug, bool twoSided)
     {
         var texture = sprite.Texture.Resource;
         var spriteData = sprite.SpriteData;
         if (psxSemiTransparency == SpritePsxSemiTransparency.None)
         {
             DrawSprite(texture, spriteData.PositionInTexture, spriteData.Origin, position, rotation, Vector2.One, color, 0f, effects,
-                scissorRectangle, drawDebug, hasSortKey: true, in sortKey, hasWorldTransform: true, in worldTransform, inViewSpace: true);
+                scissorRectangle, drawDebug, hasSortKey: true, in sortKey, hasWorldTransform: true, in worldTransform, inViewSpace: true,
+                twoSided: twoSided);
         }
         else
         {
             var stpColor = psxSemiTransparency == SpritePsxSemiTransparency.Mode3 ? Mode3FrontColor : color;
             DrawSprite(texture, spriteData.PositionInTexture, spriteData.Origin, position, rotation, Vector2.One, color, 0f, effects,
                 scissorRectangle, drawDebug, hasSortKey: true, in sortKey, hasWorldTransform: true, in worldTransform,
-                blendMode: SpriteBlendMode.Opaque, alphaMin: OpaqueTexelsAlphaMin, alphaMax: OpaqueTexelsAlphaMax, inViewSpace: true);
+                blendMode: SpriteBlendMode.Opaque, alphaMin: OpaqueTexelsAlphaMin, alphaMax: OpaqueTexelsAlphaMax, inViewSpace: true,
+                twoSided: twoSided);
             DrawSprite(texture, spriteData.PositionInTexture, spriteData.Origin, position, rotation, Vector2.One, stpColor, 0f, effects,
                 scissorRectangle, false, hasSortKey: true, in sortKey, hasWorldTransform: true, in worldTransform,
-                blendMode: GetPsxBlendMode(psxSemiTransparency), alphaMin: StpTexelsAlphaMin, alphaMax: StpTexelsAlphaMax, inViewSpace: true);
+                blendMode: GetPsxBlendMode(psxSemiTransparency), alphaMin: StpTexelsAlphaMin, alphaMax: StpTexelsAlphaMax, inViewSpace: true,
+                twoSided: twoSided);
         }
 
         DrawPartCollisions(sprite, position, in worldTransform, drawDebug);
@@ -1832,7 +1837,7 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
         bool hasWorldTransform = false, in Matrix worldTransform = default, SpriteBlendMode blendMode = SpriteBlendMode.Opaque, bool ignoresDepth = false,
         float alphaMin = NeutralAlphaMin, float alphaMax = NeutralAlphaMax, int drawOrder = 0, bool translucent = false,
         float colorScale = 1f, object screenTexelOwner = null, float? sortZ = null, bool screenTexelFromWorldMatrix = false,
-        bool inViewSpace = false)
+        bool inViewSpace = false, bool twoSided = false)
     {
         if (texture2d == null)
         {
@@ -1888,7 +1893,7 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
             spriteDisplayData.IgnoresDepth = ignoresDepth;
         spriteDisplayData.AlphaMin = alphaMin;
         spriteDisplayData.AlphaMax = alphaMax;
-        spriteDisplayData.NoCull = false;
+        spriteDisplayData.NoCull = twoSided;
         spriteDisplayData.PsxQuad = false;
         spriteDisplayData.DrawOrder = drawOrder;
         spriteDisplayData.Translucent = translucent;

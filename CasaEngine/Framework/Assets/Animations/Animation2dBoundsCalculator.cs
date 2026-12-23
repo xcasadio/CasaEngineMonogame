@@ -56,6 +56,57 @@ public static class Animation2dBoundsCalculator
         return hasVisibleSprite;
     }
 
+    /// <summary>
+    /// The distance from the origin of the sprite to the farthest corner drawn, once scaled: the radius of a sphere that holds
+    /// the sprite however it is turned about its origin (ADR-0391). The corners are those the renderer draws: a rectangle turns
+    /// about its centre.
+    /// </summary>
+    internal static bool TryCalculateRadius(
+        Animation2dCompositionRuntimeState runtimeState,
+        IReadOnlyDictionary<Guid, SpriteData> spriteDataById,
+        Vector2 scale,
+        out float radius)
+    {
+        var squaredRadius = 0f;
+        var hasVisibleSprite = false;
+
+        for (var partIndex = 0; partIndex < runtimeState.Parts.Count; partIndex++)
+        {
+            var part = runtimeState.Parts[partIndex];
+            if (!part.Visible || !spriteDataById.TryGetValue(part.SpriteId, out var spriteData))
+            {
+                continue;
+            }
+
+            hasVisibleSprite = true;
+            if (part.HasCorners)
+            {
+                Include(part.Position + part.CornerTopLeft);
+                Include(part.Position + part.CornerTopRight);
+                Include(part.Position + part.CornerBottomLeft);
+                Include(part.Position + part.CornerBottomRight);
+                continue;
+            }
+
+            var halfSize = new Vector2(spriteData.PositionInTexture.Width, spriteData.PositionInTexture.Height) * 0.5f;
+            var centre = part.Position + new Vector2(halfSize.X - spriteData.Origin.X, spriteData.Origin.Y - halfSize.Y);
+            var diagonal = RotateCorner(halfSize, part.Rotation);
+            var otherDiagonal = RotateCorner(new Vector2(halfSize.X, -halfSize.Y), part.Rotation);
+            Include(centre + diagonal);
+            Include(centre - diagonal);
+            Include(centre + otherDiagonal);
+            Include(centre - otherDiagonal);
+        }
+
+        radius = MathF.Sqrt(squaredRadius);
+        return hasVisibleSprite;
+
+        void Include(Vector2 corner)
+        {
+            squaredRadius = MathF.Max(squaredRadius, (corner * scale).LengthSquared());
+        }
+    }
+
     private static Vector2 RotateCorner(Vector2 corner, float rotation)
     {
         if (Math.Abs(rotation) < 0.0001f)

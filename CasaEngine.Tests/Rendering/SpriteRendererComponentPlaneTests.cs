@@ -38,7 +38,7 @@ public class SpriteRendererComponentPlaneTests
         var position = new Vector2(12f, -9f);
 
         flat.Renderer.DrawSprite(sprite, position, rotation, Vector2.One, Color.White, 0f, false, SpriteEffects.None, Rectangle.Empty);
-        turned.Renderer.DrawSprite(sprite, position, rotation, SpriteEffects.None, in Plane, Color.White, 5f, 0, Rectangle.Empty, false);
+        turned.Renderer.DrawSprite(sprite, position, rotation, SpriteEffects.None, in Plane, Color.White, 5f, 0, Rectangle.Empty, false, false);
 
         var expected = flat[0].Vertices();
         var actual = turned[0].Vertices();
@@ -59,7 +59,7 @@ public class SpriteRendererComponentPlaneTests
         var probe = new SpriteRendererQueueProbe();
         Sprite sprite = SpriteRendererQueueProbe.CreateSprite(Source, Origin);
 
-        probe.Renderer.DrawSprite(sprite, Vector2.Zero, 0f, effects, in Plane, Color.White, 5f, 0, Rectangle.Empty, false);
+        probe.Renderer.DrawSprite(sprite, Vector2.Zero, 0f, effects, in Plane, Color.White, 5f, 0, Rectangle.Empty, false, false);
 
         AssertPoint(Vector3.Transform(new Vector3(-Origin.X, Origin.Y, 0f), Plane), probe[0].CornerAt(new Vector2(u, v)));
     }
@@ -74,7 +74,7 @@ public class SpriteRendererComponentPlaneTests
 
         void Queue(int id, float x, float sortZ, int drawOrder)
         {
-            probe.Renderer.DrawSprite(sprite, new Vector2(x, 0f), 0f, SpriteEffects.None, in plane, new Color(id, 0, 0), sortZ, drawOrder, Rectangle.Empty, false);
+            probe.Renderer.DrawSprite(sprite, new Vector2(x, 0f), 0f, SpriteEffects.None, in plane, new Color(id, 0, 0), sortZ, drawOrder, Rectangle.Empty, false, false);
         }
 
         Queue(3, 100f, 5f, 2);
@@ -125,7 +125,7 @@ public class SpriteRendererComponentPlaneTests
         var probe = new SpriteRendererQueueProbe();
         Sprite sprite = SpriteRendererQueueProbe.CreateSprite(Source, Origin);
 
-        probe.Renderer.DrawSprite(sprite, Vector2.Zero, 0f, SpriteEffects.None, in Plane, Color.White, in Key, mode, Rectangle.Empty, false);
+        probe.Renderer.DrawSprite(sprite, Vector2.Zero, 0f, SpriteEffects.None, in Plane, Color.White, in Key, mode, Rectangle.Empty, false, true);
         probe.Renderer.DrawQuad(sprite.Texture.Resource, Source, Vector2.Zero, Vector3.Up, Vector3.One, Vector3.Zero, Vector3.Right, Color.White,
             in Key, mode, Rectangle.Empty);
 
@@ -138,6 +138,8 @@ public class SpriteRendererComponentPlaneTests
             Assert.Equal(probe[first].Get<float>("AlphaMin"), probe[first + 1].Get<float>("AlphaMax"));
             Assert.Equal(stpColor, probe[first + 1].Get<Color>("Color"));
             Assert.Equal(probe[first].Vertices(), probe[first + 1].Vertices());
+            Assert.True(probe[first].Get<bool>("NoCull"));
+            Assert.True(probe[first + 1].Get<bool>("NoCull"));
             Assert.True(probe[first].Get<bool>("HasSortKey"));
             Assert.Equal(Key, probe[first].Get<RenderSortKey2D>("SortKey"));
             Assert.Equal(Key, probe[first + 1].Get<RenderSortKey2D>("SortKey"));
@@ -181,7 +183,7 @@ public class SpriteRendererComponentPlaneTests
         {
             for (int index = 0; index < 100; index++)
             {
-                probe.Renderer.DrawSprite(sprite, Vector2.Zero, 0f, SpriteEffects.None, in Plane, Color.White, 5f, 0, Rectangle.Empty, false);
+                probe.Renderer.DrawSprite(sprite, Vector2.Zero, 0f, SpriteEffects.None, in Plane, Color.White, 5f, 0, Rectangle.Empty, false, false);
                 probe.Renderer.DrawQuad(sprite.Texture.Resource, Source, Vector2.Zero, Vector3.Up, Vector3.One, Vector3.Zero, Vector3.Right, Color.White,
                     in Key, SpritePsxSemiTransparency.Mode0, Rectangle.Empty);
             }

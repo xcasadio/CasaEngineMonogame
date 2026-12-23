@@ -391,6 +391,16 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
 
     public override BoundingBox GetBoundingBox()
     {
+        if (_spriteData != null && SpriteOrientation.FacesCamera(_orientationMode))
+        {
+            var bounds = SpriteDataBoundsCalculator.CalculateLocalBounds(_spriteData);
+            var scale = Scale;
+            var farthest = new Vector2(
+                MathF.Max(MathF.Abs(bounds.Min.X), MathF.Abs(bounds.Max.X)) * scale.X,
+                MathF.Max(MathF.Abs(bounds.Min.Y), MathF.Abs(bounds.Max.Y)) * scale.Y);
+            return SpriteOrientation.ComputeFacingBounds(this, farthest.Length());
+        }
+
         if (_spriteData != null)
         {
             return SpriteDataBoundsCalculator.CalculateLocalBounds(_spriteData).Transform(WorldMatrixWithScale);

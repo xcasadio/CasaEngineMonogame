@@ -110,6 +110,7 @@ public class StaticSpriteOrientationTests
             Assert.Equal(4, entry.Get<int>("DrawOrder"));
             Assert.Same(_sprite, entry.Get<object>("ScreenTexelOwner"));
             Assert.Equal(index == 1, entry.Get<bool>("ScreenTexelFromWorldMatrix"));
+            Assert.Equal(index == 1, entry.Get<bool>("NoCull"));
             Assert.False(entry.Get<bool>("HasSortKey"));
         }
 
@@ -140,6 +141,25 @@ public class StaticSpriteOrientationTests
 
         Assert.True(hasGrid);
         Assert.True(texelSize.X > 0f && texelSize.Y > 0f);
+    }
+
+    [Theory]
+    [InlineData(SpriteOrientationMode.FaceCamera)]
+    [InlineData(SpriteOrientationMode.FaceCameraUpright)]
+    public void TheBounds_HoldTheCorners_ForEveryCamera_AndNoMoreThanASphereNeeds(SpriteOrientationMode mode)
+    {
+        _sprite.OrientationMode = mode;
+
+        SpriteBoundsAssert.HoldTheCornersOfEveryView(_sprite, _harness.World, _probe, () => _sprite.Submit(Rectangle.Empty), tight: true);
+    }
+
+    [Fact]
+    public void TheBoundsOfTheWorldMode_AreThoseOfTheTransform()
+    {
+        var expected = CasaEngine.Core.Math.Geometry.BoundingBoxHelper.Transform(
+            SpriteDataBoundsCalculator.CalculateLocalBounds(new SpriteData { PositionInTexture = Source, Origin = Origin }), _sprite.WorldMatrixWithScale);
+
+        Assert.Equal(expected, _sprite.GetBoundingBox());
     }
 
     [Fact]

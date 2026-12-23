@@ -78,6 +78,17 @@ internal static class SpriteOrientation
     }
 
     /// <summary>
+    /// The bounds of a sprite that faces the camera: they are asked before any view is known, so they hold the sprite turned any
+    /// way about its origin.
+    /// </summary>
+    public static BoundingBox ComputeFacingBounds(SceneComponent component, float radius)
+    {
+        var position = component.WorldMatrixWithScale.Translation;
+        var extent = new Vector3(radius);
+        return new BoundingBox(position - extent, position + extent);
+    }
+
+    /// <summary>
     /// True when the viewer is on the visible side of the plane: the side a rectangle of this plane is drawn on by the culling
     /// of the renderer, so a plane mirrored by its scale is seen from its other side.
     /// </summary>
