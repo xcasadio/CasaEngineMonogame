@@ -10,7 +10,7 @@
 
 Two jobs for someone who makes content. First, bring files that were made elsewhere (images, models, Tiled maps) into the project, so that they are in the asset catalog and usable by id. Second, open a `.texture` asset (the wrapper of an image that carries its sampler state), look at the image and change how it is sampled. The data and the loading rules are in the [engine guide](../engine/assets.md).
 
-The Content Browser (browsing, renaming, moving, deleting, thumbnails) has its own page; this guide only names it where the import starts there.
+The Content Browser (browsing, renaming, moving, deleting, thumbnails) has its own page, [content-browser.md](content-browser.md); this guide only names it where the import starts there.
 
 ## Prerequisites
 

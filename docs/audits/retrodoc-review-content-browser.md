@@ -400,3 +400,72 @@ Aucune relevée à la lecture. Ce qui avance par appel de `Update` (`ThumbnailCa
 - Hypothèses PSX (H) : 0
 - Doublons constatés (X) : 4
 - Doublons candidats (C) : 1
+- Défauts ajoutés le 2026-12-23, partie 8 (D21 à D24) : 4 (2 majeurs, 1 mineur, 1 question)
+
+## 8. Défauts ajoutés pendant la vérification des documents
+
+- Origine : défauts de code trouvés pendant la rédaction et la vérification des documents du système (tâche 4.58), absents des parties 1 à 3. Ils sont consignés ici sur décision de l'auteur (`design.md`, D26).
+- Méthode : chaque entrée vient du rapport d'un agent `doc-verifier` en opus, en lecture seule, qui en a relu la preuve dans le code à `f041715a5`. Le coordinateur l'a recopiée sans en changer le fond. Aucun build ni test n'a été lancé pour cet ajout.
+- Correction de l'audit, D24 : la sélection de la vue Détails ne se vide pas seulement au changement de dossier. `DetailView.RestoreSelection` (`DetailView.cs:108-134`) appelle `ClearSelection` dès que l'élément sélectionné n'est plus retrouvé, et elle est appelée après chaque reconstruction de la liste (`ContentBrowserPanel.cs:1706`) et à chaque changement de vue (`ContentBrowserPanel.cs:730-734`). Une recherche qui masque la ligne, la suppression de la ligne, ou le passage en vue Grille suivi d'un clic sur le fond vident donc la sélection : le menu du fond reste accessible à la souris par ce détour. Relevé par la troisième passe du `doc-verifier`, preuve relue par le coordinateur à `50129ec4d`.
+- Suite du point 25 : `docs/editor/particles-editor.md:25` est corrigé dans le commit de la tâche 4.58 (six entrées **Create ...**, dont quatre pour les particules).
+
+### D21 — La touche Suppr de l'arbre propose de supprimer le dossier racine du projet
+- Gravité : majeur (`AGENTS.md` §9.10, « valider avant d'exécuter » : la seule garde est l'échec supposé du système de fichiers)
+- Fichier : `CasaEngine.Editor/Controls/ContentBrowserPanel.cs:1308-1310`, `CasaEngine.Editor/ContentBrowser/Services/ContentBrowserTrashService.cs:90-105, 118-132`, `CasaEngine.Editor/ContentBrowser/Services/FileOperationService.cs:64-78, 880-905`
+- Symbole : `ContentBrowserPanel.OnTreeViewKeyPressed`, `ContentBrowserTrashService.TryMoveToTrash` / `TryMove`, `FileOperationService.TryMovePathsToTrash`
+- Preuve :
+  - `case Keys.Delete: OnDeleteItemRequested(folder);` (1308-1309) ne teste pas `folder.Parent`.
+  - Le menu de l'arbre, lui, teste `if (currentFolder?.Parent != null)` (`ContentContextMenu.cs:50`), et `OnRenameItemRequested` teste `item.Parent == null` (1035-1038).
+  - La racine est `EngineEnvironment.ProjectPath`, car `GameEditor` ne passe pas de configuration (`GameEditor.cs:1596`, `ContentBrowserPanel.cs:264-274, 2222-2224`).
+  - La corbeille est `Path.Combine(EngineEnvironment.ProjectPath, ".editor-trash", "content-browser")`, plus `<guid>/<nom>` (`ContentBrowserTrashService.cs:121, 131`).
+- Faits :
+  - Racine sélectionnée dans l'arbre, touche Suppr : la question « Delete '<dossier du projet>'? » est posée (`ContentBrowserPanel.cs:1051`).
+  - Après Yes, `DeleteItem` appelle d'abord `InvalidateThumbnailForItem(root)` (1062, 2388-2402), qui libère toutes les vignettes en cache du projet.
+  - `TryMove` crée `<projet>/.editor-trash/content-browser/<guid>` (92-96), puis appelle `Directory.Move(<projet>, <projet>/.editor-trash/content-browser/<guid>/<nom>)` (105) : la destination est dans la source.
+  - Toute exception est attrapée en `FileOperationService.cs:900-904` : `ReportError("Cannot move items to the editor trash.", ex)`, puis `false`. Rien n'entre dans l'historique et le catalogue n'est pas touché, car le retrait des entrées vient après (80).
+  - Le dossier `<guid>` vide reste. Seule une restauration nettoie la corbeille (`DeleteEmptyTrashDirectories`, 83).
+- Hypothèses :
+  - Windows refuse de déplacer un dossier dans l'un de ses descendants, donc `Directory.Move` lève une `IOException` et la boîte « Content Browser » s'affiche à l'`Update` suivant (513-517). Ce comportement de la bibliothèque standard n'est prouvé par aucun fichier du dépôt et n'a pas été essayé.
+  - Les cartes visibles gardent les textures libérées, puisqu'aucun `RebuildTree` ne suit l'échec (même famille que D4).
+  - Avec un `Config.RootDirectory` hors du dossier qui contient la corbeille (constructeur public, 259-262, que `GameEditor` n'utilise pas), le déplacement réussirait et tout le contenu partirait à la corbeille.
+
+### D22 — La marque ` *` de l'onglet Content Browser ne s'efface par aucune sauvegarde
+- Gravité : question (la décoration est voulue dans le code, mais « modifié non enregistré » ne correspond à rien : chaque opération écrit le disque tout de suite ; aucun ADR ni aucune spec ne fixe le comportement)
+- Fichier : `CasaEngine.Editor/GameEditor.cs:7501-7505`, `CasaEngine.Editor/History/EditorDirtyStateService.cs:11-12, 71-83, 97-101`
+- Symbole : `GameEditor.GetContentBrowserTitle`, `EditorDirtyStateService`
+- Preuve :
+  - `DecorateDirtyTitle(EditorHistoryContext.ContentBrowser, "Content Browser")` (7502) ; `isDirty = state.CurrentRevision != state.SavedRevision` (99).
+  - `MarkSaved` n'est jamais appelé pour ce contexte : `EditorHistoryContext.ContentBrowser` n'apparaît dans `CasaEngine.Editor` qu'en `ContentBrowserPanel.cs:2114`, `GameEditor.cs:3792` et `7502`.
+- Faits :
+  - Toute opération du panneau ajoute ` *`.
+  - La marque ne part qu'en annulant jusqu'à la révision 0, ou au chargement d'un projet (`ClearAll`, `GameEditor.cs:730-731`).
+  - Un vidage de l'historique la garde (78).
+  - Le panneau ne pose aucune question à la fermeture ni à la sortie : aucun autre `IsDirty` ne vise ce contexte.
+- Hypothèses : la marque voulait peut-être dire « historique non vide ». L'intention n'est écrite nulle part.
+
+### D23 — L'infobulle affiche « Dimensions: loading... » sans fin pour `.tga`, `.dds` et une image illisible
+- Gravité : mineur
+- Fichier : `CasaEngine.Editor/Controls/ContentBrowserPanel.cs:2417-2424`, `CasaEngine.Editor/ContentBrowser/Services/ThumbnailCache.cs:94-97, 242-258, 267-270`, `CasaEngine.Editor/ContentBrowser/Models/ContentItem.cs:212-213`
+- Symbole : `ContentBrowserPanel.ConfigureItemToolTip`, `ThumbnailCache.GetOrRequest`, `SupportsThumbnail`
+- Preuve :
+  - `previewResult.SourceSize.HasValue ? … : "Dimensions: loading..."` (2419-2421) pour tout `ContentItemType.Texture`.
+  - `.tga` et `.dds` sont des textures (212-213), mais `SupportsThumbnail` les refuse (`IsGdiDecodableImage`, 251-257) et `GetOrRequest` renvoie une taille nulle (94-97).
+  - Un échec de chargement renvoie aussi une taille nulle (267-270).
+- Faits : aucune lecture ne viendra jamais remplacer « loading... » pour ces fichiers.
+- Hypothèses : aucune.
+
+### D24 — En vue Détails, le clic droit ne sélectionne pas la ligne et aucun clic ne vide la sélection
+- Gravité : majeur (le menu agit sur un autre élément que celui cliqué ; seule la question de **Delete** nomme sa cible)
+- Fichier : `CasaEngine.Editor/ContentBrowser/Views/DetailView.cs:68`, `MGUI/MGUI.Core/UI/Containers/Grids/MGGrid.cs:784, 811, 830, 1088-1098`, `CasaEngine.Editor/Controls/ContentBrowserPanel.cs:709, 901-905, 939-958, 1736-1739`
+- Symbole : `DetailView` (constructeur), `MGGrid.UpdateSelection`, `ContentBrowserPanel.OnAssetListRightClick`, `ContentBrowserPanel.GetSelectedItem`
+- Preuve :
+  - `SelectionMouseHandler.LMBPressedInside` et `LMBReleasedInside` sont les seuls appels de `UpdateSelection` (`MGGrid.cs:1088-1098`) ; aucun bouton droit.
+  - `_listView.DataGrid.CanDeselectByClickingSelectedCell = false;` (`DetailView.cs:68`) ; `AllowDeselect = AllowDeselect && CanDeselectByClickingSelectedCell;` (`MGGrid.cs:784`).
+  - Un clic hors des cellules laisse la sélection telle quelle (`if (Cell.HasValue)`, `MGGrid.cs:811`).
+  - Le menu est construit sur `var selected = GetSelectedItem();` (`ContentBrowserPanel.cs:941`).
+  - La vue Grille, elle, sélectionne la carte au clic droit (`GridView.cs:424-428`) et vide la sélection au clic sur le fond (`GridView.cs:144`).
+- Faits :
+  - En vue Détails, un clic droit sur une ligne non sélectionnée ouvre le menu de la ligne sélectionnée, ou le menu du fond s'il n'y a pas de sélection.
+  - **Open**, **Rename**, **Duplicate**, **Copy**, **Cut**, **Copy Path**, **Show in Explorer**, **Properties** et **Delete** visent alors cette ligne-là.
+  - Une fois une ligne sélectionnée, aucun clic ne vide la sélection. Seul un changement de dossier, ou une restauration sans correspondance, appelle `ClearSelection` (`DetailView.cs:103-134`). Le menu du fond (**New Folder**, **Import File...**, **Paste**) reste donc inaccessible par la souris.
+- Hypothèses : aucun autre gestionnaire de `MGListView` ne modifie la sélection au clic droit. Seule la sélection de `MGGrid` a été lue, pas tout `MGListView.cs`. Rien n'a été essayé dans l'éditeur.
