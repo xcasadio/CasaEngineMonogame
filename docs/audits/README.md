@@ -107,6 +107,7 @@ Les audits sont en lecture seule. Ceux marqués « historique » décrivent un �
 - [retrodoc-review-core-utilities.md](retrodoc-review-core-utilities.md) — revue limitée du système S27, Utilitaires du socle, à `b196e18da` : 0 imitations PSX établies et 0 hypothèses à confirmer par l'auteur, 7 doublons constatés et 3 candidats.
 - [retrodoc-review-cross-system.md](retrodoc-review-cross-system.md) — passe transverse à `d4d20212a` : 25 recoupements entre audits, 19 doublons entre systèmes constatés et 3 candidats, absents des 34 audits ; table de couverture des 1 749 fichiers de code suivis (1 259 lus, 204 lus en partie, 286 non couverts) et réponses des audits aux rattachements de P21.
 - [retrodoc-psx-imitations.md](retrodoc-psx-imitations.md) — rapport global des imitations du matériel PSX à `8d51f757b` : les 42 imitations établies (11 systèmes) et les 31 hypothèses à confirmer par l'auteur (17 systèmes) des 34 audits de revue, recopiées par système, avec un regroupement par famille et les mentions de la PSX hors entrées.
+- [retrodoc-duplicates.md](retrodoc-duplicates.md) — rapport global des doublons à `94ce84447` : les 226 entrées des 34 audits de revue et les 22 de la passe transverse, rangées en doublons de features (27 constatés, 29 candidats) puis de code (157 constatés, 33 candidats), 2 non classées ; 25 recoupements entre audits.
 
 ## Sous-dossiers
 
