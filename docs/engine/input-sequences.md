@@ -1,9 +1,9 @@
 # Input sequences
 
-> **Status:** Partial
-> **Verified against:** `132a02eed` and the change that adds this file
+> **Status:** Implemented
+> **Verified against:** `79cbd6571` and the changes that follow it
 > **Verification:** code, build, tests
-> **Summary:** Double taps, directions followed by a button, rotations and repeated presses, declared in a `.buttonsMapping`. The engine recognizes them for each player, and the game reads them by name like an action. The rotations are not covered by tests yet.
+> **Summary:** Double taps, directions followed by a button, rotations and repeated presses, declared in a `.buttonsMapping`. The engine recognizes them for each player, and the game reads them by name like an action.
 > **Code:** `CasaEngine/Framework/Input/` (`InputSequence.cs`, `InputSequenceReader.cs`, `InputSequenceValidator.cs`, `InputSequenceRecognizer.cs`, `InputRotationTracker.cs`, `PlayerInputMappings.cs`, `PlayerInput.cs`, `ButtonsMapping.cs`)
 
 Decision: [ADR-0400](../decisions/0400-input-sequences-are-declared-in-the-mapping-of-the-players.md).
@@ -72,6 +72,17 @@ Two optional keys of a `.buttonsMapping`, next to `buttons`. All times are in se
 ```csharp
 string fireball = isFacingLeft ? "FireballLeft" : "FireballRight";
 ```
+
+## Rotations
+
+The direction has eight positions, read from the four actions of `directions`; two opposite actions cancel each other.
+
+- A rotation counts from any direction, and is done as soon as the angle is reached.
+- The time starts when the first direction is left: holding it before the turn costs nothing.
+- A turn of 90 degrees between two updates counts. A larger one, or a change of sense, starts again.
+- No direction at all between two of them is skipped.
+- A rotation that ends its sequence is pressed for one update only: it has no button to hold.
+- A quarter turn does not need a rotation: `Down` then `Right` is enough.
 
 ## Limits
 
