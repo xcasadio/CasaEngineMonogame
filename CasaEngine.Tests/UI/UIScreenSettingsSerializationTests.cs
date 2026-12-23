@@ -5,7 +5,8 @@ using Xunit;
 
 namespace CasaEngine.Tests.UI;
 
-/// <summary>The selectors, the memory and the settings actions of a <c>.uiscreen</c> file (ADR-0397).</summary>
+/// <summary>The selectors, the memory and the settings actions of a <c>.uiscreen</c> file (ADR-0397), and its rows of buttons
+/// to exchange (ADR-0398).</summary>
 public class UIScreenSettingsSerializationTests
 {
     private const string Fields = """
@@ -19,6 +20,12 @@ public class UIScreenSettingsSerializationTests
             "options": [
               { "value": "one", "command": "ConfigureOne" },
               { "value": "two", "command": "ConfigureTwo", "available_when": { "gamepad_connected": 2 } } ] } ],
+        "input_binding_rows": {
+          "setting": "input.player1",
+          "action_images": { "Attack": "label-attack", "Guard": "label-guard" },
+          "rows": [
+            { "element": "rowA", "button": "A", "image": "imgA", "held_marker": "heldA" },
+            { "element": "rowB", "button": "B", "image": "imgB" } ] },
         "ui_commands": [
           { "name": "Save", "actions": [ { "type": "save_settings", "succeeded_command": "Saved", "failed_command": "Failed" } ] },
           { "name": "Reload", "actions": [
@@ -51,6 +58,12 @@ public class UIScreenSettingsSerializationTests
         var player = asset.Selectors[1];
         Assert.Equal(("rowPlayer", "", "player", false), (player.Element, player.Setting, player.State, player.Wrap));
         Assert.Equal(("two", "ConfigureTwo", 2), (player.Options[1].Value, player.Options[1].Command, player.Options[1].RequiredGamePad));
+
+        var rows = asset.InputBindingRows;
+        Assert.Equal("input.player1", rows.Setting);
+        Assert.Equal(new[] { ("Attack", "label-attack"), ("Guard", "label-guard") }, rows.ActionImages.Select(image => (image.Action, image.Image)));
+        Assert.Equal(("rowA", "A", "imgA", "heldA"), (rows.Rows[0].Element, rows.Rows[0].Button, rows.Rows[0].Image, rows.Rows[0].HeldMarker));
+        Assert.Equal(("rowB", "B", "imgB", ""), (rows.Rows[1].Element, rows.Rows[1].Button, rows.Rows[1].Image, rows.Rows[1].HeldMarker));
 
         var save = asset.UICommands[0].Actions[0];
         Assert.Equal((UIScreenActionType.SaveSettings, "Saved", "Failed", ""), (save.Type, save.SucceededCommand, save.FailedCommand, save.NotFoundCommand));
@@ -87,6 +100,7 @@ public class UIScreenSettingsSerializationTests
 
         Assert.False(asset.RemembersState);
         Assert.Empty(asset.Selectors);
+        Assert.Null(asset.InputBindingRows);
         Assert.Empty(asset.CommandFormatErrors);
     }
 
@@ -112,6 +126,16 @@ public class UIScreenSettingsSerializationTests
     [InlineData("\"ui_commands\": [ { \"name\": \"a\", \"actions\": [ { \"type\": \"save_settings\", \"succeeded_command\": 1 } ] } ]", "ui_commands[0].actions[0].succeeded_command must be a string")]
     [InlineData("\"ui_commands\": [ { \"name\": \"a\", \"actions\": [ { \"type\": \"save_settings\", \"failed_command\": 1 } ] } ]", "ui_commands[0].actions[0].failed_command must be a string")]
     [InlineData("\"ui_commands\": [ { \"name\": \"a\", \"actions\": [ { \"type\": \"reload_settings\", \"not_found_command\": 1 } ] } ]", "ui_commands[0].actions[0].not_found_command must be a string")]
+    [InlineData("\"input_binding_rows\": []", "input_binding_rows must be an object")]
+    [InlineData("\"input_binding_rows\": { \"setting\": 1 }", "input_binding_rows.setting must be a string")]
+    [InlineData("\"input_binding_rows\": { \"action_images\": [] }", "input_binding_rows.action_images must be an object")]
+    [InlineData("\"input_binding_rows\": { \"action_images\": { \"Attack\": 1 } }", "input_binding_rows.action_images.Attack must be a string")]
+    [InlineData("\"input_binding_rows\": { \"rows\": {} }", "input_binding_rows.rows must be an array")]
+    [InlineData("\"input_binding_rows\": { \"rows\": [ 1 ] }", "input_binding_rows.rows[0] must be an object")]
+    [InlineData("\"input_binding_rows\": { \"rows\": [ { \"element\": 1 } ] }", "input_binding_rows.rows[0].element must be a string")]
+    [InlineData("\"input_binding_rows\": { \"rows\": [ { \"button\": 1 } ] }", "input_binding_rows.rows[0].button must be a string")]
+    [InlineData("\"input_binding_rows\": { \"rows\": [ { \"image\": 1 } ] }", "input_binding_rows.rows[0].image must be a string")]
+    [InlineData("\"input_binding_rows\": { \"rows\": [ { \"held_marker\": 1 } ] }", "input_binding_rows.rows[0].held_marker must be a string")]
     public void AMalformedField_IsReportedWithItsPlace_AndDoesNotThrow(string fields, string expected)
     {
         Assert.Contains(expected, Assert.Single(Load(fields).CommandFormatErrors));

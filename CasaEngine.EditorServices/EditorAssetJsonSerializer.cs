@@ -801,6 +801,30 @@ internal static class EditorAssetJsonSerializer
 
             node.Add("selectors", selectorsNode);
         }
+
+        if (uiScreenAsset.InputBindingRows is { } bindingRows)
+        {
+            node.Add("input_binding_rows", SaveUIScreenInputBindingRows(bindingRows));
+        }
+    }
+
+    private static JObject SaveUIScreenInputBindingRows(UIScreenInputBindingRowsData bindingRows)
+    {
+        var imagesNode = new JObject();
+        foreach (var image in bindingRows.ActionImages)
+        {
+            imagesNode[image.Action] = image.Image;
+        }
+
+        var rowsNode = new JArray();
+        foreach (var row in bindingRows.Rows)
+        {
+            var rowNode = new JObject { ["element"] = row.Element, ["button"] = row.Button, ["image"] = row.Image };
+            AddWhenSet(rowNode, "held_marker", row.HeldMarker);
+            rowsNode.Add(rowNode);
+        }
+
+        return new JObject { ["setting"] = bindingRows.Setting, ["action_images"] = imagesNode, ["rows"] = rowsNode };
     }
 
     private static JObject SaveUIScreenSelector(UIScreenSelectorData selector)

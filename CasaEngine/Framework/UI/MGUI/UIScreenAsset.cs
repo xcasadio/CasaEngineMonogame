@@ -180,6 +180,7 @@ public sealed partial class UIScreenAsset : ObjectBase
         LoadAnimations(element);
         LoadInputCommands(element);
         LoadSettingsFields(element);
+        LoadInputBindingRows(element);
 
         if (element["ui_commands"] is not { } commands)
         {

@@ -24,8 +24,9 @@ Toute décision suit cette règle : le jeu et les features s'implémentent comme
 
 ## 3. Écran
 
-- [ ] ⚠️ 3.1 Lire, écrire et vérifier `input_binding_rows` ; prendre, échanger, abandonner. Validation : contrôles ; tests d'aller-retour, d'une erreur par règle, et des scénarios de l'écran ; test que l'interface garde ses touches. **Bloquée** : `add-ui-screen-settings-binding`, 2.1.
-- [ ] ⚠️ 3.2 Ajouter les animations de l'échange. Validation : contrôles ; même résultat à 30 et à 60 images/s. **Bloquée** : 3.1.
+- [x] ✅ 3.1 Lire, écrire et vérifier `input_binding_rows` ; prendre, échanger, abandonner. Validation : contrôles ; tests d'aller-retour, d'une erreur par règle, et des scénarios de l'écran ; test que l'interface garde ses touches.
+  - **Fait le 2026-12-23**, après la fusion de `8b2cda3df`. `ScreenInputBindingRows`, `UIScreenAsset.InputBindingRows` et l'écriture par l'éditeur. Précisions apportées au plan : les lignes ont tous les boutons du réglage, une fois chacun ; chaque image est cherchée au chargement, sinon une image absente ne se verrait qu'après un échange ; la boucle du focus (`focus_wrap`) saute aussi la ligne prise ; le focus donné par une ligne ne lance pas `move_command` ; un clic sur la ligne prise ne fait rien ; une ligne n'est pas prise si aucune autre ne peut recevoir le focus ; après un échange, le focus reste sur la ligne validée. Validation : `CasaEngine.Tests` et l'éditeur construits sans erreur ; 771 tests ciblés réussis (écrans, format `.uiscreen`, réglages de touches), dont une erreur par règle, l'aller-retour et l'interface qui garde ses boutons avec le même fichier ; contrôle négatif : sans le saut de la ligne prise, sans la boucle refaite, sans l'arrêt de `cancel_command` et sans l'exception de `move_command`, les tests correspondants échouent.
+- [ ] ⏳ 3.2 Ajouter les animations de l'échange. Validation : contrôles ; même résultat à 30 et à 60 images/s.
 
 ## 4. Sample et documentation
 

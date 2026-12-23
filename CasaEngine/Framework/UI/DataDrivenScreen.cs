@@ -83,6 +83,10 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
 
     private bool _isFocusWrapPending;
 
+    // The ends the focus wrap joined, null before that.
+    private MGElement _firstWrapped;
+    private MGElement _lastWrapped;
+
     // The Video elements of the window, collected at load and disposed with the screen: each holds a player that owns
     // a texture and an open file.
     private readonly List<MGVideo> _videos = new();
@@ -127,6 +131,9 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
 
     // Null when the envelope declares none.
     private ScreenSelectors _selectors;
+
+    // Null when the envelope declares none.
+    private ScreenInputBindingRows _bindingRows;
 
     /// <summary>Builds the screen from a catalogued asset, held for the screen's lifetime.</summary>
     /// <exception cref="InvalidOperationException">No screen asset of that id or name can be resolved.</exception>
@@ -226,6 +233,7 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
         CheckVideos();
         ResolveFocusMarkers(window);
         ReadSelectors(window);
+        ReadInputBindingRows(window);
         PrepareDesignScale(window);
         _isFocusWrapPending = Asset.FocusWrap != UIScreenFocusWrap.None;
         StartOnOpenCommand();
@@ -252,6 +260,7 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
         ApplyFocusWrap();
         ShowFocusMarkers();
         _selectors?.ApplyClick();
+        UpdateInputBindingRows();
         ReadInputCommands();
         TakeAnimationCompletions();
 
@@ -277,10 +286,17 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
 
     /// <summary>
     /// Tells the screen a Cancel reached it with nothing having consumed it. It then runs the <c>cancel_command</c> of
-    /// its envelope on its next <see cref="Update"/>, under the same rule as a click.
+    /// its envelope on its next <see cref="Update"/>, under the same rule as a click. While a row of
+    /// <c>input_binding_rows</c> is taken, it releases that row instead (ADR-0398).
     /// </summary>
     public void ReportCancel()
     {
+        if (_bindingRows is { IsHolding: true })
+        {
+            _bindingRows.RememberCancel();
+            return;
+        }
+
         if (_cancelCommand != null)
         {
             Remember(_cancelCommand);
@@ -347,6 +363,7 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
     {
         _hasLeftTheStack = true;
         _selectors?.Detach();
+        _bindingRows?.Detach();
         StopAnimations();
         CloseWindow();
 
@@ -365,6 +382,7 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
         _runningCommand = null;
         _resultCommand = null;
         _selectors?.Detach();
+        _bindingRows?.Detach();
         StopAnimations();
         _namedAnimations.Clear();
         _completingAnimations.Clear();
@@ -1197,6 +1215,31 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
         }
     }
 
+    private void ReadInputBindingRows(MGWindow window)
+    {
+        try
+        {
+            _bindingRows = ScreenInputBindingRows.Read(Asset, window, _context, AcceptsInput);
+        }
+        catch (InvalidOperationException exception)
+        {
+            throw new InvalidOperationException($"UIScreen asset '{AssetFilePath}': {exception.Message}", exception);
+        }
+    }
+
+    /// <summary>
+    /// A taken row leaves the navigation, so the ends the wrap joins may change with it. The focus the rows give is no move of
+    /// the player, like the default one.
+    /// </summary>
+    private void UpdateInputBindingRows()
+    {
+        if (_bindingRows != null && _bindingRows.Update(out bool givesFocus))
+        {
+            _isDefaultFocusArriving |= givesFocus;
+            JoinFocusWrapAgain();
+        }
+    }
+
     /// <summary>
     /// Refuses the two shapes that would make a marker lie with no error. A marker named twice: <see cref="ShowFocusMarkers"/>
     /// writes it pair by pair, so only the last pair would drive it. A marker that is, or holds, the element of any pair:
@@ -1404,7 +1447,8 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
 
     /// <summary>
     /// Waits for the focus, because the list of <see cref="MGDesktop.GetFocusableElements"/> starts from the window that
-    /// holds it. Runs once: an element shown or enabled later is not in the list. MGUI tries a neighbour before its
+    /// holds it. Runs once, and again when a row of <c>input_binding_rows</c> is taken or released: an element shown or enabled
+    /// later is not in the list. MGUI tries a neighbour before its
     /// geometry, and goes back to its geometry when the neighbour can no longer take the focus.
     /// </summary>
     private void ApplyFocusWrap()
@@ -1427,6 +1471,24 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
         var last = elements[elements.Count - 1];
         first.NavigationNeighbors[isVertical ? NavigationDirection.Up : NavigationDirection.Left] = last;
         last.NavigationNeighbors[isVertical ? NavigationDirection.Down : NavigationDirection.Right] = first;
+        _firstWrapped = first;
+        _lastWrapped = last;
+    }
+
+    private void JoinFocusWrapAgain()
+    {
+        if (Asset.FocusWrap == UIScreenFocusWrap.None)
+        {
+            return;
+        }
+
+        bool isVertical = Asset.FocusWrap == UIScreenFocusWrap.Vertical;
+        _firstWrapped?.NavigationNeighbors.Remove(isVertical ? NavigationDirection.Up : NavigationDirection.Left);
+        _lastWrapped?.NavigationNeighbors.Remove(isVertical ? NavigationDirection.Down : NavigationDirection.Right);
+        _firstWrapped = null;
+        _lastWrapped = null;
+        _isFocusWrapPending = true;
+        ApplyFocusWrap();
     }
 
     /// <summary>
