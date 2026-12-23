@@ -66,7 +66,7 @@ Camera Occlusion Target: `target_entity_name`, optional `bone`, `offset`.
 
 ## Cost
 
-Nothing is allocated per frame in steady state, a fade included; triangles are tested only after a box hit. A fading static mesh leaves the instanced batches for the time of the fade. The shaders grow by one varying and one constant; the compiled OpenGL lit effects grow by about 1 to 2 %.
+Nothing new is allocated per frame in steady state, a fade included; the record the static renderer already allocates for each submitted mesh grows by 16 bytes (the occlusion and its marker), marked or not; triangles are tested only after a box hit. A fading static mesh leaves the instanced batches for the time of the fade. The shaders grow by one varying and one constant; the compiled OpenGL lit effects grow by about 1 to 2 %.
 
 ## Limits
 

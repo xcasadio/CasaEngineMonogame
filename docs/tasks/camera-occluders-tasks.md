@@ -349,12 +349,13 @@ Vérification indépendante du plan (`5936bbed6`), verdict **APPROVE avec réser
   - ADR-0394 D11 et la limite de `docs/engine/camera-occluders.md` disent que la profondeur suit la couleur.
   - Test GPU : profondeur écrite entière à 0 quel que soit le shader de couleur ; à 0,5, rien sans le tramage dans le shader de couleur, le motif de Bayer avec. 16 tests GPU des occulteurs verts, lancés seuls (aucun autre hôte de test). Le chemin à squelette n'a pas de test GPU propre : aucun matériau de squelette sans tramage n'est construit par les tests existants ; il est couvert par la lecture du code et le partage de la résolution avec la passe de couleur.
 
-### ⏳ T4.6 — V4 : taille de `MeshInfo`
+### ✅ T4.6 — V4 : taille de `MeshInfo`
 
 - Constat : `MeshInfo` passe de 224 à 240 octets par soumission statique, marquée ou non.
 - Objectif : ne garder que la référence au marqueur dans `MeshInfo` si c'est simple, sinon corriger la doc.
 - Validation : build ; tests ciblés ; taille relevée.
-- Commit : `perf(rendering): keep only the occluder reference in static mesh info`
+- Commit : `docs(engine): document the static mesh submission cost of camera occluders`
+- Note de validation (2026-12-23) : ne garder que la référence au marqueur n'est pas simple. L'occultation est un instantané de la vue pris à la soumission (`StaticModelSubMeshComponent` la lit pendant le dessin du monde) ; le marqueur rend son état de vue à la fin du dessin du monde (`EndView`), avant que le renderer construise ses éléments : relire le marqueur à ce moment donnerait 0. La doc est donc corrigée, comme le permet la décision du coordinateur : D12 d'ADR-0394 et la section « Cost » de `docs/engine/camera-occluders.md` disent les 16 octets de plus par soumission statique, marquée ou non, dans l'objet que le renderer alloue déjà (O10). Contrôle des docs ; aucun code touché.
 
 ### ⏳ T4.7 — V5 et V6 : coût du test des triangles, texte de D7
 
