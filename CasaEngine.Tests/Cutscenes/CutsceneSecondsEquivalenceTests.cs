@@ -1,24 +1,26 @@
+using System.Globalization;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using CasaEngine.Framework.Application;
 using CasaEngine.Framework.Application.Components;
 using CasaEngine.Framework.Cutscenes;
-using CasaEngine.Framework.Rendering.Depth;
 using CasaEngine.Framework.Rendering.ScreenEffects;
 using CasaEngine.Framework.Scripting.Coroutines;
 using Microsoft.Xna.Framework;
+using Newtonsoft.Json.Linq;
 using Xunit;
 using World = CasaEngine.Framework.Scene.World.World;
-
-#pragma warning disable CS0618 // Characterization of the deprecated frame actions (ADR-0341) against their seconds replacements.
 
 namespace CasaEngine.Tests.Cutscenes;
 
 /// <summary>
-/// Characterization, before the seconds-only durations, of what the frame-counted actions give against the seconds actions
-/// that replace them: on a director on a game-driven clock (ADR-0304), WaitFrames N against Wait N / R; on the director of
-/// the world at a fixed step, WaitFrames N against Wait N / 60 and FadeScreenFrames N against the explicit FadeScreen of N / 60
-/// seconds, update by update. The cases where the two differ today are marked as such.
+/// A version 1 file upgraded on load against the version 2 file an author writes by hand (ADR-0392): the same steps, the
+/// same values, the same update on which the next action starts. On a director on a game-driven clock (ADR-0304), WaitFrames
+/// N of a file at R frames per second against Wait N / R; on the director of the world at a fixed step, WaitFrames N against
+/// Wait N / 60 and FadeScreenFrames N against the explicit FadeScreen of N / 60 seconds, update by update. The updates the
+/// seconds actions end on are those measured before the frame actions were removed (T0.2 of the plan); where they differ
+/// from the contract of the removed frame actions (the next action at update N + 1, the fade over at update N), it is a
+/// difference that the exact steps and the double accumulation of the seconds durations remove (T1.4, T1.5).
 /// </summary>
 public sealed class CutsceneSecondsEquivalenceTests
 {
@@ -31,18 +33,23 @@ public sealed class CutsceneSecondsEquivalenceTests
     [InlineData(30)]
     [InlineData(50)]
     [InlineData(60)]
-    public void OnADrivenDirector_WaitFramesN_AndWaitOfNOverR_EndOnTheSameStep(int rate)
+    public void OnADrivenDirector_AnUpgradedWaitFramesN_AndAWaitOfNOverR_EndOnStepN(int rate)
     {
         foreach (int frames in new[] { 0, 1, 2, 59, 60, 61, 3600 })
         {
-            Assert.Equal(frames, RunManualWait(new WaitFramesCutsceneActionData { Frames = frames }, rate, frames + 10));
-            Assert.Equal(frames, RunManualWait(new WaitCutsceneActionData { Seconds = (float)frames / rate }, rate, frames + 10));
+            CutsceneAsset upgraded = Load(Version1(rate, $"{{ \"type\": \"WaitFrames\", \"frames\": {frames} }}"));
+            CutsceneAsset written = Load(Version2($"{{ \"type\": \"Wait\", \"seconds\": {Seconds(frames, rate)} }}"));
+
+            Assert.Equal(1, upgraded.UpgradedFrom);
+            Assert.Equal(frames, RunManualWait(upgraded, rate, frames + 10));
+            Assert.Equal(frames, RunManualWait(written, rate, frames + 10));
         }
     }
 
     /// <summary>
-    /// Above the bound of <see cref="CutsceneDirector.StepsFor"/> for its rate (25 613 steps at 25 and 50 per second), the Wait
-    /// of today lasts one step more than WaitFrames: a difference of today, which the seconds-only durations remove.
+    /// Above the bound of <see cref="CutsceneDirector.StepsFor"/> for its rate (25 613 steps at 25 and 50 per second), a Wait
+    /// lasts one step more than the removed WaitFrames did (25 614 steps), upgraded or written by hand alike, until the exact
+    /// steps of T1.4.
     /// </summary>
     [Theory]
     [InlineData(15, 25614)]
@@ -51,22 +58,23 @@ public sealed class CutsceneSecondsEquivalenceTests
     [InlineData(30, 25614)]
     [InlineData(50, 25615)]
     [InlineData(60, 25614)]
-    public void OnADrivenDirector_AWaitOf25614Steps_EndsOnTheStepOfItsRate(int rate, long secondsEventStep)
+    public void OnADrivenDirector_AWaitOf25614Steps_EndsOnTheStepOfItsRate(int rate, long eventStep)
     {
-        Assert.Equal(25614, RunManualWait(new WaitFramesCutsceneActionData { Frames = 25614 }, rate, 25700));
-        Assert.Equal(secondsEventStep, RunManualWait(new WaitCutsceneActionData { Seconds = 25614f / rate }, rate, 25700));
+        CutsceneAsset upgraded = Load(Version1(rate, "{ \"type\": \"WaitFrames\", \"frames\": 25614 }"));
+        CutsceneAsset written = Load(Version2($"{{ \"type\": \"Wait\", \"seconds\": {Seconds(25614, rate)} }}"));
+
+        Assert.Equal(eventStep, RunManualWait(upgraded, rate, 25700));
+        Assert.Equal(eventStep, RunManualWait(written, rate, 25700));
     }
 
     // ---- The director of the world at a fixed step ----
 
     /// <summary>
     /// The update, counted from 1, on which the action after the wait or the fade runs, and the update after which the fade is
-    /// over, at the real fixed step (166 667 ticks) or at the float 1/60. WaitFrames N and FadeScreenFrames N keep their
-    /// contract: the next action at update N + 1, the fade over at update N (1 for N = 0). The seconds actions of today
-    /// accumulate float deltas: where their numbers differ from those, it is a difference of today (for example N = 692 with
-    /// either delta, N = 60 with the float delta), which the double accumulation of the seconds-only durations removes. The
-    /// value of the fade differs at some updates by one step of the 8-bit alpha, never more, because the delta is not exactly
-    /// 1/60 and the two ramps round differently; the sum of these differences is pinned.
+    /// over, at the real fixed step (166 667 ticks) or at the float 1/60, for the upgraded file and the file written by hand
+    /// alike, with the same alpha at every update. Their alpha differs from the one of the removed frame ramp (k / N at the
+    /// k-th update, recomputed here) by one step of the 8-bit alpha at some updates, never more, because the delta is not
+    /// exactly 1/60 and the two ramps round differently; the sum of these differences is the one measured in T0.2.
     /// </summary>
     [Theory]
     [InlineData(true, 0, 1, 1, 1, 0)]
@@ -95,30 +103,56 @@ public sealed class CutsceneSecondsEquivalenceTests
     [InlineData(false, 692, 694, 693, 694, 1)]
     [InlineData(false, 964, 966, 965, 966, 1)]
     [InlineData(false, 3600, 3602, 3601, 3602, 7)]
-    public void OnTheWorldDirector_FramesAndSecondsActions_EndOnTheseUpdates(
+    public void OnTheWorldDirector_UpgradedAndWrittenSecondsActions_EndOnTheseUpdates(
         bool tickDelta, int frames, int waitNext, int fadeEnd, int fadeNext, int alphaDifferences)
     {
         float delta = tickDelta ? TickDelta : FloatDelta;
+        string seconds = Seconds(frames, 60);
 
-        Assert.Equal(frames + 1, RunWorldWait(new WaitFramesCutsceneActionData { Frames = frames }, delta, frames + 10));
-        Assert.Equal(waitNext, RunWorldWait(new WaitCutsceneActionData { Seconds = frames / 60f }, delta, frames + 10));
+        Assert.Equal(waitNext, RunWorldWait(Load(Version1(null, $"{{ \"type\": \"WaitFrames\", \"frames\": {frames} }}")), delta, frames + 10));
+        Assert.Equal(waitNext, RunWorldWait(Load(Version2($"{{ \"type\": \"Wait\", \"seconds\": {seconds} }}")), delta, frames + 10));
 
-        var framesFade = RunWorldFade(FramesFade(frames), delta, frames + 10);
-        var secondsFade = RunWorldFade(SecondsFade(frames), delta, frames + 10);
-        Assert.Equal(Math.Max(frames, 1), framesFade.EndUpdate);
-        Assert.Equal(frames + 1, framesFade.NextUpdate);
-        Assert.Equal(fadeEnd, secondsFade.EndUpdate);
-        Assert.Equal(fadeNext, secondsFade.NextUpdate);
+        var upgradedFade = RunWorldFade(Load(Version1(null, FramesFade(frames, string.Empty))), delta, frames + 10);
+        var writtenFade = RunWorldFade(Load(Version2(SecondsFade(seconds, string.Empty))), delta, frames + 10);
+        Assert.Equal(fadeEnd, upgradedFade.EndUpdate);
+        Assert.Equal(fadeNext, upgradedFade.NextUpdate);
+        Assert.Equal(fadeEnd, writtenFade.EndUpdate);
+        Assert.Equal(fadeNext, writtenFade.NextUpdate);
+        Assert.Equal(writtenFade.Alphas, upgradedFade.Alphas);
 
         int differences = 0;
-        for (int index = 0; index < framesFade.Alphas.Count; index++)
+        for (int index = 0; index < upgradedFade.Alphas.Count; index++)
         {
-            int difference = Math.Abs(framesFade.Alphas[index] - secondsFade.Alphas[index]);
-            Assert.True(difference <= 1, $"update {index + 1}: alpha {framesFade.Alphas[index]} against {secondsFade.Alphas[index]}");
+            byte frameRamp = FrameRampAlpha(index + 1, frames);
+            int difference = Math.Abs(frameRamp - upgradedFade.Alphas[index]);
+            Assert.True(difference <= 1, $"update {index + 1}: alpha {frameRamp} of the frame ramp against {upgradedFade.Alphas[index]}");
             differences += difference;
         }
 
         Assert.Equal(alphaDifferences, differences);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(4)]
+    [InlineData(45)]
+    public void OnTheWorldDirector_AnUpgradedWipe_CoversTheViewLikeTheWipeWrittenInSeconds(int frames)
+    {
+        const string wipe = ", \"wipe_edge\": \"Right\", \"wipe_from\": 0.25, \"wipe_to\": 0.75";
+        var upgraded = RunWorldFade(Load(Version1(null, FramesFade(frames, wipe))), TickDelta, frames + 10);
+        var written = RunWorldFade(Load(Version2(SecondsFade(Seconds(frames, 60), wipe))), TickDelta, frames + 10);
+
+        Assert.Equal(written.Coverages, upgraded.Coverages);
+        Assert.Equal(written.Alphas, upgraded.Alphas);
+        Assert.Equal(written.NextUpdate, upgraded.NextUpdate);
+        Assert.Equal(0.75f, upgraded.Coverages[^1]);
+    }
+
+    [Fact]
+    public void WithoutAScreenEffectService_AnUpgradedFadeEndsAtOnce_LikeTheFadeWrittenInSeconds()
+    {
+        Assert.Equal(1, RunWorldWait(Load(Version1(null, FramesFade(30, string.Empty))), TickDelta, 40));
+        Assert.Equal(1, RunWorldWait(Load(Version2(SecondsFade(Seconds(30, 60), string.Empty))), TickDelta, 40));
     }
 
     [Fact]
@@ -131,16 +165,44 @@ public sealed class CutsceneSecondsEquivalenceTests
 
     // ---- Helpers ----
 
-    private static long RunManualWait(CutsceneActionData wait, int rate, int maxSteps)
+    // A file of a sequence of the action and an event, at the rate of its frames (version 1) or in seconds (version 2).
+    private static string Version1(int? rate, string action)
+    {
+        string rateKey = rate == null ? string.Empty : $", \"frames_per_second\": {rate.Value}";
+        return $$"""{ "id": "6f8a1f8e-1a2b-4c3d-9e0f-000000000010", "name": "Old", "type": "CutsceneAsset", "version": 1{{rateKey}}, "root_action": { "type": "Sequence", "actions": [ {{action}}, { "type": "Event", "name": "next" } ] } }""";
+    }
+
+    private static string Version2(string action)
+        => $$"""{ "id": "6f8a1f8e-1a2b-4c3d-9e0f-000000000011", "name": "New", "type": "CutsceneAsset", "version": 2, "root_action": { "type": "Sequence", "actions": [ {{action}}, { "type": "Event", "name": "next" } ] } }""";
+
+    private static CutsceneAsset Load(string json)
+    {
+        var asset = new CutsceneAsset();
+        asset.Load(JObject.Parse(json));
+        Assert.True(asset.Validate().IsValid);
+        return asset;
+    }
+
+    // N / R as an author writes it: the shortest decimal of the double.
+    private static string Seconds(int frames, int rate) => (frames / (double)rate).ToString("R", CultureInfo.InvariantCulture);
+
+    private static string FramesFade(int frames, string wipe)
+        => $"{{ \"type\": \"FadeScreenFrames\", \"from\": [0, 0, 0, 255], \"to\": [0, 0, 0, 0], \"frames\": {frames}, \"layer\": \"AboveUI\", \"blend_mode\": \"AlphaBlend\"{wipe} }}";
+
+    private static string SecondsFade(string seconds, string wipe)
+        => $"{{ \"type\": \"FadeScreen\", \"from\": [0, 0, 0, 255], \"to\": [0, 0, 0, 0], \"duration_seconds\": {seconds}, \"layer\": \"AboveUI\", \"blend_mode\": \"AlphaBlend\"{wipe} }}";
+
+    // The alpha of the removed frame ramp from 255 to 0 over N updates after its k-th update: k / N, rounded like the
+    // service rounds, the target from the N-th update on, and the target at once for N = 0.
+    private static byte FrameRampAlpha(int update, int frames)
+        => frames <= 0 ? (byte)0 : (byte)Math.Clamp(MathF.Round(255 + ((0 - 255) * (Math.Min(update, frames) / (float)frames))), 0f, 255f);
+
+    private static long RunManualWait(CutsceneAsset asset, int rate, int maxSteps)
     {
         CutsceneDirector director = new World().RuntimeSystems.CreateCutsceneDirector(rate);
         long eventStep = -1;
         director.EventRaised += (in CutsceneEventNotification notification) => eventStep = notification.ElapsedFrames;
-        director.Play(new CutsceneAsset
-        {
-            Name = "Wait",
-            RootAction = new SequenceCutsceneActionData { Actions = { wait, new EventCutsceneActionData { Name = "next" } } },
-        });
+        director.Play(asset);
         for (int step = 0; step < maxSteps && eventStep < 0; step++)
         {
             director.Step();
@@ -155,41 +217,18 @@ public sealed class CutsceneSecondsEquivalenceTests
     /// <summary>The delta 1/60 written as a float.</summary>
     private static readonly float FloatDelta = 1f / 60f;
 
-    private static FadeScreenFramesCutsceneActionData FramesFade(int frames)
-        => new()
-        {
-            From = new Color(0, 0, 0, 255),
-            To = new Color(0, 0, 0, 0),
-            Frames = frames,
-            Layer = ScreenEffectLayer.AboveUI,
-            BlendMode = SpriteBlendMode.AlphaBlend,
-        };
-
-    private static FadeScreenCutsceneActionData SecondsFade(int frames)
-        => new()
-        {
-            From = new Color(0, 0, 0, 255),
-            To = new Color(0, 0, 0, 0),
-            DurationSeconds = frames / 60f,
-            Layer = ScreenEffectLayer.AboveUI,
-            BlendMode = SpriteBlendMode.AlphaBlend,
-        };
-
     /// <summary>
-    /// Plays <paramref name="wait"/> then an event on the director of the world, one coroutine update per game update of
-    /// <paramref name="delta"/> seconds. Returns the update, counted from 1, on which the event runs; 0 if it never runs.
+    /// Plays <paramref name="asset"/> on the director of the world, without a screen effect service, one coroutine update per
+    /// game update of <paramref name="delta"/> seconds. Returns the update, counted from 1, on which its event runs; 0 if it
+    /// never runs.
     /// </summary>
-    private static int RunWorldWait(CutsceneActionData wait, float delta, int maxUpdates)
+    private static int RunWorldWait(CutsceneAsset asset, float delta, int maxUpdates)
     {
         var world = new World();
         int eventUpdate = 0;
         int update = 0;
         world.CutsceneDirector.EventRaised += (in CutsceneEventNotification _) => eventUpdate = update;
-        world.CutsceneDirector.Play(new CutsceneAsset
-        {
-            Name = "Wait",
-            RootAction = new SequenceCutsceneActionData { Actions = { wait, new EventCutsceneActionData { Name = "next" } } },
-        });
+        world.CutsceneDirector.Play(asset);
 
         for (update = 1; update <= maxUpdates && eventUpdate == 0; update++)
         {
@@ -200,10 +239,10 @@ public sealed class CutsceneSecondsEquivalenceTests
     }
 
     /// <summary>
-    /// Plays <paramref name="fade"/> then an event on the director of the world over a screen effect service, as a game
-    /// update does: the coroutines, then the service, each update of <paramref name="delta"/> seconds.
+    /// Plays <paramref name="asset"/> on the director of the world over a screen effect service, as a game update does: the
+    /// coroutines, then the service, each update of <paramref name="delta"/> seconds.
     /// </summary>
-    private static FadeRun RunWorldFade(CutsceneActionData fade, float delta, int updates)
+    private static FadeRun RunWorldFade(CutsceneAsset asset, float delta, int updates)
     {
         var harness = new Harness();
         var run = new FadeRun();
@@ -215,17 +254,14 @@ public sealed class CutsceneSecondsEquivalenceTests
                 run.NextUpdate = update;
             }
         };
-        harness.World.CutsceneDirector.Play(new CutsceneAsset
-        {
-            Name = "Fade",
-            RootAction = new SequenceCutsceneActionData { Actions = { fade, new EventCutsceneActionData { Name = "next" } } },
-        });
+        harness.World.CutsceneDirector.Play(asset);
 
         for (update = 1; update <= updates; update++)
         {
             harness.World.CoroutineManager.Update(new CoroutineUpdateContext(delta, delta, 1f, update));
             harness.Service.Update(delta);
             run.Alphas.Add(harness.Service.A);
+            run.Coverages.Add(harness.Service.Coverage);
             if (run.EndUpdate == 0 && !harness.Service.IsFading)
             {
                 run.EndUpdate = update;
@@ -238,6 +274,8 @@ public sealed class CutsceneSecondsEquivalenceTests
     private sealed class FadeRun
     {
         public List<byte> Alphas { get; } = new();
+
+        public List<float> Coverages { get; } = new();
 
         /// <summary>The first update after which the service no longer fades.</summary>
         public int EndUpdate { get; set; }

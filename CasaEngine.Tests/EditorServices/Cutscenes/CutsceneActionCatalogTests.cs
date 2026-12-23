@@ -13,12 +13,7 @@ public sealed class CutsceneActionCatalogTests
         .GetFields(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static)
         .Where(field => field.IsLiteral)
         .Select(field => (string)field.GetRawConstantValue()!)
-        .Where(type => !IsRemovedFrameAction(type))
         .ToArray();
-
-    // The frame actions are no longer edited (ADR-0392): only a version 1 file holds them, and its load upgrades them.
-    private static bool IsRemovedFrameAction(string type)
-        => type is CutsceneActionTypes.WaitFrames or CutsceneActionTypes.FadeScreenFrames;
 
     public static TheoryData<string> Types()
     {

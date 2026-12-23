@@ -7,7 +7,6 @@ using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using Xunit;
 
-#pragma warning disable CS0618 // A version 1 action that is not upgraded still reads as the deprecated frame action (ADR-0341).
 
 namespace CasaEngine.Tests.Cutscenes;
 
@@ -162,7 +161,7 @@ public sealed class CutsceneAssetUpgradeTests
         node[CutsceneAssetUpgrader.FramesPerSecondKey] = JToken.Parse(rate);
         CutsceneAsset asset = Load(node.ToString());
 
-        Assert.IsType<WaitFramesCutsceneActionData>(asset.RootAction);
+        Assert.Equal("WaitFrames", Assert.IsType<UnknownCutsceneActionData>(asset.RootAction).UnknownType);
         Assert.Equal(0, asset.UpgradeReport.ConvertedActions);
         Assert.Single(asset.UpgradeReport.NotConverted);
         var result = asset.Validate();
@@ -256,13 +255,18 @@ public sealed class CutsceneAssetUpgradeTests
     {
         CutsceneAsset asset = Load(Wrap(action));
 
-        Assert.IsType<WaitFramesCutsceneActionData>(asset.RootAction);
+        Assert.Equal("WaitFrames", Assert.IsType<UnknownCutsceneActionData>(asset.RootAction).UnknownType);
         var issue = Assert.Single(asset.UpgradeReport.NotConverted);
         Assert.Equal("root_action", issue.Path);
         Assert.Equal("WaitFrames", issue.Type);
         Assert.Equal(cause, issue.Cause);
         Assert.Contains("not upgraded to a Wait", issue.Message, StringComparison.Ordinal);
-        Assert.False(asset.Validate().IsValid);
+
+        // The unknown type names its replacement, and the cause of the upgrade is an error of its own (ADR-0392, D6).
+        var result = asset.Validate();
+        Assert.False(result.IsValid);
+        Assert.Contains(result.Messages, message => message.Path == "root_action" && message.Message == issue.Message);
+        Assert.Contains(result.Messages, message => message.Path == "root_action" && message.Message.StartsWith("WaitFrames was removed (ADR-0392)", StringComparison.Ordinal));
     }
 
     [Theory]
@@ -289,10 +293,13 @@ public sealed class CutsceneAssetUpgradeTests
 
         CutsceneAsset asset = Load(Wrap(action.ToString()));
 
-        Assert.IsType<FadeScreenFramesCutsceneActionData>(asset.RootAction);
+        Assert.Equal("FadeScreenFrames", Assert.IsType<UnknownCutsceneActionData>(asset.RootAction).UnknownType);
         var issue = Assert.Single(asset.UpgradeReport.NotConverted);
         Assert.Equal(cause, issue.Cause);
-        Assert.False(asset.Validate().IsValid);
+        var result = asset.Validate();
+        Assert.False(result.IsValid);
+        Assert.Contains(result.Messages, message => message.Path == "root_action" && message.Message == issue.Message);
+        Assert.Contains(result.Messages, message => message.Path == "root_action" && message.Message.StartsWith("FadeScreenFrames was removed (ADR-0392)", StringComparison.Ordinal));
     }
 
     [Theory]
@@ -316,10 +323,26 @@ public sealed class CutsceneAssetUpgradeTests
             """));
 
         var root = Assert.IsType<SequenceCutsceneActionData>(asset.RootAction);
-        Assert.IsType<WaitFramesCutsceneActionData>(root.Actions[0]);
+        Assert.IsType<UnknownCutsceneActionData>(root.Actions[0]);
         Assert.Equal(1f, Assert.IsType<WaitCutsceneActionData>(root.Actions[1]).Seconds);
         Assert.Equal("root_action.actions[0]", Assert.Single(asset.UpgradeReport.NotConverted).Path);
         Assert.Equal(1, asset.UpgradeReport.ConvertedActions);
+    }
+
+    [Theory]
+    [InlineData("""{ "type": "WaitFrames", "frames": 30 }""", "WaitFrames was removed (ADR-0392): durations are in seconds. Use a Wait with seconds = frames / rate; a version 1 file is upgraded to it on load.")]
+    [InlineData("""{ "type": "FadeScreenFrames", "from": [0, 0, 0, 255], "to": [0, 0, 0, 0], "frames": 4, "layer": "AboveUI", "blend_mode": "AlphaBlend" }""", "FadeScreenFrames was removed (ADR-0392): durations are in seconds. Use the explicit FadeScreen with the same keys and duration_seconds = frames / rate; a version 1 file is upgraded to it on load.")]
+    public void AFrameActionInAVersion2File_IsAnUnknownType_ThatNamesItsReplacement(string action, string message)
+    {
+        var node = JObject.Parse(Wrap(action));
+        node["version"] = 2;
+        CutsceneAsset asset = Load(node.ToString());
+
+        Assert.Null(asset.UpgradedFrom);
+        Assert.IsType<UnknownCutsceneActionData>(asset.RootAction);
+        var error = Assert.Single(asset.Validate().Messages);
+        Assert.Equal("root_action", error.Path);
+        Assert.Equal(message, error.Message);
     }
 
     private static string Wrap(string rootAction)

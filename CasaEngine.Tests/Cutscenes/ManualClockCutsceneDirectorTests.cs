@@ -211,9 +211,6 @@ public sealed class ManualClockCutsceneDirectorTests
         new MoveToCutsceneActionData { EntityName = "Actor" },
         new NavigateToCutsceneActionData { EntityName = "Actor" },
         new FadeScreenCutsceneActionData { DurationSeconds = 1f },
-#pragma warning disable CS0618 // The deprecated FadeScreenFrames (ADR-0341) is still refused on a game-driven clock.
-        new FadeScreenFramesCutsceneActionData { Frames = 10 },
-#pragma warning restore CS0618
         new PlayVideoCutsceneActionData { Target = "video" },
         new PlayVideoSpriteCutsceneActionData { EntityName = "Actor" },
         new StartVideoSpriteCutsceneActionData { EntityName = "Actor" },

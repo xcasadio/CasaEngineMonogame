@@ -234,59 +234,6 @@ public static class CutsceneAssetJsonSerializer
                 SaveFadeScreen(fadeScreenAction, node);
                 break;
 
-#pragma warning disable CS0618 // ADR-0341: the engine still reads, writes and runs the deprecated frame actions.
-            case WaitFramesCutsceneActionData waitFramesAction:
-                if (waitFramesAction.Frames is { } waitFrames)
-                {
-                    node["frames"] = waitFrames;
-                }
-
-                break;
-
-            case FadeScreenFramesCutsceneActionData fadeFramesAction:
-#pragma warning restore CS0618
-                if (fadeFramesAction.From is { } from)
-                {
-                    node["from"] = SaveColor(from);
-                }
-
-                if (fadeFramesAction.To is { } to)
-                {
-                    node["to"] = SaveColor(to);
-                }
-
-                if (fadeFramesAction.Frames is { } fadeFrames)
-                {
-                    node["frames"] = fadeFrames;
-                }
-
-                if (fadeFramesAction.Layer is { } layer)
-                {
-                    node["layer"] = layer.ToString();
-                }
-
-                if (fadeFramesAction.BlendMode is { } blendMode)
-                {
-                    node["blend_mode"] = blendMode.ToString();
-                }
-
-                if (fadeFramesAction.WipeEdge is { } wipeEdge)
-                {
-                    node["wipe_edge"] = wipeEdge.ToString();
-                }
-
-                if (fadeFramesAction.WipeFrom is { } wipeFrom)
-                {
-                    node["wipe_from"] = wipeFrom;
-                }
-
-                if (fadeFramesAction.WipeTo is { } wipeTo)
-                {
-                    node["wipe_to"] = wipeTo;
-                }
-
-                break;
-
             case OpenScreenCutsceneActionData openScreenAction:
                 if (openScreenAction.Target != null)
                 {
@@ -694,8 +641,6 @@ public static class CutsceneAssetJsonSerializer
                 DurationSeconds = node["duration_seconds"]?.GetSingle() ?? 0f,
             },
             CutsceneActionTypes.FadeScreen => LoadFadeScreen(node),
-            CutsceneActionTypes.WaitFrames => LoadWaitFrames(node),
-            CutsceneActionTypes.FadeScreenFrames => LoadFadeScreenFrames(node),
             CutsceneActionTypes.OpenScreen => new OpenScreenCutsceneActionData { Target = ReadTarget(node) },
             CutsceneActionTypes.PlayVideo => new PlayVideoCutsceneActionData { Target = ReadTarget(node) },
             CutsceneActionTypes.ChangeWorld => new ChangeWorldCutsceneActionData { Target = ReadTarget(node) },
@@ -768,8 +713,8 @@ public static class CutsceneAssetJsonSerializer
     }
 
     /// <summary>
-    /// The colour-only keys are read as before; the keys of the explicit form (ADR-0340) are read like those of
-    /// FadeScreenFrames, absent ones staying null.
+    /// The colour-only keys are read as before; the keys of the explicit form (ADR-0340) are read with absent ones staying
+    /// null.
     /// </summary>
     private static FadeScreenCutsceneActionData LoadFadeScreen(JObject node)
     {
@@ -863,29 +808,6 @@ public static class CutsceneAssetJsonSerializer
         {
             node["mask_invert"] = maskInvert;
         }
-    }
-
-#pragma warning disable CS0618 // ADR-0341: the engine still reads, writes and runs the deprecated frame actions.
-    private static WaitFramesCutsceneActionData LoadWaitFrames(JObject node)
-    {
-        var action = new WaitFramesCutsceneActionData();
-        action.Frames = ReadFrames(node, action.FormatErrors);
-        return action;
-    }
-
-    private static FadeScreenFramesCutsceneActionData LoadFadeScreenFrames(JObject node)
-    {
-        var action = new FadeScreenFramesCutsceneActionData();
-#pragma warning restore CS0618
-        action.From = ReadColor(node, "from", action.FormatErrors);
-        action.To = ReadColor(node, "to", action.FormatErrors);
-        action.Frames = ReadFrames(node, action.FormatErrors);
-        action.Layer = ReadEnum<ScreenEffectLayer>(node, "layer", action.FormatErrors);
-        action.BlendMode = ReadEnum<SpriteBlendMode>(node, "blend_mode", action.FormatErrors);
-        action.WipeEdge = ReadEnum<ScreenWipeEdge>(node, "wipe_edge", action.FormatErrors);
-        action.WipeFrom = ReadNumber(node, "wipe_from", action.FormatErrors);
-        action.WipeTo = ReadNumber(node, "wipe_to", action.FormatErrors);
-        return action;
     }
 
     private static ShowSpriteCutsceneActionData LoadShowSprite(JObject node)
@@ -1448,10 +1370,6 @@ public static class CutsceneAssetJsonSerializer
     /// <summary>The target text; anything but a string reads as absent, which the validator refuses.</summary>
     private static string ReadTarget(JObject node)
         => node["target"] is { Type: JTokenType.String } value ? value.GetString() : null;
-
-    /// <summary>An integer. A negative one is kept, the validator refuses it.</summary>
-    private static int? ReadFrames(JObject node, Dictionary<string, string> errors)
-        => ReadInteger(node, "frames", errors);
 
     /// <summary>An integer, not a decimal number. A negative one is kept, the validator refuses it.</summary>
     internal static int? ReadInteger(JObject node, string key, Dictionary<string, string> errors)
