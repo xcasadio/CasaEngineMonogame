@@ -3203,8 +3203,9 @@ public partial class GameEditor : Game, IObservableUpdate
         {
             return operation();
         }
-        catch (InvalidOperationException exception)
+        catch (Exception exception) when (exception is InvalidOperationException or IOException or UnauthorizedAccessException)
         {
+            // A locked or read-only file must not close the editor: the message names it and the world stays modified.
             reportRefusal(exception.Message);
             return false;
         }
@@ -3284,7 +3285,14 @@ public partial class GameEditor : Game, IObservableUpdate
 
     private void SaveDockLayout()
     {
-        SavePersistedDockLayout();
+        try
+        {
+            SavePersistedDockLayout();
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            ShowWorldPersistenceError("Save Layout", exception.Message);
+        }
     }
 
     private void LoadDockLayout()

@@ -237,7 +237,6 @@ Three entries of the Windows menu manage the layout of the panels. The file is `
 - A reloaded layout shows "Panel unavailable: <id>" with the text "The saved layout references a panel that is not registered in this editor build." in place of the tab of a sprite, particle, Animation2D, sound, texture, static model or asset preview document, even when that document is open. This also happens when a project opens: the tabs of the documents of the previous session come back as that text (D7).
 - After Load Layout or Reset Layout, the shell may take the world as the active document when a sprite tab is in front (D4).
 - Without a project the layout and the viewport state would be written in the working folder of the editor (D11). The menu is only reachable once a project is open, so this concerns the closing of the editor only: on every close the editor writes the viewport state when one exists (`GameEditor.Dispose` calls `SavePersistedViewportViewState`, which returns without writing when no world viewport was shown and no saved state was read) and never the layout, so `viewport.editor.json` is rewritten at each such close.
-- A write error during Save Layout is not caught (D1).
 - The window layout and the Hierarchy, Inspector and Toolbox panels are described in [editor-workspace-layouts.md](editor-workspace-layouts.md).
 
 ## Preferences file
@@ -248,7 +247,7 @@ The per-user preferences are written by the shell, not by the project: `%APPDATA
 
 Defects of [the review](../audits/retrodoc-review-editor-shell.md) that touch the gestures above:
 
-- **D1** A write error during Save or Save Layout is not caught, and "Project saved" is written even when a document failed. Not tried here.
+- **D1** "Project saved" is written even when a document failed. A write error during Save or Save Layout shows a message naming the file and leaves the editor open (the world stays modified after Save). Not tried here.
 - **D2** Beyond 100 history entries, undoing to the start marks a modified document as unmodified.
 - **D3** An Animation2D document keeps its history after it is closed.
 - **D4** After Load Layout or Reset Layout, the active document can wrongly be the world when a sprite tab is in front.

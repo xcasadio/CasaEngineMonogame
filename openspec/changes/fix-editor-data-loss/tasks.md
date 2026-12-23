@@ -66,10 +66,12 @@ Documents : « Docs » donne les pages à corriger dans le même commit, avec le
   - Fichiers : `EditorHistoryStack.cs`.
   - Test, dans `EditorDirtyStateServiceTests` : 101 commandes puis tout annuler laisse le document modifié ; un enregistrement fait à la révision évincée le rend non modifié ; `Clear` garde son comportement.
   - Docs : `docs/editor/editor-history.md`.
-- [ ] ⏳ 3.2 S28-D1 : signaler une erreur de fichier à l'enregistrement du monde (décision 9). Commit : `fix(editor): report a file error when saving the world`.
+- [ ] 🧪 3.2 S28-D1 : signaler une erreur de fichier à l'enregistrement du monde (décision 9). Commit : `fix(editor): report a file error when saving the world`.
   - Fichiers : `GameEditor.cs` (`TryPersistWorld`, `SaveCurrentProject`, `SaveDockLayout`).
   - Test, à côté des tests existants de `TryPersistWorld` : `IOException` et `UnauthorizedAccessException` rendent faux et sont rapportées ; une autre exception remonte. À la main : monde en lecture seule, Ctrl+S puis fermeture.
   - Docs : `docs/editor/editor-shell.md`, `docs/architecture/editor-shell.md`.
+  - Échec avant correctif (2026-12-23) : `TryPersistWorld_ReportsAFileError_…` (les deux exceptions remontaient). Après : `EditorWorldWriterTests` vert.
+  - 🧪 À la main : monde en lecture seule, Ctrl+S puis fermeture.
 - [ ] ⏳ 3.3 S28-D4 : l'onglet d'un sprite active son document. Commit : `fix(editor): activate the sprite document from its tab`.
   - Fichiers : `GameEditor.cs` (`SyncActiveEditorDocumentFromDockState` : branche `TryGetSpriteAssetInspectorPanel` vers `ActivateSpriteDocument`).
   - Test : pas de test unitaire, la méthode dépend de l'éditeur entier ; à la main, deux onglets (monde, sprite), modifier les deux, passer de l'un à l'autre, Ctrl+Z et Ctrl+S sur chacun.
