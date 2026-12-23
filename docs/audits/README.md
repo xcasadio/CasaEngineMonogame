@@ -11,6 +11,10 @@ Les audits sont en lecture seule. Ceux marqués « historique » décrivent un �
 
 - [mgui-gaps-from-xaml-screens.md](mgui-gaps-from-xaml-screens.md) — ce que MGUI et le moteur ne savaient pas faire, relevé en convertissant les écrans en XAML. Ouvert le 2026-09-20. Règle de l'auteur : pas de contournement silencieux, un manque se consigne. **Les trois manques sont corrigés dans MGUI le 2026-09-20** (G1 l'étiquette de valeur d'un curseur, G3 la taille de départ surchargeable, G2 le placement par rapport au bureau), et les contournements ont disparu du moteur. **Quatre au total** : G4 corrige aussi la garde de plage du DTO `Slider`, qui lisait `MaxHeight` au lieu de `Maximum` — faute latente, masquée par le constructeur, mesurée avant d'être affirmée. 
 
+## Tests
+
+- [testhost-user-object-exhaustion.md](testhost-user-object-exhaustion.md) — analyse de cause de l'épuisement des objets USER par le `testhost` (incident du 2026-12-23) : fenêtre SDL créée à la découverte des tests et jamais pompée, mesures avant correctif, expérience de preuve, points non établis. Changement OpenSpec `fix-testhost-user-object-leak`.
+
 ## Agents IA et décisions
 
 - [analysis-ai-agent-files.md](analysis-ai-agent-files.md) — audit des fichiers de guidage des agents IA (`AGENTS.md`, `CLAUDE.md`, `.github`, plans, docs) : 128 constats confirmés par réfutation croisée (2026-09-06).

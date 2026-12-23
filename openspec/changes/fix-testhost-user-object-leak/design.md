@@ -88,6 +88,8 @@ Branche `fix/testhost-user-object-leak` de CasaEngine, créée depuis `origin/ma
 
 ## Open Questions
 
+Plan approuvé par l'auteur le 2026-12-23. Q1 tranchée : sélection par espace de noms. Q2 et Q3 sans réponse : le plan ne touche ni les règles globales ni les autres worktrees.
+
 - **Q1.** Les catégories Unit, Headless, Integration, Audio et Editor de la consigne : la sélection par espace de noms (D4) suffit-elle, ou faut-il un trait explicite sur chaque classe de test (modification mécanique de plusieurs centaines de fichiers, et une définition de chaque catégorie à me donner) ? Le plan suit la sélection par espace de noms.
 - **Q2.** Les règles globales (`~/.claude/rules/agent-workflow.instructions.md`, `~/.codex/AGENTS.md`) doivent-elles recevoir la règle de tests de D7 ? Le plan ne les touche pas.
 - **Q3.** Les autres worktrees (dépôts `CasaEngineMonogame-*` d'autres sessions) : qui leur apporte le correctif, et quand ? Le plan ne les touche pas.

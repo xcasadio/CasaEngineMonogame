@@ -6,7 +6,9 @@ Règle de tout le chantier : aucune suite complète en un seul processus ; les t
 
 ## 1. Outillage de diagnostic et analyse de cause
 
-- [ ] ⏳ 1.1 Ajouter `Tools/test-resources/watchdog.ps1` et `Tools/test-resources/run-test-groups.sh` (design D5), et écrire `docs/audits/testhost-user-object-exhaustion.md` (analyse de cause, tests touchés, mesures d'avant le correctif, expérience de preuve, hypothèses non établies) avec sa ligne dans `docs/audits/README.md`. Validation : le lanceur, sur le code non corrigé, reproduit pour `CasaEngine.Tests` (filtre sans test, `Core`) et `MGUI.Tests` (filtre sans test) des maxima du même ordre que ceux de `proposal.md`, notés sous la tâche ; contrôle des règles de `Tools/check-docs.sh` sur les deux fichiers de `docs/`.
+- [x] ✅ 1.1 Ajouter `Tools/test-resources/watchdog.ps1` et `Tools/test-resources/run-test-groups.sh` (design D5), et écrire `docs/audits/testhost-user-object-exhaustion.md` (analyse de cause, tests touchés, mesures d'avant le correctif, expérience de preuve, hypothèses non établies) avec sa ligne dans `docs/audits/README.md`. Validation : le lanceur, sur le code non corrigé, reproduit pour `CasaEngine.Tests` (filtre sans test, `Core`) et `MGUI.Tests` (filtre sans test) des maxima du même ordre que ceux de `proposal.md`, notés sous la tâche ; contrôle des règles de `Tools/check-docs.sh` sur les deux fichiers de `docs/`.
+  - Fait : `watchdog.ps1` (colonne mémoire privée ajoutée), `run-test-groups.sh`, et `summarize-samples.py` qui résume un fichier de relevés. Sur le code non corrigé : 824 (`CasaEngine.Tests`, aucun test), 972 (`Core`), 195 (`MGUI.Tests`, aucun test), contre 878, 956 et 177 dans `proposal.md`.
+  - `Tools/check-docs.sh` complet non lancé (plus d'une heure) : contrôle ciblé des deux fichiers, liens et index, sans violation.
 - [ ] ⏳ 1.2 Journal de ressources par test, sur demande, dans `CasaEngine.Tests/Diagnostics/` (design D5). Validation : build de `CasaEngine.Tests` ; groupe `Core` lancé avec la demande : le CSV contient 23 lignes ; lancé sans : aucun fichier ; les deux résultats notés sous la tâche.
 
 ## 2. Correctif de CasaEngine.Tests
