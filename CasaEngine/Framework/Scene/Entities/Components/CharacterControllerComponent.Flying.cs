@@ -21,6 +21,10 @@ public partial class CharacterControllerComponent
     // Up component of the move intent, whose horizontal part is _moveIntent. Only the flying mode reads it.
     private float _moveIntentUp;
 
+    // Up components of the requested and of the running dash, whose horizontal parts are _dashRequestedDirection and _dashDirection.
+    private float _dashRequestedDirectionUp;
+    private float _dashDirectionUp;
+
     /// <summary>
     /// How the controller moves its entity: a state, like <see cref="ControlMode"/>, changed by <see cref="SetMovementMode"/> and
     /// loaded from <c>movement_mode</c>.
@@ -117,7 +121,87 @@ public partial class CharacterControllerComponent
         _moveIntentUp = Vector3.Dot(direction, up);
     }
 
-    // The mode changes: a requested dash is forgotten, a running one ends and its cooldown starts.
+    /// <summary>
+    /// Requests a dash in a direction of the world. In flight, the length of the direction does not matter, and a zero direction
+    /// means the move intent, then the velocity; the direction does not change until the end of the dash. In
+    /// <see cref="CharacterMovementMode.Walking"/>, this is <see cref="RequestDash(Vector2)"/> with the horizontal part of the direction.
+    /// </summary>
+    /// <returns>
+    /// False, and nothing changes, when the dash is disabled by the settings, running or cooling down, when the control mode is
+    /// <see cref="CharacterControlMode.Disabled"/>, or when there is no direction.
+    /// </returns>
+    public bool RequestDash(Vector3 direction)
+    {
+        GetMotionAxes(out var up, out var h1, out var h2);
+
+        if (MovementMode == CharacterMovementMode.Walking)
+        {
+            var horizontal = new Vector2(Vector3.Dot(direction, h1), -Vector3.Dot(direction, h2));
+            return (horizontal != Vector2.Zero || direction == Vector3.Zero) && RequestDash(horizontal);
+        }
+
+        if (!CanRequestDash())
+        {
+            return false;
+        }
+
+        if (direction == Vector3.Zero)
+        {
+            direction = WorldMoveIntent;
+        }
+
+        if (direction == Vector3.Zero)
+        {
+            direction = Velocity;
+        }
+
+        if (direction == Vector3.Zero)
+        {
+            return false;
+        }
+
+        direction.Normalize();
+        _dashRequested = true;
+        _dashRequestedDirection = new Vector2(Vector3.Dot(direction, h1), -Vector3.Dot(direction, h2));
+        _dashRequestedDirectionUp = Vector3.Dot(direction, up);
+        return true;
+    }
+
+    /// <summary>
+    /// Ends the dash of a flying character now: its speed is limited to <see cref="CharacterControllerSettings.FlyingDashExitSpeed"/> and
+    /// the cooldown starts. A dash that was requested and has not started yet is forgotten, without a cooldown.
+    /// </summary>
+    /// <returns>False, and nothing changes, when the character does not fly or has no dash.</returns>
+    public bool CancelDash()
+    {
+        if (MovementMode != CharacterMovementMode.Flying || (!IsDashing && !_dashRequested))
+        {
+            return false;
+        }
+
+        if (IsDashing)
+        {
+            Velocity = LimitToDashExitSpeed(Velocity);
+        }
+
+        AbandonDash();
+        return true;
+    }
+
+    private bool CanRequestDash()
+        => ControlMode != CharacterControlMode.Disabled
+            && _settings.DashSpeed > 0f
+            && _settings.DashDurationSeconds > 0f
+            && !IsDashing
+            && _dashCooldownRemainingSeconds <= 0f;
+
+    private Vector3 LimitToDashExitSpeed(Vector3 velocity)
+    {
+        var speed = velocity.Length();
+        return speed > _settings.FlyingDashExitSpeed ? velocity * (_settings.FlyingDashExitSpeed / speed) : velocity;
+    }
+
+    // Forgets the dash; a running one starts its cooldown. The velocity is not changed.
     private void AbandonDash()
     {
         if (IsDashing)
@@ -127,7 +211,9 @@ public partial class CharacterControllerComponent
 
         _dashRequested = false;
         _dashRequestedDirection = Vector2.Zero;
+        _dashRequestedDirectionUp = 0f;
         _dashDirection = Vector2.Zero;
+        _dashDirectionUp = 0f;
         _dashRemainingSeconds = 0f;
     }
 
@@ -136,13 +222,37 @@ public partial class CharacterControllerComponent
         _settings.Validate();
         MovementState = CharacterMovementState.Flying;
         _dashCooldownRemainingSeconds = Math.Max(0f, _dashCooldownRemainingSeconds - elapsedTime);
+        TryStartDash();
 
         var up = ResolveUp();
         var (h1, h2) = ResolveHorizontalAxes(up);
         var intent = h1 * _moveIntent.X - h2 * _moveIntent.Y + up * _moveIntentUp;
 
         var velocity = Velocity;
-        var displacement = IntegrateFlight(ref velocity, intent, elapsedTime);
+        var displacement = Vector3.Zero;
+        var flightTime = elapsedTime;
+        if (IsDashing)
+        {
+            var dashTime = Math.Min(elapsedTime, _dashRemainingSeconds);
+            velocity = (h1 * _dashDirection.X - h2 * _dashDirection.Y + up * _dashDirectionUp) * _settings.DashSpeed;
+            displacement = velocity * dashTime;
+            _dashRemainingSeconds -= dashTime;
+            flightTime -= dashTime;
+
+            if (_dashRemainingSeconds <= 0f)
+            {
+                // The dash ended flightTime seconds before the end of this update.
+                _dashDirection = Vector2.Zero;
+                _dashDirectionUp = 0f;
+                _dashCooldownRemainingSeconds = Math.Max(0f, _settings.DashCooldownSeconds - flightTime);
+                velocity = LimitToDashExitSpeed(velocity);
+            }
+        }
+
+        if (flightTime > 0f)
+        {
+            displacement += IntegrateFlight(ref velocity, intent, flightTime);
+        }
 
         var actualDisplacement = MoveWithCollisions(rootComponent, displacement, up, h1, h2, out var h1Curtailed, out var h2Curtailed, out var sweepHit, out var h1Obstacle, out var h2Obstacle);
 

@@ -76,7 +76,8 @@ There is no `LayerMask`: filtering goes through the channels of the collision pr
 | `SetMoveIntent(Vector3 direction)` | Same intent as a direction of the world. Only the flying mode uses its vertical part. An overload takes a `MoveIntentSource`. |
 | `SetMovementMode(CharacterMovementMode mode)` | Switches between walking and [flying](character-motion.md#flying-mode). |
 | `RequestJump()` | Requests a jump for the next possible resolution (remembered for `JumpBufferSeconds`). Ignored while flying. |
-| `RequestDash(Vector2 direction)` | Requests a horizontal dash and returns `true` if it is accepted; falls back to the current intent, then to the velocity, if the direction is zero. Refused if the dash is disabled (`DashSpeed` or `DashDurationSeconds` is zero), running, cooling down, in `Disabled` mode or without a direction. |
+| `RequestDash(Vector2 direction)` | Requests a horizontal dash and returns `true` if it is accepted; falls back to the current intent, then to the velocity, if the direction is zero. In flight, the dash has three dimensions ([Flying mode](character-motion.md#flying-mode)). Refused if the dash is disabled (`DashSpeed` or `DashDurationSeconds` is zero), running, cooling down, in `Disabled` mode or without a direction. |
+| `RequestDash(Vector3 direction)`, `CancelDash()` | Dash in a direction of the world, and its early end (flying mode only). |
 | `Stop()` | Cancels intent, jump, dash, timers, velocity, last displacements and contact report. |
 | `Move(Vector3 requestedDisplacement)` | Moves the character through the collision solver and returns the displacement actually applied; used by the root motion bridge. |
 | `Teleport(Vector3 position)` | Places the root without a sweep, then calls `Stop()`. An overload takes a triangle index (heading mode). |

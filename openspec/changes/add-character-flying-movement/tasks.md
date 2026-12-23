@@ -12,7 +12,7 @@ Branche dédiée créée depuis `main`. Builds : `dotnet build CasaEngine.MonoGa
   - Commit : `feat(character): add the movement mode and the flying settings`
 - [x] ✅ 1.2 Ajouter l'intention 3D, l'accélération exacte, les deux arrêts, l'état `Flying` et les transitions (décisions 2, 3, 5 et 9). Mettre à jour `character-motion.md` et `character-controller-features.md`. Validation : nouveau `CharacterControllerFlyingTests.cs`, qui couvre les scénarios de mode, d'intention, d'accélération et d'arrêt, l'égalité à 30, 60 et 144 mises à jour par seconde, et l'absence d'allocation ; tests ciblés et build verts.
   - Commit : `feat(character): fly with a three-dimensional intent`
-- [ ] ⏳ 1.3 Ajouter l'esquive 3D à direction fixe, son annulation et sa vitesse de sortie (décisions 3 à 5). Mettre à jour les mêmes guides. Validation : tests des scénarios d'esquive, de la fin au milieu d'une mise à jour, de la même distance aux trois cadences, et d'une trajectoire courbe faite par l'intention, identique au pas fixe ; tests existants de l'esquive au sol verts.
+- [x] ✅ 1.3 Ajouter l'esquive 3D à direction fixe, son annulation et sa vitesse de sortie (décisions 3 à 5). Mettre à jour les mêmes guides. Validation : tests des scénarios d'esquive, de la fin au milieu d'une mise à jour, de la même distance aux trois cadences, et d'une trajectoire courbe faite par l'intention, identique au pas fixe ; tests existants de l'esquive au sol verts.
   - Commit : `feat(character): dash in three dimensions while flying`
 
 ## 2. Collisions et état

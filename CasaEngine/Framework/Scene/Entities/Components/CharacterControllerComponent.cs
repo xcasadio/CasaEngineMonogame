@@ -74,7 +74,9 @@ public partial class CharacterControllerComponent : EntityComponent, IEntityPoli
         _coyoteTimeRemainingSeconds = other._coyoteTimeRemainingSeconds;
         _dashRequested = other._dashRequested;
         _dashRequestedDirection = other._dashRequestedDirection;
+        _dashRequestedDirectionUp = other._dashRequestedDirectionUp;
         _dashDirection = other._dashDirection;
+        _dashDirectionUp = other._dashDirectionUp;
         _dashRemainingSeconds = other._dashRemainingSeconds;
         _dashCooldownRemainingSeconds = other._dashCooldownRemainingSeconds;
         _groundInfo = other._groundInfo;
@@ -441,14 +443,20 @@ public partial class CharacterControllerComponent : EntityComponent, IEntityPoli
         _jumpBufferRemainingSeconds = Math.Max(0f, _settings.JumpBufferSeconds);
     }
 
+    /// <summary>
+    /// Requests a horizontal dash; a zero direction means the move intent, then the velocity. In flight, this is
+    /// <see cref="RequestDash(Vector3)"/> with a horizontal direction.
+    /// </summary>
+    /// <returns>False when the dash is refused.</returns>
     public bool RequestDash(Vector2 direction)
     {
-        if (ControlMode == CharacterControlMode.Disabled
-            || MovementMode == CharacterMovementMode.Flying
-            || _settings.DashSpeed <= 0f
-            || _settings.DashDurationSeconds <= 0f
-            || IsDashing
-            || _dashCooldownRemainingSeconds > 0f)
+        if (MovementMode == CharacterMovementMode.Flying)
+        {
+            GetMotionAxes(out _, out var h1, out var h2);
+            return RequestDash(h1 * direction.X - h2 * direction.Y);
+        }
+
+        if (!CanRequestDash())
         {
             return false;
         }
@@ -489,7 +497,9 @@ public partial class CharacterControllerComponent : EntityComponent, IEntityPoli
         _coyoteTimeRemainingSeconds = 0f;
         _dashRequested = false;
         _dashRequestedDirection = Vector2.Zero;
+        _dashRequestedDirectionUp = 0f;
         _dashDirection = Vector2.Zero;
+        _dashDirectionUp = 0f;
         _dashRemainingSeconds = 0f;
         _dashCooldownRemainingSeconds = 0f;
         Velocity = Vector3.Zero;
@@ -660,7 +670,9 @@ public partial class CharacterControllerComponent : EntityComponent, IEntityPoli
         _coyoteTimeRemainingSeconds = Math.Max(0f, stateSnapshot.CoyoteTimeRemainingSeconds);
         _dashRequested = stateSnapshot.DashRequested;
         _dashRequestedDirection = NormalizeDirection(stateSnapshot.DashRequestedDirection);
+        _dashRequestedDirectionUp = 0f;
         _dashDirection = NormalizeDirection(stateSnapshot.DashDirection);
+        _dashDirectionUp = 0f;
         _dashRemainingSeconds = Math.Max(0f, stateSnapshot.DashRemainingSeconds);
         _dashCooldownRemainingSeconds = Math.Max(0f, stateSnapshot.DashCooldownRemainingSeconds);
         _groundInfo = stateSnapshot.IsGrounded
@@ -959,7 +971,9 @@ public partial class CharacterControllerComponent : EntityComponent, IEntityPoli
 
         _dashRequested = false;
         _dashDirection = _dashRequestedDirection;
+        _dashDirectionUp = _dashRequestedDirectionUp;
         _dashRequestedDirection = Vector2.Zero;
+        _dashRequestedDirectionUp = 0f;
         _dashRemainingSeconds = _settings.DashDurationSeconds;
     }
 
