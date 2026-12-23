@@ -518,7 +518,7 @@ internal sealed class EditorViewportGizmoController : IDisposable
 
         if (leftJustPressed && !BeginHandleDragIfNeeded(ref mouseState))
         {
-            BeginManipulationIfNeeded();
+            BeginManipulationIfNeeded(new Vector2(mouseState.X, mouseState.Y));
         }
 
         if (selection.Pick == ViewportSelectionPick.OnPress)
@@ -776,7 +776,7 @@ internal sealed class EditorViewportGizmoController : IDisposable
         _gizmo?.Gizmo.RefreshPresentation();
     }
 
-    private void BeginManipulationIfNeeded()
+    private void BeginManipulationIfNeeded(Vector2 pointer)
     {
         if (_gizmo == null
             || _gizmo.Gizmo.ActiveAxis == GizmoAxis.None
@@ -785,6 +785,7 @@ internal sealed class EditorViewportGizmoController : IDisposable
             return;
         }
 
+        _gizmo.Gizmo.StartDrag(pointer);
         _activeManipulation = new ManipulationSession(
             BuildManipulationDescription(_gizmo.Gizmo.ActiveMode, _gizmo.CurrentSelection.Count),
             CaptureSelectionSnapshots(_gizmo.CurrentSelection));

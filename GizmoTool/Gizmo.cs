@@ -391,9 +391,9 @@ public class Gizmo : IDisposable
     }
 
     /// <summary>
-    /// Starts a translation drag of <see cref="ActiveAxis"/> at the pointer position of the press. The deltas and the snap remainder
-    /// of the previous drag are forgotten, and the first move is measured from here: without it, the first step of the pointer is
-    /// lost, and the distance depends on the frame rate.
+    /// Starts a drag of <see cref="ActiveAxis"/> at the pointer position of the press. The deltas and the snap remainder of the
+    /// previous drag are forgotten, and the first move or scale step is measured from here: without it, the first step of the
+    /// pointer is lost, and the distance depends on the frame rate.
     /// </summary>
     public void StartDrag(Vector2 mousePosition)
     {
