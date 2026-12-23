@@ -8,7 +8,9 @@ public readonly record struct CharacterControllerInputSnapshot(
     Vector2 MoveIntent,
     bool JumpRequested,
     bool DashRequested,
-    Vector2 DashDirection)
+    Vector2 DashDirection,
+    float MoveIntentUp = 0f,
+    float DashDirectionUp = 0f)
 {
     public JObject Save()
     {
@@ -18,6 +20,8 @@ public readonly record struct CharacterControllerInputSnapshot(
             ["jump_requested"] = JumpRequested,
             ["dash_requested"] = DashRequested,
             ["dash_direction"] = SaveVector2(DashDirection),
+            ["move_intent_up"] = MoveIntentUp,
+            ["dash_direction_up"] = DashDirectionUp,
         };
     }
 
@@ -29,7 +33,9 @@ public readonly record struct CharacterControllerInputSnapshot(
             element["move_intent"]?.GetVector2() ?? Vector2.Zero,
             element["jump_requested"]?.Value<bool>() ?? false,
             element["dash_requested"]?.Value<bool>() ?? false,
-            element["dash_direction"]?.GetVector2() ?? Vector2.Zero);
+            element["dash_direction"]?.GetVector2() ?? Vector2.Zero,
+            element["move_intent_up"]?.Value<float>() ?? 0f,
+            element["dash_direction_up"]?.Value<float>() ?? 0f);
     }
 
     private static JObject SaveVector2(Vector2 value)

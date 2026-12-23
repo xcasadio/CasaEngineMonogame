@@ -178,7 +178,11 @@ public partial class CharacterControllerComponent : EntityComponent, IEntityPoli
         GroundSlopeAngle,
         LastCollisionHit,
         LastRequestedDisplacement,
-        LastActualDisplacement);
+        LastActualDisplacement,
+        MovementMode,
+        WorldMoveIntent,
+        Vector3.Dot(Velocity, ResolveUp()),
+        IsDashing);
 
     public void ApplyEntityPolicyDefaults(Entity owner, ref EntityPolicyDefaultsBuilder defaults)
     {
@@ -610,12 +614,19 @@ public partial class CharacterControllerComponent : EntityComponent, IEntityPoli
             _moveIntent,
             _jumpRequested,
             _dashRequested,
-            _dashRequestedDirection);
+            _dashRequestedDirection,
+            _moveIntentUp,
+            _dashRequestedDirectionUp);
     }
 
     public void ApplyInputSnapshot(CharacterControllerInputSnapshot inputSnapshot)
     {
         SetMoveIntent(inputSnapshot.MoveIntent, MoveIntentSource.Player);
+        GetMotionAxes(out var up, out var h1, out var h2);
+        if (inputSnapshot.MoveIntentUp != 0f)
+        {
+            SetMoveIntent(WorldMoveIntent + up * inputSnapshot.MoveIntentUp, MoveIntentSource.Player);
+        }
 
         if (inputSnapshot.JumpRequested)
         {
@@ -624,7 +635,14 @@ public partial class CharacterControllerComponent : EntityComponent, IEntityPoli
 
         if (inputSnapshot.DashRequested)
         {
-            RequestDash(inputSnapshot.DashDirection);
+            if (inputSnapshot.DashDirectionUp != 0f)
+            {
+                RequestDash(h1 * inputSnapshot.DashDirection.X - h2 * inputSnapshot.DashDirection.Y + up * inputSnapshot.DashDirectionUp);
+            }
+            else
+            {
+                RequestDash(inputSnapshot.DashDirection);
+            }
         }
     }
 
@@ -654,7 +672,11 @@ public partial class CharacterControllerComponent : EntityComponent, IEntityPoli
             _lastActualDisplacement,
             _currentTriangleId,
             CurrentHeading,
-            _moveIntentSource);
+            _moveIntentSource,
+            MovementMode,
+            _moveIntentUp,
+            _dashRequestedDirectionUp,
+            _dashDirectionUp);
     }
 
     public void RestoreStateSnapshot(CharacterControllerStateSnapshot stateSnapshot)
@@ -667,19 +689,17 @@ public partial class CharacterControllerComponent : EntityComponent, IEntityPoli
         }
 
         ControlMode = stateSnapshot.ControlMode;
+        MovementMode = stateSnapshot.MovementMode;
         MovementState = stateSnapshot.MovementState;
         Velocity = stateSnapshot.Velocity;
-        _moveIntent = NormalizeDirection(stateSnapshot.MoveIntent);
-        _moveIntentUp = 0f;
+        RestoreDirection(stateSnapshot.MoveIntent, stateSnapshot.MoveIntentUp, out _moveIntent, out _moveIntentUp);
         _moveIntentSource = stateSnapshot.MoveIntentSource;
         _jumpRequested = stateSnapshot.JumpRequested;
         _jumpBufferRemainingSeconds = Math.Max(0f, stateSnapshot.JumpBufferRemainingSeconds);
         _coyoteTimeRemainingSeconds = Math.Max(0f, stateSnapshot.CoyoteTimeRemainingSeconds);
         _dashRequested = stateSnapshot.DashRequested;
-        _dashRequestedDirection = NormalizeDirection(stateSnapshot.DashRequestedDirection);
-        _dashRequestedDirectionUp = 0f;
-        _dashDirection = NormalizeDirection(stateSnapshot.DashDirection);
-        _dashDirectionUp = 0f;
+        RestoreDirection(stateSnapshot.DashRequestedDirection, stateSnapshot.DashRequestedDirectionUp, out _dashRequestedDirection, out _dashRequestedDirectionUp);
+        RestoreDirection(stateSnapshot.DashDirection, stateSnapshot.DashDirectionUp, out _dashDirection, out _dashDirectionUp);
         _dashRemainingSeconds = Math.Max(0f, stateSnapshot.DashRemainingSeconds);
         _dashCooldownRemainingSeconds = Math.Max(0f, stateSnapshot.DashCooldownRemainingSeconds);
         _groundInfo = stateSnapshot.IsGrounded
@@ -994,14 +1014,29 @@ public partial class CharacterControllerComponent : EntityComponent, IEntityPoli
         return IsGrounded || _coyoteTimeRemainingSeconds > 0f;
     }
 
-    private static Vector2 NormalizeDirection(Vector2 direction)
+    // A direction of the snapshot, brought back to length 1 when it is longer.
+    private static void RestoreDirection(Vector2 horizontal, float vertical, out Vector2 restoredHorizontal, out float restoredVertical)
     {
-        if (direction.LengthSquared() > 1f)
+        if (vertical == 0f)
         {
-            direction.Normalize();
+            if (horizontal.LengthSquared() > 1f)
+            {
+                horizontal.Normalize();
+            }
+        }
+        else
+        {
+            var direction = new Vector3(horizontal, vertical);
+            if (direction.LengthSquared() > 1f)
+            {
+                direction.Normalize();
+                horizontal = new Vector2(direction.X, direction.Y);
+                vertical = direction.Z;
+            }
         }
 
-        return direction;
+        restoredHorizontal = horizontal;
+        restoredVertical = vertical;
     }
 
     private static Vector3 NormalizeGroundNormal(Vector3 normal, Vector3 up)

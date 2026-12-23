@@ -98,6 +98,8 @@ A flying character moves in three dimensions, without gravity nor ground ([ADR-0
 
 **Knowing that a movement is blocked.** After each update, `LastContact.SweepHit` says whether a volume was touched and `LastContact.ContactNormal` gives its normal, the one most opposed to the requested displacement when there are several. A character that pushes gets its contact at every update. The engine does not decide what "blocked" means: a usual rule is a contact, and little velocity left in the wanted direction. A knockback may stop at the first contact, a dash may accept to slide. The obstacles of the game probe are in `H1Obstacle` and `H2Obstacle`, without a normal.
 
+**Saved states.** `CaptureStateSnapshot` and `CaptureInputSnapshot` hold the movement mode (state only) and the three-dimensional intent and dash. A snapshot saved before the flying mode existed loads as `Walking`.
+
 **Landing** is a decision of the game: read a contact whose normal points up, then call `SetMovementMode(CharacterMovementMode.Walking)`.
 
 **Update rate.** An update integrates the motion exactly: with constant orders and nothing in the way, the character is at the same place at 30, 60 or 144 updates per second. Orders that change all the time, such as a curve around a target, are different: they change once per update, so the path depends on the rate. Set `World.CharacterMotion.FixedTimeStep` (or `character_motion_fixed_step` in the world file) and give the orders in `BeforeStep`; the path is then identical at every frame rate. This setting changes the step of every character of the world. To draw the movement smoothly between two steps, use the render interpolation ([ADR-0350](../decisions/0350-logic-steps-are-drawn-interpolated.md)). The walking modes do not have the exact integration.
@@ -150,7 +152,7 @@ Footprint and triangle mover modes only. With `IsVerticalOwnedExternally` true, 
 
 ### Companion components
 
-- `CharacterControllerAnimationBridgeComponent`: each step, builds `CharacterControllerLocomotionAnimationData` from the controller (`LocomotionData`) for the animation side.
+- `CharacterControllerAnimationBridgeComponent`: each step, builds `CharacterControllerLocomotionAnimationData` from the controller (`LocomotionData`) for the animation side. `IsFlying`, `IsDashing`, `Speed` and `VerticalSpeed` describe a flight; while flying, `MoveDirection` has three dimensions and `NormalizedSpeed` is the speed over `MaxFlyingSpeed`.
 - `CharacterControllerRootMotionBridgeComponent`: applies the root motion delta of an animated mesh through `Move`, so it goes through the collision solver (see the limitation D1 below for the heading mode).
 - `CharacterControllerRagdollBridgeComponent`: `EnterRagdoll` / exit transition; it is not driven by the system, you call it.
 - `CharacterControllerMoveToDriverComponent`: an older driver of the same job as `MoveTo`; hidden from the editor (`[Browsable(false)]`). Prefer `MoveTo`.

@@ -23,7 +23,7 @@ Branche dédiée créée depuis `main`. Builds : `dotnet build CasaEngine.MonoGa
   - corps incliné, sonde d'obstacles, vol au-dessus du vide avec un champ de collision ;
   - aucune allocation ; tests ciblés et build verts.
   - Commit : `feat(character): resolve collisions while flying`
-- [ ] ⏳ 2.2 Compléter les données d'animation et les instantanés (décision 9), avec leur documentation. Validation : tests des données en montée, en esquive et en marche ; aller-retour d'un état capturé pendant une esquive ; lecture d'un ancien instantané ; tests ciblés et build verts.
+- [x] ✅ 2.2 Compléter les données d'animation et les instantanés (décision 9), avec leur documentation. Validation : tests des données en montée, en esquive et en marche ; aller-retour d'un état capturé pendant une esquive ; lecture d'un ancien instantané ; tests ciblés et build verts.
   - Commit : `feat(character): expose the flying state to animations and snapshots`
 
 ## 3. Éditeur

@@ -17,8 +17,16 @@ public readonly struct CharacterControllerDebugSnapshot
         float groundSlopeAngle,
         HitResult lastCollisionHit,
         Vector3 lastRequestedDisplacement,
-        Vector3 lastActualDisplacement)
+        Vector3 lastActualDisplacement,
+        CharacterMovementMode movementMode = CharacterMovementMode.Walking,
+        Vector3 worldMoveIntent = default,
+        float verticalSpeed = 0f,
+        bool isDashing = false)
     {
+        MovementMode = movementMode;
+        WorldMoveIntent = worldMoveIntent;
+        VerticalSpeed = verticalSpeed;
+        IsDashing = isDashing;
         ControlMode = controlMode;
         MovementState = movementState;
         Velocity = velocity;
@@ -35,11 +43,21 @@ public readonly struct CharacterControllerDebugSnapshot
 
     public CharacterControlMode ControlMode { get; }
 
+    public CharacterMovementMode MovementMode { get; }
+
     public CharacterMovementState MovementState { get; }
 
     public Vector3 Velocity { get; }
 
+    /// <summary>Part of <see cref="Velocity"/> along the up axis of the controller.</summary>
+    public float VerticalSpeed { get; }
+
+    public bool IsDashing { get; }
+
     public Vector2 MoveIntent { get; }
+
+    /// <summary>The move intent as a direction of the world (<see cref="CharacterControllerComponent.WorldMoveIntent"/>).</summary>
+    public Vector3 WorldMoveIntent { get; }
 
     public bool IsGrounded { get; }
 
