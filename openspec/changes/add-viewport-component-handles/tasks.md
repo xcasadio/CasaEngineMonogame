@@ -140,11 +140,12 @@ E1 désigne le changement `add-spline-asset`. Ses tâches 1.2, 2.1 et 2.3 suffis
 
 ## F. Commandes distantes
 
-- [ ] ⏳ F.1 Écrire les six commandes de la décision 11 contre une petite interface `IEditorRemoteHandleHost`, sans les brancher.
+- [x] ✅ F.1 Écrire les six commandes de la décision 11 contre une petite interface `IEditorRemoteHandleHost`, sans les brancher.
   - Dépend de : A.1.
   - Fichiers : `CasaEngine.Editor/Remote/EditorRemoteHandleCommands.cs`, `CasaEngine.Editor/Remote/IEditorRemoteHandleHost.cs`, `CasaEngine.Tests/Editor/Remote/EditorRemoteHandleCommandsTests.cs`.
   - Validation : build ; tests avec un hôte factice : réponses, arguments manquants ou en trop, `position` et `delta` ensemble refusés, nombre non fini refusé, geste absent, refus pendant Play.
   - Commit : `feat(editor): add remote commands for viewport handles`
+  > Validation (2026-12-23) : builds sans erreur ; 30 tests de `EditorRemoteHandleCommandsTests` réussis avec un hôte factice. Les commandes ne sont pas encore branchées (F.2). Un argument inconnu est refusé.
 - [ ] ⏳ F.2 Brancher les commandes dans l'éditeur et mettre à jour leur document (55 commandes deviennent 61, si E2 et E4 n'en ont pas ajouté avant).
   - Dépend de : F.1, E.3. E4 5.6 attend cette tâche.
   - Fichiers : `CasaEngine.Editor/Remote/EditorRemoteControl.cs`, `CasaEngine.Editor/GameEditor.Remote.cs`, `docs/editor/editor-remote-control.md`, `docs/architecture/remote-control-and-automation.md`.
