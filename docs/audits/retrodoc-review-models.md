@@ -363,3 +363,29 @@ Doublon déjà consigné : les états de fusion additif et soustractif de `Skinn
 - Hypothèses PSX (H) : 0
 - Doublons constatés (X) : 6
 - Doublons candidats (C) : 2
+- Défauts ajoutés le 2026-12-23, partie 8 (D16 à D17) : 2 (1 majeur, 1 question)
+
+## 8. Défauts ajoutés pendant la vérification des documents
+
+- Origine : défauts de code trouvés pendant la rédaction et la vérification des documents du système (tâche 4.26), absents des parties 1 à 3. Ils sont consignés ici sur décision de l'auteur (`design.md`, D26).
+- Méthode : chaque entrée vient du rapport d'un agent `doc-verifier` en opus, en lecture seule, qui en a relu la preuve dans le code à `b254d97dd`. Le coordinateur l'a recopiée sans en changer le fond. Aucun build ni test n'a été lancé pour cet ajout.
+
+### D16 — `skinning_mode_selection` est lu par `SkinnedMeshComponent.Load` mais jamais écrit : le mode de skinning d'un composant est perdu à la sauvegarde
+- Gravité : majeur (AGENTS.md §9.7, format lu et écrit de façon asymétrique ; un réglage modifiable est perdu à la sauvegarde. Classé majeur et non bloquant parce que l'édition dans la grille n'a pas été vue à l'écran)
+- Fichier : `CasaEngine.EditorServices/EditorEntityJsonSerializer.cs:885-891`
+- Symbole : `EditorEntityJsonSerializer.SaveSkinnedMeshComponent`, `SkinnedMeshComponent.Load`, `SkinnedMeshComponent.SkinningModeSelection`
+- Preuve : `SaveSkinnedMeshComponent` n'écrit que `SaveSceneComponent`, `SavePrimitiveComponentFlags` et `node.Add("skinned_mesh_id", …)` (lignes 887-890). `SkinnedMeshComponent.Load` lit `skinning_mode_selection`, en entier ou en nom (`SkinnedMeshComponent.cs:492-510`). `rg "skinning_mode_selection"` hors de `docs/` et `openspec/` ne trouve que `SkinnedMeshComponent.cs`. La propriété n'a pas `[SerializedProperty]` (`rg` : 0), donc `EditorSerializedPropertyWriter` ne l'écrit pas non plus.
+- Faits : la propriété est publique et modifiable, avec `[DefaultValue]` et sans `[Browsable(false)]` (`SkinnedMeshComponent.cs:78-83`). Le constructeur de copie la recopie (ligne 321). Aucun fichier `.world` ni `.entity` du dépôt ne contient la clé. Après une sauvegarde, puis un rechargement, le composant revient à `RiggedModelDefault`.
+- Hypothèses : la propriété apparaît dans la section générique de `TransformComponentEditor` (`ComponentEditorRegistry.cs:18`) ; cela n'a pas été vu à l'écran.
+
+### D17 — `RootMotionMode` d'un `SkinnedMeshComponent` n'est ni lu ni écrit dans un fichier de monde ou d'entité
+- Gravité : question (le code ne dit pas si ce réglage doit être une donnée du monde ou rester posé par le code)
+- Fichier : `CasaEngine/Framework/Scene/Entities/Components/SkinnedMeshComponent.cs:64-76, 483-511`
+- Symbole : `SkinnedMeshComponent.RootMotionMode`, `SkinnedMeshComponent.Load`, `EditorEntityJsonSerializer.SaveSkinnedMeshComponent`
+- Preuve :
+  - `Load` ne lit que `skinned_mesh_id` et `skinning_mode_selection` (lignes 487-510).
+  - `SaveSkinnedMeshComponent` n'écrit pas ce réglage (`EditorEntityJsonSerializer.cs:885-891`).
+  - `rg "root_motion"` ne trouve aucune clé dans les sources.
+  - Les seuls écrivains de `RootMotionMode` sont du code : `AnimationBlendDemo.cs:323, 367, 515`, `AnimationClipPreviewPanel.cs:763`, `CharacterControllerRootMotionBridgeComponent.cs:63-65`.
+- Faits : la propriété est publique, sans `[Browsable(false)]`, et le constructeur de copie la recopie (ligne 320). Un composant rechargé repart en `Observe` (ligne 27). `retrodoc-review-skeletal-animation.md` n'a pas d'entrée sur ce point (D4 et X4 portent sur l'application du root motion, pas sur sa sauvegarde).
+- Hypothèses : le réglage est visible et modifiable dans la grille générique de l'éditeur, ce qui en ferait une perte à la sauvegarde comme D16 ; non vérifié à l'écran.
