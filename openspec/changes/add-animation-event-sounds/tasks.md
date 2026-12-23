@@ -6,9 +6,11 @@ Préalable rempli le 2026-12-23 : les questions Q1 à Q12 de `design.md` ont une
 
 ## 1. Caractérisation et données
 
-- [ ] ⏳ 1.1 Écrire des tests de caractérisation du franchissement actuel, sans changer le code : événement à l'instant 0 d'un clip qui boucle, événement à la durée exacte, lecture arrière d'un état qui boucle qui franchit un tour, cross-fade (événement du clip cible non signalé, signalé au tour suivant), graphe (rien), `Seek` (rien). Un comportement qui contredit `design.md` (Context) ou la spec arrête la tâche en ⚠️ avec la question.
+- [x] ✅ 1.1 Écrire des tests de caractérisation du franchissement actuel, sans changer le code : événement à l'instant 0 d'un clip qui boucle, événement à la durée exacte, lecture arrière d'un état qui boucle qui franchit un tour, cross-fade (événement du clip cible non signalé, signalé au tour suivant), graphe (rien), `Seek` (rien). Un comportement qui contredit `design.md` (Context) ou la spec arrête la tâche en ⚠️ avec la question.
 
   Validation : nouveaux tests dans `CasaEngine.Tests/Animation/AnimationControllerTests.cs` verts ; build `CasaEngine.MonoGame.sln`.
+
+  Résultat : 8 tests de caractérisation verts (47 tests du fichier verts), build `CasaEngine.MonoGame.sln` sans erreur. Constats, conformes au Context de `design.md` : un événement à l'instant 0 n'est jamais signalé ; en lecture arrière, un état qui boucle et franchit un tour signale les intervalles « avant » (`(0,2 ; 1]` puis `(0 ; 0,9]`), pas les événements franchis en arrière ; un état sans franchissement de tour ne signale rien en arrière.
 
 - [ ] ⏳ 1.2 Ajouter `AnimationEventSound` et la propriété `Sound` (en `init`, null par défaut) à `AnimationEventKeyframe` et à `AnimationEventAsset` ; lire et écrire la clé `sound` dans `AnimationEventAssetJsonSerializer` (clés par défaut non écrites, erreurs de format par clé) ; recopier `Sound` dans `AnimationAssetDataConverter` (deux sens), `AnimationClipCompressor`, `AnimationClip.WithLoopPeriod` et `RetargetProcessor` (os résolu par nom dans le squelette cible) ; validation au chargement (D4, exigence « Validation du son d'un événement »).
 

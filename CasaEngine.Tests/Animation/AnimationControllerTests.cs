@@ -252,6 +252,171 @@ public class AnimationControllerTests
         Assert.Equal(new[] { "LoopEvent", "EndEvent", "LoopEvent" }, triggeredEvents);
     }
 
+    // Characterization of the event crossing rules (add-animation-event-sounds, task 1.1): these tests pin what the
+    // controller does today, they do not state a wanted behaviour.
+
+    [Fact]
+    public void Update_NeverDispatchesAnEventAtTimeZero_OfALoopingClip()
+    {
+        var skeleton = CreateSkeleton();
+        var clip = CreateClip(skeleton, "Events", Vector3.Zero, Vector3.Zero, CreateNamedEventTrack((0f, "Start")));
+        var controller = new AnimationController(skeleton);
+        var triggeredEvents = RecordEventNames(controller);
+
+        controller.Play(clip, loop: true);
+        controller.Update(0.5f);
+        controller.Update(0.6f);
+        controller.Update(2f);
+
+        Assert.Empty(triggeredEvents);
+    }
+
+    [Fact]
+    public void Update_DispatchesAnEventAtTheExactDuration_OncePerTurnOfALoopingClip()
+    {
+        var skeleton = CreateSkeleton();
+        var clip = CreateClip(skeleton, "Events", Vector3.Zero, Vector3.Zero, CreateNamedEventTrack((1f, "End")));
+        var controller = new AnimationController(skeleton);
+        var triggeredEvents = RecordEventNames(controller);
+
+        controller.Play(clip, loop: true);
+        controller.Update(0.5f);
+        Assert.Empty(triggeredEvents);
+
+        controller.Update(0.75f);
+        Assert.Equal(new[] { "End" }, triggeredEvents);
+
+        controller.Update(1f);
+        Assert.Equal(new[] { "End", "End" }, triggeredEvents);
+    }
+
+    [Fact]
+    public void Update_DispatchesAnEventAtTheExactDuration_WhenANonLoopingClipReachesItsEnd()
+    {
+        var skeleton = CreateSkeleton();
+        var clip = CreateClip(skeleton, "Events", Vector3.Zero, Vector3.Zero, CreateNamedEventTrack((1f, "End")));
+        var controller = new AnimationController(skeleton);
+        var triggeredEvents = RecordEventNames(controller);
+
+        controller.Play(clip, loop: false);
+        controller.Update(1.5f);
+        controller.Update(1f);
+
+        Assert.Equal(new[] { "End" }, triggeredEvents);
+    }
+
+    [Fact]
+    public void Update_BackwardWithinOneTurnOfALoopingClip_DispatchesNothing()
+    {
+        var skeleton = CreateSkeleton();
+        var clip = CreateClip(skeleton, "Events", Vector3.Zero, Vector3.Zero, CreateNamedEventTrack((0.5f, "Middle")));
+        var controller = new AnimationController(skeleton);
+        var triggeredEvents = RecordEventNames(controller);
+
+        controller.Play(clip, loop: true, speed: -1f);
+        controller.Seek(0.6f);
+        controller.Update(0.2f);
+
+        Assert.Equal(0.4f, controller.CurrentState!.TimeSeconds, 4);
+        Assert.Empty(triggeredEvents);
+    }
+
+    [Fact]
+    public void Update_BackwardAcrossATurnOfALoopingClip_DispatchesThroughTheForwardRanges()
+    {
+        var skeleton = CreateSkeleton();
+        var clip = CreateClip(
+            skeleton,
+            "Events",
+            Vector3.Zero,
+            Vector3.Zero,
+            CreateNamedEventTrack((0.1f, "A"), (0.5f, "B"), (0.8f, "C")));
+        var controller = new AnimationController(skeleton);
+        var triggeredEvents = RecordEventNames(controller);
+
+        controller.Play(clip, loop: true, speed: -1f);
+        controller.Seek(0.2f);
+        controller.Update(0.3f);
+
+        // Time goes from 0.2 to -0.1 (0.9 wrapped): the controller dispatches (0.2, 1] then (0, 0.9], as for a
+        // forward step, instead of the events crossed backward (A only).
+        Assert.Equal(new[] { "B", "C", "A", "B", "C" }, triggeredEvents);
+    }
+
+    [Fact]
+    public void CrossFade_DoesNotDispatchTheTargetClipEvents_UntilTheTargetIsCurrent()
+    {
+        var skeleton = CreateSkeleton();
+        var source = CreateClip(skeleton, "Source", Vector3.Zero, Vector3.Zero);
+        var target = CreateClip(skeleton, "Target", Vector3.Zero, Vector3.Zero, CreateNamedEventTrack((0.2f, "Step")));
+        var controller = new AnimationController(skeleton);
+        var triggeredEvents = RecordEventNames(controller);
+
+        controller.Play(source, loop: true);
+        controller.CrossFade(target, 0.5f, loop: true);
+        controller.Update(0.25f);
+        controller.Update(0.25f);
+
+        Assert.False(controller.IsCrossFading);
+        Assert.Equal("Target", controller.CurrentState!.Clip.Name);
+        Assert.Empty(triggeredEvents);
+
+        controller.Update(0.6f);
+        Assert.Empty(triggeredEvents);
+
+        controller.Update(0.2f);
+        Assert.Equal(new[] { "Step" }, triggeredEvents);
+    }
+
+    [Fact]
+    public void PlayGraph_DispatchesNoClipEvent()
+    {
+        var skeleton = CreateSkeleton();
+        var clip = CreateClip(skeleton, "Events", Vector3.Zero, Vector3.Zero, CreateNamedEventTrack((0.25f, "Footstep")));
+        var controller = new AnimationController(skeleton);
+        var triggeredEvents = RecordEventNames(controller);
+
+        controller.PlayGraph(new AnimationClipNode(clip, loop: true));
+        controller.Update(0.5f);
+        controller.Update(1f);
+        controller.Advance(0.5f);
+
+        Assert.Empty(triggeredEvents);
+    }
+
+    [Fact]
+    public void Seek_PastAnEvent_ThenUpdate_DoesNotDispatchTheSkippedEvent()
+    {
+        var skeleton = CreateSkeleton();
+        var clip = CreateClip(skeleton, "Events", Vector3.Zero, Vector3.Zero, CreateNamedEventTrack((0.25f, "Footstep")));
+        var controller = new AnimationController(skeleton);
+        var triggeredEvents = RecordEventNames(controller);
+
+        controller.Play(clip, loop: false);
+        controller.Seek(0.5f);
+        controller.Update(0.1f);
+
+        Assert.Empty(triggeredEvents);
+    }
+
+    private static AnimationEventTrack CreateNamedEventTrack(params (float TimeSeconds, string Name)[] events)
+    {
+        var keyframes = new AnimationEventKeyframe[events.Length];
+        for (var index = 0; index < events.Length; index++)
+        {
+            keyframes[index] = new AnimationEventKeyframe(events[index].TimeSeconds, events[index].Name);
+        }
+
+        return new AnimationEventTrack(keyframes);
+    }
+
+    private static List<string> RecordEventNames(AnimationController controller)
+    {
+        var triggeredEvents = new List<string>();
+        controller.AnimationEventTriggered += keyframe => triggeredEvents.Add(keyframe.EventName);
+        return triggeredEvents;
+    }
+
     [Fact]
     public void PlayGraph_AdvancesRuntimeNodesAndEvaluatesOutputPose()
     {
