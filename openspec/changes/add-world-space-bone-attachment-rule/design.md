@@ -44,11 +44,11 @@ Soit `C` la matrice qu'a aujourd'hui l'attache (`WorldMatrixWithScale` actuel : 
 - échelle du monde : `LocalScale` si `AbsoluteScale`, sinon l'échelle décomposée de `C` ;
 - `WorldMatrixWithScale` = `S × R × T(p)` ; `WorldMatrixNoParentScale` = la même (rien ne vient d'un parent quand l'échelle est du monde ; sinon, comme aujourd'hui, la matrice sans échelle de parent) ; `WorldMatrixNoScale` = `R × T(p)`.
 
-La position `p` est prise sur la chaîne avec échelle dans les trois matrices (voir Q3). Sans aucune des deux règles, le calcul actuel est gardé tel quel, sans décomposition ajoutée. La décomposition se fait sur des structures, sans allocation. Limite : la décomposition d'une chaîne qui mêle rotation et échelle non uniforme n'est pas exacte (cisaillement) ; elle n'intervient que pour un canal qui n'est pas du monde.
+La position `p` est prise sur la chaîne avec échelle dans les trois matrices (voir Q3). Précision de l'implémentation (tâche 2.1) : la rotation d'un canal qui n'est pas du monde est lue sur la chaîne sans échelle (`WorldMatrixNoScale` actuel), rotation pure, dont la décomposition est exacte ; elle est égale à la rotation décomposée de `C` quand les échelles de la chaîne sont uniformes. L'échelle de `WorldMatrixNoParentScale` est `LocalScale`, ce que donne déjà la décomposition de la matrice actuelle sans échelle de parent. Sans aucune des deux règles, le calcul actuel est gardé tel quel, sans décomposition ajoutée. La décomposition se fait sur des structures, sans allocation. Limite : la décomposition d'une chaîne qui mêle rotation et échelle non uniforme n'est pas exacte (cisaillement) ; elle n'intervient que pour un canal qui n'est pas du monde.
 
 ### 3. Mode face à la caméra appliqué au vidage, par vue
 
-Une propriété `Billboard` de `StaticSpriteComponent`, énumération `SpriteBillboardMode` (`None` par défaut, `FaceCamera`), clé `billboard` (nom de la valeur, comme `blend_mode`). `Submit` passe le mode avec l'entrée ; au vidage, sur chaque chemin qui pose `World`, la rotation de la matrice est remplacée par la rotation du monde de la caméra de la vue (l'inverse de la rotation de `frame.View`), l'échelle et la translation décomposées de la matrice du monde étant gardées.
+Une propriété `Billboard` de `StaticSpriteComponent`, énumération `SpriteBillboardMode` (`None` par défaut, `FaceCamera`), clé `billboard` (nom de la valeur, comme `blend_mode`). `Submit` passe le mode avec l'entrée ; au vidage, sur chaque chemin qui pose `World`, la rotation de la matrice est remplacée par la rotation du monde de la caméra de la vue (l'inverse de la rotation de `frame.View`), l'échelle et la translation décomposées de la matrice du monde étant gardées. Précision (tâche 1.1 b) : l'entrée garde `QuadMatrix × monde`, où `QuadMatrix` porte le décalage de l'origine du sprite ; le remplacement porte donc sur la matrice du monde du composant (échelle par la longueur de ses axes, comme le mode qui garde l'échelle de Godot, et translation), puis `QuadMatrix` est appliquée devant. Une entrée face à la caméra avec le texel d'écran calcule sa grille par sa matrice de dessin, pas par la chaîne du composant (tâche 1.1 c).
 
 - Alternative : remplacer la rotation dans `Submit`. Écartée : la rotation dépendrait de la caméra au moment de la soumission, pas de la vue dessinée.
 - Alternative : demander au code de jeu de poser la rotation de la caméra à chaque image. C'est ce que le moteur doit éviter (voir « Why »).
@@ -71,7 +71,7 @@ Inchangé : les matrices sont calculées à la lecture ; une lecture faite avant
 
 ## Migration Plan
 
-Additif : aucune migration. Retrait : supprimer les propriétés ; les fichiers qui portent les nouvelles clés seraient alors refusés par les lecteurs stricts (`billboard`) ou ignorés (propriétés sérialisées), à vérifier en 1.1.
+Additif : aucune migration. Retrait : supprimer les propriétés ; les fichiers qui portent les nouvelles clés seraient alors ignorés : `StaticSpriteComponent.Load` ne lit que ses clés et `SerializedProperties.Load` que les propriétés marquées (vérifié en 1.1 a).
 
 ## Open Questions
 
@@ -83,3 +83,14 @@ Additif : aucune migration. Retrait : supprimer les propriétés ; les fichiers 
 | Q4 | Modes du sprite : (a) `None` et `FaceCamera` ; (b) aussi un mode à axe vertical fixe (`BILLBOARD_FIXED_Y` de Godot). | **(a)** : besoin exprimé ; (b) s'ajoute à l'énumération sans changer le format. |
 | Q5 | Le mode face à la caméra garde-t-il une rotation propre du sprite dans le plan de l'image (roulis) ? | **Non** : comme Godot, la rotation du sprite est remplacée en entier ; un roulis se proposera s'il est demandé. |
 | Q6 | Inclure le mode face à la caméra dans ce changement ou le proposer à part. | **L'inclure** : avec la règle du monde, il couvre le besoin sans que le code de jeu recopie la rotation de la caméra à chaque image ; il est indépendant et ses tâches sont séparées (section 3 de `tasks.md`). |
+
+## Réponses de l'auteur
+
+Le 2026-12-23, l'auteur a approuvé et lancé le changement avec les recommandations :
+
+- Q1 : (a), la règle est portée par `BoneAttachmentComponent` seulement.
+- Q2 : (a), deux booléens additifs `absolute_rotation` et `absolute_scale`, faux par défaut.
+- Q3 : (a), la position réelle de l'os, prise sur la chaîne avec échelle, dans les trois matrices.
+- Q4 : (a), modes `None` et `FaceCamera` seulement.
+- Q5 : non, pas de roulis propre du sprite face à la caméra.
+- Q6 : le mode face à la caméra est inclus dans ce changement.
