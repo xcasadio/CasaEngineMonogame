@@ -28,12 +28,16 @@ public sealed class CameraOccluderSystem
 
     private const int DebugCircleSegments = 24;
 
+    // A fading visibility this close to a bound is the bound: the sum of the steps of a fade may miss it by a rounding error.
+    private const float VisibilitySnap = 1e-4f;
+
     private static readonly float KeptTargetMinimumCosine = MathF.Cos(MathHelper.ToRadians(KeptTargetToleranceDegrees));
 
     private readonly List<CameraOccluderComponent> _occluders = new();
     private readonly List<CameraSlot> _cameras = new();
     private readonly Stack<CameraOcclusionPair> _pairPool = new();
     private long _frame;
+    private float _frameSeconds;
 
     // What the last game view tested, for the debug drawing (World.DisplayCameraOccluders).
     private bool _debugHasView;
@@ -57,6 +61,33 @@ public sealed class CameraOccluderSystem
 
     /// <summary>Markers whose meshes gave way in the last view drawn.</summary>
     public int LastViewOccludersHidden { get; private set; }
+
+    /// <summary>Markers whose meshes were fading, out or in, in the last view drawn (response <see cref="CameraOccluderResponse.Dither"/>).</summary>
+    public int LastViewOccludersFaded { get; private set; }
+
+    /// <summary>
+    /// The visibility the meshes of <paramref name="occluder"/> had in the last view of <paramref name="camera"/>: 1 drawn, 0
+    /// given way, in between while they fade (response <see cref="CameraOccluderResponse.Dither"/>); 1 when the pair was never
+    /// tested or has expired.
+    /// </summary>
+    public float GetVisibility(CameraOccluderComponent occluder, CameraComponent camera)
+    {
+        if (occluder == null)
+        {
+            return 1f;
+        }
+
+        List<CameraOcclusionPair> pairs = occluder.Pairs;
+        for (int index = 0; index < pairs.Count; index++)
+        {
+            if (ReferenceEquals(pairs[index].Camera, camera))
+            {
+                return pairs[index].Visibility;
+            }
+        }
+
+        return 1f;
+    }
 
     internal void Register(CameraOccluderComponent occluder)
     {
@@ -116,6 +147,7 @@ public sealed class CameraOccluderSystem
     {
         float seconds = float.IsFinite(elapsedSeconds) && elapsedSeconds > 0f ? elapsedSeconds : 0f;
         _frame++;
+        _frameSeconds = seconds;
 
         for (int occluderIndex = 0; occluderIndex < _occluders.Count; occluderIndex++)
         {
@@ -163,6 +195,7 @@ public sealed class CameraOccluderSystem
         LastViewOccludersTested = 0;
         LastViewTrianglesTested = 0;
         LastViewOccludersHidden = 0;
+        LastViewOccludersFaded = 0;
 
         CameraComponent camera = frame.Camera;
         if (drawHiddenEntities || camera == null || _occluders.Count == 0)
@@ -222,8 +255,13 @@ public sealed class CameraOccluderSystem
             CameraOcclusionPair pair = GetPair(occluder, camera);
             if (pair.Frame != _frame)
             {
+                // The fade advances once per frame, by the time since the pair was last drawn (the time of this frame for a new
+                // pair); every view of the frame starts from the visibility the previous frame ended with.
+                pair.StepSeconds = pair.Frame < 0 ? _frameSeconds : pair.SecondsUnseen;
                 pair.Frame = _frame;
                 pair.HitThisFrame = false;
+                pair.VolumeHitThisFrame = false;
+                pair.StartVisibility = pair.Visibility;
             }
 
             pair.SecondsUnseen = 0f;
@@ -232,15 +270,25 @@ public sealed class CameraOccluderSystem
                 pair.HitThisFrame = true;
                 pair.HadHit = true;
                 pair.SecondsSinceHit = 0f;
+                if ((hit & CameraOcclusionHit.CameraVolume) != 0)
+                {
+                    pair.VolumeHitThisFrame = true;
+                }
             }
 
             // A hit of any view of the camera during the frame counts for all of them (ADR-0394 D9); after the last hit the
             // meshes stay hidden for show_delay_seconds.
             bool hidden = pair.HitThisFrame || (pair.HadHit && pair.SecondsSinceHit < occluder.ShowDelaySeconds);
-            occluder.SetViewState(hidden ? 0f : 1f, hit);
-            if (hidden)
+            pair.Visibility = StepVisibility(pair.StartVisibility, hidden, pair.VolumeHitThisFrame, occluder.Response,
+                occluder.FadeOutSeconds, occluder.FadeInSeconds, pair.StepSeconds);
+            occluder.SetViewState(pair.Visibility, hit);
+            if (pair.Visibility <= 0f)
             {
                 LastViewOccludersHidden++;
+            }
+            else if (pair.Visibility < 1f)
+            {
+                LastViewOccludersFaded++;
             }
         }
 
@@ -258,6 +306,40 @@ public sealed class CameraOccluderSystem
         stats.CameraOccludersTested += LastViewOccludersTested;
         stats.CameraOccluderTrianglesTested += LastViewTrianglesTested;
         stats.CameraOccludersHidden += LastViewOccludersHidden;
+        stats.CameraOccludersFaded += LastViewOccludersFaded;
+    }
+
+    /// <summary>
+    /// The visibility of the meshes of a marker after <paramref name="seconds"/> (ADR-0394 D9, D11): with
+    /// <see cref="CameraOccluderResponse.Hide"/>, 0 when hidden and 1 otherwise; with <see cref="CameraOccluderResponse.Dither"/>,
+    /// <paramref name="start"/> moved linearly towards 0 in <paramref name="fadeOutSeconds"/> while hidden and towards 1 in
+    /// <paramref name="fadeInSeconds"/> otherwise, so a fade that turns back starts from the current value. The camera volume
+    /// hides at once (D6), and a fade time of 0 is immediate. The bounds are returned exactly.
+    /// </summary>
+    internal static float StepVisibility(
+        float start,
+        bool hidden,
+        bool cameraVolumeHit,
+        CameraOccluderResponse response,
+        float fadeOutSeconds,
+        float fadeInSeconds,
+        float seconds)
+    {
+        float target = hidden ? 0f : 1f;
+        float duration = hidden ? fadeOutSeconds : fadeInSeconds;
+        if (response != CameraOccluderResponse.Dither || (hidden && cameraVolumeHit) || !(duration > 0f))
+        {
+            return target;
+        }
+
+        float step = MathF.Max(0f, seconds) / duration;
+        float visibility = hidden ? start - step : start + step;
+        if (visibility <= VisibilitySnap)
+        {
+            return 0f;
+        }
+
+        return visibility >= 1f - VisibilitySnap ? 1f : visibility;
     }
 
     /// <summary>
@@ -472,6 +554,10 @@ public sealed class CameraOccluderSystem
         pair.HadHit = false;
         pair.SecondsSinceHit = 0f;
         pair.SecondsUnseen = 0f;
+        pair.VolumeHitThisFrame = false;
+        pair.StepSeconds = 0f;
+        pair.StartVisibility = 1f;
+        pair.Visibility = 1f;
         _pairPool.Push(pair);
     }
 
@@ -496,4 +582,8 @@ internal sealed class CameraOcclusionPair
     public bool HadHit;
     public float SecondsSinceHit;
     public float SecondsUnseen;
+    public bool VolumeHitThisFrame;
+    public float StepSeconds;
+    public float StartVisibility = 1f;
+    public float Visibility = 1f;
 }

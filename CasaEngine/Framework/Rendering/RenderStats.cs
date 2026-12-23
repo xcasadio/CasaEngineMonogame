@@ -40,6 +40,9 @@ public class RenderStats
     /// <summary>Camera occluders whose meshes gave way in the view in the frame (ADR-0394).</summary>
     public int CameraOccludersHidden { get; set; }
 
+    /// <summary>Camera occluders whose meshes were fading, out or in, in the view in the frame (ADR-0394, response <c>Dither</c>).</summary>
+    public int CameraOccludersFaded { get; set; }
+
     /// <summary>
     /// Static mesh items and skinned meshes taken out of the colour and depth passes of the view by a camera occluder (ADR-0394);
     /// their shadow is still drawn.
@@ -73,6 +76,7 @@ public class RenderStats
         CameraOccludersTested = 0;
         CameraOccluderTrianglesTested = 0;
         CameraOccludersHidden = 0;
+        CameraOccludersFaded = 0;
         CameraOccludedItems = 0;
         TotalCpuMilliseconds = 0.0;
         BeforeViewCpuMilliseconds = 0.0;

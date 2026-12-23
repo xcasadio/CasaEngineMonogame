@@ -574,14 +574,16 @@ play starts again after 1 s. The high beam (magenta, a colour no other surface u
 between the eye and the character carry a `CameraOccluderComponent` ([camera-occluders.md](camera-occluders.md), ADR-0394);
 the high beam has a `camera_radius` of 0.1.
 
-- M (`CameraOccluder.Mode`) cycles the modes: no marker, hidden by boxes, hidden by triangles. B (`CameraOccluder.Debug`) turns
+- M (`CameraOccluder.Mode`) cycles the modes: no marker, hidden by boxes, hidden by triangles, dithered by triangles (response
+  `Dither`, fade times of 0.5 s set by the demo, longer than the defaults to be seen). B (`CameraOccluder.Debug`) turns
   the debug drawing on and off (`World.DisplayCameraOccluders`). Space restarts the rise.
-- Harness variables: `CASAENGINE_CAMERA_OCCLUDER_DEMO_MODE` (`None`, `HideBounds`, `HideTriangles`; `HideTriangles` by default),
+- Harness variables: `CASAENGINE_CAMERA_OCCLUDER_DEMO_MODE` (`None`, `HideBounds`, `HideTriangles`, `Dither`; `HideTriangles` by default),
   `CASAENGINE_CAMERA_OCCLUDER_DEMO_TIME` (seconds, invariant culture: the cutscene is stepped to that time once and stays
   there, for a capture), `CASAENGINE_CAMERA_OCCLUDER_DEMO_DEBUG=1` (debug drawing on). Captures with
   `CASAENGINE_CAPTURE_SCREENSHOT_PATH` and `CASAENGINE_CAPTURE_SCREENSHOT_DELAY_MS`, without synthetic input.
 - The overlay gives the mode, the cutscene time, the eye, its distance to the high beam, the near plane, and the counters of
-  the last view (markers tested, triangles tested, markers hidden).
+  the last view (markers tested, triangles tested, markers hidden, markers fading) and the visibility of the high beam for the
+  demo camera (`CameraOccluderSystem.GetVisibility`).
 - Check (frozen times, measured on 2026-12-23): without marker, at 2.7 s the magenta face covers about 99 % of the picture
   and at 3.3 s the beam stands between the eye and the character (about 75 %). Hidden by triangles, the high beam is not seen
   at 2.4, 2.7 and 3.3 s; with the debug drawing its box is red at 2.4 s (camera volume, with its `camera_radius`) and orange

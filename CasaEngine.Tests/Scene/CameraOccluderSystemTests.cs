@@ -439,6 +439,153 @@ public sealed class CameraOccluderSystemTests : IDisposable
     }
 
     [Fact]
+    public void ADitheredMarker_FadesOutLinearly_FrameByFrame_ToExactlyZero()
+    {
+        CameraOccluderComponent marker = AddOccluder("Beam", Plate);
+        marker.Response = CameraOccluderResponse.Dither;
+        marker.FadeOutSeconds = 0.5f;
+        PerspectiveCameraComponent camera = AddCamera();
+        camera.SetPositionAndTarget(EyeBelow, TargetAbove);
+
+        // The segment alone crosses the plate: the first frame already counts its time.
+        float[] expected = [0.8f, 0.6f, 0.4f, 0.2f, 0f, 0f];
+        for (int frame = 0; frame < expected.Length; frame++)
+        {
+            float visibility = DrawOneView(marker, camera);
+            Assert.Equal(expected[frame], visibility, 1e-5f);
+            Assert.Equal(visibility, System.GetVisibility(marker, camera));
+        }
+
+        Assert.Equal(0f, System.GetVisibility(marker, camera));
+        Assert.Equal(1, System.LastViewOccludersHidden);
+        Assert.Equal(0, System.LastViewOccludersFaded);
+    }
+
+    [Fact]
+    public void ADitheredMarker_FadesBackIn_FromItsCurrentValue_AndTurnsBackFromThere()
+    {
+        CameraOccluderComponent marker = AddOccluder("Beam", Plate);
+        marker.Response = CameraOccluderResponse.Dither;
+        marker.FadeOutSeconds = 0.5f;
+        marker.FadeInSeconds = 0.4f;
+        PerspectiveCameraComponent camera = AddCamera();
+        camera.SetPositionAndTarget(EyeBelow, TargetAbove);
+        Assert.Equal(0.8f, DrawOneView(marker, camera), 1e-5f);
+        Assert.Equal(0.6f, DrawOneView(marker, camera), 1e-5f);
+        Assert.Equal(1, System.LastViewOccludersFaded);
+        Assert.Equal(0, System.LastViewOccludersHidden);
+
+        // Out of the segment: up by 0.1 / 0.4 a frame, from 0.6.
+        camera.SetPositionAndTarget(EyeBelow, new Vector3(5f, 12f, 8f));
+        Assert.Equal(0.85f, DrawOneView(marker, camera), 1e-5f);
+
+        // Back in the segment before the end of the fade: down again from 0.85.
+        camera.SetPositionAndTarget(EyeBelow, TargetAbove);
+        Assert.Equal(0.65f, DrawOneView(marker, camera), 1e-5f);
+
+        camera.SetPositionAndTarget(EyeBelow, new Vector3(5f, 12f, 8f));
+        Assert.Equal(0.9f, DrawOneView(marker, camera), 1e-5f);
+        Assert.Equal(1f, DrawOneView(marker, camera));
+        Assert.Equal(0, System.LastViewOccludersFaded);
+    }
+
+    [Fact]
+    public void TheCameraVolume_CutsAFadeShort()
+    {
+        CameraOccluderComponent marker = AddOccluder("Beam", Plate);
+        marker.Response = CameraOccluderResponse.Dither;
+        marker.FadeOutSeconds = 0.5f;
+        PerspectiveCameraComponent camera = AddCamera();
+        camera.SetPositionAndTarget(EyeBelow, TargetAbove);
+        Assert.Equal(0.8f, DrawOneView(marker, camera), 1e-5f);
+
+        // The eye 0.05 under the plate: the near plane touches it.
+        camera.SetPositionAndTarget(new Vector3(0.5f, 8.95f, 2f), new Vector3(0.5f, 8.95f, 20f));
+        Assert.Equal(0f, DrawOneView(marker, camera));
+        Assert.True((LastHit(marker, camera) & CameraOcclusionHit.CameraVolume) != 0);
+    }
+
+    [Fact]
+    public void AFadeTimeOfZero_IsImmediate()
+    {
+        CameraOccluderComponent marker = AddOccluder("Beam", Plate);
+        marker.Response = CameraOccluderResponse.Dither;
+        marker.FadeOutSeconds = 0f;
+        marker.FadeInSeconds = 0f;
+        PerspectiveCameraComponent camera = AddCamera();
+        camera.SetPositionAndTarget(EyeBelow, TargetAbove);
+        Assert.Equal(0f, DrawOneView(marker, camera));
+
+        camera.SetPositionAndTarget(EyeBelow, new Vector3(5f, 12f, 8f));
+        Assert.Equal(1f, DrawOneView(marker, camera));
+    }
+
+    [Fact]
+    public void TheFade_AdvancesOncePerGameFrame_WhateverTheNumberOfViews()
+    {
+        CameraOccluderComponent marker = AddOccluder("Beam", Plate);
+        marker.Response = CameraOccluderResponse.Dither;
+        marker.FadeOutSeconds = 0.5f;
+        PerspectiveCameraComponent camera = AddCamera();
+        camera.SetPositionAndTarget(EyeBelow, TargetAbove);
+
+        float[] expected = [0.8f, 0.6f, 0.4f];
+        for (int frame = 0; frame < expected.Length; frame++)
+        {
+            System.BeginFrame(FrameSeconds);
+            for (int view = 0; view < 3; view++)
+            {
+                Assert.Equal(expected[frame], View(marker, camera), 1e-5f);
+            }
+        }
+
+        // A frame the camera is not drawn in counts at the next one: two frames of time, one step of 0.4.
+        System.BeginFrame(FrameSeconds);
+        System.BeginFrame(FrameSeconds);
+        Assert.Equal(0f, View(marker, camera), 1e-5f);
+    }
+
+    [Theory]
+    [InlineData(0.15f, 60)]
+    [InlineData(0.3f, 60)]
+    [InlineData(0.5f, 144)]
+    public void StepVisibility_ReachesTheBoundsExactly_AfterTheFadeTime(float fadeSeconds, int framesPerSecond)
+    {
+        float seconds = 1f / framesPerSecond;
+        int frames = (int)MathF.Round(fadeSeconds * framesPerSecond);
+        float visibility = 1f;
+        for (int frame = 0; frame < frames; frame++)
+        {
+            Assert.True(visibility > 0f, $"frame {frame}");
+            visibility = CameraOccluderSystem.StepVisibility(visibility, true, false, CameraOccluderResponse.Dither, fadeSeconds, fadeSeconds, seconds);
+        }
+
+        Assert.Equal(0f, visibility);
+        for (int frame = 0; frame < frames; frame++)
+        {
+            visibility = CameraOccluderSystem.StepVisibility(visibility, false, false, CameraOccluderResponse.Dither, fadeSeconds, fadeSeconds, seconds);
+        }
+
+        Assert.Equal(1f, visibility);
+        Assert.Equal(0f, CameraOccluderSystem.StepVisibility(1f, true, false, CameraOccluderResponse.Hide, fadeSeconds, fadeSeconds, seconds));
+        Assert.Equal(0f, CameraOccluderSystem.StepVisibility(1f, true, true, CameraOccluderResponse.Dither, fadeSeconds, fadeSeconds, seconds));
+    }
+
+    [Fact]
+    public void GetVisibility_IsOne_ForACameraThatNeverTestedTheMarker()
+    {
+        CameraOccluderComponent marker = AddOccluder("Beam", Plate);
+        PerspectiveCameraComponent camera = AddCamera();
+        PerspectiveCameraComponent other = AddCamera("Other");
+        camera.SetPositionAndTarget(EyeBelow, TargetAbove);
+        Assert.Equal(0f, DrawOneView(marker, camera));
+
+        Assert.Equal(0f, System.GetVisibility(marker, camera));
+        Assert.Equal(1f, System.GetVisibility(marker, other));
+        Assert.Equal(1f, System.GetVisibility(null, camera));
+    }
+
+    [Fact]
     public void AnEditView_NeverHidesAnything()
     {
         CameraOccluderComponent marker = AddOccluder("Beam", Plate);
@@ -619,6 +766,36 @@ public sealed class CameraOccluderSystemTests : IDisposable
         Assert.Equal(1, System.LastViewOccludersHidden);
         Assert.NotNull(miss.Owner);
         Assert.Equal(1f, hit.CurrentViewVisibility);
+    }
+
+    [Fact]
+    public void AFadeInProgress_AllocatesNothing()
+    {
+        CameraOccluderComponent marker = AddOccluder("Beam", Plate);
+        marker.Response = CameraOccluderResponse.Dither;
+        marker.FadeOutSeconds = 100f;
+        PerspectiveCameraComponent camera = AddCamera();
+        camera.SetPositionAndTarget(EyeBelow, TargetAbove);
+        RenderFrame frame = Frame(camera);
+        for (int warmUp = 0; warmUp < 3; warmUp++)
+        {
+            System.BeginFrame(FrameSeconds);
+            System.BeginView(in frame, false);
+            System.EndView();
+        }
+
+        long before = AllocationWindow.Start();
+        for (int index = 0; index < 10; index++)
+        {
+            System.BeginFrame(FrameSeconds);
+            System.BeginView(in frame, false);
+            System.EndView();
+        }
+
+        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        Assert.Equal(0L, allocated);
+        Assert.Equal(1, System.LastViewOccludersFaded);
+        Assert.Equal(1f - 13 * FrameSeconds / 100f, System.GetVisibility(marker, camera), 1e-5f);
     }
 
     private void RunFrame(in RenderFrame first, in RenderFrame second)

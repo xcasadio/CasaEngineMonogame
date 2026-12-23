@@ -26,8 +26,9 @@ namespace CasaEngine.Demos.Demos;
 /// <para/>
 /// Modes: no marker (the scenery is always drawn: the face fills the picture, then the beam hides the character), hidden by
 /// boxes (the ring gives way for as long as the segment crosses its box), hidden by triangles (the ring stays, since the segment
-/// passes through its hole). <c>CASAENGINE_CAMERA_OCCLUDER_DEMO_MODE</c> (<c>None</c>, <c>HideBounds</c>, <c>HideTriangles</c>)
-/// chooses the first mode; <c>CASAENGINE_CAMERA_OCCLUDER_DEMO_TIME</c> (seconds) freezes the cutscene at that time, for a
+/// passes through its hole), dithered by triangles (the scenery fades out and in through a screen-door dither in
+/// <see cref="DitherFadeSeconds"/>; the camera volume still hides at once). <c>CASAENGINE_CAMERA_OCCLUDER_DEMO_MODE</c>
+/// (<c>None</c>, <c>HideBounds</c>, <c>HideTriangles</c>, <c>Dither</c>) chooses the first mode; <c>CASAENGINE_CAMERA_OCCLUDER_DEMO_TIME</c> (seconds) freezes the cutscene at that time, for a
 /// capture; <c>CASAENGINE_CAMERA_OCCLUDER_DEMO_DEBUG=1</c> turns the debug drawing on. All durations are in seconds.
 /// <para/>
 /// Types to look at: <see cref="CameraOccluderComponent"/>, <see cref="CameraOccluderSystem"/>,
@@ -41,7 +42,11 @@ public sealed class CameraOccluderDemo : Demo
         None,
         HideBounds,
         HideTriangles,
+        Dither,
     }
+
+    /// <summary>The fade times of the markers in the <see cref="DemoMode.Dither"/> mode, longer than the defaults to be seen.</summary>
+    public const float DitherFadeSeconds = 0.5f;
 
     private const int StepsPerSecond = 60;
     private const float RestartDelaySeconds = 1f;
@@ -98,7 +103,7 @@ public sealed class CameraOccluderDemo : Demo
 
     public override IReadOnlyList<DemoControl> Controls { get; } = new DemoControl[]
     {
-        DemoControl.ForActions("next mode: no marker, hidden by boxes, hidden by triangles", "CameraOccluder.Mode"),
+        DemoControl.ForActions("next mode: no marker, hidden by boxes, hidden by triangles, dithered", "CameraOccluder.Mode"),
         DemoControl.ForActions("debug drawing on or off (segment, camera volume, touched boxes)", "CameraOccluder.Debug"),
         DemoControl.ForActions("restart the rise", "Cutscene.Restart"),
     };
@@ -195,7 +200,7 @@ public sealed class CameraOccluderDemo : Demo
 
         if (DemoInput.WasPressed(_game, "CameraOccluder.Mode"))
         {
-            _mode = _mode == DemoMode.HideTriangles ? DemoMode.None : _mode + 1;
+            _mode = _mode == DemoMode.Dither ? DemoMode.None : _mode + 1;
             ApplyMode();
         }
 
@@ -249,6 +254,15 @@ public sealed class CameraOccluderDemo : Demo
         Vector3 halfSize = HighBeamSize * 0.5f;
         float distance = MathF.Sqrt(CameraOcclusionGeometry.DistanceSquaredToBox(eye, HighBeamCenter - halfSize, HighBeamCenter + halfSize));
 
+        float highBeamVisibility = 1f;
+        for (int index = 0; index < _occluders.Count; index++)
+        {
+            if (_occluders[index].Entity.Name == HighBeamName)
+            {
+                highBeamVisibility = system.GetVisibility(_occluders[index].Marker, _camera);
+            }
+        }
+
         _hudText.Clear();
         _hudText.Append("=== Camera occluders, mode ").Append(ModeLabel(_mode)).AppendLine(" ===");
         _hudText.Append("cutscene time ").Append(_director.PlayElapsedSeconds.ToString("0.000", CultureInfo.InvariantCulture)).Append(" s")
@@ -258,7 +272,9 @@ public sealed class CameraOccluderDemo : Demo
             .Append("  near plane ").Append(_camera.NearPlane.ToString("0.000", CultureInfo.InvariantCulture)).AppendLine();
         _hudText.Append("last view: markers tested ").Append(system.LastViewOccludersTested)
             .Append(", triangles tested ").Append(system.LastViewTrianglesTested)
-            .Append(", markers hidden ").Append(system.LastViewOccludersHidden).AppendLine();
+            .Append(", markers hidden ").Append(system.LastViewOccludersHidden)
+            .Append(", markers fading ").Append(system.LastViewOccludersFaded).AppendLine();
+        _hudText.Append("high beam visibility ").Append(highBeamVisibility.ToString("0.000", CultureInfo.InvariantCulture)).AppendLine();
         _hudText.Append("debug drawing ").Append(_world.DisplayCameraOccluders ? "on" : "off");
 
         var font = game.FontSystem.GetFont(14);
@@ -370,6 +386,9 @@ public sealed class CameraOccluderDemo : Demo
             }
 
             marker.Test = _mode == DemoMode.HideBounds ? CameraOccluderTest.Bounds : CameraOccluderTest.Triangles;
+            marker.Response = _mode == DemoMode.Dither ? CameraOccluderResponse.Dither : CameraOccluderResponse.Hide;
+            marker.FadeOutSeconds = DitherFadeSeconds;
+            marker.FadeInSeconds = DitherFadeSeconds;
             if (!attached)
             {
                 entity.AddComponent(marker);
@@ -390,7 +409,7 @@ public sealed class CameraOccluderDemo : Demo
             return mode;
         }
 
-        Logs.WriteWarning($"[CameraOccluderDemo] {ModeVariable} '{text}' is not None, HideBounds or HideTriangles; HideTriangles is used.");
+        Logs.WriteWarning($"[CameraOccluderDemo] {ModeVariable} '{text}' is not None, HideBounds, HideTriangles or Dither; HideTriangles is used.");
         return DemoMode.HideTriangles;
     }
 
@@ -415,6 +434,7 @@ public sealed class CameraOccluderDemo : Demo
     {
         DemoMode.None => "no marker",
         DemoMode.HideBounds => "hidden, by boxes",
+        DemoMode.Dither => "dithered, by triangles",
         _ => "hidden, by triangles",
     };
 

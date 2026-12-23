@@ -236,13 +236,19 @@ Vérification indépendante du plan (`5936bbed6`), verdict **APPROVE avec réser
   - « À v = 1 l'image est identique au pixel à celle d'avant le chantier » : vérifié par le dessin entier (tous les pixels, couleur attendue) et par les suites de rendu existantes, inchangées ; la constante à 0 ne fait qu'un test sous `[branch]`.
   - Builds des deux solutions : 0 erreur. Tests de rendu, matériaux, squelette et du lot : 2 629/2 629. Suite complète (avec `SDL_JOYSTICK_RAWINPUT=0`) : 15 264 réussis, 0 échec.
 
-### ⏳ T2.2 — Temps de l'estompage
+### ✅ T2.2 — Temps de l'estompage
 
 - Objectif : P8, P11 côté système : `response: Dither`, `fade_out_seconds`, `fade_in_seconds`, volume de la caméra immédiat, compteurs.
 - Fichiers : `CameraOccluderComponent.cs`, `CameraOccluderSystem.cs`, `CameraOccluderSystemTests.cs`, `CameraOccluderComponentTests.cs`.
 - Étapes : courbe linéaire, valeur exacte aux bornes ; tests de temps (image à image), d'une sortie puis d'un retour pendant un estompage (repart de la valeur courante), du volume qui coupe un estompage en cours, d'un temps nul (= masqué).
 - Validation : build ; tests du lot ; allocation nulle ; variante `Dither` de la démo de T3.2 (ordre amendé du 2026-12-23).
 - Commit : `feat(scene): fade camera occluders over time`
+- Note de validation (2026-12-23) :
+  - La paire (marqueur, caméra) garde une visibilité. Elle avance une fois par image du jeu, à la première vue de la caméra dans l'image, du temps écoulé depuis le dernier dessin de la paire (le temps de l'image pour une paire nouvelle) ; chaque vue de l'image repart de la valeur de la fin de l'image précédente, donc un touché d'une vue plus tardive compte pour les suivantes sans avancer le temps deux fois. `CameraOccluderSystem.StepVisibility` (interne, pure) : `Hide` donne 0 ou 1 ; `Dither` descend linéairement en `fade_out_seconds` tant que le marqueur cède et remonte en `fade_in_seconds` sinon, à partir de la valeur courante ; le volume de la caméra met 0 à l'image même ; un temps nul est immédiat ; une valeur à moins de 10⁻⁴ d'une borne est la borne (la somme des pas d'un estompage peut la manquer d'une erreur d'arrondi). `show_delay_seconds` retarde le début de la remontée, comme pour `Hide`.
+  - API publique ajoutée : `CameraOccluderSystem.GetVisibility(occluder, camera)` (visibilité de la dernière vue de la caméra, 1 sans paire), lue par la démo ; compteurs `LastViewOccludersFaded` et `RenderStats.CameraOccludersFaded` (marqueurs en cours d'estompage, aller ou retour) ; `LastViewOccludersHidden` compte désormais les marqueurs à visibilité 0.
+  - Tests (`CameraOccluderSystemTests`, + 10 cas) : estompage linéaire image par image jusqu'à 0 exactement ; retour depuis la valeur courante et demi-tour en cours de retour ; volume qui coupe un estompage ; temps nul ; une seule avance par image quel que soit le nombre de vues, et une image sans dessin comptée à la suivante ; bornes exactes après le temps d'estompage à 60 et 144 images par seconde ; `GetVisibility` ; allocation nulle pendant un estompage. Lot `CameraOccl*` et `Demo*` : 266/266.
+  - Démo : mode `Dither` (`CASAENGINE_CAMERA_OCCLUDER_DEMO_MODE=Dither`, touche M en quatrième), tramé par triangles, temps d'estompage de 0,5 s posés par la démo ; trace : marqueurs en estompage et visibilité de la poutre haute. 16 captures dans `D:/development/r7-runs/camera-occluder-20261223/t22-dither/` (README à côté) : poutre masquée à 2,7, 3,3 et 3,6 s (0 % de magenta), à la visibilité 0,420 à 3,8 s (16,0 %, l'anneau et les jambes du personnage vus au travers du tramage) puis 0,873 à 4,0 s (22,4 %), entière dès 4,1 s, 6,5 % à 4,5 s comme en `Hide`. La descente n'est pas visible dans cette démo : la poutre haute cède d'abord au volume de la caméra, donc à l'image même (P6) ; elle est couverte par les tests.
+  - Builds des deux solutions : 0 erreur. Suite complète (avec `SDL_JOYSTICK_RAWINPUT=0`, lancée avant la nouvelle règle des tests du 2026-12-23, qui réserve la suite complète à la validation finale, par groupes) : 15 274 réussis, 0 échec.
 
 ---
 
