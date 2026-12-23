@@ -195,6 +195,81 @@ public sealed class CutsceneReferenceRowsTests : IDisposable
     }
 
     [Fact]
+    public void TheParametersOfTheScreen_AreChosenInLists_AndUndone()
+    {
+        WriteTitleScreen();
+        var rig = Open();
+        var action = rig.Add<OpenScreenCutsceneActionData>(CutsceneActionTypes.OpenScreen);
+        Assert.False(HasRow(rig, "parameters.arrival"));
+
+        Pick(rig.Choice("target"), "Title");
+        rig.Harness.AdvanceFrame(16);
+        Assert.Equal(["(default: back)", "back", "first"], Labels(rig.Choice("parameters.arrival")));
+        Assert.Equal("(default: back)", rig.Choice("parameters.arrival").Combo.SelectedItem.Label);
+        Assert.False(HasRow(rig, "parameters"));
+
+        Pick(rig.Choice("parameters.arrival"), "first");
+        Pick(rig.Choice("parameters.side"), "left");
+        Assert.Equal("arrival=first side=left", Given(action));
+
+        EditorHistoryService.Current.SetActiveContext(Context);
+        Assert.True(EditorHistoryService.Current.Undo());
+        Assert.Equal("arrival=first", Given(action));
+        Assert.True(EditorHistoryService.Current.Undo());
+        Assert.Equal("", Given(action));
+        Assert.True(EditorHistoryService.Current.Redo());
+        Assert.Equal("arrival=first", Given(action));
+
+        // The default is the absence of the value.
+        Pick(rig.Choice("parameters.arrival"), "(default: back)");
+        Assert.Equal("", Given(action));
+    }
+
+    [Fact]
+    public void WhatTheScreenDoesNotTake_IsKeptAndShown()
+    {
+        WriteTitleScreen();
+        var rig = Open();
+        var action = rig.Add<OpenScreenCutsceneActionData>(CutsceneActionTypes.OpenScreen);
+        action.Target = "Title";
+        action.Parameters.Add("arrival", "later");
+        action.Parameters.Add("gone", "one");
+        rig.Document.SelectAction(null);
+        rig.Document.SelectAction(action);
+
+        Assert.Equal("later (missing)", rig.Choice("parameters.arrival").Combo.SelectedItem.Label);
+        Assert.Equal("arrival=later, gone=one", InspectorAdoptionAssert.TextBoxOf(rig.EditorOf("parameters")).Text);
+        Assert.Equal("arrival=later gone=one", Given(action));
+    }
+
+    [Fact]
+    public void AScreenThatCannotBeRead_LeavesATextField()
+    {
+        var rig = Open();
+        var action = rig.Add<OpenScreenCutsceneActionData>(CutsceneActionTypes.OpenScreen);
+        action.Target = "Title";
+        rig.Document.SelectAction(null);
+        rig.Document.SelectAction(action);
+
+        Assert.True(HasRow(rig, "parameters"));
+        Assert.False(HasRow(rig, "parameters.arrival"));
+    }
+
+    private void WriteTitleScreen()
+    {
+        Directory.CreateDirectory(Path.Combine(_projectDirectory, "Screens"));
+        File.WriteAllText(Path.Combine(_projectDirectory, "Screens", "title.uiscreen"), """
+            { "id": "0b6d7c3e-54c5-4c52-9d0e-6a3f4f9a1b20", "name": "Title", "source_xaml_file": "title.xaml",
+              "parameters": [ { "name": "arrival", "default": "back", "options": [ { "value": "back" }, { "value": "first" } ] },
+                              { "name": "side", "default": "right", "options": [ { "value": "left" }, { "value": "right" } ] } ] }
+            """);
+    }
+
+    private static bool HasRow(Rig rig, string key) => rig.Details.Inspector!.Tree.TryFind("properties/" + key, out _);
+
+    private static string Given(OpenScreenCutsceneActionData action) => string.Join(" ", action.Parameters.Select(pair => $"{pair.Key}={pair.Value}"));
+
+    [Fact]
     public void AValueOfTheCatalogueThatIsNotInTheList_IsKeptAndMarkedMissing()
     {
         var rig = Open();

@@ -250,6 +250,22 @@ public sealed class CutsceneActionPropertyEditorTests
         Assert.NotEmpty(error);
     }
 
+    [Theory]
+    [InlineData("player", "name=value entries, but has 'player'")]
+    [InlineData("=two", "name=value entries, but has '=two'")]
+    [InlineData("player=", "name=value entries, but has 'player='")]
+    [InlineData("player=one, player=two", "gives 'player' twice")]
+    public void TheParametersOfAScreen_AreNamesWithAValue(string text, string expected)
+    {
+        var action = new OpenScreenCutsceneActionData();
+        var property = CutsceneActionPropertyEditor.FindProperty(action, "parameters")!;
+
+        Assert.False(property.TryParse(text, out _, out string error));
+        Assert.Contains(expected, error);
+        Assert.Throws<ArgumentException>(() => property.SetValue(action, text.Split(", ").ToList()));
+        Assert.Empty(action.Parameters);
+    }
+
     [Fact]
     public void AList_ReadsItsEntries_AndABlankTextIsTheEmptyList()
     {
@@ -393,7 +409,7 @@ public sealed class CutsceneActionPropertyEditorTests
     }
 
     [Fact]
-    public void GetFormatErrors_ExistsForTheTwentySevenActionClassesThatCarryOne()
+    public void GetFormatErrors_ExistsForTheTwentyEightActionClassesThatCarryOne()
     {
         string[] withErrors =
         [
@@ -404,7 +420,7 @@ public sealed class CutsceneActionPropertyEditorTests
             CutsceneActionTypes.StartCameraTrack,
             CutsceneActionTypes.PlaySound, CutsceneActionTypes.PlayMusic, CutsceneActionTypes.Event, CutsceneActionTypes.PlayClip, CutsceneActionTypes.FaceEntity, CutsceneActionTypes.MoveRelative,
             CutsceneActionTypes.MoveBy, CutsceneActionTypes.RestoreTransform, CutsceneActionTypes.SetVisible, CutsceneActionTypes.FadeEntity, CutsceneActionTypes.CameraShot,
-            CutsceneActionTypes.PlayEffect, CutsceneActionTypes.WaitSignal,
+            CutsceneActionTypes.PlayEffect, CutsceneActionTypes.WaitSignal, CutsceneActionTypes.OpenScreen,
         ];
 
         foreach (string type in ActionTypes)
@@ -513,6 +529,10 @@ public sealed class CutsceneActionPropertyEditorTests
             case CutsceneActionPropertyKind.String:
                 yield return "an entity";
                 yield return string.Empty;
+                break;
+            case CutsceneActionPropertyKind.StringList when property.Semantic == CutsceneActionPropertySemantic.ScreenParameters:
+                yield return new List<string> { "a=1", "b=2" };
+                yield return new List<string>();
                 break;
             default:
                 yield return new List<string> { "a", "b" };

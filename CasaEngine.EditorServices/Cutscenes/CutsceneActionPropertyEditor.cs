@@ -60,7 +60,7 @@ public static class CutsceneActionPropertyEditor
     }
 
     /// <summary>
-    /// The <c>FormatErrors</c> dictionary of the thirteen action classes that carry one, keyed by JSON key; null for the others.
+    /// The <c>FormatErrors</c> dictionary of the action classes that carry one, keyed by JSON key; null for the others.
     /// </summary>
     public static Dictionary<string, string>? GetFormatErrors(CutsceneActionData action)
     {
@@ -70,6 +70,7 @@ public static class CutsceneActionPropertyEditor
             PlaySoundCutsceneActionData playSound => playSound.FormatErrors,
             PlayMusicCutsceneActionData playMusic => playMusic.FormatErrors,
             FadeScreenCutsceneActionData fadeScreen => fadeScreen.FormatErrors,
+            OpenScreenCutsceneActionData openScreen => openScreen.FormatErrors,
 #pragma warning disable CS0618 // ADR-0341: the engine still reads, writes and runs the deprecated frame actions.
             WaitFramesCutsceneActionData waitFrames => waitFrames.FormatErrors,
             FadeScreenFramesCutsceneActionData fadeScreenFrames => fadeScreenFrames.FormatErrors,
@@ -199,6 +200,14 @@ public static class CutsceneActionPropertyEditor
             [CutsceneActionTypes.OpenScreen] =
             [
                 Text<OpenScreenCutsceneActionData>("target", a => a.Target, (a, v) => a.Target = v).Means(CutsceneActionPropertySemantic.Screen),
+                new CutsceneActionProperty(
+                    CutsceneScreenParameters.PropertyKey,
+                    CutsceneActionPropertyKind.StringList,
+                    false,
+                    typeof(List<string>),
+                    a => CutsceneScreenParameters.Format((OpenScreenCutsceneActionData)a),
+                    (a, v) => CutsceneScreenParameters.Write((OpenScreenCutsceneActionData)a, (IEnumerable<string>)v!))
+                    .Means(CutsceneActionPropertySemantic.ScreenParameters).OmittedAtDefault(),
             ],
             [CutsceneActionTypes.PlayVideo] =
             [

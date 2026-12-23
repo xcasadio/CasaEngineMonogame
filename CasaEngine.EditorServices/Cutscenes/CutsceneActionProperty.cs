@@ -81,6 +81,9 @@ public enum CutsceneActionPropertySemantic
     Joint,
     /// <summary>A texture asset, written as its catalogue name or its GUID.</summary>
     Texture,
+
+    /// <summary>The values given to the parameters of a screen (ADR-0413), a comma-separated list of <c>name=value</c>.</summary>
+    ScreenParameters,
 }
 
 /// <summary>
@@ -220,9 +223,14 @@ public sealed class CutsceneActionProperty
         }
         else if (Kind == CutsceneActionPropertyKind.StringList)
         {
-            if (value is not IEnumerable<string>)
+            if (value is not IEnumerable<string> entries)
             {
                 throw new ArgumentException($"The property '{Key}' expects a list of strings, not {value.GetType().Name}.", nameof(value));
+            }
+
+            if (Semantic == CutsceneActionPropertySemantic.ScreenParameters && CutsceneScreenParameters.FindProblem(entries) is { } problem)
+            {
+                throw new ArgumentException(problem, nameof(value));
             }
         }
         else if (value.GetType() != ValueType)
@@ -479,6 +487,12 @@ public sealed class CutsceneActionProperty
 
                 entries.Add(entry);
             }
+        }
+
+        if (Semantic == CutsceneActionPropertySemantic.ScreenParameters && CutsceneScreenParameters.FindProblem(entries) is { } problem)
+        {
+            error = problem;
+            return false;
         }
 
         value = entries;

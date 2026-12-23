@@ -10,6 +10,7 @@ using CasaEngine.Editor.Styling;
 using CasaEngine.EditorServices.Cutscenes;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Cutscenes;
+using CasaEngine.Framework.UI.MGUI;
 using Microsoft.Xna.Framework;
 using MGUI.Core.UI;
 using MGUI.Core.UI.Containers;
@@ -63,6 +64,10 @@ internal sealed class CutsceneDetailsPanel
     private CasaEngine.Framework.Scene.World.World? _builtJointsWorld;
     private CutscenePreviewBinding? _builtJointsBinding;
     private RoleRow? _newRoleRow;
+
+    // What the screen of the selected OpenScreen action declares (ADR-0413), read when its rows are built; null when it cannot be read.
+    private IReadOnlyList<UIScreenParameterData>? _screenParameters;
+    private string _builtScreenKey = string.Empty;
 
     public CutsceneDetailsPanel(MGWindow window)
     {
@@ -210,12 +215,14 @@ internal sealed class CutsceneDetailsPanel
             return;
         }
 
-        // A change of the entity of a bone changes the joints its list offers (ADR-0381): the list is built anew.
+        // A change of the entity of a bone changes the joints its list offers (ADR-0381), and a change of screen the parameters
+        // it takes (ADR-0413): the rows are built anew.
         var selected = document.SelectedAction;
         if (selected != null
             && ReferenceEquals(selected, _builtFor)
             && string.Equals(GetRolesKey(document), _builtRolesKey, StringComparison.Ordinal)
-            && string.Equals(GetJointsKey(document, selected), _builtJointsKey, StringComparison.Ordinal))
+            && string.Equals(GetJointsKey(document, selected), _builtJointsKey, StringComparison.Ordinal)
+            && string.Equals(GetScreenKey(selected), _builtScreenKey, StringComparison.Ordinal))
         {
             RefreshValues(selected);
             return;
@@ -452,6 +459,9 @@ internal sealed class CutsceneDetailsPanel
             AddNote("This action has no property of its own.");
         }
 
+        _screenParameters = action is OpenScreenCutsceneActionData openScreen ? CutsceneScreenParameters.ReadDeclared(openScreen.Target) : null;
+        _builtScreenKey = GetScreenKey(action);
+
         if (properties.Count > 0)
         {
             var category = builder.Category("properties", "Properties");
@@ -466,6 +476,10 @@ internal sealed class CutsceneDetailsPanel
                 {
                     continue;
                 }
+                else if (property.Semantic == CutsceneActionPropertySemantic.ScreenParameters)
+                {
+                    AddScreenParameters((OpenScreenCutsceneActionData)action, property, category);
+                }
                 else
                 {
                     category.Property(property.Key, CreateActionProperty(action, property), GetLabel(property.Key));
@@ -477,6 +491,85 @@ internal sealed class CutsceneDetailsPanel
         _messagesStack = NewStack();
         messages.CustomRow("list", _messagesStack, spansRow: true);
         FillMessages(session, action);
+    }
+
+    /// <summary>
+    /// One list per parameter the screen declares. The entries stay a text when the screen cannot be read, when one of them is for
+    /// a parameter it does not declare, or when the file is malformed: nothing is dropped, and the author can correct it.
+    /// </summary>
+    private void AddScreenParameters(OpenScreenCutsceneActionData action, CutsceneActionProperty property, InspectorNodeBuilder category)
+    {
+        if (_screenParameters != null)
+        {
+            foreach (var declared in _screenParameters)
+            {
+                if (!string.IsNullOrWhiteSpace(declared.Name))
+                {
+                    category.Property($"{property.Key}.{declared.Name}", CreateScreenParameterProperty(action, property, declared), declared.Name);
+                }
+            }
+        }
+
+        if (NeedsScreenParametersText(action))
+        {
+            category.Property(property.Key, CreateActionProperty(action, property), GetLabel(property.Key));
+        }
+    }
+
+    private bool NeedsScreenParametersText(OpenScreenCutsceneActionData action)
+    {
+        if (_screenParameters == null || action.FormatErrors.ContainsKey(CutsceneScreenParameters.PropertyKey))
+        {
+            return true;
+        }
+
+        foreach (string name in action.Parameters.Keys)
+        {
+            if (!System.Linq.Enumerable.Any(_screenParameters, declared => declared.Name == name))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>What decides the rows of the screen parameters, without reading the screen again. Empty for another action.</summary>
+    private string GetScreenKey(CutsceneActionData action)
+        => action is OpenScreenCutsceneActionData openScreen ? $"{openScreen.Target}|{NeedsScreenParametersText(openScreen)}" : string.Empty;
+
+    /// <summary>
+    /// The value given to one parameter: "(default: x)" first, which gives none, then the values the screen takes. A given value it
+    /// does not take is shown marked "(missing)", kept, never dropped.
+    /// </summary>
+    private ActionProperty<CutsceneChoice> CreateScreenParameterProperty(
+        OpenScreenCutsceneActionData action, CutsceneActionProperty property, UIScreenParameterData declared)
+    {
+        var choices = new List<CutsceneChoice>(declared.Options.Count + 1) { new($"(default: {declared.Default})", string.Empty) };
+        foreach (var option in declared.Options)
+        {
+            choices.Add(new CutsceneChoice(option.Value, option.Value));
+        }
+
+        CutsceneChoice Read()
+        {
+            if (!action.Parameters.TryGetValue(declared.Name, out string? given))
+            {
+                return choices[0];
+            }
+
+            return declared.Options.Exists(option => option.Value == given) ? new CutsceneChoice(given, given) : new CutsceneChoice(given + " (missing)", given);
+        }
+
+        return new ActionProperty<CutsceneChoice>(
+            this,
+            action,
+            property,
+            $"{property.Key}.{declared.Name}",
+            Read,
+            choice => WriteValue(action, property, CutsceneScreenParameters.With(action, declared.Name, choice.Value)),
+            editorKey: CutsceneChoiceValueEditor.EditorKey,
+            choices: choices);
     }
 
     private IInspectorProperty CreateActionProperty(CutsceneActionData action, CutsceneActionProperty property)
