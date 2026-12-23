@@ -2,7 +2,7 @@
 
 Chaque tâche cochée correspond à un commit qui inclut la mise à jour de ce fichier. L'icône donne le statut : ⏳ Todo, 🚧 In progress, 🧪 Needs testing, ✅ Done (case cochée), ⚠️ Blocked (question écrite sous la tâche, arrêt). Branche dédiée `chantier/animation-sound-events`, créée depuis `main` (`59e3f0065`). Builds : `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Editor.MonoGame.sln`. Tests : `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj`.
 
-Préalable : les questions Q1 à Q12 de `design.md` ont une réponse de l'auteur, et ce changement est approuvé et lancé. Une réponse qui diffère d'une recommandation met d'abord à jour `design.md`, la spec et ces tâches.
+Préalable rempli le 2026-12-23 : les questions Q1 à Q12 de `design.md` ont une réponse de l'auteur (toutes les recommandations acceptées), et ce changement est approuvé et lancé.
 
 ## 1. Caractérisation et données
 
