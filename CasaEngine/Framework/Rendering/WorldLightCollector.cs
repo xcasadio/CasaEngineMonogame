@@ -35,7 +35,7 @@ public static class WorldLightCollector
         // entity hidden in the hierarchy are not collected. Both flags are inherited, so a disabled or hidden parent makes its
         // children fail the same test: leaving here is the same as visiting them. The recursion stays because the children
         // of an entity that passes the test still have to be visited.
-        // ADR-0351: an entity drawn on a render clock is collected by its visibility at the drawn step, like its meshes.
+        // ADR-0378: an entity drawn on a render clock is collected by its visibility at the drawn step, like its meshes.
         if (!entity.IsActiveInWorld || !entity.IsDrawnVisibleInHierarchy)
         {
             return;

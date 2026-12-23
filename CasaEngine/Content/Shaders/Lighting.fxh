@@ -50,7 +50,9 @@ CommonVSOutput ComputeCommonVSOutput(float4 position)
 {
     CommonVSOutput vout;
     
-    vout.Pos_ps = mul(position, WorldViewProj);
+    // The depth warp (DepthWarp.fxh) shifts the clip position; this vertex shader does not shade the world position.
+    float warpDeltaY = ComputeDepthWarpDeltaY(mul(position, World).xyz);
+    vout.Pos_ps = ApplyDepthWarpToClip(mul(position, WorldViewProj), warpDeltaY);
     vout.Diffuse = float4(MaterialDiffuseColor(), DiffuseColor.a);
     vout.Specular = 0;
     
@@ -577,12 +579,15 @@ CommonVSOutput ComputeCommonVSOutputWithLighting(float4 position, float3 normal,
     CommonVSOutput vout;
     
     float4 pos_ws = mul(position, World);
+    // The lighting is computed on the warped world position (DepthWarp.fxh).
+    float warpDeltaY = ComputeDepthWarpDeltaY(pos_ws.xyz);
+    pos_ws.y += warpDeltaY;
     float3 eyeVector = normalize(EyePosition - pos_ws.xyz);
     float3 worldNormal = normalize(mul(normal, WorldInverseTranspose));
 
     ColorPair lightResult = ComputeLightsNoShadows(eyeVector, pos_ws.xyz, worldNormal, numLights);
     
-    vout.Pos_ps = mul(position, WorldViewProj);
+    vout.Pos_ps = ApplyDepthWarpToClip(mul(position, WorldViewProj), warpDeltaY);
     vout.Diffuse = float4(lightResult.Diffuse, DiffuseColor.a);
     vout.Specular = lightResult.Specular;
     
@@ -602,8 +607,11 @@ CommonVSOutputPixelLighting ComputeCommonVSOutputPixelLighting(float4 position, 
 {
     CommonVSOutputPixelLighting vout;
     
-    vout.Pos_ps = mul(position, WorldViewProj);
-    vout.Pos_ws = mul(position, World).xyz;
+    // The depth warp (DepthWarp.fxh): the clip position and the world position that is shaded both move by the same altitude shift.
+    float3 positionWS = mul(position, World).xyz;
+    float warpDeltaY = ComputeDepthWarpDeltaY(positionWS);
+    vout.Pos_ps = ApplyDepthWarpToClip(mul(position, WorldViewProj), warpDeltaY);
+    vout.Pos_ws = positionWS + float3(0.0f, warpDeltaY, 0.0f);
     vout.Normal_ws = normalize(mul(normal, WorldInverseTranspose));
     
     return vout;

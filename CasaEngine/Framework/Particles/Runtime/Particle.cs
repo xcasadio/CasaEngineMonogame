@@ -24,7 +24,7 @@ public struct Particle
     /// </summary>
     public int FlipbookFrame;
 
-    /// <summary>The row a single row flipbook plays, fixed or drawn at birth (ADR-0357); 0 for the whole sheet.</summary>
+    /// <summary>The row a single row flipbook plays, fixed or drawn at birth (ADR-0384); 0 for the whole sheet.</summary>
     public int FlipbookRow;
 
     /// <summary>Drawn mirrored along X (drawn once, at birth, from the flip module of the emitter).</summary>
@@ -44,6 +44,23 @@ public struct Particle
 
     /// <summary>The detached mesh orientation acquired at birth in world simulation space.</summary>
     public Quaternion WorldMeshOrientation;
+
+    private float _colorIntensity;
+    private bool _hasColorIntensity;
+
+    /// <summary>
+    /// The intensity that multiplies the colour of the particle (ADR-0390): that of <c>start_color</c> at 0, times that of
+    /// <c>color_over_lifetime</c> at the relative age. 1 for a particle that has none, a default one included.
+    /// </summary>
+    public float ColorIntensity
+    {
+        readonly get => _hasColorIntensity ? _colorIntensity : 1.0f;
+        internal set
+        {
+            _colorIntensity = value;
+            _hasColorIntensity = true;
+        }
+    }
 
     internal int GroundContactCount;
     internal bool Grounded;

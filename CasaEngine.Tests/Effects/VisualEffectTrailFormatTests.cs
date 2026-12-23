@@ -10,7 +10,7 @@ using Xunit.Abstractions;
 
 namespace CasaEngine.Tests.Effects;
 
-/// <summary>The trail element of a visual effect: version 5 format, defaults and validation (ADR-0353).</summary>
+/// <summary>The trail element of a visual effect: version 5 format, defaults and validation (ADR-0380).</summary>
 public sealed class VisualEffectTrailFormatTests(ITestOutputHelper output)
 {
     private static readonly Guid TextureId = Guid.Parse("33333333-3333-3333-3333-333333333333");
@@ -168,8 +168,8 @@ public sealed class VisualEffectTrailFormatTests(ITestOutputHelper output)
     [Fact]
     public void VersionNewerThanTheReader_Throws()
     {
-        Assert.Equal(8, VisualEffectAsset.CurrentVersion);
-        Assert.Throws<InvalidOperationException>(() => Load(FullTrail(9)));
+        Assert.Equal(10, VisualEffectAsset.CurrentVersion);
+        Assert.Throws<InvalidOperationException>(() => Load(FullTrail(11)));
     }
 
     [Theory]
@@ -386,13 +386,14 @@ public sealed class VisualEffectTrailFormatTests(ITestOutputHelper output)
     /// <summary>The trail sample, written by the serializer: it is read and written back with the bytes of the file.</summary>
     private const string TrailSample = "HandTrail.vfx";
 
-    /// <summary>The dissolve sample (ADR-0359), written by the serializer: it is read and written back with the bytes of the file.</summary>
+    /// <summary>The dissolve sample (ADR-0386), written by the serializer: it is read and written back with the bytes of the file.</summary>
     private const string DissolveSample = "SoldierDissolve.vfx";
 
     /// <summary>
     /// The samples written by the serializer after the base commit, with the version they are written at: they are read and
-    /// written back with the bytes of their file. The trail sample holds trails (ADR-0353), <c>MeshMotion.vfx</c> a rotation
-    /// track and a mesh flipbook (ADR-0357), the dissolve sample the dissolve tracks (ADR-0359).
+    /// written back with the bytes of their file. The trail sample holds trails (ADR-0380), <c>MeshMotion.vfx</c> a rotation
+    /// track and a mesh flipbook (ADR-0384), the dissolve sample the dissolve tracks (ADR-0386), <c>AnchorAxesHdr.vfx</c> the anchor
+    /// axes, the position track of a mesh (ADR-0389) and the colour track of particles (ADR-0390).
     /// </summary>
     private static readonly Dictionary<string, int> WrittenSamples = new(StringComparer.Ordinal)
     {
@@ -400,6 +401,7 @@ public sealed class VisualEffectTrailFormatTests(ITestOutputHelper output)
         ["MeshMotion.vfx"] = VisualEffectAsset.MeshMotionVersion,
         ["AnchorDraws.vfx"] = VisualEffectAsset.AnchorDrawVersion,
         [DissolveSample] = VisualEffectAsset.DissolveVersion,
+        ["AnchorAxesHdr.vfx"] = VisualEffectAsset.ParticleColorVersion,
     };
 
     /// <summary>

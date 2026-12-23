@@ -12,6 +12,8 @@ using Newtonsoft.Json.Linq;
 using Xunit;
 using World = CasaEngine.Framework.Scene.World.World;
 
+#pragma warning disable CS0618 // These tests prove the deprecated frame actions (ADR-0341), which keep their behaviour until they are removed.
+
 namespace CasaEngine.Tests.Cutscenes;
 
 /// <summary>
@@ -154,6 +156,41 @@ public sealed class FrameCutsceneActionsTests
 
         Assert.Equal("WaitFrames.frames must be greater than or equal to zero.", wait.Message);
         Assert.Equal("FadeScreenFrames.frames must be greater than or equal to zero.", fade.Message);
+    }
+
+    // ---- Deprecation (ADR-0341) ----
+
+    [Fact]
+    public void Validate_WarnsOnAWaitFrames_WithItsReplacementInSeconds_AndKeepsItValid()
+    {
+        var node = new JObject { ["version"] = 1, ["root_action"] = JObject.Parse("{\"type\":\"WaitFrames\",\"frames\":30}") };
+        var asset = new CutsceneAsset();
+        CutsceneAssetJsonSerializer.Load(asset, node);
+
+        var result = asset.Validate();
+
+        Assert.True(result.IsValid);
+        var warning = Assert.Single(result.Messages);
+        Assert.Equal(CutsceneValidationSeverity.Warning, warning.Severity);
+        Assert.Equal(
+            "WaitFrames is deprecated (ADR-0341): a frame has no fixed duration. Use Wait with seconds = frames / rate, the rate the content was written for. For example, 30 frames at 60 updates a second last 0.5 s.",
+            warning.Message);
+    }
+
+    [Fact]
+    public void Validate_WarnsOnAFadeScreenFrames_WithItsReplacementInSeconds()
+    {
+        var warning = Assert.Single(AllMessages(ValidFade()), IsDeprecationWarning);
+
+        Assert.StartsWith("FadeScreenFrames is deprecated (ADR-0341): a frame has no fixed duration. Use the explicit FadeScreen with the same from, to, layer, blend_mode and wipe keys, and duration_seconds = frames / rate", warning.Message);
+    }
+
+    [Fact]
+    public void Validate_OfAZeroCount_GivesNoExample()
+    {
+        var warning = Assert.Single(AllMessages(JObject.Parse("{\"type\":\"WaitFrames\",\"frames\":0}")));
+
+        Assert.EndsWith("the rate the content was written for.", warning.Message);
     }
 
     [Fact]
@@ -433,13 +470,20 @@ public sealed class FrameCutsceneActionsTests
         return asset.RootAction;
     }
 
+    /// <summary>The messages of the validator, but the deprecation warning that every frame action carries (ADR-0341).</summary>
     private static IReadOnlyList<CutsceneValidationMessage> ValidateAction(JObject action)
+        => AllMessages(action).Where(message => !IsDeprecationWarning(message)).ToList();
+
+    private static IReadOnlyList<CutsceneValidationMessage> AllMessages(JObject action)
     {
         var node = new JObject { ["version"] = 1, ["root_action"] = action };
         var asset = new CutsceneAsset();
         CutsceneAssetJsonSerializer.Load(asset, node);
         return asset.Validate().Messages;
     }
+
+    private static bool IsDeprecationWarning(CutsceneValidationMessage message)
+        => message.Severity == CutsceneValidationSeverity.Warning && message.Message.Contains("is deprecated (ADR-0341)", StringComparison.Ordinal);
 
     private sealed class Harness
     {

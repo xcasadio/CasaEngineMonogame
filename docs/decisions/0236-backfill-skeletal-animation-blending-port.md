@@ -1,6 +1,6 @@
 # ADR-0236: Skeletal animation blending demo port, decisions of the plan (backfill)
 
-- **Status**: Proposed
+- **Status**: Proposed (E14 superseded by ADR-0321)
 - **Date**: 2026-11-30 (backfill; plan undated)
 - **Source**: `docs/tasks/archive/skeletal-animation-blending-port-tasks.md` at `8db18fc9` (`git show 8db18fc9:docs/tasks/archive/skeletal-animation-blending-port-tasks.md`); decisions listed in `docs/audits/docs-restructure-decision-coverage-10.md`
 

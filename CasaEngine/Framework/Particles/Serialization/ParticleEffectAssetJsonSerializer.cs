@@ -31,7 +31,11 @@ public static class ParticleEffectAssetJsonSerializer
         node["type"] = nameof(ParticleEffectAsset);
         var subEmitterTargets = GetSubEmitterTargets(asset);
         int version = ParticleEffectAsset.LegacyWriteVersion;
-        if (asset.Emitters.Exists(static emitter => emitter.Renderer.Flipbook is { UsesRowKeys: true }))
+        if (asset.Emitters.Exists(static emitter => emitter.Initial.StartColor.HasIntensity || emitter.Simulation.ColorOverLifetime.HasIntensity))
+        {
+            version = ParticleEffectAsset.HdrColorVersion;
+        }
+        else if (asset.Emitters.Exists(static emitter => emitter.Renderer.Flipbook is { UsesRowKeys: true }))
         {
             version = FlipbookRowVersion;
         }
@@ -51,7 +55,7 @@ public static class ParticleEffectAssetJsonSerializer
         }
         WriteVersion(node, version);
 
-        // Additive keys (ADR-0324): written only when they differ from their default, so an effect that does not use them
+        // Additive keys (ADR-0351): written only when they differ from their default, so an effect that does not use them
         // is written exactly as before.
         if (asset.Seed != ParticleEffectAsset.DefaultSeed)
         {
@@ -173,7 +177,7 @@ public static class ParticleEffectAssetJsonSerializer
             Shape = LoadShape(node["shape"] as JObject),
             Initial = LoadInitial(node["initial"] as JObject, version, emitterIndex),
             Flip = LoadFlip(node["flip"] as JObject),
-            Simulation = LoadSimulation(node["simulation"] as JObject),
+            Simulation = LoadSimulation(node["simulation"] as JObject, version, emitterIndex),
             Collision = node["collision"] is { } collision ? LoadCollision(collision, version, emitterIndex) : null,
             Renderer = LoadRenderer(node["renderer"] as JObject, version, emitterIndex),
         };
@@ -350,7 +354,7 @@ public static class ParticleEffectAssetJsonSerializer
             ["emit_from_shell"] = shape.EmitFromShell,
         };
 
-        // Additive keys (ADR-0329): written only when they differ from their default.
+        // Additive keys (ADR-0356): written only when they differ from their default.
         if (shape.ArcDegrees != 360.0f)
         {
             node["arc_degrees"] = shape.ArcDegrees;
@@ -400,7 +404,7 @@ public static class ParticleEffectAssetJsonSerializer
             ["start_color"] = SaveColorGradient(initial.StartColor),
         };
 
-        // Additive keys (ADR-0329): written only when they differ from their default.
+        // Additive keys (ADR-0356): written only when they differ from their default.
         if (!initial.VelocityAdd.IsZero)
         {
             node["velocity_add"] = SaveVector3Range(initial.VelocityAdd);
@@ -453,7 +457,7 @@ public static class ParticleEffectAssetJsonSerializer
         initial.Rotation = LoadFloatRange(node["rotation"] as JObject, initial.Rotation);
         initial.AngularVelocity = LoadFloatRange(node["angular_velocity"] as JObject, initial.AngularVelocity);
         initial.Size = LoadVector2Range(node["size"] as JObject, initial.Size);
-        initial.StartColor = LoadColorGradient(node["start_color"] as JObject, initial.StartColor);
+        initial.StartColor = LoadColorGradient(node["start_color"] as JObject, initial.StartColor, version, $"emitters[{emitterIndex}].initial.start_color");
         initial.VelocityAdd = LoadVector3Range(node["velocity_add"] as JObject, initial.VelocityAdd);
         initial.UniformSize = node["uniform_size"]?.GetBoolean() ?? initial.UniformSize;
 
@@ -566,7 +570,7 @@ public static class ParticleEffectAssetJsonSerializer
             ["color_over_lifetime"] = SaveColorGradient(simulation.ColorOverLifetime),
         };
 
-        // Additive key (ADR-0329): written only when it differs from its default.
+        // Additive key (ADR-0356): written only when it differs from its default.
         if (simulation.Damping != Vector3.Zero)
         {
             node["damping"] = SaveVector3(simulation.Damping);
@@ -575,7 +579,7 @@ public static class ParticleEffectAssetJsonSerializer
         return node;
     }
 
-    private static ParticleSimulationModule LoadSimulation(JObject node)
+    private static ParticleSimulationModule LoadSimulation(JObject node, int version, int emitterIndex)
     {
         var simulation = new ParticleSimulationModule();
         if (node == null)
@@ -591,7 +595,7 @@ public static class ParticleEffectAssetJsonSerializer
         simulation.SizeOverLifetime = LoadFloatCurve(node["size_over_lifetime"] as JObject, simulation.SizeOverLifetime);
         simulation.AlphaOverLifetime = LoadFloatCurve(node["alpha_over_lifetime"] as JObject, simulation.AlphaOverLifetime);
         simulation.VelocityOverLifetime = LoadFloatCurve(node["velocity_over_lifetime"] as JObject, simulation.VelocityOverLifetime);
-        simulation.ColorOverLifetime = LoadColorGradient(node["color_over_lifetime"] as JObject, simulation.ColorOverLifetime);
+        simulation.ColorOverLifetime = LoadColorGradient(node["color_over_lifetime"] as JObject, simulation.ColorOverLifetime, version, $"emitters[{emitterIndex}].simulation.color_over_lifetime");
         return simulation;
     }
 
@@ -777,7 +781,7 @@ public static class ParticleEffectAssetJsonSerializer
             ["frame_over_lifetime"] = SaveFloatCurve(flipbook.FrameOverLifetime ?? FloatCurve.Constant(0.0f)),
         };
 
-        // Version 6 keys (ADR-0357), written only when they differ from their default.
+        // Version 6 keys (ADR-0384), written only when they differ from their default.
         if (flipbook.Animation != ParticleFlipbookAnimation.WholeSheet)
         {
             node["animation"] = GetFlipbookAnimationName(flipbook.Animation);
@@ -794,7 +798,7 @@ public static class ParticleEffectAssetJsonSerializer
         return node;
     }
 
-    /// <summary>The name of a flipbook animation in a <c>.particle</c> file (ADR-0357).</summary>
+    /// <summary>The name of a flipbook animation in a <c>.particle</c> file (ADR-0384).</summary>
     public static string GetFlipbookAnimationName(ParticleFlipbookAnimation animation)
         => animation switch
         {
@@ -803,7 +807,7 @@ public static class ParticleEffectAssetJsonSerializer
             _ => throw new ArgumentOutOfRangeException(nameof(animation), animation, "Unknown flipbook animation."),
         };
 
-    /// <summary>The name of a flipbook row mode in a <c>.particle</c> file (ADR-0357).</summary>
+    /// <summary>The name of a flipbook row mode in a <c>.particle</c> file (ADR-0384).</summary>
     public static string GetFlipbookRowModeName(ParticleFlipbookRowMode rowMode)
         => rowMode switch
         {
@@ -971,11 +975,19 @@ public static class ParticleEffectAssetJsonSerializer
         for (int keyIndex = 0; keyIndex < gradient.ColorKeys.Count; keyIndex++)
         {
             ColorGradientKey key = gradient.ColorKeys[keyIndex];
-            colorKeysNode.Add(new JObject
+            var keyNode = new JObject
             {
                 ["time"] = key.Time,
                 ["color"] = SaveColor(key.Color),
-            });
+            };
+
+            // ADR-0390: written only when it differs from 1, so a gradient without intensity is written exactly as before.
+            if (key.Intensity != 1.0f)
+            {
+                keyNode["intensity"] = key.Intensity;
+            }
+
+            colorKeysNode.Add(keyNode);
         }
 
         var alphaKeysNode = new JArray();
@@ -994,7 +1006,7 @@ public static class ParticleEffectAssetJsonSerializer
         return node;
     }
 
-    private static ColorGradient LoadColorGradient(JObject node, ColorGradient fallback)
+    private static ColorGradient LoadColorGradient(JObject node, ColorGradient fallback, int version, string path)
     {
         if (node == null)
         {
@@ -1012,7 +1024,22 @@ public static class ParticleEffectAssetJsonSerializer
                 }
 
                 Color color = keyNode["color"] is { } colorToken ? colorToken.GetColor() : Color.White;
-                gradient.AddColorKey(keyNode["time"]?.GetSingle() ?? 0.0f, color);
+                float intensity = 1.0f;
+                if (keyNode["intensity"] is { } intensityToken)
+                {
+                    string intensityPath = $"{path}.color_keys[{keyIndex}].intensity";
+                    if (version < ParticleEffectAsset.HdrColorVersion)
+                    {
+                        throw new JsonSerializationException($"{intensityPath}: requires particle version {ParticleEffectAsset.HdrColorVersion}.");
+                    }
+
+                    if (!TryReadFiniteComponent(intensityToken, out intensity) || !ColorGradientKey.IsValidIntensity(intensity))
+                    {
+                        throw new JsonSerializationException($"{intensityPath}: must be a finite number, 0 or more.");
+                    }
+                }
+
+                gradient.AddColorKey(keyNode["time"]?.GetSingle() ?? 0.0f, color, intensity);
             }
         }
 

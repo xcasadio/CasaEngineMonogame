@@ -5,7 +5,7 @@ using Microsoft.Xna.Framework.Graphics;
 namespace CasaEngine.Framework.Rendering.Models;
 
 /// <summary>
-/// How a static model is drawn while an effect plays it (ADR-0324 P10): without lighting, with the vertex colours of its
+/// How a static model is drawn while an effect plays it (ADR-0351 P10): without lighting, with the vertex colours of its
 /// meshes, in a blend mode, with an opacity, a colour multiplier and a base tint (ADR-0296). Set on
 /// <see cref="Scene.Entities.Components.StaticModelComponent.EffectDraw"/>, it replaces the material of every slot of the
 /// model by a <see cref="StaticEffectMaterial"/> that keeps the texture, the colour factor, the sampler and the rasterizer of
@@ -21,6 +21,7 @@ public sealed class StaticModelEffectDraw
     private float _opacity = 1.0f;
     private float _baseTintAmount;
     private Vector3 _colorMultiplier = Vector3.One;
+    private Vector3 _colorIntensity = Vector3.One;
     private Vector3 _baseTintColor = Vector3.One;
 
     /// <summary>The UV transform that draws the whole texture: scale 1, offset 0.</summary>
@@ -50,6 +51,18 @@ public sealed class StaticModelEffectDraw
     }
 
     /// <summary>
+    /// The HDR factor of the colour of a particle drawn as a mesh, kept apart from its 8-bit colour in
+    /// <see cref="ColorMultiplier"/> (ADR-0390 R1): the intensity k of the draw is that of this factor, so the particle has the
+    /// value it has as a quad. Default (1, 1, 1); same bounds as <see cref="ColorMultiplier"/>. Not a state of a step: the
+    /// particle renderer sets it before each draw.
+    /// </summary>
+    public Vector3 ColorIntensity
+    {
+        get => _colorIntensity;
+        set => _colorIntensity = Normalize(value);
+    }
+
+    /// <summary>
     /// The colour the modulation colour of every pixel tends to by <see cref="BaseTintAmount"/>, before its product with the
     /// texture (ADR-0296). Default white; same bounds as <see cref="ColorMultiplier"/>.
     /// </summary>
@@ -71,20 +84,20 @@ public sealed class StaticModelEffectDraw
 
     /// <summary>
     /// The transform of the UV of every textured slot, scale in xy and offset in zw: the cell of an atlas a flipbook shows
-    /// (ADR-0357). <see cref="IdentityUvTransform"/> by default.
+    /// (ADR-0384). <see cref="IdentityUvTransform"/> by default.
     /// </summary>
     public Vector4 UvTransform { get; set; } = IdentityUvTransform;
 
     /// <summary>
     /// The drawn state of the effect element this draw belongs to, when the element is drawn at the render time of a clock
-    /// (ADR-0351); null otherwise, and the values above are drawn as they are.
+    /// (ADR-0378); null otherwise, and the values above are drawn as they are.
     /// </summary>
     internal Effects.EffectElementRenderState RenderState { get; set; }
 
     /// <summary>The values set on this object, as the logic left them.</summary>
     internal StaticModelEffectDrawValues LogicValues => new(BlendMode, _opacity, _colorMultiplier, _baseTintColor, _baseTintAmount, UvTransform);
 
-    /// <summary>False when the element is drawn on a clock and its drawn state hides it (ADR-0351).</summary>
+    /// <summary>False when the element is drawn on a clock and its drawn state hides it (ADR-0378).</summary>
     internal bool IsDrawn => RenderState == null || RenderState.IsDrawnVisible;
 
     /// <summary>
@@ -131,13 +144,24 @@ public sealed class StaticModelEffectDraw
         material.BaseTintColor = values.BaseTintColor;
         material.BaseTintAmount = values.BaseTintAmount;
         material.UvTransform = values.UvTransform;
+
+        // ADR-0390: an HDR colour c reaches the shader as c / k with k = max(1, max(c)), and the decoded colour is multiplied by
+        // lerp(k, 1, base tint amount). The colour multiplier and the intensity each have their own k, so a particle drawn as a
+        // mesh takes its k from its factor alone (R1). For colours up to 1 both k are 1 and every number below is the one it was.
+        float colorK = HdrIntensity(values.ColorMultiplier);
+        float intensityK = HdrIntensity(_colorIntensity);
+        float k = colorK * intensityK;
         material.Modulation = new Vector4(
-            values.ColorMultiplier.X * factor.R / 255.0f,
-            values.ColorMultiplier.Y * factor.G / 255.0f,
-            values.ColorMultiplier.Z * factor.B / 255.0f,
+            values.ColorMultiplier.X / colorK * (_colorIntensity.X / intensityK) * factor.R / 255.0f,
+            values.ColorMultiplier.Y / colorK * (_colorIntensity.Y / intensityK) * factor.G / 255.0f,
+            values.ColorMultiplier.Z / colorK * (_colorIntensity.Z / intensityK) * factor.B / 255.0f,
             factor.A / 255.0f);
+        material.ColorIntensity = k + (1.0f - k) * values.BaseTintAmount;
         return material;
     }
+
+    /// <summary>The intensity of an HDR colour: its largest component, at least 1 (ADR-0390).</summary>
+    internal static float HdrIntensity(Vector3 color) => MathF.Max(1.0f, MathF.Max(color.X, MathF.Max(color.Y, color.Z)));
 
     private static Vector3 Normalize(Vector3 value)
         => new(NormalizeComponent(value.X), NormalizeComponent(value.Y), NormalizeComponent(value.Z));
@@ -146,7 +170,7 @@ public sealed class StaticModelEffectDraw
         => float.IsFinite(value) ? Math.Max(value, 0.0f) : 0.0f;
 }
 
-/// <summary>The values of a <see cref="StaticModelEffectDraw"/> that change while an effect plays, as one state of a step (ADR-0351).</summary>
+/// <summary>The values of a <see cref="StaticModelEffectDraw"/> that change while an effect plays, as one state of a step (ADR-0378).</summary>
 internal readonly record struct StaticModelEffectDrawValues(
     RiggedMaterialBlendMode BlendMode,
     float Opacity,

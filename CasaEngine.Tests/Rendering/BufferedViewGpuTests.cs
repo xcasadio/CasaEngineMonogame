@@ -152,4 +152,59 @@ public class BufferedViewGpuTests
             ((VirtualResolutionPresenter)view.Presenter).Dispose();
         });
     }
+
+    // ADR-0333 D8: the native target has the presented size at the whole factor and follows the window; the two targets of the
+    // virtual size keep it, and the presenter releases them.
+    [GpuFact]
+    public void CreateDefaultView_InTheLayeredMode_HasANativeTargetAndTwoTargetsOfTheVirtualSize()
+    {
+        GpuDeviceHost.Instance.Invoke(() =>
+        {
+            var camera = new PerspectiveCameraComponent();
+            var viewManager = new ViewManager();
+            var settings = new VirtualResolutionSettings { Width = 320, Height = 224, Mode = VirtualResolutionMode.LayeredIntegerFit };
+            var id = DefaultRuntimeViewBootstrapper.CreateDefaultView(
+                new World(), viewManager, camera, 1300, 1000, settings, GpuDeviceHost.Instance.GraphicsDevice);
+
+            Assert.True(viewManager.TryGetView(id, out var view));
+            var surface = Assert.IsType<RenderTargetSurface>(view.Surface);
+            var presenter = Assert.IsType<VirtualResolutionPresenter>(view.Presenter);
+            Assert.Equal(new Rectangle(10, 52, 1280, 896), presenter.PresentedRect);
+            Assert.Equal(1280, surface.RenderTarget.Width);
+            Assert.Equal(896, surface.RenderTarget.Height);
+            Assert.Equal(1280, camera.Viewport.Width);
+            Assert.Equal(896, camera.Viewport.Height);
+            var layered = presenter.LayeredTargets;
+            Assert.NotNull(layered);
+            Assert.Equal(320, layered.Color.Width);
+            Assert.Equal(224, layered.Depth.Height);
+            Assert.Equal(Microsoft.Xna.Framework.Graphics.SurfaceFormat.Single, layered.Depth.Format);
+
+            camera.OnScreenResized(700, 500);
+            VirtualResolutionRuntime.TryResizeBufferedView(viewManager.Views, 700, 500);
+            Assert.Equal(640, surface.RenderTarget.Width);
+            Assert.Equal(448, surface.RenderTarget.Height);
+            Assert.Equal(2, presenter.LayeredScale);
+            Assert.Equal(320, layered.Color.Width);
+
+            presenter.Dispose();
+            Assert.True(layered.IsDisposed);
+            Assert.True(layered.Color.IsDisposed);
+            Assert.True(layered.Depth.IsDisposed);
+        });
+    }
+
+    [GpuFact]
+    public void CreateDefaultView_InTheLayeredMode_RefusesACameraThatIsNotPerspective()
+    {
+        GpuDeviceHost.Instance.Invoke(() =>
+        {
+            var viewManager = new ViewManager();
+            var settings = new VirtualResolutionSettings { Width = 320, Height = 224, Mode = VirtualResolutionMode.LayeredIntegerFit };
+
+            Assert.Throws<InvalidOperationException>(() => DefaultRuntimeViewBootstrapper.CreateDefaultView(
+                new World(), viewManager, new Camera2dComponent(), 1280, 896, settings, GpuDeviceHost.Instance.GraphicsDevice));
+            Assert.Empty(viewManager.Views);
+        });
+    }
 }

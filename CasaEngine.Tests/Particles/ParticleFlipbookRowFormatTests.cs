@@ -6,7 +6,7 @@ using Xunit;
 
 namespace CasaEngine.Tests.Particles;
 
-/// <summary>The row animation of a particle flipbook: version 6 format, defaults and validation (ADR-0357).</summary>
+/// <summary>The row animation of a particle flipbook: version 6 format, defaults and validation (ADR-0384).</summary>
 public sealed class ParticleFlipbookRowFormatTests
 {
     private static ParticleEffectAsset AssetWithFlipbook(Action<ParticleFlipbookModule> configure)
@@ -112,12 +112,13 @@ public sealed class ParticleFlipbookRowFormatTests
     }
 
     [Fact]
-    public void Version7_IsNewerThanTheReader()
+    public void Version8_IsNewerThanTheReader()
     {
         Assert.True(ParticleEffectAssetJsonSerializer.CanMigrate(6));
-        Assert.False(ParticleEffectAssetJsonSerializer.CanMigrate(7));
-        Assert.Contains("supported version 6", Assert.Throws<InvalidOperationException>(
-            () => ParticleEffectAssetJsonSerializer.Load(new ParticleEffectAsset(), new JObject { ["version"] = 7 })).Message);
+        Assert.True(ParticleEffectAssetJsonSerializer.CanMigrate(7));
+        Assert.False(ParticleEffectAssetJsonSerializer.CanMigrate(8));
+        Assert.Contains("supported version 7", Assert.Throws<InvalidOperationException>(
+            () => ParticleEffectAssetJsonSerializer.Load(new ParticleEffectAsset(), new JObject { ["version"] = 8 })).Message);
     }
 
     [Fact]

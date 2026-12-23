@@ -10,7 +10,7 @@ An editor sample with a rigged character and its animation clips, to see a `.ske
 - `DemoWorld.world`: a demo world (`"demo_world": true`, typed in the file: the editor has no field for it). It holds a camera, two soldiers, `Hero` and `Enemy`, a directional light, and the entity `Bindings`, whose `CutsceneBindingComponent` binds the roles of `Approach` (`self` to `Hero`, `target` to `Enemy`) and its play parameter `reach` (0.5). Behind them stand the attach point rig `AttachPointRig` and the entity `AttachPointBindings`, which binds the role of `AttachPoints`. The game refuses to load it; the editor opens and plays it.
 - `Cutscenes/Approach.cutscene`: a cutscene with two roles, `self` and `target`: `self` turns to `target`, walks to it (`MoveRelative` with `stop_distance_add: "reach"`), an `Event` named `contact` marks the arrival, `target` plays `Soldier_Run`, then `self` walks back to where it started (`RestoreTransform`) and idles. A clip is named after its clip asset (`Soldier_Walk`), not after the animation of the source file.
 - `Entities/SoldierHierarchy.entity` and `Effects/SoldierFade.vfx`: a nested `Rig/Soldier` stand-in and an effect that fades only the soldier.
-- `Effects/SoldierDissolve.vfx`: an effect that dissolves the soldier of `SoldierHierarchy` from amount 0 to 1 in 14 steps at 15 steps per second, with an orange edge, and keeps it dissolved at the end (version 8, ADR-0359).
+- `Effects/SoldierDissolve.vfx`: an effect that dissolves the soldier of `SoldierHierarchy` from amount 0 to 1 in 14 steps at 15 steps per second, with an orange edge, and keeps it dissolved at the end (version 8, ADR-0386).
 - `Effects/HandSparkPreview.vfx`: a box that grows from zero on the soldier's left hand and an independent particle element. The box is copied from `Projects/SampleProject/Entities/Box.staticModel`.
 - `Effects/ParticleContacts.vfx`: a casing emitted from the posed left hand, with sparks at birth and at both ground contacts; the second contact ends the casing. Three laterally distinct dust takes project the hand onto the ground. Two stationary horizontal mesh strips show different seeded yaw angles; a star uses the legacy billboard path.
 - `Effects/ParticleRestSpeed.vfx`: two identical weak bounces with automatic rest on the left and an explicit 0.05 m/s threshold on the right.
@@ -20,12 +20,13 @@ An editor sample with a rigged character and its animation clips, to see a `.ske
 - `Effects/HandTrail.vfx`, `Textures/trail_gradient.texture` and its PNG: two `trail` elements on the hands of `AnchorPoseRig`, an additive ribbon with the gradient texture stretched along it on the left hand and an alpha ribbon whose age colour fades to transparent black on the right hand. The gradient (white, alpha falling along u and softened at both edges in v) was made for this repository and is distributed under its MIT license.
 - `Particles/PreviewSparks.particle`: a warm burst and a trailing cool emitter, each with a lifetime gradient. They share the catalogued `soft_particle.texture` and its PNG, copied from `Projects/SampleProject/Textures`.
 - `Cutscenes/UnboundPreview.cutscene`: a one-second sequence with a midpoint event, no roles, and no demo or startup world association. Use `Approach.cutscene` as the linked control.
-- `Models/AttachPoints/attach-point-rig.gltf` and `AttachPointRig.model`: a two-bone column, `root` and `arm`, whose glTF holds an empty node, `tip_socket`, under `arm`, offset to the side and turned by 45 degrees: an attach point (ADR-0354). Its clip `Swing` turns the arm. The model has no separate skeleton: its clips are those of the glTF. `Entities/AttachPointRig.entity` is the stand-in for the effect preview.
+- `Models/AttachPoints/attach-point-rig.gltf` and `AttachPointRig.model`: a two-bone column, `root` and `arm`, whose glTF holds an empty node, `tip_socket`, under `arm`, offset to the side and turned by 45 degrees: an attach point (ADR-0381). Its clip `Swing` turns the arm. The model has no separate skeleton: its clips are those of the glTF. `Entities/AttachPointRig.entity` is the stand-in for the effect preview.
 - `Effects/AttachPointSpark.vfx`: a box marker and the `PreviewSparks` particles, both anchored on `$target` at `tip_socket` with the rotation of the node.
-- `Effects/MeshMotion.vfx`, `Models/MeshMotion/numbered-card.*`, `Textures/MeshMotion/row-strip.*` and `Particles/MeshMotionRows.particle`: a square card of 1 m whose UV cover one cell of an atlas of 4 × 2 numbered cells (1 to 4 warm, 5 to 8 cold), turned on three axes by a `rotation` track and animated by a mesh `flipbook` of two pages of 4 cells (ADR-0357), and particles that play one row each of a 4 × 2 sheet, orange discs or cyan squares, drawn at birth.
-- `Effects/AnchorDraws.vfx`: on `$actor` without a bone, an orange bar one metre up and half a metre in front of the root, turned with it (`inherit_bone_rotation` and `offset_in_bone_space` on the root, ADR-0358), and three `PreviewSparks` elements, at 0, 0.4 and 0.8 s, whose bones are drawn by the bone walk `sparks` (law `walk`, steps 1 to 16, over the skin bones).
+- `Effects/MeshMotion.vfx`, `Models/MeshMotion/numbered-card.*`, `Textures/MeshMotion/row-strip.*` and `Particles/MeshMotionRows.particle`: a square card of 1 m whose UV cover one cell of an atlas of 4 × 2 numbered cells (1 to 4 warm, 5 to 8 cold), turned on three axes by a `rotation` track and animated by a mesh `flipbook` of two pages of 4 cells (ADR-0384), and particles that play one row each of a 4 × 2 sheet, orange discs or cyan squares, drawn at birth.
+- `Effects/AnchorDraws.vfx`: on `$actor` without a bone, an orange bar one metre up and half a metre in front of the root, turned with it (`inherit_bone_rotation` and `offset_in_bone_space` on the root, ADR-0385), and three `PreviewSparks` elements, at 0, 0.4 and 0.8 s, whose bones are drawn by the bone walk `sparks` (law `walk`, steps 1 to 16, over the skin bones).
+- `Effects/AnchorAxesHdr.vfx` and `Particles/AnchorAxesHdrSparks.particle`: on `$actor`, two bars centred half a metre from the left hand along −Z, one in the axes of the root (`axes: root`, orange) and one in the axes of the hand (cyan); a box that grows from 0 to 2 about a pivot raised from 0 to 1 m by a `position` track; three additive sprays whose intensity is 1, 2 and 4 (colour keys of intensity 2 in the `.particle`, `color` tracks 0.5, 1 and 2 on the elements); two additive boxes of colour (1, 0.6, 0.25) and twice it. The boxes use `Models/AnchorAxesHdr/white-box.staticModel`, the geometry of `Entities/Box.staticModel` with a white image of the sample (`Textures/AnchorAxesHdr/white-box.png`); `Entities/Box.staticModel` has no texture and draws with the magenta missing material in an effect. The sprays use `Textures/soft_particle.texture`.
 - `Cutscenes/AttachPoints.cutscene` and `Audio/AttachPointBip.sound`: with its role `target` bound to the `AttachPointRig` entity of `DemoWorld.world` by the entity `AttachPointBindings`, the camera looks at `tip_socket`, the arm swings, the effect plays on the socket and a short spatial beep starts there and follows it. The beep is a synthesized tone.
-- `Cutscenes/ApproachCamera.cutscene`: a camera shot whose eye follows the role `subject` with an offset and whose focus follows its bone `mixamorig:Head`, then a four-second wait. It does not move `subject` itself. The entity `CameraBindings` of `DemoWorld.world` binds `subject` to `Hero` and plays `Approach` as a companion from 0 s (ADR-0356), so the preview shows the camera following the hero that `Approach` moves.
+- `Cutscenes/ApproachCamera.cutscene`: a camera shot whose eye follows the role `subject` with an offset and whose focus follows its bone `mixamorig:Head`, then a four-second wait. It does not move `subject` itself. The entity `CameraBindings` of `DemoWorld.world` binds `subject` to `Hero` and plays `Approach` as a companion from 0 s (ADR-0383), so the preview shows the camera following the hero that `Approach` moves.
 
 ## Open
 
@@ -57,7 +58,7 @@ CasaEngine.Editor/bin/Debug/net9.0-windows/CasaEngine.Editor.exe --project Proje
 - Select the entity `Bindings` of `DemoWorld.world`: the Inspector shows the cutscene, one list per role with the entities of the world, and `reach`. Bind `target` to `Hero`, or `self` to `<none>`, then play the preview again: the status line names the role.
 - In a copy of `SkinnedAnimationSample.json` whose `FirstWorldLoaded` is `DemoWorld.world`, the Launcher stops with an `InvalidOperationException` that names the world: the game does not load a demo world.
 
-### Companion cutscenes (ADR-0356)
+### Companion cutscenes (ADR-0383)
 
 ```bash
 CasaEngine.Editor/bin/Debug/net9.0-windows/CasaEngine.Editor.exe --project Projects/SkinnedAnimationSample/SkinnedAnimationSample.json --open-asset Cutscenes/ApproachCamera.cutscene --cutscene-preview-play
@@ -75,19 +76,19 @@ CasaEngine.Editor/bin/Debug/net9.0-windows/CasaEngine.Editor.exe --project Proje
 - Ctrl+click on two bars selects both; a drag moves them together when neither start depends on the other, and Delete removes both in one history entry.
 - A right click in the empty space of the `target` row, with the `Parallel` selected, offers `Add here`: a `PlayClip` added there targets `$target`.
 
-### A saved hierarchy in the effect preview (ADR-0336)
+### A saved hierarchy in the effect preview (ADR-0363)
 
 Work in a copy of the sample. Open `Entities/SoldierHierarchy.entity`, expand `Rig`, select `Soldier`, move it with the gizmo, save, close and reopen: the hierarchy and local transform remain. Open `Effects/SoldierFade.vfx`, select `SoldierHierarchy` as **Preview entity** and play: the soldier at its edited position fades. Restart rebuilds the preview from the saved entity. Select a different `.entity` without `Rig/Soldier` to check the missing-child diagnostic, then select `SoldierHierarchy` again. Finally run **Visual effect asset demo** as described in `docs/engine/demos-check-notes.md`.
 
 The sample's `bound_meshes` element uses only an opacity ramp. It needs no explicit `blend` track: below full opacity the effect blends the soldier's opaque primitives with alpha by default. An explicit track is only needed to choose another mode or to blend even at full opacity.
 
-### Effects workspace acceptance (ADR-0337, S1)
+### Effects workspace acceptance (ADR-0364, S1)
 
 1. In a copy of the sample, open `Effects/HandSparkPreview.vfx` without a **Preview entity**. Both the viewport and Problems should report the neutral hand marker and show a framed, paused visible effect. The independent sparks must still play. Select `SoldierHierarchy`: the marker should move to the left hand and the diagnostic should disappear. Set the bone or the last segment of the child path to a missing name, check the degraded preview and its reason, then restore `mixamorig:LeftHand` and `Rig/Soldier`. Open `SoldierFade.vfx` without a stand-in to check the blocked state, then select the saved hierarchy. Orbit or zoom, advance a frame and check that the camera stays put; **Frame effect** should recenter it.
 2. Open `Particles/PreviewSparks.particle`: the first visible particles should already be framed and paused. Try Play, Pause, Stop, Restart and Frame effect. After Stop, scroll the Inspector with the pointer over a curve key's numeric field: the list scrolls without editing the value or starting playback. In a copy, set **Start Delay** (seconds, below **Duration**) to `3.5` in both emitter groups, save and reload. Check the message about no visible particles within the opening preview and the fallback framing; Play should then show particles after the delay. Restore both values. Temporarily remove the particle image, check that the preview reports the missing texture, then restore the file and press Restart without reopening the editor.
 3. Open `Cutscenes/UnboundPreview.cutscene` in **Automatic**. Check the empty neutral viewport, Play and scrub the timeline in both directions. Select a world manually, close and reopen the tab and check that the choice persists. Choose **Automatic** and check that the neutral world returns. Finally open `Approach.cutscene` in **Automatic** and check that it still uses `DemoWorld.world`.
 
-### Effects hierarchy (ADR-0337, S2)
+### Effects hierarchy (ADR-0364, S2)
 
 In **Hierarchy**, select **Independent sparks** in `HandSparkPreview.vfx` or the second emitter in `PreviewSparks.particle`. The Inspector opens and scrolls to the corresponding group. Switch between the two document tabs: each retains its own selection. In a copy of the effect, move a selected element up or down and undo the move; the selection follows the element rather than its row number. Selecting a row does not modify the asset.
 
@@ -95,7 +96,7 @@ In **Hierarchy**, select **Independent sparks** in `HandSparkPreview.vfx` or the
 2. In **Particle Timeline**, drag a warm burst to another point inside the bar, select it, edit its counts in the Inspector, and Undo and Redo. Drag the right edge to extend a cycle. Shortening it past a burst is refused. In a second copy, keep the same emitter names and select a different row; switch tabs to check selection and history isolation.
 3. Use Play → Pause → Step, then scrub backward and forward to the same step; compare the image and alive count. For a boundary check on a copy, set a looping emitter's delay to 0 s, duration to 0.5 s, and rate to zero. Use a burst at 0 s with count 1 and one at 0.5 s with count 2; they fire at steps 29 and 30 with counts 2 and 1 respectively. Right-click the emitter and choose **Open Size Curve in Inspector (0–1)**: its key times are fractions of particle lifetime, not seconds. Switch back to **Cutscene Timeline** and **Animation Timeline** and check they still use their own transport and history.
 
-### Effects System Overview (ADR-0337, S3)
+### Effects System Overview (ADR-0364, S3)
 
 Open `Effects/HandSparkPreview.vfx`. The **System Overview** next to **Preview** shows the effect and its two elements. Select a node, **Anchor**, the `PreviewSparks.particle` reference, or **Tracks** to find that group in the Inspector. Select `scale` or one of its keys in **Effect Timeline** to highlight the **Tracks** row again. The particle reference names a separate document: open it from the Content Browser to edit its emitters.
 
@@ -103,7 +104,7 @@ Middle-drag the graph to pan, roll the wheel to zoom around the pointer, and use
 
 Open `Particles/PreviewSparks.particle`. The two emitter nodes show Emission, Shape, Initialization, Simulation, Rendering and Curves. Select **Emission** on **Cool trailing sparks**, scrub to about 0.6 s, and set **Rate** to 0 in the Inspector. The cool sparks should disappear; Undo should restore them without moving the playhead. Select a burst in **Particle Timeline** to highlight its emitter's Emission row. Curves still use normalized lifetime in the Inspector, not the timeline's seconds ruler.
 
-### Particle contacts and event bursts (ADR-0344)
+### Particle contacts and event bursts (ADR-0371)
 
 In a copy of the project, open `Effects/ParticleContacts.vfx` and choose `SoldierHierarchy` as **Preview entity**. Select **Anchor** on a dust element, and inspect its **Project to world Y** option. Open `Particles/CasingContacts.particle` to edit the casing's **Collision** and **Sub Emitters** rows. Change restitution or Child Count and use Undo/Redo, then save, close and reopen. A target in `Local` space or a broken target identifier is reported in Problems. The preview stand-in is used to inspect the pose and binding; the [runtime demo](../../docs/engine/demos-check-notes.md#catalogued-particle-contacts) plays `Soldier_Walk` before the anchors take their poses.
 
@@ -113,48 +114,48 @@ The casing prism, the arrow strip and its embedded texture, and the analytical s
 2. In your working copy of the sample, set the existing `Models/ParticleEvents` folder aside and create an empty `Models/ParticleEvents` folder. Import `casing.gltf` and `direction-strip.gltf` from the scratch folder into the empty folder using the Content Browser. The normal static-model importer copies the sources and writes the models, materials and the strip's extracted image and texture. Import into the empty folder so the editor does not rename either file to avoid a collision.
 3. Close the editor for this project; run `python Tools/generate-particle-events-sample.py <sample-copy> --finalize`. This assigns stable catalog IDs, updates the references emitted by the importer together, and writes the particle assets, masks, descriptors and effect. Reopen the project to reload its catalog.
 
-### Configurable particle rest speed (ADR-0347)
+### Configurable particle rest speed (ADR-0374)
 
 1. Open `Effects/ParticleRestSpeed.vfx` in the editor. No preview entity is required. The 15 steps/s preview opens paused on the two births at step 6. Use **Step** to reach 8: both casings spawn eight sparks. At step 9, the left casing stays on the plane; the right emits eight more sparks and ends. The [runtime demo](../../docs/engine/demos-check-notes.md#catalogued-particle-rest-speed) labels the sides and logs each contact.
 2. In a copy of the project, open `Particles/WeakBounceExplicit.particle`. In **Collision**, check **Override Rest Speed** and **Rest Speed (m/s)** (0.05). Try zero, Undo/Redo, then save, close and reopen: zero remains an explicit threshold. Turn the override off, save and reopen: it remains off, the speed input is hidden, and the asset no longer needs v4. Restore the original 0.05 before comparing the sides again.
 
-### Billboard render pivots (ADR-0348)
+### Billboard render pivots (ADR-0375)
 
 Open `Effects/ParticleBillboardPivot.vfx`. At 15 steps/s, click **Restart** and then **Step** until step 5: the gold contact marker is central on the left cyan quad and centered on the bottom edge on the right. **Frame effect** should include both quads. Each quad and its marker are spawned at the same simulated contact.
 
 Open `Particles/BillboardPivotBottom.particle` and select **Contact quad → Rendering → Billboard Pivot (size fractions)**. After resetting `(0, -0.5)` to `(0, 0)`, the gold marker returns to the center of the quad on replay. Undo, redo, save and reload; after resetting and saving, the file uses v3 again and omits the pivot. Restore `(0, -0.5)` before running the [runtime demo](../../docs/engine/demos-check-notes.md#catalogued-billboard-pivots).
 
-### Independent particle spawn frames (ADR-0346)
+### Independent particle spawn frames (ADR-0373)
 
 1. In a copy of this sample, open `Effects/ParticleSpawnFrames.vfx` and choose `SoldierHierarchy` as **Preview entity**. Keep the preview at 15 steps/s. The two roles map to one stand-in: **Problems** reports this limit and the preview is degraded but playable. Check births at steps 0, 6 and 12 with Play, Pause and Step; Stop removes the effect and Restart returns to step zero. The editor starts in the same bind pose as the demo; it does not drive the demo's hand and body turns.
 2. Select a particle element and compare **Anchor** with **Initial Velocity Frame**. Change the latter's **Follow** or set its **Bone** to `mixamorig:LeftHand` with **Child path** `Rig/Soldier`. This must not change the anchor. Undo and redo, save, then close and reopen the asset. A missing frame bone must block preview and identify the element and source. Restore the original values before running the demo.
 3. Run the [catalogued demo](../../docs/engine/demos-check-notes.md#catalogued-particle-spawn-frames) to see the four follow combinations under independent hand and body poses and the separately bound aim. The editor preview cannot show that second entity's independent motion.
 
-### Bone pose sampling (ADR-0349)
+### Bone pose sampling (ADR-0376)
 
 1. In a copy of the project, open `Effects/AnchorStepPose.vfx` in the Content Browser. Under **Preview**, choose **AnchorPoseRig** as **Preview entity** to bind `$actor`. Set **Steps per second** to **15** and use **Play** or **Step**. All four markers are playable, but **Problems** reports that **Step start** uses the current logical pose because the stand-in has no driven clip. Changing cadence does not produce that clip sample.
    Then choose **Soldier_Walk** as **Preview clip** and set **Clip speed** to **3**, as the demo does. The notice disappears and **Problems** reports a ready preview. The preview restarts at step 0, still paused. Use **Step**: at each step the two step-start markers (gold) take the hand at the start of the step and the logical ones (cyan) the middle of the step, so each pair separates; the fixed pair stays where the hand was at its birth, the followed pair moves with the hand. **Restart** and seeking in the Effect Timeline show the same positions at the same step. Setting **Steps per second** to **0** keeps the clip moving but brings the notice back. Choosing another **Preview entity** keeps the chosen clip, and an entity that does not have it shows it marked **(missing)**. `SoldierHierarchy` carries its skinned mesh on the child entity `Rig/Soldier`, not on itself, and the preview, like `PlayClip`, does not find it: **Problems** then reports "Preview clip 'Soldier_Walk': preview entity 'SoldierHierarchy' has no skinned mesh; the effect plays without the clip.", the bone anchors of this effect fail as well, and the preview is **Blocked**. No entity of this sample shows **(missing)** with a playable preview. None of these settings mark the effect modified or are saved.
 2. Under **Anchor** on **Fixed / step start**, change **Bone pose sample** from **Step start** to **Current logical pose**, then Undo and Redo. Resetting the row has the same effect as selecting **Current logical pose**. Clear **Bone**, or change **Place on** to **Position**, then Undo once: both the binding and its pose selection are restored.
 3. Save, close, and reopen with at least one marker still on **Step start**: it retains the selection and the file uses v4. Set both gold markers to **Current logical pose**, save and reopen: the file uses v1 without `bone_pose_sample`, and the step-start preview notice disappears. Restore both selections before running the [runtime demo](../../docs/engine/demos-check-notes.md#catalogued-bone-pose-sampling).
 
-### Effects on a render clock (ADR-0351)
+### Effects on a render clock (ADR-0378)
 
 1. In a copy of the project, open `Effects/RenderClockImpact.vfx`. Under **Preview**, choose **RenderClockRig** as **Preview entity**, set **Steps per second** to **15**, then choose **Soldier_Run** as **Preview clip** with **Clip speed** **1**. **Problems** reports a ready preview. Use **Play** or **Step**: at step 0 the box appears at the left hand and the body takes the red tint, which fades by step 6; the dust puffs appear under one foot, then the other.
-2. The editor preview has no render clock: its elements are drawn at their logic state, as before ADR-0351. The demo shows the difference between drawing at the render time of the body's clock and drawing at the logic step; see the [runtime demo](../../docs/engine/demos-check-notes.md#catalogued-effects-on-a-render-clock).
+2. The editor preview has no render clock: its elements are drawn at their logic state, as before ADR-0378. The demo shows the difference between drawing at the render time of the body's clock and drawing at the logic step; see the [runtime demo](../../docs/engine/demos-check-notes.md#catalogued-effects-on-a-render-clock).
 
-### Trails (ADR-0353)
+### Trails (ADR-0380)
 
 1. In a copy of the project, open `Effects/HandTrail.vfx`. Without a **Preview entity** the preview is blocked: a trail follows a bone and has no neutral placement. Under **Preview**, choose **AnchorPoseRig** as **Preview entity**, set **Steps per second** to **15**, then choose **Soldier_Run** as **Preview clip** with **Clip loop** on. Use **Play** or **Step**: at step 0 nothing is drawn, from step 1 a ribbon follows each hand, orange and additive on the left, cyan and fading on the right. **Restart** and seeking in the Effect Timeline show the same ribbon at the same step; **Frame effect** frames the ribbons.
 2. Select **Ribbon** on a trail and change **Segment lifetime (s)**, or **Appearance** and change **UV mode** or **Blend**, then Undo and Redo. A tip equal to the base, or the `subtractive` blend, is refused with its reason and adds no history entry. In **Tracks**, only `color`, `opacity`, `blend` and `visible` can be added.
 3. Save, close and reopen: the file stays at version 5. See the [runtime demo](../../docs/engine/demos-check-notes.md#catalogued-trails) for the same asset at 15 and 30 steps per second.
 
-### Dissolve (ADR-0359)
+### Dissolve (ADR-0386)
 
 1. In a copy of the project, open `Effects/SoldierDissolve.vfx`. Under **Preview**, choose **SoldierHierarchy** as **Preview entity** and keep **Steps per second** at **15**. The preview plays to the end and stops on a soldier fully dissolved (the effect keeps its values), so it reports no visible effect. Press **Restart**: paused, it shows step 0 and the whole soldier. Press **Step** seven times: at step 7 (amount 0.5) more than half of the soldier is gone, with an orange band on every eroded edge.
 2. Select the element **Dissolve soldier**: **Binding** shows **Dissolve noise cells** (8). In **Tracks**, a key of `dissolve_edge_color` has, besides the colour, a **Color (r, g, b)** row that accepts components above 1. Edit them, then Undo and Redo.
 3. Save, close and reopen: the file stays at version 8. See the [runtime demo](../../docs/engine/demos-check-notes.md#catalogued-dissolve) for the same asset on three blend modes.
 
-### Attach points and the joint picker (ADR-0354)
+### Attach points and the joint picker (ADR-0381)
 
 1. Open `DemoWorld.world` and turn on **Joints** in the toolbar of the World Viewport: the bones of each skinned model are blue segments from their parent, the points, such as `tip_socket` and the mesh node `body`, are three short yellow axes. The rig's glTF has a single top-level node, so the reader adds no root of its own. The setting is saved, and the cutscene and effect previews, which have no toolbar, follow it.
 2. Open `Cutscenes/AttachPoints.cutscene`; the preview takes `DemoWorld.world`.
@@ -165,7 +166,7 @@ Open `Particles/BillboardPivotBottom.particle` and select **Contact quad → Ren
 
 The rig, its clip and the beep were made for this repository and are distributed under its MIT license. To regenerate them, from the repository root with Python 3: `python Tools/generate-attach-points-sample.py Projects/SkinnedAnimationSample`. Identifiers are derived from the file paths; running the script again rewrites the same files, catalog entries and demo world entities.
 
-### Mesh rotation, mesh flipbooks and particle rows (ADR-0357)
+### Mesh rotation, mesh flipbooks and particle rows (ADR-0384)
 
 1. Open `Effects/MeshMotion.vfx`. Under **Preview**, keep **Steps per second** at **15** and use **Restart**, then **Step**. The card, 1.2 m above the origin, turns 6, 24 and 3 degrees per step about X, Y and Z (90, 360 and 45 degrees per second), composed Ry · Rx · Rz: Z first, then X, then Y. It shows one cell per step: cells 1 to 4 twice (steps 0 to 7), then 5 to 8 twice (steps 8 to 15), then 1 again at step 16. Below it, each particle plays the 4 cells of one row, discs or squares, drawn at its birth.
 
@@ -185,7 +186,7 @@ The rig, its clip and the beep were made for this repository and are distributed
 
 The card, its atlas and the particle sheet were made for this repository and are distributed under its MIT license. To regenerate them, from the repository root with Python 3: `python Tools/generate-mesh-motion-sample.py Projects/SkinnedAnimationSample`. Identifiers are derived from the file paths; running the script again rewrites the same files and catalog entries.
 
-### Root axes and bone walks (ADR-0358)
+### Root axes and bone walks (ADR-0385)
 
 1. Open `Effects/AnchorDraws.vfx`. Under **Preview**, choose **AnchorPoseRig** as **Preview entity** and keep **Steps per second** at **15**. The orange bar stands one metre up and half a metre in front of the soldier's root, along the root's +Z.
 2. Type `Drawn` in the Inspector search: each spark shows **Drawn bone**, `(not drawn yet)` until its start (steps 0, 6 and 12), then the bone it drew. Use **Restart**, then **Step**: the sparks burst on those bones. Select a spark: the 49 skin bones, the candidates of the walk, are highlighted.
@@ -199,3 +200,14 @@ The card, its atlas and the particle sheet were made for this repository and are
 3. Set **Seed** to 7 under **Effect**: the preview replays and the sparks draw the second row of the table. Undo restores seed 1.
 4. In a copy of the project, turn `Entities/AnchorPoseRig.entity` by 90 degrees about Y (`"rotation": { "x": 0, "y": 0.70710677, "z": 0, "w": 0.70710677 }`) and open the effect again: the bar turns with the soldier and stays in front of him; the drawn bones are the same.
 5. Under **Bone walks**, try a `step_max` below `step_min`, or **Remove** while the sparks cite the walk: both are refused with their reason, and the effect does not change.
+
+### Anchor axes, mesh position tracks and HDR colours (ADR-0389, ADR-0390)
+
+1. Open `Effects/AnchorAxesHdr.vfx`. Under **Preview**, choose **AnchorPoseRig** as **Preview entity**, keep **Steps per second** at **15**, then choose **Soldier_Run** as **Preview clip** with **Clip loop** on. Use **Restart**, then **Step**.
+2. The two bars, half a metre long, are centred half a metre from the left hand along −Z. The orange one (**Axes** `Root`) keeps the direction of the soldier's root while the hand swings; the cyan one (**Axes** `Bone`) turns with the hand. Select **Bar in root axes**: its **Anchor** shows **Axes** `Root` next to **Inherit rotation (bone or root)** and **Offset in bone or root axes**.
+3. Left of the soldier, the box grows from nothing to 2 m in 2 s while its centre, the pivot of the `position` track, rises from the ground to 1 m: its bottom face stays on the ground. At step k (15 steps per second) its size is k / 15 m and its centre k / 30 m high. Its **Tracks** show **position** with keys labelled **Pivot (m)**.
+4. Right of the soldier, at 1.2 m, the three sprays have the same particles with intensities 1, 2 and 4: each gives twice the light of the one before, until a channel reaches 1 on an 8-bit target. Below them, the second additive box is twice as bright as the first. In the legacy colour pipeline the view draws into an 8-bit target, so a channel above 1 is clamped there; with the linear pipeline the values above 1 reach the HDR target.
+5. Select a `color` key of a spray or of an additive box: the HDR picker shows the value with its intensity, and a value above 1 is kept. Open `Particles/AnchorAxesHdrSparks.particle`: under **Curves**, the colour keys of **Color Lifetime** show their colour (96, 64, 24) times their intensity 2, about (0.75, 0.5, 0.19).
+6. Save, close and reopen both files: the effect stays at version 10, the particle effect at version 7.
+
+The files are written by `Tools/generate-anchor-axes-hdr-sample.py`: from the repository root, `python Tools/generate-anchor-axes-hdr-sample.py Projects/SkinnedAnimationSample`. Identifiers are derived from the file paths; running the script again rewrites the same files and catalog entries.

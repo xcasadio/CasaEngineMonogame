@@ -70,9 +70,9 @@ public sealed class CutsceneActionPropertyEditorTests
             var action = CreateAction(type);
             foreach (var property in CutsceneActionPropertyEditor.GetProperties(action))
             {
-                // The last enum name is never the default of an optional key, so Save writes it. A camera shot (ADR-0328) and a
-                // visual effect (ADR-0324) leave a key out at its default, so their flags take the value other than their default
-                // (most default to true; the hold at the end of an orbit, ADR-0360, defaults to false).
+                // The last enum name is never the default of an optional key, so Save writes it. A camera shot (ADR-0355) and a
+                // visual effect (ADR-0351) leave a key out at its default, so their flags take the value other than their default
+                // (most default to true; the hold at the end of an orbit, ADR-0387, defaults to false).
                 bool otherFlag = type is CutsceneActionTypes.CameraShot or CutsceneActionTypes.PlayEffect && property.Kind == CutsceneActionPropertyKind.Boolean;
                 object? value = otherFlag
                     ? !(bool)property.GetValue(action)!
@@ -88,7 +88,11 @@ public sealed class CutsceneActionPropertyEditorTests
                 .Where(name => name is not "type" and not "actions")
                 .Order()
                 .ToArray();
-            var editable = CutsceneActionPropertyEditor.GetProperties(action).Select(property => property.Key).Order().ToArray();
+            // A fully filled FadeScreen is in the explicit form, which writes no colour channel (ADR-0340).
+            var editable = CutsceneActionPropertyEditor.GetProperties(action).Select(property => property.Key)
+                .Where(key => type != CutsceneActionTypes.FadeScreen || key is not ("r" or "g" or "b"))
+                .Order()
+                .ToArray();
 
             Assert.True(saved.SequenceEqual(editable), $"{type}: Save writes [{string.Join(", ", saved)}], the editor offers [{string.Join(", ", editable)}].");
         }
@@ -317,7 +321,9 @@ public sealed class CutsceneActionPropertyEditorTests
         Assert.False(channel.TryParse("256", out _, out _));
         Assert.False(channel.TryParse("-1", out _, out _));
 
+#pragma warning disable CS0618 // The deprecated frame actions (ADR-0341) stay editable.
         var frames = CutsceneActionPropertyEditor.FindProperty(new WaitFramesCutsceneActionData(), "frames")!;
+#pragma warning restore CS0618
         Assert.True(frames.TryParse("-3", out object? negative, out _));
         Assert.Equal(-3, negative);
         Assert.False(frames.TryParse("2.5", out _, out _));
@@ -387,18 +393,18 @@ public sealed class CutsceneActionPropertyEditorTests
     }
 
     [Fact]
-    public void GetFormatErrors_ExistsForTheTwentyFiveActionClassesThatCarryOne()
+    public void GetFormatErrors_ExistsForTheTwentySevenActionClassesThatCarryOne()
     {
         string[] withErrors =
         [
-            CutsceneActionTypes.WaitFrames, CutsceneActionTypes.FadeScreenFrames, CutsceneActionTypes.ShowSprite,
+            CutsceneActionTypes.FadeScreen, CutsceneActionTypes.WaitFrames, CutsceneActionTypes.FadeScreenFrames, CutsceneActionTypes.ShowSprite,
             CutsceneActionTypes.HideSprite, CutsceneActionTypes.PlayVideoSprite, CutsceneActionTypes.StartVideoSprite,
             CutsceneActionTypes.MoveSprite, CutsceneActionTypes.TintSprite, CutsceneActionTypes.Repeat,
             CutsceneActionTypes.At, CutsceneActionTypes.ExitOnInput, CutsceneActionTypes.PlayCameraTrack,
             CutsceneActionTypes.StartCameraTrack,
             CutsceneActionTypes.PlaySound, CutsceneActionTypes.PlayMusic, CutsceneActionTypes.Event, CutsceneActionTypes.PlayClip, CutsceneActionTypes.FaceEntity, CutsceneActionTypes.MoveRelative,
             CutsceneActionTypes.MoveBy, CutsceneActionTypes.RestoreTransform, CutsceneActionTypes.SetVisible, CutsceneActionTypes.FadeEntity, CutsceneActionTypes.CameraShot,
-            CutsceneActionTypes.PlayEffect,
+            CutsceneActionTypes.PlayEffect, CutsceneActionTypes.WaitSignal,
         ];
 
         foreach (string type in ActionTypes)
@@ -411,6 +417,48 @@ public sealed class CutsceneActionPropertyEditorTests
         var action = new ShowSpriteCutsceneActionData();
         action.FormatErrors["x"] = "bad";
         Assert.Same(action.FormatErrors, CutsceneActionPropertyEditor.GetFormatErrors(action));
+    }
+
+    [Fact]
+    public void AFadeScreen_ShowsTheKeysOfItsExplicitForm_AndEditingThemLeavesTheColourOnlyForm()
+    {
+        var fade = Assert.IsType<FadeScreenCutsceneActionData>(Load("{\"type\":\"FadeScreen\",\"r\":1,\"g\":2,\"b\":3,\"duration_seconds\":1}"));
+        Assert.True(fade.HasColourChannels);
+
+        foreach (string key in new[] { "from", "to", "layer", "wipe_edge", "wipe_from", "wipe_to" })
+        {
+            var property = CutsceneActionPropertyEditor.FindProperty(fade, key);
+            Assert.NotNull(property);
+            Assert.True(property!.IsNullable);
+        }
+
+        CutsceneActionPropertyEditor.FindProperty(fade, "to")!.SetValue(fade, new Color(0, 0, 0, 255));
+        Assert.False(fade.HasColourChannels);
+        Assert.True(fade.IsExplicit);
+
+        CutsceneActionPropertyEditor.FindProperty(fade, "g")!.SetValue(fade, (byte)7);
+        Assert.True(fade.HasColourChannels);
+    }
+
+    [Fact]
+    public void AnExplicitFadeScreenEditedFromAColourOnlyOne_SavesNoColourChannel()
+    {
+        var fade = Assert.IsType<FadeScreenCutsceneActionData>(Load("{\"type\":\"FadeScreen\",\"r\":1,\"g\":2,\"b\":3,\"duration_seconds\":1}"));
+        CutsceneActionPropertyEditor.FindProperty(fade, "from")!.SetValue(fade, new Color(0, 0, 0, 0));
+        CutsceneActionPropertyEditor.FindProperty(fade, "to")!.SetValue(fade, new Color(0, 0, 0, 255));
+
+        var node = new JObject();
+        CutsceneAssetJsonSerializer.Save(new CutsceneAsset { RootAction = fade }, node);
+
+        Assert.Null(node["root_action"]!["r"]);
+        Assert.True(new CutsceneAsset { RootAction = fade }.Validate().IsValid);
+    }
+
+    private static CutsceneActionData Load(string json)
+    {
+        var asset = new CutsceneAsset();
+        CutsceneAssetJsonSerializer.Load(asset, new JObject { ["root_action"] = JObject.Parse(json) });
+        return asset.RootAction!;
     }
 
     private static CutsceneActionData CreateAction(string type)

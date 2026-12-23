@@ -1491,7 +1491,7 @@ public class GltfRiggedModelReaderTests
     [Fact]
     public void LoadAsset_AnimationWithDurationExtras_LoopsTheLastKeyToTheFirstAndHoldsItWhenPlayedOnce()
     {
-        // ADR-0323: keys at 0, 1 and 2 s (x = 0, 1, 3) and extras.duration_seconds = 3: three keys of a one-per-second clip.
+        // ADR-0350: keys at 0, 1 and 2 s (x = 0, 1, 3) and extras.duration_seconds = 3: three keys of a one-per-second clip.
         string modelPath = CreateLinearMoveGltfProbe(extrasJson: "{ \"duration_seconds\": 3.0 }");
 
         try

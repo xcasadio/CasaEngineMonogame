@@ -327,8 +327,8 @@ public sealed class CutsceneDocumentOperationsTests : IDisposable
         Assert.Same(rig.Inner.Actions[1], rig.Panel.SelectedAction);
 
         rig.Panel.SelectAction(rig.Wait);
-        Assert.Null(rig.Panel.AddAction(CutsceneActionTypes.WaitFrames));
-        Assert.IsType<WaitFramesCutsceneActionData>(rig.Root.Actions[1]);
+        Assert.Null(rig.Panel.AddAction(CutsceneActionTypes.WaitSignal));
+        Assert.IsType<WaitSignalCutsceneActionData>(rig.Root.Actions[1]);
         Assert.Same(rig.Root.Actions[1], rig.Panel.SelectedAction);
     }
 

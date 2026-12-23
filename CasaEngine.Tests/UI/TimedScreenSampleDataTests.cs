@@ -1,3 +1,4 @@
+using System.Drawing;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Audio;
 using CasaEngine.Framework.Cutscenes;
@@ -15,11 +16,12 @@ namespace CasaEngine.Tests.UI;
 /// </summary>
 public class TimedScreenSampleDataTests
 {
-    private static readonly string[] WorldFiles = ["FirstWorld.world", "SecondWorld.world"];
+    private static readonly string[] WorldFiles = ["FirstWorld.world", "SecondWorld.world", "ThirdWorld.world"];
 
     [Theory]
     [InlineData("first.cutscene")]
     [InlineData("second.cutscene")]
+    [InlineData("third.cutscene")]
     public void EveryCutscene_ValidatesWithNoError(string fileName)
     {
         var cutscene = LoadCutscene(Path.Combine(ProjectPath(), "Cutscenes", fileName));
@@ -71,8 +73,8 @@ public class TimedScreenSampleDataTests
             }
         }
 
-        Assert.Equal(2, openScreens);
-        Assert.Equal(2, changeWorlds);
+        Assert.Equal(3, openScreens);
+        Assert.Equal(3, changeWorlds);
     }
 
     [Fact]
@@ -80,13 +82,80 @@ public class TimedScreenSampleDataTests
     {
         var targets = new List<string?>();
 
-        foreach (var name in new[] { "first.cutscene", "second.cutscene" })
+        foreach (var name in new[] { "first.cutscene", "second.cutscene", "third.cutscene" })
         {
             var cutscene = LoadCutscene(Path.Combine(ProjectPath(), "Cutscenes", name));
             targets.Add(Flatten(cutscene.RootAction).OfType<ChangeWorldCutsceneActionData>().Single().Target);
         }
 
-        Assert.Equal(["SecondWorld.world", "FirstWorld.world"], targets);
+        Assert.Equal(["SecondWorld.world", "ThirdWorld.world", "FirstWorld.world"], targets);
+    }
+
+    [Fact]
+    public void TheCommittedMask_HoldsThePixelsOfTheGenerator()
+    {
+        using var bitmap = new Bitmap(Path.Combine(ProjectPath(), "Images", "diagonal-mask.png"));
+
+        Assert.Equal(TimedScreenSampleImages.MaskSize, bitmap.Width);
+        Assert.Equal(TimedScreenSampleImages.MaskSize, bitmap.Height);
+        for (var y = 0; y < bitmap.Height; y++)
+        {
+            for (var x = 0; x < bitmap.Width; x++)
+            {
+                var actual = bitmap.GetPixel(x, y);
+                var color = TimedScreenSampleImages.MaskPixel(x, y);
+                Assert.True(
+                    actual.A == color.A && actual.R == color.R && actual.G == color.G && actual.B == color.B,
+                    $"diagonal-mask.png differs at ({x}, {y}): committed ({actual.R},{actual.G},{actual.B},{actual.A}), generated ({color.R},{color.G},{color.B},{color.A}).");
+            }
+        }
+    }
+
+    [Fact]
+    public void TheMask_SpansTheGreyLevels_DarkAtTheTopLeftAndLightAtTheBottomRight()
+    {
+        const int last = TimedScreenSampleImages.MaskSize - 1;
+
+        Assert.InRange(TimedScreenSampleImages.Grey(0, 0), 0, TimedScreenSampleImages.NoiseMask);
+        Assert.InRange(TimedScreenSampleImages.Grey(last, last), TimedScreenSampleImages.GradientMaximum, 254);
+    }
+
+    [Fact]
+    public void TheMaskFade_NamesACataloguedTextureWhoseImageIsCatalogued()
+    {
+        var catalog = Catalog();
+        var cutscene = LoadCutscene(Path.Combine(ProjectPath(), "Cutscenes", "first.cutscene"));
+
+        var fade = Assert.Single(Flatten(cutscene.RootAction).OfType<FadeScreenCutsceneActionData>(), action => action.Mask != null);
+        Assert.Equal(1f, fade.MaskFrom);
+        Assert.Equal(0f, fade.MaskTo);
+        Assert.Equal(Framework.Rendering.ScreenEffects.ScreenEffectLayer.AboveUI, fade.Layer);
+
+        var textureInfo = catalog.Single(info => (string?)info["name"] == fade.Mask && (string?)info["asset_type"] == "texture");
+        var texture = JObject.Parse(File.ReadAllText(Path.Combine(ProjectPath(), (string)textureInfo["file_name"]!)));
+        Assert.Equal((string?)textureInfo["id"], (string?)texture["id"]);
+        var imageId = (string?)texture["texture_asset_id"];
+        var imageInfo = catalog.Single(info => (string?)info["id"] == imageId);
+        Assert.Equal("png", (string?)imageInfo["asset_type"]);
+        Assert.True(File.Exists(Path.Combine(ProjectPath(), (string)imageInfo["file_name"]!)));
+    }
+
+    [Fact]
+    public void TheThirdWorld_RevealsThroughTheMaskBelowTheUI_ThenCoversTheUIToo()
+    {
+        var cutscene = LoadCutscene(Path.Combine(ProjectPath(), "Cutscenes", "third.cutscene"));
+        var fades = Flatten(cutscene.RootAction).OfType<FadeScreenCutsceneActionData>().ToList();
+
+        // The black that hides the world from the start is below the UI, so the text of the screen shows on it.
+        Assert.Equal(Framework.Rendering.ScreenEffects.ScreenEffectLayer.BelowUI, fades[0].Layer);
+
+        var mask = Assert.Single(fades, action => action.Mask != null);
+        Assert.Equal("diagonal-mask", mask.Mask);
+        Assert.Equal(1f, mask.MaskFrom);
+        Assert.Equal(0f, mask.MaskTo);
+        Assert.Equal(Framework.Rendering.ScreenEffects.ScreenEffectLayer.BelowUI, mask.Layer);
+
+        Assert.Equal(Framework.Rendering.ScreenEffects.ScreenEffectLayer.AboveUI, fades[^1].Layer);
     }
 
     [Fact]
@@ -106,6 +175,7 @@ public class TimedScreenSampleDataTests
     [Theory]
     [InlineData("first")]
     [InlineData("second")]
+    [InlineData("third")]
     public void EveryScreen_PassesTheChecksOfADataDrivenScreen(string screenName)
     {
         var catalog = Catalog();

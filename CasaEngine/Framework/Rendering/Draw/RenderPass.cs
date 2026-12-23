@@ -112,6 +112,7 @@ public abstract class RenderPass
         }
         shaderCache.BindGlobals(shader, in context);
         item.Material.Bind(shader, in context, item.World);
+        UvTransformShaderBinder.Bind(shader, in item.UvTransform);
         shader.SetParameter(ShaderParameterNames.ReceiveShadows, item.EffectiveReceiveShadows ? 1.0f : 0.0f);
         item.PropertyOverrides?.Apply(shader, context.Stats);
         if (depth is not null && item.PropertyOverrides is { IsEmpty: false })

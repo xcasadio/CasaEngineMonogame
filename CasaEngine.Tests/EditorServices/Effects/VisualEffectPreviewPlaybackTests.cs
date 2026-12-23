@@ -21,7 +21,7 @@ using World = CasaEngine.Framework.Scene.World.World;
 
 namespace CasaEngine.Tests.EditorServices.Effects;
 
-/// <summary>The preview of a visual effect in the editor (ADR-0324): play, pause, one step, restart, loop and cadence.</summary>
+/// <summary>The preview of a visual effect in the editor (ADR-0351): play, pause, one step, restart, loop and cadence.</summary>
 public sealed class VisualEffectPreviewPlaybackTests
 {
     private const int Rate = 4;
@@ -719,7 +719,7 @@ public sealed class VisualEffectPreviewPlaybackTests
         playback.Dispose();
     }
 
-    // ---- Preview clip (ADR-0350) -------------------------------------------------------------------------------
+    // ---- Preview clip (ADR-0377) -------------------------------------------------------------------------------
 
     private const int ClipRate = 15;
 
@@ -1147,6 +1147,43 @@ public sealed class VisualEffectPreviewPlaybackTests
         => Assert.Equal(Placements(expected), Placements(actual));
 
     // Four markers on the hand: followed and fixed step_start, fixed and followed logical pose.
+    [Fact]
+    public void AnAnchorWithTheYawOfTheRoot_PlaysInThePreview_WithoutPreviewCode()
+    {
+        using var fixture = new Fixture();
+        var actor = fixture.AddClipStandIn();
+        Quaternion yaw = Quaternion.CreateFromAxisAngle(Vector3.Up, MathHelper.PiOver2);
+        Quaternion tilted = yaw * Quaternion.CreateFromAxisAngle(Vector3.Right, 0.5f);
+        actor.LocalOrientation = tilted;
+        fixture.World.Update(0f);
+
+        var effect = new VisualEffectAsset { Name = "axes", DurationSeconds = 1.0 };
+        effect.Elements.Add(Follower(EffectAnchorAxes.Bone));
+        effect.Elements.Add(Follower(EffectAnchorAxes.RootYaw));
+        using var playback = new VisualEffectPreviewPlayback(fixture.World)
+        {
+            StepsPerSecond = 0, Target = actor.Owner, ClipName = "Reach", Loop = false,
+        };
+        Assert.True(playback.Start(effect), playback.Failure);
+
+        var bone = fixture.Elements()[0].RootComponent!;
+        var heading = fixture.Elements()[1].RootComponent!;
+        for (int frame = 1; frame <= 3; frame++)
+        {
+            playback.Update(0.1f);
+            // The position follows the hand in both; only the axes differ: the yaw of the root, without its tilt.
+            Assert.Equal(bone.LocalPosition, heading.LocalPosition);
+            Assert.True(MathF.Abs(Quaternion.Dot(yaw, heading.LocalOrientation)) >= 1f - 1e-5f);
+            Assert.True(MathF.Abs(Quaternion.Dot(yaw, bone.LocalOrientation)) < 0.99f);
+        }
+
+        VisualEffectMeshElement Follower(EffectAnchorAxes axes) => new()
+        {
+            ModelAssetId = fixture.ModelId,
+            Anchor = new EffectAnchorData { Target = "$actor", Bone = "Hand", InheritBoneRotation = true, Axes = axes },
+        };
+    }
+
     private static VisualEffectAsset ClipMarkers(Fixture fixture, double duration = 1.0)
     {
         var effect = new VisualEffectAsset { Name = "markers", DurationSeconds = duration };
@@ -1196,6 +1233,27 @@ public sealed class VisualEffectPreviewPlaybackTests
         var model = Assert.IsType<StaticModelComponent>(Assert.Single(fixture.Elements()).RootComponent);
         Assert.True(Quaternion.Dot(VisualEffectRuntime.ComposeRotation(new Vector3(0f, 30f, 0f)), model.LocalOrientation) >= 1f - 1e-6f);
         Assert.Equal(new Vector4(0.25f, 1f, 0.75f, 0f), model.EffectDraw!.UvTransform);
+    }
+
+    [Fact]
+    public void APositionTrack_PlaysInThePreview_WithoutPreviewCode()
+    {
+        using var fixture = new Fixture();
+        using var playback = new VisualEffectPreviewPlayback(fixture.World) { StepsPerSecond = Rate };
+        VisualEffectAsset effect = fixture.Effect(4.0);
+        var mesh = Assert.IsType<VisualEffectMeshElement>(effect.Elements[0]);
+        var pivot = new EffectTrack(EffectTrackKind.Vector3, EffectTrackInterpolation.Linear);
+        pivot.AddVectorKey(0.0, Vector3.Zero);
+        pivot.AddVectorKey(1.0, new Vector3(0f, 2f, 0f));
+        mesh.Tracks.Add(new VisualEffectPropertyTrack(VisualEffectProperty.Position, pivot));
+
+        Assert.True(playback.Start(effect, startStep: 2));
+
+        // Step 2 at 4 steps per second: half of the way, 1 m above the anchor at the origin.
+        var model = Assert.Single(fixture.Elements()).RootComponent!;
+        Assert.Equal(new Vector3(0f, 1f, 0f), model.LocalPosition);
+        playback.StepOnce();
+        Assert.Equal(new Vector3(0f, 1.5f, 0f), model.LocalPosition);
     }
 
     private sealed class Fixture : IDisposable

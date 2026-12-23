@@ -77,7 +77,7 @@ Une piste (lane) par partie (`Animation2dPartData.Id`), puis une piste par parti
 - Chaque modification passe par `ExecuteHistoryMutation` : un instantané JSON avant et après est comparé et, s’il diffère, une commande annulable est enregistrée dans `EditorHistoryService` (contexte `EditorHistoryContextKind.Animation2d`).
 - L’état modifié est suivi (`IsDirty`, `DirtyStateChanged`) ; `TrySaveLoadedAsset` écrit le fichier (voir plus haut), `ReloadFromDisk` recharge un asset non modifié.
 
-> **Limite lue dans le code :** l’instantané d’historique (`SerializeAnimationData`) n’écrit pas `collision_keyframes`, alors que `ApplyHistorySnapshot` reconstruit l’asset à partir de cet instantané et que `ExecuteHistoryMutation` l’applique après chaque modification dans un contexte d’historique. Pour un asset qui porte des `collision_keyframes`, ils ne sont donc pas dans l’asset gardé en mémoire après une modification annulable (et pas dans le fichier à l’enregistrement suivant). Je l’ai constaté en lisant le code, pas en l’exécutant.
+- History uses the native asset serializer so that non-editable data such as `collision_keyframes` and `corner_keyframes` survives edits, undo/redo and a subsequent save. The snapshot also keeps each track's `lane_id`; the disk writer is unchanged.
 
 ## Tests
 

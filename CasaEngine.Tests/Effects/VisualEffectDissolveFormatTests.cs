@@ -10,7 +10,7 @@ using Xunit;
 
 namespace CasaEngine.Tests.Effects;
 
-/// <summary>The dissolve tracks and the noise size of a bound meshes element: version 8 format and validation (ADR-0359).</summary>
+/// <summary>The dissolve tracks and the noise size of a bound meshes element: version 8 format and validation (ADR-0386).</summary>
 public sealed class VisualEffectDissolveFormatTests
 {
     private static readonly Guid ModelId = Guid.Parse("11111111-1111-1111-1111-111111111111");
@@ -91,7 +91,7 @@ public sealed class VisualEffectDissolveFormatTests
     [Fact]
     public void FullDissolve_RoundTripsInVersionEightWithStableBytes()
     {
-        Assert.Equal(8, VisualEffectAsset.CurrentVersion);
+        Assert.Equal(8, VisualEffectAsset.DissolveVersion);
         VisualEffectAsset asset = Load(FullDissolve());
         Assert.True(asset.Validate().IsValid, string.Join("; ", asset.Validate().Errors));
 

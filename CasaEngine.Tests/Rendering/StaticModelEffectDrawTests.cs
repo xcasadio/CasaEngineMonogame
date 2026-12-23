@@ -11,7 +11,7 @@ using Xunit;
 namespace CasaEngine.Tests.Rendering;
 
 /// <summary>
-/// The effect draw of a static model (ADR-0324 P10): the values it accepts, the effect material it builds from the material of
+/// The effect draw of a static model (ADR-0351 P10): the values it accepts, the effect material it builds from the material of
 /// the model, the render state of that material and the shader techniques it names. The pixels are in
 /// <see cref="StaticModelEffectGpuTests"/>.
 /// </summary>
@@ -83,9 +83,82 @@ public sealed class StaticModelEffectDrawTests
         var pbr = draw.Resolve(new LitPbrMaterial { BaseColor = new Color(51, 255, 255, 255) });
         var unlit = draw.Resolve(new UnlitTextureMaterial { Tint = new Color(255, 255, 255, 51) });
 
-        AssertVector(new Vector4(0.5f, 0.4f, 0.4f, 0.8f), diffuse.Modulation);
-        AssertVector(new Vector4(0.1f, 1.0f, 2.0f, 1.0f), pbr.Modulation);
-        AssertVector(new Vector4(0.5f, 1.0f, 2.0f, 0.2f), unlit.Modulation);
+        // ADR-0390: the multiplier (2 at most) reaches the shader divided by its intensity k = 2, and k multiplies the decoded colour.
+        AssertVector(new Vector4(0.25f, 0.2f, 0.2f, 0.8f), diffuse.Modulation);
+        AssertVector(new Vector4(0.05f, 0.5f, 1.0f, 1.0f), pbr.Modulation);
+        AssertVector(new Vector4(0.25f, 0.5f, 1.0f, 0.2f), unlit.Modulation);
+        Assert.Equal(2.0f, diffuse.ColorIntensity);
+        Assert.Equal(2.0f, unlit.ColorIntensity);
+    }
+
+    /// <summary>
+    /// ADR-0390: for a colour up to 1 the modulation is the number the draw gave before the HDR law, bit for bit, and the
+    /// intensity is exactly 1, whatever the base tint amount: with the shader multiplying by exactly 1.0, no existing pixel changes.
+    /// </summary>
+    [Fact]
+    public void Resolve_OfAColourUpToOne_GivesTheModulationOfBefore_BitForBit_AndAnIntensityOfExactlyOne()
+    {
+        var sources = new MaterialBase[]
+        {
+            new LitDiffuseMaterial { DiffuseColor = new Color(255, 102, 51, 204) },
+            new LitPbrMaterial { BaseColor = new Color(51, 254, 3, 255) },
+            new UnlitTextureMaterial { Tint = new Color(17, 255, 128, 51) },
+        };
+        var random = new Random(363);
+        for (int i = 0; i < 2000; i++)
+        {
+            var color = new Vector3(random.NextSingle(), random.NextSingle(), random.NextSingle());
+            if (i % 7 == 0)
+            {
+                color.Y = 1.0f;
+            }
+
+            float amount = (i % 5) switch { 0 => 0.0f, 1 => 1.0f, _ => random.NextSingle() };
+            var draw = new StaticModelEffectDraw { ColorMultiplier = color, BaseTintAmount = amount };
+            foreach (var source in sources)
+            {
+                var material = draw.Resolve(source);
+                var factor = source switch
+                {
+                    LitDiffuseMaterial diffuse => diffuse.DiffuseColor,
+                    LitPbrMaterial pbr => pbr.BaseColor,
+                    UnlitTextureMaterial unlit => unlit.Tint,
+                    _ => throw new InvalidOperationException(),
+                };
+
+                // The formula of the draw before ADR-0390.
+                var before = new Vector4(
+                    color.X * factor.R / 255.0f,
+                    color.Y * factor.G / 255.0f,
+                    color.Z * factor.B / 255.0f,
+                    factor.A / 255.0f);
+                Assert.Equal(before, material.Modulation);
+                Assert.Equal(1.0f, material.ColorIntensity);
+            }
+        }
+    }
+
+    /// <summary>
+    /// ADR-0390 R1 and R2: the intensity of the colour multiplier and the one of the HDR factor of a mesh particle multiply,
+    /// each colour is divided by its own, and the base tint brings the intensity back to 1 as it brings the colour to its tint.
+    /// </summary>
+    [Theory]
+    [InlineData(0.0f, 6.0f)]
+    [InlineData(0.5f, 3.5f)]
+    [InlineData(1.0f, 1.0f)]
+    public void Resolve_OfAnHdrColour_DividesEachColourByItsIntensity_AndTheTintFadesTheIntensity(float amount, float intensity)
+    {
+        var draw = new StaticModelEffectDraw
+        {
+            ColorMultiplier = new Vector3(0.5f, 2.0f, 1.0f),
+            ColorIntensity = new Vector3(3.0f, 1.5f, 0.0f),
+            BaseTintAmount = amount,
+        };
+
+        var material = draw.Resolve(new UnlitTextureMaterial { Tint = Color.White });
+
+        AssertVector(new Vector4(0.25f, 0.5f, 0.0f, 1.0f), material.Modulation);
+        Assert.Equal(intensity, material.ColorIntensity, 5);
     }
 
     [Fact]

@@ -86,6 +86,39 @@ public class TriangleMeshCollisionFieldDebugTests
     }
 
     [Fact]
+    public void A_group_whose_collision_is_disabled_is_crossed_out_in_purple()
+    {
+        var field = new TriangleMeshCollisionField(CollisionTriangleMeshTests.CreateSquare(group1: 1));
+        var drawer = new RecordingDrawer();
+        field.DrawDebug(drawer);
+        Assert.Equal(0, drawer.Count(TriangleMeshCollisionField.CollisionDisabledTriangleColor));
+        Assert.Equal(1, drawer.Count(TriangleMeshCollisionField.EnterableEdgeColor));
+
+        field.SetGroupCollisionEnabled(1, false);
+        drawer = new RecordingDrawer();
+        field.DrawDebug(drawer);
+
+        //  A star of three lines on triangle 1, and the shared edge becomes a wall.
+        Assert.Equal(3, drawer.Count(TriangleMeshCollisionField.CollisionDisabledTriangleColor));
+        Assert.Equal(0, drawer.Count(TriangleMeshCollisionField.EnterableEdgeColor));
+        Assert.Equal(0, drawer.Count(TriangleMeshCollisionField.InactiveTriangleColor));
+    }
+
+    [Fact]
+    public void A_fallback_triangle_gets_a_cyan_star()
+    {
+        var field = new TriangleMeshCollisionField(CollisionTriangleMeshTests.CreateSquare());
+        field.SetTriangleFallback(0, true);
+        var drawer = new RecordingDrawer();
+
+        field.DrawDebug(drawer);
+
+        Assert.Equal(3, drawer.Count(TriangleMeshCollisionField.FallbackTriangleColor));
+        //  A fallback triangle stays enterable.
+        Assert.Equal(1, drawer.Count(TriangleMeshCollisionField.EnterableEdgeColor));
+    }
+
+    [Fact]
     public void The_physics_debug_view_draws_only_a_triangle_field()
     {
         var drawer = new RecordingDrawer();

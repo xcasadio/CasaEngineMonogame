@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate the mesh motion sample of SkinnedAnimationSample (ADR-0357). Requires only Python's standard library.
+"""Generate the mesh motion sample of SkinnedAnimationSample (ADR-0384). Requires only Python's standard library.
 
 Writes a square card whose UV cover one cell, an atlas of 4 x 2 numbered cells, a particle atlas of two rows of 4 cells,
 the imported model, material and textures of the card, a particle effect that draws one row per particle, and the effect

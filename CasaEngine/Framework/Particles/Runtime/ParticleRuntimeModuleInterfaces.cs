@@ -70,6 +70,7 @@ internal sealed class FixedParticleEmitterRuntimeModules : IParticleEmitterIniti
         particle.AngularVelocity = MathHelper.ToRadians(_definition.Initial.AngularVelocity.Sample(ref random));
         particle.StartColor = startColor;
         particle.Color = startColor;
+        particle.ColorIntensity = _definition.Initial.StartColor.EvaluateIntensity(0.0f);
         particle.Alpha = startColor.A / 255.0f;
 
         ParticleFlipbookModule flipbook = _definition.Renderer.Flipbook;
@@ -116,7 +117,7 @@ internal sealed class FixedParticleEmitterRuntimeModules : IParticleEmitterIniti
                 ParticleMeshResources.Yaw(particle.MeshYawDegrees), worldEmissionRotation ?? ParticleMeshResources.EmitterOrientation(worldMatrix));
         }
 
-        // Drawn after every other draw (ADR-0357), so an emitter without a random row keeps the random sequence it always had.
+        // Drawn after every other draw (ADR-0384), so an emitter without a random row keeps the random sequence it always had.
         particle.FlipbookRow = flipbook == null || flipbook.Animation != ParticleFlipbookAnimation.SingleRow
             ? 0
             : flipbook.DrawsRandomRow ? random.NextInt(0, Math.Max(1, flipbook.Rows) - 1) : flipbook.Row;
@@ -233,6 +234,8 @@ internal sealed class FixedParticleEmitterRuntimeModules : IParticleEmitterIniti
         particle.Rotation += particle.AngularVelocity * elapsedSeconds;
         particle.Size = particle.StartSize * _definition.Simulation.SizeOverLifetime.Evaluate(normalizedLifetime);
         particle.Color = MultiplyColors(particle.StartColor, _definition.Simulation.ColorOverLifetime.Evaluate(normalizedLifetime));
+        particle.ColorIntensity = _definition.Initial.StartColor.EvaluateIntensity(0.0f)
+            * _definition.Simulation.ColorOverLifetime.EvaluateIntensity(normalizedLifetime);
         particle.Alpha = (particle.Color.A / 255.0f) * _definition.Simulation.AlphaOverLifetime.Evaluate(normalizedLifetime);
         return true;
     }

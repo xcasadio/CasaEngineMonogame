@@ -235,6 +235,113 @@ public sealed class MaterialAssetInspectorPanel : IDisposable
         float? MaxValue,
         IReadOnlyList<string> Options);
 
+    /// <summary>
+    /// The render states of the loaded material, as the remote commands read and write them (ADR-0331): the four state names of
+    /// <see cref="MaterialAsset"/> and the two terms of its depth bias (ADR-0329).
+    /// </summary>
+    public readonly record struct RenderStateSnapshot(
+        string BlendState,
+        string DepthStencilState,
+        string RasterizerState,
+        string SamplerState,
+        float DepthBias,
+        float SlopeScaleDepthBias);
+
+    /// <summary>The render states of the loaded material, or null when no material is loaded.</summary>
+    public RenderStateSnapshot? GetRenderStates()
+        => _materialAsset == null
+            ? null
+            : new RenderStateSnapshot(
+                _materialAsset.BlendStateName,
+                _materialAsset.DepthStencilStateName,
+                _materialAsset.RasterizerStateName,
+                _materialAsset.SamplerStateName,
+                _materialAsset.DepthBias,
+                _materialAsset.SlopeScaleDepthBias);
+
+    /// <summary>
+    /// Sets every render state of the loaded material at once, through the undo history of this panel as one entry (ADR-0331).
+    /// The states are checked first (allowed names, finite bias terms): when one is refused, nothing changes.
+    /// </summary>
+    public bool TryApplyRenderStates(RenderStateSnapshot states, out string error)
+    {
+        if (_materialAsset == null)
+        {
+            error = "No material loaded.";
+            return false;
+        }
+
+        var check = new MaterialAsset(_materialAsset.DefinitionId);
+        try
+        {
+            ApplyRenderStatesTo(check, states);
+        }
+        catch (ArgumentException exception)
+        {
+            error = exception.Message;
+            return false;
+        }
+
+        // Store the canonical spelling of the names, as the asset does.
+        RenderStateSnapshot next = new(
+            check.BlendStateName,
+            check.DepthStencilStateName,
+            check.RasterizerStateName,
+            check.SamplerStateName,
+            check.DepthBias,
+            check.SlopeScaleDepthBias);
+        RenderStateSnapshot previous = GetRenderStates()!.Value;
+        error = null;
+        if (next == previous)
+        {
+            return true;
+        }
+
+        if (TryGetHistoryContext(out var historyContext))
+        {
+            EditorHistoryService.Current.Execute(
+                historyContext,
+                new EditorDelegateCommand(
+                    "Set render states",
+                    () => ApplyRenderStateCommand(next),
+                    () => ApplyRenderStateCommand(previous)));
+            return true;
+        }
+
+        ApplyRenderStateCommand(next);
+        return true;
+    }
+
+    private void ApplyRenderStateCommand(RenderStateSnapshot states)
+    {
+        if (_materialAsset == null)
+        {
+            return;
+        }
+
+        ApplyRenderStatesTo(_materialAsset, states);
+        UpdateDirtyStateFromCurrentMaterial();
+        _resolvedParentMaterials.Clear();
+        _inspector?.RefreshValues();
+        _materialPreview?.RefreshMaterialAsset();
+        if (_statusText != null && !string.IsNullOrWhiteSpace(_loadedRelativePath))
+        {
+            _statusText.Text = IsDirty
+                ? $"Modified {EscapeMarkup(_loadedRelativePath)}"
+                : $"Asset: {EscapeMarkup(_loadedRelativePath)}";
+        }
+    }
+
+    private static void ApplyRenderStatesTo(MaterialAsset materialAsset, RenderStateSnapshot states)
+    {
+        materialAsset.BlendStateName = states.BlendState;
+        materialAsset.DepthStencilStateName = states.DepthStencilState;
+        materialAsset.RasterizerStateName = states.RasterizerState;
+        materialAsset.SamplerStateName = states.SamplerState;
+        materialAsset.DepthBias = states.DepthBias;
+        materialAsset.SlopeScaleDepthBias = states.SlopeScaleDepthBias;
+    }
+
     /// <summary>The properties of the material's definition with their effective value, as the inspector shows them.</summary>
     public IReadOnlyList<PropertySnapshot> GetPropertySnapshots()
     {

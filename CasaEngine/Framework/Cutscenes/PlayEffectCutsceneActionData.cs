@@ -3,8 +3,8 @@ using Microsoft.Xna.Framework;
 namespace CasaEngine.Framework.Cutscenes;
 
 /// <summary>
-/// Plays a visual effect (<c>.vfx</c>, ADR-0324 P7). The effect is placed by an anchor, the same as the anchor of a camera shot
-/// point (ADR-0328): the root of the entity <see cref="EntityName"/> (an entity or a <c>$role</c>) or its <see cref="Bone"/>,
+/// Plays a visual effect (<c>.vfx</c>, ADR-0351 P7). The effect is placed by an anchor, the same as the anchor of a camera shot
+/// point (ADR-0355): the root of the entity <see cref="EntityName"/> (an entity or a <c>$role</c>) or its <see cref="Bone"/>,
 /// plus <see cref="Offset"/> in world axes, read at every step when <see cref="Follow"/> is true (default) and once when the
 /// element starts otherwise. Without an entity, <see cref="Offset"/> is the position of the effect in the world. The elements of
 /// the effect that carry an anchor of their own keep it. The play parameters of the cutscene (<c>Play(asset, roles, parameters)</c>)

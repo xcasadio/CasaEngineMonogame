@@ -18,7 +18,13 @@
 //     the caller's BlendState dictates, rather than being discarded.
 //
 // Techniques:
-//   TexturedPrimitive  — textured + vertex colour
+//   TexturedPrimitive           — textured + vertex colour
+//   TexturedPrimitive_HdrScale  — the same, with the HDR colour factor of a particle (ADR-0390): a second texture coordinate
+//                                 holds factor / k in xyz and k = max(1, max(factor)) in w, computed on the CPU, and the
+//                                 colour is DecodeColor(texel * colour * factor / k) * k. Used by the particle renderer
+//                                 only, for quads whose factor is not 1: on OpenGL the factor is interpolated, and an
+//                                 interpolated 1 can move a pixel by one level, so the quads of the factor 1 keep the first
+//                                 technique. The UI keeps the first one too.
 //-----------------------------------------------------------------------------
 
 #include "Macros.fxh"
@@ -68,6 +74,49 @@ float4 PS_Main(VS_OUTPUT input) : SV_TARGET
     return DecodeColor4(SAMPLE_TEXTURE(Texture, input.TexCoord) * input.Color);
 }
 
+// --- HDR colour factor (ADR-0390) ---
+
+// The factor is the same at the four corners of a quad: it is not interpolated, so 1 stays exactly 1.
+#if OPENGL
+#define FLAT_ATTRIBUTE
+#else
+#define FLAT_ATTRIBUTE nointerpolation
+#endif
+
+struct VS_INPUT_HDR
+{
+    float3 Position : POSITION;
+    float4 Color    : COLOR;
+    float2 TexCoord : TEXCOORD0;
+    float4 Scale    : TEXCOORD1;
+};
+
+struct VS_OUTPUT_HDR
+{
+    float4 Position : SV_POSITION;
+    float4 Color    : COLOR;
+    float2 TexCoord : TEXCOORD0;
+    FLAT_ATTRIBUTE float4 Scale : TEXCOORD1;
+};
+
+VS_OUTPUT_HDR VS_HdrScale(VS_INPUT_HDR input)
+{
+    VS_OUTPUT_HDR output;
+    output.Position = mul(float4(input.Position, 1.0f), WorldViewProj);
+    output.Color = input.Color;
+    output.TexCoord = input.TexCoord;
+    output.Scale = input.Scale;
+    return output;
+}
+
+float4 PS_HdrScale(VS_OUTPUT_HDR input) : SV_TARGET
+{
+    float4 color = SAMPLE_TEXTURE(Texture, input.TexCoord) * input.Color;
+    color.rgb = DecodeColor(color.rgb * input.Scale.rgb) * input.Scale.a;
+    return color;
+}
+
 // --- Techniques ---
 
 TECHNIQUE(TexturedPrimitive, VS_Main, PS_Main)
+TECHNIQUE(TexturedPrimitive_HdrScale, VS_HdrScale, PS_HdrScale)

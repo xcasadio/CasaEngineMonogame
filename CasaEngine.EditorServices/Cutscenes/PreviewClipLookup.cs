@@ -9,7 +9,7 @@ namespace CasaEngine.EditorServices.Cutscenes;
 /// <summary>
 /// Finds the skinned mesh and the clips of an entity the way a PlayClip action finds them (ADR-0303): the root skinned mesh of
 /// the entity, or else the first one among its components, then the clip with that exact name. Shared by the editor previews
-/// (the PlayClip bar of the cutscene timeline, the stand-in clip of the visual effect preview, ADR-0350).
+/// (the PlayClip bar of the cutscene timeline, the stand-in clip of the visual effect preview, ADR-0377).
 /// </summary>
 public static class PreviewClipLookup
 {

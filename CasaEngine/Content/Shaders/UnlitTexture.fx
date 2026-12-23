@@ -5,6 +5,8 @@
 //   - Transforms vertices using WorldViewProj
 //   - Samples an BasColor texture (optional)
 //   - Multiplies by TintColor (RGBA) and Alpha
+//   - Blends toward the world fog colour (Fog.fxh, ADR-0321)
+//   - Applies the render-only depth warp to the clip position (DepthWarp.fxh, ADR-0322)
 //
 // Techniques:
 //   Unlit_Textured  — with texture sampling
@@ -26,7 +28,28 @@ float    ColorPipelineIsLinear = 0.0f;
 
 DECLARE_TEXTURE(Texture, 0);
 
+// The fog reads the eye position (written by ShaderBindCache.BindGlobals) and its own constants (EnvironmentShaderBinder.BindFog).
+float3   EyePosition;
+float    FogMode;
+float3   FogColor;
+float4   FogDistanceParameters;
+float4   FogHeightParameters;
+
+// The depth warp constants, written by DepthWarpShaderBinder at every draw: see DepthWarp.fxh.
+float4   WarpEyeStrength;
+float4   WarpForwardPivot;
+float4   WarpViewProjRowY;
+
+// The texture coordinate transform (ADR-0324), written at every draw: see UvTransform.fxh.
+float4   UvTransform = float4(1, 1, 0, 0);
+// The wrap sub-rectangle (ADR-0325), written at every draw: UvWrapRect xy min, zw size (zero = off); UvWrapClamp xy lower, zw upper bound.
+float4   UvWrapRect;
+float4   UvWrapClamp;
+
 #include "ColorPipeline.fxh"
+#include "Fog.fxh"
+#include "DepthWarp.fxh"
+#include "UvTransform.fxh"
 
 // --- VS ---
 
@@ -41,6 +64,7 @@ struct VS_OUTPUT
 {
     float4 Position : SV_POSITION;
     float2 TexCoord : TEXCOORD0;
+    float3 PositionWS : TEXCOORD1;
 };
 
 void ApplyAlphaTest(float alpha)
@@ -54,8 +78,11 @@ void ApplyAlphaTest(float alpha)
 VS_OUTPUT VS_Main(VS_INPUT input)
 {
     VS_OUTPUT output;
-    output.Position = mul(float4(input.Position, 1.0f), WorldViewProj);
-    output.TexCoord = input.TexCoord;
+    float3 positionWS = mul(float4(input.Position, 1.0f), World).xyz;
+    float warpDeltaY = ComputeDepthWarpDeltaY(positionWS);
+    output.Position = ApplyDepthWarpToClip(mul(float4(input.Position, 1.0f), WorldViewProj), warpDeltaY);
+    output.TexCoord = ApplyUvTransform(input.TexCoord);
+    output.PositionWS = positionWS + float3(0.0f, warpDeltaY, 0.0f);
     return output;
 }
 
@@ -63,10 +90,13 @@ VS_OUTPUT VS_Main(VS_INPUT input)
 
 float4 PS_Textured(VS_OUTPUT input) : SV_TARGET
 {
+    input.TexCoord = ApplyUvWrap(input.TexCoord);
+
     // The product is decoded: texture and tint are both display colours (and the power law is multiplicative).
     float4 color = DecodeColor4(SAMPLE_TEXTURE(Texture, input.TexCoord) * TintColor);
     color.a *= Alpha;
     ApplyAlphaTest(color.a);
+    color.rgb = ApplyFog(color.rgb, input.PositionWS, 1.0f);
     return color;
 }
 
@@ -74,6 +104,7 @@ float4 PS_Colored(VS_OUTPUT input) : SV_TARGET
 {
     float4 color = float4(DecodeColor(TintColor.rgb), TintColor.a * Alpha);
     ApplyAlphaTest(color.a);
+    color.rgb = ApplyFog(color.rgb, input.PositionWS, 1.0f);
     return color;
 }
 
@@ -82,20 +113,24 @@ float4 PS_Colored(VS_OUTPUT input) : SV_TARGET
 TECHNIQUE(Unlit_Textured, VS_Main, PS_Textured)
 TECHNIQUE(Unlit_Colored,  VS_Main, PS_Colored)
 
-// --- Effect techniques (ADR-0324) ---
+// --- Effect techniques (ADR-0351) ---
 //
 // The draw of a static model that an effect plays (StaticEffectMaterial): no lighting, the vertex colours of the mesh kept,
 // the base tint of ADR-0296 and a premultiplied output (the three blend modes of the effect expect it, as the skinned ones do).
 // The constants and techniques above are not touched.
 //
 //   modulation = lerp(TintColor.rgb * vertexColor.rgb, EffectBaseTintColor, EffectBaseTintAmount)   (display colours)
-//   rgb        = DecodeColor(texel.rgb * modulation)
+//   rgb        = DecodeColor(texel.rgb * modulation) * EffectColorIntensity
 //   alpha      = texel.a * TintColor.a * vertexColor.a * Alpha
+//
+// An HDR colour c (ADR-0390) reaches TintColor as c / k, k = max(1, max(c)), and EffectColorIntensity is lerp(k, 1,
+// EffectBaseTintAmount), both computed on the CPU: for c <= 1 the factor is exactly 1 and the pixel is the one it always was.
 
 float3 EffectBaseTintColor = float3(1, 1, 1);
 float  EffectBaseTintAmount = 0.0f;
+float  EffectColorIntensity = 1.0f;
 
-// The cell of an atlas a mesh flipbook shows (ADR-0357): uv * xy + zw, the identity by default. Read by the two effect vertex
+// The cell of an atlas a mesh flipbook shows (ADR-0384): uv * xy + zw, the identity by default. Read by the two effect vertex
 // shaders only; StaticEffectMaterial sets it at every bind.
 float4 EffectUvTransform = float4(1, 1, 0, 0);
 
@@ -136,7 +171,7 @@ float4 ShadeEffect(float4 vertexColor, float4 texel)
 {
     float3 modulation = lerp(TintColor.rgb * vertexColor.rgb, EffectBaseTintColor, EffectBaseTintAmount);
     float alpha = texel.a * TintColor.a * vertexColor.a * Alpha;
-    float3 rgb = DecodeColor(texel.rgb * modulation);
+    float3 rgb = DecodeColor(texel.rgb * modulation) * EffectColorIntensity;
     return float4(rgb * alpha, alpha);
 }
 

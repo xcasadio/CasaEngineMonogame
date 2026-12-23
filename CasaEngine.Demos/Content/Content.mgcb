@@ -34,6 +34,9 @@
 #begin Audio/menu_click_varied.sound
 /copy:Audio/menu_click_varied.sound
 
+#begin Audio/entity_shift_speaker.sound
+/copy:Audio/entity_shift_speaker.sound
+
 #begin Audio/menu_screenclick.wav
 /copy:Audio/menu_screenclick.wav
 

@@ -7,7 +7,7 @@ using Microsoft.Xna.Framework.Graphics;
 namespace CasaEngine.Framework.Materials.Runtime;
 
 /// <summary>
-/// The material a static model is drawn with while an effect plays it (ADR-0324 P10): no lighting, the vertex colours of the
+/// The material a static model is drawn with while an effect plays it (ADR-0351 P10): no lighting, the vertex colours of the
 /// mesh kept, a blend mode, an opacity, a colour multiplier and a base tint (ADR-0296). It is built by
 /// <see cref="StaticModelEffectDraw"/> from the material of the model, whose texture, colour factor, sampler and rasterizer
 /// it takes, and is never serialized.
@@ -56,7 +56,13 @@ public sealed class StaticEffectMaterial : MaterialBase
     public float BaseTintAmount { get; set; }
 
     /// <summary>
-    /// The transform of the UV of the mesh, scale in xy and offset in zw: the cell of a flipbook (ADR-0357). The identity
+    /// The factor of the decoded colour (ADR-0390): <c>lerp(k, 1, BaseTintAmount)</c> for an HDR colour of intensity k, so the
+    /// base tint keeps its law. 1 by default, and for every colour up to 1.
+    /// </summary>
+    public float ColorIntensity { get; set; } = 1.0f;
+
+    /// <summary>
+    /// The transform of the UV of the mesh, scale in xy and offset in zw: the cell of a flipbook (ADR-0384). The identity
     /// <c>(1, 1, 0, 0)</c> by default; set at every bind, so a draw never keeps the cell of another.
     /// </summary>
     public Vector4 UvTransform { get; set; } = StaticModelEffectDraw.IdentityUvTransform;
@@ -95,6 +101,7 @@ public sealed class StaticEffectMaterial : MaterialBase
         shader.SetParameter(ShaderParameterNames.Alpha, Opacity);
         shader.SetParameter(ShaderParameterNames.EffectBaseTintColor, BaseTintColor);
         shader.SetParameter(ShaderParameterNames.EffectBaseTintAmount, BaseTintAmount);
+        shader.SetParameter(ShaderParameterNames.EffectColorIntensity, ColorIntensity);
         shader.SetParameter(ShaderParameterNames.EffectUvTransform, UvTransform);
         if (BasColor is not null)
         {

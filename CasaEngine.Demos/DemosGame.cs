@@ -174,6 +174,10 @@ public class DemosGame : CasaEngineGame
         AddDemo(new ParticleSystemDemo(), ThemeRendering);
         AddDemo(new LensFlareDemo(), ThemeRendering);
         AddDemo(new EnvironmentShowcaseDemo(), ThemeRendering);
+        AddDemo(new FogDemo(), ThemeRendering);
+        AddDemo(new DepthWarpDemo(), ThemeRendering);
+        AddDemo(new UvScrollDemo(), ThemeRendering);
+        AddDemo(new DepthOffsetDemo(), ThemeRendering);
 
         AddDemo(new SkinnedMeshDemo(), ThemeAnimation);
         AddDemo(new RigidCharacterDemo(), ThemeAnimation);
@@ -185,6 +189,7 @@ public class DemosGame : CasaEngineGame
         AddDemo(new Collision2dBasicDemo(), ThemePhysics);
         AddDemo(new TopDownElevationDemo(), ThemePhysics);
         AddDemo(new TriangleCollisionFieldDemo(), ThemePhysics);
+        AddDemo(new StackedFloorsDemo(), ThemePhysics);
 
         AddDemo(new PlayerInputDemo(), ThemeGameplay);
         AddDemo(new CoroutineDemo(), ThemeGameplay);
@@ -193,6 +198,7 @@ public class DemosGame : CasaEngineGame
         AddDemo(new SceneManagementDemo(), ThemeSceneAndViews);
         AddDemo(new SplitScreenDemo(), ThemeSceneAndViews);
         AddDemo(new RenderToTextureDemo(), ThemeSceneAndViews);
+        AddDemo(new EntityShiftDemo(), ThemeSceneAndViews);
 
         AddDemo(new CutsceneMoveToDemo(), ThemeCutscenes);
         AddDemo(new CutsceneNavigateToDemo(), ThemeCutscenes);

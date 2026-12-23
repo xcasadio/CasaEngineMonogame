@@ -7,7 +7,7 @@ using Xunit;
 
 namespace CasaEngine.Tests.Effects;
 
-/// <summary>The rotation track and the flipbook of a mesh element: version 6 format, defaults and validation (ADR-0357).</summary>
+/// <summary>The rotation track and the flipbook of a mesh element: version 6 format, defaults and validation (ADR-0384).</summary>
 public sealed class VisualEffectMeshMotionFormatTests
 {
     private const string ModelId = "11111111-1111-1111-1111-111111111111";
@@ -172,12 +172,12 @@ public sealed class VisualEffectMeshMotionFormatTests
     }
 
     [Fact]
-    public void Version9_IsNewerThanTheReader()
+    public void Version11_IsNewerThanTheReader()
     {
-        Assert.True(VisualEffectAssetJsonSerializer.CanMigrate(7));
-        Assert.True(VisualEffectAssetJsonSerializer.CanMigrate(8));
-        Assert.False(VisualEffectAssetJsonSerializer.CanMigrate(9));
-        Assert.Contains("supported version 8", Assert.Throws<InvalidOperationException>(() => Load(FullMesh(version: 9))).Message);
+        Assert.True(VisualEffectAssetJsonSerializer.CanMigrate(9));
+        Assert.True(VisualEffectAssetJsonSerializer.CanMigrate(10));
+        Assert.False(VisualEffectAssetJsonSerializer.CanMigrate(11));
+        Assert.Contains("supported version 10", Assert.Throws<InvalidOperationException>(() => Load(FullMesh(version: 11))).Message);
     }
 
     [Fact]

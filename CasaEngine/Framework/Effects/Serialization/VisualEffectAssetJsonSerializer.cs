@@ -7,7 +7,7 @@ using Newtonsoft.Json.Linq;
 namespace CasaEngine.Framework.Effects.Serialization;
 
 /// <summary>
-/// Reads and writes a <see cref="VisualEffectAsset"/> as JSON (ADR-0324). Each key is written only when it differs from its
+/// Reads and writes a <see cref="VisualEffectAsset"/> as JSON (ADR-0351). Each key is written only when it differs from its
 /// default, so a file is written back as it was read. The reader never throws on malformed data: it keeps the valid part and
 /// records each problem in <see cref="VisualEffectAsset.LoadErrors"/> under the path of the key, and the validator reports
 /// them.
@@ -56,6 +56,16 @@ public static class VisualEffectAssetJsonSerializer
         if (asset.Elements.Exists(UsesDissolve))
         {
             version = VisualEffectAsset.DissolveVersion;
+        }
+
+        if (asset.Elements.Exists(UsesPlacement))
+        {
+            version = VisualEffectAsset.PlacementVersion;
+        }
+
+        if (asset.Elements.Exists(UsesParticleColor))
+        {
+            version = VisualEffectAsset.ParticleColorVersion;
         }
 
         node["version"] = version;
@@ -193,6 +203,24 @@ public static class VisualEffectAssetJsonSerializer
 
             ValidateDissolveKeys(element, elementNode, path, version, errors);
 
+            if (element != null && version < VisualEffectAsset.PlacementVersion)
+            {
+                if (GetAnyAnchor(element) is { Axes: not EffectAnchorAxes.Bone })
+                {
+                    AddError(errors, Join(path, "anchor.axes"), "requires visual effect version 9.");
+                }
+
+                if (element.FindTrack(VisualEffectProperty.Position) != null)
+                {
+                    AddError(errors, Join(path, "tracks.position"), "requires visual effect version 9.");
+                }
+            }
+
+            if (element != null && version < VisualEffectAsset.ParticleColorVersion && UsesParticleColor(element))
+            {
+                AddError(errors, Join(path, "tracks.color"), "on a particles element requires visual effect version 10.");
+            }
+
             if (element != null)
             {
                 if (version < VisualEffectAsset.ExtendedAnchorVersion && UsesExtendedPlacement(element))
@@ -208,13 +236,25 @@ public static class VisualEffectAssetJsonSerializer
     public static bool CanMigrate(int version)
         => version > 0 && version <= VisualEffectAsset.CurrentVersion;
 
-    // ADR-0357: a rotation track (on any element, so that the validator reports it where it is not allowed) or a mesh flipbook.
+    // ADR-0384: a rotation track (on any element, so that the validator reports it where it is not allowed) or a mesh flipbook.
     private static bool UsesMeshMotion(VisualEffectElement element)
         => element.FindTrack(VisualEffectProperty.Rotation) != null || element is VisualEffectMeshElement { Flipbook: not null };
 
-    // ADR-0358: an anchor on the rigid axes of the target root, or one that draws its bone from a bone walk.
+    // ADR-0385: an anchor on the rigid axes of the target root, or one that draws its bone from a bone walk.
     private static bool UsesAnchorDraw(VisualEffectElement element)
         => GetAnchor(element) is { } anchor && (anchor.BoneWalk != null || anchor.UsesRootAxes);
+
+    // ADR-0389: an anchor that takes its axes from another source than its bone, or a position track (on any element, so that the
+    // validator reports them where they are not allowed).
+    private static bool UsesPlacement(VisualEffectElement element)
+        => GetAnyAnchor(element) is { Axes: not EffectAnchorAxes.Bone } || element.FindTrack(VisualEffectProperty.Position) != null;
+
+    // ADR-0390: the colour track of a particles element (a mesh and a trail have had theirs since version 1 and 5).
+    private static bool UsesParticleColor(VisualEffectElement element)
+        => element is VisualEffectParticlesElement && element.FindTrack(VisualEffectProperty.Color) != null;
+
+    private static EffectAnchorData? GetAnyAnchor(VisualEffectElement element)
+        => element is VisualEffectTrailElement trail ? trail.Anchor : GetAnchor(element);
 
     private static EffectAnchorData? GetAnchor(VisualEffectElement element)
         => element switch
@@ -593,6 +633,16 @@ public static class VisualEffectAssetJsonSerializer
         if (anchor.InheritBoneRotation)
         {
             node["inherit_bone_rotation"] = true;
+        }
+
+        if (anchor.Axes != EffectAnchorAxes.Bone)
+        {
+            node["axes"] = anchor.Axes switch
+            {
+                EffectAnchorAxes.Root => "root",
+                EffectAnchorAxes.RootYaw => "root_yaw",
+                _ => throw new ArgumentOutOfRangeException(nameof(anchor.Axes), anchor.Axes, "Unknown anchor axes."),
+            };
         }
 
         if (anchor.OffsetInBoneSpace)
@@ -1071,7 +1121,7 @@ public static class VisualEffectAssetJsonSerializer
     }
 
     // A trail anchor only reads its target, child path, bone and pose sample: every other key is reported, and is not read, so that
-    // the validator does not report it twice (ADR-0353).
+    // the validator does not report it twice (ADR-0380).
     private static EffectAnchorData? ReadTrailAnchor(JObject node, string path, List<VisualEffectValidationMessage> errors)
     {
         if (node["anchor"] is not { } token)
@@ -1100,6 +1150,25 @@ public static class VisualEffectAssetJsonSerializer
         anchor.Bone = ReadString(anchorNode, "bone", anchorPath, errors);
         ReadBonePoseSample(anchorNode, anchorPath, errors, anchor);
         return anchor;
+    }
+
+    private static void ReadAxes(JObject anchorNode, string anchorPath, List<VisualEffectValidationMessage> errors, EffectAnchorData anchor)
+    {
+        switch (ReadString(anchorNode, "axes", anchorPath, errors))
+        {
+            case null:
+            case "bone":
+                break;
+            case "root":
+                anchor.Axes = EffectAnchorAxes.Root;
+                break;
+            case "root_yaw":
+                anchor.Axes = EffectAnchorAxes.RootYaw;
+                break;
+            default:
+                AddError(errors, Join(anchorPath, "axes"), "must be \"bone\", \"root\" or \"root_yaw\".");
+                break;
+        }
     }
 
     private static void ReadBonePoseSample(JObject anchorNode, string anchorPath, List<VisualEffectValidationMessage> errors, EffectAnchorData anchor)
@@ -1210,6 +1279,7 @@ public static class VisualEffectAssetJsonSerializer
         ReadBonePoseSample(anchorNode, anchorPath, errors, anchor);
         anchor.InheritBoneRotation = ReadBoolean(anchorNode, "inherit_bone_rotation", anchorPath, errors) ?? false;
         anchor.OffsetInBoneSpace = ReadBoolean(anchorNode, "offset_in_bone_space", anchorPath, errors) ?? false;
+        ReadAxes(anchorNode, anchorPath, errors, anchor);
         anchor.GroundHeight = ReadFloat(anchorNode, "ground_height", anchorPath, errors);
         ReadStringList(anchorNode, "targets", anchorPath, errors, anchor.Targets);
         anchor.Offset = ReadVector3(anchorNode, "offset", anchorPath, errors) ?? Vector3.Zero;
