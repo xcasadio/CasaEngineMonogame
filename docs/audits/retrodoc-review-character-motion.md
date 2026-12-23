@@ -349,6 +349,7 @@ Lien entre Alundra et la PSX : `docs/tasks/audio-modern-tasks.md:240` (« Bruita
 - C : 1
 - Défaut ajouté le 2026-12-23, partie 8 (D9) : 1 (1 mineur)
 - Défaut ajouté le 2026-12-23, partie 8 (D10) : 1 (1 question)
+- Défaut ajouté le 2026-12-23, partie 8 (D11) : 1 (1 mineur)
 
 ## 8. Défauts ajoutés pendant la vérification des documents
 
@@ -375,3 +376,15 @@ Lien entre Alundra et la PSX : `docs/tasks/audio-modern-tasks.md:240` (« Bruita
 - Preuve : sonde `position + up * (AcquireProbeMargin - _settings.GroundOffset)` puis `TrySampleGround(probe, float.MaxValue, …)` (lignes 275-276). `FindGround` ne garde qu'un plan « nearest at or below the position » (`CollisionTriangleMesh.cs:219-222, 240`). Sans triangle : `Velocity = Vector3.Zero; … MovementState = CharacterMovementState.Falling; return;` (lignes 326-331), sans aucun journal.
 - Faits : une racine posée plus bas que « plan + GroundOffset − 1e-3 » n'acquiert jamais de triangle. La recherche est refaite à chaque pas, et le personnage ne bouge plus : pas de gravité en mode heading, pas de message. Observé au rejeu : `ground_offset` passé seul à 1.4, image inchangée, aucune ligne « player is on triangle » (T-S06, étape 5). Le commentaire de `AcquireProbeMargin` (ligne 45) dit « Added above the root », alors que la marge est ajoutée au-dessus du pied, c'est-à-dire de la racine moins `GroundOffset`.
 - Hypothèses : signaler cet état, ou chercher aussi au-dessus de la sonde, relève d'un choix de l'auteur.
+
+### D11 — Le test `WalkMeshStep_WithSolidsAndPush_DoesNotAllocate` est intermittent
+- Origine : relevé par la comparaison finale des builds et des tests (tâche 7.1), consigné sur décision de l'auteur du 2026-12-23.
+- Gravité : mineur (test instable ; aucun effet établi à l'exécution)
+- Fichier : `CasaEngine.Tests/Physics/CharacterControllerSolidTests.cs:508-534`
+- Symbole : `CharacterControllerSolidTests.WalkMeshStep_WithSolidsAndPush_DoesNotAllocate`
+- Preuve :
+  - Le test lit `GC.GetAllocatedBytesForCurrentThread()` avant et après 1 000 appels de `rig.Controller.Update(Step)` (lignes 527 à 533) et exige une différence de 0.
+  - À la référence (`a9ee85c17`, `retrodoc-audit.md`) : échec, 240 octets alloués ; 12 079 tests réussis et cet échec.
+  - À la mesure finale (`d4d20212a`, agent `build-ci`) : réussi, 12 080 sur 12 080. Relancé par le coordinateur avec `--no-build --filter` : seul, réussi trois fois sur trois ; avec sa classe, 27 sur 27 deux fois.
+- Faits : entre les deux mesures, aucun fichier de code n'a changé sur cette branche (hors `docs/`, `openspec/` et les règles des agents, seul `Tools/check-docs.sh` a changé). Le même code donne donc les deux résultats.
+- Hypothèses : l'origine des 240 octets n'a pas été cherchée. Une allocation du runtime ou d'un autre test sur le même thread pendant la fenêtre de mesure est possible, comme une allocation réelle du pas dans un cas rare ; rien ne tranche.
