@@ -366,3 +366,61 @@ Aucune relevée à la lecture. Cherché : `rg -i "psx|playstation|alundra|decomp
 - Hypothèses PSX (H) : 0
 - Doublons constatés (X) : 6
 - Doublons candidats (C) : 1
+- Défauts ajoutés le 2026-12-23, partie 8 (D13 à D17) : 5 (4 mineurs, 1 question)
+
+## 8. Défauts ajoutés pendant la vérification des documents
+
+- Origine : défauts de code trouvés pendant la rédaction et la vérification des documents du système (tâche 4.38), absents des parties 1 à 3. Ils sont consignés ici sur décision de l'auteur (`design.md`, D26).
+- Méthode : chaque entrée vient du rapport d'un agent `doc-verifier` en opus, en lecture seule, qui en a relu la preuve dans le code à `4696b8f74`. Le coordinateur l'a recopiée sans en changer le fond. Aucun build ni test n'a été lancé pour cet ajout.
+
+### D13 — `SoundEmitterComponent.Load` : trois autres clés lues sans contrôle de type
+- Gravité : mineur (AGENTS.md §9.7, validation au chargement inégale, même famille que D2)
+- Fichier : `CasaEngine/Framework/Scene/Entities/Components/SoundEmitterComponent.cs:273-274, 278-279`
+- Symbole : `SoundEmitterComponent.Load`
+- Preuve :
+  - l.273 : `PlayOnStart = element["play_on_start"]?.GetBoolean() ?? PlayOnStart;` ;
+  - l.274 : `BusName = element["bus_name"]?.GetString() ?? string.Empty;` ;
+  - l.278-279 : `element["is_looped_override"].GetBoolean()`. Les trois passent par `JsonHelper` (`Value<T>()`), sans test de type.
+- Faits : en plus des trois clés nommées par D2 (`sound_asset_id`, `volume_override`, `pitch_override`), `play_on_start`, `bus_name` et `is_looped_override` sont lues sans contrôle de type. Aucune ne passe par une lecture tolérante avec avertissement.
+- Hypothèses : quelles valeurs mal typées font lever Newtonsoft n'est établi par aucun test ; l'effet d'une exception sur le chargement du monde n'est pas lu (S01 ou S04), comme pour D2.
+
+### D14 — `sound.set_property` se dit non annulable alors que le changement entre dans l'historique, que `history.undo` n'atteint pas
+- Gravité : mineur (la description et la réponse du protocole distant contredisent le comportement réel)
+- Fichier : `CasaEngine.Editor/Remote/EditorRemoteSoundCommands.cs:13-15, 143, 167` ; `CasaEngine.Editor/Controls/SoundAssetInspectorPanel.cs:410-425` ; `CasaEngine.Editor/GameEditor.Remote.cs:628-638` ; `CasaEngine.Editor/Remote/EditorRemoteEditCommands.cs:316, 376-380`
+- Symbole : `EditorRemoteSoundCommands` (`sound.set_property`), `SoundAssetInspectorPanel.ApplyChange`, `EditorRemoteEditCommands.StepHistory`
+- Preuve :
+  - commentaire de classe : « A sound has no undo history » ; description : « NOT undoable (sounds have no history) » ; réponse : `undoable = false` ;
+  - `TrySetSoundProperty` appelle `panel.ApplyChange(change)`, qui passe par `Edit` puis `_history.Apply` : « one entry of the editor history » ;
+  - `history.undo` ne connaît que les panneaux de matériau, de particule, d'écran UI et d'entité, et lève sinon `NotFound` « No open material, particle, UI screen or entity asset panel ».
+- Faits : le changement distant est une entrée de l'historique de l'onglet. Au rejeu, Edit > « Undo Set Sound property » l'a annulé. Côté distant, `history.undo` avec l'id du son répond `not_found`.
+- Hypothèses : le commentaire date d'avant ADR-0315, qui a donné un historique aux documents de l'Inspector ; non confirmé.
+
+### D15 — La ligne d'état de l'Inspector du son garde son texte de départ après le chargement
+- Gravité : mineur (texte trompeur, sans effet sur les données)
+- Fichier : `CasaEngine.Editor/Controls/SoundAssetInspectorPanel.cs:70, 227, 265-280`
+- Symbole : `SoundAssetInspectorPanel.LoadAsset`, `CreateInspectorContent`
+- Preuve : `_statusMessage = "Open a .sound asset from the Content Browser."` ; `_statusText = new MGTextBlock(_window, _statusMessage)` ; `LoadAsset` n'appelle pas `SetStatus`.
+- Faits : un son chargé affiche « Open a .sound asset from the Content Browser. » jusqu'au premier Save, Reload ou Play (capture `audio-sound-document.png`).
+- Hypothèses : aucune.
+
+### D16 — Les faders du mixer s'abonnent à l'événement de `MGSlider` qui alloue
+- Gravité : mineur (AGENTS.md §9.3 : allocation à chaque changement pendant un drag, alors que l'équivalent sans allocation existe)
+- Fichier : `CasaEngine.Editor/Controls/AudioMixerPanel.cs:1098` ; `MGUI/MGUI.Core/UI/MGSlider.cs:116-129` ; `docs/decisions/0061-author-decisions-for-the-audio-game-layer-mixer-asset-and-psx-module.md:41`
+- Symbole : `AudioMixerPanel` (construction des strips), `MGSlider.ValueChanged`, `MGSlider.ValueChangedNonAlloc`
+- Preuve :
+  - `fader.ValueChanged += (_, e) => OnFaderChanged(strip, e.NewValue);` ;
+  - MGSlider : « Allocates one EventArgs per change while it has subscribers: a subscriber that runs every frame … should use ValueChangedNonAlloc » ;
+  - ADR-0061 : « The per-change allocation of MGSlider is fixed in a separate session, in the MGUI submodule ».
+- Faits : MGUI fournit `ValueChangedNonAlloc`, mais le panneau du mixer garde l'abonnement qui alloue.
+- Hypothèses : aucune.
+
+### D17 — Reload d'un son abandonne sans demander les modifications non sauvées et l'historique
+- Gravité : question (perte des modifications non sauvées sur un clic explicite ; incohérent avec les autres documents)
+- Fichier : `CasaEngine.Editor/Controls/SoundAssetInspectorPanel.cs:305-324` ; comparé à `AudioMixerPanel.cs:271-275` et `ParticleAssetInspectorPanel.cs:242-246`
+- Symbole : `SoundAssetInspectorPanel.ReloadFromDisk`
+- Preuve :
+  - son : `_history.Clear(); LoadAsset(soundAsset, fullPath);`, sans test de l'état modifié ;
+  - mixer : `if (_document.IsDirty) { SetStatus("Unsaved changes kept: save or undo them before reloading."); return false; }` ;
+  - particule : `if (IsDirty) { SetStatus($"Unsaved changes kept for …"); return false; }`.
+- Faits : le son recharge sans confirmation et vide l'historique de l'onglet. Le mixer et la particule refusent tant qu'il reste des modifications.
+- Hypothèses : à trancher par l'auteur, choix voulu ou oubli.

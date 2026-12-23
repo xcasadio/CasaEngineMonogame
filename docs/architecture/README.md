@@ -25,3 +25,4 @@ The architecture references written before 2026-12-22 stay in [../engine/README.
 - [tilemaps.md](tilemaps.md) — Implemented. How a `.tileMap` becomes pixels and bodies: data and runtime tile classes, chunked draw paths, layer order, collision chunks and merged rectangles, the offscreen surface, the Tiled import, serialization and the defects found by the review.
 - [video-guide.md](video-guide.md) — Implemented. Video architecture: container, two-stage decoder, player and its clock, memory, threads, world and UI hosts.
 - [particles.md](particles.md) — Implemented. Particles internals: runtime pools, packet extraction and sort, `ParticleRendererComponent`, serialization and versions.
+- [audio.md](audio.md) — Implemented. How the audio runtime is built: service and voices, backends, lock-free software mixer, OpenAL output, streaming worker, decoders, bus graph, SPU emulation and threads.

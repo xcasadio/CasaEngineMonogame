@@ -123,6 +123,7 @@ One line per document, grouped by theme. Each document starts with a header bloc
 - [audio-system.md](audio-system.md) — Partial. The engine audio runtime: sound assets, voices, streamed music, mixing buses with effects, spatial sound, the software mixer backend and the audio demo. What is not built (Ogg streaming, persisted player volumes, a PSX …
 - [audio-system-design-notes.md](audio-system-design-notes.md) — Design only. Audio features described as planned and not built: Ogg Vorbis streaming, persistence of the player's bus volumes, and a PSX sequencer (SEQ/VAB) with XA audio. The built system is in audio-system.md.
 - [psx-spu.md](psx-spu.md) — Implemented. A software PlayStation sound processing unit (24 voices, ADPCM, ADSR, reverb) driven by register writes from the game thread and mixed by the software audio backend. The document covers what it emulates, its tables, …
+- [audio.md](audio.md) — Implemented. The guide to playing sounds and music: `.sound` assets, voices, streamed music, buses with effects, spatial sound, listeners, project settings and the code to call.
 
 ## Resources, save games, persistence, demos, runtime UI
 

@@ -1,9 +1,12 @@
 # PlayStation SPU (software)
 
 > **Status:** Implemented
-> **Verified against:** `c88976c1`
+> **Verified against:** `4696b8f74`
+> **Verification:** code, build, tests, demo, manual check missing
 > **Summary:** A software PlayStation sound processing unit (24 voices, ADPCM, ADSR, reverb) driven by register writes from the game thread and mixed by the software audio backend. The document covers what it emulates, its tables, usage, threading bounds and known accuracy limits.
 > **Code:** `CasaEngine/Framework/Audio/Psx/` (`PsxSpu`, `PsxSpuPort`, `PsxSpuHardwareTables`, `IPsxSpuHost`), `AudioService.TryCreatePsxSpu`
+
+> **PSX imitation:** this feature reproduces a PlayStation hardware behaviour (the sound processing unit: ADPCM voices, ADSR, pitch counter and modulation, noise generator, reverb unit, Gaussian interpolation, register-write hosting). See [the review](../audits/retrodoc-review-audio.md).
 
 A software PlayStation sound processing unit in the engine (`CasaEngine.Framework.Audio.Psx`, ADR-0058). A game
 drives it with register writes from the game thread, as a PlayStation sound driver would, and hears it mixed with the
@@ -94,16 +97,20 @@ The ADPCM decoder, the start of a voice, the Gaussian rounding and the ADSR foll
 `nugget/tests/spu` (MIT; ADR-0084). The engine ships no capture, and its tests use synthetic blocks.
 
 > **Unverified:** "with a Gaussian table supplied, all 27 comparable captures and all 39 tables match, compared outside
-> this repository". The comparison runs outside the repository (ADR-0084), so the figures cannot be checked here.
+> this repository". The comparison runs outside the repository (ADR-0084), so the figures cannot be checked here. Open
+> question for the author: is a copy of the capture results or of the comparison script to be kept in the repository?
 
 The captures fix these limits:
 
 - The decoder history stays at zero at key on, which the start of `adpcm_edge_predictor_1` to `_4` contradicts.
 - Shifts 13 to 15 are measured on the nibbles -8 and 7 only.
-- `flag_end_mute` goes silent 8 frames earlier than the engine.
+- For `flag_end_mute`, the engine and the capture are 8 frames apart.
 
   > **Unverified:** the direction of the 8-frame gap. ADR-0084 says only that a voice muted by an end flag stops 8
-  > frames after `flag_end_mute`, and one capture shows it; the code sets the release phase and ENDX when the block is reached (`PsxSpu.cs`).
+  > frames after `flag_end_mute`, and one capture shows it. The code sets ENDX when the block is decoded (`DecodeBlock`) and
+  > the release phase with the envelope at zero after the 28 samples of the block (`EndBlock`); the capture itself is outside
+  > the repository, so the sign of the gap cannot be settled from the code. Open question for the author: which of the engine
+  > and the capture goes silent first?
 
 - Key on decodes a block, so ENDX and the repeat address move earlier. No capture fixes that moment.
 
@@ -116,6 +123,12 @@ tests recompute the psx-spx formulas with synthetic tables, so a misreading woul
 consequence: with the default tables the tone of the reverb is approximate (formula FIR). Its output resampling has a
 gain of two, the factor zero stuffing needs; a test independent of the model checks it.
 
+Known differences and documentation gaps, from [the review](../audits/retrodoc-review-audio.md):
+
+- The reverb does not negate the stored value when the `vIIR` register is `-8000h`, which the hardware does (`PsxSpuReverb`, marked `AMBIGUOUS (psx-spx)`: "not reproduced").
+- The class comment of `PsxSpu` still says that hosting by the software mixer is not implemented (task T4.4). It is implemented (`PsxSpuSource`, `PsxSpuPort`, `IPsxSpuHost`), and the comment is wrong (D1).
+- The register write timing is the audio block, not the game frame, as stated under "Threading, bounds and order".
+
 Decisions: see ADR-0263.
 
 ## Demo and tests
@@ -126,3 +139,5 @@ Decisions: see ADR-0263.
 - Tests: `CasaEngine.Tests/Audio/Psx/` (decoding, pitch, loops, volumes, sweep, ADSR, noise, PMON, reverb, zero
   allocation) and `CasaEngine.Tests/Audio/Software/SoftwareAudioBackendPsxSpuTests.cs` (hosting, bounds, order,
   gains, detach).
+
+Verification, this session: the code of `PsxSpu` (ADPCM decode and loop end, pitch step, reverb stage), `PsxSpuHardwareTables`, `PsxSpuDefaultReverbFir`, `PsxSpuSource` constants and `AudioService.TryCreatePsxSpu` was read against the statements above. `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj --no-build --filter "FullyQualifiedName~CasaEngine.Tests.Audio.Psx|FullyQualifiedName~SoftwareAudioBackendPsxSpuTests"`: 110 passed, 0 failed. The audio demo run with `CASAENGINE_AUDIO_STRESS_SECONDS=60` on a temporary copy logged `Audio demo: SPU started, 4 voices, all writes accepted=True` and `SPU stopped, refused writes=0`. Not heard: the sound of the SPU is a manual check.
