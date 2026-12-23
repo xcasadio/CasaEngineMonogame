@@ -42,7 +42,7 @@ The preview draws what the runtime draws for any view, so the physics debug draw
 
 ### A group camera
 
-A camera with a [`TargetGroupCameraComponent`](../engine/camera-behaviour-components.md#targetgroupcameracomponent) is posed in the edited world too, at each update, without damping nor blend: moving a target, or undoing the move, changes the preview and the frustum. Select the entity, or its `Perspective Camera` component: with another component selected there is no preview and no frustum. The target and the distance of its orbit are computed again at each update, so a value typed there does not stay.
+A camera with a [`TargetGroupCameraComponent`](../engine/camera-behaviour-components.md#targetgroupcameracomponent) is posed in the edited world too, at each update, without damping nor blend: moving a target, or undoing the move, changes the preview and the frustum. Select the entity, or its `Perspective Camera` component: with another component selected there is no preview and no frustum. The target and the distance of its orbit are computed again at each update, so a value typed there does not stay while the group has a target.
 
 ## Looking through a camera
 

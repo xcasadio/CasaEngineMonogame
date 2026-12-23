@@ -1,7 +1,7 @@
 # Camera behaviour components
 
 > **Status:** Implemented
-> **Verified against:** `c8089e264`; render-time camera tracks against `f84f76c1d`; the group camera against its own change (ADR-0399)
+> **Verified against:** `c8089e264`; render-time camera tracks against `f84f76c1d`; the group camera (ADR-0399) against `edf8373a5` + this change
 > **Verification:** manual check missing
 > **Summary:** Orbit, group framing, follow and keyed camera behaviours, including opt-in camera track sampling for drawing; the document covers their values, data keys, navigation helpers and limits.
 > **Code:** `CasaEngine/Framework/Scene/Entities/Components/OrbitCameraComponent.cs`, `TargetGroupCameraComponent.cs`, `Follow2dCameraComponent.cs`, `CameraTrackComponent.cs`, `CasaEngine/Framework/Scene/Cameras/ViewportCameraNavigation.cs`, `CameraTrackAsset.cs`, `CasaEngine/Framework/Scripting/ScriptArcBallCamera.cs`
@@ -74,13 +74,14 @@ Keeps a group of entities at a chosen size and place in the picture (ADR-0399). 
 
 Every key is optional. An invalid value fails the load with an `InvalidDataException` that names the component and the key; the same value given by code throws.
 
-- **Framing.** The camera stands at the smallest distance at which every sphere is inside the window, for the field of view, the shape of the view, the `PictureOffset` and the `PictureScale` of the camera. At a limit of the distance the group stays centred in the window, even when it overflows. The field of view is never changed to frame.
-- **Targets.** A name is looked up in the world until an entity bears it, and again when that entity is destroyed; a name never found is reported once. By code: `AddTarget(entity, radius)`, `RemoveTarget(entity)`, `SetTargetRadius(entity, radius)`, `ClearTargets()` (which forgets the names too), `SetNamedTargets(list)`. An entity given by code is not saved. An entity counts once.
+- **Framing.** The camera stands at the smallest distance at which every sphere is inside the window, for the field of view, the shape of the view, the `PictureOffset` and the `PictureScale` of the camera. At a limit of the distance the group stays centred in the window, even when it overflows. The field of view is never changed to frame. The near and far planes are not taken into account.
+- **Damping and window.** The window is where the damped camera goes, not a guarantee at every frame: while the group spreads, the camera is late and a target can pass the edge of the window by a little. Keep a margin in `framing_size`, or shorten the half-lives.
+- **Targets.** A name is looked up among the root entities of the world (not the child entities) until one bears it, and again when that entity is destroyed or renamed; a name never found is reported once. By code: `AddTarget(entity, radius)`, `RemoveTarget(entity)`, `SetTargetRadius(entity, radius)`, `ClearTargets()`, `SetNamedTargets(list)`. Removing a named target forgets its name. An entity given by code, which may be a child entity, is not saved. An entity counts once.
 - A destroyed or disabled entity is ignored; a hidden one is still framed.
-- An empty group leaves the camera where it is. When a target comes back, the camera joins it with the blend of `member_blend_seconds`.
+- An empty group leaves the camera where it is. When a target comes back, the camera joins it with the blend of `member_blend_seconds`. A `BlendFrom` asked meanwhile is dropped.
 - Give a radius to every target of a group of several. When the targets line up behind each other, the camera comes as near as the closest sphere allows: with a radius of 0 it can stand on that target.
-- **Order.** The world poses the camera after all its entities, so it reads their place in the same update. A `CameraTrackComponent` that plays on the same entity, or a cutscene shot on the same camera, wins. The framing then comes back by a cut; call `BlendFrom` with the same camera for a soft return.
-- **Time.** The damping follows the time of the world: during a pause (time scale 0) the camera stands still. The first pose lands on the framing. When the wanted framing moves at a constant speed, the pose is the same at every frame rate.
+- **Order.** The world poses the camera after all its entities, so it reads their place in the same update. The script of the world runs later: a target it moves is read at the next update. A `CameraTrackComponent` that plays on the same entity, or a cutscene shot on the same camera, wins, also when the game advances the director itself. The framing then comes back at once; call `BlendFrom` with the same camera for a soft return.
+- **Time.** The damping follows the time of the world: during a pause (time scale 0) the camera stands still, unless the game writes the angles of the orbit: outside a blend they turn the camera at once. The first pose lands on the framing. When the wanted framing moves at a constant speed, the pose is the same at every frame rate.
 - **Entry.** `BlendFrom(source, seconds)` starts from the present pose of another camera and reaches the framing after that time, slowly at both ends. The game changes the camera of the view itself:
 
 ```csharp
@@ -88,9 +89,9 @@ group.BlendFrom(view.Camera, 1f);
 view.Camera = groupCamera;
 ```
 
-  The target, the distance, the yaw (the shortest way), the pitch and the field of view are blended. The start does not move, the end follows the group. A new `BlendFrom` from the same camera starts from the pose shown. `SnapToTargets()` asks for a cut.
-- **Limits of a blend.** A roll of the source is lost at once. `PictureOffset`, `PictureScale` and the depth planes are not blended. A field of view written on the camera during a blend that changes it is overwritten; the field of view of before comes back at the end, or when the component is disabled.
-- **Editor.** The Inspector edits the settings and the named targets ([editor-inspector.md](../editor/editor-inspector.md)). In the edited world the camera shows the final framing, without damping nor blend: the target and the distance of the orbit are computed again at each update, so they cannot be set by hand.
+  The target, the distance, the yaw (the shortest way), the pitch and the field of view are blended. The start does not move, the end follows the group and the angles of the orbit. A change of the group during the blend starts a new one, of `member_blend_seconds`. A new `BlendFrom` from the same camera starts from the pose shown. `SnapToTargets()` asks for a cut.
+- **Limits of a blend.** A roll of the source is lost at once. `PictureOffset`, `PictureScale` and the depth planes are not blended. A field of view written on the camera during a blend that changes it is overwritten; the field of view of before comes back at the end, or when the component is disabled. A camera track that starts during the blend keeps the field of view it writes.
+- **Editor.** The Inspector edits the settings and the named targets ([editor-inspector.md](../editor/editor-inspector.md)). In the edited world the camera shows the final framing, without damping nor blend: the target and the distance of the orbit are computed again at each update, so they cannot be set by hand while the group has a target.
 - With no orbit or no perspective camera on the entity, it does nothing and reports it once.
 - A target that moves in fixed steps moves in stairs for the camera too: use [render interpolation](render-interpolation.md).
 - The camera frames an entity wherever it is, but the world draws it only where its spatial index knows it. A moving target whose root is a `StaticModelComponent` needs the policies of a moving entity: `entity.Policies.ApplyExplicitPolicies(EntityPolicySet.DynamicDefault)` ([policies of an entity](world-and-entities.md#policies-of-an-entity)).
@@ -260,6 +261,6 @@ There is no aim component. `PerspectiveCameraComponent.SetPositionAndTarget(posi
 
 ## Tests
 
-`OrbitCameraComponentTests`, `OrbitCameraPlacementTests`, `LegacyCameraEntityDataTests`, `ScriptArcBallCameraOrbitTests`, `Follow2dCameraComponentTests`, `CameraTrackAssetTests`, `CameraTrackComponentTests`, `CameraTrackComponentGpuTests`, `EditorViewportCameraPoseTests`, `DemoCameraFramingTests`.
+`OrbitCameraComponentTests`, `OrbitCameraPlacementTests`, `LegacyCameraEntityDataTests`, `ScriptArcBallCameraOrbitTests`, `TargetGroupFramingTests`, `TargetGroupMotionTests`, `TargetGroupCameraComponentTests`, `TargetGroupCameraComponentEditorTests`, `Follow2dCameraComponentTests`, `CameraTrackAssetTests`, `CameraTrackComponentTests`, `CameraTrackComponentGpuTests`, `EditorViewportCameraPoseTests`, `DemoCameraFramingTests`.
 
 `EditorViewportCameraPoseTests` was run on its own with `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj --no-build --filter "FullyQualifiedName~EditorViewportCameraPoseTests"`: 3 passed, 0 failed.

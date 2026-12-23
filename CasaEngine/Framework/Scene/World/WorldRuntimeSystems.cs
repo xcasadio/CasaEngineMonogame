@@ -249,6 +249,24 @@ public sealed class WorldRuntimeSystems
         }
     }
 
+    /// <summary>
+    /// True when a director on a game-driven clock holds the camera with a shot. It poses the shot in its own step, not after the
+    /// group cameras as the directors the world advances do.
+    /// </summary>
+    internal bool IsHeldByManualCameraShot(PerspectiveCameraComponent camera)
+    {
+        for (int index = 0; index < _extraCutsceneDirectors.Count; index++)
+        {
+            CutsceneDirector extra = _extraCutsceneDirectors[index];
+            if (!extra.IsReleased && extra.IsManualClock && extra.HasLiveCameraShot(camera))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     public void Clear()
     {
         CharacterMotion.Clear();

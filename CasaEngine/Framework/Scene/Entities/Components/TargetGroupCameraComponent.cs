@@ -56,6 +56,7 @@ public class TargetGroupCameraComponent : EntityComponent
     //  The blend that plays, from a pose that no longer moves.
     private bool _isBlending;
     private OrbitPose _blendStart;
+    private float _blendYawTurn;
     private double _blendElapsed;
     private float _blendDuration;
 
@@ -85,6 +86,10 @@ public class TargetGroupCameraComponent : EntityComponent
         _distanceHalfLifeSeconds = other._distanceHalfLifeSeconds;
         _memberBlendSeconds = other._memberBlendSeconds;
         SetNamedTargets(other.GetNamedTargets());
+
+        //  The camera copied with this one may have the field of view of a blend: the first pose gives it back its own.
+        _ownsFieldOfView = other._ownsFieldOfView;
+        _settledFieldOfView = other._settledFieldOfView;
     }
 
     /// <summary>The targets, named and given by code, in the order they were added.</summary>
@@ -242,7 +247,7 @@ public class TargetGroupCameraComponent : EntityComponent
     public bool RemoveTarget(Entity entity)
     {
         ArgumentNullException.ThrowIfNull(entity);
-        int index = IndexOf(entity);
+        int index = FindTarget(entity);
         if (index < 0)
         {
             return false;
@@ -258,7 +263,7 @@ public class TargetGroupCameraComponent : EntityComponent
     {
         ArgumentNullException.ThrowIfNull(entity);
         Check(radius, IsRadius(radius), RadiusRule);
-        int index = IndexOf(entity);
+        int index = FindTarget(entity);
         if (index < 0)
         {
             return false;
@@ -306,11 +311,16 @@ public class TargetGroupCameraComponent : EntityComponent
             }
         }
 
-        _targets.RemoveAll(target => target.IsNamed);
-        for (int index = 0; index < targets.Count; index++)
+        var named = new List<CameraGroupTarget>(targets.Count);
+        foreach (CameraGroupTargetData data in targets)
         {
-            _targets.Insert(index, new CameraGroupTarget(targets[index].EntityName, null, targets[index].Radius));
+            //  A name already reported missing is not reported again because the list was edited.
+            bool isReported = _targets.Exists(target => target.IsReported && string.Equals(target.EntityName, data.EntityName, StringComparison.Ordinal));
+            named.Add(new CameraGroupTarget(data.EntityName, null, data.Radius) { IsReported = isReported });
         }
+
+        _targets.RemoveAll(target => target.IsNamed);
+        _targets.InsertRange(0, named);
     }
 
     protected override void OnEnable()
@@ -329,7 +339,7 @@ public class TargetGroupCameraComponent : EntityComponent
         _framed.Clear();
         if (Owner?.GetComponent<PerspectiveCameraComponent>() is { } camera)
         {
-            EndBlend(camera);
+            EndBlend(camera, Owner.GetComponent<OrbitCameraComponent>());
         }
 
         base.OnDisable();
@@ -343,6 +353,7 @@ public class TargetGroupCameraComponent : EntityComponent
         _shown = _shown with { Target = _shown.Target + offset };
         _blendStart = _blendStart with { Target = _blendStart.Target + offset };
         _requestedView.Translation += offset;
+        Owner.GetComponent<OrbitCameraComponent>()?.ShiftTarget(offset);
     }
 
     /// <summary>
@@ -369,7 +380,16 @@ public class TargetGroupCameraComponent : EntityComponent
             //  The track owns the pose and the field of view. The framing comes back by a cut.
             _hasPose = false;
             _isBlending = false;
+            orbit.IsPoseHeld = false;
             _ownsFieldOfView = false;
+            return;
+        }
+
+        if (Owner.World.RuntimeSystems.IsHeldByManualCameraShot(camera))
+        {
+            //  The shot owns the pose, not the field of view. The framing comes back by a cut.
+            _hasPose = false;
+            EndBlend(camera, orbit);
             return;
         }
 
@@ -381,6 +401,12 @@ public class TargetGroupCameraComponent : EntityComponent
         bool isGroupChanged = UpdateTargets();
         if (_spheres.Count == 0)
         {
+            if (_hasPose)
+            {
+                //  The camera keeps its pose, and joins the next target from there.
+                _isBlendRequested = false;
+            }
+
             return;
         }
 
@@ -391,7 +417,7 @@ public class TargetGroupCameraComponent : EntityComponent
         if (isEdited || (!_hasPose && !_isBlendRequested))
         {
             isCut = !_hasPose;
-            EndBlend(camera);
+            EndBlend(camera, orbit);
             LandOn(goalTarget, goalDistance);
         }
         else if (_isBlendRequested)
@@ -457,6 +483,7 @@ public class TargetGroupCameraComponent : EntityComponent
     {
         _isBlending = true;
         _blendStart = start;
+        _blendYawTurn = 0f;
         _blendElapsed = elapsed;
         _blendDuration = duration;
         if (!_ownsFieldOfView && start.FieldOfView != fieldOfView)
@@ -466,9 +493,14 @@ public class TargetGroupCameraComponent : EntityComponent
         }
     }
 
-    private void EndBlend(PerspectiveCameraComponent camera)
+    private void EndBlend(PerspectiveCameraComponent camera, OrbitCameraComponent orbit)
     {
         _isBlending = false;
+        if (orbit != null)
+        {
+            orbit.IsPoseHeld = false;
+        }
+
         if (_ownsFieldOfView)
         {
             _ownsFieldOfView = false;
@@ -498,13 +530,15 @@ public class TargetGroupCameraComponent : EntityComponent
     {
         if (_isBlending && _blendElapsed >= _blendDuration)
         {
-            EndBlend(camera);
+            EndBlend(camera, orbit);
         }
 
         _shown = new OrbitPose(_target, _distance, orbit.Yaw, orbit.Pitch, fieldOfView);
         if (_isBlending)
         {
-            _shown = TargetGroupMotion.Blend(_blendStart, _shown, _blendElapsed, _blendDuration);
+            _blendYawTurn = TargetGroupMotion.FollowTurn(_blendYawTurn, _blendStart.Yaw, orbit.Yaw);
+            _shown = TargetGroupMotion.Blend(_blendStart, _shown, _blendYawTurn, _blendElapsed, _blendDuration);
+            orbit.IsPoseHeld = true;
             orbit.SetTargetAndDistance(_shown.Target, _shown.Distance, _shown.Yaw, _shown.Pitch);
             if (_ownsFieldOfView)
             {
@@ -613,15 +647,9 @@ public class TargetGroupCameraComponent : EntityComponent
     /// </summary>
     private int Resolve(World.World world, CameraGroupTarget target)
     {
-        IList<Entity> entities = world.Entities;
-        for (int index = 0; index < entities.Count; index++)
+        Entity entity = FindByName(world, target.EntityName);
+        if (entity != null)
         {
-            Entity entity = entities[index];
-            if (entity.ToBeRemoved || !string.Equals(entity.Name, target.EntityName, StringComparison.Ordinal))
-            {
-                continue;
-            }
-
             int removedBefore = 0;
             int given = IndexOf(entity);
             if (given >= 0)
@@ -643,6 +671,47 @@ public class TargetGroupCameraComponent : EntityComponent
         }
 
         return 0;
+    }
+
+    private static Entity FindByName(World.World world, string name)
+    {
+        IList<Entity> entities = world.Entities;
+        for (int index = 0; index < entities.Count; index++)
+        {
+            Entity entity = entities[index];
+            if (!entity.ToBeRemoved && string.Equals(entity.Name, name, StringComparison.Ordinal))
+            {
+                return entity;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// The target of <paramref name="entity"/>, or the named one that will find it at the next pose: the game can change the
+    /// group before the camera has looked its names up. -1 when there is none.
+    /// </summary>
+    private int FindTarget(Entity entity)
+    {
+        int found = IndexOf(entity);
+        if (found >= 0 || Owner?.World is not { } world)
+        {
+            return found;
+        }
+
+        for (int index = 0; index < _targets.Count; index++)
+        {
+            CameraGroupTarget target = _targets[index];
+            if (target.IsNamed && target.Entity is null or { ToBeRemoved: true }
+                && string.Equals(target.EntityName, entity.Name, StringComparison.Ordinal)
+                && ReferenceEquals(FindByName(world, target.EntityName), entity))
+            {
+                return index;
+            }
+        }
+
+        return -1;
     }
 
     private int IndexOf(Entity entity)

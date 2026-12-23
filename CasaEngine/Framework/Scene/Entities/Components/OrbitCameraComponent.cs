@@ -40,6 +40,12 @@ public class OrbitCameraComponent : EntityComponent
         }
     }
 
+    /// <summary>
+    /// True while a behaviour blends the pose of the camera: a write of the orbit is kept but does not pose the camera, which
+    /// that behaviour does at its next pose. Not copied nor saved.
+    /// </summary>
+    internal bool IsPoseHeld { get; set; }
+
     /// <summary>The point the camera looks at and turns around.</summary>
     public Vector3 Target
     {
@@ -197,6 +203,9 @@ public class OrbitCameraComponent : EntityComponent
         ApplyToCamera(ComputeOrientation(shownYaw, shownPitch));
     }
 
+    /// <summary>Moves the target with its world (a change of origin). The transform of the camera is moved by the world.</summary>
+    internal void ShiftTarget(Vector3 offset) => _target += offset;
+
     internal Quaternion ComputeOrientation() => ComputeOrientation(_yaw, _pitch);
 
     private Quaternion ComputeOrientation(float yaw, float pitch)
@@ -211,7 +220,13 @@ public class OrbitCameraComponent : EntityComponent
 
     //  The camera is looked up at each write: a clone must pose the camera of its own entity. A camera added to an
     //  initialised entity after the orbit is posed at the next write.
-    private void ApplyToCamera() => ApplyToCamera(ComputeOrientation());
+    private void ApplyToCamera()
+    {
+        if (!IsPoseHeld)
+        {
+            ApplyToCamera(ComputeOrientation());
+        }
+    }
 
     private void ApplyToCamera(Quaternion orientation)
     {

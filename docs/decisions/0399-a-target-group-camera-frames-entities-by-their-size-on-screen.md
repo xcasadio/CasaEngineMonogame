@@ -15,7 +15,7 @@ An entity is updated in the order of the list of its world: a camera updated bef
 - `TargetGroupCameraComponent` is a camera behaviour (ADR-0148) next to an `OrbitCameraComponent`. It writes the target and the distance of the orbit; the yaw and the pitch stay the orbit's.
 - The camera stands at the smallest distance at which the sphere of every target fits a window of the picture, between a minimum and a maximum. The computation is direct, without iteration. The field of view is never changed to frame.
 - The target and the distance are damped, each with a half-life in seconds. The damping is solved exactly for a goal that moves in a straight line during the frame.
-- The world poses these cameras after all its entities and before the cutscene shots (ADR-0355), which win. A playing camera track of the same entity wins too.
+- The world poses these cameras after all its entities and before the cutscene shots (ADR-0355), which win. A shot of a director on a game-driven clock, posed in its own step, wins too. A playing camera track of the same entity wins too.
 - Targets are entity names in the data, or entities given by code. Every key of the data is optional; an invalid value fails the load with the component and the key.
 - An entry from another camera and a change of the group are eased blends in seconds, made by this component. There is no general manager of virtual cameras.
 

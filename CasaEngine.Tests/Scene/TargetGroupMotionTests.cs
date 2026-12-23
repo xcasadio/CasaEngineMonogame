@@ -79,11 +79,12 @@ public sealed class TargetGroupMotionTests
         var from = new OrbitPose(new Vector3(1f, 2f, 3f), 10f, MathHelper.ToRadians(170f), -0.2f, 0.8f);
         var to = new OrbitPose(new Vector3(5f, 2f, 3f), 30f, MathHelper.ToRadians(-170f), -0.6f, 0.4f);
 
-        OrbitPose middle = TargetGroupMotion.Blend(from, to, 0.5d, 1f);
+        float turn = TargetGroupMotion.FollowTurn(0f, from.Yaw, to.Yaw);
+        OrbitPose middle = TargetGroupMotion.Blend(from, to, turn, 0.5d, 1f);
 
-        Assert.Equal(from, TargetGroupMotion.Blend(from, to, 0d, 1f));
-        Assert.Equal(to, TargetGroupMotion.Blend(from, to, 1d, 1f));
-        Assert.Equal(to, TargetGroupMotion.Blend(from, to, 0d, 0f));
+        Assert.Equal(from, TargetGroupMotion.Blend(from, to, turn, 0d, 1f));
+        Assert.Equal(to, TargetGroupMotion.Blend(from, to, turn, 1d, 1f));
+        Assert.Equal(to, TargetGroupMotion.Blend(from, to, turn, 0d, 0f));
         Assert.Equal(3f, middle.Target.X, 1e-4f);
         Assert.Equal(20f, middle.Distance, 1e-4f);
         Assert.Equal(180f, MathHelper.ToDegrees(middle.Yaw), 1e-2f);

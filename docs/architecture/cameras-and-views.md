@@ -101,7 +101,7 @@ flowchart LR
 
 **Camera.** `CameraComponent.InitializeWithWorld` copies the screen size into the viewport and replaces an invalid depth range by 1..1000, warning unless both depths are 0 (ADR-0153). `OnScreenResized` sets the viewport size and marks the projection dirty. `OnDisable` calls `World.NotifyCameraDeactivated`. `GameManager.OnCameraDeactivated` marks the views whose camera is that camera; after `CurrentWorld.Update`, `RebindViewsOfInactiveCameras` moves each marked view whose camera is still inactive to `ActiveCameraSearch.FindFirstActiveCamera(world)`, fits the camera to the view (`VirtualResolutionRuntime.FitCameraToView`) and invalidates the view (ADR-0260). A world that is cleared, asleep or managed by the editor changes nothing.
 
-**Behaviours.** `OrbitCameraComponent` writes the camera on each change of a value and at initialisation, never per frame. `Follow2dCameraComponent.Update` writes the camera position. `TargetGroupCameraComponent` registers with `WorldRuntimeSystems` in `OnEnable` and unregisters in `OnDisable`; `World.UpdateBody` calls `PoseTargetGroupCameras` after the entities and before `PoseCameraShots`, so a cutscene shot wins. `CameraTrackComponent.Play` resolves the camera and the clock, subscribes to the clock `FrameChanged`; `Stop`, `OnDisable`, the end of the track and `Detach` unsubscribe.
+**Behaviours.** `OrbitCameraComponent` writes the camera on each change of a value and at initialisation, never per frame. `Follow2dCameraComponent.Update` writes the camera position. `TargetGroupCameraComponent` registers with `WorldRuntimeSystems` in `OnEnable` and unregisters in `OnDisable`; `World.UpdateBody` calls `PoseTargetGroupCameras` after the entities and before `PoseCameraShots`, so a cutscene shot wins. A director on a game-driven clock poses its shots in its own `Step`: the group camera asks `WorldRuntimeSystems.IsHeldByManualCameraShot` and leaves the camera alone. During a blend it holds the orbit (`OrbitCameraComponent.IsPoseHeld`), so that a write of the yaw does not show the final angle. `CameraTrackComponent.Play` resolves the camera and the clock, subscribes to the clock `FrameChanged`; `Stop`, `OnDisable`, the end of the track and `Detach` unsubscribe.
 
 **Surfaces.** `RenderTargetSurface` creates its target in the constructor (from the pool when there is one), resizes it on `EnsureSize` / `ApplyPendingResize` (called at the start of `Apply`), and returns it to the pool on `Dispose`.
 
@@ -230,7 +230,7 @@ No thread, task or lock is used in the files of this system. `ViewId.Next` uses 
 - `IRenderSurface`: a new surface type.
 - `IUICompositionService`: assigned to `RenderView.UICompositionService` (`CasaEngineGame.DefaultUICompositionService` otherwise). `IPostUIOverlay` through `RenderView.RegisterPostUIOverlay`.
 - `IRuntimeViewBootstrapper` (`CasaEngineGame.RuntimeViewBootstrapper`) decides which views a loaded world gets; the game sets `DefaultRuntimeViewBootstrapper.Instance`.
-- A new camera: derive from `CameraComponent` (`ComputeViewMatrix`, `ComputeProjectionMatrix`, `SetPositionAndTarget`, `IsViewOutOfDate`); a component type is found by its name when a world loads (`ElementFactory.LoadComponent`: a name no loaded assembly declares is logged and the node is kept as an `UnresolvedComponent`, ADR-0119; "Unknown type" is thrown only by `ElementFactory.Load`). A new behaviour: derive from `EntityComponent` and write the transform of `Owner.GetComponent<CameraComponent>()`, as the three existing ones do.
+- A new camera: derive from `CameraComponent` (`ComputeViewMatrix`, `ComputeProjectionMatrix`, `SetPositionAndTarget`, `IsViewOutOfDate`); a component type is found by its name when a world loads (`ElementFactory.LoadComponent`: a name no loaded assembly declares is logged and the node is kept as an `UnresolvedComponent`, ADR-0119; "Unknown type" is thrown only by `ElementFactory.Load`). A new behaviour: derive from `EntityComponent` and write the transform of `Owner.GetComponent<CameraComponent>()`, as `Follow2dCameraComponent` does, or drive the orbit, as `TargetGroupCameraComponent` does.
 - `RenderPipeline.BeforeViewRender` and `AfterRenderPipeline` (a virtual method of the game) for per-view and post-pipeline work.
 
 ## Performance constraints
@@ -244,13 +244,13 @@ No thread, task or lock is used in the files of this system. `ViewId.Next` uses 
 
 - **Per-view strategy objects.** `IViewRenderPipeline`, `IViewPresenter`, `IUICompositionService`, `IViewHost` and `IRenderSurface` are plugged into a `RenderView`; defaults exist for the pipeline and the UI composition.
 - **Registry with stable ids.** `ViewManager` (list plus `Dictionary<ViewId, RenderView>`).
-- **Behaviour components posing a simple camera** (ADR-0148): the camera is passive, orbit, follow and track write its transform.
+- **Behaviour components posing a simple camera** (ADR-0148): the camera is passive; orbit, follow and track write its transform, and the group framing writes the orbit.
 - **Lazy dirty flags.** `_needToComputeViewMatrix`, `_needToComputeProjectionMatrix`, `IsViewOutOfDate`; `RenderView.IsDirty`; the debounced resize of `RenderTargetSurface`.
 - **Pooling.** `RenderTargetPool`.
 - **Pure layout functions.** `SplitScreenLayout`, `VirtualResolutionLayout`: no device, no state.
 - **RAII state guard.** `GraphicsStateGuard`.
 - Duplicates found by the review, stated as facts ([the review](../audits/retrodoc-review-cameras-and-views.md)):
-  - X1: four places look up an entity by name in `world.Entities` with small differences (two camera components, the cutscene factory, the steering component).
+  - X1: five places look up an entity by name in `world.Entities` with small differences (three camera components, the cutscene factory, the steering component).
   - X2: the fit of an image in a rectangle with bands is computed in three places (`BackBufferPresenter.FitRect`, `VirtualResolutionLayout.ComputePresentation`, `ViewBackgroundRendererComponent.Flush`).
   - X3: `BackBufferPresenter` and `VirtualResolutionPresenter` both copy a view target to the back buffer; only the second is used by the runtime.
   - X4: three places save and restore GPU state by hand next to `GraphicsStateGuard`.
@@ -278,3 +278,4 @@ No thread, task or lock is used in the files of this system. `ViewId.Next` uses 
 - [ADR-0278](../decisions/0278-a-screen-may-fill-the-view-in-design-pixels.md): a screen that fills the view in design pixels.
 - [ADR-0294](../decisions/0294-the-full-screen-pass-may-cover-the-whole-window.md): the window scope of the screen feedback pass.
 - [ADR-0300](../decisions/0300-a-world-may-use-the-whole-window-or-render-at-the-presented-size.md): `NativeFit` and the `Window` mode.
+- [ADR-0399](../decisions/0399-a-target-group-camera-frames-entities-by-their-size-on-screen.md): the group framing.

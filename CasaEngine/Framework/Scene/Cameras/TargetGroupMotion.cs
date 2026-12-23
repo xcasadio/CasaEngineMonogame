@@ -64,11 +64,18 @@ internal static class TargetGroupMotion
     }
 
     /// <summary>
+    /// The turn from one yaw to another, the nearest to <paramref name="previousTurn"/>. With a previous turn of 0 it is the
+    /// shortest way; given the turn of the last update, it keeps its side when the goal goes past half a turn.
+    /// </summary>
+    public static float FollowTurn(float previousTurn, float fromYaw, float toYaw)
+        => previousTurn + MathHelper.WrapAngle(toYaw - fromYaw - previousTurn);
+
+    /// <summary>
     /// The pose shown <paramref name="elapsed"/> seconds after the start of a blend of <paramref name="duration"/> seconds, slow
     /// at the start and at the end. Exactly <paramref name="from"/> at the start and exactly <paramref name="to"/> at the end.
-    /// The yaw turns the shortest way.
+    /// The yaw turns by <paramref name="yawTurn"/>, which leads from one yaw to the other (<see cref="FollowTurn"/>).
     /// </summary>
-    public static OrbitPose Blend(in OrbitPose from, in OrbitPose to, double elapsed, float duration)
+    public static OrbitPose Blend(in OrbitPose from, in OrbitPose to, float yawTurn, double elapsed, float duration)
     {
         if (elapsed >= duration)
         {
@@ -79,7 +86,7 @@ internal static class TargetGroupMotion
         return new OrbitPose(
             from.Target + (to.Target - from.Target) * weight,
             from.Distance + (to.Distance - from.Distance) * weight,
-            from.Yaw + MathHelper.WrapAngle(to.Yaw - from.Yaw) * weight,
+            from.Yaw + yawTurn * weight,
             from.Pitch + (to.Pitch - from.Pitch) * weight,
             from.FieldOfView + (to.FieldOfView - from.FieldOfView) * weight);
     }

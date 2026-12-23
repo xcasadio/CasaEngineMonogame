@@ -1007,6 +1007,21 @@ public sealed class CutsceneDirector
         return false;
     }
 
+    /// <summary>True when a shot of the current play poses the camera: a behaviour of that camera must leave it alone.</summary>
+    internal bool HasLiveCameraShot(PerspectiveCameraComponent camera)
+    {
+        for (int index = 0; index < _cameraShots.Count; index++)
+        {
+            CameraShotRuntime shot = _cameraShots[index];
+            if (ReferenceEquals(shot.Camera, camera))
+            {
+                return shot.PlayToken == _playToken && _state is CutsceneRuntimeState.Playing && shot.OwnsCamera;
+            }
+        }
+
+        return false;
+    }
+
     /// <summary>
     /// The phase that poses the camera shots (ADR-0355 P7): at the end of <see cref="Step"/> after the camera tracks, and for a
     /// director the world advances at the end of the update of the world, by <c>WorldRuntimeSystems.PoseCameraShots</c>. A shot
