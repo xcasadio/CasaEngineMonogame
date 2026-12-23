@@ -332,7 +332,6 @@ public class WorldViewportPanel : IDisposable
     private readonly Action<EditorPreferences> _applyPreferencesAction;
     private EditorViewportCameraState? _savedPrimaryWorldCameraState;
     private EditorViewportCameraState? _savedPlayModeCameraState;
-    private CameraComponent _playModeCamera;
     private bool _isPlayModeActive;
     private BoundingBox? _front2dFocusedBounds;
     private float _front2dPixelsPerWorldUnit;
@@ -689,14 +688,8 @@ public class WorldViewportPanel : IDisposable
 
         if (_isPlayModeActive)
         {
-            // The game camera drives the view during play; the editor camera,
+            // The view keeps the camera of the play world, or the one the game chose since; the editor camera,
             // gizmo and camera controller stay out of the way until Stop.
-            if (_playModeCamera != null && _renderView != null
-                && !ReferenceEquals(_renderView.Camera, _playModeCamera))
-            {
-                _renderView.Camera = _playModeCamera;
-            }
-
             _gizmoController.Deactivate();
             RefreshTextureBinding();
             return;
@@ -746,6 +739,21 @@ public class WorldViewportPanel : IDisposable
     /// <summary>True while a play-in-editor session drives this viewport.</summary>
     public bool IsPlayModeActive => _isPlayModeActive;
 
+    /// <summary>The view that shows the world, or the game during a play session; null before the content is created.</summary>
+    internal RenderView MainView => _renderView;
+
+    /// <summary>The rectangle of the view in the window of the editor; empty while the panel is not shown.</summary>
+    internal Rectangle MainViewScreenBounds => GetViewportScreenBounds();
+
+    /// <summary>Makes the view, its gizmo and its selection follow <paramref name="world"/>, which is loaded.</summary>
+    internal void ShowPlayWorld(World world)
+    {
+        if (_renderView != null)
+        {
+            ShowWorld(world);
+        }
+    }
+
     /// <summary>The render target the viewport draws into, for the remote viewport capture (ADR-0092); null before the first view.</summary>
     internal Microsoft.Xna.Framework.Graphics.RenderTarget2D ViewportRenderTarget => _surface?.RenderTarget;
 
@@ -765,7 +773,6 @@ public class WorldViewportPanel : IDisposable
         StopCameraPilot();
 
         _isPlayModeActive = true;
-        _playModeCamera = null;
         _savedPlayModeCameraState = _cameraController.CaptureState();
         _gizmoController.Deactivate();
         SetPlayModeBorderVisible(true);
@@ -810,7 +817,6 @@ public class WorldViewportPanel : IDisposable
 
         gameCamera ??= world.CreateDefaultCamera();
 
-        _playModeCamera = gameCamera;
         _renderView.Camera = gameCamera;
         gameCamera.OnScreenResized(_rtWidth, _rtHeight);
         _renderView.Invalidate();
@@ -825,8 +831,10 @@ public class WorldViewportPanel : IDisposable
         }
 
         _isPlayModeActive = false;
-        _playModeCamera = null;
         SetPlayModeBorderVisible(false);
+
+        // Now, and not at the next draw: the view must not keep the cleared world of the game.
+        SynchronizeRenderViewWorld();
 
         // Notice A4: the camera controller did not run during play; a button still held must not jump the camera.
         _cameraController.ResetInput();
@@ -1742,6 +1750,12 @@ public class WorldViewportPanel : IDisposable
         ApplySurfaceSize();
         _camera?.OnScreenResized(width, height);
         _camera2d?.OnScreenResized(width, height);
+        if (_isPlayModeActive)
+        {
+            // The cameras of the game follow the size of the view, as they follow the window with the launcher.
+            _renderView?.World?.OnScreenResized(width, height);
+        }
+
         if (UseFront2dCamera)
         {
             ApplyFront2dFocus();
@@ -2719,6 +2733,11 @@ public class WorldViewportPanel : IDisposable
             return;
         }
 
+        ShowWorld(desiredWorld);
+    }
+
+    private void ShowWorld(World desiredWorld)
+    {
         SynchronizeUpAxis(desiredWorld);
         AttachWorld(desiredWorld);
         if (ReferenceEquals(_renderView.World, desiredWorld))
@@ -2936,7 +2955,8 @@ public class WorldViewportPanel : IDisposable
             Ensure2dCameraCreated();
         }
 
-        if (_renderView != null)
+        // During play the camera of the view belongs to the game; Stop binds the camera of the new mode.
+        if (_renderView != null && !_isPlayModeActive)
         {
             // ActiveCamera keeps the perspective camera bound while a preview override owns the
             // view; the new mode takes effect when the override is released.

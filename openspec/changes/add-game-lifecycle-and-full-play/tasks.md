@@ -132,11 +132,12 @@ Les tâches 1.1 à 1.5 et 4.1 n'attendent donc aucun autre changement, et E2 les
 
 ## 5. Éditeur
 
-- [ ] ⏳ 5.1 Écrire l'hôte de Play et la liaison de la vue : `EditorGameHost` (`IGameHost`), et dans `WorldViewportPanel` les étapes de la décision 4, la fin de la caméra remise à chaque image, et le retour complet de la vue à Stop. Vérifier d'abord qu'aucun code de l'éditeur ne garde l'ancienne interface de la vue.
+- [x] ✅ 5.1 Écrire l'hôte de Play et la liaison de la vue : `EditorGameHost` (`IGameHost`), et dans `WorldViewportPanel` les étapes de la décision 4, la fin de la caméra remise à chaque image, et le retour complet de la vue à Stop. Vérifier d'abord qu'aucun code de l'éditeur ne garde l'ancienne interface de la vue.
   - Dépend de : 1.5, 2.2, E2 4.4, E3 E.3.
   - Fichiers : nouveaux `CasaEngine.Editor/PlayMode/EditorGameHost.cs` et `CasaEngine.EditorServices/PlayMode/EditorGameSessionService.cs` (accès aux membres internes du moteur), `WorldViewportPanel.cs`.
   - Validation : builds ; `CasaEngine.Tests/Editor/EditorGameHostTests.cs` (habillage par mode, rectangle, demande d'arrêt notée et non exécutée). L'hôte n'est branché qu'en 5.3 : d'ici là, Play garde son comportement.
   - Commit : `feat(editor): bind the play view to every world`
+  > Validation (2026-12-23) : les deux solutions compilent (0 erreur) ; 482 tests ciblés passent (`EditorGameHost`, session, vues, viewport, garde des fenêtres d’allocation). Aucun code de l’éditeur ne garde l’interface de la vue (`UIView` n’est lu nulle part dans `CasaEngine.Editor` ni `CasaEngine.EditorServices`). La vue reprend aussi à chaque monde ses autres réglages (résolution, environnement, effacement, cadence). Pendant Play, les caméras du monde suivent la taille du viewport, et le bouton 2D ne change plus la caméra du jeu. L’éditeur n’a pas été lancé : l’hôte n’est branché qu’en 5.3.
 
 - [ ] ⏳ 5.2 Réécrire `EditorPlaySessionController` pour les deux modes : copie unique, monde édité détaché, hôte installé, `GameInstance` démarrée, premier monde choisi, arrêt par étapes, retour complet après un démarrage en échec, pause qui rend l'échelle de temps du jeu. Les membres internes du moteur passent par `EditorGameSessionService`. Sans hôte, la session reste celle d'aujourd'hui jusqu'à 5.3.
   - Dépend de : 5.1, 6.1.

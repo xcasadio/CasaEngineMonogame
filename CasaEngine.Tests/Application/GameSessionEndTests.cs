@@ -40,7 +40,7 @@ public class GameSessionEndTests
         protected internal override void OnShutdown() => onShutdown();
     }
 
-    private sealed class RuntimeFactory : IUIViewRuntimeFactory
+    internal sealed class RuntimeFactory : IUIViewRuntimeFactory
     {
         public List<FirstScreenTests.StubUIViewRuntime> Created { get; } = [];
 
