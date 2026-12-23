@@ -40,4 +40,13 @@ public sealed class UIScreenInputBindingRowData
 
     /// <summary>Name of the XAML element visible only while the row is taken. Empty shows nothing.</summary>
     public string HeldMarker { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Name of the entry of <see cref="UIScreenAsset.UIAnimations"/> the row plays when its button is exchanged, before its
+    /// image changes. Empty plays nothing.
+    /// </summary>
+    public string LeaveAnimation { get; set; } = string.Empty;
+
+    /// <summary>The same, played once the image has changed. Empty plays nothing.</summary>
+    public string EnterAnimation { get; set; } = string.Empty;
 }

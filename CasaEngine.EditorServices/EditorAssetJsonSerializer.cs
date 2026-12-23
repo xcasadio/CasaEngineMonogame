@@ -821,6 +821,8 @@ internal static class EditorAssetJsonSerializer
         {
             var rowNode = new JObject { ["element"] = row.Element, ["button"] = row.Button, ["image"] = row.Image };
             AddWhenSet(rowNode, "held_marker", row.HeldMarker);
+            AddWhenSet(rowNode, "leave_animation", row.LeaveAnimation);
+            AddWhenSet(rowNode, "enter_animation", row.EnterAnimation);
             rowsNode.Add(rowNode);
         }
 

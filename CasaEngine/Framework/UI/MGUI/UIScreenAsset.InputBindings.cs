@@ -50,6 +50,8 @@ public sealed partial class UIScreenAsset
                 Button = ReadOptionalString(row, "button", $"{location}.button"),
                 Image = ReadOptionalString(row, "image", $"{location}.image"),
                 HeldMarker = ReadOptionalString(row, "held_marker", $"{location}.held_marker"),
+                LeaveAnimation = ReadOptionalString(row, "leave_animation", $"{location}.leave_animation"),
+                EnterAnimation = ReadOptionalString(row, "enter_animation", $"{location}.enter_animation"),
             });
         }
     }

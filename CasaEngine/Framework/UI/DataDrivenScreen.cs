@@ -6,6 +6,7 @@ using CasaEngine.Framework.UserSettings;
 using CasaEngine.Framework.Video;
 using MGUI.Core.UI;
 using MGUI.Core.UI.Animation;
+using MGUI.Core.UI.Animation.Composition;
 using MGUI.Core.UI.Animation.Easing;
 using MGUI.Shared.Assets;
 using MGUI.Shared.Input.Keyboard;
@@ -165,9 +166,10 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
     /// <summary>
     /// True while a list of actions waits for a screen fade or for the screen's animations, frozen under a modal screen
     /// or not. See <see cref="ScreenStack.IsNavigationSuspended"/> (ADR-0081, ADR-0334). Also while the command of a result
-    /// waits for the next frame, see <see cref="Update"/>.
+    /// waits for the next frame, see <see cref="Update"/>, and while two rows of <c>input_binding_rows</c> play their exchange
+    /// (ADR-0398).
     /// </summary>
-    public bool IsCommandSuspended => _runningCommand != null || _resultCommand != null;
+    public bool IsCommandSuspended => _runningCommand != null || _resultCommand != null || _bindingRows is { IsExchanging: true };
 
     /// <summary>True while a selector of this screen holds the focus. See <see cref="ScreenStack.IsHorizontalCaptured"/>.</summary>
     internal bool IsSelectorFocused => _selectors != null && _selectors.IsOn(Window.Desktop.FocusedKeyboardHandler);
@@ -258,9 +260,11 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
         WatchFocusMove();
         ApplyDefaultFocus();
         ApplyFocusWrap();
+
+        // Before the markers, which an exchange that begins or ends hides or shows on this frame.
+        UpdateInputBindingRows();
         ShowFocusMarkers();
         _selectors?.ApplyClick();
-        UpdateInputBindingRows();
         ReadInputCommands();
         TakeAnimationCompletions();
 
@@ -1219,7 +1223,7 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
     {
         try
         {
-            _bindingRows = ScreenInputBindingRows.Read(Asset, window, _context, AcceptsInput);
+            _bindingRows = ScreenInputBindingRows.Read(Asset, window, _context, _namedAnimations, AcceptsInput);
         }
         catch (InvalidOperationException exception)
         {
@@ -1715,7 +1719,7 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
     /// animation as completed: MGUI raises it while the desktop updates, before the screen's <see cref="Update"/>, which
     /// takes it after the inputs and hands the completed command to <see cref="Remember"/>, under the same rule as a click.
     /// </summary>
-    private sealed class ScreenAnimation
+    internal sealed class ScreenAnimation
     {
         private readonly UIAnimation _root;
         private readonly UIScreenCommandData _completedCommand;
@@ -1731,6 +1735,18 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
                 _root.Completed += OnCompleted;
             }
         }
+
+        /// <summary>True while the animation is delayed, running or paused.</summary>
+        public bool IsActive => _root.IsActive;
+
+        /// <summary>True when the animation ends with a command.</summary>
+        public bool HasCompletedCommand => _completedCommand != null;
+
+        /// <summary>True when the animation, or a part of it, repeats without end.</summary>
+        public bool IsEndless => RepeatsForEver(_root);
+
+        private static bool RepeatsForEver(UIAnimation animation)
+            => animation.RepeatForever || (animation is UIAnimationGroup group && group.Children.Any(RepeatsForEver));
 
         /// <summary>
         /// Starts the animation, or starts it over from its beginning when it runs: on the element its root names, else

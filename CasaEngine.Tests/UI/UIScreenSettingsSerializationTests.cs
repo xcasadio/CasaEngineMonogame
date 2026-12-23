@@ -24,7 +24,7 @@ public class UIScreenSettingsSerializationTests
           "setting": "input.player1",
           "action_images": { "Attack": "label-attack", "Guard": "label-guard" },
           "rows": [
-            { "element": "rowA", "button": "A", "image": "imgA", "held_marker": "heldA" },
+            { "element": "rowA", "button": "A", "image": "imgA", "held_marker": "heldA", "leave_animation": "leaveA", "enter_animation": "enterA" },
             { "element": "rowB", "button": "B", "image": "imgB" } ] },
         "ui_commands": [
           { "name": "Save", "actions": [ { "type": "save_settings", "succeeded_command": "Saved", "failed_command": "Failed" } ] },
@@ -63,7 +63,9 @@ public class UIScreenSettingsSerializationTests
         Assert.Equal("input.player1", rows.Setting);
         Assert.Equal(new[] { ("Attack", "label-attack"), ("Guard", "label-guard") }, rows.ActionImages.Select(image => (image.Action, image.Image)));
         Assert.Equal(("rowA", "A", "imgA", "heldA"), (rows.Rows[0].Element, rows.Rows[0].Button, rows.Rows[0].Image, rows.Rows[0].HeldMarker));
+        Assert.Equal(("leaveA", "enterA"), (rows.Rows[0].LeaveAnimation, rows.Rows[0].EnterAnimation));
         Assert.Equal(("rowB", "B", "imgB", ""), (rows.Rows[1].Element, rows.Rows[1].Button, rows.Rows[1].Image, rows.Rows[1].HeldMarker));
+        Assert.Equal(("", ""), (rows.Rows[1].LeaveAnimation, rows.Rows[1].EnterAnimation));
 
         var save = asset.UICommands[0].Actions[0];
         Assert.Equal((UIScreenActionType.SaveSettings, "Saved", "Failed", ""), (save.Type, save.SucceededCommand, save.FailedCommand, save.NotFoundCommand));
@@ -136,6 +138,8 @@ public class UIScreenSettingsSerializationTests
     [InlineData("\"input_binding_rows\": { \"rows\": [ { \"button\": 1 } ] }", "input_binding_rows.rows[0].button must be a string")]
     [InlineData("\"input_binding_rows\": { \"rows\": [ { \"image\": 1 } ] }", "input_binding_rows.rows[0].image must be a string")]
     [InlineData("\"input_binding_rows\": { \"rows\": [ { \"held_marker\": 1 } ] }", "input_binding_rows.rows[0].held_marker must be a string")]
+    [InlineData("\"input_binding_rows\": { \"rows\": [ { \"leave_animation\": 1 } ] }", "input_binding_rows.rows[0].leave_animation must be a string")]
+    [InlineData("\"input_binding_rows\": { \"rows\": [ { \"enter_animation\": 1 } ] }", "input_binding_rows.rows[0].enter_animation must be a string")]
     public void AMalformedField_IsReportedWithItsPlace_AndDoesNotThrow(string fields, string expected)
     {
         Assert.Contains(expected, Assert.Single(Load(fields).CommandFormatErrors));

@@ -9,7 +9,8 @@ namespace CasaEngine.Framework.UI;
 /// <summary>
 /// The <c>input_binding_rows</c> of a <see cref="DataDrivenScreen"/> (ADR-0398), resolved and checked once at load. A row is
 /// a gamepad button and shows the action it carries. Confirming a row takes it, confirming another one exchanges their
-/// actions, and a cancel releases the taken row. The images follow the setting whoever changes it.
+/// actions, and a cancel releases the taken row. The images follow the setting whoever changes it. The two rows of an
+/// exchange may each play an animation before their image changes, and one after.
 /// </summary>
 internal sealed class ScreenInputBindingRows
 {
@@ -22,6 +23,7 @@ internal sealed class ScreenInputBindingRows
     // The image of each action, in the order of the actions of the setting.
     private readonly string[] _images;
     private readonly Row[] _rows;
+    private readonly MGWindow _window;
     private readonly Func<bool> _acceptsInput;
 
     // What the player did since the last Update.
@@ -30,13 +32,20 @@ internal sealed class ScreenInputBindingRows
 
     private Row _held;
 
-    private ScreenInputBindingRows(UserSettingsService settings, UserSettingDefinition setting, string[] images, Row[] rows, Func<bool> acceptsInput)
+    // The two rows of the exchange that plays, and what it plays.
+    private Row _first;
+    private Row _second;
+    private Phase _phase;
+
+    private ScreenInputBindingRows(
+        UserSettingsService settings, UserSettingDefinition setting, string[] images, Row[] rows, MGWindow window, Func<bool> acceptsInput)
     {
         _settings = settings;
         _setting = setting.Name;
         _actions = setting.Actions;
         _images = images;
         _rows = rows;
+        _window = window;
         _acceptsInput = acceptsInput;
 
         foreach (var row in rows)
@@ -57,13 +66,22 @@ internal sealed class ScreenInputBindingRows
     /// <summary>True while a row is taken: a cancel releases it and does nothing else.</summary>
     public bool IsHolding => _held != null;
 
+    /// <summary>True while the animations of an exchange play: the screen takes no input.</summary>
+    public bool IsExchanging => _phase != Phase.None;
+
     /// <summary>Null when the envelope declares none.</summary>
     /// <param name="asset">The envelope.</param>
     /// <param name="window">The loaded window.</param>
     /// <param name="context">What the screen asks of the game.</param>
+    /// <param name="animations">The animations of <c>ui_animations</c> by name.</param>
     /// <param name="acceptsInput">False while the screen drops the clicks it gets.</param>
     /// <exception cref="InvalidOperationException">The rows are refused. The message does not name the envelope.</exception>
-    public static ScreenInputBindingRows Read(UIScreenAsset asset, MGWindow window, UIScreenActionContext context, Func<bool> acceptsInput)
+    public static ScreenInputBindingRows Read(
+        UIScreenAsset asset,
+        MGWindow window,
+        UIScreenActionContext context,
+        IReadOnlyDictionary<string, DataDrivenScreen.ScreenAnimation> animations,
+        Func<bool> acceptsInput)
     {
         if (asset.InputBindingRows is not { } data)
         {
@@ -76,9 +94,9 @@ internal sealed class ScreenInputBindingRows
         }
 
         var setting = ReadSetting(data, context.UserSettings);
-        var rows = ReadRows(data, window, context.UserSettings, setting);
+        var rows = ReadRows(data, window, context.UserSettings, setting, animations);
         CheckTogether(asset, rows);
-        return new ScreenInputBindingRows(context.UserSettings, setting, ReadImages(data, setting, rows[0].Image), rows, acceptsInput);
+        return new ScreenInputBindingRows(context.UserSettings, setting, ReadImages(data, setting, rows[0].Image), rows, window, acceptsInput);
     }
 
     /// <summary>Stops following the settings. To call when the screen goes away: the service outlives it.</summary>
@@ -88,7 +106,7 @@ internal sealed class ScreenInputBindingRows
     public void RememberCancel() => _isCancelled = _acceptsInput();
 
     /// <summary>
-    /// Acts on what the player confirmed or cancelled since the last call. Not inside the click: an exchange calls the game,
+    /// Goes on with the exchange that plays, or acts on what the player confirmed or cancelled since the last call. Not inside the click: an exchange calls the game,
     /// and nothing of a screen runs inside MGUI's input handling. A confirm wins over a cancel of the same frame.
     /// </summary>
     /// <param name="givesFocus">True when this gave the focus to a row.</param>
@@ -100,6 +118,12 @@ internal sealed class ScreenInputBindingRows
         _confirmed = null;
         _isCancelled = false;
         givesFocus = false;
+
+        if (IsExchanging)
+        {
+            GoOnWithExchange();
+            return false;
+        }
 
         if (confirmed != null)
         {
@@ -117,7 +141,7 @@ internal sealed class ScreenInputBindingRows
 
             var held = _held;
             Release();
-            _settings.SwapButtons(_setting, ActionOf(held), ActionOf(confirmed));
+            Exchange(held, confirmed);
             return true;
         }
 
@@ -158,6 +182,39 @@ internal sealed class ScreenInputBindingRows
         return true;
     }
 
+    /// <summary>The actions are exchanged at once, whatever happens to the screen meanwhile; only the images wait.</summary>
+    private void Exchange(Row first, Row second)
+    {
+        _first = first;
+        _second = second;
+        _phase = Phase.Leaving;
+        _settings.SwapButtons(_setting, ActionOf(first), ActionOf(second));
+        first.Leave?.Play(_window);
+        second.Leave?.Play(_window);
+        GoOnWithExchange();
+    }
+
+    /// <summary>Each phase waits for both rows, so they change together whatever the length of their animations.</summary>
+    private void GoOnWithExchange()
+    {
+        if (_phase == Phase.Leaving && !IsActive(_first.Leave) && !IsActive(_second.Leave))
+        {
+            _phase = Phase.Entering;
+            ShowActions();
+            _first.Enter?.Play(_window);
+            _second.Enter?.Play(_window);
+        }
+
+        if (_phase == Phase.Entering && !IsActive(_first.Enter) && !IsActive(_second.Enter))
+        {
+            _phase = Phase.None;
+            _first = null;
+            _second = null;
+        }
+    }
+
+    private static bool IsActive(DataDrivenScreen.ScreenAnimation animation) => animation is { IsActive: true };
+
     private void Release()
     {
         _held.Element.IsFocusable = true;
@@ -190,7 +247,8 @@ internal sealed class ScreenInputBindingRows
 
     private void OnSettingChanged(string name)
     {
-        if (name == _setting)
+        // While the rows leave they still show their former actions. ShowActions reads the setting again when they left.
+        if (name == _setting && _phase != Phase.Leaving)
         {
             ShowActions();
         }
@@ -247,7 +305,8 @@ internal sealed class ScreenInputBindingRows
     /// One row per button of the setting, no more and no less: an action whose button has no row could not be moved, and
     /// could disappear from the screen.
     /// </summary>
-    private static Row[] ReadRows(UIScreenInputBindingRowsData data, MGWindow window, UserSettingsService settings, UserSettingDefinition setting)
+    private static Row[] ReadRows(UIScreenInputBindingRowsData data, MGWindow window, UserSettingsService settings, UserSettingDefinition setting,
+        IReadOnlyDictionary<string, DataDrivenScreen.ScreenAnimation> animations)
     {
         var buttons = setting.Actions.ToDictionary(action => settings.GetButton(setting.Name, action).ToString(), action => settings.GetButton(setting.Name, action), StringComparer.Ordinal);
         string permitted = string.Join(", ", buttons.Keys);
@@ -301,7 +360,13 @@ internal sealed class ScreenInputBindingRows
                 ? (MGImage)shown
                 : throw Refused($"{where} names image '{row.Image}', which is a {shown.GetType().Name}.");
 
-            rows[i] = new Row(element, button, image, string.IsNullOrWhiteSpace(row.HeldMarker) ? null : FindElement(window, row.HeldMarker, where, "held marker"));
+            rows[i] = new Row(
+                element,
+                button,
+                image,
+                string.IsNullOrWhiteSpace(row.HeldMarker) ? null : FindElement(window, row.HeldMarker, where, "held marker"),
+                FindAnimation(animations, row.LeaveAnimation, where, "leave_animation"),
+                FindAnimation(animations, row.EnterAnimation, where, "enter_animation"));
         }
 
         foreach (var (name, button) in buttons)
@@ -313,6 +378,33 @@ internal sealed class ScreenInputBindingRows
         }
 
         return rows;
+    }
+
+    /// <summary>
+    /// The screen takes no input until the animation ends, so one without end would freeze it, and its completed command
+    /// would be dropped as any command is meanwhile.
+    /// </summary>
+    private static DataDrivenScreen.ScreenAnimation FindAnimation(
+        IReadOnlyDictionary<string, DataDrivenScreen.ScreenAnimation> animations, string name, string where, string field)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            return null;
+        }
+
+        if (!animations.TryGetValue(name, out var animation))
+        {
+            throw Refused($"{where} names '{name}' as its '{field}', which 'ui_animations' does not declare.");
+        }
+
+        if (animation.IsEndless)
+        {
+            throw Refused($"{where} names '{name}' as its '{field}', which never ends: the screen waits for it.");
+        }
+
+        return animation.HasCompletedCommand
+            ? throw Refused($"{where} names '{name}' as its '{field}', which has a 'completed_command': the screen runs no command during an exchange.")
+            : animation;
     }
 
     /// <summary>
@@ -358,7 +450,7 @@ internal sealed class ScreenInputBindingRows
     }
 
     /// <summary>
-    /// Refuses the shapes that would make a row lie with no error: two rows on one element or one image, an element that a
+    /// Refuses the shapes that would make a row lie with no error: two rows on one element, one image or one animation, an element that a
     /// confirm would make do two things, a marker two owners would drive, and one that hides a row or its image with it.
     /// </summary>
     private static void CheckTogether(UIScreenAsset asset, Row[] rows)
@@ -366,6 +458,7 @@ internal sealed class ScreenInputBindingRows
         var elements = new HashSet<string>(StringComparer.Ordinal);
         var images = new HashSet<string>(StringComparer.Ordinal);
         var markers = new HashSet<string>(StringComparer.Ordinal);
+        var animations = new HashSet<DataDrivenScreen.ScreenAnimation>();
 
         foreach (var pair in asset.FocusMarkers)
         {
@@ -392,6 +485,12 @@ internal sealed class ScreenInputBindingRows
             if (!images.Add(row.Image.Name))
             {
                 throw Refused($"has two rows with the image '{row.Image.Name}'.");
+            }
+
+            // One row may leave and enter with the same animation: they do not play together.
+            if ((row.Leave != null && !animations.Add(row.Leave)) || (row.Enter != null && row.Enter != row.Leave && !animations.Add(row.Enter)))
+            {
+                throw Refused($"has the row '{row.Element.Name}', which names an animation of another row: an animation plays once at a time.");
             }
 
             if (row.HeldMarker == null)
@@ -422,5 +521,18 @@ internal sealed class ScreenInputBindingRows
 
     private static InvalidOperationException Refused(string problem) => new($"{Field} {problem}");
 
-    private sealed record Row(MGButton Element, Buttons Button, MGImage Image, MGElement HeldMarker);
+    private enum Phase
+    {
+        None,
+        Leaving,
+        Entering,
+    }
+
+    private sealed record Row(
+        MGButton Element,
+        Buttons Button,
+        MGImage Image,
+        MGElement HeldMarker,
+        DataDrivenScreen.ScreenAnimation Leave,
+        DataDrivenScreen.ScreenAnimation Enter);
 }
