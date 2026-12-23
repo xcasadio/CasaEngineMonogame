@@ -85,6 +85,7 @@ Les audits sont en lecture seule. Ceux marqués « historique » décrivent un �
 - [retrodoc-review-environment-and-sky.md](retrodoc-review-environment-and-sky.md) — revue du système S11, Environnement, ciel et lens flare, à `e8e399abb` : 13 défauts de code (0 bloquants, 2 majeurs), 0 imitations PSX établies et 0 hypothèses à confirmer par l'auteur, 7 doublons constatés et 1 candidats.
 - [retrodoc-review-materials-and-shaders.md](retrodoc-review-materials-and-shaders.md) — revue du système S12, Matériaux et shaders, à `1c2f9255d` : 17 défauts de code (0 bloquants, 5 majeurs), 0 imitations PSX établies et 0 hypothèses à confirmer par l'auteur, 7 doublons constatés et 2 candidats.
 - [retrodoc-review-models.md](retrodoc-review-models.md) — revue du système S13, Modèles 3D statiques et skinnés, à `d84eb2106` : 15 défauts de code (1 bloquants, 5 majeurs), 2 imitations PSX établies et 0 hypothèses à confirmer par l'auteur, 6 doublons constatés et 2 candidats.
+- [retrodoc-review-skeletal-animation.md](retrodoc-review-skeletal-animation.md) — revue du système S14, Animation squelettique, à `c39194b5e` : 22 défauts de code (4 bloquants, 2 majeurs), 2 imitations PSX établies et 1 hypothèses à confirmer par l'auteur, 6 doublons constatés et 2 candidats.
 
 ## Sous-dossiers
 
