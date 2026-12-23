@@ -1,7 +1,7 @@
 # UI screens
 
 > **Status:** Implemented
-> **Verified against:** `6ca39ee7d`
+> **Verified against:** `6ca39ee7d`; a screen leaving the stack during `ScreenStack.Update` against `7713aa428`
 > **Verification:** code, build, tests, demo, manual check missing
 > **Summary:** Entry point of the UI screen system for a game developer: the screen stack of each view, the manager that pushes screens, the three screen bases, the `.uiscreen` asset and its XAML, screen commands, UI in the world, scaling and keyboard or gamepad navigation. It links the pages that detail each part.
 > **Code:** `CasaEngine/Framework/UI/` (`ScreenStack`, `UIRoot`, `GameScreenManager`, `IUIScreen`, `UIScreenBase`, `XamlUIScreenBase`, `DataDrivenScreen`, `UIScreenActionContext`, `UINavigationInput`, `UIScaler`, `WorldUIComponent`, `UIFontRegistry`), `CasaEngine/Framework/UI/MGUI/` (`UIScreenAsset`, `UIScreenCommandData`, `UIScreenLoader`), `CasaEngine/Framework/Application/GameManager.cs` (`OpenFirstScreen`, `CreateScreenActionContext`)
@@ -165,7 +165,6 @@ A `.uiscreen` opens in the screen editor, which shows a live preview, a hierarch
 
 Each item that comes from the review links to [the review of the system](../audits/retrodoc-review-ui-screens.md).
 
-- **Close a screen during a stack update.** A `close_screen` action run in a screen's `Update` removes that screen from the list `ScreenStack.Update` is walking, and the screen above it is not updated on that frame. The comment of `DataDrivenScreen.StartOnOpenCommand` says a screen opened by `open_screen` gets its first update on the frame it opens, which is false when the same list closes the opener. See D10.
 - **A modal screen does not stop the clicks of a code-written screen below it.** `IUIScreen.IsModal` is documented as blocking "input and updates" for the screens below, and so are `PauseMenuScreen` and a comment of `UIOverlayDemo`. The code only skips the `Update` of those screens (`ScreenStack.Update`); `BlocksViewsBelow` is read elsewhere only through `HasModalInput`, on the gameplay side. The buttons of `HudScreen` are MGUI command handlers, so from the code they still receive clicks under the pause menu. Only `DataDrivenScreen` drops a click when it is not at the top of its stack (`Remember`). Nothing was clicked in `UIOverlayDemo`, so this is not observed in execution. Unverified, question for the author: do the HUD buttons react while the pause menu is open, and does a second click on "Open Pause Menu" push `_pauseScreen` again (`OnOpenPauseMenu` does not test for it, see D13)? See D26.
 - **`Layer` orders nothing.** `UILayer` and `IUIScreen.Layer` are declared, and their documentation says higher layers are drawn on top and updated first. No code reads `Layer` (found by `rg`). The order is the order of the pushes, bottom to top, and the `ScreenStack` summary says `IsModal` where the code uses `BlocksViewsBelow`. See D11.
 - **`GameScreenManager` state machine is unused.** `RegisterFactory`, `TransitionTo` and `ClearState` have no caller, and `TransitionTo` pops the top screen of each view without checking that it is the screen of the current state. See D12.
