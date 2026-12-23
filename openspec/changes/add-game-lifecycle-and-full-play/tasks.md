@@ -69,7 +69,7 @@ Les tâches 1.1 à 1.5 et 4.1 n'attendent donc aucun autre changement, et E2 les
   - Commit : `feat(application): add the full game execution policy`
   > Validation (2026-12-23) : les deux solutions se construisent sans erreur ; `GameplayExecutionPolicyTests` et `WorldExecutionPolicyOverrideTests` : 15 tests réussis.
 
-- [ ] ⏳ 1.3 Dans `GameManager` :
+- [x] ✅ 1.3 Dans `GameManager` :
   - `GameViews` et `CreateGameView`, suivis par l'assignation des joueurs et par les transitions d'écran ;
   - `IGameHost.BindWorld` au chargement et à la reprise ; reprise de caméra active pour les vues du jeu ;
   - appels `OnWorldLoaded` et `OnWorldResumed` ;
@@ -80,18 +80,21 @@ Les tâches 1.1 à 1.5 et 4.1 n'attendent donc aucun autre changement, et E2 les
   - Fichiers : `GameManager.cs`.
   - Validation : builds ; nouveaux `GameManagerGameInstanceTests.cs` et `GameViewsTests.cs` (deux mondes, reprise, vue prête à l'appel, vue d'aperçu exclue, vue créée puis retirée, monde demandé avant `EndLoadContent`, monde détaché non vidé) ; `GameManagerWorldLoadTests`, `GameManagerResumeWorldTests`, `ViewCameraRebindingTests`, `FirstScreenTests` toujours verts.
   - Commit : `feat(application): bind the game views and notify the game instance on every world`
+  > Validation (2026-12-23) : les deux solutions se construisent sans erreur ; 131 tests ciblés réussis : `GameManager*`, `GameViewsTests`, `ViewCameraRebindingTests`, `FirstScreenTests`, contrôleurs, cutscenes, fermeture et session de Play. Les tests passent par `HeadlessGameRig`, un jeu sans périphérique ni fenêtre qui charge de vrais mondes. Sous un hôte, le premier écran et ceux des cutscenes visent la vue de l'hôte, pas la vue active, qui peut être un aperçu.
 
-- [ ] ⏳ 1.4 Dans `CasaEngineGame` : création de l'objet (fabrique, puis `GameInstanceClass`), `OnStart` avant `EndLoadContent`, `OnUpdate` en fin de mise à jour, `OnShutdown` dans `UnloadContent`. `OnShutdown` est appelé une seule fois, aussi après un `OnStart` en échec.
+- [x] ✅ 1.4 Dans `CasaEngineGame` : création de l'objet (fabrique, puis `GameInstanceClass`), `OnStart` avant `EndLoadContent`, `OnUpdate` en fin de mise à jour, `OnShutdown` dans `UnloadContent`. `OnShutdown` est appelé une seule fois, aussi après un `OnStart` en échec.
   - Dépend de : 1.3, 4.1.
   - Fichiers : `CasaEngineGame.cs`, `GameManager.cs` (temps de la dernière image).
   - Validation : builds ; `GameInstanceLifecycleTests.cs` (ordre complet des appels, arguments, classe introuvable, échec au démarrage, échelle de temps nulle, aucune allocation par image) ; lancement de `Projects/WalkMeshSample` par le launcher, sans changement.
   - Commit : `feat(application): run the game instance from start to shutdown`
+  > Validation (2026-12-23) : les deux solutions se compilent avec 0 erreur ; `GameInstanceLifecycleTests` et les tests filtrés de 1.3 : 142 réussis, 0 échec. L'ajout d'un objet n'augmente pas les octets alloués par mise à jour. `WalkMeshSample` par le lanceur : l'image s'affiche, la fermeture de la fenêtre rend le code 0, aucune erreur dans `log.txt`. Avec un hôte ou l'aperçu de l'éditeur (vues gérées à l'extérieur), `LoadContent` ne crée pas l'objet : `StartGameInstance` et `ShutdownGameInstance`, internes, servent à la session.
 
-- [ ] ⏳ 1.5 Ajouter `RequestExit`, `HostWindow`, `IsGameActive`, `GameScreenBounds`, l'affichage simulé avec un hôte, la recréation interne de l'interface d'une vue, et la fin de session interne (design, décision 7, étapes 2 à 5). L'action `quit` et `ScriptTitleScreenWorld` passent à `RequestExit`.
+- [x] ✅ 1.5 Ajouter `RequestExit`, `HostWindow`, `IsGameActive`, `GameScreenBounds`, l'affichage simulé avec un hôte, la recréation interne de l'interface d'une vue, et la fin de session interne (design, décision 7, étapes 2 à 5). L'action `quit` et `ScriptTitleScreenWorld` passent à `RequestExit`.
   - Dépend de : 1.4.
   - Fichiers : `CasaEngineGame.cs`, `GameManager.cs`, `Projects/CasaEngine.RPGDemo/Scripts/ScriptTitleScreenWorld.cs`.
   - Validation : builds ; `GameSessionEndTests.cs` (chaque service remis à zéro, une étape en échec n'arrête pas les autres, volumes rendus) et `HostedDisplaySettingsTests.cs` (projet inchangé, lecture de la valeur demandée, fichier du joueur) ; RPGDemo par le launcher : le bouton Quitter ferme la fenêtre.
   - Commit : `feat(application): add exit requests, hosted display settings and session cleanup`
+  > Validation (2026-12-23) : les deux solutions se compilent avec 0 erreur ; `GameSessionEndTests`, `HostedDisplaySettingsTests` et les tests voisins (affichage, écrans, couches cellulaires, filtre de 1.3 et 1.4) : 551 réussis, 0 échec. RPGDemo : lancé par une copie du `Main` du lanceur, hors du dépôt, qui remplace seulement la source de souris et de clavier ; un clic scripté sur `Exit` ferme la fenêtre, code 0. Le bouton n'a pas été cliqué avec une vraie souris. Précisions techniques : la session commence par `BeginGameSession(host)`, qui relève les volumes et la souris et lit `UIInputMapping` ; le code est dans `GameSession.cs` ; `CellularLayerComponent.RandomSource`, que le jeu remplace, est aussi remis à zéro. La coupure du son d'un bus n'est pas rendue : `ApplySnapshot` n'y touche pas.
 
 ## 2. Écrans et interface
 
@@ -102,19 +105,21 @@ Les tâches 1.1 à 1.5 et 4.1 n'attendent donc aucun autre changement, et E2 les
   - Commit : `feat(ui): reset the game screen manager and choose its default views`
   > Validation (2026-12-23) : les deux solutions se construisent sans erreur ; `GameScreenManagerTests` et `FirstScreenTests` : 21 tests réussis. `Reset` ne ferme pas les écrans ouverts : ils partent avec l'interface de leur vue.
 
-- [ ] ⏳ 2.2 Désabonner `ViewRenderHost` du jeu quand son `UIRoot` est libéré.
+- [x] ✅ 2.2 Désabonner `ViewRenderHost` du jeu quand son `UIRoot` est libéré.
   - Dépend de : rien.
   - Fichiers : `ViewRenderHost.cs`, `UIRoot.cs`.
   - Validation : builds ; test dans `CasaEngine.Tests/UI/` : après libération, les événements du jeu n'ont plus d'abonné. Test GPU en série si `UIRoot` a besoin d'un périphérique.
   - Commit : `fix(ui): release the game events of a disposed view interface`
+  > Validation (2026-12-23) : les deux solutions se construisent sans erreur ; `ViewRenderHostTests` et `UIRootRunFrameLayoutTests` : 4 tests réussis. L'appel de `UIRoot.Dispose` à `ViewRenderHost.Dispose` est lu dans le code, sans test propre : un `UIRoot` a besoin d'un `CasaEngineGame` avec son périphérique.
 
 ## 3. Contrôleurs de joueur
 
-- [ ] ⏳ 3.1 Ajouter `World.AddPlayerController`, `RemovePlayerController` et `ClearPlayerControllers`. `CreateLocalPlayerController` passe par l'ajout public. L'ajout branche l'entrée et refuse un contrôleur nul ou déjà présent. Si le monde est le monde courant, les vues des joueurs sont assignées de nouveau.
+- [x] ✅ 3.1 Ajouter `World.AddPlayerController`, `RemovePlayerController` et `ClearPlayerControllers`. `CreateLocalPlayerController` passe par l'ajout public. L'ajout branche l'entrée et refuse un contrôleur nul ou déjà présent. Si le monde est le monde courant, les vues des joueurs sont assignées de nouveau.
   - Dépend de : rien.
   - Fichiers : `CasaEngine/Framework/Scene/World/World.cs`.
   - Validation : builds ; `CasaEngine.Tests/Gameplay/WorldPlayerControllerTests.cs` (ajout avant et après chargement, retrait avec abandon du pion, doublon) ; tests de possession existants verts.
   - Commit : `feat(gameplay): let game code add and remove player controllers`
+  > Validation (2026-12-23) : les deux solutions se construisent sans erreur ; `CasaEngine.Tests.Gameplay` : 38 tests réussis, dont les 7 nouveaux et ceux de possession. Un contrôleur retiré perd aussi son entrée et sa vue. Les contrôleurs du pion par défaut sont créés même si le jeu en a ajouté avant le chargement.
 
 ## 4. Clé de projet
 

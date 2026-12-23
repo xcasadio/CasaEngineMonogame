@@ -42,6 +42,47 @@ public class CasaEngineGame : Game, IObservableUpdate
     /// <summary>What owns the window when the game does not (the editor during a play session). Null with the launcher.</summary>
     public IGameHost Host => GameManager?.Host;
 
+    /// <summary>The window the game is shown in: the one of its host, or its own.</summary>
+    public GameWindow HostWindow => Host?.Window ?? Window;
+
+    /// <summary>True while the player has the game in front: the host decides, or the focus of the window of the game.</summary>
+    public bool IsGameActive => Host?.IsActive ?? IsActive;
+
+    /// <summary>The rectangle of the game in <see cref="HostWindow"/>, in pixels: the whole window without a host.</summary>
+    public Rectangle GameScreenBounds
+    {
+        get
+        {
+            if (Host is { } host)
+            {
+                return host.ScreenBounds;
+            }
+
+            var bounds = Window.ClientBounds;
+            return new Rectangle(0, 0, bounds.Width, bounds.Height);
+        }
+    }
+
+    /// <summary>
+    /// Asks for the end of the game. Without a host the game closes, as <c>Exit</c> does; a host (the editor) ends the play
+    /// session once the update is over. A game calls this and not <c>Exit</c>.
+    /// </summary>
+    public void RequestExit()
+    {
+        if (Host is { } host)
+        {
+            host.RequestExit();
+        }
+        else
+        {
+            Exit();
+        }
+    }
+
+    // What this game asked for under a host, which keeps its own window; null until it is read or asked.
+    private DisplaySettings? _hostedDisplaySettings;
+    private GameSession _session;
+
     // ---- IObservableUpdate (required by MGUI's GameRenderHost/ViewRenderHost) ----
 
     /// <summary>Fired at the very start of Update. MGUI desktops subscribe to refresh input state.</summary>
@@ -235,14 +276,49 @@ public class CasaEngineGame : Game, IObservableUpdate
         }
     }
 
-    /// <summary>The current display settings, with the update and draw rate (<see cref="DisplaySettings.Rate"/>).</summary>
+    /// <summary>
+    /// The current display settings, with the update and draw rate (<see cref="DisplaySettings.Rate"/>). Under a
+    /// <see cref="Host"/>, what the game last asked for, and first what the project declares; the real size stays in
+    /// <see cref="ScreenSizeWidth"/> and <see cref="ScreenSizeHeight"/>.
+    /// </summary>
     public DisplaySettings GetDisplaySettings()
     {
+        if (Host != null)
+        {
+            return _hostedDisplaySettings ??= ProjectDisplaySettings();
+        }
+
         bool isFullScreen = _graphicsDeviceManager?.IsFullScreen
             ?? RuntimeContext.ProjectSettings.DebugIsFullScreen;
         bool isVSyncEnabled = _graphicsDeviceManager?.SynchronizeWithVerticalRetrace
             ?? RuntimeContext.ProjectSettings.VSyncEnabled;
         return new DisplaySettings(ScreenSizeWidth, ScreenSizeHeight, isFullScreen, isVSyncEnabled, GetDisplayRate());
+    }
+
+    private DisplaySettings ProjectDisplaySettings()
+    {
+        var project = RuntimeContext.ProjectSettings;
+        return new DisplaySettings(project.DebugWidth, project.DebugHeight, project.DebugIsFullScreen, project.VSyncEnabled, ProjectDisplayRate());
+    }
+
+    /// <summary>The window, the device and the project stay as they are: only the values the game reads back change.</summary>
+    private bool KeepHostedDisplaySettings(DisplaySettings requested)
+    {
+        var current = GetDisplaySettings();
+        if (requested.Rate == null)
+        {
+            requested = requested.WithRate(current.Rate.Value);
+        }
+
+        if (requested.Equals(current))
+        {
+            return false;
+        }
+
+        _hostedDisplaySettings = requested;
+        Logs.WriteInfo($"Display settings kept for the game, not applied to the window of the host: {requested.Width}x{requested.Height}, "
+            + $"full screen {requested.IsFullScreen}, vertical sync {requested.IsVSyncEnabled}.");
+        return true;
     }
 
     private DisplayRateSettings GetDisplayRate() => _displayRate.HasRate ? _displayRate.Rate : ProjectDisplayRate();
@@ -272,6 +348,8 @@ public class CasaEngineGame : Game, IObservableUpdate
     /// <summary>
     /// Applies the settings; with a <see cref="DisplaySettings.Rate"/>, also the fixed or variable step, the rate of the fixed
     /// step and the frame rate cap, at once and without a restart (ADR-0349). Returns true when something changed.
+    /// Under a <see cref="Host"/> the values are only kept for <see cref="GetDisplaySettings"/> and
+    /// <see cref="SaveDisplaySettings"/>, and <paramref name="persistToProjectSettings"/> is ignored.
     /// </summary>
     /// <exception cref="ArgumentOutOfRangeException">
     /// The fixed step of the rate, or the frame of its cap, is longer than <c>MaxElapsedTime</c>; nothing changes.
@@ -281,6 +359,11 @@ public class CasaEngineGame : Game, IObservableUpdate
         if (displaySettings.Rate is { } checkedRate)
         {
             _displayRate.EnsureFits(checkedRate, nameof(displaySettings));
+        }
+
+        if (Host != null)
+        {
+            return KeepHostedDisplaySettings(displaySettings);
         }
 
         if (persistToProjectSettings)
@@ -344,7 +427,7 @@ public class CasaEngineGame : Game, IObservableUpdate
                 persistedSettings.IsVSyncEnabled, currentSettings.Rate);
         }
 
-        if (applyToGraphicsDevice)
+        if (applyToGraphicsDevice || Host != null)
         {
             ApplyDisplaySettings(persistedSettings);
         }
@@ -692,7 +775,7 @@ public class CasaEngineGame : Game, IObservableUpdate
     {
         string mappingName = RuntimeContext.ProjectSettings.UIInputMapping;
 
-        if (ExecutionPolicy.UseExternalViewManagement || string.IsNullOrWhiteSpace(mappingName))
+        if ((ExecutionPolicy.UseExternalViewManagement && !ExecutionPolicy.HostsGameUI) || string.IsNullOrWhiteSpace(mappingName))
         {
             return null;
         }
@@ -705,7 +788,137 @@ public class CasaEngineGame : Game, IObservableUpdate
         CreateDefaultTexture();
         base.LoadContent();
         LoadContentPrivate();
+        StartGame();
+    }
+
+    /// <summary>
+    /// The start of a game that owns its window: its game instance, which may choose the first world, then the first world of
+    /// the project. Under external view management the editor starts and ends the sessions itself.
+    /// </summary>
+    internal void StartGame()
+    {
+        if (!ExecutionPolicy.UseExternalViewManagement)
+        {
+            StartGameInstance(GameStartMode.FullGame, RuntimeContext.LaunchArguments, isInEditor: false);
+        }
+
         GameManager.EndLoadContent();
+    }
+
+    /// <summary>
+    /// Begins a session in <paramref name="host"/>, once its policy is set and before the game instance starts: notes what the
+    /// game may change, and reads the interface mapping of the project when the policy hosts the interface of the game.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">A session already runs, or the interface mapping of the project cannot be read:
+    /// the caller then ends the session.</exception>
+    internal void BeginGameSession(IGameHost host)
+    {
+        ArgumentNullException.ThrowIfNull(host);
+        if (_session != null)
+        {
+            throw new InvalidOperationException("A game session already runs.");
+        }
+
+        _session = new GameSession(this);
+        _hostedDisplaySettings = null;
+        GameManager.Host = host;
+        UIInputMapping = LoadUIInputMapping();
+    }
+
+    /// <summary>
+    /// Ends the session of <see cref="BeginGameSession"/>, once; without a session, nothing. It never throws: a step that fails is
+    /// logged. The current world is cleared: a host that has to keep it installs another one, or none, before.
+    /// </summary>
+    internal void EndGameSession()
+    {
+        var session = _session;
+        if (session == null)
+        {
+            return;
+        }
+
+        _session = null;
+        session.End();
+        _hostedDisplaySettings = null;
+        UIInputMapping = null;
+        GameManager.Host = null;
+    }
+
+    /// <summary>
+    /// Creates the game instance of a session, if there is one, and starts it. When its start throws, the object is shut down
+    /// and the exception goes up.
+    /// </summary>
+    internal void StartGameInstance(GameStartMode startMode, IReadOnlyList<string> launchArguments, bool isInEditor)
+    {
+        var instance = CreateGameInstance();
+        if (instance == null)
+        {
+            return;
+        }
+
+        instance.Game = this;
+        GameManager.GameInstance = instance;
+
+        try
+        {
+            instance.OnStart(new GameInstanceContext(this, launchArguments, RuntimeContext.ProjectPath, startMode, isInEditor));
+        }
+        catch
+        {
+            ShutdownGameInstance();
+            throw;
+        }
+    }
+
+    /// <summary>Ends the game instance of the session, once. A failure is logged and does not stop the end of the session.</summary>
+    internal void ShutdownGameInstance()
+    {
+        var instance = GameInstance;
+        if (instance == null)
+        {
+            return;
+        }
+
+        try
+        {
+            instance.OnShutdown();
+        }
+        catch (Exception exception)
+        {
+            Logs.WriteException(exception);
+        }
+        finally
+        {
+            GameManager.GameInstance = null;
+        }
+    }
+
+    /// <summary>The object of the host first, then the class the project names; null when there is neither.</summary>
+    /// <exception cref="InvalidOperationException">The factory of the host gives no object.</exception>
+    /// <exception cref="ScriptTypeResolutionException">No gameplay assembly has the class the project names.</exception>
+    private GameInstance CreateGameInstance()
+    {
+        if (RuntimeContext.GameInstanceFactory != null)
+        {
+            return RuntimeContext.GameInstanceFactory()
+                ?? throw new InvalidOperationException($"{nameof(EngineRuntimeContext.GameInstanceFactory)} gave no game instance.");
+        }
+
+        string className = RuntimeContext.ProjectSettings.GameInstanceClass;
+        if (string.IsNullOrWhiteSpace(className))
+        {
+            return null;
+        }
+
+        try
+        {
+            return ElementFactory.CreateScriptObject<GameInstance>(className, nameof(ProjectSettings.GameInstanceClass));
+        }
+        catch (ScriptTypeResolutionException exception)
+        {
+            exception.CompleteFileName(_projectFileName);
+            throw;
+        }
     }
 
     private void CreateDefaultTexture()
@@ -805,6 +1018,9 @@ public class CasaEngineGame : Game, IObservableUpdate
             EndUpdate?.Invoke(this, EventArgs.Empty);
 
             FrameComputed?.Invoke(this, EventArgs.Empty);
+
+            // Last: the views are no longer walked, so the game can add or remove one.
+            GameInstance?.OnUpdate(GameManager.LastFrameTime);
         }
         finally
         {
@@ -1035,7 +1251,8 @@ public class CasaEngineGame : Game, IObservableUpdate
     }
 
     /// <summary>
-    /// Clears the current world when the game closes (ADR-0253), once and before anything it uses is released.
+    /// Clears the current world when the game closes (ADR-0253), once and before anything it uses is released, then ends the
+    /// game instance.
     /// MonoGame 3.8.5.1 closes in this order: <c>OnExiting</c> (which a handler can cancel), <c>UnloadContent</c>, then, when
     /// the caller disposes the game, <see cref="Dispose(bool)"/> - game components (audio, physics, renderers), the content
     /// manager, the graphics device. This runs after the exit is confirmed and before any of that, so <c>OnEndPlay</c> and
@@ -1054,6 +1271,7 @@ public class CasaEngineGame : Game, IObservableUpdate
             Logs.WriteException(exception);
         }
 
+        ShutdownGameInstance();
         base.UnloadContent();
     }
 
@@ -1079,6 +1297,21 @@ public class CasaEngineGame : Game, IObservableUpdate
         view.UIView = UIViewRuntimeFactory.Create(this, view.Surface, RuntimeContext);
         view.UICompositionService ??= DefaultUICompositionService;
         SyncUIViewMetrics(view);
+    }
+
+    /// <summary>Gives a registered view a new interface, without the screens of the previous one.</summary>
+    internal void RecreateViewUI(RenderView view)
+    {
+        var previous = view.UIView;
+        view.UIView = null;
+        try
+        {
+            previous?.Dispose();
+        }
+        finally
+        {
+            OnViewAddedCreateUIRuntime(view);
+        }
     }
 
     /// <summary>
