@@ -4,6 +4,7 @@ using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.IO;
 using System.Runtime.CompilerServices;
+using CasaEngine.Editor.Extensibility.Registries;
 using Microsoft.Xna.Framework.Graphics;
 
 namespace CasaEngine.Editor.ContentBrowser.Models;
@@ -159,8 +160,11 @@ public sealed class ContentItem : INotifyPropertyChanged
         FullPath = newFullPath;
         Name = Path.GetFileName(newFullPath);
         Extension = IsDirectory ? string.Empty : Path.GetExtension(newFullPath);
-        Type = IsDirectory ? ContentItemType.Folder : DeduceType(Extension);
+        RefreshType();
     }
+
+    /// <summary>Deduces <see cref="Type"/> again, after a plugin added or removed an asset type.</summary>
+    internal void RefreshType() => Type = IsDirectory ? ContentItemType.Folder : DeduceType(Extension);
 
     public void RefreshFileSystemMetadata()
     {
@@ -267,6 +271,11 @@ public sealed class ContentItem : INotifyPropertyChanged
             return ContentItemType.Unknown;
         }
 
-        return ExtensionMap.GetValueOrDefault(extension, ContentItemType.Unknown);
+        if (ExtensionMap.TryGetValue(extension, out var type))
+        {
+            return type;
+        }
+
+        return EditorExtensionRegistries.Current.AssetTypes.Find(extension) != null ? ContentItemType.PluginAsset : ContentItemType.Unknown;
     }
 }

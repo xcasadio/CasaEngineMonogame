@@ -112,11 +112,12 @@ Fichiers partagés : `tasks.md` (chaque tâche ne modifie que ses lignes). Chaqu
   - Validation : `ComponentEditorInspectorTests` vert sans modification ; priorité, annulation et repli testés ; build éditeur.
   - Commit : `feat(editor): let plugins register component editors`
   > Validation (2026-12-23) : build éditeur sans erreur ; tests `Editor.Inspector` verts, dont `ComponentEditorInspectorTests` sans modification ; priorité, annulation et repli testés. `ComponentEditorBase.BuildTree` devient virtuelle : le repli repart d'un arbre neuf, sans les sections déjà ajoutées par le plugin en échec. Limite : l'éditeur d'un plugin remplace toutes les sections, donc aussi `Transform` pour un composant de scène.
-- [ ] ⏳ 2.4 Brancher les types d'assets dans le content browser : nom, icône générique, filtre, création dans un dossier.
+- [x] ✅ 2.4 Brancher les types d'assets dans le content browser : nom, icône générique, filtre, création dans un dossier.
   - Dépend de : 2.2.
   - Fichiers : `CasaEngine.Editor/ContentBrowser/Models/{ContentItemType,ContentItem}.cs`, `ContentBrowser/ContentItemDisplay.cs`, `Controls/ContentBrowserPanel.cs`, `CasaEngine.Tests/ContentBrowser/PluginAssetTypeTests.cs`.
   - Validation : type et nom d'une extension de plugin ; retour à `Unknown` après retrait ; extension intégrée refusée ; tests `ContentBrowser` verts ; build éditeur.
   - Commit : `feat(editor): show plugin asset types in the content browser`
+  > Validation (2026-12-23) : build éditeur sans erreur ; `PluginAssetTypeTests` et tests `ContentBrowser` verts. Fichier en plus : `ContentBrowser/PluginAssetCreation.cs`. Filtre : le content browser n'a pas de filtre par type ; la recherche et les extensions exclues s'appliquent aux assets de plugin (testé). La création par un plugin n'entre pas dans l'historique.
 - [ ] ⏳ 2.5 Ajouter la façade `IViewportHandleProviderRegistry` sur `ViewportHandleProviderRegistry.Current`, avec retrait par la portée du plugin.
   - Dépend de : 2.2, et de la tâche A.1 de `add-viewport-component-handles`. Aucune autre tâche ne l'attend, sauf 6.2 et 6.4.
   - Fichiers : `CasaEngine.Editor.Extensibility/{IViewportHandleProviderRegistry,IEditorPluginContext}.cs`, `CasaEngine.Editor/Extensibility/Registries/` (façade du plugin), `CasaEngine.Tests/Plugins/PluginViewportHandleRegistrationTests.cs`.
