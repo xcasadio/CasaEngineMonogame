@@ -32,7 +32,9 @@ public enum BoneAttachmentStatus
 /// rotation and scale when <see cref="FollowRotation"/> and <see cref="FollowScale"/> are true (the default), otherwise the
 /// mesh's are kept. With <see cref="AbsoluteRotation"/> or <see cref="AbsoluteScale"/> (ADR-0402), like Unreal's
 /// <c>bAbsoluteRotation</c> and <c>bAbsoluteScale</c>, the rotation or the scale of the attachment is its local one taken in
-/// world space, while its position stays the one of the bone. The matrices are computed when read and allocate nothing: a
+/// world space, while its position stays the one of the bone. Inside the render scope of the clock of the mesh's entity the
+/// bone is the one of the drawn pose, outside it the one of the logic pose (ADR-0413). The matrices are computed when read and
+/// allocate nothing: a
 /// reader in an update that runs before the update of the mesh reads the pose of the previous frame.
 /// </summary>
 [DisplayName("Bone Attachment")]
@@ -237,7 +239,16 @@ public class BoneAttachmentComponent : SceneComponent
         }
 
         Status = BoneAttachmentStatus.FollowingBone;
-        var bone = pose.GetTransform(_jointIndex);
+
+        // Inside the render scope of the mesh's clock, the bone of the drawn pose, the one its palette is skinned from
+        // (ADR-0413); outside it, or when no drawn joint can be read, the bone of the logic pose.
+        Matrix bone;
+        if (mesh.Owner?.RootComponent?.RenderInterpolationClock?.IsRenderScopeOpen != true
+            || !mesh.TryGetDrawnJoint(_jointIndex, out bone))
+        {
+            bone = pose.GetTransform(_jointIndex);
+        }
+
         bool keepScale = withScale && FollowScale;
         if (keepScale && FollowRotation)
         {
