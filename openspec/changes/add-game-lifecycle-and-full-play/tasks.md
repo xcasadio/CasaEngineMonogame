@@ -62,11 +62,12 @@ Les tâches 1.1 à 1.5 et 4.1 n'attendent donc aucun autre changement, et E2 les
   - Commit : `feat(application): add the game instance contract`
   > Validation (2026-12-23) : les deux solutions se construisent sans erreur ; `GameInstanceContextTests` : 4 tests réussis. `GameInstance` et `Host` sont rangés dans le `GameManager` (membres internes), que `CasaEngineGame` relit : les tests du `GameManager` n'ont pas besoin d'un jeu.
 
-- [ ] ⏳ 1.2 Ajouter `GameplayExecutionPolicy.HostsGameUI` et `GameplayExecutionPolicies.EditorFullGame` (design, décision 5).
+- [x] ✅ 1.2 Ajouter `GameplayExecutionPolicy.HostsGameUI` et `GameplayExecutionPolicies.EditorFullGame` (design, décision 5).
   - Dépend de : rien. Se fait dans le worktree du lot 1.
   - Fichiers : `GameplayExecutionPolicy.cs`.
   - Validation : builds ; `CasaEngine.Tests/Application/GameplayExecutionPolicyTests.cs` : `EditorFullGame` ne diffère de `EditorSimulation` que par les deux propriétés, et les quatre politiques existantes ont `HostsGameUI` faux.
   - Commit : `feat(application): add the full game execution policy`
+  > Validation (2026-12-23) : les deux solutions se construisent sans erreur ; `GameplayExecutionPolicyTests` et `WorldExecutionPolicyOverrideTests` : 15 tests réussis.
 
 - [ ] ⏳ 1.3 Dans `GameManager` :
   - `GameViews` et `CreateGameView`, suivis par l'assignation des joueurs et par les transitions d'écran ;
