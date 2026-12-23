@@ -69,7 +69,7 @@ Les tâches 1.1 à 1.5 et 4.1 n'attendent donc aucun autre changement, et E2 les
   - Commit : `feat(application): add the full game execution policy`
   > Validation (2026-12-23) : les deux solutions se construisent sans erreur ; `GameplayExecutionPolicyTests` et `WorldExecutionPolicyOverrideTests` : 15 tests réussis.
 
-- [ ] ⏳ 1.3 Dans `GameManager` :
+- [x] ✅ 1.3 Dans `GameManager` :
   - `GameViews` et `CreateGameView`, suivis par l'assignation des joueurs et par les transitions d'écran ;
   - `IGameHost.BindWorld` au chargement et à la reprise ; reprise de caméra active pour les vues du jeu ;
   - appels `OnWorldLoaded` et `OnWorldResumed` ;
@@ -80,6 +80,7 @@ Les tâches 1.1 à 1.5 et 4.1 n'attendent donc aucun autre changement, et E2 les
   - Fichiers : `GameManager.cs`.
   - Validation : builds ; nouveaux `GameManagerGameInstanceTests.cs` et `GameViewsTests.cs` (deux mondes, reprise, vue prête à l'appel, vue d'aperçu exclue, vue créée puis retirée, monde demandé avant `EndLoadContent`, monde détaché non vidé) ; `GameManagerWorldLoadTests`, `GameManagerResumeWorldTests`, `ViewCameraRebindingTests`, `FirstScreenTests` toujours verts.
   - Commit : `feat(application): bind the game views and notify the game instance on every world`
+  > Validation (2026-12-23) : les deux solutions se construisent sans erreur ; 131 tests ciblés réussis : `GameManager*`, `GameViewsTests`, `ViewCameraRebindingTests`, `FirstScreenTests`, contrôleurs, cutscenes, fermeture et session de Play. Les tests passent par `HeadlessGameRig`, un jeu sans périphérique ni fenêtre qui charge de vrais mondes. Sous un hôte, le premier écran et ceux des cutscenes visent la vue de l'hôte, pas la vue active, qui peut être un aperçu.
 
 - [ ] ⏳ 1.4 Dans `CasaEngineGame` : création de l'objet (fabrique, puis `GameInstanceClass`), `OnStart` avant `EndLoadContent`, `OnUpdate` en fin de mise à jour, `OnShutdown` dans `UnloadContent`. `OnShutdown` est appelé une seule fois, aussi après un `OnStart` en échec.
   - Dépend de : 1.3, 4.1.
