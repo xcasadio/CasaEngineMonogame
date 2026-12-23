@@ -97,6 +97,7 @@ Les audits sont en lecture seule. Ceux marqués « historique » décrivent un �
 - [retrodoc-review-ui-screens.md](retrodoc-review-ui-screens.md) — revue du système S24, Écrans d'UI, à `dc1562793` : 24 défauts de code (2 bloquants, 7 majeurs), 0 imitations PSX établies et 0 hypothèses à confirmer par l'auteur, 6 doublons constatés et 3 candidats.
 - [retrodoc-review-ai-navigation.md](retrodoc-review-ai-navigation.md) — revue du système S25, IA : navigation et steering, à `2a93da157` : 29 défauts de code (9 bloquants, 3 majeurs), 0 imitations PSX établies et 3 hypothèses à confirmer par l'auteur, 6 doublons constatés et 4 candidats.
 - [retrodoc-review-ai-decision.md](retrodoc-review-ai-decision.md) — revue du système S26, IA : décision et apprentissage, à `580f03fd6` : 20 défauts de code (8 bloquants, 2 majeurs), 0 imitations PSX établies et 0 hypothèses à confirmer par l'auteur, 2 doublons constatés et 1 candidats.
+- [retrodoc-review-world-editing.md](retrodoc-review-world-editing.md) — revue du système S29, Édition du monde, à `297800529` : 20 défauts de code (5 bloquants, 3 majeurs), 0 imitations PSX établies et 0 hypothèses à confirmer par l'auteur, 8 doublons constatés et 2 candidats.
 
 ## Sous-dossiers
 
