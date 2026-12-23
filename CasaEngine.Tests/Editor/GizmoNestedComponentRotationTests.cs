@@ -8,7 +8,7 @@ using TestSceneComponent = CasaEngine.Tests.Animation.BoneAttachmentTestRig.Test
 namespace CasaEngine.Tests.Editor;
 
 /// <summary>
-/// ADR-0358 seen from the editor gizmo: the gizmo reads <c>Forward</c> and <c>Up</c> and writes <c>Orientation</c> through
+/// ADR-0404 seen from the editor gizmo: the gizmo reads <c>Forward</c> and <c>Up</c> and writes <c>Orientation</c> through
 /// <see cref="GizmoTransformableAdapter"/>, and its undo writes back the world values it captured
 /// (<c>EditorViewportGizmoController.ApplySnapshots</c>). Under a turned parent, a gizmo rotation turns the component by
 /// the gizmo delta in world space, and undoing it gives back the local orientation.

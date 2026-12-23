@@ -10,7 +10,7 @@ Décrire ce que rendent et écrivent les accesseurs de transformation du monde d
 
 Un composant sans parent, dont l'entité n'a pas d'espace parent, SHALL rendre et écrire comme orientation du monde exactement son orientation locale, sans arrondi.
 
-Source : `CasaEngine/Framework/Scene/Entities/Components/SceneComponent.cs:133-166` avant ce changement (`:139-165` après).
+Source : `CasaEngine/Framework/Scene/Entities/Components/SceneComponent.cs:133-166` avant ce changement (`:152-193` après).
 
 #### Scenario: Racine d'une entité sans parent
 

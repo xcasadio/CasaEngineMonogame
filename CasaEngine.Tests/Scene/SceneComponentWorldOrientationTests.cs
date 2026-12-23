@@ -8,7 +8,7 @@ using TestSceneComponent = CasaEngine.Tests.Animation.BoneAttachmentTestRig.Test
 namespace CasaEngine.Tests.Scene;
 
 /// <summary>
-/// ADR-0358: the world orientation of a scene component is its local orientation, exactly, without a parent; under a parent,
+/// ADR-0404: the world orientation of a scene component is its local orientation, exactly, without a parent; under a parent,
 /// or in a child entity, it is the rotation of its world matrix without scale, and writing it sets the local orientation so
 /// that it reads back. Forward and Up follow it, and reading or writing it allocates nothing.
 /// </summary>

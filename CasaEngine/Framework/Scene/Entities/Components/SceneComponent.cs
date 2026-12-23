@@ -150,7 +150,7 @@ public abstract class SceneComponent : EntityComponent, IBoundingBoxable, ICompo
     }
 
     /// <summary>
-    /// The world orientation (ADR-0358). Without a parent and without a parent entity space it is <see cref="LocalOrientation"/>,
+    /// The world orientation (ADR-0404). Without a parent and without a parent entity space it is <see cref="LocalOrientation"/>,
     /// read and written exactly. Otherwise it is the rotation of <see cref="WorldMatrixNoScale"/>, normalized, the bone of a
     /// <see cref="BoneAttachmentComponent"/> included; writing it sets the local orientation so that it reads back the written
     /// value, normalized, to single precision rounding (Q or -Q), and keeps the local position and scale. While a render-time pose
