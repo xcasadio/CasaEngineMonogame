@@ -628,16 +628,11 @@ public partial class GameEditor : Game, IObservableUpdate
     }
 
     /// <summary>
-    /// Clears the worlds of the editor before it releases anything they use (ADR-0259): the play world if a session runs, then
+    /// Clears the worlds of the editor before it releases anything they use (ADR-0259): the game ends first if a session runs, then
     /// the edit world, which gives <c>OnEndPlay</c> to their proxies and <c>Detach</c> to their components. Nothing to do when the
     /// editor never created its runtime or has no world. The controller forgets its worlds, so no later stop restores them.
     /// </summary>
-    private void CloseEditorWorlds()
-    {
-        var (editWorld, playWorld) = EditorPlaySessionController.GetWorldsToClose(_playSessionController, _editorRuntime?.GameManager);
-        EditorWorldSleepService.CloseWorlds(editWorld, playWorld);
-        _playSessionController?.ReleaseWorlds();
-    }
+    private void CloseEditorWorlds() => EditorPlaySessionController.CloseWorlds(_playSessionController, _editorRuntime);
 
     private void BuildMenuBar()
     {
@@ -1395,7 +1390,7 @@ public partial class GameEditor : Game, IObservableUpdate
         {
             if (_playModeService == null)
             {
-                _playSessionController = new EditorPlaySessionController(() => _editorRuntime);
+                _playSessionController = new EditorPlaySessionController(() => _editorRuntime, CreateGameHost);
                 _playSessionController.SessionStarted += OnPlaySessionStarted;
                 _playSessionController.SessionStopped += OnPlaySessionStopped;
                 _playModeService = new EditorPlayModeService(_playSessionController);
@@ -1406,39 +1401,27 @@ public partial class GameEditor : Game, IObservableUpdate
         }
     }
 
+    private EditorGameHost CreateGameHost(GameStartMode mode)
+        => new(
+            _editorRuntime,
+            _worldViewportPanel?.MainView,
+            mode,
+            Window,
+            () => IsActive,
+            () => _worldViewportPanel?.MainViewScreenBounds ?? Rectangle.Empty,
+            world => _worldViewportPanel?.ShowPlayWorld(world));
+
     private void OnPlaySessionStarted()
     {
         // First: a look-through in progress records its gesture, which the suspended history would refuse.
         _worldViewportPanel?.StopCameraPilot();
         _editorHistory.IsSuspended = true;
         _worldViewportPanel?.EnterPlayMode();
-
-        if (_editorRuntime != null)
-        {
-            // The play world loads on the next hosted update; bind its camera then.
-            _editorRuntime.GameManager.WorldLoaded += OnPlayWorldLoaded;
-        }
-    }
-
-    private void OnPlayWorldLoaded(object sender, EventArgs e)
-    {
-        if (_editorRuntime != null)
-        {
-            _editorRuntime.GameManager.WorldLoaded -= OnPlayWorldLoaded;
-        }
-
-        _worldViewportPanel?.BindPlayWorldCamera();
     }
 
     private void OnPlaySessionStopped()
     {
         _editorHistory.IsSuspended = false;
-
-        if (_editorRuntime != null)
-        {
-            _editorRuntime.GameManager.WorldLoaded -= OnPlayWorldLoaded;
-        }
-
         _worldViewportPanel?.ExitPlayMode();
     }
 
@@ -1519,13 +1502,24 @@ public partial class GameEditor : Game, IObservableUpdate
         gameManager.SetWorldToLoad(reloadedWorld);
     }
 
-    private void StartPlayMode()
+    private void StartPlayMode() => StartPlayMode(EditorPlayOptions.Default);
+
+    /// <summary>
+    /// Starts a play session: the gesture in progress is given up, the scripts or the plugins that changed are built and loaded
+    /// again, then the edited world is copied and the game starts. Nothing happens while a session runs.
+    /// </summary>
+    private void StartPlayMode(EditorPlayOptions options)
     {
+        if (_playModeService?.IsPlaySessionActive == true)
+        {
+            return;
+        }
+
         try
         {
             if (!_handleEditing.TryStartPlay(
                     EnsureScriptsUpToDateForPlay,
-                    () => TryPersistWorld(PlayModeService.TryStartPlay, error => ShowWorldPersistenceError("Play Mode", error))))
+                    () => TryPersistWorld(() => PlayModeService.TryStartPlay(options), error => ShowWorldPersistenceError("Play Mode", error))))
             {
                 Logs.WriteError("Play mode canceled: gameplay scripts are not buildable.");
             }
@@ -8651,6 +8645,13 @@ public partial class GameEditor : Game, IObservableUpdate
                 // Fail-stop: an unhandled gameplay exception ends the play session
                 // instead of killing the editor.
                 Logs.WriteError($"Play mode stopped by an unhandled gameplay exception: {ex}");
+                StopPlayMode();
+            }
+
+            // The game asked for its end during this update, or while it was drawn.
+            if (_playSessionController?.Host?.IsExitRequested == true)
+            {
+                Logs.WriteInfo("Play mode: the game asked to exit.");
                 StopPlayMode();
             }
         }

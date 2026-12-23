@@ -759,8 +759,8 @@ public class WorldViewportPanel : IDisposable
 
     /// <summary>
     /// Enters play mode: the editor camera state is saved, the player is routed to this
-    /// view and the gizmo is deactivated. The game camera is bound later, once the play
-    /// world finished loading (<see cref="BindPlayWorldCamera"/>).
+    /// view and the gizmo is deactivated. The host of the game binds the view to each world
+    /// of the session (<see cref="ShowPlayWorld"/>).
     /// </summary>
     public void EnterPlayMode()
     {
@@ -784,42 +784,6 @@ public class WorldViewportPanel : IDisposable
             router?.SetKeyboardFocus(_renderView.Id);
             _editorRuntime.GameManager.ViewManager.SetActive(_renderView);
         }
-    }
-
-    /// <summary>
-    /// Binds the play world camera to the view: first CameraComponent found in the world
-    /// entities (same rule as the runtime view bootstrapper), or a default camera.
-    /// Call it once the play world finished loading.
-    /// </summary>
-    public void BindPlayWorldCamera()
-    {
-        if (!_isPlayModeActive || _renderView == null)
-        {
-            return;
-        }
-
-        var world = _editorRuntime.GameManager.CurrentWorld;
-        if (world == null)
-        {
-            return;
-        }
-
-        CameraComponent gameCamera = null;
-        var entities = world.Entities;
-        for (int i = 0; i < entities.Count; i++)
-        {
-            gameCamera = entities[i].GetComponent<CameraComponent>();
-            if (gameCamera != null)
-            {
-                break;
-            }
-        }
-
-        gameCamera ??= world.CreateDefaultCamera();
-
-        _renderView.Camera = gameCamera;
-        gameCamera.OnScreenResized(_rtWidth, _rtHeight);
-        _renderView.Invalidate();
     }
 
     /// <summary>Leaves play mode and restores the editor camera exactly as saved.</summary>
@@ -2723,11 +2687,17 @@ public class WorldViewportPanel : IDisposable
 
         SynchronizeHiddenEntitiesState();
 
+        if (_isPlayModeActive)
+        {
+            // The game chooses its world; its host shows it (ShowPlayWorld).
+            return;
+        }
+
         var desiredWorld = _renderWorldOverride ?? _editorRuntime.GameManager.CurrentWorld ?? _fallbackWorld ?? CreateFallbackWorld();
 
         if (desiredWorld.Game == null)
         {
-            // A pending world swap (play session start/stop) has not gone through
+            // A pending world swap (a world opened in the editor) has not gone through
             // LoadContent yet: keep rendering the previous world for this frame,
             // initializing cameras against an unloaded world would crash.
             return;

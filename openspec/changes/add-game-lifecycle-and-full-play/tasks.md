@@ -146,11 +146,12 @@ Les tâches 1.1 à 1.5 et 4.1 n'attendent donc aucun autre changement, et E2 les
   - Commit : `feat(editor): play the open world or the full game and clean up on stop`
   > Validation (2026-12-23) : les deux solutions se compilent avec 0 erreur ; sessions hébergées, contrôleur, copie du monde, fin de session et résolution virtuelle : 197 tests réussis, 0 échec. Un départ qui échoue après la copie est écrit en erreur, la session est rendue et `StartSession` renvoie faux ; un monde qui ne peut pas être copié lève encore son exception, avant tout changement. Éditeur non lancé : il utilise encore l'ancien chemin jusqu'à 5.3.
 
-- [ ] ⏳ 5.3 Brancher la session dans `GameEditor` : hôte, options, arrêt demandé par le jeu exécuté après `UpdateHost`, `F5` sans effet pendant une session, fermeture de l'éditeur pendant Play. `StartPlayMode` suit l'ordre de la décision 6.
+- [ ] 🧪 5.3 Brancher la session dans `GameEditor` : hôte, options, arrêt demandé par le jeu exécuté après `UpdateHost`, `F5` sans effet pendant une session, fermeture de l'éditeur pendant Play. `StartPlayMode` suit l'ordre de la décision 6.
   - Dépend de : 5.2.
   - Fichiers : `GameEditor.cs`.
   - Validation : builds ; tests de `GameEditor` et des mondes à fermer verts ; test de l'ordre de `StartPlayMode`, compilation en échec comprise ; dans l'éditeur, sur une copie de `Projects/RPGDemo` : Play, changement de monde, Stop, Play de nouveau, Quitter depuis le menu, fermeture pendant Play. Captures et logs joints à la tâche.
   - Commit : `feat(editor): wire the two play modes into the editor`
+  > Validation (2026-12-23) : les deux solutions se compilent avec 0 erreur ; 164 tests ciblés réussis (sessions, contrôleur, mondes à fermer, ordre geste, scripts, copie, départ, y compris une compilation en échec, viewport). Passage dans l'éditeur sur une copie de `RPGDemo` : à faire avec ceux de 5.4 à 5.6, regroupés pour ne pas garder le verrou de la machine.
 
 - [ ] ⏳ 5.4 Ajouter à la barre du viewport le sélecteur de mode et le champ d'arguments, lus et écrits par `EditorPlayOptionsStore`.
   - Dépend de : 5.3.

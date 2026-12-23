@@ -1,5 +1,7 @@
 using CasaEngine.Core.Logging;
+using CasaEngine.Editor.History;
 using CasaEngine.Editor.PlayMode;
+using CasaEngine.Editor.ViewportHandles;
 using CasaEngine.EditorServices;
 using CasaEngine.EditorServices.PlayMode;
 using CasaEngine.Framework.Application;
@@ -401,6 +403,55 @@ public sealed class EditorHostedPlaySessionTests : IDisposable
         Assert.True(_service.TryStopPlay());
         Assert.Equal("Other", _rig.Manager.CurrentWorld.Name);
         Assert.NotEmpty(_rig.Manager.CurrentWorld.Entities);
+    }
+
+    [Fact]
+    public void ClosingTheEditorDuringASession_EndsTheGame_ThenClearsTheEditedWorld()
+    {
+        var played = Play(GameStartMode.FullGame);
+        _logger.Infos.Clear();
+
+        EditorPlaySessionController.CloseWorlds(_controller, _rig.Game);
+
+        Assert.Equal(1, Assert.Single(_instances).Shutdowns);
+        Assert.Empty(played.Entities);
+        Assert.Empty(_edited.Entities);
+        Assert.Null(_rig.Game.Host);
+        Assert.Null(_controller.HeldEditWorld);
+        Assert.Empty(_logger.Errors);
+        Assert.Equal(
+            [$"{EditorWorldSleepService.ClosedWorldTracePrefix}play world 'Other'.", $"{EditorWorldSleepService.ClosedWorldTracePrefix}edit world 'Edited'."],
+            _logger.Infos.Where(info => info.StartsWith(EditorWorldSleepService.ClosedWorldTracePrefix, StringComparison.Ordinal)));
+    }
+
+    [Fact]
+    public void TheGesture_ThenTheScripts_ThenTheCopy_ThenTheStartOfTheGame()
+    {
+        // The order of GameEditor.StartPlayMode; HandleEditingLifecycleTests checks that the gesture goes before the scripts.
+        var steps = new List<string>();
+        _onStart = _ => steps.Add($"start, held at {X(_controller.HeldEditWorld)}");
+        var lifecycle = new HandleEditingLifecycle(new EditorHistoryService(), new PendingSharedAssetEdits());
+
+        Assert.False(lifecycle.TryStartPlay(() => false, () => _service.TryStartPlay()));
+        Assert.Empty(_instances);
+        Assert.Equal(EditorPlayModeState.Editing, _service.State);
+        Assert.Same(_edited, _rig.Manager.CurrentWorld);
+        Assert.False(_edited.IsAsleep);
+
+        Assert.True(lifecycle.TryStartPlay(
+            () =>
+            {
+                Assert.Empty(_instances);
+                Hero(_edited).RootComponent.LocalPosition = new Vector3(6, 0, 0);
+                steps.Add("scripts");
+                return true;
+            },
+            () => _service.TryStartPlay()));
+        _rig.UpdateWorld();
+
+        Assert.Equal(["scripts", "start, held at 6"], steps);
+        Assert.Equal(6f, X(_rig.Manager.CurrentWorld));
+        Assert.True(_service.TryStopPlay());
     }
 
     [Fact]

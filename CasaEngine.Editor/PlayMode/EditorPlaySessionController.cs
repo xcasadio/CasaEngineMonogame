@@ -24,11 +24,10 @@ internal sealed class EditorPlaySessionController : IEditorPlaySessionController
     private readonly Func<GameStartMode, EditorGameHost> _hostFactory;
     private EditorGameHost _host;
     private World _editWorld;
-    private World _playWorld;
     private float _timeScaleBeforePause = 1f;
 
     /// <summary>The world the game shows now, or null: no session runs, or its first world is not loaded by name yet.</summary>
-    public World PlayWorld => _host != null ? _gameProvider()?.GameManager.CurrentWorld : _playWorld;
+    public World PlayWorld => _host != null ? _gameProvider()?.GameManager.CurrentWorld : null;
 
     /// <summary>The host of the running session, or null.</summary>
     internal EditorGameHost Host => _host;
@@ -41,9 +40,10 @@ internal sealed class EditorPlaySessionController : IEditorPlaySessionController
 
     /// <param name="gameProvider">Gives the game the editor hosts, or null.</param>
     /// <param name="hostFactory">Makes the host of a session, before anything changes in the view that shows the game.</param>
-    public EditorPlaySessionController(Func<CasaEngineGame> gameProvider, Func<GameStartMode, EditorGameHost> hostFactory = null)
+    public EditorPlaySessionController(Func<CasaEngineGame> gameProvider, Func<GameStartMode, EditorGameHost> hostFactory)
     {
         ArgumentNullException.ThrowIfNull(gameProvider);
+        ArgumentNullException.ThrowIfNull(hostFactory);
         _gameProvider = gameProvider;
         _hostFactory = hostFactory;
     }
@@ -63,11 +63,6 @@ internal sealed class EditorPlaySessionController : IEditorPlaySessionController
         {
             Logs.WriteWarning("Play mode: no world is loaded in the editor runtime.");
             return false;
-        }
-
-        if (_hostFactory == null)
-        {
-            return StartSessionWithoutHost(game, game.GameManager.CurrentWorld);
         }
 
         if (EditorGameSessionService.HasPendingWorld(game))
@@ -144,26 +139,6 @@ internal sealed class EditorPlaySessionController : IEditorPlaySessionController
         game.GameManager.SetWorldToLoad(firstWorld);
     }
 
-    // The session as it was before the host exists; the editor gives a host from task 5.3.
-    private bool StartSessionWithoutHost(CasaEngineGame game, World editWorld)
-    {
-        var playWorld = EditorWorldPlaySnapshot.CreatePlayWorld(editWorld);
-        _editWorld = editWorld;
-        _playWorld = playWorld;
-
-        // The edit world sleeps from the moment it is set aside, before the play world takes its place: only one world
-        // has an active listener, and the voices and registrations of the edit world are given back.
-        EditorWorldSleepService.Sleep(editWorld);
-
-        game.ExecutionPolicy = GameplayExecutionPolicies.EditorSimulation;
-        game.GameManager.TimeScale = 1f;
-        game.GameManager.SetWorldToLoad(_playWorld);
-
-        Logs.WriteInfo($"Play mode started on world '{_playWorld.Name}'.");
-        SessionStarted?.Invoke();
-        return true;
-    }
-
     /// <summary>
     /// Ends the game and gives the editor back what it had: each step is tried, a failure is logged and the next one runs.
     /// </summary>
@@ -171,7 +146,6 @@ internal sealed class EditorPlaySessionController : IEditorPlaySessionController
     {
         if (_host == null)
         {
-            StopSessionWithoutHost();
             return;
         }
 
@@ -197,9 +171,7 @@ internal sealed class EditorPlaySessionController : IEditorPlaySessionController
     /// <summary>The sounds, the worlds, the instance and the services of the game; never the edit world.</summary>
     private static void EndGame(CasaEngineGame game, World editWorld)
     {
-        // Every game sound dies with the session, including the ones no world owns.
-        // The Editor bus is spared: an asset preview must survive Stop.
-        Try("stop the sounds", () => game.AudioSystemComponent?.Service.StopAllExceptBus(AudioBusNames.Editor));
+        StopSounds(game);
 
         // The start failed before the edit world was set aside: the end of the session would clear it.
         if (ReferenceEquals(game.GameManager.CurrentWorld, editWorld))
@@ -211,6 +183,11 @@ internal sealed class EditorPlaySessionController : IEditorPlaySessionController
         EditorGameSessionService.End(game);
     }
 
+    // Every game sound dies with the session, including the ones no world owns.
+    // The Editor bus is spared: an asset preview must survive Stop.
+    private static void StopSounds(CasaEngineGame game)
+        => Try("stop the sounds", () => game.AudioSystemComponent?.Service.StopAllExceptBus(AudioBusNames.Editor));
+
     private static void Try(string step, Action action)
     {
         try
@@ -220,49 +197,6 @@ internal sealed class EditorPlaySessionController : IEditorPlaySessionController
         catch (Exception exception)
         {
             Logs.WriteError($"Play mode stop, could not {step}: {exception}");
-        }
-    }
-
-    private void StopSessionWithoutHost()
-    {
-        var game = _gameProvider();
-        try
-        {
-            // Every game sound dies with the session, including the ones no world owns.
-            // The Editor bus is spared: an asset preview must survive Stop.
-            game?.AudioSystemComponent?.Service.StopAllExceptBus(AudioBusNames.Editor);
-            _playWorld?.Clear();
-        }
-        finally
-        {
-            if (game != null)
-            {
-                game.GameManager.TimeScale = 1f;
-                game.ExecutionPolicy = GameplayExecutionPolicies.EditorPreview;
-            }
-
-            // The edit world wakes after the play world was cleared (its listener is gone), then it is current again.
-            // Restoring runs even if waking fails.
-            try
-            {
-                if (_editWorld != null)
-                {
-                    EditorWorldSleepService.Wake(_editWorld);
-                }
-            }
-            finally
-            {
-                if (game != null && _editWorld != null)
-                {
-                    game.GameManager.RestoreWorld(_editWorld);
-                }
-            }
-
-            _playWorld = null;
-            _editWorld = null;
-
-            Logs.WriteInfo("Play mode stopped, edit world restored.");
-            SessionStopped?.Invoke();
         }
     }
 
@@ -279,11 +213,6 @@ internal sealed class EditorPlaySessionController : IEditorPlaySessionController
             return (controller._editWorld, gameManager?.CurrentWorld);
         }
 
-        if (controller?._playWorld != null && controller._editWorld != null)
-        {
-            return (controller._editWorld, controller._playWorld);
-        }
-
         return (gameManager?.CurrentWorld, null);
     }
 
@@ -292,14 +221,24 @@ internal sealed class EditorPlaySessionController : IEditorPlaySessionController
         => GetWorldsToClose(this, gameManager);
 
     /// <summary>
-    /// Forgets the worlds held for the session without waking or restoring anything: the editor has just cleared them when it
-    /// closes, so a later stop finds nothing to restore.
+    /// Ends the session, if one runs, and clears the worlds of the editor, which closes (ADR-0259): the game ends as on Stop, then
+    /// the edit world is cleared without waking. A later stop finds nothing to restore.
     /// </summary>
-    internal void ReleaseWorlds()
+    internal static void CloseWorlds(EditorPlaySessionController controller, CasaEngineGame game)
     {
-        _playWorld = null;
-        _editWorld = null;
-        _host = null;
+        var (editWorld, playWorld) = GetWorldsToClose(controller, game?.GameManager);
+        if (controller?._host != null)
+        {
+            // One line of the log per world cleared, as without a session.
+            StopSounds(game);
+            EditorWorldSleepService.CloseWorlds(null, playWorld);
+            EditorGameSessionService.DetachCurrentWorld(game);
+            EndGame(game, editWorld);
+            controller._host = null;
+            controller._editWorld = null;
+        }
+
+        EditorWorldSleepService.CloseWorlds(editWorld, null);
     }
 
     public void SetPaused(bool paused)
