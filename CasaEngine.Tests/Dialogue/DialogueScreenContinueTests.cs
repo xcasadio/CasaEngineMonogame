@@ -165,11 +165,25 @@ public sealed class DialogueScreenContinueTests
         var screen = Open(charactersPerSecond: 10f);
         _service.ShowLine(new DialogueLine("A line typed slowly."));
         Step();
-        _stack.PushBuilt(new TopScreen(_desktop));
+        _stack.PushBuilt(new TopScreen(_desktop, UILayer.Modal));
 
         Press();
 
         Assert.True(screen.IsRevealing);
+    }
+
+    [Fact]
+    public void AScreenOfALowerLayerPushedAfterTheBox_DoesNotTakeThePress()
+    {
+        // A HUD pushed after the modal box (the demos' help panel) is the last of the stack, not the top of the highest layer.
+        var screen = Open(charactersPerSecond: 10f);
+        _service.ShowLine(new DialogueLine("A line typed slowly."));
+        Step();
+        _stack.PushBuilt(new TopScreen(_desktop, UILayer.HUD));
+
+        Press();
+
+        Assert.False(screen.IsRevealing);
     }
 
     [Fact]
@@ -300,18 +314,21 @@ public sealed class DialogueScreenContinueTests
         UIRoot.RunFrame(_desktop, navigation, _stack, new GameTime(TimeSpan.FromMilliseconds(16 * _frame), TimeSpan.FromMilliseconds(16)));
     }
 
-    /// <summary>A screen above the box, which is not a submit handler.</summary>
+    /// <summary>A screen pushed after the box, which is not a submit handler.</summary>
     private sealed class TopScreen : XamlUIScreenBase
     {
-        public TopScreen(MGDesktop desktop)
+        private readonly UILayer _layer;
+
+        public TopScreen(MGDesktop desktop, UILayer layer)
             : base(XamlDocumentSource.FromString(
                 """<Window xmlns="clr-namespace:MGUI.Core.UI.XAML;assembly=MGUI.Core" Left="0" Top="0" Width="10" Height="10" />""",
                 "top-screen.xaml"))
         {
+            _layer = layer;
             BuildWindow(desktop);
         }
 
-        public override UILayer Layer => UILayer.Modal;
+        public override UILayer Layer => _layer;
 
         protected override void OnWindowLoaded(MGWindow window)
         {

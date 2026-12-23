@@ -363,14 +363,16 @@ par `UIRoot.RunFrame`, courbe inconnue, aucune allocation).
 ## 8. Démo
 
 `CasaEngine.Demos`, thème UI, « World-Anchored Dialogue Demo » (`CasaEngine.Demos/Demos/WorldDialogueDemo.cs`) : un
-personnage marche ; la bulle est ancrée au-dessus de sa tête avec une queue à gauche, dans la police bitmap
-`dialogue-block` (`Content/Fonts/`, générée par `make-dialogue-block.ps1` depuis les glyphes du sample pixel, à l'échelle
-2), tapée à 24 caractères par seconde avec `[speed]` et `[pause]`, ouverte et fermée avec une animation. Espace montre
-toute la ligne, continue, ferme ou rouvre la bulle ; Tab ouvre un menu écrit en code (`WorldDialogueMenuScreen`) qui
-déclare une navigation verticale, suspendue pendant son fondu d'entrée. La bulle étant modale, le moteur réserve le
-clavier à l'UI pendant qu'elle est ouverte : la démo lit Espace sur les périphériques. L'app des démos n'a pas de
-configuration d'entrée de l'UI : la navigation par flèches, donc la restriction verticale, n'y est pas active ; le menu
-affiche ce qu'il déclare.
+personnage marche dans un monde de 320 × 224 en `LayeredIntegerFit` (ADR-0333), avec `ScaleUI` ; la fenêtre s'ouvre à
+960 × 672 (k = 3). La bulle est ancrée au-dessus de sa tête avec une queue à gauche, dessinée à k (§6, ADR-0365), dans la
+police bitmap `dialogue-pixel` (`Content/Fonts/`, générée par `make-dialogue-block.ps1 -Scale 1 -FontName dialogue-pixel`
+depuis les glyphes du sample pixel, une cellule par pixel de conception), tapée à 24 caractères par seconde avec `[speed]`
+et `[pause]`, ouverte et fermée avec une animation. Entrée, Espace ou A (`Submit` du mapping d'entrée de l'UI des démos,
+`Content/demos-ui-input.buttonsMapping`) montre toute la ligne, continue ou ferme la bulle (§9) : la démo ne lit aucun
+périphérique pour elle, elle répond à `ContinueRequested`. Bulle fermée, l'action de jeu `WorldDialogue.Advance` (Espace)
+la rouvre. Agrandir la fenêtre change k, décor et bulle ensemble (1280 × 896 : k = 4). Tab ouvre un menu écrit en code
+(`WorldDialogueMenuScreen`, qui ne suit pas l'échelle) ; il déclare une navigation verticale, suspendue pendant son fondu
+d'entrée, active maintenant que l'app des démos a un mapping d'entrée de l'UI.
 
 ---
 
@@ -387,7 +389,8 @@ screen.Closed += (_, _) => uiView.RemoveScreen(screen);
 IDisposable binding = DialogueScreenYarnBinding.ContinueWith(screen, runner);
 ```
 
-- **Règle.** Quand la boîte est l'écran du dessus, n'affiche pas de choix et ne s'ouvre ni ne se ferme, un appui sur
+- **Règle.** Quand la boîte est l'écran du dessus (le dernier poussé de la couche la plus haute : un HUD poussé après
+  elle ne la masque pas), n'affiche pas de choix et ne s'ouvre ni ne se ferme, un appui sur
   `Submit` (jamais une répétition) est consommé par elle : pendant la frappe, il montre toute la ligne ; sur une ligne
   entière, il lève `ContinueRequested`, ou ferme la boîte (`Close()`, avec son animation) si personne n'y est abonné. Un
   appui fait une seule chose. Avec des choix, l'appui va au choix qui a le focus, comme avant ; pendant l'ouverture et la

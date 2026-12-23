@@ -8,7 +8,7 @@ Décrire comment le joueur avance la boîte de dialogue du moteur par l'action d
 
 ### Requirement: Action « continuer » consommée par la boîte
 
-Quand le projet nomme un mapping d'UI, que la boîte de dialogue est l'écran du dessus de sa vue, qu'elle n'affiche pas de choix et que sa navigation n'est pas suspendue, un appui sur l'action d'UI `Submit` SHALL être consommé par la boîte : il n'atteint ni le bureau de l'UI ni un autre écran. Un appui tenu ou répété SHALL ne compter qu'une fois.
+Quand le projet nomme un mapping d'UI, que la boîte de dialogue est l'écran du dessus de sa vue (le dernier poussé de la couche la plus haute), qu'elle n'affiche pas de choix et que sa navigation n'est pas suspendue, un appui sur l'action d'UI `Submit` SHALL être consommé par la boîte : il n'atteint ni le bureau de l'UI ni un autre écran. Un appui tenu ou répété SHALL ne compter qu'une fois.
 
 #### Scenario: Appui pendant la frappe
 
@@ -37,8 +37,13 @@ Quand le projet nomme un mapping d'UI, que la boîte de dialogue est l'écran du
 
 #### Scenario: Boîte qui n'est pas l'écran du dessus
 
-- **WHEN** un autre écran est au-dessus de la boîte et que le joueur appuie sur `Submit`
+- **WHEN** un autre écran de la même couche ou d'une couche plus haute est poussé après la boîte et que le joueur appuie sur `Submit`
 - **THEN** la boîte ne réagit pas
+
+#### Scenario: Écran d'une couche plus basse poussé après la boîte
+
+- **WHEN** un écran de la couche HUD est poussé après la boîte modale et que le joueur appuie sur `Submit` pendant la frappe
+- **THEN** la boîte montre toute la ligne
 
 ### Requirement: Option de désactivation
 

@@ -55,6 +55,9 @@
 #begin demos-input.buttonsMapping
 /copy:demos-input.buttonsMapping
 
+#begin demos-ui-input.buttonsMapping
+/copy:demos-ui-input.buttonsMapping
+
 #begin EditorWorld/EditorWorld.world
 /copy:EditorWorld/EditorWorld.world
 
@@ -84,6 +87,12 @@
 
 #begin Fonts/dialogue-block.png
 /copy:Fonts/dialogue-block.png
+
+#begin Fonts/dialogue-pixel.fnt
+/copy:Fonts/dialogue-pixel.fnt
+
+#begin Fonts/dialogue-pixel.png
+/copy:Fonts/dialogue-pixel.png
 
 #begin Maps/map_1_1.tileMap
 /copy:Maps/map_1_1.tileMap

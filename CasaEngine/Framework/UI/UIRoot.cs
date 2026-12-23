@@ -126,13 +126,34 @@ public sealed class UIRoot : IUIViewRuntime
 
     /// <summary>
     /// What <see cref="UINavigationInput.SubmitOrCancelActionPressed"/> does here: the screen at the top skips its videos
-    /// (<see cref="SkipVideosOfTopScreen(ScreenStack)"/>), then, for <see cref="InputAction.Submit"/>, acts on it when it is an
-    /// <see cref="IUIScreenSubmitHandler"/> (ADR-0364). Apart from the instance so that a test runs this very code.
+    /// (<see cref="SkipVideosOfTopScreen(ScreenStack)"/>), then, for <see cref="InputAction.Submit"/>, the screen at the top of
+    /// the highest layer acts on it when it is an <see cref="IUIScreenSubmitHandler"/> (ADR-0364). Apart from the instance so
+    /// that a test runs this very code.
     /// </summary>
     /// <returns>True when the press is consumed.</returns>
     internal static bool HandleSubmitOrCancel(ScreenStack screenStack, InputAction action)
         => SkipVideosOfTopScreen(screenStack)
-           || action == InputAction.Submit && screenStack.Top is IUIScreenSubmitHandler handler && handler.HandleSubmit();
+           || action == InputAction.Submit && TopOfHighestLayer(screenStack) is IUIScreenSubmitHandler handler && handler.HandleSubmit();
+
+    /// <summary>
+    /// The screen of the highest <see cref="UILayer"/>, the last pushed among those of that layer; null for an empty stack. A
+    /// modal dialogue box stays the one that gets <c>Submit</c> when a screen of a lower layer, such as a HUD, is pushed after
+    /// it. Allocation-free.
+    /// </summary>
+    internal static IUIScreen TopOfHighestLayer(ScreenStack screenStack)
+    {
+        IReadOnlyList<IUIScreen> screens = screenStack.Screens;
+        IUIScreen top = null;
+        for (int i = screens.Count - 1; i >= 0; i--)
+        {
+            if (top == null || screens[i].Layer > top.Layer)
+            {
+                top = screens[i];
+            }
+        }
+
+        return top;
+    }
 
     /// <summary>
     /// What <see cref="UINavigationInput.SubmitOrCancelPressed"/> does here: the screen at the top, when it is a

@@ -20,7 +20,7 @@ How modern engines do it:
 ## Decision
 
 - `UINavigationInput` gets a second hook, `SubmitOrCancelActionPressed` (`Func<InputAction, bool>`), called after `SubmitOrCancelPressed` with the action; the first one is kept (O6 (a)).
-- `UIRoot` sets that hook: the videos of the top screen first, as before, then, for `Submit`, the top screen when it implements the optional public interface `IUIScreenSubmitHandler` (`bool HandleSubmit()`).
+- `UIRoot` sets that hook: the videos of the top screen first, as before, then, for `Submit`, the screen at the top of the highest layer (the last pushed of the highest `UILayer`) when it implements the optional public interface `IUIScreenSubmitHandler` (`bool HandleSubmit()`). `ScreenStack.Top` is the last pushed whatever its layer: the demos push their HUD help panel after a modal box, which must still get the press.
 - `DialogueScreen` implements it, governed by `ContinueOnSubmit` (true by default, O1 (a)). It consumes the press only when it is the top screen, shows no choice and does not animate (O9 (a)): a press while typing shows the whole line; on a whole line it raises `ContinueRequested` when the event has a subscriber, and closes itself (`Close`, with its animation) otherwise. One press does one thing.
 - `DialogueScreen.Closed` is raised each time the box asks to close: at the end of its closing animation, at once without one, or when its window is closed. The action given to the constructor stays.
 - `DialogueScreenYarnBinding.ContinueWith(screen, runner)` subscribes `ContinueRequested` to `YarnDialogueRunner.Continue` and closes the box when the dialogue is over (O5 (a)); `DialogueScreen` does not depend on Yarn.

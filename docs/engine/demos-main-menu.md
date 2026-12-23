@@ -127,8 +127,12 @@ public override IReadOnlyList<DemoControl> Controls { get; } = new DemoControl[]
 - Nothing is read while the window is inactive.
 - While a demo shows a modal screen (the pause menu of the UI overlay demo), the engine routes the keyboard to that
   screen only, so the demo's actions do not answer. The three actions of the app (back to the menu, help, launch) take
-  their key and button from the same file but read the devices themselves, so that leaving a demo always works. The
-  World-Anchored Dialogue Demo reads its advance action the same way, because its dialogue bubble is modal.
+  their key and button from the same file but read the devices themselves, so that leaving a demo always works.
+- The UI of the demos reads its navigation from a UI input mapping, `Content/demos-ui-input.buttonsMapping`, named by
+  `UIInputMapping` in `Content/DemosGame.json` (ADR-0080). It binds what MGUI reads on its own without one: Enter, Space and
+  A submit; Escape, B and Back cancel; the arrows, the D-pad and the left stick move; Apps and X open a context menu; the
+  shoulders and the triggers. The modal dialogue bubble of the World-Anchored Dialogue Demo goes on with its `Submit`
+  (ADR-0364), so that demo reads no device for it.
 - A key in the file is a key position on a US QWERTY keyboard, read on the active layout (ADR-0096): `W` is the key
   above `S` whatever it types, `Z` on AZERTY. The sheets, the help panel and the text overlays of the Audio, Animation
   blend and Animation IK demos name the key of the active layout.

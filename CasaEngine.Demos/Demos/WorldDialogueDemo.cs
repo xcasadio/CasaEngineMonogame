@@ -2,15 +2,16 @@ using System;
 using System.Collections.Generic;
 using CasaEngine.Engine.Primitives.ThreeD;
 using CasaEngine.Framework.Application;
+using CasaEngine.Framework.Configuration.Project;
 using CasaEngine.Framework.Dialogue.Runtime;
 using CasaEngine.Framework.Dialogue.UI;
 using CasaEngine.Framework.Dialogue.Yarn;
 using CasaEngine.Framework.Rendering.Models;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
+using CasaEngine.Framework.Scene.World;
 using CasaEngine.Framework.UI;
 using Microsoft.Xna.Framework;
-using Microsoft.Xna.Framework.Input;
 
 namespace CasaEngine.Demos.Demos;
 
@@ -19,12 +20,22 @@ namespace CasaEngine.Demos.Demos;
 /// screen with a tail, types its line in a bitmap font at a speed in characters per second, slows down and pauses where
 /// the line's markup says so, opens and closes with an animation, and a menu written in code declares a vertical
 /// navigation, suspended while it fades in.
+/// <para/>
+/// The world is drawn at a design resolution of 320 x 224 in the layered mode (ADR-0333), with <c>ScaleUI</c>: the bubble
+/// follows the whole factor of the view (ADR-0365), and goes on with the UI submit action of the demos' UI input mapping
+/// (ADR-0364), so the demo reads no device for it.
 /// </summary>
 public sealed class WorldDialogueDemo : Demo
 {
-    // Content/Fonts/dialogue-block.fnt, in Content/AssetInfos.json.
-    private static readonly Guid FontAssetId = new("b68d658b-e747-442d-a269-320e654bef4e");
-    private const string FontFamily = "dialogue-block";
+    // Content/Fonts/dialogue-pixel.fnt, in Content/AssetInfos.json: a cell of a glyph per design pixel.
+    private static readonly Guid FontAssetId = new("c7ae2471-088a-4d5d-b7d7-e9f30ce82975");
+    private const string FontFamily = "dialogue-pixel";
+
+    // 960 x 672 is k = 3 of the design resolution. Resizing the window changes k (1280 x 896 is k = 4).
+    private const int VirtualWidth = 320;
+    private const int VirtualHeight = 224;
+    private const int WindowWidth = 960;
+    private const int WindowHeight = 672;
     private const float WalkSpeed = 1.2f;
     private const float WalkHalfLength = 4f;
 
@@ -32,7 +43,7 @@ public sealed class WorldDialogueDemo : Demo
     {
         "Hello! I am walking, and this bubble follows me.",
         "I can talk [speed=6]very slowly[/speed], [pause=1/]wait a little, and go on at my usual speed.",
-        "Press the key once to show the whole line at once, again to go on. The next one closes the bubble.",
+        "Press Enter or Space once to show the whole line at once, again to go on. The next press closes the bubble.",
     };
 
     private CasaEngineGame? _game;
@@ -47,18 +58,22 @@ public sealed class WorldDialogueDemo : Demo
     private bool _isBubbleShown;
     private bool _isMenuShown;
     private int _lineIndex;
-    private bool _wasAdvanceDown;
+    private VirtualResolutionSettings? _previousVirtualResolution;
+    private DisplaySettings _previousDisplay;
+    private bool _hasPreviousDisplay;
 
     public override string Title => "World-Anchored Dialogue Demo";
 
     public override string Description =>
-        "A dialogue bubble above a walking character: it follows him on screen with a tail, types its line in a bitmap " +
-        "font, slows down and pauses where the line says so, and opens and closes with an animation. A menu written in " +
+        "A dialogue bubble above a walking character, in a pixel world of 320 x 224 drawn at a whole factor: the bubble " +
+        "follows him on screen with a tail at the same factor, types its line in a bitmap font, slows down and pauses where " +
+        "the line says so, opens and closes with an animation, and goes on with the UI submit action. A menu written in " +
         "code navigates vertically and waits while it fades in.";
 
     public override IReadOnlyList<DemoControl> Controls { get; } = new DemoControl[]
     {
-        DemoControl.ForActions("show the whole line, go on, close or open the bubble (menu closed)", "WorldDialogue.Advance"),
+        new("Enter, Space or A", "show the whole line, go on, or close the bubble (the UI submit action)"),
+        DemoControl.ForActions("open the bubble again (bubble and menu closed)", "WorldDialogue.Advance"),
         DemoControl.ForActions("open or close the menu written in code (bubble closed)", "WorldDialogue.Menu"),
         new("Mouse", "press the menu's buttons: nothing happens while it fades in"),
     };
@@ -66,16 +81,44 @@ public sealed class WorldDialogueDemo : Demo
     public override IReadOnlyList<string> Highlights { get; } = new[]
     {
         "The bubble stays above the character's head while he walks, and inside the screen.",
+        "The bubble is drawn at the factor of the scene; resize the window and both follow.",
         "The second line slows down on two words, then waits one second.",
         "While the bubble or the menu opens, a click does nothing.",
     };
 
     public override string DocumentationPath => "docs/engine/dialogue-choices-and-bitmap-fonts.md";
 
+    /// <summary>A world in the layered mode at the design resolution (ADR-0333): 3D at the native resolution, a whole factor.</summary>
+    public override World CreateWorld(CasaEngineGame game)
+        => new()
+        {
+            VirtualResolution = new VirtualResolutionSettings
+            {
+                Width = VirtualWidth,
+                Height = VirtualHeight,
+                Mode = VirtualResolutionMode.LayeredIntegerFit,
+            },
+        };
+
     public override void Initialize(CasaEngineGame game)
     {
         _game = game;
         var world = game.GameManager.CurrentWorld;
+
+        // The demos have no virtual resolution; this one takes ScaleUI from the project, which the world's block composes with
+        // (ADR-0087). Put back in Clean, with the window size.
+        _previousVirtualResolution = game.RuntimeContext.ProjectSettings.VirtualResolution;
+        game.RuntimeContext.ProjectSettings.VirtualResolution = new VirtualResolutionSettings
+        {
+            Width = VirtualWidth,
+            Height = VirtualHeight,
+            ScaleUI = true,
+        };
+        _previousDisplay = game.GetDisplaySettings();
+        _hasPreviousDisplay = true;
+        game.ApplyDisplaySettings(
+            new DisplaySettings(WindowWidth, WindowHeight, false, _previousDisplay.IsVSyncEnabled),
+            persistToProjectSettings: false);
 
         var ground = new Entity { Name = "Ground" };
         var groundMesh = new StaticModelComponent();
@@ -106,7 +149,8 @@ public sealed class WorldDialogueDemo : Demo
 
     public override void InitializeCamera(CameraComponent camera)
     {
-        DemoCameraFraming.Frame(camera, new Vector3(0f, 3.5f, 9f), new Vector3(0f, 1.2f, 0f));
+        // The character low in the frame: the bubble, at the factor of the view, needs the room above his head.
+        DemoCameraFraming.Frame(camera, new Vector3(0f, 3.4f, 10f), new Vector3(0f, 2.6f, 0f));
 
         var view = GetUIView();
         if (_game == null || _walker == null || view == null)
@@ -126,11 +170,13 @@ public sealed class WorldDialogueDemo : Demo
             Anchor = DialogueAnchor.OnEntity(_walker, new Vector3(0f, 2.1f, 0f)),
             TailSide = DialogueTailSide.Left,
             Pivot = new Vector2(0.08f, 1f),
-            MinWidth = 200,
-            MaxWidth = 460,
+            // Pixels of the box, design pixels here: drawn at the factor of the view.
+            MinWidth = 80,
+            MaxWidth = 170,
             OpenAnimation = new DialogueWindowAnimation { DurationSeconds = 0.35, Scale = 0.2f, Opacity = 0f, Easing = "BackOut" },
             CloseAnimation = new DialogueWindowAnimation { DurationSeconds = 0.25, Scale = 0.6f, Opacity = 0f, Easing = "CubicIn" },
         };
+        _bubble.ContinueRequested += OnContinueRequested;
         _menu = new WorldDialogueMenuScreen(CloseMenu);
 
         OpenBubble();
@@ -140,16 +186,12 @@ public sealed class WorldDialogueDemo : Demo
     {
         Walk((float)gameTime.ElapsedGameTime.TotalSeconds);
 
-        // Read from the devices: while the modal bubble is open, the engine hands the keyboard to it alone, and the bubble
-        // has no input of its own (the game decides when to skip or go on).
-        bool isAdvanceDown = _game != null && _game.IsActive
-            && DemoInput.IsBoundDown(_game, "WorldDialogue.Advance", Keyboard.GetState(), GamePad.GetState(PlayerIndex.One));
-        if (isAdvanceDown && !_wasAdvanceDown)
+        // While the modal bubble is open the game reads no key: the bubble goes on with the UI submit action itself (ADR-0364)
+        // and asks for what follows (OnContinueRequested). Closed, the gameplay action opens it again.
+        if (!_isBubbleShown && !_isMenuShown && DemoInput.WasPressed(_game, "WorldDialogue.Advance"))
         {
-            Advance();
+            OpenBubble();
         }
-
-        _wasAdvanceDown = isAdvanceDown;
 
         if (DemoInput.WasPressed(_game, "WorldDialogue.Menu") && !_isBubbleShown && _menu != null)
         {
@@ -186,9 +228,19 @@ public sealed class WorldDialogueDemo : Demo
             }
         }
 
+        if (_bubble != null)
+        {
+            _bubble.ContinueRequested -= OnContinueRequested;
+        }
+
         _bubble?.Dispose();
         _menu?.Dispose();
         _fontHold?.Dispose();
+        if (_game != null)
+        {
+            RestoreDisplay(_game);
+        }
+
         _bubble = null;
         _menu = null;
         _fontHold = null;
@@ -200,29 +252,29 @@ public sealed class WorldDialogueDemo : Demo
         _isMenuShown = false;
     }
 
-    // Space: shows the whole line while it is typed, goes on to the next line, closes the bubble after the last one, or
-    // opens it again. Nothing while the menu is open: Space presses its focused button.
-    private void Advance()
+    /// <summary>Puts back the project's virtual resolution and the window size this demo changed.</summary>
+    private void RestoreDisplay(CasaEngineGame game)
     {
-        if (_bubble == null || _service == null || _isMenuShown)
+        game.RuntimeContext.ProjectSettings.VirtualResolution = _previousVirtualResolution;
+        _previousVirtualResolution = null;
+        if (!_hasPreviousDisplay)
         {
             return;
         }
 
-        if (!_isBubbleShown)
+        _hasPreviousDisplay = false;
+        var current = game.GetDisplaySettings();
+        if (current.Width != _previousDisplay.Width || current.Height != _previousDisplay.Height)
         {
-            OpenBubble();
-            return;
+            game.ApplyDisplaySettings(_previousDisplay, persistToProjectSettings: false);
         }
+    }
 
-        if (_bubble.IsOpening || _bubble.IsClosing)
+    // The bubble asks for what follows a whole line (ADR-0364): the next line, or the end of the bubble after the last one.
+    private void OnContinueRequested(object? sender, EventArgs e)
+    {
+        if (_bubble == null || _service == null)
         {
-            return;
-        }
-
-        if (_bubble.IsRevealing)
-        {
-            _bubble.CompleteReveal();
             return;
         }
 
