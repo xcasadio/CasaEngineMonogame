@@ -247,14 +247,16 @@ public class TargetGroupCameraComponent : EntityComponent
     public bool RemoveTarget(Entity entity)
     {
         ArgumentNullException.ThrowIfNull(entity);
-        int index = FindTarget(entity);
-        if (index < 0)
+
+        //  Until the next pose, an entity can be there twice: given by code, and by a name not looked up yet.
+        bool isRemoved = false;
+        for (int index = FindTarget(entity); index >= 0; index = FindTarget(entity))
         {
-            return false;
+            _targets.RemoveAt(index);
+            isRemoved = true;
         }
 
-        _targets.RemoveAt(index);
-        return true;
+        return isRemoved;
     }
 
     /// <summary>Changes the radius of a target. False when the entity is not in the group.</summary>
@@ -337,10 +339,7 @@ public class TargetGroupCameraComponent : EntityComponent
         _registeredSystems = null;
         _isBlendRequested = false;
         _framed.Clear();
-        if (Owner?.GetComponent<PerspectiveCameraComponent>() is { } camera)
-        {
-            EndBlend(camera, Owner.GetComponent<OrbitCameraComponent>());
-        }
+        EndBlend(Owner?.GetComponent<PerspectiveCameraComponent>(), Owner?.GetComponent<OrbitCameraComponent>());
 
         base.OnDisable();
     }
@@ -403,8 +402,11 @@ public class TargetGroupCameraComponent : EntityComponent
         {
             if (_hasPose)
             {
-                //  The camera keeps its pose, and joins the next target from there.
-                _isBlendRequested = false;
+                WaitForTarget(orbit);
+            }
+            else
+            {
+                EndBlend(camera, orbit);
             }
 
             return;
@@ -451,6 +453,35 @@ public class TargetGroupCameraComponent : EntityComponent
         if (isCut)
         {
             camera.ResetInterpolation();
+        }
+    }
+
+    /// <summary>
+    /// The group is empty: the camera keeps its pose and joins the next target from there. The orbit is free meanwhile. When a
+    /// blend was playing, the orbit takes the angles shown, so that a write of the game does not jump to the final ones.
+    /// </summary>
+    private void WaitForTarget(OrbitCameraComponent orbit)
+    {
+        _isBlendRequested = false;
+        if (orbit.IsPoseHeld)
+        {
+            orbit.IsPoseHeld = false;
+            orbit.Yaw = _shown.Yaw;
+            orbit.Pitch = _shown.Pitch;
+        }
+
+        _shown = new OrbitPose(orbit.Target, orbit.Distance, orbit.Yaw, orbit.Pitch, _shown.FieldOfView);
+        if (_isBlending)
+        {
+            //  What is left of the blend starts from here.
+            _blendStart = _shown;
+            _blendYawTurn = 0f;
+            _blendDuration -= (float)_blendElapsed;
+            _blendElapsed = 0d;
+        }
+        else
+        {
+            LandOn(orbit.Target, orbit.Distance);
         }
     }
 
@@ -504,7 +535,10 @@ public class TargetGroupCameraComponent : EntityComponent
         if (_ownsFieldOfView)
         {
             _ownsFieldOfView = false;
-            camera.FieldOfView = _settledFieldOfView;
+            if (camera != null)
+            {
+                camera.FieldOfView = _settledFieldOfView;
+            }
         }
     }
 

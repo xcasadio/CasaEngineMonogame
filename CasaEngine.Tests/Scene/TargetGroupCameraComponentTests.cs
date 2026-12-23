@@ -204,6 +204,9 @@ public sealed class TargetGroupCameraComponentTests : IDisposable
         Assert.True(rig.Group.SetTargetRadius(first, 3f));
         Assert.True(rig.Group.RemoveTarget(second));
         Assert.False(rig.Group.RemoveTarget(second));
+        rig.Group.SetNamedTargets([new("A", 3f), new("B", 1f)]);
+        rig.Group.AddTarget(second);
+        Assert.True(rig.Group.RemoveTarget(second));
         World.Update(Frame);
 
         CameraGroupTarget target = Assert.Single(rig.Group.Targets);
@@ -612,6 +615,47 @@ public sealed class TargetGroupCameraComponentTests : IDisposable
         AssertNear(new Vector3(0f, 0f, 50f), rig.Position);
     }
 
+    [Theory]
+    [InlineData(0f)]
+    [InlineData(0.5f)]
+    public void AGroupEmptiedDuringABlend_KeepsThePose_LeavesTheOrbitFree_AndIsJoinedWithoutAJump(float memberBlendSeconds)
+    {
+        Entity actor = AddActor("A", Vector3.Zero);
+        Rig rig = AddCamera(group => group.MemberBlendSeconds = memberBlendSeconds);
+        rig.Group.AddTarget(actor);
+        rig.Orbit.Pitch = -0.4f;
+        rig.Group.BlendFrom(AddSource(new Vector3(30f, 0f, 0f), Quaternion.CreateFromAxisAngle(Vector3.Up, MathHelper.PiOver2), 1.2f), 1f);
+        for (int frame = 0; frame < 30; frame++)
+        {
+            World.Update(Frame);
+        }
+
+        Vector3 kept = rig.Position;
+        rig.Group.ClearTargets();
+        World.Update(Frame);
+        World.Update(Frame);
+        AssertNear(kept, rig.Position, 1e-2f);
+
+        // A small turn makes a small move: the angles are those shown, not the final ones.
+        rig.Orbit.Yaw += 0.01f;
+        Assert.InRange(Vector3.Distance(kept, rig.Position), 1e-2f, 0.5f);
+        rig.Orbit.SetCamera(new Vector3(0f, 0f, 40f), Vector3.Zero);
+        AssertNear(new Vector3(0f, 0f, 40f), rig.Position);
+        World.Update(Frame);
+        AssertNear(new Vector3(0f, 0f, 40f), rig.Position);
+
+        rig.Group.AddTarget(actor);
+        World.Update(Frame);
+        Assert.InRange(Vector3.Distance(new Vector3(0f, 0f, 40f), rig.Position), 0f, 1f);
+        for (int frame = 0; frame < 60; frame++)
+        {
+            World.Update(Frame);
+        }
+
+        Assert.Equal(PerspectiveCameraComponent.DefaultFieldOfView, rig.Camera.FieldOfView, 1e-5f);
+        Assert.InRange(rig.Orbit.Distance, 1f, 10f);
+    }
+
     [Fact]
     public void ABlendAskedOfAnEmptyGroup_IsDropped_AndTheNextTargetIsJoinedFromTheKeptPose()
     {
@@ -643,6 +687,7 @@ public sealed class TargetGroupCameraComponentTests : IDisposable
             World.Update(Frame);
         }
 
+        rig.Group.ClearTargets();
         var clone = new Entity(rig.Entity) { Name = "Clone" };
         Add(clone);
         World.Update(Frame);
