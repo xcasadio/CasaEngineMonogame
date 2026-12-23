@@ -2396,6 +2396,27 @@
       }
     },
     {
+      "id": "b24cc83e-2551-4a16-9316-188ce77b1b9d",
+      "name": "TextureFlipbook.Toggle",
+      "game_pad_number": "One",
+      "button_behavior": "DigitalInput",
+      "analog_axis": "MouseX",
+      "invert": false,
+      "dead_zone": 0.75,
+      "key_button": {
+        "key": "Space",
+        "game_pad_button": "None",
+        "mouse_button": "LeftButton",
+        "input_device": "Keyboard"
+      },
+      "alternative_key_button": {
+        "key": "None",
+        "game_pad_button": "A",
+        "mouse_button": "LeftButton",
+        "input_device": "GamePad"
+      }
+    },
+    {
       "id": "a90bef4f-aa12-4307-b822-39929bcb4a3a",
       "name": "SkinnedTintBlend.Mode",
       "game_pad_number": "One",

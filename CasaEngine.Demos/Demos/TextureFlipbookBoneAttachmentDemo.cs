@@ -1,0 +1,297 @@
+using System;
+using System.Collections.Generic;
+using System.Text;
+using CasaEngine.Engine.Primitives.ThreeD;
+using CasaEngine.Framework.Application;
+using CasaEngine.Framework.Materials.Runtime;
+using CasaEngine.Framework.Rendering.Environment;
+using CasaEngine.Framework.Rendering.Models;
+using CasaEngine.Framework.Scene.Entities;
+using CasaEngine.Framework.Scene.Entities.Components;
+using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
+
+namespace CasaEngine.Demos.Demos;
+
+/// <summary>
+/// Texture flipbooks and bone attachments of skinned meshes (ADR-0350 to ADR-0354). The model is the rigid-part character with a
+/// texture: its head front shows the 16 x 16 texel region at the top left of a 64 x 32 texture, and three faces are stored side by
+/// side in that texture (eyes open, half closed, closed). Each character plays a blink flipbook on that region: half closed, closed,
+/// half closed, open, then the open face is held for a random time; each component draws its holds from its own seed.
+/// <para/>
+/// The left character loops the step animation "Poses" (the arms are raised sideways). Its right hand carries a bar through a
+/// <see cref="BoneAttachmentComponent"/> that follows the position of the bone only: the bar keeps hanging straight down. Its left
+/// hand is an attachment that follows the whole bone, and a child entity, a small copy of the character, names it with
+/// <see cref="Entity.ParentAttachmentName"/>: it turns with the arm. The right character, a second instance of the same model, loops "Sway" and starts its flipbook
+/// later, so the two blink independently.
+/// </summary>
+/// <remarks>
+/// For a capture: <c>CASAENGINE_START_DEMO="Texture flipbook and bone attachments"</c> and <c>CASAENGINE_CAPTURE_SCREENSHOT_PATH</c>
+/// (with <c>CASAENGINE_CAPTURE_SCREENSHOT_DELAY_MS</c>); the text on screen gives the frame of each flipbook at that moment.
+/// <c>CASAENGINE_TEXTURE_FLIPBOOK_HOLD_FRAME=&lt;0 to 3&gt;</c> stops each flipbook the first time it shows that frame, so that a
+/// capture shows it (1: eyes closed).
+/// </remarks>
+public class TextureFlipbookBoneAttachmentDemo : Demo
+{
+    private const string ModelFileName = "SkinnedMesh\\flipbook_character.model";
+    private const string ToggleAction = "TextureFlipbook.Toggle";
+    private const string TextureName = "Character";
+    private const string LeftHandAttachment = "LeftHand";
+    private const float CharacterScale = 1.5f;
+    private const float SecondFlipbookDelaySeconds = 0.8f;
+    private const string HoldFrameVariable = "CASAENGINE_TEXTURE_FLIPBOOK_HOLD_FRAME";
+    private const float PuppetScale = 0.3f;
+    // The model is 2.45 units high: the puppet hangs with the top of its head at the hand.
+    private const float PuppetHeight = 2.45f * PuppetScale;
+
+    private static readonly Vector3 FirstPosition = new(-1.6f, 0f, 0f);
+    private static readonly Vector3 SecondPosition = new(1.6f, 0f, 0f);
+
+    // The face region and the three faces, in texels of the 64 x 32 texture of the model.
+    private static readonly Rectangle FaceRegion = new(0, 0, 16, 16);
+    private static readonly Point OpenEyes = new(0, 0);
+    private static readonly Point HalfClosedEyes = new(16, 0);
+    private static readonly Point ClosedEyes = new(32, 0);
+
+    private CasaEngineGame _game;
+    private SkinnedMeshComponent _first;
+    private SkinnedMeshComponent _second;
+    private BoneAttachmentComponent _rightHand;
+    private BoneAttachmentComponent _leftHand;
+    private SkinnedMeshComponent _puppet;
+    private int _firstBlink;
+    private int _secondBlink;
+    private float _secondDelay;
+    private bool _stopped;
+    private int _holdFrame;
+    private readonly StringBuilder _hudBuilder = new();
+    private string _hudText = string.Empty;
+    private int _hudKey = int.MinValue;
+
+    public override string Title => "Texture flipbook and bone attachments";
+    public override string Description =>
+        "Two instances of one character blink: a region of their texture shows, in turn, faces stored elsewhere in the same " +
+        "texture, with a random wait drawn by each component. The left character carries a bar that follows the position of " +
+        "its right hand only and keeps hanging down; a small copy of the character, a child entity attached to its left hand, turns with the arm.";
+
+    public override IReadOnlyList<DemoControl> Controls { get; } = new[]
+    {
+        DemoControl.ForActions("stop or play the flipbooks", ToggleAction),
+    };
+
+    public override IReadOnlyList<string> Highlights { get; } = new[]
+    {
+        "Only the face of the head changes: the rest of the texture, and the other boxes, keep their colours (the texture is never written).",
+        "A blink: half closed, closed, half closed, then open for a random time; the two characters blink at different moments.",
+        "The text shows the current frame of each flipbook (0 to 3) and the wait drawn for the current cycle.",
+        "Left character, right hand (yellow bar): position only, the bar hangs straight down whatever the pose of the arm.",
+        "Left character, left hand: a small copy of the character, a child entity attached to the hand, turns with the arm (upside down when the arm is raised).",
+        "Stopping a flipbook keeps its current frame on screen; playing it again resumes from there.",
+    };
+
+    public override string DocumentationPath => "docs/engine/skinned-mesh-animation.md";
+
+    public override void ConfigureSceneLighting(CasaEngine.Framework.Scene.World.World world)
+    {
+        var environmentSettings = world.EnvironmentSettings;
+        environmentSettings.Type = EnvironmentType.None;
+        environmentSettings.BackgroundMode = EnvironmentBackgroundMode.SolidColor;
+        environmentSettings.BackgroundColor = new Color(28, 34, 42);
+        environmentSettings.BackgroundCubemap = null;
+        environmentSettings.SpecularEnvironmentCubemap = null;
+        environmentSettings.AmbientColor = new Vector3(0.3f, 0.3f, 0.34f);
+        environmentSettings.AmbientIntensity = 1.0f;
+        environmentSettings.SpecularIntensity = 0.1f;
+        environmentSettings.MarkDirty();
+
+        // The light travels towards the back and down: the faces, which look towards the camera, are lit.
+        DemoSceneLightRig.AddDirectionalLight(
+            world,
+            "TextureFlipbookKeyLight",
+            new Vector3(-0.3f, -0.5f, -0.8f),
+            new Color(255, 246, 228),
+            Color.White,
+            0.9f);
+    }
+
+    public override void InitializeCamera(CameraComponent camera)
+    {
+        DemoCameraFraming.Frame(camera, new Vector3(0f, 2.6f, 9.5f), new Vector3(0f, 2.1f, 0f));
+    }
+
+    public override void Initialize(CasaEngineGame game)
+    {
+        _game = game;
+        _stopped = false;
+        _secondDelay = SecondFlipbookDelaySeconds;
+        _holdFrame = int.TryParse(Environment.GetEnvironmentVariable(HoldFrameVariable), out int holdFrame) ? holdFrame : -1;
+        _hudText = string.Empty;
+        _hudKey = int.MinValue;
+
+        var skinnedMesh = game.AssetContentManager.LoadFromFile<SkinnedMesh>(ModelFileName);
+        skinnedMesh.Initialize(game.AssetContentManager);
+        var world = game.GameManager.CurrentWorld;
+
+        // First instance: a blink that starts at once, seeded so that its waits are the same on every run.
+        _first = new SkinnedMeshComponent { SkinnedMesh = skinnedMesh, LocalPosition = FirstPosition, LocalScale = new Vector3(CharacterScale) };
+        _first.TextureFlipbookSeed = 1;
+        _firstBlink = _first.AddTextureFlipbook(CreateBlink(autoStart: true));
+
+        // Right hand: position only, so the bar under it keeps the rotation of the character and hangs down.
+        _rightHand = new BoneAttachmentComponent { Name = "RightHand", BoneName = "HandR", FollowRotation = false, FollowScale = false };
+        _rightHand.AddChildComponent(CreateBar(game.GraphicsDevice, new Color(240, 200, 40)));
+        _first.AddChildComponent(_rightHand);
+
+        // Left hand: the whole bone; a child entity names it.
+        _leftHand = new BoneAttachmentComponent { Name = LeftHandAttachment, BoneName = "HandL" };
+        _first.AddChildComponent(_leftHand);
+
+        var firstEntity = new Entity { Name = "BlinkingCharacter", RootComponent = _first };
+        // The child entity is a small copy of the character, held by its head under the left hand. Its model is drawn by its root
+        // component: a component nested under the root of a child entity would be placed twice by the parent space (see the
+        // documentation of bone attachments).
+        _puppet = new SkinnedMeshComponent { SkinnedMesh = skinnedMesh, LocalPosition = new Vector3(0f, -PuppetHeight, 0f), LocalScale = new Vector3(PuppetScale) };
+        var puppetEntity = new Entity { Name = "HeldPuppet", RootComponent = _puppet, ParentAttachmentName = LeftHandAttachment };
+        firstEntity.AddChild(puppetEntity);
+        world.AddEntity(firstEntity);
+
+        // Second instance of the same model: its own flipbook state and seed, started later by Update.
+        _second = new SkinnedMeshComponent { SkinnedMesh = skinnedMesh, LocalPosition = SecondPosition, LocalScale = new Vector3(CharacterScale) };
+        _second.TextureFlipbookSeed = 2;
+        _secondBlink = _second.AddTextureFlipbook(CreateBlink(autoStart: false));
+        world.AddEntity(new Entity { Name = "SecondBlinkingCharacter", RootComponent = _second });
+
+        _first.PlayAnimation("Poses", loop: true);
+        _second.PlayAnimation("Sway", loop: true);
+        _puppet.PlayAnimation("Sway", loop: true);
+    }
+
+    public override void Update(GameTime gameTime)
+    {
+        if (_first == null)
+        {
+            return;
+        }
+
+        if (_secondDelay > 0f)
+        {
+            _secondDelay -= (float)gameTime.ElapsedGameTime.TotalSeconds;
+            if (_secondDelay <= 0f && !_stopped)
+            {
+                _second.PlayTextureFlipbook(_secondBlink);
+            }
+        }
+
+        if (_holdFrame >= 0)
+        {
+            HoldAtFrame(_first, _firstBlink);
+            HoldAtFrame(_second, _secondBlink);
+        }
+
+        if (DemoInput.WasPressed(_game, ToggleAction))
+        {
+            _stopped = !_stopped;
+            if (_stopped)
+            {
+                _first.StopTextureFlipbook(_firstBlink);
+                _second.StopTextureFlipbook(_secondBlink);
+            }
+            else
+            {
+                _first.PlayTextureFlipbook(_firstBlink);
+                if (_secondDelay <= 0f)
+                {
+                    _second.PlayTextureFlipbook(_secondBlink);
+                }
+            }
+        }
+    }
+
+    // The text is rebuilt only when a frame, a wait or a state it shows changes.
+    public override void PostDraw(CasaEngineGame game, GameTime gameTime)
+    {
+        var spriteBatch = game.Renderer2DComponent?.SpriteBatch;
+        if (spriteBatch == null || _first == null)
+        {
+            return;
+        }
+
+        int firstFrame = _first.GetTextureFlipbookFrame(_firstBlink);
+        int secondFrame = _second.GetTextureFlipbookFrame(_secondBlink);
+        int firstHold = (int)(_first.GetTextureFlipbookHoldSeconds(_firstBlink) * 100.0);
+        int secondHold = (int)(_second.GetTextureFlipbookHoldSeconds(_secondBlink) * 100.0);
+        int key = HashCode.Combine(firstFrame, secondFrame, firstHold, secondHold, _stopped, _rightHand.Status, _leftHand.Status,
+            _second.IsTextureFlipbookPlaying(_secondBlink));
+        if (key != _hudKey)
+        {
+            _hudKey = key;
+            _hudBuilder.Clear();
+            _hudBuilder.Append("left : frame ").Append(firstFrame).Append(", wait ").Append(firstHold / 100f).Append(" s");
+            _hudBuilder.Append(_first.IsTextureFlipbookPlaying(_firstBlink) ? "" : " (stopped)").AppendLine();
+            _hudBuilder.Append("right: frame ").Append(secondFrame).Append(", wait ").Append(secondHold / 100f).Append(" s");
+            _hudBuilder.Append(_second.IsTextureFlipbookPlaying(_secondBlink) ? "" : " (stopped)").AppendLine();
+            _hudBuilder.Append("right hand: ").Append(_rightHand.Status).Append(", position only").AppendLine();
+            _hudBuilder.Append("left hand: ").Append(_leftHand.Status).Append(", whole bone, child entity \"HeldPuppet\"");
+            _hudText = _hudBuilder.ToString();
+        }
+
+        var font = game.FontSystem.GetFont(14);
+        spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend);
+        font.DrawText(spriteBatch, _hudText, new Vector2(10f, 10f), Color.White);
+        spriteBatch.End();
+    }
+
+    public override void Clean()
+    {
+        // The environment belongs to the world: reset it to the engine defaults so the next demo does not inherit this one's.
+        if (_game?.GameManager.CurrentWorld is { } world)
+        {
+            world.EnvironmentSettings.ResetToDefaults();
+            world.EnvironmentSettings.MarkDirty();
+        }
+
+        _first = null;
+        _second = null;
+        _rightHand = null;
+        _leftHand = null;
+        _puppet = null;
+        _game = null;
+    }
+
+    private void HoldAtFrame(SkinnedMeshComponent mesh, int flipbook)
+    {
+        if (mesh.IsTextureFlipbookPlaying(flipbook) && mesh.GetTextureFlipbookFrame(flipbook) == _holdFrame)
+        {
+            mesh.StopTextureFlipbook(flipbook);
+        }
+    }
+
+    private static SkinnedMeshTextureFlipbook CreateBlink(bool autoStart)
+    {
+        return new SkinnedMeshTextureFlipbook(
+            TextureName,
+            FaceRegion,
+            new[]
+            {
+                new TextureFlipbookFrame(HalfClosedEyes, 0.06f),
+                new TextureFlipbookFrame(ClosedEyes, 0.12f),
+                new TextureFlipbookFrame(HalfClosedEyes, 0.06f),
+                new TextureFlipbookFrame(OpenEyes, 0.5f),
+            },
+            TextureFlipbookMode.Loop,
+            holdMinSeconds: 0.8f,
+            holdMaxSeconds: 2.5f,
+            autoStart: autoStart);
+    }
+
+    // A bar 0.6 long that hangs from its origin.
+    private static StaticModelComponent CreateBar(GraphicsDevice graphicsDevice, Color color)
+    {
+        var bar = new StaticModelComponent();
+        bar.StaticModel = StaticModel.CreateFromPrimitive(new BoxPrimitive(0.12f, 0.6f, 0.12f));
+        bar.StaticModel.Meshes[0].Initialize(graphicsDevice);
+        bar.StaticModel.Meshes[0].Material = new LitDiffuseMaterial { DiffuseColor = color };
+        bar.LocalPosition = new Vector3(0f, -0.3f, 0f);
+        return bar;
+    }
+}

@@ -2,7 +2,7 @@
 
 > **Status:** Implemented
 > **Verified against:** `225eafe42`
-> **Summary:** What to look at, which keys to press and which harness environment variables to set when judging a `CasaEngine.Demos` demo by eye (cutscenes, environment, skinned mesh, rigid character, PBR, shadows, colour settings).
+> **Summary:** What to look at, which keys to press and which harness environment variables to set when judging a `CasaEngine.Demos` demo by eye (cutscenes, environment, skinned mesh, rigid character, texture flipbook and bone attachments, PBR, shadows, colour settings).
 > **Code:** `CasaEngine.Demos/Demos/*Demo.cs`, `CasaEngine.Demos/Content/demos-input.buttonsMapping`
 
 Notes for the demos whose result is judged by looking at them. Each demo's controls and the things to look at are also
@@ -216,6 +216,31 @@ Start it with `CASAENGINE_START_DEMO=Skinned tint and blend`; `CASAENGINE_SKINNE
 (0 is the first), `CASAENGINE_SKINNED_TINT_BASE=1` starts it with the base colour tint, `CASAENGINE_SKINNED_TINT_LAYERING=1` with
 the nearest layer, and `CASAENGINE_CAPTURE_SCREENSHOT_PATH`
 with `CASAENGINE_CAPTURE_SCREENSHOT_DELAY_MS=5000` captures the settled frame and exits.
+
+## Texture flipbook and bone attachments demo
+
+Two instances of one character (`TextureFlipbookBoneAttachmentDemo.cs`, theme Animation). The model is
+`Content/SkinnedMesh/flipbook_character.gltf`: the boxes, bones and clips of `rigid_character.gltf`, plus texture
+coordinates, a 64 x 32 base colour texture embedded in the file (material `Character`), and two joints without vertices,
+`HandL` and `HandR`, at the lower end of each arm box. The front of the head reads the 16 x 16 texel region at the top
+left of the texture; three faces are stored side by side in the first row (eyes open, half closed, closed); every other
+vertex reads a white texel. Its asset is `flipbook_character.model`; both are listed in `AssetInfos.json` and
+`Content.mgcb`.
+
+- Each character plays a blink flipbook on the face region (ADR-0350 to ADR-0352): half closed, closed, half closed, then
+  open, held for a wait drawn between 0.8 and 2.5 seconds by the component (seeds 1 and 2). The right character starts
+  its flipbook 0.8 seconds later.
+- The left character loops `Poses`. Its right hand is a `BoneAttachmentComponent` that follows the position of `HandR`
+  only, with a yellow bar under it. Its left hand is an attachment that follows the whole of `HandL`, and a child entity,
+  a small copy of the character playing `Sway`, names it with `parent_attachment` (ADR-0353, ADR-0354).
+- Space (or A on a gamepad, action `TextureFlipbook.Toggle`) stops or plays both flipbooks.
+- The text on screen shows the frame (0 to 3) and the current wait of each flipbook, and the `Status` of each attachment.
+- Check: only the face changes, the rest of the character keeps its colours; the two characters blink at different
+  moments; the yellow bar hangs straight down at the right hand whatever the pose; the small copy stays at the left hand
+  and turns with the arm (upside down when the arm is raised); a stopped flipbook keeps its frame on screen.
+- Capture: `CASAENGINE_START_DEMO="Texture flipbook and bone attachments"`, `CASAENGINE_CAPTURE_SCREENSHOT_PATH`,
+  `CASAENGINE_CAPTURE_SCREENSHOT_DELAY_MS`; `CASAENGINE_TEXTURE_FLIPBOOK_HOLD_FRAME=<0 to 3>` stops each flipbook the first
+  time it shows that frame (1: eyes closed).
 
 ## PBR material demo
 

@@ -148,6 +148,12 @@
 #begin SkinnedMesh/rigid_character.model
 /copy:SkinnedMesh/rigid_character.model
 
+#begin SkinnedMesh/flipbook_character.gltf
+/copy:SkinnedMesh/flipbook_character.gltf
+
+#begin SkinnedMesh/flipbook_character.model
+/copy:SkinnedMesh/flipbook_character.model
+
 #begin StaticModels/painted_tiles.gltf
 /copy:StaticModels/painted_tiles.gltf
 
