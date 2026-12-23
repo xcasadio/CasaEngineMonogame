@@ -25,13 +25,13 @@ Modern engines (official documentation, read on 2026-12-23):
 
 ## Decision
 
-- **The mark is data of the asset.** A glTF node declares an attach point with `extras.attach_point: true`. A joint of a `.skeleton` declares it with `attach_point: true`, written only when true.
+- **The mark is data of the asset.** A glTF node declares an attach point with `extras.attach_point: true`. The import copies the mark to the joint of the separate `.skeleton`, as `attach_point: true`, written only when true.
 - **One predicate.** A joint is an **attach point** when it has no palette index (the rule of ADR-0381, unchanged) or when it is declared one. Every other joint is a **skeleton bone**. `SkeletonJointDefinition` carries the declaration (`IsDeclaredAttachPoint`) and the two predicates (`IsAttachPoint`, `IsSkeletonBone`). The declaration is an `init` property, not a sixth positional parameter: the constructor and `Deconstruct` do not change, so existing sources and binaries keep working.
 - **The mark classifies, nothing else.** It changes neither the palette, the pose, the skin, the animation, nor the lookup of a joint by name.
 - **Bone walks.** `bones: "skin"` takes the skeleton bones, by increasing palette. The rank stays a rank in that list. An explicit `bones` list may still name an attach point: the list is the choice of the author of the effect. A target without any skeleton bone is refused at start.
 - **Editor.** The joint lists, the drawing of the joints and the highlight of the candidates of a walk use the same predicate. A declared attach point reads `name (point)` and is drawn as a point.
 - **Values.** A value of `attach_point` that is not a boolean is an error: the glTF model is refused, with the file and the node in the log, as `extras.duration_seconds` is (ADR-0350); a `.skeleton` is refused with the asset and the joint. `false` means "no declaration": on a node outside the skin it is accepted and changes nothing, the node stays a point.
-- **A model and its `.skeleton` must agree.** At run time the separate skeleton replaces the one of the model. A `.skeleton` that declares a joint differently from the node of the same name in the model is refused, as a different name is.
+- **A model and its `.skeleton` must agree.** At run time the separate skeleton replaces the one of the model. A `.skeleton` that declares a joint differently from the node of the same name in the model is refused, as a different name is. This holds both ways: a mark missing from the `.skeleton`, and a mark present only in the `.skeleton`.
 
 ## Consequences
 
@@ -40,7 +40,7 @@ Modern engines (official documentation, read on 2026-12-23):
 - The key belongs to this engine: other glTF readers ignore it. An older version of the engine ignores it too, and draws the marked joint as a bone.
 - A `.skeleton` imported before the mark was added to its glTF is refused until it is imported again.
 - **Deliberate difference from Unreal.** A socket carries no vertices; a declared attach point may stay in the skin palette, because the source file puts it there. The engine classifies the joint and does not move the geometry. The way closest to Unreal stays open to the producer of the file: the weapon as a separate mesh, a child entity placed on an attach point (ADR-0361, ADR-0363).
-- The editor has no control to set the mark: it comes from the source file or from the JSON of the `.skeleton`.
+- The editor has no control to set the mark: it comes from the source glTF, and the `.skeleton` only repeats it. A mark written by hand in the JSON of the `.skeleton` alone is refused when that skeleton replaces the one of the model.
 
 ## Alternatives considered
 
