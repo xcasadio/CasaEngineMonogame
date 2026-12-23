@@ -1,0 +1,36 @@
+# Design
+
+## Context
+
+Voir `proposal.md` et `specs/particle-simulation/spec.md`. Décision enregistrée dans l'ADR-0408.
+
+## Goals / Non-Goals
+
+**Goals** : une culbute lisible et réglable, exacte quelle que soit la cadence, qui se calme au rebond ; aucun changement pour les maillages existants.
+
+**Non-Goals** : une physique de corps rigide, avec inertie et couple.
+
+## Decisions
+
+1. **Orientation finale = rotation propre, puis orientation de base.** L'orientation de base est celle de l'émetteur, de la vitesse ou de la caméra (`mesh_alignment`). La rotation propre est exprimée dans ses axes : un projectile peut ainsi vriller autour de son avant, et un halo tourner face à la caméra.
+2. **Un vecteur de vitesse angulaire.** Les trois valeurs X, Y, Z forment un vecteur ω : son sens est l'axe, sa longueur la vitesse.
+   - *Alternative :* trois angles additionnés. *Rejetée :* le résultat dépend de l'ordre des axes et la culbute se bloque près de certains angles.
+3. **Intégration exacte.** L'axe d'une particule ne change pas ; l'angle d'un pas est l'intégrale de la courbe (`FloatCurve.Integrate`, livrée par `add-particle-forces`) multipliée par la vitesse courante. L'amortissement est appliqué après la rotation du pas, par `exp(−k·dt)`, comme `Damping`. Sans amortissement ni contact, l'orientation ne dépend pas de la cadence.
+4. **Rotation de départ.** `mesh_yaw_degrees`, puis la rotation X, Y, Z de départ. L'ordre exact des trois angles reprend la convention des rotations de `mesh` d'un `.vfx`, à relever dans le code par la tâche 1.1 et à écrire dans la documentation.
+5. **Orientation stockée.** La particule porte le quaternion de sa rotation propre et ω. En `World`, l'orientation de l'émetteur reste figée à la naissance, comme aujourd'hui. L'instantané de dessin copie le tout : pause, retour arrière et dessin à l'heure de l'horloge suivent sans code propre.
+6. **Alignement sur la vitesse.** La direction est celle du déplacement réel, orbite et radiale comprises ; à la naissance, celle de la vitesse, sinon celle de l'émission. La dernière direction connue est gardée à l'arrêt. `add-particle-ribbons-and-stretch` réutilise cette direction pour le panneau étiré.
+7. **Alignement sur la caméra.** Il est calculé au dessin, pour chaque vue : rien n'est stocké. Loi du plan de la caméra (tous les modèles ont la même orientation), plus stable qu'une visée du point de la caméra, et commune avec l'élément `mesh` d'un `.vfx` (voir `proposal.md`, « Coordination »).
+8. **Rebond.** À chaque contact enregistré, y compris un contact différé au pas suivant, ω est multiplié par `angular_retention`. La valeur par défaut est 1 : un réglage absent ne freine rien. L'entrée au repos met ω à zéro : un objet posé ne tourne pas sur place.
+   - *Limite :* le contact est daté à l'intérieur du pas, mais la rotation du pas utilise la vitesse d'avant le contact.
+9. **Mode `Mesh` seulement.** Ces réglages sont refusés dans un autre mode. Quitter `Mesh` dans l'inspecteur les efface dans la même entrée d'annulation, comme les autres réglages incompatibles.
+10. **Tirages** après ceux des forces, seulement pour un axe dont `min ≠ max`.
+11. **Clés.** `initial.mesh_rotation_degrees`, `initial.mesh_angular_velocity`, `simulation.mesh_angular_damping`, `simulation.mesh_angular_velocity_over_lifetime`, `collision.angular_retention`, `renderer.mesh_alignment`.
+
+## Risks / Trade-offs
+
+- **Le maillage peut traverser le sol** : la collision est celle d'un point (ADR-0371). La culbute le rend plus visible ; un sol légèrement plus haut le corrige dans les données.
+- **Débris figés de travers** : une particule au repos garde son dernier angle. C'est le comportement attendu d'un effet, pas d'un corps rigide.
+
+## Migration Plan
+
+Additif : fichiers 1 à 7 lus à l'identique. Les nouvelles clés dans une version inférieure à 8 sont refusées avec leur chemin.
