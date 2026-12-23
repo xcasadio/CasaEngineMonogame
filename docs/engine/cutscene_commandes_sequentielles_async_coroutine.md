@@ -568,6 +568,8 @@ A transition goes from the live value of the point to its new value; a followed 
 
 **Starting point.** The eye starts from the camera position. The focus starts from the last target posed on that camera, kept by `PerspectiveCameraComponent.KeptTarget` (see [perspective-camera-component.md](perspective-camera-component.md)), so a shot of a new play continues the target of the previous play. Without a kept target the focus starts from a point in front of the camera, at the distance of the new target. A shot that replaces a live shot starts from the live values, without repeating a step.
 
+**Scenery in the way.** The focus is kept as `KeptTarget`, the aimed point of the camera occluders: scenery marked with a `CameraOccluderComponent` that stands between the eye and the focus, or that the near plane cuts, gives way in the views of that camera, hidden or faded ([camera-occluders.md](camera-occluders.md), ADR-0394).
+
 **Orientation.** The camera looks from the eye to the focus with the world up (`ResolveUp(world)`), no roll; the field of view is unchanged. A focus at the eye or straight above or below it keeps the previous orientation and logs a single warning for the shot.
 
 **When it is posed.** Like camera tracks: on a director on a game-driven clock, in `Step()` after the coroutines (so the pose of step k uses the bones of step k); under the director of the world, at the end of `World.Update`. The render interpolation restarts at a cut. A shot allocates nothing when it is posed. At the end of a play the camera keeps its last pose and last target; the last shot is posed one more time at that end, so a play chained by `Ended` does not lose it.

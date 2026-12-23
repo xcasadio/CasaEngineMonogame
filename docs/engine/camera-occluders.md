@@ -1,25 +1,28 @@
 # Camera occluders
 
-> **Status:** Design only
-> **Verified against:** `977287a20`
-> **Summary:** Scenery marked as able to occlude the camera gives way, per view, when it crosses the segment from the eye to the aimed point or touches the camera volume: hidden with its shadow kept, or faded by a screen-door dither. Not implemented yet.
-> **Code:** none yet (planned: `CameraOccluderComponent`, `CameraOcclusionTargetComponent`, `CameraOccluderSystem`, `CameraOcclusionGeometry`, `CameraOccluderDemo`)
+> **Status:** Implemented
+> **Verified against:** `d14abb76b`
+> **Summary:** Scenery marked as able to occlude the camera gives way, per view, when it crosses the segment from the eye to the aimed point or touches the camera volume: hidden with its shadow kept, or faded by a screen-door dither over a time in seconds.
+> **Code:** `CasaEngine/Framework/Scene/Entities/Components/CameraOccluderComponent.cs`, `CameraOcclusionTargetComponent.cs`, `CasaEngine/Framework/Scene/CameraOcclusion/CameraOccluderSystem.cs`, `CameraOcclusionGeometry.cs`, `CasaEngine/Framework/Rendering/CameraOcclusionShaderBinder.cs`, `CasaEngine/Content/Shaders/CameraOcclusionDither.fxh`, `CasaEngine.Demos/Demos/CameraOccluderDemo.cs`
 
 Decision: [ADR-0394](../decisions/0394-scenery-may-give-way-to-the-camera.md). Plan: [camera-occluders-tasks.md](../tasks/camera-occluders-tasks.md).
 
 ## Use
 
-Put a **Camera Occluder** component on a scenery entity. Its own meshes (the sub-meshes of its static models and its skinned meshes) give way to the camera; its child entities do not. To aim at an entity rather than at the kept target of the camera, put a **Camera Occlusion Target** component on the camera's entity.
+Put a **Camera Occluder** component on a scenery entity. Its own meshes (the sub-meshes of its static models and its skinned meshes) give way to the camera; its child entities do not (mark each of them). To aim at an entity rather than at the kept target of the camera, put a **Camera Occlusion Target** component on the camera's entity.
 
 ```json
 {
   "type": "CameraOccluderComponent",
-  "response": "Hide",
+  "response": "Dither",
   "test": "Triangles",
   "target_clearance": 0.5,
-  "show_delay_seconds": 0.1
+  "fade_out_seconds": 0.15,
+  "fade_in_seconds": 0.3
 }
 ```
+
+Both components are in the add list of the editor; the inspector shows their settings under **Camera Occlusion**, with a description and a default for each.
 
 ## Keys
 
@@ -31,20 +34,42 @@ Put a **Camera Occluder** component on a scenery entity. Its own meshes (the sub
 | `block_camera_volume` | bool | `true` | Give way when the camera volume (eye and near plane) is touched; always immediate. |
 | `camera_radius` | ≥ 0, world units | 0 | Added to the radius of the camera volume. |
 | `target_clearance` | ≥ 0, world units | 0.5 | Length removed from the segment at the aimed point. |
-| `show_delay_seconds` | ≥ 0 | 0 | Time without a hit before the meshes are shown again. |
-| `fade_out_seconds` | ≥ 0 | 0.15 | `Dither`: time to fade out. |
-| `fade_in_seconds` | ≥ 0 | 0.3 | `Dither`: time to fade in. |
+| `show_delay_seconds` | ≥ 0 | 0 | Time without a hit before the meshes are shown again (or start to fade in). |
+| `fade_out_seconds` | ≥ 0 | 0.15 | `Dither`: time to fade out; 0 is immediate. |
+| `fade_in_seconds` | ≥ 0 | 0.3 | `Dither`: time to fade in; 0 is immediate. |
+
+A value that is not finite or is negative goes back to its default, with one warning naming the entity, the key and the value.
 
 Camera Occlusion Target: `target_entity_name`, optional `bone`, `offset`.
 
 ## Rules
 
-- Tested at the draw of each view, with the presented camera; a view that edits the world never makes anything give way.
-- Aimed point: the target component, else the kept target of a perspective camera (a cutscene shot focus, the last `SetPositionAndTarget`) in world space, else none. A point behind the eye is ignored, and a kept target more than 5° off the view axis too (a direct turn of the camera does not clear it). A target bone is read in the pose of the last update.
-- A hidden mesh leaves colour and depth but keeps its shadow; the entity itself stays visible for the game.
-- Times are in seconds, on the unscaled game frame time.
+- Tested at the draw of each view, with the presented camera; a view that edits the world never makes anything give way, and an entity hidden by the game is not tested.
+- Aimed point: the target component, else the kept target of a perspective camera (the focus of a [`CameraShot`](cutscene_commandes_sequentielles_async_coroutine.md#camerashot-adr-0355), the last `SetPositionAndTarget`; see `KeptTarget` in [perspective-camera-component.md](perspective-camera-component.md)) in world space, else none. A point behind the eye is ignored, and a kept target more than 5° off the view axis too (a direct turn of the camera does not clear it). A target bone is read in the pose of the last update.
+- Camera volume: a sphere at the eye whose radius reaches the farthest corner of the near plane (taken from the projection, so right for an off-centre or scaled picture), plus `camera_radius`. Each view uses the larger of its own volume and the largest one its camera had in the views of the previous frame, so that all views of a camera answer alike.
+- The state is kept per marker and per camera; two views of the same camera share it, and a hit in one view of the frame counts for the views drawn after it.
+- `Hide`: a hidden mesh leaves the colour passes (opaque, background, transparent, nearest layer) and the scene depth pre-pass but keeps its shadow; the entity itself stays visible for the game.
+- `Dither`: the visibility v of the marker for the camera moves linearly towards 0 in `fade_out_seconds` while it gives way and back towards 1 in `fade_in_seconds`, from its current value; the camera volume sets it to 0 at once. Each pixel of the mesh is kept when v is above an ordered 4 × 4 Bayer threshold read at its position in the viewport, so v = 0.5 keeps exactly half of the pixels; colour and depth reject the same pixels, the shadow stays whole. v = 1 costs one branch in the pixel shader, v = 0 is `Hide`.
+- The fade advances once per game frame, by the unscaled time since the pair was last drawn; all times are in seconds.
+- `CameraOccluderSystem.GetVisibility(occluder, camera)` gives the visibility of the last view of a camera (1 when never tested).
+
+## Debug and counters
+
+- `World.DisplayCameraOccluders` (not saved) draws what the last game view tested: the segment in yellow, the camera volume as three cyan circles, the box of each touched marked entity in red (camera volume) or orange (segment only).
+- `RenderStats` of the view: `CameraOccludersTested`, `CameraOccluderTrianglesTested`, `CameraOccludersHidden`, `CameraOccludersFaded` (markers fading out or in) and `CameraOccludedItems` (meshes taken out of the colour and depth passes). The system keeps the same counters for the last view (`LastViewOccluders*`).
+
+## Demo and tests
+
+- "Camera occluder demo" (see [demos-check-notes.md](demos-check-notes.md#camera-occluder-demo)): a cutscene camera rises through a beam while it aims at a character, in four modes (no marker, hidden by boxes, hidden by triangles, dithered), with autonomous captures.
+- Tests: `CameraOcclusionGeometryTests`, `CameraOccluderComponentTests`, `CameraOccluderSystemTests` (aimed point, volume, views, delays, fades, allocation), `CameraOccluderEditorTests`, `CameraOccluderGpuTests` (hidden colour and depth, shadow kept, through a world draw), `CameraOccluderDitherGpuTests` (exact pattern, depth, shadow, skinned meshes, picture offset and scale, NativeFit viewport, fallback), `CameraOcclusionDitherShaderCoverageTests`.
+
+## Cost
+
+Nothing is allocated per frame in steady state, a fade included; triangles are tested only after a box hit. A fading static mesh leaves the instanced batches for the time of the fade. The shaders grow by one varying and one constant; the compiled OpenGL lit effects grow by about 1 to 2 %.
 
 ## Limits
 
 - The kept target and the box of a skinned mesh are logic values: at most one step behind an interpolated camera.
-- No camera collision, no physics or GPU-query test; sprites, particles, tiles and interface elements never give way; no dither in project effects (hidden for the whole fade).
+- No camera collision, no physics or GPU-query test; sprites, particles, tiles and interface elements never give way.
+- A material whose shader has no dither (a project effect, ADR-0297) is hidden for the whole fade, with one note naming the entity and the material.
+- Without temporal anti-aliasing the dither stays a fixed pattern of the screen pixels during the fade.

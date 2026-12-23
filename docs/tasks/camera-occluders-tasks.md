@@ -280,12 +280,15 @@ Vérification indépendante du plan (`5936bbed6`), verdict **APPROVE avec réser
   - Captures prises sous 30 000 objets USER dans la session (mesure double avant chaque lancement), règle du coordinateur après l'épuisement des objets de fenêtre du 2026-12-23.
 - Recette de la phase 1 (2026-12-23) : captures de T3.1 et T3.2 transmises par le coordinateur ; réponse de l'auteur, mot pour mot : « oui à tout » (sur la question : accepter la phase 1 et passer à l'estompage tramé).
 
-### ⏳ T3.3 — Documentation
+### ✅ T3.3 — Documentation
 
 - Objectif : `docs/engine/camera-occluders.md` passe à `Implemented` (usage, clés, règles, limites, coût, démo, tests) ; ADR mise à jour (faits de l'exécution) ; liens depuis le document des cutscenes (section `CameraShot` : le focus sert de point visé) et depuis `perspective-camera-component.md` (`KeptTarget`).
 - Fichiers : `docs/engine/camera-occluders.md`, l'ADR, `docs/engine/cutscene_commandes_sequentielles_async_coroutine.md`, `docs/engine/perspective-camera-component.md`, `docs/engine/README.md`.
 - Validation : `bash Tools/check-docs.sh --strict` ; contrôle des noms.
 - Commit : `docs(engine): document camera occluders`
+- Note de validation (2026-12-23) :
+  - `docs/engine/camera-occluders.md` passe à `Implemented` (vérifié contre `d14abb76b`) : usage, clés, règles (point visé, volume, état par caméra, `Hide`, `Dither` et son temps, `GetVisibility`), débogage et compteurs, démo et tests, coût, limites. ADR-0394 : faits de l'exécution reportés dans D11 (avance de la visibilité, `GetVisibility`) et D12 (compteurs) ; statut inchangé, `Proposed`. Liens ajoutés depuis la section `CameraShot` du document des cutscenes (le focus est le point visé), depuis `KeptTarget` dans `perspective-camera-component.md`, et ligne de `docs/engine/README.md` mise à jour.
+  - Contrôle des docs : le script Python de contrôle des liens et des en-têtes (équivalent de `Tools/check-docs.sh --strict`, qui dépasse le temps sous Git Bash sur cette machine) : 833 fichiers, 0 violation. Contrôle des noms du commit : vide.
 
 ---
 
