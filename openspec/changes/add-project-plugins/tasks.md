@@ -146,11 +146,12 @@ Fichiers partagés : `tasks.md` (chaque tâche ne modifie que ses lignes). Chaqu
   - Validation : étape de compilation injectée pour tester l'ordre, l'arrêt au premier échec et l'absence de copie ; un test avec un vrai `dotnet build` de deux modules liés, sur le modèle d'`EditorScriptBuildServiceTests` ; assemblies du moteur exclus de la copie ; build éditeur.
   - Commit : `feat(plugins): build every plugin module before installing any`
   > Validation (2026-12-23) : build éditeur sans erreur ; `EditorPluginBuildServiceTests` vert, dont un vrai `dotnet build` de deux modules liés, puis chargés ; tests `Plugins` et `Scripting` : 217 réussis. Chaque compilation garde le sous-dossier daté d'`EditorScriptBuildService` sous `<Id>/<Runtime|Editor>/`. La copie exclut aussi les autres modules du projet. Pour un module runtime, « assemblies du moteur » veut dire ceux que `CasaEngine.dll` référence, et non tout ce que l'éditeur fournit : le launcher en a moins. Règle de date extraite dans `EditorScriptReloadCoordinator.HasSourceNewerThan`, sans changement.
-- [ ] ⏳ 3.3 Ajouter le coordinateur de rechargement : liste de contrôles de refus fournie par l'appelant, compilation, préparation par l'éditeur, arrêt, déchargement vérifié, chargement (décision 8).
+- [x] ✅ 3.3 Ajouter le coordinateur de rechargement : liste de contrôles de refus fournie par l'appelant, compilation, préparation par l'éditeur, arrêt, déchargement vérifié, chargement (décision 8).
   - Dépend de : 1.7, 3.1, 3.2.
   - Fichiers : `CasaEngine.EditorServices/Plugins/EditorPluginReloadCoordinator.cs`, `CasaEngine.Tests/Plugins/EditorPluginReloadCoordinatorTests.cs`.
   - Validation : ordre des étapes ; compilation en échec sans déchargement ; refus avant compilation, avec tous les noms, par des contrôles factices ; abonnement statique non doublé après rechargement ; deux rechargements d'un plugin qui déclare un schéma et un loader, document en cache relu avec le nouveau type et ancien contexte déchargé ; valeur d'un composant conservée ; `EditorScriptReloadCoordinatorTests` vert ; build éditeur.
   - Commit : `feat(plugins): reload all plugins together`
+  > Validation (2026-12-23) : build éditeur sans erreur ; 123 tests verts (`Plugins`, `EditorScript*`), dont ordre des étapes, échec de compilation sans déchargement, refus avant compilation avec tous les noms, abonnement statique non doublé, deux rechargements d'un plugin avec schéma, loader et composant (ancien code déchargé, document relu, valeur du composant gardée).
 
 ## 4. Intégration dans l'éditeur
 
