@@ -69,6 +69,22 @@ public sealed class TypedDataPluginReloadTests : IDisposable
 
         var error = Assert.Throws<InvalidDataException>(() => ReadProperty(held.Asset, "Count"));
         Assert.Contains($"'{Schema}' version 1", error.Message);
+        Assert.Contains(AssetId.ToString(), error.Message);
+    }
+
+    [Fact]
+    public void A_held_document_that_no_longer_fits_the_type_fails_with_the_document_and_its_schema()
+    {
+        LoadPlugin("Changed", "public string Label { get; set; }");
+        using var held = _assets.Acquire<TypedDataAsset>(AssetId);
+        Assert.Equal("five", ReadProperty(held.Asset, "Label"));
+
+        LoadPlugin("Changed", "public int Label { get; set; }");
+
+        var error = Assert.Throws<InvalidDataException>(() => ReadProperty(held.Asset, "Label"));
+        Assert.Contains(AssetId.ToString(), error.Message);
+        Assert.Contains($"'{Schema}' version 1", error.Message);
+        Assert.IsType<System.Text.Json.JsonException>(error.InnerException);
     }
 
     [Fact]

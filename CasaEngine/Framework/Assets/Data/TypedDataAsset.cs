@@ -33,7 +33,20 @@ public sealed class TypedDataAsset
     /// Reads an independent typed snapshot, with the type currently registered for the schema of the document. Keep the
     /// snapshot if it is needed repeatedly.
     /// </summary>
-    public T ReadData<T>() where T : class => RequireSchema<T>().Read(Payload);
+    /// <exception cref="InvalidDataException">The schema is no longer registered, or the content does not fit its type: the
+    /// gameplay plugin was reloaded since the document was loaded.</exception>
+    public T ReadData<T>() where T : class
+    {
+        try
+        {
+            return RequireSchema<T>().Read(Payload);
+        }
+        catch (Exception ex) when (ex is System.Text.Json.JsonException or InvalidDataException)
+        {
+            throw new InvalidDataException(
+                $"Cannot read typed data document '{Id}' with schema '{SchemaId}' version {SchemaVersion}: {ex.Message}", ex);
+        }
+    }
 
     internal JObject Payload => (JObject)_document["data"]!;
 
