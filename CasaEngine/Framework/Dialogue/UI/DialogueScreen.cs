@@ -58,6 +58,15 @@ public sealed class DialogueScreen : XamlUIScreenBase
     private MGButton _closeButton;
     private bool _subscribed;
 
+    // The reveal of the current line (ADR-0345): its schedule, reused from line to line, the line it was built for, and the
+    // time elapsed since it started, in ticks so that the sum of the frames is exact.
+    private readonly DialogueRevealSchedule _reveal = new();
+    private DialogueLine _revealLine;
+    private long _revealTicks;
+    private int _speakerCharacters;
+    private bool _isRevealing;
+    private float _charactersPerSecond;
+
     /// <summary>
     /// Whether the window carries its own "Close" button. Default true, so every existing caller keeps
     /// the behaviour it had. A game whose dialogue boxes are dismissed by a gameplay button (and whose
@@ -126,6 +135,51 @@ public sealed class DialogueScreen : XamlUIScreenBase
     /// <summary>The project's replacement markup is in use: it was acquired, and the window built from it kept.
     /// False before the window is built.</summary>
     internal bool UsesReplacementMarkupForTests { get; private set; }
+
+    /// <summary>
+    /// The speed at which a line is typed, in characters per second of elapsed time (ADR-0345). 0, the default, shows the
+    /// whole line at once, as before. The <c>[speed=c]â€¦[/speed]</c> and <c>[pause=s/]</c> attributes of a line change it
+    /// locally (<see cref="DialogueRevealSchedule"/>); the speaker is visible from the start. Read when a line is shown.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">The value is negative, infinite or not a number.</exception>
+    public float CharactersPerSecond
+    {
+        get => _charactersPerSecond;
+        set
+        {
+            if (!(value >= 0f) || !float.IsFinite(value))
+            {
+                throw new ArgumentOutOfRangeException(nameof(value), value, "The speed of the reveal must be a finite number of characters per second, 0 or more.");
+            }
+
+            _charactersPerSecond = value;
+        }
+    }
+
+    /// <summary>True while the current line is being typed: some of its characters are not visible yet.</summary>
+    public bool IsRevealing => _isRevealing;
+
+    /// <summary>
+    /// Raised once per line when all its characters are visible, whether the reveal reached its end, was completed by
+    /// <see cref="CompleteReveal"/>, or the line was shown at once. Not raised for an empty line.
+    /// </summary>
+    public event EventHandler RevealCompleted;
+
+    /// <summary>Shows every character of the line being typed at once. Does nothing when no line is being typed.</summary>
+    public void CompleteReveal()
+    {
+        if (_isRevealing)
+        {
+            FinishReveal();
+        }
+    }
+
+    /// <summary>Advances the reveal of the current line by the elapsed time of the frame.</summary>
+    public override void Update(GameTime gameTime)
+    {
+        ArgumentNullException.ThrowIfNull(gameTime);
+        AdvanceReveal(gameTime.ElapsedGameTime);
+    }
 
     public override UILayer Layer => UILayer.Modal;
     public override bool IsModal => true;
@@ -357,15 +411,92 @@ public sealed class DialogueScreen : XamlUIScreenBase
 
     private void RefreshLine()
     {
-        if (_lineText == null)
+        DialogueLine line = _presenter.CurrentLine;
+        bool isNewLine = !ReferenceEquals(line, _revealLine);
+
+        // Built before the text is set: a line with an invalid speed or pause is refused, not shown (ADR-0345).
+        if (isNewLine)
+        {
+            _reveal.Reset(line.Text, line.Attributes, _charactersPerSecond);
+        }
+
+        if (_lineText != null)
+        {
+            string text = line.Speaker.Length == 0 ? line.Text : $"[b]{line.Speaker}[/b]\n{line.Text}";
+            _lineText.SetText(text, MGTextInvalidationMode.ReflowLocal);
+        }
+
+        if (isNewLine)
+        {
+            StartReveal(line);
+        }
+    }
+
+    /// <summary>Starts the reveal of a line whose schedule was just built: typed when it lasts, shown at once otherwise.</summary>
+    private void StartReveal(DialogueLine line)
+    {
+        _revealLine = line;
+        _revealTicks = 0;
+        _speakerCharacters = line.Speaker.Length;
+
+        if (_reveal.DurationSeconds > 0d)
+        {
+            _isRevealing = true;
+            ApplyVisibleCharacters(_reveal.VisibleCharactersAt(0d));
+            return;
+        }
+
+        _isRevealing = false;
+        if (_lineText != null)
+        {
+            _lineText.MaxVisibleCharacters = null;
+        }
+
+        if (!line.IsEmpty)
+        {
+            RevealCompleted?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    private void AdvanceReveal(TimeSpan elapsed)
+    {
+        if (!_isRevealing)
         {
             return;
         }
 
-        DialogueLine line = _presenter.CurrentLine;
-        string text = line.Speaker.Length == 0 ? line.Text : $"[b]{line.Speaker}[/b]\n{line.Text}";
-        _lineText.SetText(text, MGTextInvalidationMode.ReflowLocal);
+        _revealTicks += Math.Max(0L, elapsed.Ticks);
+        int visible = _reveal.VisibleCharactersAt(TimeSpan.FromTicks(_revealTicks).TotalSeconds);
+        if (visible >= _reveal.CharacterCount)
+        {
+            FinishReveal();
+            return;
+        }
+
+        ApplyVisibleCharacters(visible);
     }
+
+    private void FinishReveal()
+    {
+        _isRevealing = false;
+        if (_lineText != null)
+        {
+            _lineText.MaxVisibleCharacters = null;
+        }
+
+        RevealCompleted?.Invoke(this, EventArgs.Empty);
+    }
+
+    // The text block counts the speaker's characters first (its line break counts none), then those of the line.
+    private void ApplyVisibleCharacters(int lineCharacters)
+    {
+        if (_lineText != null)
+        {
+            _lineText.MaxVisibleCharacters = _speakerCharacters + lineCharacters;
+        }
+    }
+
+    internal int? VisibleCharacterLimitForTests => _lineText?.MaxVisibleCharacters;
 
     private void RefreshChoices()
     {

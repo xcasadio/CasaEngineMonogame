@@ -43,7 +43,8 @@ Changement proposé le 2026-12-23, approuvé et lancé par l'auteur le 2026-12-2
 
 ## 5. Texte révélé
 
-- [ ] ⏳ 5.1 Ajouter le programme de frappe pur (`CasaEngine/Framework/Dialogue/Presentation/`) et la frappe de `DialogueScreen` (`CharactersPerSecond`, `IsRevealing`, `CompleteReveal`, `RevealCompleted`, `Update` sans allocation). Validation : tests couvrant chaque scénario des exigences de frappe de `dialogue-window` (texte entier par défaut, vitesse constante, cadences 1/60 et 1/144, mise en page du texte complet, `speed` valide et invalide, `pause`, saut, nouvelle ligne, préfixe de l'orateur) ; build et tests verts.
+- [x] ✅ 5.1 Ajouter le programme de frappe pur (`CasaEngine/Framework/Dialogue/Presentation/`) et la frappe de `DialogueScreen` (`CharactersPerSecond`, `IsRevealing`, `CompleteReveal`, `RevealCompleted`, `Update` sans allocation). Validation : tests couvrant chaque scénario des exigences de frappe de `dialogue-window` (texte entier par défaut, vitesse constante, cadences 1/60 et 1/144, mise en page du texte complet, `speed` valide et invalide, `pause`, saut, nouvelle ligne, préfixe de l'orateur) ; build et tests verts.
+  Fait : `DialogueRevealSchedule` (`CasaEngine/Framework/Dialogue/Presentation/`) et, dans `DialogueScreen`, `CharactersPerSecond`, `IsRevealing`, `CompleteReveal`, `RevealCompleted`, `Update` (temps en ticks). Tests `DialogueRevealScheduleTests` (13) et `DialogueScreenRevealTests` (11). Builds des deux solutions : 0 erreur ; `CasaEngine.Tests` : 12870 réussis, 0 échec.
 - [ ] ⏳ 5.2 Documenter la frappe et son balisage dans `docs/engine/dialogue-choices-and-bitmap-fonts.md`. Validation : `bash Tools/check-docs.sh --strict` sans violation.
 
 ## 6. Boîte ancrée
