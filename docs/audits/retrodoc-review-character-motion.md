@@ -347,3 +347,31 @@ Lien entre Alundra et la PSX : `docs/tasks/audio-modern-tasks.md:240` (« Bruita
 - H : 3
 - X : 1
 - C : 1
+- Défaut ajouté le 2026-12-23, partie 8 (D9) : 1 (1 mineur)
+- Défaut ajouté le 2026-12-23, partie 8 (D10) : 1 (1 question)
+
+## 8. Défauts ajoutés pendant la vérification des documents
+
+- Origine : défauts de code trouvés pendant la rédaction et la vérification des documents du système (tâche 4.12), absents des parties 1 à 3. Ils sont consignés ici sur décision de l'auteur (`design.md`, D26).
+- Méthode : chaque entrée vient du rapport d'un agent `doc-verifier` en opus, en lecture seule, qui en a relu la preuve dans le code à `bb78b7d43`. Le coordinateur l'a recopiée sans en changer le fond. Aucun build ni test n'a été lancé pour cet ajout.
+
+### D9 — `RequestJump` et `RequestDash` acceptés sans effet en mode heading
+- Gravité : mineur (l'appel rend `true` pour un dash qui ne partira pas, et la demande reste armée)
+- Fichier : `CasaEngine/Framework/Scene/Entities/Components/CharacterControllerComponent.cs:416-461`
+- Symbole : `CharacterControllerComponent.RequestJump`, `RequestDash`, `UpdateOnWalkMesh`
+- Preuve :
+  - `RequestDash` ne teste que `Disabled`, `DashSpeed`, `DashDurationSeconds`, `IsDashing` et le délai de recharge, puis exécute `_dashRequested = true; … return true;` (lignes 458-460) ;
+  - `Update` passe au mode heading (lignes 245-250) avant `UpdateTimedState` et `TryStartDash` (lignes 256-257) ;
+  - `UpdateOnWalkMesh` (`CharacterControllerComponent.WalkMesh.cs:303-408`) ne lit ni `_jumpRequested` ni `_dashRequested`.
+- Faits :
+  - en mode heading, un dash configuré est accepté (`true`) mais ne part jamais ;
+  - `_jumpRequested`, `_jumpBufferRemainingSeconds` et `_dashRequested` restent armés : seuls `Stop`, `ConsumeJumpRequest`, `MarkJumpStarted` et `TryStartDash` les remettent à zéro, et aucun n'est appelé sur ce chemin.
+- Hypothèses : si le contrôleur repasse ensuite par le chemin footprint (champ retiré, réglage changé), la demande armée serait consommée au premier pas, ce qui donnerait un saut ou un dash tardif. Non testé.
+
+### D10 — Un contrôleur en mode heading qui ne trouve aucun triangle sous son pied reste figé, sans message
+- Gravité : question (échec silencieux, contraire à AGENTS.md §9.10, mais l'état « pas encore de triangle » est prévu par la doc de `CurrentTriangleId`)
+- Fichier : `CasaEngine/Framework/Scene/Entities/Components/CharacterControllerComponent.WalkMesh.cs:324-331`
+- Symbole : `CharacterControllerComponent.UpdateOnWalkMesh`, `AcquireWalkMeshTriangle`
+- Preuve : sonde `position + up * (AcquireProbeMargin - _settings.GroundOffset)` puis `TrySampleGround(probe, float.MaxValue, …)` (lignes 275-276). `FindGround` ne garde qu'un plan « nearest at or below the position » (`CollisionTriangleMesh.cs:219-222, 240`). Sans triangle : `Velocity = Vector3.Zero; … MovementState = CharacterMovementState.Falling; return;` (lignes 326-331), sans aucun journal.
+- Faits : une racine posée plus bas que « plan + GroundOffset − 1e-3 » n'acquiert jamais de triangle. La recherche est refaite à chaque pas, et le personnage ne bouge plus : pas de gravité en mode heading, pas de message. Observé au rejeu : `ground_offset` passé seul à 1.4, image inchangée, aucune ligne « player is on triangle » (T-S06, étape 5). Le commentaire de `AcquireProbeMargin` (ligne 45) dit « Added above the root », alors que la marge est ajoutée au-dessus du pied, c'est-à-dire de la racine moins `GroundOffset`.
+- Hypothèses : signaler cet état, ou chercher aussi au-dessus de la sonde, relève d'un choix de l'auteur.
