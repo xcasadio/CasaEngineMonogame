@@ -24,26 +24,30 @@ Les constats ont été lus à `855a49aae`.
 
 ## Decisions
 
-### 1. Le plan avance le long des lignes de vue
+### 1. La profondeur avance le long des lignes de vue, dans la projection
 
 Soit `d` la profondeur de l'origine du sprite dans la vue, et `D` le décalage.
 
-- Perspective : réduction centrée sur la caméra, de facteur `(d - D) / d`. Dans un plan parallèle à l'écran, tous les points avancent exactement de `D`. Dans un plan debout ou tourné, un point de profondeur `z` avance de `D × z / d`, donc presque autant.
-- Orthographique : translation de `D` vers la caméra, exacte partout.
+- Perspective : toutes les distances sont multipliées par `(d - D) / d`. Dans un plan parallèle à l'écran, tous les points avancent exactement de `D`. Dans un plan debout ou tourné, un point de profondeur `z` avance de `D × z / d`, donc presque autant.
+- Orthographique : tous les points avancent de `D`, exactement.
 
-C'est le calcul de `SpriteDepthStep`, avec une distance choisie au lieu d'un pas. Le calcul commun est extrait, pour n'exister qu'à un endroit.
+Dans la matrice de projection, un seul terme porte cette avance, `M43` : il est divisé par ce facteur en perspective, et augmenté de `D × M33` en orthographique. Les colonnes qui donnent `x`, `y` et `w` ne changent pas. La position à l'écran est donc identique au bit près, quelle que soit la position dans le monde.
+
+`SpriteDepthOffset` porte cette valeur dans chaque entrée du renderer.
+
+**Plan corrigé après la relecture indépendante du 2026-12-23.** La première version avançait le plan dans le monde, avec le calcul de `SpriteDepthStep`. L'arrondi des coordonnées du monde, grossi près de la caméra, déplaçait l'image loin de l'origine (jusqu'à 1,5 pixel à 5 000 unités avec un plan proche de 1), et changeait la grille de `screen_texel_snap`. Le comportement approuvé par l'auteur n'a pas changé.
 
 Alternative écartée : changer la profondeur dans les shaders de sprites. Il faudrait modifier et recompiler plusieurs shaders pour le même résultat.
 
-### 2. Le décalage passe avant la séparation des parties
+### 2. La séparation des parties ne change pas
 
-Le plan est d'abord avancé de `D`. Le pas entre parties est ensuite calculé à la nouvelle distance. Le décalage ne compte pas dans la limite `MaxAdvance`, et l'ordre des parties reste garanti.
+Le pas entre les parties reste calculé à la distance réelle du sprite. Il est un peu plus grand que nécessaire à la distance avancée, donc l'ordre des parties reste garanti. Le décalage ne compte pas dans la limite `MaxAdvance`.
 
 ### 3. Le plan proche limite le décalage
 
 La distance du plan proche se lit dans la projection : `M43 / M33`, en perspective comme en orthographique. Un test le confirme pour les caméras du moteur.
 
-- Le décalage est réduit pour que le point du sprite le plus proche de la caméra reste juste derrière le plan proche.
+- Le décalage est réduit pour que le point du sprite le plus proche de la caméra, dans sa dernière partie, reste juste derrière le plan proche.
 - Le point le plus proche se calcule avec les coins du plan, pas avec la seule origine : un sprite debout ou tourné a des coins plus proches qu'elle. Pour un sprite animé, le rayon des limites donne une borne sûre.
 - Un sprite qui touche déjà le plan proche n'est pas avancé. Il est coupé comme aujourd'hui.
 - La marge est relative, et vérifiée par un test sur carte graphique.
@@ -61,13 +65,13 @@ La documentation donne donc la plus petite valeur utile. Pour une image dont une
 
 Ces deux formules ont été comparées à un calcul géométrique direct pour 15°, 30° et 60° : mêmes valeurs.
 
-Exemple : `s` = 5 et `a` = 30° donnent environ 8,7 et 10. En perspective, l'angle à utiliser est celui du rayon qui passe par le bas de l'image. Quand la caméra est presque à l'horizontale, la valeur devient très grande : mieux vaut alors relever l'origine du sprite.
+Exemple : `s` = 5 et `a` = 30° donnent environ 8,7 et 10. En perspective, avec `a` l'angle du rayon qui passe par le bas de l'image, `s / sin(a)` suffit dans les deux modes ; `s / tan(a)` peut être trop petit quand ce bas est sous le centre de l'écran. Quand la caméra est presque à l'horizontale, la valeur devient très grande : mieux vaut alors relever l'origine du sprite.
 
 Deux sprites avec le même décalage gardent entre eux leur ordre de profondeur réel, à l'arrondi près.
 
 ### 5. Le tri et l'écriture de profondeur
 
-- `SortZ`, la clé de tri et `DrawOrder` ne changent pas. En mode `World`, `SortZ` est le Z du milieu de l'image, pas celui de l'origine du sprite : il est calculé avant l'avance.
+- `SortZ`, la clé de tri et `DrawOrder` ne changent pas. L'entrée garde sa matrice : seule la projection qui la dessine change.
 - Un sprite opaque écrit sa profondeur avancée. Ce qui est dessiné après lui est donc comparé à cette profondeur.
 - Un sprite `translucent` utilise la profondeur avancée pour le test et n'écrit rien, comme aujourd'hui.
 
@@ -79,9 +83,9 @@ Seule exception : un sprite situé au-delà du plan lointain, que le décalage f
 
 ### 7. L'image reste identique
 
-- Avec un décalage non nul, le sprite statique est donné au shader dans l'espace de la vue, comme les parties d'un sprite animé. Loin de l'origine du monde, l'arrondi ferait sinon bouger l'image.
-- Avec la valeur 0, l'entrée envoyée est exactement celle d'aujourd'hui, en mode `World` compris.
-- `screen_texel_snap` calcule sa grille d'après l'image à l'écran. Un test vérifie qu'il choisit les mêmes texels avec et sans décalage.
+- `x`, `y` et `w` sont identiques au bit près (décision 1).
+- L'entrée envoyée est celle d'aujourd'hui, plus son décalage ; avec la valeur 0, il est vide et la projection de la vue est utilisée telle quelle.
+- `screen_texel_snap` calcule sa grille avec la matrice de l'entrée et la projection de la vue, donc sans voir le décalage. Un test vérifie qu'il choisit les mêmes texels avec et sans décalage.
 
 ### 8. Comparaison avec `depth_bias` des matériaux
 

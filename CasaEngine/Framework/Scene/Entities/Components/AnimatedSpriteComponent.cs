@@ -846,18 +846,19 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
         var sortZ = plane.Translation.Z;
         var baseSortKey = BuildComposedAnimationBaseSortKey();
         var depthStep = default(SpriteDepthStep);
+        var depthOffset = default(SpriteDepthOffset);
+        var firstEntry = _spriteRenderer.QueuedCount;
         var twoSided = SpriteOrientation.FacesCamera(_orientationMode);
         var drawsCorners = true;
         if (frame is { } view)
         {
             var basis = new ViewBasis(view.View);
+            depthStep = new SpriteDepthStep(in basis, view.Projection, plane.Translation);
             drawsCorners = twoSided || SpriteOrientation.IsSeenFromTheFront(in plane, in basis, view.Projection);
             if (_depthOffset > 0f && Animation2dBoundsCalculator.TryCalculateRadius(runtimeState, _spriteDataById, Vector2.One, out var radius))
             {
-                plane = SpriteDepthStep.BringNearer(in plane, _depthOffset, radius, runtimeState.DrawPartIndices.Count, in basis, view.Projection);
+                depthOffset = SpriteDepthOffset.Create(in plane, _depthOffset, radius, runtimeState.DrawPartIndices.Count, in basis, view.Projection);
             }
-
-            depthStep = new SpriteDepthStep(in basis, view.Projection, plane.Translation);
         }
 
         var rank = 0;
@@ -900,6 +901,11 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
 
             _spriteRenderer.DrawSprite(sprite, partPosition, rotation, spriteEffects, in partPlane, Color, sortZ,
                 part.DrawOrder, scissorRectangle, drawDebug: true, twoSided);
+        }
+
+        if (!depthOffset.IsNone)
+        {
+            _spriteRenderer.BringNearer(firstEntry, in depthOffset);
         }
     }
 

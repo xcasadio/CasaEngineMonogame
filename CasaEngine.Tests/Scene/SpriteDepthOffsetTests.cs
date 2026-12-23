@@ -84,6 +84,16 @@ public sealed class SpriteDepthOffsetTests
         }
     }
 
+    private static Vector4 Clip(Vector3 position, in RenderFrame frame, Matrix projection)
+        => Vector4.Transform(new Vector4(Vector3.Transform(position, frame.View), 1f), projection);
+
+    //  The depth that the projection of the view gives the same value in the depth buffer.
+    private static float DepthOf(Vector4 clip, Matrix projection)
+    {
+        double value = (double)clip.Z / clip.W;
+        return (float)(projection.M44 == 0f ? projection.M43 / (value + projection.M33) : (projection.M43 - value) / projection.M33);
+    }
+
     public static TheoryData<bool, SpriteOrientationMode, bool> Cases
     {
         get
@@ -122,66 +132,47 @@ public sealed class SpriteDepthOffsetTests
         {
             var plain = _probe[index];
             var nearer = _probe[count + index];
-            var from = plain.Vertices();
-            var to = nearer.Vertices();
-            for (int corner = 0; corner < 4; corner++)
+            Matrix projection = nearer.Get<SpriteDepthOffset>("DepthOffset").Apply(frame.Projection);
+            foreach (var (position, _) in nearer.Vertices())
             {
-                Vector3 before = Vector3.Transform(from[corner].Position, frame.View);
-                Vector3 after = Vector3.Transform(to[corner].Position, frame.View);
+                Vector4 before = Clip(position, in frame, frame.Projection);
+                Vector4 after = Clip(position, in frame, projection);
+                Assert.Equal(new Vector3(before.X, before.Y, before.W), new Vector3(after.X, after.Y, after.W));
                 //  In a perspective, a point farther than the origin of the sprite comes nearer by a little more.
-                Assert.InRange(after.Z - before.Z, Offset * (orthographic ? 0.999f : 0.75f), Offset * (orthographic ? 1.001f : 1.25f));
-                Assert.Equal(from[corner].Texel, to[corner].Texel);
-                Vector4 first = Vector4.Transform(new Vector4(before, 1f), frame.Projection);
-                Vector4 second = Vector4.Transform(new Vector4(after, 1f), frame.Projection);
-                Assert.True((new Vector2(first.X, first.Y) / first.W - new Vector2(second.X, second.Y) / second.W).Length() < 1e-4f);
+                Assert.InRange(DepthOf(before, frame.Projection) - DepthOf(after, frame.Projection),
+                    Offset * (orthographic ? 0.999f : 0.75f), Offset * (orthographic ? 1.001f : 1.25f));
             }
 
-            Assert.Equal(plain.Get<float>("SortZ"), nearer.Get<float>("SortZ"));
-            Assert.Equal(plain.Get<int>("DrawOrder"), nearer.Get<int>("DrawOrder"));
-            Assert.Equal(plain.Get<bool>("NoCull"), nearer.Get<bool>("NoCull"));
-            Assert.True(nearer.Get<bool>("InViewSpace"));
+            Assert.True(plain.Get<SpriteDepthOffset>("DepthOffset").IsNone);
+            Assert.Equal(plain.Vertices(), nearer.Vertices());
+            foreach (string field in new[] { "WorldMatrix", "QuadMatrix", "InViewSpace", "ScreenTexelFromWorldMatrix", "BlendMode", "Translucent",
+                "ColorScale", "Color", "DrawOrder", "SortZ", "HasSortKey", "NoCull", "SourceInTexture", "ScissorRectangle" })
+            {
+                Assert.Equal(plain.Get<object>(field), nearer.Get<object>(field));
+            }
         }
 
         Assert.Equal(bounds, component.GetBoundingBox());
         Assert.Equal(transform, component.WorldMatrixWithScale);
     }
 
-    [Theory]
-    [InlineData(SpriteOrientationMode.World)]
-    [InlineData(SpriteOrientationMode.FaceCamera)]
-    public void WithoutAnOffset_AStaticSprite_IsQueuedInTheWorld_AsBefore(SpriteOrientationMode mode)
-    {
-        Set(false, mode, 0f);
-        Submit(false, Frame());
-
-        Assert.False(_probe[0].Get<bool>("InViewSpace"));
-        Assert.Equal(mode == SpriteOrientationMode.FaceCamera, _probe[0].Get<bool>("ScreenTexelFromWorldMatrix"));
-        Assert.Equal(mode == SpriteOrientationMode.FaceCamera, _probe[0].Get<bool>("NoCull"));
-        if (mode == SpriteOrientationMode.World)
-        {
-            Vector3 corner = Vector3.Transform(new Vector3(-Origin.X, Origin.Y, 0f), _static.WorldMatrixWithScale);
-            Assert.True((corner - _probe[0].CornerAt(new Vector2(Source.Left, Source.Top))).Length() < 1e-4f);
-        }
-    }
-
     [Fact]
-    public void TheOtherSettingsOfAStaticSprite_DoNotChange()
+    public void OnlyTheEntriesOfTheSprite_ComeNearer_AndThePoolForgetsTheOffset()
     {
-        _static.BlendMode = SpriteBlendMode.Additive;
-        _static.Translucent = true;
-        _static.ColorScale = 1.5f;
-        _static.Color = Color.Coral;
-        _static.DrawOrder = 4;
-        _static.ScreenTexelSnap = true;
         Set(false, SpriteOrientationMode.World, 0f);
         Submit(false, Frame());
-        Set(false, SpriteOrientationMode.World, Offset);
+        Set(true, SpriteOrientationMode.World, Offset);
+        Submit(true, Frame());
         Submit(false, Frame());
 
-        foreach (string field in new[] { "BlendMode", "Translucent", "ColorScale", "Color", "DrawOrder", "ScreenTexelOwner", "SortZ", "HasSortKey", "NoCull" })
-        {
-            Assert.Equal(_probe[0].Get<object>(field), _probe[1].Get<object>(field));
-        }
+        Assert.Equal([true, false, false, false, true],
+            Enumerable.Range(0, 5).Select(index => _probe[index].Get<SpriteDepthOffset>("DepthOffset").IsNone));
+
+        _probe.Clear();
+        Set(true, SpriteOrientationMode.World, 0f);
+        Submit(true, Frame());
+        Submit(false, Frame());
+        Assert.All(Enumerable.Range(0, 4), index => Assert.True(_probe[index].Get<SpriteDepthOffset>("DepthOffset").IsNone));
     }
 
     [Theory]
@@ -208,22 +199,17 @@ public sealed class SpriteDepthOffsetTests
     [InlineData(true)]
     public void EachView_BringsTheSpriteTowardItsOwnCamera(bool animated)
     {
+        Set(animated, SpriteOrientationMode.World, Offset);
         foreach (float side in new[] { 1f, -1f })
         {
             RenderFrame frame = Frame(side: side);
             _probe.Clear();
-            Set(animated, SpriteOrientationMode.World, 0f);
-            Submit(animated, frame);
-            int count = _probe.Queue.Count;
-            Set(animated, SpriteOrientationMode.World, Offset);
             Submit(animated, frame);
 
-            Vector3 plain = _probe[0].Vertices()[0].Position;
-            Vector3 nearer = _probe[count].Vertices()[0].Position;
-
-            //  On the line from the corner to the camera of this view.
-            Assert.True(Vector3.Dot(Vector3.Normalize(nearer - plain), Vector3.Normalize(frame.CameraPosition - plain)) > 0.9999f);
-            Assert.InRange((nearer - plain).Length(), Offset * 0.75f, Offset * 1.5f);
+            Vector3 origin = animated ? _rig.Sprite.WorldMatrixWithScale.Translation : _static.WorldMatrixWithScale.Translation;
+            Matrix projection = _probe[0].Get<SpriteDepthOffset>("DepthOffset").Apply(frame.Projection);
+            Assert.Equal(DepthOf(Clip(origin, in frame, frame.Projection), frame.Projection) - Offset,
+                DepthOf(Clip(origin, in frame, projection), frame.Projection), 0.05f);
         }
     }
 
@@ -240,7 +226,7 @@ public sealed class SpriteDepthOffsetTests
 
         for (int index = 0; index < count; index++)
         {
-            Assert.Equal(_probe[index].Get<Matrix>("WorldMatrix"), _probe[count + index].Get<Matrix>("WorldMatrix"));
+            Assert.True(_probe[count + index].Get<SpriteDepthOffset>("DepthOffset").IsNone);
         }
     }
 

@@ -4,7 +4,7 @@
 > **Verified against:** `f79a87b32`
 > **Verification:** code, build, tests, demo, manual check missing
 > **Summary:** A sprite component is drawn with its world transform (position, orientation, scale, parents included) or facing the camera of each view, according to its orientation mode; the document covers the modes, the depth offset, attaching a sprite to a camera, visibility and limits.
-> **Code:** `CasaEngine/Framework/Scene/Entities/Components/StaticSpriteComponent.cs`, `AnimatedSpriteComponent.cs`, `SpriteOrientationMode.cs`, `SpriteOrientation.cs`, `CasaEngine/Framework/Rendering/SpriteDepthStep.cs`, `SceneComponent.ExpandByDrawableDescendants`, `Projects/OrientedSpriteSample`
+> **Code:** `CasaEngine/Framework/Scene/Entities/Components/StaticSpriteComponent.cs`, `AnimatedSpriteComponent.cs`, `SpriteOrientationMode.cs`, `SpriteOrientation.cs`, `CasaEngine/Framework/Rendering/SpriteDepthStep.cs`, `SpriteDepthOffset.cs`, `SceneComponent.ExpandByDrawableDescendants`, `Projects/OrientedSpriteSample`
 
 By default a `StaticSpriteComponent` is drawn with the world transform of its component: position, orientation and scale, parents included ([ADR-0151](../decisions/0151-a-sprite-is-drawn-with-the-world-transform-of-its-component.md)). A turned sprite is seen turned, and a sprite follows what it is attached to. An orientation mode makes a static or an animated sprite face the camera instead ([ADR-0391](../decisions/0391-sprites-choose-how-they-face-the-camera.md)).
 
@@ -70,7 +70,7 @@ For a flat ground and an orthographic camera that looks down by an angle `a`, wh
 | `FaceCamera` | `s / tan(a)` | 8.7 |
 | `FaceCameraUpright` | `s / sin(a)` | 10 |
 
-Under a perspective camera, `a` is the angle of the line of sight that goes through the bottom of the picture: it is smaller for a distant sprite. When the camera is almost level the value has no limit; raise the origin of the sprite instead.
+Under a perspective camera, use `s / sin(a)` in both modes, where `a` is the angle below the horizon of the line of sight that goes through the bottom of the picture: it is smaller for a distant sprite. When the camera is almost level the value has no limit; raise the origin of the sprite instead.
 
 Two sprites with the same offset keep their real order. To separate two meshes that lie in one plane, use the [depth bias of their material](material-depth-bias.md).
 
@@ -142,4 +142,4 @@ The bounds of a sprite that faces the camera are a box around a sphere centred o
 - `Projects/OrientedSpriteSample`: a tilted camera far from the origin, two pictures attached to it, a box between them, a turned sprite of the world; the arrow keys change the picture offset. Its world `FacingWorld.world`, started by `FacingWorldSample.json`, shows one animated sprite per mode and a static sprite that faces the camera, around a cube, under a camera that turns. Its world `GroundWorld.world`, started by `GroundWorldSample.json`, shows sprites whose feet are below the ground, with and without a depth offset. Its world `DirectionalWorld.world` shows a walker with one view per angle ([directional-animations.md](directional-animations.md)).
 - `StaticSpriteWorldTransformTests` (corners queued on the renderer), `EntityBoundsWithChildrenTests` (visibility), `OrientedSpriteGpuTests` (pixels read back from a real device), `OrientedSpriteSampleDataTests`.
 - Orientation modes: `SpriteOrientationTests` (the plane), `AnimatedSpriteOrientationTests` and `StaticSpriteOrientationTests` (what the renderer receives, bounds), `SpriteOrientationSerializationTests` (the key), `SpriteOrientationGpuTests` (pixels).
-- Depth offset: `SpriteDepthStepTests` (the calculation and the near plane), `SpriteDepthOffsetTests` (what the renderer receives), `SpriteDepthOffsetGpuTests` (pixels, and the two formulas above).
+- Depth offset: `SpriteDepthOffsetCalculationTests` (the calculation and the near plane), `SpriteDepthOffsetTests` (what the renderer receives), `SpriteDepthOffsetGpuTests` (pixels, and the two formulas above).

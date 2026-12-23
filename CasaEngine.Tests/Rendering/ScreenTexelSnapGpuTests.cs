@@ -67,6 +67,10 @@ public sealed class ScreenTexelSnapGpuTests
         {
             Assert.Equal(0, CountWitness(1440, 1080, snap: true, frontOffset, backOffset));
             Assert.Equal(0, CountWitness(1092, 819, snap: true, frontOffset, backOffset));
+            for (int pose = 1; pose <= 12; pose++)
+            {
+                Assert.Equal(0, CountWitness(1092, 819, snap: true, frontOffset, backOffset, pose));
+            }
         });
     }
 
@@ -83,7 +87,7 @@ public sealed class ScreenTexelSnapGpuTests
         });
     }
 
-    private static int CountWitness(int width, int height, bool snap, float frontOffset = 0f, float backOffset = 0f)
+    private static int CountWitness(int width, int height, bool snap, float frontOffset = 0f, float backOffset = 0f, int pose = 0)
     {
         GraphicsDevice device = GpuDeviceHost.Instance.GraphicsDevice;
         var harness = new WorldVideoHarness(null, device);
@@ -97,7 +101,7 @@ public sealed class ScreenTexelSnapGpuTests
         var camera = new PerspectiveCameraComponent
         {
             LocalPosition = new Vector3(5000f, 800f, 3000f),
-            LocalOrientation = Quaternion.CreateFromYawPitchRoll(0.5f, -0.4f, 0.3f),
+            LocalOrientation = Quaternion.CreateFromYawPitchRoll(0.5f + pose * 0.47f, -0.4f + pose * 0.06f, 0.3f - pose * 0.21f),
         };
         camera.NearPlane = 1f;
         camera.FarPlane = 1000f;

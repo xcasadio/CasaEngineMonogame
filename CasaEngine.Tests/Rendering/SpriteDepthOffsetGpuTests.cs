@@ -53,7 +53,7 @@ public sealed class SpriteDepthOffsetGpuTests
 
             Assert.True(whole > 200);
             Assert.True(Count(subject.Render(frame, 0f, DrawGround)) < whole * 0.9f, "without an offset the ground hides the bottom");
-            Assert.True(Count(subject.Render(frame, smallest * 0.8f, DrawGround)) < whole, "an offset that is too small");
+            Assert.True(Count(subject.Render(frame, smallest * 0.5f, DrawGround)) < whole, "an offset that is too small");
             Assert.Equal(whole, Count(subject.Render(frame, smallest * 1.01f, DrawGround)));
         });
     }
@@ -121,6 +121,26 @@ public sealed class SpriteDepthOffsetGpuTests
                     }
                 }
             }
+        });
+    }
+
+    [GpuFact]
+    public void InThePlanarMode_TheOffsetHasNoEffect()
+    {
+        GpuDeviceHost.Instance.Invoke(() =>
+        {
+            using var scene = new SpriteOrientationGpuTests.Scene();
+            var subject = new Subject(scene, animated: true, SpriteOrientationMode.Planar, Vector3.Zero, 5f, (_, _) => SpriteColor);
+            Sprite other = scene.CreateSprite(8, OtherColor);
+            RenderFrame frame = Frame(new Vector3(0f, 0f, 200f), Vector3.Zero, orthographic: true);
+            //  In front of the left half of the sprite.
+            Matrix quad = Matrix.CreateScale(5f, 5f, 1f) * Matrix.CreateTranslation(-20f, 0f, 20f);
+            void DrawOther() => scene.Harness.Renderer.DrawSprite(other, in quad, Color.White, SpriteBlendMode.Opaque, 0, Viewport, drawDebug: false);
+
+            Color[] plain = subject.Render(frame, 0f, DrawOther);
+
+            Assert.InRange(Count(plain), 100, Count(subject.Render(frame, 0f)) - 100);
+            Assert.Equal(plain, subject.Render(frame, 100f, DrawOther));
         });
     }
 

@@ -445,9 +445,23 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
     /// </summary>
     internal void Submit(Rectangle scissorRectangle)
     {
-        if (SpriteOrientation.FacesCamera(_orientationMode) || _depthOffset > 0f)
+        var firstEntry = _spriteRendererComponent.QueuedCount;
+        QueueSprite(scissorRectangle);
+        if (_depthOffset > 0f && Owner?.World?.CurrentRenderFrame is { } view)
         {
-            SubmitInView(scissorRectangle);
+            //  The entry keeps its matrix, so its order, its bounds and its picture (ADR-0394).
+            var plane = SpriteOrientation.ComputePlane(_orientationMode, this, view);
+            var radius = SpriteOrientation.ComputeRadius(SpriteDataBoundsCalculator.CalculateLocalBounds(_spriteData), Vector2.One);
+            _spriteRendererComponent.BringNearer(firstEntry,
+                SpriteDepthOffset.Create(in plane, _depthOffset, radius, 1, new ViewBasis(view.View), view.Projection));
+        }
+    }
+
+    private void QueueSprite(Rectangle scissorRectangle)
+    {
+        if (SpriteOrientation.FacesCamera(_orientationMode))
+        {
+            SubmitFacing(scissorRectangle);
             return;
         }
 
@@ -464,33 +478,21 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
             drawDebug: true, ScreenTexelSnap ? this : null);
     }
 
-    //  The sprite in a plane computed for the view being drawn: it faces the camera (ADR-0391) or is brought nearer to it
-    //  (ADR-0394). The other settings are those of the path above.
-    private void SubmitInView(Rectangle scissorRectangle)
+    //  The sprite in the plane that faces the camera of the view being drawn (ADR-0391), with the settings of the other mode.
+    private void SubmitFacing(Rectangle scissorRectangle)
     {
         var frame = Owner?.World?.CurrentRenderFrame;
         var plane = SpriteOrientation.ComputePlane(_orientationMode, this, in frame);
-        var twoSided = SpriteOrientation.FacesCamera(_orientationMode);
-        //  A sprite that faces the camera is ordered by its origin, which does not depend on the view.
-        var sortZ = twoSided ? plane.Translation.Z : SpriteRendererComponent.ComputeSortZ(_spriteData, in plane);
-        var broughtNearer = _depthOffset > 0f && frame.HasValue;
-        if (broughtNearer)
-        {
-            var view = frame.Value;
-            var radius = SpriteOrientation.ComputeRadius(SpriteDataBoundsCalculator.CalculateLocalBounds(_spriteData), Vector2.One);
-            plane = SpriteDepthStep.BringNearer(in plane, _depthOffset, radius, 1, new ViewBasis(view.View), view.Projection);
-        }
-
         if (_depthSortable2DComponent != null)
         {
             var sortKey = _depthSortable2DComponent.BuildSortKey(Position, frame);
             _spriteRendererComponent.DrawFacingSprite(_sprite, in plane, Color, ColorScale, in sortKey, BlendMode, scissorRectangle,
-                drawDebug: true, ScreenTexelSnap ? this : null, twoSided, inViewSpace: broughtNearer);
+                drawDebug: true, ScreenTexelSnap ? this : null);
             return;
         }
 
-        _spriteRendererComponent.DrawFacingSprite(_sprite, in plane, Color, ColorScale, BlendMode, sortZ, DrawOrder, Translucent,
-            scissorRectangle, drawDebug: true, ScreenTexelSnap ? this : null, twoSided, inViewSpace: broughtNearer);
+        _spriteRendererComponent.DrawFacingSprite(_sprite, in plane, Color, ColorScale, BlendMode, plane.Translation.Z, DrawOrder, Translucent,
+            scissorRectangle, drawDebug: true, ScreenTexelSnap ? this : null);
     }
 
     protected override void OnEnable()
