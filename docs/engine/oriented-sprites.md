@@ -1,7 +1,8 @@
 # Oriented sprites
 
 > **Status:** Implemented
-> **Verified against:** `084e17dd3`
+> **Verified against:** `be615027a`; camera-facing mode against `084e17dd3`
+> **Verification:** code, build, tests
 > **Summary:** A `StaticSpriteComponent` is drawn with its full world transform (position, orientation, scale, parents included), so a sprite can be turned, attached to a camera or drawn facing the camera of each view; the document covers usage, visibility and limits.
 > **Code:** `CasaEngine/Framework/Scene/Entities/Components/StaticSpriteComponent.cs`, `SpriteBillboardMode`, `SpriteRendererComponent.GetFaceCameraWorld`, `SceneComponent.ExpandByDrawableDescendants`, `Projects/OrientedSpriteSample`
 
@@ -78,7 +79,7 @@ The world draws an entity when its bounds meet the frustum. The bounds of an ent
 ## Limits
 
 - **A sprite seen from behind is not drawn**: the renderer culls back faces.
-- **A sprite carried by a dynamic body follows the rotation of that body**, since the body writes the orientation of its parent. In a planar simulation space the body only turns about z, and the sprite turns in its own plane; elsewhere a body that tips over turns its sprite in 3d, which can end up seen from behind. A zero in `angular_factor` locks the matching axis of the body.
+- **A sprite carried by a dynamic body follows the rotation of that body**, since the body writes the orientation of its parent: `PhysicsBaseComponent.Update` copies the world rotation of the dynamic body into the local orientation of its `Parent`, only when the world executes physics components. In a planar simulation space the body only turns about z (the planar policy sets `angular_factor` to (0, 0, 1) when it is left at (1, 1, 1)), and the sprite turns in its own plane; elsewhere a body that tips over turns its sprite in 3d, which can end up seen from behind. A zero in `angular_factor` locks the matching axis of the body (`BepuPhysicsEngine.LockInverseInertiaAxes`). `PhysicsBaseComponent.Update` writes the world pose of the body into the local transform of the parent as it is; a `TODO bug` comment in the code says so. See [the review](../audits/retrodoc-review-sprites.md) (D34).
 - **Blended sprites are sorted by the z of the world.** Under a turned camera, two blended sprites attached to the camera can be sorted the wrong way round. Opaque sprites and cut-outs do not depend on the sort.
 - `AnimatedSpriteComponent` and `VideoSpriteComponent` are not oriented: they still ignore the orientation of their component.
 - The sort key of a `DepthSortable2DComponent` is computed from the summed position of the sprite.

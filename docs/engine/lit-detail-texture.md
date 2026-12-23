@@ -1,7 +1,8 @@
 # Detail texture on the lit diffuse material
 
 > **Status:** Implemented
-> **Verified against:** `5dce7cc7`
+> **Verified against:** `b254d97dd`
+> **Verification:** code, build, tests, manual check missing
 > **Summary:** The optional tiled detail texture of `LitDiffuseMaterial` (`detail_texture`, `detail_tiling`): formula in `LitForward.fx`, use, limits and the demo measurement.
 > **Code:** `CasaEngine/Framework/Materials/Runtime/LitDiffuseMaterial.cs`, `CasaEngine/Content/Shaders/LitForward.fx` (`SampleBaseTexture`), `BuiltInMaterialDefinitions`
 
@@ -21,6 +22,8 @@ base.rgb * 2 * detail(texCoord * DetailTiling).rgb      (alpha unchanged)
 
 ## Use
 
+Fragment, not compiled as written; the properties are exercised by `CasaEngine.Tests/Rendering/LitDiffuseDetailTextureTests.cs`.
+
 ```csharp
 var material = new LitDiffuseMaterial
 {
@@ -36,7 +39,7 @@ In a material asset (`lit-diffuse` definition): `detail_texture` (texture asset,
 
 - The detail texture is read only together with a base texture. Without a base texture it is ignored.
 - Skinned meshes (`skinEffect.fx`) do not support it. The shadow pass ignores it.
-- The detail sampler uses the device's default sampler state under DesktopGL (linear with mip filtering, wrap). The texture should have mipmaps when the tiling is high, otherwise the distance shows moire. `Texture2DLoader.GenerateMipmaps` (ADR-0101) builds them when loading from a file.
+- The detail sampler uses the device's default sampler state under DesktopGL (linear with mip filtering, wrap; not re-checked against the MonoGame sources for this version). The texture should have mipmaps when the tiling is high, otherwise the distance shows moire. `Texture2DLoader.GenerateMipmaps` (ADR-0101) builds them when loading from a file.
 - The detail texture costs one more texture fetch per pixel and one sampler slot (slot 7) of `LitForward.fx`.
 
 ## Measuring it

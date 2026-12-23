@@ -45,6 +45,9 @@ public sealed class CutsceneGesturesDemo : Demo
     private const string AttackClip = "Run";
     private const string ReactionClip = "TPose";
 
+    // Soldier.glb Run: the right-hand joint reaches its most forward position (-Z = -0.491 m) at 0.1 s.
+    // Measured from the interpolated joint hierarchy, comparing both hands and both feet over the whole clip.
+    private const float AttackHitSeconds = 0.1f;
     private const float RestartDelaySeconds = 1.5f;
     private const int TraceLineCount = 9;
 
@@ -233,19 +236,28 @@ public sealed class CutsceneGesturesDemo : Demo
                     },
                     new EventCutsceneActionData { Name = "arrived" },
 
-                    // 3. The attack clip, played once and awaited.
-                    new PlayClipCutsceneActionData { EntityName = attacker, Clip = AttackClip, Wait = PlayClipWait.End },
+                    // 3. The clip continues after the impact; the parallel action waits for both branches.
+                    new ParallelCutsceneActionData
+                    {
+                        Actions =
+                        {
+                            new PlayClipCutsceneActionData { EntityName = attacker, Clip = AttackClip, Wait = PlayClipWait.End },
+                            new SequenceCutsceneActionData
+                            {
+                                Actions =
+                                {
+                                    new WaitCutsceneActionData { Seconds = AttackHitSeconds },
+                                    new EventCutsceneActionData { Name = "hit" },
+                                    new PlaySoundCutsceneActionData { SoundAssetId = HitSoundAssetId, EntityName = target, Bone = HitBone, Follow = true },
+                                },
+                            },
+                        },
+                    },
 
-                    // 4. The impact: the game answers with a reaction of the target.
-                    new EventCutsceneActionData { Name = "hit" },
-
-                    // 5. The impact sound, played on the head of the target, and following it while the play lasts.
-                    new PlaySoundCutsceneActionData { SoundAssetId = HitSoundAssetId, EntityName = target, Bone = HitBone, Follow = true },
-
-                    // 6. A step back, in the frame of the attacker: its back is +Z, because its front is -Z.
+                    // 4. A step back, in the frame of the attacker: its back is +Z, because its front is -Z.
                     new MoveByCutsceneActionData { EntityName = attacker, Offset = new Vector3(0f, 0f, 0.8f), Seconds = 0.4f },
 
-                    // 7. Back to the position and the rotation it had when the play started.
+                    // 5. Back to the position and the rotation it had when the play started.
                     new RestoreTransformCutsceneActionData { EntityName = attacker, Position = true, Rotation = true, Seconds = 0.4f },
                     new EventCutsceneActionData { Name = "done" },
                 },
@@ -338,6 +350,8 @@ public sealed class CutsceneGesturesDemo : Demo
 
             Director = director;
             Director.EventRaised += OnEvent;
+            Director.ActionStarted += OnActionStarted;
+            Director.ActionEnded += OnActionEnded;
             Director.Ended += OnEnded;
 
             // The roles are bound by each play, and so is the reach: the asset reads a number named "reach".
@@ -378,6 +392,8 @@ public sealed class CutsceneGesturesDemo : Demo
         public void Release(World? world)
         {
             Director.EventRaised -= OnEvent;
+            Director.ActionStarted -= OnActionStarted;
+            Director.ActionEnded -= OnActionEnded;
             Director.Ended -= OnEnded;
             if (_ownsDirector)
             {
@@ -405,13 +421,33 @@ public sealed class CutsceneGesturesDemo : Demo
         // never plays a clip on it, so the game drives it.
         private void OnEvent(in CutsceneEventNotification notification)
         {
-            string line = $"{_name} ({(_ownsDirector ? "extra" : "world")} director): '{notification.Name}' at {notification.ElapsedSeconds:0.00} s, reach {_parameters[ReachParameter]:0.0} m";
+            string line = $"{_name} ({(_ownsDirector ? "extra" : "world")} director): '{notification.Name}' at {notification.ElapsedSeconds:0.000} s, reach {_parameters[ReachParameter]:0.0} m";
             Logs.WriteInfo($"[CutsceneGesturesDemo] {line}");
             Trace?.Invoke(line);
 
             if (string.Equals(notification.Name, "hit", StringComparison.Ordinal))
             {
                 _targetMesh.PlayAnimation(ReactionClip, false);
+            }
+        }
+
+        private void OnActionStarted(in CutsceneActionNotification notification)
+        {
+            if (notification.Action is PlayClipCutsceneActionData { Clip: AttackClip })
+            {
+                Logs.WriteInfo($"[CutsceneGesturesDemo] {_name}: Run started at {notification.ElapsedSeconds:0.000} s");
+            }
+            else if (notification.Action is MoveByCutsceneActionData)
+            {
+                Logs.WriteInfo($"[CutsceneGesturesDemo] {_name}: recoil started at {notification.ElapsedSeconds:0.000} s");
+            }
+        }
+
+        private void OnActionEnded(in CutsceneActionNotification notification)
+        {
+            if (notification.Action is PlayClipCutsceneActionData { Clip: AttackClip })
+            {
+                Logs.WriteInfo($"[CutsceneGesturesDemo] {_name}: Run ended at {notification.ElapsedSeconds:0.000} s");
             }
         }
 

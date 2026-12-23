@@ -247,7 +247,7 @@ public class MaterialUvTransformTests
         StaticMeshRendererComponent.ResolveUvTransform(material, 1.0, overrides, 4);
         StaticMeshRendererComponent.ResolveUvTransform(material, 1.0, overrides, 2);
 
-        long before = GC.GetAllocatedBytesForCurrentThread();
+        long before = AllocationWindow.Start();
         for (int i = 0; i < 1000; i++)
         {
             StaticMeshRendererComponent.ResolveUvTransform(material, i * 0.016, overrides, i % 6);

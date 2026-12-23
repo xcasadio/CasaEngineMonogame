@@ -1,7 +1,8 @@
 # Project effects kept as source, loaded from a derived cache (ADR-0297)
 
 > **Status:** Implemented
-> **Verified against:** `447e4369`
+> **Verified against:** `b254d97dd`
+> **Verification:** code, build, tests, manual check missing
 > **Summary:** A project may catalogue an `Effect` as its text source `.fx`. The tooling compiles it into `<project root>/.cache/effects/<path>.cfx`, marked with the SHA-256 of the source and of its includes; the runtime loads that derived file and never compiles, and refuses a missing or stale one. The editor compiles the stale effects when a project opens, compiles again on every save of a `.fx` or `.fxh` of the project, and replaces the shared instance so the next acquisition gets the new effect.
 > **Code:** `CasaEngine.Shaders/ProjectEffectCache.cs`, `CasaEngine/Framework/Assets/Loaders/EffectLoader.cs`, `CasaEngine/Framework/Assets/Loaders/CompiledEffectCacheFile.cs`, `CasaEngine.Editor/Runtime/EditorProjectEffectService.cs`, `CasaEngine.Editor/Runtime/ProjectEffectSet.cs`
 
@@ -77,8 +78,10 @@ The check runs when the asset is read from disk: at the first acquisition, or af
 
 - A handle already held keeps the instance it was given: an effect that is running (for example in an active full-screen pass) takes the new code only at its next acquisition. The replaced instance is not disposed (ADR-0037).
 - If an effect never compiled since the project was opened, there is no good instance: its acquisition raises the error above.
+- A project effect recompiled while the game runs reaches only the code that acquires it again: a `ShaderWrapper` already held by `ShaderManager` for that id keeps the old effect (D6, question).
+- The compile writes a temporary file deleted only on the normal path, decodes `mgfxc` output as ASCII (a non-ASCII project path corrupts the `Dependency:` lines) and catches only `InvalidOperationException` (D11).
 - An effect added to the catalogue while the project is open is picked up the next time the project is presented.
-- Only the `DesktopGL` profile, with no `defines` variants. No command-line tool rebuilds the cache without the editor, and there is no packaging (cook) step: a project shipped without its `.cache/` fails at load.
+- Only the `DesktopGL` profile, with no `defines` variants (the `ProjectEffectSet` constructor takes `TargetPlatform.DesktopGL` by default). The shader-source hot reload of the built-in effects compiles for the platform read from `Content.mgcb`, `Windows` (`EditorShaderSourceHotReloadService`): the two services do not use the same profile (D11, D19, [review](../audits/retrodoc-review-materials-and-shaders.md)): `Windows` gives `mgfxc` the profile `DirectX_11`, and `CasaEngineGame.ReloadBuiltInShader` builds an `Effect` from that bytecode on a DesktopGL device. Not verified: whether MonoGame DesktopGL accepts it; if it refuses, the editor logs `Shader hot reload failed` (manual check missing). No command-line tool rebuilds the cache without the editor, and there is no packaging (cook) step: a project shipped without its `.cache/` fails at load.
 
 ## Proof
 

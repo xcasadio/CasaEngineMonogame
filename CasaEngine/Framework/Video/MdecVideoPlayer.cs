@@ -154,6 +154,31 @@ public sealed class MdecVideoPlayer : IUIVideo
     /// <summary>Index of the frame currently in the texture.</summary>
     public int CurrentFrameIndex => _currentFrame;
 
+    /// <summary>Number of frames of the video.</summary>
+    internal int FrameCount => _asset.FrameCount;
+
+    /// <summary>
+    /// Played time of the video, in seconds: the clock that chooses the frame (paced by the sound when it plays). At the end,
+    /// the end of the last frame.
+    /// </summary>
+    public double PositionSeconds => (double)_elapsedTicks / TimeSpan.TicksPerSecond;
+
+    /// <summary>
+    /// Played time of the video, in frames: its whole part is the frame <see cref="Advance"/> chose from the same time (the
+    /// one in the texture while the video plays), its fraction how far the time is through that frame. At the end, the frame
+    /// count or a little more.
+    /// </summary>
+    public double PositionFrames
+    {
+        get
+        {
+            var scaled = (Int128)_elapsedTicks * _asset.FrameRateNumerator;
+            var perFrame = (Int128)_asset.FrameRateDenominator * TimeSpan.TicksPerSecond;
+            var whole = scaled / perFrame;
+            return (double)whole + (double)(scaled - whole * perFrame) / (double)perFrame;
+        }
+    }
+
     /// <summary>Number of frames decoded since construction (a late frame that was skipped is not counted).</summary>
     public int DecodedFrameCount { get; private set; }
 

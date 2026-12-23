@@ -1,0 +1,140 @@
+{
+  "id": "7c47b67a-2080-543a-8fe9-bf883101b3ac",
+  "name": "CasingContacts",
+  "type": "ParticleEffectAsset",
+  "version": 3,
+  "schema_version": 3,
+  "seed": 344,
+  "emitters": [
+    {
+      "name": "Casing",
+      "duration": 0.1,
+      "looping": false,
+      "max_particles": 1,
+      "emission": {
+        "rate_over_time": 0,
+        "bursts": [
+          {
+            "time": 0,
+            "count_min": 1,
+            "count_max": 1
+          }
+        ]
+      },
+      "shape": {
+        "shape_type": "Point"
+      },
+      "initial": {
+        "lifetime": {
+          "min": 3,
+          "max": 3
+        },
+        "speed": {
+          "min": 0,
+          "max": 0
+        },
+        "size": {
+          "min": {
+            "x": 0.34,
+            "y": 0.34
+          },
+          "max": {
+            "x": 0.34,
+            "y": 0.34
+          }
+        },
+        "velocity_add": {
+          "min": {
+            "x": 0.65,
+            "y": 0.45,
+            "z": 0.25
+          },
+          "max": {
+            "x": 0.65,
+            "y": 0.45,
+            "z": 0.25
+          }
+        },
+        "mesh_yaw_degrees": {
+          "origin": 0,
+          "step": 30,
+          "count": 12
+        }
+      },
+      "simulation": {
+        "simulation_space": "World",
+        "gravity": {
+          "x": 0,
+          "y": -9.8,
+          "z": 0
+        },
+        "gravity_scale": 1
+      },
+      "renderer": {
+        "render_mode": "Mesh",
+        "model_asset_id": "82a24dcc-f5dd-56e1-91fb-baef2170429f",
+        "depth_write": false
+      },
+      "emitter_id": "3a46ae7a-955a-5513-8267-fa56ab00daed",
+      "collision": {
+        "ground_height": 0.02,
+        "restitution": 0.65,
+        "tangential_retention": 0.8,
+        "contact_limit": 2
+      },
+      "subemitters": [
+        {
+          "event": "Birth",
+          "target_emitter_id": "037d9fc2-08a5-560d-912a-5dffa9d9f92b",
+          "count": 8
+        },
+        {
+          "event": "Contact",
+          "target_emitter_id": "037d9fc2-08a5-560d-912a-5dffa9d9f92b",
+          "count": 8
+        }
+      ]
+    },
+    {
+      "name": "Event sparks",
+      "duration": 0.1,
+      "looping": false,
+      "max_particles": 48,
+      "emission": {
+        "rate_over_time": 0,
+        "bursts": []
+      },
+      "shape": {
+        "shape_type": "Sphere"
+      },
+      "initial": {
+        "lifetime": {
+          "min": 0.42,
+          "max": 0.42
+        },
+        "speed": {
+          "min": 0.25,
+          "max": 0.85
+        },
+        "size": {
+          "min": {
+            "x": 0.29,
+            "y": 0.29
+          },
+          "max": {
+            "x": 0.29,
+            "y": 0.29
+          }
+        }
+      },
+      "simulation": {
+        "simulation_space": "World"
+      },
+      "renderer": {
+        "texture_asset_id": "a210edc3-454f-5272-9920-78fc047de08d",
+        "blend_mode": "Additive"
+      },
+      "emitter_id": "037d9fc2-08a5-560d-912a-5dffa9d9f92b"
+    }
+  ]
+}

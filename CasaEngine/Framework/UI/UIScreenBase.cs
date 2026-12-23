@@ -20,10 +20,10 @@ public abstract class UIScreenBase : IUIScreen, IUIScreenInputPolicy
     /// <inheritdoc/>
     public virtual bool BlocksViewsBelow => IsModal;
 
-    /// <summary>False by default: the screen does not suspend the navigation (ADR-0349).</summary>
+    /// <summary>False by default: the screen does not suspend the navigation (ADR-0395).</summary>
     public virtual bool IsNavigationSuspended => false;
 
-    /// <summary><see cref="UIScreenNavigationDirections.All"/> by default (ADR-0349).</summary>
+    /// <summary><see cref="UIScreenNavigationDirections.All"/> by default (ADR-0395).</summary>
     public virtual UIScreenNavigationDirections NavigationDirections => UIScreenNavigationDirections.All;
 
     /// <summary>The <see cref="UIRoot"/> this screen was initialised with.</summary>

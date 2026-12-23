@@ -1,52 +1,53 @@
-# Éditeur d'animations 2D pour CasaEngine : notes de conception
+# Animation2D editor for CasaEngine: design notes
 
 > **Status:** Design only
-> **Verified against:** `400d3b82`
+> **Verified against:** `9f08ec813`
+> **Verification:** code
 > **Summary:** Conceptual Animation2D model and editor ideas that the code does not contain: sprite library, clips, interpolation modes, parameterised events, source metadata, a versioned open JSON format, a runtime player, a validation panel and later versions.
 > **Code:** none; the real format and editor are in `CasaEngine/Framework/Assets/Animations/` and `CasaEngine.Editor/Controls/Animation2dAssetInspectorPanel.cs`
 
-L'état réel est décrit dans [animation2d_editor_casaengine.md](animation2d_editor_casaengine.md). Les noms de types ci-dessous (`Animation2DAsset`, `AnimationClip2D`, `AnimationPlayer2D`, etc.) sont des repères de conception : aucun n'existe dans le dépôt (`rg` sur ces noms dans `*.cs` ne trouve rien). Le contrat réel est `Animation2dData` et le format `.anim2d` existant, qui reste la contrainte verrouillée (ADR-0015).
+The real state is described in [animation2d_editor_casaengine.md](animation2d_editor_casaengine.md). The type names below (`Animation2DAsset`, `AnimationClip2D`, `AnimationPlayer2D`, etc.) are design landmarks: none exists in the repository (`rg` on these names in `*.cs` finds none of them). The real contract is `Animation2dData` and the existing `.anim2d` format, which remains the locked constraint (ADR-0015).
 
 ## Inspirations
 
-- Godot AnimationPlayer : pistes qui animent des propriétés ; à reprendre : timeline claire, preview directe, scrubbing.
-- Spine : slots, attachments, draw order.
-- Unity Animation Window : timeline, keyframes, preview ; à reprendre : lecture temporelle, sélection visuelle sur la timeline, inspector synchronisé avec la sélection.
-- Tiled : formats ouverts, JSON lisibles, propriétés personnalisées.
-- PaperZD / Unreal Animation Blueprint : notifies typés et, plus tard, graphes d'animation, state machine, transitions gameplay.
+- Godot AnimationPlayer: tracks that animate properties; to take over: a clear timeline, a direct preview, scrubbing.
+- Spine: slots, attachments, draw order.
+- Unity Animation Window: timeline, keyframes, preview; to take over: time-based playback, visual selection on the timeline, an inspector synchronised with the selection.
+- Tiled: open formats, readable JSON, custom properties.
+- PaperZD / Unreal Animation Blueprint: typed notifies and, later, animation graphs, state machine, gameplay transitions.
 
-## Modèle conceptuel de l'asset
+## Conceptual model of the asset
 
 ```text
 Animation2DAsset
- ├── SpriteLibrary          (attachments : id, nom, chemin de texture, rectangle source, pivot, offset par défaut, propriétés, métadonnées source)
- ├── SpriteComposition      (SpritePart : id, nom, attachment, position, draw order, visibilité, flip par défaut)
- ├── AnimationClips         (AnimationClip2D : nom, FrameRate, FrameCount, Loop, pistes, événements, propriétés)
+ ├── SpriteLibrary          (attachments: id, name, texture path, source rectangle, pivot, default offset, properties, source metadata)
+ ├── SpriteComposition      (SpritePart: id, name, attachment, position, draw order, visibility, default flip)
+ ├── AnimationClips         (AnimationClip2D: name, FrameRate, FrameCount, Loop, tracks, events, properties)
  ├── Events / Notifies
  ├── Metadata
  └── ImportSourceData
 ```
 
-Le modèle devait séparer les images disponibles, les parties visibles, les animations, les keyframes, les données source optionnelles et les données génériques utilisables par CasaEngine. Un `Animation2DAsset` regroupait toutes les animations d'une entité ; `AnimationClip2D` une animation (`Idle_Down`, `Walk_Down`, `Attack_Left`, `Hurt`, ...), avec `FrameRate` et `FrameCount` (le code réel est en secondes, sans clips multiples dans un même asset : un `.anim2d` est une animation).
+The model was to separate the available images, the visible parts, the animations, the keyframes, the optional source data and the generic data that CasaEngine can use. An `Animation2DAsset` grouped all the animations of an entity; an `AnimationClip2D` was one animation (`Idle_Down`, `Walk_Down`, `Attack_Left`, `Hurt`, ...), with a `FrameRate` and a `FrameCount` (the real code is in seconds, with no multiple clips in one asset: a `.anim2d` is one animation).
 
-Types de pistes cités à long terme : attachment, position, visibilité, draw order, flip, palette (CLUT si nécessaire), événements. Le code a les pistes `Sprite`, `Position`, `Visible`, `DrawOrder`, `FlipX`, `FlipY`, `Rotation`, `Corners` (`Animation2dTrackProperty`) ; il n'a pas de piste de palette ni de piste d'événements séparée (les événements sont dans `Events`).
+Track types quoted for the long term: attachment, position, visibility, draw order, flip, palette (CLUT if needed), events. The code has the tracks `Sprite`, `Position`, `Visible`, `DrawOrder`, `FlipX`, `FlipY`, `Rotation`, `Corners` (`Animation2dTrackProperty`); it has no palette track and no separate event track (events are in `Events`).
 
-Les attachments pouvaient conserver, selon la source d'import : `originalSpriteId`, `originalTileIndex`, `originalClut`, `originalTPage`, `originalVramX`, `originalVramY`, `originalWidth`, `originalHeight`.
+Depending on the import source, the attachments could keep: `originalSpriteId`, `originalTileIndex`, `originalClut`, `originalTPage`, `originalVramX`, `originalVramY`, `originalWidth`, `originalHeight`.
 
-## Keyframes, interpolation et draw order
+## Keyframes, interpolation and draw order
 
-- Une keyframe générique `Keyframe2D { TimeSeconds, Value (object), Interpolation, CustomProperties }` ; le code a des keyframes typées par propriété (`Animation2dGuidKeyframeData`, `Animation2dVector2KeyframeData`, `Animation2dBoolKeyframeData`, `Animation2dIntKeyframeData`, `Animation2dFloatKeyframeData`, `Animation2dCornersKeyframeData`).
-- Modes d'interpolation envisagés : `Step`, `Linear` (position, scale, rotation), `Cubic` (animations modernes). Le code n'a que `Animation2dInterpolationMode.Step`. Première version des pistes de propriétés : `Step` uniquement ; il ne fallait pas interpoler automatiquement les positions ou les sprites tant que le système reste centré sur des changements discrets.
-- Draw order animable par liste ordonnée : `DrawOrderKeyframe { TimeSeconds, List<string> OrderedPartIds }` (une arme qui passe devant ou derrière le corps, un effet qui change de profondeur, une entité qui se retourne). Le code anime un entier par partie (`DrawOrderKeyframes`).
-- Pour une première itération, un simple `drawOrder` par partie suffisait.
+- A generic keyframe `Keyframe2D { TimeSeconds, Value (object), Interpolation, CustomProperties }`; the code has keyframes typed by property (`Animation2dGuidKeyframeData`, `Animation2dVector2KeyframeData`, `Animation2dBoolKeyframeData`, `Animation2dIntKeyframeData`, `Animation2dFloatKeyframeData`, `Animation2dCornersKeyframeData`).
+- Interpolation modes considered: `Step`, `Linear` (position, scale, rotation), `Cubic` (modern animations). The code has only `Animation2dInterpolationMode.Step`. First version of the property tracks: `Step` only; positions and sprites were not to be interpolated automatically while the system stays centred on discrete changes.
+- Animatable draw order as an ordered list: `DrawOrderKeyframe { TimeSeconds, List<string> OrderedPartIds }` (a weapon that passes in front of or behind the body, an effect that changes depth, an entity that turns around). The code animates one integer per part (`DrawOrderKeyframes`).
+- For a first iteration, a simple `drawOrder` per part was enough.
 
-## Événements paramétrés
+## Parameterised events
 
-`AnimationEvent2D { TimeSeconds, EventType, EventName, Parameters }` pour déclencher à un temps précis : `PlaySound("step")`, `EnableHitbox("sword")`, `SpawnEffect("slash")`, `DisableHitbox("sword")` ; usages envisagés : sons, effets visuels, hitboxes, flags gameplay, appels de scripts, moments de collision. Le code a `AnimationEventAsset(timeSeconds, eventName, spriteAssetId, targetPartId)` sans type séparé ni dictionnaire de paramètres.
+`AnimationEvent2D { TimeSeconds, EventType, EventName, Parameters }` to trigger at a precise time: `PlaySound("step")`, `EnableHitbox("sword")`, `SpawnEffect("slash")`, `DisableHitbox("sword")`; envisaged uses: sounds, visual effects, hitboxes, gameplay flags, script calls, collision moments. The code has `AnimationEventAsset(timeSeconds, eventName, spriteAssetId, targetPartId)` with no separate type and no parameter dictionary.
 
-## Données source optionnelles
+## Optional source data
 
-Une source d'import peut garder des informations brutes pour le round-trip ou le diagnostic, dans un bloc optionnel séparé du contrat runtime : identifiants de source, chemin ou nom du fichier source, propriétés brutes non mappées, valeurs utiles au debug.
+An import source can keep raw information for round trip or diagnosis, in an optional block separate from the runtime contract: source identifiers, path or name of the source file, raw properties that are not mapped, values useful for debugging.
 
 ```csharp
 public sealed class SourceAnimationMetadata
@@ -57,13 +58,13 @@ public sealed class SourceAnimationMetadata
 }
 ```
 
-Le format réel n'a pas de tel bloc.
+The real format has no such block.
 
-## Format JSON ouvert envisagé
+## Envisaged open JSON format
 
-Philosophie inspirée de Tiled : lisible, stable, versionné, extensible, compatible avec des outils externes, sans donnée cachée réservée à l'éditeur. L'exemple de la conception avait des clés `formatVersion`, `spriteLibrary.attachments`, `composition.parts`, `clips[].tracks[].keyframes` avec `frame` entier, `targetPartId`, `propertyName`, `valueType`. Le format réel est différent : voir la section « Format `.anim2d` » du document principal (clés en `snake_case`, temps en `time_seconds`, pas de `formatVersion`).
+Philosophy inspired by Tiled: readable, stable, versioned, extensible, compatible with external tools, with no hidden data reserved to the editor. The example of the design had the keys `formatVersion`, `spriteLibrary.attachments`, `composition.parts`, `clips[].tracks[].keyframes` with an integer `frame`, `targetPartId`, `propertyName`, `valueType`. The real format is different: see [animation2d-composed-format-v1.md](../engine/animation2d-composed-format-v1.md) (keys in `snake_case`, time in `time_seconds`, no `formatVersion`).
 
-## Runtime envisagé
+## Envisaged runtime
 
 ```csharp
 public sealed class AnimationPlayer2D { /* Asset, CurrentClip, CurrentFrame, CurrentTime, IsPlaying, Play(clip), Stop(), Update(dt), ApplyFrame(frame) */ }
@@ -72,11 +73,11 @@ public sealed class SpriteCompositionInstance { /* Asset, Parts */ }
 public sealed class SpritePartInstance { /* PartId, CurrentAttachmentId, Position, DrawOrder, Visible, FlipX, FlipY */ }
 ```
 
-Le renderer devait respecter attachment courant, position, visibilité, draw order, flips, palette éventuelle, couleur et opacité. Dans le code, l'équivalent est `Animation2dCompositionSampler` et `Animation2dPartRuntimeState` (côté données) joués par `AnimatedSpriteComponent` ; `Animation2dPartRuntimeState` ne porte ni palette, ni couleur, ni opacité.
+The renderer was to respect the current attachment, position, visibility, draw order, flips, a possible palette, colour and opacity. In the code, the equivalent is `Animation2dCompositionSampler` and `Animation2dPartRuntimeState` (data side) played by `AnimatedSpriteComponent`; `Animation2dPartRuntimeState` carries no palette, colour or opacity.
 
-## Panneau de validation
+## Validation panel
 
-Contrôles envisagés, affichés dans un panneau d'avertissements : animation vide, événement avec temps négatif, événement non trié, type d'événement inconnu, `changeSprite` sans sprite cible, référence de sprite introuvable. Exemple d'affichage :
+Checks envisaged, shown in a warnings panel: empty animation, event with a negative time, unsorted event, unknown event type, `changeSprite` with no target sprite, sprite reference not found. Example of display:
 
 ```text
 Warnings
@@ -86,9 +87,9 @@ Warnings
  └── Timeline: events are not sorted by time
 ```
 
-Le code a une méthode `BuildValidationMessages` dans `Animation2dAssetInspectorPanel` (animation sans partie, sans piste, événements non triés, piste ou événement ciblant une partie absente) qui n'est appelée par aucun code : aucun panneau de validation n'est affiché. Les contrôles sur le temps négatif, le type inconnu et la référence de sprite introuvable n'y sont pas. La seule alerte de sprite non résolu est un message d'état de la preview.
+The code has a method `BuildValidationMessages` in `Animation2dAssetInspectorPanel` (animation with no part, with no track, unsorted events, a track or an event that targets a missing part) that no code calls: no validation panel is shown. The checks on a negative time, an unknown type and a sprite reference not found are not in it. The editor logs an unresolved sprite (`Logs.WriteException`); the status message that counts unresolved sprites is not shown, because the status text is never placed in a panel (D23, see the "Limitations" of the main document). The method and three other private methods without a caller are D24 ([the review](../audits/retrodoc-review-animation2d.md)).
 
-## Versions suivantes envisagées
+## Envisaged later versions
 
-- V2 : composition de plusieurs sprites, parties et slots, pistes de propriétés, visibilité, draw order animé, authoring de la timeline, édition des événements dans l'inspector, validation plus détaillée. (Une grande partie de ceci est déjà dans le code : parties, pistes, visibilité, draw order, authoring de la timeline, édition dans l'inspector.)
-- V3 : `AnimationGraph2D`, state machine, blend entre animations, conditions de transition, paramètres, preview gameplay, intégration `CharacterController`, intégration dialogue et cutscene, animation d'UI MGUI, effets 2D modernes. Aucun graphe ni state machine d'animation 2D n'existe dans `CasaEngine/Framework/Assets/Animations/`.
+- V2: composition of several sprites, parts and slots, property tracks, visibility, animated draw order, timeline authoring, event editing in the inspector, more detailed validation. (Much of this is already in the code: parts, tracks, visibility, draw order, timeline authoring, editing in the inspector.)
+- V3: `AnimationGraph2D`, state machine, blend between animations, transition conditions, parameters, gameplay preview, `CharacterController` integration, dialogue and cutscene integration, MGUI UI animation, modern 2D effects. No 2D animation graph or state machine exists in `CasaEngine/Framework/Assets/Animations/`.

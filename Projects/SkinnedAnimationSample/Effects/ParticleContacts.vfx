@@ -1,0 +1,97 @@
+{
+  "id": "db5e77de-34d5-5d76-8d40-c85f474a4ad5",
+  "name": "ParticleContacts",
+  "type": "VisualEffectAsset",
+  "version": 2,
+  "schema_version": 2,
+  "duration_seconds": 2.5,
+  "elements": [
+    {
+      "type": "particles",
+      "name": "Casing and event sparks",
+      "particle": "7c47b67a-2080-543a-8fe9-bf883101b3ac",
+      "anchor": {
+        "target": "$actor",
+        "child_path": "Rig/Soldier",
+        "bone": "mixamorig:LeftHand",
+        "inherit_bone_rotation": true
+      },
+      "start_seconds": 0.4
+    },
+    {
+      "type": "particles",
+      "name": "Dust take 1",
+      "particle": "6e296c34-1e30-5449-a337-d5f7a015a96a",
+      "anchor": {
+        "target": "$actor",
+        "child_path": "Rig/Soldier",
+        "bone": "mixamorig:LeftHand",
+        "ground_height": 0.02
+      },
+      "start_seconds": 0.4
+    },
+    {
+      "type": "particles",
+      "name": "Dust take 2",
+      "particle": "6e296c34-1e30-5449-a337-d5f7a015a96a",
+      "anchor": {
+        "target": "$actor",
+        "child_path": "Rig/Soldier",
+        "bone": "mixamorig:LeftHand",
+        "ground_height": 0.02
+      },
+      "start_seconds": 0.8
+    },
+    {
+      "type": "particles",
+      "name": "Dust take 3",
+      "particle": "6e296c34-1e30-5449-a337-d5f7a015a96a",
+      "anchor": {
+        "target": "$actor",
+        "child_path": "Rig/Soldier",
+        "bone": "mixamorig:LeftHand",
+        "ground_height": 0.02
+      },
+      "start_seconds": 1.2
+    },
+    {
+      "type": "particles",
+      "name": "Strip 1",
+      "particle": "73688394-69d5-519e-af0f-c49206cb4567",
+      "anchor": {
+        "position": {
+          "x": -1.6,
+          "y": 0.045,
+          "z": 1.05
+        }
+      },
+      "start_seconds": 0
+    },
+    {
+      "type": "particles",
+      "name": "Strip 2",
+      "particle": "124408c7-0d5b-5bac-845d-2a87703835c0",
+      "anchor": {
+        "position": {
+          "x": 1.6,
+          "y": 0.045,
+          "z": 1.05
+        }
+      },
+      "start_seconds": 0
+    },
+    {
+      "type": "particles",
+      "name": "Legacy billboard",
+      "particle": "1aa959f5-4d9e-5d29-b0ca-6b8a8443999b",
+      "anchor": {
+        "position": {
+          "x": 1.7,
+          "y": 0.8,
+          "z": 0
+        }
+      },
+      "start_seconds": 0
+    }
+  ]
+}

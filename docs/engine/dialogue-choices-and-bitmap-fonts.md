@@ -1,365 +1,381 @@
-# Dialogue : choix et police bitmap (moteur)
+# Dialogue choices and bitmap fonts (engine)
 
 > **Status:** Implemented
-> **Verified against:** `088fd33f0`
+> **Verified against:** `724ba94b7`; the typed reveal, the anchored box and its animations against `088fd33f0`
+> **Verification:** code, build, tests, manual check missing
 > **Summary:** Generic choice state of the dialogue pipeline (`DialogueService`, `IDialoguePresenter`, `DialogueScreen`), registration of fixed-size bitmap fonts in the MGUI text engine, replacement of the dialogue box markup by a project asset, the typed reveal of a line (`CharactersPerSecond`, `[speed]`, `[pause]`, `[space]`), a box anchored on a world point with a tail (`Anchor`, `TailSide`), and its opening and closing animations (`OpenAnimation`, `CloseAnimation`).
 > **Code:** `CasaEngine/Framework/Dialogue/` (`DialogueService`, `IDialoguePresenter`, `DialogueScreen`, `DialogueRevealSchedule`, `DialogueAnchor`, `DialogueWindowAnimation`), `CasaEngine/Framework/UI/UIWorldProjection.cs`, `MGUI/MGUI.FontStashSharp/FontStashSharpTextEngine.cs`, `ProjectSettings.DialogueScreenAsset`
 
-Mécanisme générique du pipeline de dialogue (`DialogueService` / `IDialoguePresenter` /
-`DialogueScreen`, cf. [yarn_spinner_integration.md](yarn_spinner_integration.md) pour le contexte
-architectural). Décision de conception : **le moteur ne porte aucune
-sémantique Alundra** (pas de masque de fermeture, pas de `Result`, pas de codes de contrôle `\` —
-tout cela reste côté DLL). Le moteur expose uniquement le **mécanisme** : un état de choix générique
-et un chemin d'enregistrement de police bitmap.
+Generic mechanism of the dialogue pipeline (`DialogueService` / `IDialoguePresenter` /
+`DialogueScreen`; see [yarn_spinner_integration.md](yarn_spinner_integration.md) for the
+architectural context, and [dialogue-and-fonts.md](dialogue-and-fonts.md) for the entry point of the whole system). Design decision: **the engine carries no
+Alundra semantics** (no closing mask, no `Result`, no `\` control codes: all of that stays on the DLL
+side). The engine exposes only the **mechanism**: a generic choice state and a path to register a
+bitmap font.
 
 ---
 
-## 1. État de choix sur `DialogueService` / `IDialoguePresenter`
+## 1. Choice state on `DialogueService` / `IDialoguePresenter`
 
-`DialogueRuntimeState` a trois membres :
+`DialogueRuntimeState` has three members:
 
 ```text
-Closed            aucun dialogue ouvert
-Open              dialogue ouvert, une ligne affichée
-AwaitingChoice     dialogue ouvert, une liste de choix affichée, en attente de sélection
+Closed            no dialogue open
+Open              dialogue open, one line shown
+AwaitingChoice    dialogue open, a choice list shown, waiting for a selection
 ```
 
-`IsOpen` vaut `true` pour `Open` **et** `AwaitingChoice` — la boîte de dialogue reste ouverte
-pendant qu'un choix est affiché.
+`IsOpen` is `true` for `Open` **and** `AwaitingChoice`: the dialogue box stays open while a choice is
+shown.
 
-`IDialoguePresenter` expose :
+`IDialoguePresenter` exposes:
 
 ```csharp
-IReadOnlyList<string> Choices { get; }   // vide hors AwaitingChoice
+IReadOnlyList<string> Choices { get; }   // empty outside AwaitingChoice
 bool HasChoices { get; }                 // Choices.Count > 0
 
 event EventHandler<DialogueChoiceSelectedEventArgs> ChoiceSelected;
 
-bool ShowChoices(IReadOnlyList<string> labels);  // labels non vide, sinon ArgumentException
-bool SelectChoice(int index);                    // l'UI rapporte l'index sélectionné
+bool ShowChoices(IReadOnlyList<string> labels);  // labels not empty, otherwise ArgumentException
+bool SelectChoice(int index);                    // the UI reports the selected index
 ```
 
-`DialogueChoiceSelectedEventArgs` porte `SelectedIndex` et les `Labels` affichés au moment de la
-sélection.
+`DialogueChoiceSelectedEventArgs` carries `SelectedIndex` and the `Labels` shown at the time of the
+selection.
 
-### Cycle de vie
+### Life cycle
 
 ```text
 ShowLine(...)              → Open
-ShowChoices(["Oui","Non"]) → AwaitingChoice, Choices = ["Oui","Non"]
-SelectChoice(1)            → Open, Choices vide, puis ChoiceSelected(SelectedIndex=1, Labels=["Oui","Non"])
-Close()                    → Closed, Choices vide
+ShowChoices(["Yes","No"])  → AwaitingChoice, Choices = ["Yes","No"]
+SelectChoice(1)            → Open, Choices empty, then ChoiceSelected(SelectedIndex=1, Labels=["Yes","No"])
+Close()                    → Closed, Choices empty
 ```
 
-- `ShowChoices` remplace toujours la liste précédente (copie défensive) : un second appel — avec
-  ou sans sélection entre les deux — ne laisse jamais de libellés de l'appel précédent dans
-  `Choices`.
-- `SelectChoice` hors `AwaitingChoice` retourne `false` sans effet. Un index hors bornes lève
+- `ShowChoices` always replaces the previous list (defensive copy): a second call, with or
+  without a selection in between, never leaves labels of the previous call in `Choices`.
+- `SelectChoice` outside `AwaitingChoice` returns `false` with no effect. An index out of range throws
   `ArgumentOutOfRangeException`.
-- `Close()` efface `Choices` quel que soit l'état courant.
+- `Close()` clears `Choices` whatever the current state.
 
-Toute la logique « qu'est-ce que représente le choix » (OUI/NON, texte système, etc.) est décidée
-par l'appelant (DLL) : le moteur ne fait que porter des `string` et un index.
+All the logic of "what the choice stands for" (YES/NO, system text, etc.) is decided by the caller
+(the DLL): the engine only carries `string` values and an index.
 
-### UI : `DialogueScreen`
+### UI: `DialogueScreen`
 
-`DialogueScreen` affiche la liste de choix sous la ligne de texte, sous forme de `MGButton`
-empilés dans un `MGStackPanel` dédié (masqué — `Visibility.Collapsed` — quand
-`presenter.HasChoices` est faux). La navigation utilise la mécanique de focus **existante** de
-MGUI (`UIFocusNavigationService` : Haut/Bas/manette naviguent entre les boutons focusables par
-position, comme n'importe quel autre écran MGUI) ; valider (`Submit`, clavier Entrée/Espace ou
-bouton A manette) déclenche le clic du bouton focalisé, qui appelle `presenter.SelectChoice(index)`
-avec l'index capturé à la construction du bouton. Aucun `MGListBox` n'est utilisé : la
-sélection ET la validation d'un `MGListBox` sont couplées à la navigation (déplacer le focus
-sélectionne déjà l'item), ce qui aurait rendu ambigu le moment où « sélection = validation » côté
-`SelectChoice` ; des boutons indépendants gardent Submit comme seul déclencheur explicite.
+`DialogueScreen` shows the choice list under the text line, as `MGButton` controls stacked in a
+dedicated `MGStackPanel` (hidden, `Visibility.Collapsed`, when `presenter.HasChoices` is false).
+Navigation uses the **existing** MGUI focus mechanism (`UIFocusNavigationService`: Up/Down/gamepad
+move between the focusable buttons by position, as on any other MGUI screen). Submitting (`Submit`,
+keyboard Enter/Space or gamepad button A) triggers the click of the focused button, which calls
+`presenter.SelectChoice(index)` with the index captured when the button was built. No `MGListBox` is
+used: both selection and validation of an `MGListBox` are tied to navigation (moving the focus
+already selects the item), which would have made the moment when "selection = validation" ambiguous
+on the `SelectChoice` side; independent buttons keep Submit as the only explicit trigger.
 
 ```csharp
 var screen = new DialogueScreen(dialogueService, closeRequestAction);
-// ... plus tard, côté DLL/appelant :
-dialogueService.ShowChoices(new[] { "Oui", "Non" });
-// le joueur navigue et valide dans l'UI → dialogueService.SelectChoice(index) est appelé par DialogueScreen
+// ... later, on the DLL / caller side:
+dialogueService.ShowChoices(new[] { "Yes", "No" });
+// the player navigates and validates in the UI → DialogueScreen calls dialogueService.SelectChoice(index)
 ```
 
 ---
 
-## 2. Enregistrement d'une police bitmap (BMFont)
+## 2. Registering a bitmap font (BMFont)
 
-`FontStashSharpTextEngine` (MGUI.FontStashSharp) consomme des polices TTF via
-`FontSystem` (rasterisation à la taille demandée) et, par `AddStaticFont`, une police à
-taille fixe :
+`FontStashSharpTextEngine` (MGUI.FontStashSharp) consumes TTF fonts through
+`FontSystem` (rasterised at the requested size) and, through `AddStaticFont`, a fixed-size font:
 
 ```csharp
 public void AddStaticFont(string family, CustomFontStyles style, SpriteFontBase font);
 ```
 
-`font` est n'importe quel `FontStashSharp.SpriteFontBase` déjà construit — typiquement un
-`StaticSpriteFont` obtenu via `StaticSpriteFont.FromBMFont(...)` à partir d'un `.fnt` + sa
-texture. La méthode ne connaît rien du contenu de la police (pas de nom `font3`, pas de
-supposition Alundra) : elle se contente de câbler l'objet dans la table `(famille, style)` déjà
-utilisée par `AddFontSystem`.
+`font` is any `FontStashSharp.SpriteFontBase` that is already built, typically a
+`StaticSpriteFont` obtained with `StaticSpriteFont.FromBMFont(...)` from a `.fnt` and its
+texture. The method knows nothing about the content of the font (no `font3` name, no
+Alundra assumption): it only wires the object into the `(family, style)` table already
+used by `AddFontSystem`.
 
-`ResolveFont` consulte cette table **avant** les `FontSystem` TTF : une police statique
-enregistrée pour `(famille, style)` — ou à défaut `(famille, Normal)`, même règle de repli que
-pour les `FontSystem` — est renvoyée telle quelle, **sans re-rasterisation** à la taille demandée
-par le `FontSpec` : c'est tout l'intérêt d'une police « statique ».
+`ResolveFont` consults this table **before** the TTF `FontSystem` objects: a static font
+registered for `(family, style)`, or failing that `(family, Normal)` (same fallback rule as for the
+`FontSystem` objects), is returned as it is, **without re-rasterising** at the size requested by the
+`FontSpec`: that is the whole point of a "static" font.
 
 ```csharp
 StaticSpriteFont font3 = StaticSpriteFont.FromBMFont(fntFileContents, pageName => LoadTexture(pageName));
 engine.AddStaticFont("font3", CustomFontStyles.Normal, font3);
 ```
 
-> **ADR-0036** : un jeu n'enregistre plus sa police bitmap sur un moteur de texte, qui est
-> reconstruit à chaque monde. Il la tient par `CasaEngineGame.UIFonts.Acquire(idDuFnt)`, et le registre la
-> donne à chaque moteur de texte. Voir [asset-handles-and-bitmap-fonts.md](asset-handles-and-bitmap-fonts.md).
+> **ADR-0036**: a game no longer registers its bitmap font on a text engine, which is rebuilt for
+> every world. It holds it through `CasaEngineGame.UIFonts.Acquire(fntId)`, and the registry gives it
+> to each text engine. See [asset-handles-and-bitmap-fonts.md](asset-handles-and-bitmap-fonts.md).
+> The loader that builds the font from a catalogued `.fnt` (`BitmapFontLoader`) is described in
+> [dialogue-and-fonts.md](dialogue-and-fonts.md).
 
-### `DialogueScreen` sur une police enregistrée
+### `DialogueScreen` on a registered font
 
-`DialogueScreen` a un constructeur `(presenter, requestClose, fontFamily)` : si `fontFamily` est
-renseigné, la ligne de texte et les libellés de choix reçoivent `FontFamily = fontFamily` ; sinon
-(constructeurs à 1 ou 2 arguments, inchangés), l'écran garde le TTF par défaut du thème. Aucune
-police n'est câblée en dur : c'est l'appelant qui choisit d'utiliser `"font3"` (ou tout autre nom
-enregistré via `AddStaticFont`) ou de laisser le comportement par défaut.
+`DialogueScreen` has a constructor `(presenter, requestClose, fontFamily)`: when `fontFamily` is
+set, the text line and the choice labels get `FontFamily = fontFamily`; otherwise (the constructors
+with 1 or 2 arguments, unchanged) the screen keeps the default TTF of the theme. No font is wired in
+code: the caller chooses to use `"font3"` (or any other name registered through `AddStaticFont`) or
+to keep the default behaviour.
 
-### Remplacer le balisage de la boîte par un asset du projet
+The constructor with one argument, `DialogueScreen(presenter)`, passes an action that does nothing as `requestClose`, and `ShowCloseButton` is true by default: a box built that way shows a Close button that does not close the dialogue ([D16](../audits/retrodoc-review-dialogue-and-fonts.md)). The repository has no call to that constructor.
 
-Le balisage par défaut (`DialogueScreen.xaml`, ressource embarquée du moteur) peut être remplacé par un écran du
-projet (programme bound-screens, D12, ADR-0038). Le réglage optionnel `DialogueScreenAsset` du fichier de projet
-nomme l'asset `.uiscreen`, par identifiant ou par nom ; vide ou absent, rien ne change.
+### Replacing the box markup with a project asset
+
+The default markup (`DialogueScreen.xaml`, an embedded resource of the engine) can be replaced by a
+project screen (bound-screens programme, D12, ADR-0038). The optional `DialogueScreenAsset` setting of the project
+file names the `.uiscreen` asset, by id or by name; empty or absent, nothing changes.
 
 ```json
-{ "DialogueScreenAsset": "<id de l'asset .uiscreen>" }
+{ "DialogueScreenAsset": "<id of the .uiscreen asset>" }
 ```
 
-L'écran lit ce réglage par le gestionnaire d'assets qu'on lui donne : seul le constructeur
-`(presenter, requestClose, fontFamily, assetContentManager)` le consulte, les autres gardent le balisage embarqué.
-L'enveloppe est tenue de la construction à `Dispose`.
+The screen reads this setting through the asset manager it is given: only the constructor
+`(presenter, requestClose, fontFamily, assetContentManager)` consults it, the others keep the embedded markup.
+The envelope is held from construction to `Dispose`.
 
-Le balisage de remplacement déclare les éléments que l'écran pilote :
+The replacement markup declares the elements that the screen drives:
 
-| Nom | Type XAML | Rôle |
+| Name | XAML type | Role |
 |---|---|---|
-| `pnlContent` | `StackPanel` | conteneur de la boîte ; sa largeur préférée suit celle de la fenêtre |
-| `lblLine` | `TextBlock` | la ligne (orateur en gras, puis le texte) ; reçoit `fontFamily` |
-| `pnlChoices` | `StackPanel` | reçoit un `Button` par choix ; masqué sans choix |
-| `btnClose` | `Button` | requis seulement si `ShowCloseButton` est vrai ; enfant direct de `pnlContent` dans le balisage embarqué, mais sa place n'est pas imposée |
-| `imgTailLeft`, `imgTailRight` | tout élément | optionnels, sans avertissement : la queue montrée selon `TailSide` (§6) |
+| `pnlContent` | `StackPanel` | container of the box; its preferred width follows the window width |
+| `lblLine` | `TextBlock` | the line (speaker in bold, then the text); receives `fontFamily` |
+| `pnlChoices` | `StackPanel` | receives one `Button` per choice; hidden when there is no choice |
+| `btnClose` | `Button` | required only if `ShowCloseButton` is true; a direct child of `pnlContent` in the embedded markup, but its place is not imposed |
+| `imgTailLeft`, `imgTailRight` | any element | optional, without a warning: the tail shown according to `TailSide` (§7) |
 
-Le reste du balisage est libre (fond, marges, éléments décoratifs). La position et la taille de la fenêtre sont
-calculées par l'écran : `Left`, `Top`, la largeur et la hauteur déclarés ne sont que des valeurs de départ. La
-fenêtre prend ensuite la hauteur de son contenu, 150 px au minimum, quelle que soit la hauteur déclarée.
+The rest of the markup is free (background, margins, decorative elements). The position and size of the window are
+computed by the screen: the declared `Left`, `Top`, width and height are only starting values. The
+window then takes the height of its content, 150 px at least, whatever height is declared.
 
-Une fois le remplacement chargé, il est **toujours utilisé** (D14) : un élément absent ou mal typé n'est pas un
-motif de rejet, seulement une partie qui ne s'affiche pas (la ligne, les choix, le bouton de fermeture, ou la
-largeur préférée du contenu, selon l'élément qui manque). `btnClose` ne compte que si `ShowCloseButton` est vrai ;
-sinon, sans avertissement, un `btnClose` enfant direct de `pnlContent` en est retiré, et un `btnClose` déclaré
-ailleurs (ou d'un autre type) est masqué (`Visibility="Collapsed"`). À chaque construction de fenêtre, l'écran écrit
-**un seul** avertissement qui nomme le réglage et liste tous les problèmes trouvés. Seul un échec de
-chargement (identifiant ou nom inconnu, fichier absent, enveloppe illisible, XAML invalide) fait retomber l'écran
-sur le balisage embarqué, avec un avertissement qui nomme le réglage et la raison.
-
----
-
-## 3. Ce qui reste hors moteur
-
-Toute sémantique Alundra — masques de fermeture (`g_etcAnimationMode`), `Result` du choix,
-résolution des libellés OUI/NON via `etc-index.json`, découpage en pages, codes de contrôle `\`
-— est portée par la DLL (`AlundraDialogueDirector`, tranches E12.a-DLL et
-E12.c). Le moteur ne fournit que : un état de choix générique, et un chemin d'enregistrement de
-police bitmap générique, et une frappe progressive générique (§5) qu'une DLL peut utiliser ou non.
+Once the replacement is loaded, it is **always used** (D14): a missing or mistyped element is not
+a reason for rejection, only a part that is not shown (the line, the choices, the close button, or the
+preferred width of the content, depending on the missing element). `btnClose` only counts when `ShowCloseButton` is true;
+otherwise, without a warning, a `btnClose` that is a direct child of `pnlContent` is removed from it, and a `btnClose` declared
+elsewhere (or of another type) is hidden (`Visibility="Collapsed"`). At each window build, the screen writes
+**one** warning that names the setting and lists every problem found. Only a load failure (unknown id or name, missing file,
+unreadable envelope, invalid XAML) makes the screen fall back
+to the embedded markup, with a warning that names the setting and the reason.
 
 ---
 
-## 4. Tests
+## 3. What stays outside the engine
 
-- `CasaEngine.Tests/Dialogue/DialogueServiceChoiceTests.cs` : forme miroir de
-  `DialogueServiceTests` — `ShowChoices` expose les libellés, `SelectChoice` complète avec
-  l'index exact, `Close` efface l'état de choix, un second `ShowChoices` (après complétion ou en
-  cours d'attente) repart à neuf, et un test de contrat pilote `DialogueService` uniquement via
-  `IDialoguePresenter` pour vérifier l'ordre des notifications
+All Alundra semantics (closing masks (`g_etcAnimationMode`), the `Result` of the choice,
+resolution of the YES/NO labels through `etc-index.json`, splitting into pages, `\` control codes)
+is carried by the DLL (`AlundraDialogueDirector`, slices E12.a-DLL and
+E12.c). The engine provides only a generic choice state, a generic bitmap font registration path, and a generic typed reveal (§6) that a DLL may use or not.
+
+The DLL is not part of this repository: no file outside `docs/` and `openspec/` names `AlundraDialogueDirector`, `etc-index.json` or `g_etcAnimationMode`, so this paragraph describes the intended split and was not checked against that code. [ADR-0042](../decisions/0042-yarn-runner-extension-points.md) names the Alundra port as the consumer of the Yarn extension points. In the code of this system, the mentions are in two test files: `CasaEngine.Tests/Assets/BitmapFontLoaderTests.cs`, where a comment says the sample lines are the first lines of the Alundra export's `UI\font3.fnt`, and `CasaEngine.Tests/UI/FontStashSharpBitmapFontRegistrationTests.cs`, whose comment says that no Alundra-specific knowledge is exercised there; `CasaEngine/Framework/Dialogue`, `CasaEngine/Framework/UI` and `CasaEngine.Tests/Dialogue` have none. None of these names PlayStation hardware, so this page states no PSX imitation.
+
+---
+
+## 4. Limitations
+
+These come from [the review](../audits/retrodoc-review-dialogue-and-fonts.md) and touch the behaviour described above.
+
+- **`StateChanged` (D8).** `ShowLine` on an open box does not raise it, so leaving `AwaitingChoice` through `ShowLine` produces no `StateChanged`; `ShowChoices` raises it without comparing the states, so a second call goes from `AwaitingChoice` to `AwaitingChoice`. `PresentationChanged` is raised on every change.
+- **Labels (D9).** `ShowChoices` rejects a `null` or empty list, not a `null` entry; the entry reaches `MGButton.SetContent`, which was not read.
+- **Speaker and text (D13, open question).** `DialogueScreen` builds `[b]speaker[/b]` and the text into one string for MGUI, which was not read: a bracket that Yarn let through as plain text may be read as MGUI formatting.
+- **Two event argument types (X1).** `DialogueStateChangedEventArgs` and `DialoguePresentationChangedEventArgs` are identical.
+- **Fonts (D10).** The `.fnt` loader checks the `face`, the `page` lines and the catalogue; the other lines are left to FontStashSharp, whose errors do not name the file.
+- **Not checked from this repository.** The claims of section 5 about decompiling FontStashSharp.MonoGame 1.5.6 come from the header comment of `FontStashSharpBitmapFontRegistrationTests.cs`; the library was not read here. The DLL of section 3 is not in the repository.
+
+---
+
+## 5. Tests
+
+- `CasaEngine.Tests/Dialogue/DialogueServiceChoiceTests.cs`: mirror of
+  `DialogueServiceTests`. `ShowChoices` exposes the labels, `SelectChoice` completes with the
+  exact index, `Close` clears the choice state, a second `ShowChoices` (after completion or
+  while waiting) starts afresh, and a contract test drives `DialogueService` only through
+  `IDialoguePresenter` to check the order of the notifications
   (`ShowLine` → `ShowChoices` → `SelectChoice` → `Close`).
-- `CasaEngine.Tests/UI/FontStashSharpBitmapFontRegistrationTests.cs` : `AddStaticFont` puis
-  `ResolveFont` renvoie la police enregistrée quelle que soit la taille demandée dans le
-  `FontSpec` (pas de re-rasterisation) ; repli sur `Normal` si le style demandé n'est pas
-  enregistré ; sans enregistrement, `ResolveFont` retombe sur le placeholder existant. Ces tests
-  n'utilisent pas `StaticSpriteFont.FromBMFont` directement : décompiler FontStashSharp.MonoGame
-  1.5.6 a confirmé que même sa variante « chargement de texture injectable »
-  (`FromBMFont(string, Func<string, TextureWithOffset>)`) exige un `Texture2D` non nul — donc un
-  `GraphicsDevice` vivant — et que `SpriteFontBase` ne peut pas être sous-classée hors de son
-  assembly (`PreDraw`/`GetKerning` sont `internal abstract`). Les tests utilisent donc un
-  `SpriteFontBase` bien réel obtenu de façon 100 % headless via `FontSystem.GetFont(...)` (TTF,
-  rasterisation CPU StbTrueType, déjà exploité sans périphérique par
-  `MGUI.Tests.Text.FSSMeasureDrawConsistencyTests`) pour vérifier le seul point qui nous
-  intéresse ici : `AddStaticFont` + `ResolveFont` câblent correctement une police *fixe* par nom,
-  sans jamais la re-rasteriser.
-- `CasaEngine.Tests/Dialogue/DialogueScreenReplacementTests.cs` : sans réglage, le balisage embarqué, sans
-  avertissement ; un remplacement valide est utilisé, pilote la ligne et rend son enveloppe à `Dispose` ; un
-  `btnClose` de remplacement est gardé quand la boîte en montre un ; un asset inconnu ou un XAML invalide retombent
-  sur le balisage embarqué avec un avertissement qui dit pourquoi. Un remplacement qui manque `pnlChoices` est
-  utilisé, la ligne s'affiche, et `ShowChoices` ne crée aucun bouton ; un qui manque `lblLine` est utilisé et
-  `ShowChoices` garnit toujours `pnlChoices` ; un `lblLine` déclaré comme `Button` est utilisé, l'avertissement
-  nommant le type trouvé et celui attendu ; un `btnClose` hors de `pnlContent` (ou l'absence de `pnlContent`
-  lui-même) avec `ShowCloseButton` à faux est utilisé sans avertissement pour `btnClose`, le bouton étant
-  simplement masqué ; un remplacement sans `btnClose` alors que la boîte en montre un est utilisé, avec un
-  avertissement qui le nomme. Dans tous ces cas le remplacement reste utilisé : seul un échec de chargement
-  retombe sur le balisage embarqué. Le retrait des bindings d'une fenêtre en fin de vie (Dispose) est couvert de
-  façon générique par `CasaEngine.Tests/UI/XamlUIScreenBaseBindingReleaseTests.cs`.
-- `CasaEngine.Tests/Configuration/ProjectSettingsDialogueScreenTests.cs` : `DialogueScreenAsset` n'est écrit que
-  s'il est renseigné et se relit tel quel ; un fichier sans le champ le laisse vide.
+- `CasaEngine.Tests/UI/FontStashSharpBitmapFontRegistrationTests.cs`: `AddStaticFont` then
+  `ResolveFont` returns the registered font whatever size the `FontSpec` asks for
+  (no re-rasterisation); fallback to `Normal` if the requested style is not
+  registered; without registration, `ResolveFont` falls back to the existing placeholder. These tests
+  do not use `StaticSpriteFont.FromBMFont` directly: decompiling FontStashSharp.MonoGame
+  1.5.6 confirmed that even its "injectable texture loading" variant
+  (`FromBMFont(string, Func<string, TextureWithOffset>)`) requires a non-null `Texture2D`, hence a live
+  `GraphicsDevice`, and that `SpriteFontBase` cannot be subclassed outside its
+  assembly (`PreDraw`/`GetKerning` are `internal abstract`). The tests therefore use a really built
+  `SpriteFontBase` obtained fully headless through `FontSystem.GetFont(...)` (TTF,
+  StbTrueType CPU rasterisation, already used without a device by
+  `MGUI.Tests.Text.FSSMeasureDrawConsistencyTests`) to check the only point that matters
+  here: `AddStaticFont` + `ResolveFont` wire a *fixed* font by name correctly,
+  without ever re-rasterising it.
+- `CasaEngine.Tests/Dialogue/DialogueScreenReplacementTests.cs`: without the setting, the embedded markup, with no
+  warning; a valid replacement is used, drives the line and gives its envelope back at `Dispose`; a
+  replacement `btnClose` is kept when the box shows one; an unknown asset or an invalid XAML fall back
+  to the embedded markup with a warning that says why. A replacement that lacks `pnlChoices` is
+  used, the line is shown, and `ShowChoices` creates no button; one that lacks `lblLine` is used and
+  `ShowChoices` still fills `pnlChoices`; an `lblLine` declared as a `Button` is used, the warning
+  naming the type found and the one expected; a `btnClose` outside `pnlContent` (or the absence of `pnlContent`
+  itself) with `ShowCloseButton` false is used with no warning for `btnClose`, the button being
+  simply hidden; a replacement without `btnClose` while the box shows one is used, with a
+  warning that names it. In all these cases the replacement stays in use: only a load failure
+  falls back to the embedded markup. The removal of the bindings of a window at the end of its life (Dispose) is covered
+  generically by `CasaEngine.Tests/UI/XamlUIScreenBaseBindingReleaseTests.cs`.
+- `CasaEngine.Tests/Configuration/ProjectSettingsDialogueScreenTests.cs`: `DialogueScreenAsset` is written only
+  if it is set and reads back unchanged; a file without the field leaves it empty.
 
 ---
 
-## 5. Frappe progressive
+## 6. Typed reveal
 
-Décision : [ADR-0345](../decisions/0345-the-dialogue-box-reveals-its-line-in-characters-per-second.md).
-`DialogueScreen` tape la ligne à `CharactersPerSecond` caractères par seconde de temps écoulé. La valeur par défaut, 0,
-montre la ligne entière d'un coup, comme avant. Le nom de l'orateur est visible dès le départ.
+Decision: [ADR-0391](../decisions/0391-the-dialogue-box-reveals-its-line-in-characters-per-second.md).
+`DialogueScreen` types the line at `CharactersPerSecond` characters per second of elapsed time. The default value, 0,
+shows the whole line at once, as before. The speaker name is visible from the start.
 
 ```csharp
 var screen = new DialogueScreen(dialogueService, closeRequestAction) { CharactersPerSecond = 40f };
 screen.RevealCompleted += (_, _) => ShowNextPrompt();
-// une touche du jeu pendant la frappe :
+// a key of the game during the reveal:
 if (screen.IsRevealing) screen.CompleteReveal(); else runner.Continue();
 ```
 
-- **Mise en page du texte complet.** Le texte entier est posé et mis en page ; `MGTextBlock.MaxVisibleCharacters`
-  (MGUI ADR-0047) n'en dessine que les premiers caractères. Un mot ne saute donc jamais à la ligne suivante pendant la
-  frappe, et la boîte a dès le départ la taille de la ligne complète.
-- **Caractères comptés.** Ceux que le texte formaté de MGUI compte pour `DialogueLine.Text` et pour l'orateur
-  (`DialogueRevealSchedule.CountCharacters`) : un retour à la ligne ne compte rien et ne coûte pas de temps, une
-  tabulation compte les quatre espaces que MGUI dessine (`TabCharacters`), une barre oblique inverse qui échappe un `[` ne
-  compte rien. Une balise MGUI écrite dans le texte de la ligne reste comptée (voir Limites). Le caractère k (à partir de 0) apparaît à la fin de son intervalle : à 60 caractères par
-  seconde, 15 caractères sont visibles à 0,25 s.
-- **Balisage de la ligne** (syntaxe Yarn, déjà analysée en `DialogueLine.Attributes`) :
-  - `[speed=c]…[/speed]` tape les caractères couverts à c caractères par seconde (c > 0) ; l'attribut le plus intérieur
-    l'emporte ;
-  - `[pause=s/]` suspend la frappe s secondes (s >= 0) avant le caractère à sa position ; en fin de ligne, elle retarde la
-    fin de la frappe (`IsRevealing` reste vrai, `RevealCompleted` vient s secondes après le dernier caractère) ;
-  - une valeur invalide (pas un nombre, `speed` <= 0, `pause` < 0, `space` hors des entiers 1 à 9999) refuse la ligne, quelle que soit la vitesse de la boîte :
-    `DialogueService.ShowLine` et `TryOpen` lèvent une `FormatException` qui nomme l'attribut et sa valeur
-    (`DialogueRevealSchedule.Validate`) avant de changer l'état, la ligne courante ou de lever un événement ; l'erreur
-    atteint donc l'appelant, jamais un abonné. `YarnDialogueRunner` arrête alors le dialogue, comme pour un gestionnaire
-    de commande qui lève. Une boîte servie par un autre présentateur qui ne vérifie pas avertit une fois et montre la ligne
-    entière ;
-  - `[space=n/]` (n entier de 1 à 9999) devient à sa position la balise `[space=n]` du texte formaté de MGUI (MGUI
-    ADR-0047) : un espace horizontal de n pixels de mise en page, qui ne compte aucun caractère et ne change donc pas la
-    frappe (`DialogueTextBlockMarkup.WithSpaceTags`). Une balise qui suivrait une barre oblique inverse est posée avant
-    la suite de barres, qui l'échapperait sinon. Une autre valeur refuse la ligne comme une vitesse invalide ;
-  - tout autre attribut est ignoré par la frappe.
-- **Fin et saut.** `IsRevealing` dit si des caractères restent cachés ; `CompleteReveal()` les montre tous d'un coup ;
-  `RevealCompleted` est levé une fois par ligne, fin atteinte, sautée, ou ligne montrée d'un coup (pas pour une ligne
-  vide). Une nouvelle ligne recommence au premier caractère ; un changement des choix sur la même ligne ne la relance pas.
-  Une boîte montrée de nouveau (`Show()`, par exemple poussée de nouveau sur la pile) recommence sa ligne, même si le
-  présentateur garde le même objet ligne, à la vitesse `CharactersPerSecond` du moment.
-- **Temps.** `Update` ajoute le temps écoulé de l'image (en ticks, somme exacte) ; le nombre visible se calcule depuis les
-  bornes des segments de vitesse constante (`DialogueRevealSchedule`), sans cumul : il ne dépend que du temps écoulé, pas
-  de la cadence. Ni `Update` ni la lecture du programme n'allouent.
-- **Limites.** La boîte n'a pas d'entrée propre : le jeu décide quand sauter la frappe. Les choix apparaissent avec la
-  ligne, sans attendre la fin de la frappe. Le texte de la ligne passe par le texte formaté de MGUI : un `[` de la ligne
-  qui forme une balise MGUI est interprété, comme avant, mais la frappe compte ses caractères : elle finit alors plus tard
-  que le dernier caractère dessiné.
+- **Layout of the full text.** The whole text is set and laid out; `MGTextBlock.MaxVisibleCharacters`
+  (MGUI ADR-0050) draws only its first characters. A word therefore never jumps to the next line during the
+  reveal, and the box has the size of the full line from the start.
+- **Counted characters.** Those that the MGUI formatted text counts for `DialogueLine.Text` and for the speaker
+  (`DialogueRevealSchedule.CountCharacters`): a line break counts nothing and costs no time, a
+  tab counts the four spaces that MGUI draws (`TabCharacters`), a backslash that escapes a `[` counts
+  nothing. An MGUI tag written in the text of the line stays counted (see Limits). Character k (from 0) appears at the end of its interval: at 60 characters per
+  second, 15 characters are visible at 0.25 s.
+- **Markup of the line** (Yarn syntax, already parsed into `DialogueLine.Attributes`):
+  - `[speed=c]…[/speed]` types the covered characters at c characters per second (c > 0); the innermost attribute
+    wins;
+  - `[pause=s/]` suspends the reveal for s seconds (s >= 0) before the character at its position; at the end of the line, it delays the
+    end of the reveal (`IsRevealing` stays true, `RevealCompleted` comes s seconds after the last character);
+  - an invalid value (not a number, `speed` <= 0, `pause` < 0, `space` outside the integers 1 to 9999) refuses the line, whatever the speed of the box:
+    `DialogueService.ShowLine` and `TryOpen` throw a `FormatException` that names the attribute and its value
+    (`DialogueRevealSchedule.Validate`) before changing the state or the current line, or raising an event; the error
+    therefore reaches the caller, never a subscriber. `YarnDialogueRunner` then stops the dialogue, as for a command
+    handler that throws. A box served by another presenter that does not check warns once and shows the whole
+    line;
+  - `[space=n/]` (n an integer from 1 to 9999) becomes, at its position, the `[space=n]` tag of the MGUI formatted text (MGUI
+    ADR-0050): a horizontal space of n layout pixels, which counts no character and therefore does not change the
+    reveal (`DialogueTextBlockMarkup.WithSpaceTags`). A tag that would follow a backslash is set before
+    the run of backslashes, which would escape it otherwise. Another value refuses the line like an invalid speed;
+  - any other attribute is ignored by the reveal.
+- **End and skip.** `IsRevealing` tells whether characters remain hidden; `CompleteReveal()` shows them all at once;
+  `RevealCompleted` is raised once per line, whether the end is reached, skipped, or the line is shown at once (not for an empty
+  line). A new line starts again at the first character; a change of the choices on the same line does not restart it.
+  A box shown again (`Show()`, for example pushed again on the stack) starts its line again, even if the
+  presenter keeps the same line object, at the `CharactersPerSecond` speed of the moment.
+- **Time.** `Update` adds the elapsed time of the frame (in ticks, exact sum); the visible count is computed from the
+  bounds of the constant-speed segments (`DialogueRevealSchedule`), with no accumulation: it depends only on the elapsed time, not
+  on the frame rate. Neither `Update` nor the read of the schedule allocates.
+- **Limits.** The box has no input of its own: the game decides when to skip the reveal. The choices appear with the
+  line, without waiting for the end of the reveal. The text of the line goes through the MGUI formatted text: a `[` of the line
+  that forms an MGUI tag is interpreted, as before, but the reveal counts its characters: it then ends later
+  than the last drawn character.
 
-Tests : `CasaEngine.Tests/Dialogue/DialogueRevealScheduleTests.cs` (vitesse, `speed`, `pause`, valeurs invalides, retours
-à la ligne, aucune allocation) et `CasaEngine.Tests/Dialogue/DialogueScreenRevealTests.cs` (défaut, orateur, cadences 1/60
-et 1/144, taille de la boîte, saut, fin unique, nouvelle ligne, ligne refusée, aucune allocation).
+Tests: `CasaEngine.Tests/Dialogue/DialogueRevealScheduleTests.cs` (speed, `speed`, `pause`, invalid values, line
+breaks, no allocation) and `CasaEngine.Tests/Dialogue/DialogueScreenRevealTests.cs` (default, speaker, frame rates 1/60
+and 1/144, size of the box, skip, single end, new line, refused line, no allocation).
 
 ---
 
-## 6. Boîte ancrée sur un point du monde
+## 7. Box anchored on a world point
 
-Décisions : [ADR-0346](../decisions/0346-a-world-point-is-projected-onto-the-desktop-of-its-view.md) (projection) et
-[ADR-0347](../decisions/0347-the-dialogue-box-can-follow-a-world-point-with-a-tail.md) (ancrage, largeur, queue).
-Sans ancrage, rien ne change : la boîte reste centrée en bas de l'écran.
+Decisions: [ADR-0392](../decisions/0392-a-world-point-is-projected-onto-the-desktop-of-its-view.md) (projection) and
+[ADR-0393](../decisions/0393-the-dialogue-box-can-follow-a-world-point-with-a-tail.md) (anchoring, width, tail).
+Without an anchor, nothing changes: the box stays centred at the bottom of the screen.
 
 ```csharp
-screen.Anchor = DialogueAnchor.OnEntity(speaker, new Vector3(0f, 2f, 0f)); // 2 unités au-dessus de l'origine de l'entité
+screen.Anchor = DialogueAnchor.OnEntity(speaker, new Vector3(0f, 2f, 0f)); // 2 units above the origin of the entity
 screen.TailSide = DialogueTailSide.Left;
-screen.Pivot = new Vector2(0.1f, 1f);   // le point de la boîte posé sur le point projeté
-// retour à la place habituelle :
+screen.Pivot = new Vector2(0.1f, 1f);   // the point of the box set on the projected point
+// back to the usual place:
 screen.Anchor = null;
 ```
 
-- **Point suivi.** `DialogueAnchor.OnEntity(entité, décalage, caméra)` suit la position monde du composant racine de
-  l'entité plus un décalage en unités du monde ; `DialogueAnchor.AtPoint(point, caméra)` reste sur un point fixe. Sans
-  caméra, la boîte prend celle de la vue qui l'affiche (`UIRoot.View`). Le point est projeté par `UIWorldProjection`
-  sur le bureau de la vue (rectangle local de la vue, en pixels) à chaque `Update`, sans allocation.
-- **Pivot.** `Pivot` (fraction de la largeur et de la hauteur de la boîte, (0,5 ; 1) par défaut : milieu du bord bas)
-  est posé sur le point projeté.
-- **Dans l'écran.** La boîte reste à `ScreenMargin` pixels (8 par défaut) des bords ; une boîte plus grande que la place
-  garde son bord gauche ou haut dans l'écran. Un point derrière la caméra ou hors des plans proche et lointain laisse le
-  pivot de la boîte à sa dernière place, même quand la boîte change de taille (nouvelle ligne, ancrage posé pendant que
-  le point est derrière la caméra). Le placement et les bords utilisent la taille dessinée de la boîte : sa taille de mise
-  en page multipliée par le `Scale` de son balisage (un `.uiscreen` de remplacement peut en déclarer un).
-- **Largeur.** Ancrée, la boîte prend la largeur de sa ligne entière (et de ses choix), entre `MinWidth` (320) et
-  `MaxWidth` (720, jamais plus que l'écran moins deux marges, divisé par le `Scale` du balisage), et la hauteur de son
-  contenu ; ces bornes sont en pixels de la boîte avant ce `Scale`. Elle est recalculée à chaque
-  nouvelle ligne, pas pendant la frappe.
-- **Queue.** `TailSide` (`None` par défaut, `Left`, `Right`) montre l'élément `imgTailLeft` ou `imgTailRight` du balisage
-  et masque l'autre. Le balisage embarqué déclare deux triangles sous le contenu ; un balisage de remplacement peut les
-  omettre, sans avertissement : la queue n'est alors pas montrée. Tant que la boîte est ancrée et que son point se
-  projette, la queue montrée glisse le long de sa rangée (sa marge gauche, alignée à gauche) pour que sa pointe tombe
-  sous le point projeté, y compris quand la boîte est retenue au bord de l'écran ; au-delà de la boîte, elle s'arrête au
-  bout de sa rangée. La pointe est le point le plus bas d'un `Polygon` ou d'une `Polyline`, le milieu de tout autre
-  élément. Sans ancrage, ou pour la queue cachée, la marge et l'alignement du balisage sont rendus. `Pivot` ne choisit
-  plus que la place de la boîte autour du point.
-- **Limites.** Seule la position horizontale de la queue suit le point ; sa hauteur est celle du balisage. La boîte reste
-  modale.
+- **Followed point.** `DialogueAnchor.OnEntity(entity, offset, camera)` follows the world position of the root component of
+  the entity plus an offset in world units; `DialogueAnchor.AtPoint(point, camera)` stays on a fixed point. Without a
+  camera, the box takes the one of the view that shows it (`UIRoot.View`). The point is projected by `UIWorldProjection`
+  onto the desktop of the view (local rectangle of the view, in pixels) at each `Update`, without allocation.
+- **Pivot.** `Pivot` (fraction of the width and of the height of the box, (0.5, 1) by default: middle of the bottom edge)
+  is set on the projected point.
+- **Inside the screen.** The box stays `ScreenMargin` pixels (8 by default) from the edges; a box larger than the room
+  keeps its left or top edge inside the screen. A point behind the camera or outside the near and far planes leaves the
+  pivot of the box at its last place, even when the box changes size (new line, anchor set while
+  the point is behind the camera). The placement and the edges use the drawn size of the box: its layout size
+  multiplied by the `Scale` of its markup (a replacement `.uiscreen` can declare one).
+- **Width.** Anchored, the box takes the width of its whole line (and of its choices), between `MinWidth` (320) and
+  `MaxWidth` (720, never more than the screen minus two margins, divided by the `Scale` of the markup), and the height of its
+  content; these bounds are in pixels of the box before that `Scale`. It is computed again at each
+  new line, not during the reveal.
+- **Tail.** `TailSide` (`None` by default, `Left`, `Right`) shows the `imgTailLeft` or `imgTailRight` element of the markup
+  and hides the other. The embedded markup declares two triangles under the content; a replacement markup can
+  omit them, without a warning: the tail is then not shown. While the box is anchored and its point
+  projects, the shown tail slides along its row (its left margin, left-aligned) so that its tip falls
+  under the projected point, including when the box is held at the edge of the screen; beyond the box, it stops at the
+  end of its row. The tip is the lowest point of a `Polygon` or of a `Polyline`, the middle of any other
+  element. Without an anchor, or for the hidden tail, the margin and the alignment of the markup are restored. `Pivot` only
+  chooses the place of the box around the point.
+- **Limits.** Only the horizontal position of the tail follows the point; its height is the one of the markup. The box stays
+  modal.
 
-Tests : `CasaEngine.Tests/UI/UIWorldProjectionTests.cs` (centre, bords, derrière la caméra, hors plans, rectangle de
-vue) et `CasaEngine.Tests/Dialogue/DialogueScreenAnchorTests.cs` (sans ancrage inchangé, pivot, suivi d'une entité, bord
-de l'écran, point derrière la caméra, largeur bornée, retrait de l'ancrage, queue de chaque côté, pointe sous le point,
-bulle retenue au bord, queue au bout de sa rangée, queue rendue au balisage, aucune allocation) ;
-`DialogueScreenReplacementTests` vérifie qu'un remplacement sans queues est utilisé sans avertissement.
+Tests: `CasaEngine.Tests/UI/UIWorldProjectionTests.cs` (centre, edges, behind the camera, outside the planes, view
+rectangle) and `CasaEngine.Tests/Dialogue/DialogueScreenAnchorTests.cs` (unchanged without an anchor, pivot, following an entity, edge
+of the screen, point behind the camera, bounded width, anchor removed, tail on each side, tip under the point,
+bubble held at the edge, tail at the end of its row, tail restored to the markup, no allocation);
+`DialogueScreenReplacementTests` checks that a replacement without tails is used without a warning.
 
 ---
 
-## 7. Ouverture et fermeture animées
+## 8. Animated opening and closing
 
-Décisions : [ADR-0348](../decisions/0348-the-dialogue-box-opens-and-closes-with-an-animation-in-seconds.md) (animations) et
-[ADR-0349](../decisions/0349-any-screen-can-suspend-the-navigation-and-choose-its-directions.md) (navigation suspendue).
-Sans animation réglée (défaut), la boîte s'ouvre et se ferme d'un coup, comme avant.
+Decisions: [ADR-0394](../decisions/0394-the-dialogue-box-opens-and-closes-with-an-animation-in-seconds.md) (animations) and
+[ADR-0395](../decisions/0395-any-screen-can-suspend-the-navigation-and-choose-its-directions.md) (suspended navigation).
+Without a set animation (default), the box opens and closes at once, as before.
 
 ```csharp
 screen.OpenAnimation = new DialogueWindowAnimation { DurationSeconds = 0.25, Scale = 0.6f, Opacity = 0f, Easing = "BackOut" };
 screen.CloseAnimation = new DialogueWindowAnimation { DurationSeconds = 0.15, Scale = 0.8f, Opacity = 0f, Easing = "CubicIn" };
-// fermer la boîte en jouant l'animation, puis demander la fermeture :
+// close the box by playing the animation, then request the closing:
 screen.Close();
 ```
 
-- **Valeurs.** `DialogueWindowAnimation` : `DurationSeconds` (secondes de temps écoulé, >= 0), `Scale` (>= 0), `Opacity`
-  (0 à 1), `Easing` (nom connu de `UIEasing.TryGet` : `Linear`, `QuadOut`, `CubicOut`, un littéral de Bézier…). Par défaut :
-  0,2 s, échelle 0,9, opacité 0, `CubicOut`, comme l'effet d'entrée de MGUI (`UIEnterExitSettings`). Un nom de courbe
-  inconnu est refusé à l'affectation (`ArgumentException`) ; une durée, une échelle ou une opacité hors bornes aussi
-  (`ArgumentOutOfRangeException`). L'écran lit les valeurs au départ de l'animation.
-- **Ouverture.** `Show()` lance `OpenAnimation` : la boîte va de l'échelle et de l'opacité de l'animation aux pleines, autour
-  de son pivot (`Pivot` si elle est ancrée, sinon le milieu du bord bas). La frappe commence à la fin de l'ouverture, avec
-  le seul temps écoulé au-delà ; une ligne montrée d'un coup (vitesse 0) est visible pendant l'ouverture.
-- **Fermeture.** `Close()` joue `CloseAnimation` depuis l'échelle et l'opacité du moment, puis appelle l'action de
-  fermeture donnée au constructeur ; sans animation de fermeture, il l'appelle tout de suite. Un `Close()` pendant la
-  fermeture ne fait rien. Le bouton « Close » de la boîte passe par `Close()`. `IsOpening` et `IsClosing` disent la phase.
-- **Navigation.** Pendant l'ouverture et la fermeture, l'écran déclare la navigation suspendue (`IsNavigationSuspended`,
-  ADR-0349) : un appui ne déplace pas le focus et ne valide aucun choix, la souris n'atteint rien.
-  `SuspendNavigationWhileAnimating = false` lève cette suspension.
-- **Temps.** L'animation avance dans `Update`, en ticks de temps écoulé, sans allocation, quelle que soit la cadence.
-- **Limites.** MGUI met à l'échelle une fenêtre depuis son coin haut gauche (`MGWindow.Scale`) : l'écran décale `Left` et
-  `Top` pour que le pivot reste fixe, à un demi-pixel près (positions entières). L'échelle est bornée à 0,001 en bas, pour
-  que la matrice inverse de la fenêtre reste définie. Les clés de l'enveloppe `.uiscreen` pour ces animations sont
-  différées (Q4 (b)).
+- **Values.** `DialogueWindowAnimation`: `DurationSeconds` (seconds of elapsed time, >= 0), `Scale` (>= 0), `Opacity`
+  (0 to 1), `Easing` (a name known to `UIEasing.TryGet`: `Linear`, `QuadOut`, `CubicOut`, a Bézier literal…). By default:
+  0.2 s, scale 0.9, opacity 0, `CubicOut`, like the MGUI enter effect (`UIEnterExitSettings`). An unknown curve
+  name is refused at assignment (`ArgumentException`); so are a duration, a scale or an opacity out of bounds
+  (`ArgumentOutOfRangeException`). The screen reads the values when the animation starts.
+- **Opening.** `Show()` starts `OpenAnimation`: the box goes from the scale and the opacity of the animation to full ones, around
+  its pivot (`Pivot` if it is anchored, otherwise the middle of the bottom edge). The reveal starts at the end of the opening, with
+  only the elapsed time beyond it; a line shown at once (speed 0) is visible during the opening.
+- **Closing.** `Close()` plays `CloseAnimation` from the scale and the opacity of the moment, then calls the closing
+  action given to the constructor; without a closing animation, it calls it at once. A `Close()` during the
+  closing does nothing. The "Close" button of the box goes through `Close()`. `IsOpening` and `IsClosing` tell the phase.
+- **Navigation.** During the opening and the closing, the screen declares the navigation suspended (`IsNavigationSuspended`,
+  ADR-0395): a press does not move the focus and validates no choice, the mouse reaches nothing.
+  `SuspendNavigationWhileAnimating = false` lifts this suspension.
+- **Time.** The animation advances in `Update`, in ticks of elapsed time, without allocation, whatever the frame rate.
+- **Limits.** MGUI scales a window from its top left corner (`MGWindow.Scale`): the screen shifts `Left` and
+  `Top` so that the pivot stays fixed, to within half a pixel (integer positions). The scale is bounded at 0.001 below, so
+  that the inverse matrix of the window stays defined. The keys of the `.uiscreen` envelope for these animations are
+  deferred (Q4 (b)).
 
-Tests : `CasaEngine.Tests/Dialogue/DialogueScreenAnimationTests.cs` (sans animation, mi-chemin et fin selon la courbe,
-pivot fixe, frappe après l'ouverture, fermeture différée, navigation suspendue et réglage, appui ignoré pendant l'ouverture
-par `UIRoot.RunFrame`, courbe inconnue, aucune allocation).
+Tests: `CasaEngine.Tests/Dialogue/DialogueScreenAnimationTests.cs` (without animation, halfway and end along the curve,
+fixed pivot, reveal after the opening, deferred closing, suspended navigation and setting, press ignored during the opening
+through `UIRoot.RunFrame`, unknown curve, no allocation).
 
 ---
 
-## 8. Démo
+## 9. Demo
 
-`CasaEngine.Demos`, thème UI, « World-Anchored Dialogue Demo » (`CasaEngine.Demos/Demos/WorldDialogueDemo.cs`) : un
-personnage marche ; la bulle est ancrée au-dessus de sa tête avec une queue à gauche, dans la police bitmap
-`dialogue-block` (`Content/Fonts/`, générée par `make-dialogue-block.ps1` depuis les glyphes du sample pixel, à l'échelle
-2), tapée à 24 caractères par seconde avec `[speed]` et `[pause]`, ouverte et fermée avec une animation. Espace montre
-toute la ligne, continue, ferme ou rouvre la bulle ; Tab ouvre un menu écrit en code (`WorldDialogueMenuScreen`) qui
-déclare une navigation verticale, suspendue pendant son fondu d'entrée. La bulle étant modale, le moteur réserve le
-clavier à l'UI pendant qu'elle est ouverte : la démo lit Espace sur les périphériques. L'app des démos n'a pas de
-configuration d'entrée de l'UI : la navigation par flèches, donc la restriction verticale, n'y est pas active ; le menu
-affiche ce qu'il déclare.
+`CasaEngine.Demos`, UI theme, "World-Anchored Dialogue Demo" (`CasaEngine.Demos/Demos/WorldDialogueDemo.cs`): a
+character walks; the bubble is anchored above its head with a tail on the left, in the bitmap font
+`dialogue-block` (`Content/Fonts/`, generated by `make-dialogue-block.ps1` from the glyphs of the pixel sample, at scale
+2), typed at 24 characters per second with `[speed]` and `[pause]`, opened and closed with an animation. Space shows
+the whole line, continues, closes or opens the bubble again; Tab opens a menu written in code (`WorldDialogueMenuScreen`) that
+declares a vertical navigation, suspended during its enter fade. The bubble being modal, the engine reserves the
+keyboard for the UI while it is open: the demo reads Space on the devices. The demos app has no
+UI input configuration: the arrow navigation, hence the vertical restriction, is not active there; the menu
+shows what it declares.

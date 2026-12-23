@@ -121,7 +121,8 @@ public sealed class AudioMixerPanelTests : IDisposable
         bool buildContentFirst = false,
         IAudioBackend backend = null,
         Action<AudioMixerAsset> customize = null,
-        int windowWidth = 900)
+        int windowWidth = 900,
+        int surfaceHeight = 480)
     {
         var asset = AudioMixerAsset.CreateDefault("Main");
         asset.Buses.Find(bus => bus.Name == "Sfx")!.Volume = 0.5f;
@@ -143,7 +144,7 @@ public sealed class AudioMixerPanelTests : IDisposable
 
         // Big enough for every control to be laid out inside the viewport, so the buttons can be clicked. The harness desktop is only
         // 640 pixels wide: a button at the right end of a wide window cannot be hovered, hence the width parameter.
-        var harness = ContentBrowserViewTestHarness.Create(windowWidth, 900);
+        var harness = ContentBrowserViewTestHarness.Create(windowWidth, 900, surfaceHeight);
         var panel = new AudioMixerPanel(harness.Window, () => service);
         panel.SetHistoryContextId(ContextId);
 
@@ -1966,6 +1967,28 @@ public sealed class AudioMixerPanelTests : IDisposable
         var rig = Open(customize: DetailAsset(effects), backend: backend);
         Assert.True(rig.Panel.SelectBus("Sfx"));
         return rig;
+    }
+
+    [Fact]
+    public void Scrolling_Over_A_Bus_Parameter_Scrolls_The_Panel_Without_Editing()
+    {
+        var rig = Open(customize: DetailAsset(), windowWidth: 620, surfaceHeight: 900);
+        Assert.True(rig.Panel.SelectBus("Sfx"));
+        rig.Harness.AdvanceFrame(0);
+        rig.Harness.AdvanceFrame(16);
+        var scrollViewer = Assert.Single(rig.Content.TraverseVisualTree().OfType<MGScrollViewer>());
+        var field = Field(rig.Content, "effect-param:0:0");
+        var mouse = TextBoxOf(field).ActualLayoutBounds.Center;
+        Assert.True(scrollViewer.ActualLayoutBounds.Contains(mouse), $"{mouse} is outside {scrollViewer.ActualLayoutBounds}");
+        float initialOffset = scrollViewer.VerticalOffset;
+        rig.Harness.AdvanceFrame(32, mouse);
+        rig.Harness.AdvanceFrame(48, mouse, scrollWheelValue: -120);
+        rig.Harness.AdvanceFrame(64, mouse, scrollWheelValue: -120);
+
+        Assert.Equal(200f, field.Value);
+        Assert.False(HasPending(rig));
+        Assert.Equal(0, rig.DirtyEvents);
+        Assert.True(scrollViewer.VerticalOffset > initialOffset);
     }
 
     private static NumericField Field(MGElement content, string tag) => Tagged<NumericField>(content, tag);

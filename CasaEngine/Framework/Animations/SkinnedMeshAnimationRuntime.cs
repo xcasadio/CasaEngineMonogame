@@ -16,6 +16,10 @@ public sealed class SkinnedMeshAnimationRuntime : ISkinnedMeshPoseProvider, IDis
     private readonly Dictionary<string, MorphRuntimeMesh> _morphRuntimeMeshesByName = new(StringComparer.Ordinal);
     private readonly Dictionary<RiggedModel.RiggedModelMesh, MorphRuntimeMesh> _morphRuntimeMeshesByMesh = new();
     private readonly MorphChannelSampler _morphChannelSampler = new();
+    private readonly AnimationClipSampler _renderTimeSampler = new();
+    private SkeletonPoseLocal _renderTimePose;
+    private SkeletonPoseLocal _anchorLocalPose;
+    private BoneTransform[] _anchorTransforms;
     private int _currentAnimationIndex;
 
     public SkinnedMeshAnimationRuntime(RiggedModel riggedModel)
@@ -347,6 +351,86 @@ public sealed class SkinnedMeshAnimationRuntime : ISkinnedMeshPoseProvider, IDis
             if (string.Equals(_animationClips[clipIndex].Name, animationName, StringComparison.Ordinal))
             {
                 animationIndex = clipIndex;
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>Allocates what <see cref="TrySampleRenderPose"/> samples into, so that drawing allocates nothing.</summary>
+    internal void PrepareRenderPoseSampling()
+    {
+        _renderTimePose ??= new SkeletonPoseLocal(SkeletonDefinition);
+    }
+
+    /// <summary>
+    /// Samples the clip of <paramref name="expectedState"/> at <paramref name="timeSeconds"/> (looped or clamped as the state
+    /// plays it) into <paramref name="destination"/>, for a render pose (ADR-0350). Nothing of the playback state changes. The
+    /// root joint is set to its bind transform under <see cref="RootMotionMode.Apply"/>, as the logic pose is. False, and
+    /// nothing written, when <paramref name="expectedState"/> is no longer the current state, during a cross-fade, with an
+    /// animation graph or an enabled layer, or without a clip: the logic pose is then the one to draw. The pose
+    /// post-processing (constraints, foot lock) is not applied, and morph weights stay at the logic time.
+    /// </summary>
+    internal bool TrySampleRenderPose(AnimationState expectedState, float timeSeconds, BoneTransform[] destination)
+    {
+        var controller = AnimationController;
+        var state = controller.CurrentState;
+        if (state?.Clip == null || !ReferenceEquals(state, expectedState) || controller.HasAnimationGraph
+            || controller.IsCrossFading || HasEnabledLayer())
+        {
+            return false;
+        }
+
+        PrepareRenderPoseSampling();
+        _renderTimeSampler.Sample(state.Clip, timeSeconds, _renderTimePose, state.Loop);
+        for (var index = 0; index < destination.Length; index++)
+        {
+            destination[index] = _renderTimePose.GetTransform(index);
+        }
+
+        var rootJointIndex = controller.RootJointIndex;
+        if (controller.RootMotionMode == RootMotionMode.Apply && rootJointIndex >= 0 && rootJointIndex < destination.Length)
+        {
+            destination[rootJointIndex] = SkeletonDefinition.GetBindLocalTransform(rootJointIndex);
+        }
+
+        return true;
+    }
+
+    internal bool TrySampleAnchorPose(AnimationState expectedState, float timeSeconds, SkeletonPoseModel destination)
+    {
+        _anchorLocalPose ??= new SkeletonPoseLocal(SkeletonDefinition);
+        _anchorTransforms ??= new BoneTransform[SkeletonDefinition.Count];
+        if (!TrySampleRenderPose(expectedState, timeSeconds, _anchorTransforms))
+        {
+            return false;
+        }
+
+        for (int index = 0; index < _anchorTransforms.Length; index++)
+        {
+            _anchorLocalPose.SetTransform(index, _anchorTransforms[index]);
+        }
+
+        destination.UpdateFromLocalPose(_anchorLocalPose);
+        return true;
+    }
+
+    internal bool CanSampleAnchorPose(AnimationState expectedState)
+    {
+        var controller = AnimationController;
+        return ReferenceEquals(controller.CurrentState, expectedState) && expectedState?.Clip != null
+            && !controller.HasAnimationGraph && !controller.IsCrossFading && !HasEnabledLayer()
+            && controller.RootMotionMode != RootMotionMode.Apply;
+    }
+
+    private bool HasEnabledLayer()
+    {
+        var layers = AnimationController.Layers;
+        for (var index = 0; index < layers.Count; index++)
+        {
+            if (layers[index].Enabled && layers[index].Weight > 0f)
+            {
                 return true;
             }
         }

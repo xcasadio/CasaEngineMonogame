@@ -2,6 +2,7 @@ using System.Reflection;
 using CasaEngine.Engine.Input;
 using CasaEngine.EditorServices.Audio;
 using CasaEngine.Framework.Assets.Animations;
+using CasaEngine.Framework.Assets.Data;
 using CasaEngine.Framework.Assets.Sprites;
 using CasaEngine.Framework.Assets.Textures;
 using CasaEngine.Framework.Assets.TileMap;
@@ -10,6 +11,8 @@ using CasaEngine.Framework.Audio.Mixing;
 using CasaEngine.Framework.Audio.Spatial;
 using CasaEngine.Framework.Cutscenes;
 using CasaEngine.Framework.Cutscenes.Serialization;
+using CasaEngine.Framework.Effects;
+using CasaEngine.Framework.Effects.Serialization;
 using CasaEngine.Framework.Gameplay;
 using CasaEngine.Framework.Particles.Authoring;
 using CasaEngine.Framework.Particles.Serialization;
@@ -116,6 +119,14 @@ internal static class EditorAssetJsonSerializer
 
             case CutsceneAsset cutsceneAsset:
                 CutsceneAssetJsonSerializer.Save(cutsceneAsset, rootObject);
+                return true;
+
+            case VisualEffectAsset visualEffectAsset:
+                VisualEffectAssetJsonSerializer.Save(visualEffectAsset, rootObject);
+                return true;
+
+            case TypedDataAsset typedDataAsset:
+                rootObject = typedDataAsset.CopyDocument();
                 return true;
 
             default:
@@ -693,6 +704,39 @@ internal static class EditorAssetJsonSerializer
             }
 
             node.Add("ui_commands", commandsNode);
+        }
+
+        if (uiScreenAsset.UIAnimations.Count > 0)
+        {
+            var animationsNode = new JArray();
+            foreach (var animation in uiScreenAsset.UIAnimations)
+            {
+                var animationNode = new JObject { ["name"] = animation.Name };
+                if (animation.Animation != null)
+                {
+                    animationNode.Add("animation", animation.Animation.DeepClone());
+                }
+
+                if (!string.IsNullOrWhiteSpace(animation.CompletedCommand))
+                {
+                    animationNode.Add("completed_command", animation.CompletedCommand);
+                }
+
+                animationsNode.Add(animationNode);
+            }
+
+            node.Add("ui_animations", animationsNode);
+        }
+
+        if (uiScreenAsset.InputCommands.Count > 0)
+        {
+            var inputCommandsNode = new JArray();
+            foreach (var inputCommand in uiScreenAsset.InputCommands)
+            {
+                inputCommandsNode.Add(new JObject { ["input"] = inputCommand.Input, ["command"] = inputCommand.Command });
+            }
+
+            node.Add("input_commands", inputCommandsNode);
         }
     }
 

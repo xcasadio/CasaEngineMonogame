@@ -69,6 +69,16 @@ public sealed class CharacterMotionSystem : IWorldSystem, ICharacterMotionServic
     public long ExecutedFixedStepCount { get; private set; }
 
     /// <summary>
+    /// How late the step that runs now is on the end of the current <see cref="Update"/>, in seconds: the time the fixed-step
+    /// accumulator still holds after this step (the steps after it in the same update, and the remainder carried to the next
+    /// one). Valid during <see cref="BeforeStep"/> and <see cref="AfterStep"/>; 0 outside a step and in the variable-step mode,
+    /// where a step ends with its frame. When <see cref="MaxStepsPerFrame"/> is reached the remainder is dropped, so only the
+    /// steps still to run count. A game that draws its characters interpolated validates the step of its clock in
+    /// <see cref="AfterStep"/> with <c>clock.Commit(CurrentStepLateSeconds)</c> (ADR-0350).
+    /// </summary>
+    public float CurrentStepLateSeconds { get; private set; }
+
+    /// <summary>
     /// Called once per step, at the start of the step, before any motion is computed: the place for a game to run its scripts
     /// before the movement. The argument is the duration of the step in seconds. In the variable-step mode (<see cref="FixedTimeStep"/>
     /// is 0) a step is a whole frame. Raising it allocates nothing.
@@ -206,11 +216,24 @@ public sealed class CharacterMotionSystem : IWorldSystem, ICharacterMotionServic
         // character motion system itself instead of to a game-specific script clock.
         _fixedStepAccumulator += elapsedTime;
 
+        // Reaching the cap drops the remainder: the last step run is then the one at the end of this update.
+        bool reachesCap = _fixedStepAccumulator >= FixedTimeStep * MaxStepsPerFrame;
         int stepsThisFrame = 0;
         while (_fixedStepAccumulator >= FixedTimeStep && stepsThisFrame < MaxStepsPerFrame)
         {
             _fixedStepAccumulator -= FixedTimeStep;
-            RunStep(FixedTimeStep);
+            CurrentStepLateSeconds = reachesCap
+                ? (MaxStepsPerFrame - 1 - stepsThisFrame) * FixedTimeStep
+                : MathF.Max(0f, _fixedStepAccumulator);
+            try
+            {
+                RunStep(FixedTimeStep);
+            }
+            finally
+            {
+                CurrentStepLateSeconds = 0f;
+            }
+
             stepsThisFrame++;
             ExecutedFixedStepCount++;
         }

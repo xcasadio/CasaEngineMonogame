@@ -235,16 +235,11 @@ public partial class GameEditor
 
         public void RefreshWorldViews() => _editor.RefreshWorldSelectionViews();
 
-        /// <summary>
-        /// <see cref="GameEditor.SaveCurrentProject"/> reports its failures only in the log; a world still marked
-        /// modified afterwards means something was not written (plan P10).
-        /// </summary>
         public bool SaveProject(out string error)
         {
-            _editor.SaveCurrentProject();
-            if (_editor._editorDirtyState.IsDirty(EditorRemoteEditCommands.WorldContext))
+            if (!_editor.SaveCurrentProject() || _editor._editorDirtyState.IsDirty(EditorRemoteEditCommands.WorldContext))
             {
-                error = "The world still has unsaved changes after the save: see logs.read for the reason.";
+                error = "The project could not be saved: see logs.read for the reason.";
                 return false;
             }
 

@@ -1,0 +1,40 @@
+{
+  "id": "f6d451e2-d698-58c5-8f36-5272f529c901",
+  "name": "direction-strip_direction-strip",
+  "definition_id": "lit-diffuse",
+  "shader_asset_id": "00000000-0000-0000-0000-000000000000",
+  "is_transparent": false,
+  "queue": "Opaque",
+  "cast_shadows": true,
+  "receive_shadows": true,
+  "blend_state": "Opaque",
+  "depth_stencil_state": "Default",
+  "rasterizer_state": "CullCounterClockwise",
+  "sampler_state": "AnisotropicWrap",
+  "properties": {
+    "base_color_texture": "db81d6ff-7000-5a7c-9651-2badbe5373fa",
+    "diffuse_color": {
+      "r": 255,
+      "g": 255,
+      "b": 255,
+      "a": 255
+    },
+    "alpha_cutoff": 0.5,
+    "ambient_color": {
+      "x": 0.0,
+      "y": 0.0,
+      "z": 0.0
+    },
+    "emissive_color": {
+      "x": 0.0,
+      "y": 0.0,
+      "z": 0.0
+    },
+    "specular_color": {
+      "x": 0.5,
+      "y": 0.5,
+      "z": 0.5
+    },
+    "specular_power": 0.0
+  }
+}

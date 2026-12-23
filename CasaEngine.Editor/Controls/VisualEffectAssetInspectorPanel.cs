@@ -1,0 +1,3007 @@
+#nullable enable
+
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using CasaEngine.Core.Logging;
+using CasaEngine.Editor.History;
+using CasaEngine.Editor.Inspector;
+using CasaEngine.Editor.Runtime;
+using CasaEngine.Editor.Runtime.Overlays;
+using CasaEngine.EditorServices;
+using CasaEngine.EditorServices.Cutscenes;
+using CasaEngine.EditorServices.Effects;
+using CasaEngine.Framework.Assets;
+using CasaEngine.Framework.Configuration;
+using CasaEngine.Framework.Effects;
+using CasaEngine.Framework.Input;
+using CasaEngine.Framework.Rendering.Models;
+using MGUI.Core.UI;
+using MGUI.Core.UI.Containers;
+using MGUI.Core.UI.Inspector;
+using MGUI.Core.UI.Text;
+using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
+using Newtonsoft.Json.Linq;
+using Thickness = MonoGame.Extended.Thickness;
+using HorizontalAlignment = MGUI.Core.UI.HorizontalAlignment;
+using VerticalAlignment = MGUI.Core.UI.VerticalAlignment;
+
+namespace CasaEngine.Editor.Controls;
+
+/// <summary>Where an element of an effect that has an anchor of its own is placed; <see cref="Action"/> takes the anchor of the action that plays the effect.</summary>
+internal enum VisualEffectAnchorSource
+{
+    Action,
+    Position,
+    Target,
+    Targets,
+}
+
+/// <summary>Where the bone of an anchor on a single target comes from (ADR-0385): a fixed bone (or the root), or a bone walk.</summary>
+internal enum VisualEffectBoneSource
+{
+    Bone,
+    Walk,
+}
+
+/// <summary>
+/// Document for a <c>.vfx</c> visual effect asset (ADR-0351): the effect played in the standard viewport (ADR-0307) with
+/// play, pause, one step and restart, and in the Inspector its parameters, its elements, their anchors, tracks and keys, the
+/// problems the validator finds, and the settings of the preview. Every edit is an entry of the editor history (ADR-0315) made
+/// from a snapshot of the effect, so undo and redo put the whole effect back; after an edit the preview replays to its current time.
+/// </summary>
+/// <remarks>
+/// The edits themselves are <see cref="VisualEffectAssetEditing"/> (no UI); this panel draws the rows, runs each edit as one
+/// history entry and keeps the preview, the status and the modified state in step. A change of the shape of the Inspector (an
+/// element or a key added, a key moved to another place) is shown at the next <see cref="Update"/>, not inside the control
+/// that made it. The effect is saved through <see cref="EditorAssetWriterService"/>, also when the validator finds problems:
+/// they are shown in the Inspector and the preview refuses to play the effect until they are fixed.
+/// </remarks>
+internal sealed class VisualEffectAssetInspectorPanel : IDisposable
+{
+    /// <summary>Key of the Inspector in <see cref="EditorInspectorSettings"/>: its folded groups and label column width.</summary>
+    internal const string InspectorSettingsKey = "visualeffect";
+
+    /// <summary>Editor key of an asset selector narrowed to the static models.</summary>
+    internal const string ModelEditorKey = "vfx-model";
+
+    /// <summary>Editor key of an asset selector narrowed to the particle effects.</summary>
+    internal const string ParticleEditorKey = "vfx-particle";
+
+    /// <summary>Editor key of an asset selector narrowed to the textures (the texture of a trail).</summary>
+    internal const string TextureEditorKey = "vfx-texture";
+
+    /// <summary>Editor key of an asset selector narrowed to the entities (the stand-in of the preview).</summary>
+    internal const string EntityEditorKey = "vfx-entity";
+
+    /// <summary>Editor key of the choice of the cadence of the preview.</summary>
+    internal const string CadenceEditorKey = "vfx-cadence";
+
+    private const string BonePoseSampleEditorKey = "vfx-bone-pose-sample";
+    internal const string PreviewClipEditorKey = "vfx-preview-clip";
+    internal const string PreviewJointEditorKey = "vfx-preview-joint";
+
+    private const string StaticModelAssetType = "staticmodel";
+    private const string ParticleAssetType = "particle";
+    private const string TextureAssetType = "texture";
+    private const string EntityAssetType = "entity";
+
+    private readonly MGWindow _window;
+    private readonly GraphicsDevice? _graphicsDevice;
+    private readonly HostedEditorGameAdapter? _editorRuntime;
+    private readonly IWindowInputSource? _windowInputSource;
+    private readonly DocumentInspectorHistory _history;
+
+    private MGElement? _viewportContent;
+    private MGElement? _workspaceContent;
+    private SystemOverviewCanvas? _systemOverview;
+    private MGElement? _previewWorldContent;
+    private MGElement? _inspectorRoot;
+    private MGTextBlock? _headerText;
+    private MGTextBlock? _sourceText;
+    private MGTextBlock? _statusText;
+    private MGTextBlock? _playbackText;
+    private MGTextBlock? _previewProblemsText;
+    private MGTextBlock? _inspectorPreviewProblemsText;
+    private MGTextBlock? _playPauseLabel;
+    private MGButton? _stepButton;
+    private MGInspector? _inspector;
+    private VisualEffectPreviewViewport? _viewport;
+    private WorldViewportPanel? _viewportPanel;
+    private string _statusMessage = string.Empty;
+
+    private VisualEffectAsset? _asset;
+    private string? _loadedRelativePath;
+    private bool _isDirty;
+    private bool _disposed;
+    private bool _inspectorRebuildPending;
+    private bool _historyStatusRefreshPending;
+    private double _previewRestartDelay;
+    private double? _previewRefreshTime;
+    private int _stepsPerSecond = VisualEffectPreviewPlayback.DefaultStepsPerSecond;
+    private bool _loop = true;
+    private Guid _previewEntityAssetId = Guid.Empty;
+    private string? _previewClipName;
+    private bool _hasStandInForTests;
+    private CasaEngine.Framework.Scene.Entities.Entity? _standInForTests;
+    private readonly List<EditorJointHighlight> _highlightedJoints = [];
+    private CasaEngine.Framework.Scene.Entities.Entity? _highlightStandIn;
+    private bool _highlightRefreshPending;
+    private float _previewClipSpeed = 1f;
+    private bool _previewClipLoop;
+    private string _shownPlaybackText = string.Empty;
+    private string _previewClockText = FormatPreviewClock(VisualEffectPreviewPlayback.DefaultStepsPerSecond);
+
+    /// <param name="windowInputSource">The window input of the editor, needed by the standard viewport; null shows no viewport.</param>
+    public VisualEffectAssetInspectorPanel(MGWindow window, GraphicsDevice? graphicsDevice, HostedEditorGameAdapter? editorRuntime, IWindowInputSource? windowInputSource = null)
+    {
+        ArgumentNullException.ThrowIfNull(window);
+
+        _window = window;
+        _graphicsDevice = graphicsDevice;
+        _editorRuntime = editorRuntime;
+        _windowInputSource = windowInputSource;
+        _history = new DocumentInspectorHistory(EditorHistoryContextKind.VisualEffect, OnDocumentChanged);
+        Selection = new EffectDocumentSelection(RevealSelection);
+        Selection.SelectionChanged += OnSelectionChanged;
+    }
+
+    private void OnSelectionChanged()
+    {
+        _highlightRefreshPending = true;
+    }
+
+    private void RevealSelection()
+    {
+        FlushPendingRefresh();
+        Selection.Reveal(_inspector, scrollToGroup: true);
+    }
+
+    internal EffectDocumentSelection Selection { get; }
+    internal event Action? TimelineDataChanged;
+    internal event Action? PreviewTransportChanged;
+
+    internal bool HasPreview => _viewport != null;
+    internal bool IsPreviewPaused => _viewport?.Playback.IsPaused ?? true;
+    internal bool IsPreviewSeeking => _viewport?.SeekTargetSeconds.HasValue == true || _previewRefreshTime.HasValue;
+    internal double PreviewSeconds => _viewport?.PublishedSeconds ?? 0;
+    internal string PreviewTransportText => IsPreviewSeeking ? _playbackText?.Text ?? string.Empty : _previewClockText;
+
+    public VisualEffectAsset? Asset => _asset;
+
+    public string? LoadedRelativePath => _loadedRelativePath;
+
+    public bool IsDirty => _isDirty;
+
+    /// <summary>Text of the status line.</summary>
+    public string StatusMessage => _statusMessage;
+
+    public event Action<VisualEffectAssetInspectorPanel>? DirtyStateChanged;
+
+    /// <summary>The inspector control of the panel, created by <see cref="CreateInspectorContent"/>. For tests.</summary>
+    internal MGInspector? Inspector => _inspector;
+
+    /// <summary>The preview of the effect, or null before the tab is built or without an editor runtime. For tests.</summary>
+    internal VisualEffectPreviewViewport? Preview => _viewport;
+
+    /// <summary>
+    /// Gives the panel the id of its history context (the id of its tab). From then on an edit is an entry of the editor history
+    /// and the modified state of the document is the history's; without it an edit only marks the panel modified.
+    /// </summary>
+    public void SetHistoryContextId(string historyContextId)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(historyContextId);
+        _history.ContextId = historyContextId;
+    }
+
+    /// <summary>True when the document is modified: its history says so, or an edit that no history holds marked the panel.</summary>
+    public bool IsModified => _isDirty || _history.IsModified;
+
+    /// <summary>Steps per second of the clock the preview plays on (0 follows the time of the world).</summary>
+    public int PreviewStepsPerSecond => _stepsPerSecond;
+
+    /// <summary>Reads the effect of a <c>.vfx</c> file. A file that is malformed in places still loads: the validator lists the places.</summary>
+    public static bool TryLoadAsset(string fullPath, out VisualEffectAsset? asset, out string error)
+    {
+        asset = null;
+        if (!File.Exists(fullPath)
+            || !Path.GetExtension(fullPath).Equals(Constants.FileNameExtensions.VisualEffect, StringComparison.OrdinalIgnoreCase))
+        {
+            error = $"'{fullPath}' is not a {Constants.FileNameExtensions.VisualEffect} file.";
+            return false;
+        }
+
+        try
+        {
+            var loaded = new VisualEffectAsset();
+            loaded.Load(JObject.Parse(File.ReadAllText(fullPath)));
+            loaded.FileName = Path.GetRelativePath(EngineEnvironment.ProjectPath, fullPath);
+
+            AssetInfo? info = AssetCatalog.GetByFileName(loaded.FileName)
+                              ?? AssetCatalog.GetByFileName(loaded.FileName.Replace(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
+            if (info != null)
+            {
+                loaded.AssetId = info.Id;
+            }
+
+            asset = loaded;
+            error = string.Empty;
+            return true;
+        }
+        catch (Exception exception)
+        {
+            Logs.WriteException(new Exception($"Cannot load visual effect asset '{fullPath}'", exception));
+            error = $"Cannot load '{fullPath}': {exception.Message}";
+            return false;
+        }
+    }
+
+    // ---- Content -------------------------------------------------------------------------------------------
+
+    internal MGElement CreateWorkspaceContent()
+    {
+        if (_workspaceContent != null)
+        {
+            return _workspaceContent;
+        }
+
+        _systemOverview = new SystemOverviewCanvas(_window, Selection, ReleaseInputIfOutside);
+        _workspaceContent = _systemOverview.CreateWorkspace(CreateContent());
+
+        TimelineDataChanged += RefreshSystemOverview;
+        EditorAssetCatalogService.AssetAdded += OnOverviewReferenceChanged;
+        EditorAssetCatalogService.AssetRemoved += OnOverviewReferenceChanged;
+        EditorAssetCatalogService.AssetRenamed += OnOverviewReferenceRenamed;
+        EditorAssetCatalogService.AssetCleared += OnOverviewCatalogCleared;
+        RefreshSystemOverview();
+        return _workspaceContent;
+    }
+
+    internal SystemOverviewCanvas? SystemOverview => _systemOverview;
+
+    private void RefreshSystemOverview()
+    {
+        if (_asset == null || _systemOverview == null)
+        {
+            return;
+        }
+
+        var nodes = new SystemOverviewCanvas.Node[_asset.Elements.Count];
+        for (int i = 0; i < nodes.Length; i++)
+        {
+            var element = _asset.Elements[i];
+            var entry = Selection.Entries[i];
+            string path = ElementPrefix + i;
+            SystemOverviewCanvas.Row Row(string group, string label) => new(Selection.GetId(path + "/" + group), label);
+            var tracks = Row(TracksGroup, "Tracks");
+            SystemOverviewCanvas.Row[] rows = element switch
+            {
+                VisualEffectMeshElement => [Row(AnchorGroup, "Anchor"), Row(ResourcesGroup, "Resources"), tracks],
+                VisualEffectParticlesElement particles =>
+                    [Row(AnchorGroup, "Anchor"), Row(ResourcesGroup, DescribeParticleReference(particles.ParticleAssetId)),
+                        Row(VelocityFrameGroup, "Initial Velocity Frame"), tracks],
+                VisualEffectBoundMeshesElement => [Row(BindingGroup, "Binding"), tracks],
+                VisualEffectTrailElement => [Row(BindingGroup, "Binding"), Row(RibbonGroup, "Ribbon"), Row(AppearanceGroup, "Appearance"), tracks],
+                _ => [tracks],
+            };
+            string type = DescribeType(element.Type);
+            string label = string.IsNullOrWhiteSpace(element.Name) ? type : $"{element.Name} ({type})";
+            nodes[i] = new SystemOverviewCanvas.Node(entry.Id, label, rows);
+        }
+
+        _systemOverview.SetComposition(Selection.GetId("effect"),
+            string.IsNullOrWhiteSpace(_asset.Name) ? "Visual effect" : _asset.Name, nodes);
+    }
+
+    private static string DescribeParticleReference(Guid id)
+    {
+        if (id == Guid.Empty)
+        {
+            return "Particle: none";
+        }
+
+        return AssetCatalog.Get(id) is { } info ? Path.GetFileName(info.FileName) : $"Missing .particle ({id})";
+    }
+
+    private void OnOverviewReferenceChanged(object? sender, AssetInfo asset)
+    {
+        if (string.Equals(asset.AssetType, ParticleAssetType, StringComparison.OrdinalIgnoreCase))
+        {
+            RefreshSystemOverview();
+        }
+    }
+
+    private void OnOverviewReferenceRenamed(object? sender, CasaEngine.Core.Design.EventArgs<AssetInfo, string> e)
+        => OnOverviewReferenceChanged(sender, e.Value);
+
+    private void OnOverviewCatalogCleared(object? sender, EventArgs e) => RefreshSystemOverview();
+
+    /// <summary>The tab: the playback toolbar above the standard viewport on the preview world. Built on first call.</summary>
+    public MGElement CreateContent()
+    {
+        if (_viewportContent != null)
+        {
+            return _viewportContent;
+        }
+
+        var root = new MGDockPanel(_window)
+        {
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            VerticalAlignment = VerticalAlignment.Stretch,
+        };
+
+        if (_editorRuntime != null && _graphicsDevice != null && _windowInputSource != null)
+        {
+            var toolbar = new MGWrapPanel(_window, Orientation.Horizontal)
+            {
+                Spacing = 4,
+                Margin = new Thickness(4, 4, 4, 4),
+            };
+            var playPause = CreateButton("Play", TogglePlayback, preferredWidth: 60);
+            _playPauseLabel = playPause.Content as MGTextBlock;
+            toolbar.TryAddChild(playPause);
+            _stepButton = CreateButton("Step", StepPreview, preferredWidth: 52);
+            toolbar.TryAddChild(_stepButton);
+            toolbar.TryAddChild(CreateButton("Restart", () => RestartPreview(false), preferredWidth: 64));
+            toolbar.TryAddChild(CreateButton("Frame effect", FramePreview));
+            _playbackText = new MGTextBlock(_window, string.Empty)
+            {
+                Margin = new Thickness(8, 0, 8, 4),
+                Opacity = 0.8f,
+                WrapText = true,
+            };
+            root.TryAddChild(toolbar, Dock.Top);
+            root.TryAddChild(_playbackText, Dock.Top);
+            _previewProblemsText = new MGTextBlock(_window, string.Empty)
+            {
+                Margin = new Thickness(8, 0, 8, 4),
+                WrapText = true,
+            };
+            root.TryAddChild(_previewProblemsText, Dock.Top);
+
+            _viewport = new VisualEffectPreviewViewport(_editorRuntime);
+            _viewport.Playback.StepsPerSecond = _stepsPerSecond;
+            _viewport.Playback.Loop = _loop;
+            _viewportPanel = new WorldViewportPanel(_window, _graphicsDevice, _editorRuntime, _windowInputSource)
+            {
+                EnablePreviewSelection = false,
+                EnablePreviewGizmo = false,
+            };
+            _previewWorldContent = _viewportPanel.CreateContent();
+            root.TryAddChild(_previewWorldContent, Dock.Top);
+            _viewportPanel.SetWorldOverride(_viewport.GetOrCreatePreviewWorld());
+            _viewportPanel.SetEnvironmentOverride(_viewport.EnvironmentOverride);
+            _viewport.SetStandIn(_previewEntityAssetId);
+            _viewport.SetPreviewClip(_previewClipName, _previewClipSpeed, _previewClipLoop);
+            OpenPreview();
+            _inspectorRebuildPending = true;
+        }
+        else
+        {
+            SetStatus("The preview needs the editor runtime, which is not available.");
+            root.TryAddChild(
+                new MGTextBlock(_window, "The preview needs the editor runtime, which is not available.")
+                {
+                    Margin = new Thickness(8, 6, 8, 4),
+                    Opacity = 0.75f,
+                    WrapText = true,
+                },
+                Dock.Top);
+        }
+
+        _viewportContent = root;
+        UpdatePlaybackText();
+        return _viewportContent;
+    }
+
+    /// <summary>
+    /// The Inspector content of the tab: the name and file of the effect, the status line, Save and Reload, and in an
+    /// <see cref="MGInspector"/> the effect, its elements, the problems and the settings of the preview. Built on first call.
+    /// </summary>
+    public MGElement CreateInspectorContent()
+    {
+        if (_inspectorRoot != null)
+        {
+            return _inspectorRoot;
+        }
+
+        _headerText = new MGTextBlock(_window, "[b]Visual effect[/b]")
+        {
+            Margin = new Thickness(8, 6, 8, 4),
+            WrapText = true,
+        };
+        _sourceText = new MGTextBlock(_window, string.Empty)
+        {
+            Margin = new Thickness(8, 0, 8, 4),
+            Opacity = 0.8f,
+            WrapText = true,
+        };
+        _statusText = new MGTextBlock(_window, FTTokenizer.EscapeMarkdown(_statusMessage))
+        {
+            Margin = new Thickness(8, 0, 8, 4),
+            Opacity = 0.7f,
+            WrapText = true,
+        };
+
+        var toolbar = new MGStackPanel(_window, Orientation.Horizontal)
+        {
+            Spacing = 4,
+            Margin = new Thickness(8, 0, 8, 4),
+        };
+        toolbar.TryAddChild(CreateButton("Save", () => TrySaveLoadedAsset(out _)));
+        toolbar.TryAddChild(CreateButton("Reload", () => ReloadFromDisk()));
+
+        _inspector = new MGInspector(_window)
+        {
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            VerticalAlignment = VerticalAlignment.Stretch,
+            IsSearchBoxVisible = true,
+            EditorRegistry = CreateEditorRegistry(),
+            Margin = new Thickness(6, 0, 6, 6),
+        };
+        DocumentInspectorSettings.RememberLabelColumnWidth(_inspector, InspectorSettingsKey);
+        Selection.ObserveInspectorRows(_inspector);
+
+        var root = new MGDockPanel(_window)
+        {
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            VerticalAlignment = VerticalAlignment.Stretch,
+        };
+        root.TryAddChild(_headerText, Dock.Top);
+        root.TryAddChild(_sourceText, Dock.Top);
+        root.TryAddChild(_statusText, Dock.Top);
+        root.TryAddChild(toolbar, Dock.Top);
+        root.TryAddChild(_inspector, Dock.Top);
+        _inspectorRoot = root;
+
+        RefreshInspectorRows();
+        return _inspectorRoot;
+    }
+
+    private static InspectorEditorRegistry CreateEditorRegistry()
+    {
+        InspectorEditorRegistry registry = EditorInspectorOptions.CreateEditorRegistry();
+        registry.Register<Guid>(ModelEditorKey, window => CreateAssetEditor(window, StaticModelAssetType));
+        registry.Register<Guid>(ParticleEditorKey, window => CreateAssetEditor(window, ParticleAssetType));
+        registry.Register<Guid>(TextureEditorKey, window => CreateAssetEditor(window, TextureAssetType));
+        registry.Register<Guid>(EntityEditorKey, window => CreateAssetEditor(window, EntityAssetType));
+        registry.Register<int>(CadenceEditorKey, window => new IntChoiceValueEditor(window, VisualEffectPreviewPlayback.CadenceChoices));
+        registry.Register<EffectBonePoseSample>(BonePoseSampleEditorKey, CreateBonePoseSampleEditor);
+        registry.Register<CutsceneChoice>(PreviewClipEditorKey, window => new CutsceneChoiceValueEditor(window));
+        registry.Register<CutsceneChoice>(PreviewJointEditorKey, window => new CutsceneChoiceValueEditor(window));
+        return registry;
+    }
+
+    private static IInspectorValueEditor CreateBonePoseSampleEditor(MGWindow window)
+    {
+        var editor = new InspectorEnumEditor<EffectBonePoseSample>(window);
+        var combo = editor.ComboBox;
+        combo.DropdownItemTemplate = value =>
+        {
+            var button = combo.CreateDefaultDropdownButton();
+            button.SetContent(Label(value));
+            return button;
+        };
+        combo.SelectedItemTemplate = value => new MGTextBlock(window, Label(value));
+        return editor;
+
+        static string Label(EffectBonePoseSample value) => value == EffectBonePoseSample.StepStart ? "Step start" : "Current logical pose";
+    }
+
+    private static IInspectorValueEditor CreateAssetEditor(MGWindow window, string assetType)
+    {
+        var editor = new EditorAssetValueEditor(window);
+        editor.Selector.Filter = assetInfo => string.Equals(assetInfo.AssetType, assetType, StringComparison.OrdinalIgnoreCase);
+        return editor;
+    }
+
+    // ---- Frame ---------------------------------------------------------------------------------------------
+
+    /// <summary>Routes the input of the frame to the standard viewport; no-op while the viewport is not built.</summary>
+    public void UpdateInput(GameTime gameTime, bool editorShellCapturesKeyboard = false, bool editorShellBlocksPointer = false)
+    {
+        _viewportPanel?.UpdateInput(gameTime, editorShellCapturesKeyboard, editorShellBlocksPointer);
+    }
+
+    /// <summary>Releases the input of the standard viewport when a press lands outside it; no-op while it is not built.</summary>
+    public void ReleaseInputIfOutside(Point position)
+    {
+        _viewportPanel?.ReleaseInputIfOutside(position);
+    }
+
+    /// <summary>Binds the standard viewport before the hosted runtime draws; no-op while it is not built.</summary>
+    public void DrawViewport(GameTime gameTime)
+    {
+        _viewportPanel?.DrawViewport(gameTime);
+    }
+
+    /// <summary>Shows the changes made since the last frame (the rows, the preview), then runs the preview by the time of the frame.</summary>
+    public void Update(GameTime gameTime)
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        FlushPendingRefresh();
+        if (_viewport == null)
+        {
+            return;
+        }
+
+        if (_previewRestartDelay > 0)
+        {
+            _previewRestartDelay -= gameTime.ElapsedGameTime.TotalSeconds;
+            if (_previewRestartDelay <= 0)
+            {
+                RestartPreview(keepTime: true);
+            }
+        }
+
+        var assessment = _viewport.Assessment;
+        _viewport.Update((float)gameTime.ElapsedGameTime.TotalSeconds);
+        // A replay spawns the stand-in again: the highlighted joints are resolved on the new one before the frame is drawn.
+        if (!ReferenceEquals(_highlightStandIn, CurrentStandIn))
+        {
+            RefreshHighlightedJoints();
+        }
+
+        if (!ReferenceEquals(assessment, _viewport.Assessment))
+        {
+            UpdatePreviewProblemsText();
+        }
+
+        // ADR-0385, O18: the Drawn bone rows read the preview, which draws as it steps: they are read again each frame.
+        if (_asset?.BoneWalks.Count > 0)
+        {
+            _inspector?.RefreshValues();
+        }
+
+        UpdatePlaybackText();
+    }
+
+    /// <summary>Refreshes any pending changes to the Inspector's rows. For tests.</summary>
+    internal void FlushPendingRefresh()
+    {
+        if (_historyStatusRefreshPending)
+        {
+            _historyStatusRefreshPending = false;
+            SetStatus(IsModified ? "Effect changed (not saved)" : "Effect is as saved");
+        }
+
+        if (_inspectorRebuildPending)
+        {
+            _inspectorRebuildPending = false;
+            RefreshInspectorRows();
+        }
+
+        if (_highlightRefreshPending || !ReferenceEquals(_highlightStandIn, CurrentStandIn))
+        {
+            RefreshHighlightedJoints();
+        }
+    }
+
+    // ---- Document ------------------------------------------------------------------------------------------
+
+    /// <summary>Shows <paramref name="asset"/> as the document of the file <paramref name="fullPath"/>.</summary>
+    public void LoadAsset(VisualEffectAsset asset, string fullPath)
+    {
+        ArgumentNullException.ThrowIfNull(asset);
+        ArgumentException.ThrowIfNullOrWhiteSpace(fullPath);
+
+        // Text typed but not committed yet belongs to the document it was typed for, not to the one being loaded.
+        _inspector?.CommitPendingEdit();
+        _history.Clear();
+        _asset = asset;
+        Selection.Reset();
+        BuildSelectionProjection();
+        Selection.Publish();
+        // Reset empties the selection without raising SelectionChanged: the highlighted joints of the last document go.
+        _highlightRefreshPending = true;
+        _loadedRelativePath = Path.GetRelativePath(EngineEnvironment.ProjectPath, fullPath);
+        SetDirty(false);
+        _history.MarkSaved();
+        _viewport?.InvalidateAssessment();
+        _inspectorRebuildPending = false;
+        _historyStatusRefreshPending = false;
+        RefreshInspectorRows();
+        OpenPreview();
+        TimelineDataChanged?.Invoke();
+    }
+
+    public bool ReloadFromDisk()
+    {
+        if (string.IsNullOrWhiteSpace(_loadedRelativePath))
+        {
+            return false;
+        }
+
+        string fullPath = Path.Combine(EngineEnvironment.ProjectPath, _loadedRelativePath);
+        if (!TryLoadAsset(fullPath, out VisualEffectAsset? asset, out string error))
+        {
+            SetStatus(error);
+            return false;
+        }
+
+        LoadAsset(asset!, fullPath);
+        SetStatus($"Reloaded {_loadedRelativePath}");
+        return true;
+    }
+
+    public bool TrySaveLoadedAsset(out string? errorMessage)
+    {
+        errorMessage = null;
+        if (_asset == null || string.IsNullOrWhiteSpace(_loadedRelativePath))
+        {
+            errorMessage = "No visual effect asset is loaded.";
+            return false;
+        }
+
+        try
+        {
+            EditorAssetWriterService.SaveAsset(_loadedRelativePath, _asset, EditorAssetSaveSource.VisualEffectEditorPanel);
+            SetDirty(false);
+            _history.MarkSaved();
+            int problems = _asset.Validate().Errors.Count;
+            SetStatus(problems == 0 ? $"Saved {_loadedRelativePath}" : $"Saved {_loadedRelativePath} ({problems} problem(s) to fix before it plays)");
+            return true;
+        }
+        catch (Exception exception)
+        {
+            Logs.WriteException(exception);
+            errorMessage = exception.Message;
+            SetStatus($"Cannot save {_loadedRelativePath}: {exception.Message}");
+            return false;
+        }
+    }
+
+    public void Dispose()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _disposed = true;
+        if (_systemOverview != null)
+        {
+            TimelineDataChanged -= RefreshSystemOverview;
+            EditorAssetCatalogService.AssetAdded -= OnOverviewReferenceChanged;
+            EditorAssetCatalogService.AssetRemoved -= OnOverviewReferenceChanged;
+            EditorAssetCatalogService.AssetRenamed -= OnOverviewReferenceRenamed;
+            EditorAssetCatalogService.AssetCleared -= OnOverviewCatalogCleared;
+        }
+
+        Selection.Reset();
+
+        // The viewport goes first: it stops showing the preview world before the world is released.
+        _viewportPanel?.Dispose();
+        _viewportPanel = null;
+        _viewport?.Dispose();
+        _viewport = null;
+    }
+
+    // ---- Edits ---------------------------------------------------------------------------------------------
+
+    /// <summary>Runs a change of the effect as one entry of the editor history; the panel is marked modified when no history holds it.</summary>
+    internal DocumentChangeOutcome Edit(string label, Action change, bool rebuildInspector = false)
+    {
+        if (_asset == null)
+        {
+            return DocumentChangeOutcome.Unchanged;
+        }
+
+        DocumentChangeOutcome outcome = _history.ApplySnapshot(
+            label, change, CaptureSnapshot, RestoreSnapshot, EffectEditSnapshot.Comparer, rebuildInspector);
+        if (outcome == DocumentChangeOutcome.Untracked)
+        {
+            SetDirty(true);
+        }
+
+        if (outcome != DocumentChangeOutcome.Unchanged)
+        {
+            _historyStatusRefreshPending = false;
+            SetStatus($"{label} (not saved)");
+        }
+
+        return outcome;
+    }
+
+    /// <summary>
+    /// Runs an edit that can be refused: <paramref name="change"/> returns the reason it was refused, or null when it made the
+    /// edit. A refused edit leaves the effect as it was, writes the reason in the status line and returns false.
+    /// </summary>
+    internal bool TryEdit(string label, Func<string?> change, bool rebuildInspector = false)
+    {
+        string? error = null;
+        Edit(label, () => error = change(), rebuildInspector);
+        if (error != null)
+        {
+            SetStatus(error);
+            return false;
+        }
+
+        return _asset != null;
+    }
+
+    internal bool AddElement(VisualEffectElementType type)
+        => TryEdit($"Add {DescribeType(type)} element", () =>
+        {
+            VisualEffectAssetEditing.AddElement(_asset!, type);
+            return null;
+        }, rebuildInspector: true);
+
+    internal bool RemoveElement(int index)
+        => TryEdit("Remove element", () =>
+        {
+            if (!VisualEffectAssetEditing.TryRemoveElement(_asset!, index))
+            {
+                return "There is no such element.";
+            }
+
+            Selection.Remove(ElementPrefix, _asset!.Elements.Count + 1, index);
+            return null;
+        }, rebuildInspector: true);
+
+    internal bool MoveElement(int index, int delta)
+        => TryEdit("Move element", () =>
+        {
+            if (!VisualEffectAssetEditing.TryMoveElement(_asset!, index, delta))
+            {
+                return "The element cannot move there.";
+            }
+
+            Selection.Move(ElementPrefix, index, index + delta);
+            return null;
+        }, rebuildInspector: true);
+
+    internal bool AddParameter()
+        => TryEdit("Add parameter", () =>
+        {
+            VisualEffectAssetEditing.AddParameter(_asset!);
+            return null;
+        }, rebuildInspector: true);
+
+    internal bool RenameParameter(int index, string name)
+        => TryEdit("Parameter name", () => VisualEffectAssetEditing.TryRenameParameter(_asset!, index, name, out string error) ? null : error, rebuildInspector: true);
+
+    internal bool RemoveParameter(int index)
+        => TryEdit("Remove parameter", () => VisualEffectAssetEditing.TryRemoveParameter(_asset!, index) ? null : "There is no such parameter.", rebuildInspector: true);
+
+    internal bool AddBoneWalk()
+        => TryEdit("Add bone walk", () =>
+        {
+            VisualEffectAssetEditing.AddBoneWalk(_asset!);
+            return null;
+        }, rebuildInspector: true);
+
+    internal bool RenameBoneWalk(int index, string name)
+        => TryEdit("Bone walk name", () => VisualEffectAssetEditing.TryRenameBoneWalk(_asset!, index, name, out string error) ? null : error, rebuildInspector: true);
+
+    internal bool RemoveBoneWalk(int index)
+        => TryEdit("Remove bone walk", () => VisualEffectAssetEditing.TryRemoveBoneWalk(_asset!, index, out string error) ? null : error, rebuildInspector: true);
+
+    internal bool AddTrack(int elementIndex, VisualEffectProperty property)
+        => TryEdit(
+            $"Add {VisualEffectProperties.GetName(property)} track",
+            () => WithElement(elementIndex, element => VisualEffectAssetEditing.TryAddTrack(element, property) ? null : "The element cannot animate this property."),
+            rebuildInspector: true);
+
+    internal bool RemoveTrack(int elementIndex, VisualEffectProperty property)
+        => TryEdit(
+            $"Remove {VisualEffectProperties.GetName(property)} track",
+            () => WithElement(elementIndex, element =>
+            {
+                if (!VisualEffectAssetEditing.TryRemoveTrack(element, property))
+                {
+                    return "The element has no such track.";
+                }
+
+                Selection.RemoveBranch(TrackPath(elementIndex, property));
+                return null;
+            }),
+            rebuildInspector: true);
+
+    internal bool AddKey(int elementIndex, VisualEffectProperty property)
+        => TryEdit(
+            $"Add {VisualEffectProperties.GetName(property)} key",
+            () => WithElement(elementIndex, element =>
+            {
+                if (!VisualEffectAssetEditing.TryAddKey(_asset!, element, property, out double time, out string error))
+                {
+                    return error;
+                }
+
+                var track = element.FindTrack(property)!;
+                int index = 0;
+                while (track.Keys[index].Time != time)
+                {
+                    index++;
+                }
+
+                Selection.Insert(TrackPath(elementIndex, property) + "/key", track.KeyCount - 1, index);
+                return null;
+            }),
+            rebuildInspector: true);
+
+    internal bool AddTimelineKey(int elementIndex, VisualEffectProperty property, double time)
+    {
+        int keyIndex = -1;
+        bool added = TryEdit(
+            $"Add {VisualEffectProperties.GetName(property)} key",
+            () => WithElement(elementIndex, element =>
+            {
+                if (!VisualEffectAssetEditing.TryAddKeyAt(_asset!, element, property, time, out keyIndex, out string error))
+                {
+                    return error;
+                }
+
+                Selection.Insert(TrackPath(elementIndex, property) + "/key", element.FindTrack(property)!.KeyCount - 1, keyIndex);
+                return null;
+            }),
+            rebuildInspector: true);
+        if (added)
+        {
+            Selection.Select(GetTimelineKeyId(elementIndex, property, keyIndex));
+        }
+
+        return added;
+    }
+
+    internal bool ResizeTimelineLifetime(int elementIndex, double start, double? end)
+        => TryEdit("Element lifetime",
+            () => WithElement(elementIndex, element => VisualEffectAssetEditing.TrySetLifetime(_asset!, element, start, end, out string error) ? null : error),
+            rebuildInspector: true);
+
+    internal bool RemoveKey(int elementIndex, VisualEffectProperty property, int keyIndex)
+        => TryEdit(
+            $"Remove {VisualEffectProperties.GetName(property)} key",
+            () => WithElement(elementIndex, element =>
+            {
+                if (!VisualEffectAssetEditing.TryRemoveKey(element, property, keyIndex, out string error))
+                {
+                    return error;
+                }
+
+                Selection.Remove(TrackPath(elementIndex, property) + "/key", element.FindTrack(property)!.KeyCount + 1, keyIndex);
+                return null;
+            }),
+            rebuildInspector: true);
+
+    internal bool SetKeyTime(int elementIndex, VisualEffectProperty property, int keyIndex, double time)
+        => TryEdit(
+            $"{VisualEffectProperties.GetName(property)} key time",
+            () => WithElement(elementIndex, element =>
+            {
+                if (!VisualEffectAssetEditing.TrySetKeyTimeInEffect(_asset!, element, property, keyIndex, time, out int newIndex, out string error))
+                {
+                    return error;
+                }
+
+                Selection.Move(TrackPath(elementIndex, property) + "/key", keyIndex, newIndex);
+                return null;
+            }),
+            rebuildInspector: true);
+
+    internal bool SetKeyValue(int elementIndex, VisualEffectProperty property, int keyIndex, Vector4 value)
+        => TryEdit(
+            $"{VisualEffectProperties.GetName(property)} key value",
+            () => WithElement(elementIndex, element => VisualEffectAssetEditing.TrySetKeyValue(element, property, keyIndex, value, out string error) ? null : error));
+
+    private string? WithElement(int index, Func<VisualEffectElement, string?> change)
+    {
+        if (_asset == null || index < 0 || index >= _asset.Elements.Count)
+        {
+            return "There is no such element.";
+        }
+
+        return change(_asset.Elements[index]);
+    }
+
+    private const string ElementPrefix = "elements/element";
+    private const string AnchorGroup = "anchor";
+    private const string VelocityFrameGroup = "velocity_frame";
+    private const string ResourcesGroup = "resources";
+    private const string BindingGroup = "binding";
+    private const string RibbonGroup = "ribbon";
+    private const string AppearanceGroup = "appearance";
+    private const string TracksGroup = "tracks";
+    private const string FlipbookGroup = "flipbook";
+
+    private static string TrackPath(int elementIndex, VisualEffectProperty property)
+        => $"{ElementPrefix}{elementIndex}/{TracksGroup}/track_{VisualEffectProperties.GetName(property)}";
+
+    internal Guid GetTimelineTrackId(int elementIndex, VisualEffectProperty property)
+        => Selection.GetId(TrackPath(elementIndex, property));
+
+    internal Guid GetTimelineKeyId(int elementIndex, VisualEffectProperty property, int keyIndex)
+        => Selection.GetId(TrackPath(elementIndex, property) + "/key" + keyIndex);
+
+    private void BuildSelectionProjection()
+    {
+        Selection.BeginProjection();
+        Selection.Add("effect");
+        for (int index = 0; index < _asset!.Elements.Count; index++)
+        {
+            var element = _asset.Elements[index];
+            string path = ElementPrefix + index;
+            Selection.AddEntry(path, ElementTitle(element, index));
+            if (element is VisualEffectMeshElement or VisualEffectParticlesElement)
+            {
+                Selection.Add(path + "/" + AnchorGroup);
+                if (element is VisualEffectParticlesElement)
+                {
+                    Selection.Add(path + "/" + VelocityFrameGroup);
+                }
+
+                Selection.Add(path + "/" + ResourcesGroup);
+            }
+            else if (element is VisualEffectBoundMeshesElement)
+            {
+                Selection.Add(path + "/" + BindingGroup);
+            }
+            else if (element is VisualEffectTrailElement)
+            {
+                Selection.Add(path + "/" + BindingGroup);
+                Selection.Add(path + "/" + RibbonGroup);
+                Selection.Add(path + "/" + AppearanceGroup);
+            }
+
+            Selection.Add(path + "/" + TracksGroup);
+            foreach (var track in element.Tracks)
+            {
+                string trackPath = TrackPath(index, track.Property);
+                Selection.Add(trackPath);
+                for (int key = 0; key < track.Track.KeyCount; key++)
+                {
+                    Selection.Add(trackPath + "/key" + key);
+                }
+            }
+        }
+
+        Selection.EndProjection();
+    }
+
+    private EffectEditSnapshot CaptureSnapshot()
+    {
+        BuildSelectionProjection();
+        return new EffectEditSnapshot(VisualEffectAssetEditing.Capture(_asset!), Selection.Capture());
+    }
+
+    private void RestoreSnapshot(EffectEditSnapshot snapshot)
+    {
+        if (_asset != null)
+        {
+            _asset = VisualEffectAssetEditing.Restore(snapshot.Data, _asset);
+            Selection.Restore(snapshot.Ids);
+            BuildSelectionProjection();
+            _historyStatusRefreshPending = true;
+        }
+    }
+
+    private void OnDocumentChanged(bool rebuildInspector)
+    {
+        Selection.Publish();
+        _highlightRefreshPending = true;
+        if (_viewport != null)
+        {
+            _previewRefreshTime ??= _viewport.SeekTargetSeconds;
+            _viewport.InvalidateAssessment();
+            _previewRestartDelay = 0.2;
+            UpdatePreviewProblemsText();
+        }
+
+        if (rebuildInspector)
+        {
+            _inspectorRebuildPending = true;
+        }
+
+        TimelineDataChanged?.Invoke();
+    }
+
+    // ---- Preview -------------------------------------------------------------------------------------------
+
+    private void OpenPreview()
+    {
+        if (_viewport == null || _asset == null)
+        {
+            return;
+        }
+
+        _previewRestartDelay = 0;
+        _previewRefreshTime = null;
+        _viewport.Open(_asset);
+        FramePreview();
+        UpdatePreviewProblemsText();
+        UpdatePlaybackText();
+    }
+
+    private void FramePreview()
+    {
+        if (_viewport != null && _viewportPanel != null)
+        {
+            _viewportPanel.FocusBounds(_viewport.GetFocusBounds());
+        }
+    }
+
+    private void RestartPreview(bool keepTime)
+    {
+        if (_viewport == null || _asset == null)
+        {
+            return;
+        }
+
+        double seconds = _previewRefreshTime ?? _viewport.PublishedSeconds;
+        _previewRestartDelay = 0;
+        _previewRefreshTime = null;
+        if (keepTime)
+        {
+            _viewport.RestartAt(_asset, seconds);
+        }
+        else
+        {
+            _viewport.Start(_asset);
+        }
+
+        UpdatePreviewProblemsText();
+        UpdatePlaybackText();
+    }
+
+    internal void SeekPreview(float seconds)
+    {
+        if (_viewport == null || _asset == null || !float.IsFinite(seconds))
+        {
+            return;
+        }
+
+        double target = seconds == (float)_asset.DurationSeconds ? _asset.DurationSeconds : seconds;
+        if (_previewRestartDelay > 0)
+        {
+            _viewport.Playback.Pause();
+            _previewRefreshTime = target;
+        }
+        else
+        {
+            _viewport.RequestSeek(target);
+        }
+
+        UpdatePreviewProblemsText();
+        UpdatePlaybackText();
+    }
+
+    internal void CancelPreviewSeek()
+    {
+        if (_viewport == null)
+        {
+            return;
+        }
+
+        _viewport.Playback.Pause();
+        _viewport.CancelSeek();
+        _previewRefreshTime = null;
+        UpdatePlaybackText();
+    }
+
+    internal void TogglePlayback()
+    {
+        if (_viewport == null)
+        {
+            return;
+        }
+
+        VisualEffectPreviewPlayback playback = _viewport.Playback;
+        if (playback.IsPaused)
+        {
+            playback.Resume();
+            if (!playback.HasEffect && !IsPreviewSeeking)
+            {
+                RestartPreview(false);
+            }
+        }
+        else
+        {
+            playback.Pause();
+        }
+
+        _viewport.ClearOpeningNote();
+        UpdatePreviewProblemsText();
+        UpdatePlaybackText();
+    }
+
+    internal void StepPreview()
+    {
+        if (_viewport == null || IsPreviewSeeking)
+        {
+            return;
+        }
+
+        VisualEffectPreviewPlayback playback = _viewport.Playback;
+        playback.Pause();
+        if (!playback.HasEffect)
+        {
+            RestartPreview(false);
+        }
+        else
+        {
+            playback.StepOnce();
+        }
+
+        _viewport.ClearOpeningNote();
+        UpdatePreviewProblemsText();
+        UpdatePlaybackText();
+    }
+
+    private void ApplyPreviewEntity()
+    {
+        if (_viewport == null)
+        {
+            return;
+        }
+
+        _viewport.SetStandIn(_previewEntityAssetId);
+        OpenPreview();
+        // The clips offered by Preview clip are those of the new stand-in.
+        _inspectorRebuildPending = true;
+        _highlightRefreshPending = true;
+    }
+
+    // Each clip setting restarts the preview at step 0 with a new assessment, keeping pause (ADR-0377). Clip loop restarts too,
+    // unlike Loop: the loop of a clip changes the poses shown after its end, so the picture of a given step.
+    private void ApplyPreviewClip()
+    {
+        if (_viewport == null)
+        {
+            return;
+        }
+
+        _viewport.SetPreviewClip(_previewClipName, _previewClipSpeed, _previewClipLoop);
+        RestartPreview(false);
+    }
+
+    private void SetPreviewCadence(int stepsPerSecond)
+    {
+        _stepsPerSecond = stepsPerSecond;
+        _previewClockText = FormatPreviewClock(stepsPerSecond);
+        if (_viewport != null)
+        {
+            _viewport.Playback.StepsPerSecond = stepsPerSecond;
+            RestartPreview(false);
+        }
+    }
+
+    private void SetPreviewLoop(bool loop)
+    {
+        _loop = loop;
+        if (_viewport != null)
+        {
+            _viewport.Playback.Loop = loop;
+        }
+    }
+
+    private static string FormatPreviewClock(int stepsPerSecond) => stepsPerSecond > 0
+        ? string.Create(CultureInfo.InvariantCulture, $"{stepsPerSecond} steps/s")
+        : "World time (60 Hz seek; approximate)";
+
+    private void UpdatePlaybackText()
+    {
+        if (_viewport == null)
+        {
+            return;
+        }
+
+        VisualEffectPreviewPlayback playback = _viewport.Playback;
+        string text;
+        if (playback.Failure.Length > 0)
+        {
+            text = "Cannot play: " + playback.Failure;
+        }
+        else if (_viewport.Assessment.State == VisualEffectPreviewState.Blocked)
+        {
+            text = "Cannot play: see Problems.";
+        }
+        else if (_previewRefreshTime.HasValue)
+        {
+            text = "Waiting to replay edited preview.";
+        }
+        else if (_viewport.SeekTargetSeconds is { } target)
+        {
+            text = playback.TotalSteps > 0
+                ? string.Create(CultureInfo.InvariantCulture,
+                    $"Seeking {target:0.000} s: reached step {playback.StepIndex} at {playback.ElapsedSeconds:0.000} s ({playback.StepsPerSecond} steps/s)")
+                : string.Create(CultureInfo.InvariantCulture,
+                    $"Seeking {target:0.000} s: reached {playback.ElapsedSeconds:0.000} s (60 Hz replay; approximate)");
+        }
+        else if (playback.TotalSteps > 0)
+        {
+            text = string.Create(
+                CultureInfo.InvariantCulture,
+                $"Step {Math.Min(playback.StepIndex, playback.TotalSteps)} / {playback.TotalSteps}   {playback.ElapsedSeconds:0.000} s   ({playback.StepsPerSecond} steps/s){(playback.IsPaused ? "   paused" : string.Empty)}{(playback.HasEnded ? "   ended" : string.Empty)}");
+        }
+        else
+        {
+            text = string.Create(
+                CultureInfo.InvariantCulture,
+                $"{playback.ElapsedSeconds:0.000} s   (world time; 60 Hz seek is approximate){(playback.IsPaused ? "   paused" : string.Empty)}{(playback.HasEnded ? "   ended" : string.Empty)}");
+        }
+
+        if (!string.Equals(text, _shownPlaybackText, StringComparison.Ordinal))
+        {
+            _shownPlaybackText = text;
+            if (_playbackText != null)
+            {
+                _playbackText.Text = FTTokenizer.EscapeMarkdown(text);
+            }
+        }
+
+        if (_playPauseLabel != null)
+        {
+            _playPauseLabel.Text = playback.IsPaused ? "Play" : "Pause";
+        }
+
+        if (_stepButton != null)
+        {
+            _stepButton.IsEnabled = !IsPreviewSeeking;
+        }
+
+        if (_previewWorldContent != null)
+        {
+            _previewWorldContent.Visibility = playback.ReplayTargetSeconds.HasValue ? Visibility.Hidden : Visibility.Visible;
+        }
+
+        PreviewTransportChanged?.Invoke();
+    }
+
+    // ---- Inspector rows ------------------------------------------------------------------------------------
+
+    private void RefreshInspectorRows()
+    {
+        if (_inspector == null)
+        {
+            return;
+        }
+
+        if (_asset == null)
+        {
+            _headerText!.Text = "[b]Visual effect[/b]";
+            _sourceText!.Text = "No visual effect asset loaded.";
+            _inspector.Tree = InspectorTree.Empty;
+            return;
+        }
+
+        _headerText!.Text = "[b]" + FTTokenizer.EscapeMarkdown(_asset.Name ?? string.Empty) + "[/b]";
+        _sourceText!.Text = FTTokenizer.EscapeMarkdown(_loadedRelativePath ?? string.Empty);
+
+        var builder = new InspectorBuilder();
+        BuildEffectCategory(builder);
+        BuildElementsCategory(builder);
+        BuildProblemsCategory(builder);
+        BuildPreviewCategory(builder);
+
+        DocumentInspectorSettings.Attach(_inspector, InspectorSettingsKey);
+        _inspector.Tree = builder.Build();
+        Selection.Reveal(_inspector);
+    }
+
+    private void BuildEffectCategory(InspectorBuilder builder)
+    {
+        var effect = builder.Category("effect", "Effect");
+        effect.Property(
+            "name",
+            Property("Name", () => _asset!.Name ?? string.Empty, value => _asset!.Name = value, string.Empty),
+            "Name");
+        effect.Property(
+            "duration",
+            Property("Duration", () => _asset!.DurationSeconds, value => _asset!.DurationSeconds = Math.Round(value, 6), 1.0)
+                .WithMetadata(new InspectorPropertyMetadata { Minimum = 0.001, Maximum = 3600.0, Step = 0.05 }),
+            "Duration (s)",
+            "How long the effect lasts. It covers the elements and the life of their particles.");
+        effect.Property(
+            "seed",
+            Property("Seed", () => _asset!.Seed, value => _asset!.Seed = value, VisualEffectAsset.DefaultSeed),
+            "Seed",
+            "The seed of the random draws; a play can replace it with the play parameter 'seed'.");
+
+        var parameters = effect.Group("parameters", "Play parameters");
+        for (int index = 0; index < _asset!.Parameters.Count; index++)
+        {
+            int parameterIndex = index;
+            var group = parameters.Group($"parameter{parameterIndex}", $"Parameter {parameterIndex + 1}  {_asset.Parameters[parameterIndex].Name}");
+            group.Property(
+                "name",
+                new InspectorProperty<string>(
+                        () => ParameterAt(parameterIndex)?.Name ?? string.Empty,
+                        value =>
+                        {
+                            RenameParameter(parameterIndex, value);
+                            return true;
+                        })
+                    .WithDefaultValue(string.Empty),
+                "Name");
+            group.Property(
+                "default",
+                Property(
+                    "Parameter default",
+                    () => ParameterAt(parameterIndex)?.DefaultValue ?? 0f,
+                    value => SetParameter(parameterIndex, parameter => parameter.DefaultValue = MathF.Round(value, 4)),
+                    1f),
+                "Default value");
+            group.CustomRow("remove", CreateButton("Remove", () => RemoveParameter(parameterIndex)), spansRow: true);
+        }
+
+        parameters.CustomRow("add", CreateButton("Add parameter", () => AddParameter(), preferredWidth: null), spansRow: true);
+        BuildBoneWalkRows(effect);
+    }
+
+    // ADR-0385: the bone walks the anchors cite, edited through VisualEffectAssetEditing so that a refused value leaves the walk as it was.
+    private void BuildBoneWalkRows(InspectorNodeBuilder effect)
+    {
+        var walks = effect.Group("bone_walks", "Bone walks");
+        for (int index = 0; index < _asset!.BoneWalks.Count; index++)
+        {
+            int walkIndex = index;
+            var group = walks.Group($"walk{walkIndex}", $"Walk {walkIndex + 1}  {_asset.BoneWalks[walkIndex].Name}");
+            group.Property(
+                "name",
+                new InspectorProperty<string>(
+                        () => BoneWalkAt(walkIndex)?.Name ?? string.Empty,
+                        value =>
+                        {
+                            RenameBoneWalk(walkIndex, value);
+                            return true;
+                        })
+                    .WithDefaultValue(string.Empty),
+                "Name",
+                "The name the anchors cite; renaming the walk renames their citations.");
+            group.Property(
+                "target",
+                BoneWalkProperty(walkIndex, "Bone walk target", w => w.Target, (w, value) => w.Target = value.Trim(), string.Empty),
+                "Target",
+                "The entity whose skeleton is walked, or a $role. The anchors that cite the walk take it.");
+            group.Property(
+                "child_path",
+                BoneWalkProperty(walkIndex, "Bone walk child path", w => w.ChildPath ?? string.Empty, (w, value) => w.ChildPath = OptionalChildPath(value), string.Empty),
+                "Child path",
+                "Case-sensitive child names separated by '/'. Empty: the target itself.");
+            group.Property(
+                "law",
+                BoneWalkProperty(walkIndex, "Bone walk law", w => w.Law, (w, value) =>
+                {
+                    w.Law = value;
+                    if (value == VisualEffectBoneWalkLaw.Uniform)
+                    {
+                        w.StepMin = VisualEffectBoneWalk.DefaultStepMin;
+                        w.StepMax = null;
+                        w.Initial = 0;
+                    }
+                    else
+                    {
+                        w.StepMax ??= w.StepMin;
+                    }
+                }, VisualEffectBoneWalkLaw.Walk, rebuild: true),
+                "Law",
+                "Walk: the previous rank plus a step drawn between the bounds, modulo the number of bones. Uniform: any rank.");
+            if (BoneWalkAt(walkIndex)?.Law == VisualEffectBoneWalkLaw.Walk)
+            {
+                group.Property(
+                    "step_min",
+                    BoneWalkProperty(walkIndex, "Bone walk step min", w => w.StepMin, (w, value) => w.StepMin = value, VisualEffectBoneWalk.DefaultStepMin)
+                        .WithMetadata(new InspectorPropertyMetadata { Minimum = 0, Step = 1 }),
+                    "Step min",
+                    "The smallest step, 0 or more.");
+                group.Property(
+                    "step_max",
+                    BoneWalkProperty(walkIndex, "Bone walk step max", w => w.StepMax ?? w.StepMin, (w, value) => w.StepMax = value, VisualEffectBoneWalk.DefaultStepMin)
+                        .WithMetadata(new InspectorPropertyMetadata { Minimum = 0, Step = 1 }),
+                    "Step max",
+                    "The largest step, at least the smallest.");
+                group.Property(
+                    "initial",
+                    BoneWalkProperty(walkIndex, "Bone walk initial", w => w.Initial, (w, value) => w.Initial = value, 0)
+                        .WithMetadata(new InspectorPropertyMetadata { Minimum = 0, Step = 1 }),
+                    "Initial rank",
+                    "The previous rank before the first draw.");
+            }
+
+            group.Property(
+                "bones",
+                BoneWalkProperty(walkIndex, "Bone walk bones", w => w.Bones == null ? string.Empty : string.Join(", ", w.Bones), (w, value) =>
+                {
+                    var names = new List<string>();
+                    SetList(names, value);
+                    w.Bones = names.Count == 0 ? null : names;
+                }, string.Empty),
+                "Bones",
+                "Joint names in rank order, separated by commas. Empty: the skin bones of the target, by palette index.");
+            group.CustomRow("remove", CreateButton("Remove", () => RemoveBoneWalk(walkIndex)), spansRow: true);
+        }
+
+        walks.CustomRow("add", CreateButton("Add bone walk", () => AddBoneWalk(), preferredWidth: null), spansRow: true);
+    }
+
+    private InspectorProperty<T> BoneWalkProperty<T>(int index, string label, Func<VisualEffectBoneWalk, T> read, Action<VisualEffectBoneWalk, T> write, T defaultValue, bool rebuild = false)
+    {
+        return new InspectorProperty<T>(
+                () => BoneWalkAt(index) is { } walk ? read(walk) : defaultValue,
+                value => TryEdit(
+                    label,
+                    () => VisualEffectAssetEditing.TryEditBoneWalk(_asset!, index, walk => write(walk, value), out string error) ? null : error,
+                    rebuild))
+            .WithDefaultValue(defaultValue);
+    }
+
+    private void BuildElementsCategory(InspectorBuilder builder)
+    {
+        var elements = builder.Category("elements", "Elements");
+        if (_asset!.Elements.Count == 0)
+        {
+            elements.Header("none", "This effect has no element.");
+        }
+
+        for (int index = 0; index < _asset.Elements.Count; index++)
+        {
+            BuildElement(elements, index);
+        }
+
+        var add = new MGStackPanel(_window, Orientation.Horizontal) { Spacing = 4 };
+        add.TryAddChild(CreateButton("Add mesh", () => AddElement(VisualEffectElementType.Mesh), preferredWidth: null));
+        add.TryAddChild(CreateButton("Add particles", () => AddElement(VisualEffectElementType.Particles), preferredWidth: null));
+        add.TryAddChild(CreateButton("Add bound meshes", () => AddElement(VisualEffectElementType.BoundMeshes), preferredWidth: null));
+        add.TryAddChild(CreateButton("Add trail", () => AddElement(VisualEffectElementType.Trail), preferredWidth: null));
+        elements.CustomRow("add", add, spansRow: true);
+    }
+
+    private void BuildElement(InspectorNodeBuilder elements, int index)
+    {
+        VisualEffectElement element = _asset!.Elements[index];
+        var group = elements.Group($"element{index}", ElementTitle(element, index));
+
+        group.Property(
+            "name",
+            ElementProperty<VisualEffectElement, string>(index, "Element name", e => e.Name, (e, value) => e.Name = value, string.Empty, rebuild: true),
+            "Name");
+        group.Property(
+            "start",
+            ElementProperty<VisualEffectElement, double>(index, "Element start", e => e.StartSeconds, (e, value) => e.StartSeconds = Math.Round(value, 6), 0.0)
+                .WithMetadata(new InspectorPropertyMetadata { Minimum = 0.0, Maximum = 3600.0, Step = 0.05 }),
+            "Start (s)");
+        group.Property(
+            "hasend",
+            ElementProperty<VisualEffectElement, bool>(
+                index,
+                "Element end",
+                e => e.EndSeconds.HasValue,
+                (e, value) => e.EndSeconds = value ? _asset!.DurationSeconds : null,
+                false,
+                rebuild: true),
+            "Has end",
+            "Off: the element lasts until the end of the effect.");
+        if (element.EndSeconds.HasValue)
+        {
+            group.Property(
+                "end",
+                ElementProperty<VisualEffectElement, double>(index, "Element end", e => e.EndSeconds ?? e.StartSeconds, (e, value) => e.EndSeconds = Math.Round(value, 6), 0.0)
+                    .WithMetadata(new InspectorPropertyMetadata { Minimum = 0.0, Maximum = 3600.0, Step = 0.05 }),
+                "End (s)");
+        }
+
+        switch (element)
+        {
+            case VisualEffectMeshElement:
+                BuildAnchorRows(group, index);
+                BuildMeshRows(group.Group(ResourcesGroup, "Resources"), index);
+                BuildMeshFlipbookRows(group.Group(FlipbookGroup, "Flipbook"), index);
+                break;
+            case VisualEffectParticlesElement:
+                BuildAnchorRows(group, index);
+                BuildVelocityFrameRows(group.Group(VelocityFrameGroup, "Initial Velocity Frame"), index);
+                BuildParticlesRows(group.Group(ResourcesGroup, "Resources"), index);
+                break;
+            case VisualEffectBoundMeshesElement:
+                BuildBoundMeshesRows(group.Group(BindingGroup, "Binding"), index);
+                break;
+            case VisualEffectTrailElement:
+                BuildTrailBindingRows(group.Group(BindingGroup, "Binding"), index);
+                BuildTrailRibbonRows(group.Group(RibbonGroup, "Ribbon"), index);
+                BuildTrailAppearanceRows(group.Group(AppearanceGroup, "Appearance"), index);
+                break;
+        }
+
+        BuildTrackRows(group, index);
+
+        var buttons = new MGStackPanel(_window, Orientation.Horizontal) { Spacing = 4 };
+        buttons.TryAddChild(CreateButton("Move up", () => MoveElement(index, -1), preferredWidth: null));
+        buttons.TryAddChild(CreateButton("Move down", () => MoveElement(index, 1), preferredWidth: null));
+        buttons.TryAddChild(CreateButton("Remove element", () => RemoveElement(index), preferredWidth: null));
+        group.CustomRow("actions", buttons, spansRow: true);
+    }
+
+    private static string ElementTitle(VisualEffectElement element, int index) => string.IsNullOrWhiteSpace(element.Name)
+        ? $"{index + 1}  {DescribeType(element.Type)}"
+        : $"{index + 1}  {DescribeType(element.Type)}  {element.Name}";
+
+    private void BuildMeshRows(InspectorNodeBuilder group, int index)
+    {
+        group.Property(
+            "model",
+            ElementProperty<VisualEffectMeshElement, Guid>(index, "Mesh model", e => e.ModelAssetId, (e, value) => e.ModelAssetId = value, Guid.Empty)
+                .WithEditorKey(ModelEditorKey),
+            "Model");
+        group.Property(
+            "blend",
+            ElementProperty<VisualEffectMeshElement, RiggedMaterialBlendMode>(index, "Mesh blend", e => e.Blend, (e, value) => e.Blend = value, RiggedMaterialBlendMode.Alpha),
+            "Blend");
+        group.Property(
+            "doublesided",
+            ElementProperty<VisualEffectMeshElement, bool>(index, "Mesh double sided", e => e.DoubleSided, (e, value) => e.DoubleSided = value, false),
+            "Double sided");
+        group.Property(
+            "rotation",
+            ElementProperty<VisualEffectMeshElement, Vector3>(index, "Mesh rotation", e => e.RotationDegrees, (e, value) => e.RotationDegrees = RoundVector(value), Vector3.Zero),
+            "Rotation (degrees)");
+    }
+
+    // ADR-0384: the cells of a texture atlas the mesh shows one after the other. Every row goes through
+    // VisualEffectAssetEditing.TryEditMeshFlipbook, so a value the format refuses is refused here with its reason.
+    private void BuildMeshFlipbookRows(InspectorNodeBuilder group, int index)
+    {
+        group.Property(
+            "enabled",
+            new InspectorProperty<bool>(
+                    () => ElementAt<VisualEffectMeshElement>(index)?.Flipbook != null,
+                    value => TryEdit(
+                        "Mesh flipbook",
+                        () => VisualEffectAssetEditing.TrySetMeshFlipbook(_asset!, index, value) ? null : "The flipbook is already in this state.",
+                        rebuildInspector: true))
+                .WithDefaultValue(false),
+            "Animate cells",
+            "On: the mesh shows one cell of its texture at a time, read row by row from the top; its UV cover one cell.");
+        if (ElementAt<VisualEffectMeshElement>(index)?.Flipbook == null)
+        {
+            return;
+        }
+
+        var whole = new InspectorPropertyMetadata { Step = 1.0 };
+        group.Property("columns", FlipbookProperty(index, "Flipbook columns", f => f.Columns, (f, value) => f.Columns = value, 1).WithMetadata(whole), "Columns");
+        group.Property("rows", FlipbookProperty(index, "Flipbook rows", f => f.Rows, (f, value) => f.Rows = value, 1).WithMetadata(whole), "Rows");
+        group.Property(
+            "cells_per_page",
+            FlipbookProperty(index, "Flipbook cells per page", f => f.EffectiveCellsPerPage, (f, value) => f.CellsPerPage = value == f.CellCount ? null : value, 1)
+                .WithMetadata(whole),
+            "Cells per page",
+            "A page is a block of cells that plays in turn; columns × rows is a multiple of it. All the cells by default.");
+        group.Property(
+            "frames_per_page",
+            FlipbookProperty(index, "Flipbook images per page", f => f.EffectiveFramesPerPage, (f, value) => f.FramesPerPage = value == f.EffectiveCellsPerPage ? null : value, 1)
+                .WithMetadata(whole),
+            "Images per page",
+            "The images shown before the next page. The cells per page by default.");
+        group.Property(
+            "frames_per_second",
+            FlipbookProperty(index, "Flipbook images per second", f => f.FramesPerSecond, (f, value) => f.FramesPerSecond = Math.Round(value, 6),
+                    VisualEffectAssetEditing.DefaultMeshFlipbookFramesPerSecond)
+                .WithMetadata(new InspectorPropertyMetadata { Step = 1.0 }),
+            "Images per second");
+        group.Property(
+            "start_frame",
+            FlipbookProperty(index, "Flipbook start image", f => f.StartFrame, (f, value) => f.StartFrame = value, 0).WithMetadata(whole),
+            "Start image",
+            "The image shown when the element starts.");
+    }
+
+    private InspectorProperty<T> FlipbookProperty<T>(int index, string label, Func<VisualEffectMeshFlipbook, T> read, Action<VisualEffectMeshFlipbook, T> write, T defaultValue)
+    {
+        return new InspectorProperty<T>(
+                () => ElementAt<VisualEffectMeshElement>(index)?.Flipbook is { } flipbook ? read(flipbook) : defaultValue,
+                value => TryEdit(
+                    label,
+                    () => VisualEffectAssetEditing.TryEditMeshFlipbook(_asset!, index, flipbook => write(flipbook, value), out string error) ? null : error))
+            .WithDefaultValue(defaultValue);
+    }
+
+    private void BuildParticlesRows(InspectorNodeBuilder group, int index)
+    {
+        group.Property(
+            "particle",
+            ElementProperty<VisualEffectParticlesElement, Guid>(index, "Particle effect", e => e.ParticleAssetId, (e, value) => e.ParticleAssetId = value, Guid.Empty)
+                .WithEditorKey(ParticleEditorKey),
+            "Particle effect");
+        group.Property(
+            "cameraoffset",
+            ElementProperty<VisualEffectParticlesElement, string>(
+                index,
+                "Camera offset parameter",
+                e => e.CameraOffsetParameter ?? string.Empty,
+                (e, value) => e.CameraOffsetParameter = NullIfEmpty(value),
+                string.Empty),
+            "Camera offset parameter",
+            "The play parameter that replaces the camera offset of the particles. Empty: the offset of the particle effect.");
+    }
+
+    private void BuildVelocityFrameRows(InspectorNodeBuilder group, int index)
+    {
+        group.Property(
+            "separate",
+            ElementProperty<VisualEffectParticlesElement, bool>(index, "Separate velocity frame",
+                e => e.VelocityFrame != null,
+                (e, value) => e.VelocityFrame = value ? e.VelocityFrame ?? new EffectVelocityFrameData
+                {
+                    Target = e.Anchor?.Target is { Length: > 0 } target ? target : "$target",
+                    ChildPath = e.Anchor?.ChildPath,
+                } : null, false, rebuild: true),
+            "Use separate frame",
+            "Off: inherit the normal emission axes. On: set initial velocity axes for ordinary World emitters only.");
+
+        if (ElementAt<VisualEffectParticlesElement>(index)?.VelocityFrame == null)
+        {
+            return;
+        }
+
+        // The target and the child path change the joints the bone list offers (ADR-0381): they rebuild the inspector.
+        group.Property("target",
+            FrameProperty("Velocity frame target", frame => frame.Target, (frame, value) => frame.Target = value.Trim(), string.Empty, rebuild: true),
+            "Target", "The name of an entity of the world, or a $role. Preview has only one stand-in for all roles.");
+        group.Property("child_path",
+            FrameProperty("Velocity frame child path", frame => frame.ChildPath ?? string.Empty,
+                (frame, value) => frame.ChildPath = OptionalChildPath(value), string.Empty, rebuild: true),
+            "Child path", "Case-sensitive child names separated by '/'. Empty: the target itself.");
+        EffectVelocityFrameData shownFrame = ElementAt<VisualEffectParticlesElement>(index)!.VelocityFrame!;
+        group.Property("bone",
+            JointOrText(
+                FrameProperty("Velocity frame bone", frame => frame.Bone ?? string.Empty,
+                    (frame, value) => frame.Bone = NullIfEmpty(value), string.Empty),
+                shownFrame.Target,
+                shownFrame.ChildPath),
+            "Bone", "A joint of the resolved entity. Empty: its root axes.");
+        group.Property("follow",
+            FrameProperty("Velocity frame follow", frame => frame.Follow, (frame, value) => frame.Follow = value, true),
+            "Follow", "On: read at every update. Off: read once when the element starts. Independent of Anchor Follow.");
+
+        InspectorProperty<T> FrameProperty<T>(string label, Func<EffectVelocityFrameData, T> read, Action<EffectVelocityFrameData, T> write, T defaultValue, bool rebuild = false)
+            => ElementProperty<VisualEffectParticlesElement, T>(index, label,
+                e => e.VelocityFrame is { } frame ? read(frame) : defaultValue,
+                (e, value) =>
+                {
+                    if (e.VelocityFrame is { } frame)
+                    {
+                        write(frame, value);
+                    }
+                }, defaultValue, rebuild);
+    }
+
+    private void BuildBoundMeshesRows(InspectorNodeBuilder group, int index)
+    {
+        group.Property(
+            "target",
+            ElementProperty<VisualEffectBoundMeshesElement, string>(index, "Bound target", e => e.Target, (e, value) => e.Target = value.Trim(), string.Empty),
+            "Target",
+            "The name of an entity of the world, or a $role.");
+        group.Property(
+            "child_path",
+            ElementProperty<VisualEffectBoundMeshesElement, string>(
+                index, "Bound child path", e => e.ChildPath ?? string.Empty, (e, value) => e.ChildPath = OptionalChildPath(value), string.Empty),
+            "Child path",
+            "Case-sensitive child names separated by '/'. Empty: the target itself.");
+        group.Property(
+            "filter",
+            ElementProperty<VisualEffectBoundMeshesElement, string>(index, "Bound component filter", e => e.ComponentNameFilter ?? string.Empty, (e, value) => e.ComponentNameFilter = NullIfEmpty(value), string.Empty),
+            "Component filter",
+            "Only the skinned meshes with this component name. Empty: all of them.");
+        group.Property(
+            "keepatend",
+            ElementProperty<VisualEffectBoundMeshesElement, bool>(index, "Bound keep at end", e => e.KeepAtEnd, (e, value) => e.KeepAtEnd = value, false),
+            "Keep at end",
+            "On: the properties keep the value they reached instead of the value they had.");
+        group.Property(
+            "dissolve_noise_cells",
+            ElementProperty<VisualEffectBoundMeshesElement, float>(
+                    index, "Bound dissolve noise cells", e => e.DissolveNoiseCells, (e, value) => e.DissolveNoiseCells = MathF.Round(value, 4), SkinnedDissolve.DefaultNoiseCells)
+                .WithMetadata(new InspectorPropertyMetadata { Minimum = 0.5, Maximum = 256.0, Step = 0.5 }),
+            "Dissolve noise cells",
+            "The grain of the dissolve: noise cells over the largest dimension of the model. More cells, smaller patches.");
+    }
+
+    // ADR-0380: every row of a trail goes through VisualEffectAssetEditing.TryEditTrail, so a value the format refuses is refused here
+    // with its reason, and the effect stays as it was.
+    private void BuildTrailBindingRows(InspectorNodeBuilder group, int index)
+    {
+        group.Property(
+            "target",
+            TrailProperty(index, "Trail target", t => t.Anchor?.Target ?? string.Empty, (t, value) =>
+            {
+                EffectAnchorData anchor = t.Anchor ??= new EffectAnchorData();
+                anchor.Target = NullIfEmpty(value);
+                ResetBonePoseSampleIfUnbound(anchor);
+            }, string.Empty, rebuild: true),
+            "Target",
+            "The name of an entity of the world, or a $role.");
+        // The child path changes the joints the bone list offers (ADR-0381): it rebuilds the inspector.
+        group.Property(
+            "child_path",
+            TrailProperty(index, "Trail child path", t => t.Anchor?.ChildPath ?? string.Empty, (t, value) =>
+            {
+                EffectAnchorData anchor = t.Anchor ??= new EffectAnchorData();
+                anchor.ChildPath = OptionalChildPath(value);
+            }, string.Empty, rebuild: true),
+            "Child path",
+            "Case-sensitive child names separated by '/'. Empty: the target itself.");
+        EffectAnchorData? shownAnchor = ElementAt<VisualEffectTrailElement>(index)?.Anchor;
+        group.Property(
+            "bone",
+            JointOrText(
+                TrailProperty(index, "Trail bone", t => t.Anchor?.Bone ?? string.Empty, (t, value) =>
+                {
+                    EffectAnchorData anchor = t.Anchor ??= new EffectAnchorData();
+                    anchor.Bone = NullIfEmpty(value);
+                    ResetBonePoseSampleIfUnbound(anchor);
+                }, string.Empty, rebuild: true),
+                shownAnchor?.Target,
+                shownAnchor?.ChildPath),
+            "Bone",
+            "A joint of the resolved entity, whose rigid axes carry the base and the tip. Empty: the root of the entity.");
+        if (ElementAt<VisualEffectTrailElement>(index)?.Anchor is { } data && HasBonePoseSource(data))
+        {
+            group.Property(
+                "bone_pose_sample",
+                TrailProperty(index, "Trail bone pose sample", t => t.Anchor?.BonePoseSample ?? EffectBonePoseSample.CurrentLogicalPose,
+                        (t, value) => (t.Anchor ??= new EffectAnchorData()).BonePoseSample = value, EffectBonePoseSample.CurrentLogicalPose)
+                    .WithEditorKey(BonePoseSampleEditorKey),
+                "Bone pose sample",
+                "Step start reads the last valid sample published by a driven clip. Otherwise, the logical pose is used.");
+        }
+    }
+
+    private void BuildTrailRibbonRows(InspectorNodeBuilder group, int index)
+    {
+        group.Property(
+            "base",
+            TrailProperty(index, "Trail base", t => t.Base, (t, value) => t.Base = RoundVector(value), Vector3.Zero),
+            "Base (m)",
+            "One edge of the ribbon, in the rigid axes of the bone (or of the root), in metres.");
+        group.Property(
+            "tip",
+            TrailProperty(index, "Trail tip", t => t.Tip, (t, value) => t.Tip = RoundVector(value), Vector3.Zero),
+            "Tip (m)",
+            "The other edge of the ribbon; it must differ from the base.");
+        group.Property(
+            "lifetime",
+            TrailProperty(index, "Trail segment lifetime", t => t.SegmentLifetimeSeconds, (t, value) => t.SegmentLifetimeSeconds = Math.Round(value, 6), 0.0)
+                .WithMetadata(new InspectorPropertyMetadata { Minimum = 0.0, Maximum = 3600.0, Step = 0.05 }),
+            "Segment lifetime (s)",
+            "How long a segment is drawn after its most recent sample. One sample is taken at each step of the effect.");
+        group.Property(
+            "max_samples",
+            TrailProperty(index, "Trail max samples", t => t.MaxSamples, (t, value) => t.MaxSamples = value, VisualEffectTrailElement.DefaultMaxSamples)
+                .WithMetadata(new InspectorPropertyMetadata
+                {
+                    Minimum = VisualEffectTrailElement.MinSamples, Maximum = VisualEffectTrailElement.MaxSamplesLimit, Step = 1,
+                }),
+            "Max samples",
+            "The samples kept, the oldest overwritten first.");
+    }
+
+    private void BuildTrailAppearanceRows(InspectorNodeBuilder group, int index)
+    {
+        group.Property(
+            "texture",
+            TrailProperty(index, "Trail texture", t => t.TextureAssetId ?? Guid.Empty, (t, value) => t.TextureAssetId = value == Guid.Empty ? null : value, Guid.Empty)
+                .WithEditorKey(TextureEditorKey),
+            "Texture",
+            "Empty: the ribbon is white, coloured by the tracks and the age gradient.");
+        group.Property(
+            "uv_rect",
+            TrailProperty(index, "Trail UV rectangle", t => new Vector4(t.UvRect.U0, t.UvRect.V0, t.UvRect.U1, t.UvRect.V1),
+                (t, value) => t.UvRect = new VisualEffectUvRect(value.X, value.Y, value.Z, value.W), new Vector4(0f, 0f, 1f, 1f)),
+            "UV rectangle (u0, v0, u1, v1)",
+            "u along the ribbon, u0 at the most recent sample; v from the base to the tip. A reversed rectangle flips the image.");
+        group.Property(
+            "texture_mode",
+            TrailProperty(index, "Trail UV mode", t => t.TextureMode, (t, value) => t.TextureMode = value, VisualEffectTrailTextureMode.Stretch),
+            "UV mode",
+            "Stretch: the rectangle spread over the lifetime. Repeat per segment: the whole rectangle on each segment.");
+        group.Property(
+            "blend",
+            TrailProperty(index, "Trail blend", t => t.Blend, (t, value) => t.Blend = value, RiggedMaterialBlendMode.Alpha),
+            "Blend",
+            "Alpha or additive.");
+        group.Property(
+            "age_gradient",
+            TrailProperty(index, "Trail age gradient", t => t.AgeColorStart.HasValue, (t, value) =>
+            {
+                t.AgeColorStart = value ? t.AgeColorStart ?? Vector4.One : null;
+                t.AgeColorEnd = value ? t.AgeColorEnd ?? new Vector4(1f, 1f, 1f, 0f) : null;
+            }, false, rebuild: true),
+            "Age gradient",
+            "On: the colour of each corner goes from the start colour at age 0 to the end colour at the lifetime.");
+        if (ElementAt<VisualEffectTrailElement>(index)?.AgeColorStart.HasValue == true)
+        {
+            group.Property(
+                "age_start",
+                TrailProperty(index, "Trail age start colour", t => t.AgeColorStart ?? Vector4.One, (t, value) => t.AgeColorStart = value, Vector4.One)
+                    .WithEditorKey(InspectorEditorRegistry.ColorEditorKey),
+                "Start colour");
+            group.Property(
+                "age_end",
+                TrailProperty(index, "Trail age end colour", t => t.AgeColorEnd ?? Vector4.One, (t, value) => t.AgeColorEnd = value, Vector4.One)
+                    .WithEditorKey(InspectorEditorRegistry.ColorEditorKey),
+                "End colour");
+        }
+    }
+
+    private InspectorProperty<T> TrailProperty<T>(int index, string label, Func<VisualEffectTrailElement, T> read, Action<VisualEffectTrailElement, T> write, T defaultValue, bool rebuild = false)
+    {
+        return new InspectorProperty<T>(
+                () => ElementAt<VisualEffectTrailElement>(index) is { } trail ? read(trail) : defaultValue,
+                value => TryEdit(
+                    label,
+                    () => VisualEffectAssetEditing.TryEditTrail(_asset!, index, trail => write(trail, value), out string error) ? null : error,
+                    rebuild))
+            .WithDefaultValue(defaultValue);
+    }
+
+    private void BuildAnchorRows(InspectorNodeBuilder group, int index)
+    {
+        var anchor = group.Group(AnchorGroup, "Anchor");
+        anchor.Property(
+            "source",
+            new InspectorProperty<VisualEffectAnchorSource>(
+                    () => GetAnchorSource(AnchorAt(index)),
+                    value =>
+                    {
+                        TryEdit("Anchor source", () => SetAnchorSource(index, value), rebuildInspector: true);
+                        return true;
+                    })
+                .WithDefaultValue(VisualEffectAnchorSource.Action),
+            "Place on",
+            "Action: the anchor of the action that plays the effect.");
+
+        EffectAnchorData? data = AnchorAt(index);
+        if (data == null)
+        {
+            return;
+        }
+
+        if (data.Position.HasValue)
+        {
+            anchor.Property(
+                "position",
+                AnchorProperty(index, "Anchor position", a => a.Position ?? Vector3.Zero, (a, value) => a.Position = RoundVector(value), Vector3.Zero),
+                "Position");
+        }
+
+        if (data.Target != null)
+        {
+            anchor.Property(
+                "target",
+                AnchorProperty(index, "Anchor target", a => a.Target ?? string.Empty, (a, value) =>
+                {
+                    a.Target = value.Trim();
+                    ResetBonePoseSampleIfUnbound(a);
+                }, string.Empty, rebuild: true),
+                "Target",
+                "The name of an entity of the world, or a $role.");
+            if (!data.Position.HasValue && data.Targets.Count == 0)
+            {
+                // The child path changes the joints the bone list offers (ADR-0381): it rebuilds the inspector.
+                anchor.Property(
+                    "child_path",
+                    AnchorProperty(index, "Anchor child path", a => a.ChildPath ?? string.Empty, (a, value) => a.ChildPath = OptionalChildPath(value), string.Empty, rebuild: true),
+                    "Child path",
+                    "Case-sensitive child names separated by '/'. Empty: the target itself.");
+            }
+
+            if (!data.Position.HasValue && data.Targets.Count == 0)
+            {
+                anchor.Property(
+                    "bone_source",
+                    new InspectorProperty<VisualEffectBoneSource>(
+                            () => AnchorAt(index)?.BoneWalk != null ? VisualEffectBoneSource.Walk : VisualEffectBoneSource.Bone,
+                            value =>
+                            {
+                                TryEdit("Anchor bone source", () => SetBoneSource(index, value), rebuildInspector: true);
+                                return true;
+                            })
+                        .WithDefaultValue(VisualEffectBoneSource.Bone),
+                    "Bone source",
+                    "Bone: a fixed bone, or the root without one. Walk: a bone drawn by a bone walk of the effect when the element starts.");
+            }
+
+            if (data.BoneWalk != null)
+            {
+                BuildBoneWalkSourceRows(anchor, index);
+            }
+            else
+            {
+                // Under targets a bone is never valid (ADR-0381 D9): no list, the text shows what is stored.
+                anchor.Property(
+                    "bone",
+                    JointOrText(
+                        AnchorProperty(index, "Anchor bone", a => a.Bone ?? string.Empty, (a, value) =>
+                        {
+                            a.Bone = NullIfEmpty(value);
+                            ResetBonePoseSampleIfUnbound(a);
+                        }, string.Empty, rebuild: true),
+                        data.Targets.Count == 0 ? data.Target : null,
+                        data.ChildPath),
+                    "Bone",
+                    "A joint of the resolved entity. Empty: its root.");
+            }
+        }
+
+        if (HasBonePoseSource(data))
+        {
+            anchor.Property(
+                "bone_pose_sample",
+                AnchorProperty(index, "Bone pose sample", a => a.BonePoseSample, (a, value) => a.BonePoseSample = value,
+                        EffectBonePoseSample.CurrentLogicalPose)
+                    .WithEditorKey(BonePoseSampleEditorKey),
+                "Bone pose sample",
+                "Step start reads the last valid sample published by a driven clip. Otherwise, the logical pose is used.");
+        }
+
+        if (data.Targets.Count > 0)
+        {
+            anchor.Property(
+                "targets",
+                AnchorProperty(index, "Anchor targets", a => string.Join(", ", a.Targets), (a, value) => SetList(a.Targets, value), string.Empty),
+                "Targets",
+                "Entity names or $roles, separated by commas: the anchor is the centre of their roots.");
+        }
+
+        anchor.Property(
+            "offset",
+            AnchorProperty(index, "Anchor offset", a => a.Offset, (a, value) => a.Offset = RoundVector(value), Vector3.Zero),
+            "Offset (m)",
+            "In world axes unless the bone or root axes offset is on.");
+        anchor.Property(
+            "inherit_bone_rotation",
+            AnchorProperty(index, "Inherit bone rotation", a => a.InheritBoneRotation, (a, value) => a.InheritBoneRotation = value, false),
+            "Inherit rotation (bone or root)",
+            "Off: use the element orientation. On: the rotation of the bone, or of the root of the single target without a bone.");
+        anchor.Property(
+            "offset_in_bone_space",
+            AnchorProperty(index, "Bone-space offset", a => a.OffsetInBoneSpace, (a, value) => a.OffsetInBoneSpace = value, false),
+            "Offset in bone or root axes",
+            "Off: world axes. On: the rigid axes of the bone, or of the root of the single target without a bone.");
+        anchor.Property(
+            "project_to_height",
+            AnchorProperty(index, "Project to world Y", a => a.GroundHeight.HasValue, (a, value) => a.GroundHeight = value ? a.GroundHeight ?? 0f : null, false),
+            "Project to world Y",
+            "Off: keep the Y of the anchor plus offset. On: replace it with a fixed world height.");
+        anchor.Property(
+            "ground_height",
+            AnchorProperty(index, "Projection height", a => a.GroundHeight ?? 0f, (a, value) => a.GroundHeight = value, 0f)
+                .WithIsEnabled(() => AnchorAt(index)?.GroundHeight.HasValue == true)
+                .WithMetadata(new InspectorPropertyMetadata { Step = 0.1 }),
+            "Projection height (m)");
+        anchor.Property(
+            "follow",
+            AnchorProperty(index, "Anchor follow", a => a.Follow, (a, value) => a.Follow = value, true),
+            "Follow",
+            "On: read at every update. Off: read once when the element starts.");
+        anchor.Property(
+            "offsetscale",
+            AnchorProperty(index, "Anchor offset scale", a => string.Join(", ", a.OffsetScaleParameters), (a, value) => SetList(a.OffsetScaleParameters, value), string.Empty),
+            "Offset scale parameters",
+            "Three play parameter names (x, y, z) that multiply the offset. Empty: none.");
+        anchor.Property(
+            "offsetturn",
+            AnchorProperty(index, "Anchor offset turn", a => a.OffsetTurnParameter ?? string.Empty, (a, value) => a.OffsetTurnParameter = NullIfEmpty(value), string.Empty),
+            "Offset turn parameter",
+            "A play parameter in degrees that turns the offset about the vertical axis. Empty: none.");
+        anchor.Property(
+            "offsetadd",
+            AnchorProperty(index, "Anchor offset add", a => string.Join(", ", a.OffsetAddParameters), (a, value) => SetList(a.OffsetAddParameters, value), string.Empty),
+            "Offset add parameters",
+            "Three play parameter names (x, y, z) added to the offset. Empty: none.");
+    }
+
+    // ADR-0385: the walk an anchor draws its bone from, and the bone it drew at the step the preview shows (O18).
+    private void BuildBoneWalkSourceRows(InspectorNodeBuilder anchor, int index)
+    {
+        var walks = new List<PreviewJoint>(_asset!.BoneWalks.Count);
+        for (int walk = 0; walk < _asset.BoneWalks.Count; walk++)
+        {
+            walks.Add(new PreviewJoint(_asset.BoneWalks[walk].Name, walk, IsSkinBone: true));
+        }
+
+        anchor.Property(
+            "bone_walk",
+            new PreviewJointProperty(
+                walks,
+                () => AnchorAt(index)?.BoneWalk,
+                value => TryEdit("Anchor bone walk", () => SetBoneWalk(index, value), rebuildInspector: true)),
+            "Bone walk",
+            "The bone walk of the effect that draws the bone. The anchor takes the target and child path of the walk.");
+        anchor.Property(
+            "drawn_bone",
+            new InspectorProperty<string>(() => DescribeDrawnBone(index)),
+            "Drawn bone",
+            "The bone the element drew at the step the preview shows.");
+    }
+
+    private string DescribeDrawnBone(int index)
+        => _viewport?.Playback is { } playback && playback.TryGetDrawnBone(index, out string joint) ? joint : "(not drawn yet)";
+
+    private string? SetBoneSource(int index, VisualEffectBoneSource source)
+    {
+        if (AnchorAt(index) is not { } anchor)
+        {
+            return "This element has no anchor.";
+        }
+
+        if (source == VisualEffectBoneSource.Bone)
+        {
+            anchor.BoneWalk = null;
+            return null;
+        }
+
+        if (_asset!.BoneWalks.Count == 0)
+        {
+            return "Add a bone walk to the effect first.";
+        }
+
+        return anchor.BoneWalk != null ? null : SetBoneWalk(index, _asset.BoneWalks[0].Name);
+    }
+
+    private string? SetBoneWalk(int index, string? name)
+    {
+        if (AnchorAt(index) is not { } anchor)
+        {
+            return "This element has no anchor.";
+        }
+
+        if (name == null)
+        {
+            anchor.BoneWalk = null;
+            return null;
+        }
+
+        VisualEffectBoneWalk? walk = _asset!.BoneWalks.Find(candidate => candidate.Name == name);
+        if (walk == null)
+        {
+            return $"The effect has no bone walk named '{name}'.";
+        }
+
+        anchor.Bone = null;
+        anchor.BoneWalk = walk.Name;
+        anchor.Target = walk.Target;
+        anchor.ChildPath = walk.ChildPath;
+        return null;
+    }
+
+    private void BuildTrackRows(InspectorNodeBuilder group, int index)
+    {
+        VisualEffectElement element = _asset!.Elements[index];
+        var tracks = group.Group(TracksGroup, "Tracks");
+        if (element.Tracks.Count == 0)
+        {
+            tracks.Header("none", "No property is animated.");
+        }
+
+        for (int trackIndex = 0; trackIndex < element.Tracks.Count; trackIndex++)
+        {
+            BuildTrack(tracks, index, element.Tracks[trackIndex].Property, element.Tracks[trackIndex].Track);
+        }
+
+        List<VisualEffectProperty> addable = VisualEffectAssetEditing.GetAddableProperties(element);
+        if (addable.Count > 0)
+        {
+            var add = new MGStackPanel(_window, Orientation.Horizontal) { Spacing = 4 };
+            foreach (VisualEffectProperty property in addable)
+            {
+                VisualEffectProperty captured = property;
+                add.TryAddChild(CreateButton("Animate " + VisualEffectProperties.GetName(property), () => AddTrack(index, captured), preferredWidth: null));
+            }
+
+            tracks.CustomRow("addtrack", add, spansRow: true);
+        }
+    }
+
+    private void BuildTrack(InspectorNodeBuilder tracks, int elementIndex, VisualEffectProperty property, EffectTrack track)
+    {
+        string name = VisualEffectProperties.GetName(property);
+        var group = tracks.Group($"track_{name}", $"{name}  ({track.KeyCount} key{(track.KeyCount == 1 ? string.Empty : "s")})");
+        bool stepped = track.Kind is EffectTrackKind.Boolean or EffectTrackKind.Enum;
+
+        if (!stepped)
+        {
+            group.Property(
+                "interpolation",
+                TrackProperty(elementIndex, property, $"{name} interpolation", t => t.Interpolation, (element, value) => VisualEffectAssetEditing.TrySetInterpolation(element, property, value) ? null : "The track cannot change its interpolation.", EffectTrackInterpolation.Linear, rebuild: true),
+                "Interpolation");
+        }
+
+        if (property == VisualEffectProperty.Scale)
+        {
+            group.Property(
+                "vector",
+                TrackProperty(
+                    elementIndex,
+                    property,
+                    "Scale vector",
+                    t => t.Kind == EffectTrackKind.Vector3,
+                    (element, value) => VisualEffectAssetEditing.TrySetScaleKind(element, value ? EffectTrackKind.Vector3 : EffectTrackKind.Number) ? null : "The scale cannot change kind.",
+                    false,
+                    rebuild: true),
+                "One value per axis",
+                "Off: one number scales the three axes.");
+        }
+
+        if (!stepped)
+        {
+            group.Property(
+                "scaleby",
+                TrackProperty(
+                    elementIndex,
+                    property,
+                    $"{name} scale by",
+                    t => t.ScaleByParameter ?? string.Empty,
+                    (element, value) =>
+                    {
+                        element.FindTrack(property)!.ScaleByParameter = NullIfEmpty(value);
+                        return null;
+                    },
+                    string.Empty),
+                "Multiply by parameter",
+                "A play parameter that multiplies the value. Empty: none.");
+            group.Property(
+                "min",
+                TrackProperty(
+                    elementIndex,
+                    property,
+                    $"{name} min",
+                    t => t.Min,
+                    (element, value) =>
+                    {
+                        element.FindTrack(property)!.Min = value;
+                        return null;
+                    },
+                    (float?)null),
+                "Minimum",
+                "Lower bound of the value, applied after the parameter.");
+            group.Property(
+                "max",
+                TrackProperty(
+                    elementIndex,
+                    property,
+                    $"{name} max",
+                    t => t.Max,
+                    (element, value) =>
+                    {
+                        element.FindTrack(property)!.Max = value;
+                        return null;
+                    },
+                    (float?)null),
+                "Maximum",
+                "Upper bound of the value, applied after the parameter.");
+        }
+
+        for (int keyIndex = 0; keyIndex < track.KeyCount; keyIndex++)
+        {
+            BuildKey(group, elementIndex, property, track.Kind, keyIndex, track.KeyCount);
+        }
+
+        var buttons = new MGStackPanel(_window, Orientation.Horizontal) { Spacing = 4 };
+        buttons.TryAddChild(CreateButton("Add key", () => AddKey(elementIndex, property), preferredWidth: null));
+        buttons.TryAddChild(CreateButton("Remove track", () => RemoveTrack(elementIndex, property), preferredWidth: null));
+        group.CustomRow("actions", buttons, spansRow: true);
+    }
+
+    private void BuildKey(InspectorNodeBuilder track, int elementIndex, VisualEffectProperty property, EffectTrackKind kind, int keyIndex, int keyCount)
+    {
+        _ = ReadKey(elementIndex, property, keyIndex, out EffectTrackKey key);
+        var group = track.Group($"key{keyIndex}", string.Create(CultureInfo.InvariantCulture, $"Key {keyIndex + 1}  at {key.Time:0.####} s"));
+
+        group.Property(
+            "time",
+            new InspectorProperty<double>(
+                    () => ReadKey(elementIndex, property, keyIndex, out EffectTrackKey current) ? current.Time : 0.0,
+                    value => SetKeyTime(elementIndex, property, keyIndex, Math.Round(value, 6)))
+                .WithMetadata(new InspectorPropertyMetadata { Minimum = 0.0, Maximum = 3600.0, Step = 0.05 }),
+            "Time (s)");
+
+        switch (kind)
+        {
+            case EffectTrackKind.Number:
+                group.Property(
+                    "value",
+                    KeyValueProperty(elementIndex, property, keyIndex, key => key.Value.X, value => new Vector4(MathF.Round(value, 4), 0f, 0f, 0f), 0f),
+                    "Value");
+                break;
+            case EffectTrackKind.Vector3:
+                group.Property(
+                    "value",
+                    KeyValueProperty(elementIndex, property, keyIndex, key => new Vector3(key.Value.X, key.Value.Y, key.Value.Z), value => new Vector4(RoundVector(value), 0f), Vector3.Zero),
+                    "Value");
+                break;
+            case EffectTrackKind.Color:
+                group.Property(
+                    "value",
+                    KeyValueProperty(elementIndex, property, keyIndex, key => new Vector3(key.Value.X, key.Value.Y, key.Value.Z), value => new Vector4(RoundVector(value), 0f), Vector3.One)
+                        .WithEditorKey(InspectorEditorRegistry.ColorEditorKey),
+                    "Color");
+                if (property == VisualEffectProperty.DissolveEdgeColor)
+                {
+                    // ADR-0386 P7: the colour picker stops at 1; the edge of a dissolve may be brighter, so its three components
+                    // are also typed as numbers, for this track only.
+                    group.Property(
+                        "value_components",
+                        KeyValueProperty(elementIndex, property, keyIndex, key => new Vector3(key.Value.X, key.Value.Y, key.Value.Z), value => new Vector4(RoundVector(value), 0f), Vector3.One)
+                            .WithMetadata(new InspectorPropertyMetadata { Minimum = 0.0, Maximum = 64.0, Step = 0.05 }),
+                        "Color (r, g, b)",
+                        "The components of the edge colour, above 1 for a brighter edge.");
+                }
+
+                break;
+            case EffectTrackKind.Boolean:
+                group.Property(
+                    "value",
+                    KeyValueProperty(elementIndex, property, keyIndex, key => key.Value.X >= 0.5f, value => new Vector4(value ? 1f : 0f, 0f, 0f, 0f), true),
+                    "Value");
+                break;
+            case EffectTrackKind.Enum when property == VisualEffectProperty.Blend:
+                group.Property(
+                    "value",
+                    KeyValueProperty(
+                        elementIndex,
+                        property,
+                        keyIndex,
+                        key => (RiggedMaterialBlendMode)(int)MathF.Round(key.Value.X),
+                        value => new Vector4((float)value, 0f, 0f, 0f),
+                        RiggedMaterialBlendMode.Alpha),
+                    "Blend");
+                break;
+            case EffectTrackKind.Enum:
+                group.Property(
+                    "value",
+                    KeyValueProperty(
+                        elementIndex,
+                        property,
+                        keyIndex,
+                        key => (SkinnedBlendLayering)(int)MathF.Round(key.Value.X),
+                        value => new Vector4((float)value, 0f, 0f, 0f),
+                        SkinnedBlendLayering.AllLayers),
+                    "Layering");
+                break;
+        }
+
+        if (keyCount > 1)
+        {
+            group.CustomRow("remove", CreateButton("Remove key", () => RemoveKey(elementIndex, property, keyIndex)), spansRow: true);
+        }
+    }
+
+    private void BuildProblemsCategory(InspectorBuilder builder)
+    {
+        var problems = builder.Category("problems", "Problems");
+        var assessment = _viewport?.Assessment ?? VisualEffectPreviewAssessment.Unchecked;
+        if (_viewport != null)
+        {
+            _inspectorPreviewProblemsText = new MGTextBlock(_window, string.Empty) { WrapText = true };
+            problems.CustomRow("state", _inspectorPreviewProblemsText, spansRow: true);
+            UpdatePreviewProblemsText();
+        }
+        else
+        {
+            problems.Header("state", DescribePreviewState(assessment.State));
+            var validation = _asset!.Validate();
+            for (int index = 0; index < validation.Errors.Count; index++)
+            {
+                var error = validation.Errors[index];
+                AddProblem(index, $"{error.Path}: {error.Message}");
+            }
+        }
+
+        void AddProblem(int index, string message)
+        {
+            problems.CustomRow(
+                $"problem{index}",
+                new MGTextBlock(_window, FTTokenizer.EscapeMarkdown(message))
+                {
+                    Opacity = 0.85f,
+                    WrapText = true,
+                },
+                spansRow: true);
+        }
+    }
+
+    private void UpdatePreviewProblemsText()
+    {
+        if (_viewport == null)
+        {
+            return;
+        }
+
+        string text = FormatPreviewProblems(_viewport.Assessment, _viewport.OpeningNote);
+        if (_previewProblemsText != null)
+        {
+            _previewProblemsText.Text = text;
+        }
+
+        if (_inspectorPreviewProblemsText != null)
+        {
+            _inspectorPreviewProblemsText.Text = text;
+        }
+    }
+
+    private static string FormatPreviewProblems(VisualEffectPreviewAssessment assessment, string openingNote)
+    {
+        string state = DescribePreviewState(assessment.State);
+        if (openingNote.Length > 0)
+        {
+            state += "\n" + openingNote;
+        }
+
+        if (assessment.Problems.Count > 0)
+        {
+            state += "\n" + string.Join("\n", assessment.Problems);
+        }
+
+        return FTTokenizer.EscapeMarkdown(state);
+    }
+
+    private static string DescribePreviewState(VisualEffectPreviewState state) => state switch
+    {
+        VisualEffectPreviewState.Ready => "Preview ready",
+        VisualEffectPreviewState.Degraded => "Preview degraded",
+        VisualEffectPreviewState.Blocked => "Preview blocked",
+        _ => "Preview not checked",
+    };
+
+    private void BuildPreviewCategory(InspectorBuilder builder)
+    {
+        var preview = builder.Category("preview", "Preview");
+        preview.Property(
+            "cadence",
+            new InspectorProperty<int>(
+                    () => _stepsPerSecond,
+                    value =>
+                    {
+                        SetPreviewCadence(value);
+                        return true;
+                    })
+                .WithEditorKey(CadenceEditorKey)
+                .WithDefaultValue(VisualEffectPreviewPlayback.DefaultStepsPerSecond),
+            "Steps per second",
+            "The clock the effect is played on, in whole steps, as a game with a fixed rate plays it. 0: the time of the world.");
+        preview.Property(
+            "loop",
+            new InspectorProperty<bool>(
+                    () => _loop,
+                    value =>
+                    {
+                        SetPreviewLoop(value);
+                        return true;
+                    })
+                .WithDefaultValue(true),
+            "Loop");
+        preview.Property(
+            "entity",
+            new InspectorProperty<Guid>(
+                    () => _previewEntityAssetId,
+                    value =>
+                    {
+                        _previewEntityAssetId = value;
+                        ApplyPreviewEntity();
+                        return true;
+                    })
+                .WithEditorKey(EntityEditorKey)
+                .WithDefaultValue(Guid.Empty),
+            "Preview entity",
+            "An entity of the project that the roles and the anchors of the effect are bound to, for example a character for a bound_meshes element. Not saved.");
+
+        var clipNames = new List<string>();
+        _viewport?.CollectStandInClipNames(clipNames);
+        preview.Property(
+            "clip",
+            new PreviewClipProperty(clipNames, () => _previewClipName, value =>
+            {
+                _previewClipName = value;
+                ApplyPreviewClip();
+            }),
+            "Preview clip",
+            "A clip of the preview entity, played with the effect on the same clock, as a PlayClip action. At a stepped cadence it is posed "
+                + "before the effect at each step, so Step start anchors read the pose of the step. Not saved.");
+        preview.Property(
+            "clip_speed",
+            new InspectorProperty<float>(
+                    () => _previewClipSpeed,
+                    value =>
+                    {
+                        if (!float.IsFinite(value) || value <= 0f)
+                        {
+                            return false;
+                        }
+
+                        _previewClipSpeed = value;
+                        ApplyPreviewClip();
+                        return true;
+                    })
+                .WithDefaultValue(1f),
+            "Clip speed",
+            "Playback speed of the preview clip, strictly positive, as PlayClip's speed. Not saved.");
+        preview.Property(
+            "clip_loop",
+            new InspectorProperty<bool>(
+                    () => _previewClipLoop,
+                    value =>
+                    {
+                        _previewClipLoop = value;
+                        ApplyPreviewClip();
+                        return true;
+                    })
+                .WithDefaultValue(false),
+            "Clip loop",
+            "Repeats the preview clip, as PlayClip's loop; otherwise it holds its last pose. Not saved.");
+    }
+
+    /// <summary>
+    /// The preview clip as a drop-down (ADR-0377): "(none)", then the clips of the stand-in. A chosen clip the stand-in does not have
+    /// is shown marked "(missing)" and kept, so that choosing another preview entity does not lose it.
+    /// </summary>
+    internal sealed class PreviewClipProperty : IInspectorProperty<CutsceneChoice>, ICutsceneChoiceSource
+    {
+        private const string NoneLabel = "(none)";
+        private readonly List<CutsceneChoice> _choices;
+        private readonly Func<string?> _read;
+        private readonly Action<string?> _write;
+        private string? _missingName;
+        private CutsceneChoice _missingChoice;
+
+        public PreviewClipProperty(List<string> clipNames, Func<string?> read, Action<string?> write)
+        {
+            _read = read;
+            _write = write;
+            _choices = new List<CutsceneChoice>(clipNames.Count + 1) { new(NoneLabel, string.Empty) };
+            for (int index = 0; index < clipNames.Count; index++)
+            {
+                _choices.Add(new CutsceneChoice(clipNames[index], clipNames[index]));
+            }
+        }
+
+        public IReadOnlyList<CutsceneChoice> Choices => _choices;
+
+        public Type ValueType => typeof(CutsceneChoice);
+
+        public string EditorKey => PreviewClipEditorKey;
+
+        public bool IsReadOnly => false;
+
+        public bool IsEnabled => true;
+
+        public bool HasMixedValues => false;
+
+        public bool CanResetToDefault => !string.IsNullOrEmpty(_read());
+
+        public InspectorPropertyMetadata Metadata => InspectorPropertyMetadata.None;
+
+        public void ResetToDefault() => _write(null);
+
+        public object GetBoxedValue() => GetValue();
+
+        public CutsceneChoice GetValue()
+        {
+            string? name = _read();
+            if (string.IsNullOrEmpty(name))
+            {
+                return _choices[0];
+            }
+
+            for (int index = 1; index < _choices.Count; index++)
+            {
+                if (string.Equals(_choices[index].Value, name, StringComparison.Ordinal))
+                {
+                    return _choices[index];
+                }
+            }
+
+            // Built when the stored name changes only: the inspector reads its values every frame.
+            if (!string.Equals(_missingName, name, StringComparison.Ordinal))
+            {
+                _missingName = name;
+                _missingChoice = new CutsceneChoice(name + " (missing)", name);
+            }
+
+            return _missingChoice;
+        }
+
+        public bool TrySetValue(CutsceneChoice value)
+        {
+            if (!_choices.Contains(value))
+            {
+                // The missing entry is the value already stored: nothing to write.
+                return true;
+            }
+
+            _write(value.Value.Length == 0 ? null : value.Value);
+            return true;
+        }
+    }
+
+    /// <summary>Tests: the stand-in whose joints the bone lists offer, without a preview viewport; the inspector is rebuilt.</summary>
+    internal void SetStandInForTests(CasaEngine.Framework.Scene.Entities.Entity? standIn)
+    {
+        _hasStandInForTests = true;
+        _standInForTests = standIn;
+        _inspectorRebuildPending = true;
+        _highlightRefreshPending = true;
+    }
+
+    private CasaEngine.Framework.Scene.Entities.Entity? CurrentStandIn => _hasStandInForTests ? _standInForTests : _viewport?.StandIn;
+
+    /// <summary>
+    /// The joints the selected element cites on the stand-in, by the bone of its anchor and of its velocity frame (ADR-0381), as
+    /// given to the preview view to draw highlighted.
+    /// </summary>
+    internal IReadOnlyList<EditorJointHighlight> HighlightedJoints => _highlightedJoints;
+
+    // Resolved again when the selection or the document changes and each time the stand-in is spawned again: a joint of a removed
+    // stand-in is never kept.
+    private void RefreshHighlightedJoints()
+    {
+        _highlightRefreshPending = false;
+        _highlightedJoints.Clear();
+        var standIn = CurrentStandIn;
+        _highlightStandIn = standIn;
+        int element = FindSelectedElement();
+        if (standIn != null && element >= 0)
+        {
+            // Under targets a bone is never valid (ADR-0381 D9): nothing is cited there, as nothing is listed.
+            if (AnchorAt(element) is { } anchor && anchor.Targets.Count == 0)
+            {
+                if (anchor.BoneWalk != null)
+                {
+                    AddBoneWalkCandidates(standIn, anchor);
+                }
+                else
+                {
+                    AddHighlightedJoint(standIn, anchor.Target, anchor.ChildPath, anchor.Bone);
+                }
+            }
+
+            if (ElementAt<VisualEffectParticlesElement>(element)?.VelocityFrame is { } frame)
+            {
+                AddHighlightedJoint(standIn, frame.Target, frame.ChildPath, frame.Bone);
+            }
+
+            if (ElementAt<VisualEffectTrailElement>(element)?.Anchor is { } trailAnchor)
+            {
+                AddHighlightedJoint(standIn, trailAnchor.Target, trailAnchor.ChildPath, trailAnchor.Bone);
+            }
+        }
+
+        _viewportPanel?.SetHighlightedJoints(_highlightedJoints);
+    }
+
+    // ADR-0385, O18: the candidates of the cited walk, as the joints a fixed bone cites: the named joints, or the skin bones.
+    private void AddBoneWalkCandidates(CasaEngine.Framework.Scene.Entities.Entity standIn, EffectAnchorData anchor)
+    {
+        if (_asset!.BoneWalks.Find(walk => walk.Name == anchor.BoneWalk) is not { } walk)
+        {
+            return;
+        }
+
+        if (walk.Bones != null)
+        {
+            foreach (string bone in walk.Bones)
+            {
+                AddHighlightedJoint(standIn, walk.Target, walk.ChildPath, bone);
+            }
+
+            return;
+        }
+
+        var joints = new List<PreviewJoint>();
+        VisualEffectPreviewViewport.CollectJoints(standIn, walk.Target, walk.ChildPath, joints);
+        foreach (PreviewJoint joint in joints)
+        {
+            if (joint.IsSkinBone)
+            {
+                AddHighlightedJoint(standIn, walk.Target, walk.ChildPath, joint.Name);
+            }
+        }
+    }
+
+    private void AddHighlightedJoint(CasaEngine.Framework.Scene.Entities.Entity standIn, string? target, string? childPath, string? bone)
+    {
+        if (VisualEffectPreviewViewport.TryFindJoint(standIn, target, childPath, bone, out var mesh, out int index))
+        {
+            _highlightedJoints.Add(new EditorJointHighlight(mesh!, index));
+        }
+    }
+
+    // The element the selection is in: itself or one of its rows, or -1.
+    private int FindSelectedElement()
+    {
+        int count = _asset?.Elements.Count ?? 0;
+        for (int index = 0; index < count; index++)
+        {
+            Guid id = Selection.GetId(ElementPrefix + index.ToString(CultureInfo.InvariantCulture));
+            if (id != Guid.Empty && Selection.IsSelectedOrAncestor(id))
+            {
+                return index;
+            }
+        }
+
+        return -1;
+    }
+
+    /// <summary>
+    /// The bone row of an anchor or a velocity frame (ADR-0381 D3, D6): a list of the joints of the stand-in when
+    /// <paramref name="target"/> is a role the stand-in takes, otherwise <paramref name="text"/>, the text row. The list writes
+    /// through <paramref name="text"/>, so its edits are the same history entries.
+    /// </summary>
+    private IInspectorProperty JointOrText(InspectorProperty<string> text, string? target, string? childPath)
+    {
+        var joints = new List<PreviewJoint>();
+        if (_hasStandInForTests)
+        {
+            VisualEffectPreviewViewport.CollectJoints(_standInForTests, target, childPath, joints);
+        }
+        else
+        {
+            _viewport?.CollectStandInJoints(target, childPath, joints);
+        }
+
+        return joints.Count == 0
+            ? text
+            : new PreviewJointProperty(joints, () => text.GetValue(), value => text.TrySetValue(value ?? string.Empty));
+    }
+
+    /// <summary>
+    /// A bone chosen among the joints of the stand-in (ADR-0381 D5, D6): "(none)", then each joint under its label ("name", or
+    /// "name (point)" for a node without skin), written as its name alone. A stored name the stand-in lacks is shown marked
+    /// "(missing)" and kept.
+    /// </summary>
+    internal sealed class PreviewJointProperty : IInspectorProperty<CutsceneChoice>, ICutsceneChoiceSource
+    {
+        private const string NoneLabel = "(none)";
+        private readonly List<CutsceneChoice> _choices;
+        private readonly Func<string?> _read;
+        private readonly Action<string?> _write;
+        private string? _missingName;
+        private CutsceneChoice _missingChoice;
+
+        public PreviewJointProperty(IReadOnlyList<PreviewJoint> joints, Func<string?> read, Action<string?> write)
+        {
+            _read = read;
+            _write = write;
+            _choices = new List<CutsceneChoice>(joints.Count + 1) { new(NoneLabel, string.Empty) };
+            for (int index = 0; index < joints.Count; index++)
+            {
+                _choices.Add(new CutsceneChoice(joints[index].Label, joints[index].Name));
+            }
+        }
+
+        public IReadOnlyList<CutsceneChoice> Choices => _choices;
+
+        public Type ValueType => typeof(CutsceneChoice);
+
+        public string EditorKey => PreviewJointEditorKey;
+
+        public bool IsReadOnly => false;
+
+        public bool IsEnabled => true;
+
+        public bool HasMixedValues => false;
+
+        public bool CanResetToDefault => !string.IsNullOrEmpty(_read());
+
+        public InspectorPropertyMetadata Metadata => InspectorPropertyMetadata.None;
+
+        public void ResetToDefault() => _write(null);
+
+        public object GetBoxedValue() => GetValue();
+
+        public CutsceneChoice GetValue()
+        {
+            string? name = _read();
+            if (string.IsNullOrEmpty(name))
+            {
+                return _choices[0];
+            }
+
+            for (int index = 1; index < _choices.Count; index++)
+            {
+                if (string.Equals(_choices[index].Value, name, StringComparison.Ordinal))
+                {
+                    return _choices[index];
+                }
+            }
+
+            // Built when the stored name changes only: the inspector reads its values every frame.
+            if (!string.Equals(_missingName, name, StringComparison.Ordinal))
+            {
+                _missingName = name;
+                _missingChoice = new CutsceneChoice(name + " (missing)", name);
+            }
+
+            return _missingChoice;
+        }
+
+        public bool TrySetValue(CutsceneChoice value)
+        {
+            if (!_choices.Contains(value))
+            {
+                // The missing entry is the value already stored: nothing to write.
+                return true;
+            }
+
+            if (string.Equals(value.Value, _read() ?? string.Empty, StringComparison.Ordinal))
+            {
+                // The joint already written: no edit, no history entry.
+                return true;
+            }
+
+            _write(value.Value.Length == 0 ? null : value.Value);
+            return true;
+        }
+    }
+
+    // ---- Property helpers ----------------------------------------------------------------------------------
+
+    private InspectorProperty<T> Property<T>(string label, Func<T> read, Action<T> write, T defaultValue, bool rebuild = false)
+    {
+        return new InspectorProperty<T>(read, value =>
+            {
+                Edit(label, () => write(value), rebuild);
+                return true;
+            })
+            .WithDefaultValue(defaultValue);
+    }
+
+    private InspectorProperty<T> ElementProperty<TElement, T>(int index, string label, Func<TElement, T> read, Action<TElement, T> write, T defaultValue, bool rebuild = false)
+        where TElement : VisualEffectElement
+    {
+        return new InspectorProperty<T>(
+                () => ElementAt<TElement>(index) is { } element ? read(element) : defaultValue,
+                value =>
+                {
+                    Edit(label, () =>
+                    {
+                        if (ElementAt<TElement>(index) is { } element)
+                        {
+                            write(element, value);
+                        }
+                    }, rebuild);
+                    return true;
+                })
+            .WithDefaultValue(defaultValue);
+    }
+
+    private InspectorProperty<T> AnchorProperty<T>(int index, string label, Func<EffectAnchorData, T> read, Action<EffectAnchorData, T> write, T defaultValue, bool rebuild = false)
+    {
+        return new InspectorProperty<T>(
+                () => AnchorAt(index) is { } anchor ? read(anchor) : defaultValue,
+                value =>
+                {
+                    Edit(label, () =>
+                    {
+                        if (AnchorAt(index) is { } anchor)
+                        {
+                            write(anchor, value);
+                        }
+                    }, rebuild);
+                    return true;
+                })
+            .WithDefaultValue(defaultValue);
+    }
+
+    private InspectorProperty<T> TrackProperty<T>(int elementIndex, VisualEffectProperty property, string label, Func<EffectTrack, T> read, Func<VisualEffectElement, T, string?> write, T defaultValue, bool rebuild = false)
+    {
+        return new InspectorProperty<T>(
+                () => TrackAt(elementIndex, property) is { } track ? read(track) : defaultValue,
+                value =>
+                {
+                    TryEdit(label, () => WithElement(elementIndex, element => write(element, value)), rebuild);
+                    return true;
+                })
+            .WithDefaultValue(defaultValue);
+    }
+
+    private InspectorProperty<T> KeyValueProperty<T>(int elementIndex, VisualEffectProperty property, int keyIndex, Func<EffectTrackKey, T> read, Func<T, Vector4> toValue, T defaultValue)
+    {
+        return new InspectorProperty<T>(
+                () => ReadKey(elementIndex, property, keyIndex, out EffectTrackKey key) ? read(key) : defaultValue,
+                value =>
+                {
+                    SetKeyValue(elementIndex, property, keyIndex, toValue(value));
+                    return true;
+                })
+            .WithDefaultValue(defaultValue);
+    }
+
+    private T? ElementAt<T>(int index)
+        where T : VisualEffectElement
+        => _asset != null && index >= 0 && index < _asset.Elements.Count ? _asset.Elements[index] as T : null;
+
+    private EffectAnchorData? AnchorAt(int index)
+        => _asset != null && index >= 0 && index < _asset.Elements.Count
+            ? _asset.Elements[index] switch
+            {
+                VisualEffectMeshElement mesh => mesh.Anchor,
+                VisualEffectParticlesElement particles => particles.Anchor,
+                _ => null,
+            }
+            : null;
+
+    private EffectTrack? TrackAt(int elementIndex, VisualEffectProperty property)
+        => _asset != null && elementIndex >= 0 && elementIndex < _asset.Elements.Count ? _asset.Elements[elementIndex].FindTrack(property) : null;
+
+    private bool ReadKey(int elementIndex, VisualEffectProperty property, int keyIndex, out EffectTrackKey key)
+    {
+        EffectTrack? track = TrackAt(elementIndex, property);
+        if (track != null && keyIndex >= 0 && keyIndex < track.KeyCount)
+        {
+            key = track.Keys[keyIndex];
+            return true;
+        }
+
+        key = default;
+        return false;
+    }
+
+    private VisualEffectBoneWalk? BoneWalkAt(int index)
+        => _asset != null && index >= 0 && index < _asset.BoneWalks.Count ? _asset.BoneWalks[index] : null;
+
+    private VisualEffectParameter? ParameterAt(int index)
+        => _asset != null && index >= 0 && index < _asset.Parameters.Count ? _asset.Parameters[index] : null;
+
+    private void SetParameter(int index, Action<VisualEffectParameter> change)
+    {
+        if (ParameterAt(index) is { } parameter)
+        {
+            change(parameter);
+        }
+    }
+
+    private static VisualEffectAnchorSource GetAnchorSource(EffectAnchorData? anchor)
+    {
+        if (anchor == null)
+        {
+            return VisualEffectAnchorSource.Action;
+        }
+
+        if (anchor.Position.HasValue)
+        {
+            return VisualEffectAnchorSource.Position;
+        }
+
+        return anchor.Target != null ? VisualEffectAnchorSource.Target : VisualEffectAnchorSource.Targets;
+    }
+
+    private static bool HasBonePoseSource(EffectAnchorData anchor)
+        => GetAnchorSource(anchor) == VisualEffectAnchorSource.Target && anchor.Targets.Count == 0
+            && !string.IsNullOrWhiteSpace(anchor.Target)
+            && (!string.IsNullOrWhiteSpace(anchor.Bone) || !string.IsNullOrWhiteSpace(anchor.BoneWalk));
+
+    private static void ResetBonePoseSampleIfUnbound(EffectAnchorData anchor)
+    {
+        if (!HasBonePoseSource(anchor))
+        {
+            anchor.BonePoseSample = EffectBonePoseSample.CurrentLogicalPose;
+        }
+    }
+
+    private string? SetAnchorSource(int index, VisualEffectAnchorSource source)
+    {
+        VisualEffectElement? element = _asset != null && index >= 0 && index < _asset.Elements.Count ? _asset.Elements[index] : null;
+        if (element is not (VisualEffectMeshElement or VisualEffectParticlesElement))
+        {
+            return "This element has no anchor.";
+        }
+
+        EffectAnchorData? anchor = AnchorAt(index);
+        if (source == VisualEffectAnchorSource.Action)
+        {
+            SetAnchor(element, null);
+            return null;
+        }
+
+        if (anchor == null)
+        {
+            anchor = new EffectAnchorData();
+            SetAnchor(element, anchor);
+        }
+
+        anchor.Position = null;
+        anchor.Target = null;
+        anchor.ChildPath = null;
+        anchor.Bone = null;
+        anchor.BoneWalk = null;
+        anchor.BonePoseSample = EffectBonePoseSample.CurrentLogicalPose;
+        anchor.Targets.Clear();
+        switch (source)
+        {
+            case VisualEffectAnchorSource.Position:
+                anchor.Position = Vector3.Zero;
+                break;
+            case VisualEffectAnchorSource.Target:
+                anchor.Target = "$target";
+                break;
+            case VisualEffectAnchorSource.Targets:
+                anchor.Targets.Add("$target");
+                break;
+        }
+
+        return null;
+    }
+
+    private static void SetAnchor(VisualEffectElement element, EffectAnchorData? anchor)
+    {
+        switch (element)
+        {
+            case VisualEffectMeshElement mesh:
+                mesh.Anchor = anchor;
+                break;
+            case VisualEffectParticlesElement particles:
+                particles.Anchor = anchor;
+                break;
+        }
+    }
+
+    private static void SetList(List<string> list, string text)
+    {
+        list.Clear();
+        foreach (string part in text.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            list.Add(part);
+        }
+    }
+
+    private static string? NullIfEmpty(string value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+
+    private static string? OptionalChildPath(string value) => string.IsNullOrWhiteSpace(value) ? null : value;
+
+    private static Vector3 RoundVector(Vector3 value) => new(MathF.Round(value.X, 4), MathF.Round(value.Y, 4), MathF.Round(value.Z, 4));
+
+    private static string DescribeType(VisualEffectElementType type)
+    {
+        return type switch
+        {
+            VisualEffectElementType.Mesh => "mesh",
+            VisualEffectElementType.Particles => "particles",
+            VisualEffectElementType.BoundMeshes => "bound meshes",
+            VisualEffectElementType.Trail => "trail",
+            _ => type.ToString(),
+        };
+    }
+
+    // ---- UI helpers ----------------------------------------------------------------------------------------
+
+    private MGButton CreateButton(string label, Action onClick, int? preferredWidth = 84)
+    {
+        var button = new MGButton(_window, _ => onClick())
+        {
+            PreferredWidth = preferredWidth,
+        };
+        button.SetContent(new MGTextBlock(_window, label)
+        {
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+        });
+        return button;
+    }
+
+    private void SetDirty(bool isDirty)
+    {
+        if (_isDirty == isDirty)
+        {
+            return;
+        }
+
+        _isDirty = isDirty;
+        DirtyStateChanged?.Invoke(this);
+    }
+
+    private void SetStatus(string status)
+    {
+        _statusMessage = status ?? string.Empty;
+        if (_statusText != null)
+        {
+            _statusText.Text = FTTokenizer.EscapeMarkdown(_statusMessage);
+        }
+    }
+}

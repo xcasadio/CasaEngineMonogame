@@ -44,22 +44,22 @@ public sealed class CutsceneBindingComponentEditorTests : IDisposable
         }
     }
 
-    /// <summary>A cutscene "Intro" in the catalog, declaring the role "hero".</summary>
-    private Guid AddCutscene()
+    /// <summary>A cutscene "Intro" (or <paramref name="name"/>) in the catalog, declaring the role "hero".</summary>
+    private Guid AddCutscene(string name = "Intro")
     {
         var id = Guid.NewGuid();
         var document = new JObject
         {
             ["id"] = id.ToString(),
-            ["name"] = "Intro",
+            ["name"] = name,
             ["type"] = "CutsceneAsset",
             ["version"] = 1,
             ["schema_version"] = 1,
             ["roles"] = new JArray("hero"),
             ["root_action"] = new JObject { ["type"] = "Sequence", ["actions"] = new JArray() },
         };
-        File.WriteAllText(Path.Combine(_projectDirectory, "Intro.cutscene"), document.ToString());
-        AssetCatalog.AddInternal(new AssetInfo(id) { Name = "Intro", FileName = "Intro.cutscene", AssetType = "cutscene" });
+        File.WriteAllText(Path.Combine(_projectDirectory, name + ".cutscene"), document.ToString());
+        AssetCatalog.AddInternal(new AssetInfo(id) { Name = name, FileName = name + ".cutscene", AssetType = "cutscene" });
         return id;
     }
 
@@ -157,5 +157,137 @@ public sealed class CutsceneBindingComponentEditorTests : IDisposable
         EditorHistoryService.Current.IsSuspended = true;
         Assert.False(reach.TrySetValue(1f));
         Assert.Empty(binding.Parameters);
+    }
+
+    [Fact]
+    public void AddCompanion_TakesTheFirstOtherCutsceneOfTheCatalog_AsOneUndoableEntry()
+    {
+        Guid intro = AddCutscene();
+        Guid actors = AddCutscene("Actors");
+        Guid camera = AddCutscene("Camera");
+        var binding = new CutsceneBindingComponent { CutsceneAssetId = intro };
+        var editor = Editor(binding);
+
+        Assert.True(editor.AddCompanionEntry());
+        Assert.True(editor.AddCompanionEntry());
+
+        Assert.Equal(new[] { actors, camera }, binding.Companions.Select(companion => companion.CutsceneAssetId));
+        Assert.All(binding.Companions, companion => Assert.Equal(0f, companion.StartSeconds));
+        Assert.False(editor.AddCompanionEntry());
+
+        Stack.Undo();
+        Assert.Equal(new[] { actors }, binding.Companions.Select(companion => companion.CutsceneAssetId));
+        Stack.Redo();
+        Assert.Equal(2, binding.Companions.Count);
+    }
+
+    [Fact]
+    public void TheCutsceneOfACompanion_IsChosenInTheCatalog_AndRefusesTheBoundOneOrAnotherCompanion()
+    {
+        Guid intro = AddCutscene();
+        Guid actors = AddCutscene("Actors");
+        Guid camera = AddCutscene("Camera");
+        Guid extra = AddCutscene("Extra");
+        var binding = new CutsceneBindingComponent { CutsceneAssetId = intro };
+        binding.AddCompanion(actors);
+        binding.AddCompanion(camera, 1.5f);
+        var property = Editor(binding).CreateCompanionCutsceneProperty(0);
+        var choices = ((ICutsceneChoiceSource)property).Choices;
+
+        Assert.Equal(new[] { "Actors", "Camera", "Extra", "Intro" }, choices.Select(choice => choice.Label));
+        Assert.Equal("Actors", property.GetValue().Label);
+        Assert.False(property.TrySetValue(choices.Single(choice => choice.Label == "Intro")));
+        Assert.False(property.TrySetValue(choices.Single(choice => choice.Label == "Camera")));
+        Assert.False(Stack.CanUndo);
+
+        Assert.True(property.TrySetValue(choices.Single(choice => choice.Label == "Extra")));
+        Assert.Equal(new[] { new CutscenePreviewCompanion(extra, 0f), new CutscenePreviewCompanion(camera, 1.5f) }, binding.Companions);
+        Stack.Undo();
+        Assert.Equal(actors, binding.Companions[0].CutsceneAssetId);
+    }
+
+    [Fact]
+    public void TheStartOfACompanion_IsWrittenAndUndone_AndANonFiniteValueOrTheSameValueWritesNothing()
+    {
+        Guid intro = AddCutscene();
+        var binding = new CutsceneBindingComponent { CutsceneAssetId = intro };
+        binding.AddCompanion(AddCutscene("Actors"));
+        var start = Editor(binding).CreateCompanionStartProperty(0);
+
+        Assert.True(start.TrySetValue(0f));
+        Assert.False(Stack.CanUndo);
+        Assert.False(start.TrySetValue(float.NaN));
+
+        Assert.True(start.TrySetValue(-0.5f));
+        Assert.Equal(-0.5f, binding.Companions[0].StartSeconds);
+        Stack.Undo();
+        Assert.Equal(0f, binding.Companions[0].StartSeconds);
+    }
+
+    [Fact]
+    public void RemoveAndMove_AreOneUndoableEntryEach()
+    {
+        Guid intro = AddCutscene();
+        Guid actors = AddCutscene("Actors");
+        Guid camera = AddCutscene("Camera");
+        Guid extra = AddCutscene("Extra");
+        var binding = new CutsceneBindingComponent { CutsceneAssetId = intro };
+        binding.AddCompanion(actors);
+        binding.AddCompanion(camera, 1f);
+        binding.AddCompanion(extra, 2f);
+        var editor = Editor(binding);
+
+        Assert.True(editor.MoveCompanionEntry(2, 0));
+        Assert.Equal(new[] { extra, actors, camera }, binding.Companions.Select(companion => companion.CutsceneAssetId));
+        Assert.False(editor.MoveCompanionEntry(0, 3));
+        Assert.False(editor.MoveCompanionEntry(-1, 0));
+        Assert.False(editor.MoveCompanionEntry(1, 1));
+
+        Assert.True(editor.RemoveCompanionEntry(1));
+        Assert.Equal(new[] { extra, camera }, binding.Companions.Select(companion => companion.CutsceneAssetId));
+        Assert.False(editor.RemoveCompanionEntry(2));
+
+        Stack.Undo();
+        Assert.Equal(new[] { extra, actors, camera }, binding.Companions.Select(companion => companion.CutsceneAssetId));
+        Stack.Undo();
+        Assert.Equal(new[] { new CutscenePreviewCompanion(actors, 0f), new CutscenePreviewCompanion(camera, 1f), new CutscenePreviewCompanion(extra, 2f) }, binding.Companions);
+    }
+
+    [Fact]
+    public void ASuspendedHistory_RefusesEveryCompanionGesture()
+    {
+        Guid intro = AddCutscene();
+        Guid actors = AddCutscene("Actors");
+        AddCutscene("Camera");
+        var binding = new CutsceneBindingComponent { CutsceneAssetId = intro };
+        binding.AddCompanion(actors);
+        binding.AddCompanion(AddCutscene("Extra"));
+        var editor = Editor(binding);
+        var cutscene = editor.CreateCompanionCutsceneProperty(0);
+        var start = editor.CreateCompanionStartProperty(0);
+
+        EditorHistoryService.Current.IsSuspended = true;
+
+        Assert.False(editor.AddCompanionEntry());
+        Assert.False(editor.RemoveCompanionEntry(0));
+        Assert.False(editor.MoveCompanionEntry(0, 1));
+        Assert.False(start.TrySetValue(1f));
+        Assert.False(cutscene.TrySetValue(((ICutsceneChoiceSource)cutscene).Choices.Single(choice => choice.Label == "Camera")));
+        Assert.Equal(2, binding.Companions.Count);
+        Assert.Equal(actors, binding.Companions[0].CutsceneAssetId);
+        Assert.Equal(0f, binding.Companions[0].StartSeconds);
+    }
+
+    [Fact]
+    public void TheInspectorTree_ListsEachCompanion_WithItsCutsceneAndItsStart()
+    {
+        Guid intro = AddCutscene();
+        var binding = new CutsceneBindingComponent { CutsceneAssetId = intro };
+        binding.AddCompanion(AddCutscene("Actors"), 0.25f);
+        InspectorTree tree = Editor(binding).BuildTree();
+
+        Assert.Equal("Actors", ChoiceProperty(tree, "Companions/companion0/cutscene").GetValue().Label);
+        Assert.True(tree.TryFind("Companions/companion0/start", out InspectorNode start));
+        Assert.Equal(0.25f, Assert.IsAssignableFrom<IInspectorProperty<float>>(start.Property).GetValue());
     }
 }

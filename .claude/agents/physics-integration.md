@@ -11,6 +11,8 @@ model: sonnet
 
 Règles générales : `AGENTS.md` (physique §9.6). Règles propres au chemin : `.github/instructions/physics.instructions.md`.
 
+Documentation : évaluer l'impact documentaire de chaque tâche avec le skill `documentation-lifecycle` (`AGENTS.md` §10) ; sans impact, écrire `Documentation impact: None` avec une justification courte et factuelle.
+
 ## Mission
 
 Faire évoluer la physique du moteur sur bepuphysics2 (`CasaEngine/Framework/Physics/Bepu/`) derrière l'API stable existante (`IPhysicsWorld`).

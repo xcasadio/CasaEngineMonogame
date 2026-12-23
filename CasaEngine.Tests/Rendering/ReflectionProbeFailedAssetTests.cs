@@ -169,7 +169,7 @@ public class ReflectionProbeFailedAssetTests : IDisposable
             sink = PanoramaEnvironmentGenerator.CreateGeneratedCubemapAssetId(panoramaId, 256);
         }
 
-        long before = GC.GetAllocatedBytesForCurrentThread();
+        long before = AllocationWindow.Start();
         for (int i = 0; i < 1000; i++)
         {
             sink = PanoramaEnvironmentGenerator.CreateGeneratedCubemapAssetId(panoramaId, 256);
@@ -248,7 +248,7 @@ public class ReflectionProbeFailedAssetTests : IDisposable
         }
 
         object? last = null;
-        long before = GC.GetAllocatedBytesForCurrentThread();
+        long before = AllocationWindow.Start();
         for (int i = 0; i < 1000; i++)
         {
             last = PanoramaEnvironmentGenerator.GetOrCreateCubemap(view, AssetId, 256);

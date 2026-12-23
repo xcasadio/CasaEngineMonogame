@@ -1,80 +1,81 @@
 # Architecture Entry Points
 
 > **Status:** Implemented
-> **Verified against:** `531d3c42`
+> **Verified against:** `6ca39ee7d`
+> **Verification:** code, build
 > **Summary:** Map of the existing code the UI screen editor sits on: asset catalog and project session, serialization patterns, panels and view hosts, the MGUI XAML parser, and the CasaEngine runtime UI.
 > **Code:** `CasaEngine.EditorServices/`, `CasaEngine.Editor/Controls/`, `CasaEngine/Framework/UI/`, `MGUI/MGUI.Core/UI/XAML/`
 
-Les couches du screen editor lui-même sont décrites dans [architecture.md](architecture.md). Ce document liste le code environnant que le screen editor utilise ou dont il s'inspire.
+The layers of the screen editor itself are described in [architecture.md](architecture.md). This document lists the surrounding code that the screen editor uses or draws inspiration from.
 
-## 1. Vue d'ensemble
+## 1. Overview
 
-Le screen editor s'insère entre deux ensembles :
-- la chaîne d'authoring CasaEngine pour les assets, les sessions de projet et les vues d'éditeur
-- la pile runtime MGUI pour le parsing XAML, l'instanciation des contrôles et l'affichage
+The screen editor sits between two sets of code:
+- the CasaEngine authoring chain for assets, project sessions and editor views
+- the MGUI runtime stack for XAML parsing, control instantiation and display
 
-Séparation des responsabilités : le document d'édition est la source de vérité, la preview est reconstruite depuis lui, le XAML reste le format de persistance.
+Split of responsibilities: the editing document is the source of truth, the preview is rebuilt from it, XAML stays the persistence format.
 
-## 2. Asset et projet côté CasaEngine
+## 2. Asset and project on the CasaEngine side
 
-### Registre d'assets
-- `CasaEngine/Framework/Assets/AssetCatalog.cs` : registre global des `AssetInfo` (consulté par `GameEditor.TryLoadUIScreenAsset` via `AssetCatalog.GetByFileName` pour retrouver nom, id et fichier de l'asset screen)
-- `CasaEngine/Framework/Assets/AssetInfo.cs` : métadonnées d'asset (identifiant, nom, fichier, type)
-- `CasaEngine.EditorServices/EditorAssetCatalogService.cs` : façade d'édition sur le catalogue ; événements statiques `AssetAdded`, `AssetRemoved`, `AssetRenamed`, `AssetCleared`
-- `CasaEngine/Framework/UI/MGUI/UIScreenAsset.cs` : l'asset screen lui-même (clés JSON dans [architecture.md](architecture.md) §2.1). Enregistré auprès du chargeur d'assets dans `CasaEngine/Framework/Assets/AssetLoaderRegistry.cs` (`AssetLoader<UIScreenAsset>`). Extension `.uiscreen` (`Constants.FileNameExtensions.UIScreen`)
+### Asset registry
+- `CasaEngine/Framework/Assets/AssetCatalog.cs`: global registry of `AssetInfo` (queried by `GameEditor.TryLoadUIScreenAsset` through `AssetCatalog.GetByFileName` to find the name, id and file of the screen asset)
+- `CasaEngine/Framework/Assets/AssetInfo.cs`: asset metadata (identifier, name, file, type)
+- `CasaEngine.EditorServices/EditorAssetCatalogService.cs`: editing facade over the catalog; static events `AssetAdded`, `AssetRemoved`, `AssetRenamed`, `AssetCleared`
+- `CasaEngine/Framework/UI/MGUI/UIScreenAsset.cs`: the screen asset itself (JSON keys in [architecture.md](architecture.md) section 2.1). Registered with the asset loader in `CasaEngine/Framework/Assets/AssetLoaderRegistry.cs` (`AssetLoader<UIScreenAsset>`). Extension `.uiscreen` (`Constants.FileNameExtensions.UIScreen`)
 
-### Session de projet
-- `CasaEngine.EditorServices/EditorProjectAuthoringService.cs` : `LoadProject`, `ClearProject`, `CreateProject`, `SaveProject`
-- `CasaEngine.EditorServices/EditorProjectSession.cs` : chemin du projet courant (`CurrentProjectFilePath`), `Load`, `Save`
-- `CasaEngine/Framework/Configuration/Project/ProjectSettingsHelper.cs` : configuration projet
+### Project session
+- `CasaEngine.EditorServices/EditorProjectAuthoringService.cs`: `LoadProject`, `ClearProject`, `CreateProject`, `SaveProject`
+- `CasaEngine.EditorServices/EditorProjectSession.cs`: holds the path of the current project (`CurrentProjectFilePath`) and nothing else. Loading and saving are in `EditorProjectAuthoringService`
+- `CasaEngine/Framework/Configuration/Project/ProjectSettingsHelper.cs`: project configuration
 
-## 3. Sérialisation d'assets
+## 3. Asset serialization
 
-- `CasaEngine.EditorServices/EditorAssetJsonSerializer.cs` : dispatcher polymorphe `TrySerialize()` vers les serializers d'assets ; `SaveUIScreenAsset` écrit l'enveloppe `UIScreenAsset` (`source_xaml_file`, `theme_name`, `preview_resolution`, `resource_files`, et les champs optionnels `design_time_data_file`, `is_modal`, `default_focus`, ... quand ils sont renseignés)
-- `CasaEngine.EditorServices/EditorAssetWriterService.cs` : écriture d'asset sur disque (`SaveAsset`, `SaveDocument`)
-- `CasaEngine.EditorServices/EditorJsonSaveHelper.cs` : helpers de sérialisation de valeurs (`SaveObjectBase`, `SaveAssetInfo`, `Rectangle`, `Point`, `Size`)
-- `CasaEngine.EditorServices/EditorEntityJsonSerializer.cs` : sérialisation récursive d'un arbre authoring (entités), pattern voisin de l'arbre `UIScreenDocument` / `UIScreenNode`
+- `CasaEngine.EditorServices/EditorAssetJsonSerializer.cs`: polymorphic dispatcher `TrySerialize()` to the asset serializers; `SaveUIScreenAsset` writes the `UIScreenAsset` envelope (`source_xaml_file`, `theme_name`, `preview_resolution`, `resource_files`, and the optional fields `design_time_data_file`, `is_modal`, `default_focus`, ... when they are set). No code path of the screen editor calls it to write a `.uiscreen` (D24 in the [review](../../audits/retrodoc-review-ui-screens.md))
+- `CasaEngine.EditorServices/EditorAssetWriterService.cs`: writing an asset to disk (`SaveAsset`, `SaveDocument`)
+- `CasaEngine.EditorServices/EditorJsonSaveHelper.cs`: value serialization helpers (`SaveObjectBase`, `SaveAssetInfo`, `Rectangle`, `Point`, `Size`)
+- `CasaEngine.EditorServices/EditorEntityJsonSerializer.cs`: recursive serialization of an authoring tree (entities), a pattern close to the `UIScreenDocument` / `UIScreenNode` tree
 
-Le XAML du screen n'est pas écrit par ces classes mais par `UIScreenDocumentFileWriter` (voir [architecture.md](architecture.md) §2.3).
+The XAML of the screen is not written by these classes but by `UIScreenDocumentFileWriter` (see [architecture.md](architecture.md) section 2.3).
 
-## 4. Hôtes de vues
+## 4. View hosts
 
-Le panneau de preview du screen editor (`UIScreenPreviewPanel`) ne passe ni par une `RenderView` ni par `ViewManager` : il construit une fenêtre MGUI dans le `MGDesktop` de la fenêtre principale de l'éditeur (`_window.GetDesktop()`). Les types suivants servent aux viewports 3D et au runtime, pas à la preview de screen :
+The preview panel of the screen editor (`UIScreenPreviewPanel`) goes neither through a `RenderView` nor through `ViewManager`: it builds an MGUI window in the `MGDesktop` of the main editor window (`_window.GetDesktop()`). The following types serve the 3D viewports and the runtime, not the screen preview:
 
-- `CasaEngine/Framework/Rendering/RenderView.cs`, `ViewManager.cs` (registre des vues : `CreateView`, `Add`, `Remove`, `SetActive`, ...), `IViewHost.cs` (contrat d'hôte de vue)
-- `CasaEngine.Editor/Controls/WorldViewportPanel.cs` : hôte MGUI d'une vue de monde et de ses overlays
-- `CasaEngine.Editor/Runtime/EditorViewContext.cs` : état par vue (`ViewId`, `RenderView`, `World`, `Camera`, `Surface`, `Gizmo`, `Grid`, ...)
+- `CasaEngine/Framework/Rendering/RenderView.cs`, `ViewManager.cs` (view registry: `CreateView`, `Add`, `Remove`, `SetActive`, ...), `IViewHost.cs` (view host contract)
+- `CasaEngine.Editor/Controls/WorldViewportPanel.cs`: MGUI host of a world view and of its overlays
+- `CasaEngine.Editor/Runtime/EditorViewContext.cs`: per-view state (`ViewId`, `RenderView`, `World`, `Camera`, `Surface`, `Gizmo`, `Grid`, ...)
 
-## 5. Panneaux de l'éditeur
+## 5. Editor panels
 
-Panneaux du screen editor (`CasaEngine.Editor/Controls/`) : `UIScreenPreviewPanel`, `UIScreenHierarchyPanel`, `UIScreenInspectorPanel`, `UIScreenToolboxPanel`.
+Panels of the screen editor (`CasaEngine.Editor/Controls/`): `UIScreenPreviewPanel`, `UIScreenHierarchyPanel`, `UIScreenInspectorPanel`, `UIScreenToolboxPanel`.
 
-- `CasaEngine.Editor/GameEditor.cs` : ouverture d'un asset screen (`TryOpenUIScreenAsset`, routé pour les extensions `.uiscreen` et `.screen` par `AssetDocumentRoute`), création des panneaux, sélection partagée, piles d'historique par screen, sauvegarde
-- `CasaEngine.Editor/Controls/ContentBrowserPanel.cs` : navigation par dossiers ; événements `FileSelected`, `FileOpened`, `FileDeleted`, `FileRenamed`, `FileMoved`, `SelectionChanged`
-- `CasaEngine.Editor/Controls/EntitiesPanel.cs` : arbre hiérarchique du monde, pattern comparable à `UIScreenHierarchyPanel`
-- `CasaEngine.Editor/EditorDocumentKind.cs` (`UIScreen`) et `CasaEngine.Editor/Workspaces/EditorPanelIds.cs` (`UIScreenDocumentPrefix`) : identité d'un document screen dans l'éditeur
+- `CasaEngine.Editor/GameEditor.cs`: opening a screen asset (`TryOpenUIScreenAsset`, routed for the `.uiscreen` and `.screen` extensions by `AssetDocumentRoute`), panel creation, shared selection, per-screen history stacks, saving
+- `CasaEngine.Editor/Controls/ContentBrowserPanel.cs`: folder navigation; events `FileSelected`, `FileOpened`, `FileDeleted`, `FileRenamed`, `FileMoved`, `SelectionChanged`
+- `CasaEngine.Editor/Controls/EntitiesPanel.cs`: hierarchical tree of the world, a pattern comparable to `UIScreenHierarchyPanel`
+- `CasaEngine.Editor/EditorDocumentKind.cs` (`UIScreen`) and `CasaEngine.Editor/Workspaces/EditorPanelIds.cs` (`UIScreenDocumentPrefix`): identity of a screen document in the editor
 
-## 6. Parsing XAML et runtime MGUI (sous-module `MGUI/`)
+## 6. XAML parsing and MGUI runtime (`MGUI/` submodule)
 
-- `MGUI/MGUI.Core/UI/XAML/XAMLParser.cs` : parser XAML vers objets runtime ; `LoadRootWindow(MGDesktop, string | XamlDocumentSource, ...)` est ce qu'appelle `UIScreenPreviewBuilder` ; `LoadPreview`, `ParseWindowDefinition`, `ParseElementDefinition`
-- `MGUI/MGUI.Core/UI/XAML/XamlDocumentSource.cs` : source de document XAML (`FromString`, `FromFile`, `FromStream`)
-- `MGUI/MGUI.Core/Tooling/UIToolingService.cs` : expose `LoadPreview()` autour du parser ; le screen editor ne l'utilise pas pour sa preview (`GameEditor` n'appelle que `GetStableDiagnosticId`)
-- `MGUI/MGUI.Core/UI/MGXAMLDesigner.cs` : designer MGUI existant ; non utilisé par le screen editor CasaEngine (aucune référence hors MGUI)
-- `MGUI/MGUI.Core/UI/XAML/Controls.cs`, `ThemeDefinitionLoader.cs`, `ControlTemplateLoader.cs` : définitions XAML, chargement de thèmes et de templates
-- `MGUI/MGUI.Core/UI/DataBinding/XamlBindableBase.cs` (classe `XAMLBindableBase`) : base des objets qui supportent les bindings XAML
-- `MGUI/MGUI.Core/UI/MGResources.cs` : ressources, dont `LoadThemesFromXaml`
+- `MGUI/MGUI.Core/UI/XAML/XAMLParser.cs`: XAML parser to runtime objects; `LoadRootWindow(MGDesktop, string | XamlDocumentSource, ...)` is what `UIScreenPreviewBuilder` calls; `LoadPreview`, `ParseWindowDefinition`, `ParseElementDefinition`
+- `MGUI/MGUI.Core/UI/XAML/XamlDocumentSource.cs`: XAML document source (`FromString`, `FromFile`, `FromStream`)
+- `MGUI/MGUI.Core/Tooling/UIToolingService.cs`: exposes `LoadPreview()` around the parser; the screen editor does not use it for its preview (`GameEditor` only calls `GetStableDiagnosticId`)
+- `MGUI/MGUI.Core/UI/MGXAMLDesigner.cs`: existing MGUI designer; not used by the CasaEngine screen editor (no reference outside MGUI)
+- `MGUI/MGUI.Core/UI/XAML/Controls.cs`, `ThemeDefinitionLoader.cs`, `ControlTemplateLoader.cs`: XAML definitions, loading of themes and templates
+- `MGUI/MGUI.Core/UI/DataBinding/XamlBindableBase.cs` (class `XAMLBindableBase`): base of the objects that support XAML bindings
+- `MGUI/MGUI.Core/UI/MGResources.cs`: resources, including `LoadThemesFromXaml`
 
-## 7. Runtime UI CasaEngine
+## 7. CasaEngine runtime UI
 
-- `CasaEngine/Framework/UI/UIRoot.cs` : racine runtime MGUI par vue (`Desktop`, `ScreenStack`, `PushScreen`, `PopScreen`, `RemoveScreen`)
-- `CasaEngine/Framework/UI/ScreenStack.cs` : pile de screens (couches, modal)
-- `CasaEngine/Framework/UI/IUIScreen.cs` : contrat runtime des screens
-- `CasaEngine/Framework/UI/GameScreenManager.cs` : gestionnaire de transitions et de factories de screens
-- `CasaEngine/Framework/UI/MGUI/UIScreenLoader.cs` : `Load(MGDesktop, UIScreenAsset, assetFilePath)` et `Load(MGDesktop, XamlDocumentSource, themeName)`, chargement runtime d'un screen XAML
-- `CasaEngine/Framework/UI/XamlUIScreenBase.cs`, `UIScreenBase.cs`, `DataDrivenScreen.cs` : bases de screens runtime construits depuis un asset
+- `CasaEngine/Framework/UI/UIRoot.cs`: per-view MGUI runtime root (`Desktop`, `ScreenStack`, `PushScreen`, `PopScreen`, `RemoveScreen`)
+- `CasaEngine/Framework/UI/ScreenStack.cs`: screen stack (layers, modal)
+- `CasaEngine/Framework/UI/IUIScreen.cs`: runtime contract of screens
+- `CasaEngine/Framework/UI/GameScreenManager.cs`: manager of screen transitions and factories
+- `CasaEngine/Framework/UI/MGUI/UIScreenLoader.cs`: `Load(MGDesktop, UIScreenAsset, assetFilePath)` and `Load(MGDesktop, XamlDocumentSource, themeName)`, runtime loading of a XAML screen
+- `CasaEngine/Framework/UI/XamlUIScreenBase.cs`, `UIScreenBase.cs`, `DataDrivenScreen.cs`: bases of runtime screens built from an asset
 
-## 8. Où vit le code du screen editor
+## 8. Where the screen editor code lives
 
-- `CasaEngine` (runtime) : `UIScreenAsset`, `UIScreenLoader` ; rien de l'édition du document
-- `CasaEngine.EditorServices/ScreenEditor/` : document, parser/serializer, session, commandes, sélection, preview builder, registres
-- `CasaEngine.Editor` : panneaux, `GameEditor`
+- `CasaEngine` (runtime): `UIScreenAsset`, `UIScreenLoader`; nothing of the document editing
+- `CasaEngine.EditorServices/ScreenEditor/`: document, parser/serializer, session, commands, selection, preview builder, registries
+- `CasaEngine.Editor`: panels, `GameEditor`

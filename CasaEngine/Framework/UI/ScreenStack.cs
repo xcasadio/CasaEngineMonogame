@@ -30,7 +30,7 @@ public sealed class ScreenStack
 
     /// <summary>
     /// True while the screen at the top declares a suspension through <see cref="IUIScreenInputPolicy"/> -- a data-driven
-    /// screen that waits for a fade or its animations (ADR-0081), or a screen written in code (ADR-0349) -- which stops the
+    /// screen that waits for a fade or its animations (ADR-0081), or a screen written in code (ADR-0395) -- which stops the
     /// keyboard, the gamepad and the mouse. Only the top counts: a suspended screen with another one above it has no say
     /// over that one's navigation. Read every frame rather than told, so nothing has to give the navigation back when a
     /// suspended screen is frozen or goes away.
@@ -39,7 +39,7 @@ public sealed class ScreenStack
 
     /// <summary>
     /// The directions that move the focus, those the screen at the top declares through <see cref="IUIScreenInputPolicy"/>,
-    /// all of them when it declares nothing (ADR-0337, ADR-0349). Read every frame, as <see cref="IsNavigationSuspended"/> is.
+    /// all of them when it declares nothing (ADR-0337, ADR-0395). Read every frame, as <see cref="IsNavigationSuspended"/> is.
     /// </summary>
     public UIScreenNavigationDirections NavigationDirections
         => Top is IUIScreenInputPolicy policy ? policy.NavigationDirections : UIScreenNavigationDirections.All;

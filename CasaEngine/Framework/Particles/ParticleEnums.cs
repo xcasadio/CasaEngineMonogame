@@ -48,6 +48,7 @@ public enum ParticleRenderMode
 {
     Billboard,
     Sprite,
+    Mesh,
 }
 
 /// <summary>

@@ -404,7 +404,7 @@ public sealed class StaticSpriteWorldTransformTests : IDisposable
 
         harness.Queue.Clear();
 
-        long before = GC.GetAllocatedBytesForCurrentThread();
+        long before = AllocationWindow.Start();
         for (int index = 0; index < 200; index++)
         {
             plate.Submit(Rectangle.Empty);

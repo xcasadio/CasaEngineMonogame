@@ -5,8 +5,19 @@ namespace CasaEngine.Framework.Particles.Rendering;
 
 public struct ParticleRenderPacket
 {
+    internal ParticleMeshResources MeshResources;
+
+    // 0 for a billboard or a mesh; n > 0 for the explicit quad n - 1 of the renderer, whose corners, texture coordinates and
+    // colours are kept apart (ADR-0380): one int, so that the packet the sort copies stays small.
+    internal int ExplicitQuad;
+
+    /// <summary>The index of the explicit quad of this packet in the renderer, or -1 for a billboard or a mesh (ADR-0380).</summary>
+    internal readonly int ExplicitQuadIndex => ExplicitQuad - 1;
+
+    public Quaternion MeshOrientation;
     public Vector3 Position;
     public Vector2 Size;
+    public Vector2 BillboardPivot;
     public float Rotation;
     public Color Color;
     public float Alpha;
@@ -14,6 +25,8 @@ public struct ParticleRenderPacket
     public int FlipbookColumns;
     public int FlipbookRows;
     public int FlipbookFrameIndex;
+    public bool FlipX;
+    public bool FlipY;
     public ParticleBlendMode BlendMode;
     public ParticleSortMode SortMode;
     public ParticleRenderMode RenderMode;

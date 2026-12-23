@@ -44,6 +44,10 @@ public readonly struct RenderFrame
     /// </summary>
     public CameraComponent Camera { get; init; }
 
+    internal bool ViewSkyDrawn { get; init; }
+    internal bool BackgroundMeshesComposited { get; init; }
+    internal bool PreserveSceneDepth { get; init; }
+
     public RenderFrame(Matrix view, Matrix projection, Vector3 cameraPosition, Rectangle viewportRect)
         : this(view, projection, cameraPosition, viewportRect, default, null, null)
     {

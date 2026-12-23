@@ -36,21 +36,21 @@ public readonly record struct CutscenePreviewWorldCandidate(
     }
 }
 
-/// <summary>The ordered worlds offered for a cutscene and the one shown by default.</summary>
-/// <param name="Worlds">The candidates, the default first. Empty when the project has no world.</param>
-public sealed record CutscenePreviewWorldChoice(IReadOnlyList<CutscenePreviewWorldCandidate> Worlds)
+/// <summary>Manual choices and the automatic or remembered selection for this cutscene.</summary>
+/// <param name="Worlds">The manually selectable worlds, ordered by file name.</param>
+/// <param name="AutomaticWorldId">The linked world, or <see cref="Guid.Empty"/> for a neutral preview.</param>
+/// <param name="RememberedWorldId">The remembered world if still catalogued, otherwise <see cref="Guid.Empty"/>.</param>
+public sealed record CutscenePreviewWorldChoice(
+    IReadOnlyList<CutscenePreviewWorldCandidate> Worlds,
+    Guid AutomaticWorldId,
+    Guid RememberedWorldId)
 {
-    /// <summary>True when the project has at least one world.</summary>
-    public bool HasWorld => Worlds.Count > 0;
-
-    /// <summary>The world shown by default. Only valid when <see cref="HasWorld"/> is true.</summary>
-    public CutscenePreviewWorldCandidate Default => Worlds[0];
+    public Guid SelectedWorldId => RememberedWorldId == Guid.Empty ? AutomaticWorldId : RememberedWorldId;
 }
 
 /// <summary>
-/// Chooses the world a cutscene is previewed in (ADR-0135). The order is: the world remembered for this cutscene, then the
-/// demo worlds that bind it (ADR-0313), then the worlds whose startup cutscene it is, then the project's first world, then every other world by file name. It reads no
-/// file: the caller supplies the data.
+/// Chooses a remembered world, a linked demo, a linked startup world or a neutral preview (ADR-0364).
+/// It reads no file: the caller supplies the data.
 /// </summary>
 public static class CutscenePreviewWorldResolver
 {
@@ -58,37 +58,23 @@ public static class CutscenePreviewWorldResolver
 
     /// <param name="worlds">Every world of the project.</param>
     /// <param name="cutsceneAssetId">Id of the edited cutscene.</param>
-    /// <param name="firstWorldLoaded">The project's <c>FirstWorldLoaded</c> file name, possibly empty.</param>
     /// <param name="rememberedWorldId">The world remembered for this cutscene, or <see cref="Guid.Empty"/>. An id that matches no world is ignored.</param>
     public static CutscenePreviewWorldChoice Resolve(
         IReadOnlyList<CutscenePreviewWorldCandidate> worlds,
         Guid cutsceneAssetId,
-        string firstWorldLoaded,
         Guid rememberedWorldId)
     {
         ArgumentNullException.ThrowIfNull(worlds);
 
-        var ranked = new List<(int Rank, CutscenePreviewWorldCandidate World)>(worlds.Count);
-        foreach (CutscenePreviewWorldCandidate world in worlds)
+        var ordered = worlds.OrderBy(world => world.FileName, StringComparer.OrdinalIgnoreCase).ToArray();
+        Guid remembered = ordered.FirstOrDefault(world => world.WorldId == rememberedWorldId).WorldId;
+        Guid automatic = ordered.FirstOrDefault(world => world.Binds(cutsceneAssetId)).WorldId;
+        if (automatic == Guid.Empty && cutsceneAssetId != Guid.Empty)
         {
-            ranked.Add((RankOf(world, cutsceneAssetId, firstWorldLoaded, rememberedWorldId), world));
+            automatic = ordered.FirstOrDefault(world => world.StartupCutsceneAssetId == cutsceneAssetId).WorldId;
         }
 
-        ranked.Sort(static (a, b) =>
-        {
-            int byRank = a.Rank.CompareTo(b.Rank);
-            return byRank != 0
-                ? byRank
-                : string.Compare(a.World.FileName, b.World.FileName, StringComparison.OrdinalIgnoreCase);
-        });
-
-        var ordered = new List<CutscenePreviewWorldCandidate>(ranked.Count);
-        foreach ((int _, CutscenePreviewWorldCandidate world) in ranked)
-        {
-            ordered.Add(world);
-        }
-
-        return new CutscenePreviewWorldChoice(ordered);
+        return new CutscenePreviewWorldChoice(ordered, automatic, remembered);
     }
 
     /// <summary>
@@ -150,31 +136,4 @@ public static class CutscenePreviewWorldResolver
         return ids;
     }
 
-    private static int RankOf(CutscenePreviewWorldCandidate world, Guid cutsceneAssetId, string firstWorldLoaded, Guid rememberedWorldId)
-    {
-        if (rememberedWorldId != Guid.Empty && world.WorldId == rememberedWorldId)
-        {
-            return 0;
-        }
-
-        if (world.Binds(cutsceneAssetId))
-        {
-            return 1;
-        }
-
-        if (cutsceneAssetId != Guid.Empty && world.StartupCutsceneAssetId == cutsceneAssetId)
-        {
-            return 2;
-        }
-
-        if (!string.IsNullOrWhiteSpace(firstWorldLoaded)
-            && string.Equals(NormalizePath(world.FileName), NormalizePath(firstWorldLoaded), StringComparison.OrdinalIgnoreCase))
-        {
-            return 3;
-        }
-
-        return 4;
-    }
-
-    private static string NormalizePath(string path) => (path ?? string.Empty).Replace('\\', '/');
 }

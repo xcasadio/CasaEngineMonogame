@@ -9,6 +9,7 @@ public class AssetDocumentHistoryContextTests
     [Theory]
     [InlineData(EditorDocumentKind.Texture, EditorHistoryContextKind.Texture)]
     [InlineData(EditorDocumentKind.StaticModel, EditorHistoryContextKind.StaticModel)]
+    [InlineData(EditorDocumentKind.VisualEffect, EditorHistoryContextKind.VisualEffect)]
     public void FromDocument_WithAnAssetDocumentThatHasAHistoryKind_ReturnsItsContext(EditorDocumentKind documentKind, EditorHistoryContextKind historyKind)
     {
         var document = new EditorDocumentContext(documentKind, "panel_asset_deadbeef", "Asset", null);

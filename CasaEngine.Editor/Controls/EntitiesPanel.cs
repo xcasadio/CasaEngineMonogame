@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using CasaEngine.Core.Logging;
 using CasaEngine.Editor.ContentBrowser.Models;
 using CasaEngine.Editor.History;
 using CasaEngine.Editor.Runtime;
@@ -791,7 +792,10 @@ public sealed class EntitiesPanel
             Name = GenerateUniqueEntityName("Entity"),
         };
 
-        EditorWorldOperations.AddEntity(WorldHistoryContext, _currentWorld, entity, parent, _selectedEntity, ApplySelectionAfterMutation);
+        if (!EditorWorldOperations.AddEntity(WorldHistoryContext, _currentWorld, entity, parent, _selectedEntity, ApplySelectionAfterMutation))
+        {
+            ShowHierarchyRefusal();
+        }
     }
 
     private void DuplicateSelectedEntity()
@@ -812,7 +816,18 @@ public sealed class EntitiesPanel
         var duplicate = entity.Clone();
         duplicate.Name = GenerateUniqueEntityName($"{entity.Name} Copy");
 
-        EditorWorldOperations.DuplicateEntity(WorldHistoryContext, _currentWorld, duplicate, entity.Parent, _selectedEntity ?? entity, ApplySelectionAfterMutation);
+        try
+        {
+            if (!EditorWorldOperations.DuplicateEntity(WorldHistoryContext, _currentWorld, duplicate, entity.Parent, _selectedEntity ?? entity, ApplySelectionAfterMutation, entity))
+            {
+                ShowHierarchyRefusal();
+            }
+        }
+        catch (Exception exception) when (exception is InvalidOperationException or System.IO.IOException or UnauthorizedAccessException or Newtonsoft.Json.JsonException)
+        {
+            Logs.WriteError($"Could not duplicate '{entity.Name}': {exception.Message}");
+            new EditorMessageBoxes(_window.Desktop).ShowMessage("Duplicate Entity", exception.Message);
+        }
     }
 
     private void DeleteSelectedEntity()
@@ -830,7 +845,15 @@ public sealed class EntitiesPanel
             return;
         }
 
-        EditorWorldOperations.DeleteEntity(WorldHistoryContext, _currentWorld, entity, ApplySelectionAfterMutation);
+        if (!EditorWorldOperations.DeleteEntity(WorldHistoryContext, _currentWorld, entity, ApplySelectionAfterMutation))
+        {
+            ShowHierarchyRefusal();
+        }
+    }
+
+    private void ShowHierarchyRefusal()
+    {
+        new EditorMessageBoxes(_window.Desktop).ShowMessage("Entity hierarchy", "Cannot change a referenced hierarchy. Edit the source entity asset instead.");
     }
 
     private void RenameEntity(Entity entity)

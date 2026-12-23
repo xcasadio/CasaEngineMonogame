@@ -275,7 +275,7 @@ public sealed class EntityExtentBoundsTests
         var entity = rig.Add(new TransformComponent());
         entity.GetBoundingBox();
 
-        long before = GC.GetAllocatedBytesForCurrentThread();
+        long before = AllocationWindow.Start();
         for (int i = 0; i < 1000; i++)
         {
             entity.GetBoundingBox();

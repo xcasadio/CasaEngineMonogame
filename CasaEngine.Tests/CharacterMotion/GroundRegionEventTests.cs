@@ -387,7 +387,8 @@ public sealed class GroundRegionEventTests
         var allocatedWith = Measure(world, a, b, regionsOn: true);
 
         Assert.True(count > 0);
-        Assert.True(allocatedWith - allocatedWithout < 512, $"Regions: {allocatedWith} bytes, baseline {allocatedWithout}.");
+        Assert.Equal(0L, allocatedWithout);
+        Assert.Equal(0L, allocatedWith);
     }
 
     private static long Measure(World world, CharacterControllerComponent a, CharacterControllerComponent b, bool regionsOn)
@@ -396,7 +397,7 @@ public sealed class GroundRegionEventTests
         b.Settings.RaisesRegionEvents = regionsOn;
         RunStep(world);
         RunStep(world);
-        var before = GC.GetAllocatedBytesForCurrentThread();
+        var before = AllocationWindow.Start();
         for (var i = 0; i < 200; i++)
         {
             //  The characters keep crossing between regions, so that every kind of event is raised.

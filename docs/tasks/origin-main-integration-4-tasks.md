@@ -327,7 +327,7 @@ Un composant s'inscrit dans un système en `OnEnable` et s'en retire en `OnDisab
 | O2 | Le verrou d'entrée par triangle du mode local et l'activation par triangle d'`origin/main` ont des sens proches ; P19 les garde tous deux. Si leur rencontre donne un cas indécidable : ⚠️ Blocked. | T2.3 |
 | O3 | **Clos par T3.3** : le redimensionnement n'écrit qu'une propriété (`frames`, `fade_in_seconds`), les nouveaux champs sont gardés, aucun correctif. | T3.3 |
 | O4 | Le nombre de tests d'`origin/main` à l'exécution n'est pas relevé ; le comptage P11 par attributs en tient lieu. | T1.1, T2.2 |
-| O5 | Les tests de zéro allocation mesurés par `GC.GetAllocatedBytesForCurrentThread` échouent par intermittence (une allocation isolée dans la fenêtre), avant comme après la fusion ; cause non établie (ni la compilation par paliers ni un GC d'arrière-plan : `AllocationWindow.Start()` n'y change rien). À traiter dans une tâche à part. | T2.3 |
+| O5 | Les tests de zéro allocation mesurés par `GC.GetAllocatedBytesForCurrentThread` échouent par intermittence (une allocation isolée dans la fenêtre), avant comme après la fusion ; cause non établie (ni la compilation par paliers ni un GC d'arrière-plan : `AllocationWindow.Start()` n'y change rien). À traiter dans une tâche à part. Suite (2026-12-21) : causes établies et corrigées dans [alloc-test-stability-tasks.md](alloc-test-stability-tasks.md). | T2.3 |
 
 ## Hors périmètre
 

@@ -1468,6 +1468,97 @@ public class GltfRiggedModelReaderTests
         return gltfPath;
     }
 
+    [Fact]
+    public void LoadAsset_AnimationWithoutDurationExtras_KeepsTheTimeOfItsLastKey()
+    {
+        string modelPath = CreateLinearMoveGltfProbe(extrasJson: null);
+
+        try
+        {
+            var model = new GltfRiggedModelReader().LoadAsset(modelPath);
+
+            Assert.NotNull(model);
+            var clip = Assert.Single(model.AnimationClips);
+            Assert.Equal(2f, clip.DurationSeconds, 5);
+            Assert.Equal(2f, clip.LoopPeriodSeconds, 5);
+        }
+        finally
+        {
+            DeleteProbeDirectory(modelPath);
+        }
+    }
+
+    [Fact]
+    public void LoadAsset_AnimationWithDurationExtras_LoopsTheLastKeyToTheFirstAndHoldsItWhenPlayedOnce()
+    {
+        // ADR-0350: keys at 0, 1 and 2 s (x = 0, 1, 3) and extras.duration_seconds = 3: three keys of a one-per-second clip.
+        string modelPath = CreateLinearMoveGltfProbe(extrasJson: "{ \"duration_seconds\": 3.0 }");
+
+        try
+        {
+            var model = new GltfRiggedModelReader().LoadAsset(modelPath);
+
+            Assert.NotNull(model);
+            var clip = Assert.Single(model.AnimationClips);
+            Assert.Equal(3f, clip.DurationSeconds, 5);
+            Assert.Equal(3f, clip.LoopPeriodSeconds, 5);
+            Assert.True(clip.Skeleton.TryGetJointIndex("Mover", out int joint));
+
+            var sampler = new AnimationClipSampler();
+            var pose = clip.Skeleton.CreateLocalBindPose();
+
+            sampler.Sample(clip, 2.5f, pose, loop: true);
+            Assert.Equal(1.5f, pose.GetTransform(joint).Translation.X, 4);
+
+            sampler.Sample(clip, 3.25f, pose, loop: true);
+            Assert.Equal(0.25f, pose.GetTransform(joint).Translation.X, 4);
+
+            sampler.Sample(clip, 2.5f, pose, loop: false);
+            Assert.Equal(3f, pose.GetTransform(joint).Translation.X, 4);
+
+            sampler.Sample(clip, 3f, pose, loop: false);
+            Assert.Equal(3f, pose.GetTransform(joint).Translation.X, 4);
+        }
+        finally
+        {
+            DeleteProbeDirectory(modelPath);
+        }
+    }
+
+    [Theory]
+    [InlineData("{ \"duration_seconds\": 1.5 }")]
+    [InlineData("{ \"duration_seconds\": \"three\" }")]
+    public void LoadAsset_AnimationWithAShorterOrInvalidDurationExtras_IsRefused(string extrasJson)
+    {
+        string modelPath = CreateLinearMoveGltfProbe(extrasJson);
+
+        try
+        {
+            Assert.Null(new GltfRiggedModelReader().LoadAsset(modelPath));
+        }
+        finally
+        {
+            DeleteProbeDirectory(modelPath);
+        }
+    }
+
+    /// <summary>
+    /// The "StepMove" probe of <see cref="CreateStepOrCubicChannelGltfProbe"/> with a LINEAR channel and, when
+    /// <paramref name="extrasJson"/> is given, those <c>extras</c> on the animation.
+    /// </summary>
+    private static string CreateLinearMoveGltfProbe(string extrasJson)
+    {
+        string gltfPath = CreateStepOrCubicChannelGltfProbe(cubic: false);
+        string json = File.ReadAllText(gltfPath).Replace("\"interpolation\": \"STEP\"", "\"interpolation\": \"LINEAR\"");
+        if (extrasJson != null)
+        {
+            json = json.Replace("\"name\": \"StepMove\",", "\"name\": \"StepMove\", \"extras\": " + extrasJson + ",");
+        }
+
+        File.WriteAllText(gltfPath, json);
+        return gltfPath;
+    }
+
     /// <summary>
     /// One node "Mover" with a single animation: "StepMove" translates it with a STEP channel (keys
     /// at 0, 1 and 2 seconds, x = 0, 1, 3), or, when <paramref name="cubic"/> is set, "CubicTurn"

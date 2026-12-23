@@ -731,6 +731,128 @@ public class UIScreenAssetSerializationTests
         Assert.False(asset.FillView);
     }
 
+    private const string AnimationEntries = """
+        {
+          "ui_animations": [
+            {
+              "name": "Intro",
+              "animation": {
+                "version": 1,
+                "root": {
+                  "kind": "Storyboard",
+                  "children": [
+                    { "kind": "Property", "element": "logo", "path": "RenderTransform.Translation", "valueType": "Vector2", "duration": "00:00:00.2", "from": "-320,0", "to": "0,0", "easing": "Linear" },
+                    { "kind": "Sequence", "element": "press", "repeatCount": 25, "children": [ { "kind": "Delay", "duration": "00:00:00.4" } ] }
+                  ]
+                }
+              },
+              "completed_command": "Exit"
+            },
+            { "name": "Bare", "animation": { "version": 1, "root": { "kind": "Delay", "duration": "00:00:01" } } }
+          ],
+          "input_commands": [ { "input": "start", "command": "Exit" } ]
+        }
+        """;
+
+    [Fact]
+    public void AnEnvelopeWithoutAnimationsOrInputCommands_LoadsEmptyLists_AndDoesNotGainTheKeysWhenSaved()
+    {
+        var asset = new UIScreenAsset();
+        asset.Load(JObject.Parse(EnvelopeWithoutDesignTimeData));
+
+        Assert.Empty(asset.UIAnimations);
+        Assert.Empty(asset.InputCommands);
+        Assert.Empty(asset.CommandFormatErrors);
+        Assert.True(EditorAssetJsonSerializer.TrySerialize(asset, out var document));
+        Assert.False(document.ContainsKey("ui_animations"));
+        Assert.False(document.ContainsKey("input_commands"));
+    }
+
+    [Fact]
+    public void AnimationsAndInputCommands_Load_InTheirWrittenOrder()
+    {
+        var asset = new UIScreenAsset();
+        asset.Load(WithIdentity(AnimationEntries));
+
+        Assert.Empty(asset.CommandFormatErrors);
+        Assert.Equal(new[] { "Intro", "Bare" }, asset.UIAnimations.Select(animation => animation.Name));
+        Assert.Equal("Exit", asset.UIAnimations[0].CompletedCommand);
+        Assert.Equal(string.Empty, asset.UIAnimations[1].CompletedCommand);
+        Assert.Equal("Storyboard", (string)asset.UIAnimations[0].Animation["root"]!["kind"]);
+        var inputCommand = Assert.Single(asset.InputCommands);
+        Assert.Equal("start", inputCommand.Input);
+        Assert.Equal("Exit", inputCommand.Command);
+    }
+
+    [Fact]
+    public void AnimationsAndInputCommands_RoundTrip_WithTheAnimationDocumentUnchanged()
+    {
+        var source = WithIdentity(AnimationEntries);
+        var asset = new UIScreenAsset();
+        asset.Load(source);
+
+        Assert.True(EditorAssetJsonSerializer.TrySerialize(asset, out var document));
+
+        Assert.True(JToken.DeepEquals(source["ui_animations"], document["ui_animations"]));
+        Assert.True(JToken.DeepEquals(source["input_commands"], document["input_commands"]));
+    }
+
+    [Fact]
+    public void AnAnimationEntryWithNoDocument_LoadsANullDocument_AndIsWrittenBackWithoutOne()
+    {
+        var asset = new UIScreenAsset();
+        asset.Load(WithIdentity("""{ "ui_animations": [ { "name": "Empty" } ] }"""));
+
+        Assert.Empty(asset.CommandFormatErrors);
+        Assert.Null(Assert.Single(asset.UIAnimations).Animation);
+        Assert.True(EditorAssetJsonSerializer.TrySerialize(asset, out var document));
+        Assert.True(JToken.DeepEquals(JArray.Parse("""[ { "name": "Empty" } ]"""), document["ui_animations"]));
+    }
+
+    [Theory]
+    [InlineData("""{ "ui_animations": {} }""", "'ui_animations'")]
+    [InlineData("""{ "ui_animations": [ 3 ] }""", "ui_animations[0]")]
+    [InlineData("""{ "ui_animations": [ { "name": 3 } ] }""", "ui_animations[0].name")]
+    [InlineData("""{ "ui_animations": [ { "name": "a", "animation": 3 } ] }""", "ui_animations[0].animation")]
+    [InlineData("""{ "ui_animations": [ { "name": "a", "completed_command": 3 } ] }""", "ui_animations[0].completed_command")]
+    [InlineData("""{ "input_commands": {} }""", "'input_commands'")]
+    [InlineData("""{ "input_commands": [ 3 ] }""", "input_commands[0]")]
+    [InlineData("""{ "input_commands": [ { "input": 3 } ] }""", "input_commands[0].input")]
+    [InlineData("""{ "input_commands": [ { "input": "start", "command": 3 } ] }""", "input_commands[0].command")]
+    public void AMalformedAnimationOrInputCommandField_DoesNotThrowFromLoad_AndIsReportedWithItsPlace(string json, string location)
+    {
+        var asset = new UIScreenAsset();
+
+        asset.Load(WithIdentity(json));
+
+        Assert.Contains(asset.CommandFormatErrors, error => error.Contains(location, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void APlayAnimationAction_RoundTrips_WithItsTarget()
+    {
+        var action = JObject.Parse("""{ "type": "play_animation", "target": "Intro" }""");
+        var asset = new UIScreenAsset();
+        asset.Load(EnvelopeWith(action));
+
+        Assert.Equal(UIScreenActionType.PlayAnimation, asset.UICommands[0].Actions[0].Type);
+        Assert.Equal("Intro", asset.UICommands[0].Actions[0].Target);
+        Assert.True(EditorAssetJsonSerializer.TrySerialize(asset, out var document));
+        Assert.True(JToken.DeepEquals(action, document["ui_commands"]![0]!["actions"]![0]));
+    }
+
+    [Fact]
+    public void LoadingAgain_ForgetsThePreviousAnimationsAndInputCommands()
+    {
+        var asset = new UIScreenAsset();
+        asset.Load(WithIdentity(AnimationEntries));
+
+        asset.Load(JObject.Parse(EnvelopeWithoutDesignTimeData));
+
+        Assert.Empty(asset.UIAnimations);
+        Assert.Empty(asset.InputCommands);
+    }
+
     [Fact]
     public void HidingTheMarkersWhileBlocked_IsFalseWithoutTheKey_RoundTripsWhenTrue_AndIsNotWrittenWhenFalse()
     {

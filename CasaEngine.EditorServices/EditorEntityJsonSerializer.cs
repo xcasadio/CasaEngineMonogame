@@ -1,9 +1,11 @@
 ﻿using System.Reflection;
 using System.ComponentModel;
+using System.Runtime.CompilerServices;
 using CasaEngine.Engine.Physics;
 using CasaEngine.Framework.Assets.Sprites;
 using CasaEngine.Framework.Audio.Mixing;
 using CasaEngine.Framework.Rendering.Depth;
+using CasaEngine.Framework.Rendering.Models;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Framework.Scripting;
@@ -19,6 +21,41 @@ internal static class EditorEntityJsonSerializer
 {
     private static readonly FieldInfo? WorldEntityReferencesField = typeof(World).GetField("_entityReferences", BindingFlags.Instance | BindingFlags.NonPublic);
     private static readonly FieldInfo? StaticSpriteDataField = typeof(StaticSpriteComponent).GetField("_spriteData", BindingFlags.Instance | BindingFlags.NonPublic);
+    private static readonly ConditionalWeakTable<EntityReference, JObject> LoadedReferenceSnapshots = new();
+
+    internal static void CaptureLoadedReferences(World world)
+    {
+        if (!world.ExecutionPolicy.IsEditorPreview)
+        {
+            return;
+        }
+
+        foreach (var reference in GetEntityReferences(world))
+        {
+            CaptureLoadedReference(reference);
+        }
+    }
+
+    internal static void CaptureLoadedReference(EntityReference reference)
+    {
+        if (reference.AssetId != Guid.Empty && reference.Entity != null)
+        {
+            LoadedReferenceSnapshots.GetValue(reference, static loaded => CaptureReferenceState(loaded.Entity));
+        }
+    }
+
+    private static JObject CaptureReferenceState(Entity entity)
+    {
+        var state = new JObject();
+        SaveEntity(entity, state);
+        // The world reference envelope already persists the root's transform.
+        if (state["root_component"] is JObject root)
+        {
+            root.Remove("local_transform");
+            root.Remove("coordinates");
+        }
+        return state;
+    }
 
     public static void SaveWorld(World world, JObject node)
     {
@@ -29,6 +66,29 @@ internal static class EditorEntityJsonSerializer
     /// that were never added to the world. The format is the one <see cref="SaveWorld(World, JObject)"/> writes.</summary>
     public static void SaveWorld(World world, IReadOnlyList<EntityReference> entityReferences, JObject node)
     {
+        foreach (var reference in entityReferences)
+        {
+            if (reference.AssetId == Guid.Empty)
+            {
+                continue;
+            }
+
+            string referenceName = reference.Entity?.Name ?? reference.Name;
+            if (!LoadedReferenceSnapshots.TryGetValue(reference, out var expected))
+            {
+                throw new InvalidOperationException($"Cannot verify referenced entity '{referenceName}' ({reference.AssetId}): its loaded state was not captured.");
+            }
+
+            var actual = CaptureReferenceState(reference.Entity);
+            // Like the root transform, the instance name is written in the reference envelope.
+            actual["name"] = expected["name"]?.DeepClone();
+            if (!JToken.DeepEquals(expected, actual))
+            {
+                string changedEntity = FindChangedEntity(expected, actual);
+                throw new InvalidOperationException($"Referenced entity '{referenceName}' ({reference.AssetId}) has changes to '{changedEntity}' that cannot be saved in the world. Undo the changes and edit the source entity asset instead.");
+            }
+        }
+
         EditorJsonSaveHelper.SaveObjectBase(world, node);
 
         var entityReferencesArray = new JArray();
@@ -107,7 +167,7 @@ internal static class EditorEntityJsonSerializer
             node.Add("is_visible", false);
         }
 
-        // Written only when set (ADR-0354), so an entity without it is saved as before.
+        // Written only when set (ADR-0400), so an entity without it is saved as before.
         if (!string.IsNullOrEmpty(entity.ParentAttachmentName))
         {
             node.Add("parent_attachment", entity.ParentAttachmentName);
@@ -140,6 +200,44 @@ internal static class EditorEntityJsonSerializer
         node.Add("components", componentsArray);
         node.Add("script_class_name", entity.GameplayProxyClassName);
         AddGameplayProxyState(entity.GameplayProxy, entity.GameplayProxyState, node);
+
+        var children = new JArray();
+        foreach (var child in entity.Children)
+        {
+            var childNode = new JObject();
+            SaveEntity(child, childNode);
+            children.Add(childNode);
+        }
+
+        if (children.Count > 0)
+        {
+            node.Add("children", children);
+        }
+    }
+
+    private static string FindChangedEntity(JObject expected, JObject actual)
+    {
+        string name = (string?)actual["name"] ?? (string?)expected["name"] ?? "<unnamed>";
+        foreach (var property in actual.Properties())
+        {
+            if (property.Name != "children" && !JToken.DeepEquals(expected[property.Name], property.Value))
+            {
+                return name;
+            }
+        }
+
+        if (expected["children"] is JArray expectedChildren && actual["children"] is JArray actualChildren)
+        {
+            for (int i = 0; i < Math.Min(expectedChildren.Count, actualChildren.Count); i++)
+            {
+                if (!JToken.DeepEquals(expectedChildren[i], actualChildren[i]))
+                {
+                    return $"{name}/{FindChangedEntity((JObject)expectedChildren[i], (JObject)actualChildren[i])}";
+                }
+            }
+        }
+
+        return name;
     }
 
     private static void AddGameplayProxyState(IGameplayProxy? proxy, JObject? pendingState, JObject node)
@@ -233,7 +331,13 @@ internal static class EditorEntityJsonSerializer
         }
         else
         {
-            node.Add("name", entityReference.Name);
+            string? name = entityReference.Name;
+            if (LoadedReferenceSnapshots.TryGetValue(entityReference, out var loaded)
+                && !string.Equals((string?)loaded["name"], entityReference.Entity.Name, StringComparison.Ordinal))
+            {
+                name = entityReference.Entity.Name;
+            }
+            node.Add("name", name);
 
             var initialLocalTransformNode = new JObject();
             entityReference.InitialLocalTransform.Save(initialLocalTransformNode);
@@ -569,7 +673,7 @@ internal static class EditorEntityJsonSerializer
     /// fade only when they differ from their default. <see cref="LensFlareComponent.Load"/> reads them back.
     /// </summary>
     /// <summary>ADR-0313: the bound cutscene, its roles and its parameters, read back by CutsceneBindingComponent.Load. The
-    /// maps are written in ordinal order of their names, so a save gives the same file.</summary>
+    /// maps are written in ordinal order of their names, so a save gives the same file. ADR-0383: then the companions.</summary>
     private static void SaveCutsceneBindingComponent(CutsceneBindingComponent component, JObject node)
     {
         SaveEntityComponent(component, node);
@@ -590,6 +694,27 @@ internal static class EditorEntityJsonSerializer
         }
 
         node.Add(CutsceneBindingComponent.ParametersKey, parameters);
+
+        // ADR-0383: the companions, in their order, only when there are some; a start of 0 is not written.
+        if (component.Companions.Count == 0)
+        {
+            return;
+        }
+
+        var companions = new JArray();
+        for (int index = 0; index < component.Companions.Count; index++)
+        {
+            CutscenePreviewCompanion companion = component.Companions[index];
+            var entry = new JObject { { CutsceneBindingComponent.CutsceneAssetIdKey, companion.CutsceneAssetId } };
+            if (companion.StartSeconds != 0f)
+            {
+                entry.Add(CutsceneBindingComponent.CompanionStartSecondsKey, companion.StartSeconds);
+            }
+
+            companions.Add(entry);
+        }
+
+        node.Add(CutsceneBindingComponent.CompanionsKey, companions);
     }
 
     private static void SaveLensFlareComponent(LensFlareComponent component, JObject node)
@@ -876,6 +1001,7 @@ internal static class EditorEntityJsonSerializer
         node.Add("children_component", childrenArray);
         node.Add("static_model_asset_id", component.StaticModelAssetId.ToString());
         SavePrimitiveComponentFlags(component, node);
+        SaveMeshRenderLayer(component.RenderLayer, component.BackgroundPriority, node);
 
         if (component.MaterialOverrides.Count > 0)
         {
@@ -903,10 +1029,29 @@ internal static class EditorEntityJsonSerializer
     {
         SaveSceneComponent(component, node);
         SavePrimitiveComponentFlags(component, node);
+        SaveMeshRenderLayer(component.RenderLayer, component.BackgroundPriority, node);
         // The id of the SkinnedMesh asset (.model), read back by SkinnedMeshComponent.Load; not the id of its rigged model.
         node.Add("skinned_mesh_id", component.SkinnedMeshAssetId);
-        // Written only when set (ADR-0352), so a component without flipbooks is saved as before.
+        // Written only when set (ADR-0398), so a component without flipbooks is saved as before.
         SkinnedMeshTextureFlipbookJsonSerializer.Save(component, node);
+    }
+
+    private static void SaveMeshRenderLayer(MeshRenderLayer layer, int priority, JObject node)
+    {
+        switch (layer)
+        {
+            case MeshRenderLayer.Default:
+                return;
+            case MeshRenderLayer.Background:
+                node.Add("render_layer", "background");
+                if (priority != 0)
+                {
+                    node.Add("background_priority", priority);
+                }
+                return;
+            default:
+                throw new InvalidDataException($"Invalid mesh render layer '{layer}'.");
+        }
     }
 
     internal static void SavePhysicsDefinition(PhysicsDefinition definition, JObject node)

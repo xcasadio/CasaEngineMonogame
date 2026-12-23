@@ -1,0 +1,538 @@
+using System.Globalization;
+using System.Reflection;
+using CasaEngine.Core.Time;
+using CasaEngine.Framework.Animations;
+using CasaEngine.Framework.Application.Components;
+using CasaEngine.Framework.Cutscenes;
+using CasaEngine.Framework.Effects;
+using CasaEngine.Framework.Rendering;
+using CasaEngine.Framework.Rendering.Environment;
+using CasaEngine.Framework.Rendering.Models;
+using CasaEngine.Framework.Scene.Entities;
+using CasaEngine.Framework.Scene.Entities.Components;
+using CasaEngine.Framework.Scene.Interpolation;
+using CasaEngine.Tests.Application;
+using Microsoft.Xna.Framework;
+using Xunit;
+using static CasaEngine.Tests.Effects.SkinnedMaterialRenderClockBaselineTests;
+using static CasaEngine.Tests.Effects.VisualEffectRenderClockBaselineTests;
+
+namespace CasaEngine.Tests.Effects;
+
+/// <summary>
+/// ADR-0378 (D12): the material values and the visibility a writer poses on a skinned body drawn on a render clock are drawn
+/// with its pose, one step late, whoever writes them; the logic and the notifications do not change. The body is the one of
+/// <see cref="SkinnedMaterialRenderClockBaselineTests"/>, with its child entity, on a clock the game advances.
+/// </summary>
+[Collection(ProjectEnvironmentCollection.Name)]
+public sealed class SkinnedMaterialRenderClockTests
+{
+    private static readonly FieldInfo RenderPose = typeof(SkinnedMeshComponent).GetField("_renderPose", BindingFlags.Instance | BindingFlags.NonPublic)!;
+
+    [Fact]
+    public void ValuesPosedAtAStep_AreDrawnFromTheNextCommit_WithThePoseOfThatStep()
+    {
+        var scene = new ClockedBody();
+        scene.Play(MaterialOnly(scene.Scene.BoundEffect()));
+        var logic = new List<string> { Describe(scene.InitialValues) };
+        var joints = new List<Matrix> { scene.LogicJoint() };
+        for (int step = 0; step <= 8; step++)
+        {
+            if (step > 0)
+            {
+                scene.Step(step);
+            }
+            else
+            {
+                scene.Commit();
+            }
+
+            logic.Add(Describe(scene.Scene.Body.LogicMaterialValues));
+            joints.Add(scene.LogicJoint());
+
+            // Alpha 0: the step before, its values with its pose.
+            Assert.Equal(logic[step], scene.DrawBody());
+            Assert.Equal(Bits(joints[step].Translation), Bits(scene.DrawnJoint().Translation));
+            scene.HalfStep();
+            Assert.Equal(logic[step], scene.DrawBody());
+            scene.HalfStep();
+            Assert.Equal(logic[step + 1], scene.DrawBody());
+        }
+
+        Assert.NotEqual(logic[1], logic[5]);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AValueWrittenAfterTheCommit_IsDrawnWithThePoseOfItsCapture(bool synchronous)
+    {
+        var scene = new ClockedBody(synchronous);
+        scene.Clock.Advance(StepSeconds);
+        scene.Clock.Commit();
+        // The update of the frame writes after the commit: a deferred capture takes it with the pose, a synchronous one does not.
+        scene.Scene.Body.Opacity = 0.3f;
+        scene.Clock.Advance(StepSeconds);
+        Assert.Equal(synchronous ? 1f : 0.3f, scene.DrawBodyValues().Opacity);
+        scene.Clock.Commit();
+        scene.Clock.Advance(StepSeconds);
+        Assert.Equal(0.3f, scene.DrawBodyValues().Opacity);
+    }
+
+    [Fact]
+    public void ADissolvePosedAtAStep_IsDrawnWithThePoseOfThatStep_FromTheNextCommit()
+    {
+        // ADR-0386: the dissolve travels in the material values, so it is captured with the pose like the tints.
+        var scene = new ClockedBody();
+        scene.Clock.Advance(StepSeconds);
+        scene.Scene.Body.DissolveAmount = 0.6f;
+        scene.Scene.Body.DissolveEdgeColor = new Vector3(1f, 0.43f, 0.2f);
+        scene.Scene.Body.DissolveEdgeWidth = 0.09f;
+        scene.Scene.Body.DissolveSeed = 5u;
+        scene.Clock.Commit();
+        scene.HalfStep();
+        Assert.Equal(SkinnedDissolve.None, scene.DrawBodyValues().Dissolve);
+        scene.HalfStep();
+        Assert.Equal(scene.Scene.Body.Dissolve, scene.DrawBodyValues().Dissolve);
+        Assert.Equal(0.6f, scene.DrawBodyValues().Dissolve.Amount);
+    }
+
+    [Fact]
+    public void ABodyHiddenAtAStep_IsDrawnWithItsChildrenAndItsLight_UntilTheNextCommit_AndToldAtOnce()
+    {
+        var scene = new ClockedBody();
+        var lamp = new InactiveComponentUpdateDrawTests.CountingLight();
+        scene.Scene.Body.Owner!.AddChild(new Entity { Name = "Lamp", RootComponent = lamp });
+        var probe = new VisibilityProbe();
+        scene.Scene.Body.Owner.AddComponent(probe);
+        Assert.True(lamp.Owner!.IsActiveInWorld);
+        Assert.True(probe.IsActiveInWorld);
+        scene.Clock.Advance(StepSeconds);
+        scene.Clock.Commit();
+
+        // Hidden by the logic of the next step: told at once, drawn hidden from the commit after it.
+        scene.Scene.Body.Owner.IsVisible = false;
+        Assert.Equal(new[] { false }, probe.Changes);
+        Assert.False(scene.Scene.Child.Owner!.IsVisibleInHierarchy);
+        scene.Clock.Advance(StepSeconds);
+        scene.Clock.Commit();
+        scene.HalfStep();
+        Assert.Equal(2, scene.DrawEntity());
+        Assert.Equal(1, scene.CollectLights(lamp));
+        Assert.Equal(0, scene.DrawEntity(inScope: false));
+        Assert.Equal(0, scene.CollectLights(lamp, inScope: false));
+        scene.HalfStep();
+        Assert.Equal(0, scene.DrawEntity());
+        Assert.Equal(0, scene.CollectLights(lamp));
+
+        scene.Scene.Body.Owner.IsVisible = true;
+        Assert.Equal(new[] { false, true }, probe.Changes);
+        Assert.Equal(0, scene.DrawEntity());
+        scene.Clock.Commit();
+        scene.HalfStep();
+        Assert.Equal(0, scene.DrawEntity());
+        scene.HalfStep();
+        Assert.Equal(2, scene.DrawEntity());
+        Assert.Equal(1, scene.CollectLights(lamp));
+        Assert.Equal(new[] { false, true }, probe.Changes);
+    }
+
+    [Fact]
+    public void AtAlphaOne_TheLastStepIsDrawn_ACommitAtTheSameInstantKeepsTheStepBefore_AndAnEarlyCommitSkipsNoStep()
+    {
+        var scene = new ClockedBody();
+        scene.Clock.Advance(StepSeconds);
+        scene.Scene.Body.Opacity = 0.8f;
+        scene.Clock.Commit();
+        scene.HalfStep();
+        Assert.Equal(1f, scene.DrawBodyValues().Opacity);
+        scene.Clock.IsEnabled = false;
+        Assert.Equal(0.8f, scene.DrawBodyValues().Opacity);
+        scene.Clock.IsEnabled = true;
+
+        // Same instant: the step before stays the one to draw from.
+        scene.HalfStep();
+        scene.Scene.Body.Opacity = 0.6f;
+        scene.Clock.Commit();
+        scene.Scene.Body.Opacity = 0.4f;
+        scene.Clock.Commit();
+        Assert.Equal(0.8f, scene.DrawBodyValues().Opacity);
+        scene.Clock.Advance(StepSeconds);
+        Assert.Equal(0.4f, scene.DrawBodyValues().Opacity);
+
+        // An early commit, half way: the state before is the last step, not the step before it; the interval is now half a step.
+        scene.Clock.Commit();
+        Assert.Equal(0.4f, scene.DrawBodyValues().Opacity);
+        scene.HalfStep();
+        scene.Scene.Body.Opacity = 0.2f;
+        scene.Clock.Commit();
+        Assert.Equal(0.4f, scene.DrawBodyValues().Opacity);
+        scene.Clock.Advance(StepSeconds / 4d);
+        Assert.Equal(0.4f, scene.DrawBodyValues().Opacity);
+        scene.Clock.Advance(StepSeconds / 4d);
+        Assert.Equal(0.2f, scene.DrawBodyValues().Opacity);
+    }
+
+    [Fact]
+    public void OutOfTheRenderScope_OrOnceDetached_TheLogicValuesAreDrawn()
+    {
+        var scene = new ClockedBody();
+        scene.Clock.Advance(StepSeconds);
+        scene.Clock.Commit();
+        scene.Scene.Body.Opacity = 0.5f;
+        scene.HalfStep();
+        Assert.Equal(1f, scene.DrawBodyValues().Opacity);
+        Assert.Equal(0.5f, scene.DrawBodyValues(inScope: false).Opacity);
+
+        scene.Scene.Body.DetachRenderInterpolation();
+        Assert.Equal(0.5f, scene.DrawBodyValues(renderPose: false).Opacity);
+        Assert.Null(RenderPose.GetValue(scene.Scene.Body));
+    }
+
+    [Fact]
+    public void TheRestorationAtTheEndOfAnElement_IsDrawnAtTheNextCommit()
+    {
+        var scene = new ClockedBody();
+        scene.Play(MaterialOnly(scene.Scene.BoundEffect()));
+        scene.Commit();
+        scene.DrawAndRecycle();
+        for (int step = 1; step <= 7; step++)
+        {
+            // A drawing after each commit, as in a game: a deferred capture takes the step it follows.
+            scene.Step(step);
+            scene.DrawAndRecycle();
+        }
+
+        string last = Describe(scene.Scene.Body.LogicMaterialValues);
+        scene.Step(8);
+        Assert.Equal(Describe(scene.InitialValues), Describe(scene.Scene.Body.LogicMaterialValues));
+        scene.HalfStep();
+        Assert.Equal(last, scene.DrawBody());
+        scene.HalfStep();
+        Assert.Equal(Describe(scene.InitialValues), scene.DrawBody());
+    }
+
+    [Fact]
+    public void ABoundMeshesEffectOfADirectorTheWorldAdvances_FollowsTheSameRule()
+    {
+        var scene = new ClockedBody();
+        CutsceneDirector director = scene.Scene.Fixture.World.RuntimeSystems.CreateCutsceneDirector();
+        Assert.True(director.PlayEffect(MaterialOnly(scene.Scene.BoundEffect())) > 0, director.LastEffectFailure);
+        scene.Commit();
+        scene.DrawAndRecycle();
+        scene.Clock.Advance(StepSeconds);
+        string before = Describe(scene.Scene.Body.LogicMaterialValues);
+        for (int step = 1; step <= 6; step++)
+        {
+            director.AdvanceEffects(StepSeconds);
+            scene.Clock.Commit();
+            string after = Describe(scene.Scene.Body.LogicMaterialValues);
+            scene.HalfStep();
+            Assert.Equal(before, scene.DrawBody());
+            scene.HalfStep();
+            Assert.Equal(after, scene.DrawBody());
+            before = after;
+        }
+    }
+
+    [Fact]
+    public void AFadeOnTheTimeOfTheWorld_IsDrawnAsAStaircase_OneStepLate()
+    {
+        var scene = new ClockedBody();
+        CutsceneDirector director = scene.Scene.Fixture.World.CutsceneDirector;
+        var fade = new FadeEntityCutsceneActionData { EntityName = "Body", Opacity = 0f, Seconds = 1f };
+        director.Play(new CutsceneAsset { Name = "fade", RootAction = fade });
+        long frame = 1;
+        scene.Scene.Fixture.World.RuntimeSystems.Update(FrameTime.FromElapsedTime(0f, frame));
+        const int FramesPerStep = 4;
+        float frameSeconds = (float)(StepSeconds / FramesPerStep);
+        var captured = new List<float> { scene.Scene.Body.Opacity };
+        scene.Clock.Advance(StepSeconds);
+        scene.Clock.Commit();
+        Assert.Equal(1f, scene.DrawBodyValues().Opacity);
+        for (int index = 1; index <= 6 * FramesPerStep; index++)
+        {
+            scene.Scene.Fixture.World.RuntimeSystems.Update(FrameTime.FromElapsedTime(frameSeconds, ++frame));
+            scene.Clock.Advance(frameSeconds);
+            if (index % FramesPerStep == 0)
+            {
+                scene.Clock.Commit();
+                captured.Add(scene.Scene.Body.Opacity);
+            }
+
+            // Constant between two captures: the opacity of the step drawn, captured at its commit.
+            int drawn = index / FramesPerStep - 1;
+            Assert.Equal(drawn < 0 ? 1f : captured[drawn], scene.DrawBodyValues().Opacity);
+        }
+
+        Assert.True(captured[^1] < captured[1]);
+    }
+
+    [Fact]
+    public void AChildPathTargetWhoseEntityIsNotAttached_KeepsTheLogicValues()
+    {
+        var scene = new ClockedBody();
+        var bound = new VisualEffectBoundMeshesElement { Target = "Body", ChildPath = "Child" };
+        bound.Tracks.Add(new VisualEffectPropertyTrack(VisualEffectProperty.Opacity, BaselineFixture.Number(EffectTrackInterpolation.Linear, (0.0, 0.9f), (7.0 / Rate, 0.2f))));
+        var effect = new VisualEffectAsset { Name = "child", DurationSeconds = 8.0 / Rate };
+        effect.Elements.Add(bound);
+        scene.Play(effect);
+        scene.Commit();
+        for (int step = 1; step <= 4; step++)
+        {
+            scene.Step(step);
+            scene.HalfStep();
+            List<SkinnedMeshRendererComponent.SkinnedMeshInfo> infos = scene.DrawInfos();
+            Assert.Equal(2, infos.Count);
+            Assert.Equal(Bits(scene.Scene.Child.Opacity), Bits(infos[1].Opacity));
+            scene.Recycle(infos);
+            scene.HalfStep();
+        }
+
+        Assert.Null(scene.Scene.Child.Owner!.RootComponent!.RenderInterpolationClock);
+        Assert.Null(RenderPose.GetValue(scene.Scene.Child));
+    }
+
+    [Fact]
+    public void ACopyOfTheComponent_CopiesTheLogicValues_NotTheStatesOfItsSteps()
+    {
+        var scene = new ClockedBody();
+        scene.Scene.Body.Opacity = 0.7f;
+        scene.Scene.Body.BaseTintAmount = 0.4f;
+        var copy = new SkinnedMeshComponent(scene.Scene.Body);
+
+        Assert.NotNull(RenderPose.GetValue(scene.Scene.Body));
+        Assert.Null(RenderPose.GetValue(copy));
+        Assert.Equal(scene.Scene.Body.LogicMaterialValues, copy.LogicMaterialValues);
+    }
+
+    [Fact]
+    public void AStepACommitAndADrawOfAnAttachedBody_AllocateNothing()
+    {
+        var scene = new ClockedBody();
+        VisualEffectAsset effect = MaterialOnly(scene.Scene.BoundEffect());
+        effect.DurationSeconds = 100.0 / Rate;
+        scene.Play(effect);
+        scene.Commit();
+        for (int step = 1; step <= 4; step++)
+        {
+            Run(step);
+        }
+
+        long before = AllocationWindow.Start();
+        for (int step = 5; step <= 12; step++)
+        {
+            Run(step);
+        }
+
+        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        Assert.Equal(0, allocated);
+
+        void Run(int step)
+        {
+            scene.Step(step, animate: false);
+            scene.HalfStep();
+            scene.DrawAndRecycle();
+            scene.HalfStep();
+            scene.DrawAndRecycle();
+        }
+    }
+
+    private static VisualEffectAsset MaterialOnly(VisualEffectAsset effect)
+    {
+        ((VisualEffectBoundMeshesElement)effect.Elements[0]).Tracks.RemoveAll(track => track.Property == VisualEffectProperty.Visible);
+        return effect;
+    }
+
+    private static string Describe(SkinnedMaterialValues values)
+        => string.Create(CultureInfo.InvariantCulture,
+            $"tc={Bits(values.TintColor)} ta={Bits(values.TintAmount)} b={values.BlendModeOverride?.ToString() ?? "-"} nf={values.UseNearestFadedSurface && values.Opacity > 0f} o={Bits(values.Opacity)} btc={Bits(values.BaseTintColor)} bta={Bits(values.BaseTintAmount)} l={values.BlendLayering} da={Bits(values.Dissolve.Amount)} dc={Bits(values.Dissolve.EdgeColor)} dw={Bits(values.Dissolve.EdgeWidth)} dn={Bits(values.Dissolve.NoiseCells)} ds={values.Dissolve.Seed}");
+
+    /// <summary>The body of the baseline on a clock the game advances, with a director the game steps.</summary>
+    private sealed class ClockedBody
+    {
+        private static readonly FieldInfo MeshInfos = typeof(SkinnedMeshRendererComponent).GetField("_meshInfos", BindingFlags.Instance | BindingFlags.NonPublic)!;
+        private readonly List<SkinnedMeshRendererComponent.SkinnedMeshInfo> _queue;
+        private readonly Action _drawEntity;
+
+        public ClockedBody(bool synchronous = false)
+        {
+            Scene = new MaterialScene();
+            Clock = Scene.Fixture.World.RuntimeSystems.CreateRenderInterpolationClock(StepSeconds, synchronous);
+            Clock.AdvancesWithWorld = false;
+            Scene.Body.AttachRenderInterpolation(Clock);
+            Director = Scene.Fixture.World.RuntimeSystems.CreateCutsceneDirector(Rate);
+            _queue = (List<SkinnedMeshRendererComponent.SkinnedMeshInfo>)MeshInfos.GetValue(Scene.Renderer)!;
+            _drawEntity = DrawEntityOnce;
+            InitialValues = Scene.Body.LogicMaterialValues;
+            Clock.Commit();
+            // The first drawing builds the deferred render pose.
+            DrawAndRecycle();
+        }
+
+        public MaterialScene Scene { get; }
+
+        public RenderInterpolationClock Clock { get; }
+
+        public CutsceneDirector Director { get; }
+
+        public SkinnedMaterialValues InitialValues { get; }
+
+        public void Play(VisualEffectAsset effect) => Assert.True(Director.PlayEffect(effect) > 0, Director.LastEffectFailure);
+
+        /// <summary>Commits the step the drawing reached, a whole step after the commit before.</summary>
+        public void Commit()
+        {
+            Clock.Advance(StepSeconds);
+            Clock.Commit();
+        }
+
+        /// <summary>Moves the body, plays its animation for a step, steps the director, then commits.</summary>
+        public void Step(int step, bool animate = true)
+        {
+            if (Clock.Alpha < 1f)
+            {
+                Clock.Advance(StepSeconds * (1d - Clock.Alpha));
+            }
+
+            MoveBody(Scene.Body, step);
+            if (animate)
+            {
+                Scene.Body.Update((float)StepSeconds);
+            }
+
+            Director.Step();
+            Clock.Commit();
+        }
+
+        public void HalfStep() => Clock.Advance(StepSeconds / 2d);
+
+        public Matrix LogicJoint()
+        {
+            Assert.True(Scene.Body.TryGetDrawnJoint(1, out Matrix joint));
+            return joint;
+        }
+
+        public Matrix DrawnJoint()
+        {
+            Matrix joint = default;
+            Drawn(() => Assert.True(Scene.Body.TryGetDrawnJoint(1, out joint)));
+            return joint;
+        }
+
+        /// <summary>Draws the body alone in the render scope and describes what the renderer received.</summary>
+        public string DrawBody() => Describe(DrawBodyValues());
+
+        public SkinnedMaterialValues DrawBodyValues(bool inScope = true, bool renderPose = true)
+        {
+            _queue.Clear();
+            if (inScope)
+            {
+                Drawn(() => Scene.Body.Draw(0f));
+            }
+            else
+            {
+                Scene.Body.Draw(0f);
+            }
+
+            SkinnedMeshRendererComponent.SkinnedMeshInfo info = Assert.Single(_queue);
+            Assert.Equal(renderPose, info.PoseProvider is SkinnedMeshRenderPose);
+            var values = new SkinnedMaterialValues(info.TintColor, info.TintAmount, info.BlendModeOverride, info.UseNearestFadedSurface,
+                info.Opacity, info.BaseTintColor, info.BaseTintAmount, info.BlendLayering, info.Dissolve);
+            Recycle(new List<SkinnedMeshRendererComponent.SkinnedMeshInfo>(_queue));
+            return values;
+        }
+
+        /// <summary>Draws the entity of the body (its child follows) and returns how many meshes the renderer received.</summary>
+        public int DrawEntity(bool inScope = true)
+        {
+            List<SkinnedMeshRendererComponent.SkinnedMeshInfo> infos = DrawInfos(inScope);
+            Recycle(infos);
+            return infos.Count;
+        }
+
+        public List<SkinnedMeshRendererComponent.SkinnedMeshInfo> DrawInfos(bool inScope = true)
+        {
+            _queue.Clear();
+            if (inScope)
+            {
+                Drawn(_drawEntity);
+            }
+            else
+            {
+                _drawEntity();
+            }
+
+            return new List<SkinnedMeshRendererComponent.SkinnedMeshInfo>(_queue);
+        }
+
+        public void Recycle(List<SkinnedMeshRendererComponent.SkinnedMeshInfo> infos)
+        {
+            _queue.Clear();
+            for (int index = 0; index < infos.Count; index++)
+            {
+                Scene.Renderer.RecycleSubmission(infos[index]);
+            }
+        }
+
+        /// <summary>Draws the entity in the render scope and gives the submissions back, without allocating.</summary>
+        public void DrawAndRecycle()
+        {
+            Clock.OpenRenderScope();
+            try
+            {
+                _drawEntity();
+            }
+            finally
+            {
+                Clock.CloseRenderScope();
+            }
+
+            for (int index = 0; index < _queue.Count; index++)
+            {
+                Scene.Renderer.RecycleSubmission(_queue[index]);
+            }
+
+            _queue.Clear();
+        }
+
+        public int CollectLights(InactiveComponentUpdateDrawTests.CountingLight light, bool inScope = true)
+        {
+            int before = light.Appends;
+            if (inScope)
+            {
+                Drawn(() => WorldLightCollector.Collect(Scene.Fixture.World, new LightingContext(), default(ResolvedEnvironmentSettings)));
+            }
+            else
+            {
+                WorldLightCollector.Collect(Scene.Fixture.World, new LightingContext(), default(ResolvedEnvironmentSettings));
+            }
+
+            return light.Appends - before;
+        }
+
+        private void DrawEntityOnce() => Scene.Body.Owner!.Draw(0f);
+
+        private void Drawn(Action read)
+        {
+            Clock.OpenRenderScope();
+            try
+            {
+                read();
+            }
+            finally
+            {
+                Clock.CloseRenderScope();
+            }
+        }
+    }
+
+    private sealed class VisibilityProbe : EntityComponent
+    {
+        public List<bool> Changes { get; } = new();
+
+        protected override void OnVisibilityChanged(bool isVisibleInHierarchy) => Changes.Add(isVisibleInHierarchy);
+
+        public override EntityComponent Clone() => new VisibilityProbe();
+    }
+}

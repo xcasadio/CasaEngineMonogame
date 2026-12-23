@@ -9,7 +9,7 @@ using Xunit;
 
 namespace CasaEngine.Tests.Dialogue;
 
-/// <summary>A dialogue box that follows a world point, its width and its tail (ADR-0347), on a headless desktop.</summary>
+/// <summary>A dialogue box that follows a world point, its width and its tail (ADR-0393), on a headless desktop.</summary>
 public sealed class DialogueScreenAnchorTests
 {
     private const int Width = 640;
@@ -297,7 +297,7 @@ public sealed class DialogueScreenAnchorTests
             screen.Update(frame);
         }
 
-        long before = GC.GetAllocatedBytesForCurrentThread();
+        long before = AllocationWindow.Start();
         for (int i = 0; i < 100; i++)
         {
             root.LocalPosition = new Vector3(8f + (i & 1), 0f, -10f);
@@ -338,7 +338,7 @@ public sealed class DialogueScreenAnchorTests
         var frame = new GameTime(TimeSpan.Zero, TimeSpan.FromMilliseconds(16));
         screen.Update(frame);
 
-        long before = GC.GetAllocatedBytesForCurrentThread();
+        long before = AllocationWindow.Start();
         for (int i = 0; i < 100; i++)
         {
             screen.Update(frame);

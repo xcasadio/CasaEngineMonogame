@@ -1,30 +1,31 @@
 # Navigation: design notes
 
 > **Status:** Design only
-> **Verified against:** `7bb760f7`
+> **Verified against:** `eddd3b224`
+> **Verification:** code
 > **Summary:** Panorama of how engines navigate characters in 3D, 2D TileMap, top-down and platformer worlds, with the V1, V2 and V3 proposals for CasaEngine; only the V1 grid core is built (see navigation-engine-features.md).
 > **Code:** none for V2 and V3; the built V1 core is in `CasaEngine/Framework/AI/Navigation/` and described in [navigation-engine-features.md](navigation-engine-features.md)
 
-> Reading note: the V1 sections below (8, 12, and the V1 part of 15) are the original proposal. What was built differs on two points: no `NavigationSystem` type exists (`CharacterMotionSystem` updates `NavigationAgentComponent` and the navigation drivers), and the 2D grid lies on the X/Z plane. Sections 3, 6, 7, 13 and 14 describe things the code does not contain (3D NavMesh, navigation polygons, platformer graphs, V2 and V3 features). Sections 9 to 11 (animation, cutscene and editor debug integration) are only partly built: the cutscene `NavigateTo` action and the 2D/3D debug draw adapters exist; the rest does not.
+> Reading note: at `eddd3b224` a search of the code confirmed that the designed types (`NavigationSystem`, `NavMesh`, `OffMeshLink`) do not exist, which is what the status `Design only` rests on; the body below was not re-read line by line against the code. The V1 sections below (8, 12, and the V1 part of 15) are the original proposal. What was built differs on two points: no `NavigationSystem` type exists (`CharacterMotionSystem` updates `NavigationAgentComponent` and the navigation drivers), and the 2D grid lies on the X/Z plane. Sections 3, 6, 7, 13 and 14 describe things the code does not contain (3D NavMesh, navigation polygons, platformer graphs, V2 and V3 features). Sections 9 to 11 (animation, cutscene and editor debug integration) are only partly built: the cutscene `NavigateTo` action and the 2D/3D debug draw adapters exist; the rest does not.
 
-# 1. Principe général
+# 1. General principle
 
-Dans un moteur moderne, il faut séparer clairement :
+In a modern engine, the following must be clearly separated:
 
 ```text
 Navigation
-    -> Trouver par où passer
+    -> Find which way to go
 
-Déplacement / CharacterController
-    -> Appliquer le mouvement réel avec collision, pente, gravité, step, etc.
+Movement / CharacterController
+    -> Apply the real movement with collision, slope, gravity, step, etc.
 
 Animation
-    -> Jouer les animations adaptées au mouvement
+    -> Play the animations that fit the movement
 ```
 
-La navigation ne devrait pas déplacer directement le personnage.
+Navigation should not move the character directly.
 
-Elle devrait produire une intention :
+It should produce an intention:
 
 ```csharp
 Vector3 DesiredVelocity;
@@ -34,7 +35,7 @@ bool ReachedDestination;
 bool IsUsingSpecialLink;
 ```
 
-Puis le `CharacterController` applique réellement le déplacement :
+Then the `CharacterController` actually applies the movement:
 
 ```csharp
 MoveWithCollision(desiredVelocity);
@@ -44,7 +45,7 @@ HandleStep();
 UpdateGroundedState();
 ```
 
-Enfin, le système d’animation réagit :
+Finally, the animation system reacts:
 
 ```csharp
 SetFloat("Speed", currentSpeed);
@@ -55,9 +56,9 @@ SetBool("IsJumping", isJumping);
 
 ---
 
-# 2. Architecture générale d’un système de navigation
+# 2. General architecture of a navigation system
 
-Une architecture propre peut être représentée comme ceci :
+A clean architecture can be represented like this:
 
 ```text
 AI / Gameplay
@@ -81,71 +82,71 @@ CharacterController
 AnimationController
 ```
 
-## Responsabilités
+## Responsibilities
 
-| Système | Responsabilité |
+| System | Responsibility |
 |---|---|
-| AI / Gameplay | Décide où aller |
-| NavigationAgentComponent | Stocke la destination, le chemin courant et l’état de navigation |
-| NavigationSystem | Calcule et met à jour les chemins |
-| NavigationMap | Représente les zones navigables |
-| Pathfinding | Trouve un chemin entre deux points |
-| Steering | Convertit un chemin en direction/vitesse souhaitée |
-| Local avoidance | Corrige la trajectoire pour éviter agents et obstacles dynamiques |
-| CharacterController | Applique le déplacement réel |
-| AnimationController | Synchronise l’animation avec le mouvement |
+| AI / Gameplay | Decides where to go |
+| NavigationAgentComponent | Stores the destination, the current path and the navigation state |
+| NavigationSystem | Computes and updates the paths |
+| NavigationMap | Represents the navigable areas |
+| Pathfinding | Finds a path between two points |
+| Steering | Converts a path into a desired direction/speed |
+| Local avoidance | Corrects the trajectory to avoid agents and dynamic obstacles |
+| CharacterController | Applies the real movement |
+| AnimationController | Synchronizes the animation with the movement |
 
 ---
 
-# 3. Navigation en monde 3D
+# 3. Navigation in a 3D world
 
-## 3.1 Représentation principale : la NavMesh
+## 3.1 Main representation: the NavMesh
 
-En 3D, les moteurs modernes utilisent majoritairement une **Navigation Mesh**, ou **NavMesh**.
+In 3D, modern engines mostly use a **Navigation Mesh**, or **NavMesh**.
 
-Une NavMesh est une version simplifiée de la géométrie du monde qui ne contient que les surfaces où les personnages peuvent marcher.
+A NavMesh is a simplified version of the world geometry that contains only the surfaces where characters can walk.
 
 ```text
-Géométrie 3D complète
+Full 3D geometry
     ↓ bake
-NavMesh simplifiée
+Simplified NavMesh
     ↓ pathfinding
-Chemin utilisable par les agents
+Path usable by the agents
 ```
 
-Exemple :
+Example:
 
 ```text
-Monde 3D réel :
+Real 3D world:
 
-    mur
+    wall
 +-----------+
 |           |
 |           |
 +-----------+
 
-sol, pente, escalier, obstacles, props
+floor, slope, stairs, obstacles, props
 
-NavMesh :
+NavMesh:
 
 +----------------------+
-| zone navigable       |
-|     obstacle retiré  |
-| zone non navigable   |
+| navigable area       |
+|     obstacle removed |
+| non-navigable area   |
 +----------------------+
 ```
 
-La NavMesh ignore les détails inutiles au déplacement et conserve uniquement les zones utiles à la navigation.
+The NavMesh ignores the details that are useless for movement and keeps only the areas useful for navigation.
 
 ---
 
-## 3.2 Paramètres d’agent
+## 3.2 Agent parameters
 
-Une NavMesh dépend du type de personnage.
+A NavMesh depends on the type of character.
 
-Un petit monstre, un humain et un boss n’ont pas les mêmes contraintes.
+A small monster, a human and a boss do not have the same constraints.
 
-Exemple :
+Example:
 
 ```csharp
 public sealed class NavigationAgentSettings
@@ -160,33 +161,33 @@ public sealed class NavigationAgentSettings
 }
 ```
 
-## Exemples
+## Examples
 
 | Agent | Radius | Height | MaxSlope | StepHeight |
 |---|---:|---:|---:|---:|
 | Rat | 0.15 | 0.20 | 50° | 0.05 |
-| Humain | 0.35 | 1.80 | 45° | 0.30 |
+| Human | 0.35 | 1.80 | 45° | 0.30 |
 | Boss | 1.20 | 3.00 | 35° | 0.40 |
 
-Un couloir peut donc être navigable pour un rat mais non navigable pour un boss.
+A corridor can therefore be navigable for a rat but not for a boss.
 
 ---
 
-## 3.3 Coûts de navigation
+## 3.3 Navigation costs
 
-Une zone navigable peut avoir un coût.
+A navigable area can have a cost.
 
-Le chemin choisi n’est pas forcément le plus court, mais souvent le moins coûteux.
+The chosen path is not necessarily the shortest, but often the least costly.
 
 ```text
-Sol normal          coût 1
-Herbe dense         coût 2
-Boue                coût 4
-Eau peu profonde    coût 6
-Lave                interdit ou coût très élevé
+Normal ground       cost 1
+Dense grass         cost 2
+Mud                 cost 4
+Shallow water       cost 6
+Lava                forbidden or very high cost
 ```
 
-Exemple :
+Example:
 
 ```csharp
 public enum NavigationAreaType
@@ -205,47 +206,47 @@ public sealed class NavigationAreaCost
 }
 ```
 
-Cela permet de créer des comportements différents selon les agents.
+This makes it possible to create different behaviors depending on the agents.
 
-Exemple :
+Example:
 
 ```text
-Humain :
-- évite l’eau
-- préfère la route
+Human:
+- avoids water
+- prefers the road
 
-Monstre aquatique :
-- préfère l’eau
-- peut ignorer certaines zones dangereuses
+Aquatic monster:
+- prefers water
+- can ignore some dangerous areas
 
-Robot lourd :
-- évite les ponts fragiles
+Heavy robot:
+- avoids fragile bridges
 ```
 
 ---
 
 ## 3.4 Off-mesh links
 
-Une NavMesh représente surtout la marche continue.
+A NavMesh mostly represents continuous walking.
 
-Mais certains déplacements sont spéciaux :
+But some movements are special:
 
-- sauter par-dessus un trou ;
-- monter une échelle ;
-- franchir une porte ;
-- prendre un ascenseur ;
-- sauter depuis une corniche ;
-- se téléporter ;
-- grimper ;
-- utiliser une tyrolienne.
+- jumping over a hole;
+- climbing a ladder;
+- going through a door;
+- taking an elevator;
+- jumping from a ledge;
+- teleporting;
+- climbing;
+- using a zip line.
 
-Pour cela, on utilise des **off-mesh links**.
+For this, **off-mesh links** are used.
 
 ```text
 NavMesh A ----[JumpLink]---- NavMesh B
 ```
 
-Un lien de navigation indique :
+A navigation link states:
 
 ```csharp
 public sealed class NavigationLink
@@ -258,7 +259,7 @@ public sealed class NavigationLink
 }
 ```
 
-Exemple :
+Example:
 
 ```csharp
 public enum NavigationLinkType
@@ -273,46 +274,46 @@ public enum NavigationLinkType
 }
 ```
 
-Le pathfinding sait que le lien existe.
+The pathfinding knows that the link exists.
 
-Mais l’exécution du lien appartient au gameplay :
+But executing the link belongs to gameplay:
 
 ```text
 Navigation:
-    "Il faut utiliser le JumpLink"
+    "The JumpLink must be used"
 
 Gameplay:
-    "Je joue l’animation de saut"
+    "I play the jump animation"
 
 CharacterController:
-    "Je déplace réellement le personnage"
+    "I actually move the character"
 
 Animation:
-    "Je synchronise le saut"
+    "I synchronize the jump"
 ```
 
 ---
 
-## 3.5 Pathfinding 3D
+## 3.5 3D pathfinding
 
-Le pathfinding 3D sur NavMesh se fait généralement en plusieurs étapes :
+3D pathfinding on a NavMesh is generally done in several steps:
 
 ```text
-1. Trouver le polygone de départ
-2. Trouver le polygone d’arrivée
-3. Lancer A* sur les polygones
-4. Obtenir une séquence de polygones
-5. Simplifier le chemin
-6. Produire des waypoints utilisables
+1. Find the start polygon
+2. Find the destination polygon
+3. Run A* on the polygons
+4. Get a sequence of polygons
+5. Simplify the path
+6. Produce usable waypoints
 ```
 
-Chemin brut :
+Raw path:
 
 ```text
 Poly 12 -> Poly 18 -> Poly 19 -> Poly 25 -> Poly 31
 ```
 
-Chemin final :
+Final path:
 
 ```text
 (10, 0, 4)
@@ -324,118 +325,118 @@ Chemin final :
 
 ## 3.6 Path smoothing
 
-Le chemin brut n’est pas toujours naturel.
+The raw path is not always natural.
 
-Il faut souvent le lisser.
+It often has to be smoothed.
 
-Sans smoothing :
+Without smoothing:
 
 ```text
 x -> x -> x -> x
 ```
 
-Avec smoothing :
+With smoothing:
 
 ```text
 x ---------> x -----> x
 ```
 
-Le moteur peut utiliser :
+The engine can use:
 
-- funnel algorithm ;
-- string pulling ;
-- simplification de waypoints ;
-- steering progressif vers le prochain point ;
-- anticipation des virages.
-
----
-
-## 3.7 Évitement local
-
-Le pathfinding global ne suffit pas.
-
-Exemples :
-
-- deux PNJ veulent passer dans le même couloir ;
-- le joueur bloque temporairement un chemin ;
-- un obstacle dynamique apparaît ;
-- plusieurs ennemis encerclent une cible ;
-- une foule se déplace.
-
-On ajoute donc une couche d’évitement local.
-
-```text
-Path global
-    ↓
-Direction souhaitée
-    ↓
-Correction selon les autres agents
-    ↓
-Correction selon les obstacles dynamiques
-    ↓
-DesiredVelocity finale
-```
-
-Important :
-
-```text
-Local avoidance ≠ collision physique
-```
-
-L’évitement local propose une vitesse corrigée.
-
-Le CharacterController vérifie ensuite si le mouvement est réellement possible.
+- funnel algorithm;
+- string pulling;
+- waypoint simplification;
+- progressive steering toward the next point;
+- turn anticipation.
 
 ---
 
-## 3.8 Navigation dynamique
+## 3.7 Local avoidance
 
-Un monde moderne peut changer :
+Global pathfinding is not enough.
 
-- porte qui s’ouvre ;
-- porte qui se ferme ;
-- pont qui s’effondre ;
-- obstacle déplacé ;
-- bâtiment détruit ;
-- ascenseur qui change d’étage ;
-- personnage qui bloque un passage.
+Examples:
 
-Il faut donc prévoir :
+- two NPCs want to go through the same corridor;
+- the player temporarily blocks a path;
+- a dynamic obstacle appears;
+- several enemies surround a target;
+- a crowd moves.
+
+A local avoidance layer is therefore added.
 
 ```text
-Obstacle dynamique
-    -> modifie temporairement la navigation
+Global path
+    ↓
+Desired direction
+    ↓
+Correction according to the other agents
+    ↓
+Correction according to the dynamic obstacles
+    ↓
+Final DesiredVelocity
+```
 
-Rebuild partiel
-    -> recalcule une portion de NavMesh
+Important:
+
+```text
+Local avoidance ≠ physical collision
+```
+
+Local avoidance proposes a corrected velocity.
+
+The CharacterController then checks whether the movement is really possible.
+
+---
+
+## 3.8 Dynamic navigation
+
+A modern world can change:
+
+- a door that opens;
+- a door that closes;
+- a bridge that collapses;
+- a moved obstacle;
+- a destroyed building;
+- an elevator that changes floor;
+- a character that blocks a passage.
+
+The following must therefore be planned:
+
+```text
+Dynamic obstacle
+    -> temporarily modifies the navigation
+
+Partial rebuild
+    -> recomputes a portion of the NavMesh
 
 Repath
-    -> recalcule le chemin de certains agents
+    -> recomputes the path of some agents
 ```
 
 ---
 
-# 4. Navigation en monde 2D
+# 4. Navigation in a 2D world
 
-La navigation 2D dépend fortement du type de jeu.
+2D navigation depends heavily on the type of game.
 
-Il y a trois cas principaux :
+There are three main cases:
 
 ```text
 2D TileMap
-2D top-down libre
+Free 2D top-down
 2D platformer
 ```
 
 ---
 
-# 5. Navigation 2D TileMap
+# 5. 2D TileMap navigation
 
-## 5.1 Grille de navigation
+## 5.1 Navigation grid
 
-Dans un jeu 2D basé sur une TileMap, la solution la plus naturelle est souvent une grille A*.
+In a 2D game based on a TileMap, the most natural solution is often an A* grid.
 
-Chaque tile devient un nœud.
+Each tile becomes a node.
 
 ```text
 [ ][ ][X][ ][ ]
@@ -445,9 +446,9 @@ Chaque tile devient un nœud.
 [ ][ ][ ][ ][ ]
 ```
 
-`X` représente une tile bloquée.
+`X` represents a blocked tile.
 
-Chaque tile peut contenir :
+Each tile can contain:
 
 ```csharp
 public sealed class NavigationTile
@@ -460,21 +461,21 @@ public sealed class NavigationTile
 
 ---
 
-## 5.2 Propriétés par tile
+## 5.2 Properties per tile
 
-Exemple de données :
+Example of data:
 
 ```text
-Sol normal      walkable    coût 1
-Herbe           walkable    coût 2
-Boue            walkable    coût 4
-Eau             variable    coût 6
-Mur             bloqué
-Porte fermée    bloqué
-Porte ouverte   walkable
+Normal ground   walkable    cost 1
+Grass           walkable    cost 2
+Mud             walkable    cost 4
+Water           variable    cost 6
+Wall            blocked
+Closed door     blocked
+Open door       walkable
 ```
 
-Exemple :
+Example:
 
 ```csharp
 public enum TileNavigationType
@@ -491,22 +492,22 @@ public enum TileNavigationType
 
 ---
 
-## 5.3 Mouvements autorisés
+## 5.3 Allowed movements
 
-Selon le jeu, on autorise :
+Depending on the game, the following are allowed:
 
 ```text
-4 directions :
-haut, bas, gauche, droite
+4 directions:
+up, down, left, right
 
-8 directions :
-haut, bas, gauche, droite, diagonales
+8 directions:
+up, down, left, right, diagonals
 
-mouvement libre :
-grille seulement utilisée pour calculer un chemin approximatif
+free movement:
+grid only used to compute an approximate path
 ```
 
-En 4 directions :
+With 4 directions:
 
 ```text
   N
@@ -514,7 +515,7 @@ W + E
   S
 ```
 
-En 8 directions :
+With 8 directions:
 
 ```text
 NW N NE
@@ -522,32 +523,32 @@ NW N NE
 SW S SE
 ```
 
-Attention aux diagonales.
+Beware of diagonals.
 
-Si deux tiles orthogonales sont bloquées, il faut souvent interdire la diagonale pour éviter que l’agent traverse un coin.
+If two orthogonal tiles are blocked, the diagonal often has to be forbidden so that the agent does not cut through a corner.
 
 ```text
 [X][ ]
 [ ][A]
 
-A ne devrait pas forcément pouvoir aller en diagonale vers le haut-gauche.
+A should not necessarily be able to go diagonally toward the top-left.
 ```
 
 ---
 
-## 5.4 Pathfinding A*
+## 5.4 A* pathfinding
 
-A* est le choix classique pour une grille.
+A* is the classic choice for a grid.
 
-Il utilise :
+It uses:
 
 ```text
-G = coût depuis le départ
-H = estimation vers l’arrivée
+G = cost from the start
+H = estimate toward the goal
 F = G + H
 ```
 
-Pour une TileMap :
+For a TileMap:
 
 ```csharp
 public sealed class GridPathfinder
@@ -565,61 +566,61 @@ public sealed class GridPathfinder
 
 ---
 
-## 5.5 TileMap et couches
+## 5.5 TileMap and layers
 
-Dans un moteur avec TileMaps, toutes les couches ne doivent pas forcément participer à la navigation.
+In an engine with TileMaps, not all layers necessarily have to take part in navigation.
 
-Exemple :
+Example:
 
 ```text
 GroundLayer
-    -> sol visuel
+    -> visual ground
 
 CollisionLayer
-    -> murs, obstacles
+    -> walls, obstacles
 
 DecorationLayer
-    -> arbres, buissons, détails
+    -> trees, bushes, details
 
 NavigationLayer
-    -> données de navigation explicites
+    -> explicit navigation data
 ```
 
-Approche recommandée :
+Recommended approach:
 
 ```text
-Ne pas déduire toute la navigation uniquement du rendu visuel.
+Do not deduce all the navigation only from the visual rendering.
 
-Créer une couche de navigation ou collision claire.
+Create a clear navigation or collision layer.
 ```
 
-Cela évite de dépendre du nom des tiles ou de leur apparence.
+This avoids depending on the name of the tiles or on their appearance.
 
 ---
 
-## 5.6 Agents différents
+## 5.6 Different agents
 
-Un même monde peut être traversé différemment selon l’agent.
+The same world can be crossed differently depending on the agent.
 
-Exemple :
+Example:
 
 ```text
-Humain :
-- marche sur sol
-- ne traverse pas l’eau
+Human:
+- walks on the ground
+- does not cross water
 
-Poisson :
-- traverse l’eau
-- ne traverse pas la terre
+Fish:
+- crosses water
+- does not cross land
 
-Fantôme :
-- traverse certains murs
+Ghost:
+- crosses some walls
 
-Volant :
-- ignore les obstacles au sol
+Flying:
+- ignores ground obstacles
 ```
 
-Il faut donc prévoir un masque :
+A mask must therefore be planned:
 
 ```csharp
 [Flags]
@@ -635,17 +636,17 @@ public enum NavigationLayer
 
 ---
 
-# 6. Navigation 2D top-down libre
+# 6. Free 2D top-down navigation
 
 ## 6.1 Navigation polygons
 
-Pour un jeu 2D top-down avec mouvement fluide, une grille peut être trop rigide.
+For a 2D top-down game with fluid movement, a grid can be too rigid.
 
-On peut utiliser des polygones de navigation.
+Navigation polygons can be used.
 
 ```text
 +------------------------+
-| zone navigable         |
+| navigable area         |
 |                        |
 |    +------------+      |
 |    | obstacle   |      |
@@ -654,76 +655,76 @@ On peut utiliser des polygones de navigation.
 +------------------------+
 ```
 
-Le monde est représenté par des surfaces 2D navigables.
+The world is represented by navigable 2D surfaces.
 
-L’agent peut se déplacer librement à l’intérieur.
-
----
-
-## 6.2 Avantages
-
-Les navigation polygons sont utiles pour :
-
-- les jeux top-down sans grille visible ;
-- les RPG d’action ;
-- les jeux avec trajectoires fluides ;
-- les environnements organiques ;
-- les zones non alignées sur des tiles.
+The agent can move freely inside them.
 
 ---
 
-## 6.3 Inconvénients
+## 6.2 Advantages
 
-Ils sont plus complexes à générer et éditer.
+Navigation polygons are useful for:
 
-Pour un moteur maison, il est souvent préférable de commencer par :
+- top-down games without a visible grid;
+- action RPGs;
+- games with fluid trajectories;
+- organic environments;
+- areas not aligned on tiles.
+
+---
+
+## 6.3 Drawbacks
+
+They are more complex to generate and edit.
+
+For an in-house engine, it is often preferable to start with:
 
 ```text
-V1 : grille A*
-V2 : navigation polygons manuels
-V3 : génération automatique
+V1: A* grid
+V2: manual navigation polygons
+V3: automatic generation
 ```
 
 ---
 
-# 7. Navigation 2D platformer
+# 7. 2D platformer navigation
 
-## 7.1 Problème spécifique
+## 7.1 Specific problem
 
-Un platformer n’est pas seulement un monde 2D.
+A platformer is not only a 2D world.
 
-La gravité change tout.
+Gravity changes everything.
 
-Le chemin n’est pas seulement :
-
-```text
-aller de A à B
-```
-
-Mais plutôt :
+The path is not only:
 
 ```text
-quelle séquence d’actions permet d’atteindre B ?
+go from A to B
 ```
 
-Exemples d’actions :
+But rather:
 
-- marcher ;
-- sauter ;
-- tomber ;
-- descendre d’une plateforme ;
-- grimper ;
-- utiliser une échelle ;
-- wall jump ;
-- dash ;
-- utiliser un ressort ;
-- prendre une plateforme mobile.
+```text
+which sequence of actions makes it possible to reach B?
+```
+
+Examples of actions:
+
+- walking;
+- jumping;
+- falling;
+- dropping down from a platform;
+- climbing;
+- using a ladder;
+- wall jump;
+- dash;
+- using a spring;
+- taking a moving platform.
 
 ---
 
-## 7.2 Graphe de plateformes
+## 7.2 Platform graph
 
-On représente souvent le niveau comme un graphe.
+The level is often represented as a graph.
 
 ```text
 Platform A ----walk---- Platform A end
@@ -733,7 +734,7 @@ Platform A ----walk---- Platform A end
 Platform B ------------walk------------
 ```
 
-Chaque lien représente une action.
+Each link represents an action.
 
 ```csharp
 public enum PlatformerNavAction
@@ -749,7 +750,7 @@ public enum PlatformerNavAction
 }
 ```
 
-Un lien contient :
+A link contains:
 
 ```csharp
 public sealed class PlatformerNavigationLink
@@ -765,46 +766,46 @@ public sealed class PlatformerNavigationLink
 
 ---
 
-## 7.3 Pathfinding platformer
+## 7.3 Platformer pathfinding
 
-Le pathfinding doit savoir si l’action est possible.
+The pathfinding must know whether the action is possible.
 
-Exemple :
+Example:
 
 ```text
-La plateforme B est-elle atteignable depuis A avec :
-- la hauteur de saut du personnage ?
-- sa vitesse horizontale ?
-- sa gravité ?
-- son dash ?
-- son wall jump ?
+Is platform B reachable from A with:
+- the character's jump height?
+- its horizontal speed?
+- its gravity?
+- its dash?
+- its wall jump?
 ```
 
-Donc le système de navigation platformer dépend fortement du CharacterController.
+The platformer navigation system therefore depends heavily on the CharacterController.
 
 ---
 
-# 8. Interaction avec le CharacterController
+# 8. Interaction with the CharacterController
 
-La navigation ne doit pas remplacer le CharacterController.
+Navigation must not replace the CharacterController.
 
-Le bon découpage est :
+The right split is:
 
 ```text
 NavigationAgent
-    -> calcule destination, requête et chemin
+    -> computes destination, query and path
 
 CharacterControllerNavigationDriverComponent
-    -> suit les waypoints et convertit en intention Vector2
+    -> follows the waypoints and converts them into a Vector2 intent
 
 CharacterController
-    -> applique le mouvement réel via SetMoveIntent + Update
+    -> applies the real movement via SetMoveIntent + Update
 
 AnimationController
-    -> joue l’animation adaptée
+    -> plays the matching animation
 ```
 
-## Exemple
+## Example
 
 ```csharp
 public sealed class NavigationAgentComponent : Component
@@ -824,25 +825,25 @@ public sealed class CharacterControllerNavigationDriverComponent : Component
 {
     public void SetPath(IReadOnlyList<Vector3> waypoints, float stoppingDistance = 0.1f)
     {
-        // suit les waypoints puis appelle CharacterControllerComponent.SetMoveIntent(Vector2)
+        // follows the waypoints then calls CharacterControllerComponent.SetMoveIntent(Vector2)
     }
 
     public void MoveTo(Vector3 destination, float stoppingDistance = 0.1f)
     {
-        // raccourci haut niveau pour une destination directe
+        // high-level shortcut for a direct destination
     }
 }
 ```
 
-Dans CasaEngine, le système de navigation donne donc un chemin au driver. Il n'appelle pas directement `CharacterControllerComponent.Move(...)`.
+In CasaEngine, the navigation system therefore gives a path to the driver. It does not call `CharacterControllerComponent.Move(...)` directly.
 
 ---
 
-# 9. Interaction avec l’animation
+# 9. Interaction with animation
 
-Le système de navigation fournit des informations.
+The navigation system provides information.
 
-Le système d’animation décide quoi jouer.
+The animation system decides what to play.
 
 ```csharp
 public sealed class NavigationAnimationData
@@ -855,7 +856,7 @@ public sealed class NavigationAnimationData
 }
 ```
 
-Exemples d’animations :
+Examples of animations:
 
 ```text
 Idle
@@ -871,11 +872,11 @@ DropDown
 
 ---
 
-# 10. Interaction avec les cutscenes
+# 10. Interaction with cutscenes
 
-Une cutscene peut vouloir contrôler un personnage.
+A cutscene may want to control a character.
 
-Il faut donc prévoir des modes de contrôle :
+Control modes must therefore be planned:
 
 ```csharp
 public enum CharacterControlMode
@@ -888,29 +889,29 @@ public enum CharacterControlMode
 }
 ```
 
-Exemple :
+Example:
 
 ```text
-Mode AI :
-    l’IA ou la navigation choisit une destination et pilote un driver
+AI mode:
+    the AI or the navigation chooses a destination and drives a driver
 
-Mode Script :
-    un script gameplay pilote temporairement le personnage
+Script mode:
+    a gameplay script temporarily drives the character
 
-Mode Cutscene :
-    un script impose position, vitesse ou animation
+Cutscene mode:
+    a script imposes position, speed or animation
 
-Mode Player :
-    l’input joueur contrôle le mouvement
+Player mode:
+    the player input controls the movement
 ```
 
-Le système de navigation doit pouvoir être suspendu :
+The navigation system must be able to be suspended:
 
 ```csharp
 navigationDriver.Cancel();
 ```
 
-Ou contrôlé par une cutscene :
+Or controlled by a cutscene:
 
 ```csharp
 navigationDriver.MoveTo(targetPosition);
@@ -918,26 +919,26 @@ navigationDriver.MoveTo(targetPosition);
 
 ---
 
-# 11. Débogage et visualisation éditeur
+# 11. Debugging and editor visualization
 
-Un système de navigation doit être visible dans l’éditeur.
+A navigation system must be visible in the editor.
 
-À afficher :
+To display:
 
 ```text
-NavMesh / grille navigable
-zones bloquées
-coûts de navigation
-destination de l’agent
-chemin courant
+NavMesh / navigable grid
+blocked areas
+navigation costs
+agent destination
+current path
 waypoints
 desired velocity
 local avoidance radius
 off-mesh links
-obstacles dynamiques
+dynamic obstacles
 ```
 
-Exemple de debug draw :
+Example of debug draw:
 
 ```csharp
 navigationDebug.DrawNavigationMap();
@@ -946,39 +947,39 @@ navigationDebug.DrawAgentDesiredVelocity(agent);
 navigationDebug.DrawNavigationLinks();
 ```
 
-Pour CasaEngine, ce debug draw doit utiliser les backends existants :
+For CasaEngine, this debug draw must use the existing backends:
 
 ```text
 Renderer2DComponent
-    -> grille TileMap, cellules visibles, coûts, chemin 2D
+    -> TileMap grid, visible cells, costs, 2D path
 
 Line3dRendererComponent
-    -> chemins 3D, liens, contours simples de NavMesh
+    -> 3D paths, links, simple NavMesh outlines
 ```
 
-Le debug navigation doit limiter le nombre de primitives par frame et culler par vue. Les renderers existants sont adaptés à un overlay de debug léger, mais pas à l'affichage permanent d'une grille complète ou d'une NavMesh dense sans budget.
+The navigation debug must limit the number of primitives per frame and cull by view. The existing renderers are suited to a light debug overlay, but not to the permanent display of a full grid or a dense NavMesh without a budget.
 
 ---
 
-# 12. V1 - Noyau simple et testable
+# 12. V1 - Simple and testable core
 
-## Objectif
+## Goal
 
-La V1 doit être petite, robuste et utilisable rapidement.
+V1 must be small, robust and quickly usable.
 
-Elle doit permettre :
+It must make it possible to:
 
-- de faire se déplacer un personnage vers une destination ;
-- de calculer un chemin en 2D TileMap ;
-- de séparer navigation et CharacterController ;
-- de visualiser le chemin en debug ;
-- de tester facilement le système.
+- move a character toward a destination;
+- compute a path in a 2D TileMap;
+- separate navigation and CharacterController;
+- visualize the path in debug;
+- test the system easily.
 
 ---
 
-## Périmètre V1
+## V1 scope
 
-### Inclus
+### Included
 
 ```text
 NavigationAgentComponent
@@ -988,24 +989,24 @@ GridPathfinder2D
 NavigationPath
 NavigationQuery
 Navigation debug draw via Renderer2DComponent / Line3dRendererComponent
-Intégration CharacterController via CharacterControllerNavigationDriverComponent
+CharacterController integration via CharacterControllerNavigationDriverComponent
 ```
 
-### Non inclus
+### Not included
 
 ```text
-NavMesh 3D
-Avoidance complexe
+3D NavMesh
+Complex avoidance
 Crowd simulation
-Rebuild dynamique avancé
-Platformer navigation avancée
+Advanced dynamic rebuild
+Advanced platformer navigation
 Streaming
 Multithreading
 ```
 
 ---
 
-## Classes V1 proposées
+## Proposed V1 classes
 
 ```csharp
 public interface INavigationMap
@@ -1040,7 +1041,7 @@ public sealed class NavigationGrid2D : INavigationMap
         NavigationQuery query,
         out NavigationPath path)
     {
-        // GridPathfinder2D dédié à la TileMap, pas PathPlanner<T>
+        // GridPathfinder2D dedicated to the TileMap, not PathPlanner<T>
     }
 
     public Vector3 ProjectToNavigation(Vector3 position)
@@ -1085,23 +1086,23 @@ public sealed class NavigationQuery
 
 ---
 
-## Update V1
+## V1 update
 
 ```text
-1. Si l’agent a une destination et pas de chemin :
-       calculer un chemin
+1. If the agent has a destination and no path:
+       compute a path
 
-2. Si un chemin est trouvé :
-    stocker le chemin dans l’agent
+2. If a path is found:
+    store the path in the agent
 
-3. Envoyer les waypoints au CharacterControllerNavigationDriverComponent
+3. Send the waypoints to the CharacterControllerNavigationDriverComponent
 
-4. Le driver suit les waypoints et produit SetMoveIntent(Vector2)
+4. The driver follows the waypoints and produces SetMoveIntent(Vector2)
 
-5. Le CharacterController applique le mouvement dans son Update
+5. The CharacterController applies the movement in its Update
 ```
 
-Pseudo-code :
+Pseudo-code:
 
 ```csharp
 public void UpdateAgent(NavigationAgentComponent agent)
@@ -1134,83 +1135,83 @@ public void UpdateAgent(NavigationAgentComponent agent)
 
 ---
 
-## V1 pour CasaEngine
+## V1 for CasaEngine
 
-Pour CasaEngine, la V1 recommandée serait :
+For CasaEngine, the recommended V1 would be:
 
 ```text
-TileMapData + couche navigation explicite -> NavigationGrid2D
+TileMapData + explicit navigation layer -> NavigationGrid2D
 NavigationGrid2D -> GridPathfinder2D -> NavigationPath
 World -> NavigationSystem
 NavigationSystem -> CharacterControllerNavigationDriverComponent.SetPath(...)
 CharacterControllerNavigationDriverComponent -> CharacterControllerComponent.SetMoveIntent(Vector2)
-Renderer2DComponent / Line3dRendererComponent -> affiche chemin, grille et liens
+Renderer2DComponent / Line3dRendererComponent -> displays path, grid and links
 ```
 
-### Pourquoi commencer par la 2D ?
+### Why start with 2D?
 
-Parce que :
+Because:
 
-- c’est plus simple à tester ;
-- ça s’intègre bien avec les TileMaps ;
-- A* est stable et facile à valider ;
-- cela impose déjà la bonne architecture ;
-- la séparation Navigation / CharacterController sera réutilisable en 3D.
-
----
-
-# 13. V2 - Système moteur moderne
-
-## Objectif
-
-La V2 transforme le noyau V1 en vrai système utilisable dans un jeu plus complexe.
-
-Elle ajoute :
-
-- agents multiples ;
-- coûts de navigation ;
-- couches de navigation ;
-- obstacles dynamiques simples ;
-- recalcul de chemin ;
-- path smoothing ;
-- off-mesh links simples ;
-- debug éditeur plus complet ;
-- premières bases 3D.
+- it is simpler to test;
+- it fits well with TileMaps;
+- A* is stable and easy to validate;
+- it already imposes the right architecture;
+- the Navigation / CharacterController separation will be reusable in 3D.
 
 ---
 
-## Périmètre V2
+# 13. V2 - Modern engine system
 
-### Inclus
+## Goal
+
+V2 turns the V1 core into a real system usable in a more complex game.
+
+It adds:
+
+- multiple agents;
+- navigation costs;
+- navigation layers;
+- simple dynamic obstacles;
+- path recomputation;
+- path smoothing;
+- simple off-mesh links;
+- fuller editor debug;
+- first 3D foundations.
+
+---
+
+## V2 scope
+
+### Included
 
 ```text
 Navigation layers
 Area costs
 Multiple agent types
 Path smoothing
-Dynamic obstacles simples
-Repath automatique
+Simple dynamic obstacles
+Automatic repath
 Off-mesh links
-Navigation polygons 2D optionnels
-Début NavMesh 3D manuel ou importé
-Debug avancé
+Optional 2D navigation polygons
+Start of a manual or imported 3D NavMesh
+Advanced debug
 ```
 
-### Non inclus
+### Not included
 
 ```text
-Crowd simulation avancée
-Streaming NavMesh
+Advanced crowd simulation
+NavMesh streaming
 Async jobs
-Génération Recast complète
-Navigation hiérarchique
+Full Recast generation
+Hierarchical navigation
 ```
 
 ---
 
 ## Navigation layers
 
-Chaque agent peut avoir un masque de navigation.
+Each agent can have a navigation mask.
 
 ```csharp
 [Flags]
@@ -1226,19 +1227,19 @@ public enum NavigationLayerMask
 }
 ```
 
-Exemple :
+Example:
 
 ```text
-Humain :
+Human:
     Ground, Door
 
-Poisson :
+Fish:
     Water
 
-Fantôme :
+Ghost:
     Ground, Door, Dangerous
 
-Volant :
+Flying:
     Flying
 ```
 
@@ -1246,7 +1247,7 @@ Volant :
 
 ## Area costs
 
-Chaque zone peut avoir un coût.
+Each area can have a cost.
 
 ```csharp
 public sealed class NavigationArea
@@ -1256,7 +1257,7 @@ public sealed class NavigationArea
 }
 ```
 
-Le pathfinding doit intégrer ce coût dans A*.
+The pathfinding must integrate this cost into A*.
 
 ```text
 cost = movementCost * areaCost
@@ -1264,17 +1265,17 @@ cost = movementCost * areaCost
 
 ---
 
-## Obstacles dynamiques simples
+## Simple dynamic obstacles
 
-Un obstacle dynamique peut temporairement bloquer des cellules.
+A dynamic obstacle can temporarily block cells.
 
-Exemples :
+Examples:
 
-- caisse poussée ;
-- porte fermée ;
-- personnage bloquant un passage ;
-- élément destructible ;
-- pont activé/désactivé.
+- a pushed crate;
+- a closed door;
+- a character blocking a passage;
+- a destructible element;
+- a bridge activated/deactivated.
 
 ```csharp
 public sealed class DynamicNavigationObstacleComponent : Component
@@ -1285,31 +1286,31 @@ public sealed class DynamicNavigationObstacleComponent : Component
 }
 ```
 
-En V2, on peut rester simple :
+In V2, it can stay simple:
 
 ```text
-TileMap/Grid :
-    marquer des cellules comme bloquées ou coûteuses
+TileMap/Grid:
+    mark cells as blocked or costly
 
-NavMesh :
-    marquer une zone comme temporairement interdite
+NavMesh:
+    mark an area as temporarily forbidden
 ```
 
 ---
 
-## Repath automatique
+## Automatic repath
 
-Un agent doit pouvoir recalculer son chemin si :
+An agent must be able to recompute its path if:
 
 ```text
-sa destination change
-son chemin est bloqué
-il est poussé hors du chemin
-un obstacle dynamique apparaît
-il n’avance plus depuis un certain temps
+its destination changes
+its path is blocked
+it is pushed off the path
+a dynamic obstacle appears
+it has not advanced for a certain time
 ```
 
-Exemple :
+Example:
 
 ```csharp
 public sealed class NavigationAgentComponent : Component
@@ -1324,19 +1325,19 @@ public sealed class NavigationAgentComponent : Component
 
 ## Path smoothing
 
-En V2, il faut éviter que les agents suivent mécaniquement chaque cellule.
+In V2, agents must be prevented from mechanically following every cell.
 
-Pour une grille :
+For a grid:
 
 ```text
-A* produit :
+A* produces:
 [0,0] [1,0] [2,0] [3,1] [4,2]
 
-Smoothing produit :
+Smoothing produces:
 [0,0] [2,0] [4,2]
 ```
 
-Avec line-of-sight :
+With line-of-sight:
 
 ```csharp
 if (HasLineOfSight(pointA, pointC))
@@ -1347,9 +1348,9 @@ if (HasLineOfSight(pointA, pointC))
 
 ---
 
-## Off-mesh links V2
+## V2 off-mesh links
 
-En V2, on peut ajouter des liens simples :
+In V2, simple links can be added:
 
 ```csharp
 public sealed class NavigationLinkComponent : Component
@@ -1362,7 +1363,7 @@ public sealed class NavigationLinkComponent : Component
 }
 ```
 
-Exemples :
+Examples:
 
 ```text
 DoorLink
@@ -1371,7 +1372,7 @@ LadderLink
 TeleportLink
 ```
 
-Le chemin peut contenir des segments spéciaux :
+The path can contain special segments:
 
 ```csharp
 public enum NavigationPathSegmentType
@@ -1383,132 +1384,132 @@ public enum NavigationPathSegmentType
 
 ---
 
-## Navigation polygons 2D
+## 2D navigation polygons
 
-Pour la V2, tu peux ajouter un système de polygones 2D manuel.
+For V2, you can add a manual 2D polygon system.
 
 ```text
-L’éditeur permet de dessiner une région navigable.
-Le pathfinding utilise un graphe de polygones.
+The editor makes it possible to draw a navigable region.
+The pathfinding uses a polygon graph.
 ```
 
-Cela permet de supporter les jeux 2D top-down non basés sur une grille.
+This makes it possible to support 2D top-down games that are not based on a grid.
 
 ---
 
-## Début de NavMesh 3D
+## Start of the 3D NavMesh
 
-Pour la V2, deux options :
+For V2, two options:
 
-### Option A : NavMesh manuelle
+### Option A: manual NavMesh
 
-L’éditeur permet de placer des polygones de navigation.
+The editor makes it possible to place navigation polygons.
 
-Avantages :
+Advantages:
 
-- simple ;
-- contrôlable ;
-- pas besoin de génération automatique ;
-- suffisant pour prototypes.
+- simple;
+- controllable;
+- no need for automatic generation;
+- enough for prototypes.
 
-Inconvénients :
+Drawbacks:
 
-- pas adapté aux grands mondes ;
-- fastidieux à maintenir.
+- not suited to large worlds;
+- tedious to maintain.
 
-### Option B : importer une NavMesh
+### Option B: import a NavMesh
 
-Importer une NavMesh depuis un outil externe.
+Import a NavMesh from an external tool.
 
-Avantages :
+Advantages:
 
-- évite d’écrire tout de suite un générateur ;
-- permet de tester l’architecture 3D.
+- avoids writing a generator right away;
+- makes it possible to test the 3D architecture.
 
-Inconvénients :
+Drawbacks:
 
-- dépend d’un pipeline externe ;
-- moins intégré à l’éditeur.
+- depends on an external pipeline;
+- less integrated into the editor.
 
 ---
 
-## Debug V2
+## V2 debug
 
-À afficher :
+To display:
 
 ```text
 Grid / NavMesh
-coûts de navigation
+navigation costs
 layers
-chemins calculés
-waypoints après smoothing
+computed paths
+waypoints after smoothing
 destination
-vitesse souhaitée
-obstacles dynamiques
+desired speed
+dynamic obstacles
 links
-état de chaque agent
+state of each agent
 ```
 
 ---
 
-# 14. V3 - Système avancé proche moteur professionnel
+# 14. V3 - Advanced system close to a professional engine
 
-## Objectif
+## Goal
 
-La V3 vise un système proche des moteurs modernes avancés.
+V3 aims at a system close to advanced modern engines.
 
-Elle ajoute :
+It adds:
 
-- NavMesh 3D générée automatiquement ;
-- tuilage de NavMesh ;
-- streaming ;
-- rebuild partiel ;
-- crowd simulation ;
-- pathfinding asynchrone ;
-- navigation hiérarchique ;
-- smart objects ;
-- intégration avancée cutscene/gameplay/animation.
+- automatically generated 3D NavMesh;
+- NavMesh tiling;
+- streaming;
+- partial rebuild;
+- crowd simulation;
+- asynchronous pathfinding;
+- hierarchical navigation;
+- smart objects;
+- advanced cutscene/gameplay/animation integration.
 
 ---
 
-## Périmètre V3
+## V3 scope
 
-### Inclus
+### Included
 
 ```text
-Recast/Detour ou équivalent
-NavMesh tiled
-Rebuild partiel
-Streaming de navigation
+Recast/Detour or equivalent
+Tiled NavMesh
+Partial rebuild
+Navigation streaming
 Crowd simulation
-Local avoidance avancée
+Advanced local avoidance
 Async pathfinding
 Hierarchical pathfinding
 Smart navigation links
 Smart objects
-Navigation editor avancé
+Advanced navigation editor
 ```
 
 ---
 
-## Génération automatique de NavMesh
+## Automatic NavMesh generation
 
-Le moteur analyse :
+The engine analyzes:
 
 ```text
-géométrie statique
+static geometry
 colliders
-pentes
-hauteurs de marche
+slopes
+step heights
 obstacles
-volumes d’exclusion
-volumes de coût
-types d’agents
+exclusion volumes
+cost volumes
+agent types
 ```
 
-Puis il génère automatiquement une NavMesh.
+Then it generates a NavMesh automatically.
 
-Pipeline :
+Pipeline:
 
 ```text
 Scene geometry
@@ -1530,11 +1531,11 @@ Runtime navigation data
 
 ---
 
-## NavMesh tiled
+## Tiled NavMesh
 
-Pour les grands mondes, il ne faut pas une seule grosse NavMesh.
+For large worlds, a single big NavMesh is not suitable.
 
-Il faut découper la navigation en tuiles.
+The navigation must be split into tiles.
 
 ```text
 +----+----+----+
@@ -1546,36 +1547,36 @@ Il faut découper la navigation en tuiles.
 +----+----+----+
 ```
 
-Avantages :
+Advantages:
 
-- rebuild partiel ;
-- streaming ;
-- meilleure mémoire ;
-- génération parallèle ;
-- chargement/déchargement par zone.
+- partial rebuild;
+- streaming;
+- better memory use;
+- parallel generation;
+- loading/unloading per area.
 
 ---
 
-## Rebuild partiel
+## Partial rebuild
 
-Si une partie du monde change, il faut recalculer seulement les tuiles affectées.
+If a part of the world changes, only the affected tiles must be recomputed.
 
-Exemple :
+Example:
 
 ```text
-Un pont s’effondre
-    -> seules les tuiles proches du pont sont rebakées
+A bridge collapses
+    -> only the tiles near the bridge are rebaked
 ```
 
-Pas tout le monde.
+Not the whole world.
 
 ---
 
-## Pathfinding asynchrone
+## Asynchronous pathfinding
 
-Dans un jeu moderne, le pathfinding de nombreux agents ne doit pas bloquer la frame.
+In a modern game, the pathfinding of many agents must not block the frame.
 
-Il faut un système de requêtes :
+A request system is needed:
 
 ```csharp
 public sealed class NavigationPathRequest
@@ -1587,7 +1588,7 @@ public sealed class NavigationPathRequest
 }
 ```
 
-Pipeline :
+Pipeline:
 
 ```text
 Game thread
@@ -1602,70 +1603,70 @@ Game thread
 
 ---
 
-## Navigation hiérarchique
+## Hierarchical navigation
 
-Pour les grands mondes, A* direct peut être trop coûteux.
+For large worlds, direct A* can be too costly.
 
-On peut utiliser une navigation hiérarchique :
+Hierarchical navigation can be used:
 
 ```text
-Niveau local :
+Local level:
     tiles / polys
 
-Niveau régional :
+Regional level:
     rooms / sectors
 
-Niveau global :
+Global level:
     zones / chunks
 ```
 
-Le moteur cherche d’abord un chemin global, puis détaille localement.
+The engine first looks for a global path, then details it locally.
 
 ---
 
 ## Crowd simulation
 
-La V3 peut intégrer une vraie simulation de foule.
+V3 can integrate a real crowd simulation.
 
-Objectifs :
+Goals:
 
-- éviter les collisions entre agents ;
-- maintenir un flux naturel ;
-- éviter les blocages ;
-- gérer des groupes ;
-- gérer des priorités.
+- avoid collisions between agents;
+- maintain a natural flow;
+- avoid blockages;
+- handle groups;
+- handle priorities.
 
-Exemples :
+Examples:
 
 ```text
-Agent rapide contourne agent lent
-Garde prioritaire pousse foule
-Groupe conserve une formation
-PNJ évitent le joueur
+A fast agent goes around a slow agent
+A priority guard pushes through the crowd
+A group keeps a formation
+NPCs avoid the player
 ```
 
 ---
 
 ## Smart Objects
 
-Les moteurs modernes ne se limitent pas à une NavMesh.
+Modern engines do not limit themselves to a NavMesh.
 
-Ils utilisent des objets interactifs de navigation.
+They use interactive navigation objects.
 
-Exemples :
+Examples:
 
 ```text
-porte
-échelle
-couverture
-chaise
-bouton
-véhicule
-ascenseur
-point de saut
+door
+ladder
+cover
+chair
+button
+vehicle
+elevator
+jump point
 ```
 
-Un Smart Object décrit :
+A Smart Object describes:
 
 ```csharp
 public sealed class SmartObjectNavigationEntry
@@ -1678,53 +1679,53 @@ public sealed class SmartObjectNavigationEntry
 }
 ```
 
-Exemple :
+Example:
 
 ```text
-L’IA veut aller dans une pièce.
-Le chemin contient une porte.
-La porte est un Smart Object.
-L’IA réserve la porte, joue l’animation, l’ouvre, passe, puis libère la porte.
+The AI wants to go into a room.
+The path contains a door.
+The door is a Smart Object.
+The AI reserves the door, plays the animation, opens it, goes through, then releases the door.
 ```
 
 ---
 
-## Intégration avancée animation
+## Advanced animation integration
 
-En V3, les animations peuvent contrôler le mouvement.
+In V3, animations can control the movement.
 
-C’est le cas avec le root motion.
+This is the case with root motion.
 
-Dans ce cas :
+In this case:
 
 ```text
 Navigation
-    -> propose une trajectoire
+    -> proposes a trajectory
 
 Animation
-    -> produit le déplacement réel
+    -> produces the real movement
 
 CharacterController
-    -> valide collision et position
+    -> validates collision and position
 
 Navigation
-    -> corrige progressivement
+    -> corrects progressively
 ```
 
-C’est utile pour :
+This is useful for:
 
-- attaques ;
-- sauts ;
-- esquives ;
-- interactions ;
-- cinématiques ;
-- déplacements réalistes.
+- attacks;
+- jumps;
+- dodges;
+- interactions;
+- cinematics;
+- realistic movements.
 
 ---
 
-## Intégration avancée cutscene
+## Advanced cutscene integration
 
-En V3, une cutscene peut demander :
+In V3, a cutscene can request:
 
 ```text
 MoveTo
@@ -1735,7 +1736,7 @@ FollowSpline
 WaitUntilReached
 ```
 
-Exemple :
+Example:
 
 ```csharp
 cutscene.Sequence(
@@ -1748,92 +1749,92 @@ cutscene.Sequence(
 
 ---
 
-# 15. Roadmap recommandée pour CasaEngine
+# 15. Recommended roadmap for CasaEngine
 
-## V1 recommandée
+## Recommended V1
 
-Commencer par :
+Start with:
 
 ```text
-Couche TileMap navigation explicite
+Explicit TileMap navigation layer
 NavigationGrid2D
 GridPathfinder2D
 NavigationPath / NavigationQuery
 NavigationSystem
 CharacterControllerNavigationDriverComponent
-Debug draw Renderer2DComponent / Line3dRendererComponent
+Renderer2DComponent / Line3dRendererComponent debug draw
 ```
 
-Priorité :
+Priority:
 
 ```text
-1. Stockage TileMap navigation explicite
-2. Tests unitaires grille, coûts, diagonales et chemin impossible
-3. Pathfinding grille dédié, sans PathPlanner<T>
-4. Intégration CharacterController via driver
-5. Debug visuel avec budget de primitives
+1. Explicit TileMap navigation storage
+2. Unit tests for grid, costs, diagonals and impossible path
+3. Dedicated grid pathfinding, without PathPlanner<T>
+4. CharacterController integration via driver
+5. Visual debug with a primitive budget
 ```
 
 ---
 
-## V2 recommandée
+## Recommended V2
 
-Ajouter ensuite :
+Then add:
 
 ```text
 Navigation layers
 Area costs
-Obstacles dynamiques
+Dynamic obstacles
 Repath
 Path smoothing
 Off-mesh links
-Navigation polygons 2D
-NavMesh 3D manuelle ou importée
+2D navigation polygons
+Manual or imported 3D NavMesh
 ```
 
-Priorité :
+Priority:
 
 ```text
-1. Agents différents
-2. Coûts et layers
-3. Obstacles dynamiques simples
-4. Repath robuste
-5. Liens spéciaux
+1. Different agents
+2. Costs and layers
+3. Simple dynamic obstacles
+4. Robust repath
+5. Special links
 ```
 
 ---
 
-## V3 recommandée
+## Recommended V3
 
-Ajouter plus tard :
+Add later:
 
 ```text
-Recast/Detour ou équivalent
-NavMesh 3D automatique
+Recast/Detour or equivalent
+Automatic 3D NavMesh
 Tiled NavMesh
 Async pathfinding
 Crowd simulation
 Smart objects
 Streaming
-Navigation editor avancé
+Advanced navigation editor
 ```
 
-Priorité :
+Priority:
 
 ```text
-1. Génération automatique NavMesh
-2. Tuilage
-3. Rebuild partiel
-4. Jobs async
+1. Automatic NavMesh generation
+2. Tiling
+3. Partial rebuild
+4. Async jobs
 5. Crowd
 6. Smart objects
 ```
 
 ---
 
-# 16. Résumé final
+# 16. Final summary
 
-## Monde 3D
+## 3D world
 
 ```text
 NavMesh
@@ -1844,41 +1845,41 @@ NavMesh
 + CharacterController
 ```
 
-## Monde 2D TileMap
+## 2D TileMap world
 
 ```text
 NavigationGrid2D
 + A*
-+ coûts par tile
++ costs per tile
 + layers
-+ obstacles dynamiques
++ dynamic obstacles
 ```
 
-## Monde 2D top-down libre
+## Free 2D top-down world
 
 ```text
 Navigation polygons
-+ pathfinding polygonal
++ polygonal pathfinding
 + smoothing
 + avoidance
 ```
 
-## Monde 2D platformer
+## 2D platformer world
 
 ```text
-Graphe de plateformes
-+ actions de navigation
-+ validation selon les capacités du personnage
+Platform graph
++ navigation actions
++ validation according to the character's abilities
 ```
 
-## Règle principale
+## Main rule
 
 ```text
-La navigation calcule une intention.
-Le CharacterController applique le mouvement réel.
-L’animation reflète ou pilote ce mouvement.
+Navigation computes an intention.
+The CharacterController applies the real movement.
+Animation reflects or drives this movement.
 ```
 
-C’est cette séparation qui permet d’avoir un système robuste, extensible et compatible avec le gameplay, la physique, l’animation et les cutscenes.
+This separation is what makes it possible to have a system that is robust, extensible and compatible with gameplay, physics, animation and cutscenes.
 
 Decisions: see [ADR-0023](../decisions/0023-navigation-v1-on-tilemap-grids.md).

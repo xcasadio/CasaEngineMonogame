@@ -134,7 +134,7 @@ public sealed class CharacterMotionWalkMeshTests
             world.CharacterMotion.Update(FrameTime.FromElapsedTime(0.25f, frame));
         }
 
-        var before = GC.GetAllocatedBytesForCurrentThread();
+        var before = AllocationWindow.Start();
         for (var frame = 9; frame <= 1000; frame++)
         {
             world.CharacterMotion.Update(FrameTime.FromElapsedTime(0.25f, frame));

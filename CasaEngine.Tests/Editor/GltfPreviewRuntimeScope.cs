@@ -1,11 +1,13 @@
 using System.Reflection;
 using System.Runtime.CompilerServices;
+using CasaEngine.EditorServices;
 using CasaEngine.Framework.Application;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Rendering.Models;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using Microsoft.Xna.Framework.Graphics;
+using Newtonsoft.Json.Linq;
 using Xunit;
 using World = CasaEngine.Framework.Scene.World.World;
 
@@ -26,6 +28,7 @@ internal sealed class GltfPreviewRuntimeScope : IDisposable
     private const string ModelFile = "quad.model";
 
     private readonly string _folder;
+    private readonly Dictionary<Guid, AssetInfo> _infos;
 
     public GltfPreviewRuntimeScope(GraphicsDevice device)
     {
@@ -39,7 +42,7 @@ internal sealed class GltfPreviewRuntimeScope : IDisposable
             }
             """);
 
-        var infos = new Dictionary<Guid, AssetInfo>
+        _infos = new Dictionary<Guid, AssetInfo>
         {
             [GlbId] = new AssetInfo(GlbId) { Name = "quad", FileName = GlbFile },
             [ModelId] = new AssetInfo(ModelId) { Name = "quad-model", FileName = ModelFile },
@@ -47,7 +50,7 @@ internal sealed class GltfPreviewRuntimeScope : IDisposable
 
         Content = new AssetContentManager
         {
-            RuntimeContext = new EngineRuntimeContext(null, _folder, id => infos.GetValueOrDefault(id)),
+            RuntimeContext = new EngineRuntimeContext(null, _folder, id => _infos.GetValueOrDefault(id)),
         };
         if (device != null)
         {
@@ -73,6 +76,17 @@ internal sealed class GltfPreviewRuntimeScope : IDisposable
     public CasaEngineGame Game { get; }
 
     public World World { get; }
+
+    public Guid SaveEntity(Entity entity)
+    {
+        var id = Guid.NewGuid();
+        string fileName = $"entity-{id:N}.entity";
+        var document = new JObject();
+        EditorEntityJsonSerializer.SaveEntity(entity, document);
+        File.WriteAllText(Path.Combine(_folder, fileName), document.ToString());
+        _infos[id] = new AssetInfo(id) { Name = entity.Name, FileName = fileName };
+        return id;
+    }
 
     /// <summary>Attaches <paramref name="component"/> as the root of a new entity of <see cref="World"/>.</summary>
     public Entity Attach(SkinnedMeshComponent component)

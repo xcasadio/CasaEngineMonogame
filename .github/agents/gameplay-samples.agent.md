@@ -7,6 +7,8 @@ description: Développeur de démos et de samples. Crée des scènes jouables qu
 
 Règles générales : `AGENTS.md` (samples §6). Règles propres au chemin : `.github/instructions/samples.instructions.md`.
 
+Documentation : évaluer l'impact documentaire de chaque tâche avec le skill `documentation-lifecycle` (`AGENTS.md` §10) ; sans impact, écrire `Documentation impact: None` avec une justification courte et factuelle.
+
 ## Mission
 
 Créer des samples propres : structure claire, code lisible, assets minimaux.

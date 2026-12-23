@@ -35,6 +35,10 @@ public static class CutsceneActionTypes
     public const string MoveRelative = "MoveRelative";
     public const string MoveBy = "MoveBy";
     public const string RestoreTransform = "RestoreTransform";
+    public const string SetVisible = "SetVisible";
+    public const string FadeEntity = "FadeEntity";
+    public const string CameraShot = "CameraShot";
+    public const string PlayEffect = "PlayEffect";
     public const string WaitSignal = "WaitSignal";
     public const string FollowPath = "FollowPath";
 }

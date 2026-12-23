@@ -338,12 +338,17 @@ public sealed class CharacterControllerSettings
         {
             throw new InvalidOperationException("Character controller max passes must be at least 1.");
         }
-        if (!Enum.IsDefined(FieldMoveMode))
+        // Explicit members, not Enum.IsDefined, for both enumerations: Validate runs at every step, and Enum.IsDefined
+        // allocates on its first call after each GC (240 bytes measured on .NET 9).
+        if (FieldMoveMode != CharacterFieldMoveMode.Footprint
+            && FieldMoveMode != CharacterFieldMoveMode.TriangleMover
+            && FieldMoveMode != CharacterFieldMoveMode.HeadingDeflect)
         {
             throw new InvalidOperationException($"Character controller field move mode {(int)FieldMoveMode} is unknown.");
         }
 
-        if (!Enum.IsDefined(FieldGroundSelection))
+        if (FieldGroundSelection != CharacterFieldGroundSelection.AtOrBelowProbe
+            && FieldGroundSelection != CharacterFieldGroundSelection.NearestToFoot)
         {
             throw new InvalidOperationException($"Character controller field ground selection {(int)FieldGroundSelection} is unknown.");
         }
