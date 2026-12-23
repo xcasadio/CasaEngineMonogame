@@ -116,11 +116,12 @@ Fichiers partagés : `tasks.md` (chaque tâche ne modifie que ses lignes). Chaqu
   - Validation : fournisseur trouvé après l'enregistrement, absent après la désactivation ; build éditeur.
   - Commit : `feat(editor): let plugins register viewport handle providers`
 
-- [ ] ⏳ 2.6 Lire les types de composants des commandes distantes à chaque appel, par `ElementFactory.GetDerivedTypesFrom<EntityComponent>()`, au lieu d'une table calculée une seule fois. Tâche ajoutée le 2026-12-23 : trouvée en vérifiant 1.6. La table actuelle retient l'ancien contexte et rend l'ancien type après un rechargement.
+- [x] ✅ 2.6 Lire les types de composants des commandes distantes à chaque appel, par `ElementFactory.GetDerivedTypesFrom<EntityComponent>()`, au lieu d'une table calculée une seule fois. Tâche ajoutée le 2026-12-23 : trouvée en vérifiant 1.6. La table actuelle retient l'ancien contexte et rend l'ancien type après un rechargement.
   - Dépend de : rien. Avant 4.3.
   - Fichiers : `CasaEngine.Editor/Runtime/EditorWorldOperations.cs`, `CasaEngine.Tests/Editor/EditorWorldOperationsComponentTypesTests.cs`.
   - Validation : même ensemble qu'avant sans plugin ; nom résolu vers le nouveau type après un rechargement ; ancien contexte collecté ; build éditeur.
   - Commit : `fix(editor): resolve remote component types after a script reload`
+  > Validation (2026-12-23) : builds jeu et éditeur sans erreur ; ensemble et ordre identiques à l'ancienne règle sans plugin, nom rendu avec le nouveau type après un rechargement, ancien contexte collecté ; tests `Editor.Remote` et `EditorWorldOperations` verts. Aucune modification de ce fichier par E3 à cette date.
 
 ## 3. Services d'édition
 
