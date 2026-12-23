@@ -1,8 +1,8 @@
 # ADR-0411: Every screen can follow the design scale of its view
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-12-23
-- **Source**: this chantier: [openspec/changes/add-dialogue-continue-and-code-screen-ui-scale](../../openspec/changes/add-dialogue-continue-and-code-screen-ui-scale/design.md), branch `chantier/dialogue-continue-and-ui-scale` (O1 to O9 of `design.md` approved by the author with their recommendations on 2026-12-23), design decisions 5 and 6.
+- **Source**: this chantier: [openspec/changes/add-dialogue-continue-and-code-screen-ui-scale](../../openspec/changes/add-dialogue-continue-and-code-screen-ui-scale/design.md), branch `chantier/dialogue-continue-and-ui-scale` (O1 to O9 of `design.md` approved by the author with their recommendations on 2026-12-23), design decisions 5 and 6. Accepted by the author on 2026-12-23 after the demo captures ("recette ok echelle ui").
 
 ## Context
 
