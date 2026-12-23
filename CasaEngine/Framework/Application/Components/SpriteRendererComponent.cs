@@ -74,6 +74,11 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
         // that the parts of a turned sprite share the z of the sprite. Assigned on every entry, like DrawOrder.
         public float SortZ;
 
+        // ADR-0391: a part of a turned sprite, given to the shader in the space of the view. The product of the world and view
+        // matrices is then made here: made in the shader, its rounding far from the origin of the world gives two parts of one
+        // plane depths that are further apart than the step that separates them. Assigned on every entry, like DrawOrder.
+        public bool InViewSpace;
+
         // ADR-0170: an entry without a sort key that blends over what lies behind it. It is drawn after every other entry
         // without a sort key, the farthest first, testing depth without writing it. Assigned on every entry, like DrawOrder.
         public bool Translucent;
@@ -420,6 +425,9 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
         var viewProjection = view * projection;
         var screenTexelFramePosed = false;
 
+        // ADR-0391: true while the sprite effect holds the projection alone, for the entries given in the space of the view.
+        var currentInViewSpace = false;
+
         // ADR-0343: the same for the screen transition mask effect.
         var transitionMaskFramePosed = false;
 
@@ -544,7 +552,13 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
 
             _effect.Parameters["Texture"].SetValue(spriteDisplayData.Texture);
             _effect.Parameters["Color"].SetValue(ToShaderColor(spriteDisplayData.Color, spriteDisplayData.ColorScale));
-            _effect.Parameters["World"].SetValue(spriteDisplayData.WorldMatrix);
+            if (spriteDisplayData.InViewSpace != currentInViewSpace)
+            {
+                currentInViewSpace = spriteDisplayData.InViewSpace;
+                _effect.Parameters["ViewProj"].SetValue(currentInViewSpace ? projection : viewProjection);
+            }
+
+            _effect.Parameters["World"].SetValue(currentInViewSpace ? spriteDisplayData.WorldMatrix * view : spriteDisplayData.WorldMatrix);
             graphicsDevice.ScissorRectangle = spriteDisplayData.ScissorRectangle;
 
             for (var j = 0; j < _effect.CurrentTechnique.Passes.Count; j++)
@@ -565,6 +579,11 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
         if (previousTexelTechnique != null)
         {
             _screenTexelEffect.CurrentTechnique = previousTexelTechnique;
+        }
+
+        if (currentInViewSpace)
+        {
+            _effect.Parameters["ViewProj"].SetValue(viewProjection);
         }
 
         // Whatever is drawn next with the shared effect starts from the neutral window.
@@ -1102,6 +1121,7 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
         spriteDisplayData.Texture = texture;
         spriteDisplayData.WorldMatrix = Matrix.CreateTranslation(center.X, center.Y, z);
         spriteDisplayData.SortZ = z;
+        spriteDisplayData.InViewSpace = false;
         spriteDisplayData.ScreenTexelFromWorldMatrix = false;
         spriteDisplayData.ScissorRectangle = scissorRectangle;
         spriteDisplayData.SortKey = sortKey;
@@ -1632,7 +1652,7 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
     {
         DrawSprite(sprite.Texture.Resource, sprite.SpriteData.PositionInTexture, sprite.SpriteData.Origin, position, rotation, Vector2.One,
             color, 0f, effects, scissorRectangle, drawDebug, hasSortKey: false, RenderSortKey2D.Default,
-            hasWorldTransform: true, in worldTransform, drawOrder: drawOrder, sortZ: sortZ);
+            hasWorldTransform: true, in worldTransform, drawOrder: drawOrder, sortZ: sortZ, inViewSpace: true);
 
         DrawPartCollisions(sprite, position, in worldTransform, drawDebug);
     }
@@ -1649,17 +1669,17 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
         if (psxSemiTransparency == SpritePsxSemiTransparency.None)
         {
             DrawSprite(texture, spriteData.PositionInTexture, spriteData.Origin, position, rotation, Vector2.One, color, 0f, effects,
-                scissorRectangle, drawDebug, hasSortKey: true, in sortKey, hasWorldTransform: true, in worldTransform);
+                scissorRectangle, drawDebug, hasSortKey: true, in sortKey, hasWorldTransform: true, in worldTransform, inViewSpace: true);
         }
         else
         {
             var stpColor = psxSemiTransparency == SpritePsxSemiTransparency.Mode3 ? Mode3FrontColor : color;
             DrawSprite(texture, spriteData.PositionInTexture, spriteData.Origin, position, rotation, Vector2.One, color, 0f, effects,
                 scissorRectangle, drawDebug, hasSortKey: true, in sortKey, hasWorldTransform: true, in worldTransform,
-                blendMode: SpriteBlendMode.Opaque, alphaMin: OpaqueTexelsAlphaMin, alphaMax: OpaqueTexelsAlphaMax);
+                blendMode: SpriteBlendMode.Opaque, alphaMin: OpaqueTexelsAlphaMin, alphaMax: OpaqueTexelsAlphaMax, inViewSpace: true);
             DrawSprite(texture, spriteData.PositionInTexture, spriteData.Origin, position, rotation, Vector2.One, stpColor, 0f, effects,
                 scissorRectangle, false, hasSortKey: true, in sortKey, hasWorldTransform: true, in worldTransform,
-                blendMode: GetPsxBlendMode(psxSemiTransparency), alphaMin: StpTexelsAlphaMin, alphaMax: StpTexelsAlphaMax);
+                blendMode: GetPsxBlendMode(psxSemiTransparency), alphaMin: StpTexelsAlphaMin, alphaMax: StpTexelsAlphaMax, inViewSpace: true);
         }
 
         DrawPartCollisions(sprite, position, in worldTransform, drawDebug);
@@ -1739,6 +1759,7 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
         spriteDisplayData.WorldMatrix = Matrix.CreateTranslation(center);
         spriteDisplayData.QuadMatrix = spriteDisplayData.WorldMatrix;
         spriteDisplayData.SortZ = sortZ;
+        spriteDisplayData.InViewSpace = true;
         spriteDisplayData.ScissorRectangle = scissorRectangle;
         spriteDisplayData.SortKey = sortKey;
         spriteDisplayData.HasSortKey = hasSortKey;
@@ -1810,7 +1831,8 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
         Vector2 scale, Color color, float z, SpriteEffects effects, Rectangle scissorRectangle, bool drawDebug, bool hasSortKey, in RenderSortKey2D sortKey,
         bool hasWorldTransform = false, in Matrix worldTransform = default, SpriteBlendMode blendMode = SpriteBlendMode.Opaque, bool ignoresDepth = false,
         float alphaMin = NeutralAlphaMin, float alphaMax = NeutralAlphaMax, int drawOrder = 0, bool translucent = false,
-        float colorScale = 1f, object screenTexelOwner = null, float? sortZ = null, bool screenTexelFromWorldMatrix = false)
+        float colorScale = 1f, object screenTexelOwner = null, float? sortZ = null, bool screenTexelFromWorldMatrix = false,
+        bool inViewSpace = false)
     {
         if (texture2d == null)
         {
@@ -1857,6 +1879,7 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
         }
 
         spriteDisplayData.SortZ = sortZ ?? spriteDisplayData.WorldMatrix.Translation.Z;
+        spriteDisplayData.InViewSpace = inViewSpace;
         spriteDisplayData.ScreenTexelFromWorldMatrix = screenTexelFromWorldMatrix;
         spriteDisplayData.ScissorRectangle = scissorRectangle;
             spriteDisplayData.SortKey = sortKey;

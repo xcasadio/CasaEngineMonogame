@@ -55,4 +55,66 @@ internal static class SpriteOrientation
             normal.X, normal.Y, normal.Z, 0f,
             position.X, position.Y, position.Z, 1f);
     }
+
+    /// <summary>
+    /// The matrix that takes a point of the sprite of <paramref name="component"/> to the world, for any mode but
+    /// <see cref="SpriteOrientationMode.Planar"/>. Without a view, a sprite that faces the camera keeps the axes of the world.
+    /// </summary>
+    public static Matrix ComputePlane(SpriteOrientationMode mode, SceneComponent component, in RenderFrame? frame)
+    {
+        var world = component.WorldMatrixWithScale;
+        if (mode == SpriteOrientationMode.World)
+        {
+            return world;
+        }
+
+        if (frame is not { } view)
+        {
+            return Matrix.CreateScale(component.Scale) * Matrix.CreateTranslation(world.Translation);
+        }
+
+        var verticalAxis = component.Owner?.World?.VerticalAxis ?? Vector3.Up;
+        return ComputeFacingPlane(mode, world.Translation, component.Scale, new ViewBasis(view.View), verticalAxis);
+    }
+
+    /// <summary>
+    /// True when the viewer is on the visible side of the plane: the side a rectangle of this plane is drawn on by the culling
+    /// of the renderer, so a plane mirrored by its scale is seen from its other side.
+    /// </summary>
+    public static bool IsSeenFromTheFront(in Matrix plane, in ViewBasis view, in Matrix projection)
+    {
+        var normal = Vector3.Cross(new Vector3(plane.M11, plane.M12, plane.M13), new Vector3(plane.M21, plane.M22, plane.M23));
+        var toViewer = projection.M44 == 0f ? view.Position - plane.Translation : view.Backward;
+        return Vector3.Dot(normal, toViewer) > 0f;
+    }
+
+    /// <summary>
+    /// The offset, in texels, of the texture coordinates of a part with corners drawn in a plane of the world. The data of such
+    /// a part names the window of a mirrored axis one texel back (ADR-0068): the offset is 1 on an axis whose texels run to the
+    /// left or to the top, 0 on one whose texels run to the right or to the bottom, and in between when the part is turned.
+    /// </summary>
+    public static Vector2 ComputeCornerTexelOffset(Vector2 topLeft, Vector2 topRight, Vector2 bottomLeft, Vector2 bottomRight)
+    {
+        //  The sides of the quad, y down as the texels.
+        var alongU = topRight - topLeft + bottomRight - bottomLeft;
+        var alongV = bottomLeft - topLeft + bottomRight - topRight;
+        alongU.Y = -alongU.Y;
+        alongV.Y = -alongV.Y;
+        var determinant = alongU.X * alongV.Y - alongU.Y * alongV.X;
+        if (determinant == 0f)
+        {
+            return Vector2.Zero;
+        }
+
+        var sign = MathF.Sign(determinant);
+        return new Vector2(
+            ReversedPart(alongV.Y * sign, -alongV.X * sign),
+            ReversedPart(-alongU.Y * sign, alongU.X * sign));
+    }
+
+    //  0 for a gradient toward the right or the bottom, 1 for the left or the top.
+    private static float ReversedPart(float gradientX, float gradientY)
+    {
+        return 0.5f - 0.5f * (gradientX + gradientY) / (MathF.Abs(gradientX) + MathF.Abs(gradientY));
+    }
 }

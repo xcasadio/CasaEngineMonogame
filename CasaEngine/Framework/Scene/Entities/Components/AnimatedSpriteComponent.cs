@@ -8,6 +8,7 @@ using CasaEngine.Framework.Assets.Sprites;
 using CasaEngine.Framework.Application;
 using CasaEngine.Framework.Application.Components;
 using CasaEngine.Framework.Application.Components.Physics;
+using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.Rendering.Depth;
 using CasaEngine.Framework.Physics;
 using Microsoft.Xna.Framework;
@@ -64,6 +65,31 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
 
     public Color Color { get; set; }
     public SpriteEffects SpriteEffect { get; set; }
+
+    /// <summary>
+    /// How the sprite is turned when it is drawn (ADR-0391). <see cref="SpriteOrientationMode.Planar"/> by default: the
+    /// orientation of the component is ignored. The modes that face the camera are computed for each view, when it is drawn, and
+    /// change neither the transform of the component nor the collisions of the animation.
+    /// </summary>
+    public SpriteOrientationMode OrientationMode
+    {
+        get => _orientationMode;
+        set
+        {
+            if (!Enum.IsDefined(value))
+            {
+                throw new ArgumentOutOfRangeException(nameof(value), value, "Unknown sprite orientation mode.");
+            }
+
+            if (_orientationMode != value)
+            {
+                _orientationMode = value;
+                IsBoundingBoxDirty = true;
+            }
+        }
+    }
+
+    private SpriteOrientationMode _orientationMode = SpriteOrientationMode.Planar;
     public Animation2d CurrentAnimation { get; private set; }
     public bool IsPlaybackPaused { get; set; }
     public float CurrentAnimationTimeSeconds => _currentCompositionSampler?.CurrentTime ?? 0f;
@@ -111,6 +137,7 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
     {
         Color = other.Color;
         SpriteEffect = other.SpriteEffect;
+        _orientationMode = other._orientationMode;
         CurrentAnimation = other.CurrentAnimation;
         Animations.AddRange(other.Animations);
         _animationAssetIds.AddRange(other._animationAssetIds);
@@ -441,7 +468,14 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
         {
             if (_currentCompositionSampler != null && _currentCompositionSampler.RuntimeState.PartCount > 0)
             {
-                DrawComposedAnimation();
+                if (_orientationMode == SpriteOrientationMode.Planar)
+                {
+                    DrawComposedAnimation();
+                }
+                else
+                {
+                    SubmitOriented(_spriteRenderer.GraphicsDevice.ScissorRectangle);
+                }
             }
         }
     }
@@ -565,6 +599,94 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
             var zOrder = Position.Z - part.DrawOrder * 0.0001f - part.SourceIndex * 0.000001f;
             _spriteRenderer.DrawSprite(sprite, partPosition, part.Rotation, scale, Color, zOrder, spriteEffects);
         }
+    }
+
+    /// <summary>
+    /// Queues the parts in the plane of the sprite, for every mode but <see cref="SpriteOrientationMode.Planar"/> (ADR-0391).
+    /// The parts keep in the plane the place, the rotation, the flips and the corners they have in the planar mode. They share
+    /// one sort value, and each one is a very small step nearer to the viewer than the one before it, so that the draw order
+    /// holds at every angle.
+    /// </summary>
+    internal void SubmitOriented(Rectangle scissorRectangle)
+    {
+        var runtimeState = _currentCompositionSampler.RuntimeState;
+        var frame = Owner?.World?.CurrentRenderFrame;
+        var plane = SpriteOrientation.ComputePlane(_orientationMode, this, in frame);
+        var sortZ = plane.Translation.Z;
+        var baseSortKey = BuildComposedAnimationBaseSortKey();
+        var depthStep = default(SpriteDepthStep);
+        var drawsCorners = true;
+        if (frame is { } view)
+        {
+            var basis = new ViewBasis(view.View);
+            depthStep = new SpriteDepthStep(in basis, view.Projection, plane.Translation);
+            drawsCorners = SpriteOrientation.IsSeenFromTheFront(in plane, in basis, view.Projection);
+        }
+
+        var rank = 0;
+        for (var drawIndex = 0; drawIndex < runtimeState.DrawPartIndices.Count; drawIndex++)
+        {
+            var part = runtimeState.Parts[runtimeState.DrawPartIndices[drawIndex]];
+            if (!part.Visible)
+            {
+                continue;
+            }
+
+            if (!_spriteById.TryGetValue(part.SpriteId, out var sprite))
+            {
+                Logs.WriteError($"AnimatedSpriteComponent : the sprite of the composed part '{part.PartId}' doesn't exist '{part.SpriteId}'");
+                continue;
+            }
+
+            var partPlane = frame.HasValue ? depthStep.Apply(in plane, rank) : plane;
+            rank++;
+
+            if (part.HasCorners)
+            {
+                //  The renderer draws a quad on both sides, since its corners may mirror it: the plane decides instead.
+                if (drawsCorners)
+                {
+                    SubmitCornerQuad(sprite, part, in partPlane, sortZ, in baseSortKey, scissorRectangle);
+                }
+
+                continue;
+            }
+
+            if (_depthSortable2DComponent != null)
+            {
+                var sortKey = BuildPartSortKey(baseSortKey, part);
+                _spriteRenderer.DrawSprite(sprite, part.Position, part.Rotation, GetPartSpriteEffects(part), in partPlane, Color,
+                    in sortKey, sprite.SpriteData.PsxSemiTransparency, scissorRectangle, drawDebug: true);
+                continue;
+            }
+
+            _spriteRenderer.DrawSprite(sprite, part.Position, part.Rotation, GetPartSpriteEffects(part), in partPlane, Color, sortZ,
+                part.DrawOrder, scissorRectangle, drawDebug: true);
+        }
+    }
+
+    private void SubmitCornerQuad(Sprite sprite, Animation2dPartRuntimeState part, in Matrix plane, float sortZ,
+        in RenderSortKey2D baseSortKey, Rectangle scissorRectangle)
+    {
+        var window = sprite.SpriteData.PositionInTexture;
+        window.Offset(part.CornerSourceOffset);
+        var texelOffset = SpriteOrientation.ComputeCornerTexelOffset(part.CornerTopLeft, part.CornerTopRight, part.CornerBottomLeft,
+            part.CornerBottomRight);
+        var topLeft = Vector3.Transform(new Vector3(part.Position + part.CornerTopLeft, 0f), plane);
+        var topRight = Vector3.Transform(new Vector3(part.Position + part.CornerTopRight, 0f), plane);
+        var bottomLeft = Vector3.Transform(new Vector3(part.Position + part.CornerBottomLeft, 0f), plane);
+        var bottomRight = Vector3.Transform(new Vector3(part.Position + part.CornerBottomRight, 0f), plane);
+
+        if (_depthSortable2DComponent != null)
+        {
+            var sortKey = BuildPartSortKey(baseSortKey, part);
+            _spriteRenderer.DrawQuad(sprite.Texture.Resource, window, texelOffset, topLeft, topRight, bottomLeft, bottomRight, Color,
+                in sortKey, sprite.SpriteData.PsxSemiTransparency, scissorRectangle);
+            return;
+        }
+
+        _spriteRenderer.DrawQuad(sprite.Texture.Resource, window, texelOffset, topLeft, topRight, bottomLeft, bottomRight, Color, sortZ,
+            part.DrawOrder, scissorRectangle);
     }
 
     /// <summary>

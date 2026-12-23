@@ -167,6 +167,7 @@ public class SpriteRendererComponentPlaneTests
             Assert.Null(probe[index].Get<object>("ScreenTexelOwner"));
             Assert.Equal(SpriteBlendMode.Opaque, probe[index].Get<SpriteBlendMode>("BlendMode"));
             Assert.Equal(index == 0, probe[index].Get<bool>("NoCull"));
+            Assert.Equal(index == 0, probe[index].Get<bool>("InViewSpace"));
         }
     }
 
