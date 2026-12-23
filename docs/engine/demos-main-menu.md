@@ -164,7 +164,7 @@ public override IReadOnlyList<DemoControl> Controls { get; } = new DemoControl[]
   `turned` (looking along +x), `behind` (behind the plane z = 0, looking away), `far` (2500 units away), `ortho2d` (a 2D camera),
   `split` (two views, the active one on the left), `buffered` (a buffered virtual resolution of 640 x 480). Effects: `none`,
   `fade` (black, alpha 128), `flash` (additive white), `wipe` (opaque black, left half), `mask` (the tint through a horizontal grey ramp
-  mask at half advance, left half), `tint` (128, 64, 192, opaque) below the interface, `tintabove` (the same above it). With `CASAENGINE_DEMO_PIXELS_PATH` the demo reads the back buffer at its 60th
+  mask at half advance, left half), `tint` (128, 64, 192, opaque) below the interface, `tintabove` (the same above it), `tintover2d` (the same tint at the explicit order 300, above the 2D layer of `Renderer2DComponent`, ADR-0391), `tint2dbelow` (the same tint at its default order, with the 2D layer moved to the order 50, under it). With `CASAENGINE_DEMO_PIXELS_PATH` the demo reads the back buffer at its 60th
   image and writes a report (share of a 16 x 12 grid of the active view that carries the overlay colour, landmarks: a particle,
   3D lines, a sprite queued in `Renderer2DComponent`, a sprite drawn after the render pipeline, an interface window, the centre
   of the second view, SHA-256 of the pixels) and a PNG, counts the bytes the game thread allocates over 120 more images, then

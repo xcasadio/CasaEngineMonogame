@@ -60,6 +60,10 @@ public sealed class ScreenEffectCoverageDemo : Demo
     private static readonly Color TintColor = new(128, 64, 192);
     private const int MaskWidth = 64;
 
+    // The orders of the two order states (ADR-0391): the veil above the 2D layer (200), the 2D layer under the veil (100).
+    private const int VeilOverScreen2dOrder = 300;
+    private const int Screen2dUnderVeilOrder = 50;
+
     private CasaEngineGame? _game;
     private string _cameraName = "front";
     private string _effectName = "fade";
@@ -86,7 +90,7 @@ public sealed class ScreenEffectCoverageDemo : Demo
     public override IReadOnlyList<string> Highlights { get; } = new[]
     {
         "CASAENGINE_SCREEN_EFFECT_COVERAGE=<camera>:<effect> chooses the state; CASAENGINE_DEMO_PIXELS_PATH writes the report.",
-        "Cameras: front, turned, behind, far, ortho2d, split, buffered. Effects: none, fade, flash, wipe, mask, tint, tintabove.",
+        "Cameras: front, turned, behind, far, ortho2d, split, buffered. Effects: none, fade, flash, wipe, mask, tint, tintabove, tintover2d, tint2dbelow.",
         "Landmarks: a particle, 3D lines, a Renderer2DComponent sprite, a sprite drawn after the pipeline and an interface window.",
     };
 
@@ -148,6 +152,10 @@ public sealed class ScreenEffectCoverageDemo : Demo
         }
 
         PoseEffect(game.ScreenEffectComponent.Service);
+        if (game.Renderer2DComponent != null)
+        {
+            game.Renderer2DComponent.ScreenLayerOrder = _effectName == "tint2dbelow" ? Screen2dUnderVeilOrder : ScreenLayerOrder.Screen2D;
+        }
     }
 
     public override CameraComponent CreateCamera(CasaEngineGame game)
@@ -318,6 +326,12 @@ public sealed class ScreenEffectCoverageDemo : Demo
             var service = game.ScreenEffectComponent.Service;
             service.Clear();
             service.Layer = ScreenEffectLayer.BelowUI;
+            service.SortOrder = null;
+            if (game.Renderer2DComponent != null)
+            {
+                game.Renderer2DComponent.ScreenLayerOrder = ScreenLayerOrder.Screen2D;
+            }
+
             if (_virtualResolutionChanged)
             {
                 game.RuntimeContext.ProjectSettings.VirtualResolution = _previousVirtualResolution;
@@ -357,6 +371,7 @@ public sealed class ScreenEffectCoverageDemo : Demo
     private void PoseEffect(ScreenEffectService service)
     {
         service.Layer = _effectName == "tintabove" ? ScreenEffectLayer.AboveUI : ScreenEffectLayer.BelowUI;
+        service.SortOrder = _effectName == "tintover2d" ? VeilOverScreen2dOrder : null;
         switch (_effectName)
         {
             case "none":
@@ -374,6 +389,8 @@ public sealed class ScreenEffectCoverageDemo : Demo
                 break;
             case "tint":
             case "tintabove":
+            case "tintover2d":
+            case "tint2dbelow":
                 service.SetOverlay(TintColor.R, TintColor.G, TintColor.B, 255, SpriteBlendMode.AlphaBlend);
                 break;
             default:
@@ -476,6 +493,8 @@ public sealed class ScreenEffectCoverageDemo : Demo
         {
             case "tint":
             case "tintabove":
+            case "tintover2d":
+            case "tint2dbelow":
             case "mask":
                 colour = TintColor;
                 return true;
