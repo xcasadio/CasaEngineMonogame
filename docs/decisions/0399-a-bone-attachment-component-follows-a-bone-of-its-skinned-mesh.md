@@ -1,8 +1,9 @@
 # ADR-0399: A bone attachment component follows a bone of its skinned mesh
 
-- **Status**: Accepted
+- **Status**: Accepted, amended by ADR-0413
 - **Date**: 2026-12-23
 - **Source**: this chantier: OpenSpec change `openspec/changes/add-mesh-texture-flipbook-and-bone-attachment/` (`design.md` decisions 4 and 6, questions Q4 answered (a) and Q6 answered (a) by the author on 2026-12-23), branch `chantier/mesh-flipbook-and-bone-attachment`.
+- Amended by [ADR-0413](0413-a-bone-attachment-follows-the-drawn-pose-of-its-mesh.md) (Proposed) on 2026-12-23: inside the render scope of the mesh's interpolation clock, the bone is read from the drawn pose (`TryGetDrawnJoint`); outside it, from the logic pose as before.
 
 ## Context
 

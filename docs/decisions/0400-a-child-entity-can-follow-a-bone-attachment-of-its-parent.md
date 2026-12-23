@@ -1,8 +1,9 @@
 # ADR-0400: A child entity can follow a bone attachment of its parent
 
-- **Status**: Accepted
+- **Status**: Accepted, amended by ADR-0413
 - **Date**: 2026-12-23
 - **Source**: this chantier: OpenSpec change `openspec/changes/add-mesh-texture-flipbook-and-bone-attachment/` (`design.md` decision 5, question Q5 answered (a) by the author on 2026-12-23), branch `chantier/mesh-flipbook-and-bone-attachment`.
+- Amended by [ADR-0413](0413-a-bone-attachment-follows-the-drawn-pose-of-its-mesh.md) (Proposed) on 2026-12-23: inside the render scope, a child entity is placed by the attachment on the drawn bone; outside it, on the logic bone as before.
 
 ## Context
 
