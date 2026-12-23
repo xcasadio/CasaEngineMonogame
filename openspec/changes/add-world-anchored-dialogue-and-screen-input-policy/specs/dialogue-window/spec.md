@@ -103,7 +103,12 @@ Avec un ancrage (entité plus décalage, ou point fixe du monde), la boîte SHAL
 #### Scenario: Point derrière la caméra
 
 - **WHEN** le point ancré est derrière la caméra
-- **THEN** la boîte garde sa dernière place valide
+- **THEN** le pivot de la boîte garde sa dernière place valide, même si la boîte change de taille
+
+#### Scenario: Boîte mise à l'échelle par son balisage
+
+- **WHEN** le balisage de la boîte déclare une échelle de fenêtre
+- **THEN** le pivot et le maintien dans l'écran utilisent la taille dessinée de la boîte
 
 ### Requirement: Largeur d'une boîte ancrée
 

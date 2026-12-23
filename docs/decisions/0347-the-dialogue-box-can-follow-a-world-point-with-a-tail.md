@@ -14,8 +14,8 @@ How modern engines do it: Unity `Camera.WorldToScreenPoint` then a `RectTransfor
 ## Decision
 
 - `DialogueScreen.Anchor` (`DialogueAnchor`, null by default: the placement before this record): an entity plus a world offset (`DialogueAnchor.OnEntity`), or a fixed world point (`DialogueAnchor.AtPoint`), with an optional camera (the camera of the view of the screen otherwise, ADR-0346).
-- Each update the window puts its `Pivot` (fractions of its size, `(0.5, 1)` by default: the middle of its bottom edge) on the projection of the point, then is kept inside the valid bounds of the desktop with `ScreenMargin` pixels (8 by default). A point that does not project keeps the last valid place.
-- An anchored box is as wide as its full text, between `MinWidth` and `MaxWidth` (320 and 720 by default), measured once per line.
+- Each update the window puts its `Pivot` (fractions of its size, `(0.5, 1)` by default: the middle of its bottom edge) on the projection of the point, then is kept inside the valid bounds of the desktop with `ScreenMargin` pixels (8 by default). A point that does not project keeps the last valid place of the pivot, even when the box changes size (a new line, an anchor set while the point is behind the camera). Placement and screen bounds use the size the box is drawn at, its layout size times the `Scale` of its markup.
+- An anchored box is as wide as its full text, between `MinWidth` and `MaxWidth` (320 and 720 by default, in pixels of the box before the `Scale` of its markup), measured once per line.
 - `TailSide` (`DialogueTailSide.None` by default, `Left`, `Right`) is chosen by the game (Q3 (a)). The markup may declare `imgTailLeft` and `imgTailRight`, looked up tolerantly; only the element of the chosen side is visible, a missing one is not shown and is no error. Where the markup puts them is the look of the box.
 
 ## Consequences

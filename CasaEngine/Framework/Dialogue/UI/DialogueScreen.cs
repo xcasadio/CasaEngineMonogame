@@ -660,12 +660,14 @@ public sealed class DialogueScreen : XamlUIScreenBase
     }
 
     /// <summary>The layout of an anchored box: as wide as its whole text between the two bounds, as high as its content, measured
-    /// from the top left of the screen so that nothing clamps it, then put on the anchored point.</summary>
+    /// from the top left of the screen so that nothing clamps it, then put on the anchored point. The bounds are in pixels of the
+    /// box before the scale of its markup (<see cref="MGWindow.Scale"/>), which the room on the screen is divided by.</summary>
     private void ResizeAnchored()
     {
         Rectangle bounds = Window.GetDesktop().ValidScreenBounds;
-        int maxWidth = Math.Max(1, Math.Min(_maxWidth, bounds.Width - 2 * _screenMargin));
+        int maxWidth = Math.Max(1, Math.Min(_maxWidth, (int)((bounds.Width - 2 * _screenMargin) / _baseScale)));
         int minWidth = Math.Min(_minWidth, maxWidth);
+        int maxHeight = Math.Max(1, (int)((bounds.Height - 2 * _screenMargin) / _baseScale));
         _isLaidOutAnchored = true;
 
         if (_contentPanel != null)
@@ -673,9 +675,12 @@ public sealed class DialogueScreen : XamlUIScreenBase
             _contentPanel.PreferredWidth = null;
         }
 
-        // Measured from the top left, then put back: a point that does not project leaves the box where it was.
-        int previousLeft = Window.Left;
-        int previousTop = Window.Top;
+        // The point of the pivot before the new size: a point that does not project keeps it there.
+        Vector2 previousPivot = new(
+            Window.Left + _pivot.X * DrawnWidth,
+            Window.Top + _pivot.Y * DrawnHeight);
+
+        // Measured from the top left, so that nothing clamps it.
         Window.Left = bounds.X;
         Window.Top = bounds.Y;
         Window.ApplySizeToContent(
@@ -683,35 +688,50 @@ public sealed class DialogueScreen : XamlUIScreenBase
             MinWidth: minWidth,
             MinHeight: 0,
             MaxWidth: maxWidth,
-            MaxHeight: Math.Max(1, bounds.Height - 2 * _screenMargin),
+            MaxHeight: maxHeight,
             UpdateLayoutImmediately: true);
-        Window.Left = previousLeft;
-        Window.Top = previousTop;
-        PlaceAtAnchor();
+        if (!PlaceAtAnchor())
+        {
+            PutPivotAt(previousPivot, bounds);
+        }
     }
 
-    /// <summary>Puts the pivot of an anchored box on the projection of its point, inside the screen. Allocation-free: every update.</summary>
-    private void PlaceAtAnchor()
+    // The size of the box on the screen at full animation: its layout size times the scale of its markup.
+    private int DrawnWidth => (int)MathF.Round(Window.WindowWidth * _baseScale);
+
+    private int DrawnHeight => (int)MathF.Round(Window.WindowHeight * _baseScale);
+
+    /// <summary>Puts the pivot of an anchored box on the projection of its point, inside the screen; false, the box left where it
+    /// is, when the point does not project. Allocation-free: every update.</summary>
+    private bool PlaceAtAnchor()
     {
         if (_anchor == null || Window == null)
         {
-            return;
+            return false;
         }
 
         CameraComponent camera = _anchor.Camera ?? Root?.View?.Camera;
         if (camera == null || !_anchor.TryGetWorldPoint(out Vector3 worldPoint))
         {
-            return;
+            return false;
         }
 
         Rectangle bounds = Window.GetDesktop().ValidScreenBounds;
         if (!UIWorldProjection.TryProject(camera, bounds, worldPoint, out Vector2 position))
         {
-            return;
+            return false;
         }
 
-        int width = Window.WindowWidth;
-        int height = Window.WindowHeight;
+        PutPivotAt(position, bounds);
+        return true;
+    }
+
+    /// <summary>Puts the pivot of the box on <paramref name="position"/>, kept <see cref="ScreenMargin"/> pixels inside the screen with
+    /// the size it is drawn at.</summary>
+    private void PutPivotAt(Vector2 position, Rectangle bounds)
+    {
+        int width = DrawnWidth;
+        int height = DrawnHeight;
         int left = ClampInside((int)MathF.Round(position.X - _pivot.X * width), bounds.X + _screenMargin, bounds.Right - _screenMargin - width);
         int top = ClampInside((int)MathF.Round(position.Y - _pivot.Y * height), bounds.Y + _screenMargin, bounds.Bottom - _screenMargin - height);
 

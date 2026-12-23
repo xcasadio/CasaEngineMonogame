@@ -282,10 +282,13 @@ screen.Anchor = null;
 - **Pivot.** `Pivot` (fraction de la largeur et de la hauteur de la boîte, (0,5 ; 1) par défaut : milieu du bord bas)
   est posé sur le point projeté.
 - **Dans l'écran.** La boîte reste à `ScreenMargin` pixels (8 par défaut) des bords ; une boîte plus grande que la place
-  garde son bord gauche ou haut dans l'écran. Un point derrière la caméra ou hors des plans proche et lointain laisse la
-  boîte à sa dernière place.
+  garde son bord gauche ou haut dans l'écran. Un point derrière la caméra ou hors des plans proche et lointain laisse le
+  pivot de la boîte à sa dernière place, même quand la boîte change de taille (nouvelle ligne, ancrage posé pendant que
+  le point est derrière la caméra). Le placement et les bords utilisent la taille dessinée de la boîte : sa taille de mise
+  en page multipliée par le `Scale` de son balisage (un `.uiscreen` de remplacement peut en déclarer un).
 - **Largeur.** Ancrée, la boîte prend la largeur de sa ligne entière (et de ses choix), entre `MinWidth` (320) et
-  `MaxWidth` (720, jamais plus que l'écran moins deux marges), et la hauteur de son contenu. Elle est recalculée à chaque
+  `MaxWidth` (720, jamais plus que l'écran moins deux marges, divisé par le `Scale` du balisage), et la hauteur de son
+  contenu ; ces bornes sont en pixels de la boîte avant ce `Scale`. Elle est recalculée à chaque
   nouvelle ligne, pas pendant la frappe.
 - **Queue.** `TailSide` (`None` par défaut, `Left`, `Right`) montre l'élément `imgTailLeft` ou `imgTailRight` du balisage
   et masque l'autre. Le balisage embarqué déclare deux triangles sous le contenu ; un balisage de remplacement peut les

@@ -176,6 +176,23 @@ public sealed class DialogueScreenAnchorTests
     }
 
     [Fact]
+    public void AnAnchorThatDoesNotProject_KeepsThePivotOfTheBoxWhereItWas()
+    {
+        var screen = Open();
+        _service.ShowLine(new DialogueLine(ShortLine));
+        Frame(screen);
+        MGWindow window = screen.WindowForTests;
+        (int x, int y) = (window.Left + window.WindowWidth / 2, window.Top + window.WindowHeight);
+
+        screen.Anchor = DialogueAnchor.AtPoint(new Vector3(0f, 0f, 10f), _camera);
+        Frame(screen);
+
+        Assert.Equal(320, window.WindowWidth);
+        Assert.InRange(window.Left + window.WindowWidth / 2, x - 1, x + 1);
+        Assert.InRange(window.Top + window.WindowHeight, y - 1, y + 1);
+    }
+
+    [Fact]
     public void FollowingTheAnchor_AllocatesNothing()
     {
         var screen = Open();

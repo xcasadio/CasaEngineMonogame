@@ -4,11 +4,13 @@ using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Configuration.Project;
 using CasaEngine.Framework.Dialogue.Runtime;
 using CasaEngine.Framework.Dialogue.UI;
+using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Framework.UI;
 using CasaEngine.Framework.UI.MGUI;
 using CasaEngine.Tests.UI;
 using MGUI.Core.UI;
 using MGUI.Shared.Helpers;
+using Microsoft.Xna.Framework;
 using Newtonsoft.Json.Linq;
 using Xunit;
 
@@ -128,6 +130,36 @@ public sealed class DialogueScreenReplacementTests : IDisposable
         Assert.Empty(warnings);
         Assert.False(Declares(screen, "imgTailLeft"));
         Assert.False(Declares(screen, "imgTailRight"));
+        screen.Dispose();
+    }
+
+    [Fact]
+    public void AScaledReplacement_IsPlacedOnTheAnchoredPoint_WithTheSizeItIsDrawnAt()
+    {
+        var assets = NewAssets(setting: _screenId.ToString(), ValidMarkup.Replace("Padding=\"14\">", "Padding=\"14\" Scale=\"2\">"));
+        var (desktop, runtime) = HeadlessUiTestHarness.NewDesktop(640, 480);
+        var camera = new PerspectiveCameraComponent { FieldOfView = MathHelper.PiOver2, NearPlane = 1f, FarPlane = 100f };
+        camera.OnScreenResized(640, 480);
+        var service = new DialogueService();
+        var screen = new DialogueScreen(service, static () => { }, null, assets) { ShowCloseButton = false, MinWidth = 100, MaxWidth = 150 };
+        screen.BuildWindow(desktop);
+        desktop.Windows.Add(screen.WindowForTests);
+        screen.Show();
+        screen.Anchor = DialogueAnchor.AtPoint(new Vector3(0f, 0f, -10f), camera);
+        service.ShowLine(new DialogueLine("Hi."));
+        HeadlessUiTestHarness.AdvanceFrame(runtime, desktop, 16);
+        screen.Update(new GameTime(TimeSpan.FromMilliseconds(16), TimeSpan.FromMilliseconds(16)));
+
+        MGWindow window = screen.WindowForTests;
+        Assert.Equal(2f, window.Scale);
+        Assert.InRange(window.Left + window.WindowWidth, 320 - 1, 320 + 1);
+        Assert.Equal(240, window.Top + window.WindowHeight * 2);
+
+        screen.Anchor = DialogueAnchor.AtPoint(new Vector3(40f, 0f, -10f), camera);
+        HeadlessUiTestHarness.AdvanceFrame(runtime, desktop, 32);
+        screen.Update(new GameTime(TimeSpan.FromMilliseconds(32), TimeSpan.FromMilliseconds(16)));
+
+        Assert.Equal(640 - 8, window.Left + window.WindowWidth * 2);
         screen.Dispose();
     }
 
