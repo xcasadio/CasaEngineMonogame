@@ -35,7 +35,9 @@ Changement proposé le 2026-12-23, approuvé et lancé par l'auteur le 2026-12-2
 
 ## 4. Caractères visibles (MGUI)
 
-- [ ] ⏳ 4.1 Proposer dans le sous-module MGUI, selon ses règles, le changement « limite de caractères dessinés de `MGTextBlock` » (et la balise d'espace fixe si Q2 (a)), à partir du constat de 1.1. Validation : changement MGUI approuvé, exécuté et fusionné dans le sous-module ; la tâche reste ⚠️ jusque-là.
+- [x] ✅ 4.1 Proposer dans le sous-module MGUI, selon ses règles, le changement « limite de caractères dessinés de `MGTextBlock` » (et la balise d'espace fixe si Q2 (a)), à partir du constat de 1.1. Validation : changement MGUI approuvé, exécuté et fusionné dans le sous-module ; la tâche reste ⚠️ jusque-là.
+  Fait dans le sous-module MGUI, branche `feature/text-visible-characters` partie de `fc6d7128` (approbation de l'auteur du 2026-12-23, Q1 (a) et Q2 (a)) : plan `MGUI/Docs/Tasks/text-visible-characters-tasks.md`, MGUI ADR-0047 (`Proposed`), commits `4cc8a218` (plan et ADR), `374d9142` (`MGTextBlock.MaxVisibleCharacters`), `ef273a08` (balise `[space=n]`, lue par le scanner et par la chaîne historique). Build `MGUI.sln` : 0 erreur ; `MGUI.Tests` : 5402 réussis, 0 échec.
+  Écart : la branche n'est **pas fusionnée** dans `develop` de MGUI (aucun commit sur une branche principale de MGUI sans demande) ; le pointeur de 4.2 vise le dernier commit de la branche. La fusion reste à l'auteur.
 - [ ] ⏳ 4.2 Mettre à jour le pointeur MGUI sur le commit fusionné. Validation : builds des deux solutions et tests verts.
 
 ## 5. Texte révélé
