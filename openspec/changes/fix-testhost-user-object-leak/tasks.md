@@ -46,11 +46,13 @@ Règle de tout le chantier : aucune suite complète en un seul processus ; les t
 
 ## 4. Règles des agents
 
-- [ ] 🚧 4.1 Sous-section de tests dans `AGENTS.md` §6 (design D7), même règle en court dans `.claude/agents/build-ci.md` et `.github/agents/build-ci.agent.md`. Validation : les commandes citées ont été lancées telles quelles ; les deux fichiers jumeaux portent le même texte.
+- [x] ✅ 4.1 Sous-section de tests dans `AGENTS.md` §6 (design D7), même règle en court dans `.claude/agents/build-ci.md` et `.github/agents/build-ci.agent.md`. Validation : les commandes citées ont été lancées telles quelles ; les deux fichiers jumeaux portent le même texte.
+  - Fait : sous-section « Lancer les tests sans épuiser la machine » d'`AGENTS.md` §6 (`CLAUDE.md` l'importe, rien à y changer) ; même ligne dans les deux fichiers de l'agent `build-ci`. Les deux commandes citées ont été lancées telles quelles aux tâches 2.4 et 2.5.
+  - Non fait, hors périmètre (design Q2) : les règles globales de l'auteur.
 
 ## 5. Validation d'ensemble
 
-- [ ] ⏳ 5.1 Tous les groupes d'espace de noms de `CasaEngine.Tests` puis de `MGUI.Tests`, un à la fois sous le lanceur, avec relevé de la mémoire du processus (design D1, limite connue). Validation : aucun arrêt du chien de garde ; somme des tests égale au total d'avant (15 059 et 5 408) ou écart expliqué ; table des maxima par groupe ajoutée à `docs/audits/testhost-user-object-exhaustion.md` ; `openspec validate --all`.
+- [ ] 🚧 5.1 Tous les groupes d'espace de noms de `CasaEngine.Tests` puis de `MGUI.Tests`, un à la fois sous le lanceur, avec relevé de la mémoire du processus (design D1, limite connue). Validation : aucun arrêt du chien de garde ; somme des tests égale au total d'avant (15 059 et 5 408) ou écart expliqué ; table des maxima par groupe ajoutée à `docs/audits/testhost-user-object-exhaustion.md` ; `openspec validate --all`.
 
 ## Workflow follow-up
 

@@ -17,6 +17,7 @@ Rendre le build robuste, en local comme en CI, et réduire la friction de dével
 
 - Ne jamais casser `CasaEngine.MonoGame.sln` ni `CasaEngine.Editor.MonoGame.sln`.
 - Scripts idempotents, messages clairs.
+- Tests : règles « Lancer les tests sans épuiser la machine » d'`AGENTS.md` §6. Tests ciblés d'abord ; suite complète seulement en validation finale, par groupes sous `Tools/test-resources/run-test-groups.sh`, jamais dans deux worktrees à la fois ; tests graphiques en série ; aucune relance automatique ; arrêt par identifiant des processus lancés ; tout épuisement de ressources est signalé à l'auteur immédiatement et arrête la tâche.
 
 ## Workflow
 

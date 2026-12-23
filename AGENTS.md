@@ -41,8 +41,18 @@ Source unique des règles pour tous les agents IA qui travaillent dans ce dépô
 ## 6. Build, tests, samples
 
 - Solutions : `CasaEngine.MonoGame.sln` (moteur, démos, launcher, jeux d'exemple) et `CasaEngine.Editor.MonoGame.sln` (éditeur, services d'édition, compilateurs, shaders, GizmoTool). Build obligatoire avant de marquer une tâche ✅ dès que du code est touché ; si le build est impossible, la tâche reste 🧪 avec la raison écrite.
-- Tests : `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj` dès qu'une tâche touche du code testé. Ajouter ou mettre à jour des tests quand un projet de test existe pour le système touché, quand la tâche change une logique, corrige un bug, change la sérialisation, ajoute un importeur ou un exporteur, ou change le layout, l'input ou le rendu de façon testable. Validation préférée : tests unitaires pour la logique pure, fichiers golden pour l'import et l'export, petite démo ou écran pour une feature éditeur, build complet pour un changement transverse. Si un test ne peut pas être ajouté, dire pourquoi.
+- Tests : dès qu'une tâche touche du code testé, lancer les tests ciblés de `CasaEngine.Tests/CasaEngine.Tests.csproj` selon les règles « Lancer les tests sans épuiser la machine » ci-dessous. Ajouter ou mettre à jour des tests quand un projet de test existe pour le système touché, quand la tâche change une logique, corrige un bug, change la sérialisation, ajoute un importeur ou un exporteur, ou change le layout, l'input ou le rendu de façon testable. Validation préférée : tests unitaires pour la logique pure, fichiers golden pour l'import et l'export, petite démo ou écran pour une feature éditeur, build complet pour un changement transverse. Si un test ne peut pas être ajouté, dire pourquoi.
 - Samples : un sample ou une démo minimal est obligatoire pour toute feature visible non triviale. Si un sample existe pour la zone touchée, le lancer au moins une fois avant de rendre la tâche.
+
+**Lancer les tests sans épuiser la machine** (incident du 2026-12-23, ADR-0390, [docs/architecture/test-resource-safety.md](docs/architecture/test-resource-safety.md)). Un processus de test qui fuit des objets USER fait tomber le shell de Windows.
+
+- Tests ciblés d'abord : `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj --filter "FullyQualifiedName~CasaEngine.Tests.<Dossier>."`, ou le filtre d'une classe. Pas de suite complète après chaque tâche.
+- Suite complète : seulement en validation finale d'un chantier, par groupes d'espace de noms sous le chien de garde, `bash Tools/test-resources/run-test-groups.sh CasaEngine.Tests/CasaEngine.Tests.csproj CasaEngine.Tests <dossier de sortie> <groupe>...`, jamais en un seul processus, et jamais dans deux worktrees à la fois : avant de la lancer, vérifier qu'aucun autre `testhost` ne tourne, sinon attendre ou demander à l'auteur.
+- Tests graphiques (`[GpuFact]`, `[GpuTheory]`, catégorie `Graphics`) : en série, jamais en parallèle d'une autre exécution de tests graphiques sur la machine. Ne jamais lire `GpuDeviceHost.Instance` pendant la découverte des tests (constructeur d'attribut, initialiseur statique).
+- Aucune boucle de relance : un test ou un processus de test qui échoue se lit et se diagnostique, il ne se relance pas automatiquement.
+- Arrêter les processus enfants que l'on a lancés (`dotnet`, `testhost`, éditeur), par identifiant de processus, jamais par nom d'image : d'autres sessions tournent sur la même machine.
+- Épuisement de ressources (arrêt par le chien de garde, `Win32Exception 1158`, objets USER ou GDI proches de 10 000) : arrêter la tâche, la passer en ⚠️ Blocked et le signaler à l'auteur immédiatement.
+- Un worktree qui n'a pas le correctif d'ADR-0390 fuit encore : ses tests ne se lancent que sous le chien de garde.
 
 ## 7. Outils shell, Serena et codegraph
 
