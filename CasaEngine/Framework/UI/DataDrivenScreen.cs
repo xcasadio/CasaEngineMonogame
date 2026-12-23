@@ -2,6 +2,7 @@ using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Audio;
 using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.UI.MGUI;
+using CasaEngine.Framework.UserSettings;
 using CasaEngine.Framework.Video;
 using MGUI.Core.UI;
 using MGUI.Core.UI.Animation;
@@ -46,7 +47,8 @@ namespace CasaEngine.Framework.UI;
 /// inputs before the ends of animations, so a press wins over an animation that ends on the same frame.
 /// <para/>
 /// <b>An element can pick one option among several</b> (<c>selectors</c>, ADR-0397), a setting of the player or a state of
-/// this screen: see <see cref="ScreenSelectors"/>.
+/// this screen: see <see cref="ScreenSelectors"/>. A command can save, reload or reset the settings of the player, and the
+/// result of a save or a reload chooses the command that follows it.
 /// </summary>
 public sealed class DataDrivenScreen : XamlUIScreenBase
 {
@@ -66,6 +68,9 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
     // this is a list waiting for a fade.
     private UIScreenCommandData _runningCommand;
     private int _nextActionIndex;
+
+    // The command a save or a reload of the settings chose by its result, null once it begins (ADR-0397).
+    private UIScreenCommandData _resultCommand;
 
     // True only inside the call that runs actions: a Hide outside it, a wait included, disposes at once.
     private bool _isRunningCommand;
@@ -152,9 +157,10 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
 
     /// <summary>
     /// True while a list of actions waits for a screen fade or for the screen's animations, frozen under a modal screen
-    /// or not. See <see cref="ScreenStack.IsNavigationSuspended"/> (ADR-0081, ADR-0334).
+    /// or not. See <see cref="ScreenStack.IsNavigationSuspended"/> (ADR-0081, ADR-0334). Also while the command of a result
+    /// waits for the next frame, see <see cref="Update"/>.
     /// </summary>
-    public bool IsCommandSuspended => _runningCommand != null;
+    public bool IsCommandSuspended => _runningCommand != null || _resultCommand != null;
 
     /// <summary>True while a selector of this screen holds the focus. See <see cref="ScreenStack.IsHorizontalCaptured"/>.</summary>
     internal bool IsSelectorFocused => _selectors != null && _selectors.IsOn(Window.Desktop.FocusedKeyboardHandler);
@@ -234,6 +240,9 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
     /// looked at first: the default focus it must not count is only asked for afterwards. The inputs are read before
     /// the ends of animations: both reach this frame, as the desktop raises the end while it updates, and the first one
     /// <see cref="Remember"/> keeps wins.
+    /// <para/>
+    /// The command of the result of a save or a reload runs on the same frame as that one. If it saves or reloads too, the
+    /// command of its own result waits for the next frame: a screen that retries for ever does not freeze the game.
     /// </summary>
     public override void Update(GameTime gameTime)
     {
@@ -246,16 +255,19 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
         ReadInputCommands();
         TakeAnimationCompletions();
 
-        if (_pendingCommand != null)
+        if (!TryBegin(ref _resultCommand))
         {
-            _runningCommand = _pendingCommand;
-            _nextActionIndex = 0;
-            _pendingCommand = null;
+            TryBegin(ref _pendingCommand);
         }
 
         if (_runningCommand != null)
         {
             RunCommand();
+
+            if (TryBegin(ref _resultCommand))
+            {
+                RunCommand();
+            }
 
             // Again, so that a wait that began or ended in this list shows on this frame, not on the next one. Only for
             // that: an action that moved the focus leaves the markers as they were until the next frame (ADR-0082).
@@ -351,6 +363,7 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
     public override void Dispose()
     {
         _runningCommand = null;
+        _resultCommand = null;
         _selectors?.Detach();
         StopAnimations();
         _namedAnimations.Clear();
@@ -507,6 +520,7 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
                 PrepareAction(window, command, action);
             }
 
+            CheckSettingsResult(command);
             CheckWaits(command);
             resources.AddCommand(command.Name, _ => Remember(command));
         }
@@ -726,6 +740,22 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
                 CheckFade(command, action);
                 break;
 
+            case UIScreenActionType.SaveSettings:
+            case UIScreenActionType.ReloadSettings:
+                RefuseTarget(command, action);
+                RequireSettings(command, action);
+                break;
+
+            case UIScreenActionType.ResetSetting:
+                RequireTarget(command, action);
+                RequireSettings(command, action);
+                if (!_context.UserSettings.IsDeclared(action.Target))
+                {
+                    throw InvalidEnvelope($"Command '{command.Name}' resets setting '{action.Target}', which the project does not declare.");
+                }
+
+                break;
+
             case UIScreenActionType.PlayAnimation:
                 RequireTarget(command, action);
                 if (!_namedAnimations.ContainsKey(action.Target))
@@ -756,6 +786,15 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
         {
             throw InvalidEnvelope(
                 $"Command '{command.Name}' gives the target '{action.Target}' to '{UIScreenActionTypeNames.ToName(action.Type)}', which takes none.");
+        }
+    }
+
+    private void RequireSettings(UIScreenCommandData command, UIScreenActionData action)
+    {
+        if (_context.UserSettings == null)
+        {
+            throw InvalidEnvelope(
+                $"Command '{command.Name}' has a '{UIScreenActionTypeNames.ToName(action.Type)}' action, but the project declares no player settings.");
         }
     }
 
@@ -954,15 +993,74 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
                 if (blocker != null)
                 {
                     throw InvalidEnvelope(
-                        $"Command '{command.Name}' has a '{UIScreenActionTypeNames.ToName(action.Type)}' after '{UIScreenActionTypeNames.ToName(blocker.Type)}': only 'play_sound', 'fade_screen', 'animate' and 'play_animation' can come before a wait.");
+                        $"Command '{command.Name}' has a '{UIScreenActionTypeNames.ToName(action.Type)}' after '{UIScreenActionTypeNames.ToName(blocker.Type)}': only 'play_sound', 'fade_screen', 'animate', 'play_animation' and 'reset_setting' can come before a wait.");
                 }
             }
             else if (action.Type is not (UIScreenActionType.PlaySound or UIScreenActionType.FadeScreen or UIScreenActionType.Animate
-                or UIScreenActionType.PlayAnimation))
+                or UIScreenActionType.PlayAnimation or UIScreenActionType.ResetSetting))
             {
                 blocker ??= action;
             }
         }
+    }
+
+    /// <summary>
+    /// A save or a reload ends its list: what follows depends on its result, and a list has no condition. The command of the
+    /// result needs the screen to be there still, so nothing before may close it, freeze it or leave the world.
+    /// </summary>
+    private void CheckSettingsResult(UIScreenCommandData command)
+    {
+        UIScreenActionData leaving = null;
+
+        for (int i = 0; i < command.Actions.Count; i++)
+        {
+            var action = command.Actions[i];
+            string name = UIScreenActionTypeNames.ToName(action.Type);
+            bool hasResult = action.Type is UIScreenActionType.SaveSettings or UIScreenActionType.ReloadSettings;
+
+            if (!hasResult)
+            {
+                if (action.Type is UIScreenActionType.OpenScreen or UIScreenActionType.CloseScreen or UIScreenActionType.ChangeWorld or UIScreenActionType.Quit)
+                {
+                    leaving ??= action;
+                }
+
+                continue;
+            }
+
+            if (i < command.Actions.Count - 1)
+            {
+                throw InvalidEnvelope($"Command '{command.Name}' has an action after '{name}', which must be the last one: its result commands go on.");
+            }
+
+            if (action.Type == UIScreenActionType.SaveSettings && action.NotFoundCommand.Length > 0)
+            {
+                throw InvalidEnvelope($"Command '{command.Name}' gives a 'not_found_command' to 'save_settings': only 'reload_settings' can miss its file.");
+            }
+
+            bool hasResultCommand = CheckResultCommand(command, "succeeded_command", action.SucceededCommand)
+                | CheckResultCommand(command, "failed_command", action.FailedCommand)
+                | CheckResultCommand(command, "not_found_command", action.NotFoundCommand);
+
+            if (hasResultCommand && leaving != null)
+            {
+                throw InvalidEnvelope(
+                    $"Command '{command.Name}' has a '{name}' with a result command after '{UIScreenActionTypeNames.ToName(leaving.Type)}': the screen may not be there to run it.");
+            }
+        }
+    }
+
+    /// <returns>False when the field names no command.</returns>
+    private bool CheckResultCommand(UIScreenCommandData command, string field, string name)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            return false;
+        }
+
+        return DeclaredCommand(name) != null
+            ? true
+            : throw InvalidEnvelope($"Command '{command.Name}' names '{name}' as its '{field}', which 'ui_commands' does not declare.");
     }
 
     private void HoldSound(UIScreenCommandData command, string target)
@@ -1398,7 +1496,21 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
         }
     }
 
-    private bool AcceptsInput() => _runningCommand == null && _context.IsTopScreen(this);
+    private bool AcceptsInput() => !IsCommandSuspended && _context.IsTopScreen(this);
+
+    /// <summary>Makes the command of <paramref name="next"/> the running one, and empties it. False when it holds none.</summary>
+    private bool TryBegin(ref UIScreenCommandData next)
+    {
+        if (next == null)
+        {
+            return false;
+        }
+
+        _runningCommand = next;
+        _nextActionIndex = 0;
+        next = null;
+        return true;
+    }
 
     /// <summary>
     /// Runs the running command from where it stopped. An action that throws ends the list: it is not resumed on the
@@ -1495,6 +1607,24 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
                     _namedAnimations[action.Target].Play(Window);
                 }
 
+                break;
+
+            case UIScreenActionType.SaveSettings:
+                _resultCommand = DeclaredCommand(
+                    _context.UserSettings.Save() == UserSettingsSaveStatus.Saved ? action.SucceededCommand : action.FailedCommand);
+                break;
+
+            case UIScreenActionType.ReloadSettings:
+                _resultCommand = DeclaredCommand(_context.UserSettings.Reload() switch
+                {
+                    UserSettingsLoadStatus.Loaded => action.SucceededCommand,
+                    UserSettingsLoadStatus.NotFound => action.NotFoundCommand,
+                    _ => action.FailedCommand,
+                });
+                break;
+
+            case UIScreenActionType.ResetSetting:
+                _context.UserSettings.Reset(action.Target);
                 break;
 
             // WaitFade and WaitAnimations do nothing here: reaching this line means nothing they wait for runs.

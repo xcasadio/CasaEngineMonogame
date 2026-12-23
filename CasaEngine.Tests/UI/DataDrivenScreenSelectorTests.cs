@@ -18,7 +18,7 @@ namespace CasaEngine.Tests.UI;
 /// The <c>selectors</c> of data-driven screens (ADR-0397) through the frame <c>UIRoot</c> runs: the real
 /// <see cref="UINavigationInput"/> reads the keyboard, then the real <see cref="ScreenStack"/> updates its screens.
 /// </summary>
-public sealed class DataDrivenScreenSelectorTests : IDisposable
+public sealed partial class DataDrivenScreenSelectorTests : IDisposable
 {
     private const string Markup = """
         <Window xmlns="clr-namespace:MGUI.Core.UI.XAML;assembly=MGUI.Core" Left="0" Top="0" Width="640" Height="480">
