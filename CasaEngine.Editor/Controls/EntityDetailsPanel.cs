@@ -1213,7 +1213,7 @@ public sealed class EntityDetailsPanel
         InspectorNodeBuilder category = builder.Category("fog", "Fog");
         category.CustomRow(
             "description",
-            CreateNote(_window, "Distance fog applied per pixel by the lit, PBR, skinned and unlit shaders. Colour is a display colour; start and end are in world units (Linear), density drives the exponential modes, and the height attenuation thins the fog above the given height. Max opacity bounds the fog amount."));
+            CreateNote(_window, "Distance fog applied per pixel by the lit, PBR, skinned and unlit shaders. Colour is a display colour and its intensity multiplies it: above 1 the fog can brighten the surfaces. Start and end are in world units (Linear), density drives the exponential modes, and the height attenuation thins the fog above the given height. Max opacity bounds the fog amount. A material with Disable Fog ignores the fog."));
 
         category.Property(
             "mode",
@@ -1224,6 +1224,10 @@ public sealed class EntityDetailsPanel
             CreateEnvironmentProperty(world, "Change Fog Color", static s => s.Fog.Color, static (s, value) => s.Fog.Color = value)
                 .WithEditorKey(InspectorEditorRegistry.ColorEditorKey),
             "Color");
+        category.Property(
+            "colorIntensity",
+            CreateEnvironmentProperty(world, "Change Fog Color Intensity", static s => s.Fog.ColorIntensity, static (s, value) => s.Fog.ColorIntensity = value, NonNegative(0.05)),
+            "Color Intensity");
         category.Property(
             "start",
             CreateEnvironmentProperty(world, "Change Fog Start", static s => s.Fog.Start, static (s, value) => s.Fog.Start = value, NonNegative(1.0)),

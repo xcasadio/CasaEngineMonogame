@@ -23,7 +23,10 @@ Builds : `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Edit
 
 ## 2. Éditeur et démo
 
-- [ ] ⏳ 2.1 Ajouter « Color Intensity » à la section Fog du monde et vérifier la case « Disable Fog » dans l'inspecteur de matériau (design, décision 6). Validation : tests de l'inspecteur (valeur, annuler, rétablir) ; essai dans l'éditeur noté ici ; build de `CasaEngine.Editor.MonoGame.sln`. La tâche reste 🧪 tant que l'auteur ne l'a pas vue.
+- [ ] 🧪 2.1 Ajouter « Color Intensity » à la section Fog du monde et vérifier la case « Disable Fog » dans l'inspecteur de matériau (design, décision 6). Validation : tests de l'inspecteur (valeur, annuler, rétablir) ; essai dans l'éditeur noté ici ; build de `CasaEngine.Editor.MonoGame.sln`. La tâche reste 🧪 tant que l'auteur ne l'a pas vue.
+  - Fait (2026-12-23) : ligne « Color Intensity » du monde (minimum 0, sans maximum), avec valeur, annuler et rétablir
+    testés ; « Disable Fog » est une case à cocher de la section « Advanced » de l'inspecteur de matériau, vérifiée par test.
+    `CasaEngine.Editor.MonoGame.sln` : 0 erreur. L'éditeur n'a pas été ouvert à la main : l'essai revient à l'auteur.
 - [ ] ⏳ 2.2 Montrer les deux réglages dans `FogDemo` : l'intensité devient un champ réglable, et une colonne d'objets a un matériau sans brouillard. Validation : démo lancée dans les deux pipelines si elle le permet, captures regardées, valeurs affichées justes. La tâche reste 🧪 tant que l'auteur ne l'a pas vue.
 
 ## 3. Documentation
