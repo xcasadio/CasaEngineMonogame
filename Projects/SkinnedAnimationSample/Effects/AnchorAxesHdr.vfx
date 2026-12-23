@@ -9,7 +9,7 @@
     {
       "type": "mesh",
       "name": "Bar in root axes",
-      "model": "6a220bb5-1903-4943-a7ff-297fc87f4201",
+      "model": "f2ad5a59-11e7-5141-8c75-f0500dc9d0d3",
       "anchor": {
         "target": "$actor",
         "bone": "mixamorig:LeftHand",
@@ -60,7 +60,7 @@
     {
       "type": "mesh",
       "name": "Bar in hand axes",
-      "model": "6a220bb5-1903-4943-a7ff-297fc87f4201",
+      "model": "f2ad5a59-11e7-5141-8c75-f0500dc9d0d3",
       "anchor": {
         "target": "$actor",
         "bone": "mixamorig:LeftHand",
@@ -110,7 +110,7 @@
     {
       "type": "mesh",
       "name": "Box about a raised pivot",
-      "model": "6a220bb5-1903-4943-a7ff-297fc87f4201",
+      "model": "f2ad5a59-11e7-5141-8c75-f0500dc9d0d3",
       "anchor": {
         "target": "$actor",
         "offset": {
@@ -238,7 +238,7 @@
     {
       "type": "mesh",
       "name": "Additive box of colour 1",
-      "model": "6a220bb5-1903-4943-a7ff-297fc87f4201",
+      "model": "f2ad5a59-11e7-5141-8c75-f0500dc9d0d3",
       "blend": "additive",
       "anchor": {
         "target": "$actor",
@@ -274,7 +274,7 @@
     {
       "type": "mesh",
       "name": "Additive box of colour 2",
-      "model": "6a220bb5-1903-4943-a7ff-297fc87f4201",
+      "model": "f2ad5a59-11e7-5141-8c75-f0500dc9d0d3",
       "blend": "additive",
       "anchor": {
         "target": "$actor",

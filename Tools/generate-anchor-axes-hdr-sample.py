@@ -1,14 +1,17 @@
 #!/usr/bin/env python3
 """Generate the anchor axes and HDR colour sample of SkinnedAnimationSample (ADR-0362, ADR-0363). Standard library only.
 
-Writes the particle effect AnchorAxesHdrSparks.particle, a slow additive spray whose colour keys carry an intensity of 2, and
-the effect AnchorAxesHdr.vfx on $actor:
-- two bars on the left hand, half a metre behind it: one in the axes of the root (axes: root), one in the axes of the hand;
+Writes a white box model with its image and texture (Models/AnchorAxesHdr, Textures/AnchorAxesHdr), the particle effect
+AnchorAxesHdrSparks.particle, a slow additive spray whose colour keys carry an intensity of 2, and the effect AnchorAxesHdr.vfx
+on $actor:
+- two bars on the left hand, half a metre from it along -Z: one in the axes of the root (axes: root), one in the axes of the
+  hand;
 - a box that grows from 0 to 2 about a pivot raised from 0 to 1 m by a position track, its bottom face on the ground;
 - three sprays side by side whose particles colour track is 0.5, 1 and 2, so their intensity is 1, 2 and 4;
 - two additive boxes, of colour (1, 0.6, 0.25) and twice it.
-The bars and the boxes reuse the box of the sample (Entities/Box.staticModel), the sprays its soft particle texture: no new
-model or image. Every identifier is derived from the path of its file, so running the script again rewrites the same files
+The box model takes the geometry of the sample box (Entities/Box.staticModel), which has no texture and is drawn with the
+missing material in an effect; it adds a white image with a grey border. The sprays use the soft particle texture of the
+sample. Every identifier is derived from the path of its file, so running the script again rewrites the same files
 and catalog entries. The documents are written in the layout of the engine serializer, so they are read and written back
 unchanged.
 """
@@ -16,11 +19,16 @@ unchanged.
 import argparse
 import json
 from pathlib import Path
+import struct
 import uuid
+import zlib
 
 
 NAMESPACE = uuid.UUID("0b3f6e0c-3b1f-4d0a-9c36-2a3b5e7d8f63")
-BOX_MODEL = "6a220bb5-1903-4943-a7ff-297fc87f4201"
+SAMPLE_BOX = Path("Entities/Box.staticModel")
+BOX_IMAGE = Path("Textures/AnchorAxesHdr/white-box.png")
+BOX_TEXTURE = Path("Textures/AnchorAxesHdr/white-box.texture")
+BOX_MODEL_PATH = Path("Models/AnchorAxesHdr/white-box.staticModel")
 SOFT_PARTICLE_TEXTURE = "2af8c1e7-8d4e-4a87-b146-8b84d888fff2"
 HAND = "mixamorig:LeftHand"
 
@@ -33,6 +41,36 @@ def write_document(path, data):
     """A .vfx or .particle document, in the layout the engine serializer writes: indented by two spaces, no final newline."""
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(data, indent=2), encoding="utf-8", newline="\n")
+
+
+def write(path, data):
+    """A model, texture or image file, in the layout of the other generated samples."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if isinstance(data, bytes):
+        path.write_bytes(data)
+    else:
+        path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8", newline="\n")
+
+
+def png(width, height, pixel):
+    def chunk(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+
+    raw = b"".join(b"\0" + bytes(c for x in range(width) for c in pixel(x, y)) for y in range(height))
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 6, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(raw, 9)) + chunk(b"IEND", b""))
+
+
+def box_image():
+    """16 x 16 pixels: white, with a grey border of one pixel so that the edges of the box show."""
+    size = 16
+    return png(size, size, lambda x, y: (160, 160, 160, 255) if x in (0, size - 1) or y in (0, size - 1) else (255, 255, 255, 255))
+
+
+def sampler():
+    return dict(texture_filter="Point", address_u="Clamp", address_v="Clamp", address_w="Clamp",
+                border_color=dict(r=255, g=255, b=255, a=255), max_anisotropy=4, max_mip_level=0,
+                mip_map_level_of_detail_bias=0.0, comparison_function="Never", filter_mode="Default")
 
 
 def vec(*values):
@@ -81,22 +119,22 @@ def particle_document(particle_id):
                           layer=0, always_visible=False))])
 
 
-def effect_document(effect_id, particle_id):
+def effect_document(effect_id, particle_id, box_model):
     hand_bar_scale = constant(vec(0.04, 0.04, 0.5))
     elements = [
-        # (a) Half a metre behind the hand: in the axes of the root, the bar points along the root whatever the hand does;
+        # (a) Half a metre from the hand along -Z: in the axes of the root, the bar points along the root whatever the hand does;
         # in the axes of the hand, it turns with the hand.
-        dict(type="mesh", name="Bar in root axes", model=BOX_MODEL,
+        dict(type="mesh", name="Bar in root axes", model=box_model,
              anchor=dict(target="$actor", bone=HAND, inherit_bone_rotation=True, axes="root", offset_in_bone_space=True,
                          offset=vec(0, 0, -0.5)),
              tracks=dict(scale=hand_bar_scale, tint_color=constant([1.0, 0.65, 0.08]), tint_amount=constant(1.0))),
-        dict(type="mesh", name="Bar in hand axes", model=BOX_MODEL,
+        dict(type="mesh", name="Bar in hand axes", model=box_model,
              anchor=dict(target="$actor", bone=HAND, inherit_bone_rotation=True, offset_in_bone_space=True,
                          offset=vec(0, 0, -0.5)),
              tracks=dict(scale=hand_bar_scale, tint_color=constant([0.1, 0.75, 1.0]), tint_amount=constant(1.0))),
         # (b) The box of 1 m grows from 0 to 2 about its centre, which the position track raises from 0 to 1 m above the anchor:
         # half the size each time, so its bottom face stays on the ground.
-        dict(type="mesh", name="Box about a raised pivot", model=BOX_MODEL,
+        dict(type="mesh", name="Box about a raised pivot", model=box_model,
              anchor=dict(target="$actor", offset=vec(-2.0, 0, 0)),
              tracks=dict(scale=dict(keys=[key(0.0, 0.0), key(2.0, 2.0)]),
                          position=dict(keys=[key(0.0, vec(0, 0, 0)), key(2.0, vec(0, 1, 0))]))),
@@ -108,7 +146,7 @@ def effect_document(effect_id, particle_id):
                              tracks=dict(color=constant([factor, factor, factor]))))
     # Two additive boxes: the colour (1, 0.6, 0.25), then twice it, (2, 1.2, 0.5), which gives twice the light.
     for index, value in enumerate((1.0, 2.0)):
-        elements.append(dict(type="mesh", name=f"Additive box of colour {value:g}", model=BOX_MODEL, blend="additive",
+        elements.append(dict(type="mesh", name=f"Additive box of colour {value:g}", model=box_model, blend="additive",
                              anchor=dict(target="$actor", offset=vec(1.0 + 0.75 * index, 0.4, 0)),
                              tracks=dict(scale=constant(0.3), color=constant([value, value * 0.6, value * 0.25]))))
     return dict(id=effect_id, name="AnchorAxesHdr", type="VisualEffectAsset", version=10, schema_version=10,
@@ -121,12 +159,28 @@ def generate(root):
     catalog = json.loads(catalog_bytes.decode("utf-8-sig"))
     entries = catalog["asset_infos"]
 
-    def register(path, name, asset_type):
+    def register(path, name, asset_type=None):
         path = Path(path)
         asset_id = stable_id(path)
         entries[:] = [entry for entry in entries if entry["file_name"].replace("\\", "/") != path.as_posix()]
-        entries.append(dict(id=asset_id, name=name, file_name=str(path).replace("/", "\\"), asset_type=asset_type))
+        entry = dict(id=asset_id, name=name, file_name=str(path).replace("/", "\\"))
+        if asset_type:
+            entry["asset_type"] = asset_type
+        entries.append(entry)
         return asset_id
+
+    # The white box: the image, its texture, and the geometry of the sample box with that texture.
+    write(root / BOX_IMAGE, box_image())
+    image_id = register(BOX_IMAGE, "anchor-axes-hdr-white-box-image")
+    texture_id = register(BOX_TEXTURE, "anchor-axes-hdr-white-box")
+    write(root / BOX_TEXTURE, dict(id=texture_id, name="anchor-axes-hdr-white-box", texture_asset_id=image_id,
+                                   sampler_state=sampler()))
+    box = json.loads((root / SAMPLE_BOX).read_text(encoding="utf-8-sig"))
+    box_model_id = register(BOX_MODEL_PATH, "AnchorAxesHdrWhiteBox", "staticmodel")
+    box["id"] = box_model_id
+    box["name"] = "AnchorAxesHdrWhiteBox"
+    box["meshes"][0]["texture_asset_id"] = texture_id
+    write(root / BOX_MODEL_PATH, box)
 
     particle_path = Path("Particles/AnchorAxesHdrSparks.particle")
     particle_id = register(particle_path, "AnchorAxesHdrSparks", "particle")
@@ -134,7 +188,7 @@ def generate(root):
 
     effect_path = Path("Effects/AnchorAxesHdr.vfx")
     effect_id = register(effect_path, "AnchorAxesHdr", "vfx")
-    write_document(root / effect_path, effect_document(effect_id, particle_id))
+    write_document(root / effect_path, effect_document(effect_id, particle_id, box_model_id))
 
     crlf = b"\r\n" in catalog_bytes
     text = json.dumps(catalog, indent=2) + "\n"

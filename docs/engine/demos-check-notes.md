@@ -269,9 +269,10 @@ Set `CASAENGINE_VFX_TRAIL_SAMPLE` to the absolute folder of `Projects/SkinnedAni
 
 `Effects/AnchorAxesHdr.vfx` of `Projects/SkinnedAnimationSample` ([ADR-0362](../decisions/0362-effect-anchor-axes-and-mesh-position-tracks.md), [ADR-0363](../decisions/0363-hdr-colours-for-effect-meshes-and-particles.md)) is checked in the editor preview with **AnchorPoseRig** as **Preview entity** and **Soldier_Run** as **Preview clip**, at 15 steps per second. The [sample README](../../Projects/SkinnedAnimationSample/README.md#anchor-axes-mesh-position-tracks-and-hdr-colours-adr-0362-adr-0363) describes what to look at.
 
-- Two bars half a metre behind the left hand: the orange one keeps the axes of the root, the cyan one turns with the hand.
+- Two bars centred half a metre from the left hand along −Z: the orange one keeps the axes of the root, the cyan one turns with the hand.
 - A box that grows from 0 to 2 m about a pivot raised from 0 to 1 m: at step k its size is k / 15 m and its centre k / 30 m high, its bottom face on the ground.
 - Three additive sprays of intensity 1, 2 and 4, and two additive boxes of colour (1, 0.6, 0.25) and twice it: each step of intensity doubles the light until a channel reaches 1 on an 8-bit target. The legacy colour pipeline draws into the target of the view, 8-bit, where the values above 1 are clamped; the linear pipeline keeps them in its HDR target.
+- The same sample plays in **Visual effect asset demo** without the editor: set `CASAENGINE_VFX_TRAIL_SAMPLE` to the absolute sample folder and `CASAENGINE_VFX_SAMPLE_EFFECT=AnchorAxesHdr`. The effect plays on **AnchorPoseRig** running **Soldier_Run** at 15 steps per second, and the log gives the position and the scale of each element at each step. `CASAENGINE_EFFECT_DEMO_PAUSE_STEP` holds a step and `CASAENGINE_DEMO_COLOR_PIPELINE` (`Legacy` or `LinearHdr`) chooses the pipeline. `CASAENGINE_EFFECT_DEMO_CAMERA` (six numbers: eye x, y, z, then target x, y, z) frames the camera; it works for every sample of the demo.
 - Author acceptance is pending.
 
 ### Catalogued dissolve

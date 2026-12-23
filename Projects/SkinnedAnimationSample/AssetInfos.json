@@ -382,6 +382,22 @@
       "asset_type": "vfx"
     },
     {
+      "id": "2488d3a1-2f02-5791-ad62-032041e28b56",
+      "name": "anchor-axes-hdr-white-box-image",
+      "file_name": "Textures\\AnchorAxesHdr\\white-box.png"
+    },
+    {
+      "id": "06f8e304-619d-51b5-919d-dcdecc8bd25e",
+      "name": "anchor-axes-hdr-white-box",
+      "file_name": "Textures\\AnchorAxesHdr\\white-box.texture"
+    },
+    {
+      "id": "f2ad5a59-11e7-5141-8c75-f0500dc9d0d3",
+      "name": "AnchorAxesHdrWhiteBox",
+      "file_name": "Models\\AnchorAxesHdr\\white-box.staticModel",
+      "asset_type": "staticmodel"
+    },
+    {
       "id": "c64d6bc0-81ec-5ff2-9c0f-e4b9c3354332",
       "name": "AnchorAxesHdrSparks",
       "file_name": "Particles\\AnchorAxesHdrSparks.particle",
