@@ -1,0 +1,33 @@
+# Tasks
+
+## Règle moteur moderne
+
+Toute décision suit cette règle : le jeu et les features s'implémentent comme dans un moteur de jeu moderne (Unity, Unreal, Godot). On ne recrée pas le fonctionnement de la PSX ; on n'ajoute au moteur aucune exception de feature qui ne soit pas « moderne » ; on ne contourne pas les features du moteur dans la DLL gameplay (décision de l'auteur du 2026-12-22).
+
+Chaque tâche cochée correspond à un commit qui inclut la mise à jour de ce fichier. L'icône donne le statut : ⏳ Todo, 🚧 In progress, 🧪 Needs testing, ✅ Done (case cochée), ⚠️ Blocked (question écrite sous la tâche, arrêt). **Plan en attente d'approbation : aucun code avant.**
+
+Tests : ciblés par classe ; tests graphiques en série, sous le verrou commun (AGENTS.md §6).
+
+## 1. Rendu
+
+- [ ] ⏳ 1.1 Ajouter les deux réglages à `AnimatedSpriteComponent` et les appliquer aux entrées envoyées (design, décisions 1 à 3 et 5). Validation :
+  - tests des entrées : identiques avec les valeurs par défaut ; mélange sur les huit chemins de dessin ; `Translucent` sans effet avec une clé de tri ; copie du composant ; aucune allocation ;
+  - tests sur carte graphique : couleur attendue en alpha et en additif, objet opaque devant et derrière, ordre des parties en `Planar` et en orienté, vue directionnelle ;
+  - contrôle négatif : sans l'application du mélange, ces tests échouent.
+
+## 2. Format et éditeur
+
+- [ ] ⏳ 2.1 Lire et écrire les deux clés, en partageant la lecture avec le sprite statique, et vérifier l'inspecteur. Validation : aller-retour, défauts non écrits, valeurs refusées, annulation ; tests du sprite statique inchangés ; builds moteur et éditeur ; contrôle négatif.
+
+## 3. Sample et documentation
+
+- [ ] ⏳ 3.1 Ajouter à `Projects/OrientedSpriteSample` un sprite animé additif et un en alpha. Validation : test des données, sample lancé et capturé ; 🧪 tant que l'auteur ne l'a pas vu.
+- [ ] ⏳ 3.2 Mettre à jour les documents de la section « Documentation Impact » et écrire l'ADR (`Proposed`). Validation : liens contrôlés sur les fichiers touchés.
+
+## 4. Intégration
+
+- [ ] ⏳ 4.1 Builds, `openspec validate --all`, relecture par un agent `general-purpose` (modèle opus). La suite complète est lancée une seule fois, sur la branche commune ; la tâche reste 🧪 jusque-là.
+
+## Workflow follow-up
+
+- Recette de l'auteur, puis ADR en `Accepted`.
