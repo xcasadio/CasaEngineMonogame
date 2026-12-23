@@ -132,7 +132,7 @@ Aucune migration : clé additive, valeur par défaut vide. Un projet ajoute des 
 
 ## Open Questions
 
-Chaque question porte une recommandation ; aucune tâche ne commence avant la réponse de l'auteur.
+Chaque question porte une recommandation. **Réponse de l'auteur du 2026-12-23** : « recommandations OK, plan sons par surface approuvé et lancé » : les onze recommandations sont retenues telles quelles (Q1 à Q11), et ce changement est approuvé et lancé.
 
 1. **Q1. Bits de drapeaux.** Le moteur doit-il savoir convertir un bit des `Flags` d'un triangle en tag (filtre au chargement), ou le convertisseur du projet écrit-il le tag ? *Recommandation :* le convertisseur écrit le `SurfaceTag` ; le moteur ne donne pas de sens aux `Flags` (D1).
 2. **Q2. Défaut requis.** Le `sound_asset_id` du `sound` reste-t-il requis quand `surfaces` est présent, ou peut-on déclarer « silence hors des surfaces listées » ? *Recommandation :* requis, comme ADR-0408 ; un silence voulu se fait par un `.sound` muet ou en ne mettant pas de `sound`.

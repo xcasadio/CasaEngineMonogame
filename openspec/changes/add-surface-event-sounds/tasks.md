@@ -2,7 +2,7 @@
 
 Chaque tâche cochée correspond à un commit qui inclut la mise à jour de ce fichier. L'icône donne le statut : ⏳ Todo, 🚧 In progress, 🧪 Needs testing, ✅ Done (case cochée), ⚠️ Blocked (question écrite sous la tâche, arrêt). Branche dédiée `chantier/surface-event-sounds`, créée depuis `main` (`503aa99ef`). Builds : `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Editor.MonoGame.sln`. Tests : ciblés par `dotnet test --filter`, suite complète par groupes sous le chien de garde (`Tools/test-resources/run-test-groups.sh`, règles d'`AGENTS.md`). Chaque tâche commence par un test qui échoue, écrit et constaté en échec avant le code.
 
-Préalable : réponses de l'auteur aux questions Q1 à Q11 de `design.md`, approbation et lancement de ce changement. Dépendance : le changement `add-animation-event-sounds` (ADR-0408, ADR-0409) ; si son archivage crée `openspec/specs/skeletal-animation-events/` avant celui-ci, les exigences `ADDED` de ce changement s'y ajoutent sans conflit.
+Préalable rempli le 2026-12-23 : l'auteur a retenu les onze recommandations de `design.md` (Q1 à Q11) et a approuvé et lancé ce changement. Tests ciblés seulement, sous le verrou de tests partagé de la machine ; la suite complète est planifiée par le coordinateur. Dépendance : le changement `add-animation-event-sounds` (ADR-0408, ADR-0409) ; si son archivage crée `openspec/specs/skeletal-animation-events/` avant celui-ci, les exigences `ADDED` de ce changement s'y ajoutent sans conflit.
 
 ## 1. Données et lecture du sol
 
