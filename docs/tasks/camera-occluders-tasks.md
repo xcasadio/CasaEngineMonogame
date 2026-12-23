@@ -294,11 +294,15 @@ Vérification indépendante du plan (`5936bbed6`), verdict **APPROVE avec réser
 
 ## Phase 4 — Recette et vérification
 
-### ⏳ T4.1 — Recette de l'auteur sur captures
+### ✅ T4.1 — Recette de l'auteur sur captures
 
 - Objectif : planche de captures de la démo (instants avant, pendant et après la traversée, pour les quatre variantes), GIF de la traversée, mesure de la part de l'image couverte par la face dans chaque variante, capture de l'inspecteur ; rangés dans `D:/development/r7-runs/camera-occluder-<date>/` avec un README.
 - Validation : réponse de l'auteur, citée mot pour mot ici.
 - Commit : `docs(tasks): record camera occluder recipe`
+- Note de validation (2026-12-23) :
+  - Matériel dans `D:/development/r7-runs/camera-occluder-20261223/t41-recipe/`, sur `871aab4e3` : `board.png` (sans marqueur, `Hide` par boîtes, `Hide` par triangles, `Dither` par triangles, aux instants 0,5, 2,4, 2,7, 3,3, 3,8 et 4,5 s), trois GIF de la traversée (19 instants de 0,5 à 5,0 s), les captures et un README ; capture de l'inspecteur de T3.1. Captures autonomes seulement, verrou de la machine pris en `CAPTURE` pour chaque lot, objets USER mesurés avant chaque lot.
+  - Part de l'image couverte par la poutre (pixels magenta) : sans marqueur 99,4 % de 2,6 à 3,0 s et 74,5 % à 3,3 s ; `Hide` 0 % tant que la poutre gêne ; `Dither` 0 % jusqu'à 3,6 s, puis retour en fondu tramé : 16,0 % à 3,8 s (visibilité 0,42), 20,8 % à 4,0 s, entière vers 4,1 s ; 6,5 % à 4,5 s dans tous les modes.
+  - Réponse de l'auteur (2026-12-23), transmise par le coordinateur, mot pour mot : « OK pour le fondu tramé, fusionne après vérification ».
 
 ### ⏳ T4.2 — Vérification indépendante
 
