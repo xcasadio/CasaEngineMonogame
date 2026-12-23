@@ -352,7 +352,26 @@ public class GameManager
     /// </summary>
     /// <returns>Null when the screen is open, or when nothing has to open under external view management; otherwise why it cannot open.</returns>
     internal string OpenScreenFromCutscene(GameplayExecutionPolicy policy, string screenName, Func<string, IUIViewRuntime, IUIScreen> createScreen)
-        => OpenScreenFromCutscene("OpenScreen", policy, screenName, createScreen, out _, out _);
+        => OpenScreenFromCutscene("OpenScreen", policy, screenName, null, createScreen, out _, out _);
+
+    /// <summary>
+    /// The same with values for the parameters of the screen (ADR-0413). They are checked against its declaration before anything
+    /// is created. Without values, <paramref name="readParameters"/> is not called.
+    /// </summary>
+    internal string OpenScreenFromCutscene(
+        GameplayExecutionPolicy policy,
+        string screenName,
+        IReadOnlyDictionary<string, string> parameters,
+        Func<string, IReadOnlyList<UIScreenParameterData>> readParameters,
+        Func<string, IUIViewRuntime, IReadOnlyDictionary<string, string>, IUIScreen> createScreen)
+        => OpenScreenFromCutscene(
+            "OpenScreen",
+            policy,
+            screenName,
+            () => parameters.Count > 0 ? ScreenParameters.FindProblem(readParameters(screenName), parameters) : null,
+            (name, view) => createScreen(name, view, parameters),
+            out _,
+            out _);
 
     /// <summary>
     /// Opens a screen for the <c>PlayVideo</c> cutscene action, and gives back the screen and the view it went on so
@@ -363,7 +382,7 @@ public class GameManager
     /// <param name="view">The view the screen is on, or null when nothing opened.</param>
     /// <returns>Null when the screen is open, or when nothing has to open under external view management; otherwise why it cannot open.</returns>
     internal string OpenVideoScreenFromCutscene(GameplayExecutionPolicy policy, string screenName, Func<string, IUIViewRuntime, IUIScreen> createScreen, out IUIScreen screen, out IUIViewRuntime view)
-        => OpenScreenFromCutscene("PlayVideo", policy, screenName, createScreen, out screen, out view);
+        => OpenScreenFromCutscene("PlayVideo", policy, screenName, null, createScreen, out screen, out view);
 
     /// <summary>Opens a screen for the <c>PlayVideo</c> cutscene action on the running game.</summary>
     internal string OpenVideoScreenFromCutscene(string screenName, out IUIScreen screen, out IUIViewRuntime view)
@@ -378,7 +397,8 @@ public class GameManager
         return OpenVideoScreenFromCutscene(_game.ExecutionPolicy, screenName, CreateDataDrivenScreen, out screen, out view);
     }
 
-    private string OpenScreenFromCutscene(string actionName, GameplayExecutionPolicy policy, string screenName, Func<string, IUIViewRuntime, IUIScreen> createScreen, out IUIScreen screen, out IUIViewRuntime view)
+    /// <param name="findProblem">What is wrong with the values given to the screen, or null; asked once the screen is known.</param>
+    private string OpenScreenFromCutscene(string actionName, GameplayExecutionPolicy policy, string screenName, Func<string> findProblem, Func<string, IUIViewRuntime, IUIScreen> createScreen, out IUIScreen screen, out IUIViewRuntime view)
     {
         screen = null;
         view = null;
@@ -392,6 +412,11 @@ public class GameManager
         if (!IsScreenAsset(screenName))
         {
             return $"{actionName}: no screen asset '{screenName}' is registered in this project.";
+        }
+
+        if (findProblem?.Invoke() is { } problem)
+        {
+            return $"{actionName}: screen '{screenName}' cannot open with {problem}.";
         }
 
         IUIViewRuntime activeView = ViewManager.GetActiveUIView();
@@ -408,10 +433,11 @@ public class GameManager
     }
 
     /// <summary>Opens a screen for the <c>OpenScreen</c> cutscene action on the running game.</summary>
-    internal string OpenScreenFromCutscene(string screenName)
+    internal string OpenScreenFromCutscene(string screenName, IReadOnlyDictionary<string, string> parameters)
         => _game == null
             ? "OpenScreen needs a running game, and this manager has none."
-            : OpenScreenFromCutscene(_game.ExecutionPolicy, screenName, CreateDataDrivenScreen);
+            : OpenScreenFromCutscene(
+                _game.ExecutionPolicy, screenName, parameters, name => ReadScreenParameters(_game.AssetContentManager, name), CreateDataDrivenScreen);
 
     /// <summary>Asks for a world for the <c>ChangeWorld</c> cutscene action; the world loads at the next update.</summary>
     /// <returns>Null when the world is requested; otherwise why it cannot be.</returns>

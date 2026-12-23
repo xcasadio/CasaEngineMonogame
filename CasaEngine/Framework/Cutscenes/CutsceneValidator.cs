@@ -201,6 +201,7 @@ public static class CutsceneValidator
 
             case OpenScreenCutsceneActionData openScreenAction:
                 ValidateTarget(openScreenAction.Target, path, "OpenScreen", result);
+                ReportFormatError("parameters", openScreenAction.FormatErrors, path, "OpenScreen", result);
                 break;
 
             case PlayVideoCutsceneActionData playVideoAction:

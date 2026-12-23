@@ -277,6 +277,17 @@ public static class CutsceneAssetJsonSerializer
                     node["target"] = openScreenAction.Target;
                 }
 
+                if (openScreenAction.Parameters.Count > 0)
+                {
+                    var parameters = new JObject();
+                    foreach (var (name, value) in openScreenAction.Parameters)
+                    {
+                        parameters[name] = value;
+                    }
+
+                    node["parameters"] = parameters;
+                }
+
                 break;
 
             case ShowSpriteCutsceneActionData showSpriteAction:
@@ -680,7 +691,7 @@ public static class CutsceneAssetJsonSerializer
             CutsceneActionTypes.FadeScreen => LoadFadeScreen(node),
             CutsceneActionTypes.WaitFrames => LoadWaitFrames(node),
             CutsceneActionTypes.FadeScreenFrames => LoadFadeScreenFrames(node),
-            CutsceneActionTypes.OpenScreen => new OpenScreenCutsceneActionData { Target = ReadTarget(node) },
+            CutsceneActionTypes.OpenScreen => LoadOpenScreen(node),
             CutsceneActionTypes.PlayVideo => new PlayVideoCutsceneActionData { Target = ReadTarget(node) },
             CutsceneActionTypes.ChangeWorld => new ChangeWorldCutsceneActionData { Target = ReadTarget(node) },
             CutsceneActionTypes.ShowSprite => LoadShowSprite(node),
@@ -1427,6 +1438,37 @@ public static class CutsceneAssetJsonSerializer
 
         errors[key] = $"{key} must be a number, but is {value.ToString(Newtonsoft.Json.Formatting.None)}.";
         return null;
+    }
+
+    /// <summary>A parameter whose value is no string is left out and reported: the rest of the object is kept.</summary>
+    private static OpenScreenCutsceneActionData LoadOpenScreen(JObject node)
+    {
+        var action = new OpenScreenCutsceneActionData { Target = ReadTarget(node) };
+        if (node["parameters"] is not { } value)
+        {
+            return action;
+        }
+
+        if (value is not JObject parameters)
+        {
+            action.FormatErrors["parameters"] = $"parameters must be an object, but is {value.ToString(Newtonsoft.Json.Formatting.None)}.";
+            return action;
+        }
+
+        foreach (var property in parameters.Properties())
+        {
+            if (property.Value.Type == JTokenType.String)
+            {
+                action.Parameters[property.Name] = property.Value.GetString();
+            }
+            else
+            {
+                action.FormatErrors["parameters"] =
+                    $"parameters.{property.Name} must be a string, but is {property.Value.ToString(Newtonsoft.Json.Formatting.None)}.";
+            }
+        }
+
+        return action;
     }
 
     /// <summary>The target text; anything but a string reads as absent, which the validator refuses.</summary>
