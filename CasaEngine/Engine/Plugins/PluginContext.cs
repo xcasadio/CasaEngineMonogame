@@ -1,3 +1,5 @@
+using CasaEngine.Framework.Application;
+
 namespace CasaEngine.Engine.Plugins;
 
 /// <summary>
@@ -21,6 +23,7 @@ public sealed class PluginContext
         PluginId = pluginId ?? string.Empty;
         PluginDirectory = pluginDirectory ?? string.Empty;
         Registrations = new PluginRegistrationScope(PluginId);
+        Assets = GameSettings.PluginAssets.CreateRegistry(PluginId.Length == 0 ? "The gameplay assembly" : $"Plugin '{PluginId}'", Registrations);
     }
 
     /// <summary>The launch arguments, in order and uninterpreted. Empty in the editor and when no argument was given.</summary>
@@ -40,4 +43,10 @@ public sealed class PluginContext
     /// such an entry elsewhere survives its own reload.
     /// </summary>
     public PluginRegistrationScope Registrations { get; }
+
+    /// <summary>
+    /// The typed data schemas and asset loaders of the plugin, withdrawn with its <see cref="Registrations"/>. The game may not
+    /// exist yet: they are applied when it does, so a plugin reads no asset while it initializes.
+    /// </summary>
+    public IPluginAssetRegistry Assets { get; }
 }

@@ -12,6 +12,10 @@ public static class GameSettings
 
     /// <summary>The plugins of the project (ADR-0393). Loads nothing for a project without enabled plugin.</summary>
     public static PluginManager PluginManager { get; } = new();
+
+    /// <summary>The typed data schemas and asset loaders of the plugins, which a game applies to its content manager (ADR-0393).</summary>
+    public static PluginAssetRegistrations PluginAssets { get; } = new();
+
     public static GraphicsSettings GraphicsSettings { get; } = new();
     public static PhysicsEngineSettings PhysicsEngineSettings { get; } = new();
 

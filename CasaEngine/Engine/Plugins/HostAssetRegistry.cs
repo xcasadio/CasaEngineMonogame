@@ -11,11 +11,19 @@ namespace CasaEngine.Engine.Plugins;
 public sealed class HostAssetRegistry : IPluginAssetRegistry
 {
     private readonly AssetContentManager _assets;
+    private readonly string _ownerName;
 
     public HostAssetRegistry(AssetContentManager assetContentManager)
+        : this(assetContentManager, "The host")
+    {
+    }
+
+    /// <param name="ownerName">Who registers, for the warnings.</param>
+    internal HostAssetRegistry(AssetContentManager assetContentManager, string ownerName)
     {
         ArgumentNullException.ThrowIfNull(assetContentManager);
         _assets = assetContentManager;
+        _ownerName = ownerName;
     }
 
     public IDisposable RegisterTypedDataSchema<T>(string schemaId, int version) where T : class
@@ -45,11 +53,11 @@ public sealed class HostAssetRegistry : IPluginAssetRegistry
             WarnAboutHeldAssets(_assets.WithdrawAssetLoader(assetType, loader), $"loader of asset type '{assetType.FullName}'"));
     }
 
-    private static void WarnAboutHeldAssets(IReadOnlyList<Guid> heldIds, string registration)
+    private void WarnAboutHeldAssets(IReadOnlyList<Guid> heldIds, string registration)
     {
         foreach (var id in heldIds)
         {
-            Logs.WriteWarning($"Asset '{id}' is still held while the {registration} is withdrawn: it leaves the cache and is not disposed.");
+            Logs.WriteWarning($"{_ownerName} withdraws the {registration} while asset '{id}' is still held: it leaves the cache and is not disposed.");
         }
     }
 }
