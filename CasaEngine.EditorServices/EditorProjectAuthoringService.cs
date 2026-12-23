@@ -1,6 +1,8 @@
 using CasaEngine.Core.Logging;
+using CasaEngine.EditorServices.Plugins;
 using CasaEngine.EditorServices.Scaffolding;
 using CasaEngine.EditorServices.Scripting;
+using CasaEngine.Engine.Plugins;
 using CasaEngine.Framework.Application;
 using CasaEngine.Framework.Configuration.Project;
 using CasaEngine.Framework.Scene.World;
@@ -24,6 +26,11 @@ public static class EditorProjectAuthoringService
 
         var loadedProjectSettings = runtimeContext?.ProjectSettings ?? GameSettings.ProjectSettings;
         EnsureGameplayEnginePathProps(loadedProjectSettings);
+        if (PluginManager.HasEnabledPlugin(loadedProjectSettings))
+        {
+            EditorPluginBuildService.EnsureEnginePathProps(
+                EditorPluginBuildService.FindModules(loadedProjectSettings, EngineEnvironment.ProjectPath), AppContext.BaseDirectory);
+        }
 
         ProjectLoaded?.Invoke(GameSettings.ProjectSettings, EventArgs.Empty);
     }
