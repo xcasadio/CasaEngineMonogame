@@ -52,9 +52,11 @@ Préalable : les questions Q1 à Q11 de `design.md` ont une réponse de l'auteur
 
 ## 3. Éditeur
 
-- [ ] ⏳ 3.1 Ajouter `FollowPath` à `CutsceneActionCatalog` (catégorie des déplacements), à `CutsceneActionPropertyEditor` (`entity`, `seconds`, `orient`, `yaw_offset_degrees` ; points selon la réponse à Q8), à `CutsceneActionSummary`, à `CutsceneActionDuration` et à `CutsceneTimelineProjection` (durée : `seconds` ou instant du dernier point), à `CutsceneReadOnlyDocumentBuilder` ; vérifier si `CasaEngine.Editor/Runtime/CutscenePreviewSession.cs` demande un cas pour l'action, et l'ajouter si oui. Mettre à jour `docs/editor/cutscene-editor.md`.
+- [ ] 🧪 3.1 Ajouter `FollowPath` à `CutsceneActionCatalog` (catégorie des déplacements), à `CutsceneActionPropertyEditor` (`entity`, `seconds`, `orient`, `yaw_offset_degrees` ; points selon la réponse à Q8), à `CutsceneActionSummary`, à `CutsceneActionDuration` et à `CutsceneTimelineProjection` (durée : `seconds` ou instant du dernier point), à `CutsceneReadOnlyDocumentBuilder` ; vérifier si `CasaEngine.Editor/Runtime/CutscenePreviewSession.cs` demande un cas pour l'action, et l'ajouter si oui. Mettre à jour `docs/editor/cutscene-editor.md`.
 
   Validation : tests dans `CasaEngine.Tests/EditorServices/Cutscenes/` (création depuis le catalogue, résumé, durée de la barre, édition d'un champ simple, document en lecture seule) ; build `CasaEngine.Editor.MonoGame.sln` ; ouverture d'un `.cutscene` contenant un `FollowPath` dans l'éditeur, capture de la frise jointe au rapport ; `bash Tools/check-docs.sh --strict`.
+
+  Fait : durée déclarée (`seconds`, sinon l'instant du dernier point ; un étirement en dessous de cet instant est refusé avec un message), barre sur la ligne de l'entité, document en lecture seule (un ligne par point), fidélité du chargement (les points sont comparés comme un champ : une clé d'un point qu'une sauvegarde n'écrit pas est une perte), `docs/editor/cutscene-editor.md`. `CutscenePreviewSession` copie l'asset par sauvegarde puis chargement et ne demande aucun cas. Validation : builds des deux solutions sans erreur ; tests `FollowPathEditorTests` ; suite complète 12910 sur 12910 au second passage (un échec isolé au premier, non reproduit) ; liens de la doc vérifiés à la main (`check-docs.sh --strict` dépasse 30 minutes). Reste, 🧪 verdict de l'auteur : la capture de la frise d'un `.cutscene` contenant un `FollowPath`, faite avec la cinématique du sample (4.1).
 
 ## 4. Sample
 

@@ -15,6 +15,9 @@ public static class CutsceneLoadFidelity
     /// <summary>The key of the role list, in the file and in a <see cref="CutsceneLoadLoss"/>.</summary>
     internal const string RolesKey = "roles";
 
+    /// <summary>The key of the points of a <c>FollowPath</c>.</summary>
+    private const string PointsKey = "points";
+
     /// <summary>The losses of a file that was loaded into an asset, in the order of the tree.</summary>
     public static IReadOnlyList<CutsceneLoadLoss> FindLosses(JObject source, CutsceneAsset asset)
     {
@@ -85,6 +88,17 @@ public static class CutsceneLoadFidelity
             if (difference != null)
             {
                 losses.Add(new CutsceneLoadLoss(action, key, path, $"{key} {difference}"));
+            }
+        }
+
+        // The points of a FollowPath are not an Inspector property (read-only, ADR-0355), but they are known keys: what a
+        // point of the file holds must come back from a save.
+        if (action is FollowPathCutsceneActionData && source[PointsKey] is { } sourcePoints)
+        {
+            string? difference = Compare(sourcePoints, saved[PointsKey]);
+            if (difference != null)
+            {
+                losses.Add(new CutsceneLoadLoss(action, PointsKey, path, $"{PointsKey} {difference}"));
             }
         }
 
