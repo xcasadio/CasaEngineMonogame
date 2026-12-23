@@ -54,13 +54,17 @@ namespace CasaEngine.Framework.UI;
 /// <para/>
 /// <b>The caller can give values to the screen</b> (<c>parameters</c>, ADR-0413), which choose what it shows, its default
 /// focus, the command it opens with and the settings it is on: see <see cref="ScreenParameters"/>.
+/// <para/>
+/// <b>The envelope can name a class of the game</b> (<c>screen_class_name</c>, ADR-0426), derived from this one: the data keeps
+/// the layout, the commands and the animations, and the class holds the rules.
 /// </summary>
-public sealed class DataDrivenScreen : XamlUIScreenBase
+public class DataDrivenScreen : XamlUIScreenBase
 {
-    private readonly UIScreenActionContext _context;
+    // Null only between the creation of a class by its name and Open.
+    private UIScreenActionContext _context;
 
     // The values the caller gave, null when it gave none, then those of the screen once it is loaded (ADR-0413).
-    private readonly IReadOnlyDictionary<string, string> _givenParameters;
+    private IReadOnlyDictionary<string, string> _givenParameters;
     private ScreenParameters _parameters;
 
     // Held for the screen's lifetime, so that a sound plays without a load in the middle of a menu.
@@ -151,6 +155,14 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
     // Null when the envelope declares none.
     private ScreenInputBindingRows _bindingRows;
 
+    /// <summary>
+    /// For the class an envelope names in <c>screen_class_name</c> (ADR-0426), which needs a public constructor without
+    /// parameters. The engine gives the envelope next: nothing of the screen can be used in a constructor.
+    /// </summary>
+    protected DataDrivenScreen()
+    {
+    }
+
     /// <summary>Builds the screen from a catalogued asset, held for the screen's lifetime.</summary>
     /// <exception cref="InvalidOperationException">No screen asset of that id or name can be resolved.</exception>
     public DataDrivenScreen(AssetContentManager assetContentManager, string assetIdOrName, UIScreenActionContext context)
@@ -193,11 +205,53 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
         _givenParameters = parameters;
     }
 
+    /// <summary>
+    /// Creates the screen of a catalogued asset, held for its lifetime: an instance of the class its <c>screen_class_name</c>
+    /// names, or a plain <see cref="DataDrivenScreen"/> (ADR-0426).
+    /// </summary>
+    /// <param name="parameters">A value by name of parameter (ADR-0413), or null.</param>
+    /// <exception cref="InvalidOperationException">No screen asset of that id or name can be resolved.</exception>
+    /// <exception cref="ScriptTypeResolutionException">The class does not exist, cannot be created, or is no <see cref="DataDrivenScreen"/>.</exception>
+    internal static DataDrivenScreen Create(
+        AssetContentManager assetContentManager, string assetIdOrName, UIScreenActionContext context, IReadOnlyDictionary<string, string> parameters)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+
+        var handle = AcquireScreenAsset(assetContentManager, assetIdOrName, out string assetFilePath);
+        try
+        {
+            var screen = CreateInstance(handle.Asset);
+            screen.GiveAsset(handle, assetFilePath);
+            screen._context = context;
+            screen._givenParameters = parameters;
+            return screen;
+        }
+        catch
+        {
+            handle.Dispose();
+            throw;
+        }
+    }
+
+    private static DataDrivenScreen CreateInstance(UIScreenAsset asset)
+    {
+        if (string.IsNullOrWhiteSpace(asset.ScreenClassName))
+        {
+            return new DataDrivenScreen();
+        }
+
+        // Null only inside the tolerance of the editor preview of a world, where a missing script is a warning: a screen
+        // without its class would be another screen.
+        return ElementFactory.CreateScriptObject<DataDrivenScreen>(asset.ScreenClassName, UIScreenAsset.ScreenClassNameKey, asset)
+            ?? throw new InvalidOperationException(
+                $"UIScreen asset '{asset.FileName}': its class '{asset.ScreenClassName}' cannot be created.");
+    }
+
     /// <inheritdoc/>
     public override UILayer Layer => IsModal ? UILayer.Modal : UILayer.Menu;
 
     /// <inheritdoc/>
-    public override bool IsModal => Asset.IsModal;
+    public override bool IsModal => Asset is { IsModal: true };
 
     /// <summary>The directions that move the focus while this screen is at the top (ADR-0337).</summary>
     public UIScreenNavigationDirections NavigationDirections => Asset.NavigationDirections;
@@ -220,9 +274,15 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
     /// Holds the fonts of the envelope, then loads the window. <see cref="OnWindowLoaded"/> would be too late: a text
     /// element resolves its family while the XAML loads, and one nobody holds falls back to the default font for good.
     /// </summary>
-    /// <exception cref="InvalidOperationException">A font cannot be held.</exception>
-    protected override MGWindow LoadWindow(MGDesktop desktop)
+    /// <exception cref="InvalidOperationException">A font cannot be held, or the screen has no envelope.</exception>
+    protected sealed override MGWindow LoadWindow(MGDesktop desktop)
     {
+        if (_context == null)
+        {
+            throw new InvalidOperationException(
+                $"Screen '{GetType().FullName}' has no envelope: name this class in the '{UIScreenAsset.ScreenClassNameKey}' of a .uiscreen and open that screen.");
+        }
+
         HoldFonts();
 
         // A Video element creates its player while the XAML is built. If a later element fails, OnWindowLoaded never
@@ -255,7 +315,7 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
 
     /// <inheritdoc/>
     /// <exception cref="InvalidOperationException">The envelope is invalid.</exception>
-    protected override void OnWindowLoaded(MGWindow window)
+    protected sealed override void OnWindowLoaded(MGWindow window)
     {
         // First, so that any failure below still lets Dispose release the players the XAML load created.
         CollectVideos(window);

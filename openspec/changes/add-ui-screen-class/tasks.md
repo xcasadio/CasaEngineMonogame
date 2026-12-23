@@ -8,12 +8,13 @@ Toute décision suit cette règle : le jeu et les features s'implémentent comme
 
 **Contrôles communs**, notés « contrôles » : les deux solutions construites, puis les tests ciblés par `--filter`. La suite complète se fait sur la branche commune (décision du coordinateur, 2026-12-23).
 
-**Aucun code avant la réponse du coordinateur.**
+**Accord, 2026-12-23** : plan approuvé par le coordinateur, sous le mandat VS de l'auteur, avec un ajout : `PlayAnimation` et `StopAnimation`, et un test à deux joueurs.
 
 ## 1. Runtime
 
-- [ ] ⏳ 1.1 Lire et écrire `screen_class_name`, et créer l'écran avec sa classe par les quatre chemins d'ouverture. Écrire l'ADR. Validation : contrôles ; tests d'aller-retour, d'un fichier sans le champ, des deux erreurs, de la réservation rendue, et de chaque chemin avec une DLL compilée par `ScriptAssemblyCompiler`. Commit : `feat(ui): let a data-driven screen name its game class`.
-- [ ] ⏳ 1.2 Ajouter les membres de la décision 4. Validation : contrôles ; un test par scénario de la spec ; tests d'écrans existants inchangés et verts. Commit : `feat(ui): give a screen class its parameters, focus and commands`.
+- [x] ✅ 1.1 Lire et écrire `screen_class_name`, et créer l'écran avec sa classe par les quatre chemins d'ouverture. Écrire l'ADR. Validation : contrôles ; tests d'aller-retour, d'un fichier sans le champ, des deux erreurs, de la réservation rendue, et de chaque chemin avec une DLL compilée par `ScriptAssemblyCompiler`. Commit : `feat(ui): let a data-driven screen name its game class`.
+  - **Fait le 2026-12-23.** `DataDrivenScreen.Create` ; ADR-0426, numéro provisoire donné par le coordinateur, statut Proposed. Les quatre chemins passent par `GameManager.CreateDataDrivenScreen` : lu dans le code ; les tests appellent la création elle-même, sans partie lancée.
+- [ ] ⏳ 1.2 Ajouter les membres de la décision 4. Validation : contrôles ; un test par scénario de la spec ; un test où la classe étend `Update`, lit `Game` pour deux joueurs et change deux contrôles dans la même image ; tests d'écrans existants inchangés et verts. Commit : `feat(ui): give a screen class its parameters, commands and animations`.
 
 ## 2. Éditeur
 
@@ -25,4 +26,4 @@ Toute décision suit cette règle : le jeu et les features s'implémentent comme
 
 ## Points ouverts
 
-- Pour le coordinateur : les membres de la décision 4 suffisent-ils aux trois écrans de `add-vs-character-select` ?
+Aucun.

@@ -60,6 +60,40 @@ La classe SHALL être prévenue du nom de chaque commande de son écran qui comm
 - **WHEN** la classe lance une commande pendant l'attente d'un fondu
 - **THEN** la commande est refusée et la classe en est informée
 
+### Requirement: Animations jouées par la classe
+
+La classe SHALL pouvoir jouer et arrêter une animation déclarée dans `ui_animations`, sans passer par une commande et sans bloquer l'entrée. Des animations qui visent des éléments ou des propriétés différents MUST pouvoir jouer ensemble. Un nom non déclaré MUST être une erreur qui nomme l'écran et l'animation.
+
+#### Scenario: Deux animations ensemble
+
+- **WHEN** la classe joue deux animations d'éléments différents dans la même image
+- **THEN** les deux avancent ensemble, et l'écran accepte toujours une commande
+
+#### Scenario: Second appel pendant qu'elle joue
+
+- **WHEN** la classe joue une animation déjà en cours
+- **THEN** elle repart du début, et son `completed_command` part une seule fois, à la nouvelle fin
+
+#### Scenario: Fin de l'animation
+
+- **WHEN** une animation jouée par la classe se termine et déclare un `completed_command`
+- **THEN** cette commande part selon la règle d'un clic : elle est perdue si l'écran attend, et une seule part si deux animations finissent dans la même image
+
+#### Scenario: Arrêt
+
+- **WHEN** la classe arrête une animation en cours
+- **THEN** ses propriétés reprennent leur valeur d'avant, son `completed_command` ne part pas, et elle peut être jouée de nouveau
+
+#### Scenario: Fermeture de l'écran
+
+- **WHEN** l'écran se ferme pendant que des animations jouent
+- **THEN** elles s'arrêtent, aucun `completed_command` ne part, et un appel ultérieur est sans effet
+
+#### Scenario: Nom inconnu
+
+- **WHEN** la classe joue une animation que `ui_animations` ne déclare pas
+- **THEN** l'appel échoue avec une erreur qui nomme l'écran et l'animation
+
 ### Requirement: Classe non exécutée par l'éditeur
 
 L'éditeur SHALL afficher l'aperçu d'un écran qui nomme une classe sans créer cette classe, même si elle est absente. Un écran fermé MUST NOT empêcher le déchargement de la DLL du jeu.

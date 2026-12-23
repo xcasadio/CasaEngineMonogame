@@ -493,7 +493,7 @@ public class GameManager
     private DataDrivenScreen CreateDataDrivenScreen(string assetIdOrName, IUIViewRuntime view) => CreateDataDrivenScreen(assetIdOrName, view, null);
 
     private DataDrivenScreen CreateDataDrivenScreen(string assetIdOrName, IUIViewRuntime view, IReadOnlyDictionary<string, string> parameters)
-        => new(_game.AssetContentManager, assetIdOrName, CreateScreenActionContext(view, ReadScreenGameServices()), parameters);
+        => DataDrivenScreen.Create(_game.AssetContentManager, assetIdOrName, CreateScreenActionContext(view, ReadScreenGameServices()), parameters);
 
     /// <summary>The parameters a catalogued screen declares (ADR-0413). Its envelope is held only for the reading.</summary>
     internal static IReadOnlyList<UIScreenParameterData> ReadScreenParameters(AssetContentManager assetContentManager, string assetIdOrName)

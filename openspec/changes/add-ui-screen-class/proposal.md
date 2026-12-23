@@ -11,7 +11,7 @@ Un écran en données ne peut pas porter de règles de jeu : `open_screen` crée
 ## What Changes
 
 - L'enveloppe `.uiscreen` accepte un champ facultatif `screen_class_name` : le nom complet d'une classe de la DLL du jeu, dérivée de `DataDrivenScreen`.
-- `DataDrivenScreen` n'est plus scellé. Une classe dérivée lit les paramètres d'ouverture, choisit le focus de départ, est prévenue des commandes et peut en lancer.
+- `DataDrivenScreen` n'est plus scellé. Une classe dérivée lit les paramètres d'ouverture, choisit le focus de départ, est prévenue des commandes, peut en lancer, et joue ses animations sans passer par une commande.
 - Une classe absente ou d'un mauvais type fait échouer l'ouverture de l'écran, avec une erreur qui nomme la classe et le fichier.
 - L'éditeur affiche l'écran sans créer la classe.
 
@@ -32,7 +32,7 @@ Au commit `1f6ca71fe` :
 
 | Moteur | Documentation officielle | Conséquence ici |
 |---|---|---|
-| Unreal | [`UUserWidget`](https://dev.epicgames.com/documentation/unreal-engine/API/Runtime/UMG/UUserWidget) est la classe C++ de base d'un widget, avec `NativeOnInitialized`. Un [Widget Blueprint](https://dev.epicgames.com/documentation/en-us/unreal-engine/python-api/class/WidgetBlueprint?application_version=5.6) l'étend. | La mise en page nomme sa classe, et le moteur appelle une méthode d'initialisation. |
+| Unreal | [`UUserWidget`](https://dev.epicgames.com/documentation/unreal-engine/API/Runtime/UMG/UUserWidget) est la classe C++ de base d'un widget, avec `NativeOnInitialized`, `PlayAnimation` et `StopAnimation`. Un [Widget Blueprint](https://dev.epicgames.com/documentation/en-us/unreal-engine/python-api/class/WidgetBlueprint?application_version=5.6) l'étend. | La mise en page nomme sa classe, et le moteur appelle une méthode d'initialisation. |
 | Unity | [UI à l'exécution](https://docs.unity3d.com/6000.0/Documentation/Manual/UIE-get-started-with-runtime-ui.html) : un `MonoBehaviour` agit sur les contrôles d'un `UIDocument`, dans `OnEnable`, une fois le document chargé. Unity 6.7 remplace [`UIDocument`](https://docs.unity3d.com/Manual/UIE-create-ui-document-component.html) par `PanelRenderer`. | Le code arrive après le chargement de la mise en page. |
 | Godot | Un [script s'attache à un nœud](https://docs.godotengine.org/en/stable/getting_started/step_by_step/scripting_first_script.html). Il ne tourne [dans l'éditeur](https://docs.godotengine.org/en/stable/tutorials/plugins/running_code_in_the_editor.html) qu'avec `@tool`. | L'éditeur montre l'écran sans exécuter sa classe. |
 

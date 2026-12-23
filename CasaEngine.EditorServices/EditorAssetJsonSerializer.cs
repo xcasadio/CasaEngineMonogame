@@ -670,6 +670,11 @@ internal static class EditorAssetJsonSerializer
         node.Add("source_xaml_file", uiScreenAsset.SourceXamlFile);
         node.Add("theme_name", uiScreenAsset.ThemeName);
 
+        if (!string.IsNullOrWhiteSpace(uiScreenAsset.ScreenClassName))
+        {
+            node.Add("screen_class_name", uiScreenAsset.ScreenClassName);
+        }
+
         var previewResolutionNode = new JObject();
         uiScreenAsset.PreviewResolution.Save(previewResolutionNode);
         node.Add("preview_resolution", previewResolutionNode);

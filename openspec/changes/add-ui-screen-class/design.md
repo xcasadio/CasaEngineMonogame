@@ -45,9 +45,13 @@ Code C# qui appelle `new DataDrivenScreen(...)` : il choisit lui-même sa classe
 | `SetDefaultFocus(elementName)` | Dans `OnLoaded` seulement ; passe avant `default_focus` et `remember_state` |
 | `OnCommand(name)` | Appelé quand une commande de l'écran commence, avant ses actions. Une commande sans action sert de signal |
 | `TryRunCommand(name)` | Lance une commande de l'enveloppe, avec la règle d'un clic ; rend `false` si l'écran n'accepte pas d'entrée |
+| `PlayAnimation(name)` | Joue une animation de `ui_animations`, sans commande et sans bloquer l'entrée. Si elle joue déjà, elle repart du début |
+| `StopAnimation(name)` | L'arrête ; ses propriétés reprennent leur valeur d'avant |
 | `Game` | Le `CasaEngineGame`, pour ses services et ses entrées. `null` avec un contexte de test qui ne le donne pas |
 
 `FindControl<T>`, `Window` et `Asset` existent déjà. La classe peut aussi étendre `Update`, `Hide` et `Dispose`, en appelant la base. `OnWindowLoaded` et `LoadWindow` deviennent `sealed` ici : l'ordre du chargement reste celui du moteur, et `OnLoaded` est le point d'extension.
+
+Plusieurs animations jouent ensemble : MGUI n'en remplace une que si une autre vise la même propriété du même élément. Le `completed_command` suit la règle de `play_animation` : il part à la fin, comme un clic, donc il est perdu si l'écran attend. Si deux animations finissent dans la même image, seule la première commande part. Une règle de jeu ne doit pas en dépendre.
 
 Aucune allocation par image n'est ajoutée : `OnCommand` ne part qu'au début d'une commande, avec un texte existant.
 
