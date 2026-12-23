@@ -69,9 +69,9 @@ Changement proposé le 2026-12-23, approuvé et lancé par l'auteur le 2026-12-2
 
 ## 9. Intégration
 
-- [ ] 🧪 9.1 Builds complets des deux solutions, suite de tests complète, `openspec validate --all`, revue par l'agent `verifier` (action `independent-review`). Validation : sorties et verdict notés sous la tâche.
+- [x] ✅ 9.1 Builds complets des deux solutions, suite de tests complète, `openspec validate --all`, revue par l'agent `verifier` (action `independent-review`). Validation : sorties et verdict notés sous la tâche.
   Fait au commit `3082dddff` : `dotnet build CasaEngine.MonoGame.sln` : 0 erreur ; `dotnet build CasaEngine.Editor.MonoGame.sln` : 0 erreur ; `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj` : 12893 réussis, 0 échec ; `openspec validate --all` : 9 réussis, 0 échec (avertissements de longueur des exigences, sur des specs existantes). Liens de la documentation vérifiés à la main (`Tools/check-docs.sh --strict` dépasse 30 min ici).
-  Reste : la revue indépendante (action `independent-review`, mode `suggest`) n'est pas faite : l'agent `verifier` n'est pas disponible dans la session qui a appliqué le changement. Elle est proposée à l'auteur.
+  Revue indépendante faite le 2026-12-23 sur `047e25b96` (et MGUI `ef273a08`) : **approve with remarks**, aucun constat bloquant. Importants : une ligne au `speed` ou `pause` invalide est refusée à l'affichage, après que `DialogueService` a déjà pris la ligne (l'exception sort de `PresentationChanged`, et n'est levée que si `CharactersPerSecond` > 0) ; la queue n'est pas placée vers le point ancré comme le dit l'exigence (le jeu règle `Pivot`) ; les nouveaux tests appellent en parallèle le `LineParser` statique de `YarnLineTextParser` (deux échecs de `YarnLineTextParserTests` observés, verts seuls). Mineurs : tabulation comptée 4 fois par MGUI et 1 fois par la frappe, pause en fin de ligne ignorée, frappe non réinitialisée à la réouverture sur la même ligne, `[space=n]` inaccessible depuis une ligne Yarn. Builds des deux solutions : 0 erreur ; tests ciblés Dialogue, UI, Input : 1156 réussis ; MGUI texte : 301 réussis ; `openspec validate` du changement : valide.
 
 ## Workflow follow-up
 
