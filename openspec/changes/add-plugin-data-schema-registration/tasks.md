@@ -1,0 +1,44 @@
+# Tasks
+
+Statuts : ⏳ Todo, 🚧 In progress, 🧪 Needs testing, ✅ Done (case cochée), ⚠️ Blocked (question écrite sous la tâche, arrêt). Une tâche = un commit qui inclut ce fichier. Branche dédiée créée depuis `main`, après l'approbation de l'auteur.
+
+Builds : `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Editor.MonoGame.sln`. Tests ciblés avec `--filter`, selon `AGENTS.md` §6.
+
+## 1. Déclaration par le plugin
+
+- [ ] ⏳ 1.1 Placer le registre dans `EngineRuntimeContext`, le montrer par `AssetContentManager`, et refuser un contexte donné après un enregistrement (D1). Validation : `TypedDataAssetTests` reste vert sans modification ; nouveaux tests pour deux contextes, une copie de contexte, un gestionnaire sans contexte et le refus. Les deux builds passent. Commit : `feat(assets): own typed data schemas in the runtime context`.
+- [ ] ⏳ 1.2 Ajouter `PluginContext.TypedDataSchemas`, le suivi des schémas du plugin, leur retrait et l'annulation en cas d'échec (D2, D3), y compris pour un projet sans DLL et un projet créé.
+  - Tests avec de vraies DLL compilées par `ScriptAssemblyCompiler` : déclaration puis chargement d'un document, plugin chargé deux fois, doublon, exception puis correction, schéma abandonné, schéma d'un hôte conservé, projet suivant sans DLL, avertissement de `Load(string)`.
+  - `LaunchArgumentsTests` reste vert sans modification.
+  - Documentation dans le même commit : ADR et son index, `docs/engine/asset-handles-and-bitmap-fonts.md`, `launch-arguments.md`, `application-and-game-loop.md`, `docs/architecture/assets.md`, lignes S01 et S09 du suivi de couverture. `bash Tools/check-docs.sh --strict` passe.
+  - Les deux builds passent. Commit : `feat(plugins): let the gameplay plugin declare its data schemas`.
+
+## 2. Rechargement dans l'éditeur
+
+- [ ] ⏳ 2.1 Chercher le schéma au moment de la lecture (D5), puis mesurer si l'ancienne DLL est libérée et appliquer D6 si besoin.
+  - Tests dans la collection `ProjectEnvironmentCollection`, sur le modèle de `AssemblyManagerRegistrationTests` : document tenu puis relu avec la nouvelle classe, schéma retiré, ancienne DLL libérée après une lecture et après une écriture par `TypedDataAssetSerializer`.
+  - Noter sous la tâche le résultat mesuré avant et après D6. Si la DLL reste retenue après D6 : ⚠️ et arrêt.
+  - Les deux builds passent. Commit : `fix(assets): resolve typed data schemas when a document is read`.
+- [ ] ⏳ 2.2 Passer le contexte d'exécution au rechargement des scripts (D4) et montrer la déclaration, en commentaire, dans le plugin généré.
+  - Tests : rechargement par le chargeur de l'éditeur avec le registre du projet, trois sessions de Play de suite avec un document chargé à chaque fois, tests existants du projet généré.
+  - Documentation dans le même commit : `docs/editor/gameplay-csproj-scaffolding.md`, `docs/editor/scripting-and-coroutines-editor.md`, `docs/architecture/scripting-and-coroutines.md`, ligne S07 du suivi de couverture.
+  - Les deux builds passent. Commit : `feat(editor): give the project schemas to a reloaded plugin`.
+
+## 3. Exemple
+
+- [ ] ⏳ 3.1 Ajouter à RPGDemo les réglages du joueur en données typées (D7).
+  - Tests : le fichier du projet se charge avec le schéma déclaré par le vrai plugin, et ses valeurs sont 120 et 1 seconde ; les tests `CasaEngine.Tests/RPGDemo` restent verts ; le délai d'attaque finit au même temps écoulé avec des pas de 1/30, 1/60 et 1/144 de seconde, à un pas près.
+  - Lancer RPGDemo une fois avec le launcher, puis dans l'éditeur : Play deux fois, modification d'un script, Play de nouveau. Noter le résultat.
+  - Documentation dans le même commit : renvoi vers l'exemple dans `asset-handles-and-bitmap-fonts.md`, ligne S33 du suivi de couverture.
+  - Reste 🧪 tant que l'auteur n'a pas vu l'exemple. Commit : `feat(rpgdemo): read the player settings from typed data`.
+
+## 4. Intégration
+
+- [ ] ⏳ 4.1 Lancer les deux builds, la suite de tests par groupes sous le chien de garde (`Tools/test-resources/run-test-groups.sh`), `bash Tools/check-docs.sh --strict` et `openspec validate --all`, puis une revue indépendante. Validation : sorties et verdict notés sous la tâche. Commit : `docs(openspec): record the plugin data schema validation`.
+
+## Workflow follow-up
+
+- Recette de l'auteur sur RPGDemo.
+- Passage de l'ADR à `Accepted`.
+- Archive du changement après la fusion.
+- Dans dbz-legends-decomp : appeler `BattleData.Register(context.TypedDataSchemas)` dans le plugin, sans passer par un script.
