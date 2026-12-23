@@ -1,0 +1,22 @@
+# Tasks
+
+## Règle moteur moderne
+
+Toute décision suit cette règle : le jeu et les features s'implémentent comme dans un moteur de jeu moderne (Unity, Unreal, Godot). On ne recrée pas le fonctionnement de la PSX ; on n'ajoute au moteur aucune exception de feature qui ne soit pas « moderne » ; on ne contourne pas les features du moteur dans la DLL gameplay (décision de l'auteur du 2026-12-22).
+
+**Statuts :** ⏳ Todo · 🚧 In progress · 🧪 Needs testing · ✅ Done · ⚠️ Blocked. Une tâche = un commit buildable, qui met à jour ce fichier.
+
+**Contrôles communs**, notés « contrôles » : `dotnet build CasaEngine.MonoGame.sln`, `dotnet build CasaEngine.Editor.MonoGame.sln` et les tests ciblés de `CasaEngine.Tests` (règles de sécurité d'`AGENTS.md` §6).
+
+**Avant 1.1 :** accord de l'auteur sur ce plan et réponses à Q1, Q2 et Q3 de `proposal.md`. Aucun code avant.
+
+**Place :** après `add-ui-screen-settings-binding`, avant `add-runtime-input-rebinding` ; en dernier si l'accord arrive plus tard.
+
+## 1. Lecture
+
+- [ ] ⚠️ 1.1 Lire et garder la clé de projet `UIGamePads`. Validation : contrôles ; tests d'aller-retour, d'un projet sans la clé, et d'une erreur par règle. **Bloquée** : accord de l'auteur.
+- [ ] ⚠️ 1.2 Lire chaque action sur les manettes choisies : navigation, demi-axes, répétition, `input_commands`, suspension. Écrire l'ADR et sa ligne d'index. Validation : contrôles ; tests des scénarios avec états injectés ; `UINavigationInputTests` sans modification de leurs cas actuels ; aucune allocation par image. **Bloquée** : 1.1.
+
+## 2. Sample et documentation
+
+- [ ] ⚠️ 2.1 Accepter toutes les manettes dans `Projects/PixelUiSample` ; mettre à jour les documents nommés dans `proposal.md`. Validation : contrôles ; test qui charge le sample ; essai de l'auteur avec deux manettes (🧪 jusque-là). **Bloquée** : 1.2.
