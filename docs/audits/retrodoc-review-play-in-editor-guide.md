@@ -296,3 +296,17 @@ ADR et spec :
 - H : 0.
 - X : 1.
 - C : 1.
+- Défaut ajouté le 2026-12-23, partie 8 (D12) : 1 (1 mineur)
+
+## 8. Défauts ajoutés pendant la vérification des documents
+
+- Origine : défauts de code trouvés pendant la rédaction et la vérification des documents du système (tâche 4.56), absents des parties 1 à 3. Ils sont consignés ici sur décision de l'auteur (`design.md`, D26).
+- Méthode : chaque entrée vient du rapport d'un agent `doc-verifier` en opus, en lecture seule, qui en a relu la preuve dans le code à `0d0ff91b6`. Le coordinateur l'a recopiée sans en changer le fond. Aucun build ni test n'a été lancé pour cet ajout.
+
+### D12 — Le commentaire d'`EditorWorldSleepService` dit le sommeil du monde interne au moteur, alors qu'il est public
+- Gravité : mineur (commentaire obsolète, sans effet à l'exécution ; il trompe le lecteur sur la frontière runtime/éditeur)
+- Fichier : `CasaEngine.EditorServices/PlayMode/EditorWorldSleepService.cs:7-9`
+- Symbole : `EditorWorldSleepService` (résumé de classe)
+- Preuve : « The engine keeps the sleeping state of a world and the clearing sequence internal; this service sees them (`InternalsVisibleTo`) and gives the editor, which does not, a public way to use them » ; or `CasaEngine/Framework/Scene/World/World.cs:243` `public void Sleep()`, `:261` `public void Wake()`, `:305` `public void Clear()` ; `docs/decisions/0293-a-world-can-sleep-while-another-plays-and-resume.md:19` « D2. Sleeping is public ».
+- Faits : depuis ADR-0293, `Sleep`, `Wake`, `IsAsleep` et `Clear` sont publics, donc `CasaEngine.Editor` les voit sans passer par le service. Le résumé de classe décrit l'état antérieur à ADR-0293.
+- Hypothèses : aucune.

@@ -30,3 +30,4 @@ The architecture references written before 2026-12-22 stay in [../engine/README.
 - [cutscenes.md](cutscenes.md) — Implemented. Cutscene action data and format, director and states, coroutine factory, validation and save, role binding, runtime and editor boundary.
 - [ai-navigation.md](ai-navigation.md) — Partial. How the grid, steering and older graph code of the AI folders are built and how little links them: who moves an agent, update order, neighbour index cost, what the components save.
 - [ui-screens.md](ui-screens.md) — Implemented. Internals of UIRoot, ScreenStack, DataDrivenScreen, the update and draw order and the MonoGame backend, with ownership and known defects.
+- [play-in-editor-guide.md](play-in-editor-guide.md) — Implemented. How a play session is built: state machine, controller, copy, sleep and restore of the edit world, camera relay, suspended history, lifecycle and failure cases.

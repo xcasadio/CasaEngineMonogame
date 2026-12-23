@@ -43,7 +43,7 @@ Living tracker of the documentation of CasaEngine: one row per system, updated i
 | S27 | Core utilities | `core-utilities` | partial | missing | n/a | n/a | n/a |  | — | none | — | — | part of the API throws `NotImplementedException` (audit, section 6.2) |
 | S28 | Editor shell | `editor-shell` | in use | n/a | incomplete | incomplete | n/a |  | — | none | [review](audits/retrodoc-review-editor-shell.md) | — | incomplete-implementation markers (audit, section 6.2) |
 | S29 | World editing | `world-editing` | in use | n/a | incomplete | missing | missing |  | — | none | [review](audits/retrodoc-review-world-editing.md) | — | incomplete-implementation markers (audit, section 6.2) |
-| S30 | Play in editor | `play-in-editor-guide` | in use | n/a | incomplete | missing | n/a |  | — | none | [review](audits/retrodoc-review-play-in-editor-guide.md) | — | — |
+| S30 | Play in editor | `play-in-editor-guide` | in use | n/a | verified | verified | n/a | code, build, tests, editor, manual check missing | — | none | [review](audits/retrodoc-review-play-in-editor-guide.md) | the viewport while paused (Pause toggle checked) | 11 review defects, notably D1 (a world a script switches to is not cleared at Stop), D2 (the view keeps the old camera) and D8 (the edit world is not untouched by a session); added during verification: D12 (stale class summary of EditorWorldSleepService). Pause freezes only the time scale and the voices; no frame step, no remote pause. A Start that rebuilds the scripts empties the world history. Pause toggle, F5 shortcuts, fail-stop and --play-smoke were not run. |
 | S31 | Content Browser | `content-browser` | in use | n/a | missing | n/a | n/a |  | — | none | [review](audits/retrodoc-review-content-browser.md) | — | — |
 | S32 | Remote control and automation | `remote-control-and-automation` | in use | n/a | incomplete | missing | n/a |  | — | suspected | [review](audits/retrodoc-review-remote-control-and-automation.md) | — | — |
 | S33 | Demos and sample projects | `demos-and-samples` | unverified | incomplete | n/a | n/a | n/a |  | — | established | — | — | demos built by the baseline build, none launched |
@@ -338,7 +338,8 @@ The 114 documents that existed on 2026-12-22, with their `Status` header and the
 ### S30 — Play in editor
 
 - [editor/play-in-editor-design-notes.md](editor/play-in-editor-design-notes.md) — Design only, design notes.
-- [editor/play-in-editor.md](editor/play-in-editor.md) — Implemented, linked page.
+- [editor/play-in-editor.md](editor/play-in-editor.md) — Implemented, guide (upgraded by the retrodocumentation).
+- [architecture/play-in-editor-guide.md](architecture/play-in-editor-guide.md) — Implemented, architecture (written by the retrodocumentation).
 
 ### S32 — Remote control and automation
 
