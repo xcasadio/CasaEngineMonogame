@@ -49,8 +49,9 @@ ADR-0358 (accesseur d'orientation du monde défini par la matrice du monde sans 
 ## Risks / Trade-offs
 
 - [Un code utilisateur s'est calé sur la valeur fausse sous un parent] → le changement est une correction ; il est signalé comme changement de comportement dans le rapport et l'ADR.
-- [L'Inspector affiche désormais l'orientation du monde réelle d'un composant imbriqué] → voulu ; vérifier en 2.2 que l'édition de la valeur dans l'Inspector écrit bien l'orientation locale attendue (mutateur) et que l'annulation de l'éditeur restaure l'état.
-- [Gizmo de l'éditeur sur un composant imbriqué] → il lit et écrit `Orientation` (`GizmoTransformableAdapter.cs:30-31`) : la rotation par gizmo d'un composant imbriqué devient juste ; à vérifier à la main dans l'éditeur (2.2).
+- [Inspector] → non concerné : il exclut `Orientation` et édite `LocalTransform.Orientation` (`TransformComponentEditor.cs:13-21`, `:49-56`), constat de la tâche 1.1 qui corrige `proposal.md`, « Impact ».
+- [Gizmo de l'éditeur] → il lit et écrit `Orientation` (`GizmoTransformableAdapter.cs:30-31`) et l'annulation réécrit l'orientation du monde relue (`EditorViewportGizmoController.cs:676`, `:689`) : la rotation d'un composant imbriqué (sélectionné depuis l'arbre des composants, pas par un clic dans la vue) et de la racine d'une entité enfant devient juste ; l'annulation restaure à l'arrondi près sous un parent. À vérifier en 2.2.
+- [Lumière sous un parent] → `LightComponent.Direction` est `Forward` (`LightComponent.cs:66`) : la direction d'une lumière sous un parent tourné change, donc son éclairage (constat de 1.1).
 - [Arrondi : `Normalize(CreateFromRotationMatrix(...))` ne rend pas bit à bit une valeur écrite] → seulement sous un parent ; la spec demande une tolérance et accepte `-Q`.
 - [Coût : une inversion de matrice à l'écriture sous un parent] → structures sur la pile, aucune allocation ; l'écriture n'est pas un chemin par image du moteur.
 

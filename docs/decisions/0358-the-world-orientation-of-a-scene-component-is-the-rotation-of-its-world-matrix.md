@@ -1,0 +1,33 @@
+# ADR-0358: The world orientation of a scene component is the rotation of its world matrix
+
+- **Status**: Accepted
+- **Date**: 2026-12-23
+- **Source**: this chantier: OpenSpec change `openspec/changes/fix-scene-component-world-orientation/` (`design.md` decisions 1 to 3, questions Q1 to Q3 answered with their recommendations by the author on 2026-12-23), branch `chantier/fix-scene-orientation`.
+
+## Context
+
+- `SceneComponent.Orientation` added the quaternions of the chain instead of composing them: `LocalOrientation`, plus `Parent.Orientation`, plus `Owner.ParentSpaceComponent.Orientation` (`CasaEngine/Framework/Scene/Entities/Components/SceneComponent.cs:133-150` before this change). The sum of two unit quaternions is neither a composition nor a unit quaternion: with two identities it is `(0, 0, 0, 2)`.
+- The setter multiplied the value by the inverses of these wrong parent values (`SceneComponent.cs:151-166` before this change); writing then reading did not give the written value. `Forward` and `Up` transform an axis by `Orientation` (`SceneComponent.cs:205-206`), so they were wrong under a turned parent too; `LightComponent.Direction` is `Forward` (`LightComponent.cs:66`).
+- The world matrices compose the local matrix with the parent and with the space of the parent entity (`SceneComponent.cs:35-75`); the drawing uses them. `WorldMatrixNoScale` multiplies matrices without scale only, so its 3 × 3 part is a pure rotation up to rounding. `BoneAttachmentComponent` overrides the world matrices to put the bone in them (ADR-0353), but `Orientation` is not virtual.
+- `AudioScenePose` already read the pose from `WorldMatrixNoScale` to avoid the defect (`AudioScenePose.cs:9-11` before this change).
+- Without a parent and without a parent entity space, the getter returned `LocalOrientation` and the setter wrote it unchanged: that path was exact, and every caller of the repository that reads or writes `Orientation` at the root of an entity relies on it with exact equality tests.
+
+How modern engines do it: Unity `Transform.rotation` is "A Quaternion that stores the rotation of the Transform in world space", with a getter and a setter (https://docs.unity.com/en-us/engine/current/script-reference/unityengine/transform/rotation), next to `Transform.localRotation`. Godot `Node3D.global_basis` is the "Basis of the global_transform property. Represents the rotation, scale, and shear of this node in global space", and `global_rotation` "is obtained from global_basis's rotation" (https://docs.godotengine.org/en/stable/classes/class_node3d.html). Both derive the world rotation from the composed world transform. The Unreal API page of `USceneComponent::GetComponentRotation` could not be read (the page renders by script, the older documentation answers 403), so it is not cited here.
+
+## Decision
+
+- **Path without a parent.** When the component has no `Parent` and its entity has no parent space, `Orientation` reads `LocalOrientation` and writes `LocalOrientation = value`, bit for bit, as before.
+- **Read under a parent.** Otherwise `Orientation` is `Quaternion.Normalize(Quaternion.CreateFromRotationMatrix(WorldMatrixNoScale))`. Reading through the virtual matrix gives the orientation used by the drawing, the bone of an attachment included, without a second composition of the chain.
+- **Write under a parent.** Otherwise, with `F = Invert(LocalMatrixNoScale) × WorldMatrixNoScale`, the frame in which the local matrix is multiplied (it holds the bone for an attachment), the local orientation becomes the normalized rotation of `CreateFromQuaternion(value) × Invert(F)`. Reading back gives `value` to single precision rounding (Q and -Q being the same rotation). The local position and scale are not changed.
+- `Forward` and `Up` keep their code and follow. No signature changes; `Orientation` stays non-virtual.
+- `Position` and `Scale`, which still add or multiply component by component, and the parent entity space applied twice to a component nested under the root of a child entity (`ToWorldWithScale` and `ToWorldNoParentScale`), are left to separate changes (Q1, Q2). The fixed getter follows `WorldMatrixNoScale` as it is, so it keeps reading what is drawn.
+
+## Consequences
+
+- Behaviour change (a fix): under a parent, or at the root of a child entity, the values read and written by `Orientation`, `Forward`, `Up` and `LightComponent.Direction` change. The gizmo of the editor rotates a nested component correctly; the direction of a light under a turned parent, and therefore its lighting, changes. A user code tuned to the old values gets other values.
+- Under a parent the value read is a normalized rotation, not the written quaternion bit for bit: tests compare with a tolerance (1e-5 per component, Q or -Q).
+- A write under a parent inverts one 4 × 4 matrix; reads and writes allocate nothing.
+- No file format changes: the serialized orientation is the local one.
+- `AudioScenePose` still reads the matrix, which stays right for the position until `Position` is fixed.
+
+See also: ADR-0353, ADR-0354.
