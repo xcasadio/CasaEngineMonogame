@@ -1,0 +1,188 @@
+{
+  "id": "5b1e0001-3a7c-4d52-9f16-0000000f7f00",
+  "name": "SpinnerWorld",
+  "entity_references": [
+    {
+      "asset_id": "00000000-0000-0000-0000-000000000000",
+      "entity": {
+        "id": "5b1e0002-3a7c-4d52-9f16-0000000f7f00",
+        "name": "camera",
+        "root_component": {
+          "id": "00000000-0000-0000-0000-000000000000",
+          "name": "PerspectiveCameraComponent",
+          "type": "PerspectiveCameraComponent",
+          "coordinates": {
+            "position": {
+              "x": 0.0,
+              "y": -14.5,
+              "z": 11.5
+            },
+            "scale": {
+              "x": 1.0,
+              "y": 1.0,
+              "z": 1.0
+            },
+            "rotation": {
+              "x": 0.46181,
+              "y": 0.0,
+              "z": 0.0,
+              "w": 0.88698
+            }
+          },
+          "children_component": [],
+          "view_distance": 199,
+          "viewport": {
+            "x": 0,
+            "y": 0,
+            "w": 960,
+            "h": 540,
+            "min_depth": 0.1,
+            "max_depth": 200
+          },
+          "fieldOfView": 0.85,
+          "picture_offset": {
+            "x": 0,
+            "y": 0
+          }
+        },
+        "components": [],
+        "script_class_name": null,
+        "flow_graph": {
+          "type": "sequence",
+          "id": 1,
+          "name": "sequence",
+          "description": null,
+          "nodes": []
+        }
+      }
+    },
+    {
+      "asset_id": "00000000-0000-0000-0000-000000000000",
+      "entity": {
+        "id": "5b1e0003-3a7c-4d52-9f16-0000000f7f00",
+        "name": "Slow",
+        "root_component": {
+          "id": "00000000-0000-0000-0000-000000000000",
+          "name": "StaticModelComponent",
+          "type": "StaticModelComponent",
+          "coordinates": {
+            "position": {
+              "x": -2.5,
+              "y": 0.0,
+              "z": 0.5
+            },
+            "scale": {
+              "x": 3.0,
+              "y": 0.8,
+              "z": 1.0
+            },
+            "rotation": {
+              "x": 0.0,
+              "y": 0.0,
+              "z": 0.0,
+              "w": 1.0
+            }
+          },
+          "children_component": [],
+          "static_model_asset_id": "d44ad788-099a-44bd-ac40-12a5078b838c",
+          "cast_shadows": false,
+          "receive_shadows": false,
+          "material_slot_overrides": [
+            {
+              "slot_name": "Mesh",
+              "slot_index": 0,
+              "material_asset_id": "9c3e0012-6b1d-4f0a-8e51-0000000f7f00"
+            }
+          ]
+        },
+        "components": [
+          {
+            "id": "5b1e0013-3a7c-4d52-9f16-0000000f7f00",
+            "name": "SpinnerComponent",
+            "type": "SpinnerComponent",
+            "degrees_per_second": 45.0
+          }
+        ],
+        "script_class_name": null,
+        "flow_graph": {
+          "type": "sequence",
+          "id": 1,
+          "name": "sequence",
+          "description": null,
+          "nodes": []
+        }
+      }
+    },
+    {
+      "asset_id": "00000000-0000-0000-0000-000000000000",
+      "entity": {
+        "id": "5b1e0004-3a7c-4d52-9f16-0000000f7f00",
+        "name": "Fast",
+        "root_component": {
+          "id": "00000000-0000-0000-0000-000000000000",
+          "name": "StaticModelComponent",
+          "type": "StaticModelComponent",
+          "coordinates": {
+            "position": {
+              "x": 2.5,
+              "y": 0.0,
+              "z": 0.5
+            },
+            "scale": {
+              "x": 3.0,
+              "y": 0.8,
+              "z": 1.0
+            },
+            "rotation": {
+              "x": 0.0,
+              "y": 0.0,
+              "z": 0.0,
+              "w": 1.0
+            }
+          },
+          "children_component": [],
+          "static_model_asset_id": "d44ad788-099a-44bd-ac40-12a5078b838c",
+          "cast_shadows": false,
+          "receive_shadows": false,
+          "material_slot_overrides": [
+            {
+              "slot_name": "Mesh",
+              "slot_index": 0,
+              "material_asset_id": "9c3e0012-6b1d-4f0a-8e51-0000000f7f00"
+            }
+          ]
+        },
+        "components": [
+          {
+            "id": "5b1e0014-3a7c-4d52-9f16-0000000f7f00",
+            "name": "SpinnerComponent",
+            "type": "SpinnerComponent",
+            "degrees_per_second": -180.0
+          }
+        ],
+        "script_class_name": null,
+        "flow_graph": {
+          "type": "sequence",
+          "id": 1,
+          "name": "sequence",
+          "description": null,
+          "nodes": []
+        }
+      }
+    }
+  ],
+  "game_mode_asset_id": "00000000-0000-0000-0000-000000000000",
+  "space_policy": "identity_3d_z_up",
+  "character_motion_fixed_step": 0.03333,
+  "environment": {
+    "type": "None",
+    "background_mode": "SolidColor",
+    "background_color": {
+      "r": 20,
+      "g": 20,
+      "b": 28,
+      "a": 255
+    }
+  },
+  "script_class_name": null
+}
