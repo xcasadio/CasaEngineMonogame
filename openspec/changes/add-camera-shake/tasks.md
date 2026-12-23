@@ -1,0 +1,26 @@
+# Tasks
+
+Chaque tâche cochée correspond à un commit qui inclut la mise à jour de ce fichier. Statuts : ⏳ Todo, 🚧 In progress, 🧪 Needs testing, ✅ Done (case cochée), ⚠️ Blocked. Branche `chantier/scene-tint-and-cutscene-tracks`, après `add-entity-transform-track`. Builds : `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Editor.MonoGame.sln`. Tests ciblés par tâche ; la suite entière une seule fois, en 4.1, pour les quatre changements de la branche. Aucune tâche ne commence avant le feu vert du coordinateur.
+
+## 1. Runtime
+
+- [ ] ⏳ 1.1 Relever les lecteurs de la vue et de l'œil dans le rendu, puis ajouter la couche de décalage à la caméra et à `RenderFrameFactory` (design, décision 1). Validation : vue identique au bit près sans secousse ; œil et vue cohérents ; position, cible et plans inchangés ; caméra enfant ; pose présentée ; désignation à la souris. Build runtime et tests des caméras. Commit : `feat(rendering): add an additive view offset to cameras`
+- [ ] ⏳ 1.2 Écrire la loi et le système des secousses, avec l'API de jeu (design, décisions 2 et 4). Validation : les deux formes, l'enveloppe, les bornes, la fin exacte, la graine, la somme, deux cadences, la pause, la poignée périmée, la caméra retirée, `World.Clear` ; zéro allocation. Build runtime et tests ciblés. Commit : `feat(rendering): add camera shakes`
+- [ ] ⏳ 1.3 Ajouter l'action `CameraShake`, sur les deux horloges et au temps de rendu (design, décisions 3 et 5). Validation : aller-retour, une erreur par règle, `wait` vrai et faux, plan et piste en cours, coupe, arrêt, échec, remplacement, pas retenu, interpolation. Build runtime et tests ciblés. Commit : `feat(cutscenes): add the CameraShake action`
+
+## 2. Éditeur
+
+- [ ] ⏳ 2.1 Éditer et prévisualiser `CameraShake` (design, décision 6). Validation : catalogue, propriétés, résumé, durée, timeline, annulation, enregistrement, aperçu. Build éditeur et tests ciblés ; 🧪 jusqu'à la recette de l'auteur. Commit : `feat(editor): edit CameraShake cutscene actions`
+
+## 3. Démo et documentation
+
+- [ ] ⏳ 3.1 Ajouter la démo « Camera shake » sur un plan qui suit une entité, et la documentation de `proposal.md`. Validation : démo lancée, captures par le jeu lui-même, contrôle de la documentation vert ; 🧪 jusqu'à la recette de l'auteur. Commit : `docs(cutscenes): document and demonstrate camera shakes`
+
+## 4. Intégration de la branche
+
+- [ ] ⏳ 4.1 Pour les quatre changements : les deux builds complets ; la suite entière par `Tools/test-resources/run-test-groups.sh`, par groupes, sans autre `testhost` sur la machine ; `openspec validate --all --strict` ; le contrôle de la documentation ; puis la vérification indépendante. Validation : sorties et verdict notés ici. Commit : `docs(openspec): record the final checks of the cutscene tracks`
+
+## Workflow follow-up
+
+- Recette de l'auteur : démo et aperçu.
+- ADR-0417 de `Proposed` à `Accepted`, puis `openspec archive add-camera-shake`, en dernier des quatre.
