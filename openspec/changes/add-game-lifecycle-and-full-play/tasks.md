@@ -192,6 +192,14 @@ Les tâches 1.1 à 1.5 et 4.1 n'attendent donc aucun autre changement, et E2 les
   - Validation : test vert ; résultat de chaque point écrit sous la tâche, avec captures ; même parcours qu'avec le launcher.
   - Commit : `docs(samples): describe and check the game instance sample in play`
 
+- [x] ✅ 7.3 Rendre le clavier quand un écran quitte `ScreenStack`. Origine : trouvé pendant 7.1 (le menu du sample, fait en code, gardait le focus après Jouer, et `PlayerInput` ne lisait plus aucune touche) ; correction demandée par le coordinateur, sans contournement côté jeu.
+  - Dépend de : 7.1.
+  - Fichiers : `CasaEngine/Framework/UI/ScreenStack.cs`, `DataDrivenScreen.cs` (commentaire), `CasaEngine.Tests/UI/ScreenStackFocusTests.cs`, `Projects/CasaEngine.GameInstanceSample/MenuScreenBase.cs`, `docs/engine/game-instance.md`.
+  - Cause : `ScreenStack` retirait la fenêtre de `Desktop.Windows` sans prévenir MGUI, qui gardait le focus sur un élément disparu. La fermer par `TryCloseWindow` lèverait `WindowClosed`, auquel des écrans répondent par un nouveau `PopScreen` (`UIOverlayDemo`).
+  - Correction : la fenêtre passe par la liste modale d'une fenêtre jamais affichée, seule voie publique qui la fait oublier de MGUI sans cet événement. Le focus revient à l'élément qui l'avait à l'ouverture de l'écran. MGUI n'est pas modifié ; une méthode publique `MGDesktop.RemoveWindow` serait plus directe.
+  - Commit : `fix(ui): release the keyboard focus of a screen that leaves the stack`
+  > Validation (2026-12-23) : `ScreenStackFocusTests` : 9 échecs sur 11 avant la correction, 11 réussis après ; tests UI, dialogue, game instance et garde d'allocation : 951 réussis, 0 échec. Contournement du sample retiré, parcours scripté rejoué (copie du `Main` du lanceur) : Jouer, déplacement, rouge, bleu, rouge, menu, Quitter, code 0. Souris et clavier physiques : non essayés.
+
 ## 8. ADR et documentation
 
 - [x] ✅ 8.1 Écrire ADR-0396 et ADR-0397 avec le skill `adr`, et leurs lignes dans l'index.

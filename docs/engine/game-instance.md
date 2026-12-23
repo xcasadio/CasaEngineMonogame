@@ -104,19 +104,7 @@ if (FindEntity(world, PlayerName) is { } pawn)
 
 The interface of a view goes with the view: after a world change no screen of the previous world is open, and a status screen is pushed again in `OnWorldLoaded`.
 
-A screen written in code (`XamlUIScreenBase`) that the screen stack removes is taken off the desktop without being closed. A button that was clicked in it keeps the keyboard focus, and `PlayerInput` reads no key. The sample closes the window itself in `Hide` (`MenuScreenBase.cs`):
-
-```csharp
-public override void Hide()
-{
-    if (Window != null)
-    {
-        Window.CanCloseWindow = true;
-        Window.IsEnabled = false;
-        Window.TryCloseWindow();
-    }
-}
-```
+A screen that leaves the stack gives the keyboard back: to the element of a remaining screen that had the focus when it was pushed, or to the game when there was none. While an element of the interface has the focus, `PlayerInput` reads no key.
 
 ## Window, display settings and exit
 
