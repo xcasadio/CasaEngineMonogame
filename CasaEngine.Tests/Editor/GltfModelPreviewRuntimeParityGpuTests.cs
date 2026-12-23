@@ -1,8 +1,10 @@
 using CasaEngine.Editor.Controls;
+using CasaEngine.Framework.Application;
 using CasaEngine.Framework.Application.Components;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.Rendering.Models;
+using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Tests.UI.Backend;
 using Microsoft.Xna.Framework;
@@ -22,6 +24,47 @@ public class GltfModelPreviewRuntimeParityGpuTests
     private const int Size = 64;
     private const float Distance = 3.0f;
     private static readonly Color Clear = new(64, 128, 192, 255);
+
+    [GpuFact]
+    public void SpawnedPreviewEntity_DrawsItsSkinnedMeshChild()
+    {
+        GpuDeviceHost.Instance.Invoke(() =>
+        {
+            var game = GpuDeviceHost.Instance.Game;
+            var device = GpuDeviceHost.Instance.GraphicsDevice;
+            using var scope = new GltfPreviewRuntimeScope(device);
+            var renderer = new SkinnedMeshRendererComponent(game);
+            using var target = new RenderTarget2D(device, Size, Size, false, SurfaceFormat.Color, DepthFormat.Depth24Stencil8);
+            try
+            {
+                renderer.Initialize();
+                renderer.MountShaders(new AssetContentManager());
+                scope.Game.Components.Add(renderer);
+                scope.Game.ExecutionPolicy = GameplayExecutionPolicies.EditorPreview;
+                var source = new Entity { Name = "Stand-in", RootComponent = new StaticModelComponent() };
+                source.AddChild(new Entity
+                {
+                    Name = "Model",
+                    RootComponent = new SkinnedMeshComponent { SkinnedMeshAssetId = GltfPreviewRuntimeScope.ModelId },
+                });
+                Guid entityId = scope.SaveEntity(source);
+
+                var spawned = scope.World.SpawnEntity<Entity>(entityId);
+                scope.World.Update(0f);
+                var mesh = Assert.IsType<SkinnedMeshComponent>(Assert.Single(spawned.Children).RootComponent);
+                Assert.Equal(GltfPreviewRuntimeScope.ModelId, mesh.SkinnedMeshAssetId);
+                Assert.NotNull(mesh.SkinnedMesh?.RiggedModel);
+                Color[] pixels = Render(device, renderer, target, mesh, spawned);
+                Assert.Contains(pixels, pixel => pixel != Clear);
+            }
+            finally
+            {
+                scope.Game.Components.Remove(renderer);
+                game.Components.Remove(renderer);
+                renderer.Dispose();
+            }
+        });
+    }
 
     [GpuFact]
     public void ThePreview_DrawsTheSamePixelsAsAGameEntity_WithTheVertexColourAndTheEmbeddedImage()
@@ -76,7 +119,7 @@ public class GltfModelPreviewRuntimeParityGpuTests
         });
     }
 
-    private static Color[] Render(GraphicsDevice device, SkinnedMeshRendererComponent renderer, RenderTarget2D target, SkinnedMeshComponent component)
+    private static Color[] Render(GraphicsDevice device, SkinnedMeshRendererComponent renderer, RenderTarget2D target, SkinnedMeshComponent component, Entity entity = null)
     {
         component.Position = new Vector3(0.0f, 0.0f, -Distance);
         component.Update(0.0f);
@@ -98,7 +141,14 @@ public class GltfModelPreviewRuntimeParityGpuTests
         };
 
         var stats = new RenderStats();
-        component.Draw(0.0f);
+        if (entity == null)
+        {
+            component.Draw(0.0f);
+        }
+        else
+        {
+            entity.Draw(0.0f);
+        }
         renderer.Flush(in frame, stats);
         Assert.True(stats.DrawCalls > 0, "the renderer drew the model");
 

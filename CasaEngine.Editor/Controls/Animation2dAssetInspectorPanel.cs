@@ -125,7 +125,7 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
 
         public Guid SpriteAssetId { get; init; }
 
-        /// <summary>The <c>sound</c> of a copied event, kept by the paste (ADR-0362).</summary>
+        /// <summary>The <c>sound</c> of a copied event, kept by the paste (ADR-0408).</summary>
         public AnimationEventSoundAsset Sound { get; init; }
 
         public Vector2 Vector2Value { get; init; }
@@ -3374,237 +3374,21 @@ internal sealed class Animation2dAssetInspectorPanel : IDisposable
 
     private static JObject SerializeAnimationData(Animation2dData animationData)
     {
-        animationData.EnsureTrackNames();
-
-        JObject node = new()
+        if (!EditorAssetWriterService.TrySerializeAsset(animationData, out JObject node))
         {
-            ["id"] = animationData.Id.ToString(),
-            ["name"] = animationData.Name,
-            ["animation_type"] = animationData.AnimationType.ToString(),
-            ["event_track_name"] = animationData.GetEventTrackName(),
-        };
-
-        if (animationData.Parts.Count > 0)
-        {
-            JArray parts = new();
-            foreach (Animation2dPartData part in animationData.Parts)
-            {
-                parts.Add(SerializeAnimationPart(part));
-            }
-
-            node.Add("parts", parts);
+            throw new InvalidOperationException("The Animation2D asset cannot be serialized for editor history.");
         }
 
-        if (animationData.Tracks.Count > 0)
+        // The disk writer omits lane_id, but history must preserve explicit lane identities.
+        if (node["tracks"] is JArray tracks)
         {
-            JArray tracks = new();
-            for (var trackIndex = 0; trackIndex < animationData.Tracks.Count; trackIndex++)
+            for (var trackIndex = 0; trackIndex < tracks.Count; trackIndex++)
             {
-                tracks.Add(SerializeAnimationTrack(animationData.Tracks[trackIndex], animationData.GetTrackName(trackIndex)));
+                tracks[trackIndex]["lane_id"] = animationData.Tracks[trackIndex].LaneId;
             }
-
-            node.Add("tracks", tracks);
-        }
-
-        JArray events = new();
-        foreach (AnimationEventAsset animationEvent in animationData.Events)
-        {
-            if (string.Equals(animationEvent.EventName, Animation2dEventNames.Restart, StringComparison.OrdinalIgnoreCase))
-            {
-                continue;
-            }
-
-            events.Add(AnimationEventAssetJsonSerializer.Save(animationEvent));
-        }
-
-        if (events.Count > 0)
-        {
-            node.Add("events", events);
         }
 
         return node;
-    }
-
-    private static JObject SerializeAnimationPart(Animation2dPartData part)
-    {
-        return new JObject
-        {
-            ["id"] = part.Id,
-            ["name"] = part.Name,
-            ["default_sprite_id"] = part.DefaultSpriteId,
-            ["default_position"] = SerializeVector2(part.DefaultPosition),
-            ["default_rotation"] = part.DefaultRotation,
-            ["default_draw_order"] = part.DefaultDrawOrder,
-            ["default_visible"] = part.DefaultVisible,
-            ["default_flip_x"] = part.DefaultFlipX,
-            ["default_flip_y"] = part.DefaultFlipY,
-        };
-    }
-
-    private static JObject SerializeAnimationTrack(Animation2dTrackData track, string trackName)
-    {
-        JObject node = new()
-        {
-            ["lane_id"] = string.IsNullOrWhiteSpace(track.LaneId) ? track.TargetPartId : track.LaneId,
-            ["name"] = trackName,
-            ["target_part_id"] = track.TargetPartId,
-            ["property"] = track.Property.ToString(),
-            ["interpolation"] = track.Interpolation.ToString(),
-        };
-
-        AddGuidKeyframes(node, "sprite_keyframes", track.SpriteKeyframes);
-        AddVector2Keyframes(node, "position_keyframes", track.PositionKeyframes);
-        AddBoolKeyframes(node, "visible_keyframes", track.VisibleKeyframes);
-        AddIntKeyframes(node, "draw_order_keyframes", track.DrawOrderKeyframes);
-        AddBoolKeyframes(node, "flip_keyframes", track.FlipKeyframes);
-        AddFloatKeyframes(node, "rotation_keyframes", track.RotationKeyframes);
-        AddCornersKeyframes(node, "corner_keyframes", track.CornerKeyframes);
-        return node;
-    }
-
-    // ADR-0069: the corner track is not shown in the timeline, but the snapshot keeps it (the undo must not lose it).
-    private static void AddCornersKeyframes(JObject node, string key, IReadOnlyList<Animation2dCornersKeyframeData> keyframes)
-    {
-        if (keyframes.Count == 0)
-        {
-            return;
-        }
-
-        JArray keyframeArray = new();
-        foreach (Animation2dCornersKeyframeData keyframe in keyframes)
-        {
-            JObject keyframeNode = new()
-            {
-                ["time_seconds"] = keyframe.TimeSeconds,
-                ["enabled"] = keyframe.Enabled,
-            };
-
-            if (keyframe.Enabled)
-            {
-                keyframeNode["top_left"] = SerializeVector2(keyframe.TopLeft);
-                keyframeNode["top_right"] = SerializeVector2(keyframe.TopRight);
-                keyframeNode["bottom_left"] = SerializeVector2(keyframe.BottomLeft);
-                keyframeNode["bottom_right"] = SerializeVector2(keyframe.BottomRight);
-                keyframeNode["source_offset"] = new JObject
-                {
-                    ["x"] = keyframe.SourceOffset.X,
-                    ["y"] = keyframe.SourceOffset.Y,
-                };
-            }
-
-            keyframeArray.Add(keyframeNode);
-        }
-
-        node.Add(key, keyframeArray);
-    }
-
-    private static JObject SerializeVector2(Vector2 value)
-    {
-        return new JObject
-        {
-            ["x"] = value.X,
-            ["y"] = value.Y,
-        };
-    }
-
-    private static void AddGuidKeyframes(JObject node, string key, IReadOnlyList<Animation2dGuidKeyframeData> keyframes)
-    {
-        if (keyframes.Count == 0)
-        {
-            return;
-        }
-
-        JArray keyframeArray = new();
-        foreach (Animation2dGuidKeyframeData keyframe in keyframes)
-        {
-            keyframeArray.Add(new JObject
-            {
-                ["time_seconds"] = keyframe.TimeSeconds,
-                ["value"] = keyframe.Value,
-            });
-        }
-
-        node.Add(key, keyframeArray);
-    }
-
-    private static void AddVector2Keyframes(JObject node, string key, IReadOnlyList<Animation2dVector2KeyframeData> keyframes)
-    {
-        if (keyframes.Count == 0)
-        {
-            return;
-        }
-
-        JArray keyframeArray = new();
-        foreach (Animation2dVector2KeyframeData keyframe in keyframes)
-        {
-            keyframeArray.Add(new JObject
-            {
-                ["time_seconds"] = keyframe.TimeSeconds,
-                ["value"] = SerializeVector2(keyframe.Value),
-            });
-        }
-
-        node.Add(key, keyframeArray);
-    }
-
-    private static void AddBoolKeyframes(JObject node, string key, IReadOnlyList<Animation2dBoolKeyframeData> keyframes)
-    {
-        if (keyframes.Count == 0)
-        {
-            return;
-        }
-
-        JArray keyframeArray = new();
-        foreach (Animation2dBoolKeyframeData keyframe in keyframes)
-        {
-            keyframeArray.Add(new JObject
-            {
-                ["time_seconds"] = keyframe.TimeSeconds,
-                ["value"] = keyframe.Value,
-            });
-        }
-
-        node.Add(key, keyframeArray);
-    }
-
-    private static void AddIntKeyframes(JObject node, string key, IReadOnlyList<Animation2dIntKeyframeData> keyframes)
-    {
-        if (keyframes.Count == 0)
-        {
-            return;
-        }
-
-        JArray keyframeArray = new();
-        foreach (Animation2dIntKeyframeData keyframe in keyframes)
-        {
-            keyframeArray.Add(new JObject
-            {
-                ["time_seconds"] = keyframe.TimeSeconds,
-                ["value"] = keyframe.Value,
-            });
-        }
-
-        node.Add(key, keyframeArray);
-    }
-
-    private static void AddFloatKeyframes(JObject node, string key, IReadOnlyList<Animation2dFloatKeyframeData> keyframes)
-    {
-        if (keyframes.Count == 0)
-        {
-            return;
-        }
-
-        JArray keyframeArray = new();
-        foreach (Animation2dFloatKeyframeData keyframe in keyframes)
-        {
-            keyframeArray.Add(new JObject
-            {
-                ["time_seconds"] = keyframe.TimeSeconds,
-                ["value"] = keyframe.Value,
-            });
-        }
-
-        node.Add(key, keyframeArray);
     }
 
     private void ApplySelectedEventSprite(TimelineDisplayEventItem selectedEvent, Guid spriteAssetId)

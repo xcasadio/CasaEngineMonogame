@@ -1,7 +1,8 @@
 # Audio system: design notes
 
 > **Status:** Design only
-> **Verified against:** `c88976c1`
+> **Verified against:** `4696b8f74`
+> **Verification:** code
 > **Summary:** Audio features described as planned and not built: Ogg Vorbis streaming, persistence of the player's bus volumes, and a PSX sequencer (SEQ/VAB) with XA audio. The built system is in audio-system.md.
 > **Code:** none yet (Ogg streaming is refused in `CasaEngine/Framework/Audio/Streaming/MusicPlayer.cs`; no player-volume store exists)
 

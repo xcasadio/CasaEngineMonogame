@@ -3,7 +3,7 @@ using CasaEngine.Framework.Audio;
 namespace CasaEngine.Framework.Animations;
 
 /// <summary>
-/// Sound an animation event plays when it is crossed (ADR-0362). The engine plays it on the skinned mesh
+/// Sound an animation event plays when it is crossed (ADR-0408). The engine plays it on the skinned mesh
 /// component that crosses the event, at the origin of <see cref="BoneName"/> or at the entity root.
 /// </summary>
 /// <param name="SoundAssetId">Id of the <c>.sound</c> asset to play.</param>

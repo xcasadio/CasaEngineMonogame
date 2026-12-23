@@ -27,7 +27,7 @@ public enum BoneAttachmentStatus
 
 /// <summary>
 /// A scene component that follows a bone of its parent <see cref="SkinnedMeshComponent"/> in the current pose, like Godot's
-/// <c>BoneAttachment3D</c> (ADR-0353): its world matrix is its local matrix, times the bone transform reduced to the followed
+/// <c>BoneAttachment3D</c> (ADR-0399): its world matrix is its local matrix, times the bone transform reduced to the followed
 /// channels, times the world matrix of the mesh. What is under it follows it. The position of the bone is always followed;
 /// rotation and scale when <see cref="FollowRotation"/> and <see cref="FollowScale"/> are true (the default), otherwise the
 /// mesh's are kept. The matrices are computed when read and allocate nothing: a reader in an update that runs before the
@@ -80,13 +80,13 @@ public class BoneAttachmentComponent : SceneComponent
     internal override bool DrawsContent => false;
 
     public override Matrix WorldMatrixWithScale
-        => ToWorldWithScale(LocalTransform.LocalMatrixWithScale * GetBoneMatrix(withScale: true));
+        => ComposeWorldMatrixWithScale(LocalTransform.LocalMatrixWithScale * GetBoneMatrix(withScale: true));
 
     public override Matrix WorldMatrixNoParentScale
-        => ToWorldNoParentScale(LocalTransform.LocalMatrixWithScale * GetBoneMatrix(withScale: false));
+        => ComposeWorldMatrixNoScale(LocalTransform.LocalMatrixWithScale * GetBoneMatrix(withScale: false));
 
     public override Matrix WorldMatrixNoScale
-        => ToWorldNoParentScale(LocalTransform.LocalMatrixNoScale * GetBoneMatrix(withScale: false));
+        => ComposeWorldMatrixNoScale(LocalTransform.LocalMatrixNoScale * GetBoneMatrix(withScale: false));
 
     /// <summary>The translation of <see cref="WorldMatrixWithScale"/>, so a sprite under the attachment is drawn at the bone.</summary>
     public override Vector3 Position => WorldMatrixWithScale.Translation;

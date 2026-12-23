@@ -79,19 +79,26 @@ public static class CutsceneLoadFidelity
         for (int index = 0; index < properties.Count; index++)
         {
             string key = properties[index].Key;
-            if (source[key] is not { } sourceValue)
+            if (Find(source, key) is not { } sourceValue)
             {
                 continue;
             }
 
-            string? difference = Compare(sourceValue, saved[key]);
+            JToken? savedValue = Find(saved, key);
+            if (savedValue == null && properties[index].OmitsDefault && !HasFormatError(action, key))
+            {
+                // A save leaves a key out at its default: a file that spells the default out loses nothing.
+                continue;
+            }
+
+            string? difference = Compare(sourceValue, savedValue);
             if (difference != null)
             {
                 losses.Add(new CutsceneLoadLoss(action, key, path, $"{key} {difference}"));
             }
         }
 
-        // The points of a FollowPath are not an Inspector property (read-only, ADR-0355), but they are known keys: what a
+        // The points of a FollowPath are not an Inspector property (read-only, ADR-0401), but they are known keys: what a
         // point of the file holds must come back from a save.
         if (action is FollowPathCutsceneActionData && source[PointsKey] is { } sourcePoints)
         {
@@ -136,6 +143,26 @@ public static class CutsceneLoadFidelity
             child++;
         }
     }
+
+    /// <summary>The value under a key of an action; a key with dots (<c>eye.blend.curve</c>) is the path through nested objects.</summary>
+    private static JToken? Find(JObject node, string key)
+    {
+        JToken? current = node;
+        foreach (string part in key.Split('.'))
+        {
+            if (current is not JObject currentObject || currentObject[part] is not { } next)
+            {
+                return null;
+            }
+
+            current = next;
+        }
+
+        return current;
+    }
+
+    private static bool HasFormatError(CutsceneActionData action, string key)
+        => CutsceneActionPropertyEditor.GetFormatErrors(action)?.ContainsKey(key) == true;
 
     /// <summary>What differs between a value of the file and what a save writes; null when nothing does.</summary>
     private static string? Compare(JToken source, JToken? saved)

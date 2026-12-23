@@ -399,7 +399,7 @@ public sealed class OrbitCameraComponentTests
         orbit.SetCamera(new Vector3(1f, 2f, 3f), Vector3.Zero);
         _ = camera.ViewMatrix;
 
-        long before = GC.GetAllocatedBytesForCurrentThread();
+        long before = AllocationWindow.Start();
         for (int index = 0; index < 100; index++)
         {
             orbit.Target = new Vector3(index, 0f, 0f);

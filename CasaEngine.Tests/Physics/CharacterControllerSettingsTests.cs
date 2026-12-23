@@ -98,6 +98,17 @@ public class CharacterControllerSettingsTests
         Assert.Throws<InvalidOperationException>(() => new CharacterControllerSettings().Load(new JObject { ["field_move_mode"] = "Hover" }));
         Assert.Throws<InvalidOperationException>(() => new CharacterControllerSettings().Load(new JObject { ["field_move_mode"] = "1" }));
         Assert.Throws<InvalidOperationException>(() => new CharacterControllerSettings { FieldMoveMode = (CharacterFieldMoveMode)7 }.Validate());
+        Assert.Throws<InvalidOperationException>(() => new CharacterControllerSettings { FieldMoveMode = (CharacterFieldMoveMode)(-1) }.Validate());
+    }
+
+    [Fact]
+    public void Validate_AcceptsEveryFieldMoveMode()
+    {
+        // Validate lists the members explicitly; a member added to the enum but not to Validate fails here.
+        foreach (var mode in Enum.GetValues<CharacterFieldMoveMode>())
+        {
+            new CharacterControllerSettings { FieldMoveMode = mode }.Validate();
+        }
     }
 
     [Fact]

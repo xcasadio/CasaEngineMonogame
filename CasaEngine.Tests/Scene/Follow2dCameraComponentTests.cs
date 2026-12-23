@@ -249,7 +249,7 @@ public sealed class Follow2dCameraComponentTests
         var rig = new Rig();
         rig.MoveTargetAndUpdate(10f, 10f);
 
-        long before = GC.GetAllocatedBytesForCurrentThread();
+        long before = AllocationWindow.Start();
         for (int index = 0; index < 200; index++)
         {
             rig.TargetRoot.LocalPosition = new Vector3(index * 3f, -index * 2f, 0f);

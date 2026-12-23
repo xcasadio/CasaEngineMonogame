@@ -112,6 +112,44 @@ public sealed class CameraTrackCutsceneActionGpuTests : IDisposable
     }
 
     [GpuFact]
+    public void PlayCameraTrack_WithAFollow_AddsTheFollowedPositionToTheKeyOfEachPicture_UpToTheEndOfTheFilm()
+    {
+        GpuDeviceHost.Instance.Invoke(() =>
+        {
+            using var rig = NewRig();
+            var scene = new Scene(rig, "Film");
+            var actor = new Entity { Name = "Actor", RootComponent = new StaticSpriteComponent() };
+            actor.RootComponent!.LocalPosition = new Vector3(0f, 50f, 0f);
+            scene.World.Entities.Add(actor);
+            var marker = scene.AddMarker();
+            scene.Play(Sequence(StartFilm(), new PlayCameraTrackCutsceneActionData { EntityName = "Camera", FollowName = "Actor" }, new HideSpriteCutsceneActionData { EntityName = "Marker" }));
+
+            scene.CoroutineUpdate();
+            Assert.Equal(Key0 + new Vector3(0f, 50f, 0f), scene.Camera.LocalPosition);
+
+            scene.RunFrame();
+            Assert.Equal(Key1 + new Vector3(0f, 50f, 0f), scene.Camera.LocalPosition);
+
+            // The actor moves while the picture stays: the camera follows it in the update of the camera entity.
+            actor.RootComponent.LocalPosition = new Vector3(5f, 60f, 0f);
+            scene.Camera.LocalPosition = Vector3.Zero;
+            scene.CameraEntity.Update(0.001f);
+            Assert.Equal(Key1 + new Vector3(5f, 60f, 0f), scene.Camera.LocalPosition);
+
+            var frames = 0;
+            while (marker.IsVisible && frames < 20)
+            {
+                scene.RunFrame();
+                frames++;
+            }
+
+            Assert.False(marker.IsVisible);
+            Assert.True(scene.Track.IsEnded);
+            Assert.Equal(Key2 + new Vector3(5f, 60f, 0f), scene.Camera.LocalPosition);
+        });
+    }
+
+    [GpuFact]
     public void PlayCameraTrack_WithoutAClock_WaitsForItsOwnTimeToPassTheLastKey()
     {
         GpuDeviceHost.Instance.Invoke(() =>

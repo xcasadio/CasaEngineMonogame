@@ -1,0 +1,12 @@
+{
+  "id": "1bef531e-33b2-54fe-99ff-58d22177c539",
+  "name": "AttachPointBip",
+  "audio_file_asset_id": "aeeec615-5d7c-562b-8913-95b484010601",
+  "volume": 0.6,
+  "pitch": 0.0,
+  "is_looped": false,
+  "bus_name": "Sfx",
+  "is_streaming": false,
+  "spatial_mode": "Spatial3D",
+  "reference_distance": 1.5
+}

@@ -996,7 +996,7 @@ public class AnimationControllerTests
             controller.Update(0.3f);
         }
 
-        var allocatedBefore = GC.GetAllocatedBytesForCurrentThread();
+        var allocatedBefore = AllocationWindow.Start();
         for (var step = 0; step < 100; step++)
         {
             controller.Update(0.3f);

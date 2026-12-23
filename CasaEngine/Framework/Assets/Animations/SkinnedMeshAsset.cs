@@ -14,7 +14,7 @@ public sealed class SkinnedMeshAsset : ObjectBase
     public List<Guid> AnimationClipAssetIds { get; } = new();
 
     /// <summary>
-    /// Key <c>animation_events</c> (ADR-0363): events added to the clips of the model, by clip name, in the order of the
+    /// Key <c>animation_events</c> (ADR-0409): events added to the clips of the model, by clip name, in the order of the
     /// file. Not written when empty.
     /// </summary>
     public List<SkinnedMeshClipEventsAsset> AnimationEvents { get; } = new();
@@ -26,7 +26,7 @@ public sealed class SkinnedMeshAsset : ObjectBase
     }
 }
 
-/// <summary>The events a <c>.model</c> adds to one of its clips (ADR-0363).</summary>
+/// <summary>The events a <c>.model</c> adds to one of its clips (ADR-0409).</summary>
 public sealed class SkinnedMeshClipEventsAsset
 {
     public SkinnedMeshClipEventsAsset(string clipName)

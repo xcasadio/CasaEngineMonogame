@@ -18,4 +18,5 @@ public enum EditorDocumentKind
     StaticModel,
     Texture,
     Sound,
+    VisualEffect,
 }

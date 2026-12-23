@@ -11,7 +11,7 @@ using Xunit;
 namespace CasaEngine.Tests.Animation;
 
 /// <summary>
-/// The footsteps of <c>Projects/SkinnedAnimationSample</c> (ADR-0362, ADR-0363): the events of <c>Soldier_Walk</c> and the
+/// The footsteps of <c>Projects/SkinnedAnimationSample</c> (ADR-0408, ADR-0409): the events of <c>Soldier_Walk</c> and the
 /// <c>animation_events</c> of <c>Soldier_GltfClips.model</c> load through the engine loaders, each on a foot of the soldier,
 /// with the <c>.sound</c> of the sample and its two audio files.
 /// </summary>

@@ -1,11 +1,12 @@
 # Skinned mesh: vertex colours, meshes without texture, step animation, playback control, texture flipbooks and bone attachments
 
 > **Status:** Implemented
-> **Verified against:** `c1facfcb9`
+> **Verified against:** `225eafe42`; texture flipbooks and bone attachments against `c1facfcb9`
+> **Verification:** manual check missing
 > **Summary:** How `SkinnedMeshComponent` draws rigid-part characters (vertex colour, meshes without texture), how its animation is played (step interpolation, playback control and the sounds of its events), how a texture region plays a flipbook, how a component or an entity follows a bone, and how its bounds follow the pose.
 > **Code:** `SkinnedMeshComponent`, `SkinnedMeshRendererComponent`, `SkinnedMeshBounds`, `GltfRiggedModelReader`, `skinEffect.fx`, `AnimationClipAsset`, `AnimationInterpolationMode`, `AnimationEventSound`, `AnimationEventSoundPlayer`, `SkinnedMeshTextureFlipbook`, `SkinnedMeshTextureFlipbookJsonSerializer`, `SkinnedTextureFlipbookShaderBinder`, `BoneAttachmentComponent`, `Entity.ParentAttachmentName`
 
-How a `SkinnedMeshComponent` draws a character made of rigid parts (every vertex follows one bone, most meshes without a texture, the colour coming from the vertices) and how its animation is played. Decisions: ADR-0157 (colour and texture), ADR-0158 (step tracks and `.skeletonAnim`), ADR-0159 (playback control and signals), ADR-0350 to ADR-0352 (texture flipbooks), ADR-0353 and ADR-0354 (bone attachments), ADR-0362 (animation event sounds), ADR-0363 (events added by a `.model`).
+How a `SkinnedMeshComponent` draws a character made of rigid parts (every vertex follows one bone, most meshes without a texture, the colour coming from the vertices) and how its animation is played. Decisions: ADR-0157 (colour and texture), ADR-0158 (step tracks and `.skeletonAnim`), ADR-0159 (playback control and signals), ADR-0396 to ADR-0398 (texture flipbooks), ADR-0399 and ADR-0400 (bone attachments), ADR-0408 (animation event sounds), ADR-0409 (events added by a `.model`).
 
 ## Vertex colour and meshes without texture
 
@@ -25,8 +26,9 @@ Every node of a glTF file becomes a joint of the skeleton, and joints are found 
 An animation track carries an `AnimationInterpolationMode` per channel (translation, rotation, scale): `Linear` (default) or `Step`. A step track holds the value of a key until the next key, and takes a key's value at its exact instant; in a loop, the last key is held until the end of the period (see [animation-clip-loop-period.md](animation-clip-loop-period.md)), then the first key comes back.
 
 - glTF: a `STEP` channel gives a `Step` track, `LINEAR` a linear track. `CUBICSPLINE` is not supported: its key values are played linearly, with one warning per model load.
-- `.skeletonAnim`: optional keys `translation_interpolation`, `rotation_interpolation` and `scale_interpolation` on a joint track, written as `"step"` only for a step channel. A missing key means linear; an unknown value logs a warning (clip, joint, channel) and is read as linear. 
-  > **Unverified:** the claim that an older engine ignores the keys and plays the clip linearly concerns past engine versions; the current reader only reads them as above.
+- glTF clip duration (ADR-0350): an animation whose `extras` hold `duration_seconds` takes that duration instead of the time of its last key. The value must be a finite number not shorter than the last key, otherwise the model is refused with an error naming the file and the animation. N keys sampled at a rate with `duration_seconds` = N / rate then loop N - 1 to 0 over the last interval, and a clip played once holds its last key until the end; without the key nothing changes.
+- `.skeletonAnim`: optional keys `translation_interpolation`, `rotation_interpolation` and `scale_interpolation` on a joint track, written as `"step"` only for a step channel. A missing key means linear; an unknown value logs a warning (clip, joint, channel) and is read as linear (`AnimationClipAsset.LoadInterpolation`). Behaviour of engine versions that predate these keys is not described here: this document describes the current reader only.
+
 - The import compressor keeps the mode. On a step track it removes a key only when its value equals the previously kept one, within the tolerance.
 
 ```csharp
@@ -50,7 +52,7 @@ int current = mesh.CurrentAnimationIndex; // -1 when no clip is current
 
 ## Animation event sounds
 
-An event of a `.skeletonAnim` can carry a `sound` the engine plays itself, with no game code (ADR-0362):
+An event of a `.skeletonAnim` can carry a `sound` the engine plays itself, with no game code (ADR-0408):
 
 ```json
 { "time_seconds": 0.42, "event_name": "Footstep",
@@ -69,7 +71,7 @@ An event of a `.skeletonAnim` can carry a `sound` the engine plays itself, with 
 
 ### Events added by a `.model`
 
-The clips of a glTF have no events. A `.model` adds events to its clips, glTF or separated, with the key `animation_events` (ADR-0363), without touching the glTF:
+The clips of a glTF have no events. A `.model` adds events to its clips, glTF or separated, with the key `animation_events` (ADR-0409), without touching the glTF:
 
 ```json
 "animation_events": {
@@ -103,7 +105,7 @@ mesh.BlendLayering = SkinnedBlendLayering.NearestLayer;   // AllLayers (default)
 
 ## Texture flipbooks
 
-A region of the texture of a mesh can show, in turn, images stored elsewhere in the same texture: eyes that blink, a mouth, a screen. The texture is never written; the draw redirects the texture coordinates that fall in the region (ADR-0350). Each component has its own state, so two characters sharing a model play independently (ADR-0351). Format: ADR-0352.
+A region of the texture of a mesh can show, in turn, images stored elsewhere in the same texture: eyes that blink, a mouth, a screen. The texture is never written; the draw redirects the texture coordinates that fall in the region (ADR-0396). Each component has its own state, so two characters sharing a model play independently (ADR-0397). Format: ADR-0398.
 
 ```json
 "texture_flipbooks": [
@@ -139,11 +141,11 @@ mesh.AddTextureFlipbook(new SkinnedMeshTextureFlipbook("Face", new Rectangle(64,
 ```
 
 - Draw: `SkinnedMeshRendererComponent` writes `SkinnedFlipbookSource` and `SkinnedFlipbookFrame` for every mesh it draws (colour, `NearestLayer` depth, scene depth pre-pass, shadow), converted to texture coordinates with the size of `RiggedModelMesh.Texture`, and turns them off at the end of its flush. In `skinEffect.fx`, `ApplySkinnedFlipbook` moves a coordinate inside the source rectangle (minimum included, maximum excluded) to the frame rectangle, clamped half a texel inside it, in the six pixel shaders that sample `Texture`; the alpha cut of the depth and shadow passes therefore follows the frame. `OpacityTexture` keeps the original coordinates.
-- Limits: one rectangular region per mesh; frames in the same texture as the region; the test is on the raw coordinates (a mesh that wraps outside [0, 1] must place the region in the coordinates it uses); a frame outside the texture is not detected (the clamp keeps the sample inside the frame rectangle, the sampler clamps or wraps outside the texture); a mesh without a texture, or the immediate `RiggedModel.Draw`, draws the region off; static models use the material UV transform instead ([material-uv-transform.md](material-uv-transform.md)); the conversion uses the size of `RiggedModelMesh.Texture`, so a material override that binds a texture of another size moves the region; with a mipmapped texture and a mip filter, a thin seam may appear along the border of the region and smaller levels mix the texels around the frame (ADR-0350, not measured). Cost: two constants per mesh draw and one test per pixel.
+- Limits: one rectangular region per mesh; frames in the same texture as the region; the test is on the raw coordinates (a mesh that wraps outside [0, 1] must place the region in the coordinates it uses); a frame outside the texture is not detected (the clamp keeps the sample inside the frame rectangle, the sampler clamps or wraps outside the texture); a mesh without a texture, or the immediate `RiggedModel.Draw`, draws the region off; static models use the material UV transform instead ([material-uv-transform.md](material-uv-transform.md)); the conversion uses the size of `RiggedModelMesh.Texture`, so a material override that binds a texture of another size moves the region; with a mipmapped texture and a mip filter, a thin seam may appear along the border of the region and smaller levels mix the texels around the frame (ADR-0396, not measured). Cost: two constants per mesh draw and one test per pixel.
 
 ## Bone attachments
 
-A `BoneAttachmentComponent` ("Bone Attachment" in the editor) placed under a `SkinnedMeshComponent` follows a bone of that mesh in the current pose, like Godot's `BoneAttachment3D` (ADR-0353). Whatever is under it follows it: a sword in a hand, a sprite above a head. An entity can follow an attachment of its parent entity (ADR-0354).
+A `BoneAttachmentComponent` ("Bone Attachment" in the editor) placed under a `SkinnedMeshComponent` follows a bone of that mesh in the current pose, like Godot's `BoneAttachment3D` (ADR-0399). Whatever is under it follows it: a sword in a hand, a sprite above a head. An entity can follow an attachment of its parent entity (ADR-0400).
 
 ```json
 {
@@ -174,9 +176,25 @@ An entity follows an attachment of its parent entity with the optional key `pare
 - The components of the entity are then placed by the attachment instead of the root of the parent; every other rule of the parent space is unchanged. Without the key, nothing changes. Changing the parent drops the resolved attachment.
 - The editor writes the key only when it is set; the Inspector does not show it.
 - The attachment is resolved at entry only. Setting `ParentAttachmentName` after the entity entered, or removing the attachment from the parent, is not checked: the entity falls back to the root of its parent, or keeps the removed component, until its next entry.
-- Known limit, not changed here: a component nested under the root component of any child entity is placed by the parent space twice (`SceneComponent.ToWorldWithScale` multiplies by the world matrix of its parent component, which already includes the parent space, then by the parent space again). Put what the child entity draws on its root component.
+- Known limit, not changed here: a component nested under the root component of any child entity is placed by the parent space twice (`SceneComponent.ComposeWorldMatrixWithScale` multiplies by the world matrix of its parent component, which already includes the parent space, then by the parent space again). Put what the child entity draws on its root component.
 
 Update order: the matrices are read from the pose of the mesh at the time of the read. A draw therefore always sees the pose of the frame. A component that reads an attachment matrix in its own `Update` before the `Update` of the mesh reads the pose of the previous frame; the update order is not changed for attachments.
+
+## Dissolve per component
+
+```csharp
+mesh.DissolveAmount = 0.5f;                          // 0 = no effect, 1 = nothing drawn; clamped to [0, 1]
+mesh.DissolveEdgeColor = new Vector3(1f, 0.45f, 0.15f); // the colour of the band; 0 or more, no upper bound
+mesh.DissolveEdgeWidth = 0.08f;                      // the band, in noise values; clamped to [0, 1]
+mesh.DissolveNoiseCells = 8f;                        // noise cells across the largest dimension of the bind box; above 0
+mesh.DissolveSeed = 3;                               // another pattern
+```
+
+- Runtime-only like the tints ([ADR-0386](../decisions/0386-skinned-meshes-dissolve-with-a-glowing-edge.md)): not serialized, hidden from the editor grid, copied by `Clone`, captured with the render pose (ADR-0378). A NaN amount or width becomes 0; a NaN or infinite component of the edge colour becomes 0; a noise size that is not finite or not above 0 throws.
+- Each pixel reads a 3D value noise `n` in [0, 1) on the bind position of its vertex, so the pattern stays on the body whatever the pose. At an amount `a` above 0, a pixel with `n < a` is discarded (every pixel at `a` = 1), a pixel with `a <= n < a + width` takes `DissolveEdgeColor`, the others are unchanged. At 0 the image is the one of a component without the properties.
+- The edge replaces the final colour after both tints: it is neither lit nor tinted, and the opacity of a blended component still applies to it. It is a display colour, like the base tint target.
+- The shadow and the depth pre-pass discard the same pixels, so an opaque component casts an eroded shadow. A blended component casts no shadow, dissolved or not.
+- The `.vfx` tracks `dissolve_amount`, `dissolve_edge_color` and `dissolve_edge_width` animate these properties on a `bound_meshes` element: see [visual-effects.md](visual-effects.md#dissolve). Limits: one octave of noise; a model whose meshes use different vertex spaces has a discontinuous noise between them; the noise is read after morph targets and slides on the parts a morph moves; the immediate `RiggedModel.Draw` is never dissolved.
 
 ## Bounds
 
@@ -184,3 +202,5 @@ Update order: the matrices are read from the pose of the mesh at the time of the
 - Linear blend skinning places each vertex inside the union of the moved boxes of its bones, so the box encloses the drawn mesh. Dual quaternion skinning stays close to it but is not strictly enclosed. The box follows the animation; for the Soldier of `CasaEngine.Demos` it is 1.83 m high, while its bind-space vertices are 183 units high (centimetres, Z up).
 - Each call costs eight corner transforms for each used palette slot of each mesh, and allocates nothing. A mesh without CPU vertices falls back to its imported extent (`Min`, `Max`) moved by the mesh world. Morph targets widen the boxes: see [animation-deformer-support-policy.md](animation-deformer-support-policy.md).
 - The world re-indexes an entity only when its bounds are marked. `SkinnedMeshAnimationRuntime.PoseVersion` goes up when a pose refresh changes a palette matrix, and `SkinnedMeshComponent.Update` marks its bounds (`IsBoundingBoxDirty`) when that version or the runtime changed since its last update. An animated character therefore follows its pose in the spatial index; a held pose (paused, stopped, finished) marks nothing, unless an active constraint (IK, look-at, foot lock) still moves it. A pose changed between two updates (`PlayAnimation`, `SeekAnimation`) is marked at the next update.
+
+**Not re-read at `de39d5746`.** Only the reading of `AnimationClipAsset.LoadInterpolation` (section "Step interpolation", the `.skeletonAnim` bullet) was re-read against the code. The other sections were not re-read and are not confirmed by this pass: "Vertex colour and meshes without texture", "Node names", the rest of "Step interpolation", "Playback control", "Tint and blend mode per component" and "Bounds".

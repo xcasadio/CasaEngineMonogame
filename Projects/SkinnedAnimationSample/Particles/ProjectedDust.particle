@@ -1,0 +1,68 @@
+{
+  "id": "6e296c34-1e30-5449-a337-d5f7a015a96a",
+  "name": "ProjectedDust",
+  "type": "ParticleEffectAsset",
+  "version": 2,
+  "schema_version": 2,
+  "seed": 344,
+  "emitters": [
+    {
+      "name": "Projected dust",
+      "duration": 0.1,
+      "looping": false,
+      "max_particles": 1,
+      "emission": {
+        "rate_over_time": 0,
+        "bursts": [
+          {
+            "time": 0,
+            "count_min": 1,
+            "count_max": 1
+          }
+        ]
+      },
+      "shape": {
+        "shape_type": "Point"
+      },
+      "initial": {
+        "lifetime": {
+          "min": 0.55,
+          "max": 0.55
+        },
+        "speed": {
+          "min": 0,
+          "max": 0
+        },
+        "size": {
+          "min": {
+            "x": 0.85,
+            "y": 0.85
+          },
+          "max": {
+            "x": 0.85,
+            "y": 0.85
+          }
+        }
+      },
+      "simulation": {
+        "simulation_space": "World",
+        "color_over_lifetime": {
+          "alpha_keys": [
+            {
+              "time": 0,
+              "alpha": 0.85
+            },
+            {
+              "time": 1,
+              "alpha": 0
+            }
+          ]
+        }
+      },
+      "renderer": {
+        "texture_asset_id": "c0045af5-b798-5605-b4a8-2cd1bef00bc8",
+        "blend_mode": "Alpha"
+      }
+    }
+  ]
+}

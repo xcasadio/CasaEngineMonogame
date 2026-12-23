@@ -162,7 +162,7 @@ public static class RetargetProcessor
     }
 
     /// <summary>
-    /// ADR-0362: the bone of an event sound is the target joint the profile maps it to, or else the target joint of
+    /// ADR-0408: the bone of an event sound is the target joint the profile maps it to, or else the target joint of
     /// the same name. A bone the target skeleton lacks fails the retarget, as an unknown bone fails a clip load.
     /// </summary>
     private static AnimationEventSound RetargetEventSound(AnimationEventKeyframe keyframe, RetargetProfile retargetProfile, string clipName)

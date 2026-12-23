@@ -16,7 +16,7 @@ public sealed class AnimationClip : IDisposable
     }
 
     /// <summary>
-    /// ADR-0362: a clip loaded as an asset holds the <c>.sound</c> assets its events play, given back by
+    /// ADR-0408: a clip loaded as an asset holds the <c>.sound</c> assets its events play, given back by
     /// <see cref="Dispose"/> with the skeleton.
     /// </summary>
     internal void HoldEventSounds(IReadOnlyList<IDisposable> eventSoundHolds)
@@ -141,14 +141,14 @@ public sealed class AnimationClip : IDisposable
     }
 
     /// <summary>
-    /// The clip a <c>.model</c> added events to (ADR-0363), or null for a clip read as is. Adding the events of a model
+    /// The clip a <c>.model</c> added events to (ADR-0409), or null for a clip read as is. Adding the events of a model
     /// again starts from it, so that a clip never carries the events of two models.
     /// </summary>
     internal AnimationClip ModelEventsSource { get; private set; }
 
     /// <summary>
     /// Returns a copy of this clip (same name, skeleton, tracks, duration and loop period) with <paramref name="eventTrack"/>
-    /// as its events, made for the events a <c>.model</c> adds (ADR-0363). The copy holds no asset.
+    /// as its events, made for the events a <c>.model</c> adds (ADR-0409). The copy holds no asset.
     /// </summary>
     internal AnimationClip WithModelEvents(AnimationEventTrack eventTrack, AnimationClip source)
     {

@@ -1,30 +1,31 @@
 # GameplayMode: design notes
 
 > **Status:** Design only
-> **Verified against:** `7bb760f7`
+> **Verified against:** `81ab6c5be`
+> **Verification:** code
 > **Summary:** Proposals around `GameplayMode` that the code does not contain: an editor view of the active mode and its state, and migration options for the player startup configuration.
 > **Code:** none yet; related code is described in [gameplay-mode.md](gameplay-mode.md)
 
-## Éditeur : afficher le mode actif
+## Editor: show the active mode
 
-Rien dans `CasaEngine.Editor` ni `CasaEngine.EditorServices` ne lit `GameplayState`, `GameplayModeRunner` ou `GameplayPhase` (hors les lignes d'inspecteur de `gameplay-mode.md`). Étape proposée :
+Nothing in `CasaEngine.Editor` or `CasaEngine.EditorServices` reads `GameplayState`, `GameplayModeRunner` or `GameplayPhase` (apart from the inspector rows described in `gameplay-mode.md`). Proposed step:
 
-- Afficher le mode actif et le `GameplayState` courant.
-- Afficher `Phase`, `Result`, `ElapsedTime`, `Score` et `Lives`.
-- Ajouter les objectifs uniquement après l'étape objectifs.
-- Préparer l'édition d'assets seulement après stabilisation du format asset.
+- Show the active mode and the current `GameplayState`.
+- Show `Phase`, `Result`, `ElapsedTime`, `Score` and `Lives`.
+- Add the objectives only after the objectives step.
+- Prepare asset editing only after the asset format is stable.
 
-## Migration de la configuration de démarrage joueur : options
+## Player startup configuration migration: options
 
-Le `.gameMode` ne contient pas de règles de gameplay mais la configuration de pawn/controller par défaut. Options de migration envisagées :
+The `.gameMode` file does not contain gameplay rules but the default pawn/controller configuration. Migration options considered:
 
-1. Conserver temporairement une classe de compatibilité chargée depuis `.gameMode` pour alimenter `World.InitializePlayerControllers()` (c'est la situation actuelle : `PlayerStartupSettings`).
-2. Déplacer ces champs vers la sérialisation du `World`, puisque le `World` les consomme déjà directement pour initialiser les players. Non réalisé.
-3. Créer plus tard un asset séparé pour la configuration de démarrage joueur.
+1. Temporarily keep a compatibility class loaded from `.gameMode` to feed `World.InitializePlayerControllers()` (this is the current situation: `PlayerStartupSettings`).
+2. Move these fields to the `World` serialization, since the `World` already consumes them directly to initialize the players. Not done.
+3. Create a separate asset for the player startup configuration later.
 
-La configuration de démarrage ne doit pas être cachée dans `GameplayMode` : elle ne décrit ni le résultat, ni les objectifs, ni la pause, ni les règles du mode.
+The startup configuration must not be hidden in `GameplayMode`: it describes neither the result, nor the objectives, nor the pause, nor the rules of the mode.
 
-## Éléments restants proposés
+## Proposed remaining items
 
-- Contrainte proposée pour les objectifs et événements à venir (le bus `GameplayEventBus` existe, voir `gameplay-mode.md`) : éviter les scans coûteux du `World` dans `Update` et le LINQ dans les chemins `Update`.
-- Corriger ou migrer la clé `hud_classClass` du fichier `RpgGameMode.gameMode` si le HUD devient réellement utilisé.
+- Proposed constraint for the upcoming objectives and events (the `GameplayEventBus` bus exists, see `gameplay-mode.md`): avoid costly `World` scans in `Update` and LINQ in `Update` paths.
+- Fix or migrate the `hud_classClass` key of the `RpgGameMode.gameMode` file if the HUD actually becomes used.

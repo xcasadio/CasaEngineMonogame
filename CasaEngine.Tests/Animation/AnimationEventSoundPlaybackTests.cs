@@ -20,7 +20,7 @@ using World = CasaEngine.Framework.Scene.World.World;
 namespace CasaEngine.Tests.Animation;
 
 /// <summary>
-/// A skinned mesh component plays the sound of the animation events it crosses (ADR-0362). The audio is the fake backend.
+/// A skinned mesh component plays the sound of the animation events it crosses (ADR-0408). The audio is the fake backend.
 /// The listener is at the origin and looks toward -Z, and a spatial sound uses the inverse clamped model with a reference
 /// distance of one, so a voice started at a distance d plays at a gain of 1 / d: the volume the backend receives tells
 /// where the voice was started. The mesh is a CPU-only rig: "Root", and "Hand" under it, which "Reach" moves from the root

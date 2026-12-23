@@ -1,0 +1,19 @@
+{
+  "id": "f0de1d9d-9645-44c5-a7ef-2a86855f10d8",
+  "name": "RenderClockRig",
+  "root_component": {
+    "id": "b4c7732b-57e4-42e4-b663-591712a077c3",
+    "name": "Mesh",
+    "type": "SkinnedMeshComponent",
+    "local_transform": {
+      "position": { "x": 0, "y": 0, "z": 0 },
+      "scale": { "x": 1, "y": 1, "z": 1 },
+      "rotation": { "x": 0, "y": 0, "z": 0, "w": 1 }
+    },
+    "children_component": [],
+    "skinned_mesh_id": "9c8d225a-99d2-4102-9fd2-b4e73ecba8cf"
+  },
+  "components": [],
+  "script_class_name": null,
+  "children": []
+}

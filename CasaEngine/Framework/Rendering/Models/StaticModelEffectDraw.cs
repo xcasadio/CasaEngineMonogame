@@ -1,0 +1,156 @@
+using CasaEngine.Framework.Materials.Runtime;
+using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
+
+namespace CasaEngine.Framework.Rendering.Models;
+
+/// <summary>
+/// How a static model is drawn while an effect plays it (ADR-0351 P10): without lighting, with the vertex colours of its
+/// meshes, in a blend mode, with an opacity, a colour multiplier and a base tint (ADR-0296). Set on
+/// <see cref="Scene.Entities.Components.StaticModelComponent.EffectDraw"/>, it replaces the material of every slot of the
+/// model by a <see cref="StaticEffectMaterial"/> that keeps the texture, the colour factor, the sampler and the rasterizer of
+/// the original. Runtime only: it is not serialized, nor copied with the component.
+/// </summary>
+/// <remarks>
+/// The values are read at each draw, so changing them every frame allocates nothing. The effect material of an original
+/// material is created the first time it is drawn.
+/// </remarks>
+public sealed class StaticModelEffectDraw
+{
+    private readonly Dictionary<MaterialBase, StaticEffectMaterial> _materials = new(ReferenceEqualityComparer.Instance);
+    private float _opacity = 1.0f;
+    private float _baseTintAmount;
+    private Vector3 _colorMultiplier = Vector3.One;
+    private Vector3 _baseTintColor = Vector3.One;
+
+    /// <summary>The UV transform that draws the whole texture: scale 1, offset 0.</summary>
+    public static readonly Vector4 IdentityUvTransform = new(1f, 1f, 0f, 0f);
+
+    /// <summary>How the model combines with the target. Default <see cref="RiggedMaterialBlendMode.Alpha"/>.</summary>
+    public RiggedMaterialBlendMode BlendMode { get; set; } = RiggedMaterialBlendMode.Alpha;
+
+    /// <summary>
+    /// Multiplies the coverage of the model, from 0 to 1 (default 1), so for the additive and subtractive modes it weights the
+    /// contribution. Clamped to [0, 1]; a NaN becomes 0.
+    /// </summary>
+    public float Opacity
+    {
+        get => _opacity;
+        set => _opacity = float.IsNaN(value) ? 0.0f : Math.Clamp(value, 0.0f, 1.0f);
+    }
+
+    /// <summary>
+    /// The colour the colour of every pixel is multiplied by, after the vertex colour (display colour, default white). Components
+    /// are brought to 0 or more with no upper bound; a NaN or infinite component becomes 0.
+    /// </summary>
+    public Vector3 ColorMultiplier
+    {
+        get => _colorMultiplier;
+        set => _colorMultiplier = Normalize(value);
+    }
+
+    /// <summary>
+    /// The colour the modulation colour of every pixel tends to by <see cref="BaseTintAmount"/>, before its product with the
+    /// texture (ADR-0296). Default white; same bounds as <see cref="ColorMultiplier"/>.
+    /// </summary>
+    public Vector3 BaseTintColor
+    {
+        get => _baseTintColor;
+        set => _baseTintColor = Normalize(value);
+    }
+
+    /// <summary>How far the modulation goes towards <see cref="BaseTintColor"/>, 0 (default) to 1. Clamped; a NaN becomes 0.</summary>
+    public float BaseTintAmount
+    {
+        get => _baseTintAmount;
+        set => _baseTintAmount = float.IsNaN(value) ? 0.0f : Math.Clamp(value, 0.0f, 1.0f);
+    }
+
+    /// <summary>True draws both faces of every triangle; false keeps the rasterizer of the original material.</summary>
+    public bool DoubleSided { get; set; }
+
+    /// <summary>
+    /// The transform of the UV of every textured slot, scale in xy and offset in zw: the cell of an atlas a flipbook shows
+    /// (ADR-0384). <see cref="IdentityUvTransform"/> by default.
+    /// </summary>
+    public Vector4 UvTransform { get; set; } = IdentityUvTransform;
+
+    /// <summary>
+    /// The drawn state of the effect element this draw belongs to, when the element is drawn at the render time of a clock
+    /// (ADR-0378); null otherwise, and the values above are drawn as they are.
+    /// </summary>
+    internal Effects.EffectElementRenderState RenderState { get; set; }
+
+    /// <summary>The values set on this object, as the logic left them.</summary>
+    internal StaticModelEffectDrawValues LogicValues => new(BlendMode, _opacity, _colorMultiplier, _baseTintColor, _baseTintAmount, UvTransform);
+
+    /// <summary>False when the element is drawn on a clock and its drawn state hides it (ADR-0378).</summary>
+    internal bool IsDrawn => RenderState == null || RenderState.IsDrawnVisible;
+
+    /// <summary>
+    /// The effect material that draws <paramref name="source"/> now: created at the first call for a material, then the same
+    /// instance, with the values of this object and the texture, colour factor, sampler and rasterizer of the source copied
+    /// in. Called by the static mesh renderer for every drawn slot.
+    /// </summary>
+    internal StaticEffectMaterial Resolve(MaterialBase source)
+    {
+        if (!_materials.TryGetValue(source, out var material))
+        {
+            material = new StaticEffectMaterial();
+            _materials.Add(source, material);
+        }
+
+        Texture2D texture;
+        Color factor;
+        switch (source)
+        {
+            case LitDiffuseMaterial diffuse:
+                texture = diffuse.BasColor;
+                factor = diffuse.DiffuseColor;
+                break;
+            case LitPbrMaterial pbr:
+                texture = pbr.BaseColorTexture;
+                factor = pbr.BaseColor;
+                break;
+            case UnlitTextureMaterial unlit:
+                texture = unlit.BasColor;
+                factor = unlit.Tint;
+                break;
+            default:
+                texture = null;
+                factor = Color.White;
+                break;
+        }
+
+        StaticModelEffectDrawValues values = RenderState != null && RenderState.TryGetDrawnValues(out var drawn) ? drawn : LogicValues;
+        material.BasColor = texture;
+        material.SamplerState = source.SamplerState;
+        material.RasterizerState = DoubleSided ? RasterizerState.CullNone : source.RasterizerState;
+        material.BlendMode = values.BlendMode;
+        material.Opacity = values.Opacity;
+        material.BaseTintColor = values.BaseTintColor;
+        material.BaseTintAmount = values.BaseTintAmount;
+        material.UvTransform = values.UvTransform;
+        material.Modulation = new Vector4(
+            values.ColorMultiplier.X * factor.R / 255.0f,
+            values.ColorMultiplier.Y * factor.G / 255.0f,
+            values.ColorMultiplier.Z * factor.B / 255.0f,
+            factor.A / 255.0f);
+        return material;
+    }
+
+    private static Vector3 Normalize(Vector3 value)
+        => new(NormalizeComponent(value.X), NormalizeComponent(value.Y), NormalizeComponent(value.Z));
+
+    private static float NormalizeComponent(float value)
+        => float.IsFinite(value) ? Math.Max(value, 0.0f) : 0.0f;
+}
+
+/// <summary>The values of a <see cref="StaticModelEffectDraw"/> that change while an effect plays, as one state of a step (ADR-0378).</summary>
+internal readonly record struct StaticModelEffectDrawValues(
+    RiggedMaterialBlendMode BlendMode,
+    float Opacity,
+    Vector3 ColorMultiplier,
+    Vector3 BaseTintColor,
+    float BaseTintAmount,
+    Vector4 UvTransform);

@@ -112,3 +112,76 @@ float4 PS_Colored(VS_OUTPUT input) : SV_TARGET
 
 TECHNIQUE(Unlit_Textured, VS_Main, PS_Textured)
 TECHNIQUE(Unlit_Colored,  VS_Main, PS_Colored)
+
+// --- Effect techniques (ADR-0351) ---
+//
+// The draw of a static model that an effect plays (StaticEffectMaterial): no lighting, the vertex colours of the mesh kept,
+// the base tint of ADR-0296 and a premultiplied output (the three blend modes of the effect expect it, as the skinned ones do).
+// The constants and techniques above are not touched.
+//
+//   modulation = lerp(TintColor.rgb * vertexColor.rgb, EffectBaseTintColor, EffectBaseTintAmount)   (display colours)
+//   rgb        = DecodeColor(texel.rgb * modulation)
+//   alpha      = texel.a * TintColor.a * vertexColor.a * Alpha
+
+float3 EffectBaseTintColor = float3(1, 1, 1);
+float  EffectBaseTintAmount = 0.0f;
+
+// The cell of an atlas a mesh flipbook shows (ADR-0384): uv * xy + zw, the identity by default. Read by the two effect vertex
+// shaders only; StaticEffectMaterial sets it at every bind.
+float4 EffectUvTransform = float4(1, 1, 0, 0);
+
+struct VS_INPUT_VC
+{
+    float3 Position : POSITION;
+    float3 Normal   : NORMAL;
+    float2 TexCoord : TEXCOORD0;
+    float4 Color    : COLOR0;
+};
+
+struct VS_OUTPUT_EFFECT
+{
+    float4 Position : SV_POSITION;
+    float2 TexCoord : TEXCOORD0;
+    float4 Color    : COLOR0;
+};
+
+VS_OUTPUT_EFFECT VS_Effect(VS_INPUT input)
+{
+    VS_OUTPUT_EFFECT output;
+    output.Position = mul(float4(input.Position, 1.0f), WorldViewProj);
+    output.TexCoord = input.TexCoord * EffectUvTransform.xy + EffectUvTransform.zw;
+    output.Color = float4(1.0f, 1.0f, 1.0f, 1.0f);
+    return output;
+}
+
+VS_OUTPUT_EFFECT VS_EffectVertexColor(VS_INPUT_VC input)
+{
+    VS_OUTPUT_EFFECT output;
+    output.Position = mul(float4(input.Position, 1.0f), WorldViewProj);
+    output.TexCoord = input.TexCoord * EffectUvTransform.xy + EffectUvTransform.zw;
+    output.Color = input.Color;
+    return output;
+}
+
+float4 ShadeEffect(float4 vertexColor, float4 texel)
+{
+    float3 modulation = lerp(TintColor.rgb * vertexColor.rgb, EffectBaseTintColor, EffectBaseTintAmount);
+    float alpha = texel.a * TintColor.a * vertexColor.a * Alpha;
+    float3 rgb = DecodeColor(texel.rgb * modulation);
+    return float4(rgb * alpha, alpha);
+}
+
+float4 PS_EffectTextured(VS_OUTPUT_EFFECT input) : SV_TARGET
+{
+    return ShadeEffect(input.Color, SAMPLE_TEXTURE(Texture, input.TexCoord));
+}
+
+float4 PS_EffectColored(VS_OUTPUT_EFFECT input) : SV_TARGET
+{
+    return ShadeEffect(input.Color, float4(1.0f, 1.0f, 1.0f, 1.0f));
+}
+
+TECHNIQUE(UnlitEffect_Textured,               VS_Effect,            PS_EffectTextured)
+TECHNIQUE(UnlitEffect_Colored,                VS_Effect,            PS_EffectColored)
+TECHNIQUE(UnlitEffect_Textured_VertexColor,   VS_EffectVertexColor, PS_EffectTextured)
+TECHNIQUE(UnlitEffect_Colored_VertexColor,    VS_EffectVertexColor, PS_EffectColored)

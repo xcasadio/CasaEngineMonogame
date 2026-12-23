@@ -685,7 +685,7 @@ public sealed class AudioService : IDisposable
 
     /// <summary>
     /// Loads now, through <see cref="ClipProvider"/>, the audio files <paramref name="asset"/> can play: its main file
-    /// and its variations (ADR-0362). A later <see cref="PlaySound(SoundAsset, in SoundPlaybackOverrides, object)"/>
+    /// and its variations (ADR-0408). A later <see cref="PlaySound(SoundAsset, in SoundPlaybackOverrides, object)"/>
     /// then reads no file. The provider keeps the files, as it does for a played sound. Without a provider, for a
     /// streamed sound or after <see cref="Dispose"/>, nothing is loaded; a file that cannot be loaded is logged by the
     /// provider.

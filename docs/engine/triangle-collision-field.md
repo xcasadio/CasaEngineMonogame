@@ -2,6 +2,7 @@
 
 > **Status:** Implemented
 > **Verified against:** `9b5972c23`
+> **Verification:** manual check missing
 > **Summary:** An analytic collision field made of edge-linked triangles (floors, ramps, platforms, floors stacked above one another), its binary `.collisionMesh` asset (version 2: flags, segments and points), a stateful move query and the character controller modes that use it.
 > **Code:** `CasaEngine/Engine/Physics/TriangleMeshCollisionField*.cs`, `CollisionTriangleMesh*.cs`, `CollisionTriangleEdges.cs`, `NearestGroundTieBreak.cs`, `ITriangleFieldMover`, `CasaEngine.EditorServices/Physics/CollisionTriangleMeshWriter.cs`, `CharacterControllerComponent`
 

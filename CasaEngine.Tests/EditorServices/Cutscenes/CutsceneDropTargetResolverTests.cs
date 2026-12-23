@@ -363,7 +363,7 @@ public sealed class CutsceneDropTargetResolverTests
             }
         }
 
-        long before = GC.GetAllocatedBytesForCurrentThread();
+        long before = AllocationWindow.Start();
         for (int repeat = 0; repeat < 100; repeat++)
         {
             for (int row = 0; row < rows.Count; row++)

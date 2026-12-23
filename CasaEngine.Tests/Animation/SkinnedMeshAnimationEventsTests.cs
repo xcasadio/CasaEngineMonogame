@@ -9,7 +9,7 @@ using Xunit;
 
 namespace CasaEngine.Tests.Animation;
 
-/// <summary>The <c>animation_events</c> key of a <c>.model</c> adds events to the clips of the model (ADR-0363).</summary>
+/// <summary>The <c>animation_events</c> key of a <c>.model</c> adds events to the clips of the model (ADR-0409).</summary>
 public sealed class SkinnedMeshAnimationEventsTests
 {
     private static readonly Guid SoundId = new("b0000000-0000-0000-0000-000000000001");

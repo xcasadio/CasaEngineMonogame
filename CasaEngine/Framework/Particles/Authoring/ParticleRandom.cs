@@ -62,4 +62,25 @@ public struct ParticleRandom
         uint range = (uint)(maxInclusive - minInclusive + 1);
         return minInclusive + (int)(NextUInt() % range);
     }
+
+    internal int NextUniformIndex(int count)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(count);
+        if (count == 1)
+        {
+            return 0;
+        }
+
+        uint range = (uint)count;
+        // Xorshift visits 1..uint.MaxValue. Shift that domain down before mapping equal-sized residue classes.
+        uint limit = uint.MaxValue - uint.MaxValue % range;
+        uint sample;
+        do
+        {
+            sample = NextUInt() - 1u;
+        }
+        while (sample >= limit);
+
+        return (int)(sample % range);
+    }
 }

@@ -1,7 +1,8 @@
 # Material And Shader Sources Of Truth
 
 > **Status:** Implemented
-> **Verified against:** `5dce7cc7`
+> **Verified against:** `b254d97dd`
+> **Verification:** code, build, tests
 > **Summary:** Map of which type is the authoritative source for each piece of material and shader information (schema, values, render state, features, shader id, textures, hot reload scope), with the overlaps that remain.
 > **Code:** `CasaEngine/Framework/Materials/`, `CasaEngine/Framework/Rendering/Shaders/`, `CasaEngine/Framework/Rendering/Draw/RenderItem.cs`
 
@@ -35,7 +36,7 @@ Decisions: see [ADR-0012](../decisions/0012-materials-shaders-sources-of-truth.m
 | `MaterialRuntimeResolver` | Loads runtime materials through caches and compiler | static model/material load paths | derived |
 | `RenderFeatureResolver` | Resolves draw features from runtime material + mesh | static and skinned renderers | derived |
 | `EffectiveShaderResolver` | Chooses the effective shader content id for a draw | renderers, compiler | derived |
-| `ShaderVariantLibrary` | Maps shader + feature set to a concrete technique/wrapper pair | `StaticMeshRendererComponent` | derived |
+| `ShaderVariantLibrary` | Maps shader + feature set to a concrete technique/wrapper pair; each renderer owns its own instance | `StaticMeshRendererComponent`, `SkinnedMeshRendererComponent` | derived |
 | `ShaderWrapper` | Mutable runtime wrapper around an `Effect` and technique binding cache | renderers, materials | derived |
 
 ## Information map
@@ -59,3 +60,4 @@ Decisions: see [ADR-0012](../decisions/0012-materials-shaders-sources-of-truth.m
 - `MaterialBase.GetFeatures()` is a compatibility wrapper over `RenderFeatureResolver`; asset-backed draw paths use `CompiledMaterial.Features`.
 - `ShaderVariantLibrary` and `MaterialBase.SelectTechnique(...)` overlap for technique selection.
 - `CompiledMaterial.Textures` does not hold the reflection cubemap (null entry); `TextureBindings` does, for `LitDiffuseMaterial` only.
+- Two trackers of shader includes exist (`ShaderDependencyIndex` and the `Dependency:` lines kept by `ProjectEffectCache`; X3), and technique names are written in four places (X4); both are listed as duplicates in [the review](../audits/retrodoc-review-materials-and-shaders.md). Overview of the system: [materials-and-shaders.md](materials-and-shaders.md) and its [architecture](../architecture/materials-and-shaders.md).

@@ -65,7 +65,7 @@ Lecture : Unreal est le modèle le plus proche (son joué par le moteur, os, sui
 - **D10. Règles de franchissement inchangées.** Le son suit exactement le signal (cross-fade : clip courant seulement ; graphe : rien ; `Seek` : rien). Pas de seuil de poids dans ce changement (Q4).
 - **D11. Cas sans son.** Pas de service audio, politique `IsEditorPreview`, `.sound` non chargé, composant désactivé : rien n'est joué, sans exception ni message par mise à jour (un message limité au chargement seulement). Le signal reste émis.
 - **D12. Éditeur.** Le document du `.skeletonAnim` liste les événements du clip (instant, nom, son, os, suivi, groupe) en lecture seule dans l'inspecteur ; l'édition se fait dans le fichier (Q10).
-- **D13. ADR.** ADR-0362 « An animation event can play a sound » (D1 à D8, D10, D11). ADR-0363 « A model asset adds events to the clips it shows » (D9). Numéros à revérifier contre les branches en cours au moment de l'implémentation.
+- **D13. ADR.** ADR-0408 « An animation event can play a sound » (D1 à D8, D10, D11). ADR-0409 « A model asset adds events to the clips it shows » (D9). Numéros à revérifier contre les branches en cours au moment de l'implémentation.
 
 ## Risks / Trade-offs
 

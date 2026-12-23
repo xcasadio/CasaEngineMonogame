@@ -83,10 +83,10 @@ public sealed class CameraTrackCutsceneActionTests
     }
 
     [Fact]
-    public void TheCatalog_ListsBothActionsUnderCamera_AndTheSummaryNamesTheEntity()
+    public void TheCatalog_ListsTheActionsUnderCamera_AndTheSummaryNamesTheEntity()
     {
         Assert.Equal(
-            ["Camera / PlayCameraTrack", "Camera / StartCameraTrack"],
+            ["Camera / PlayCameraTrack", "Camera / StartCameraTrack", "Camera / CameraShot"],
             CutsceneActionCatalog.Kinds.Where(kind => kind.Category == CutsceneActionCatalog.CameraCategory).Select(kind => kind.DisplayName));
         Assert.Equal("PlayCameraTrack  Camera", CutsceneActionSummary.Describe(new PlayCameraTrackCutsceneActionData { EntityName = "Camera" }));
         Assert.Equal("StartCameraTrack  (none)", CutsceneActionSummary.Describe(new StartCameraTrackCutsceneActionData()));

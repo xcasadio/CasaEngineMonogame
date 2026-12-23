@@ -1,7 +1,8 @@
 # Cutscene sequential commands — design notes
 
 > **Status:** Design only
-> **Verified against:** `caf1c6e8`
+> **Verified against:** `0d8e0c04b`
+> **Verification:** code
 > **Summary:** Cutscene ideas from the original specification that are not built: a command-object model, gameplay commands (dialogue, camera, input, animation, quests), async/await runner, skip and state restoration, entity bindings, a C# script builder.
 > **Code:** none (see [cutscene_commandes_sequentielles_async_coroutine.md](cutscene_commandes_sequentielles_async_coroutine.md) for what exists)
 
@@ -9,7 +10,7 @@ Text moved unchanged in substance from `cutscene_commandes_sequentielles_async_c
 
 ## Entity bindings (future)
 
-Pour une version future plus robuste, il faudra éviter de sérialiser des références directes vers des instances runtime. Les données devront utiliser des identifiants logiques, par exemple :
+For a more robust future version, serializing direct references to runtime instances must be avoided. The data will have to use logical identifiers, for example:
 
 ```text
 Player
@@ -18,42 +19,42 @@ MainCamera
 Door_A
 ```
 
-À l’exécution, un resolver futur pourra traduire ces identifiants vers les objets réels du monde chargé. Cette partie reste hors scope V1 tant qu’aucun système cible CasaEngine n’est choisi pour le déplacement, l’animation, le dialogue, la caméra ou l’input.
+At run time, a future resolver could translate these identifiers into the real objects of the loaded world. This part stays out of V1 scope as long as no CasaEngine target system is chosen for movement, animation, dialogue, camera or input.
 
 ## Navigation: FollowEntity and what stays out of the first navigation slice
 
-La première action navigation doit être `NavigateTo`, pas `FollowEntity`. Ce choix limite volontairement le scope : une destination fixe permet de réutiliser `NavigationAgentComponent.MoveTo(destination)` sans introduire tout de suite cible mobile, repath périodique ou politique d'obstacle dynamique.
+The first navigation action must be `NavigateTo`, not `FollowEntity`. This choice deliberately limits the scope: a fixed destination allows reusing `NavigationAgentComponent.MoveTo(destination)` without immediately introducing a moving target, periodic repath or a dynamic obstacle policy.
 
-`FollowEntity` reste une action future séparée. Elle devra définir explicitement quand recalculer le chemin, quoi faire si la cible disparaît, et comment distinguer arrêt volontaire, cible atteinte et cible devenue inaccessible.
+`FollowEntity` stays a separate future action. It will have to define explicitly when to recompute the path, what to do if the target disappears, and how to tell a voluntary stop, a reached target and a target that became unreachable.
 
-### Ce qui peut rester hors de la première V2
+### What can stay out of the first V2
 
 ```text
-obstacles dynamiques complexes
-path smoothing avance
+complex dynamic obstacles
+advanced path smoothing
 off-mesh links
-navmesh 3D
-camera, dialogue, audio et quetes
+3D navmesh
+camera, dialogue, audio and quests
 ```
 
 ---
 
 ## CutsceneContext
 
-Cette section est une piste pour les versions futures.
+This section is a lead for future versions.
 
-En V1, il ne faut pas créer de `CutsceneContext` contenant des services fictifs. La V1 ne contient que `Wait`, `Sequence` et `Parallel`, donc elle n’a pas besoin d’accès à l’input, au dialogue, à la caméra, à l’audio, aux quêtes, au déplacement ou à l’animation.
+In V1, a `CutsceneContext` containing fictitious services must not be created. V1 only contains `Wait`, `Sequence` and `Parallel`, so it does not need access to input, dialogue, camera, audio, quests, movement or animation.
 
-Toute dépendance future doit être classée avant implémentation :
+Every future dependency must be classified before implementation:
 
 ```text
-Existe déjà
-À identifier dans le repo
-À créer plus tard
-Hors scope V1
+Already exists
+To identify in the repo
+To create later
+Out of V1 scope
 ```
 
-Les noms suivants ne doivent pas être introduits par le plan V1 s’ils ne sont pas d’abord reliés à des types CasaEngine réels :
+The following names must not be introduced by the V1 plan unless they are first linked to real CasaEngine types:
 
 ```text
 InputManager
@@ -67,61 +68,61 @@ Animator
 
 ---
 
-## Autorité pendant une cutscene
+## Authority during a cutscene
 
-Cette section concerne une version future avec commandes gameplay. Elle est hors scope V1.
+This section concerns a future version with gameplay commands. It is out of V1 scope.
 
-Pendant le gameplay normal :
+During normal gameplay:
 
 ```text
-PlayerController possède l’autorité sur le personnage.
+PlayerController owns the authority over the character.
 ```
 
-Pendant une cutscene :
+During a cutscene:
 
 ```text
-CutsceneDirector possède temporairement l’autorité.
+CutsceneDirector temporarily owns the authority.
 ```
 
-Mais il ne doit pas tout gérer directement.
+But it must not manage everything directly.
 
-Il devra utiliser les systèmes existants, une fois ceux-ci identifiés dans CasaEngine :
+It will have to use the existing systems, once they are identified in CasaEngine:
 
 ```text
-Déplacement → CharacterController ou Navigation
+Movement → CharacterController or Navigation
 Animation → Animator
 Dialogue → DialogueSystem
-Caméra → CameraManager
+Camera → CameraManager
 Input → InputManager
 Audio → AudioSystem
-Quêtes → QuestSystem
+Quests → QuestSystem
 ```
 
-Le `CutsceneDirector` orchestre.  
-Il ne remplace pas les systèmes de gameplay.
+The `CutsceneDirector` orchestrates.  
+It does not replace the gameplay systems.
 
 ---
 
-## Déplacement d’un personnage
+## Moving a character
 
-Cette section est hors scope V1. Elle ne doit pas devenir une tâche tant que le système cible de déplacement n’est pas décidé.
+This section is out of V1 scope. It must not become a task as long as the target movement system is not decided.
 
-Questions à trancher avant toute implémentation future :
+Questions to settle before any future implementation:
 
 ```text
-déplacement direct du Transform ?
-via Pawn ?
-via Controller ?
-via Navigation ?
-avec collision ?
-sans collision ?
+direct Transform movement?
+via Pawn?
+via Controller?
+via Navigation?
+with collision?
+without collision?
 ```
 
 ---
 
-### Approche 1 : déplacement direct par la commande
+### Approach 1: direct movement by the command
 
-La commande modifie directement la position de l’acteur.
+The command directly modifies the actor's position.
 
 ```csharp
 public sealed class MoveActorToCommand : ICutsceneCommand
@@ -171,24 +172,24 @@ public sealed class MoveActorToCommand : ICutsceneCommand
 }
 ```
 
-Avantages :
+Advantages:
 
-- très simple ;
-- suffisant pour une version gameplay future simple ;
-- facile à déboguer ;
-- comportement déterministe.
+- very simple;
+- enough for a simple future gameplay version;
+- easy to debug;
+- deterministic behavior.
 
-Inconvénients :
+Drawbacks:
 
-- ne respecte pas forcément la navigation ;
-- peut contourner la physique ;
-- peut traverser des obstacles si aucune collision n’est vérifiée.
+- does not necessarily respect navigation;
+- can bypass physics;
+- can cross obstacles if no collision is checked.
 
 ---
 
-### Approche 2 : commande gameplay `MoveTo`
+### Approach 2: gameplay `MoveTo` command
 
-La commande demande au `CharacterController` ou au système de navigation de déplacer l’acteur.
+The command asks the `CharacterController` or the navigation system to move the actor.
 
 ```csharp
 public sealed class MoveActorToCommand : ICutsceneCommand
@@ -227,44 +228,44 @@ public sealed class MoveActorToCommand : ICutsceneCommand
 }
 ```
 
-Avantages :
+Advantages:
 
-- respecte mieux la logique gameplay ;
-- peut utiliser pathfinding, collisions, tilemap, sol ;
-- plus cohérent avec le reste du moteur.
+- respects the gameplay logic better;
+- can use pathfinding, collisions, tile map, ground;
+- more consistent with the rest of the engine.
 
-Inconvénients :
+Drawbacks:
 
-- nécessite un `CharacterController` suffisamment robuste ;
-- le résultat peut dépendre du monde ;
-- un obstacle dynamique peut bloquer la cutscene.
+- requires a sufficiently robust `CharacterController`;
+- the result can depend on the world;
+- a dynamic obstacle can block the cutscene.
 
-Pour une version future, la décision devra être reprise après inspection des systèmes CasaEngine réels :
+For a future version, the decision will have to be revisited after inspecting the real CasaEngine systems:
 
 ```text
-option simple : déplacement direct possible
-option intégrée : passer par le système gameplay réel quand il est identifié
+simple option: direct movement is possible
+integrated option: go through the real gameplay system once it is identified
 ```
 
 ---
 
-## Animation pendant une cutscene
+## Animation during a cutscene
 
-Cette section est hors scope V1. Elle ne doit pas être implémentée tant que le système d’animation CasaEngine cible n’est pas identifié.
+This section is out of V1 scope. It must not be implemented as long as the target CasaEngine animation system is not identified.
 
-Pendant le gameplay normal :
+During normal gameplay:
 
 ```text
 Input → CharacterController → AnimationStateMachine
 ```
 
-Pendant une cutscene :
+During a cutscene:
 
 ```text
 CutsceneCommand → Animator
 ```
 
-Une commande d’animation peut être très simple :
+An animation command can be very simple:
 
 ```csharp
 public sealed class PlayAnimationCommand : ICutsceneCommand
@@ -315,7 +316,7 @@ public sealed class PlayAnimationCommand : ICutsceneCommand
 }
 ```
 
-Cas d’usage :
+Use case:
 
 ```csharp
 sequence.Add(new PlayAnimationCommand(player, "IdleRight"));
@@ -323,22 +324,22 @@ sequence.Add(new PlayAnimationCommand(npc, "Talk", waitUntilFinished: false));
 sequence.Add(new PlayAnimationCommand(door, "Open", waitUntilFinished: true));
 ```
 
-Il faut prévoir :
+To plan for:
 
-- animation immédiate ;
-- animation bloquante ;
-- animation non bloquante ;
-- boucle ou non ;
-- restauration éventuelle de l’animation précédente ;
-- blocage de l’animation gameplay pendant la cutscene.
+- immediate animation;
+- blocking animation;
+- non-blocking animation;
+- looping or not;
+- possible restoration of the previous animation;
+- blocking of the gameplay animation during the cutscene.
 
 ---
 
 ## Dialogue
 
-Cette section est hors scope V1. Elle ne doit pas être implémentée tant que le système de dialogue CasaEngine cible n’est pas identifié.
+This section is out of V1 scope. It must not be implemented as long as the target CasaEngine dialogue system is not identified.
 
-Un dialogue est une commande qui ouvre le système de dialogue et attend sa fermeture.
+A dialogue is a command that opens the dialogue system and waits for it to close.
 
 ```csharp
 public sealed class ShowDialogueCommand : ICutsceneCommand
@@ -364,7 +365,7 @@ public sealed class ShowDialogueCommand : ICutsceneCommand
 
     public void Update(CutsceneContext context, float deltaTime)
     {
-        // Le DialogueSystem gère ses propres inputs.
+        // The DialogueSystem handles its own inputs.
     }
 
     public void Cancel(CutsceneContext context)
@@ -375,66 +376,66 @@ public sealed class ShowDialogueCommand : ICutsceneCommand
 }
 ```
 
-Deux comportements peuvent exister.
+Two behaviors can exist.
 
 ---
 
-### Dialogue bloquant
+### Blocking dialogue
 
-La cutscene attend que le dialogue soit fermé.
+The cutscene waits for the dialogue to close.
 
 ```text
-MoveTo PNJ
+MoveTo NPC
     ↓
 OpenDialogue
     ↓
-Pause logique de la séquence
+Logical pause of the sequence
     ↓
-Joueur valide le texte
+Player confirms the text
     ↓
-Dialogue fermé
+Dialogue closed
     ↓
-Suite de la cutscene
+Rest of the cutscene
 ```
 
-C’est le comportement recommandé pour :
+This is the recommended behavior for:
 
-- RPG ;
-- Zelda-like ;
-- dialogues de PNJ ;
-- événements de map ;
-- scènes sans voix audio.
+- RPG;
+- Zelda-like;
+- NPC dialogues;
+- map events;
+- scenes without voice audio.
 
 ---
 
-### Dialogue non bloquant
+### Non-blocking dialogue
 
-La cutscene continue pendant que le texte est affiché.
+The cutscene goes on while the text is displayed.
 
 ```text
-Afficher sous-titre
-Déplacer caméra
-Jouer animation
-Continuer la scène
+Show subtitle
+Move camera
+Play animation
+Continue the scene
 ```
 
-Ce comportement est utile pour :
+This behavior is useful for:
 
-- sous-titres ;
-- voix off ;
-- cinématique non interactive.
+- subtitles;
+- voice-over;
+- non-interactive cinematic.
 
-Pour une version future minimale, il serait acceptable de ne gérer que le dialogue bloquant.
+For a minimal future version, handling only the blocking dialogue would be acceptable.
 
 ---
 
-## Inputs joueur
+## Player inputs
 
-Cette section est hors scope V1. Elle ne doit pas être implémentée tant que le système d’input CasaEngine cible n’est pas identifié.
+This section is out of V1 scope. It must not be implemented as long as the target CasaEngine input system is not identified.
 
-Pendant une cutscene, il ne faut généralement pas désactiver tous les inputs.
+During a cutscene, all inputs should generally not be disabled.
 
-Il faut plutôt changer de contexte d’input.
+The input context should be changed instead.
 
 ```text
 GameplayInputContext
@@ -449,7 +450,7 @@ CutsceneInputContext
     Pause
 ```
 
-Au début de la cutscene :
+At the start of the cutscene:
 
 ```csharp
 public sealed class DisablePlayerControlCommand : ICutsceneCommand
@@ -474,7 +475,7 @@ public sealed class DisablePlayerControlCommand : ICutsceneCommand
 }
 ```
 
-À la fin :
+At the end:
 
 ```csharp
 public sealed class EnablePlayerControlCommand : ICutsceneCommand
@@ -499,34 +500,34 @@ public sealed class EnablePlayerControlCommand : ICutsceneCommand
 }
 ```
 
-Pendant la cutscene, le joueur peut encore :
+During the cutscene, the player can still:
 
 ```text
-valider le dialogue
-passer une ligne de texte
-skip la cutscene
-ouvrir pause éventuellement
+confirm the dialogue
+skip a line of text
+skip the cutscene
+possibly open the pause
 ```
 
-Mais il ne peut plus :
+But can no longer:
 
 ```text
-se déplacer
-attaquer
-sauter
-interagir librement
-changer l’état gameplay du personnage
+move
+attack
+jump
+interact freely
+change the gameplay state of the character
 ```
 
 ---
 
-## Caméra
+## Camera
 
-Cette section est hors scope V1. Elle ne doit pas être implémentée tant que le système de caméra CasaEngine cible n’est pas identifié.
+This section is out of V1 scope. It must not be implemented as long as the target CasaEngine camera system is not identified.
 
-Une cutscene ne devrait pas modifier directement la caméra gameplay de manière définitive.
+A cutscene should not directly and permanently modify the gameplay camera.
 
-Dans un système générique, il serait préférable d’utiliser un gestionnaire de caméra. Le nom `CameraManager` ci-dessous est un exemple conceptuel, pas une décision CasaEngine V1.
+In a generic system, it would be preferable to use a camera manager. The name `CameraManager` below is a conceptual example, not a CasaEngine V1 decision.
 
 ```text
 GameplayCamera
@@ -536,14 +537,14 @@ CinematicCamera
 GameplayCamera
 ```
 
-Exemple d’API :
+API example:
 
 ```csharp
 CameraManager.PushCamera(cinematicCamera, blendTime: 0.5f);
 CameraManager.PopCamera(blendTime: 0.5f);
 ```
 
-Commandes possibles :
+Possible commands:
 
 ```text
 CameraFocusCommand
@@ -553,7 +554,7 @@ CameraZoomCommand
 RestoreCameraCommand
 ```
 
-Exemple simple :
+Simple example:
 
 ```csharp
 public sealed class CameraFocusCommand : ICutsceneCommand
@@ -594,7 +595,7 @@ public sealed class CameraFocusCommand : ICutsceneCommand
 
 ## Wait
 
-Une commande `WaitSecondsCommand` permet d’attendre sans bloquer le moteur.
+A `WaitSecondsCommand` command allows waiting without blocking the engine.
 
 ```csharp
 public sealed class WaitSecondsCommand : ICutsceneCommand
@@ -632,47 +633,47 @@ public sealed class WaitSecondsCommand : ICutsceneCommand
 }
 ```
 
-Il faut éviter :
+Avoid:
 
 ```csharp
 await Task.Delay(1000);
 ```
 
-pour les séquences de gameplay, car `Task.Delay` n’est pas contrôlé par le temps du moteur.
+for gameplay sequences, because `Task.Delay` is not controlled by the engine time.
 
-Il vaut mieux utiliser :
+Prefer using:
 
 ```csharp
 await cutscene.WaitSeconds(1.0f);
 ```
 
-ou :
+or:
 
 ```csharp
 sequence.Add(new WaitSecondsCommand(1.0f));
 ```
 
-afin que l’attente respecte :
+so that the wait respects:
 
-- pause ;
-- time scale ;
-- debug frame step ;
-- accélération ou ralentissement du jeu ;
-- interruption de cutscene.
+- pause;
+- time scale;
+- debug frame step;
+- game speed-up or slow-down;
+- cutscene interruption.
 
 ---
 
 ## Async / await
 
-Cette approche n’est pas retenue pour CasaEngine V1.
+This approach is not retained for CasaEngine V1.
 
-Elle reste documentée comme piste future, mais le plan V1 doit utiliser les coroutines existantes du `World.CoroutineManager`.
+It stays documented as a future lead, but the V1 plan must use the existing coroutines of the `World.CoroutineManager`.
 
-La version à base de commandes est simple, mais elle devient vite verbeuse.
+The command-based version is simple, but it quickly becomes verbose.
 
-On peut ajouter une API `async/await` par-dessus.
+An `async/await` API can be added on top.
 
-Objectif :
+Goal:
 
 ```csharp
 public async Task VillageChiefIntro(CutsceneApi cutscene)
@@ -699,13 +700,13 @@ public async Task VillageChiefIntro(CutsceneApi cutscene)
 }
 ```
 
-Le code semble linéaire, mais chaque `await` attend une commande qui est mise à jour frame par frame.
+The code looks linear, but each `await` waits for a command that is updated frame by frame.
 
 ---
 
 ## CutsceneApi
 
-La `CutsceneApi` expose des méthodes simples.
+The `CutsceneApi` exposes simple methods.
 
 ```csharp
 public sealed class CutsceneApi
@@ -746,13 +747,13 @@ public sealed class CutsceneApi
 
 ---
 
-## CutsceneRunner avec Task
+## CutsceneRunner with Task
 
-Cette section décrit une alternative générique. Elle ne doit pas être implémentée en V1 CasaEngine.
+This section describes a generic alternative. It must not be implemented in CasaEngine V1.
 
-CasaEngine possède déjà un `CoroutineManager` attaché au `World`. Créer un `CutsceneRunner` avec sa propre liste de commandes et sa propre logique d’update dupliquerait le scheduler existant.
+CasaEngine already has a `CoroutineManager` attached to the `World`. Creating a `CutsceneRunner` with its own command list and its own update logic would duplicate the existing scheduler.
 
-Le `CutsceneRunner` transforme une commande en `Task`.
+The `CutsceneRunner` turns a command into a `Task`.
 
 ```csharp
 public sealed class CutsceneRunner
@@ -812,35 +813,35 @@ public sealed class CutsceneRunner
 }
 ```
 
-Donc :
+So:
 
 ```csharp
 await cutscene.MoveTo(player, target);
 ```
 
-signifie :
+means:
 
 ```text
-crée une commande MoveTo
-la met à jour chaque frame
-quand elle est terminée, continue le script
+creates a MoveTo command
+updates it every frame
+when it is finished, continues the script
 ```
 
 ---
 
-## Exécution parallèle
+## Parallel execution
 
-Certaines actions doivent se produire en même temps.
+Some actions must happen at the same time.
 
-Exemple :
+Example:
 
 ```text
-le joueur marche
-la caméra se déplace
-la musique commence
+the player walks
+the camera moves
+the music starts
 ```
 
-Avec `async/await` :
+With `async/await`:
 
 ```csharp
 await Task.WhenAll(
@@ -850,37 +851,37 @@ await Task.WhenAll(
 );
 ```
 
-Puis :
+Then:
 
 ```csharp
 await cutscene.ShowDialogue("intro");
 ```
 
-Ce qui donne :
+Which gives:
 
 ```text
-MoveTo + CameraFocus + FadeMusic en parallèle
-puis Dialogue
+MoveTo + CameraFocus + FadeMusic in parallel
+then Dialogue
 ```
 
-Il faut cependant faire attention à l’autorité.
+Care must be taken about authority, however.
 
-Deux commandes ne doivent pas contrôler la même chose en même temps.
+Two commands must not control the same thing at the same time.
 
-Exemples à éviter :
+Examples to avoid:
 
 ```text
 MoveTo(player)
-MoveTo(player) en parallèle
+MoveTo(player) in parallel
 
 PlayAnimation(player, "Walk")
-PlayAnimation(player, "Attack") en parallèle
+PlayAnimation(player, "Attack") in parallel
 
 CameraFocus(npc)
-CameraMoveTo(position) en parallèle
+CameraMoveTo(position) in parallel
 ```
 
-Pour éviter les conflits, chaque commande peut déclarer les ressources qu’elle verrouille :
+To avoid conflicts, each command can declare the resources it locks:
 
 ```text
 Actor:Player.Transform
@@ -890,15 +891,15 @@ Input:Gameplay
 Dialogue:System
 ```
 
-Ce n’est pas obligatoire en V1, mais c’est utile à prévoir.
+This is not mandatory in V1, but it is useful to plan for.
 
 ---
 
 ## Coroutine
 
-Une coroutine est une autre manière d’écrire une séquence sans utiliser `async/await`.
+A coroutine is another way of writing a sequence without using `async/await`.
 
-Style Unity-like :
+Unity-like style:
 
 ```csharp
 IEnumerator IntroCutscene()
@@ -913,34 +914,34 @@ IEnumerator IntroCutscene()
 }
 ```
 
-Le `yield return` signifie :
+The `yield return` means:
 
 ```text
-lance cette action
-arrête temporairement cette fonction
-reprends ici quand l’action est terminée
+start this action
+temporarily stop this function
+resume here when the action is finished
 ```
 
-Le moteur appelle la coroutine à chaque frame.
+The engine calls the coroutine every frame.
 
-Avantages :
+Advantages:
 
-- très naturel dans un moteur de jeu ;
-- facile à intégrer dans une boucle `Update`;
-- très contrôlable par le moteur ;
-- facile à mettre en pause ou à annuler.
+- very natural in a game engine;
+- easy to integrate in an `Update` loop;
+- very controllable by the engine;
+- easy to pause or cancel.
 
-Inconvénients :
+Drawbacks:
 
-- moins idiomatique C# moderne ;
-- moins confortable pour les exceptions ;
-- nécessite un runner de coroutine maison.
+- less idiomatic modern C#;
+- less comfortable for exceptions;
+- requires a home-made coroutine runner.
 
 ---
 
 ## Async/await vs coroutine
 
-Les deux approches sont valides.
+Both approaches are valid.
 
 ### Coroutine
 
@@ -953,17 +954,17 @@ IEnumerator Cutscene()
 }
 ```
 
-Avantages :
+Advantages:
 
-- proche du modèle Unity ;
-- très adapté aux jeux ;
-- facile à contrôler avec le temps moteur.
+- close to the Unity model;
+- very well suited to games;
+- easy to control with the engine time.
 
-Inconvénients :
+Drawbacks:
 
-- moins typé ;
-- plus manuel ;
-- composition parallèle moins naturelle.
+- less typed;
+- more manual;
+- parallel composition less natural.
 
 ### Async/await
 
@@ -976,84 +977,84 @@ async Task Cutscene()
 }
 ```
 
-Avantages :
+Advantages:
 
-- très lisible ;
-- idiomatique C# ;
-- bonne gestion des exceptions ;
-- composition facile avec `Task.WhenAll`.
+- very readable;
+- idiomatic C#;
+- good exception handling;
+- easy composition with `Task.WhenAll`.
 
-Inconvénients :
+Drawbacks:
 
-- attention à ne pas utiliser `Task.Delay` ;
-- attention au thread principal ;
-- il faut intégrer correctement les `Task` dans la boucle du moteur.
+- care must be taken not to use `Task.Delay`;
+- care must be taken about the main thread;
+- the `Task` objects must be integrated correctly in the engine loop.
 
-Pour CasaEngine, le choix recommandé est :
+For CasaEngine, the recommended choice is:
 
 ```text
-Base V1 : World.CoroutineManager existant
+V1 base: existing World.CoroutineManager
 API V1 : CutsceneDirector.Play(CutsceneAsset)
-Actions V1 : Wait, Sequence, Parallel
-Stop V1 : arrêt simple via CoroutineHandle
-Option future : async/await seulement si un besoin réel apparaît
+V1 actions: Wait, Sequence, Parallel
+V1 stop: simple stop via CoroutineHandle
+Future option: async/await only if a real need appears
 ```
 
 ---
 
 ---
 
-## Skip et annulation
+## Skip and cancellation
 
-Un vrai système de cutscene devra gérer le skip.
+A real cutscene system will have to handle skip.
 
-En V1, la décision est plus stricte : implémenter seulement `Stop` simple. `CompleteImmediately` est hors scope, car `Wait`, `Sequence` et `Parallel` n’ont pas d’état gameplay final à appliquer.
+In V1, the decision is stricter: implement only a simple `Stop`. `CompleteImmediately` is out of scope, because `Wait`, `Sequence` and `Parallel` have no final gameplay state to apply.
 
-Quand le joueur appuie sur une touche de skip :
+When the player presses a skip key:
 
 ```text
-annuler les commandes actives
-appliquer ou non l’état final
-fermer les dialogues
-restaurer les inputs
-restaurer la caméra
-signaler la fin
+cancel the active commands
+apply the final state or not
+close the dialogues
+restore the inputs
+restore the camera
+signal the end
 ```
 
-Il faut distinguer deux comportements.
+Two behaviors must be distinguished.
 
 ---
 
 ### Cancel
 
-`Cancel` arrête la commande sans forcément appliquer l’état final.
+`Cancel` stops the command without necessarily applying the final state.
 
-Exemple :
+Example:
 
 ```text
-le personnage s’arrête là où il est
-la caméra arrête son mouvement
-le dialogue se ferme
+the character stops where it is
+the camera stops its movement
+the dialogue closes
 ```
 
 ---
 
 ### CompleteImmediately
 
-Cette section est hors scope V1.
+This section is out of V1 scope.
 
-`CompleteImmediately` applique directement l’état final.
+`CompleteImmediately` directly applies the final state.
 
-Exemple :
+Example:
 
 ```text
-le personnage est téléporté à la position cible
-la porte est ouverte
-le flag de quête est activé
-la caméra est restaurée
+the character is teleported to the target position
+the door is open
+the quest flag is set
+the camera is restored
 ```
 
-Pour une version future avec commandes gameplay, on pourra enrichir l’interface :
+For a future version with gameplay commands, the interface could be extended:
 
 ```csharp
 public interface ICutsceneCommand
@@ -1066,7 +1067,7 @@ public interface ICutsceneCommand
 }
 ```
 
-Exemple pour `MoveActorToCommand` :
+Example for `MoveActorToCommand`:
 
 ```csharp
 public void CompleteImmediately(CutsceneContext context)
@@ -1080,40 +1081,40 @@ public void CompleteImmediately(CutsceneContext context)
 }
 ```
 
-Pour les cinématiques importantes, il vaut souvent mieux appliquer l’état final :
+For important cinematics, it is often better to apply the final state:
 
 ```text
-quête mise à jour
-personnages à leur bonne position
-porte ouverte
-caméra restaurée
-inputs restaurés
-dialogue fermé
+quest updated
+characters at their right position
+door open
+camera restored
+inputs restored
+dialogue closed
 ```
 
 ---
 
-## Restauration de l’état
+## State restoration
 
-Cette section est hors scope V1. Elle deviendra nécessaire avec les commandes gameplay qui modifient inputs, caméra, animations, dialogue, audio ou flags.
+This section is out of V1 scope. It will become necessary with the gameplay commands that modify inputs, camera, animations, dialogue, audio or flags.
 
-Le `CutsceneDirector` doit restaurer proprement le jeu à la fin.
+The `CutsceneDirector` must cleanly restore the game at the end.
 
-États à restaurer :
+States to restore:
 
 ```text
 inputs
-contrôle joueur
-caméra active
-animations forcées
-dialogues ouverts
-vitesse du jeu
-UI bloquée
-musique temporaire
-état de pause
+player control
+active camera
+forced animations
+open dialogues
+game speed
+blocked UI
+temporary music
+pause state
 ```
 
-Une bonne approche est d’avoir un objet `CutsceneStateSnapshot`.
+A good approach is to have a `CutsceneStateSnapshot` object.
 
 ```csharp
 public sealed class CutsceneStateSnapshot
@@ -1124,47 +1125,47 @@ public sealed class CutsceneStateSnapshot
 }
 ```
 
-Au début :
+At the start:
 
 ```csharp
 _snapshot = CaptureCurrentState();
 ```
 
-À la fin :
+At the end:
 
 ```csharp
 RestoreState(_snapshot);
 ```
 
-Il faut appeler la restauration dans tous les cas :
+The restoration must be called in all cases:
 
 ```text
-fin normale
+normal end
 skip
 cancel
 exception
-changement de scène
+scene change
 ```
 
 ---
 
 ---
 
-## Bindings d’entités (futur)
+## Entity bindings (future)
 
-La V1 implémentée n’a aucun binding d’entité. Les identifiants logiques et resolvers décrits dans les exemples de gameplay sont des pistes futures, pas des tâches V1.
+The implemented V1 has no entity binding. The logical identifiers and resolvers described in the gameplay examples are future leads, not V1 tasks.
 
-Avant toute implémentation future, il faudra choisir les types CasaEngine réels à cibler pour les entités, la caméra, l’animation, le dialogue et l’input. Aucune commande ne doit introduire un service fictif pour contourner cette étape.
+Before any future implementation, the real CasaEngine types to target for entities, camera, animation, dialogue and input will have to be chosen. No command must introduce a fictitious service to work around this step.
 
 ---
 
-## Sérialisation depuis script C# (piste future)
+## Serialization from a C# script (future lead)
 
-Cette section décrit une idée future. Elle n’est pas implémentée dans la V1 et ne correspond pas au modèle actuel `CutsceneAsset.RootAction`.
+This section describes a future idea. It is not implemented in V1 and does not match the current `CutsceneAsset.RootAction` model.
 
-Si la cutscene est écrite en C#, il peut être utile de produire aussi une description affichable.
+If the cutscene is written in C#, it can be useful to also produce a displayable description.
 
-Exemple :
+Example:
 
 ```csharp
 public sealed class CutsceneScriptBuilder
@@ -1208,32 +1209,32 @@ public sealed class CutsceneScriptBuilder
 }
 ```
 
-Ce builder permet :
+This builder makes it possible to:
 
-- de construire la séquence ;
-- de la sérialiser ;
-- de l’afficher dans l’éditeur ;
-- de garder une structure simple.
+- build the sequence;
+- serialize it;
+- display it in the editor;
+- keep a simple structure.
 
 ---
 
-## Exemple complet de cutscene
+## Full cutscene example
 
-Séquence :
+Sequence:
 
 ```text
-le joueur perd le contrôle
-la caméra focus le chef du village
-le joueur marche vers lui
-le joueur se tourne vers lui
-le chef parle
-un dialogue s’ouvre
-un flag de quête est activé
-la caméra est restaurée
-le joueur reprend le contrôle
+the player loses control
+the camera focuses on the village chief
+the player walks toward him
+the player turns toward him
+the chief speaks
+a dialogue opens
+a quest flag is set
+the camera is restored
+the player regains control
 ```
 
-Version async :
+Async version:
 
 ```csharp
 public async Task VillageChiefIntro(CutsceneApi cutscene)
@@ -1264,7 +1265,7 @@ public async Task VillageChiefIntro(CutsceneApi cutscene)
 }
 ```
 
-Version séquentielle :
+Sequential version:
 
 ```csharp
 var sequence = new CutsceneSequence();
@@ -1284,7 +1285,7 @@ sequence.Add(new EnablePlayerControlCommand());
 director.Play(sequence);
 ```
 
-Version sérialisée :
+Serialized version:
 
 ```json
 {
@@ -1352,9 +1353,9 @@ Version sérialisée :
 
 ---
 
-## Commandes recommandées pour une V1
+## Recommended commands for a V1
 
-### Contrôle
+### Control
 
 ```text
 BeginCutscene
@@ -1367,7 +1368,7 @@ Parallel
 Sequence
 ```
 
-### Personnages
+### Characters
 
 ```text
 MoveActorTo
@@ -1390,7 +1391,7 @@ ShowSubtitle
 HideSubtitle
 ```
 
-### Caméra
+### Camera
 
 ```text
 PushCamera
@@ -1410,7 +1411,7 @@ StopMusic
 FadeMusic
 ```
 
-### Écran
+### Screen
 
 ```text
 FadeIn

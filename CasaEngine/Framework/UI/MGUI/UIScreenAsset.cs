@@ -80,6 +80,12 @@ public sealed class UIScreenAsset : ObjectBase
     /// <summary>The elements of a screen built from this envelope alone that show which element holds the focus (ADR-0082).</summary>
     public List<UIScreenFocusMarkerData> FocusMarkers { get; } = new();
 
+    /// <summary>The named animations a screen built from this envelope alone can play (<c>ui_animations</c>).</summary>
+    public List<UIScreenAnimationData> UIAnimations { get; } = new();
+
+    /// <summary>The inputs of the project's UI mapping that run a command of a screen built from this envelope alone (<c>input_commands</c>).</summary>
+    public List<UIScreenInputCommandData> InputCommands { get; } = new();
+
     /// <summary>
     /// True when a screen built from this envelope alone hides every one of its <see cref="FocusMarkers"/> while its
     /// command waits, for a fade or for its animations, its input being blocked then (ADR-0335). False by default: the
@@ -171,6 +177,8 @@ public sealed class UIScreenAsset : ObjectBase
         LoadNavigationDirections(element);
         LoadFocusMarkers(element);
         LoadFonts(element);
+        LoadAnimations(element);
+        LoadInputCommands(element);
 
         if (element["ui_commands"] is not { } commands)
         {
@@ -265,6 +273,82 @@ public sealed class UIScreenAsset : ObjectBase
             {
                 Element = ReadOptionalString(marker, "element", $"focus_markers[{i}].element"),
                 Marker = ReadOptionalString(marker, "marker", $"focus_markers[{i}].marker"),
+            });
+        }
+    }
+
+    private void LoadAnimations(JObject element)
+    {
+        UIAnimations.Clear();
+
+        if (element["ui_animations"] is not { } animations)
+        {
+            return;
+        }
+
+        if (animations is not JArray animationArray)
+        {
+            CommandFormatErrors.Add($"'ui_animations' must be an array, but is a {animations.Type}.");
+            return;
+        }
+
+        for (int i = 0; i < animationArray.Count; i++)
+        {
+            if (animationArray[i] is not JObject entry)
+            {
+                CommandFormatErrors.Add($"ui_animations[{i}] must be an object, but is a {animationArray[i].Type}.");
+                continue;
+            }
+
+            var animation = new UIScreenAnimationData
+            {
+                Name = ReadOptionalString(entry, "name", $"ui_animations[{i}].name"),
+                CompletedCommand = ReadOptionalString(entry, "completed_command", $"ui_animations[{i}].completed_command"),
+            };
+
+            if (entry["animation"] is { } document)
+            {
+                if (document is JObject documentObject)
+                {
+                    animation.Animation = (JObject)documentObject.DeepClone();
+                }
+                else
+                {
+                    CommandFormatErrors.Add($"ui_animations[{i}].animation must be an object, but is a {document.Type}.");
+                }
+            }
+
+            UIAnimations.Add(animation);
+        }
+    }
+
+    private void LoadInputCommands(JObject element)
+    {
+        InputCommands.Clear();
+
+        if (element["input_commands"] is not { } inputCommands)
+        {
+            return;
+        }
+
+        if (inputCommands is not JArray inputCommandArray)
+        {
+            CommandFormatErrors.Add($"'input_commands' must be an array, but is a {inputCommands.Type}.");
+            return;
+        }
+
+        for (int i = 0; i < inputCommandArray.Count; i++)
+        {
+            if (inputCommandArray[i] is not JObject entry)
+            {
+                CommandFormatErrors.Add($"input_commands[{i}] must be an object, but is a {inputCommandArray[i].Type}.");
+                continue;
+            }
+
+            InputCommands.Add(new UIScreenInputCommandData
+            {
+                Input = ReadOptionalString(entry, "input", $"input_commands[{i}].input"),
+                Command = ReadOptionalString(entry, "command", $"input_commands[{i}].command"),
             });
         }
     }

@@ -18,11 +18,11 @@ Préalable rempli le 2026-12-23 : les questions Q1 à Q12 de `design.md` ont une
 
   Résultat : `AnimationEventSoundDataTests` (19 cas) et les 431 tests de `CasaEngine.Tests/Animation/` verts ; build `CasaEngine.MonoGame.sln` sans erreur. Les erreurs de format (`sound` non objet, id illisible, types faux) sont levées à la lecture du fichier ; id vide, volume négatif ou non fini et os inconnu à la création du clip. Le reciblage passe par la correspondance du profil (voir D3).
 
-- [x] ✅ 1.3 Acquérir les `.sound` d'un `.skeletonAnim` dans `AnimationClipLoader` et les rendre avec le clip (comme `HoldSkeleton`) ; ajouter `AudioService.PreloadSound(SoundAsset)` (fichier principal et variantes, par le fournisseur de clips) si Q6 est acceptée ; rédiger l'ADR-0362 et l'inscrire dans `docs/decisions/README.md`.
+- [x] ✅ 1.3 Acquérir les `.sound` d'un `.skeletonAnim` dans `AnimationClipLoader` et les rendre avec le clip (comme `HoldSkeleton`) ; ajouter `AudioService.PreloadSound(SoundAsset)` (fichier principal et variantes, par le fournisseur de clips) si Q6 est acceptée ; rédiger l'ADR-0408 et l'inscrire dans `docs/decisions/README.md`.
 
   Validation : test de détention (le `.sound` est rendu quand le dernier détenteur du clip le rend) ; test de `PreloadSound` (fichiers chargés avant la première lecture, aucune exception sans fournisseur) ; `bash Tools/check-docs.sh --strict` ; build `CasaEngine.MonoGame.sln`.
 
-  Résultat : `AnimationEventSoundLoaderTests` (détention, `.sound` introuvable, clip refusé qui rend son `.sound`) et `AudioServicePreloadSoundTests` verts ; ADR-0362 au statut Accepted (réponses de l'auteur du 2026-12-23) ; `check-docs --strict` sans violation ; build `CasaEngine.MonoGame.sln` sans erreur.
+  Résultat : `AnimationEventSoundLoaderTests` (détention, `.sound` introuvable, clip refusé qui rend son `.sound`) et `AudioServicePreloadSoundTests` verts ; ADR-0408 au statut Accepted (réponses de l'auteur du 2026-12-23) ; `check-docs --strict` sans violation ; build `CasaEngine.MonoGame.sln` sans erreur.
 
 ## 2. Lecture du son
 
@@ -45,11 +45,11 @@ Préalable rempli le 2026-12-23 : les questions Q1 à Q12 de `design.md` ont une
 
 ## 3. Événements des clips d'un glTF
 
-- [ ] 🧪 3.1 Lire et écrire la clé `animation_events` de `SkinnedMeshAsset` (non écrite si vide) ; dans `SkinnedMesh.Initialize`, ajouter ces événements aux clips du modèle par nom (D9), acquérir leurs `.sound` et les rendre dans `Dispose` ; erreur qui nomme modèle et clip pour un nom inconnu. Rédiger l'ADR-0363 et l'inscrire dans l'index.
+- [ ] 🧪 3.1 Lire et écrire la clé `animation_events` de `SkinnedMeshAsset` (non écrite si vide) ; dans `SkinnedMesh.Initialize`, ajouter ces événements aux clips du modèle par nom (D9), acquérir leurs `.sound` et les rendre dans `Dispose` ; erreur qui nomme modèle et clip pour un nom inconnu. Rédiger l'ADR-0409 et l'inscrire dans l'index.
 
   Validation : tests : `.model` qui ne référence qu'un glTF (rig CPU des tests) dont le clip reçoit un événement et son son ; fusion avec les événements propres d'un `.skeletonAnim` au même instant ; clip inconnu ; `.model` existant réécrit à l'identique ; `bash Tools/check-docs.sh --strict` ; build `CasaEngine.MonoGame.sln`. Documenter la clé dans `docs/engine/skinned-mesh-animation.md` et le partage préexistant du `RiggedModel` entre deux `.model`.
 
-  État : code, tests (`SkinnedMeshAnimationEventsTests`), ADR-0363 (Accepted) et documentation écrits ; les deux solutions buildent sans erreur ; `check-docs --strict` sans violation. Tests non lancés (même consigne que 2.1). Deux `.model` sur la même géométrie : un clip garde les événements du dernier modèle initialisé, sans cumul (`AnimationClip.ModelEventsSource`). Un son invalide dans `animation_events` écrit une erreur et laisse ce clip sans les événements ajoutés, au lieu de refuser le modèle.
+  État : code, tests (`SkinnedMeshAnimationEventsTests`), ADR-0409 (Accepted) et documentation écrits ; les deux solutions buildent sans erreur ; `check-docs --strict` sans violation. Tests non lancés (même consigne que 2.1). Deux `.model` sur la même géométrie : un clip garde les événements du dernier modèle initialisé, sans cumul (`AnimationClip.ModelEventsSource`). Un son invalide dans `animation_events` écrit une erreur et laisse ce clip sans les événements ajoutés, au lieu de refuser le modèle.
 
 ## 4. Éditeur
 

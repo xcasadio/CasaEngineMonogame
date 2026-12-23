@@ -1,7 +1,8 @@
 # Video playback
 
 > **Status:** Implemented
-> **Verified against:** `4b947e4c`
+> **Verified against:** `60a9022ff`
+> **Verification:** code, build, tests, manual check missing
 > **Summary:** MDEC video playback from the `.mdecvideo` container: the decoder specification, container format, `MdecVideoPlayer` with its WAV audio track, the MGUI `Video` element, skipping, the `PlayVideo` cut-scene action and the world `VideoSpriteComponent` with its cut-scene actions.
 > **Code:** `CasaEngine/Framework/Video/`, `CasaEngine/Framework/Scene/Entities/Components/VideoSpriteComponent.cs`, `CasaEngine/Framework/UI/Backend/MonoGame/Assets/CasaUIAssetProvider.cs`, `MGUI/MGUI.Core/UI/MGVideo.cs`
 
@@ -20,6 +21,8 @@ Sections:
 9. [The world video component](#9-the-world-video-component).
 
 ## 1. MDEC bitstream
+
+> **PSX imitation:** this feature reproduces a PlayStation hardware behaviour (the BS frame format and bit reader, the DC and AC codes and MDEC words, dequantisation with the zig-zag scan, the IDCT, and the YCbCr to RGB conversion with the macroblock order). See [the PSX imitations report](../audits/retrodoc-psx-imitations.md), system S21. The frame rate is not an imitation.
 
 ### 1.0 Sources and conventions
 
@@ -233,7 +236,7 @@ dst[x + y*8] = (sum + 0x0FFF) >> 13
 
 Two passes are run: the first from the coefficient block to a temporary block, the second from the temporary block to the output block. The first pass writes its result transposed (`dst[x + y*8]` with `y` taken from the source column), and the second pass transposes it back, so the output is in raster order (`out[row * 8 + column]`, the pixel row being vertical). The `+0x0FFF` is psx-spx's constant (it marks it as "or so"); the shift floors.
 
-* No clamp between passes or after the second pass (psx-spx mentions none). All intermediate values fit in 32 bits: the dequantised inputs are within -1024..1023 and the largest `|T|` is 4018, so a first-pass sum is at most 8 * 1024 * 4017 (about 3.3e7), a first-pass result at most about 4016, a second-pass sum at most about 1.3e8 and a second-pass result at most about 15 800.
+* No clamp between passes or after the second pass (psx-spx mentions none). All intermediate values fit in 32 bits: the dequantised inputs are within -1024..1023 and the largest `|T|` is 4018, so a first-pass sum is at most 8 * 1024 * 4018 (about 3.3e7), a first-pass result at most about 4016, a second-pass sum at most about 1.3e8 and a second-pass result at most about 15 800.
 * An implementation may skip work for zero coefficients, as long as the output is bit-identical to the formula above.
 
 ### 1.10 Colour conversion
@@ -372,7 +375,7 @@ Tests: `CasaEngine.Tests/Cutscenes/PlayVideoCutsceneActionTests.cs`. A runnable 
 * **Sound** (section 3.1): WAV, 16 bit PCM, mono or stereo, 8000 to 48000 Hz; no start offset between picture and sound, no decoder for another format. The sound follows the playback, so it stops with a skip or a dispose. It was not heard on a real device.
 * **Paused host:** a host that stops calling Advance does not pause the voice; the sound goes on and the picture catches up when Advance is called again. `VideoSpriteComponent` pauses it itself while its world's time scale is zero.
 * **The exact clock is the software audio backend's**, the default. On the MonoGame backend the picture follows the sound by steps of one buffer (about 20 ms). Without an audio service or device the video is silent.
-* **Sound formats.** The audio section is read as a WAV of 16-bit PCM, mono or stereo. A WAV of another format is not played and the video is silent. Only the audio section of the container is played; interleaved XA audio is not.
+* **Sound formats.** The audio section is read as a WAV of 16-bit PCM, mono or stereo. A WAV of another format (not 16-bit PCM, more than 2 channels, a rate outside 8000 to 48000 Hz, or not a readable WAV) fails the load of the asset with an `InvalidDataException` that names the file and `audio section` (section 2). Only the audio section of the container is played; interleaved XA audio is not.
 * **Frozen device.** If the audio device stops consuming while the voice exists, the played count stands still and so does the picture. No watchdog falls back to the time of `Advance` after a stall.
 * **Audible position.** The position leads the audible sound by about two frames of the sound (exact count) or lags it by up to a buffer (whole buffers), and does not include the latency of the output device (22 to 32 ms measured on the software backend, see [audio-system.md](audio-system.md)).
 * **No interleaved streams.** Only the `.mdecvideo` container is read; interleaved STR streams and their XA audio are not.
@@ -385,6 +388,9 @@ Tests: `CasaEngine.Tests/Cutscenes/PlayVideoCutsceneActionTests.cs`. A runnable 
 * **Outside data-driven screens:** MGUI does not dispose an `MGVideo` that is removed from a tree; the host calls `Dispose` on it.
 * **No skip while the navigation is suspended:** a screen whose command waits for a fade ignores the presses of Submit and Cancel meanwhile.
 * **Editor:** the asset has no editor.
+* **Review defects.** See [the review](../audits/retrodoc-review-video-guide.md): D1, the 32-byte header is read with one `Stream.Read`, so a stream that returns it in two parts is refused as too short; D2, the `u32` frame count, frame lengths and the total duration are converted to `int` or `long` without a bound (the cases need multi-gigabyte files or an absurd duration; a negative end time ends the video at the first positive `Advance`); D4, `InitializeWithWorld` sets `IsVisible` to false and the editor save writes `is_visible: false` for an invisible entity, whether the edited world goes through that path was not observed; X1, `VideoSpriteComponent.CreatePlayer` and `CasaUIAssetProvider.TryCreateVideo` repeat the same resolution with different failure policies.
+* **Child components of the world video component are not drawn:** `VideoSpriteComponent.Draw` does not call `base.Draw`. See [the review of the world and entities](../audits/retrodoc-review-world-and-entities.md) (D10).
+* **Not compared again:** the psx-spx statements quoted in section 1 were not compared again with psx-spx during the verification of this page.
 
 ## 8. Measure
 
@@ -396,7 +402,7 @@ The frames are synthetic version 2 frames of 20 x 14 macroblocks, written by the
 
 Machine and configuration: AMD Ryzen 9 9900X (12 cores, 24 logical processors), Windows 11 (10.0.26300), `CasaEngine.dll` built in Release (target `net9.0-windows`), run by a console program on the .NET 10.0.14 runtime, workstation garbage collector, one thread. Method: 300 warm-up decodes, then 5 runs of 2 seconds each; the table gives the minimum, median and maximum of the 5 runs. The program was a throwaway console program outside the repository.
 
-> **Unverified:** the figures of this section come from that program, which is not in the repository; they cannot be reproduced from the code. `CasaEngine.Tests/Video/MdecTestEncoder.cs` only builds the synthetic frames.
+> **Unverified:** the figures of this section come from that program, which is not in the repository; they cannot be reproduced from the code. `CasaEngine.Tests/Video/MdecTestEncoder.cs` only builds the synthetic frames. Open question for the author: add the measuring program to the repository (a benchmark or a test), or accept the figures as a dated note. They were not measured again for this verification.
 
 | AC codes per block | Frame size (bytes) | Frames per second (min / median / max) |
 |---|---|---|
@@ -441,7 +447,7 @@ The excerpt shows the component keys only; a loadable entity node also needs the
 * A missing, blank or non-string `video`, a `color` that is not an object with the four integer keys in 0..255, a `draw_order` that is not a JSON integer of the `int` range, a `sound_bus` that is not a non-blank string, or a `placement` that is not `sprite` or `view_background`, fails the load with an `InvalidDataException` naming the component, the field and the value.
 * `Load` only keeps the name. The asset is resolved in `InitializeWithWorld`, once the world is known.
 * **The entity is hidden at load.** `InitializeWithWorld` sets `Entity.IsVisible` to false whatever `is_visible` says. Only a cut-scene action shows it (section 9.4).
-* The copy constructor carries the name and the colour; each clone creates its own player and asset handle.
+* The copy constructor carries the name, the colour and `placement`; each clone creates its own player and asset handle.
 * `Detach` and `Dispose` release the player and the asset handle. The editor save path writes `video`, `color` only when it is not white, `draw_order` only when it is not 0, `sound_bus` only when it is not `Music`, and `placement` only when it is not `sprite`. The copy constructor also carries `draw_order` and `sound_bus`.
 * The component applies the `Scale` of its transform. Its bounding box is the size of the picture around the position, so the world frustum does not cut the film.
 
@@ -486,7 +492,7 @@ What happens next depends on the path that initialised the entity:
 
 If the play stops before the end (stop, replacement by `ExitOnInput`, failure), the cleanup of the instruction stops the film and hides the entity, unless the component was already disposed or the entity removed from the world (the world is cleared). The cleanup of an interrupted play runs at the next update of the coroutine manager, so one game frame later.
 
-It fails the play (`Failed`, the message names the entity) when the entity is unknown (also when its creation failed, section 9.2), when its root component is not a `VideoSpriteComponent`, or when the component has no player (an entity listed in the world before its `InitializeWithWorld` failed, as the editor's immediate entity reference `World.AddEntityReferenceImmediate` can leave it; a `.world` load drops such an entity instead). The validator refuses a missing or blank `entity`. Fields and timing are also in the [cut-scene doc](cutscene_commandes_sequentielles_async_coroutine.md#playvideosprite-adr-0091).
+It fails the play (`Failed`, the message names the entity) when the entity is unknown (also when its creation failed, section 9.2), when its root component is not a `VideoSpriteComponent`, or when the component has no player (its `InitializeWithWorld` did not complete). The validator refuses a missing or blank `entity`. Fields and timing are also in the [cut-scene doc](cutscene_commandes_sequentielles_async_coroutine.md#playvideosprite-adr-0130).
 
 A runnable project: `Projects/VideoSpriteSample`.
 
@@ -498,7 +504,7 @@ A runnable project: `Projects/VideoSpriteSample`.
 2. makes the entity visible and calls `Play(hideWhenEnded: true)`;
 3. ends in the same update, without waiting and without any cleanup.
 
-The film then runs to its end whatever happens to the cut-scene: a stop, a replacement (`ExitOnInput` among them) or a failure of the play does not touch it, and only clearing the world stops it. The component hides the entity in the update where the film ends, so the last picture is drawn exactly its duration, one game frame less than with `PlayVideoSprite`, which sees the end at the next update. A later `StartVideoSprite`, for example at the next lap of a `Repeat`, starts the film again from picture 0. A `StartVideoSprite` on a film that a `PlayVideoSprite` waits for takes it over, and a `PlayVideoSprite` on a film started by `StartVideoSprite` owns it with its cleanup (both through `PlayGeneration`). Fields and timing are also in the [cut-scene doc](cutscene_commandes_sequentielles_async_coroutine.md#startvideosprite-adr-0093).
+The film then runs to its end whatever happens to the cut-scene: a stop, a replacement (`ExitOnInput` among them) or a failure of the play does not touch it, and only clearing the world stops it. The component hides the entity in the update where the film ends, so the last picture is drawn exactly its duration, one game frame less than with `PlayVideoSprite`, which sees the end at the next update. A later `StartVideoSprite`, for example at the next lap of a `Repeat`, starts the film again from picture 0. A `StartVideoSprite` on a film that a `PlayVideoSprite` waits for takes it over, and a `PlayVideoSprite` on a film started by `StartVideoSprite` owns it with its cleanup (both through `PlayGeneration`). Fields and timing are also in the [cut-scene doc](cutscene_commandes_sequentielles_async_coroutine.md#startvideosprite-adr-0132).
 
 A runnable project: `Projects/VideoSpriteExitSample`.
 
@@ -524,4 +530,4 @@ A runnable project: `Projects/VideoSpriteExitSample`.
 * **State.** The quad is drawn with an opaque blend and without testing or writing the depth, and the previous blend, depth, rasterizer and sampler states are restored. In the linear colour path the shader decodes the display colours, as for the sprite film, with no copy of the texture.
 * **Sky.** For a view that received a background, the sky of the environment is not drawn, because it would cover the film; the environment lighting is unchanged. The default clear colour mode is not concerned.
 * **Limits.** One background per view (the first visible one registered); no depth written, so nothing of the scene is hidden by it and it is never in front of anything.
-* **Picture notice.** `CurrentFrameIndex` (0 is the first picture, -1 without a player) is public, and `FrameChanged(int)` is raised in `Update` when the picture changes and by each `Play()` once the film is back on its first picture, so a subscriber sees the picture of the frame being drawn.
+* **Picture notice.** `CurrentFrameIndex` (0 is the first picture, -1 without a player) is public, and `FrameChanged(int)` is raised in `Update` when the picture changes and by each `Play()` once the film is back on its first picture, so a subscriber sees the picture of the frame being drawn. `PositionSeconds` (public, 0 without a player) is the played time of the film between its pictures, the clock that chooses the picture (paced by the sound when it plays); a linear camera track follows it (ADR-0350 D7).

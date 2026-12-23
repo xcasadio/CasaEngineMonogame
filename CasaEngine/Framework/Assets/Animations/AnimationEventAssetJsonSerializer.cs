@@ -55,7 +55,7 @@ public static class AnimationEventAssetJsonSerializer
 
     private static JObject SaveSound(AnimationEventSoundAsset sound)
     {
-        // ADR-0362: a key at its default value is not written.
+        // ADR-0408: a key at its default value is not written.
         var node = new JObject
         {
             [SoundAssetIdKey] = sound.SoundAssetId.ToString(),

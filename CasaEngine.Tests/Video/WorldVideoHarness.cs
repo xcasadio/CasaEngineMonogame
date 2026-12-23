@@ -154,14 +154,9 @@ internal sealed class WorldVideoHarness
     }
 }
 
-/// <summary>Like <see cref="TheoryAttribute"/>, but skips when no real graphics device can be created in this process.</summary>
+/// <summary>Like <see cref="TheoryAttribute"/>, but skips when no real graphics device can be created in this process. The
+/// device is probed when the theory runs, not during discovery (see <see cref="CasaEngine.Tests.UI.Backend.GpuFactAttribute"/>).</summary>
+[Xunit.Sdk.XunitTestCaseDiscoverer("CasaEngine.Tests.UI.Backend.GpuTheoryDiscoverer", "CasaEngine.Tests")]
 public sealed class GpuTheoryAttribute : TheoryAttribute
 {
-    public GpuTheoryAttribute()
-    {
-        if (!CasaEngine.Tests.UI.Backend.GpuDeviceHost.Instance.IsAvailable)
-        {
-            Skip = CasaEngine.Tests.UI.Backend.GpuDeviceHost.Instance.UnavailableReason;
-        }
-    }
 }

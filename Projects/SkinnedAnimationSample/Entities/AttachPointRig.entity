@@ -1,0 +1,32 @@
+{
+  "id": "86d73daa-0bfa-5cc0-83cc-d720b2a55f32",
+  "name": "AttachPointRig",
+  "root_component": {
+    "id": "436cfd78-5fa4-576b-8323-66cc9cecf65f",
+    "name": "Mesh",
+    "type": "SkinnedMeshComponent",
+    "local_transform": {
+      "position": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "scale": {
+        "x": 1,
+        "y": 1,
+        "z": 1
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "w": 1
+      }
+    },
+    "children_component": [],
+    "skinned_mesh_id": "db902831-d51b-5b03-ad25-198f427ae53d"
+  },
+  "components": [],
+  "script_class_name": null,
+  "children": []
+}

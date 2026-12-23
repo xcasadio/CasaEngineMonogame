@@ -38,5 +38,5 @@ Faits vérifiés à `main` = `59e3f0065` :
 - Éditeur (`CasaEngine.Editor`) : `Controls/AnimationClipPreviewPanel.cs`. Services d'édition : `EditorAssetImportService` n'a pas à changer (l'import écrit des `.skeletonAnim` dont les événements restent vides).
 - Tests : `CasaEngine.Tests/Animation/`, `CasaEngine.Tests/Audio/`.
 - Sample : `Projects/SkinnedAnimationSample` (pas sonores sur `Soldier_Walk`).
-- Documentation : `docs/engine/skinned-mesh-animation.md`, `docs/engine/audio-system.md`, ADR-0362 et ADR-0363.
+- Documentation : `docs/engine/skinned-mesh-animation.md`, `docs/engine/audio-system.md`, ADR-0408 et ADR-0409.
 - Aucune dépendance nouvelle.

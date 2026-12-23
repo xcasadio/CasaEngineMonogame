@@ -44,7 +44,7 @@ public sealed class UIRoot : IUIViewRuntime
     /// <summary>
     /// The render view this root is the UI of, set by the game when it creates the root of a view; null for a root built
     /// elsewhere. Its <see cref="RenderView.Camera"/> is the camera a screen projects world points with by default
-    /// (<see cref="UIWorldProjection"/>, ADR-0346); read it when needed, the view may change camera.
+    /// (<see cref="UIWorldProjection"/>, ADR-0392); read it when needed, the view may change camera.
     /// </summary>
     public RenderView View { get; internal set; }
 
@@ -107,6 +107,12 @@ public sealed class UIRoot : IUIViewRuntime
             _navigationInput.SubmitOrCancelPressed = SkipVideosOfTopScreen;
         }
     }
+
+    /// <summary>True when the UI input mapping has an entry of that name. False without a mapping.</summary>
+    internal bool InputExists(string name) => _navigationInput?.HasEntry(name) == true;
+
+    /// <summary>True on the frame the named entry of the UI input mapping was pressed. False without a mapping.</summary>
+    internal bool WasInputPressed(string name) => _navigationInput?.WasEntryPressed(name) == true;
 
     private void ReportCancelToTopScreen()
     {

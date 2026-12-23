@@ -1,7 +1,8 @@
 # Audio profiler panel
 
 > **Status:** Implemented
-> **Verified against:** `6d3557a9`
+> **Verified against:** `60a9022ff`
+> **Verification:** code, editor, manual check missing
 > **Summary:** A read-only "Audio" tool panel showing the audio backend statistics and one level meter per mixing bus, while editing and in play-in-editor.
 > **Code:** `CasaEngine.Editor/Controls/AudioProfilerPanel.cs`, `AudioMeterControl.cs`, `AudioProfilerModel.cs`
 
@@ -17,7 +18,7 @@ without it.
 ## What it shows
 
 - The backend in use (and whether its output device is running), active and refused voices, whether the backend can
-  host a PlayStation SPU ([psx-spu.md](../engine/psx-spu.md)).
+  host a PlayStation SPU ([psx-spu.md](../engine/psx-spu.md)). On the replay the six lines read "Backend: SoftwareAudioBackend (output running)", "Voices: 0 active of 64, 0 refused", "Output: 48000 Hz, lead 0 ms, 0 underruns", "Dropped: 0 stream chunks, 0 events", "SPU: hosted by the backend", "Meters: output overs 0, missed blocks 0"; without an audio service the panel reads "Audio service: not available".
 - Under the software backend: voice capacity, output rate, lead, underruns, dropped streaming chunks and events.
 - One meter per bus of the mixer, indented by depth, then the output:
   - peak bar (green, yellow above −12 dBFS, red above −3 dBFS, on a −60..0 dBFS scale), RMS bar and a peak-hold marker;
@@ -40,5 +41,8 @@ The panel changes nothing in the mix: it does not edit volumes, mutes or effects
 ## Limits
 
 - Meters exist only under the software backend.
+- The statistics are read on the concrete `SoftwareAudioBackend` type, not through the optional-capability interfaces, so the voice capacity, output, lead, underrun and drop lines exist only under that backend (D8 of [the review](../audits/retrodoc-review-audio.md)).
+- Not verified: the meters with a sound playing (the replay showed -inf on every row, nothing was playing), and the colours and bars of the meters in motion; the "n/a" label of a bus without a meter and the "Metering unavailable" line (read in the code only, the replay backend was the software one).
+- The panel cannot be opened by `--activate-panel` or by a remote command when it is not in the layout: it was opened with Windows > Audio. The Windows menu also holds Editor Preferences, Save Layout, Load Layout and Reset Layout (`GameEditor.BuildMenuBar`). The tool as a whole is described in [audio-editor.md](audio-editor.md).
 - The SPU line says whether the backend can host an SPU, not the state of a running one.
 - Editing the mixer (faders, mute, solo, the `.audioMixer` asset) is not part of this panel: see [audio-mixer-panel.md](audio-mixer-panel.md).

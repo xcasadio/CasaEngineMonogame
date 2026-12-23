@@ -26,7 +26,7 @@ public sealed class AnimationClipLoader : IAssetLoader
 
             // ADR-0037: the clip keeps its skeleton, so it holds it and gives it back when it is freed.
             var skeletonHold = assetContentManager.Acquire<SkeletonDefinition>(animationClipAsset.SkeletonAssetId);
-            // ADR-0362: and the .sound assets its events play, so that crossing an event loads nothing.
+            // ADR-0408: and the .sound assets its events play, so that crossing an event loads nothing.
             var soundHolds = AcquireEventSounds(animationClipAsset, fileName, assetContentManager);
             try
             {
@@ -62,7 +62,7 @@ public sealed class AnimationClipLoader : IAssetLoader
 
     /// <summary>
     /// Acquires each distinct <c>.sound</c> the events of the clip cite. A sound that cannot be loaded is logged once
-    /// here and left out: its events stay signalled and play nothing (ADR-0362).
+    /// here and left out: its events stay signalled and play nothing (ADR-0408).
     /// </summary>
     private static Dictionary<Guid, AssetHandle<SoundAsset>> AcquireEventSounds(
         AnimationClipAsset animationClipAsset,

@@ -10,7 +10,7 @@ using Xunit;
 
 namespace CasaEngine.Tests.Animation;
 
-/// <summary>A <c>.skeletonAnim</c> holds the <c>.sound</c> assets its events cite, and gives them back with itself (ADR-0362).</summary>
+/// <summary>A <c>.skeletonAnim</c> holds the <c>.sound</c> assets its events cite, and gives them back with itself (ADR-0408).</summary>
 public sealed class AnimationEventSoundLoaderTests : IDisposable
 {
     private static readonly Guid SkeletonId = new("a0000000-0000-0000-0000-000000000001");

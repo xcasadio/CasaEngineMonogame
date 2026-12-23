@@ -1,0 +1,78 @@
+{
+  "id": "184af07a-fbf2-40a5-98b5-cf47d78089e1",
+  "name": "HandTrail",
+  "type": "VisualEffectAsset",
+  "version": 5,
+  "schema_version": 5,
+  "duration_seconds": 2.0,
+  "elements": [
+    {
+      "type": "trail",
+      "name": "Left hand / additive",
+      "anchor": {
+        "target": "$actor",
+        "bone": "mixamorig:LeftHand"
+      },
+      "base": {
+        "x": 0.0,
+        "y": 0.05,
+        "z": 0.0
+      },
+      "tip": {
+        "x": 0.0,
+        "y": 0.4,
+        "z": 0.0
+      },
+      "texture": "8938ef90-f488-4460-877b-d0f6b4f4b5a3",
+      "segment_lifetime_seconds": 0.4,
+      "blend": "additive",
+      "age_color": {
+        "start": {
+          "r": 1.0,
+          "g": 0.65,
+          "b": 0.2,
+          "a": 1.0
+        },
+        "end": {
+          "r": 1.0,
+          "g": 0.25,
+          "b": 0.05,
+          "a": 0.0
+        }
+      }
+    },
+    {
+      "type": "trail",
+      "name": "Right hand / alpha, age gradient",
+      "anchor": {
+        "target": "$actor",
+        "bone": "mixamorig:RightHand"
+      },
+      "base": {
+        "x": 0.0,
+        "y": 0.05,
+        "z": 0.0
+      },
+      "tip": {
+        "x": 0.0,
+        "y": 0.4,
+        "z": 0.0
+      },
+      "segment_lifetime_seconds": 0.4,
+      "age_color": {
+        "start": {
+          "r": 0.3,
+          "g": 0.85,
+          "b": 1.0,
+          "a": 0.9
+        },
+        "end": {
+          "r": 0.0,
+          "g": 0.0,
+          "b": 0.0,
+          "a": 0.0
+        }
+      }
+    }
+  ]
+}

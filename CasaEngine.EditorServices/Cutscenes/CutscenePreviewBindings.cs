@@ -23,6 +23,12 @@ public sealed record CutscenePreviewBinding(
     int BindingCount,
     string Error)
 {
+    /// <summary>
+    /// The companions of the binding used (ADR-0383), in their order, each with its own binding in the same world; empty when the
+    /// cutscene is not bound or its binding lists none. The companions of a companion's binding are not followed.
+    /// </summary>
+    public IReadOnlyList<CutscenePreviewCompanionBinding> Companions { get; init; } = [];
+
     /// <summary>No binding: the cutscene plays without roles or parameters, as before.</summary>
     public static CutscenePreviewBinding None { get; } = new(
         false,
@@ -78,17 +84,64 @@ public sealed record CutscenePreviewBinding(
     }
 }
 
+/// <summary>
+/// A companion of a preview binding (ADR-0383): the cutscene the preview plays with the bound one, its start on the clock of the
+/// bound cutscene, and its own binding in the same world (<see cref="CutscenePreviewBinding.None"/> when the world does not bind
+/// it, an <see cref="CutscenePreviewBinding.Error"/> when an entity name of its binding is not in the world).
+/// </summary>
+/// <param name="CutsceneAssetId">Id of the companion cutscene asset.</param>
+/// <param name="StartSeconds">Start on the clock of the bound cutscene, in seconds; negative when it starts before it.</param>
+/// <param name="Binding">The binding of the companion; its own companions are never resolved.</param>
+/// <param name="IgnoredCompanionCount">How many companions the binding of the companion lists: they are not played (one level only).</param>
+public sealed record CutscenePreviewCompanionBinding(
+    Guid CutsceneAssetId,
+    float StartSeconds,
+    CutscenePreviewBinding Binding,
+    int IgnoredCompanionCount);
+
 /// <summary>Finds and resolves the binding of a cutscene in a preview world (ADR-0313). Called when the world is loaded and at each launch (ADR-0314), never per frame.</summary>
 public static class CutscenePreviewBindings
 {
     /// <summary>
     /// The binding of <paramref name="cutsceneAssetId"/> among <paramref name="entities"/> and their children. Each entity name
     /// of the binding is looked up in the same order (the first entity of that name); a name the world lacks gives an
-    /// <see cref="CutscenePreviewBinding.Error"/> that names the role and the entity.
+    /// <see cref="CutscenePreviewBinding.Error"/> that names the role and the entity. The companions of the binding
+    /// (ADR-0383) are resolved the same way, each with its own binding; their own companions are not followed.
     /// </summary>
     public static CutscenePreviewBinding Resolve(IEnumerable<Entity> entities, Guid cutsceneAssetId)
     {
         ArgumentNullException.ThrowIfNull(entities);
+
+        CutscenePreviewBinding binding = ResolveCore(entities, cutsceneAssetId, out CutsceneBindingComponent component);
+        if (component == null || component.Companions.Count == 0)
+        {
+            return binding;
+        }
+
+        var companions = new List<CutscenePreviewCompanionBinding>(component.Companions.Count);
+        for (int index = 0; index < component.Companions.Count; index++)
+        {
+            CutscenePreviewCompanion companion = component.Companions[index];
+            if (companion.CutsceneAssetId == cutsceneAssetId)
+            {
+                // The binding was given a companion first and was then bound to it: a cutscene is not its own companion.
+                continue;
+            }
+
+            CutscenePreviewBinding companionBinding = ResolveCore(entities, companion.CutsceneAssetId, out CutsceneBindingComponent companionComponent);
+            companions.Add(new CutscenePreviewCompanionBinding(
+                companion.CutsceneAssetId,
+                companion.StartSeconds,
+                companionBinding,
+                companionComponent?.Companions.Count ?? 0));
+        }
+
+        return binding with { Companions = companions };
+    }
+
+    private static CutscenePreviewBinding ResolveCore(IEnumerable<Entity> entities, Guid cutsceneAssetId, out CutsceneBindingComponent component)
+    {
+        component = null;
         if (cutsceneAssetId == Guid.Empty)
         {
             return CutscenePreviewBinding.None;
@@ -141,6 +194,7 @@ public static class CutscenePreviewBindings
         string error = missing.Count == 0
             ? string.Empty
             : $"Cutscene Binding on '{holder.Name}': {string.Join("; ", missing)}.";
+        component = first;
         return new CutscenePreviewBinding(true, roles, parameters, holder.Name ?? string.Empty, count, error);
     }
 

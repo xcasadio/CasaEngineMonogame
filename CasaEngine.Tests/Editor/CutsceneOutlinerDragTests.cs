@@ -567,7 +567,7 @@ public sealed class CutsceneOutlinerDragTests : IDisposable
             scene.Outliner.RefreshDragTarget();
         }
 
-        long before = GC.GetAllocatedBytesForCurrentThread();
+        long before = AllocationWindow.Start();
         for (int pass = 0; pass < 100; pass++)
         {
             scene.Outliner.RefreshDragTarget();

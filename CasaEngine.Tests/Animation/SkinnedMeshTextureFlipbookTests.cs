@@ -9,7 +9,7 @@ using Xunit;
 namespace CasaEngine.Tests.Animation;
 
 /// <summary>
-/// ADR-0350 to ADR-0352: the texture flipbooks of a skinned mesh component, their data, their advance in seconds, their end
+/// ADR-0396 to ADR-0398: the texture flipbooks of a skinned mesh component, their data, their advance in seconds, their end
 /// in Loop and Once, the random hold of each component, the control API and the editor round trip. CPU only: the region the
 /// renderer reads is checked through <see cref="SkinnedMeshComponent.TryGetTextureFlipbookRegion"/>.
 /// </summary>

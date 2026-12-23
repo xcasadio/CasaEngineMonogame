@@ -52,12 +52,12 @@ public readonly record struct QuaternionAnimationKeyframeAsset(float TimeSeconds
 
 public readonly record struct AnimationEventAsset(float TimeSeconds, string EventName, Guid SpriteAssetId = default, string TargetPartId = "")
 {
-    /// <summary>Optional <c>sound</c> object of the event (ADR-0362); null for an event without sound.</summary>
+    /// <summary>Optional <c>sound</c> object of the event (ADR-0408); null for an event without sound.</summary>
     public AnimationEventSoundAsset Sound { get; init; }
 }
 
 /// <summary>
-/// <c>sound</c> object of an animation event, as written in the file (ADR-0362): keys <c>sound_asset_id</c>,
+/// <c>sound</c> object of an animation event, as written in the file (ADR-0408): keys <c>sound_asset_id</c>,
 /// <c>volume</c>, <c>bone</c>, <c>follow</c> and <c>group</c>. Validated when a skeletal clip is built from it.
 /// </summary>
 public sealed record AnimationEventSoundAsset(

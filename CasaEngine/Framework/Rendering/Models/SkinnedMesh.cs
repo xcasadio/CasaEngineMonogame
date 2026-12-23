@@ -19,7 +19,7 @@ public class SkinnedMesh : ObjectBase, IDisposable
     private AssetHandle<SkeletonDefinition> _skeletonHandle;
     private readonly List<AssetHandle<AnimationClip>> _animationClipHandles = new();
 
-    // ADR-0363: the events the .model adds to its clips, and the .sound assets they play, held like the clips.
+    // ADR-0409: the events the .model adds to its clips, and the .sound assets they play, held like the clips.
     private readonly List<SkinnedMeshClipEventsAsset> _animationEvents = new();
     private readonly List<AssetHandle<SoundAsset>> _eventSoundHandles = new();
 
@@ -29,7 +29,7 @@ public class SkinnedMesh : ObjectBase, IDisposable
     public Guid DefaultAnimationClipAssetId { get; private set; } = Guid.Empty;
     public IReadOnlyList<Guid> AnimationClipAssetIds => _animationClipAssetIds;
 
-    /// <summary>The <c>animation_events</c> of the <c>.model</c>: events added to its clips by name (ADR-0363).</summary>
+    /// <summary>The <c>animation_events</c> of the <c>.model</c>: events added to its clips by name (ADR-0409).</summary>
     public IReadOnlyList<SkinnedMeshClipEventsAsset> AnimationEvents => _animationEvents;
 
     public void Initialize(AssetContentManager assetContentManager)
@@ -137,7 +137,7 @@ public class SkinnedMesh : ObjectBase, IDisposable
     }
 
     /// <summary>
-    /// ADR-0363: adds the <c>animation_events</c> of the model to its clips, glTF or separated, by name. The added events
+    /// ADR-0409: adds the <c>animation_events</c> of the model to its clips, glTF or separated, by name. The added events
     /// follow the own events of the clip at the same time. A clip name the model lacks, or an invalid event sound, is
     /// logged with the model and the clip, and the other clips still get their events. The clips are shared by every
     /// model of the same geometry (<see cref="RiggedModel"/>): a clip keeps the events of the last model only.

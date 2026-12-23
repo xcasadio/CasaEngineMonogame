@@ -14,7 +14,7 @@ using Xunit;
 namespace CasaEngine.Tests.Rendering;
 
 /// <summary>
-/// ADR-0350 on a real device: the source rectangle of a texture flipbook shows the current frame rectangle of the same texture,
+/// ADR-0396 on a real device: the source rectangle of a texture flipbook shows the current frame rectangle of the same texture,
 /// the rest of the texture is unchanged, a model drawn with the same texture and no flipbook shows the texture as it is, and
 /// the renderer leaves the region off after its flush. The quad fills the 32 x 32 target with the texture coordinates 0 to 1, so
 /// pixel (x, y) reads near ((x + 0.5) / 32, (y + 0.5) / 32). The texture is 4 x 4, nearest filtering: texel (0, 0) red (the source

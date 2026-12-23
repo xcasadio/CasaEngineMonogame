@@ -5,7 +5,7 @@ namespace CasaEngine.EditorServices.Cutscenes;
 
 /// <summary>
 /// Replaces the list of roles of a cutscene (ADR-0302), and, for a rename, the <c>$role</c> references of the actions that
-/// target the renamed role, in their <c>entity</c> and <c>toward</c> fields. It is one history entry. Undoing puts back the old list and the old references, and it clears the
+/// target the renamed role, in their <c>entity</c>, <c>toward</c> and <c>follow</c> fields and in the <c>target</c> and <c>targets</c> of a camera shot. It is one history entry. Undoing puts back the old list and the old references, and it clears the
 /// format error and the load loss of the list, which undoing restores: whoever rewrites the list has answered them.
 /// </summary>
 public sealed class SetCutsceneRolesCommand : IEditorCommand
@@ -41,8 +41,13 @@ public sealed class SetCutsceneRolesCommand : IEditorCommand
             string newReference = CutsceneRoles.ToReference(renamedTo);
             for (int index = 0; index < references.Count; index++)
             {
-                var property = CutsceneActionPropertyEditor.FindProperty(references[index].Action, references[index].Key)!;
-                _referenceChanges.Add(new ReferenceChange(references[index].Action, property, oldReference, newReference));
+                var action = references[index].Action;
+                var property = CutsceneActionPropertyEditor.FindProperty(action, references[index].Key)!;
+                object oldValue = property.GetValue(action)!;
+                object newValue = property.Kind == CutsceneActionPropertyKind.StringList
+                    ? ((IEnumerable<string>)oldValue).Select(entry => string.Equals(entry, oldReference, StringComparison.Ordinal) ? newReference : entry).ToList()
+                    : newReference;
+                _referenceChanges.Add(new ReferenceChange(action, property, oldValue, newValue));
             }
         }
     }
@@ -85,5 +90,5 @@ public sealed class SetCutsceneRolesCommand : IEditorCommand
         }
     }
 
-    private readonly record struct ReferenceChange(CutsceneActionData Action, CutsceneActionProperty Property, string Old, string New);
+    private readonly record struct ReferenceChange(CutsceneActionData Action, CutsceneActionProperty Property, object Old, object New);
 }

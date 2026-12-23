@@ -124,8 +124,9 @@ public sealed class MoveByCutsceneActionTests
 
         var properties = CutsceneActionPropertyEditor.GetProperties(action);
 
-        Assert.Equal(["entity", "offset", "seconds"], properties.Select(property => property.Key).ToArray());
+        Assert.Equal(["entity", "offset", "seconds", "turn_degrees"], properties.Select(property => property.Key).ToArray());
         Assert.Equal(CutsceneActionPropertyKind.Vector3, CutsceneActionPropertyEditor.FindProperty(action, "offset")!.Kind);
+        Assert.Equal(CutsceneActionPropertyKind.Number, CutsceneActionPropertyEditor.FindProperty(action, "turn_degrees")!.Kind);
         Assert.NotNull(CutsceneActionPropertyEditor.GetFormatErrors(action));
     }
 
@@ -433,6 +434,278 @@ public sealed class MoveByCutsceneActionTests
 
         Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
         Assert.Equal(CutsceneRuntimeState.Playing, State(world));
+    }
+
+    [Fact]
+    public void TheTurnKey_IsSavedOnlyWhenItIsNotZero_AndRoundTrips()
+    {
+        var turning = new MoveByCutsceneActionData { EntityName = "Actor", Offset = Vector3.One, Seconds = 1f, TurnDegrees = -450f };
+        var plain = new MoveByCutsceneActionData { EntityName = "Actor", Offset = Vector3.One, Seconds = 1f };
+        var turningNode = new JObject();
+        var plainNode = new JObject();
+
+        CutsceneAssetJsonSerializer.Save(new CutsceneAsset { RootAction = turning }, turningNode);
+        CutsceneAssetJsonSerializer.Save(new CutsceneAsset { RootAction = plain }, plainNode);
+
+        Assert.Equal(-450f, turningNode["root_action"]!["turn_degrees"]!.Value<float>());
+        Assert.Null(((JObject)plainNode["root_action"]!).Property("turn_degrees"));
+        var loaded = new CutsceneAsset();
+        CutsceneAssetJsonSerializer.Load(loaded, turningNode);
+        var back = Assert.IsType<MoveByCutsceneActionData>(loaded.RootAction);
+        Assert.Equal(-450f, back.TurnDegrees);
+        Assert.Empty(back.FormatErrors);
+        Assert.True(loaded.Validate().IsValid);
+        var again = new JObject();
+        CutsceneAssetJsonSerializer.Save(loaded, again);
+        Assert.True(JToken.DeepEquals(turningNode["root_action"], again["root_action"]));
+        Assert.Equal(0f, Load("""{ "type": "MoveBy", "entity": "Actor", "seconds": 1 }""").TurnDegrees);
+    }
+
+    [Theory]
+    [InlineData("""{ "type": "MoveBy", "entity": "Actor", "turn_degrees": "quarter" }""")]
+    [InlineData("""{ "type": "MoveBy", "entity": "Actor", "turn_degrees": null }""")]
+    [InlineData("""{ "type": "MoveBy", "entity": "Actor", "turn_degrees": true }""")]
+    public void Validate_NamesTheTurnKeyWhenItIsNotANumber(string json)
+    {
+        var error = Assert.Single(ValidateAction(JObject.Parse(json)));
+
+        Assert.StartsWith("MoveBy.turn_degrees must be a number", error.Message);
+    }
+
+    [Fact]
+    public void ATurnHasNoBound_AndAnyNumberValidates()
+    {
+        Assert.Empty(ValidateAction(JObject.Parse("""{ "type": "MoveBy", "entity": "Actor", "turn_degrees": 100000 }""")));
+        Assert.Empty(ValidateAction(JObject.Parse("""{ "type": "MoveBy", "entity": "Actor", "turn_degrees": -720 }""")));
+    }
+
+    [Fact]
+    public void AQuarterTurnBackwardsWithoutATime_TurnsAtOnce()
+    {
+        World world = new();
+        Entity actor = AddActor(world, "Actor", new Vector3(1f, 0f, 2f));
+        MoveByCutsceneActionData action = Action("Actor", Vector3.Zero);
+        action.TurnDegrees = -90f;
+
+        Play(world, action);
+        Tick(world);
+
+        Assert.Equal(CutsceneRuntimeState.Completed, State(world));
+        Assert.Equal(new Vector3(1f, 0f, 2f), actor.RootComponent!.Position);
+        // Negative is clockwise seen from above: the forward axis (-Z) points to +X.
+        AssertVector(Vector3.UnitX, Vector3.Transform(Vector3.Forward, actor.RootComponent.Orientation));
+        Assert.Equal(TurnedBy(Quaternion.Identity, -90f), actor.RootComponent.Orientation);
+    }
+
+    [Fact]
+    public void ATurnOfMoreThanAFullTurn_ReachesTheExactOrientation_AndHalfWayIt_HasTurnedHalfOfIt_OnTheWorldClock()
+    {
+        World world = new();
+        Entity actor = AddActor(world, "Actor", Vector3.Zero);
+        MoveByCutsceneActionData action = Action("Actor", Vector3.Zero);
+        action.Seconds = 1f;
+        action.TurnDegrees = 450f;
+
+        Play(world, action);
+        Tick(world);
+        AssertForward(0f, actor.RootComponent!.Orientation);
+        Tick(world);
+        // A quarter of the time: 112.5 degrees, where a slerp from the start to the end (90 degrees) would be at 22.5.
+        AssertForward(112.5f, actor.RootComponent.Orientation);
+        Tick(world);
+        AssertForward(225f, actor.RootComponent.Orientation);
+        Tick(world);
+        AssertForward(337.5f, actor.RootComponent.Orientation);
+        Assert.Equal(CutsceneRuntimeState.Playing, State(world));
+        Tick(world);
+
+        Assert.Equal(CutsceneRuntimeState.Completed, State(world));
+        Assert.Equal(TurnedBy(Quaternion.Identity, 450f), actor.RootComponent.Orientation);
+        AssertForward(90f, actor.RootComponent.Orientation);
+    }
+
+    [Fact]
+    public void ATurnOfMoreThanAFullTurn_ReachesTheExactOrientation_AndHalfWayIt_HasTurnedHalfOfIt_OnTheStepsOfTheGame()
+    {
+        World world = new();
+        Entity actor = AddActor(world, "Actor", Vector3.Zero);
+        CutsceneDirector director = world.RuntimeSystems.CreateCutsceneDirector(4);
+        MoveByCutsceneActionData action = Action("Actor", Vector3.Zero);
+        action.Seconds = 1f;
+        action.TurnDegrees = 450f;
+
+        director.Play(new CutsceneAsset { Name = "Turn", RootAction = action });
+        director.Step();
+        AssertForward(0f, actor.RootComponent!.Orientation);
+        director.Step();
+        AssertForward(112.5f, actor.RootComponent.Orientation);
+        director.Step();
+        AssertForward(225f, actor.RootComponent.Orientation);
+        director.Step();
+        AssertForward(337.5f, actor.RootComponent.Orientation);
+        Assert.Equal(CutsceneRuntimeState.Playing, director.GetDebugSnapshot().State);
+        director.Step();
+
+        Assert.Equal(CutsceneRuntimeState.Completed, director.GetDebugSnapshot().State);
+        Assert.Equal(TurnedBy(Quaternion.Identity, 450f), actor.RootComponent.Orientation);
+    }
+
+    [Fact]
+    public void TheTurnIsAddedToTheStartOrientation_AboutTheVerticalAxisOfTheWorld()
+    {
+        World world = new();
+        Entity actor = AddActor(world, "Actor", Vector3.Zero);
+        // Start tilted about X as well: the turn is about the world axis, after the start orientation.
+        Quaternion start = Quaternion.CreateFromYawPitchRoll(MathHelper.PiOver2, 0.3f, 0f);
+        actor.RootComponent!.LocalOrientation = start;
+        MoveByCutsceneActionData action = Action("Actor", Vector3.Zero);
+        action.TurnDegrees = 30f;
+
+        Play(world, action);
+        Tick(world);
+
+        Assert.Equal(TurnedBy(start, 30f), actor.RootComponent.Orientation);
+    }
+
+    [Fact]
+    public void ATurningMove_KeepsTheOffsetInTheFrameOfTheStart_AndArrivesWhereItWasSent()
+    {
+        World world = new();
+        Entity actor = AddActor(world, "Actor", new Vector3(5f, 0f, 5f));
+        actor.RootComponent!.LocalOrientation = Quaternion.CreateFromAxisAngle(Vector3.Up, MathHelper.PiOver2);
+        MoveByCutsceneActionData action = Action("Actor", new Vector3(0f, 1f, -2f));
+        action.Seconds = 1f;
+        action.TurnDegrees = 180f;
+
+        Play(world, action);
+        for (int index = 0; index < 3; index++)
+        {
+            Tick(world);
+        }
+
+        // Half way: half of the move, in the frame of the start, whatever the entity has turned to.
+        AssertVector(new Vector3(4f, 0.5f, 5f), actor.RootComponent.Position);
+        Tick(world);
+        Tick(world);
+
+        Assert.Equal(CutsceneRuntimeState.Completed, State(world));
+        Assert.Equal(new Vector3(3f, 1f, 5f), actor.RootComponent.Position);
+        Assert.Equal(TurnedBy(Quaternion.CreateFromAxisAngle(Vector3.Up, MathHelper.PiOver2), 180f), actor.RootComponent.Orientation);
+    }
+
+    [Fact]
+    public void AMoveWithoutATurn_LeavesAnOrientationGivenByAnotherActionAlone()
+    {
+        World world = new();
+        Entity actor = AddActor(world, "Actor", Vector3.Zero);
+        MoveByCutsceneActionData action = Action("Actor", new Vector3(0f, 0f, -4f));
+        action.Seconds = 1f;
+
+        Play(world, action);
+        Tick(world);
+        Tick(world);
+        Quaternion outside = Quaternion.CreateFromAxisAngle(Vector3.UnitX, 0.7f);
+        actor.RootComponent!.LocalOrientation = outside;
+        for (int index = 0; index < 3; index++)
+        {
+            Tick(world);
+            Assert.Equal(outside, actor.RootComponent.Orientation);
+        }
+
+        Assert.Equal(CutsceneRuntimeState.Completed, State(world));
+        Assert.Equal(outside, actor.RootComponent.Orientation);
+
+        World instantWorld = new();
+        Entity instant = AddActor(instantWorld, "Actor", Vector3.Zero);
+        instant.RootComponent!.LocalOrientation = outside;
+        Play(instantWorld, Action("Actor", new Vector3(1f, 0f, 0f)));
+        Tick(instantWorld);
+        Assert.Equal(outside, instant.RootComponent.Orientation);
+    }
+
+    [Fact]
+    public void ATurnWithoutAnOffset_LastsItsDuration_AndDoesNotMove()
+    {
+        World world = new();
+        Entity actor = AddActor(world, "Actor", new Vector3(2f, 3f, 4f));
+        MoveByCutsceneActionData action = Action("Actor", Vector3.Zero);
+        action.Seconds = 1f;
+        action.TurnDegrees = 90f;
+
+        Play(world, action);
+        for (int index = 0; index < 4; index++)
+        {
+            Tick(world);
+            Assert.Equal(new Vector3(2f, 3f, 4f), actor.RootComponent!.Position);
+            Assert.Equal(CutsceneRuntimeState.Playing, State(world));
+        }
+
+        Tick(world);
+
+        Assert.Equal(CutsceneRuntimeState.Completed, State(world));
+        Assert.Equal(TurnedBy(Quaternion.Identity, 90f), actor.RootComponent!.Orientation);
+    }
+
+    [Fact]
+    public void AKinematicBody_IsTurnedByTheGesture_AndReachesTheSameOrientationAsAPlainEntity()
+    {
+        World plainWorld = new();
+        Entity expected = AddActor(plainWorld, "Actor", new Vector3(10f, 0f, 3f));
+        MoveByCutsceneActionData plainAction = Action("Actor", new Vector3(1f, 0f, 0f));
+        plainAction.TurnDegrees = 450f;
+        Play(plainWorld, plainAction);
+        Tick(plainWorld);
+
+        World world = new();
+        Entity actor = AddCollisionActor(world, "Actor", PhysicsType.Kinetic, new Vector3(10f, 0f, 3f));
+        MoveByCutsceneActionData action = Action("Actor", new Vector3(1f, 0f, 0f));
+        action.Seconds = 1f;
+        action.TurnDegrees = 450f;
+        Play(world, action);
+        for (int index = 0; index < 5; index++)
+        {
+            Tick(world);
+        }
+
+        Assert.Equal(CutsceneRuntimeState.Completed, State(world));
+        Assert.Equal(expected.RootComponent!.Orientation, actor.RootComponent!.Orientation);
+        Assert.Equal(expected.RootComponent.Position, actor.RootComponent.Position);
+    }
+
+    [Fact]
+    public void ATurningUpdate_AllocatesNothing()
+    {
+        World world = new();
+        AddActor(world, "Actor", new Vector3(10f, 0f, 3f));
+        MoveByCutsceneActionData action = Action("Actor", new Vector3(1f, 2f, 3f));
+        action.Seconds = 1000f;
+        action.TurnDegrees = 720f;
+        Play(world, action);
+        for (int index = 0; index < 5; index++)
+        {
+            Tick(world);
+        }
+
+        FrameTime frameTime = NextFrameTime();
+        long before = AllocationWindow.Start();
+        for (int index = 0; index < 100; index++)
+        {
+            world.RuntimeSystems.Update(frameTime);
+        }
+
+        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
+        Assert.Equal(CutsceneRuntimeState.Playing, State(world));
+    }
+
+    /// <summary>The orientation the action writes at the end: the start, then a turn about the vertical axis of the world.</summary>
+    private static Quaternion TurnedBy(Quaternion start, float degrees)
+        => Quaternion.Normalize(Quaternion.Concatenate(start, Quaternion.CreateFromAxisAngle(Vector3.Up, MathHelper.ToRadians(degrees))));
+
+    /// <summary>The forward axis (-Z) of an entity that turned counter-clockwise, seen from above, by the given degrees.</summary>
+    private static void AssertForward(float degrees, Quaternion orientation)
+    {
+        float radians = MathHelper.ToRadians(degrees);
+        AssertVector(new Vector3(-MathF.Sin(radians), 0f, -MathF.Cos(radians)), Vector3.Transform(Vector3.Forward, orientation));
     }
 
     private static MoveByCutsceneActionData Action(string entity, Vector3 offset)

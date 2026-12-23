@@ -98,7 +98,7 @@ public static class AnimationAssetDataConverter
 
     /// <summary>
     /// Builds the runtime clip of <paramref name="animationClipAsset"/>. The <c>sound</c> of each event is validated
-    /// (ADR-0362: a valid <c>sound_asset_id</c>, a finite volume of zero or more, a bone of the skeleton) and
+    /// (ADR-0408: a valid <c>sound_asset_id</c>, a finite volume of zero or more, a bone of the skeleton) and
     /// <paramref name="soundAssetResolver"/>, when given, provides its loaded <see cref="SoundAsset"/> (null when it
     /// could not be loaded).
     /// </summary>
@@ -155,7 +155,7 @@ public static class AnimationAssetDataConverter
 
     /// <summary>
     /// Builds the runtime keyframe of a file event, its <c>sound</c> validated against <paramref name="skeletonDefinition"/>
-    /// (ADR-0362). Shared by the clips of a <c>.skeletonAnim</c> and the <c>animation_events</c> of a <c>.model</c>.
+    /// (ADR-0408). Shared by the clips of a <c>.skeletonAnim</c> and the <c>animation_events</c> of a <c>.model</c>.
     /// </summary>
     /// <exception cref="InvalidOperationException">The sound is invalid; the message names the clip, the event and the key.</exception>
     public static AnimationEventKeyframe CreateEventKeyframe(
