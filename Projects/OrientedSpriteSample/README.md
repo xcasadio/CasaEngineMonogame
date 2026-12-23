@@ -67,6 +67,31 @@ The two walkers play the same set, `Images/walker.directionalAnim2d`: eight dire
 
 What must hold at every moment: the face is seen when the camera is on the side of the cube, the back when it is on the other side; the profile looks toward the cube; the step of the walk goes on when the view changes; and no view flickers when it changes.
 
+## Sprites below the ground
+
+`GroundWorld.world` shows the depth offset of the sprites (ADR-0394). It has its own project file:
+
+```bash
+dotnet run --project CasaEngine.Launcher -- "$PWD/Projects/OrientedSpriteSample/GroundWorldSample.json"
+```
+
+Four figures stand around a large cube with their feet 12 units below the ground, each with a small cube beside it. The camera turns by itself, as in the worlds above: Up and Down tilt it, and it stops while Space is held.
+
+| Figure | Mode | `depth_offset` |
+|---|---|---|
+| `cut-FaceCamera` (green) | `FaceCamera` | none |
+| `whole-FaceCamera` (green) | `FaceCamera` | 60 |
+| `cut-FaceCameraUpright` (orange) | `FaceCameraUpright` | none |
+| `whole-FaceCameraUpright` (orange) | `FaceCameraUpright` | 60 |
+
+What must hold at every moment of the turn, without touching the tilt:
+
+- the ground cuts the legs of the figures without an offset, and never the legs of the two others;
+- the large cube hides the figures that stand behind it, with or without an offset;
+- a figure with an offset covers its small cube even when the cube is in front of it: the cube is nearer than the offset. This is the price of the setting. A figure without an offset is hidden by its small cube.
+
+Tilt the camera to the level (Down): the figures with an offset are cut too, because the offset they need grows without limit.
+
 ## Controls
 
 - Right / Left: move the picture to the right / to the left (`PictureOffset.X`, half a viewport per second, from -0.5 to 0.5).

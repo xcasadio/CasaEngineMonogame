@@ -1,0 +1,15 @@
+{
+  "WindowTitle": "Oriented Sprite Sample: sprites below the ground",
+  "ProjectName": "OrientedSpriteSample",
+  "FirstScreenName": "",
+  "AllowUserResizing": true,
+  "IsFixedTimeStep": false,
+  "IsMouseVisible": true,
+  "FirstWorldLoaded": "GroundWorld.world",
+  "GameplayDllName": "CasaEngine.PerspectiveCameraSample.dll",
+  "ExternalToolsDirectory": "ExternalTools",
+  "DebugIsFullScreen": false,
+  "DebugHeight": 480,
+  "DebugWidth": 640,
+  "VSyncEnabled": true
+}
