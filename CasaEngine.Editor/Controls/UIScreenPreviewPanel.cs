@@ -73,6 +73,9 @@ public sealed class UIScreenPreviewPanel
     // The external version last announced to the user, so that one version is announced once.
     private byte[] _announcedXamlBytes;
     private byte[] _announcedAssetBytes;
+    // The external version the user accepted to overwrite; a later one is a new conflict.
+    private byte[] _acceptedXamlBytes;
+    private byte[] _acceptedAssetBytes;
     private bool _reloadRequested;
     private string _reloadReason = string.Empty;
     private FileSystemWatcher _assetWatcher;
@@ -393,12 +396,22 @@ public sealed class UIScreenPreviewPanel
             return false;
         }
 
+        if (HasExternalConflict())
+        {
+            errorMessage = $"'{_loadedSourceXamlPath}' or its asset changed on disk since it was loaded: not written.";
+            return false;
+        }
+
         try
         {
             UIScreenDocumentFileWriter.Write(_currentDocument, _loadedSourceXamlPath, _xamlSerializer);
             // The file on disk now matches this document exactly: keep the panel's own tracked copy in
             // sync so the watcher event this write fires does not itself look like an external change.
             _loadedXamlBytes = File.ReadAllBytes(_loadedSourceXamlPath);
+            // The asset is not written: an accepted external version of it is now the known one.
+            _loadedAssetBytes = TryReadBytes(_loadedAssetFilePath) ?? _loadedAssetBytes;
+            _acceptedXamlBytes = null;
+            _acceptedAssetBytes = null;
             errorMessage = null;
             return true;
         }
@@ -460,6 +473,29 @@ public sealed class UIScreenPreviewPanel
         return ShouldReload(xamlOnDisk, announcedXaml, assetOnDisk, announcedAsset)
             ? ExternalScreenChange.KeepAndWarn
             : ExternalScreenChange.Keep;
+    }
+
+    internal static bool IsExternalConflict(byte[] xamlOnDisk, byte[] loadedXaml, byte[] assetOnDisk, byte[] loadedAsset,
+        byte[] acceptedXaml, byte[] acceptedAsset)
+        => IsFileConflict(xamlOnDisk, loadedXaml, acceptedXaml) || IsFileConflict(assetOnDisk, loadedAsset, acceptedAsset);
+
+    // A file that is not there, or was never loaded, holds nothing a save could overwrite.
+    private static bool IsFileConflict(byte[] onDisk, byte[] loaded, byte[] accepted)
+        => onDisk != null && loaded != null
+           && !onDisk.AsSpan().SequenceEqual(loaded)
+           && (accepted == null || !onDisk.AsSpan().SequenceEqual(accepted));
+
+    /// <summary>Whether another program changed the XAML or the asset file since this screen loaded or saved it, and
+    /// that version was not accepted.</summary>
+    internal bool HasExternalConflict()
+        => IsExternalConflict(TryReadBytes(_loadedSourceXamlPath), _loadedXamlBytes,
+            TryReadBytes(_loadedAssetFilePath), _loadedAssetBytes, _acceptedXamlBytes, _acceptedAssetBytes);
+
+    /// <summary>Allows the next save to overwrite the files as they are now.</summary>
+    internal void AcceptExternalVersion()
+    {
+        _acceptedXamlBytes = TryReadBytes(_loadedSourceXamlPath);
+        _acceptedAssetBytes = TryReadBytes(_loadedAssetFilePath);
     }
 
     /// <summary>Whether the open screen holds unsaved edits. Without it a screen counts as not modified.</summary>
@@ -848,6 +884,8 @@ public sealed class UIScreenPreviewPanel
             _loadedAssetFilePath = assetFilePath;
             _loadedSourceXamlPath = sourceXamlPath;
             _loadedAssetBytes = File.ReadAllBytes(assetFilePath);
+            _acceptedXamlBytes = null;
+            _acceptedAssetBytes = null;
             _currentAsset = asset;
 
             var document = _xamlParser.ParseFile(sourceXamlPath);

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using CasaEngine.Editor.History;
 using CasaEngine.Editor.Workspaces;
 using CasaEngine.Framework.Assets;
@@ -237,7 +238,18 @@ public partial class GameEditor
 
         public bool SaveProject(out string error)
         {
-            if (!_editor.SaveCurrentProject() || _editor._editorDirtyState.IsDirty(EditorRemoteEditCommands.WorldContext))
+            bool saved = _editor.SaveCurrentProject();
+
+            // Nobody is there to answer the overwrite question: these screens were not written, and the caller is told.
+            var conflicts = _editor.FindScreenConflicts(_editor._screenPreviewPanels.Keys);
+            if (conflicts.Count > 0)
+            {
+                string screens = string.Join(", ", conflicts.Select(panelId => _editor._screenPreviewPanelTitles[panelId]));
+                error = $"Not written, their files changed on disk: {screens}. Save them in the editor to choose.";
+                return false;
+            }
+
+            if (!saved || _editor._editorDirtyState.IsDirty(EditorRemoteEditCommands.WorldContext))
             {
                 error = "The project could not be saved: see logs.read for the reason.";
                 return false;

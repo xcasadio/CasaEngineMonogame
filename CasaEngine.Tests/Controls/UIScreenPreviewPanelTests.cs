@@ -211,6 +211,53 @@ public class UIScreenPreviewPanelTests
         }
     }
 
+    [Theory]
+    [InlineData(1, 1, 0, false)]
+    [InlineData(2, 1, 0, true)]
+    [InlineData(2, 1, 2, false)]
+    [InlineData(3, 1, 2, true)]
+    [InlineData(0, 1, 0, false)]
+    public void IsExternalConflict_ComparesBothFiles_WithWhatWasLoadedOrAccepted(int onDisk, int loaded, int accepted, bool expected)
+    {
+        // 0 stands for a file that is not there, or for nothing accepted.
+        static byte[] Bytes(int value) => value == 0 ? null : new[] { (byte)value };
+
+        Assert.Equal(expected, UIScreenPreviewPanel.IsExternalConflict(
+            Bytes(onDisk), Bytes(loaded), Bytes(7), Bytes(7), Bytes(accepted), null));
+        Assert.Equal(expected, UIScreenPreviewPanel.IsExternalConflict(
+            Bytes(7), Bytes(7), Bytes(onDisk), Bytes(loaded), null, Bytes(accepted)));
+    }
+
+    [Fact]
+    public void TrySaveDocument_AfterAnExternalChange_WritesOnlyOnceThatVersionIsAccepted()
+    {
+        var (panel, _, tempDirectory) = LoadFixedWindowScreen(368, 240, null);
+        try
+        {
+            panel.CurrentDocument!.Root!.Children[0].SetProperty("Text", "Mine");
+            string xamlPath = panel.LoadedSourceXamlPath;
+            string outside = FixedWindowXaml.Replace("Hello", "Outside");
+            File.WriteAllText(xamlPath, outside);
+
+            Assert.False(panel.TrySaveDocument(out string error));
+            Assert.Contains("FixedScreen.xaml", error);
+            Assert.Equal(outside, File.ReadAllText(xamlPath));
+
+            panel.AcceptExternalVersion();
+            File.WriteAllText(xamlPath, FixedWindowXaml.Replace("Hello", "Outside again"));
+            Assert.False(panel.TrySaveDocument(out _));
+
+            panel.AcceptExternalVersion();
+            Assert.True(panel.TrySaveDocument(out error), error);
+            Assert.Contains("Mine", File.ReadAllText(xamlPath));
+            Assert.True(panel.TrySaveDocument(out error), error);
+        }
+        finally
+        {
+            Directory.Delete(tempDirectory, recursive: true);
+        }
+    }
+
     // ── a preview that fails does not own the document ──────────────────────
 
     [Fact]

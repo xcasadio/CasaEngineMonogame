@@ -41,10 +41,12 @@ Documents : « Docs » donne les pages à corriger dans le même commit, avec le
   - Docs : `screen-authoring-conventions.md:300`, `ui-screens-editor.md`.
   - Échec avant correctif (2026-12-23) : 8 cas sur 10 (règle limitée au comportement d'alors, `ReloadedFromDisk` jamais levé, document perdu sur XAML illisible). Après : `UIScreenPreviewPanelTests` et `ScreenEditor.` 182/182.
   - 🧪 À la main : modifier le `.xaml` dans un autre éditeur, avec puis sans modification en cours (message, puis rechargement et historique vide).
-- [ ] ⏳ 1.7 S24-D2 : avertir avant d'écraser la version externe (décision 5). Commit : `fix(screen-editor): warn before a save overwrites an external change`.
+- [ ] 🧪 1.7 S24-D2 : avertir avant d'écraser la version externe (décision 5). Commit : `fix(screen-editor): warn before a save overwrites an external change`.
   - Fichiers : `UIScreenPreviewPanel.cs`, `GameEditor.cs`, `GameEditor.Remote.cs` (`SaveProject`), et les coordinateurs `ModifiedScreenCloseCoordinator.cs` et `ModifiedScreensExitCoordinator.cs` si la reprise de l'action passe par eux.
   - Test : la règle de conflit compare les octets du `.xaml` et du `.uiscreen` ; Non laisse le fichier externe intact, l'écran modifié et la fermeture annulée ; Oui écrit et efface le conflit ; un second changement externe repose la question ; sans personne devant l'écran, rien n'est écrit et l'erreur nomme l'écran. À la main : Ctrl+S, fermeture de l'onglet, sortie de l'éditeur et changement de projet avec un conflit ; `project.save` à distance.
   - Docs : les mêmes pages que 1.6, et `docs/editor/editor-remote-control.md` pour le refus de `project.save`.
+  - Échec avant correctif (2026-12-23) : `IsExternalConflict_…` (2 cas `true`) et `TrySaveDocument_AfterAnExternalChange_…`, avec une règle qui ne voyait aucun conflit. Après : aperçu, `ScreenEditor.` et coordinateurs 229/229. Les coordinateurs n'ont pas changé : la question est posée avant de leur rendre la réponse « Save », et un « Non » fait échouer l'enregistrement, ce qui annule la fermeture. La question couvre aussi « Open World ».
+  - 🧪 À la main : Ctrl+S, File > Save, fermeture de l'onglet, sortie, changement de projet, ouverture d'un monde, avec un conflit (Oui puis Non) ; `project.save` à distance.
 
 ## 2. Édition du monde
 

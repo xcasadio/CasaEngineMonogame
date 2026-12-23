@@ -91,7 +91,7 @@ Status texts: `No node selected.`, `No screen loaded.`, `Node not found.`.
 | Move, resize | Preview | See [Preview](#preview-tab-titled-with-the-asset-name). |
 | Refresh | Hierarchy refresh button | Redraws the tree. |
 | Export PNG | Preview toolbar | Opens a file dialog titled "Export screen as PNG". See [Limitations](#limitations). |
-| Reload | Automatic | A watcher on the `.uiscreen` and its XAML reacts when the file bytes change on disk. A screen that is not modified is reloaded, its undo history is cleared and it reads as saved. A modified screen keeps its unsaved edits, and a message warns once for each external version. A file that cannot be read or parsed leaves the shown document, and the next change is tried. |
+| Reload | Automatic | A watcher on the `.uiscreen` and its XAML reacts when the file bytes change on disk. A screen that is not modified is reloaded, its undo history is cleared and it reads as saved. A modified screen keeps its unsaved edits, and a message warns once for each external version. A file that cannot be read or parsed leaves the shown document, and the next change is tried. Before a save overwrites a XAML or `.uiscreen` file changed since it was loaded, the editor asks `'<path>' changed on disk since it was loaded. Overwrite it?` (Yes / No), one question per screen; No keeps the edits, leaves the file and cancels a close, a quit or a project switch in progress. Under automation and for `project.save`, nothing is asked: the screen is not written and the caller gets an error. |
 
 ## Editable properties
 

@@ -639,7 +639,7 @@ public partial class GameEditor : Game, IObservableUpdate
             item.Submenu.AddButton("New Project", _ => OpenProjectLauncher());
             item.Submenu.AddButton("Open Project", _ => OpenProjectLauncher());
             item.Submenu.AddSeparator();
-            item.Submenu.AddButton("Save", _ => SaveCurrentProject());
+            item.Submenu.AddButton("Save", _ => RequestSaveProject());
             item.Submenu.AddSeparator();
             item.Submenu.AddButton("Build Scripts", _ => RebuildScriptsNow());
             item.Submenu.AddSeparator();
@@ -3118,6 +3118,82 @@ public partial class GameEditor : Game, IObservableUpdate
         action();
     }
 
+    /// <summary>File &gt; Save and Ctrl+S: asks before overwriting the screens another program changed, then saves.
+    /// Under automation nothing is asked, and those screens are refused by their save.</summary>
+    private void RequestSaveProject()
+    {
+        bool canSave = _playModeService?.IsPlaySessionActive != true
+                       && !string.IsNullOrWhiteSpace(EditorProjectSession.CurrentProjectFilePath);
+        if (_automationOptions.HasAutomation || !canSave)
+        {
+            SaveCurrentProject();
+            return;
+        }
+
+        AskBeforeOverwritingScreens(_screenPreviewPanels.Keys, () => SaveCurrentProject());
+    }
+
+    /// <summary>The modified screens of <paramref name="panelIds"/> whose files another program changed.</summary>
+    private List<string> FindScreenConflicts(IEnumerable<string> panelIds)
+    {
+        var conflicts = new List<string>();
+        foreach (string panelId in panelIds)
+        {
+            if (TryGetUIScreenPreviewPanel(panelId, out var previewPanel)
+                && IsScreenDocumentModified(panelId)
+                && previewPanel.HasExternalConflict())
+            {
+                conflicts.Add(panelId);
+            }
+        }
+
+        return conflicts;
+    }
+
+    /// <summary>One question per screen in conflict, then <paramref name="proceed"/>. A "No" leaves the conflict: the
+    /// save that follows refuses that screen, which cancels a close that needed it.</summary>
+    private void AskBeforeOverwritingScreens(IEnumerable<string> panelIds, Action proceed)
+        => AskNextOverwrite(new Queue<string>(FindScreenConflicts(panelIds)), proceed);
+
+    private void AskNextOverwrite(Queue<string> conflicts, Action proceed)
+    {
+        while (conflicts.TryDequeue(out string panelId))
+        {
+            if (!TryGetUIScreenPreviewPanel(panelId, out var previewPanel))
+            {
+                continue;
+            }
+
+            _messageBoxes.AskYesNo("Screen changed on disk",
+                $"'{previewPanel.LoadedSourceXamlPath}' changed on disk since it was loaded. Overwrite it?",
+                overwrite =>
+                {
+                    if (overwrite)
+                    {
+                        previewPanel.AcceptExternalVersion();
+                    }
+
+                    AskNextOverwrite(conflicts, proceed);
+                });
+            return;
+        }
+
+        proceed();
+    }
+
+    /// <summary>Passes the answer of a save question on, asking about the screens to overwrite first when it saves.</summary>
+    private void AnswerAfterOverwriteQuestions(EditorSaveAnswer answer, IEnumerable<string> panelIds,
+        Action<EditorSaveAnswer> answered)
+    {
+        if (answer != EditorSaveAnswer.Save)
+        {
+            answered(answer);
+            return;
+        }
+
+        AskBeforeOverwritingScreens(panelIds, () => answered(answer));
+    }
+
     private bool SaveCurrentProject() =>
         TryPersistWorld(SaveCurrentProjectCore, error => ShowWorldPersistenceError("Save Project", error));
 
@@ -3517,7 +3593,8 @@ public partial class GameEditor : Game, IObservableUpdate
         }
 
         _messageBoxes.AskSave($"Close {document.Kind}", $"Save changes to '{document.Title}' before closing?",
-            answer => answered(ToModifiedScreenCloseAnswer(answer)));
+            answer => AnswerAfterOverwriteQuestions(answer, new[] { panelId },
+                confirmed => answered(ToModifiedScreenCloseAnswer(confirmed))));
     }
 
     private bool TrySaveDocumentBeforeClose(string panelId)
@@ -3598,7 +3675,8 @@ public partial class GameEditor : Game, IObservableUpdate
     {
         string list = string.Join("\n", titles.Select(title => $"- {title}"));
         _messageBoxes.AskSave("Quit", $"Save changes to the modified documents before quitting?\n\n{list}",
-            answer => answered(ToModifiedScreenCloseAnswer(answer)));
+            answer => AnswerAfterOverwriteQuestions(answer, _screenPreviewPanels.Keys,
+                confirmed => answered(ToModifiedScreenCloseAnswer(confirmed))));
     }
 
     /// <summary>Saves every modified document and the world; false, with <paramref name="failureWarning"/> logged, when one is
@@ -3625,7 +3703,8 @@ public partial class GameEditor : Game, IObservableUpdate
     {
         string list = string.Join("\n", titles.Select(title => $"- {title}"));
         _messageBoxes.AskSave("Open Project", $"Save changes to the modified documents before opening another project?\n\n{list}",
-            answer => answered(ToModifiedScreenCloseAnswer(answer)));
+            answer => AnswerAfterOverwriteQuestions(answer, _screenPreviewPanels.Keys,
+                confirmed => answered(ToModifiedScreenCloseAnswer(confirmed))));
     }
 
     /// <summary>Closes every document of the project being left, with a tab or without one (a layout reset leaves documents
@@ -5775,17 +5854,17 @@ public partial class GameEditor : Game, IObservableUpdate
         _messageBoxes.AskSave(
             "Open World",
             $"The current world has unsaved changes.\n\nSave the project before opening '{worldName}'?",
-            answer =>
+            answer => AnswerAfterOverwriteQuestions(answer, _screenPreviewPanels.Keys, confirmed =>
             {
                 _worldOpenQuestionPending = false;
                 var result = ModifiedScreenCloseDecision.ApplyAnswer(
-                    ToModifiedScreenCloseAnswer(answer),
+                    ToModifiedScreenCloseAnswer(confirmed),
                     () => TrySaveProjectAndWorld(worldHistoryContext));
                 if (result.ShouldProceed)
                 {
                     OpenWorldAsset(fullPath, unsavedChangesHandled: true);
                 }
-            });
+            }));
     }
 
     /// <summary>Saves the project and the world, for the Save answer of the questions that would otherwise lose the world's
@@ -8368,7 +8447,7 @@ public partial class GameEditor : Game, IObservableUpdate
             else if (IsShortcutJustPressed(kb, _previousShortcutKeyboardState, Keys.S))
             {
                 // D18: the same save as File > Save, guards included (play mode, no project).
-                SaveCurrentProject();
+                RequestSaveProject();
             }
         }
 
