@@ -894,6 +894,8 @@ internal static class EditorEntityJsonSerializer
         SavePrimitiveComponentFlags(component, node);
         // The id of the SkinnedMesh asset (.model), read back by SkinnedMeshComponent.Load; not the id of its rigged model.
         node.Add("skinned_mesh_id", component.SkinnedMeshAssetId);
+        // Written only when set (ADR-0352), so a component without flipbooks is saved as before.
+        SkinnedMeshTextureFlipbookJsonSerializer.Save(component, node);
     }
 
     internal static void SavePhysicsDefinition(PhysicsDefinition definition, JObject node)
