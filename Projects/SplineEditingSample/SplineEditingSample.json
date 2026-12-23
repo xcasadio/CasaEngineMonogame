@@ -1,0 +1,15 @@
+{
+  "WindowTitle": "Spline Editing Sample",
+  "ProjectName": "SplineEditingSample",
+  "FirstScreenName": "",
+  "AllowUserResizing": true,
+  "IsFixedTimeStep": false,
+  "IsMouseVisible": true,
+  "FirstWorldLoaded": "SplineWorld.world",
+  "GameplayDllName": "",
+  "ExternalToolsDirectory": "ExternalTools",
+  "DebugIsFullScreen": false,
+  "DebugHeight": 540,
+  "DebugWidth": 960,
+  "VSyncEnabled": true
+}

@@ -1,3 +1,4 @@
+using CasaEngine.EditorServices.ViewportHandles;
 using CasaEngine.Framework.Scene.Cameras;
 using GizmoTools;
 using Microsoft.Xna.Framework.Input;
@@ -19,6 +20,56 @@ internal enum ViewportSelectionPick
 internal readonly record struct ViewportSelectionRequest(ViewportSelectionPick Pick, bool AddToSelection, bool RemoveFromSelection)
 {
     public static readonly ViewportSelectionRequest None = new(ViewportSelectionPick.None, false, false);
+}
+
+/// <summary>What Escape does in the viewport, one step per press (ADR-0398).</summary>
+internal enum ViewportEscapeStep
+{
+    None,
+    CancelHandleGesture,
+    DeselectHandle,
+    ClearSelection,
+}
+
+/// <summary>
+/// Keeps the left button away from the viewport tools after a cancelled gesture, until the button is released: the pointer that
+/// still moves must not start again what was cancelled.
+/// </summary>
+internal struct ViewportLeftButtonGate
+{
+    public bool IsClosed { get; private set; }
+
+    public void Close() => IsClosed = true;
+
+    /// <summary>
+    /// The mouse state the tools may read this frame. <paramref name="isBlocked"/> is true from the cancellation to the frame of the
+    /// release, included: that release is not a click either.
+    /// </summary>
+    public MouseState Filter(in MouseState mouseState, out bool isBlocked)
+    {
+        isBlocked = IsClosed;
+        if (!IsClosed)
+        {
+            return mouseState;
+        }
+
+        if (mouseState.LeftButton == ButtonState.Released)
+        {
+            IsClosed = false;
+            return mouseState;
+        }
+
+        return new MouseState(
+            mouseState.X,
+            mouseState.Y,
+            mouseState.ScrollWheelValue,
+            ButtonState.Released,
+            mouseState.MiddleButton,
+            mouseState.RightButton,
+            mouseState.XButton1,
+            mouseState.XButton2,
+            mouseState.HorizontalScrollWheelValue);
+    }
 }
 
 /// <summary>
@@ -103,6 +154,70 @@ internal static class EditorViewportGizmoInput
         bool shiftHeld = keyboard.IsKeyDown(Keys.LeftShift) || keyboard.IsKeyDown(Keys.RightShift);
         return new ViewportSelectionRequest(ViewportSelectionPick.OnClickRelease, controlHeld || shiftHeld, false);
     }
+
+    /// <summary>
+    /// The mode key once a handle is selected: a handle only moves, so E, R and 4 are ignored.
+    /// </summary>
+    public static GizmoMode? KeepHandleMode(GizmoMode? requestedMode, bool isHandleSelected)
+        => isHandleSelected && requestedMode != GizmoMode.Translate ? null : requestedMode;
+
+    /// <summary>What a new press of Escape does: cancel the drag of a handle, else deselect the handle, else clear the selection.</summary>
+    public static ViewportEscapeStep ReadEscape(
+        in KeyboardState current,
+        in KeyboardState previous,
+        bool isKeyboardFocused,
+        bool isHandleGestureOpen,
+        bool isHandleSelected,
+        bool allowSelectionPicking)
+    {
+        if (!isKeyboardFocused || !IsNewKeyPress(current, previous, Keys.Escape))
+        {
+            return ViewportEscapeStep.None;
+        }
+
+        if (isHandleGestureOpen)
+        {
+            return ViewportEscapeStep.CancelHandleGesture;
+        }
+
+        if (isHandleSelected)
+        {
+            return ViewportEscapeStep.DeselectHandle;
+        }
+
+        return allowSelectionPicking ? ViewportEscapeStep.ClearSelection : ViewportEscapeStep.None;
+    }
+
+    /// <summary>
+    /// The action asked on the selected handle by a new press of Delete or Insert, or null. A key held acts once, and nothing is
+    /// read while a handle is dragged.
+    /// </summary>
+    public static string ReadHandleAction(
+        in KeyboardState current,
+        in KeyboardState previous,
+        bool isKeyboardFocused,
+        bool isHandleSelected,
+        bool isHandleGestureOpen)
+    {
+        if (!isKeyboardFocused || !isHandleSelected || isHandleGestureOpen)
+        {
+            return null;
+        }
+
+        if (IsNewKeyPress(current, previous, Keys.Delete))
+        {
+            return ViewportHandleAction.DeleteId;
+        }
+
+        return IsNewKeyPress(current, previous, Keys.Insert) ? ViewportHandleAction.InsertAfterId : null;
+    }
+
+    /// <summary>
+    /// True while the Delete key belongs to the handles: from its press with a handle selected to its release, even when the handle
+    /// is gone meanwhile. The entity is not deleted then.
+    /// </summary>
+    public static bool KeepsDeleteForHandles(in KeyboardState current, bool wasKept, bool isHandleSelected)
+        => current.IsKeyDown(Keys.Delete) && (wasKept || isHandleSelected);
 
     private static bool IsNewKeyPress(in KeyboardState current, in KeyboardState previous, Keys key)
     {

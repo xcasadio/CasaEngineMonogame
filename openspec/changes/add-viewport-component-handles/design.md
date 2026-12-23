@@ -253,7 +253,7 @@ Cette règle unique évite d'enregistrer une position que l'utilisateur n'a pas 
 - **Points** : poignées `point`. La position locale est convertie avec `SplineComponent.WorldMatrixWithScale`, l'écart avec son inverse. Une matrice non inversible (échelle nulle) rend les poignées non déplaçables.
 - **Ligne** : 16 segments par tronçon, moins si le total dépasse 8 192 lignes. Une plage nommée est tracée en `Highlight`.
 - **Tangentes** : poignées `tangent_in` et `tangent_out`, seulement pour le point sélectionné et seulement en mode `Bezier`. E1 laisse à l'outil le lien entre les deux côtés. Si les deux tangentes sont opposées au début du geste (à 0,1 degré près), tirer l'une tourne l'autre, qui garde sa longueur. Sinon, elles sont indépendantes. Un champ de l'inspecteur ne change qu'un côté : c'est ainsi qu'on brise le lien. L'action `align_tangents` le rétablit.
-- **Passage en Bézier** : si toutes les tangentes sont nulles, l'outil appelle `ComputeSmoothTangents` dans la même entrée. La forme ne saute pas.
+- **Passage en Bézier** : en venant de Catmull-Rom, si toutes les tangentes sont nulles, l'outil appelle `ComputeSmoothTangents` dans la même entrée. En venant du mode linéaire, il laisse les tangentes nulles : les tronçons restent droits. La forme ne saute pas.
 - **Marqueurs** : poignées `marker`, de style secondaire. E1 y range les repères à position libre, par exemple les largeurs et les tunnels des pistes d'origine. Sans elles, ces pistes ne seraient pas entièrement modifiables. Leur ordre a un sens : `insert_after` place le nouveau marqueur juste après le marqueur choisi, avec `AddMarker` puis des `SetMarker`.
 - **Édition** : `BeginEdit` ouvre une `SplineEditSession`, `EndEdit` appelle `Commit` ou `Cancel`. Un état est un `Clone()`, comparé par `ContentEquals` et remis par `CopyFrom`. `Version` vient de `SplineComponent.Revision`.
 - **`RuntimeSpline`** : elle passe avant l'asset et n'est pas enregistrée. Si elle est posée, la courbe est affichée, mais rien n'est modifiable.
@@ -308,7 +308,7 @@ E2 utilise le contrat et le registre de la décision 1, à travers une façade p
 
 **G2 `convert-tracks-to-splines`**
 
-1. Lire `Revision` et `IsEditing` dans le tick de l'entité, jamais dans `Changed`. Édition ouverte : aperçu léger. Édition fermée : reconstruction complète (décision 5, « Ordre exact »).
+1. Lire `Revision` et `IsEditing` dans le tick de l'entité, jamais dans `Changed`. Reconstruire si `Revision` a changé, ou si la dernière construction était un aperçu et que l'édition est fermée : sans ce second cas, un aperçu pourrait rester (décision 7 de `add-spline-asset`). Édition ouverte : aperçu léger. Édition fermée : reconstruction complète (décision 5, « Ordre exact »).
 2. Créer et retirer les entités générées sans passer par `EditorHistoryService` : une commande ajouterait une entrée et viderait la liste « rétablir ».
 3. Ne pas remplacer le composant de courbe ni son entité : cela abandonnerait un geste et ferait tomber la sous-sélection.
 

@@ -55,25 +55,28 @@ E1 désigne le changement `add-spline-asset`. Ses tâches 1.2, 2.1 et 2.3 suffis
 
 ## A. Contrat
 
-- [ ] ⏳ A.1 Ajouter le contrat et le registre de `design.md`, décision 1, et la classe vide `BuiltInViewportHandleProviders`.
+- [x] ✅ A.1 Ajouter le contrat et le registre de `design.md`, décision 1, et la classe vide `BuiltInViewportHandleProviders`.
   - Dépend de : rien.
   - Fichiers : `CasaEngine.EditorServices/ViewportHandles/*.cs` (nouveaux), `CasaEngine.Editor/ViewportHandles/BuiltInViewportHandleProviders.cs` (nouveau), `CasaEngine.Tests/Editor/ViewportHandles/ViewportHandleProviderRegistryTests.cs`, `CasaEngine.Tests/Editor/ViewportHandles/FakeHandleProvider.cs`.
   - Validation : build ; tests du registre : type exact, type de base le plus proche, double enregistrement refusé, retrait, événement `Changed`.
   - Commit : `feat(editor): add the viewport handle provider contract and registry`
-- [ ] ⏳ A.2 Écrire l'ADR-0398 : contrat dans les services d'édition, une entrée par geste, seul le relâchement valide, asset partagé écrit avec le projet.
+  > Validation (2026-12-23) : build de `CasaEngine.Editor.MonoGame.sln` et de `CasaEngine.Tests` sans erreur ; 7 tests du registre réussis. `BuiltInViewportHandleProviders` a une méthode `RegisterAll` vide, que G.1 remplit et que E.3 appelle.
+- [x] ✅ A.2 Écrire l'ADR-0398 : contrat dans les services d'édition, une entrée par geste, seul le relâchement valide, asset partagé écrit avec le projet.
   - Dépend de : A.1.
   - Fichiers : `docs/decisions/0398-viewport-component-handles.md`, `docs/decisions/README.md`.
   - Validation : `bash Tools/check-docs.sh --strict`.
   - Commit : `docs(decisions): record the viewport component handles contract`
+  > Validation (2026-12-23) : `bash Tools/check-docs.sh --strict` sort en 1 avec 19 lignes `MISSING-DOC`, et rien d'autre : ce sont des documents prévus par les quatre changements (courbes, plugins, instance de jeu, poignées), cités avant d'être écrits. Aucune ne vient de l'ADR ni de l'index. Le contrôle ne sortira en 0 qu'après ces documents, dont ceux de I.2.
 
 ## B. Historique et session
 
-- [ ] ⏳ B.1 Ajouter l'édition interactive à `EditorHistoryService` (décision 6) et appliquer la règle à `StepHistory`.
+- [x] ✅ B.1 Ajouter l'édition interactive à `EditorHistoryService` (décision 6) et appliquer la règle à `StepHistory`.
   - Dépend de : A.1.
   - Fichiers : `CasaEngine.Editor/History/EditorHistoryService.cs`, `CasaEngine.Editor/History/IEditorInteractiveEdit.cs`, `CasaEngine.Editor/Remote/EditorRemoteEditCommands.cs`, `CasaEngine.Tests/Editor/ViewportHandles/InteractiveEditTests.cs`, `docs/editor/editor-history.md`.
   - Validation : build ; tests : `Execute`, `Clear` et la suspension abandonnent puis continuent ; `Undo`, `Redo` et `history.undo` abandonnent sans dépiler ; sans édition ouverte, rien ne change. Tests existants : `FullyQualifiedName~EditorRemoteEditCommandsTests|FullyQualifiedName~EditorDirtyStateServiceTests|FullyQualifiedName~SliderGestureTests`.
   - Commit : `feat(editor): let the history cancel an open interactive edit`
-- [ ] ⏳ B.2 Ajouter la sous-sélection, la session et la commande d'historique (décisions 2 et 5), avec la modification ponctuelle.
+  > Validation (2026-12-23) : builds sans erreur ; 105 tests réussis (dossier `ViewportHandles`, `EditorRemoteEditCommandsTests`, `EditorDirtyStateServiceTests`, `SliderGestureTests`). Quand `history.undo` ou `history.redo` ne fait qu'abandonner le geste, la réponse est `done: false, cancelled_edit: true`.
+- [x] ✅ B.2 Ajouter la sous-sélection, la session et la commande d'historique (décisions 2 et 5), avec la modification ponctuelle.
   - Dépend de : B.1, D.1.
   - Fichiers : `CasaEngine.Editor/ViewportHandles/ViewportHandleSelection.cs`, `ViewportHandleEditSession.cs`, `ViewportHandleEditCommand.cs`, `CasaEngine.Tests/Editor/ViewportHandles/ViewportHandleEditSessionTests.cs`, `ViewportHandleSelectionTests.cs`.
   - Validation : build ; tests avec le fournisseur factice, sans carte graphique :
@@ -85,35 +88,40 @@ E1 désigne le changement `add-spline-asset`. Ses tâches 1.2, 2.1 et 2.3 suffis
     - exception du fournisseur : geste abandonné, une ligne de journal ;
     - chaque règle de maintien et de chute de la sous-sélection.
   - Commit : `feat(editor): add the viewport handle edit session and sub-selection`
+  > Validation (2026-12-23) : builds sans erreur ; 64 tests réussis dans le dossier `ViewportHandles`, avec le fournisseur factice.
 
 ## C. Choix et affichage
 
-- [ ] ⏳ C.1 Ajouter le choix à l'écran et la règle de disponibilité (décisions 4 et 7), en calcul pur.
+- [x] ✅ C.1 Ajouter le choix à l'écran et la règle de disponibilité (décisions 4 et 7), en calcul pur.
   - Dépend de : A.1.
   - Fichiers : `CasaEngine.Editor/ViewportHandles/ViewportHandlePicker.cs`, `ViewportHandleRules.cs`, `CasaEngine.Tests/Editor/ViewportHandles/ViewportHandlePickerTests.cs`, `ViewportHandleRulesTests.cs`.
   - Validation : build ; tests : rayon, plus proche du pointeur, égalité, derrière la caméra, hors de la vue, vue 2D, Play, aperçu, pilotage, aucune allocation.
   - Commit : `feat(editor): pick viewport handles in screen space`
-- [ ] ⏳ C.2 Ajouter la collecte et le dessin des poignées et des lignes (décision 7).
+  > Validation (2026-12-23) : builds sans erreur ; 100 tests réussis dans le dossier `ViewportHandles`, lancés avec C.2.
+- [x] ✅ C.2 Ajouter la collecte et le dessin des poignées et des lignes (décision 7).
   - Dépend de : A.1.
   - Fichiers : `CasaEngine.Editor/Runtime/Overlays/EditorHandleOverlayCollector.cs`, `EditorHandleOverlayRenderer.cs`, `CasaEngine.Tests/Editor/ViewportHandles/HandleOverlayTests.cs`.
   - Validation : build ; tests : sélection d'entité ou de composant, pas de nouvelle collecte sans changement, limite de lignes, marqueurs de taille fixe, aucune allocation sur 120 images stables ; un `[GpuFact]` vérifie que l'état graphique est rendu.
   - Commit : `feat(editor): draw the handles of the selected component`
+  > Validation (2026-12-23) : builds sans erreur ; 100 tests réussis dans le dossier `ViewportHandles`, lancés avec C.1, test graphique compris.
 
 ## D. Asset partagé à sauver
 
-- [ ] ⏳ D.1 Ajouter `PendingSharedAssetEdits` (décision 8), avec une instance `Current`, un constructeur interne pour les tests et la liste lisible `GetModifiedAssets()` (identifiant et nom). La tâche 4.4 de E2 lit cette liste.
+- [x] ✅ D.1 Ajouter `PendingSharedAssetEdits` (décision 8), avec une instance `Current`, un constructeur interne pour les tests et la liste lisible `GetModifiedAssets()` (identifiant et nom). La tâche 4.4 de E2 lit cette liste.
   - Dépend de : A.1.
   - Fichiers : `CasaEngine.Editor/ViewportHandles/PendingSharedAssetEdits.cs`, `CasaEngine.Tests/Editor/ViewportHandles/PendingSharedAssetEditsTests.cs`.
   - Validation : build ; tests sur le modèle de `PendingGameModeEditsTests` : écriture, contenu revenu à l'original non écrit, sauver puis annuler puis sauver, fichier en lecture seule, abandon, prise sur l'instance, fournisseur retiré avec un asset à sauver ; liste : deux assets donnent deux noms, un asset sauvé, revenu à l'original ou en cours de geste n'y est pas.
   - Commit : `feat(editor): track shared assets edited from the world viewport`
+  > Validation (2026-12-23) : builds sans erreur ; 13 tests de `PendingSharedAssetEditsTests` réussis. `ReleaseUnmodified()` retire les inscriptions sans différence, à appeler quand un rechargement est permis (décision 8). Le fichier est écrit avec la source `WorldInspector`, comme les modes de jeu.
 
 ## E. Branchement
 
-- [ ] ⏳ E.1 Brancher la poignée sélectionnée sur le gizmo : objet déplaçable hors de la liste cliquable, mode déplacement imposé, ordre du choix, Échap par étapes, attente du relâchement après un abandon, Suppr et Inser une fois par appui (décisions 3, 4, 6 et 9).
+- [x] ✅ E.1 Brancher la poignée sélectionnée sur le gizmo : objet déplaçable hors de la liste cliquable, mode déplacement imposé, ordre du choix, Échap par étapes, attente du relâchement après un abandon, Suppr et Inser une fois par appui (décisions 3, 4, 6 et 9).
   - Dépend de : B.2, C.1.
   - Fichiers : `CasaEngine.Editor/Runtime/EditorViewportGizmoController.cs`, `CasaEngine.Editor/Runtime/EditorViewportGizmoInput.cs`, `CasaEngine.Editor/ViewportHandles/ViewportHandleTransformable.cs`, `CasaEngine.Tests/Editor/ViewportHandles/ViewportHandleInputTests.cs`.
   - Validation : build ; tests des règles de clavier et d'abandon ; tests existants `FullyQualifiedName~EditorViewportGizmoInputTests|FullyQualifiedName~HiddenEntitiesViewTests|FullyQualifiedName~GizmoRayTests`.
   - Commit : `feat(editor): move the selected handle with the viewport gizmo`
+  > Validation (2026-12-23) : builds sans erreur ; 161 tests réussis (dossier `ViewportHandles` et les trois classes existantes). Le geste avec une souris simulée est testé en E.4, pas ici. Écarts : interface `IViewportHandleSource` en plus, que le contrôleur de E.2 implémente ; constantes `InsertAfterId` et `DeleteId` dans `ViewportHandle.cs` ; méthode publique `Gizmo.ResetDrag()` dans `GizmoTool`, car le gizmo garde le dernier point et le reste d'accrochage du geste précédent. Ce défaut existe aussi pour les entités ; il n'est pas corrigé ici.
 - [ ] ⏳ E.2 Brancher la vue principale : disponibilité, cible de la sélection, affichage, sous-sélection gardée aux rafraîchissements et à l'ajout d'entités, délai d'un geste distant, lignes « Handles » et « Selected handle » dans `GetAutomationStateSnapshot`.
   - Dépend de : E.1, C.2, E2 4.4.
   - Fichiers : `CasaEngine.Editor/Controls/WorldViewportPanel.cs`, `CasaEngine.Editor/ViewportHandles/ViewportHandleController.cs`, `CasaEngine.Tests/Editor/ViewportHandles/ViewportHandleControllerTests.cs`.
@@ -133,11 +141,12 @@ E1 désigne le changement `add-spline-asset`. Ses tâches 1.2, 2.1 et 2.3 suffis
 
 ## F. Commandes distantes
 
-- [ ] ⏳ F.1 Écrire les six commandes de la décision 11 contre une petite interface `IEditorRemoteHandleHost`, sans les brancher.
+- [x] ✅ F.1 Écrire les six commandes de la décision 11 contre une petite interface `IEditorRemoteHandleHost`, sans les brancher.
   - Dépend de : A.1.
   - Fichiers : `CasaEngine.Editor/Remote/EditorRemoteHandleCommands.cs`, `CasaEngine.Editor/Remote/IEditorRemoteHandleHost.cs`, `CasaEngine.Tests/Editor/Remote/EditorRemoteHandleCommandsTests.cs`.
   - Validation : build ; tests avec un hôte factice : réponses, arguments manquants ou en trop, `position` et `delta` ensemble refusés, nombre non fini refusé, geste absent, refus pendant Play.
   - Commit : `feat(editor): add remote commands for viewport handles`
+  > Validation (2026-12-23) : builds sans erreur ; 30 tests de `EditorRemoteHandleCommandsTests` réussis avec un hôte factice. Les commandes ne sont pas encore branchées (F.2). Un argument inconnu est refusé.
 - [ ] ⏳ F.2 Brancher les commandes dans l'éditeur et mettre à jour leur document (55 commandes deviennent 61, si E2 et E4 n'en ont pas ajouté avant).
   - Dépend de : F.1, E.3. E4 5.6 attend cette tâche.
   - Fichiers : `CasaEngine.Editor/Remote/EditorRemoteControl.cs`, `CasaEngine.Editor/GameEditor.Remote.cs`, `docs/editor/editor-remote-control.md`, `docs/architecture/remote-control-and-automation.md`.
@@ -146,58 +155,67 @@ E1 désigne le changement `add-spline-asset`. Ses tâches 1.2, 2.1 et 2.3 suffis
 
 ## G. Outil de courbe (attend E1)
 
-- [ ] ⏳ G.1 Écrire le fournisseur de courbe : points, ligne, plages colorées, déplacement, états, asset partagé. Créer les fichiers partiels de G.2, G.3 et G.4 avec des réponses vides, et diriger chaque action vers l'un d'eux selon la poignée choisie. L'enregistrer dans `BuiltInViewportHandleProviders`.
+- [x] ✅ G.1 Écrire le fournisseur de courbe : points, ligne, plages colorées, déplacement, états, asset partagé. Créer les fichiers partiels de G.2, G.3 et G.4 avec des réponses vides, et diriger chaque action vers l'un d'eux selon la poignée choisie. L'enregistrer dans `BuiltInViewportHandleProviders`.
   - Dépend de : A.1, E1 (types, composant, notifications, écrivain).
   - Fichiers : `CasaEngine.Editor/ViewportHandles/Splines/SplineHandleProvider.cs`, `SplineHandleTarget.cs`, `SplineHandleState.cs`, `SplineHandleTarget.Actions.cs`, `SplineHandleTarget.Tangents.cs`, `SplineHandleTarget.Markers.cs`, `CasaEngine.Editor/ViewportHandles/BuiltInViewportHandleProviders.cs`, `CasaEngine.Tests/Editor/ViewportHandles/SplineHandleTargetTests.cs`.
   - Validation : build ; tests : composant déplacé, tourné et mis à l'échelle ; bits gardés sur les axes non touchés ; échelle nulle ; composant sans courbe ; une seule fin d'édition vue par un consommateur ; `RuntimeSpline` posée, rien n'est modifiable ; deux composants sur la même courbe.
   - Commit : `feat(editor): edit spline points through viewport handles`
-- [ ] ⏳ G.2 Ajouter insérer, supprimer, ouvrir et fermer.
+  > Validation (2026-12-23) : builds sans erreur ; 123 tests réussis dans le dossier `ViewportHandles`, dont 11 nouveaux sans carte graphique. `chantier/add-spline-asset` est fusionnée jusqu'à la longueur d'arc. Fichier de test en plus : `SplineHandleScene.cs`, partagé par G.2 à G.4. Une plage plus courte qu'une ligne colore la ligne qui contient son début.
+- [x] ✅ G.2 Ajouter insérer, supprimer, ouvrir et fermer.
   - Dépend de : G.1.
   - Fichiers : `SplineHandleTarget.Actions.cs`, `CasaEngine.Tests/Editor/ViewportHandles/SplineHandleActionsTests.cs`.
   - Validation : build ; tests : chaque scénario de la spec, courbe ouverte et fermée, dernier point, canaux et plages rendus au bit près par l'annulation.
   - Commit : `feat(editor): insert, delete and close spline points`
-- [ ] ⏳ G.3 Ajouter les tangentes et l'action `align_tangents` (décision 9).
+  > Validation (2026-12-23) : builds sans erreur ; 156 tests réussis dans le dossier `ViewportHandles`. Après un point supprimé, le point d'avant est choisi : Inser puis Suppr revient au départ. Au bout d'une courbe ouverte en Bézier, le nouveau point reçoit des tangentes d'un tiers du pas.
+- [x] ✅ G.3 Ajouter les tangentes et l'action `align_tangents` (décision 9).
   - Dépend de : G.1.
   - Fichiers : `SplineHandleTarget.Tangents.cs`, `CasaEngine.Tests/Editor/ViewportHandles/SplineTangentHandlesTests.cs`.
   - Validation : build ; tests : aucune hors Bézier, déplacement d'une tangente sans bouger le point, tangentes opposées ou brisées, `align_tangents`, annulation.
   - Commit : `feat(editor): edit spline tangents through viewport handles`
-- [ ] ⏳ G.4 Ajouter les poignées de marqueurs : déplacer, insérer après, supprimer.
+  > Validation (2026-12-23) : builds sans erreur ; 141 tests réussis dans le dossier `ViewportHandles`, lancés avec G.4. `align_tangents` : la tangente choisie garde sa place, la sortante si le point est choisi ; une tangente nulle prend l'opposé de l'autre ; deux tangentes nulles sont refusées avec la raison. Les tangentes sans effet, aux bouts d'une courbe ouverte, sont affichées aussi.
+- [x] ✅ G.4 Ajouter les poignées de marqueurs : déplacer, insérer après, supprimer.
   - Dépend de : G.1.
   - Fichiers : `SplineHandleTarget.Markers.cs`, `CasaEngine.Tests/Editor/ViewportHandles/SplineMarkerHandlesTests.cs`.
   - Validation : build ; tests : points inchangés au bit près, ordre conservé après insertion et suppression, annulation.
   - Commit : `feat(editor): edit spline markers through viewport handles`
+  > Validation (2026-12-23) : builds sans erreur ; 141 tests réussis dans le dossier `ViewportHandles`, lancés avec G.3. Le nouveau marqueur est une copie du marqueur choisi, à mi-chemin du suivant ; après le dernier, il continue du même pas. Une suppression choisit le marqueur d'avant.
 
 ## H. Inspecteur de courbe (attend E1)
 
-- [ ] ⏳ H.1 Ajouter `SplineComponentEditor` : courbe, nombre d'utilisations, point sélectionné, boutons d'action, lecture seule hors du monde, `NeedsRebuild`. Le changement de mode vers Bézier suit la décision 9. Créer les fichiers partiels de H.2, H.3 et H.4 avec des sections vides.
+- [x] ✅ H.1 Ajouter `SplineComponentEditor` : courbe, nombre d'utilisations, point sélectionné, boutons d'action, lecture seule hors du monde, `NeedsRebuild`. Le changement de mode vers Bézier suit la décision 9. Créer les fichiers partiels de H.2, H.3 et H.4 avec des sections vides.
   - Dépend de : B.2, D.1, G.1.
   - Fichiers : `CasaEngine.Editor/Controls/ComponentEditors/SplineComponentEditor.cs`, `SplineComponentEditor.Channels.cs`, `SplineComponentEditor.Ranges.cs`, `SplineComponentEditor.Markers.cs`, `ComponentEditorBase.cs`, `ComponentEditorRegistry.cs`, `CasaEngine.Editor/Controls/EntityDetailsPanel.cs`, `CasaEngine.Tests/Editor/Inspector/SplineComponentEditorTests.cs`.
   - Attention : E2 modifie aussi `ComponentEditorRegistry.cs`. Ici, une seule ligne.
   - Validation : build ; tests : une entrée par champ validé, lignes refaites après une insertion ou un changement de poignée, lecture seule dans l'éditeur d'entité, compte des utilisations, passage en Bézier sans changer la forme ; `FullyQualifiedName~CasaEngine.Tests.Editor.Inspector.`.
   - Commit : `feat(editor): add the spline section to the inspector`
-- [ ] ⏳ H.2 Éditer les canaux : valeur à chaque point, nom, ajout et suppression d'un canal.
+  > Validation (2026-12-23) : builds sans erreur ; 407 tests réussis (dossiers `ViewportHandles` et `Inspector`, 11 tests de `SplineComponentEditorTests`), lancés avec H.2 à H.4. Écarts : `EditorHandleOverlayCollector.AddComponents` devient interne, pour compter aussi les composants racines ; `SplineHandleScene` sait utiliser l'état global de l'éditeur. Précision de la décision 9 : `ComputeSmoothTangents` n'est appelée qu'en venant de Catmull-Rom ; une courbe linéaire garde sa forme avec des tangentes nulles. Une action refusée affiche sa raison sous la ligne « Points ». Panneau non essayé dans l'éditeur lancé (I.4).
+- [x] ✅ H.2 Éditer les canaux : valeur à chaque point, nom, ajout et suppression d'un canal.
   - Dépend de : H.1.
   - Fichiers : `SplineComponentEditor.Channels.cs`, `CasaEngine.Tests/Editor/Inspector/SplineChannelRowsTests.cs`.
   - Validation : build ; tests : modifier, ajouter, supprimer, valeur refusée, annuler au bit près.
   - Commit : `feat(editor): edit spline channels in the inspector`
-- [ ] ⏳ H.3 Éditer les plages : début, fin, nom, ajout, suppression.
+  > Validation (2026-12-23) : 407 tests réussis dans les dossiers `ViewportHandles` et `Inspector`, dont 6 pour les canaux. Fichier de test en plus : `SplineEditorScene.cs`, partagé par H.2 à H.4.
+- [x] ✅ H.3 Éditer les plages : début, fin, nom, ajout, suppression.
   - Dépend de : H.1.
   - Fichiers : `SplineComponentEditor.Ranges.cs`, `CasaEngine.Tests/Editor/Inspector/SplineRangeRowsTests.cs`.
   - Validation : build ; tests : modifier, ajouter, supprimer, plage refusée, plage qui passe par la jonction d'une courbe fermée.
   - Commit : `feat(editor): edit spline ranges in the inspector`
-- [ ] ⏳ H.4 Éditer les marqueurs : nom, position, valeur, ajout, suppression.
+  > Validation (2026-12-23) : 407 tests réussis dans les dossiers `ViewportHandles` et `Inspector`, dont 6 pour les plages.
+- [x] ✅ H.4 Éditer les marqueurs : nom, position, valeur, ajout, suppression.
   - Dépend de : H.1.
   - Fichiers : `SplineComponentEditor.Markers.cs`, `CasaEngine.Tests/Editor/Inspector/SplineMarkerRowsTests.cs`.
   - Validation : build ; tests : modifier, ajouter le premier marqueur, supprimer, valeur refusée, annuler au bit près.
   - Commit : `feat(editor): edit spline markers in the inspector`
+  > Validation (2026-12-23) : 407 tests réussis dans les dossiers `ViewportHandles` et `Inspector`, dont 4 pour les marqueurs.
 
 ## I. Exemple, documents et essais
 
-- [ ] ⏳ I.1 Créer `Projects/SplineEditingSample` : un monde avec une courbe fermée de huit points, un canal `width`, une plage `tunnel`, deux marqueurs, et deux entités qui partagent cette courbe. La seconde est tournée et mise à l'échelle. Aucun code de jeu.
+- [ ] 🧪 I.1 Créer `Projects/SplineEditingSample` : un monde avec une courbe fermée de huit points, un canal `width`, une plage `tunnel`, deux marqueurs, et deux entités qui partagent cette courbe. La seconde est tournée et mise à l'échelle. Aucun code de jeu.
   - Dépend de : E1, G.1.
   - Fichiers : `Projects/SplineEditingSample/`, `docs/engine/demos-and-samples.md`.
   - Validation : le projet s'ouvre dans l'éditeur sans avertissement ; les deux courbes sont visibles une fois sélectionnées, donc après E.3.
   - Commit : `feat(samples): add a spline editing sample project`
+  > Validation (2026-12-23) : le projet s'ouvre dans l'éditeur sur une copie, sans avertissement ni erreur dans `logs.read` ; les deux entités ont leur composant de courbe ; Play puis Stop passent. Il reste à voir les deux courbes sélectionnées dans la vue, possible après E.3. Une troisième entité porte une caméra, pour Play. Le lien vers `docs/engine/splines.md` sera mis quand E1 aura écrit ce document.
 - [ ] ⏳ I.2 Écrire le guide de l'éditeur et le document d'architecture, avec un exemple complet de fournisseur, le scénario I.4 et les limites. Prendre les deux captures.
   - Dépend de : E.4, F.2, G.2, G.3, G.4, H.2, H.3, H.4, I.1.
   - Fichiers : `docs/editor/viewport-component-handles.md`, `docs/architecture/viewport-component-handles.md`, `docs/editor/world-editing.md`, `docs/editor/README.md`, `docs/architecture/README.md`, `docs/images/README.md`, `docs/images/editor/`, `docs/documentation-coverage.md` (ligne S29), `Projects/SplineEditingSample/README.md`.
