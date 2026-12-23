@@ -1,40 +1,41 @@
-# Base générique réutilisable pour les timelines CasaEngine
+# Reusable generic base for CasaEngine timelines
 
 > **Status:** Partial
-> **Verified against:** `37f17913f`
+> **Verified against:** `76fcbb6ca`
+> **Verification:** code, build, tests, manual check missing
 > **Summary:** The generic timeline control (tracks, items with a duration and a kind, edit policy, adapter, renderer, playback hook) used by the Animation2D editor and the Cutscene Timeline panel; the unbuilt parts are in the design notes.
-> **Code:** `CasaEngine.Editor/Controls/Timeline/` (`TimelineControl`, `TimelineModel`), `Animation2dTimelineControl`, `CutsceneTimelinePanel`
+> **Code:** `CasaEngine.Editor/Controls/Timeline/` (`TimelineControl`, `TimelineModel`), `Animation2dTimelineControl`, `CutsceneTimelinePanel`, `Controls/Cutscenes/CutsceneTimelineControl`
 
-Ce qui était prévu et que le code ne contient pas (propriétés de piste, adapters par domaine, contrôleurs de playback de cutscene, modes de snap `Markers` et `Items`, extraction vers MGUI) est dans [timeline-generic-design-notes.md](timeline-generic-design-notes.md). Décisions : voir [ADR-0014](../decisions/0014-generic-timeline-base-for-the-editor.md) et [ADR-0135](../decisions/0135-the-cutscene-editor-previews-in-an-isolated-world-and-projects-the-tree-on-a-timeline.md) (qui remplace la décision 2 de l'ADR-0014).
+What was planned and the code does not contain (track properties, per-domain adapters, cutscene playback controllers, `Markers` and `Items` snap modes, extraction to MGUI) is in [timeline-generic-design-notes.md](timeline-generic-design-notes.md). Decisions: see [ADR-0014](../decisions/0014-generic-timeline-base-for-the-editor.md) and [ADR-0135](../decisions/0135-the-cutscene-editor-previews-in-an-isolated-world-and-projects-the-tree-on-a-timeline.md) (which replaces decision 2 of ADR-0014). The place of the control in the shell is in [editor-shell.md](../architecture/editor-shell.md); the layout and hit-test internals are in [timeline_control_architecture.md](timeline_control_architecture.md).
 
-## Principe
+## Principle
 
-Le même contrôle, `TimelineControl` (namespace `CasaEngine.Editor.Controls.Timeline`, dossier `CasaEngine.Editor/Controls/Timeline/`), sert à plusieurs éditeurs. Il manipule deux concepts :
+The same control, `TimelineControl` (namespace `CasaEngine.Editor.Controls.Timeline`, folder `CasaEngine.Editor/Controls/Timeline/`), serves several editors. It is an `internal` class derived from `MGGrid`. It handles two concepts:
 
 ```text
-Track = ligne horizontale de la timeline
-Item  = élément placé sur une track à un moment donné
+Track = a horizontal line of the timeline
+Item  = an element placed on a track at a given time
 ```
 
-Le modèle est non générique en C# (pas de `TimelineControl<T>`) : chaque item peut référencer l'objet métier d'origine par `object? Source` (les pistes n'ont pas de `Source`), ce qui évite de propager des paramètres de type dans le contrôle.
+The model is not generic in C# (no `TimelineControl<T>`): each item can reference its business object through `object? Source` (tracks have no `Source`), which avoids spreading type parameters through the control.
 
-Deux consommateurs existent :
+Two consumers exist:
 
-| Consommateur | Fichier | Mode |
+| Consumer | File | Mode |
 |---|---|---|
-| Éditeur Animation2D | `Animation2dTimelineControl.cs`, `Animation2dTimelinePanel.cs`, `Animation2dAssetInspectorPanel.cs` | Items instantanés, édition par événements |
-| Panneau Cutscene Timeline | `CutsceneTimelinePanel.cs`, `Cutscenes/CutsceneTimelineItemRenderer.cs`, `Cutscenes/CutsceneTimelineEditPolicy.cs` | Projection de l'arbre d'actions, sans `Adapter` (voir [cutscene-editor.md](cutscene-editor.md), ADR-0137) |
+| Animation2D editor | `Animation2dTimelineControl.cs` (derives from `TimelineControl`), `Animation2dTimelinePanel.cs`, `Animation2dAssetInspectorPanel.cs` | Instant items, editing by events |
+| Cutscene Timeline panel | `CutsceneTimelinePanel.cs` builds a `CutsceneTimelineControl` (`Controls/Cutscenes/CutsceneTimelineControl.cs`, derives from `TimelineControl`, adds the navigation keys), with `Cutscenes/CutsceneTimelineItemRenderer.cs` and `Cutscenes/CutsceneTimelineEditPolicy.cs` | Projection of the action tree, no `Adapter` (see [cutscene-editor.md](cutscene-editor.md), ADR-0137) |
 
-Il n'existe pas de timeline audio ni de timeline gameplay. Le modèle cutscene réel est un arbre d'actions (`CutsceneAsset.RootAction`), pas une liste plate : la timeline cutscene en est une projection, jamais la source de vérité.
+There is no audio timeline and no gameplay timeline. The real cutscene model is a tree of actions (`CutsceneAsset.RootAction`), not a flat list: the cutscene timeline is a projection of it, never the source of truth.
 
-## Modèle
+## Model
 
-Fichier `TimelineModel.cs` (types `public sealed`).
+File `TimelineModel.cs` (types `public sealed`).
 
 ```csharp
 public sealed class TimelineModel
 {
-    public float DurationSeconds { get; set; }                       // 0 par défaut
+    public float DurationSeconds { get; set; }                       // 0 by default
     public TimelineTimeUnit TimeUnit { get; set; } = TimelineTimeUnit.Seconds;   // Seconds | Frames
     public float FrameRate { get; set; } = 60f;
     public List<TimelineTrack> Tracks { get; }
@@ -42,30 +43,30 @@ public sealed class TimelineModel
 }
 ```
 
-`TimeUnit` et `FrameRate` ne servent qu'à l'affichage de la règle (`TimelineTickCalculator.FormatTimeLabel`, appelé par `TimelineRuler`) ; le temps est toujours stocké en secondes. Aucun consommateur actuel ne met `TimeUnit` à `Frames` (le panneau cutscene met `Seconds` et `FrameRate` à `CutsceneTimelineProjection.FramesPerSecond`).
+`TimeUnit` and `FrameRate` serve only to display the ruler (`TimelineTickCalculator.FormatTimeLabel`, called by `TimelineRuler`); time is always stored in seconds. No current consumer sets `TimeUnit` to `Frames` (the cutscene panel sets `Seconds` and sets `FrameRate` to `CutsceneTimelineProjection.FramesPerSecond`).
 
-`TimelineTrack` : `Id` (Guid), `Label`, `IsEditable` (vrai par défaut). Rien d'autre.
+`TimelineTrack`: `Id` (Guid), `Label`, `IsEditable` (true by default). Nothing else.
 
-`TimelineItem` :
+`TimelineItem`:
 
-| Propriété | Rôle |
+| Property | Role |
 |---|---|
-| `Id`, `TrackId` | Identifiant de l'item et piste propriétaire |
-| `StartTime`, `Duration` | Début et durée, en secondes (`Duration` = 0 par défaut) |
-| `Kind` | `TimelineItemKind` : `Instant` (défaut), `Duration`, `Range`, `Marker` |
-| `ItemType`, `DisplayName`, `ValueText`, `ToolTipText` | Textes (type métier, affichage, texte secondaire, infobulle) |
-| `IsEditable` (vrai), `CanMove` (vrai) | Édition et déplacement permis |
-| `CanChangeTrack` (faux) | Avec `trackChange`, un item qui ne bouge pas dans le temps (`CanMove` faux) change de piste par un glisser vertical, son temps verrouillé (ADR-0314, O4) |
-| `CanResizeStart`, `CanResizeEnd` (faux) | Redimensionnement permis à gauche / à droite |
-| `Source` | Objet métier associé (la timeline cutscene y met un `CutsceneTimelineItemInfo`) |
+| `Id`, `TrackId` | Identifier of the item and its owning track |
+| `StartTime`, `Duration` | Start and duration, in seconds (`Duration` = 0 by default) |
+| `Kind` | `TimelineItemKind`: `Instant` (default), `Duration`, `Range`, `Marker` |
+| `ItemType`, `DisplayName`, `ValueText`, `ToolTipText` | Texts (business type, display, secondary text, tooltip) |
+| `IsEditable` (true), `CanMove` (true) | Editing and moving allowed |
+| `CanChangeTrack` (false) | With `trackChange`, an item that does not move in time (`CanMove` false) changes track by a vertical drag, its time locked (ADR-0314, O4) |
+| `CanResizeStart`, `CanResizeEnd` (false) | Resizing allowed on the left / on the right |
+| `Source` | Associated business object (the cutscene timeline puts a `CutsceneTimelineItemInfo` there) |
 
-Le drag de redimensionnement est câblé dans le contrôle. La timeline cutscene active `CanResizeEnd` sur les actions dont la durée se redimensionne (`CutsceneTimelinePanel`, ADR-0280) ; aucun consommateur n'active `CanResizeStart`. Les événements Animation2D sont des `Instant` de durée nulle.
+The resize drag is wired in the control. The cutscene timeline enables `CanResizeEnd` on the actions whose duration can be resized (`CutsceneTimelinePanel`, ADR-0280); no consumer enables `CanResizeStart`. Animation2D events are `Instant` with a zero duration.
 
-Types annexes publics : `TimelineTimeUnit`, `TimelineViewTransform` (`PixelsPerSecond`, `ScrollX`, conversions temps/pixels, ancrage du zoom), `TimelineHitTestResult` avec `TimelineHitTestArea` (`None`, `TrackHeader`, `TrackBody`, `ItemBody`, `ResizeStart`, `ResizeEnd`, `Ruler`, `Playhead`). `TimelineViewState` (zoom, défilement, sélection) est `internal`. Les hit-tests (`TimelineHitTest.HitTestTrack`, `HitTestTrackPrecise`) ne renvoient que `None`, `TrackBody`, `ItemBody`, `ResizeStart` et `ResizeEnd`.
+Public auxiliary types: `TimelineTimeUnit`, `TimelineViewTransform` (`PixelsPerSecond`, `ScrollX`, time/pixel conversions, zoom anchoring), `TimelineHitTestResult` with `TimelineHitTestArea` (`None`, `TrackHeader`, `TrackBody`, `ItemBody`, `ResizeStart`, `ResizeEnd`, `Ruler`, `Playhead`). `TimelineViewState` (zoom, scroll, selection) is `internal`. The hit tests (`TimelineHitTest.HitTestTrack`, `HitTestTrackPrecise`) return only `None`, `TrackBody`, `ItemBody`, `ResizeStart` and `ResizeEnd`.
 
-## Abstractions branchées sur le contrôle
+## Abstractions plugged into the control
 
-Propriétés de `TimelineControl` : `Adapter`, `EditPolicy`, `ItemRenderer` (par défaut `DefaultTimelineItemRenderer`), `PlaybackController`, `SnapSettings` (lecture seule, `TimelineSnapSettings`), et `ContextMenuProvider` (`internal`).
+Properties of `TimelineControl`: `Adapter`, `EditPolicy`, `ItemRenderer` (default `DefaultTimelineItemRenderer`), `PlaybackController`, `SnapSettings` (read-only, `TimelineSnapSettings`), and `ContextMenuProvider` (`internal`).
 
 ### `ITimelineAdapter` (`Editing/`)
 
@@ -81,73 +82,74 @@ void OnSelectionChanged(Guid? itemId, Guid? trackId);
 void OnCurrentTimeChanged(float time);
 ```
 
-Quand `Adapter` est non nul, le contrôle l'appelle pour : déplacement (`MoveItem`, avec la piste d'origine de l'item), redimensionnement, suppression, duplication, insertion, renommage de piste (`RenameTrack`), changement du temps par clic ou glisser dans la règle (`OnCurrentTimeChanged`). Quand `Adapter` est nul, il lève à la place des événements publics (voir plus bas). `BuildModel` et `OnSelectionChanged` ne sont appelés par aucun code du contrôle. La copie et le collage passent toujours par les événements `CopyRequested` et `PasteRequested`.
+When `Adapter` is not null, the control calls it for: move (`MoveItem`, with the item's source track), resize, delete, duplicate, insert, track rename (`RenameTrack`), and change of the time by a click or drag in the ruler (`OnCurrentTimeChanged`). When `Adapter` is null, it raises public events instead (see below). `BuildModel` and `OnSelectionChanged` are called by no code of the control. Copy and paste always go through the `CopyRequested` and `PasteRequested` events, even with an `Adapter`.
 
 ### `ITimelineEditPolicy` (`Editing/`)
 
-`SnapTime(time, TimelineSnapContext)`, `CanMoveItem`, `CanResizeItem`, `CanInsertItem`, `ValidateMove` (renvoie un `TimelineValidationResult` : `Valid`, `Error(message)`, propriétés `IsValid` et `Message`).
+`SnapTime(time, TimelineSnapContext)`, `CanMoveItem`, `CanResizeItem`, `CanInsertItem`, `ValidateMove` (returns a `TimelineValidationResult`: `Valid`, `Error(message)`, properties `IsValid` and `Message`).
 
-- Pendant un glisser, le contrôle appelle `SnapTime` seulement si `EditPolicy` est non nul et `SnapSettings.IsEnabled` est vrai.
-- Au relâchement, il appelle `CanMoveItem` (ou `CanResizeItem` pour un redimensionnement) puis `ValidateMove` ; l'édition est ignorée si l'un refuse.
-- `CanInsertItem` est implémenté par les deux policies mais n'est appelé par aucun code du contrôle.
-- `TimelineSnapContext` : `Model`, `Track`, `Item`, `SnapSettings`. `TimelineSnapSettings` : `IsEnabled` (vrai), `Mode` (`TimelineSnapMode`, défaut `Step`), `Step` (0,1), `FrameRate` (60). `TimelineSnapMode` : `None`, `Step`, `Frame`, `Markers`, `Items`.
-- `TimelineSnapContext.Edge` (`TimelineSnapEdge`, `Start` par défaut) : le bord qui bouge (ADR-0280). Pendant un glisser, le contrôle passe `End` à `SnapTime` quand le bord droit d'un item est étiré, `Start` pour un déplacement et pour l'étirement du bord gauche.
-- `Animation2dTimelineEditPolicy` gère `Frame` et `Step` ; l'éditeur Animation2D désactive le snap (`SnapSettings.IsEnabled = false`). `CutsceneTimelineEditPolicy` aligne toujours sur les images de la preview et ne laisse déplacer que les items dont `CutsceneTimelineItemInfo.CanDrag` est vrai.
+- During a drag, the control calls `SnapTime` only if `EditPolicy` is not null and `SnapSettings.IsEnabled` is true.
+- On release, it calls `CanMoveItem` (or `CanResizeItem` for a resize) then `ValidateMove`; the edit is dropped if either refuses.
+- `CanInsertItem` is implemented by both policies but called by no code of the control.
+- `TimelineSnapContext`: `Model`, `Track`, `Item`, `SnapSettings`. `TimelineSnapSettings`: `IsEnabled` (true), `Mode` (`TimelineSnapMode`, default `Step`), `Step` (0.1), `FrameRate` (60). `TimelineSnapMode`: `None`, `Step`, `Frame`, `Markers`, `Items`.
+- `TimelineSnapContext.Edge` (`TimelineSnapEdge`, `Start` by default): the edge that moves (ADR-0280). During a drag, the control passes `End` to `SnapTime` when the right edge of an item is stretched, and `Start` for a move and for stretching the left edge.
+- `Animation2dTimelineEditPolicy` handles `Frame` and `Step`; the Animation2D editor disables snapping (`SnapSettings.IsEnabled = false`).
+- `CutsceneTimelineEditPolicy` snaps to the frames of the preview (`CutsceneTimelineProjection.FramesPerSecond`) and also to the start and end of the other items and to the playhead, within 8 pixels (`SnapThresholdPixels`, ADR-0280). It lets an item move only if `CutsceneTimelineItemInfo.CanDrag` is true, allows resizing only the right edge of items with `CanResize`, lets an item with `CanChangeTrack` go to another track at an unchanged time, never allows an insertion (`CanInsertItem` is false) and its `ValidateMove` always returns `Valid`.
 
 ### `ITimelineItemRenderer` (`Rendering/`)
 
-`DrawItem(ElementDrawArgs, TimelineRenderContext, TimelineTrack, TimelineItem, RectangleF bounds, TimelineItemVisualState)` et `HitTest(...)`. `TimelineViewport.DrawItems` parcourt `Model.Items` et appelle le renderer ; les bornes d'un item `Duration` ou `Range` vont du début à la fin, celles des autres items ont une largeur nulle.
+`DrawItem(ElementDrawArgs, TimelineRenderContext, TimelineTrack, TimelineItem, RectangleF bounds, TimelineItemVisualState)` and `HitTest(...)`. `TimelineViewport.DrawItems` goes through `Model.Items` and calls the renderer; the bounds of a `Duration` or `Range` item go from its start to its end, those of the other items have a zero width. `ITimelineItemRenderer.HitTest` is implemented by both renderers but called by no code of the control, which uses `TimelineHitTest`.
 
-- `TimelineItemVisualState` (`[Flags]`) : `None`, `Selected`, `Hovered`, `Dragging`, `Invalid`, `Disabled`. Le viewport ne positionne que `Selected`, `Hovered` et `Dragging`.
-- `TimelineRenderContext` : `Model`, `Transform`, `CurrentTime`, `TextEngine`, `Font`, `FontScale`.
-- `DefaultTimelineItemRenderer` : losange pour `Instant`, bloc pour `Duration`, plage pour `Range`, trait vertical pour `Marker`. Son `HitTest` teste le rectangle.
-- `CutsceneTimelineItemRenderer` (`Controls/Cutscenes/`) remplace le renderer par défaut dans le panneau cutscene.
+- `TimelineItemVisualState` (`[Flags]`): `None`, `Selected`, `Hovered`, `Dragging`, `Invalid`, `Disabled`. The viewport sets only `Selected`, `Hovered` and `Dragging`.
+- `TimelineRenderContext` (a sealed class): `Model`, `Transform`, `CurrentTime`, `TextEngine`, `Font`, `FontScale`.
+- `DefaultTimelineItemRenderer`: a diamond for `Instant`, a block for `Duration`, a range for `Range`, a vertical line for `Marker`. Its `HitTest` tests the rectangle.
+- `CutsceneTimelineItemRenderer` (`Controls/Cutscenes/`) replaces the default renderer in the cutscene panel.
 
 ### `ITimelinePlaybackController` (`Playback/`)
 
-`IsPlaying`, `CurrentTime`, `Play()`, `Pause()`, `Stop()`, `Seek(float)`, `Update(float)`. `TimelineControl.UpdatePlayback(deltaTime)` appelle `Update` puis `SetCurrentTimeSeconds(CurrentTime, notify: true)` quand le contrôleur est en lecture ; aucun code du dépôt n'appelle `UpdatePlayback`. Seul l'éditeur Animation2D branche un contrôleur (`Animation2dTimelinePlaybackController`, `Update` ne fait rien : la preview avance dans `Animation2dAssetInspectorPanel`).
+`IsPlaying`, `CurrentTime`, `Play()`, `Pause()`, `Stop()`, `Seek(float)`, `Update(float)`. `TimelineControl.UpdatePlayback(deltaTime)` calls `Update` then `SetCurrentTimeSeconds(CurrentTime, notify: true)` when the controller is playing; no code in the repository calls `UpdatePlayback`. Only the Animation2D editor plugs a controller (`Animation2dTimelinePlaybackController`, whose `Update` does nothing: the preview advances in `Animation2dAssetInspectorPanel`).
 
 ### `ITimelineContextMenuProvider` (`Menu/`)
 
-Interface `internal` : `CreateContextMenu(timeline, track, item, cursorTime)` et `CreateTrackHeaderContextMenu(timeline, track)`. Sans provider, le contrôle construit un menu par défaut (ajout au curseur ou à la tête de lecture, copie, duplication, suppression, collage ; renommage de piste). `Animation2dTimelineControl` et `CutsceneTimelinePanel` sont leur propre provider.
+`internal` interface: `CreateContextMenu(timeline, track, item, cursorTime)` and `CreateTrackHeaderContextMenu(timeline, track)`. Without a provider, the control builds a default menu (add at the cursor or the playhead, copy, duplicate, delete, paste; track rename). `Animation2dTimelineControl` is its own provider; in the cutscene editor the provider is `CutsceneTimelinePanel`.
 
-## Événements publics (sans `Adapter`)
+## Public events (without `Adapter`)
 
-`PixelsPerSecondChanged(float)`, `SelectedItemChanged(TimelineItem?)`, `SelectedTrackChanged(TimelineTrack?)`, `TimeScrubbed(float)`, `ItemTimeEditCommitted(TimelineItem, float)`, `ItemResizeCommitted(TimelineItem, float, float)`, `InsertRequested(TimelineTrack, float)`, `DuplicateRequested(TimelineItem, float)`, `DeleteRequested(TimelineItem)`, `CopyRequested(TimelineItem)`, `PasteRequested(TimelineTrack, float)`, `TrackRenameRequested(TimelineTrack, string)`, `TrackLabelEditCommitted(TimelineTrack, string)`.
+`PixelsPerSecondChanged(float)`, `SelectedItemChanged(TimelineItem?)`, `SelectedItemsChanged`, `SelectedTrackChanged(TimelineTrack?)`, `TimeScrubbed(float)`, `ItemTimeEditCommitted(TimelineItem, float)`, `ItemResizeCommitted(TimelineItem, float, float)`, `ItemTrackChangeCommitted(item, track, time)`, `ItemsMoveCommitted(items, delta)`, `ItemsDeleteRequested(items)`, `InsertRequested(TimelineTrack, float)`, `DuplicateRequested(TimelineItem, float)`, `DeleteRequested(TimelineItem)`, `CopyRequested(TimelineItem)`, `PasteRequested(TimelineTrack, float)`, `TrackRenameRequested(TimelineTrack, string)`, `TrackLabelEditCommitted(TimelineTrack, string)`.
 
-Il n'y a pas d'événement `ItemEditCommitted` ni de type `TimelineItemEdit` (voir les notes de conception).
+There is no `ItemEditCommitted` event and no `TimelineItemEdit` type (see the design notes).
 
-## Comportement du contrôle
+## Behaviour of the control
 
-- Zones : coin, règle (`TimelineRuler`), en-têtes de pistes (`TimelineTrackHeaderPanel`), zone des pistes (`TimelineViewport`), barre de défilement horizontale (`TimelineHorizontalScrollBar`).
-- Zoom : `PixelsPerSecond` vaut 96 au départ, borné par `MinimumPixelsPerSecond` (48) et `MaximumPixelsPerSecond` (288) sauf si le consommateur les change ; la molette zoome (facteur 1,12 par cran) autour de la position de la souris, au-dessus de la zone du temps et de la règle.
-- Raccourcis clavier du contrôle (focus sur lui) : Ctrl+D duplique l'item sélectionné à la tête de lecture, Ctrl+C copie, Ctrl+V colle sur la piste sélectionnée, Insert insère sur la piste sélectionnée, Delete ou Retour arrière supprime l'item sélectionné, Échap désélectionne l'item. Les opérations ne s'appliquent qu'aux éléments `IsEditable` (pistes et items).
-- Un glisser d'item (déplacement) est ignoré si l'item n'est pas éditable ou si la policy refuse (`CanMoveItem` teste aussi la piste pour la policy Animation2D) ; le temps est borné entre 0 et la fin de la timeline.
-- Rename inline d'une piste : `TimelineTrackHeaderPanel` lève `TrackLabelEdited`, que le contrôle route vers `Adapter.RenameTrack` ou vers `TrackLabelEditCommitted`.
+- Areas: corner, ruler (`TimelineRuler`), track headers (`TimelineTrackHeaderPanel`), track area (`TimelineViewport`), horizontal scroll bar (`TimelineHorizontalScrollBar`).
+- Zoom: `PixelsPerSecond` starts at 96, bounded by `MinimumPixelsPerSecond` (48) and `MaximumPixelsPerSecond` (288) unless the consumer changes them; the wheel zooms (factor 1.12 per notch) around the mouse position, above the time area and the ruler.
+- Control keyboard shortcuts (when it has focus): Ctrl+D duplicates the selected item at the playhead, Ctrl+C copies, Ctrl+V pastes on the selected track, Insert inserts on the selected track, Delete or Backspace deletes the selected item, Escape deselects the item. The operations apply only to `IsEditable` elements (tracks and items). The editor shell reads Ctrl+D, Ctrl+C and Ctrl+V itself too, without asking whether the control handled them (defect [D14](../audits/retrodoc-review-editor-shell.md)); today the doubling has no visible effect: the cutscene timeline does not subscribe to `DuplicateRequested`, `CopyRequested` or `PasteRequested`, and no screen stack is active for Animation2D, whose control subscribes to `CopyRequested` and `PasteRequested` while the shell acts on the last opened screen preview ([D14](../audits/retrodoc-review-editor-shell.md), [D12](../audits/retrodoc-review-editor-shell.md)).
+- An item drag (move) is ignored if the item is not editable or if the policy refuses (`CanMoveItem` also tests the track for the Animation2D policy); the time is bounded between 0 and the end of the timeline.
+- Inline track rename: `TimelineTrackHeaderPanel` raises `TrackLabelEdited`, which the control routes to `Adapter.RenameTrack` or to `TrackLabelEditCommitted`.
 
-### Options de construction
+### Construction options
 
-`TimelineControl(window, verticalScroll, preciseHitTest, trackRowHeight, rulerDragScrub, keepGrabOffset, trackChange, multiSelect)` ; le constructeur `TimelineControl(window)` met `verticalScroll`, `preciseHitTest`, `rulerDragScrub`, `keepGrabOffset`, `trackChange` et `multiSelect` à faux et `trackRowHeight` à 34. La timeline Animation2D utilise ce constructeur. Un `trackRowHeight` qui n'est pas strictement positif lève `ArgumentOutOfRangeException`.
+`TimelineControl(window, verticalScroll, preciseHitTest, trackRowHeight, rulerDragScrub, keepGrabOffset, trackChange, multiSelect)`; the `TimelineControl(window)` constructor sets `verticalScroll`, `preciseHitTest`, `rulerDragScrub`, `keepGrabOffset`, `trackChange` and `multiSelect` to false and `trackRowHeight` to 34. The Animation2D timeline uses this constructor. A `trackRowHeight` that is not strictly positive throws `ArgumentOutOfRangeException`.
 
-- **Défilement vertical** (`verticalScroll`, propriété `VerticalScrollEnabled`) : la règle et le coin restent fixes ; les en-têtes de pistes et la zone des pistes défilent ensemble dans un `MGScrollViewer` vertical, qui n'affiche sa barre que si les pistes dépassent. Le contrôle occupe alors la hauteur que son parent lui donne, au lieu d'exiger celle de son contenu : le parent doit la borner (un `MGDockPanel` dont le contrôle est le dernier enfant, pas un `MGStackPanel` vertical). La molette au-dessus de la zone du temps zoome ; ailleurs elle est traitée par le `MGScrollViewer`. API : `EnsureTrackVisible(trackId)`, `ScrollY`, `TrackAreaViewportHeight`, `TrackAreaContentHeight`, `IsVerticalScrollBarVisible`.
-- **Clic précis** (`preciseHitTest`, `PreciseHitTestEnabled`) : sous le curseur, un élément instantané ou un marqueur à portée gagne sur une barre ; parmi les barres et les plages, la plus courte gagne (à durée égale, un `Duration` l'emporte sur un `Range`, puis le dernier item). Sans l'option, le premier item `Duration` ou `Range` touché de la piste est retenu ; à défaut, l'item instantané le plus proche dans le rayon de clic.
-- **Bord droit d'une barre** (avec `preciseHitTest`, ADR-0280) : `HitTestTrackPrecise` renvoie d'abord l'étirement par la fin (`ResizeEnd`) de la barre qui a `CanResizeEnd` et dont la fin est à moins d'une largeur de poignée (5 px) du point, avant le corps d'une barre voisine et avant un marqueur ; la fin la plus proche gagne. La timeline Animation2D n'est pas touchée.
-- **Hauteur de rangée** (`trackRowHeight`, propriété `TrackRowHeight`) : 34 px par défaut ; le panneau cutscene demande 23 px (`CompactTrackRowHeight`). `TimelineVerticalScroll.GetOffsetToReveal` prend la même hauteur. `FitTimeToWidth(seconds, marginFraction)` règle le zoom pour faire tenir une durée dans la zone du temps (renvoie faux avant le premier layout ou pour une durée non positive), `ClearSelectedTrack()` retire la piste sélectionnée.
-- **Glisser dans la règle** (`rulerDragScrub`, `RulerDragScrubEnabled`) : tenir le bouton gauche dans la règle et bouger la souris déplace la tête de lecture en continu ; chaque déplacement qui change l'instant lève `TimeScrubbed` (ou appelle `Adapter.OnCurrentTimeChanged`), et le relâchement qui suit le glisser ne lève pas de seconde notification. Sans l'option, seul le clic déplace la tête de lecture.
-- **Garder l'endroit saisi** (`keepGrabOffset`, `KeepGrabOffsetEnabled`) : par défaut, le début de l'item va sous le curseur dès le premier mouvement. Avec l'option, le contrôle retient, au début du glisser, l'écart entre l'instant du point d'appui et le début de l'item, borné entre 0 et la durée de l'item, et donne au magnétisme l'instant du curseur moins cet écart (pas moins de 0). Un item instantané a une durée nulle : son comportement ne change pas ; les étirements non plus. Le panneau cutscene active l'option, l'éditeur Animation2D non.
-- **Changer de piste** (`trackChange`, `TrackChangeEnabled`, ADR-0314) : pendant le déplacement d'un item, la piste sous le curseur est surlignée ; au relâchement sur une autre piste, le contrôle lève `ItemTrackChangeCommitted(item, piste, instant)`, même à instant inchangé (ou appelle `Adapter.MoveItem` avec la nouvelle piste). Hors des pistes, ou sur la piste de départ, c'est un déplacement dans le temps ordinaire. La politique d'édition est vérifiée sur la piste visée. Un item à `CanMove` faux et `CanChangeTrack` vrai se glisse seulement d.une piste à l.autre : son temps ne suit pas le curseur, et seul un relâchement sur une autre piste lève l.événement, à son propre instant ; Ctrl ne le duplique pas, et un item d.un groupe sélectionné ne se glisse pas ainsi.
-- **Sélection multiple** (`multiSelect`, `MultiSelectEnabled`, ADR-0314) : Ctrl+clic ajoute un item à la sélection ou l'en retire au relâchement ; le dernier cliqué reste `SelectedItemId` et lève `SelectedItemChanged`, et `SelectedItemsChanged` donne tous les items. Un appui sur un item d'un groupe garde le groupe ; un clic simple revient à un item. Glisser un item du groupe lève `ItemsMoveCommitted(items, écart)` avec tous les items sélectionnés (pas de changement de piste) ; pendant le glisser, chaque item sélectionné est dessiné décalé du même écart ; Suppr lève `ItemsDeleteRequested(items)`. Avec un adapter, chaque item éditable est déplacé ou supprimé. La sélection est gardée à travers `SetModel` pour les items encore présents ; `SetSelectedItemIds(principal, autres)` la rétablit sans événement. API : `IsItemSelected`, `GetSelectedItems`, `ToggleItemSelection`.
+- **Vertical scroll** (`verticalScroll`, property `VerticalScrollEnabled`): the ruler and the corner stay fixed; the track headers and the track area scroll together in a vertical `MGScrollViewer`, which shows its bar only if the tracks overflow. The control then takes the height its parent gives it, instead of requiring that of its content: the parent must bound it (an `MGDockPanel` whose last child is the control, not a vertical `MGStackPanel`). The wheel over the time area zooms; elsewhere it is handled by the `MGScrollViewer`. API: `EnsureTrackVisible(trackId)`, `ScrollY`, `TrackAreaViewportHeight`, `TrackAreaContentHeight`, `IsVerticalScrollBarVisible`.
+- **Precise click** (`preciseHitTest`, `PreciseHitTestEnabled`): under the cursor, an instant element or a marker in range wins over a bar; among bars and ranges, the shortest wins (at equal duration, a `Duration` wins over a `Range`, then the last item). Without the option, the first `Duration` or `Range` item hit on the track is kept; failing that, the nearest instant item within the click radius.
+- **Right edge of a bar** (with `preciseHitTest`, ADR-0280): `HitTestTrackPrecise` first returns the stretch by the end (`ResizeEnd`) of the bar that has `CanResizeEnd` and whose end is within one handle width (5 px) of the point, before the body of a neighbouring bar and before a marker; the nearest end wins. A bar must be at least twice the handle width wide. The Animation2D timeline is not affected.
+- **Row height** (`trackRowHeight`, property `TrackRowHeight`): 34 px by default; the cutscene panel asks for 23 px (`CompactTrackRowHeight`). `TimelineVerticalScroll.GetOffsetToReveal` takes the same height. `FitTimeToWidth(seconds, marginFraction)` sets the zoom so a duration fits the time area (returns false before the first layout or for a non-positive duration), `ClearSelectedTrack()` removes the selected track.
+- **Drag in the ruler** (`rulerDragScrub`, `RulerDragScrubEnabled`): holding the left button in the ruler and moving the mouse moves the playhead continuously; each move that changes the time raises `TimeScrubbed` (or calls `Adapter.OnCurrentTimeChanged`), and the release that ends the drag raises no second notification. Without the option, only a click moves the playhead.
+- **Keep the grabbed spot** (`keepGrabOffset`, `KeepGrabOffsetEnabled`): by default, the start of the item goes under the cursor from the first move. With the option, the control remembers, at the start of the drag, the gap between the time of the press point and the start of the item, bounded between 0 and the item duration, and gives the snapping the cursor time minus that gap (not below 0). An instant item has a zero duration: its behaviour does not change; neither do stretches. The cutscene panel enables the option, the Animation2D editor does not.
+- **Change track** (`trackChange`, `TrackChangeEnabled`, ADR-0314): while an item is moved, the track under the cursor is highlighted; on release over another track, the control raises `ItemTrackChangeCommitted(item, track, time)`, even at an unchanged time (or calls `Adapter.MoveItem` with the new track). Outside the tracks, or on the starting track, it is an ordinary move in time. The edit policy is checked on the target track. An item with `CanMove` false and `CanChangeTrack` true is dragged only from one track to another: its time does not follow the cursor, and only a release over another track raises the event, at its own time; Ctrl does not duplicate it, and an item of a selected group is not dragged this way.
+- **Multiple selection** (`multiSelect`, `MultiSelectEnabled`, ADR-0314): Ctrl+click adds an item to the selection or removes it on release; the last clicked stays `SelectedItemId` and raises `SelectedItemChanged`, and `SelectedItemsChanged` gives all the items. Pressing an item of a group keeps the group; a plain click goes back to one item. Dragging an item of the group raises `ItemsMoveCommitted(items, delta)` with all the selected items (no track change); during the drag, each selected item is drawn shifted by the same delta; Delete raises `ItemsDeleteRequested(items)`. With an adapter, each editable item is moved or deleted. The selection is kept across `SetModel` for the items still present; `SetSelectedItemIds(main, others)` restores it without an event. API: `IsItemSelected`, `GetSelectedItems`, `ToggleItemSelection`. The extra selected ids live in `TimelineViewState.ExtraSelectedItemIds`.
 
-Le panneau Cutscene Timeline construit son contrôle avec `verticalScroll`, `preciseHitTest`, `rulerDragScrub`, `keepGrabOffset`, `trackChange` et `multiSelect` à vrai et la hauteur de rangée compacte.
+The Cutscene Timeline panel builds its control with `verticalScroll`, `preciseHitTest`, `rulerDragScrub`, `keepGrabOffset`, `trackChange` and `multiSelect` all true and the compact row height. `CutsceneTimelineControl` also handles Left and Right (`MoveLeft` and `MoveRight`) through `TryHandleNavigationAction`, and Space, Home and End through its `KeyboardHandler.Pressed` handler.
 
-## Intégration Animation2D
+## Animation2D integration
 
-`Animation2dTimelineControl` hérite de `TimelineControl` et implémente `ITimelineAdapter` et `ITimelineContextMenuProvider`. Il reçoit ses données par `SetTimelineData(pistes, items, durée)` (records `Animation2dTimelineTrackData` et `Animation2dTimelineItemData`) et tient les tables `Guid` vers index pour relayer les intentions par des événements à index (`ItemTimeEdited`, `ItemDeleted`, `ItemDuplicated`, `TrackInsertRequested`, `TrackLabelEdited`, `ScrubRequested`, `ItemSelected`, `TrackSelected`, `ItemCopied`, `ItemPasted`, et les demandes d'ajout de propriété ou de piste). `ResizeItem` n'y fait rien (événements ponctuels). Sa sélection et son presse-papier restent câblés par événements.
+`Animation2dTimelineControl` derives from `TimelineControl` and implements `ITimelineAdapter` and `ITimelineContextMenuProvider`. It receives its data through `SetTimelineData(tracks, items, duration)` (records `Animation2dTimelineTrackData` and `Animation2dTimelineItemData`) and keeps `Guid`-to-index tables to relay the intents through index events (`ItemTimeEdited`, `ItemDeleted`, `ItemDuplicated`, `TrackInsertRequested`, `TrackLabelEdited`, `ScrubRequested`, `ItemSelected`, `TrackSelected`, `ItemCopied`, `ItemPasted`, and the requests to add a property or a track). `ResizeItem` does nothing there (point events). Its selection and clipboard stay wired by events.
 
 ## Tests
 
-`CasaEngine.Tests/Editor/` : `TimelineEditingTests` (policy Animation2D, snap, hit-test, format du temps), `TimelineViewTransformTests`, `TimelineVerticalScrollTests`, `TimelinePreciseHitTestTests`, `TimelineRulerDragTests`, `TimelineGrabOffsetTests`, `TimelinePlayheadFollowTests`, `TimelineTimeTextWidthTests`, `CutsceneTimelinePanelTests`.
+`CasaEngine.Tests/Editor/`: `TimelineEditingTests` (Animation2D policy, snap, hit test, time format), `TimelineViewTransformTests`, `TimelineVerticalScrollTests`, `TimelinePreciseHitTestTests`, `TimelineRulerDragTests`, `TimelineGrabOffsetTests`, `TimelinePlayheadFollowTests`, `TimelineTimeTextWidthTests`, `TimelineEndGrabTests`, `TimelineMultiSelectTests`, `TimelineTrackChangeTests`, `TimelineTrackHeaderReuseTests`, `CutsceneTimelinePanelTests`. The 193 tests of the timeline family selected by name pass.
 
-## Non vérifié
+## Not verified
 
-> **Unverified:** le rendu pixel par pixel (forme exacte du losange, du bloc, de la plage), le défilement horizontal à la molette et le comportement réel de la souris et du clavier n'ont pas été exécutés ; seuls le code et les noms de tests ont été lus.
+The exact pixel-by-pixel rendering (shape of the diamond, block and range), the horizontal scroll with the wheel and the real behaviour of the mouse and keyboard in the editor were not run: the code and the test names were read, and the tests were run, but the control was not used in a running editor (`manual check missing`).

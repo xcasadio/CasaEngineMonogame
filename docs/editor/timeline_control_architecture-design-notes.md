@@ -1,9 +1,12 @@
 # Architecture du contrôle Timeline : notes de conception
 
 > **Status:** Design only
-> **Verified against:** `400d3b82`
+> **Verified against:** `0d0ff91b6`
+> **Verification:** code
 > **Summary:** Ideas for the timeline control that the code does not contain: header action buttons, per-track mute, lock and visibility, a vertical hover guide and drag guides, a `ViewChanged` event, vertical zoom, multiple selection, typed tracks and dirty flags.
 > **Code:** none; the built control is in `CasaEngine.Editor/Controls/Timeline/`
+
+> **Reading note:** the body below is kept as written and two passages are contradicted by the code today. Line 35 says that multiple selection is not built: `TimelineViewState.ExtraSelectedItemIds` exists (`CasaEngine.Editor/Controls/Timeline/TimelineViewState.cs:15`) and the Cutscene timeline is built with `multiSelect: true` (`CasaEngine.Editor/Controls/Cutscenes/CutsceneTimelineControl.cs:42`). Line 40 says that no consumer enables resizing: `CutsceneTimelinePanel` sets `CanResizeEnd = canResize` (`CasaEngine.Editor/Controls/CutsceneTimelinePanel.cs:1217`).
 
 L'état réel du contrôle est décrit dans [timeline_control_architecture.md](timeline_control_architecture.md). Chaque point ci-dessous a été cherché dans `CasaEngine.Editor/Controls/Timeline/` et n'y existe pas (lecture des fichiers du dossier).
 

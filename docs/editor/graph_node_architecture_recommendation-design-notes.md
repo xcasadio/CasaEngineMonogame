@@ -1,7 +1,8 @@
 # Recommandation d'architecture pour les graphes a noeuds: notes de conception
 
 > **Status:** Design only
-> **Verified against:** `a3cc4a29`
+> **Verified against:** `76fcbb6ca`
+> **Verification:** code
 > **Summary:** Recommended, not yet built, integration of node graphs in CasaEngine: editor document, domain node library, runtime representation, dialogue graph as first slice, versions plan.
 > **Code:** none yet in CasaEngine (`CasaEngine.Editor`); the MGUI baseline is in `MGUI/MGUI.Core/UI/Graph/`
 

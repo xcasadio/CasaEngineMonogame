@@ -382,12 +382,13 @@ Le doublon « coordonnée de tri 2D recopiée dans `TileMapComponent` » est dé
 - Hypothèses PSX (H) : 1
 - Doublons constatés (X) : 6
 - Doublons candidats (C) : 2
-- Défauts ajoutés le 2026-12-23, partie 8 (D19 à D22) : 4 (3 mineurs, 1 question)
+- Défauts ajoutés le 2026-12-23, partie 8 (D19 à D23) : 5 (4 mineurs, 1 question)
 
 ## 8. Défauts ajoutés pendant la vérification des documents
 
 - Origine : défauts de code trouvés pendant la rédaction et la vérification des documents du système (tâche 4.32), absents des parties 1 à 3. Ils sont consignés ici sur décision de l'auteur (`design.md`, D26).
 - Méthode : chaque entrée vient du rapport d'un agent `doc-verifier` en opus, en lecture seule, qui en a relu la preuve dans le code à `3488c77ec`. Le coordinateur l'a recopiée sans en changer le fond. Aucun build ni test n'a été lancé pour cet ajout.
+- Précision de l'audit : D23 a été trouvé pendant la tâche 4.52 (documents du shell de l'éditeur), par la seconde passe du vérificateur sur `docs/editor/editor-message-boxes.md`, et sa preuve a été relue dans le code à `0d0ff91b6`.
 
 ### D19 — Changer `ChunkTileSize` après l'initialisation désaligne le marquage des chunks
 - Gravité : mineur (le setter est public, mais seuls les tests changent la valeur, D13)
@@ -425,3 +426,11 @@ Le doublon « coordonnée de tri 2D recopiée dans `TileMapComponent` » est dé
 - Preuve : `File.Copy(externalPath, destinationFile);` (`FileOperationService.cs:422`) précède `ImportFile` (`:423`) ; le `catch` (`:437-441`) ne fait que `ReportError` ; `if (!Import(...)) { return false; }` (`:231-234`), donc `ContentBrowserPanel.OnImportRequested` (`ContentBrowserPanel.cs:1141-1145`) n'appelle pas `ExecuteHistoryOperation` ; `tileMapData.Validate();` (`EditorAssetImportService.cs:364`) s'exécute après l'écriture des `.tileset` et des textures (`:177-203`).
 - Faits : tout refus de `TiledMapImporter` (orientation, carte infinie, encodage, compression, taille de tuile) laisse la copie `.tmx` ou `.tmj` dans le dossier, et son entrée dans le catalogue en mémoire (`EnsureFileAssetRegistered`, `:45`). Un refus qui survient pendant la boucle des tilesets (image manquante, `:189-191` : seuls les tilesets des tours précédents restent) ou après elle (carte de taille nulle, `Validate`, `TileMapData.cs:131-134`) laisse en plus les `.tileset`, les images et les `.texture` déjà écrits. Aucune entrée « Import » n'est créée, donc l'annulation ne retire rien. Une carte de taille nulle est donc refusée à l'import, et non au chargement comme le dit D14.
 - Hypothèses : aucune.
+
+### D23 — Rouvrir une carte déjà ouverte relit le fichier et remet à zéro la vue du document
+- Gravité : mineur (aucune donnée perdue, le document est en lecture seule ; seul l'état de vue choisi par l'utilisateur est perdu)
+- Fichier : `CasaEngine.Editor/GameEditor.cs:6466-6474`
+- Symbole : `GameEditor.TryOpenTileMapAsset`, `TileMapEditorPanel.LoadAsset`
+- Preuve : `GameEditor.cs:6474` appelle `tileMapEditorPanel.LoadAsset(tileMapAsset, fullPath);` même quand le panneau existe déjà (`:6466-6470`), sans le `if (createdPanel)` des autres routes (`:5687, 6191, 6365`). `TileMapEditorPanel.cs:245-252` remplace `_tileMapData`, recharge les tilesets, remet toutes les couches visibles (`RebuildLayerVisibility`, `:506-513`), sélectionne la couche 0 et remet `_cameraOffset = new Vector2(24f, 24f)` et `_zoom = 1.0f`.
+- Faits : un double-clic sur une carte déjà ouverte réaffiche les couches cachées depuis la hiérarchie (`TileMapHierarchyPanel.cs:110`) et perd le zoom, la position et la couche sélectionnée. Aucune donnée de carte n'est perdue : le panneau n'a ni drapeau de modification, ni historique, ni enregistrement.
+- Hypothèses : la remise à zéro n'est peut-être pas voulue. Les autres documents gardent leur état à la réouverture.

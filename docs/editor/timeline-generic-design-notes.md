@@ -1,9 +1,12 @@
 # Base générique réutilisable pour les timelines CasaEngine : notes de conception
 
 > **Status:** Design only
-> **Verified against:** `400d3b82`
+> **Verified against:** `0d0ff91b6`
+> **Verification:** code
 > **Summary:** Parts of the generic timeline design that the code does not contain: richer track and edit types, per-domain adapters, playback controllers, extra snap modes, a public menu provider and the extraction to MGUI.
 > **Code:** none yet; the built base is in `CasaEngine.Editor/Controls/Timeline/`
+
+> **Reading note:** the body below is kept as written and several passages are contradicted by the code today. Line 53 says that a drag never changes the track of an item: `TimelineControl` declares `ItemTrackChangeCommitted` (`CasaEngine.Editor/Controls/Timeline/TimelineControl.cs:124`) and `CutsceneTimelinePanel` sets `CanChangeTrack` (`CasaEngine.Editor/Controls/CutsceneTimelinePanel.cs:1215`). Line 71 says that `CutsceneTimelineEditPolicy` refuses every resize: its `CanResizeItem` accepts the right edge of an item whose action declares a duration (`CasaEngine.Editor/Controls/Cutscenes/CutsceneTimelineEditPolicy.cs:92-95`). Line 114 says that no item enables the resize and that the Cutscene Timeline panel is read-only: `CutsceneTimelinePanel` sets `CanMove`, `CanChangeTrack` and `CanResizeEnd` on its items (`CasaEngine.Editor/Controls/CutsceneTimelinePanel.cs:1211, 1215, 1217`). Line 86 says that `CutsceneTimelineEditPolicy` always aligns on the frames: it also snaps an edge to neighbouring candidates within `SnapThresholdPixels` (`CasaEngine.Editor/Controls/Cutscenes/CutsceneTimelineEditPolicy.cs:24, 39-44`), as ADR-0280 describes. The sentence about `Markers` and `Items` of `TimelineSnapMode` still holds (no use in `CasaEngine.Editor` outside the enum).
 
 L'état réel du contrôle est décrit dans [timeline-generic.md](timeline-generic.md). Ce fichier garde, sans changer le fond, ce que le code ne contient pas (vérifié par lecture de `CasaEngine.Editor/Controls/Timeline/`, `Animation2dTimelineControl.cs`, `CutsceneTimelinePanel.cs`).
 

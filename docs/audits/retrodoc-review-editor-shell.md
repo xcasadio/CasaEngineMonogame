@@ -499,3 +499,39 @@ Aucune relevée à la lecture. J'ai cherché ce qui avance par frame au lieu du 
 - Hypothèses PSX (H) : 0
 - Doublons constatés (X) : 5
 - Doublons candidats (C) : 3
+- Défauts ajoutés le 2026-12-23, partie 8 (D23 à D25) : 3 (2 majeurs, 1 mineur)
+
+## 8. Défauts ajoutés pendant la vérification des documents
+
+- Origine : défauts de code trouvés pendant la rédaction et la vérification des documents du système (tâche 4.52), absents des parties 1 à 3. Ils sont consignés ici sur décision de l'auteur (`design.md`, D26).
+- Méthode : chaque entrée vient du rapport d'un agent `doc-verifier` en opus, en lecture seule, qui en a relu la preuve dans le code à `0d0ff91b6`. Le coordinateur l'a recopiée sans en changer le fond. Aucun build ni test n'a été lancé pour cet ajout.
+- Précision de l'audit, D13 : la commande distante `history.undo` répond `done: true` dans le même cas (transaction ouverte de l'Inspector d'écran). `CasaEngine.Editor/Remote/EditorRemoteEditCommands.cs:382-405` teste `stack.CanUndo`, appelle `stack.Undo()` puis `call.Succeed(new { done = true, description })`, alors que `EditorHistoryStack.Undo` sort sans rien faire si une transaction est ouverte. Le cas a été observé pendant le rejeu du tutoriel des écrans d'UI (tâche 4.46) ; preuve relue à `0d0ff91b6`.
+- Correction de citation, D22 : l'affectation `_descriptors[descriptor.Id] = descriptor;` est à la ligne 17 de `EditorPanelRegistry.cs`, pas à la ligne 16. Le fait décrit par D22 est inchangé.
+
+### D23 — Edit > Cut et Ctrl+X hors écran écrasent le presse-papiers de nœuds
+- Gravité : mineur (presse-papiers d'écran perdu sans action visible)
+- Fichier : `CasaEngine.Editor/GameEditor.cs:2490-2513`
+- Symbole : `GameEditor.ExecuteCut`
+- Preuve : `GameEditor.cs:2498` appelle `ExecuteCopy();` avant tout contrôle du document actif. `TryGetActiveScreenCommandStack` ne refuse qu'ensuite (`:2505`, `:2336-2340`).
+- Faits : quand le document actif n'est ni un écran ni une cutscene et qu'un nœud du dernier écran ouvert est sélectionné, Cut ou Ctrl+X remplace `_nodeClipboard` par ce nœud sans rien couper. D12 dit au contraire que « Duplicate, Cut et Paste ne font rien hors écran ».
+- Hypothèses : aucune.
+
+### D24 — La zone des pistes de la timeline alloue un contexte de rendu et résout la police à chaque dessin
+- Gravité : majeur (AGENTS.md §9.3, allocation dans un chemin chaud de dessin)
+- Fichier : `CasaEngine.Editor/Controls/Timeline/TimelineViewport.cs:173-191, 255-261`
+- Symbole : `TimelineViewport.DrawItems`, `TimelineViewport.TryResolveFont`
+- Preuve :
+  - `TimelineViewport.cs:183` : `TimelineRenderContext context = new() { … };`. `TimelineRenderContext` est une classe (`Rendering/TimelineRenderContext.cs:8`, `public sealed class`).
+  - `TimelineViewport.cs:182` : `TryResolveFont(...)` à chaque appel. La ligne 258 appelle `textEngine.ResolveFont(new FontSpec(...))`, qui rend un `ResolvedFont` (classe, `MGUI.Shared/Text/ResolvedFont.cs:10`).
+- Faits : chaque dessin de la zone des pistes de chaque timeline visible (Animation2D, cutscene) alloue un `TimelineRenderContext`. La règle (`TimelineRuler.cs:90, 152`) et les en-têtes de pistes (`TimelineTrackHeaderPanel.cs:361`) résolvent aussi la police à chaque dessin. D19 ne couvre que les chaînes de la règle.
+- Hypothèses : que `ResolveFont` alloue ou rende un objet en cache n'a pas été lu dans MGUI. Le nombre de dessins par seconde dépend de MGUI (comme pour D19).
+
+### D25 — Le survol de la timeline alloue un résultat de hit-test à chaque mouvement du pointeur
+- Gravité : majeur (AGENTS.md §9.3, allocation dans un chemin chaud d'input)
+- Fichier : `CasaEngine.Editor/Controls/Timeline/TimelineViewport.cs:555-570, 635-654`, `CasaEngine.Editor/Controls/Timeline/TimelineHitTest.cs:96, 117, 215, 226, 249, 258`
+- Symbole : `TimelineViewport.OnMouseMovedInside`, `TimelineViewport.HitTestAt`, `TimelineHitTest.HitTestTrack`, `TimelineHitTest.HitTestTrackPrecise`
+- Preuve :
+  - `TimelineViewport.cs:569` : `HitTestAt(layoutPosition, layoutBounds, timeAreaBounds, lane).Item`, à chaque mouvement au-dessus d'une piste.
+  - Chaque chemin de `TimelineHitTest` fait `return new TimelineHitTestResult { … }`. `TimelineHitTestResult` est une classe (`TimelineHitTestResult.cs:17`, `public sealed class`).
+- Faits : chaque mouvement du pointeur au-dessus d'une piste, hors glisser, alloue un objet, même quand l'item survolé ne change pas (la sortie anticipée de la ligne 572 vient après l'appel). L'infobulle n'est reconstruite qu'au changement d'item.
+- Hypothèses : aucune.
