@@ -87,7 +87,7 @@ En parallèle : 1.2 et 2.1 ; puis 2.2, 2.3 et 3.1 ; puis 3.2 et 4.1. La tâche 5
 
   > Validation (2026-12-23) : `dotnet build CasaEngine.MonoGame.sln` : 0 erreur. Tests Splines : 75 réussis sur 75, dont le contrôle négatif d'un bit et trois résultats figés. Précision : la direction est aussi refusée à un point de Bézier dont la tangente est nulle de ce côté.
 
-- [ ] ⏳ 2.2 Ajouter la longueur d'arc et les conversions entre distance et position (design, décision 6).
+- [x] ✅ 2.2 Ajouter la longueur d'arc et les conversions entre distance et position (design, décision 6).
 
   Validation, `CasaEngine.Tests/Splines/SplineArcLengthTests.cs` :
   - longueur exacte d'un tracé linéaire, à la précision du `float` ;
@@ -97,6 +97,8 @@ En parallèle : 1.2 et 2.1 ; puis 2.2, 2.3 et 3.1 ; puis 3.2 et 4.1. La tâche 5
 
   Build moteur et tests Splines verts.
   Commit : `feat(splines): add arc length queries`
+
+  > Validation (2026-12-23) : `dotnet build CasaEngine.MonoGame.sln` : 0 erreur. Tests Splines : 161 réussis sur 161. Correction technique : avec une corde par valeur de la table, une courbe de Bézier très tournante du test dépassait la tolérance (1,7e-4). La table garde 64 valeurs par segment, mais chacune est mesurée sur deux cordes, soit 128 cordes par segment ; la tolérance de 1e-4 est alors tenue.
 
 - [ ] ⏳ 2.3 Ajouter `SplitSegment` et `ComputeSmoothTangents` (design, décision 5).
 
