@@ -32,3 +32,19 @@ Source : `CasaEngine.Editor/Controls/ParticleAssetInspectorPanel.cs`
 
 - **WHEN** l'utilisateur ouvre les deux lignes de dégradé d'un émetteur
 - **THEN** Fire, Smoke et Magic sont sur « Color Lifetime » et pas sur « Start Gradient »
+
+### Requirement: Dégradé de naissance refusé par commande
+
+L'éditeur SHALL refuser les valeurs Fire, Smoke et Magic pour le dégradé de naissance (`startgradient` et ses synonymes) dans `particle.set_property` et `--set-particle-property`, avec une erreur qui renvoie à `colorlifetime`, sans modifier l'effet.
+
+Source : `CasaEngine.Editor/Controls/ParticleAssetInspectorPanel.cs`, `CasaEngine.Editor/Remote/EditorRemoteParticleCommands.cs`
+
+#### Scenario: Valeur transparente à la naissance
+
+- **WHEN** une commande pose `startgradient` à `fire`
+- **THEN** elle est refusée avec une erreur, et l'effet et son historique ne changent pas
+
+#### Scenario: Même valeur sur la vie de la particule
+
+- **WHEN** une commande pose `colorlifetime` à `fire`
+- **THEN** elle est acceptée
