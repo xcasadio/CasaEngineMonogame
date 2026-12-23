@@ -153,6 +153,57 @@ public sealed partial class DataDrivenScreenInputBindingRowsTests
     }
 
     [Fact]
+    public void AResetDuringTheLeave_ShowsItsButtonsOnceTheRowsLeft()
+    {
+        var screen = Open(Animated());
+        Tap(Keys.Z);
+        Tap(Keys.Z);
+
+        _player.Service.Reset(InputBindingSettingTests.Player1);
+        _player.Service.SwapButtons(InputBindingSettingTests.Player1, "Guard", "Jump");
+        Assert.Equal("attack guard jump", Shown(screen));
+        Frames(60);
+
+        Assert.False(screen.IsCommandSuspended);
+        Assert.Equal("attack jump guard", Shown(screen));
+    }
+
+    [Fact]
+    public void AResetWhileARowIsTaken_ShowsItsButtons_AndTheExchangeStartsFromThem()
+    {
+        var screen = Open(Envelope(Rows()));
+        _player.Service.SwapButtons(InputBindingSettingTests.Player1, "Attack", "Jump");
+        Tap(Keys.Z);
+
+        _player.Service.Reset(InputBindingSettingTests.Player1);
+        Assert.Equal("attack guard jump", Shown(screen));
+        Assert.Equal("heldA", Held(screen));
+        Tap(Keys.Z);
+
+        Assert.Equal("guard attack jump", Shown(screen));
+    }
+
+    [Fact]
+    public void AModalScreenOpenedByTheGameDuringAnExchange_OnlyDelaysItsEnd()
+    {
+        var below = Open(Animated());
+        Tap(Keys.Z);
+        Tap(Keys.Z);
+        var modal = Envelope(Rows());
+        modal["is_modal"] = true;
+        var above = Open(modal);
+        Frames(60);
+        Assert.False(_stack.IsNavigationSuspended);
+        Assert.Equal("attack guard jump", Shown(below));
+
+        Close(above);
+        Frames(60);
+
+        Assert.False(below.IsCommandSuspended);
+        Assert.Equal("guard attack jump", Shown(below));
+    }
+
+    [Fact]
     public void AScreenWithRows_AllocatesNothingOfItsOwnPerFrame()
     {
         var screen = Open(Animated());

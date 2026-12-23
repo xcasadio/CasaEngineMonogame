@@ -8,6 +8,7 @@ using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Assets.Loaders;
 using CasaEngine.Framework.Audio;
 using CasaEngine.Framework.Configuration.Project;
+using CasaEngine.Framework.Input;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.UserSettings;
 using CasaEngine.Tests.Audio;
@@ -31,12 +32,13 @@ public sealed class ProjectUserSettingsTests : IDisposable
         File.WriteAllText(Path.Combine(_folder, "AssetInfos.json"), """
             { "asset_infos": [
               { "id": "6b0bd3a1-6c0e-4b52-8f0e-0f8e4a4f9b11", "name": "player-settings", "file_name": "player.userSettings" },
-              { "id": "6b0bd3a1-6c0e-4b52-8f0e-0f8e4a4f9b12", "name": "some-world", "file_name": "some.world" } ] }
+              { "id": "6b0bd3a1-6c0e-4b52-8f0e-0f8e4a4f9b12", "name": "some-world", "file_name": "some.world" },
+              { "id": "6b0bd3a1-6c0e-4b52-8f0e-0f8e4a4f9b13", "name": "game-input", "file_name": "game.buttonsMapping" } ] }
             """);
         WriteDeclaration("true");
         AssetCatalog.Load(Path.Combine(_folder, "AssetInfos.json"));
         _assets = new AssetContentManager { RuntimeContext = new EngineRuntimeContext(_project, _folder, AssetCatalog.Get) };
-        _assets.RegisterAssetLoader(typeof(UserSettingsAsset), new UserSettingsAssetLoader());
+        AssetLoaderRegistry.RegisterLoaders(_assets);
     }
 
     public void Dispose()
@@ -205,5 +207,44 @@ public sealed class ProjectUserSettingsTests : IDisposable
 
         Assert.False(controller.StartSession());
         Assert.Null(controller.PlayWorld);
+    }
+
+    /// <summary>ADR-0398: the copies of the input mapping live as long as a session, and no longer when it cannot start.</summary>
+    [Fact]
+    public void APlaySession_LoadsTheCopiesOfThePlayers_AndForgetsThem_EvenWhenItCannotStart()
+    {
+        File.WriteAllText(Path.Combine(_folder, "game.buttonsMapping"), """
+            { "id": "6b0bd3a1-6c0e-4b52-8f0e-0f8e4a4f9b13", "name": "game-input", "buttons": [] }
+            """);
+        _project.PlayerInputMapping = "game-input";
+        using var audio = new AudioService(new FakeAudioBackend());
+        var game = Game(audio);
+        var copies = GiveInput(game).PlayerInputMappings;
+        var controller = new EditorPlaySessionController(() => game);
+
+        Assert.True(controller.StartSession());
+        Assert.False(copies.IsEmpty);
+        controller.StopSession();
+        Assert.True(copies.IsEmpty);
+
+        WriteDeclaration("3");
+        Assert.False(controller.StartSession());
+        Assert.True(copies.IsEmpty);
+
+        WriteDeclaration("true");
+        var reference = new EntityReference { Entity = new Entity { Name = "Referenced" } };
+        EditorWorldEditingService.AddEntityReference(game.GameManager.CurrentWorld, reference);
+        reference.AssetId = Guid.NewGuid();
+        Assert.Throws<InvalidOperationException>(() => controller.StartSession());
+        Assert.True(copies.IsEmpty);
+    }
+
+    private static InputComponent GiveInput(CasaEngineGame game)
+    {
+        typeof(Microsoft.Xna.Framework.Game).GetField("_components", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .SetValue(game, new Microsoft.Xna.Framework.GameComponentCollection());
+        var input = new InputComponent(game);
+        typeof(CasaEngineGame).GetField("<InputComponent>k__BackingField", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(game, input);
+        return input;
     }
 }

@@ -12,7 +12,7 @@ For the isolated first-world-update diagnostic and its fixed/variable-clock smok
 
 ## Controls
 
-- Arrow keys, D-pad or left stick: move the focus. Held, they repeat. The focus wraps at the ends: up and down on both screens. On the title, left and right do nothing.
+- Arrow keys, D-pad or left stick: move the focus. Held, they repeat. The focus wraps at the ends: up and down on the title, the options and the buttons. On the title, left and right do nothing.
 - Left and right on `SOUND` and `SHOW`, on the options screen: change the option in yellow. A click on an option chooses it too.
 - `BUTTONS`, on the options screen: confirm a button to take it, then another one to exchange their actions. Cancel releases the taken one. On that screen, left and right do nothing.
 - `Z`, Enter, gamepad A or Start: confirm.

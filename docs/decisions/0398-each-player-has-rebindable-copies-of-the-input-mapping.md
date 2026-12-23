@@ -16,7 +16,7 @@
 - **A setting type, `input_bindings`.** It names a player and the actions that player may change. Each action has exactly one gamepad button among its first two inputs, and no two of them share one. The defaults are the buttons of the asset and are not repeated in the declaration. A declaration that does not fit stops the start of the game.
 - **An exchange, not a capture.** A change swaps the buttons of two actions, so there is never a duplicate nor an action without a button. "Press the new key" and the keyboard were refused for this change. After an exchange a button still held counts only once it was released.
 - **The file keeps the differences.** For each changed action, the name of its button, with the default buttons of that moment. A choice that is not a permutation of those defaults refuses the file, as any refused value does. A sound choice that no longer fits the buttons of a new version gives this setting its new defaults, with a line in the log, and the rest of the file is applied.
-- **Screens in data.** A field of the screen asset, `input_binding_rows`, binds rows to buttons, so a project without a DLL can offer the choice.
+- **Screens in data.** A field of the screen asset, `input_binding_rows`, binds rows to buttons, so a project without a DLL can offer the choice. A row is a button and shows the action it carries; confirming one row then another exchanges them, and a cancel releases the first one instead of leaving the screen. While the optional animations of an exchange play, the screen takes no input, so an animation without end is refused at load.
 
 ## Consequences
 

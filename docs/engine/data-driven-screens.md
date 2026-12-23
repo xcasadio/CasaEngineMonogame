@@ -1,12 +1,12 @@
 # Data-driven screens
 
 > **Status:** Implemented
-> **Verified against:** `1b3c049a7`
+> **Verified against:** `1b3c049a7`; section "Buttons of a player": `cb1253824`
 > **Verification:** manual check missing
 > **Summary:** How a project with no gameplay DLL opens XAML screens, wires buttons to data-declared command actions, navigates with a UI input mapping, fades, animates its elements, plays named animation trees, starts commands on inputs, plays videos, chains timed screens from a startup cutscene and offers an options menu bound to the player settings.
-> **Code:** `CasaEngine/Framework/UI/DataDrivenScreen.cs`, `CasaEngine/Framework/UI/MGUI/UIScreenAsset.cs`, `CasaEngine/Framework/UI/ScreenSelectors.cs`, `CasaEngine/Framework/UI/UINavigationInput.cs`, `GameManager.OpenFirstScreen`
+> **Code:** `CasaEngine/Framework/UI/DataDrivenScreen.cs`, `CasaEngine/Framework/UI/MGUI/UIScreenAsset.cs`, `CasaEngine/Framework/UI/ScreenSelectors.cs`, `CasaEngine/Framework/UI/ScreenInputBindingRows.cs`, `CasaEngine/Framework/UI/UINavigationInput.cs`, `GameManager.OpenFirstScreen`
 
-The system as a whole (stack, bases, world UI, scaling) is in [UI screens](ui-screens.md); this page is the data-driven part. A project with no gameplay DLL can open a XAML screen, wire its buttons to actions and change world from its data alone. The decisions are ADR-0078, ADR-0079, ADR-0080, ADR-0081, ADR-0082, ADR-0334, ADR-0335, ADR-0336, ADR-0337, ADR-0338 and ADR-0397. `Projects/SampleProject` is the working example, and `Projects/PixelUiSample` adds a design resolution, a bitmap font, its own keys, a screen fade, a subtractive image, a fade when a screen opens, choices that fade and slide in after it, a marker on the focused button hidden during waits, several inputs per action, a title that navigates up and down only and an options menu.
+The system as a whole (stack, bases, world UI, scaling) is in [UI screens](ui-screens.md); this page is the data-driven part. A project with no gameplay DLL can open a XAML screen, wire its buttons to actions and change world from its data alone. The decisions are ADR-0078, ADR-0079, ADR-0080, ADR-0081, ADR-0082, ADR-0334, ADR-0335, ADR-0336, ADR-0337, ADR-0338, ADR-0397 and ADR-0398. `Projects/SampleProject` is the working example, and `Projects/PixelUiSample` adds a design resolution, a bitmap font, its own keys, a screen fade, a subtractive image, a fade when a screen opens, choices that fade and slide in after it, a marker on the focused button hidden during waits, several inputs per action, a title that navigates up and down only, an options menu and a screen that exchanges the buttons of a player.
 
 A project with a DLL keeps every existing path: a `XamlUIScreenBase` subclass reads none of the fields below. `FirstScreenName` applies to every project, though: a value left in a project with a DLL opens that screen, and one that names no screen stops the game when the first world loads.
 
@@ -52,6 +52,7 @@ A `.uiscreen` has optional fields besides its XAML source. A field left out keep
 - `focus_wrap`, `cancel_command`, `move_command`, `navigation_directions`: how the screen reacts to navigation. See [Navigation](#navigation).
 - `on_open_command`: the name of a command that starts when the screen loads, before its first frame. It accepts only `play_sound`, `fade_screen`, `wait_fade`, `animate`, `wait_animations` and `play_animation`: the screen is not on the stack yet, so anything else is refused at load (ADR-0082, ADR-0334, ADR-0345). A `wait_fade` or a `wait_animations` here blocks the screen until the fade ends, like any wait. A fade started here shows `from` on its first frame on a project's first screen only: a screen opened by `open_screen` opens on a frame with a normal elapsed time, so its fade shows a first step at once, see [Fades](#fades). The command starts at load because every way of opening a screen goes through it, so the fade runs from the frame the screen opens, whichever way it opened. A first screen gets its first `Update` before its first frame, and a screen opened by `open_screen` gets it on the frame it opens, inside the loop that ran the action, except when the same list of actions closes the screen that opens it (D10, see [Limits](#limits)). Whether the window of a screen opened by `open_screen` is first drawn on the frame of the action or on the next one is an open question, see [Limits](#limits).
 - `ui_animations`, `input_commands`: named animations and inputs that start commands. See [Screen animations and input commands](#screen-animations-and-input-commands).
+- `input_binding_rows`: rows that exchange the gamepad buttons of a player. See [Buttons of a player](#buttons-of-a-player).
 - `selectors`, `remember_state`: elements that pick one option among several, and a screen that finds its focus again. See [Options menus](#options-menus).
 - `focus_markers`: pairs `{ "element": "btnStart", "marker": "cursorStart" }` of XAML names. The marker is visible only while the element holds the keyboard focus, and it keeps its place when hidden. A marker can sit beside its button on a `Canvas` or inside the button, and one element can have several markers. The load refuses a marker named by two pairs, because only the last pair would drive it, and a marker that is, or contains, the element of any pair, its own or another one: hiding it would hide that element too and take its keyboard input. `CanHandleInputsWhileHidden` does not lift this refusal (ADR-0082).
 - `hide_focus_markers_while_blocked`: `true` hides every marker of `focus_markers` while a list of this screen waits, see [Fades](#fades). `false` by default, and written back only when `true` (ADR-0335).
@@ -501,6 +502,32 @@ A selector on a setting shows the active value whoever changes it: a reload, a r
 - The command of the result runs on the same frame. If it saves or reloads too, the command of its own result waits for the next frame, and the screen takes no input meanwhile.
 - A message is an element the result command animates, see [Element animations](#element-animations). A "please wait" message is an `animate`, a `wait_animations`, then the `save_settings`.
 
+### Buttons of a player
+
+Rows can exchange the gamepad buttons of a setting of the type `input_bindings` ([user-settings.md](user-settings.md#buttons-of-a-player), ADR-0398). `Projects/PixelUiSample/Screens/buttons.uiscreen` is the working example.
+
+```json
+"input_binding_rows": {
+  "setting": "input.player1",
+  "action_images": { "Attack": "label-attack", "Guard": "label-guard", "Jump": "label-jump" },
+  "rows": [
+    { "element": "rowX", "button": "X", "image": "imgX", "held_marker": "heldX",
+      "leave_animation": "leaveX", "enter_animation": "enterX" },
+    { "element": "rowB", "button": "B", "image": "imgB" },
+    { "element": "rowA", "button": "A", "image": "imgA" } ]
+}
+```
+
+- A row is a button of the gamepad, and its `image`, an `Image` of the XAML, shows the action this button carries. Every button of the setting has one row. The images follow the setting whoever changes it: a reset, a reload or the game's code.
+- `action_images`: for each action of the setting, the `SourceName` its image takes, a texture or a sprite.
+- `element`: a `Button` with no `CommandName`. Confirming it takes the row: `held_marker` shows, and the focus goes to the next row. The navigation skips the taken row, `focus_wrap` included. A row is not taken when no other one can take the focus.
+- Confirming another row exchanges the actions of the two buttons. Nothing is written to disk: use `save_settings`, and `reset_setting` for the buttons of the asset.
+- Cancel releases the taken row and gives it the focus back, without running `cancel_command`. The next cancel runs it.
+- The focus the rows give runs no `move_command`.
+- `leave_animation`, `enter_animation`: optional, two entries of `ui_animations`. An image keeps the last value of its animation, so a leave that hides it needs an enter that shows it. The two rows of an exchange play their `leave_animation`; when both ended the images change, and the rows play their `enter_animation`. The game has its new buttons at once. The screen takes no input until the end, as while a list waits: `hide_focus_markers_while_blocked` applies, and the `completed_command` of another animation that ends meanwhile is dropped.
+
+The menus read their own copy of their mapping, so an exchange never changes the buttons of the UI, even when `PlayerInputMapping` and `UIInputMapping` name the same file.
+
 ### Coming back to a screen
 
 With `"remember_state": true`, a screen that opens again during the same run of the game gives the focus to the last named element that held it, and its `state` selectors their last option. An element that cannot take the focus any more leaves it to `default_focus`. Nothing is written to disk: the next launch starts over, and so does each play session of the editor.
@@ -676,6 +703,8 @@ Invalid data throws an `InvalidOperationException` when the screen opens, naming
 - a selector in a project with no `UIInputMapping`; one with no `element`, or with an element that cannot take the focus; one with both or neither of `setting` and `state`; two on one element or one state; fewer than two options, an option with no value or twice the same value;
 - a selector on a setting the project does not declare, with an option the setting does not permit, or with no option for a permitted value;
 - an option whose `marker` the XAML does not declare, is already used by another option or by `focus_markers`, or is or contains a selector or an option button; one whose `button` is not a `Button`, has a `CommandName`, is a selector or already chooses another option; one whose `command` is not declared, or whose selector is not a `Button` or already has a `CommandName`; one with an `available_when` other than `gamepad_connected` from 1 to 4;
+- an `input_binding_rows` in a project with no `UIInputMapping` or no player settings, or on a setting that is not declared or not of the type `input_bindings`; a button of the setting with no row, or in two rows; an action with no image, an image for an unknown action, or an image that cannot be found;
+- a row whose `element` is not a `Button` that can take the focus, has a `CommandName`, or is also a selector, one of its buttons or another row; whose `image` is not an `Image` or is that of another row; whose `held_marker` is already shown and hidden by something else, or is or contains a row or its image; whose animation is not declared, never ends, has a `completed_command` or belongs to another row;
 - a `save_settings`, `reload_settings` or `reset_setting` in a project with no player settings, or a `reset_setting` on a setting that is not declared;
 - a `save_settings` or a `reload_settings` that is not the last action of its list, has a target, names a result command that is not declared, or has one after `open_screen`, `close_screen`, `change_world` or `quit`; a `not_found_command` on `save_settings`.
 
@@ -693,6 +722,7 @@ A project's mapping stops the game at one of two moments. While the game initial
 
 - Actions are edited by hand in the JSON: the editor has no panel for them.
 - A selector plays no sound and has no command of its own when its option changes. Its condition is a connected gamepad and nothing else. Selectors have been tried on injected inputs only, not on a real gamepad.
+- The rows of `input_binding_rows` exchange gamepad buttons only, never keys. They have been tried on injected inputs only, not on a real gamepad.
 - An `animate` drives one property. There is no nested storyboard, no keyframe and no loop: chain several `animate` and a `wait_animations`.
 - A `Thickness` path, such as `Margin`, and the other paths that are neither a float, a `Vector2` nor a `Color` cannot be animated from a screen.
 - `navigation_directions` applies to the whole screen, not to a part of it. Without a mapping it is refused rather than ignored.
@@ -741,7 +771,7 @@ A project's mapping stops the game at one of two moments. While the game initial
 - Gamepad input has not been tested on a real gamepad. Repeat was proved on injected states, and on a held key in the Launcher.
   > **Unverified:** no run on a real gamepad was made; repeat on injected states is covered by `UINavigationInputTests.AHeldDirection_RepeatsAfterTheDelay_ThenAtTheInterval` (passed in this pass), and the held key in the Launcher is a manual run that was not repeated. Question: does a held direction on a real gamepad repeat at the delay and interval of the mapping?
 - `focus_wrap` joins the first and the last element. It covers one row or one column, not a grid.
-- `focus_wrap` takes the list once, at the first frame the focus is in the window. An element shown or enabled later is not in it, and an end disabled later stops wrapping there.
+- `focus_wrap` takes the list once, at the first frame the focus is in the window, and again each time a row of `input_binding_rows` is taken or released. An element shown or enabled in between is not in it, and an end disabled in between stops wrapping there.
 - Without `default_focus`, the first key gives the focus, so that key does not wrap yet.
 - A `ListBox` does not wrap: the control clamps its own index, and `focus_wrap` only joins elements.
 - A move that comes from nothing runs no `move_command`: without `default_focus`, the first key is silent.

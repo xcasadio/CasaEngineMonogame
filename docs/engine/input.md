@@ -51,7 +51,7 @@ A game reads its input in three layers.
 
 ### `.buttonsMapping`
 
-The loader is `ButtonsMapping.Load`, the writer `EditorAssetJsonSerializer.SaveButtonsMapping`. Real files: `Projects/RPGDemo/buttonsMapping.buttonsMapping`, `Projects/PixelUiSample/ui-input.buttonsMapping`.
+The loader is `ButtonsMapping.Load`, the writer `EditorAssetJsonSerializer.SaveButtonsMapping`. Real files: `Projects/RPGDemo/buttonsMapping.buttonsMapping`, `Projects/PixelUiSample/ui-input.buttonsMapping`, `Projects/PixelUiSample/game-input.buttonsMapping` (the actions of each player).
 
 ```json
 {

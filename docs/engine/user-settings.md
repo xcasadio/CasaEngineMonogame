@@ -141,11 +141,12 @@ service.Reset("input.player1");                 // the buttons of the asset
 
 ## Without code
 
-A data-driven screen binds a selector to a setting and has the actions `save_settings`, `reload_settings` and `reset_setting`: see [options menus](data-driven-screens.md#options-menus).
+A data-driven screen binds a selector to a setting and has the actions `save_settings`, `reload_settings` and `reset_setting`: see [options menus](data-driven-screens.md#options-menus). Its `input_binding_rows` exchange the [buttons of a player](data-driven-screens.md#buttons-of-a-player).
 
 ## Verified examples
 
-- `Projects/PixelUiSample` declares `audio.output`. It was started with the Launcher on 2026-12-23 three times: without a file (`stereo`), with a file written by hand (`mono`), and with a truncated file (refused in the log, `stereo`, the game runs).
+- `Projects/PixelUiSample` declares `input.player1`, and its screen `Buttons` exchanges the buttons. The sample was started with the Launcher on 2026-12-23: the log gives `Attack X, Guard B, Jump A`. The exchange itself was played by a test on the files of the sample, not on a gamepad.
+- It also declares `audio.output`, and was started with the Launcher on 2026-12-23 three times: without a file (`stereo`), with a file written by hand (`mono`), and with a truncated file (refused in the log, `stereo`, the game runs).
 - `CasaEngine.Tests/UserSettings/`: declaration, values, damaged files, locked file, engine target, play session.
 
 ## Editor integration
@@ -184,5 +185,5 @@ Reading a value is a dictionary lookup and allocates nothing. `Save` and `Reload
 
 ## Links
 
-- Decision: [ADR-0396](../decisions/0396-player-settings-are-declared-in-data-and-kept-apart-from-saves.md); mono output: [ADR-0395](../decisions/0395-a-mono-output-mode-folds-the-final-mix.md).
+- Decision: [ADR-0396](../decisions/0396-player-settings-are-declared-in-data-and-kept-apart-from-saves.md); buttons of a player: [ADR-0398](../decisions/0398-each-player-has-rebindable-copies-of-the-input-mapping.md); mono output: [ADR-0395](../decisions/0395-a-mono-output-mode-folds-the-final-mix.md).
 - [save-games.md](save-games.md), [audio-system.md](audio-system.md), [application-and-game-loop.md](application-and-game-loop.md).
