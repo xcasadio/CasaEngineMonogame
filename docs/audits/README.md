@@ -80,6 +80,7 @@ Les audits sont en lecture seule. Ceux marqués « historique » décrivent un �
 - [retrodoc-review-physics-and-collision.md](retrodoc-review-physics-and-collision.md) — revue du système S05, physique et collision, à `1e22b3597` : 17 défauts de code (1 bloquants, 2 majeurs), 1 imitations PSX établies et 2 hypothèses à confirmer par l'auteur, 5 doublons constatés et 2 candidats.
 - [retrodoc-review-save-games-guide.md](retrodoc-review-save-games-guide.md) — revue du système S08, sauvegardes de partie, à `3a6ca7667` : 4 défauts de code (0 bloquants, 0 majeurs), 0 imitations PSX établies et 0 hypothèses à confirmer par l'auteur, 3 doublons constatés et 0 candidats.
 - [retrodoc-review-scripting-and-coroutines.md](retrodoc-review-scripting-and-coroutines.md) — revue du système S07, scripts et coroutines, à `81ab6c5be` : 11 défauts de code (0 bloquants, 0 majeurs), 0 imitations PSX établies et 1 hypothèses à confirmer par l'auteur, 3 doublons constatés et 2 candidats.
+- [retrodoc-review-render-pipeline.md](retrodoc-review-render-pipeline.md) — revue du système S10, pipeline de rendu 3D, à `27943db1c` : 14 défauts de code (0 bloquants, 6 majeurs), 0 imitations PSX établies et 1 hypothèses à confirmer par l'auteur, 7 doublons constatés et 1 candidats.
 
 ## Sous-dossiers
 
