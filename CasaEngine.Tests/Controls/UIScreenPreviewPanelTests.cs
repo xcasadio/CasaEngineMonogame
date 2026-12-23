@@ -313,6 +313,70 @@ public class UIScreenPreviewPanelTests
         }
     }
 
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public void ExternalChange_NamesTheFilesThatChanged(bool changeXaml, bool changeAsset)
+    {
+        var (panel, assetPath, tempDirectory) = LoadFixedWindowScreen(368, 240, null);
+        try
+        {
+            panel.IsModifiedSource = () => true;
+            string warning = string.Empty;
+            panel.ExternalChangeKept += message => warning = message;
+            if (changeXaml)
+            {
+                File.AppendAllText(panel.LoadedSourceXamlPath, "\n");
+            }
+
+            if (changeAsset)
+            {
+                File.AppendAllText(assetPath, "\n");
+            }
+
+            panel.ReloadFromDisk("test");
+            string question = panel.DescribeChangedFiles(panel.ReadExternalVersion());
+
+            foreach (string text in new[] { question, warning })
+            {
+                Assert.Equal(changeXaml, text.Contains("FixedScreen.xaml"));
+                Assert.Equal(changeAsset, text.Contains(Path.GetFileName(assetPath)));
+            }
+        }
+        finally
+        {
+            Directory.Delete(tempDirectory, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void ExternalChange_ComingBackAfterASave_IsAnnouncedAgain()
+    {
+        var (panel, _, tempDirectory) = LoadFixedWindowScreen(368, 240, null);
+        try
+        {
+            panel.IsModifiedSource = () => true;
+            int warnings = 0;
+            panel.ExternalChangeKept += _ => warnings++;
+            panel.CurrentDocument!.Root!.Children[0].SetProperty("Text", "Mine");
+            string outside = FixedWindowXaml.Replace("Hello", "Outside");
+
+            File.WriteAllText(panel.LoadedSourceXamlPath, outside);
+            panel.ReloadFromDisk("test");
+            panel.AcceptExternalVersion(panel.ReadExternalVersion());
+            Assert.True(panel.TrySaveDocument(out string error), error);
+            File.WriteAllText(panel.LoadedSourceXamlPath, outside);
+            panel.ReloadFromDisk("test");
+
+            Assert.Equal(2, warnings);
+        }
+        finally
+        {
+            Directory.Delete(tempDirectory, recursive: true);
+        }
+    }
+
     // ── a preview that fails does not own the document ──────────────────────
 
     [Fact]

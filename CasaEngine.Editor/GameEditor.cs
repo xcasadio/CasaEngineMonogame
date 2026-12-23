@@ -3162,10 +3162,13 @@ public partial class GameEditor : Game, IObservableUpdate
 
         // Taken when the question is asked: the answer covers this content, not what is on disk when it is given.
         var version = previewPanel.ReadExternalVersion();
-        _messageBoxes.AskYesNo("Screen changed on disk",
-            $"'{previewPanel.LoadedSourceXamlPath}' changed on disk since it was loaded. Overwrite it?",
-            overwrite =>
+        // "No" is the default and the Escape answer: a reflex Enter must not destroy the other program's version.
+        _messageBoxes.Show("Screen changed on disk",
+            $"{previewPanel.DescribeChangedFiles(version)} changed on disk since it was loaded. Save the screen anyway?",
+            new[] { "Yes", "No" }, defaultButtonIndex: 1, cancelButtonIndex: 1,
+            answeredButton =>
             {
+                bool overwrite = answeredButton == 0;
                 if (overwrite)
                 {
                     previewPanel.AcceptExternalVersion(version);
@@ -5931,7 +5934,14 @@ public partial class GameEditor : Game, IObservableUpdate
             previewPanel.ExportPngRequested += () => ExportPreviewAsPng(previewPanel);
             previewPanel.IsModifiedSource = () => IsScreenDocumentModified(panelId)
                 || (_screenCommandStacks.TryGetValue(panelId, out var stack) && stack.IsTransactionOpen);
-            previewPanel.ExternalChangeKept += message => _messageBoxes.ShowMessage("Screen changed on disk", message);
+            previewPanel.ExternalChangeKept += message =>
+            {
+                // Under automation nobody can close a box; the panel already logged the warning.
+                if (!_automationOptions.HasAutomation)
+                {
+                    _messageBoxes.ShowMessage("Screen changed on disk", message);
+                }
+            };
             previewPanel.ReloadedFromDisk += () => ForgetScreenHistory(panelId);
             _screenPreviewPanels.Add(panelId, previewPanel);
             createdPanel = true;

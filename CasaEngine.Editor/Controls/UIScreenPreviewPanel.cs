@@ -427,6 +427,9 @@ public sealed class UIScreenPreviewPanel
             _loadedAssetBytes = assetOnDisk ?? _loadedAssetBytes;
             _acceptedXamlBytes = null;
             _acceptedAssetBytes = null;
+            // The save replaced the announced version: if it comes back, it is a new change.
+            _announcedXamlBytes = null;
+            _announcedAssetBytes = null;
             errorMessage = null;
             return true;
         }
@@ -509,6 +512,19 @@ public sealed class UIScreenPreviewPanel
     /// <summary>The content of the two files now: what an overwrite question is asked about.</summary>
     internal ExternalScreenVersion ReadExternalVersion()
         => new(TryReadBytes(_loadedSourceXamlPath), TryReadBytes(_loadedAssetFilePath));
+
+    /// <summary>The quoted paths of the files whose content in <paramref name="version"/> a save would overwrite.</summary>
+    internal string DescribeChangedFiles(ExternalScreenVersion version)
+    {
+        bool xaml = IsFileConflict(version.Xaml, _loadedXamlBytes, _acceptedXamlBytes);
+        bool asset = IsFileConflict(version.Asset, _loadedAssetBytes, _acceptedAssetBytes);
+        if (xaml && asset)
+        {
+            return $"'{_loadedSourceXamlPath}' and '{_loadedAssetFilePath}'";
+        }
+
+        return $"'{(asset ? _loadedAssetFilePath : _loadedSourceXamlPath)}'";
+    }
 
     /// <summary>Allows the next save to overwrite <paramref name="version"/>, and no other content.</summary>
     internal void AcceptExternalVersion(ExternalScreenVersion version)
@@ -983,8 +999,8 @@ public sealed class UIScreenPreviewPanel
         {
             _announcedXamlBytes = xamlOnDisk;
             _announcedAssetBytes = assetOnDisk;
-            string message = $"'{Path.GetFileName(_loadedSourceXamlPath)}' changed on disk. The unsaved edits are kept: "
-                             + "saving will ask before overwriting the file.";
+            string message = $"{DescribeChangedFiles(new ExternalScreenVersion(xamlOnDisk, assetOnDisk))} changed on disk. "
+                             + "The unsaved edits are kept: saving will ask first.";
             Logs.WriteWarning(message);
             _statusText!.Text = EscapeMarkup(message);
             ExternalChangeKept?.Invoke(message);
