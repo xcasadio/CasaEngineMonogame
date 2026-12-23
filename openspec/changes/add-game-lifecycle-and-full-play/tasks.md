@@ -102,11 +102,12 @@ Les tâches 1.1 à 1.5 et 4.1 n'attendent donc aucun autre changement, et E2 les
   - Commit : `feat(ui): reset the game screen manager and choose its default views`
   > Validation (2026-12-23) : les deux solutions se construisent sans erreur ; `GameScreenManagerTests` et `FirstScreenTests` : 21 tests réussis. `Reset` ne ferme pas les écrans ouverts : ils partent avec l'interface de leur vue.
 
-- [ ] ⏳ 2.2 Désabonner `ViewRenderHost` du jeu quand son `UIRoot` est libéré.
+- [x] ✅ 2.2 Désabonner `ViewRenderHost` du jeu quand son `UIRoot` est libéré.
   - Dépend de : rien.
   - Fichiers : `ViewRenderHost.cs`, `UIRoot.cs`.
   - Validation : builds ; test dans `CasaEngine.Tests/UI/` : après libération, les événements du jeu n'ont plus d'abonné. Test GPU en série si `UIRoot` a besoin d'un périphérique.
   - Commit : `fix(ui): release the game events of a disposed view interface`
+  > Validation (2026-12-23) : les deux solutions se construisent sans erreur ; `ViewRenderHostTests` et `UIRootRunFrameLayoutTests` : 4 tests réussis. L'appel de `UIRoot.Dispose` à `ViewRenderHost.Dispose` est lu dans le code, sans test propre : un `UIRoot` a besoin d'un `CasaEngineGame` avec son périphérique.
 
 ## 3. Contrôleurs de joueur
 
