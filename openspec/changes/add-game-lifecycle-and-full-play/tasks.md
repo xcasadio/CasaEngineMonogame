@@ -192,6 +192,15 @@ Les tâches 1.1 à 1.5 et 4.1 n'attendent donc aucun autre changement, et E2 les
   - Validation : test vert ; résultat de chaque point écrit sous la tâche, avec captures ; même parcours qu'avec le launcher.
   - Commit : `docs(samples): describe and check the game instance sample in play`
 
+- [x] ✅ 7.4 Corriger les remarques de la revue indépendante de la partie moteur (2026-12-23).
+  - `3fdac2fb2` : les écrans des vues du jeu se ferment après le vidage du monde et avant `OnShutdown`, l'hôte encore présent. La vue principale reste sans interface : l'hôte du lot 5 doit lui en redonner une.
+  - `1e8082297` : l'état des écrans est oublié quand un monde remplace les vues ; les fabriques restent.
+  - `5041114d0` : un monde demandé dans `OnWorldLoaded` ou `OnWorldResumed` est chargé avant toute annonce.
+  - `cedda27da` : sans hôte, une erreur du chargement ou d'une mise à jour vide le monde, appelle `OnShutdown` une fois, puis remonte. Avec un hôte, la fin de session s'en charge : le lot 5 doit arrêter la session dans ce cas.
+  - `e2bdff7cd` : temps et numéro d'image repartent de zéro à chaque session ; tests du mapping, du curseur et des vues créées à la reprise d'un monde.
+  - `6bb6df115` : `SkyBackgroundViewPipeline` est `IDisposable`.
+  > Validation (2026-12-23) : chaque défaut reproduit par un test avant correction ; après, les deux solutions se compilent avec 0 erreur et 4608 tests ciblés réussissent (garde d'allocation comprise). Les commits ont été séparés ensuite : contenu final identique à celui testé, commits intermédiaires non compilés un par un. Parcours scripté du sample rejoué, code 0. Suite complète et éditeur : non lancés.
+
 - [x] ✅ 7.3 Rendre le clavier quand un écran quitte `ScreenStack`. Origine : trouvé pendant 7.1 (le menu du sample, fait en code, gardait le focus après Jouer, et `PlayerInput` ne lisait plus aucune touche) ; correction demandée par le coordinateur, sans contournement côté jeu.
   - Dépend de : 7.1.
   - Fichiers : `CasaEngine/Framework/UI/ScreenStack.cs`, `DataDrivenScreen.cs` (commentaire), `CasaEngine.Tests/UI/ScreenStackFocusTests.cs`, `Projects/CasaEngine.GameInstanceSample/MenuScreenBase.cs`, `docs/engine/game-instance.md`.
