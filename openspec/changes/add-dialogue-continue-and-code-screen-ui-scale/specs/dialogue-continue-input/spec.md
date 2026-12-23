@@ -65,23 +65,14 @@ La boîte SHALL lever un événement de fermeture une fois par fermeture, quand 
 
 ### Requirement: Aucune lecture des périphériques par le jeu
 
-Avec un mapping d'UI qui lie `Submit`, un jeu SHALL pouvoir faire avancer, terminer et fermer la boîte sans lire le clavier, la souris ou la manette, et sans rendre la boîte non modale.
+Avec un mapping d'UI qui lie `Submit`, un jeu SHALL pouvoir faire avancer, terminer et fermer la boîte sans lire le clavier, la souris ou la manette, la boîte restant modale. Sans mapping d'UI, la boîte SHALL ne pas consommer `Submit` et rester pilotée par le jeu, comme avant ce changement.
 
 #### Scenario: Démo du moteur
 
 - **WHEN** la démo de la bulle ancrée tourne avec un mapping d'UI
 - **THEN** elle termine la frappe, passe à la ligne suivante et ferme la bulle sans appel aux états des périphériques
 
-### Requirement: Boîte non modale en option
+#### Scenario: Projet sans mapping d'UI
 
-La boîte SHALL pouvoir être construite non modale ; elle reste modale par défaut. Non modale, elle SHALL ne pas bloquer l'entrée des vues ni des écrans qui sont sous elle, et SHALL ne pas consommer `Submit` ; le jeu la pilote par sa méthode de fin de frappe et sa méthode de fermeture.
-
-#### Scenario: Défaut inchangé
-
-- **WHEN** une boîte est construite sans réglage de modalité
-- **THEN** elle est modale, comme avant ce changement
-
-#### Scenario: Boîte non modale
-
-- **WHEN** une boîte non modale est ouverte et que le joueur appuie sur la touche liée à une action du mapping de jeu
-- **THEN** le jeu lit cette action à la même image, et la boîte ne change pas d'elle-même
+- **WHEN** le projet ne nomme pas de mapping d'UI et que le joueur appuie sur Entrée pendant la frappe d'une ligne
+- **THEN** la frappe continue, la boîte ne se ferme pas d'elle-même et ne lève pas de demande de suite

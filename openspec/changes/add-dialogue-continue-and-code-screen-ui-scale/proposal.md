@@ -33,7 +33,7 @@ Faits vérifiés à `main` = `59e3f0065` (MGUI `1119c961`) :
 ## What Changes
 
 - **Action « continuer » de la boîte (option (b), recommandée)** : la boîte consomme elle-même l'action d'UI `Submit` du mapping d'UI quand elle est l'écran du dessus et n'a pas de choix affichés. Un appui pendant la frappe la termine ; un appui sur une ligne entière lève un événement `ContinueRequested` vers le jeu ; si le jeu ne s'y abonne pas, la boîte se ferme (`Close()`, avec son animation) et signale `Closed` à la fin. Une aide relie la boîte à `YarnDialogueRunner.Continue`. Désactivable (`ContinueOnSubmit`, vrai par défaut seulement si le changement est jugé sans rupture, voir O1).
-- **Boîte non modale en option (option (a), gardée en option)** : `IsModal` réglable à la construction, vrai par défaut ; non modale, la boîte laisse l'entrée au jeu, qui appelle `CompleteReveal` et `Close`. Proposée seulement si l'auteur confirme le besoin (O2).
+- **Boîte non modale en option (option (a), gardée en option)** : `IsModal` réglable à la construction, vrai par défaut ; non modale, la boîte laisse l'entrée au jeu, qui appelle `CompleteReveal` et `Close`. Proposée seulement si l'auteur confirme le besoin (O2) ; retirée par sa réponse, hors périmètre.
 - **Échelle de conception pour tout écran** : `UIRoot` connaît la résolution de conception du projet (`ScaleUI`) et en calcule le facteur entier sur ses bornes ; tout `XamlUIScreenBase` peut le lire et le recevoir à chaque changement de bornes ; un écran qui le demande voit sa fenêtre mise à l'échelle comme un `DataDrivenScreen`. `DataDrivenScreen` lit la même source, sans changement de comportement. `DialogueScreen` le suit : ses bornes, marges et placements passent en pixels de conception.
 - **Démo, documentation et ADR** : ADR-0364 (action « continuer » de la boîte) et ADR-0365 (échelle de conception de tout écran).
 
@@ -47,7 +47,7 @@ Voir `design.md`, « Open Questions » (O1 à O9), avec les recommandations.
 
 ### New Capabilities
 
-- `dialogue-continue-input` : avancer la boîte de dialogue par l'action d'UI « continuer » (terminer la frappe, demander la suite, fermer), signal de fermeture, option non modale.
+- `dialogue-continue-input` : avancer la boîte de dialogue par l'action d'UI « continuer » (terminer la frappe, demander la suite, fermer), signal de fermeture.
 - `ui-screen-design-scale` : facteur entier de la résolution de conception donné à tout écran de l'UI et recalculé quand la vue change de taille.
 
 ### Modified Capabilities
