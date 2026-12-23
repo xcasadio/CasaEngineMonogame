@@ -106,6 +106,38 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
 
     public SpriteEffects SpriteEffect { get; set; }
 
+    /// <summary>
+    /// How the sprite is turned when it is drawn (ADR-0391). <see cref="SpriteOrientationMode.World"/> by default: the sprite
+    /// follows the world transform of its component (ADR-0151). The modes that face the camera are computed for each view, when
+    /// it is drawn, and change neither the transform of the component nor its collisions.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">The value is <see cref="SpriteOrientationMode.Planar"/>, which a static
+    /// sprite does not have, or is unknown.</exception>
+    public SpriteOrientationMode OrientationMode
+    {
+        get => _orientationMode;
+        set
+        {
+            if (!IsSupportedOrientationMode(value))
+            {
+                throw new ArgumentOutOfRangeException(nameof(value), value, "A static sprite is oriented by World, FaceCamera or FaceCameraUpright.");
+            }
+
+            if (_orientationMode != value)
+            {
+                _orientationMode = value;
+                IsBoundingBoxDirty = true;
+            }
+        }
+    }
+
+    private SpriteOrientationMode _orientationMode = SpriteOrientationMode.World;
+
+    private static bool IsSupportedOrientationMode(SpriteOrientationMode mode)
+    {
+        return mode == SpriteOrientationMode.World || SpriteOrientation.FacesCamera(mode);
+    }
+
     /// <summary>Name of the sprite read from the data, until the sprite itself is resolved in <see cref="InitializeWithWorld"/>.</summary>
     internal string PendingSpriteDataName => _spriteDataName;
 
@@ -131,6 +163,7 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
         Translucent = other.Translucent;
         ScreenTexelSnap = other.ScreenTexelSnap;
         _colorScale = other._colorScale;
+        _orientationMode = other._orientationMode;
     }
 
     protected override void InitializePrivate()
@@ -384,6 +417,12 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
     /// </summary>
     internal void Submit(Rectangle scissorRectangle)
     {
+        if (SpriteOrientation.FacesCamera(_orientationMode))
+        {
+            SubmitFacing(scissorRectangle);
+            return;
+        }
+
         Matrix worldTransform = WorldMatrixWithScale;
         if (_depthSortable2DComponent != null)
         {
@@ -395,6 +434,23 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
 
         _spriteRendererComponent.DrawSprite(_sprite, in worldTransform, Color, ColorScale, BlendMode, DrawOrder, Translucent, scissorRectangle,
             drawDebug: true, ScreenTexelSnap ? this : null);
+    }
+
+    //  The sprite in the plane that faces the camera of the view being drawn (ADR-0391), with the settings of the other mode.
+    private void SubmitFacing(Rectangle scissorRectangle)
+    {
+        var frame = Owner?.World?.CurrentRenderFrame;
+        var plane = SpriteOrientation.ComputePlane(_orientationMode, this, in frame);
+        if (_depthSortable2DComponent != null)
+        {
+            var sortKey = _depthSortable2DComponent.BuildSortKey(Position, frame);
+            _spriteRendererComponent.DrawFacingSprite(_sprite, in plane, Color, ColorScale, in sortKey, BlendMode, scissorRectangle,
+                drawDebug: true, ScreenTexelSnap ? this : null);
+            return;
+        }
+
+        _spriteRendererComponent.DrawFacingSprite(_sprite, in plane, Color, ColorScale, BlendMode, plane.Translation.Z, DrawOrder, Translucent,
+            scissorRectangle, drawDebug: true, ScreenTexelSnap ? this : null);
     }
 
     protected override void OnEnable()
