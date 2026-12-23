@@ -57,7 +57,8 @@ internal sealed class UIWorldAttachmentSlot
     {
         if (!window.TryGetElementByName(name, out MGElement element))
         {
-            throw Refuse(name, "which the XAML does not declare");
+            // The names of a window are those of what it holds: not its own.
+            throw Refuse(name, name == window.Name ? "a window: attach an element inside it" : "which the XAML does not declare");
         }
 
         if (element is MGWindow)

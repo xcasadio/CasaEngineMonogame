@@ -155,6 +155,15 @@ Un élément attaché SHALL être dessiné dans l'interface de sa vue, au rang d
 - **WHEN** une couche d'écran a un ordre plus grand que celui de l'interface
 - **THEN** elle est dessinée par-dessus l'élément attaché
 
+### Requirement: Attaches imbriquées
+
+Le moteur SHALL refuser au chargement de l'écran un élément de `world_attachments` placé dans un autre élément de `world_attachments` : il serait déplacé deux fois.
+
+#### Scenario: Attache dans une autre
+
+- **WHEN** un élément déclaré est placé, dans le document, à l'intérieur d'un autre élément déclaré
+- **THEN** le chargement échoue avec une erreur qui nomme les deux éléments
+
 ### Requirement: Champ world_attachments
 
 Le moteur SHALL lire dans le `.uiscreen` un tableau optionnel `world_attachments` et SHALL refuser au chargement de l'écran, en nommant l'enveloppe : un `element` vide, inconnu, déclaré deux fois ou qui désigne la fenêtre ; un élément qui n'est pas `Hidden` dans le document ; un pivot hors de 0 à 1 ; une marge négative ; un mode inconnu ; un champ du mauvais type. Le chargement SHALL ignorer `preview_point`, réservé à l'éditeur.
