@@ -252,10 +252,11 @@ Relecture de `ac43ebc09` par le coordinateur : neuf constats, vérifiés dans le
   - Validation : tests ciblés.
   - Commit : `fix(plugins): keep the world and the plugins when a reload fails`
   > Validation (2026-12-23) : les deux tests du coordinateur échouaient avant la correction ; `CasaEngine.Tests.Plugins` 155/155 ; builds de l'éditeur et des tests sans erreur. Dans l'éditeur, sur le projet du tutoriel : entité ajoutée sans enregistrer, constructeur du composant qui lève une exception, `Build Scripts` (monde vide et message), Play refusé, enregistrement (le fichier contient l'entité), réparation, `Build Scripts` (les deux entités sont revenues). Réglages du joueur inchangés (SHA-1).
-- [ ] ⏳ 7.2 Renuméroter les ADR de la branche (0391 à 0394 deviennent 0404 à 0407), numéros approuvés par le coordinateur, puis fusionner `origin/main` et `chantier/add-viewport-component-handles`.
+- [x] ✅ 7.2 Renuméroter les ADR de la branche (0391 à 0394 deviennent 0404 à 0407), numéros approuvés par le coordinateur, puis fusionner `origin/main` et `chantier/add-viewport-component-handles`.
   - Fichiers : `docs/decisions/`, tous les fichiers qui citent ces numéros.
   - Validation : tests ciblés.
   - Commit : `docs(adr): renumber the decisions of the branch`
+  > Validation (2026-12-24) : ADR renumérotées 0404 à 0407 (`8c0a8a2a0`), les lignes d'`origin/main` qui citent 0391 à 0394 sont inchangées (comparaison ligne à ligne). Fusions `d7a9462d1` (b7a0111cb) et `09cf99b41` (origin/main b59012862). Builds jeu, éditeur et tests : 0 erreur. Tests ciblés : 1539/1540, le seul échec était le compte des commandes distantes (62 avec `camera_track.upgrade` de main), corrigé ici ; `EditorRemoteHandleCommandsTests` passe.
 - [ ] ⏳ 7.3 Contrôler tous les appels vers le code d'un plugin : sélection, accesseurs de propriétés, annulation, panneaux (constat 5).
   - Fichiers : `CasaEngine.Editor/Extensibility/`, tests.
   - Validation : tests ciblés.
