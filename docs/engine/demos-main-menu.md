@@ -160,6 +160,15 @@ public override IReadOnlyList<DemoControl> Controls { get; } = new DemoControl[]
   positions of world A), `result=PASS` or `FAIL`, sets the exit code (0 when every check holds) and closes. Start it with
   `CASAENGINE_START_DEMO="World resume demo"` from the `CasaEngine.Demos` folder. Without the variable the demo waits for
   its two keys. Inside `CASAENGINE_DEMO_CYCLE` the demo plays world A only.
+- `CASAENGINE_SCREEN_EFFECT_COVERAGE=<camera>:<effect>` starts the Screen effect coverage demo in that state. Cameras: `front`,
+  `turned` (looking along +x), `behind` (behind the plane z = 0, looking away), `far` (2500 units away), `ortho2d` (a 2D camera),
+  `split` (two views, the active one on the left), `buffered` (a buffered virtual resolution of 640 x 480). Effects: `none`,
+  `fade` (black, alpha 128), `flash` (additive white), `wipe` (opaque black, left half), `tint` (128, 64, 192, opaque) below the
+  interface, `tintabove` (the same above it). With `CASAENGINE_DEMO_PIXELS_PATH` the demo reads the back buffer at its 60th
+  image and writes a report (share of a 16 x 12 grid of the active view that carries the overlay colour, landmarks: a particle,
+  3D lines, a sprite queued in `Renderer2DComponent`, a sprite drawn after the render pipeline, an interface window, the centre
+  of the second view, SHA-256 of the pixels) and a PNG, counts the bytes the game thread allocates over 120 more images, then
+  closes with exit code 0.
 - `CASAENGINE_SKINNED_TINT_STATE=<0 to 4>` starts the Skinned tint and blend demo in that state (no effect, tint 0.5, tint 1, additive
   with a fading tint, hidden), for a capture. Without it the demo starts in state 0 and the Space key (gamepad A) goes to the next one.
   `CASAENGINE_SKINNED_TINT_BASE=1` starts it with the red tint driving the base colour tint (`BaseTintColor`, `BaseTintAmount`)
