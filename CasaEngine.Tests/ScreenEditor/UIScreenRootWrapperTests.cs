@@ -67,6 +67,17 @@ public class UIScreenRootWrapperTests
         Assert.Equal("StackPanel", document.Root!.ControlType);
     }
 
+    [Fact]
+    public void Add_WithoutSelection_IsRefused_OnlyWhenTheRootCannotHaveChildren()
+    {
+        var leaf = Node("TextBlock", "lbl1");
+
+        Assert.False(AddNodeCommand.CanAdd(NewDocument(leaf), null));
+        Assert.True(AddNodeCommand.CanAdd(NewDocument(leaf), leaf));
+        Assert.True(AddNodeCommand.CanAdd(NewDocument(Node("StackPanel", "pnl1")), null));
+        Assert.True(AddNodeCommand.CanAdd(new UIScreenDocument(), null));
+    }
+
     private static void AssertLoads(UIScreenDocument document)
     {
         // The loader only takes a Window root: the serialized document is placed in one, as the editor preview does.

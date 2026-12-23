@@ -838,6 +838,7 @@ internal sealed class AssetPreviewPanel : IDisposable
         {
             EnablePreviewSelection = true,
             EnablePreviewGizmo = false,
+            PreviewSubject = () => _modelViewport?.ModelEntity,
         };
         MGElement content = _viewportPanel.CreateContent();
         _viewportPanel.SetWorldOverride(_modelViewport.GetOrCreatePreviewWorld());

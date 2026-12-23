@@ -3,7 +3,7 @@ using Microsoft.Xna.Framework;
 
 namespace CasaEngine.Framework.Scene.Entities.Components;
 
-/// <summary>What a texture flipbook does after its last frame (ADR-0397).</summary>
+/// <summary>What a texture flipbook does after its last frame (ADR-0416).</summary>
 public enum TextureFlipbookMode
 {
     /// <summary>The last frame stays for a random hold, then the first frame comes back.</summary>
@@ -30,7 +30,7 @@ public readonly struct TextureFlipbookFrame
 }
 
 /// <summary>
-/// A flipbook of a texture region of a skinned model (ADR-0396, ADR-0398): on the meshes whose
+/// A flipbook of a texture region of a skinned model (ADR-0415, ADR-0398): on the meshes whose
 /// <see cref="RiggedModel.RiggedModelMesh.TextureName"/> is <see cref="TextureName"/>, the texture coordinates inside
 /// <see cref="Source"/> show, in turn, the frame rectangles of <see cref="Frames"/>, found elsewhere in the same texture.
 /// Coordinates are in texels, origin top left. Immutable: several components may share one definition.
@@ -146,7 +146,7 @@ public sealed class SkinnedMeshTextureFlipbook
     }
 }
 
-/// <summary>The playing state of one flipbook on one component (ADR-0397).</summary>
+/// <summary>The playing state of one flipbook on one component (ADR-0416).</summary>
 internal sealed class TextureFlipbookPlayer
 {
     private static readonly RiggedModel.RiggedModelMesh[] NoMeshes = Array.Empty<RiggedModel.RiggedModelMesh>();

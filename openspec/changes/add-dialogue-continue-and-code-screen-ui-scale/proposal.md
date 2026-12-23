@@ -2,7 +2,7 @@
 
 ## Why
 
-Deux manques mesurés par un projet qui se sert du moteur, avec la boîte de dialogue livrée par le changement `add-world-anchored-dialogue-and-screen-input-policy` (ADR-0391 à ADR-0395, fusionné dans `main`, pas encore archivé) :
+Deux manques mesurés par un projet qui se sert du moteur, avec la boîte de dialogue livrée par le changement `add-world-anchored-dialogue-and-screen-input-policy` (ADR-0391 à ADR-0394 et ADR-0414, fusionné dans `main`, pas encore archivé) :
 
 1. **La boîte de dialogue ne peut pas être avancée par le joueur sans lire les périphériques.** Elle est modale et coupe l'entrée de jeu, mais n'a pas d'entrée propre pour « continuer ». Mesuré par le projet : boîte ouverte, trois appuis sur la touche de l'action de jeu « confirmer », aucune lecture de l'action côté jeu, la boîte reste ouverte et la séquence attend. La démo du moteur contourne en lisant le clavier et la manette directement, ce qu'un jeu ne doit pas faire.
 2. **Un écran écrit en code ne suit pas l'échelle de conception.** Dans une vue `LayeredIntegerFit` (ADR-0333) d'un projet `ScaleUI`, seuls les écrans pilotés par données prennent le facteur entier ; la boîte de dialogue (et tout écran dérivé de `XamlUIScreenBase`) est dessinée à l'échelle 1. Mesuré par le projet à 960 × 672 : décor à l'échelle 3, boîte à l'échelle 1.

@@ -18,7 +18,7 @@ Beginner, about 15 minutes.
 
 - The editor built: `dotnet build CasaEngine.Editor.MonoGame.sln`, output `CasaEngine.Editor/bin/Debug/net9.0-windows/CasaEngine.Editor.exe`. The command-line tool `casa-editor` (`Tools/CasaEngine.Editor.Cli`) is only needed to replay the steps by remote control.
 - Nothing else: no C#. For the meaning of each panel, read [the world editing guide](../editor/world-editing.md).
-- Two gestures of the editor lose work, and the steps below avoid them. Do not hold the Delete key in the viewport (D4). Do not use Ctrl+D, Ctrl+X or Ctrl+V on the world: they act on a UI screen, not on entities (D9). Both are in [the review](../audits/retrodoc-review-world-editing.md).
+- One gesture of the editor loses work, and the steps below avoid it. Do not use Ctrl+D, Ctrl+X or Ctrl+V on the world: they act on a UI screen, not on entities (D9 of [the review](../audits/retrodoc-review-world-editing.md)).
 
 ## Starting project or scene
 
@@ -44,7 +44,7 @@ Replayed.
 
    ![Crate with its Arrow component: Hierarchy, viewport with the gizmo, Inspector](../images/editor/world-editing-main-window.png)
 
-5. Move it. Click `Arrow` in the component tree, then in the `Transform` category type 3, 0 and 1 in the three boxes of `Position`; or drag a handle of the gizmo. Do not type in the `Rotation` boxes: they write a rotation other than the one shown (D26 of [the review](../audits/retrodoc-review-world-editing.md)). Not replayed with the pointer: the replay called `property.set` on the property `LocalPosition` with `[3, 0, 1]`, which answered `changed: true`. Typed by hand, each box makes its own history entry, so that step makes two (`Edit Arrow Position`, for the first and for the third box; a box typed with the value it already shows makes none). The arrow moves, and the Inspector shows 3, 0, 1. The `Rotation` row shows values that are not zero (the boxes start with `1.`) although the saved rotation is the identity (step 8); the code comment of the row says the angles read back from the identity are not zero, and typing in those boxes would turn the entity (D26). Replayed through `property.set`.
+5. Move it. Click `Arrow` in the component tree, then in the `Transform` category type 3, 0 and 1 in the three boxes of `Position`; or drag a handle of the gizmo. Not replayed with the pointer: the replay called `property.set` on the property `LocalPosition` with `[3, 0, 1]`, which answered `changed: true`. Typed by hand, each box makes its own history entry, so that step makes two (`Edit Arrow Position`, for the first and for the third box; a box typed with the value it already shows makes none). The arrow moves, and the Inspector shows 3, 0, 1. The `Rotation` row reads 0, 0, 0: the saved rotation is the identity (step 8). Replayed through `property.set`.
 
    ![The arrow moved to 3, 0, 1 after the redo of step 6](../images/tutorials/world-editing-moved.png)
 

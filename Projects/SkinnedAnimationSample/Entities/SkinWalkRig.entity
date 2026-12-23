@@ -1,0 +1,32 @@
+{
+  "id": "73523ce2-727a-5f01-beef-5d1a3f2b1008",
+  "name": "SkinWalkRig",
+  "root_component": {
+    "id": "5ad5a899-803e-5a4e-bcb4-8738d06343d6",
+    "name": "Mesh",
+    "type": "SkinnedMeshComponent",
+    "local_transform": {
+      "position": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "scale": {
+        "x": 1,
+        "y": 1,
+        "z": 1
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "w": 1
+      }
+    },
+    "children_component": [],
+    "skinned_mesh_id": "14ab637a-2580-5e53-b7e3-13b082eb6e72"
+  },
+  "components": [],
+  "script_class_name": null,
+  "children": []
+}

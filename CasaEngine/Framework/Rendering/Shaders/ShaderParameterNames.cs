@@ -49,6 +49,7 @@ public static class ShaderParameterNames
     public const string EffectBaseTintColor = "EffectBaseTintColor";
     public const string EffectBaseTintAmount = "EffectBaseTintAmount";
     public const string EffectUvTransform = "EffectUvTransform";
+    public const string EffectColorIntensity = "EffectColorIntensity";
     public const string NormalTexture = "NormalTexture";
     public const string DetailTexture = "DetailTexture";
     public const string HasDetailTexture = "HasDetailTexture";

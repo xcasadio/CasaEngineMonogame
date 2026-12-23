@@ -480,7 +480,7 @@ public sealed class StaticSpriteWorldTransformTests : IDisposable
         }
     }
 
-    // ---- ADR-0403: a sprite that faces the camera of the view ----
+    // ---- ADR-0417: a sprite that faces the camera of the view ----
 
     //  The matrix the renderer poses for the single queued entry in a view of `view`.
     private static Matrix DrawnMatrix(Harness harness, in Matrix view)

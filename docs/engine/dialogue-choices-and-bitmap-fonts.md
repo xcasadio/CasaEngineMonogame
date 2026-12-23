@@ -340,7 +340,7 @@ bubble held at the edge, tail at the end of its row, tail restored to the markup
 ## 8. Animated opening and closing
 
 Decisions: [ADR-0394](../decisions/0394-the-dialogue-box-opens-and-closes-with-an-animation-in-seconds.md) (animations) and
-[ADR-0395](../decisions/0395-any-screen-can-suspend-the-navigation-and-choose-its-directions.md) (suspended navigation).
+[ADR-0414](../decisions/0414-any-screen-can-suspend-the-navigation-and-choose-its-directions.md) (suspended navigation).
 Without a set animation (default), the box opens and closes at once, as before.
 
 ```csharp
@@ -362,7 +362,7 @@ screen.Close();
   action given to the constructor; without a closing animation, it calls it at once. A `Close()` during the
   closing does nothing. The "Close" button of the box goes through `Close()`. `IsOpening` and `IsClosing` tell the phase.
 - **Navigation.** During the opening and the closing, the screen declares the navigation suspended (`IsNavigationSuspended`,
-  ADR-0395): a press does not move the focus and validates no choice, the mouse reaches nothing.
+  ADR-0414): a press does not move the focus and validates no choice, the mouse reaches nothing.
   `SuspendNavigationWhileAnimating = false` lifts this suspension.
 - **Time.** The animation advances in `Update`, in ticks of elapsed time, without allocation, whatever the frame rate.
 - **Limits.** MGUI scales a window from its top left corner (`MGWindow.Scale`): the screen shifts `Left` and

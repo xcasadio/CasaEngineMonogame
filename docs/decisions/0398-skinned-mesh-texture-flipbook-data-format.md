@@ -39,14 +39,14 @@ Two optional keys of a skinned mesh component:
 - `mode`: `Loop` (default) or `Once`, case-insensitive.
 - `hold_min_seconds`, `hold_max_seconds`: finite, 0 or more, minimum not above maximum; 0 and 0 by default; used in `Loop` only.
 - `auto_start`: true by default.
-- `texture_flipbook_seed`: optional integer seed of the random generator of the component (ADR-0397).
+- `texture_flipbook_seed`: optional integer seed of the random generator of the component (ADR-0416).
 - Invalid data fails the load with an `InvalidDataException` that names the component, the texture and the faulty key. A `texture` that names no mesh of the model fails when the model is bound to the component (its initialization in a world, or the first update after the model is assigned by code), with an error that names the component and the texture.
 - The editor writes `texture_flipbooks` only when the list is not empty, and `texture_flipbook_seed` only when a seed is set, so a file saved before this change is saved unchanged.
 
 ## Consequences
 
 - Texel coordinates are exact and readable in an image editor; the conversion to texture coordinates happens at draw time, with the size of the bound texture.
-- A frame rectangle outside the texture is not detected at load (the texture size is not known then); the clamp of ADR-0396 keeps the sample inside the texture.
+- A frame rectangle outside the texture is not detected at load (the texture size is not known then); the clamp of ADR-0415 keeps the sample inside the texture.
 - Runtime reading and editor writing share `SkinnedMeshTextureFlipbookJsonSerializer`, as `MaterialSlotOverrideJsonSerializer` does for the slot overrides.
 
-See also: ADR-0396, ADR-0397.
+See also: ADR-0415, ADR-0416.

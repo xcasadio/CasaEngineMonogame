@@ -10,7 +10,7 @@ using Xunit;
 namespace CasaEngine.Tests.Scene;
 
 /// <summary>
-/// ADR-0403: the camera-facing mode of a static sprite in its data and its bounds: the optional key <c>billboard</c>, its
+/// ADR-0417: the camera-facing mode of a static sprite in its data and its bounds: the optional key <c>billboard</c>, its
 /// errors, the editor round trip and the copy, and a bounding box that holds the quad in any orientation.
 /// </summary>
 public sealed class StaticSpriteBillboardTests

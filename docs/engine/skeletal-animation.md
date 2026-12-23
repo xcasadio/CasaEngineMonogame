@@ -1,7 +1,7 @@
 # Skeletal animation
 
 > **Status:** Implemented
-> **Verified against:** `de39d5746`
+> **Verified against:** `de39d5746`; the declared attach points against `ee5e82177`
 > **Verification:** code, build, tests, demo
 > **Summary:** How a game plays skeletal animation on a `SkinnedMeshComponent`: the `.skeleton`, `.skeletonAnim` and `.model` assets, playing a clip, cross-fades and inertialization, layers, blend graphs, clip events, root motion, IK, foot lock and retargeting, with the limits of each.
 > **Code:** `CasaEngine/Framework/Animations/` (`AnimationController`, `AnimationClip`, `AnimationClipSampler`, `AnimationState`, `AnimationLayer`, `BoneMask`, `AnimationCrossFadeSettings`, `AnimationClipNode`, `LinearBlendAnimationNode`, `BlendSpace1DNode`, `BlendSpace2DNode`, `WeightedBlendAnimationNode`, `RootMotionDelta`, `IkSolverTwoBone`, `IkSolverLookAt`, `FootLockController`, `RetargetProcessor`, `SkinnedMeshAnimationRuntime`), `CasaEngine/Framework/Assets/Animations/` (`SkeletonAsset`, `AnimationClipAsset`, `SkinnedMeshAsset`, `RetargetProfileAsset`), `CasaEngine/Framework/Scene/Entities/Components/SkinnedMeshComponent.cs`
@@ -85,7 +85,7 @@ The reader also accepts `rigged_model_asset_id` in place of `geometry_asset_id`.
 
 | Asset | Keys read |
 |---|---|
-| `.skeleton` | `joints[]`: `name`, `parent_index` (-1 for the root), `local_bind_transform`, `inverse_bind_matrix`, `skin_palette_index` |
+| `.skeleton` | `joints[]`: `name`, `parent_index` (-1 for the root), `local_bind_transform`, `inverse_bind_matrix`, `skin_palette_index`, `attach_point` (optional boolean, written only when true: a joint of the skin declared an attach point, [ADR-0395](../decisions/0395-declared-attach-points-are-not-skeleton-bones.md)) |
 | `.skeletonAnim` | `skeleton_asset_id`, `duration_seconds`, `loop_period_seconds` (optional, 0 or absent means the duration), `joint_tracks[]` (`joint_name`, `translation_keyframes`, `rotation_keyframes`, `scale_keyframes`, each key `time_seconds` and `value`; optional `translation_interpolation`, `rotation_interpolation`, `scale_interpolation`), `events[]` (`time_seconds`, `event_name`) |
 | `.retargetProfile` | `source_skeleton_asset_id`, `target_skeleton_asset_id`, `reference_pose_mode`, `source_forward_axis`, `source_up_axis`, `target_forward_axis`, `target_up_axis`, `root_translation_scale`, `joint_mappings[]` (`source_joint_name`, `target_joint_name`, `translation_scale`) |
 

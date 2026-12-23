@@ -58,6 +58,8 @@ internal sealed class EditorPreferencesPanel
             p => p.Camera3d.FieldOfViewRateDegrees, (p, v) => p with { Camera3d = p.Camera3d with { FieldOfViewRateDegrees = v } }));
         stack.TryAddChild(Number("Click / drag threshold (px)", EditorPreferenceBounds.DragThresholdPixels, 1f,
             p => p.Camera3d.DragThresholdPixels, (p, v) => p with { Camera3d = p.Camera3d with { DragThresholdPixels = v } }));
+        stack.TryAddChild(Number("Near plane (units)", EditorPreferenceBounds.NearPlane, 0.05f,
+            p => p.Camera3d.NearPlane, (p, v) => p with { Camera3d = p.Camera3d with { NearPlane = v } }));
         stack.TryAddChild(CheckBox("Invert Y (look and orbit)",
             p => p.Camera3d.InvertY, (p, v) => p with { Camera3d = p.Camera3d with { InvertY = v } }));
 

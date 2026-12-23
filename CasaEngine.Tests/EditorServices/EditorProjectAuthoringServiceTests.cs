@@ -511,6 +511,66 @@ public class EditorProjectAuthoringServiceTests
         }
     }
 
+    [Theory]
+    [InlineData("AssetInfos.json")]
+    [InlineData("DefaultWorld.world")]
+    [InlineData("SampleProject.json")]
+    public void CreateProject_InAFolderThatHoldsAProject_IsRefused_AndChangesNothing(string witness)
+    {
+        string tempDirectory = CreateTempDirectory();
+        string openDirectory = CreateTempDirectory();
+
+        string? previousProjectPath = EngineEnvironment.ProjectPath;
+        string? previousProjectFilePath = EditorProjectSession.CurrentProjectFilePath;
+        var snapshot = ProjectSettingsSnapshot.Capture();
+
+        try
+        {
+            string openProject = Path.Combine(openDirectory, "SampleProject.json");
+            ConfigureProjectSettings(openProject);
+            ProjectSettingsHelper.Save(openProject);
+            EditorProjectAuthoringService.LoadProject(openProject);
+            string? openedProject = EditorProjectSession.CurrentProjectFilePath;
+
+            string witnessPath = Path.Combine(tempDirectory, witness);
+            File.WriteAllText(witnessPath, "existing content");
+            var exception = Assert.Throws<InvalidOperationException>(
+                () => EditorProjectAuthoringService.CreateProject("SampleProject", tempDirectory, buildGameplayProject: false));
+
+            Assert.Contains(witness, exception.Message);
+            Assert.Equal("existing content", File.ReadAllText(witnessPath));
+            Assert.Equal(new[] { witnessPath }, Directory.EnumerateFileSystemEntries(tempDirectory));
+            Assert.Equal(openedProject, EditorProjectSession.CurrentProjectFilePath);
+        }
+        finally
+        {
+            EditorProjectAuthoringService.ClearProject();
+            RestoreProjectSettings(snapshot);
+            EditorProjectSessionAccessor.TryRestoreProjectFilePath(previousProjectFilePath);
+            EngineEnvironment.ProjectPath = previousProjectPath;
+            Directory.Delete(tempDirectory, recursive: true);
+            Directory.Delete(openDirectory, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void FindExistingProjectFile_AcceptsAnEmptyFolder_AndAProjectOfAnotherName()
+    {
+        string tempDirectory = CreateTempDirectory();
+        try
+        {
+            Assert.Null(EditorProjectAuthoringService.FindExistingProjectFile("SampleProject", tempDirectory));
+
+            File.WriteAllText(Path.Combine(tempDirectory, "Other.json"), "{}");
+
+            Assert.Null(EditorProjectAuthoringService.FindExistingProjectFile("SampleProject", tempDirectory));
+        }
+        finally
+        {
+            Directory.Delete(tempDirectory, recursive: true);
+        }
+    }
+
     [Fact]
     public void CreateProject_WithoutBuild_ScaffoldsGameplayProjectAndWiresSettings()
     {

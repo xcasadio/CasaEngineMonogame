@@ -1,3 +1,4 @@
+using CasaEngine.EditorServices.ScreenEditor.Commands;
 using CasaEngine.EditorServices.ScreenEditor.DocumentModel;
 using Xunit;
 
@@ -5,6 +6,19 @@ namespace CasaEngine.Tests.ScreenEditor;
 
 public class UIScreenDocumentModelTests
 {
+    [Fact]
+    public void CanRemove_RefusesTheRoot_AndAllowsAChild()
+    {
+        var root = new UIScreenNode("Window");
+        var child = new UIScreenNode("Button");
+        root.AddChild(child);
+        var document = new UIScreenDocument();
+        document.SetRoot(root);
+
+        Assert.False(RemoveNodeCommand.CanRemove(document, root));
+        Assert.True(RemoveNodeCommand.CanRemove(document, child));
+    }
+
     [Fact]
     public void NodeCreation_AssignsControlTypeAndStableId()
     {

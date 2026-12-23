@@ -21,7 +21,7 @@ All keys are on the component node, next to `spriteDataName`. `color`, `blend_mo
 | `translucent` | boolean | `false` | The sprite blends over what lies behind it: drawn after the other sprites without a sort key, the farthest first, without writing depth (see [Translucent sprites](#translucent-sprites)). |
 | `color_scale` | number | `1` | Factor applied to the red, green and blue of `color` before they modulate the texture, from 0 to 2; above 1 the sprite is brighter than its texture (see [Colour scale](#colour-scale)). |
 | `screen_texel_snap` | boolean | `false` | The sprite picks the texel of each pixel from its position on the screen (ADR-0301); see [sprites.md](sprites.md#screen-texel-snap). |
-| `billboard` | string | `None` | Exact name of `SpriteBillboardMode`: `None`, `FaceCamera`. `FaceCamera` draws the sprite in each view with the rotation of the camera of that view, its position and scale kept (ADR-0403, [oriented-sprites.md](oriented-sprites.md#facing-the-camera-of-each-view)). |
+| `billboard` | string | `None` | Exact name of `SpriteBillboardMode`: `None`, `FaceCamera`. `FaceCamera` draws the sprite in each view with the rotation of the camera of that view, its position and scale kept (ADR-0417, [oriented-sprites.md](oriented-sprites.md#facing-the-camera-of-each-view)). |
 
 The entity node carries `is_visible` (boolean, true when absent). `Entity.IsVisible` false cuts the entity's `Draw`, so an entity can start hidden and a cutscene shows it.
 

@@ -33,6 +33,25 @@ public sealed class EditorLightOverlayCollector
         return _items;
     }
 
+    /// <summary>
+    /// Collects the lights of <paramref name="root"/> and its children only, for a preview that marks the object it shows and
+    /// not the rest of its world. A null root gives an empty list.
+    /// </summary>
+    public IReadOnlyList<EditorLightOverlayItem> CollectFrom(
+        Entity root,
+        Entity selectedEntity,
+        EntityComponent selectedComponent)
+    {
+        _items.Clear();
+
+        if (root != null)
+        {
+            CollectEntity(root, selectedEntity, selectedComponent);
+        }
+
+        return _items;
+    }
+
     private void CollectEntity(Entity entity, Entity selectedEntity, EntityComponent selectedComponent)
     {
         // The inherited flags, as the engine reads them (ADR-0256): the children of a disabled or hidden entity are skipped

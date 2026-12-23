@@ -113,9 +113,10 @@ namespace CasaEngine.Framework.Application.Components.DebugTools
         }
 
         /// <summary>
-        /// The spacing and the origin of the 3d grid of a view. The grid of today (spacing 1 at the origin) stays in play
-        /// mode, where the view shows the camera of the game and the controller state is frozen, in a front 2d view,
-        /// whose distance comes from the pixels per unit, and in a 2d view; any other view scales and follows its camera.
+        /// The spacing and the origin of the 3d grid of a view. A front 2d view, whose distance comes from the pixels per
+        /// unit, and a 2d view get the default placement (spacing 1 at the origin); any other view scales and follows its
+        /// camera. Play mode also gets the default placement, but no view draws its grid then
+        /// (<c>GridViewRules.ShouldDrawGrid</c>).
         /// </summary>
         internal static GridPlacement ComputeGridPlacement(
             bool isPlayModeActive,

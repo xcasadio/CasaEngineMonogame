@@ -44,6 +44,25 @@ public sealed class EditorCameraOverlayCollector
         return _items;
     }
 
+    /// <summary>
+    /// Collects the cameras of <paramref name="root"/> and its children only, for a preview that marks the object it shows and
+    /// not the rest of its world. A null root gives an empty list.
+    /// </summary>
+    public IReadOnlyList<EditorCameraOverlayItem> CollectFrom(
+        Entity root,
+        Entity selectedEntity,
+        EntityComponent selectedComponent)
+    {
+        _items.Clear();
+
+        if (root != null)
+        {
+            CollectEntity(root, selectedEntity, selectedComponent);
+        }
+
+        return _items;
+    }
+
     private void CollectEntity(Entity entity, Entity selectedEntity, EntityComponent selectedComponent)
     {
         if (entity.ToBeRemoved || !entity.IsEnabledInHierarchy || !entity.IsVisibleInHierarchy)

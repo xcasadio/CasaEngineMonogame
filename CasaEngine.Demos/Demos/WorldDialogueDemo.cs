@@ -16,7 +16,7 @@ using Microsoft.Xna.Framework;
 namespace CasaEngine.Demos.Demos;
 
 /// <summary>
-/// A dialogue bubble anchored above a walking character (ADR-0391 to ADR-0395): the box follows the character's head on
+/// A dialogue bubble anchored above a walking character (ADR-0391 to ADR-0394 and ADR-0414): the box follows the character's head on
 /// screen with a tail, types its line in a bitmap font at a speed in characters per second, slows down and pauses where
 /// the line's markup says so, opens and closes with an animation, and a menu written in code declares a vertical
 /// navigation, suspended while it fades in.

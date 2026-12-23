@@ -92,4 +92,4 @@ Three attributes of `CasaEngine.Core.Inspection` describe how a component proper
 - Particle: a burst time is bounded by the emitter duration at write time.
 - The environment and shadow properties of the world have a reset (value of a new `WorldEnvironmentSettings`), which the old rows did not have.
 - No slider for `InspectorRange` and no step editing in the component inspector; no asset thumbnail in the asset selector.
-- The Rotation row reads the orientation back through `GetYawPitchRoll`, which does not return the angles given to `CreateFromYawPitchRoll` (existing defect).
+- The Rotation row reads the orientation back through `GetYawPitchRoll`, so it shows the pitch in [-π/2, π/2]: a pitch typed beyond that range is read back as other angles of the same rotation, and at ±π/2 the roll reads 0.

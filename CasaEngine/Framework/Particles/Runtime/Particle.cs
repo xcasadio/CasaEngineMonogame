@@ -45,6 +45,23 @@ public struct Particle
     /// <summary>The detached mesh orientation acquired at birth in world simulation space.</summary>
     public Quaternion WorldMeshOrientation;
 
+    private float _colorIntensity;
+    private bool _hasColorIntensity;
+
+    /// <summary>
+    /// The intensity that multiplies the colour of the particle (ADR-0397): that of <c>start_color</c> at 0, times that of
+    /// <c>color_over_lifetime</c> at the relative age. 1 for a particle that has none, a default one included.
+    /// </summary>
+    public float ColorIntensity
+    {
+        readonly get => _hasColorIntensity ? _colorIntensity : 1.0f;
+        internal set
+        {
+            _colorIntensity = value;
+            _hasColorIntensity = true;
+        }
+    }
+
     internal int GroundContactCount;
     internal bool Grounded;
     internal Vector3? PendingGroundImpactVelocity;

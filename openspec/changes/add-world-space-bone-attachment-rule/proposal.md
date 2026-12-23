@@ -47,6 +47,6 @@ Aucune.
 - **Éditeur** : `CasaEngine.EditorServices/EditorEntityJsonSerializer.cs` pour la clé du sprite ; les propriétés de l'attache passent par le mécanisme générique `[SerializedProperty]` (ADR-0118), comme ses propriétés actuelles.
 - **Tests** : `CasaEngine.Tests/Animation/BoneAttachmentComponentTests.cs`, `CasaEngine.Tests/Animation/EntityParentAttachmentTests.cs`, `CasaEngine.Tests/Scene/StaticSpriteWorldTransformTests.cs` (ou fichiers voisins).
 - **Démo** : extension de `TextureFlipbookBoneAttachmentDemo` (`CasaEngine.Demos/Demos/`).
-- **Docs** : `docs/engine/skinned-mesh-animation.md` (« Bone attachments »), `docs/engine/oriented-sprites.md`, `docs/engine/static-sprite-component.md` ; ADR-0402 et ADR-0403 dans `docs/decisions/`.
+- **Docs** : `docs/engine/skinned-mesh-animation.md` (« Bone attachments »), `docs/engine/oriented-sprites.md`, `docs/engine/static-sprite-component.md` ; ADR-0402 et ADR-0417 dans `docs/decisions/`.
 - Aucune nouvelle dépendance.
 - Lié : le défaut de l'accesseur `SceneComponent.Orientation` est traité à part par le changement `fix-scene-component-world-orientation` ; ce changement-ci n'en dépend pas.

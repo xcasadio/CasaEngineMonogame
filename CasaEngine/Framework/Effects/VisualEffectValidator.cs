@@ -158,7 +158,7 @@ public static class VisualEffectValidator
             {
                 if (bones.Count == 0)
                 {
-                    result.AddError($"{path}.bones", "must name at least one joint, or be omitted for the skin bones.");
+                    result.AddError($"{path}.bones", "must name at least one joint, or be omitted for the skeleton bones of the skin.");
                 }
 
                 for (int bone = 0; bone < bones.Count; bone++)
@@ -471,6 +471,11 @@ public static class VisualEffectValidator
             result.AddError($"{path}.offset_in_bone_space", unsupported);
         }
 
+        if (anchor.Axes != EffectAnchorAxes.Bone)
+        {
+            result.AddError($"{path}.axes", unsupported + " The base and the tip are in the axes of the bone.");
+        }
+
         if (anchor.GroundHeight.HasValue)
         {
             result.AddError($"{path}.ground_height", unsupported);
@@ -517,6 +522,19 @@ public static class VisualEffectValidator
             result.AddError(path, $"'{reference}' is not a role reference: after '$' use ASCII letters, digits, '-' and '_'.");
         }
     }
+
+    /// <summary>The reason the axes source of an anchor of a mesh or particles element is refused (ADR-0396), or null.</summary>
+    internal static string? GetAxesError(EffectAnchorData anchor)
+        => anchor.Axes switch
+        {
+            EffectAnchorAxes.Bone => null,
+            EffectAnchorAxes.Root or EffectAnchorAxes.RootYaw when !anchor.RequiresBonePose
+                => "has no effect without inherit_bone_rotation or offset_in_bone_space.",
+            EffectAnchorAxes.Root when anchor.Bone == null && anchor.BoneWalk == null
+                => "root needs a bone or a bone walk: without them the anchor already takes the axes of the root.",
+            EffectAnchorAxes.Root or EffectAnchorAxes.RootYaw => null,
+            _ => "must be bone, root or root_yaw.",
+        };
 
     internal static string? GetBonePoseSampleError(EffectAnchorData anchor)
         => anchor.BonePoseSample switch
@@ -589,6 +607,11 @@ public static class VisualEffectValidator
         if (GetBonePoseSampleError(anchor) is { } bonePoseSampleError)
         {
             result.AddError($"{path}.bone_pose_sample", bonePoseSampleError);
+        }
+
+        if (GetAxesError(anchor) is { } axesError)
+        {
+            result.AddError($"{path}.axes", axesError);
         }
 
         if (anchor.GroundHeight is { } height && !float.IsFinite(height))
@@ -759,6 +782,12 @@ public static class VisualEffectValidator
                 && !(key.Value.X >= 0f && key.Value.Y >= 0f && key.Value.Z >= 0f && IsFinite(key.Value)))
             {
                 result.AddError($"{path}.keys[{index}].v", "the components of the edge colour must be finite numbers, 0 or more (above 1 is allowed).");
+            }
+            else if (elementType == VisualEffectElementType.Particles && property == VisualEffectProperty.Color
+                && !(key.Value.X >= 0f && key.Value.Y >= 0f && key.Value.Z >= 0f && IsFinite(key.Value)))
+            {
+                // ADR-0397: the factor of the colour of the particles; the colour track of a mesh keeps its rule (O16).
+                result.AddError($"{path}.keys[{index}].v", "the components of the colour of particles must be finite numbers, 0 or more (above 1 is allowed).");
             }
         }
 

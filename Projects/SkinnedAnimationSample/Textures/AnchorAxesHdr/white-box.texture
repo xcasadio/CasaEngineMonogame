@@ -1,0 +1,22 @@
+{
+  "id": "06f8e304-619d-51b5-919d-dcdecc8bd25e",
+  "name": "anchor-axes-hdr-white-box",
+  "texture_asset_id": "2488d3a1-2f02-5791-ad62-032041e28b56",
+  "sampler_state": {
+    "texture_filter": "Point",
+    "address_u": "Clamp",
+    "address_v": "Clamp",
+    "address_w": "Clamp",
+    "border_color": {
+      "r": 255,
+      "g": 255,
+      "b": 255,
+      "a": 255
+    },
+    "max_anisotropy": 4,
+    "max_mip_level": 0,
+    "mip_map_level_of_detail_bias": 0.0,
+    "comparison_function": "Never",
+    "filter_mode": "Default"
+  }
+}

@@ -9,6 +9,7 @@ using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Cutscenes;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
+using CasaEngine.Tests.Animation;
 using CasaEngine.Tests.ContentBrowser;
 using CasaEngine.Tests.Cutscenes;
 using CasaEngine.Tests.Editor.Inspector;
@@ -279,6 +280,33 @@ public sealed class CutsceneJointRowsTests : IDisposable
         other.Entities.Add(actor);
         rig.Document.SetPreviewWorldForTests(other, Bind(actor));
         Assert.Equal(["(none)", "Root", "Hand", "tip_socket (missing)"], Labels(rig.Choice("bone")));
+    }
+
+    /// <summary>The same joints in the same order: only the declaration of "prop" differs (ADR-0395).</summary>
+    [Fact]
+    public void AJointThatBecomesADeclaredAttachPoint_BuildsTheListAnew()
+    {
+        var rig = Open();
+        var (bones, boneBinding) = MarkWorld();
+        rig.Document.SetPreviewWorldForTests(bones, boneBinding);
+        rig.Select(0);
+        List<string> before = Labels(rig.Choice("bone"));
+        Assert.Contains("prop", before);
+
+        var (points, pointBinding) = MarkWorld((GltfAttachPointMarkTests.Prop, true));
+        rig.Document.SetPreviewWorldForTests(points, pointBinding);
+
+        Assert.Equal(before.Select(label => label == "prop" ? "prop (point)" : label), Labels(rig.Choice("bone")));
+    }
+
+    private (World World, CutscenePreviewBinding Binding) MarkWorld(params (string Node, Newtonsoft.Json.Linq.JToken Mark)[] marks)
+    {
+        string probe = GltfAttachPointMarkTests.CreateProbe(marks);
+        _probes.Add(probe);
+        var world = new World();
+        var entity = new Entity { Name = "Rig", RootComponent = AttachPointJointTests.CreateRig(probe) };
+        world.Entities.Add(entity);
+        return (world, Bind(entity));
     }
 
     [Fact]

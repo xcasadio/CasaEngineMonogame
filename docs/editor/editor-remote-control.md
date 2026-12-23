@@ -97,7 +97,7 @@ The editor serves 55 commands: the handshake `editor.hello` and `commands.list` 
 | `logs.read` | [`from_sequence`], [`max_entries`], [`source`] | Editor log from a cursor (`next_sequence`, `lost`); `source: diagnostics` reads the automation buffer, without a cursor (D6). | — |
 | `world.create` | `name` | Creates `<name>.world` at the project root and opens it. | No |
 | `world.open` | `file` | Opens a catalogued world by its project-relative file. | No |
-| `project.save` | none | Saves the project and the world; fails if the world is still modified afterwards. | — |
+| `project.save` | none | Saves the project and the world; fails if the world or a screen is still modified afterwards. | — |
 | `entity.create` | `name`, [`parent_id`] | Creates an entity at the root or under a parent; returns its id. | Yes |
 | `entity.delete` | `entity_id` | Deletes an entity and its children. | Yes |
 | `entity.rename` | `entity_id`, `name` | Renames an entity. | Yes |
@@ -246,7 +246,7 @@ Not applicable: no shortcut belongs to the tool. A world edit made remotely is o
 
 ## Saving
 
-- `project.save` is the same save as the editor's. It fails when the world is still modified afterwards (`failed`).
+- `project.save` is the same save as the editor's, without its question before overwriting a screen file another program changed. It fails (`failed`) when the world is still modified afterwards, or when a screen is, whatever the cause (changed or locked file, invalid document): the message names each such screen.
 - `*.save` writes one asset from its open panel; until then the panel shows it modified. `entity_asset.save` writes only a modified panel.
 - `world.create` writes the new `.world` file at once and adds it to the asset catalog in memory; the catalog file `AssetInfos.json` is written by the next `project.save` (D3). If nothing saves the project after it, the world file exists but is not in the catalog on the next start. Seen on a copy: after `world.create`, `asset.list` listed the new world and `AssetInfos.json` did not.
 - `material.create`, `particle.create`, `sound.create` and `entity_asset.create` write the file and the catalog.

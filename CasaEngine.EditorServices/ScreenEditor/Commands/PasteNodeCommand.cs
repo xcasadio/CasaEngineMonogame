@@ -14,6 +14,7 @@ public sealed class PasteNodeCommand : IUIScreenCommand
     private readonly DocumentNodeId? _targetSiblingId;
 
     private UIScreenNode? _originalRoot;
+    private UIScreenNode? _wrapper; // kept so a redo puts the same container back
 
     public PasteNodeCommand(UIScreenDocument document, UIScreenNode nodeToInsert, DocumentNodeId? targetSiblingId)
     {
@@ -44,13 +45,13 @@ public sealed class PasteNodeCommand : IUIScreenCommand
             // Insert after root (wrap both in StackPanel)
             _originalRoot = _document.Root;
             // Named before SetRoot: afterwards the document no longer holds the names of the original tree.
-            var wrapper = new UIScreenNode("StackPanel")
+            _wrapper ??= new UIScreenNode("StackPanel")
             {
                 Name = UIScreenNodeNames.CreateDefaultName(_document, "StackPanel", insertedNames),
             };
-            _document.SetRoot(wrapper);
-            wrapper.AddChild(_originalRoot);
-            wrapper.AddChild(_nodeToInsert);
+            _document.SetRoot(_wrapper);
+            _wrapper.AddChild(_originalRoot);
+            _wrapper.AddChild(_nodeToInsert);
         }
         else
         {

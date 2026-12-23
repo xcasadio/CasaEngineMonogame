@@ -61,6 +61,11 @@ namespace CasaEngine.Demos.Demos;
 /// Use CASAENGINE_VFX_TRAIL_SAMPLE for two trails on the hands of a running body (ADR-0380): an additive ribbon with a gradient
 /// texture stretched along it, and an alpha ribbon whose colour fades with the age of its samples. The clock runs at 15 steps per
 /// second, or at CASAENGINE_VFX_TRAIL_STEPS_PER_SECOND (15 or 30), for the effect and for the clip director that drives the run.
+/// CASAENGINE_VFX_SAMPLE_EFFECT names another catalogued effect of the same project to play in its place on the same running
+/// body (its <c>$actor</c>); the log then gives the position and the scale of each element at each step.
+/// <para/>
+/// For any sample, CASAENGINE_EFFECT_DEMO_CAMERA (six numbers, invariant culture, separated by commas or spaces: eye x, y, z,
+/// then target x, y, z) places the camera instead of the framing of the sample.
 /// <para/>
 /// Use CASAENGINE_VFX_DISSOLVE_SAMPLE for three soldiers that dissolve with an orange edge (ADR-0386): opaque, alpha at an opacity
 /// of 0.6, and additive on its nearest layer, the amount going from 0 to 1 in 14 steps. CASAENGINE_VFX_DISSOLVE_AMOUNT (0 to 1)
@@ -91,6 +96,9 @@ public sealed class EffectAssetDemo : Demo
     private const string TrailSampleVariable = "CASAENGINE_VFX_TRAIL_SAMPLE";
     private const string TrailStepsVariable = "CASAENGINE_VFX_TRAIL_STEPS_PER_SECOND";
     private const string TrailClip = "Soldier_Run";
+    private const string TrailEffectName = "HandTrail";
+    private const string SampleEffectVariable = "CASAENGINE_VFX_SAMPLE_EFFECT";
+    private const string CameraVariable = "CASAENGINE_EFFECT_DEMO_CAMERA";
     private const string DissolveSampleVariable = "CASAENGINE_VFX_DISSOLVE_SAMPLE";
     private const string DissolveAmountVariable = "CASAENGINE_VFX_DISSOLVE_AMOUNT";
     private const string FreezeAlphaVariable = "CASAENGINE_EFFECT_DEMO_FREEZE_ALPHA";
@@ -158,6 +166,7 @@ public sealed class EffectAssetDemo : Demo
     private VisualEffectAsset _anchorPoseEffect;
     private VisualEffectAsset _renderClockEffect;
     private VisualEffectAsset _trailEffect;
+    private string _trailEffectName = TrailEffectName;
     private VisualEffectAsset _dissolveEffect;
     private Entity[] _dissolveSoldiers;
     private SkinnedMeshComponent[] _dissolveMeshes;
@@ -244,7 +253,9 @@ public sealed class EffectAssetDemo : Demo
         }
         else if (!string.IsNullOrWhiteSpace(trailSample))
         {
-            _trailEffect = LoadSample(Path.GetFullPath(trailSample), "HandTrail", "AnchorPoseRig");
+            string sampleEffect = Environment.GetEnvironmentVariable(SampleEffectVariable);
+            _trailEffectName = string.IsNullOrWhiteSpace(sampleEffect) ? TrailEffectName : sampleEffect.Trim();
+            _trailEffect = LoadSample(Path.GetFullPath(trailSample), _trailEffectName, "AnchorPoseRig");
             _stepsPerSecond = Environment.GetEnvironmentVariable(TrailStepsVariable) == "30" ? 30 : StepsPerSecond;
             _trailClipDirector = _world.RuntimeSystems.CreateCutsceneDirector(_stepsPerSecond, sampleClipAnchorPoses: true);
         }
@@ -365,6 +376,42 @@ public sealed class EffectAssetDemo : Demo
         {
             camera.SetPositionAndTarget(CameraEye, CameraFocus);
         }
+
+        if (TryReadCamera(out Vector3 eye, out Vector3 target))
+        {
+            camera.SetPositionAndTarget(eye, target);
+        }
+    }
+
+    private static bool TryReadCamera(out Vector3 eye, out Vector3 target)
+    {
+        eye = target = Vector3.Zero;
+        string text = Environment.GetEnvironmentVariable(CameraVariable);
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            return false;
+        }
+
+        string[] parts = text.Split([',', ' '], StringSplitOptions.RemoveEmptyEntries);
+        var values = new float[6];
+        for (int index = 0; index < parts.Length && index < values.Length; index++)
+        {
+            if (!float.TryParse(parts[index], NumberStyles.Float, CultureInfo.InvariantCulture, out values[index]) || !float.IsFinite(values[index]))
+            {
+                parts = [];
+                break;
+            }
+        }
+
+        if (parts.Length != values.Length)
+        {
+            Logs.WriteWarning($"[EffectAssetDemo] {CameraVariable} '{text}' is not six numbers (eye x, y, z, target x, y, z); ignored.");
+            return false;
+        }
+
+        eye = new Vector3(values[0], values[1], values[2]);
+        target = new Vector3(values[3], values[4], values[5]);
+        return true;
     }
 
     public override void Update(GameTime gameTime)
@@ -453,6 +500,11 @@ public sealed class EffectAssetDemo : Demo
                 .AppendLine(_dissolveHeldAmount >= 0f
                     ? string.Create(CultureInfo.InvariantCulture, $"Held at amount {_dissolveHeldAmount:0.###} (CASAENGINE_VFX_DISSOLVE_AMOUNT); the effect is not played.")
                     : "Amount 0 to 1 in 14 steps, an orange edge 0.08 wide; the soldiers stay dissolved until the next play.")
+                .AppendLine(_sparkComparison);
+        }
+        else if (_trailEffect != null && _trailEffectName != TrailEffectName)
+        {
+            _traceText.AppendLine($"{_trailEffectName} | {_trailEffect.Elements.Count} element(s) on the running body, {_stepsPerSecond} steps per second")
                 .AppendLine(_sparkComparison);
         }
         else if (_trailEffect != null)
@@ -546,6 +598,7 @@ public sealed class EffectAssetDemo : Demo
         _anchorPoseEffect = null;
         _renderClockEffect = null;
         _trailEffect = null;
+        _trailEffectName = TrailEffectName;
         _dissolveEffect = null;
         _dissolveSoldiers = null;
         _dissolveMeshes = null;
@@ -1483,10 +1536,12 @@ public sealed class EffectAssetDemo : Demo
                 continue;
             }
 
-            string ribbon = _playStep == 0 ? "one sample, no segment" : BoxText(root.GetBoundingBox());
+            string ribbon = _trailEffectName != TrailEffectName
+                ? $"position {Point(root.Position)}, scale {Point(root.Scale)}"
+                : _playStep == 0 ? "one sample, no segment" : BoxText(root.GetBoundingBox());
             string line = $"step {_playStep} | {_trailEffect.Elements[index].Name}: {ribbon}";
             _trace.Add(line);
-            Logs.WriteInfo($"[HandTrail] {line}");
+            Logs.WriteInfo($"[{_trailEffectName}] {line}");
         }
 
         CompareSampleStep(string.Join('\n', _trace));

@@ -55,7 +55,7 @@ Une propriété `Billboard` de `StaticSpriteComponent`, énumération `SpriteBil
 
 La clé de tri garde la translation de la matrice (`SpriteRendererComponent.cs:816-817`) : inchangée. Les collisions lisent la transformation du composant (`StaticSpriteComponent.cs:352`, `:627`) : inchangées. La boîte englobante d'un sprite face à la caméra devient un cube qui contient le quad dans toute orientation (autour de la position du monde du composant, de demi-côté la plus grande distance de cette position à un coin du quad à l'échelle du monde, l'origine du sprite pouvant être hors de son centre ; précision de la tâche 1.2), pour que l'élimination par vue ne l'écarte pas.
 
-ADR-0403.
+ADR-0417.
 
 ### 4. Ordre de mise à jour
 

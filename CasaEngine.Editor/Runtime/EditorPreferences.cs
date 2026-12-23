@@ -16,6 +16,10 @@ internal sealed record Camera3dPreferences
 
     public float FieldOfViewRateDegrees { get; init; } = 45f;
     public float DragThresholdPixels { get; init; } = 4f;
+
+    /// <summary>Distance under which the 3D view cuts what it draws. A smaller value costs depth precision far from the camera.</summary>
+    public float NearPlane { get; init; } = EditorCameraFactory.DefaultNearPlane;
+
     public bool InvertY { get; init; }
 }
 
@@ -72,6 +76,7 @@ internal sealed record EditorPreferences
                 FlySpeedWheelFactor = EditorPreferenceBounds.FlySpeedWheelFactor.Clamp(c3.FlySpeedWheelFactor, warn),
                 FieldOfViewRateDegrees = EditorPreferenceBounds.FieldOfViewRateDegrees.Clamp(c3.FieldOfViewRateDegrees, warn),
                 DragThresholdPixels = EditorPreferenceBounds.DragThresholdPixels.Clamp(c3.DragThresholdPixels, warn),
+                NearPlane = EditorPreferenceBounds.NearPlane.Clamp(c3.NearPlane, warn),
             },
             Camera2d = c2 with
             {
@@ -120,6 +125,7 @@ internal static class EditorPreferenceBounds
     public static readonly EditorPreferenceRange FlySpeedWheelFactor = new("fly_speed_wheel_factor", 1.05f, 3f);
     public static readonly EditorPreferenceRange FieldOfViewRateDegrees = new("field_of_view_rate_degrees", 5f, 180f);
     public static readonly EditorPreferenceRange DragThresholdPixels = new("drag_threshold_pixels", 1f, 20f);
+    public static readonly EditorPreferenceRange NearPlane = new("near_plane", 0.01f, 10f);
     public static readonly EditorPreferenceRange PanSpeed2d = new("pan_speed", 0.1f, 10f);
     public static readonly EditorPreferenceRange ZoomStepsPerNotch2d = new("zoom_steps_per_notch", 1f, 5f);
 }

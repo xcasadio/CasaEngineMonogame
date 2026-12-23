@@ -23,6 +23,16 @@ public sealed class RemoveNodeCommand : IUIScreenCommand
         _node     = node;
     }
 
+    /// <summary>
+    /// Whether the node can be removed. The root cannot: a document without a root has nothing to preview or save.
+    /// </summary>
+    public static bool CanRemove(UIScreenDocument document, UIScreenNode node)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        ArgumentNullException.ThrowIfNull(node);
+        return !ReferenceEquals(document.Root, node);
+    }
+
     public void Execute()
     {
         _originalParent = _node.Parent;

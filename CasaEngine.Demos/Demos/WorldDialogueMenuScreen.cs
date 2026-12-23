@@ -8,7 +8,7 @@ namespace CasaEngine.Demos.Demos;
 
 /// <summary>
 /// The menu of <see cref="WorldDialogueDemo"/>: a screen written in code that declares, through
-/// <see cref="IUIScreenInputPolicy"/> (ADR-0395), a vertical navigation, and the navigation suspended while it fades in.
+/// <see cref="IUIScreenInputPolicy"/> (ADR-0414), a vertical navigation, and the navigation suspended while it fades in.
 /// Its tree lives in <c>Content/Screens/world-dialogue-menu.xaml</c>; it shows what it declares in <c>lblState</c>.
 /// </summary>
 internal sealed class WorldDialogueMenuScreen : XamlUIScreenBase

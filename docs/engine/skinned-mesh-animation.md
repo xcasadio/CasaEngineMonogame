@@ -1,12 +1,12 @@
-# Skinned mesh: vertex colours, meshes without texture, step animation, playback control, texture flipbooks and bone attachments
+# Skinned mesh: vertex colours, meshes without texture, declared attach points, step animation, playback control, texture flipbooks and bone attachments
 
 > **Status:** Implemented
-> **Verified against:** `225eafe42`; texture flipbooks and bone attachments against `c1facfcb9`; world-space rotation and scale of bone attachments against `9b0266fb2`
-> **Verification:** manual check missing
-> **Summary:** How `SkinnedMeshComponent` draws rigid-part characters (vertex colour, meshes without texture), how its animation is played (step interpolation, playback control and the sounds of its events), how a texture region plays a flipbook, how a component or an entity follows a bone, and how its bounds follow the pose.
-> **Code:** `SkinnedMeshComponent`, `SkinnedMeshRendererComponent`, `SkinnedMeshBounds`, `GltfRiggedModelReader`, `skinEffect.fx`, `AnimationClipAsset`, `AnimationInterpolationMode`, `AnimationEventSound`, `AnimationEventSoundPlayer`, `SkinnedMeshTextureFlipbook`, `SkinnedMeshTextureFlipbookJsonSerializer`, `SkinnedTextureFlipbookShaderBinder`, `BoneAttachmentComponent`, `Entity.ParentAttachmentName`
+> **Verified against:** `097131b4e`; texture flipbooks and bone attachments against `c1facfcb9`; world-space rotation and scale of bone attachments against `9b0266fb2`
+> **Verification:** code, build, tests, manual check missing
+> **Summary:** How `SkinnedMeshComponent` draws rigid-part characters (vertex colour, meshes without texture), which joints are declared attach points, how its animation is played (step interpolation, playback control and the sounds of its events), how a texture region plays a flipbook, how a component or an entity follows a bone, and how its bounds follow the pose.
+> **Code:** `SkinnedMeshComponent`, `SkinnedMeshRendererComponent`, `SkinnedMeshBounds`, `GltfRiggedModelReader`, `skinEffect.fx`, `AnimationClipAsset`, `AnimationInterpolationMode`, `SkeletonJointDefinition`, `AnimationEventSound`, `AnimationEventSoundPlayer`, `SkinnedMeshTextureFlipbook`, `SkinnedMeshTextureFlipbookJsonSerializer`, `SkinnedTextureFlipbookShaderBinder`, `BoneAttachmentComponent`, `Entity.ParentAttachmentName`
 
-How a `SkinnedMeshComponent` draws a character made of rigid parts (every vertex follows one bone, most meshes without a texture, the colour coming from the vertices) and how its animation is played. Decisions: ADR-0157 (colour and texture), ADR-0158 (step tracks and `.skeletonAnim`), ADR-0159 (playback control and signals), ADR-0396 to ADR-0398 (texture flipbooks), ADR-0399, ADR-0400 and ADR-0402 (bone attachments), ADR-0408 (animation event sounds), ADR-0409 (events added by a `.model`).
+How a `SkinnedMeshComponent` draws a character made of rigid parts (every vertex follows one bone, most meshes without a texture, the colour coming from the vertices) and how its animation is played. Decisions: ADR-0157 (colour and texture), ADR-0158 (step tracks and `.skeletonAnim`), ADR-0159 (playback control and signals), ADR-0415, ADR-0416 and ADR-0398 (texture flipbooks), ADR-0399, ADR-0400 and ADR-0402 (bone attachments), ADR-0408 (animation event sounds), ADR-0409 (events added by a `.model`).
 
 ## Vertex colour and meshes without texture
 
@@ -20,6 +20,19 @@ The loader retains glTF material properties, but the default renderer currently 
 ## Node names
 
 Every node of a glTF file becomes a joint of the skeleton, and joints are found by name (animation tracks, retarget profiles, foot locks). glTF does not require a name, so `GltfRiggedModelReader` names a node that has none (absent, empty or white space) `node-<index>`, its index in the `nodes` array of the file, with `_<n>` appended (smallest `n` from 1) when a name of the file or an earlier generated name holds it. Named nodes keep their name; two nodes with the same name are still refused. One information line per file gives the count of named nodes. A generated name follows the order of the nodes in the file: name in the authoring tool every node an animation asset or a profile refers to. Decision: ADR-0291.
+
+## Declared attach points
+
+A joint of the skin is a skeleton bone unless its node declares it an attach point, for a prop skinned rigidly to its own joint ([ADR-0395](../decisions/0395-declared-attach-points-are-not-skeleton-bones.md)):
+
+```json
+{ "name": "prop", "extras": { "attach_point": true } }
+```
+
+- `extras.attach_point` of a glTF node is a boolean. `false`, or no key, declares nothing; a node out of the skin is an attach point with or without it. Any other value refuses the model with an error naming the file and the node.
+- `.skeleton`: the same `attach_point` on a joint, written only when true. The import copies it from the model. A value that is not a boolean refuses the asset, naming it and the joint.
+- A model refuses a `.skeleton` whose declarations differ from its own (`RiggedModel.OverrideRuntimeAnimationAssets`), naming the joint and both values. Set the mark in the glTF, then import the skeleton again: a mark written in the `.skeleton` alone is refused too.
+- The declaration changes neither the palette, the pose nor the skin: the vertices of the prop follow its joint as before. In code, `SkeletonJointDefinition.IsSkeletonBone` and `IsAttachPoint` classify a joint. The bone walks of an effect over the skin and the editor read them (see [visual-effects.md](visual-effects.md#bone-walks) and [the Joints overlay](../editor/world-viewport-joints-and-attach-points.md)).
 
 ## Step interpolation
 
@@ -106,7 +119,7 @@ mesh.BlendLayering = SkinnedBlendLayering.NearestLayer;   // AllLayers (default)
 
 ## Texture flipbooks
 
-A region of the texture of a mesh can show, in turn, images stored elsewhere in the same texture: eyes that blink, a mouth, a screen. The texture is never written; the draw redirects the texture coordinates that fall in the region (ADR-0396). Each component has its own state, so two characters sharing a model play independently (ADR-0397). Format: ADR-0398.
+A region of the texture of a mesh can show, in turn, images stored elsewhere in the same texture: eyes that blink, a mouth, a screen. The texture is never written; the draw redirects the texture coordinates that fall in the region (ADR-0415). Each component has its own state, so two characters sharing a model play independently (ADR-0416). Format: ADR-0398.
 
 ```json
 "texture_flipbooks": [
@@ -142,7 +155,7 @@ mesh.AddTextureFlipbook(new SkinnedMeshTextureFlipbook("Face", new Rectangle(64,
 ```
 
 - Draw: `SkinnedMeshRendererComponent` writes `SkinnedFlipbookSource` and `SkinnedFlipbookFrame` for every mesh it draws (colour, `NearestLayer` depth, scene depth pre-pass, shadow), converted to texture coordinates with the size of `RiggedModelMesh.Texture`, and turns them off at the end of its flush. In `skinEffect.fx`, `ApplySkinnedFlipbook` moves a coordinate inside the source rectangle (minimum included, maximum excluded) to the frame rectangle, clamped half a texel inside it, in the six pixel shaders that sample `Texture`; the alpha cut of the depth and shadow passes therefore follows the frame. `OpacityTexture` keeps the original coordinates.
-- Limits: one rectangular region per mesh; frames in the same texture as the region; the test is on the raw coordinates (a mesh that wraps outside [0, 1] must place the region in the coordinates it uses); a frame outside the texture is not detected (the clamp keeps the sample inside the frame rectangle, the sampler clamps or wraps outside the texture); a mesh without a texture, or the immediate `RiggedModel.Draw`, draws the region off; static models use the material UV transform instead ([material-uv-transform.md](material-uv-transform.md)); the conversion uses the size of `RiggedModelMesh.Texture`, so a material override that binds a texture of another size moves the region; with a mipmapped texture and a mip filter, a thin seam may appear along the border of the region and smaller levels mix the texels around the frame (ADR-0396, not measured). Cost: two constants per mesh draw and one test per pixel.
+- Limits: one rectangular region per mesh; frames in the same texture as the region; the test is on the raw coordinates (a mesh that wraps outside [0, 1] must place the region in the coordinates it uses); a frame outside the texture is not detected (the clamp keeps the sample inside the frame rectangle, the sampler clamps or wraps outside the texture); a mesh without a texture, or the immediate `RiggedModel.Draw`, draws the region off; static models use the material UV transform instead ([material-uv-transform.md](material-uv-transform.md)); the conversion uses the size of `RiggedModelMesh.Texture`, so a material override that binds a texture of another size moves the region; with a mipmapped texture and a mip filter, a thin seam may appear along the border of the region and smaller levels mix the texels around the frame (ADR-0415, not measured). Cost: two constants per mesh draw and one test per pixel.
 
 ## Bone attachments
 

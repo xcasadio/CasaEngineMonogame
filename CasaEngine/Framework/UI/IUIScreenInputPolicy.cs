@@ -3,7 +3,7 @@ using CasaEngine.Framework.UI.MGUI;
 namespace CasaEngine.Framework.UI;
 
 /// <summary>
-/// What a screen says about the navigation of the UI while it is at the top of its <see cref="ScreenStack"/> (ADR-0395).
+/// What a screen says about the navigation of the UI while it is at the top of its <see cref="ScreenStack"/> (ADR-0414).
 /// Optional: a screen that does not implement it never suspends the navigation nor limits its directions.
 /// <see cref="UIScreenBase"/> implements it with virtual properties, so a screen written in code overrides them.
 /// </summary>

@@ -4,48 +4,35 @@ namespace CasaEngine.Core.Math.Extensions;
 
 public static class QuaternionExtension
 {
+    private const float GimbalLockCosine = 1e-5f;
+
+    /// <summary>
+    /// Yaw (X), pitch (Y) and roll (Z), in radians, that <see cref="Quaternion.CreateFromYawPitchRoll"/> turns back into
+    /// the rotation of this unit quaternion (same rotation, the sign of the quaternion may differ). The pitch is in
+    /// [-pi/2, pi/2]; at its two ends (gimbal lock) the roll is 0 and the yaw holds the whole rotation.
+    /// </summary>
     public static Vector3 GetYawPitchRoll(this Quaternion quaternion)
     {
-        var rotationaxes = new Vector3();
+        // Rotation = roll (Z), then pitch (X), then yaw (Y). "0f - x" keeps the identity free of negative zeros.
+        Matrix matrix = Matrix.CreateFromQuaternion(quaternion);
 
-        var forward = Vector3.Transform(Vector3.Forward, quaternion);
-        var up = Vector3.Transform(Vector3.Up, quaternion);
-        rotationaxes = Geometry3D.AngleTo(new Vector3(), forward);
-        if (MathUtils.NearEqual(rotationaxes.X, MathHelper.PiOver2))
+        float cosPitch = MathF.Sqrt(matrix.M31 * matrix.M31 + matrix.M33 * matrix.M33);
+        float pitch = MathF.Atan2(0f - matrix.M32, cosPitch);
+
+        if (cosPitch < GimbalLockCosine)
         {
-            rotationaxes.Y = MathF.Atan2(up.Z, up.X);
-            rotationaxes.Z = 0;
-        }
-        else if (MathUtils.NearEqual(rotationaxes.X, -MathHelper.PiOver2))
-        {
-            rotationaxes.Y = MathF.Atan2(-up.Z, -up.X);
-            rotationaxes.Z = 0;
-        }
-        else
-        {
-            up = Vector3.Transform(up, Matrix.CreateRotationY(-rotationaxes.Y));
-            up = Vector3.Transform(up, Matrix.CreateRotationX(-rotationaxes.X));
-            rotationaxes.Z = MathF.Atan2(up.Y, -up.X);
+            return new Vector3(MathF.Atan2(0f - matrix.M13, matrix.M11), pitch, 0f);
         }
 
-        // Special cases.
-        if (rotationaxes.Y <= -MathHelper.Pi)
-        {
-            rotationaxes.Y = MathHelper.Pi;
-        }
+        float yaw = MathF.Atan2(matrix.M31, matrix.M33);
+        float sinYaw = MathF.Sin(yaw);
+        float cosYaw = MathF.Cos(yaw);
 
-        if (rotationaxes.Z <= -MathHelper.Pi)
-        {
-            rotationaxes.Z = MathHelper.Pi;
-        }
+        // Read the roll against the yaw found, which stays accurate when the pitch is close to pi/2.
+        float roll = MathF.Atan2(
+            matrix.M23 * sinYaw - matrix.M21 * cosYaw,
+            matrix.M11 * cosYaw - matrix.M13 * sinYaw);
 
-        if (rotationaxes.Y >= System.Math.PI && rotationaxes.Z >= System.Math.PI)
-        {
-            rotationaxes.Y = 0;
-            rotationaxes.Z = 0;
-            rotationaxes.X = MathHelper.Pi - rotationaxes.X;
-        }
-
-        return new Vector3(rotationaxes.Y, rotationaxes.X, rotationaxes.Z);
+        return new Vector3(yaw, pitch, roll);
     }
 }

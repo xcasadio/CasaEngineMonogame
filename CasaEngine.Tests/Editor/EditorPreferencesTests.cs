@@ -38,6 +38,7 @@ public sealed class EditorPreferencesTests : IDisposable
             FlySpeedWheelFactor = 1.5f,
             FieldOfViewRateDegrees = 90f,
             DragThresholdPixels = 6f,
+            NearPlane = 0.5f,
             InvertY = true,
         },
         Camera2d = new Camera2dPreferences { PanSpeed = 2f, ZoomStepsPerNotch = 3, InvertY = true },
@@ -95,6 +96,19 @@ public sealed class EditorPreferencesTests : IDisposable
         Assert.Contains(warnings, w => w.Contains("rotation_sensitivity"));
         Assert.Contains(warnings, w => w.Contains("fly_speed"));
         Assert.Contains(warnings, w => w.Contains("zoom_steps_per_notch"));
+    }
+
+    [Theory]
+    [InlineData("0", 0.01f)]
+    [InlineData("50", 10f)]
+    public void Serializer_ClampsTheNearPlane(string literal, float expected)
+    {
+        var warnings = new List<string>();
+
+        Assert.True(EditorPreferencesSerializer.TryRead("{\"camera_3d\":{\"near_plane\":" + literal + "}}", warnings.Add, out var read));
+
+        Assert.Equal(expected, read.Camera3d.NearPlane);
+        Assert.Contains("near_plane", Assert.Single(warnings));
     }
 
     [Fact]

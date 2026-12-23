@@ -1,7 +1,7 @@
 # Skeletal animation architecture
 
 > **Status:** Implemented
-> **Verified against:** `de39d5746`
+> **Verified against:** `de39d5746`; the declared attach points against `ee5e82177`
 > **Verification:** code, build, tests, demo
 > **Summary:** How the skeletal animation runtime is built: the clip and pose types, the `AnimationController` and its three modes (state, graph, idle), the sampler, transitions and inertialization, layers, root motion, the conversion from assets to runtime objects, the `SkinnedMeshAnimationRuntime` that turns a pose into a skinning palette, and the order of one frame.
 > **Code:** `CasaEngine/Framework/Animations/` (`AnimationController`, `AnimationState`, `AnimationClip`, `AnimationClipSampler`, `AnimationPoseBlender`, `SkeletonPoseLocal`, `SkeletonPoseModel`, `SkinnedMeshAnimationRuntime`, `InertializationMath`, `IkSolverTwoBone`, `IkSolverLookAt`, `FootLockController`, `RetargetProcessor`), `CasaEngine/Framework/Assets/Animations/` (`AnimationAssetDataConverter`, `AnimationClipAsset`, `SkeletonAsset`, `SkinnedMeshAsset`), `CasaEngine/Framework/Assets/Loaders/` (`AnimationClipLoader`, `SkeletonDefinitionLoader`, `RetargetProfileLoader`), `CasaEngine/Framework/Rendering/Models/SkinnedMesh.cs`, `CasaEngine/Framework/Scene/Entities/Components/SkinnedMeshComponent.cs`
@@ -57,7 +57,7 @@ flowchart LR
 
 | Type | Duty |
 |---|---|
-| `SkeletonDefinition`, `SkeletonJointDefinition` | The joints: parent-first order, one root, unique names, bind transform, inverse bind matrix, skin palette index. Creates bind poses (`CreateLocalBindPose`) |
+| `SkeletonDefinition`, `SkeletonJointDefinition` | The joints: parent-first order, one root, unique names, bind transform, inverse bind matrix, skin palette index, declared attach point (`IsSkeletonBone` is false for it and for a joint outside the palette, [ADR-0395](../decisions/0395-declared-attach-points-are-not-skeleton-bones.md)). Creates bind poses (`CreateLocalBindPose`) |
 | `AnimationClip`, `JointAnimationTrack`, `Vector3AnimationTrack`, `QuaternionAnimationTrack`, `AnimationEventTrack` | The immutable animation data. A clip holds one optional `JointAnimationTrack` per joint index, a duration, a loop period and an optional event track; it may hold its skeleton through an asset handle (`HoldSkeleton`) |
 | `AnimationClipSampler` | Writes the pose of a clip at a time into a `SkeletonPoseLocal` |
 | `AnimationState` | One clip being played: time, speed, loop, paused flag, end reached |

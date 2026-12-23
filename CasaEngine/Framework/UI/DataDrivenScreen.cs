@@ -144,7 +144,7 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
     /// <summary>The directions that move the focus while this screen is at the top (ADR-0337).</summary>
     public override UIScreenNavigationDirections NavigationDirections => Asset.NavigationDirections;
 
-    /// <summary>The navigation is suspended while a list of actions waits (<see cref="IsCommandSuspended"/>, ADR-0395).</summary>
+    /// <summary>The navigation is suspended while a list of actions waits (<see cref="IsCommandSuspended"/>, ADR-0414).</summary>
     public override bool IsNavigationSuspended => IsCommandSuspended;
 
     /// <summary>

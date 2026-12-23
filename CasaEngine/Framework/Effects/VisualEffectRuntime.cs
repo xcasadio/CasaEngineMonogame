@@ -471,6 +471,10 @@ public sealed class VisualEffectRuntime
                     state.DissolveEdgeWidthTrack = track;
                     state.DissolveEdgeWidthMultiplier = multiplier;
                     break;
+                case VisualEffectProperty.Position:
+                    state.PositionTrack = track;
+                    state.PositionMultiplier = multiplier;
+                    break;
             }
         }
     }
@@ -882,6 +886,12 @@ public sealed class VisualEffectRuntime
             return false;
         }
 
+        if (VisualEffectValidator.GetAxesError(anchor) is { } axesError)
+        {
+            failure = $"axes: {axesError}";
+            return false;
+        }
+
         if (anchor.GroundHeight is { } height && !float.IsFinite(height))
         {
             failure = "ground_height must be a finite number.";
@@ -910,6 +920,8 @@ public sealed class VisualEffectRuntime
             SampleStepStart = anchor.BonePoseSample == EffectBonePoseSample.StepStart,
             InheritBoneRotation = anchor.InheritBoneRotation,
             OffsetInBoneSpace = anchor.OffsetInBoneSpace,
+            Axes = anchor.Axes,
+            Up = up.LengthSquared() > 0f ? Vector3.Normalize(up) : Vector3.Up,
             GroundHeight = anchor.GroundHeight,
         };
         if (anchor.Position.HasValue)
@@ -983,7 +995,8 @@ public sealed class VisualEffectRuntime
     }
 
     // ADR-0385: a walk is resolved once, by the first anchor that names it; every anchor that names it shares its stream and its
-    // previous rank. The candidates are the skin bones sorted by palette index, or the named joints in their order.
+    // previous rank. The candidates are the skeleton bones (ADR-0395: the joints of the skin palette that are not declared attach
+    // points) sorted by palette index, or the named joints in their order.
     private bool TryResolveBoneWalk(EffectAnchorData anchor, Entity entity, out BoneWalkState walk, out string failure)
     {
         walk = null;
@@ -1032,7 +1045,7 @@ public sealed class VisualEffectRuntime
             var skin = new List<int>();
             for (int joint = 0; joint < skeleton.Count; joint++)
             {
-                if (skeleton.GetJoint(joint).SkinPaletteIndex >= 0)
+                if (skeleton.GetJoint(joint).IsSkeletonBone)
                 {
                     skin.Add(joint);
                 }
@@ -1056,7 +1069,7 @@ public sealed class VisualEffectRuntime
 
         if (candidates.Length == 0)
         {
-            failure = $"bone walk '{data.Name}': entity {target} has no skin bone to draw.";
+            failure = $"bone walk '{data.Name}': entity {target} has no skeleton bone to draw.";
             return false;
         }
 
@@ -1521,8 +1534,25 @@ public sealed class VisualEffectRuntime
         return Math.Abs(value - nearest) < 1e-9 ? nearest : Math.Floor(value);
     }
 
+    // ADR-0396: the pivot of the model is the position of the anchor (offset and ground_height included) plus the track, in the axes
+    // of the offset; written at every step from the placement the anchor keeps (follow: false included). Neither the scale nor
+    // the orientation of the element moves it. Without a placement the element keeps its place, as without the track.
+    private void ApplyPosition(ElementState state)
+    {
+        AnchorState anchor = state.Anchor;
+        if (state.PositionTrack == null || anchor is not { HasLast: true })
+        {
+            return;
+        }
+
+        Vector4 value = Evaluate(state.PositionTrack, state.PositionMultiplier);
+        var pivot = new Vector3(value.X, value.Y, value.Z);
+        state.Root.LocalPosition = anchor.Last.Position + (anchor.OffsetInBoneSpace ? Vector3.Transform(pivot, anchor.Last.Rotation) : pivot);
+    }
+
     private void ApplyMesh(ElementState state, double time)
     {
+        ApplyPosition(state);
         ApplyRotation(state);
         ApplyFlipbook(state, time);
         ApplyScale(state);
@@ -1560,6 +1590,12 @@ public sealed class VisualEffectRuntime
     {
         ApplyScale(state);
         ApplyVisible(state);
+        if (state.ColorTrack != null)
+        {
+            // ADR-0397: the HDR factor of every particle of the element, after the tint of the component.
+            Vector4 color = Evaluate(state.ColorTrack, state.ColorMultiplier);
+            state.Particles.ColorScale = new Vector3(color.X, color.Y, color.Z);
+        }
         if (_stepsPerSecond > 0)
         {
             state.Particles.StepByOwner(_stepsPerSecond);
@@ -1822,6 +1858,8 @@ public sealed class VisualEffectRuntime
         public bool SampleStepStart;
         public bool InheritBoneRotation;
         public bool OffsetInBoneSpace;
+        public EffectAnchorAxes Axes;
+        public Vector3 Up;
         public float? GroundHeight;
         public bool RequireValidPlacement;
 
@@ -1837,8 +1875,10 @@ public sealed class VisualEffectRuntime
             Vector3 position;
             if (RequiresBonePose)
             {
-                // The joint of the bone, or the root of the target without a bone (ADR-0385).
-                if (!TryReadRigidFrame(world, out position, out rotation, out usedLogicalFallback))
+                // The joint of the bone, or the root of the target without a bone (ADR-0385); the axes from the root or its heading,
+                // the position still from the bone (ADR-0396).
+                if (!TryReadRigidFrame(world, out position, out rotation, out usedLogicalFallback)
+                    || (Axes != EffectAnchorAxes.Bone && !TryReadRootAxes(out rotation)))
                 {
                     return false;
                 }
@@ -1940,6 +1980,22 @@ public sealed class VisualEffectRuntime
             return IsFinite(position) && TryReadRigidRotation(matrix, out rotation);
         }
 
+        /// <summary>
+        /// The rigid rotation of the root of the resolved entity (ADR-0396), or only its heading about <see cref="Up"/>: the rotation
+        /// about up by the signed angle from the projection of the world forward to the projection of the forward of the root.
+        /// False when the root gives no proper rotation, or when a projection is shorter than 1e-6.
+        /// </summary>
+        public bool TryReadRootAxes(out Quaternion rotation)
+        {
+            rotation = default;
+            if (Sources[0].Entity.RootComponent is not { } root || !TryReadRigidRotation(root.WorldMatrixWithScale, out rotation))
+            {
+                return false;
+            }
+
+            return Axes != EffectAnchorAxes.RootYaw || TryReduceToHeading(rotation, Up, out rotation);
+        }
+
         private SkeletonPoseModel ReadBonePose(in CutsceneActionCoroutineFactory.SoundSource source, out bool usedLogicalFallback)
         {
             if (SampleStepStart && source.Mesh.StepStartAnchorPose is { } sample)
@@ -1991,6 +2047,25 @@ public sealed class VisualEffectRuntime
         Matrix joint = pose.GetTransform(source.Joint) * source.Mesh.WorldMatrixWithScale;
         position = joint.Translation;
         return IsFinite(position) && TryReadRigidRotation(joint, out rotation);
+    }
+
+    /// <summary>The heading of <paramref name="rotation"/> about <paramref name="up"/> (a unit vector), ADR-0396.</summary>
+    internal static bool TryReduceToHeading(Quaternion rotation, Vector3 up, out Quaternion heading)
+    {
+        heading = default;
+        Vector3 forward = Vector3.Transform(Vector3.Forward, rotation);
+        Vector3 projected = forward - up * Vector3.Dot(forward, up);
+        Vector3 reference = Vector3.Forward - up * Vector3.Dot(Vector3.Forward, up);
+        if (projected.Length() < 1e-6f || reference.Length() < 1e-6f)
+        {
+            return false;
+        }
+
+        projected.Normalize();
+        reference.Normalize();
+        float angle = MathF.Atan2(Vector3.Dot(Vector3.Cross(reference, projected), up), Vector3.Dot(reference, projected));
+        heading = Quaternion.CreateFromAxisAngle(up, angle);
+        return true;
     }
 
     private static bool TryReadRigidRotation(Matrix matrix, out Quaternion rotation)
@@ -2059,7 +2134,9 @@ public sealed class VisualEffectRuntime
         public EffectTrack LayeringTrack;
         public EffectTrack VisibleTrack;
         public EffectTrack RotationTrack;
+        public EffectTrack PositionTrack;
         public float RotationMultiplier = 1f;
+        public float PositionMultiplier = 1f;
         public EffectTrack DissolveAmountTrack;
         public EffectTrack DissolveEdgeColorTrack;
         public EffectTrack DissolveEdgeWidthTrack;

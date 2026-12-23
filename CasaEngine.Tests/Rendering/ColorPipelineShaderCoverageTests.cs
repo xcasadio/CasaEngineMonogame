@@ -173,7 +173,7 @@ public class ColorPipelineShaderCoverageTests
         // Blinn-Phong: the product texel x vertex colour is decoded once per pixel shader (the lit draw and the normal view), and the
         // lit draw tests its alpha (the depth pre-pass has its own test, see SceneDepthShaderCoverageTests).
         Assert.Contains("float4 texelColor = DecodeColor4(texel * input.Color);", source);
-        // The base colour texture reads the coordinate through the texture flipbook redirection (ADR-0396).
+        // The base colour texture reads the coordinate through the texture flipbook redirection (ADR-0415).
         Assert.Contains("float4 texelColor = DecodeColor4(SAMPLE_TEXTURE(Texture, ApplySkinnedFlipbook(input.TexureCoordinateA)) * input.Color);", source);
     }
 

@@ -1,4 +1,4 @@
-# ADR-0396: A skinned mesh texture region shows flipbook frames by UV redirection
+# ADR-0415: A skinned mesh texture region shows flipbook frames by UV redirection
 
 - **Status**: Accepted
 - **Date**: 2026-12-23
@@ -30,4 +30,4 @@ How modern engines do it: Unreal has the `Flipbook` material function and Unity 
 - The half-texel clamp protects the full-resolution level only. With a mipmapped texture and a mip filter, the jump of the coordinate at the border of the region can make the hardware pick a smaller level along that border (a thin seam), and smaller levels mix texels around the frame. Not measured; sampling with the derivatives of the original coordinate is the known remedy, not done here.
 - A whole-material flipbook (Q1 (b)) and frames in a second texture (Q1 (c)) are not done; they can reuse these constants later.
 
-See also: ADR-0397, ADR-0398, ADR-0324, ADR-0325.
+See also: ADR-0416, ADR-0398, ADR-0324, ADR-0325.

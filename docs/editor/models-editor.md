@@ -49,7 +49,7 @@ An empty document shows "No static model asset loaded.".
 
 | Panel | What it shows for this document |
 | --- | --- |
-| Document tab (file name) | The preview world in the standard viewport (`WorldViewportPanel` with the preview world of `ModelPreviewViewport`). A click on the model selects it (`EnablePreviewSelection`); the model cannot be moved (`EnablePreviewGizmo` is off). The model is framed when the document opens. |
+| Document tab (file name) | The preview world in the standard viewport (`WorldViewportPanel` with the preview world of `ModelPreviewViewport`). A click on the model selects it (`EnablePreviewSelection`); the model cannot be moved (`EnablePreviewGizmo` is off). The model is framed when the document opens. The lights of the preview have no icon and no helper. |
 | Inspector | The header, the status line, **Save**, **Reload**, the search box and the "Meshes" category. |
 | Hierarchy | Empty, with a message (see above). |
 

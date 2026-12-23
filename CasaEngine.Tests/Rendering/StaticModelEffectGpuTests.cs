@@ -355,6 +355,142 @@ public class StaticModelEffectGpuTests
         });
     }
 
+    /// <summary>
+    /// ADR-0397: an HDR colour is a base colour, c / k, decoded by the pipeline, times the linear intensity k = max(1, max(c)).
+    /// In the legacy pipeline the decoding is the identity and the pixel is c; in the linear one 2.0 doubles the light.
+    /// </summary>
+    [GpuTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AnHdrColour_IsItsBaseColourDecoded_TimesItsIntensity(bool linear)
+    {
+        Run(scene =>
+        {
+            var source = new LitDiffuseMaterial { RasterizerState = RasterizerState.CullNone };
+            var effect = new StaticModelEffectDraw { ColorMultiplier = new Vector3(2.0f, 1.0f, 0.5f) };
+
+            var pixel = scene.Draw(source, effect, linear: linear);
+
+            AssertColor(2.0f * Decode(new Vector3(1.0f, 0.5f, 0.25f), linear), pixel, $"linear {linear}");
+        });
+    }
+
+    /// <summary>ADR-0397 R2: the base tint moves the base colour towards its colour and the intensity towards 1, by the same amount.</summary>
+    [GpuTheory]
+    [InlineData(false, 0.0f)]
+    [InlineData(false, 0.5f)]
+    [InlineData(false, 1.0f)]
+    [InlineData(true, 0.0f)]
+    [InlineData(true, 0.5f)]
+    [InlineData(true, 1.0f)]
+    public void TheBaseTint_OfAnHdrColour_MovesItsIntensityTowardsOne(bool linear, float amount)
+    {
+        Run(scene =>
+        {
+            var source = new LitDiffuseMaterial { RasterizerState = RasterizerState.CullNone };
+            var tint = new Vector3(0.0f, 0.2f, 1.0f);
+            var effect = new StaticModelEffectDraw
+            {
+                ColorMultiplier = new Vector3(2.0f, 1.0f, 0.5f), BaseTintColor = tint, BaseTintAmount = amount,
+            };
+
+            var pixel = scene.Draw(source, effect, linear: linear);
+
+            var modulation = Vector3.Lerp(new Vector3(1.0f, 0.5f, 0.25f), tint, amount);
+            float intensity = MathHelper.Lerp(2.0f, 1.0f, amount);
+            AssertColor(intensity * Decode(modulation, linear), pixel, $"linear {linear}, amount {amount}");
+            if (amount == 1.0f)
+            {
+                AssertColor(Decode(tint, linear), pixel, "the tint alone");
+            }
+        });
+    }
+
+    /// <summary>ADR-0397: in additive on the HDR target, a colour twice as large adds twice the light, in the linear pipeline too.</summary>
+    [GpuTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ADoubledHdrColour_AddsTwiceTheLight_OnTheHdrTarget(bool linear)
+    {
+        Run(scene =>
+        {
+            var source = new LitDiffuseMaterial { RasterizerState = RasterizerState.CullNone };
+            var clear = new Vector4(0.1f, 0.1f, 0.1f, 1.0f);
+            var effect = new StaticModelEffectDraw { BlendMode = RiggedMaterialBlendMode.Additive, ColorMultiplier = new Vector3(1.0f, 0.5f, 0.25f) };
+            var once = scene.Draw(source, effect, clear: clear, linear: linear);
+
+            effect.ColorMultiplier = new Vector3(2.0f, 1.0f, 0.5f);
+            var twice = scene.Draw(source, effect, clear: clear, linear: linear);
+
+            var background = new Vector3(clear.X, clear.Y, clear.Z);
+            var added = new Vector3(once.X, once.Y, once.Z) - background;
+            AssertColor(background + 2.0f * added, twice, $"linear {linear}");
+            Assert.True(twice.X > 2.0f, $"above 1 on the HDR target: {twice}");
+        });
+    }
+
+    /// <summary>ADR-0397: the HDR law comes before the blending, so every blend mode combines the HDR colour with the target.</summary>
+    [GpuFact]
+    public void TheBlendModes_CombineAnHdrColourWithTheTarget()
+    {
+        Run(scene =>
+        {
+            var source = new LitDiffuseMaterial { RasterizerState = RasterizerState.CullNone };
+            var background = new Vector4(0.5f, 0.5f, 0.5f, 1.0f);
+            var colour = new Vector3(1.6f, 0.8f, 0.0f);
+            var effect = new StaticModelEffectDraw { ColorMultiplier = colour, Opacity = 0.25f };
+
+            effect.BlendMode = RiggedMaterialBlendMode.Alpha;
+            AssertColor(colour * 0.25f + new Vector3(0.5f) * 0.75f, scene.Draw(source, effect, clear: background), "alpha");
+
+            effect.BlendMode = RiggedMaterialBlendMode.Additive;
+            AssertColor(new Vector3(0.5f) + colour * 0.25f, scene.Draw(source, effect, clear: background), "additive");
+
+            effect.BlendMode = RiggedMaterialBlendMode.Subtractive;
+            AssertColor(new Vector3(0.5f) - colour * 0.25f, scene.Draw(source, effect, clear: background), "subtractive");
+        });
+    }
+
+    /// <summary>ADR-0397: an 8-bit target clamps each channel to 1, the others keep their value.</summary>
+    [GpuTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AnHdrColour_OnAnEightBitTarget_IsClampedChannelByChannel(bool linear)
+    {
+        Run(scene =>
+        {
+            var source = new LitDiffuseMaterial { RasterizerState = RasterizerState.CullNone };
+            var effect = new StaticModelEffectDraw { ColorMultiplier = new Vector3(2.0f, 0.5f, 0.0f) };
+
+            var pixel = scene.Draw(source, effect, linear: linear);
+
+            Assert.Equal(1.0f, pixel.X);
+            Assert.Equal(0.0f, pixel.Z);
+            Assert.InRange(pixel.Y, 2.0f * Decode(new Vector3(0.25f), linear).Y - 0.01f, 2.0f * Decode(new Vector3(0.25f), linear).Y + 0.01f);
+        }, SurfaceFormat.Color);
+    }
+
+    /// <summary>ADR-0397 R1: a mesh particle gives its HDR factor apart; its k is that of the factor, its 8-bit colour stays below 1.</summary>
+    [GpuTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void TheHdrFactorOfAMeshParticle_TakesItsIntensityFromTheFactorAlone(bool linear)
+    {
+        Run(scene =>
+        {
+            var source = new LitDiffuseMaterial { RasterizerState = RasterizerState.CullNone };
+            var colour = new Vector3(0.5f, 1.0f, 1.0f);
+            var effect = new StaticModelEffectDraw { ColorMultiplier = colour, ColorIntensity = new Vector3(2.0f, 1.0f, 0.5f) };
+
+            var pixel = scene.Draw(source, effect, linear: linear);
+
+            AssertColor(2.0f * Decode(colour * new Vector3(1.0f, 0.5f, 0.25f), linear), pixel, $"linear {linear}");
+        });
+    }
+
+    private static Vector3 Decode(Vector3 color, bool linear)
+        => linear ? new Vector3(MathF.Pow(color.X, 2.2f), MathF.Pow(color.Y, 2.2f), MathF.Pow(color.Z, 2.2f)) : color;
+
     private static void AssertColor(Vector3 expected, Vector4 actual, string label)
     {
         Assert.True(
@@ -363,12 +499,12 @@ public class StaticModelEffectGpuTests
             $"{label}: expected {expected}, got {actual}");
     }
 
-    private static void Run(Action<Scene> body)
+    private static void Run(Action<Scene> body, SurfaceFormat format = SurfaceFormat.HalfVector4)
     {
         GpuDeviceHost.Instance.Invoke(() =>
         {
             var device = GpuDeviceHost.Instance.GraphicsDevice;
-            using var target = new RenderTarget2D(device, Size, Size, false, SurfaceFormat.HalfVector4, DepthFormat.Depth24Stencil8, 0, RenderTargetUsage.PreserveContents);
+            using var target = new RenderTarget2D(device, Size, Size, false, format, DepthFormat.Depth24Stencil8, 0, RenderTargetUsage.PreserveContents);
             var renderer = new StaticMeshRendererComponent(GpuDeviceHost.Instance.Game);
             renderer.Initialize();
             try
@@ -432,13 +568,15 @@ public class StaticModelEffectGpuTests
             StaticModelEffectDraw? effectDraw,
             Color? vertexColor = null,
             Vector4? clear = null,
-            float ambient = 0.5f)
+            float ambient = 0.5f,
+            bool linear = false)
         {
             using var quad = CreateQuad(source, vertexColor);
             return Submit(
                 () => Renderer.AddMesh(quad.Mesh, WorldAt(10.0f), Matrix.Identity, null, null, null, true, true, effectDraw),
                 clear ?? Black,
-                ambient);
+                ambient,
+                linear: linear);
         }
 
         /// <summary>An opaque quad at one distance and an effect quad at another, in one flush.</summary>
@@ -508,7 +646,7 @@ public class StaticModelEffectGpuTests
 
         public bool ViewStatesRestored { get; private set; }
 
-        public Vector4 Submit(Action submit, Vector4 clear, float ambient = 0.5f, Action? afterFlush = null)
+        public Vector4 Submit(Action submit, Vector4 clear, float ambient = 0.5f, Action? afterFlush = null, bool linear = false)
         {
             Device.SetRenderTarget(Target);
             Device.Viewport = new Viewport(0, 0, Size, Size);
@@ -522,12 +660,20 @@ public class StaticModelEffectGpuTests
             {
                 Lighting = new LightingContext { AmbientColor = new Vector3(ambient) },
             };
+            frame = frame with { Environment = frame.Environment with { LinearColorActive = linear } };
             submit();
             Renderer.Flush(in frame, new RenderStats());
             afterFlush?.Invoke();
 
-            var pixels = new HalfVector4[Size * Size];
             Device.SetRenderTarget(null);
+            if (Target.Format == SurfaceFormat.Color)
+            {
+                var bytes = new Color[Size * Size];
+                Target.GetData(bytes);
+                return bytes[(Size / 2) * Size + Size / 2].ToVector4();
+            }
+
+            var pixels = new HalfVector4[Size * Size];
             Target.GetData(pixels);
             return pixels[(Size / 2) * Size + Size / 2].ToVector4();
         }

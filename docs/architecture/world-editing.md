@@ -8,7 +8,7 @@
 
 This document describes how the pieces fit and where each duty lives. The usage guides are [the entity asset editor guide](../editor/world-and-entities-editor.md), [the 2D viewport](../editor/editor-2d-viewport.md), [the camera controls](../editor/viewport-camera-controls.md), [the viewport cameras](../editor/world-viewport-cameras.md) and [the hidden entities and up axis](../editor/world-viewport-hidden-entities-and-up-axis.md). The guide of the world editing tool is [world-editing.md](../editor/world-editing.md) and the walkthrough is [first-world-in-the-editor.md](../tutorials/first-world-in-the-editor.md). The review of the system is [retrodoc-review-world-editing.md](../audits/retrodoc-review-world-editing.md); the identifiers D1 to D25 and X1 to X8 below refer to it. The runtime side of worlds and entities is [world-and-entities.md](world-and-entities.md); the history is [editor-history.md](../editor/editor-history.md); the input routing is [editor-input-routing-architecture.md](../editor/editor-input-routing-architecture.md).
 
-What was not verified: no editor was started for this document, so the visual behaviour of the panels, the viewport and the gizmo is not observed; D4, D8, D9 and D17 are deduced from the code, as in the review. Not read: `Gizmo.cs` lines 30-163 and 200-330 (geometry construction), `GizmoRay.cs`, `Geometry.cs`, the renderers of `Runtime/Overlays/`, `GridComponent` beyond `DrawForView2d` and `DrawLines`, `EditorViewportCameraController` lines 1-225, and the remote commands beyond their calls to `EditorWorldOperations`. The tests that ran green (see the report) do not prove the editor behaviour described here.
+What was not verified: no editor was started for this document, so the visual behaviour of the panels, the viewport and the gizmo is not observed; D8, D9 and D17 are deduced from the code, as in the review. Not read: `Gizmo.cs` lines 30-163 and 200-330 (geometry construction), `GizmoRay.cs`, `Geometry.cs`, the renderers of `Runtime/Overlays/`, `GridComponent` beyond `DrawForView2d` and `DrawLines`, `EditorViewportCameraController` lines 1-225, and the remote commands beyond their calls to `EditorWorldOperations`. The tests that ran green (see the report) do not prove the editor behaviour described here.
 
 ## Solutions and projects
 
@@ -77,7 +77,7 @@ flowchart LR
 | `EditorCameraPilotSession` | The "look through" session of a camera of the world. |
 | `EditorViewportGizmoController` | Between the view and the gizmo: picking pool, selection, mode and space, drag sessions and their history entries. |
 | `TransformGizmoComponent`, `GizmoTransformableAdapter` | The only bridges between `GizmoTools` and the world's `ITransformableObject`. |
-| `Gizmo` | Handles, hit tests, drag maths, snapping, the delete key; raises translate, rotate and scale events. |
+| `Gizmo` | Handles, hit tests, drag maths, snapping; raises translate, rotate and scale events, and the delete event when the host asks (`RequestDeleteSelection`). |
 
 ## Entry points
 
@@ -193,7 +193,7 @@ Drag: `EditorViewportGizmoController.Update` on a left press with a hovered hand
 
 A drag is lost, with no entry, when the session is cancelled (`CancelManipulation` only forgets the session and does not restore poses), or when the release is not seen: the gizmo controller never captures the mouse and a 2D view captures only the middle button, so a release outside the view is missed ([D8](../audits/retrodoc-review-world-editing.md)). A selection change during a drag cancels it the same way.
 
-The Delete key is read by `Gizmo.Update` as a key state, not a new press, so while the key is held and the pointer is on the view, each frame raises the delete request: the selection is deleted, the selection becomes the parent, and the next frame deletes the parent, up to a root, one history entry per deletion ([D4](../audits/retrodoc-review-world-editing.md)). The keyboard state comes from the window and is not filtered by the focus test that protects W, E, R, O, I, P and Escape.
+The Delete key is read by `EditorViewportGizmoController.Update` through `EditorViewportGizmoInput.ReadDeleteKey`: a new press, with the keyboard focus on the view and no gizmo handle held with the left button, so a held key deletes once and a drag is never retargeted to the parent. In the frames that skip the gizmo update (Play, pilot, preview without a gizmo), `TrackKeyboard` keeps the last keyboard state. The controller then calls `Gizmo.RequestDeleteSelection`, which raises `DeleteSelectionEvent`; `Gizmo.Update` does not read the key. `WorldViewportPanel` turns the deletion off while a preview world is shown (`AllowDeleteSelection`), which includes the view of the entity asset editor.
 
 Delete from the viewport (`WorldViewportPanel.DeleteEntities`) is separate from `EditorWorldOperations.DeleteEntity`, and supports several entities in one entry ([X3](../audits/retrodoc-review-world-editing.md)). It is ignored while a preview world is shown.
 

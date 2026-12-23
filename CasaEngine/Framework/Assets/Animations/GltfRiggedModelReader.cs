@@ -46,6 +46,13 @@ public sealed class GltfRiggedModelReader
     /// its last key: N keys sampled at a rate then loop N - 1 to 0 without a repeated end key.
     /// </summary>
     public const string DurationSecondsKey = "duration_seconds";
+
+    /// <summary>
+    /// Key of the optional <c>extras</c> of a glTF node: a boolean, true for an attach point (ADR-0395). A joint of the skin
+    /// that declares it keeps its palette index and is not a skeleton bone. Absent, or false, declares nothing.
+    /// </summary>
+    public const string AttachPointKey = "attach_point";
+
     /// <summary>The name of the root the reader adds when the scene has no single top-level node.</summary>
     internal const string SyntheticRootName = "__GltfRoot__";
 
@@ -166,7 +173,10 @@ public sealed class GltfRiggedModelReader
             // "RootNode"); adding a synthetic wrapper would duplicate that node's name.
             var rootNode = new RiggedModel.RiggedModelNode { IsTheRootNode = true };
             model.RootNodeOfTree = rootNode;
-            BuildNodeRecursive(model, rootNode, topLevelNodes[0], inverseBindByJoint, nodeNames, nodeMap, meshNodes);
+            if (!BuildNodeRecursive(model, rootNode, topLevelNodes[0], inverseBindByJoint, nodeNames, nodeMap, meshNodes, filePath))
+            {
+                return false;
+            }
         }
         else
         {
@@ -184,7 +194,10 @@ public sealed class GltfRiggedModelReader
             {
                 var childNode = new RiggedModel.RiggedModelNode { Parent = rootNode };
                 rootNode.Children.Add(childNode);
-                BuildNodeRecursive(model, childNode, gltfNode, inverseBindByJoint, nodeNames, nodeMap, meshNodes);
+                if (!BuildNodeRecursive(model, childNode, gltfNode, inverseBindByJoint, nodeNames, nodeMap, meshNodes, filePath))
+                {
+                    return false;
+                }
             }
         }
 
@@ -342,17 +355,24 @@ public sealed class GltfRiggedModelReader
         return true;
     }
 
-    private void BuildNodeRecursive(
+    private bool BuildNodeRecursive(
         RiggedModel model,
         RiggedModel.RiggedModelNode modelNode,
         GltfNode gltfNode,
         IReadOnlyDictionary<GltfNode, Matrix> inverseBindByJoint,
         IReadOnlyDictionary<GltfNode, string> nodeNames,
         Dictionary<GltfNode, RiggedModel.RiggedModelNode> nodeMap,
-        List<(GltfNode, RiggedModel.RiggedModelNode)> meshNodes)
+        List<(GltfNode, RiggedModel.RiggedModelNode)> meshNodes,
+        string filePath)
     {
         modelNode.Name = nodeNames[gltfNode];
         modelNode.SourceName = gltfNode.Name ?? string.Empty;
+        if (!TryReadAttachPoint(gltfNode, modelNode.Name, filePath, out bool isAttachPoint))
+        {
+            return false;
+        }
+
+        modelNode.IsDeclaredAttachPoint = isAttachPoint;
 
         // The TRS of the file (a matrix node: its decomposition), kept as read: decomposing LocalMatrix again would not give
         // back the same values. A matrix that has no TRS form (skewed; glTF forbids it) still loads through LocalMatrix, as
@@ -394,8 +414,35 @@ public sealed class GltfRiggedModelReader
             }
 
             modelNode.Children.Add(childNode);
-            BuildNodeRecursive(model, childNode, childGltfNode, inverseBindByJoint, nodeNames, nodeMap, meshNodes);
+            if (!BuildNodeRecursive(model, childNode, childGltfNode, inverseBindByJoint, nodeNames, nodeMap, meshNodes, filePath))
+            {
+                return false;
+            }
         }
+
+        return true;
+    }
+
+    /// <summary>
+    /// Whether <c>extras.attach_point</c> of <paramref name="node"/> declares an attach point (ADR-0395): false when absent. A
+    /// value that is not a boolean is an error.
+    /// </summary>
+    private static bool TryReadAttachPoint(GltfNode node, string nodeName, string filePath, out bool isAttachPoint)
+    {
+        isAttachPoint = false;
+        if (node.Extras is not System.Text.Json.Nodes.JsonObject extras
+            || !extras.TryGetPropertyValue(AttachPointKey, out System.Text.Json.Nodes.JsonNode declared))
+        {
+            return true;
+        }
+
+        if (declared is not System.Text.Json.Nodes.JsonValue value || !value.TryGetValue(out isAttachPoint))
+        {
+            Logs.WriteError($"Rigged model '{filePath}', node '{nodeName}': extras.{AttachPointKey} '{declared?.ToJsonString()}' is not a boolean.");
+            return false;
+        }
+
+        return true;
     }
 
     private static void MarkParentsNecessary(RiggedModel.RiggedModelNode node)

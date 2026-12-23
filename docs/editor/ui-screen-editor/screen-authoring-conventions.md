@@ -287,7 +287,7 @@ Place each category in a matching sub-directory under `Content/Screens/`.
 
 1. Create the `.uiscreen` envelope and its `.xaml` file by hand (section 1); no command of the editor creates a UI screen. The runtime acquires a screen through the asset catalogue, by id or name.
 2. Open the `.uiscreen` file in the screen editor (`GameEditor.TryOpenUIScreenAsset`, routed by file extension from the Content Browser).
-3. Use the **Toolbox** to add controls: clicking a control button appends it as the last child of the selected node when that node can hold children, otherwise as the last child of its parent (`GameEditor.OnToolboxControlRequested`, `UIScreenNodeFactory`); the toolbox has no drag and drop.
+3. Use the **Toolbox** to add controls: clicking a control button appends it as the last child of the selected node when that node can hold children, otherwise as the last child of its parent (`GameEditor.OnToolboxControlRequested`, `UIScreenNodeFactory`); the toolbox has no drag and drop. The root node cannot be deleted or cut: a screen always keeps a root.
 4. Edit properties in the **Inspector** panel.
    An `Image`'s **Source** row edits its `SourceName`: type an asset id or name (or a binding), or use the
    browse button under it to pick a sprite or 2D animation from the catalogue, which writes that asset's id
@@ -297,7 +297,7 @@ Place each category in a matching sub-directory under `Content/Screens/`.
 7. Save with **File > Save** or **Ctrl+S**: every modified screen writes its XAML back, losslessly (only the edited
    attributes change), and loses its `*`; the screen keeps its selection and undo history. Closing a modified screen,
    or quitting the editor with one, asks whether to save it first. A XAML file changed on disk by another program
-   reloads the preview automatically, and that reload drops unsaved edits of the open screen without asking (D2 in the [review](../../audits/retrodoc-review-ui-screens.md)). The `.uiscreen` envelope is not rewritten by a save (D24).
+   reloads an unmodified screen automatically and clears its undo history; a modified screen keeps its unsaved edits and a message says the file changed. Saving it then asks first, with No as the default (refused without a question under automation or remote control). The `.uiscreen` envelope is not rewritten by a save (D24).
 8. A screen that declares `ui_animations` shows them in the preview: pick an animation, play it and reset it. Playing advances the animation with the elapsed time at its real duration and runs no command, so its `completed_command` does not start. Reset stops it and rebuilds the preview from the document, so the animated elements take back the values the document declares. An animation that is invalid, for example one that names an element absent from the XAML, is reported by name in the preview and cannot be played. The editor does not edit animations: they are written in the JSON (ADR-0345).
 9. All edits are undoable with `Ctrl+Z` / `Ctrl+Y` (or `Ctrl+Shift+Z` to redo).
 

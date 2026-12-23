@@ -446,7 +446,7 @@ public sealed class DialogueScreen : XamlUIScreenBase, IUIScreenSubmitHandler
         set => _closeAnimation = value;
     }
 
-    /// <summary>Whether the box suspends the navigation of the UI while it opens or closes (ADR-0395), so that a press then
+    /// <summary>Whether the box suspends the navigation of the UI while it opens or closes (ADR-0414), so that a press then
     /// neither moves the focus nor presses a choice. True by default.</summary>
     public bool SuspendNavigationWhileAnimating { get; set; } = true;
 

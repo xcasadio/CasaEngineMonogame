@@ -92,7 +92,8 @@ public sealed class GridPlacementTests
     [Theory]
     [InlineData(ViewportUpAxis.Y)]
     [InlineData(ViewportUpAxis.Z)]
-    public void InPlayMode_TheGridIsTheOneOfTheFixedWorld_WhateverTheControllerState(ViewportUpAxis upAxis)
+    // The view draws no grid in play (GridViewRules): only the value of the placement function is checked here.
+    public void InPlayMode_ThePlacementIsTheFixedOne_WhateverTheControllerState(ViewportUpAxis upAxis)
     {
         GridPlacement placement = GridComponent.ComputeGridPlacement(true, false, false, 3000f, new Vector3(3700f, 28000f, 300f), upAxis);
 

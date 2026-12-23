@@ -40,7 +40,7 @@ The Hierarchy and the Inspector are contextual panels: when an entity document i
 
 | Panel | What it shows | Code |
 |---|---|---|
-| Document tab (title: the entity name) | A viewport on a preview world named `EntityAssetPreviewWorld`: default lights, a neutral preview environment, the loaded entity. The world updates continuously. A click in the viewport selects an entity of the asset; a gizmo appears on the selected scene component (or on the root component when none is selected); there is none for a selected component that is not a `SceneComponent`. | `EntityAssetEditorPanel`, `PreviewWorldDriver`, `WorldViewportPanel` |
+| Document tab (title: the entity name) | A viewport on a preview world named `EntityAssetPreviewWorld`: default lights, a neutral preview environment, the loaded entity. The world updates continuously. Only the lights, cameras and particles of the entity have an icon or a helper, not the default lights. A gizmo appears on the selected scene component (or on the root component when none is selected); there is none for a selected component that is not a `SceneComponent`. A click in the viewport does not pick what is under the pointer: it selects the root entity of the asset, and only when there is no gizmo and the selected entity is a child. | `EntityAssetEditorPanel`, `PreviewWorldDriver`, `WorldViewportPanel` |
 | `Hierarchy` | A tree of the loaded entity and its children, an entry per entity (its name, or `Entity` when the name is blank), and a summary line `1 entity` or `<n> entities`; `No entity loaded` when the document has none. Selecting an entry selects that entity in the document; selecting in the viewport selects the entry. Expanded entries are remembered. | `EntityAssetHierarchyPanel` |
 | `Inspector` | The same details panel as for a world entity: a name box (label `Entity`), an add-component button, the component tree, then the properties of the selected component or, with none selected, the entity categories. See [editor-inspector.md](editor-inspector.md). | `EntityDetailsPanel` |
 
@@ -48,7 +48,7 @@ The title of the tab is the entity name, followed by ` *` while the document is 
 
 ## Actions
 
-- **Select an entity or a component.** Click an entry of the Hierarchy or of the component tree, or click in the viewport. A component that does not belong to the loaded entity tree is refused.
+- **Select an entity or a component.** Click an entry of the Hierarchy or of the component tree; a click in the viewport does not pick an entity (see the Document tab above). A component that does not belong to the loaded entity tree is refused.
 - **Rename the entity.** Type in the name box of the Inspector. An empty name is ignored. The history entry is `Rename Entity`.
 - **Add a component.** Click the add-component button, to the right of the name box (an icon; a `+` when the icon is missing). The dialog `Add Component` shows the line `Choose the type of component to add.`, a list of component type names, and the buttons `Add` and `Cancel`. The list holds the component types the editor can create, by display name, sorted alphabetically (`EntityDetailsPanel.BuildAddableComponentTypes`); the list is rebuilt at every opening. The new component is named with a unique name, and gets its place from what is selected:
   - a `SceneComponent` while a `SceneComponent` is selected becomes its child;

@@ -283,11 +283,114 @@ public sealed partial class VisualEffectRuntimeTests
         CutsceneDirector director = fixture.Director();
         Assert.Equal(0, director.PlayEffect(effect));
         Assert.Contains("'Spark'", director.LastEffectFailure);
-        Assert.Contains("has no skin bone to draw", director.LastEffectFailure);
+        Assert.Contains("has no skeleton bone to draw", director.LastEffectFailure);
 
         effect.BoneWalks[0].Bones = ["Missing"];
         Assert.Equal(0, director.PlayEffect(effect));
         Assert.Contains("joint 'Missing' was not found", director.LastEffectFailure);
+    }
+
+    /// <summary>
+    /// ADR-0395: a declared attach point is not drawn. Last in the palette, it leaves the ranks of the bones before it as they are:
+    /// the walk of n + 1 joints without the mark becomes the walk of the n bones.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ADeclaredAttachPoint_LastInThePalette_IsNeverDrawn_AndTheRanksBeforeItStay(bool declared)
+    {
+        (string Joint, int Rank)[] draws = DrawTwiceAround(declared ? [ChainLength - 1] : []);
+
+        int count = declared ? ChainLength - 1 : ChainLength;
+        for (int draw = 0; draw < draws.Length; draw++)
+        {
+            int rank = (draw + 1) % count;
+            Assert.Equal(($"B{rank}", rank), draws[draw]);
+        }
+
+        Assert.Equal(!declared, draws.Any(draw => draw.Joint == $"B{ChainLength - 1}"));
+    }
+
+    /// <summary>Declared in the middle of the palette, it shifts the ranks after it by one (ADR-0395, Consequences).</summary>
+    [Fact]
+    public void ADeclaredAttachPoint_InTheMiddleOfThePalette_ShiftsTheRanksAfterIt()
+    {
+        (string Joint, int Rank)[] draws = DrawTwiceAround([2]);
+
+        Assert.Equal([("B1", 1), ("B3", 2), ("B4", 3), ("B0", 0), ("B1", 1)], draws[..5]);
+        Assert.DoesNotContain(draws, draw => draw.Joint == "B2");
+    }
+
+    [Fact]
+    public void AnExplicitList_MayNameADeclaredAttachPoint()
+    {
+        (string Joint, int Rank)[] draws = DrawTwiceAround([4], ["B4", "B0"]);
+
+        Assert.Equal([("B0", 1), ("B4", 0), ("B0", 1), ("B4", 0)], draws[..4]);
+    }
+
+    [Fact]
+    public void ASkinOfDeclaredAttachPointsOnly_IsRefusedAtStart()
+    {
+        var fixture = new Fixture();
+        fixture.EnterRoot("Chain", new SkinnedMeshComponent { SkinnedMesh = CreateChainMesh(skin: true, declared: [0, 1, 2, 3, 4]) });
+        VisualEffectAsset effect = ChainEffect(fixture.ModelId, VisualEffectBoneWalkLaw.Walk, stepMin: 1, stepMax: 1, initial: 0, starts: [0]);
+        CutsceneDirector director = fixture.Director();
+
+        Assert.Equal(0, director.PlayEffect(effect));
+        Assert.Contains("has no skeleton bone to draw", director.LastEffectFailure);
+    }
+
+    /// <summary>The key of the file, read by the glTF reader, reaches the walk: the uniform law never draws the marked joint.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AMarkInTheGltf_TakesTheJointOutOfTheWalk(bool marked)
+    {
+        string path = marked ? CasaEngine.Tests.Animation.GltfAttachPointMarkTests.CreateProbe(("prop", true)) : CasaEngine.Tests.Animation.GltfAttachPointMarkTests.CreateProbe();
+        try
+        {
+            var fixture = new Fixture();
+            fixture.EnterRoot("Chain", CasaEngine.Tests.Cutscenes.AttachPointJointTests.CreateRig(path));
+            VisualEffectAsset effect = ChainEffect(fixture.ModelId, VisualEffectBoneWalkLaw.Uniform, stepMin: VisualEffectBoneWalk.DefaultStepMin, stepMax: null, initial: 0, starts: new int[40]);
+            CutsceneDirector director = fixture.Director();
+            int id = director.PlayEffect(effect);
+            Assert.True(id > 0, director.LastEffectFailure);
+
+            string[] drawn = Drawn(director.FindEffect(id)!, 40).Select(draw => draw.Joint).Distinct().Order(StringComparer.Ordinal).ToArray();
+
+            string[] expected = marked ? ["arm", "root"] : ["arm", "prop", "root"];
+            Assert.Equal(expected, drawn);
+        }
+        finally
+        {
+            CasaEngine.Tests.Cutscenes.AttachPointJointTests.DeleteProbeDirectory(path);
+        }
+    }
+
+    // A walk by steps of 1 from rank 0, twice around the chain, on a chain that declares these joints attach points.
+    private static (string Joint, int Rank)[] DrawTwiceAround(int[] declared, List<string> bones = null)
+    {
+        var fixture = new Fixture();
+        fixture.EnterRoot("Chain", new SkinnedMeshComponent { SkinnedMesh = CreateChainMesh(skin: true, declared: declared) });
+        VisualEffectAsset effect = ChainEffect(fixture.ModelId, VisualEffectBoneWalkLaw.Walk, stepMin: 1, stepMax: 1, initial: 0, starts: new int[ChainLength * 2]);
+        effect.BoneWalks[0].Bones = bones;
+        CutsceneDirector director = fixture.Director();
+        int id = director.PlayEffect(effect);
+        Assert.True(id > 0, director.LastEffectFailure);
+        return Drawn(director.FindEffect(id)!, ChainLength * 2);
+    }
+
+    private static (string Joint, int Rank)[] Drawn(VisualEffectRuntime runtime, int count)
+    {
+        var draws = new (string Joint, int Rank)[count];
+        for (int element = 0; element < count; element++)
+        {
+            Assert.True(runtime.TryGetDrawnBone(element, out string joint, out int rank));
+            draws[element] = (joint, rank);
+        }
+
+        return draws;
     }
 
     [Fact]
@@ -398,6 +501,66 @@ public sealed partial class VisualEffectRuntimeTests
         }
     }
 
+    /// <summary>
+    /// The sample <c>SkinWalkSparks.vfx</c> on its rig draws the bones its README lists, never the joint "prop" of the skin, a
+    /// declared attach point (ADR-0395). Without the declaration both seeds draw it twice.
+    /// </summary>
+    [Theory]
+    [InlineData(1u, true, "middle", "middle", "upper")]
+    [InlineData(5u, true, "middle", "lower", "upper")]
+    [InlineData(1u, false, "lower", "prop", "prop")]
+    [InlineData(5u, false, "lower", "prop", "prop")]
+    public void SkinWalkSample_NeverDrawsTheDeclaredAttachPoint(uint seed, bool declared, string bone1, string bone2, string bone3)
+    {
+        string sample = Path.Combine(FindSolutionRoot(), "Projects", "SkinnedAnimationSample");
+        var effect = new VisualEffectAsset();
+        effect.Load(Newtonsoft.Json.Linq.JObject.Parse(File.ReadAllText(Path.Combine(sample, "Effects", "SkinWalkSparks.vfx"))));
+        effect.Seed = seed;
+        var fixture = new Fixture();
+        var sparks = new ParticleEffectAsset();
+        sparks.Emitters.Add(Emitter(Rate));
+        fixture.Add(sparks, "sparks", ((VisualEffectParticlesElement)effect.Elements[0]).ParticleAssetId);
+
+        string gltf = File.ReadAllText(Path.Combine(sample, "Models", "SkinWalk", "skin-walk-rig.gltf"));
+        string path = Path.Combine(Path.GetTempPath(), $"casa-skin-walk-{Guid.NewGuid():N}.gltf");
+        RiggedModel rigged;
+        try
+        {
+            var root = Newtonsoft.Json.Linq.JObject.Parse(gltf);
+            if (!declared)
+            {
+                ((Newtonsoft.Json.Linq.JObject)root["nodes"]!.Single(node => (string)node["name"] == "prop")).Remove("extras");
+            }
+
+            File.WriteAllText(path, root.ToString());
+            rigged = new GltfRiggedModelReader().LoadAsset(path)!;
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+
+        rigged.Meshes = Array.Empty<RiggedModel.RiggedModelMesh>();
+        var skinned = new SkinnedMesh();
+        skinned.SetRiggedModel(rigged);
+        Entity actor = fixture.EnterRoot("SkinWalkRig", new SkinnedMeshComponent { SkinnedMesh = skinned });
+
+        CutsceneDirector director = fixture.Director();
+        int id = director.PlayEffect(effect, roles: new Dictionary<string, Entity> { ["actor"] = actor });
+        Assert.True(id > 0, director.LastEffectFailure);
+        for (int step = 0; step < 5; step++)
+        {
+            director.Step();
+        }
+
+        string[] expected = [bone1, bone2, bone3];
+        for (int spark = 0; spark < expected.Length; spark++)
+        {
+            Assert.True(director.FindEffect(id)!.TryGetDrawnBone(spark, out string joint, out _));
+            Assert.Equal(expected[spark], joint);
+        }
+    }
+
     private static string FindSolutionRoot()
     {
         DirectoryInfo directory = new(AppContext.BaseDirectory);
@@ -436,9 +599,10 @@ public sealed partial class VisualEffectRuntimeTests
 
     /// <summary>
     /// A chain of <see cref="ChainLength"/> skin bones B0 to B4, each one unit above its parent, with palettes 1 to 5 as the glTF
-    /// reader gives them, listed in reverse palette order, and an attach point "Tip" (no palette) at the top.
+    /// reader gives them, listed in reverse palette order, and an attach point "Tip" (no palette) at the top. The bones of
+    /// <paramref name="declared"/> are declared attach points.
     /// </summary>
-    private static SkinnedMesh CreateChainMesh(bool skin, bool reversePalettes = false)
+    private static SkinnedMesh CreateChainMesh(bool skin, bool reversePalettes = false, int[] declared = null)
     {
         var joints = new List<SkeletonJointDefinition>();
         var names = new List<string>();
@@ -446,7 +610,10 @@ public sealed partial class VisualEffectRuntimeTests
         {
             names.Add($"B{index}");
             joints.Add(new SkeletonJointDefinition(
-                $"B{index}", index - 1, new BoneTransform(Vector3.UnitY, Quaternion.Identity, Vector3.One), Matrix.Identity, skin ? (reversePalettes ? ChainLength - index : index + 1) : -1));
+                $"B{index}", index - 1, new BoneTransform(Vector3.UnitY, Quaternion.Identity, Vector3.One), Matrix.Identity, skin ? (reversePalettes ? ChainLength - index : index + 1) : -1)
+            {
+                IsDeclaredAttachPoint = declared != null && declared.Contains(index),
+            });
         }
 
         names.Add("Tip");
@@ -468,6 +635,7 @@ public sealed partial class VisualEffectRuntimeTests
                 CombinedTransformMg = Matrix.Identity,
                 OffsetMatrixMg = Matrix.Identity,
                 Parent = parent,
+                IsDeclaredAttachPoint = skeleton.GetJoint(riggedModel.FlatListToAllNodes.Count).IsDeclaredAttachPoint,
             };
             parent?.Children.Add(node);
             riggedModel.FlatListToAllNodes.Add(node);

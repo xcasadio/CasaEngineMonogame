@@ -9,7 +9,8 @@ namespace CasaEngine.EditorServices.Cutscenes;
 
 /// <summary>
 /// A joint an editor list offers for a <c>bone</c> field (ADR-0381 D5): its name, its index in the skeleton, and whether it is a
-/// bone of the skin or a point, a node without skin such as an empty attach node of the glTF.
+/// skeleton bone (<see cref="SkeletonJointDefinition.IsSkeletonBone"/>) or a point: a node without skin, such as an empty attach
+/// node of the glTF, or a joint of the skin declared an attach point (ADR-0395).
 /// </summary>
 public readonly record struct PreviewJoint(string Name, int Index, bool IsSkinBone)
 {
@@ -44,7 +45,7 @@ public static class PreviewJointLookup
             SkeletonJointDefinition joint = definitions[index];
             if (!string.IsNullOrEmpty(joint.Name))
             {
-                joints.Add(new PreviewJoint(joint.Name, index, joint.SkinPaletteIndex >= 0));
+                joints.Add(new PreviewJoint(joint.Name, index, joint.IsSkeletonBone));
             }
         }
     }

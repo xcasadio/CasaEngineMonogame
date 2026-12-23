@@ -23,6 +23,12 @@ public static class EditorInspectorOptions
     public const string SliderEditorKey = "slider";
 
     /// <summary>
+    /// Editor key of the HDR colour picker with an intensity (<see cref="EditorHdrColorValueEditor"/>) for a <see cref="Vector3"/>
+    /// colour whose components may go above 1 (ADR-0397).
+    /// </summary>
+    public const string HdrColorEditorKey = "hdr_color";
+
+    /// <summary>
     /// Options for one inspector. Keep the instance: it caches what it reads per type, so <paramref name="include"/> must give the
     /// same answer for a property every time.
     /// </summary>
@@ -99,6 +105,7 @@ public static class EditorInspectorOptions
         registry.Register<Guid>(AssetEditorKey, EditorAssetValueEditor.Create);
         registry.Register<float>(SliderEditorKey, window => new EditorSliderValueEditor<float>(window));
         registry.Register<int>(SliderEditorKey, window => new EditorSliderValueEditor<int>(window));
+        registry.Register<Vector3>(HdrColorEditorKey, window => new EditorHdrColorValueEditor(window));
         registry.Register<float?>(window => new EditorOptionalNumberValueEditor<float>(window));
         registry.Register<int?>(window => new EditorOptionalNumberValueEditor<int>(window));
         registry.Register<byte?>(window => new EditorOptionalNumberValueEditor<byte>(window));

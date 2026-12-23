@@ -27,7 +27,7 @@ Play is on the toolbar of the **World Viewport** panel, in the row that also hol
 - **Play toggle.** Unchecked while editing. Checked while a session runs, including while it is paused.
 - **Pause toggle.** Checked only while the session is paused. Pressing it with no session does nothing: the toolbar is synchronised back to the editor state after every action.
 - **Orange border.** An orange frame (colour 230, 140, 0) surrounds the viewport during the session.
-- **Viewport.** It shows the played world through the first camera found in it (see [Camera during Play](#camera-during-play)). The editor gizmo is off, and the editor camera controls do not run until Stop.
+- **Viewport.** It shows the played world through the first camera found in it (see [Camera during Play](#camera-during-play)). The editor gizmo is off, the grid (3D and 2D) and the axis triad at the bottom left are not drawn until Stop (pause included), and the editor camera controls do not run until Stop.
 - **Hierarchy.** It follows the current world of the runtime (`EntitiesPanel.Update`), so during Play it lists the entities of the play copy.
 
 ## Panels

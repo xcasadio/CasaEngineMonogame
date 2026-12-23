@@ -20,18 +20,26 @@ internal static class EditorCameraFactory
     /// <summary>The far plane of every editor camera. With it, the projection is the exact infinite perspective.</summary>
     public const float FarPlane = float.PositiveInfinity;
 
-    /// <summary>Applies the editor settings to <paramref name="camera"/>: the infinite far plane.</summary>
-    public static void ApplySettings(PerspectiveCameraComponent camera)
+    /// <summary>
+    /// The default near plane of the editor cameras (the <c>camera_3d.near_plane</c> preference sets it), closer than <see cref="CameraComponent.DefaultNearPlane"/> so that an object
+    /// is not cut when the camera comes near it. A smaller value costs depth precision far from the camera.
+    /// </summary>
+    public const float DefaultNearPlane = 0.1f;
+
+    /// <summary>Applies the editor settings to <paramref name="camera"/>: the near plane and the infinite far plane.</summary>
+    public static void ApplySettings(PerspectiveCameraComponent camera, float nearPlane)
     {
         ArgumentNullException.ThrowIfNull(camera);
+        // The far plane first: the near plane is clamped against it.
         camera.FarPlane = FarPlane;
+        camera.NearPlane = nearPlane;
     }
 
     /// <summary>
     /// Creates the hidden entity <paramref name="name"/> that holds <paramref name="camera"/>, initializes it in
     /// <paramref name="world"/> and applies the editor settings.
     /// </summary>
-    public static Entity CreateCameraEntity(string name, PerspectiveCameraComponent camera, World world)
+    public static Entity CreateCameraEntity(string name, PerspectiveCameraComponent camera, World world, float nearPlane)
     {
         ArgumentNullException.ThrowIfNull(camera);
         ArgumentNullException.ThrowIfNull(world);
@@ -44,21 +52,21 @@ internal static class EditorCameraFactory
 
         cameraEntity.AddComponent(camera);
         cameraEntity.Initialize();
-        InitializeWithWorld(cameraEntity, camera, world);
+        InitializeWithWorld(cameraEntity, camera, world, nearPlane);
         return cameraEntity;
     }
 
     /// <summary>
     /// Initializes the editor camera entity in <paramref name="world"/>, then applies the editor settings: the first
-    /// initialization of a camera created by code gives it the default far plane.
+    /// initialization of a camera created by code gives it the default depth range.
     /// </summary>
-    public static void InitializeWithWorld(Entity cameraEntity, PerspectiveCameraComponent camera, World world)
+    public static void InitializeWithWorld(Entity cameraEntity, PerspectiveCameraComponent camera, World world, float nearPlane)
     {
         ArgumentNullException.ThrowIfNull(cameraEntity);
         ArgumentNullException.ThrowIfNull(camera);
         ArgumentNullException.ThrowIfNull(world);
 
         cameraEntity.InitializeWithWorld(world);
-        ApplySettings(camera);
+        ApplySettings(camera, nearPlane);
     }
 }

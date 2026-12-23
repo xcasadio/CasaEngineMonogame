@@ -17,7 +17,7 @@ public sealed class EditorJointWireOverlayRenderer : IDisposable
     /// <summary>The most lines drawn in one frame; the lines past it are left out.</summary>
     public const int MaxLines = 8192;
 
-    /// <summary>The color of a bone of the skin.</summary>
+    /// <summary>The color of a skeleton bone.</summary>
     public static readonly Color BoneColor = new(90, 200, 255, 230);
 
     /// <summary>The color of the axes of a point.</summary>

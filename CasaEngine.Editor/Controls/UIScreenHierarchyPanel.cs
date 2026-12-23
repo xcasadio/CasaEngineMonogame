@@ -79,6 +79,9 @@ public sealed class UIScreenHierarchyPanel
     /// </summary>
     public event Action<UIScreenDocument> NodeDeleted;
 
+    /// <summary>Fired when the user asks to delete the root node, which is refused.</summary>
+    public event Action RootDeleteRefused;
+
     /// <summary>Fired when the user requests a node duplication via the context menu.</summary>
     public event Action<UIScreenDocument, DocumentNodeId> NodeDuplicateRequested;
 
@@ -489,6 +492,13 @@ public sealed class UIScreenHierarchyPanel
         var node = _document.FindNode(nodeId);
         if (node == null)
         {
+            return;
+        }
+
+        // Checked before anything changes, so a refused delete keeps the selection and adds no history entry.
+        if (!RemoveNodeCommand.CanRemove(_document, node))
+        {
+            RootDeleteRefused?.Invoke();
             return;
         }
 

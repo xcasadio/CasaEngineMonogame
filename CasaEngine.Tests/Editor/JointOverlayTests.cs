@@ -2,6 +2,7 @@ using CasaEngine.Editor.Runtime;
 using CasaEngine.Editor.Runtime.Overlays;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
+using CasaEngine.Tests.Animation;
 using CasaEngine.Tests.Cutscenes;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
@@ -61,6 +62,29 @@ public sealed class JointOverlayTests : IDisposable
         Assert.Equal(3, socketAxes.Length);
         Assert.Contains(socketAxes, line => Vector3.Distance(line.End - line.Start, Vector3.UnitY * EditorJointOverlayCollector.PointAxisLength) < 1e-5f);
         Assert.All(socketAxes, line => Assert.Equal(EditorJointOverlayCollector.PointAxisLength, (line.End - line.Start).Length(), 4));
+    }
+
+    /// <summary>The probe of <see cref="GltfAttachPointMarkTests"/> has a third joint in its skin, "prop" (ADR-0395).</summary>
+    [Theory]
+    [InlineData(false, 3, 3)]
+    [InlineData(true, 2, 4)]
+    public void AJointOfTheSkin_IsDrawnAsAPoint_OnlyWhenItIsDeclaredOne(bool declared, int bones, int points)
+    {
+        string probe = GltfAttachPointMarkTests.CreateProbe(declared ? [(GltfAttachPointMarkTests.Prop, true)] : []);
+        _probes.Add(probe);
+        SkinnedMeshComponent mesh = AttachPointJointTests.CreateRig(probe);
+        var world = new World();
+        world.Entities.Add(new Entity { Name = "Rig", RootComponent = mesh });
+        var collector = new EditorJointOverlayCollector();
+        Assert.True(mesh.CurrentModelPose.Skeleton.TryGetJointIndex(GltfAttachPointMarkTests.Prop, out int prop));
+
+        IReadOnlyList<EditorJointLine> lines = collector.Collect(world, true, [new EditorJointHighlight(mesh, prop)]);
+
+        Assert.Equal((bones, points), (collector.BoneCount, collector.PointCount));
+        Assert.Equal(bones, lines.Count(line => line.Kind == EditorJointLineKind.Bone));
+        Assert.Equal(points * 3, lines.Count(line => line.Kind == EditorJointLineKind.Point));
+        // The cross of the cited joint, with the segment from its parent for a bone only.
+        Assert.Equal(declared ? 3 : 4, collector.HighlightLines.Count);
     }
 
     [Fact]

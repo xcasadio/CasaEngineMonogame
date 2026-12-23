@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using CasaEngine.Editor.History;
 using CasaEngine.Editor.Workspaces;
 using CasaEngine.Framework.Assets;
@@ -237,7 +238,20 @@ public partial class GameEditor
 
         public bool SaveProject(out string error)
         {
-            if (!_editor.SaveCurrentProject() || _editor._editorDirtyState.IsDirty(EditorRemoteEditCommands.WorldContext))
+            bool saved = _editor.SaveCurrentProject();
+
+            // A screen still modified was not written, whatever the cause (changed or locked file, invalid document):
+            // nobody is there to answer a question, so the caller is told which ones.
+            error = ScreenOverwriteQuestions.DescribeUnsaved(_editor._screenPreviewPanels.Keys
+                .Where(_editor.IsScreenDocumentModified)
+                .Select(panelId => _editor._screenPreviewPanelTitles[panelId])
+                .ToList());
+            if (error != null)
+            {
+                return false;
+            }
+
+            if (!saved || _editor._editorDirtyState.IsDirty(EditorRemoteEditCommands.WorldContext))
             {
                 error = "The project could not be saved: see logs.read for the reason.";
                 return false;

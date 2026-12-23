@@ -84,7 +84,7 @@ Namespace `CasaEngine.EditorServices.ScreenEditor`, with no UI control.
 
 Project `CasaEngine.Editor`, `Controls/`: `UIScreenHierarchyPanel`, `UIScreenInspectorPanel`, `UIScreenPreviewPanel`, `UIScreenToolboxPanel`. `GameEditor` links them (shared selection `UIScreenSelectionService`, one `UICommandStack` per screen panel, created on an `EditorHistoryContext` of the `UIScreen` kind).
 
-The preview panel itself holds the current document: it loads the asset, parses the XAML (`UIScreenXamlParser`), rebuilds the preview (`BuildWithMapping`), watches the `.uiscreen` and XAML files to reload, and saves through `TrySaveDocument` (`UIScreenDocumentFileWriter.Write`, same guarantees as `UIScreenEditorSession.Save`).
+The preview panel itself holds the current document: it loads the asset, parses the XAML (`UIScreenXamlParser`), rebuilds the preview (`BuildWithMapping`), watches the `.uiscreen` and XAML files to reload, and saves through `TrySaveDocument` (`UIScreenDocumentFileWriter.Write`, same guarantees as `UIScreenEditorSession.Save`). The document does not depend on its preview: when the preview cannot be built, for instance for a value MGUI refuses, the panel shows the error and keeps the document, which can still be undone and saved. A document that cannot be serialized (no root node) makes `TrySaveDocument` return false with a message.
 
 This layer does not persist the XAML itself outside `UIScreenDocumentFileWriter`, and acts on the document through the `UICommandStack` commands.
 
@@ -131,7 +131,7 @@ Consequences:
 1. the user opens a `UIScreenAsset`
 2. the source XAML is resolved and parsed into a `UIScreenDocument`
 3. the preview panel becomes the owner of the current document
-4. the preview is rebuilt (`BuildWithMapping`), hierarchy and inspector display the document
+4. the preview is rebuilt (`BuildWithMapping`), hierarchy and inspector display the document; a failed build shows the error in place of the preview and keeps the parsed document
 
 ### 4.2 Editing
 1. the action comes from the hierarchy, the inspector or the preview

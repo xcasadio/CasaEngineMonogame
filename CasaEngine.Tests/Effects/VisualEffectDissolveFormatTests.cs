@@ -91,7 +91,7 @@ public sealed class VisualEffectDissolveFormatTests
     [Fact]
     public void FullDissolve_RoundTripsInVersionEightWithStableBytes()
     {
-        Assert.Equal(8, VisualEffectAsset.CurrentVersion);
+        Assert.Equal(8, VisualEffectAsset.DissolveVersion);
         VisualEffectAsset asset = Load(FullDissolve());
         Assert.True(asset.Validate().IsValid, string.Join("; ", asset.Validate().Errors));
 
