@@ -273,18 +273,16 @@ public sealed class GpuFactAttribute : FactAttribute
 }
 
 /// <summary>Builds the test case of a <see cref="GpuFactAttribute"/>.</summary>
-public sealed class GpuFactDiscoverer : IXunitTestCaseDiscoverer
+public sealed class GpuFactDiscoverer : FactDiscoverer
 {
-    private readonly IMessageSink _diagnosticMessageSink;
-
     public GpuFactDiscoverer(IMessageSink diagnosticMessageSink)
+        : base(diagnosticMessageSink)
     {
-        _diagnosticMessageSink = diagnosticMessageSink;
     }
 
-    public IEnumerable<IXunitTestCase> Discover(ITestFrameworkDiscoveryOptions discoveryOptions, ITestMethod testMethod, IAttributeInfo factAttribute)
+    protected override IXunitTestCase CreateTestCase(ITestFrameworkDiscoveryOptions discoveryOptions, ITestMethod testMethod, IAttributeInfo factAttribute)
     {
-        yield return new GpuTestCase(_diagnosticMessageSink, discoveryOptions.MethodDisplayOrDefault(), discoveryOptions.MethodDisplayOptionsOrDefault(), testMethod);
+        return new GpuTestCase(DiagnosticMessageSink, discoveryOptions.MethodDisplayOrDefault(), discoveryOptions.MethodDisplayOptionsOrDefault(), testMethod);
     }
 }
 
@@ -382,7 +380,7 @@ public sealed class GpuTheoryTestCase : XunitTheoryTestCase
     {
         if (!GpuDeviceHost.Instance.IsAvailable)
         {
-            // XunitTheoryTestCase has no settable skip reason: report the whole theory as one skipped test.
+            // The theory runner enumerates the data rows before it looks at a skip reason: report the whole theory as one skipped test.
             return new XunitTestCaseRunner(this, DisplayName, GpuDeviceHost.Instance.UnavailableReason, constructorArguments, TestMethodArguments, messageBus, aggregator, cancellationTokenSource).RunAsync();
         }
 

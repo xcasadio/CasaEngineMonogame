@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Runtime.InteropServices;
 using Xunit;
 using Xunit.Abstractions;
@@ -10,7 +9,9 @@ namespace CasaEngine.Tests.UI.Backend;
 /// owns its SDL window, the USER objects of the test process must stay bounded. <see cref="GpuDeviceHost"/> has two
 /// barriers: it turns SDL's raw-input joystick driver off, and its thread processes the events of the window. With both
 /// off the objects grow by about 1 300 per second on a machine with a HID game device; with the driver on, they still
-/// grow while a work item keeps the thread busy.
+/// grow while a work item keeps the thread busy.<para/>
+/// Limits: on a machine without any HID game device nothing leaks, so these tests pass whatever the host does; and with
+/// the driver off they do not show whether the event pump still runs.
 /// </summary>
 [Collection(GpuDeviceCollection.Name)]
 public class GpuDeviceHostResourceTests
@@ -54,7 +55,8 @@ public class GpuDeviceHostResourceTests
         // Makes sure the device, hence the window, exists before the first reading.
         GpuDeviceHost.Instance.Invoke(() => Assert.NotNull(GpuDeviceHost.Instance.GraphicsDevice));
 
-        IntPtr process = Process.GetCurrentProcess().Handle;
+        // The pseudo-handle of kernel32 never closes; Process.Handle closes when its Process object is collected.
+        IntPtr process = GetCurrentProcess();
         uint before = GetGuiResources(process, UserObjects);
         window();
         uint after = GetGuiResources(process, UserObjects);
@@ -66,4 +68,7 @@ public class GpuDeviceHostResourceTests
 
     [DllImport("user32.dll")]
     private static extern uint GetGuiResources(IntPtr process, uint flags);
+
+    [DllImport("kernel32.dll")]
+    private static extern IntPtr GetCurrentProcess();
 }

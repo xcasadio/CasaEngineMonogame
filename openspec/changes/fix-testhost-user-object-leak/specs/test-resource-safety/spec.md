@@ -8,7 +8,7 @@ Un processus de test de `CasaEngine.Tests` ou de `MGUI.Tests` qui a créé son p
 
 #### Scenario: Repos après création du périphérique
 
-- **WHEN** le périphérique graphique des tests existe et qu'aucun test ne tourne pendant deux secondes
+- **WHEN** le périphérique graphique des tests existe et qu'aucun test ne tourne pendant une seconde
 - **THEN** le nombre d'objets USER du processus augmente de moins de 200
 
 #### Scenario: Groupe de tests long
@@ -50,12 +50,17 @@ Tout test graphique SHALL porter une catégorie lisible par le filtre de `dotnet
 
 ### Requirement: Un chien de garde externe borne un processus de test
 
-L'outillage du dépôt SHALL fournir un chien de garde externe au processus de test, qui relève à intervalle régulier les objets USER et GDI de chaque `testhost` visé, les écrit dans un fichier, et arrête le processus au-dessus d'un seuil. Il MUST NOT relancer un processus arrêté.
+L'outillage du dépôt SHALL fournir un chien de garde externe au processus de test, qui relève à intervalle régulier les objets USER et GDI de chaque `testhost` du projet de test visé, les écrit dans un fichier, et arrête le processus au-dessus d'un seuil. Il MUST NOT relancer un processus arrêté, ni toucher au `testhost` d'un autre répertoire de travail. Le lanceur de groupes MUST NOT lancer de groupe quand le chien de garde ne tourne pas.
 
 #### Scenario: Seuil dépassé
 
 - **WHEN** un `testhost` surveillé dépasse le seuil d'objets USER
 - **THEN** le chien de garde l'arrête, écrit la ligne de l'arrêt dans son fichier, et le lanceur de groupes n'enchaîne aucun autre groupe
+
+#### Scenario: Chien de garde absent
+
+- **WHEN** le chien de garde n'a pas démarré ou s'est arrêté
+- **THEN** le lanceur ne lance aucun groupe de plus et sort avec un code d'erreur propre à ce cas
 
 ### Requirement: Un journal de ressources par test est disponible sur demande
 

@@ -19,7 +19,7 @@ def main() -> int:
         users = [int(row["user"]) for row in rows]
         gdis = [int(row["gdi"]) for row in rows]
         memory = [int(row["private_mb"]) for row in rows]
-        killed = any(row["action"] == "killed" for row in rows)
+        killed = any(row["action"] in ("killed", "kill-failed") for row in rows)
         print(f"pid={pid} first={rows[0]['timestamp']} samples={len(rows)} user_max={max(users)} user_last={users[-1]} "
               f"gdi_max={max(gdis)} private_mb_max={max(memory)} killed={'yes' if killed else 'no'}")
     return 0

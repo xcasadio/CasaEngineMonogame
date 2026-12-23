@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Globalization;
 using System.Reflection;
 using System.Runtime.InteropServices;
@@ -67,9 +66,9 @@ public sealed class ResourceLogTestFramework : XunitTestFramework
         public ResourceLogSink(IMessageSink inner, string logPath)
         {
             _inner = inner;
-            Process process = Process.GetCurrentProcess();
-            _process = process.Handle;
-            _processId = process.Id;
+            // The pseudo-handle of kernel32 never closes; Process.Handle closes when its Process object is collected.
+            _process = GetCurrentProcess();
+            _processId = Environment.ProcessId;
             _writer = new StreamWriter(logPath, append: false) { AutoFlush = true };
             _writer.WriteLine("timestamp,pid,test,user_before,user_after,user_delta,gdi_before,gdi_after,gdi_delta,user_peak,gdi_peak");
         }
@@ -119,5 +118,8 @@ public sealed class ResourceLogTestFramework : XunitTestFramework
 
         [DllImport("user32.dll")]
         private static extern uint GetGuiResources(IntPtr process, uint flags);
+
+        [DllImport("kernel32.dll")]
+        private static extern IntPtr GetCurrentProcess();
     }
 }

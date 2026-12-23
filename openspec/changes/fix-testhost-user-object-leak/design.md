@@ -76,7 +76,7 @@ Les autres catégories de la consigne (Unit, Headless, Integration, Audio, Edito
 
 ### D6. Test de non-régression
 
-Dans chaque projet, un test de la collection GPU : relever les objets USER du processus, attendre deux secondes sans travail, relever à nouveau, exiger un écart inférieur à 200 (la fuite donne environ +2 600). Ignoré hors Windows. Contrôle négatif noté sous la tâche : pompe désactivée, le test échoue.
+Dans chaque projet, deux tests de la collection GPU : relever les objets USER du processus, attendre une seconde, thread au repos puis occupé par un travail, relever à nouveau, exiger un écart inférieur à 200 (la fuite donne environ +1 300). Une seconde et non deux : le contrôle négatif doit rester sous le seuil du chien de garde. Ignoré hors Windows. Contrôle négatif noté sous la tâche : pompe désactivée, le test échoue.
 
 L'absence de fenêtre à la découverte ne se teste pas dans le processus (l'hôte est un singleton que d'autres tests ont déjà pu initialiser) : elle se mesure par le lanceur avec un filtre sans test graphique, et la mesure est notée sous la tâche 2.2.
 

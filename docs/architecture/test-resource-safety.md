@@ -60,9 +60,9 @@ bash Tools/test-resources/run-test-groups.sh CasaEngine.Tests/CasaEngine.Tests.c
 python -I Tools/test-resources/summarize-samples.py "$TEMP/casa-tests/samples.csv"
 ```
 
-The test project must be built first; the runner passes `--no-build` unless `TEST_NO_BUILD=0`. `TEST_EXTRA_FILTER` adds a filter term to every group, `TEST_USER_LIMIT` and `TEST_SAMPLE_MS` change the threshold and the sampling period. Exit code 0 means every group passed, 1 that a group failed, 2 that the watchdog stopped a process. The output folder holds `samples.csv`, `groups.log` and one `test-<group>.log` per group.
+The test project must be built first; the runner passes `--no-build` unless `TEST_NO_BUILD=0`. `TEST_EXTRA_FILTER` adds a filter term to every group, `TEST_USER_LIMIT` and `TEST_SAMPLE_MS` change the threshold and the sampling period. Exit code 0 means every group passed, 1 that a group failed or matched no test, 2 that the watchdog stopped a process, 3 that the watchdog itself was not running, in which case no further group is started. The output folder holds `samples.csv`, `groups.log` and one `test-<group>.log` per group.
 
-The watchdog only looks at `testhost` processes whose command line contains the path of this working tree, and never touches another one.
+The watchdog only looks at `testhost` processes whose command line contains the `bin` folder of the test project given to the runner, trailing separator included, so a sibling working tree whose path starts with the same text is not matched. It never touches another process.
 
 ## Per-test resource log
 
@@ -76,11 +76,12 @@ The counters are those of the whole process: a per-test difference only means so
 
 ## Regression tests
 
-`GpuDeviceHostResourceTests` reads the USER objects of the process around one second with the GPU thread idle, then around one second with a work item keeping it busy, and fails above a growth of 200. The second test fails when the raw-input driver is on, even with the pump.
+`GpuDeviceHostResourceTests` reads the USER objects of the process around one second with the GPU thread idle, then around one second with a work item keeping it busy, and fails above a growth of 200. The second test fails when the raw-input driver is on, even with the pump. Two limits: on a machine without any HID game device nothing leaks, so the tests pass whatever the host does; and with the driver off they do not show whether the pump still runs.
 
 ## Limits
 
 - The fix depends on two internal members of MonoGame 3.8.5.1.
+- MonoGame records the first thread that touches its `Threading` helper as its UI thread. Discovery no longer creates the game, so a test that touched `Threading` on another thread before the first graphics test of the process would make device creation fail, and the graphics tests of that process would be skipped. No test does it today: no group reports a skipped test. A skipped graphics test on a machine with a GPU is a defect to report.
 - `MGUI.Tests` has its own copy of the host, in the MGUI submodule.
 - A working tree that does not have this fix still leaks; run its tests under the watchdog only.
 - Windows only: the regression tests and the resource log do nothing on another system, and the watchdog is a PowerShell script.
