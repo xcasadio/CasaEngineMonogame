@@ -380,6 +380,18 @@
       "name": "AnchorDraws",
       "file_name": "Effects\\AnchorDraws.vfx",
       "asset_type": "vfx"
+    },
+    {
+      "id": "c64d6bc0-81ec-5ff2-9c0f-e4b9c3354332",
+      "name": "AnchorAxesHdrSparks",
+      "file_name": "Particles\\AnchorAxesHdrSparks.particle",
+      "asset_type": "particle"
+    },
+    {
+      "id": "f8afbbf7-24d8-552d-8a75-3d6c1d35b067",
+      "name": "AnchorAxesHdr",
+      "file_name": "Effects\\AnchorAxesHdr.vfx",
+      "asset_type": "vfx"
     }
   ]
 }

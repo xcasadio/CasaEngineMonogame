@@ -265,6 +265,15 @@ Set `CASAENGINE_VFX_TRAIL_SAMPLE` to the absolute folder of `Projects/SkinnedAni
 - The **Drawn bone** row of each spark shows `(not drawn yet)` before its start (steps 0, 6 and 12), then its bone; the sparks burst on those bones.
 - Captures of the editor preview at steps 0, 2, 8 and 14, for the two orientations and the two seeds, were made on 2026-12-22 for the author's acceptance, which is pending.
 
+### Anchor axes and HDR colours sample
+
+`Effects/AnchorAxesHdr.vfx` of `Projects/SkinnedAnimationSample` ([ADR-0362](../decisions/0362-effect-anchor-axes-and-mesh-position-tracks.md), [ADR-0363](../decisions/0363-hdr-colours-for-effect-meshes-and-particles.md)) is checked in the editor preview with **AnchorPoseRig** as **Preview entity** and **Soldier_Run** as **Preview clip**, at 15 steps per second. The [sample README](../../Projects/SkinnedAnimationSample/README.md#anchor-axes-mesh-position-tracks-and-hdr-colours-adr-0362-adr-0363) describes what to look at.
+
+- Two bars half a metre behind the left hand: the orange one keeps the axes of the root, the cyan one turns with the hand.
+- A box that grows from 0 to 2 m about a pivot raised from 0 to 1 m: at step k its size is k / 15 m and its centre k / 30 m high, its bottom face on the ground.
+- Three additive sprays of intensity 1, 2 and 4, and two additive boxes of colour (1, 0.6, 0.25) and twice it: each step of intensity doubles the light until a channel reaches 1 on an 8-bit target. The legacy colour pipeline draws into the target of the view, 8-bit, where the values above 1 are clamped; the linear pipeline keeps them in its HDR target.
+- Author acceptance is pending.
+
 ### Catalogued dissolve
 
 Set `CASAENGINE_VFX_DISSOLVE_SAMPLE` to the absolute folder of `Projects/SkinnedAnimationSample` (or a copy) and launch **Visual effect asset demo** from `CasaEngine.Demos` ([ADR-0359](../decisions/0359-skinned-meshes-dissolve-with-a-glowing-edge.md)). It plays `Effects/SoldierDissolve.vfx` on three copies of `Entities/SoldierHierarchy.entity` in their bind pose, at 15 steps per second: on the left an opaque soldier, in the centre one in `alpha` at opacity 0.6, on the right one in `additive` with `nearest_layer`.

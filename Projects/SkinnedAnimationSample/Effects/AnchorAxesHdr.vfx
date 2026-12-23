@@ -1,0 +1,311 @@
+{
+  "id": "f8afbbf7-24d8-552d-8a75-3d6c1d35b067",
+  "name": "AnchorAxesHdr",
+  "type": "VisualEffectAsset",
+  "version": 10,
+  "schema_version": 10,
+  "duration_seconds": 2.0,
+  "elements": [
+    {
+      "type": "mesh",
+      "name": "Bar in root axes",
+      "model": "6a220bb5-1903-4943-a7ff-297fc87f4201",
+      "anchor": {
+        "target": "$actor",
+        "bone": "mixamorig:LeftHand",
+        "inherit_bone_rotation": true,
+        "axes": "root",
+        "offset_in_bone_space": true,
+        "offset": {
+          "x": 0.0,
+          "y": 0.0,
+          "z": -0.5
+        }
+      },
+      "tracks": {
+        "scale": {
+          "keys": [
+            {
+              "t": 0.0,
+              "v": {
+                "x": 0.04,
+                "y": 0.04,
+                "z": 0.5
+              }
+            }
+          ]
+        },
+        "tint_color": {
+          "keys": [
+            {
+              "t": 0.0,
+              "v": [
+                1.0,
+                0.65,
+                0.08
+              ]
+            }
+          ]
+        },
+        "tint_amount": {
+          "keys": [
+            {
+              "t": 0.0,
+              "v": 1.0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "mesh",
+      "name": "Bar in hand axes",
+      "model": "6a220bb5-1903-4943-a7ff-297fc87f4201",
+      "anchor": {
+        "target": "$actor",
+        "bone": "mixamorig:LeftHand",
+        "inherit_bone_rotation": true,
+        "offset_in_bone_space": true,
+        "offset": {
+          "x": 0.0,
+          "y": 0.0,
+          "z": -0.5
+        }
+      },
+      "tracks": {
+        "scale": {
+          "keys": [
+            {
+              "t": 0.0,
+              "v": {
+                "x": 0.04,
+                "y": 0.04,
+                "z": 0.5
+              }
+            }
+          ]
+        },
+        "tint_color": {
+          "keys": [
+            {
+              "t": 0.0,
+              "v": [
+                0.1,
+                0.75,
+                1.0
+              ]
+            }
+          ]
+        },
+        "tint_amount": {
+          "keys": [
+            {
+              "t": 0.0,
+              "v": 1.0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "mesh",
+      "name": "Box about a raised pivot",
+      "model": "6a220bb5-1903-4943-a7ff-297fc87f4201",
+      "anchor": {
+        "target": "$actor",
+        "offset": {
+          "x": -2.0,
+          "y": 0.0,
+          "z": 0.0
+        }
+      },
+      "tracks": {
+        "scale": {
+          "keys": [
+            {
+              "t": 0.0,
+              "v": 0.0
+            },
+            {
+              "t": 2.0,
+              "v": 2.0
+            }
+          ]
+        },
+        "position": {
+          "keys": [
+            {
+              "t": 0.0,
+              "v": {
+                "x": 0.0,
+                "y": 0.0,
+                "z": 0.0
+              }
+            },
+            {
+              "t": 2.0,
+              "v": {
+                "x": 0.0,
+                "y": 1.0,
+                "z": 0.0
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "particles",
+      "name": "Spray of intensity 1",
+      "particle": "c64d6bc0-81ec-5ff2-9c0f-e4b9c3354332",
+      "anchor": {
+        "target": "$actor",
+        "offset": {
+          "x": 1.0,
+          "y": 1.2,
+          "z": 0.0
+        }
+      },
+      "tracks": {
+        "color": {
+          "keys": [
+            {
+              "t": 0.0,
+              "v": [
+                0.5,
+                0.5,
+                0.5
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "particles",
+      "name": "Spray of intensity 2",
+      "particle": "c64d6bc0-81ec-5ff2-9c0f-e4b9c3354332",
+      "anchor": {
+        "target": "$actor",
+        "offset": {
+          "x": 1.5,
+          "y": 1.2,
+          "z": 0.0
+        }
+      },
+      "tracks": {
+        "color": {
+          "keys": [
+            {
+              "t": 0.0,
+              "v": [
+                1.0,
+                1.0,
+                1.0
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "particles",
+      "name": "Spray of intensity 4",
+      "particle": "c64d6bc0-81ec-5ff2-9c0f-e4b9c3354332",
+      "anchor": {
+        "target": "$actor",
+        "offset": {
+          "x": 2.0,
+          "y": 1.2,
+          "z": 0.0
+        }
+      },
+      "tracks": {
+        "color": {
+          "keys": [
+            {
+              "t": 0.0,
+              "v": [
+                2.0,
+                2.0,
+                2.0
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "mesh",
+      "name": "Additive box of colour 1",
+      "model": "6a220bb5-1903-4943-a7ff-297fc87f4201",
+      "blend": "additive",
+      "anchor": {
+        "target": "$actor",
+        "offset": {
+          "x": 1.0,
+          "y": 0.4,
+          "z": 0.0
+        }
+      },
+      "tracks": {
+        "scale": {
+          "keys": [
+            {
+              "t": 0.0,
+              "v": 0.3
+            }
+          ]
+        },
+        "color": {
+          "keys": [
+            {
+              "t": 0.0,
+              "v": [
+                1.0,
+                0.6,
+                0.25
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "mesh",
+      "name": "Additive box of colour 2",
+      "model": "6a220bb5-1903-4943-a7ff-297fc87f4201",
+      "blend": "additive",
+      "anchor": {
+        "target": "$actor",
+        "offset": {
+          "x": 1.75,
+          "y": 0.4,
+          "z": 0.0
+        }
+      },
+      "tracks": {
+        "scale": {
+          "keys": [
+            {
+              "t": 0.0,
+              "v": 0.3
+            }
+          ]
+        },
+        "color": {
+          "keys": [
+            {
+              "t": 0.0,
+              "v": [
+                2.0,
+                1.2,
+                0.5
+              ]
+            }
+          ]
+        }
+      }
+    }
+  ]
+}
