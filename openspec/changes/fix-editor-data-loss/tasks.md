@@ -75,12 +75,13 @@ Documents : « Docs » donne les pages à corriger dans le même commit, avec le
 
 ## 4. Fichiers et projets
 
-- [ ] ⚠️ 4.1 S31-D2 : refuser une restauration sur une destination occupée (décision 10). Commit : `fix(content-browser): refuse to restore over an existing file`.
+- [ ] ⚠️ 4.1 S31-D2 : ne rien écraser à la restauration depuis la corbeille (décision 10). Commits : `fix(content-browser): refuse to restore over an existing file`, puis `fix(content-browser): restore under a free name when the destination is taken` (décision de l'auteur du 2026-12-23).
   - Fichiers : `ContentBrowserTrashService.cs`, `FileOperationService.cs`, `ContentBrowserPanel.cs` (`ExecutedContentBrowserCommand`).
-  - Test, dans `FileOperationServiceTests` : fichier puis dossier recréé, contenu intact après l'annulation, élément toujours dans la corbeille ; deux éléments dont un occupé, aucun restauré ; annulation refusée puis rétablissement, aucun fichier touché ; destination libérée, la nouvelle annulation réussit.
+  - Test, dans `FileOperationServiceTests`, avec un vrai `EditorHistoryStack` : fichier puis dossier recréé, restauré sous un nom libre ; nouveau fichier renommé dans l'éditeur entre-temps ; plusieurs éléments dont un occupé ; annuler, rétablir, annuler.
   - Docs : `docs/editor/content-browser.md:122` et `:226`.
   - Échec avant correctif (2026-12-23) : 4 des 7 tests de `FileOperationServiceTests` rouges (fichier, dossier, deux éléments : annulation acceptée ; commande : le nouveau fichier part à la corbeille au rétablissement) ; 7/7 après.
   - Relecture (2026-12-23) : un échec en cours de route laissait un état partiel. 4 tests rouges avant correctif (annulation, rétablissement, catalogue en lecture seule dans les deux sens), 11/11 après.
+  - Restauration sous un nom libre : 5 tests rouges avant, 12/12 après.
 - [ ] ⏳ 4.2 S07-D14 : New Project refuse un dossier occupé (décision 11). Commit : `fix(editor): refuse to create a project over an existing one`.
   - Fichiers : `EditorProjectAuthoringService.cs`, `ProjectLauncherWindow.cs`, `GameEditor.cs` (`QueueProjectCreate`).
   - Test, dans `EditorProjectAuthoringServiceTests` : un cas par fichier témoin, et un projet d'un autre nom seul est accepté ; aucun octet du dossier ne change et le projet ouvert reste ouvert ; un dossier vide est accepté. À la main : le lanceur affiche le refus et reste ouvert.
@@ -143,7 +144,8 @@ Lots possibles dans des worktrees distincts, sans fichier de code, de test ni de
 
 P1 et P2 ont été tranchées par l'auteur le 2026-12-23 (`design.md`, décisions 5 et 11).
 
-- **B1 (4.1), ouverte.** Après une restauration refusée, l'entrée passe côté rétablir : il faut Ctrl+Y avant de redemander, et renommer le nouveau fichier dans le Content Browser vide cette pile, l'ancien restant dans la corbeille. Comment restaurer quand la place est prise ?
+- B1 (4.1), tranchée par l'auteur le 2026-12-23 : restauration sous un nom libre (`design.md`, décision 10).
+- **Fichiers liés par nom (4.1), ouverte.** Un `.uiscreen` désigne son XAML par nom (`source_xaml_file`). Supprimés ensemble puis restaurés alors que les deux noms sont repris, ils reviennent sous `x_2.uiscreen` et `x_2.xaml`, et `x_2.uiscreen` désigne le nouveau `x.xaml`. Faut-il réécrire la référence dans le `.uiscreen` restauré ?
 
 ## Workflow follow-up
 

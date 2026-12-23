@@ -479,7 +479,7 @@ public sealed class FileOperationService : IDisposable
             return false;
         }
 
-        if (!TryRestoreAssetEntries(assetEntries))
+        if (!TryRestoreAssetEntries(AtCurrentPaths(assetEntries, trashEntries)))
         {
             ReportRollbackFailures(PutBackIntoTrash(trashEntries, trashEntries.Count));
             return false;
@@ -513,7 +513,7 @@ public sealed class FileOperationService : IDisposable
             return false;
         }
 
-        if (!TryRestoreAssetEntries(removedAssetEntries))
+        if (!TryRestoreAssetEntries(AtCurrentPaths(removedAssetEntries, trashEntries)))
         {
             ReportRollbackFailures(PutBackIntoTrash(trashEntries, trashEntries.Count));
             return false;
@@ -961,38 +961,38 @@ public sealed class FileOperationService : IDisposable
         }
     }
 
+    // Restores every entry to its original path, or under a free name when that path is taken: nothing is replaced.
     private bool TryRestoreTrashEntries(IReadOnlyList<ContentBrowserTrashEntry> trashEntries)
     {
-        // Every destination is checked before the first move, so a refusal restores nothing.
-        var occupiedPaths = new List<string>();
-        for (int i = 0; i < trashEntries.Count; i++)
-        {
-            if (PathExists(trashEntries[i].OriginalPath))
-            {
-                occupiedPaths.Add(trashEntries[i].OriginalPath);
-            }
-        }
-
-        if (occupiedPaths.Count > 0)
-        {
-            ReportError($"Cannot restore items from the editor trash. Already exists:\n{string.Join("\n", occupiedPaths)}", null);
-            return false;
-        }
-
+        var renamed = new List<string>();
         try
         {
+            // The original paths are reserved first: a free name must not be one another entry goes back to.
+            var reservedPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            for (int i = 0; i < trashEntries.Count; i++)
+            {
+                reservedPaths.Add(trashEntries[i].OriginalPath);
+            }
+
             using (SuspendWatcherNotifications())
             {
                 for (int i = 0; i < trashEntries.Count; i++)
                 {
-                    if (!_trashService.TryRestore(trashEntries[i]))
+                    var entry = trashEntries[i];
+                    string destinationPath = PathExists(entry.OriginalPath)
+                        ? GetFreeRestorePath(entry, reservedPaths)
+                        : entry.OriginalPath;
+                    if (!_trashService.TryRestore(entry, destinationPath))
                     {
-                        throw new IOException($"Failed to restore '{trashEntries[i].OriginalPath}' from trash.");
+                        throw new IOException($"Failed to restore '{entry.OriginalPath}' from trash.");
+                    }
+
+                    if (destinationPath != entry.OriginalPath)
+                    {
+                        renamed.Add($"'{entry.OriginalPath}' -> '{destinationPath}'");
                     }
                 }
             }
-
-            return true;
         }
         catch (Exception ex)
         {
@@ -1000,6 +1000,48 @@ public sealed class FileOperationService : IDisposable
             ReportError(DescribeRollback("Cannot restore items from the editor trash.", stuck), ex);
             return false;
         }
+
+        if (renamed.Count > 0)
+        {
+            WarningOccurred?.Invoke($"Restored under a new name, the original one is taken:\n{string.Join("\n", renamed)}");
+        }
+
+        return true;
+    }
+
+    private static string GetFreeRestorePath(ContentBrowserTrashEntry entry, HashSet<string> reservedPaths)
+    {
+        string directory = Path.GetDirectoryName(entry.OriginalPath)!;
+        string name = Path.GetFileName(entry.OriginalPath);
+        string baseName = entry.IsDirectory ? name : Path.GetFileNameWithoutExtension(name);
+        string extension = entry.IsDirectory ? string.Empty : Path.GetExtension(name);
+        string candidate;
+        int suffix = 2;
+        do
+        {
+            candidate = Path.Combine(directory, $"{baseName}_{suffix++}{extension}");
+        }
+        while (PathExists(candidate) || !reservedPaths.Add(candidate));
+
+        return candidate;
+    }
+
+    // The catalog entries of the deleted items, under the names those items have now; same ids.
+    private static List<AssetInfo> AtCurrentPaths(IReadOnlyList<AssetInfo> assetEntries, IReadOnlyList<ContentBrowserTrashEntry> trashEntries)
+    {
+        var moves = new List<PathMove>();
+        for (int i = 0; i < trashEntries.Count; i++)
+        {
+            var entry = trashEntries[i];
+            if (entry.CurrentPath != entry.OriginalPath)
+            {
+                moves.Add(new PathMove(entry.OriginalPath, entry.CurrentPath, entry.IsDirectory));
+            }
+        }
+
+        return moves.Count == 0
+            ? assetEntries.ToList()
+            : BuildMovedAssetEntries(assetEntries, moves, renameTopLevelFile: true);
     }
 
     // Undoes a move to the trash, item by item: one that cannot be put back does not stop the others.
@@ -1013,14 +1055,15 @@ public sealed class FileOperationService : IDisposable
                 var entry = trashEntries[i];
                 try
                 {
-                    if (!_trashService.TryRestore(entry))
+                    // Back to where it was moved from.
+                    if (!_trashService.TryRestore(entry, entry.CurrentPath))
                     {
-                        stuck.Add($"'{entry.OriginalPath}' stays in '{entry.StoragePath}'.");
+                        stuck.Add($"'{entry.CurrentPath}' stays in '{entry.StoragePath}'.");
                     }
                 }
                 catch (Exception ex)
                 {
-                    stuck.Add($"'{entry.OriginalPath}' stays in '{entry.StoragePath}': {ex.Message}");
+                    stuck.Add($"'{entry.CurrentPath}' stays in '{entry.StoragePath}': {ex.Message}");
                 }
             }
         }
@@ -1037,7 +1080,7 @@ public sealed class FileOperationService : IDisposable
             for (int i = count - 1; i >= 0; i--)
             {
                 var entry = trashEntries[i];
-                if (PathExists(entry.StoragePath) || !PathExists(entry.OriginalPath))
+                if (PathExists(entry.StoragePath) || !PathExists(entry.CurrentPath))
                 {
                     continue;
                 }
@@ -1048,7 +1091,7 @@ public sealed class FileOperationService : IDisposable
                 }
                 catch (Exception ex)
                 {
-                    stuck.Add($"'{entry.OriginalPath}' was restored and cannot go back to '{entry.StoragePath}': {ex.Message}");
+                    stuck.Add($"'{entry.CurrentPath}' was restored and cannot go back to '{entry.StoragePath}': {ex.Message}");
                 }
             }
         }

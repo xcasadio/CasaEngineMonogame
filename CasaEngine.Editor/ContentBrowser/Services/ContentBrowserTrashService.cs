@@ -13,6 +13,7 @@ public sealed class ContentBrowserTrashEntry
         OriginalPath = originalPath;
         StoragePath = storagePath;
         IsDirectory = isDirectory;
+        CurrentPath = originalPath;
     }
 
     public string OriginalPath { get; }
@@ -20,6 +21,12 @@ public sealed class ContentBrowserTrashEntry
     public string StoragePath { get; }
 
     public bool IsDirectory { get; }
+
+    /// <summary>
+    /// Where the item is when it is out of the trash: <see cref="OriginalPath"/>, or the free name it was restored
+    /// under when the original path was taken.
+    /// </summary>
+    public string CurrentPath { get; internal set; }
 }
 
 public sealed class ContentBrowserTrashService
@@ -52,25 +59,26 @@ public sealed class ContentBrowserTrashService
     {
         ArgumentNullException.ThrowIfNull(trashEntry);
 
-        if (!PathExists(trashEntry.OriginalPath))
+        if (!PathExists(trashEntry.CurrentPath))
         {
             return false;
         }
 
-        return TryMove(trashEntry.OriginalPath, trashEntry.StoragePath, trashEntry.IsDirectory);
+        return TryMove(trashEntry.CurrentPath, trashEntry.StoragePath, trashEntry.IsDirectory);
     }
 
-    public bool TryRestore(ContentBrowserTrashEntry trashEntry)
+    public bool TryRestore(ContentBrowserTrashEntry trashEntry, string destinationPath)
     {
         ArgumentNullException.ThrowIfNull(trashEntry);
+        ArgumentException.ThrowIfNullOrWhiteSpace(destinationPath);
 
-        // A restore never replaces what now occupies the original path.
-        if (!PathExists(trashEntry.StoragePath) || PathExists(trashEntry.OriginalPath))
+        // A restore never replaces anything.
+        if (!PathExists(trashEntry.StoragePath) || PathExists(destinationPath))
         {
             return false;
         }
 
-        string parentDirectory = Path.GetDirectoryName(trashEntry.OriginalPath);
+        string parentDirectory = Path.GetDirectoryName(destinationPath);
         if (!string.IsNullOrWhiteSpace(parentDirectory))
         {
             Directory.CreateDirectory(parentDirectory);
@@ -78,13 +86,14 @@ public sealed class ContentBrowserTrashService
 
         if (trashEntry.IsDirectory)
         {
-            Directory.Move(trashEntry.StoragePath, trashEntry.OriginalPath);
+            Directory.Move(trashEntry.StoragePath, destinationPath);
         }
         else
         {
-            File.Move(trashEntry.StoragePath, trashEntry.OriginalPath);
+            File.Move(trashEntry.StoragePath, destinationPath);
         }
 
+        trashEntry.CurrentPath = destinationPath;
         DeleteEmptyTrashDirectories(Path.GetDirectoryName(trashEntry.StoragePath));
         return true;
     }

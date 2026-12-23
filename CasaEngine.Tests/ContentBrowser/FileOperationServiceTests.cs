@@ -204,71 +204,118 @@ public sealed class FileOperationServiceTests : IDisposable
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public void UndoDelete_OntoRecreatedItem_IsRefusedAndKeepsBoth(bool isDirectory)
+    public void UndoDelete_OntoRecreatedItem_RestoresUnderAFreeNameAndSaysSo(bool isDirectory)
     {
         WithProject(() =>
         {
-            string path = CreateItem("hero", isDirectory, "old");
-            string error = string.Empty;
-            _service.ErrorOccurred += message => error = message;
-            Assert.True(_service.TryDeleteOperation(new[] { path }, out var operation));
-            CreateItem("hero", isDirectory, "new");
+            string name = isDirectory ? "hero" : "hero.txt";
+            string restoredName = isDirectory ? "hero_2" : "hero_2.txt";
+            string path = CreateItem(name, isDirectory, "old");
+            string restoredPath = Path.Combine(_rootPath, restoredName);
+            string warning = string.Empty;
+            _service.WarningOccurred += message => warning = message;
+            var history = DeleteWithHistory(path);
+            CreateItem(name, isDirectory, "new");
 
-            Assert.False(operation.Undo(_service));
+            history.Undo();
 
             Assert.Equal("new", ReadItem(path, isDirectory));
-            Assert.Equal("old", ReadItem(Assert.Single(GetTrashedItems("hero")), isDirectory));
-            Assert.Contains(path, error);
+            Assert.Equal("old", ReadItem(restoredPath, isDirectory));
+            Assert.Contains(path, warning);
+            Assert.Contains(restoredPath, warning);
+
+            history.Redo();
+
+            Assert.Equal("new", ReadItem(path, isDirectory));
+            Assert.False(Directory.Exists(restoredPath) || File.Exists(restoredPath));
+            Assert.Equal("old", ReadItem(Assert.Single(GetTrashedItems(name)), isDirectory));
+
+            history.Undo();
+
+            Assert.Equal("new", ReadItem(path, isDirectory));
+            Assert.Equal("old", ReadItem(restoredPath, isDirectory));
+        });
+    }
+
+    // The user renames the new file in the Content Browser before asking for the deleted one back.
+    [Fact]
+    public void UndoDelete_AfterRenamingTheNewFileInTheEditor_StillRestoresTheOldOne()
+    {
+        WithProject(() =>
+        {
+            string path = CreateItem("a.txt", false, "old");
+            var history = DeleteWithHistory(path);
+            CreateItem("a.txt", false, "new");
+            Assert.True(_service.TryRenameOperation(path, "b.txt", out var rename));
+            history.Execute(new ContentBrowserPanel.ExecutedContentBrowserCommand("Rename", _service, rename, () => { }, () => { }));
+
+            history.Undo();
+            history.Undo();
+
+            Assert.Equal("new", File.ReadAllText(path));
+            Assert.Equal("old", File.ReadAllText(Path.Combine(_rootPath, "a_2.txt")));
         });
     }
 
     [Fact]
-    public void UndoDelete_WithOneOccupiedDestination_RestoresNothing()
+    public void UndoDelete_OfSeveralItemsWithOneDestinationTaken_KeepsEveryCatalogId()
     {
         WithProject(() =>
         {
             string freePath = CreateItem("free.txt", false, "free");
             string takenPath = CreateItem("taken.txt", false, "old");
-            Assert.True(_service.TryDeleteOperation(new[] { freePath, takenPath }, out var operation));
+            // Also deleted: the free name of the taken file must not be this one.
+            string numberedPath = CreateItem("taken_2.txt", false, "two");
+            Guid freeId = Register(freePath);
+            Guid takenId = Register(takenPath);
+            Guid numberedId = Register(numberedPath);
+            var history = DeleteWithHistory(takenPath, freePath, numberedPath);
             CreateItem("taken.txt", false, "new");
 
-            Assert.False(operation.Undo(_service));
+            history.Undo();
 
-            Assert.False(File.Exists(freePath));
-            Assert.Single(GetTrashedItems("free.txt"));
-            Assert.Single(GetTrashedItems("taken.txt"));
             Assert.Equal("new", File.ReadAllText(takenPath));
+            Assert.Equal("free", File.ReadAllText(freePath));
+            Assert.Equal("two", File.ReadAllText(numberedPath));
+            Assert.Equal("old", File.ReadAllText(Path.Combine(_rootPath, "taken_3.txt")));
+            Assert.Equal("taken_3.txt", AssetCatalog.Get(takenId)!.FileName);
+            Assert.Equal("free.txt", AssetCatalog.Get(freeId)!.FileName);
+            Assert.Equal("taken_2.txt", AssetCatalog.Get(numberedId)!.FileName);
+
+            history.Redo();
+
+            Assert.Equal("new", File.ReadAllText(takenPath));
+            Assert.Null(AssetCatalog.Get(takenId));
+            Assert.False(File.Exists(Path.Combine(_rootPath, "taken_3.txt")));
+
+            File.Delete(takenPath);
+            history.Undo();
+
+            Assert.Equal("old", File.ReadAllText(takenPath));
+            Assert.Equal("taken.txt", AssetCatalog.Get(takenId)!.FileName);
         });
     }
 
     [Fact]
-    public void DeleteCommand_RedoAfterRefusedUndo_TouchesNoFileAndUndoCanSucceedLater()
+    public void UndoDelete_OfAFolderOntoARecreatedOne_MovesItsCatalogEntriesWithIt()
     {
         WithProject(() =>
         {
-            string path = CreateItem("hero.txt", false, "old");
-            Assert.True(_service.TryDeleteOperation(new[] { path }, out var operation));
-            var command = new ContentBrowserPanel.ExecutedContentBrowserCommand(
-                "Delete",
-                _service,
-                operation,
-                () => { },
-                () => { });
-            command.Execute();
-            CreateItem("hero.txt", false, "new");
+            string path = CreateItem("hero", true, "old");
+            Guid id = Register(Path.Combine(path, "content.txt"));
+            var history = DeleteWithHistory(path);
+            CreateItem("hero", true, "new");
 
-            command.Undo();
-            command.Execute();
+            history.Undo();
 
-            Assert.Equal("new", File.ReadAllText(path));
-            Assert.Equal("old", File.ReadAllText(Assert.Single(GetTrashedItems("hero.txt"))));
-
-            File.Move(path, Path.Combine(_rootPath, "hero-new.txt"));
-            command.Undo();
-
-            Assert.Equal("old", File.ReadAllText(path));
-            Assert.Empty(GetTrashedItems("hero.txt"));
+            Assert.Equal(Path.Combine("hero_2", "content.txt"), AssetCatalog.Get(id)!.FileName);
         });
+    }
+
+    private Guid Register(string path)
+    {
+        Assert.True(EditorAssetImportService.EnsureFileAssetRegistered(path));
+        return AssetCatalog.GetByFileName(Path.GetRelativePath(_rootPath, path))!.Id;
     }
 
     [Fact]

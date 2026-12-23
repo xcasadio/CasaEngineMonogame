@@ -71,11 +71,13 @@ Le vecteur rendu garde son ordre (X = lacet, Y = tangage, Z = roulis). Pour tout
 
 `TryPersistWorld` intercepte aussi `IOException` et `UnauthorizedAccessException`, signale le fichier en cause et rend faux : le monde reste modifié, la fermeture en cours s'arrête. L'échec de la disposition des panneaux est signalé sans faire échouer l'enregistrement du monde.
 
-### 10. Restauration et historique
+### 10. Restauration sous un nom libre
 
-`TryRestoreTrashEntries` contrôle toutes les destinations, puis déplace. Une seule destination occupée refuse tout, avec son chemin dans le message. `TryRestore` n'efface plus jamais une destination ; `TryMoveToTrash` garde son comportement vers la corbeille.
+Décision de l'auteur du 2026-12-23, qui remplace le refus décidé d'abord. Quand le chemin d'origine est occupé (fichier ou dossier), l'élément est restauré sous un nom libre (`a_2.txt`, `dossier_2`), et un message donne l'ancien et le nouveau nom. Rien n'est jamais écrasé. Les chemins d'origine de tous les éléments sont réservés avant de choisir un nom libre. Les entrées de catalogue gardent leur identifiant et désignent le nouveau chemin ; le contenu d'un dossier renommé suit. L'entrée de corbeille retient le chemin réel : rétablir remet à la corbeille cet élément, jamais le fichier qui occupe la place, et une nouvelle annulation reprend le chemin d'origine s'il est libre.
 
-`ExecutedContentBrowserCommand` retient si l'opération est appliquée. Après une annulation refusée, elle l'est toujours : rétablir ne touche alors à aucun fichier, et une nouvelle annulation peut réussir une fois la destination libérée. Changer le contrat de `EditorHistoryStack` pour toutes les commandes n'est pas nécessaire.
+Une suppression et une restauration sont entières ou nulles : si un élément ne se déplace pas ou si le catalogue ne s'écrit pas, les éléments déjà déplacés reviennent. `ExecutedContentBrowserCommand` retient si l'opération est appliquée, car la pile passe l'entrée même après un échec. Le contrat de `EditorHistoryStack` ne change pas.
+
+Limite : une référence par nom de fichier continue de désigner le nouveau fichier.
 
 ### 11. New Project
 

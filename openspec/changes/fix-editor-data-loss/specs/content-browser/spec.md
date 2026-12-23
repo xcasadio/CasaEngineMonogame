@@ -8,28 +8,28 @@ Décrire les opérations de fichiers annulables du navigateur de contenu de l'é
 
 ### Requirement: Restauration sans écrasement
 
-L'éditeur SHALL contrôler toutes les destinations avant de restaurer des éléments de la corbeille. Si l'une existe, il SHALL ne rien restaurer, afficher un message qui la nomme, et garder les éléments dans la corbeille.
+L'éditeur SHALL ne jamais écraser un fichier ou un dossier en restaurant des éléments de la corbeille. Quand le chemin d'origine est occupé, il SHALL restaurer sous un nom libre, garder l'identifiant de catalogue avec le nouveau chemin, et afficher l'ancien et le nouveau nom. Rétablir SHALL remettre à la corbeille l'élément restauré sous son nom réel.
 
 #### Scenario: Fichier recréé entre-temps
 
-- **WHEN** l'utilisateur supprime un fichier, en crée un autre au même endroit, puis annule la suppression
-- **THEN** l'éditeur refuse avec un message, et le nouveau fichier et l'ancien sont intacts
+- **WHEN** l'utilisateur supprime `a.txt`, en crée un autre au même endroit, puis annule la suppression
+- **THEN** l'ancien est restauré sous `a_2.txt`, le nouveau est intact, et un message donne les deux noms
 
 #### Scenario: Une destination occupée parmi plusieurs
 
 - **WHEN** l'annulation vise deux éléments dont un seul a sa destination occupée
-- **THEN** aucun des deux n'est restauré
+- **THEN** les deux sont restaurés, l'un sous un nom libre
 
-### Requirement: Rétablir après une restauration refusée
+#### Scenario: Annuler, rétablir, annuler
 
-L'éditeur SHALL ne toucher à aucun fichier quand l'utilisateur rétablit une suppression dont l'annulation a été refusée, et SHALL permettre une nouvelle annulation.
+- **WHEN** l'utilisateur rétablit puis annule de nouveau une suppression restaurée sous un nom libre
+- **THEN** le fichier qui occupe la place n'est jamais touché
 
-#### Scenario: Ctrl+Y après un refus
+### Requirement: Suppression et restauration entières
 
-- **WHEN** l'annulation d'une suppression est refusée et l'utilisateur appuie sur Ctrl+Y
-- **THEN** le nouveau fichier reste en place et l'ancien reste dans la corbeille
+L'éditeur SHALL remettre en place les éléments déjà déplacés quand une suppression ou une restauration échoue en cours de route, catalogue compris, et SHALL nommer avec leurs chemins ceux qui ne peuvent pas être remis.
 
-#### Scenario: Destination libérée
+#### Scenario: Élément verrouillé
 
-- **WHEN** l'utilisateur renomme le nouveau fichier puis annule de nouveau la suppression
-- **THEN** l'ancien fichier est restauré
+- **WHEN** un élément d'une restauration de plusieurs ne peut pas être déplacé
+- **THEN** aucun n'est restauré et la même annulation peut être demandée de nouveau
