@@ -103,11 +103,11 @@ The right-click menu depends on where it opens.
 | **Properties** | Opens the Properties dialog. |
 | **Delete** | Asks for confirmation, then moves the item to the editor trash. |
 
-On a **folder**, the menu ends with six more entries, after a separator (`GameEditor.GetOrCreateContentBrowserContent` registers them): **Create Particle Effect**, **Create Sound**, **Create Audio Mixer**, **Create Particle Preset - Fire Loop**, **Create Particle Preset - Smoke Puff** and **Create Particle Preset - Spark Burst**. They create the asset in that folder and open it; see [particles-editor.md](particles-editor.md) and [audio-editor.md](audio-editor.md).
+On a **folder**, the menu ends with seven more entries, after a separator (`GameEditor.GetOrCreateContentBrowserContent` registers them): **Create Particle Effect**, **Create Sound**, **Create Audio Mixer**, **Create Directional Animation**, **Create Particle Preset - Fire Loop**, **Create Particle Preset - Smoke Puff** and **Create Particle Preset - Spark Burst**. They create the asset in that folder and open it; see [particles-editor.md](particles-editor.md), [audio-editor.md](audio-editor.md) and [directional-animations-editor.md](directional-animations-editor.md).
 
 ![The right-click menu of ring.sprite in Details view](../images/editor/content-browser-file-menu.png)
 
-![The right-click menu of a folder, with the six Create entries at the bottom](../images/editor/content-browser-folder-menu.png)
+![The right-click menu of a folder, with the Create entries at the bottom, taken before Create Directional Animation was added](../images/editor/content-browser-folder-menu.png)
 
 **On the background of the list** (nothing selected): **New Folder**, **Import File...**, a separator, **Refresh**, and **Paste** when the clipboard holds items.
 
@@ -144,6 +144,7 @@ A double-click, **Open**, or Enter on a file raises the panel's file-opened even
 |---|---|
 | `.sprite` | [sprites-editor.md](sprites-editor.md) |
 | `.anim2d` | [animation2d_editor_casaengine.md](animation2d_editor_casaengine.md) |
+| `.directionalAnim2d` | [directional-animations-editor.md](directional-animations-editor.md) |
 | `.particle` | [particles-editor.md](particles-editor.md) |
 | `.sound`, `.audioMixer` | [audio-editor.md](audio-editor.md) |
 | `.cutscene` | [cutscene-editor.md](cutscene-editor.md) |
@@ -225,7 +226,7 @@ Nothing is saved: each operation writes the disk at once, and the asset catalog 
 
 Operations that go through the panel's history, with the labels shown in **Edit**: **Create Folder**, **Rename**, **Delete**, **Delete Items**, **Duplicate**, **Copy Items**, **Move Items**, **Import**. Undo and redo restore the files, the catalog entries, the folder shown and the selection. The history is the **Content Browser** context ([editor-history.md](editor-history.md)); **Edit > Undo** and **Edit > Redo**, and the shortcuts above, act on it while the Content Browser tab is the active one. Seen in the editor, on a copy of a sample: after a folder rename, **Edit** read "Undo Rename"; Undo put the folder and its catalog entries back, and the tab lost its ` *`; after a delete, Undo brought the files back from the trash and the catalog entries returned.
 
-Not in the history: **Copy Path**, **Show in Explorer**, **Properties**, opening, navigation, search, and the six **Create ...** entries of the folder menu.
+Not in the history: **Copy Path**, **Show in Explorer**, **Properties**, opening, navigation, search, and the seven **Create ...** entries of the folder menu.
 
 ## Limitations
 
@@ -269,7 +270,7 @@ All taken on a temporary copy of `Projects/SpriteCutsceneSample`.
 - `content-browser-grid-view.png` (1600 x 900, whole editor window): the panel in Grid view on the `Images` folder, with the breadcrumb `SpriteCutsceneSample > Images`. Cards: `orb.sprite` and `ring.sprite` as rendered sprites, `shapes.png` as a scaled image, `shapes.texture` with the generic icon. The panel is the bottom tab group, so only one row of cards shows.
 - `content-browser-detail-view.png`: the same folder in Details view. The fourth row (`shapes.texture`, type label `TEXTURE`) is cut by the bottom edge of the window.
 - `content-browser-file-menu.png`: the right-click menu of `ring.sprite` in Details view: Open, Rename, Duplicate, Copy, Cut, Copy Path, Show in Explorer, Properties, Delete. The menu is drawn over the viewport; the row is highlighted.
-- `content-browser-folder-menu.png`: the menu of the folder `Animations`: the nine entries of a file plus the six Create entries; the last one runs to the bottom edge of the window.
+- `content-browser-folder-menu.png`: the menu of the folder `Animations`: the nine entries of a file plus the six Create entries of that time (**Create Directional Animation** came later); the last one runs to the bottom edge of the window.
 - `content-browser-inline-rename.png`: the rename box on the folder `Animations`, the whole name selected.
 - Not taken, to take by hand: the panel enlarged (the bottom tab group shows one row of cards only); the Grid view with a multiple selection (`Ctrl` + click) and the drop highlight during a drag; the Delete and Delete Items question boxes in Grid view; the preview tab of a fallback file (an image, a sound with Play and Stop); the Properties dialog (the automated capture showed the path of the temporary copy and was not kept).
 

@@ -52,6 +52,21 @@ The four figures play the same animation, `Images/figure.anim2d`: two steps, and
 
 What must hold at every moment of the turn: no image is mirrored (the eye is on the right of the head, the red half of the badge and the red square are on the left), the badge of the blue, green and orange figures is always whole, and the cube hides what stands behind it.
 
+## The walker seen from eight angles
+
+`DirectionalWorld.world` shows a directional animation (ADR-0392): one 2D animation per angle around the entity. It has its own project file:
+
+```bash
+dotnet run --project CasaEngine.Launcher -- "$PWD/Projects/OrientedSpriteSample/DirectionalWorldSample.json"
+```
+
+The two walkers play the same set, `Images/walker.directionalAnim2d`: eight directions for five drawings, the three views of the right side being mirrors. Each walker looks at the cube in front of it. The camera turns by itself, as in the world above: Up and Down tilt it, and it stops while Space is held.
+
+- The white walker never turns: the view changes with the camera only.
+- The green walker turns on itself (`CasaEngine.PerspectiveCameraSample.TurningEntity`), so its view changes more or less often than the one of the white walker.
+
+What must hold at every moment: the face is seen when the camera is on the side of the cube, the back when it is on the other side; the profile looks toward the cube; the step of the walk goes on when the view changes; and no view flickers when it changes.
+
 ## Controls
 
 - Right / Left: move the picture to the right / to the left (`PictureOffset.X`, half a viewport per second, from -0.5 to 0.5).

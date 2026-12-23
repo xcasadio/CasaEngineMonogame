@@ -572,6 +572,12 @@ internal static class EditorEntityJsonSerializer
         }
 
         node.Add("animations", animationsArray);
+
+        // Written only when there is one, so a component without any keeps its file unchanged.
+        if (component.DirectionalAnimationAssetIds.Count > 0)
+        {
+            node.Add("directional_animations", new JArray(component.DirectionalAnimationAssetIds));
+        }
     }
 
     private static void SaveStaticSpriteComponent(StaticSpriteComponent component, JObject node)

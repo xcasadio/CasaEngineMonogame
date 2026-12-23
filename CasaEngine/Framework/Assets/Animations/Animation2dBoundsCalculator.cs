@@ -107,6 +107,47 @@ public static class Animation2dBoundsCalculator
         }
     }
 
+    /// <summary>
+    /// The distance from the origin of the sprite to the farthest corner drawn by any direction at any time, before any scale; 0
+    /// when nothing is drawn. The tracks are stepped, so the times of the keys are the only ones to look at. A mirror around the
+    /// origin changes no distance.
+    /// </summary>
+    internal static float CalculateRadius(DirectionalAnimation2d directionalAnimation, IReadOnlyDictionary<Guid, SpriteData> spriteDataById)
+    {
+        var largestRadius = 0f;
+        var times = new SortedSet<float>();
+        foreach (var animation in directionalAnimation.Animations)
+        {
+            times.Clear();
+            times.Add(0f);
+            foreach (var track in animation.Tracks)
+            {
+                AddKeyTimes(track, times);
+            }
+
+            var sampler = new Animation2dCompositionSampler(Animation2dCompositionAdapter.Create(animation));
+            foreach (var time in times)
+            {
+                sampler.Seek(time);
+                if (TryCalculateRadius(sampler.RuntimeState, spriteDataById, Vector2.One, out var radius))
+                {
+                    largestRadius = MathF.Max(largestRadius, radius);
+                }
+            }
+        }
+
+        return largestRadius;
+    }
+
+    private static void AddKeyTimes(Animation2dTrackData track, SortedSet<float> times)
+    {
+        foreach (var key in track.SpriteKeyframes) times.Add(key.TimeSeconds);
+        foreach (var key in track.PositionKeyframes) times.Add(key.TimeSeconds);
+        foreach (var key in track.VisibleKeyframes) times.Add(key.TimeSeconds);
+        foreach (var key in track.RotationKeyframes) times.Add(key.TimeSeconds);
+        foreach (var key in track.CornerKeyframes) times.Add(key.TimeSeconds);
+    }
+
     private static Vector2 RotateCorner(Vector2 corner, float rotation)
     {
         if (Math.Abs(rotation) < 0.0001f)

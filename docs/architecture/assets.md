@@ -156,7 +156,7 @@ No lock, thread or task in `AssetCatalog` or `AssetContentManager` (`rg` finds n
 | Event | Declared in | Raised by | Subscribed by |
 |---|---|---|---|
 | `AssetAdded`, `AssetRemoved`, `AssetRenamed`, `AssetCleared` | `EditorAssetCatalogService` | `Add`, `Remove`, `Rename`, `Clear` | `ContentBrowserPanel` (rebuilds its tree) |
-| `AssetSaved` (`EditorAssetSavedEventArgs`: path, id, `EditorAssetSaveSource`) | `EditorAssetWriterService` | `SaveDocument` | `GameEditor.OnEditorAssetSaved`: reloads `.sprite`, `.particle`, `.audioMixer` and `.material` panels and runtime copies; nothing for `.texture` |
+| `AssetSaved` (`EditorAssetSavedEventArgs`: path, id, `EditorAssetSaveSource`) | `EditorAssetWriterService` | `SaveDocument` | `GameEditor.OnEditorAssetSaved`: reloads `.sprite`, `.particle`, `.audioMixer` and `.material` panels and runtime copies, and checks the open `.directionalAnim2d` documents again after a `.sprite` or a `.anim2d`; nothing for `.texture` |
 | `GraphicsDevice.DeviceReset` | MonoGame | the device | `AssetContentManager.OnDeviceReset` |
 | `AppDomain.AssemblyLoad` | .NET | assembly loads | `ElementFactory` (drops the component type caches) |
 

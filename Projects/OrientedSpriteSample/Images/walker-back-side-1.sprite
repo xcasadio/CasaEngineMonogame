@@ -1,0 +1,17 @@
+{
+  "id": "88a65f18-37e3-58e3-b0ed-d9b06b331291",
+  "name": "walker-back-side-1",
+  "sprite_sheet_asset_id": "150e85d8-9af0-57b8-bb3e-9f6b648b69b9",
+  "location": {
+    "x": 192,
+    "y": 0,
+    "w": 64,
+    "h": 96
+  },
+  "hotspot": {
+    "x": 32,
+    "y": 96
+  },
+  "collisions": [],
+  "sockets": []
+}

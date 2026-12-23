@@ -22,6 +22,7 @@ One line per document, grouped by theme. Each document starts with a header bloc
 - [animation-deformer-support-policy-design-notes.md](animation-deformer-support-policy-design-notes.md) — Design only. Import-side policy and future extension points of the deformer support policy, moved from the main document because the code does not contain them.
 - [animation2d-composed-format-v1.md](animation2d-composed-format-v1.md) — Implemented. The `.anim2d` JSON format of composed (multi-part) 2D sprite animations, its load rules, the runtime sampler, the logical tick clock of `AnimatedSpriteComponent`, and the limits of the format.
 - [skeletal-animation.md](skeletal-animation.md) — Implemented. The skeletal animation runtime: AnimationController (state, graph, idle), clips and sampling, blend nodes and spaces, layers and masks, cross-fade and inertialization, root motion, events, IK, foot lock, retargeting, the pose palette and the .skeleton and .skeletonAnim assets.
+- [directional-animations.md](directional-animations.md) — Implemented. One 2D animation per angle around the entity: the `.directionalAnim2d` asset, how `AnimatedSpriteComponent` chooses the view for each camera, mirrored views, and the first direction that leads the time, events and collisions (ADR-0392).
 - [animation2d.md](animation2d.md) — Implemented. Playing composed 2D animations: `.anim2d` clips, `AnimatedSpriteComponent`, Once and Loop, events, collision keyframes, corner track and the logical clock of animation ends.
 
 ## Rendering, materials, shaders, lighting

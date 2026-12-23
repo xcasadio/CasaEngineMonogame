@@ -1,0 +1,41 @@
+{
+  "id": "1f918747-94d3-5ea7-b829-6558f067c30d",
+  "name": "walker",
+  "directions": [
+    {
+      "angle_degrees": 0.0,
+      "animation_id": "a1b0281c-0bfb-54f6-947e-ce4f08eafd4d"
+    },
+    {
+      "angle_degrees": 45.0,
+      "animation_id": "186977fc-83c5-50e8-a080-b7ed0785df18"
+    },
+    {
+      "angle_degrees": 90.0,
+      "animation_id": "0d07acb9-1e82-5e51-b72e-f2c1a02be8d9"
+    },
+    {
+      "angle_degrees": 135.0,
+      "animation_id": "78dd739f-d56e-5a6b-980c-ec580fa38106"
+    },
+    {
+      "angle_degrees": 180.0,
+      "animation_id": "c519ea11-5f0c-5e23-ac92-03e7194f85c7"
+    },
+    {
+      "angle_degrees": 225.0,
+      "animation_id": "78dd739f-d56e-5a6b-980c-ec580fa38106",
+      "flip_x": true
+    },
+    {
+      "angle_degrees": 270.0,
+      "animation_id": "0d07acb9-1e82-5e51-b72e-f2c1a02be8d9",
+      "flip_x": true
+    },
+    {
+      "angle_degrees": 315.0,
+      "animation_id": "186977fc-83c5-50e8-a080-b7ed0785df18",
+      "flip_x": true
+    }
+  ]
+}

@@ -303,6 +303,9 @@ public class AssetContentManager
         return newAsset;
     }
 
+    /// <summary>Catalog entry of an asset, or null. Loads nothing.</summary>
+    internal AssetInfo FindAssetInfo(Guid id) => ResolveAssetInfo(id);
+
     private AssetInfo ResolveAssetInfo(Guid id)
     {
         if (RuntimeContext?.ResolveAssetInfo != null)

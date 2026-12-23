@@ -1,0 +1,17 @@
+{
+  "id": "8cd6a066-b0d3-5fa9-a923-15587c441b81",
+  "name": "walker-lantern",
+  "sprite_sheet_asset_id": "150e85d8-9af0-57b8-bb3e-9f6b648b69b9",
+  "location": {
+    "x": 320,
+    "y": 0,
+    "w": 12,
+    "h": 12
+  },
+  "hotspot": {
+    "x": 6,
+    "y": 6
+  },
+  "collisions": [],
+  "sockets": []
+}

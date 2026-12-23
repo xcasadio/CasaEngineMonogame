@@ -1,0 +1,55 @@
+{
+  "animation_type": "Loop",
+  "id": "c519ea11-5f0c-5e23-ac92-03e7194f85c7",
+  "name": "walker-back",
+  "parts": [
+    {
+      "id": "body",
+      "name": "Body",
+      "default_sprite_id": "e1838437-a34b-56c6-a50d-7d1f80b1b3f5",
+      "default_position": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "default_draw_order": 0,
+      "default_visible": true,
+      "default_flip_x": false,
+      "default_flip_y": false
+    },
+    {
+      "id": "lantern",
+      "name": "Lantern",
+      "default_sprite_id": "8cd6a066-b0d3-5fa9-a923-15587c441b81",
+      "default_position": {
+        "x": 0.0,
+        "y": 36.0
+      },
+      "default_draw_order": -1,
+      "default_visible": true,
+      "default_flip_x": false,
+      "default_flip_y": false
+    }
+  ],
+  "tracks": [
+    {
+      "name": "Track 1",
+      "target_part_id": "body",
+      "property": "Sprite",
+      "interpolation": "Step",
+      "sprite_keyframes": [
+        {
+          "time_seconds": 0.0,
+          "value": "e1838437-a34b-56c6-a50d-7d1f80b1b3f5"
+        },
+        {
+          "time_seconds": 0.3,
+          "value": "08719135-c0fd-5e04-ba67-420a94200982"
+        },
+        {
+          "time_seconds": 0.6,
+          "value": "e1838437-a34b-56c6-a50d-7d1f80b1b3f5"
+        }
+      ]
+    }
+  ]
+}

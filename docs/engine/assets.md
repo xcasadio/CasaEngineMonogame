@@ -190,6 +190,7 @@ The loader is chosen by the C# type passed to `Acquire<T>`, `LoadCopy<T>` or `Lo
 | `SkinnedMesh` | `.model` | `AssetLoader<SkinnedMesh>` |
 | `StaticModel` | `.staticModel` | `AssetLoader<StaticModel>` |
 | `Animation2dData` | `.anim2d` | `AssetLoader<Animation2dData>` |
+| `DirectionalAnimation2dData` | `.directionalAnim2d` | `DirectionalAnimation2dDataLoader` |
 | `SpriteData` | `.sprite` | `AssetLoader<SpriteData>` |
 | `TileMapData`, `TileSetData` | `.tileMap`, `.tileset` | `AssetLoader<...>` |
 | `UIScreenAsset` | `.uiscreen` | `AssetLoader<UIScreenAsset>` |
