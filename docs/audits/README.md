@@ -72,6 +72,7 @@ Les audits sont en lecture seule. Ceux marqués « historique » décrivent un �
 - [retrodoc-audit-systems.md](retrodoc-audit-systems.md) — annexe : fiche de chaque système (types d'entrée, outil d'éditeur, démos et tests, marqueurs, mentions PSX, doublons candidats, limites de lecture) et dépendances entre projets.
 - [retrodoc-audit-existing-docs.md](retrodoc-audit-existing-docs.md) — annexe : tri des 114 documents de `docs/engine/` et `docs/editor/` par système, citations de chacun, rôle proposé et travail prévu, passages « Unverified ».
 - [retrodoc-review-sprites.md](retrodoc-review-sprites.md) — revue du système S15, sprites, à `3a5867fcd` : 23 défauts de code (1 bloquant, 7 majeurs), 5 imitations PSX établies et 2 hypothèses à confirmer par l'auteur, 7 doublons constatés et 1 candidat, réponses aux points de la fiche S15 ; complétée le 2026-12-23 par 12 défauts trouvés pendant la vérification des documents (D24 à D35, dont 4 bloquants et 1 majeur).
+- [retrodoc-review-application-and-game-loop.md](retrodoc-review-application-and-game-loop.md) — revue du système S01, application et boucle de jeu, à `012f2f02b` : 22 défauts de code (1 bloquants, 5 majeurs), 0 imitations PSX établies et 0 hypothèses à confirmer par l'auteur, 5 doublons constatés et 1 candidats.
 
 ## Sous-dossiers
 
