@@ -44,6 +44,7 @@ public static class AssetPreviewClassifier
         Constants.FileNameExtensions.Dialogue,
         Constants.FileNameExtensions.Sound,
         Constants.FileNameExtensions.AudioMixer,
+        Constants.FileNameExtensions.TransformTrack,
     };
 
     /// <summary>True when <paramref name="extension"/> (with its dot) is an engine asset format.</summary>

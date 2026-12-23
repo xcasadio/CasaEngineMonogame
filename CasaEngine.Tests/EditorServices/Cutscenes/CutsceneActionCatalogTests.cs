@@ -158,6 +158,7 @@ public sealed class CutsceneActionCatalogTests
             ["FaceEntity"] = "FaceEntity  (none) → (none)",
             ["MoveRelative"] = "MoveRelative  (none) → (none)",
             ["MoveBy"] = "MoveBy  (none)",
+            ["PlayTransformTrack"] = "PlayTransformTrack  (none): (none)",
             ["RestoreTransform"] = "RestoreTransform  (none)",
             ["SetVisible"] = "SetVisible  (none) → ?",
             ["FadeEntity"] = "FadeEntity  (none) → ? over 0 s",

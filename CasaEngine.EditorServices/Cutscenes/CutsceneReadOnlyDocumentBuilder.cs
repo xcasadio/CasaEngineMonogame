@@ -241,6 +241,19 @@ public static class CutsceneReadOnlyDocumentBuilder
                 node.AddProperty("keep_height", FormatBool(moveRelativeAction.KeepHeight));
                 break;
 
+            case PlayTransformTrackCutsceneActionData transformTrackAction:
+                node.AddProperty("entity", transformTrackAction.EntityName ?? string.Empty);
+                node.AddProperty("track", transformTrackAction.TrackName ?? string.Empty);
+
+                // Only when given, as it is saved.
+                if (!string.IsNullOrEmpty(transformTrackAction.RelativeToName))
+                {
+                    node.AddProperty("relative_to", transformTrackAction.RelativeToName);
+                }
+
+                node.AddProperty("wait", transformTrackAction.Wait == PlayClipWait.None ? "none" : "end");
+                break;
+
             case MoveByCutsceneActionData moveByAction:
                 node.AddProperty("entity", moveByAction.EntityName ?? string.Empty);
                 node.AddProperty("offset", FormatVector3(moveByAction.Offset));

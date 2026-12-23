@@ -32,6 +32,7 @@ public static class CutsceneTimelineProjection
             or MoveSpriteCutsceneActionData
             or PlayClipCutsceneActionData
             or PlaySpriteAnimationCutsceneActionData
+            or PlayTransformTrackCutsceneActionData
             or WaitSignalCutsceneActionData;
     }
 
@@ -230,6 +231,9 @@ public static class CutsceneTimelineProjection
 
                 case PlayClipCutsceneActionData playClip:
                     return PlaceClip(playClip, playClip.EntityName, playClip.Clip, playClip.Wait, playClip.Loop, playClip.Speed, playClip.StartSeconds, start);
+
+                case PlayTransformTrackCutsceneActionData track:
+                    return PlaceClip(track, track.EntityName, CutsceneClipDurations.ToTransformTrackKey(track.TrackName), track.Wait, false, 1f, 0f, start);
 
                 // Without a loop the asset decides, which the timeline does not know: the start then shortens the bar, as for one play.
                 case PlaySpriteAnimationCutsceneActionData sprite:
@@ -854,6 +858,7 @@ public static class CutsceneTimelineProjection
             {
                 PlayClipCutsceneActionData { Clip.Length: > 0 } playClip => playClip.Clip,
                 PlaySpriteAnimationCutsceneActionData { Animation.Length: > 0 } playSpriteAnimation => playSpriteAnimation.Animation,
+                PlayTransformTrackCutsceneActionData { TrackName.Length: > 0 } playTransformTrack => playTransformTrack.TrackName,
                 EventCutsceneActionData { Name.Length: > 0 } eventAction => eventAction.Name,
                 _ => CutsceneActionSummary.Describe(action),
             };

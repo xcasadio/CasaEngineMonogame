@@ -60,6 +60,7 @@ public static class CutsceneActionSummary
             FaceEntityCutsceneActionData faceEntity => $"{action.Type}  {Text(faceEntity.EntityName)} → {Text(faceEntity.TowardName)}",
             MoveRelativeCutsceneActionData moveRelative => $"{action.Type}  {Text(moveRelative.EntityName)} → {Text(moveRelative.TowardName)}",
             MoveByCutsceneActionData moveBy => $"{action.Type}  {Text(moveBy.EntityName)}",
+            PlayTransformTrackCutsceneActionData playTransformTrack => $"{action.Type}  {Text(playTransformTrack.EntityName)}: {Text(playTransformTrack.TrackName)}{(string.IsNullOrEmpty(playTransformTrack.RelativeToName) ? string.Empty : $"  relative to {playTransformTrack.RelativeToName}")}",
             RestoreTransformCutsceneActionData restoreTransform => $"{action.Type}  {Text(restoreTransform.EntityName)}",
             FadeEntityCutsceneActionData fadeEntity => $"{action.Type}  {Text(fadeEntity.EntityName)} → {Number(fadeEntity.Opacity)} over {Number(fadeEntity.Seconds)} s",
             PlayEffectCutsceneActionData playEffect => $"{action.Type}  {ShortId(playEffect.EffectAssetId)}{EntitySuffix(playEffect.EntityName)}{(string.IsNullOrEmpty(playEffect.EntityName) || string.IsNullOrEmpty(playEffect.Bone) ? string.Empty : $":{playEffect.Bone}")}",

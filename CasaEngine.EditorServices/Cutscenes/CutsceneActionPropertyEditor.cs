@@ -92,6 +92,7 @@ public static class CutsceneActionPropertyEditor
             FaceEntityCutsceneActionData faceEntity => faceEntity.FormatErrors,
             MoveRelativeCutsceneActionData moveRelative => moveRelative.FormatErrors,
             MoveByCutsceneActionData moveBy => moveBy.FormatErrors,
+            PlayTransformTrackCutsceneActionData playTransformTrack => playTransformTrack.FormatErrors,
             RestoreTransformCutsceneActionData restoreTransform => restoreTransform.FormatErrors,
             SetVisibleCutsceneActionData setVisible => setVisible.FormatErrors,
             FadeEntityCutsceneActionData fadeEntity => fadeEntity.FormatErrors,
@@ -301,6 +302,13 @@ public static class CutsceneActionPropertyEditor
                 Text<MoveRelativeCutsceneActionData>("stop_distance_add", a => a.StopDistanceAddParameter, (a, v) => a.StopDistanceAddParameter = v),
                 Number<MoveRelativeCutsceneActionData>("seconds", a => a.Seconds, (a, v) => a.Seconds = v).Within(0),
                 Flag<MoveRelativeCutsceneActionData>("keep_height", a => a.KeepHeight, (a, v) => a.KeepHeight = v),
+            ],
+            [CutsceneActionTypes.PlayTransformTrack] =
+            [
+                Text<PlayTransformTrackCutsceneActionData>("entity", a => a.EntityName, (a, v) => a.EntityName = v).Means(CutsceneActionPropertySemantic.Entity),
+                Text<PlayTransformTrackCutsceneActionData>("track", a => a.TrackName, (a, v) => a.TrackName = v).Means(CutsceneActionPropertySemantic.TransformTrack),
+                Text<PlayTransformTrackCutsceneActionData>("relative_to", a => a.RelativeToName, (a, v) => a.RelativeToName = v).Means(CutsceneActionPropertySemantic.Entity),
+                Choice<PlayTransformTrackCutsceneActionData, PlayClipWait>("wait", a => a.Wait, (a, v) => a.Wait = v),
             ],
             [CutsceneActionTypes.MoveBy] =
             [

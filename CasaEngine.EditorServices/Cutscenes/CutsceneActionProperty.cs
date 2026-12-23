@@ -71,6 +71,9 @@ public enum CutsceneActionPropertySemantic
     /// <summary>A camera track asset, written as its catalogue name (ADR-0353); the runtime also reads its GUID.</summary>
     CameraTrack,
 
+    /// <summary>A transform track asset (<c>.transformtrack</c>, ADR-0424), written as its catalogue name; the runtime also reads its GUID.</summary>
+    TransformTrack,
+
     /// <summary>A visual effect asset (<c>.vfx</c>, ADR-0351), written as its GUID.</summary>
     VisualEffect,
 

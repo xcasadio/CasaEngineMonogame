@@ -18,7 +18,7 @@ Builds : `dotnet build CasaEngine.MonoGame.sln -m:4` et `dotnet build CasaEngine
 
 ## 3. Éditeur
 
-- [ ] ⏳ 3.1 Ajouter l'action aux services d'édition, au choix d'asset et à la timeline (décision 7). Validation : tests de `CasaEngine.Tests/EditorServices/Cutscenes/` étendus ; build éditeur.
+- [ ] 🧪 3.1 Ajouter l'action aux services d'édition, au choix d'asset et à la timeline (décision 7). Validation : tests de `CasaEngine.Tests/EditorServices/Cutscenes/` étendus ; build éditeur.
 
 ## 4. Sample, documentation et ADR
 
