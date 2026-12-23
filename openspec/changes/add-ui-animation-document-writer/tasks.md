@@ -14,7 +14,8 @@ Chaque tâche cochée correspond à un commit qui inclut la mise à jour de ce f
   - Compatibilité de source : un appel avec un `null` littéral en second argument devient ambigu ; le seul appel concerné, dans les tests de MGUI, porte maintenant un cast.
 - [x] ✅ 1.2 Documenter : la section du sérialiseur de `MGUI/Docs/animation-architecture.md` (quand utiliser chaque surcharge, extrait d'usage) et un ADR dans `MGUI/Docs/decisions/` avec sa ligne d'index (design, décision 4). Validation : l'ADR est dans l'index, et l'extrait de la doc compile tel quel dans un test.
   - Fait : MGUI ADR-0048 ; extrait repris tel quel par `Serialize_WithElementNames_TheDocumentedSnippet`, qui passe (30 tests sur 30 dans la classe).
-- [ ] ⏳ 1.3 Fusionner la branche MGUI dans `develop` (`--no-ff`), puis monter le pointeur du sous-module MGUI de CasaEngine sur ce commit. Validation : `git submodule status` montre le commit ; les deux solutions de CasaEngine buildent sans erreur.
+- [x] ✅ 1.3 Fusionner la branche MGUI dans `develop` (`--no-ff`), puis monter le pointeur du sous-module MGUI de CasaEngine sur ce commit. Validation : `git submodule status` montre le commit ; les deux solutions de CasaEngine buildent sans erreur.
+  - Fait : fusion `90087511` sur la branche MGUI `xcasadio/develop-animation-element-names`, partie de `origin/develop` (le `develop` local est extrait dans le checkout principal de l'auteur, laissé intact) ; `origin/develop` avance dessus au push. Les deux solutions buildent avec 0 erreur.
 
 ## 2. CasaEngine
 
