@@ -656,6 +656,42 @@ public sealed class TargetGroupCameraComponentTests : IDisposable
         Assert.InRange(rig.Orbit.Distance, 1f, 10f);
     }
 
+    [Theory]
+    [InlineData(0f)]
+    [InlineData(0.5f)]
+    public void AGroupEmptyForOneUpdateDuringABlend_StillEndsOnTheAnglesOfTheGame(float memberBlendSeconds)
+    {
+        Entity actor = AddActor("A", Vector3.Zero);
+        Rig rig = AddCamera(group => group.MemberBlendSeconds = memberBlendSeconds);
+        rig.Group.AddTarget(actor);
+        rig.Orbit.Yaw = 0.3f;
+        rig.Orbit.Pitch = -0.4f;
+        PerspectiveCameraComponent source = AddSource(new Vector3(30f, 0f, 0f), Quaternion.CreateFromAxisAngle(Vector3.Up, MathHelper.PiOver2), 1.2f);
+        rig.Group.BlendFrom(source, 1f);
+        for (int frame = 0; frame < 30; frame++)
+        {
+            World.Update(Frame);
+        }
+
+        rig.Group.ClearTargets();
+        rig.Group.BlendFrom(source, 0.1f);
+        World.Update(Frame);
+        rig.Group.AddTarget(actor);
+
+        // The blend dropped with the empty group does not shorten the one that goes on.
+        Vector3 previous = rig.Position;
+        for (int frame = 0; frame < 60; frame++)
+        {
+            World.Update(Frame);
+            Assert.InRange(Vector3.Distance(previous, rig.Position), 0f, 2f);
+            previous = rig.Position;
+        }
+
+        Assert.Equal(0.3f, rig.Orbit.Yaw);
+        Assert.Equal(-0.4f, rig.Orbit.Pitch);
+        AssertNear(rig.Orbit.Target - rig.Orbit.Direction * rig.Orbit.Distance, rig.Position);
+    }
+
     [Fact]
     public void ABlendAskedOfAnEmptyGroup_IsDropped_AndTheNextTargetIsJoinedFromTheKeptPose()
     {

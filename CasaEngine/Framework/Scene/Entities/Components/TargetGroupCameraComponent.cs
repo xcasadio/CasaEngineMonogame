@@ -69,6 +69,12 @@ public class TargetGroupCameraComponent : EntityComponent
     private bool _isRequestedFromItself;
     private Matrix _requestedView;
     private float? _requestedFieldOfView;
+    private float _requestedDuration;
+
+    //  The angles the game wanted when the group emptied during a blend, given back with the next target.
+    private bool _hasWantedAngles;
+    private Vector2 _wantedAngles;
+    private Vector2 _lentAngles;
 
     public TargetGroupCameraComponent()
     {
@@ -214,7 +220,7 @@ public class TargetGroupCameraComponent : EntityComponent
         _isRequestedFromItself = ReferenceEquals(source.Owner, Owner);
         _requestedView = source.WorldMatrixNoScale;
         _requestedFieldOfView = (source as PerspectiveCameraComponent)?.FieldOfView;
-        _blendDuration = seconds;
+        _requestedDuration = seconds;
     }
 
     /// <summary>Lands on the framing of the group at the next pose, without damping nor blend: a cut.</summary>
@@ -412,6 +418,18 @@ public class TargetGroupCameraComponent : EntityComponent
             return;
         }
 
+        if (_hasWantedAngles)
+        {
+            //  Angles the game wrote meanwhile are the ones it wants now.
+            _hasWantedAngles = false;
+            if (new Vector2(orbit.Yaw, orbit.Pitch) == _lentAngles)
+            {
+                orbit.IsPoseHeld = _isBlending;
+                orbit.Yaw = _wantedAngles.X;
+                orbit.Pitch = _wantedAngles.Y;
+            }
+        }
+
         float fieldOfView = _ownsFieldOfView ? _settledFieldOfView : camera.FieldOfView;
         ComputeGoal(camera, orbit, fieldOfView, out Vector3 goalTarget, out float goalDistance);
 
@@ -426,7 +444,7 @@ public class TargetGroupCameraComponent : EntityComponent
         {
             isCut = !_isRequestedFromItself;
             LandOn(goalTarget, goalDistance);
-            StartBlend(ConvertRequestedView(orbit, fieldOfView), 0d, _blendDuration, fieldOfView);
+            StartBlend(ConvertRequestedView(orbit, fieldOfView), 0d, _requestedDuration, fieldOfView);
         }
         else if (isGroupChanged && _memberBlendSeconds > 0f)
         {
@@ -466,6 +484,9 @@ public class TargetGroupCameraComponent : EntityComponent
         if (orbit.IsPoseHeld)
         {
             orbit.IsPoseHeld = false;
+            _hasWantedAngles = true;
+            _wantedAngles = new Vector2(orbit.Yaw, orbit.Pitch);
+            _lentAngles = new Vector2(_shown.Yaw, _shown.Pitch);
             orbit.Yaw = _shown.Yaw;
             orbit.Pitch = _shown.Pitch;
         }
