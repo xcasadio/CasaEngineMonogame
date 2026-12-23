@@ -472,6 +472,29 @@ public sealed class CutsceneTimelinePanelTests : IDisposable
         return path;
     }
 
+    private string WriteDurationsCutscene()
+    {
+        string path = Path.Combine(_projectDirectory, "durations.cutscene");
+        File.WriteAllText(path, """
+            {
+              "id": "3c5e2d71-6b0a-4f4e-8a8c-2f1b7d9e4a10",
+              "name": "Durations",
+              "type": "CutsceneAsset",
+              "version": 2,
+              "schema_version": 2,
+              "root_action": {
+                "type": "Sequence",
+                "actions": [
+                  { "type": "Wait", "seconds": 1 },
+                  { "type": "FadeScreen", "r": 0, "g": 0, "b": 0, "duration_seconds": 0.5 },
+                  { "type": "FadeScreen", "from": [0, 0, 0, 0], "to": [0, 0, 0, 255], "layer": "BelowUI", "blend_mode": "AlphaBlend", "duration_seconds": 0.25 }
+                ]
+              }
+            }
+            """);
+        return path;
+    }
+
     private static TimelineTrack TrackLabelled(CutsceneTimelinePanel panel, string label)
         => panel.Timeline!.Model!.Tracks.Single(track => track.Label == label);
 
@@ -625,6 +648,63 @@ public sealed class CutsceneTimelinePanelTests : IDisposable
 
         Assert.Null(panel.LastResizeRefusal);
         Assert.Equal(2f, clip.Speed, 4);
+    }
+
+    [Fact]
+    public void TheBarsOfAWaitAndOfAFadeScreen_AreInSeconds_AndNotEstimated()
+    {
+        var (_, panel, _, session) = Open(WriteDurationsCutscene());
+        var actions = ((SequenceCutsceneActionData)session.Asset.RootAction!).Actions;
+
+        float[] expectedStarts = [0f, 1f, 1.5f];
+        float[] expectedDurations = [1f, 0.5f, 0.25f];
+        for (int index = 0; index < actions.Count; index++)
+        {
+            var item = FindItem(panel, actions[index]);
+            Assert.Equal(expectedStarts[index], item.StartTime, 5);
+            Assert.Equal(expectedDurations[index], item.Duration, 5);
+            Assert.False(((CutsceneTimelineItemInfo)item.Source!).Item.IsEstimated);
+            Assert.True(item.CanResizeEnd);
+        }
+    }
+
+    [Theory]
+    [InlineData(0, 0.26f, 16f / 60f)]
+    [InlineData(1, 0.71f, 43f / 60f)]
+    [InlineData(2, 1.004f, 1f)]
+    public void ResizingTheRightEdgeOfAWaitOrOfAFadeScreen_WritesSecondsAlignedOnTheSnappingRate_InOneEntry_AndUndoes(int index, float dragged, float written)
+    {
+        var (_, panel, document, session) = Open(WriteDurationsCutscene());
+        var action = ((SequenceCutsceneActionData)session.Asset.RootAction!).Actions[index];
+        float before = Seconds(action);
+        var item = FindItem(panel, action);
+
+        panel.Timeline!.CommitDraggedItemResize(item.Id, item.StartTime, dragged);
+
+        Assert.Null(panel.LastResizeRefusal);
+        Assert.Equal(written, Seconds(action), 6);
+        Assert.True(document.IsDirty);
+        var stack = EditorHistoryService.Current.GetOrCreate(Context);
+        stack.Undo();
+        Assert.Equal(before, Seconds(action));
+        Assert.False(stack.CanUndo);
+
+        static float Seconds(CutsceneActionData action) => action switch
+        {
+            WaitCutsceneActionData wait => wait.Seconds,
+            FadeScreenCutsceneActionData fade => fade.DurationSeconds,
+            _ => throw new InvalidOperationException(),
+        };
+    }
+
+    [Fact]
+    public void TheTimeline_SnapsOnTheFramesOfTheSnappingRate_OnlyAsADisplayAndAlignmentUnit()
+    {
+        var (_, panel, _, _) = Open(WriteDurationsCutscene());
+
+        Assert.Equal(TimelineSnapMode.Frame, panel.Timeline!.SnapSettings.Mode);
+        Assert.Equal((float)CutsceneTimelineProjection.FramesPerSecond, panel.Timeline.SnapSettings.FrameRate);
+        Assert.Equal(60d, CutsceneTimelineProjection.FramesPerSecond);
     }
 
     [Fact]
