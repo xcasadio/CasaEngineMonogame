@@ -91,8 +91,12 @@ Le composant passe par l'inspecteur générique. L'élément et l'action rejoign
 
 ## Migration Plan
 
-Additif. La branche en cours et les autres chantiers `.vfx` partent tous de la version 10 : le numéro définitif est fixé à la fusion.
+Additif. Le numéro de version du `.vfx` suit l'ordre de fusion : 11 pour cette branche, les suivants pour les autres chantiers. Ordre de fusion : `chantier/world-attached-ui`, cette branche, `chantier/vfx-mesh-morph-and-paths`, `chantier/particle-forces-and-ribbons`.
 
 ## Open Questions
 
-Aucune question ne bloque le plan.
+Aucune. Réponses du coordinateur (2026-12-24) :
+
+- La version `.vfx` de cette branche est 11.
+- La teinte n'éteint pas la lumière ajoutée (spéculaire, émission, réflexion). La règle d'ADR-0296 est gardée, et la documentation le dit.
+- Les sous-modules MGUI et NvgSharp sont initialisés à l'exécution (tâche 1.1).

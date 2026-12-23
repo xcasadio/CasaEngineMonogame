@@ -4,7 +4,7 @@ Chaque tâche cochée correspond à un commit qui inclut la mise à jour de ce f
 
 ## 1. Runtime
 
-- [ ] ⏳ 1.1 Initialiser les sous-modules, relire les lignes citées, puis écrire `RenderGroupComponent`, `RenderGroupSystem` et la composition des contributions (design, décisions 1 et 2). Validation : tests de l'appartenance (enfant, exclusion, second marqueur, entité déplacée d'un parent à l'autre), de la composition à une, deux et trois contributions, de la poignée périmée, de `World.Clear` ; zéro allocation. Build runtime. Commit : `feat(rendering): add render groups with tint contributions`
+- [ ] ⏳ 1.1 Initialiser les sous-modules MGUI et NvgSharp, relire les lignes citées, puis écrire `RenderGroupComponent`, `RenderGroupSystem` et la composition des contributions (design, décisions 1 et 2). Validation : tests de l'appartenance (enfant, exclusion, second marqueur, entité déplacée d'un parent à l'autre), de la composition à une, deux et trois contributions, de la poignée périmée, de `World.Clear` ; zéro allocation. Build runtime. Commit : `feat(rendering): add render groups with tint contributions`
 - [ ] ⏳ 1.2 Teinter les modèles à squelette par leur groupe (design, décision 3). Validation : teinte du composant seule, du groupe seule, des deux ; valeurs du pas dessiné ; image inchangée sans contribution. Build runtime et tests ciblés. Commit : `feat(rendering): tint skinned meshes by render group`
 - [ ] ⏳ 1.3 Ajouter `GroupTint.fxh`, la constante dans les trois shaders, son écriture dans `RenderPass` et `InstanceBatcher`, et la clé d'instanciation (design, décisions 3 et 4). Validation : shaders compilés pour OpenGL et DirectX ; tests GPU au neutre bit à bit, en `Legacy` et `LinearHdr`, avec et sans couleur de sommet, noir à 1, cible au-dessus de 1 (hypothèse de `COLOR0`), modèle d'effet intact, couche d'arrière-plan, transparent, lots conservés, note d'un shader de projet. Les deux builds. Commit : `feat(rendering): tint static models by render group`
 - [ ] ⏳ 1.4 Dessiner les contributions au temps de rendu (design, décision 5). Validation : états par pas, plusieurs commits par image, retrait différé à la fin, retrait immédiat à l'arrêt, pause ; zéro allocation. Build runtime et tests ciblés. Commit : `feat(rendering): draw render group tints at the render time of their clock`
@@ -21,7 +21,7 @@ Chaque tâche cochée correspond à un commit qui inclut la mise à jour de ce f
 
 ## 4. Démo et documentation
 
-- [ ] ⏳ 4.1 Ajouter la démo « Render group tint » et la documentation de `proposal.md`. Validation : démo lancée, captures par le jeu lui-même, contrôle de la documentation vert ; 🧪 jusqu'à la recette de l'auteur. Commit : `docs(rendering): document and demonstrate render group tints`
+- [ ] ⏳ 4.1 Ajouter la démo « Render group tint » et la documentation de `proposal.md`, avec la limite sur la lumière ajoutée (spéculaire, émission, réflexion ; règle d'ADR-0296). Validation : démo lancée, captures par le jeu lui-même, contrôle de la documentation vert ; 🧪 jusqu'à la recette de l'auteur. Commit : `docs(rendering): document and demonstrate render group tints`
 
 ## Workflow follow-up
 

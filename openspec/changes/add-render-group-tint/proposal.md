@@ -26,7 +26,7 @@ CasaEngine ne l'offre pas. La teinte existe seulement par composant de modèle �
 - **Composant « Render Group »** : il donne un nom de groupe aux modèles d'une entité et, par défaut, de ses enfants.
 - **Teinte par groupe** : `WorldRuntimeSystems.RenderGroups` garde les contributions de chaque groupe. Retirer une contribution rend l'état d'origine, même après un arrêt.
 - **Modèles statiques** : `UnlitTexture.fx`, `LitForward.fx` et `LitPbr.fx` appliquent la teinte avec la loi d'ADR-0296. Les modèles à squelette la composent avec la leur, sans changement de shader.
-- **Élément `group_tint` du `.vfx`** : deux pistes séparées, `tint_color` et `tint_amount`. Le format passe à la version suivante (11 sur cette base).
+- **Élément `group_tint` du `.vfx`** : deux pistes séparées, `tint_color` et `tint_amount`. Le format passe à la version 11.
 - **Action de cutscene `TintGroup`** : couleur, quantité ou les deux, en secondes ; une nouvelle cible repart de la valeur courante.
 - **Éditeur** : composant, élément, action, timeline, annulation, enregistrement et aperçu.
 - **Démo, documentation et ADR-0404** (`Proposed`).
