@@ -59,6 +59,7 @@ public static class CutsceneActionSummary
             FaceEntityCutsceneActionData faceEntity => $"{action.Type}  {Text(faceEntity.EntityName)} → {Text(faceEntity.TowardName)}",
             MoveRelativeCutsceneActionData moveRelative => $"{action.Type}  {Text(moveRelative.EntityName)} → {Text(moveRelative.TowardName)}",
             MoveByCutsceneActionData moveBy => $"{action.Type}  {Text(moveBy.EntityName)}",
+            FollowPathCutsceneActionData followPath => $"{action.Type}  {Text(followPath.EntityName)}  {Points(followPath.Points.Count)}  {Number(followPath.GetDurationSeconds())} s",
             RestoreTransformCutsceneActionData restoreTransform => $"{action.Type}  {Text(restoreTransform.EntityName)}",
             UnknownCutsceneActionData => $"{action.Type}  (unknown type)",
             _ => action.Type,
@@ -86,6 +87,8 @@ public static class CutsceneActionSummary
     private static string Vector(Vector3 value) => $"({Number(value.X)}, {Number(value.Y)}, {Number(value.Z)})";
 
     private static string Count(int count) => count == 1 ? "1 action" : $"{count.ToString(CultureInfo.InvariantCulture)} actions";
+
+    private static string Points(int count) => count == 1 ? "1 point" : $"{count.ToString(CultureInfo.InvariantCulture)} points";
 
     private static string ShortId(Guid id) => id == Guid.Empty ? None : id.ToString("N")[..8];
 

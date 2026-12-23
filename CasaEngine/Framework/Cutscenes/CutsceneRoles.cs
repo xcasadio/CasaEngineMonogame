@@ -73,6 +73,7 @@ public static class CutsceneRoles
             FaceEntityCutsceneActionData faceEntity => faceEntity.EntityName,
             MoveRelativeCutsceneActionData moveRelative => moveRelative.EntityName,
             MoveByCutsceneActionData moveBy => moveBy.EntityName,
+            FollowPathCutsceneActionData followPath => followPath.EntityName,
             RestoreTransformCutsceneActionData restoreTransform => restoreTransform.EntityName,
             PlaySoundCutsceneActionData playSound => playSound.EntityName,
             _ => null,

@@ -6,7 +6,7 @@ Préalable : les questions Q1 à Q11 de `design.md` ont une réponse de l'auteur
 
 ## 1. Données, format et validation
 
-- [ ] ⏳ 1.1 Ajouter `FollowPathCutsceneActionData` et son point (instant, position, `EventCutsceneActionData` optionnel), la constante `CutsceneActionTypes.FollowPath`, l'énumération de l'orientation (`None`, `Path`), le chargement et la sauvegarde dans `Serialization/CutsceneAssetJsonSerializer.cs` (champs optionnels non écrits quand ils sont absents, erreurs de format par clé), et les règles de `CutsceneValidator` (exigence « Validation de FollowPath », événement d'un point validé comme un `Event`).
+- [x] ✅ 1.1 Ajouter `FollowPathCutsceneActionData` et son point (instant, position, `EventCutsceneActionData` optionnel), la constante `CutsceneActionTypes.FollowPath`, l'énumération de l'orientation (`None`, `Path`), le chargement et la sauvegarde dans `Serialization/CutsceneAssetJsonSerializer.cs` (champs optionnels non écrits quand ils sont absents, erreurs de format par clé), et les règles de `CutsceneValidator` (exigence « Validation de FollowPath », événement d'un point validé comme un `Event`).
 
   Validation : tests dans `CasaEngine.Tests/Cutscenes/` (nouveau `FollowPathCutsceneActionTests.cs` ou voisin) :
   - aller-retour d'un fichier à trois points avec un événement, sans `seconds`, `orient` ni `yaw_offset_degrees` réécrits ;
@@ -14,6 +14,8 @@ Préalable : les questions Q1 à Q11 de `design.md` ont une réponse de l'auteur
   - `CutsceneAssetJsonSerializerTests` existants verts.
 
   Build `CasaEngine.MonoGame.sln`, tests verts.
+
+  Fait : `FollowPathCutsceneActionData`, `FollowPathPoint`, `FollowPathOrientation`, chargement et sauvegarde, validation, référence de rôle (`CutsceneRoles`). Les tests d'éditeur qui parcourent tous les types d'action (`CutsceneActionCatalogTests`, `CutsceneActionPropertyEditorTests`, `CutsceneActionPropertyMetadataTests`) échouent dès que la constante existe : pour garder la suite verte, ce commit ajoute déjà l'entrée du catalogue (déplacements), les champs simples de l'inspecteur (`entity`, `seconds`, `orient`, `yaw_offset_degrees`) et le résumé ; la tâche 3.1 garde le reste. Validation : builds des deux solutions sans erreur, suite complète verte (12866 tests).
 
 ## 2. Exécution
 

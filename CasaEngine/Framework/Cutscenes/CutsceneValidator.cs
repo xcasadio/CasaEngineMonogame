@@ -403,6 +403,10 @@ public static class CutsceneValidator
 
                 break;
 
+            case FollowPathCutsceneActionData followPathAction:
+                ValidateFollowPath(followPathAction, path, result);
+                break;
+
             case RestoreTransformCutsceneActionData restoreTransformAction:
                 ValidateRequiredString(restoreTransformAction.EntityName, "entity", restoreTransformAction.FormatErrors, path, "RestoreTransform", result);
                 ReportFormatError("position", restoreTransformAction.FormatErrors, path, "RestoreTransform", result);
@@ -534,6 +538,108 @@ public static class CutsceneValidator
         if (value == null)
         {
             ReportMissing(key, formatErrors, path, actionName, result);
+        }
+    }
+
+    /// <summary>
+    /// FollowPath: an entity, at least one point, each with a finite time that is not negative and greater than the one before
+    /// it and a well-formed position, an optional event checked like an Event action, a duration at least the time of the last
+    /// point, and a known orientation. The messages of a point are reported on the path of that point.
+    /// </summary>
+    private static void ValidateFollowPath(FollowPathCutsceneActionData action, string path, CutsceneValidationResult result)
+    {
+        const string actionName = "FollowPath";
+        ValidateRequiredString(action.EntityName, "entity", action.FormatErrors, path, actionName, result);
+        ReportFormatError("seconds", action.FormatErrors, path, actionName, result);
+        ReportFormatError("orient", action.FormatErrors, path, actionName, result);
+        ReportFormatError("yaw_offset_degrees", action.FormatErrors, path, actionName, result);
+        if (action.FormatErrors.ContainsKey("points"))
+        {
+            ReportFormatError("points", action.FormatErrors, path, actionName, result);
+        }
+        else if (action.Points.Count == 0)
+        {
+            result.AddError(path, "FollowPath.points must hold at least one point.");
+        }
+
+        float? previousTime = null;
+        for (int index = 0; index < action.Points.Count; index++)
+        {
+            FollowPathPoint point = action.Points[index];
+            string pointPath = $"{path}.points[{index}]";
+            string pointName = $"{actionName}.points[{index}]";
+            if (point == null)
+            {
+                result.AddError(pointPath, $"{pointName} is required.");
+                previousTime = null;
+                continue;
+            }
+
+            ValidateRequired(point.Time, "time", point.FormatErrors, pointPath, pointName, result);
+            ValidateRequired(point.Position, "position", point.FormatErrors, pointPath, pointName, result);
+            ReportFormatError("event", point.FormatErrors, pointPath, pointName, result);
+            if (point.Position is { } position && !(float.IsFinite(position.X) && float.IsFinite(position.Y) && float.IsFinite(position.Z)))
+            {
+                result.AddError(pointPath, $"{pointName}.position must be three finite numbers.");
+            }
+
+            if (point.Time is { } time)
+            {
+                if (!float.IsFinite(time) || time < 0f)
+                {
+                    result.AddError(pointPath, $"{pointName}.time must be a finite number greater than or equal to zero, but is {time.ToString(System.Globalization.CultureInfo.InvariantCulture)}.");
+                }
+                else if (previousTime is { } before && !(time > before))
+                {
+                    result.AddError(pointPath, $"{pointName}.time ({time.ToString(System.Globalization.CultureInfo.InvariantCulture)}) must be greater than the time of the point before it ({before.ToString(System.Globalization.CultureInfo.InvariantCulture)}): the times of the points must increase strictly.");
+                }
+
+                previousTime = float.IsFinite(time) && time >= 0f ? time : null;
+            }
+            else
+            {
+                previousTime = null;
+            }
+
+            if (point.Event != null)
+            {
+                string eventName = $"{pointName}.event";
+                if (point.Event.FormatErrors.ContainsKey("name"))
+                {
+                    ReportFormatError("name", point.Event.FormatErrors, pointPath, eventName, result);
+                }
+                else if (string.IsNullOrWhiteSpace(point.Event.Name))
+                {
+                    result.AddError(pointPath, $"{eventName}.name is required.");
+                }
+
+                ReportFormatError("payload", point.Event.FormatErrors, pointPath, eventName, result);
+            }
+        }
+
+        if (action.Seconds is { } seconds)
+        {
+            if (!float.IsFinite(seconds) || seconds < 0f)
+            {
+                result.AddError(path, $"FollowPath.seconds must be a finite number greater than or equal to zero, but is {seconds.ToString(System.Globalization.CultureInfo.InvariantCulture)}.");
+            }
+            else if (action.Points.Count > 0
+                && action.Points[action.Points.Count - 1]?.Time is { } lastTime
+                && float.IsFinite(lastTime)
+                && seconds < lastTime)
+            {
+                result.AddError(path, $"FollowPath.seconds ({seconds.ToString(System.Globalization.CultureInfo.InvariantCulture)}) must be at least the time of the last point ({lastTime.ToString(System.Globalization.CultureInfo.InvariantCulture)}).");
+            }
+        }
+
+        if (action.YawOffsetDegrees is { } yawOffsetDegrees && !float.IsFinite(yawOffsetDegrees))
+        {
+            result.AddError(path, "FollowPath.yaw_offset_degrees must be a finite number.");
+        }
+
+        if (action.Orient is { } orient && !Enum.IsDefined(orient))
+        {
+            result.AddError(path, $"FollowPath.orient must be one of {string.Join(", ", Enum.GetNames<FollowPathOrientation>())}, but is {(int)orient}.");
         }
     }
 

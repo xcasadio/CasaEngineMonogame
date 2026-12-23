@@ -156,6 +156,7 @@ public sealed class CutsceneActionCatalogTests
             ["FaceEntity"] = "FaceEntity  (none) → (none)",
             ["MoveRelative"] = "MoveRelative  (none) → (none)",
             ["MoveBy"] = "MoveBy  (none)",
+            ["FollowPath"] = "FollowPath  (none)  0 points  0 s",
             ["RestoreTransform"] = "RestoreTransform  (none)",
         };
 
