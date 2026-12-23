@@ -20,13 +20,15 @@ Chaque tâche cochée correspond à un commit qui inclut la mise à jour de ce f
   - aucune allocation.
 
   Fait : `CasaEngine/Framework/Scene/Cameras/TargetGroupFraming.cs`. `TargetGroupFramingTests` : 17 réussis sur 17. Build du projet de tests, qui référence le moteur et l'éditeur : 0 erreur.
-- [ ] ⏳ 1.2 Écrire l'amortissement exact et le mélange de deux poses (design, décisions 4 et 5). Commit : `feat(camera): add rate-independent damping and pose blending`.
+- [x] ✅ 1.2 Écrire l'amortissement exact et le mélange de deux poses (design, décisions 4 et 5). Commit : `feat(camera): add rate-independent damping and pose blending`.
 
   Validation, `TargetGroupMotionTests` :
   - 50 puis 25 unités restantes après une et deux demi-vies ;
   - même résultat à 30, 60 et 144 images par seconde à vitesse constante ;
   - écart borné par le tableau du design pour un départ brusque ;
   - demi-vie nulle, temps nul, angle par le plus court chemin.
+
+  Fait : `CasaEngine/Framework/Scene/Cameras/TargetGroupMotion.cs`. `TargetGroupMotionTests` : tous réussis. Le départ brusque testé est une pente de 1650 unités par seconde, plus dure que le mouvement du tableau : l'écart mesuré est 1,6 à 30 images par seconde. Le test le borne par le calcul (3,2, puis 0,8 et 0,2), pas par le tableau.
 
 ## 2. Composant
 
