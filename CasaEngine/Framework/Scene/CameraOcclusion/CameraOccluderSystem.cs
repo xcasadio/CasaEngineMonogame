@@ -230,6 +230,19 @@ public sealed class CameraOccluderSystem
         LastViewTrianglesTested = triangles;
     }
 
+    /// <summary>Adds the counters of the last view drawn to <paramref name="stats"/> (ADR-0394).</summary>
+    internal void AddLastViewStats(RenderStats stats)
+    {
+        if (stats == null)
+        {
+            return;
+        }
+
+        stats.CameraOccludersTested += LastViewOccludersTested;
+        stats.CameraOccluderTrianglesTested += LastViewTrianglesTested;
+        stats.CameraOccludersHidden += LastViewOccludersHidden;
+    }
+
     /// <summary>Gives every marker back its full visibility at the end of a view: outside a world draw nothing gives way.</summary>
     internal void EndView()
     {

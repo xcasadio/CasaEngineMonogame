@@ -65,6 +65,7 @@ public sealed class SceneDepthPass : RenderPass
                 }
 
                 if ((item.Features & ShaderFeature.Instanced) != 0
+                    || item.IsCameraOccluded
                     || item.Mesh.VertexBuffer is null
                     || item.Mesh.IndexBuffer is null)
                 {

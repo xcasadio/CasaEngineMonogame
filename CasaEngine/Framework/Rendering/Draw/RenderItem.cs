@@ -110,4 +110,13 @@ public struct RenderItem
     /// that submitted the mesh and the offset set by the game. The default value is the identity.
     /// </summary>
     public MaterialUvTransform UvTransform;
+
+    /// <summary>
+    /// How much the camera occluder of the submitting entity takes this draw away in the current view (ADR-0394): 0, the default,
+    /// draws it; 1 leaves the colour and depth passes, while the shadow pass keeps it.
+    /// </summary>
+    internal float CameraOcclusion;
+
+    /// <summary>True when <see cref="CameraOcclusion"/> takes the draw out of the colour and depth passes.</summary>
+    internal readonly bool IsCameraOccluded => CameraOcclusion >= 1f;
 }

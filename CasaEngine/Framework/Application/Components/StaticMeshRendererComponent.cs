@@ -167,7 +167,8 @@ public class StaticMeshRendererComponent : DrawableGameComponent, IViewFlushable
         MeshRenderLayer renderLayer,
         int backgroundPriority,
         double uvTime = 0.0,
-        MaterialUvOffsetOverrides uvOffsetOverrides = null)
+        MaterialUvOffsetOverrides uvOffsetOverrides = null,
+        float cameraOcclusion = 0f)
     {
         var submissions = renderLayer == MeshRenderLayer.Background ? _backgroundMeshes : _meshInfos;
         submissions.Add(new MeshInfo
@@ -186,6 +187,7 @@ public class StaticMeshRendererComponent : DrawableGameComponent, IViewFlushable
             SubmissionOrder = _submissionOrder.Next(),
             UvTime = uvTime,
             UvOffsetOverrides = uvOffsetOverrides,
+            CameraOcclusion = cameraOcclusion,
         });
     }
 
@@ -407,6 +409,12 @@ public class StaticMeshRendererComponent : DrawableGameComponent, IViewFlushable
         for (int i = 0; i < _renderItems.Count; i++)
         {
             var item = _renderItems[i];
+            if (item.IsCameraOccluded)
+            {
+                // A background mesh has no shadow of its own to keep: an occluded one is not drawn at all (ADR-0394).
+                continue;
+            }
+
             item.Features &= ~ShaderFeature.Instanced;
             item.ComponentReceiveShadows = false;
             pass.AddStatic(this, in item, in frame);
@@ -486,6 +494,7 @@ public class StaticMeshRendererComponent : DrawableGameComponent, IViewFlushable
         _shadowResources.Clear();
 
         BuildRenderItems(_meshInfos, in frame);
+        CountCameraOccludedItems(stats);
 
         if (transparentQueue is not null)
         {
@@ -518,7 +527,7 @@ public class StaticMeshRendererComponent : DrawableGameComponent, IViewFlushable
             for (int i = 0; i < _renderItems.Count; i++)
             {
                 var item = _renderItems[i];
-                if ((item.Features & ShaderFeature.Instanced) == 0)
+                if ((item.Features & ShaderFeature.Instanced) == 0 || item.IsCameraOccluded)
                 {
                     continue;
                 }
@@ -591,6 +600,23 @@ public class StaticMeshRendererComponent : DrawableGameComponent, IViewFlushable
 
     }
 
+    // The items the camera occluders take out of the colour and depth passes of this view (ADR-0394).
+    private void CountCameraOccludedItems(RenderStats stats)
+    {
+        if (stats is null)
+        {
+            return;
+        }
+
+        for (int i = 0; i < _renderItems.Count; i++)
+        {
+            if (_renderItems[i].IsCameraOccluded)
+            {
+                stats.CameraOccludedItems++;
+            }
+        }
+    }
+
     private void BuildRenderItems(List<MeshInfo> submissions, in RenderFrame frame)
     {
         _renderItems.Clear();
@@ -651,6 +677,7 @@ public class StaticMeshRendererComponent : DrawableGameComponent, IViewFlushable
             SubmissionOrder = info.SubmissionOrder,
             BackgroundPriority = info.BackgroundPriority,
             UvTransform = ResolveUvTransform(material, info.UvTime, info.UvOffsetOverrides, slot),
+            CameraOcclusion = info.CameraOcclusion,
         };
         item.SortKey = _order.GenerateKey(item.Queue, item.EffectiveShaderId, material.Id, mesh.VertexBuffer, distance);
         _renderItems.Add(item);
@@ -763,5 +790,7 @@ public class StaticMeshRendererComponent : DrawableGameComponent, IViewFlushable
         public StaticModelEffectDraw EffectDraw;
         public double UvTime;
         public MaterialUvOffsetOverrides UvOffsetOverrides;
+        /// <summary>The camera occlusion of the submitting entity in the view (ADR-0394); 0 draws the mesh.</summary>
+        public float CameraOcclusion;
     }
 }

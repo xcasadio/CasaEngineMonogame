@@ -30,6 +30,21 @@ public class RenderStats
 
     /// <summary>Skinned meshes the scene depth pre-pass drew for the view in the frame (ADR-0116); 0 when the pre-pass was not active.</summary>
     public int SceneDepthSkinnedDraws { get; set; }
+
+    /// <summary>Camera occluders tested for the view in the frame (ADR-0394).</summary>
+    public int CameraOccludersTested { get; set; }
+
+    /// <summary>Triangles the camera occluder test went through for the view in the frame (ADR-0394).</summary>
+    public int CameraOccluderTrianglesTested { get; set; }
+
+    /// <summary>Camera occluders whose meshes gave way in the view in the frame (ADR-0394).</summary>
+    public int CameraOccludersHidden { get; set; }
+
+    /// <summary>
+    /// Static mesh items and skinned meshes taken out of the colour and depth passes of the view by a camera occluder (ADR-0394);
+    /// their shadow is still drawn.
+    /// </summary>
+    public int CameraOccludedItems { get; set; }
     public double TotalCpuMilliseconds { get; set; }
     public double BeforeViewCpuMilliseconds { get; set; }
     public double ClearCpuMilliseconds { get; set; }
@@ -55,6 +70,10 @@ public class RenderStats
         SsaoPasses = 0;
         SceneDepthStaticDraws = 0;
         SceneDepthSkinnedDraws = 0;
+        CameraOccludersTested = 0;
+        CameraOccluderTrianglesTested = 0;
+        CameraOccludersHidden = 0;
+        CameraOccludedItems = 0;
         TotalCpuMilliseconds = 0.0;
         BeforeViewCpuMilliseconds = 0.0;
         ClearCpuMilliseconds = 0.0;

@@ -122,6 +122,7 @@ public sealed class LayeredViewPipeline : IViewRenderPipeline
 
         long worldDrawStartTimestamp = Stopwatch.GetTimestamp();
         view.World.Draw(in virtualFrame);
+        view.World.RuntimeSystems.CameraOccluders.AddLastViewStats(view.RenderStats);
         view.RenderStats.WorldDrawCpuMilliseconds += GetElapsedMilliseconds(worldDrawStartTimestamp);
 
         long rendererFlushStartTimestamp = Stopwatch.GetTimestamp();

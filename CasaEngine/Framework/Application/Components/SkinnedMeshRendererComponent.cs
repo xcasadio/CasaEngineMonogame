@@ -213,7 +213,8 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
         bool useNearestFadedSurface,
         MeshRenderLayer renderLayer,
         int backgroundPriority,
-        SkinnedDissolve dissolve)
+        SkinnedDissolve dissolve,
+        float cameraOcclusion = 0f)
     {
         ArgumentNullException.ThrowIfNull(mesh);
         ArgumentNullException.ThrowIfNull(poseProvider);
@@ -242,6 +243,7 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
         info.UseNearestFadedSurface = useNearestFadedSurface && opacity > 0f;
         info.NearestLayerDepthWritten = false;
         info.BackgroundPriority = backgroundPriority;
+        info.CameraOcclusion = cameraOcclusion;
         info.SubmissionOrder = _submissionOrder.Next();
         var submissions = renderLayer == MeshRenderLayer.Background ? _backgroundMeshes : _meshInfos;
         submissions.Add(info);
@@ -397,6 +399,12 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
     {
         foreach (var info in _backgroundMeshes)
         {
+            if (info.IsCameraOccluded)
+            {
+                // A background mesh has no shadow of its own to keep: an occluded one is not drawn at all (ADR-0394).
+                continue;
+            }
+
             var model = info.SkinnedMesh;
             var skinningMode = SkinningModeSelectionResolver.ResolveEffective(info.SkinningModeSelection, model.SkinningMode,
                 info.PoseProvider.CanUseDualQuaternionSkinning);
@@ -484,6 +492,13 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
             {
                 if (meshInfo.SkinnedMesh == null || meshInfo.PoseProvider == null)
                 {
+                    continue;
+                }
+
+                // Out of the colour passes, and so of the blended layers too; DrawShadowCasters keeps it (ADR-0394).
+                if (meshInfo.IsCameraOccluded)
+                {
+                    stats.CameraOccludedItems++;
                     continue;
                 }
 
@@ -705,7 +720,7 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
         {
             foreach (var meshInfo in _meshInfos)
             {
-                if (meshInfo.SkinnedMesh == null || meshInfo.PoseProvider == null)
+                if (meshInfo.SkinnedMesh == null || meshInfo.PoseProvider == null || meshInfo.IsCameraOccluded)
                 {
                     continue;
                 }
@@ -1355,6 +1370,12 @@ public class SkinnedMeshRendererComponent : DrawableGameComponent, IViewFlushabl
         public SkinnedDissolve Dissolve { get; set; }
 
         public bool UseNearestFadedSurface { get; set; }
+
+        /// <summary>The camera occlusion of the submitting entity in the view (ADR-0394); 0 draws the mesh.</summary>
+        public float CameraOcclusion { get; set; }
+
+        /// <summary>True when <see cref="CameraOcclusion"/> takes the mesh out of the colour and depth passes; its shadow stays.</summary>
+        public bool IsCameraOccluded => CameraOcclusion >= 1f;
 
         /// <summary>Set once the nearest-layer depth of this component is written for this frame.</summary>
         public bool NearestLayerDepthWritten { get; set; }
