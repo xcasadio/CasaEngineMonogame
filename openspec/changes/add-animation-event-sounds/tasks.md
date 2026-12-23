@@ -53,9 +53,11 @@ Préalable rempli le 2026-12-23 : les questions Q1 à Q12 de `design.md` ont une
 
 ## 4. Éditeur
 
-- [ ] ⏳ 4.1 Dans le document d'un `.skeletonAnim` (`AnimationClipPreviewPanel`), lister en lecture seule les événements du clip (instant, nom, son, os, suivi, groupe) dans l'inspecteur (D12, Q10).
+- [ ] 🧪 4.1 Dans le document d'un `.skeletonAnim` (`AnimationClipPreviewPanel`), lister en lecture seule les événements du clip (instant, nom, son, os, suivi, groupe) dans l'inspecteur (D12, Q10).
 
   Validation : test d'éditeur de la liste (sur le modèle des tests existants du panneau, à repérer avant d'écrire le test) ; build `CasaEngine.Editor.MonoGame.sln` ; ouverture de `Projects/SkinnedAnimationSample/Models/Soldier_Walk.skeletonAnim` dans l'éditeur, capture jointe au rapport. Mettre à jour `docs/editor/` si le document du panneau y est décrit.
+
+  État : catégorie Events en lecture seule (présente seulement si le clip a des événements, pour garder la catégorie Playback seule sinon), test `The_Events_Of_The_Clip_Are_Listed_Read_Only_With_Their_Sound` écrit, `docs/editor/asset-documents.md` mis à jour ; `CasaEngine.Editor.MonoGame.sln` builde sans erreur. Restent, après la fusion de `main` : lancer le test et la capture de l'éditeur (consigne « code et build seulement »).
 
 ## 5. Sample
 
