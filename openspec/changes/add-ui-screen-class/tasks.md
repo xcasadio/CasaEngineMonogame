@@ -1,0 +1,28 @@
+# Tasks
+
+## Règle moteur moderne
+
+Toute décision suit cette règle : le jeu et les features s'implémentent comme dans un moteur de jeu moderne (Unity, Unreal, Godot). On ne recrée pas le fonctionnement de la PSX ; on n'ajoute au moteur aucune exception de feature qui ne soit pas « moderne » ; on ne contourne pas les features du moteur dans la DLL gameplay (décision de l'auteur du 2026-12-22).
+
+**Statuts :** ⏳ Todo · 🚧 In progress · 🧪 Needs testing · ✅ Done · ⚠️ Blocked. Une tâche = un commit buildable, message en anglais, qui met à jour ce fichier.
+
+**Contrôles communs**, notés « contrôles » : les deux solutions construites, puis les tests ciblés par `--filter`. La suite complète se fait sur la branche commune (décision du coordinateur, 2026-12-23).
+
+**Aucun code avant la réponse du coordinateur.**
+
+## 1. Runtime
+
+- [ ] ⏳ 1.1 Lire et écrire `screen_class_name`, et créer l'écran avec sa classe par les quatre chemins d'ouverture. Écrire l'ADR. Validation : contrôles ; tests d'aller-retour, d'un fichier sans le champ, des deux erreurs, de la réservation rendue, et de chaque chemin avec une DLL compilée par `ScriptAssemblyCompiler`. Commit : `feat(ui): let a data-driven screen name its game class`.
+- [ ] ⏳ 1.2 Ajouter les membres de la décision 4. Validation : contrôles ; un test par scénario de la spec ; tests d'écrans existants inchangés et verts. Commit : `feat(ui): give a screen class its parameters, focus and commands`.
+
+## 2. Éditeur
+
+- [ ] ⏳ 2.1 Prouver l'aperçu sans exécution, l'enregistrement qui garde le champ, et le déchargement de la DLL après la fermeture d'un écran. Validation : contrôles ; un test pour chacun. Commit : `test(editor): keep the class of a screen out of the editor`.
+
+## 3. Documentation
+
+- [ ] ⏳ 3.1 Mettre à jour les documents de « Documentation Impact » et la ligne S24, d'après le diff réel. Validation : relecture contre le code, contrôle ciblé des liens, `openspec validate add-ui-screen-class --strict`. Commit : `docs(ui): document the class of a screen`.
+
+## Points ouverts
+
+- Pour le coordinateur : les membres de la décision 4 suffisent-ils aux trois écrans de `add-vs-character-select` ?
