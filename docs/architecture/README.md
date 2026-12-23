@@ -24,3 +24,4 @@ The architecture references written before 2026-12-22 stay in [../engine/README.
 - [materials-and-shaders.md](materials-and-shaders.md) — Implemented. How a `.material` becomes a drawn surface: compiler, caches, shader variant selection, per-instance block, reload paths, effect cache, ownership and defects.
 - [tilemaps.md](tilemaps.md) — Implemented. How a `.tileMap` becomes pixels and bodies: data and runtime tile classes, chunked draw paths, layer order, collision chunks and merged rectangles, the offscreen surface, the Tiled import, serialization and the defects found by the review.
 - [video-guide.md](video-guide.md) — Implemented. Video architecture: container, two-stage decoder, player and its clock, memory, threads, world and UI hosts.
+- [particles.md](particles.md) — Implemented. Particles internals: runtime pools, packet extraction and sort, `ParticleRendererComponent`, serialization and versions.

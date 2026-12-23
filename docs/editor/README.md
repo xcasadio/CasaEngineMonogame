@@ -50,6 +50,7 @@ One line per document, grouped by theme. Each document starts with a header bloc
 - [models-editor.md](models-editor.md) — Implemented. The Static model document of a `.staticModel` asset: 3D preview in a tab, Meshes inspector with the material of each mesh and sub-mesh, Save, Reload, undo, and what `.model`, `.glb` and `.gltf` files get in the editor.
 - [materials-and-shaders-editor.md](materials-and-shaders-editor.md) — Implemented. The `.material` document: lit preview on a sphere, Inspector sections per material definition (Lit Diffuse, Unlit Texture, Lit PBR), undo, redo, save and reload, the static model slot override, and the `material.*` remote commands.
 - [tilemaps-editor.md](tilemaps-editor.md) — Partial. The read-only document of a `.tileMap` (layer visibility, collision overlay, pan and zoom, Inspector rows) and the import of a Tiled map from the Content Browser.
+- [particles-editor.md](particles-editor.md) — Implemented. The `.particle` document: preview, Particle Inspector, emitters, bursts, curves, gradients, undo, save and `particle.*` commands.
 
 ## UI Screen Editor
 

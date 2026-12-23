@@ -76,6 +76,7 @@ One line per document, grouped by theme. Each document starts with a header bloc
 - [video.md](video.md) — Implemented. MDEC video playback from the `.mdecvideo` container: the decoder specification, container format, `MdecVideoPlayer`, the MGUI `Video` element, skipping, the `PlayVideo` cut-scene action and the world …
 - [tilemaps.md](tilemaps.md) — Implemented. Entry point of the tile map system: `.tileMap` and `.tileset` assets, layers, static, animated and auto tiles, tile collisions and `TileCollisionManager`, `TileMapComponent`, the offscreen surface, the Tiled import output and the review's limits.
 - [video-guide.md](video-guide.md) — Implemented. Guide to playing a `.mdecvideo` film: the asset, `VideoSpriteComponent` keys, `MdecVideoPlayer`, the UI `Video` element and the sound.
+- [particles.md](particles.md) — Partial. Guide to CPU particle effects: emitters, modules, simulation space, bursts, flipbook, `ParticleSystemComponent` and the `.particle` format.
 
 ## Physics and collision
 

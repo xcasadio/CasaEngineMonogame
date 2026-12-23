@@ -1,0 +1,238 @@
+# Particles
+
+> **Status:** Partial
+> **Verified against:** `9f08ec813`
+> **Verification:** code, build, tests, demo, manual check missing
+> **Summary:** How to make a game play CPU billboard particle effects: the `.particle` asset (emitters, modules, curves, gradients, bursts, flipbook), the simulation space, `ParticleSystemComponent`, and the `.particle` file format with its versions. Several authored fields are stored but have no effect at runtime; they are listed under Limitations.
+> **Code:** `CasaEngine/Framework/Particles/` (`Authoring/`, `Runtime/`, `Rendering/`, `Serialization/`), `CasaEngine/Framework/Scene/Entities/Components/ParticleSystemComponent.cs`, `CasaEngine/Framework/Application/Components/ParticleRendererComponent.cs`, `CasaEngine/Framework/Assets/Loaders/ParticleEffectAssetLoader.cs`
+
+**Limitation first.** An emitter whose `SimulationSpace` is `Local` (the default) draws its particles around the origin of the world, not around its entity. Use `World` until this is fixed (D1, see [Limitations](#limitations)).
+
+## Objective
+
+Play short visual effects (fire, sparks, smoke, magic) made of camera-facing textured quads. An effect is authored once as a `.particle` asset and played by any number of entities through a `ParticleSystemComponent`.
+
+This guide is for people who make a game. The internals (runtime pools, packet extraction, sorting, serialization code) are in [../architecture/particles.md](../architecture/particles.md). The editor tool is in [../editor/particles-editor.md](../editor/particles-editor.md). The older feature reference, with the full member tables, is [particle-system-features.md](particle-system-features.md).
+
+## Concepts
+
+- **Effect asset** (`ParticleEffectAsset`, `CasaEngine/Framework/Particles/Authoring/ParticleEffectAsset.cs`): a named list of emitters. It holds no live particle.
+- **Emitter** (`ParticleEmitterDefinition`): one source of particles with a duration, a looping flag, a start delay, a pool size (`MaxParticles`) and five fixed modules.
+- **Modules** (all in `ParticleEmitterDefinition.cs`):
+  - `ParticleEmissionModule`: `RateOverTime` and `Bursts`.
+  - `ParticleShapeModule`: where particles are born and in which direction (`Point`, `Circle`, `Box`, `Sphere`, `Cone`).
+  - `ParticleInitialModule`: starting lifetime, speed, rotation, angular velocity, size (each a min/max range) and start colour.
+  - `ParticleSimulationModule`: simulation space, gravity, drag and the four over-lifetime curves and gradient.
+  - `ParticleRendererModule`: texture, blend mode, sort mode, depth state, render queue, layer, and the `ParticleFlipbookModule` for sprite sheets.
+- **Curve** (`FloatCurve`) and **gradient** (`ColorGradient`): values over a particle's normalized life (0 at birth, 1 at death). Linear between keys; the first and last key are held outside them. A curve with no key evaluates to 0.
+- **Simulation space** (`ParticleSimulationSpace`): `Local` or `World`. See [Simulation space](#simulation-space).
+- **Burst** (`ParticleBurst`): a one-shot emission of `CountMin` to `CountMax` particles at a given time of the emitter cycle.
+- **Component** (`ParticleSystemComponent`): puts an effect on an entity and drives playback.
+
+## Features
+
+- Several emitters per effect, each with its own pool, timing and render state.
+- Continuous emission by rate and one-shot bursts, with a fractional accumulator so a low frame rate loses no particle.
+- Five emission shapes, optionally from the shell (surface) only.
+- Random start values from ranges; gravity (`Gravity * GravityScale`), drag, and curves for size, alpha and velocity over life; a colour gradient over life.
+- Flipbook (sprite sheet) animation: a grid of `Columns` by `Rows`, `FrameCount` frames, optional random start frame, either a fixed `FramesPerSecond` or a `FrameOverLifetime` curve.
+- Three blend modes (`Alpha`, `Additive`, `Multiply`), depth test and depth write per emitter, and ordering by render queue, layer and (optionally) distance to the camera.
+- Playback control (`Play`, `Pause`, `Stop`, `Restart`), manual `Emit(count)`, a simulation speed and an emission scale, and a colour tint on the component.
+- Shared assets: several components can use one asset; each builds its own runtime.
+- Hot reload: saving a `.particle` asset in the editor rebuilds the runtime of every `ParticleSystemComponent` that uses it (`CasaEngineGame.ReloadParticleAsset`).
+
+All time values are in seconds of elapsed time, never in frames.
+
+## Prerequisites
+
+- The game uses `CasaEngineGame`, which creates the `ParticleRendererComponent` (`CasaEngineGame.cs`) and registers it in the render pipeline. A component that cannot find it extracts nothing.
+- The effect asset is catalogued in the project (extension `.particle`, `Constants.FileNameExtensions.Particle`) and loaded by `ParticleEffectAssetLoader`, registered in `AssetLoaderRegistry`. A component built from code can take an asset directly (`SetParticleEffectAsset`).
+- A texture is optional. Without `texture_asset_id` the quads use a built-in 2x2 magenta and white fallback texture, so a textured look needs a texture asset in the catalog.
+
+## Configuration
+
+### The effect asset
+
+Defaults and validation of every module are listed in [particle-system-features.md](particle-system-features.md). The values a game author sets most often:
+
+| Setting | Meaning | Default |
+|---|---|---|
+| `Duration` | Length of one emitter cycle, seconds | 5 |
+| `Looping` | Cycle again at the end of the duration | true |
+| `StartDelay` | Seconds before the emitter starts | 0 |
+| `MaxParticles` | Fixed pool size; spawning stops silently when it is full | 1000 |
+| `Emission.RateOverTime` | Particles per second | 10 |
+| `Emission.Bursts` | `Time` (seconds in the cycle), `CountMin`, `CountMax` | none |
+| `Shape.ShapeType` | `Point`, `Circle`, `Box`, `Sphere`, `Cone` | `Point` |
+| `Simulation.SimulationSpace` | `Local` or `World` | `Local` |
+| `Renderer.BlendMode` | `Alpha`, `Additive`, `Multiply` | `Alpha` |
+| `Renderer.SortMode` | `None` or `Distance` (far to near) | `None` |
+| `Renderer.RenderQueue` | Orders whole emitters against each other (lower first) | 3000 |
+
+### Simulation space
+
+- `World`: the position and direction of a new particle are transformed by the entity's world matrix at birth, then the particle moves in world coordinates. It does not follow the entity afterwards. This is the mode that draws correctly today.
+- `Local` (default): the birth position is not transformed, and the renderer draws every particle with an identity world matrix. The particles therefore appear around the world origin, whatever the entity position. The emitter bounds (used for the entity bounding box and the editor gizmo) are, in contrast, computed around the entity. See D1 in [the review](../audits/retrodoc-review-particles.md).
+
+The four sample assets in `Projects/` and the editor presets use `World`, as does the demo.
+
+### Bursts
+
+`ParticleBurst.Time` is in seconds inside the emitter cycle, and must be between 0 and `Duration` to fire (the XML comment of the type says "normalized"; the runtime compares it with seconds, D11). A burst fires once per cycle when the playback crosses its time. A burst at time 0 fires on the first active update. The count is drawn between `CountMin` and `CountMax` and multiplied by the component's `EmissionScale`.
+
+### The component
+
+`ParticleSystemComponent` (`[DisplayName("Particle System")]`, a `SceneComponent`). Serialized keys of the entity file:
+
+| Property | Key | Default |
+|---|---|---|
+| `ParticleEffectAssetId` | `particle_effect_asset_id` | empty GUID |
+| `PlayOnStart` | `play_on_start` | true |
+| `Looping` | `looping` | true |
+| `SimulateInEditor` | `simulate_in_editor` | true |
+| `SimulationSpeed` | `simulation_speed` | 1 (finite, not negative) |
+| `EmissionScale` | `emission_scale` | 1 (finite, not negative) |
+| `ColorTint` | `color_tint` | white |
+
+`Looping` of the component overrides `Looping` of every emitter when the runtime is built (D7).
+
+### The `.particle` file
+
+A JSON file: `id`, `name`, `type` (`ParticleEffectAsset`), `version`, `schema_version`, `emitters`. Each emitter has `name`, `enabled`, `duration`, `looping`, `start_delay`, `max_particles`, then the objects `emission`, `shape`, `initial`, `simulation` and `renderer`. Keys are snake_case and enums are written by name. The complete key table is in [particle-system-features.md](particle-system-features.md#serialization); an example is `Projects/SampleProject/Particles/SparkBurst_Additive.particle`.
+
+Every missing key falls back to the default of the matching property, silently.
+
+#### Versions
+
+`ParticleEffectAsset.CurrentVersion` is 2. Version 2 added the `flipbook` object. Loading:
+
+- a file with `version` from 1 to 2 loads; nothing is converted except that the `version` and `schema_version` values are rewritten to 2 in memory (`ParticleEffectAssetJsonSerializer.MigrateToCurrent`). A version 1 file gets the default flipbook (1 by 1, one frame), which is the same as having none;
+- a file with no `version` key is read as version 2, not 1;
+- a file with a `version` above 2 (or 0 or negative) is refused with `InvalidOperationException` "Particle effect asset version N is newer than supported version 2." (the same message for a version of 0 or below: D18, [the review](../audits/retrodoc-review-particles.md)). That message only reaches the log, wrapped with the file name by the loader; the entity then fails to enter the world with a different exception (D15, see [Limitations](#limitations));
+- nothing is logged when a version 1 file is read. `Projects/SampleProject/Particles/SmokePuff_Minimal.particle` and `SparkBurst_Additive.particle` are version 1 files that load this way.
+
+This is a version number, not a transformation. See D12 in [the review](../audits/retrodoc-review-particles.md) and, for the meaning of the "V1" and "V2" words in the older documents, [particle-system-v1-v2-migration.md](particle-system-v1-v2-migration.md).
+
+## Required components
+
+- An entity with a `ParticleSystemComponent`. It is a `SceneComponent`: its position, rotation and scale place the emitters (the world matrix includes scale). It can be the root or a child component.
+- The game-level `ParticleRendererComponent`, one per game, which draws the packets of all particle systems. No component to add by hand.
+
+## Visible lifecycle
+
+1. The entity enters the world: `InitializeWithWorld` finds the renderer and, if `ParticleEffectAssetId` is set, acquires the asset and builds the runtime. It does not play.
+2. `OnEnable` restarts the effect from the beginning when `PlayOnStart` is true (ADR-0257, see [ADR-0257](../decisions/0257-components-register-in-onenable-and-ondisable.md)). Without `PlayOnStart` the effect stays stopped until your code calls `Play` or `Restart`.
+3. Each world update, an active component advances its runtime (at most once per world update). In an editor preview world nothing advances when `SimulateInEditor` is false.
+4. Each draw, the component extracts one packet per living particle and submits them; the renderer sorts and draws all of them once per view.
+5. Disabling the entity stops the effect and clears its particles. Detaching the component releases the asset.
+
+A non-looping emitter goes to `Stopped` once its duration is over; living particles keep fading out. `Stop` resets the playback and re-seeds the random generator, so a restart replays the same sequence.
+
+## C# usage
+
+Namespaces: `CasaEngine.Framework.Particles`, `CasaEngine.Framework.Particles.Authoring`, `CasaEngine.Framework.Scene.Entities.Components`.
+
+From `CasaEngine.Demos/Demos/ParticleSystemDemo.cs` (`CreateSparkBurst`, a one-shot burst, trimmed to the main settings):
+
+```csharp
+var asset = new ParticleEffectAsset { Name = "Demo_SparkBurst" };
+var emitter = new ParticleEmitterDefinition
+{
+    Name = "Spark Burst",
+    Duration = 0.8f,
+    Looping = false,
+    MaxParticles = 96,
+};
+
+emitter.Emission.Bursts.Add(new ParticleBurst { Time = 0.0f, CountMin = 28, CountMax = 40 });
+emitter.Shape.ShapeType = ParticleShapeType.Cone;
+emitter.Shape.AngleDegrees = 38.0f;
+emitter.Initial.Lifetime = new FloatRange(0.25f, 0.65f);
+emitter.Initial.Speed = new FloatRange(2.0f, 4.5f);
+emitter.Simulation.SimulationSpace = ParticleSimulationSpace.World;
+emitter.Simulation.SizeOverLifetime = FloatCurve.FadeOut();
+emitter.Renderer.BlendMode = ParticleBlendMode.Additive;
+emitter.Renderer.SortMode = ParticleSortMode.Distance;
+asset.Emitters.Add(emitter);
+```
+
+And how the demo puts it on an entity (`AddParticleEntity`):
+
+```csharp
+var entity = new Entity { Name = name };
+component = new ParticleSystemComponent
+{
+    PlayOnStart = playOnStart,
+    Looping = asset.Emitters[0].Looping,
+    SimulateInEditor = true,
+};
+entity.RootComponent = component;
+component.LocalPosition = position;
+component.SetParticleEffectAsset(asset);
+world.AddEntity(entity);
+```
+
+Set `Looping` on the component before `SetParticleEffectAsset`: the component writes its own value into every emitter when it builds the runtime (the demo does this on purpose). To fire a one-shot effect again, call `Restart(clearParticles: true)`; to spawn particles by hand, `Emit(count)`.
+
+## Verified examples
+
+- `ParticleSystemDemo` (`CasaEngine.Demos/Demos/ParticleSystemDemo.cs`, title "Particle system demo"): a looping additive fire, a spark burst and a smoke puff restarted every 1.35 s. Launched from a temporary copy of the built `CasaEngine.Demos` output, with `CASAENGINE_START_DEMO="Particle system demo"` and a capture path (see [../images/README.md](../images/README.md)). The snippets above come from this file; the demo project was built at `8ae432136` with no code change since.
+
+  ![Particle system demo: the fire at the centre and a smoke puff at the right edge](../images/engine/particles-demo.png)
+
+  The capture shows the additive fire at the centre of a dark ground under a blue background, and a white smoke puff at the right edge. The spark burst is not visible in this frame: its start gradient is transparent at time 0 and it is blended additively (D17, see Limitations).
+- Tests: `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj --no-build --filter "FullyQualifiedName~CasaEngine.Tests.Particles"`: 105 passed, 0 failed (curves, gradients, ranges, emission, playback, simulation, flipbook, shape sampler, bounds, buffers, stability, packet extractor and sorter, serializer, asset, component).
+
+## Editor integration
+
+`.particle` assets open in the Particle Inspector with a live preview, and a `.particle` item can be dropped on an entity to create or update its `ParticleSystemComponent`. Every authoring field is not exposed by the Inspector. See [../editor/particles-editor.md](../editor/particles-editor.md).
+
+## Constraints
+
+- Billboards only. `Renderer.RenderMode` is stored but always draws billboards.
+- The pool of an emitter has a fixed size (`MaxParticles`, greater than zero); when it is full, new particles are dropped without a message.
+- Curve and gradient times are normalized to 0..1.
+- Bursts and rates scale with `EmissionScale`; the whole simulation scales with `SimulationSpeed` (0 freezes it).
+- Rotation and angular velocity are authored in degrees in the file, stored in radians at spawn. A start `Lifetime` is floored at 0.0001 s.
+- Particles are flushed by their own renderer, after the sprite renderer and before the 3D line renderer in the order listed in `CasaEngineGame`. The particle sorter orders only particles, not other transparent objects.
+
+## Limitations
+
+- **A `Local` emitter is drawn around the world origin, not around its entity (D1, blocking).** Particles of an emitter with the default `SimulationSpace = Local` keep their local position, and the renderer applies no world matrix, so an entity placed away from the origin shows the effect at the origin. The emitter bounds and the editor gizmo are computed around the entity, and the `Distance` sort compares the local position with the camera. Workaround: author `World`. See [the review](../audits/retrodoc-review-particles.md).
+- **A `.particle` is loaded without validation (D2).** `ParticleEffectAsset.Load` does not call `Validate`; a missing key takes its default silently, an asset with no emitter loads empty, `max_particles: 0` throws only when the entity enters the world, and an unknown enum name or a non-finite number throws without naming the key. See [the review](../audits/retrodoc-review-particles.md).
+- **A texture that fails to load is not retried and not logged (D3).** `ParticleRendererComponent` draws the magenta and white fallback and remembers the failure for the life of the component. See [the review](../audits/retrodoc-review-particles.md).
+- **Version 1 files are read silently and a missing version means the current one (D12).** See [Versions](#versions).
+- Component `Looping` overrides the emitter's `Looping` (D7).
+- Stored but without effect at runtime: `ParticleEmitterDefinition.Enabled` (a disabled emitter still emits and is drawn; only the editor gizmo skips it), `ParticleRendererModule.RenderMode`, `ParticleRendererModule.AlwaysVisible` (no culling reads it), `ParticleSortMode.Layer` (no behaviour of its own: queue and layer always apply) (D8).
+- The `StartColor` gradient is read at time 0 only: keys after 0 change nothing (D13, an open question of the review).
+- **The Fire, Smoke and Magic gradients make a particle transparent when used as `StartColor` (D17, blocking).** `ColorGradient.Fire`, `Smoke` and `MagicBlue` start with an alpha key of 0 at time 0; with D13 the particle is born with alpha 0 and keeps it. With `Additive` blending nothing visible is drawn (the sparks of the demo and the Fire Loop preset of the editor); with `Alpha` blending the particle is drawn but occults nothing behind it (the smoke of the demo). This is what the demo shows; MonoGame's blend formulas were not checked in the repository. See [the review](../audits/retrodoc-review-particles.md) and the [editor guide](../editor/particles-editor.md).
+- When emitters with `SortMode.Distance` and `None` share a queue and a layer, the order depends on arrival order (D10).
+- No collisions, sub-emitters, events, trails, ribbons, mesh particles, lighting, soft particles, GPU simulation, prewarm, stop action or effect parameters. The unbuilt specification is in [particle-system-features-design-notes.md](particle-system-features-design-notes.md).
+- **A `.particle` that cannot be read, or an id missing from the catalog, makes the entity fail to enter the world (D15).** The loader logs the real cause with the file name and returns `null`; `AssetContentManager` then throws `InvalidOperationException` "IAssetLoader can't load <path>" (or "Asset not found with id" for an unknown id), and `ParticleSystemComponent.InitializeWithWorld` does not catch it. This covers a malformed JSON, a refused version, an unknown enum name and a non-finite number. `SetParticleEffectAsset` is not affected. See [the review](../audits/retrodoc-review-particles.md).
+- Not verified: the appearance of a `Local` emitter on an entity away from the origin was deduced from the code and not looked at in a demo (the review says the same).
+
+## Performance
+
+- Simulation uses fixed pools, arrays and `for` loops; the review found no allocation in `Update` of the runtime (see [the architecture document](../architecture/particles.md)).
+- Drawing groups consecutive packets that share blend mode, depth state and texture into one draw call, so fewer distinct textures and blend modes mean fewer calls. `ParticleRendererComponent` exposes per-frame counters (`FrameDrawCallCount`, `FrameTextureBindCount`, `FrameStateChangeCount`, `FrameFlushedParticleCount`, `FrameFlushCpuMilliseconds`) and feeds `RenderStats`.
+- The packet sort is an insertion sort over all packets of the frame (D10); keep the total particle count moderate and prefer `SortMode.None` when order does not matter. No timing was measured for this document.
+
+## Common errors
+
+- Effect appears at the world origin instead of on the entity: the emitter is `Local` (D1). Set `World`.
+- Nothing is drawn: no emitter in the file, `PlayOnStart` false and no `Play` call, or the entity is disabled.
+- `ArgumentOutOfRangeException` "Emitter max particles must be greater than zero." when the entity enters the world: `max_particles` is 0 or negative (D2).
+- `InvalidOperationException` "IAssetLoader can't load <path>" when the entity enters the world: the loader returned `null` for the `.particle` file. The cause (malformed JSON, a version above 2 such as "Particle effect asset version N is newer than supported version 2.", an unknown enum name) is only in the log, with the file name. An unknown asset id gives "Asset not found with id" instead (D15).
+- Magenta and white quads: the texture id is empty or the texture failed to load (D3).
+- A non-looping burst emitter keeps looping: the component `Looping` (default true) overrode it (D7).
+- `ArgumentOutOfRangeException` from `SimulationSpeed` or `EmissionScale`: the value is not finite or is negative.
+
+## Links
+
+- Architecture: [../architecture/particles.md](../architecture/particles.md)
+- Editor guide: [../editor/particles-editor.md](../editor/particles-editor.md)
+- Tutorial: [../tutorials/particles.md](../tutorials/particles.md)
+- Feature reference: [particle-system-features.md](particle-system-features.md); unbuilt specification: [particle-system-features-design-notes.md](particle-system-features-design-notes.md)
+- V1 and V2 direction: [particle-system-v1-v2-migration.md](particle-system-v1-v2-migration.md), [particle-system-v1-v2-migration-design-notes.md](particle-system-v1-v2-migration-design-notes.md)
+- Review: [../audits/retrodoc-review-particles.md](../audits/retrodoc-review-particles.md)
+- ADR: [0037](../decisions/0037-counted-handles-replace-load-and-categories.md) (asset handles), [0257](../decisions/0257-components-register-in-onenable-and-ondisable.md) (enable and disable)

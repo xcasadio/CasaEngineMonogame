@@ -268,3 +268,59 @@ Rien à signaler. `ParticleRendererComponent` (dans `Application/Components/`) e
 - Hypothèses PSX (H) : 0
 - Doublons constatés (X) : 5
 - Doublons candidats (C) : 1
+- Défauts ajoutés le 2026-12-23, partie 8 (D15 à D18) : 4 (1 bloquant, 3 mineurs)
+
+## 8. Défauts ajoutés pendant la vérification des documents
+
+- Origine : défauts de code trouvés pendant la rédaction et la vérification des documents du système (tâche 4.36), absents des parties 1 à 3. Ils sont consignés ici sur décision de l'auteur (`design.md`, D26).
+- Méthode : chaque entrée vient du rapport d'un agent `doc-verifier` en opus, en lecture seule, qui en a relu la preuve dans le code à `9f08ec813`. Le coordinateur l'a recopiée sans en changer le fond. Aucun build ni test n'a été lancé pour cet ajout.
+
+### D15 — Un `.particle` illisible ou absent du catalogue fait échouer `InitializeWithWorld`
+- Gravité : mineur (même forme que D7 de `retrodoc-review-animation2d.md` : l'exception sort de l'entrée dans le monde, avec le fichier dans le journal)
+- Fichier : `CasaEngine/Framework/Scene/Entities/Components/ParticleSystemComponent.cs:354-364`, `CasaEngine/Framework/Assets/AssetContentManager.cs:228, 233`, `CasaEngine/Framework/Assets/Loaders/ParticleEffectAssetLoader.cs:21-25`
+- Symbole : `ParticleSystemComponent.LoadParticleEffectAsset`, `ParticleSystemComponent.InitializeWithWorld`, `AssetContentManager.LoadNew`
+- Preuve : `_particleEffectAssetHandle = Owner.World.Game.AssetContentManager.Acquire<ParticleEffectAsset>(ParticleEffectAssetId);` (`ParticleSystemComponent.cs:362`), sans `try` ; le chargeur rend `null` après `Logs.WriteException(...)` (`ParticleEffectAssetLoader.cs:21-24`) ; `LoadNew` lève alors `InvalidOperationException($"IAssetLoader can't load {fullFileName}")` (`AssetContentManager.cs:233`) et, pour un id absent du catalogue, `Asset not found with id` (ligne 228).
+- Faits : un JSON mal formé, une version refusée (`ParticleEffectAssetJsonSerializer.cs:38-41`), une énumération inconnue ou un nombre non fini dans un `.particle` référencé par `particle_effect_asset_id` fait lever `InitializeWithWorld` de l'entité. La cause réelle n'est que dans le journal, avec le nom du fichier. Le message lu par l'appelant est « IAssetLoader can't load <path> ». Le chemin `SetParticleEffectAsset` n'est pas concerné.
+- Hypothèses : la façon dont le chargement du monde traite cette exception n'a pas été relue.
+
+### D16 — Ni l'Inspector de particules ni `particle.set_property` n'exposent l'espace de simulation ; Add Emitter crée un émetteur `Local` qu'on ne peut pas corriger dans l'outil
+- Gravité : mineur (manque d'outil, mais il aggrave D1 : la valeur par défaut défectueuse ne se corrige qu'à la main)
+- Fichier : `CasaEngine.Editor/Controls/ParticleAssetInspectorPanel.cs:503-547, 646-650`, `CasaEngine.Editor/Remote/EditorRemoteParticleCommands.cs:37-90, 205-210`
+- Symbole : `ParticleAssetInspectorPanel.BuildEmitterGroup`, `ParticleAssetInspectorPanel.AddEmitter`, `EditorRemoteParticleCommands.Keys`, `EditorRemoteParticleCommands.Validate`
+- Preuve :
+  - `BuildEmitterGroup` n'a aucune ligne pour `Simulation.SimulationSpace`. Dans `CasaEngine.Editor`, `rg SimulationSpace` ne trouve que les préréglages (`GameEditor.cs:5196, 5234, 5277, 5328`).
+  - `AddEmitter` fait `new ParticleEmitterDefinition { Name = $"Emitter {nextIndex}" }` (648), dont l'espace par défaut est `Local` (`ParticleEmitterDefinition.cs:201`).
+  - La liste blanche `Keys` n'a pas de clé d'espace, et `Validate` répond `'{normalizedKey}' is not a particle property a command may set (see particle.get).` (209). Le rejeu S19b l'a vu sur `simulationspace=World`.
+- Faits : un émetteur ajouté dans l'éditeur tombe sous D1 dès que son entité n'est pas à l'origine. L'aperçu ne le montre pas, car son entité est à l'origine (`ParticlePreviewViewport.cs:464-472`). La seule correction possible est de modifier la clé `simulation_space` du fichier à la main.
+- Hypothèses : aucune.
+
+### D17 — Les dégradés Fire, Smoke et Magic ont un alpha nul en t = 0 : pris comme couleur initiale, ils rendent chaque particule transparente toute sa vie
+- Gravité : bloquant (résultat faux : les étincelles de la démo et le préréglage Fire Loop de l'éditeur ne dessinent rien de visible)
+- Fichier : `CasaEngine/Framework/Particles/Authoring/ColorGradient.cs:184, 195, 206`, `CasaEngine/Framework/Particles/Runtime/ParticleRuntimeModuleInterfaces.cs:33, 52, 83-84`, `CasaEngine/Framework/Particles/Rendering/ParticleRenderPacketExtractor.cs:62-69`, `CasaEngine/Content/Shaders/TexturedPrimitive.fx:68`, `CasaEngine/Framework/Application/Components/ParticleRendererComponent.cs:345-351`
+- Symbole : `ColorGradient.Fire`, `ColorGradient.Smoke`, `ColorGradient.MagicBlue`, `FixedParticleEmitterRuntimeModules.Initialize` et `Update`, `ParticleRenderPacketExtractor.ApplyTint`
+- Preuve :
+  - Les trois dégradés commencent par `AddAlphaKey(0.0f, 0.0f)` (184, 195, 206).
+  - `Initialize` ne lit que `StartColor.Evaluate(0.0f)` (33, voir D13) et pose `particle.Alpha = startColor.A / 255.0f` (52).
+  - `Update` garde l'alpha de `StartColor` comme facteur : `particle.Color = MultiplyColors(particle.StartColor, …)` puis `particle.Alpha = (particle.Color.A / 255.0f) * …` (83-84).
+  - L'octet alpha du sommet est donc 0 (`ApplyTint`, 64-69), et le shader renvoie `SAMPLE_TEXTURE(...) * input.Color` (`TexturedPrimitive.fx:68`).
+  - Cas touchés :
+    - étincelles de la démo : `Fire()` + `Additive` (`ParticleSystemDemo.cs:260, 271`) ;
+    - préréglage éditeur Fire Loop : `Fire()` + `Additive` (`GameEditor.cs:5230, 5244`) ;
+    - fumée de la démo et préréglage Smoke Puff : `Smoke()` + `Alpha` (`ParticleSystemDemo.cs:300, 309` ; `GameEditor.cs:5273, 5287`) ;
+    - préréglage par défaut : `MagicBlue()` + `Alpha` par défaut (`GameEditor.cs:5192`).
+- Faits :
+  - En `Additive`, une particule d'alpha nul n'ajoute rien. C'est le cas des étincelles de la démo (aucune visible sur 13 captures de 1,2 à 4 s, traces S19b) et du préréglage Fire Loop (capture du tutoriel : `Alive: 17`, aucun quad).
+  - En `Alpha`, la couleur s'ajoute sans rien occulter. La fumée de la démo apparaît blanche sur le ciel bleu.
+  - Le feu de la démo est visible : son dégradé initial a un alpha de 0,9 en t = 0 (`ParticleSystemDemo.cs:187`).
+  - Les boutons de préréglage **Fire**, **Smoke** et **Magic** de **Start Gradient**, et la clé distante `startcolorpreset`, produisent le même effet.
+- Hypothèses :
+  - Les formules de mélange viennent de MonoGame, bibliothèque externe non vérifiée dans le dépôt : `BlendState.Additive` = SourceAlpha/One, `BlendState.AlphaBlend` = One/InverseSourceAlpha. Les observations concordent avec elles.
+  - Que la correction relève de D13 (lire le dégradé sur la durée de vie) ou des dégradés eux-mêmes ne se tranche pas par le code.
+
+### D18 — Une version 0 ou négative est refusée avec le message « newer than supported »
+- Gravité : mineur (le message trompe sur la cause, et il n'apparaît que dans le journal, voir D15)
+- Fichier : `CasaEngine/Framework/Particles/Serialization/ParticleEffectAssetJsonSerializer.cs:38-41, 64-65`
+- Symbole : `ParticleEffectAssetJsonSerializer.Load`, `CanMigrate`
+- Preuve : `CanMigrate` renvoie `version > 0 && version <= ParticleEffectAsset.CurrentVersion` (64-65). Tout refus lève `$"Particle effect asset version {version} is newer than supported version {ParticleEffectAsset.CurrentVersion}."` (40).
+- Faits : un `.particle` dont la clé `version` vaut `0` ou `-1` est refusé avec « version 0 is newer than supported version 2. ». Le même message sert pour une version trop ancienne ou invalide et pour une version future.
+- Hypothèses : aucune.

@@ -2,6 +2,7 @@
 
 > **Status:** Design only
 > **Verified against:** `2c6f8cae`
+> **Verification:** code
 > **Summary:** The proposed V2 modular particle pipeline, its V1-to-V2 module mapping, the migration rules and the transition plan; none of the public V2 module types or the `modules` JSON field exist yet.
 > **Code:** none yet; the current V1 and the internal module seam are described in [particle-system-v1-v2-migration.md](particle-system-v1-v2-migration.md)
 
