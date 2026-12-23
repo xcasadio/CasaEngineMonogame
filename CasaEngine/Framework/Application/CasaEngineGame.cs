@@ -665,7 +665,7 @@ public class CasaEngineGame : Game, IObservableUpdate
         // Needs the loaders and the audio component, and comes before the first world. The editor starts them with each play session.
         if (!ExecutionPolicy.UseExternalViewManagement)
         {
-            ProjectUserSettings.StartGame(GameSettings.UserSettings, RuntimeContext.ProjectSettings, AssetContentManager);
+            ProjectUserSettings.StartGame(GameSettings.UserSettings, RuntimeContext.ProjectSettings, AssetContentManager, AudioSystemComponent.Service);
         }
 
         // Keep the raw TTF bytes so MGUI can share the same FontSystem instance and sizing calibration.

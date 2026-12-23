@@ -10,15 +10,15 @@ namespace CasaEngine.Framework.UserSettings;
 /// </summary>
 public sealed class UserSettingsAsset : ObjectBase
 {
-    private static readonly string[] ChoiceKeys = { "name", "type", "values", "default" };
-    private static readonly string[] BooleanKeys = { "name", "type", "default" };
+    private static readonly string[] ChoiceKeys = { "name", "type", "values", "default", "engine_target" };
+    private static readonly string[] BooleanKeys = { "name", "type", "default", "engine_target" };
 
     private readonly List<UserSettingDefinition> _settings = new();
 
     /// <summary>The declared settings, in the order of the file. Their names are unique.</summary>
     public IReadOnlyList<UserSettingDefinition> Settings => _settings;
 
-    /// <exception cref="ArgumentException">A setting of that name is already declared.</exception>
+    /// <exception cref="ArgumentException">A setting of that name, or of that engine target, is already declared.</exception>
     public void Add(UserSettingDefinition setting)
     {
         ArgumentNullException.ThrowIfNull(setting);
@@ -28,6 +28,11 @@ public sealed class UserSettingsAsset : ObjectBase
             if (string.Equals(declared.Name, setting.Name, StringComparison.Ordinal))
             {
                 throw new ArgumentException($"the setting '{setting.Name}' is declared twice.");
+            }
+
+            if (setting.EngineTarget != null && declared.EngineTarget == setting.EngineTarget)
+            {
+                throw new ArgumentException($"the engine target '{setting.EngineTarget}' already follows the setting '{declared.Name}'.");
             }
         }
 
@@ -70,17 +75,18 @@ public sealed class UserSettingsAsset : ObjectBase
 
         string name = ReadText(node, "name");
         string type = ReadText(node, "type");
+        string engineTarget = node.ContainsKey("engine_target") ? ReadText(node, "engine_target") : null;
 
         switch (type)
         {
             case "choice":
                 CheckKeys(node, ChoiceKeys);
-                return UserSettingDefinition.Choice(name, ReadValues(node), ReadText(node, "default"));
+                return UserSettingDefinition.Choice(name, ReadValues(node), ReadText(node, "default"), engineTarget);
 
             case "boolean":
                 CheckKeys(node, BooleanKeys);
                 return node["default"] is JValue { Type: JTokenType.Boolean } defaultValue
-                    ? UserSettingDefinition.Boolean(name, (bool)defaultValue)
+                    ? UserSettingDefinition.Boolean(name, (bool)defaultValue, engineTarget)
                     : throw new ArgumentException("'default' must be true or false.");
 
             default:

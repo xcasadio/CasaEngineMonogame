@@ -26,7 +26,8 @@ Toute décision suit cette règle : le jeu et les features s'implémentent comme
 
 ## 3. Lien avec le moteur
 
-- [ ] ⚠️ 3.1 Ajouter `engine_target` et la cible `audio.output_mode`. Validation : contrôles ; tests au démarrage, au changement et au rechargement. **Bloquée** : `add-audio-mono-output` archivé.
+- [x] ✅ 3.1 Ajouter `engine_target` et la cible `audio.output_mode`. Validation : contrôles ; tests au démarrage, au changement et au rechargement. La dépendance attendue était « `add-audio-mono-output` archivé » ; son code est sur cette branche, ce qui suffit.
+  - **Fait le 2026-12-23.** `UserSettingTargets` porte la liste fermée ; la cible est servie avant l'évènement. Validation : build des tests sans erreur ; 89 tests ciblés réussis (démarrage, changement, remise au défaut, rechargement, fichier refusé, session de Play) ; contrôle négatif (cible non servie au changement et au rechargement) : les tests visés échouent.
 
 ## 4. Sample et documentation
 

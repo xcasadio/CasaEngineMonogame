@@ -42,7 +42,7 @@ Unreal (`GameUserSettings`) et Godot (`ConfigFile` dans `user://`) gardent les r
 
 7. **Lecture au démarrage, avant le premier monde.** Après l'enregistrement des lecteurs d'assets et le mixeur du projet dans `CasaEngineGame.Initialize`. Absent, invalide ou erreur : les défauts, plus une ligne de journal sauf si le fichier est absent. Sous gestion externe des vues, donc dans l'éditeur, rien n'est lu au démarrage. *Correction du 2026-12-23* : le plan disait « sans objet dans l'éditeur », alors que Q3 : A veut un jeu qui part des défauts. Chaque session de Play déclare donc les réglages à leur défaut, garde ses enregistrements en mémoire et les oublie à l'arrêt ; le fichier du joueur n'est ni lu ni écrit.
 
-8. **`engine_target` est une liste fermée, codée dans le moteur.** Chaque cible dit quelles valeurs elle accepte, et la déclaration est refusée si une valeur n'en fait pas partie. Pas de réflexion ni de chemin de propriété libre : une donnée ne doit pas pouvoir toucher n'importe quoi. La première cible, `audio.output_mode`, demande `add-audio-mono-output`.
+8. **`engine_target` est une liste fermée, codée dans le moteur.** Chaque cible dit quelles valeurs elle accepte, et la déclaration est refusée si une valeur n'en fait pas partie. Pas de réflexion ni de chemin de propriété libre : une donnée ne doit pas pouvoir toucher n'importe quoi. La première cible, `audio.output_mode`, demande `add-audio-mono-output`. *Précisions du 2026-12-23* : deux réglages ne peuvent pas nommer la même cible ; pendant une session de Play, la cible suit les réglages du jeu, et l'éditeur reprend sa sortie stéréo à l'arrêt.
 
 9. **ADR** : un seul, pour les décisions 1, 3, 5 et 8. Prendre le premier numéro libre au moment d'écrire.
 

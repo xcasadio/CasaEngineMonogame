@@ -2,10 +2,13 @@ using System.Reflection;
 using System.Runtime.CompilerServices;
 using CasaEngine.Editor.PlayMode;
 using CasaEngine.Framework.Application;
+using CasaEngine.Framework.Application.Components;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Assets.Loaders;
+using CasaEngine.Framework.Audio;
 using CasaEngine.Framework.Configuration.Project;
 using CasaEngine.Framework.UserSettings;
+using CasaEngine.Tests.Audio;
 using Xunit;
 using World = CasaEngine.Framework.Scene.World.World;
 
@@ -44,10 +47,11 @@ public sealed class ProjectUserSettingsTests : IDisposable
     private void WriteDeclaration(string defaultValue)
         => File.WriteAllText(Path.Combine(_folder, "player.userSettings"), $$"""
             { "id": "6b0bd3a1-6c0e-4b52-8f0e-0f8e4a4f9b11", "name": "player-settings",
-              "settings": [ { "name": "game.hints", "type": "boolean", "default": {{defaultValue}} } ] }
+              "settings": [ { "name": "game.hints", "type": "boolean", "default": {{defaultValue}} },
+                            { "name": "audio.output", "type": "choice", "values": [ "mono", "stereo" ], "default": "mono", "engine_target": "audio.output_mode" } ] }
             """);
 
-    private CasaEngineGame Game()
+    private CasaEngineGame Game(AudioService audio)
     {
         var game = (CasaEngineGame)RuntimeHelpers.GetUninitializedObject(typeof(CasaEngineGame));
         var manager = new GameManager(null);
@@ -55,6 +59,9 @@ public sealed class ProjectUserSettingsTests : IDisposable
         Set(nameof(CasaEngineGame.GameManager), manager);
         Set(nameof(CasaEngineGame.AssetContentManager), _assets);
         Set(nameof(CasaEngineGame.RuntimeContext), _assets.RuntimeContext);
+        var audioSystem = (AudioSystemComponent)RuntimeHelpers.GetUninitializedObject(typeof(AudioSystemComponent));
+        typeof(AudioSystemComponent).GetField("<Service>k__BackingField", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(audioSystem, audio);
+        Set(nameof(CasaEngineGame.AudioSystemComponent), audioSystem);
         return game;
 
         void Set(string property, object value)
@@ -71,10 +78,10 @@ public sealed class ProjectUserSettingsTests : IDisposable
             GameSettings.ProjectSettings.ProjectName = "casa-test-" + Guid.NewGuid().ToString("N");
             var service = new UserSettingsService();
 
-            ProjectUserSettings.StartGame(service, _project, _assets);
+            ProjectUserSettings.StartGame(service, _project, _assets, null);
             Assert.True(service.GetBoolean("game.hints"));
 
-            ProjectUserSettings.StartGame(service, new ProjectSettings(), _assets);
+            ProjectUserSettings.StartGame(service, new ProjectSettings(), _assets, null);
             Assert.Empty(service.Settings);
         }
         finally
@@ -90,7 +97,7 @@ public sealed class ProjectUserSettingsTests : IDisposable
     {
         _project.UserSettings = name;
 
-        var exception = Assert.Throws<InvalidOperationException>(() => ProjectUserSettings.StartGame(new UserSettingsService(), _project, _assets));
+        var exception = Assert.Throws<InvalidOperationException>(() => ProjectUserSettings.StartGame(new UserSettingsService(), _project, _assets, null));
 
         Assert.Contains(expected, exception.Message);
     }
@@ -100,7 +107,7 @@ public sealed class ProjectUserSettingsTests : IDisposable
     {
         WriteDeclaration("3");
 
-        var exception = Assert.Throws<InvalidDataException>(() => ProjectUserSettings.StartGame(new UserSettingsService(), _project, _assets));
+        var exception = Assert.Throws<InvalidDataException>(() => ProjectUserSettings.StartGame(new UserSettingsService(), _project, _assets, null));
 
         Assert.Contains("player.userSettings", exception.Message);
         Assert.Contains("game.hints", exception.Message);
@@ -109,16 +116,20 @@ public sealed class ProjectUserSettingsTests : IDisposable
     [Fact]
     public void APlaySession_StartsAtTheDefaults_KeepsItsSavesInMemory_AndForgetsThemWhenItStops()
     {
-        var controller = new EditorPlaySessionController(Game);
+        using var audio = new AudioService(new FakeAudioBackend());
+        var game = Game(audio);
+        var controller = new EditorPlaySessionController(() => game);
         Assert.Empty(GameSettings.UserSettings.Settings);
 
         Assert.True(controller.StartSession());
         Assert.True(GameSettings.UserSettings.GetBoolean("game.hints"));
         GameSettings.UserSettings.SetBoolean("game.hints", false);
         Assert.Equal(UserSettingsSaveStatus.Saved, GameSettings.UserSettings.Save());
+        Assert.Equal(AudioOutputMode.Mono, audio.OutputMode);
 
         controller.StopSession();
         Assert.Empty(GameSettings.UserSettings.Settings);
+        Assert.Equal(AudioOutputMode.Stereo, audio.OutputMode);
 
         Assert.True(controller.StartSession());
         Assert.True(GameSettings.UserSettings.GetBoolean("game.hints"));
@@ -129,7 +140,9 @@ public sealed class ProjectUserSettingsTests : IDisposable
     public void ARefusedDeclaration_RefusesThePlaySession_WithoutThrowing()
     {
         WriteDeclaration("3");
-        var controller = new EditorPlaySessionController(Game);
+        using var audio = new AudioService(new FakeAudioBackend());
+        var game = Game(audio);
+        var controller = new EditorPlaySessionController(() => game);
 
         Assert.False(controller.StartSession());
         Assert.Null(controller.PlayWorld);

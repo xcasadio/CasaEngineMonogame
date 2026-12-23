@@ -39,7 +39,7 @@ public class UserSettingsAssetTests
     public void TheEditor_WritesTheSameDocumentBack()
     {
         var document = Document("""
-            [ { "name": "audio.output", "type": "choice", "values": [ "stereo", "mono" ], "default": "mono" },
+            [ { "name": "audio.output", "type": "choice", "values": [ "stereo", "mono" ], "default": "mono", "engine_target": "audio.output_mode" },
               { "name": "game.hints", "type": "boolean", "default": false } ]
             """);
         var asset = new UserSettingsAsset();
@@ -66,6 +66,11 @@ public class UserSettingsAssetTests
     [InlineData("""{ "name": "s", "type": "boolean", "default": true, "defualt": false }""", "setting 's'", "unknown key 'defualt'")]
     [InlineData("""{ "name": "s", "type": "boolean", "default": true, "values": [] }""", "setting 's'", "unknown key 'values'")]
     [InlineData("3", "settings[0]", "must be an object")]
+    [InlineData("""{ "name": "s", "type": "boolean", "default": true, "engine_target": "audio.volume" }""", "setting 's'", "unknown engine target 'audio.volume'")]
+    [InlineData("""{ "name": "s", "type": "boolean", "default": true, "engine_target": null }""", "setting 's'", "'engine_target' must be a text")]
+    [InlineData("""{ "name": "s", "type": "boolean", "default": true, "engine_target": "audio.output_mode" }""", "setting 's'", "'audio.output_mode' does not accept the value 'false'")]
+    [InlineData("""{ "name": "s", "type": "choice", "values": [ "stereo", "quad" ], "default": "stereo", "engine_target": "audio.output_mode" }""", "setting 's'", "'audio.output_mode' does not accept the value 'quad'")]
+    [InlineData("""{ "name": "r", "type": "choice", "values": [ "stereo", "mono" ], "default": "stereo", "engine_target": "audio.output_mode" }, { "name": "s", "type": "choice", "values": [ "stereo", "mono" ], "default": "stereo", "engine_target": "audio.output_mode" }""", "setting 's'", "already follows the setting 'r'")]
     [InlineData("""{ "name": "s", "type": "boolean", "default": true }, { "name": "s", "type": "boolean", "default": true }""", "setting 's'", "declared twice")]
     public void ARefusedDeclaration_NamesTheAssetTheSettingAndTheReason(string setting, string where, string reason)
     {

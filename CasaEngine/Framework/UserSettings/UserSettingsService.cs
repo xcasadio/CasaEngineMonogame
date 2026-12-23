@@ -19,6 +19,9 @@ public sealed class UserSettingsService
     // The active value of each setting, as an index in UserSettingDefinition.Values.
     private int[] _values = Array.Empty<int>();
 
+    // Null when the settings drive nothing in the engine.
+    private UserSettingTargets _targets;
+
     // Null when no file is used: the last save is then kept in memory.
     private SaveGameFileStorage _storage;
     private byte[] _memoryFile;
@@ -140,6 +143,11 @@ public sealed class UserSettingsService
 
         for (int i = 0; i < settings.Length; i++)
         {
+            ApplyToEngine(i);
+        }
+
+        for (int i = 0; i < settings.Length; i++)
+        {
             if (previous[i] != values[i])
             {
                 SettingChanged?.Invoke(settings[i].Name);
@@ -155,8 +163,10 @@ public sealed class UserSettingsService
     /// </summary>
     /// <param name="asset">Null declares none.</param>
     /// <param name="storage">Null keeps the saves in memory.</param>
-    internal void Start(UserSettingsAsset asset, SaveGameFileStorage storage)
+    /// <param name="targets">What follows the settings that name an engine target, or null.</param>
+    internal void Start(UserSettingsAsset asset, SaveGameFileStorage storage, UserSettingTargets targets = null)
     {
+        _targets = targets;
         Declare(asset);
         _memoryFile = null;
         _storage = _settings.Length == 0 ? null : storage;
@@ -184,6 +194,7 @@ public sealed class UserSettingsService
             _settings[i] = asset.Settings[i];
             _values[i] = _settings[i].DefaultIndex;
             _indexByName.Add(_settings[i].Name, i);
+            ApplyToEngine(i);
         }
     }
 
@@ -195,7 +206,19 @@ public sealed class UserSettingsService
         }
 
         _values[setting] = value;
+        ApplyToEngine(setting);
         SettingChanged?.Invoke(_settings[setting].Name);
+    }
+
+    // Before the event, so that a subscriber finds the engine already in its new state.
+    private void ApplyToEngine(int setting)
+    {
+        var definition = _settings[setting];
+
+        if (_targets != null && definition.EngineTarget != null)
+        {
+            _targets.Apply(definition.EngineTarget, definition.Values[_values[setting]]);
+        }
     }
 
     private int IndexOfSetting(string name)

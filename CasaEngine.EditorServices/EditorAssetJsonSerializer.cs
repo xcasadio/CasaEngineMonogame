@@ -205,6 +205,11 @@ internal static class EditorAssetJsonSerializer
                     throw new InvalidOperationException($"User setting '{setting.Name}' has the unknown type '{setting.Type}'.");
             }
 
+            if (setting.EngineTarget != null)
+            {
+                settingNode["engine_target"] = setting.EngineTarget;
+            }
+
             settings.Add(settingNode);
         }
 
