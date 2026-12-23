@@ -10,8 +10,8 @@ namespace CasaEngine.Framework.Splines;
 /// builds a preview while <see cref="IsEditing"/> is true, everything otherwise. A change that alters no bit reports nothing.
 /// <para/>
 /// <b>Errors.</b> A refused call leaves the curve as it was: <see cref="ArgumentOutOfRangeException"/> for an index, a segment or
-/// a parameter outside the curve, <see cref="ArgumentException"/> for a value that is not finite,
-/// <see cref="InvalidOperationException"/> for a change made from <see cref="Changed"/>.
+/// a parameter outside the curve, <see cref="ArgumentException"/> for a value that is not finite or a name that is empty
+/// or taken, <see cref="InvalidOperationException"/> for a change made from <see cref="Changed"/>.
 /// <para/>
 /// <b>Threads.</b> Read and change a curve on the game thread only: its tables are built by the first read. A background
 /// computation works on a <see cref="Clone"/>.
@@ -48,7 +48,10 @@ public sealed partial class Spline
         }
     }
 
-    /// <summary>True when a last segment joins the last point to the first one.</summary>
+    /// <summary>
+    /// True when a last segment joins the last point to the first one. Opening the curve moves the ends of the ranges that were
+    /// on that segment to the new end of the curve.
+    /// </summary>
     public bool Closed
     {
         get => _closed;
@@ -57,6 +60,11 @@ public sealed partial class Spline
             ThrowIfNotifying();
             if (_closed != value)
             {
+                if (!value)
+                {
+                    MoveRangesOffTheJunction();
+                }
+
                 _closed = value;
                 ReportChange();
             }
@@ -96,7 +104,11 @@ public sealed partial class Spline
     /// <summary>Adds a point after the last one: <see cref="InsertPoint"/> at <see cref="PointCount"/>.</summary>
     public void AddPoint(SplinePoint point) => InsertPoint(_points.Count, point);
 
-    /// <summary>Inserts a point before the point <paramref name="index"/>, or at the end for <see cref="PointCount"/>.</summary>
+    /// <summary>
+    /// Inserts a point before the point <paramref name="index"/>, or at the end for <see cref="PointCount"/>. Between two points,
+    /// and anywhere on a closed curve, the point cuts a segment: the channels give it their value at the middle of that segment,
+    /// and the ranges move as if the cut were there. Beyond an end of an open curve, it takes the channel values of that end.
+    /// </summary>
     public void InsertPoint(int index, SplinePoint point)
     {
         ThrowIfNotifying();
@@ -106,15 +118,19 @@ public sealed partial class Spline
         }
 
         ThrowIfNotFinite(point);
-        _points.Insert(index, point);
+        InsertPointWithData(index, point);
         ReportChange();
     }
 
+    /// <summary>
+    /// Removes a point with its channel values. The ends of the ranges move to the segment that takes the place of the two around
+    /// the point; below two points left, the ranges are removed.
+    /// </summary>
     public void RemovePoint(int index)
     {
         ThrowIfNotifying();
         ThrowIfNotAPoint(index);
-        _points.RemoveAt(index);
+        RemovePointWithData(index);
         ReportChange();
     }
 
@@ -212,7 +228,7 @@ public sealed partial class Spline
             }
         }
 
-        return true;
+        return DataEquals(other);
     }
 
     // Reports nothing: the callers do.
@@ -222,6 +238,7 @@ public sealed partial class Spline
         _closed = other._closed;
         _points.Clear();
         _points.AddRange(other._points);
+        CopyData(other);
     }
 
     private int CountSegments(int pointCount)
@@ -288,13 +305,8 @@ public sealed partial class Spline
         }
     }
 
-    private void ThrowIfNotAPoint(int index)
-    {
-        if ((uint)index >= (uint)_points.Count)
-        {
-            throw new ArgumentOutOfRangeException(nameof(index), index, $"The spline has {_points.Count} points.");
-        }
-    }
+    private void ThrowIfNotAPoint(int index, string parameterName = "index")
+        => ThrowIfNotAnItem(index, _points.Count, parameterName, "points");
 
     private static void ThrowIfNotFinite(in SplinePoint point)
     {

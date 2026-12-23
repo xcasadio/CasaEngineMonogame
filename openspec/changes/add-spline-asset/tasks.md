@@ -56,7 +56,7 @@ En parallèle : 1.2 et 2.1 ; puis 2.2, 2.3 et 3.1 ; puis 3.2 et 4.1. La tâche 5
 
   > Validation (2026-12-23) : `dotnet build CasaEngine.MonoGame.sln` : 0 erreur. Tests Splines : 26 réussis sur 26. Précision au contrat : `Commit` et `Cancel` sur une session déjà fermée lèvent `InvalidOperationException` ; `Dispose` est alors sans effet.
 
-- [ ] ⏳ 1.2 Ajouter les canaux, les plages et les marqueurs, leur évaluation (`EvaluateChannel`, `IsInRange`), et la règle de déplacement quand les points changent (design, décisions 4 et 5). Étendre `Clone`, `CopyFrom`, `ContentEquals` et l'annulation à ces données.
+- [x] ✅ 1.2 Ajouter les canaux, les plages et les marqueurs, leur évaluation (`EvaluateChannel`, `IsInRange`), et la règle de déplacement quand les points changent (design, décisions 4 et 5). Étendre `Clone`, `CopyFrom`, `ContentEquals` et l'annulation à ces données.
 
   Validation, `CasaEngine.Tests/Splines/SplineDataTests.cs` :
   - chaque scénario de la spec sur les canaux, les plages, les marqueurs et les données conservées ;
@@ -67,6 +67,8 @@ En parallèle : 1.2 et 2.1 ; puis 2.2, 2.3 et 3.1 ; puis 3.2 et 4.1. La tâche 5
 
   Build moteur et tests Splines verts.
   Commit : `feat(splines): add named channels, ranges and markers`
+
+  > Validation (2026-12-23) : `dotnet build CasaEngine.MonoGame.sln` : 0 erreur. Tests Splines : 53 réussis sur 53. Précisions : la fin d'un segment et le début du suivant sont le même endroit pour `IsInRange` ; un canal en palier rend la valeur du point d'arrivée à `t = 1` ; une plage qui couvre toute une courbe fermée continue de la couvrir quand un point est inséré ou retiré (la règle seule pouvait la réduire à un point).
 
 ## 2. Évaluation (lot B)
 
