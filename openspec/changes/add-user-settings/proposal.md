@@ -6,6 +6,8 @@ Toute décision suit cette règle : le jeu et les features s'implémentent comme
 
 ## Questions pour l'auteur
 
+**Accord de l'auteur, 2026-12-23** : plan approuvé, avec l'option recommandée pour chaque question (Q1 : A, Q2 : A, Q3 : A).
+
 **Q1. Quels types de réglage pour commencer ?**
 - A (recommandée) : un choix dans une liste, et oui / non. Ces deux types suffisent aux besoins connus. Le format permet d'en ajouter.
 - B : aussi un nombre avec bornes, par exemple pour les volumes. Il faut alors aussi un curseur dans les écrans en données.

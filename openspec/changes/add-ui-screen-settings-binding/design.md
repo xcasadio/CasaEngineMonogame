@@ -65,4 +65,4 @@ Rien à migrer.
 
 ## Open Questions
 
-Q1 et Q2, en tête de `proposal.md`.
+Aucune. **Accord de l'auteur, 2026-12-23** : plan approuvé, avec l'option recommandée pour chaque question (Q1 : A, Q2 : A (plan `add-ui-input-for-every-gamepad`)).

@@ -6,6 +6,8 @@ Toute décision suit cette règle : le jeu et les features s'implémentent comme
 
 ## Questions pour l'auteur
 
+**Accord de l'auteur, 2026-12-23** : plan approuvé, avec l'option recommandée pour chaque question (Q1 : A).
+
 **Q1. Que faire avec le backend audio de repli (MonoGame) ?**
 Il joue les sons par OpenAL, sans mixeur du moteur : il n'y a pas de sortie finale à replier.
 - A (recommandée) : le mono n'a pas d'effet, et une ligne de journal le dit une fois. Le limiteur du Master suit déjà cette règle.

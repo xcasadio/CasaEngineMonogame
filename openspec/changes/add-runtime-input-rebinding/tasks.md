@@ -8,7 +8,7 @@ Toute décision suit cette règle : le jeu et les features s'implémentent comme
 
 **Contrôles communs**, notés « contrôles » : `dotnet build CasaEngine.MonoGame.sln`, `dotnet build CasaEngine.Editor.MonoGame.sln` et `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj`.
 
-**Avant 1.1 :** accord de l'auteur sur ce plan et réponses aux questions de `proposal.md`.
+**Accord de l'auteur, 2026-12-23** : plan approuvé, avec l'option recommandée pour chaque question (Q1 : A, Q2 : A).
 
 ## 1. Touches par joueur
 

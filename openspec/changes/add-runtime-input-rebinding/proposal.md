@@ -6,6 +6,8 @@ Toute décision suit cette règle : le jeu et les features s'implémentent comme
 
 ## Questions pour l'auteur
 
+**Accord de l'auteur, 2026-12-23** : plan approuvé, avec l'option recommandée pour chaque question (Q1 : A, Q2 : A).
+
 **Q1. Comment deux joueurs ont-ils chacun leurs touches ?**
 Aujourd'hui, toutes les actions vont dans une seule liste, cherchée par nom, et chaque action nomme sa manette. Deux joueurs ne peuvent donc pas avoir la même action « Attack ».
 - A (recommandée) : le projet nomme une seule mise en correspondance de jeu, et le moteur en fait une copie par joueur, sur sa manette. Unreal et Unity donnent aussi à chaque joueur local ses propres touches.

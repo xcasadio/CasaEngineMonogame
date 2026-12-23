@@ -59,4 +59,4 @@ Rien à migrer : aucun projet n'a de réglages déclarés.
 
 ## Open Questions
 
-Q1 à Q3, en tête de `proposal.md`.
+Aucune. **Accord de l'auteur, 2026-12-23** : plan approuvé, avec l'option recommandée pour chaque question (Q1 : A, Q2 : A, Q3 : A).

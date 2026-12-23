@@ -6,6 +6,8 @@ Toute décision suit cette règle : le jeu et les features s'implémentent comme
 
 ## Questions pour l'auteur
 
+**Accord de l'auteur, 2026-12-23** : plan approuvé, avec l'option recommandée pour chaque question (Q1 : A, Q2 : A (plan `add-ui-input-for-every-gamepad`)).
+
 **Q1. La souris change-t-elle un sélecteur ?**
 - A (recommandée) : oui. Une option peut nommer un bouton, et un clic la choisit. Un menu d'options utilisable seulement à la manette surprendrait sur PC.
 - B : non, clavier et manette seulement pour commencer.

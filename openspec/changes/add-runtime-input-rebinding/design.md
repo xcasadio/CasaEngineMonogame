@@ -62,4 +62,4 @@ Rien à migrer. `InputConfigurations` reste en place ; son retrait est une amél
 
 ## Open Questions
 
-Q1 et Q2, en tête de `proposal.md`.
+Aucune. **Accord de l'auteur, 2026-12-23** : plan approuvé, avec l'option recommandée pour chaque question (Q1 : A, Q2 : A).
