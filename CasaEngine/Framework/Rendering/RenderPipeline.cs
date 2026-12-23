@@ -1235,8 +1235,10 @@ public sealed class RenderPipeline : IDisposable
 
                 long uiComposeStartTimestamp = Stopwatch.GetTimestamp();
 
+                // Display colours, no scene depth: the screen-space layers know it from the frame (ADR-0391).
+                var composeFrame = frame with { ComposedAfterTonemap = true };
                 (view.UICompositionService ?? DefaultUICompositionService.Instance)
-                    .Compose(_graphicsDevice, view, in frame);
+                    .Compose(_graphicsDevice, view, in composeFrame);
 
                 view.RenderStats.UiComposeCpuMilliseconds += GetElapsedMilliseconds(uiComposeStartTimestamp);
             }
@@ -1284,7 +1286,7 @@ public sealed class RenderPipeline : IDisposable
     }
 
     /// <summary>
-    /// Flushes the renderers that draw display-ready colours (<see cref="IPostTonemapRenderer"/>, the screen sprites and text)
+    /// Flushes the renderers that draw display-ready colours (<see cref="IPostTonemapRenderer"/>, the lens flares; the screen sprites and text are a screen-space layer, ADR-0391)
     /// on the tonemapped destination, before the interface (ADR-0107). The depth of the scene lives in the HDR target, so the
     /// depth test is off for these flushes.
     /// </summary>

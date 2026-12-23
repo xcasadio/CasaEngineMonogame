@@ -48,6 +48,13 @@ public readonly struct RenderFrame
     internal bool BackgroundMeshesComposited { get; init; }
     internal bool PreserveSceneDepth { get; init; }
 
+    /// <summary>
+    /// True when the composition of the view runs after the tonemapping of the linear HDR pipeline, on a destination in display
+    /// colours where the depth of the scene is not bound (ADR-0107, ADR-0391); false when it runs in the target the scene was
+    /// drawn into (the legacy pipeline, and a view pipeline that renders everything in one go).
+    /// </summary>
+    internal bool ComposedAfterTonemap { get; init; }
+
     public RenderFrame(Matrix view, Matrix projection, Vector3 cameraPosition, Rectangle viewportRect)
         : this(view, projection, cameraPosition, viewportRect, default, null, null)
     {

@@ -582,14 +582,16 @@ public class CasaEngineGame : Game, IObservableUpdate
             SpriteRendererComponent,
             ParticleRendererComponent,
             Line3dRendererComponent,
-            // After the tone curve and before the interface (ADR-0261): the flares are drawn before Renderer2DComponent.
+            // After the tone curve and before the interface (ADR-0261).
             LensFlareRendererComponent,
-            Renderer2DComponent,
+            // Renderer2DComponent is not a renderer of the view: it is a screen-space layer of every view, registered below and
+            // drawn at its order by the composition of the view (ADR-0391).
         }, SpriteBatch!);
         _renderPipeline.BeforeViewRender = view =>
         {
             PhysicsDebugViewRendererComponent.RenderForView(view);
             LensFlareRendererComponent.BeginView(view);
+            Renderer2DComponent.RegisterOn(view);
         };
         _renderPipeline.Retention = FrozenFrameComponent.Retention;
         _renderPipeline.ScreenFeedback = ScreenFeedbackComponent.Pass;
