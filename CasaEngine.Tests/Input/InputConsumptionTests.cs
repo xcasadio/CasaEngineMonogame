@@ -304,7 +304,7 @@ public class InputConsumptionTests
         long Measure(int updates)
         {
             int taken = 0;
-            long before = GC.GetAllocatedBytesForCurrentThread();
+            long before = AllocationWindow.Start();
             for (int i = 0; i < updates; i++)
             {
                 rig.Controllers[0].IsInputEnable = i % 100 < 90;

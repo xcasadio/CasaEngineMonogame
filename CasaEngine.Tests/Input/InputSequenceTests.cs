@@ -286,7 +286,7 @@ public class InputSequenceTests
     internal static long Measure(InputSequenceRig rig, Buttons[] pattern, int updates)
     {
         int completed = 0;
-        long before = GC.GetAllocatedBytesForCurrentThread();
+        long before = AllocationWindow.Start();
         for (int i = 0; i < updates; i++)
         {
             for (int player = 0; player < 4; player++)
