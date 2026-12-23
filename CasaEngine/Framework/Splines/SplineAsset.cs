@@ -1,7 +1,9 @@
+using System.Globalization;
+using System.Numerics;
 using CasaEngine.Framework.Common;
-using Microsoft.Xna.Framework;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
+using Vector3 = Microsoft.Xna.Framework.Vector3;
 
 namespace CasaEngine.Framework.Splines;
 
@@ -30,8 +32,8 @@ public sealed class SplineAsset : ObjectBase
         try
         {
             // Dates off: a name that looks like a date stays a text.
-            using var reader = new JsonTextReader(new StringReader(json)) { DateParseHandling = DateParseHandling.None };
-            root = JObject.Load(reader);
+            using var reader = new SignedZeroReader(json) { DateParseHandling = DateParseHandling.None };
+            root = JObject.Load(reader, new JsonLoadSettings { DuplicatePropertyNameHandling = DuplicatePropertyNameHandling.Error });
             while (reader.Read())
             {
                 if (reader.TokenType != JsonToken.Comment)
@@ -50,7 +52,10 @@ public sealed class SplineAsset : ObjectBase
         return asset;
     }
 
-    /// <summary>Reads the whole asset. The curve is unchanged when <paramref name="element"/> is refused.</summary>
+    /// <summary>
+    /// Reads the whole asset. The curve is unchanged when <paramref name="element"/> is refused. An integer <c>-0</c> has already
+    /// lost its sign in a <see cref="JObject"/>: only <see cref="Parse"/> sees it.
+    /// </summary>
     /// <exception cref="InvalidDataException"><paramref name="element"/> is not a valid spline.</exception>
     public override void Load(JObject element)
     {
@@ -189,6 +194,44 @@ public sealed class SplineAsset : ObjectBase
 
     private static bool IsPresent(JToken token) => token != null && token.Type != JTokenType.Null;
 
+    // Newtonsoft reads the integer "-0" as 0, without its sign: this reader looks at the text and gives -0.0 instead.
+    private sealed class SignedZeroReader : JsonTextReader
+    {
+        private readonly string _text;
+        private readonly List<int> _lineStarts = [0];
+
+        public SignedZeroReader(string text)
+            : base(new StringReader(text))
+        {
+            _text = text;
+
+            // The same line ends as the reader: \r\n, \n or \r.
+            for (int i = 0; i < text.Length; i++)
+            {
+                if (text[i] == '\n' || (text[i] == '\r' && (i + 1 == text.Length || text[i + 1] != '\n')))
+                {
+                    _lineStarts.Add(i + 1);
+                }
+            }
+        }
+
+        public override bool Read()
+        {
+            bool hasToken = base.Read();
+            if (hasToken && TokenType == JsonToken.Integer && Value is 0L)
+            {
+                // The position is right after the number.
+                int sign = _lineStarts[LineNumber - 1] + LinePosition - 2;
+                if (sign >= 0 && _text[sign] == '-' && _text[sign + 1] == '0')
+                {
+                    SetToken(JsonToken.Float, -0.0, updateIndex: false);
+                }
+            }
+
+            return hasToken;
+        }
+    }
+
     // Reads the fields of one file, and says where a wrong one is.
     private readonly record struct Context(string File)
     {
@@ -281,7 +324,10 @@ public sealed class SplineAsset : ObjectBase
                 throw Invalid(element, field, $"{token.ToString(Formatting.None)} is not a number");
             }
 
-            float value = (float)token.Value<double>();
+            // An integer beyond 64 bits comes as a BigInteger, which Newtonsoft does not convert.
+            float value = (float)(token is JValue { Value: BigInteger integer }
+                ? double.Parse(integer.ToString(CultureInfo.InvariantCulture), CultureInfo.InvariantCulture)
+                : token.Value<double>());
             return float.IsFinite(value) ? value : throw Invalid(element, field, $"{token.ToString(Formatting.None)} is not a finite single-precision number");
         }
     }

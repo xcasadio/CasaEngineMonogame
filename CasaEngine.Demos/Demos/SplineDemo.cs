@@ -54,6 +54,7 @@ public sealed class SplineDemo : Demo
     private Color[] _lineColors = [];
     private int _lineCount;
     private int _builtRevision;
+    private bool _builtAsPreview;
     private int _sizeChannel;
     private float _distance;
     private SplineEditSession _session;
@@ -126,12 +127,14 @@ public sealed class SplineDemo : Demo
         float elapsedSeconds = (float)gameTime.ElapsedGameTime.TotalSeconds;
         UpdateGesture(elapsedSeconds);
 
-        // Once per update, whatever the number of changes since the last one.
-        if (_spline.Revision != _builtRevision)
+        // Once per update, whatever the number of changes since the last one. A session that ends without a change does not move
+        // the revision: a preview is followed by the whole build in any case.
+        if (_spline.Revision != _builtRevision || (_builtAsPreview && !_spline.IsEditing))
         {
             _builtRevision = _spline.Revision;
+            _builtAsPreview = _spline.IsEditing;
             BuildLine();
-            if (!_spline.IsEditing)
+            if (!_builtAsPreview)
             {
                 PlacePosts();
             }
@@ -147,6 +150,7 @@ public sealed class SplineDemo : Demo
         _session = null;
         _waitForRelease = false;
         _heldTime = 0f;
+        _builtAsPreview = false;
         _distance = 0f;
         Array.Clear(_posts);
         _cube = null;

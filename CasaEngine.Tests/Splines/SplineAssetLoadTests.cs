@@ -224,4 +224,57 @@ public class SplineAssetLoadTests
             Directory.Delete(folder, recursive: true);
         }
     }
+
+    [Theory]
+    [InlineData("-0", int.MinValue)]
+    [InlineData("-0.0", int.MinValue)]
+    [InlineData("0", 0)]
+    [InlineData("-10", unchecked((int)0xC1200000))]
+    [InlineData("1000000000000000000000000000000", 0x7149F2CA)]
+    [InlineData("-1000000000000000000000000000000", unchecked((int)0xF149F2CA))]
+    public void AnIntegerLiteral_KeepsItsSignAndSize(string literal, int bits)
+    {
+        // On one line, at the end of a line and before a comment: the literal is found wherever it stands.
+        foreach (string after in new[] { "", "\r\n", "\n", "\r", " ", "/* 0 */" })
+        {
+            string json = $$"""
+                { "id": "5f0c7f0e-6f0b-4a53-9a3e-0b8d4f5a1c22", "name": "é",
+                  "points": [ { "position": { "x": {{literal}}{{after}}, "y":{{literal}}{{after}},
+                  "z": {{literal}}{{after}}} } ] }
+                """;
+
+            var position = SplineAsset.Parse(json, "a.spline").Spline.GetPoint(0).Position;
+
+            Assert.Equal([bits, bits, bits], new[] { position.X, position.Y, position.Z }.Select(BitConverter.SingleToInt32Bits));
+        }
+    }
+
+    [Fact]
+    public void AnIntegerLiteralTooLargeForAFloat_IsRefusedWithItsContext()
+    {
+        string json = Example.Replace("943.755737", "1" + new string('0', 60));
+
+        var exception = Assert.Throws<InvalidDataException>(() => SplineAsset.Parse(json, "a.spline"));
+
+        Assert.Contains("'a.spline'", exception.Message);
+        Assert.Contains("point 0", exception.Message);
+        Assert.Contains("\"position.y\"", exception.Message);
+    }
+
+    [Theory]
+    [InlineData("\"name\": \"patrol\",", "\"name\": \"patrol\", \"name\": \"other\",", "'name'")]
+    [InlineData("\"y\": 832.348,", "\"y\": 832.348, \"y\": 1.0,", "'y'", "points[1].position")]
+    [InlineData("\"default\": 1.0,", "\"default\": 1.0, \"default\": 1.0,", "'default'", "channels[0]")]
+    public void ADuplicateKey_IsRefusedWithItsField(string text, string replacement, params string[] expected)
+    {
+        Assert.Contains(text, Example);
+
+        var exception = Assert.Throws<InvalidDataException>(() => SplineAsset.Parse(Example.Replace(text, replacement), "a.spline"));
+
+        Assert.Contains("'a.spline'", exception.Message);
+        foreach (string part in expected)
+        {
+            Assert.Contains(part, exception.Message);
+        }
+    }
 }

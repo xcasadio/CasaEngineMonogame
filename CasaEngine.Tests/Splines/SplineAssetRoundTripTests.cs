@@ -186,4 +186,31 @@ public class SplineAssetRoundTripTests
             Directory.Delete(folder, recursive: true);
         }
     }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData(" ")]
+    public void AnAssetWithoutAName_IsNotSavedOverAGoodFile(string name)
+    {
+        string folder = Directory.CreateTempSubdirectory("casaengine-spline-save-").FullName;
+        string previousProjectPath = EngineEnvironment.ProjectPath;
+        try
+        {
+            EngineEnvironment.ProjectPath = folder;
+            string file = Path.Combine(folder, "patrol.spline");
+            File.WriteAllText(file, SplineAssetLoadTests.Example);
+            var asset = CreateFullAsset();
+            asset.Name = name;
+
+            Assert.Throws<InvalidOperationException>(() => EditorAssetWriterService.SaveAsset("patrol.spline", asset));
+
+            Assert.Equal(SplineAssetLoadTests.Example, File.ReadAllText(file));
+        }
+        finally
+        {
+            EngineEnvironment.ProjectPath = previousProjectPath;
+            Directory.Delete(folder, recursive: true);
+        }
+    }
 }

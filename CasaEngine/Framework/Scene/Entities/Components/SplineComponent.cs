@@ -15,7 +15,8 @@ namespace CasaEngine.Framework.Scene.Entities.Components;
 /// <see cref="RuntimeSpline"/> (ADR-0392).
 /// <para/>
 /// The points are in the local space of the component. A reader compares <see cref="Revision"/> once per update, and builds a
-/// preview while <see cref="IsEditing"/> is true, everything otherwise.
+/// preview while <see cref="IsEditing"/> is true, everything otherwise. After a preview it also builds everything once
+/// <see cref="IsEditing"/> is false, even if the revision did not move (<see cref="Splines.Spline"/>).
 /// </summary>
 [DisplayName("Spline")]
 public class SplineComponent : SceneComponent
@@ -238,7 +239,7 @@ public class SplineComponent : SceneComponent
         {
             ForgetBounds();
             MoveRevision();
-            SplineChanged?.Invoke(this, SplineChangeKind.Committed);
+            RaiseSplineChanged(SplineChangeKind.Committed);
         }
     }
 
@@ -264,7 +265,26 @@ public class SplineComponent : SceneComponent
     private void OnFollowedSplineChanged(Spline spline, SplineChangeKind kind)
     {
         MoveRevision();
-        SplineChanged?.Invoke(this, kind);
+        RaiseSplineChanged(kind);
+    }
+
+    // Every handler sees the change, as with Spline.Changed.
+    private void RaiseSplineChanged(SplineChangeKind kind)
+    {
+        var errors = new SplineHandlerErrors();
+        foreach (var handler in Delegate.EnumerateInvocationList(SplineChanged))
+        {
+            try
+            {
+                handler(this, kind);
+            }
+            catch (Exception exception)
+            {
+                errors.Add(exception);
+            }
+        }
+
+        errors.ThrowIfAny();
     }
 
     private void MoveRevision()
