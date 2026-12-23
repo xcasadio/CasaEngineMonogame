@@ -1,0 +1,357 @@
+using System.Reflection;
+using System.Runtime.CompilerServices;
+using CasaEngine.Core.Logging;
+using CasaEngine.Framework.Assets;
+using CasaEngine.Framework.Configuration.Project;
+using CasaEngine.Framework.Scene.Entities.Components;
+
+namespace CasaEngine.Engine.Plugins;
+
+public enum PluginFailurePolicy
+{
+    /// <summary>Try every plugin, then throw a <see cref="PluginLoadException"/> with all the failures: a game never starts by halves.</summary>
+    Throw,
+
+    /// <summary>Log the failures and keep the plugins that work: the editor opens the project so that it can be repaired.</summary>
+    Continue,
+}
+
+/// <summary>
+/// Loads the runtime part of the enabled plugins of a project, then its gameplay assembly, in one load context, and stops them in
+/// reverse order (ADR-0393). A project without enabled plugin never comes here: see <see cref="AssemblyManager"/>.
+/// </summary>
+public sealed class PluginManager
+{
+    private readonly List<LoadedPlugin> _plugins = new();
+
+    // The started plugins, in load order; the gameplay assembly, when there is one, is the last.
+    private readonly List<LoadedPlugin> _started = new();
+    private PluginAssemblyHost _host;
+
+    public PluginFailurePolicy FailurePolicy { get; set; } = PluginFailurePolicy.Throw;
+
+    /// <summary>The plugins of the open project, in load order, then the disabled and the failed ones.</summary>
+    public IReadOnlyList<LoadedPlugin> Plugins => _plugins;
+
+    /// <summary>True in the editor: the modules are loaded in a context that can be unloaded.</summary>
+    internal bool IsCollectible { get; set; }
+
+    /// <summary>
+    /// Gives the file to load for a module: the editor validates the module and answers with a shadow copy. The manifest is null for
+    /// the gameplay assembly. An exception is a load failure of the plugin.
+    /// </summary>
+    internal Func<PluginManifest, string, string> PrepareModule { get; set; }
+
+    /// <summary>The context of the modules, where the editor loads the editor parts; null when no plugin is loaded.</summary>
+    internal PluginAssemblyHost Host => _host;
+
+    /// <summary>True when the settings have an enabled plugin, whether it can be loaded or not.</summary>
+    public static bool HasEnabledPlugin(ProjectSettings settings)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        return settings.Plugins.Exists(plugin => plugin.Enabled);
+    }
+
+    /// <summary>Stops the current plugins, then loads those of <paramref name="settings"/>.</summary>
+    /// <exception cref="PluginLoadException">A plugin failed and <see cref="FailurePolicy"/> is <see cref="PluginFailurePolicy.Throw"/>.</exception>
+    public void Load(ProjectSettings settings, string projectPath, IReadOnlyList<string> launchArguments = null)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        ArgumentNullException.ThrowIfNull(projectPath);
+
+        Unload();
+        _host = new PluginAssemblyHost(IsCollectible);
+
+        var failures = new List<PluginFailure>();
+        var plan = Plan(settings, projectPath, failures);
+        var gameplayModule = string.IsNullOrWhiteSpace(settings.GameplayDllName) ? null : Path.GetFileNameWithoutExtension(settings.GameplayDllName);
+        var pluginsByModule = plan.Plugins
+            .Where(manifest => manifest.Runtime != null)
+            .GroupBy(manifest => manifest.Runtime.AssemblyName, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(group => group.Key, group => group.First(), StringComparer.OrdinalIgnoreCase);
+
+        var position = 0;
+        foreach (var manifest in plan.Plugins)
+        {
+            var plugin = new LoadedPlugin(manifest.Id, manifest.DisplayName, manifest.Directory, LoadedPluginState.Loaded) { Manifest = manifest };
+            _plugins.Insert(position++, plugin);
+            var failure = FindFailedDependency(manifest)
+                ?? Start(plugin, new PluginContext(launchArguments ?? Array.Empty<string>(), projectPath, manifest.Id, manifest.Directory), pluginsByModule, gameplayModule);
+            if (failure != null)
+            {
+                Report(plugin, failure, failures);
+            }
+        }
+
+        if (gameplayModule != null)
+        {
+            StartGameplayAssembly(settings.GameplayDllName, new PluginContext(launchArguments ?? Array.Empty<string>(), projectPath), failures);
+        }
+
+        if (failures.Count > 0 && FailurePolicy == PluginFailurePolicy.Throw)
+        {
+            Unload();
+            throw new PluginLoadException(failures);
+        }
+    }
+
+    /// <summary>
+    /// Stops the plugins in reverse order and forgets them. For each one: <see cref="IPluginWithShutdown.Shutdown"/>, then its
+    /// registrations. False when an unloadable context stays alive, which is also logged.
+    /// </summary>
+    public bool Unload()
+    {
+        StopAll();
+        var host = _host;
+        _host = null;
+        return host?.Unload() ?? true;
+    }
+
+    // In its own frame, so that no local of the caller keeps the load context alive.
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private void StopAll()
+    {
+        for (var i = _started.Count - 1; i >= 0; i--)
+        {
+            Stop(_started[i]);
+        }
+
+        _started.Clear();
+        _plugins.Clear();
+    }
+
+    private static void Stop(LoadedPlugin plugin)
+    {
+        plugin.Registrations?.Dispose();
+        plugin.Registrations = null;
+        if (plugin.RuntimeAssembly != null)
+        {
+            ElementFactory.UnregisterScriptAssembly(plugin.RuntimeAssembly);
+            plugin.RuntimeAssembly = null;
+        }
+    }
+
+    // Reads the manifests and lists the plugins that are not going to be started.
+    private PluginLoadPlan Plan(ProjectSettings settings, string projectPath, List<PluginFailure> failures)
+    {
+        var enabled = new List<PluginManifest>();
+        var disabledIds = new List<string>();
+        foreach (var reference in settings.Plugins)
+        {
+            var manifestPath = Path.GetFullPath(Path.Combine(projectPath, reference.Path));
+            var fallbackId = Path.GetFileNameWithoutExtension(manifestPath);
+            try
+            {
+                var manifest = PluginManifestReader.Read(manifestPath);
+                if (reference.Enabled)
+                {
+                    enabled.Add(manifest);
+                    continue;
+                }
+
+                disabledIds.Add(manifest.Id);
+                _plugins.Add(new LoadedPlugin(manifest.Id, manifest.DisplayName, manifest.Directory, LoadedPluginState.Disabled) { Manifest = manifest });
+            }
+            catch (Exception exception) when (exception is InvalidDataException or IOException or UnauthorizedAccessException)
+            {
+                var plugin = new LoadedPlugin(fallbackId, fallbackId, Path.GetDirectoryName(manifestPath), LoadedPluginState.Disabled);
+                _plugins.Add(plugin);
+                if (reference.Enabled)
+                {
+                    Report(plugin, new PluginFailure(fallbackId, PluginStage.Manifest, exception.Message, exception), failures);
+                }
+            }
+        }
+
+        var plan = PluginLoadPlan.Create(enabled, disabledIds);
+        foreach (var failure in plan.Failures)
+        {
+            var manifest = enabled.Last(candidate => string.Equals(candidate.Id, failure.PluginId, StringComparison.Ordinal));
+            var plugin = new LoadedPlugin(manifest.Id, manifest.DisplayName, manifest.Directory, LoadedPluginState.Failed) { Manifest = manifest };
+            _plugins.Add(plugin);
+            Report(plugin, failure, failures);
+        }
+
+        return plan;
+    }
+
+    private PluginFailure FindFailedDependency(PluginManifest manifest)
+    {
+        foreach (var dependency in manifest.Dependencies)
+        {
+            var plugin = _plugins.Find(candidate => candidate.State != LoadedPluginState.Disabled
+                && string.Equals(candidate.Id, dependency, StringComparison.OrdinalIgnoreCase));
+            if (plugin?.State == LoadedPluginState.Failed)
+            {
+                return new PluginFailure(manifest.Id, PluginStage.Dependency, $"its dependency '{plugin.Id}' failed.");
+            }
+        }
+
+        return null;
+    }
+
+    private PluginFailure Start(LoadedPlugin plugin, PluginContext context, Dictionary<string, PluginManifest> pluginsByModule, string gameplayModule)
+    {
+        var module = plugin.Manifest.Runtime;
+        if (module == null)
+        {
+            return null;
+        }
+
+        var stage = PluginStage.Load;
+        try
+        {
+            if (!File.Exists(module.AssemblyPath))
+            {
+                var hint = module.CsprojPath != null && File.Exists(module.CsprojPath)
+                    ? " Build it first, with File > Build Scripts in the editor."
+                    : string.Empty;
+                return new PluginFailure(plugin.Id, stage, $"assembly not found: '{module.AssemblyPath}'.{hint}");
+            }
+
+            if (FindForbiddenReference(plugin.Manifest, pluginsByModule, gameplayModule) is { } problem)
+            {
+                return new PluginFailure(plugin.Id, PluginStage.Dependency, problem);
+            }
+
+            var assembly = _host.Load(PrepareModule?.Invoke(plugin.Manifest, module.AssemblyPath) ?? module.AssemblyPath);
+
+            // Before the registration: an assembly with missing types would break the resolution of every component.
+            stage = PluginStage.Types;
+            var types = assembly.GetTypes();
+            var pluginTypes = Array.FindAll(types, IsPluginType);
+            if (pluginTypes.Length > 1)
+            {
+                return new PluginFailure(plugin.Id, stage,
+                    $"'{module.AssemblyName}' has several implementations of IPlugin: {string.Join(", ", pluginTypes.Select(type => type.FullName))}.");
+            }
+
+            WarnAboutTakenComponentNames(plugin.Id, types);
+            Register(plugin, assembly, context);
+
+            stage = PluginStage.Initialize;
+            if (pluginTypes.Length == 1)
+            {
+                AssemblyManager.InitializePlugin((IPlugin)Activator.CreateInstance(pluginTypes[0]), context);
+            }
+
+            Logs.WriteInfo($"Plugin loaded: {plugin.Id} ({module.AssemblyPath})");
+            return null;
+        }
+        catch (Exception exception)
+        {
+            StopFailed(plugin);
+            return new PluginFailure(plugin.Id, stage, Describe(exception), Unwrap(exception));
+        }
+    }
+
+    // Same rules as AssemblyManager for the content of the assembly: the first implementation of IPlugin, a warning when there is none.
+    private void StartGameplayAssembly(string fileName, PluginContext context, List<PluginFailure> failures)
+    {
+        var fullPath = Path.GetFullPath(Path.Combine(context.ProjectPath, fileName));
+        if (!File.Exists(fullPath))
+        {
+            Logs.WriteError($"Gameplay assembly not found: {fullPath}");
+            return;
+        }
+
+        var gameplay = new LoadedPlugin(fileName, fileName, Path.GetDirectoryName(fullPath), LoadedPluginState.Loaded);
+        var stage = PluginStage.Load;
+        try
+        {
+            var assembly = _host.Load(PrepareModule?.Invoke(null, fullPath) ?? fullPath);
+            stage = PluginStage.Types;
+            var types = assembly.GetTypes();
+            WarnAboutTakenComponentNames(fileName, types);
+            Register(gameplay, assembly, context);
+
+            stage = PluginStage.Initialize;
+            var pluginType = Array.Find(types, type => typeof(IPlugin).IsAssignableFrom(type) && !type.IsInterface);
+            if (pluginType == null)
+            {
+                Logs.WriteWarning($"Gameplay assembly '{fileName}' contains no IPlugin implementation.");
+                return;
+            }
+
+            AssemblyManager.InitializePlugin((IPlugin)Activator.CreateInstance(pluginType), context);
+        }
+        catch (Exception exception)
+        {
+            StopFailed(gameplay);
+            Report(gameplay, new PluginFailure(fileName, stage, Describe(exception), Unwrap(exception)), failures);
+        }
+    }
+
+    private void Register(LoadedPlugin plugin, Assembly assembly, PluginContext context)
+    {
+        ElementFactory.RegisterScriptAssembly(assembly);
+        plugin.RuntimeAssembly = assembly;
+        plugin.Registrations = context.Registrations;
+        _started.Add(plugin);
+    }
+
+    private void StopFailed(LoadedPlugin plugin)
+    {
+        Stop(plugin);
+        _started.Remove(plugin);
+    }
+
+    // Loading would succeed or not depending on the order of the project, or on a copy of the other module beside this one.
+    private static string FindForbiddenReference(PluginManifest manifest, Dictionary<string, PluginManifest> pluginsByModule, string gameplayModule)
+    {
+        foreach (var reference in PluginAssemblyReferences.Read(manifest.Runtime.AssemblyPath))
+        {
+            if (pluginsByModule.TryGetValue(reference, out var owner)
+                && !ReferenceEquals(owner, manifest)
+                && !manifest.Dependencies.Contains(owner.Id, StringComparer.OrdinalIgnoreCase))
+            {
+                return $"'{manifest.Runtime.AssemblyName}' references '{reference}' of plugin '{owner.Id}', which is not in its Dependencies.";
+            }
+
+            if (string.Equals(reference, gameplayModule, StringComparison.OrdinalIgnoreCase))
+            {
+                return $"'{manifest.Runtime.AssemblyName}' references the gameplay assembly '{reference}', which is loaded after the plugins.";
+            }
+        }
+
+        return null;
+    }
+
+    private static bool IsPluginType(Type type)
+        => type is { IsClass: true, IsAbstract: false, IsGenericTypeDefinition: false } && typeof(IPlugin).IsAssignableFrom(type);
+
+    private static void WarnAboutTakenComponentNames(string pluginId, Type[] types)
+    {
+        foreach (var type in types)
+        {
+            if (type is { IsClass: true, IsAbstract: false } && type.IsSubclassOf(typeof(EntityComponent))
+                && ElementFactory.FindTypeBySimpleName(type.Name) is { } kept && kept != type)
+            {
+                Logs.WriteWarning(
+                    $"Plugin '{pluginId}': the component name '{type.Name}' is already taken. '{kept.AssemblyQualifiedName}' is kept, '{type.AssemblyQualifiedName}' cannot be found by name.");
+            }
+        }
+    }
+
+    private static void Report(LoadedPlugin plugin, PluginFailure failure, List<PluginFailure> failures)
+    {
+        plugin.State = LoadedPluginState.Failed;
+        plugin.Error = failure;
+        failures.Add(failure);
+        Logs.WriteError(failure.Exception == null ? failure.ToString() : $"{failure}{System.Environment.NewLine}{failure.Exception}");
+    }
+
+    private static Exception Unwrap(Exception exception)
+        => exception is TargetInvocationException { InnerException: { } inner } ? inner : exception;
+
+    private static string Describe(Exception exception)
+    {
+        if (Unwrap(exception) is not ReflectionTypeLoadException types)
+        {
+            return Unwrap(exception).Message;
+        }
+
+        var causes = types.LoaderExceptions.Where(cause => cause != null).Select(cause => cause.Message).Distinct();
+        return "some of its types cannot be loaded: " + string.Join(" ", causes);
+    }
+}

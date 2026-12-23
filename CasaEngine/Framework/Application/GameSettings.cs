@@ -9,6 +9,9 @@ public static class GameSettings
 {
     public static ProjectSettings ProjectSettings { get; } = new();
     public static AssemblyManager AssemblyManager { get; } = new();
+
+    /// <summary>The plugins of the project (ADR-0393). Loads nothing for a project without enabled plugin.</summary>
+    public static PluginManager PluginManager { get; } = new();
     public static GraphicsSettings GraphicsSettings { get; } = new();
     public static PhysicsEngineSettings PhysicsEngineSettings { get; } = new();
 

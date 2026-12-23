@@ -101,16 +101,22 @@ public class AssemblyManager
     // unregisters by itself: the manager then registers nothing and keeps no reference.
     private void RegisterScriptAssembly(Assembly gamePlayAssembly)
     {
-        if (_registeredAssembly != null)
-        {
-            ElementFactory.UnregisterScriptAssembly(_registeredAssembly);
-            _registeredAssembly = null;
-        }
+        UnregisterScriptAssembly();
 
         if (AssemblyLoader == DefaultAssemblyLoader)
         {
             ElementFactory.RegisterScriptAssembly(gamePlayAssembly);
             _registeredAssembly = gamePlayAssembly;
+        }
+    }
+
+    /// <summary>Forgets the assembly this manager registered: the next project loads its code through the plugin manager.</summary>
+    internal void UnregisterScriptAssembly()
+    {
+        if (_registeredAssembly != null)
+        {
+            ElementFactory.UnregisterScriptAssembly(_registeredAssembly);
+            _registeredAssembly = null;
         }
     }
 }
