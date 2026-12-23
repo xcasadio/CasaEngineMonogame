@@ -1,0 +1,237 @@
+using CasaEngine.Framework.Rendering.Models;
+using CasaEngine.Framework.Scene.CameraOcclusion;
+using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
+using Xunit;
+
+namespace CasaEngine.Tests.Scene;
+
+/// <summary>The geometry of the camera occluders (ADR-0394 D5 to D7): camera volume, segment, boxes and triangles.</summary>
+public sealed class CameraOcclusionGeometryTests
+{
+    private const float PlateHeight = 9f;
+    private const float NearPlane = 0.1f;
+
+    // A horizontal plate 1 x 5 units at a height of 9, face up: the top of a beam.
+    private static StaticModelMesh CreatePlate(float y = PlateHeight, float x0 = 0f, float x1 = 1f, float z0 = 0f, float z1 = 5f)
+    {
+        var mesh = new StaticModelMesh();
+        mesh.SetData(
+            new[]
+            {
+                Vertex(x0, y, z0), Vertex(x1, y, z0), Vertex(x1, y, z1), Vertex(x0, y, z1),
+            },
+            new uint[] { 0, 2, 1, 0, 3, 2 });
+        return mesh;
+    }
+
+    // An L piece: the plate, and a vertical post far from it. Its box holds much empty space.
+    private static StaticModelMesh CreateLPiece()
+    {
+        var mesh = new StaticModelMesh();
+        mesh.SetData(
+            new[]
+            {
+                Vertex(0f, 9f, 0f), Vertex(1f, 9f, 0f), Vertex(1f, 9f, 5f), Vertex(0f, 9f, 5f),
+                Vertex(5f, 0f, 0f), Vertex(5f, 9f, 0f), Vertex(5f, 9f, 1f), Vertex(5f, 0f, 1f),
+            },
+            new uint[] { 0, 2, 1, 0, 3, 2, 4, 5, 6, 4, 6, 7 });
+        return mesh;
+    }
+
+    private static VertexPositionNormalTexture Vertex(float x, float y, float z) => new(new Vector3(x, y, z), Vector3.Up, Vector2.Zero);
+
+    private static Matrix CreateProjection() => Matrix.CreatePerspectiveFieldOfView(MathHelper.PiOver4, 4f / 3f, NearPlane, 1000f);
+
+    private static CameraOcclusionProbe CreateProbe(Vector3 eye, Vector3 target, float clearance = 0.5f)
+    {
+        bool hasSegment = CameraOcclusionGeometry.TryShortenSegment(eye, target, clearance, out Vector3 end);
+        float radius = CameraOcclusionGeometry.NearPlaneCornerDistance(CreateProjection());
+        return new CameraOcclusionProbe(hasSegment, eye, end, true, eye, radius);
+    }
+
+    [Fact]
+    public void TheCameraVolume_ReachesTheCornersOfTheNearPlane()
+    {
+        float radius = CameraOcclusionGeometry.NearPlaneCornerDistance(CreateProjection());
+
+        float halfHeight = NearPlane * MathF.Tan(MathHelper.PiOver4 / 2f);
+        float halfWidth = halfHeight * 4f / 3f;
+        float expected = MathF.Sqrt(NearPlane * NearPlane + halfHeight * halfHeight + halfWidth * halfWidth);
+        Assert.Equal(expected, radius, 4);
+    }
+
+    [Fact]
+    public void AnOffCentreProjection_ReachesItsFarthestCorner()
+    {
+        Matrix projection = Matrix.CreatePerspectiveOffCenter(-0.02f, 0.18f, -0.05f, 0.05f, NearPlane, 1000f);
+
+        float radius = CameraOcclusionGeometry.NearPlaneCornerDistance(projection);
+
+        float expected = new Vector3(0.18f, 0.05f, NearPlane).Length();
+        Assert.Equal(expected, radius, 4);
+    }
+
+    [Fact]
+    public void TheSegment_IsShortenedAtTheAimedPoint_AlongItself()
+    {
+        Assert.True(CameraOcclusionGeometry.TryShortenSegment(Vector3.Zero, new Vector3(0f, 0f, 10f), 0.5f, out Vector3 end));
+        Assert.Equal(new Vector3(0f, 0f, 9.5f), end);
+
+        Assert.False(CameraOcclusionGeometry.TryShortenSegment(Vector3.Zero, new Vector3(0f, 0f, 0.4f), 0.5f, out _));
+        Assert.False(CameraOcclusionGeometry.TryShortenSegment(Vector3.One, Vector3.One, 0f, out _));
+    }
+
+    [Fact]
+    public void TheEyeThatRisesThroughThePlate_IsSeenAtThePassWhereItCrossesThePlane()
+    {
+        // The case of the request, in neutral numbers: the eye rises at the plumb of the plate from 0.31 below its plane to
+        // 0.05 above it, aiming at a target below and beside the plate.
+        StaticModelMesh plate = CreatePlate();
+        var target = new Vector3(3f, 1f, 2.5f);
+        int tests = 0;
+
+        CameraOcclusionHit below = CameraOcclusionGeometry.TestStaticMesh(
+            CreateProbe(new Vector3(0.5f, PlateHeight - 0.31f, 2.5f), target), plate, Matrix.Identity, true, ref tests);
+        CameraOcclusionHit above = CameraOcclusionGeometry.TestStaticMesh(
+            CreateProbe(new Vector3(0.5f, PlateHeight + 0.05f, 2.5f), target), plate, Matrix.Identity, true, ref tests);
+        CameraOcclusionHit higher = CameraOcclusionGeometry.TestStaticMesh(
+            CreateProbe(new Vector3(0.5f, PlateHeight + 1.5f, 2.5f), target), plate, Matrix.Identity, true, ref tests);
+
+        Assert.Equal(CameraOcclusionHit.None, below);
+        Assert.Equal(CameraOcclusionHit.Segment | CameraOcclusionHit.CameraVolume, above);
+        Assert.Equal(CameraOcclusionHit.Segment, higher);
+        Assert.True(tests > 0);
+    }
+
+    [Fact]
+    public void ALowerBeamBesideTheSegment_IsNotTouched()
+    {
+        StaticModelMesh lower = CreatePlate(y: 6f, x0: 3f, x1: 4f);
+        int tests = 0;
+
+        CameraOcclusionHit hit = CameraOcclusionGeometry.TestStaticMesh(
+            CreateProbe(new Vector3(0.5f, PlateHeight + 0.05f, 2.5f), new Vector3(3f, 1f, 2.5f)), lower, Matrix.Identity, true, ref tests);
+
+        Assert.Equal(CameraOcclusionHit.None, hit);
+    }
+
+    [Fact]
+    public void TheBoxes_GiveWayMoreOftenThanTheTriangles()
+    {
+        StaticModelMesh piece = CreateLPiece();
+        var probe = new CameraOcclusionProbe(true, new Vector3(3f, 4f, -1f), new Vector3(3f, 4f, 6f), false, Vector3.Zero, 0f);
+        int tests = 0;
+
+        CameraOcclusionHit bounds = CameraOcclusionGeometry.TestStaticMesh(probe, piece, Matrix.Identity, false, ref tests);
+        Assert.Equal(0, tests);
+        CameraOcclusionHit triangles = CameraOcclusionGeometry.TestStaticMesh(probe, piece, Matrix.Identity, true, ref tests);
+
+        Assert.Equal(CameraOcclusionHit.Segment, bounds);
+        Assert.Equal(CameraOcclusionHit.None, triangles);
+        Assert.Equal(4, tests);
+    }
+
+    [Fact]
+    public void ASegmentParallelToTheFace_OrStoppingShortOfIt_DoesNotTouchIt()
+    {
+        StaticModelMesh plate = CreatePlate();
+        int tests = 0;
+
+        var parallel = new CameraOcclusionProbe(true, new Vector3(-1f, 8f, 2f), new Vector3(3f, 8f, 2f), false, Vector3.Zero, 0f);
+        var short_ = new CameraOcclusionProbe(true, new Vector3(0.5f, 10f, 2f), new Vector3(0.5f, 9.01f, 2f), false, Vector3.Zero, 0f);
+        var onTheFace = new CameraOcclusionProbe(true, new Vector3(0.5f, 10f, 2f), new Vector3(0.5f, 9f, 2f), false, Vector3.Zero, 0f);
+
+        Assert.Equal(CameraOcclusionHit.None, CameraOcclusionGeometry.TestStaticMesh(parallel, plate, Matrix.Identity, true, ref tests));
+        Assert.Equal(CameraOcclusionHit.None, CameraOcclusionGeometry.TestStaticMesh(short_, plate, Matrix.Identity, true, ref tests));
+        Assert.Equal(CameraOcclusionHit.Segment, CameraOcclusionGeometry.TestStaticMesh(onTheFace, plate, Matrix.Identity, true, ref tests));
+    }
+
+    [Fact]
+    public void TheTriangleTest_HitsFromEitherSide()
+    {
+        var a = new Vector3(0f, 0f, 0f);
+        var b = new Vector3(1f, 0f, 0f);
+        var c = new Vector3(0f, 0f, 1f);
+
+        Assert.True(CameraOcclusionGeometry.SegmentIntersectsTriangle(new Vector3(0.2f, 1f, 0.2f), new Vector3(0.2f, -1f, 0.2f), a, b, c));
+        Assert.True(CameraOcclusionGeometry.SegmentIntersectsTriangle(new Vector3(0.2f, -1f, 0.2f), new Vector3(0.2f, 1f, 0.2f), a, b, c));
+        Assert.False(CameraOcclusionGeometry.SegmentIntersectsTriangle(new Vector3(0.8f, 1f, 0.8f), new Vector3(0.8f, -1f, 0.8f), a, b, c));
+    }
+
+    [Theory]
+    [InlineData(0.5f, 1f, 0.5f, 1f)]
+    [InlineData(-1f, 0f, -1f, 2f)]
+    [InlineData(2f, 0f, 0f, 1f)]
+    [InlineData(0.25f, 0f, 0.25f, 0f)]
+    public void TheDistanceToATriangle_IsThatOfItsClosestPoint(float x, float y, float z, float expectedSquared)
+    {
+        float distance = CameraOcclusionGeometry.DistanceSquaredToTriangle(new Vector3(x, y, z), Vector3.Zero, Vector3.UnitX, Vector3.UnitZ);
+
+        Assert.Equal(expectedSquared, distance, 5);
+    }
+
+    [Fact]
+    public void ANonUniformScale_IsHonouredByTheLocalTest()
+    {
+        // A unit plate drawn 2 wide and 10 deep, at a height of 9: the world segment crosses it beyond the unit size.
+        StaticModelMesh plate = CreatePlate(y: 0f, x0: 0f, x1: 1f, z0: 0f, z1: 1f);
+        Matrix world = Matrix.CreateScale(2f, 1f, 10f) * Matrix.CreateTranslation(0f, PlateHeight, 0f);
+        int tests = 0;
+
+        var across = new CameraOcclusionProbe(true, new Vector3(1.5f, 10f, 8f), new Vector3(1.5f, 8f, 8f), false, Vector3.Zero, 0f);
+        var beside = new CameraOcclusionProbe(true, new Vector3(2.5f, 10f, 8f), new Vector3(2.5f, 8f, 8f), false, Vector3.Zero, 0f);
+        var sphere = new CameraOcclusionProbe(false, Vector3.Zero, Vector3.Zero, true, new Vector3(1.5f, PlateHeight + 0.3f, 8f), 0.4f);
+
+        Assert.Equal(CameraOcclusionHit.Segment, CameraOcclusionGeometry.TestStaticMesh(across, plate, world, true, ref tests));
+        Assert.Equal(CameraOcclusionHit.None, CameraOcclusionGeometry.TestStaticMesh(beside, plate, world, true, ref tests));
+        Assert.Equal(CameraOcclusionHit.CameraVolume, CameraOcclusionGeometry.TestStaticMesh(sphere, plate, world, true, ref tests));
+    }
+
+    [Fact]
+    public void AWorldBox_IsTestedByTheSegmentAndTheSphere()
+    {
+        var box = new BoundingBox(new Vector3(0f, 0f, 0f), new Vector3(1f, 2f, 1f));
+
+        var segment = new CameraOcclusionProbe(true, new Vector3(-1f, 1f, 0.5f), new Vector3(2f, 1f, 0.5f), false, Vector3.Zero, 0f);
+        var sphere = new CameraOcclusionProbe(false, Vector3.Zero, Vector3.Zero, true, new Vector3(1.05f, 1f, 0.5f), 0.1f);
+        var far = new CameraOcclusionProbe(true, new Vector3(-1f, 3f, 0.5f), new Vector3(2f, 3f, 0.5f), true, new Vector3(3f, 3f, 3f), 0.1f);
+
+        Assert.Equal(CameraOcclusionHit.Segment, CameraOcclusionGeometry.TestWorldBox(segment, box));
+        Assert.Equal(CameraOcclusionHit.CameraVolume, CameraOcclusionGeometry.TestWorldBox(sphere, box));
+        Assert.Equal(CameraOcclusionHit.None, CameraOcclusionGeometry.TestWorldBox(far, box));
+    }
+
+    [Fact]
+    public void AMeshThatIsNotATriangleList_StaysWithItsBox()
+    {
+        StaticModelMesh piece = CreateLPiece();
+        piece.PrimitiveType = PrimitiveType.TriangleStrip;
+        var probe = new CameraOcclusionProbe(true, new Vector3(3f, 4f, -1f), new Vector3(3f, 4f, 6f), false, Vector3.Zero, 0f);
+        int tests = 0;
+
+        Assert.Equal(CameraOcclusionHit.Segment, CameraOcclusionGeometry.TestStaticMesh(probe, piece, Matrix.Identity, true, ref tests));
+        Assert.Equal(0, tests);
+    }
+
+    [Fact]
+    public void TheTriangleLoop_AllocatesNothing()
+    {
+        StaticModelMesh piece = CreateLPiece();
+        var probe = new CameraOcclusionProbe(true, new Vector3(3f, 4f, -1f), new Vector3(3f, 4f, 6f), true, new Vector3(3f, 4f, 2f), 0.2f);
+        int tests = 0;
+        CameraOcclusionGeometry.TestStaticMesh(probe, piece, Matrix.Identity, true, ref tests);
+        CameraOcclusionGeometry.NearPlaneCornerDistance(CreateProjection());
+
+        long before = AllocationWindow.Start();
+        for (int index = 0; index < 200; index++)
+        {
+            CameraOcclusionGeometry.TestStaticMesh(probe, piece, Matrix.Identity, true, ref tests);
+            CameraOcclusionGeometry.NearPlaneCornerDistance(CreateProjection());
+        }
+
+        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        Assert.Equal(0, allocated);
+    }
+}

@@ -162,7 +162,7 @@ Vérification indépendante du plan (`5936bbed6`), verdict **APPROVE avec réser
   - Constaté : `EditorEntityJsonSerializer` écrit toutes les clés marquées, défauts compris ; une clé absente se lit au défaut, sans avertissement. Une valeur lue avant que le composant ait son entité (fichier édité à la main) est signalée une fois, quand le composant rejoint un monde.
   - `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Editor.MonoGame.sln` : 0 erreur, aucun avertissement dans les fichiers du chantier. `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj` : 15 192 réussis sur 15 192 ; `CameraOccluderComponentTests` et `CameraOcclusionGeometryTests` : 27 sur 27.
 
-### ⏳ T1.2 — Géométrie du test
+### ✅ T1.2 — Géométrie du test
 
 - Objectif : fonctions pures, sans allocation, de P5, P6 et P7 : rayon du volume depuis une projection, segment raccourci, segment contre boîte locale, sphère contre boîte (rayon prudent), segment contre triangle (deux faces), sphère contre triangle, boucle sur les triangles d'une `TriangleList` d'un `StaticModelMesh`.
 - Fichiers : `CasaEngine/Framework/Scene/CameraOcclusion/CameraOcclusionGeometry.cs` (nouveau), `CasaEngine.Tests/Scene/CameraOcclusionGeometryTests.cs` (nouveau).
@@ -171,6 +171,10 @@ Vérification indépendante du plan (`5936bbed6`), verdict **APPROVE avec réser
   2. Tests : cas limites (segment parallèle à une face, extrémité sur la face, segment nul, échelle non uniforme, projection décentrée) ; **cas de la demande reconstruit en nombres neutres** : un rectangle horizontal à hauteur h, l'œil qui monte de h − 0,31 à h + 0,05 à l'aplomb, la cible plus haut et à côté : le segment coupe la face à partir de la passe où l'œil passe le plan, et la sphère (plan proche 0,1) touche la face aux passes où l'œil est à moins de r ; une poutre voisine plus basse, hors du segment, ne touche pas ; test des boîtes plus large que celui des triangles sur une pièce en L. Test d'allocation nulle de la boucle des triangles.
 - Validation : tests du lot.
 - Commit : `feat(scene): add camera occlusion geometry tests`
+- Note de validation (2026-12-23) :
+  - `CameraOcclusionGeometry` : rayon du volume par l'inverse de la projection (coins du plan proche à z = 0 du clip), segment raccourci le long de lui-même, dalles contre la boîte locale, Möller–Trumbore à deux faces, point le plus proche d'un triangle, et `TestStaticMesh` qui passe le segment et le centre de la sphère dans l'espace local par l'inverse de la matrice dessinée. Le rayon de la sphère y est divisé par la plus petite échelle de la matrice (soit multiplié par la plus grande échelle de l'inverse) : le test local ne manque rien de ce que touche la sphère du monde. Triangles seulement pour une `TriangleList` dont la boîte est touchée ; sortie dès que les deux tests ont touché.
+  - Cas de la demande en nombres neutres (plaque à 9, œil 0,31 dessous : rien ; 0,05 dessus : segment et volume ; 1,5 dessus : segment), poutre voisine plus basse non touchée, pièce en L (boîte touchée, triangles non ; 4 triangles testés), cas limites, échelle non uniforme, `TriangleStrip` gardé à la boîte, allocation nulle de la boucle des triangles.
+  - Tests du lot : 27 sur 27 avec ceux de T1.1 ; suite complète 15 192 sur 15 192 sur le même arbre (voir T1.1) ; builds des deux solutions sans erreur.
 
 ### ⏳ T1.3 — Système du monde, point visé, état par vue
 
