@@ -47,7 +47,7 @@ Living tracker of the documentation of CasaEngine: one row per system, updated i
 | S31 | Content Browser | `content-browser` | in use | n/a | missing | n/a | n/a |  | — | none | [review](audits/retrodoc-review-content-browser.md) | — | — |
 | S32 | Remote control and automation | `remote-control-and-automation` | in use | n/a | incomplete | missing | n/a |  | — | suspected | [review](audits/retrodoc-review-remote-control-and-automation.md) | — | — |
 | S33 | Demos and sample projects | `demos-and-samples` | unverified | incomplete | n/a | n/a | n/a |  | — | established | [review](audits/retrodoc-review-demos-and-samples.md) | — | demos built by the baseline build, none launched |
-| S34 | Repository tooling | `repo-tooling` | in use | missing | n/a | n/a | n/a |  | — | none | [review](audits/retrodoc-review-repo-tooling.md) | — | — |
+| S34 | Repository tooling | `repo-tooling` | in use | n/a | n/a | n/a | n/a |  | — | none | [review](audits/retrodoc-review-repo-tooling.md) | — | — |
 
 S27 and S34 are reviewed for PSX imitations and duplicates only; they receive no guide.
 
