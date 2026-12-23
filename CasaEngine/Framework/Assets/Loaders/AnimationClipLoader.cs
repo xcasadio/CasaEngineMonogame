@@ -61,8 +61,9 @@ public sealed class AnimationClipLoader : IAssetLoader
     }
 
     /// <summary>
-    /// Acquires each distinct <c>.sound</c> the events of the clip cite. A sound that cannot be loaded is logged once
-    /// here and left out: its events stay signalled and play nothing (ADR-0408).
+    /// Acquires each distinct <c>.sound</c> the events of the clip cite, the default sound and the sounds of the
+    /// <c>surfaces</c> (ADR-0418). A sound that cannot be loaded is logged once here and left out: its events stay
+    /// signalled and play nothing (ADR-0408).
     /// </summary>
     private static Dictionary<Guid, AssetHandle<SoundAsset>> AcquireEventSounds(
         AnimationClipAsset animationClipAsset,
@@ -74,24 +75,45 @@ public sealed class AnimationClipLoader : IAssetLoader
         for (var eventIndex = 0; eventIndex < animationClipAsset.Events.Count; eventIndex++)
         {
             var animationEvent = animationClipAsset.Events[eventIndex];
-            var soundAssetId = animationEvent.Sound?.SoundAssetId ?? Guid.Empty;
-            if (soundAssetId == Guid.Empty || soundHolds.ContainsKey(soundAssetId) || failedSoundIds.Contains(soundAssetId))
+            var sound = animationEvent.Sound;
+            if (sound == null)
             {
                 continue;
             }
 
-            try
+            AcquireEventSound(sound.SoundAssetId, animationEvent.EventName, fileName, assetContentManager, soundHolds, failedSoundIds);
+            var surfaces = sound.Surfaces;
+            for (var surfaceIndex = 0; surfaceIndex < (surfaces?.Count ?? 0); surfaceIndex++)
             {
-                soundHolds.Add(soundAssetId, assetContentManager.Acquire<SoundAsset>(soundAssetId));
-            }
-            catch (Exception exception)
-            {
-                failedSoundIds.Add(soundAssetId);
-                Logs.WriteError(
-                    $"[AnimationClipLoader] Animation clip '{fileName}', event '{animationEvent.EventName}': cannot load sound asset '{soundAssetId}', the event plays no sound. {exception.Message}");
+                AcquireEventSound(surfaces[surfaceIndex]?.SoundAssetId ?? Guid.Empty, animationEvent.EventName, fileName, assetContentManager, soundHolds, failedSoundIds);
             }
         }
 
         return soundHolds;
+    }
+
+    private static void AcquireEventSound(
+        Guid soundAssetId,
+        string eventName,
+        string fileName,
+        AssetContentManager assetContentManager,
+        Dictionary<Guid, AssetHandle<SoundAsset>> soundHolds,
+        HashSet<Guid> failedSoundIds)
+    {
+        if (soundAssetId == Guid.Empty || soundHolds.ContainsKey(soundAssetId) || failedSoundIds.Contains(soundAssetId))
+        {
+            return;
+        }
+
+        try
+        {
+            soundHolds.Add(soundAssetId, assetContentManager.Acquire<SoundAsset>(soundAssetId));
+        }
+        catch (Exception exception)
+        {
+            failedSoundIds.Add(soundAssetId);
+            Logs.WriteError(
+                $"[AnimationClipLoader] Animation clip '{fileName}', event '{eventName}': cannot load sound asset '{soundAssetId}', the event plays nothing where it would play it. {exception.Message}");
+        }
     }
 }
