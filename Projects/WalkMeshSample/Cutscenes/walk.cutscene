@@ -1,0 +1,201 @@
+{
+  "id": "7a1f0028-5c3e-4b6d-9a20-0000000f7f00",
+  "name": "walk-cutscene",
+  "type": "CutsceneAsset",
+  "version": 1,
+  "schema_version": 1,
+  "root_action": {
+    "type": "FollowPath",
+    "entity": "player",
+    "points": [
+      {
+        "time": 0.0,
+        "position": {
+          "x": -6.5,
+          "y": -3.0,
+          "z": 0.4
+        }
+      },
+      {
+        "time": 0.5,
+        "position": {
+          "x": -5.5,
+          "y": -3.0,
+          "z": 0.4
+        },
+        "event": {
+          "name": "step",
+          "payload": "left"
+        }
+      },
+      {
+        "time": 1.0,
+        "position": {
+          "x": -4.5,
+          "y": -3.0,
+          "z": 0.4
+        },
+        "event": {
+          "name": "step",
+          "payload": "right"
+        }
+      },
+      {
+        "time": 1.5,
+        "position": {
+          "x": -3.5,
+          "y": -3.0,
+          "z": 0.4
+        },
+        "event": {
+          "name": "step",
+          "payload": "left"
+        }
+      },
+      {
+        "time": 2.0,
+        "position": {
+          "x": -2.5,
+          "y": -3.0,
+          "z": 0.4
+        },
+        "event": {
+          "name": "step",
+          "payload": "right"
+        }
+      },
+      {
+        "time": 2.5,
+        "position": {
+          "x": -1.5,
+          "y": -3.0,
+          "z": 0.4
+        },
+        "event": {
+          "name": "step",
+          "payload": "left"
+        }
+      },
+      {
+        "time": 3.0,
+        "position": {
+          "x": -0.5,
+          "y": -3.0,
+          "z": 0.4
+        },
+        "event": {
+          "name": "step",
+          "payload": "right"
+        }
+      },
+      {
+        "time": 3.5,
+        "position": {
+          "x": -0.5,
+          "y": -2.0,
+          "z": 0.4
+        },
+        "event": {
+          "name": "step",
+          "payload": "left"
+        }
+      },
+      {
+        "time": 4.0,
+        "position": {
+          "x": -0.5,
+          "y": -1.0,
+          "z": 0.4
+        },
+        "event": {
+          "name": "step",
+          "payload": "right"
+        }
+      },
+      {
+        "time": 4.5,
+        "position": {
+          "x": 0.0,
+          "y": 0.0,
+          "z": 0.4
+        },
+        "event": {
+          "name": "step",
+          "payload": "left"
+        }
+      },
+      {
+        "time": 5.0,
+        "position": {
+          "x": 1.0,
+          "y": 0.0,
+          "z": 0.9
+        },
+        "event": {
+          "name": "step",
+          "payload": "right"
+        }
+      },
+      {
+        "time": 5.5,
+        "position": {
+          "x": 2.0,
+          "y": 0.0,
+          "z": 1.4
+        },
+        "event": {
+          "name": "step",
+          "payload": "left"
+        }
+      },
+      {
+        "time": 6.0,
+        "position": {
+          "x": 3.0,
+          "y": 0.0,
+          "z": 1.9
+        },
+        "event": {
+          "name": "step",
+          "payload": "right"
+        }
+      },
+      {
+        "time": 6.5,
+        "position": {
+          "x": 4.0,
+          "y": 0.0,
+          "z": 2.4
+        },
+        "event": {
+          "name": "step",
+          "payload": "left"
+        }
+      },
+      {
+        "time": 7.0,
+        "position": {
+          "x": 5.0,
+          "y": 0.0,
+          "z": 2.4
+        },
+        "event": {
+          "name": "step",
+          "payload": "right"
+        }
+      },
+      {
+        "time": 7.5,
+        "position": {
+          "x": 6.0,
+          "y": 0.0,
+          "z": 2.4
+        },
+        "event": {
+          "name": "step",
+          "payload": "left"
+        }
+      }
+    ]
+  }
+}
