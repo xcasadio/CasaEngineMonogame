@@ -201,11 +201,12 @@ Les tâches 1.1 à 1.5 et 4.1 n'attendent donc aucun autre changement, et E2 les
   - Commit : `docs(adr): record the game instance and the two play modes`
   > Validation (2026-12-23) : 2026-12-23 : passage complet de `bash Tools/check-docs.sh --strict`, fait avec les documents de 8.2 : code de sortie 1, 15 `MISSING-DOC`, tous dans les plans de `add-project-plugins`, `add-spline-asset` et `add-viewport-component-handles`, qui citent des documents que ces changements n'ont pas encore écrits. Aucun écart dans les ADR ni dans l'index. Un premier passage avait été coupé après 30 minutes, sans résultat. Les deux ADR sont au statut Proposed.
 
-- [ ] ⏳ 8.2 Écrire `docs/engine/game-instance.md` (cycle de vie, vues, contrôleurs, écrans, arrêt, règle des champs statiques, limites). Mettre à jour `application-and-game-loop.md` (engine et architecture), `gameplay-possession.md`, `cameras-and-views.md`, `launch-arguments.md`, `demos-and-samples.md`, l'index et la ligne S01 du suivi.
+- [ ] 🧪 8.2 Écrire `docs/engine/game-instance.md` (cycle de vie, vues, contrôleurs, écrans, arrêt, règle des champs statiques, limites). Mettre à jour `application-and-game-loop.md` (engine et architecture), `gameplay-possession.md`, `cameras-and-views.md`, `launch-arguments.md`, `demos-and-samples.md`, l'index et la ligne S01 du suivi.
   - Dépend de : 1.5, 7.1, 8.1.
   - Fichiers : les documents cités, `docs/documentation-coverage.md`.
   - Validation : `bash Tools/check-docs.sh --strict` ; extraits identiques au code du sample ; agent `doc-verifier`.
   - Commit : `docs(engine): document the game instance`
+  > Validation (2026-12-23) : 2026-12-23 : même passage complet de `bash Tools/check-docs.sh --strict` que 8.1 : 15 écarts, aucun dans les documents de cette tâche (fins de ligne de `game-instance.md` remises en CRLF pendant le passage, texte inchangé). Extraits C# comparés au code du sample par script : identiques, à l'indentation près. Reste à faire : l'agent `doc-verifier`, non lancé, car les règles d'exécution interdisent les sous-agents ; il revient à l'orchestrateur. Les documents disent que l'éditeur ne crée pas encore la game instance : à revoir en 8.3, après le lot 5.
 
 - [ ] ⏳ 8.3 Mettre à jour `docs/editor/play-in-editor.md` (deux modes, options, affichage simulé, arrêt ; D1, D2, D4 et « No first screen » retirés des limites), `docs/architecture/play-in-editor-guide.md`, `docs/editor/editor-remote-control.md`, deux captures et le suivi.
   - Dépend de : 7.2, 8.2.
