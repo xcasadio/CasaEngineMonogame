@@ -1,8 +1,10 @@
 using System;
 using System.Drawing.Imaging;
 using System.IO;
+using System.Linq;
 using CasaEngine.Editor.ContentBrowser.Models;
 using CasaEngine.Editor.ContentBrowser.Services;
+using CasaEngine.Editor.Controls;
 using CasaEngine.EditorServices;
 using CasaEngine.Engine.Environment;
 using CasaEngine.Tests;
@@ -195,6 +197,120 @@ public sealed class FileOperationServiceTests : IDisposable
             EngineEnvironment.ProjectPath = previousProjectPath;
             Directory.Delete(externalDirectory, true);
         }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void UndoDelete_OntoRecreatedItem_IsRefusedAndKeepsBoth(bool isDirectory)
+    {
+        WithProject(() =>
+        {
+            string path = CreateItem("hero", isDirectory, "old");
+            string error = string.Empty;
+            _service.ErrorOccurred += message => error = message;
+            Assert.True(_service.TryDeleteOperation(new[] { path }, out var operation));
+            CreateItem("hero", isDirectory, "new");
+
+            Assert.False(operation.Undo(_service));
+
+            Assert.Equal("new", ReadItem(path, isDirectory));
+            Assert.Equal("old", ReadItem(Assert.Single(GetTrashedItems("hero")), isDirectory));
+            Assert.Contains(path, error);
+        });
+    }
+
+    [Fact]
+    public void UndoDelete_WithOneOccupiedDestination_RestoresNothing()
+    {
+        WithProject(() =>
+        {
+            string freePath = CreateItem("free.txt", false, "free");
+            string takenPath = CreateItem("taken.txt", false, "old");
+            Assert.True(_service.TryDeleteOperation(new[] { freePath, takenPath }, out var operation));
+            CreateItem("taken.txt", false, "new");
+
+            Assert.False(operation.Undo(_service));
+
+            Assert.False(File.Exists(freePath));
+            Assert.Single(GetTrashedItems("free.txt"));
+            Assert.Single(GetTrashedItems("taken.txt"));
+            Assert.Equal("new", File.ReadAllText(takenPath));
+        });
+    }
+
+    [Fact]
+    public void DeleteCommand_RedoAfterRefusedUndo_TouchesNoFileAndUndoCanSucceedLater()
+    {
+        WithProject(() =>
+        {
+            string path = CreateItem("hero.txt", false, "old");
+            Assert.True(_service.TryDeleteOperation(new[] { path }, out var operation));
+            var command = new ContentBrowserPanel.ExecutedContentBrowserCommand(
+                "Delete",
+                _service,
+                operation,
+                () => { },
+                () => { });
+            command.Execute();
+            CreateItem("hero.txt", false, "new");
+
+            command.Undo();
+            command.Execute();
+
+            Assert.Equal("new", File.ReadAllText(path));
+            Assert.Equal("old", File.ReadAllText(Assert.Single(GetTrashedItems("hero.txt"))));
+
+            File.Move(path, Path.Combine(_rootPath, "hero-new.txt"));
+            command.Undo();
+
+            Assert.Equal("old", File.ReadAllText(path));
+            Assert.Empty(GetTrashedItems("hero.txt"));
+        });
+    }
+
+    private void WithProject(Action test)
+    {
+        string? previousProjectPath = EngineEnvironment.ProjectPath;
+        try
+        {
+            EngineEnvironment.ProjectPath = _rootPath;
+            EditorAssetCatalogService.Clear();
+            _service.SetRoot(FileSystemScanner.ScanDirectory(_rootPath));
+            test();
+        }
+        finally
+        {
+            EditorAssetCatalogService.Clear();
+            EngineEnvironment.ProjectPath = previousProjectPath;
+        }
+    }
+
+    // A directory item carries its content in an inner file.
+    private string CreateItem(string name, bool isDirectory, string content)
+    {
+        string path = Path.Combine(_rootPath, name);
+        if (isDirectory)
+        {
+            Directory.CreateDirectory(path);
+        }
+
+        File.WriteAllText(isDirectory ? Path.Combine(path, "content.txt") : path, content);
+        return path;
+    }
+
+    private static string ReadItem(string path, bool isDirectory)
+        => File.ReadAllText(isDirectory ? Path.Combine(path, "content.txt") : path);
+
+    private string[] GetTrashedItems(string name)
+    {
+        string trashPath = Path.Combine(_rootPath, ".editor-trash", "content-browser");
+        return Directory.Exists(trashPath)
+            ? Directory.GetDirectories(trashPath)
+                .Select(directory => Path.Combine(directory, name))
+                .Where(candidate => File.Exists(candidate) || Directory.Exists(candidate))
+                .ToArray()
+            : Array.Empty<string>();
     }
 
     public void Dispose()

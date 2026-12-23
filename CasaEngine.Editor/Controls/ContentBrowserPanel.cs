@@ -127,13 +127,15 @@ public class ContentBrowserPanel
         public string RegisteredDimensionPath { get; set; }
     }
 
-    private sealed class ExecutedContentBrowserCommand : IEditorCommand
+    internal sealed class ExecutedContentBrowserCommand : IEditorCommand
     {
         private readonly FileOperationService _fileOperationService;
         private readonly ReversibleFileOperation _operation;
         private readonly Action _applyExecuteViewState;
         private readonly Action _applyUndoViewState;
         private bool _isInitialized;
+        // The history moves the entry even when the operation failed: a redo after a refused undo must not touch any file.
+        private bool _isApplied = true;
 
         public ExecutedContentBrowserCommand(
             string description,
@@ -166,16 +168,18 @@ public class ContentBrowserPanel
                 return;
             }
 
-            if (_operation.Redo(_fileOperationService))
+            if (!_isApplied && _operation.Redo(_fileOperationService))
             {
+                _isApplied = true;
                 _applyExecuteViewState();
             }
         }
 
         public void Undo()
         {
-            if (_operation.Undo(_fileOperationService))
+            if (_isApplied && _operation.Undo(_fileOperationService))
             {
+                _isApplied = false;
                 _applyUndoViewState();
             }
         }

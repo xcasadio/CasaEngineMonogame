@@ -64,7 +64,8 @@ public sealed class ContentBrowserTrashService
     {
         ArgumentNullException.ThrowIfNull(trashEntry);
 
-        if (!PathExists(trashEntry.StoragePath))
+        // A restore never replaces what now occupies the original path.
+        if (!PathExists(trashEntry.StoragePath) || PathExists(trashEntry.OriginalPath))
         {
             return false;
         }
@@ -75,9 +76,13 @@ public sealed class ContentBrowserTrashService
             Directory.CreateDirectory(parentDirectory);
         }
 
-        if (!TryMove(trashEntry.StoragePath, trashEntry.OriginalPath, trashEntry.IsDirectory))
+        if (trashEntry.IsDirectory)
         {
-            return false;
+            Directory.Move(trashEntry.StoragePath, trashEntry.OriginalPath);
+        }
+        else
+        {
+            File.Move(trashEntry.StoragePath, trashEntry.OriginalPath);
         }
 
         DeleteEmptyTrashDirectories(Path.GetDirectoryName(trashEntry.StoragePath));

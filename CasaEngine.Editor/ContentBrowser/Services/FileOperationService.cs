@@ -931,6 +931,22 @@ public sealed class FileOperationService : IDisposable
 
     private bool TryRestoreTrashEntries(IReadOnlyList<ContentBrowserTrashEntry> trashEntries)
     {
+        // Every destination is checked before the first move, so a refusal restores nothing.
+        var occupiedPaths = new List<string>();
+        for (int i = 0; i < trashEntries.Count; i++)
+        {
+            if (PathExists(trashEntries[i].OriginalPath))
+            {
+                occupiedPaths.Add(trashEntries[i].OriginalPath);
+            }
+        }
+
+        if (occupiedPaths.Count > 0)
+        {
+            ReportError($"Cannot restore items from the editor trash. Already exists:\n{string.Join("\n", occupiedPaths)}", null);
+            return false;
+        }
+
         try
         {
             using (SuspendWatcherNotifications())

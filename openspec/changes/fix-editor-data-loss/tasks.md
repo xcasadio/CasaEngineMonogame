@@ -72,10 +72,11 @@ Documents : « Docs » donne les pages à corriger dans le même commit, avec le
 
 ## 4. Fichiers et projets
 
-- [ ] ⏳ 4.1 S31-D2 : refuser une restauration sur une destination occupée (décision 10). Commit : `fix(content-browser): refuse to restore over an existing file`.
+- [x] ✅ 4.1 S31-D2 : refuser une restauration sur une destination occupée (décision 10). Commit : `fix(content-browser): refuse to restore over an existing file`.
   - Fichiers : `ContentBrowserTrashService.cs`, `FileOperationService.cs`, `ContentBrowserPanel.cs` (`ExecutedContentBrowserCommand`).
   - Test, dans `FileOperationServiceTests` : fichier puis dossier recréé, contenu intact après l'annulation, élément toujours dans la corbeille ; deux éléments dont un occupé, aucun restauré ; annulation refusée puis rétablissement, aucun fichier touché ; destination libérée, la nouvelle annulation réussit.
   - Docs : `docs/editor/content-browser.md:122` et `:226`.
+  - Échec avant correctif (2026-12-23) : 4 des 7 tests de `FileOperationServiceTests` rouges (fichier, dossier, deux éléments : annulation acceptée ; commande : le nouveau fichier part à la corbeille au rétablissement) ; 7/7 après.
 - [ ] ⏳ 4.2 S07-D14 : New Project refuse un dossier occupé (décision 11). Commit : `fix(editor): refuse to create a project over an existing one`.
   - Fichiers : `EditorProjectAuthoringService.cs`, `ProjectLauncherWindow.cs`, `GameEditor.cs` (`QueueProjectCreate`).
   - Test, dans `EditorProjectAuthoringServiceTests` : un cas par fichier témoin, et un projet d'un autre nom seul est accepté ; aucun octet du dossier ne change et le projet ouvert reste ouvert ; un dossier vide est accepté. À la main : le lanceur affiche le refus et reste ouvert.
