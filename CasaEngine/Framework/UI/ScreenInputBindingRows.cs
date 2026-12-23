@@ -95,7 +95,7 @@ internal sealed class ScreenInputBindingRows
 
         var setting = ReadSetting(data, context.UserSettings);
         var rows = ReadRows(data, window, context.UserSettings, setting, animations);
-        CheckTogether(asset, rows);
+        CheckTogether(asset, window, rows);
         return new ScreenInputBindingRows(context.UserSettings, setting, ReadImages(data, setting, rows[0].Image), rows, window, acceptsInput);
     }
 
@@ -104,6 +104,13 @@ internal sealed class ScreenInputBindingRows
 
     /// <summary>Remembers a cancel for the next <see cref="Update"/>. Only while <see cref="IsHolding"/>.</summary>
     public void RememberCancel() => _isCancelled = _acceptsInput();
+
+    /// <summary>Forgets what the player did since the last <see cref="Update"/>: a modal screen now freezes this one. A taken row stays taken.</summary>
+    public void ForgetInput()
+    {
+        _confirmed = null;
+        _isCancelled = false;
+    }
 
     /// <summary>
     /// Goes on with the exchange that plays, or acts on what the player confirmed or cancelled since the last call. Not inside the click: an exchange calls the game,
@@ -453,7 +460,7 @@ internal sealed class ScreenInputBindingRows
     /// Refuses the shapes that would make a row lie with no error: two rows on one element, one image or one animation, an element that a
     /// confirm would make do two things, a marker two owners would drive, and one that hides a row or its image with it.
     /// </summary>
-    private static void CheckTogether(UIScreenAsset asset, Row[] rows)
+    private static void CheckTogether(UIScreenAsset asset, MGWindow window, Row[] rows)
     {
         var elements = new HashSet<string>(StringComparer.Ordinal);
         var images = new HashSet<string>(StringComparer.Ordinal);
@@ -463,6 +470,7 @@ internal sealed class ScreenInputBindingRows
         foreach (var pair in asset.FocusMarkers)
         {
             markers.Add(pair.Marker);
+            CheckMarkerHidesNoRow(window, rows, pair.Marker, "'focus_markers'");
         }
 
         foreach (var selector in asset.Selectors)
@@ -472,6 +480,7 @@ internal sealed class ScreenInputBindingRows
             {
                 elements.Add(option.Button);
                 markers.Add(option.Marker);
+                CheckMarkerHidesNoRow(window, rows, option.Marker, $"the selector of '{selector.Element}'");
             }
         }
 
@@ -510,6 +519,23 @@ internal sealed class ScreenInputBindingRows
                 {
                     throw Refused($"{where}, which is or contains the button or the image of the row '{other.Element.Name}': hiding the marker would hide it too.");
                 }
+            }
+        }
+    }
+
+    /// <summary>The markers of the focus and of the selectors: they are resolved before the rows, and an option may have none.</summary>
+    private static void CheckMarkerHidesNoRow(MGWindow window, Row[] rows, string name, string owner)
+    {
+        if (string.IsNullOrWhiteSpace(name) || !window.TryGetElementByName(name, out MGElement marker))
+        {
+            return;
+        }
+
+        foreach (var row in rows)
+        {
+            if (marker.IsSelfOrAncestorOf(row.Element) || marker.IsSelfOrAncestorOf(row.Image))
+            {
+                throw Refused($"has the row '{row.Element.Name}', whose button or image is, or is inside, the marker '{name}' of {owner}: hiding the marker would hide it too.");
             }
         }
     }

@@ -122,6 +122,19 @@ public sealed partial class DataDrivenScreenInputBindingRowsTests : IDisposable
         Assert.Contains("the row 'rowA', which another row or a selector already uses", LoadFails(envelope));
     }
 
+    [Theory]
+    [InlineData("group", "optionOn", "the row 'rowA', whose button or image is, or is inside, the marker 'group' of 'focus_markers'")]
+    [InlineData("rowB", "optionOn", "the row 'rowB', whose button or image is, or is inside, the marker 'rowB' of 'focus_markers'")]
+    [InlineData("focusOn", "imgX", "the row 'rowX', whose button or image is, or is inside, the marker 'imgX' of the selector of 'back'")]
+    public void AMarkerOfTheFocusOrOfASelector_ThatWouldHideARow_FailsTheLoad(string focusMarker, string optionMarker, string expected)
+    {
+        var envelope = Envelope(Rows());
+        envelope["focus_markers"]![0]!["marker"] = focusMarker;
+        envelope["selectors"] = JArray.Parse($$"""[ { "element": "back", "state": "s", "options": [ { "value": "a", "marker": "{{optionMarker}}" }, { "value": "b" } ] } ]""");
+
+        Assert.Contains(expected, LoadFails(envelope));
+    }
+
     [Fact]
     public void Rows_NeedAUIInputMapping_AndAProjectWithSettings()
     {
@@ -297,7 +310,38 @@ public sealed partial class DataDrivenScreenInputBindingRowsTests : IDisposable
         Assert.Equal("", Held(below));
     }
 
+    [Fact]
+    public void AConfirmLeftWhenAModalScreenFreezesThisOne_IsDropped()
+    {
+        var screen = Open(Envelope(Rows()));
+        Assert.True(((MGButton)Element(screen, "rowA")).TryHandleNavigationAction(UINavigationAction.Submit));
+
+        FreezeUnderAModalScreen();
+
+        Assert.Equal("", Held(screen));
+    }
+
+    [Fact]
+    public void ACancelLeftWhenAModalScreenFreezesThisOne_IsDropped_AndTheRowStaysTaken()
+    {
+        var screen = Open(Envelope(Rows()));
+        Click(screen, "rowA");
+        screen.ReportCancel();
+
+        FreezeUnderAModalScreen();
+
+        Assert.Equal("heldA", Held(screen));
+    }
+
     // ---- Helpers ----
+
+    private void FreezeUnderAModalScreen()
+    {
+        var modal = Envelope(Rows());
+        modal["is_modal"] = true;
+        Close(Open(modal));
+        Frames(3);
+    }
 
     private sealed class Label : IUIImageResource
     {
