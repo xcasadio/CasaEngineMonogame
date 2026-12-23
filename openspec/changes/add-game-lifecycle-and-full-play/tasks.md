@@ -194,11 +194,12 @@ Les tâches 1.1 à 1.5 et 4.1 n'attendent donc aucun autre changement, et E2 les
 
 ## 8. ADR et documentation
 
-- [ ] ⏳ 8.1 Écrire ADR-0396 et ADR-0397 avec le skill `adr`, et leurs lignes dans l'index.
+- [x] ✅ 8.1 Écrire ADR-0396 et ADR-0397 avec le skill `adr`, et leurs lignes dans l'index.
   - Dépend de : rien, sinon l'approbation de ce changement.
   - Fichiers : `docs/decisions/0396-*.md`, `docs/decisions/0397-*.md`, `docs/decisions/README.md`.
   - Validation : `bash Tools/check-docs.sh --strict`.
   - Commit : `docs(adr): record the game instance and the two play modes`
+  > Validation (2026-12-23) : 2026-12-23 : passage complet de `bash Tools/check-docs.sh --strict`, fait avec les documents de 8.2 : code de sortie 1, 15 `MISSING-DOC`, tous dans les plans de `add-project-plugins`, `add-spline-asset` et `add-viewport-component-handles`, qui citent des documents que ces changements n'ont pas encore écrits. Aucun écart dans les ADR ni dans l'index. Un premier passage avait été coupé après 30 minutes, sans résultat. Les deux ADR sont au statut Proposed.
 
 - [ ] ⏳ 8.2 Écrire `docs/engine/game-instance.md` (cycle de vie, vues, contrôleurs, écrans, arrêt, règle des champs statiques, limites). Mettre à jour `application-and-game-loop.md` (engine et architecture), `gameplay-possession.md`, `cameras-and-views.md`, `launch-arguments.md`, `demos-and-samples.md`, l'index et la ligne S01 du suivi.
   - Dépend de : 1.5, 7.1, 8.1.
