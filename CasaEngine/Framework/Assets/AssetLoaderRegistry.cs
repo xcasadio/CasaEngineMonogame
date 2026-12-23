@@ -1,6 +1,7 @@
 using CasaEngine.Engine.Physics;
 using CasaEngine.Framework.Animations;
 using CasaEngine.Framework.Assets.Animations;
+using CasaEngine.Framework.Assets.Data;
 using CasaEngine.Framework.Assets.Fonts;
 using CasaEngine.Framework.Assets.Loaders;
 using CasaEngine.Framework.Audio;
@@ -53,6 +54,7 @@ public static class AssetLoaderRegistry
         assetContentManager.RegisterAssetLoader(typeof(Scene.World.World), new AssetLoader<Scene.World.World>());
         assetContentManager.RegisterAssetLoader(typeof(PlayerStartupSettings), new AssetLoader<PlayerStartupSettings>());
         assetContentManager.RegisterAssetLoader(typeof(GameplayModeAsset), new AssetLoader<GameplayModeAsset>());
+        assetContentManager.RegisterAssetLoader(typeof(TypedDataAsset), new TypedDataAssetLoader());
         assetContentManager.RegisterAssetLoader(typeof(ButtonsMapping), new AssetLoader<ButtonsMapping>());
         assetContentManager.RegisterAssetLoader(typeof(EnvironmentAsset), new EnvironmentAssetLoader());
         assetContentManager.RegisterAssetLoader(typeof(MaterialAsset), new MaterialAssetLoader());

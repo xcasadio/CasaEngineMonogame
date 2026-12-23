@@ -109,6 +109,36 @@ public sealed class InventoryScreen : XamlUIScreenBase, IDisposable
 The object that built the screen disposes it when its world ends (for a gameplay proxy, in `OnEndPlay`).
 The font then stays pending, and the next world's screen takes the same instance again.
 
+## Typed data
+
+Decision: see [ADR-0388](../decisions/0388-catalogue-typed-game-data-with-explicit-schemas.md).
+
+Game code can register a JSON DTO on the current project's content manager, before loading assets:
+
+```csharp
+assets.TypedDataSchemas.Register<RulesDto>("my-game.rules", version: 1);
+using var rules = assets.Acquire<TypedDataAsset>(rulesId);
+RulesDto snapshot = rules.Asset.ReadData<RulesDto>();
+```
+
+The `.typeddata` catalog entry has `asset_type: "typeddata"` (also inferred from the extension).
+Its file is a JSON object with `id` (the same non-empty GUID as the catalog entry), `schema`, positive
+integer `version`, `data` (the DTO's object), and `provenance` (source metadata such as logical source,
+key and raw fields). Only the explicitly registered schema and version select the DTO. DTO properties use
+the default `System.Text.Json` contract; mark required fields on the DTO. Unknown or invalid schemas fail
+on load. Use one content manager per project to isolate schema registrations and cached assets.
+
+Headless authoring uses `TypedDataAssetSerializer.Create` and `WithData` in `CasaEngine.EditorServices`,
+then `EditorAssetWriterService.SaveAsset`. `ReadData` produces a detached DTO; changes produce a new
+document without mutating its identity or provenance. Edits preserve unknown JSON at the root and within
+the payload, including inside ordered arrays, which are edited by position. A replacement that would
+discard unknown subfields fails rather than silently deleting them. Keep positions stable in arrays that
+contain unknown data. No UI, automatic version migration, or file watching is provided.
+
+Saving does not refresh existing handles. `LoadCopy<TypedDataAsset>` immediately reads the saved file;
+shared holders still see the previous document until its last hold is released and it is collected,
+or until the application explicitly uses `Replace` for later acquisitions.
+
 ## Lifetime rules
 
 - **Holding.** An asset is held while at least one handle on it is not disposed. `AssetHandle<T>.Dispose` is
