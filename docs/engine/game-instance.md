@@ -68,6 +68,8 @@ protected override void OnStart(GameInstanceContext context)
 }
 ```
 
+A world asked for in `OnWorldLoaded` or `OnWorldResumed` replaces the one just given: its event is not raised, the first screen waits for the world that stays, and a loaded world that is replaced gets no update.
+
 ### Errors
 
 - An exception in `OnStart` stops the start: `OnShutdown` is called, then the exception goes up. `OnShutdown` must therefore accept an object that is only partly started.

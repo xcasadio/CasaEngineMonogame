@@ -28,7 +28,8 @@ public abstract class GameInstance
     /// <summary>
     /// Called for each world that loaded, the first one included: the world has begun play and the views of the game
     /// (<see cref="GameManager.GameViews"/>) show it, with their default look. Comes just before
-    /// <see cref="GameManager.WorldLoaded"/>, so before the first screen of the project.
+    /// <see cref="GameManager.WorldLoaded"/>, so before the first screen of the project. A world asked for here is loaded at the next
+    /// update: the event, the first screen and the update of <paramref name="world"/> are skipped.
     /// </summary>
     protected internal virtual void OnWorldLoaded(Scene.World.World world)
     {
