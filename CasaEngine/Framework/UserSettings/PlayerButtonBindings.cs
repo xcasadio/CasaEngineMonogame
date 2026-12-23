@@ -2,6 +2,7 @@ using CasaEngine.Engine.Input;
 using CasaEngine.Framework.Input;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Input;
+using Newtonsoft.Json.Linq;
 
 namespace CasaEngine.Framework.UserSettings;
 
@@ -12,6 +13,9 @@ namespace CasaEngine.Framework.UserSettings;
 /// </summary>
 internal sealed class PlayerButtonBindings
 {
+    private const string ButtonsKey = "buttons";
+    private const string DefaultsKey = "defaults";
+
     private readonly UserSettingDefinition _setting;
     private readonly InputMapping[] _actions;
     private readonly Buttons[] _defaults;
@@ -103,6 +107,110 @@ internal sealed class PlayerButtonBindings
         return isChanged;
     }
 
+    /// <summary>
+    /// What the file of the player keeps: the button of each changed action, and the buttons of the asset at that time, which
+    /// tell later whether the asset changed since. Null when nothing is changed.
+    /// </summary>
+    public JObject Write()
+    {
+        var changed = new JObject();
+        var defaults = new JObject();
+        for (int i = 0; i < _buttons.Length; i++)
+        {
+            defaults.Add(_setting.Actions[i], _defaults[i].ToString());
+            if (_buttons[i] != _defaults[i])
+            {
+                changed.Add(_setting.Actions[i], _buttons[i].ToString());
+            }
+        }
+
+        return changed.Count == 0 ? null : new JObject { { ButtonsKey, changed }, { DefaultsKey, defaults } };
+    }
+
+    /// <summary>
+    /// Reads what <see cref="Write"/> wrote, as untrusted input, and applies nothing. The choice must be a permutation of the
+    /// buttons the file gives as the defaults: anything else was written by hand or damaged, and is refused. A sound choice
+    /// that no longer fits the buttons of the asset gives <paramref name="isOutdated"/> and the defaults.
+    /// </summary>
+    /// <param name="buttons">The button of each declared action, or null when refused.</param>
+    public bool TryRead(JToken token, out Buttons[] buttons, out bool isOutdated)
+    {
+        buttons = null;
+        isOutdated = false;
+
+        if (token is not JObject { Count: 2 } node
+            || !TryReadButtons(node[DefaultsKey], out var defaults)
+            || !TryReadButtons(node[ButtonsKey], out var changed))
+        {
+            return false;
+        }
+
+        var chosen = new Dictionary<string, Buttons>(defaults, StringComparer.Ordinal);
+        foreach (var (action, button) in changed)
+        {
+            if (!chosen.ContainsKey(action))
+            {
+                return false;
+            }
+
+            chosen[action] = button;
+        }
+
+        if (!IsPermutation(chosen.Values, defaults.Values))
+        {
+            return false;
+        }
+
+        // An action the player did not change takes its button of today.
+        buttons = (Buttons[])_defaults.Clone();
+        for (int i = 0; i < buttons.Length; i++)
+        {
+            if (changed.TryGetValue(_setting.Actions[i], out var button))
+            {
+                buttons[i] = button;
+            }
+        }
+
+        if (!IsPermutation(buttons, _defaults))
+        {
+            isOutdated = true;
+            buttons = (Buttons[])_defaults.Clone();
+        }
+
+        return true;
+    }
+
+    private static bool TryReadButtons(JToken token, out Dictionary<string, Buttons> buttons)
+    {
+        buttons = new Dictionary<string, Buttons>(StringComparer.Ordinal);
+        if (token is not JObject node)
+        {
+            return false;
+        }
+
+        foreach (var (action, value) in node)
+        {
+            // By name only: Enum.TryParse would also take a number or a list of names.
+            if (value is not JValue { Type: JTokenType.String } text
+                || !Enum.TryParse<Buttons>((string)text, out var button)
+                || !IsOneButton(button)
+                || button.ToString() != (string)text)
+            {
+                return false;
+            }
+
+            buttons.Add(action, button);
+        }
+
+        return true;
+    }
+
+    // The same buttons, each of them once.
+    private static bool IsPermutation(IReadOnlyCollection<Buttons> buttons, IReadOnlyCollection<Buttons> of)
+        => buttons.Count == of.Count && new HashSet<Buttons>(buttons).Count == buttons.Count && new HashSet<Buttons>(of).SetEquals(buttons);
+
+    private static bool IsOneButton(Buttons button) => button != 0 && Enum.IsDefined(button);
+
     private void Bind(int action, Buttons button)
     {
         _buttons[action] = button;
@@ -124,7 +232,7 @@ internal sealed class PlayerButtonBindings
         }
 
         var button = (isFirst ? action.KeyButton : action.AlternativeKeyButton).GamePadButton;
-        return button != 0 && Enum.IsDefined(button)
+        return IsOneButton(button)
             ? button
             : throw Refused($"the action '{action.Name}' has '{button}' as its gamepad button, which is not one button.");
     }

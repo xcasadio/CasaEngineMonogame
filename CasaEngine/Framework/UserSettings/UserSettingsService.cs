@@ -122,7 +122,7 @@ public sealed class UserSettingsService
     /// </summary>
     public UserSettingsSaveStatus Save()
     {
-        byte[] data = UserSettingsFile.Write(_settings, _values);
+        byte[] data = UserSettingsFile.Write(_settings, _values, _bindings);
 
         if (_storage == null)
         {
@@ -135,7 +135,8 @@ public sealed class UserSettingsService
 
     /// <summary>
     /// Gives the settings the values of the last <see cref="Save"/>, all of them or none: a setting the file does not name
-    /// takes its default. <see cref="SettingChanged"/> is raised for each value that changed, once all of them are active.
+    /// takes its default, and so do input bindings that no longer fit the buttons of the project, with a line in the log.
+    /// <see cref="SettingChanged"/> is raised for each value that changed, once all of them are active.
     /// A failure is logged.
     /// </summary>
     public UserSettingsLoadStatus Reload()
@@ -157,14 +158,24 @@ public sealed class UserSettingsService
             return UserSettingsLoadStatus.NotFound;
         }
 
-        if (!UserSettingsFile.TryRead(data, _settings, out int[] values, out string error))
+        if (!UserSettingsFile.TryRead(data, _settings, _bindings, out int[] values, out var buttons, out var outdated, out string error))
         {
             Logs.WriteError($"User-settings file '{_storage?.GetSlotPath(FileName)}' refused, nothing in it is applied: {error}");
             return UserSettingsLoadStatus.Invalid;
         }
 
+        foreach (string name in outdated)
+        {
+            Logs.WriteWarning($"User setting '{name}': the buttons of the project changed since the player chose theirs, so it takes the new defaults.");
+        }
+
         var settings = _settings;
-        int[] previous = _values;
+        var isChanged = new bool[settings.Length];
+        for (int i = 0; i < settings.Length; i++)
+        {
+            isChanged[i] = _bindings[i]?.Apply(buttons[i] ?? _bindings[i].Defaults) ?? _values[i] != values[i];
+        }
+
         _values = values;
 
         for (int i = 0; i < settings.Length; i++)
@@ -174,7 +185,7 @@ public sealed class UserSettingsService
 
         for (int i = 0; i < settings.Length; i++)
         {
-            if (previous[i] != values[i])
+            if (isChanged[i])
             {
                 SettingChanged?.Invoke(settings[i].Name);
             }

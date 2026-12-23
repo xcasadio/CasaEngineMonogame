@@ -1,5 +1,6 @@
 using System.Globalization;
 using CasaEngine.Framework.SaveGames;
+using Microsoft.Xna.Framework.Input;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 
@@ -7,6 +8,7 @@ namespace CasaEngine.Framework.UserSettings;
 
 /// <summary>
 /// The text of the player's settings file (ADR-0396): <c>{ "settings": { "audio.output": "mono", "game.hints": true } }</c>.
+/// Input bindings are an object, <c>{ "buttons": { "Attack": "B", "Guard": "A" }, "defaults": { … } }</c>, absent at the defaults.
 /// The player may edit it, so it is read as untrusted input: all of it is checked, or none of it is used.
 /// </summary>
 internal static class UserSettingsFile
@@ -15,13 +17,19 @@ internal static class UserSettingsFile
     private const int MaxDepth = 8;
 
     /// <param name="values">The active value of each setting, as an index in its values.</param>
-    public static byte[] Write(IReadOnlyList<UserSettingDefinition> settings, IReadOnlyList<int> values)
+    /// <param name="bindings">The input bindings of each setting, null for one of another type.</param>
+    public static byte[] Write(IReadOnlyList<UserSettingDefinition> settings, IReadOnlyList<int> values, IReadOnlyList<PlayerButtonBindings> bindings)
     {
         var node = new JObject();
         for (int i = 0; i < settings.Count; i++)
         {
-            if (settings[i].Type == UserSettingType.InputBindings)
+            if (bindings[i] != null)
             {
+                if (bindings[i].Write() is { } chosen)
+                {
+                    node.Add(settings[i].Name, chosen);
+                }
+
                 continue;
             }
 
@@ -43,10 +51,16 @@ internal static class UserSettingsFile
     /// declared is ignored: a new version of the game may add or remove a setting.
     /// </summary>
     /// <param name="values">Null when the file is refused.</param>
+    /// <param name="buttons">For each setting of input bindings, the button of each action, or null for the defaults.</param>
+    /// <param name="outdated">The input bindings that no longer fit the asset and take its buttons. The file is not refused for them.</param>
     /// <param name="error">Why the file is refused, or null.</param>
-    public static bool TryRead(byte[] data, IReadOnlyList<UserSettingDefinition> settings, out int[] values, out string error)
+    public static bool TryRead(
+        byte[] data, IReadOnlyList<UserSettingDefinition> settings, IReadOnlyList<PlayerButtonBindings> bindings,
+        out int[] values, out Buttons[][] buttons, out List<string> outdated, out string error)
     {
         values = null;
+        buttons = null;
+        outdated = null;
         JToken root;
 
         try
@@ -66,12 +80,30 @@ internal static class UserSettingsFile
         }
 
         var read = new int[settings.Count];
+        var readButtons = new Buttons[settings.Count][];
+        var readOutdated = new List<string>();
         for (int i = 0; i < read.Length; i++)
         {
             var setting = settings[i];
-            if (setting.Type == UserSettingType.InputBindings || !node.TryGetValue(setting.Name, StringComparison.Ordinal, out var token))
+            if (!node.TryGetValue(setting.Name, StringComparison.Ordinal, out var token))
             {
                 read[i] = setting.DefaultIndex;
+                continue;
+            }
+
+            if (bindings[i] != null)
+            {
+                if (!bindings[i].TryRead(token, out readButtons[i], out bool isOutdated))
+                {
+                    error = $"the setting '{setting.Name}' does not permit the value {token.ToString(Formatting.None)}: it must exchange buttons.";
+                    return false;
+                }
+
+                if (isOutdated)
+                {
+                    readOutdated.Add(setting.Name);
+                }
+
                 continue;
             }
 
@@ -84,6 +116,8 @@ internal static class UserSettingsFile
         }
 
         values = read;
+        buttons = readButtons;
+        outdated = readOutdated;
         error = null;
         return true;
     }
