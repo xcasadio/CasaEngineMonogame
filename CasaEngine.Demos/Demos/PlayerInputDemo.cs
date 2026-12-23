@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using CasaEngine.Engine.Primitives.ThreeD;
 using CasaEngine.Framework.Application;
@@ -26,6 +27,10 @@ namespace CasaEngine.Demos.Demos;
 /// A game world usually gets its player controller from the engine (a default pawn asset and a player start in the
 /// world, see docs/engine/gameplay-possession.md). This demo creates one by hand so that every step is visible.
 /// Read <see cref="Update"/> first.
+/// <para/>
+/// The overlay shows the left stick three ways (ADR-0342): raw, as MonoGame reads it with no dead zone, then through the
+/// actions <c>PlayerInput.AxialX/Y</c> and <c>PlayerInput.RadialX/Y</c> of <c>demos-input.buttonsMapping</c>, whose
+/// <c>axis_dead_zone</c> rescales it from 0.2 to 0.9, each axis alone or the whole stick.
 /// </summary>
 public class PlayerInputDemo : Demo
 {
@@ -41,6 +46,17 @@ public class PlayerInputDemo : Demo
     private static readonly Color NotPossessedColor = new(90, 90, 90);
     private static readonly Color LampInputOn = new(60, 220, 90);
     private static readonly Color LampInputOff = new(200, 60, 50);
+
+    // The overlay of the left stick.
+    private const string AxialX = "PlayerInput.AxialX";
+    private const string AxialY = "PlayerInput.AxialY";
+    private const string RadialX = "PlayerInput.RadialX";
+    private const string RadialY = "PlayerInput.RadialY";
+    private const int PlotSize = 120;
+    private const int PlotGap = 20;
+    private Texture2D? _pixel;
+    private string _stickText = string.Empty;
+    private int _stickTextKey = int.MinValue;
 
     private readonly Entity[] _pawns = new Entity[PawnCount];
     private readonly CharacterControllerComponent[] _characters = new CharacterControllerComponent[PawnCount];
@@ -71,6 +87,7 @@ public class PlayerInputDemo : Demo
         "The coloured pawn is the possessed one: possession sets its control mode to Player.",
         "A pawn that is released goes back to the mode it had before, Disabled here: it stops and turns grey.",
         "The lamp is green while the player's input is enabled, red when it is cut: no key moves the pawn then.",
+        "Top left, the left stick: raw, then through an axial and a radial axis dead zone of 0.2 to 0.9. Push it a little on a diagonal: the axial plot stays at the centre on each axis under 0.2, the radial one moves as soon as the stick passes 0.2.",
     };
 
     public override string DocumentationPath => "docs/engine/gameplay-possession.md";
@@ -251,8 +268,72 @@ public class PlayerInputDemo : Demo
         _lampMaterial!.DiffuseColor = _player!.IsInputEnable ? LampInputOn : LampInputOff;
     }
 
+    /// <summary>
+    /// The left stick, three ways. The raw value is read from the game pad; the two others are actions of the
+    /// configuration, so the dead zone comes from the file, not from this code.
+    /// </summary>
+    public override void PostDraw(CasaEngineGame game, GameTime gameTime)
+    {
+        var spriteBatch = game.Renderer2DComponent?.SpriteBatch;
+        if (spriteBatch == null)
+        {
+            return;
+        }
+
+        Vector2 raw = game.InputComponent.GamePadManager.GetGamePad(PlayerIndex.One).RawLeftStick;
+        var axial = new Vector2(DemoInput.Value(game, AxialX), DemoInput.Value(game, AxialY));
+        var radial = new Vector2(DemoInput.Value(game, RadialX), DemoInput.Value(game, RadialY));
+        bool connected = game.InputComponent.GamePadManager.IsGamePadConnected(PlayerIndex.One);
+
+        // The text is rebuilt only when a value shown changes, in hundredths.
+        int key = HashCode.Combine(Hundredths(raw), Hundredths(axial), Hundredths(radial), connected);
+        if (key != _stickTextKey)
+        {
+            _stickTextKey = key;
+            _stickText = connected
+                ? $"Left stick   raw {raw.X:0.00} {raw.Y:0.00}   axial {axial.X:0.00} {axial.Y:0.00}   radial {radial.X:0.00} {radial.Y:0.00}"
+                : "Left stick: no game pad connected";
+        }
+
+        if (_pixel == null)
+        {
+            _pixel = new Texture2D(game.GraphicsDevice, 1, 1);
+            _pixel.SetData([Color.White]);
+        }
+
+        var font = game.FontSystem.GetFont(14);
+        spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend);
+        font.DrawText(spriteBatch, _stickText, new Vector2(10f, 10f), Color.White);
+        DrawPlot(spriteBatch, font, 0, "raw", raw);
+        DrawPlot(spriteBatch, font, 1, "axial 0.2-0.9", axial);
+        DrawPlot(spriteBatch, font, 2, "radial 0.2-0.9", radial);
+        spriteBatch.End();
+    }
+
+    private static (int X, int Y) Hundredths(Vector2 value) => ((int)MathF.Round(value.X * 100f), (int)MathF.Round(value.Y * 100f));
+
+    // One square per reading: the stick at the centre is a dot at the centre, Y up.
+    private void DrawPlot(SpriteBatch spriteBatch, FontStashSharp.SpriteFontBase font, int index, string label, Vector2 stick)
+    {
+        int left = 10 + index * (PlotSize + PlotGap);
+        const int top = 40;
+        var frame = new Color(0, 0, 0, 150);
+        spriteBatch.Draw(_pixel!, new Rectangle(left, top, PlotSize, PlotSize), frame);
+        spriteBatch.Draw(_pixel!, new Rectangle(left, top + PlotSize / 2, PlotSize, 1), Color.Gray);
+        spriteBatch.Draw(_pixel!, new Rectangle(left + PlotSize / 2, top, 1, PlotSize), Color.Gray);
+
+        int x = left + PlotSize / 2 + (int)(MathHelper.Clamp(stick.X, -1f, 1f) * (PlotSize / 2 - 4));
+        int y = top + PlotSize / 2 - (int)(MathHelper.Clamp(stick.Y, -1f, 1f) * (PlotSize / 2 - 4));
+        spriteBatch.Draw(_pixel!, new Rectangle(x - 3, y - 3, 7, 7), Color.Yellow);
+        font.DrawText(spriteBatch, label, new Vector2(left, top + PlotSize + 4), Color.White);
+    }
+
     public override void Clean()
     {
+        _pixel?.Dispose();
+        _pixel = null;
+        _stickText = string.Empty;
+        _stickTextKey = int.MinValue;
         _player?.UnPossess();
         _player = null;
         _input = null;

@@ -104,3 +104,41 @@ technique Simple
         PixelShader = compile DEBUG_PS_SHADERMODEL PS();
     }
 }
+
+// Depth of the 2D layers of a view drawn in two resolutions (ADR-0333): the texel choice of PS, the same rejection, and the
+// window depth of the pixel, from the clip position PS already interpolates, written in the red channel of a floating-point
+// target.
+float4 PSDepth(VS_OUTPUT input) : COLOR
+{
+    float2 ndc = input.clipPosition.xy / input.clipPosition.w;
+    float2 screen = float2(ndc.x + 1.0f, 1.0f - ndc.y) * 0.5f * ViewportSize;
+    float2 centre = floor(screen) + 0.5f;
+
+    float2 texel = floor((centre - GridOrigin) / GridTexelSize + 1.0f / 4096.0f);
+    if (texel.x < 0.0f || texel.y < 0.0f || texel.x >= SourceRectangle.z || texel.y >= SourceRectangle.w)
+    {
+        discard;
+    }
+
+    float4 sampled = tex2Dlod(TextureSampler, float4((SourceRectangle.xy + texel + 0.5f) / TextureSize, 0.0f, 0.0f));
+    if (sampled.a <= AlphaWindow.x || sampled.a > AlphaWindow.y)
+    {
+        discard;
+    }
+
+    if ((sampled * Color).a <= 0.01f)
+    {
+        discard;
+    }
+
+    return float4(input.clipPosition.z / input.clipPosition.w, 0.0f, 0.0f, 1.0f);
+}
+
+technique Depth
+{
+    pass
+    {
+        VertexShader = compile DEBUG_VS_SHADERMODEL VS();
+        PixelShader = compile DEBUG_PS_SHADERMODEL PSDepth();
+    }
+}

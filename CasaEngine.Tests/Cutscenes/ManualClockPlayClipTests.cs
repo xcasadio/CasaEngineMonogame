@@ -18,6 +18,9 @@ public sealed class ManualClockPlayClipTests
 {
     private const int Rate = 15;
 
+    /// <summary>A wait of <paramref name="steps"/> steps of the director: N / rate seconds last exactly N steps (StepsFor, ADR-0304).</summary>
+    private static WaitCutsceneActionData StepsWait(int steps) => new() { Seconds = (float)steps / Rate };
+
     [Fact]
     public void AClipOfNSteps_ShowsTheMiddleOfEachStep_AndEndsAfterNSteps()
     {
@@ -104,7 +107,7 @@ public sealed class ManualClockPlayClipTests
                 Actions =
                 {
                     new PlayClipCutsceneActionData { EntityName = "Actor", Clip = "Loop", Loop = true, Wait = PlayClipWait.None },
-                    new WaitFramesCutsceneActionData { Frames = 9 },
+                    StepsWait(9),
                 },
             },
         });
@@ -139,7 +142,7 @@ public sealed class ManualClockPlayClipTests
             Actions =
             {
                 new PlayClipCutsceneActionData { EntityName = "Actor", Clip = "Clip", Wait = PlayClipWait.None },
-                new WaitFramesCutsceneActionData { Frames = 9 },
+                StepsWait(9),
             },
         };
         CutsceneActionData root = inParallel ? new ParallelCutsceneActionData { Actions = { track } } : track;

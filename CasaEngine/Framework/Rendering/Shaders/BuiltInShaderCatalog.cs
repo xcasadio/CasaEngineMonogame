@@ -25,6 +25,20 @@ public static class BuiltInShaderCatalog
     /// so watching it would only report a reload that never happened (same choice as Shaders\DebugSolidColor).</summary>
     public const string TexturedPrimitiveContentName = "Shaders\\TexturedPrimitive";
 
+    /// <summary>
+    /// Content name of the effect that draws a screen transition through a mask (ADR-0343): technique
+    /// <see cref="ScreenTransitionMaskSpriteTechnique"/> for <c>SpriteRendererComponent</c>, technique
+    /// <see cref="ScreenTransitionMaskSpriteBatchTechnique"/> (a pixel shader only) for a <c>SpriteBatch</c>. Absent from
+    /// <see cref="RuntimeShaders"/> for the same reason as <see cref="TexturedPrimitiveContentName"/>.
+    /// </summary>
+    public const string ScreenTransitionMaskContentName = "Shaders\\ScreenTransitionMask";
+
+    /// <summary>The technique of <see cref="ScreenTransitionMaskContentName"/> that draws a quad of the sprite renderer.</summary>
+    public const string ScreenTransitionMaskSpriteTechnique = "Sprite";
+
+    /// <summary>The technique of <see cref="ScreenTransitionMaskContentName"/> that a <c>SpriteBatch</c> draws with.</summary>
+    public const string ScreenTransitionMaskSpriteBatchTechnique = "SpriteBatch";
+
     private static readonly BuiltInShaderDescriptor[] RuntimeShaderDescriptors =
     [
         new("Shaders/LitForward.fx", LitForwardContentName),

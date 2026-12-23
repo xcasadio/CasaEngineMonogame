@@ -21,7 +21,17 @@
         "game_pad_button": "A",
         "mouse_button": "LeftButton",
         "input_device": "GamePad"
-      }
+      },
+      "additional_bindings": [
+        {
+          "input_device": "Keyboard",
+          "key": "Enter"
+        },
+        {
+          "input_device": "GamePad",
+          "game_pad_button": "Start"
+        }
+      ]
     },
     {
       "id": "0f5a60d7-db4e-4e86-8847-9d62244eee6c",
@@ -63,7 +73,14 @@
         "game_pad_button": "DPadUp",
         "mouse_button": "LeftButton",
         "input_device": "GamePad"
-      }
+      },
+      "additional_bindings": [
+        {
+          "analog_axis": "LeftStickY",
+          "invert": false,
+          "dead_zone": 0.5
+        }
+      ]
     },
     {
       "id": "da8f1e00-63a6-4225-b1f2-c1b9789daa14",
@@ -84,7 +101,14 @@
         "game_pad_button": "DPadDown",
         "mouse_button": "LeftButton",
         "input_device": "GamePad"
-      }
+      },
+      "additional_bindings": [
+        {
+          "analog_axis": "LeftStickY",
+          "invert": true,
+          "dead_zone": 0.5
+        }
+      ]
     },
     {
       "id": "2711925c-ea83-4a77-92bb-3a8b73152c97",
@@ -105,7 +129,14 @@
         "game_pad_button": "DPadLeft",
         "mouse_button": "LeftButton",
         "input_device": "GamePad"
-      }
+      },
+      "additional_bindings": [
+        {
+          "analog_axis": "LeftStickX",
+          "invert": true,
+          "dead_zone": 0.5
+        }
+      ]
     },
     {
       "id": "905b885c-ea78-459c-adf3-7caf2e2e0f91",
@@ -124,6 +155,34 @@
       "alternative_key_button": {
         "key": "None",
         "game_pad_button": "DPadRight",
+        "mouse_button": "LeftButton",
+        "input_device": "GamePad"
+      },
+      "additional_bindings": [
+        {
+          "analog_axis": "LeftStickX",
+          "invert": false,
+          "dead_zone": 0.5
+        }
+      ]
+    },
+    {
+      "id": "d3321110-2361-4d84-8e6e-9b5c2be0f41c",
+      "name": "start",
+      "game_pad_number": "One",
+      "button_behavior": "DigitalInput",
+      "analog_axis": "MouseX",
+      "invert": false,
+      "dead_zone": 0.75,
+      "key_button": {
+        "key": "S",
+        "game_pad_button": "None",
+        "mouse_button": "LeftButton",
+        "input_device": "Keyboard"
+      },
+      "alternative_key_button": {
+        "key": "None",
+        "game_pad_button": "Start",
         "mouse_button": "LeftButton",
         "input_device": "GamePad"
       }

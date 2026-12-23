@@ -8,7 +8,7 @@ using Xunit;
 namespace CasaEngine.Tests.Editor.Inspector;
 
 /// <summary>
-/// The HDR colour row of the inspector (ADR-0363, key <c>hdr_color</c>): the existing HDR picker with an intensity,
+/// The HDR colour row of the inspector (ADR-0390, key <c>hdr_color</c>): the existing HDR picker with an intensity,
 /// <c>Vector3ColorEditor</c>, shows and gives back components above 1, bounded to 100 per channel by the picker only.
 /// The picker is driven through its own API (open, edited value, commit), as its controls and its OK button do.
 /// </summary>

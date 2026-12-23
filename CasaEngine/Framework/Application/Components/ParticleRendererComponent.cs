@@ -73,7 +73,7 @@ public sealed class ParticleRendererComponent : DrawableGameComponent, IViewFlus
         _effect = Game.Content.Load<Effect>(BuiltInShaderCatalog.TexturedPrimitiveContentName).Clone();
 
         // The clone draws the quads of the factor 1 with the base technique, so that they keep their pixels bit for bit, and the
-        // others with the HDR colour factor (ADR-0363). The UI keeps the first technique of its own instance.
+        // others with the HDR colour factor (ADR-0390). The UI keeps the first technique of its own instance.
         _baseTechnique = _effect.Techniques[BaseTechniqueName];
         _hdrScaleTechnique = _effect.Techniques[HdrScaleTechniqueName];
         _effect.CurrentTechnique = _baseTechnique;
@@ -118,7 +118,7 @@ public sealed class ParticleRendererComponent : DrawableGameComponent, IViewFlus
     }
 
     /// <summary>
-    /// Submits a quad whose four corners, texture coordinates and colours are given (ADR-0353), sorted and batched with the other
+    /// Submits a quad whose four corners, texture coordinates and colours are given (ADR-0380), sorted and batched with the other
     /// packets by the values of <paramref name="packet"/>; its size, rotation, pivot, flipbook and colour are not read. Without a
     /// texture it is drawn white. Allocates nothing within the capacity reserved with <see cref="ReserveExplicitQuads"/>.
     /// </summary>
@@ -269,7 +269,7 @@ public sealed class ParticleRendererComponent : DrawableGameComponent, IViewFlus
             Vector4 scale;
             if (packet.ExplicitQuadIndex >= 0)
             {
-                // An explicit quad (a trail, ADR-0353) has the factor 1.
+                // An explicit quad (a trail, ADR-0380) has the factor 1.
                 _explicitVertices.AsSpan(packet.ExplicitQuadIndex * 4, 4).CopyTo(corners);
                 scale = Vector4.One;
             }
@@ -427,7 +427,7 @@ public sealed class ParticleRendererComponent : DrawableGameComponent, IViewFlus
     /// <summary>
     /// True when the quad of the packet has the HDR factor 1: an explicit quad (a trail), or a billboard whose factor is exactly
     /// (1, 1, 1). Such a quad is drawn with the base technique: on OpenGL the factor is interpolated across the triangle, and an
-    /// interpolated 1 can differ from 1 by a rounding step, which would move a pixel by one level (ADR-0363).
+    /// interpolated 1 can differ from 1 by a rounding step, which would move a pixel by one level (ADR-0390).
     /// </summary>
     internal static bool HasUnitColorFactor(in ParticleRenderPacket packet)
         => packet.ExplicitQuadIndex >= 0 || packet.ColorScale == Vector3.One;
@@ -505,7 +505,7 @@ public sealed class ParticleRendererComponent : DrawableGameComponent, IViewFlus
             && left.TextureAssetId == right.TextureAssetId
             && UsesWhiteTexture(left) == UsesWhiteTexture(right);
 
-    // An explicit quad without a texture is drawn white (ADR-0353); a billboard without a texture keeps the fallback texture.
+    // An explicit quad without a texture is drawn white (ADR-0380); a billboard without a texture keeps the fallback texture.
     private static bool UsesWhiteTexture(in ParticleRenderPacket packet)
         => packet.ExplicitQuadIndex >= 0 && packet.TextureAssetId == Guid.Empty;
 

@@ -9,7 +9,7 @@ public static class ParticleRenderPacketExtractor
     public static int Extract(ParticleRuntimeInstance runtimeInstance, Vector3 cameraPosition, Color colorTint, List<ParticleRenderPacket> destination)
         => Extract(runtimeInstance, cameraPosition, colorTint, Vector3.One, destination);
 
-    /// <summary>As <see cref="Extract(ParticleRuntimeInstance, Vector3, Color, List{ParticleRenderPacket})"/>, each packet carrying <paramref name="colorScale"/> times the intensity of its particle (ADR-0363).</summary>
+    /// <summary>As <see cref="Extract(ParticleRuntimeInstance, Vector3, Color, List{ParticleRenderPacket})"/>, each packet carrying <paramref name="colorScale"/> times the intensity of its particle (ADR-0390).</summary>
     internal static int Extract(ParticleRuntimeInstance runtimeInstance, Vector3 cameraPosition, Color colorTint, Vector3 colorScale, List<ParticleRenderPacket> destination)
     {
         ArgumentNullException.ThrowIfNull(runtimeInstance);
@@ -27,7 +27,7 @@ public static class ParticleRenderPacketExtractor
 
     /// <summary>
     /// Extracts the particles kept in <paramref name="snapshot"/> instead of the living ones of the instance, placed by
-    /// <paramref name="worldMatrix"/> instead of the matrix of the instance, which is not written (ADR-0351). The emitters, their
+    /// <paramref name="worldMatrix"/> instead of the matrix of the instance, which is not written (ADR-0378). The emitters, their
     /// definitions and the camera offset are the instance's; the packets come out in the same order as <see cref="Extract(ParticleRuntimeInstance, Vector3, Color, List{ParticleRenderPacket})"/>.
     /// </summary>
     internal static int Extract(ParticleRuntimeInstance runtimeInstance, ParticleRenderSnapshot snapshot, Matrix worldMatrix, Vector3 cameraPosition, Color colorTint, Vector3 colorScale, List<ParticleRenderPacket> destination)

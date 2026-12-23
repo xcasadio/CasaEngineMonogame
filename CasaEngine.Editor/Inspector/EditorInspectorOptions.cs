@@ -24,7 +24,7 @@ public static class EditorInspectorOptions
 
     /// <summary>
     /// Editor key of the HDR colour picker with an intensity (<see cref="EditorHdrColorValueEditor"/>) for a <see cref="Vector3"/>
-    /// colour whose components may go above 1 (ADR-0363).
+    /// colour whose components may go above 1 (ADR-0390).
     /// </summary>
     public const string HdrColorEditorKey = "hdr_color";
 

@@ -92,17 +92,18 @@ public sealed class ShadowPass : RenderPass
                 continue;
             }
 
-            DrawShadowCaster(item, shadowLight, context.Device, context.Stats);
+            DrawShadowCaster(item, shadowLight, in context);
         }
     }
 
-    private void DrawShadowCaster(in RenderItem item, in ShadowLight shadowLight, GraphicsDevice device, RenderStats stats)
+    private void DrawShadowCaster(in RenderItem item, in ShadowLight shadowLight, in RenderContext context)
     {
+        GraphicsDevice device = context.Device;
+        RenderStats stats = context.Stats;
         device.SetVertexBuffer(item.Mesh.VertexBuffer);
         device.Indices = item.Mesh.IndexBuffer;
-        device.RasterizerState = item.CompiledMaterial?.RasterizerState
-            ?? item.Material.RasterizerState
-            ?? RasterizerState.CullCounterClockwise;
+        // ADR-0329, D14: the shadow pass keeps the state without the depth bias of the material; the light has its own bias.
+        device.RasterizerState = MaterialRasterizerStates.WithoutDepthBias(item.Material, item.CompiledMaterial);
 
         bool usesTextureAlpha = ConfigureMaterialMask(item.Material, stats, out float alphaCutoff);
         if (usesTextureAlpha)
@@ -117,9 +118,15 @@ public sealed class ShadowPass : RenderPass
 
         ShadowShader!.SelectTechnique(usesTextureAlpha ? "ShadowDepth_Textured" : "ShadowDepth_Solid");
         ShadowShader.SetParameter(ShaderParameterNames.WorldViewProj, item.World * shadowLight.LightViewProjection);
+        ShadowShader.SetParameter(ShaderParameterNames.World, item.World);
+        // The caster is warped like the colour pass draws it, from the camera of the view; the clip position is corrected by the Y
+        // row of the LIGHT view-projection, the one the shadow map is drawn with.
+        DepthWarpShaderBinder.Bind(ShadowShader, in context.Frame, in context.Environment, shadowLight.LightViewProjection);
         ShadowShader.SetParameter(ShaderParameterNames.ShadowLinearDepthNear, shadowLight.LinearDepthNear);
         ShadowShader.SetParameter(ShaderParameterNames.ShadowLinearDepthScale, shadowLight.LinearDepthScale);
         ShadowShader.SetParameter(ShaderParameterNames.AlphaCutoff, alphaCutoff);
+        // ADR-0324: the cut-out of an alpha-tested caster follows the texture coordinates of the colour pass.
+        UvTransformShaderBinder.Bind(ShadowShader, in item.UvTransform);
 
         if (item.SubMesh is { } subMesh)
         {

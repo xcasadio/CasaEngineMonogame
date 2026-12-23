@@ -3,7 +3,7 @@ using Microsoft.Xna.Framework;
 namespace CasaEngine.Framework.Rendering.Models;
 
 /// <summary>
-/// The dissolve of a skinned mesh component (ADR-0359): a value noise fixed to the body, read at the bind position, is compared with
+/// The dissolve of a skinned mesh component (ADR-0386): a value noise fixed to the body, read at the bind position, is compared with
 /// <see cref="Amount"/>. Under it the pixel is rejected in every pass that draws the surface (colour, nearest layer depth, shadow, scene
 /// depth); in the band [<see cref="Amount"/>, <see cref="Amount"/> + <see cref="EdgeWidth"/>) the colour passes paint
 /// <see cref="EdgeColor"/>, neither lit nor tinted. An amount of 0 changes nothing; an amount of 1 rejects the whole body.

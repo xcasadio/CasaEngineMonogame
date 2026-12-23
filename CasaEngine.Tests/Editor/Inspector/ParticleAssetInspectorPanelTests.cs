@@ -1234,7 +1234,7 @@ public sealed class ParticleAssetInspectorPanelTests : IDisposable
         Assert.Equal(1, rig.Emitter(0).Renderer.Flipbook.Columns);
     }
 
-    // ---- HDR colour keys (ADR-0363) ------------------------------------------------------------------------------
+    // ---- HDR colour keys (ADR-0390) ------------------------------------------------------------------------------
 
     private static IEnumerable<T> Descendants<T>(MGElement element)
         where T : MGElement

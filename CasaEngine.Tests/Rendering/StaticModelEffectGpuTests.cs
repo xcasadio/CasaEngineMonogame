@@ -16,7 +16,7 @@ using Xunit;
 namespace CasaEngine.Tests.Rendering;
 
 /// <summary>
-/// A static model drawn by an effect draw (ADR-0324 P10) through the real flush of the static renderer: no lighting, the
+/// A static model drawn by an effect draw (ADR-0351 P10) through the real flush of the static renderer: no lighting, the
 /// vertex colours kept, the four techniques (textured or not, with vertex colours or not), the three blend modes, the opacity,
 /// the colour multiplier, the base tint, the depth read, the two faces, and the wiring from the model component to the renderer.
 /// The render target is a half-float one cleared to a known colour; every case reads the centre pixel. Skipped where no device
@@ -281,7 +281,7 @@ public class StaticModelEffectGpuTests
     }
 
     /// <summary>
-    /// ADR-0357: an atlas of 2 × 4 cells of plain colours, sampled by points; the centre of the quad (UV 0.5) shows the centre of
+    /// ADR-0384: an atlas of 2 × 4 cells of plain colours, sampled by points; the centre of the quad (UV 0.5) shows the centre of
     /// the cell the UV transform selects. The identity is drawn by the other cases of this class.
     /// </summary>
     [GpuFact]
@@ -320,7 +320,7 @@ public class StaticModelEffectGpuTests
     }
 
     /// <summary>
-    /// ADR-0357: the particle renderer keeps its own clone of the shader, taken with the values the shared shader holds, a
+    /// ADR-0384: the particle renderer keeps its own clone of the shader, taken with the values the shared shader holds, a
     /// flipbook cell included. A mesh particle binds the effect draw of its emitter, which never sets the UV transform: every
     /// bind writes the identity, so the cell of an effect mesh never reaches a particle.
     /// </summary>
@@ -356,7 +356,7 @@ public class StaticModelEffectGpuTests
     }
 
     /// <summary>
-    /// ADR-0363: an HDR colour is a base colour, c / k, decoded by the pipeline, times the linear intensity k = max(1, max(c)).
+    /// ADR-0390: an HDR colour is a base colour, c / k, decoded by the pipeline, times the linear intensity k = max(1, max(c)).
     /// In the legacy pipeline the decoding is the identity and the pixel is c; in the linear one 2.0 doubles the light.
     /// </summary>
     [GpuTheory]
@@ -375,7 +375,7 @@ public class StaticModelEffectGpuTests
         });
     }
 
-    /// <summary>ADR-0363 R2: the base tint moves the base colour towards its colour and the intensity towards 1, by the same amount.</summary>
+    /// <summary>ADR-0390 R2: the base tint moves the base colour towards its colour and the intensity towards 1, by the same amount.</summary>
     [GpuTheory]
     [InlineData(false, 0.0f)]
     [InlineData(false, 0.5f)]
@@ -406,7 +406,7 @@ public class StaticModelEffectGpuTests
         });
     }
 
-    /// <summary>ADR-0363: in additive on the HDR target, a colour twice as large adds twice the light, in the linear pipeline too.</summary>
+    /// <summary>ADR-0390: in additive on the HDR target, a colour twice as large adds twice the light, in the linear pipeline too.</summary>
     [GpuTheory]
     [InlineData(false)]
     [InlineData(true)]
@@ -429,7 +429,7 @@ public class StaticModelEffectGpuTests
         });
     }
 
-    /// <summary>ADR-0363: the HDR law comes before the blending, so every blend mode combines the HDR colour with the target.</summary>
+    /// <summary>ADR-0390: the HDR law comes before the blending, so every blend mode combines the HDR colour with the target.</summary>
     [GpuFact]
     public void TheBlendModes_CombineAnHdrColourWithTheTarget()
     {
@@ -451,7 +451,7 @@ public class StaticModelEffectGpuTests
         });
     }
 
-    /// <summary>ADR-0363: an 8-bit target clamps each channel to 1, the others keep their value.</summary>
+    /// <summary>ADR-0390: an 8-bit target clamps each channel to 1, the others keep their value.</summary>
     [GpuTheory]
     [InlineData(false)]
     [InlineData(true)]
@@ -470,7 +470,7 @@ public class StaticModelEffectGpuTests
         }, SurfaceFormat.Color);
     }
 
-    /// <summary>ADR-0363 R1: a mesh particle gives its HDR factor apart; its k is that of the factor, its 8-bit colour stays below 1.</summary>
+    /// <summary>ADR-0390 R1: a mesh particle gives its HDR factor apart; its k is that of the factor, its 8-bit colour stays below 1.</summary>
     [GpuTheory]
     [InlineData(false)]
     [InlineData(true)]

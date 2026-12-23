@@ -21,7 +21,7 @@ using World = CasaEngine.Framework.Scene.World.World;
 
 namespace CasaEngine.Tests.EditorServices.Effects;
 
-/// <summary>The preview of a visual effect in the editor (ADR-0324): play, pause, one step, restart, loop and cadence.</summary>
+/// <summary>The preview of a visual effect in the editor (ADR-0351): play, pause, one step, restart, loop and cadence.</summary>
 public sealed class VisualEffectPreviewPlaybackTests
 {
     private const int Rate = 4;
@@ -719,7 +719,7 @@ public sealed class VisualEffectPreviewPlaybackTests
         playback.Dispose();
     }
 
-    // ---- Preview clip (ADR-0350) -------------------------------------------------------------------------------
+    // ---- Preview clip (ADR-0377) -------------------------------------------------------------------------------
 
     private const int ClipRate = 15;
 

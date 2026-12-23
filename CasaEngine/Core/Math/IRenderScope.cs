@@ -1,7 +1,7 @@
 namespace CasaEngine.Core.Math;
 
 /// <summary>
-/// The render scope of a render interpolation clock, as a <see cref="LocalTransform"/> attached to it reads it (ADR-0323).
+/// The render scope of a render interpolation clock, as a <see cref="LocalTransform"/> attached to it reads it (ADR-0350).
 /// </summary>
 public interface IRenderScope
 {
@@ -15,7 +15,7 @@ public interface IRenderScope
     int RenderScopeVersion { get; }
 }
 
-/// <summary>A state attached to a render interpolation clock that keeps its value before and after each step (ADR-0323).</summary>
+/// <summary>A state attached to a render interpolation clock that keeps its value before and after each step (ADR-0350).</summary>
 internal interface IRenderInterpolated
 {
     /// <summary>

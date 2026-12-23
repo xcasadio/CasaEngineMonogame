@@ -12,7 +12,7 @@ using World = CasaEngine.Framework.Scene.World.World;
 namespace CasaEngine.Tests.Cutscenes;
 
 /// <summary>
-/// The camera shots (ADR-0328) on a director on a clock the game advances, 30 steps per second, in exact steps. The camera has
+/// The camera shots (ADR-0355) on a director on a clock the game advances, 30 steps per second, in exact steps. The camera has
 /// no track of its own unless a test needs one. Runs in <see cref="ProjectEnvironmentCollection"/>: the asset catalogue and the
 /// log are global state.
 /// </summary>
@@ -783,7 +783,7 @@ public sealed class CameraShotCutsceneActionTests
         orbit.HoldAtEnd = holdAtEnd;
     }
 
-    /// <summary>The orbit offset of ADR-0360 P5 and P6 with Y up, at <paramref name="u"/> seconds of the orbit.</summary>
+    /// <summary>The orbit offset of ADR-0387 P5 and P6 with Y up, at <paramref name="u"/> seconds of the orbit.</summary>
     private static Vector3 OrbitAt(double u, double degrees, double degreesPerSecond, double radius, double radiusPerSecond, double height, double heightPerSecond)
     {
         double angle = (degrees + degreesPerSecond * u) * Math.PI / 180d;
@@ -803,7 +803,7 @@ public sealed class CameraShotCutsceneActionTests
         var point = new CameraShotPointState(scene.World, true, null, sources, true, false, true, Vector3.Up, new Vector3(0f, 0.5f, 0f), orbit, new CameraShotTransitionData(), "the eye anchor entity 'Model'", "Shots");
         Vector3 live = scene.Camera.LocalPosition;
 
-        // ADR-0360 R3: the orbit offset of the first pass (0 degrees: (0, 1, 2), not zero) is not part of the kept anchor.
+        // ADR-0387 R3: the orbit offset of the first pass (0 degrees: (0, 1, 2), not zero) is not part of the kept anchor.
         point.Advance(scene.Director, scene.Camera, 1, StepSeconds);
 
         AssertNear(live, point.Current, "first pose");

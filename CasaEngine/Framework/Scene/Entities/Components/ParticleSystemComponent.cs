@@ -79,7 +79,7 @@ public class ParticleSystemComponent : SceneComponent
 
     /// <summary>
     /// The HDR factor of the colour of every particle, after <see cref="ColorTint"/>, components 0 or more, above 1 allowed
-    /// (ADR-0363): set by the colour track of a particles element of a visual effect. Runtime only, not saved.
+    /// (ADR-0390): set by the colour track of a particles element of a visual effect. Runtime only, not saved.
     /// </summary>
     internal Vector3 ColorScale { get; set; } = Vector3.One;
 
@@ -107,7 +107,7 @@ public class ParticleSystemComponent : SceneComponent
 
     /// <summary>
     /// The drawn state of the effect element this component is the root of, when the element is drawn at the render time of a
-    /// clock (ADR-0351); null otherwise.
+    /// clock (ADR-0378); null otherwise.
     /// </summary>
     internal Effects.EffectElementRenderState EffectRenderState { get; set; }
 
@@ -293,7 +293,7 @@ public class ParticleSystemComponent : SceneComponent
         base.Draw(elapsedTime);
 
         // A particles element of an effect drawn at the render time of a clock is shown by the drawn state of its element, not by
-        // the visibility of its entity (ADR-0351).
+        // the visibility of its entity (ADR-0378).
         if (_runtimeInstance == null || Owner?.World?.CurrentRenderFrame is not { } frame || EffectRenderState is { IsDrawnVisible: false })
         {
             LastExtractedPacketCount = 0;
@@ -317,7 +317,7 @@ public class ParticleSystemComponent : SceneComponent
         if (EffectRenderState != null && EffectRenderState.TryGetDrawnParticles(out ParticleRenderSnapshot snapshot, out Vector3 drawnColorScale))
         {
             // Inside the render scope of its clock: the particles of the drawn step, placed by the drawn root; the matrix of the
-            // instance stays the logic one (ADR-0351).
+            // instance stays the logic one (ADR-0378).
             extractionStartTimestamp = Stopwatch.GetTimestamp();
             LastExtractedPacketCount = ParticleRenderPacketExtractor.Extract(_runtimeInstance, snapshot, WorldMatrixWithScale, frame.CameraPosition, ColorTint, drawnColorScale, _renderPackets);
         }
@@ -392,7 +392,7 @@ public class ParticleSystemComponent : SceneComponent
 
     /// <summary>
     /// Plays <paramref name="particleEffectAsset"/> with <paramref name="randomSeed"/> instead of the seed of the asset, so that
-    /// an effect that plays the same asset in several places (ADR-0324 P9) draws a different, reproducible sequence for each.
+    /// an effect that plays the same asset in several places (ADR-0351 P9) draws a different, reproducible sequence for each.
     /// The asset is not acquired here: the caller owns it.
     /// </summary>
     public void SetParticleEffectAsset(ParticleEffectAsset particleEffectAsset, uint randomSeed)
@@ -413,6 +413,23 @@ public class ParticleSystemComponent : SceneComponent
         LastEmittedCount = 0;
         LastExtractedPacketCount = 0;
         LastExtractionCpuMilliseconds = 0.0;
+        IsBoundingBoxDirty = true;
+    }
+
+    /// <summary>
+    /// The live particles of a world-space emitter keep their absolute position, so they are moved by the same vector as the
+    /// entity (ADR-0323) and the effect does not stay behind. A local-space emitter follows the transform and needs nothing.
+    /// </summary>
+    internal override void OnEntityShifted(Vector3 offset)
+    {
+        base.OnEntityShifted(offset);
+
+        if (_runtimeInstance == null)
+        {
+            return;
+        }
+
+        _runtimeInstance.TranslateWorldSpaceParticles(offset);
         IsBoundingBoxDirty = true;
     }
 

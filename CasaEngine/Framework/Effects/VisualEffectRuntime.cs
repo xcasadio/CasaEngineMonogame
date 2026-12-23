@@ -16,7 +16,7 @@ using Microsoft.Xna.Framework;
 namespace CasaEngine.Framework.Effects;
 
 /// <summary>
-/// A visual effect that is playing (ADR-0324): the elements of a <see cref="VisualEffectAsset"/> built in a world, each
+/// A visual effect that is playing (ADR-0351): the elements of a <see cref="VisualEffectAsset"/> built in a world, each
 /// living from its start to its end, its tracks applied to the entity of the element at every step or every update.
 /// <para/>
 /// <b>Clock.</b> On a game-driven clock (<c>stepsPerSecond</c> above zero) the effect counts whole steps: it shows step 0 when it
@@ -28,7 +28,7 @@ namespace CasaEngine.Framework.Effects;
 /// <b>Allocation.</b> Everything is built when the effect starts (the entities, the particle instances, the tracks); advancing the
 /// effect allocates nothing.
 /// <para/>
-/// <b>Render clock (ADR-0351).</b> On a game-driven clock, a mesh or particles element whose anchor is drawn on a render
+/// <b>Render clock (ADR-0378).</b> On a game-driven clock, a mesh or particles element whose anchor is drawn on a render
 /// interpolation clock is drawn at the render time of that clock: its root is interpolated with the bodies of the clock, its
 /// visibility and its draw values are drawn by step, and its entity lives one more commit after the end of its logic, so that
 /// its last step is drawn. Its logic does not change.
@@ -100,13 +100,13 @@ public sealed class VisualEffectRuntime
 
     /// <summary>
     /// The seed of the random stream of the bone walk at <paramref name="walkIndex"/> in <see cref="VisualEffectAsset.BoneWalks"/>
-    /// (ADR-0358): the seed of the play mixed with the index of the walk, so that the streams of the particles (seed of the play
+    /// (ADR-0385): the seed of the play mixed with the index of the walk, so that the streams of the particles (seed of the play
     /// plus element index) do not change.
     /// </summary>
     public static uint GetBoneWalkSeed(uint seed, int walkIndex) => unchecked(seed ^ ((uint)(walkIndex + 1) * 0x9E3779B9u));
 
     /// <summary>
-    /// The joint the anchor of the element at <paramref name="elementIndex"/> drew from its bone walk (ADR-0358), with its rank in
+    /// The joint the anchor of the element at <paramref name="elementIndex"/> drew from its bone walk (ADR-0385), with its rank in
     /// the candidates of the walk. False when the element names no walk or has not drawn yet.
     /// </summary>
     public bool TryGetDrawnBone(int elementIndex, out string jointName, out int rank)
@@ -135,7 +135,7 @@ public sealed class VisualEffectRuntime
     /// <summary>The play of a cutscene that started this effect, or 0 for an effect the game started and no play owns.</summary>
     internal int PlayToken { get; }
 
-    /// <summary>The number of mesh and particles elements drawn at the render time of a clock (ADR-0351).</summary>
+    /// <summary>The number of mesh and particles elements drawn at the render time of a clock (ADR-0378).</summary>
     internal int RenderClockElementCount { get; private set; }
 
     /// <summary>True for an effect that started during the coroutines of the step the director is running: its first advance is the next step (P5).</summary>
@@ -160,7 +160,7 @@ public sealed class VisualEffectRuntime
     /// <param name="parameters">The play parameters, copied; the ones the asset does not declare are ignored. May be null.</param>
     /// <param name="stepsPerSecond">The steps per second of the game-driven clock, or 0 to follow elapsed time.</param>
     /// <param name="playToken">The play of a cutscene that owns this effect, or 0.</param>
-    /// <param name="directorClock">The render interpolation clock of the director, or null (ADR-0351).</param>
+    /// <param name="directorClock">The render interpolation clock of the director, or null (ADR-0378).</param>
     /// <param name="pendingReleases">
     /// Where an element drawn on a clock waits, once its logic ended, for the commits that draw its last step; null when no
     /// element may be drawn on a clock (an effect that follows elapsed time).
@@ -277,7 +277,7 @@ public sealed class VisualEffectRuntime
 
     /// <summary>
     /// Ends the effect because the play that owns it completed: as <see cref="Stop"/>, except that an element drawn at the render
-    /// time of a clock is released once its last step was drawn (ADR-0351), as at the end of its own logic.
+    /// time of a clock is released once its last step was drawn (ADR-0378), as at the end of its own logic.
     /// </summary>
     internal void StopWithCompletedPlay()
     {
@@ -374,7 +374,7 @@ public sealed class VisualEffectRuntime
 
     private bool TrySampleInitialPlacements(out string failure)
     {
-        // ADR-0358, R1: the bones of every element of step 0 are drawn here, in the order of the element indices, before any
+        // ADR-0385, R1: the bones of every element of step 0 are drawn here, in the order of the element indices, before any
         // anchor of step 0 is read; the elements of later steps draw at their activation.
         foreach (ElementState state in _elements)
         {
@@ -584,7 +584,7 @@ public sealed class VisualEffectRuntime
         return true;
     }
 
-    // ADR-0353: a trail reads its own anchor (never the one of the action), and its ring of samples is allocated here, once.
+    // ADR-0380: a trail reads its own anchor (never the one of the action), and its ring of samples is allocated here, once.
     private bool BuildTrail(ElementState state, VisualEffectTrailElement trail, Vector3 up, string path, out string failure)
     {
         if (trail.Anchor == null)
@@ -615,7 +615,7 @@ public sealed class VisualEffectRuntime
         return true;
     }
 
-    // ADR-0351: a mesh, particles or trail element whose anchor resolves a render clock is drawn at the render time of that clock.
+    // ADR-0378: a mesh, particles or trail element whose anchor resolves a render clock is drawn at the render time of that clock.
     private void DrawOnRenderClock(ElementState state)
     {
         RenderInterpolationClock clock = ResolveRenderClock(state);
@@ -651,7 +651,7 @@ public sealed class VisualEffectRuntime
     }
 
     /// <summary>
-    /// The render clock an element is drawn on (ADR-0351), resolved once: only on a game-driven clock; for an entity anchor, the
+    /// The render clock an element is drawn on (ADR-0378), resolved once: only on a game-driven clock; for an entity anchor, the
     /// clock of its root or the first one found up its parent entities, else the clock of the director; for a fixed position,
     /// the clock of the director; for several targets, their common clock, else the clock of the director with a warning. Null
     /// when none is found. A velocity frame does not count.
@@ -873,7 +873,7 @@ public sealed class VisualEffectRuntime
             return false;
         }
 
-        // ADR-0358: without a bone, the two options read the rigid axes of the root of the single target.
+        // ADR-0385: without a bone, the two options read the rigid axes of the root of the single target.
         if (anchor.RequiresBonePose && !anchor.HasSingleTarget)
         {
             failure = "inherit_bone_rotation and offset_in_bone_space need a single target, with or without a bone.";
@@ -994,7 +994,7 @@ public sealed class VisualEffectRuntime
         return true;
     }
 
-    // ADR-0358: a walk is resolved once, by the first anchor that names it; every anchor that names it shares its stream and its
+    // ADR-0385: a walk is resolved once, by the first anchor that names it; every anchor that names it shares its stream and its
     // previous rank. The candidates are the skin bones sorted by palette index, or the named joints in their order.
     private bool TryResolveBoneWalk(EffectAnchorData anchor, Entity entity, out BoneWalkState walk, out string failure)
     {
@@ -1078,7 +1078,7 @@ public sealed class VisualEffectRuntime
         return true;
     }
 
-    // ADR-0358: one draw per element, when it is activated (step 0 before the initial placements). Allocates nothing.
+    // ADR-0385: one draw per element, when it is activated (step 0 before the initial placements). Allocates nothing.
     private static void DrawBone(AnchorState anchor)
     {
         BoneWalkState walk = anchor.Walk;
@@ -1231,12 +1231,12 @@ public sealed class VisualEffectRuntime
 
         if (shown && state.Render != null)
         {
-            // Drawn from its first step, without gliding from where the element waited before it (ADR-0351).
+            // Drawn from its first step, without gliding from where the element waited before it (ADR-0378).
             state.Root.ResetInterpolation();
         }
     }
 
-    // ADR-0353: one sample per active step, the base and the tip placed in the rigid axes of the bone (or of the root). An unreadable
+    // ADR-0380: one sample per active step, the base and the tip placed in the rigid axes of the bone (or of the root). An unreadable
     // anchor adds nothing, and the samples already taken keep ageing.
     private void UpdateTrail(ElementState state, double time)
     {
@@ -1290,7 +1290,7 @@ public sealed class VisualEffectRuntime
         }
     }
 
-    /// <summary>The samples of the trail element at <paramref name="elementIndex"/>, or null when it is not a trail (ADR-0353).</summary>
+    /// <summary>The samples of the trail element at <paramref name="elementIndex"/>, or null when it is not a trail (ADR-0380).</summary>
     internal EffectTrailSamples GetTrailSamples(int elementIndex) => _elements[elementIndex].TrailSamples;
 
     private void ActivateBound(ElementState state)
@@ -1313,7 +1313,7 @@ public sealed class VisualEffectRuntime
             if (state.HasDissolveTrack)
             {
                 // The noise of the element: its size from the file, its offset from the seed of the instance and the index of
-                // the element, as for particles, so two plays of the same seed dissolve the same way (ADR-0359).
+                // the element, as for particles, so two plays of the same seed dissolve the same way (ADR-0386).
                 mesh.DissolveNoiseCells = ((VisualEffectBoundMeshesElement)state.Element).DissolveNoiseCells;
                 mesh.DissolveSeed = _seed + (uint)state.Index;
             }
@@ -1471,7 +1471,7 @@ public sealed class VisualEffectRuntime
         bool visible = state.VisibleTrack == null || Evaluate(state.VisibleTrack, 1f).X >= 0.5f;
         if (state.Render != null)
         {
-            // Drawn by step from the state of the element; the entity stays visible until it is released (ADR-0351).
+            // Drawn by step from the state of the element; the entity stays visible until it is released (ADR-0378).
             state.Render.LogicVisible = visible;
         }
         else
@@ -1481,7 +1481,7 @@ public sealed class VisualEffectRuntime
     }
 
     /// <summary>
-    /// The orientation of <c>rotation_degrees</c> (and of a <c>rotation</c> track, ADR-0357): <c>CreateFromYawPitchRoll(Y, X, Z)</c>,
+    /// The orientation of <c>rotation_degrees</c> (and of a <c>rotation</c> track, ADR-0384): <c>CreateFromYawPitchRoll(Y, X, Z)</c>,
     /// the column-vector matrix Ry · Rx · Rz, so Z turns a vertex first, then X, then Y.
     /// </summary>
     internal static Quaternion ComposeRotation(Vector3 degrees)
@@ -1490,7 +1490,7 @@ public sealed class VisualEffectRuntime
             MathHelper.ToRadians(degrees.X),
             MathHelper.ToRadians(degrees.Z));
 
-    // ADR-0357: the angles of the track are added axis by axis to rotation_degrees, composed again, and written at every step, with
+    // ADR-0384: the angles of the track are added axis by axis to rotation_degrees, composed again, and written at every step, with
     // the rotation the anchor keeps (follow: false included) applied after that of the element.
     private void ApplyRotation(ElementState state)
     {
@@ -1507,7 +1507,7 @@ public sealed class VisualEffectRuntime
             : state.ElementOrientation;
     }
 
-    // ADR-0357: the image is counted from the activation of the element, after start_frame; the cell of the atlas comes from the
+    // ADR-0384: the image is counted from the activation of the element, after start_frame; the cell of the atlas comes from the
     // pages of the flipbook and is drawn by the UV transform of the draw, identity without a flipbook.
     private void ApplyFlipbook(ElementState state, double time)
     {
@@ -1533,7 +1533,7 @@ public sealed class VisualEffectRuntime
         return Math.Abs(value - nearest) < 1e-9 ? nearest : Math.Floor(value);
     }
 
-    // ADR-0362: the pivot of the model is the position of the anchor (offset and ground_height included) plus the track, in the axes
+    // ADR-0389: the pivot of the model is the position of the anchor (offset and ground_height included) plus the track, in the axes
     // of the offset; written at every step from the placement the anchor keeps (follow: false included). Neither the scale nor
     // the orientation of the element moves it. Without a placement the element keeps its place, as without the track.
     private void ApplyPosition(ElementState state)
@@ -1591,7 +1591,7 @@ public sealed class VisualEffectRuntime
         ApplyVisible(state);
         if (state.ColorTrack != null)
         {
-            // ADR-0363: the HDR factor of every particle of the element, after the tint of the component.
+            // ADR-0390: the HDR factor of every particle of the element, after the tint of the component.
             Vector4 color = Evaluate(state.ColorTrack, state.ColorMultiplier);
             state.Particles.ColorScale = new Vector3(color.X, color.Y, color.Z);
         }
@@ -1737,7 +1737,7 @@ public sealed class VisualEffectRuntime
 
         if (state.Render is { } render)
         {
-            // An element drawn on a clock stays until its last step was drawn (ADR-0351), unless it never showed.
+            // An element drawn on a clock stays until its last step was drawn (ADR-0378), unless it never showed.
             if (deferDrawnElement && phase == ElementPhase.Active && IsInWorld(state.Entity))
             {
                 render.MarkEnded();
@@ -1756,7 +1756,7 @@ public sealed class VisualEffectRuntime
             state.Entity.Destroy();
         }
 
-        // Released at once: the samples go with the element (ADR-0353).
+        // Released at once: the samples go with the element (ADR-0380).
         state.TrailSamples?.Clear();
         state.ParticleHandle?.Dispose();
         state.ParticleHandle = null;
@@ -1826,7 +1826,7 @@ public sealed class VisualEffectRuntime
 
     private readonly record struct AnchorPlacement(Vector3 Position, Quaternion Rotation);
 
-    // The random stream and the previous rank of one bone walk of a play (ADR-0358), shared by the anchors that name it.
+    // The random stream and the previous rank of one bone walk of a play (ADR-0385), shared by the anchors that name it.
     private sealed class BoneWalkState(
         VisualEffectBoneWalk data, SkinnedMeshComponent mesh, SkeletonDefinition skeleton, int[] candidates, uint seed)
     {
@@ -1874,8 +1874,8 @@ public sealed class VisualEffectRuntime
             Vector3 position;
             if (RequiresBonePose)
             {
-                // The joint of the bone, or the root of the target without a bone (ADR-0358); the axes from the root or its heading,
-                // the position still from the bone (ADR-0362).
+                // The joint of the bone, or the root of the target without a bone (ADR-0385); the axes from the root or its heading,
+                // the position still from the bone (ADR-0389).
                 if (!TryReadRigidFrame(world, out position, out rotation, out usedLogicalFallback)
                     || (Axes != EffectAnchorAxes.Bone && !TryReadRootAxes(out rotation)))
                 {
@@ -1949,8 +1949,8 @@ public sealed class VisualEffectRuntime
         }
 
         /// <summary>
-        /// The rigid frame of the single source of a trail (ADR-0353) or of an anchor that inherits rotation or offsets in bone
-        /// axes (ADR-0358): the joint of its bone in the chosen pose, or the root of its entity without a bone; scale and shear
+        /// The rigid frame of the single source of a trail (ADR-0380) or of an anchor that inherits rotation or offsets in bone
+        /// axes (ADR-0385): the joint of its bone in the chosen pose, or the root of its entity without a bone; scale and shear
         /// removed. False when the source left the world or gives no proper rotation.
         /// </summary>
         public bool TryReadRigidFrame(World world, out Vector3 position, out Quaternion rotation, out bool usedLogicalFallback)
@@ -1980,7 +1980,7 @@ public sealed class VisualEffectRuntime
         }
 
         /// <summary>
-        /// The rigid rotation of the root of the resolved entity (ADR-0362), or only its heading about <see cref="Up"/>: the rotation
+        /// The rigid rotation of the root of the resolved entity (ADR-0389), or only its heading about <see cref="Up"/>: the rotation
         /// about up by the signed angle from the projection of the world forward to the projection of the forward of the root.
         /// False when the root gives no proper rotation, or when a projection is shorter than 1e-6.
         /// </summary>
@@ -2048,7 +2048,7 @@ public sealed class VisualEffectRuntime
         return IsFinite(position) && TryReadRigidRotation(joint, out rotation);
     }
 
-    /// <summary>The heading of <paramref name="rotation"/> about <paramref name="up"/> (a unit vector), ADR-0362.</summary>
+    /// <summary>The heading of <paramref name="rotation"/> about <paramref name="up"/> (a unit vector), ADR-0389.</summary>
     internal static bool TryReduceToHeading(Quaternion rotation, Vector3 up, out Quaternion heading)
     {
         heading = default;
@@ -2179,7 +2179,7 @@ public sealed class VisualEffectRuntime
         public SkinnedDissolve[] SavedDissolve;
         public bool SavedVisible;
 
-        // Trail elements (ADR-0353).
+        // Trail elements (ADR-0380).
         public VisualEffectTrailElement Trail;
         public EffectTrailSamples TrailSamples;
         public EffectTrailComponent TrailComponent;

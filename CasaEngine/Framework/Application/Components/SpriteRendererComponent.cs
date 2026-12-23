@@ -6,6 +6,7 @@ using CasaEngine.Framework.Assets.Sprites;
 using CasaEngine.Engine.Geometry;
 using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.Rendering.Depth;
+using CasaEngine.Framework.Rendering.ScreenEffects;
 using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Framework.Rendering.Shaders;
 using Microsoft.Xna.Framework;
@@ -15,6 +16,25 @@ namespace CasaEngine.Framework.Application.Components;
 
 public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRenderer
 {
+    /// <summary>
+    /// Which entries of the queue a flush draws (ADR-0333). <see cref="All"/> everywhere but in a view drawn in two resolutions,
+    /// whose 2D pass draws the entries that write depth and whose native pass draws the others.
+    /// </summary>
+    internal enum EntryPass
+    {
+        /// <summary>Every entry; the queue is cleared after the flush. The only pass outside a view in two resolutions.</summary>
+        All,
+
+        /// <summary>The entries that write depth (neither translucent, ADR-0170, nor <c>IgnoresDepth</c>, ADR-0034); the queue is kept.</summary>
+        DepthWriting,
+
+        /// <summary>The translucent and <c>IgnoresDepth</c> entries; the queue is cleared after the flush.</summary>
+        Blended,
+    }
+
+    /// <summary>Name of the technique of the sprite effects that writes the window depth of the kept texels (ADR-0333).</summary>
+    internal const string DepthTechniqueName = "Depth";
+
     private struct SpriteDisplayData
     {
         public VertexPositionTexture TopLeft;
@@ -66,6 +86,13 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
         // ADR-0301: the quad of the entry before its world transform, for the grid of an entry owned by a scene component.
         public Matrix QuadMatrix;
         public Rectangle SourceInTexture;
+
+        // ADR-0343: the mask of an entry drawn through a screen transition mask, null for every other entry, with its advance,
+        // soft edge and inversion. Assigned on every entry, like DrawOrder.
+        public ScreenTransitionMask TransitionMask;
+        public float MaskCoverage;
+        public float MaskSoftness;
+        public bool MaskInvert;
     }
 
     private const int NbSprites = 10000;
@@ -108,10 +135,18 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
     private Effect _alphaWindowEffect;
     private Effect _psxQuadEffect;
     private Effect _screenTexelEffect;
+    private Effect _screenTransitionMaskEffect;
 
     // ADR-0301: the owners already reported for a sprite without a screen grid; filled once per owner, never per frame.
     private readonly HashSet<object> _screenTexelWarnedOwners = new(ReferenceEqualityComparer.Instance);
     private bool _linearColor;
+
+    // ADR-0333: the number of entries the vertex buffer was filled with, -1 once the queue is cleared; a view drawn in two
+    // resolutions flushes the same queue more than once, and the queue is sorted and uploaded only once.
+    private int _filledEntryCount = -1;
+
+    // ADR-0333: reported once when a sprite effect has no depth technique (a shader of a project, ADR-0070 reload).
+    private bool _missingDepthTechniqueReported;
     private EffectParameter _alphaWindowParameter;
     private readonly CasaEngineGame _game;
 
@@ -226,8 +261,29 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
         return true;
     }
 
+    /// <summary>
+    /// The entries the next <see cref="Flush"/> draws (ADR-0333): set by the pipeline of a view drawn in two resolutions around
+    /// its flushes, <see cref="EntryPass.All"/> otherwise.
+    /// </summary>
+    internal EntryPass Pass { get; set; } = EntryPass.All;
+
     /// <inheritdoc/>
     public void Flush(in RenderFrame frame, RenderStats stats = null)
+    {
+        FlushCore(in frame, Pass, depthOnly: false);
+    }
+
+    /// <summary>
+    /// Draws the window depth of the entries that write depth into the bound floating-point target (ADR-0333 D2), with the
+    /// <see cref="DepthTechniqueName"/> technique of each sprite effect: the same texels as their colour draw (alpha window,
+    /// screen texel snap, free quads), opaque blend, less-or-equal depth test with writes. The queue is kept.
+    /// </summary>
+    internal void FlushDepth(in RenderFrame frame)
+    {
+        FlushCore(in frame, EntryPass.DepthWriting, depthOnly: true);
+    }
+
+    private void FlushCore(in RenderFrame frame, EntryPass pass, bool depthOnly)
     {
         if (_spriteDatas.Count == 0)
         {
@@ -247,19 +303,51 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
         var previousSampler0 = graphicsDevice.SamplerStates[0];
         var previousBlendState = graphicsDevice.BlendState;
 
-        UpdateBuffer();
+        if (_filledEntryCount != _spriteDatas.Count)
+        {
+            UpdateBuffer();
+        }
+
         _linearColor = frame.Environment.LinearColorActive;
-        Draw(frame.View, frame.Projection, frame.Camera);
+        DrawPass(frame.View, frame.Projection, frame.Camera, pass, depthOnly);
 
         graphicsDevice.DepthStencilState = previousDepthStencilState;
         graphicsDevice.RasterizerState = previousRasterizerState;
         graphicsDevice.SamplerStates[0] = previousSampler0;
         graphicsDevice.BlendState = previousBlendState;
 
-        Clear();
+        if (pass != EntryPass.DepthWriting)
+        {
+            Clear();
+        }
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static bool IsInPass(in SpriteDisplayData entry, EntryPass pass)
+    {
+        bool blended = entry.IgnoresDepth || entry.Translucent;
+        return pass == EntryPass.All || (pass == EntryPass.Blended) == blended;
+    }
+
+    // ADR-0333: the depth technique of an effect, or null (reported once) when the effect has none.
+    private EffectTechnique GetDepthTechnique(Effect effect)
+    {
+        var technique = effect.Techniques[DepthTechniqueName];
+        if (technique == null && !_missingDepthTechniqueReported)
+        {
+            _missingDepthTechniqueReported = true;
+            Logs.WriteWarning($"[Sprite] A sprite effect has no '{DepthTechniqueName}' technique: its entries do not hide the 3D of a view drawn in two resolutions (ADR-0333).");
+        }
+
+        return technique;
     }
 
     private void Draw(Matrix view, Matrix projection, CameraComponent camera)
+    {
+        DrawPass(view, projection, camera, EntryPass.All, depthOnly: false);
+    }
+
+    private void DrawPass(Matrix view, Matrix projection, CameraComponent camera, EntryPass pass, bool depthOnly)
     {
         // The effect keeps its parameters from one draw to the next: start from the neutral window, whatever the last
         // draw that used the effect left behind.
@@ -291,12 +379,23 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
 
         _effect.Parameters["ViewProj"].SetValue(view * projection);
 
+        // ADR-0333: the depth draw uses the depth technique of every effect, restored at the end.
+        var previousTechnique = _effect.CurrentTechnique;
+        var depthTechnique = depthOnly ? GetDepthTechnique(_effect) : null;
+        if (depthTechnique != null)
+        {
+            _effect.CurrentTechnique = depthTechnique;
+        }
+
+        EffectTechnique previousQuadTechnique = null;
+        EffectTechnique previousTexelTechnique = null;
+
         // The sorted list is ordered by SortKey/Z only and must never be reordered for blend state:
         // BlendState is applied per contiguous RUN of sprites sharing the same blend mode, so a state
         // change never costs more than one BlendState set per run, and correctness of the key order
         // always prevails over minimizing state changes.
         var currentBlendMode = SpriteBlendMode.Opaque;
-        graphicsDevice.BlendState = _blendState;
+        graphicsDevice.BlendState = depthOnly ? BlendState.Opaque : _blendState;
 
         // Same per-run pattern as BlendState above: the sorted list is ordered by SortKey/Z only, so
         // a depth-state change costs no more than one DepthStencilState set per contiguous run of
@@ -313,11 +412,19 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
         var viewProjection = view * projection;
         var screenTexelFramePosed = false;
 
+        // ADR-0343: the same for the screen transition mask effect.
+        var transitionMaskFramePosed = false;
+
         for (var i = 0; i < _spriteDatas.Count; i++)
         {
             var spriteDisplayData = _spriteDatas[i];
+            if (!IsInPass(in spriteDisplayData, pass))
+            {
+                continue;
+            }
 
-            if (spriteDisplayData.BlendMode != currentBlendMode)
+            // The depth draw keeps the opaque blend of the start: a floating-point target is not blended.
+            if (!depthOnly && spriteDisplayData.BlendMode != currentBlendMode)
             {
                 currentBlendMode = spriteDisplayData.BlendMode;
                 graphicsDevice.BlendState = GetBlendState(currentBlendMode);
@@ -337,11 +444,42 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
                 graphicsDevice.RasterizerState = currentNoCull ? RasterizerState.CullNone : RasterizerState.CullCounterClockwise;
             }
 
+            if (spriteDisplayData.TransitionMask != null)
+            {
+                // A veil ignores depth, so it is never in the depth draw; the guard keeps it out of any other.
+                if (depthOnly)
+                {
+                    continue;
+                }
+
+                var maskEffect = GetScreenTransitionMaskEffect();
+                if (!transitionMaskFramePosed)
+                {
+                    maskEffect.Parameters["ViewProj"].SetValue(viewProjection);
+                    PoseColorPipeline(maskEffect, _linearColor);
+                    transitionMaskFramePosed = true;
+                }
+
+                DrawScreenTransitionMaskEntry(maskEffect, in spriteDisplayData, i, graphicsDevice);
+                continue;
+            }
+
             if (spriteDisplayData.ScreenTexelOwner != null
                 && TryComputeScreenGrid(in spriteDisplayData, camera, in view, in projection, in viewProjection, graphicsDevice.Viewport,
                     out var gridOrigin, out var gridTexelSize))
             {
                 var texelEffect = GetScreenTexelEffect();
+                if (depthOnly && previousTexelTechnique == null)
+                {
+                    previousTexelTechnique = texelEffect.CurrentTechnique;
+                    texelEffect.CurrentTechnique = GetDepthTechnique(texelEffect) ?? previousTexelTechnique;
+                }
+
+                if (depthOnly && texelEffect.CurrentTechnique == previousTexelTechnique)
+                {
+                    continue;
+                }
+
                 if (!screenTexelFramePosed)
                 {
                     texelEffect.Parameters["ViewProj"].SetValue(viewProjection);
@@ -362,6 +500,17 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
             if (spriteDisplayData.PsxQuad)
             {
                 var quadEffect = GetPsxQuadEffect();
+                if (depthOnly && previousQuadTechnique == null)
+                {
+                    previousQuadTechnique = quadEffect.CurrentTechnique;
+                    quadEffect.CurrentTechnique = GetDepthTechnique(quadEffect) ?? previousQuadTechnique;
+                }
+
+                if (depthOnly && quadEffect.CurrentTechnique == previousQuadTechnique)
+                {
+                    continue;
+                }
+
                 if (!psxQuadFramePosed)
                 {
                     PosePsxQuadFrame(quadEffect, view * projection, projection, graphicsDevice);
@@ -370,6 +519,11 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
                 }
 
                 DrawPsxQuadEntry(quadEffect, in spriteDisplayData, i, graphicsDevice);
+                continue;
+            }
+
+            if (depthOnly && depthTechnique == null)
+            {
                 continue;
             }
 
@@ -393,6 +547,17 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
         }
 
         graphicsDevice.ScissorRectangle = scissorRectangle;
+
+        _effect.CurrentTechnique = previousTechnique;
+        if (previousQuadTechnique != null)
+        {
+            _psxQuadEffect.CurrentTechnique = previousQuadTechnique;
+        }
+
+        if (previousTexelTechnique != null)
+        {
+            _screenTexelEffect.CurrentTechnique = previousTexelTechnique;
+        }
 
         // Whatever is drawn next with the shared effect starts from the neutral window.
         if (currentAlphaMin != NeutralAlphaMin || currentAlphaMax != NeutralAlphaMax)
@@ -597,6 +762,7 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
         }
 
         _vertexBuffer.SetData(_vertices, 0, vertexCount);
+        _filledEntryCount = _spriteDatas.Count;
     }
 
     /// <summary>
@@ -937,6 +1103,7 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
         spriteDisplayData.NoCull = true;
         spriteDisplayData.PsxQuad = true;
         spriteDisplayData.ScreenTexelOwner = null;
+        spriteDisplayData.TransitionMask = null;
         spriteDisplayData.SourceInTexture = sourceInTexture;
         spriteDisplayData.DrawOrder = 0;
         spriteDisplayData.Translucent = false;
@@ -966,6 +1133,52 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
 
         return ScreenTexelGrid.TryCompute(in entry.WorldMatrix, in viewProjection, viewport.Width, viewport.Height,
             entry.SourceInTexture.Width, entry.SourceInTexture.Height, out gridOrigin, out gridTexelSize);
+    }
+
+    private Effect GetScreenTransitionMaskEffect()
+    {
+        if (_screenTransitionMaskEffect == null)
+        {
+            _screenTransitionMaskEffect = _game.Content.Load<Effect>(BuiltInShaderCatalog.ScreenTransitionMaskContentName);
+            _screenTransitionMaskEffect.CurrentTechnique = _screenTransitionMaskEffect.Techniques[BuiltInShaderCatalog.ScreenTransitionMaskSpriteTechnique];
+        }
+
+        return _screenTransitionMaskEffect;
+    }
+
+    /// <summary>
+    /// Draws one entry through its screen transition mask (ADR-0343). Same blend, depth, culling and scissor as the plain
+    /// entry; the mask is read with linear filtering, so that a mask smaller than the view gives a smooth edge, and the
+    /// point sampling of the sprites is set back after the draw. The blends that ignore alpha scale the colour by the cover.
+    /// </summary>
+    private static void DrawScreenTransitionMaskEntry(Effect effect, in SpriteDisplayData entry, int index, GraphicsDevice graphicsDevice)
+    {
+        effect.Parameters["Texture"].SetValue(entry.Texture);
+        effect.Parameters["Color"].SetValue(ToShaderColor(entry.Color, entry.ColorScale));
+        effect.Parameters["World"].SetValue(entry.WorldMatrix);
+        effect.Parameters["Coverage"].SetValue(entry.MaskCoverage);
+        effect.Parameters["Softness"].SetValue(entry.MaskSoftness);
+        effect.Parameters["Invert"].SetValue(entry.MaskInvert ? 1f : 0f);
+        effect.Parameters["ColorCover"].SetValue(ScalesColorByCover(entry.BlendMode) ? 1f : 0f);
+        graphicsDevice.ScissorRectangle = entry.ScissorRectangle;
+        graphicsDevice.SamplerStates[0] = SamplerState.LinearClamp;
+
+        for (var j = 0; j < effect.CurrentTechnique.Passes.Count; j++)
+        {
+            effect.CurrentTechnique.Passes[j].Apply();
+            graphicsDevice.DrawIndexedPrimitives(PrimitiveType.TriangleList, index * 4, 0, 2);
+        }
+
+        graphicsDevice.SamplerStates[0] = SamplerState.PointClamp;
+    }
+
+    /// <summary>
+    /// True for the blend modes that ignore the alpha of what they draw (ADR-0343): a screen transition mask scales their
+    /// colour by the cover, where it scales only the alpha of the others.
+    /// </summary>
+    public static bool ScalesColorByCover(SpriteBlendMode blendMode)
+    {
+        return blendMode == SpriteBlendMode.Additive || blendMode == SpriteBlendMode.Subtractive;
     }
 
     private Effect GetScreenTexelEffect()
@@ -1187,6 +1400,38 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
         DrawSprite(texture2d, sourceInTexture, origin, position, rotation, scale, color, z, effects,
             scissorRectangle, drawDebug: false, hasSortKey: true, in sortKey,
             hasWorldTransform: false, worldTransform: default, blendMode: blendMode, ignoresDepth: ignoresDepth);
+    }
+
+    /// <summary>
+    /// Queues a veil of <paramref name="color"/> drawn through <paramref name="mask"/> (ADR-0343): the
+    /// <see cref="ScreenTransitionMask.Source"/> of its texture is placed like the sprite of
+    /// <see cref="DrawSprite(Texture2D,Rectangle,Point,Vector2,float,Vector2,Color,float,in RenderSortKey2D,SpriteEffects,Rectangle,SpriteBlendMode,bool)"/>
+    /// at <paramref name="position"/> and <paramref name="scale"/>, without rotation, ignoring depth (ADR-0034), and each
+    /// pixel shows the colour with its alpha times <see cref="ScreenTransitionMask.Cover"/> of the grey level of the mask
+    /// (the colour too for <see cref="SpriteBlendMode.Additive"/> and <see cref="SpriteBlendMode.Subtractive"/>, which ignore
+    /// alpha). The effect is loaded on the first such entry.
+    /// </summary>
+    /// <exception cref="ArgumentNullException"><paramref name="mask"/> is null.</exception>
+    /// <exception cref="ArgumentException">The mask has no texture.</exception>
+    public void DrawScreenTransitionMask(ScreenTransitionMask mask, float coverage, float softness, bool invert, Vector2 position,
+        Vector2 scale, Color color, float z, in RenderSortKey2D sortKey, Rectangle scissorRectangle, SpriteBlendMode blendMode)
+    {
+        ArgumentNullException.ThrowIfNull(mask);
+        if (mask.Texture == null)
+        {
+            throw new ArgumentException("A screen transition mask without a texture cannot be drawn.", nameof(mask));
+        }
+
+        DrawSprite(mask.Texture, mask.Source, Point.Zero, position, 0f, scale, color, z, SpriteEffects.None,
+            scissorRectangle, drawDebug: false, hasSortKey: true, in sortKey,
+            hasWorldTransform: false, worldTransform: default, blendMode: blendMode, ignoresDepth: true);
+
+        var entry = _spriteDatas[_spriteDatas.Count - 1];
+        entry.TransitionMask = mask;
+        entry.MaskCoverage = coverage;
+        entry.MaskSoftness = softness;
+        entry.MaskInvert = invert;
+        _spriteDatas[_spriteDatas.Count - 1] = entry;
     }
 
     /// <summary>
@@ -1440,6 +1685,7 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
         spriteDisplayData.Translucent = translucent;
         spriteDisplayData.ColorScale = colorScale;
         spriteDisplayData.ScreenTexelOwner = screenTexelOwner;
+        spriteDisplayData.TransitionMask = null;
         spriteDisplayData.SourceInTexture = sourceInTexture;
         spriteDisplayData.Submission = _spriteDatas.Count;
         _spriteDatas.Add(spriteDisplayData);
@@ -1466,6 +1712,7 @@ public class SpriteRendererComponent : DrawableGameComponent, IViewFlushableRend
         }
 
         _spriteDatas.Clear();
+        _filledEntryCount = -1;
     }
 
     protected override void Dispose(bool disposing)

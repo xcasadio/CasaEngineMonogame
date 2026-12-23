@@ -16,7 +16,7 @@ using Xunit;
 
 namespace CasaEngine.Tests.Effects;
 
-/// <summary>The visual effect asset: JSON round trip, named validation errors, loader and catalog (ADR-0324 P1 to P4, P6).</summary>
+/// <summary>The visual effect asset: JSON round trip, named validation errors, loader and catalog (ADR-0351 P1 to P4, P6).</summary>
 [Collection(ProjectEnvironmentCollection.Name)]
 public sealed class VisualEffectAssetSerializationTests
 {

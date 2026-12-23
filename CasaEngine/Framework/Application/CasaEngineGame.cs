@@ -262,7 +262,7 @@ public class CasaEngineGame : Game, IObservableUpdate
 
     /// <summary>
     /// Applies the settings; with a <see cref="DisplaySettings.Rate"/>, also the fixed or variable step, the rate of the fixed
-    /// step and the frame rate cap, at once and without a restart (ADR-0322). Returns true when something changed.
+    /// step and the frame rate cap, at once and without a restart (ADR-0349). Returns true when something changed.
     /// </summary>
     /// <exception cref="ArgumentOutOfRangeException">
     /// The fixed step of the rate, or the frame of its cap, is longer than <c>MaxElapsedTime</c>; nothing changes.
@@ -502,6 +502,25 @@ public class CasaEngineGame : Game, IObservableUpdate
     /// </summary>
     protected virtual void OnViewsResized(int width, int height) { }
 
+#if !FINAL
+    /// <summary>
+    /// The content folder: <paramref name="contentPath"/> when a host has set it (the launcher always does, ADR-0330),
+    /// otherwise <paramref name="commandLineArgs"/>[2] (the second argument after the program, as given by
+    /// <see cref="Environment.GetCommandLineArgs"/>), otherwise <c>AppContext.BaseDirectory/Content</c>.
+    /// </summary>
+    internal static string ResolveContentPath(string contentPath, string[] commandLineArgs)
+    {
+        if (!string.IsNullOrWhiteSpace(contentPath))
+        {
+            return contentPath;
+        }
+
+        return commandLineArgs.Length > 2
+            ? commandLineArgs[2]
+            : Path.Combine(AppContext.BaseDirectory, "Content");
+    }
+#endif
+
     private void HandleUnhandledExceptions(object sender, UnhandledExceptionEventArgs e)
     {
         Logs.WriteException((e.ExceptionObject as Exception)!);
@@ -512,6 +531,9 @@ public class CasaEngineGame : Game, IObservableUpdate
 #if CASAENGINE_FIRST_WORLD_UPDATE_PROBE
         StartupUpdateProbe = FirstWorldUpdateProbe.Create(ExecutionPolicy, Environment.GetEnvironmentVariable, Logs.WriteInfo);
 #endif
+        // The graphics device and its OpenGL context exist here: MonoGame creates the device before Initialize, and a hosted
+        // game (the editor) receives the device of its host.
+        OpenGlSeamlessCubeMaps.Enable();
 
         if (!string.IsNullOrWhiteSpace(_projectFileName))
         {
@@ -608,12 +630,7 @@ public class CasaEngineGame : Game, IObservableUpdate
         ProjectFile = args[1];
     }
 
-    if (string.IsNullOrWhiteSpace(ContentPath))
-    {
-        ContentPath = args.Length > 2
-        ? args[2]
-        : Path.Combine(AppContext.BaseDirectory, "Content");
-    }
+    ContentPath = ResolveContentPath(ContentPath, args);
 #else
         ContentPath = "Content";
 #endif
@@ -832,7 +849,7 @@ public class CasaEngineGame : Game, IObservableUpdate
 
         try
         {
-            // ADR-0323: the whole drawing, from the first component to the window UI, sees the drawn state of the entities
+            // ADR-0350: the whole drawing, from the first component to the window UI, sees the drawn state of the entities
             // attached to the render interpolation clocks of the drawn worlds. The scopes are open before the render frames
             // are built, so the cameras follow too.
             OpenRenderScopes();

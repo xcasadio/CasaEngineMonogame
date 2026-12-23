@@ -563,7 +563,7 @@ public sealed class VisualEffectPreviewOpeningGpuTests
     }
 
     /// <summary>
-    /// The catalogued bone walk sample (ADR-0358) on its stand-in: each spark draws its bone when it starts, and the Drawn bone row
+    /// The catalogued bone walk sample (ADR-0385) on its stand-in: each spark draws its bone when it starts, and the Drawn bone row
     /// of the inspector shows it at the step the preview is on, read again as the preview steps.
     /// </summary>
     [GpuFact]
@@ -634,7 +634,7 @@ public sealed class VisualEffectPreviewOpeningGpuTests
     }
 
     /// <summary>
-    /// The catalogued anchor axes and HDR colour sample (ADR-0362, ADR-0363) on its stand-in with the run clip: the preview is
+    /// The catalogued anchor axes and HDR colour sample (ADR-0389, ADR-0390) on its stand-in with the run clip: the preview is
     /// ready and plays its 30 steps with every element, the bars on the hand, the box on its pivot and the HDR sprays and boxes.
     /// </summary>
     [GpuFact]

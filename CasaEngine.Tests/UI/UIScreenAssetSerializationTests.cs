@@ -339,6 +339,136 @@ public class UIScreenAssetSerializationTests
         Assert.Contains(loaded.CommandFormatErrors, error => error.Contains("actions[0]" + location, StringComparison.Ordinal));
     }
 
+    private const string AnimateAction = """
+        { "type": "animate", "target": "Choices", "property": "RenderTransform.Translation", "from": [ -16, 0 ], "to": [ 0, 0.5 ], "duration_seconds": 0.25, "delay_seconds": 0.5, "easing": "QuadOut" }
+        """;
+
+    [Fact]
+    public void AnAnimation_Loads_EveryField()
+    {
+        var loaded = new UIScreenAsset();
+        loaded.Load(EnvelopeWith(JObject.Parse(AnimateAction)));
+
+        Assert.Empty(loaded.CommandFormatErrors);
+
+        var action = Assert.Single(Assert.Single(loaded.UICommands).Actions);
+        Assert.Equal(UIScreenActionType.Animate, action.Type);
+        Assert.Equal("Choices", action.Target);
+        Assert.Equal("RenderTransform.Translation", action.Property);
+        Assert.True(action.AnimationFrom!.IsArray);
+        Assert.Equal(new[] { -16f, 0f }, action.AnimationFrom.Components);
+        Assert.Equal(new[] { 0f, 0.5f }, action.AnimationTo!.Components);
+        Assert.Equal(0.25f, action.DurationSeconds);
+        Assert.Equal(0.5f, action.DelaySeconds);
+        Assert.Equal("QuadOut", action.Easing);
+        Assert.Null(action.From);
+        Assert.Null(action.To);
+    }
+
+    [Fact]
+    public void AnAnimation_RoundTrips_ThroughLoadAndSave()
+    {
+        var action = JObject.Parse(AnimateAction);
+        var loaded = new UIScreenAsset();
+        loaded.Load(EnvelopeWith(action));
+
+        Assert.True(EditorAssetJsonSerializer.TrySerialize(loaded, out var document));
+
+        Assert.True(JToken.DeepEquals(action, document["ui_commands"]![0]!["actions"]![0]));
+    }
+
+    [Fact]
+    public void AnAnimationOfANumber_AndOfAColour_RoundTrip_WithTheirShape()
+    {
+        var opacity = JObject.Parse("""{ "type": "animate", "target": "Title", "property": "Opacity", "from": 0, "to": 1, "duration_seconds": 2 }""");
+        var tint = JObject.Parse("""{ "type": "animate", "target": "Logo", "property": "Image.TextureColor", "to": [ 255, 128, 0, 64 ], "duration_seconds": 0.5 }""");
+        var loaded = new UIScreenAsset();
+        var envelope = EnvelopeWith(opacity);
+        ((JArray)envelope["ui_commands"]![0]!["actions"]!).Add(tint);
+        loaded.Load(envelope);
+
+        var actions = Assert.Single(loaded.UICommands).Actions;
+        Assert.False(actions[0].AnimationFrom!.IsArray);
+        Assert.Equal(new[] { 1f }, actions[0].AnimationTo!.Components);
+        Assert.Null(actions[1].AnimationFrom);
+        Assert.Null(actions[1].DelaySeconds);
+        Assert.Equal(string.Empty, actions[1].Easing);
+
+        Assert.True(EditorAssetJsonSerializer.TrySerialize(loaded, out var document));
+
+        var written = (JArray)document["ui_commands"]![0]!["actions"]!;
+        Assert.Equal(JTokenType.Integer, written[0]!["from"]!.Type);
+        Assert.Equal(new JArray(255, 128, 0, 64), written[1]!["to"], JToken.EqualityComparer);
+        Assert.False(((JObject)written[1]!).ContainsKey("from"));
+        Assert.False(((JObject)written[1]!).ContainsKey("delay_seconds"));
+        Assert.False(((JObject)written[1]!).ContainsKey("easing"));
+    }
+
+    [Fact]
+    public void AWaitForAnimations_RoundTrips_WithItsTypeAlone()
+    {
+        var action = JObject.Parse("""{ "type": "wait_animations" }""");
+        var loaded = new UIScreenAsset();
+        loaded.Load(EnvelopeWith(action));
+
+        Assert.Equal(UIScreenActionType.WaitAnimations, Assert.Single(Assert.Single(loaded.UICommands).Actions).Type);
+
+        Assert.True(EditorAssetJsonSerializer.TrySerialize(loaded, out var document));
+        Assert.True(JToken.DeepEquals(action, document["ui_commands"]![0]!["actions"]![0]));
+    }
+
+    [Fact]
+    public void AnAnimationWithNoFields_InventsNone()
+    {
+        var loaded = new UIScreenAsset();
+        loaded.Load(EnvelopeWith(JObject.Parse("""{ "type": "animate" }""")));
+
+        Assert.Empty(loaded.CommandFormatErrors);
+
+        var action = Assert.Single(Assert.Single(loaded.UICommands).Actions);
+        Assert.Equal(string.Empty, action.Property);
+        Assert.Null(action.AnimationFrom);
+        Assert.Null(action.AnimationTo);
+        Assert.Null(action.DurationSeconds);
+        Assert.Null(action.DelaySeconds);
+        Assert.Equal(string.Empty, action.Easing);
+
+        Assert.True(EditorAssetJsonSerializer.TrySerialize(loaded, out var document));
+        Assert.Equal(new[] { "type" }, ((JObject)document["ui_commands"]![0]!["actions"]![0]!).Properties().Select(property => property.Name));
+    }
+
+    [Fact]
+    public void TheAnimationFields_OfAFade_AreNotRead()
+    {
+        var loaded = new UIScreenAsset();
+        loaded.Load(EnvelopeWith(JObject.Parse("""{ "type": "fade_screen", "property": 3, "easing": 4, "delay_seconds": "x" }""")));
+
+        Assert.Empty(loaded.CommandFormatErrors);
+        var action = Assert.Single(Assert.Single(loaded.UICommands).Actions);
+        Assert.Equal(string.Empty, action.Property);
+        Assert.Null(action.DelaySeconds);
+    }
+
+    [Theory]
+    [InlineData("""{ "property": 3 }""", ".property")]
+    [InlineData("""{ "from": "zero" }""", ".from")]
+    [InlineData("""{ "from": [] }""", ".from")]
+    [InlineData("""{ "to": [ 0, "1" ] }""", ".to")]
+    [InlineData("""{ "to": true }""", ".to")]
+    [InlineData("""{ "duration_seconds": "1" }""", ".duration_seconds")]
+    [InlineData("""{ "delay_seconds": [ 1 ] }""", ".delay_seconds")]
+    [InlineData("""{ "easing": 2 }""", ".easing")]
+    public void AMalformedAnimationField_IsReportedWithItsPlace(string field, string location)
+    {
+        var action = JObject.Parse("""{ "type": "animate" }""");
+        action.Merge(JObject.Parse(field));
+        var loaded = new UIScreenAsset();
+
+        loaded.Load(EnvelopeWith(action));
+
+        Assert.Contains(loaded.CommandFormatErrors, error => error.Contains("actions[0]" + location, StringComparison.Ordinal));
+    }
+
     [Fact]
     public void LoadingAgain_ForgetsThePreviousCommandFields()
     {
@@ -599,6 +729,202 @@ public class UIScreenAssetSerializationTests
         asset.Load(JObject.Parse(EnvelopeWithoutDesignTimeData));
 
         Assert.False(asset.FillView);
+    }
+
+    private const string AnimationEntries = """
+        {
+          "ui_animations": [
+            {
+              "name": "Intro",
+              "animation": {
+                "version": 1,
+                "root": {
+                  "kind": "Storyboard",
+                  "children": [
+                    { "kind": "Property", "element": "logo", "path": "RenderTransform.Translation", "valueType": "Vector2", "duration": "00:00:00.2", "from": "-320,0", "to": "0,0", "easing": "Linear" },
+                    { "kind": "Sequence", "element": "press", "repeatCount": 25, "children": [ { "kind": "Delay", "duration": "00:00:00.4" } ] }
+                  ]
+                }
+              },
+              "completed_command": "Exit"
+            },
+            { "name": "Bare", "animation": { "version": 1, "root": { "kind": "Delay", "duration": "00:00:01" } } }
+          ],
+          "input_commands": [ { "input": "start", "command": "Exit" } ]
+        }
+        """;
+
+    [Fact]
+    public void AnEnvelopeWithoutAnimationsOrInputCommands_LoadsEmptyLists_AndDoesNotGainTheKeysWhenSaved()
+    {
+        var asset = new UIScreenAsset();
+        asset.Load(JObject.Parse(EnvelopeWithoutDesignTimeData));
+
+        Assert.Empty(asset.UIAnimations);
+        Assert.Empty(asset.InputCommands);
+        Assert.Empty(asset.CommandFormatErrors);
+        Assert.True(EditorAssetJsonSerializer.TrySerialize(asset, out var document));
+        Assert.False(document.ContainsKey("ui_animations"));
+        Assert.False(document.ContainsKey("input_commands"));
+    }
+
+    [Fact]
+    public void AnimationsAndInputCommands_Load_InTheirWrittenOrder()
+    {
+        var asset = new UIScreenAsset();
+        asset.Load(WithIdentity(AnimationEntries));
+
+        Assert.Empty(asset.CommandFormatErrors);
+        Assert.Equal(new[] { "Intro", "Bare" }, asset.UIAnimations.Select(animation => animation.Name));
+        Assert.Equal("Exit", asset.UIAnimations[0].CompletedCommand);
+        Assert.Equal(string.Empty, asset.UIAnimations[1].CompletedCommand);
+        Assert.Equal("Storyboard", (string)asset.UIAnimations[0].Animation["root"]!["kind"]);
+        var inputCommand = Assert.Single(asset.InputCommands);
+        Assert.Equal("start", inputCommand.Input);
+        Assert.Equal("Exit", inputCommand.Command);
+    }
+
+    [Fact]
+    public void AnimationsAndInputCommands_RoundTrip_WithTheAnimationDocumentUnchanged()
+    {
+        var source = WithIdentity(AnimationEntries);
+        var asset = new UIScreenAsset();
+        asset.Load(source);
+
+        Assert.True(EditorAssetJsonSerializer.TrySerialize(asset, out var document));
+
+        Assert.True(JToken.DeepEquals(source["ui_animations"], document["ui_animations"]));
+        Assert.True(JToken.DeepEquals(source["input_commands"], document["input_commands"]));
+    }
+
+    [Fact]
+    public void AnAnimationEntryWithNoDocument_LoadsANullDocument_AndIsWrittenBackWithoutOne()
+    {
+        var asset = new UIScreenAsset();
+        asset.Load(WithIdentity("""{ "ui_animations": [ { "name": "Empty" } ] }"""));
+
+        Assert.Empty(asset.CommandFormatErrors);
+        Assert.Null(Assert.Single(asset.UIAnimations).Animation);
+        Assert.True(EditorAssetJsonSerializer.TrySerialize(asset, out var document));
+        Assert.True(JToken.DeepEquals(JArray.Parse("""[ { "name": "Empty" } ]"""), document["ui_animations"]));
+    }
+
+    [Theory]
+    [InlineData("""{ "ui_animations": {} }""", "'ui_animations'")]
+    [InlineData("""{ "ui_animations": [ 3 ] }""", "ui_animations[0]")]
+    [InlineData("""{ "ui_animations": [ { "name": 3 } ] }""", "ui_animations[0].name")]
+    [InlineData("""{ "ui_animations": [ { "name": "a", "animation": 3 } ] }""", "ui_animations[0].animation")]
+    [InlineData("""{ "ui_animations": [ { "name": "a", "completed_command": 3 } ] }""", "ui_animations[0].completed_command")]
+    [InlineData("""{ "input_commands": {} }""", "'input_commands'")]
+    [InlineData("""{ "input_commands": [ 3 ] }""", "input_commands[0]")]
+    [InlineData("""{ "input_commands": [ { "input": 3 } ] }""", "input_commands[0].input")]
+    [InlineData("""{ "input_commands": [ { "input": "start", "command": 3 } ] }""", "input_commands[0].command")]
+    public void AMalformedAnimationOrInputCommandField_DoesNotThrowFromLoad_AndIsReportedWithItsPlace(string json, string location)
+    {
+        var asset = new UIScreenAsset();
+
+        asset.Load(WithIdentity(json));
+
+        Assert.Contains(asset.CommandFormatErrors, error => error.Contains(location, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void APlayAnimationAction_RoundTrips_WithItsTarget()
+    {
+        var action = JObject.Parse("""{ "type": "play_animation", "target": "Intro" }""");
+        var asset = new UIScreenAsset();
+        asset.Load(EnvelopeWith(action));
+
+        Assert.Equal(UIScreenActionType.PlayAnimation, asset.UICommands[0].Actions[0].Type);
+        Assert.Equal("Intro", asset.UICommands[0].Actions[0].Target);
+        Assert.True(EditorAssetJsonSerializer.TrySerialize(asset, out var document));
+        Assert.True(JToken.DeepEquals(action, document["ui_commands"]![0]!["actions"]![0]));
+    }
+
+    [Fact]
+    public void LoadingAgain_ForgetsThePreviousAnimationsAndInputCommands()
+    {
+        var asset = new UIScreenAsset();
+        asset.Load(WithIdentity(AnimationEntries));
+
+        asset.Load(JObject.Parse(EnvelopeWithoutDesignTimeData));
+
+        Assert.Empty(asset.UIAnimations);
+        Assert.Empty(asset.InputCommands);
+    }
+
+    [Fact]
+    public void HidingTheMarkersWhileBlocked_IsFalseWithoutTheKey_RoundTripsWhenTrue_AndIsNotWrittenWhenFalse()
+    {
+        var without = new UIScreenAsset();
+        without.Load(WithIdentity("{}"));
+        Assert.False(without.HideFocusMarkersWhileBlocked);
+        Assert.True(EditorAssetJsonSerializer.TrySerialize(without, out var withoutDocument));
+        Assert.False(withoutDocument.ContainsKey("hide_focus_markers_while_blocked"));
+
+        var with = new UIScreenAsset();
+        with.Load(WithIdentity("""{ "hide_focus_markers_while_blocked": true }"""));
+        Assert.True(with.HideFocusMarkersWhileBlocked);
+        Assert.True(EditorAssetJsonSerializer.TrySerialize(with, out var withDocument));
+        Assert.True(withDocument["hide_focus_markers_while_blocked"]!.Value<bool>());
+
+        var off = new UIScreenAsset();
+        off.Load(WithIdentity("""{ "hide_focus_markers_while_blocked": false }"""));
+        Assert.True(EditorAssetJsonSerializer.TrySerialize(off, out var offDocument));
+        Assert.False(offDocument.ContainsKey("hide_focus_markers_while_blocked"));
+    }
+
+    [Theory]
+    [InlineData("""{ "hide_focus_markers_while_blocked": "true" }""")]
+    [InlineData("""{ "hide_focus_markers_while_blocked": 1 }""")]
+    public void AHideFocusMarkersKeyThatIsNotABoolean_IsReported_AndLoadsFalse(string json)
+    {
+        var loaded = new UIScreenAsset();
+        loaded.Load(WithIdentity(json));
+
+        Assert.False(loaded.HideFocusMarkersWhileBlocked);
+        Assert.Contains(loaded.CommandFormatErrors, error => error.Contains("'hide_focus_markers_while_blocked' must be a boolean", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData("vertical", UIScreenNavigationDirections.Vertical)]
+    [InlineData("horizontal", UIScreenNavigationDirections.Horizontal)]
+    public void NavigationDirections_RoundTrip(string name, UIScreenNavigationDirections expected)
+    {
+        var loaded = new UIScreenAsset();
+        loaded.Load(WithIdentity($$"""{ "navigation_directions": "{{name}}" }"""));
+
+        Assert.Empty(loaded.CommandFormatErrors);
+        Assert.Equal(expected, loaded.NavigationDirections);
+        Assert.True(EditorAssetJsonSerializer.TrySerialize(loaded, out var document));
+        Assert.Equal(name, document["navigation_directions"]!.Value<string>());
+    }
+
+    [Theory]
+    [InlineData("{}")]
+    [InlineData("""{ "navigation_directions": "all" }""")]
+    public void AllDirections_AreTheDefault_AndAreNotWritten(string json)
+    {
+        var loaded = new UIScreenAsset();
+        loaded.Load(WithIdentity(json));
+
+        Assert.Empty(loaded.CommandFormatErrors);
+        Assert.Equal(UIScreenNavigationDirections.All, loaded.NavigationDirections);
+        Assert.True(EditorAssetJsonSerializer.TrySerialize(loaded, out var document));
+        Assert.False(document.ContainsKey("navigation_directions"));
+    }
+
+    [Theory]
+    [InlineData("""{ "navigation_directions": "Vertical" }""", "'navigation_directions' is 'Vertical'")]
+    [InlineData("""{ "navigation_directions": "diagonal" }""", "'navigation_directions' is 'diagonal'")]
+    [InlineData("""{ "navigation_directions": 1 }""", "'navigation_directions' must be a string")]
+    public void AMalformedNavigationDirections_IsReported_AndLoadsAll(string json, string expected)
+    {
+        var loaded = new UIScreenAsset();
+        loaded.Load(WithIdentity(json));
+
+        Assert.Equal(UIScreenNavigationDirections.All, loaded.NavigationDirections);
+        Assert.Contains(loaded.CommandFormatErrors, error => error.Contains(expected, StringComparison.Ordinal));
     }
 
     private static JObject EnvelopeWith(JObject action)

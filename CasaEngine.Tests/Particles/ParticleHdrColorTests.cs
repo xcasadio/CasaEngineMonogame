@@ -7,7 +7,7 @@ using Xunit;
 
 namespace CasaEngine.Tests.Particles;
 
-/// <summary>The intensity a particle carries and the HDR colour factor of its packet (ADR-0363).</summary>
+/// <summary>The intensity a particle carries and the HDR colour factor of its packet (ADR-0390).</summary>
 public sealed class ParticleHdrColorTests
 {
     private static ParticleEffectAsset CreateAsset(ColorGradient start, ColorGradient lifetime, int rate = 0)

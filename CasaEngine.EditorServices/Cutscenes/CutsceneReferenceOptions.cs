@@ -29,6 +29,7 @@ public static class CutsceneReferenceOptions
         CutsceneActionPropertySemantic.ButtonsMapping => "buttonsmapping",
         CutsceneActionPropertySemantic.CameraTrack => "cameratrack",
         CutsceneActionPropertySemantic.VisualEffect => "vfx",
+        CutsceneActionPropertySemantic.Texture => "texture",
         _ => null,
     };
 
@@ -80,8 +81,8 @@ public static class CutsceneReferenceOptions
 
     /// <summary>
     /// The choice a stored value designates, or null when the value is empty or names no listed asset. A sense that the
-    /// runtime reads as a name or a GUID (screen, cutscene, buttons mapping, camera track) also finds an asset by its GUID; a sound
-    /// or a visual effect is found by its GUID in any case; a world by its file name; a sprite by its name.
+    /// runtime reads as a name or a GUID (screen, cutscene, buttons mapping, camera track, texture) also finds an asset by its GUID;
+    /// a sound or a visual effect is found by its GUID in any case; a world by its file name; a sprite by its name.
     /// </summary>
     public static CutsceneReferenceOption? Find(CutsceneActionPropertySemantic semantic, IReadOnlyList<CutsceneReferenceOption> options, string? value)
     {
@@ -96,7 +97,8 @@ public static class CutsceneReferenceOptions
             or CutsceneActionPropertySemantic.Screen
             or CutsceneActionPropertySemantic.Cutscene
             or CutsceneActionPropertySemantic.ButtonsMapping
-            or CutsceneActionPropertySemantic.CameraTrack;
+            or CutsceneActionPropertySemantic.CameraTrack
+            or CutsceneActionPropertySemantic.Texture;
         bool byValue = semantic is not (CutsceneActionPropertySemantic.Sound or CutsceneActionPropertySemantic.VisualEffect);
 
         if (byValue)

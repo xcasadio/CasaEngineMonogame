@@ -1,0 +1,22 @@
+{
+  "id": "812b89c4-898c-4754-a5a4-61bda9ba380e",
+  "name": "diagonal-mask",
+  "texture_asset_id": "2879e692-9817-4332-bc5a-87407d6a479d",
+  "sampler_state": {
+    "texture_filter": "Linear",
+    "address_u": "Clamp",
+    "address_v": "Clamp",
+    "address_w": "Clamp",
+    "border_color": {
+      "r": 255,
+      "g": 255,
+      "b": 255,
+      "a": 255
+    },
+    "max_anisotropy": 4,
+    "max_mip_level": 0,
+    "mip_map_level_of_detail_bias": 0.0,
+    "comparison_function": "Never",
+    "filter_mode": "Default"
+  }
+}

@@ -51,6 +51,12 @@ public class StaticModelSubMeshComponent : PrimitiveComponent
     public IReadOnlyDictionary<int, MaterialPropertyBlock> PropertyOverridesBySlotIndex { get; set; }
 
     /// <summary>
+    /// Runtime-only texture coordinate offsets set by the game per material slot (ADR-0324), shared with the parent
+    /// <see cref="StaticModelComponent"/> (<see cref="StaticModelComponent.SetUvOffset"/>).
+    /// </summary>
+    public MaterialUvOffsetOverrides UvOffsetOverrides { get; set; }
+
+    /// <summary>
     /// <c>true</c> when this component was auto-generated from a <see cref="StaticModelComponent"/>.
     /// The parent's <c>Save()</c> uses this flag to skip serializing generated children.
     /// </summary>
@@ -65,6 +71,7 @@ public class StaticModelSubMeshComponent : PrimitiveComponent
         PropertyOverrides = other.PropertyOverrides;
         MaterialOverridesBySlotIndex = other.MaterialOverridesBySlotIndex;
         PropertyOverridesBySlotIndex = other.PropertyOverridesBySlotIndex;
+        UvOffsetOverrides = other.UvOffsetOverrides;
     }
 
     public override StaticModelSubMeshComponent Clone() => new(this);
@@ -99,7 +106,9 @@ public class StaticModelSubMeshComponent : PrimitiveComponent
             receiveShadows: shadowFlagSource.ReceiveShadows,
             effectDraw: owningModel?.EffectDraw,
             renderLayer: owningModel?.RenderLayer ?? MeshRenderLayer.Default,
-            backgroundPriority: owningModel?.BackgroundPriority ?? 0);
+            backgroundPriority: owningModel?.BackgroundPriority ?? 0,
+            uvTime: Owner?.World?.ScaledTime ?? 0.0,
+            uvOffsetOverrides: UvOffsetOverrides);
     }
 
     public override BoundingBox GetBoundingBox()

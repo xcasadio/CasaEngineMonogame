@@ -39,9 +39,14 @@ internal static class VirtualResolutionRuntime
 
     /// <summary>
     /// Gives the camera of a buffered view (ADR-0087) a viewport of the size of its target at zoom 1, so it frames exactly
-    /// the target: the virtual size, or the presented size with <see cref="VirtualResolutionMode.NativeFit"/> (ADR-0300).
-    /// Call it AFTER anything that sized the camera to the whole window (<c>World.OnScreenResized</c>).
+    /// the target: the virtual size, or the presented size with <see cref="VirtualResolutionMode.NativeFit"/> (ADR-0300) and
+    /// <see cref="VirtualResolutionMode.LayeredIntegerFit"/> (ADR-0333). Call it AFTER anything that sized the camera to the
+    /// whole window (<c>World.OnScreenResized</c>).
     /// </summary>
+    /// <exception cref="InvalidOperationException">
+    /// The mode is <see cref="VirtualResolutionMode.LayeredIntegerFit"/> and the camera is not a
+    /// <see cref="PerspectiveCameraComponent"/> (ADR-0333 D3).
+    /// </exception>
     internal static void FrameBufferedCamera(CameraComponent camera, VirtualResolutionPresenter presenter)
     {
         if (camera == null)
@@ -49,11 +54,30 @@ internal static class VirtualResolutionRuntime
             return;
         }
 
+        ThrowIfLayeredCameraIsNotPerspective(camera, presenter.Mode);
+
         camera.OnScreenResized(presenter.TargetWidth, presenter.TargetHeight);
         if (camera is Camera2dComponent camera2d)
         {
             camera2d.Zoom = 1f;
         }
+    }
+
+    /// <summary>
+    /// A view of <see cref="VirtualResolutionMode.LayeredIntegerFit"/> draws its 2D and 3D passes with one projection at two
+    /// sizes, which holds for a perspective projection only (ADR-0333 D3): any other camera fails, naming the world.
+    /// </summary>
+    internal static void ThrowIfLayeredCameraIsNotPerspective(CameraComponent camera, VirtualResolutionMode mode)
+    {
+        if (mode != VirtualResolutionMode.LayeredIntegerFit || camera is PerspectiveCameraComponent)
+        {
+            return;
+        }
+
+        string worldName = camera.Owner?.World?.Name ?? "(none)";
+        throw new InvalidOperationException(
+            $"World '{worldName}': the virtual resolution mode '{nameof(VirtualResolutionMode.LayeredIntegerFit)}' (ADR-0333) needs a "
+            + $"'{nameof(PerspectiveCameraComponent)}'; the camera of the view is a '{camera.GetType().Name}'.");
     }
 
     /// <summary>

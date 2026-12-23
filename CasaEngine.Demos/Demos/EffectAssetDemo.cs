@@ -32,7 +32,7 @@ using TextureAsset = CasaEngine.Framework.Assets.Textures.Texture;
 namespace CasaEngine.Demos.Demos;
 
 /// <summary>
-/// Visual effect assets (<c>.vfx</c>, ADR-0324) played by a director on a game-driven clock of 15 steps per second. Three effects
+/// Visual effect assets (<c>.vfx</c>, ADR-0351) played by a director on a game-driven clock of 15 steps per second. Three effects
 /// are built in code, written to <c>Effects/</c> in the project folder as <c>.vfx</c> files, read back from those files and played:
 /// <list type="number">
 /// <item>a skinned child takes a red tint and fades while a marker follows it; its parent stays opaque (<c>child_path</c>);</item>
@@ -52,13 +52,13 @@ namespace CasaEngine.Demos.Demos;
 /// Use CASAENGINE_PARTICLE_SPAWN_FRAME_SAMPLE for independent follow settings and a separate aim entity.
 /// <para/>
 /// Use CASAENGINE_VFX_RENDER_CLOCK_SAMPLE for a body the demo attaches to a render interpolation clock of 15 steps per second
-/// (ADR-0323), with a director that has no clock (ADR-0351): at step 5 the body jumps from its idle pose to the first key of a run,
+/// (ADR-0350), with a director that has no clock (ADR-0378): at step 5 the body jumps from its idle pose to the first key of a run,
 /// and an impact fixed at its hand, a tint flash on the body and dust puffs under its feet start. The demo advances the clock
 /// itself (<see cref="RenderInterpolationClock.AdvancesWithWorld"/> is false) and commits after the steps and the effect launches
 /// of the frame. Paused, the drawing is held at <see cref="RenderInterpolationClock.Alpha"/> 0.5, or at
 /// CASAENGINE_EFFECT_DEMO_FREEZE_ALPHA, so that the drawn state between two steps can be captured.
 /// <para/>
-/// Use CASAENGINE_VFX_TRAIL_SAMPLE for two trails on the hands of a running body (ADR-0353): an additive ribbon with a gradient
+/// Use CASAENGINE_VFX_TRAIL_SAMPLE for two trails on the hands of a running body (ADR-0380): an additive ribbon with a gradient
 /// texture stretched along it, and an alpha ribbon whose colour fades with the age of its samples. The clock runs at 15 steps per
 /// second, or at CASAENGINE_VFX_TRAIL_STEPS_PER_SECOND (15 or 30), for the effect and for the clip director that drives the run.
 /// CASAENGINE_VFX_SAMPLE_EFFECT names another catalogued effect of the same project to play in its place on the same running
@@ -67,7 +67,7 @@ namespace CasaEngine.Demos.Demos;
 /// For any sample, CASAENGINE_EFFECT_DEMO_CAMERA (six numbers, invariant culture, separated by commas or spaces: eye x, y, z,
 /// then target x, y, z) places the camera instead of the framing of the sample.
 /// <para/>
-/// Use CASAENGINE_VFX_DISSOLVE_SAMPLE for three soldiers that dissolve with an orange edge (ADR-0359): opaque, alpha at an opacity
+/// Use CASAENGINE_VFX_DISSOLVE_SAMPLE for three soldiers that dissolve with an orange edge (ADR-0386): opaque, alpha at an opacity
 /// of 0.6, and additive on its nearest layer, the amount going from 0 to 1 in 14 steps. CASAENGINE_VFX_DISSOLVE_AMOUNT (0 to 1)
 /// holds the three at that amount instead of playing the effect, with the edge, the noise size and the seed the effect gives, so
 /// that an amount between two steps can be captured.
@@ -656,7 +656,7 @@ public sealed class EffectAssetDemo : Demo
                 throw new InvalidOperationException($"The render clock sample requires the {RenderClockIdleClip} and {RenderClockRunClip} clips.");
             }
 
-            // The host attaches the body to its clock; the director of the effects has none (ADR-0351, D2).
+            // The host attaches the body to its clock; the director of the effects has none (ADR-0378, D2).
             _renderClock = _world.RuntimeSystems.CreateRenderInterpolationClock(1d / StepsPerSecond);
             _renderClock.AdvancesWithWorld = false;
             _character.AttachRenderInterpolation(_renderClock);
@@ -665,7 +665,7 @@ public sealed class EffectAssetDemo : Demo
 
         if (_dissolveEffect != null)
         {
-            // The soldiers keep their bind pose: the dissolve is fixed to the body, a pose would not change it (ADR-0359).
+            // The soldiers keep their bind pose: the dissolve is fixed to the body, a pose would not change it (ADR-0386).
             return;
         }
 
@@ -1096,7 +1096,7 @@ public sealed class EffectAssetDemo : Demo
 
         if (_trailEffect != null)
         {
-            // The clip is posed for step 0 before the effect takes its first samples (ADR-0349). A looped clip is driven only
+            // The clip is posed for step 0 before the effect takes its first samples (ADR-0376). A looped clip is driven only
             // while its play runs: the play waits beyond the end of the effect, as in the editor preview.
             var run = new SequenceCutsceneActionData();
             run.Actions.Add(new PlayClipCutsceneActionData { EntityName = _characterEntity.Name, Clip = TrailClip, Loop = true, Wait = PlayClipWait.None });
@@ -1459,7 +1459,7 @@ public sealed class EffectAssetDemo : Demo
         CompareSampleStep(string.Join('\n', _trace));
     }
 
-    // Three copies of the stand-in side by side, one per blend variant (ADR-0359); the first is the character the demo adds to the world.
+    // Three copies of the stand-in side by side, one per blend variant (ADR-0386); the first is the character the demo adds to the world.
     private void SetUpDissolveSoldiers()
     {
         _dissolveSoldiers = new Entity[DissolveVariantNames.Length];
@@ -1525,7 +1525,7 @@ public sealed class EffectAssetDemo : Demo
         CompareSampleStep(string.Join('\n', _trace));
     }
 
-    // The box of the living segments of each trail. The first step of an element takes one sample and draws no segment (ADR-0353).
+    // The box of the living segments of each trail. The first step of an element takes one sample and draws no segment (ADR-0380).
     private void LogTrailStep()
     {
         _trace.Clear();

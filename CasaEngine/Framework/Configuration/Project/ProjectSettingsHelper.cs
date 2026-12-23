@@ -3,6 +3,7 @@ using CasaEngine.Core.Serialization;
 using CasaEngine.Framework.Audio;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Application;
+using CasaEngine.Engine.Plugins;
 using Newtonsoft.Json.Linq;
 
 namespace CasaEngine.Framework.Configuration.Project;
@@ -25,7 +26,7 @@ public static class ProjectSettingsHelper
         projectSettings.IsFixedTimeStep = rootElement["IsFixedTimeStep"]?.GetBoolean() ?? projectSettings.IsFixedTimeStep;
         projectSettings.IsMouseVisible = rootElement["IsMouseVisible"]?.GetBoolean() ?? projectSettings.IsMouseVisible;
 
-        // Absent means the default rate (60 steps, no cap), never the previous project's (ADR-0322).
+        // Absent means the default rate (60 steps, no cap), never the previous project's (ADR-0349).
         projectSettings.FixedStepsPerSecond = rootElement["FixedStepsPerSecond"]?.Value<double>() ?? DisplayRateSettings.DefaultFixedStepsPerSecond;
         projectSettings.MaxFramesPerSecond = rootElement["MaxFramesPerSecond"]?.Value<double>() ?? 0d;
 
@@ -61,7 +62,9 @@ public static class ProjectSettingsHelper
 
         if (!string.IsNullOrWhiteSpace(projectSettings.GameplayDllName))
         {
-            GameSettings.AssemblyManager.Load(projectSettings.GameplayDllName);
+            GameSettings.AssemblyManager.Load(
+                projectSettings.GameplayDllName,
+                new PluginContext(context.LaunchArguments, context.ProjectPath));
         }
 
         var assetInfoFileName = Path.Combine(Path.GetDirectoryName(fileName), "AssetInfos.json");
@@ -95,6 +98,14 @@ public static class ProjectSettingsHelper
             throw new InvalidDataException(
                 $"Project setting 'VirtualResolution.Mode' is '{modeName}'; the supported modes are '{nameof(VirtualResolutionMode.IntegerFit)}', "
                 + $"'{nameof(VirtualResolutionMode.BufferedIntegerFit)}', '{nameof(VirtualResolutionMode.BufferedFit)}' and '{nameof(VirtualResolutionMode.NativeFit)}'.");
+        }
+
+        // ADR-0333: the layered mode needs a perspective camera and the legacy colour pipeline in every world that uses it, so
+        // it is declared by a world, never for the whole project.
+        if (mode == VirtualResolutionMode.LayeredIntegerFit)
+        {
+            throw new InvalidDataException(
+                $"Project setting 'VirtualResolution.Mode' is '{modeName}', which is accepted in the 'virtual_resolution' block of a .world only.");
         }
 
         return new VirtualResolutionSettings { Width = width, Height = height, Mode = mode, ScaleUI = ReadScaleUI(declaration) };

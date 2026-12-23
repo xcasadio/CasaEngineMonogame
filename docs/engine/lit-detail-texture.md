@@ -30,7 +30,7 @@ var material = new LitDiffuseMaterial
 };
 ```
 
-In a material asset (`lit-diffuse` definition): `detail_texture` (texture asset, legacy alias `texture_detail_asset_id`, default none) and `detail_tiling` (float, default 1). The material inspector of the editor shows both. An asset without these keys gets the defaults (no detail texture, tiling 1). The `lit-pbr` material has its own `detail_texture` and `detail_tiling` keys: see `pbr-rendering.md`.
+In a material asset (`lit-diffuse` definition): `detail_texture` (texture asset, legacy alias `texture_detail_asset_id`, default none) and `detail_tiling` (float, default 1). The material inspector of the editor shows both. An asset without these keys gets the defaults (no detail texture, tiling 1). The `lit-pbr` material has its own `detail_texture` and `detail_tiling` keys: see `pbr-rendering.md`. With an animated texture coordinate transform ([material-uv-transform.md](material-uv-transform.md)), the detail texture reads the transformed coordinates times `detail_tiling`.
 
 ## Limits
 

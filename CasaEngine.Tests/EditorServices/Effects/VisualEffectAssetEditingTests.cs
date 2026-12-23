@@ -7,7 +7,7 @@ using Xunit;
 
 namespace CasaEngine.Tests.EditorServices.Effects;
 
-/// <summary>The edits an editor makes to a visual effect (ADR-0324): each is all or nothing, and the effect stays readable and writable.</summary>
+/// <summary>The edits an editor makes to a visual effect (ADR-0351): each is all or nothing, and the effect stays readable and writable.</summary>
 public sealed class VisualEffectAssetEditingTests
 {
     private static VisualEffectAsset NewEffect(double duration = 1.0)
@@ -141,7 +141,7 @@ public sealed class VisualEffectAssetEditingTests
         Assert.DoesNotContain(VisualEffectProperty.Color, VisualEffectAssetEditing.GetAddableProperties(new VisualEffectBoundMeshesElement()));
         Assert.Contains(VisualEffectProperty.Layering, VisualEffectAssetEditing.GetAddableProperties(new VisualEffectBoundMeshesElement()));
 
-        // ADR-0362: the position track is offered to meshes only.
+        // ADR-0389: the position track is offered to meshes only.
         Assert.Contains(VisualEffectProperty.Position, VisualEffectAssetEditing.GetAddableProperties(new VisualEffectMeshElement()));
         Assert.DoesNotContain(VisualEffectProperty.Position, VisualEffectAssetEditing.GetAddableProperties(new VisualEffectBoundMeshesElement()));
         Assert.DoesNotContain(VisualEffectProperty.Position, VisualEffectAssetEditing.GetAddableProperties(new VisualEffectTrailElement()));
@@ -326,7 +326,7 @@ public sealed class VisualEffectAssetEditingTests
         Assert.Equal(snapshot, VisualEffectAssetEditing.Capture(restored));
     }
 
-    // ---- Trail (ADR-0353) ---------------------------------------------------------------------------------------
+    // ---- Trail (ADR-0380) ---------------------------------------------------------------------------------------
 
     private static (VisualEffectAsset Effect, VisualEffectTrailElement Trail) NewTrail()
     {
@@ -525,7 +525,7 @@ public sealed class VisualEffectAssetEditingTests
         Assert.False(VisualEffectAssetEditing.TrySetMeshFlipbook(effect, 1, enabled: true));
     }
 
-    // ---- Bone walks (ADR-0358) ----
+    // ---- Bone walks (ADR-0385) ----
 
     private static (VisualEffectAsset Effect, VisualEffectParticlesElement Cited, VisualEffectParticlesElement Other) NewWalkEffect()
     {

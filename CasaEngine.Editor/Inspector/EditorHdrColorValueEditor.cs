@@ -6,13 +6,13 @@ using Microsoft.Xna.Framework;
 namespace CasaEngine.Editor.Inspector;
 
 /// <summary>
-/// The value column of an HDR colour (ADR-0363): <see cref="Vector3ColorEditor"/>, the HDR picker with an intensity, for a
+/// The value column of an HDR colour (ADR-0390): <see cref="Vector3ColorEditor"/>, the HDR picker with an intensity, for a
 /// <see cref="Vector3"/> whose components may go above 1. Registered under <see cref="EditorInspectorOptions.HdrColorEditorKey"/>.
 /// The picker bounds each channel to <see cref="MaxChannelValue"/>; the formats have no upper bound.
 /// </summary>
 internal sealed class EditorHdrColorValueEditor : InspectorValueEditor<Vector3>
 {
-    /// <summary>The edit bound of a channel, the one of <see cref="Vector3ColorEditor"/> (ADR-0363).</summary>
+    /// <summary>The edit bound of a channel, the one of <see cref="Vector3ColorEditor"/> (ADR-0390).</summary>
     internal const float MaxChannelValue = 100f;
 
     private readonly Vector3ColorEditor _field;

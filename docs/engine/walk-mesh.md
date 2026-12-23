@@ -32,14 +32,14 @@ CollisionTriangleMeshWriter.Save(mesh, "field.collisionMesh");
 
 ## The field
 
-`TriangleMeshCollisionField(mesh)` implements `ICollisionField`. `TrySampleGround` gives the height and normal of the plane of the triangle under the point, its tag and `GroundSample.TriangleId` (its index, -1 for a ground that is not a triangle field); `IsWalkable` is false for a triangle that is too steep, inactive, or blocked by a mask. Only planes at the height of the point or below it (within the mesh tolerance), within `maxDropDistance`, count; the nearest wins, then the lowest index: two floors stacked above one another give the floor right under the point. The sampling is O(1) on average and allocation-free. The heading axes are the ones that follow the up axis in the cycle X, Y, Z (`HeadingAxisA`, `HeadingAxisB`).
+`TriangleMeshCollisionField(mesh)` implements `ICollisionField`. `TrySampleGround` gives the height and normal of the plane of the triangle under the point, its tag and `GroundSample.TriangleId` (its index, -1 for a ground that is not a triangle field); `IsWalkable` is false for a triangle that is too steep, inactive, or blocked by a mask; a triangle whose group has its collision disabled is not found at all ([ADR-0327](../decisions/0327-disabled-collision-groups-are-ignored-by-ground-queries.md)). Only planes at the height of the point or below it (within the mesh tolerance), within `maxDropDistance`, count; the nearest wins, then the lowest index: two floors stacked above one another give the floor right under the point. The sampling is O(1) on average and allocation-free. The heading axes are the ones that follow the up axis in the cycle X, Y, Z (`HeadingAxisA`, `HeadingAxisB`).
 
 ## The locator
 
 `field.Locator` (`TriangleMeshLocator`) holds what a stateless field cannot, for the heading mode of the controller:
 
 - `TryWalk(fromTriangle, from, to, out WalkResult)` walks from a triangle to a target point, crossing from neighbour to neighbour. It returns the triangle reached and the height of its plane, or the wall edge that stopped the walk, the triangle where it stopped and the side of the wall: +1 when the dot product of the wall edge (in the order of its vertices) and the displacement is at least 0, -1 otherwise (a wall exactly perpendicular gives +1). A point on an edge is inside.
-- `SetEntryLocked(triangle, locked)`: entering a locked triangle from a neighbour is a wall; leaving it is not. The entry lock is read by this walk only; the activation, the groups and the masks of the field are read by the glide of the field and by the walkable flag of a ground sample. `ResetState`, `CaptureState` and `RestoreState` include the locks.
+- `SetEntryLocked(triangle, locked)`: entering a locked triangle from a neighbour is a wall; leaving it is not. Entering a triangle whose group has its collision disabled (`SetGroupCollisionEnabled`, ADR-0327) is a wall too. The entry lock is read by this walk only; the activation, the groups and the masks of the field are read by the glide of the field and by the walkable flag of a ground sample. `ResetState`, `CaptureState` and `RestoreState` include the locks.
 
 ## The component
 
@@ -87,7 +87,7 @@ controller.SetMoveIntent(new Vector2(0f, 1f), MoveIntentSource.Player);
 
 - `World.CharacterMotionFixedTimeStep` (saved as `character_motion_fixed_step` when above 0) sets `CharacterMotionSystem.FixedTimeStep`. With 0 a step is the whole frame.
 - `CharacterMotionSystem.BeforeStep` and `AfterStep` (`Action<float>`, the duration of the step) run once per step, the first before the commands and the controllers, the second after them, without allocation.
-- `CharacterMotionSystem.CurrentStepLateSeconds`, during a step, is how late that step is on the end of the update: what the accumulator still holds after it (0 in the variable-step mode, and only the steps still to run when `MaxStepsPerFrame` drops the remainder). A game that draws its characters interpolated (ADR-0323, [render-interpolation.md](render-interpolation.md)) validates the step of its clock there:
+- `CharacterMotionSystem.CurrentStepLateSeconds`, during a step, is how late that step is on the end of the update: what the accumulator still holds after it (0 in the variable-step mode, and only the steps still to run when `MaxStepsPerFrame` drops the remainder). A game that draws its characters interpolated (ADR-0350, [render-interpolation.md](render-interpolation.md)) validates the step of its clock there:
 
 ```csharp
 var clock = world.RuntimeSystems.CreateRenderInterpolationClock(fixedStep);

@@ -61,6 +61,9 @@ public readonly struct AudioListenerPose
             NormalizeOrDefault(up, Vector3.UnitY));
     }
 
+    /// <summary>The same pose moved by <paramref name="offset"/>: the orientation is kept.</summary>
+    internal AudioListenerPose Translated(Vector3 offset) => new(Position + offset, Forward, Up);
+
     private static Vector3 NormalizeOrDefault(Vector3 value, Vector3 fallback)
     {
         var lengthSquared = value.LengthSquared();

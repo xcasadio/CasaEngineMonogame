@@ -19,7 +19,7 @@
 //
 // Techniques:
 //   TexturedPrimitive           — textured + vertex colour
-//   TexturedPrimitive_HdrScale  — the same, with the HDR colour factor of a particle (ADR-0363): a second texture coordinate
+//   TexturedPrimitive_HdrScale  — the same, with the HDR colour factor of a particle (ADR-0390): a second texture coordinate
 //                                 holds factor / k in xyz and k = max(1, max(factor)) in w, computed on the CPU, and the
 //                                 colour is DecodeColor(texel * colour * factor / k) * k. Used by the particle renderer
 //                                 only, for quads whose factor is not 1: on OpenGL the factor is interpolated, and an
@@ -74,7 +74,7 @@ float4 PS_Main(VS_OUTPUT input) : SV_TARGET
     return DecodeColor4(SAMPLE_TEXTURE(Texture, input.TexCoord) * input.Color);
 }
 
-// --- HDR colour factor (ADR-0363) ---
+// --- HDR colour factor (ADR-0390) ---
 
 // The factor is the same at the four corners of a quad: it is not interpolated, so 1 stays exactly 1.
 #if OPENGL

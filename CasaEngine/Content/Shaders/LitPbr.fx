@@ -235,6 +235,20 @@ BEGIN_CONSTANTS
     float ShadowFilterTaps _ps(c107) _cb(c97.y);
     float ShadowLinearDepthNear _ps(c107) _cb(c97.z);
     float ShadowLinearDepthScale _ps(c107) _cb(c97.w);
+    float FogMode;
+    float3 FogColor;
+    float4 FogDistanceParameters;
+    float4 FogHeightParameters;
+    // Depth warp (ADR-0322), written by DepthWarpShaderBinder at every draw: see DepthWarp.fxh.
+    float4 WarpEyeStrength;
+    float4 WarpForwardPivot;
+    float4 WarpViewProjRowY;
+
+    // The texture coordinate transform (ADR-0324), written at every draw: see UvTransform.fxh.
+    float4 UvTransform = float4(1, 1, 0, 0);
+    // The wrap sub-rectangle (ADR-0325), written at every draw: UvWrapRect xy min, zw size (zero = off); UvWrapClamp xy lower, zw upper bound.
+    float4 UvWrapRect;
+    float4 UvWrapClamp;
 
     float4x4 World _vs(c34) _cb(c33);
     float3x3 WorldInverseTranspose _vs(c38) _cb(c37);
@@ -248,6 +262,9 @@ END_CONSTANTS
 
 
 #include "ColorPipeline.fxh"
+#include "Fog.fxh"
+#include "DepthWarp.fxh"
+#include "UvTransform.fxh"
 
 #define HAS_ENVIRONMENT_BINDINGS 1
 #define HAS_FORWARD_SHADOW_BINDINGS 1
@@ -609,6 +626,10 @@ float4 ShadePbr(float2 texCoord, float3 positionWS, float3 worldNormal, float3 g
         color += materialAmbient;
     }
 
+    // The fog (ADR-0321), last: the colour is premultiplied by diffuseOpacity on its diffuse terms, so the fog colour is too. With
+    // FogMode = 0 the colour is returned untouched.
+    color = ApplyFog(color, positionWS, diffuseOpacity);
+
     return float4(color, baseColor.a);
 }
 
@@ -622,7 +643,7 @@ VSOutputPixelLightingTx VSLitPbr(VSInputNmTx vin)
     SetCommonVSOutputParamsPixelLighting;
 
     vout.Diffuse = float4(1, 1, 1, 1);
-    vout.TexCoord = vin.TexCoord;
+    vout.TexCoord = ApplyUvTransform(vin.TexCoord);
 
     return vout;
 }
@@ -639,7 +660,7 @@ VSOutputPixelLightingTx VSLitPbrVc(VSInputNmTxVc vin)
     SetCommonVSOutputParamsPixelLighting;
 
     vout.Diffuse = vin.Color;
-    vout.TexCoord = vin.TexCoord;
+    vout.TexCoord = ApplyUvTransform(vin.TexCoord);
 
     return vout;
 }
@@ -656,7 +677,7 @@ VSOutputPixelLightingTxTan VSLitPbrTangent(VSInputNmTxTan vin)
     vout.PositionWS = float4(cout.Pos_ws, 1);
     vout.NormalWS = cout.Normal_ws;
     vout.Diffuse = float4(1, 1, 1, 1);
-    vout.TexCoord = vin.TexCoord;
+    vout.TexCoord = ApplyUvTransform(vin.TexCoord);
     vout.TangentWS = normalize(mul(vin.Tangent.xyz, (float3x3)World));
     vout.BitangentWS = cross(vout.NormalWS, vout.TangentWS) * vin.Tangent.w;
 
@@ -675,7 +696,7 @@ VSOutputPixelLightingTxTan VSLitPbrTangentVc(VSInputNmTxTanVc vin)
     vout.PositionWS = float4(cout.Pos_ws, 1);
     vout.NormalWS = cout.Normal_ws;
     vout.Diffuse = vin.Color;
-    vout.TexCoord = vin.TexCoord;
+    vout.TexCoord = ApplyUvTransform(vin.TexCoord);
     vout.TangentWS = normalize(mul(vin.Tangent.xyz, (float3x3)World));
     vout.BitangentWS = cross(vout.NormalWS, vout.TangentWS) * vin.Tangent.w;
 
@@ -685,6 +706,7 @@ VSOutputPixelLightingTxTan VSLitPbrTangentVc(VSInputNmTxTanVc vin)
 
 float4 PSLitPbr(VSOutputPixelLightingTx pin) : SV_Target0
 {
+    pin.TexCoord = ApplyUvWrap(pin.TexCoord);
     float4 baseColor = SamplePbrBaseColor(pin.TexCoord) * pin.Diffuse;
     return ShadePbr(pin.TexCoord, pin.PositionWS.xyz, normalize(pin.NormalWS), normalize(pin.NormalWS), baseColor, 1.0f);
 }
@@ -692,6 +714,7 @@ float4 PSLitPbr(VSOutputPixelLightingTx pin) : SV_Target0
 
 float4 PSLitPbrAlphaTest(VSOutputPixelLightingTx pin) : SV_Target0
 {
+    pin.TexCoord = ApplyUvWrap(pin.TexCoord);
     float4 baseColor = SamplePbrBaseColor(pin.TexCoord) * pin.Diffuse;
     ApplyAlphaTest(baseColor.a);
     return ShadePbr(pin.TexCoord, pin.PositionWS.xyz, normalize(pin.NormalWS), normalize(pin.NormalWS), baseColor, 1.0f);
@@ -700,6 +723,7 @@ float4 PSLitPbrAlphaTest(VSOutputPixelLightingTx pin) : SV_Target0
 
 float4 PSLitPbrNormalMap(VSOutputPixelLightingTxTan pin) : SV_Target0
 {
+    pin.TexCoord = ApplyUvWrap(pin.TexCoord);
     float4 baseColor = SamplePbrBaseColor(pin.TexCoord) * pin.Diffuse;
     float3 worldNormal = ComputePerturbedNormal(pin.TexCoord, pin.NormalWS, pin.TangentWS, pin.BitangentWS);
     return ShadePbr(pin.TexCoord, pin.PositionWS.xyz, worldNormal, normalize(pin.NormalWS), baseColor, 1.0f);
@@ -708,6 +732,7 @@ float4 PSLitPbrNormalMap(VSOutputPixelLightingTxTan pin) : SV_Target0
 
 float4 PSLitPbrNormalMapAlphaTest(VSOutputPixelLightingTxTan pin) : SV_Target0
 {
+    pin.TexCoord = ApplyUvWrap(pin.TexCoord);
     float4 baseColor = SamplePbrBaseColor(pin.TexCoord) * pin.Diffuse;
     ApplyAlphaTest(baseColor.a);
     float3 worldNormal = ComputePerturbedNormal(pin.TexCoord, pin.NormalWS, pin.TangentWS, pin.BitangentWS);
@@ -717,6 +742,7 @@ float4 PSLitPbrNormalMapAlphaTest(VSOutputPixelLightingTxTan pin) : SV_Target0
 
 float4 PSLitPbrTransparent(VSOutputPixelLightingTx pin) : SV_Target0
 {
+    pin.TexCoord = ApplyUvWrap(pin.TexCoord);
     float4 baseColor = SamplePbrBaseColor(pin.TexCoord) * pin.Diffuse;
     return ShadePbr(pin.TexCoord, pin.PositionWS.xyz, normalize(pin.NormalWS), normalize(pin.NormalWS), baseColor, baseColor.a);
 }
@@ -724,6 +750,7 @@ float4 PSLitPbrTransparent(VSOutputPixelLightingTx pin) : SV_Target0
 
 float4 PSLitPbrNormalMapTransparent(VSOutputPixelLightingTxTan pin) : SV_Target0
 {
+    pin.TexCoord = ApplyUvWrap(pin.TexCoord);
     float4 baseColor = SamplePbrBaseColor(pin.TexCoord) * pin.Diffuse;
     float3 worldNormal = ComputePerturbedNormal(pin.TexCoord, pin.NormalWS, pin.TangentWS, pin.BitangentWS);
     return ShadePbr(pin.TexCoord, pin.PositionWS.xyz, worldNormal, normalize(pin.NormalWS), baseColor, baseColor.a);

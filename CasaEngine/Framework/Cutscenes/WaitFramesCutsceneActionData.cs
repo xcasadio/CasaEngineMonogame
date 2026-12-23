@@ -4,6 +4,7 @@ namespace CasaEngine.Framework.Cutscenes;
 /// Waits a number of game updates (frames) instead of seconds: the elapsed time and the time scale are ignored.
 /// A count of zero ends the action at once, so the next action runs in the same update.
 /// </summary>
+[Obsolete("A frame has no fixed duration. Use WaitCutsceneActionData (the Wait action) with frames / rate seconds. See docs/decisions/0341-frame-counted-cutscene-and-fade-apis-are-deprecated.md.")]
 public sealed class WaitFramesCutsceneActionData : CutsceneActionData
 {
     public override string Type => CutsceneActionTypes.WaitFrames;

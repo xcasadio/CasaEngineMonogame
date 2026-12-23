@@ -73,3 +73,48 @@ technique Simple
         PixelShader = compile DEBUG_PS_SHADERMODEL PS();
     }
 }
+
+// Depth of the 2D layers of a view drawn in two resolutions (ADR-0333): the same texels as PS are kept (same raw-alpha
+// window, same rejection of an alpha at most 0.01), and the window depth of the pixel is written in the red channel of a
+// floating-point target. The clip z and w are interpolated with the perspective and divided per pixel, which gives the depth
+// the rasterizer computes.
+struct VS_DEPTH_OUTPUT
+{
+    float4 position : POSITION;
+    float2 textureCoordinates : TEXCOORD0;
+    float2 depth : TEXCOORD1;
+};
+
+VS_DEPTH_OUTPUT VSDepth(VS_INPUT vertex)
+{
+    VS_DEPTH_OUTPUT Out = (VS_DEPTH_OUTPUT) 0;
+    Out.position = mul(float4(vertex.position, 1.0f), mul(World, ViewProj));
+    Out.textureCoordinates = vertex.textureCoordinates;
+    Out.depth = Out.position.zw;
+    return Out;
+}
+
+float4 PSDepth(VS_DEPTH_OUTPUT input) : COLOR
+{
+    float4 sampled = tex2D(TextureSampler, input.textureCoordinates);
+    if (sampled.a <= AlphaWindow.x || sampled.a > AlphaWindow.y)
+    {
+        discard;
+    }
+
+    if ((sampled * Color).a <= 0.01f)
+    {
+        discard;
+    }
+
+    return float4(input.depth.x / input.depth.y, 0.0f, 0.0f, 1.0f);
+}
+
+technique Depth
+{
+    pass
+    {
+        VertexShader = compile DEBUG_VS_SHADERMODEL VSDepth();
+        PixelShader = compile DEBUG_PS_SHADERMODEL PSDepth();
+    }
+}

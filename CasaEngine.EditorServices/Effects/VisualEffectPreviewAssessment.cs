@@ -24,7 +24,7 @@ public sealed record VisualEffectPreviewAssessment(
     public static VisualEffectPreviewAssessment Unchecked { get; } = new(VisualEffectPreviewState.Unchecked, null, []);
 
     /// <param name="contextError">Why the preview context is incomplete (a stand-in that cannot be loaded), or null; degrades the preview.</param>
-    /// <param name="clipProblem">Why the chosen preview clip cannot play on the stand-in (ADR-0350), or null; degrades the preview, which plays on.</param>
+    /// <param name="clipProblem">Why the chosen preview clip cannot play on the stand-in (ADR-0377), or null; degrades the preview, which plays on.</param>
     /// <param name="hasDrivenClip">True when a preview clip is driven on a stepped clock, which produces the pose of <c>step_start</c> anchors.</param>
     public static VisualEffectPreviewAssessment Check(VisualEffectAsset asset, Func<VisualEffectAsset, string?> probe,
         AssetContentManager assets, string? contextError = null, string? clipProblem = null, bool hasDrivenClip = false)
@@ -127,7 +127,7 @@ public sealed record VisualEffectPreviewAssessment(
                     messages.Add($"{label}: {failure}");
                     usable = false;
 
-                    // A ribbon has no neutral place: a trail whose anchor fails is only reported (ADR-0353).
+                    // A ribbon has no neutral place: a trail whose anchor fails is only reported (ADR-0380).
                     if (copyElement is not VisualEffectParticlesElement { VelocityFrame: not null } and not VisualEffectTrailElement
                         && GetAnchor(copyElement) is { HasExtendedPlacement: false, BonePoseSample: EffectBonePoseSample.CurrentLogicalPose } anchor
                         && (anchor.Target != null || anchor.Targets.Count > 0))

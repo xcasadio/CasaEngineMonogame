@@ -805,6 +805,8 @@ public sealed class EntityDetailsPanel
         AddScriptCategory(builder, "Change World Script", () => world.GameplayProxyClassName, value => world.GameplayProxyClassName = value);
         AddWorldModeCategory(builder, world);
         AddWorldEnvironmentCategory(builder, world);
+        AddWorldFogCategory(builder, world);
+        AddWorldDepthWarpCategory(builder, world);
         AddWorldShadowsCategory(builder, world);
         return builder.Build();
     }
@@ -1204,6 +1206,73 @@ public sealed class EntityDetailsPanel
         rebuildButton.PreferredWidth = 180;
         rebuildButton.HorizontalAlignment = HorizontalAlignment.Left;
         category.CustomRow("rebuild", rebuildButton);
+    }
+
+    private void AddWorldFogCategory(InspectorBuilder builder, World world)
+    {
+        InspectorNodeBuilder category = builder.Category("fog", "Fog");
+        category.CustomRow(
+            "description",
+            CreateNote(_window, "Distance fog applied per pixel by the lit, PBR, skinned and unlit shaders. Colour is a display colour; start and end are in world units (Linear), density drives the exponential modes, and the height attenuation thins the fog above the given height. Max opacity bounds the fog amount."));
+
+        category.Property(
+            "mode",
+            CreateEnvironmentProperty(world, "Change Fog Mode", static s => s.Fog.Mode, static (s, value) => s.Fog.Mode = value),
+            "Mode");
+        category.Property(
+            "color",
+            CreateEnvironmentProperty(world, "Change Fog Color", static s => s.Fog.Color, static (s, value) => s.Fog.Color = value)
+                .WithEditorKey(InspectorEditorRegistry.ColorEditorKey),
+            "Color");
+        category.Property(
+            "start",
+            CreateEnvironmentProperty(world, "Change Fog Start", static s => s.Fog.Start, static (s, value) => s.Fog.Start = value, NonNegative(1.0)),
+            "Start");
+        category.Property(
+            "end",
+            CreateEnvironmentProperty(world, "Change Fog End", static s => s.Fog.End, static (s, value) => s.Fog.End = value, NonNegative(1.0)),
+            "End");
+        category.Property(
+            "density",
+            CreateEnvironmentProperty(world, "Change Fog Density", static s => s.Fog.Density, static (s, value) => s.Fog.Density = value, NonNegative(0.005)),
+            "Density");
+        category.Property(
+            "heightAttenuation",
+            CreateEnvironmentProperty(world, "Toggle Fog Height Attenuation", static s => s.Fog.HeightFalloffEnabled, static (s, value) => s.Fog.HeightFalloffEnabled = value),
+            "Height Attenuation");
+        category.Property(
+            "height",
+            CreateEnvironmentProperty(world, "Change Fog Height", static s => s.Fog.Height, static (s, value) => s.Fog.Height = value, new InspectorPropertyMetadata { Step = 0.5 }),
+            "Height");
+        category.Property(
+            "heightFalloff",
+            CreateEnvironmentProperty(world, "Change Fog Height Falloff", static s => s.Fog.HeightFalloff, static (s, value) => s.Fog.HeightFalloff = value, NonNegative(0.05)),
+            "Height Falloff");
+        category.Property(
+            "maxOpacity",
+            CreateEnvironmentProperty(world, "Change Fog Max Opacity", static s => s.Fog.MaxOpacity, static (s, value) => s.Fog.MaxOpacity = value, new InspectorPropertyMetadata { Minimum = 0.0, Maximum = 1.0, Step = 0.05 }),
+            "Max Opacity");
+    }
+
+    private void AddWorldDepthWarpCategory(InspectorBuilder builder, World world)
+    {
+        InspectorNodeBuilder category = builder.Category("depthWarp", "Depth Warp");
+        category.CustomRow(
+            "description",
+            CreateNote(_window, "Render-only warp that flattens heights with the view depth: the height above the pivot is scaled by 1 - strength x depth, down to nothing at depth 1 / strength. Only the drawing changes, collisions and physics keep the real geometry. Particles, sprites, tilemaps, 3D lines and the sky are not warped."));
+
+        category.Property(
+            "enabled",
+            CreateEnvironmentProperty(world, "Toggle Depth Warp", static s => s.DepthWarp.Enabled, static (s, value) => s.DepthWarp.Enabled = value),
+            "Enabled");
+        category.Property(
+            "pivotHeight",
+            CreateEnvironmentProperty(world, "Change Depth Warp Pivot Height", static s => s.DepthWarp.PivotHeight, static (s, value) => s.DepthWarp.PivotHeight = value, new InspectorPropertyMetadata { Step = 0.5 }),
+            "Pivot Height");
+        category.Property(
+            "strength",
+            CreateEnvironmentProperty(world, "Change Depth Warp Strength", static s => s.DepthWarp.Strength, static (s, value) => s.DepthWarp.Strength = value, NonNegative(0.001)),
+            "Strength");
     }
 
     private void AddWorldShadowsCategory(InspectorBuilder builder, World world)

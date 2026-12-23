@@ -4,7 +4,7 @@ using Xunit;
 
 namespace CasaEngine.Tests.Effects;
 
-/// <summary>The keyed property tracks of the visual effects (pure logic, ADR-0324 P4 and P5).</summary>
+/// <summary>The keyed property tracks of the visual effects (pure logic, ADR-0351 P4 and P5).</summary>
 public sealed class EffectTrackTests
 {
     private const int Rate = 15;

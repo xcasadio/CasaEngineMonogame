@@ -95,6 +95,53 @@ public class CharacterControllerTriangleFieldTests
         AssertPosition(new Vector3(44f, 40f, 0f), entity.RootComponent!.Position);
     }
 
+    [Theory]
+    [InlineData(CharacterFieldMoveMode.Footprint)]
+    [InlineData(CharacterFieldMoveMode.TriangleMover)]
+    public void A_character_no_longer_rests_on_a_balcony_whose_collision_is_disabled(CharacterFieldMoveMode mode)
+    {
+        //  A floor at z = 0 (group 0) under a balcony at z = 10 (group 1), both over [0, 64] x [0, 64].
+        var field = new TriangleMeshCollisionField(CreateStackedQuads(0f, 10f));
+        var (entity, component) = CreatePawn(field);
+        component.Settings.FieldMoveMode = mode;
+        entity.RootComponent!.Position = new Vector3(32f, 32f, 10f);
+
+        for (var i = 0; i < 10; i++)
+        {
+            component.Update(Tick);
+        }
+
+        Assert.Equal(10f, entity.RootComponent!.Position.Z, precision: 3);
+
+        field.SetGroupCollisionEnabled(1, false);
+
+        for (var i = 0; i < 100; i++)
+        {
+            component.Update(Tick);
+        }
+
+        Assert.Equal(0f, entity.RootComponent!.Position.Z, precision: 3);
+        Assert.True(component.IsGrounded);
+    }
+
+    /// <summary>Two 64 x 64 floors over the same area, at <paramref name="lowerHeight"/> (group 0) and <paramref name="upperHeight"/> (group 1).</summary>
+    private static CollisionTriangleMesh CreateStackedQuads(float lowerHeight, float upperHeight)
+    {
+        var vertices = new[]
+        {
+            new Vector3(0f, 0f, lowerHeight), new Vector3(64f, 0f, lowerHeight), new Vector3(64f, 64f, lowerHeight), new Vector3(0f, 64f, lowerHeight),
+            new Vector3(0f, 0f, upperHeight), new Vector3(64f, 0f, upperHeight), new Vector3(64f, 64f, upperHeight), new Vector3(0f, 64f, upperHeight),
+        };
+        var triangles = new[]
+        {
+            new CollisionMeshTriangle(0, 1, 2, -1, -1, 1),
+            new CollisionMeshTriangle(0, 2, 3, 0, -1, -1),
+            new CollisionMeshTriangle(4, 5, 6, -1, -1, 3, group: 1),
+            new CollisionMeshTriangle(4, 6, 7, 2, -1, -1, group: 1),
+        };
+        return new CollisionTriangleMesh(vertices, triangles, Vector3.UnitZ);
+    }
+
     /// <summary>Two 32 x 64 quads side by side over x in [0, 64], y in [0, 64]; height = <paramref name="rampSlope"/> * x.</summary>
     private static CollisionTriangleMesh CreateTwoQuads(int rightGroup = 0, float rampSlope = 0f)
     {

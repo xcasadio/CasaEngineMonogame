@@ -8,7 +8,7 @@ using Xunit;
 
 namespace CasaEngine.Tests.Effects;
 
-/// <summary>The colour track of a particles element: the HDR factor of its particles, evaluated at the step (ADR-0363).</summary>
+/// <summary>The colour track of a particles element: the HDR factor of its particles, evaluated at the step (ADR-0390).</summary>
 public sealed partial class VisualEffectRuntimeTests
 {
     private static EffectTrack ColorRamp(Vector3 from, Vector3 to, double seconds)
@@ -77,7 +77,7 @@ public sealed partial class VisualEffectRuntimeTests
     }
 }
 
-/// <summary>The colour factor of a particles element drawn at the render time of a clock: a value by step (ADR-0351, ADR-0363).</summary>
+/// <summary>The colour factor of a particles element drawn at the render time of a clock: a value by step (ADR-0378, ADR-0390).</summary>
 [Collection(ProjectEnvironmentCollection.Name)]
 public sealed class VisualEffectParticleColorRenderClockTests
 {

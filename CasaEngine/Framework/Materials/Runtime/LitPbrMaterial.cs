@@ -67,6 +67,10 @@ public class LitPbrMaterial : MaterialBase
     public Guid BaseColorTextureAssetId { get; set; } = Guid.Empty;
 
     public override Texture2D ShadowMaskTexture => Queue == RenderQueue.AlphaTest ? BaseColorTexture : null;
+
+    /// <summary>The base texture gives the half texel of the wrap sub-rectangle (ADR-0325).</summary>
+    public override Texture2D UvWrapReferenceTexture => BaseColorTexture;
+
     public Texture2D NormalTexture { get; set; }
     public Guid NormalTextureAssetId { get; set; } = Guid.Empty;
     public Texture2D MetallicRoughnessTexture { get; set; }
@@ -141,6 +145,9 @@ public class LitPbrMaterial : MaterialBase
         shader.SetParameter(ShaderParameterNames.World, world);
         shader.SetParameter(ShaderParameterNames.WorldInverseTranspose, Matrix.Transpose(Matrix.Invert(world)));
         shader.SetParameter(ShaderParameterNames.EyePosition, context.Frame.CameraPosition);
+        DepthWarpShaderBinder.Bind(shader, in context);
+        // ADR-0324: the identity; the draw of a RenderItem writes the transform of the item after Bind.
+        UvTransformShaderBinder.BindIdentity(shader);
 
         shader.SetParameter(ShaderParameterNames.BaseColor, BaseColor.ToVector4());
         shader.SetParameter(ShaderParameterNames.Metallic, Metallic);
