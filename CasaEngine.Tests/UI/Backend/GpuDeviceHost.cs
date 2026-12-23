@@ -75,6 +75,7 @@ internal sealed class GpuDeviceHost
     private readonly Lazy<(bool Available, string Reason)> _probe;
 
     private const int IdlePumpIntervalMilliseconds = 20;
+    private const int ExitTimeoutMilliseconds = 2000;
 
     private HeadlessGame _game;
     private Action _pumpMonoGameQueue;
@@ -91,6 +92,15 @@ internal sealed class GpuDeviceHost
         _thread = new Thread(RunLoop) { IsBackground = true, Name = "CasaEngine-GPU-Test-Thread" };
         _thread.Start();
         _probe = new Lazy<(bool, string)>(Probe, LazyThreadSafetyMode.ExecutionAndPublication);
+        AppDomain.CurrentDomain.ProcessExit += OnProcessExit;
+    }
+
+    /// <summary>Closes the work queue so that the GPU thread disposes the game, its device and its window, and waits for it,
+    /// but never longer than <see cref="ExitTimeoutMilliseconds"/>: the exit of the test process must not hang on it.</summary>
+    private void OnProcessExit(object sender, EventArgs e)
+    {
+        _work.CompleteAdding();
+        _thread.Join(ExitTimeoutMilliseconds);
     }
 
     /// <summary>True if a real <see cref="GraphicsDevice"/> could be created in this process. Probed once, lazily: the first
@@ -202,6 +212,10 @@ internal sealed class GpuDeviceHost
 
             PumpMonoGameQueue();
         }
+
+        // The queue was closed by OnProcessExit: the game is disposed on the thread that created it.
+        _game?.Dispose();
+        _game = null;
     }
 
     /// <summary>Runs the actions MonoGame queued for its UI thread. The finalizer of a GPU resource that a test did not dispose
