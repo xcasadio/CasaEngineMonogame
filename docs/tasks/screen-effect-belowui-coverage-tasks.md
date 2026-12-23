@@ -347,7 +347,7 @@ Grille 16 × 12 de la vue active, part des points qui portent la couleur du voil
 
 ## Phase 1 — Couches d'écran ordonnées et voile en espace écran
 
-### ⏳ T1.1 — Phase des couches d'écran ordonnées
+### ✅ T1.1 — Phase des couches d'écran ordonnées
 
 - Objectif : interface de couche d'écran, inscription ordonnée sur `RenderView`, `InterfaceOrder`, constantes d'ordre, phase dans `Compose`.
 - Fichiers : `CasaEngine/Framework/Rendering/IScreenLayer.cs` et `ScreenLayerOrder.cs` (nouveaux, noms selon l'ADR-0391), `CasaEngine/Framework/Rendering/RenderView.cs`, `CasaEngine/Framework/Rendering/DefaultUICompositionService.cs`, tests.
@@ -357,6 +357,8 @@ Grille 16 × 12 de la vue active, part des points qui portent la couleur du voil
   3. Tests : sans couche inscrite, `Compose` appelle comme aujourd'hui `UIView.Draw()` puis les surcouches (le test de T0.2 reste vert) ; ordre des appels pour des couches à 100, 200, 1500 et une surcouche ; avertissement unique quand une couche s'inscrit à un ordre déjà pris, interface comprise (P8) ; `InterfaceOrder` changé place l'interface ailleurs ; aucune allocation d'un `Compose` avec des couches inscrites (`GC.GetAllocatedBytesForCurrentThread`).
 - Validation : build des deux solutions ; tests filtrés puis suite complète.
 - Commit : `feat(rendering): compose a view's screen-space layers in an explicit order`
+- Fait le 2026-12-23. `IScreenLayer` et `ScreenLayerOrder` (nouveaux) ; sur `RenderView` : `InterfaceOrder`, `RegisterScreenLayer`, `UnregisterScreenLayer`, `ScreenLayers`, `GetScreenLayerOrder`, `TryGetScreenLayerOrder`, `LowestScreenLayerOrder` (pour la règle d'O7, P2) et l'avertissement unique par ordre partagé, interface comprise (P8) ; `DefaultUICompositionService.ComposeScreen` (fonction partagée), appelée par `Compose`. Une couche d'ordre égal à `InterfaceOrder` est dessinée après l'interface dans l'implémentation, sans garantie écrite (P8). Tests : `CasaEngine.Tests/Rendering/ScreenLayerCompositionTests.cs` (six tests ; fenêtre d'allocation ouverte par `AllocationWindow.Start`, règle de `AllocationWindowGuardTests`).
+- Validation : build de `CasaEngine.MonoGame.sln` et de `CasaEngine.Editor.MonoGame.sln` 0 erreur ; tests filtrés 13 réussis ; suite complète 15058 réussis, 0 échec (un premier passage : 2 échecs, la fenêtre d'allocation ouverte par une lecture directe, corrigée, et `OpenAlCallbackDeviceLossTests`, sans lien, vert seul puis dans le second passage complet).
 
 ### ⏳ T1.2 — Couche 2D de `Renderer2DComponent` à son ordre
 
