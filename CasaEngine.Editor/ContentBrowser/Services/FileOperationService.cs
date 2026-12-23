@@ -1,12 +1,14 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text;
 using System.Threading;
 using CasaEngine.Editor.ContentBrowser.Models;
 using CasaEngine.EditorServices;
 using CasaEngine.EditorServices.Tiled;
 using CasaEngine.Framework.Assets;
+using CasaEngine.Framework.Assets.Loaders;
 
 namespace CasaEngine.Editor.ContentBrowser.Services;
 
@@ -17,6 +19,9 @@ public sealed class FileOperationService : IDisposable
     private FileSystemWatcher _watcher;
     private int _suspendWatcherNotifications;
     private int _hasPendingExternalChanges;
+    private static long _clock;
+    // The original paths found taken when an item was restored under a free name, by the trash entry of that item.
+    private readonly Dictionary<ContentBrowserTrashEntry, TakenPath> _takenPaths = new();
 
     public event Action<string> ErrorOccurred;
     public event Action<string> WarningOccurred;
@@ -25,6 +30,11 @@ public sealed class FileOperationService : IDisposable
 
     public void SetRoot(ContentItem rootItem)
     {
+        if (!string.Equals(_rootItem?.FullPath, rootItem.FullPath, StringComparison.OrdinalIgnoreCase))
+        {
+            ForgetTakenPaths();
+        }
+
         _rootItem = rootItem;
         ResetWatcher(rootItem.FullPath);
     }
@@ -33,6 +43,7 @@ public sealed class FileOperationService : IDisposable
     {
         _rootItem = null;
         DisposeWatcher();
+        ForgetTakenPaths();
         Interlocked.Exchange(ref _hasPendingExternalChanges, 0);
     }
 
@@ -57,7 +68,8 @@ public sealed class FileOperationService : IDisposable
             service => service.TryCreateDirectoryExact(createdPath),
             service => service.TryDeleteEmptyDirectoryExact(createdPath),
             selectionAfterExecute: new[] { createdPath },
-            selectionAfterUndo: Array.Empty<string>());
+            selectionAfterUndo: Array.Empty<string>(),
+            undoSources: () => new[] { createdPath });
         return true;
     }
 
@@ -79,7 +91,7 @@ public sealed class FileOperationService : IDisposable
 
         if (!TryRemoveAssetEntries(removedAssetEntries))
         {
-            TryRestoreTrashEntries(trashEntries);
+            ReportRollbackFailures(PutBackFromTrash(trashEntries));
             RefreshRootModel();
             return false;
         }
@@ -89,7 +101,8 @@ public sealed class FileOperationService : IDisposable
             service => service.TryRedoDeleteOperation(trashEntries, removedAssetEntries),
             service => service.TryUndoDeleteOperation(trashEntries, removedAssetEntries),
             selectionAfterExecute: Array.Empty<string>(),
-            selectionAfterUndo: normalizedPaths);
+            selectionAfterUndo: normalizedPaths,
+            redoSources: () => PathsOutOfTrash(trashEntries));
         return true;
     }
 
@@ -128,7 +141,9 @@ public sealed class FileOperationService : IDisposable
             service => service.TryRedoMoveOperation(pathMoves, previousAssetEntries, nextAssetEntries),
             service => service.TryUndoMoveOperation(pathMoves, previousAssetEntries, nextAssetEntries),
             selectionAfterExecute: new[] { targetPath },
-            selectionAfterUndo: new[] { sourcePath });
+            selectionAfterUndo: new[] { sourcePath },
+            redoSources: () => new[] { sourcePath },
+            undoSources: () => new[] { targetPath });
         return true;
     }
 
@@ -166,7 +181,9 @@ public sealed class FileOperationService : IDisposable
             service => service.TryRedoMoveOperation(pathMoves, previousAssetEntries, nextAssetEntries),
             service => service.TryUndoMoveOperation(pathMoves, previousAssetEntries, nextAssetEntries),
             selectionAfterExecute: GetDestinationPaths(pathMoves),
-            selectionAfterUndo: normalizedPaths);
+            selectionAfterUndo: normalizedPaths,
+            redoSources: () => normalizedPaths,
+            undoSources: () => GetDestinationPaths(pathMoves));
         return true;
     }
 
@@ -193,28 +210,7 @@ public sealed class FileOperationService : IDisposable
         var addedAssetEntries = RegisterAssetsUnderPaths(createdPaths);
         RefreshRootModel();
 
-        List<ContentBrowserTrashEntry> trashEntries = null;
-        operation = new ReversibleFileOperation(
-            service => service.TryRedoCopyLikeOperation(trashEntries, addedAssetEntries, createdPaths),
-            service =>
-            {
-                if (trashEntries == null && !service.TryMovePathsToTrash(createdPaths, out trashEntries))
-                {
-                    return false;
-                }
-
-                if (trashEntries != null && !service.TryRemoveAssetEntries(addedAssetEntries))
-                {
-                    service.TryRestoreTrashEntries(trashEntries);
-                    service.RefreshRootModel();
-                    return false;
-                }
-
-                service.RefreshRootModel();
-                return true;
-            },
-            selectionAfterExecute: createdPaths,
-            selectionAfterUndo: normalizedPaths);
+        operation = CreateCopyLikeOperation(createdPaths, addedAssetEntries, selectionAfterUndo: normalizedPaths);
         return true;
     }
 
@@ -238,29 +234,65 @@ public sealed class FileOperationService : IDisposable
         var addedAssetEntries = GetAddedAssetEntries(snapshotBeforeImport, snapshotAfterImport);
         RefreshRootModel();
 
-        List<ContentBrowserTrashEntry> trashEntries = null;
-        operation = new ReversibleFileOperation(
-            service => service.TryRedoCopyLikeOperation(trashEntries, addedAssetEntries, createdPaths),
-            service =>
-            {
-                if (trashEntries == null && !service.TryMovePathsToTrash(createdPaths, out trashEntries))
-                {
-                    return false;
-                }
+        // Everything chosen was already there: nothing to undo.
+        if (createdPaths.Count == 0 && addedAssetEntries.Count == 0)
+        {
+            return false;
+        }
 
-                if (trashEntries != null && !service.TryRemoveAssetEntries(addedAssetEntries))
-                {
-                    service.TryRestoreTrashEntries(trashEntries);
-                    service.RefreshRootModel();
-                    return false;
-                }
-
-                service.RefreshRootModel();
-                return true;
-            },
-            selectionAfterExecute: createdPaths,
-            selectionAfterUndo: Array.Empty<string>());
+        operation = CreateCopyLikeOperation(createdPaths, addedAssetEntries, selectionAfterUndo: Array.Empty<string>());
         return true;
+    }
+
+    /// <summary>Forgets the paths found taken: the history entries they protect against are gone.</summary>
+    public void ForgetTakenPaths() => _takenPaths.Clear();
+
+    internal static long NextTick() => Interlocked.Increment(ref _clock);
+
+    // A history entry that last ran before a path was taken would act on the item that took it, not on its own. An item
+    // back at its original path lifts the refusal, and a path that is free holds nothing to protect.
+    internal bool RefusesTakenPaths(IEnumerable<string> paths, long appliedAt)
+    {
+        var refused = paths
+            .Where(path => PathExists(path) && _takenPaths.Any(taken =>
+                taken.Value.TakenAt > appliedAt
+                && !string.Equals(taken.Value.ItemPath, taken.Key.OriginalPath, StringComparison.OrdinalIgnoreCase)
+                && IsSamePathOrDescendant(path, taken.Key.OriginalPath)))
+            .ToList();
+        if (refused.Count == 0)
+        {
+            return false;
+        }
+
+        ReportError($"Nothing was changed, another item took the place of the one this history entry worked on:\n{string.Join("\n", refused)}", null);
+        return true;
+    }
+
+    private static List<string> PathsOutOfTrash(IReadOnlyList<ContentBrowserTrashEntry> trashEntries)
+        => trashEntries.Where(entry => !entry.IsInTrash).Select(entry => entry.CurrentPath).ToList();
+
+    private void RecordTakenPath(ContentBrowserTrashEntry entry)
+    {
+        if (entry.CurrentPath != entry.OriginalPath)
+        {
+            _takenPaths[entry] = new TakenPath(entry.CurrentPath, NextTick());
+        }
+        else
+        {
+            _takenPaths.Remove(entry);
+        }
+    }
+
+    // Follows the items that could not come back, so that their return to the original path is seen.
+    private void FollowTakenItems(string sourcePath, string destinationPath)
+    {
+        foreach (var taken in _takenPaths.Values)
+        {
+            if (IsSamePathOrDescendant(taken.ItemPath, sourcePath))
+            {
+                taken.ItemPath = destinationPath + taken.ItemPath[sourcePath.Length..];
+            }
+        }
     }
 
     public bool CreateDirectory(string path, string name)
@@ -402,6 +434,7 @@ public sealed class FileOperationService : IDisposable
         try
         {
             bool assetCatalogChanged = false;
+            var reused = new List<string>();
             using (SuspendWatcherNotifications())
             {
                 foreach (string externalPath in externalPaths)
@@ -418,6 +451,17 @@ public sealed class FileOperationService : IDisposable
                     }
                     else if (File.Exists(externalPath))
                     {
+                        // An image the folder already holds is not copied again.
+                        string identicalImage = Texture2DLoader.IsTextureFile(externalPath)
+                            ? EditorAssetImportService.FindIdenticalImage(targetDirectory.FullPath, externalPath)
+                            : null;
+                        if (identicalImage != null)
+                        {
+                            assetCatalogChanged |= EditorAssetImportService.EnsureFileAssetRegistered(identicalImage);
+                            reused.Add($"'{externalPath}' -> '{identicalImage}'");
+                            continue;
+                        }
+
                         string destinationFile = GetUniqueDestinationPath(targetDirectory.FullPath, Path.GetFileName(externalPath), false);
                         File.Copy(externalPath, destinationFile);
                         assetCatalogChanged |= EditorAssetImportService.ImportFile(externalPath, destinationFile);
@@ -432,6 +476,11 @@ public sealed class FileOperationService : IDisposable
             }
 
             RefreshRootModel();
+            if (reused.Count > 0)
+            {
+                WarningOccurred?.Invoke($"Identical image already imported, reused:\n{string.Join("\n", reused)}");
+            }
+
             return true;
         }
         catch (Exception ex)
@@ -468,13 +517,59 @@ public sealed class FileOperationService : IDisposable
         WarningOccurred?.Invoke(message.ToString());
     }
 
+    // The first undo moves what was created to the trash; redo and the next undos move those same entries.
+    private static ReversibleFileOperation CreateCopyLikeOperation(
+        IReadOnlyList<string> createdPaths,
+        IReadOnlyList<AssetInfo> addedAssetEntries,
+        IReadOnlyList<string> selectionAfterUndo)
+    {
+        List<ContentBrowserTrashEntry> trashEntries = null;
+        return new ReversibleFileOperation(
+            service => service.TryRedoCopyLikeOperation(trashEntries, addedAssetEntries, createdPaths),
+            service => trashEntries == null
+                ? service.TryFirstUndoCopyLikeOperation(createdPaths, addedAssetEntries, out trashEntries)
+                : service.TryRedoDeleteOperation(trashEntries, addedAssetEntries),
+            selectionAfterExecute: createdPaths,
+            selectionAfterUndo: selectionAfterUndo,
+            undoSources: () => trashEntries == null ? createdPaths : PathsOutOfTrash(trashEntries));
+    }
+
+    private bool TryFirstUndoCopyLikeOperation(
+        IReadOnlyList<string> createdPaths,
+        IReadOnlyList<AssetInfo> addedAssetEntries,
+        out List<ContentBrowserTrashEntry> trashEntries)
+    {
+        if (!TryMovePathsToTrash(createdPaths, out trashEntries))
+        {
+            // Nothing is in the trash: the next undo starts again from the created paths.
+            trashEntries = null;
+            return false;
+        }
+
+        if (!TryRemoveAssetEntries(addedAssetEntries))
+        {
+            ReportRollbackFailures(PutBackFromTrash(trashEntries));
+            RefreshRootModel();
+            return false;
+        }
+
+        RefreshRootModel();
+        return true;
+    }
+
     private bool TryRedoCopyLikeOperation(
         List<ContentBrowserTrashEntry> trashEntries,
         IReadOnlyList<AssetInfo> assetEntries,
         IReadOnlyList<string> selectionAfterExecute)
     {
-        if (trashEntries == null || !TryRestoreTrashEntries(trashEntries) || !TryRestoreAssetEntries(assetEntries))
+        if (trashEntries == null || !TryRestoreTrashEntries(trashEntries))
         {
+            return false;
+        }
+
+        if (!TryRestoreAssetEntries(AtCurrentPaths(assetEntries, trashEntries)))
+        {
+            ReportRollbackFailures(PutBackIntoTrash(trashEntries));
             return false;
         }
 
@@ -484,8 +579,14 @@ public sealed class FileOperationService : IDisposable
 
     private bool TryRedoDeleteOperation(IReadOnlyList<ContentBrowserTrashEntry> trashEntries, IReadOnlyList<AssetInfo> removedAssetEntries)
     {
-        if (!TryMovePathsToTrash(trashEntries) || !TryRemoveAssetEntries(removedAssetEntries))
+        if (!TryMovePathsToTrash(trashEntries))
         {
+            return false;
+        }
+
+        if (!TryRemoveAssetEntries(removedAssetEntries))
+        {
+            ReportRollbackFailures(PutBackFromTrash(trashEntries));
             return false;
         }
 
@@ -495,8 +596,14 @@ public sealed class FileOperationService : IDisposable
 
     private bool TryUndoDeleteOperation(IReadOnlyList<ContentBrowserTrashEntry> trashEntries, IReadOnlyList<AssetInfo> removedAssetEntries)
     {
-        if (!TryRestoreTrashEntries(trashEntries) || !TryRestoreAssetEntries(removedAssetEntries))
+        if (!TryRestoreTrashEntries(trashEntries))
         {
+            return false;
+        }
+
+        if (!TryRestoreAssetEntries(AtCurrentPaths(removedAssetEntries, trashEntries)))
+        {
+            ReportRollbackFailures(PutBackIntoTrash(trashEntries));
             return false;
         }
 
@@ -784,18 +891,18 @@ public sealed class FileOperationService : IDisposable
 
     private bool TryRemoveAssetEntries(IReadOnlyList<AssetInfo> assetEntries)
     {
+        var removed = new List<AssetInfo>();
         try
         {
-            bool changed = false;
             for (int i = 0; i < assetEntries.Count; i++)
             {
-                if (EditorAssetCatalogService.TryRemoveEntry(assetEntries[i].Id, out _))
+                if (EditorAssetCatalogService.TryRemoveEntry(assetEntries[i].Id, out var assetInfo))
                 {
-                    changed = true;
+                    removed.Add(assetInfo);
                 }
             }
 
-            if (changed)
+            if (removed.Count > 0)
             {
                 EditorAssetCatalogService.Save();
             }
@@ -804,6 +911,11 @@ public sealed class FileOperationService : IDisposable
         }
         catch (Exception ex)
         {
+            for (int i = 0; i < removed.Count; i++)
+            {
+                EditorAssetCatalogService.RestoreEntry(removed[i]);
+            }
+
             ReportError("Cannot update the asset catalog.", ex);
             return false;
         }
@@ -811,9 +923,9 @@ public sealed class FileOperationService : IDisposable
 
     private bool TryRestoreAssetEntries(IReadOnlyList<AssetInfo> assetEntries)
     {
+        var added = new List<Guid>();
         try
         {
-            bool changed = false;
             for (int i = 0; i < assetEntries.Count; i++)
             {
                 if (AssetCatalog.Get(assetEntries[i].Id) != null)
@@ -822,10 +934,10 @@ public sealed class FileOperationService : IDisposable
                 }
 
                 EditorAssetCatalogService.RestoreEntry(CloneAssetInfo(assetEntries[i]));
-                changed = true;
+                added.Add(assetEntries[i].Id);
             }
 
-            if (changed)
+            if (added.Count > 0)
             {
                 EditorAssetCatalogService.Save();
             }
@@ -834,6 +946,11 @@ public sealed class FileOperationService : IDisposable
         }
         catch (Exception ex)
         {
+            for (int i = 0; i < added.Count; i++)
+            {
+                EditorAssetCatalogService.TryRemoveEntry(added[i], out _);
+            }
+
             ReportError("Cannot restore the asset catalog.", ex);
             return false;
         }
@@ -899,24 +1016,33 @@ public sealed class FileOperationService : IDisposable
         }
         catch (Exception ex)
         {
-            TryRestoreTrashEntries(trashEntries);
-            ReportError("Cannot move items to the editor trash.", ex);
+            ReportError(DescribeRollback("Cannot move items to the editor trash.", PutBackFromTrash(trashEntries)), ex);
             return false;
         }
     }
 
     private bool TryMovePathsToTrash(IReadOnlyList<ContentBrowserTrashEntry> trashEntries)
     {
+        var moved = new List<ContentBrowserTrashEntry>(trashEntries.Count);
         try
         {
             using (SuspendWatcherNotifications())
             {
                 for (int i = 0; i < trashEntries.Count; i++)
                 {
-                    if (!_trashService.TryMoveToTrash(trashEntries[i]))
+                    var entry = trashEntries[i];
+                    // Already there: it could not be put back when an earlier attempt was rolled back.
+                    if (entry.IsInTrash && PathExists(entry.StoragePath))
                     {
-                        throw new IOException($"Failed to move '{trashEntries[i].OriginalPath}' to trash.");
+                        continue;
                     }
+
+                    if (!_trashService.TryMoveToTrash(entry))
+                    {
+                        throw new IOException($"Failed to move '{entry.OriginalPath}' to trash.");
+                    }
+
+                    moved.Add(entry);
                 }
             }
 
@@ -924,34 +1050,191 @@ public sealed class FileOperationService : IDisposable
         }
         catch (Exception ex)
         {
-            ReportError("Cannot move items to the editor trash.", ex);
+            var stuck = PutBackFromTrash(moved);
+            ReportError(DescribeRollback("Cannot move items to the editor trash.", stuck), ex);
             return false;
         }
     }
 
+    // Restores every entry to its original path, or under a free name when that path is taken: nothing is replaced.
     private bool TryRestoreTrashEntries(IReadOnlyList<ContentBrowserTrashEntry> trashEntries)
     {
+        var renamed = new List<string>();
         try
         {
+            // The original paths are reserved first: a free name must not be one another entry goes back to.
+            var reservedPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            for (int i = 0; i < trashEntries.Count; i++)
+            {
+                reservedPaths.Add(trashEntries[i].OriginalPath);
+                // A new restore chooses its names again.
+                if (trashEntries[i].IsInTrash)
+                {
+                    trashEntries[i].ScreenReferenceEdits.Clear();
+                }
+            }
+
             using (SuspendWatcherNotifications())
             {
                 for (int i = 0; i < trashEntries.Count; i++)
                 {
-                    if (!_trashService.TryRestore(trashEntries[i]))
+                    var entry = trashEntries[i];
+                    // Already out: it could not go back when an earlier attempt was rolled back.
+                    if (!entry.IsInTrash && PathExists(entry.CurrentPath))
                     {
-                        throw new IOException($"Failed to restore '{trashEntries[i].OriginalPath}' from trash.");
+                        continue;
+                    }
+
+                    string destinationPath = PathExists(entry.OriginalPath)
+                        ? GetFreeRestorePath(entry, reservedPaths)
+                        : entry.OriginalPath;
+                    if (!_trashService.TryRestore(entry, destinationPath))
+                    {
+                        throw new IOException($"Failed to restore '{entry.OriginalPath}' from trash.");
+                    }
+
+                    RecordTakenPath(entry);
+                    if (destinationPath != entry.OriginalPath)
+                    {
+                        renamed.Add($"'{entry.OriginalPath}' -> '{destinationPath}'");
                     }
                 }
-            }
 
-            return true;
+                if (renamed.Count > 0)
+                {
+                    RestoredScreenReferences.Retarget(trashEntries, EngineEnvironment.ProjectPath);
+                }
+            }
         }
         catch (Exception ex)
         {
-            ReportError("Cannot restore items from the editor trash.", ex);
+            var stuck = PutBackIntoTrash(trashEntries);
+            ReportError(DescribeRollback("Cannot restore items from the editor trash.", stuck), ex);
             return false;
         }
+
+        if (renamed.Count > 0)
+        {
+            WarningOccurred?.Invoke($"Restored under a new name, the original one is taken:\n{string.Join("\n", renamed)}");
+        }
+
+        return true;
     }
+
+    private static string GetFreeRestorePath(ContentBrowserTrashEntry entry, HashSet<string> reservedPaths)
+    {
+        string directory = Path.GetDirectoryName(entry.OriginalPath)!;
+        string name = Path.GetFileName(entry.OriginalPath);
+        string baseName = entry.IsDirectory ? name : Path.GetFileNameWithoutExtension(name);
+        string extension = entry.IsDirectory ? string.Empty : Path.GetExtension(name);
+        string candidate;
+        int suffix = 2;
+        do
+        {
+            candidate = Path.Combine(directory, $"{baseName}_{suffix++}{extension}");
+        }
+        while (PathExists(candidate) || IsHeldByCatalog(candidate) || !reservedPaths.Add(candidate));
+
+        return candidate;
+    }
+
+    // An entry whose file was removed outside the editor still holds its path: two entries must not share one.
+    private static bool IsHeldByCatalog(string path)
+    {
+        foreach (var assetInfo in AssetCatalog.AssetInfos)
+        {
+            if (IsSamePathOrDescendant(Path.GetFullPath(Path.Combine(EngineEnvironment.ProjectPath, assetInfo.FileName)), path))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    // The catalog entries of the deleted items, under the names those items have now; same ids.
+    private static List<AssetInfo> AtCurrentPaths(IReadOnlyList<AssetInfo> assetEntries, IReadOnlyList<ContentBrowserTrashEntry> trashEntries)
+    {
+        var moves = new List<PathMove>();
+        for (int i = 0; i < trashEntries.Count; i++)
+        {
+            var entry = trashEntries[i];
+            if (entry.CurrentPath != entry.OriginalPath)
+            {
+                moves.Add(new PathMove(entry.OriginalPath, entry.CurrentPath, entry.IsDirectory));
+            }
+        }
+
+        return moves.Count == 0
+            ? assetEntries.ToList()
+            : BuildMovedAssetEntries(assetEntries, moves, renameTopLevelFile: true);
+    }
+
+    // Undoes a move to the trash, item by item: one that cannot be put back does not stop the others.
+    private List<string> PutBackFromTrash(IReadOnlyList<ContentBrowserTrashEntry> trashEntries)
+    {
+        var stuck = new List<string>();
+        using (SuspendWatcherNotifications())
+        {
+            for (int i = trashEntries.Count - 1; i >= 0; i--)
+            {
+                var entry = trashEntries[i];
+                try
+                {
+                    // Back to where it was moved from.
+                    if (!_trashService.TryRestore(entry, entry.CurrentPath))
+                    {
+                        stuck.Add($"'{entry.CurrentPath}' stays in '{entry.StoragePath}'.");
+                    }
+                }
+                catch (Exception ex)
+                {
+                    stuck.Add($"'{entry.CurrentPath}' stays in '{entry.StoragePath}': {ex.Message}");
+                }
+            }
+        }
+
+        return stuck;
+    }
+
+    // Undoes a restore, whole or partial: only the items that left the trash go back.
+    private List<string> PutBackIntoTrash(IReadOnlyList<ContentBrowserTrashEntry> trashEntries)
+    {
+        var stuck = new List<string>();
+        using (SuspendWatcherNotifications())
+        {
+            for (int i = trashEntries.Count - 1; i >= 0; i--)
+            {
+                var entry = trashEntries[i];
+                if (entry.IsInTrash || !PathExists(entry.CurrentPath))
+                {
+                    continue;
+                }
+
+                try
+                {
+                    _trashService.TryMoveToTrash(entry);
+                }
+                catch (Exception ex)
+                {
+                    stuck.Add($"'{entry.CurrentPath}' was restored and cannot go back to '{entry.StoragePath}': {ex.Message}");
+                }
+            }
+        }
+
+        return stuck;
+    }
+
+    private void ReportRollbackFailures(List<string> stuck)
+    {
+        if (stuck.Count > 0)
+        {
+            ReportError(DescribeRollback("The operation failed.", stuck), null);
+        }
+    }
+
+    private static string DescribeRollback(string message, List<string> stuck)
+        => stuck.Count == 0 ? message : $"{message}\nThese items could not be put back:\n{string.Join("\n", stuck)}";
 
     private static List<string> GetTopLevelExistingPaths(IReadOnlyList<string> sourcePaths)
     {
@@ -1059,6 +1342,7 @@ public sealed class FileOperationService : IDisposable
                 for (int i = 0; i < pathMoves.Count; i++)
                 {
                     MovePathExact(pathMoves[i].SourcePath, pathMoves[i].DestinationPath, pathMoves[i].IsDirectory);
+                    FollowTakenItems(pathMoves[i].SourcePath, pathMoves[i].DestinationPath);
                 }
             }
 
@@ -1080,6 +1364,7 @@ public sealed class FileOperationService : IDisposable
                 for (int i = pathMoves.Count - 1; i >= 0; i--)
                 {
                     MovePathExact(pathMoves[i].DestinationPath, pathMoves[i].SourcePath, pathMoves[i].IsDirectory);
+                    FollowTakenItems(pathMoves[i].DestinationPath, pathMoves[i].SourcePath);
                 }
             }
 
@@ -1326,6 +1611,13 @@ public sealed class FileOperationService : IDisposable
         public HashSet<string> Paths { get; } = new(StringComparer.OrdinalIgnoreCase);
 
         public Dictionary<Guid, AssetInfo> AssetEntriesById { get; } = new();
+    }
+
+    private sealed class TakenPath(string itemPath, long takenAt)
+    {
+        public string ItemPath { get; set; } = itemPath;
+
+        public long TakenAt { get; } = takenAt;
     }
 
     private sealed class PathMove

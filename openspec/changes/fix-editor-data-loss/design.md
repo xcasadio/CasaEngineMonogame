@@ -71,11 +71,17 @@ Le vecteur rendu garde son ordre (X = lacet, Y = tangage, Z = roulis). Pour tout
 
 `TryPersistWorld` intercepte aussi `IOException` et `UnauthorizedAccessException`, signale le fichier en cause et rend faux : le monde reste modifié, la fermeture en cours s'arrête. L'échec de la disposition des panneaux est signalé sans faire échouer l'enregistrement du monde.
 
-### 10. Restauration et historique
+### 10. Restauration sous un nom libre
 
-`TryRestoreTrashEntries` contrôle toutes les destinations, puis déplace. Une seule destination occupée refuse tout, avec son chemin dans le message. `TryRestore` n'efface plus jamais une destination ; `TryMoveToTrash` garde son comportement vers la corbeille.
+Décision de l'auteur du 2026-12-23, qui remplace le refus décidé d'abord. Quand le chemin d'origine est occupé (fichier ou dossier), l'élément est restauré sous un nom libre (`a_2.txt`, `dossier_2`), et un message donne l'ancien et le nouveau nom. Rien n'est jamais écrasé. Les chemins d'origine de tous les éléments sont réservés avant de choisir un nom libre. Les entrées de catalogue gardent leur identifiant et désignent le nouveau chemin ; le contenu d'un dossier renommé suit. L'entrée de corbeille retient le chemin réel : rétablir remet à la corbeille cet élément, jamais le fichier qui occupe la place, et une nouvelle annulation reprend le chemin d'origine s'il est libre.
 
-`ExecutedContentBrowserCommand` retient si l'opération est appliquée. Après une annulation refusée, elle l'est toujours : rétablir ne touche alors à aucun fichier, et une nouvelle annulation peut réussir une fois la destination libérée. Changer le contrat de `EditorHistoryStack` pour toutes les commandes n'est pas nécessaire.
+Une suppression et une restauration sont entières ou nulles : si un élément ne se déplace pas ou si le catalogue ne s'écrit pas, les éléments déjà déplacés reviennent. `ExecutedContentBrowserCommand` retient si l'opération est appliquée, car la pile passe l'entrée même après un échec. Le contrat de `EditorHistoryStack` ne change pas. Chaque entrée de corbeille retient si son élément y est : un retour arrière ne remet que les éléments réellement sortis, un élément resté du bon côté n'est pas redéplacé, et un emplacement de corbeille occupé n'est jamais effacé (refus avec message). Le nom libre ignore aussi les chemins que le catalogue retient.
+
+Les autres entrées de l'historique (choix B de l'auteur, 2026-12-23) : `FileOperationService` retient le chemin d'origine trouvé pris par une restauration sous un nom libre. Une entrée dont la dernière exécution est antérieure, et qui déplacerait ou retirerait un élément à ce chemin ou dessous, refuse avec un message et ne touche à rien. Le refus cesse quand l'élément d'origine est revenu à ce chemin, ou quand le chemin est libre. L'entrée qui restaure et les opérations faites ensuite ne sont pas refusées. Cet état est vidé au changement de projet, avec l'historique. Pas de réécriture des chemins. Un remplacement fait hors de l'éditeur, sans restauration, n'est pas vu.
+
+Exception : un `.uiscreen` restauré par la même annulation qu'un fichier qu'il désigne (`source_xaml_file`, `design_time_data_file`, `resource_files`) suit ce fichier quand il change de nom (accord du coordinateur, déduit de la décision de l'auteur : rien n'est écrasé, les fichiers liés restent cohérents). Seuls ces noms sont réécrits, le reste du `.uiscreen` garde ses octets. La réécriture est défaite avant le retour à la corbeille, qui garde donc les noms d'origine. Si elle échoue, toute la restauration est défaite.
+
+Limite : toute autre référence par nom de fichier continue de désigner le nouveau fichier, y compris un écran et son XAML supprimés par deux opérations distinctes.
 
 ### 11. New Project
 
@@ -84,6 +90,10 @@ Le contrôle vient avant `ClearProject()` et avant le `try` qui avale les except
 ### 12. Nom d'une texture importée
 
 `CreateUniqueImportedFileName` refuse aussi un candidat dont le `.texture` existe et désigne une autre image, ou a été pris dans le même import. Le nom suivant de la suite existante est alors essayé. Réimporter la même image garde son `.texture`.
+
+Une image déjà à sa place dans le dossier cible n'est jamais renommée : quand le `.texture` de son nom de base désigne une autre image, l'import réutilise un `.texture` catalogué du dossier qui la désigne déjà, sinon seul le `.texture` prend un nom libre. Un `.texture` dont l'image ne se résout pas n'est ni réécrit ni réutilisé.
+
+Une image venue d'ailleurs est d'abord cherchée dans le dossier cible, sous son nom et sous la suite numérotée (`wood_2.png`), taille comparée avant les octets (décision de l'auteur du 2026-12-23). Identique, elle est réutilisée avec le `.texture` qui la désigne, sans le réécrire ; différente, elle prend un nouveau nom et rien n'est écrasé. Les textures cube, sans `.texture`, ne changent pas. Import File sur une image seule suit la même règle (`EditorAssetImportService.FindIdenticalImage`, partagée), pour les deux suites numérotées (`wood_2.png`, `wood (1).png`) ; un message nomme l'image réutilisée, que l'annulation ne retire pas (décision de l'auteur du 2026-12-23).
 
 ## Risks / Trade-offs
 

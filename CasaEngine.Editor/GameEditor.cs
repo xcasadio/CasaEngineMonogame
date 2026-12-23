@@ -739,6 +739,7 @@ public partial class GameEditor : Game, IObservableUpdate
     private void OnProjectLoaded(object sender, EventArgs e)
     {
         _editorHistory.ClearAll();
+        _contentBrowserPanel?.ForgetHistoryState();
         _editorDirtyState.ClearAll();
         SynchronizeEditorRuntimeContext();
         _editorSelection.Clear();

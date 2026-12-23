@@ -1,3 +1,4 @@
+using System.Globalization;
 using CasaEngine.Core.Logging;
 using CasaEngine.Framework.Animations;
 using CasaEngine.Framework.Assets;
@@ -945,11 +946,37 @@ public static class EditorAssetImportService
             return Guid.Empty;
         }
 
-        string copiedTextureFileName = avoidExistingDestinationFileCollisions
-            ? CreateUniqueImportedFileName(Path.GetFileName(sourceTexturePath), texturesDirectory, sourceTexturePath, usedTextureFileNames)
-            : CreateUniqueImportedFileName(Path.GetFileName(sourceTexturePath), usedTextureFileNames);
+        // An image already at its destination stays there, even when the wrapper name of its base name is taken: only
+        // its wrapper needs another name. Renaming the image would copy it again on each import.
+        string inPlacePath = Path.Combine(texturesDirectory, Path.GetFileName(sourceTexturePath));
+        bool isInPlace = IsSameFullPath(sourceTexturePath, inPlacePath);
+        bool keepInPlaceWithOtherWrapper = isInPlace
+            && IsTextureWrapperOfAnotherImage(inPlacePath)
+            && usedTextureFileNames.Add(Path.GetFileName(inPlacePath));
+        // An image imported from elsewhere reuses the copy the folder already holds, numbered or not.
+        string? identicalImagePath = avoidExistingDestinationFileCollisions && !isInPlace
+            ? FindIdenticalImage(texturesDirectory, Path.GetFileName(sourceTexturePath), sourceTexturePath, imageBytes)
+            : null;
+
+        string copiedTextureFileName;
+        if (keepInPlaceWithOtherWrapper || identicalImagePath != null)
+        {
+            copiedTextureFileName = Path.GetFileName(identicalImagePath ?? inPlacePath);
+            usedTextureFileNames.Add(copiedTextureFileName);
+        }
+        else
+        {
+            copiedTextureFileName = avoidExistingDestinationFileCollisions
+                ? CreateUniqueImportedFileName(Path.GetFileName(sourceTexturePath), texturesDirectory, sourceTexturePath, usedTextureFileNames, IsTextureWrapperOfAnotherImage)
+                : CreateUniqueImportedFileName(Path.GetFileName(sourceTexturePath), usedTextureFileNames);
+        }
+
         string copiedTextureFullPath = Path.Combine(texturesDirectory, copiedTextureFileName);
-        if (imageBytes != null)
+        if (identicalImagePath != null)
+        {
+            // Already there, byte for byte.
+        }
+        else if (imageBytes != null)
         {
             // Content mode: the returned bytes are the source of truth, always written (an existing file is overwritten),
             // even when the logical image path is the destination path.
@@ -965,7 +992,23 @@ public static class EditorAssetImportService
         var rawTextureAssetInfo = EnsureAssetInfo(copiedTextureRelativePath, rawTextureAssetName);
 
         string wrapperRelativePath = Path.ChangeExtension(copiedTextureRelativePath, Constants.FileNameExtensions.Texture);
-        string wrapperAssetName = $"{modelBaseName}_{Path.GetFileNameWithoutExtension(copiedTextureFileName)}";
+        if (keepInPlaceWithOtherWrapper || identicalImagePath != null)
+        {
+            // A wrapper that already samples the image is kept as it is, with its sampler.
+            var existingWrapper = FindTextureWrapperOf(copiedTextureFullPath);
+            if (existingWrapper != null)
+            {
+                importedTexturesBySourcePath[sourceTexturePath] = existingWrapper.Id;
+                return existingWrapper.Id;
+            }
+
+            if (IsTextureWrapperOfAnotherImage(copiedTextureFullPath))
+            {
+                wrapperRelativePath = GetRelativeProjectPath(GetFreeTextureWrapperPath(copiedTextureFullPath));
+            }
+        }
+
+        string wrapperAssetName = $"{modelBaseName}_{Path.GetFileNameWithoutExtension(wrapperRelativePath)}";
         var wrapperAssetInfo = EnsureAssetInfo(wrapperRelativePath, wrapperAssetName);
 
         var wrapperDocument = CreateTextureWrapperDocument(wrapperAssetInfo.Id, wrapperAssetInfo.Name, rawTextureAssetInfo.Id);
@@ -1056,17 +1099,158 @@ public static class EditorAssetImportService
         return candidate;
     }
 
-    private static string CreateUniqueImportedFileName(string fileName, string targetDirectory, string sourceFilePath, HashSet<string> usedFileNames)
+    private static string CreateUniqueImportedFileName(string fileName, string targetDirectory, string sourceFilePath, HashSet<string> usedFileNames,
+        Func<string, bool>? isRefused = null)
     {
         string baseName = Path.GetFileNameWithoutExtension(fileName);
         string extension = Path.GetExtension(fileName);
         string candidate = fileName;
         int suffix = 2;
 
-        while (!usedFileNames.Add(candidate) || IsExistingDifferentPath(Path.Combine(targetDirectory, candidate), sourceFilePath))
+        while (!usedFileNames.Add(candidate)
+               || IsExistingDifferentPath(Path.Combine(targetDirectory, candidate), sourceFilePath)
+               || isRefused?.Invoke(Path.Combine(targetDirectory, candidate)) == true)
         {
             candidate = $"{baseName}_{suffix++}{extension}";
         }
+
+        return candidate;
+    }
+
+    // The wrapper of an image has its path with the extension changed: images that differ only by their extension
+    // would share it, and the second import would rewrite the wrapper of the first.
+    private static bool IsTextureWrapperOfAnotherImage(string imagePath)
+    {
+        string wrapperPath = Path.ChangeExtension(imagePath, Constants.FileNameExtensions.Texture);
+        return File.Exists(wrapperPath) && !IsTextureWrapperOf(wrapperPath, imagePath);
+    }
+
+    // False when the sampled image cannot be told: such a wrapper is not ours to rewrite or to reuse.
+    private static bool IsTextureWrapperOf(string wrapperPath, string imagePath)
+    {
+        try
+        {
+            var imageId = JObject.Parse(File.ReadAllText(wrapperPath))["texture_asset_id"]?.Value<string>();
+            var image = Guid.TryParse(imageId, out Guid id) ? AssetCatalog.Get(id) : null;
+            return image != null && IsSameFullPath(Path.Combine(EngineEnvironment.ProjectPath, image.FileName), imagePath);
+        }
+        catch (Newtonsoft.Json.JsonException)
+        {
+            return false;
+        }
+    }
+
+    // The catalogued wrapper of the image in its folder: the one of its base name, else the first one in name order.
+    private static AssetInfo? FindTextureWrapperOf(string imagePath)
+    {
+        var wrapperPaths = Directory.GetFiles(Path.GetDirectoryName(imagePath)!, "*" + Constants.FileNameExtensions.Texture);
+        string ownWrapperPath = Path.ChangeExtension(imagePath, Constants.FileNameExtensions.Texture);
+        Array.Sort(wrapperPaths, (first, second) =>
+        {
+            int byOwnName = IsSameFullPath(second, ownWrapperPath).CompareTo(IsSameFullPath(first, ownWrapperPath));
+            return byOwnName != 0 ? byOwnName : StringComparer.OrdinalIgnoreCase.Compare(first, second);
+        });
+        foreach (var wrapperPath in wrapperPaths)
+        {
+            var wrapper = AssetCatalog.GetByFileName(GetRelativeProjectPath(wrapperPath));
+            if (wrapper != null && IsTextureWrapperOf(wrapperPath, imagePath))
+            {
+                return wrapper;
+            }
+        }
+
+        return null;
+    }
+
+    // The file of that name or of its numbered suite ("wood.png", "wood_2.png"...) holding the same bytes as the
+    // source, lowest number first. Lengths are compared before any content is read.
+    // 'base_2.ext' is how a Tiled or model import numbers a copy, 'base (1).ext' how the Content Browser does.
+    private static bool TryReadCopyNumber(string name, string baseName, string extension, out int number)
+    {
+        number = 0;
+        if (!name.StartsWith(baseName, StringComparison.OrdinalIgnoreCase)
+            || !name.EndsWith(extension, StringComparison.OrdinalIgnoreCase)
+            || name.Length <= baseName.Length + extension.Length)
+        {
+            return false;
+        }
+
+        ReadOnlySpan<char> suffix = name.AsSpan(baseName.Length, name.Length - baseName.Length - extension.Length);
+        if (suffix.StartsWith("_"))
+        {
+            suffix = suffix[1..];
+        }
+        else if (suffix.StartsWith(" (") && suffix.EndsWith(")"))
+        {
+            suffix = suffix[2..^1];
+        }
+        else
+        {
+            return false;
+        }
+
+        return int.TryParse(suffix, NumberStyles.None, CultureInfo.InvariantCulture, out number);
+    }
+
+    /// <summary>
+    /// The image of <paramref name="directory"/> that already holds the content of <paramref name="sourcePath"/>, under
+    /// its name or under a numbered copy of it (<c>wood_2.png</c>, <c>wood (1).png</c>); null when there is none.
+    /// </summary>
+    public static string? FindIdenticalImage(string directory, string sourcePath)
+        => FindIdenticalImage(directory, Path.GetFileName(sourcePath), sourcePath, null);
+
+    private static string? FindIdenticalImage(string directory, string fileName, string sourcePath, byte[]? sourceBytes)
+    {
+        if (!Directory.Exists(directory))
+        {
+            return null;
+        }
+
+        string baseName = Path.GetFileNameWithoutExtension(fileName);
+        string extension = Path.GetExtension(fileName);
+        var candidates = new List<(int Number, string Path)>();
+        foreach (var path in Directory.GetFiles(directory))
+        {
+            string name = Path.GetFileName(path);
+            if (string.Equals(name, fileName, StringComparison.OrdinalIgnoreCase))
+            {
+                candidates.Add((0, path));
+            }
+            else if (TryReadCopyNumber(name, baseName, extension, out int number))
+            {
+                candidates.Add((number, path));
+            }
+        }
+
+        candidates.Sort((first, second) => first.Number.CompareTo(second.Number));
+        long length = sourceBytes?.Length ?? new FileInfo(sourcePath).Length;
+        foreach (var candidate in candidates)
+        {
+            if (new FileInfo(candidate.Path).Length != length)
+            {
+                continue;
+            }
+
+            sourceBytes ??= File.ReadAllBytes(sourcePath);
+            if (File.ReadAllBytes(candidate.Path).AsSpan().SequenceEqual(sourceBytes))
+            {
+                return candidate.Path;
+            }
+        }
+
+        return null;
+    }
+
+    private static string GetFreeTextureWrapperPath(string imagePath)
+    {
+        string basePath = Path.Combine(Path.GetDirectoryName(imagePath)!, Path.GetFileNameWithoutExtension(imagePath));
+        string candidate;
+        int suffix = 2;
+        do
+        {
+            candidate = $"{basePath}_{suffix++}{Constants.FileNameExtensions.Texture}";
+        }
+        while (File.Exists(candidate) || Directory.Exists(candidate));
 
         return candidate;
     }

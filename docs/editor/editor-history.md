@@ -62,6 +62,7 @@ Dirty tracking is revision-based at the history layer.
 
 - Saving a context marks the current revision as saved.
 - Saving does not clear the undo stack.
+- A stack keeps 100 entries (`EditorHistoryStack.DefaultCapacity`). Once the oldest ones are dropped, undoing all that remain gives the revision of the newest dropped entry, not the initial one: the document stays modified unless it was saved in that exact state (`EditorDirtyStateServiceTests`).
 - Closing a document or unloading a project may clear its stack.
 - Clearing a stack does not change whether its document is modified: a modified document stays modified until its next save (for example the World document across a script reload, which clears the World history and keeps the world's edits), an unmodified one stays unmodified. A flow that reloads a document from disk clears its stack and then marks it saved.
 
@@ -102,7 +103,6 @@ Use the bounded smoke checklist in `docs/audits/editor-history-smoke.md` togethe
 
 These are defects of the code as read, described in the review [retrodoc-review-editor-shell.md](../audits/retrodoc-review-editor-shell.md):
 
-- The stack keeps 100 entries (`EditorHistoryStack.DefaultCapacity`). After more than 100 edits the oldest entry is dropped, and undoing all that remain brings the revision back to 0, equal to a saved revision of 0: the document is then reported as unmodified although it still carries the first edit, and no question is asked at close or exit ([D2](../audits/retrodoc-review-editor-shell.md)).
 - Closing an Animation2D document removes its modified state but not its history stack. The reopened document gets the old stack, whose commands target the disposed panel ([D3](../audits/retrodoc-review-editor-shell.md)).
 - `EditorHistoryService.Undo` returns `true` even when the stack did nothing because a transaction is open. While a Play session suspends the history, `Undo` and `Redo` return `false` without a message (`Execute` logs a warning). `Clear` undoes the pending commands of an open transaction ([D13](../audits/retrodoc-review-editor-shell.md)).
 - Content Browser, copy, duplicate and import: after undo, redo, then undo again, the second undo skips the move to the trash (the captured `trashEntries` is no longer null in `FileOperationService.TryCopyOperation`). The created files stay on disk and only their catalog entries are removed, and the next redo fails ([D1](../audits/retrodoc-review-content-browser.md)).
