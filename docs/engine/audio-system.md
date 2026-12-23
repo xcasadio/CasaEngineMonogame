@@ -350,7 +350,7 @@ above.
 | `reference_distance` / `max_distance` / `rolloff_factor` | 1 / unlimited / 1 | settings of the model, in world units |
 | `doppler_factor` | 0 | 0 = Doppler off |
 | `parameter_bindings` | none | bindings of game parameters to volume or pitch (§5 quater), at most eight |
-| `loop_start_sample` | 0 | integer, in frames (one sample per channel) from the first audio byte: the frame a looped streamed track returns to at the end of its data; 0 = the start of the file (§5) |
+| `loop_start_sample` | 0 | integer, in frames (one sample per channel) from the first frame of the file: the frame a looped sound, streamed or resident, returns to at the end of its data; 0 = the start of the file |
 
 The ranges are **relative** to the played value: the factor multiplies the volume, the offset
 is added to the pitch. The draw is uniform; an inverted range is sorted at the draw, a
@@ -366,11 +366,15 @@ name and returns null: the whole sound is lost (D2 of [the review](../audits/ret
 `bus_name`, `volume_override`, `pitch_override` and `is_looped_override` (D2 and D13 of the review). An asset marked streaming is refused by `PlaySound` (throttled log, `AudioVoiceHandle.None`): it is played by
 `MusicPlayer.Play` (§5), which applies neither variations, nor priority, nor exclusion group.
 
-**Loop point** (`loop_start_sample`, ADR-0074). `SoundAsset.LoopStartSample` is a `long`, read as an exact JSON integer
+**Loop point** (`loop_start_sample`, ADR-0074, ADR-0401). `SoundAsset.LoopStartSample` is a `long`, read as an exact JSON integer
 (not through a float: 16 777 217 stays 16 777 217); a negative value becomes 0; a token of another
 type (text, decimal number, boolean) keeps 0 with a warning that names the asset and the key. The key is written
-only at a non-zero value, right after `is_streaming`. It is used only by a sound that is both looped and streamed: a
-resident sound ignores it. The inspector has no row for this field (its numeric field is a float): set it in
+only at a non-zero value, right after `is_streaming`. It is used by every looped sound: the file plays once, then the part
+from this frame to the end of the file repeats. For a resident sound, `PlaySound` sets it once the file is drawn and the
+overrides are applied: a loop asked by the call uses it too, and with variation files it applies to the drawn file. A
+value at or past the end of the file warns with the name of the sound, and the whole file loops. The frames are those of
+the file, so neither the pitch nor the frame rate of the game moves the seam. **The MonoGame backend cannot loop a part of
+a resident sound**: it repeats the whole file and says so once in the log. The inspector has no row for this field (its numeric field is a float): set it in
 the `.sound` file; the preview copy of the inspector keeps it.
 
 In the editor: right-click a folder → **Create Sound**, then double-click to open
@@ -548,9 +552,9 @@ ADR-0056 wants both (C1 of [the review](../audits/retrodoc-review-audio.md)).
 
 **Loop region and speed (ADR-0056).** `AudioVoiceParameters.WithLoopRegion(start, end)` makes a resident or
 stereo voice loop on `[start, end[` (in frames of the clip, after an optional
-intro); `WithRateMultiplier(r)` (]0, 16]) multiplies the speed, beyond the octave of the pitch.
+intro); `PlaySound` uses it for `loop_start_sample` (§3). `WithRateMultiplier(r)` (]0, 16]) multiplies the speed, beyond the octave of the pitch.
 All the `With*` methods keep them. The MonoGame backend ignores the region (loop of the
-whole clip) and folds the multiplier into its pitch bounded to ±1 octave.
+whole clip, reported once in the log) and folds the multiplier into its pitch bounded to ±1 octave.
 
 Limits of the historical path (see [ADR-0039](../decisions/0039-software-stereo-voices.md)):
 
@@ -780,8 +784,8 @@ Defects found by [the review](../audits/retrodoc-review-audio.md) that touch the
   voices (a stolen voice is lost, it does not resume); no delay or sequence of
   sounds.
 - **Loop point** (§3, §5): one point only, the start of the loop; no end point (the loop starts from the
-  end of the data), no seam fade from the engine (it is baked into the file); a resident sound ignores the key;
-  no inspector row. A looped region shorter than a buffer makes short buffers be submitted, so
+  end of the data), no seam fade from the engine (it is baked into the file); the MonoGame backend loops a resident
+  sound whole; no inspector row. For a stream, a looped region shorter than a buffer makes short buffers be submitted, so
   a queue that is shallower in duration (the extreme case, a point on the last frame, submits buffers of one frame).
 - **Variations**: no anti-repetition of the drawn file; a variation file is loaded at its
   first playback, on the game thread (a hitch is possible for a big file), and stays in
@@ -904,4 +908,5 @@ per second, then `Audio stress done: backend=… seconds=60 underruns=… gc=…
 - Build: no code file changed since the builds of both solutions at `8ae432136` (`git diff --stat 8ae432136 HEAD` outside the documentation folders is empty).
 - Tests: `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj --no-build --filter "FullyQualifiedName~CasaEngine.Tests.Audio"`: 1490 passed, 0 failed.
 - Demo: the audio demo was started from a temporary copy of its output folder, once with a screenshot ([the capture](../images/engine/audio-engine-demo-hud.png)) and once in stress mode for 60 s.
+- Loop start of resident sounds (2026-12-23): `AudioService.PlaySoundCore` and `ApplyLoopStart` read; `ResidentSoundLoopStartTests` renders the loop on the software backend. The MonoGame backend was read, not run by a test.
 - Manual check missing: what any of this sounds like (levels, clicks, balance, reverb tone, fades, loop seam) and the MonoGame backend in a run.

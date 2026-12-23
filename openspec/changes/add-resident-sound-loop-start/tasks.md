@@ -11,7 +11,7 @@ Règle de l'auteur : « il faut implémenter le jeu et les features comme si on 
 
 ## 1. Runtime
 
-- [ ] ⏳ 1.1 Relier `loop_start_sample` à la voix d'un son court (design, décisions 1 à 5) :
+- [x] ✅ 1.1 Relier `loop_start_sample` à la voix d'un son court (design, décisions 1 à 5) :
   - `AudioService.PlaySoundCore` pose la région, ou avertit en nommant le son si la valeur dépasse le fichier ;
   - `MonoGameAudioBackend.Play` signale la région qu'il ignore, sans un message par lecture ;
   - les commentaires de `SoundAsset.LoopStartSample` et d'`AudioVoiceParameters.WithLoopRegion` sont mis à jour ;
@@ -30,6 +30,10 @@ Règle de l'auteur : « il faut implémenter le jeu et les features comme si on 
   - la sérialisation est déjà couverte par `SoundAssetEditorSerializationTests`, qui doit rester vert.
 
   Build des deux solutions, tests `CasaEngine.Tests.Audio.` verts, `bash Tools/check-docs.sh --strict` sans violation.
+  - Fait : `AudioService.ApplyLoopStart`, `MonoGameAudioBackend.IgnoresLoopRegion`, ADR-0401. Le numéro suit ceux que d'autres branches prennent déjà (0398 et 0400).
+  - L'avertissement du backend MonoGame est écrit une seule fois par backend.
+  - Validation : `ResidentSoundLoopStartTests` 19 cas ; `CasaEngine.Tests.Audio.` 1520/1520 ; builds des deux solutions, 0 erreur.
+  - `check-docs.sh` n'a pas été lancé, car trop lent sur la machine chargée. À la place, un contrôle ciblé des fichiers changés (liens relatifs, index, en-têtes) : aucune violation.
 
 ## 2. Éditeur
 

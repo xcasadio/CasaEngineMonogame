@@ -51,6 +51,7 @@ public sealed class AudioService : IDisposable
     private readonly List<BusFade> _busFades = new();
     private readonly AudioLogThrottle _refusedVoiceLog = new();
     private readonly AudioLogThrottle _missingClipLog = new();
+    private readonly AudioLogThrottle _loopStartLog = new();
     private readonly AudioLogThrottle _spuLog = new();
     private readonly StereoVoiceMixer _stereoVoiceMixer;
 
@@ -637,7 +638,7 @@ public sealed class AudioService : IDisposable
     }
 
     /// <summary>
-    /// Plays a <see cref="SoundAsset"/> with its authored volume, pitch, loop flag and bus.
+    /// Plays a <see cref="SoundAsset"/> with its authored volume, pitch, loop flag, loop start and bus.
     /// </summary>
     /// <remarks>
     /// A missing audio file, an unresolvable clip or a saturated backend all end the same way:
@@ -710,12 +711,40 @@ public sealed class AudioService : IDisposable
             return AudioVoiceHandle.None;
         }
 
-        var parameters = draw.ApplyTo(overrides.ApplyTo(asset.CreateVoiceParameters()));
+        var parameters = ApplyLoopStart(asset, clip, draw.ApplyTo(overrides.ApplyTo(asset.CreateVoiceParameters())));
         var busName = overrides.ResolveBus(asset.BusName);
 
         StopExclusionGroup(asset, busName);
 
         return PlayClipCore(clip, busName, parameters, owner, overrides.ResolvePriority(asset.Priority), new VoiceModulationStart(asset, hasPosition, position));
+    }
+
+    /// <summary>
+    /// Makes a looped voice go back to <see cref="SoundAsset.LoopStartSample"/> from the end of the clip that was drawn. A
+    /// loop start at or past the end of the clip warns with the name of the sound and loops the whole clip, like
+    /// <see cref="MusicPlayer"/>. A clip that does not expose its frame count loops whole.
+    /// </summary>
+    private AudioVoiceParameters ApplyLoopStart(SoundAsset asset, IAudioClip clip, in AudioVoiceParameters parameters)
+    {
+        var loopStart = asset.LoopStartSample;
+
+        if (loopStart == 0 || !parameters.IsLooped || clip is not PcmAudioClip pcmClip)
+        {
+            return parameters;
+        }
+
+        if (loopStart < pcmClip.FrameCount)
+        {
+            return parameters.WithLoopRegion((int)loopStart, pcmClip.FrameCount);
+        }
+
+        if (_loopStartLog.ShouldWrite())
+        {
+            _loopStartLog.WriteNow(
+                $"Audio: sound '{asset.Name}' has loop start {loopStart}, at or past its {pcmClip.FrameCount} frames; it loops from the start.");
+        }
+
+        return parameters;
     }
 
     /// <summary>

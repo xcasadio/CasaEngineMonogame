@@ -24,7 +24,7 @@ Play short sounds, looped sounds and long music in a game, route them through na
 
 ## Features
 
-- Resident sounds: one-shot, looped, with volume, pitch (octaves, -1 to 1), pan, fades, pause and resume.
+- Resident sounds: one-shot, looped, with an optional loop point (`loop_start_sample`: the attack plays once, the rest repeats), volume, pitch (octaves, -1 to 1), pan, fades, pause and resume.
 - Variations: a random file, volume factor and pitch offset per play; voice priorities with stealing; exclusion groups. See [audio-system.md](audio-system.md) sections 3 and 4.
 - Streamed music: fade in, fade out, crossfade, loop point (`loop_start_sample`). See section 5 of the same page.
 - Bus graph on the software backend: effects (biquad filter, compressor, reverb, limiter, ducking), sends, bus fades, snapshots, a Master limiter, level meters. Section 2 bis.
@@ -145,7 +145,7 @@ The capture shows the HUD of the demo, not any sound. The key names in the HUD c
 - 64 voices by default on a backend. A refused play is a normal outcome (`AudioVoiceHandle.None`).
 - A streamed track must be a 16-bit PCM WAV file; a `.sound` marked streaming cannot be played with `PlaySound` (use `MusicPlayer.Play`), and a non-streaming `.sound` cannot be played with `MusicPlayer.Play`.
 - The streamed track queues 24 buffers of 16 KiB; `MusicPlayer.Play` opens the file and fills the first queue on the calling thread.
-- Effects, sends, ducking, the Master limiter, meters and the SPU: software backend only.
+- Effects, sends, ducking, the Master limiter, meters, the SPU and the loop point of resident sounds: software backend only.
 
 ## Limitations
 
