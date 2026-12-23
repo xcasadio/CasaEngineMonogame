@@ -7,6 +7,7 @@ using CasaEngine.Framework.AI.Messaging;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Framework.Scene.World;
+using CasaEngine.RPGDemo.Data;
 using CasaEngine.RPGDemo.Scripts;
 using CasaEngine.RPGDemo.Weapons;
 using Microsoft.Xna.Framework;
@@ -61,6 +62,7 @@ public class Character
     public int ComboNumber { get; set; }
     public Vector3 Position => Owner.RootComponent?.Position ?? Vector3.Zero;
     public string AnimationPrefix { get; set; }
+    public CharacterSettings Settings { get; set; } = new();
 
     public bool CanAttack => _delayBeforeNewAttack <= 0.0f;
     public bool IsDead => HP <= 0;
@@ -136,7 +138,7 @@ public class Character
             return;
         }
 
-        var maxVelocity = 120f;
+        var maxVelocity = Settings.MaxSpeed;
         _collisionComponent.Velocity = dir.ToVector3() * maxVelocity;
         //_collisionComponent.ApplyImpulse(dir.ToVector3() * maxVelocity, Vector3.Zero);
         //
@@ -296,7 +298,7 @@ public class Character
 
     public void DoANewAttack()
     {
-        _delayBeforeNewAttack = 1.0f;
+        _delayBeforeNewAttack = Settings.AttackCooldownSeconds;
         //m_AlreadyAttacked.Clear();
     }
 

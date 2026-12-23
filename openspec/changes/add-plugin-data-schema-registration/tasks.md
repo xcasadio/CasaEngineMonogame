@@ -39,10 +39,12 @@ Builds : `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Edit
 
 ## 3. Exemple
 
-- [ ] ⏳ 3.1 Ajouter à RPGDemo les réglages du joueur en données typées (D7).
+- [ ] 🧪 3.1 Ajouter à RPGDemo les réglages du joueur en données typées (D7).
   - Tests : le fichier du projet se charge avec le schéma déclaré par le vrai plugin, et ses valeurs sont 120 et 1 seconde ; les tests `CasaEngine.Tests/RPGDemo` restent verts ; le délai d'attaque finit au même temps écoulé avec des pas de 1/30, 1/60 et 1/144 de seconde, à un pas près.
   - Lancer RPGDemo une fois avec le launcher, puis dans l'éditeur : Play deux fois, modification d'un script, Play de nouveau. Noter le résultat.
   - Documentation dans le même commit : renvoi vers l'exemple dans `asset-handles-and-bitmap-fonts.md`, ligne S33 du suivi de couverture.
+  - Essai du 2026-12-23, sur une copie temporaire du projet qui démarre sur `DefaultWorld.world` : le launcher a tourné 20 s, puis l'éditeur a fait Play deux fois, une modification de `Plugin.cs`, et Play de nouveau. `player_settings.typeddata` est chargé à chaque fois, sans erreur, et le plugin modifié est bien celui qui tourne ensuite.
+  - Limite vue pendant cet essai : après un Play, chaque rechargement écrit l'avertissement « Script assembly context is still alive after unload ». Le même avertissement sort quand le script de RPGDemo n'utilise aucune donnée typée. L'éditeur de `main` (`e1f4dbe54`) se comporte de la même façon : voir « Workflow follow-up ».
   - Reste 🧪 tant que l'auteur n'a pas vu l'exemple. Commit : `feat(rpgdemo): read the player settings from typed data`.
 
 ## 4. Intégration
@@ -51,6 +53,7 @@ Builds : `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Edit
 
 ## Workflow follow-up
 
+- Défaut antérieur à ce changement, cause non cherchée : après un Play, l'éditeur ne libère pas l'ancienne DLL de scripts au rechargement. Mesure du 2026-12-23 sur une copie de RPGDemo, un premier Play puis cinq cycles « modification de `Plugin.cs`, rechargement, Play » : 5 anciennes versions vivantes sur 5 avec l'éditeur de `main` (`e1f4dbe54`), et 5 sur 5 avec cette branche (modules du processus et objets vivants d'un dump mémoire). Aucune n'est libérée pendant l'essai. Traité à part, dans le worktree `ce-script-unload`.
 - Recette de l'auteur sur RPGDemo.
 - Passage de l'ADR à `Accepted`.
 - Archive du changement après la fusion.

@@ -147,7 +147,7 @@ Only `RPGDemo` is a game project, with its code project `CasaEngine.RPGDemo`. Al
 | Folder | What it shows | Start | README | Guide |
 | --- | --- | --- | --- | --- |
 | `RPGDemo` | The data of the RPG game: maps, tile sets, entities, screens, shaders, a game mode. First world `TitleScreenWorld.world`, gameplay DLL `CasaEngine.RPGDemo.dll`. The DLL is not versioned; the post-build step of `CasaEngine.RPGDemo` copies it here. | No README. The project file is `RPGDemo.json`; `CasaEngine.Launcher/Properties/launchSettings.json` declares a launch profile whose arguments name it. Not launched while writing this page. | none | [application-and-game-loop.md](application-and-game-loop.md), [gameplay-mode.md](gameplay-mode.md) |
-| `CasaEngine.RPGDemo` | The C# library of the RPG game (47 `.cs` files: components, controllers, game modes, scripts, weapons, `Plugin`). | Library, built by `CasaEngine.MonoGame.sln`. | none | [application-and-game-loop.md](application-and-game-loop.md) |
+| `CasaEngine.RPGDemo` | The C# library of the RPG game (48 `.cs` files: components, controllers, typed data classes, game modes, scripts, weapons, `Plugin`). | Library, built by `CasaEngine.MonoGame.sln`. | none | [application-and-game-loop.md](application-and-game-loop.md) |
 | `SandBoxGame` | A stand-alone MonoGame executable (`OutputType` `WinExe`) used as a sandbox: one box drawn in code; the three other boxes it prepares are never drawn (D3, D4). | Its own executable, built by `CasaEngine.MonoGame.sln`. Not launched. | none | [application-and-game-loop.md](application-and-game-loop.md) |
 | `CasaEngine.PerspectiveCameraSample` | The gameplay DLL with the script `PictureOffsetKeys`; its post-build step copies the DLL to `PerspectiveCameraSample` and `OrientedSpriteSample`. | Library, built by `CasaEngine.MonoGame.sln`. | none | [perspective-camera-component.md](perspective-camera-component.md) |
 | `CasaEngine.WalkMeshSample` | The gameplay DLL with `WalkMeshSampleScript`; its post-build step copies the DLL to `WalkMeshSample`. | Library, built by `CasaEngine.MonoGame.sln`. | none | [scripting-and-coroutines.md](scripting-and-coroutines.md) |
@@ -318,7 +318,7 @@ The defects below come from [the review of this system](../audits/retrodoc-revie
 - **D11.** The demos that used `CasaEngine.Demos/Content/PsxBackdropLayers/` were removed and the files and their copy rule stayed.
 - **D12.** If the map `Maps\map_1_1.tileMap` is missing from the catalogue, the Tile map, Tile map 3d and Tile map surface screen demos throw a `NullReferenceException` with no message that names the file (the host's `DemoInput.Load` names its file).
 - X2. The Cutscene gestures demo and the Cutscene manual clock demo each build their own attack asset, with two differences: the turn lasts 0.3 s in the first and 0.2 s in the second, and the first plays its sound on the head bone of the target while the second plays it on the target without a bone.
-- Not verified: the README claims of the samples were not checked by running them, except `VideoSample` (started, picture not looked at); `RPGDemo` and `SandBoxGame` were not started; the buttons of the gamepad were not checked.
+- Not verified: the README claims of the samples were not checked by running them, except `VideoSample` (started, picture not looked at); `RPGDemo` was started from the launcher and played in the editor on 2026-12-23, on a copy that starts on `DefaultWorld.world`, without keyboard or gamepad input; `SandBoxGame` was not started; the buttons of the gamepad were not checked.
 
 ## Performance
 

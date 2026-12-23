@@ -263,10 +263,16 @@ The sequence and its ownership rules are explained in [entity-component-lifecycl
 From `Projects/CasaEngine.RPGDemo/Plugin.cs`:
 
 ```csharp
-public class Plugin : IPlugin
+public class Plugin : IPluginWithContext
 {
     public void Initialize()
     {
+    }
+
+    public void Initialize(PluginContext context)
+    {
+        Logs.WriteInfo($"[RPGDemo] Launch arguments ({context.LaunchArguments.Count}): {string.Join(" ", context.LaunchArguments)}");
+        context.TypedDataSchemas.Register<CharacterSettings>(CharacterSettings.Schema, CharacterSettings.Version);
     }
 }
 ```

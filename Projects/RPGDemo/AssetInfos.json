@@ -1159,6 +1159,10 @@
     {
       "id": "15eedf05-d2ad-4a26-b7f2-1f95c482fb17",
       "file_name": "buttonsMapping.buttonsMapping"
+    },
+    {
+      "id": "5d0f3b0e-6f0c-4f6e-9a57-3b8f0c2d7e41",
+      "file_name": "player_settings.typeddata"
     }
   ]
 }

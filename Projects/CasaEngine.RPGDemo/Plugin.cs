@@ -1,5 +1,6 @@
 ﻿using CasaEngine.Core.Logging;
 using CasaEngine.Engine.Plugins;
+using CasaEngine.RPGDemo.Data;
 
 namespace CasaEngine.RPGDemo;
 
@@ -14,5 +15,8 @@ public class Plugin : IPluginWithContext
     public void Initialize(PluginContext context)
     {
         Logs.WriteInfo($"[RPGDemo] Launch arguments ({context.LaunchArguments.Count}): {string.Join(" ", context.LaunchArguments)}");
+
+        // ADR-0404: declared once here, for the launcher, the editor and every Play session.
+        context.TypedDataSchemas.Register<CharacterSettings>(CharacterSettings.Schema, CharacterSettings.Version);
     }
 }

@@ -1,0 +1,12 @@
+{
+  "id": "5d0f3b0e-6f0c-4f6e-9a57-3b8f0c2d7e41",
+  "schema": "rpg-demo.character-settings",
+  "version": 1,
+  "data": {
+    "MaxSpeed": 120.0,
+    "AttackCooldownSeconds": 1.0
+  },
+  "provenance": {
+    "source": "RPGDemo sample, written by hand"
+  }
+}

@@ -157,6 +157,9 @@ The registry belongs to the project: `EngineRuntimeContext.TypedDataSchemas`, wh
   the plugin had declared.
 - A host without a plugin, such as a tool, registers on `EngineRuntimeContext.TypedDataSchemas` or on its content
   manager. These schemas stay when a plugin is loaded. Give the manager its runtime context first: the reverse order throws.
+- The sample `Projects/RPGDemo` shows the whole path: `Projects/CasaEngine.RPGDemo/Plugin.cs` declares the schema,
+  `Projects/RPGDemo/player_settings.typeddata` holds the speed and the attack cooldown of the player, and
+  `ScriptPlayer.OnBeginPlay` reads them.
 - A document already in memory stays usable when the editor reloads the plugin: `ReadData` uses the type that is
   registered at that moment. After such a reload the previous assembly may stay in memory until the next read of a document.
 - A test initializes the plugin with the registry of a context:
