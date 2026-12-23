@@ -147,6 +147,9 @@ internal sealed class EditorViewportGizmoController : IDisposable
         }
     }
 
+    /// <summary>Asked at each draw: false hides the gizmo, whatever its selection. Null draws it.</summary>
+    public Func<bool> CanDraw { get; set; }
+
     public EditorHistoryContext HistoryContext { get; set; } = DefaultHistoryContext;
 
     public GizmoMode ActiveMode
@@ -223,7 +226,7 @@ internal sealed class EditorViewportGizmoController : IDisposable
         var overlayPipeline = renderView.Pipeline as OverlayViewPipeline ?? new OverlayViewPipeline();
         overlayPipeline.RenderGizmosAction = (_, _, frame) =>
         {
-            if (!_isSuspended)
+            if (!_isSuspended && (CanDraw == null || CanDraw()))
             {
                 _gizmo.DrawForView(in frame);
             }
