@@ -1681,6 +1681,39 @@ public sealed class VisualEffectAssetInspectorPanelTests : IDisposable
         Assert.Equal([Highlight(standIn, "Hand")], panel.HighlightedJoints);
     }
 
+    /// <summary>The preview highlights what the runtime can draw: not a joint of the skin declared an attach point (ADR-0395).</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void The_Candidates_Of_A_Skin_Walk_Leave_Out_A_Declared_Attach_Point(bool declared)
+    {
+        string prop = CasaEngine.Tests.Animation.GltfAttachPointMarkTests.Prop;
+        string probe = CasaEngine.Tests.Animation.GltfAttachPointMarkTests.CreateProbe(declared ? [(prop, true)] : []);
+        try
+        {
+            using var panel = OpenJoints();
+            var standIn = new CasaEngine.Framework.Scene.Entities.Entity { Name = "Rig", RootComponent = CasaEngine.Tests.Cutscenes.AttachPointJointTests.CreateRig(probe) };
+            Assert.True(panel.AddBoneWalk());
+            panel.FlushPendingRefresh();
+            InspectorAdoptionAssert.Property<VisualEffectBoneSource>(panel.Inspector!, $"{JointAnchor}/bone_source").TrySetValue(VisualEffectBoneSource.Walk);
+            panel.SetStandInForTests(standIn);
+            panel.FlushPendingRefresh();
+
+            Assert.True(panel.Selection.Select(panel.Selection.GetId("elements/element0")));
+            panel.FlushPendingRefresh();
+
+            Assert.Contains(Highlight(standIn, "root"), panel.HighlightedJoints);
+            Assert.Contains(Highlight(standIn, "arm"), panel.HighlightedJoints);
+            Assert.Equal(!declared, panel.HighlightedJoints.Contains(Highlight(standIn, prop)));
+            Assert.True(panel.Inspector!.Tree.TryFind($"{FirstWalk}/bones", out InspectorNode bones));
+            Assert.Contains("skeleton bones of the skin of the target, by palette index, without the declared attach points", bones.ToolTip);
+        }
+        finally
+        {
+            CasaEngine.Tests.Cutscenes.AttachPointJointTests.DeleteProbeDirectory(probe);
+        }
+    }
+
     // ---- HDR colours (ADR-0390) ---------------------------------------------------------------------------------
 
     private static IInspectorProperty<Vector3> KeyValueRow(VisualEffectAssetInspectorPanel panel, int element, VisualEffectProperty property)

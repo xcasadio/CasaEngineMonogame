@@ -1,7 +1,7 @@
 # Skinned mesh: vertex colours, meshes without texture, step animation and playback control
 
 > **Status:** Implemented
-> **Verified against:** `225eafe42`
+> **Verified against:** `097131b4e`
 > **Summary:** How `SkinnedMeshComponent` draws rigid-part characters (vertex colour, meshes without texture), how its animation is played (step interpolation and playback control), and how its bounds follow the pose.
 > **Code:** `SkinnedMeshComponent`, `SkinnedMeshRendererComponent`, `SkinnedMeshBounds`, `GltfRiggedModelReader`, `skinEffect.fx`, `AnimationClipAsset`, `AnimationInterpolationMode`
 
@@ -19,6 +19,19 @@ The loader retains glTF material properties, but the default renderer currently 
 ## Node names
 
 Every node of a glTF file becomes a joint of the skeleton, and joints are found by name (animation tracks, retarget profiles, foot locks). glTF does not require a name, so `GltfRiggedModelReader` names a node that has none (absent, empty or white space) `node-<index>`, its index in the `nodes` array of the file, with `_<n>` appended (smallest `n` from 1) when a name of the file or an earlier generated name holds it. Named nodes keep their name; two nodes with the same name are still refused. One information line per file gives the count of named nodes. A generated name follows the order of the nodes in the file: name in the authoring tool every node an animation asset or a profile refers to. Decision: ADR-0291.
+
+## Declared attach points
+
+A joint of the skin is a skeleton bone unless its node declares it an attach point, for a prop skinned rigidly to its own joint ([ADR-0395](../decisions/0395-declared-attach-points-are-not-skeleton-bones.md)):
+
+```json
+{ "name": "prop", "extras": { "attach_point": true } }
+```
+
+- `extras.attach_point` of a glTF node is a boolean. `false`, or no key, declares nothing; a node out of the skin is an attach point with or without it. Any other value refuses the model with an error naming the file and the node.
+- `.skeleton`: the same `attach_point` on a joint, written only when true. The import copies it from the model. A value that is not a boolean refuses the asset, naming it and the joint.
+- A model refuses a `.skeleton` whose declarations differ from its own (`RiggedModel.OverrideRuntimeAnimationAssets`), naming the joint and both values. Set the mark in the glTF, then import the skeleton again: a mark written in the `.skeleton` alone is refused too.
+- The declaration changes neither the palette, the pose nor the skin: the vertices of the prop follow its joint as before. In code, `SkeletonJointDefinition.IsSkeletonBone` and `IsAttachPoint` classify a joint. The bone walks of an effect over the skin and the editor read them (see [visual-effects.md](visual-effects.md#bone-walks) and [the Joints overlay](../editor/world-viewport-joints-and-attach-points.md)).
 
 ## Step interpolation
 
