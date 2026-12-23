@@ -1,0 +1,254 @@
+# Plan agent IA — Décor qui peut occulter la caméra : masqué ou estompé quand il coupe la vue
+
+**Règle moderne.** Toute décision suit cette règle : le moteur implémente les features comme un moteur de jeu moderne (Unity, Unreal, Godot). On ne reproduit pas le fonctionnement interne d'une plateforme d'origine ; on n'ajoute pas d'exception de feature qui ne soit pas « moderne » ; un jeu ne doit pas avoir à contourner les features du moteur dans son code de gameplay.
+
+Demande de l'auteur du 2026-12-23, transmise par le coordinateur : un élément de décor marqué « peut occulter la caméra » est masqué ou estompé quand il coupe le segment entre l'œil de la caméra et le point qu'elle regarde (ou une entité cible), pour qu'une caméra qui traverse un décor de premier plan, ou qui passe derrière lui, ne montre jamais une face coupée par le plan proche qui remplit la vue. **Plan à approuver.** Aucun code n'est écrit avant l'approbation et l'ordre de lancement de l'auteur. Décision à écrire : **ADR-à attribuer** (numéro donné par le coordinateur : une intégration d'`origin/main` dans `main` local est en cours et décale les numéros au-dessus de 0344).
+
+Ce fichier doit être mis à jour pendant le travail : l'icône au début de chaque tâche indique son statut courant.
+
+## Objectif
+
+Le cas qui motive la demande, décrit sans nom de projet (règle du demandeur) : une caméra de séquence glisse vers sa cible ; pendant ce glissement, l'œil traverse le plan du dessus d'une poutre horizontale de décor (un rectangle d'environ 0,94 × 5,35 unités, à 9 unités de haut), puis reste juste au-dessus d'elle (0,05 unité à la passe qui suit). La face est alors entre l'œil et le point visé pendant une vingtaine d'images. Avec un plan proche à 0,1 unité, elle couvre 95,6 % de l'image (image presque noire), puis 50 %, puis 29 % au centre, sur la cible. Mesures du demandeur : monter le plan proche ne suffit pas (la face va de 1 à 5 unités de profondeur ; à 1 unité de plan proche, 36 % de l'image reste couvert, à 2 unités 40 % deux images plus tard). La caméra est exacte : c'est le décor qui doit céder.
+
+Ce chantier livre :
+
+1. un **marqueur** `CameraOccluderComponent` (« Camera Occluder ») à poser sur une entité de décor : ses maillages statiques et à squelette peuvent céder à la caméra ;
+2. un **test par vue** à chaque image : le décor marqué cède s'il coupe le segment de l'œil au point visé, ou s'il touche le volume de la caméra (l'œil dedans, ou le plan proche qui le coupe) ; boîtes d'abord, triangles ensuite pour un maillage statique ;
+3. la **réponse** : masqué (phase 1), ou estompé par un tramage (*dither*) en secondes (phase 2) ; l'ombre du décor reste ;
+4. le **point visé** : le focus d'un plan de caméra de cutscene, la cible gardée d'une caméra, ou une entité cible déclarée sur la caméra ;
+5. le format additif, les lignes de l'éditeur, un dessin de débogage, des compteurs, les tests (dont l'allocation nulle par image), une démo à captures autonomes (une caméra qui traverse une poutre), la documentation, l'ADR, la recette de l'auteur sur captures et une vérification indépendante.
+
+Ce qu'il ne livre pas est dans « Hors périmètre ».
+
+## Équivalent moderne
+
+- **Unity, Cinemachine.** [`CinemachineDeoccluder`](https://docs.unity3d.com/Packages/com.unity.cinemachine@3.0/manual/CinemachineDeoccluder.html) (Cinemachine 3, successeur de [`CinemachineCollider`](https://docs.unity3d.com/Packages/com.unity.cinemachine@2.6/manual/CinemachineCollider.html)) teste la ligne de la caméra à sa cible *LookAt* et réagit aux obstacles ; réglages repris ici : *Transparent Layers* (« Objects on these layers will never obstruct the view of the target »), *Minimum Occlusion Time*, *Camera Radius* (rayon du lancer de sphère) et *Minimum Distance From Target* (« Ignore obstacles that are less than this distance from the target's pivot point », Collider 2.6 ; repris par le [Shot Quality Evaluator](https://docs.unity3d.com/Packages/com.unity.cinemachine@3.1/manual/CinemachineShotQualityEvaluator.html)). **Mais** sa réponse est de **déplacer la caméra** (*Strategy* : *Pull Camera Forward*, *Preserve Camera Height*, *Preserve Camera Distance*). Le masquage ou l'estompage du décor, lui, est fait dans les jeux Unity par des shaders de transparence tramée (« see-through ») ; je n'ai pas trouvé de module Unity officiel qui le fasse : **inconnue** sur un tel module.
+- **Unreal.** Le bras [`USpringArmComponent`](https://docs.unrealengine.com/4.27/en-US/API/Runtime/Engine/GameFramework/USpringArmComponent/) (test de collision, `ProbeSize`) **raccourcit le bras**, comme Cinemachine. Le masquage du décor entre la caméra et le pion est un motif de jeu (tracé de la caméra vers le pion, puis acteur caché ou matériau estompé), pas un module du moteur : **inconnue** sur un module officiel. L'estompage s'y fait par un masque d'opacité tramé : [`UMaterial::DitherOpacityMask`](https://docs.unrealengine.com/4.26/en-US/API/Runtime/Engine/Materials/UMaterial/DitherOpacityMask/index.html), « a form of limited translucency which supports all lighting features when combined with Temporal AA » ; le nœud *DitherTemporalAA* est cité par la communauté pour animer ce masque de 0 à 1 (pas de page officielle trouvée pour ses entrées : **réserve**).
+- **Godot.** Pas de module : un `RayCast3D` ou une requête d'espace physique de la caméra vers la cible, puis `visible` ou un paramètre de matériau, en script.
+
+**Conclusion pour CasaEngine.** Déplacer la caméra changerait le plan voulu par la séquence : le geste retenu est celui des jeux qui gardent la caméra exacte et font céder le décor marqué, avec les briques modernes : un marqueur par objet (comme un calque « peut occulter »), le segment caméra → cible avec un rayon de caméra et une distance minimale à la cible (comme Cinemachine), l'objet caché ou estompé par un tramage opaque qui garde l'éclairage et l'ombre (comme `DitherOpacityMask`). **Écarts assumés** : (1) le test porte sur la géométrie dessinée (boîtes et triangles), pas sur des collisions physiques, parce que le décor visé n'a pas toujours de collision et que c'est ce qui est vu qui doit céder ; (2) sans TAA dans le moteur (FXAA seulement, `AntiAliasingMode`), le tramage reste visible en motif fixe pendant l'estompage : c'est pourquoi la réponse par défaut est le masquage (O1).
+
+## État vérifié du dépôt (2026-12-23)
+
+- Base `main` local `0dbbce38d` (« Merge main 7bcd006ae into chantier/model-dissolve »). Branche `chantier/camera-occluder`, worktree `D:/development/repo/CasaEngineMonogame-camera-occluder`. Arbre propre à la création.
+- **Aucun module d'occultation de caméra.** `rg -il occlu` ne trouve que l'occlusion ambiante (SSAO), la pré-passe de profondeur et l'occlusion des halos (`LensFlareComponent`), rien sur la caméra et le décor.
+- **Dessin par vue.** `DefaultViewPipeline.RenderView` appelle `view.World.Draw(in frame)` pour chaque vue (`DefaultViewPipeline.cs:73`) ; `World.Draw(in frame, drawHiddenEntities)` pose `CurrentRenderFrame`, interroge l'index spatial avec le tronc de la vue, puis dessine chaque entité (`World.cs:1328-1362`). Les composants qui ont besoin de la vue lisent `Owner.World.CurrentRenderFrame` pendant leur `Draw` (`ParticleSystemComponent.cs:290`, `EffectTrailComponent.cs:120`, `TileMapComponent.cs:769`). `drawHiddenEntities` n'est vrai que pour une vue qui édite le monde (commentaire de `World.Draw`).
+- **`RenderFrame`** (`RenderFrame.cs:13-45`) porte `View`, `Projection`, `ViewProjection`, `CameraPosition`, `ViewportRect` et `Camera` (la caméra d'où vient la trame, posée par `RenderFrameFactory`, sinon null). Les portées de rendu sont ouvertes avant que les trames soient construites (`CasaEngineGame.Draw`, commentaire ADR-0323) : la caméra de la trame est la caméra **présentée**.
+- **Visibilité d'une entité** (ADR-0319, ADR-0256) : `Entity.IsVisible` arrête tout le dessin de l'entité et de ses enfants (`Entity.Draw`, `Entity.cs:1297-1319`), ombre et lumières comprises ; c'est un état du jeu (`SetVisible`), partagé par toutes les vues. Il ne peut pas servir ici : il est global, et le jeu l'écrit.
+- **Maillage statique.** `StaticModelComponent` génère un `StaticModelSubMeshComponent` par nœud maillé (`StaticModelComponent.cs:248-295`) ; chacun appelle `StaticMeshRendererComponent.AddMesh` dans son `Draw` (`StaticModelSubMeshComponent.cs:78-103`). `StaticModelMesh` garde sur le CPU ses sommets, ses indices et ses bornes locales `Min`/`Max` (`StaticModelMesh.cs:72-83`, `UpdateBounds` `:416-433`). `StaticModelSubMeshComponent.GetBoundingBox` parcourt tous les sommets à chaque appel (`:105-124`) : à ne pas appeler par image. Pas d'opacité par instance pour un matériau éclairé : seul le dessin d'effet (`StaticModelEffectDraw`, ADR-0324 P10) en a une, sans éclairage.
+- **Maillage à squelette.** `SkinnedMeshComponent.Draw` appelle `SkinnedMeshRendererComponent.AddMesh` avec ses valeurs de matériau (`SkinnedMeshComponent.cs:668-713`) ; `GetBoundingBox` donne les bornes du monde dans la pose courante (`:738-780`).
+- **Passes.** Une même liste d'éléments (`RenderItem`) sert à l'ombre (`ShadowPass`, filtre `EffectiveCastShadows`, `RenderItem.cs:93-94`), à la pré-passe de profondeur (`SceneDepthPass`, qui ignore volontairement ce filtre), aux opaques, au fond (`BackgroundMeshPass`) et aux transparents. Pour les modèles à squelette, les listes du renderer servent de même la couleur, la couche la plus proche, la pré-passe de profondeur et les projeteurs d'ombre (ADR-0319, Context).
+- **Point visé.** `PerspectiveCameraComponent.KeptTarget` (`PerspectiveCameraComponent.cs:501`) est posé par `SetPositionAndTarget` et, à chaque pose, par un plan de caméra de cutscene (`CameraShotRuntime.cs:429`, `camera.SetKeptTarget(focus.Value)`) ; une piste de caméra l'efface (`CameraTrackComponent.cs:594`), car elle pose une rotation, pas une cible. Une piste qui suit une entité (ADR-0320) ajoute la position de la source à la clé, sans viser cette source. Les autres caméras (`Camera2dComponent`, caméra orthographique) n'ont pas de cible gardée.
+- **Précédent de fondu par vue.** `LensFlareRendererComponent` garde un état par paire (composant, vue) et l'avance dans son `Update` du temps de l'image du jeu (`gameTime.ElapsedGameTime`, `LensFlareRendererComponent.cs:181-193`, ADR-0261 et ADR-0262).
+- **Composant de jeu persistant.** `[SerializedProperty("clé")]` sur une propriété publique : chargé par `ElementFactory`, écrit par `EditorSerializedPropertyWriter`, une clé absente garde son défaut (ADR-0118, `docs/engine/component-persistence.md`) ; exemple dans le moteur : `Follow2dCameraComponent` (`target_entity_name`, `dead_zone`). L'éditeur propose tout `EntityComponent` concret à constructeur sans argument, sous son `DisplayName` (`EditorWorldOperations.CreateComponentTypeLookup`, `:604-621`) ; ses propriétés sont montrées par `GenericComponentEditor` (`ComponentEditorRegistry.cs:19`).
+- **Shaders qui dessinent un maillage** (`docs/engine/effect-file-inventory.md`) : `LitForward.fx`, `LitPbr.fx`, `UnlitTexture.fx`, `SceneDepth.fx`, `ShadowDepth.fx` (statiques) et `skinEffect.fx` (squelette, qui contient déjà un rejet par pixel pour la dissolution, ADR-0359). Aucun tramage n'existe (`rg -i "dither|bayer"` : rien). Un effet de projet (`.fx` du projet, ADR-0297) n'est pas un shader du moteur.
+- **Démos et captures autonomes.** `CasaEngine.Demos` démarre une démo par `CASAENGINE_START_DEMO` et capture le tampon par `CASAENGINE_CAPTURE_SCREENSHOT_PATH` et `CASAENGINE_CAPTURE_SCREENSHOT_DELAY_MS`, puis quitte (`DemosGame.cs:777-794`, `:1189-1200`) : aucune entrée synthétique. Démo voisine : `CutsceneCameraShotDemo`.
+- **Tests d'allocation** : `CasaEngine.Tests/AllocationWindow.cs`. Tests GPU de rendu : `CasaEngine.Tests/Rendering/*GpuTests.cs`.
+- **Recouvrements** (relevé du 2026-12-23 sur les branches `chantier/*` locales, depuis leur base commune avec `0dbbce38d`, pour `World.cs`, `Entity.cs`, `Rendering/Draw/`, les deux renderers de maillages, `RenderStats.cs`, les deux composants de maillage et `Content/Shaders/`) : seul `chantier/effect-anchor-axes-hdr` touche un fichier de ce plan, `UnlitTexture.fx` (phase 2), avec `TexturedPrimitive.fx`. Relevé à refaire en T0.1 et au début de T2.1.
+
+## Options
+
+| Option | Ce que c'est | Pour | Contre |
+|---|---|---|---|
+| A. Monter le plan proche | Le jeu ou la caméra pousse le plan proche. | Aucun module. | Mesuré insuffisant (36 % de l'image à 1 unité, 40 % à 2 unités) ; coupe aussi les acteurs proches. |
+| B. Déplacer la caméra (Cinemachine Deoccluder, bras d'Unreal) | La caméra avance vers la cible devant l'obstacle. | Moderne pour une caméra de jeu libre. | Change le plan écrit par la séquence ; la caméra doit rester exacte. |
+| C. Pistes de visibilité calculées hors du moteur | `SetVisible` par plan, écrit par l'outil du jeu. | Aucun module. | Propre à un décor et à une position des acteurs ; le jeu contourne le moteur (règle moderne). |
+| **D. Marqueur sur le décor, test par vue, décor masqué puis estompé** (recommandée) | Ce plan. | Le geste des jeux à caméra tierce ; caméra exacte ; générique ; réglable dans l'éditeur. | Un décor marqué peut céder alors qu'il ne gênait pas (segment loin de l'œil) : réglages de cible et de test, recette sur captures. |
+
+## Décisions proposées (à approuver)
+
+| Réf | Décision proposée |
+|---|---|
+| P1 | **Marqueur.** Un `EntityComponent` nouveau, `CameraOccluderComponent`, `DisplayName("Camera Occluder")`, posé sur l'entité du décor. Il vaut pour les maillages **de cette entité** : les `StaticModelSubMeshComponent` générés de ses `StaticModelComponent` et ses `SkinnedMeshComponent`. Les entités enfants ne sont pas touchées (une entité par pièce de décor, chacune marquée ; comme un acteur par objet). Les sprites, particules, lumières et autres composants de l'entité ne changent pas. Désactivé (`Enabled` faux ou entité inactive), il ne fait rien. Un drapeau sur `StaticModelComponent` est écarté : il ne couvrirait pas les maillages à squelette, changerait le format d'un composant existant et ne porterait pas les réglages. |
+| P2 | **Réglages du marqueur**, tous `[SerializedProperty]`, absents = défaut, donc additifs (ADR-0118) : `response` (`Hide` \| `Dither`, défaut `Hide`, O1) ; `test` (`Bounds` \| `Triangles`, défaut `Triangles`, O3) ; `block_segment` (booléen, défaut vrai) ; `block_camera_volume` (booléen, défaut vrai) ; `camera_radius` (unités du monde, ≥ 0, défaut 0) ; `target_clearance` (unités du monde, ≥ 0, défaut 0,5, O4) ; `show_delay_seconds` (≥ 0, défaut 0) ; en phase 2, `fade_out_seconds` (≥ 0, défaut 0,15) et `fade_in_seconds` (≥ 0, défaut 0,3). Une valeur non finie ou négative est ramenée au défaut, avec un avertissement unique qui nomme l'entité, la clé et la valeur (pas de journal par image). |
+| P3 | **Où et quand.** Le test se fait **au dessin de chaque vue**, dans `World.Draw(in frame, drawHiddenEntities)`, avant la boucle des entités, avec `frame.Camera`, `frame.CameraPosition`, `frame.View` et `frame.Projection` : la caméra présentée, celle que voit le joueur, vue par vue. Un système du monde (`CameraOccluderSystem`, dans `WorldRuntimeSystems`) tient la liste des marqueurs actifs (inscrits dans `OnEnable`, retirés dans `OnDisable`, ADR-0257). **Une vue qui édite le monde** (`drawHiddenEntities` vrai) **ne fait rien céder** : l'éditeur montre tout le décor ; la vue de jeu de l'éditeur et l'aperçu des cutscenes suivent la règle. Sans `frame.Camera`, rien ne cède. |
+| P4 | **Point visé**, dans cet ordre : (1) un `CameraOcclusionTargetComponent` sur l'entité de la caméra (`target_entity_name`, `bone` facultatif, `offset`), qui donne la racine de l'entité ou l'origine de l'os dans la pose de son maillage (règle de recherche de l'os d'ADR-0317 P2, sans échec du jeu : un os ou une entité introuvable donne un avertissement unique et « pas de point ») ; (2) sinon la cible gardée `KeptTarget` d'une `PerspectiveCameraComponent` : focus d'un plan de caméra de cutscene (ADR-0328), ou dernier `SetPositionAndTarget` ; (3) sinon pas de point : seul le test du volume de la caméra s'applique. Une **piste de caméra** (ADR-0266, ADR-0320) efface `KeptTarget` : sans composant cible, seul le volume de la caméra compte ; pour une piste qui suit une entité, l'auteur met le composant cible sur la caméra avec la même entité (O5). |
+| P5 | **Le segment.** De l'œil E (`frame.CameraPosition`) au point visé T, raccourci côté cible de `target_clearance` (un décor qui contient la cible ou la touche ne cède pas pour elle seule ; *Minimum Distance From Target* de Cinemachine). Si |T − E| ≤ `target_clearance`, pas de segment. |
+| P6 | **Le volume de la caméra.** Une sphère de centre E et de rayon r = distance de E au plus loin des quatre coins du plan proche (calculés une fois par vue et par image depuis l'inverse de `frame.Projection`, donc justes pour une image décalée ou étirée, `PictureOffset` et `PictureScale`, ADR-0169) + `camera_radius`. Elle couvre l'œil dans le décor et le plan proche qui coupe le décor (*Camera Radius* de Cinemachine). Elle est toujours **immédiate** : un décor touché par ce volume est masqué à l'image même, sans délai ni estompage (c'est exactement l'image pleine de la face coupée que la demande veut supprimer). |
+| P7 | **Le test.** Pour chaque maillage de l'entité : (a) **boîtes** — maillage statique : le segment et le centre de la sphère passent dans l'espace local du sous-maillage (inverse de sa matrice du monde dessinée, échelle non uniforme comprise), test de dalles du segment contre `Min`/`Max`, et distance de la sphère à la boîte (rayon mis à l'échelle par la plus grande échelle de la matrice, prudent) ; maillage à squelette : la boîte du monde de `GetBoundingBox` dans la pose courante. (b) **triangles** (`test: Triangles`, maillages statiques en `TriangleList` seulement, après une boîte touchée) : segment contre chaque triangle (Möller–Trumbore, deux faces) et sphère contre chaque triangle (point le plus proche) dans l'espace local. Un maillage à squelette, ou statique dans une autre topologie, reste au test des boîtes, avec une note unique au premier passage. **Une seule pièce touchée fait céder toute l'entité** (le décor cède d'un bloc, pas maillage par maillage). |
+| P8 | **État par vue.** L'état (visible, en estompage, masqué ; valeur de visibilité de 0 à 1 ; dernier temps de test) est gardé par **paire (marqueur, caméra)** dans le système, dans une liste réutilisée ; la première rencontre d'une caméra crée la paire (seule allocation, hors régime), une paire non revue pendant 2 s est rendue au pool. Deux vues de la même caméra partagent l'état (même œil, même réponse). **Temps** : comme le fondu des halos (ADR-0262), le temps de l'image du jeu, non mis à l'échelle (la réponse est une affaire de présentation : elle avance pendant un arrêt sur image du jeu) ; une paire testée deux fois dans la même image n'avance qu'une fois. |
+| P9 | **Réponse `Hide`.** Masqué dès que le test touche. Il réapparaît quand le test ne touche plus depuis `show_delay_seconds` (défaut 0 : à l'image même) ; ce délai évite le clignotement d'un segment qui frôle une arête (*Minimum Occlusion Time* de Cinemachine, appliqué à la réapparition seulement : un délai avant de masquer rendrait l'image défectueuse). |
+| P10 | **Masqué = l'ombre reste.** Un maillage masqué n'est dessiné ni en couleur (opaques, fond, transparents, couche la plus proche) ni dans la pré-passe de profondeur (donc absent du SSAO), mais reste dans la passe d'ombre s'il projette une ombre. Transport : un drapeau d'élément (`RenderItem` pour le statique, `SkinnedMeshInfo` pour le squelette) posé par le composant de maillage quand le marqueur de son entité est masqué pour la vue en cours ; les passes de couleur et de profondeur le sautent, `ShadowPass` et la passe d'ombre des modèles à squelette le gardent. Une ombre qui disparaîtrait avec le décor ferait voir l'astuce au sol (*cast hidden shadow* d'Unreal). L'entité n'est pas « invisible » : `IsVisible`, `OnVisibilityChanged`, ses lumières, sa physique et ses scripts ne changent pas, et `SetVisible` du jeu reste maître (une entité cachée par le jeu n'est pas testée). |
+| P11 | **Réponse `Dither` (phase 2).** Estompage par **tramage** opaque : une valeur de visibilité v ∈ [0, 1] par élément, comparée dans le pixel shader à un seuil de Bayer 4 × 4 lu à la position du pixel à l'écran (`clip(v − seuil)`) ; v = 1 ne coûte qu'un test sous `[branch]`, v = 0 équivaut à masqué. La couleur et la pré-passe de profondeur rejettent les mêmes pixels ; l'ombre reste entière (P10). v descend en `fade_out_seconds` et remonte en `fade_in_seconds`, linéairement (P8 pour le temps) ; le volume de la caméra met v à 0 à l'image même (P6). Shaders touchés : `LitForward.fx`, `LitPbr.fx`, `UnlitTexture.fx`, `SceneDepth.fx`, `skinEffect.fx` (couleur, couche la plus proche, profondeur). Un matériau dont le shader n'a pas le tramage (effet de projet, ADR-0297) passe en `Hide` pendant tout l'estompage, avec une note unique qui nomme l'entité et le matériau. **Transparence alpha écartée** : un matériau éclairé statique n'a pas de chemin mélangé par instance, l'objet perdrait sa profondeur et son ombre et demanderait un tri, et il se verrait plus dense là où il se recouvre (ADR-0316). |
+| P12 | **Coût.** Rien n'est alloué par image en régime : liste des marqueurs et paires réutilisées, boucles `for`, aucun LINQ ni fermeture, sommets et indices lus par `IReadOnlyList` déjà gardés par le maillage, inverses de matrices calculées sur la pile. Le test des triangles n'a lieu qu'après une boîte touchée. Compteurs ajoutés à `RenderStats` de la vue : marqueurs testés, triangles testés, maillages masqués et estompés. Test d'allocation nulle d'un `World.Draw` avec un marqueur qui cède et un autre qui ne cède pas. |
+| P13 | **Éditeur.** Les deux composants apparaissent dans la liste d'ajout et leurs réglages dans l'inspecteur générique (catégories `Camera Occlusion`, descriptions courtes, valeurs par défaut) ; enregistrement par les propriétés marquées, sans écrivain dédié. Un dessin de débogage par monde, `World.DisplayCameraOccluders` (comme `DisplaySpacePartitioning`), trace en lignes 3D le segment, la sphère et les boîtes touchées de la vue en cours ; il n'est pas sauvé. |
+| P14 | **Format.** Aucun format existant ne change ; un moteur plus ancien charge un monde qui contient les nouveaux composants comme des composants non résolus, gardés tels quels (ADR-0119) : le décor ne cède pas, rien n'est perdu. |
+| P15 | **Pas de nom de projet.** Ni ce plan, ni l'ADR, ni le code, ni les commits, ni la démo ne nomment un jeu ou un projet utilisateur (règle du demandeur). |
+
+## Règles d'exécution pour l'agent
+
+- **Branche dédiée `chantier/camera-occluder`**, créée depuis `main` `0dbbce38d`. Ne jamais committer sur `main`. Si `main` a bougé au lancement (intégration d'`origin/main` en cours), demander la base à l'auteur.
+- **Une seule tâche à la fois.** Avant de commencer une tâche, remplacer son icône `⏳` par `🚧`. À la fin, lancer la validation indiquée, remplacer l'icône par `✅`, `🧪` ou `⚠️`, ajouter une courte note de validation sous la tâche, puis **créer un commit dédié** qui inclut la mise à jour de ce fichier.
+- **Un commit par tâche**, atomique et compilable, message en anglais au format `type(area): summary`.
+- **Ne jamais pousser.** Le merge sur `main` reste une décision humaine.
+- **Ne rien inventer** : toute API, tout fichier, toute règle utilisée existe dans le dépôt, vient d'une réponse de l'auteur, ou d'une doc officielle citée. Sinon : ⚠️ Blocked, question dans « Points ouverts », arrêt.
+- **Build obligatoire** avant ✅ dès que du code est touché : `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Editor.MonoGame.sln` ; **tests** `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj`. Si le build est impossible, la tâche reste 🧪 avec la raison écrite.
+- Si le code est écrit mais qu'une vérification visuelle manque, `🧪 Needs testing` avec ce qui manque.
+- **Ne jamais laisser une tâche en 🚧** à la fin d'une session.
+- **Ne jamais indexer** les modifications préexistantes de l'auteur : `git add` fichier par fichier.
+- **Langue** : ce plan en français ; code, messages de commit, docs de `docs/` et ADR en anglais.
+- Rappel moteur : pas d'allocation, de LINQ ni de fermeture dans `World.Draw`, le test et les passes ; restaurer tout état GPU modifié ; le runtime ne dépend pas de l'éditeur ; sérialisation additive.
+- **Aucune entrée synthétique** (pas de `SendInput`) : démo et éditeur sont capturés par variables d'environnement ou par la capture par handle.
+- **Contrôle des noms avant chaque commit** : `git show <sha> | grep -niE '<motif de contrôle fourni avec la tâche>'` ne trouve rien (P15).
+
+## Légende des statuts
+
+- ⏳ Todo : pas encore commencé.
+- 🚧 In progress : en cours de modification locale.
+- 🧪 Needs testing : code écrit, validation incomplète ou en attente.
+- ✅ Done : code validé, build/tests OK, commit effectué.
+- ⚠️ Blocked : bloqué par une erreur non résolue ou une décision manquante.
+
+## Validation globale
+
+- `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Editor.MonoGame.sln` : 0 erreur, pas d'avertissement nouveau dans les fichiers touchés.
+- `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj` : tous les tests passent, dont les nouveaux `CameraOccluder*Tests` et les tests d'allocation nulle.
+- `bash Tools/check-docs.sh --strict` : 0 erreur (ou les cinq contrôles repris hors dépôt si le script est trop lent, comme dans les plans voisins, avec le compte écrit).
+- Démo `CameraOccluderDemo` : la caméra traverse la poutre et passe au-dessus ; sans marqueur, l'image pleine de la face apparaît ; avec le marqueur, la poutre cède sur toute la fenêtre, son ombre reste ; la poutre voisine, non coupée, reste dessinée.
+- Recette de l'auteur sur captures (T4.1) et vérification indépendante (T4.2).
+
+---
+
+## Phase 0 — Décision
+
+### ⏳ T0.1 — ADR et document de conception
+
+- Objectif : enregistrer P1 à P15 (et les réponses aux points ouverts) dans `docs/decisions/<numéro>-scenery-may-give-way-to-the-camera.md`, `Proposed`, avec les options écartées (A, B, C, transparence alpha, drapeau sur `StaticModelComponent`, `IsVisible`) ; l'inscrire dans `docs/decisions/README.md` ; créer `docs/engine/camera-occluders.md` (`Status: Design only`, format, règles, limites) et l'inscrire dans `docs/engine/README.md` (section rendu). Refaire le relevé des recouvrements avec les chantiers ouverts (fichiers de P3, P7, P10, P11) et l'écrire ici.
+- Fichiers : `docs/decisions/<numéro>-….md` (nouveau, numéro donné par le coordinateur), `docs/decisions/README.md`, `docs/engine/camera-occluders.md` (nouveau), `docs/engine/README.md`, ce plan.
+- Validation : `bash Tools/check-docs.sh --strict` ; contrôle des noms (P15).
+- Commit : `docs(decisions): record scenery that gives way to the camera`
+
+---
+
+## Phase 1 — Marqueur, test et masquage
+
+### ⏳ T1.1 — Composants et format
+
+- Objectif : `CameraOccluderComponent` (P1, P2) et `CameraOcclusionTargetComponent` (P4) : propriétés marquées, défauts, ramenés au défaut avec avertissement unique, constructeur de copie par `SerializedProperties.Copy`, inscription et retrait auprès du système du monde dans `OnEnable` et `OnDisable` (le système lui-même vient en T1.3 ; ici un point d'entrée interne vide de logique).
+- Fichiers : `CasaEngine/Framework/Scene/Entities/Components/CameraOccluderComponent.cs`, `CasaEngine/Framework/Scene/Entities/Components/CameraOcclusionTargetComponent.cs` (nouveaux), énumérations `CameraOccluderResponse` et `CameraOccluderTest` à côté, `CasaEngine.Tests/Scene/CameraOccluderComponentTests.cs` (nouveau).
+- Étapes :
+  1. Écrire les deux composants et les énumérations, avec doc XML courte.
+  2. Tests : défauts ; aller-retour par `ElementFactory.LoadComponent` et `EditorEntityJsonSerializer` (clés absentes = défaut, clés écrites seulement hors défaut si le rédacteur le fait, sinon toutes : constater et écrire le comportement) ; copie ; valeurs invalides ramenées au défaut, un seul avertissement.
+- Validation : build des deux solutions ; tests du lot.
+- Commit : `feat(scene): add camera occluder and camera occlusion target components`
+
+### ⏳ T1.2 — Géométrie du test
+
+- Objectif : fonctions pures, sans allocation, de P5, P6 et P7 : rayon du volume depuis une projection, segment raccourci, segment contre boîte locale, sphère contre boîte (rayon prudent), segment contre triangle (deux faces), sphère contre triangle, boucle sur les triangles d'une `TriangleList` d'un `StaticModelMesh`.
+- Fichiers : `CasaEngine/Framework/Scene/CameraOcclusion/CameraOcclusionGeometry.cs` (nouveau), `CasaEngine.Tests/Scene/CameraOcclusionGeometryTests.cs` (nouveau).
+- Étapes :
+  1. Écrire les fonctions (`static`, arguments `in`, résultats `bool`).
+  2. Tests : cas limites (segment parallèle à une face, extrémité sur la face, segment nul, échelle non uniforme, projection décentrée) ; **cas de la demande reconstruit en nombres neutres** : un rectangle horizontal à hauteur h, l'œil qui monte de h − 0,31 à h + 0,05 à l'aplomb, la cible plus haut et à côté : le segment coupe la face à partir de la passe où l'œil passe le plan, et la sphère (plan proche 0,1) touche la face aux passes où l'œil est à moins de r ; une poutre voisine plus basse, hors du segment, ne touche pas ; test des boîtes plus large que celui des triangles sur une pièce en L. Test d'allocation nulle de la boucle des triangles.
+- Validation : tests du lot.
+- Commit : `feat(scene): add camera occlusion geometry tests`
+
+### ⏳ T1.3 — Système du monde, point visé, état par vue
+
+- Objectif : `CameraOccluderSystem` (P3, P4, P8, P9) : liste des marqueurs, appel au début de `World.Draw(in frame, drawHiddenEntities)` (rien quand `drawHiddenEntities` ou sans caméra), résolution du point visé, test de chaque marqueur actif dont l'entité est visible pour le jeu, état par paire (marqueur, caméra), délai de réapparition, temps de l'image du jeu, état « masqué pour la vue en cours » lisible par les composants de maillage pendant ce `Draw` seulement.
+- Fichiers : `CasaEngine/Framework/Scene/CameraOcclusion/CameraOccluderSystem.cs` (nouveau), `CasaEngine/Framework/Scene/World/WorldRuntimeSystems.cs`, `CasaEngine/Framework/Scene/World/World.cs`, la source du temps de l'image (à relever : `CasaEngineGame` passe `gameTime` au pipeline, `CasaEngineGame.cs:879`), `CasaEngine.Tests/Scene/CameraOccluderSystemTests.cs` (nouveau).
+- Étapes :
+  1. Système et branchement dans `World.Draw`.
+  2. Point visé : composant cible (entité, os, décalage), sinon `KeptTarget`, sinon rien ; avertissements uniques.
+  3. Tests sans GPU (trame construite à la main) : œil dans la boîte, plan proche qui coupe, segment qui coupe, segment raccourci par `target_clearance`, aucun point visé (seul le volume compte), plan de caméra de cutscene qui pose le focus (le décor cède entre l'œil et le focus), piste de caméra qui efface la cible, deux caméras (une seule fait céder), vue d'édition (rien ne cède), entité cachée par le jeu (non testée), délai de réapparition, marqueur désactivé ; allocation nulle en régime.
+- Validation : build ; tests du lot et suite des cutscenes de caméra.
+- Commit : `feat(scene): evaluate camera occluders per view`
+
+### ⏳ T1.4 — Masquage dans les passes, l'ombre gardée
+
+- Objectif : P10 et P12 : drapeau d'élément posé par `StaticModelSubMeshComponent.Draw` et `SkinnedMeshComponent.Draw` quand le marqueur de l'entité est masqué pour la vue ; opaques, fond, transparents, couche la plus proche et pré-passe de profondeur le sautent ; les passes d'ombre le gardent ; compteurs de `RenderStats`.
+- Fichiers : `CasaEngine/Framework/Scene/Entities/Components/StaticModelSubMeshComponent.cs`, `CasaEngine/Framework/Scene/Entities/Components/SkinnedMeshComponent.cs`, `CasaEngine/Framework/Application/Components/StaticMeshRendererComponent.cs`, `CasaEngine/Framework/Application/Components/SkinnedMeshRendererComponent.cs`, `CasaEngine/Framework/Rendering/Draw/RenderItem.cs`, `OpaqueAndTransparentPasses.cs`, `BackgroundMeshPass.cs`, `SceneDepthPass.cs`, `CasaEngine/Framework/Rendering/RenderStats.cs`, `CasaEngine.Tests/Rendering/CameraOccluderGpuTests.cs` (nouveau).
+- Étapes :
+  1. Transport du drapeau sans changer les surcharges publiques existantes de `AddMesh` (surcharge nouvelle ou champ interne : choisir le plus petit, l'écrire dans la note).
+  2. Tests GPU : un décor masqué n'a aucun pixel de couleur ni de profondeur, son ombre au sol reste au pixel près ; deux vues, deux caméras, une seule masque ; maillage à squelette masqué ; `FadeEntity` et masquage ensemble ; allocation nulle du dessin.
+- Validation : build ; tests du lot et suites de rendu existantes (`SceneDepthPrepassGpuTests`, `BackgroundMeshGpuTests`, ombres).
+- Commit : `feat(rendering): hide camera occluders from colour and depth, keep their shadow`
+
+---
+
+## Phase 2 — Estompage tramé
+
+### ⏳ T2.1 — Tramage dans les shaders du moteur
+
+- Objectif : P11, côté rendu : constante de visibilité par élément, seuil de Bayer 4 × 4 en position d'écran, `clip` sous `[branch]` dans les cinq shaders ; même rejet dans la pré-passe de profondeur ; aucun changement de l'ombre ; repli en masqué pour un shader sans tramage.
+- Fichiers : `CasaEngine/Content/Shaders/{LitForward,LitPbr,UnlitTexture,SceneDepth,skinEffect}.fx`, éventuellement `Macros.fxh` (fonction partagée), `StaticMeshRendererComponent.cs`, `SkinnedMeshRendererComponent.cs`, `CasaEngine/Framework/Rendering/Shaders/ShaderParameterNames.cs`, `CasaEngine.Tests/Rendering/CameraOccluderDitherGpuTests.cs` (nouveau).
+- Étapes :
+  1. Fonction de seuil partagée ; constante remise à 1 après chaque dessin (aucune fuite entre éléments).
+  2. Tests GPU : à v = 1 l'image est identique au pixel à celle d'avant le chantier ; à v = 0,5 la moitié des pixels de la pièce exactement, motif stable d'une image à l'autre ; profondeur rongée comme la couleur ; ombre entière ; effet de projet en repli masqué ; compilation `ps_3_0` vérifiée.
+- Validation : build ; tests du lot ; suite de rendu complète.
+- Commit : `feat(rendering): dither camera occluders in the engine mesh shaders`
+
+### ⏳ T2.2 — Temps de l'estompage
+
+- Objectif : P8, P11 côté système : `response: Dither`, `fade_out_seconds`, `fade_in_seconds`, volume de la caméra immédiat, compteurs.
+- Fichiers : `CameraOccluderComponent.cs`, `CameraOccluderSystem.cs`, `CameraOccluderSystemTests.cs`, `CameraOccluderComponentTests.cs`.
+- Étapes : courbe linéaire, valeur exacte aux bornes ; tests de temps (image à image), d'une sortie puis d'un retour pendant un estompage (repart de la valeur courante), du volume qui coupe un estompage en cours, d'un temps nul (= masqué).
+- Validation : build ; tests du lot ; allocation nulle.
+- Commit : `feat(scene): fade camera occluders over time`
+
+---
+
+## Phase 3 — Éditeur, démo, documentation
+
+### ⏳ T3.1 — Éditeur et débogage
+
+- Objectif : P13 : catégories, descriptions et défauts des réglages vus dans l'inspecteur générique ; `World.DisplayCameraOccluders` et son tracé ; enregistrement par l'éditeur vérifié.
+- Fichiers : les deux composants (attributs), `World.cs`, `CasaEngine/Framework/Scene/CameraOcclusion/CameraOccluderSystem.cs` (tracé), test d'éditeur dans `CasaEngine.Tests/Editor/` (lignes présentes, sauvegarde puis chargement).
+- Validation : build des deux solutions ; tests ; capture de l'inspecteur par handle (pas d'entrée synthétique).
+- Commit : `feat(editor): show camera occluder settings and debug draw`
+
+### ⏳ T3.2 — Démo à captures autonomes
+
+- Objectif : `CameraOccluderDemo` : un décor de poutres (une poutre horizontale haute, une plus basse à côté, un sol, un personnage cible), une caméra de cutscene qui glisse de sous la poutre haute à juste au-dessus d'elle en visant le personnage ; variantes par variable d'environnement (`CASAENGINE_CAMERA_OCCLUDER_DEMO_MODE` : sans marqueur, `Hide` boîtes, `Hide` triangles, `Dither`) et temps figé (`CASAENGINE_CAMERA_OCCLUDER_DEMO_TIME`, pour une capture à un instant voulu) ; trace à l'écran (mode, distance de l'œil à la face, compteurs de P12) ; dessin de débogage activable. Captures par `CASAENGINE_CAPTURE_SCREENSHOT_PATH` et `_DELAY_MS`, sans entrée synthétique.
+- Fichiers : `CasaEngine.Demos/Demos/CameraOccluderDemo.cs` (nouveau), catalogue des démos, `docs/engine/demos-check-notes.md`.
+- Validation : démo lancée dans chaque variante ; série de captures avant, pendant et après la traversée ; sans marqueur l'image pleine de la face est vue (le défaut est reproduit), avec marqueur elle ne l'est jamais.
+- Commit : `feat(demos): add camera occluder demo`
+
+### ⏳ T3.3 — Documentation
+
+- Objectif : `docs/engine/camera-occluders.md` passe à `Implemented` (usage, clés, règles, limites, coût, démo, tests) ; ADR mise à jour (faits de l'exécution) ; liens depuis le document des cutscenes (section `CameraShot` : le focus sert de point visé) et depuis `perspective-camera-component.md` (`KeptTarget`).
+- Fichiers : `docs/engine/camera-occluders.md`, l'ADR, `docs/engine/cutscene_commandes_sequentielles_async_coroutine.md`, `docs/engine/perspective-camera-component.md`, `docs/engine/README.md`.
+- Validation : `bash Tools/check-docs.sh --strict` ; contrôle des noms.
+- Commit : `docs(engine): document camera occluders`
+
+---
+
+## Phase 4 — Recette et vérification
+
+### ⏳ T4.1 — Recette de l'auteur sur captures
+
+- Objectif : planche de captures de la démo (instants avant, pendant et après la traversée, pour les quatre variantes), GIF de la traversée, mesure de la part de l'image couverte par la face dans chaque variante, capture de l'inspecteur ; rangés dans `D:/development/r7-runs/camera-occluder-<date>/` avec un README.
+- Validation : réponse de l'auteur, citée mot pour mot ici.
+- Commit : `docs(tasks): record camera occluder recipe`
+
+### ⏳ T4.2 — Vérification indépendante
+
+- Objectif : un vérificateur qui n'a pas écrit le code relit le diff contre P1 à P15, relance build, tests et démo, refait les captures, cherche les défauts (fuite de l'état d'une vue à l'autre, ombre perdue, allocation, vue d'édition, cible perdue, constante de tramage qui fuit) ; verdict écrit ici avec ses réserves.
+- Validation : verdict CONFIRMED, ou réserves corrigées une par une, chacune avec son commit.
+- Commit : `docs(tasks): record camera occluder verification`
+
+---
+
+## Points ouverts
+
+Chaque point a une recommandation ; sans réponse, l'exécution la prend.
+
+| Réf | Sujet | Recommandation | Tâche concernée |
+|---|---|---|---|
+| O1 | Réponse par défaut : `Hide` ou `Dither`. | **`Hide`** : exact, sans motif visible faute de TAA, suffit au cas de la demande ; `Dither` reste à un clic. | P2, T1.1, T2.2 |
+| O2 | Faire la phase 2 (tramage) dans ce chantier ou plus tard. | **Dans ce chantier, après la recette de la phase 1** : la demande dit « masqué ou estompé ». Si l'auteur veut d'abord la correction seule, la phase 2 devient un chantier suivant et T4.1 porte sur `Hide` seul. | T2.1, T2.2 |
+| O3 | Test par défaut : `Bounds` ou `Triangles`. | **`Triangles`** pour un maillage statique : une boîte de pièce de décor en L ou étendue cède bien plus souvent que la face (risque relevé par le demandeur) ; le coût ne vient qu'après une boîte touchée. | P2, P7 |
+| O4 | Défaut de `target_clearance`. | **0,5 unité du monde**, comme un rayon de personnage ; réglable par marqueur. | P5 |
+| O5 | Point visé d'une piste de caméra qui suit une entité (ADR-0320). | **Le composant cible sur la caméra** (P4), écrit par l'auteur du monde ou par l'outil qui le produit ; pas de lecture implicite de la source de suivi, qui n'est pas un point visé. | P4, T1.3 |
+| O6 | Une entité masquée garde-t-elle son ombre. | **Oui**, toujours (P10) ; une option « ombre masquée aussi » ne vient que si un cas la demande. | P10, T1.4 |
+| O7 | Le marqueur vaut-il pour les entités enfants. | **Non** (P1) : une pièce par entité ; un décor fait d'enfants marque chaque enfant. | P1 |
+| O8 | Point visé au temps de rendu. | **`KeptTarget` tel quel** (valeur de logique), l'œil étant celui présenté : l'écart est d'au plus un pas sur une caméra dessinée interpolée (ADR-0323) ; écrit dans les limites de l'ADR. | P4, P5 |
+| O9 | Numéro de l'ADR. | **À attribuer par le coordinateur** (intégration d'`origin/main` en cours). | T0.1 |
+
+## Hors périmètre
+
+- Déplacer ou raccourcir la caméra devant un obstacle (Cinemachine Deoccluder, bras d'Unreal) ; collision de la caméra.
+- Test contre les collisions physiques ; occultation par requêtes GPU.
+- Masquage d'un sprite, d'une particule, d'une tuile ou d'un élément d'interface ; masquage par matériau ou par primitive à l'intérieur d'une pièce.
+- Tramage dans un effet de projet (`.fx` du projet) : repli en masqué (P11).
+- Lissage temporel du tramage (TAA) : le moteur n'en a pas.
+- Marquage automatique du décor par un outil d'import ; ce qu'un jeu marque reste son choix.
