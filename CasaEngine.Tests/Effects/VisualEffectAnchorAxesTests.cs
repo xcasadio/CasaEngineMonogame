@@ -65,6 +65,33 @@ public sealed partial class VisualEffectRuntimeTests
     }
 
     [Fact]
+    public void RootAxes_KeepTheTiltOfTheRoot_NotOnlyItsHeading()
+    {
+        var fixture = new Fixture();
+        SkinnedMeshComponent actor = fixture.AddActor("Actor", new Vector3(1f, 2f, 3f));
+        Quaternion tilted = Quaternion.Concatenate(ThirtyPitch, QuarterYaw);
+        actor.LocalOrientation = tilted;
+        SetHandPose(actor, actor.CurrentModelPose.Skeleton.CreateLocalBindPose(), Vector3.UnitX, Vector3.UnitZ);
+        var back = new Vector3(0f, 0f, 0.5f);
+        CutsceneDirector director = fixture.Director();
+        Assert.True(director.PlayEffect(Effect(2.0,
+            OnHand(fixture, EffectAnchorAxes.Bone),
+            OnHand(fixture, EffectAnchorAxes.Root, true, back),
+            OnHand(fixture, EffectAnchorAxes.RootYaw, true, back))) > 0, director.LastEffectFailure);
+        List<Entity> elements = fixture.Elements();
+        Vector3 hand = elements[0].RootComponent!.LocalPosition;
+
+        // The axes of the root keep its pitch: the offset turns with the whole root, not only with its heading.
+        AssertSameRotation(tilted, elements[1].RootComponent!.LocalOrientation);
+        AssertNear(hand + Vector3.Transform(back, tilted), elements[1].RootComponent!.LocalPosition);
+
+        // The heading alone drops the pitch: the two placements differ.
+        AssertSameRotation(QuarterYaw, elements[2].RootComponent!.LocalOrientation);
+        AssertNear(hand + Vector3.Transform(back, QuarterYaw), elements[2].RootComponent!.LocalPosition);
+        Assert.False(QuaternionsMatch(tilted, elements[2].RootComponent!.LocalOrientation));
+    }
+
+    [Fact]
     public void RootYaw_KeepsOnlyTheHeadingOfATiltedRoot()
     {
         var fixture = new Fixture();
