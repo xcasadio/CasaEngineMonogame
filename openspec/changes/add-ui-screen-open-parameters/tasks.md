@@ -42,7 +42,8 @@ Toute décision suit cette règle : le jeu et les features s'implémentent comme
 
 - [x] ✅ 5.1 Mettre à jour les documents de « Documentation Impact », leurs index et la ligne S24 de `docs/documentation-coverage.md`, d'après le diff réel. Validation : relecture contre le code ; `bash Tools/check-docs.sh --strict`. Commit : `docs(ui): document the parameters of a screen`.
   - **Fait le 2026-12-23.** Relu contre le diff réel. Contrôle ciblé des documents touchés (liens relatifs, ligne `Verification`, ligne d'index de l'ADR) : aucun défaut. `Tools/check-docs.sh --strict`, très lent, n'a pas été lancé.
-- [ ] ⏳ 5.2 Relecture indépendante, puis validation finale par groupes de tests sous le chien de garde (`Tools/test-resources/run-test-groups.sh`), quand aucun autre `testhost` ne tourne. Validation : `openspec validate add-ui-screen-open-parameters --strict`. Commit : `docs(openspec): record the final validation of the screen parameters`.
+- [ ] 🧪 5.2 Relecture indépendante, puis validation finale par groupes de tests sous le chien de garde (`Tools/test-resources/run-test-groups.sh`), quand aucun autre `testhost` ne tourne. Validation : `openspec validate add-ui-screen-open-parameters --strict`. Commit : `docs(openspec): record the final validation of the screen parameters`.
+  - **2026-12-23.** Tests ciblés : 3742 réussis et 4 échecs dus aux tests eux-mêmes ; ces tests corrigés, leurs classes relancées donnent 511 réussis, 0 échec. Les deux solutions compilent sans erreur ; le projet de tests compile à chaque commit de 2.1 à 4.2. Restent : la suite complète, à faire sur la branche commune (décision du coordinateur), et une relecture par un autre agent ; le diff n'a été relu que par son auteur.
 
 ## Points ouverts
 
