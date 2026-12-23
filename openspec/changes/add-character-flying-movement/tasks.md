@@ -40,12 +40,19 @@ Branche dédiée créée depuis `main`. Builds : `dotnet build CasaEngine.MonoGa
 
 ## 5. Intégration
 
-- [ ] ⏳ 5.1 Contrôler l'ensemble. Validation, avec les résultats notés sous la tâche :
+- [ ] 🧪 5.1 Contrôler l'ensemble. Validation, avec les résultats notés sous la tâche :
   - builds des deux solutions ; `WalkMeshSample` et les démos `TriangleCollisionFieldDemo` et `PlayerInputDemo` lancés une fois ;
   - suite de tests par groupes avec `Tools/test-resources/run-test-groups.sh`, sans autre `testhost` en cours ;
   - `bash Tools/check-docs.sh --strict` et `openspec validate --all` ; ligne S06 de `docs/documentation-coverage.md` à jour ;
   - revue du code par un agent indépendant, et des guides par `doc-verifier`.
   - Commit : `docs(character): record the validation of the flying mode`
+  - Résultats du 2026-12-23, sur la branche fusionnée avec `origin/main` `a7607c40b` (`d74d0fab8`) :
+    - Builds : les deux solutions, code de sortie 0. Tests ciblés (personnage, éditeurs de composants, démos) : 636 réussis.
+    - Suite complète : 34 groupes, 14207 tests réussis, 0 échec, puis arrêtée après le groupe `Time` à la demande du coordinateur. **`UI` et `Video` n'ont pas tourné ici** : la suite complète se fait une seule fois, sur la branche commune `ce-union`. La tâche reste 🧪 pour cette raison. Le dossier `Diagnostics` ne contient aucun test.
+    - Avant la fusion : `TriangleCollisionFieldDemo` (marche automatique) et `PlayerInputDemo` lancées, captures relues ; `WalkMeshSample` lancé dix secondes sur une copie, journal sans erreur, image non regardée ; cycle de toutes les démos, `result=PASS`, 0 erreur.
+    - `openspec validate --all` : 14 réussis. `check-docs.sh` n'a pas été lancé (trop lent, consigne de l'auteur) : contrôle ciblé des liens et des chemins des documents touchés, 0 erreur.
+    - Revue du code (agent indépendant, deux passes) : un contact oblique se perdait pendant quelques mises à jour, corrigé (`4a6e5bea9`, `60094b11c`) avec des tests ; les corrections de la seconde passe n'ont pas été relues par un tiers. Limites gardées et documentées dans `character-motion.md` : deux murs à la fois, sonde d'obstacles pendant un glissement, mode changé depuis un événement, marge loin de l'origine.
+    - Revue des guides (`doc-verifier`) : le texte sur le vol confirmé, sept points corrigés, dont le nombre de démos (60 enregistrées, 47 au catalogue ; les 13 manquantes sont antérieures à ce changement).
 
 ## Workflow follow-up
 
