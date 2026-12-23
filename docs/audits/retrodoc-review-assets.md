@@ -383,3 +383,104 @@ Aucune relevée à la lecture. J'ai cherché `psx`, `playstation`, `ps1`, `decom
 - Hypothèses PSX (H) : 1
 - Doublons constatés (X) : 5
 - Doublons candidats (C) : 1
+- Défauts ajoutés le 2026-12-23, partie 8 (D20 à D27) : 8 (1 bloquant, 2 majeurs, 5 mineurs)
+
+## 8. Défauts ajoutés pendant la vérification des documents
+
+- Origine : défauts de code trouvés pendant la rédaction et la vérification des documents du système (tâche 4.18), absents des parties 1 à 3. Ils sont consignés ici sur décision de l'auteur (`design.md`, D26).
+- Méthode : chaque entrée vient du rapport d'un agent `doc-verifier` en opus, en lecture seule, qui en a relu la preuve dans le code à `14837dac0`. Le coordinateur l'a recopiée sans en changer le fond. Aucun build ni test n'a été lancé pour cet ajout.
+
+### D20 — L'index du catalogue par nom de fichier écrase les doublons, et une suppression retire la clé d'un autre asset
+- Gravité : mineur (latent : aucun catalogue du dépôt n'a de `file_name` en double, et `EnsureAssetInfo` réutilise l'entrée existante)
+- Fichier : `CasaEngine/Framework/Assets/AssetCatalog.cs:11, 29, 44-48, 194`
+- Symbole : `AssetCatalog.AddEntry`, `GetByFileName`, `RemoveInternal`
+- Preuve : `_assetInfosByFileName[assetInfo.FileName] = assetInfo;` (29) ; `_assetInfosByFileName.Remove(assetInfo.FileName);` (194).
+- Faits :
+  - Même mécanisme que D2, sur un autre dictionnaire et avec d'autres appelants ; D2 ne cite que l'index par nom (lignes 28, 193, 225, 235). Ce n'est donc pas le même défaut.
+  - `GetByFileName` sert au chargement d'un monde (`GameManager.cs:151`), aux pages d'une police (`AssetContentManager.cs:327`) et à l'import (`EditorAssetImportService.cs:1116`).
+  - La clé est sensible à la casse et au séparateur.
+- Hypothèses : aucune.
+
+### D21 — `AssetContentManager.RootDirectory` est écrit mais jamais lu
+- Gravité : mineur (réglage mort qui fait croire à une racine de résolution)
+- Fichier : `CasaEngine/Framework/Assets/AssetContentManager.cs:30, 36`, `CasaEngine/Framework/Application/CasaEngineGame.cs:538`
+- Symbole : `AssetContentManager.RootDirectory`, `ResolveAssetPath`, `ProjectRoot`
+- Preuve : `AssetContentManager.RootDirectory = ContentPath;` (CasaEngineGame.cs:538). La résolution passe par `RuntimeContext.GetAssetPath` ou `ProjectRoot` (AssetContentManager.cs:294-302, 312-314). `rg RootDirectory` ne trouve aucun lecteur de cette propriété ; les lignes 541 et 565 portent sur `Content.RootDirectory`, la propriété du ContentManager de MonoGame.
+- Faits : les fichiers d'assets sont toujours résolus contre le chemin du projet.
+- Hypothèses : aucune.
+
+### D22 — Un dossier importé dans le Content Browser est copié sans que ses fichiers entrent au catalogue
+- Gravité : mineur (les fichiers copiés n'ont pas d'id et ne peuvent pas être acquis)
+- Fichier : `CasaEngine.Editor/ContentBrowser/Services/FileOperationService.cs:414-418, 1292-1307`
+- Symbole : `FileOperationService.Import`, `CopyDirectory`, `TryImportOperation`
+- Preuve : `if (Directory.Exists(externalPath)) { … CopyDirectory(externalPath, destinationDirectory); }`, sans `ImportFile` ni `EnsureFileAssetRegistered`. Par contraste, la copie interne appelle `RegisterAssetsUnderPaths(createdPaths)` (l. 193).
+- Faits :
+  - `TryImportOperation` (l. 221-238) ne fait que relever les entrées ajoutées.
+  - Le dialogue d'import ne choisit que des fichiers (`ContentBrowserPanel.cs:1127-1132`). Un dossier n'arrive que par un dépôt de l'OS (l. 1146-1168, 1209-1227).
+  - L'opération d'historique « Import » ne retient alors aucune entrée de catalogue (`GetAddedAssetEntries`, `FileOperationService.cs:1267-1279`), et aucune carte Tiled ni aucun modèle du dossier n'est converti (la branche fichier, l. 419-424, appelle `EditorAssetImportService.ImportFile`, la branche dossier non).
+- Hypothèses : aucune autre voie n'enregistre plus tard ces fichiers (seuls appelants de `EnsureFileAssetRegistered` : l'import et le collage, par `rg`).
+
+### D23 — Une propriété non publique marquée `[SerializedProperty]` est ignorée sans erreur
+- Gravité : mineur (§9.10, échouer tôt sur un usage développeur invalide ; la doc du code promet une exception)
+- Fichier : `CasaEngine/Core/Serialization/SerializedProperties.cs:34-35, 136, 146-149`
+- Symbole : `SerializedProperties.BuildMembers`, `GetMembers`
+- Preuve :
+  - `declaringType.GetProperties(BindingFlags.Instance | BindingFlags.Public | BindingFlags.DeclaredOnly)` (136) ne rend que les propriétés qui ont un accesseur public ;
+  - la doc annonce « A marked property is not public read-write … a developer error reported » (34-35).
+- Faits :
+  - Une propriété `internal` ou `private` marquée n'est ni lue ni écrite, car `EditorSerializedPropertyWriter.cs:19` passe aussi par `GetMembers`. Elle ne lève rien.
+  - Le test ne couvre que le setter privé (`SerializedPropertiesTests.cs:76-77, 253`).
+- Hypothèses : aucune.
+
+### D24 — L'import d'un modèle peut réécrire l'enveloppe `.texture` d'une autre image de même nom de base
+- Gravité : bloquant (perte de données et résultat faux : le `.texture` existant est réécrit et désigne une autre image ; déclenchement étroit)
+- Fichier : `CasaEngine.EditorServices/EditorAssetImportService.cs:948-951, 963-972, 1059-1072, 1114-1120`, `CasaEngine.EditorServices/EditorAssetWriterService.cs:68-73`
+- Symbole : `EditorAssetImportService.ImportTexture`, `CreateUniqueImportedFileName`, `EnsureAssetInfo`
+- Preuve :
+  - l'unicité ne teste que le nom de l'image (`IsExistingDifferentPath(Path.Combine(targetDirectory, candidate), …)`, 1066) ;
+  - l'enveloppe est `Path.ChangeExtension(copiedTextureRelativePath, ".texture")` (967) ;
+  - `EnsureAssetInfo` renvoie l'entrée existante de ce chemin (1116-1119) ;
+  - `SaveDocument` ouvre avec `File.CreateText` (EditorAssetWriterService.cs:69).
+- Faits :
+  - Si `wood.jpg` est importée dans un dossier qui contient déjà `wood.png` et `wood.texture`, ou si deux matériaux d'un même modèle citent `wood.png` et `wood.jpg`, `wood.texture` est réécrit avec l'id de la nouvelle image. Son sampler est perdu, et ses utilisateurs affichent l'autre image.
+  - Le dossier des textures est celui du modèle (l. 620).
+- Hypothèses : non reproduit par un test.
+
+### D25 — Après une annulation ou un rétablissement, la ligne d'état du document de texture donne l'état modifié d'avant
+- Gravité : mineur (seul le message est faux ; le ` *` de l'onglet est mis à jour ensuite et reste juste)
+- Fichier : `CasaEngine.Editor/Controls/TextureAssetDocumentPanel.cs:469-475`
+- Symbole : `TextureAssetDocumentPanel.OnDocumentChanged`, `DocumentInspectorHistory.Apply<T>`, `EditorHistoryStack.Undo` et `Redo`
+- Preuve :
+  - `SetStatus(IsModified ? "Sampler changed (not saved)" : "Sampler is as saved");` (474), appelé depuis la commande : `set(before); _changed(true);` (`DocumentInspectorHistory.cs:169-173`) et `set(after); _changed(...)` (165-166) ;
+  - `EditorHistoryStack.cs:88-91` : `entry.Command.Undo();` puis seulement `OnStackChanged(...)` (de même 103-106 pour Redo) ;
+  - la révision courante n'est mise à jour que sur cet événement (`EditorDirtyStateService.cs:71-83`).
+- Faits : `IsModified` est lu avant que l'état modifié suive l'annulation. Après une modification puis une annulation, la ligne dit « Sampler changed (not saved) » alors que le document est revenu à l'état sauvegardé. Après le rétablissement, elle dit « Sampler is as saved » alors qu'il est modifié. Le titre de l'onglet, mis à jour par `GameEditor.cs:7334-7338` sur le même événement, est juste.
+- Hypothèses : non rejoué dans l'éditeur. Les autres panneaux qui lisent `IsModified` dans leur rappel de `DocumentInspectorHistory` n'ont pas été examinés.
+
+### D26 — L'import d'une carte Tiled peut réécrire le `.tileMap` et les `.tileset` d'une autre carte du même dossier
+- Gravité : majeur (résultat faux : une autre carte, qui garde les mêmes ids, charge les tiles de la nouvelle ; déclenchement plus étroit que D24)
+- Fichier : `CasaEngine.EditorServices/EditorAssetImportService.cs:167-168, 173, 194-200, 205-210, 376-384, 1029-1042, 1114-1120`, `CasaEngine.Editor/ContentBrowser/Services/FileOperationService.cs:419-423, 683-699`
+- Symbole : `EditorAssetImportService.ImportTiledMapDocument`, `CreateTileSetFileName`, `CreateUniqueImportedFileName(string, HashSet<string>)`, `EnsureAssetInfo` ; `FileOperationService.GetUniqueDestinationPath`
+- Preuve :
+  - `var tileMapFullPath = Path.ChangeExtension(destinationFilePath, Constants.FileNameExtensions.TileMap);` (205) ;
+  - `return CreateUniqueImportedFileName(mapBaseName + Constants.FileNameExtensions.TileSet, usedTileSetFileNames);` (380) et `SanitizeFileName(tiledTilesetName) + …TileSet` (383) : la surcharge des l. 1029-1042 ne teste que l'ensemble `usedTileSetFileNames`, créé neuf à chaque import (173) ;
+  - `EnsureAssetInfo` rend l'entrée existante du chemin (1116-1119), puis `SaveDocument` réécrit le fichier (200, 210) ;
+  - l'unicité de la copie compare le nom avec son extension (`GetUniqueDestinationPath`, l. 687-690).
+- Faits :
+  - Si l'on importe `level.tmj` dans un dossier où `level.tmx` a déjà été importé, la copie garde le nom `level.tmj` (l'extension diffère), puis `level.tileMap` et, avec un seul tileset, `level.tileset` sont réécrits sous les ids de la première carte.
+  - Une carte à plusieurs tilesets écrit `<tileset>.tileset` dans le dossier de la carte (168, 195). Un tileset de même nom, venu d'une autre carte du dossier, est réécrit avec les données et la texture de la nouvelle.
+  - Les images passent par `ImportTexture` avec `true` (180-187) : elles ne sont pas écrasées, mais leur enveloppe est exposée à D24.
+- Hypothèses : non reproduit par un test ni dans l'éditeur. Que le cas d'un tileset partagé entre cartes (réécrit avec le même contenu) soit voulu n'est pas établi.
+
+### D27 — L'image intégrée d'un modèle réécrit le fichier `<modèle>-image-<n>` déjà présent dans le dossier
+- Gravité : majeur (résultat faux : un autre modèle, qui garde les mêmes ids, affiche la nouvelle image, ou bien un fichier de l'auteur est écrasé ; le déclenchement est étroit, comme pour D26)
+- Fichier : `CasaEngine.EditorServices/EditorAssetImportService.cs:633-646, 948-949, 952-956, 965-972, 1059-1078, 1114-1120`, `CasaEngine.EditorServices/Import/RiggedModelToStaticModelConverter.cs:186-211`, `CasaEngine.Editor/ContentBrowser/Services/FileOperationService.cs:683-699`
+- Symbole : `EditorAssetImportService.ImportTextureAssets` (fonction locale `ImportModelTexture`), `ImportTexture`, `CreateUniqueImportedFileName(string, string, string, HashSet<string>)`, `IsExistingDifferentPath`, `EnsureAssetInfo` ; `RiggedModelToStaticModelConverter.ResolveTexturePath`
+- Preuve :
+  - Le chemin d'une image intégrée est `<dossier du modèle>/<modèle>-image-<index><ext>` (`RiggedModelToStaticModelConverter.cs:207-209`). Il est passé comme `sourceTexturePath` avec `texturesDirectory` = ce même dossier (`EditorAssetImportService.cs:620, 640-641`).
+  - `IsExistingDifferentPath` renvoie `false` quand le candidat est le chemin source (l. 1076-1077). Le nom n'est donc jamais changé.
+  - `File.WriteAllBytes` écrase le fichier (l. 956, commentaire « an existing file is overwritten »).
+  - `EnsureAssetInfo` renvoie l'entrée déjà présente de l'image et de `<modèle>-image-<n>.texture` (l. 965, 969, 1116-1119), puis le `.texture` est réécrit (l. 972).
+  - `GetUniqueDestinationPath` ne distingue que le nom complet, extension comprise (`FileOperationService.cs:687-690`) : `hero.glb` importé à côté de `hero.gltf` garde le nom de base `hero`.
+- Faits : importer un modèle dont une image est intégrée, dans un dossier qui contient déjà un fichier `<modèle>-image-<index>.<ext>`, réécrit ce fichier et son `.texture` sous les ids déjà présents. Ce fichier peut venir d'un modèle de même nom de base et d'une autre extension, ou être un fichier de l'auteur. Aucun test ne reproduit ce cas.
+- Hypothèses : un `.gltf` dont les images sont en data URI produit lui aussi des images intégrées (`SourcePath` vide, l. 195). C'est peut-être aussi le cas d'un `.fbx` converti, ce que je n'ai pas vérifié. Ce défaut est voisin de D24, mais ici c'est le fichier image lui-même qui est écrasé, et pas seulement le `.texture`.

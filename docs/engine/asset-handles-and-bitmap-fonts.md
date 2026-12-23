@@ -1,7 +1,8 @@
 # Counted asset handles, deferred release, and bitmap fonts for the UI
 
 > **Status:** Partial
-> **Verified against:** `20aedb99`
+> **Verified against:** `14837dac0`
+> **Verification:** code, build, tests, manual check missing
 > **Summary:** Reference-counted `AssetHandle<T>` holds on shared assets with deferred release at world change, `LoadCopy` for templates, and BMFont bitmap fonts handed to every UI text engine through `UIFontRegistry`.
 > **Code:** `CasaEngine/Framework/Assets/AssetContentManager.cs`, `CasaEngine/Framework/UI/UIFontRegistry.cs`, `GameManager.UpdateWorld`
 
@@ -46,6 +47,8 @@ back when they go away. An asset that only one map used is therefore freed at th
 one the next map also uses survives, because the next map takes it again before that change.
 
 ## Usage
+
+The snippets below are illustrative and were not compiled. The calls they use are exercised by `CasaEngine.Tests/Assets/AssetContentManagerHandleTests.cs`.
 
 Hold an asset for as long as you use it, and give it back when its owner goes away:
 
@@ -143,14 +146,18 @@ The font then stays pending, and the next world's screen takes the same instance
 
 - **Entities.** `Acquire<Entity>` throws: entities are instantiated per use, with `LoadCopy<Entity>`.
 - **`Replace` does not retarget handles.** A handle keeps returning the instance it was given. Whoever
-  replaces an instance refreshes its users, as the hot-reload code does.
+  replaces an instance refreshes its users, as the hot-reload code does, and also has to dispose the old
+  instance: it leaves the cache, so `CollectUnreferenced` never frees it nor the holds it has on its
+  dependencies (D14, open question). `Acquire<T>` on an id cached as another type throws an
+  `InvalidCastException` without context (D13). See [the review](../audits/retrodoc-review-assets.md).
 - **Game-lifetime holders.** Audio clips (held by the audio service) and environment assets (held by the
   environment lookup and the cubemap generators) are held for the whole game. They are not freed per map (see the design notes).
 - **Resolved fonts.** Removing a font from a text engine only changes later resolutions. A text element
   that already resolved the family keeps the font it got, so whoever displays a font must hold it.
 - **Silent fallback.** MGUI ignores a XAML `FontFamily` it cannot resolve, without any message. A window
   built before its font is held falls back to the default font silently. This gap is recorded in
-  `docs/audits/mgui-gaps-from-xaml-screens.md` (G6).
+  `docs/audits/mgui-gaps-from-xaml-screens.md` (G6). The MGUI side of this claim was not re-read in the
+  `MGUI/` submodule for this check.
 - **Threading.** The asset manager is single-threaded.
 
 ## Design notes
