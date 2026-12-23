@@ -159,17 +159,18 @@ E1 désigne le changement `add-spline-asset`. Ses tâches 1.2, 2.1 et 2.3 suffis
   - Fichiers : `CasaEngine.Editor/ViewportHandles/Splines/SplineHandleProvider.cs`, `SplineHandleTarget.cs`, `SplineHandleState.cs`, `SplineHandleTarget.Actions.cs`, `SplineHandleTarget.Tangents.cs`, `SplineHandleTarget.Markers.cs`, `CasaEngine.Editor/ViewportHandles/BuiltInViewportHandleProviders.cs`, `CasaEngine.Tests/Editor/ViewportHandles/SplineHandleTargetTests.cs`.
   - Validation : build ; tests : composant déplacé, tourné et mis à l'échelle ; bits gardés sur les axes non touchés ; échelle nulle ; composant sans courbe ; une seule fin d'édition vue par un consommateur ; `RuntimeSpline` posée, rien n'est modifiable ; deux composants sur la même courbe.
   - Commit : `feat(editor): edit spline points through viewport handles`
-  > Validation (2026-12-23) : builds sans erreur ; 123 tests réussis dans le dossier `ViewportHandles`, dont 12 nouveaux sans carte graphique. `chantier/add-spline-asset` est fusionnée jusqu'à la longueur d'arc. Fichier de test en plus : `SplineHandleScene.cs`, partagé par G.2 à G.4. Une plage plus courte qu'une ligne colore la ligne qui contient son début.
+  > Validation (2026-12-23) : builds sans erreur ; 123 tests réussis dans le dossier `ViewportHandles`, dont 11 nouveaux sans carte graphique. `chantier/add-spline-asset` est fusionnée jusqu'à la longueur d'arc. Fichier de test en plus : `SplineHandleScene.cs`, partagé par G.2 à G.4. Une plage plus courte qu'une ligne colore la ligne qui contient son début.
 - [ ] ⏳ G.2 Ajouter insérer, supprimer, ouvrir et fermer.
   - Dépend de : G.1.
   - Fichiers : `SplineHandleTarget.Actions.cs`, `CasaEngine.Tests/Editor/ViewportHandles/SplineHandleActionsTests.cs`.
   - Validation : build ; tests : chaque scénario de la spec, courbe ouverte et fermée, dernier point, canaux et plages rendus au bit près par l'annulation.
   - Commit : `feat(editor): insert, delete and close spline points`
-- [ ] ⏳ G.3 Ajouter les tangentes et l'action `align_tangents` (décision 9).
+- [x] ✅ G.3 Ajouter les tangentes et l'action `align_tangents` (décision 9).
   - Dépend de : G.1.
   - Fichiers : `SplineHandleTarget.Tangents.cs`, `CasaEngine.Tests/Editor/ViewportHandles/SplineTangentHandlesTests.cs`.
   - Validation : build ; tests : aucune hors Bézier, déplacement d'une tangente sans bouger le point, tangentes opposées ou brisées, `align_tangents`, annulation.
   - Commit : `feat(editor): edit spline tangents through viewport handles`
+  > Validation (2026-12-23) : builds sans erreur ; 141 tests réussis dans le dossier `ViewportHandles`, lancés avec G.4. `align_tangents` : la tangente choisie garde sa place, la sortante si le point est choisi ; une tangente nulle prend l'opposé de l'autre ; deux tangentes nulles sont refusées avec la raison. Les tangentes sans effet, aux bouts d'une courbe ouverte, sont affichées aussi.
 - [ ] ⏳ G.4 Ajouter les poignées de marqueurs : déplacer, insérer après, supprimer.
   - Dépend de : G.1.
   - Fichiers : `SplineHandleTarget.Markers.cs`, `CasaEngine.Tests/Editor/ViewportHandles/SplineMarkerHandlesTests.cs`.
