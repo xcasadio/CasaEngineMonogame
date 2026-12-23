@@ -7,6 +7,7 @@ using CasaEngine.Editor.Extensibility;
 using CasaEngine.Editor.Extensibility.Registries;
 using CasaEngine.Editor.History;
 using CasaEngine.Editor.PlayMode;
+using CasaEngine.Editor.ViewportHandles;
 using CasaEngine.Editor.Workspaces;
 using CasaEngine.EditorServices.PlayMode;
 using CasaEngine.EditorServices.Plugins;
@@ -28,6 +29,7 @@ public partial class GameEditor
     private EditorPluginModuleLoader _pluginLoader;
     private EditorPluginHost _pluginHost;
     private EditorPluginReloadCoordinator _pluginReload;
+    private SharedAssetReloadGuard _sharedAssetReloadGuard;
     private PluginPanelViews _pluginPanelViews;
 
     // The assets opened by a plugin, by id of their panel.
@@ -45,6 +47,7 @@ public partial class GameEditor
         _pluginLoader = new EditorPluginModuleLoader(GameSettings.PluginManager);
         _pluginReload = new EditorPluginReloadCoordinator(GameSettings.PluginManager, _pluginLoader);
         _pluginReload.AddUnsavedCheck(FindUnsavedPluginDocuments);
+        _sharedAssetReloadGuard = new SharedAssetReloadGuard(PendingSharedAssetEdits.Current, _pluginReload);
         _pluginHost = new EditorPluginHost(
             _pluginRegistries,
             () => new EditorSession(
@@ -437,6 +440,7 @@ public partial class GameEditor
         var world = _editorRuntime?.GameManager.CurrentWorld;
         var snapshot = world == null ? null : new ReloadedWorld(EditorWorldPlaySnapshot.Capture(world), world.FileName);
         _editorHistory.ClearCommands();
+        _sharedAssetReloadGuard.Release();
         CloseEditWorld();
         StopEditorPlugins();
         return snapshot;
