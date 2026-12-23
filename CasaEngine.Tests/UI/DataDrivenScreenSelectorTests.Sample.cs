@@ -35,13 +35,19 @@ public sealed partial class DataDrivenScreenSelectorTests
         Tap(Keys.Z);
         Assert.Equal(new[] { "open:Splash" }, _calls);
 
-        // SAVE writes, RESET changes the value only, RELOAD brings the saved one back.
+        // SAVE writes, RESET gives the default (mono in this test), RELOAD brings the saved one back.
         Tap(Keys.Down);
         Assert.Same(Element(screen, "btnSave"), _desktop.FocusedKeyboardHandler);
         Tap(Keys.Z);
         Assert.Contains("\"mono\"", File.ReadAllText(SettingsFile));
-        _settings.SetValue("audio.output", "stereo");
         Tap(Keys.Right);
+        Tap(Keys.Right);
+        Assert.Same(Element(screen, "btnReset"), _desktop.FocusedKeyboardHandler);
+        _settings.SetValue("audio.output", "stereo");
+        Tap(Keys.Z);
+        Assert.Equal("mono", _settings.GetValue("audio.output"));
+        _settings.SetValue("audio.output", "stereo");
+        Tap(Keys.Left);
         Assert.Same(Element(screen, "btnReload"), _desktop.FocusedKeyboardHandler);
         Tap(Keys.Z);
         Assert.Equal("mono", _settings.GetValue("audio.output"));

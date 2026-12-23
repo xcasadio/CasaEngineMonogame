@@ -87,7 +87,7 @@ internal sealed class ScreenSelectors
             selectors[i] = ReadSelector(asset.Selectors[i], i, window, context, findCommand);
         }
 
-        CheckTogether(asset, selectors);
+        CheckTogether(asset, window, selectors);
         return new ScreenSelectors(context, selectors, acceptsInput, run, rememberedStates);
     }
 
@@ -176,6 +176,9 @@ internal sealed class ScreenSelectors
             }
         }
     }
+
+    /// <summary>Drops the last click: the screen is frozen under a modal one, where a click does nothing, then or later.</summary>
+    public void ForgetClick() => _clickedSelector = null;
 
     /// <summary>An option that became unavailable while it was chosen stays shown, and its command does not run.</summary>
     private void Confirm(Selector selector, Action<UIScreenCommandData> run)
@@ -385,7 +388,7 @@ internal sealed class ScreenSelectors
     /// Refuses the shapes that would make a selector lie with no error: two selectors on one element or one state, a marker
     /// two owners would drive, one that hides a selector or a button with it, and a button that chooses two things.
     /// </summary>
-    private static void CheckTogether(UIScreenAsset asset, Selector[] selectors)
+    private static void CheckTogether(UIScreenAsset asset, MGWindow window, Selector[] selectors)
     {
         var elements = new HashSet<MGElement>();
         var states = new HashSet<string>(StringComparer.Ordinal);
@@ -421,6 +424,17 @@ internal sealed class ScreenSelectors
         foreach (var pair in asset.FocusMarkers)
         {
             markers.Add(pair.Marker);
+
+            // The pairs were resolved before the selectors, so the name is one of the window.
+            window.TryGetElementByName(pair.Marker, out MGElement focusMarker);
+            foreach (var element in elements)
+            {
+                if (focusMarker.IsSelfOrAncestorOf(element))
+                {
+                    throw new InvalidOperationException(
+                        $"'focus_markers' names marker '{pair.Marker}', which is '{element.Name}' of a selector or contains it: hiding the marker would hide that element too.");
+                }
+            }
         }
 
         foreach (var selector in selectors)

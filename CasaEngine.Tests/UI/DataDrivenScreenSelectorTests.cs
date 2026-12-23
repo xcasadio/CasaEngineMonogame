@@ -101,6 +101,17 @@ public sealed partial class DataDrivenScreenSelectorTests : IDisposable
         Assert.Contains(expected, error);
     }
 
+    [Theory]
+    [InlineData("rowPlayer", "which is 'rowPlayer' of a selector or contains it")]
+    [InlineData("group", "which is 'pickOne' of a selector or contains it")]
+    public void AFocusMarkerThatWouldHideASelector_FailsTheLoad(string marker, string expected)
+    {
+        var envelope = Envelope(Player);
+        envelope["focus_markers"]![0]!["marker"] = marker;
+
+        Assert.Contains(expected, LoadFails(envelope));
+    }
+
     [Fact]
     public void ASettingWithAValueNoOptionShows_FailsTheLoad()
     {
@@ -346,6 +357,40 @@ public sealed partial class DataDrivenScreenSelectorTests : IDisposable
         => Assert.Contains("option 'two' asks for a gamepad, but this host reads none", LoadFails(Envelope(PlayerWithGamePads), Context(readsGamePads: false)));
 
     [Fact]
+    public void AClickLeftWhenAModalScreenFreezesThisOne_IsDropped()
+    {
+        var screen = Open(Envelope(Player));
+        Assert.True(((MGButton)Element(screen, "pickTwo")).TryHandleNavigationAction(UINavigationAction.Submit));
+        var modal = Envelope();
+        modal["is_modal"] = true;
+        var above = Open(modal);
+        Close(above);
+
+        Frames(3);
+
+        Assert.Equal("one", Shown(screen));
+    }
+
+    [Fact]
+    public void AScreenWithSelectorsAndMemory_AllocatesNothingInItsUpdate()
+    {
+        var screen = Open(Remembering(Sound, Player));
+        var time = new GameTime();
+        for (int i = 0; i < 10; i++)
+        {
+            screen.Update(time);
+        }
+
+        long allocated = AllocationWindow.Start();
+        for (int i = 0; i < 120; i++)
+        {
+            screen.Update(time);
+        }
+
+        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - allocated);
+    }
+
+    [Fact]
     public void ASelector_AllocatesNothingPerFrame()
     {
         Open(Envelope(Sound, Player));
@@ -396,6 +441,19 @@ public sealed partial class DataDrivenScreenSelectorTests : IDisposable
         Close(screen);
         Assert.Same(Element(Open(envelope), "rowSound"), _desktop.FocusedKeyboardHandler);
         Assert.Empty(_calls);
+    }
+
+    [Fact]
+    public void AScreenClosedBeforeItsFocusArrives_KeepsWhatItRemembered()
+    {
+        _memory.Keep(new Guid(ScreenId), new ScreenMemory.Entry("rowPlayer", null));
+        var screen = Build(Remembering(Player));
+        _desktop.Windows.Add(_windows[screen]);
+        _stack.PushBuilt(screen);
+
+        Close(screen);
+
+        Assert.Equal("rowPlayer", _memory.Find(new Guid(ScreenId)).Focus);
     }
 
     [Fact]

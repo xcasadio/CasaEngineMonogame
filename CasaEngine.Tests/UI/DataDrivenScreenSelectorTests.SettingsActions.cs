@@ -71,6 +71,21 @@ public sealed partial class DataDrivenScreenSelectorTests
         Assert.Equal(new[] { "world:succeeded", "world:failed" }, _calls);
     }
 
+    [Fact]
+    public void AReloadOfAFileAnotherProgramHolds_RunsTheCommandOfAFailure()
+    {
+        UseAFile();
+        _settings.Save();
+        Open(Running($$"""{ "type": "reload_settings", "not_found_command": "NotFound", {{AllResults}} }"""));
+
+        using (new FileStream(SettingsFile, FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            Tap(Keys.X);
+        }
+
+        Assert.Equal(new[] { "world:failed" }, _calls);
+    }
+
     [Theory]
     [InlineData(null, "world:not_found", "mono")]
     [InlineData("""{ "settings": { "audio.output": "stereo" } }""", "world:succeeded", "stereo")]
