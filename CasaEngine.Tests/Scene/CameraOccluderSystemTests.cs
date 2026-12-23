@@ -1,4 +1,7 @@
+using System.Collections;
+using System.Reflection;
 using CasaEngine.Core.Logging;
+using CasaEngine.Framework.Application.Components;
 using CasaEngine.Framework.Cutscenes;
 using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.Rendering.Models;
@@ -618,5 +621,67 @@ public sealed class CameraOccluderSystemTests : IDisposable
         CameraOcclusionHit hit = marker.CurrentViewHit;
         System.EndView();
         return hit;
+    }
+
+    [Fact]
+    public void TheDebugDrawing_ShowsTheLastGameView_SegmentSphereAndTouchedBox()
+    {
+        CameraOccluderComponent marker = AddOccluder("Beam", Plate);
+        PerspectiveCameraComponent camera = AddCamera();
+        camera.SetPositionAndTarget(EyeBelow, TargetAbove);
+        var lines = new Line3dRendererComponent(_rig.Harness.Game);
+
+        // Nothing tested yet: nothing drawn.
+        System.DebugDraw(lines);
+        Assert.Equal(0, lines.PendingLineCount);
+
+        // The segment, three circles of 24 lines, and the 12 edges of the box the segment crossed, in orange.
+        DrawOneView(marker, camera);
+        System.DebugDraw(lines);
+        Assert.Equal(1 + 3 * 24 + 12, lines.PendingLineCount);
+        Assert.Equal(1, CountLines(lines, Color.Yellow));
+        Assert.Equal(72, CountLines(lines, Color.Cyan));
+        Assert.Equal(12, CountLines(lines, Color.Orange));
+
+        // An edit view tests nothing: the drawing still shows the last game view.
+        System.BeginFrame(FrameSeconds);
+        View(marker, camera, edit: true);
+        ClearLines(lines);
+        System.DebugDraw(lines);
+        Assert.Equal(12, CountLines(lines, Color.Orange));
+
+        // Aiming beside the plate: no box.
+        camera.SetPositionAndTarget(EyeBelow, new Vector3(5f, 12f, 8f));
+        DrawOneView(marker, camera);
+        ClearLines(lines);
+        System.DebugDraw(lines);
+        Assert.Equal(1 + 3 * 24, lines.PendingLineCount);
+
+        // The eye just under the plate: the camera volume touches it, in red.
+        camera.LocalPosition = new Vector3(0.5f, 8.95f, 2.5f);
+        DrawOneView(marker, camera);
+        ClearLines(lines);
+        System.DebugDraw(lines);
+        Assert.Equal(12, CountLines(lines, Color.Red));
+    }
+
+    // The lines are dropped by the flush of a view; the test drops them without a graphics device.
+    private static void ClearLines(Line3dRendererComponent lines)
+        => typeof(Line3dRendererComponent).GetMethod("Clear", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(lines, null);
+
+    private static int CountLines(Line3dRendererComponent lines, Color color)
+    {
+        var pending = (IList)typeof(Line3dRendererComponent)
+            .GetField("_lines", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(lines)!;
+        int count = 0;
+        foreach (object line in pending)
+        {
+            if ((Color)line.GetType().GetProperty("Color")!.GetValue(line)! == color)
+            {
+                count++;
+            }
+        }
+
+        return count;
     }
 }

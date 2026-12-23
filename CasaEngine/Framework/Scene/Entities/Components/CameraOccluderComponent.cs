@@ -185,10 +185,17 @@ public class CameraOccluderComponent : EntityComponent
         base.OnDisable();
     }
 
+    /// <summary>
+    /// What touched the meshes in the last game view that tested this marker, kept after the draw for the debug drawing of
+    /// <see cref="CasaEngine.Framework.Scene.World.World.DisplayCameraOccluders"/>.
+    /// </summary>
+    internal CameraOcclusionHit LastTestedHit { get; set; }
+
     internal void SetViewState(float visibility, CameraOcclusionHit hit)
     {
         CurrentViewVisibility = visibility;
         CurrentViewHit = hit;
+        LastTestedHit = hit;
     }
 
     internal void ResetViewState()

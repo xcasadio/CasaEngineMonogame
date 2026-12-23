@@ -96,6 +96,7 @@ Vérification indépendante du plan (`5936bbed6`), verdict **APPROVE avec réser
 
 - **Branche dédiée `chantier/camera-occluder`**, créée depuis `main` `0dbbce38d` pour le plan seulement. **Le code part de `main` après la fusion de l'intégration d'`origin/main`** (R6) : la branche est reprise sur le sha que donne le coordinateur avant T0.1 ; aucun code n'est écrit avant. Ne jamais committer sur `main`.
 - **Ordre de fusion (R6)** : intégration d'`origin/main` → phase 1 de ce chantier → `chantier/effect-anchor-axes-hdr` → phase 2. T2.1 ne commence qu'après la fusion de `effect-anchor-axes-hdr` dans `main`, et la branche est alors mise à jour depuis `main`.
+- **Ordre des tâches (décision du coordinateur du 2026-12-23, selon O2)** : T3.1, puis T3.2 avec les variantes sans marqueur et `Hide` ; les captures autonomes vont au coordinateur pour la recette de la phase 1 par l'auteur ; puis T2.1 et T2.2, qui ajoute la variante `Dither` à la démo ; puis T3.3, T4.1, T4.2.
 - **Durées en secondes** (règle de l'auteur du 2026-12-23) : réglages, délais, démo et cutscenes de la démo n'utilisent que des secondes (ni `WaitFrames`, ni `FadeScreenFrames`, ni compte d'images).
 - **Une seule tâche à la fois.** Avant de commencer une tâche, remplacer son icône `⏳` par `🚧`. À la fin, lancer la validation indiquée, remplacer l'icône par `✅`, `🧪` ou `⚠️`, ajouter une courte note de validation sous la tâche, puis **créer un commit dédié** qui inclut la mise à jour de ce fichier.
 - **Un commit par tâche**, atomique et compilable, message en anglais au format `type(area): summary`.
@@ -232,19 +233,24 @@ Vérification indépendante du plan (`5936bbed6`), verdict **APPROVE avec réser
 - Objectif : P8, P11 côté système : `response: Dither`, `fade_out_seconds`, `fade_in_seconds`, volume de la caméra immédiat, compteurs.
 - Fichiers : `CameraOccluderComponent.cs`, `CameraOccluderSystem.cs`, `CameraOccluderSystemTests.cs`, `CameraOccluderComponentTests.cs`.
 - Étapes : courbe linéaire, valeur exacte aux bornes ; tests de temps (image à image), d'une sortie puis d'un retour pendant un estompage (repart de la valeur courante), du volume qui coupe un estompage en cours, d'un temps nul (= masqué).
-- Validation : build ; tests du lot ; allocation nulle.
+- Validation : build ; tests du lot ; allocation nulle ; variante `Dither` de la démo de T3.2 (ordre amendé du 2026-12-23).
 - Commit : `feat(scene): fade camera occluders over time`
 
 ---
 
 ## Phase 3 — Éditeur, démo, documentation
 
-### ⏳ T3.1 — Éditeur et débogage
+### ✅ T3.1 — Éditeur et débogage
 
 - Objectif : P13 : catégories, descriptions et défauts des réglages vus dans l'inspecteur générique ; `World.DisplayCameraOccluders` et son tracé ; enregistrement par l'éditeur vérifié.
 - Fichiers : les deux composants (attributs), `World.cs`, `CasaEngine/Framework/Scene/CameraOcclusion/CameraOccluderSystem.cs` (tracé), test d'éditeur dans `CasaEngine.Tests/Editor/` (lignes présentes, sauvegarde puis chargement).
 - Validation : build des deux solutions ; tests ; capture de l'inspecteur par handle (pas d'entrée synthétique).
 - Commit : `feat(editor): show camera occluder settings and debug draw`
+- Note de validation (2026-12-23) :
+  - `World.DisplayCameraOccluders` (non sauvé) appelle `CameraOccluderSystem.DebugDraw` à la fin de `World.Draw`, sur `Line3dRendererComponent` : segment de l'œil au point visé en jaune, volume de la caméra en trois cercles cyan de 24 lignes (sans le `camera_radius` des marqueurs), boîte de chaque entité marquée touchée en rouge (volume) ou orange (segment seul). Une vue d'édition ne teste rien : le tracé montre la dernière vue de jeu. Aucune allocation : lignes du pool du renderer, état gardé dans des champs.
+  - Tests : `CameraOccluderEditorTests` (4 cas : les deux composants dans la liste d'ajout, chaque réglage est une ligne de `Properties/Camera Occlusion` avec description et défaut, une écriture passe par l'historique) ; `CameraOccluderSystemTests` + 1 cas (le tracé : rien avant un test, 85 lignes, couleurs, vue d'édition, visée à côté, volume en rouge). Sauvegarde puis chargement déjà couverts en T1.1. Lot `CameraOccl*` : 68/68.
+  - Capture de l'éditeur par ses options d'automatisation (`--entity box --component CameraOccluderComponent --screenshot-out`), sur une copie de `PerspectiveCameraSample` dont la boîte porte le marqueur : `D:/development/r7-runs/camera-occluder-20261223/t31-editor-inspector-camera-occluder.png` (catégorie `Camera Occlusion`, `Response` `Hide`, `Test` `Triangles`, cases cochées, rayon 0, marge 0,5).
+  - Builds des deux solutions : 0 erreur. Suite complète : 15 232 réussis, 1 échec, `VideoSpriteComponentGpuTests.InitializeWithWorld_WhenTheFirstPictureCannotBeDecoded…` (compte de textures vivantes du device partagé, 603 attendu, 92 lu, pendant les autres tests GPU), hors du chantier, réussi relancé seul (dossier `Video` : 372/372).
 
 ### ⏳ T3.2 — Démo à captures autonomes
 
@@ -252,6 +258,7 @@ Vérification indépendante du plan (`5936bbed6`), verdict **APPROVE avec réser
 - Fichiers : `CasaEngine.Demos/Demos/CameraOccluderDemo.cs` (nouveau), catalogue des démos, `docs/engine/demos-check-notes.md`.
 - Validation : démo lancée dans chaque variante ; série de captures avant, pendant et après la traversée ; sans marqueur l'image pleine de la face est vue (le défaut est reproduit), avec marqueur elle ne l'est jamais.
 - Commit : `feat(demos): add camera occluder demo`
+- Ordre amendé (2026-12-23) : la démo arrive avec les variantes sans marqueur, `Hide` boîtes et `Hide` triangles ; la variante `Dither` s'ajoute avec T2.2.
 
 ### ⏳ T3.3 — Documentation
 
@@ -295,6 +302,7 @@ Chaque point a une recommandation ; sans réponse, l'exécution la prend.
 | O7 | Le marqueur vaut-il pour les entités enfants. | **Non** (P1) : une pièce par entité ; un décor fait d'enfants marque chaque enfant. **Tranché**, avec une note unique quand une entité marquée n'a de maillages que dans ses enfants. | P1 |
 | O8 | Point visé au temps de rendu. | **`KeptTarget` tel quel** (valeur de logique), l'œil étant celui présenté : l'écart est d'au plus un pas sur une caméra dessinée interpolée (ADR-0350) ; écrit dans les limites de l'ADR. **Tranché**, avec R1 et R2 ; l'ADR écrit aussi que le composant cible est interpolé de lui-même par la portée de rendu et que la boîte d'un maillage à squelette vient de la palette de logique : écart d'au plus un pas dans les deux cas. | P4, P5 |
 | O9 | Numéro de l'ADR. | **À attribuer par le coordinateur** après la fusion de l'intégration d'`origin/main`, en vérifiant la série du moteur. **Tranché** : ADR-0394. | T0.1 |
+| O10 | Allocations préexistantes de `World.Draw` et du renderer statique, relevées en T1.4 (R5) : `new BoundingFrustum` (`World.cs:1530`) et un `MeshInfo` par soumission statique (`StaticMeshRendererComponent.cs:174`). | **Hors de ce chantier** (décision du coordinateur du 2026-12-23) : amélioration pour un plan ultérieur, non corrigée ici. | — |
 
 ## Hors périmètre
 

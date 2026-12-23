@@ -1,4 +1,5 @@
 using CasaEngine.Core.Logging;
+using CasaEngine.Framework.Application.Components;
 using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
@@ -25,12 +26,21 @@ public sealed class CameraOccluderSystem
     /// <summary>The kept target of a camera is used only within this angle of the drawn view axis (ADR-0394 D4).</summary>
     public const float KeptTargetToleranceDegrees = 5f;
 
+    private const int DebugCircleSegments = 24;
+
     private static readonly float KeptTargetMinimumCosine = MathF.Cos(MathHelper.ToRadians(KeptTargetToleranceDegrees));
 
     private readonly List<CameraOccluderComponent> _occluders = new();
     private readonly List<CameraSlot> _cameras = new();
     private readonly Stack<CameraOcclusionPair> _pairPool = new();
     private long _frame;
+
+    // What the last game view tested, for the debug drawing (World.DisplayCameraOccluders).
+    private bool _debugHasView;
+    private Vector3 _debugEye;
+    private bool _debugHasPoint;
+    private Vector3 _debugPoint;
+    private float _debugVolumeRadius;
 
     internal CameraOccluderSystem()
     {
@@ -173,10 +183,17 @@ public sealed class CameraOccluderSystem
             slot.HasPoint = TryGetAimedPoint(camera, eye, frame.View, out slot.Point);
         }
 
+        _debugHasView = true;
+        _debugEye = eye;
+        _debugHasPoint = slot.HasPoint;
+        _debugPoint = slot.Point;
+        _debugVolumeRadius = volumeRadius;
+
         int triangles = 0;
         for (int index = 0; index < _occluders.Count; index++)
         {
             CameraOccluderComponent occluder = _occluders[index];
+            occluder.LastTestedHit = CameraOcclusionHit.None;
             Entity owner = occluder.Owner;
             if (owner == null || !ReferenceEquals(owner.CameraOccluder, occluder) || !owner.IsDrawnVisibleInHierarchy)
             {
@@ -241,6 +258,74 @@ public sealed class CameraOccluderSystem
         stats.CameraOccludersTested += LastViewOccludersTested;
         stats.CameraOccluderTrianglesTested += LastViewTrianglesTested;
         stats.CameraOccludersHidden += LastViewOccludersHidden;
+    }
+
+    /// <summary>
+    /// Draws in 3D lines what the last game view tested (ADR-0394 D13): the segment from the eye to the aimed point in yellow,
+    /// the camera volume as three circles in cyan, and the bounds of each marked entity touched, red when the camera volume
+    /// touched it and orange when only the segment crossed it. A view that edits the world tests nothing: it shows the last game
+    /// view. The camera volume is drawn without the <see cref="CameraOccluderComponent.CameraRadius"/> of the markers.
+    /// </summary>
+    internal void DebugDraw(Line3dRendererComponent lines)
+    {
+        if (lines == null || !_debugHasView)
+        {
+            return;
+        }
+
+        if (_debugHasPoint)
+        {
+            lines.AddLine(_debugEye, _debugPoint, Color.Yellow);
+        }
+
+        DrawCircle(lines, _debugEye, Vector3.UnitX, Vector3.UnitY, _debugVolumeRadius, Color.Cyan);
+        DrawCircle(lines, _debugEye, Vector3.UnitX, Vector3.UnitZ, _debugVolumeRadius, Color.Cyan);
+        DrawCircle(lines, _debugEye, Vector3.UnitY, Vector3.UnitZ, _debugVolumeRadius, Color.Cyan);
+
+        for (int index = 0; index < _occluders.Count; index++)
+        {
+            CameraOccluderComponent occluder = _occluders[index];
+            CameraOcclusionHit hit = occluder.LastTestedHit;
+            if (hit == CameraOcclusionHit.None || occluder.Owner == null)
+            {
+                continue;
+            }
+
+            Color color = (hit & CameraOcclusionHit.CameraVolume) != 0 ? Color.Red : Color.Orange;
+            DrawBox(lines, occluder.Owner.GetBoundingBox(), color);
+        }
+    }
+
+    private static void DrawCircle(Line3dRendererComponent lines, Vector3 center, Vector3 axisA, Vector3 axisB, float radius, Color color)
+    {
+        Vector3 previous = center + axisA * radius;
+        for (int segment = 1; segment <= DebugCircleSegments; segment++)
+        {
+            float angle = MathHelper.TwoPi * segment / DebugCircleSegments;
+            Vector3 next = center + (axisA * MathF.Cos(angle) + axisB * MathF.Sin(angle)) * radius;
+            lines.AddLine(previous, next, color);
+            previous = next;
+        }
+    }
+
+    private static void DrawBox(Line3dRendererComponent lines, BoundingBox box, Color color)
+    {
+        Vector3 a = box.Min;
+        Vector3 b = box.Max;
+        Vector3 p000 = a, p100 = new(b.X, a.Y, a.Z), p010 = new(a.X, b.Y, a.Z), p110 = new(b.X, b.Y, a.Z);
+        Vector3 p001 = new(a.X, a.Y, b.Z), p101 = new(b.X, a.Y, b.Z), p011 = new(a.X, b.Y, b.Z), p111 = b;
+        lines.AddLine(p000, p100, color);
+        lines.AddLine(p100, p110, color);
+        lines.AddLine(p110, p010, color);
+        lines.AddLine(p010, p000, color);
+        lines.AddLine(p001, p101, color);
+        lines.AddLine(p101, p111, color);
+        lines.AddLine(p111, p011, color);
+        lines.AddLine(p011, p001, color);
+        lines.AddLine(p000, p001, color);
+        lines.AddLine(p100, p101, color);
+        lines.AddLine(p110, p111, color);
+        lines.AddLine(p010, p011, color);
     }
 
     /// <summary>Gives every marker back its full visibility at the end of a view: outside a world draw nothing gives way.</summary>

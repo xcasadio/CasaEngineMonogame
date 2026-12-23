@@ -217,6 +217,9 @@ public sealed class World : ObjectBase
 
     public bool DisplaySpacePartitioning { get; set; }
 
+    /// <summary>Draws what the camera occluders tested in the last game view (ADR-0394 D13); not saved.</summary>
+    public bool DisplayCameraOccluders { get; set; }
+
 
     public event EventHandler EntitiesClear;
     public event EventHandler EntitiesCleared;
@@ -1552,6 +1555,11 @@ public sealed class World : ObjectBase
             if (DisplaySpacePartitioning)
             {
                 SpatialServices.WorldIndex.DebugDraw(Game.Line3dRendererComponent);
+            }
+
+            if (DisplayCameraOccluders)
+            {
+                RuntimeSystems.CameraOccluders.DebugDraw(Game?.Line3dRendererComponent);
             }
         }
         finally
