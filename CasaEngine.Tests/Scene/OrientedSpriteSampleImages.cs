@@ -36,6 +36,15 @@ internal static class OrientedSpriteSampleImages
     public const int FigureBadgeSize = 24;
     public const int FigureSheetWidth = 2 * FigureStepWidth + FigureBadgeSize;
 
+    /// <summary>
+    /// The sheet of the walker of DirectionalWorld: a column per view drawn (front, front side, side, back side, back), a row
+    /// per step, then the lantern. The other three views are mirrors.
+    /// </summary>
+    public const int WalkerViewCount = 5;
+    public const int WalkerLanternSize = 12;
+    public const int WalkerSheetWidth = WalkerViewCount * FigureStepWidth + WalkerLanternSize;
+    public const int WalkerSheetHeight = 2 * FigureStepHeight;
+
     private const int CornerMarkSize = 40;
     private const int CornerMarkInset = 20;
     private const int RimWidth = 4;
@@ -175,6 +184,75 @@ internal static class OrientedSpriteSampleImages
         return leftLeg || rightLeg ? new Color(150, 150, 150) : none;
     }
 
+    // The columns (first, end) that hold each mark, per view; an empty range where the view does not show it.
+    private static readonly (int First, int End)[] WalkerEyes = [(26, 40), (19, 33), (17, 21), (0, 0), (0, 0)];
+    private static readonly (int First, int End)[] WalkerNose = [(30, 34), (18, 22), (12, 18), (0, 0), (0, 0)];
+    private static readonly (int First, int End)[] WalkerBuckle = [(27, 37), (20, 29), (16, 20), (0, 0), (0, 0)];
+    private static readonly (int First, int End)[] WalkerPack = [(0, 0), (48, 52), (48, 56), (28, 48), (22, 42)];
+
+    /// <summary>
+    /// The sheet of the walker. Its orange nose and its yellow buckle are on the side it looks to, its blue pack on the other
+    /// one, and its hair hides its face from behind.
+    /// </summary>
+    public static Color WalkerPixel(int x, int y)
+    {
+        var none = new Color(0, 0, 0, 0);
+        if (x >= WalkerViewCount * FigureStepWidth)
+        {
+            int lanternX = x - WalkerViewCount * FigureStepWidth;
+            if (y >= WalkerLanternSize)
+            {
+                return none;
+            }
+
+            bool rim = lanternX < 2 || y < 2 || lanternX >= WalkerLanternSize - 2 || y >= WalkerLanternSize - 2;
+            return rim ? new Color(40, 40, 40) : new Color(220, 60, 60);
+        }
+
+        int view = x / FigureStepWidth;
+        bool firstStep = y < FigureStepHeight;
+        x %= FigureStepWidth;
+        y %= FigureStepHeight;
+        if (IsIn(WalkerNose[view], x) && y >= 20 && y < 24)
+        {
+            return new Color(250, 160, 60);
+        }
+
+        // Two eyes of four columns, ten columns apart.
+        if (IsIn(WalkerEyes[view], x) && (x - WalkerEyes[view].First) % 10 < 4 && y >= 13 && y < 18)
+        {
+            return new Color(60, 60, 70);
+        }
+
+        int headX = 2 * x - 63;
+        int headY = 2 * y - 35;
+        if (headX * headX + headY * headY <= 30 * 30)
+        {
+            return view < 3 ? new Color(240, 240, 240) : new Color(150, 110, 70);
+        }
+
+        if (IsIn(WalkerPack[view], x) && y >= 38 && y < 60)
+        {
+            return new Color(60, 100, 230);
+        }
+
+        if (IsIn(WalkerBuckle[view], x) && y >= 40 && y < 50)
+        {
+            return new Color(250, 220, 40);
+        }
+
+        if (y >= 34 && y < 68 && x >= 16 && x < 48)
+        {
+            return new Color(200, 200, 200);
+        }
+
+        bool leftLeg = x >= 18 && x < 28 && y >= 68 && y < (firstStep ? 96 : 88);
+        bool rightLeg = x >= 36 && x < 46 && y >= 68 && y < (firstStep ? 88 : 96);
+        return leftLeg || rightLeg ? new Color(150, 150, 150) : none;
+    }
+
+    private static bool IsIn((int First, int End) range, int value) => value >= range.First && value < range.End;
+
     /// <summary>Orange with a darker edge, so that the faces of the box can be told apart.</summary>
     public static Color BoxPixel(int x, int y)
     {
@@ -189,6 +267,8 @@ internal static class OrientedSpriteSampleImages
     public static byte[] BuildTurnedPng() => SpriteCutsceneSampleImages.WritePng(TurnedSize, TurnedSize, TurnedPixel);
 
     public static byte[] BuildFigurePng() => SpriteCutsceneSampleImages.WritePng(FigureSheetWidth, FigureStepHeight, FigurePixel);
+
+    public static byte[] BuildWalkerPng() => SpriteCutsceneSampleImages.WritePng(WalkerSheetWidth, WalkerSheetHeight, WalkerPixel);
 
     public static byte[] BuildBoxPng() => SpriteCutsceneSampleImages.WritePng(BoxTextureSize, BoxTextureSize, BoxPixel);
 }
