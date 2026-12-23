@@ -46,6 +46,7 @@ One line per document, grouped by theme. Each document starts with a header bloc
 - [sprites-editor.md](sprites-editor.md) — Implemented. The document of a `.sprite` asset: a preview with the hotspot and collision shapes drawn over it, and an Inspector to edit the texture rectangle, origin, sockets and collisions, with undo, redo and save.
 - [world-and-entities-editor.md](world-and-entities-editor.md) — Implemented. The document tab of a `.entity` asset: preview viewport, one-entity Hierarchy, Inspector with Add Component, save, undo, and the `entity_asset.*` remote commands.
 - [assets-editor.md](assets-editor.md) — Implemented. How content gets into a project (importing files, what each kind of source produces, how the catalog is saved) and the `.texture` document: opening it, viewing the image, editing the sampler, saving, reloading and undoing.
+- [skeletal-animation-editor.md](skeletal-animation-editor.md) — Implemented. The `.skeletonAnim` clip preview: the clip plays on a skinned character in the standard viewport, with Pause/Play, Mode (clip or blend) and Reset, and the Playback settings with undo; nothing is saved.
 
 ## UI Screen Editor
 

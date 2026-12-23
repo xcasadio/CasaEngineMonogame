@@ -1,7 +1,8 @@
 # Animation Foot Lock
 
 > **Status:** Implemented
-> **Verified against:** `c164e603`
+> **Verified against:** `de39d5746`
+> **Verification:** code, build, tests
 > **Summary:** `FootLockController` pins a stance foot's ankle to the world through two-bone IK, and `SkinnedMeshComponent.AttachFootLock` drives it. Covers usage, settings, controller API and limits.
 > **Code:** `CasaEngine/Framework/Animations/FootLockController.cs`, `FootLockSettings`, `FootLockFoot`, `SkinnedMeshComponent.AttachFootLock`
 
@@ -34,6 +35,8 @@ component.FootLockApplyConstraints = false;  // keep tracking, stop solving (e.g
 component.DetachFootLock();
 ```
 
+The snippet is not compiled as written: the joint names and the setting values are placeholders. The compiled version is `SkeletalAnimationBlendingDemo.TryCreateFootLockController`, which uses the default `FootLockSettings`, the joints `mixamorig:LeftFoot` and `mixamorig:RightFoot`, and a contacts provider that tests the ankle height; `CasaEngine.Tests/Animation/SkinnedMeshComponentFootLockTests.cs` and `FootLockControllerTests.cs` cover the component and the controller.
+
 `AttachFootLock` is the recommended path. The controller must observe the **animated, pre-IK**
 pose of the frame; `CurrentModelPose` read after `Update` is already the IK-solved pose, and
 feeding it back into `FootLockController.Update` makes the lock chase its own output (slide
@@ -51,6 +54,8 @@ measured at ~0, vertical target frozen at the pinned height). Attached, the comp
 `FootLockController`.
 
 ## Settings
+
+> **PSX imitation:** the default `LockVertical = false` is set for locomotion clips of PSX-era games, whose feet bob a few units during a stance (comments of `FootLockController` and `FootLockSettings`): it adapts the engine to that data and does not reproduce hardware. See [the review](../audits/retrodoc-review-skeletal-animation.md).
 
 - `BlendInSeconds` / `BlendOutSeconds`: weight ramps on contact rising/falling edges (defaults 0.08 s and 0.12 s).
 - `MaxLockDistance` (entity world units, default 60): drift of the animated ankle from the pin beyond which the
@@ -87,5 +92,9 @@ measured at ~0, vertical target frozen at the pinned height). Attached, the comp
 - Two-bone IK only: an out-of-reach pin (stance leg fully extended) leaves a residual; the hips
   are not adjusted.
 - One settings record for all feet of a controller.
+- `Release()` followed by a contact: the foot re-pins at its animated position in one step, so the target of the IK jumps from the old pin to the new one, and the blend out that the `Release` comment announces does not happen for that foot (D15 of [the review](../audits/retrodoc-review-skeletal-animation.md); the comment says the re-pin is intended, the review leaves the jump as a question for the author).
+- The constraints are solved on `OutputPose`, which the post-processing edits in place; after `Pause`, `Resume` or the start of a cross-fade, they run on a pose they already changed (D12, same review).
 
 Demo: `SkeletalAnimationBlendingDemo` (foot-lock checkbox, treadmill).
+
+System guide: [skeletal-animation.md](skeletal-animation.md).

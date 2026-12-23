@@ -465,3 +465,75 @@ Aucune feature du périmètre n'avance par frame ou par appel d'`Update`. J'ai v
 - Hypothèses PSX (H) : 1
 - Doublons constatés (X) : 6
 - Doublons candidats (C) : 2
+- Défauts ajoutés le 2026-12-23, partie 8 (D23 à D27) : 5 (1 majeur, 3 mineurs, 1 question)
+
+## 8. Défauts ajoutés pendant la vérification des documents
+
+- Origine : défauts de code trouvés pendant la rédaction et la vérification des documents du système (tâche 4.28), absents des parties 1 à 3. Ils sont consignés ici sur décision de l'auteur (`design.md`, D26).
+- Méthode : chaque entrée vient du rapport d'un agent `doc-verifier` en opus, en lecture seule, qui en a relu la preuve dans le code à `cc50101d0`. Le coordinateur l'a recopiée sans en changer le fond. Aucun build ni test n'a été lancé pour cet ajout.
+
+### D23 — L'ouverture d'un `.skeletonAnim` depuis le Content Browser échoue sans message
+- Gravité : majeur (AGENTS.md §9.10 : « ne jamais avaler une exception en silence » ; §9.7 : signaler les assets invalides avec du contexte)
+- Fichier : `CasaEngine.Editor/GameEditor.cs:7585-7624, 4824-4827, 6518-6523`
+- Symbole : `GameEditor.TryLoadAnimationClipAsset`, `OnContentBrowserFileOpened`, `TryOpenAnimationClipAsset`
+- Preuve :
+  - `if (document["skeleton_asset_id"] == null || document["joint_tracks"] == null) { return false; }` (lignes 7597-7600) ;
+  - `catch { return false; }` (lignes 7620-7623), sans journal ;
+  - `OnContentBrowserFileOpened` fait `TryOpenEditorAsset(item.FullPath);` et ignore le résultat (ligne 4826).
+- Faits :
+  - Un `.skeletonAnim` illisible, mal formé ou sans l'une des deux clés ne s'ouvre pas au double-clic, et rien ne dit pourquoi.
+  - Seul `--open-asset` écrit un avertissement : « Unable to open startup asset '…' (resolved='…') » (`GameEditor.cs:10331`), ou `[Automation] Unable to open asset=…` en automation (ligne 9495). Ni l'un ni l'autre ne donne la cause.
+- Hypothèses : aucune.
+
+### D24 — Le delta de root motion ne tient pas compte du retour au début d'une boucle
+- Gravité : question (l'effet n'a pas été observé : `Soldier_Walk` donne un delta nul)
+- Fichier : `CasaEngine/Framework/Animations/AnimationController.cs:652-664` ; `AnimationClipNode.cs:31-37` ; `CasaEngine.Editor/Controls/AnimationClipPreviewPanel.cs:498-504`
+- Symbole : `AnimationController.UpdateRootMotionDelta`, `AnimationClipNode.Advance`, `AnimationClipPreviewPanel.Update`
+- Preuve :
+  - `CurrentRootMotionDelta = new RootMotionDelta(currentRootTransform.Translation - previousRootTransform.Translation, rotationDelta);` : c'est la différence de deux poses échantillonnées ;
+  - le nœud ramène le temps dans la période : `nextTimeSeconds %= Clip.LoopPeriodSeconds;` ;
+  - l'aperçu ajoute le delta à la position : `LocalPosition += rootMotionDelta.Translation * …`.
+- Faits :
+  - Aucun code ne traite le passage de la fin au début du cycle. Au pas qui boucle, le delta vaut la position racine du début moins celle de la fin.
+  - Le chemin « état » utilise la même fonction (lignes 309, 420, 466, 516).
+- Hypothèses : avec « Apply Root Motion » coché et un clip qui avance, le personnage revient d'un coup en arrière à chaque tour. Non vérifié, faute de clip qui avance dans le sample.
+
+### D25 — `SkinnedMeshComponent` relaie `AnimationEventTriggered` sans tenir compte de la politique d'exécution
+- Gravité : mineur (incohérent avec `AnimatedSpriteComponent` et avec la doc de `RaiseGameplayNotifications`)
+- Fichier : `CasaEngine/Framework/Scene/Entities/Components/SkinnedMeshComponent.cs:956-959`
+- Symbole : `SkinnedMeshComponent.OnAnimationRuntimeAnimationEventTriggered`
+- Preuve :
+  - `AnimationEventTriggered?.Invoke(eventKeyframe);` est appelé sans test ;
+  - `AnimationFinished` et `AnimationLooped` sont filtrés par `if (RaisesGameplayNotifications)` (lignes 963 et 971) ;
+  - `AnimatedSpriteComponent.OnAnimationEventTriggered` filtre aussi ses événements (`AnimatedSpriteComponent.cs:934-940`) ;
+  - `GameplayExecutionPolicy.cs:15-22` dit que, dans `EditorLivePreview`, `AnimationEventTriggered` n'appelle pas de code de jeu.
+- Faits : dans un monde dont la politique a `RaiseGameplayNotifications = false` (`EditorLivePreview`, `GameplayExecutionPolicy.cs:94`), un gestionnaire d'événement de clip squelettique est quand même appelé.
+- Hypothèses : `RunBeginPlay = false` dans ce mode, donc peu de gestionnaires de jeu y sont abonnés. L'effet réel n'a pas été mesuré.
+
+### D26 — Les événements d'un clip joué en couche ne sont jamais déclenchés ; l'événement de `AnimationBlendDemo` ne part jamais
+- Gravité : mineur (la démo prévoit un message qui ne peut pas s'afficher)
+- Fichier : `CasaEngine/Framework/Animations/AnimationController.cs:698-711`
+- Symbole : `AnimationController.ApplyLayers`, `DispatchAnimationEvents`
+- Preuve :
+  - `DispatchAnimationEvents` n'est appelé qu'avec l'état courant (lignes 301, 458 et 506) ;
+  - `ApplyLayers` fait `_sampler.Sample(layer.State.Clip, …)` sans déclencher d'événement ;
+  - `AnimationBlendDemo.CreateUpperBodyActionClip` porte `new AnimationEventKeyframe(0.35f, "UpperBody/Peak")` (`AnimationBlendDemo.cs:785-791`), et ce clip n'est passé qu'à `SetAnimationLayer` (`:496-502`).
+- Faits :
+  - Quel que soit le mode (état ou graphe), un événement porté par un clip de couche n'est jamais déclenché.
+  - La doc d'`AnimationFinished` dit « Layers and graphs never signal » (ligne 147) pour les signaux, mais rien ne le dit pour les événements.
+  - Le message « Animation event: UpperBody/Peak » de la démo (`:652-655`) ne peut pas s'afficher.
+- Hypothèses : l'auteur doit dire si les couches doivent déclencher les événements de leur clip.
+
+### D27 — L'index de début de recalcul de la pose n'est jamais remis à zéro au runtime : la mise à jour partielle de la pose modèle ne sert jamais
+- Gravité : mineur (optimisation sans effet, AGENTS.md §9.3)
+- Fichier : `CasaEngine/Framework/Animations/SkeletonPoseLocal.cs:78-82, 95-104`
+- Symbole : `SkeletonPoseLocal.MarkDirtyFrom`, `ClearDirty`, `SkeletonPoseModel.UpdateFromLocalPose`
+- Preuve :
+  - `if (!IsDirty || startIndex < DirtyStartIndex) { DirtyStartIndex = startIndex; } IsDirty = true;` ;
+  - `rg "\.ClearDirty\(\)"` ne trouve que `AnimationClipSamplerTests.cs:41` et `SkeletonPoseTests.cs:27, 62` ;
+  - `UpdateFromLocalPose` part de `localPose.DirtyStartIndex` (`SkeletonPoseModel.cs:62-66`).
+- Faits :
+  - Après le premier `MarkDirtyFrom(0)` (constructeur, échantillonneur), `DirtyStartIndex` reste 0.
+  - Chaque mise à jour, y compris celle qui suit un solveur qui ne touche qu'une jambe, recalcule donc toutes les articulations.
+  - Le résultat reste correct.
+- Hypothèses : aucune mesure faite.

@@ -10,3 +10,4 @@ The guides are in [../engine/README.md](../engine/README.md) and [../editor/READ
 - [save-game.md](save-game.md) — Save the cube position in the Save game demo, load it back, restart, and delete the slot.
 - [first-scene-in-code.md](first-scene-in-code.md) — Run the Hello world demo and read `HelloWorldDemo.cs`: a world, a cube entity with a material, a light entity, a camera entity and a spinning component.
 - [character-on-a-walk-mesh.md](character-on-a-walk-mesh.md) — Implemented. Run WalkMeshSample from a temporary copy, read the log, raise the player and learn why its root height and ground_offset change together.
+- [skinned-character.md](skinned-character.md) — Implemented. Copy `Projects/SkinnedAnimationSample`, see the soldier and its `.glb`, `.model`, `.skeleton` and `.skeletonAnim` assets in the editor, play a clip in the clip preview, then run the sample in the Launcher.

@@ -1,7 +1,8 @@
 # Skinned mesh: vertex colours, meshes without texture, step animation and playback control
 
 > **Status:** Implemented
-> **Verified against:** `225eafe42`
+> **Verified against:** `de39d5746`
+> **Verification:** code, manual check missing
 > **Summary:** How `SkinnedMeshComponent` draws rigid-part characters (vertex colour, meshes without texture), how its animation is played (step interpolation and playback control), and how its bounds follow the pose.
 > **Code:** `SkinnedMeshComponent`, `SkinnedMeshRendererComponent`, `SkinnedMeshBounds`, `GltfRiggedModelReader`, `skinEffect.fx`, `AnimationClipAsset`, `AnimationInterpolationMode`
 
@@ -25,8 +26,8 @@ Every node of a glTF file becomes a joint of the skeleton, and joints are found 
 An animation track carries an `AnimationInterpolationMode` per channel (translation, rotation, scale): `Linear` (default) or `Step`. A step track holds the value of a key until the next key, and takes a key's value at its exact instant; in a loop, the last key is held until the end of the period (see [animation-clip-loop-period.md](animation-clip-loop-period.md)), then the first key comes back.
 
 - glTF: a `STEP` channel gives a `Step` track, `LINEAR` a linear track. `CUBICSPLINE` is not supported: its key values are played linearly, with one warning per model load.
-- `.skeletonAnim`: optional keys `translation_interpolation`, `rotation_interpolation` and `scale_interpolation` on a joint track, written as `"step"` only for a step channel. A missing key means linear; an unknown value logs a warning (clip, joint, channel) and is read as linear. 
-  > **Unverified:** the claim that an older engine ignores the keys and plays the clip linearly concerns past engine versions; the current reader only reads them as above.
+- `.skeletonAnim`: optional keys `translation_interpolation`, `rotation_interpolation` and `scale_interpolation` on a joint track, written as `"step"` only for a step channel. A missing key means linear; an unknown value logs a warning (clip, joint, channel) and is read as linear (`AnimationClipAsset.LoadInterpolation`). Behaviour of engine versions that predate these keys is not described here: this document describes the current reader only.
+
 - The import compressor keeps the mode. On a step track it removes a key only when its value equals the previously kept one, within the tolerance.
 
 ```csharp
@@ -72,3 +73,5 @@ mesh.BlendLayering = SkinnedBlendLayering.NearestLayer;   // AllLayers (default)
 - Linear blend skinning places each vertex inside the union of the moved boxes of its bones, so the box encloses the drawn mesh. Dual quaternion skinning stays close to it but is not strictly enclosed. The box follows the animation; for the Soldier of `CasaEngine.Demos` it is 1.83 m high, while its bind-space vertices are 183 units high (centimetres, Z up).
 - Each call costs eight corner transforms for each used palette slot of each mesh, and allocates nothing. A mesh without CPU vertices falls back to its imported extent (`Min`, `Max`) moved by the mesh world. Morph targets widen the boxes: see [animation-deformer-support-policy.md](animation-deformer-support-policy.md).
 - The world re-indexes an entity only when its bounds are marked. `SkinnedMeshAnimationRuntime.PoseVersion` goes up when a pose refresh changes a palette matrix, and `SkinnedMeshComponent.Update` marks its bounds (`IsBoundingBoxDirty`) when that version or the runtime changed since its last update. An animated character therefore follows its pose in the spatial index; a held pose (paused, stopped, finished) marks nothing, unless an active constraint (IK, look-at, foot lock) still moves it. A pose changed between two updates (`PlayAnimation`, `SeekAnimation`) is marked at the next update.
+
+**Not re-read at this commit.** Only the reading of `AnimationClipAsset.LoadInterpolation` (section "Step interpolation", the `.skeletonAnim` bullet) was re-read against the code. The other sections were not re-read and are not confirmed by this pass: "Vertex colour and meshes without texture", "Node names", the rest of "Step interpolation", "Playback control", "Tint and blend mode per component" and "Bounds".
