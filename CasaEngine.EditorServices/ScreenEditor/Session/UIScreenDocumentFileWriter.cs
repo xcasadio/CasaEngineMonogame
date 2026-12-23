@@ -23,7 +23,8 @@ public static class UIScreenDocumentFileWriter
     /// <see cref="UIScreenDocument.OriginalBytes"/> and <see cref="UIScreenDocument.BaselineSemanticSnapshot"/>
     /// so a later unmodified write takes the byte-identical fast path too.
     /// </summary>
-    public static void Write(UIScreenDocument document, string sourceXamlFilePath, UIScreenXamlSerializer serializer)
+    /// <returns>The bytes written to the file.</returns>
+    public static byte[] Write(UIScreenDocument document, string sourceXamlFilePath, UIScreenXamlSerializer serializer)
     {
         ArgumentNullException.ThrowIfNull(document);
         ArgumentException.ThrowIfNullOrWhiteSpace(sourceXamlFilePath);
@@ -38,6 +39,7 @@ public static class UIScreenDocumentFileWriter
             && string.Equals(currentSnapshot, document.BaselineSemanticSnapshot, StringComparison.Ordinal))
         {
             File.WriteAllBytes(sourceXamlFilePath, document.OriginalBytes);
+            return document.OriginalBytes;
         }
         else
         {
@@ -49,6 +51,7 @@ public static class UIScreenDocumentFileWriter
             // sync so a later unmodified write (no further edits) takes the byte-identical fast path too.
             document.OriginalBytes = bytes;
             document.BaselineSemanticSnapshot = currentSnapshot;
+            return bytes;
         }
     }
 

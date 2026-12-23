@@ -135,7 +135,7 @@ At the end of `CreateProject`, after the scaffolding:
 - Not verified: `New Project` in the running editor, and the opening of the generated `.sln` in Visual Studio. The generation and the build are covered by the tests above only.
 - The first build of `CreateProject` is not covered by a test that goes through `CreateProject` (see the design notes).
 - D9 (French text in the generated files) and D10 (engine path without escaping), above.
-- `CreateProject` rewrites `<Name>.json`, `DefaultWorld.world` and `AssetInfos.json` of an existing folder without any check (D14), and outside the Debug configuration it swallows every other exception without a log (the first build has its own `catch`, which logs a warning) (D13). See [the review](../audits/retrodoc-review-scripting-and-coroutines.md).
+- `CreateProject` refuses a folder that already holds `AssetInfos.json`, `DefaultWorld.world` or `<Name>.json` (`EditorProjectAuthoringService.FindExistingProjectFile`). Outside the Debug configuration it swallows every other exception without a log (the first build has its own `catch`, which logs a warning) (D13). See [the review](../audits/retrodoc-review-scripting-and-coroutines.md).
 
 ## Entry points in the code
 
