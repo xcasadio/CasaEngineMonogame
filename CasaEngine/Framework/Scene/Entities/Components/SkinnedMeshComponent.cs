@@ -13,7 +13,7 @@ using Newtonsoft.Json.Linq;
 namespace CasaEngine.Framework.Scene.Entities.Components;
 
 [DisplayName("Skinned Mesh")]
-public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
+public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource, ISkinnedMeshTextureRegionSource
 {
     private SkinnedMeshRendererComponent _skinnedMeshRendererComponent;
     private SkinnedMesh _skinnedMesh;
@@ -472,7 +472,8 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
             _opacity,
             _baseTintColor,
             _baseTintAmount,
-            BlendLayering);
+            BlendLayering,
+            _textureFlipbookPlayers.Count > 0 ? this : null);
     }
 
     /// <summary>
@@ -696,6 +697,9 @@ public class SkinnedMeshComponent : PrimitiveComponent, IRootMotionDeltaSource
     /// The region of <paramref name="mesh"/> that shows a frame now, in texels: false when no flipbook of this component applies
     /// to it. Reads the state, allocates nothing.
     /// </summary>
+    bool ISkinnedMeshTextureRegionSource.TryGetTextureFlipbookRegion(RiggedModel.RiggedModelMesh mesh, out Rectangle source, out Point frameOrigin)
+        => TryGetTextureFlipbookRegion(mesh, out source, out frameOrigin);
+
     internal bool TryGetTextureFlipbookRegion(RiggedModel.RiggedModelMesh mesh, out Rectangle source, out Point frameOrigin)
     {
         for (int index = 0; index < _textureFlipbookPlayers.Count; index++)

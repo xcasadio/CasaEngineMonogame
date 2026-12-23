@@ -184,6 +184,10 @@ BEGIN_CONSTANTS
     // Both are display colours, mixed before DecodeColor. No slot is pinned. Only the lit techniques read them.
     float3 SkinnedBaseTintColor;
     float SkinnedBaseTintAmount;
+    // Texture flipbook region (ADR-0350), written for every mesh by the skinned renderer: xy = minimum, zw = size of the source
+    // rectangle in texture coordinates (size 0 = off); xy = offset to the current frame rectangle, zw = half a texel. No slot is pinned.
+    float4 SkinnedFlipbookSource;
+    float4 SkinnedFlipbookFrame;
 
     float4x4 World       _vs(c30) _cb(c30);
     float3x3 WorldInverseTranspose _vs(c34) _cb(c34);
@@ -219,6 +223,23 @@ float3 ComputeSkinnedAmbientContribution(float3 worldNormal)
         ? ComputeEnvironmentDiffuseTerm(SampleEnvironmentDiffuse(worldNormal) * EnvironmentAmbientColor, MaterialAmbientColor)
         : ComputeAmbientTerm(AmbientColor, MaterialAmbientColor);
     return MaterialDiffuseColor() * ambientTerm;
+}
+
+
+// ADR-0350: a coordinate inside the source rectangle (minimum included, maximum excluded) reads the current frame rectangle, kept
+// half a texel inside it so a bilinear sample never reads the texels around the frame. With the region off it is returned bit for bit.
+// Only the base colour texture (Texture) reads the redirected coordinate.
+float2 ApplySkinnedFlipbook(float2 uv)
+{
+    float2 local = uv - SkinnedFlipbookSource.xy;
+    bool inside = SkinnedFlipbookSource.z > 0.0f
+        && local.x >= 0.0f && local.y >= 0.0f
+        && local.x < SkinnedFlipbookSource.z && local.y < SkinnedFlipbookSource.w;
+    float2 frameMin = SkinnedFlipbookSource.xy + SkinnedFlipbookFrame.xy;
+    float2 redirected = clamp(uv + SkinnedFlipbookFrame.xy,
+        frameMin + SkinnedFlipbookFrame.zw,
+        frameMin + SkinnedFlipbookSource.zw - SkinnedFlipbookFrame.zw);
+    return inside ? redirected : uv;
 }
 
 
@@ -474,7 +495,7 @@ VsOutputSkinnedQuad VertexShaderRiggedModelDraw(VsInputSkinnedQuad input)
 
 float4 PixelShaderRiggedModelDraw(VsOutputSkinnedQuad input, SKINNED_FRONT_FACE) : COLOR0
 {
-    float4 texel = SAMPLE_TEXTURE(Texture, input.TexureCoordinateA);
+    float4 texel = SAMPLE_TEXTURE(Texture, ApplySkinnedFlipbook(input.TexureCoordinateA));
     // Base tint (ADR-0296): the modulation colour m (the vertex colour) tends to the target before its product with the texel, so the
     // product below is texel * lerp(m, target, amount). At an amount of 0 the lerp returns m itself: the output is the one of before.
     input.Color.rgb = lerp(input.Color.rgb, SkinnedBaseTintColor, SkinnedBaseTintAmount);
@@ -551,7 +572,7 @@ float4 PixelShaderRiggedModelDrawPbr(VsOutputSkinnedQuad input, SKINNED_FRONT_FA
     float3 texelRgb = float3(1.0f, 1.0f, 1.0f);
     if (HasBaseColorTexture > 0.5f)
     {
-        float4 texel = SAMPLE_TEXTURE(Texture, input.TexureCoordinateA);
+        float4 texel = SAMPLE_TEXTURE(Texture, ApplySkinnedFlipbook(input.TexureCoordinateA));
         baseColor *= texel;
         primaryAlpha = texel.a;
         texelRgb = texel.rgb;
@@ -642,7 +663,7 @@ float4 PixelShaderRiggedModelShadowDepth(VsShadowDepthOutput input) : COLOR0
     float coverage = 1.0f;
     if (SkinnedSourceCoverage.x > 0.5f)
     {
-        coverage = ComputeSkinnedCoverage(SAMPLE_TEXTURE(Texture, input.TexureCoordinateA).a, input.VertexAlpha, input.TexureCoordinateA);
+        coverage = ComputeSkinnedCoverage(SAMPLE_TEXTURE(Texture, ApplySkinnedFlipbook(input.TexureCoordinateA)).a, input.VertexAlpha, input.TexureCoordinateA);
     }
     return float4(input.Depth, input.Depth, input.Depth, coverage);
 }
@@ -703,7 +724,7 @@ VsSceneDepthOutput VertexShaderRiggedModelSceneDepthDualQuaternion(VsInputSkinne
 
 float4 PixelShaderRiggedModelSceneDepth(VsSceneDepthOutput input) : COLOR0
 {
-    ComputeSkinnedCoverage(SAMPLE_TEXTURE(Texture, input.TexureCoordinateA).a, input.VertexAlpha, input.TexureCoordinateA);
+    ComputeSkinnedCoverage(SAMPLE_TEXTURE(Texture, ApplySkinnedFlipbook(input.TexureCoordinateA)).a, input.VertexAlpha, input.TexureCoordinateA);
     return float4(input.ViewDepth, 0.0f, 0.0f, 1.0f);
 }
 
@@ -722,7 +743,7 @@ float4 PixelShaderRiggedModelNormalDraw(VsOutputSkinnedQuad input) : COLOR0
 
     ColorPair lightResult = ComputeLights(eyeVector, input.Position3D, N, N, (int)ActiveDirectionalLightCount);
 
-    float4 texelColor = DecodeColor4(SAMPLE_TEXTURE(Texture, input.TexureCoordinateA) * input.Color);
+    float4 texelColor = DecodeColor4(SAMPLE_TEXTURE(Texture, ApplySkinnedFlipbook(input.TexureCoordinateA)) * input.Color);
     float4 lightColor = float4(lightResult.Diffuse, 1.0f);
     float4 result = (lightColor * 0.60f + texelColor * 0.40f);
     return result;
@@ -759,7 +780,7 @@ VsOutputSkinnedQuad VertexShaderDebugSkinnedDraw(VsInputSkinnedQuad input)
 
 float4 PixelShaderDebugSkinnedDraw(VsOutputSkinnedQuad input) : COLOR0
 {
-    float4 result = DecodeColor4(SAMPLE_TEXTURE(Texture, input.TexureCoordinateA) * input.Color);
+    float4 result = DecodeColor4(SAMPLE_TEXTURE(Texture, ApplySkinnedFlipbook(input.TexureCoordinateA)) * input.Color);
     return result;
 }
 

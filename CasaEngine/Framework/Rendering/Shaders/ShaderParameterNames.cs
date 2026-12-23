@@ -40,6 +40,8 @@ public static class ShaderParameterNames
     internal const string SkinnedTintAmount = "SkinnedTintAmount";
     internal const string SkinnedBaseTintColor = "SkinnedBaseTintColor";
     internal const string SkinnedBaseTintAmount = "SkinnedBaseTintAmount";
+    internal const string SkinnedFlipbookSource = "SkinnedFlipbookSource";
+    internal const string SkinnedFlipbookFrame = "SkinnedFlipbookFrame";
     public const string NormalTexture = "NormalTexture";
     public const string DetailTexture = "DetailTexture";
     public const string HasDetailTexture = "HasDetailTexture";
