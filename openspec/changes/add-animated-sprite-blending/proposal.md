@@ -1,6 +1,6 @@
 # Proposal
 
-**Statut : plan écrit le 2026-12-23, en attente d'approbation. Aucun code avant la réponse.**
+**Statut : plan approuvé le 2026-12-23 par le coordinateur, sous le mandat de l'auteur, avec les deux recommandations.**
 
 ## Règle moteur moderne
 
@@ -66,6 +66,8 @@ Aucune.
 - **Documentation validation** : contrôle ciblé des liens ; ligne S15 de `docs/documentation-coverage.md`.
 
 ## Questions
+
+**Réponse du 2026-12-23 : les deux recommandations sont retenues.** `BlendMode` remplace la semi-transparence par texel dès qu'il n'est pas `Opaque`. `BlendMode` et `Translucent` restent indépendants, et la documentation donne le couple `Additive` + `Translucent` pour les effets.
 
 1. **Les parties qui ont une semi-transparence par texel (`PsxSemiTransparency`)** : que devient-elle quand `BlendMode` n'est pas `Opaque` ? Recommandation : `BlendMode` s'applique au sprite entier et remplace la semi-transparence par texel, comme la documentation du sprite statique le dit déjà. Avec `Opaque`, rien ne change.
 2. **`Additive` sans `Translucent`** écrit la profondeur, et peut donc cacher un effet dessiné derrière lui. Recommandation : garder les deux réglages indépendants, comme sur le sprite statique, et documenter le couple `Additive` + `Translucent` pour les effets.

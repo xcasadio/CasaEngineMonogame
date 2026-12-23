@@ -120,6 +120,20 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
     private float _depthOffset;
 
     /// <summary>
+    /// How the whole sprite is blended with what is already drawn, as for a <see cref="StaticSpriteComponent"/>.
+    /// <see cref="SpriteBlendMode.Opaque"/> by default. Any other mode replaces the per-texel semi-transparency
+    /// (<see cref="SpritePsxSemiTransparency"/>) of the sprites of the animation. The mode alone neither changes the order nor
+    /// stops the sprite from writing depth: an effect that blends over the scene also needs <see cref="Translucent"/>.
+    /// </summary>
+    public SpriteBlendMode BlendMode { get; set; } = SpriteBlendMode.Opaque;
+
+    /// <summary>
+    /// A sprite that blends over what lies behind it (ADR-0170): it is drawn after the sprites that are not, the farthest
+    /// first, and tests depth without writing it. False by default. No effect on a sprite sorted by a sort key.
+    /// </summary>
+    public bool Translucent { get; set; }
+
+    /// <summary>
     /// The animation being played. While a directional animation plays, it is the one of its first direction, whatever the
     /// direction shown.
     /// </summary>
@@ -181,6 +195,8 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
         SpriteEffect = other.SpriteEffect;
         _orientationMode = other._orientationMode;
         _depthOffset = other._depthOffset;
+        BlendMode = other.BlendMode;
+        Translucent = other.Translucent;
         CurrentAnimation = other.CurrentAnimation;
         CurrentDirectionalAnimation = other.CurrentDirectionalAnimation;
         Animations.AddRange(other.Animations);
@@ -791,6 +807,7 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
         // here, from the component's world position, not from any per-part position); DrawOrder
         // (via BuildPartSortKey's LocalSortOffset) is what arbitrates draw order within the entity.
         var baseSortKey = BuildComposedAnimationBaseSortKey();
+        var firstEntry = _spriteRenderer.QueuedCount;
 
         for (var drawIndex = 0; drawIndex < runtimeState.DrawPartIndices.Count; drawIndex++)
         {
@@ -823,13 +840,15 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
                 // ADR-0051: a sprite that carries a PSX semi-transparency mode is queued as two disjoint passes.
                 // The zOrder path below stays opaque.
                 _spriteRenderer.DrawSprite(sprite, partPosition, rotation, scale, Color, Position.Z, sortKey,
-                    spriteEffects, sprite.SpriteData.PsxSemiTransparency);
+                    spriteEffects, GetPsxSemiTransparency(sprite));
                 continue;
             }
 
             var zOrder = Position.Z - part.DrawOrder * 0.0001f - part.SourceIndex * 0.000001f;
             _spriteRenderer.DrawSprite(sprite, partPosition, rotation, scale, Color, zOrder, spriteEffects);
         }
+
+        ApplyBlending(firstEntry);
     }
 
     /// <summary>
@@ -895,7 +914,7 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
             {
                 var sortKey = BuildPartSortKey(baseSortKey, part);
                 _spriteRenderer.DrawSprite(sprite, partPosition, rotation, spriteEffects, in partPlane, Color,
-                    in sortKey, sprite.SpriteData.PsxSemiTransparency, scissorRectangle, drawDebug: true, twoSided);
+                    in sortKey, GetPsxSemiTransparency(sprite), scissorRectangle, drawDebug: true, twoSided);
                 continue;
             }
 
@@ -907,7 +926,21 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
         {
             _spriteRenderer.BringNearer(firstEntry, in depthOffset);
         }
+
+        ApplyBlending(firstEntry);
     }
+
+    private void ApplyBlending(int firstEntry)
+    {
+        if (BlendMode != SpriteBlendMode.Opaque || Translucent)
+        {
+            _spriteRenderer.SetBlending(firstEntry, BlendMode, Translucent);
+        }
+    }
+
+    //  A blend mode is for the whole sprite: it replaces the mode that some texels of a sprite carry.
+    private SpritePsxSemiTransparency GetPsxSemiTransparency(Sprite sprite)
+        => BlendMode == SpriteBlendMode.Opaque ? sprite.SpriteData.PsxSemiTransparency : SpritePsxSemiTransparency.None;
 
     private void SubmitCornerQuad(Sprite sprite, Animation2dPartRuntimeState part, bool mirrored, in Matrix plane, float sortZ,
         in RenderSortKey2D baseSortKey, Rectangle scissorRectangle)
@@ -925,7 +958,7 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
         {
             var sortKey = BuildPartSortKey(baseSortKey, part);
             _spriteRenderer.DrawQuad(sprite.Texture.Resource, window, texelOffset, topLeft, topRight, bottomLeft, bottomRight, Color,
-                in sortKey, sprite.SpriteData.PsxSemiTransparency, scissorRectangle);
+                in sortKey, GetPsxSemiTransparency(sprite), scissorRectangle);
             return;
         }
 
@@ -958,7 +991,7 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
         {
             var sortKey = BuildPartSortKey(baseSortKey, part);
             _spriteRenderer.DrawPsxQuad(sprite.Texture.Resource, window, topLeft, topRight, bottomLeft, bottomRight, Color, Position.Z,
-                in sortKey, sprite.SpriteData.PsxSemiTransparency);
+                in sortKey, GetPsxSemiTransparency(sprite));
             return;
         }
 
