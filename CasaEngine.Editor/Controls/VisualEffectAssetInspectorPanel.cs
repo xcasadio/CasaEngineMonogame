@@ -1437,7 +1437,7 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
                     w.Bones = names.Count == 0 ? null : names;
                 }, string.Empty),
                 "Bones",
-                "Joint names in rank order, separated by commas. Empty: the skin bones of the target, by palette index.");
+                "Joint names in rank order, separated by commas. Empty: the skeleton bones of the skin of the target, by palette index, without the declared attach points.");
             group.CustomRow("remove", CreateButton("Remove", () => RemoveBoneWalk(walkIndex)), spansRow: true);
         }
 
@@ -2642,7 +2642,8 @@ internal sealed class VisualEffectAssetInspectorPanel : IDisposable
         _viewportPanel?.SetHighlightedJoints(_highlightedJoints);
     }
 
-    // ADR-0385, O18: the candidates of the cited walk, as the joints a fixed bone cites: the named joints, or the skin bones.
+    // ADR-0385, O18: the candidates of the cited walk, as the joints a fixed bone cites: the named joints, or the
+    // skeleton bones of the skin (ADR-0395).
     private void AddBoneWalkCandidates(CasaEngine.Framework.Scene.Entities.Entity standIn, EffectAnchorData anchor)
     {
         if (_asset!.BoneWalks.Find(walk => walk.Name == anchor.BoneWalk) is not { } walk)
