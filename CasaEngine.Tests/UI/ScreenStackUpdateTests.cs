@@ -177,7 +177,7 @@ public sealed class ScreenStackUpdateTests
         Push("C");
         _stack.Update(_gameTime);
 
-        long before = GC.GetAllocatedBytesForCurrentThread();
+        long before = AllocationWindow.Start();
         for (int i = 0; i < 100; i++)
         {
             _stack.Update(_gameTime);
