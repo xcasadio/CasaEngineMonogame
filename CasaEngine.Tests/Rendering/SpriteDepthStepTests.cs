@@ -138,17 +138,27 @@ public sealed class SpriteDepthStepTests
     [Fact]
     public void ALongSpriteThatLeansTowardTheCamera_KeepsItsSixtyPartsBehindTheNearPlane()
     {
-        var view = new ViewBasis(View);
-        Matrix projection = Perspective;
-        //  Its near side starts a tenth of a unit behind the near plane, its origin is far: the parts are the farthest apart.
+        //  Its near side starts a tenth of a unit behind the near plane and its origin is far, on the other side of the origin of
+        //  the world: the steps of its parts are the largest for the coordinates they have.
+        const int parts = 60;
         float depth = LocalRadius * 60f * MathF.Sin(1.4f) + Near + 0.1f;
-        Matrix plane = Matrix.CreateScale(30f) * PlaneAt(depth, 1.4f);
+        Vector3 forward = Vector3.Normalize(Vector3.One);
+        Matrix cameraView = Matrix.CreateLookAt(forward * (-depth * 0.5f), Vector3.Zero, Vector3.Up);
+        var view = new ViewBasis(cameraView);
+        Matrix projection = Perspective;
+        Matrix plane = Matrix.CreateScale(60f, 60f, 1f) * Matrix.CreateRotationY(1.4f) * Matrix.CreateTranslation(0f, 0f, -depth)
+            * Matrix.Invert(cameraView);
 
-        Matrix nearer = SpriteDepthStep.BringNearer(in plane, 1000f, LocalRadius, 60, in view, in projection);
-        Matrix last = new SpriteDepthStep(in view, in projection, nearer.Translation).Apply(in nearer, 59);
+        Matrix nearer = SpriteDepthStep.BringNearer(in plane, 1000f, LocalRadius, parts, in view, in projection);
+        Matrix last = new SpriteDepthStep(in view, in projection, nearer.Translation).Apply(in nearer, parts - 1);
 
-        float nearest = MathF.Min(DepthOf(new Vector3(-LocalRadius, 0f, 0f), in last), DepthOf(new Vector3(LocalRadius, 0f, 0f), in last));
-        Assert.InRange(nearest, Near, Near * 1.05f);
+        float nearest = float.PositiveInfinity;
+        foreach (float x in new[] { -LocalRadius, LocalRadius })
+        {
+            nearest = MathF.Min(nearest, -Vector3.Transform(Vector3.Transform(new Vector3(x, 0f, 0f), last), cameraView).Z);
+        }
+
+        Assert.InRange(nearest, Near, Near * 1.01f);
     }
 
     [Theory]
