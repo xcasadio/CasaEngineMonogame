@@ -55,11 +55,12 @@ E1 désigne le changement `add-spline-asset`. Ses tâches 1.2, 2.1 et 2.3 suffis
 
 ## A. Contrat
 
-- [ ] ⏳ A.1 Ajouter le contrat et le registre de `design.md`, décision 1, et la classe vide `BuiltInViewportHandleProviders`.
+- [x] ✅ A.1 Ajouter le contrat et le registre de `design.md`, décision 1, et la classe vide `BuiltInViewportHandleProviders`.
   - Dépend de : rien.
   - Fichiers : `CasaEngine.EditorServices/ViewportHandles/*.cs` (nouveaux), `CasaEngine.Editor/ViewportHandles/BuiltInViewportHandleProviders.cs` (nouveau), `CasaEngine.Tests/Editor/ViewportHandles/ViewportHandleProviderRegistryTests.cs`, `CasaEngine.Tests/Editor/ViewportHandles/FakeHandleProvider.cs`.
   - Validation : build ; tests du registre : type exact, type de base le plus proche, double enregistrement refusé, retrait, événement `Changed`.
   - Commit : `feat(editor): add the viewport handle provider contract and registry`
+  > Validation (2026-12-23) : build de `CasaEngine.Editor.MonoGame.sln` et de `CasaEngine.Tests` sans erreur ; 7 tests du registre réussis. `BuiltInViewportHandleProviders` a une méthode `RegisterAll` vide, que G.1 remplit et que E.3 appelle.
 - [ ] ⏳ A.2 Écrire l'ADR-0395 : contrat dans les services d'édition, une entrée par geste, seul le relâchement valide, asset partagé écrit avec le projet.
   - Dépend de : A.1.
   - Fichiers : `docs/decisions/0395-viewport-component-handles.md`, `docs/decisions/README.md`.
