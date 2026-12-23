@@ -95,11 +95,12 @@ Les tâches 1.1 à 1.5 et 4.1 n'attendent donc aucun autre changement, et E2 les
 
 ## 2. Écrans et interface
 
-- [ ] ⏳ 2.1 Dans `GameScreenManager` : `UnregisterFactory`, `Reset`, et une source de vues par défaut fournie par le `GameManager`. Sans source, toutes les vues, comme aujourd'hui.
+- [x] ✅ 2.1 Dans `GameScreenManager` : `UnregisterFactory`, `Reset`, et une source de vues par défaut fournie par le `GameManager`. Sans source, toutes les vues, comme aujourd'hui.
   - Dépend de : rien.
   - Fichiers : `CasaEngine/Framework/UI/GameScreenManager.cs`.
   - Validation : builds ; `CasaEngine.Tests/UI/GameScreenManagerTests.cs` (même état rouvert après `Reset`, fabrique retirée, vues par défaut respectées).
   - Commit : `feat(ui): reset the game screen manager and choose its default views`
+  > Validation (2026-12-23) : les deux solutions se construisent sans erreur ; `GameScreenManagerTests` et `FirstScreenTests` : 21 tests réussis. `Reset` ne ferme pas les écrans ouverts : ils partent avec l'interface de leur vue.
 
 - [ ] ⏳ 2.2 Désabonner `ViewRenderHost` du jeu quand son `UIRoot` est libéré.
   - Dépend de : rien.
