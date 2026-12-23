@@ -1,10 +1,13 @@
+using CasaEngine.Engine.Physics;
 using CasaEngine.Framework.Animations;
 using CasaEngine.Framework.Application;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Assets.Animations;
 using CasaEngine.Framework.Assets.Loaders;
 using CasaEngine.Framework.Audio;
+using CasaEngine.Framework.Audio.Spatial;
 using CasaEngine.Framework.Rendering.Models;
+using Microsoft.Xna.Framework;
 using Newtonsoft.Json.Linq;
 using Xunit;
 
@@ -20,6 +23,7 @@ public sealed class SkinnedAnimationSampleSoundDataTests
     private static readonly Guid WalkClipId = Guid.Parse("55fed703-904e-4056-9563-76647a95f926");
     private static readonly Guid FootstepSoundId = Guid.Parse("c3f1a7e2-5b14-4d6a-9e21-7f0a4b8c1d03");
     private static readonly Guid GltfClipsModelId = Guid.Parse("c3f1a7e2-5b14-4d6a-9e21-7f0a4b8c1d04");
+    private static readonly Guid WoodFootstepSoundId = Guid.Parse("5e8b3c41-7a2d-4f19-b6e0-3c9d1a7f2b02");
 
     [Fact]
     public void TheWalkClip_PlaysTheFootstepOnEachFoot()
@@ -62,6 +66,65 @@ public sealed class SkinnedAnimationSampleSoundDataTests
         AssertFootstep(keyframes[0], "mixamorig:LeftFoot");
         AssertFootstep(keyframes[1], "mixamorig:RightFoot");
         skinnedMesh.Dispose();
+    }
+
+    [Fact]
+    public void TheFootsteps_PlayTheWoodStepOnWood_InTheClipAndInTheModel()
+    {
+        var manager = CreateManager();
+
+        using (var clipHold = manager.Acquire<AnimationClip>(WalkClipId))
+        {
+            var keyframes = clipHold.Asset.EventTrack!.Keyframes;
+            AssertWoodStep(keyframes[0]);
+            AssertWoodStep(keyframes[1]);
+        }
+
+        var skinnedMesh = manager.LoadCopy<SkinnedMesh>(GltfClipsModelId);
+        skinnedMesh.Initialize(manager);
+        var walk = skinnedMesh.RiggedModel.AnimationClips.Single(clip => clip.Name == "Walk");
+        AssertWoodStep(walk.EventTrack!.Keyframes[0]);
+        AssertWoodStep(walk.EventTrack.Keyframes[1]);
+        skinnedMesh.Dispose();
+    }
+
+    [Fact]
+    public void TheWoodFootstepSound_HasItsAudioFile()
+    {
+        var manager = CreateManager();
+
+        using var soundHold = manager.Acquire<SoundAsset>(WoodFootstepSoundId);
+
+        Assert.Equal(AudioSpatialMode.Spatial3D, soundHold.Asset.SpatialMode);
+        Assert.True(File.Exists(Path.Combine(ProjectPath(), "Audio", "footstep_wood.wav")));
+    }
+
+    [Fact]
+    public void TheDemoWorld_StandsOnAGroundOfWoodUnderTheHero_AndOfGrassUnderTheEnemy()
+    {
+        var world = JObject.Parse(File.ReadAllText(Path.Combine(ProjectPath(), "DemoWorld.world")));
+        var groundComponent = world["entity_references"]!
+            .SelectMany(reference => reference["entity"]!["components"]!)
+            .Single(component => (string)component["type"]! == "CollisionMeshComponent");
+        var catalog = JObject.Parse(File.ReadAllText(Path.Combine(ProjectPath(), "AssetInfos.json")));
+        var groundInfo = catalog["asset_infos"]!.Single(entry => (string)entry["name"]! == (string)groundComponent["collision_mesh"]!);
+
+        var mesh = CollisionTriangleMeshFormat.Load(Path.Combine(ProjectPath(), ((string)groundInfo["file_name"]!).Replace('\\', Path.DirectorySeparatorChar)));
+        var field = new TriangleMeshCollisionField(mesh);
+
+        // Hero starts at x = -2 and Enemy stands at x = 2 (DemoWorld.world); the root is on the ground, y = 0.
+        Assert.True(field.TrySampleGround(new Vector3(-2f, 0.001f, 0f), 0.5f, out var underHero));
+        Assert.Equal("wood", underHero.SurfaceTag);
+        Assert.True(field.TrySampleGround(new Vector3(2f, 0.001f, 0f), 0.5f, out var underEnemy));
+        Assert.Equal("grass", underEnemy.SurfaceTag);
+    }
+
+    private static void AssertWoodStep(AnimationEventKeyframe keyframe)
+    {
+        var surface = Assert.Single(keyframe.Sound!.Surfaces);
+        Assert.Equal("wood", surface.Surface);
+        Assert.Equal(WoodFootstepSoundId, surface.SoundAssetId);
+        Assert.NotNull(surface.SoundAsset);
     }
 
     private static void AssertFootstep(AnimationEventKeyframe keyframe, string bone)
