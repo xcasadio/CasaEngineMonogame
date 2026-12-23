@@ -64,7 +64,7 @@ Chaque tâche cochée correspond à un commit qui inclut la mise à jour de ce f
 
 ## 3. Éditeur
 
-- [ ] ⏳ 3.1 Écrire le composant dans `EditorEntityJsonSerializer` et créer son éditeur (design, décisions 8 et 9). Appliquer le cadrage final dans le monde édité. Mettre à jour `docs/editor/editor-inspector.md`. Commit : `feat(editor): save and edit the target group camera`.
+- [x] ✅ 3.1 Écrire le composant dans `EditorEntityJsonSerializer` et créer son éditeur (design, décisions 8 et 9). Appliquer le cadrage final dans le monde édité. Mettre à jour `docs/editor/editor-inspector.md`. Commit : `feat(editor): save and edit the target group camera`.
 
   Validation :
   - aller-retour de tous les champs, dans un monde et dans une entité ;
@@ -73,6 +73,8 @@ Chaque tâche cochée correspond à un commit qui inclut la mise à jour de ce f
   - nom absent conservé ; aucun amortissement dans le monde édité.
 
   Builds des deux solutions.
+
+  Fait : `TargetGroupCameraComponentEditor`, inscrit dans `ComponentEditorRegistry`. L'aller-retour est testé dans un monde et dans une entité. `BindingChoiceProperty`, de l'éditeur des cinématiques, passe de `private` à `internal` pour servir aux deux éditeurs. `TargetGroupCameraComponentEditorTests`, avec les tests voisins : 100 réussis sur 100. Builds des deux solutions : 0 erreur.
 - [ ] ⏳ 3.2 Vérifier dans l'éditeur, sur une copie de `Projects/EmptyProject` : ajout du composant et de deux cibles, déplacement d'une cible au gizmo, aperçu de la caméra, enregistrement, rechargement, Play. Mettre à jour `docs/editor/world-viewport-cameras.md`. Commit : `docs(editor): describe the preview of a target group camera`.
 
   Validation : résultat et captures notés sous la tâche. La tâche reste 🧪 tant que l'auteur ne l'a pas vue.

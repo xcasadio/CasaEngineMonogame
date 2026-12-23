@@ -90,6 +90,7 @@ view.Camera = groupCamera;
 
   The target, the distance, the yaw (the shortest way), the pitch and the field of view are blended. The start does not move, the end follows the group. A new `BlendFrom` from the same camera starts from the pose shown. `SnapToTargets()` asks for a cut.
 - **Limits of a blend.** A roll of the source is lost at once. `PictureOffset`, `PictureScale` and the depth planes are not blended. A field of view written on the camera during a blend that changes it is overwritten; the field of view of before comes back at the end, or when the component is disabled.
+- **Editor.** The Inspector edits the settings and the named targets ([editor-inspector.md](../editor/editor-inspector.md)). In the edited world the camera shows the final framing, without damping nor blend: the target and the distance of the orbit are computed again at each update, so they cannot be set by hand.
 - With no orbit or no perspective camera on the entity, it does nothing and reports it once.
 - A target that moves in fixed steps moves in stairs for the camera too: use [render interpolation](render-interpolation.md).
 

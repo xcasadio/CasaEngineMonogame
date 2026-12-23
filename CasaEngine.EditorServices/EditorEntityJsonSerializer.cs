@@ -6,6 +6,7 @@ using CasaEngine.Framework.Assets.Sprites;
 using CasaEngine.Framework.Audio.Mixing;
 using CasaEngine.Framework.Rendering.Depth;
 using CasaEngine.Framework.Rendering.Models;
+using CasaEngine.Framework.Scene.Cameras;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Framework.Scripting;
@@ -378,6 +379,10 @@ internal static class EditorEntityJsonSerializer
                 SaveFollow2dCameraComponent(follow2dCameraComponent, node);
                 return;
 
+            case TargetGroupCameraComponent targetGroupCameraComponent:
+                SaveTargetGroupCameraComponent(targetGroupCameraComponent, node);
+                return;
+
             case CollisionComponent collisionComponent:
                 SaveCollisionComponent(collisionComponent, node);
                 return;
@@ -548,6 +553,28 @@ internal static class EditorEntityJsonSerializer
         var limitsNode = new JObject();
         component.Limits.Save(limitsNode);
         node.Add("limits", limitsNode);
+    }
+
+    //  The targets given by code belong to the running game: only the named ones are written.
+    private static void SaveTargetGroupCameraComponent(TargetGroupCameraComponent component, JObject node)
+    {
+        SaveEntityComponent(component, node);
+
+        var targetsNode = new JArray();
+        foreach (CameraGroupTargetData target in component.GetNamedTargets())
+        {
+            targetsNode.Add(new JObject { { "entity", target.EntityName }, { "radius", target.Radius } });
+        }
+
+        node.Add("targets", targetsNode);
+        node.Add("target_offset", new JObject { { "x", component.TargetOffset.X }, { "y", component.TargetOffset.Y }, { "z", component.TargetOffset.Z } });
+        node.Add("framing_size", new JObject { { "x", component.FramingSize.X }, { "y", component.FramingSize.Y } });
+        node.Add("screen_position", new JObject { { "x", component.ScreenPosition.X }, { "y", component.ScreenPosition.Y } });
+        node.Add("min_distance", component.MinDistance);
+        node.Add("max_distance", component.MaxDistance);
+        node.Add("target_half_life_seconds", component.TargetHalfLifeSeconds);
+        node.Add("distance_half_life_seconds", component.DistanceHalfLifeSeconds);
+        node.Add("member_blend_seconds", component.MemberBlendSeconds);
     }
 
     private static void SaveAnimatedSpriteComponent(AnimatedSpriteComponent component, JObject node)
