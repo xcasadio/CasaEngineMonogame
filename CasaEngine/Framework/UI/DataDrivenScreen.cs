@@ -1750,6 +1750,13 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
 
             case UIScreenActionType.ResetSetting:
                 _context.UserSettings.Reset(action.Target);
+
+                // An action after the one that closed the screen has no row left to release.
+                if (!_hasLeftTheStack && _bindingRows != null && _bindingRows.ReleaseAfterReset(action.Target))
+                {
+                    JoinFocusWrapAgain();
+                }
+
                 break;
 
             // WaitFade and WaitAnimations do nothing here: reaching this line means nothing they wait for runs.

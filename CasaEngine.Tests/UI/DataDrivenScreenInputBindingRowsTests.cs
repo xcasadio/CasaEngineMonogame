@@ -256,6 +256,76 @@ public sealed partial class DataDrivenScreenInputBindingRowsTests : IDisposable
         Assert.Equal(new[] { "world:back" }, _calls);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AResetOfTheSettingByTheScreen_ReleasesTheRow_WithoutAnExchange(bool isChanged)
+    {
+        if (isChanged)
+        {
+            _player.Service.SwapButtons(InputBindingSettingTests.Player1, "Attack", "Jump");
+        }
+
+        var envelope = Resetting(InputBindingSettingTests.Player1);
+        envelope["focus_wrap"] = "vertical";
+        var screen = Open(envelope);
+        Tap(Keys.Z);
+        Assert.Equal("heldA", Held(screen));
+        Focus("back");
+        _player.Changes.Clear();
+
+        Tap(Keys.Z);
+
+        Assert.Equal("", Held(screen));
+        Assert.Equal("attack guard jump", Shown(screen));
+        Assert.Equal(isChanged ? 1 : 0, _player.Changes.Count);
+
+        // The focus did not move, and the wrap reaches the released row again.
+        Assert.Equal("back", Focused());
+        Tap(Keys.Down);
+        Assert.Equal("rowA", Focused());
+
+        // The next confirm takes a row: it does not end the exchange the reset dropped.
+        Tap(Keys.Down);
+        Tap(Keys.Z);
+        Assert.Equal("heldB", Held(screen));
+        Assert.Equal("attack guard jump", Shown(screen));
+    }
+
+    [Fact]
+    public void AResetOfAnotherSetting_LeavesTheRowTaken()
+    {
+        var screen = Open(Resetting("game.hints"));
+        _player.Service.SetValue("game.hints", "false");
+        Tap(Keys.Z);
+        Focus("back");
+
+        Tap(Keys.Z);
+
+        Assert.True(_player.Service.GetBoolean("game.hints"));
+        Assert.Equal("heldA", Held(screen));
+        Tap(Keys.Up);
+        Tap(Keys.Z);
+        Assert.Equal("jump guard attack", Shown(screen));
+    }
+
+    [Fact]
+    public void AResetAfterTheActionThatClosedTheScreen_StillResets()
+    {
+        _player.Service.SwapButtons(InputBindingSettingTests.Player1, "Attack", "Jump");
+        var envelope = Resetting(InputBindingSettingTests.Player1);
+        envelope["focus_wrap"] = "vertical";
+        ((JArray)envelope["ui_commands"]![0]!["actions"]!).Insert(0, JObject.Parse("""{ "type": "close_screen" }"""));
+        Open(envelope);
+        Tap(Keys.Z);
+        Focus("back");
+
+        Tap(Keys.Z);
+
+        Assert.Null(_stack.Top);
+        Assert.Equal(Buttons.A, _player.Service.GetButton(InputBindingSettingTests.Player1, "Attack"));
+    }
+
     [Fact]
     public void AClickOnTheTakenRow_ChangesNothing()
     {
@@ -395,6 +465,14 @@ public sealed partial class DataDrivenScreenInputBindingRowsTests : IDisposable
         ["focus_markers"] = JArray.Parse("""[ { "element": "back", "marker": "focusOn" } ]"""),
         ["input_binding_rows"] = JObject.Parse(rows),
     };
+
+    /// <summary>The good rows, on a screen whose button "back" gives <paramref name="setting"/> its default back.</summary>
+    private static JObject Resetting(string setting)
+    {
+        var envelope = Envelope(Rows());
+        envelope["ui_commands"]![0]!["actions"] = JArray.Parse($$"""[ { "type": "reset_setting", "target": "{{setting}}" } ]""");
+        return envelope;
+    }
 
     private UIScreenActionContext Context(bool hasMapping = true, bool hasSettings = true) => new()
     {
