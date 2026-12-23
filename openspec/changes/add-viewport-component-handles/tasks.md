@@ -154,11 +154,12 @@ E1 désigne le changement `add-spline-asset`. Ses tâches 1.2, 2.1 et 2.3 suffis
 
 ## G. Outil de courbe (attend E1)
 
-- [ ] ⏳ G.1 Écrire le fournisseur de courbe : points, ligne, plages colorées, déplacement, états, asset partagé. Créer les fichiers partiels de G.2, G.3 et G.4 avec des réponses vides, et diriger chaque action vers l'un d'eux selon la poignée choisie. L'enregistrer dans `BuiltInViewportHandleProviders`.
+- [x] ✅ G.1 Écrire le fournisseur de courbe : points, ligne, plages colorées, déplacement, états, asset partagé. Créer les fichiers partiels de G.2, G.3 et G.4 avec des réponses vides, et diriger chaque action vers l'un d'eux selon la poignée choisie. L'enregistrer dans `BuiltInViewportHandleProviders`.
   - Dépend de : A.1, E1 (types, composant, notifications, écrivain).
   - Fichiers : `CasaEngine.Editor/ViewportHandles/Splines/SplineHandleProvider.cs`, `SplineHandleTarget.cs`, `SplineHandleState.cs`, `SplineHandleTarget.Actions.cs`, `SplineHandleTarget.Tangents.cs`, `SplineHandleTarget.Markers.cs`, `CasaEngine.Editor/ViewportHandles/BuiltInViewportHandleProviders.cs`, `CasaEngine.Tests/Editor/ViewportHandles/SplineHandleTargetTests.cs`.
   - Validation : build ; tests : composant déplacé, tourné et mis à l'échelle ; bits gardés sur les axes non touchés ; échelle nulle ; composant sans courbe ; une seule fin d'édition vue par un consommateur ; `RuntimeSpline` posée, rien n'est modifiable ; deux composants sur la même courbe.
   - Commit : `feat(editor): edit spline points through viewport handles`
+  > Validation (2026-12-23) : builds sans erreur ; 123 tests réussis dans le dossier `ViewportHandles`, dont 12 nouveaux sans carte graphique. `chantier/add-spline-asset` est fusionnée jusqu'à la longueur d'arc. Fichier de test en plus : `SplineHandleScene.cs`, partagé par G.2 à G.4. Une plage plus courte qu'une ligne colore la ligne qui contient son début.
 - [ ] ⏳ G.2 Ajouter insérer, supprimer, ouvrir et fermer.
   - Dépend de : G.1.
   - Fichiers : `SplineHandleTarget.Actions.cs`, `CasaEngine.Tests/Editor/ViewportHandles/SplineHandleActionsTests.cs`.

@@ -1,5 +1,7 @@
 using System;
+using CasaEngine.Editor.ViewportHandles.Splines;
 using CasaEngine.EditorServices.ViewportHandles;
+using CasaEngine.Framework.Scene.Entities.Components;
 
 namespace CasaEngine.Editor.ViewportHandles;
 
@@ -10,5 +12,6 @@ public static class BuiltInViewportHandleProviders
     public static void RegisterAll(ViewportHandleProviderRegistry registry)
     {
         ArgumentNullException.ThrowIfNull(registry);
+        registry.Register(typeof(SplineComponent), new SplineHandleProvider());
     }
 }
