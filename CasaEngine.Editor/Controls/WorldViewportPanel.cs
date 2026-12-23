@@ -3131,7 +3131,7 @@ public class WorldViewportPanel : IDisposable
         var overlayPipeline = _renderView.Pipeline as OverlayViewPipeline ?? new OverlayViewPipeline();
         overlayPipeline.RenderGridAction = RenderEditorGrid2d;
         overlayPipeline.RenderGroundGridAction = RenderEditorGroundGrid;
-        overlayPipeline.RenderAxisAction = (graphicsDevice, _, frame) => _axis?.DrawForView(graphicsDevice, in frame);
+        overlayPipeline.RenderAxisAction = RenderEditorAxis;
         if (overlayPipeline.RenderVectorOverlayAction != RenderEditorVectorOverlay)
         {
             _externalVectorOverlayAction = overlayPipeline.RenderVectorOverlayAction;
@@ -3152,6 +3152,14 @@ public class WorldViewportPanel : IDisposable
         if (UsesCamera2d && GridViewRules.ShouldDrawGrid(ShowGizmoToolbar, _showGrid))
         {
             _grid?.DrawForView2d(graphicsDevice, in frame);
+        }
+    }
+
+    private void RenderEditorAxis(GraphicsDevice graphicsDevice, RenderView view, RenderFrame frame)
+    {
+        if (GridViewRules.ShouldDrawAxis(_isPlayModeActive))
+        {
+            _axis?.DrawForView(graphicsDevice, in frame);
         }
     }
 

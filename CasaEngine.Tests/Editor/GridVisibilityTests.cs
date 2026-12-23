@@ -22,6 +22,14 @@ public sealed class GridVisibilityTests
         Assert.Equal(expected, GridViewRules.ShouldDrawGrid(showGizmoToolbar, showGrid));
     }
 
+    [Theory]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    public void ShouldDrawAxis_IsFalse_OnlyDuringPlay(bool isPlayModeActive, bool expected)
+    {
+        Assert.Equal(expected, GridViewRules.ShouldDrawAxis(isPlayModeActive));
+    }
+
     // ---- The preference ----
 
     [Fact]

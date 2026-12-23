@@ -1,6 +1,6 @@
 namespace CasaEngine.Editor.Runtime;
 
-/// <summary>When the world viewport draws its grid (docs/tasks/editor-camera-scale-tasks.md, P5 and P7).</summary>
+/// <summary>When the world viewport draws its grid (docs/tasks/editor-camera-scale-tasks.md, P5 and P7) and its axis triad.</summary>
 internal static class GridViewRules
 {
     /// <summary>
@@ -11,5 +11,14 @@ internal static class GridViewRules
     public static bool ShouldDrawGrid(bool showGizmoToolbar, bool showGrid)
     {
         return !showGizmoToolbar || showGrid;
+    }
+
+    /// <summary>
+    /// True when the view draws its axis triad: not during Play, paused included, where the view shows the game. The
+    /// triad is the same in the 2D and the 3D view.
+    /// </summary>
+    public static bool ShouldDrawAxis(bool isPlayModeActive)
+    {
+        return !isPlayModeActive;
     }
 }
