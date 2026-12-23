@@ -6,7 +6,18 @@ Plan d'un chantier moteur (rendu) : un effet d'écran de la couche `ScreenEffect
 
 Besoin, décrit de façon générique d'après la demande du coordinateur du 2026-12-23 : un jeu à caméra en perspective joue un flash ou un fondu sous l'interface ; aujourd'hui ce voile est un rectangle du monde, projeté par la caméra, et ne couvre la vue que pour certaines poses (note « Couverture de `BelowUI` aujourd'hui » du plan `screen-fade-game-clock-tasks.md`, branche `chantier/screen-fade-game-clock`, et point O1 de [screen-effect-perspective-camera-tasks.md](screen-effect-perspective-camera-tasks.md)).
 
-**État : plan écrit, en attente d'approbation. Aucun code n'est écrit avant l'approbation et l'ordre de lancement.**
+**État : approuvé par le coordinateur en l'absence de l'auteur, 2026-12-23, sur SCREEN-EFFECT-BELOWUI-PV.** La vérification indépendante du plan (SCREEN-EFFECT-BELOWUI-PV, commit du plan `7918b5717`) a rendu « APPROVE avec réserves » ; les réserves R1 à R7 sont appliquées dans ce fichier telles qu'écrites ; O1 à O6 sont pris à leur recommandation (O1 en A avec le fait corrigé de R1, O5 seulement si le protocole de R4 mesure un écart). Le lancement est donné par la même approbation ; exécution dans l'ordre du plan.
+
+Réserves appliquées :
+
+- **R1** : `Renderer2DComponent` est une couche 2D en espace écran (`SpriteBatch.Begin` sans matrice, `Renderer2DComponent.cs:142-147`), citée par 18 fichiers de démos et par `NavigationDebugDraw2D`. Sous une caméra qui n'est pas 2D, l'option A voile ce que sa **file** contient (`DrawSprite`, `DrawText`, `DrawLine`, vidés dans le pipeline) ; l'écart est écrit dans « Équivalent moderne », dans O1 et dans l'ADR-0364 : un HUD qui doit rester au-dessus d'un fondu passe par `UIView`. T0.1 et T1.3 ont un repère « trace `Renderer2DComponent` en haut à gauche ».
+  - **Précision de l'exécutant, 2026-12-23, lue dans le code** : seuls `ColorPipelineDemo.cs:546` (`DrawText`) et `NavigationDebugDraw2D` passent par la file. Les 17 autres fichiers de démos, dont `CutsceneManualClockDemo.cs:243-262`, `CutsceneCameraShotDemo.cs:192-213` et `AnimationBlendDemo.Hud.cs:20-98`, dessinent leur trace avec `Renderer2DComponent.SpriteBatch` dans `Demo.PostDraw`, appelé par `DemosGame.AfterRenderPipeline` (`CasaEngine.Demos/DemosGame.cs:641-649`), lui-même appelé après `RenderPipeline.Render` (`CasaEngine/Framework/Application/CasaEngineGame.cs:879-884`), donc après l'interface : ces traces ne sont voilées ni aujourd'hui ni après ce chantier. La démo de T0.1 porte les deux repères (trace en file, trace en `PostDraw`) pour le mesurer.
+- **R2** : `FrozenFrameDemo` dessine son voile en `AboveUI` (`FrozenFrameDemo.cs:205-206`) : il ne prouve pas l'identité du chemin 2D `BelowUI`. Référence 2D `BelowUI` : `TileMapDemo` et l'état `ortho2d` ; `FrozenFrameDemo` reste une non-régression d'`AboveUI` et de l'image figée.
+- **R3** : « après le tonemap » ne vaut que pour un pipeline `IScenePhaseViewPipeline` avec `SupportsScenePhase` (`RenderPipeline.cs:1135-1136`). `OverlayViewPipeline` (éditeur) ne l'implémente pas : en `LinearHdr` son `Compose` tourne dans la cible HDR, le voile y est tonemappé comme l'interface et doit garder `LinearColorActive` ; il passe aussi au-dessus de la grille et des gizmos. Limites écrites dans T1.2, l'ADR et la doc.
+- **R4** : effet de couleur intermédiaire `tint` (128, 64, 192), alpha 255, `AlphaBlend`, en `BelowUI` et en `AboveUI`, en `Legacy` et en `LinearHdr`, et un flash avec bloom actif, pour mesurer la courbe et le bloom (0 et 1 sont invariants par `pow(c, 2.2)`).
+- **R5** : l'allocation se mesure par un test sans périphérique (inscription, `Compose`, `SubmitOverlay` avec une texture explicite, patron de `ScreenEffectComponentViewSizeTests`) et dans la démo (`GC.GetAllocatedBytesForCurrentThread` autour de N images avec le voile actif).
+- **R6** : en `split`, critère écrit : la vue non active n'est pas voilée (repère dans cette vue).
+- **R7** : « fondu du son couplé au voile » ajouté au hors périmètre.
 
 **Dépendance.** La branche `chantier/screen-fade-game-clock` attend ce chantier : ses tâches T1.5 (démo du flash sous un directeur à horloge du jeu, caméra en perspective) et T1.6 (recette sur captures) sont ⚠️ bloquées par son point O11 jusqu'à la fusion de ce plan-ci. Ordre de fusion : voir « Ordre de fusion » en fin de plan.
 
@@ -57,7 +68,8 @@ Lu dans le worktree `D:/development/repo/CasaEngineMonogame-belowui-coverage`, b
 ### Démos et captures
 
 - Capture par le moteur lui-même : `CASAENGINE_START_DEMO` (titre), `CASAENGINE_CAPTURE_SCREENSHOT_PATH` et `CASAENGINE_CAPTURE_SCREENSHOT_DELAY_MS` (`docs/engine/demos-main-menu.md:142-146`) ; `CASAENGINE_DEMO_COLOR_PIPELINE=LinearHdr` met n'importe quelle démo en HDR (`docs/engine/color-pipeline.md:127`). Patron de relevé de pixels : `FrozenFrameDemo` lit le back buffer et écrit un rapport et des PNG sous `CASAENGINE_DEMO_PIXELS_PATH` (`CasaEngine.Demos/Demos/FrozenFrameDemo.cs:428-447`).
-- Démos 2D qui montrent un voile `BelowUI` : `TileMapDemo` (`CASAENGINE_TILEMAP_FADE_SMOKE_LAYER=BelowUI`, `CasaEngine.Demos/Demos/TileMapDemo.cs:270-290`), `FrozenFrameDemo` (voile soustractif, `:206`). Aucune démo ne montre un voile `BelowUI` sous une caméra en perspective ; l'aperçu des cutscenes de l'éditeur dessine son propre voile (`CasaEngine.Editor/Runtime/Overlays/CutsceneScreenFadeOverlay.cs`), pas celui-ci.
+- Démo 2D qui montre un voile `BelowUI` : `TileMapDemo` (`CASAENGINE_TILEMAP_FADE_SMOKE_LAYER=BelowUI`, `CasaEngine.Demos/Demos/TileMapDemo.cs:270-290`). `FrozenFrameDemo` dessine son voile soustractif en `AboveUI` (`:205-206`) : c'est une non-régression d'`AboveUI` et de l'image figée, pas du chemin 2D `BelowUI` (R2).
+- `Renderer2DComponent` est une couche 2D en espace écran (`SpriteBatch.Begin` sans matrice de transformation, `Renderer2DComponent.cs:142-147`), utilisée comme trace ou HUD par 18 démos (par exemple `CutsceneCameraShotDemo.cs:194-213`, `AnimationBlendDemo.Hud.cs:22-98`, `CutsceneManualClockDemo`) et par `NavigationDebugDraw2D` (R1). Aucune démo ne montre un voile `BelowUI` sous une caméra en perspective ; l'aperçu des cutscenes de l'éditeur dessine son propre voile (`CasaEngine.Editor/Runtime/Overlays/CutsceneScreenFadeOverlay.cs`), pas celui-ci.
 
 ## Équivalent moderne
 
@@ -70,6 +82,10 @@ Les trois moteurs dessinent un fondu de caméra comme une **passe d'écran** de 
 Ce que le moteur fait donc : le voile `BelowUI` d'une vue sans caméra 2D est une **surcouche d'écran de la vue**, dessinée dans un repère qui couvre le rectangle de la vue, à une place fixe du rendu de la vue (après la scène, avant l'interface). On ne reproduit ni une primitive de la plateforme d'origine ni un rectangle du monde. Aucun contournement n'est demandé au jeu : il garde `ScreenEffectService` et `ScreenEffectLayer.BelowUI` tels quels.
 
 **Écart assumé (O2)** : sous une caméra 2D, le voile garde son chemin d'aujourd'hui (quad du monde à la passe 750, dans la file des sprites) pour rester identique au pixel ; il y est donc sous les particules, les lignes 3D, les reflets d'objectif et `Renderer2DComponent`, et dans la cible HDR en `LinearHdr`. L'unification des deux chemins est un chantier à part, à décider sur les captures de T0.1.
+
+**Écart assumé (O1, R1)** : sous une caméra qui n'est pas 2D, le voile `BelowUI` couvre ce que la file de `Renderer2DComponent` dessine (API 2D immédiate de bas niveau, pas l'interface du moteur), alors que sous une caméra 2D cette file passe au-dessus du voile. `BelowUI` veut dire « sous le système d'interface » (`UIView`) : un HUD qui doit rester au-dessus d'un fondu passe par `UIView`, comme un canvas de HUD trié au-dessus d'un canvas de fondu (Unity) ou un `CanvasLayer` d'indice plus haut (Godot). Ce qu'un jeu dessine après le pipeline (par exemple `Demo.PostDraw` des démos) n'est voilé dans aucun cas.
+
+**Limite (R3)** : la place « après le tonemap » ne vaut que pour un pipeline de vue qui sépare la scène de l'interface (`IScenePhaseViewPipeline`, `SupportsScenePhase`, `RenderPipeline.cs:1135-1136`). Les vues de l'éditeur (`OverlayViewPipeline`, qui ne l'implémente pas) composent leur interface dans la cible HDR en `LinearHdr` : le voile y est tonemappé comme leur interface, et il passe au-dessus de la grille et des gizmos (`OverlayViewPipeline.RenderUIOverlay`, `:154-162`), comme le voile `AboveUI` aujourd'hui.
 
 ## Options
 
@@ -111,7 +127,7 @@ Calculer un quad du monde collé au plan proche de la caméra. Il dépend du pla
 
 - Le voile couvre `Renderer2DComponent` sous une caméra qui n'est pas 2D (O1). L'image figée (ADR-0086) reste dessinée après l'interface, au-dessus du voile `BelowUI`, comme aujourd'hui.
 - Profondeur : aucun test (`ignoresDepth: true`, comme aujourd'hui) ; en HDR la profondeur de la scène n'est pas dans la destination.
-- Couleur : le repère d'écran pose `LinearColorActive = false` sur l'environnement du cadre, car la destination est en couleurs d'affichage à ce point (à confirmer par la mesure de T0.1 ; O5 pour `AboveUI`).
+- Couleur : quand la vue passe par la cible HDR **et** que son pipeline sépare la scène de l'interface (`Compose` après le tonemap), la destination est en couleurs d'affichage : le repère d'écran pose `LinearColorActive = false` sur l'environnement du cadre. Quand le pipeline ne sépare pas la scène (`OverlayViewPipeline`, R3), `Compose` tourne dans la cible HDR : le cadre garde `LinearColorActive` tel quel, sinon la couleur serait décodée deux fois. Le composant ne voit pas lui-même quel cas s'applique ; la façon de le savoir (par exemple une information posée sur le cadre par `RenderPipeline`) est fixée en T1.2 après lecture et écrite dans l'ADR. À confirmer par la mesure de T0.1 (protocole R4) ; O5 pour `AboveUI`.
 
 ### Repère, zone, ciseau
 
@@ -119,7 +135,7 @@ Calculer un quad du monde collé au plan proche de la caméra. Il dépend du pla
 - Volet : `GetCoveredArea(largeur, hauteur, …)` sur cette taille ; la bande touche le bord demandé de la vue, arrondie au pixel comme aujourd'hui. Image (`SetOverlayPicture`) : étirée sur la zone couverte, comme aujourd'hui.
 - Ciseau : le ciseau du périphérique au moment du dessin, comme `AboveUI` (`Draw`, `:194-196`).
 - Vue à cible propre (résolution virtuelle à tampon, ADR-0087) : le voile couvre la cible à la taille virtuelle, le présentateur l'agrandit ; les bandes autour de l'image ne sont pas couvertes (comme la portée `View` d'ADR-0294).
-- Plusieurs vues : seule la **vue active** reçoit le voile (O3), comme `AboveUI` et la limite écrite (`screen-effects.md:275-276`).
+- Plusieurs vues : seule la **vue active** reçoit le voile (O3), comme `AboveUI` et la limite écrite (`screen-effects.md:275-276`) ; une vue non active n'est pas voilée, et le voile ne déborde pas du rectangle de la vue active (R6).
 
 ### API (additive, nom définitif fixé par l'ADR-0364, O4)
 
@@ -131,17 +147,20 @@ Calculer un quad du monde collé au plan proche de la caméra. Il dépend du pla
 ### Allocation
 
 - Inscription et désinscription : ajout ou retrait dans une liste préallouée, une fois par changement d'état, jamais par image. `Compose` et le dessin du voile n'allouent pas (boucle `for`, `RenderFrame` est une `readonly struct`, aucune closure).
+- Mesure (R5) : le `Flush` du renderer de sprites demande un `GraphicsDevice`. Les tests sans périphérique mesurent l'inscription, `Compose` avec une surcouche inscrite et `SubmitOverlay` avec une texture explicite (patron de `ScreenEffectComponentViewSizeTests`) ; la démo mesure `GC.GetAllocatedBytesForCurrentThread` autour de N images avec le voile actif, et écrit le résultat dans son rapport.
 
 ## Décisions verrouillées
 
-À verrouiller par l'approbation (aucune décision prise à ce jour).
+Verrouillées par l'approbation du coordinateur du 2026-12-23 (SCREEN-EFFECT-BELOWUI-PV), réserves R1 à R7 appliquées, O1 à O6 à leur recommandation.
 
 | Réf | Décision |
 |---|---|
-| D1 | Option A : une phase de surcouches d'écran avant l'interface dans `DefaultUICompositionService.Compose`, atteinte par les trois pipelines de vue. |
-| D2 | Sous une caméra qui n'est pas 2D, le voile `BelowUI` est dessiné dans cette phase, en espace écran, sur le rectangle de la vue active, après le tonemap en HDR ; `Update` ne le met plus en file. |
-| D3 | Sous une caméra 2D, le chemin d'aujourd'hui est gardé tel quel ; l'identité au pixel est prouvée par captures. |
-| D4 | Aucune allocation par image ; API additive ; aucun format d'asset ni service modifié. |
+| D1 | Option A : une phase de surcouches d'écran avant l'interface dans `DefaultUICompositionService.Compose`, atteinte par les trois pipelines de vue ; interface `IPreUIOverlay` et liste à part (O4). |
+| D2 | Sous une caméra qui n'est pas 2D, le voile `BelowUI` est dessiné dans cette phase, en espace écran, sur le rectangle de la vue active seulement (O3), après le tonemap en HDR pour un pipeline à phase de scène (R3) ; `Update` ne le met plus en file. La file de `Renderer2DComponent` passe sous le voile dans ce cas (O1, R1). |
+| D3 | Sous une caméra 2D, le chemin d'aujourd'hui est gardé tel quel (O2) ; l'identité au pixel est prouvée par `TileMapDemo` et l'état `ortho2d` (R2). |
+| D4 | Aucune allocation par image (mesure R5) ; API additive ; aucun format d'asset ni service modifié. |
+| D5 | `AboveUI` n'est corrigé que si le protocole de R4 mesure un écart (O5) ; il partage alors la fonction de dessin, avec un test par couche. |
+| D6 | Démo nouvelle sur `main` (O6). |
 
 ## Règles d'exécution pour l'agent
 
@@ -182,13 +201,14 @@ Calculer un quad du monde collé au plan proche de la caméra. Il dépend du pla
 - Fichiers : `CasaEngine.Demos/Demos/ScreenEffectCoverageDemo.cs` (nouveau), son inscription dans la liste des démos (fichier lu au lancement de la tâche), `docs/engine/demos-main-menu.md` (variable d'automatisation), le fichier de configuration des entrées des démos si la démo a des touches (`DemoInputConfigurationTests`).
 - Étapes :
   1. Initialiser les sous-modules `MGUI` et `NvgSharp` du worktree aux commits pointés ; build des deux solutions.
-  2. Scène : un sol et quelques maillages placés de part et d'autre du plan z = 0, un émetteur de particules, quelques lignes 3D (`Line3dRendererComponent`), un texte `Renderer2DComponent`, une étiquette d'interface MGUI dans un coin ; un reflet d'objectif seulement si une démo existante en fournit les assets (sinon l'ordre par rapport aux reflets est prouvé par la lecture et par T1.1, et c'est écrit).
+  2. Scène : un sol et quelques maillages placés de part et d'autre du plan z = 0, un émetteur de particules, quelques lignes 3D (`Line3dRendererComponent`), une trace en haut à gauche par la file de `Renderer2DComponent` (`DrawSprite` ou `DrawText`, R1), une trace dessinée dans `PostDraw` (après le pipeline), une étiquette d'interface dans un coin ; un reflet d'objectif seulement si une démo existante en fournit les assets (sinon l'ordre par rapport aux reflets est prouvé par la lecture et par T1.1, et c'est écrit).
   3. États choisis par `CASAENGINE_SCREEN_EFFECT_COVERAGE=<caméra>:<effet>`, sans touche nécessaire :
      - caméras : `front` (œil (0 ; 2,6 ; 7), cible (0 ; 0,9 ; 0), 45° vertical) ; `turned` (même œil, regard le long de +x : le plan z = 0 vu par la tranche) ; `behind` (œil derrière le plan, regard vers −z) ; `far` (œil à une distance où le rectangle du plan ne remplit plus la vue) ; `ortho2d` (caméra `Camera2dComponent`) ; `split` (deux vues côte à côte, la vue active à gauche, en perspective) ; `buffered` (vue à cible propre de résolution virtuelle, ADR-0087, si une démo peut la poser par le code ; sinon le cas est couvert par T1.2 seulement, et c'est écrit) ;
-     - effets : `none` ; `fade` (noir, alpha 128, `AlphaBlend`) ; `flash` (blanc, `Additive`) ; `wipe` (noir opaque, bord gauche, couverture 0,5) ; tous posés par `SetOverlay` ou `StartFadeFrames` à 0 image (aucune rampe en cours au moment de la capture).
-  4. Relevé de pixels sur le modèle de `FrozenFrameDemo` (`CASAENGINE_DEMO_PIXELS_PATH`) : lecture du back buffer à l'image de capture ; rapport avec la part de la vue (grille de points, par exemple 16 × 12) qui porte la couleur attendue du voile, la valeur lue sur des repères nommés (coins, centre, particule, ligne 3D, texte `Renderer2DComponent`, étiquette MGUI), et une empreinte SHA-256 des pixels bruts de la vue (pour l'identité de T1.3) ; PNG de la vue.
-  5. Captures sur cette branche, moteur inchangé, pour chaque état, en `Legacy` et en `LinearHdr` (`CASAENGINE_DEMO_COLOR_PIPELINE`) pour `front`, `ortho2d` et `split`. Captures de référence des démos 2D existantes : `FrozenFrameDemo` (rapport et PNG) et `TileMapDemo` avec `CASAENGINE_TILEMAP_FADE_SMOKE_LAYER=BelowUI` après la fin de la rampe.
-  6. Écrire dans ce plan, sous « Mesures de T0.1 » : la couverture par pose ; ce qui passe au-dessus du voile (particules, lignes, reflets, texte 2D, MGUI) ; la vue qui reçoit le voile en `split` ; la couleur du voile en `LinearHdr` (dans la cible HDR, `BelowUI`) et celle d'`AboveUI` en `LinearHdr` sans caméra 2D (O5) ; la taille passée à `AboveUI` en `split`.
+     - effets : `none` ; `fade` (noir, alpha 128, `AlphaBlend`) ; `flash` (blanc, `Additive`) ; `wipe` (noir opaque, bord gauche, couverture 0,5) ; `tint` (128, 64, 192, alpha 255, `AlphaBlend`, R4) en `BelowUI` ; `tintabove` (le même en `AboveUI`, R4) ; tous posés par `SetOverlay` ou `StartFadeFrames` à 0 image (aucune rampe en cours au moment de la capture).
+     - bloom : `CASAENGINE_SCREEN_EFFECT_COVERAGE_BLOOM=1` active le bloom de l'environnement du monde (en `LinearHdr`), pour mesurer l'effet du bloom sur `flash` (R4).
+  4. Relevé de pixels sur le modèle de `FrozenFrameDemo` (`CASAENGINE_DEMO_PIXELS_PATH`) : lecture du back buffer à l'image de capture ; rapport avec la part de la vue (grille de points, par exemple 16 × 12) qui porte la couleur attendue du voile, la valeur lue sur des repères nommés (coins, centre, particule, ligne 3D, trace en file de `Renderer2DComponent` en haut à gauche, trace de `PostDraw`, étiquette d'interface, et en `split` un repère dans la vue non active, R6), une empreinte SHA-256 des pixels bruts de la vue (pour l'identité de T1.3), et les octets alloués par le thread de jeu sur N images avec le voile actif (`GC.GetAllocatedBytesForCurrentThread`, R5) ; PNG de la vue.
+  5. Captures sur cette branche, moteur inchangé, pour chaque état, en `Legacy` et en `LinearHdr` (`CASAENGINE_DEMO_COLOR_PIPELINE`) pour `front`, `ortho2d` et `split` (et `tint`, `tintabove` sous `front` et `ortho2d` dans les deux pipelines, `flash` avec bloom sous `front`). Captures de référence : `TileMapDemo` avec `CASAENGINE_TILEMAP_FADE_SMOKE_LAYER=BelowUI` après la fin de la rampe (référence 2D `BelowUI`, R2) ; `FrozenFrameDemo` (rapport et PNG, non-régression d'`AboveUI` et de l'image figée seulement).
+  6. Écrire dans ce plan, sous « Mesures de T0.1 » : la couverture par pose ; ce qui passe au-dessus du voile (particules, lignes, reflets, trace en file, trace de `PostDraw`, interface) ; la vue qui reçoit le voile en `split` ; la couleur de `tint` en `LinearHdr` contre `Legacy`, en `BelowUI` (dans la cible HDR) et en `AboveUI` sans caméra 2D (O5) ; l'effet du bloom sur `flash` ; la taille passée à `AboveUI` en `split`.
 - Validation : build des deux solutions ; la démo démarre par `CASAENGINE_START_DEMO="Screen effect coverage demo"` et s'arrête seule après la capture ; rapports et PNG écrits ; aucune entrée synthétique.
 - Commit : `feat(demos): add a screen effect coverage demo and measure the below-UI veil`
 
@@ -207,7 +227,7 @@ Calculer un quad du monde collé au plan proche de la caméra. Il dépend du pla
 
 - Objectif : enregistrer D1 à D4 et les réponses aux points ouverts.
 - Fichiers : `docs/decisions/0364-the-below-ui-screen-veil-draws-in-screen-space.md` (titre définitif à l'écriture), `docs/decisions/README.md`.
-- Étapes : skill `adr` ; contexte (faits de « État vérifié » et mesures de T0.1) ; décision (phase avant l'interface, chemin par type de caméra, repère et zone sur le rectangle de la vue, vue active, couleurs d'affichage) ; conséquences (écart 2D, `Renderer2DComponent` voilé sous une caméra qui n'est pas 2D, image figée au-dessus) ; « See also » ADR-0033, ADR-0034, ADR-0172, ADR-0288. Statut `Proposed`.
+- Étapes : skill `adr` ; contexte (faits de « État vérifié » et mesures de T0.1) ; décision (phase avant l'interface, chemin par type de caméra, repère et zone sur le rectangle de la vue, vue active, couleurs d'affichage pour un pipeline à phase de scène) ; conséquences (écart 2D ; file de `Renderer2DComponent` voilée sous une caméra qui n'est pas 2D, un HUD au-dessus d'un fondu passe par `UIView` ; ce qui est dessiné après le pipeline n'est pas voilé ; vues de l'éditeur : voile tonemappé avec leur interface en `LinearHdr` et au-dessus de la grille et des gizmos, R3 ; image figée au-dessus) ; « See also » ADR-0033, ADR-0034, ADR-0172, ADR-0288. Statut `Proposed`.
 - Validation : `bash Tools/check-docs.sh --strict`.
 - Commit : `docs(decisions): record the screen-space below-UI veil (ADR-0364)`
 
@@ -230,8 +250,8 @@ Calculer un quad du monde collé au plan proche de la caméra. Il dépend du pla
 - Fichiers : `CasaEngine/Framework/Application/Components/ScreenEffectComponent.cs`, tests de `CasaEngine.Tests/Rendering/ScreenEffects/`.
 - Étapes :
   1. `Update` : en `BelowUI`, si la caméra de la vue active est une `Camera2dComponent`, chemin d'aujourd'hui inchangé ; sinon, aucune mise en file, inscription comme surcouche avant l'interface sur la vue active (même logique que `UpdateAboveUIRegistration`, désinscription au changement de couche, d'état, de caméra ou de vue, et dans `Dispose`).
-  2. Dessin avant l'interface : taille = rectangle de la vue ; quad soumis par `SubmitOverlay` (centre à l'origine), renderer vidé tout de suite avec `ResolveScreenSpaceFrame` à cette taille et `LinearColorActive = false` ; ciseau du périphérique ; rien si la caméra de la vue est devenue 2D.
-  3. Tests : inscription exactement quand `BelowUI` ∧ `Active` ∧ caméra non 2D, sur la vue active seulement ; aucune mise en file dans ce cas ; volet de chaque bord : les coins de la zone couverte tombent sur les bords attendus de l'espace de découpe pour une vue 960 × 672 et pour un rectangle de vue partagée ; image étirée sur la zone ; `LinearColorActive` faux dans le cadre d'écran ; aucune allocation sur un `Update` et un dessin d'un voile actif ; T0.2 (2) réécrit pour le nouveau contrat ; T0.2 (1) inchangé et vert.
+  2. Dessin avant l'interface : taille = rectangle de la vue ; quad soumis par `SubmitOverlay` (centre à l'origine), renderer vidé tout de suite avec `ResolveScreenSpaceFrame` à cette taille, `LinearColorActive` faux quand `Compose` tourne après le tonemap et gardé sinon (R3) ; ciseau du périphérique ; rien si la caméra de la vue est devenue 2D. Si T0.1 mesure un écart d'`AboveUI` (O5), la même fonction de dessin sert les deux couches.
+  3. Tests sans périphérique (R5) : inscription exactement quand `BelowUI` ∧ `Active` ∧ caméra non 2D, sur la vue active seulement ; aucune mise en file dans ce cas ; volet de chaque bord : les coins de la zone couverte tombent sur les bords attendus de l'espace de découpe pour une vue 960 × 672 et pour un rectangle de vue partagée ; image étirée sur la zone ; `LinearColorActive` du cadre d'écran dans les deux cas de R3 ; aucune allocation sur l'inscription, `Compose` et `SubmitOverlay` avec une texture explicite ; T0.2 (2) réécrit pour le nouveau contrat ; T0.2 (1) inchangé et vert ; un test par couche si O5 s'applique.
 - Validation : build des deux solutions ; tests filtrés puis suite complète.
 - Commit : `fix(screen-effects): draw the below-UI veil in screen space under any camera`
 
@@ -241,8 +261,8 @@ Calculer un quad du monde collé au plan proche de la caméra. Il dépend du pla
 - Fichiers : ce plan (« Mesures de T1.3 »).
 - Étapes :
   1. Rejouer toutes les captures de T0.1 sur le moteur de T1.2.
-  2. Sous chaque pose en perspective (`front`, `turned`, `behind`, `far`, `split` vue active) : 100 % des points de la grille portent la couleur attendue ; particules, lignes 3D et texte `Renderer2DComponent` sous le voile ; étiquette MGUI au-dessus ; volet sur la moitié gauche exacte de la vue ; en `LinearHdr`, couleur du voile égale à celle de `Legacy` (tolérance écrite).
-  3. `ortho2d` (Legacy et LinearHdr), `FrozenFrameDemo`, `TileMapDemo` : empreintes de pixels et rapports **identiques** à ceux de T0.1. Un écart arrête la tâche en ⚠️.
+  2. Sous chaque pose en perspective (`front`, `turned`, `behind`, `far`, `split` vue active) : 100 % des points de la grille portent la couleur attendue ; particules, lignes 3D et trace en file de `Renderer2DComponent` (en haut à gauche) sous le voile ; trace de `PostDraw` et étiquette d'interface au-dessus ; volet sur la moitié gauche exacte de la vue ; en `split`, la vue non active n'est pas voilée et le voile ne déborde pas sur elle (R6) ; en `LinearHdr`, couleur de `tint` égale à celle de `Legacy` (tolérance écrite, R4) ; `flash` avec bloom : pas de halo du voile ; octets alloués par image : 0 sur la mesure de la démo (R5).
+  3. `ortho2d` (Legacy et LinearHdr) et `TileMapDemo` (`BelowUI`) : empreintes de pixels et rapports **identiques** à ceux de T0.1 (R2). Un écart arrête la tâche en ⚠️. `FrozenFrameDemo` : rapport `PASS` et PNG identiques (non-régression d'`AboveUI` et de l'image figée ; un écart n'est admis que s'il vient de O5 et est écrit).
 - Validation : rapports et empreintes comparés, résultat écrit ; aucune entrée synthétique.
 - Commit : `test(screen-effects): measure below-UI veil coverage after the fix`
 
@@ -271,15 +291,15 @@ Calculer un quad du monde collé au plan proche de la caméra. Il dépend du pla
 
 ## Points ouverts
 
-À trancher à l'approbation. Chacun a une recommandation.
+O1 à O6 sont retenus à leur recommandation par l'approbation du coordinateur du 2026-12-23 (SCREEN-EFFECT-BELOWUI-PV), O1 avec le fait corrigé de R1 et sa précision, O5 seulement si le protocole de R4 mesure un écart.
 
-| Réf | Sujet | Recommandation | Tâche concernée |
+| Réf | Sujet | Recommandation (retenue) | Tâche concernée |
 |---|---|---|---|
-| O1 | Point d'insertion : avant l'interface dans `Compose` (option A, le voile couvre `Renderer2DComponent`) ou renderer d'écran avant `Renderer2DComponent` (option B, le voile reste sous le texte 2D, comme dans le chemin 2D). | **A.** Le besoin est « après la scène, avant l'interface » ; A connaît la vue, couvre les trois pipelines par construction et tombe après le tonemap. Le seul usage de `Renderer2DComponent` dans le dépôt est un texte de la démo du pipeline de couleur (`ColorPipelineDemo.cs:546`) ; l'écart est écrit dans l'ADR. | T0.3, T1.1, T1.2 |
-| O2 | Chemin 2D : le garder tel quel (identité au pixel exigée) ou le passer lui aussi en espace écran (un seul chemin, mais le voile passerait au-dessus des particules, des lignes, du texte 2D et des sprites de la passe `UI` = 1000, et sortirait de la cible HDR). | **Le garder** dans ce chantier ; décider de l'unification dans un chantier à part, sur les captures de T0.1, avec l'accord de l'auteur sur chaque différence d'image. | T1.2, T1.3 |
+| O1 | Point d'insertion : avant l'interface dans `Compose` (option A, le voile couvre `Renderer2DComponent`) ou renderer d'écran avant `Renderer2DComponent` (option B, le voile reste sous le texte 2D, comme dans le chemin 2D). | **A.** Le besoin est « après la scène, avant l'interface » ; A connaît la vue, couvre les trois pipelines par construction et tombe après le tonemap pour un pipeline à phase de scène (R3). La file de `Renderer2DComponent` est utilisée par `ColorPipelineDemo.cs:546` et `NavigationDebugDraw2D` ; les traces des autres démos sont dessinées après le pipeline (précision de R1) ; l'écart est écrit dans l'ADR : un HUD au-dessus d'un fondu passe par `UIView`. B se rejette sur sa complexité (accroche par type de renderer dans deux boucles de vidage). | T0.3, T1.1, T1.2 |
+| O2 | Chemin 2D : le garder tel quel (identité au pixel exigée) ou le passer lui aussi en espace écran (un seul chemin, mais le voile passerait au-dessus des particules, des lignes, du texte 2D et des sprites de la passe `UI` = 1000, et sortirait de la cible HDR). | **Le garder** dans ce chantier, identité prouvée par `TileMapDemo` et `ortho2d` (R2) ; décider de l'unification dans un chantier à part, sur les captures de T0.1, avec l'accord de l'auteur sur chaque différence d'image. | T1.2, T1.3 |
 | O3 | Vues multiples : voile sur la vue active seulement, ou sur chaque vue. | **Vue active seulement**, comme `AboveUI` et la limite écrite ; un voile par vue (comme `SetManualCameraFade` par caméra de joueur) demanderait un état par vue dans le service, hors périmètre. | T1.2 |
 | O4 | Forme de l'API : interface `IPreUIOverlay` et liste à part, ou paramètre de phase sur l'inscription existante. | **Interface et liste à part**, symétriques de `IPostUIOverlay` : additif, aucun appelant existant touché ; nom définitif dans l'ADR-0364. | T0.3, T1.1 |
-| O5 | `AboveUI` sans caméra 2D : il prend la taille de l'écran et non celle de la vue, et garde `LinearColorActive` en HDR (lu, à mesurer en T0.1). Le corriger ici ? | **Oui si T0.1 mesure un écart** : même fonction de dessin, même repère ; sinon ne rien changer. Un écart mesuré est corrigé dans T1.2 avec un test, et écrit dans l'ADR. | T0.1, T1.2 |
+| O5 | `AboveUI` sans caméra 2D : il prend la taille de l'écran et non celle de la vue, et garde `LinearColorActive` en HDR (lu, à mesurer en T0.1). Le corriger ici ? | **Oui si T0.1 mesure un écart** avec le protocole de R4 (teinte intermédiaire) : même fonction de dessin, même repère, un test par couche ; sinon ne rien changer. Un écart mesuré est corrigé dans T1.2 et écrit dans l'ADR. | T0.1, T1.2 |
 | O6 | Démo : nouvelle démo dédiée ou état ajouté à la démo du directeur à horloge du jeu (branche `chantier/screen-fade-game-clock`, pas encore dans `main`). | **Nouvelle démo** sur `main` : elle ne dépend pas de l'autre branche, et la démo de l'autre branche (T1.5) en profitera après fusion. | T0.1 |
 
 ## Ordre de fusion
@@ -288,6 +308,7 @@ Calculer un quad du monde collé au plan proche de la caméra. Il dépend du pla
 2. Puis `main` fusionné dans `chantier/screen-fade-game-clock` (commit de fusion) ; ses tâches T1.5 (démo du flash `BelowUI` sous caméra en perspective) et T1.6 (recette) sont débloquées (son O11) et faites sur cette base ; puis cette branche dans `main`.
 - Recouvrement attendu, textuel seulement : `docs/engine/screen-effects.md`, `docs/decisions/README.md` (ADR-0361 et ADR-0364), `docs/tasks/README.md`. Le code ne se recoupe pas : l'autre branche touche `ScreenEffectService`, le directeur et la fabrique de coroutines ; celle-ci `ScreenEffectComponent`, `RenderView` et `DefaultUICompositionService`.
 - L'ordre inverse est possible mais laisserait les T1.5 et T1.6 de l'autre branche bloquées dans `main` : non recommandé.
+- Conséquence pour T1.5 de l'autre branche : sa trace est dessinée dans `PostDraw` (`CutsceneManualClockDemo.cs:235-262`), après le pipeline : elle reste au-dessus du voile (précision de R1). Une trace passée par la file de `Renderer2DComponent` serait voilée sous sa caméra en perspective ; sa recette doit le prévoir.
 
 ## Hors périmètre
 
@@ -297,3 +318,4 @@ Calculer un quad du monde collé au plan proche de la caméra. Il dépend du pla
 - Une pile d'effets d'écran ; un volet en diagonale, au milieu ou par masque (ADR-0172, limites écrites).
 - L'aperçu des cutscenes de l'éditeur, qui dessine son propre voile.
 - Le fondu au pas d'une horloge du jeu (branche `chantier/screen-fade-game-clock`, ADR-0361).
+- Le fondu du son couplé au voile (option des fondus de caméra d'Unreal) : aucune des deux branches n'y touche (R7).
