@@ -46,6 +46,15 @@ Un changement de mode SHALL s'appliquer aux voix déjà en cours, sans les relan
 - **WHEN** le même changement est rendu par blocs de 128 puis de 1024 trames
 - **THEN** le fondu a la même durée dans les deux cas
 
+### Requirement: Éditeur
+
+Dans l'éditeur, ouvrir un projet ou arrêter une session de Play SHALL remettre la sortie en stéréo.
+
+#### Scenario: Arrêt du Play
+
+- **WHEN** un jeu joué dans l'éditeur a mis la sortie en mono et que la session s'arrête
+- **THEN** l'aperçu d'un son dans l'éditeur sort en stéréo
+
 ### Requirement: Backend sans mixeur
 
 Sous un backend sans mixeur final, le mode SHALL être accepté sans effet et sans erreur, et le moteur SHALL l'écrire dans le journal.

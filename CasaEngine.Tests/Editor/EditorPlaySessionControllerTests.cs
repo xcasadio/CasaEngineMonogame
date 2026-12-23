@@ -4,9 +4,12 @@ using CasaEngine.Editor.PlayMode;
 using CasaEngine.EditorServices;
 using CasaEngine.EditorServices.PlayMode;
 using CasaEngine.Framework.Application;
+using CasaEngine.Framework.Application.Components;
+using CasaEngine.Framework.Audio;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Tests.Application;
+using CasaEngine.Tests.Audio;
 using Xunit;
 using World = CasaEngine.Framework.Scene.World.World;
 
@@ -91,6 +94,24 @@ public class EditorPlaySessionControllerTests
 
         Assert.False(session.EditWorld.IsAsleep);
         Assert.True(session.Entity.IsActiveInWorld);
+    }
+
+    [Fact]
+    public void StoppingASession_GivesTheAudioOutputBackInStereo()
+    {
+        var session = new Session();
+        using var service = new AudioService(new FakeAudioBackend());
+        var audioSystem = (AudioSystemComponent)RuntimeHelpers.GetUninitializedObject(typeof(AudioSystemComponent));
+        typeof(AudioSystemComponent).GetField("<Service>k__BackingField", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .SetValue(audioSystem, service);
+        typeof(CasaEngineGame).GetField("<AudioSystemComponent>k__BackingField", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .SetValue(session.Game, audioSystem);
+        session.Controller.StartSession();
+        service.OutputMode = AudioOutputMode.Mono;
+
+        session.Controller.StopSession();
+
+        Assert.Equal(AudioOutputMode.Stereo, service.OutputMode);
     }
 
     // ---- the worlds to clear when the editor closes ----

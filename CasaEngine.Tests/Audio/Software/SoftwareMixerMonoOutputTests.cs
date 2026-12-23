@@ -107,6 +107,42 @@ public class SoftwareMixerMonoOutputTests
     }
 
     [Fact]
+    public void Stereo_ByDefault_IsTheClipItself_SampleForSample()
+    {
+        var output = Render(Playing(Music()), 4800);
+
+        for (var i = 0; i < 4800; i++)
+        {
+            Assert.Equal((short)(12000 * Math.Sin(i * 0.05)) / 32768f, output[i * 2]);
+            Assert.Equal((short)(9000 * Math.Sin(i * 0.031)) / 32768f, output[(i * 2) + 1]);
+        }
+    }
+
+    [Fact]
+    public void TheFold_RunsBeforeTheCountOfOversAndTheOutputMeter()
+    {
+        // Two voices at 0.95 on the left only: 1.9 on the left in stereo, 0.95 on both sides once folded.
+        var clip = Stereo(_ => 31130, _ => 0, 9600);
+        var mixer = Playing(clip);
+        Assert.True(mixer.TryStartResidentVoice(1, 1, clip, AudioVoiceParameters.Default));
+        var cursor = new AudioMeterCursor();
+        Render(mixer, 960);
+        mixer.ReadLevels(ref cursor, Span<AudioLevel>.Empty, out var stereo);
+        Assert.True(stereo.Overs > 0);
+        Assert.Equal(0f, stereo.PeakRight);
+
+        Assert.True(mixer.TrySetMonoOutput(true));
+        Render(mixer, 480);
+        mixer.ReadLevels(ref cursor, Span<AudioLevel>.Empty, out _);
+        Render(mixer, 960);
+        mixer.ReadLevels(ref cursor, Span<AudioLevel>.Empty, out var mono);
+
+        Assert.Equal(0, mono.Overs);
+        Assert.Equal(0.95f, mono.PeakLeft, 1e-3f);
+        Assert.Equal(mono.PeakLeft, mono.PeakRight);
+    }
+
+    [Fact]
     public void TheFade_LastsTenMilliseconds_AndIsTheSameForAnyBlockSize()
     {
         var small = Playing(Stereo(_ => 26214, _ => 0, 9600));

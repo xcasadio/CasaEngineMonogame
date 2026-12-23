@@ -169,7 +169,7 @@ service.MasterLimiter.CeilingDb = -1f;              // active by default
 
 - **Mix order**: a bus is mixed after all the ones that feed it (its children, the buses that send to it,
   the source of a ducking). Inside the buffer of a bus: insert effects in the order they were added,
-  then own gain, then sends and parent. After `Master`: the limiter, then the
+  then own gain, then sends and parent. After `Master`: the mono fold when it is asked for, the limiter, then the
   hard clip kept as a last resort.
 - **Gains**: the own gain of a bus (`muted ? 0 : volume`) is published as a last value, never
   lost, and ramped over one audio block (10 ms). At most 32 buses; beyond that, a warning and the bus
@@ -200,8 +200,8 @@ service.MasterLimiter.CeilingDb = -1f;              // active by default
   `service.OutputMode = AudioOutputMode.Mono` folds the whole mix for a player with one speaker or
   earphone. Both channels then carry `(left + right) / 2`, taken after the `Master` gain and before
   the limiter. The change applies at once to the sounds being played, with a 10 ms fade. The mode is
-  `Stereo` by default. It is a choice of the player, so no project setting holds it, and opening a
-  project gives the output back in stereo. The bus meters stay in stereo; the output meter shows the fold.
+  `Stereo` by default. It is a choice of the player, so no project setting holds it, and in the editor
+  opening a project or stopping Play gives the output back in stereo. The bus meters stay in stereo; the output meter shows the fold.
 - **Snapshots**: `CaptureSnapshot` keeps the own volume of each bus and the parameters of the inserted
   effects; `ApplySnapshot` restores the volumes through `FadeBus` and the parameters at once.
   The `Editor` bus, the bus mutes (so the project mute of `Master`) and the limiter are never

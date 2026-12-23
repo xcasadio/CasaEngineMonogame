@@ -128,6 +128,13 @@ public class AudioServiceOutputModeTests
     }
 
     [Fact]
+    public void TheMonoGameBackend_HasNoFinalMix_SoItDoesNotClaimTheCapability()
+    {
+        Assert.False(typeof(IAudioOutputModeBackend).IsAssignableFrom(typeof(MonoGameAudioBackend)));
+        Assert.True(typeof(IAudioOutputModeBackend).IsAssignableFrom(typeof(SoftwareAudioBackend)));
+    }
+
+    [Fact]
     public void AnUnknownMode_IsRefused()
     {
         using var service = new AudioService(new FakeAudioBackend());

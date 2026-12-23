@@ -1,5 +1,6 @@
 using System;
 using CasaEngine.Core.Logging;
+using CasaEngine.Framework.Audio;
 using CasaEngine.Framework.Audio.Mixing;
 using CasaEngine.EditorServices.PlayMode;
 using CasaEngine.Framework.Application;
@@ -76,6 +77,12 @@ internal sealed class EditorPlaySessionController : IEditorPlaySessionController
         {
             if (game != null)
             {
+                // The output mode is a choice of the player: the previews of the editor stay in stereo (ADR-0395).
+                if (game.AudioSystemComponent != null)
+                {
+                    game.AudioSystemComponent.Service.OutputMode = AudioOutputMode.Stereo;
+                }
+
                 game.GameManager.TimeScale = 1f;
                 game.ExecutionPolicy = GameplayExecutionPolicies.EditorPreview;
             }

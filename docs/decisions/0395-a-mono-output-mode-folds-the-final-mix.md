@@ -17,7 +17,7 @@
 - The fold runs after the Master gain and before the count of overs, the Master limiter and the output meter, which then see what the player hears. The buses keep their stereo meters.
 - A change fades over 10 ms, counted in output frames, so it does not depend on the block size. A settled stereo output is not touched.
 - The backend capability is an interface of its own, `IAudioOutputModeBackend`. Without it the value is kept, the output stays in stereo and one throttled line says so, as for the Master limiter.
-- `ProjectAudioSettings.Apply` gives the output back in stereo: the choice made in one game does not stay on the editor. No project key holds the mode, since it belongs to the player.
+- `ProjectAudioSettings.Apply` and the end of a play session of the editor give the output back in stereo: the choice made in one game does not stay on the editor. No project key holds the mode, since it belongs to the player.
 
 ## Consequences
 

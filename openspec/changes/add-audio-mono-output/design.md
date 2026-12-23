@@ -22,7 +22,7 @@ Le mixeur tourne sur le thread audio. Le jeu lui parle par une file de commandes
 
 5. **Une interface de capacité à part.** Nom proposé : `IAudioOutputModeBackend`. Ajouter un membre à `IAudioBusBackend` casserait ses implémentations. Sans la capacité, `AudioService` garde la valeur demandée et écrit une ligne de journal limitée, comme `MasterLimiter` (Q1).
 
-6. **Ouvrir un projet dans l'éditeur remet la sortie en stéréo.** `ProjectAudioSettings.Apply` le fait déjà pour le limiteur : le choix d'un jeu ne reste pas sur l'éditeur.
+6. **Ouvrir un projet ou arrêter le Play dans l'éditeur remet la sortie en stéréo.** `ProjectAudioSettings.Apply` le fait déjà pour le limiteur ; l'arrêt du Play, oublié par le plan et ajouté après la relecture du 2026-12-23, est dans `EditorPlaySessionController.StopSession` : le choix d'un jeu ne reste pas sur l'éditeur.
 
 7. **ADR** : un seul, pour les décisions 1 à 3 et 5. Prendre le premier numéro libre au moment d'écrire : d'autres branches en réservent.
 

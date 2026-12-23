@@ -12,9 +12,9 @@ The usage guide is [../engine/audio.md](../engine/audio.md); the mixer, the soun
 
 | Project | Solution | What it holds |
 |---|---|---|
-| `CasaEngine` | `CasaEngine.MonoGame.sln` | the whole runtime: `Framework/Audio/` (91 files), the asset loaders, `AudioSystemComponent`, `SoundEmitterComponent`, `AudioListenerComponent`, the cutscene sound actions |
+| `CasaEngine` | `CasaEngine.MonoGame.sln` | the whole runtime: `Framework/Audio/` (93 files), the asset loaders, `AudioSystemComponent`, `SoundEmitterComponent`, `AudioListenerComponent`, the cutscene sound actions |
 | `CasaEngine.Demos` | `CasaEngine.MonoGame.sln` | `AudioDemo` (`Demos/AudioDemo.cs`, `AudioDemo.Hud.cs`, `AudioDemo.Stress.cs`) |
-| `CasaEngine.Tests` | test project | `CasaEngine.Tests/Audio/` (108 files, namespaces `CasaEngine.Tests.Audio`, `.Output`, `.Psx`, `.Software`, `.Spatial`) |
+| `CasaEngine.Tests` | test project | `CasaEngine.Tests/Audio/` (111 files, namespaces `CasaEngine.Tests.Audio`, `.Output`, `.Psx`, `.Software`, `.Spatial`) |
 | `CasaEngine.Editor` | `CasaEngine.Editor.MonoGame.sln` | the panels: `Controls/AudioMixerPanel.cs`, `AudioProfilerPanel.cs`, `SoundAssetInspectorPanel.cs`, `Runtime/EditorAudioPreviewPlayer.cs`, `Remote/EditorRemoteSoundCommands.cs` |
 | `CasaEngine.EditorServices` | `CasaEngine.Editor.MonoGame.sln` | `Audio/` : `AudioMixerDocument`, `EditorAudioMixerAssetJsonWriter`, `AudioWaveformBuilder`, `SoundBusChoices`, `AudioMixerEffectCatalog`, `AudioMixerSolo` |
 
