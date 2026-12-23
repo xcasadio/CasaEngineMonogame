@@ -1,3 +1,6 @@
+using System.Globalization;
+using CasaEngine.Core.Logging;
+
 namespace CasaEngine.Framework.Assets.Animations;
 
 /// <summary>
@@ -6,6 +9,9 @@ namespace CasaEngine.Framework.Assets.Animations;
 /// </summary>
 public sealed class DirectionalAnimation2d
 {
+    //  Under this, two durations differ by the noise of their single-precision keys only.
+    private const float DurationToleranceSeconds = 0.0001f;
+
     private readonly Animation2dData[] _animations;
 
     /// <param name="directionalAnimation2dData">The set.</param>
@@ -49,4 +55,30 @@ public sealed class DirectionalAnimation2d
 
     /// <summary>The animation of each direction, in the order of the set.</summary>
     public IReadOnlyList<Animation2dData> Animations => _animations;
+
+    /// <summary>
+    /// Warns, once for each set loaded, about every direction that does not last as long as the first one or does not play the
+    /// same way: the first direction decides, so the others are cut or held on their last image.
+    /// </summary>
+    internal void ReportTimingDifferences()
+    {
+        if (DirectionalAnimation2dData.TimingDifferencesReported)
+        {
+            return;
+        }
+
+        DirectionalAnimation2dData.TimingDifferencesReported = true;
+        var lead = _animations[0];
+        var leadDuration = lead.GetDurationSeconds();
+        for (var index = 1; index < _animations.Length; index++)
+        {
+            var animation = _animations[index];
+            var duration = animation.GetDurationSeconds();
+            if (MathF.Abs(duration - leadDuration) > DurationToleranceSeconds || animation.AnimationType != lead.AnimationType)
+            {
+                Logs.WriteWarning(string.Create(CultureInfo.InvariantCulture,
+                    $"Directional animation '{DirectionalAnimation2dData.Name}', direction {index + 1}: '{animation.Name}' lasts {duration:0.###} s ({animation.AnimationType}), but the first direction, '{lead.Name}', lasts {leadDuration:0.###} s ({lead.AnimationType}) and decides."));
+            }
+        }
+    }
 }

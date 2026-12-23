@@ -62,6 +62,11 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
     private readonly List<Guid> _spriteIdsToResolve = new();
     private readonly Dictionary<Animation2d, Animation2dCompositionSampler> _compositionSamplerByAnimation = new();
 
+    //One sampler per direction but the first, which shows the current sampler. They are used while drawing only, raise no event
+    //and own no collision body.
+    private readonly Dictionary<DirectionalAnimation2d, Animation2dCompositionSampler[]> _viewSamplersByDirectionalAnimation = new();
+    private Animation2dCompositionSampler[] _currentViewSamplers;
+
     private AssetContentManager _assetContentManager;
     private IPhysicsWorld _physicsWorldContext;
     private SpriteRendererComponent _spriteRenderer;
@@ -204,6 +209,7 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
 
         CurrentAnimation = anim;
         CurrentDirectionalAnimation = directionalAnimation;
+        _currentViewSamplers = directionalAnimation != null ? _viewSamplersByDirectionalAnimation.GetValueOrDefault(directionalAnimation) : null;
         CurrentAnimation.Reset();
         _compositionSamplerByAnimation.TryGetValue(CurrentAnimation, out _currentCompositionSampler);
         _currentCompositionSampler?.Reset();
@@ -266,6 +272,8 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
         _directionalAnimations.Clear();
         _compositionSamplerByAnimation.Clear();
         _currentCompositionSampler = null;
+        _viewSamplersByDirectionalAnimation.Clear();
+        _currentViewSamplers = null;
         //CurrentAnimation is one of the animations just dropped: keeping it would make the
         //SetCurrentAnimation below take its same-name shortcut and leave the sampler unbound.
         CurrentAnimation = null;
@@ -537,7 +545,7 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
     {
         if (CurrentAnimation != null)
         {
-            if (_currentCompositionSampler != null && _currentCompositionSampler.RuntimeState.PartCount > 0)
+            if (_currentCompositionSampler != null)
             {
                 if (_orientationMode == SpriteOrientationMode.Planar)
                 {
@@ -549,6 +557,48 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
                 }
             }
         }
+    }
+
+    /// <summary>
+    /// The parts to draw in the current view: those of the current animation or, for a directional animation, those of the
+    /// direction nearest to the camera of the view, at the same time. Without a view, the first direction.
+    /// </summary>
+    internal Animation2dCompositionRuntimeState SampleDisplayedState()
+    {
+        if (_currentViewSamplers == null || Owner?.World?.CurrentRenderFrame is not { } frame)
+        {
+            return _currentCompositionSampler.RuntimeState;
+        }
+
+        var angle = DirectionalSpriteView.ComputeAngleDegrees(WorldMatrixNoScale, WorldMatrixWithScale.Translation, new ViewBasis(frame.View),
+            frame.Projection, Owner.World.VerticalAxis);
+        var index = DirectionalSpriteView.SelectDirection(CurrentDirectionalAnimation.DirectionalAnimation2dData.Directions, angle);
+        if (index == 0)
+        {
+            return _currentCompositionSampler.RuntimeState;
+        }
+
+        var sampler = _currentViewSamplers[index];
+        var time = ClampToLastImage(sampler, _currentCompositionSampler.CurrentTime);
+        if (sampler.CurrentTime != time)
+        {
+            sampler.Seek(time);
+        }
+
+        return sampler.RuntimeState;
+    }
+
+    //A direction shorter than the first one stays on its last image instead of starting again. A loop never shows the keys set
+    //exactly at its duration, so its last image is the one just before.
+    private static float ClampToLastImage(Animation2dCompositionSampler sampler, float time)
+    {
+        var duration = sampler.DurationSeconds;
+        if (duration <= 0f)
+        {
+            return 0f;
+        }
+
+        return MathF.Min(time, sampler.AnimationType == AnimationType.Loop ? MathF.BitDecrement(duration) : duration);
     }
 
     public void AddAnimation(Animation2d animation2d)
@@ -597,6 +647,15 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
 
         _directionalAnimations.Add(directionalAnimation);
         RegisterCompositionSampler(directionalAnimation.LeadAnimation);
+
+        var viewSamplers = new Animation2dCompositionSampler[directionalAnimation.Animations.Count];
+        for (var index = 1; index < viewSamplers.Length; index++)
+        {
+            viewSamplers[index] = new Animation2dCompositionSampler(Animation2dCompositionAdapter.Create(directionalAnimation.Animations[index]));
+        }
+
+        _viewSamplersByDirectionalAnimation[directionalAnimation] = viewSamplers;
+        directionalAnimation.ReportTimingDifferences();
         if (_assetContentManager != null)
         {
             foreach (var animation in directionalAnimation.Animations)
@@ -688,7 +747,7 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
 
     private void DrawComposedAnimation()
     {
-        var runtimeState = _currentCompositionSampler.RuntimeState;
+        var runtimeState = SampleDisplayedState();
         var position = new Vector2(Position.X, Position.Y);
         var scale = new Vector2(Scale.X, Scale.Y);
 
@@ -745,7 +804,7 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
     /// </summary>
     internal void SubmitOriented(Rectangle scissorRectangle)
     {
-        var runtimeState = _currentCompositionSampler.RuntimeState;
+        var runtimeState = SampleDisplayedState();
         var frame = Owner?.World?.CurrentRenderFrame;
         var plane = SpriteOrientation.ComputePlane(_orientationMode, this, in frame);
         var sortZ = plane.Translation.Z;

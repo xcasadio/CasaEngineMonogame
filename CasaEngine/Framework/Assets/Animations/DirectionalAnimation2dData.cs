@@ -25,6 +25,9 @@ public class DirectionalAnimation2dData : ObjectBase
 
     public List<DirectionalAnimation2dDirection> Directions { get; } = new();
 
+    /// <summary>True once <see cref="DirectionalAnimation2d.ReportTimingDifferences"/> has looked at this set.</summary>
+    internal bool TimingDifferencesReported { get; set; }
+
     /// <summary>
     /// Reads the document. A field that is missing or has the wrong type throws; what the directions say together is checked by
     /// <see cref="CollectErrors"/>, so that the editor can open and repair a set that the runtime refuses.

@@ -9,6 +9,7 @@ using CasaEngine.Framework.Assets.Animations;
 using CasaEngine.Framework.Assets.Sprites;
 using CasaEngine.Framework.Assets.Textures;
 using CasaEngine.Framework.Physics;
+using CasaEngine.Framework.Rendering;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using Microsoft.Xna.Framework;
@@ -46,6 +47,45 @@ public class AnimatedSpriteCollisionTimelineTests
         Assert.Equal(2, firstCycleBodies.Distinct().Count());
         Assert.Equal(firstCycleBodies, secondCycleBodies);
         Assert.Equal(2, CountCachedBodies(component));
+
+        component.Detach();
+    }
+
+    [Fact]
+    public void CollisionBodies_OfADirectionalAnimation_AreThoseOfTheFirstDirection_WhateverTheCamera()
+    {
+        using var physicsWorldContext = new PhysicsWorld(useExternalViewManagement: true);
+        var component = CreateAnimatedSprite(physicsWorldContext, new Animation2dData { Name = "plain" }, out _);
+        var data = new DirectionalAnimation2dData { Name = "walk" };
+        var animations = new Animation2dData[2];
+        for (int index = 0; index < 2; index++)
+        {
+            data.Directions.Add(new DirectionalAnimation2dDirection { AngleDegrees = index * 180f });
+            animations[index] = new Animation2dData { Name = "walk" + index, AnimationType = AnimationType.Loop };
+            animations[index].CollisionKeyframes.Add(BuildKeyframe(0f, new ColliderFixture(new Box()) { Tag = "start" + index }));
+            animations[index].CollisionKeyframes.Add(BuildKeyframe(0.5f, new ColliderFixture(new Box()) { Tag = "hit" + index }));
+            animations[index].Events.Add(new AnimationEventAsset(1f, "End"));
+        }
+
+        component.AddDirectionalAnimation(new DirectionalAnimation2d(data, animations));
+        component.SetCurrentAnimation("walk", true);
+        var world = component.Owner.World;
+
+        foreach (var (elapsed, tag) in new[] { (0.25f, "start0"), (0.5f, "hit0") })
+        {
+            component.Update(elapsed);
+            foreach (float z in new[] { -50f, 50f })
+            {
+                var camera = new Vector3(0f, 0f, z);
+                world.SetCurrentRenderFrame(new RenderFrame(Matrix.CreateLookAt(camera, Vector3.Zero, Vector3.Up),
+                    Matrix.CreatePerspectiveFieldOfView(1f, 1f, 1f, 100f), camera, new Rectangle(0, 0, 8, 8)));
+                bool showsTheFirst = ReferenceEquals(component.CurrentCompositionState, component.SampleDisplayedState());
+                world.SetCurrentRenderFrame(null);
+
+                Assert.Equal(z < 0f, showsTheFirst);
+                Assert.Equal(tag, Assert.Single(GetActiveCollisionBodies(component)).GetFixtureTag(0));
+            }
+        }
 
         component.Detach();
     }
