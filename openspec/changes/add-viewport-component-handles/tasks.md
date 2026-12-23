@@ -97,11 +97,12 @@ E1 désigne le changement `add-spline-asset`. Ses tâches 1.2, 2.1 et 2.3 suffis
   - Validation : build ; tests : rayon, plus proche du pointeur, égalité, derrière la caméra, hors de la vue, vue 2D, Play, aperçu, pilotage, aucune allocation.
   - Commit : `feat(editor): pick viewport handles in screen space`
   > Validation (2026-12-23) : builds sans erreur ; 100 tests réussis dans le dossier `ViewportHandles`, lancés avec C.2.
-- [ ] ⏳ C.2 Ajouter la collecte et le dessin des poignées et des lignes (décision 7).
+- [x] ✅ C.2 Ajouter la collecte et le dessin des poignées et des lignes (décision 7).
   - Dépend de : A.1.
   - Fichiers : `CasaEngine.Editor/Runtime/Overlays/EditorHandleOverlayCollector.cs`, `EditorHandleOverlayRenderer.cs`, `CasaEngine.Tests/Editor/ViewportHandles/HandleOverlayTests.cs`.
   - Validation : build ; tests : sélection d'entité ou de composant, pas de nouvelle collecte sans changement, limite de lignes, marqueurs de taille fixe, aucune allocation sur 120 images stables ; un `[GpuFact]` vérifie que l'état graphique est rendu.
   - Commit : `feat(editor): draw the handles of the selected component`
+  > Validation (2026-12-23) : builds sans erreur ; 100 tests réussis dans le dossier `ViewportHandles`, lancés avec C.1, test graphique compris.
 
 ## D. Asset partagé à sauver
 
