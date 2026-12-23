@@ -33,6 +33,10 @@ public static class ProjectSettingsHelper
         projectSettings.FirstWorldLoaded = rootElement["FirstWorldLoaded"].GetString();
         projectSettings.GameplayDllName = rootElement["GameplayDllName"].GetString();
         projectSettings.GameplayCsprojName = rootElement["GameplayCsprojName"]?.GetString() ?? string.Empty;
+
+        // Absent means no game instance, never the previous project's.
+        projectSettings.GameInstanceClass = rootElement["GameInstanceClass"]?.GetString() ?? string.Empty;
+
         projectSettings.DialogueScreenAsset = rootElement["DialogueScreenAsset"]?.GetString() ?? string.Empty;
         projectSettings.UIInputMapping = rootElement["UIInputMapping"]?.GetString() ?? string.Empty;
         projectSettings.ExternalToolsDirectory = rootElement["ExternalToolsDirectory"]?.GetString() ?? projectSettings.ExternalToolsDirectory;
@@ -176,6 +180,11 @@ public static class ProjectSettingsHelper
         if (!string.IsNullOrWhiteSpace(settings.GameplayCsprojName))
         {
             rootElement["GameplayCsprojName"] = settings.GameplayCsprojName;
+        }
+
+        if (!string.IsNullOrWhiteSpace(settings.GameInstanceClass))
+        {
+            rootElement["GameInstanceClass"] = settings.GameInstanceClass;
         }
 
         if (!string.IsNullOrWhiteSpace(settings.DialogueScreenAsset))

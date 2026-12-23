@@ -55,6 +55,12 @@ public class GameManager
 
     public GameScreenManager ScreenManager { get; }
 
+    /// <summary>The game instance of the running session, or null.</summary>
+    internal GameInstance GameInstance { get; set; }
+
+    /// <summary>What owns the window when the game does not, or null.</summary>
+    internal IGameHost Host { get; set; }
+
     public float TimeScale
     {
         get => _timeScale;

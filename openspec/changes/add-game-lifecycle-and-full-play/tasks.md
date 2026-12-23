@@ -55,17 +55,19 @@ Les tâches 1.1 à 1.5 et 4.1 n'attendent donc aucun autre changement, et E2 les
 
 ## 1. Cycle de vie, runtime
 
-- [ ] ⏳ 1.1 Ajouter `GameInstance`, `GameInstanceContext`, `GameStartMode`, `IGameHost` et `EngineRuntimeContext.GameInstanceFactory` (copiée par `Clone`). Ajouter sur `CasaEngineGame` les propriétés `GameInstance` et `Host`, encore nulles.
+- [x] ✅ 1.1 Ajouter `GameInstance`, `GameInstanceContext`, `GameStartMode`, `IGameHost` et `EngineRuntimeContext.GameInstanceFactory` (copiée par `Clone`). Ajouter sur `CasaEngineGame` les propriétés `GameInstance` et `Host`, encore nulles.
   - Dépend de : rien.
   - Fichiers : quatre nouveaux dans `CasaEngine/Framework/Application/`, `EngineRuntimeContext.cs`, `CasaEngineGame.cs`.
   - Validation : builds ; `CasaEngine.Tests/Application/GameInstanceContextTests.cs` (arguments jamais nuls, copie par `Clone`).
   - Commit : `feat(application): add the game instance contract`
+  > Validation (2026-12-23) : les deux solutions se construisent sans erreur ; `GameInstanceContextTests` : 4 tests réussis. `GameInstance` et `Host` sont rangés dans le `GameManager` (membres internes), que `CasaEngineGame` relit : les tests du `GameManager` n'ont pas besoin d'un jeu.
 
-- [ ] ⏳ 1.2 Ajouter `GameplayExecutionPolicy.HostsGameUI` et `GameplayExecutionPolicies.EditorFullGame` (design, décision 5).
+- [x] ✅ 1.2 Ajouter `GameplayExecutionPolicy.HostsGameUI` et `GameplayExecutionPolicies.EditorFullGame` (design, décision 5).
   - Dépend de : rien. Se fait dans le worktree du lot 1.
   - Fichiers : `GameplayExecutionPolicy.cs`.
   - Validation : builds ; `CasaEngine.Tests/Application/GameplayExecutionPolicyTests.cs` : `EditorFullGame` ne diffère de `EditorSimulation` que par les deux propriétés, et les quatre politiques existantes ont `HostsGameUI` faux.
   - Commit : `feat(application): add the full game execution policy`
+  > Validation (2026-12-23) : les deux solutions se construisent sans erreur ; `GameplayExecutionPolicyTests` et `WorldExecutionPolicyOverrideTests` : 15 tests réussis.
 
 - [ ] ⏳ 1.3 Dans `GameManager` :
   - `GameViews` et `CreateGameView`, suivis par l'assignation des joueurs et par les transitions d'écran ;
@@ -93,11 +95,12 @@ Les tâches 1.1 à 1.5 et 4.1 n'attendent donc aucun autre changement, et E2 les
 
 ## 2. Écrans et interface
 
-- [ ] ⏳ 2.1 Dans `GameScreenManager` : `UnregisterFactory`, `Reset`, et une source de vues par défaut fournie par le `GameManager`. Sans source, toutes les vues, comme aujourd'hui.
+- [x] ✅ 2.1 Dans `GameScreenManager` : `UnregisterFactory`, `Reset`, et une source de vues par défaut fournie par le `GameManager`. Sans source, toutes les vues, comme aujourd'hui.
   - Dépend de : rien.
   - Fichiers : `CasaEngine/Framework/UI/GameScreenManager.cs`.
   - Validation : builds ; `CasaEngine.Tests/UI/GameScreenManagerTests.cs` (même état rouvert après `Reset`, fabrique retirée, vues par défaut respectées).
   - Commit : `feat(ui): reset the game screen manager and choose its default views`
+  > Validation (2026-12-23) : les deux solutions se construisent sans erreur ; `GameScreenManagerTests` et `FirstScreenTests` : 21 tests réussis. `Reset` ne ferme pas les écrans ouverts : ils partent avec l'interface de leur vue.
 
 - [ ] ⏳ 2.2 Désabonner `ViewRenderHost` du jeu quand son `UIRoot` est libéré.
   - Dépend de : rien.
@@ -115,11 +118,12 @@ Les tâches 1.1 à 1.5 et 4.1 n'attendent donc aucun autre changement, et E2 les
 
 ## 4. Clé de projet
 
-- [ ] ⏳ 4.1 Ajouter `GameInstanceClass` à `ProjectSettings`, à la lecture (absente = vide, jamais la valeur du projet précédent) et à l'écriture (seulement si non vide).
+- [x] ✅ 4.1 Ajouter `GameInstanceClass` à `ProjectSettings`, à la lecture (absente = vide, jamais la valeur du projet précédent) et à l'écriture (seulement si non vide).
   - Dépend de : rien.
   - Fichiers : `ProjectSettings.cs`, `ProjectSettingsHelper.cs`.
   - Validation : builds ; `CasaEngine.Tests/Configuration/ProjectSettingsGameInstanceTests.cs` (aller-retour, clé absente, projet suivant sans la clé).
   - Commit : `feat(project): add the game instance class setting`
+  > Validation (2026-12-23) : les deux solutions se construisent sans erreur ; `ProjectSettings*` : 69 tests réussis, dont les 4 nouveaux.
 
 ## 5. Éditeur
 
