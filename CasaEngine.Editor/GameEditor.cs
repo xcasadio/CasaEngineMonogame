@@ -1332,7 +1332,7 @@ public partial class GameEditor : Game, IObservableUpdate
         _editorRuntime.Preferences.Load();
 
         // ADR-0092: remote control for the casa-editor CLI and the MCP server, off unless --remote or the Tools menu.
-        _remoteControl = new EditorRemoteControl(new GameEditorRemoteHost(this));
+        _remoteControl = new EditorRemoteControl(new GameEditorRemoteHost(this), handles: new GameEditorRemoteHandleHost(this));
         _remoteControl.RunningChanged += UpdateWindowTitle;
         if (_automationOptions.StartRemoteControl)
         {

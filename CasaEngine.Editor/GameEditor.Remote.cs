@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using CasaEngine.Editor.History;
+using CasaEngine.Editor.ViewportHandles;
 using CasaEngine.Editor.Workspaces;
 using CasaEngine.Framework.Assets;
 using System.IO;
@@ -14,6 +15,7 @@ using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Framework.Scene.World;
 using CasaEngine.EditorServices;
 using CasaEngine.EditorServices.PlayMode;
+using CasaEngine.EditorServices.ViewportHandles;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 
@@ -184,6 +186,71 @@ public partial class GameEditor
         }
 
         return false;
+    }
+
+    /// <summary>
+    /// The handles of the world viewport for the remote commands (ADR-0398). The viewport is created after the remote control,
+    /// and may not be there yet.
+    /// </summary>
+    private sealed class GameEditorRemoteHandleHost(GameEditor editor) : IEditorRemoteHandleHost
+    {
+        private const string NoViewport = "The world viewport is not open.";
+
+        private ViewportHandleController Handles => editor._worldViewportPanel?.ComponentHandles;
+
+        public bool IsRemoteHandleDragOpen => Handles?.IsRemoteHandleDragOpen == true;
+
+        public Vector3 HandleDragStart => Handles?.HandleDragStart ?? Vector3.Zero;
+
+        public bool TryDescribeHandles(
+            EntityComponent component,
+            List<EditorRemoteHandle> handles,
+            List<EditorRemoteHandleAction> actions,
+            out ViewportHandleId? selected,
+            out string error)
+        {
+            selected = null;
+            error = NoViewport;
+            return Handles?.TryDescribeHandles(component, handles, actions, out selected, out error) == true;
+        }
+
+        public bool TrySelectHandle(EntityComponent component, ViewportHandleId? handle, out string error)
+        {
+            error = NoViewport;
+            return Handles?.TrySelectHandle(component, handle, out error) == true;
+        }
+
+        public bool TryBeginHandleDrag(EntityComponent component, ViewportHandleId handle, out Vector3 start, out string error)
+        {
+            start = default;
+            error = NoViewport;
+            return Handles?.TryBeginHandleDrag(component, handle, out start, out error) == true;
+        }
+
+        public bool TryMoveHandleDrag(Vector3 totalDelta, out Vector3 reached, out string error)
+        {
+            reached = default;
+            error = NoViewport;
+            return Handles?.TryMoveHandleDrag(totalDelta, out reached, out error) == true;
+        }
+
+        public bool EndHandleDrag(bool commit, out string description)
+        {
+            description = string.Empty;
+            return Handles?.EndHandleDrag(commit, out description) == true;
+        }
+
+        public bool TryExecuteHandleAction(
+            EntityComponent component,
+            string actionId,
+            ViewportHandleId? handle,
+            out ViewportHandleId? newSelection,
+            out string error)
+        {
+            newSelection = null;
+            error = NoViewport;
+            return Handles?.TryExecuteHandleAction(component, actionId, handle, out newSelection, out error) == true;
+        }
     }
 
     private sealed class GameEditorRemoteHost : IEditorRemoteHost

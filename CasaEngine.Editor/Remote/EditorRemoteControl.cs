@@ -176,7 +176,12 @@ internal sealed class EditorRemoteControl : IDisposable
     private bool _stopReported;
     private string _token;
 
-    public EditorRemoteControl(IEditorRemoteHost host, string discoveryDirectory = null, Func<double> clockSeconds = null)
+    /// <param name="handles">The viewport handles of the editor; null serves no <c>viewport.*</c> command.</param>
+    public EditorRemoteControl(
+        IEditorRemoteHost host,
+        string discoveryDirectory = null,
+        Func<double> clockSeconds = null,
+        IEditorRemoteHandleHost handles = null)
     {
         ArgumentNullException.ThrowIfNull(host);
         _host = host;
@@ -194,6 +199,10 @@ internal sealed class EditorRemoteControl : IDisposable
         EditorRemoteScreenCommands.Register(Registry, host);
         EditorRemoteSoundCommands.Register(Registry, host);
         EditorRemoteEntityAssetCommands.Register(Registry, host);
+        if (handles != null)
+        {
+            EditorRemoteHandleCommands.Register(Registry, host, handles);
+        }
     }
 
     /// <summary><c>%TEMP%/CasaEngine/editor-remote</c>: captures, under names the client cannot choose (plan P8).</summary>

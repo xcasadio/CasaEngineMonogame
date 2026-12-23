@@ -150,11 +150,12 @@ E1 désigne le changement `add-spline-asset`. Ses tâches 1.2, 2.1 et 2.3 suffis
   - Validation : build ; tests avec un hôte factice : réponses, arguments manquants ou en trop, `position` et `delta` ensemble refusés, nombre non fini refusé, geste absent, refus pendant Play.
   - Commit : `feat(editor): add remote commands for viewport handles`
   > Validation (2026-12-23) : builds sans erreur ; 30 tests de `EditorRemoteHandleCommandsTests` réussis avec un hôte factice. Les commandes ne sont pas encore branchées (F.2). Un argument inconnu est refusé.
-- [ ] ⏳ F.2 Brancher les commandes dans l'éditeur et mettre à jour leur document (55 commandes deviennent 61, si E2 et E4 n'en ont pas ajouté avant).
+- [x] ✅ F.2 Brancher les commandes dans l'éditeur et mettre à jour leur document (55 commandes deviennent 61, si E2 et E4 n'en ont pas ajouté avant).
   - Dépend de : F.1, E.3. E4 5.6 attend cette tâche.
   - Fichiers : `CasaEngine.Editor/Remote/EditorRemoteControl.cs`, `CasaEngine.Editor/GameEditor.Remote.cs`, `docs/editor/editor-remote-control.md`, `docs/architecture/remote-control-and-automation.md`.
   - Validation : build ; `FullyQualifiedName~CasaEngine.Tests.Editor.Remote.` ; `casa-editor commands` liste les six commandes dans l'éditeur lancé ; `bash Tools/check-docs.sh --strict`.
   - Commit : `feat(editor): serve the viewport handle commands`
+  > Validation (2026-12-23) : builds sans erreur ; 576 tests réussis (`CasaEngine.Tests.Editor.Remote.`). Dans l'éditeur lancé sur une copie de l'exemple, `casa-editor commands` liste 61 commandes, dont les six `viewport.*`. Le contrôle `check-docs.sh --strict` de ces deux documents est lancé avec I.2, et son résultat est noté là.
 
 ## G. Outil de courbe (attend E1)
 

@@ -254,4 +254,14 @@ public sealed class EditorRemoteHandleCommandsTests
         Assert.Equal("two points are needed", AssertRefused(Call("viewport.handle_action", "{$ids,\"action\":\"delete\"}"), RemoteErrorReasons.InvalidArgument));
         Assert.Equal(1, _host.RefreshCount);
     }
+    [Fact]
+    public void TheEditor_ServesTheSixCommandsWithItsOthers()
+    {
+        using var with = new EditorRemoteControl(_host, Path.GetTempPath(), handles: _handles);
+        using var without = new EditorRemoteControl(_host, Path.GetTempPath());
+
+        // The count is written in docs/editor/editor-remote-control.md.
+        Assert.Equal(61, JsonSerializer.SerializeToElement(with.Registry.Describe()).EnumerateObject().First().Value.GetArrayLength());
+        Assert.Equal(55, JsonSerializer.SerializeToElement(without.Registry.Describe()).EnumerateObject().First().Value.GetArrayLength());
+    }
 }
