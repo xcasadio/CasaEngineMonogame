@@ -24,7 +24,7 @@ Living tracker of the documentation of CasaEngine: one row per system, updated i
 | S08 | Save games | `save-games-guide` | in use | verified | n/a | n/a | verified | code, build, tests, demo, manual check missing | — | none | [review](audits/retrodoc-review-save-games-guide.md) | — | ListSlots omits hand-renamed files with a different extension case (D1), logs twice for a locked slot (D2), Delete/Exists rely on File.Exists (D3), the demo lamp is grey for a refused existing file (D4); file-system behaviour of D1-D3 not exercised. |
 | S09 | Assets: catalogue, loading, serialization | `assets` | in use | incomplete | incomplete | missing | n/a |  | — | suspected | [review](audits/retrodoc-review-assets.md) | — | — |
 | S10 | 3D render pipeline | `render-pipeline` | in use | incomplete | n/a | incomplete | n/a |  | — | suspected | [review](audits/retrodoc-review-render-pipeline.md) | — | incomplete-implementation markers (audit, section 6.2) |
-| S11 | Environment, sky and lens flare | `environment-and-sky` | in use | incomplete | n/a | missing | n/a |  | — | none | [review](audits/retrodoc-review-environment-and-sky.md) | — | — |
+| S11 | Environment, sky and lens flare | `environment-and-sky` | in use | verified | n/a | verified | n/a | code, build, tests, demo, manual check missing | — | none | [review](audits/retrodoc-review-environment-and-sky.md) | World inspector, Environment category (backgroundMode, cubemaps, ambient, Rebuild Environment button) on a copied sample; reflection probes in ColorPipelineDemo (probe cases A, blend, B) in a running demo | Reflection probes exist in code only (no serialization, component or editor); the resolver never sets the linear-light flags of the cubes (D14: blocking); .environment assets have a loader but no writer outside tests (D15); EnvironmentLightingResolver has no caller (D16); a missing panorama file fails without a message (D17); world environment loading has no validation or context; generated cubes and their IBL are never freed; IblConvolution shader correctness not verified (S12). |
 | S12 | Materials and shaders | `materials-and-shaders` | in use | incomplete | missing | incomplete | missing |  | — | none | [review](audits/retrodoc-review-materials-and-shaders.md) | — | — |
 | S13 | Static and skinned 3D models | `models` | in use | missing | incomplete | missing | n/a |  | — | established | [review](audits/retrodoc-review-models.md) | — | incomplete-implementation markers (audit, section 6.2) |
 | S14 | Skeletal animation | `skeletal-animation` | in use | incomplete | incomplete | incomplete | missing |  | — | established | [review](audits/retrodoc-review-skeletal-animation.md) | — | — |
@@ -159,6 +159,8 @@ The 114 documents that existed on 2026-12-22, with their `Status` header and the
 
 - [engine/environment-system-v1.md](engine/environment-system-v1.md) — Implemented, linked page.
 - [engine/lens-flare-component.md](engine/lens-flare-component.md) — Implemented, guide.
+- [engine/environment-and-sky.md](engine/environment-and-sky.md) — Implemented, guide (written by the retrodocumentation).
+- [architecture/environment-and-sky.md](architecture/environment-and-sky.md) — Implemented, architecture (written by the retrodocumentation).
 
 ### S12 — Materials and shaders
 

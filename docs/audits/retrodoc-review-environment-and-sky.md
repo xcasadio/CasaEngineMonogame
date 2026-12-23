@@ -338,3 +338,41 @@ Aucune relevée à la lecture. Recherché : tout ce qui avance par frame ou par 
 - Hypothèses PSX (H) : 0
 - Doublons constatés (X) : 7
 - Doublons candidats (C) : 1
+- Défauts ajoutés le 2026-12-23, partie 8 (D14 à D17) : 4 (1 bloquant, 1 majeur, 2 mineurs)
+
+## 8. Défauts ajoutés pendant la vérification des documents
+
+- Origine : défauts de code trouvés pendant la rédaction et la vérification des documents du système (tâche 4.22), absents des parties 1 à 3. Ils sont consignés ici sur décision de l'auteur (`design.md`, D26).
+- Méthode : chaque entrée vient du rapport d'un agent `doc-verifier` en opus, en lecture seule, qui en a relu la preuve dans le code à `82f80707d`. Le coordinateur l'a recopiée sans en changer le fond. Aucun build ni test n'a été lancé pour cet ajout.
+
+### D14 — Les drapeaux « cube linéaire » sont calculés par la résolution mais jamais affectés
+- Gravité : bloquant (résultat faux : un cube issu d'un panorama `.hdr` est décodé comme une image d'affichage)
+- Fichier : `CasaEngine/Framework/Rendering/Environment/EnvironmentResolver.cs:72-74, 104-144`
+- Symbole : `EnvironmentResolver.Resolve`, `ResolvedEnvironmentSettings.BackgroundCubemapIsLinear`, `ResolvedEnvironmentSettings.SpecularEnvironmentCubemapIsLinear`
+- Preuve : `bool backgroundCubemapIsLinear = panoramaIsLinear && ReferenceEquals(backgroundCubemap, panoramaCubemap);` et `specularEnvironmentCubemapIsLinear` sont calculés (l. 73-74) ; l'initialiseur de `new ResolvedEnvironmentSettings { ... }` (l. 104-144) n'affecte ni l'un ni l'autre. Ils sont lus par `SkyCubemapRenderer.cs:70`, `EnvironmentShaderBinder.cs:13, 76` et `SkyCubemap.fx:45-48` (`if (EnvironmentCubeIsLinear < 0.5f) color = DecodeColor(color);`).
+- Faits : en dehors de la résolution, ces propriétés `init` ne sont écrites que par des tests (`IblCacheTests.cs:42`, `LitPbrIblGpuTests.cs:54`, `LitPbrClearCoatGpuTests.cs:141`, `ReflectionProbeIblGpuTests.cs:177`). Pour tout environnement résolu, elles valent `false`. Un panorama `.hdr` est donc décodé par `pow(abs(c), 2.2)` dans le ciel en pipeline linéaire, et dans la génération IBL (`IblConvolution.fx:100-102`). Le commentaire des l. 70-71 (ADR-0106, O2) annonce le contraire.
+- Hypothèses : l'ampleur visuelle n'a pas été mesurée (aucun panorama `.hdr` dans les démos).
+
+### D15 — Les assets `.environment` ont un chargeur mais aucun écrivain hors tests
+- Gravité : mineur (fonctionnalité partielle exposée)
+- Fichier : `CasaEngine/Framework/Rendering/Environment/EnvironmentAssetJsonSerializer.cs:9` ; `CasaEngine/Framework/Assets/AssetLoaderRegistry.cs:56`
+- Symbole : `EnvironmentAssetJsonSerializer.Save`, `EnvironmentAssetLoader`
+- Preuve : `EnvironmentAssetJsonSerializer.Save` n'est appelé que par `EnvironmentLightingSanitizationTests.cs:110`. `new EnvironmentAsset` n'apparaît hors tests que dans `EnvironmentAssetLoader.cs:17`. Aucun fichier `*.environment` n'existe dans le dépôt.
+- Faits : l'inspecteur du monde référence un `.environment` (`EntityDetailsPanel.cs:1116-1120`) et le résolveur le lit, mais aucun outil ne le crée : il s'écrit à la main.
+- Hypothèses : qu'un écrivain d'éditeur soit prévu n'est pas établi. À trancher par l'auteur.
+
+### D16 — `EnvironmentLightingResolver` n'a aucun appelant
+- Gravité : mineur (code mort public)
+- Fichier : `CasaEngine/Framework/Rendering/Environment/EnvironmentLightingResolver.cs:3-20`
+- Symbole : `EnvironmentLightingResolver.Resolve`, `EnvironmentLightingResolver.ApplyLegacyLighting`
+- Preuve : une recherche de `EnvironmentLightingResolver` sur tous les `*.cs` du dépôt ne trouve que sa déclaration. `WorldLightCollector.cs:23` lit directement `environment.EffectiveAmbientColor`.
+- Faits : la règle `UsesLegacyLighting ? LegacyAmbientColor : EffectiveAmbientColor` de `Resolve` n'est appliquée nulle part. La résolution met déjà `AmbientColor = LegacyAmbientColor` quand `usesLegacyLighting` (`EnvironmentResolver.cs:123`).
+- Hypothèses : abandon voulu ou branchement en attente, non établi. À trancher par l'auteur.
+
+### D17 — Un fichier de panorama absent échoue sans message
+- Gravité : majeur (AGENTS.md §9.7, « signaler les champs manquants ou invalides avec du contexte »)
+- Fichier : `CasaEngine/Framework/Rendering/Environment/PanoramaEnvironmentGenerator.cs:45-50, 66-70`
+- Symbole : `PanoramaEnvironmentGenerator.BuildCubemap`
+- Preuve : `if (!File.Exists(panoramaPath)) { GeneratedAssetHandleCache<XnaTextureCube>.RememberFailure(assetContentManager, generatedAssetId); return null; }`. Seul le `catch` (l. 86-90) écrit `Logs.WriteException`. Le commentaire de la l. 45 dit « not logged again », ce qui suppose un premier log.
+- Faits : un panorama catalogué dont le fichier manque ne donne aucun cube, aucun message, et l'échec reste retenu pour toute la vie du gestionnaire de contenu. Le fond retombe sur la couleur d'effacement sans que rien n'en dise la cause.
+- Hypothèses : aucune.

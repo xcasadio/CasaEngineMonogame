@@ -1,85 +1,94 @@
 # Environment System V1
 
 > **Status:** Implemented
-> **Verified against:** `5dce7cc7`
+> **Verified against:** `82f80707d`
+> **Verification:** code, demo, manual check missing
 > **Summary:** Per-world environment (`WorldEnvironmentSettings`), its per-view resolution with an optional override, the shader bindings, the editor authoring and the `EnvironmentShowcaseDemo`; also lists the environment sources and the limits that remain for `lit-diffuse`.
 > **Code:** `CasaEngine/Framework/Rendering/Environment/` (`WorldEnvironmentSettings`, `EnvironmentResolver`, `EnvironmentShaderBinder`), `CasaEngine.Demos/Demos/EnvironmentShowcaseDemo.cs`
 
-## Vue d'ensemble
+The usage guide of the whole system (background, sky cubes, probes, configuration keys, limitations) is [environment-and-sky.md](environment-and-sky.md); how it works inside is in [the architecture document](../architecture/environment-and-sky.md). This page keeps the first description of the environment and the limits of the `lit-diffuse` path.
 
-Le systeme d'environnement fournit un environnement global par world, avec une resolution par vue et un override optionnel pour les previews editor.
+## Overview
 
-Source principale:
+The environment system gives each world a global environment, resolved per view, with an optional override for the editor previews.
+
+Main source:
 - `World.EnvironmentSettings` (`WorldEnvironmentSettings`)
 
-Resolution runtime:
+Runtime resolution:
 - `EnvironmentResolver.Resolve(RenderView view)`
-- priorite: `view.EnvironmentOverride` -> `view.World.EnvironmentSettings`; les valeurs absentes retombent sur le comportement historique (`EnvironmentBackgroundMode.LegacyClearColor`, ambient `EnvironmentResolver.LegacyAmbientColor`)
+- priority: `view.EnvironmentOverride` -> `view.World.EnvironmentSettings`; absent values fall back to the historical behaviour (`EnvironmentBackgroundMode.LegacyClearColor`, ambient `EnvironmentResolver.LegacyAmbientColor`)
 
-Bindings shader:
+Shader bindings:
 - `EnvironmentShaderBinder` (`Bind`, `BindImageBasedLighting`)
 - `Lighting.fxh`
 - `LitForward.fx`, `LitPbr.fx`, `skinEffect.fx`
 
-## Environnement global du world
+## Global environment of the world
 
-Le world expose `WorldEnvironmentSettings` comme source d'authoring et de runtime.
+The world exposes `WorldEnvironmentSettings` as the source for authoring and for the runtime.
 
-Parametres (cles JSON de `WorldEnvironmentSettings.Save`):
+Parameters (JSON keys of `WorldEnvironmentSettings.Save`):
 - `type` (`EnvironmentType`: `None`, `Cubemap`, `PanoramaHdr`, `Procedural`, `PhysicalAtmosphere`)
-- `background_mode` (`LegacyClearColor`, `SolidColor`, `Environment`) et `background_color` (fallback)
+- `background_mode` (`LegacyClearColor`, `SolidColor`, `Environment`) and `background_color` (fallback)
 - `environment_asset_id` (`EnvironmentAsset`)
 - `panorama_asset_id`, `panorama_cubemap_size`
 - `procedural_sky`, `physical_atmosphere`
 - `background_cubemap_asset_id`, `specular_cubemap_asset_id`
 - `ambient_color`, `ambient_intensity`, `specular_intensity`
-- `ambient_source` (ecrit seulement si different de `Auto`, voir `lit-ambient-and-ambient-source.md`)
-- `shadows` (voir `shadow-settings.md`)
-- `color_pipeline` (omis tant que tous les champs ont leur valeur par defaut, voir `color-pipeline.md`)
+- `ambient_source` (written only when it differs from `Auto`, see `lit-ambient-and-ambient-source.md`)
+- `shadows` (see `shadow-settings.md`)
+- `color_pipeline` (omitted while every field has its default value, see `color-pipeline.md`)
 
-Les cubemaps peuvent aussi etre des `TextureCube` runtime affectees directement (`BackgroundCubemap`, `SpecularEnvironmentCubemap`).
+The cubemaps can also be runtime `TextureCube` objects assigned directly (`BackgroundCubemap`, `SpecularEnvironmentCubemap`).
 
-Le runtime resout ces donnees depuis les ids d'assets (`EnvironmentAsset`, `TextureCube`), depuis un panorama (`PanoramaEnvironmentGenerator`, un `.hdr` donne une cube lineaire), ou depuis un producteur procedural (`ProceduralSkyEnvironmentGenerator`, `PhysicalAtmosphereEnvironmentGenerator`). Les reflection probes du world (`World.ReflectionProbes`, `ReflectionProbe`) sont selectionnees et melangees par `ReflectionProbeResolver` a chaque appel, sans cache.
+At run time these data are resolved from asset ids (`EnvironmentAsset`, `TextureCube`), from a panorama (`PanoramaEnvironmentGenerator`: a `.hdr` file gives a cube of floating-point values), or from a procedural producer (`ProceduralSkyEnvironmentGenerator`, `PhysicalAtmosphereEnvironmentGenerator`). The reflection probes of the world (`World.ReflectionProbes`, `ReflectionProbe`) are selected and blended by `ReflectionProbeResolver` on every call, without a cache.
 
-Le resultat est stocke sous forme de `ResolvedEnvironmentSettings` et mis en cache par vue via `ResolvedEnvironmentCache`.
+The result is stored as a `ResolvedEnvironmentSettings` and cached per view by `ResolvedEnvironmentCache`.
 
-## Overrides par vue
+## Per-view overrides
 
-Chaque `RenderView` peut definir `EnvironmentOverride`.
+Each `RenderView` can define `EnvironmentOverride`.
 
-Usage actuel:
-- le viewport world principal de l'editor suit l'environnement du world courant
-- les previews (material, modele, particules, clip d'animation, entite) utilisent un override dedie pour ne pas heriter visuellement de l'environnement du world principal
+Current usage:
+- the main world viewport of the editor follows the environment of the current world
+- the previews (material, model, particles, animation clip, entity) use a dedicated override so that they do not visually inherit the environment of the main world
 
-Implementation concrete:
+Concrete implementation:
 - `PreviewEnvironmentFactory.CreateNeutralPreview(...)`
 - `WorldViewportPanel.SetEnvironmentOverride(...)`
 - `GameEditor.GetOrCreateMaterialViewportPanel(...)` (`CasaEngine.Editor/GameEditor.cs`)
 
-## Authoring editor
+## Editor authoring
 
-L'editor supporte:
-- selection du `WorldRoot` dans la hierarchie (`EditorSelectionKind.WorldRoot`)
-- inspecteur world (`EntityDetailsPanel`) pour les parametres d'environnement
-- undo/redo et dirty state via l'historique editor world
-- persistance des parametres dans le serializer du world editor
+The editor supports:
+- selecting the `WorldRoot` in the hierarchy (`EditorSelectionKind.WorldRoot`)
+- a world inspector (`EntityDetailsPanel`) for the environment parameters
+- undo/redo and dirty state through the editor world history
+- persistence of the parameters in the world serializer of the editor
 
-## Demo de validation
+## Validation demo
 
-`EnvironmentShowcaseDemo` (titre `Environment showcase`, `CasaEngine.Demos/Demos/EnvironmentShowcaseDemo.cs`) fournit un cas de validation minimal dans `CasaEngine.Demos`.
+`EnvironmentShowcaseDemo` (title `Environment showcase`, `CasaEngine.Demos/Demos/EnvironmentShowcaseDemo.cs`) is a minimal validation case in `CasaEngine.Demos`.
 
-Objectif:
-- montrer qu'un cubemap global peut piloter la contribution ambient/specular
-- montrer que le fond visible peut etre bascule independamment du lighting
+Goal:
+- show that a global cubemap can drive the ambient and specular contribution
+- show that the visible background can be switched independently of the lighting
 
-Controles (actions de `demos-input.buttonsMapping`):
-- `B` (`Environment.Background`) : fond cubemap <-> fond couleur unie
-- `E` (`Environment.Cubemap`) : change de preset de cubemap
-- `L` (`Environment.Lighting`) : active/coupe la contribution ambient/specular de l'environnement
+Controls (actions of `demos-input.buttonsMapping`):
+- `B` (`Environment.Background`): cubemap background <-> plain colour background
+- `E` (`Environment.Cubemap`): switches to another cubemap preset
+- `L` (`Environment.Lighting`): turns the ambient and specular contribution of the environment on or off
 
-## Limites pour `lit-diffuse`
+## Limits for `lit-diffuse`
 
-- Le diffuse environment de `LitForward.fx` echantillonne directement le cubemap global par normale monde (`Lighting.fxh`, `SAMPLE_CUBEMAP(EnvironmentCubeTexture, normalize(worldNormal))`), sans convolution.
-- Le specular environment de `LitForward.fx` echantillonne le cubemap global selon le vecteur de reflexion (`SampleEnvironmentReflection`), mele aux cubes bruts des deux probes locales retenues, sans prefiltrage par roughness.
-- L'environnement alimente l'ambient et le specular globaux ; la lumiere directe forward vient des lumieres collectees du world via `LightingContext` et `ForwardLightBinder`.
-- Les materials `lit-pbr` (et les techniques PBR de `skinEffect.fx`) utilisent en plus la convolution IBL (irradiance, atlas de roughness, table BRDF, generes une fois par cube source, `IblCubeGenerator`, `IblCache`), le pipeline de couleur lineaire (`color-pipeline.md`) et les probes prefiltrees ; voir `pbr-rendering.md` (ADR-0110).
+- The diffuse environment of `LitForward.fx` samples the global cubemap directly by world normal (`Lighting.fxh`, `SAMPLE_CUBEMAP(EnvironmentCubeTexture, normalize(worldNormal))`), without convolution.
+- The specular environment of `LitForward.fx` samples the global cubemap along the reflection vector (`SampleEnvironmentReflection`), mixed with the raw cubes of the two selected local probes, without prefiltering by roughness.
+- The environment feeds the global ambient and specular; the direct forward light comes from the lights collected from the world through `LightingContext` and `ForwardLightBinder`.
+- `lit-pbr` materials (and the PBR techniques of `skinEffect.fx`) also use the IBL convolution (irradiance, roughness atlas, BRDF table, generated once per source cube by `IblCubeGenerator`, `IblCache`), the linear colour pipeline (`color-pipeline.md`) and the prefiltered probes; see `pbr-rendering.md` (ADR-0110).
+
+## Not verified
+
+- The effect of the keys `B`, `E` and `L` was not exercised: the demo was started and its first frame captured, not driven.
+- The editor was not opened: the authoring section is read from `EntityDetailsPanel` and `GameEditor`.
+- The `lit-diffuse` shading limits are read from `Lighting.fxh` and `LitForward.fx` only; no image was compared.
