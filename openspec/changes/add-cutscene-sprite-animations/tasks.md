@@ -10,7 +10,7 @@ Builds : `dotnet build CasaEngine.MonoGame.sln -m:4` et `dotnet build CasaEngine
 
 ## 1. Composant
 
-- [ ] ⏳ 1.1 Ajouter à `AnimatedSpriteComponent` la lecture avec options (boucle, vitesse, départ) et le compteur de lectures (design, décisions 3 à 5). Validation : tests de chaque option, animation simple et directionnelle, retour aux valeurs par défaut, horloge logique refusée, événements de fin et de tour, 30/60/144, aucune allocation ; tests existants des sprites animés ; build moteur.
+- [ ] 🧪 1.1 Ajouter à `AnimatedSpriteComponent` la lecture avec options (boucle, vitesse, départ) et le compteur de lectures (design, décisions 3 à 5). Validation : tests de chaque option, animation simple et directionnelle, retour aux valeurs par défaut, horloge logique refusée, événements de fin et de tour, 30/60/144, aucune allocation ; tests existants des sprites animés ; build moteur.
 - [ ] ⏳ 1.2 Partager la teinte progressive entre les deux composants (décision 6). Validation : tests existants de `StaticSpriteComponent` inchangés et verts ; mêmes cas sur le sprite animé, en pause et sans animation ; aucune allocation ; build moteur.
 
 ## 2. Actions
