@@ -172,7 +172,7 @@ Toutes les décisions sont tranchées : D0 par la réponse de l'auteur du 2026-1
 - Lignes de « État vérifié » relues sur la branche fusionnée : exactes. Le format `.vfx` de `main` est à la version 10 : la mention « pas de version 8 » de D5 devient « pas de nouvelle version ».
 - `AGENTS.md` de `main` demande maintenant un changement OpenSpec pour un nouveau chantier ; un plan déjà ouvert dans `docs/tasks/` y reste, donc celui-ci ne change pas de forme.
 
-### ⏳ T0.1 — ADR-0395 « Declared attach points are not skeleton bones »
+### ✅ T0.1 — ADR-0395 « Declared attach points are not skeleton bones »
 
 - Objectif : enregistrer D0 à D9 tels qu'approuvés, avec les références modernes lues et citées.
 - Fichiers :
@@ -188,6 +188,7 @@ Toutes les décisions sont tranchées : D0 par la réponse de l'auteur du 2026-1
      - Consequences : compatibilité des tirages, rang décalé après un point marqué, clé propre au moteur, moteur plus ancien qui ignore la clé, refus d'un `.skeleton` incohérent.
 - Validation : contrôle des docs ; relecture D-23.
 - Commit : `docs(adr): declared attach points are not skeleton bones`
+Validation (2026-12-23) : contrôle des docs sans violation ; contrôle D-23 des lignes ajoutées fait au commit. L'ADR cite la spécification glTF, Unreal, Godot, Unity et Blender ; la page Niagara ne se lit pas sans JavaScript et n'est donc pas citée ; l'adresse Blender du plan répond 404, l'ADR donne l'adresse actuelle.
 
 ---
 
