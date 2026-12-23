@@ -19,6 +19,15 @@ public class ButtonsMapping : ObjectBase
     /// </summary>
     public int? RepeatIntervalMs { get; set; }
 
+    /// <summary>The actions of the four directions, for the rotations of <see cref="Sequences"/>. Null when the file has none.</summary>
+    public InputDirections Directions { get; set; }
+
+    /// <summary>
+    /// The input sequences, read like actions by <see cref="PlayerInput"/> when this mapping is the one of the players. Another
+    /// reader of a mapping ignores them.
+    /// </summary>
+    public List<InputSequence> Sequences { get; } = new();
+
     public override void Load(JObject element)
     {
         base.Load(element);
@@ -34,6 +43,10 @@ public class ButtonsMapping : ObjectBase
 
         RepeatInitialDelayMs = ReadOptionalMilliseconds(element, "repeat_initial_delay_ms");
         RepeatIntervalMs = ReadOptionalMilliseconds(element, "repeat_interval_ms");
+
+        Directions = InputSequenceReader.ReadDirections(element);
+        Sequences.AddRange(InputSequenceReader.ReadSequences(element));
+        InputSequenceValidator.ThrowIfInvalid(this);
     }
 
     // Only a JSON integer: a "120" string would otherwise load as a mapping that silently keeps the default.

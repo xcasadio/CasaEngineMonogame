@@ -47,7 +47,7 @@ public class InputBindingSettingTests
         {
             _gamePads.Update(this, 1f / 60f);
             _keyboard.Update(new KeyboardState(keys));
-            Mappings.Update(_keyboard, _mouse, _gamePads);
+            Mappings.Update(_keyboard, _mouse, _gamePads, 1d / 60d);
         }
 
         /// <summary>Releases everything, then presses one button on the first pad.</summary>

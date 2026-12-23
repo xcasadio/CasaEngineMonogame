@@ -121,5 +121,5 @@ The `.sprite` document (ADR-0307) shows the sprite in the standard front 2D view
 ## Limits
 
 - The tile map (own view and painting tools) and the UI screen designer keep their own views, and the audio (`wav`, `ogg`, `.sound`, `.audioMixer`), text and non-square binary previews have no world to show, so they are not in the standard viewport (ADR-0307).
-- An engine asset format without a document (`.model`, `.skeleton`, `.retargetProfile`, `.environment`, `.gameMode`, `.gameplayMode`, `.tileset`, `.buttonsMapping`, `.userSettings`, `.dialogue`, `.shader`) does not open; the automation reports it with exit code 1.
+- An engine asset format without a document (`.model`, `.skeleton`, `.retargetProfile`, `.environment`, `.gameMode`, `.gameplayMode`, `.tileset`, `.userSettings`, `.dialogue`, `.shader`) does not open; the automation reports it with exit code 1.
 - A dock layout saved with one of these tabs restores it as "Panel unavailable".

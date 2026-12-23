@@ -20,4 +20,5 @@ public enum EditorDocumentKind
     Sound,
     VisualEffect,
     DirectionalAnimation2d,
+    ButtonsMapping,
 }

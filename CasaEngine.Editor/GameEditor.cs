@@ -1330,6 +1330,9 @@ public partial class GameEditor : Game, IObservableUpdate
         _editorRuntime.GameManager.WorldLoaded += OnAutomationWorldLoaded;
 
         _editorRuntime.InitializeHost();
+
+        // The input comes from the window of the editor: the hosted game has no window of its own.
+        _editorRuntime.InputComponent.IsWindowActive = () => IsActive;
         if (_editorRuntime.AudioSystemComponent is { } editorAudio)
         {
             // ADR-0040: the editor runtime starts without a project; its mute follows every project opened later.
@@ -3011,6 +3014,10 @@ public partial class GameEditor : Game, IObservableUpdate
         {
             ActivateDirectionalAnimation2dDocument(panel.Id, directionalAnimation2dPanel);
         }
+        else if (TryGetButtonsMappingPanel(panel.Id, out var buttonsMappingPanel))
+        {
+            ActivateButtonsMappingDocument(panel.Id, buttonsMappingPanel);
+        }
 
         RefreshActiveHistoryContext(panel.Id);
     }
@@ -3261,6 +3268,7 @@ public partial class GameEditor : Game, IObservableUpdate
         SaveDirtyDirectionalAnimation2dDocuments();
         SaveDirtyParticleInspectors();
         SaveDirtyAudioMixers();
+        SaveDirtyButtonsMappings();
         SaveDirtyAnimation2dInspectors();
         SaveDirtyCutsceneInspectors();
         SaveDirtyEntityAssetEditors();
@@ -3372,6 +3380,11 @@ public partial class GameEditor : Game, IObservableUpdate
         if (TryGetAudioMixerPanel(panelId, out var audioMixerPanel))
         {
             return audioMixerPanel.CreateContent;
+        }
+
+        if (TryGetButtonsMappingPanel(panelId, out var buttonsMappingPanel))
+        {
+            return buttonsMappingPanel.CreateContent;
         }
 
         return () => CreateUnavailablePanelContent(panelId);
@@ -3759,7 +3772,7 @@ public partial class GameEditor : Game, IObservableUpdate
         }
     }
 
-    /// <summary>The ids held by the document tables: the eleven modifiable kinds, the tile map, the animation clip and the read-only asset preview.</summary>
+    /// <summary>The ids held by the document tables: the twelve modifiable kinds, the tile map, the animation clip and the read-only asset preview.</summary>
     private void CollectOpenDocumentPanelIds(List<string> panelIds)
     {
         panelIds.AddRange(_screenPreviewPanels.Keys);
@@ -3769,6 +3782,7 @@ public partial class GameEditor : Game, IObservableUpdate
         panelIds.AddRange(_soundInspectorPanels.Keys);
         panelIds.AddRange(_directionalAnimation2dPanels.Keys);
         panelIds.AddRange(_audioMixerPanels.Keys);
+        panelIds.AddRange(_buttonsMappingPanels.Keys);
         panelIds.AddRange(_cutsceneInspectorPanels.Keys);
         panelIds.AddRange(_animation2dInspectorPanels.Keys);
         panelIds.AddRange(_entityAssetEditorPanels.Keys);
@@ -3995,6 +4009,11 @@ public partial class GameEditor : Game, IObservableUpdate
         if (TryGetAudioMixerPanel(panelId, out var audioMixerPanel))
         {
             CloseAudioMixerPanel(panelId, audioMixerPanel);
+        }
+
+        if (TryGetButtonsMappingPanel(panelId, out var buttonsMappingPanel))
+        {
+            CloseButtonsMappingPanel(panelId, buttonsMappingPanel);
         }
 
         if (TryGetCutsceneAssetInspectorPanel(panelId, out var cutsceneInspectorPanel))
@@ -4287,6 +4306,11 @@ public partial class GameEditor : Game, IObservableUpdate
                 CanAutoHide = false,
                 ContentFactory = audioMixerPanel.CreateContent,
             };
+        }
+
+        if (TryGetButtonsMappingPanel(panelId, out var buttonsMappingPanel))
+        {
+            return CreateButtonsMappingPanelNode(panelId, buttonsMappingPanel);
         }
 
         return null;
@@ -5012,6 +5036,13 @@ public partial class GameEditor : Game, IObservableUpdate
             && TryGetAudioMixerPanel(activeDocumentPanelId, out var audioMixerPanel))
         {
             ActivateAudioMixerDocument(activeDocumentPanelId, audioMixerPanel);
+            return;
+        }
+
+        if (!string.IsNullOrWhiteSpace(activeDocumentPanelId)
+            && TryGetButtonsMappingPanel(activeDocumentPanelId, out var buttonsMappingPanel))
+        {
+            ActivateButtonsMappingDocument(activeDocumentPanelId, buttonsMappingPanel);
             return;
         }
 
@@ -5769,6 +5800,7 @@ public partial class GameEditor : Game, IObservableUpdate
             new AssetDocumentRoute(Constants.FileNameExtensions.Texture, TryOpenTextureAsset),
             new AssetDocumentRoute(Constants.FileNameExtensions.StaticModel, TryOpenStaticModelAsset),
             new AssetDocumentRoute(Constants.FileNameExtensions.VisualEffect, TryOpenVisualEffectAsset),
+            new AssetDocumentRoute(Constants.FileNameExtensions.ButtonsMapping, TryOpenButtonsMappingAsset),
             new AssetDocumentRoute(Constants.FileNameExtensions.World, TryOpenWorldAsset),
         ];
 
@@ -7544,6 +7576,10 @@ public partial class GameEditor : Game, IObservableUpdate
         {
             document = CreateAudioMixerSavableDocument(panelId, audioMixerPanel);
         }
+        else if (TryGetButtonsMappingPanel(panelId, out var buttonsMappingPanel))
+        {
+            document = CreateButtonsMappingSavableDocument(panelId, buttonsMappingPanel);
+        }
         else if (TryGetSoundAssetInspectorPanel(panelId, out var soundInspectorPanel))
         {
             document = CreateSoundSavableDocument(panelId, soundInspectorPanel);
@@ -7613,6 +7649,11 @@ public partial class GameEditor : Game, IObservableUpdate
         foreach (var pair in _audioMixerPanels)
         {
             documents.Add(CreateAudioMixerSavableDocument(pair.Key, pair.Value));
+        }
+
+        foreach (var pair in _buttonsMappingPanels)
+        {
+            documents.Add(CreateButtonsMappingSavableDocument(pair.Key, pair.Value));
         }
 
         foreach (var pair in _soundInspectorPanels)
@@ -7850,6 +7891,10 @@ public partial class GameEditor : Game, IObservableUpdate
                     UpdateDockPanelTitle(context.Id, GetAudioMixerDocumentTitle(context.Id));
                 }
 
+                break;
+
+            case EditorHistoryContextKind.ButtonsMapping:
+                RefreshButtonsMappingTitle(context.Id);
                 break;
 
             case EditorHistoryContextKind.Sound:

@@ -204,7 +204,7 @@ Run order and timing are fixed by the editor, not by the order of the options. O
 | `--set-texture-sampler <key>=<value>`, `--set-static-model-material <mesh index>=<material id>` | Edit and save the opened `.texture` or `.staticModel` ([asset documents](asset-documents.md#automation)). |
 | `--set-screen-property <node>:<property>=<value>` | `screen.set_property` on the opened UI screen. |
 | `--save-project` | `project.save`. |
-| `--particle-undo-redo-smoke`, `--document-undo-smoke` | Edit, undo, redo and report each step; the second one on the document opened by `--open-asset` (a sound, texture, static model or sprite; [inspector](editor-inspector.md)). |
+| `--particle-undo-redo-smoke`, `--document-undo-smoke` | Edit, undo, redo and report each step; the second one on the document opened by `--open-asset` (a sound, texture, static model, sprite or buttons mapping; [inspector](editor-inspector.md)). |
 | `--play-smoke` | Runs a Play scenario ([Play in the editor](play-in-editor.md)). |
 | `--cutscene-*`, `--animation-clip-blend` | Cutscene preview and edit steps, animation clip blend mode ([cutscene editor](cutscene-editor.md), [skeletal animation editor](skeletal-animation-editor.md)). |
 | `--screenshot-out <file>.png` | Writes `<file>-final.png`: the editor window after the last step. |
@@ -276,7 +276,7 @@ Not applicable: no shortcut belongs to the tool. A world edit made remotely is o
 Defects of [the review](../audits/retrodoc-review-remote-control-and-automation.md) that touch the behaviour above:
 
 - **D1.** The exit code of an automation run ignores most step failures. Only four prefixes count (`EditorAutomationOutcome.FailurePrefixes`); `--save-project` failing, a refused `--create-particle-asset` or `--drop-particle-asset`, a missing `--set-screen-property` node, an unknown `--logs-filter`, `--dock-resize` or `--dock-input-drag` target and a failed `--document-undo-smoke` step write other prefixes and the process exits with 0. Do not rely on the exit code of `Tools/automation-smokes.sh` for those steps: read the diagnostics.
-- **D2.** `--document-undo-smoke` on a sound saves the edited `.sound` file and takes no snapshot, so the file keeps the changed volume after the run.
+- **D2.** `--document-undo-smoke` on a sound saves the edited `.sound` file and takes no snapshot, so the file keeps the changed volume after the run. A `.buttonsMapping` likewise keeps the added sequence.
 - **D3.** `world.create` does not write the catalog file and does not reserve its file in create-new mode: the "never over an existing file" guarantee of the other `*.create` commands is a check done before the write, for `world.create`. See Saving.
 - **D4.** The roll-back of a failed asset creation differs by family: particle and sound remove the entry on a disk error and can raise again, `entity_asset.create` undoes every step, `material.create` has none.
 - **D5.** The flags `readOnly` and `destructive` do not follow their definition: the five save commands are not marked destructive; `material.get`, `particle.get`, `screen.get`, `sound.get` ([D11 of the audio review](../audits/retrodoc-review-audio.md)) and `entity_asset.get` are marked read-only and open a panel, the last one running the asset's script in a preview world. The MCP hints copy the flags.

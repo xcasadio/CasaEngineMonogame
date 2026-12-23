@@ -35,6 +35,7 @@ public readonly record struct EditorHistoryContext(EditorHistoryContextKind Kind
             EditorDocumentKind.Sound => new EditorHistoryContext(EditorHistoryContextKind.Sound, document.Id),
             EditorDocumentKind.VisualEffect => new EditorHistoryContext(EditorHistoryContextKind.VisualEffect, document.Id),
             EditorDocumentKind.DirectionalAnimation2d => new EditorHistoryContext(EditorHistoryContextKind.DirectionalAnimation2d, document.Id),
+            EditorDocumentKind.ButtonsMapping => new EditorHistoryContext(EditorHistoryContextKind.ButtonsMapping, document.Id),
             _ => Empty,
         };
     }

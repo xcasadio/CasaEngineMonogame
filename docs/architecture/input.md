@@ -1,7 +1,7 @@
 # Input architecture
 
 > **Status:** Implemented
-> **Verified against:** `fef8d7e74`
+> **Verified against:** `fef8d7e74`; the input sequences: `79cbd6571` and the change that adds them
 > **Verification:** code, build, tests, manual check missing
 > **Summary:** How input reaches gameplay and the UI: the window sources and the per-frame snapshot, `InputComponent` and the device managers, the `InputRouter` and its view contexts, UI capture, `PlayerInput` and the button mappings, how a `.buttonsMapping` is loaded, the order inside a frame, and the defects the review found.
 > **Code:** `CasaEngine/Engine/Input/`, `CasaEngine/Framework/Input/`, `CasaEngine/Framework/Application/CasaEngineGame.cs` (`Initialize`, `Update`, `LoadUIInputMapping`), `CasaEngine/Framework/Application/GameManager.cs` (`SyncPlayerViewAssignments`, `FindButtonsMappingAsset`), `CasaEngine/Framework/Application/ComponentOrder.cs`, `CasaEngine/Framework/Application/EngineRuntimeContext.cs`, `CasaEngine/Framework/Gameplay/PlayerController.cs`, `CasaEngine/Framework/Scene/World/World.cs` (`CreateLocalPlayerController`), `CasaEngine/Framework/Cutscenes/CutsceneInputWatch.cs`, `CasaEngine/Framework/UI/ViewRenderHost.cs`, `CasaEngine.EditorServices/EditorAssetJsonSerializer.cs` (`SaveButtonsMapping`), `CasaEngine.Editor/Controls/WorldViewportPanel.cs` (`RegisterViewportInput`)
@@ -69,7 +69,8 @@ CodeGraph was not used for this document; the lists above come from `rg` and fro
 | `InputRouter` | Chooses the target view of the frame, builds the `ViewInputContext`, keeps the player-to-view table, answers the UI arbitration questions. |
 | `InputRoutingState`, `InputRoutingReason`, `ViewInputContext` | The decision and the context handed out. |
 | `PlayerInputMappings` | One copy per player of the project's `PlayerInputMapping`, each on the pad of its player (ADR-0408). Updated after the shared list. |
-| `PlayerInput` | Per-player facade with three gates (input enabled, routed view, UI capture). Reads an action in the copy of its player, then in the shared list. |
+| `InputSequenceRecognizer`, `InputRotationTracker` | One recognizer per copy of a player (ADR-0420). Reads the actions of the copy, never the devices, and keeps for each sequence the latest time each of its beginnings was completed. |
+| `PlayerInput` | Per-player facade with three gates (input enabled, routed view, UI capture). Reads an action in the copy of its player, then a sequence of that copy, then the shared list. |
 | `Axis`, `AxisManager`, `InputConfigurations`, `ButtonConfiguration`, `ButtonMapper`, `CommandButton` | Unreachable or caller-less code (D6, D7). |
 
 ## Entry points
@@ -88,7 +89,8 @@ CodeGraph was not used for this document; the lists above come from `rg` and fro
 - **`InputRouter`.** Created once with the game; its tables (`_playerViews`, `_viewInputs`, `_previousMouseStatesByView`) live as long as the game. `UnregisterViewInput` clears the router state that names the view and the previous mouse state of the view.
 - **Window source.** Subscribes to `Window.TextInput`, `KeyDown`, `KeyUp` and `FileDrop` the first time it is read, and re-subscribes if `getWindow` returns another window (`EnsureWindowSubscription`). It has no `Dispose`; it never unsubscribes at the end of the game.
 - **Mappings.** `InputMapping` objects are owned by whoever creates them. The `InputMappingManager` only holds references; a script that adds mappings removes them itself (`ScriptSign.OnEndPlay`). A `ButtonsMapping` loaded with `LoadCopy` belongs to the code that loaded it.
-- **`PlayerInput`.** Created with the player controller; it holds references to the managers and a function that returns the router, so a router set after its creation is seen.
+- **Input sequences.** The recognizers live as long as the copies of `PlayerInputMappings` (`Load` to `Clear`). They forget their progress when a `PlayerInput` registers (a world begins, or `GameManager.ResumeWorld` registers again those of the world), and on each update where the last `PlayerInput` registered for the player may not read actions, or where `InputComponent.IsWindowActive` returns false. The game sets that function to its own window (`CasaEngineGame.Initialize`), and the editor replaces it by its own (`GameEditor`).
+- **`PlayerInput`.** Created with the player controller, it registers itself in `PlayerInputMappings`, which keeps one per player until `Clear`; it holds references to the managers and a function that returns the router, so a router set after its creation is seen.
 
 ## Update and render order
 
@@ -113,7 +115,7 @@ Consequences, read from the order and not measured at run time:
 - `InputComponent.Update` comes after `GameManager.UpdateWorld`. The managers, the mappings and `InputRouter.CurrentInputContext` that a script reads in `World.Update` of frame N were computed in frame N-1. The snapshot itself is taken at the start of frame N, but the managers do not see it until `InputComponent.Update` of frame N. Collision callbacks (`OnHit`, and `OnHitEnded` for a contact that ends) run later in the same frame, from `PhysicsSystemComponent`, whose update order (`Physics`) comes after `Input`; they read the state of frame N. An `OnHitEnded` caused by removing or disabling a collider (`PhysicsBaseComponent.DestroyPhysicsObject` calls `PhysicsWorld.ClearCollisionDataFrom`, which reaches `BepuPhysicsEngine.ClearCollisionDataOf`) runs from the caller, for example a script during `World.Update`, and can read the state of frame N-1.
 - `FrameCachedWindowInputSource.GetSnapshot` returns the cached snapshot if there is one, and takes a new one otherwise; a reader that runs before the first capture takes the first snapshot.
 
-Inside `InputComponent.Update`: route (`TryDispatchContext`) or read the providers; `GamePadManager.Update`, `KeyboardManager.Update`, `MouseManager.Update`; the always-empty `AxisManager.Update` (D6); `InputMappingManager.Update`.
+Inside `InputComponent.Update`: route (`TryDispatchContext`) or read the providers; `GamePadManager.Update`, `KeyboardManager.Update`, `MouseManager.Update`; the always-empty `AxisManager.Update` (D6); `InputMappingManager.Update`; `PlayerInputMappings.Update`, which updates the actions of each player, then its sequences, on a clock that adds the unscaled elapsed time of the game.
 
 No path draws or flushes input.
 

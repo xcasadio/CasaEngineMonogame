@@ -1,7 +1,7 @@
 # PlayerInput in CasaEngine
 
 > **Status:** Implemented
-> **Verified against:** `7bb760f7`; sections "Actions of each player" and "Reading an action": `921f4a6b5`
+> **Verified against:** `7bb760f7`; sections "Actions of each player" and "Reading an action": `921f4a6b5`; `TryConsumeAction` and the input sequences: `c1026d33a` and the change that follows it
 > **Verification:** code, build, tests, manual check missing
 > **Summary:** `PlayerInput` is the per-player input facade that gates gameplay reads of keyboard, mouse, gamepad and input mappings behind input enabling, per-view routing and UI capture; an analog action or half axis can rescale the raw stick through an axial or radial `axis_dead_zone`.
 > **Code:** `CasaEngine/Framework/Input/PlayerInput.cs`, `PlayerController.Input`, `World.CreateLocalPlayerController`, `CasaEngine/Framework/Input/PlayerInputMappings.cs`, `CasaEngine/Framework/Input/AxisDeadZone.cs`
@@ -67,8 +67,9 @@ bool gamePadOpen = _input.IsGamePadAvailable && _input.IsGamePadConnected;
 | `IsActionJustPressed(name)` | `true` on the update the action becomes pressed |
 | `GetActionValue(name)` | the value of an analog action, 0 for another |
 | `GetButtonState(name)` | the three together, in a new object at each call |
+| `TryConsumeAction(name, withinSeconds)` | `true` once for a press at most that old, which it takes; actions and sequences of the player mapping only |
 
-The first three allocate nothing: use them in an update. All four read the same action, chosen in this order: the copy of the player (next section), then the shared `InputMappingManager`. An example of a shared action is `ScriptSign.OnHit` in `Projects/CasaEngine.RPGDemo/Scripts/ScriptSign.cs`.
+Only `GetButtonState` allocates: use the others in an update. The first four read the same thing, chosen in this order: the action in the copy of the player (next section), the [input sequence](input-sequences.md) of that copy, then the action of the shared `InputMappingManager`. An example of a shared action is `ScriptSign.OnHit` in `Projects/CasaEngine.RPGDemo/Scripts/ScriptSign.cs`.
 
 ## Actions of each player
 
@@ -95,7 +96,7 @@ To let a player exchange the buttons of some actions, declare a setting of the t
 | Keyboard | yes | yes | yes (keyboard) |
 | Mouse | yes | yes | yes (mouse) |
 | Gamepad | yes | no | no |
-| Actions (`GetButtonState`, `IsActionPressed`, `IsActionJustPressed`, `GetActionValue`) | yes | through the keyboard | through the keyboard, unless a gamepad is connected (see Limitations) |
+| Actions (`GetButtonState`, `IsActionPressed`, `IsActionJustPressed`, `GetActionValue`, `TryConsumeAction`) | yes | through the keyboard | through the keyboard, unless a gamepad is connected (see Limitations) |
 
 ## Limitations
 

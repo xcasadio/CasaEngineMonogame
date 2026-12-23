@@ -64,7 +64,7 @@ public class PlayerInputMappingsTests
             _gamePads.Update(Pads, 1f / 60f);
             _keyboard.Update(new KeyboardState(keys));
             Shared.Update(_keyboard, _mouse, _gamePads);
-            Players.Update(_keyboard, _mouse, _gamePads);
+            Players.Update(_keyboard, _mouse, _gamePads, 1d / 60d);
         }
     }
 

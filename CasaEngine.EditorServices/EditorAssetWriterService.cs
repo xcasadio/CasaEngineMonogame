@@ -22,6 +22,7 @@ public enum EditorAssetSaveSource
     CutsceneEditorPanel = 11,
     VisualEffectEditorPanel = 12,
     DirectionalAnimation2dEditorPanel = 13,
+    ButtonsMappingEditorPanel = 14,
 }
 
 public sealed class EditorAssetSavedEventArgs : EventArgs

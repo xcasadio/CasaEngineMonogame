@@ -1,0 +1,247 @@
+{
+  "id": "04593acd-e8a7-5d41-b3b4-98c7551b4613",
+  "name": "input-sequences",
+  "buttons": [
+    {
+      "id": "5b6f3b0d-c101-5725-9d6b-7ffa85e0045d",
+      "name": "Up",
+      "game_pad_number": "One",
+      "button_behavior": "DigitalInput",
+      "analog_axis": "MouseX",
+      "invert": false,
+      "dead_zone": 0.75,
+      "key_button": {
+        "key": "Up",
+        "game_pad_button": "None",
+        "mouse_button": "LeftButton",
+        "input_device": "Keyboard"
+      },
+      "alternative_key_button": {
+        "key": "None",
+        "game_pad_button": "DPadUp",
+        "mouse_button": "LeftButton",
+        "input_device": "GamePad"
+      },
+      "additional_bindings": [
+        {
+          "analog_axis": "LeftStickY",
+          "invert": false,
+          "dead_zone": 0.5,
+          "release_threshold": 0.8
+        }
+      ]
+    },
+    {
+      "id": "d40fc1bc-2774-5280-9c51-9430ae15cf04",
+      "name": "Down",
+      "game_pad_number": "One",
+      "button_behavior": "DigitalInput",
+      "analog_axis": "MouseX",
+      "invert": false,
+      "dead_zone": 0.75,
+      "key_button": {
+        "key": "Down",
+        "game_pad_button": "None",
+        "mouse_button": "LeftButton",
+        "input_device": "Keyboard"
+      },
+      "alternative_key_button": {
+        "key": "None",
+        "game_pad_button": "DPadDown",
+        "mouse_button": "LeftButton",
+        "input_device": "GamePad"
+      },
+      "additional_bindings": [
+        {
+          "analog_axis": "LeftStickY",
+          "invert": true,
+          "dead_zone": 0.5,
+          "release_threshold": 0.8
+        }
+      ]
+    },
+    {
+      "id": "43733110-e787-59a5-ad30-acc924b0c377",
+      "name": "Left",
+      "game_pad_number": "One",
+      "button_behavior": "DigitalInput",
+      "analog_axis": "MouseX",
+      "invert": false,
+      "dead_zone": 0.75,
+      "key_button": {
+        "key": "Left",
+        "game_pad_button": "None",
+        "mouse_button": "LeftButton",
+        "input_device": "Keyboard"
+      },
+      "alternative_key_button": {
+        "key": "None",
+        "game_pad_button": "DPadLeft",
+        "mouse_button": "LeftButton",
+        "input_device": "GamePad"
+      },
+      "additional_bindings": [
+        {
+          "analog_axis": "LeftStickX",
+          "invert": true,
+          "dead_zone": 0.5,
+          "release_threshold": 0.8
+        }
+      ]
+    },
+    {
+      "id": "a56018ce-7186-593a-b42f-0dd9cd923053",
+      "name": "Right",
+      "game_pad_number": "One",
+      "button_behavior": "DigitalInput",
+      "analog_axis": "MouseX",
+      "invert": false,
+      "dead_zone": 0.75,
+      "key_button": {
+        "key": "Right",
+        "game_pad_button": "None",
+        "mouse_button": "LeftButton",
+        "input_device": "Keyboard"
+      },
+      "alternative_key_button": {
+        "key": "None",
+        "game_pad_button": "DPadRight",
+        "mouse_button": "LeftButton",
+        "input_device": "GamePad"
+      },
+      "additional_bindings": [
+        {
+          "analog_axis": "LeftStickX",
+          "invert": false,
+          "dead_zone": 0.5,
+          "release_threshold": 0.8
+        }
+      ]
+    },
+    {
+      "id": "465e0504-eeb5-5b55-8893-74d65ff3cc0b",
+      "name": "Attack",
+      "game_pad_number": "One",
+      "button_behavior": "DigitalInput",
+      "analog_axis": "MouseX",
+      "invert": false,
+      "dead_zone": 0.75,
+      "key_button": {
+        "key": "Space",
+        "game_pad_button": "None",
+        "mouse_button": "LeftButton",
+        "input_device": "Keyboard"
+      },
+      "alternative_key_button": {
+        "key": "None",
+        "game_pad_button": "A",
+        "mouse_button": "LeftButton",
+        "input_device": "GamePad"
+      }
+    }
+  ],
+  "directions": {
+    "up": "Up",
+    "down": "Down",
+    "left": "Left",
+    "right": "Right"
+  },
+  "sequences": [
+    {
+      "name": "DashRight",
+      "steps": [
+        {
+          "press": "Right",
+          "count": 2,
+          "duration": 0.3
+        }
+      ]
+    },
+    {
+      "name": "FireballRight",
+      "steps": [
+        {
+          "press": "Down"
+        },
+        {
+          "press": "Right",
+          "within": 0.25
+        },
+        {
+          "press": "Attack",
+          "within": 0.25
+        }
+      ]
+    },
+    {
+      "name": "RushRight",
+      "steps": [
+        {
+          "press": "Right"
+        },
+        {
+          "press": "Attack",
+          "within": 0.25
+        }
+      ]
+    },
+    {
+      "name": "DashLeft",
+      "steps": [
+        {
+          "press": "Left",
+          "count": 2,
+          "duration": 0.3
+        }
+      ]
+    },
+    {
+      "name": "FireballLeft",
+      "steps": [
+        {
+          "press": "Down"
+        },
+        {
+          "press": "Left",
+          "within": 0.25
+        },
+        {
+          "press": "Attack",
+          "within": 0.25
+        }
+      ]
+    },
+    {
+      "name": "RushLeft",
+      "steps": [
+        {
+          "press": "Left"
+        },
+        {
+          "press": "Attack",
+          "within": 0.25
+        }
+      ]
+    },
+    {
+      "name": "Spin",
+      "steps": [
+        {
+          "rotation": "Clockwise",
+          "degrees": 360,
+          "duration": 1.2
+        }
+      ]
+    },
+    {
+      "name": "Struggle",
+      "steps": [
+        {
+          "press": "Attack",
+          "count": 6,
+          "duration": 1.2
+        }
+      ]
+    }
+  ]
+}
