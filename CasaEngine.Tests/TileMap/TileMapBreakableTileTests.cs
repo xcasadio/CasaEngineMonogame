@@ -219,7 +219,7 @@ public class TileMapBreakableTileTests
         public int RemainingGrassTiles() => GrassLayerData.tiles.Count(t => t == GrassTileId);
     }
 
-    internal static TileMapFixture BuildTileMapFixture(bool enabled = true)
+    internal static TileMapFixture BuildTileMapFixture(bool enabled = true, Action<TileMapData, TileSetData> arrange = null)
     {
         var root = FindRepoRoot();
         var physicsWorld = new PhysicsWorld(useExternalViewManagement: false);
@@ -237,6 +237,7 @@ public class TileMapBreakableTileTests
         tileSet.Load(Newtonsoft.Json.Linq.JObject.Parse(File.ReadAllText(Path.Combine(root, "Projects/RPGDemo/Maps/tile1.tileset"))));
         var tileMapData = new TileMapData();
         tileMapData.Load(Newtonsoft.Json.Linq.JObject.Parse(File.ReadAllText(Path.Combine(root, "Projects/RPGDemo/Maps/map_1_1.tileMap"))));
+        arrange?.Invoke(tileMapData, tileSet);
         component.TileMapData = tileMapData;
         component.TileSetData = tileSet;
         GetField<List<TileSetData>>(component, "_tileSets").Add(tileSet);
@@ -320,6 +321,88 @@ public class TileMapBreakableTileTests
 
     private static void Invoke(object target, string name, params object[] args)
         => target.GetType().GetMethod(name, BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(target, args);
+
+    private const int BlockedTileId = 2910;
+    private const int OtherBlockedTileId = 2918;
+    private const int RowY = 1;
+    private const int RowX = 1;
+
+    /// <summary>Empties the map, then writes <paramref name="ids"/> on one row of the grass layer.</summary>
+    private static TileMapFixture BuildRowFixture(int[] ids, params int[] breakableIds)
+        => BuildTileMapFixture(arrange: (map, tileSet) =>
+        {
+            foreach (var layer in map.Layers)
+            {
+                for (var i = 0; i < layer.tiles.Count; i++)
+                {
+                    layer.tiles[i] = TileMapData.EmptyTileId;
+                }
+            }
+
+            for (var i = 0; i < ids.Length; i++)
+            {
+                map.Layers[GrassLayerIndex].tiles[RowY * map.MapSize.Width + RowX + i] = ids[i];
+            }
+
+            foreach (var id in breakableIds)
+            {
+                tileSet.GetTileData(id).IsBreakable = true;
+            }
+        });
+
+    private static int BodyCount(TileMapFixture fixture)
+        => GetProperty<List<TileMapLayer>>(fixture.Component, "Layers")
+            .Sum(layer => layer.CollisionChunks.Sum(chunk => chunk.CollisionObjects.Count));
+
+    private static int TileAt(TileMapFixture fixture, int offset)
+        => fixture.GrassLayerData.tiles[RowY * fixture.Width + RowX + offset];
+
+    [Theory]
+    [InlineData(GrassTileId)]
+    [InlineData(BlockedTileId)]
+    public void AdjacentBreakableCells_HaveOneBodyEach_AndHittingTheMiddleRemovesOnlyIt(int tileId)
+    {
+        var fixture = BuildRowFixture([tileId, tileId, tileId], tileId);
+        Assert.Equal(3, BodyCount(fixture));
+
+        var cutter = AddCutterAtTile(fixture, RowX + 1, RowY, "sword");
+        fixture.PhysicsWorld.Update(1f / 60f);
+
+        Assert.True(cutter.Proxy.Hits >= 1);
+        Assert.Equal(tileId, TileAt(fixture, 0));
+        Assert.Equal(TileMapData.EmptyTileId, TileAt(fixture, 1));
+        Assert.Equal(tileId, TileAt(fixture, 2));
+        Assert.Equal(2, BodyCount(fixture));
+    }
+
+    [Fact]
+    public void AWideHit_RemovesEveryBreakableCellItTouches()
+    {
+        var fixture = BuildRowFixture([GrassTileId, GrassTileId, GrassTileId]);
+        var cutter = AddCutterAtTile(fixture, RowX, RowY, "sword");
+        var width = fixture.TileSet.TileSize.Width;
+        var matrix = cutter.Body.WorldTransform;
+        matrix.Translation += new Vector3(width / 2f, 0f, 0f);
+        cutter.Body.WorldTransform = matrix;
+        cutter.Body.RefreshAabb();
+
+        fixture.PhysicsWorld.Update(1f / 60f);
+        fixture.PhysicsWorld.Update(1f / 60f);
+
+        Assert.Equal(TileMapData.EmptyTileId, TileAt(fixture, 0));
+        Assert.Equal(TileMapData.EmptyTileId, TileAt(fixture, 1));
+        Assert.Equal(GrassTileId, TileAt(fixture, 2));
+    }
+
+    [Fact]
+    public void AdjacentSolidCells_StayMerged_EvenBesideABreakableOne()
+    {
+        Assert.Equal(1, BodyCount(BuildRowFixture([BlockedTileId, OtherBlockedTileId, BlockedTileId])));
+
+        var mixed = BuildRowFixture(
+            [OtherBlockedTileId, OtherBlockedTileId, BlockedTileId, OtherBlockedTileId, OtherBlockedTileId], BlockedTileId);
+        Assert.Equal(3, BodyCount(mixed));
+    }
 
     [Fact]
     public void TwoCuttersHittingTheSameGrassRectangle_InOneFrame_DoNotThrow()

@@ -46,11 +46,13 @@ Les trois groupes sont indépendants.
 
 ## 3. Tuiles cassables
 
-- [ ] ⏳ 3.1 S17-D1 : un corps par cellule cassable (décision 6). Commit : `fix(tilemap): give each breakable cell its own collision body`.
+- [ ] 🧪 3.1 S17-D1 : un corps par cellule cassable (décision 6). Commit : `fix(tilemap): give each breakable cell its own collision body`.
   - Fichiers : `TileMapComponent.cs` (`RebuildCollisionChunkForType`).
   - Tests, dans `TileMapBreakableTileTests` : trois cellules cassables voisines donnent trois corps, et retirer la tuile du corps du milieu ne vide que la cellule du milieu ; des cellules pleines voisines restent fusionnées, même mêlées à des cassables ; `Blocked` et `NoContactResponse`. Les tests existants qui supposent un rectangle fusionné d'herbe sont adaptés, avec la raison notée. Verts sans changement : `TileMapCollisionChunkTests`, `TileMapCollisionLifecycleTests`, `TileMapCollisionPlacementTests`.
   - À la main : RPGDemo, `map_1_1`, couper l'herbe à l'épée et à la pierre ; la touffe frappée disparaît.
   - Docs : `docs/engine/tilemaps.md:38, 210`, `docs/architecture/tilemaps.md:139-141` ; relire `docs/tutorials/tile-map.md`.
+  - Fait : une cellule cassable sans volume rectangulaire a son propre corps. Rouge avant le correctif : 3 cas (trois cellules cassables en `NoContactResponse` et `Blocked`, murs mêlés à une cassable) ; le cas du coup large passait déjà, la reconstruction laissant le second contact atteindre le rectangle restant. 132/132 tests `TileMap` verts après, sans adaptation des tests existants. Les volumes de tuile avaient déjà un corps par cellule.
+  - À la main, par l'auteur : RPGDemo, `map_1_1`, couper l'herbe à l'épée et à la pierre (🧪). Aucune automatisation existante ne pilote le joueur de RPGDemo.
 
 ## 4. Intégration
 

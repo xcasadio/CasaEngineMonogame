@@ -1586,6 +1586,15 @@ public class TileMapComponent : SceneComponent, ICollideableComponent, IConditio
                             collisionChunk.CollisionObjects.Add(collisionObject);
                         }
                     }
+                    else if (tileData.IsBreakable)
+                    {
+                        // One body per cell: its collision manager then reads and removes the cell that was hit.
+                        var collisionObject = CreateCollisionObject(collisionChunk.LayerIndex, new Rectangle(mapX, mapY, 1, 1), collisionType);
+                        if (collisionObject != null)
+                        {
+                            collisionChunk.CollisionObjects.Add(collisionObject);
+                        }
+                    }
                     else
                     {
                         solidCells[x + y * tileBounds.Width] = true;
