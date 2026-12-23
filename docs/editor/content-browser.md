@@ -4,7 +4,7 @@
 > **Verified against:** `463c8f54e`
 > **Verification:** code, build, tests, editor, manual check missing
 > **Summary:** The Content Browser panel: a folder tree and a grid or details list of the project files, search, the file and folder menus, file operations that the editor can undo, thumbnails, drag and drop out of the panel, and what opening a file does.
-> **Code:** `CasaEngine.Editor/Controls/ContentBrowserPanel.cs`, `CasaEngine.Editor/ContentBrowser/` (`ContentBrowserConfig`, `ContentBrowserItemQuery`, `ContentItemDisplay`, `Controls/ContentContextMenu`, `Controls/InlineRenameOverlay`, `Models/ContentItem`, `Services/FileOperationService`, `Services/ContentBrowserTrashService`, `Services/ThumbnailCache`, `Services/SpriteSceneThumbnailRenderer`, `Services/ParticleSceneThumbnailRenderer`, `Views/GridView`, `Views/DetailView`), `CasaEngine.Editor/Controls/AssetPreviewPanel.cs`, `CasaEngine.Editor/GameEditor.cs` (`GetOrCreateContentBrowserContent`, `OnContentBrowserFileOpened`, `TryOpenEditorAsset`, `TryOpenAssetPreview`)
+> **Code:** `CasaEngine.Editor/Controls/ContentBrowserPanel.cs`, `CasaEngine.Editor/ContentBrowser/` (`ContentBrowserConfig`, `ContentBrowserItemQuery`, `ContentItemDisplay`, `Controls/ContentContextMenu`, `Controls/InlineRenameOverlay`, `Models/ContentItem`, `Services/FileOperationService`, `Services/ContentBrowserTrashService`, `Services/RestoredScreenReferences`, `Services/ThumbnailCache`, `Services/SpriteSceneThumbnailRenderer`, `Services/ParticleSceneThumbnailRenderer`, `Views/GridView`, `Views/DetailView`), `CasaEngine.Editor/Controls/AssetPreviewPanel.cs`, `CasaEngine.Editor/GameEditor.cs` (`GetOrCreateContentBrowserContent`, `OnContentBrowserFileOpened`, `TryOpenEditorAsset`, `TryOpenAssetPreview`)
 
 ## Objective
 
@@ -227,7 +227,9 @@ Operations that go through the panel's history, with the labels shown in **Edit*
 
 A restore from the trash (undo of a delete, redo of a copy, duplicate or import) never replaces anything. When an original path is taken again, the item comes back under a free name (`a_2.txt`, `folder_2`) and a warning reads "Restored under a new name, the original one is taken:" with both paths. Its catalog entries keep their id and point to the new path; a file restored under a new name also takes it as asset name, as a rename does. Redo moves the restored item back to the trash, never what occupies the original path, and the next undo takes the original path again if it is free. Checked by tests (`FileOperationServiceTests`), not in the editor.
 
-**Limitation:** a reference written as a file name (the XAML of a `.uiscreen`, the pages of a bitmap font) goes on pointing to the new file, including between two items restored together.
+A `.uiscreen` restored by the same undo as a file it names (`source_xaml_file`, `design_time_data_file`, `resource_files`) follows that file: when the file comes back under a free name, the name is rewritten in the restored screen and the rest of the screen is left as it was. The trashed copy keeps the original names, so redo and a later undo stay right (`RestoredScreenReferences`). Checked by tests, not in the editor.
+
+**Limitation:** any other reference written as a file name goes on pointing to the new file (the pages of a bitmap font, a screen that was not deleted). This includes a screen and its XAML deleted by two separate operations and restored by two undos: saving that screen then writes over the new XAML.
 
 A delete and a restore are all or nothing: when one item cannot be moved, or the catalog file cannot be written, the items already moved go back and the catalog keeps its entries, so the same undo or redo can be tried again. An item that cannot go back is named in the message with its two paths. Checked by tests (`FileOperationServiceTests`), not in the editor.
 

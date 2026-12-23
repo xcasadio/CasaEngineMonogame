@@ -77,7 +77,9 @@ Décision de l'auteur du 2026-12-23, qui remplace le refus décidé d'abord. Qua
 
 Une suppression et une restauration sont entières ou nulles : si un élément ne se déplace pas ou si le catalogue ne s'écrit pas, les éléments déjà déplacés reviennent. `ExecutedContentBrowserCommand` retient si l'opération est appliquée, car la pile passe l'entrée même après un échec. Le contrat de `EditorHistoryStack` ne change pas.
 
-Limite : une référence par nom de fichier continue de désigner le nouveau fichier.
+Exception : un `.uiscreen` restauré par la même annulation qu'un fichier qu'il désigne (`source_xaml_file`, `design_time_data_file`, `resource_files`) suit ce fichier quand il change de nom (accord du coordinateur, déduit de la décision de l'auteur : rien n'est écrasé, les fichiers liés restent cohérents). Seuls ces noms sont réécrits, le reste du `.uiscreen` garde ses octets. La réécriture est défaite avant le retour à la corbeille, qui garde donc les noms d'origine. Si elle échoue, toute la restauration est défaite.
+
+Limite : toute autre référence par nom de fichier continue de désigner le nouveau fichier, y compris un écran et son XAML supprimés par deux opérations distinctes.
 
 ### 11. New Project
 

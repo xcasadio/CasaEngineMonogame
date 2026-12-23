@@ -25,6 +25,20 @@ L'éditeur SHALL ne jamais écraser un fichier ou un dossier en restaurant des �
 - **WHEN** l'utilisateur rétablit puis annule de nouveau une suppression restaurée sous un nom libre
 - **THEN** le fichier qui occupe la place n'est jamais touché
 
+### Requirement: Écran restauré avec son XAML
+
+Quand une même annulation restaure un `.uiscreen` et un fichier qu'il désigne, et que ce fichier change de nom, l'éditeur SHALL réécrire ce nom dans l'écran restauré, sans changer le reste, et SHALL garder les noms d'origine dans la copie remise à la corbeille.
+
+#### Scenario: Noms repris puis écran enregistré
+
+- **WHEN** l'utilisateur supprime `x.uiscreen` et `x.xaml`, les recrée, annule, puis enregistre l'écran restauré
+- **THEN** l'écran restauré écrit `x_2.xaml` et les octets du nouveau `x.xaml` ne changent pas
+
+#### Scenario: Réécriture impossible
+
+- **WHEN** l'écran restauré ne peut pas être réécrit
+- **THEN** aucun élément n'est restauré
+
 ### Requirement: Suppression et restauration entières
 
 L'éditeur SHALL remettre en place les éléments déjà déplacés quand une suppression ou une restauration échoue en cours de route, catalogue compris, et SHALL nommer avec leurs chemins ceux qui ne peuvent pas être remis.

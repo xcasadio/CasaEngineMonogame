@@ -972,6 +972,8 @@ public sealed class FileOperationService : IDisposable
             for (int i = 0; i < trashEntries.Count; i++)
             {
                 reservedPaths.Add(trashEntries[i].OriginalPath);
+                // A new restore chooses its names again.
+                trashEntries[i].ScreenReferenceEdits.Clear();
             }
 
             using (SuspendWatcherNotifications())
@@ -991,6 +993,11 @@ public sealed class FileOperationService : IDisposable
                     {
                         renamed.Add($"'{entry.OriginalPath}' -> '{destinationPath}'");
                     }
+                }
+
+                if (renamed.Count > 0)
+                {
+                    RestoredScreenReferences.Retarget(trashEntries, EngineEnvironment.ProjectPath);
                 }
             }
         }

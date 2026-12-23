@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 
 namespace CasaEngine.Editor.ContentBrowser.Services;
@@ -27,6 +28,9 @@ public sealed class ContentBrowserTrashEntry
     /// under when the original path was taken.
     /// </summary>
     public string CurrentPath { get; internal set; }
+
+    /// <summary>Names rewritten in the screens of the item by its last restore.</summary>
+    internal List<ScreenReferenceEdit> ScreenReferenceEdits { get; } = new();
 }
 
 public sealed class ContentBrowserTrashService
@@ -64,7 +68,22 @@ public sealed class ContentBrowserTrashService
             return false;
         }
 
-        return TryMove(trashEntry.CurrentPath, trashEntry.StoragePath, trashEntry.IsDirectory);
+        // The trashed copy names the original files; an item that stays out of the trash keeps the new ones.
+        bool moved = false;
+        try
+        {
+            RestoredScreenReferences.Revert(trashEntry);
+            moved = TryMove(trashEntry.CurrentPath, trashEntry.StoragePath, trashEntry.IsDirectory);
+        }
+        finally
+        {
+            if (!moved)
+            {
+                RestoredScreenReferences.Apply(trashEntry);
+            }
+        }
+
+        return moved;
     }
 
     public bool TryRestore(ContentBrowserTrashEntry trashEntry, string destinationPath)
@@ -94,6 +113,7 @@ public sealed class ContentBrowserTrashService
         }
 
         trashEntry.CurrentPath = destinationPath;
+        RestoredScreenReferences.Apply(trashEntry);
         DeleteEmptyTrashDirectories(Path.GetDirectoryName(trashEntry.StoragePath));
         return true;
     }

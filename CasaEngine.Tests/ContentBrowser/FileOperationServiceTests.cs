@@ -7,8 +7,11 @@ using CasaEngine.Editor.ContentBrowser.Services;
 using CasaEngine.Editor.Controls;
 using CasaEngine.EditorServices;
 using CasaEngine.EditorServices.History;
+using CasaEngine.EditorServices.ScreenEditor.Session;
 using CasaEngine.Engine.Environment;
 using CasaEngine.Framework.Assets;
+using CasaEngine.Framework.UI.MGUI;
+using Newtonsoft.Json.Linq;
 using CasaEngine.Tests;
 using Xunit;
 
@@ -311,6 +314,111 @@ public sealed class FileOperationServiceTests : IDisposable
             Assert.Equal(Path.Combine("hero_2", "content.txt"), AssetCatalog.Get(id)!.FileName);
         });
     }
+
+    private const string OldXaml = "<Window xmlns=\"clr-namespace:MGUI.Core.UI.XAML;assembly=MGUI.Core\" Width=\"100\" />";
+    private const string NewXaml = "<Window xmlns=\"clr-namespace:MGUI.Core.UI.XAML;assembly=MGUI.Core\" Width=\"200\" />";
+
+    [Fact]
+    public void UndoDelete_OfAScreenWhoseNamesAreTaken_SavingItLeavesTheNewXamlAlone()
+    {
+        WithProject(() =>
+        {
+            string screenPath = CreateItem("x.uiscreen", false, Envelope("x.xaml"));
+            string xamlPath = CreateItem("x.xaml", false, OldXaml);
+            var history = DeleteWithHistory(screenPath, xamlPath);
+            CreateItem("x.uiscreen", false, Envelope("x.xaml"));
+            CreateItem("x.xaml", false, NewXaml);
+            byte[] newXamlBytes = File.ReadAllBytes(xamlPath);
+
+            history.Undo();
+
+            string restoredScreenPath = Path.Combine(_rootPath, "x_2.uiscreen");
+            var asset = new UIScreenAsset();
+            asset.Load(JObject.Parse(File.ReadAllText(restoredScreenPath)));
+            var session = new UIScreenEditorSession();
+            session.Open(asset, restoredScreenPath);
+            Assert.NotNull(session.Document);
+            session.Document!.Root!.SetProperty("Height", "50");
+            session.MarkDirty();
+            session.Save();
+
+            Assert.Equal(newXamlBytes, File.ReadAllBytes(xamlPath));
+            Assert.Contains("Height", File.ReadAllText(Path.Combine(_rootPath, "x_2.xaml")));
+            Assert.Equal(Envelope("x_2.xaml"), File.ReadAllText(restoredScreenPath));
+        });
+    }
+
+    [Fact]
+    public void UndoRedoUndo_OfAScreen_KeepsItOnTheXamlRestoredWithIt()
+    {
+        WithProject(() =>
+        {
+            string screenPath = CreateItem("x.uiscreen", false, Envelope("x.xaml"));
+            string xamlPath = CreateItem("x.xaml", false, OldXaml);
+            var history = DeleteWithHistory(screenPath, xamlPath);
+            // Only the XAML name is taken: the screen keeps its name and follows its XAML.
+            CreateItem("x.xaml", false, NewXaml);
+
+            history.Undo();
+            Assert.Equal(Envelope("x_2.xaml"), File.ReadAllText(screenPath));
+
+            history.Redo();
+            history.Undo();
+            Assert.Equal(Envelope("x_2.xaml"), File.ReadAllText(screenPath));
+
+            history.Redo();
+            File.Delete(xamlPath);
+            history.Undo();
+
+            Assert.Equal(Envelope("x.xaml"), File.ReadAllText(screenPath));
+            Assert.Equal(OldXaml, File.ReadAllText(xamlPath));
+        });
+    }
+
+    [Fact]
+    public void UndoDelete_OfAFolderNamedFromTheProjectRoot_FollowsItsNewName()
+    {
+        WithProject(() =>
+        {
+            string folder = Path.Combine(_rootPath, "Screens");
+            Directory.CreateDirectory(folder);
+            File.WriteAllText(Path.Combine(folder, "x.uiscreen"), Envelope("Screens/x.xaml"));
+            File.WriteAllText(Path.Combine(folder, "x.xaml"), OldXaml);
+            var history = DeleteWithHistory(folder);
+            Directory.CreateDirectory(folder);
+            File.WriteAllText(Path.Combine(folder, "x.xaml"), NewXaml);
+
+            history.Undo();
+
+            Assert.Equal(Envelope("Screens_2/x.xaml"), File.ReadAllText(Path.Combine(_rootPath, "Screens_2", "x.uiscreen")));
+        });
+    }
+
+    [Fact]
+    public void UndoDelete_WhenTheScreenCannotBeRewritten_RestoresNothing()
+    {
+        WithProject(() =>
+        {
+            string screenPath = CreateItem("x.uiscreen", false, Envelope("x.xaml"));
+            string xamlPath = CreateItem("x.xaml", false, OldXaml);
+            File.SetAttributes(screenPath, FileAttributes.ReadOnly);
+            var history = DeleteWithHistory(screenPath, xamlPath);
+            CreateItem("x.xaml", false, NewXaml);
+
+            history.Undo();
+
+            string trashed = Assert.Single(GetTrashedItems("x.uiscreen"));
+            File.SetAttributes(trashed, FileAttributes.Normal);
+            Assert.False(File.Exists(screenPath));
+            Assert.Equal(Envelope("x.xaml"), File.ReadAllText(trashed));
+            Assert.Single(GetTrashedItems("x.xaml"));
+            Assert.Equal(NewXaml, File.ReadAllText(xamlPath));
+        });
+    }
+
+    private static string Envelope(string xamlFile)
+        => "{\r\n  \"id\": \"6f1c1d0e-6a53-4c0e-9a4e-1f4d2a9b7c11\",\r\n  \"name\": \"x\",\r\n  \"source_xaml_file\": \"" + xamlFile
+           + "\",\r\n  \"theme_name\": \"\",\r\n  \"preview_resolution\": { \"x\": 800, \"y\": 480 },\r\n  \"resource_files\": []\r\n}\r\n";
 
     private Guid Register(string path)
     {
