@@ -27,6 +27,12 @@ public class SpinnerComponent : EntityComponent, IEntityPolicyDefaultsProvider
 
     public override void Update(float elapsedTime)
     {
+        // The editor also updates the components of the world being edited: turning there would change what it saves.
+        if (Owner?.World?.ExecutionPolicy?.UpdateGameplayScripts == false)
+        {
+            return;
+        }
+
         // From the elapsed time, so the angle after one second does not depend on the frame rate.
         float degrees = DegreesPerSecond * elapsedTime;
         TurnedDegrees += degrees;
