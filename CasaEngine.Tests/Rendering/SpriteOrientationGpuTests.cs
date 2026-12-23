@@ -19,7 +19,8 @@ public sealed class SpriteOrientationGpuTests
 {
     private const int TargetSize = 64;
     private const float NearPlane = 1f;
-    private const float FarPlane = 20000f;
+    //  Beyond the far side of the leaning sprite of the world mode at the longest distance.
+    private const float FarPlane = 100000f;
     private const float FieldOfView = 0.8f;
 
     private static readonly Color[] PartColors = [new(200, 30, 30), new(30, 200, 30), new(30, 30, 220), new(200, 200, 30)];

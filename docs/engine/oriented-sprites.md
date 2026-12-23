@@ -41,6 +41,8 @@ Rules of the two modes that face the camera:
 
 The parts of an animated sprite keep in the plane their place, their rotation, their flips and their corners. In every mode but `Planar`, each part is a very small step nearer to the camera than the one before it, along the lines of sight, so the draw order of the animation holds at every angle.
 
+That step is sixteen steps of a 24-bit depth buffer, so it grows with the square of the distance and shrinks with the near plane of the camera. At 460 units it is about 0.2 unit per part with a near plane of 1, but at 500 units it is about 2.4 units with a near plane of 0.1: an object closer than that in front of the sprite can then be covered by its upper parts. Keep the near plane as far as the scene allows.
+
 ## What a sprite follows
 
 - Its own transform: `coordinates` (or `local_transform`) in the data, `LocalPosition`, `LocalOrientation` and `LocalScale` in code.

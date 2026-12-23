@@ -30,6 +30,7 @@ Rejected: a separate billboard component that turns the entity, since it changes
 - An animated sprite can be used in a 3D world, and one sprite faces every camera that draws it.
 - A child component of a sprite that faces the camera does not turn with it, and an orientation written on the component has no visible effect in these two modes.
 - The bounds of these modes are larger than the picture: a sprite just outside the screen can be submitted.
+- The step between the parts follows the precision of the depth buffer: with a very small near plane, it reaches several units for a distant sprite of many parts, which can then cover an object just in front of it.
 - Blended sprites are still sorted by the Z of the world, not by their distance to the camera.
 - In `Planar`, the parts still share one depth and can flicker under a perspective camera that sees them at an angle: use another mode in a 3D world.
 - A sprite whose lower part goes below the ground is cut by the depth test, like any other geometry.

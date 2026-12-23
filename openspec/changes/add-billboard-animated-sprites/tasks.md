@@ -45,7 +45,8 @@ Builds : `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Edit
 
 ## 5. Intégration
 
-- [ ] ⏳ 5.1 Lancer les deux builds, toute la suite de tests et `openspec validate --all`, puis faire vérifier le changement par l'agent `verifier`. Validation : sorties et verdict notés ici.
+- [ ] 🚧 5.1 Lancer les deux builds, toute la suite de tests et `openspec validate --all`, puis faire vérifier le changement par l'agent `verifier`. Validation : sorties et verdict notés ici.
+  - Relecture indépendante (`general-purpose`, opus) : **REFUTED** sur un point, corrigé. Le pas de profondeur devenait invalide (NaN) quand l'origine d'un sprite `World` était dans le plan de la caméra ; `SpriteDepthStepTests` échoue sur l'ancien code (4 cas sur 6) et passe sur le nouveau. Second point, documenté : avec un plan proche très petit, le pas atteint plusieurs unités au loin. Trous de test signalés et non comblés : dessin `Planar` et bascule de `ViewProj` testés seulement sur carte graphique, aucun test propre aux collisions ni à la vue du monde de l'éditeur.
 
 ## Workflow follow-up
 
