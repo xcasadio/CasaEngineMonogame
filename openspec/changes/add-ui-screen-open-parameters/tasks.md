@@ -28,7 +28,8 @@ Toute décision suit cette règle : le jeu et les features s'implémentent comme
 
 ## 3. Sample
 
-- [ ] ⏳ 3.1 Dans `Projects/PixelUiSample`, déclarer `input.player2` et servir les deux joueurs avec le seul écran `Buttons`, ouvert par deux boutons des options. Donner à un écran deux commandes d'ouverture, choisies par un paramètre, dont l'une pose son état initial avant la première image. Validation : contrôles ; test qui joue les fichiers du sample et prouve que le joueur 1 n'est pas modifié ; test de la première image ; essai de l'auteur au clavier et avec deux manettes (🧪 jusque-là). Commit : `feat(samples): one buttons screen for two players`.
+- [ ] 🧪 3.1 Dans `Projects/PixelUiSample`, déclarer `input.player2` et servir les deux joueurs avec le seul écran `Buttons`, ouvert par deux boutons des options. Donner à un écran deux commandes d'ouverture, choisies par un paramètre, dont l'une pose son état initial avant la première image. Validation : contrôles ; test qui joue les fichiers du sample et prouve que le joueur 1 n'est pas modifié ; test de la première image ; essai de l'auteur au clavier et avec deux manettes (🧪 jusque-là). Commit : `feat(samples): one buttons screen for two players`.
+  - **Fait le 2026-12-23, essai de l'auteur à faire** : BUTTONS 1 et BUTTONS 2 dans les options de PixelUiSample, au clavier et avec deux manettes. Les tests jouent les fichiers du sample : le joueur 1 n'est pas modifié, et `edges.uiscreen` pose son état initial avant la première image.
 
 ## 4. Éditeur
 

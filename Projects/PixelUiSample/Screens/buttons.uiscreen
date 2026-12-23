@@ -9,13 +9,23 @@
   },
   "resource_files": [],
   "is_modal": true,
+  "parameters": [
+    {
+      "name": "player",
+      "default": "one",
+      "options": [
+        { "value": "one", "markers": [ "titlePlayer1" ] },
+        { "value": "two", "markers": [ "titlePlayer2" ] }
+      ]
+    }
+  ],
   "default_focus": "rowX",
   "focus_wrap": "vertical",
   "navigation_directions": "vertical",
   "cancel_command": "Back",
   "move_command": "Move",
   "input_binding_rows": {
-    "setting": "input.player1",
+    "setting": { "parameter": "player", "values": { "one": "input.player1", "two": "input.player2" } },
     "action_images": { "Attack": "label-attack", "Guard": "label-guard", "Jump": "label-jump" },
     "rows": [
       { "element": "rowX", "button": "X", "image": "imgX", "held_marker": "heldX", "leave_animation": "leaveX", "enter_animation": "enterX" },
@@ -126,7 +136,7 @@
     {
       "name": "Reset",
       "actions": [
-        { "type": "reset_setting", "target": "input.player1" }
+        { "type": "reset_setting", "target": { "parameter": "player", "values": { "one": "input.player1", "two": "input.player2" } } }
       ]
     },
     {

@@ -14,7 +14,7 @@ For the isolated first-world-update diagnostic and its fixed/variable-clock smok
 
 - Arrow keys, D-pad or left stick: move the focus. Held, they repeat. The focus wraps at the ends: up and down on the title, the options and the buttons. On the title, left and right do nothing.
 - Left and right on `SOUND` and `SHOW`, on the options screen: change the option in yellow. A click on an option chooses it too.
-- `BUTTONS`, on the options screen: confirm a button to take it, then another one to exchange their actions. Cancel releases the taken one. On that screen, left and right do nothing.
+- `BUTTONS 1` and `BUTTONS 2`, on the options screen: the buttons of player 1 and of player 2. There, confirm a button to take it, then another one to exchange their actions. Cancel releases the taken one. On that screen, left and right do nothing.
 - `Z`, Enter, gamepad A or Start: confirm.
 - `X` or gamepad B: cancel, on the options screen and on the buttons screen.
 - Every connected gamepad works, from the first to the fourth. They share one focus.
@@ -37,8 +37,10 @@ For the isolated first-world-update diagnostic and its fixed/variable-clock smok
   - `remember_state`: leave the screen and open it again, the focus and the option of `SHOW` are where they were. The next launch starts over.
 - `Screens/options.xaml`: an option is a grey text with its yellow `marker` on top, so the chosen one is yellow.
 - `game-input.buttonsMapping`, named by `PlayerInputMapping` in the project file: the actions of a game, `Attack`, `Guard` and `Jump` (ADR-0398). The sample has no gameplay, so nothing reacts to them; the log gives their buttons at startup.
-- `player.userSettings`, setting `input.player1`: the buttons of these actions, for player 1.
+- `player.userSettings`, settings `input.player1` and `input.player2`: the buttons of these actions, for each player. Only the gamepad buttons are per player: a key of the mapping presses the action of every player.
 - `Screens/buttons.uiscreen`, field `input_binding_rows`: one row per button, with the image of the action it carries. `TAKEN` shows on the taken row, which the focus skips. The two rows of an exchange play their `leave_animation`, the images change, then they play their `enter_animation`. `SAVE` keeps the choice for the next launch, `RESET` gives the buttons of the mapping back. The menus keep their own buttons.
+- `Screens/buttons.uiscreen`, field `parameters` (ADR-0413): one file for the two players. `player` is `one` or `two`; it shows one of the two titles, and chooses the `setting` of the rows and the `target` of `reset_setting`. The two commands of `Screens/options.uiscreen` give it with `open_screen`.
+- `Screens/edges.uiscreen`, parameter `arrival`: it chooses the `on_open_command`. From the options, nothing is given, so the default `animated` fades the screen in. `OPEN AGAIN AT ONCE` opens the same screen on top with `still`, whose command sets the opacity before the first frame. Cancel goes back one screen at a time.
 - `Labels/`: the images of the actions. `make-labels.ps1` writes `labels.png` with the glyphs of `Fonts/pixel-block.glyphs.txt`.
 - `Screens/edges.uiscreen`, field `fill_view` (ADR-0278): the screen's window takes the whole view in design pixels, whatever size its XAML declares, and `Screens/edges.xaml` anchors a label to each corner with `CanvasRight` and `CanvasBottom`. Here the view is the integer-fit image, always 320x180 design pixels, so the window keeps that size; a view that is not letterboxed (a project without `ScaleUI`, a window-level UI) gives the window the extra room, and the labels stay in the corners.
 - `Audio/cursor_move.sound`: `exclusion_group` stops the previous move sound, so a held direction never stacks it.

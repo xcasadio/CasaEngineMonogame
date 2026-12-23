@@ -215,6 +215,8 @@ public class ProjectScreenAssetTests
                 return new MemoryStream();
             },
             HasUIInputMapping = !string.IsNullOrEmpty((string?)project["UIInputMapping"]),
+            OpenScreenWithParameters = static (_, _) => { },
+            ReadScreenParameters = name => ReadEnvelope(Path.Combine(projectPath, (string)Find("name", name, "uiscreen")!["file_name"]!)).Parameters,
             UserSettings = settings,
             IsGamePadConnected = static _ => false,
             Memory = new ScreenMemory(),

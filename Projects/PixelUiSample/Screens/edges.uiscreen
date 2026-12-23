@@ -10,7 +10,18 @@
   "resource_files": [],
   "is_modal": true,
   "fill_view": true,
+  "parameters": [
+    {
+      "name": "arrival",
+      "default": "animated",
+      "options": [
+        { "value": "animated", "markers": [ "lblAnimated" ] },
+        { "value": "still", "markers": [ "lblStill" ] }
+      ]
+    }
+  ],
   "default_focus": "btnBack",
+  "on_open_command": { "parameter": "arrival", "values": { "animated": "FadeIn", "still": "ShowAtOnce" } },
   "cancel_command": "Back",
   "fonts": [ "pixel-block" ],
   "ui_commands": [
@@ -18,6 +29,25 @@
       "name": "Back",
       "actions": [
         { "type": "close_screen" }
+      ]
+    },
+    {
+      "name": "Again",
+      "actions": [
+        { "type": "open_screen", "target": "Edges", "parameters": { "arrival": "still" } }
+      ]
+    },
+    {
+      "name": "FadeIn",
+      "actions": [
+        { "type": "animate", "target": "Corners", "property": "Opacity", "from": 0, "to": 1, "duration_seconds": 0.6, "easing": "QuadOut" },
+        { "type": "wait_animations" }
+      ]
+    },
+    {
+      "name": "ShowAtOnce",
+      "actions": [
+        { "type": "animate", "target": "Corners", "property": "Opacity", "from": 1, "to": 1, "duration_seconds": 0 }
       ]
     }
   ]

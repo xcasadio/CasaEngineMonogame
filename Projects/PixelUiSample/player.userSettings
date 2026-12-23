@@ -21,6 +21,16 @@
         "Guard",
         "Jump"
       ]
+    },
+    {
+      "name": "input.player2",
+      "type": "input_bindings",
+      "player": 2,
+      "actions": [
+        "Attack",
+        "Guard",
+        "Jump"
+      ]
     }
   ]
 }
