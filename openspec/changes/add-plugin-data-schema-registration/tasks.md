@@ -31,10 +31,11 @@ Builds : `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Edit
     Dans un programme isolé, avec les options par défaut (sans D6), elle reste retenue même après cette lecture. La cause restante est probablement un cache interne de `System.Text.Json` (`ReflectionEmitCachingMemberAccessor`), qui semble ne retirer ses vieilles entrées que lors d'un accès suivant.
   - Décision de l'auteur, le 2026-12-23 (« OK DLL ») : la libération différée est acceptée, au plus tard à la lecture suivante d'un document. Écrite dans la spec, D6 et l'ADR-0404. Vider ce cache tout de suite demanderait d'appeler du code interne de .NET par réflexion, ce qui est écarté.
   - Sans session de Play, cinq rechargements de suite avec une lecture à chaque fois laissent 0 ancienne version s'ils sont espacés d'au moins 1,5 s, et 1 au plus sans pause.
-- [ ] ⏳ 2.2 Passer le contexte d'exécution au rechargement des scripts (D4) et montrer la déclaration, en commentaire, dans le plugin généré.
+- [x] ✅ 2.2 Passer le contexte d'exécution au rechargement des scripts (D4) et montrer la déclaration, en commentaire, dans le plugin généré.
   - Tests : rechargement par le chargeur de l'éditeur avec le registre du projet, trois sessions de Play de suite avec un document chargé à chaque fois, tests existants du projet généré.
   - Documentation dans le même commit : `docs/editor/gameplay-csproj-scaffolding.md`, `docs/editor/scripting-and-coroutines-editor.md`, `docs/architecture/scripting-and-coroutines.md`, ligne S07 du suivi de couverture.
   - Les deux builds passent. Commit : `feat(editor): give the project schemas to a reloaded plugin`.
+  - Fait le 2026-12-23. Ligne S07 du suivi de couverture relue et restée exacte, donc non modifiée.
 
 ## 3. Exemple
 

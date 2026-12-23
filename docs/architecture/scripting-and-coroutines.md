@@ -140,12 +140,13 @@ sequenceDiagram
     participant AS as EditorScriptAssemblyService
     participant Host as ScriptAssemblyHost
     Menu->>GE: RebuildScriptsNow
-    GE->>RC: TryRebuildAndReload(PrepareWorldsForScriptReload)
+    GE->>RC: TryRebuildAndReload(PrepareWorldsForScriptReload, runtime context)
     RC->>BS: Build(csproj, .casaeditor/script-build)
     BS-->>RC: ScriptBuildResult, dll in a timestamped folder
     RC->>GE: prepareWorldsForReload: capture world, clear history, clear world, set a rebuilt world
     RC->>RC: RefreshCanonicalGameplayDll, copy dll and pdb to GameplayDllName
-    RC->>AM: Load(built dll)
+    RC->>AM: Load(built dll, plugin context)
+    AM->>AM: remove the typed data schemas of the previous plugin
     AM->>AS: AssemblyLoader = LoadShadowCopy
     AS->>AS: Unload previous: unregister, host unload, collect
     AS->>Host: Load(shadow copy in temp)
@@ -156,6 +157,7 @@ sequenceDiagram
 Details that the diagram cannot carry:
 
 - `EditorScriptBuildService.Build` runs `dotnet build "<csproj>" -c Debug -o "<folder>" --nologo -v q` with the project folder as working directory, reads standard output and error asynchronously into one buffer, waits for the exit for at most `timeoutMilliseconds` (180 000 by default; on a timeout it kills the process tree), then keeps the lines that contain `: error ` or start with `error `. A non-zero exit code with no such line becomes `dotnet build exited with code <n>.`; a missing expected DLL becomes an error too. The output folder is `<project>/.casaeditor/script-build/<yyyyMMdd-HHmmss-fff>/`, one per build, never removed (D4).
+- The plugin context carries the typed data schemas of the runtime context, so the reloaded plugin declares into the same project ([ADR-0404](../decisions/0404-the-gameplay-plugin-declares-its-data-schemas.md)). A Play that rebuilds nothing keeps the declarations as they are.
 - `TryRebuildAndReload` returns false only for a failed build; the preparation callback and the load are not protected (D3). If the load throws, the world has been replaced and the old assembly unloaded.
 - `PrepareWorldsForScriptReload` takes the current world of the `GameManager`; with none it returns. It serializes the world (`EditorWorldPlaySnapshot.Capture`, which is `EditorEntityJsonSerializer.SaveWorld`, with the `script` nodes), empties the world history, calls `world.Clear()` and sets a new world built from the capture to load (`SetWorldToLoad`). `RebuildScriptsNow` then updates the new world once so that it is materialized.
 - `EditorScriptAssemblyService.LoadShadowCopy` unloads the previous assembly first (`ElementFactory.UnregisterScriptAssembly`, which also drops the cached types, then `ScriptAssemblyHost.Unload`, up to twenty forced collections; a warning is logged when the context stays alive), copies the DLL, its `.pdb` and its `.deps.json` into `<temp>/casaeditor-scripts/<guid>/`, loads the copy and registers it. The copy is never removed (D4). `AssemblyManager.Load` does not register the assembly itself when the loader is not its default one.
@@ -228,7 +230,7 @@ The gameplay assembly is not catalogued: it is named by project settings, not by
 ## Extension points
 
 - A script: derive from `GameplayProxy` in the gameplay assembly; implement `IMessageable` to receive world messages, or `IConditionalEntityUpdateSource` to take part in conditional updates (both resolved with `as` on the proxy).
-- A plugin: the first `IPlugin` of the assembly runs `Initialize()` once at load, the only global registration hook.
+- A plugin: the first `IPlugin` of the assembly runs once at load, the only global registration hook: `Initialize(PluginContext)` when it implements `IPluginWithContext`, `Initialize()` otherwise. It declares the typed data schemas of the game there.
 - A wait instruction: implement `ICoroutineInstruction.IsCompleted(CoroutineUpdateContext)`; the manager accepts any implementation (the five built-in types are `sealed`, but the interface is public).
 - A loader: replace `AssemblyManager.AssemblyLoader` (the editor does).
 - A script source of the editor: anything that registers an assembly with `ElementFactory.RegisterScriptAssembly`.
@@ -260,4 +262,5 @@ The gameplay assembly is not catalogued: it is named by project settings, not by
 - [ADR-0075](../decisions/0075-script-objects-by-full-name-from-the-gameplay-assembly.md): script objects by full name from the registered gameplay assemblies.
 - [ADR-0088](../decisions/0088-a-world-starts-a-cutscene-and-cutscenes-count-frames.md): cutscenes count frames (the use of `WaitForFrames`).
 - [ADR-0255](../decisions/0255-the-component-life-cycle-contract.md), [ADR-0256](../decisions/0256-an-inactive-component-is-neither-updated-nor-drawn-and-visibility-only-affects-rendering.md), [ADR-0258](../decisions/0258-play-begins-and-ends-once-per-entity-the-worlds-end-always-runs.md): activity and begin and end of play, which also decide when coroutines wait and when `OnBeginPlay` and `OnEndPlay` run.
+- [ADR-0404](../decisions/0404-the-gameplay-plugin-declares-its-data-schemas.md): the plugin declares the typed data schemas, and the reload replaces them.
 - [ADR-0304](../decisions/0304-cutscene-directors-may-run-on-a-clock-the-game-advances.md) and [ADR-0306](../decisions/0306-parallel-branches-start-on-the-step-of-a-game-driven-clock.md): the game-driven clock of cutscene directors, which runs a `CoroutineManager` in the same-update mode.

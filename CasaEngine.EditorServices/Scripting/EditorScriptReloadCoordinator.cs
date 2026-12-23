@@ -1,5 +1,6 @@
 using CasaEngine.Core.Logging;
 using CasaEngine.Engine.Environment;
+using CasaEngine.Engine.Plugins;
 using CasaEngine.Framework.Application;
 
 namespace CasaEngine.EditorServices.Scripting;
@@ -72,6 +73,13 @@ public static class EditorScriptReloadCoordinator
     /// Returns false when the build failed; the previous assembly stays loaded.
     /// </summary>
     public static bool TryRebuildAndReload(Action? prepareWorldsForReload)
+        => TryRebuildAndReload(prepareWorldsForReload, null);
+
+    /// <summary>
+    /// Same reload for the project of <paramref name="runtimeContext"/>: the reloaded plugin declares its typed data schemas
+    /// there, in place of those of the previous one (ADR-0404).
+    /// </summary>
+    public static bool TryRebuildAndReload(Action? prepareWorldsForReload, EngineRuntimeContext? runtimeContext)
     {
         var result = BuildForCanonicalDll();
         if (result == null)
@@ -86,10 +94,23 @@ public static class EditorScriptReloadCoordinator
         // Routed through the pluggable loader: in the editor this unloads the previous
         // collectible context and loads the fresh build (shadow-copied), then runs the
         // IPlugin initialization like any project open.
-        GameSettings.AssemblyManager.Load(result.OutputAssemblyPath!);
+        LoadGameplayAssembly(GameSettings.AssemblyManager, result.OutputAssemblyPath!, runtimeContext);
 
         Logs.WriteInfo("Gameplay scripts reloaded.");
         return true;
+    }
+
+    internal static void LoadGameplayAssembly(AssemblyManager assemblyManager, string assemblyPath, EngineRuntimeContext? runtimeContext)
+    {
+        if (runtimeContext == null)
+        {
+            assemblyManager.Load(assemblyPath);
+            return;
+        }
+
+        // The launch arguments stay empty in the editor (ADR-0330).
+        assemblyManager.Load(assemblyPath,
+            new PluginContext(Array.Empty<string>(), EngineEnvironment.ProjectPath, runtimeContext.TypedDataSchemas));
     }
 
     /// <summary>
