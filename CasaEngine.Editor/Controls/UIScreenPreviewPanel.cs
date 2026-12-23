@@ -23,6 +23,9 @@ using Newtonsoft.Json.Linq;
 
 namespace CasaEngine.Editor.Controls;
 
+/// <summary>The content of a screen's two files at one moment; null for a file that could not be read.</summary>
+internal readonly record struct ExternalScreenVersion(byte[] Xaml, byte[] Asset);
+
 /// <summary>What to do when the files of an open screen are reported changed on disk.</summary>
 internal enum ExternalScreenChange
 {
@@ -396,7 +399,20 @@ public sealed class UIScreenPreviewPanel
             return false;
         }
 
-        if (HasExternalConflict())
+        // A file that is there but cannot be read may hold another program's version: nothing is written over it.
+        if (!TryReadFile(_loadedSourceXamlPath, out var xamlOnDisk))
+        {
+            errorMessage = $"'{_loadedSourceXamlPath}' cannot be read: not written.";
+            return false;
+        }
+
+        if (!TryReadFile(_loadedAssetFilePath, out var assetOnDisk))
+        {
+            errorMessage = $"'{_loadedAssetFilePath}' cannot be read: not written.";
+            return false;
+        }
+
+        if (IsExternalConflict(xamlOnDisk, _loadedXamlBytes, assetOnDisk, _loadedAssetBytes, _acceptedXamlBytes, _acceptedAssetBytes))
         {
             errorMessage = $"'{_loadedSourceXamlPath}' or its asset changed on disk since it was loaded: not written.";
             return false;
@@ -404,12 +420,11 @@ public sealed class UIScreenPreviewPanel
 
         try
         {
-            UIScreenDocumentFileWriter.Write(_currentDocument, _loadedSourceXamlPath, _xamlSerializer);
-            // The file on disk now matches this document exactly: keep the panel's own tracked copy in
-            // sync so the watcher event this write fires does not itself look like an external change.
-            _loadedXamlBytes = File.ReadAllBytes(_loadedSourceXamlPath);
+            // The written bytes are the known version from now on, so the watcher event this write fires does not
+            // itself look like an external change. Reading the file back could take another program's content instead.
+            _loadedXamlBytes = UIScreenDocumentFileWriter.Write(_currentDocument, _loadedSourceXamlPath, _xamlSerializer);
             // The asset is not written: an accepted external version of it is now the known one.
-            _loadedAssetBytes = TryReadBytes(_loadedAssetFilePath) ?? _loadedAssetBytes;
+            _loadedAssetBytes = assetOnDisk ?? _loadedAssetBytes;
             _acceptedXamlBytes = null;
             _acceptedAssetBytes = null;
             errorMessage = null;
@@ -491,11 +506,15 @@ public sealed class UIScreenPreviewPanel
         => IsExternalConflict(TryReadBytes(_loadedSourceXamlPath), _loadedXamlBytes,
             TryReadBytes(_loadedAssetFilePath), _loadedAssetBytes, _acceptedXamlBytes, _acceptedAssetBytes);
 
-    /// <summary>Allows the next save to overwrite the files as they are now.</summary>
-    internal void AcceptExternalVersion()
+    /// <summary>The content of the two files now: what an overwrite question is asked about.</summary>
+    internal ExternalScreenVersion ReadExternalVersion()
+        => new(TryReadBytes(_loadedSourceXamlPath), TryReadBytes(_loadedAssetFilePath));
+
+    /// <summary>Allows the next save to overwrite <paramref name="version"/>, and no other content.</summary>
+    internal void AcceptExternalVersion(ExternalScreenVersion version)
     {
-        _acceptedXamlBytes = TryReadBytes(_loadedSourceXamlPath);
-        _acceptedAssetBytes = TryReadBytes(_loadedAssetFilePath);
+        _acceptedXamlBytes = version.Xaml;
+        _acceptedAssetBytes = version.Asset;
     }
 
     /// <summary>Whether the open screen holds unsaved edits. Without it a screen counts as not modified.</summary>
@@ -1006,22 +1025,31 @@ public sealed class UIScreenPreviewPanel
 
     private static byte[] TryReadBytes(string path)
     {
+        TryReadFile(path, out var bytes);
+        return bytes;
+    }
+
+    // False when the file cannot be read; true with null bytes when there is no file.
+    private static bool TryReadFile(string path, out byte[] bytes)
+    {
+        bytes = null;
         if (string.IsNullOrWhiteSpace(path))
         {
-            return null;
+            return true;
         }
 
         try
         {
-            return File.ReadAllBytes(path);
+            bytes = File.ReadAllBytes(path);
+            return true;
         }
-        catch (IOException)
+        catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException)
         {
-            return null;
+            return true;
         }
-        catch (UnauthorizedAccessException)
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            return null;
+            return false;
         }
     }
 

@@ -240,12 +240,14 @@ public partial class GameEditor
         {
             bool saved = _editor.SaveCurrentProject();
 
-            // Nobody is there to answer the overwrite question: these screens were not written, and the caller is told.
-            var conflicts = _editor.FindScreenConflicts(_editor._screenPreviewPanels.Keys);
-            if (conflicts.Count > 0)
+            // A screen still modified was not written, whatever the cause (changed or locked file, invalid document):
+            // nobody is there to answer a question, so the caller is told which ones.
+            error = ScreenOverwriteQuestions.DescribeUnsaved(_editor._screenPreviewPanels.Keys
+                .Where(_editor.IsScreenDocumentModified)
+                .Select(panelId => _editor._screenPreviewPanelTitles[panelId])
+                .ToList());
+            if (error != null)
             {
-                string screens = string.Join(", ", conflicts.Select(panelId => _editor._screenPreviewPanelTitles[panelId]));
-                error = $"Not written, their files changed on disk: {screens}. Save them in the editor to choose.";
                 return false;
             }
 

@@ -3141,52 +3141,38 @@ public partial class GameEditor : Game, IObservableUpdate
         AskBeforeOverwritingScreens(_screenPreviewPanels.Keys, () => SaveCurrentProject());
     }
 
-    /// <summary>The modified screens of <paramref name="panelIds"/> whose files another program changed.</summary>
-    private List<string> FindScreenConflicts(IEnumerable<string> panelIds)
-    {
-        var conflicts = new List<string>();
-        foreach (string panelId in panelIds)
-        {
-            if (TryGetUIScreenPreviewPanel(panelId, out var previewPanel)
-                && IsScreenDocumentModified(panelId)
-                && previewPanel.HasExternalConflict())
-            {
-                conflicts.Add(panelId);
-            }
-        }
-
-        return conflicts;
-    }
+    /// <summary>Whether this screen is modified and another program changed its files.</summary>
+    private bool IsScreenInConflict(string panelId)
+        => TryGetUIScreenPreviewPanel(panelId, out var previewPanel)
+           && IsScreenDocumentModified(panelId)
+           && previewPanel.HasExternalConflict();
 
     /// <summary>One question per screen in conflict, then <paramref name="proceed"/>. A "No" leaves the conflict: the
     /// save that follows refuses that screen, which cancels a close that needed it.</summary>
     private void AskBeforeOverwritingScreens(IEnumerable<string> panelIds, Action proceed)
-        => AskNextOverwrite(new Queue<string>(FindScreenConflicts(panelIds)), proceed);
+        => ScreenOverwriteQuestions.Run(panelIds, IsScreenInConflict, AskToOverwriteScreen, proceed);
 
-    private void AskNextOverwrite(Queue<string> conflicts, Action proceed)
+    private void AskToOverwriteScreen(string panelId, Action<bool> answered)
     {
-        while (conflicts.TryDequeue(out string panelId))
+        if (!TryGetUIScreenPreviewPanel(panelId, out var previewPanel))
         {
-            if (!TryGetUIScreenPreviewPanel(panelId, out var previewPanel))
-            {
-                continue;
-            }
-
-            _messageBoxes.AskYesNo("Screen changed on disk",
-                $"'{previewPanel.LoadedSourceXamlPath}' changed on disk since it was loaded. Overwrite it?",
-                overwrite =>
-                {
-                    if (overwrite)
-                    {
-                        previewPanel.AcceptExternalVersion();
-                    }
-
-                    AskNextOverwrite(conflicts, proceed);
-                });
+            answered(false);
             return;
         }
 
-        proceed();
+        // Taken when the question is asked: the answer covers this content, not what is on disk when it is given.
+        var version = previewPanel.ReadExternalVersion();
+        _messageBoxes.AskYesNo("Screen changed on disk",
+            $"'{previewPanel.LoadedSourceXamlPath}' changed on disk since it was loaded. Overwrite it?",
+            overwrite =>
+            {
+                if (overwrite)
+                {
+                    previewPanel.AcceptExternalVersion(version);
+                }
+
+                answered(overwrite);
+            });
     }
 
     /// <summary>Passes the answer of a save question on, asking about the screens to overwrite first when it saves.</summary>

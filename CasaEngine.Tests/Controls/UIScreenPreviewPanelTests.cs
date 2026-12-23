@@ -1,5 +1,6 @@
 using System.Threading;
 using CasaEngine.Editor.Controls;
+using CasaEngine.Editor.History;
 using CasaEngine.EditorServices.ScreenEditor.Commands;
 using CasaEngine.Framework.UI.MGUI;
 using CasaEngine.Tests.UI;
@@ -243,14 +244,68 @@ public class UIScreenPreviewPanelTests
             Assert.Contains("FixedScreen.xaml", error);
             Assert.Equal(outside, File.ReadAllText(xamlPath));
 
-            panel.AcceptExternalVersion();
+            // The file changes while the question about "Outside" is on screen.
+            var asked = panel.ReadExternalVersion();
             File.WriteAllText(xamlPath, FixedWindowXaml.Replace("Hello", "Outside again"));
+            panel.AcceptExternalVersion(asked);
             Assert.False(panel.TrySaveDocument(out _));
 
-            panel.AcceptExternalVersion();
+            panel.AcceptExternalVersion(panel.ReadExternalVersion());
             Assert.True(panel.TrySaveDocument(out error), error);
             Assert.Contains("Mine", File.ReadAllText(xamlPath));
             Assert.True(panel.TrySaveDocument(out error), error);
+        }
+        finally
+        {
+            Directory.Delete(tempDirectory, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void TrySaveDocument_WhenTheFileCannotBeRead_WritesNothing()
+    {
+        var (panel, _, tempDirectory) = LoadFixedWindowScreen(368, 240, null);
+        try
+        {
+            panel.CurrentDocument!.Root!.Children[0].SetProperty("Text", "Mine");
+            string xamlPath = panel.LoadedSourceXamlPath;
+            string outside = FixedWindowXaml.Replace("Hello", "Outside");
+            File.WriteAllText(xamlPath, outside);
+
+            // Held so that another open can write the file but not read it.
+            using (new FileStream(xamlPath, FileMode.Open, FileAccess.Read, FileShare.Write))
+            {
+                Assert.False(panel.TrySaveDocument(out string error));
+                Assert.Contains("cannot be read", error);
+            }
+
+            Assert.Equal(outside, File.ReadAllText(xamlPath));
+        }
+        finally
+        {
+            Directory.Delete(tempDirectory, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void OverwriteQuestion_AnsweredNo_CancelsTheCloseThatNeededTheSave()
+    {
+        var (panel, _, tempDirectory) = LoadFixedWindowScreen(368, 240, null);
+        try
+        {
+            panel.CurrentDocument!.Root!.Children[0].SetProperty("Text", "Mine");
+            string outside = FixedWindowXaml.Replace("Hello", "Outside");
+            File.WriteAllText(panel.LoadedSourceXamlPath, outside);
+            ModifiedScreenCloseDecision.Result? result = null;
+
+            ScreenOverwriteQuestions.Run(new[] { "screen" }, _ => panel.HasExternalConflict(),
+                (_, answered) => answered(false),
+                () => result = ModifiedScreenCloseDecision.ApplyAnswer(ModifiedScreenCloseDecision.Answer.Yes,
+                    () => panel.TrySaveDocument(out _)));
+
+            Assert.False(result!.Value.ShouldProceed);
+            Assert.True(result.Value.SaveAttempted);
+            Assert.Equal(outside, File.ReadAllText(panel.LoadedSourceXamlPath));
         }
         finally
         {
