@@ -1,9 +1,9 @@
 # Oriented sprites
 
 > **Status:** Implemented
-> **Verified against:** `bf5aa3c2`
-> **Summary:** A `StaticSpriteComponent` is drawn with its full world transform (position, orientation, scale, parents included), so a sprite can be turned or attached to a camera; the document covers usage, visibility and limits.
-> **Code:** `CasaEngine/Framework/Scene/Entities/Components/StaticSpriteComponent.cs`, `SceneComponent.ExpandByDrawableDescendants`, `Projects/OrientedSpriteSample`
+> **Verified against:** `084e17dd3`
+> **Summary:** A `StaticSpriteComponent` is drawn with its full world transform (position, orientation, scale, parents included), so a sprite can be turned, attached to a camera or drawn facing the camera of each view; the document covers usage, visibility and limits.
+> **Code:** `CasaEngine/Framework/Scene/Entities/Components/StaticSpriteComponent.cs`, `SpriteBillboardMode`, `SpriteRendererComponent.GetFaceCameraWorld`, `SceneComponent.ExpandByDrawableDescendants`, `Projects/OrientedSpriteSample`
 
 A `StaticSpriteComponent` is drawn with the world transform of its component: position, orientation and scale, parents included (ADR-0151). A turned sprite is seen turned, and a sprite follows what it is attached to.
 
@@ -42,6 +42,25 @@ There is no dedicated component: make the sprite a child component of the camera
 - The picture offset of the camera (`picture_offset`, ADR-0147) shifts the pictures with everything else: scrolling a picture larger than the frame is a write of that offset.
 - **The camera must be the root component of its entity.** An entity draws its root component, which goes down into its children; a camera that is not the root does not draw its children.
 
+## Facing the camera of each view
+
+A sprite that is not a child of a camera can still face it: `"billboard": "FaceCamera"` (`StaticSpriteComponent.Billboard`, `SpriteBillboardMode.FaceCamera`, ADR-0357), like Godot's `SpriteBase3D.billboard`.
+
+```json
+{
+  "type": "StaticSpriteComponent",
+  "spriteDataName": "marker",
+  "billboard": "FaceCamera"
+}
+```
+
+- When the queue is flushed for a view, the rotation of the world matrix of the sprite is replaced by the world rotation of the camera of that view (the inverse of the rotation of the view matrix); its world position and the lengths of its world axes (its scale) are kept, and the quad and the origin of the sprite are applied in front, as without the mode. With split screen, each view sees the sprite face it.
+- The sprite follows its parents in position: under an entity that turns, or under a bone attachment (ADR-0353, ADR-0356), it moves with them and keeps its orientation on the screen.
+- Only the drawing changes. `LocalOrientation`, the world matrices, `Position`, the collision bodies and the sort key (the z of the translation of the entry) are those of the component.
+- Every path of the renderer that draws a static sprite uses the facing matrix: the plain draw, the screen texel snap (ADR-0301), whose grid is then computed from the drawn matrix, and the depth draw of a view drawn in two resolutions (ADR-0333).
+- The bounding box in the mode is a cube that holds the quad in any orientation: centred on the world position of the component, of half side the distance from it to the farthest corner of the local box at world scale. A view does not cull a sprite whose own orientation would put it out of the frustum.
+- Absent, or `None`, the sprite is drawn by its world transform as before.
+
 ## One pixel of the picture per pixel of the frame
 
 At the distance d in front of a camera of vertical field of view `fov`, the frame is `2 * d * tan(fov / 2)` world units high. A sprite whose every picture pixel must cover one pixel of a frame `H` pixels high takes the scale
@@ -64,8 +83,9 @@ The world draws an entity when its bounds meet the frustum. The bounds of an ent
 - `AnimatedSpriteComponent` and `VideoSpriteComponent` are not oriented: they still ignore the orientation of their component.
 - The sort key of a `DepthSortable2DComponent` is computed from the summed position of the sprite.
 - The debug shapes of a sprite (border, origin, collisions) are flat: they take the place and the size the transform gives, not its rotation.
+- **Facing the camera** (`billboard`): the gizmo of the editor shows the orientation of the component, not the drawn one; the rotation is replaced as a whole, with no roll of the sprite in the plane of the image; there is no mode with a fixed axis (Godot `BILLBOARD_FIXED_Y`) and no billboard for 3D models; a negative scale (mirror) is not kept, the lengths of the axes are used.
 
 ## Sample and tests
 
 - `Projects/OrientedSpriteSample`: a tilted camera far from the origin, two pictures attached to it, a box between them, a turned sprite of the world; the arrow keys change the picture offset.
-- `StaticSpriteWorldTransformTests` (corners queued on the renderer), `EntityBoundsWithChildrenTests` (visibility), `OrientedSpriteGpuTests` (pixels read back from a real device), `OrientedSpriteSampleDataTests`.
+- `StaticSpriteWorldTransformTests` (corners queued on the renderer, facing matrix), `EntityBoundsWithChildrenTests` (visibility), `OrientedSpriteGpuTests` (pixels read back from a real device), `OrientedSpriteSampleDataTests`, `StaticSpriteBillboardTests` (key and bounds of the facing mode), `FaceCameraSpriteGpuTests` and `PerLayerResolutionGpuTests.AFacingLayerTurnedEdgeOn_HidesTheMeshBehindIt_InTheDepthDraw` (facing mode on a real device).
