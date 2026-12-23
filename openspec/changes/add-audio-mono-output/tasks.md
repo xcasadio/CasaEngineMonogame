@@ -22,4 +22,5 @@ Toute décision suit cette règle : le jeu et les features s'implémentent comme
 
 ## 3. Démo et documentation
 
-- [ ] ⏳ 3.1 Ajouter une touche « stéréo / mono » à la démo audio de `CasaEngine.Demos`, et une section à `docs/engine/audio-system.md` (usage, moyenne, limites). Mettre à jour l'index si le résumé change. Validation : contrôles ; écoute par l'auteur (🧪 jusque-là).
+- [ ] 🧪 3.1 Ajouter une touche « stéréo / mono » à la démo audio de `CasaEngine.Demos`, et une section à `docs/engine/audio-system.md` (usage, moyenne, limites). Mettre à jour l'index si le résumé change. Validation : contrôles ; écoute par l'auteur (🧪 jusque-là).
+  - **Code et documentation faits le 2026-12-23, écoute de l'auteur à faire** : démo « Audio demo », touche E, puis B pour les bips gauche et droite. Validation : les deux solutions sans erreur ; 35 tests ciblés réussis ; démo lancée une fois, affichage vérifié sur capture. `Tools/check-docs.sh` remplacé par un contrôle ciblé des fichiers modifiés (script trop lent ici).

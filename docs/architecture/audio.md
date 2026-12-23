@@ -95,7 +95,7 @@ The class comment of `PsxSpu` still says "Not yet implemented: hosting by the so
 Game thread, once per frame, in the update order `ComponentUpdateOrder.Audio` of `AudioSystemComponent`: `AudioService.Update(elapsedSeconds)`:
 
 1. `AdvanceBusFades`, `AdvanceListener` (velocity of each listener from the poses pushed this frame, active listener = top of the stack);
-2. resync of buses, effects and sends to the backend when `Mixer.Version`, `EffectsVersion` or `SendsVersion` changed; send of the master limiter once;
+2. resync of buses, effects and sends to the backend when `Mixer.Version`, `EffectsVersion` or `SendsVersion` changed; send of the master limiter once, and of the output mode when the last send was refused;
 3. for each voice: release if stopped, push modulation (`UpdateModulation`), advance its fade, or reapply gain on backends without the bus capability;
 4. the SPU port is dropped if disposed;
 5. `Music.Update`, then `StereoVoiceMixer.Update`.
@@ -106,7 +106,7 @@ Audio thread, once per device request: `SoftwareMixer.Render` drains all queued 
 2. mix each active voice, by slot index, into the buffer of its bus (`RenderResident` or `RenderStreaming`);
 3. mix the SPU source into its own bus (`_spu?.MixInto`);
 4. `MixBuses`: buses in topological order (a bus after the ones that feed it); for each, insert effects in insertion order, then the bus gain (ramped over the block), then add into the parent buffer (Master writes to the output), and add post-fader sends into the return buffers;
-5. count overs, run the Master limiter, hard clip to [-1, 1], measure the output, publish the meters.
+5. fold the output to mono when `AudioService.OutputMode` asks for it (ADR-0395), count overs, run the Master limiter, hard clip to [-1, 1], measure the output, publish the meters.
 
 Paths outside this order: voice fades are interpolated on the audio thread but their timeline is held on the game thread (`FadeVoice`); modulation and bus gains are published as last values, not queued; the streaming worker fills rings on its own thread; the SPU applies register writes at the start of each block (see Threading).
 
