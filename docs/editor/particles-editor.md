@@ -1,7 +1,7 @@
 # Particles editor
 
 > **Status:** Implemented
-> **Verified against:** `bbb01da66`
+> **Verified against:** `bbb01da66`; format version 7 and the HDR colour keys against `ee5e82177`
 > **Verification:** code, manual check missing
 > **Summary:** The document of a `.particle` asset: a live preview of the effect with playback buttons, and a "Particle Inspector" to edit its emitters, bursts, curves and gradients, with undo, redo and save. The guide also covers asset creation, putting an effect on an entity, and the `particle.*` remote commands.
 > **Code:** `CasaEngine.Editor/Controls/ParticleAssetInspectorPanel.cs`, `CasaEngine.Editor/Controls/ParticlePreviewViewport.cs`, `CasaEngine.Editor/Runtime/Overlays/EditorParticleOverlayCollector.cs`, `CasaEngine.Editor/Runtime/Overlays/EditorParticleWireOverlayRenderer.cs`, `CasaEngine.Editor/ContentBrowser/Services/ParticleSceneThumbnailRenderer.cs`, `CasaEngine.Editor/Remote/EditorRemoteParticleCommands.cs`, `CasaEngine.EditorServices/Particles/EditorParticleSystemComponentService.cs`, `CasaEngine.Editor/GameEditor.cs` (`TryOpenParticleAsset`, `CreateParticleAssetInFolder`, `SaveDirtyParticleInspectors`, `TrySaveParticleDocument`), `CasaEngine.Editor/GameEditor.Remote.cs` (`CreateParticleAsset`), `CasaEngine.Editor/Controls/EntitiesPanel.cs` and `CasaEngine.Editor/Controls/WorldViewportPanel.cs` (`DropParticleAssetOnEntity`)
@@ -39,7 +39,7 @@ The effect opens as a document tab in the central dock group, next to **World Vi
 - Left side: the **Hierarchy** tab lists the emitters of the effect; the **Toolbox** tab shows only a text.
 - A **Particle Timeline** tool panel goes with the tab. System Overview, the timeline, the seeking transport and **Frame effect** are described in [particle-system-features.md](../engine/particle-system-features.md#editor).
 
-The preview view is the editor camera. A click in the view selects the effect, and the shapes of its emitters are then drawn highlighted; the effect cannot be moved (`EnablePreviewSelection`, `EnablePreviewGizmo = false`). When the asset is loaded, the preview plays for at most two seconds and pauses on the first visible particles; when there are none it stops and says so (`ParticlePreviewViewport.OpenOnRepresentativeFrame`). The view is framed on the effect when the tab opens and when the asset is loaded again; `F` frames the selection again (`WorldViewportPanel`, ADR-0089). The preview entity sits at the origin of the preview world.
+The preview view is the editor camera. The lights of the preview have no icon and no helper. A click in the view selects the effect, and the shapes of its emitters are then drawn highlighted; the effect cannot be moved (`EnablePreviewSelection`, `EnablePreviewGizmo = false`). When the asset is loaded, the preview plays for at most two seconds and pauses on the first visible particles; when there are none it stops and says so (`ParticlePreviewViewport.OpenOnRepresentativeFrame`). The view is framed on the effect when the tab opens and when the asset is loaded again; `F` frames the selection again (`WorldViewportPanel`, ADR-0089). The preview entity sits at the origin of the preview world.
 
 The capture below was taken before the merge of `main`: it shows neither **Frame effect**, the System Overview, the **Seed** row nor the current Hierarchy.
 
@@ -73,7 +73,7 @@ In a world, a selected entity (or a selected particle component) with an effect 
 | **Add Key** | Toolbar of a curve | Appends a key at time 1 whose value is the value of the last key (1 when there is none). |
 | **Constant**, **Fade In**, **Fade Out**, **Bell**, **Pulse**, **Ease Out**, **Pop**, **Reset** | Toolbar of a curve | Replaces the curve by a preset. **Reset** gives the same constant 1 as **Constant**. |
 | **White**, **Fire**, **Smoke**, **Magic**, **Spark**, **Ember**, **Reset** | Toolbar of a gradient | Replaces the gradient by a preset. **Reset** gives the same as **White**. |
-| **Add Color** | "Color Keys" row of a gradient | Appends a colour key at time 1 with the colour of the last key (white when there is none). |
+| **Add Color** | "Color Keys" row of a gradient | Appends a colour key at time 1 with the colour and the intensity of the last key (white, intensity 1, when there is none). |
 | **Add Alpha** | "Alpha Keys" row of a gradient | Appends an alpha key at time 1 with the alpha of the last key (1 when there is none). |
 | **Remove** | End of each key row | Removes that key. |
 | Edit a field | Inspector | Changes the value; see "Editable properties". |
@@ -123,7 +123,7 @@ Numbers typed or stepped are brought back into their range. The column "History 
 | Bursts (n) group, per burst (group `Burst <n>`): Time | Burst <n> Time | float, 0 up to the duration of the emitter; step 0.05 |
 | Bursts, per burst: Min, Max | Burst <n> Min, Burst <n> Max | integer, 0 to 100000 |
 | Flipbook Curve, Size Curve, Alpha Curve, Velocity Curve | same | curve editor: keys with **T** (0 to 1) and **V** (-100000 to 100000) |
-| Start Gradient, Color Lifetime | same | gradient editor: colour keys (**T** 0 to 1, a colour) and alpha keys (**T** 0 to 1, **A** 0 to 1) |
+| Start Gradient, Color Lifetime | same | gradient editor: colour keys (**T** 0 to 1, an HDR colour with an intensity, see [particle-system-features.md](../engine/particle-system-features.md#hdr-colour)) and alpha keys (**T** 0 to 1, **A** 0 to 1) |
 
 A burst fires at its **Time** in seconds from the start of the emitter's cycle, as the runtime reads it; the class comment of `ParticleBurst` says "normalized" (see "Limitations", D11).
 
@@ -190,7 +190,7 @@ Each change made through the Inspector is one entry of the editor history, in th
 - **D13.** Only the colour of **Start Gradient** at time 0 is used when a particle is born; the other keys have no effect. The gradient presets are offered all the same. See [the review](../audits/retrodoc-review-particles.md).
 - **D17 (blocking).** The gradients behind the presets **Fire**, **Smoke** and **Magic** (`ColorGradient.Fire`, `Smoke`, `MagicBlue`) all start with an alpha key of 0 at time 0. Used as **Start Gradient**, the only time read is 0 (D13), so every particle is born with alpha 0 and keeps it (`FixedParticleEmitterRuntimeModules.Initialize` and `Update`); the vertex colour reaches the shader with that alpha (`ParticleRenderPacketExtractor`, `TexturedPrimitive.fx`). The same happens with the remote key `startcolorpreset` and with the effect presets that use them: **Fire Loop** (`Fire` gradient, `Additive`), **Smoke Puff** (`Smoke`, `Alpha`) and the default effect (`MagicBlue`, `Alpha`) (`GameEditor.cs` preset builders). Observed before the merge of `main`: with `Additive` nothing visible is drawn (the capture of the Fire Loop preset shows `Alive: 17` and no quad); with `Alpha` the particle is drawn but occults nothing behind it. The blend formulas of MonoGame were not checked in the repository. See [the review](../audits/retrodoc-review-particles.md).
 - **D11.** The comment of `ParticleBurst` says its time is "normalized"; the runtime reads it in seconds, and the **Time** row is clamped to the emitter's duration in seconds. See [the review](../audits/retrodoc-review-particles.md).
-- **D12.** The Inspector shows `Version: 6` for any loaded file, whatever version it declares. A file of version 1 is read without any transformation and without a message; one with no version is read as version 2. See [the review](../audits/retrodoc-review-particles.md).
+- **D12.** The Inspector shows `Version: 7` for any loaded file, whatever version it declares. A file of version 1 is read without any transformation and without a message; one with no version is read as version 2. See [the review](../audits/retrodoc-review-particles.md).
 - **D9.** The preview rebuilds its metrics text (a formatted string and a local layout) on almost every frame while an effect plays, which `AGENTS.md` §9.3 forbids in an update path. The cost was not measured. See [the review](../audits/retrodoc-review-particles.md).
 - An emitter with no texture is drawn with the fallback texture of the renderer, a magenta and white pattern (seen, before the merge of `main`, in the capture of the Sparks effect, whose emitter has no texture).
 - `particle.create` catches only `IOException` and `UnauthorizedAccessException` (`GameEditor.Remote.cs`).

@@ -8,6 +8,7 @@ using CasaEngine.Framework.Rendering.Models;
 using CasaEngine.Framework.Scene.Entities;
 using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Framework.Scene.Interpolation;
+using Microsoft.Xna.Framework;
 
 namespace CasaEngine.Framework.Effects;
 
@@ -107,18 +108,21 @@ internal sealed class EffectElementRenderState : IRenderInterpolated
     }
 
     /// <summary>
-    /// The particles to draw inside the render scope of the clock, those of the drawn step; false outside, where the living
-    /// particles of the logic are drawn, and for an element whose particle instance is no longer the one it was built with.
+    /// The particles to draw inside the render scope of the clock, those of the drawn step, with the colour factor of the element
+    /// at that step (ADR-0397); false outside, where the living particles of the logic are drawn, and for an element whose
+    /// particle instance is no longer the one it was built with.
     /// </summary>
-    public bool TryGetDrawnParticles(out ParticleRenderSnapshot snapshot)
+    public bool TryGetDrawnParticles(out ParticleRenderSnapshot snapshot, out Vector3 colorScale)
     {
         if (!Clock.IsRenderScopeOpen || _particleInstance == null || !ReferenceEquals(_particles.RuntimeInstance, _particleInstance))
         {
             snapshot = null;
+            colorScale = Vector3.One;
             return false;
         }
 
         snapshot = Clock.Alpha >= 1f ? _currentParticles : _previousParticles;
+        colorScale = Selected().ColorScale;
         return true;
     }
 
@@ -200,7 +204,7 @@ internal sealed class EffectElementRenderState : IRenderInterpolated
 
     private StepState Selected() => Clock.Alpha >= 1f ? _current : _previous;
 
-    private StepState ReadLogic() => new(LogicVisible, _draw != null ? _draw.LogicValues : default);
+    private StepState ReadLogic() => new(LogicVisible, _draw != null ? _draw.LogicValues : default, _particles?.ColorScale ?? Vector3.One);
 
     private bool IsClockInWorld()
     {
@@ -216,5 +220,5 @@ internal sealed class EffectElementRenderState : IRenderInterpolated
         return false;
     }
 
-    private readonly record struct StepState(bool Visible, StaticModelEffectDrawValues Values);
+    private readonly record struct StepState(bool Visible, StaticModelEffectDrawValues Values, Vector3 ColorScale);
 }

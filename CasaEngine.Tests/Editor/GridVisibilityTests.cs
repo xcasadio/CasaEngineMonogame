@@ -6,20 +6,33 @@ namespace CasaEngine.Tests.Editor;
 /// <summary>
 /// The "Grid" button of the main world viewport and its <c>viewport.show_grid</c> preference
 /// (docs/tasks/editor-camera-scale-tasks.md, P5 and P7): the main view hides its grid on request, the previews
-/// always draw theirs.
+/// always draw theirs, and no view draws one during Play.
 /// </summary>
 public sealed class GridVisibilityTests
 {
     // ---- The rule of the view ----
 
     [Theory]
-    [InlineData(true, true, true)]
-    [InlineData(true, false, false)]
-    [InlineData(false, true, true)]
-    [InlineData(false, false, true)]
-    public void ShouldDrawGrid_IsFalse_OnlyForTheMainViewWithTheButtonOff(bool showGizmoToolbar, bool showGrid, bool expected)
+    [InlineData(true, true, false, true)]
+    [InlineData(true, false, false, false)]
+    [InlineData(false, true, false, true)]
+    [InlineData(false, false, false, true)]
+    [InlineData(true, true, true, false)]
+    [InlineData(true, false, true, false)]
+    [InlineData(false, true, true, false)]
+    [InlineData(false, false, true, false)]
+    public void ShouldDrawGrid_IsFalse_DuringPlay_AndForTheMainViewWithTheButtonOff(
+        bool showGizmoToolbar, bool showGrid, bool isPlayModeActive, bool expected)
     {
-        Assert.Equal(expected, GridViewRules.ShouldDrawGrid(showGizmoToolbar, showGrid));
+        Assert.Equal(expected, GridViewRules.ShouldDrawGrid(showGizmoToolbar, showGrid, isPlayModeActive));
+    }
+
+    [Theory]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    public void ShouldDrawAxis_IsFalse_OnlyDuringPlay(bool isPlayModeActive, bool expected)
+    {
+        Assert.Equal(expected, GridViewRules.ShouldDrawAxis(isPlayModeActive));
     }
 
     // ---- The preference ----

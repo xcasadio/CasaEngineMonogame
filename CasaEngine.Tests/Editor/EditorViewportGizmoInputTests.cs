@@ -56,6 +56,63 @@ public sealed class EditorViewportGizmoInputTests
         Assert.Equal(GizmoMode.UniformScale, EditorViewportGizmoInput.ReadModeKey(new KeyboardState(Keys.E, Keys.D4), NoKeys, true, false));
     }
 
+    [Fact]
+    public void DeleteKey_HeldOverThreeUpdates_AsksOnce()
+    {
+        var held = new KeyboardState(Keys.Delete);
+
+        Assert.Equal(1, CountDeleteRequests(isKeyboardFocused: true, held, held, held));
+    }
+
+    [Fact]
+    public void DeleteKey_WithoutKeyboardFocus_AsksNothing()
+    {
+        Assert.Equal(0, CountDeleteRequests(isKeyboardFocused: false, new KeyboardState(Keys.Delete), NoKeys, new KeyboardState(Keys.Delete)));
+    }
+
+    [Fact]
+    public void DeleteKey_ReleasedThenPressedAgain_AsksTwice()
+    {
+        var held = new KeyboardState(Keys.Delete);
+
+        Assert.Equal(2, CountDeleteRequests(isKeyboardFocused: true, held, held, NoKeys, held, held));
+    }
+
+    [Fact]
+    public void DeleteKey_PressedWhileAHandleIsHeld_IsIgnored_AlsoAfterTheMouseRelease()
+    {
+        var held = new KeyboardState(Keys.Delete);
+
+        Assert.False(EditorViewportGizmoInput.ReadDeleteKey(held, NoKeys, true, ButtonState.Pressed, isOverHandle: true));
+        Assert.False(EditorViewportGizmoInput.ReadDeleteKey(held, held, true, ButtonState.Released, isOverHandle: true));
+    }
+
+    [Theory]
+    [InlineData(ButtonState.Released, true)]
+    [InlineData(ButtonState.Pressed, false)]
+    public void DeleteKey_WithoutAHeldHandle_Asks(ButtonState leftButton, bool isOverHandle)
+    {
+        Assert.True(EditorViewportGizmoInput.ReadDeleteKey(new KeyboardState(Keys.Delete), NoKeys, true, leftButton, isOverHandle));
+    }
+
+    private static int CountDeleteRequests(bool isKeyboardFocused, params KeyboardState[] frames)
+    {
+        int count = 0;
+        KeyboardState previous = NoKeys;
+
+        foreach (KeyboardState current in frames)
+        {
+            if (EditorViewportGizmoInput.ReadDeleteKey(current, previous, isKeyboardFocused, ButtonState.Released, isOverHandle: false))
+            {
+                count++;
+            }
+
+            previous = current;
+        }
+
+        return count;
+    }
+
     [Theory]
     [InlineData(false, false)]
     [InlineData(true, false, Keys.LeftControl)]
