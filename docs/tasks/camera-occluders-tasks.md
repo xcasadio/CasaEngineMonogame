@@ -312,6 +312,11 @@ Vérification indépendante du plan (`5936bbed6`), verdict **APPROVE avec réser
 - Verdict (2026-12-23) : **CONFIRMED WITH RESERVES**, par CAMERA-OCCLUDER-V, sur une copie détachée de `871aab4e3` ; rapport `C:/Users/casad/AppData/Local/Temp/orca-wave1/reports/camera-occluder-v.md`, source de ses tests et captures dans `D:/development/r7-runs/camera-occluder-verify-20261223/`.
   - Tenus : R1 à R6 ; estompage de sortie prouvé (0,9 à 0 au pas de 0,1, 0 exactement à 0,50 s) ; cadence indépendante du nombre d'images ; composant retiré en plein estompage sans état restant ; autre vue identique au pixel ; constante de tramage remise à 0 après chaque dessin ; ombre entière ; sérialisation et inspecteur ; coût de la vue ; D-23 ; liens. Builds à 0 erreur, 134 tests ciblés sur 134 ; cinq mutations détectées.
   - Réserves, à corriger avant la fusion (décision du coordinateur du 2026-12-23) : T4.3 à T4.7. Le vérificateur revérifie V1 à V3 après les corrections ; la tâche passe à ✅ sur son second verdict.
+- Second verdict (2026-12-23) : **CONFIRMED WITH RESERVES**, sur une copie figée de `96a6e7265`, section « Second passage » du même rapport, matériel dans `D:/development/r7-runs/camera-occluder-verify-20261223/second/`. V2, V3, V4 et V6 fermées ; V1 tenue pour un maillage fermé. Huit mutants sur les nouvelles règles, six attrapés. Nouvelles réserves, à corriger avant la fusion (décision du coordinateur du 2026-12-23), sans troisième passage : le coordinateur contrôle S1 par les tests et le diff.
+  - S1 (moyenne) : les six rayons prennent certains maillages ouverts pour fermés (22,5 % des positions de l'œil dans un cube sans une face ; 9 % dans une pièce sans plafond, 35 % sans un mur, 77 % dans un couloir fermé à un bout). → T4.9.
+  - S2 (basse) : une caméra enfant de scène de la racine n'est pas coupée par `ResetInterpolation()` sur la racine. → T4.10.
+  - S3 (basse) : le coût écrit est dépassé (21 à 29 ms par vue en Debug pour 50 000 triangles, œil dans la boîte). → T4.9, mesure refaite après S1.
+  - S4 (basse) : mutants n3 (un nouveau squelette lève une coupe) et n6 (profondeur d'un maillage à squelette sans tramage) non attrapés. → T4.11.
 
 ### ✅ T4.3 — V1 : œil à l'intérieur d'un maillage fermé
 
@@ -373,7 +378,32 @@ Vérification indépendante du plan (`5936bbed6`), verdict **APPROVE avec réser
   - `main` `e1f4dbe54` fusionné (`4862b9ff0`) : conflit de l'index des ADR seul (lignes d'origine gardées, ADR-0394 ajoutée) ; MGUI `c4a66eaa`.
   - `main` `071167534` (BelowUI, ADR-0391) fusionné (`c8cf9b606`) : conflits de la liste des démos (les deux gardées, celle des occulteurs reste la dernière), de l'index des ADR et de l'index des plans, les deux côtés gardés. Les pipelines de vue (`DefaultViewPipeline`, `LayeredViewPipeline`) ne sont touchés que par ce chantier depuis `e1f4dbe54` (ajout des compteurs de la vue) ; BelowUI change `RenderPipeline.cs` et `CasaEngineGame.cs` (crochet `PrepareViewForRendering`), sans recouvrement avec `BeginCameraOcclusionFrame`.
   - Builds des deux solutions à 0 erreur ; projet de tests reconstruit ; 3 823 tests ciblés sans GPU verts (occulteurs, cutscenes, interpolation, pistes de caméra, démos, pipelines de vue et de rendu, couleur, couches et effets d'écran) ; 16 tests GPU des occulteurs verts, sans autre hôte de test du moteur.
-  - Reste : revérification de V1 à V3 par le vérificateur sur la branche figée, puis une seule suite complète par groupes de namespaces.
+  - Suite complète sur `96a6e7265` (binaire de tests compilé du code de la tête), le 2026-12-23 de 17 h 46 à 18 h 01, par `Tools/test-resources/run-test-groups.sh` : 36 groupes (`AllocationWindowGuardTests` et chaque namespace sauf `Diagnostics`, qui n'a pas de test), **15 436 tests, 15 436 réussis**, 0 échec, 0 ignoré, aucun groupe arrêté ni vide ; pics de l'hôte de test 18 objets USER et 17 GDI, aucune `Win32Exception` 1158. Contrôle des docs : 969 fichiers, 0 violation. Contrôle des noms : chaque commit du chantier propre.
+  - Reste : S1 à S4 (T4.9 à T4.11), puis une dernière suite complète par groupes sur le code final (T4.12).
+
+### ⏳ T4.9 — S1 et S3 : maillage fermé établi une fois, coût mesuré de nouveau
+
+- Objectif : établir une fois par maillage s'il est fermé (chaque arête, sommets de même position confondus, partagée par un nombre pair de triangles ; triangles dégénérés écartés), garder le résultat avec le maillage, sans calcul ni allocation par image, le recalculer quand ses données sont remplacées ; ne lancer les rayons que pour un maillage fermé, et seulement ceux qu'il faut pour un rayon qui passe exactement par une arête. Un maillage ouvert ne contient jamais l'œil : testé en de nombreuses positions dans un cube sans une face, une pièce sans plafond et un couloir fermé à un bout. Commentaire du code, D7 d'ADR-0394 et page du moteur corrigés ; coût mesuré de nouveau et écrit.
+- Validation : tests ; build ; tests ciblés ; mesure.
+- Commit : `fix(scene): cast inside rays only for closed occluder meshes`
+
+### ⏳ T4.10 — S2 : caméras enfants de scène de la racine
+
+- Objectif : `ResetInterpolation()` sur la racine coupe aussi les caméras enfants de scène de la racine, comme `RefreshSkinnedRenderPoses` parcourt les enfants ; limite écrite pour les entités enfants.
+- Validation : tests ; build ; tests ciblés.
+- Commit : `fix(scene): cut the scene child cameras of a reset root`
+
+### ⏳ T4.11 — S4 : tests des mutants n3 et n6
+
+- Objectif : un test qui échoue si un nouveau squelette lève une coupe (n3), un test qui échoue si la profondeur d'un maillage à squelette dont le shader de couleur n'a pas le tramage est dessinée (n6).
+- Validation : tests, avec la contre-épreuve de chaque mutant.
+- Commit : `test(scene): cover the skeleton reset and skinned depth of camera occluders`
+
+### ⏳ T4.12 — Dernière suite complète
+
+- Objectif : suite complète par groupes sur le code final, `SUITE_WAITING.txt` créé avant et supprimé après ; résultats écrits ici ; T4.2 et T4.8 passent à ✅.
+- Validation : suite complète par groupes.
+- Commit : `docs(tasks): record the final camera occluder suite`
 
 ---
 
