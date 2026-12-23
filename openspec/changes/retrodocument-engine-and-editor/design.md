@@ -40,7 +40,7 @@ Voir `proposal.md` pour le pourquoi. Les faits qui cadrent la méthode viennent 
 
 ### Décisions de l'auteur (verrouillées)
 
-D1 à D17 sont recopiées telles que l'auteur les a arbitrées le 2026-12-22, avant l'audit. D18 à D21 sont ses réponses du même jour aux questions groupées de l'audit. D22 à D25 sont ses réponses du même jour à l'approbation du plan.
+D1 à D17 sont recopiées telles que l'auteur les a arbitrées le 2026-12-22, avant l'audit. D18 à D21 sont ses réponses du même jour aux questions groupées de l'audit. D22 à D25 sont ses réponses du même jour à l'approbation du plan. D26 est sa réponse du 2026-12-23 à la revue du pilote (tâche 3.1).
 
 | Réf | Décision |
 |---|---|
@@ -69,6 +69,7 @@ D1 à D17 sont recopiées telles que l'auteur les a arbitrées le 2026-12-22, av
 | D23 | Les trois écarts à la lettre de D13, D7 et D3 sont acceptés : un commentaire qui nomme le jeu ou le moteur d'origine compte comme imitation PSX établie (P6) ; les captures emploient les trois voies sans intervention (P8) ; l'agent de projet `build-ci` fait le build et les tests (P15). |
 | D24 | Les 114 documents existants restent en place : aucun n'est déplacé, fusionné ni renommé (P2). |
 | D25 | L'ADR de la tâche 1.1 nomme `docs/editor/ui-screen-editor/` comme une exception existante et conservée à la règle « pas de sous-dossier par thème ». |
+| D26 | Un défaut de code trouvé pendant la rédaction ou la vérification d'un document, et absent de l'audit de revue du système, est consigné dans cet audit. |
 
 ### Exigences de l'auteur
 
@@ -214,7 +215,7 @@ Le guide d'un système est un fichier nouveau, sauf si la lecture complète mont
 
 **P12. Audits de revue.**
 
-- Un fichier par système, `docs/audits/retrodoc-review-<slug>.md`, en français. L'agent de revue est en lecture seule et rend ses constats dans son rapport ; le coordinateur écrit le fichier à partir de ce rapport, sans rien y ajouter ni retrancher sur le fond, puis l'inscrit dans `docs/audits/README.md`. Le fichier n'est plus modifié ensuite. Trois parties :
+- Un fichier par système, `docs/audits/retrodoc-review-<slug>.md`, en français. L'agent de revue est en lecture seule et rend ses constats dans son rapport ; le coordinateur écrit le fichier à partir de ce rapport, sans rien y ajouter ni retrancher sur le fond, puis l'inscrit dans `docs/audits/README.md`. Ensuite, le fichier ne reçoit que des ajouts (D26) : un défaut de code trouvé pendant la rédaction ou la vérification des documents du système y est ajouté par le coordinateur, dans une partie « Défauts ajoutés pendant la vérification des documents », numéroté à la suite des défauts existants, avec la date de l'ajout, le commit lu et la preuve relue dans le code par un agent en lecture seule ; l'en-tête et le décompte sont mis à jour. Les entrées déjà écrites ne sont pas réécrites (la forme de l'ajout est une proposition du coordinateur). Trois parties :
   1. **Défauts de code**. Chaque constat : gravité, fichier, symbole, preuve, faits séparés des hypothèses. Échelle proposée : `bloquant` (plantage, perte de données, résultat faux), `majeur` (comportement contraire à une spec, à un ADR ou à une règle d'`AGENTS.md` §9), `mineur` (le reste), `question` (ne se tranche pas par le code).
   2. **Imitations du matériel PSX** : section « établies » (D13) et section « hypothèses, à confirmer par l'auteur ».
   3. **Doublons** : section « constatés à la lecture » et section « candidats ».
@@ -299,7 +300,7 @@ Je propose de les écrire à la fin de la production (tâches 4.63 à 4.65) et n
 - [Les inventaires de l'audit ne couvrent pas tout le code : chaque exploration liste ce qu'elle n'a pas ouvert] → la revue d'un système part de la fiche de l'annexe mais relit le dossier entier ; la passe transverse 6.1 cherche ce qui n'est rattaché à aucun système.
 - [Le serveur MCP `casa-editor` ne se connecte pas, ou un sample ne s'ouvre pas en copie] → la tâche 1.10 le mesure avant le pilote ; faute de pilotage, les captures de l'éditeur deviennent des « captures manuelles à faire » (D7) et la valeur `editor` n'est pas écrite dans `Verification`.
 - [Le changement `add-sprite-scale-rotation-tween` modifie le système pilote pendant le chantier] → les documents du pilote décrivent le code du commit cité par `Verified against` ; ce changement, quand il sera appliqué, mettra à jour les documents selon le cycle de vie (P10).
-- [Un audit de revue est en lecture seule une fois commité, donc une erreur y reste] → une correction s'écrit dans le rapport global, qui cite l'entrée corrigée.
+- [Une entrée d'audit de revue n'est pas réécrite une fois commitée, donc une erreur y reste] → une correction s'écrit dans le rapport global, qui cite l'entrée corrigée. Un défaut nouveau, lui, s'ajoute à l'audit (D26).
 - [`NO-VERIFICATION` casserait `check-docs --strict` tant que tous les documents n'ont pas leur ligne] → option séparée jusqu'à la tâche 7.2 (P9).
 - [`check-docs --strict` est lent : 28 minutes le 2026-12-22 sur cette machine, chargée par d'autres sessions] → il est lancé une fois par tâche, en arrière-plan, et son résultat est lu avant le commit ; l'option `--only` du script limite les contrôles par fichier quand la tâche ne touche que quelques documents.
 - [Le plan cite des documents qui n'existent pas encore, ce que `check-docs` signale (`MISSING-DOC`)] → un document à créer est cité par son nom puis son dossier, jamais par son chemin complet (convention écrite dans `tasks.md`).

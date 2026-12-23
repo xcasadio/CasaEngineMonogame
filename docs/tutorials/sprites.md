@@ -110,4 +110,4 @@ Not taken, to do by hand: the world viewport of the editor with the three discs 
 - Editor guide: [sprites-editor.md](../editor/sprites-editor.md); remote control: [editor-remote-control.md](../editor/editor-remote-control.md); 2D view: [editor-2d-viewport.md](../editor/editor-2d-viewport.md).
 - Architecture: [sprites.md](../architecture/sprites.md).
 - Sample: `Projects/SpriteDrawOrderSample` and its `README.md`.
-- The review of the system found no defect that touches a step of this tutorial: [the review](../audits/retrodoc-review-sprites.md).
+- Defects of [the review](../audits/retrodoc-review-sprites.md) that touch a step of this tutorial: D32 (a save by the editor rewrites the `viewport` and the `view_distance` of the camera in the world file, see "Editor actions") and D31 (the editor writes `viewport.editor.json` at each close but reads it only when `layout.editor.json` exists, see "Screenshots").

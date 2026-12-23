@@ -73,7 +73,7 @@ Le raisonnement du rédacteur n'est pas une entrée : le vérificateur ne le re�
 
 ### Défauts de code hors audit
 
-Un défaut de code trouvé pendant le contrôle et absent de l'audit de revue se rapporte à part, dans la rubrique « Défauts de code hors audit », avec sa preuve. Ce n'est une erreur du document que si le document affirme le contraire (`bloquant` ou `majeur` selon l'effet) ou si le comportement est dans son périmètre et n'y figure pas (limitation manquante, `majeur`). L'audit de revue n'est pas complété : le rédacteur écrit la limitation sans lien vers une entrée de l'audit, et le coordinateur consigne le défaut sous la tâche.
+Un défaut de code trouvé pendant le contrôle et absent de l'audit de revue se rapporte à part, dans la rubrique « Défauts de code hors audit », avec sa preuve. Ce n'est une erreur du document que si le document affirme le contraire (`bloquant` ou `majeur` selon l'effet) ou si le comportement est dans son périmètre et n'y figure pas (limitation manquante, `majeur`). Le vérificateur n'écrit pas dans l'audit de revue : le coordinateur y ajoute le défaut, dans la partie « Défauts ajoutés pendant la vérification des documents », et le rédacteur lie ensuite la limitation à l'entrée ajoutée.
 
 ### Remarques de style
 

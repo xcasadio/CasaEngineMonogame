@@ -5,6 +5,7 @@
 - Objet : audit de revue du système S15, sprites, pour le chantier de rétrodocumentation (changement OpenSpec `retrodocument-engine-and-editor`, tâche 2.1). Il relève dans la même passe les défauts de code, les imitations du matériel PSX et les doublons.
 - Méthode : lecture seule par un agent `general-purpose` en opus, à partir de la fiche S15 de [retrodoc-audit-systems.md](retrodoc-audit-systems.md), de la spec `sprite-rendering` et des règles d'`AGENTS.md` §9. Le coordinateur a recopié le rapport de l'agent sans en changer le fond. La revue n'a lancé ni build ni test.
 - Portée : rien n'est corrigé par ce chantier. Un défaut qui touche un comportement documenté est repris dans les limitations du document concerné, avec un lien vers cet audit. Les imitations PSX et les doublons seront repris dans les deux rapports globaux de fin de chantier.
+- Ajout du 2026-12-23 : la partie 8 consigne douze défauts (D24 à D35) trouvés pendant la rédaction et la vérification des documents du système (tâches 2.2 à 2.6), sur décision de l'auteur (`design.md`, D26). Les parties 1 à 6 ne sont pas réécrites.
 - Échelle de gravité : `bloquant` (plantage, perte de données, résultat faux), `majeur` (comportement contraire à une spec, à un ADR ou à une règle d'`AGENTS.md` §9), `mineur` (le reste), `question` (ne se tranche pas par le code).
 
 ## Périmètre lu
@@ -488,7 +489,237 @@ Aucune feature du périmètre n'avance par frame : le mouvement et la teinte de 
 ## 7. Décompte
 
 - Défauts (D) : 23 (1 bloquant, 7 majeurs, 10 mineurs, 5 questions)
+- Défauts ajoutés le 2026-12-23, partie 8 (D24 à D35) : 12 (4 bloquants, 1 majeur, 4 mineurs, 3 questions)
+- Total des défauts : 35 (5 bloquants, 8 majeurs, 14 mineurs, 8 questions)
 - Imitations PSX établies (P) : 5
 - Hypothèses PSX (H) : 2
 - Doublons constatés (X) : 7
 - Doublons candidats (C) : 1
+
+## 8. Défauts ajoutés pendant la vérification des documents
+
+- Date de l'ajout : 2026-12-23
+- Commit lu : `5985d2184` (le code du système n'a pas changé depuis `3a5867fcd`)
+- Origine : ces douze constats ont été trouvés par les agents `doc-writer` et `doc-verifier` pendant la rédaction, le rejeu et la vérification des documents du pilote (tâches 2.2 à 2.6). La revue des parties 1 à 3 ne les avait pas relevés ; `GameEditor.cs` (`TryOpenSpriteAsset`) figurait dans ses limites de lecture.
+- Décision : l'auteur a demandé le 2026-12-23 qu'ils soient consignés dans cet audit (`design.md`, D26).
+- Méthode : un agent `general-purpose` en opus, en lecture seule, a relu dans le code la preuve de chaque constat et proposé sa gravité selon l'échelle de l'en-tête. Le coordinateur a recopié son rapport sans en changer le fond. Aucun build ni test n'a été lancé pour cet ajout.
+- Deux constats partent d'une observation et non d'une lecture : D32 (rejeu de la tâche 2.5) et D33 (capture de la tâche 2.3). Leur mécanisme est relu dans le code ; ce qui ne l'est pas est sous « Hypothèses ».
+- La ligne « Rattachement » nomme le système auquel appartient le code en cause quand ce n'est pas S15.
+
+### D24 — Rouvrir un sprite ouvert et modifié relit le fichier et perd les changements suivis par l'historique
+- Gravité : bloquant (perte de données sans question)
+- Fichier : `CasaEngine.Editor/GameEditor.cs:6247-6250`, `CasaEngine.Editor/Controls/SpriteAssetInspectorPanel.cs:65-68, 128-147, 631-643`
+- Symbole : `GameEditor.TryOpenSpriteAsset`, `SpriteAssetInspectorPanel.IsDirty` / `IsModified` / `LoadAsset` / `ApplyChange`
+- Preuve :
+  - `GameEditor.cs:6247` : `if (createdPanel || !inspectorPanel.IsDirty)`, puis `inspectorPanel.LoadAsset(spriteAsset, fullPath);` (6249). Le fichier a déjà été relu par `SpriteAssetInspectorPanel.TryLoadAsset(fullPath, out var spriteAsset)` (6228).
+  - `SpriteAssetInspectorPanel.cs:65` : `public bool IsDirty => _isDirty;`. Ligne 68 : `public bool IsModified => _isDirty || _history.IsModified;`.
+  - `SpriteAssetInspectorPanel.cs:639-641` : `if (_history.Apply(...) == DocumentChangeOutcome.Untracked) { SetDirty(true); }`.
+  - `SpriteAssetInspectorPanel.cs:139` : `SetDirty(false);`, puis ligne 143 : `EditorDirtyStateService.Current.MarkSaved(historyContext);`.
+- Faits :
+  - Une modification enregistrée par l'historique (`Recorded`) ne lève pas `_isDirty`. Seul le cas `Untracked` la lève : pas de contexte d'historique, ou historique suspendu par une session de Play (`CasaEngine.Editor/Inspector/DocumentInspectorHistory.cs:17-19, 106-110`).
+  - À la réouverture, un panneau modifié par l'historique a donc `IsDirty == false`. `LoadAsset` remplace `_spriteData` par la version du fichier et marque le document sauvegardé.
+  - `LoadAsset` ne vide pas l'historique. Seul `ReloadFromDisk` appelle `_history.Clear()` (ligne 173), et lui teste bien `IsModified` (ligne 161).
+- Hypothèses : une annulation après la relecture rejoue un instantané de l'ancien document sur le document relu (`RestoreSnapshot`, lignes 663-676). Ce comportement n'a pas été observé.
+
+### D25 — La rotation d'une collision de sprite est enregistrée et modifiable, mais n'a aucun effet
+- Gravité : bloquant (le champ est proposé à l'auteur mais n'agit ni sur l'affichage ni sur le corps physique)
+- Fichier : `CasaEngine/Framework/Assets/Sprites/Collision2d.cs:16, 29`, `CasaEngine.EditorServices/EditorEntityJsonSerializer.cs:161`, `CasaEngine.Editor/Controls/SpriteAssetInspectorPanel.cs:497-500`, `CasaEngine/Framework/Scene/Entities/Components/SpriteCollisionHelper.cs:29-39`, `CasaEngine.Editor/Runtime/Overlays/EditorSpriteOverlayRenderer.cs:70-82`
+- Symbole : `Collision2d.Rotation`, `SpriteCollisionHelper.UpdateBodyTransformation`, `EditorSpriteOverlayRenderer`
+- Preuve :
+  - `Collision2d.cs:29` : `Rotation = JObject["orientation"].GetSingle();`.
+  - `EditorEntityJsonSerializer.cs:161` : `node.Add("orientation", collision2d.Rotation);`.
+  - `SpriteAssetInspectorPanel.cs:499` : `CreateFloatProperty("Collision Rotation", () => collision.Rotation, -360f, 360f, ...)`.
+  - `SpriteCollisionHelper.cs:38` : `collisionObject.WorldTransform = MatrixExtensions.Transformation(scale, rotation, translation);`, où `rotation` est l'argument reçu.
+  - `StaticSpriteComponent.cs:336` et `:611` passent `Orientation`, l'orientation du composant.
+- Faits :
+  - `rg "(collision2d|collision|Collision2d|volume)\w*\.Rotation\b"` ne trouve que `EditorEntityJsonSerializer.cs:161` et `SpriteAssetInspectorPanel.cs:499`. La lecture se fait par `Collision2d.cs:29`, dans la classe elle-même.
+  - Le calque de l'éditeur ne passe à `DrawRectangle` et `DrawCircle` que `LocalPosition` et la forme (lignes 78 et 82). Aucune `Rotation` n'apparaît dans ce fichier.
+- Hypothèses : aucune.
+
+### D26 — `StaticSpriteComponent.Draw` ne dessine pas les composants enfants
+- Gravité : question (aucune spec ni ADR lu ne dit si un sprite doit dessiner ses enfants)
+- Fichier : `CasaEngine/Framework/Scene/Entities/Components/StaticSpriteComponent.cs:354-362`, `SceneComponent.cs:518-524`, `CasaEngine/Framework/Scene/Entities/Entity.cs:1265-1273`
+- Symbole : `StaticSpriteComponent.Draw`, `SceneComponent.Draw`
+- Preuve :
+  - `StaticSpriteComponent.cs:354-362` : la méthode sort tôt, puis appelle `Submit(...)` sans aucun `base.Draw`. `rg "base\.Draw"` dans ce fichier ne renvoie rien.
+  - `SceneComponent.cs:520-522` : `for (...) { Children[i].Draw(elapsedTime); }`.
+- Faits :
+  - `Entity.Draw` appelle `RootComponent?.Draw(elapsedTime)` (1265). Il ne parcourt ensuite que `_components` filtrés sur `PrimitiveComponent` (1267-1272).
+  - Un enfant ajouté par `SceneComponent.AddChildComponent` va dans `Children` et n'est pas ajouté à `_components` (`SceneComponent.cs:539-543` ; `_components.Add` seulement dans `Entity.AddComponent`, ligne 873).
+  - Un enfant d'un `StaticSpriteComponent` n'est donc dessiné par aucun de ces deux chemins.
+  - `Update` atteint bien les enfants : `base.Update` en ligne 340, puis `SceneComponent.cs:512-515`.
+- Hypothèses : aucune.
+
+### D27 — Un nom de profil de collision inconnu lève une exception à la création des corps, y compris au rechargement qui suit une sauvegarde
+- Gravité : bloquant (exception non rattrapée sur une donnée d'asset ; contraire aussi à AGENTS.md §9.10, une erreur d'asset doit être signalée avec du contexte)
+- Fichier : `CasaEngine/Engine/Physics/CollisionProfiles.cs:236-244`, `CasaEngine/Framework/Scene/Entities/Components/SpriteCollisionHelper.cs:23, 66-74`, `StaticSpriteComponent.cs:155, 168, 387, 549, 587, 606-608`
+- Symbole : `CollisionProfiles.GetProfileId`, `SpriteCollisionHelper.CreateCollisionBody` / `ResolveProfileId`, `StaticSpriteComponent.AddCollisions`
+- Preuve :
+  - `CollisionProfiles.cs:240` : `throw new InvalidOperationException($"Unknown collision profile '{name}'.");`.
+  - `SpriteCollisionHelper.cs:73` : `return GameSettings.PhysicsEngineSettings.CollisionProfiles.GetProfileId(collision2d.ProfileName);`.
+  - `StaticSpriteComponent.cs:587` : `AddCollisions();` dans `ReloadSpriteAsset`.
+- Faits :
+  - `AddCollisions` est appelé depuis `InitializeWithWorld` (155, 168), `OnEnable` (387), `LoadSpriteData` (549) et `ReloadSpriteAsset` (587). Il crée les corps un par un (606-615).
+  - Seul `GetDebugColor` retombe sur `Trigger` (`SpriteCollisionHelper.cs:80-92`).
+  - Le champ « Collision Profile » de l'Inspector est un texte libre (`SpriteAssetInspectorPanel.cs:454`).
+  - La chaîne de la sauvegarde est la suivante :
+    - `TrySaveLoadedAsset` appelle `EditorAssetWriterService.SaveAsset` dans un `try` (`SpriteAssetInspectorPanel.cs:199-217`) ;
+    - `SaveDocument` écrit le fichier, puis lève `AssetSaved` (`EditorAssetWriterService.cs:69-75`) ;
+    - l'événement mène à `GameEditor.OnEditorAssetSaved` (835-839), puis à `HandleSavedSpriteAsset` (911-913), à `CasaEngineGame.ReloadSpriteAsset` (988-998) et à `StaticSpriteComponent.ReloadSpriteAsset` (1331, 1355).
+  - Aucun `try` n'apparaît sur ce chemin dans les lignes lues, jusqu'au `catch` de `TrySaveLoadedAsset` (212-217). Celui-ci journalise et renvoie `false` alors que le fichier est déjà écrit.
+  - `RemoveCollisions()` (578) s'exécute avant `AddCollisions()` (587).
+- Hypothèses :
+  - Après l'exception, le composant garde les corps créés avant le volume fautif. Les composants suivants de la boucle `RefreshLoadedSprites` ne sont pas rechargés.
+  - L'éditeur annonce un échec de sauvegarde, sans doute avec le message `Unknown collision profile`. L'appelant de `TrySaveLoadedAsset` n'a pas été lu.
+  - Au runtime, l'exception levée par `InitializeWithWorld` ou `OnEnable` peut faire échouer l'entrée de l'entité. Les appelants n'ont pas été lus.
+- Rattachement : `CollisionProfiles` appartient à S05 (Physique et collision). L'appel en cause est dans S15.
+
+### D28 — Après `ReloadSpriteAsset`, `StaticSpriteComponent` ne tient plus sa `SpriteData` par une prise comptée
+- Gravité : question (le commentaire assume la libération, et le cycle de vie de l'instance fournie par le service de rechargement n'a pas été lu)
+- Fichier : `CasaEngine/Framework/Scene/Entities/Components/StaticSpriteComponent.cs:567-572`
+- Symbole : `StaticSpriteComponent.ReloadSpriteAsset`
+- Preuve :
+  - `_spriteDataHandle?.Dispose(); _spriteDataHandle = null; _spriteData = spriteData;` (570-572).
+  - Le commentaire des lignes 567-569 : « give back whatever sprite data hold this component took itself, so it does not keep pinning a stale instance the manager may have already replaced ».
+- Faits :
+  - Ailleurs, le composant prend sa donnée par `Acquire` (`_spriteDataHandle = ...Acquire<SpriteData>(SpriteAssetId);`, ligne 165, ou `newHandle.Asset`, ligne 540).
+  - Après un rechargement, il garde une référence simple vers l'instance reçue, sans handle.
+- Hypothèses : si le gestionnaire libère ou remplace cette instance plus tard, le composant garde une donnée que plus personne ne compte. `CacheSpriteAssetForHotReload` (`CasaEngineGame.cs:997`) n'a pas été lu.
+
+### D29 — Un sprite à clé de tri qui porte un mode PSX met en file deux entrées de même clé, sans départage
+- Gravité : question (l'ordre des deux entrées n'est pas garanti, mais leurs fenêtres d'alpha sont disjointes et l'effet visible n'est pas établi)
+- Fichier : `CasaEngine/Framework/Application/Components/SpriteRendererComponent.cs:816-827, 637-642, 611, 944`
+- Symbole : `SpriteRendererComponent.DrawSprite` (surcharge `SpritePsxSemiTransparency`), `CompareSpriteDisplayData`, `FillVertices`
+- Preuve :
+  - Lignes 822-827 : deux appels `DrawSprite(..., sortKey, ...)` avec le même `sortKey`, l'un en `SpriteBlendMode.Opaque`, l'autre en `GetPsxBlendMode(psxSemiTransparency)`.
+  - Lignes 639-641 : `if (x.HasSortKey || y.HasSortKey) { return x.SortKey.CompareTo(y.SortKey); }`.
+  - Ligne 611 : `_spriteDatas.Sort(SpriteDisplayDataComparison);`.
+- Faits :
+  - Pour deux entrées de même clé, `RenderSortKey2D.CompareTo` renvoie 0 : tous les champs sont égaux, `StableId` compris (`RenderSortKey2D.cs:46-84`).
+  - Le départage par `Submission`, assigné en ligne 944, n'existe que dans la branche sans clé (658-665). Son commentaire dit « so the order never depends on the (unstable) sort ».
+  - Le commentaire des lignes 816-817 annonce un ordre : « the opaque texels with the opaque state, then the STP texels ». Avec une clé, cet ordre n'est pas garanti par le comparateur.
+  - L'appelant établi est `AnimatedSpriteComponent.cs:560-561`.
+  - Différence avec D22 : D22 porte sur le mélange d'entrées avec et sans clé, quand une clé réelle vaut `RenderSortKey2D.Default`, ce qui casse l'ordre faible strict. Ici, toutes les entrées ont une clé, l'ordre reste cohérent, mais deux entrées voulues distinctes et ordonnées sont équivalentes pour le tri, faute de départage.
+- Hypothèses :
+  - Selon la documentation .NET, `List<T>.Sort` n'est pas stable. Cette documentation n'a pas été relue pendant cette session.
+  - Les deux fenêtres d'alpha étant disjointes, l'inversion des deux entrées d'un même sprite peut ne rien changer à l'image. L'entrelacement avec un autre sprite de clé identique, ou un effet sur le regroupement des appels de dessin, n'est pas établi.
+
+### D30 — `SpriteRendererComponent.TryReloadBuiltInShader` dispose un effet chargé par `Game.Content`
+- Gravité : majeur (AGENTS.md §9.2, « propriété explicite des objets » : le composant libère un objet dont le propriétaire est le `ContentManager`)
+- Fichier : `CasaEngine/Framework/Application/Components/SpriteRendererComponent.cs:206, 223-224`
+- Symbole : `SpriteRendererComponent.LoadContent`, `SpriteRendererComponent.TryReloadBuiltInShader`
+- Preuve :
+  - Ligne 206 : `_effect = _game.Content.Load<Effect>(BuiltInShaderCatalog.SpriteBatchContentName);`.
+  - Lignes 223-224 : `_effect.Dispose(); _effect = effect;`.
+- Faits :
+  - Au premier rechargement, l'effet disposé est celui que `Game.Content` a renvoyé.
+  - `ViewBackgroundRendererComponent.LoadContent` charge le même nom et en prend une copie : `Game.Content.Load<Effect>(BuiltInShaderCatalog.SpriteBatchContentName).Clone()` (`ViewBackgroundRendererComponent.cs:49`).
+  - L'appelant passe un clone (`CasaEngineGame.cs:1057-1059`, `TryReloadBuiltInShaderClone`). Les rechargements suivants disposent donc un clone, ce qui est correct.
+- Hypothèses : le `ContentManager` de MonoGame met en cache l'effet chargé, ce que les sources de MonoGame n'ont pas permis de vérifier ici. Un `Load` ultérieur du même nom renverrait alors l'instance disposée, et `Content.Unload` la disposerait une seconde fois.
+
+### D31 — L'éditeur écrit `viewport.editor.json` à chaque fermeture, mais ne le relit que si `layout.editor.json` existe
+- Gravité : mineur
+- Fichier : `CasaEngine.Editor/GameEditor.cs:555-556, 3176, 3213, 3221-3250, 3259-3276, 1213`
+- Symbole : `GameEditor.Dispose`, `SavePersistedViewportViewState`, `LoadPersistedViewportViewState`, `TryLoadPersistedDockLayout`
+- Preuve :
+  - Lignes 555-556 : `// Companion viewport state only: the docking layout keeps its explicit save command.` puis `SavePersistedViewportViewState();`.
+  - Lignes 3260-3267 : `if (string.IsNullOrWhiteSpace(layoutPath) || !File.Exists(layoutPath)) { ... return false; }`, avant l'appel `LoadPersistedViewportViewState();` de la ligne 3276.
+- Faits :
+  - `LoadPersistedViewportViewState` n'a qu'un appelant, la ligne 3276 (recherche `rg` dans `GameEditor.cs`).
+  - `layout.editor.json` n'est écrit que par `SavePersistedDockLayout` (3175), lui-même appelé seulement en ligne 3057.
+  - À l'ouverture d'un projet (1213), sans fichier de disposition, l'état de la vue écrit à la fermeture précédente est ignoré.
+  - Le `catch` de `LoadPersistedViewportViewState` (3246-3249) journalise un avertissement. Un contenu que `TryLoad` refuse sort, lui, sans message (3232-3235).
+- Hypothèses : aucune.
+- Rattachement : S28 (Shell de l'éditeur, dispositions).
+
+### D32 — La sauvegarde d'un monde par l'éditeur réécrit le viewport et la distance de vue de la caméra
+- Gravité : mineur (le runtime réécrit ces valeurs à l'entrée dans le monde ; l'effet est un diff non demandé dans le fichier du monde)
+- Fichier : `CasaEngine/Framework/Scene/Entities/Components/CameraComponent.cs:103-108, 157-160, 173-178`, `CasaEngine.EditorServices/EditorEntityJsonSerializer.cs:401-409`
+- Symbole : `CameraComponent.InitializeWithWorld`, `CameraComponent.OnScreenResized`, `CameraComponent.Load`, `EditorEntityJsonSerializer.SaveCameraComponent`
+- Preuve :
+  - `CameraComponent.cs:107-108` : `_viewport.Width = Owner.World.Game.ScreenSizeWidth; _viewport.Height = Owner.World.Game.ScreenSizeHeight;`.
+  - `CameraComponent.cs:178` : `_viewDistance = _viewport.MaxDepth - _viewport.MinDepth;`, qui écrase la valeur lue en ligne 176.
+  - `EditorEntityJsonSerializer.cs:405-409` : `node.Add("view_distance", component.ViewDistance);` puis `component.Viewport.Save(viewportNode); node.Add("viewport", viewportNode);`.
+- Faits :
+  - Constat observé au rejeu de la tâche 2.5, non relu dans le code : `viewport` est passé de 320x180 à 1600x900 et `view_distance` de 0 à 999 (`docs/tutorials/sprites.md:75`).
+  - Le fichier du sample porte `"view_distance": 0` et `"viewport": { "w": 320, "h": 180, "min_depth": 1, "max_depth": 1000 }` (`Projects/SpriteDrawOrderSample/DrawOrderWorld.world:33-41`).
+  - Le mécanisme est établi dans le code :
+    - la taille du viewport est remplacée par celle de l'écran du jeu à l'entrée dans le monde (107-108), puis par celle de la surface à chaque redimensionnement (159-160) ;
+    - la distance de vue vaut toujours `MaxDepth - MinDepth`, soit 1000 - 1 = 999 ;
+    - le sérialiseur de l'éditeur écrit ces valeurs telles quelles.
+- Hypothèses : 1600x900 est la taille d'écran du jeu hébergé par l'éditeur, ou la dernière taille passée à `OnScreenResized`. L'origine exacte de cette valeur n'a pas été relue.
+- Rattachement : S03 (Caméras et vues) pour `CameraComponent`. La sérialisation de l'éditeur relève de S09 (Assets : catalogue, chargement, sérialisation).
+
+### D33 — La ligne « Collision Tools » de l'Inspector de sprite ne passe pas à la ligne et ne défile pas horizontalement
+- Gravité : mineur
+- Fichier : `CasaEngine.Editor/Controls/SpriteAssetInspectorPanel.cs:436-442, 717-722`, `MGUI/MGUI.Core/UI/Inspector/MGInspector.cs:48-52`, `MGUI/MGUI.Core/UI/MGScrollViewer.cs:739, 677`
+- Symbole : `SpriteAssetInspectorPanel.BuildCollisionsCategory`, `SpriteAssetInspectorPanel.CreateButton`, `MGInspector` (constructeur)
+- Preuve :
+  - Ligne 436 : `var tools = new MGStackPanel(_window, Orientation.Horizontal) { Spacing = 4, };`, puis les deux boutons (440-441).
+  - Ligne 442 : `collisions.CustomRow("tools", tools, "Collision Tools", spansRow: false);`.
+  - Ligne 721 : `PreferredWidth = 120,`.
+  - `MGInspector.cs:48` : `ScrollViewer = new MGScrollViewer(window)`, sans réglage de défilement. `MGScrollViewer.cs:739` : `HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled` par défaut.
+- Faits :
+  - Constat sur capture, non relu dans le code : à la largeur d'Inspector de la capture `sprites-editor-panel.png`, la ligne est coupée, « Add Rectangl » est tronqué et « Add Circle » n'est pas visible (`docs/editor/sprites-editor.md:169`).
+  - Dans le code, les deux boutons de 120 pixels sont posés dans une pile horizontale, sans retour à la ligne, dans la seule colonne des valeurs (`spansRow: false`).
+  - L'Inspector n'a pas de barre de défilement horizontale : la largeur disponible reste celle de la vue (`MGScrollViewer.cs:677`).
+- Hypothèses : la coupure observée vient de ce placement (deux boutons de 120 pixels plus l'espacement, dans une colonne des valeurs plus étroite). La largeur de cette colonne dans la capture n'a pas été mesurée.
+- Rattachement : la construction de la ligne relève de S15. L'absence de défilement horizontal vient de `MGInspector`, dans le sous-module MGUI (système à préciser).
+
+### D34 — `PhysicsBaseComponent.Update` écrit la pose monde du corps dans le transform local de son parent
+- Gravité : bloquant (résultat faux dès que le parent n'est pas un composant racine d'une entité racine ; le `TODO bug` du code le reconnaît)
+- Fichier : `CasaEngine/Framework/Scene/Entities/Components/PhysicsBaseComponent.cs:197-207`
+- Symbole : `PhysicsBaseComponent.Update`
+- Preuve :
+  - Ligne 201 : `dynamicBody.WorldTransform.Decompose(out var scale, out var rotation, out var position);`.
+  - Lignes 205-206 : `Parent.LocalTransform.Position = position; Parent.LocalTransform.Orientation = rotation;`.
+  - Ligne 204 : `//TODO bug : use localMatrix + Actor matrix to calculated the right position of the root component`.
+- Faits :
+  - La pose décomposée est celle du corps dans le monde. Elle est écrite telle quelle dans la pose locale du parent, sans le transform du parent de ce parent ni celui de l'entité parente.
+  - Ce chemin ne concerne qu'un corps dynamique avec un `Parent` (199). Le corps cinématique passe par `SyncTransformFromScene` (190-193).
+- Hypothèses : la pose locale égale la pose monde seulement pour un composant sans parent dans une entité sans parent. Cela se lit dans le getter d'orientation de `SceneComponent.cs:153-165`, sans relecture complète.
+- Rattachement : S05 (Physique et collision). La fiche S05 relève déjà ce TODO (`retrodoc-audit-systems.md:200`).
+
+### D35 — Le commentaire de `SpritePreviewViewport` annonce « pan, zoom, F » alors que la vue n'a que le zoom à la molette
+- Gravité : mineur
+- Fichier : `CasaEngine.Editor/Controls/SpritePreviewViewport.cs:19, 92-98`, `CasaEngine.Editor/Controls/WorldViewportPanel.cs:840-869, 2687, 1492-1518`, `CasaEngine.Editor/Runtime/EditorViewportCameraController.cs:221-233`
+- Symbole : `SpritePreviewViewport` (commentaire de classe), `WorldViewportPanel` (mise à jour de l'input), `EditorViewportCameraController.Update`
+- Preuve :
+  - `SpritePreviewViewport.cs:19` : « shown in the standard front 2D <see cref="WorldViewportPanel"/> (pan, zoom, F) ».
+  - Ligne 97 : `UseFront2dCamera = true,`.
+  - `WorldViewportPanel.cs:865` passe `!UseFront2dCamera` comme `allowFreeCameraMovement`. `EditorViewportCameraController.cs:221` : `if (!allowFreeCameraMovement || ...)`, puis ligne 233 : `return allowFreeCameraMovement ? new ViewportNavigationResult() : null;`.
+- Faits :
+  - La vue a un monde de remplacement (`SetWorldOverride`, ligne 100). `UsesCamera2d => _is2dViewMode && !HasWorldOverride` vaut donc `false` (`WorldViewportPanel.cs:2687`), et c'est le contrôleur 3D qui tourne (856-869).
+  - Avec `allowFreeCameraMovement` à `false`, il sort avant toute navigation et renvoie `null`. Il n'y a donc ni panoramique ni demande de cadrage par F : le cadrage exige `navigationResult.HasValue && ...FocusRequested` (880).
+  - Seul `OnViewportScrolled` agit en caméra 2D de face : zoom à la molette (1492-1518).
+- Hypothèses : aucune.
+- Rattachement : le comportement vient de `WorldViewportPanel` et de `EditorViewportCameraController`, qui appartiennent à S29 (Édition du monde). Le commentaire est dans S15.
+
+### Points restés hors du code
+
+Aucun des douze maillons demandés n'est infirmé. Trois points restent hors du code :
+- D32 : le passage à 1600x900, observé au rejeu, n'est pas relu dans le code ; seul le mécanisme l'est.
+- D33 : la coupure de la ligne n'est établie que sur la capture.
+- D29 : l'instabilité de `List<T>.Sort` vient de la documentation .NET, non relue pendant cette session.
+
+### Limites de lecture de l'ajout
+
+- Ce qui n'a pas été lu :
+  - l'appelant de `TrySaveLoadedAsset` et la façon dont son échec est affiché (D27) ;
+  - les appelants de `InitializeWithWorld` et `OnEnable`, pour savoir si une exception y est rattrapée (D27) ;
+  - `CacheSpriteAssetForHotReload` et `ResolveSpriteAssetForHotReload` (D28) ;
+  - `MonoGame ContentManager`, pour son cache et le comportement de `Unload` (D30) ;
+  - l'origine exacte de la taille 1600x900 (D32).
+- La largeur réelle de la colonne des valeurs de l'Inspector n'a pas été mesurée (D33).
+- `SceneComponent` n'a été lu qu'en partie : getter d'orientation, `Update`, `Draw` et `AddChildComponent`.
+- `AnimatedSpriteComponent` n'a été lu qu'aux lignes 555-568.
+- Ni Serena ni CodeGraph n'ont servi : `rg` et Read ont suffi. L'absence d'une référence trouvée par `rg` (D25, D31) n'est pas une preuve absolue.
+- Aucun build, aucun test, aucun lancement.
+- L'agent n'a modifié aucun fichier du dépôt.
+
+### Vu en passant
+
+Relevé par l'agent hors des douze constats, à reprendre par la revue du système concerné :
+
+- `AnimatedSpriteComponent.Draw` (ligne 438), `TileMapComponent.Draw` (392) et `VideoSpriteComponent.Draw` (415) n'appellent pas non plus `base.Draw` : `rg "base\.Draw"` ne trouve rien dans ces fichiers. Cela touche S16, S17 et S21.
+- `TextureAssetDocumentPanel.cs:125` porte le même commentaire « (pan, zoom, F) ». Ses réglages de vue n'ont pas été relus.

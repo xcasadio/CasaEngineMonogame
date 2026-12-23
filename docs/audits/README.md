@@ -71,7 +71,7 @@ Les audits sont en lecture seule. Ceux marqués « historique » décrivent un �
 - [retrodoc-audit.md](retrodoc-audit.md) — audit initial du chantier de rétrodocumentation à `a9ee85c17` : référence de build et de tests, matrice de couverture des 34 systèmes, ce que l'automatisation peut capturer, écarts consignés, points de départ des audits PSX et doublons. Plan : `openspec/changes/retrodocument-engine-and-editor/`.
 - [retrodoc-audit-systems.md](retrodoc-audit-systems.md) — annexe : fiche de chaque système (types d'entrée, outil d'éditeur, démos et tests, marqueurs, mentions PSX, doublons candidats, limites de lecture) et dépendances entre projets.
 - [retrodoc-audit-existing-docs.md](retrodoc-audit-existing-docs.md) — annexe : tri des 114 documents de `docs/engine/` et `docs/editor/` par système, citations de chacun, rôle proposé et travail prévu, passages « Unverified ».
-- [retrodoc-review-sprites.md](retrodoc-review-sprites.md) — revue du système S15, sprites, à `3a5867fcd` : 23 défauts de code (1 bloquant, 7 majeurs), 5 imitations PSX établies et 2 hypothèses à confirmer par l'auteur, 7 doublons constatés et 1 candidat, réponses aux points de la fiche S15.
+- [retrodoc-review-sprites.md](retrodoc-review-sprites.md) — revue du système S15, sprites, à `3a5867fcd` : 23 défauts de code (1 bloquant, 7 majeurs), 5 imitations PSX établies et 2 hypothèses à confirmer par l'auteur, 7 doublons constatés et 1 candidat, réponses aux points de la fiche S15 ; complétée le 2026-12-23 par 12 défauts trouvés pendant la vérification des documents (D24 à D35, dont 4 bloquants et 1 majeur).
 
 ## Sous-dossiers
 
