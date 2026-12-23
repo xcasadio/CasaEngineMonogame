@@ -139,7 +139,7 @@ En parallèle : 1.2 et 2.1 ; puis 2.2, 2.3 et 3.1 ; puis 3.2 et 4.1. La tâche 5
 
 ## 4. Composant (lot D)
 
-- [ ] ⏳ 4.1 Ajouter `SplineComponent` (design, décision 10).
+- [x] ✅ 4.1 Ajouter `SplineComponent` (design, décision 10).
 
   Validation, `CasaEngine.Tests/Splines/SplineComponentTests.cs`, sur le modèle de `StaticModelComponentAssetHandleTests` :
   - chaque scénario de la spec sur le placement, les changements relayés et la courbe propre à une instance ;
@@ -151,6 +151,8 @@ En parallèle : 1.2 et 2.1 ; puis 2.2, 2.3 et 3.1 ; puis 3.2 et 4.1. La tâche 5
 
   Builds moteur et éditeur, tests Splines verts.
   Commit : `feat(scene): add SplineComponent`
+
+  > Validation (2026-12-23) : `dotnet build` de `CasaEngine.MonoGame.sln` et de `CasaEngine.Editor.MonoGame.sln` : 0 erreur. Tests Splines : 133 réussis sur 133. Précisions : la première courbe reçue à l'entrée dans un monde est signalée comme un remplacement (`Committed`) ; à `Detach` la révision augmente mais aucun événement n'est levé ; sans courbe, `EvaluateWorldPosition` lève `InvalidOperationException` et `TryEvaluateWorldDirection` rend `false`.
 
 ## 5. Démo et documentation (lots E et F)
 
