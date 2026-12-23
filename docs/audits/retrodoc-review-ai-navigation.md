@@ -509,3 +509,17 @@ Le pas fixe du système de mouvement, qui pilote ces agents, est déjà P4 de `r
 - Hypothèses PSX (H) : 3
 - Doublons constatés (X) : 6
 - Doublons candidats (C) : 4
+- Défaut ajouté le 2026-12-23, partie 8 (D30) : 1 (1 question)
+
+## 8. Défauts ajoutés pendant la vérification des documents
+
+- Origine : défauts de code trouvés pendant la rédaction et la vérification des documents du système (tâche 4.48), absents des parties 1 à 3. Ils sont consignés ici sur décision de l'auteur (`design.md`, D26).
+- Méthode : chaque entrée vient du rapport d'un agent `doc-verifier` en opus, en lecture seule, qui en a relu la preuve dans le code à `eddd3b224`. Le coordinateur l'a recopiée sans en changer le fond. Aucun build ni test n'a été lancé pour cet ajout.
+
+### D30 — La grille construite depuis une tile map est toujours à l'origine du monde
+- Gravité : question (la grille ne suit pas une carte posée ailleurs qu'en (0, 0, 0) ; que ce soit voulu ne se tranche pas par le code)
+- Fichier : `CasaEngine/Framework/AI/Navigation/NavigationGrid2D.cs:76`
+- Symbole : `NavigationGrid2D.TryCreateFromTileMap`, `NavigationGrid2D.Origin`
+- Preuve : `grid = new NavigationGrid2D(tileMapData.MapSize.Width, tileMapData.MapSize.Height, cellSize);`, constructeur qui pose `Vector3.Zero` (lignes 19-21) ; `public Vector3 Origin { get; }` sans setter (ligne 58) ; `GetWorldPosition` place la ligne y de la carte sur l'axe Z (ligne 132).
+- Faits : aucune des deux surcharges ne lit la position de la carte ni ne prend d'origine, et l'origine ne peut pas être changée après coup. Une carte posée ailleurs qu'à l'origine donne des chemins décalés. `cellSize` est libre et n'est pas comparé à la taille des tuiles. Seuls les tests appellent la méthode (`NavigationGrid2DTests.cs:18, 36`).
+- Hypothèses : le guide des tile maps parle d'une plage Z des couches dessinées (`docs/engine/tilemaps.md:236`), ce qui suggère des cartes dessinées dans le plan X/Y, alors que la grille est en X/Z. Non vérifié.

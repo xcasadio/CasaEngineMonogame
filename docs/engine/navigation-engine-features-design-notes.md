@@ -1,11 +1,12 @@
 # Navigation: design notes
 
 > **Status:** Design only
-> **Verified against:** `7bb760f7`
+> **Verified against:** `eddd3b224`
+> **Verification:** code
 > **Summary:** Panorama of how engines navigate characters in 3D, 2D TileMap, top-down and platformer worlds, with the V1, V2 and V3 proposals for CasaEngine; only the V1 grid core is built (see navigation-engine-features.md).
 > **Code:** none for V2 and V3; the built V1 core is in `CasaEngine/Framework/AI/Navigation/` and described in [navigation-engine-features.md](navigation-engine-features.md)
 
-> Reading note: the V1 sections below (8, 12, and the V1 part of 15) are the original proposal. What was built differs on two points: no `NavigationSystem` type exists (`CharacterMotionSystem` updates `NavigationAgentComponent` and the navigation drivers), and the 2D grid lies on the X/Z plane. Sections 3, 6, 7, 13 and 14 describe things the code does not contain (3D NavMesh, navigation polygons, platformer graphs, V2 and V3 features). Sections 9 to 11 (animation, cutscene and editor debug integration) are only partly built: the cutscene `NavigateTo` action and the 2D/3D debug draw adapters exist; the rest does not.
+> Reading note: at `eddd3b224` a search of the code confirmed that the designed types (`NavigationSystem`, `NavMesh`, `OffMeshLink`) do not exist, which is what the status `Design only` rests on; the body below was not re-read line by line against the code. The V1 sections below (8, 12, and the V1 part of 15) are the original proposal. What was built differs on two points: no `NavigationSystem` type exists (`CharacterMotionSystem` updates `NavigationAgentComponent` and the navigation drivers), and the 2D grid lies on the X/Z plane. Sections 3, 6, 7, 13 and 14 describe things the code does not contain (3D NavMesh, navigation polygons, platformer graphs, V2 and V3 features). Sections 9 to 11 (animation, cutscene and editor debug integration) are only partly built: the cutscene `NavigateTo` action and the 2D/3D debug draw adapters exist; the rest does not.
 
 # 1. Principe général
 

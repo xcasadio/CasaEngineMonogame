@@ -28,3 +28,4 @@ The architecture references written before 2026-12-22 stay in [../engine/README.
 - [audio.md](audio.md) — Implemented. How the audio runtime is built: service and voices, backends, lock-free software mixer, OpenAL output, streaming worker, decoders, bus graph, SPU emulation and threads.
 - [dialogue-and-fonts.md](dialogue-and-fonts.md) — Partial. How the dialogue pipeline (service, presenter, screen, Yarn runner, `.dialogue` asset, compiler) and the bitmap font path (loader, `BitmapFont`, `UIFontRegistry`) are built, owned and connected.
 - [cutscenes.md](cutscenes.md) — Implemented. Cutscene action data and format, director and states, coroutine factory, validation and save, role binding, runtime and editor boundary.
+- [ai-navigation.md](ai-navigation.md) — Partial. How the grid, steering and older graph code of the AI folders are built and how little links them: who moves an agent, update order, neighbour index cost, what the components save.

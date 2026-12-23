@@ -135,7 +135,7 @@ director.Step();
 
 - Demo `CutsceneGesturesDemo` (title "Cutscene gestures demo", `CasaEngine.Demos/Demos/CutsceneGesturesDemo.cs`): launched from a copy of the build output of `CasaEngine.Demos` with the environment variable `CASAENGINE_START_DEMO="Cutscene gestures demo"` and `CASAENGINE_CAPTURE_SCREENSHOT_PATH` set, current directory = the copy. The log of that run shows both plays (world director and extra director) raising `arrived`, `hit` and `done` at the same times (0.94 s, 1.65 s, 2.45 s on the first lap) and starting again. The sound was not checked, and the screenshot was not kept.
 - Tests: `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj --no-build --filter "FullyQualifiedName~Cutscene"`: 2158 passed, 0 failed, 0 skipped.
-- Not run: `CutsceneMoveToDemo`, `CutsceneNavigateToDemo`, `CutsceneRolesDemo`, `CutsceneManualClockDemo` and the sample projects of the reference page.
+- Not run for this page: `CutsceneMoveToDemo`, `CutsceneNavigateToDemo`, `CutsceneRolesDemo`, `CutsceneManualClockDemo` and the sample projects of the reference page. A run of `CutsceneNavigateToDemo` is described in "Verified examples" of [ai-navigation.md](ai-navigation.md).
 
 ## Editor integration
 
@@ -172,7 +172,7 @@ Other limits:
 - `FadeScreenFrames` is refused on a game-driven clock; `WaitFrames` is allowed and counts steps there.
 - The next cutscene of `ExitOnInput` is played without role bindings: one that declares a role is `Invalid`.
 - No `CompleteImmediately`: a stop applies no final state.
-- Not verified: `CutsceneMoveToDemo`, `CutsceneNavigateToDemo`, `CutsceneRolesDemo` and `CutsceneManualClockDemo` were not run; the sound of `CutsceneGesturesDemo` was not heard; the editor was not opened for this page (manual check missing).
+- Not verified: `CutsceneMoveToDemo`, `CutsceneNavigateToDemo`, `CutsceneRolesDemo` and `CutsceneManualClockDemo` were not run for this page; the sound of `CutsceneGesturesDemo` was not heard; the editor was not opened for this page (manual check missing).
 
 ## Performance
 
