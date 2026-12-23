@@ -127,6 +127,41 @@ public sealed class PerLayerResolutionGpuTests
         });
     }
 
+    // ADR-0357: an opaque layer turned edge-on but drawn facing the camera hides the mesh behind it in the depth draw of the
+    // view, as it does in its colour draw: the depth path poses the matrix that faces the camera.
+    [GpuFact]
+    public void AFacingLayerTurnedEdgeOn_HidesTheMeshBehindIt_InTheDepthDraw()
+    {
+        GpuDeviceHost.Instance.Invoke(() =>
+        {
+            Action<Scene> facing = scene => scene.LayerFacingCamera(Solid(8, LayerColorA), new Vector3(0.3f, -0.2f, -20f), 1.2f, faceCamera: true);
+            Action<Scene> edgeOn = scene => scene.LayerFacingCamera(Solid(8, LayerColorA), new Vector3(0.3f, -0.2f, -20f), 1.2f, faceCamera: false);
+            Func<TestMeshRenderer> mesh = () => InclinedTriangle(-40f);
+
+            Color[] layer = Render(facing, null);
+            Color[] meshAlone = Render(null, mesh());
+            Color[] both = Render(facing, mesh());
+            Color[] edgeOnLayer = Render(edgeOn, null);
+
+            int hiddenByLayer = 0;
+            int layerLost = 0;
+            for (int i = 0; i < both.Length; i++)
+            {
+                if (layer[i] == LayerColorA)
+                {
+                    layerLost += both[i] == LayerColorA ? 0 : 1;
+                    hiddenByLayer += meshAlone[i] == MeshColor ? 1 : 0;
+                }
+            }
+
+            Centroid(edgeOnLayer, LayerColorA, out int edgeOnPixels);
+            _output.WriteLine($"Facing layer: {hiddenByLayer} mesh pixels hidden, {layerLost} layer pixels lost; edge-on: {edgeOnPixels} pixels.");
+            Assert.True(hiddenByLayer > 0, "The facing layer and the mesh do not overlap: the test sees nothing.");
+            Assert.Equal(0, layerLost);
+            Assert.True(edgeOnPixels < 10, $"The edge-on layer covers {edgeOnPixels} pixels: the test does not turn it.");
+        });
+    }
+
     // (d) A mesh in front of a back layer covers it, with its own native edges.
     [GpuFact]
     public void AMeshInFrontOfABackLayer_CoversIt()
@@ -292,6 +327,18 @@ public sealed class PerLayerResolutionGpuTests
             _renderer.DrawSprite(sprite, in world, Color.White,
                 translucent ? SpriteBlendMode.AlphaBlend : SpriteBlendMode.Opaque, 0, translucent,
                 new Rectangle(0, 0, NativeWidth, NativeHeight), false);
+        }
+
+        // An opaque sprite centred on `centre`, turned a quarter turn about y (edge-on to the camera), drawn facing the camera
+        // when `faceCamera` (ADR-0357).
+        public void LayerFacingCamera(Func<GraphicsDevice, Texture2D> texture, Vector3 centre, float scale, bool faceCamera)
+        {
+            Texture2D created = texture(_device);
+            _textures.Add(created);
+            var sprite = CreateSprite(created);
+            var world = Matrix.CreateScale(scale, scale, 1f) * Matrix.CreateRotationY(MathHelper.PiOver2) * Matrix.CreateTranslation(centre);
+            _renderer.DrawSprite(sprite, in world, Color.White, 1f, SpriteBlendMode.Opaque, 0, false,
+                new Rectangle(0, 0, NativeWidth, NativeHeight), false, screenTexelOwner: null, faceCamera);
         }
     }
 

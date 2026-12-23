@@ -420,21 +420,23 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
     /// <summary>
     /// Queues the sprite on the renderer, placed by the world transform of this component: position, orientation and
     /// scale, parents included (ADR-0151). A sprite sorted by a <see cref="DepthSortable2DComponent"/> goes through its
-    /// sort key; any other goes through the z of its transform, then its draw order.
+    /// sort key; any other goes through the z of its transform, then its draw order. In <see cref="SpriteBillboardMode.FaceCamera"/>
+    /// the renderer replaces the rotation by the one of the camera of each view at its flush (ADR-0357).
     /// </summary>
     internal void Submit(Rectangle scissorRectangle)
     {
         Matrix worldTransform = WorldMatrixWithScale;
+        bool faceCamera = _billboard == SpriteBillboardMode.FaceCamera;
         if (_depthSortable2DComponent != null)
         {
             var sortKey = _depthSortable2DComponent.BuildSortKey(Position, Owner.World.CurrentRenderFrame);
             _spriteRendererComponent.DrawSprite(_sprite, in worldTransform, Color, ColorScale, in sortKey, BlendMode, scissorRectangle,
-                drawDebug: true, ScreenTexelSnap ? this : null);
+                drawDebug: true, ScreenTexelSnap ? this : null, faceCamera);
             return;
         }
 
         _spriteRendererComponent.DrawSprite(_sprite, in worldTransform, Color, ColorScale, BlendMode, DrawOrder, Translucent, scissorRectangle,
-            drawDebug: true, ScreenTexelSnap ? this : null);
+            drawDebug: true, ScreenTexelSnap ? this : null, faceCamera);
     }
 
     protected override void OnEnable()
