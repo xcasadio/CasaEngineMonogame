@@ -404,6 +404,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0396](0396-player-settings-are-declared-in-data-and-kept-apart-from-saves.md) | Player settings are declared in data and kept apart from the saves | Accepted | 2026-12-23 |
 | [ADR-0397](0397-a-screen-binds-selectors-to-player-settings.md) | A screen binds selectors to the player settings, and a result chooses the next command | Accepted | 2026-12-23 |
 | [ADR-0398](0398-each-player-has-rebindable-copies-of-the-input-mapping.md) | Each player has a copy of the input mapping, and exchanges its buttons | Accepted | 2026-12-23 |
+| [ADR-0400](0400-input-sequences-are-declared-in-the-mapping-of-the-players.md) | Input sequences are declared in the mapping of the players and read like actions | Accepted | 2026-12-23 |
 
 Renumbering of 2026-11-20: the two local camera records were numbered ADR-0144 and ADR-0145 until origin/main, which had published other decisions under those numbers, was merged. A camera record still written on an unmerged branch follows the same shift of three (0146 becomes 0149, 0147 becomes 0150).
 

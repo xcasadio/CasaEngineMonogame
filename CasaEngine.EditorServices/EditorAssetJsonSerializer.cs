@@ -178,6 +178,63 @@ internal static class EditorAssetJsonSerializer
         {
             node.Add("repeat_interval_ms", buttonsMapping.RepeatIntervalMs.Value);
         }
+
+        // Only written when there are some, so a mapping without sequences saves as it always did.
+        if (buttonsMapping.Directions is { } directions)
+        {
+            node.Add("directions", new JObject
+            {
+                ["up"] = directions.Up,
+                ["down"] = directions.Down,
+                ["left"] = directions.Left,
+                ["right"] = directions.Right,
+            });
+        }
+
+        if (buttonsMapping.Sequences.Count > 0)
+        {
+            var sequencesNode = new JArray();
+            foreach (var sequence in buttonsMapping.Sequences)
+            {
+                var stepsNode = new JArray();
+                foreach (var step in sequence.Steps)
+                {
+                    stepsNode.Add(SaveInputSequenceStep(step));
+                }
+
+                sequencesNode.Add(new JObject { ["name"] = sequence.Name, ["steps"] = stepsNode });
+            }
+
+            node.Add("sequences", sequencesNode);
+        }
+    }
+
+    private static JObject SaveInputSequenceStep(InputSequenceStep step)
+    {
+        var node = new JObject();
+        if (step.Kind == InputSequenceStepKind.Rotation)
+        {
+            node.Add("rotation", step.Sense.ToString());
+        }
+        else
+        {
+            node.Add("press", step.Action);
+        }
+
+        AddWhenSet(node, "count", step.Count);
+        AddWhenSet(node, "degrees", step.Degrees);
+        AddWhenSet(node, "duration", step.Duration);
+        AddWhenSet(node, "within", step.Within);
+        return node;
+    }
+
+    private static void AddWhenSet<T>(JObject node, string key, T? value)
+        where T : struct
+    {
+        if (value.HasValue)
+        {
+            node.Add(key, new JValue(value.Value));
+        }
     }
 
     private static void SaveUserSettingsAsset(UserSettingsAsset asset, JObject node)
