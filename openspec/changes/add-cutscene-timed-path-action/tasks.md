@@ -19,7 +19,7 @@ Préalable : les questions Q1 à Q11 de `design.md` ont une réponse de l'auteur
 
 ## 2. Exécution
 
-- [ ] ⏳ 2.1 Exécuter `FollowPath` dans `CutsceneActionCoroutineFactory` pour une entité sans contrôleur : position linéaire par instant absolu (D2), dernier point exact à la fin, `seconds` plus long que le chemin, événements des points émis par `RaiseEvent` une fois et dans l'ordre (D3), arrêt de la lecture (entité laissée où elle est, plus d'événement), entité introuvable ou corps dynamique refusés au démarrage (D5, Q10), horloge du monde et horloge avancée par le jeu (D8). Aucune allocation par mise à jour (D9). Mettre à jour la documentation XML de `CutsceneEventNotification.Action`.
+- [x] ✅ 2.1 Exécuter `FollowPath` dans `CutsceneActionCoroutineFactory` pour une entité sans contrôleur : position linéaire par instant absolu (D2), dernier point exact à la fin, `seconds` plus long que le chemin, événements des points émis par `RaiseEvent` une fois et dans l'ordre (D3), arrêt de la lecture (entité laissée où elle est, plus d'événement), entité introuvable ou corps dynamique refusés au démarrage (D5, Q10), horloge du monde et horloge avancée par le jeu (D8). Aucune allocation par mise à jour (D9). Mettre à jour la documentation XML de `CutsceneEventNotification.Action`.
 
   Validation : tests :
   - position au milieu d'un segment, avant le premier point, après le dernier ;
@@ -29,6 +29,8 @@ Préalable : les questions Q1 à Q11 de `design.md` ont une réponse de l'auteur
   - aucune allocation dans la boucle de suivi (mesure par `GC.GetAllocatedBytesForCurrentThread`, comme les tests existants du moteur qui le font, à repérer avant d'écrire le test).
 
   Build `CasaEngine.MonoGame.sln`, tests verts.
+
+  Fait : `FollowPathDrive` (points copiés une fois au démarrage, segment et prochain événement gardés), tests dans `CasaEngine.Tests/Cutscenes/FollowPathCutsceneActionRuntimeTests.cs` (allocation mesurée avec `AllocationWindow`, comme `MoveByCutsceneActionTests`). Validation : build de `CasaEngine.MonoGame.sln` sans erreur ; suite complète 12880 sur 12881, le seul échec (`WalkMeshStep_WithSolidsAndPush_DoesNotAllocate`, test d'allocation connu instable en parallèle) passe relancé seul.
 
 - [ ] ⏳ 2.2 Accepter une entité à `CharacterControllerComponent` et la poser par `Teleport` à chaque mise à jour (D4, Q2, Q7). Mesurer, dans un monde de test complet (coroutines puis système de mouvement, `WorldRuntimeSystems.Update`), la position après la mise à jour du monde dans les modes `Footprint`, `TriangleMover` et `HeadingDeflect`. Si elle diffère de la position du chemin dans un mode : passer la tâche en ⚠️, écrire l'écart mesuré et la question sous cette tâche, et s'arrêter.
 

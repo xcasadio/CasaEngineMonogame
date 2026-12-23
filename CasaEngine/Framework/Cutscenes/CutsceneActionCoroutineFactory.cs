@@ -676,6 +676,64 @@ internal static class CutsceneActionCoroutineFactory
                     break;
                 }
 
+            case FollowPathCutsceneActionData followPathAction:
+                {
+                    if (!TryStartFollowPath(followPathAction, world, owner, out FollowPathDrive pathDrive, out string followPathFailure))
+                    {
+                        FailPlay(owner, followPathFailure, playToken);
+                        yield break;
+                    }
+
+                    // Followed on the play clock, like MoveBy: the reading of the next update is the time that has passed since
+                    // the start. The time of the start is posed now, and its events raised. A stopped play leaves the entity
+                    // where it is and raises no more event.
+                    double pathStart = owner.PlayElapsedSeconds;
+                    long pathStartStep = owner.PlayElapsedFrames;
+                    float pathSeconds = followPathAction.GetDurationSeconds();
+                    int pathSteps = owner.IsManualClock && pathSeconds > 0f ? owner.StepsFor(pathSeconds) : 0;
+                    if (!pathDrive.Advance(0d, owner, playToken))
+                    {
+                        yield break;
+                    }
+
+                    while (pathSeconds > 0f)
+                    {
+                        yield return null;
+                        double pathTime;
+                        if (pathSteps > 0)
+                        {
+                            long pathElapsedSteps = owner.PlayElapsedFrames - pathStartStep;
+                            if (pathElapsedSteps >= pathSteps)
+                            {
+                                break;
+                            }
+
+                            pathTime = (double)pathElapsedSteps / owner.StepsPerSecond;
+                        }
+                        else
+                        {
+                            pathTime = owner.PlayElapsedSeconds - pathStart;
+                            if (pathTime >= pathSeconds)
+                            {
+                                break;
+                            }
+                        }
+
+                        if (!pathDrive.Advance(pathTime, owner, playToken))
+                        {
+                            yield break;
+                        }
+                    }
+
+                    // The exact last point, never what an interpolation lands on, and the events not raised yet.
+                    if (!pathDrive.Advance(double.PositiveInfinity, owner, playToken))
+                    {
+                        yield break;
+                    }
+
+                    break;
+                }
+
             case RestoreTransformCutsceneActionData restoreAction:
                 {
                     if (!TryStartRestoreTransform(restoreAction, world, owner, out SceneComponent restoreRoot, out Vector3 restoreFromPosition, out Quaternion restoreFromOrientation, out Vector3 restoreToPosition, out Quaternion restoreToOrientation, out string restoreFailure))
@@ -954,6 +1012,97 @@ internal static class CutsceneActionCoroutineFactory
     /// raises the finished signal. Before the end step, the pose stays just under the duration, so that the clip ends on that
     /// step and no sooner.
     /// </summary>
+    /// <summary>
+    /// What a FollowPath action follows, copied once when it starts so that an update allocates nothing: the times and the
+    /// positions of the points, their events, the segment the last time fell in and the next event to raise. The position at a
+    /// time is a function of the points and of that time only, so it does not depend on the rate of the updates.
+    /// </summary>
+    private sealed class FollowPathDrive
+    {
+        private readonly FollowPathCutsceneActionData _action;
+        private readonly SceneComponent _root;
+        private readonly float[] _times;
+        private readonly Vector3[] _positions;
+        private readonly EventCutsceneActionData[] _events;
+        private int _segment;
+        private int _nextEvent;
+
+        public FollowPathDrive(FollowPathCutsceneActionData action, SceneComponent root)
+        {
+            _action = action;
+            _root = root;
+            int count = action.Points.Count;
+            _times = new float[count];
+            _positions = new Vector3[count];
+            _events = new EventCutsceneActionData[count];
+            for (int index = 0; index < count; index++)
+            {
+                FollowPathPoint point = action.Points[index];
+                _times[index] = point.Time.GetValueOrDefault();
+                _positions[index] = point.Position.GetValueOrDefault();
+                _events[index] = point.Event;
+            }
+        }
+
+        /// <summary>
+        /// Poses the entity at <paramref name="time"/> seconds since the start of the action, then raises, in the order of the
+        /// points, the events of the points whose time it has reached. False when a handler stopped or replaced the play: nothing
+        /// more is raised, and the action must end without moving the entity again.
+        /// </summary>
+        public bool Advance(double time, CutsceneDirector owner, int playToken)
+        {
+            _root.Position = PositionAt(time);
+            while (_nextEvent < _times.Length && _times[_nextEvent] <= time)
+            {
+                EventCutsceneActionData pointEvent = _events[_nextEvent];
+                _nextEvent++;
+                if (pointEvent == null)
+                {
+                    continue;
+                }
+
+                owner.RaiseEvent(pointEvent, playToken);
+                if (owner.IsPlayAborted(playToken))
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        /// <summary>The first point before its time, the last one from its time on, the linear position between two points.</summary>
+        private Vector3 PositionAt(double time)
+        {
+            int last = _times.Length - 1;
+            if (last == 0 || time <= _times[0])
+            {
+                return _positions[0];
+            }
+
+            if (time >= _times[last])
+            {
+                _segment = last - 1;
+                return _positions[last];
+            }
+
+            while (_segment > 0 && time < _times[_segment])
+            {
+                _segment--;
+            }
+
+            while (_segment < last - 1 && time >= _times[_segment + 1])
+            {
+                _segment++;
+            }
+
+            float from = _times[_segment];
+            float to = _times[_segment + 1];
+            float amount = (float)((time - from) / (to - from));
+            return Vector3.Lerp(_positions[_segment], _positions[_segment + 1], amount);
+        }
+    }
+
     private sealed class ClipDrive
     {
         private static AnimationClip FindClip(SkinnedMeshComponent mesh, string name)
@@ -1876,6 +2025,44 @@ internal static class CutsceneActionCoroutineFactory
         from = root.Position;
         to = from + Vector3.Transform(action.Offset, root.Orientation);
         moves = action.Offset != Vector3.Zero;
+        failure = null;
+        return true;
+    }
+
+    /// <summary>
+    /// Reads what a FollowPath action needs when it starts. Everything is checked before anything changes, so a failure leaves
+    /// the pose as it is.
+    /// </summary>
+    private static bool TryStartFollowPath(FollowPathCutsceneActionData action, World world, CutsceneDirector owner, out FollowPathDrive drive, out string failure)
+    {
+        drive = null;
+        Entity entity = ResolveEntity(world, owner, action.EntityName);
+        if (entity == null)
+        {
+            failure = $"FollowPath: entity '{action.EntityName}' was not found in the world.";
+            return false;
+        }
+
+        if (entity.RootComponent == null)
+        {
+            failure = $"FollowPath: entity '{action.EntityName}' has no root component to move.";
+            return false;
+        }
+
+        if (action.Points.Count == 0)
+        {
+            failure = $"FollowPath: the path of entity '{action.EntityName}' has no point.";
+            return false;
+        }
+
+        string driver = GetTransformDriverReason(entity);
+        if (driver != null)
+        {
+            failure = $"FollowPath: entity '{action.EntityName}' cannot be moved, {driver}.";
+            return false;
+        }
+
+        drive = new FollowPathDrive(action, entity.RootComponent);
         failure = null;
         return true;
     }
