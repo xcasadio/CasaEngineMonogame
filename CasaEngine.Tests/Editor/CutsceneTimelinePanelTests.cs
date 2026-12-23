@@ -1588,8 +1588,8 @@ public sealed class CutsceneTimelinePanelTests : IDisposable
             ["id"] = Guid.NewGuid().ToString(),
             ["name"] = "Resize",
             ["type"] = "CutsceneAsset",
-            ["version"] = 1,
-            ["schema_version"] = 1,
+            ["version"] = 2,
+            ["schema_version"] = 2,
             ["root_action"] = root,
         };
         string path = Path.Combine(_projectDirectory, "Resize-" + Guid.NewGuid().ToString("N") + ".cutscene");

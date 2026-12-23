@@ -1,0 +1,341 @@
+using CasaEngine.Framework.Cutscenes;
+using CasaEngine.Framework.Cutscenes.Serialization;
+using CasaEngine.Framework.Rendering.Depth;
+using CasaEngine.Framework.Rendering.ScreenEffects;
+using Microsoft.Xna.Framework;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
+using Xunit;
+
+#pragma warning disable CS0618 // A version 1 action that is not upgraded still reads as the deprecated frame action (ADR-0341).
+
+namespace CasaEngine.Tests.Cutscenes;
+
+/// <summary>
+/// The upgrade of a version 1 cutscene to version 2 on load (ADR-0392): WaitFrames N becomes a Wait of N / R seconds and
+/// FadeScreenFrames the explicit FadeScreen of N / R seconds, at the default rate of 60 or the rate the file declares, in
+/// every container; an action the version 1 validator refused is left as it is, with its cause.
+/// </summary>
+public sealed class CutsceneAssetUpgradeTests
+{
+    private const string Version1 = """
+        {
+          "id": "6f8a1f8e-1a2b-4c3d-9e0f-000000000001",
+          "name": "Old",
+          "type": "CutsceneAsset",
+          "version": 1,
+          "schema_version": 1,
+          "root_action": {
+            "type": "Sequence",
+            "actions": [
+              { "type": "WaitFrames", "frames": 1 },
+              { "type": "FadeScreenFrames", "from": [0, 0, 0, 255], "to": [10, 20, 30], "frames": 90, "layer": "AboveUI", "blend_mode": "AlphaBlend", "wipe_edge": "Right", "wipe_from": 1, "wipe_to": 0 },
+              { "type": "Wait", "seconds": 0.5 }
+            ]
+          }
+        }
+        """;
+
+    private const string Version2 = """
+        {
+          "id": "6f8a1f8e-1a2b-4c3d-9e0f-000000000001",
+          "name": "Old",
+          "type": "CutsceneAsset",
+          "version": 2,
+          "schema_version": 2,
+          "root_action": {
+            "type": "Sequence",
+            "actions": [
+              {
+                "type": "Wait",
+                "seconds": 0.016666668
+              },
+              {
+                "type": "FadeScreen",
+                "duration_seconds": 1.5,
+                "blend_mode": "AlphaBlend",
+                "from": [
+                  0,
+                  0,
+                  0,
+                  255
+                ],
+                "to": [
+                  10,
+                  20,
+                  30,
+                  255
+                ],
+                "layer": "AboveUI",
+                "wipe_edge": "Right",
+                "wipe_from": 1.0,
+                "wipe_to": 0.0
+              },
+              {
+                "type": "Wait",
+                "seconds": 0.5
+              }
+            ]
+          }
+        }
+        """;
+
+    [Fact]
+    public void AVersion1File_SavesAsTheExpectedVersion2File_AndAResaveGivesTheSameBytes()
+    {
+        CutsceneAsset asset = Load(Version1);
+
+        string saved = Save(asset);
+        Assert.True(JToken.DeepEquals(JToken.Parse(Version2), JToken.Parse(saved)), saved);
+        Assert.Equal(saved, Save(Load(saved)));
+        Assert.Contains("0.016666668", saved, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AVersion1File_LoadsAsSecondsActions_AndKeepsWhereItCameFrom()
+    {
+        CutsceneAsset asset = Load(Version1);
+
+        Assert.Equal(CutsceneAsset.CurrentVersion, asset.Version);
+        Assert.Equal(1, asset.UpgradedFrom);
+        Assert.NotNull(asset.UpgradeReport);
+        Assert.Equal(60d, asset.UpgradeReport.FramesPerSecond);
+        Assert.False(asset.UpgradeReport.RateDeclared);
+        Assert.Equal(2, asset.UpgradeReport.ConvertedActions);
+        Assert.Empty(asset.UpgradeReport.NotConverted);
+
+        var root = Assert.IsType<SequenceCutsceneActionData>(asset.RootAction);
+        Assert.Equal(1f / 60f, Assert.IsType<WaitCutsceneActionData>(root.Actions[0]).Seconds);
+        var fade = Assert.IsType<FadeScreenCutsceneActionData>(root.Actions[1]);
+        Assert.True(fade.IsExplicit);
+        Assert.Equal(1.5f, fade.DurationSeconds);
+        Assert.Equal(new Color(0, 0, 0, 255), fade.From);
+        Assert.Equal(new Color(10, 20, 30, 255), fade.To);
+        Assert.Equal(ScreenEffectLayer.AboveUI, fade.Layer);
+        Assert.Equal(SpriteBlendMode.AlphaBlend, fade.BlendMode);
+        Assert.Equal(ScreenWipeEdge.Right, fade.WipeEdge);
+        Assert.Equal(1f, fade.WipeFrom);
+        Assert.Equal(0f, fade.WipeTo);
+        Assert.True(asset.Validate().IsValid);
+    }
+
+    [Fact]
+    public void TheUpgrade_ReachesEveryContainer()
+    {
+        CutsceneAsset asset = Load(Wrap("""
+            { "type": "Parallel", "actions": [
+              { "type": "Repeat", "count": 2, "actions": [ { "type": "WaitFrames", "frames": 30 } ] },
+              { "type": "At", "seconds": 1, "actions": [ { "type": "Sequence", "actions": [ { "type": "WaitFrames", "frames": 120 } ] } ] }
+            ] }
+            """));
+
+        var parallel = Assert.IsType<ParallelCutsceneActionData>(asset.RootAction);
+        var repeat = Assert.IsType<RepeatCutsceneActionData>(parallel.Actions[0]);
+        Assert.Equal(0.5f, Assert.IsType<WaitCutsceneActionData>(repeat.Actions[0]).Seconds);
+        var at = Assert.IsType<AtCutsceneActionData>(parallel.Actions[1]);
+        var sequence = Assert.IsType<SequenceCutsceneActionData>(at.Actions[0]);
+        Assert.Equal(2f, Assert.IsType<WaitCutsceneActionData>(sequence.Actions[0]).Seconds);
+        Assert.Equal(2, asset.UpgradeReport.ConvertedActions);
+    }
+
+    [Fact]
+    public void ADeclaredRate_ConvertsTheFramesAtThatRate_AndIsNotWrittenBack()
+    {
+        var node = JObject.Parse(Wrap("""{ "type": "WaitFrames", "frames": 45 }"""));
+        node[CutsceneAssetUpgrader.FramesPerSecondKey] = 30;
+        CutsceneAsset asset = Load(node.ToString());
+
+        Assert.Equal(1.5f, Assert.IsType<WaitCutsceneActionData>(asset.RootAction).Seconds);
+        Assert.Equal(30d, asset.UpgradeReport.FramesPerSecond);
+        Assert.True(asset.UpgradeReport.RateDeclared);
+        Assert.Null(JObject.Parse(Save(asset))[CutsceneAssetUpgrader.FramesPerSecondKey]);
+        Assert.True(asset.Validate().IsValid);
+    }
+
+    [Theory]
+    [InlineData("0")]
+    [InlineData("-24")]
+    [InlineData("\"fast\"")]
+    public void ARateThatIsNotAFiniteNumberAboveZero_IsAnError_AndNoFrameActionIsConverted(string rate)
+    {
+        var node = JObject.Parse(Wrap("""{ "type": "WaitFrames", "frames": 45 }"""));
+        node[CutsceneAssetUpgrader.FramesPerSecondKey] = JToken.Parse(rate);
+        CutsceneAsset asset = Load(node.ToString());
+
+        Assert.IsType<WaitFramesCutsceneActionData>(asset.RootAction);
+        Assert.Equal(0, asset.UpgradeReport.ConvertedActions);
+        Assert.Single(asset.UpgradeReport.NotConverted);
+        var result = asset.Validate();
+        Assert.False(result.IsValid);
+        Assert.Contains(result.Messages, message => message.Path == CutsceneAssetUpgrader.FramesPerSecondKey && message.Message.StartsWith("frames_per_second must be a finite number above 0", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void TheRateKey_IsAnErrorInAVersion2File()
+    {
+        var node = JObject.Parse(Wrap("""{ "type": "Wait", "seconds": 1 }"""));
+        node["version"] = 2;
+        node[CutsceneAssetUpgrader.FramesPerSecondKey] = 30;
+        CutsceneAsset asset = Load(node.ToString());
+
+        Assert.Null(asset.UpgradedFrom);
+        var error = Assert.Single(asset.Validate().Messages, message => message.Severity == CutsceneValidationSeverity.Error);
+        Assert.Equal(CutsceneAssetUpgrader.FramesPerSecondKey, error.Path);
+    }
+
+    [Fact]
+    public void AFileWithoutVersion_IsAVersion1File()
+    {
+        var node = JObject.Parse(Wrap("""{ "type": "WaitFrames", "frames": 6 }"""));
+        node.Remove("version");
+        CutsceneAsset asset = Load(node.ToString());
+
+        Assert.Equal(1, asset.UpgradedFrom);
+        Assert.Equal(0.1f, Assert.IsType<WaitCutsceneActionData>(asset.RootAction).Seconds);
+    }
+
+    [Theory]
+    [InlineData(1, true)]
+    [InlineData(2, false)]
+    public void WithoutVersion_TheSchemaVersionIsRead(int schemaVersion, bool upgraded)
+    {
+        var node = JObject.Parse(Wrap("""{ "type": "Wait", "seconds": 1 }"""));
+        node.Remove("version");
+        node["schema_version"] = schemaVersion;
+        CutsceneAsset asset = Load(node.ToString());
+
+        Assert.Equal(upgraded ? 1 : null, asset.UpgradedFrom);
+    }
+
+    [Fact]
+    public void AVersion2File_IsNotTransformed()
+    {
+        var node = JObject.Parse(Wrap("""{ "type": "Wait", "seconds": 0.25 }"""));
+        node["version"] = 2;
+        CutsceneAsset asset = Load(node.ToString());
+
+        Assert.Null(asset.UpgradedFrom);
+        Assert.Null(asset.UpgradeReport);
+        Assert.Equal(0.25f, Assert.IsType<WaitCutsceneActionData>(asset.RootAction).Seconds);
+    }
+
+    [Fact]
+    public void AVersion3File_IsRefused()
+    {
+        var node = JObject.Parse(Wrap("""{ "type": "Wait", "seconds": 1 }"""));
+        node["version"] = 3;
+
+        var error = Assert.Throws<InvalidOperationException>(() => Load(node.ToString()));
+        Assert.Contains("version 3 is newer than supported version 2", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TheUpgrade_LeavesItsSourceUnchanged()
+    {
+        var source = JObject.Parse(Version1);
+        string before = source.ToString();
+
+        CutsceneAssetUpgrader.Upgrade(source, out _);
+
+        Assert.Equal(before, source.ToString());
+    }
+
+    [Fact]
+    public void AWaitFramesOfZero_BecomesAWaitOfZeroSeconds()
+    {
+        CutsceneAsset asset = Load(Wrap("""{ "type": "WaitFrames", "frames": 0 }"""));
+
+        Assert.Equal(0f, Assert.IsType<WaitCutsceneActionData>(asset.RootAction).Seconds);
+    }
+
+    [Theory]
+    [InlineData("""{ "type": "WaitFrames" }""", "WaitFrames.frames is required.")]
+    [InlineData("""{ "type": "WaitFrames", "frames": -1 }""", "WaitFrames.frames must be greater than or equal to zero.")]
+    [InlineData("""{ "type": "WaitFrames", "frames": 1.5 }""", "frames must be an integer, but is 1.5.")]
+    public void AWaitFramesTheValidatorRefused_IsLeftAsItIs_WithItsCause(string action, string cause)
+    {
+        CutsceneAsset asset = Load(Wrap(action));
+
+        Assert.IsType<WaitFramesCutsceneActionData>(asset.RootAction);
+        var issue = Assert.Single(asset.UpgradeReport.NotConverted);
+        Assert.Equal("root_action", issue.Path);
+        Assert.Equal("WaitFrames", issue.Type);
+        Assert.Equal(cause, issue.Cause);
+        Assert.Contains("not upgraded to a Wait", issue.Message, StringComparison.Ordinal);
+        Assert.False(asset.Validate().IsValid);
+    }
+
+    [Theory]
+    [InlineData("from", null, "FadeScreenFrames.from is required.")]
+    [InlineData("to", null, "FadeScreenFrames.to is required.")]
+    [InlineData("frames", null, "FadeScreenFrames.frames is required.")]
+    [InlineData("layer", null, "FadeScreenFrames.layer is required.")]
+    [InlineData("blend_mode", null, "FadeScreenFrames.blend_mode is required.")]
+    [InlineData("from", "[1, 2]", "from must be [r, g, b] or [r, g, b, a], each an integer from 0 to 255, but is [1,2].")]
+    [InlineData("layer", "\"Top\"", "layer must be one of BelowUI, AboveUI, but is \"Top\".")]
+    [InlineData("frames", "-4", "FadeScreenFrames.frames must be greater than or equal to zero.")]
+    [InlineData("wipe_from", "1", "FadeScreenFrames.wipe_edge is required with wipe_from and wipe_to.")]
+    public void AFadeScreenFramesTheValidatorRefused_IsLeftAsItIs_WithItsCause(string key, string value, string cause)
+    {
+        var action = JObject.Parse("""{ "type": "FadeScreenFrames", "from": [0, 0, 0, 255], "to": [0, 0, 0, 0], "frames": 4, "layer": "AboveUI", "blend_mode": "AlphaBlend" }""");
+        if (value == null)
+        {
+            action.Remove(key);
+        }
+        else
+        {
+            action[key] = JToken.Parse(value);
+        }
+
+        CutsceneAsset asset = Load(Wrap(action.ToString()));
+
+        Assert.IsType<FadeScreenFramesCutsceneActionData>(asset.RootAction);
+        var issue = Assert.Single(asset.UpgradeReport.NotConverted);
+        Assert.Equal(cause, issue.Cause);
+        Assert.False(asset.Validate().IsValid);
+    }
+
+    [Theory]
+    [InlineData("""{ "wipe_edge": "Left" }""", "FadeScreenFrames.wipe_from is required with a wipe_edge.")]
+    [InlineData("""{ "wipe_edge": "Left", "wipe_from": 2, "wipe_to": 0 }""", "FadeScreenFrames.wipe_from must be a number from 0 to 1, but is 2.")]
+    public void AFadeScreenFramesWithAWrongWipe_IsLeftAsItIs(string wipe, string cause)
+    {
+        var action = JObject.Parse("""{ "type": "FadeScreenFrames", "from": [0, 0, 0, 255], "to": [0, 0, 0, 0], "frames": 4, "layer": "AboveUI", "blend_mode": "AlphaBlend" }""");
+        action.Merge(JObject.Parse(wipe));
+
+        CutsceneAsset asset = Load(Wrap(action.ToString()));
+
+        Assert.Equal(cause, Assert.Single(asset.UpgradeReport.NotConverted).Cause);
+    }
+
+    [Fact]
+    public void ARefusedAction_DoesNotStopTheOthersFromBeingUpgraded()
+    {
+        CutsceneAsset asset = Load(Wrap("""
+            { "type": "Sequence", "actions": [ { "type": "WaitFrames" }, { "type": "WaitFrames", "frames": 60 } ] }
+            """));
+
+        var root = Assert.IsType<SequenceCutsceneActionData>(asset.RootAction);
+        Assert.IsType<WaitFramesCutsceneActionData>(root.Actions[0]);
+        Assert.Equal(1f, Assert.IsType<WaitCutsceneActionData>(root.Actions[1]).Seconds);
+        Assert.Equal("root_action.actions[0]", Assert.Single(asset.UpgradeReport.NotConverted).Path);
+        Assert.Equal(1, asset.UpgradeReport.ConvertedActions);
+    }
+
+    private static string Wrap(string rootAction)
+        => $$"""{ "id": "6f8a1f8e-1a2b-4c3d-9e0f-000000000002", "name": "Unit", "type": "CutsceneAsset", "version": 1, "root_action": {{rootAction}} }""";
+
+    private static CutsceneAsset Load(string json)
+    {
+        var asset = new CutsceneAsset();
+        asset.Load(JObject.Parse(json));
+        return asset;
+    }
+
+    private static string Save(CutsceneAsset asset)
+    {
+        var node = new JObject();
+        CutsceneAssetJsonSerializer.Save(asset, node);
+        return node.ToString(Formatting.Indented);
+    }
+}

@@ -9,6 +9,11 @@ public static class CutsceneValidator
         ArgumentNullException.ThrowIfNull(asset);
 
         var result = new CutsceneValidationResult();
+        if (asset.FramesPerSecondError != null)
+        {
+            result.AddError(Serialization.CutsceneAssetUpgrader.FramesPerSecondKey, asset.FramesPerSecondError);
+        }
+
         ValidateRoles(asset, result);
         if (asset.RootAction == null)
         {

@@ -163,7 +163,7 @@ public sealed class FrameCutsceneActionsTests
     [Fact]
     public void Validate_WarnsOnAWaitFrames_WithItsReplacementInSeconds_AndKeepsItValid()
     {
-        var node = new JObject { ["version"] = 1, ["root_action"] = JObject.Parse("{\"type\":\"WaitFrames\",\"frames\":30}") };
+        var node = new JObject { ["version"] = 2, ["root_action"] = JObject.Parse("{\"type\":\"WaitFrames\",\"frames\":30}") };
         var asset = new CutsceneAsset();
         CutsceneAssetJsonSerializer.Load(asset, node);
 
@@ -464,7 +464,7 @@ public sealed class FrameCutsceneActionsTests
 
     private static CutsceneActionData LoadAction(string json)
     {
-        var node = new JObject { ["version"] = 1, ["root_action"] = JObject.Parse(json) };
+        var node = new JObject { ["version"] = 2, ["root_action"] = JObject.Parse(json) };
         var asset = new CutsceneAsset();
         CutsceneAssetJsonSerializer.Load(asset, node);
         return asset.RootAction;
@@ -476,7 +476,7 @@ public sealed class FrameCutsceneActionsTests
 
     private static IReadOnlyList<CutsceneValidationMessage> AllMessages(JObject action)
     {
-        var node = new JObject { ["version"] = 1, ["root_action"] = action };
+        var node = new JObject { ["version"] = 2, ["root_action"] = action };
         var asset = new CutsceneAsset();
         CutsceneAssetJsonSerializer.Load(asset, node);
         return asset.Validate().Messages;

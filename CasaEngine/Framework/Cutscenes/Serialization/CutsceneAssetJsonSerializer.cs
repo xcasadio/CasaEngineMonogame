@@ -42,10 +42,26 @@ public static class CutsceneAssetJsonSerializer
         ArgumentNullException.ThrowIfNull(asset);
         ArgumentNullException.ThrowIfNull(node);
 
-        int version = node["version"]?.GetInt32() ?? CutsceneAsset.CurrentVersion;
+        // A file without a version is a version 1 file; a version 1 file is upgraded to seconds before it is read (ADR-0392).
+        int version = CutsceneAssetUpgrader.ReadVersion(node);
         if (!CanMigrate(version))
         {
             throw new InvalidOperationException($"Cutscene asset version {version} is newer than supported version {CutsceneAsset.CurrentVersion}.");
+        }
+
+        asset.UpgradedFrom = null;
+        asset.UpgradeReport = null;
+        asset.FramesPerSecondError = null;
+        if (version < CutsceneAsset.CurrentVersion)
+        {
+            node = CutsceneAssetUpgrader.Upgrade(node, out CutsceneUpgradeReport report);
+            asset.UpgradedFrom = version;
+            asset.UpgradeReport = report;
+            asset.FramesPerSecondError = report.RateError;
+        }
+        else if (node[CutsceneAssetUpgrader.FramesPerSecondKey] != null)
+        {
+            asset.FramesPerSecondError = $"{CutsceneAssetUpgrader.FramesPerSecondKey} is read only in a version 1 file, to declare the rate of its frames; a version {CutsceneAsset.CurrentVersion} file is in seconds.";
         }
 
         asset.Version = CutsceneAsset.CurrentVersion;
@@ -1406,7 +1422,7 @@ public static class CutsceneAssetJsonSerializer
     }
 
     /// <summary>A number, integer or decimal.</summary>
-    private static float? ReadNumber(JObject node, string key, Dictionary<string, string> errors)
+    internal static float? ReadNumber(JObject node, string key, Dictionary<string, string> errors)
     {
         if (node[key] is not { } value)
         {
@@ -1438,7 +1454,7 @@ public static class CutsceneAssetJsonSerializer
         => ReadInteger(node, "frames", errors);
 
     /// <summary>An integer, not a decimal number. A negative one is kept, the validator refuses it.</summary>
-    private static int? ReadInteger(JObject node, string key, Dictionary<string, string> errors)
+    internal static int? ReadInteger(JObject node, string key, Dictionary<string, string> errors)
     {
         if (node[key] is not { } value)
         {
@@ -1455,7 +1471,7 @@ public static class CutsceneAssetJsonSerializer
     }
 
     /// <summary>An exact name of the enum: a number parses as an enum too.</summary>
-    private static TEnum? ReadEnum<TEnum>(JObject node, string key, Dictionary<string, string> errors)
+    internal static TEnum? ReadEnum<TEnum>(JObject node, string key, Dictionary<string, string> errors)
         where TEnum : struct, Enum
     {
         if (node[key] is not { } value)
@@ -1473,7 +1489,7 @@ public static class CutsceneAssetJsonSerializer
     }
 
     /// <summary><c>[r, g, b]</c>, opaque, or <c>[r, g, b, a]</c>, each an integer from 0 to 255.</summary>
-    private static Color? ReadColor(JObject node, string key, Dictionary<string, string> errors)
+    internal static Color? ReadColor(JObject node, string key, Dictionary<string, string> errors)
     {
         if (node[key] is not { } value)
         {
