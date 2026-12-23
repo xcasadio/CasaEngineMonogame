@@ -4,7 +4,9 @@
 
 Toute décision suit cette règle : le jeu et les features s'implémentent comme dans un moteur de jeu moderne (Unity, Unreal, Godot). On ne recrée pas le fonctionnement de la PSX ; on n'ajoute au moteur aucune exception de feature qui ne soit pas « moderne » ; on ne contourne pas les features du moteur dans la DLL gameplay (décision de l'auteur du 2026-12-22).
 
-Chaque tâche cochée correspond à un commit qui inclut la mise à jour de ce fichier. L'icône donne le statut : ⏳ Todo, 🚧 In progress, 🧪 Needs testing, ✅ Done (case cochée), ⚠️ Blocked (question écrite sous la tâche, arrêt). Branche dédiée créée depuis `main`. Aucun code avant l'accord de l'auteur.
+Chaque tâche cochée correspond à un commit qui inclut la mise à jour de ce fichier. L'icône donne le statut : ⏳ Todo, 🚧 In progress, 🧪 Needs testing, ✅ Done (case cochée), ⚠️ Blocked (question écrite sous la tâche, arrêt). Branche dédiée créée depuis `main`. **Plan approuvé par l'auteur le 2026-12-23**, avec toutes les options recommandées. Exécution sur la branche `xcasadio/battle-engine-plans`, choisie par l'auteur.
+
+Tests : ciblés par classe ou dossier pendant les tâches ; suite complète une seule fois, à la fin, par `Tools/test-resources/run-test-groups.sh` (AGENTS.md §6). Relecture finale par un agent `general-purpose` (modèle opus) : aucun agent `verifier` n'est installé.
 
 Builds : `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Editor.MonoGame.sln`. Tests : `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj`.
 

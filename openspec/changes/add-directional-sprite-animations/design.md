@@ -102,7 +102,7 @@ Un ADR, numéro libre au moment de l'écriture, statut `Proposed`, pour le forma
 - **Clignotement à la limite entre deux directions** → vérifié dans le sample ; une marge pourra être ajoutée sans changer le format.
 - **Mémoire** : toutes les directions d'un jeu chargent leurs images → coût normal ; le mesurer avec un jeu réel avant d'optimiser.
 - **Collisions d'une vue dessinée de côté** : elles viennent de la première direction → la documentation conseille d'y placer des volumes valables pour toutes les vues.
-- **Conflit de code avec `add-billboard-animated-sprites`** → commencer après son archivage.
+- **Conflit de code avec `add-billboard-animated-sprites`** → commencer après son implémentation et sa relecture (décision de l'auteur du 2026-12-23).
 
 ## Migration Plan
 

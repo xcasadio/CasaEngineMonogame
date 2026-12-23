@@ -58,7 +58,7 @@ Aucune. Les exigences de `animation2d` restent vraies pour chaque `.anim2d`.
 
 ## Questions pour l'auteur
 
-Chaque recommandation est déjà appliquée dans le design. Aucune question n'empêche de relire le plan.
+**Décision de l'auteur du 2026-12-23 : plan approuvé, avec toutes les options recommandées ci-dessous.** Elles sont appliquées dans le design.
 
 1. **Un nouvel asset, ou une liste dans le composant ?** Recommandation : un nouvel asset. Il se partage entre plusieurs entités et s'édite une seule fois.
 2. **L'angle se mesure-t-il depuis la position de la caméra, ou depuis la direction de son regard ?** Recommandation : la position. Un personnage au bord de l'écran montre alors le côté que l'on verrait vraiment. L'autre choix donne la même vue partout à l'écran ; c'est celui du jeu à l'origine de la demande. L'écart ne se voit que loin du centre.

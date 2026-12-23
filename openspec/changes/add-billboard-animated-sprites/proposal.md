@@ -75,7 +75,7 @@ Ordre conseillé : celui-ci d'abord.
 
 ## Questions pour l'auteur
 
-Chaque recommandation est déjà appliquée dans le design. Aucune question n'empêche de relire le plan.
+**Décision de l'auteur du 2026-12-23 : plan approuvé, avec toutes les options recommandées ci-dessous.** Elles sont appliquées dans le design.
 
 1. **Le sprite est-il parallèle à l'écran, ou tourné vers la position de la caméra ?** Recommandation : parallèle à l'écran. L'image n'est jamais déformée, même au bord de l'écran.
 2. **Faut-il aussi ces modes sur `StaticSpriteComponent` ?** Recommandation : oui. Le calcul est le même, et les décors simples en ont besoin.
