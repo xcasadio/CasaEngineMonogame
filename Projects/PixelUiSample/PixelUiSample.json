@@ -9,6 +9,7 @@
   "GameplayDllName": "",
   "ExternalToolsDirectory": "ExternalTools",
   "UIInputMapping": "ui-input",
+  "UIGamePads": "All",
   "VirtualResolution": {
     "Width": 320,
     "Height": 180,

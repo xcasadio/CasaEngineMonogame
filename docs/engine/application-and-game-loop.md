@@ -95,6 +95,7 @@ The reader is `ProjectSettingsHelper.Load`. The writer is `ProjectSettingsHelper
 | `GameplayCsprojName` | string | empty | Path of the gameplay csproj, used by the editor to rebuild the DLL on Play. Optional. |
 | `DialogueScreenAsset` | string | empty | Screen asset that replaces the built-in dialogue box. Optional. |
 | `UIInputMapping` | string | empty | Buttons mapping asset the UI reads its navigation from. Optional, no editor UI. |
+| `UIGamePads` | `"All"` or list of numbers | absent | Gamepads that drive the UI, from 1 to 4; absent means the first one. Needs `UIInputMapping`. Optional, no editor UI. |
 | `ExternalToolsDirectory` | string | `ExternalTools` | Folder of external tools. Optional. |
 | `IsAudioMuted` | bool | false | Mutes the master bus. Absent means false. |
 | `IsMasterLimiterEnabled` | bool | null (limiter on) | Master limiter. Absent means null. |
@@ -105,7 +106,7 @@ The reader is `ProjectSettingsHelper.Load`. The writer is `ProjectSettingsHelper
 | `DebugIsFullScreen` | bool | false | Full screen. |
 | `VSyncEnabled` | bool | true | Vertical sync. |
 
-A key that is optional and absent keeps the value the `ProjectSettings` object already holds for `AllowUserResizing`, `IsFixedTimeStep`, `IsMouseVisible`, `ExternalToolsDirectory` and the four display keys. For `GameplayCsprojName`, `DialogueScreenAsset`, `UIInputMapping`, the audio keys and `VirtualResolution`, absent resets the value (the loader says so in its comments for the audio keys and `VirtualResolution`). A required key that is missing throws an exception that does not name the key (D9). `Save` writes `GameplayCsprojName`, `DialogueScreenAsset`, `UIInputMapping`, the audio keys and `VirtualResolution` only when they are set.
+A key that is optional and absent keeps the value the `ProjectSettings` object already holds for `AllowUserResizing`, `IsFixedTimeStep`, `IsMouseVisible`, `ExternalToolsDirectory` and the four display keys. For `GameplayCsprojName`, `DialogueScreenAsset`, `UIInputMapping`, `UIGamePads`, the audio keys and `VirtualResolution`, absent resets the value (the loader says so in its comments for `UIGamePads`, the audio keys and `VirtualResolution`). A required key that is missing throws an exception that does not name the key (D9). `Save` writes `GameplayCsprojName`, `DialogueScreenAsset`, `UIInputMapping`, `UIGamePads`, the audio keys and `VirtualResolution` only when they are set.
 
 The `Debug*` and `VSyncEnabled` keys exist only when the `FINAL` symbol is not defined. No project file of the repository defines `FINAL` (D10, see Limitations).
 
@@ -353,6 +354,7 @@ The behaviour of MonoGame itself was not read: what it does with an exception th
 | `The current world '<name>' is asleep and would be cleared ...` | `SetWorldToLoad(string)` while the current world sleeps | `GameManager.SetWorldToLoad(string)` |
 | `The world '<name>' is a demo world (demo_world): the game does not load it ...` | A world flagged `demo_world` requested under `Runtime`; an error is logged when another world is current, an exception is thrown when none is | `GameManager.RefuseDemoWorld` |
 | `First screen '<name>' needs an active view that hosts a UI, and there is none.` | `FirstScreenName` is set but no view hosts a UI | `GameManager.OpenFirstScreen` |
+| `Project setting 'UIGamePads' ...` (`InvalidDataException`, at start) | `UIGamePads` is neither `"All"` nor a list, not empty, of distinct numbers from 1 to 4, or the project has no `UIInputMapping` | `ProjectSettingsHelper.Load` |
 | `No buttons mapping asset '<name>' is registered in this project.` (`InvalidOperationException`, at start) | `UIInputMapping` names an asset the catalog does not hold as a buttons mapping; read during `Initialize` | `GameManager.FindButtonsMappingAsset`, called by `CasaEngineGame.LoadUIInputMapping` |
 | `TimeScale cannot be negative.` | Negative `TimeScale` | `GameManager.TimeScale` |
 | `Project setting 'VirtualResolution...` (`InvalidDataException`) | Wrong type, non-positive dimension or unknown mode | `ProjectSettingsHelper.Load` |

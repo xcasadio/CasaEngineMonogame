@@ -19,4 +19,4 @@ Toute décision suit cette règle : le jeu et les features s'implémentent comme
 
 ## 2. Sample et documentation
 
-- [ ] ⏳ 2.1 Accepter toutes les manettes dans `Projects/PixelUiSample` ; mettre à jour les documents nommés dans `proposal.md`. Validation : contrôles ; test qui charge le sample ; essai de l'auteur avec deux manettes (🧪 jusque-là).
+- [ ] 🧪 2.1 Accepter toutes les manettes dans `Projects/PixelUiSample` ; mettre à jour les documents nommés dans `proposal.md`. Validation : contrôles ; test qui charge le sample ; essai de l'auteur avec deux manettes (🧪 jusque-là). Fait le 2026-12-23 : `UIGamePads` à `"All"` dans le sample, documents à jour, liens et en-têtes contrôlés sur les seuls fichiers modifiés (`check-docs.sh` trop lent). Lancé dans le Launcher : le sample s'ouvre ; une copie dont les actions nomment la manette 2 s'ouvre avec la clé et s'arrête sans elle ; `[1, 5]` arrête le chargement avec le message attendu. **Reste** : essai de l'auteur avec deux vraies manettes.

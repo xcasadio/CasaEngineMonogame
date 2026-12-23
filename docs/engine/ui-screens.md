@@ -52,6 +52,7 @@ Project file keys read by this system (`ProjectSettingsHelper`):
 |---|---|---|
 | `FirstScreenName` | Name or id of the screen opened once after the first world loads | [Data-driven screens](data-driven-screens.md#opening-the-first-screen) |
 | `UIInputMapping` | Name or id of the `.buttonsMapping` the UI reads instead of MGUI's fixed key tables | [Data-driven screens](data-driven-screens.md#the-input-mapping) |
+| `UIGamePads` | The gamepads that drive the UI: `"All"` or a list of numbers; the first one when absent | [Data-driven screens](data-driven-screens.md#the-gamepads-that-drive-the-ui) |
 | `VirtualResolution.ScaleUI` | Data-driven screens are written in design pixels and follow the window at a whole factor | [Data-driven screens](data-driven-screens.md#pixel-screens) |
 
 Fields of a `.uiscreen` envelope, read by `UIScreenAsset.Load`:

@@ -1,6 +1,6 @@
 # PixelUiSample
 
-A project with no gameplay DLL whose screens are written in design pixels and stay pixel-exact at any window size, with a bitmap font the screen declares (ADR-0079), whose navigation comes from a buttons mapping (ADR-0080), that fades to black from a button, with a cursor made of an opaque and a subtractive sprite (ADR-0081), and that fades in when it opens, with that cursor shown only while its button holds the focus (ADR-0082). Its choices then appear with an animation of their opacity and position, no cursor showing and no key working until it ends (ADR-0334, ADR-0335); confirm takes four inputs and the stick navigates (ADR-0336); the title navigates up and down only (ADR-0337).
+A project with no gameplay DLL whose screens are written in design pixels and stay pixel-exact at any window size, with a bitmap font the screen declares (ADR-0079), whose navigation comes from a buttons mapping (ADR-0080), that fades to black from a button, with a cursor made of an opaque and a subtractive sprite (ADR-0081), and that fades in when it opens, with that cursor shown only while its button holds the focus (ADR-0082). Its choices then appear with an animation of their opacity and position, no cursor showing and no key working until it ends (ADR-0334, ADR-0335); confirm takes four inputs and the stick navigates (ADR-0336); the title navigates up and down only (ADR-0337). Any gamepad drives the menus (ADR-0393).
 
 ## Run
 
@@ -15,6 +15,7 @@ For the isolated first-world-update diagnostic and its fixed/variable-clock smok
 - Arrow keys, D-pad or left stick: move the focus. Held, they repeat. The focus wraps at the ends: up and down on the title, left and right on the options. On the title, left and right do nothing.
 - `Z`, Enter, gamepad A or Start: confirm.
 - `X` or gamepad B: cancel, on the options screen.
+- Every connected gamepad works, from the first to the fourth. They share one focus.
 - Tab, Shift+Tab: move the focus. The mapping does not bind Tab, so it keeps working.
 - Mouse: click a button.
 - Resize the window: the screen takes the largest whole factor that fits, and the rest of the window is black.
@@ -22,7 +23,7 @@ For the isolated first-world-update diagnostic and its fixed/variable-clock smok
 
 ## What to look at
 
-- `PixelUiSample.json`: `VirtualResolution` declares 320x180, and `ScaleUI` makes the screens follow it. `DebugWidth` and `DebugHeight` set the first window size. `UIInputMapping` names the mapping.
+- `PixelUiSample.json`: `VirtualResolution` declares 320x180, and `ScaleUI` makes the screens follow it. `DebugWidth` and `DebugHeight` set the first window size. `UIInputMapping` names the mapping, and `UIGamePads` lets every gamepad use it, although each entry names gamepad `One`.
 - `ui-input.buttonsMapping`: the UI actions, each with a key and a gamepad button, and the repeat in milliseconds. `additional_bindings` adds Enter and Start to `Submit`, and a half of the left stick, with a threshold of 0.5, to each direction.
 - `Screens/title.uiscreen`: `fonts` holds the font for the screen's lifetime, `focus_wrap` joins the ends, `move_command` plays a sound when the focus moves.
 - `Screens/options.uiscreen`: a modal screen with `focus_wrap` on a row and a `cancel_command`. Its `EDGES` button opens the next screen.

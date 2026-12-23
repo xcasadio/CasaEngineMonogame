@@ -6,7 +6,7 @@
 > **Summary:** How a project with no gameplay DLL opens XAML screens, wires buttons to data-declared command actions, navigates with a UI input mapping, fades, animates its elements, plays named animation trees, starts commands on inputs, plays videos and chains timed screens from a startup cutscene.
 > **Code:** `CasaEngine/Framework/UI/DataDrivenScreen.cs`, `CasaEngine/Framework/UI/MGUI/UIScreenAsset.cs`, `CasaEngine/Framework/UI/UINavigationInput.cs`, `GameManager.OpenFirstScreen`
 
-The system as a whole (stack, bases, world UI, scaling) is in [UI screens](ui-screens.md); this page is the data-driven part. A project with no gameplay DLL can open a XAML screen, wire its buttons to actions and change world from its data alone. The decisions are ADR-0078, ADR-0079, ADR-0080, ADR-0081, ADR-0082, ADR-0334, ADR-0335, ADR-0336, ADR-0337 and ADR-0338. `Projects/SampleProject` is the working example, and `Projects/PixelUiSample` adds a design resolution, a bitmap font, its own keys, a screen fade, a subtractive image, a fade when a screen opens, choices that fade and slide in after it, a marker on the focused button hidden during waits, several inputs per action and a title that navigates up and down only.
+The system as a whole (stack, bases, world UI, scaling) is in [UI screens](ui-screens.md); this page is the data-driven part. A project with no gameplay DLL can open a XAML screen, wire its buttons to actions and change world from its data alone. The decisions are ADR-0078, ADR-0079, ADR-0080, ADR-0081, ADR-0082, ADR-0334, ADR-0335, ADR-0336, ADR-0337, ADR-0338 and ADR-0393. `Projects/SampleProject` is the working example, and `Projects/PixelUiSample` adds a design resolution, a bitmap font, its own keys, a screen fade, a subtractive image, a fade when a screen opens, choices that fade and slide in after it, a marker on the focused button hidden during waits, several inputs per action and a title that navigates up and down only.
 
 A project with a DLL keeps every existing path: a `XamlUIScreenBase` subclass reads none of the fields below. `FirstScreenName` applies to every project, though: a value left in a project with a DLL opens that screen, and one that names no screen stops the game when the first world loads.
 
@@ -265,6 +265,22 @@ The UI then reads that file instead of MGUI's tables. An entry whose name is tha
 - An entry has two inputs, `key_button` and `alternative_key_button`, usually a key and a gamepad button.
 - Tab, Home, End, PageUp and PageDown keep their usual meaning when the mapping does not bind them, Shift+Tab included.
 - While an editable text box has the focus, a key MGUI's tables do not know stays text: a letter bound to Cancel does not cancel. A key the focused text box reserves stays its own too: a space bound to Cancel is a space.
+
+### The gamepads that drive the UI
+
+By default the first gamepad alone drives the UI. The optional project key `UIGamePads` (ADR-0393) chooses others:
+
+```json
+"UIInputMapping": "ui-input",
+"UIGamePads": "All"
+```
+
+- `"All"` is every gamepad from 1 to 4. A list, such as `[1, 2]`, is only those: distinct numbers from 1 to 4, and not empty.
+- Every UI action, and every entry an `input_commands` names, is then read on each chosen gamepad. The `game_pad_number` of the entry has no effect on the UI any more; it keeps its meaning for gameplay.
+- An action fires when it goes from held by no gamepad to held by one. A second player who presses it meanwhile adds nothing. There is one focus and one repeat, shared by all.
+- A button held on one gamepad when the screen opens does not count until it is released, and does not mask the same button of another gamepad.
+- A chosen gamepad that is absent is at rest. Unplugged while it holds a direction, it stops the repeat; plugged in while a screen is open, it works without a reload.
+- The key needs a `UIInputMapping`, and the choice holds for the whole game: no screen and no code changes it while the game runs.
 
 ### Several inputs for one action
 
@@ -623,12 +639,14 @@ Invalid data throws an `InvalidOperationException` when the screen opens, naming
 
 An unknown action type stays in the asset with its JSON, so saving an envelope keeps it.
 
+A `UIGamePads` that is neither `"All"` nor a list, not empty, of distinct numbers from 1 to 4, or that comes with no `UIInputMapping`, stops the load of the project with an `InvalidDataException` that names the key.
+
 A project's mapping stops the game at one of two moments. While the game initializes, when `UIInputMapping` names no `.buttonsMapping` of the catalogue or the file cannot be read. Its content is only checked when the first view is created, as the first world loads, for one of these reasons:
 
 - a required action is missing, or binds no input;
 - an entry's `additional_bindings` is not an array, or one of its bindings is malformed, which the message names by its index and key;
 - a UI action binds a half axis and is not a direction;
-- a UI action is an analog input, is declared twice, even with an entry that binds no input, binds a mouse button, or reads a gamepad other than the first;
+- a UI action is an analog input, is declared twice, even with an entry that binds no input, binds a mouse button, or, in a project with no `UIGamePads`, reads a gamepad other than the first;
 - `repeat_initial_delay_ms` is negative, or `repeat_interval_ms` is not positive.
 
 ## Limits
@@ -638,6 +656,8 @@ A project's mapping stops the game at one of two moments. While the game initial
 - A `Thickness` path, such as `Margin`, and the other paths that are neither a float, a `Vector2` nor a `Color` cannot be animated from a screen.
 - `navigation_directions` applies to the whole screen, not to a part of it. Without a mapping it is refused rather than ignored.
 - `release_threshold` is set per binding: there is no project-wide setting.
+- With `UIGamePads` and nothing focused, the first press of a gamepad other than the first only gives the focus. A key gives the focus and acts on it at once, and so does the first gamepad, because MGUI looks at those two to give the focus. During a wait with nothing focused, the other gamepads give no focus. Measured on a headless desktop for a key and a second gamepad; read in `MGDesktop.Update` for the first gamepad.
+- `UIGamePads` has not been tried on real gamepads: the states are injected in `UINavigationInputGamePadTests`.
 - The left stick of the sample has not been tried on a real gamepad: half axes are proved on injected values only.
 - `FirstScreenName` runs once, on the first world. A world loaded later opens a screen from its startup cutscene, see [Timed screens from a cutscene](#timed-screens-from-a-cutscene).
 - A marker of `focus_markers` jumps with the focus, nothing slides it, and it stays hidden until a focus arrives. With `default_focus`, that is the third `Update` after the load. Without it, a first screen gets no focus before the first key or gamepad press or a click: MGUI's input mode starts as Pointer, and MGUI gives no focus in that mode.
