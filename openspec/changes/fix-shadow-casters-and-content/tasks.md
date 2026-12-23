@@ -36,11 +36,13 @@ Les trois groupes sont indépendants.
   - Docs : la page des démos, si elle signale le défaut.
   - Fait : Spark Burst et Smoke Puff ont un `StartColor` blanc et leur dégradé dans `ColorOverLifetime`, sans `AlphaOverLifetime`. Build des démos propre ; captures avant et après à 1,5 s et 3,3 s : les étincelles, absentes avant, se voient. Images de la doc reprises.
   - À la main, par l'auteur : l'aspect (🧪) ; la fumée reste un nuage blanc (voir Points ouverts).
-- [ ] ⏳ 2.3 S19-D17 : retirer Fire, Smoke et Magic de « Start Gradient », boutons et valeurs texte (décision 5). Commit : `fix(editor): refuse the invisible presets as a start gradient`.
+- [ ] 🧪 2.3 S19-D17 : retirer Fire, Smoke et Magic de « Start Gradient », boutons et valeurs texte (décision 5). Commit : `fix(editor): refuse the invisible presets as a start gradient`.
   - Fichiers : `ParticleAssetInspectorPanel.cs` (`AddGradientRow`, `CreateGradientEditor`, `TryApplyGradientPreset`).
   - Test, dans `ParticleAssetInspectorPanelTests` : la ligne « Start Gradient » n'a plus ces trois boutons et garde White, Spark, Ember et Reset ; « Color Lifetime » les a tous.
   - Test, dans `EditorRemoteParticleCommandsTests` : `particle.set_property` refuse `fire`, `smoke`, `magic` et `magicblue` pour `startgradient` et ses deux synonymes, avec un message qui cite `colorlifetime` ; l'asset et l'historique ne changent pas ; `spark`, `ember`, `white` et une couleur restent acceptés ; `colorlifetime=fire` aussi (test existant). `--set-particle-property` passe par la même commande.
   - Docs : `docs/editor/particles-editor.md`, `docs/editor/editor-remote-control.md:128, 202, 218`, `docs/tutorials/particles.md` si elle fait cliquer un de ces boutons.
+  - Fait : boutons retirés de « Start Gradient » ; `startgradient` et ses synonymes refusent `fire`, `smoke`, `magic`, `magicblue`. Rouge avant : 7 cas de `ParticleAssetInspectorPanelTests` ; 89/89 verts après, avec les tests des préréglages et des commandes à distance. Les tests du refus sont dans `ParticleAssetInspectorPanelTests`, pas dans `EditorRemoteParticleCommandsTests` : l'hôte factice de ce dernier n'exécute pas l'inspecteur, où le refus est écrit ; ils passent par `TryApplyPropertyValue` avec `EditorRemoteParticleCommands.Validate`, le chemin de `particle.set_property`.
+  - À la main, par l'auteur : voir les deux lignes de dégradé dans l'inspecteur (🧪).
 
 ## 3. Tuiles cassables
 
