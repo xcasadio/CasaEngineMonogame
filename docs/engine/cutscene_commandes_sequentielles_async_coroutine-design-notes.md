@@ -1,7 +1,8 @@
 # Cutscene sequential commands — design notes
 
 > **Status:** Design only
-> **Verified against:** `caf1c6e8`
+> **Verified against:** `0d8e0c04b`
+> **Verification:** code
 > **Summary:** Cutscene ideas from the original specification that are not built: a command-object model, gameplay commands (dialogue, camera, input, animation, quests), async/await runner, skip and state restoration, entity bindings, a C# script builder.
 > **Code:** none (see [cutscene_commandes_sequentielles_async_coroutine.md](cutscene_commandes_sequentielles_async_coroutine.md) for what exists)
 

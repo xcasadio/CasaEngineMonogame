@@ -1,334 +1,181 @@
 # Cutscene editor
 
 > **Status:** Implemented
-> **Verified against:** `37f17913f`
-> **Summary:** The editor for `.cutscene` assets: an action outliner, typed Inspector fields, structure editing, a timeline projection with a row per role, placement in time, row change, multiple selection, the roles, the `Event` action and the entity gestures of a cutscene, and a transport-driven preview in an isolated world.
-> **Code:** `CasaEngine.EditorServices/Cutscenes/`, `CasaEngine.Editor/Controls/CutsceneAssetInspectorPanel.cs`, `CasaEngine.Editor/Runtime/CutscenePreviewSession.cs`, `CasaEngine.Editor/Controls/ComponentEditors/CutsceneBindingComponentEditor.cs`, `WorldViewportPanel.SetLookThroughCamera`, `CutsceneDirector`
+> **Verified against:** `eddd3b224`
+> **Verification:** code, build, tests, editor, manual check missing
+> **Summary:** The editor for `.cutscene` assets: an action tree in the Hierarchy panel, typed fields in the Inspector panel, structure editing (drag and drop, context menu, clipboard), roles, a Cutscene Timeline that places actions in time, and a transport-driven preview in an isolated copy of a world.
+> **Code:** `CasaEngine.EditorServices/Cutscenes/`, `CasaEngine.Editor/Controls/CutsceneAssetInspectorPanel.cs`, `CutsceneOutlinerPanel*.cs`, `CutsceneDetailsPanel.cs`, `CutsceneTimelinePanel.cs`, `Controls/Cutscenes/`, `CasaEngine.Editor/Runtime/CutscenePreviewSession.cs`, `CasaEngine.Editor/Controls/ComponentEditors/CutsceneBindingComponentEditor.cs`, `CasaEngine.Editor/GameEditor.cs` (`TryOpenCutsceneAsset`, `TrySaveCutsceneDocument`), `CutsceneSaveGuard`, `CutsceneDirector`
 
-Decisions: see ADR-0134, ADR-0135, ADR-0136, ADR-0137, ADR-0138, ADR-0139, ADR-0140, ADR-0141, ADR-0142, ADR-0280, ADR-0302, ADR-0303, ADR-0310, ADR-0311, ADR-0313 and ADR-0314.
+This guide is the editor page of the cutscene system. It describes the tool as it is in the editor. The playback model, the action types and their fields are in [cutscene_commandes_sequentielles_async_coroutine.md](../engine/cutscene_commandes_sequentielles_async_coroutine.md), and the file format and the validation rules are in the [cutscene-actions spec](../../openspec/specs/cutscene-actions/spec.md). Planned work is in [cutscene-editor-design-notes.md](cutscene-editor-design-notes.md). A step-by-step walk-through is in [the Cutscene tutorial](../tutorials/cutscene.md).
 
-## Summary
+## Objective
 
-Opening a `.cutscene` asset from the Content Browser shows a document tab and fills two dock panels: the **Hierarchy** panel shows the action tree, and the **Inspector** panel edits the properties of the selected action in typed fields. Values and structure (add, duplicate, delete, move, wrap, ungroup, cut, copy, paste) can be edited, undone, redone and saved. The action tree (`CutsceneAsset.RootAction`) is the only source of truth: there is no separate editing model. The file format has one action type, `At`, that places a group of actions in time (see "Placing actions in time").
+Build and adjust a cutscene without editing its JSON: add, move and delete actions in a tree, set their fields, place them in time on a timeline, give a role to an entity, and see the result play in an isolated copy of a world of the project. The action tree (`CutsceneAsset.RootAction`) is the only model: the timeline, the Hierarchy and the Inspector are views of it.
 
-The document itself keeps the transport bar, a status line and a preview of an isolated copy of a world to play the cutscene being edited (see "Preview"). The preview draws the screen fades, can simulate the input of an `ExitOnInput` and can play the sound on demand (see "Drawn fades", "Simulated input" and "Sound"). A **Cutscene Timeline** panel shows the tree in time, and lets an action be dragged to another instant and the bar of an action with a declared duration be stretched, with snapping to the other items and to the playhead and a few keys (see "Timeline", "Placing actions in time" and "Resizing, snapping and keys"). The structure is edited by mouse in the Hierarchy tree and from a context menu shared with the timeline (see "Structure editing").
+## Prerequisites
 
-## Usage
+- A project is open and it holds a `.cutscene` asset in its asset catalog. A cutscene is created outside the editor: the context menu of a content browser folder registers only `Create Particle Effect`, `Create Sound`, `Create Audio Mixer` and three particle presets (`GameEditor.cs`).
+- For the preview, at least one world in the project. A project without a world shows `No preview world is loaded: choose a world above to see the cutscene play.` instead of the preview.
+- A project with a play session running (`F5`) refuses every edit and every save: see "Undo and redo" and "Saving".
 
-1. Open a `.cutscene` file from the Content Browser. Clicking its tab again makes it the active document, so undo and redo target its history.
-2. **Hierarchy** shows one row per action: its type, then a short summary (`MoveSprite  orb-left → (-60, 35) @ 120`, `Wait  1.5 s`, `Repeat  forever` for a count of 0, `Repeat  ×3`; a missing value shows `?`, an empty name `(none)`; a `Sequence` or a `Parallel` shows `2 actions`). Select a row to edit that action.
-3. **Inspector** shows the type and path of the selected action (`root_action.actions[2]`, or `(not in the cutscene)`), a `Properties` section with one row per property (a label of fixed width and a field of the right kind, see "Typed fields"), then a `Messages` section: the validator messages of that action (`Error: ...`, `Warning: ...`), its format errors (`Format error: <key> - ...`) and its load losses (`Load loss: <key> - ...`), or `No validation message for this action.`. A `Sequence` or a `Parallel` shows `This action has no property of its own.`; an action of an unknown type shows `Unknown action type: it cannot be edited and a save is refused.`. Without a selection it shows the cutscene view: the asset name, the file path (`No source path.` when none), a `Roles` section (see "Roles"), a `Validation` section (one line per validator message as `<Severity>: <path> - <message>`, one per load loss as `Load loss: <path> (<key>) - ...`, or `No validation warnings or errors.`) and an `Editor play mode` section (runtime state, number of coroutines and, while an action runs, its type, entity, state and stop reason).
-4. Commit a value with Enter, or by leaving the field. A numeric field also has `-` and `+` buttons that commit at once; a check box, a drop-down list and the colour editor commit when their value changes. Each commit that changes the value is one history entry; writing the value the action already holds makes none, except for a field that holds a format error or a load loss, which Enter writes even unchanged so that the problem is cleared. A refused value puts the old value back and the reason (in orange) is shown under the field. All edits are refused with `Cutscene edits are disabled during a play session.` while an editor play session runs.
-5. Text typed in a field and not yet committed is committed when another action is selected, to the action it was typed for.
-6. Undo and redo with the editor's global commands while the cutscene tab is active: `Edit > Undo` and `Edit > Redo`, Ctrl+Z, Ctrl+Shift+Z or Ctrl+Y. Each cutscene document has its own history, which starts empty when the asset is loaded.
-7. A modified document shows ` *` after its title in the tab, and its status line reads `Modified.` (otherwise `Not modified.`) after `Validation OK.` or `N validation issue(s).`, followed by `  |  ` and the last message (the description of the last command such as `Add Wait`, `Set Wait.seconds`, `Remove Wait`, `Move Wait`, `Wrap Wait in Sequence`, `Ungroup Sequence`, `Cut Wait`, or `Undid the last change.`, `Redid the last change.`, `Saved <path>`). Save it with `File > Save` or Ctrl+S: this is the save of the project, which writes the active cutscene, then every other modified document, then the project; it is refused while an editor play session runs and when no project is loaded.
+## Access
 
-## Action tree
+- Open a `.cutscene` file from the Content Browser. The route for the extension is `GameEditor.TryOpenCutsceneAsset`.
+- Start-up option of the editor: `--open-asset Cutscenes/<name>.cutscene` (see "Workflow, command-line switches"). The remote command `asset.open` does not open a cutscene: it answers that only material, particle, uiscreen, sound and entity assets open there.
+- A document tab appears, titled with the asset name from the asset catalog; when the catalog does not know the file, with the `name` stored in the file; when that is empty, with the file name without extension (`GameEditor.TryOpenCutsceneAsset`, `CutsceneAssetInspectorPanel.LoadAsset`). The three panels listed in "Panels" fill with the cutscene. A file that cannot be read (a malformed value in an action, see "Limitations") opens nothing: the exception is written to the log.
+- Opening a cutscene that is already open brings its tab to the front and keeps the document as it is, with its unsaved changes and its history.
+- Each cutscene document has its own history. Loading a document clears its history.
 
-- **Hierarchy bar.** A flat drop-down lists the creatable action types, each prefixed by its category (`Sprites / MoveSprite`); the categories are Flow, Timing, Movement, Sprites, Camera, Audio, Screen and World and input. The list starts on `Flow / Sequence`. Buttons: `Add`, `Duplicate`, `Delete`; `Add` is enabled when a cutscene is shown, `Duplicate` and `Delete` only when an action other than the root is selected. A right click on a row opens the structure menu (see "Structure editing"). The status line under the tree shows `1 action` or `N actions` (`No cutscene loaded.` without a document); a refusal message replaces it until the tree is next rebuilt.
-- **Add.** If the selected action is a `Sequence`, `Parallel`, `Repeat` or `At`, the new action becomes its last child. Otherwise it is inserted right after the selection, in the same parent. With no selection it is appended to the root when the root is a container. The new action is selected.
-- **Defaults.** A created action has the default values of its class, except `Repeat.count` = 1 and `WaitFrames.frames` = 1. It can therefore be invalid until its required fields are filled: the Inspector lists the validator messages. A save is still allowed, as for any cutscene the validator criticises (only the cases of "Save" below refuse it).
-- **Duplicate.** Inserts a deep copy right after the source and selects it. The copy goes through the serializer, so it is refused, with a message, for a subtree that holds a format error, a load loss or an unknown action type: the copy would lose those marks.
-- **Delete.** Removes the action and its children. A load loss that belongs to the removed subtree is removed with it and comes back at its original place on undo. The root action can be neither deleted nor duplicated.
-- **Selection and expansion.** The tree is rebuilt only when the document changes. The selection and the expanded nodes are kept by action. On first opening the root and every container that holds at least one child are expanded; an empty container is collapsed. Selecting an action (from the tree, the timeline or a command) expands its collapsed ancestors and scrolls its row into view. A selection that is no longer in the tree after an undo, a redo or a reload is cleared; the Inspector then shows the cutscene view.
-- Add, duplicate and delete are history entries that mark the document modified. They are refused with `No action is selected.` (duplicate, delete), with `The root action cannot be duplicated.` or `The root action cannot be removed.`, and with `The root action is a <type>, which cannot hold actions.` (add with no target). A change of the document clears the measured durations and replays the preview: a running play restarts from the beginning, a paused play or a seek in progress goes to the same time again and stays paused, and nothing is replayed when no play runs.
+## Interface
 
-## Structure editing
+![The cutscene document, the Hierarchy tree, the Inspector and the Cutscene Timeline](../images/editor/cutscenes-editor-panels.png)
 
-The structure of the tree is edited one action at a time: there is no multiple selection. To group several actions, wrap one, then drag the others into the container. The file format does not change, and every operation below is one history entry that can be undone and redone, marks the document modified and replays the preview like any other edit. An operation that is refused (rules below) shows its reason on the status line under the tree and changes nothing.
+The editor window of the capture above has the project `SpriteCutsceneSample` open on `Cutscenes/stagger.cutscene`, with the action `MoveSprite` of `At 0.4 s` selected:
 
-### Drag and drop in the tree
+- **Left, `Hierarchy`:** a drop-down list of action types (`Flow / Sequence`), the buttons `Add`, `Duplicate` and `Delete`, the action tree and a status line (`15 actions`).
+- **Centre, the document tab `SpriteStagger`:** the transport row (`Preview world`, `Play`, `Stop`, `Restart`, `-1 frame`, `+1 frame`, `Sound: off`), a line with the play state, time and frames, the list `Speed x1`, `View: 2D` and `World camera: off`, a status line (`Validation OK. Not modified.`), the preview status line and the preview of the world.
+- **Right, `Inspector`:** the type and the path of the selected action (`root_action.actions[4].actions[1].actions[0]`), a `Search` box, a `Properties` category and a `Messages` category.
+- **Bottom, `Cutscene Timeline`:** a tab next to `Content Browser` and `Logs`, rows named `Flow`, `orb-left`, `orb-right`, `ring-left` and `ring-right` (the first is the flow row, the others are one per entity), with the ruler on top. Other rows (`Screen`, `Audio`, ...) appear when an action uses them: see "Cutscene Timeline".
 
-Press the left button on a row and drag it; the selection does not change when the drag starts. The root and the expander arrow of a row cannot be dragged, and neither can a drag started with the right button. Releasing the button moves the action to the marked destination. The action keeps its identity (it is moved, not copied), and after a move it is the selected action, whether it was selected before or not.
+In the same capture three labels read `[b]X[/b]`, `[b]Y[/b]` and `[b]Speed[/b]`: see "Limitations" (the label of a property that holds a value is written with its bold markup visible).
 
-The pointer position gives the destination. The band of a row runs from its top to the top of the next visible row, so the gap between two rows belongs to the row above, and the band of the last row ends at its bottom.
+## Panels
 
-| Row under the pointer | Zone of its band | Destination | Marker |
-|---|---|---|---|
-| Leaf | Top half | Before the row, in its container | A line at the indentation of the row |
-| Leaf | Bottom half | After the row, in its container | A line at the indentation of the row |
-| Container (`Sequence`, `Parallel`, `Repeat`, `At`) | Top quarter | Before the row | A line at the indentation of the row |
-| Container | Middle half | Inside it, as its last child (also when it is collapsed or empty) | A frame around the row |
-| Container | Bottom quarter | After the row; for an expanded container that has children, as its first child | A line at the indentation of the destination |
-| Root | Middle half | Inside it, as its last child | A frame around the row |
-| Root | Top and bottom quarters | Refused: the root has no side | None |
-| Under the last row, inside the visible area of the tree | | The end of the root | A line at the indentation of the children of the root |
-| Above the first row, or outside the visible area of the tree (right of it, below it, over the status line) | | None | None |
+| Panel | Title in the editor | Shows |
+|---|---|---|
+| Hierarchy | `Hierarchy` (contextual: the content of the cutscene when a cutscene document is active) | The action tree, the type list, `Add`, `Duplicate`, `Delete`, and the status line of the tree |
+| Document | The asset name, with ` *` when modified | The transport bar, the status line of the document, the preview |
+| Inspector | `Inspector` (contextual) | The selected action; with no selection, the cutscene itself: its asset name, its file path (`No source path.` when none), `Roles`, `Validation`, `Editor play mode` |
+| Cutscene Timeline | `Cutscene Timeline` (a tool panel, shown while a cutscene document is active) | The action tree projected on rows and time, with the playhead |
 
-A refused destination shows no marker, and releasing there does nothing. The refusals are: the root as the dragged action, a container dropped into itself or into one of its own descendants, a destination that is not a container, and a move that would change nothing (the action would stay where it is).
+The Cutscene Timeline panel comes to the front of the bottom group when a cutscene is opened (observed on opening with `--open-asset`, without other options). It can be docked, resized and maximised like any panel.
 
-Escape cancels the drag. A rebuild of the tree, which any change of the document causes (an undo in the middle of a drag, for example), or a change of the document shown, also cancels it: releasing the button afterwards does nothing. The marker is drawn by the tree itself and bounded to its visible area.
+The Hierarchy and Inspector panels are shared with the other documents of the editor: they show the cutscene content only while a cutscene document is the active one.
 
-### Context menu
+### Hierarchy
 
-A right click on a row of the Hierarchy tree selects it and opens the menu; a right click on an item of the Cutscene Timeline selects its action and opens the same menu. A right click on a track header opens nothing; a right click on the empty part of a track opens `Add here` when a `Parallel` can receive the action (see the placement in time), and nothing otherwise. A right click on the empty part of the tree clears the selection, and the menu then only offers `Add` and `Paste`, which insert at the end of the root.
+One row per action: its type, then a short summary (`MoveSprite  orb-left → (-60, 35) @ 120` (the capture cuts the end of long rows), `Wait  1 s`, `At  0.4 s`, `Sequence  6 actions`, `Repeat  forever` for a count of 0). A missing value shows `?`, an empty name `(none)`. Long summaries are cut at the right edge: a horizontal scroll bar reads them. The status line under the tree shows `1 action` or `N actions` (`No cutscene loaded.` without a document); a refusal message replaces it until the tree is next rebuilt.
+
+The tree is rebuilt only when the document changes. The selection and the expanded nodes are kept by action. On first opening, the root and every container that holds a child are expanded. Selecting an action from the tree, the timeline or a command expands its collapsed ancestors and scrolls its row into view. A selection that is no longer in the tree after an undo, a redo or a reload is cleared, and the Inspector then shows the cutscene view.
+
+### Inspector
+
+For an action: the type, the path of the action (`root_action.actions[2]`, or `(not in the cutscene)`), the `Properties` category (one row per field, see "Editable properties") and a `Messages` category with, for that action only, the validator messages (`Error: ...`, `Warning: ...`), its format errors (`Format error: <key> - ...`), its load losses (`Load loss: <key> - ...`), or `No validation message for this action.`. A `Sequence` or a `Parallel` shows `This action has no property of its own.`; an action of an unknown type shows `Unknown action type: it cannot be edited and a save is refused.`.
+
+Without a selection the Inspector shows the cutscene view (see the capture in "Screenshots"): the `Roles` category (see "Roles"), a `Validation` category (one line per validator message as `<Severity>: <path> - <message>`, one per load loss as `Load loss: <path> (<key>) - ...`, or `No validation warnings or errors.`) and an `Editor play mode` category (`Runtime state`, `Coroutines` and, while an action runs of the world being edited, its type, entity, state and stop reason).
+
+The Inspector uses the MGUI inspector control, common to the other documents: collapsible categories, a `Search` box, a reset button on a row that holds a value, an error message under a row ([editor-inspector.md](editor-inspector.md)).
+
+### Document: transport bar and preview
+
+The document shows, from top to bottom: the transport row (`Preview world` list, `Play` or `Pause`, `Stop`, `Restart`, `-1 frame`, `+1 frame`, `Sound: off` or `Sound: on`), a row of input buttons that stays collapsed until an input is armed, the state word with the play time and the number of frames, the `Speed` list, the `View: 2D` or `View: 3D` button and the `World camera` button, the status line of the document, the status line of the preview, and the world preview on the whole remaining area. When no preview world can be loaded, a message replaces the preview.
+
+## Actions
+
+### Edit the action tree
+
+- **Hierarchy bar.** The drop-down list holds the creatable action types, each prefixed by its category (`Sprites / MoveSprite`). The categories are `Flow`, `Timing`, `Movement`, `Animation`, `Sprites`, `Camera`, `Audio`, `Screen` and `World and input`. `Add` is enabled when a cutscene is shown; `Duplicate` and `Delete` only when an action other than the root is selected.
+- **Add.** If the selected action is a `Sequence`, `Parallel`, `Repeat` or `At`, the new action becomes its last child. Otherwise it is inserted right after the selection, in the same parent. With no selection it is appended to the root when the root is a container. The new action is selected. A refusal reads `The root action is a <type>, which cannot hold actions.` when there is no target.
+- **Defaults.** A created action has the default values of its class, except `Repeat.count` = 1 and `WaitFrames.frames` = 1. It can be invalid until its required fields are filled: the Inspector lists the validator messages.
+- **Duplicate.** Inserts a deep copy right after the source and selects it. The copy goes through the serializer: it is refused, with a message, for a subtree that holds a format error, a load loss or an unknown action type, because the copy would lose those marks. The root cannot be duplicated (`The root action cannot be duplicated.`).
+- **Delete.** Removes the action and its children (`The root action cannot be removed.`). A load loss that belongs to the removed subtree is removed with it and comes back at its place on undo. `No action is selected.` is the refusal with no selection.
+- **Set a field.** See "Editable properties". Each commit that changes the value is one history entry.
+- A change of the document clears the measured durations and replays the preview: a running play restarts from the beginning, a paused play or a seek in progress goes to the same time again and stays paused, and nothing is replayed when no play runs.
+
+### Structure editing
+
+The structure is edited one action at a time in the tree: there is no multiple selection in the tree. To group several actions, wrap one in a container, then drag the others into it. Every operation is one history entry. An operation that is refused shows its reason on the status line under the tree and changes nothing.
+
+![The context menu of an At action in the Hierarchy tree](../images/editor/cutscenes-editor-menu.png)
+
+**Context menu.** A right click on a row of the tree selects it and opens the menu; a right click on an item of the Cutscene Timeline selects its action and opens the same menu. The menu is built when it opens, and an entry whose operation would be refused is not shown (the capture above has no `Paste`, because the clipboard is empty).
 
 | Entry | Effect |
 |---|---|
 | `Add` | Sub-menu per category, then per type; inserts with the rule of the `Add` button |
 | `Wrap in` | `Sequence`, `Parallel`, `Repeat` or `At`: the action is replaced by a new container that holds it. The root can be wrapped: the container becomes the root. A new `Repeat` runs once; a new `At` waits 0 s |
 | `Ungroup` | Replaces a container that is not the root by its children, in order, at its place; an empty container is simply removed. The count of a `Repeat` and the delay of an `At` are lost, and come back on undo |
-| `Move up`, `Move down` | Swap the action with its neighbour in the same container; an action never leaves its container this way. Absent for the first child (up) and the last child (down) |
-| `Cut`, `Copy`, `Paste` | See "Clipboard" |
-| `Duplicate` | Inserts a deep copy right after the action |
-| `Delete` | Removes the action and its children |
+| `Move up`, `Move down` | Swap the action with its neighbour in the same container; an action never leaves its container this way |
+| `Cut`, `Copy`, `Paste` | The editor clipboard, see below |
+| `Duplicate`, `Delete` | As the buttons |
 
-The menu is built when it opens, and an entry whose operation would be refused is not shown: no `Ungroup` on a leaf, no `Paste` with an empty clipboard, no `Cut` or `Delete` on the root, no `Cut`, `Copy` or `Duplicate` on an action that holds a load loss, a format error or an unknown type. Separators never follow each other and never end the menu.
+The `Edit` menu of the editor window has the entries `Duplicate`, `Cut`, `Copy` and `Paste` (after `Undo` and `Redo`). With a cutscene document active they act on that document's selected action, as the context menu entries and Ctrl+D, Ctrl+X, Ctrl+C and Ctrl+V do (`GameEditor.BuildEditMenu`, `ExecuteDuplicate`, `ExecuteCopy`); with another document active they act on that document (UI screen nodes).
 
-After an operation the selection follows: the moved action stays selected; a wrap selects the new container; an ungroup selects the first freed child (nothing when the container was empty); a paste selects the copy; a cut selects nothing. A container that appears in the tree, by a wrap, a paste or an undo, is shown expanded; selecting a container that is already there and collapsed does not expand it.
+A right click on a track header opens nothing. A right click on the empty part of a track of the timeline opens `Add here` when a `Parallel` can receive the action. A right click on the empty part of the tree clears the selection, and the menu then offers only `Add` and `Paste`, which insert at the end of the root.
 
-### Clipboard
+After an operation the selection follows: the moved action stays selected; a wrap selects the new container; an ungroup selects the first freed child; a paste selects the copy; a cut selects nothing.
 
-The clipboard is an object of the editor, shared by every cutscene document: copy in one document, paste in another. It holds one deep copy of one action, with its whole subtree. It is not the clipboard of the system.
+**Drag and drop in the tree.** Press the left button on a row and drag it. The root and the expander arrow of a row cannot be dragged. The pointer position gives the destination, shown by a marker:
 
-- Every paste inserts a new copy, at the place the `Add` rule gives for the selection: the end of the selected container, otherwise right after the selected action, otherwise the end of the root.
-- Cut is a copy followed by a delete, in one history entry. The root can be copied but not cut.
-- Copy and cut are refused for a subtree that holds an unknown type, a format error or a load loss: the copy would lose them silently.
-- An action that names an entity absent from the world of the preview is pasted as it is, and the validator reports it.
+![A drag over the Parallel row: the marker of a drop inside it](../images/editor/cutscenes-editor-drag.png)
 
-### Keyboard
+| Row under the pointer | Zone of its band | Destination | Marker |
+|---|---|---|---|
+| Leaf | Top half or bottom half | Before or after the row, in its container | A line at the indentation of the row |
+| Container (`Sequence`, `Parallel`, `Repeat`, `At`) | Top quarter | Before the row | A line |
+| Container | Middle half | Inside it, as its last child (also when collapsed or empty) | A filled frame around the row (the capture shows it over `Parallel`) |
+| Container | Bottom quarter | After the row; for an expanded container that has children, as its first child | A line at the indentation of the destination |
+| Root | Middle half | Inside it, as its last child | A frame |
+| Root | Top and bottom quarters | Refused: the root has no side | None |
+| Under the last row, inside the visible area | | The end of the root | A line |
+| Above the first row, or outside the visible area of the tree | | None | None |
 
-- Ctrl+C, Ctrl+X, Ctrl+V and Ctrl+D, and the `Cut`, `Copy`, `Paste` and `Duplicate` entries of the `Edit` menu, go through the global shortcuts of the editor (`GameEditor`). When the active document is a cutscene they act on that document and nothing else; otherwise they keep their behaviour for screen documents. The reason of a refusal is shown on the status line of the tree. The global shortcuts (these and Ctrl+Z, Ctrl+Shift+Z, Ctrl+Y, Ctrl+S, F5) are not read while a text field that is not read-only has the keyboard focus, while a context menu is open, or while a modal overlay is shown.
-- Delete removes the selected action only while the tree has the keyboard focus. It is not a global shortcut. The arrow keys, Home, End, Space and Enter belong to the tree. There is no keyboard move.
+A refused destination shows no marker, and releasing there does nothing. The refusals are: the root as the dragged action, a container dropped into itself or into its own descendants, a destination that is not a container, and a move that would change nothing. The action keeps its identity (it is moved, not copied) and is selected afterwards. Escape cancels the drag. A rebuild of the tree (an undo in the middle of a drag, for example) also cancels it.
 
-### Limits of the structure editing
+**Clipboard.** The clipboard is an object of the editor, shared by every cutscene document: copy in one document, paste in another. It holds one deep copy of one action with its subtree. It is not the system clipboard. Every paste inserts a new copy at the place the `Add` rule gives for the selection. Cut is a copy followed by a delete, in one history entry; the root can be copied but not cut. Copy, cut and duplicate are refused for a subtree that holds an unknown type, a format error or a load loss. An action that names an entity absent from the preview world is pasted as it is, and the validator reports it.
 
-- One action at a time; no multiple selection.
-- The timeline items cannot be resized, and only some of them can be moved: see "Placing actions in time".
-- No automatic scroll near the edges and no automatic expansion of a collapsed container during a drag: dropping on a collapsed container adds to its end, and a row out of view cannot be reached until the tree is scrolled by hand (scroll before the drag, or use the menu).
-- No drag of a type from a palette, and no drag from one document to another.
-- A load loss records the path of its action as read from the file. That path is not updated when an action changes place, is inserted or is deleted: the path shown in a save refusal can be out of date.
-- The keys themselves are checked only by hand; the automation reaches the same methods without the keyboard (see `shortcut:` below).
+### Roles
 
-## Typed fields
+A role lets one cutscene be played by different entities (see the roles section of [the engine guide](../engine/cutscene_commandes_sequentielles_async_coroutine.md)). The role list belongs to the asset and is edited in the `Roles` category of the Inspector cutscene view (no action selected): one row per declared role, then a row to declare a new one.
 
-| Property | Field |
-|---|---|
-| Number, integer, byte | Numeric field (24 characters at most) with `-` and `+`, limited by the bounds declared for the property (`>= 0` for durations, distances, `At.seconds` and the integers `Repeat.count` and `WaitFrames.frames` / `FadeScreenFrames.frames`; `[0, 1]` for `PlaySound.volume` and `FadeMusic.target_volume`; `> 0` for `MoveSprite.speed`; none for `MoveSprite.x`, `y` and `ShowSprite.x`, `y`). The step is 1 for an integer, and for a number 0.1 when the upper bound is 1 and 1 otherwise. A button moves the typed value (0 when it is not a number) by one step, stays inside the bounds, and a step down that would leave them does nothing; a step up from a value below the minimum lands on the lowest accepted value. A typed value outside the bounds is refused with `<key> must be at least <n>.`, `<key> must be greater than <n>.` or `<key> must be at most <n>.`. An empty field means "no value" for a nullable property and is refused (`<key> cannot be empty.`) otherwise. `Repeat.count` = 0 repeats without end. |
-| Boolean | Check box |
-| Enumeration | Drop-down list of the names, with `(none)` first when the property is nullable (`FadeScreenFrames.layer`, `blend_mode` of `FadeScreenFrames` and `ShowSprite`); choosing a name writes it, `(none)` writes "no value" |
-| Colour (`FadeScreenFrames.from`, `to`, `ShowSprite.color`, `TintSprite.color`) | Colour editor with its value as text `r, g, b, a` beside it, or `(not set)` when the colour has no value |
-| `FadeScreen.r`, `g`, `b` | One row labelled `Color` with a colour editor (value text `r, g, b`): one validation writes the three bytes in one history entry (`Set the fade color`); the alpha is not edited |
-| Vector (`MoveTo.destination`, `NavigateTo.destination`, `MoveBy.offset`) | Three numeric fields labelled `X`, `Y`, `Z`, without `-` and `+` and without bounds; the three texts are joined as `x, y, z` and validated together |
-| Entity name | Drop-down list: `(none)` (writes the empty string), a `$role` for each role of the cutscene, the entity names of the preview world, then the current value marked `(missing)` if it is not there. Text box when no preview world is loaded or it has no named entity or role: type the entity name, or `$role` for a role (see "Roles") |
-| Sound, sprite, screen, world, cutscene, button mapping | Drop-down list of the assets of that type in the catalog (catalog types `sound`, `sprite`, `uiscreen`, `world`, `cutscene`, `buttonsmapping`), sorted by label without regard to case, with `(none)` first (the empty text, or the empty GUID for a sound) and the current value marked `(missing)` last when absent. Text box (a GUID text for `sound_asset_id`) when the catalog holds no asset of that type |
-| `PlaySound.bus_name`, `PlaySound.bone`, `ExitOnInput.inputs`, `Event.name`, `Event.payload` | Text box (256 characters at most) |
-| `PlayClip.wait` | Drop-down list: `end`, `none` |
-| Other strings | Text box (256 characters at most) |
+- **Add.** Type a name in the last row and press Enter or the `Add` button. The name is trimmed and must be made of ASCII letters, digits, `-` and `_`, at most 64 characters (the limit of the text box), and differ from the other roles. Refusals: `A role name must not be empty.`, `Role name 'a b' is not an identifier: use ASCII letters, digits, '-' and '_'.`, `Role 'x' is already declared.`.
+- **Rename.** Edit the name of a row and press Enter or leave the field. The `$name` references of every action that targets the role, in `entity` and `toward`, are rewritten in the same history entry (`Rename role attacker to striker`).
+- **Remove.** The `x` button of a row. It is refused while an action targets the role: `Role 'target' is used by 2 action(s), the first at root_action.actions[1]: target another entity first.`
+- **Target a role.** The `entity` field of an action offers `$role` for each declared role, then the entities of the preview world. Without a preview world it is a text box where `$attacker` is typed. A `$name` that is not a declared role is a validation error of the action. The timeline has one row per declared role, named after it; an undeclared `$name` gets a row `$name (undeclared)`.
+- **Bind a role to an entity.** The binding is not part of the cutscene file. It is the `Cutscene Binding` component of an entity of a demonstration world: the entity Inspector shows a `Cutscene Binding` category with a `Cutscene` choice, then a `Roles` category (one drop-down list of the entity names of the world per role of the chosen cutscene, `(none)` first) and a `Play parameters` category (one number per parameter that the actions read). The roles are read from the saved `.cutscene` file. The preview plays with the first binding of the cutscene found in the preview world (see "Preview").
+- **Load fidelity.** A `roles` value that a save would not write back as it is (not a list, an item that is not a text, null) is a load loss named `roles`, which blocks the save until the role list is edited.
 
-A nullable number, integer or colour has a small `x` button (tooltip `Clear value`) that sets it back to "no value"; the other rows reserve the same width. A nullable enumeration uses its `(none)` entry instead, and a string has no "no value". The properties that the validator requires (`Repeat.count`, `WaitFrames.frames`, `MoveSprite.x`, `y`, `speed`, `TintSprite.color`, `duration`) are nullable in the editor: clearing one is allowed and the validator then reports it.
+### Cutscene Timeline
 
-A label is the key with spaces and a capital: `blend_mode` reads `Blend mode`, a trailing `_seconds` becomes ` (s)` (`Fade in (s)`), and `stopping_distance` reads `Stop distance`.
+The panel is a projection of the action tree: it has no data of its own. It is rebuilt when the document changes, never per frame; per frame only the playhead moves. Time on the ruler is in seconds. The corner of the row headers reads `Rows`.
 
-### Written form of references
+**Rows**, created only when something uses them, in this order: `Loops` (the ranges of `Repeat`), `Flow` (`Wait`, `WaitFrames`, `Event` as a marker), one row per declared role (even when no action targets it; named `role`, or `role → Entity` when the preview world binds it), one row per entity in order of first appearance (`(no entity)` when the name is empty), `Screen`, `Audio`, `World and input`, `Other` (unknown types, as markers). `Sequence`, `Parallel` and `At` have no item of their own. Two bars of a row that overlap are spread over sub-rows.
 
-The value written is the one the runtime reads:
+**Shapes.** A solid bar is a known duration in seconds. A dashed outline with a lighter fill is an estimate: a duration that only a play can measure (shown as 1 s), or one given in frames and converted at 60 frames per second. A bar open on the right is an `ExitOnInput` (it lasts until the end of the cutscene). A range is the span of a `Repeat`. A diamond is an instant (an action with no duration, or a declared duration of 0). After a play, the measured durations replace the estimates; any change of the document clears them.
 
-| Property | Written value |
-|---|---|
-| `sound_asset_id` | the GUID of the sound asset |
-| `sprite` | the name of the sprite in the catalog |
-| `OpenScreen.target`, `PlayVideo.target` | the name of the screen asset |
-| `ChangeWorld.target` | the **file name** of the world |
-| `mapping`, `next_cutscene` | the name of the asset |
-| `entity` | the name of an entity of the world (compared by ordinal), or `$role` for a role of the cutscene |
+**Time layout.** A `Parallel` starts all its children together and lasts as long as its longest branch. An `At` holds its sequence for `seconds`, then its children follow one after the other. A `Repeat` is drawn as one lap under a range `Repeat ×N` or `Repeat forever`; for a count above 1 a second range `×(N-1) more` covers the other laps. The durations that move a sequence on are those of `Wait`, `WaitFrames`, `FadeScreen`, `FadeScreenFrames`, `FadeMusic`, the four entity gestures (`FaceEntity`, `MoveRelative`, `MoveBy`, `RestoreTransform`), a `PlayClip` with `wait: "end"`, and `MoveTo`, `NavigateTo`, `PlayVideo`, `PlayVideoSprite`, `PlayCameraTrack` (measured, else 1 s). Every other action takes no time in the sequence. The duration of a `MoveSprite` before any play is computed from the distance and the `speed` ([ADR-0311](../decisions/0311-the-cutscene-timeline-computes-the-duration-of-a-sprite-move-from-its-distance.md)). The times of the items are updated apart from the structure of the projection ([ADR-0310](../decisions/0310-the-cutscene-timeline-updates-its-times-apart-from-its-structure.md)). The rows per role and the multiple selection are in [ADR-0314](../decisions/0314-the-cutscene-timeline-has-a-row-per-role.md).
 
-A stored value that is not in the catalog is kept as it is, shown as `(missing)`, and never rewritten unless the user picks another one. Where the runtime accepts a name or a GUID, a stored GUID is found in the list.
+**Playhead.** It always shows the play time of the preview session. At rest, before any play and after `Stop`, it is at 0; when a play ends by itself it stays at the end time. When the cutscene ends with an endless `Repeat`, it loops back on the drawn lap. A click in the ruler or in the empty space of the track area moves the preview to that time and leaves it paused; holding the button in the ruler scrubs.
 
-## Roles
+**Selection.** A click on an item selects its action in the tree and in the Inspector. Ctrl+click adds an item to the selection or removes it; the last one clicked is the action of the tree and of the Inspector. A click without Ctrl, or a selection made in the tree, comes back to one action.
 
-A role lets one asset be played by different entities (see the roles section of [cutscene_commandes_sequentielles_async_coroutine.md](../engine/cutscene_commandes_sequentielles_async_coroutine.md)). The editor edits the role list of the asset and the actions that target a role.
+**Placing actions in time.** Free placement is carried by the `At` action: `{ "type": "At", "seconds": 1.5, "actions": [...] }` waits `seconds`, then plays its children one after the other (the file format is in the [cutscene-actions spec](../../openspec/specs/cutscene-actions/spec.md)). The timeline reads and changes the tree; it adds no other model.
 
-- **Where.** The `Roles` section of the cutscene view of the Inspector, the view shown when no action is selected: it holds what belongs to the whole asset. It has one row per declared role and, last, a row to declare a new one.
-- **Add.** Type a name in the last row and press Enter or the `Add` button. A name is trimmed, then must be made of ASCII letters, digits, `-` and `_` and differ from the other roles (`A role name must not be empty.`, `Role name 'a b' is not an identifier: use ASCII letters, digits, '-' and '_'.`, `Role 'x' is already declared.`).
-- **Rename.** Edit the name of a row and press Enter or leave the field. The `$name` references of every action that targets the role are rewritten in the same history entry (`Rename role attacker to striker`). A name that is refused puts the old text back and shows the reason under the row.
-- **Remove.** The `x` button of a row. It is refused while an action targets the role: `Role 'target' is used by 2 action(s), the first at root_action.actions[1]: target another entity first.` Point the actions elsewhere first.
-- **History.** Each add, rename and remove is one entry that Undo and Redo reverse, references included. Like every edit, they are refused while an editor play session runs.
-- **`toward`.** The `toward` field of `FaceEntity` and `MoveRelative` counts as a use of a role, like `entity`: a rename rewrites it in the same history entry, and a remove is refused while it uses the role (the `used by N action(s)` count includes it). The `entity` of `PlayClip`, `MoveBy`, `RestoreTransform` and `PlaySound` is covered like that of the older actions.
-- **Targeting a role.** The `entity` field of an action offers `$role` for each declared role, before the entities of the preview world, as a drop-down list when a preview world is chosen; without one it is a text box where `$attacker` is typed. A `$name` that is not a declared role is a validation error of the action. The timeline has one row per declared role, named after it, that holds the actions of that role (see "Rows"); a `$name` that is not declared gets an entity row `$name (undeclared)`.
-- **Load fidelity.** A `roles` value of a file that a save would not write back as it is (not a list, an item that is not a text, null) is reported as a load loss named `roles`, which blocks the save like any load loss until the role list is edited; the edit clears it and Undo brings it back.
+- **What can be dragged.** Only the main item of an action. The rule starts from the action of the item and goes up; the first parent met decides: an `At` whose first child it is (the drag changes the `seconds` of that `At`); a `Parallel` (the drag wraps the node in a new `At`, one history entry); a `Sequence` or a `Repeat` whose first child it is (the rule starts again with that parent); otherwise nothing can be dragged. A draggable item has a lighter left edge and a tooltip that says what the drag does.
+- **How a drop is converted.** The new `seconds` is the current one (0 for a wrap) plus the drop instant minus the current start of the item, aligned on 1/60 s and not below 0.
+- **Change of row.** A draggable item dropped on another role row or entity row takes the `entity` of that row (`$role` or the entity name) and the instant of the drop, as one history entry (`Retarget PlayClip to $target`). A drop on another kind of row (`Flow`, `Screen`, `Audio`, `World and input`, `Loops`, `Other`) is refused (`Only a role row or an entity row can receive an action, not 'Flow'.`), as is an action without an `entity` field. An action that no drag places in time but that has an `entity` field is dragged vertically only: its time is locked.
+- **Several actions.** Dragging one of several selected items moves them all by the same offset, as one history entry (`Move 2 actions by 0.5 s`). The change is tried on the tree first and kept only if each action starts at its old start plus the offset; otherwise nothing changes and the refusal names the action. A group does not change row. Delete or Backspace removes all of them as one entry.
+- **Resize.** The right edge of a bar with a declared duration can be dragged: `Wait` (`seconds`), `FadeScreen` and `FadeMusic` (`duration_seconds`), `TintSprite` (`duration`), `PlayMusic` (`fade_in_seconds`), `StopMusic` (`fade_out_seconds`), `FaceEntity`, `MoveRelative`, `MoveBy` and `RestoreTransform` (`seconds`), `WaitFrames` and `FadeScreenFrames` (`frames`), and a `PlayClip` that does not loop (it writes `speed`). The duration is aligned on 1/60 s, at least one frame. One gesture is one entry, `Resize <type> to <s> s`. A bar narrower than 10 px, a bar of a measured duration, the open bar of `ExitOnInput`, a `Repeat` range and a marker cannot be resized: set the duration in the Inspector.
+- **Snapping.** While an item is dragged or resized, the moving edge snaps to the start or end of another item, or to the playhead when it is at rest, within 8 px. No guide line is drawn and no key turns it off.
+- **Add here.** A right click on the empty space of a track row, with a `Parallel` selected (or an action inside one), offers `Add here`, then a category, then a type. The action is created inside a new `At` placed at the end of that `Parallel`, at the instant of the cursor. On a role row or an entity row the new action targets that row when its type has an `entity` field.
 
-## Event
+### Preview
 
-`Event` is created from the `Flow` category of the add list. Its Inspector has two text fields, `Name` (required: `Event.name is required.`) and `Payload` (any text, empty included), and its summary reads `Event  impact`. It takes no time: the timeline draws it as a marker on the Flow row at its instant, it has no duration to stretch, and the read-only document of the cutscene shows its `name` and `payload`. The preview raises the event but nothing in the editor listens to it: the game answers it (`CutsceneDirector.EventRaised`).
+The preview loads a copy of a world of the project in the document: the world open in the editor is never touched. `Play` runs the real cutscene director on a copy of the asset as it currently is, unsaved edits included; nothing is written to disk.
 
+![The preview paused at 1.50 s: the playhead in the timeline, the sprites in place](../images/editor/cutscenes-editor-preview.png)
 
-## Entity gestures
+- **Preview world.** The first world offered is chosen in this order: the world remembered for this cutscene, the demo worlds that bind it, the world whose startup cutscene it is, the first world loaded by the project, then the first world by file name. The choice made in the list is remembered per cutscene in `<project>/.casaeditor/cutscene-preview.editor.json`, an editor setting that is never part of the `.cutscene` file.
+- **Roles and parameters.** With a `Cutscene Binding` of the cutscene in the preview world, the copy is played with the roles and the play parameters of the first such binding; the status line adds `Bindings: '<entity>'.`. A role the binding lacks, or an entity name the world lacks, leaves the play `Invalid`, with a message that names it. Without any binding, the cutscene is played without roles and parameters: a cutscene that declares a role or reads a parameter is `Invalid`, and the line holds the message `The preview does not bind roles to entities.` or `The preview does not supply play parameters.`. Nothing is raised as an error.
+- **View.** `View: 2D` shows the front 2D camera of the editor; `View: 3D` the orbit camera. The choice is remembered per cutscene in the same settings file; without one, the preview opens in 3D when its world binds the cutscene, in 2D otherwise.
+- **World camera.** `World camera: off` becomes `World camera: <entity>` (or `World camera: none` when the world has no camera) and shows the preview through the first camera of the world, as the game does. The camera is only looked through: the editor neither moves nor resizes it.
+- **Status line.** While a play runs it starts with `Preview: Playing.`, `Preview: Paused.` or `Preview: Seeking.`; when no play runs it starts with the state of the last play (`Completed`, `Failed`, `Stopped`, `Invalid`...). It ends with `Gameplay scripts are not updated in the preview.`.
 
-Five actions of the runtime act on an entity (see the entity gestures section of [cutscene_commandes_sequentielles_async_coroutine.md](../engine/cutscene_commandes_sequentielles_async_coroutine.md)). The editor creates, edits and saves each of them like `Event`, with no loss on a file that holds them.
+#### A live preview world
 
-- **Add list.** `FaceEntity`, `MoveRelative`, `MoveBy` and `RestoreTransform` are in the `Movement` category, after `NavigateTo`; `PlayClip` is in the `Animation` category.
-- **Properties.** One typed row per field of the file: `PlayClip` has `entity`, `clip`, `loop`, `wait` (a drop-down list, `end` or `none`), `hold`, `speed` (above 0), `fade_seconds` (0 or more), `start_seconds` (0 or more) and `start_seconds_add` (a plain text box, like `stop_distance_add`, ADR-0305); `FaceEntity` has `entity`, `toward`, `seconds` (0 or more) and `yaw_offset_degrees`; `MoveRelative` has `entity`, `toward`, `stop_distance` (0 or more), `stop_distance_add`, `seconds` and `keep_height`; `MoveBy` has `entity`, `offset` (the three fields `X`, `Y`, `Z`) and `seconds`; `RestoreTransform` has `entity`, `position`, `rotation` and `seconds`. `entity` and `toward` are entity fields (the `$role` choices, the entities of the preview world); `PlaySound` gains an optional `entity`, then `bone` (a text box: the editor knows no list of joints) and `follow` (a check box), ADR-0317. `stop_distance_add` is a plain text box: the editor knows no list of play parameters.
-- **Summary.** `PlayClip  entity: clip`, `FaceEntity  entity → toward`, `MoveRelative  entity → toward`, `MoveBy  entity`, `RestoreTransform  entity`, and `PlaySound ... at entity` only when the sound has an entity, `at entity:bone` with a bone, followed by `(follow)` when it follows.
-- **Read-only document and load fidelity.** The read-only document of the cutscene shows every field of the five actions and the `entity`, `bone` and `follow` of a `PlaySound`, each when it is given. A value of a file that a save would not write back as it is (a text where a number is expected, `offset` that is not an object, and so on) is reported as a load loss with its key, which blocks the save until it is edited.
-- **Declared durations.** `FaceEntity`, `MoveRelative`, `MoveBy` and `RestoreTransform` declare their duration in `seconds`. The timeline draws a solid bar of that length on the row of their entity, the sequence waits for it, and the right edge of the bar can be dragged (one history entry, `Resize MoveRelative to 2.5 s`, aligned on 1/60 s). A declared duration of **0 is a marker**, a diamond: a freshly added `FaceEntity` is one, it cannot be stretched with the mouse, and its `seconds` is set in the Inspector.
-- **The bar of a `PlayClip`.** When the preview world is chosen, the entity is a plain name (not a `$role`) of an entity of that world and it has the clip, the bar lasts the duration of the clip divided by `speed`, and it is solid. A clip that is not looped with a `start_seconds` lasts (duration − `start_seconds`) / `speed`, 0 at least; `start_seconds_add` is not known in the editor and does not shorten the bar. Otherwise (no world, a `$role`, an empty name, an absent clip, a speed of 0 or less) the duration is the one a play measured, or 1 s estimated. The sequence waits for the bar only with `wait: "end"`. The bar of a `PlayClip` cannot be resized: changing the speed by dragging comes with a later editor plan. The timeline is rebuilt when the preview world is chosen or cleared.
-- **Preview.** Because the preview binds no role, an asset that targets `$role` entities does not play there (see "Preview").
+The preview world runs under its own execution policy (`GameplayExecutionPolicies.EditorLivePreview`, see [world-execution-policy.md](../engine/world-execution-policy.md)): sprite animations play, particle systems simulate and physics runs; a pause freezes all three and going back in time rebuilds the world. Gameplay scripts are not updated, `BeginPlay` does not run, and no collision or animation event calls game code. `Projects/SpriteCutsceneSample` has `LiveWorld.world` with `Cutscenes/live.cutscene` for this.
 
-## Timeline
-
-The **Cutscene Timeline** panel is a contextual tool panel: it appears in the bottom tab group only while a cutscene document is active, like the Animation2D timeline, and it comes to the front when a cutscene is opened. It is a **projection of the action tree**: the tree stays the only model and the timeline has no data of its own. The edits it offers are to place an action at another instant, to move it to another role or entity row (see "Placing actions in time"), to stretch the bar of an action with a declared duration or of a clip, to delete the selected actions (see "Resizing, snapping and keys"), and to move or delete several actions together (see "Selection"); tracks cannot be added, renamed or removed. It can be docked, resized and maximised like any panel.
-
-The panel is attached to the active cutscene document and detached when that document closes. The model is rebuilt when the document changes, never per frame. A new measured duration writes only the times of the items (start, duration, room of the labels) into the same model while the projection keeps the same items and rows; it rebuilds the model otherwise ([ADR-0310](../decisions/0310-the-cutscene-timeline-updates-its-times-apart-from-its-structure.md)). The track headers are kept while the tracks are the same. Items are drawn up to the edges of the view, so an item scrolling in shows as soon as it enters. Per frame only the playhead moves.
-
-### Rows
-
-Rows are created only when something uses them, in this order:
-
-| Row | Content |
-|---|---|
-| Loops | The ranges of `Repeat` |
-| Flow | `Wait`, `WaitFrames`, and `Event` as a marker (it takes no time) |
-| One row per declared role | The actions whose `entity` is `$role`, one row for each role of the `roles` list of the asset, in declaration order, even when no action targets it yet ([ADR-0314](../decisions/0314-the-cutscene-timeline-has-a-row-per-role.md)). The row is named after the role (`self`); when the preview world binds the role, it also names the entity (`self → Actor`) |
-| One row per entity | `ShowSprite`, `HideSprite`, `MoveSprite`, `TintSprite`, `MoveTo`, `NavigateTo`, `PlayVideoSprite`, `StartVideoSprite`, `PlayCameraTrack`, `StartCameraTrack`, `PlayClip`, `FaceEntity`, `MoveRelative`, `MoveBy`, `RestoreTransform`, in order of first appearance; `(no entity)` when the name is empty; `$x (undeclared)` for a `$x` that is not a declared role |
-| Screen | `FadeScreen`, `FadeScreenFrames`, `OpenScreen`, `PlayVideo` |
-| Audio | `PlaySound`, `PlayMusic`, `StopMusic`, `FadeMusic` |
-| World and input | `ChangeWorld`, `ExitOnInput` |
-| Other | Actions of an unknown type, as markers |
-
-The `role → Entity` name of a role row, and the clip lengths of the actions of a role, come from the binding of the preview world, read when the world is loaded: after a binding is edited in the Inspector, they follow once the preview world is chosen again or reloaded (a play launched before that uses the new binding). `Sequence`, `Parallel` and `At` have no item of their own. Two bars or ranges of a row that overlap are spread over sub-rows (only the first sub-row carries the row label); a marker stays on the first sub-row.
-
-### Reading the shapes
-
-| Shape | Meaning |
-|---|---|
-| Solid bar | A known duration given in seconds: `Wait`, `FadeScreen`, `FadeMusic`, `TintSprite`, `FaceEntity`, `MoveRelative`, `MoveBy`, `RestoreTransform`, a `PlayClip` whose clip the preview world knows, a `MoveSprite` whose start position the cutscene gives (see below), the fade of `PlayMusic` and `StopMusic`; an action whose duration was measured by a play. A zero duration gives a diamond instead |
-| Dashed outline, lighter fill | An **estimated** duration: one that only a play can measure (a `MoveSprite` effect from an unknown position, `MoveTo`, `NavigateTo`, `PlayVideo`, `PlayVideoSprite`, `PlayCameraTrack`, shown as 1 s), or a duration given in frames and converted at 60 frames per second |
-| Bar open on the right | `ExitOnInput`: it lasts until the end of the cutscene |
-| Range | The span of a `Repeat`, on the Loops row |
-| Diamond with its label | An instant: an action with no duration |
-
-After a play, the measured durations replace the estimates (the bar becomes solid). Any change of the document clears them, and a play in progress restarts and measures again.
-
-Time on the ruler is in seconds. The text under the transport buttons reads a state word (`Seeking`, `Paused`, `Playing`, `Ended` or `Stopped`), the play time in seconds and the number of frames, for example `Playing   2.00 s  ·  120 frames` (see "Transport"). It is rewritten only when the word, the tenth of a second or, while paused, the number of frames changes.
-
-### How time is laid out
-
-- A `Parallel` starts all its children at the same instant and lasts as long as its longest branch. The one-update shift the runtime adds to each branch is not drawn.
-- An `At` holds its sequence for `seconds`, then its children follow one after the other from that instant: the children are drawn at the start of the `At` plus `seconds`, and what follows the `At` is placed after the children.
-- A `Repeat` is drawn as **one lap** under a range `Repeat ×N` or `Repeat forever`. For a count above 1, a second range `×(N-1) more` covers the other laps and what follows is placed after them. A `Repeat` with no count is drawn as `Repeat ×?`, one lap.
-- The durations that move the sequence on are those of `Wait`, `WaitFrames`, `FadeScreen`, `FadeScreenFrames` and `FadeMusic` (their value), `FaceEntity`, `MoveRelative`, `MoveBy` and `RestoreTransform` (`seconds`), a `PlayClip` with `wait: "end"` (the clip duration divided by `speed` when known, else measured, else 1 s estimated), and `MoveTo`, `NavigateTo`, `PlayVideo`, `PlayVideoSprite` and `PlayCameraTrack` (measured, else 1 s estimated). Every other action takes no time in the sequence; a `MoveSprite` or a `TintSprite` does not block it.
-
-### Playhead
-
-- The playhead always shows the play time of the preview session, whether a play runs or not (`CutsceneDirector.PlayElapsedSeconds` and `PlayElapsedFrames`, advanced after the coroutines are updated, so the first step of a play always sees time 0). The view scrolls to keep it visible while the preview plays or seeks, not while it is paused.
-- When the cutscene ends with an endless `Repeat`, the playhead loops back on the drawn lap: it shows the play time minus the length of the laps already played. With an `ExitOnInput` before the loop, the time before the loop is not folded.
-- At rest, before any play and after `Stop`, the playhead is at 0. When a play ends by itself, the playhead stays at the end time.
-- A click in the ruler, or in the empty space of the track area, moves the preview to that time and leaves it paused (see "Transport"). The time is limited to `[0, duration of the projection]`. Holding the left button down in the ruler and moving the mouse moves the playhead continuously (the `rulerDragScrub` option of the generic timeline, enabled for this panel only; see [timeline-generic.md](timeline-generic.md)). If the document has no preview, the click moves nothing and the playhead goes back to the play time.
-
-### Selection
-
-A click on an item selects its action in the tree and in the Inspector; selecting an action in the tree highlights its item and scrolls its row into view. A click in empty space does not change the document selection. A `Repeat` is selected through its drawn lap. When items overlap under the cursor, the most precise one is picked: a marker before a bar, and the shorter of two bars or ranges.
-
-**Several actions** ([ADR-0314](../decisions/0314-the-cutscene-timeline-has-a-row-per-role.md)). Ctrl+click adds an item to the selection or takes it out; the last one clicked is the action of the tree and of the Inspector. A click without Ctrl, or a selection made in the tree, comes back to one action. The selection is kept by action when the timeline is rebuilt.
-
-- **Moving them.** Dragging one of the selected items moves them all in time by the same offset, as one history entry (`Move 2 actions by 0.5 s`). While the drag goes on, every selected item is drawn moved by that offset. The targets are computed on the timeline as it is before the move; the change is then tried on the tree outside the history and kept only if each action starts at its old start plus the offset, within half a frame. Otherwise nothing changes and the reason names the action: an action that no drag places (`... cannot be placed in time`), two actions placed by the same `At` or node, an action that contains another selected one, or a start that another moved action changes (`... would start at 2 s, not 1.5 s`), as when two actions follow each other in a sequence. A group does not change row.
-- **Deleting them.** Delete or Backspace removes all of them as one entry; an action inside another selected one goes with it.
-- The tooltip of an item gives the summary of its action; its label is the clip of a `PlayClip`, the name of an `Event`, and the summary for the others.
-
-### Scrolling
-
-The ruler stays fixed while the row headers and the rows scroll together vertically; a vertical bar appears only when the rows do not fit. The mouse wheel over the time area zooms, and over the row headers it scrolls. The bottom tab group is about 250 px high in the default layout, which shows only the first rows of a long cutscene: scroll, resize the group or maximise the tab to see the others. Labels never overlap: when a label does not fit, the type of the action is shown, then a truncated type; a marker has no label when it sits on a bar or too close to the next item of its row.
-
-### Timeline limits
-
-- An action that a drag can place moves in time and to another row; an action that no drag places but that has an `entity` field changes row only, with its time locked (see "Changing row"), and only some items can be resized (see "Resizing, snapping and keys"). Ctrl+D, Ctrl+C, Ctrl+X and Ctrl+V do nothing in the control itself: they act through the global shortcuts of the editor. The rest of the structure is edited in the tree and from the context menu.
-- Measured durations are those of the **first occurrence** of each action during the last play. The duration of a `MoveSprite` effect ends when its sprite arrives, or when the next `ShowSprite`, `HideSprite` or `MoveSprite` of the same sprite starts and stops it.
-- **The duration of a `MoveSprite` before any play** ([ADR-0311](../decisions/0311-the-cutscene-timeline-computes-the-duration-of-a-sprite-move-from-its-distance.md)). The actions of each sprite are read in the order of their starts, then of the tree: a `ShowSprite` with `x` and `y` gives the position of the sprite; a `MoveSprite` lasts the distance from that position to its target divided by its `speed`, and the next `ShowSprite`, `HideSprite` or `MoveSprite` of the same sprite stops it where it is. Before the cutscene places a sprite, it is where the preview world puts it at the start of a play (the entity of that exact name whose root is a sprite; a `$role` is not resolved). A `Repeat` plays its actions again on every lap: the timeline follows the laps in time, so a move of the first lap is stopped by the next lap, and an action after the `Repeat` starts from where the last lap left the sprite. At the same instant, actions follow the order in which the play reaches them: every lap of a `Repeat` before what follows it. An action after an endless `Repeat` (or after a `Parallel` with such a branch) never runs: it stops nothing and keeps the estimate. A move of zero distance is a marker. A move from an unknown position (no preview world and no `ShowSprite` with `x` and `y` before it, a `$role`, or after a move from an unknown position) keeps the 1 s estimate, as does a sprite inside a looping `Repeat` whose lap takes no time. A measured duration replaces the computed one.
-- In the preview a `FadeMusic` waits for its duration, as in the game, whether the sound is on or off (see "Sound"): its bar and the play agree.
-- For an endless loop whose lap holds an action of unknown duration that is not yet measured, the loop-back of the playhead becomes exact only after a first lap.
-- A `MoveSprite` or a `TintSprite` notifies its end right after its start: the length of its bar is not the length of its action in the director.
-
-### Placing actions in time
-
-Free placement is carried by one action of the format, **`At`**, and by nothing else: the tree stays the saved model, and the timeline reads and changes it.
-
-```json
-{ "type": "At", "seconds": 1.5, "actions": [ { "type": "MoveSprite", "...": "..." } ] }
-```
-
-- **Meaning.** An `At` waits `seconds`, counted from the instant it starts, then plays its children one after the other, as a `Sequence` does. It is exactly `Sequence[Wait(seconds), ...]`, with the delay as an explicit value that the timeline can read and change. In a `Parallel`, all the `At` start together, so `seconds` is the instant of each clip inside that block.
-- **Values.** A missing `seconds` is 0. A negative value, or one that is not a number, is a validation error; an `At` without children gives the warning that every empty container gives. `At` does not raise the schema version (`CutsceneAsset.CurrentVersion`): an older engine loads `At` as an unknown action type and refuses the cutscene with an error, instead of playing it wrongly.
-- **In the editor.** `At` is a container: it is in the `Flow` category of the add list (created at 0 s), in `Wrap in`, `Ungroup`, drag and drop in the tree, copy and paste. The tree shows `At  1.5 s`, and the `Seconds` field of the Inspector sets an exact instant. An `At` has no item of its own on the timeline.
-- **What can be dragged.** Only the main item of an action can be dragged: not the "more" range of a `Repeat`. The rule starts from the action of the item and goes up, and the first parent met decides:
-  1. the parent is an `At` and the node is its first child: the drag changes the `seconds` of that `At`; if the node is not the first child, nothing can be dragged;
-  2. the parent is a `Parallel`: the drag wraps the node in a new `At`, in one history entry;
-  3. the parent is a `Sequence` or a `Repeat` and the node is its first child: the rule starts again with that parent as the node; if it is not the first child, nothing can be dragged;
-  4. at the root, nothing can be dragged.
-
-  Why only these: in a `Sequence` the start of an action is the end of the previous one, so moving it alone would mean changing the previous action; the delay in front of a first child, on the other hand, belongs to its group. For example, in `Parallel > Sequence > [X, Y]`, dragging X wraps the `Sequence` in an `At`; after that, dragging X changes that `At`; Y can never be dragged.
-- **How a drop is converted.** By difference: the new `seconds` is the current one (0 for a wrap) plus the drop instant minus the current start of the item. The result is aligned on frames (1/60 s) and cannot go below 0: during the drag, the item stops at the instant where `seconds` would be 0. A bar keeps the place where it was grabbed (the `keepGrabOffset` option of the generic timeline, enabled for this panel; see [timeline-generic.md](timeline-generic.md)): the gap between the cursor and the start of the bar, measured when the bar is grabbed and limited to the length of the bar, stays the same during the drag, so a bar grabbed in its middle moves by the distance of the cursor and does not jump. A marker has no length: its instant goes under the cursor. A drop that leaves the value unchanged does nothing.
-- **Recognising a draggable item.** Its left edge is drawn lighter and its tooltip says what the drag does (`Drag in time: changes the delay of its At (now 0.4 s).` or `Drag in time: wraps it in an At.`). Other items keep their usual drawing.
-- **Room after the end.** When at least one item of the cutscene can be dragged, the timeline is longer than the cutscene by the larger of a quarter of its duration and 2 s, so that a clip can be dragged later than the current end; a cutscene with no draggable item shows its real duration, since the room would serve nothing. The zoom fit reads the displayed duration (room included), so that all the content fits the visible width and no horizontal scroll bar appears when a document is opened. The playhead, the seeks and the open bars keep the real duration.
-- **Ctrl and the keyboard.** Ctrl + drag, which the generic control turns into a duplication, does nothing; duplicate from the menu or with Ctrl+D. Ctrl+D, Ctrl+C, Ctrl+X and Ctrl+V are not wired to the control: only the global shortcuts of the editor act, so that nothing runs twice. Delete and Backspace are described in "Resizing, snapping and keys".
-- **Add here.** A right click on the empty space of a track row, with a `Parallel` selected (or an action inside one), offers `Add here`, then a category, then a type. The action is created inside a new `At` placed at the end of that `Parallel`, at the instant of the cursor counted from the start of the `Parallel` (aligned on frames, not below 0). On a role row or an entity row, the new action targets that row: its `entity` is `$role` or the name of the entity, in the same history entry, when its type has an `entity` field (ADR-0314). On any other row, or for a type without `entity`, it keeps its default. It is selected. With no target `Parallel`, the entry is not offered. The menu of an item is the one of the structure editing.
-- **Changing row** ([ADR-0314](../decisions/0314-the-cutscene-timeline-has-a-row-per-role.md)). A draggable item dropped on another role row or entity row takes the `entity` of that row (`$role`, or the name of the entity) and the instant of the drop, as one history entry (`Retarget PlayClip to $target`) that one undo reverts; a drop at the same instant changes the row only. The row under the cursor is highlighted during the drag. A drop on a row of a kind (Flow, Screen, Audio, World and input, Loops, Other) is refused (`Only a role row or an entity row can receive an action, not 'Flow'.`), as is an action without an `entity` field. A refusal changes nothing; the time is not applied either. An action that no drag places in time (not the first of its sequence, for example) but that has an `entity` field is dragged vertically only: its time stays whatever the cursor does, the release on another role or entity row changes its `entity` alone, and its tooltip says `Drag to another row: changes its entity, keeps its time.`
-- **Preview.** Placing an action is a change of the document: the measured durations are cleared and the preview replays under the usual rules. Until the next play, items whose duration is measured use their estimated duration again and can move by as much. A branch of a `Parallel` starts one update after it, so a clip at 0.5 s starts one frame later in the preview than its bar says.
-- **Refusals.** A drag that cannot be applied changes nothing and the item returns to its place; the reason is kept for the diagnostics and is not shown on the status line.
-- **Sample.** `Projects/SpriteCutsceneSample/Cutscenes/stagger.cutscene`: four sprites are shown, then a `Parallel` of four `At` (0, 0.4, 0.8 and 1.2 s) each move one sprite, then a `Wait` of 1 s. No world starts it: open it in the editor.
-
-#### Resizing, snapping and keys
-
-- **What can be resized.** The bar of the main item of an action with a declared duration, by its **right edge** only: `Wait` (`seconds`), `FadeScreen` and `FadeMusic` (`duration_seconds`), `TintSprite` (`duration`), `PlayMusic` (`fade_in_seconds`), `StopMusic` (`fade_out_seconds`), `FaceEntity`, `MoveRelative`, `MoveBy` and `RestoreTransform` (`seconds`) in seconds, and `WaitFrames` and `FadeScreenFrames` (`frames`) in frames. The left edge cannot be dragged, since it would change the instant and the duration at once. Bars of a measured duration (`MoveSprite`, `MoveTo`, `NavigateTo`, `PlayVideo`, `PlayVideoSprite`), the open bar of an `ExitOnInput`, the ranges of a `Repeat` and markers (a zero duration) cannot be resized: set the duration in the Inspector first. A resizable bar shows a light band at its right edge.
-- **A clip.** The bar of a `PlayClip` that does not loop can also be stretched by its right edge, once the length of its clip is known (a preview world, a bound role): the released duration, aligned on 1/60 s, writes `speed` = (length of the clip minus `start_seconds`) / duration, as one entry. A looping clip has no right edge. A release before the length is known is refused (`The length of the clip is not known ...`) and changes nothing.
-- **What follows.** Resizing a `Wait`, `WaitFrames`, `FadeScreen`, `FadeScreenFrames`, `FadeMusic`, `FaceEntity`, `MoveRelative`, `MoveBy` or `RestoreTransform` moves what follows it in the sequence; resizing a `TintSprite`, a `PlayMusic` or a `StopMusic` does not.
-- **How the duration is written.** The released duration is aligned on 1/60 s, at least one frame, and written in frames for `WaitFrames` and `FadeScreenFrames`. A duration that does not change after the alignment creates no history entry. One gesture is one entry, `Resize <type> to <s> s`, that an undo reverts. A refusal changes nothing and is kept for the diagnostics, as for a drop.
-- **Grabbing the edge.** In the timeline of this panel, within 5 px of the end of a resizable bar the resize of that bar wins over the body of a neighbouring bar and over a marker, so the right edge of a bar is grabbable even when the next bar of the row touches it. A bar narrower than 10 px has no resize zone: it is moved if it can be dragged, and its duration is set in the Inspector or after a zoom. This rule applies only to items that can resize their end: the Animation2D timeline is unchanged.
-- **Snapping.** While an item is dragged or resized, the edge that moves snaps to the nearest candidate within 8 px (read at the current zoom). For a move, both the start and the end of the item are compared. Candidates are the start and the end of the other items, and the playhead when it is at rest: the document has no preview, no play runs (before any play, after `Stop`, after a play that ended), or the play is paused, which is where a click in the ruler, a seek or a frame step leaves it. While the preview plays or seeks, the playhead moves and is not a candidate. Excluded: the item itself; for a move, every item of the subtree that moves with it; for a resize, the items placed after the action in its sequences, the ranges of the `Repeat` that contain it and the open bar, which all move with its edge; and the end of a measured bar that has no measure yet. No guide line is drawn and no key turns the snapping off.
-- **Half a frame.** The snap chooses, then the alignment has the last word: the value written stays a delay or a duration aligned on 1/60 s and never goes below the lowest instant. When the container does not start on a frame, the edge can therefore stay up to half a frame away from the neighbour aimed at.
-- **Keyboard focus.** The timeline of this panel takes the keyboard focus when it is clicked, and is a step of the Tab navigation of the interface. The Animation2D timeline does not.
-- **Keys.** With the timeline focused: Delete and Backspace delete the selected action, through the operation the tree uses (a refusal is kept for the diagnostics); Space plays or pauses; Home goes to 0; End goes to the end of the timeline; Right and Left step one frame forward and back, like `+1 frame` and `-1 frame` (Right does nothing while no play exists); Alt+Right and Alt+Left move the selected placed clip by one frame, by a placement, in one history entry (nothing is called, and the refusal is kept, if the start would go below the lowest instant or the action cannot be dragged). A key of this list is always taken, whether the document accepts or refuses the request, so the timeline keeps the focus; one press is one action, with no repeat while the key is held. The panel keeps the last request made by the keyboard (kind, target, accepted or refused with the reason) and writes it in the diagnostics.
-- **Global shortcuts.** F5, Shift+F5, Ctrl+Z, Ctrl+Shift+Z, Ctrl+Y, Ctrl+D, Ctrl+C, Ctrl+X, Ctrl+V and Ctrl+S are unchanged: they still act whatever has the focus. The routing of the global keys did not change.
-
-#### Limits of the placement
-
-- Only the right edge of the bar of an action with a declared duration can be stretched, and not a bar narrower than 10 px; the duration can still be set in the Inspector.
-- The snapping has no guide line and no key to turn it off; it never changes a value away from the 1/60 s alignment (see "Resizing, snapping and keys").
-- The keys act only while the timeline has the focus, and do not repeat when held.
-- An action that no drag places but that has an `entity` field changes row by a vertical drag with its time locked, or with the `retarget:` operation. A group of selected actions moves in time only.
-- Several actions move together only when none of their starts depends on another of them (see "Selection").
-- An existing cutscene is not converted to placed clips: only the `At` actions it holds can be dragged, plus the first child of a `Parallel`, which a drag wraps.
-- `Add here` is offered only on a track row: the control does not ask for a menu below the last row.
-- The real drag with the mouse can only be checked by hand: the automation reaches the same operation without the mouse (`place` and `addat` below), and the unit tests simulate the drag.
-
-## Preview
-
-The document shows a transport bar (a world choice, `Play` / `Pause`, `Stop`, `Restart`, `-1 frame`, `+1 frame` and the `Sound: off` / `Sound: on` button, with the state word, the play time, a `Speed` list, the `View: 2D` / `View: 3D` button and the `World camera` button under them), a row of input buttons that is collapsed until an input is armed, a status line and the preview status line, then the world preview on the whole remaining area. When no preview world can be loaded, a message replaces the preview.
-
-- **Isolated copy.** The preview loads a copy of a world of the project. The world open in the editor is never touched.
-- **What is played.** `Play` runs the real cutscene director on a copy of the asset as it currently is in the editor, unsaved edits included. Nothing is written to disk.
-- **Roles.** In a demo world that binds the cutscene (a `CutsceneBindingComponent` whose cutscene is this one, ADR-0313), the preview plays the copy with the roles and play parameters of the first such binding, found entities first then their children in the order of the world; each entity name is resolved to the first entity of that name. The status line adds `Bindings: '<entity>'.`, the entity that holds the binding, and says how many bindings of the cutscene the world holds when there are several (the first is used). An entity name the world lacks starts nothing: the state is `Invalid` and the line names the role and the entity. A role or a parameter the binding does not give leaves the play `Invalid`, with the message that names it followed by `The Cutscene Binding of the preview world does not bind this role.` (or `does not give this play parameter.`). Without a binding, the copy is played without roles, as before: a cutscene that declares a role is `Invalid`, and the line ends with `The preview does not bind roles to entities.`; nothing is raised as an error. A cutscene without a role is played as before.
-- **View.** The `View` button switches the preview between the front 2D camera and the orbit camera in 3D. The choice is remembered per cutscene in `<project>/.casaeditor/cutscene-preview.editor.json` (key `views`, written only once a choice exists); without one, the preview opens in 3D when its world binds the cutscene and in 2D otherwise. Entering a world frames the entities bound to the roles when there is a binding, every entity with a root component otherwise.
-- **World camera.** The `World camera` button shows the preview through the first camera of the entities of the preview world, the one the game takes in play mode; the button reads `World camera: <entity>`, or `World camera: none` when the world has no camera. The camera is only looked through: the editor neither moves nor resizes it, and the image keeps the aspect of its viewport inside the panel, with bands. A cutscene that moves the camera (a camera track) is seen as the game would show it. A rebuilt world looks through its own camera again.
-- **Play parameters.** The preview supplies no play parameter either. An asset whose `MoveRelative` names one (`stop_distance_add`) is refused by the director as `Invalid`, and the preview status line reads `Preview: Invalid.` followed by the message `Play parameter 'reach' of cutscene '<name>' is not supplied, and MoveRelative reads it.` and `The preview does not supply play parameters.` Roles and parameters can both be reported, the roles first. Nothing is raised as an error, and there is no way to give a value in the editor.
-- **Rebuilt when needed.** `Play` from the start, `Restart`, `Stop` and every move backwards rebuild the preview world from its asset (see "Transport"). The world a play leaves behind is kept until one of these.
-- **Preview world choice.** The first world offered is found automatically, in this order: the world remembered for this cutscene, the demo worlds that bind it (ADR-0313), the world whose startup cutscene it is, the project's first loaded world, then the first world by file name. The choice made in the list is remembered per cutscene in `<project>/.casaeditor/cutscene-preview.editor.json`; it is an editor setting and never part of the `.cutscene` file. A project without any world shows a message instead of a preview.
-- **Camera.** The preview uses the editor's front 2D camera, framed on all entities of the world. It does not use the camera of the world itself. `Play` from the start and `Restart` frame the entities again; going to a time, `-1 frame`, `Stop`, and a `Play` or `+1 frame` that leaves the first instant (see "Time 0") rebuild the world but keep the camera as you left it.
-- **Status line.** While a play runs, the preview status line starts with the word of the transport bar (`Preview: Playing.`, `Preview: Paused.` or `Preview: Seeking.`); when no play runs it starts with the state of the last play (`Completed`, `Failed`, `Stopped`...). It is rewritten only when what it shows changes.
-
-### A live preview world
-
-The preview world is alive: while it advances, **sprite animations play, particle systems simulate and physics runs**. A pause freezes all three, and going back in time rebuilds the world and replays them. `Projects/SpriteCutsceneSample` has a world for this, `LiveWorld.world`, with the cutscene `Cutscenes/live.cutscene` (see its README).
-
-- **How.** The preview world runs under its own execution policy, `GameplayExecutionPolicies.EditorLivePreview`, set on the copy before it is loaded; the policy of the editor game is not changed, and no other world of the editor is affected (see `docs/engine/world-execution-policy.md`). The preview itself steps the physics of its world after each update of the world, with the same step as the update (the time of the transport step, without the game `TimeScale`). As in the game, an entity shows the pose of its body with one step of delay.
-- **Particles.** They simulate even when the `SimulateInEditor` box of a particle system is unchecked.
-- **Scripts.** Gameplay scripts are not updated, `BeginPlay` does not run and no player controller is created: the status line says `Gameplay scripts are not updated in the preview.` What a script already did in the preview is unchanged: it is initialised when its entity is, its `OnEndPlay` runs when the world is cleared and its `Draw` runs.
-- **No game code is called by the simulation.** A collision does not call `OnHit` or `OnHitEnded` of the entity script, and a sprite animation does not raise `AnimationFinished`, `AnimationLooped` or `AnimationEventTriggered`; the collision lists of the components are still kept up to date. So a script cannot be reached through the physics or the animations, even though its update is off.
-- **Not covered.** Other previews of the editor (material, sprite, particles, Animation2D, model) and the world being edited are not given this policy.
-
-- **Skeletal animation.** Measured on `Projects/SkinnedAnimationSample` (2026-12-12): in the preview, a `PlayClip` plays the clip of a skinned model (the walking soldier at 1 s of `Cutscenes/Approach.cutscene`), and an entity that no action plays keeps its bind pose. The clip name is the name of the clip asset of the model (`Soldier_Walk`), not the name of the animation in the source file.
-- **Outside a play.** The world lives whenever no play runs (see "After the end" in "Transport"): after `Stop`, which rebuilds the world, the start state is shown and then lives (an animation loops, a body falls). `Play`, `Stop`, a move backwards and any seek started while no play runs rebuild the world from its asset, so the state of a play does not depend on the time spent stopped. A seek forward during a play that has not been edited goes on from the current state, except from the start state of time 0, where it launches the play again.
-- **Cost of a seek.** Each replayed step also steps the physics, so the cost of a seek is proportional to the number of steps. On the sample, a seek to 1 s makes 60 steps (30 for 0.5 s, 1 for 0), each one an update of the world plus one physics step of 1/60 s, on a world of six entities and one dynamic body. The duration of a seek was not measured (the diagnostics give a step count, not a time), and nothing was measured on a large world; there is no cap.
-
-Limits of the live world:
-
-- A play advances at the time of the editor frames and a seek by fixed steps of 1/60 s, so the state of an animated sprite, of a particle or of a body at a given instant can differ between a play and a seek.
-- Only a seek that launches the play again (a move backwards, a changed document, no play running) gives a reproducible state: two such seeks to the same instant give the same state. A seek forward during a play continues from the state of that play and is not reproducible in that sense.
-- The physics advances by fixed steps of 1/60 s, one per update, as in the game: an editor frame that lasts two steps or more makes one step and the physics falls behind the clock of the cutscene. The first step after a rebuild, bounded to 1/30 s, is in that case. A seek does not have this defect: each of its steps is one physics step.
-
-### Transport
-
-The state word and the label of the `Play` / `Pause` button follow this table, read from top to bottom, first true line:
+**Transport.** The state word and the label of the `Play` / `Pause` button follow this table, first true line:
 
 | Condition | Word | Button | What the button does |
 |---|---|---|---|
@@ -336,211 +183,195 @@ The state word and the label of the `Play` / `Pause` button follow this table, r
 | A play runs and the preview is paused | `Paused` | `Play` | Resumes |
 | A play runs | `Playing` | `Pause` | Pauses |
 | No play runs, and the state is `Completed` or `Failed`, or `Stopped` after a world change | `Ended` | `Play` | Plays again from the start |
-| Otherwise (before any play, after `Stop`, invalid asset, no world) | `Stopped` | `Play` | Plays from the start |
+| Otherwise | `Stopped` | `Play` | Plays from the start |
 
-- **Pause.** A pause freezes the preview world: it stops advancing and nothing else changes. It is done in the editor; the runtime has no pause.
-- **`+1 frame`.** Pauses, then advances the world by one step of 1/60 s. It does nothing when no play runs. `-1 frame` goes to the current time minus 1/60 s (not below 0), even after a play has ended.
-- **Playback speed.** The `Speed` list, on the row of the play time, offers x0.25, x0.5, x1 and x2; x1 when a document opens, not remembered. The document keeps the chosen speed and gives it to the preview, so it can be set on a document without a preview. It applies to every step of the running mode, whether a play runs or the world only lives: at x0.25 and x0.5 the step is multiplied by the speed; at x2 the preview makes two steps of the editor frame time instead of one double step, so the physics of the preview world loses no time, and the second step is made even if the play ends at the first. A seek and the frame steps do not read the speed.
-- **Time 0.** Going to time 0 (or back from the first frame) shows the first instant of the cutscene: after the rebuild the world receives one update of zero duration, so the actions placed at time 0 (a `ShowSprite`, for example) have played and their sprites are visible. That update is not counted in the frames shown (`0 frames`). This start state is only for display: a play continued from it would be one frame ahead of the clock for everything that follows. So any action that leaves it (a seek to another time, `Play` during the pause, `+1 frame`) launches the play again, without the zero-duration update, and then does what it usually does. The state shown at a time therefore never depends on the path followed. `Stop` shows the state before the cutscene. Limit: actions at time 0 inside a `Parallel` are not shown, because its branches only start at the next update.
-- **After the end.** The pause and the seek exist only while a play runs. As soon as no play runs, however its end was reached (by itself, or during a seek), the transport goes back to `Running`: the preview world advances with the editor frames, like the game world after a cutscene.
-- **Going to a time.** A click or a drag in the timeline ruler, or the `--cutscene-preview-seek` switch, replays the cutscene to that time and leaves the preview paused. The play time and the target agree to within one step. If the play ends before the target (a `ChangeWorld` skipped, a failure, a shorter cutscene), the seek stops there, the state is `Ended` and the transport goes back to `Running`.
-- **How a seek runs.** The preview world advances by fixed steps of 1/60 s until the play time reaches the target. When the target is after the current time, the play still runs and the document has not changed since it started, the world goes on from its current state. Otherwise the world is rebuilt from its asset and the cutscene starts again from the beginning. A seek spends about 8 ms of steps per editor frame at most (and always at least one step), so the editor stays responsive; the state is `Seeking` meanwhile and the viewport shows the advance.
-- **`Stop`.** Rebuilds the preview world from its asset and puts the playhead back at 0: the state is `Stopped`, and the screen veil and the skipped actions of the previous play are forgotten.
-- **End of a play.** When a play ends by itself, the world keeps its final state, the playhead stays at the end time and the state is `Ended`.
-- **Editing while paused.** Any change of the document replays up to the same time and stays paused (the target time during a seek, the play time during a pause). During a play, a change restarts the play from the beginning. When no play runs, nothing is replayed. Saving counts as a change, so a save during a pause replays to the same time.
-- **Measured durations.** Seeking and `Stop` keep the durations measured so far, as long as the document does not change, so the bars of the timeline do not go back to "estimated" when you go back in time. `Play` from the start and `Restart` measure again from an empty record.
+- `Stop` rebuilds the preview world from its asset and puts the playhead back at 0. `Restart` plays from the start. `+1 frame` pauses, then advances by one step of 1/60 s (nothing when no play runs); `-1 frame` goes to the current time minus 1/60 s, not below 0.
+- `Speed` offers x0.25, x0.5, x1 and x2 (x1 when a document opens, not remembered). It applies to the steps of a running preview, not to a seek or a frame step.
+- A click or a drag in the ruler goes to a time by replaying the cutscene from the start in steps of 1/60 s (when the target is after the current time and the document did not change, from the current state). The state is `Seeking` meanwhile and the play stays paused at the target. If the play ends before the target, the state is `Ended`.
+- Going to time 0 shows the first instant: after the rebuild the world receives one update of zero duration, so the actions at time 0 have played. Actions at time 0 inside a `Parallel` are not shown, because its branches start at the next update.
+- Editing while paused replays up to the same time and stays paused; during a play, a change restarts the play from the beginning. A save is such a change (see "Saving").
+- After a play ends, the transport goes back to running: the preview world advances with the editor frames, like the game world after a cutscene.
 
-### Reported effects
+**Reported effects.** Effects that would leave the preview world are neutralised and reported in the status line: `ChangeWorld`, `OpenScreen`, `PlayVideo` and the chaining of `ExitOnInput` are skipped and listed (type and target); when a `ChangeWorld` is skipped the play ends on the next step. A `MoveTo` that cannot run ends the play as `Failed` with a reason. Screen fades (`FadeScreen`, `FadeScreenFrames`) are drawn over the preview image with the blend of the game, and the status line says so (`Screen fade in progress.` or `Screen overlay rgba(r,g,b,a).`).
 
-Effects that would leave the preview world are neutralised and reported in the status line:
+**Simulated input.** In the game, an `ExitOnInput` arms a watch for a key press. The preview cannot press a key: while a play runs, the last `ExitOnInput` it went through is the armed input, and a row under the transport shows one `Press "<name>"` button per input. A press ends the play (state `Ended`) and the status line says `Input "<name>": the game would play <cutscene>. The play ends here.`; the next cutscene is not played.
 
-- A world change (`ChangeWorld`), a screen (`OpenScreen`), a video (`PlayVideo`) and the chaining of `ExitOnInput` are skipped and listed as skipped actions (type and target); the playback continues. When a `ChangeWorld` is skipped, the playback ends on the next step, as the game would replace the world. The `ExitOnInput` that is skipped is also remembered as the armed input (see "Simulated input").
-- Sound is off when the document opens: the sound actions run, with their durations, but nothing is heard until the `Sound` button is turned on (see "Sound").
-- Screen fades are drawn over the preview image (see "Drawn fades"), and the status line also says so in text.
-- A `MoveTo` that cannot run (missing entity, entity without a character controller, timeout) ends the play as `Failed` with a reason, in the preview as in the game.
+**Sound.** `Sound: off` / `Sound: on` is off whenever a document opens (not remembered). The sound actions always run with their durations (the preview owns a silent audio service), so a seek replays exactly the course of a play. The editor audio service is lent to the cutscene only when the sound is on and the step is a normal play step at speed x1; it is given back clean (voices stopped, music stopped, mixer state restored) at every stopping point (`Pause`, `Stop`, a seek, `+1 frame`, `Restart`, the end of a play, turning the button off, a change of world, leaving the tab, closing). When the tab is no longer the active document, the sound goes back to off.
 
-### Drawn fades
+## Editable properties
 
-A `FadeScreen` or a `FadeScreenFrames` darkens, lightens or tints the image of the preview, at the instant of the playhead, with the same blend as the game: opaque, alpha, additive or subtractive.
+The fields of the selected action are the `Properties` category of the Inspector, one row per key of the file, in the order the serializer writes them. A label is the key with spaces and a capital: `blend_mode` reads `Blend mode`, a trailing `_seconds` becomes ` (s)` (`Fade in (s)`), `stopping_distance` reads `Stop distance`. A value is committed with Enter or by leaving the field; a refused value puts the old value back and the reason is shown under the row. Text typed and not yet validated is written to the action it was typed for when the selection changes or the document is replaced. Enter writes the value again even when the text is unchanged if the field holds a format error or a load loss, so that the write clears that problem. The reset button of a row appears only on an optional number, integer, enumeration or colour property that holds a value (or a format error or load loss): it clears the property ("no value"). Its label is then meant to be bold (see "Limitations").
 
-- **How it is drawn.** An overlay registered on the render view of the preview viewport draws one white pixel stretched over the whole current viewport of the graphics device, coloured with the `rgba` of the screen effect of the play, after the interface of the view. It is drawn in screen coordinates because the preview camera is not a 2D camera, so the placement formula of the game does not apply. Every graphics device state it changes is restored.
-- **Blend states.** The four blend states are copies of the private ones of the engine sprite renderer, which are not reachable from the editor; a test compares them field by field with the engine ones, so a divergence shows.
-- **Nothing is drawn** when the effect is inactive or when its alpha is 2 or less, as the sprite shader of the engine discards those texels.
-- **Same effect, same instance.** The screen effect of the preview is one object for the whole life of the document; the start of a play, `Stop`, `Restart` and a change of preview world put it back in its first state (black, alpha 255, default blend, inactive), so a fade of a previous play never shows in the next one.
-- **Status line.** It keeps the text mention (`Screen fade in progress.` or `Screen overlay rgba(r,g,b,a).`), which says what the image shows even when the veil is faint.
-- An `OpenScreen` does not open a screen in the preview, so the order between the veil and a screen does not arise.
+| Kind of property | Row |
+|---|---|
+| Number, integer, byte | Text field limited by the bounds of the property: `>= 0` for durations, distances, `At.seconds` and the integers `Repeat.count` and `frames`; `[0, 1]` for `PlaySound.volume`, `FadeMusic.target_volume`, `wipe_from` and `wipe_to`; `> 0` for `MoveSprite.speed` and `PlayClip.speed`; none for `x`, `y`, `yaw_offset_degrees`. A refused value reads `<key> must be at least <n>.`, `<key> must be greater than <n>.` or `<key> must be at most <n>.`. An optional number (`MoveSprite.x`, `y`, `speed`, `ShowSprite.x`, `y`, `TintSprite.duration`, `Repeat.count`, `frames`, `wipe_from`, `wipe_to`) shows empty while unset; an empty text clears it. There are no `+` and `-` buttons. `Repeat.count` = 0 repeats without end. |
+| Boolean | Check box |
+| Enumeration | Drop-down list of the names (`Blend mode`, `Layer`, `Wipe edge`, `Lifetime`, `Wait` of `PlayClip`). An optional enumeration shows its default while unset, and its reset button clears it |
+| Colour (`FadeScreenFrames.from`, `to`, `ShowSprite.color`, `TintSprite.color`) | Colour row with a swatch and a hex text (`#000000FF`) |
+| `FadeScreen.r`, `g`, `b` | One row labelled `Color`: one validation writes the three bytes in one history entry (`Set the fade color`); the alpha is not edited |
+| Vector (`MoveTo.destination`, `NavigateTo.destination`, `MoveBy.offset`) | A vector row |
+| Entity name (`entity`, `toward`) | Drop-down list: `(none)`, a `$role` for each role of the cutscene, then the entity names of the preview world; the current value marked `(missing)` when absent. A text box when no preview world is loaded or the list is empty: type the name, or `$role` |
+| Sound, sprite, screen, world, cutscene, buttons mapping | Drop-down list of the assets of that type in the catalog (`sound`, `sprite`, `uiscreen`, `world`, `cutscene`, `buttonsmapping`), sorted by label without regard to case, `(none)` first, a stored value that is not in the catalog marked `(missing)` and kept; a text box when the catalog has no asset of that type (a GUID text for `sound_asset_id`) |
+| Other strings (`PlaySound.bus_name`, `bone`, `Event.name`, `Event.payload`, `PlayClip.clip`, `start_seconds_add`, `stop_distance_add`) | Text box |
+| `ExitOnInput.inputs` | Text box: entries separated by commas, each trimmed and none empty; an empty text is an empty list |
 
-### Simulated input
+A text that is not a GUID reads `<key> must be a GUID, but is '<text>'.`; an empty entry of a list reads `<key> must not hold an empty entry (entry <n>).`. An unreadable number shows `'<text>' is not a number.` under the row.
 
-In the game, an `ExitOnInput` arms a watch: the next press of one of its inputs plays another cutscene. The preview cannot press a key, so it simulates the press with a button.
+The fields of each action type, in the order of the Inspector:
 
-- **Armed input.** While a play runs, the last `ExitOnInput` the play went through is the armed input; a new one replaces the previous one, and the same one met again in a loop does not change it. The armed input is dropped at the end of every play, by `Stop`, `Restart` and a change of preview world.
-- **Buttons.** A row under the transport bar shows one `Press "<name>"` button per input of the armed action. It is collapsed while nothing is armed. It is rebuilt, on the following frame, only when the armed action changes, never from the click itself.
-- **What a press does.** The play ends, the state is `Ended`, the world keeps its state and the playhead stays where it was. The status line says `Input "<name>": the game would play <cutscene>. The play ends here.` (`no cutscene` when the action has none). The next cutscene is not played in the preview.
-- **When it acts.** Only while a play runs or is paused, not while it seeks, and only for an armed name. It goes through no device: it is a button, not a key.
-- **Moves in progress.** A `MoveSprite` started before the press goes on to its end after the play has stopped, as in the game, because the move does not belong to the cutscene director; only the clock of the play is frozen.
+| Action | Fields |
+|---|---|
+| `Wait`, `At` | `seconds` |
+| `WaitFrames` | `frames` |
+| `Repeat` | `count` |
+| `Sequence`, `Parallel` | none (the children are the tree) |
+| `Event` | `name`, `payload` |
+| `MoveTo`, `NavigateTo` | `entity`, `destination`, `stopping_distance`, `timeout_seconds` |
+| `FaceEntity` | `entity`, `toward`, `seconds`, `yaw_offset_degrees` |
+| `MoveRelative` | `entity`, `toward`, `stop_distance`, `stop_distance_add`, `seconds`, `keep_height` |
+| `MoveBy` | `entity`, `offset`, `seconds` |
+| `RestoreTransform` | `entity`, `position`, `rotation`, `seconds` |
+| `PlayClip` | `entity`, `clip`, `loop`, `wait`, `hold`, `speed`, `fade_seconds`, `start_seconds`, `start_seconds_add` |
+| `ShowSprite` | `entity`, `sprite`, `x`, `y`, `color`, `blend_mode` |
+| `HideSprite`, `PlayVideoSprite`, `StartVideoSprite`, `PlayCameraTrack`, `StartCameraTrack` | `entity` |
+| `MoveSprite` | `entity`, `x`, `y`, `speed` |
+| `TintSprite` | `entity`, `color`, `duration` |
+| `PlaySound` | `sound_asset_id`, `volume`, `bus_name`, `entity`, `bone`, `follow`, `lifetime` |
+| `PlayMusic` | `sound_asset_id`, `fade_in_seconds`, `crossfade`, `lifetime` |
+| `StopMusic` | `fade_out_seconds` |
+| `FadeMusic` | `target_volume`, `duration_seconds` |
+| `FadeScreen` | `Color` (`r`, `g`, `b`), `duration_seconds`, `blend_mode` |
+| `FadeScreenFrames` | `from`, `to`, `frames`, `layer`, `blend_mode`, `wipe_edge`, `wipe_from`, `wipe_to` |
+| `OpenScreen`, `PlayVideo` | `target` (a screen) |
+| `ChangeWorld` | `target` (a world) |
+| `ExitOnInput` | `mapping`, `inputs`, `next_cutscene` |
 
-### Sound
+The value written for a reference is the one the runtime reads: the GUID of the asset for `sound_asset_id`; the name of the asset for `sprite`, `OpenScreen.target`, `PlayVideo.target`, `mapping` and `next_cutscene`; the file name of the world for `ChangeWorld.target`; the name of an entity (compared by ordinal) or `$role` for `entity` and `toward`.
 
-The `Sound: off` / `Sound: on` button is the last button of the transport bar. It is off whenever a document opens and its state is not remembered, so no preview makes a noise unless asked.
+Notes on single actions. `Event` takes no time: the timeline draws it as a marker on the `Flow` row, the preview raises the event, and nothing in the editor listens to it (the game answers it, `CutsceneDirector.EventRaised`). The four entity gestures declare their duration in `seconds`; a declared duration of 0 is a marker (a freshly added `FaceEntity` is one). The bar of a `PlayClip` lasts the duration of its clip divided by `speed` when the preview world is chosen, the entity is a plain name or a bound role, and the clip is found; a clip that is not looped with a `start_seconds` lasts (duration − `start_seconds`) / `speed`; otherwise it is the measured duration, or 1 s estimated. The clip name is the name of the clip asset of the model.
 
-- **Durations are those of the game.** The sound actions always have an audio service: the preview owns a silent one, built on the silent backend of the engine and recreated at every start of a play. So `FadeMusic` waits for its duration whether the sound is on or off, and a seek replays exactly the course of a play.
-- **When it is heard.** The audio service of the editor (the one of the sound inspector, shared with the play mode of the editor) is given to the cutscene only when the sound is on **and** the step is a normal play step: a step made while the transport is `Running` at speed x1. At any other speed no sound is given, and the status line says so; when the speed leaves x1 during a play, the audio service is given back to the editor as a pause does, so a music started at x1 does not go on outside the time of the preview. It is not given for the steps of a seek, for `+1 frame`, nor for the zero-duration step of the first instant (see "Time 0"), which use the silent service: nothing is heard during a seek, or every sound of the path would start at once. A music started before the instant reached by a seek is not heard afterwards: use `Restart`.
-- **Stop, not pause.** The preview gives the audio service of the editor back clean at every stopping point: `Pause`, `Stop`, a seek that goes on from the current state, `+1 frame`, `Restart`, the end of a play, turning the button off, a change of preview world, deactivating the tab and closing the document. It stops the voices owned by the preview world, stops the music, and puts the mixer back in the state captured at the start of the play. Resuming after a pause does not restart a music.
-- **Mixer state.** The state of the editor mixer is captured once per play, just after the previous play is cleaned, whether the sound is on or not; turning the button on never captures. A music fade writes the volume of the music bus, which is the one of the whole editor: that is why the state is put back.
-- **Tab in the background.** When the tab of the document is no longer the active document, the sound is turned off, and the button goes back to `Sound: off`.
-- **Master bus.** If the project mutes the `Master` bus of its mixer, the sound stays inaudible even when the button is on. The diagnostics say whether the master bus is muted.
+## Workflow
 
-Limits of the sound:
+1. Open the cutscene from the Content Browser. Read the tree in the Hierarchy and the rows of the Cutscene Timeline.
+2. Select an action in the tree or click its item in the timeline. Edit its fields in the Inspector, or drag it in the timeline.
+3. Add actions with `Add`, wrap or move them from the context menu, or drag them in the tree.
+4. Declare roles in the Inspector cutscene view and target them in the `entity` fields; bind them in a demonstration world with a `Cutscene Binding` component.
+5. Press `Play`, click in the ruler to go to a time, and read the status lines. `Stop` goes back to the start.
+6. Save with `File > Save` or Ctrl+S.
 
-- A music fade started during an audible play goes on acting on the music volume of the editor while the button is turned off, or during a seek or frame steps that follow, until the next stopping point, where the state is put back.
-- Putting the mixer state back also cancels a mixer setting made elsewhere between the start of the play and that stopping point.
-- The silent audio service writes a warning in the log for each sound it cannot play.
-- Stopping the music acts on the music player shared by the editor; `StopMusic` and a `PlayMusic` with a crossfade played by a cutscene act on it too. The voices are stopped only for the preview world.
-- No sample plays a sound: the sound is checked by tests with a fake audio backend, and by ear.
+The [Cutscene tutorial](../tutorials/cutscene.md) replays steps 1, 2, 3, 5 and 6 on `Projects/SpriteCutsceneSample`.
 
-### Limits
+### Command-line switches for automation
 
-- Gameplay scripts are not updated in the preview (see "A live preview world"). A video played on a sprite does play.
-- The transport keys (Space, arrows, Home, End) act only while the timeline has the keyboard focus (see "Resizing, snapping and keys"); they are not global shortcuts. The seek and the frame steps do not read the playback speed.
-- Going back in time replays from the start, so each move backwards rebuilds the world from its asset. On a large world a drag backwards in the ruler rebuilds it at every mouse move; this cost has not been measured on a large world.
-- A seek advances by fixed steps of 1/60 s, a play by the editor frames. An action counted in frames (`WaitFrames`, `FadeScreenFrames`) can therefore fall at a slightly different time in a play and in a seek: the same cutscene can end one step later when reached by a seek (for example 61 frames instead of 60 for a one-second fade).
-- The first instant (time 0) does not show the actions placed at time 0 inside a `Parallel`.
-- An effect that outlives the last action (a sprite move still running) goes on after the end in the preview whatever the way the end was reached, since the world is live again.
-- The cutscene that an `ExitOnInput` or a `ChangeWorld` leads to is announced, never played.
-- Pausing the sound and resuming it is not offered: a pause stops it (see "Sound").
-- The preview does not use the camera of the world nor its virtual resolution, so the framing can differ from the game.
-- Editing the cutscene is disabled while a play session of the editor is running.
-- The state of the editor's own world in play mode is shown in the Inspector cutscene view under "Editor play mode"; it is not the state of the preview.
+For remote validation the editor plays and edits the document without input. The switches are read by `EditorAutomationOptions` and acted on by `GameEditor`; the diagnostics file (`--diagnostics-out`) gets the state they produced.
 
-### Automation
-
-For remote validation the editor can play the preview without any input: `--project <project.json> --open-asset <Cutscenes/name.cutscene> --cutscene-preview-play --screenshot-out <file.png> --capture-delay <seconds>`. With this switch the capture delay counts from the start of the playback, and the diagnostics file gets the preview state, the skipped actions, the name and position of each preview entity and the name of the editor's current world.
-
-The line of each entity of the preview world, `Preview entity '<name>': x= y= z=`, also ends with `animation '<component>' time=<seconds> s` for each animated sprite of the entity (the time of its current animation) and `particles '<component>' alive=<n>` for each particle system (its living particles); an entity with neither has no such suffix. A seek list such as `--cutscene-preview-seek 1,0.5` replays from the start for the backward move, so its final values equal those of `--cutscene-preview-seek 0.5`.
-
-Three more switches drive the transport, after the play and the edits above, one step per frame; the capture delay counts from the end of the last step:
-
-- `--cutscene-preview-seek <seconds[,seconds...]>` goes to each time in turn, the next one starting when the previous seek has finished. Numbers use the invariant culture. A list holding an unreadable or negative value is ignored as a whole.
-- `--cutscene-preview-step <n>` then advances by `n` frames, or goes back `|n|` times by one frame when `n` is negative, each step waiting for the end of the previous seek (a non-zero integer; zero, a decimal or text is ignored).
-- `--cutscene-preview-stop` then stops the preview, as the `Stop` button does.
-
-Two more switches change the order or add a step:
-
-- `--cutscene-edit-after-transport` applies the edits (`--cutscene-select-action`, `--cutscene-add-action`, see below) after the seeks, steps and stop instead of before. The automation then waits for the replay that the edit triggers to finish before the capture delay starts counting.
-- `--cutscene-preview-resume` resumes the play after all other steps, as `Play` does during a pause. It acts only when the state is `Paused` at that moment; otherwise the diagnostics note it as refused. When `--cutscene-preview-stop` is also given, only the stop is applied and the diagnostics say so.
-
-Two more switches drive the simulated input and the sound:
-
-- `--cutscene-preview-sound` turns the sound of the document on before any play, seek, step or edit; those steps, and the capture, wait for it.
-- `--cutscene-preview-input <name>` is the last step of the transport, after the resume and the edits; the capture delay counts from it. Without a play it is refused at once. With a play it waits for the preview to have made a step and for an input to be armed, for 120 editor frames at most (a seek in progress is waited for without counting), then presses the input, or is refused and noted. A name that starts with `--` is not taken for a name. With `--cutscene-preview-stop` it is ignored and the transport options line says so, as for the resume.
-
-The diagnostics also give the screen veil (active, `rgba`, blend, fading), the armed inputs and their cutscene, the simulated input and its cutscene, the sound (button label, on or off, presence of the editor audio service, master bus muted or not, editor audio service lent since the launch) and the step count since the launch: normal play steps, other steps, and the nature of the last step. The transport options line also gives the sound and input switches and their result (`done` or `refused (...)`).
-
-The timeline part of the diagnostics also writes the last resize (`Last resize: <seconds> s; refusal: <message>`), the last keyboard request (`Last key request: <kind>; target: <seconds> s; accepted: <True|False>; refusal: <message>`) and the last delete refusal, each `<none>` when there is nothing, then whether the playhead is a snap target now (`Playhead is a snap target: <True|False>`). The diagnostics add the transport options and the last transport step, the state, the transport mode, the seek target, the pending frame steps, the play time, the label of the `Play` / `Pause` button, the playback speed (`Preview speed: x<speed>`), the last seek requested from the timeline ruler and the number of play launches since the document opened (each successful world rebuild followed by a launch of the cutscene; `Stop` and a world that fails to load are not counted).
-
-`--cutscene-edit-ops "<operation>;<operation>;..."` applies the structure operations, one per frame, after `--cutscene-select-action` and `--cutscene-add-action` (or after the transport steps with `--cutscene-edit-after-transport`), with the same wait. Operations are separated by `;`. A name runs to the first `:`, except for `move`, `draghover` and `addat`, whose last `:` separates the final argument; a path never contains `:` or `;`. Seconds are a finite number in the invariant culture with a decimal point (`1.6`, not `1,6` or `1.6 s`). Nothing is saved.
+- `--project <project.json> --open-asset <Cutscenes/name.cutscene> --keep-open --remote`: open the project and the cutscene, keep the editor open, serve remote control ([editor-remote-control.md](editor-remote-control.md)). `--activate-panel cutscenetimeline` brings the timeline to the front.
+- `--cutscene-select-action <path>` selects the action at a path such as `root_action.actions[1].actions[2]`; `--cutscene-add-action <Type>` then adds an action of that type; `--cutscene-reactivate` activates the world viewport then the cutscene tab.
+- `--cutscene-preview-play` starts the preview; `--cutscene-preview-seek <s[,s...]>`, `--cutscene-preview-step <n>`, `--cutscene-preview-stop`, `--cutscene-preview-resume` drive the transport one step per frame, after the play; `--cutscene-preview-sound` turns the sound on; `--cutscene-preview-input <name>` presses an armed input.
+- `--cutscene-edit-ops "<operation>;<operation>;..."` applies edit operations one per frame, after `--cutscene-select-action` and `--cutscene-add-action` (or after the transport steps with `--cutscene-edit-after-transport`). Nothing is saved.
 
 | Operation | Effect |
 |---|---|
 | `select:<path>` | Selects the action at the path |
-| `add:<Type>` | Adds an action, as the `Add` button does |
-| `move:<container path>:<index>` | Moves the selected action to the container; the index counts among the children **before** the move |
+| `add:<Type>` | Adds an action, as `Add` does |
+| `move:<container path>:<index>` | Moves the selected action; the index counts among the children before the move |
 | `up`, `down` | Moves the selected action up or down |
-| `wrap:<Type>` | Wraps the selected action in `Sequence`, `Parallel` or `Repeat` |
-| `ungroup`, `duplicate`, `delete` | As the menu entries |
-| `copy`, `cut`, `paste` | Clipboard operations on the selection |
+| `wrap:<Type>`, `ungroup`, `duplicate`, `delete` | As the menu entries |
+| `copy`, `cut`, `paste` | Clipboard operations |
 | `undo`, `redo` | The global undo and redo |
-| `shortcut:<copy\|cut\|paste\|duplicate>` | Calls the method of the global shortcut; refused when the active document is not a cutscene |
-| `menu` | Opens the context menu of the selection, at its row; the menu is not closed when the real mouse is far away, so a capture can show it |
-| `draghover:<target path>:<before\|after\|into>` | Puts the tree in the state of a drag of the selected action over that zone of the target row, without the mouse; the marker stays for the capture |
-| `place:<seconds>` | Places the selected action at that instant of the timeline, as a drag released there would; refused for an action with no main item on the timeline, such as a container, and when the value does not change |
-| `addat:<Type>:<seconds>`, `addat:<Type>@<entity>:<seconds>` | As `Add here` at that instant: adds a new action of that type, in an `At`, at the end of the target `Parallel` of the selection; with `@<entity>` (`$role` or an entity name), as `Add here` on that row |
-| `retarget:<entity>` | Moves the selected action to the row of that `$role` or entity, keeping its time, as a drop on that row would; refused for an action without `entity` and when nothing changes |
-| `resize:<seconds>` | Writes the declared duration of the selected action, as a drag of the right edge of its bar would (aligned on 1/60 s, at least one frame; in frames for `WaitFrames` and `FadeScreenFrames`), or the `speed` of a `PlayClip` that does not loop; refused when no action is selected, for an action with no declared duration and when the value does not change |
-| `speed:<factor>` | Sets the playback speed of the preview, one of `0.25`, `0.5`, `1` and `2`; refused for any other value |
+| `shortcut:<copy\|cut\|paste\|duplicate>` | Calls the method of the global shortcut |
+| `menu` | Opens the context menu of the selection |
+| `draghover:<target path>:<before\|after\|into>` | Puts the tree in the state of a drag over that zone, without the mouse |
+| `place:<seconds>` | Places the selected action at that instant, as a drag released there would |
+| `addat:<Type>:<seconds>`, `addat:<Type>@<entity>:<seconds>` | As `Add here` |
+| `retarget:<entity>` | Moves the selected action to the row of that `$role` or entity, keeping its time |
+| `resize:<seconds>` | Writes the declared duration of the selected action, as a drag of the right edge would |
+| `speed:<factor>` | Sets the playback speed (`0.25`, `0.5`, `1` or `2`) |
 
-An unknown, malformed or refused operation is written in the diagnostics, and the following operations still run. The diagnostics give the result of each operation (`done` or `refused: <reason>`), the type held by the clipboard, the tree plan (one line per action: path, type, summary), the drag marker (dragged action, zone, reference row, container, index, marker depth, accepted or refusal) and the status line of the tree.
+An unknown, malformed or refused operation is written in the diagnostics and the following operations still run. The real mouse drag, the keys and the audible sound are not reached by these switches.
 
-`--activate-panel cutscenetimeline` brings the timeline to the front. The diagnostics also give the timeline: play time in seconds and frames, playhead, total duration, transport text, number of tracks and items, one line per item (track, label, start, duration, shape, exact, estimated or measured, then its drag rule: `drag: none`, `drag: changes the At <path> (seconds ...); lowest ... s` or `drag: wraps <path> in an At (in the Parallel <path>); lowest ... s`), one line per `Parallel` with its start, the last drop and its refusal, the last row change and its refusal, the number of other selected actions and the refusal of the last group move, the selected item, and the visible and content heights of the track area with the state of the vertical bar.
+## Shortcuts
 
-Three more switches act on the document after it opens, one step per frame, and save nothing: `--cutscene-reactivate` activates the world viewport panel then the cutscene tab, as a click on the tab does; `--cutscene-select-action <path>` selects the action at a path such as `root_action.actions[1].actions[2]`; `--cutscene-add-action <Type>` then adds an action of that type. The diagnostics also give the selected action, the number of actions, the modified state, the active document and history context, and the document the tree and the Inspector are linked to.
+Global shortcuts are read in `GameEditor.Update`. They are not read while the interface captures the keyboard: a text field that is not read-only has the focus, a context menu is open, or a modal overlay is shown. With a cutscene document active, Ctrl+C, Ctrl+X, Ctrl+V and Ctrl+D act on that document and nothing else; the entries `Duplicate`, `Cut`, `Copy` and `Paste` of the `Edit` menu do the same.
 
-## Text formats
+| Keys | Action |
+|---|---|
+| Ctrl+Z | Undo |
+| Ctrl+Shift+Z, Ctrl+Y | Redo |
+| Ctrl+C, Ctrl+X, Ctrl+V | Copy, cut and paste the selected action (`Edit > Copy`, `Edit > Cut`, `Edit > Paste`) |
+| Ctrl+D | Duplicate the selected action (`Edit > Duplicate`) |
+| Ctrl+S | Save (the project save of `File > Save`) |
+| F5, Shift+F5 | Start and stop the editor play mode (this refuses the cutscene edits) |
 
-Text boxes, and the text of a numeric field, use the invariant culture.
+While the tree has the keyboard focus: Delete removes the selected action; Escape cancels a drag; the arrow keys, Home, End, Space and Enter belong to the tree.
 
-| Kind | Text | Example |
-|---|---|---|
-| Number | finite decimal number | `1.5` |
-| Integer | whole number | `30` |
-| Byte | whole number from `0` to `255` | `255` |
-| Boolean | `true` or `false`, in any letter case | `true` |
-| GUID | standard GUID text | `0f8fad5b-d9cb-469f-a165-70867728950e` |
-| Colour | `r, g, b, a`, or `r, g, b` for an opaque colour; each channel a whole number from 0 to 255 | `255, 255, 255, 255` |
-| Vector | `x, y, z`, three finite numbers | `5, 0.5, 0` |
-| Enumeration | a defined name of the enumeration, with the case of the definition | `Additive` |
-| String | any text, kept as typed (not trimmed); the empty string is accepted by the field | `orb-right` |
-| List | entries separated by commas, each trimmed and none empty; an empty text is an empty list | `Submit, Cancel` |
+While the Cutscene Timeline has the keyboard focus (it takes the focus when clicked): Space plays or pauses; Home goes to 0; End goes to the end of the timeline; Right and Left step one frame forward and back, like `+1 frame` and `-1 frame`; Alt+Right and Alt+Left move the selected placed clip by one frame; Delete and Backspace delete the selected actions. One press is one request, with no repeat while the key is held. These keys are not global.
 
-`NaN`, `Infinity` and an overflow such as `1e40` are refused. A number is not accepted for an enumeration. A list entry cannot contain a comma.
+The key presses themselves were not tried on a real keyboard; the global shortcuts and the operations behind the keys were read in the code, and the operations were replayed by `--cutscene-edit-ops`.
 
-Except for a string and a list, the text is trimmed first. An empty text sets a nullable property that is not a string back to "no value", and is refused with `<key> cannot be empty.` for a property that is not nullable. The other refusals read `<key> must be a finite number, but is '<text>'.`, `... must be an integer, but is ...`, `... must be an integer from 0 to 255, ...`, `... must be true or false, ...`, `... must be a GUID, ...`, `... must be r, g, b, a, each an integer from 0 to 255, ...`, `... must be x, y, z, each a finite number, ...`, `... must be one of <names>, ...`, `... must not hold an empty entry (entry <n>).`
+## Saving
 
-## Save
-
-- Saving rewrites the file in canonical form: default values are written explicitly, keys follow the order of the serializer, `name` takes the name of the asset catalog, and keys the engine does not know are dropped. The first save of a file may therefore change lines that were not edited.
-- A save writes only a modified document (an unmodified one answers `Already saved <path>`). A save never destroys data silently. It is refused when the cases below hold: the document status line then reads `Cannot save <path>: <action path> (<key>): <reason>` (the first case found, in the order of the tree: an unknown type, then a format error, then a load loss) and the same text is logged as a warning. A failed write reads `Failed to save <path>: <exception message>`. The cases are:
-  - the tree holds an action of an unknown type;
-  - an action still carries a format error found by the loader;
-  - a *load loss* remains: a value of the file that the loader dropped or rewrote without an error (a `target` that is not a string, an invalid `blend_mode` of `FadeScreen`, an entry of `actions` that is not an object, an `actions` value that is not an array, a `root_action` that is not an object). The loader's reading and the save are compared for each known key present in the file: a key that a save would write with another kind (number, string, boolean, object, array) or another value (strings compared without regard to case), or would not write, is a load loss; unknown keys and the default values a save adds are not;
-  - the file about to be written would not load back cleanly: the save is simulated and re-read, and the reason then starts with `A save would write a file that loads back with a problem:`. The loader refuses an empty or blank string for `entity` (the sprite actions: `ShowSprite`, `HideSprite`, `PlayVideoSprite`, `StartVideoSprite`, `MoveSprite`, `TintSprite`), `sprite`, `mapping` and `next_cutscene`, so an empty value left in one of them refuses the save; the `entity` of `MoveTo` and `NavigateTo` and the `target` of `OpenScreen`, `PlayVideo` and `ChangeWorld` may be empty (the validator reports the latter).
+- `File > Save` (or Ctrl+S) is the save of the project: it writes the active cutscene, every other modified document, then the world and the project. It is refused (with a warning in the log) while an editor play session runs and when no project is loaded.
+- Only a modified document is written (an unmodified one answers `Already saved <path>`). A modified document shows ` *` after its title in the tab, and its status line reads `Modified.` (otherwise `Not modified.`) after `Validation OK.` or `N validation issue(s).`, followed by `  |  ` and the last message (the command that ran, such as `Add FadeScreen`, `Undid the last change.`, or `Saved Cutscenes\stagger.cutscene`).
+- The file is written by `EditorAssetWriterService.SaveAsset`, rewritten in canonical form: default values are written explicitly, keys follow the order of the serializer, `name` takes the name of the asset catalog, and keys the engine does not know are dropped. The first save of a file may change lines that were not edited. In the replay of the tutorial, the first save of `stagger.cutscene` changed `"name": "Sprite Stagger"` to `"name": "SpriteStagger"`, wrote `35` as `35.0` and added the alpha `255` to colours.
+- `CutsceneSaveGuard` refuses a save that would destroy data silently: the document status line then reads `Cannot save <path>: <action path> (<key>): <reason>` (the first case found, in the order of the tree: an unknown type, then a format error, then a load loss) and the same text is logged as a warning. A failed write reads `Failed to save <path>: <exception message>`. The cases are: an action of an unknown type; an action that still carries a format error found by the loader; a load loss (a value of the file that the loader dropped or rewrote without an error: a `target` that is not a string, an invalid `blend_mode` of `FadeScreen`, an entry of `actions` that is not an object, a `root_action` that is not an object, a `roles` value of the wrong shape, an `actions` value that is not an array; in general, a known key of the file that a save would write with another kind or another value, `CutsceneLoadFidelity`); a file that would not load back cleanly (the save is simulated and re-read, and the reason starts with `A save would write a file that loads back with a problem:`, for instance an empty `entity` of a sprite action, or an empty `sprite`, `mapping` or `next_cutscene`).
+- **A save counts as a change for the preview.** After a successful write the document raises its change notification, as an edit does (`CutsceneAssetInspectorPanel`, `RaiseDocumentChanged`): the measured durations are cleared, a running play restarts from the beginning, a paused play or a seek in progress goes to the same time again and stays paused, and nothing is replayed when no play runs (see "Transport").
+- A cutscene that the validator criticises (an empty container, a new action with empty required fields) can still be saved: the Inspector shows the validator messages.
 - Editing the faulty field clears its error; undoing brings the error back. A faulty `actions` entry has no field: fix such a file outside the editor.
-- Format errors and load losses are listed in the `Validation` section of the Inspector cutscene view (the loader's format errors come through the validator messages), and in the `Messages` section for the selected action.
-- **Closing a modified cutscene asks first.** Every user close of the tab (its close button, `Close`, `Close Others` and `Close All` of the tab menu, the close of a floating window) asks "Save changes to '<name>' before closing?" in a message box titled `Close Cutscene`, with the buttons `Save`, `Don't Save` and `Cancel`. `Save` saves then closes; if the save is refused, the tab stays open and the reason is shown on the document status line and logged. `Don't Save` closes and drops the changes. `Cancel` keeps the tab. Text typed in a field of the Inspector and not yet validated is written before the question, so it counts as a change. Nothing is asked while an automation switch runs.
+- **Closing a modified cutscene asks first.** Every user close of the tab asks `Save changes to '<name>' before closing?` in a message box titled `Close Cutscene`, with `Save`, `Don't Save` and `Cancel`. `Save` saves then closes; if the save is refused, the tab stays open and the reason is shown and logged. Text typed in a field and not yet validated is written before the question. Quitting the editor and opening another project with a modified cutscene ask too ([editor-message-boxes.md](editor-message-boxes.md)).
+- The settings of the preview (world, view) go to `<project>/.casaeditor/cutscene-preview.editor.json`; the editor writes them, the runtime never reads them. The role bindings belong to the world and are saved with it, not with the cutscene.
 
-## Code
+## Undo and redo
 
-- `CasaEngine.EditorServices/Cutscenes/`: `CutsceneActionPropertyEditor` and `CutsceneActionProperty` (editable properties, typed access, text, meaning and bounds), `CutsceneEditSession` (asset and load losses), `SetCutsceneActionPropertyCommand` (undoable change), `CutsceneLoadFidelity` (load losses), `CutsceneSaveGuard` (save refusal).
-- `CasaEngine.EditorServices/Cutscenes/`: also `CutsceneActionCatalog` (creatable types, categories, defaults), `CutsceneActionSummary` (one-line text), `CutsceneActionTree` (parent, index, path, insertion target), `CutsceneReferenceOptions` (choices and written value of a reference), `InsertCutsceneActionCommand` and `RemoveCutsceneActionCommand` (undoable structure edits).
-- `CasaEngine.EditorServices/Cutscenes/`: also `CutsceneRoleEditing` (the add, rename and remove commands of the roles, their refusals, the `$role` entity choice and the actions that target a role), `SetCutsceneRolesCommand` (the one undoable command behind them) and `CutscenePreviewRoleReport` (the text the preview shows for an unbound role).
-- `CasaEngine.EditorServices/Cutscenes/`: also `CutsceneActionDuration` (the declared durations, now twelve types), `CutsceneClipDurations` (the clip duration lookup that the timeline gives to `PlayClip`) and, in `CutscenePreviewRoleReport`, the text for a missing play parameter.
-- `CasaEngine.EditorServices/Cutscenes/`: also `CutscenePreviewWorldResolver`, `CutscenePreviewSettings` and `CutscenePreviewEffectHost` (preview world choice, remembered choice, reported effects).
-- `CasaEngine/Framework/Cutscenes/ICutsceneEffectHost.cs`: the runtime injection point, set through `CutsceneDirector.EffectHost`.
-- `CasaEngine.Editor/Runtime/CutscenePreviewSession.cs`: loads the world copy and plays the cutscene in it; it implements `ICutscenePreviewStepper` and exposes `Pause`, `Resume`, `StepFrames`, `Seek` and `Rewind`.
-- `CasaEngine.Editor/Controls/CutsceneAssetInspectorPanel.cs`: the document panel. It owns the selection, the edit operations (`SetProperty`, `SetProperties`, `AddAction`, `DuplicateSelectedAction`, `RemoveSelectedAction`) and the `SelectionChanged` and `DocumentChanged` events.
-- `CasaEngine.EditorServices/Cutscenes/`: also `CutscenePreviewTransport`, with `ICutscenePreviewStepper`, `CutscenePreviewTransportMode` and `CutscenePreviewStatus` (the pause, step and seek logic, testable without the editor, and `GetStatus`, which gives the state word), and `CutscenePlayTimings.Continue` (keeps the measured durations across replays).
-- `CasaEngine.EditorServices/Cutscenes/`: also `CutsceneTimelineProjection` and `CutsceneTimelineLayout` (the pure projection of the tree on rows and times, and the playhead mapping `MapPlayTime`), `CutscenePlayTimings` (measured durations, mapped from the played copy back to the edited actions by `CutsceneActionTree.MapByShape`).
-- `CasaEngine/Framework/Cutscenes/CutsceneDirector.cs`: `PlayElapsedSeconds`, `PlayElapsedFrames`, and the events `ActionStarted` and `ActionEnded` (`CutsceneActionNotification`); without a subscriber they do nothing.
-- `CasaEngine.Editor/Controls/CutsceneTimelinePanel.cs` and `Controls/Cutscenes/CutsceneTimelineItemRenderer.cs`: the Cutscene Timeline panel (`EditorPanelIds.CutsceneTimeline`) and the drawing of its items. The preview session exposes `ElapsedSeconds`, `ElapsedFrames`, `Timings` and `TimingsVersion`.
-- `CasaEngine.Editor/Controls/CutsceneAssetInspectorPanel.cs`: also `Roles`, `AddRole`, `RenameRole`, `RemoveRole` and `GetEntityChoices`; `CutsceneDetailsPanel` shows the role rows (`RoleRow`) in the cutscene view.
-- `CasaEngine.Editor/Controls/CutsceneOutlinerPanel.cs`: the action tree in the Hierarchy panel. `CasaEngine.Editor/Controls/CutsceneDetailsPanel.cs`, with `Controls/Cutscenes/CutsceneNumberField.cs` and `CutsceneTextCommitBinding.cs`: the typed fields in the Inspector panel. Both are registered as contextual panels for the cutscene document kind in `GameEditor`.
-- `CasaEngine.EditorServices/Cutscenes/`: also `MoveCutsceneActionCommand`, `WrapCutsceneActionCommand` and `UngroupCutsceneActionCommand` (undoable structure edits, each with a static `GetRefusal`), `CutsceneClipboard` (the clipboard) and `CutsceneDropTargetResolver` (the pure calculation of the destination of a drop from the visible rows and the pointer).
-- `CasaEngine.Editor/Controls/CutsceneAssetInspectorPanel.cs`: also `MoveAction`, `MoveSelectedActionUp`, `MoveSelectedActionDown`, `WrapSelectedAction`, `UngroupSelectedAction`, `CopySelectedAction`, `CutSelectedAction` and `PasteAction`, each with a `Get...Refusal` query that changes nothing, and the `Clipboard` property that `GameEditor` shares between documents.
-- `CasaEngine/Framework/Cutscenes/AtCutsceneActionData.cs`: the `At` action (`Seconds`, `Actions`); its serialization, validation and playing are with those of the other containers in the same folder.
-- `CasaEngine.EditorServices/Cutscenes/CutscenePlacement.cs`: the pure rule of what can be dragged (`Resolve`), the conversion of a drop (`ConvertDrop`, `LowestInstant`), the undoable placement and add commands (`TryCreatePlace`, `TryCreateAdd`) and the target `Parallel` of a selection (`FindTargetParallel`). `CutsceneTimelineLayout.TryGetContainerStart` gives the start of a container.
-- `CasaEngine.Editor/Controls/CutsceneAssetInspectorPanel.cs`: also `PlaceActionAt` and `AddActionAt`, with their `GetPlaceActionRefusal` and `GetAddActionAtRefusal` queries. `CasaEngine.Editor/Controls/Cutscenes/CutsceneTimelineEditPolicy.cs`: the edit policy of the timeline (snapping to the frames and to the other items and the playhead, resize of the right edge of the bars with a declared duration, no insertion). `CasaEngine.Editor/Controls/Cutscenes/CutsceneTimelineControl.cs`: the timeline control of the panel (keyboard focus, navigation actions and the Space, Home and End keys). `CasaEngine.EditorServices/Cutscenes/CutsceneActionDuration.cs` (which property carries the duration of which action, and the undoable resize command) and `CutsceneTimelineSnap.cs` (the pure snap and its candidates, without allocation per call). `CasaEngine.Editor/CutsceneTimelineAutomationOperations.cs`: the `resize:` and `speed:` operations.
-- `CasaEngine.Editor/Controls/CutsceneOutlinerPanel.Drag.cs` (drag and drop, Delete and Escape keys) and `CutsceneOutlinerPanel.Automation.cs` (`menu` and `draghover`); `Controls/Cutscenes/CutsceneActionMenu.cs` (the context menu, used by the tree and by `CutsceneTimelinePanel`); `CasaEngine.Editor/CutsceneEditOperation.cs` (the parsing of `--cutscene-edit-ops`).
-- `CasaEngine.Editor/Runtime/Overlays/CutsceneScreenFadeOverlay.cs`: the overlay that draws the screen veil (`IPostUIOverlay`), set on the preview viewport by `WorldViewportPanel.SetPostUiOverlay`. `CutscenePreviewEffectHost` also holds the armed input, the silent audio service, the audio service lent by the editor and the captured mixer state; `CutscenePreviewSession` exposes `SimulateInput`, `SetSound`, `EndedByInput` and the armed inputs; the document exposes `SimulatePreviewInput` and `SetPreviewSound`.
-- History context: `EditorHistoryContextKind.Cutscene`. Save source: `EditorAssetSaveSource.CutsceneEditorPanel`.
+- Undo and redo are the global commands of the editor while the cutscene tab is active: `Edit > Undo`, `Edit > Redo` (the menu label adds the description of the entry), Ctrl+Z, Ctrl+Shift+Z, Ctrl+Y. The history context is `EditorHistoryContextKind.Cutscene`, one per document; loading a document clears it.
+- Every edit is one entry that marks the document modified: a field (`Set <Type>.<key>`; the three channels of a fade colour are one entry, `Set the fade color`), `Add <Type>`, `Remove <Type>`, `Move <Type>`, `Wrap <Type> in <Container>`, `Ungroup <Type>`, cut, paste, duplicate, a role (`Add role <name>`, `Rename role <old> to <new>`, `Remove role <name>`), a placement, a resize (`Resize <Type> to <s> s`), a row change, a group move.
+- The structure commands keep the same instances of the actions: undoing an insert removes the inserted action, undoing a remove puts the same action and its load losses back at their place, undoing a wrap or an ungroup puts back the same container, so an action keeps its identity across undo and redo. Undoing a field puts the old typed value back without parsing a text, and brings back the format error and the load loss that the edit had cleared.
+- All edits are refused with `Cutscene edits are disabled during a play session.` while an editor play session runs.
+- Saving does not clear the history; only loading a document does.
+- The remote command `history.undo` does not reach a cutscene document: it answers `No open material, particle, UI screen or entity asset panel for asset <id>.` for the id of a cutscene (replayed). The `undo` operation of `--cutscene-edit-ops` does (replayed: `Undid the last change.`, `Not modified.`).
 
-## Limits
+## Limitations
 
-- Quitting the editor or opening another project with a modified cutscene asks too: see [editor-message-boxes.md](editor-message-boxes.md).
-- A string longer than 256 characters, or one that holds a line break, is shown as an empty field. Do not give the focus to such a field: leaving it replaces the value with an empty string (the change can be undone).
-- The structure is edited one action at a time, with no multiple selection and no automatic scroll or expansion during a drag (see "Limits of the structure editing").
-- A container emptied of its children, or a new action with empty required fields, is invalid but can still be saved: the Inspector shows the validator messages.
-- The editor checks that a named entity exists only in the preview world list, not in every world. Clicking an entity in the preview to fill a field is not done.
-- `ExitOnInput.inputs` and `PlaySound.bus_name` stay text boxes.
-- The preview does not supply play parameters: a cutscene whose `MoveRelative` names one is reported as `Invalid` and does not play there.
-- The bar of a `PlayClip` cannot be resized, and a role (`$role`) has no clip to look up: its bar keeps the measured duration.
-- The preview does not bind roles: a cutscene that declares one is reported as `Invalid` and does not play there. Binding roles to the entities of a demonstration world is not done.
-- The entity list offers the roles only when a preview world is chosen; otherwise `$role` is typed.
-- The categories of the add list are a prefix, not a menu: the drop-down list cannot group.
-- Long summaries in the Hierarchy panel are cut at the right edge; a horizontal scroll bar reads them.
-- An action of an unknown type cannot be edited, and blocks the save.
-- The timeline cannot move an action to another row, change rows, scroll automatically during a drag, draw a snap guide, resize by the left edge or resize a bar narrower than 10 px by mouse (see "Limits of the placement"); the transport keys need the timeline focus, and the playback speed is not remembered between documents.
+- A file whose first fields hold a malformed value (a text where `Wait.seconds` is a number, a `destination` without `z`, a colour channel above 255) is not opened: the loader throws, the editor logs the exception and no tab appears. Replayed with `"seconds": "abc"` on `Wait`: `System.FormatException: The input string 'abc' was not in a correct format.` and no cutscene panel. See [D2](../audits/retrodoc-review-cutscenes.md).
+- A `blend_mode` of `FadeScreen` that is not an enumeration name loads as `Additive` without a format error. The editor reports a load loss that blocks the save until the field is edited. See [D1](../audits/retrodoc-review-cutscenes.md).
+- An element of `actions` that is not an object, or a `root_action` that is not an object, is dropped by the loader without a message; the editor reports it as a load loss and refuses the save. See [D4](../audits/retrodoc-review-cutscenes.md).
+- Saving a file with an action of an unknown type would rewrite that action with its `type` only. The editor refuses the save (replayed: `Cannot save Cutscenes\stagger.cutscene: root_action.actions[6] (type): the action type 'Pause' is unknown.`); a file with such an action can only be fixed outside the editor. See [D10](../audits/retrodoc-review-cutscenes.md).
+- The play time under the transport buttons (`Playing   2.00 s  ·  120 frames`) is formatted into a new string about ten times a second while a play runs, from the `Update` of the document. See [D12](../audits/retrodoc-review-cutscenes.md).
+- Loading `cutscene-preview.editor.json` drops without a message a key that is not a GUID and a view other than `"2D"` or `"3D"`. See [D13](../audits/retrodoc-review-cutscenes.md).
+- A `NavigateTo` that fails (no agent, no path, timeout) ends the preview play as `Failed`, with the reason in the debug snapshot, but writes nothing to the log, unlike the other actions. See [D6](../audits/retrodoc-review-cutscenes.md).
+- The binding of roles is the `CutsceneBindingComponent`, an editor-only datum stored in the world and loaded by the runtime, which never reads it to play anything. See [D11](../audits/retrodoc-review-cutscenes.md) and ADR-0313.
+- The label of a property that holds a value is written with its bold markup visible: `[b]X[/b]` instead of `X` (capture in "Interface"). The Inspector row writes `[b]<name>[/b]` into a text block created with inline formatting off (`MGUI/MGUI.Core/UI/Inspector/InspectorRow.cs`). This is [D21](../audits/retrodoc-review-materials-and-shaders.md) of the materials audit, in the MGUI submodule. Here it reaches every optional property that is not a string and that holds a value or a problem (`CutsceneDetailsPanel.ActionProperty<T>.CanResetToDefault` and `IsOverridden`): the optional numbers and integers (`MoveSprite.x`, `y`, `speed`, `ShowSprite.x`, `y`, `Repeat.count`, `frames`...), the colours and the optional enumerations, once they are set. A vector property is not optional (`CutsceneActionPropertyEditor.Vector`), so it has neither the reset button nor this label.
+- The remote command `project.save` answers `saved: true` when the cutscene save was refused by `CutsceneSaveGuard` (replayed with an unknown type): `GameEditor.Remote.cs` `SaveProject` checks only the dirty state of the world, though the command is described as failing if anything could not be written. See [D15](../audits/retrodoc-review-cutscenes.md) and the `project.save` entry of [editor-remote-control.md](editor-remote-control.md).
+- Remote control does not reach cutscene documents: `asset.open` refuses a `.cutscene`, `history.undo` has no context for it, and `panel.list` reports `modified: false` for a modified cutscene tab (replayed).
+- Not tried by hand: the real mouse drag in the tree and in the timeline, the keys on a real keyboard, the sound (`Sound: on`), the typing in the `Roles` row and in a field of the Inspector, the choice of the preview world in the list, the 3D view, the binding rows of the `Cutscene Binding` component, and a preview played to its end (it was replayed only by seeking to a time). They were read in the code only.
+- The structure is edited one action at a time in the tree, with no multiple selection, and no automatic scroll or expansion during a drag: dropping on a collapsed container adds to its end, and a row out of view cannot be reached until the tree is scrolled by hand.
+- No drag of a type from a palette, and no drag from one document to another. A cutscene cannot be created from the editor.
+- A load loss records the path of its action as read from the file; that path is not updated when an action changes place, is inserted or is deleted, so the path shown in a save refusal can be out of date.
+- The timeline cannot scroll automatically during a drag, draw a snap guide, resize by the left edge, or resize a bar narrower than 10 px. The transport keys need the timeline focus. The playback speed is not remembered between documents.
+- Several actions move together on the timeline only when none of their starts depends on another of them. A group moves in time only, never to another row.
+- Measured durations are those of the first occurrence of each action during the last play.
+- The preview does not supply a play parameter or bind a role without a `Cutscene Binding` in the preview world, does not play the cutscene that an `ExitOnInput` or a `ChangeWorld` leads to, and skips `OpenScreen` and `PlayVideo`. Actions at time 0 inside a `Parallel` are not shown at the first instant. An effect that outlives the last action (a sprite move still running) goes on after the end.
+- A seek advances by fixed steps of 1/60 s and a play by the editor frames, so an action counted in frames (`WaitFrames`, `FadeScreenFrames`) can end one step later when reached by a seek. The cost of a seek is proportional to the number of steps: no cap, and not measured on a large world.
+- A music fade started during an audible play goes on acting on the music volume of the editor until the next stopping point, where the mixer state is put back; this also cancels a mixer setting made elsewhere in between. The silent audio service writes a warning in the log for each sound it cannot play.
+- A container emptied of its children, or a new action with empty required fields, is invalid but can be saved. The editor checks that a named entity exists only in the preview world list. Clicking an entity in the preview to fill a field is not done.
 
-## Next
+## Screenshots
 
-Planned work is in [cutscene-editor-design-notes.md](cutscene-editor-design-notes.md).
+All captures were taken with the editor on a temporary copy of `Projects/SpriteCutsceneSample`; each is listed in [../images/README.md](../images/README.md) with its commands.
+
+| Image | Shows |
+|---|---|
+| [cutscenes-editor-panels.png](../images/editor/cutscenes-editor-panels.png) | `Cutscenes/stagger.cutscene` open: the Hierarchy tree, the document tab with the transport row, the Inspector on a `MoveSprite` (`Entity`, `[b]X[/b]`, `[b]Y[/b]`, `[b]Speed[/b]`) and the Cutscene Timeline with its rows |
+| [cutscenes-editor-menu.png](../images/editor/cutscenes-editor-menu.png) | The context menu of the `At 0.4 s` row: `Add`, `Wrap in`, `Ungroup`, `Move up`, `Move down`, `Cut`, `Copy`, `Duplicate`, `Delete` |
+| [cutscenes-editor-drag.png](../images/editor/cutscenes-editor-drag.png) | The tree in the state of a drag of `Wait` over the `Parallel` row: the row is marked as a destination inside it (set without the mouse) |
+| [cutscenes-editor-preview.png](../images/editor/cutscenes-editor-preview.png) | The preview paused at 1.50 s (`Paused   1.50 s  ·  90 frames`): the playhead in the timeline, two orbs and two rings drawn in the preview, and the Inspector cutscene view (`Roles`, `Validation`, `Editor play mode`) |
+
+Not captured: the real mouse drag, the typing in a field, the `Sound: on` state and the 3D view (manual captures to take).
+
+## Links
+
+- Engine guide: [cutscene_commandes_sequentielles_async_coroutine.md](../engine/cutscene_commandes_sequentielles_async_coroutine.md); a guide named `cutscenes.md` is next to it in `docs/engine/` and its architecture document is `docs/architecture/cutscenes.md`.
+- Tutorial: [Cutscene](../tutorials/cutscene.md). Design notes: [cutscene-editor-design-notes.md](cutscene-editor-design-notes.md).
+- Spec: [cutscene-actions](../../openspec/specs/cutscene-actions/spec.md). Review: [retrodoc-review-cutscenes.md](../audits/retrodoc-review-cutscenes.md).
+- Related editor pages: [timeline-generic.md](timeline-generic.md) (the generic timeline control), [editor-inspector.md](editor-inspector.md), [editor-remote-control.md](editor-remote-control.md), [editor-message-boxes.md](editor-message-boxes.md).
+- Decisions: ADR-0134, ADR-0135, ADR-0136, ADR-0137, ADR-0138, ADR-0139, ADR-0140, ADR-0141, ADR-0142, ADR-0280, ADR-0302, ADR-0303, ADR-0310, ADR-0311, ADR-0313, ADR-0314, ADR-0315, ADR-0318 (see [docs/decisions/README.md](../decisions/README.md)).

@@ -16,3 +16,4 @@ The guides are in [../engine/README.md](../engine/README.md) and [../editor/READ
 - [tile-map.md](tile-map.md) — Implemented. Run the Tile map demo from a temporary copy of the demos output, read its map file and the code that loads it.
 - [particles.md](particles.md) — Implemented. Run the particle demo, then create, edit, save and place a fire effect in the editor.
 - [sound-and-mixer.md](sound-and-mixer.md) — Implemented. Run the Audio demo from a copy of its output, play effects, a loop and music, move the Master, Sfx and Music buses, switch the effects on and start the spatial loop.
+- [cutscene.md](cutscene.md) — Implemented. Open, edit, preview and save a cutscene in the editor on SpriteCutsceneSample.

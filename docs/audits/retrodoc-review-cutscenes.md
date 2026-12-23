@@ -310,3 +310,17 @@ Comment avance chaque action (constat, règle du dépôt : tout avance avec le t
 - H : 2
 - X : 4
 - C : 2
+- Défaut ajouté le 2026-12-23, partie 8 (D15) : 1 (1 mineur)
+
+## 8. Défauts ajoutés pendant la vérification des documents
+
+- Origine : défauts de code trouvés pendant la rédaction et la vérification des documents du système (tâche 4.42), absents des parties 1 à 3. Ils sont consignés ici sur décision de l'auteur (`design.md`, D26).
+- Méthode : chaque entrée vient du rapport d'un agent `doc-verifier` en opus, en lecture seule, qui en a relu la preuve dans le code à `eddd3b224`. Le coordinateur l'a recopiée sans en changer le fond. Aucun build ni test n'a été lancé pour cet ajout.
+
+### D15 — `project.save` répond `saved: true` quand la sauvegarde d'une cutscene est refusée
+- Gravité : mineur (la réponse de la commande est fausse ; le refus est journalisé et l'onglet garde ` *`, sans perte de données)
+- Fichier : `CasaEngine.Editor/GameEditor.Remote.cs:242-253` ; `CasaEngine.Editor/Remote/EditorRemoteEditCommands.cs:99-117`
+- Symbole : `SaveProject` (hôte distant), commande `project.save`
+- Preuve : la description dit « Saves the project and the current world. Fails if anything could not be written. » (ligne 100). `SaveProject` fait `_editor.SaveCurrentProject(); if (_editor._editorDirtyState.IsDirty(EditorRemoteEditCommands.WorldContext)) { … return false; } … return true;`. `SaveCurrentProject` ignore le retour de `TrySaveCutsceneDocument` (`GameEditor.cs:3006, 3016, 6755-6761`), qui rend `false` sur un refus de `CutsceneSaveGuard` (`GameEditor.cs:6932-6935`).
+- Faits : quand `CutsceneSaveGuard` refuse la sauvegarde, le monde reste propre et la commande répond `saved: true`. Le rédacteur l'a rejoué avec une action de type inconnu `Pause` : le journal porte « Cannot save … », le fichier n'est pas écrit, la réponse est `"saved": true`.
+- Hypothèses : les autres `TrySave*Document` appelés par `SaveCurrentProject` (matériau, son, particule…) ont la même conséquence ; non rejoué.

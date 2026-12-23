@@ -116,6 +116,7 @@ One line per document, grouped by theme. Each document starts with a header bloc
 - [character-motion.md](character-motion.md) — Implemented. How a character moves: the controller, the footprint, triangle mover and heading modes, the fixed step, jump and ladder moves, MoveTo, solids and push, trigger segments and ground regions, settings and common errors.
 - [scripting-and-coroutines.md](scripting-and-coroutines.md): writing gameplay scripts (GameplayProxy) and coroutines, their lifecycle, the update order and the limits.
 - [dialogue-and-fonts.md](dialogue-and-fonts.md) — Partial. Entry point of dialogue and bitmap fonts: the `.dialogue` asset, `DialogueService` and the dialogue box, the Yarn runner (options not connected), and `.fnt` bitmap fonts for UI text.
+- [cutscenes.md](cutscenes.md) — Implemented. How a game plays a cutscene: the `.cutscene` asset, the 32 actions by family, roles and play parameters, play, stop and end states, time counting, errors and limits.
 
 ## Audio
 
