@@ -94,6 +94,7 @@ Les audits sont en lecture seule. Ceux marqués « historique » décrivent un �
 - [retrodoc-review-video-guide.md](retrodoc-review-video-guide.md) — revue du système S21, Vidéo MDEC, à `6017cfc14` : 4 défauts de code (0 bloquants, 0 majeurs), 5 imitations PSX établies et 0 hypothèses à confirmer par l'auteur, 1 doublons constatés et 1 candidats.
 - [retrodoc-review-cutscenes.md](retrodoc-review-cutscenes.md) — revue du système S22, Cutscenes, à `4696b8f74` : 14 défauts de code (0 bloquants, 2 majeurs), 0 imitations PSX établies et 2 hypothèses à confirmer par l'auteur, 4 doublons constatés et 2 candidats.
 - [retrodoc-review-dialogue-and-fonts.md](retrodoc-review-dialogue-and-fonts.md) — revue du système S23, Dialogue et polices bitmap, à `315a73eea` : 14 défauts de code (0 bloquants, 4 majeurs), 0 imitations PSX établies et 0 hypothèses à confirmer par l'auteur, 1 doublons constatés et 1 candidats.
+- [retrodoc-review-ui-screens.md](retrodoc-review-ui-screens.md) — revue du système S24, Écrans d'UI, à `dc1562793` : 24 défauts de code (2 bloquants, 7 majeurs), 0 imitations PSX établies et 0 hypothèses à confirmer par l'auteur, 6 doublons constatés et 3 candidats.
 
 ## Sous-dossiers
 
