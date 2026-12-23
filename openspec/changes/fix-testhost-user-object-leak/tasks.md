@@ -52,11 +52,14 @@ Règle de tout le chantier : aucune suite complète en un seul processus ; les t
 
 ## 5. Validation d'ensemble
 
-- [ ] 🚧 5.1 Tous les groupes d'espace de noms de `CasaEngine.Tests` puis de `MGUI.Tests`, un à la fois sous le lanceur, avec relevé de la mémoire du processus (design D1, limite connue). Validation : aucun arrêt du chien de garde ; somme des tests égale au total d'avant (15 059 et 5 408) ou écart expliqué ; table des maxima par groupe ajoutée à `docs/audits/testhost-user-object-exhaustion.md` ; `openspec validate --all`.
+- [x] ✅ 5.1 Tous les groupes d'espace de noms de `CasaEngine.Tests` puis de `MGUI.Tests`, un à la fois sous le lanceur, avec relevé de la mémoire du processus (design D1, limite connue). Validation : aucun arrêt du chien de garde ; somme des tests égale au total d'avant (15 059 et 5 408) ou écart expliqué ; table des maxima par groupe ajoutée à `docs/audits/testhost-user-object-exhaustion.md` ; `openspec validate --all`.
+  - Fait, à CasaEngine `b7ea8ca12` et MGUI `b33cb5ff` : `CasaEngine.Tests`, 36 groupes, 15 061 réussis, 0 échec, 0 ignoré (15 059 avant, plus les deux tests de non-régression), maximum de 18 objets USER ; `MGUI.Tests`, 23 groupes, 5 410 réussis (5 408 plus deux), maximum de 15. Aucun arrêt du chien de garde. Tables par groupe dans la partie 8 de l'analyse de cause. `openspec validate --all` : sans échec.
+  - Mémoire (design D1, limite connue) : jusqu'à 6 Go de mémoire privée dans certains groupes, non mesurée avant le correctif ; le pilote désactivé, aucun événement d'entrée n'est mis en file. Consigné comme observation, pas de tâche `PollEvent` ajoutée.
+  - Revue indépendante (agent opus, 2026-12-23) : REFUTED sur l'outillage, hôte GPU jugé sain. Trois défauts bloquants corrigés dans `b7ea8ca12` (handle de processus fermé après un GC, chien de garde qui visait aussi les worktrees voisins, lanceur sans contrôle du chien de garde), plus le contrôle des paramètres d'un fait rendu au découvreur et les limites des tests de non-régression écrites. Vérifié par quatre lancements du lanceur : normal (0), chien de garde absent (3), seuil dépassé (2), groupe vide (1). Pas de seconde revue après correction.
+  - Limite relevée par la revue, documentée et non corrigée : un test non graphique qui toucherait `Threading` de MonoGame avant le premier test graphique du processus ferait ignorer les tests graphiques ; aucun groupe ne rapporte de test ignoré.
 
 ## Workflow follow-up
 
-- Revue indépendante (agent opus) du correctif avant de le déclarer fait.
 - Revue de l'auteur ; push de MGUI `develop` et fusion dans `main` sur sa demande seulement.
 - Apport du correctif aux autres worktrees (design Q3).
 - `openspec archive fix-testhost-user-object-leak` après la fusion.

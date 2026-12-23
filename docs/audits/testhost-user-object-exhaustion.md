@@ -107,3 +107,89 @@ test owns no window: 1 USER object and 0 GDI object at most for the filter that 
 Regression tests: `CasaEngine.Tests/UI/Backend/GpuDeviceHostResourceTests.cs`. Negative controls: with both barriers
 off the watchdog stops the process; with the driver on and the pump active, the busy-thread test fails (27 to 1 263
 USER objects in one second).
+
+## 8. Final validation
+
+Every namespace group of both projects, one at a time under `Tools/test-resources/run-test-groups.sh`, watchdog at
+2 000 USER objects, at CasaEngine `b7ea8ca12` and MGUI `b33cb5ff`. No process was stopped by the watchdog, no test
+failed, none was skipped. A group whose maximum is 1 USER object and 0 GDI object created no window.
+
+`CasaEngine.Tests`: 36 groups, 15 061 tests passed (15 059 before the change, plus the two regression tests), 18 USER
+objects at most.
+
+| Group | Tests passed | USER objects (max) | GDI objects (max) | Private memory (max, MB) | Seconds |
+|---|---|---|---|---|---|
+| `AI` | 25 | 1 | 0 | 111 | 3 |
+| `AllocationWindowGuardTests` | 2 | 1 | 0 | 170 | 4 |
+| `Animation` | 455 | 14 | 13 | 688 | 6 |
+| `Application` | 508 | 14 | 13 | 680 | 5 |
+| `Assets` | 113 | 14 | 13 | 313 | 4 |
+| `Audio` | 1501 | 14 | 13 | 331 | 33 |
+| `CharacterMotion` | 99 | 1 | 0 | 249 | 3 |
+| `Common` | 13 | 1 | 0 | 165 | 3 |
+| `Configuration` | 75 | 1 | 0 | 205 | 4 |
+| `ContentBrowser` | 36 | 1 | 0 | 172 | 3 |
+| `Controls` | 24 | 5 | 3 | 177 | 6 |
+| `Core` | 23 | 1 | 0 | 127 | 2 |
+| `Cutscenes` | 1313 | 5 | 3 | 689 | 7 |
+| `Dialogue` | 76 | 5 | 3 | 636 | 4 |
+| `Editor` | 2144 | 14 | 13 | 4268 | 77 |
+| `EditorServices` | 1836 | 1 | 0 | 308 | 8 |
+| `Effects` | 428 | 14 | 13 | 400 | 5 |
+| `Gameplay` | 31 | 1 | 0 | 143 | 3 |
+| `Geometry` | 6 | 1 | 0 | 102 | 2 |
+| `Graphics` | 48 | 5 | 6 | 167 | 3 |
+| `Input` | 180 | 11 | 10 | 288 | 2 |
+| `Log` | 16 | 2 | 0 | 167 | 2 |
+| `Packing` | 18 | 1 | 0 | 163 | 2 |
+| `Particles` | 439 | 14 | 13 | 416 | 9 |
+| `Physics` | 733 | 14 | 13 | 703 | 4 |
+| `RPGDemo` | 6 | 1 | 0 | 123 | 2 |
+| `Rendering` | 2163 | 14 | 13 | 1772 | 25 |
+| `SaveGames` | 364 | 14 | 13 | 1767 | 3 |
+| `Scene` | 825 | 5 | 3 | 6205 | 6 |
+| `ScreenEditor` | 137 | 1 | 0 | 183 | 4 |
+| `Scripting` | 104 | 1 | 0 | 213 | 11 |
+| `Serialization` | 8 | 1 | 0 | 115 | 2 |
+| `TileMap` | 128 | 1 | 0 | 300 | 3 |
+| `Time` | 2 | 1 | 0 | 338 | 2 |
+| `UI` | 810 | 18 | 16 | 3580 | 32 |
+| `Video` | 372 | 18 | 16 | 3944 | 5 |
+
+`MGUI.Tests`: 23 groups, 5 410 tests passed (5 408 before the change, plus the two regression tests), 15 USER objects
+at most.
+
+| Group | Tests passed | USER objects (max) | GDI objects (max) | Private memory (max, MB) | Seconds |
+|---|---|---|---|---|---|
+| `Animation` | 797 | 1 | 0 | 98 | 11 |
+| `Architecture` | 2340 | 1 | 0 | 218 | 55 |
+| `ColorPicker` | 140 | 1 | 0 | 139 | 2 |
+| `ColumnSort` | 7 | 1 | 0 | 90 | 2 |
+| `Controls` | 57 | 1 | 0 | 84 | 2 |
+| `Docking` | 428 | 1 | 0 | 126 | 13 |
+| `DragDrop` | 12 | 1 | 0 | 120 | 2 |
+| `Editor` | 97 | 1 | 0 | 92 | 4 |
+| `Focus` | 328 | 1 | 0 | 92 | 3 |
+| `Graph` | 122 | 1 | 0 | 93 | 3 |
+| `Input` | 133 | 1 | 0 | 96 | 5 |
+| `Inspector` | 71 | 1 | 0 | 91 | 3 |
+| `Integration` | 103 | 15 | 13 | 3286 | 19 |
+| `KeyboardNav` | 14 | 1 | 0 | 68 | 2 |
+| `MessageBox` | 23 | 1 | 0 | 92 | 2 |
+| `Modal` | 21 | 1 | 0 | 92 | 2 |
+| `Overlay` | 5 | 1 | 0 | 91 | 3 |
+| `PropertyGrid` | 5 | 1 | 0 | 57 | 2 |
+| `Rendering` | 36 | 1 | 0 | 159 | 9 |
+| `Styles` | 12 | 1 | 0 | 128 | 2 |
+| `Text` | 568 | 1 | 0 | 144 | 68 |
+| `Tooling` | 29 | 1 | 0 | 126 | 2 |
+| `Xaml` | 62 | 1 | 0 | 97 | 3 |
+
+The private memory of a test process reaches several gigabytes in some groups (`Scene`, `Editor`, `UI`, `Video`,
+`Integration`). It was not measured before the fix, so nothing here says whether the fix changed it; with the
+raw-input driver off no input event is queued. It is recorded as an observation, not analysed.
+
+An independent review of the fix (2026-12-23) found the GPU host sound and three blocking defects in the tools, all
+fixed in `b7ea8ca12`: readings through a process handle that closes when its `Process` object is collected, a
+watchdog match that also caught sibling working trees, and a runner that went on without a running watchdog.
+
