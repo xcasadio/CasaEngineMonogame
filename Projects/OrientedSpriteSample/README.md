@@ -92,6 +92,24 @@ What must hold at every moment of the turn, without touching the tilt:
 
 Tilt the camera to the level (Down): the figures with an offset are cut too, because the offset they need grows without limit.
 
+## Blended sprites
+
+`BlendWorld.world` shows the blending of the animated sprites (ADR-0416). It has its own project file:
+
+```bash
+dotnet run --project CasaEngine.Launcher -- "$PWD/Projects/OrientedSpriteSample/BlendWorldSample.json"
+```
+
+Three figures stand on a ground around a large cube. They play the same animation and differ by two keys only. The camera turns by itself, as in the worlds above: Up and Down tilt it, and it stops while Space is held.
+
+| Figure | `blend_mode` | `translucent` | What to see |
+|---|---|---|---|
+| `opaque` | none | none | Hides what is behind it. |
+| `alpha` (colour with an alpha of 128) | `AlphaBlend` | `true` | Lets half of the ground, of the cube and of the other figures through. |
+| `additive` (dark orange) | `Additive` | `true` | Lights up what is behind it, like a glow: the darker a texel, the less it shows. |
+
+What must hold at every moment of the turn: the cube hides the figures that stand behind it, and a blended figure never cuts a hole in what stands behind it.
+
 ## Controls
 
 - Right / Left: move the picture to the right / to the left (`PictureOffset.X`, half a viewport per second, from -0.5 to 0.5).

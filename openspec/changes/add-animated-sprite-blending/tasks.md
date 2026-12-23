@@ -23,7 +23,8 @@ Tests : ciblés par classe ; tests graphiques en série, sous le verrou commun (
 
 ## 3. Sample et documentation
 
-- [ ] ⏳ 3.1 Ajouter à `Projects/OrientedSpriteSample` un sprite animé additif et un en alpha. Validation : test des données, sample lancé et capturé ; 🧪 tant que l'auteur ne l'a pas vu.
+- [ ] 🧪 3.1 Ajouter à `Projects/OrientedSpriteSample` un sprite animé additif et un en alpha. Validation : test des données, sample lancé et capturé ; 🧪 tant que l'auteur ne l'a pas vu.
+  - Fait : `BlendWorldSample.json` montre une figure opaque, une en alpha et une additive autour d'un cube ; test des données vert ; sample lancé et capturé (le sol se voit à travers l'alpha, l'additive éclaire, le cube cache ce qui est derrière lui). **Reste : le regard de l'auteur.**
 - [ ] ⏳ 3.2 Mettre à jour les documents de la section « Documentation Impact » et écrire l'ADR (`Proposed`). Validation : liens contrôlés sur les fichiers touchés.
 
 ## 4. Intégration

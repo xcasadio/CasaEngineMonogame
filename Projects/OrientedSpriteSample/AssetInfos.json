@@ -257,6 +257,12 @@
       "name": "GroundWorld",
       "file_name": "GroundWorld.world",
       "asset_type": "world"
+    },
+    {
+      "id": "fe7d0dd6-1b35-5438-aa27-2381f3044679",
+      "name": "BlendWorld",
+      "file_name": "BlendWorld.world",
+      "asset_type": "world"
     }
   ]
 }
