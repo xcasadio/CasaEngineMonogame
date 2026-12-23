@@ -51,7 +51,7 @@
       <Button Name="btnBack" Width="70" CommandName="Back">
         <TextBlock FontFamily="pixel-block" Foreground="White" Text="BACK" />
       </Button>
-      <Button Name="btnButtons" CommandName="Buttons">
+      <Button Name="btnButtons" Width="70" CommandName="Buttons">
         <TextBlock FontFamily="pixel-block" Foreground="White" Text="BUTTONS" />
       </Button>
       <OverlayPanel VerticalAlignment="Center">
