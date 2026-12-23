@@ -39,7 +39,10 @@ Builds : `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Edit
 
 ## 3. Documentation
 
-- [ ] ⏳ 3.1 Mettre à jour les documents de la section « Documentation Impact » de `proposal.md`, leurs index et les lignes S11 et S12 de `docs/documentation-coverage.md`. Écrire l'ADR (skill `adr`, statut `Proposed`) avec le premier numéro libre au moment de l'écriture, toutes branches comprises. Validation : `bash Tools/check-docs.sh --strict` sans violation nouvelle.
+- [ ] 🧪 3.1 Mettre à jour les documents de la section « Documentation Impact » de `proposal.md`, leurs index et les lignes S11 et S12 de `docs/documentation-coverage.md`. Écrire l'ADR (skill `adr`, statut `Proposed`) avec le premier numéro libre au moment de l'écriture, toutes branches comprises. Validation : `bash Tools/check-docs.sh --strict` sans violation nouvelle.
+  - Fait (2026-12-23) : documents, index et suivi à jour ; ADR-0403, numéro provisoire fixé à l'intégration (0402 est le
+    plus grand numéro de toutes les branches). `docs/engine/pbr-rendering.md` reçoit aussi la propriété. Liens et ancres
+    des fichiers modifiés vérifiés par un script ciblé. Reste : la fin de `check-docs.sh`, très lent sur cette machine.
 
 ## 4. Fin
 
