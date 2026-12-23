@@ -47,11 +47,12 @@ Fichiers partagés : `tasks.md` (chaque tâche ne modifie que ses lignes). Chaqu
   - Validation : ordre inverse, une seule fois, suite malgré une exception ; `AssemblyManagerRegistrationTests` et `LaunchArgumentsTests` verts sans modification ; builds jeu et éditeur.
   - Commit : `feat(plugins): add registration scopes and optional plugin shutdown`
   > Validation (2026-12-23) : builds jeu et éditeur sans erreur ; `PluginRegistrationScopeTests`, `AssemblyManagerRegistrationTests` et `LaunchArgumentsTests` : 20 réussis, les deux derniers sans modification. `Shutdown` est ajouté à la portée après `Initialize`, donc il passe avant les autres entrées. Un ajout à une portée déjà défaite est défait tout de suite, puis refusé.
-- [ ] ⏳ 1.2 Lire le manifeste `.casaplugin` et la clé `Plugins` du projet, l'enregistrer, et vider la liste à la création d'un projet (décision 1).
+- [x] ✅ 1.2 Lire le manifeste `.casaplugin` et la clé `Plugins` du projet, l'enregistrer, et vider la liste à la création d'un projet (décision 1).
   - Dépend de : 1.1, et de E4 4.1 pour `ProjectSettings.cs` et `ProjectSettingsHelper.cs`. Si E4 4.1 n'est pas intégrée, commencer par les autres fichiers ; le commit attend.
   - Fichiers : `CasaEngine/Engine/Plugins/{ProjectPluginReference,PluginManifest,PluginModuleDescriptor,PluginManifestReader}.cs`, `ProjectSettings.cs`, `ProjectSettingsHelper.cs` (lecture et écriture), `Constants.cs`, `CasaEngine.EditorServices/EditorProjectAuthoringService.cs` (`CreateProject`), `CasaEngine.Tests/Plugins/PluginManifestReaderTests.cs`, `CasaEngine.Tests/Configuration/ProjectSettingsPluginsTests.cs`.
   - Validation : aller-retour, clé `GameInstanceClass` d'E4 conservée ; même texte écrit qu'avant pour un projet sans plugin ; liste vidée par un projet suivant et par un nouveau projet ; une erreur testée par règle de format ; builds jeu et éditeur.
   - Commit : `feat(plugins): read plugin manifests and the project plugin list`
+  > Validation (2026-12-23) : branche d'E4 fusionnée (4.1 terminée) ; builds jeu et éditeur sans erreur ; `PluginManifestReaderTests`, `ProjectSettingsPluginsTests`, tests `Configuration` et `EditorProjectAuthoringServiceTests` verts. Le lecteur runtime sait seulement que la section `Editor` existe ; la règle des dossiers distincts est donc contrôlée par le lecteur éditeur, en 3.1.
 - [ ] ⏳ 1.3 Calculer le plan de chargement : tri stable, dépendances, cycles, doublons (décision 4). Logique pure.
   - Dépend de : 1.2.
   - Fichiers : `CasaEngine/Engine/Plugins/PluginLoadPlan.cs`, `CasaEngine.Tests/Plugins/PluginLoadPlanTests.cs`.

@@ -37,6 +37,9 @@ public static class ProjectSettingsHelper
         // Absent means no game instance, never the previous project's.
         projectSettings.GameInstanceClass = rootElement["GameInstanceClass"]?.GetString() ?? string.Empty;
 
+        // Absent means no plugin, never the previous project's list.
+        ReadPlugins(rootElement["Plugins"], projectSettings.Plugins);
+
         projectSettings.DialogueScreenAsset = rootElement["DialogueScreenAsset"]?.GetString() ?? string.Empty;
         projectSettings.UIInputMapping = rootElement["UIInputMapping"]?.GetString() ?? string.Empty;
         projectSettings.ExternalToolsDirectory = rootElement["ExternalToolsDirectory"]?.GetString() ?? projectSettings.ExternalToolsDirectory;
@@ -78,6 +81,37 @@ public static class ProjectSettingsHelper
         }
 
         AssetCatalog.Load(assetInfoFileName);
+    }
+
+    private static void ReadPlugins(JToken token, List<ProjectPluginReference> plugins)
+    {
+        plugins.Clear();
+        if (token == null || token.Type == JTokenType.Null)
+        {
+            return;
+        }
+
+        if (token is not JArray entries)
+        {
+            throw new InvalidDataException("Project setting 'Plugins' must be an array of objects with Path and an optional Enabled.");
+        }
+
+        for (var i = 0; i < entries.Count; i++)
+        {
+            var path = (entries[i] as JObject)?["Path"];
+            if (path?.Type != JTokenType.String || string.IsNullOrWhiteSpace((string)path))
+            {
+                throw new InvalidDataException($"Project setting 'Plugins[{i}].Path' must be the path of a plugin manifest.");
+            }
+
+            var enabled = entries[i]["Enabled"];
+            if (enabled != null && enabled.Type != JTokenType.Boolean)
+            {
+                throw new InvalidDataException($"Project setting 'Plugins[{i}].Enabled' must be a boolean.");
+            }
+
+            plugins.Add(new ProjectPluginReference { Path = (string)path, Enabled = enabled?.Value<bool>() ?? true });
+        }
     }
 
     private static VirtualResolutionSettings ReadVirtualResolution(JToken token)
@@ -185,6 +219,23 @@ public static class ProjectSettingsHelper
         if (!string.IsNullOrWhiteSpace(settings.GameInstanceClass))
         {
             rootElement["GameInstanceClass"] = settings.GameInstanceClass;
+        }
+
+        if (settings.Plugins.Count > 0)
+        {
+            var plugins = new JArray();
+            foreach (var plugin in settings.Plugins)
+            {
+                var entry = new JObject { ["Path"] = plugin.Path };
+                if (!plugin.Enabled)
+                {
+                    entry["Enabled"] = false;
+                }
+
+                plugins.Add(entry);
+            }
+
+            rootElement["Plugins"] = plugins;
         }
 
         if (!string.IsNullOrWhiteSpace(settings.DialogueScreenAsset))

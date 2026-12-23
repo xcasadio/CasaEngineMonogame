@@ -110,6 +110,10 @@ public static class EditorProjectAuthoringService
             projectSettings.GameplayCsprojName = scaffoldResult.GameplayCsprojRelativePath;
             projectSettings.GameplayDllName = scaffoldResult.GameplayDllName;
 
+            // The settings object is reused from one project to the next: a new project starts without plugins.
+            projectSettings.Plugins.Clear();
+            GameSettings.ProjectSettings.Plugins.Clear();
+
             // CreateProject may run against an explicit runtimeContext whose ProjectSettings
             // differs from the process-wide GameSettings.ProjectSettings; SaveProject() below
             // (and the build below it) always persist/read GameSettings.ProjectSettings, so keep
