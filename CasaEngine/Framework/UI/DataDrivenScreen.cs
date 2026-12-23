@@ -6,6 +6,7 @@ using CasaEngine.Framework.Video;
 using MGUI.Core.UI;
 using MGUI.Core.UI.Animation;
 using MGUI.Core.UI.Animation.Easing;
+using MGUI.Core.UI.Animation.Targets;
 using MGUI.Shared.Assets;
 using MGUI.Shared.Input.Keyboard;
 using Microsoft.Xna.Framework;
@@ -433,6 +434,11 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
                 throw new InvalidOperationException($"UIScreen asset '{AssetFilePath}': {exception.Message}", exception);
             }
 
+            if (FindWorldAttachmentMovedBy(root) is { } attached)
+            {
+                throw InvalidEnvelope($"Animation '{data.Name}' moves element '{attached}', which is attached to the world ('world_attachments'): animate a child of it.");
+            }
+
             var animation = new ScreenAnimation(root, completedCommand);
             _namedAnimations.Add(data.Name, animation);
 
@@ -841,6 +847,13 @@ public sealed class DataDrivenScreen : XamlUIScreenBase
 
         animation.Duration = TimeSpan.FromSeconds(duration);
         animation.Delay = TimeSpan.FromSeconds(delay);
+
+        // The element is the one the action names, not the owner of the animation: it is given when the animation starts.
+        if (string.Equals(action.Property, UIBuiltInAnimationTargets.Paths.RenderTransformTranslation, StringComparison.OrdinalIgnoreCase)
+            && IsWorldAttachment(element))
+        {
+            throw InvalidEnvelope($"{where} with the property '{action.Property}', but the element is attached to the world ('world_attachments'): animate a child of it.");
+        }
 
         _animationsByAction.Add(action, (element, animation));
         _animations.Add(animation);

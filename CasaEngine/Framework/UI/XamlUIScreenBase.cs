@@ -1,6 +1,9 @@
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.UI.MGUI;
+using CasaEngine.Framework.Video;
 using MGUI.Core.UI;
+using MGUI.Core.UI.Animation;
+using MGUI.Core.UI.Animation.Targets;
 using MGUI.Core.UI.XAML;
 using Microsoft.Xna.Framework;
 
@@ -34,6 +37,9 @@ public abstract class XamlUIScreenBase : UIScreenBase, IDisposable
     // ADR-0038); null for a screen built from a caller-supplied asset or an embedded document, which own
     // nothing here to give back.
     private readonly AssetHandle<UIScreenAsset> _assetHandle;
+
+    // The entries of world_attachments, resolved once the window is loaded.
+    private UIWorldAttachmentSlot[] _worldAttachments = Array.Empty<UIWorldAttachmentSlot>();
 
     /// <summary>The window built from the XAML, or null until the screen has been initialized.</summary>
     protected MGWindow Window { get; private set; }
@@ -118,6 +124,7 @@ public abstract class XamlUIScreenBase : UIScreenBase, IDisposable
     /// construction, and the seam a test drives instead of <see cref="OnInitialize"/>.
     /// </summary>
     /// <exception cref="XamlLoaderException">The document failed to parse, validate, or attach.</exception>
+    /// <exception cref="InvalidOperationException"><c>world_attachments</c> is invalid (ADR-0399).</exception>
     public MGWindow BuildWindow(MGDesktop desktop)
     {
         if (desktop == null)
@@ -125,11 +132,65 @@ public abstract class XamlUIScreenBase : UIScreenBase, IDisposable
             throw new ArgumentNullException(nameof(desktop));
         }
 
+        // Before the load: nothing is built then, so there is nothing to give back.
+        if (_asset is { WorldAttachmentFormatErrors.Count: > 0 })
+        {
+            throw InvalidWorldAttachments(string.Join(" ", _asset.WorldAttachmentFormatErrors), null);
+        }
+
         Window = LoadWindow(desktop);
         _lastScreenBounds = desktop.ValidScreenBounds;
+        ResolveWorldAttachments();
 
         OnWindowLoaded(Window);
         return Window;
+    }
+
+    private void ResolveWorldAttachments()
+    {
+        if (_asset == null || _asset.WorldAttachments.Count == 0)
+        {
+            return;
+        }
+
+        try
+        {
+            _worldAttachments = UIWorldAttachmentSlot.Resolve(_asset.WorldAttachments, Window);
+        }
+        catch (InvalidOperationException exception)
+        {
+            // The load created the players of the videos, and no subclass has seen the window to dispose them.
+            foreach (var video in Window.TraverseVisualTree<MGVideo>())
+            {
+                (video.Video as MdecVideoPlayer)?.StopSound();
+                video.Dispose();
+            }
+
+            throw InvalidWorldAttachments(exception.Message, exception);
+        }
+    }
+
+    private InvalidOperationException InvalidWorldAttachments(string problem, Exception innerException)
+        => new($"UIScreen asset '{_assetFilePath}': {problem}", innerException);
+
+    /// <summary>True when <paramref name="element"/> is an entry of <c>world_attachments</c>, attached now or not.</summary>
+    private protected bool IsWorldAttachment(MGElement element) => Array.Exists(_worldAttachments, slot => ReferenceEquals(slot.Element, element));
+
+    /// <summary>
+    /// The name of the element of <c>world_attachments</c> whose place <paramref name="root"/> animates, or null. The attachment
+    /// writes that place on each frame (ADR-0399), so a screen refuses the animation.
+    /// </summary>
+    private protected string FindWorldAttachmentMovedBy(UIAnimation root)
+    {
+        foreach (var slot in _worldAttachments)
+        {
+            if (UIScreenAnimationReader.Animates(root, Window, slot.Element, UIBuiltInAnimationTargets.Paths.RenderTransformTranslation))
+            {
+                return slot.Name;
+            }
+        }
+
+        return null;
     }
 
     /// <summary>

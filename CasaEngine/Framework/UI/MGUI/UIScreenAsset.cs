@@ -94,7 +94,23 @@ public sealed class UIScreenAsset : ObjectBase
     public bool HideFocusMarkersWhileBlocked { get; set; }
 
     /// <summary>
-    /// What <see cref="Load"/> could not read in the fields above. It reports here instead of throwing because
+    /// The elements the game can attach to the world, and how each is placed on its point (<c>world_attachments</c>,
+    /// ADR-0399). Read by every <see cref="XamlUIScreenBase"/> built from this envelope.
+    /// </summary>
+    public List<UIScreenWorldAttachmentData> WorldAttachments { get; } = new();
+
+    /// <summary>
+    /// What <see cref="Load"/> could not read in <see cref="WorldAttachments"/>. Apart from <see cref="CommandFormatErrors"/>:
+    /// every <see cref="XamlUIScreenBase"/> refuses an envelope with an entry here, and only a <see cref="DataDrivenScreen"/>
+    /// refuses the other errors.
+    /// </summary>
+    public List<string> WorldAttachmentFormatErrors { get; } = new();
+
+    /// <summary>What is wrong with a <c>preview_point</c> of <see cref="WorldAttachments"/>. Only the screen editor reads it.</summary>
+    public List<string> WorldAttachmentPreviewErrors { get; } = new();
+
+    /// <summary>
+    /// What <see cref="Load"/> could not read in the fields above, <see cref="WorldAttachments"/> apart. It reports here instead of throwing because
     /// <c>AssetLoader</c> swallows what a load throws and returns a null asset, which would lose the cause.
     /// <see cref="DataDrivenScreen"/> refuses an envelope with an entry here; other screens never read those fields.
     /// </summary>
@@ -123,6 +139,7 @@ public sealed class UIScreenAsset : ObjectBase
         }
 
         LoadCommandFields(element);
+        UIScreenWorldAttachmentReader.Read(element, WorldAttachments, WorldAttachmentFormatErrors, WorldAttachmentPreviewErrors);
     }
 
     private void LoadCommandFields(JObject element)
