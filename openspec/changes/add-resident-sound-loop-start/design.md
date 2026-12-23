@@ -118,4 +118,4 @@ Aucune migration. Pour revenir en arrière, il suffit d'annuler les commits : la
 
 ## Open Questions
 
-Les quatre questions sont dans la proposition. Ce design décrit les réponses recommandées.
+Aucune. L'auteur a retenu les quatre recommandations de la proposition le 2026-12-23 ; ce design les décrit.

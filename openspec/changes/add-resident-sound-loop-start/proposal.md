@@ -55,6 +55,8 @@ Dans ce dépôt, un seul `.sound` porte la clé, `loop_point_demo.sound`, et il 
 
 ## Questions pour l'auteur
 
+**Réponse de l'auteur (2026-12-23, « OK boucle ») : plan approuvé, avec les quatre recommandations.**
+
 1. **Que fait le backend MonoGame, qui ne sait pas boucler une partie d'un son ?**
    - **Recommandation** : il répète le fichier entier et l'écrit une fois dans le journal. Ce n'est pas le backend par défaut, et les effets de bus lui manquent déjà.
    - Autre choix : refuser de jouer le son. Un bruitage absent serait pire qu'une attaque répétée.

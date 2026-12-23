@@ -2,7 +2,7 @@
 
 Une tâche cochée correspond à un commit, qui inclut la mise à jour de ce fichier et des documents touchés. Statuts : ⏳ Todo, 🚧 In progress, 🧪 Needs testing, ✅ Done (case cochée), ⚠️ Blocked (question écrite sous la tâche, arrêt).
 
-- **Aucun code avant l'approbation de l'auteur** et ses réponses aux quatre questions de la proposition.
+- Plan approuvé par l'auteur le 2026-12-23, avec les quatre recommandations de la proposition.
 - Branche dédiée créée depuis `main`.
 - Builds : `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Editor.MonoGame.sln`.
 - Tests : ciblés, avec `--filter`, selon `AGENTS.md` §6.
