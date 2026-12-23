@@ -1,7 +1,8 @@
 # Shadow settings
 
 > **Status:** Implemented
-> **Verified against:** `5dce7cc7`
+> **Verified against:** `19ac21338`
+> **Verification:** code, build, tests, demo, manual check missing
 > **Summary:** `ShadowSettings` of a world: keys, defaults and effect of the directional shadow map (mode, bias, soft edges, fade, depth range, perspective projection) and how the lit shaders apply it.
 > **Code:** `CasaEngine/Framework/Rendering/Shadows/ShadowSettings.cs`, `CasaEngine/Framework/Rendering/Draw/ShadowPass.cs`, `ForwardLightBinder`, `LitForward.fx`, `LitPbr.fx`, `skinEffect.fx`
 
@@ -105,12 +106,16 @@ With `Projection = Perspective` the map is no longer the square centred on the c
 | `CASAENGINE_SHADOW_DEMO_FAR_PLANE=218.75` | `ShadowSettings.FarPlane` |
 | `CASAENGINE_SHADOW_DEMO_FOCUS=0,0,0` | `ShadowSettings.FocusPosition` (x,y,z; the camera when absent) |
 
-Capture with `CASAENGINE_START_DEMO="Static shadow validation demo"` and `CASAENGINE_CAPTURE_SCREENSHOT_PATH=<png>` on a 1024 x 768 window. In the measurement configuration the shadowed pixel (310, 420) is `(64, 64, 64)` and the lit pixel (240, 435) `(223, 215, 198)`; with `MultiplyLitColor` and the colour above the shadowed pixel is `(56, 56, 53)`, the lit value times the colour.
+Capture with `CASAENGINE_START_DEMO="Static shadow validation demo"` and `CASAENGINE_CAPTURE_SCREENSHOT_PATH=<png>` on a 1024 x 768 window. In the measurement configuration (`CASAENGINE_SHADOW_DEMO_VALIDATION=1`) the shadowed pixel (240, 435) is `(64, 64, 64)` and a lit receiver pixel such as (130, 455) is `(223, 215, 198)`; with `MultiplyLitColor` and the colour above the shadowed pixel is `(56, 56, 53)`, the lit value times the colour. These values were read again on 2026-12-23 on a capture of the built demo (the coordinates of the earlier text, (310, 420) and (240, 435), did not match the current layout of the demo: (310, 420) falls on the cube).
 
 ## Limits
 
-- One shadow-casting directional light and one shadow map per view; point and spot lights do not cast shadows.
+- One shadow-casting directional light and one shadow map per view; point and spot lights do not cast shadows: their `CastShadows` flag is stored and has no effect (see [the review](../audits/retrodoc-review-render-pipeline.md), D9).
 - By default the map is orthographic and centred on the camera, not on the shadow caster or the player; `FocusPosition` aims it at another point, and `Projection = Perspective` replaces it by a map seen from a virtual light (see above).
-- Casters in a transparent render queue are skipped by the shadow pass.
+- Casters in a transparent render queue are skipped by the shadow pass. The shadow pass reads the queue of the material, while the colour passes read the queue of the compiled material when there is one; the two can differ (D13).
+- A shadow caster outside the camera frustum is not drawn into the map: the pass receives only the items submitted by the frustum query of `World.Draw`. Read in the code, not run. See [the review](../audits/retrodoc-review-render-pipeline.md), D15.
+- If the shadow map cannot be created, the shadow disappears with no message and the creation is retried at each frame; `Resolution` is bounded below by 1 and not above, so a very large value leads there (D4).
+- A value out of range is corrected silently (a negative bias becomes 0, `FilterTaps` goes to 12, 32 or 64) and a `mode` or `projection` string that is not an enum name makes the loading throw, without the key name (D6).
+- Not re-measured on 2026-12-23: the transition widths of the soft edge in "Soft edges" (0.8, 2.5 and 4.5 pixels) and the GPU test figures (13, 33 and 62 levels); the GPU test `ShadowFilterTapsGpuTests` passed in the run of that day.
 - `FilterRadius`, `FilterTaps`, `FadeDistance`, `ShadowColor` and `Mode` apply to the lit pixel-lighting techniques and to the skinned shader (rigged models); a shadow tint on textured, normal-mapped and skinned surfaces is covered by shader source checks and compilation, the demo scene does not exercise those techniques.
 - A world saved with the new keys, read by an older engine version, loses them (unknown keys are ignored).

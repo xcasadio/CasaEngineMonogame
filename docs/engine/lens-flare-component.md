@@ -1,7 +1,8 @@
 # Lens flare component
 
 > **Status:** Implemented
-> **Verified against:** `adb077ad9`
+> **Verified against:** `82f80707d`
+> **Verification:** code, tests, demo, manual check missing
 > **Summary:** A lens flare of sprites drawn after the tone curve and before the interface, its layout, its registration through `OnEnable`/`OnDisable`, its optional occlusion by GPU occlusion queries with a fade, its serialization and its demo.
 > **Code:** `CasaEngine/Framework/Scene/Entities/Components/LensFlareComponent.cs`, `CasaEngine/Framework/Application/Components/LensFlareRendererComponent.cs`, `CasaEngine/Framework/Rendering/LensFlareOcclusion.cs`, `CasaEngine.Demos/Demos/LensFlareDemo.cs`
 
@@ -153,6 +154,9 @@ glow elements at `Intensity` 0.75 without fade, the others at 0.5625 with fade, 
 - No occlusion unless `Occlusion` is set (see [Occlusion](#occlusion)); no smoothing of the intensity other than the fade of the
   occlusion. A caller that hides the flare by its own rule (a tunnel) can still set `Intensity` to zero or hide the entity.
 - The editor shows the scalar settings through the generic component panel; the list of elements is edited in the file or in
-  code.
+  code. Not verified in the editor: this is read from the property filter of `ComponentEditorBase`, which lists public
+  properties, and from the absence of any lens flare type in `CasaEngine.Editor`.
+- The measures of the occlusion are kept for views that are no longer rendered (D11 in [the review of the environment and sky system](../audits/retrodoc-review-environment-and-sky.md)). The
+  system is described in [environment-and-sky.md](environment-and-sky.md).
 - A world dropped without `Clear` keeps its registered components; the filter by the world of the view keeps them from being
   drawn elsewhere.

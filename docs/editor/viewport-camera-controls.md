@@ -1,7 +1,8 @@
 # Viewport camera controls
 
 > **Status:** Implemented
-> **Verified against:** `6d3557a9`
+> **Verified against:** `93c158860`
+> **Verification:** code, tests, manual check missing
 > **Summary:** Mouse and keyboard controls of the editor 3D world viewport and of the demos' arc-ball camera, which share `ViewportCameraNavigation` and follow Unreal's perspective viewport.
 > **Code:** `CasaEngine/Framework/Scene/Cameras/ViewportCameraNavigation.cs`, `EditorViewportCameraController`, `EditorViewportGizmoInput`
 
@@ -76,7 +77,7 @@ The 3D grid of the main view and of the previews scales and follows the camera (
 - Selection happens on release, so a left drag never changes the selection.
 - A left press on a gizmo handle manipulates the gizmo; the camera does not move.
 
-The 2D camera and the front-2D view keep their own navigation (see [editor-2d-viewport.md](editor-2d-viewport.md)) and select on press: Ctrl adds, Alt removes.
+The 2D camera and the front-2D view keep their own navigation (see [editor-2d-viewport.md](editor-2d-viewport.md)) and select on press: Ctrl adds. Alt removes the selected entities that the pointer ray touches, but it also adds the nearest entity that was not selected, and what is removed depends on the order of the entities (D11 of [the review](../audits/retrodoc-review-world-editing.md); `Gizmo.PickObject`). The perspective view has no removal: Alt+left drag orbits.
 
 ## Limits
 
@@ -85,4 +86,5 @@ The 2D camera and the front-2D view keep their own navigation (see [editor-2d-vi
 - In the demos, the camera script reads and writes the `OrbitCameraComponent` of the camera entity each frame, so a demo can set the initial camera on that component (`DemoCameraFraming.Frame`). See [camera-behaviour-components.md](../engine/camera-behaviour-components.md).
 - The camera follows the up axis of the world's space policy (Y, or Z for `identity_3d_z_up`), and the grid with it: see [world-viewport-hidden-entities-and-up-axis.md](world-viewport-hidden-entities-and-up-axis.md) (ADR-0273).
 - The cameras of the world are marked by an icon, the selected one shows its frustum and a preview, and the view can look through it and move it: see [world-viewport-cameras.md](world-viewport-cameras.md) (ADR-0276).
+- Not verified: the document was read against the code (`ViewportCameraNavigation`, `EditorViewportGizmoInput`, `EditorViewportGizmoController`) and its tests were run; the mouse and keyboard controls were not performed in the editor.
 - Not implemented: marquee selection, Space and Q of Unreal, vertex snapping, moving the pivot with the middle button. In the editor, sensitivities, fly speed and Y inversion are user preferences: see [editor-preferences.md](editor-preferences.md).

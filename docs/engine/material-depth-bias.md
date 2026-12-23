@@ -2,6 +2,7 @@
 
 > **Status:** Implemented
 > **Verified against:** `b91621751`
+> **Verification:** manual check missing
 > **Summary:** The depth bias of a material: the `depth_bias` and `slope_scale_depth_bias` keys of a `.material`, the shared biased rasterizer states, the passes that apply them, the unit that depends on the backend, the limits and the Depth offset demo.
 > **Code:** `CasaEngine/Framework/Materials/Runtime/MaterialAsset.cs`, `MaterialBase.cs`, `CasaEngine/Framework/Materials/Serialization/MaterialAssetJsonSerializer.cs`, `CasaEngine/Framework/Materials/Compilation/MaterialCompiler.cs`, `CompiledMaterial.cs`, `CasaEngine/Framework/Rendering/Draw/DepthBiasRasterizerStateCache.cs`, `MaterialRasterizerStates.cs`, `RenderStateCache.cs`, `SceneDepthPass.cs`, `ShadowPass.cs`, `CasaEngine.Demos/Demos/DepthOffsetDemo.cs`
 

@@ -1,11 +1,14 @@
 # Asset documents without a dedicated editor
 
 > **Status:** Implemented
-> **Verified against:** `6d3557a9`; the glTF model preview against `chantier/glb-preview-runtime` (ADR-0290)
+> **Verified against:** `14837dac0` for the `.texture` section and the three passages on the front 2D view; the glTF model preview against `chantier/glb-preview-runtime` (ADR-0290). Not re-read since `6d3557a9`: the read-only preview, the glTF preview, `.staticModel`, `.skeletonAnim`, the world writer, the automation options, `.sprite` outside the view, and Limits.
+> **Verification:** code, manual check missing
 > **Summary:** The read-only preview tab for media and unknown files, the `.texture`, `.staticModel` and `.skeletonAnim` documents, the offline world writer, and the automation options that edit them.
 > **Code:** `CasaEngine.EditorServices/AssetPreview`, `AssetPreviewPanel`, `GltfModelPreview`, `TextureAssetDocumentPanel`, `TexturePreviewWorld`, `StaticModelAssetDocumentPanel`, `AnimationClipPreviewPanel`, `EditorWorldWriter`
 
 Decisions: see [ADR-0120](../decisions/0120-preview-and-edit-documents-for-assets-without-one.md), [ADR-0290](../decisions/0290-the-gltf-preview-draws-the-model-the-runtime-loads.md) for the glTF model preview, and [ADR-0307](../decisions/0307-a-viewable-asset-opens-in-the-standard-viewport-with-its-details-in-the-inspector.md) for the standard viewport and the Inspector.
+
+The import of files into the project and the catalog entry of a `.texture` are in [assets-editor.md](assets-editor.md).
 
 Opening an asset (double-click in the content browser, or `--open-asset <relative path>` in the automation) goes through the routes of `GameEditor`. Three documents cover the files that have no dedicated editor.
 
@@ -24,7 +27,7 @@ Any file whose extension has no document and is not an engine asset format (`Con
 | Binary | any other file | size; a grayscale view (in the standard front 2D viewport, details in the Inspector) when the size is a square number of bytes (a height map) |
 
 - The parts without UI are in `CasaEngine.EditorServices/AssetPreview`: `AssetPreviewClassifier` (kind of a file), `AssetPreviewReader` (headers), `AssetPreviewGrayscale` (square byte maps).
-- The UI is `CasaEngine.Editor/Controls/AssetPreviewPanel.cs`. A model is shown in a `WorldViewportPanel` over the preview world that `ModelPreviewViewport` builds (ADR-0307); an image, the six faces of a cube map, the pages of a bitmap font and a square binary map are shown as flat quads, one world unit per pixel, in a front 2D `WorldViewportPanel` over the preview world of `TexturePreviewWorld` (pan, zoom and F as in [viewport-camera-controls.md](viewport-camera-controls.md), framed when the tab opens). Audio puts its details in the Inspector and keeps Play, Stop and the waveform (`WaveformEnvelopeSource`, as in the `.sound` document) in the tab; a single audio preview plays at a time in the editor (`EditorAudioPreviewPlayer`). Text, the other binary files and the collision mesh view keep their details in the tab.
+- The UI is `CasaEngine.Editor/Controls/AssetPreviewPanel.cs`. A model is shown in a `WorldViewportPanel` over the preview world that `ModelPreviewViewport` builds (ADR-0307); an image, the six faces of a cube map, the pages of a bitmap font and a square binary map are shown as flat quads, one world unit per pixel, in a front 2D `WorldViewportPanel` over the preview world of `TexturePreviewWorld` (the mouse wheel zooms, by a factor of 1.1 per step; there is no pan and no F in this front 2D view; framed when the tab opens). Audio puts its details in the Inspector and keeps Play, Stop and the waveform (`WaveformEnvelopeSource`, as in the `.sound` document) in the tab; a single audio preview plays at a time in the editor (`EditorAudioPreviewPlayer`). Text, the other binary files and the collision mesh view keep their details in the tab.
 - While a preview tab is the active document (`EditorDocumentKind.AssetPreview`), the Inspector shows its details for a model, an image, a cube map, a bitmap font and a square binary map (file name, the lines read from the file, the status line, the font sample and page list or the face order) and a short note for the other kinds; the Hierarchy has nothing to show.
 - The tab owns what it loads (textures, model, font, audio voice) and releases it when it closes.
 
@@ -42,7 +45,7 @@ The 3D view of a `.gltf` or `.glb` shows the model as a game draws it (ADR-0290)
 
 ## `.texture`
 
-`TextureAssetDocumentPanel` edits a `Texture` asset (ADR-0307). The tab is the linked image (`texture_asset_id`) drawn as a quad, one world unit per pixel, in the standard front 2D viewport (pan, zoom and F as in [viewport-camera-controls.md](viewport-camera-controls.md); the image is framed when the tab opens), on the preview world that `TexturePreviewWorld` builds with an `EditorTexturePreviewComponent`. The texture name, file, status line, Save, Reload, the image file and the sampler fields are in the Inspector while the tab is the active document (`EditorDocumentKind.Texture`):
+`TextureAssetDocumentPanel` edits a `Texture` asset (ADR-0307). The tab is the linked image (`texture_asset_id`) drawn as a quad, one world unit per pixel, in the standard front 2D viewport (the mouse wheel zooms, by a factor of 1.1 per step; there is no pan and no F in this front 2D view; the image is framed when the tab opens), on the preview world that `TexturePreviewWorld` builds with an `EditorTexturePreviewComponent`. The texture name, file, status line, Save, Reload, the image file and the sampler fields are in the Inspector while the tab is the active document (`EditorDocumentKind.Texture`):
 
 - the image is previewed;
 - the sampler is edited: `texture_filter`, `address_u`, `address_v`, `address_w`, `max_anisotropy` (1 to 16). Every change builds a new `SamplerState`; the other sampler fields are kept;
@@ -102,17 +105,18 @@ A tool that builds entities in code, without a running game, writes a `.world` f
 | Option | Effect |
 |---|---|
 | `--set-texture-sampler <key>=<value>` | edits the opened `.texture`, saves it, and reports `Automation texture edit: <key>=<value read back from the saved file>` |
-| `--set-static-model-material <mesh index>=<material id>` | assigns the material of a mesh of the opened `.staticModel`, saves it, and reports the id read back from the saved file |
+| `--set-static-model-material <mesh index>=<material id>` | assigns the material of a mesh of the opened `.staticModel`, saves it, and reports the id read back from the saved file; the file is restored at the end of the run (next bullet) |
 | `--animation-clip-blend` | switches the opened `.skeletonAnim` to `Mode: Blend` once, and reports `Animation clip blend: blend: done` (or `refused` without a second clip); nothing is saved |
 
-- The edited file is snapshotted as bytes and restored byte for byte at the end of the run.
-- An invalid key, value, index or id writes `[Automation] Failed to update ...`, and the run exits with code 1.
+- The edited file is snapshotted as bytes and restored byte for byte at the end of the run, when the diagnostics file has been written (`GameEditor.RunAutomation`), and the asset is reloaded. This holds with `--keep-open` too: the file is back to its original bytes while the editor stays open.
+- `--keep-open` keeps the editor open after the run and sets no exit code from the outcome ([remote control guide](editor-remote-control.md), D12 of [the review](../audits/retrodoc-review-remote-control-and-automation.md)).
+- An invalid key, value, index or id writes `[Automation] Failed to update ...`, and the run exits with code 1 (without `--keep-open`).
 - A malformed option, with no `=` or an empty side, is ignored when the arguments are parsed, like `--set-material-property` and `--set-particle-property`: the diagnostics then report `<none>` for that edit.
 - Example: `CasaEngine.Editor.exe --project <project.json> --open-asset UI/Sprites/Ui.Menu.ButtonsTexture.texture --set-texture-sampler address_u=Wrap --diagnostics-out diag.txt`.
 
 ## `.sprite`
 
-The `.sprite` document (ADR-0307) shows the sprite in the standard front 2D viewport (pan, zoom and F as in [viewport-camera-controls.md](viewport-camera-controls.md)), on the preview world of an `EditorSpritePreviewComponent`, framed when the tab opens and when the sprite is reloaded (not on each edit of a field). Two check boxes above the view, "Collisions" and "Hotspot", switch on the outlines of the collision shapes and the cross of the hotspot, which `EditorSpriteOverlayRenderer` draws on the MGUI layer of the viewport (`WorldViewportPanel.SetUiOverlay`), placed from the front 2D camera (`WorldViewportPanel.TryGetFront2dView`). The texture rectangle, origin, sockets and collisions are edited in the Inspector.
+The `.sprite` document (ADR-0307) shows the sprite in the standard front 2D viewport (the mouse wheel zooms, by a factor of 1.1 per step; there is no pan and no F in this front 2D view), on the preview world of an `EditorSpritePreviewComponent`, framed when the tab opens and when the sprite is reloaded (not on each edit of a field). Two check boxes above the view, "Collisions" and "Hotspot", switch on the outlines of the collision shapes and the cross of the hotspot, which `EditorSpriteOverlayRenderer` draws on the MGUI layer of the viewport (`WorldViewportPanel.SetUiOverlay`), placed from the front 2D camera (`WorldViewportPanel.TryGetFront2dView`). The texture rectangle, origin, sockets and collisions are edited in the Inspector.
 
 ## Limits
 
