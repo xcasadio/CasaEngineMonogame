@@ -1,11 +1,11 @@
-# Skinned mesh: vertex colours, meshes without texture, step animation, playback control and texture flipbooks
+# Skinned mesh: vertex colours, meshes without texture, step animation, playback control, texture flipbooks and bone attachments
 
 > **Status:** Implemented
-> **Verified against:** `54815b533`
-> **Summary:** How `SkinnedMeshComponent` draws rigid-part characters (vertex colour, meshes without texture), how its animation is played (step interpolation and playback control), how a texture region plays a flipbook, and how its bounds follow the pose.
-> **Code:** `SkinnedMeshComponent`, `SkinnedMeshRendererComponent`, `SkinnedMeshBounds`, `GltfRiggedModelReader`, `skinEffect.fx`, `AnimationClipAsset`, `AnimationInterpolationMode`, `SkinnedMeshTextureFlipbook`, `SkinnedMeshTextureFlipbookJsonSerializer`, `SkinnedTextureFlipbookShaderBinder`
+> **Verified against:** `c1facfcb9`
+> **Summary:** How `SkinnedMeshComponent` draws rigid-part characters (vertex colour, meshes without texture), how its animation is played (step interpolation and playback control), how a texture region plays a flipbook, how a component or an entity follows a bone, and how its bounds follow the pose.
+> **Code:** `SkinnedMeshComponent`, `SkinnedMeshRendererComponent`, `SkinnedMeshBounds`, `GltfRiggedModelReader`, `skinEffect.fx`, `AnimationClipAsset`, `AnimationInterpolationMode`, `SkinnedMeshTextureFlipbook`, `SkinnedMeshTextureFlipbookJsonSerializer`, `SkinnedTextureFlipbookShaderBinder`, `BoneAttachmentComponent`, `Entity.ParentAttachmentName`
 
-How a `SkinnedMeshComponent` draws a character made of rigid parts (every vertex follows one bone, most meshes without a texture, the colour coming from the vertices) and how its animation is played. Decisions: ADR-0157 (colour and texture), ADR-0158 (step tracks and `.skeletonAnim`), ADR-0159 (playback control and signals), ADR-0350 to ADR-0352 (texture flipbooks).
+How a `SkinnedMeshComponent` draws a character made of rigid parts (every vertex follows one bone, most meshes without a texture, the colour coming from the vertices) and how its animation is played. Decisions: ADR-0157 (colour and texture), ADR-0158 (step tracks and `.skeletonAnim`), ADR-0159 (playback control and signals), ADR-0350 to ADR-0352 (texture flipbooks), ADR-0353 and ADR-0354 (bone attachments).
 
 ## Vertex colour and meshes without texture
 
@@ -105,6 +105,39 @@ mesh.AddTextureFlipbook(new SkinnedMeshTextureFlipbook("Face", new Rectangle(64,
 
 - Draw: `SkinnedMeshRendererComponent` writes `SkinnedFlipbookSource` and `SkinnedFlipbookFrame` for every mesh it draws (colour, `NearestLayer` depth, scene depth pre-pass, shadow), converted to texture coordinates with the size of `RiggedModelMesh.Texture`, and turns them off at the end of its flush. In `skinEffect.fx`, `ApplySkinnedFlipbook` moves a coordinate inside the source rectangle (minimum included, maximum excluded) to the frame rectangle, clamped half a texel inside it, in the six pixel shaders that sample `Texture`; the alpha cut of the depth and shadow passes therefore follows the frame. `OpacityTexture` keeps the original coordinates.
 - Limits: one rectangular region per mesh; frames in the same texture as the region; the test is on the raw coordinates (a mesh that wraps outside [0, 1] must place the region in the coordinates it uses); a frame outside the texture is not detected (the clamp keeps the sample inside the frame rectangle, the sampler clamps or wraps outside the texture); a mesh without a texture, or the immediate `RiggedModel.Draw`, draws the region off; static models use the material UV transform instead ([material-uv-transform.md](material-uv-transform.md)). Cost: two constants per mesh draw and one test per pixel.
+
+## Bone attachments
+
+A `BoneAttachmentComponent` ("Bone Attachment" in the editor) placed under a `SkinnedMeshComponent` follows a bone of that mesh in the current pose, like Godot's `BoneAttachment3D` (ADR-0353). Whatever is under it follows it: a sword in a hand, a sprite above a head. An entity can follow an attachment of its parent entity (ADR-0354).
+
+```json
+{
+  "type": "BoneAttachmentComponent",
+  "name": "RightHand",
+  "bone_name": "ArmR",
+  "follow_rotation": false,
+  "follow_scale": false,
+  "children_component": [ ]
+}
+```
+
+- `bone_name` is the joint name in the skeleton of the parent mesh (ordinal). `follow_rotation` and `follow_scale` are `true` by default; with both `false` the attachment takes the position of the bone and keeps the rotation and scale of the mesh. The position of the bone is always followed.
+- World matrix: the local matrix of the attachment, times the bone transform of the current pose reduced to the followed channels, times the world matrix of the mesh. `Position` is its world translation, so a sprite under it is drawn at the bone. The matrices are computed when read and allocate nothing.
+- The parent must be a `SkinnedMeshComponent`: otherwise `InitializeWithWorld` throws an `InvalidOperationException` naming the component and the entity.
+- A bone that is not in the skeleton writes one error per skeleton and the attachment follows the mesh alone. A mesh without an animated pose (no clip) writes one warning and the attachment follows the mesh alone. `Status` tells what the last matrix read followed (`FollowingBone`, `NoPose`, `UnknownBone`, `NotUnderSkinnedMesh`).
+- The bone is found again when the skeleton of the pose changes (another model set on the mesh).
+
+An entity follows an attachment of its parent entity with the optional key `parent_attachment` (`Entity.ParentAttachmentName` in code):
+
+```json
+{ "name": "Lantern", "parent_attachment": "RightHand", "root_component": { } }
+```
+
+- The name is resolved when the entity enters the world, before its components: the first `BoneAttachmentComponent` of that name in the root component tree of the parent, then in its other components. No parent, or no attachment of that name, fails the entry with an `InvalidOperationException` naming the entity and the attachment (the world logs it and rolls the entry back, ADR-0251). A value that is not a string throws an `InvalidDataException` at load.
+- The components of the entity are then placed by the attachment instead of the root of the parent; every other rule of the parent space is unchanged. Without the key, nothing changes. Changing the parent drops the resolved attachment.
+- The editor writes the key only when it is set; the Inspector does not show it.
+
+Update order: the matrices are read from the pose of the mesh at the time of the read. A draw therefore always sees the pose of the frame. A component that reads an attachment matrix in its own `Update` before the `Update` of the mesh reads the pose of the previous frame; the update order is not changed for attachments.
 
 ## Bounds
 
