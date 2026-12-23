@@ -16,6 +16,8 @@ Tous les documents du dépôt. Chaque dossier a un `README.md` qui cite chacun d
 
 Suivi de couverture de la documentation, une ligne par système : [documentation-coverage.md](documentation-coverage.md) (ADR-0321).
 
+Rapport final de la rétrodocumentation : [audits/retrodoc-final-report.md](audits/retrodoc-final-report.md). Il renvoie aux deux rapports globaux, [audits/retrodoc-psx-imitations.md](audits/retrodoc-psx-imitations.md) pour les imitations du matériel PSX et [audits/retrodoc-duplicates.md](audits/retrodoc-duplicates.md) pour les doublons, et aux audits de revue par système.
+
 Modèle de plan : [plan-template.md](plan-template.md). Contrôle des index et des liens : `bash Tools/check-docs.sh --strict`.
 
 ## Voir aussi

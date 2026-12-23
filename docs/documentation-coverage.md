@@ -2,6 +2,8 @@
 
 Living tracker of the documentation of CasaEngine: one row per system, updated in the commit of each task that changes the documents of a system ([ADR-0321](decisions/0321-documentation-categories-verification-line-and-coverage-tracker.md)). It was initialised on 2026-12-22 from the matrix of the audit [audits/retrodoc-audit.md](audits/retrodoc-audit.md) (section 3.2, measured at `a9ee85c17`). The audit is a photograph and no longer changes; this file does.
 
+The final report of the retrodocumentation, [audits/retrodoc-final-report.md](audits/retrodoc-final-report.md), gives the coverage reached at its date, the verification levels, the manual screenshots still to take and the questions left to the author.
+
 ## Values
 
 - **Implementation**: `in use` (tests or a demo exercise the system; a lone TODO, empty body or `[Obsolete]` goes to the known limits), `partial` (part of the API of the system throws `NotImplementedException`), `unverified` (neither test nor demo found, or nothing launched).

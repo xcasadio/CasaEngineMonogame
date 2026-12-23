@@ -108,6 +108,7 @@ Les audits sont en lecture seule. Ceux marqués « historique » décrivent un �
 - [retrodoc-review-cross-system.md](retrodoc-review-cross-system.md) — passe transverse à `d4d20212a` : 25 recoupements entre audits, 19 doublons entre systèmes constatés et 3 candidats, absents des 34 audits ; table de couverture des 1 749 fichiers de code suivis (1 259 lus, 204 lus en partie, 286 non couverts) et réponses des audits aux rattachements de P21.
 - [retrodoc-psx-imitations.md](retrodoc-psx-imitations.md) — rapport global des imitations du matériel PSX à `8d51f757b` : les 42 imitations établies (11 systèmes) et les 31 hypothèses à confirmer par l'auteur (17 systèmes) des 34 audits de revue, recopiées par système, avec un regroupement par famille et les mentions de la PSX hors entrées.
 - [retrodoc-duplicates.md](retrodoc-duplicates.md) — rapport global des doublons à `94ce84447` : les 226 entrées des 34 audits de revue et les 22 de la passe transverse, rangées en doublons de features (27 constatés, 29 candidats) puis de code (157 constatés, 33 candidats), 2 non classées ; 25 recoupements entre audits.
+- [retrodoc-final-report.md](retrodoc-final-report.md) — rapport final de la rétrodocumentation à `8faca9235` : couverture atteinte par système et par catégorie, niveaux de vérification, captures manuelles à prendre, vérifications finales (7.1 en ⚠️, 7.3 en 🧪), écarts au plan et questions ouvertes à l'auteur ; renvoie aux 34 audits de revue et aux deux rapports globaux.
 
 ## Sous-dossiers
 
