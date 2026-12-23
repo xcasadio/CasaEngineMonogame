@@ -32,17 +32,26 @@ public sealed class EditorPluginReloadCoordinator
         _unsavedChecks.Add(findUnsaved);
     }
 
-    /// <summary>True when a module with a csproj is missing or older than its sources.</summary>
+    /// <summary>
+    /// True when a module with a csproj does not run in its current version: not loaded, replaced on disk since, or older than its
+    /// sources.
+    /// </summary>
     public bool IsOutOfDate(ProjectSettings settings, string projectPath)
-        => EditorPluginBuildService.IsOutOfDate(EditorPluginBuildService.FindModules(settings, projectPath), _loader.GetSourcePath);
+        => EditorPluginBuildService.FindModules(settings, projectPath).Any(_loader.IsOutOfDate);
+
+    /// <summary>The plugins, and the gameplay assembly, that failed to load or to start: the game would run without them.</summary>
+    public IReadOnlyList<PluginFailure> FindNotRunning() => _manager.Failures;
 
     /// <summary>
     /// Builds, then swaps the plugins. False when the reload was refused, did not build, or left a plugin that failed to load; in the
     /// last case the new code is in place and the next successful reload repairs the project.
     /// </summary>
-    /// <param name="releaseEditor">Called after the build: the editor lets go of every object of the plugins (world, histories, editor modules).</param>
+    /// <param name="releaseEditor">
+    /// Called after the build: the editor lets go of every object of the plugins (world, histories, editor modules). When it throws,
+    /// it has released nothing: the reload is refused and the plugins go on.
+    /// </param>
     /// <param name="restoreEditor">Called once the plugins are loaded, also when some failed: the editor recreates what it released.</param>
-    /// <param name="reportRefusal">Receives the message for the author when something is not saved.</param>
+    /// <param name="reportRefusal">Receives the message for the author when the reload is refused.</param>
     public bool TryReload(ProjectSettings settings, string projectPath, Action releaseEditor, Action restoreEditor, Action<string>? reportRefusal = null)
     {
         ArgumentNullException.ThrowIfNull(settings);
@@ -53,10 +62,7 @@ public sealed class EditorPluginReloadCoordinator
         var unsaved = _unsavedChecks.SelectMany(check => check()).ToList();
         if (unsaved.Count > 0)
         {
-            var message = $"The plugins are not reloaded. Save or undo first: {string.Join(", ", unsaved)}.";
-            Logs.WriteWarning(message);
-            reportRefusal?.Invoke(message);
-            return false;
+            return Refuse($"Save or undo first: {string.Join(", ", unsaved)}.");
         }
 
         var modules = EditorPluginBuildService.FindModules(settings, projectPath);
@@ -70,7 +76,14 @@ public sealed class EditorPluginReloadCoordinator
         try
         {
             releaseEditor();
+        }
+        catch (Exception exception)
+        {
+            return Refuse(exception.Message);
+        }
 
+        try
+        {
             // A context that stays alive is logged by the manager; the new code is loaded beside it.
             _manager.Unload();
             _loader.SetBuiltAssemblies(_buildService.Install(build));
@@ -81,8 +94,16 @@ public sealed class EditorPluginReloadCoordinator
             restoreEditor();
         }
 
-        var succeeded = _manager.Plugins.All(plugin => plugin.State != LoadedPluginState.Failed);
+        var succeeded = _manager.Failures.Count == 0;
         Logs.WriteInfo(succeeded ? "Plugins reloaded." : "Plugins reloaded with failures.");
         return succeeded;
+
+        bool Refuse(string reason)
+        {
+            var message = $"The plugins are not reloaded. {reason}";
+            Logs.WriteWarning(message);
+            reportRefusal?.Invoke(message);
+            return false;
+        }
     }
 }

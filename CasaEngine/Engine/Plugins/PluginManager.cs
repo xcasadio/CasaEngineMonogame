@@ -26,12 +26,16 @@ public sealed class PluginManager
 
     // The started plugins, in load order; the gameplay assembly, when there is one, is the last.
     private readonly List<LoadedPlugin> _started = new();
+    private IReadOnlyList<PluginFailure> _failures = Array.Empty<PluginFailure>();
     private PluginAssemblyHost _host;
 
     public PluginFailurePolicy FailurePolicy { get; set; } = PluginFailurePolicy.Throw;
 
     /// <summary>The plugins of the open project, in load order, then the disabled and the failed ones.</summary>
     public IReadOnlyList<LoadedPlugin> Plugins => _plugins;
+
+    /// <summary>What does not run since the last load, the gameplay assembly included; empty when everything runs.</summary>
+    internal IReadOnlyList<PluginFailure> Failures => _failures;
 
     /// <summary>True in the editor: the modules are loaded in a context that can be unloaded.</summary>
     internal bool IsCollectible { get; set; }
@@ -92,6 +96,7 @@ public sealed class PluginManager
             StartGameplayAssembly(settings.GameplayDllName, new PluginContext(launchArguments ?? Array.Empty<string>(), projectPath), failures);
         }
 
+        _failures = failures;
         if (failures.Count > 0 && FailurePolicy == PluginFailurePolicy.Throw)
         {
             Unload();
@@ -129,6 +134,7 @@ public sealed class PluginManager
 
         _started.Clear();
         _plugins.Clear();
+        _failures = Array.Empty<PluginFailure>();
     }
 
     private static void Stop(LoadedPlugin plugin)

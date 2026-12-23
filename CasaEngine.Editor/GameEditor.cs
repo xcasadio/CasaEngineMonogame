@@ -3290,7 +3290,15 @@ public partial class GameEditor : Game, IObservableUpdate
         // So are the shared assets edited through viewport handles.
         bool sharedAssetsSaved = _handleEditing.TrySaveAssets();
 
-        EditorProjectAuthoringService.SaveProject(_editorRuntime?.GameManager.CurrentWorld);
+        var currentWorld = _editorRuntime?.GameManager.CurrentWorld;
+        if (_reloadedWorld.IsWaiting(currentWorld))
+        {
+            // The world shown is an empty one: the content of the real one is what must reach its file.
+            _reloadedWorld.Save(GameSettings.ProjectSettings.FirstWorldLoaded);
+            currentWorld = null;
+        }
+
+        EditorProjectAuthoringService.SaveProject(currentWorld);
         EditorAssetCatalogService.Save();
         if (gameModesSaved && sharedAssetsSaved)
         {

@@ -106,8 +106,43 @@ public sealed class EditorPluginReloadCoordinatorTests : IDisposable
         Assert.Equal("restore", _project.Events[^1]);
         Assert.Contains("on purpose", Assert.Single(_manager.Plugins).Error.Message);
 
+        // The sources did not change, so nothing is rebuilt before the next Play: the failure must still be known.
+        Assert.False(_coordinator.IsOutOfDate(_project.Settings, _project.Path));
+        Assert.Contains("on purpose", Assert.Single(_coordinator.FindNotRunning()).Message);
+
         _source = PluginTestProject.ReportingPlugin("Reloaded");
         Assert.True(Reload());
+        Assert.Empty(_coordinator.FindNotRunning());
+    }
+
+    [Fact]
+    public void AnEditorThatCannotLetGo_RefusesTheReload_AndKeepsThePluginsRunning()
+    {
+        Reload();
+        _project.Events.Clear();
+        string refusal = null;
+
+        // The capture of the open world can refuse an entity: nothing was released then, so nothing is to be restored.
+        Assert.False(_coordinator.TryReload(_project.Settings, _project.Path,
+            () => throw new InvalidOperationException("the world cannot be captured"), () => _project.Events.Add("restore"), message => refusal = message));
+
+        Assert.Equal(new[] { "build" }, _project.Events);
+        Assert.Equal(LoadedPluginState.Loaded, Assert.Single(_manager.Plugins).State);
+        Assert.Contains("the world cannot be captured", refusal);
+    }
+
+    [Fact]
+    public void AModuleBuiltOutsideTheEditor_IsOutOfDate_UntilItIsReloaded()
+    {
+        Reload();
+        string installed = Path.Combine(_project.Path, "Plugins", "Reloaded", "Binaries", "Runtime", "Reloaded.Runtime.dll");
+
+        // An IDE replaces the module: it is newer than its sources, but the editor still runs the previous one.
+        File.SetLastWriteTimeUtc(installed, DateTime.UtcNow.AddMinutes(1));
+
+        Assert.True(_coordinator.IsOutOfDate(_project.Settings, _project.Path));
+        Assert.True(Reload());
+        Assert.False(_coordinator.IsOutOfDate(_project.Settings, _project.Path));
     }
 
     [Fact]

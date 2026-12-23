@@ -241,6 +241,44 @@ Fichiers partagés : `tasks.md` (chaque tâche ne modifie que ses lignes). Chaqu
   - Validation : résultats écrits ici.
   - Commit : `chore(openspec): record the final validation of project plugins`
 
+## 7. Corrections de la relecture
+
+Relecture de `ac43ebc09` par le coordinateur : neuf constats, vérifiés dans le code avant correction. Chaque correction a un test qui échoue d'abord.
+
+- [x] ✅ 7.1 Garder le monde quand le nouveau code ne peut pas l'ouvrir, et refuser le rechargement quand la capture échoue ; comparer les modules à la copie chargée et refuser Play tant qu'un plugin ne tourne pas (constats 1 à 3).
+  - Fichiers : `CasaEngine.Editor/GameEditor.Plugins.cs`, `CasaEngine.Editor/GameEditor.cs`, `CasaEngine.Editor/Extensibility/ReloadedWorldKeeper.cs`, `CasaEngine.EditorServices/Plugins/`, `CasaEngine/Engine/Plugins/PluginManager.cs`, tests, `design.md`, spec.
+  - Validation : tests ciblés.
+  - Commit : `fix(plugins): keep the world and the plugins when a reload fails`
+  > Validation (2026-12-23) : les deux tests du coordinateur échouaient avant la correction ; `CasaEngine.Tests.Plugins` 155/155 ; builds de l'éditeur et des tests sans erreur. Dans l'éditeur, sur le projet du tutoriel : entité ajoutée sans enregistrer, constructeur du composant qui lève une exception, `Build Scripts` (monde vide et message), Play refusé, enregistrement (le fichier contient l'entité), réparation, `Build Scripts` (les deux entités sont revenues). Réglages du joueur inchangés (SHA-1).
+- [ ] ⏳ 7.2 Renuméroter les ADR de la branche (0391 à 0394 deviennent 0404 à 0407), numéros approuvés par le coordinateur, puis fusionner `origin/main` et `chantier/add-viewport-component-handles`.
+  - Fichiers : `docs/decisions/`, tous les fichiers qui citent ces numéros.
+  - Validation : tests ciblés.
+  - Commit : `docs(adr): renumber the decisions of the branch`
+- [ ] ⏳ 7.3 Contrôler tous les appels vers le code d'un plugin : sélection, accesseurs de propriétés, annulation, panneaux (constat 5).
+  - Fichiers : `CasaEngine.Editor/Extensibility/`, tests.
+  - Validation : tests ciblés.
+  - Commit : `fix(editor): guard every call into plugin code`
+- [ ] ⏳ 7.4 Résoudre les composants de la même façon dans le jeu et dans l'éditeur, même quand un type ne se charge pas (constat 6).
+  - Fichiers : `CasaEngine/`, tests.
+  - Validation : tests ciblés.
+  - Commit : `fix(plugins): look components up the same way in the game and the editor`
+- [ ] ⏳ 7.5 Arrêter les plugins une fois à la sortie du jeu, avant la libération du contenu (constat 7).
+  - Fichiers : `CasaEngine/`, tests.
+  - Validation : tests ciblés.
+  - Commit : `fix(plugins): stop the plugins when the game exits`
+- [ ] ⏳ 7.6 Supprimer les copies de chargement et les dossiers de compilation qui ne servent plus, jamais ceux d'un autre éditeur ouvert (constat 8).
+  - Fichiers : `CasaEngine.EditorServices/Plugins/`, tests.
+  - Validation : tests ciblés.
+  - Commit : `fix(editor): delete the unused plugin copies and build folders`
+- [ ] ⏳ 7.7 Créer le contenu des panneaux après la restauration du monde (constat 9).
+  - Fichiers : `CasaEngine.Editor/GameEditor*.cs`, tests.
+  - Validation : tests ciblés.
+  - Commit : `fix(editor): create the plugin panels once the world is open`
+- [ ] ⏳ 7.8 Étendre `EditorPluginUnloadTests` : panneau dérivé d'un conteneur MGUI, propriété enum, asset de plugin modifié, enregistré et encore dans l'historique ; corriger la phrase de l'ADR sur ce qui tient l'ancien code (constat 4).
+  - Fichiers : tests, ADR des plugins.
+  - Validation : tests ciblés.
+  - Commit : `test(plugins): unload a plugin with a panel, an enum and an edited asset`
+
 ## Points ouverts
 
 Aucun.

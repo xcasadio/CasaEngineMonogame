@@ -86,14 +86,13 @@ public sealed class EditorPluginBuildService
     }
 
     /// <summary>True when the assembly of a module is missing, or older than a source of its csproj.</summary>
-    /// <param name="getLoadedPath">Gives the file loaded for a module, when it is not the module itself.</param>
-    public static bool IsOutOfDate(IReadOnlyList<PluginBuildModule> modules, Func<string, string>? getLoadedPath = null)
+    public static bool IsOutOfDate(IReadOnlyList<PluginBuildModule> modules)
     {
         ArgumentNullException.ThrowIfNull(modules);
         foreach (var module in modules)
         {
-            var assemblyPath = getLoadedPath?.Invoke(module.AssemblyPath) ?? module.AssemblyPath;
-            if (!File.Exists(assemblyPath) || EditorScriptReloadCoordinator.HasSourceNewerThan(module.CsprojPath, File.GetLastWriteTimeUtc(assemblyPath)))
+            if (!File.Exists(module.AssemblyPath)
+                || EditorScriptReloadCoordinator.HasSourceNewerThan(module.CsprojPath, File.GetLastWriteTimeUtc(module.AssemblyPath)))
             {
                 return true;
             }

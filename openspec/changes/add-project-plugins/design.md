@@ -281,6 +281,10 @@ Tous les plugins se rechargent ensemble, car ils partagent un contexte. `File > 
 
 Une exception dans `Deactivate` ou `Shutdown` est journalisée et n'arrête pas la suite.
 
+**Échecs autour du monde.** La capture de l'étape 3 vient avant toute libération : si elle échoue, le rechargement est refusé avec la raison et rien n'a changé. Si le nouveau code lève une exception en ouvrant le monde à l'étape 7, `ReloadedWorldKeeper` garde le contenu capturé, l'éditeur montre un monde vide et l'erreur, `Save` écrit le contenu gardé, et le rechargement suivant l'ouvre.
+
+**Sources changées.** Un module est périmé s'il n'est pas chargé, si son fichier a changé depuis son chargement (compilation par un IDE) ou si une source est plus récente que la version chargée. Play est aussi refusé quand un plugin est en échec ou que le monde n'a pas pu être rouvert.
+
 **Ordre au départ de Play** (`StartPlayMode`), commun à E2, E3 et E4 :
 
 1. abandonner le geste de poignée en cours (E3) ;

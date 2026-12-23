@@ -215,12 +215,22 @@ L'éditeur SHALL refuser de recharger les plugins tant qu'un document ouvert par
 
 ### Requirement: Ordre au départ de Play
 
-Au départ de Play, l'éditeur SHALL, dans cet ordre : abandonner le geste de poignée en cours, recharger les scripts si leurs sources ont changé, copier le monde, puis démarrer la session. Un rechargement refusé ou en échec MUST annuler le départ.
+Au départ de Play, l'éditeur SHALL, dans cet ordre : abandonner le geste de poignée en cours, recharger les scripts si leurs sources ont changé, copier le monde, puis démarrer la session. Un module remplacé sur le disque depuis son chargement SHALL compter comme une source changée. Un rechargement refusé ou en échec MUST annuler le départ, de même qu'un plugin qui ne tourne pas, avec un message qui le nomme.
 
 #### Scenario: Geste en cours et sources modifiées
 
 - **WHEN** Play est lancé pendant un geste de poignée, avec des sources modifiées
 - **THEN** la copie du monde ne contient pas le geste abandonné, et ses composants sont du nouveau type
+
+#### Scenario: Module remplacé hors de l'éditeur
+
+- **WHEN** un IDE a compilé un module pendant que le projet est ouvert, et que Play est lancé
+- **THEN** les plugins sont rechargés avant la session
+
+#### Scenario: Plugin en échec
+
+- **WHEN** l'initialisation d'un plugin a échoué au rechargement, et que Play est lancé sans modification des sources
+- **THEN** la session ne démarre pas et un message nomme le plugin et la cause
 
 ### Requirement: Rechargement dans l'éditeur
 
@@ -230,6 +240,16 @@ Après une compilation réussie, l'éditeur SHALL arrêter et recharger tous les
 
 - **WHEN** un monde non enregistré contient un composant de plugin dont une propriété sérialisée vaut 3, et que les plugins sont rechargés
 - **THEN** le composant est du nouveau type et la propriété vaut 3
+
+#### Scenario: Le nouveau code n'ouvre pas le monde
+
+- **WHEN** le nouveau code lève une exception pendant l'ouverture du monde modifié
+- **THEN** un monde vide est montré avec l'erreur, le contenu et ses modifications sont gardés, l'enregistrement écrit ce contenu et le prochain rechargement réussi le rouvre
+
+#### Scenario: Le monde ne peut pas être copié
+
+- **WHEN** la copie du monde échoue avant l'arrêt des plugins
+- **THEN** le rechargement est refusé avec la raison et les plugins chargés continuent
 
 #### Scenario: Binaires remplaçables
 

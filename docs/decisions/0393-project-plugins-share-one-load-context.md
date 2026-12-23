@@ -20,7 +20,7 @@
 - **Order.** Dependencies first, then the order of the project. The stop follows the reverse order. Editor modules start after all the runtime modules and before the first world is loaded.
 - **Errors.** Every plugin is tried, and each failure names the plugin, the step and the cause. The game then throws `PluginLoadException` with all of them; the editor opens the project and keeps the unknown components unresolved, so that the author can repair it.
 - **Removal by the host.** What a plugin registers goes through a scope the host undoes, once and in reverse order. Typed data schemas and asset loaders are declared through `IPluginAssetRegistry`, applied to each content manager, and withdrawn with their cached assets. A host that references the module at compile time uses `HostAssetRegistry` with the same registration function; a host uses one of the two ways, never both.
-- **Reload.** The editor compiles all modules first; a failed build or an unsaved plugin document changes nothing. It then stops, unloads and reloads all the plugins together. Play reloads before it copies the world.
+- **Reload.** The editor compiles all modules first; a failed build or an unsaved plugin document changes nothing. It then stops, unloads and reloads all the plugins together. Play reloads before it copies the world, also when an IDE replaced a module since it was loaded, and is refused while a plugin does not run. When the new code cannot open the world, its content is kept, with the unsaved changes, until a reload opens it.
 - **Shipping.** The runtime never reads the `Editor` section. The editor refuses a runtime module that references an editor assembly.
 
 ## Consequences

@@ -19,6 +19,9 @@ public sealed class EditorPluginModuleLoader
     // The build to load instead of a module that could not be replaced on disk, by path of the module.
     private readonly Dictionary<string, string> _builtAssemblies = new(StringComparer.OrdinalIgnoreCase);
 
+    // The date of the file each module was loaded from, by path of the module: its copy is what runs, whatever the file becomes.
+    private readonly Dictionary<string, DateTime> _loadedWriteTimes = new(StringComparer.OrdinalIgnoreCase);
+
     public EditorPluginModuleLoader(PluginManager manager)
     {
         ArgumentNullException.ThrowIfNull(manager);
@@ -27,7 +30,11 @@ public sealed class EditorPluginModuleLoader
         manager.PrepareModule = PrepareModule;
 
         // The project before this one may have left its gameplay assembly, whose types would hide those of the plugins.
-        manager.Loading = () => EditorScriptAssemblyService.Unload();
+        manager.Loading = () =>
+        {
+            EditorScriptAssemblyService.Unload();
+            _loadedWriteTimes.Clear();
+        };
     }
 
     /// <summary>Loads the editor modules of the active plugins, in load order, in the context of the runtime modules.</summary>
@@ -55,6 +62,7 @@ public sealed class EditorPluginModuleLoader
                     continue;
                 }
 
+                _loadedWriteTimes[editor.AssemblyPath] = File.GetLastWriteTimeUtc(source);
                 if (PluginReferenceValidator.FindEditorProblem(plugin.Manifest, source, owners, out var usesEditorExecutable) is { } problem)
                 {
                     modules.Add(Fail(plugin, PluginStage.Dependency, problem));
@@ -87,6 +95,15 @@ public sealed class EditorPluginModuleLoader
     /// <summary>The file a module is loaded from: the module itself, or the build that could not replace it.</summary>
     internal string GetSourcePath(string assemblyPath) => _builtAssemblies.GetValueOrDefault(assemblyPath, assemblyPath);
 
+    /// <summary>
+    /// True when the module that runs is not the current one: it was never loaded, its file was replaced since (a build made outside
+    /// the editor), or a source of its csproj is newer.
+    /// </summary>
+    internal bool IsOutOfDate(PluginBuildModule module)
+        => !_loadedWriteTimes.TryGetValue(module.AssemblyPath, out var loadedWriteTime)
+            || File.GetLastWriteTimeUtc(GetSourcePath(module.AssemblyPath)) != loadedWriteTime
+            || EditorScriptReloadCoordinator.HasSourceNewerThan(module.CsprojPath, loadedWriteTime);
+
     /// <summary>Gives the builds to load instead of the modules they could not replace; the previous ones are forgotten.</summary>
     internal void SetBuiltAssemblies(IReadOnlyDictionary<string, string> builtAssemblies)
     {
@@ -100,6 +117,7 @@ public sealed class EditorPluginModuleLoader
     private string PrepareModule(PluginManifest? manifest, string assemblyPath)
     {
         var source = GetSourcePath(assemblyPath);
+        _loadedWriteTimes[assemblyPath] = File.GetLastWriteTimeUtc(source);
         if (manifest == null)
         {
             // The gameplay assembly lies in the folder of the project: only its own files are copied, as without plugin.
