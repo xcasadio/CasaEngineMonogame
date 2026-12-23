@@ -197,7 +197,7 @@ A `.sprite` opens in a sprite document (`GameEditor`, route `TryOpenSpriteAsset`
 - A keyed sprite and a non-keyed sprite do not mix by z: the keyed entry leaves the z order. Give every sprite of a layer the same regime.
 - Blended sprites of different z write depth in the order above; sprites that must blend over each other keep one z and take different `draw_order` values ([static-sprite-component.md](static-sprite-component.md#draw-order-of-a-blended-sprite)).
 - The sprite shaders discard a texel whose alpha, multiplied by the alpha of `color`, is at most 0.01 (`SpriteBatch.fx`, `PsxQuad.fx`, `ScreenTexelSprite.fx`).
-- The sprite is drawn with face culling (`CullCounterClockwise`); a sprite seen from behind is not drawn ([oriented-sprites.md](oriented-sprites.md#limits)). Free PSX quads are drawn without culling.
+- The sprite is drawn with face culling (`CullCounterClockwise`); a sprite seen from behind is not drawn, unless its orientation mode faces the camera ([oriented-sprites.md](oriented-sprites.md#limits)). Free PSX quads are drawn without culling.
 
 ## Limitations
 

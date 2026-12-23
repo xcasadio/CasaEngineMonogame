@@ -95,6 +95,9 @@ A disabled key is `{ "time_seconds": 0.3, "enabled": false }` (corners and offse
   `SpriteRendererComponent.DrawPsxQuad` (ADR-0068) with the same sort key, z and PSX mode as a rectangle part.
   **The rotation and the flips of the part and the `SpriteEffect` of the component are ignored for it**: the
   corners carry the whole geometry.
+- That is the `Planar` orientation mode, the default. In the other modes (ADR-0391) the four corners are placed in the plane
+  of the sprite and drawn by `SpriteRendererComponent.DrawQuad`, with the same rule for the rotation and the flips. The mode
+  belongs to the component, not to this format: see [oriented-sprites.md](oriented-sprites.md#orientation-modes).
 - `Animation2dBoundsCalculator` takes the box of the corners (plus the part position) for such a part.
 - The corner track is not shown in the timeline of the animation editor; the undo snapshot keeps it.
 

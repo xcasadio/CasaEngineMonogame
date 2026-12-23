@@ -84,7 +84,7 @@ By default the end of an animation is raised by the real-time update. A game tha
 
 ## Configuration
 
-`AnimatedSpriteComponent` is serialized with three keys of its own, next to the scene component keys (`Load`): `color`, `sprite_effect` and `animations`, a list of animation asset ids. `CreatePhysicsForEachFrame`, the logical tick rate and the pause flag are not serialized.
+`AnimatedSpriteComponent` is serialized with four keys of its own, next to the scene component keys (`Load`): `color`, `sprite_effect`, `animations`, a list of animation asset ids, and the optional `orientation_mode`, which places the sprite in a 3D world or makes it face the camera (absent for `Planar`; see [oriented-sprites.md](oriented-sprites.md#orientation-modes)). `CreatePhysicsForEachFrame`, the logical tick rate and the pause flag are not serialized.
 
 Excerpt of the root component of `Projects/RPGDemo/Entities/animation2d_composed_sample.entity`:
 
