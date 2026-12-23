@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Written by the editor beside this file, and not committed: the folder of the engine assemblies on this machine. -->
+  <Import Project="CasaEngine.EnginePath.props" Condition="Exists('CasaEngine.EnginePath.props')" />
+
+  <PropertyGroup>
+    <TargetFramework>net9.0-windows</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>Spinner</RootNamespace>
+    <OutputPath>..\..\Binaries\Runtime\</OutputPath>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <!-- Otherwise what the references use would be copied, whatever their own Private is. -->
+    <DisableTransitiveProjectReferences>true</DisableTransitiveProjectReferences>
+    <!-- The solutions of the engine build this sample against the sources of the engine. A project of a game only needs the other case. -->
+    <UsesEngineSources Condition="'$(CasaEnginePath)' == '' or ('$(SolutionPath)' != '' and '$(SolutionPath)' != '*Undefined*')">true</UsesEngineSources>
+  </PropertyGroup>
+
+  <!-- Private=false everywhere: the engine must not be copied beside the plugin. -->
+  <ItemGroup Condition="'$(UsesEngineSources)' != 'true'">
+    <Reference Include="CasaEngine" HintPath="$(CasaEnginePath)\CasaEngine.dll" Private="false" />
+    <Reference Include="MonoGame.Framework" HintPath="$(CasaEnginePath)\MonoGame.Framework.dll" Private="false" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(UsesEngineSources)' == 'true'">
+    <ProjectReference Include="..\..\..\..\..\..\CasaEngine\CasaEngine.csproj" Private="false" />
+  </ItemGroup>
+</Project>

@@ -9,12 +9,14 @@ namespace CasaEngine.Editor.ViewportHandles;
 
 /// <summary>
 /// The history entry of one edit made through handles: the complete content before and after, and the handle selected on each
-/// side. It holds no target and no generated entity.
+/// side. It holds no target and no generated entity. It has its own counted hold on the shared asset: when nothing else used it, a
+/// world change would free it, and an undo would change an instance that no component shows any more.
 /// </summary>
-internal sealed class ViewportHandleEditCommand : IEditorCommand
+internal sealed class ViewportHandleEditCommand : IEditorCommand, IDisposable
 {
     private readonly EntityComponent _component;
     private readonly ViewportSharedAsset? _sharedAsset;
+    private readonly IDisposable? _hold;
     private readonly IViewportHandleState _before;
     private readonly IViewportHandleState _after;
     private readonly ViewportHandleId? _handleBefore;
@@ -37,6 +39,7 @@ internal sealed class ViewportHandleEditCommand : IEditorCommand
         Description = description;
         _component = component;
         _sharedAsset = sharedAsset;
+        _hold = sharedAsset?.Acquire();
         _before = before;
         _after = after;
         _handleBefore = handleBefore;
@@ -58,6 +61,9 @@ internal sealed class ViewportHandleEditCommand : IEditorCommand
 
         Apply(_before, _after, _handleAfter);
     }
+
+    /// <summary>The history forgot the entry.</summary>
+    public void Dispose() => _hold?.Dispose();
 
     public void Undo() => Apply(_after, _before, _handleBefore);
 

@@ -345,6 +345,7 @@ public sealed class EditorHistoryService
 
         removedStack.StackChanged -= OnStackChanged;
         _stackContexts.Remove(removedStack);
+        removedStack.Abandon();
 
         if (ReferenceEquals(removedStack, _activeStack))
         {
@@ -363,6 +364,7 @@ public sealed class EditorHistoryService
         foreach (var stack in _stackContexts.Keys)
         {
             stack.StackChanged -= OnStackChanged;
+            stack.Abandon();
         }
 
         _stacks.Clear();

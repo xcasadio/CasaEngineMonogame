@@ -5,6 +5,7 @@ using System.Linq;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using CasaEngine.Editor.Extensibility;
+using CasaEngine.EditorServices.ViewportHandles;
 using CasaEngine.Engine.Plugins;
 using CasaEngine.Framework.Scene.Entities.Components;
 using Xunit;
@@ -65,7 +66,8 @@ public sealed class EditorExtensibilityContractTests
         }
     }
 
-    private sealed class FakeContext : IEditorPluginContext, IComponentEditorRegistry, IEditorPanelRegistry, IEditorMenuRegistry, IAssetTypeRegistry
+    private sealed class FakeContext : IEditorPluginContext, IComponentEditorRegistry, IEditorPanelRegistry, IEditorMenuRegistry, IAssetTypeRegistry,
+        IViewportHandleProviderRegistry
     {
         public List<string> Registered { get; } = new();
 
@@ -76,6 +78,7 @@ public sealed class EditorExtensibilityContractTests
         public IEditorPanelRegistry Panels => this;
         public IEditorMenuRegistry Menus => this;
         public IAssetTypeRegistry AssetTypes => this;
+        public IViewportHandleProviderRegistry ViewportHandles => this;
         public IEditorSession Session => null;
         public IEditorHistory History => null;
         public PluginRegistrationScope Registrations { get; } = new("sample");
@@ -87,6 +90,8 @@ public sealed class EditorExtensibilityContractTests
         public IDisposable Register(EditorMenuCommand command) => Add("menu " + command.Label);
 
         public IDisposable Register(AssetTypeContribution assetType) => Add("asset " + assetType.Extension);
+
+        public IDisposable Register(Type componentType, IViewportHandleProvider provider) => Add("handles " + componentType.Name);
 
         public void Open(string panelId)
         {

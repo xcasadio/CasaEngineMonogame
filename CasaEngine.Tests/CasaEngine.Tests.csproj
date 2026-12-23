@@ -64,6 +64,8 @@
     <ProjectReference Include="..\Tools\CasaEngine.Editor.Mcp\CasaEngine.Editor.Mcp.csproj" />
     <ProjectReference Include="..\Projects\CasaEngine.RPGDemo\CasaEngine.RPGDemo.csproj" />
     <ProjectReference Include="..\Projects\CasaEngine.GameInstanceSample\CasaEngine.GameInstanceSample.csproj" />
+    <!-- Built with the tests, which load the modules from the folder of the sample as the game does. -->
+    <ProjectReference Include="..\Projects\PluginSample\Plugins\Spinner\Source\Spinner.Editor\Spinner.Editor.csproj" ReferenceOutputAssembly="false" Private="false" />
   </ItemGroup>
 
 </Project>

@@ -1,4 +1,5 @@
 using System;
+using CasaEngine.EditorServices.ViewportHandles;
 using CasaEngine.Engine.Plugins;
 
 namespace CasaEngine.Editor.Extensibility.Registries;
@@ -7,7 +8,8 @@ namespace CasaEngine.Editor.Extensibility.Registries;
 /// The view one plugin has of the registries: each registration carries its id and is entrusted to <see cref="Registrations"/>, so
 /// disposing that scope removes everything the plugin added.
 /// </summary>
-internal sealed class EditorPluginContext : IEditorPluginContext, IComponentEditorRegistry, IEditorPanelRegistry, IEditorMenuRegistry, IAssetTypeRegistry
+internal sealed class EditorPluginContext : IEditorPluginContext, IComponentEditorRegistry, IEditorPanelRegistry, IEditorMenuRegistry, IAssetTypeRegistry,
+    IViewportHandleProviderRegistry
 {
     private readonly EditorExtensionRegistries _registries;
     private readonly string _displayName;
@@ -49,6 +51,8 @@ internal sealed class EditorPluginContext : IEditorPluginContext, IComponentEdit
 
     public IAssetTypeRegistry AssetTypes => this;
 
+    public IViewportHandleProviderRegistry ViewportHandles => this;
+
     public IEditorSession Session { get; }
 
     public IEditorHistory History { get; }
@@ -77,6 +81,9 @@ internal sealed class EditorPluginContext : IEditorPluginContext, IComponentEdit
 
     IDisposable IAssetTypeRegistry.Register(AssetTypeContribution assetType)
         => Entrust(_registries.AssetTypes.Register(PluginId, assetType));
+
+    IDisposable IViewportHandleProviderRegistry.Register(Type componentType, IViewportHandleProvider provider)
+        => Entrust(ViewportHandleProviderRegistry.Current.Register(componentType, provider));
 
     private IDisposable Entrust(IDisposable registration)
     {
