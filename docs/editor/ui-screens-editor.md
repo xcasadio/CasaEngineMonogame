@@ -91,7 +91,7 @@ Status texts: `No node selected.`, `No screen loaded.`, `Node not found.`.
 | Move, resize | Preview | See [Preview](#preview-tab-titled-with-the-asset-name). |
 | Refresh | Hierarchy refresh button | Redraws the tree. |
 | Export PNG | Preview toolbar | Opens a file dialog titled "Export screen as PNG". See [Limitations](#limitations). |
-| Reload | Automatic | A watcher on the `.uiscreen` and its XAML reloads the document when the file bytes change on disk. |
+| Reload | Automatic | A watcher on the `.uiscreen` and its XAML reacts when the file bytes change on disk. A screen that is not modified is reloaded, its undo history is cleared and it reads as saved. A modified screen keeps its unsaved edits, and a message warns once for each external version. A file that cannot be read or parsed leaves the shown document, and the next change is tried. |
 
 ## Editable properties
 
@@ -159,7 +159,6 @@ No remote command adds, deletes or selects a node. The launch option `--set-scre
 ## Limitations
 
 - On a selected leaf control, the toolbox adds the new node as the last child of the parent, not right after the selected node (D30 in [the review](../audits/retrodoc-review-ui-screens.md)). Whether "after" in the specification means "just after" is an open question; this guide says what the code does.
-- A reload from disk (the file watcher) replaces the document without asking, and drops the unsaved edits (D2).
 - Export PNG: it draws the whole desktop to a render target without restoring the targets in a `finally`, opens the file with `File.OpenWrite` (it does not truncate an existing longer file) and reports an error only to the debug output (D3). ADR-0277 lists it as not done: "Export PNG does not export the preview frame". The button needs a modal Win32 dialog, so no automation can drive it. Not replayed.
 - The preview resolution: the `screen-editor` spec says the preview does not use `preview_resolution`; the code and ADR-0277 apply it when a screen opens (D4). This guide follows the code.
 - Failures to open a screen, and a failed clipboard copy, are silent (D9).

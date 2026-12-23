@@ -23,6 +23,22 @@ using Newtonsoft.Json.Linq;
 
 namespace CasaEngine.Editor.Controls;
 
+/// <summary>What to do when the files of an open screen are reported changed on disk.</summary>
+internal enum ExternalScreenChange
+{
+    /// <summary>The files hold what was last loaded or saved.</summary>
+    None,
+
+    /// <summary>The screen is not modified: it takes the new files.</summary>
+    Reload,
+
+    /// <summary>The screen is modified: it is kept, and this version of the files is announced.</summary>
+    KeepAndWarn,
+
+    /// <summary>The document is kept without a new announcement: already announced, or the files cannot be read.</summary>
+    Keep,
+}
+
 /// <summary>Which corner handle initiated the resize drag.</summary>
 public enum ResizeAnchor { TopLeft, TopRight, BottomLeft, BottomRight }
 
@@ -54,6 +70,9 @@ public sealed class UIScreenPreviewPanel
     // CasaEngine.EditorServices and not visible here, so the XAML bytes are read and kept separately.
     private byte[] _loadedXamlBytes;
     private byte[] _loadedAssetBytes;
+    // The external version last announced to the user, so that one version is announced once.
+    private byte[] _announcedXamlBytes;
+    private byte[] _announcedAssetBytes;
     private bool _reloadRequested;
     private string _reloadReason = string.Empty;
     private FileSystemWatcher _assetWatcher;
@@ -418,6 +437,39 @@ public sealed class UIScreenPreviewPanel
 
         return !xamlOnDisk.AsSpan().SequenceEqual(documentBytes) || !assetOnDisk.AsSpan().SequenceEqual(loadedAssetBytes);
     }
+
+    internal static ExternalScreenChange DecideExternalChange(byte[] xamlOnDisk, byte[] loadedXaml, byte[] assetOnDisk,
+        byte[] loadedAsset, bool isModified, byte[] announcedXaml, byte[] announcedAsset)
+    {
+        if (xamlOnDisk == null || assetOnDisk == null)
+        {
+            return ExternalScreenChange.Keep;
+        }
+
+        if (!ShouldReload(xamlOnDisk, loadedXaml, assetOnDisk, loadedAsset))
+        {
+            return ExternalScreenChange.None;
+        }
+
+        if (!isModified)
+        {
+            return ExternalScreenChange.Reload;
+        }
+
+        // ShouldReload is false only when both versions are known and equal: announced means nothing new to say.
+        return ShouldReload(xamlOnDisk, announcedXaml, assetOnDisk, announcedAsset)
+            ? ExternalScreenChange.KeepAndWarn
+            : ExternalScreenChange.Keep;
+    }
+
+    /// <summary>Whether the open screen holds unsaved edits. Without it a screen counts as not modified.</summary>
+    internal Func<bool> IsModifiedSource { get; set; }
+
+    /// <summary>Fired after the screen took files changed by another program: its nodes are new ones.</summary>
+    internal event Action ReloadedFromDisk;
+
+    /// <summary>Fired once per external version of a modified screen, whose edits are kept.</summary>
+    internal event Action<string> ExternalChangeKept;
 
     /// <summary>
     /// Returns the screen-space <see cref="Microsoft.Xna.Framework.Rectangle"/> where the element mapped to
@@ -852,47 +904,86 @@ public sealed class UIScreenPreviewPanel
         }
     }
 
-    private void ReloadFromDisk(string reloadReason)
+    internal void ReloadFromDisk(string reloadReason)
     {
         if (string.IsNullOrWhiteSpace(_loadedAssetFilePath))
         {
             return;
         }
 
-        if (!string.IsNullOrWhiteSpace(_loadedSourceXamlPath))
+        var xamlOnDisk = TryReadBytes(_loadedSourceXamlPath);
+        var assetOnDisk = TryReadBytes(_loadedAssetFilePath);
+        var change = DecideExternalChange(xamlOnDisk, _loadedXamlBytes, assetOnDisk, _loadedAssetBytes,
+            _currentDocument != null && IsModifiedSource?.Invoke() == true, _announcedXamlBytes, _announcedAssetBytes);
+
+        // A document that failed to load has nothing to keep: it is loaded again whatever could be read.
+        if (_currentDocument == null && change != ExternalScreenChange.None)
         {
-            try
-            {
-                var xamlOnDisk = File.ReadAllBytes(_loadedSourceXamlPath);
-                var assetOnDisk = File.ReadAllBytes(_loadedAssetFilePath);
-                if (!ShouldReload(xamlOnDisk, _loadedXamlBytes, assetOnDisk, _loadedAssetBytes))
-                {
-                    Logs.WriteDebug($"Skipped UI screen preview reload ({reloadReason}): file contents unchanged.");
-                    return;
-                }
-            }
-            catch (IOException)
-            {
-                // Can't tell from here: fall through and reload as usual.
-            }
-            catch (UnauthorizedAccessException)
-            {
-                // Can't tell from here: fall through and reload as usual.
-            }
+            change = ExternalScreenChange.Reload;
+        }
+
+        if (change == ExternalScreenChange.KeepAndWarn)
+        {
+            _announcedXamlBytes = xamlOnDisk;
+            _announcedAssetBytes = assetOnDisk;
+            string message = $"'{Path.GetFileName(_loadedSourceXamlPath)}' changed on disk. The unsaved edits are kept: "
+                             + "saving will ask before overwriting the file.";
+            Logs.WriteWarning(message);
+            _statusText!.Text = EscapeMarkup(message);
+            ExternalChangeKept?.Invoke(message);
+            return;
+        }
+
+        if (change != ExternalScreenChange.Reload)
+        {
+            Logs.WriteDebug($"Skipped UI screen preview reload ({reloadReason}).");
+            return;
         }
 
         try
         {
             var asset = ReadAssetFromFile(_loadedAssetFilePath);
+            // Parsed before anything is replaced: a file being written keeps the shown document, and the next change retries.
+            if (_currentDocument != null)
+            {
+                _xamlParser.ParseFile(ResolveSourceXamlPath(asset, _loadedAssetFilePath));
+            }
+
             LoadAsset(asset, _loadedAssetFilePath);
             Logs.WriteInfo($"Reloaded UI screen preview '{asset.Name}' ({reloadReason}).");
             _statusText!.Text = $"Reloaded ({EscapeMarkup(reloadReason)})";
+            ReloadedFromDisk?.Invoke();
         }
         catch (Exception ex)
         {
             Logs.WriteException(new Exception($"Failed to reload UI screen preview '{_loadedAssetFilePath}' ({reloadReason}).", ex));
-            ShowPreviewError("Preview reload failed", ex.Message, _loadedSourceXamlPath ?? _loadedAssetFilePath ?? string.Empty);
+            if (_currentDocument == null)
+            {
+                ShowPreviewError("Preview reload failed", ex.Message, _loadedSourceXamlPath ?? _loadedAssetFilePath ?? string.Empty);
+            }
+
             _statusText!.Text = "Preview reload failed.";
+        }
+    }
+
+    private static byte[] TryReadBytes(string path)
+    {
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            return null;
+        }
+
+        try
+        {
+            return File.ReadAllBytes(path);
+        }
+        catch (IOException)
+        {
+            return null;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return null;
         }
     }
 

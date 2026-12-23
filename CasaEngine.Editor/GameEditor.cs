@@ -5841,6 +5841,10 @@ public partial class GameEditor : Game, IObservableUpdate
             previewPanel.NodeMoveRequested += OnScreenNodeMoveRequested;
             previewPanel.NodeResizeRequested += OnScreenNodeResizeRequested;
             previewPanel.ExportPngRequested += () => ExportPreviewAsPng(previewPanel);
+            previewPanel.IsModifiedSource = () => IsScreenDocumentModified(panelId)
+                || (_screenCommandStacks.TryGetValue(panelId, out var stack) && stack.IsTransactionOpen);
+            previewPanel.ExternalChangeKept += message => _messageBoxes.ShowMessage("Screen changed on disk", message);
+            previewPanel.ReloadedFromDisk += () => ForgetScreenHistory(panelId);
             _screenPreviewPanels.Add(panelId, previewPanel);
             createdPanel = true;
         }
@@ -5890,6 +5894,15 @@ public partial class GameEditor : Game, IObservableUpdate
         ActivateScreenDocument(panelId, previewPanel);
         ActivateDockPanel(panelId);
         return true;
+    }
+
+    // The reloaded screen has new nodes: the history held the previous ones, and the document is the file again.
+    private void ForgetScreenHistory(string panelId)
+    {
+        var historyContext = new EditorHistoryContext(EditorHistoryContextKind.UIScreen, panelId);
+        _editorHistory.Clear(historyContext);
+        _editorDirtyState.MarkSaved(historyContext);
+        UpdateDockPanelTitle(panelId, GetScreenDocumentTitle(panelId));
     }
 
     private bool TryOpenMaterialAsset(string fullPath)

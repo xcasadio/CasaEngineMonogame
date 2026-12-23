@@ -124,6 +124,93 @@ public class UIScreenPreviewPanelTests
         }
     }
 
+    // ── a change made by another program ────────────────────────────────────
+
+    [Theory]
+    [InlineData(1, 1, false, 0, "None")]
+    [InlineData(2, 1, false, 0, "Reload")]
+    [InlineData(2, 1, true, 0, "KeepAndWarn")]
+    [InlineData(2, 1, true, 2, "Keep")]
+    [InlineData(3, 1, true, 2, "KeepAndWarn")]
+    [InlineData(0, 1, false, 0, "Keep")]
+    [InlineData(0, 1, true, 0, "Keep")]
+    public void DecideExternalChange_KeepsAModifiedScreen_AndAnnouncesEachVersionOnce(
+        int onDisk, int loaded, bool isModified, int announced, string expected)
+    {
+        // 0 stands for a file that could not be read, or for nothing announced yet.
+        static byte[] Bytes(int value) => value == 0 ? null : new[] { (byte)value };
+
+        var change = UIScreenPreviewPanel.DecideExternalChange(
+            Bytes(onDisk), Bytes(loaded), Bytes(7), Bytes(7), isModified, Bytes(announced), announced == 0 ? null : Bytes(7));
+
+        Assert.Equal(expected, change.ToString());
+    }
+
+    [Fact]
+    public void ReloadFromDisk_OfAModifiedScreen_KeepsTheEdits_AndAnnouncesTheChangeOnce()
+    {
+        var (panel, _, tempDirectory) = LoadFixedWindowScreen(368, 240, null);
+        try
+        {
+            var document = panel.CurrentDocument!;
+            var announced = new List<string>();
+            panel.ExternalChangeKept += announced.Add;
+            panel.IsModifiedSource = () => true;
+            File.WriteAllText(panel.LoadedSourceXamlPath, FixedWindowXaml.Replace("Hello", "Outside"));
+
+            panel.ReloadFromDisk("test");
+            panel.ReloadFromDisk("test");
+
+            Assert.Same(document, panel.CurrentDocument);
+            Assert.Single(announced);
+        }
+        finally
+        {
+            Directory.Delete(tempDirectory, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void ReloadFromDisk_OfAnUnmodifiedScreen_TakesTheFile()
+    {
+        var (panel, _, tempDirectory) = LoadFixedWindowScreen(368, 240, null);
+        try
+        {
+            var document = panel.CurrentDocument!;
+            int reloads = 0;
+            panel.ReloadedFromDisk += () => reloads++;
+            File.WriteAllText(panel.LoadedSourceXamlPath, FixedWindowXaml.Replace("Hello", "Outside"));
+
+            panel.ReloadFromDisk("test");
+
+            Assert.NotSame(document, panel.CurrentDocument);
+            Assert.Equal(1, reloads);
+        }
+        finally
+        {
+            Directory.Delete(tempDirectory, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void ReloadFromDisk_OfAFileThatCannotBeParsed_KeepsTheDocument()
+    {
+        var (panel, _, tempDirectory) = LoadFixedWindowScreen(368, 240, null);
+        try
+        {
+            var document = panel.CurrentDocument!;
+            File.WriteAllText(panel.LoadedSourceXamlPath, "<Window");
+
+            panel.ReloadFromDisk("test");
+
+            Assert.Same(document, panel.CurrentDocument);
+        }
+        finally
+        {
+            Directory.Delete(tempDirectory, recursive: true);
+        }
+    }
+
     // ── a preview that fails does not own the document ──────────────────────
 
     [Fact]
