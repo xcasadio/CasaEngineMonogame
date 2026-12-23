@@ -1,6 +1,6 @@
 # ADR-0392: Directional animations are an asset led by their first direction
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-12-23
 - **Source**: this chantier: `openspec/changes/add-directional-sprite-animations/design.md` (decisions 1, 2 and 4)
 

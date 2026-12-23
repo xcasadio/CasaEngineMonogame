@@ -95,7 +95,7 @@ A change of the sets of a component is one entry of the history of the world. It
 - An open world does not follow the save of a set. Once a component has loaded a set, the editor keeps that version in memory: Play, and a component that chooses the set again, still get it. Close the editor and open the project again to see the saved set in the world. The same holds for a `.anim2d`. The preview of the document always shows the current one.
 - A component refuses a set that it cannot load, for example one with errors or one whose name is already used. The row keeps its old value and the reason is in the log.
 - The preview shows only a set without error.
-- Not verified: the document was opened and looked at in the editor, but no button, slider or row was driven by hand; those statements come from the code and from the tests of the panel. The rows of the component were not seen on screen.
+- The author tried the preview and approved it on 2026-12-23. The details of the buttons and rows come from the code and from the tests of the panel. Not verified: the rows of the component were not seen on screen.
 
 ## Screenshots
 

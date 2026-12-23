@@ -2,7 +2,7 @@
 
 > **Status:** Implemented
 > **Verified against:** `a3dc5e75e`
-> **Verification:** code, tests, build, demo, manual check missing
+> **Verification:** code, tests, build, demo
 > **Summary:** How to give an animated sprite one view per angle around its entity: the `.directionalAnim2d` asset, how `AnimatedSpriteComponent` loads and plays it, how the angle is measured and the view chosen, mirrored views, and what stays the same whatever the camera.
 > **Code:** `CasaEngine/Framework/Assets/Animations/DirectionalAnimation2d.cs`, `DirectionalAnimation2dData.cs`, `DirectionalAnimation2dDirection.cs`, `DirectionalAnimation2dAngles.cs`, `CasaEngine/Framework/Assets/Loaders/DirectionalAnimation2dDataLoader.cs`, `CasaEngine/Framework/Scene/Entities/Components/AnimatedSpriteComponent.cs`, `DirectionalSpriteView.cs`, `Projects/OrientedSpriteSample`
 
@@ -115,7 +115,7 @@ These members are exercised by `CasaEngine.Tests/Animation` and by `CasaEngine.T
 
 ## Verified examples
 
-- `Projects/OrientedSpriteSample/DirectionalWorldSample.json`: two walkers with eight directions, three of them mirrored, under a camera that turns; one of them turns too. Its [README](../../Projects/OrientedSpriteSample/README.md) says what to look at. It was run on 2026-12-23 for about twenty seconds: in sixteen captures of the window, each walker showed its face, side or back as its place and the camera asked, turned toward its cube, mirrored views included.
+- `Projects/OrientedSpriteSample/DirectionalWorldSample.json`: two walkers with eight directions, three of them mirrored, under a camera that turns; one of them turns too. Its [README](../../Projects/OrientedSpriteSample/README.md) says what to look at. It was run on 2026-12-23 for about twenty seconds: in sixteen captures of the window, each walker showed its face, side or back as its place and the camera asked, turned toward its cube, mirrored views included. The author tried it and approved it on 2026-12-23.
 - `OrientedSpriteSampleDataTests` loads the data of this world and checks that one turn of the camera shows each direction exactly once.
 
 ## Editor integration
@@ -131,12 +131,11 @@ The asset has its own document, with a preview and an angle slider, and the Insp
 ## Limitations
 
 - No vertical directions: a view from above needs its own handling in the game.
-- No margin at the border between two views. When the camera stays exactly on a border and trembles, the view can change back and forth. The turning cameras of the sample do not cause it: their angle never goes back, and one turn shows each view once. Flicker was not watched for on a moving picture.
+- No margin at the border between two views. When the camera stays exactly on a border and trembles, the view can change back and forth. The turning cameras of the sample do not cause it: their angle never goes back, and one turn shows each view once.
 - The bounds of a component that plays a set are a cube that holds every direction at every time: a sprite just outside the screen can be submitted.
 - The images of every direction are loaded together.
 - A set that is changed on disk while the game or the editor holds it in memory is not read again, even by a component that starts to use it later: assets are shared.
 - With a 2D camera that looks along -Z, an entity that is not turned is seen from behind, so it shows its 180 degree view.
-- Not verified: the moving picture of the sample has not been watched by the author.
 
 ## Performance
 
