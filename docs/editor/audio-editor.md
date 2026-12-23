@@ -23,7 +23,7 @@ The runtime side is in [audio.md](../engine/audio.md); the mixer asset and the b
 - An open project. The sound document needs the project's asset catalog: its Audio file selector lists the `.wav` and `.ogg` assets of the catalog (`SoundAssetInspectorPanel.CreateAudioFileEditor`).
 - The preview and the live mixer need the editor's audio service. Without it, Play answers "No audio service available for the preview." in the status line of the Inspector.
 - A mixer document is heard only if it is the **project mixer**: the project file names it in the setting `AudioMixerAsset` (there is no settings screen for it). The mixer panel says which case applies, see [audio-mixer-panel.md](audio-mixer-panel.md).
-- Effects, sends and ducking need the software audio backend, the default one (`Audio backend: SoftwareAudioBackend (source: default)` in the log of the replay).
+- Effects, sends, ducking and the loop start of a resident sound need the software audio backend, the default one (`Audio backend: SoftwareAudioBackend (source: default)` in the log of the replay).
 
 ## Access
 
@@ -113,6 +113,7 @@ Properties of the sound document, by the labels of the Inspector. A reset button
 | Mix | Exclusion fade | 0 to 10, step 0.01 | 0 |
 | Playback | Looped | check box | off |
 | Playback | Streaming | check box ("Decoded on the fly, for music.") | off |
+| Playback | Loop start | whole number, 0 to 2147483647, step 1, in samples of the file per channel (tooltip: "Sample of the file, per channel, a looped sound goes back to at its end. 0 is the start of the file."); enabled only when Looped is on | 0 |
 | Playback | Bus | drop-down: Sfx, Music, Voice, Ui, then the buses of the project mixer asset | Sfx |
 | Spatial | Spatial | None, Spatial2D, Spatial3D | None |
 | Spatial | Distance model | None, InverseDistance, InverseDistanceClamped, LinearDistance, LinearDistanceClamped, ExponentDistance, ExponentDistanceClamped | InverseDistanceClamped |
@@ -127,7 +128,8 @@ Behaviour of a few rows:
 - The Variations, Priority and Exclusion rows are ignored for a streaming sound ("Variations, priority and exclusion group are ignored for a streaming asset.").
 - Bus: a bus name that neither the engine nor the project mixer asset has is listed last in orange as "<name> (unknown bus)"; choosing it is refused and the row shows the real bus again. The list is read again from the project mixer asset on disk each time the Inspector is rebuilt, and after the mixer is saved.
 - Unchecking **No limit** gives Max distance the value 100000, the top of its range.
-- The line "Parameter bindings: n (edit the .sound file)" is text only: parameter bindings and the loop start sample of a looped stream have no row in the Inspector.
+- **Loop start** applies to resident and streamed sounds: the file plays once, then the part from this sample to the end of the file repeats (ADR-0410). A value at or past the end of the file is kept in the asset, but the sound loops whole and the log says so. **Play** uses the value, so the seam can be heard there on the software backend; the MonoGame backend repeats the whole file of a resident sound and says so once in the log; the row has no mark on the waveform.
+- The line "Parameter bindings: n (edit the .sound file)" is text only: parameter bindings have no row in the Inspector.
 
 ## Workflow
 
@@ -174,10 +176,10 @@ No shortcut is specific to the audio tools.
 - A `.sound` file whose `volume`, `pitch`, `is_looped`, `bus_name`, `is_streaming` or `audio_file_asset_id` has the wrong JSON type does not load: the exception is caught, the log reads "Cannot load sound asset '<path>'" and the document does not open (`SoundAssetInspectorPanel.TryLoadAsset`; D2 of [the review](../audits/retrodoc-review-audio.md)).
 - The "Audio" panel reads its statistics on the concrete software backend type, so the lines about voice capacity, output and drops exist only there (D8 of [the review](../audits/retrodoc-review-audio.md)); the meters exist only under a backend that measures levels.
 - The mixer validator does not see sends and duckings that the game created on live buses, so a loop through them is not reported in the problems list (D9 of [the review](../audits/retrodoc-review-audio.md)). A send added or removed in the mixer changes level in one step, with no ramp (D6 of [the review](../audits/retrodoc-review-audio.md)); whether it is audible as a click was not listened to.
-- The Inspector has no rows for parameter bindings and for the loop start sample; both are edited in the `.sound` file.
+- The Inspector has no row for parameter bindings; they are edited in the `.sound` file.
 - The preview of a streaming sound is a copy that keeps volume, pitch, loop and loop start but routes to the Editor bus; the spatial settings, variations, priority and exclusion group are not previewed.
 - The waveform draws the main audio file only, not the variations.
-- Not verified: the sound of any preview, of the mixer and of the effects; the clicks on **Play** and **Stop**; the live mixer banner "Live: changes are applied to the mixer" and the play-session lock banner (read from `AudioMixerPanel` only, the replay mixer was not the project mixer, and `play.start` was not run).
+- The author accepted the loop start of resident sounds on 2026-12-23, on two sounds opened in the editor and on the **Loop start** row. Not verified: the sound of any other preview, of the mixer and of the effects; the clicks on **Play** and **Stop**; the live mixer banner "Live: changes are applied to the mixer" and the play-session lock banner (read from `AudioMixerPanel` only, the replay mixer was not the project mixer, and `play.start` was not run).
 
 ## Screenshots
 

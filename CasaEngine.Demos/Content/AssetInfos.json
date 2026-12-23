@@ -1265,6 +1265,12 @@
       "asset_type": "sound"
     },
     {
+      "id": "6d1f3c52-8e0b-4f7a-9c35-a47e20b9d816",
+      "name": "loop_point_resident_demo",
+      "file_name": "Audio\\loop_point_resident_demo.sound",
+      "asset_type": "sound"
+    },
+    {
       "id": "23ddf15f-ea55-4c8b-9077-9b033f10b0f9",
       "name": "demo_mixer",
       "file_name": "Audio\\demo_mixer.audioMixer",

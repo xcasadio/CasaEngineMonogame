@@ -651,6 +651,13 @@ public sealed class SoundAssetInspectorPanel : IDisposable
             "Streaming",
             "Decoded on the fly, for music.");
         playback.Property(
+            "loopstart",
+            CreateProperty("Loop start", () => _soundAsset.LoopStartSample, value => _soundAsset.LoopStartSample = value, Defaults.LoopStartSample)
+                .WithMetadata(new InspectorPropertyMetadata { Minimum = 0d, Maximum = int.MaxValue, Step = 1d })
+                .WithIsEnabled(() => _soundAsset.IsLooped),
+            "Loop start",
+            "Sample of the file, per channel, a looped sound goes back to at its end. 0 is the start of the file.");
+        playback.Property(
             "bus",
             new InspectorProperty<SoundBusChoice>(
                     () => FindBusChoice(_soundAsset.BusName),

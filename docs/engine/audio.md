@@ -24,7 +24,7 @@ Play short sounds, looped sounds and long music in a game, route them through na
 
 ## Features
 
-- Resident sounds: one-shot, looped, with volume, pitch (octaves, -1 to 1), pan, fades, pause and resume.
+- Resident sounds: one-shot, looped, with an optional loop point (`loop_start_sample`: the attack plays once, the rest repeats), volume, pitch (octaves, -1 to 1), pan, fades, pause and resume.
 - Variations: a random file, volume factor and pitch offset per play; voice priorities with stealing; exclusion groups. See [audio-system.md](audio-system.md) sections 3 and 4.
 - Streamed music: fade in, fade out, crossfade, loop point (`loop_start_sample`). See section 5 of the same page.
 - Bus graph on the software backend: effects (biquad filter, compressor, reverb, limiter, ducking), sends, bus fades, snapshots, a Master limiter, level meters. Section 2 bis.
@@ -51,7 +51,7 @@ A game that ports PlayStation sound drivers can create a software SPU on the sof
 
 - **Backend choice**, once at startup, in this order (`AudioBackendSelection.Resolve`): the environment variable `CASAENGINE_AUDIO_BACKEND` (`Software` or `MonoGame`, case-insensitive; an unknown value is ignored with a warning), the project setting `AudioBackend`, then the default `Software`. One line `Audio backend: <type> (source: ...)` is logged.
 - **Project settings** (`ProjectSettings`, the project `.json` file): `AudioBackend`, `AudioMixerAsset` (id or name of the `.audioMixer` asset; empty keeps the default buses), `IsAudioMuted` (mutes `Master`; written only when true), `IsMasterLimiterEnabled` (null or absent means on).
-- **`.sound` and `.audioMixer` files**: formats in [audio-system.md](audio-system.md) sections 2 ter and 3. Example sound of the demo: `CasaEngine.Demos/Content/Audio/menu_click.sound`; example mixer, not enabled: `CasaEngine.Demos/Content/Audio/demo_mixer.audioMixer`; a looping stream with a loop point: `loop_point_demo.sound` (`"loop_start_sample": 44100`).
+- **`.sound` and `.audioMixer` files**: formats in [audio-system.md](audio-system.md) sections 2 ter and 3. Example sound of the demo: `CasaEngine.Demos/Content/Audio/menu_click.sound`; example mixer, not enabled: `CasaEngine.Demos/Content/Audio/demo_mixer.audioMixer`; a looping stream with a loop point: `loop_point_demo.sound` (`"loop_start_sample": 44100`); the same loop on a resident sound: `loop_point_resident_demo.sound`.
 - **Device buffer**: an `alsoft.ini` ships next to each executable (see [audio-system.md](audio-system.md) section 1 bis).
 
 ## Required components
@@ -120,8 +120,8 @@ Mute from code: `game.AudioSystemComponent.IsMuted = true` (mutes `Master` and m
 
 ## Verified examples
 
-- `AudioDemo` of `CasaEngine.Demos` ("Audio demo"): one-shot, loop, fade, stereo beep, music, crossfade, loop point, reverb send, low-pass, ducking, variations, priorities, spatial orbit, Doppler, game parameter, stress mode, bus volumes and mutes. Key table: [audio-system.md](audio-system.md) section 11.
-- Run this session: the demo output was copied to a temporary folder and started there with `CASAENGINE_START_DEMO="Audio demo"` and a screenshot path. The capture below shows the demo screen: the HUD says the audio device is available, the backend is `SoftwareAudioBackend`, output 48000 Hz, 0 voices; the log of the run has `Audio backend: SoftwareAudioBackend (source: default)` and the line `OpenAL audio output: mode=callback, sample rate=48000 Hz, device latency=22.0 ms, lead=0.0 ms`. The stress mode was run once for 60 s with `CASAENGINE_AUDIO_BACKEND=Software CASAENGINE_AUDIO_STRESS_SECONDS=60`: the log ends with `Audio stress done: backend=SoftwareAudioBackend seconds=60 underruns=0 gc=119`. No key was pressed in the first run; what the demo sounds like was not heard.
+- `AudioDemo` of `CasaEngine.Demos` ("Audio demo"): one-shot, loop, fade, stereo beep, music, crossfade, loop point of a stream and of a resident sound, reverb send, low-pass, ducking, variations, priorities, spatial orbit, Doppler, game parameter, stress mode, bus volumes and mutes. Key table: [audio-system.md](audio-system.md) section 11.
+- Run this session: the demo output was copied to a temporary folder and started there with `CASAENGINE_START_DEMO="Audio demo"` and a screenshot path. The capture below shows the demo screen: the HUD says the audio device is available, the backend is `SoftwareAudioBackend`, output 48000 Hz, 0 voices; the log of the run has `Audio backend: SoftwareAudioBackend (source: default)` and the line `OpenAL audio output: mode=callback, sample rate=48000 Hz, device latency=22.0 ms, lead=0.0 ms`. The stress mode was run once for 60 s with `CASAENGINE_AUDIO_BACKEND=Software CASAENGINE_AUDIO_STRESS_SECONDS=60`: the log ends with `Audio stress done: backend=SoftwareAudioBackend seconds=60 underruns=0 gc=119`. The capture was taken again later from the output folder itself, with the `X` key line. No key was pressed in these runs; what the demo sounds like was not heard.
 - Tests: `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj --no-build --filter "FullyQualifiedName~CasaEngine.Tests.Audio"`: 1490 passed, 0 failed (namespaces `CasaEngine.Tests.Audio`, `.Output`, `.Psx`, `.Software`, `.Spatial`). They render the software mixer offline, sample by sample, and check the same contract on a fake backend and on the software backend. They do not cover the device output.
 
 ![The audio demo screen: backend, bus volumes and the list of keys](../images/engine/audio-engine-demo-hud.png)
@@ -145,7 +145,7 @@ The capture shows the HUD of the demo, not any sound. The key names in the HUD c
 - 64 voices by default on a backend. A refused play is a normal outcome (`AudioVoiceHandle.None`).
 - A streamed track must be a 16-bit PCM WAV file; a `.sound` marked streaming cannot be played with `PlaySound` (use `MusicPlayer.Play`), and a non-streaming `.sound` cannot be played with `MusicPlayer.Play`.
 - The streamed track queues 24 buffers of 16 KiB; `MusicPlayer.Play` opens the file and fills the first queue on the calling thread.
-- Effects, sends, ducking, the Master limiter, the mono output, meters and the SPU: software backend only.
+- Effects, sends, ducking, the Master limiter, the mono output, meters, the SPU and the loop point of resident sounds: software backend only.
 
 ## Limitations
 
@@ -170,7 +170,7 @@ Other limits (from the code and from [audio-system.md](audio-system.md) section 
 - The bus volumes of the player are not saved.
 - A cutscene has no action that stops a single sound.
 
-Not checked: the sound itself (levels, clicks, balance, reverb tone, latency by ear), the behaviour on another machine or device, and the behaviour of the MonoGame backend in a run. `manual check missing`.
+The author accepted the loop of a resident sound on 2026-12-23. Not checked: the rest of the sound itself (levels, clicks, balance, reverb tone, latency by ear), the behaviour on another machine or device, and the MonoGame backend beyond one run of the demo (start, and the loop point of a resident sound). `manual check missing`.
 
 ## Performance
 

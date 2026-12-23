@@ -43,6 +43,7 @@ internal sealed record AudioHudText(
                 $"{keyOf("Audio.VoiceStealTest")} fill free voices with priority-1 loops ({stopAll} stops them)",
                 $"{music} music on/off   {keyOf("Audio.Crossfade")} crossfade      {keyOf("Audio.MusicUp")}/{keyOf("Audio.MusicDown")} Music",
                 $"{loopPoint} loop point: tone once, then beeps (loops from 1 s)",
+                $"{keyOf("Audio.LoopPointResident")} same loop point on a resident sound (whole file on the MonoGame backend)",
                 $"{keyOf("Audio.Stress")} GC stress on/off (loop + music + garbage + forced GC)",
                 $"{reverb} reverb on Sfx   {lowPass} low-pass on Music   {ducking} ducking Music by Sfx",
                 $"Ducking: music on ({music}), then play a sound effect ({oneShot} or {loop})",

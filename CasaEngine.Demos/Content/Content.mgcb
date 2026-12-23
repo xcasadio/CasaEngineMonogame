@@ -28,6 +28,9 @@
 #begin Audio/loop_point_demo.sound
 /copy:Audio/loop_point_demo.sound
 
+#begin Audio/loop_point_resident_demo.sound
+/copy:Audio/loop_point_resident_demo.sound
+
 #begin Audio/loop_point_demo.wav
 /copy:Audio/loop_point_demo.wav
 

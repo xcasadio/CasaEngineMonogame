@@ -48,6 +48,9 @@ namespace CasaEngine.Demos.Demos;
 ///              for ever, with no gap or click at the seam. The position jumps back from about 3 s to 1 s
 ///              (it leads the sound by the queue depth, about 2 s). Before the loop point existed, the tone
 ///              came back every 3 seconds
+///   X          the same loop point on a resident sound (ADR-0410): play or stop loop_point_resident_demo.sound, the
+///              same file loaded whole and played by PlaySound on the Sfx bus. Expected sound: the same as Q. The
+///              MonoGame backend cannot loop a part of a resident sound: the tone comes back every 3 seconds there
 ///   PageUp/Dn  Music bus volume
 ///
 /// Bus keys:
@@ -87,6 +90,7 @@ public partial class AudioDemo : Demo
     private static readonly Guid MusicAssetId = new("7c9e5d31-4b62-4a08-8e17-2f6ba0c4d5e9");
     private static readonly Guid PitchedMusicAssetId = new("2e60f8a4-9c13-4d75-b3ea-58c7d1904f26");
     private static readonly Guid LoopPointAssetId = new("f138a08a-bb02-4c28-b186-72e9caea112a");
+    private static readonly Guid ResidentLoopPointAssetId = new("6d1f3c52-8e0b-4f7a-9c35-a47e20b9d816");
 
     private const float VolumeStep = 0.1f;
     private const float MusicFadeInSeconds = 1f;
@@ -137,16 +141,19 @@ public partial class AudioDemo : Demo
     private AssetHandle<SoundAsset>? _musicHandle;
     private AssetHandle<SoundAsset>? _pitchedMusicHandle;
     private AssetHandle<SoundAsset>? _loopPointHandle;
+    private AssetHandle<SoundAsset>? _residentLoopPointHandle;
     private SoundAsset? _clickSound;
     private SoundAsset _variedClickSound;
     private SoundAsset? _music;
     private SoundAsset? _pitchedMusic;
     private SoundAsset? _loopPoint;
+    private SoundAsset? _residentLoopPoint;
     private PcmAudioClip? _stereoBeep;
     private int _stereoBeepStep;
     private AudioVoiceHandle _loopingVoice = AudioVoiceHandle.None;
     private MusicTrackHandle _musicTrack = MusicTrackHandle.None;
     private MusicTrackHandle _loopPointTrack = MusicTrackHandle.None;
+    private AudioVoiceHandle _residentLoopPointVoice = AudioVoiceHandle.None;
     private bool _pitchedMusicPlaying;
     private DynamicSpriteFont? _font;
     private AudioHudText? _hudText;
@@ -205,7 +212,7 @@ public partial class AudioDemo : Demo
         DemoControl.ForActions("stereo or mono output", "Audio.OutputMode"),
         DemoControl.ForActions("reverb, low-pass on Music, ducking of Music by Sfx", "Audio.Reverb", "Audio.LowPass", "Audio.Ducking"),
         DemoControl.ForActions("spatial orbit, Doppler, intensity parameter", "Audio.Orbit", "Audio.Doppler", "Audio.Intensity"),
-        DemoControl.ForActions("stereo test, varied click, priority and voice-stealing tests, loop point, GC stress", "Audio.StereoTest", "Audio.VariedClick", "Audio.PriorityTest", "Audio.VoiceStealTest", "Audio.LoopPoint", "Audio.Stress"),
+        DemoControl.ForActions("stereo test, varied click, priority and voice-stealing tests, loop point of a stream and of a resident sound, GC stress", "Audio.StereoTest", "Audio.VariedClick", "Audio.PriorityTest", "Audio.VoiceStealTest", "Audio.LoopPoint", "Audio.LoopPointResident", "Audio.Stress"),
     };
 
     public override IReadOnlyList<string> Highlights { get; } = new[]
@@ -230,6 +237,8 @@ public partial class AudioDemo : Demo
         _pitchedMusic = _pitchedMusicHandle?.Asset;
         _loopPointHandle = TryAcquire(game, LoopPointAssetId);
         _loopPoint = _loopPointHandle?.Asset;
+        _residentLoopPointHandle = TryAcquire(game, ResidentLoopPointAssetId);
+        _residentLoopPoint = _residentLoopPointHandle?.Asset;
         _stereoBeep = CreateStereoBeep();
 
         var service = game.AudioSystemComponent?.Service;
@@ -453,6 +462,11 @@ public partial class AudioDemo : Demo
             ToggleLoopPointDemo(service);
         }
 
+        if (DemoInput.WasPressed(_game, "Audio.LoopPointResident"))
+        {
+            ToggleResidentLoopPointDemo(service);
+        }
+
         if (DemoInput.WasPressed(_game, "Audio.MusicUp"))
         {
             ChangeVolume(mixer, AudioBusNames.Music, VolumeStep);
@@ -571,6 +585,10 @@ public partial class AudioDemo : Demo
         _pitchedMusicHandle = null;
         _loopPointHandle?.Dispose();
         _loopPointHandle = null;
+        _residentLoopPoint = null;
+        _residentLoopPointVoice = AudioVoiceHandle.None;
+        _residentLoopPointHandle?.Dispose();
+        _residentLoopPointHandle = null;
         _stereoBeep?.Dispose();
         _stereoBeep = null;
         _stereoBeepStep = 0;
@@ -874,6 +892,28 @@ public partial class AudioDemo : Demo
 
         _loopPointTrack = service.Music.Play(_loopPoint, 0f, _game?.GameManager.CurrentWorld);
         _lastAction = _loopPointTrack.IsValid ? "loop point music playing" : "loop point music refused";
+    }
+
+    private void ToggleResidentLoopPointDemo(AudioService service)
+    {
+        if (service.IsAlive(_residentLoopPointVoice))
+        {
+            service.Stop(_residentLoopPointVoice);
+            _residentLoopPointVoice = AudioVoiceHandle.None;
+            _lastAction = "resident loop point stopped";
+            return;
+        }
+
+        if (_residentLoopPoint == null)
+        {
+            _lastAction = "resident loop point asset is missing";
+            return;
+        }
+
+        _residentLoopPointVoice = service.PlaySound(_residentLoopPoint, _game?.GameManager.CurrentWorld);
+        _lastAction = _residentLoopPointVoice.IsValid
+            ? "resident loop point playing"
+            : "resident loop point refused (no voice left)";
     }
 
     private void CrossfadeMusic(AudioService service)

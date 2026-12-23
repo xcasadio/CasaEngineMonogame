@@ -95,7 +95,7 @@ AudioService ─▶ SoftwareAudioBackend         callback of the callback buffer
   for another setting, name your own file with `ALSOFT_CONF`. Windows grants the
   final size in shared mode. With this backend, MonoGame audio is never initialised.
 - **Semantics**: linear volume [0, 1]; pitch in octaves (±1), applied as 2^pitch; looping
-  of the whole clip. A mono clip is panned with **constant power** (−3 dB at the centre), a stereo
+  of the whole clip, or of its loop region (§3). A mono clip is panned with **constant power** (−3 dB at the centre), a stereo
   clip by **balance**; a stereo voice (music, `PlayClipStereo`) is rendered exactly,
   left to left and right to right. This is an audible change from the MonoGame backend,
   which rotates the OpenAL position of the source. A spatial sound (§5 quater) replaces the pan
@@ -356,7 +356,7 @@ above.
 | `reference_distance` / `max_distance` / `rolloff_factor` | 1 / unlimited / 1 | settings of the model, in world units |
 | `doppler_factor` | 0 | 0 = Doppler off |
 | `parameter_bindings` | none | bindings of game parameters to volume or pitch (§5 quater), at most eight |
-| `loop_start_sample` | 0 | integer, in frames (one sample per channel) from the first audio byte: the frame a looped streamed track returns to at the end of its data; 0 = the start of the file (§5) |
+| `loop_start_sample` | 0 | integer, in frames (one sample per channel) from the first frame of the file: the frame a looped sound, streamed or resident, returns to at the end of its data; 0 = the start of the file |
 
 The ranges are **relative** to the played value: the factor multiplies the volume, the offset
 is added to the pitch. The draw is uniform; an inverted range is sorted at the draw, a
@@ -372,17 +372,21 @@ name and returns null: the whole sound is lost (D2 of [the review](../audits/ret
 `bus_name`, `volume_override`, `pitch_override` and `is_looped_override` (D2 and D13 of the review). An asset marked streaming is refused by `PlaySound` (throttled log, `AudioVoiceHandle.None`): it is played by
 `MusicPlayer.Play` (§5), which applies neither variations, nor priority, nor exclusion group.
 
-**Loop point** (`loop_start_sample`, ADR-0074). `SoundAsset.LoopStartSample` is a `long`, read as an exact JSON integer
+**Loop point** (`loop_start_sample`, ADR-0074, ADR-0410). `SoundAsset.LoopStartSample` is a `long`, read as an exact JSON integer
 (not through a float: 16 777 217 stays 16 777 217); a negative value becomes 0; a token of another
 type (text, decimal number, boolean) keeps 0 with a warning that names the asset and the key. The key is written
-only at a non-zero value, right after `is_streaming`. It is used only by a sound that is both looped and streamed: a
-resident sound ignores it. The inspector has no row for this field (its numeric field is a float): set it in
-the `.sound` file; the preview copy of the inspector keeps it.
+only at a non-zero value, right after `is_streaming`. It is used by every looped sound: the file plays once, then the part
+from this frame to the end of the file repeats. For a resident sound, `PlaySound` sets it once the file is drawn and the
+overrides are applied: a loop asked by the call uses it too, and with variation files it applies to the drawn file. A
+value at or past the end of the file warns with the name of the sound (one warning at most every 5 s, all sounds together), and the whole file loops. The frames are those of
+the file, so neither the pitch nor the frame rate of the game moves the seam. **The MonoGame backend cannot loop a part of
+a resident sound**: it repeats the whole file and says so once in the log. In the inspector it
+is the row **Loop start**, in samples, enabled for a looped sound; the preview uses it.
 
 In the editor: right-click a folder → **Create Sound**, then double-click to open
 the document (ADR-0307): the tab shows the waveform of the main file and the Play and Stop buttons (preview);
 the parameters are in the Inspector as long as the tab is the active document (file, variation files, volume,
-pitch, variation ranges, priority, exclusion group, loop, bus, spatial mode, model and distances, Doppler,
+pitch, variation ranges, priority, exclusion group, loop, loop start, bus, spatial mode, model and distances, Doppler,
 number of bindings, streaming, with Save and Reload). The list
 of buses offers the four engine buses, then the other buses of the project mixer asset (§2 ter);
 a bus of the `.sound` absent from both shows as "(unknown bus)" and cannot be selected. The waveform
@@ -554,9 +558,9 @@ ADR-0056 wants both (C1 of [the review](../audits/retrodoc-review-audio.md)).
 
 **Loop region and speed (ADR-0056).** `AudioVoiceParameters.WithLoopRegion(start, end)` makes a resident or
 stereo voice loop on `[start, end[` (in frames of the clip, after an optional
-intro); `WithRateMultiplier(r)` (]0, 16]) multiplies the speed, beyond the octave of the pitch.
+intro); `PlaySound` uses it for `loop_start_sample` (§3). `WithRateMultiplier(r)` (]0, 16]) multiplies the speed, beyond the octave of the pitch.
 All the `With*` methods keep them. The MonoGame backend ignores the region (loop of the
-whole clip) and folds the multiplier into its pitch bounded to ±1 octave.
+whole clip, reported once in the log) and folds the multiplier into its pitch bounded to ±1 octave.
 
 Limits of the historical path (see [ADR-0039](../decisions/0039-software-stereo-voices.md)):
 
@@ -786,8 +790,8 @@ Defects found by [the review](../audits/retrodoc-review-audio.md) that touch the
   voices (a stolen voice is lost, it does not resume); no delay or sequence of
   sounds.
 - **Loop point** (§3, §5): one point only, the start of the loop; no end point (the loop starts from the
-  end of the data), no seam fade from the engine (it is baked into the file); a resident sound ignores the key;
-  no inspector row. A looped region shorter than a buffer makes short buffers be submitted, so
+  end of the data), no seam fade from the engine (it is baked into the file); the MonoGame backend loops a resident
+  sound whole. For a stream, a looped region shorter than a buffer makes short buffers be submitted, so
   a queue that is shallower in duration (the extreme case, a point on the last frame, submits buffers of one frame).
 - **Variations**: no anti-repetition of the drawn file; a variation file is loaded at its
   first playback, on the game thread (a hitch is possible for a big file), and stays in
@@ -872,6 +876,7 @@ PSX module) are in [audio-system-design-notes.md](audio-system-design-notes.md).
 | `C` | crossfade to the other track (2 s) |
 | `Q` | loop point (E19.L-a): plays / stops `loop_point_demo.sound`, a 3 s stream at 44.1 kHz whose loop restarts at 1 s (`loop_start_sample` 44 100). To hear: a 440 Hz tone once, then 660 Hz beeps every 0.5 s without end, with no gap or click at the seam; the displayed position goes back from about 3 s to 1 s (it is ahead of the sound by about 2 s, the depth of the queue). The WAV (`CasaEngine.Demos/Content/Audio/loop_point_demo.wav`, 529,260 bytes) is versioned with the demo |
 | `E` | output in stereo or in mono (software backend only): press `B` to hear the left and right beeps come out of both sides |
+| `X` | the same loop point on a resident sound (ADR-0410): plays / stops `loop_point_resident_demo.sound`, the same WAV and the same `loop_start_sample`, not streamed, on the `Sfx` bus. To hear: the same as `Q` on the software backend; on the MonoGame backend the whole file repeats (the tone comes back every 3 s) and the log says so once |
 | `PageUp` / `PageDown` | volume of the `Music` bus |
 | `Up` / `Down` | volume of the `Master` bus |
 | `Left` / `Right` | volume of the `Sfx` bus |
@@ -912,8 +917,10 @@ per second, then `Audio stress done: backend=… seconds=60 underruns=… gc=…
 ## 12. Verification notes
 
 - Code read this session against this page: `AudioService` (constructor, `Update`, `TryCreatePsxSpu`, constants), `AudioSystemComponent`, `AudioBackendSelection`, `IAudioBackend`, `SoftwareAudioBackend`, `SoftwareMixer` (constants, `Render`, `RenderBlock`, `MixBuses`), `OpenAlAudioOutput`, `OpenAlCallbackFeeder`, `StreamingWorker`, `MusicPlayer`, `SoundAsset`, `SoundEmitterComponent`, `AudioListenerComponent`, `ProjectAudioSettings`, the effect constructors. The `.sound` key tables, the bindings, the cutscene actions and the editor sections were not re-read line by line.
-- Build: no code file changed since the builds of both solutions at `8ae432136` (`git diff --stat 8ae432136 HEAD` outside the documentation folders is empty).
+- Build (page as a whole, before the loop start of resident sounds): no code file changed since the builds of both solutions at `8ae432136` (`git diff --stat 8ae432136 HEAD` outside the documentation folders is empty).
 - Tests: `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj --no-build --filter "FullyQualifiedName~CasaEngine.Tests.Audio"`: 1490 passed, 0 failed.
-- Demo: the audio demo was started from a temporary copy of its output folder, once with a screenshot ([the capture](../images/engine/audio-engine-demo-hud.png)) and once in stress mode for 60 s.
+- Demo: the audio demo was started from a temporary copy of its output folder, once with a screenshot and once in stress mode for 60 s. [The capture](../images/engine/audio-engine-demo-hud.png) was taken again with the `X` key line, from the output folder itself.
+- Loop start of resident sounds (2026-12-23): `AudioService.PlaySoundCore` and `ApplyLoopStart` read; `ResidentSoundLoopStartTests` renders the loop on the software backend. In the demo, `X` started a voice on the software backend; on the MonoGame backend it started one too and the log had the warning once.
+- Loop seam of a resident sound: accepted by the author on 2026-12-23 (demo key `X`, and two sounds in the editor).
 - Mono output (2026-12-23, change `add-audio-mono-output`): the code and the offline tests of the fold were checked; the sentence on it in §2 bis, §9 and §11 dates from that change.
-- Manual check missing: what any of this sounds like (levels, clicks, balance, reverb tone, fades, loop seam) and the MonoGame backend in a run.
+- Manual check missing: what the rest sounds like (levels, clicks, balance, reverb tone, fades, loop seam of a stream), on either backend.

@@ -79,7 +79,7 @@ public readonly struct AudioVoiceParameters : IEquatable<AudioVoiceParameters>
     /// region is validated against the clip length when the voice starts: an invalid one (start below 0,
     /// end past the clip, start not below end) falls back to the whole clip with a warning.
     /// </summary>
-    /// <remarks>The MonoGame backend ignores the region and loops the whole clip.</remarks>
+    /// <remarks>The MonoGame backend ignores the region: it loops the whole clip and says so once in the log.</remarks>
     public AudioVoiceParameters WithLoopRegion(int startFrame, int endFrame) => new(Volume, Pan, Pitch, IsLooped, true, startFrame, endFrame, RateMultiplier);
 
     /// <summary>Removes the loop region: a looped voice loops the whole clip.</summary>

@@ -37,6 +37,7 @@ public sealed class MonoGameAudioBackend : IAudioBackend
 
     private int _freeSlotCount;
     private int _activeVoiceCount;
+    private bool _ignoredLoopRegionReported;
     private bool _isDisposed;
 
     public MonoGameAudioBackend(int voiceCapacity = DefaultVoiceCapacity)
@@ -138,9 +139,24 @@ public sealed class MonoGameAudioBackend : IAudioBackend
             return AudioVoiceHandle.None;
         }
 
+        if (!_ignoredLoopRegionReported && IgnoresLoopRegion(parameters, (clip as PcmAudioClip)?.FrameCount ?? 0))
+        {
+            _ignoredLoopRegionReported = true;
+            Logs.WriteWarning("Audio: the MonoGame backend cannot loop a part of a sound, it loops the whole sound instead (use the software backend).");
+        }
+
         slot.InUse = true;
         _activeVoiceCount++;
         return new AudioVoiceHandle(slotIndex, slot.Generation);
+    }
+
+    /// <summary>True when a looped voice asks for less than its whole clip, which SoundEffectInstance cannot loop.</summary>
+    /// <param name="frameCount">Frames of the clip, or 0 when they are not known.</param>
+    internal static bool IgnoresLoopRegion(in AudioVoiceParameters parameters, int frameCount)
+    {
+        return parameters.IsLooped
+               && parameters.HasLoopRegion
+               && (parameters.LoopStartFrame != 0 || parameters.LoopEndFrame != frameCount);
     }
 
     public void SetParameters(AudioVoiceHandle voice, in AudioVoiceParameters parameters)

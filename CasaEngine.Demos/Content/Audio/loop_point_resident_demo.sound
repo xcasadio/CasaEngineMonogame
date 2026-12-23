@@ -1,0 +1,11 @@
+{
+  "id": "6d1f3c52-8e0b-4f7a-9c35-a47e20b9d816",
+  "name": "loop_point_resident_demo",
+  "audio_file_asset_id": "01eae917-23f7-491a-ba55-2851b05916f3",
+  "volume": 0.8,
+  "pitch": 0.0,
+  "is_looped": true,
+  "bus_name": "Sfx",
+  "is_streaming": false,
+  "loop_start_sample": 44100
+}
