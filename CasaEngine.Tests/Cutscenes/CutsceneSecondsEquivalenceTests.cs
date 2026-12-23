@@ -47,19 +47,20 @@ public sealed class CutsceneSecondsEquivalenceTests
     }
 
     /// <summary>
-    /// Above the bound of <see cref="CutsceneDirector.StepsFor"/> for its rate (25 613 steps at 25 and 50 per second), a Wait
-    /// lasts one step more than the removed WaitFrames did (25 614 steps), upgraded or written by hand alike, until the exact
-    /// steps of T1.4.
+    /// Above the bound that <see cref="CutsceneDirector.StepsFor"/> had before the tolerance of ADR-0392 D7 (25 613 steps at
+    /// 25 and 50 per second, where a Wait lasted one step more), a Wait of 25 614 steps lasts 25 614 steps at every rate, as
+    /// the removed WaitFrames did, upgraded or written by hand alike.
     /// </summary>
     [Theory]
-    [InlineData(15, 25614)]
-    [InlineData(24, 25614)]
-    [InlineData(25, 25615)]
-    [InlineData(30, 25614)]
-    [InlineData(50, 25615)]
-    [InlineData(60, 25614)]
-    public void OnADrivenDirector_AWaitOf25614Steps_EndsOnTheStepOfItsRate(int rate, long eventStep)
+    [InlineData(15)]
+    [InlineData(24)]
+    [InlineData(25)]
+    [InlineData(30)]
+    [InlineData(50)]
+    [InlineData(60)]
+    public void OnADrivenDirector_AWaitOf25614Steps_Lasts25614StepsAtEveryRate(int rate)
     {
+        const long eventStep = 25614;
         CutsceneAsset upgraded = Load(Version1(rate, "{ \"type\": \"WaitFrames\", \"frames\": 25614 }"));
         CutsceneAsset written = Load(Version2($"{{ \"type\": \"Wait\", \"seconds\": {Seconds(25614, rate)} }}"));
 

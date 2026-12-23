@@ -176,14 +176,22 @@ public sealed class CutsceneDirector
     }
 
     /// <summary>
-    /// The steps a positive duration lasts on a game-driven clock (ADR-0304 P2): the first step at which the elapsed time
-    /// reaches it, within a thousandth of a step, and at least one, as a positive wait of the world lasts at least one update.
+    /// The steps a positive duration lasts on a game-driven clock (ADR-0304 P2, amended by ADR-0392): the first step at which
+    /// the elapsed time reaches it, within a thousandth of a step plus the rounding of the float that stores it (2^-22 of the
+    /// steps), and at least one, as a positive wait of the world lasts at least one update. A duration of N steps stored as the
+    /// float N / R gives back N steps up to 3 000 000 steps at every rate; above, it can give one step fewer, and above
+    /// 2^23 steps a float no longer tells two steps apart.
     /// </summary>
     internal int StepsFor(double seconds)
     {
-        double steps = Math.Ceiling(seconds * StepsPerSecond - 0.001);
+        double exact = seconds * StepsPerSecond;
+        double steps = Math.Ceiling(exact - (StepTolerance + (exact * FloatRoundingOfSteps)));
         return steps < 1d ? 1 : steps >= int.MaxValue ? int.MaxValue : (int)steps;
     }
+
+    // A thousandth of a step, and the relative rounding of a duration stored as a float (four times its half ulp, 2^-24).
+    private const double StepTolerance = 0.001;
+    private const double FloatRoundingOfSteps = 1d / (1 << 22);
 
     /// <summary>
     /// The coroutine manager the plays of this director run on: the world's, or its own for a game-driven clock (ADR-0304).

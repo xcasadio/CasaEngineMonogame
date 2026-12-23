@@ -5,26 +5,27 @@ using World = CasaEngine.Framework.Scene.World.World;
 namespace CasaEngine.Tests.Cutscenes;
 
 /// <summary>
-/// Characterization of <see cref="CutsceneDirector.StepsFor"/> before the seconds-only durations: a duration of N steps written
-/// as the float N / R gives back N steps up to a bound that depends on the rate, and one step more just above it, because the
-/// tolerance of a thousandth of a step is smaller than the rounding of the float at that size. These are the values of today;
-/// the tolerance of the seconds-only durations moves the bound to 3 000 000 steps.
+/// <see cref="CutsceneDirector.StepsFor"/> with the tolerance of the seconds-only durations (ADR-0392 D7): a duration of N steps
+/// written as the float N / R gives back N steps up to 3 000 000 steps at every rate, and up to a measured bound that depends
+/// on the rate; just above that bound it can give one step fewer, never more. Before, the bound was 25 613 steps at 25 and 50
+/// per second, and one step more just above it.
 /// </summary>
 public sealed class StepsForPrecisionTests
 {
     [Theory]
-    [InlineData(15, 30727)]
-    [InlineData(24, 49152)]
-    [InlineData(25, 25613)]
-    [InlineData(30, 30727)]
-    [InlineData(50, 25613)]
-    [InlineData(60, 30727)]
-    public void AFloatDurationOfNSteps_GivesNSteps_UpToTheBoundOfItsRate_AndOneMoreJustAbove(int rate, int lastExact)
+    [InlineData(15, 3731367)]
+    [InlineData(24, 3665821)]
+    [InlineData(25, 3403682)]
+    [InlineData(30, 3731367)]
+    [InlineData(50, 3403682)]
+    [InlineData(60, 3731367)]
+    public void AFloatDurationOfNSteps_GivesNSteps_UpToTheBoundOfItsRate_AndOneFewerJustAbove(int rate, int lastExact)
     {
         CutsceneDirector director = new World().RuntimeSystems.CreateCutsceneDirector(rate);
 
+        Assert.Equal(3000000, director.StepsFor(FloatSeconds(3000000, rate)));
         Assert.Equal(lastExact, director.StepsFor(FloatSeconds(lastExact, rate)));
-        Assert.Equal(lastExact + 2, director.StepsFor(FloatSeconds(lastExact + 1, rate)));
+        Assert.Equal(lastExact, director.StepsFor(FloatSeconds(lastExact + 1, rate)));
     }
 
     [Theory]
@@ -34,14 +35,42 @@ public sealed class StepsForPrecisionTests
     [InlineData(30)]
     [InlineData(50)]
     [InlineData(60)]
-    public void EveryFloatDurationBelowTheSmallestBound_GivesItsSteps(int rate)
+    public void EveryFloatDurationUpToThreeMillionSteps_GivesItsSteps(int rate)
     {
         CutsceneDirector director = new World().RuntimeSystems.CreateCutsceneDirector(rate);
 
-        for (int steps = 1; steps <= 25613; steps++)
+        for (int steps = 1; steps <= 3000000; steps++)
         {
-            Assert.Equal(steps, director.StepsFor(FloatSeconds(steps, rate)));
+            int actual = director.StepsFor(FloatSeconds(steps, rate));
+            if (actual != steps)
+            {
+                Assert.Fail($"{steps} steps at {rate} per second gave {actual}.");
+            }
         }
+    }
+
+    [Theory]
+    [InlineData(15)]
+    [InlineData(60)]
+    public void ADoubleDurationOfNSteps_GivesNSteps(int rate)
+    {
+        CutsceneDirector director = new World().RuntimeSystems.CreateCutsceneDirector(rate);
+
+        Assert.Equal(1, director.StepsFor(1d / rate));
+        Assert.Equal(10, director.StepsFor(10d / rate));
+        Assert.Equal(25614, director.StepsFor(25614d / rate));
+        Assert.Equal(3000000, director.StepsFor(3000000d / rate));
+    }
+
+    [Theory]
+    [InlineData(15)]
+    [InlineData(60)]
+    public void ADurationJustAboveAStep_LastsTheNextStep(int rate)
+    {
+        CutsceneDirector director = new World().RuntimeSystems.CreateCutsceneDirector(rate);
+
+        Assert.Equal(11, director.StepsFor(10.01d / rate));
+        Assert.Equal(10, director.StepsFor(10.0005d / rate));
     }
 
     [Theory]
