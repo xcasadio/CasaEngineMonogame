@@ -13,8 +13,10 @@ namespace CasaEngine.Framework.Dialogue.Presentation;
 /// <para/>
 /// Markup: <c>[speed=c]…[/speed]</c> types the characters it covers at c characters per second (c above 0), the innermost
 /// attribute winning when two overlap; <c>[pause=s/]</c> holds the reveal s seconds (0 or more) before the character at its
-/// position. Any other attribute is ignored. A value that is not a number, a speed of 0 or less, or a negative pause throws
-/// a <see cref="FormatException"/> that names the attribute and its value.
+/// position. Any other attribute is ignored. A value that is not a number, a speed of 0 or less, or a negative pause makes
+/// the line invalid whatever the speed of the box: <see cref="Validate"/> and <see cref="Reset"/> throw a
+/// <see cref="FormatException"/> that names the attribute and its value, <see cref="TryValidate"/> gives the same message.
+/// <see cref="DialogueService"/> refuses such a line before it changes anything.
 /// <para/>
 /// The count at a time is computed from the bounds of the segments of constant speed, never accumulated, so it depends on
 /// the time only and not on the rate of the updates. <see cref="Reset"/> reuses the buffers of the previous line;
@@ -42,13 +44,18 @@ public sealed class DialogueRevealSchedule
     /// <summary>
     /// Builds the schedule of <paramref name="text"/> typed at <paramref name="charactersPerSecond"/>, with the local speeds
     /// and the pauses of <paramref name="attributes"/> (positions in <paramref name="text"/>). A speed of 0 or less shows
-    /// the whole line at once, and its attributes are then not read.
+    /// the whole line at once. The attributes are validated first, whatever the speed.
     /// </summary>
     /// <exception cref="FormatException">A <c>speed</c> or a <c>pause</c> attribute has an invalid value.</exception>
     public void Reset(string text, IReadOnlyList<DialogueMarkupAttribute> attributes, float charactersPerSecond)
     {
         ArgumentNullException.ThrowIfNull(text);
         ArgumentNullException.ThrowIfNull(attributes);
+
+        if (!TryValidate(text, attributes, out string error))
+        {
+            throw new FormatException(error);
+        }
 
         _segments.Clear();
         CharacterCount = CountCharacters(text);
@@ -58,8 +65,6 @@ public sealed class DialogueRevealSchedule
         {
             return;
         }
-
-        Validate(text, attributes);
 
         double time = 0d;
         int count = 0;
@@ -143,8 +148,30 @@ public sealed class DialogueRevealSchedule
         return count;
     }
 
-    private static void Validate(string text, IReadOnlyList<DialogueMarkupAttribute> attributes)
+    /// <summary>
+    /// Throws when the reveal markup of <paramref name="line"/> is invalid, whatever the speed it would be typed at.
+    /// <see cref="DialogueService"/> calls it before a line changes its state.
+    /// </summary>
+    /// <exception cref="FormatException">A <c>speed</c> or a <c>pause</c> attribute has an invalid value; the message names it and its value.</exception>
+    public static void Validate(DialogueLine line)
     {
+        ArgumentNullException.ThrowIfNull(line);
+
+        if (!TryValidate(line.Text, line.Attributes, out string error))
+        {
+            throw new FormatException(error);
+        }
+    }
+
+    /// <summary>
+    /// False, with a message that names the attribute and its value, when a <c>speed</c> or a <c>pause</c> attribute of the line
+    /// has an invalid value. Allocates only for an invalid line.
+    /// </summary>
+    public static bool TryValidate(string text, IReadOnlyList<DialogueMarkupAttribute> attributes, out string error)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        ArgumentNullException.ThrowIfNull(attributes);
+
         for (int i = 0; i < attributes.Count; i++)
         {
             DialogueMarkupAttribute attribute = attributes[i];
@@ -152,26 +179,30 @@ public sealed class DialogueRevealSchedule
             {
                 if (!TryReadNumber(attribute, SpeedAttributeName, out double speed) || !(speed > 0d) || !double.IsFinite(speed))
                 {
-                    throw InvalidValue(text, attribute, SpeedAttributeName, "a number of characters per second above 0");
+                    error = InvalidValue(text, attribute, SpeedAttributeName, "a number of characters per second above 0");
+                    return false;
                 }
             }
             else if (attribute.Name == PauseAttributeName)
             {
                 if (!TryReadNumber(attribute, PauseAttributeName, out double pause) || !(pause >= 0d) || !double.IsFinite(pause))
                 {
-                    throw InvalidValue(text, attribute, PauseAttributeName, "a number of seconds, 0 or more");
+                    error = InvalidValue(text, attribute, PauseAttributeName, "a number of seconds, 0 or more");
+                    return false;
                 }
             }
         }
+
+        error = null;
+        return true;
     }
 
-    private static FormatException InvalidValue(string text, DialogueMarkupAttribute attribute, string property, string expected)
+    private static string InvalidValue(string text, DialogueMarkupAttribute attribute, string property, string expected)
     {
         string value = attribute.Properties.TryGetValue(property, out object raw)
             ? Convert.ToString(raw, CultureInfo.InvariantCulture)
             : "(none)";
-        return new FormatException(
-            $"Dialogue line \"{text}\": the attribute '{attribute.Name}' at {attribute.Position} has the value '{value}'; it must be {expected}.");
+        return $"Dialogue line \"{text}\": the attribute '{attribute.Name}' at {attribute.Position} has the value '{value}'; it must be {expected}.";
     }
 
     private static bool TryReadNumber(DialogueMarkupAttribute attribute, string property, out double value)

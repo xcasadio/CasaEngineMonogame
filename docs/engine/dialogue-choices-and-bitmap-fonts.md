@@ -232,8 +232,12 @@ if (screen.IsRevealing) screen.CompleteReveal(); else runner.Continue();
   - `[speed=c]…[/speed]` tape les caractères couverts à c caractères par seconde (c > 0) ; l'attribut le plus intérieur
     l'emporte ;
   - `[pause=s/]` suspend la frappe s secondes (s >= 0) avant le caractère à sa position ;
-  - une valeur invalide (pas un nombre, `speed` <= 0, `pause` < 0) refuse la ligne : `DialogueService.ShowLine` lève une
-    `FormatException` qui nomme l'attribut et sa valeur. À vitesse 0, ces attributs ne sont pas lus ;
+  - une valeur invalide (pas un nombre, `speed` <= 0, `pause` < 0) refuse la ligne, quelle que soit la vitesse de la boîte :
+    `DialogueService.ShowLine` et `TryOpen` lèvent une `FormatException` qui nomme l'attribut et sa valeur
+    (`DialogueRevealSchedule.Validate`) avant de changer l'état, la ligne courante ou de lever un événement ; l'erreur
+    atteint donc l'appelant, jamais un abonné. `YarnDialogueRunner` arrête alors le dialogue, comme pour un gestionnaire
+    de commande qui lève. Une boîte servie par un autre présentateur qui ne vérifie pas avertit une fois et montre la ligne
+    entière ;
   - tout autre attribut est ignoré par la frappe.
 - **Fin et saut.** `IsRevealing` dit si des caractères restent cachés ; `CompleteReveal()` les montre tous d'un coup ;
   `RevealCompleted` est levé une fois par ligne, fin atteinte, sautée, ou ligne montrée d'un coup (pas pour une ligne

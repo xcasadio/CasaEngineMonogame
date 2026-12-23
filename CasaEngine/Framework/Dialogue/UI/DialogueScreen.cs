@@ -63,6 +63,7 @@ public sealed class DialogueScreen : XamlUIScreenBase
 
     // The reveal of the current line (ADR-0345): its schedule, reused from line to line, the line it was built for, and the
     // time elapsed since it started, in ticks so that the sum of the frames is exact.
+    private static readonly IReadOnlyList<DialogueMarkupAttribute> NoAttributes = Array.Empty<DialogueMarkupAttribute>();
     private readonly DialogueRevealSchedule _reveal = new();
     private DialogueLine _revealLine;
     private long _revealTicks;
@@ -855,10 +856,20 @@ public sealed class DialogueScreen : XamlUIScreenBase
         DialogueLine line = _presenter.CurrentLine;
         bool isNewLine = !ReferenceEquals(line, _revealLine);
 
-        // Built before the text is set: a line with an invalid speed or pause is refused, not shown (ADR-0345).
+        // DialogueService refuses a line with an invalid speed or pause before it changes anything (ADR-0345). Another
+        // presenter may still hand one over: the box then warns once and shows the line whole, since a subscriber that threw
+        // would leave that presenter half changed.
         if (isNewLine)
         {
-            _reveal.Reset(line.Text, line.Attributes, _charactersPerSecond);
+            if (DialogueRevealSchedule.TryValidate(line.Text, line.Attributes, out string error))
+            {
+                _reveal.Reset(line.Text, line.Attributes, _charactersPerSecond);
+            }
+            else
+            {
+                Logs.WriteWarning($"DialogueScreen: {error} The line is shown whole.");
+                _reveal.Reset(line.Text, NoAttributes, 0f);
+            }
         }
 
         if (_lineText != null)

@@ -1,3 +1,4 @@
+using CasaEngine.Framework.Dialogue.Presentation;
 using CasaEngine.Framework.Dialogue.Runtime;
 using CasaEngine.Framework.Dialogue.UI;
 using CasaEngine.Framework.Dialogue.Yarn;
@@ -137,15 +138,41 @@ public sealed class DialogueScreenRevealTests
         Assert.Equal(0, screen.VisibleCharacterLimitForTests);
     }
 
-    [Fact]
-    public void AnInvalidSpeed_RefusesTheLine()
+    [Theory]
+    [InlineData(0f)]
+    [InlineData(30f)]
+    public void AnInvalidSpeed_IsRefusedBeforeTheBoxSeesIt_WhateverTheSpeedOfTheBox(float charactersPerSecond)
     {
-        Open(30f);
+        var screen = Open(charactersPerSecond);
+        var first = new DialogueLine(ThirtyCharacters);
+        _service.ShowLine(first);
+        screen.CompleteReveal();
 
         var error = Assert.Throws<FormatException>(() => _service.ShowLine(YarnLineTextParser.Parse("[speed=0]abc[/speed]")));
 
         Assert.Contains("'speed'", error.Message);
         Assert.Contains("'0'", error.Message);
+        Assert.Same(first, _service.CurrentLine);
+        Assert.False(screen.IsRevealing);
+        Assert.Null(screen.VisibleCharacterLimitForTests);
+    }
+
+    [Fact]
+    public void AnInvalidLineFromAnotherPresenter_IsShownWhole_WithoutThrowing()
+    {
+        var presenter = new UncheckedPresenter();
+        var screen = new DialogueScreen(presenter, static () => { }) { CharactersPerSecond = 30f };
+        screen.BuildWindow(_desktop);
+        _desktop.Windows.Add(screen.WindowForTests);
+        screen.Show();
+        int completed = 0;
+        screen.RevealCompleted += (_, _) => completed++;
+
+        presenter.Present(YarnLineTextParser.Parse("[speed=0]abc[/speed]"));
+
+        Assert.False(screen.IsRevealing);
+        Assert.Null(screen.VisibleCharacterLimitForTests);
+        Assert.Equal(1, completed);
     }
 
     [Fact]
@@ -221,5 +248,39 @@ public sealed class DialogueScreenRevealTests
         {
             Advance(screen, TimeSpan.FromSeconds(seconds));
         }
+    }
+
+    /// <summary>A presenter that shows any line, checked or not, as a game's own presenter may.</summary>
+    private sealed class UncheckedPresenter : IDialoguePresenter
+    {
+        public DialogueRuntimeState State { get; private set; } = DialogueRuntimeState.Closed;
+        public DialogueLine CurrentLine { get; private set; } = DialogueLine.Empty;
+        public bool IsOpen => State != DialogueRuntimeState.Closed;
+        public IReadOnlyList<string> Choices => Array.Empty<string>();
+        public bool HasChoices => false;
+
+        public event EventHandler<DialoguePresentationChangedEventArgs> PresentationChanged;
+
+        public event EventHandler<DialogueChoiceSelectedEventArgs> ChoiceSelected { add { } remove { } }
+
+        public void Present(DialogueLine line)
+        {
+            DialogueRuntimeState previous = State;
+            State = DialogueRuntimeState.Open;
+            CurrentLine = line;
+            PresentationChanged?.Invoke(this, new DialoguePresentationChangedEventArgs(previous, State, line));
+        }
+
+        public bool ShowLine(DialogueLine line)
+        {
+            Present(line);
+            return true;
+        }
+
+        public bool ShowChoices(IReadOnlyList<string> labels) => throw new NotSupportedException();
+
+        public bool SelectChoice(int index) => throw new NotSupportedException();
+
+        public bool Close() => throw new NotSupportedException();
     }
 }

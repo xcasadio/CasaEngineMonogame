@@ -91,11 +91,16 @@ public sealed class DialogueRevealScheduleTests
     }
 
     [Fact]
-    public void AtASpeedOfZero_InvalidAttributesAreNotRead()
+    public void AtASpeedOfZero_AnInvalidValueIsStillRefused()
     {
-        var schedule = Build("[speed=0]abc[/speed]", 0f);
+        DialogueLine line = YarnLineTextParser.Parse("[speed=0]abc[/speed]");
 
-        Assert.Equal(3, schedule.VisibleCharactersAt(0d));
+        Assert.Throws<FormatException>(() => new DialogueRevealSchedule().Reset(line.Text, line.Attributes, 0f));
+        Assert.Throws<FormatException>(() => DialogueRevealSchedule.Validate(line));
+        Assert.False(DialogueRevealSchedule.TryValidate(line.Text, line.Attributes, out string error));
+        Assert.Contains("'speed'", error);
+        Assert.True(DialogueRevealSchedule.TryValidate("abc", Array.Empty<DialogueMarkupAttribute>(), out string none));
+        Assert.Null(none);
     }
 
     [Fact]

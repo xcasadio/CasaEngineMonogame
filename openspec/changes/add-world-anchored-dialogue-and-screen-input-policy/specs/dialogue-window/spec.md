@@ -49,8 +49,8 @@ Un attribut `speed` de la ligne, de valeur c strictement positive en caractères
 
 #### Scenario: Vitesse invalide
 
-- **WHEN** un attribut `speed` vaut 0, est négatif ou n'est pas un nombre
-- **THEN** la ligne est refusée avec une erreur qui nomme l'attribut et sa valeur
+- **WHEN** un attribut `speed` vaut 0, est négatif ou n'est pas un nombre, quelle que soit la vitesse de la boîte
+- **THEN** la ligne est refusée avec une erreur qui nomme l'attribut et sa valeur, levée vers l'appelant qui montre la ligne avant que l'état du dialogue, sa ligne courante ou un événement ne change
 
 ### Requirement: Pause par balisage
 

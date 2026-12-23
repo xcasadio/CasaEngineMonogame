@@ -1,4 +1,5 @@
 using CasaEngine.Framework.Dialogue.Runtime;
+using CasaEngine.Framework.Dialogue.Yarn;
 using Xunit;
 
 namespace CasaEngine.Tests.Dialogue;
@@ -106,5 +107,41 @@ public sealed class DialogueServiceTests
         service.Close();
 
         Assert.Equal(3, eventCount);
+    }
+
+    [Theory]
+    [InlineData("[speed=0]abc[/speed]")]
+    [InlineData("ab[pause=-1/]cd")]
+    public void ShowLine_InvalidRevealMarkup_IsRefusedBeforeAnythingChanges(string raw)
+    {
+        var service = new DialogueService();
+        var first = new DialogueLine("First.");
+        service.TryOpen(first);
+        int events = 0;
+        service.StateChanged += (_, _) => events++;
+        service.PresentationChanged += (_, _) => events++;
+
+        FormatException error = Assert.Throws<FormatException>(() => service.ShowLine(YarnLineTextParser.Parse(raw)));
+
+        Assert.Contains(raw.Contains("pause") ? "'pause'" : "'speed'", error.Message);
+        Assert.Same(first, service.CurrentLine);
+        Assert.Equal(DialogueRuntimeState.Open, service.State);
+        Assert.Equal(0, events);
+    }
+
+    [Fact]
+    public void TryOpen_InvalidRevealMarkup_IsRefusedAndTheDialogueStaysClosed()
+    {
+        var service = new DialogueService();
+        int events = 0;
+        service.StateChanged += (_, _) => events++;
+        service.PresentationChanged += (_, _) => events++;
+
+        Assert.Throws<FormatException>(() => service.TryOpen(YarnLineTextParser.Parse("[speed=fast]abc[/speed]")));
+        Assert.Throws<FormatException>(() => service.ShowLine(YarnLineTextParser.Parse("[speed=fast]abc[/speed]")));
+
+        Assert.False(service.IsOpen);
+        Assert.True(service.CurrentLine.IsEmpty);
+        Assert.Equal(0, events);
     }
 }
