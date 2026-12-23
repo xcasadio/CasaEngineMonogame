@@ -33,7 +33,8 @@ Builds : `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Edit
 
 ## 4. Éditeur
 
-- [ ] ⏳ 4.1 Créer le document d'édition : création depuis le navigateur d'assets, liste des directions, erreurs, annulation. Validation : tests des commandes d'édition et de l'enregistrement ; build éditeur.
+- [x] ✅ 4.1 Créer le document d'édition : création depuis le navigateur d'assets, liste des directions, erreurs, annulation. Validation : tests des commandes d'édition et de l'enregistrement ; build éditeur.
+  - Fait. `DirectionalAnimation2dAssetInspectorPanel` : liste des directions (ajout, ordre, retrait, angle, animation, miroir) dans l'inspecteur, erreurs du jeu dans l'onglet et dans l'inspecteur, chaque commande étant une entrée de l'historique. Un jeu refusé par le moteur s'enregistre quand même, avec un avertissement, pour pouvoir le construire en plusieurs fois. Une direction ajoutée prend le milieu du plus grand écart entre les angles. Les points d'entrée de `GameEditor` sont dans `GameEditor.DirectionalAnimation2d.cs`. Le projet de tests, qui référence l'éditeur, se construit sans erreur ; 17 tests ciblés verts ; contrôle négatif : erreurs non rafraîchies, filtre des animations, angle proposé et restauration d'un instantané faussés, 11 tests rouges.
 - [ ] ⏳ 4.2 Ajouter l'aperçu animé avec curseur d'angle, et le choix des jeux dans l'inspecteur du composant. Validation : tests du changement d'angle sans retour au début ; contrôle visuel noté. La tâche reste 🧪 tant que l'auteur ne l'a pas vu.
 
 ## 5. Sample et documentation
