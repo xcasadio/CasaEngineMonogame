@@ -2,7 +2,7 @@
 
 ## Context
 
-Motivation, questions et comparaison avec les autres moteurs : `proposal.md`. Exigences : `specs/character-flying-movement/spec.md`. Tout a été lu dans le code au commit `658c11f71`, sans build ni test.
+Motivation, décisions de l'auteur et comparaison avec les autres moteurs : `proposal.md`. Exigences : `specs/character-flying-movement/spec.md`. Tout a été lu dans le code au commit `658c11f71`, sans build ni test.
 
 `C` désigne `CasaEngine/Framework/Scene/Entities/Components/CharacterControllerComponent.cs`.
 
@@ -29,7 +29,7 @@ Simulation Python, sans le moteur. Accélération : vitesse 746, 0,23 s, distanc
 | 60 | 293,4 | 287,2 | 749,8 | 360,1 |
 | 144 | 289,8 | 287,2 | 749,8 | 351,5 |
 
-La dernière colonne montre la limite du calcul exact : si le jeu change la direction à chaque image, le résultat dépend du nombre d'images. Il faut un pas fixe.
+La dernière colonne montre la limite du calcul exact : si le jeu change la direction à chaque image, le résultat dépend du nombre d'images. Il faut un pas fixe. Il en va de même pour une courbe faite avec l'intention.
 
 ### Probable ou inconnu
 
@@ -76,7 +76,6 @@ Nouvelle énumération `CharacterMovementMode { Walking = 0, Flying = 1 }`, prop
 | `SetMoveIntent(Vector3)`, avec ou sans source | Intention dans le monde. En marche, partie horizontale seulement. |
 | `WorldMoveIntent` | Intention 3D courante. `MoveIntent` en reste la partie horizontale. |
 | `RequestDash(Vector3)` | Esquive 3D. Sans direction : l'intention, puis la vitesse. En marche, partie horizontale. |
-| `SetDashDirection(Vector3)` | Change la direction pendant une esquive en vol ; rend `false` sinon. |
 | `CancelDash()` | Termine l'esquive en vol, avec vitesse de sortie et délai de reprise ; rend `false` sinon. |
 | `Stop()` | Existe. Arrêt immédiat, sans changer de mode. |
 
@@ -108,7 +107,9 @@ Une seule vitesse de sortie couvre l'arrêt net (0), la sortie limitée et l'él
 
 La position finale est donc la même, quel que soit le découpage, tant que les ordres sont constants et sans contact.
 
-**Pour des ordres recalculés en continu**, comme l'esquive de côté, le jeu règle `FixedTimeStep` et donne ses ordres dans `BeforeStep`. C'est l'équivalent de `FixedUpdate` ou de `_physics_process`. Le guide l'explique, avec l'interpolation d'affichage. Le moteur n'impose pas ce réglage : il change tout le monde, marche comprise.
+**Pour des ordres recalculés en continu**, comme une trajectoire courbe autour d'une cible, le jeu règle `FixedTimeStep` et donne ses ordres dans `BeforeStep`. C'est l'équivalent de `FixedUpdate` ou de `_physics_process`. Le guide l'explique, avec l'interpolation d'affichage. Le moteur n'impose pas ce réglage : il change tout le monde, marche comprise.
+
+Une courbe rapide n'est pas une esquive : le jeu monte `MaxFlyingSpeed` et `FlyingAcceleration`, puis tourne l'intention à chaque pas.
 
 *Écarté :* des sous-pas cachés dans le vol. Le jeu ne pourrait pas changer sa direction entre eux.
 
@@ -121,13 +122,13 @@ Elle réutilise `Sweep`, `Slide` et le volume de `GetSweepShape`, avec deux diff
 
 Après un contact, la vitesse perd sa partie dirigée vers chaque surface touchée. Dans une arête, elle suit l'arête ; dans un coin, elle est nulle. Elle n'est pas recalculée en divisant par le temps.
 
-La sonde d'obstacles est consultée axe par axe, à l'horizontale, comme en marche. Le champ de collision n'est pas lu (question 2). `Move(Vector3)` emprunte aussi cette boucle en vol.
+La sonde d'obstacles est consultée axe par axe, à l'horizontale, comme en marche. Le champ de collision n'est pas lu (décision 2 de l'auteur). `Move(Vector3)` emprunte aussi cette boucle en vol.
 
 *Écarté :* modifier `MoveWithCollisions`. Les autres projets dépendent de son comportement exact, défauts compris.
 
 ### 7. Un corps non vertical et loin du sol
 
-- **Volume** : l'orientation reste fixe (question 3). Le modèle s'incline sur un composant enfant, ou sur l'entité sans effet sur les collisions.
+- **Volume** : l'orientation reste fixe (décision 3 de l'auteur). Le modèle s'incline sur un composant enfant, ou sur l'entité sans effet sur les collisions.
 - **Capsule** : elle est toujours allongée sur l'axe Y du monde, même si Z est vers le haut. C'est une limite existante. Une boîte convient mieux à un corps long ou à un monde en Z.
 - **Centre du volume** : le balayage part de la racine, sans le décalage de la fixture. Limite existante, conservée et documentée.
 - **Sol** : il est une surface comme une autre. Le jeu peut lire la normale du contact et décider de se poser.
@@ -146,7 +147,7 @@ Le moteur ne décide pas de ce que « bloqué » veut dire. Un recul s'arrête a
 
 ### 10. Éditeur
 
-Nouveau `CharacterControllerComponentEditor`, inscrit dans `ComponentEditorRegistry`, avec les catégories mouvement, vol, esquive, collision et champ (question 4).
+Nouveau `CharacterControllerComponentEditor`, inscrit dans `ComponentEditorRegistry`, avec les catégories mouvement, vol, esquive, collision et champ (décision 4 de l'auteur).
 
 Chaque écriture travaille sur une copie des réglages, la valide, puis l'affecte. Une valeur invalide est refusée : sinon, le monde enregistré ne se rechargerait plus. L'annulation passe par l'historique existant. L'éditeur seul contient ce code ; le runtime n'en dépend pas.
 
@@ -154,7 +155,7 @@ Les commandes distantes de l'éditeur ne voient pas ces réglages, comme aujourd
 
 ### 11. Démo
 
-`FlyingCharacterDemo`, thème Gameplay de `CasaEngine.Demos` : une salle avec murs, plafond et piliers. On y passe de la marche au vol, on monte, on descend, on freine, on s'arrête net, on esquive, et on tourne autour d'un pilier par une esquive courbe. L'écran affiche l'état, la vitesse et la normale du contact. La démo tourne au pas fixe de 1/60 s avec interpolation.
+`FlyingCharacterDemo`, thème Gameplay de `CasaEngine.Demos` : une salle avec murs, plafond et piliers. On y passe de la marche au vol, on monte, on descend, on freine, on s'arrête net, on esquive, et on tourne vite autour d'un pilier : la courbe vient de l'intention, recalculée à chaque pas, avec une vitesse et une accélération élevées. L'écran affiche l'état, la vitesse et la normale du contact. La démo tourne au pas fixe de 1/60 s avec interpolation.
 
 ### 12. Un ADR
 

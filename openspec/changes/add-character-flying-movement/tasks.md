@@ -2,7 +2,7 @@
 
 Chaque tâche est un commit qui inclut la mise à jour de ce fichier. Statuts : ⏳ Todo, 🚧 In progress, 🧪 Needs testing, ✅ Done (case cochée), ⚠️ Blocked (question écrite sous la tâche, arrêt).
 
-**Aucune tâche ne commence avant l'accord de l'auteur et ses réponses aux questions de `proposal.md`.** Une réponse B modifie d'abord la spec et le design.
+Plan approuvé par l'auteur le 2026-12-23 ; ses réponses sont dans `proposal.md`.
 
 Branche dédiée créée depuis `main`. Builds : `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Editor.MonoGame.sln`. Tests ciblés : `dotnet test CasaEngine.Tests/CasaEngine.Tests.csproj --filter "FullyQualifiedName~CharacterController|FullyQualifiedName~CharacterMotion"`, plus le filtre de la tâche. Les tests existants ne sont pas modifiés.
 
@@ -12,8 +12,8 @@ Branche dédiée créée depuis `main`. Builds : `dotnet build CasaEngine.MonoGa
   - Commit : `feat(character): add the movement mode and the flying settings`
 - [ ] ⏳ 1.2 Ajouter l'intention 3D, l'accélération exacte, les deux arrêts, l'état `Flying` et les transitions (décisions 2, 3, 5 et 9). Mettre à jour `character-motion.md` et `character-controller-features.md`. Validation : nouveau `CharacterControllerFlyingTests.cs`, qui couvre les scénarios de mode, d'intention, d'accélération et d'arrêt, l'égalité à 30, 60 et 144 mises à jour par seconde, et l'absence d'allocation ; tests ciblés et build verts.
   - Commit : `feat(character): fly with a three-dimensional intent`
-- [ ] ⏳ 1.3 Ajouter l'esquive 3D, son changement de direction, son annulation et sa vitesse de sortie (décisions 3 à 5). Mettre à jour les mêmes guides. Validation : tests des scénarios d'esquive, de la fin au milieu d'une mise à jour, de la même distance aux trois cadences, et d'une esquive courbe identique au pas fixe ; tests existants de l'esquive au sol verts.
-  - Commit : `feat(character): dash and steer the dash while flying`
+- [ ] ⏳ 1.3 Ajouter l'esquive 3D à direction fixe, son annulation et sa vitesse de sortie (décisions 3 à 5). Mettre à jour les mêmes guides. Validation : tests des scénarios d'esquive, de la fin au milieu d'une mise à jour, de la même distance aux trois cadences, et d'une trajectoire courbe faite par l'intention, identique au pas fixe ; tests existants de l'esquive au sol verts.
+  - Commit : `feat(character): dash in three dimensions while flying`
 
 ## 2. Collisions et état
 

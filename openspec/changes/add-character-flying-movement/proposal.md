@@ -8,28 +8,20 @@ Le besoin vient de `add-battle-flight` (dépôt dbz-legends-decomp, décisions 3
 
 Règle de l'auteur : « il faut implémenter le jeu et les features comme si on le faisait dans un moteur de jeu moderne (Unity, Unreal, Godot). On ne recrée pas le fonctionnement de la PSX, on ne rajoute pas au moteur d'exception de feature qui ne soit pas "moderne", et on ne contourne pas les features du moteur dans la DLL gameplay. »
 
-## Questions pour l'auteur
+## Décisions de l'auteur
 
-Le plan est écrit avec l'option A de chaque question.
+L'auteur a approuvé le plan le 2026-12-23, avec ces réponses :
 
-1. **L'esquive orientable entre-t-elle dans le moteur ?** Changer sa direction pendant le mouvement n'a été trouvé tel quel dans aucune des trois documentations. Le plus proche est, dans Unreal, un déplacement forcé qui suit un acteur mobile.
-   - A (recommandée) : oui. L'esquive existe déjà dans CasaEngine : on lui donne une troisième dimension et une méthode pour changer sa direction.
-   - B : non. Le moteur a une esquive 3D à direction fixe, et le jeu réalise l'esquive de côté avec une vitesse maximale et une accélération élevées pendant 0,752 s.
-2. **Que fait le vol dans un monde qui a un champ de collision (`World.CollisionField`) ?** Ce champ ne donne que la hauteur du sol. Ses règles actuelles bloqueraient un personnage au-dessus du vide.
-   - A (recommandée) : le vol l'ignore et ne rencontre que les volumes physiques et la sonde d'obstacles du jeu. Un message unique le dit dans le journal. DBZ n'a besoin que de volumes.
-   - B : le champ sert aussi de sol au vol. C'est une règle de plus à concevoir et à tester.
-3. **Le volume de collision s'incline-t-il avec le corps ?**
-   - A (recommandée) : non. Il garde son orientation, comme aujourd'hui ; seul le modèle visuel s'incline. Unity étire sa capsule sur l'axe Y, et Unreal décrit son personnage comme vertical.
-   - B : oui, le volume suit la rotation de l'entité. C'est plus juste pour un corps long, mais tourner contre un mur peut le faire entrer dedans, et le contrôleur ne sait pas en ressortir.
-4. **Que montre l'Inspecteur ?** Aujourd'hui, il n'affiche aucun réglage du contrôleur : on les écrit à la main dans le fichier.
-   - A (recommandée) : une section avec tous les réglages, vol compris. L'effort est presque le même que pour le vol seul.
-   - B : seulement le mode et les réglages de vol.
+1. **Esquive** : en trois dimensions, à direction fixe. La direction ne change pas en cours de route, car aucune des trois documentations ne le montre. Un jeu qui veut une courbe la fait avec l'intention, une vitesse maximale et une accélération élevées.
+2. **Champ de collision (`World.CollisionField`)** : le vol l'ignore et ne rencontre que les volumes physiques et la sonde d'obstacles du jeu. Un message unique le dit dans le journal.
+3. **Volume de collision** : il garde son orientation ; seul le modèle visuel s'incline.
+4. **Inspecteur** : une section montre tous les réglages du contrôleur, vol compris.
 
 ## What Changes
 
 - **Un mode de déplacement**, `Walking` (défaut) ou `Flying`, choisi dans le fichier ou changé en jeu.
 - **Une intention en trois dimensions**, avec vitesse maximale, accélération et freinage propres au vol. Ni gravité, ni accroche au sol, ni marche d'escalier.
-- **Une esquive en trois dimensions**, avec les réglages d'esquive existants, une direction modifiable en cours de route, une annulation et une vitesse de sortie réglable.
+- **Une esquive en trois dimensions**, avec les réglages d'esquive existants, une direction fixée au départ, une annulation et une vitesse de sortie réglable.
 - **Deux arrêts** : freiné en relâchant l'intention, immédiat avec `Stop()`, qui existe.
 - **Les mêmes volumes, canaux et glissement** que la marche.
 - **Le contact lisible** : la normale de la surface touchée s'ajoute au rapport de contact.
@@ -42,6 +34,7 @@ Rien ne casse : l'API est additive, `Walking` reste le défaut et un fichier exi
 
 ### Hors périmètre
 
+- Une esquive dont la direction change en cours de route (décision 1).
 - La nage (flottaison, courant), l'aérodynamique et l'inclinaison automatique du modèle.
 - `MoveTo`, la navigation et le steering en 3D : en vol, ils restent horizontaux.
 - L'atterrissage automatique : le jeu décide de repasser en `Walking`.

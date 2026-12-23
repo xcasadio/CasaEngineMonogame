@@ -110,24 +110,24 @@ En vol, une esquive SHALL déplacer le personnage dans une direction quelconque,
 - **WHEN** une esquive est demandée pendant une esquive, pendant le délai de reprise ou avec une durée nulle
 - **THEN** elle est refusée et l'appelant le sait
 
-### Requirement: Direction et annulation de l'esquive
+### Requirement: Direction fixe et annulation de l'esquive
 
-Pendant une esquive en vol, l'appelant SHALL pouvoir changer sa direction sans changer sa vitesse ni sa durée restante. Il SHALL aussi pouvoir l'annuler, ce qui applique la vitesse de sortie et lance le délai de reprise.
+La direction d'une esquive en vol SHALL être fixée à son départ : l'intention ne la change pas. L'appelant SHALL pouvoir annuler l'esquive, ce qui applique la vitesse de sortie et lance le délai de reprise.
 
-#### Scenario: Virage
+#### Scenario: Intention pendant une esquive
 
-- **WHEN** la direction passe de +X à +Z à la moitié d'une esquive de 100 unités
-- **THEN** le personnage parcourt 50 unités vers +X, puis 50 vers +Z
-
-#### Scenario: Direction donnée sans esquive
-
-- **WHEN** une direction d'esquive est donnée alors qu'aucune esquive n'est en cours
-- **THEN** rien ne change et l'appelant sait que l'appel est refusé
+- **WHEN** l'intention change pendant une esquive vers +X
+- **THEN** le personnage continue vers +X jusqu'à la fin de l'esquive
 
 #### Scenario: Annulation contre un mur
 
 - **WHEN** le jeu annule l'esquive après avoir lu un contact
 - **THEN** l'esquive est finie et le délai de reprise commence
+
+#### Scenario: Annulation sans esquive
+
+- **WHEN** une annulation est demandée alors qu'aucune esquive n'est en cours
+- **THEN** rien ne change et l'appelant sait que l'appel est refusé
 
 ### Requirement: Collisions et glissement en vol
 
@@ -198,9 +198,9 @@ Pour des ordres constants et sans obstacle, la position SHALL être la même à 
 - **WHEN** le même vol, puis la même esquive, sont joués à 30, 60 et 144 mises à jour par seconde
 - **THEN** les positions aux mêmes instants diffèrent de moins de 0,1 % de la distance parcourue
 
-#### Scenario: Esquive en courbe au pas fixe
+#### Scenario: Trajectoire courbe au pas fixe
 
-- **WHEN** la direction de l'esquive est recalculée à chaque pas fixe, à 30, 60 et 144 images par seconde
+- **WHEN** l'intention est recalculée à chaque pas fixe, à 30, 60 et 144 images par seconde
 - **THEN** les trajectoires sont identiques après le même nombre de pas
 
 #### Scenario: Arrêt contre un mur
