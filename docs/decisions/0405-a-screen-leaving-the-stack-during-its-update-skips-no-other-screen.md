@@ -1,6 +1,6 @@
 # ADR-0405: A screen leaving the stack during its update skips no other screen
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-12-23
 - **Source**: this chantier: OpenSpec change `openspec/changes/fix-screen-stack-removal-during-update/` (`design.md`, decisions 1 and 2), fix approved and launched by the author on 2026-12-23, branch `chantier/screen-stack-removal-during-update`; risk noted in `openspec/changes/add-world-anchored-dialogue-and-screen-input-policy/design.md`. Amends ADR-0082.
 
