@@ -53,7 +53,7 @@ and the removal of a destroyed root entity in `World.Update`. Verified in the co
   through `Attach` then `InitializeWithWorld`.
 - A child removed from an entity of the world is detached; a destroyed child disappears at the next update of the world.
 - A component that no longer has an owner is not told about activation changes. A game that calls
-  `InitializeWithWorld` on a live component to rebuild it (RacingGame) is not affected.
+  `InitializeWithWorld` on a live component to rebuild it (a consuming project) is not affected.
 - An entity put under a parent that is not in a world keeps its detached state until that parent enters one.
 - The editor still calls `ReActivate` before re-entry; it then reaches detached components, which receive nothing
   (planned follow-up: task A7 of the plan). The components' own re-entry safety (physics, sprites) is covered by tasks

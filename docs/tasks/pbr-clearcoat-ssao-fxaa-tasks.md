@@ -2,7 +2,7 @@
 
 > Suite du plan [pbr-rendering-tasks.md](pbr-rendering-tasks.md) (exécuté, non archivé : quatre tâches 🧪 attendent l'auteur).
 > Demande de l'auteur du 2026-11-15 : « établis le plan et exécute-le de manière autonome ».
-> La partie jeu (brancher le PBR dans RacingGame) est hors de ce plan : l'auteur tranche d'abord, cas par cas, les comportements accidentels de l'original.
+> La partie jeu (brancher le PBR dans le projet consommateur) est hors de ce plan : l'auteur tranche d'abord, cas par cas, les comportements accidentels de l'original.
 
 ## Objectif
 
@@ -466,7 +466,7 @@ Points arbitrés par l'agent, à valider par l'auteur :
 
 ## Hors périmètre
 
-- Brancher le PBR dans RacingGame (plan séparé dans le dépôt du jeu, après arbitrage de l'auteur).
+- Brancher le PBR dans le projet consommateur (plan séparé dans le dépôt du jeu, après arbitrage de l'auteur).
 - TAA, MSAA, flou de mouvement, profondeur de champ, exposition automatique.
 - Réflexions d'écran, illumination globale, rendu différé ou clustered.
 - Normal map et textures de vernis, anisotropie, sheen, transmission.

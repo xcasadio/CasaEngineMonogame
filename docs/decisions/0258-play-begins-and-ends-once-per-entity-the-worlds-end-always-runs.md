@@ -47,7 +47,7 @@
   Games touched: RPGDemo (`ScriptEnemySpawner` spawns enemies whose `OnBeginPlay` is empty; the sword's proxy, a child, now
   gets both calls, empty, the begin at its first exit from storage; `ScriptWorld` and `ScriptTitleScreenWorld`: end once,
   unchanged), the consuming project (`WorldProxy.OnEndPlay` still called at the clear; its `EntityScriptProxy` are empty; flagged),
-  RacingGame (no proxy).
+  a consuming project (no proxy).
 - Expected logs: `RemoveEntity` then `World.Update`: `OnEndPlay`, `OnDisable`, then at the removal `Detach`; `Destroy` of a
   child then `World.Update`: the same; `Clear`: the world proxy's `OnEndPlay`, then by entity `OnEndPlay`, `OnDisable`,
   `Detach`; `Destroy` then `ReActivate` before the removal: `OnEndPlay`, `OnDisable`, then `OnEnable`, `OnBeginPlay`.
@@ -90,7 +90,7 @@ Precisions the implementation made, none of which changes a rule above:
 - **Games.** RPGDemo: `ScriptPlayer.OnBeginPlay` still runs once (the player is active at the begin); the sword it adds as a
   child is active when `AddChild` returns, so its proxy gets `OnBeginPlay` there, before the script disables the sword, not at
   a later first exit from storage as the consequences above guessed; `ScriptEnemySpawner` enemies get their empty
-  `OnBeginPlay`. The consuming project, RacingGame, the demos, `ScriptArcBallCamera` and `PictureOffsetKeys`: unchanged (empty bodies, or no
+  `OnBeginPlay`. The consuming projects, the demos, `ScriptArcBallCamera` and `PictureOffsetKeys`: unchanged (empty bodies, or no
   proxy). `ScriptEnemySpawner.Clone` returns a `ScriptWorld` (existing, not touched).
 - **Tests.** `CasaEngine.Tests/Application/PlayBeginEndPairingTests.cs` (35 tests): the journals of every path listed in the
   task, the exception rules. Counter-checks by mutation, each turning tests red: no end in `Destroy`, no end in

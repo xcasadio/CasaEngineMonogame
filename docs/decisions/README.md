@@ -245,7 +245,7 @@ This folder records the architecture decisions of CasaEngine: engine and editor 
 | [ADR-0229](0229-backfill-pbr-rendering.md) | PBR rendering implementation plan, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
 | [ADR-0230](0230-backfill-psx-spu-capture-conformance.md) | PSX SPU capture conformance, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
 | [ADR-0231](0231-backfill-remote-path-segments.md) | Editor remote control path segments check, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
-| [ADR-0232](0232-backfill-rgce-editor-project-engine.md) | RacingGame project loading and editing in the editor, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
+| [ADR-0232](0232-backfill-rgce-editor-project-engine.md) | Loading and editing a consuming project in the editor, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
 | [ADR-0233](0233-backfill-runtime-save-jobject-cleanup.md) | Runtime Save(JObject) cleanup, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
 | [ADR-0234](0234-backfill-screen-effect-above-ui.md) | Screen effect drawn above the UI, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |
 | [ADR-0235](0235-backfill-shader-files.md) | Shader files analysis and cleanup, decisions of the plan (backfill) | Proposed | 2026-11-30 (backfill) |

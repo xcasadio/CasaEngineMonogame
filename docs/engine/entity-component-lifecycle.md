@@ -209,14 +209,14 @@ system. `OnEnable` and `OnDisable` are empty in `EntityComponent`, so calling `b
 - A world dropped without `Clear` keeps its registrations: `SetWorldToLoad(World)` and `RestoreWorld` keep the rule "the
   caller owns the world" (D6, [ADR-0253](../decisions/0253-the-engine-clears-the-current-world-when-the-game-closes.md)).
 - An entity initialized with a world but never entered through an engine entry path never becomes active: its components
-  get no `OnEnable`, it is neither updated nor drawn by the engine (the default camera, the tool cameras, the RacingGame
+  get no `OnEnable`, it is neither updated nor drawn by the engine (the default camera, the tool cameras, a consuming project's
   carousel camera).
 - Custom steering providers are no longer registered: a game class that implements `ISteeringObstacleProvider` or
   `ISteeringWallProvider` is not listed by the index (open point O5; none exists in the repositories read). A public
   registration point would be an API decision.
 - `OnEnabledValueChange` is `[Obsolete]`: no engine component overrides it, the engine still calls it (before the pair) for
   games that do. Override `OnEnable` and `OnDisable` instead.
-- A game that calls `InitializeWithWorld` by hand on a component already entered (RacingGame does for generated children)
+- A game that calls `InitializeWithWorld` by hand on a component already entered (a consuming project does for generated children)
   gets that second call after `OnEnable`: the component must tolerate it (ADR-0250); the engine's registered components
   rebind to the new service.
 - Shipped games are unaffected (they do not use the migrated components), but projects built in the editor feel the

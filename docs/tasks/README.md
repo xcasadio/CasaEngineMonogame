@@ -127,8 +127,8 @@ Colonne « État » : `actif` = au moins une tâche non ✅ ; `à trancher` = to
 | [field-movement-obstacles-tasks.md](field-movement-obstacles-tasks.md) | Obstacles dynamiques dans l'étage champ du contrôleur de personnage : sonde optionnelle installée sur `World`, contact exact par la bisection d'ADR-0045, … | à trancher |
 | [gameplay-mode-implementation-plan.md](gameplay-mode-implementation-plan.md) | GameplayMode | actif |
 | [gltf-import-migration-tasks.md](gltf-import-migration-tasks.md) | Migration import glTF (SharpGLTF/AssimpNetter) | actif |
-| [lens-flare-tasks.md](lens-flare-tasks.md) | Composant de lens flare (T3 de `render-fidelity-tasks.md`, réécrite contre le contrat du cycle de vie) et son occlusion par requête GPU : `LensFlareComponent`, `LensFlareRendererComponent`, ADR-0261 et ADR-0262, démo ; consommé par le soleil de RacingGame | à trancher |
-| [lighting-ambient-shadow-tasks.md](lighting-ambient-shadow-tasks.md) | Lumière ambiante et ombres (chantier RacingGame S2) : ambiant multiplié une seule fois par la couleur de surface (D7), source d'ambiant plate avec cube de … | à trancher |
+| [lens-flare-tasks.md](lens-flare-tasks.md) | Composant de lens flare (T3 de `render-fidelity-tasks.md`, réécrite contre le contrat du cycle de vie) et son occlusion par requête GPU : `LensFlareComponent`, `LensFlareRendererComponent`, ADR-0261 et ADR-0262, démo ; consommé par le soleil d'un projet consommateur | à trancher |
+| [lighting-ambient-shadow-tasks.md](lighting-ambient-shadow-tasks.md) | Lumière ambiante et ombres (chantier S2 d'un projet consommateur) : ambiant multiplié une seule fois par la couleur de surface (D7), source d'ambiant plate avec cube de … | à trancher |
 | [low-latency-audio-output-tasks.md](low-latency-audio-output-tasks.md) | Sortie audio à faible latence : `alsoft.ini` livré à côté des exécutables (tampon du périphérique de 60 à 22 ms), mix lu par le tampon à rappel d'OpenAL Soft … | actif |
 | [mgui-message-boxes-tasks.md](mgui-message-boxes-tasks.md) | Les 13 boîtes de message natives de l'éditeur deviennent des boîtes MGUI : contrôle `MGMessageBox` dans MGUI (surcouche modale du bureau), cause « fenêtre … | actif |
 | [mgui-native-dark-theme-plan.md](mgui-native-dark-theme-plan.md) | Thème dark natif MGUI | actif |
@@ -140,8 +140,8 @@ Colonne « État » : `actif` = au moins une tâche non ✅ ; `à trancher` = to
 | [pbr-rendering-tasks.md](pbr-rendering-tasks.md) | Rendu PBR metallic-roughness : pipeline couleur par monde (linéaire, HDR, tonemapping), bloom, BRDF GGX, matériau `lit-pbr` opaque et transparent, IBL, sondes … | actif |
 | [pixel-ui-screens-tasks.md](pixel-ui-screens-tasks.md) | Écrans UI en pixels (E2) : un projet sans DLL déclare une résolution de conception (clé `ScaleUI` de `VirtualResolution`) et ses écrans de données suivent … | actif |
 | [play-in-editor-tasks.md](play-in-editor-tasks.md) | Play-in-Editor (Play/Pause/Stop dans le viewport + scripts compilés/rechargés à la volée) | actif |
-| [racinggame-car-profile-parity-plan.md](racinggame-car-profile-parity-plan.md) | Profils de voiture RacingGame | à trancher |
-| [render-fidelity-tasks.md](render-fidelity-tasks.md) | Cinq évolutions optionnelles du rendu, sans effet par défaut, pour la fidélité de RacingGame : clé d'ambiant de `lit-pbr`, motif par pixel du filtre d'ombre, … | actif |
+| [racinggame-car-profile-parity-plan.md](racinggame-car-profile-parity-plan.md) | Profils de voiture d'un projet consommateur | à trancher |
+| [render-fidelity-tasks.md](render-fidelity-tasks.md) | Cinq évolutions optionnelles du rendu, sans effet par défaut, pour la fidélité d'un projet consommateur : clé d'ambiant de `lit-pbr`, motif par pixel du filtre d'ombre, … | actif |
 | [rpgdemo-collision-keyframes-migration.md](rpgdemo-collision-keyframes-migration.md) | Migration RPGDemo des volumes de sprite (`.sprite` `collisions`) vers `collision_keyframes` d'animation | actif |
 | [save-game-service-tasks.md](save-game-service-tasks.md) | Service de sauvegarde de partie générique au runtime (emplacements nommés, objet de sauvegarde, archive symétrique, JSON et binaire, lecture défensive) pour le … | à trancher |
 | [screen-effect-perspective-camera-tasks.md](screen-effect-perspective-camera-tasks.md) | Le voile d'écran `AboveUI` couvre toute la vue sous une caméra perspective ; T1 ✅, reste O1 (voile `BelowUI`) | à trancher |
@@ -162,7 +162,7 @@ Colonne « État » : `actif` = au moins une tâche non ✅ ; `à trancher` = to
 | [static-model-import-tasks.md](static-model-import-tasks.md) | Import de modèles 3D statiques | actif |
 | [static-model-tangents-tasks.md](static-model-tangents-tasks.md) | Le format `.staticModel` garde les tangentes de ses maillages (tableau `tangents` optionnel par maillage), pour qu'un modèle cuit soit dessiné avec sa normal … | à trancher |
 | [text-line-box-tasks.md](text-line-box-tasks.md) | Boîte de ligne des deux moteurs de texte de MGUI (`SpriteFontTextEngine`, `FontStashSharpTextEngine`) : la hauteur de ligne contient l'encre du répertoire … | actif |
-| [texture-asset-mipmaps-tasks.md](texture-asset-mipmaps-tasks.md) | Un asset `.texture` peut demander sa chaîne de mipmaps (champ `generate_mipmaps`) ; tranche S1m du chantier RacingGame | à trancher |
+| [texture-asset-mipmaps-tasks.md](texture-asset-mipmaps-tasks.md) | Un asset `.texture` peut demander sa chaîne de mipmaps (champ `generate_mipmaps`) ; tranche S1m du chantier d'un projet consommateur | à trancher |
 | [tilemap-modernization-tasks.md](tilemap-modernization-tasks.md) | Modernisation TileMap + import Tiled | actif |
 | [tilemap-render-spaces-tasks.md](tilemap-render-spaces-tasks.md) | Espaces de rendu TileMap (Camera2d ortho, pixel-perfect, tilemap 3D, RT→quad, viewport 2D éditeur) | actif |
 | [timed-screen-cutscenes-tasks.md](timed-screen-cutscenes-tasks.md) | Cutscenes pour des écrans minutés : champ `startup_cutscene_asset_id` du `.world`, actions `WaitFrames`, `FadeScreenFrames`, `OpenScreen` et `ChangeWorld`, … | à trancher |

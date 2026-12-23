@@ -1,6 +1,6 @@
 # Plan agent IA — Nombre de lectures du filtre d'ombre
 
-Évolution du moteur autorisée par l'auteur le 2026-11-18 pour le chantier RacingGame (réponse « Pénombre de l'ombre » à la question de cadrage, qui vaut autorisation pour celle-ci ; mode autonome : « Corriges et continue en mode AUTO »). Plan du jeu : `docs/tasks/rgce-shadow-colour-decor-tasks.md` (tranche G1). Constat d'origine : point O4 de `docs/tasks/rgce-road-tunnel-shadow-tasks.md` du jeu.
+Évolution du moteur autorisée par l'auteur le 2026-11-18 pour le chantier d'un projet consommateur (réponse « Pénombre de l'ombre » à la question de cadrage, qui vaut autorisation pour celle-ci ; mode autonome : « Corriges et continue en mode AUTO »). Plan du jeu : plan de la couleur d'ombre et du décor du dépôt du jeu (tranche G1). Constat d'origine : point O4 du plan des ombres de route et de tunnel du jeu.
 
 Ce fichier doit être mis à jour pendant le travail : l'icône au début de chaque tâche indique son statut courant.
 

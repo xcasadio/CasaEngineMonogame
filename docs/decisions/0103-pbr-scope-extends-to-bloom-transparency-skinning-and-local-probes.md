@@ -7,7 +7,7 @@
 
 ## Context
 
-ADR-0013 locked the scope of the PBR work on 2026-08-09. Its plan was never executed and went stale after ADR-0086, ADR-0087 and ADR-0098 to ADR-0102 (frozen frame, buffered views, ambient term, detail texture, mipmaps, shadow settings). A first consumer, the RacingGame port, needs glass, a glow and reflective props, which the 2026-08-09 scope left out. Skinned meshes are drawn by `SkinnedMeshRendererComponent`, outside `ForwardRenderPipeline`.
+ADR-0013 locked the scope of the PBR work on 2026-08-09. Its plan was never executed and went stale after ADR-0086, ADR-0087 and ADR-0098 to ADR-0102 (frozen frame, buffered views, ambient term, detail texture, mipmaps, shadow settings). A first consumer, the port of a game, needs glass, a glow and reflective props, which the 2026-08-09 scope left out. Skinned meshes are drawn by `SkinnedMeshRendererComponent`, outside `ForwardRenderPipeline`.
 
 ## Decision
 

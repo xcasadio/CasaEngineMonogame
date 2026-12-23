@@ -59,7 +59,7 @@ components register in different places:
   no longer counts (L29, L38); a view whose camera is disabled in game moves to another active camera (L48, ADR-0260).
   Games touched: RPGDemo (listener, sword with an animated sprite, tile map, controllers; no tile map nor controller is
   ever disabled; the stored sword loses its bodies as it does today), the demos (the automatic cycle is replayed),
-  RacingGame (no disable; read), a consuming project (tile map in a root: flagged in tranche 3).
+  one consuming project (no disable; read), another (tile map in a root: flagged in tranche 3).
 - A component that registers must do it in the pair and nowhere else; the page `docs/engine/entity-component-lifecycle.md`
   gives the template.
 - Relation to earlier records: extends ADR-0250 (resources tied to existence), ADR-0255 (callbacks and definition of
@@ -97,7 +97,7 @@ components register in different places:
 - Behaviour changes of G1: a voice stops when its entity or a parent is disabled (it kept playing) and restarts from the
   beginning, when `PlayOnStart`, once everything is enabled; a listener follows the inherited enabled state (it already did
   through the old ancestor walk) and is also unregistered when its entity leaves a world, and will be when its world sleeps (B7).
-  No game of the repositories read uses either component (RPGDemo, the demos, RacingGame and a consuming project: none; `AudioDemo` talks to
+  No game of the repositories read uses either component (RPGDemo, the demos and the consuming projects: none; `AudioDemo` talks to
   the service directly).
 
 ### G2, physics and collisions (task B5, second group)
@@ -139,7 +139,7 @@ components register in different places:
   parent removes a child's collisions, L10); a disabled tile map, or a map under a disabled parent, has no collision object
   (it kept them before). Games: RPGDemo (the characters' collision components and the tile map are never disabled; the sword
   is stored disabled and loses its timeline bodies as it did; the thrown rock keeps its velocity, see above), the demos (no
-  entity is disabled; physics and tile map demos set velocities after the entry), RacingGame (uses none of these components),
+  entity is disabled; physics and tile map demos set velocities after the entry), one consuming project (uses none of these components),
   a consuming project (kinetic collision components exported as root children, a tile map in a root edited by its proxy after the entry; no
   entity is disabled).
 
@@ -174,7 +174,7 @@ components register in different places:
   camera of its world; the only disabled entity is the sword, no camera), the demos (`ParticleSystemDemo` gives the asset
   before `AddEntity`, so `OnEnable` plays it as the runtime build did; no demo disables an entity; the cycle clears the
   outgoing world, which never rebinds), the Projects samples (video and cutscene samples: no `is_enabled` false, nothing
-  disables a film or a camera), RacingGame (cameras created by the race world and by `CarSelectionCarousel`, whose camera
+  disables a film or a camera), a consuming project (cameras created by the race world and by its car selection carousel, whose camera
   entity is initialized with the world but never entered, so it never gets `OnEnable` nor `OnDisable`; no particle, no video;
   no entity is disabled) and the consuming project (its camera director reads the camera of its world; no particle, no video, no disabled
   entity): none changes unless a game disables an entity.
@@ -216,7 +216,7 @@ components register in different places:
   changes. The agent is also a motion-driven component (above). An agent held by a child entity is still not listed, as before.
 - **A provider outside the engine.** The index registered any component implementing `ISteeringObstacleProvider` or
   `ISteeringWallProvider`; now only the two engine components register (the registration members are internal, no public
-  signature is added). No other implementer exists in the engine, the demos, the Projects, RacingGame or a consuming project; a game that
+  signature is added). No other implementer exists in the engine, the demos, the Projects or the consuming projects; a game that
   writes one needs a public registration point, which is not added here (the plan allows no new public API).
 - **`OnEnabledValueChange` is `[Obsolete]`** with a message pointing to `OnEnable`, `OnDisable` and this ADR (a warning, not an
   error; the method stays and keeps its behaviour). `SceneComponent` no longer overrides it. The entity still calls it, for the
@@ -230,8 +230,8 @@ components register in different places:
   Games: RPGDemo (no controller, agent, obstacle nor wall, in code or in data), the demos (`PlayerInputDemo`,
   `CutsceneMoveToDemo` and `CutsceneNavigateToDemo` add their pawn with `AddEntity` and never disable it, so the controller is
   driven from the end of its entry; the cutscene demos read `_hero.World` after a clear, unchanged since `Entity.World` is never
-  reset), RacingGame (none of these components), the consuming project (reads the controller of some prefabs and drives its own motion; no
-  entity is disabled). No game overrides `OnEnabledValueChange` (engine, demos, Projects, RacingGame, a consuming project).
+  reset), one consuming project (none of these components), another (reads the controller of some prefabs and drives its own motion; no
+  entity is disabled). No game overrides `OnEnabledValueChange` (engine, demos, Projects, the consuming projects).
 
 ## Note (task B8, 2026-11-23)
 

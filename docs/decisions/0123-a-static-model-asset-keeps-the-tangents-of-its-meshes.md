@@ -2,14 +2,14 @@
 
 - **Status**: Accepted
 - **Date**: 2026-11-16
-- **Source**: this chantier: `docs/tasks/static-model-tangents-tasks.md`, decisions D1 to D3 (slice S1d of the RacingGame plan `docs/tasks/rgce-pbr-handover-tasks.md`, envelope approved by the author on 2026-11-16)
+- **Source**: this chantier: `docs/tasks/static-model-tangents-tasks.md`, decisions D1 to D3 (slice S1d of a plan of the consuming project's repository, envelope approved by the author on 2026-11-16)
 
 ## Context
 
 - A `StaticModelMesh` holds its vertices twice: without tangents and, when it has them, with a `Vector4` tangent per vertex (`CasaEngine/Framework/Rendering/Models/StaticModelMesh.cs`). The glTF reader fills the tangents from the `TANGENT` accessor (`GltfStaticModelReader.ReadTangents`).
 - The `.staticModel` asset did not store them: `EditorAssetJsonSerializer.SaveStaticModelMesh` wrote `vertices` and `indices` only, and `StaticModelMesh.Load` emptied the tangents.
 - A mesh without tangents is drawn without its normal map: `RenderFeatureResolver.AdjustToMesh` removes the `NormalMap` feature.
-- So a model read from a glTF with tangents lost its normal map once saved as a `.staticModel` and loaded again. RacingGameCasaEngine cooks its models into `.staticModel` assets and loads them by id; its materials name a normal map.
+- So a model read from a glTF with tangents lost its normal map once saved as a `.staticModel` and loaded again. A consuming project cooks its models into `.staticModel` assets and loads them by id; its materials name a normal map.
 
 ## Decision
 

@@ -6,7 +6,7 @@
 
 ## Context
 
-- The editor's 3D cameras kept the engine's default depth range: `CameraComponent.InitializeWithWorld` sets `MinDepth` 1 and `MaxDepth` 1000, the near and far planes, and nothing in the editor changed them. The model preview set its own far plane of 50. A large world, such as RacingGameCasaEngine's race track (about 1,500 units), was clipped in the world viewport. The edit camera could also move at most 1,000 units from its target.
+- The editor's 3D cameras kept the engine's default depth range: `CameraComponent.InitializeWithWorld` sets `MinDepth` 1 and `MaxDepth` 1000, the near and far planes, and nothing in the editor changed them. The model preview set its own far plane of 50. A large world, such as the race track of a consuming project (about 1,500 units), was clipped in the world viewport. The edit camera could also move at most 1,000 units from its target.
 - The author decided that the world viewport's edit camera and the asset preview cameras draw everything in front of them, that the edit camera may move up to 100,000 units from its target, that play-mode cameras keep their far plane, and that an editor factory, not a new engine camera property, sets this up.
 - Measured on MonoGame: `Matrix.CreatePerspectiveFieldOfView(fov, aspect, near, float.PositiveInfinity)` returns the exact infinite perspective (`M33 = M34 = -1`, `M43 = -near`, `M44 = 0`). A `BoundingFrustum` built from it has a NaN far plane, but still culls with its five other planes, and its far corners are not finite.
 - Three paths broke with a far plane at infinity:

@@ -1,6 +1,6 @@
 # Plan agent IA — Décalage d'ombre le long de la normale géométrique
 
-Correction d'un défaut du moteur trouvé par l'analyse du chantier RacingGame le 2026-11-18 (plan du jeu `docs/tasks/rgce-road-tunnel-shadow-tasks.md` ; point O9 de `docs/tasks/rgce-render-gaps-tasks.md` du jeu). L'auteur a demandé ce plan le 2026-11-18 (« Oui, écris le plan ») ; les corrections de défauts prouvés du moteur sont autorisées par sa réponse du 2026-11-17. Approuvé par l'auteur le 2026-11-18 (« Oui, en autonomie ») : exécution en mode autonome, sans push ni avance de `main`.
+Correction d'un défaut du moteur trouvé par l'analyse du chantier d'un projet consommateur le 2026-11-18 (plan des ombres de route et de tunnel de ce projet ; point O9 de son plan des écarts de rendu). L'auteur a demandé ce plan le 2026-11-18 (« Oui, écris le plan ») ; les corrections de défauts prouvés du moteur sont autorisées par sa réponse du 2026-11-17. Approuvé par l'auteur le 2026-11-18 (« Oui, en autonomie ») : exécution en mode autonome, sans push ni avance de `main`.
 
 Ce fichier doit être mis à jour pendant le travail : l'icône au début de chaque tâche indique son statut courant.
 
