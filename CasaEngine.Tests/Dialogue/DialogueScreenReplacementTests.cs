@@ -185,7 +185,9 @@ public sealed class DialogueScreenReplacementTests : IDisposable
         MGWindow window = screen.WindowForTests;
         Assert.Equal(6f, window.Scale);
         Assert.InRange(window.Left + window.WindowWidth * 3, 480 - 3, 480 + 3);
-        Assert.Equal(336, window.Top + window.WindowHeight * 6);
+        // Drawn six times its size, the box is taller than the room above the point: it is held at the screen margin, 8 design
+        // pixels times the design scale.
+        Assert.Equal(8 * 3, window.Top);
         screen.Dispose();
     }
 

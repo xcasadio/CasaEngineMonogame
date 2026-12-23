@@ -196,8 +196,10 @@ public sealed class DialogueScreenContinueTests
 
         Press();
 
+        // The box did not act on it: the line is still typed. The press went on to the desktop, whose navigation pressed the
+        // focused element, the box's close button.
         Assert.True(screen.IsRevealing);
-        Assert.Equal(0, _closeRequests);
+        Assert.Equal(1, _closeRequests);
     }
 
     [Fact]

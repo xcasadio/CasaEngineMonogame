@@ -111,7 +111,8 @@ public sealed class DialogueScreenDesignScaleTests
         // The room is 240 pixels of the box, less than the narrowest unanchored box: the box takes the room.
         Assert.InRange(window.WindowWidth, 234, 240);
         Assert.InRange(window.Left, 0, 3);
-        Assert.Equal(Height - 48 * 4 - window.WindowHeight * 4, window.Top);
+        // Bottom-anchored, but never above the top margin (20 pixels of the box): a box of 150 is taller than the room here.
+        Assert.Equal(Math.Max(20 * 4, Height - 48 * 4 - window.WindowHeight * 4), window.Top);
     }
 
     [Fact]
