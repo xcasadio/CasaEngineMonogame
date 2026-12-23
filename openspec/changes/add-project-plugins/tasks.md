@@ -53,11 +53,12 @@ Fichiers partagés : `tasks.md` (chaque tâche ne modifie que ses lignes). Chaqu
   - Validation : aller-retour, clé `GameInstanceClass` d'E4 conservée ; même texte écrit qu'avant pour un projet sans plugin ; liste vidée par un projet suivant et par un nouveau projet ; une erreur testée par règle de format ; builds jeu et éditeur.
   - Commit : `feat(plugins): read plugin manifests and the project plugin list`
   > Validation (2026-12-23) : branche d'E4 fusionnée (4.1 terminée) ; builds jeu et éditeur sans erreur ; `PluginManifestReaderTests`, `ProjectSettingsPluginsTests`, tests `Configuration` et `EditorProjectAuthoringServiceTests` verts. Le lecteur runtime sait seulement que la section `Editor` existe ; la règle des dossiers distincts est donc contrôlée par le lecteur éditeur, en 3.1.
-- [ ] ⏳ 1.3 Calculer le plan de chargement : tri stable, dépendances, cycles, doublons (décision 4). Logique pure.
+- [x] ✅ 1.3 Calculer le plan de chargement : tri stable, dépendances, cycles, doublons (décision 4). Logique pure.
   - Dépend de : 1.2.
   - Fichiers : `CasaEngine/Engine/Plugins/PluginLoadPlan.cs`, `CasaEngine.Tests/Plugins/PluginLoadPlanTests.cs`.
   - Validation : ordre du projet à égalité, dépendance listée après, dépendance absente ou désactivée, échec en chaîne, cycle de deux et de trois, `Id` en double sans casse ; build jeu.
   - Commit : `feat(plugins): compute a deterministic plugin load plan`
+  > Validation (2026-12-23) : `PluginLoadPlanTests` vert (ordre, chaîne, cycles d'un, deux et trois plugins, `Id` en double) ; build jeu sans erreur. Fichier ajouté : `PluginFailure.cs` (étape et cause, décision 6).
 - [ ] ⏳ 1.4 Ajouter `PluginAssemblyHost`, contexte unique pour plusieurs modules (décision 5), et le compilateur de plugins de test. `ScriptAssemblyHost` ne change pas.
   - Dépend de : 1.1.
   - Fichiers : `CasaEngine/Engine/Plugins/PluginAssemblyHost.cs`, `CasaEngine.Tests/Plugins/{PluginAssemblyHostTests,PluginTestCompiler}.cs`.
