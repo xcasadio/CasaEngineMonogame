@@ -24,7 +24,8 @@ Builds : `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Edit
 
 ## 3. Composant
 
-- [ ] ⏳ 3.1 Déclarer et lancer les jeux de directions dans `AnimatedSpriteComponent` (design, décisions 2 et 7), avec lecture et écriture de `directional_animations`. Validation : tests du lancement par nom, des noms en double, du clonage, du changement de monde et du fichier existant inchangé.
+- [x] ✅ 3.1 Déclarer et lancer les jeux de directions dans `AnimatedSpriteComponent` (design, décisions 2 et 7), avec lecture et écriture de `directional_animations`. Validation : tests du lancement par nom, des noms en double, du clonage, du changement de monde et du fichier existant inchangé.
+  - Fait. `DirectionalAnimation2d` (jeu et animations de ses directions, sans état de lecture), `AddDirectionalAnimation` pour un jeu créé par code, `DirectionalAnimations`, `CurrentDirectionalAnimation`, `DirectionalAnimationAssetIds`. Lancer seule l'animation qui est aussi la première direction du jeu en cours est un changement : elle repart du début. 183 tests ciblés verts (sprites animés, `.anim2d`, sérialisation) ; contrôle négatif : raccourci du même nom, noms en double, références d'assets, clonage et écriture faussés, tests rouges.
 - [ ] ⏳ 3.2 Afficher la direction choisie pour chaque vue (design, décision 3). Validation : tests d'un tour de caméra sans relance ni événement répété, de deux vues dans la même image, de durées différentes, des collisions stables, de l'horloge logique et de l'absence d'allocation.
 - [ ] ⏳ 3.3 Dessiner le miroir de la composition et calculer les limites (design, décisions 5 et 6). Validation : tests des positions, rotations, images et coins en miroir ; test qui compare les limites à toutes les images de toutes les directions.
 

@@ -45,6 +45,9 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
     //these too: nothing else remembers them, and dropping them left the component with no animation
     //at all - and so with a null CurrentAnimation - for every caller that builds its sprite in code.
     private readonly List<Animation2d> _animationsAddedByCode = new();
+    private readonly List<Guid> _directionalAnimationAssetIds = new();
+    private readonly List<DirectionalAnimation2d> _directionalAnimationsAddedByCode = new();
+    private readonly List<DirectionalAnimation2d> _directionalAnimations = new();
     private readonly Dictionary<Guid, Sprite> _spriteById = new();
     private readonly Dictionary<Guid, SpriteData> _spriteDataById = new();
 
@@ -54,6 +57,7 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
     // holds its own sheet texture handle and is disposed alongside its sprite data handle.
     private readonly Dictionary<Guid, AssetHandle<SpriteData>> _spriteDataHandleById = new();
     private readonly List<AssetHandle<Animation2dData>> _animationDataHandles = new();
+    private readonly List<AssetHandle<DirectionalAnimation2dData>> _directionalAnimationDataHandles = new();
 
     private readonly List<Guid> _spriteIdsToResolve = new();
     private readonly Dictionary<Animation2d, Animation2dCompositionSampler> _compositionSamplerByAnimation = new();
@@ -90,7 +94,17 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
     }
 
     private SpriteOrientationMode _orientationMode = SpriteOrientationMode.Planar;
+
+    /// <summary>
+    /// The animation being played. While a directional animation plays, it is the one of its first direction, whatever the
+    /// direction shown.
+    /// </summary>
     public Animation2d CurrentAnimation { get; private set; }
+
+    /// <summary>The directional animation being played, or null while a plain animation plays.</summary>
+    [Browsable(false)]
+    public DirectionalAnimation2d CurrentDirectionalAnimation { get; private set; }
+
     public bool IsPlaybackPaused { get; set; }
     public float CurrentAnimationTimeSeconds => _currentCompositionSampler?.CurrentTime ?? 0f;
     private Animation2dCompositionSampler _currentCompositionSampler;
@@ -107,6 +121,10 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
 
     public Animation2dCompositionRuntimeState CurrentCompositionState => _currentCompositionSampler?.RuntimeState;
     public List<Animation2d> Animations { get; } = new();
+
+    /// <summary>The directional animations this component can play, by the name of their set.</summary>
+    [Browsable(false)]
+    public IReadOnlyList<DirectionalAnimation2d> DirectionalAnimations => _directionalAnimations;
 
     [Browsable(false)]
     public PhysicsType PhysicsType => PhysicsType.Kinetic;
@@ -139,14 +157,38 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
         SpriteEffect = other.SpriteEffect;
         _orientationMode = other._orientationMode;
         CurrentAnimation = other.CurrentAnimation;
+        CurrentDirectionalAnimation = other.CurrentDirectionalAnimation;
         Animations.AddRange(other.Animations);
         _animationAssetIds.AddRange(other._animationAssetIds);
         _animationsAddedByCode.AddRange(other._animationsAddedByCode);
+        _directionalAnimations.AddRange(other._directionalAnimations);
+        _directionalAnimationAssetIds.AddRange(other._directionalAnimationAssetIds);
+        _directionalAnimationsAddedByCode.AddRange(other._directionalAnimationsAddedByCode);
     }
 
     public void SetCurrentAnimation(Animation2d anim, bool forceReset)
     {
-        if (CurrentAnimation != null && CurrentAnimation.Animation2dData.Name == anim.Animation2dData.Name)
+        //The first direction of a directional animation may be this very animation: playing it alone is still a change.
+        var isCurrent = CurrentDirectionalAnimation == null
+            && CurrentAnimation != null
+            && CurrentAnimation.Animation2dData.Name == anim.Animation2dData.Name;
+        SetCurrentAnimation(anim, null, isCurrent, forceReset);
+    }
+
+    /// <summary>
+    /// Plays one of <see cref="DirectionalAnimations"/>. When it is already the current one, it goes on, unless
+    /// <paramref name="forceReset"/> sends it back to its start.
+    /// </summary>
+    public void SetCurrentAnimation(DirectionalAnimation2d directionalAnimation, bool forceReset)
+    {
+        ArgumentNullException.ThrowIfNull(directionalAnimation);
+        SetCurrentAnimation(directionalAnimation.LeadAnimation, directionalAnimation,
+            ReferenceEquals(CurrentDirectionalAnimation, directionalAnimation), forceReset);
+    }
+
+    private void SetCurrentAnimation(Animation2d anim, DirectionalAnimation2d directionalAnimation, bool isCurrent, bool forceReset)
+    {
+        if (isCurrent)
         {
             if (forceReset)
             {
@@ -161,6 +203,7 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
         }
 
         CurrentAnimation = anim;
+        CurrentDirectionalAnimation = directionalAnimation;
         CurrentAnimation.Reset();
         _compositionSamplerByAnimation.TryGetValue(CurrentAnimation, out _currentCompositionSampler);
         _currentCompositionSampler?.Reset();
@@ -176,6 +219,9 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
         SetCurrentAnimation(Animations[index], forceReset);
     }
 
+    /// <summary>
+    /// Plays the animation, or else the directional animation, of this name. Returns false when the component has neither.
+    /// </summary>
     public bool SetCurrentAnimation(string name, bool forceReset)
     {
         foreach (var anim in Animations)
@@ -183,6 +229,15 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
             if (anim.Animation2dData.Name == name)
             {
                 SetCurrentAnimation(anim, forceReset);
+                return true;
+            }
+        }
+
+        foreach (var directionalAnimation in _directionalAnimations)
+        {
+            if (directionalAnimation.DirectionalAnimation2dData.Name == name)
+            {
+                SetCurrentAnimation(directionalAnimation, forceReset);
                 return true;
             }
         }
@@ -208,11 +263,13 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
         _physicsWorldContext = Owner.World.PhysicsWorld;
 
         Animations.Clear();
+        _directionalAnimations.Clear();
         _compositionSamplerByAnimation.Clear();
         _currentCompositionSampler = null;
         //CurrentAnimation is one of the animations just dropped: keeping it would make the
         //SetCurrentAnimation below take its same-name shortcut and leave the sampler unbound.
         CurrentAnimation = null;
+        CurrentDirectionalAnimation = null;
         _currentSpriteId = Guid.Empty;
         ReleaseSpriteHandles();
         ReleaseAnimationDataHandles();
@@ -229,9 +286,23 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
             RegisterAnimation(animation2d);
         }
 
+        foreach (var assetId in _directionalAnimationAssetIds)
+        {
+            RegisterDirectionalAnimation(AcquireDirectionalAnimation(assetId));
+        }
+
+        foreach (var directionalAnimation in _directionalAnimationsAddedByCode)
+        {
+            RegisterDirectionalAnimation(directionalAnimation);
+        }
+
         if (Animations.Count > 0)
         {
             SetCurrentAnimation(0, true);
+        }
+        else if (_directionalAnimations.Count > 0)
+        {
+            SetCurrentAnimation(_directionalAnimations[0], true);
         }
         else
         {
@@ -482,8 +553,68 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
 
     public void AddAnimation(Animation2d animation2d)
     {
-        _animationsAddedByCode.Add(animation2d);
         RegisterAnimation(animation2d);
+        _animationsAddedByCode.Add(animation2d);
+    }
+
+    /// <summary>Adds a directional animation built in code, as <see cref="AddAnimation"/> does for a plain one.</summary>
+    /// <exception cref="InvalidOperationException">Its name is already the one of another animation of this component.</exception>
+    public void AddDirectionalAnimation(DirectionalAnimation2d directionalAnimation)
+    {
+        ArgumentNullException.ThrowIfNull(directionalAnimation);
+        RegisterDirectionalAnimation(directionalAnimation);
+        _directionalAnimationsAddedByCode.Add(directionalAnimation);
+    }
+
+    private DirectionalAnimation2d AcquireDirectionalAnimation(Guid assetId)
+    {
+        var dataHandle = _assetContentManager.Acquire<DirectionalAnimation2dData>(assetId);
+        _directionalAnimationDataHandles.Add(dataHandle);
+
+        var animations = new List<Animation2dData>(dataHandle.Asset.Directions.Count);
+        foreach (var direction in dataHandle.Asset.Directions)
+        {
+            var animationDataHandle = _assetContentManager.Acquire<Animation2dData>(direction.AnimationId);
+            _animationDataHandles.Add(animationDataHandle);
+            animations.Add(animationDataHandle.Asset);
+        }
+
+        return new DirectionalAnimation2d(dataHandle.Asset, animations);
+    }
+
+    private void RegisterDirectionalAnimation(DirectionalAnimation2d directionalAnimation)
+    {
+        var name = directionalAnimation.DirectionalAnimation2dData.Name;
+        foreach (var animation in Animations)
+        {
+            ThrowIfSameName(animation.Animation2dData.Name, name);
+        }
+
+        foreach (var other in _directionalAnimations)
+        {
+            ThrowIfSameName(other.DirectionalAnimation2dData.Name, name);
+        }
+
+        _directionalAnimations.Add(directionalAnimation);
+        RegisterCompositionSampler(directionalAnimation.LeadAnimation);
+        if (_assetContentManager != null)
+        {
+            foreach (var animation in directionalAnimation.Animations)
+            {
+                CacheAnimationSprites(animation);
+            }
+        }
+    }
+
+    //Animations are played by name, so a directional animation shares its name with nothing. Two plain animations may share
+    //theirs: the first one plays, as it always did.
+    private void ThrowIfSameName(string name, string otherName)
+    {
+        if (name == otherName)
+        {
+            throw new InvalidOperationException(
+                $"AnimatedSpriteComponent '{Name}': two animations are named '{name}', and at least one of them is directional.");
+        }
     }
 
     /// <summary>
@@ -494,6 +625,11 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
     /// </summary>
     private void RegisterAnimation(Animation2d animation2d)
     {
+        foreach (var directionalAnimation in _directionalAnimations)
+        {
+            ThrowIfSameName(directionalAnimation.DirectionalAnimation2dData.Name, animation2d.Animation2dData.Name);
+        }
+
         animation2d.Initialize();
         Animations.Add(animation2d);
         RegisterCompositionSampler(animation2d);
@@ -1107,6 +1243,12 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
             _animationDataHandles[index].Dispose();
         }
         _animationDataHandles.Clear();
+
+        for (var index = 0; index < _directionalAnimationDataHandles.Count; index++)
+        {
+            _directionalAnimationDataHandles[index].Dispose();
+        }
+        _directionalAnimationDataHandles.Clear();
     }
 
     public override BoundingBox GetBoundingBox()
@@ -1152,8 +1294,24 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
         {
             _animationAssetIds.Add(animationNode.GetGuid());
         }
+
+        if (element.ContainsKey("directional_animations"))
+        {
+            if (element["directional_animations"] is not JArray directionalAnimationsNode)
+            {
+                throw new InvalidDataException($"{nameof(AnimatedSpriteComponent)}: 'directional_animations' is not a list of ids.");
+            }
+
+            foreach (var directionalAnimationNode in directionalAnimationsNode)
+            {
+                _directionalAnimationAssetIds.Add(directionalAnimationNode.GetGuid());
+            }
+        }
     }
 
     public List<Guid> AnimationAssetIds => _animationAssetIds;
+
+    /// <summary>The <c>.directionalAnim2d</c> assets loaded when the component enters a world.</summary>
+    public List<Guid> DirectionalAnimationAssetIds => _directionalAnimationAssetIds;
 
 }
