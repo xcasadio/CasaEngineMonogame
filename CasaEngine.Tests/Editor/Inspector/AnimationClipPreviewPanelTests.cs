@@ -142,4 +142,28 @@ public sealed class AnimationClipPreviewPanelTests : IDisposable
         panel.ShowClipEvents(Array.Empty<AnimationEventAsset>());
         Assert.Equal(new[] { "playback" }, InspectorAdoptionAssert.CategoryIds(panel.Inspector));
     }
+
+    [Fact]
+    public void The_Sound_Of_An_Event_Lists_Its_Surfaces_After_The_Default_In_The_Order_Of_The_File()
+    {
+        var (panel, _) = OpenPanel();
+        Guid defaultId = Guid.NewGuid();
+        Guid woodId = Guid.NewGuid();
+        Guid grassId = Guid.NewGuid();
+
+        panel.ShowClipEvents(new[]
+        {
+            new AnimationEventAsset(0.42f, "Footstep")
+            {
+                Sound = new AnimationEventSoundAsset(defaultId, BoneName: "LeftFoot", Group: "feet")
+                {
+                    Surfaces = new[] { new AnimationEventSurfaceSoundAsset("wood", woodId), new AnimationEventSurfaceSoundAsset("grass", grassId) },
+                },
+            },
+        });
+
+        var footstep = InspectorAdoptionAssert.Property<string>(panel.Inspector, "events/event0");
+        Assert.True(footstep.IsReadOnly);
+        Assert.Equal($"{defaultId:D}, bone LeftFoot, group feet; on wood {woodId:D}; on grass {grassId:D}", footstep.GetValue());
+    }
 }

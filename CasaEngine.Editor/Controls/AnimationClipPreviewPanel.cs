@@ -355,7 +355,10 @@ internal sealed class AnimationClipPreviewPanel : IDisposable
         }
     }
 
-    /// <summary>The sound of an event as the Inspector shows it: "No sound", or its asset, then bone, follow and group when set.</summary>
+    /// <summary>
+    /// The sound of an event as the Inspector shows it: "No sound", or its asset, then bone, follow and group when set, then
+    /// "on &lt;surface&gt; &lt;asset&gt;" for each of its surfaces.
+    /// </summary>
     internal static string DescribeEventSound(AnimationEventSoundAsset sound)
     {
         if (sound == null)
@@ -379,6 +382,15 @@ internal sealed class AnimationClipPreviewPanel : IDisposable
         if (!string.IsNullOrEmpty(sound.Group))
         {
             text += $", group {sound.Group}";
+        }
+
+        // ADR-0418: the sound of each surface, in the order of the file.
+        var surfaces = sound.Surfaces;
+        for (int index = 0; index < (surfaces?.Count ?? 0); index++)
+        {
+            AnimationEventSurfaceSoundAsset surface = surfaces[index];
+            string surfaceName = AssetCatalog.Get(surface.SoundAssetId)?.Name;
+            text += $"; on {surface.Surface} {(string.IsNullOrWhiteSpace(surfaceName) ? surface.SoundAssetId.ToString("D") : surfaceName)}";
         }
 
         return text;

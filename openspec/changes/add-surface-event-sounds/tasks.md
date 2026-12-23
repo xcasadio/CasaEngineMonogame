@@ -34,9 +34,11 @@ Préalable rempli le 2026-12-23 : l'auteur a retenu les onze recommandations de 
 
 ## 3. Éditeur, sample, documentation
 
-- [ ] ⏳ 3.1 Éditeur : test en échec de `AnimationClipPreviewPanel.DescribeEventSound` (défaut puis `surface → nom` dans l'ordre du fichier, id si l'asset est absent du catalogue) ; puis code, en lecture seule (D8).
+- [ ] 🧪 3.1 Éditeur : test en échec de `AnimationClipPreviewPanel.DescribeEventSound` (défaut puis `surface → nom` dans l'ordre du fichier, id si l'asset est absent du catalogue) ; puis code, en lecture seule (D8).
 
   Validation : test vert ; build `CasaEngine.Editor.MonoGame.sln` ; ouverture du `Soldier_Walk.skeletonAnim` du sample dans l'éditeur, vérification de la ligne (capture envoyée à l'auteur, non versionnée) ; sinon 🧪.
+
+  Résultat : test `The_Sound_Of_An_Event_Lists_Its_Surfaces_After_The_Default_In_The_Order_Of_The_File` dans `CasaEngine.Tests/Editor/Inspector/AnimationClipPreviewPanelTests.cs`, en échec puis vert (5 tests de la classe verts) ; `DescribeEventSound` ajoute `; on <surface> <nom du .sound ou id>` pour chaque entrée, dans l'ordre du fichier, en lecture seule. Build `CasaEngine.Editor.MonoGame.sln` sans erreur. Reste 🧪 : la vérification dans l'éditeur ouvert et sa capture sont reportées (consigne du coordinateur : pas d'interface graphique pendant l'exécution).
 
 - [ ] ⏳ 3.2 Sample `Projects/SkinnedAnimationSample` (Q11) : un `.collisionMesh` de sol à deux zones de tags différents (OBJ `usemtl`, importé par l'éditeur), installé par `CollisionMeshComponent` ; un second `.sound` de pas (fichier audio créé pour le sample, libre de droits) ; des `surfaces` sur les événements de `Soldier_Walk` ; deux soldats posés chacun sur une zone. Test de chargement du sample en échec d'abord (le `.skeletonAnim` lu porte les `surfaces`, le sol porte les deux tags) ; mise à jour du `README.md` du sample.
 
