@@ -25,7 +25,8 @@ Tests : ciblés par classe pendant les tâches ; tests graphiques en série, sou
 
 ## 2. Format et éditeur
 
-- [ ] ⏳ 2.1 Lire et écrire `depth_offset`, et le montrer dans l'inspecteur avec un minimum de 0. Validation : tests d'aller-retour, de valeur 0 non écrite et de valeurs refusées ; test d'annulation dans l'inspecteur ; builds moteur et éditeur.
+- [x] ✅ 2.1 Lire et écrire `depth_offset`, et le montrer dans l'inspecteur avec un minimum de 0. Validation : tests d'aller-retour, de valeur 0 non écrite et de valeurs refusées ; test d'annulation dans l'inspecteur ; builds moteur et éditeur.
+  - Fait : 825 tests ciblés passent (sérialisation, inspecteur, pilotage de l'éditeur, sprites), deux builds sans erreur. Contrôle négatif : sans l'écriture de la clé, l'aller-retour échoue ; sans le contrôle du signe, le refus de `-1` échoue. L'éditeur de nombre ramène une valeur tapée négative à 0.
 
 ## 3. Sample et documentation
 

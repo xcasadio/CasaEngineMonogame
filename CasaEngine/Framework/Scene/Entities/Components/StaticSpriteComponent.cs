@@ -523,6 +523,7 @@ public class StaticSpriteComponent : SceneComponent, ICollideableComponent, ICom
         OrientationMode = element.ContainsKey("orientation_mode")
             ? SpriteOrientation.ReadMode(element["orientation_mode"], nameof(StaticSpriteComponent), Array.FindAll(Enum.GetValues<SpriteOrientationMode>(), IsSupportedOrientationMode))
             : SpriteOrientationMode.World;
+        DepthOffset = SpriteOrientation.ReadDepthOffset(element, nameof(StaticSpriteComponent));
     }
 
     private static bool ReadScreenTexelSnap(JToken token)

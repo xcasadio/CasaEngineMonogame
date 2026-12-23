@@ -1474,6 +1474,7 @@ public class AnimatedSpriteComponent : SceneComponent, ICollideableComponent, IC
         OrientationMode = element.ContainsKey("orientation_mode")
             ? SpriteOrientation.ReadMode(element["orientation_mode"], nameof(AnimatedSpriteComponent), Enum.GetValues<SpriteOrientationMode>())
             : SpriteOrientationMode.Planar;
+        DepthOffset = SpriteOrientation.ReadDepthOffset(element, nameof(AnimatedSpriteComponent));
 
         foreach (var animationNode in element["animations"])
         {

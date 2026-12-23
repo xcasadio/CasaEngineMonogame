@@ -183,6 +183,26 @@ public sealed class ComponentEditorInspectorTests : IDisposable
         Assert.Equal(SpriteOrientationMode.FaceCameraUpright, sprite.OrientationMode);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void The_Depth_Offset_Of_A_Sprite_Has_A_Minimum_Of_Zero_And_Is_Undoable(bool animated)
+    {
+        SceneComponent sprite = animated ? new AnimatedSpriteComponent() : new StaticSpriteComponent();
+        float Value() => sprite is AnimatedSpriteComponent component ? component.DepthOffset : ((StaticSpriteComponent)sprite).DepthOffset;
+        var offset = Find<float>(Build(sprite), "Properties/DepthOffset");
+
+        Assert.Equal(0d, offset.Metadata.Minimum);
+        Assert.Equal(0.1d, offset.Metadata.Step);
+        Assert.True(offset.TrySetValue(12.5f));
+        Assert.Equal(12.5f, Value());
+
+        Stack.Undo();
+        Assert.Equal(0f, Value());
+        Stack.Redo();
+        Assert.Equal(12.5f, Value());
+    }
+
     [Fact]
     public void The_Orientation_Of_A_Static_Sprite_Does_Not_Offer_Planar_And_Is_Undoable()
     {
