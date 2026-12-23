@@ -105,6 +105,7 @@ Les audits sont en lecture seule. Ceux marqués « historique » décrivent un �
 - [retrodoc-review-demos-and-samples.md](retrodoc-review-demos-and-samples.md) — revue du système S33, Démos et projets d'exemple, à `e062cb685` : 12 défauts de code (0 bloquants, 1 majeurs), 4 imitations PSX établies et 2 hypothèses à confirmer par l'auteur, 3 doublons constatés et 4 candidats.
 - [retrodoc-review-repo-tooling.md](retrodoc-review-repo-tooling.md) — revue limitée du système S34, Outillage du dépôt, à `04df783fe` : 0 imitations PSX établies et 0 hypothèses à confirmer par l'auteur, 4 doublons constatés et 1 candidats.
 - [retrodoc-review-core-utilities.md](retrodoc-review-core-utilities.md) — revue limitée du système S27, Utilitaires du socle, à `b196e18da` : 0 imitations PSX établies et 0 hypothèses à confirmer par l'auteur, 7 doublons constatés et 3 candidats.
+- [retrodoc-review-cross-system.md](retrodoc-review-cross-system.md) — passe transverse à `d4d20212a` : 25 recoupements entre audits, 19 doublons entre systèmes constatés et 3 candidats, absents des 34 audits ; table de couverture des 1 749 fichiers de code suivis (1 259 lus, 204 lus en partie, 286 non couverts) et réponses des audits aux rattachements de P21.
 
 ## Sous-dossiers
 
