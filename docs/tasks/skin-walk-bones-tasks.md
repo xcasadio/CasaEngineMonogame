@@ -250,7 +250,7 @@ Toutes les décisions sont tranchées : D0 par la réponse de l'auteur du 2026-1
 
 ## Phase 2 — Marches d'os
 
-### ⏳ T2.1 — `"skin"` ne prend que les os du squelette
+### ✅ T2.1 — `"skin"` ne prend que les os du squelette
 
 - Objectif : D4 et D5 dans le runtime.
 - Fichiers :
@@ -267,6 +267,8 @@ Toutes les décisions sont tranchées : D0 par la réponse de l'auteur du 2026-1
   3. Vérifier qu'aucun chemin chaud n'alloue : le filtre s'applique au départ de l'effet, comme aujourd'hui.
 - Validation : build ; `dotnet test` complet.
 - Commit : `feat(effects): bone walks over the skin take skeleton bones only`
+- Validation (2026-12-23) : solution principale et projet de tests construits sans erreur ; 7 cas ajoutés dans `VisualEffectBoneWalkTests.cs`. Suite complète : total 15191 executed 15191 failed 1 still red 0 -> OK ; CasaEngine.Tests.Audio.OpenAlCallbackDeviceLossTests.After_the_device_is_lost_game_commands_beyond_the_ring_capacity_do_not_wait_and_the_backend_stays_available. Un test en échec a été relancé seul et est vert (`still red 0`).
+- Le message de refus d'un squelette sans candidat devient « has no skeleton bone to draw ».
 
 ---
 
