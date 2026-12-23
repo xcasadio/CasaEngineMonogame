@@ -27,8 +27,11 @@ public sealed class ScreenEffectService
     private byte _fadeToG;
     private byte _fadeToB;
     private byte _fadeToA;
+    // The ramp in seconds: the elapsed time is kept in double precision and the ramp ends within a microsecond of its
+    // duration (ADR-0392), as a WaitForSeconds of the same duration does.
+    private const double FadeCompletionEpsilon = 0.000001d;
     private float _fadeDuration;
-    private float _fadeElapsed;
+    private double _fadeElapsed;
     private float _coverageFrom = 1f;
     private float _coverageTo = 1f;
 
@@ -345,7 +348,7 @@ public sealed class ScreenEffectService
         _fadeToB = toB;
         _fadeToA = toA;
         _fadeDuration = durationSeconds;
-        _fadeElapsed = 0f;
+        _fadeElapsed = 0d;
         _isFading = true;
     }
 
@@ -378,9 +381,9 @@ public sealed class ScreenEffectService
 
         _fadeElapsed += elapsedSeconds;
 
-        float progress = _fadeElapsed >= _fadeDuration
+        float progress = _fadeElapsed >= _fadeDuration - FadeCompletionEpsilon
             ? 1f
-            : _fadeElapsed / _fadeDuration;
+            : (float)(_fadeElapsed / _fadeDuration);
 
         R = Lerp(_fadeFromR, _fadeToR, progress);
         G = Lerp(_fadeFromG, _fadeToG, progress);

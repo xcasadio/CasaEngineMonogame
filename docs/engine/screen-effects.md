@@ -60,7 +60,7 @@ immédiatement. Un second `StartFade` appelé pendant une rampe en cours redéma
 que l'appelant passe la valeur courante comme nouveau `from` — le service ne fait aucune magie
 supplémentaire, il ne fait que ramper entre les deux valeurs qu'on lui donne.
 
-`Update(elapsedSeconds)` avance la rampe ; sans rampe en cours, c'est un no-op sans allocation.
+`Update(elapsedSeconds)` avance la rampe ; le temps écoulé est gardé en `double` et la rampe finit à 10⁻⁶ s près de sa durée, comme un `WaitForSeconds` de même durée ([ADR-0392](../decisions/0392-cutscene-durations-are-seconds-and-version-1-files-are-upgraded.md)) ; sans rampe en cours, c'est un no-op sans allocation.
 
 `StartFadeFrames(…, int frames, blend)` ajoute une rampe comptée en appels d'`Update` : le pas k donne l'interpolation par k / `frames`, le pas `frames` pose la cible exacte, quel que soit le temps écoulé. `StartFade`, `SetOverlay` et `Clear` l'annulent. Elle sert l'action de cutscene `FadeScreenFrames` ; voir [data-driven-screens.md](data-driven-screens.md#timed-screens-from-a-cutscene) (ADR-0088).
 

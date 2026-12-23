@@ -79,8 +79,8 @@ Instructions fournies, toutes `sealed` dans `CasaEngine.Framework.Scripting.Coro
 
 | Type | Comportement |
 |---|---|
-| `WaitForSeconds(float duration)` | soustrait `DeltaTime` ; terminé quand le reste est ≤ 1e-6 ; expose `Duration`, `RemainingTime` |
-| `WaitForSecondsRealtime(float duration)` | idem avec `UnscaledDeltaTime` |
+| `WaitForSeconds(float duration)` | soustrait `DeltaTime` d'un reste gardé en `double` (ADR-0392) ; terminé quand le reste est ≤ 1e-6 ; expose `Duration`, `RemainingTime` (arrondi en `float`) |
+| `WaitForSecondsRealtime(float duration)` | idem avec `UnscaledDeltaTime`, reste gardé en `float` |
 | `WaitForFrames(int frameCount)` | décrémente à chaque `Update` ; terminé quand le reste est ≤ 0 ; expose `FrameCount`, `RemainingFrames` |
 | `WaitUntil(Func<bool>)` | terminé quand le prédicat rend vrai ; prédicat nul : `ArgumentNullException` |
 | `WaitWhile(Func<bool>)` | terminé quand le prédicat rend faux |
