@@ -520,6 +520,7 @@ public class GameManager
 
         return new()
         {
+            Game = _game,
             ScreenExists = IsScreenAsset,
             WorldExists = IsWorldAsset,
             AcquireSound = AcquireSound,

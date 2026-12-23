@@ -1,4 +1,5 @@
 using CasaEngine.Engine.Input;
+using CasaEngine.Framework.Application;
 using CasaEngine.Framework.Input;
 using CasaEngine.Framework.UI;
 using CasaEngine.Framework.UI.MGUI;
@@ -441,8 +442,9 @@ public sealed partial class DataDrivenScreenParametersTests : IDisposable
     private string Images(DataDrivenScreen screen)
         => string.Join(" ", new[] { "imgA", "imgB", "imgX" }.Select(name => ((MGImage)Element(screen, name)).SourceName["label-".Length..]));
 
-    private UIScreenActionContext Context(UserSettingsService settings) => new()
+    private UIScreenActionContext Context(UserSettingsService settings, CasaEngineGame? game = null) => new()
     {
+        Game = game,
         ScreenExists = _ => true,
         WorldExists = _ => true,
         AcquireSound = _ => throw new NotSupportedException(),

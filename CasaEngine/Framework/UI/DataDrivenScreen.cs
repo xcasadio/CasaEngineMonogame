@@ -1,3 +1,4 @@
+using CasaEngine.Framework.Application;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Audio;
 using CasaEngine.Framework.Rendering;
@@ -75,7 +76,12 @@ public class DataDrivenScreen : XamlUIScreenBase
 
     // What may take the focus, in order of preference. Emptied once the question is settled.
     private readonly List<MGElement> _focusCandidates = new();
-    private MGElement _rememberedFocus;
+
+    // The candidate that takes the focus even from another window: the one the screen remembers, or its class chose.
+    private MGElement _preferredFocus;
+
+    // True only inside OnLoaded.
+    private bool _isLoadingClass;
     private UIScreenCommandData _pendingCommand;
 
     // The command whose list has begun and not ended, and the action it goes on with. Outside the call that runs it,
@@ -85,6 +91,9 @@ public class DataDrivenScreen : XamlUIScreenBase
 
     // The command a save or a reload of the settings chose by its result, null once it begins (ADR-0397).
     private UIScreenCommandData _resultCommand;
+
+    // Set when a list begins, until its class is told (see OnCommand): a list that waits goes on without telling it again.
+    private bool _isCommandBeginning;
 
     // True only inside the call that runs actions: a Hide outside it, a wait included, disposes at once.
     private bool _isRunningCommand;
@@ -339,7 +348,142 @@ public class DataDrivenScreen : XamlUIScreenBase
         ReadInputBindingRows(window);
         PrepareDesignScale(window);
         _isFocusWrapPending = Asset.FocusWrap != UIScreenFocusWrap.None;
+        TellTheClassItIsLoaded();
         StartOnOpenCommand();
+    }
+
+    private void TellTheClassItIsLoaded()
+    {
+        _isLoadingClass = true;
+        try
+        {
+            OnLoaded();
+        }
+        finally
+        {
+            _isLoadingClass = false;
+        }
+    }
+
+    // ---- For the class an envelope names (ADR-0426) ----
+
+    /// <summary>The game: its services, its inputs, its worlds. Null when the host of the screen gives none, as in a test.</summary>
+    protected CasaEngineGame Game => _context?.Game;
+
+    /// <summary>
+    /// Called once, when the envelope is checked and the window built, before the <c>on_open_command</c> and the first frame.
+    /// The screen is not on its stack yet. Look the controls up here with <see cref="XamlUIScreenBase.FindControl{T}"/>. Does
+    /// nothing by default.
+    /// </summary>
+    protected virtual void OnLoaded()
+    {
+    }
+
+    /// <summary>
+    /// Called each time a command of the envelope begins, before its actions, whatever started it. A command without actions is a
+    /// signal to this class. Not called again when the list goes on after a wait. Does nothing by default.
+    /// </summary>
+    /// <param name="name">The name of the command in <c>ui_commands</c>.</param>
+    protected virtual void OnCommand(string name)
+    {
+    }
+
+    /// <summary>The value the screen was opened with for this parameter, or its default (ADR-0413).</summary>
+    /// <exception cref="InvalidOperationException">The envelope does not declare the parameter, or the screen is not loaded.</exception>
+    protected string GetParameter(string name)
+    {
+        RequireLoaded();
+        try
+        {
+            return _parameters.ValueOf(name);
+        }
+        catch (InvalidOperationException exception)
+        {
+            throw new InvalidOperationException($"UIScreen asset '{AssetFilePath}': {exception.Message}", exception);
+        }
+    }
+
+    /// <summary>
+    /// Chooses the element that takes the focus when the screen opens, before the one the screen remembers and its
+    /// <c>default_focus</c>. These stay the next choices while the element cannot take the focus.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">Called outside <see cref="OnLoaded"/>, or the element is missing or cannot take the focus.</exception>
+    protected void SetDefaultFocus(string elementName)
+    {
+        if (!_isLoadingClass)
+        {
+            throw new InvalidOperationException($"Screen '{GetType().Name}' can choose its default focus only in {nameof(OnLoaded)}.");
+        }
+
+        var element = FindControl<MGElement>(elementName);
+        if (!element.CanHandleKeyboardInput)
+        {
+            throw new InvalidOperationException(
+                $"Screen '{GetType().Name}' chooses the default focus '{elementName}', a {element.GetType().Name} that cannot take the focus.");
+        }
+
+        _preferredFocus = element;
+        _focusCandidates.Insert(0, element);
+    }
+
+    /// <summary>
+    /// Asks for a command of the envelope under the rule of a click: it begins at the next <see cref="Update"/> of this class.
+    /// </summary>
+    /// <returns>False when the screen takes no input: it is not at the top, a command runs or waits, or another one is already asked for.</returns>
+    /// <exception cref="InvalidOperationException">The envelope does not declare the command, or the screen is not loaded.</exception>
+    protected bool TryRunCommand(string name)
+    {
+        RequireLoaded();
+        var command = DeclaredCommand(name)
+            ?? throw InvalidEnvelope($"The class of the screen runs command '{name}', which 'ui_commands' does not declare.");
+
+        if (_pendingCommand != null || !AcceptsInput())
+        {
+            return false;
+        }
+
+        _pendingCommand = command;
+        return true;
+    }
+
+    /// <summary>
+    /// Plays an animation of <c>ui_animations</c>, from its beginning when it already plays. It is no command: it blocks no input,
+    /// and animations of different elements or properties play together. Its <c>completed_command</c> runs at its end as after a
+    /// <c>play_animation</c>. Does nothing once the screen has closed.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The envelope does not declare the animation, or the screen is not loaded.</exception>
+    protected void PlayAnimation(string name)
+    {
+        var animation = RequireAnimation(name);
+        if (!_hasLeftTheStack)
+        {
+            animation.Play(Window);
+        }
+    }
+
+    /// <summary>
+    /// Stops an animation of <c>ui_animations</c>, which can play again. The properties go back to the values they had before it,
+    /// and its <c>completed_command</c> does not run. Does nothing when the animation does not play.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The envelope does not declare the animation, or the screen is not loaded.</exception>
+    protected void StopAnimation(string name) => RequireAnimation(name)?.Cancel();
+
+    private ScreenAnimation RequireAnimation(string name)
+    {
+        RequireLoaded();
+
+        // Closing empties the names: the calls that come later are no fault of the data.
+        return _namedAnimations.TryGetValue(name, out var animation) || _hasLeftTheStack
+            ? animation
+            : throw InvalidEnvelope($"The class of the screen names animation '{name}', which 'ui_animations' does not declare.");
+    }
+
+    private void RequireLoaded()
+    {
+        if (_parameters == null)
+        {
+            throw new InvalidOperationException($"Screen '{GetType().Name}' is used before {nameof(OnLoaded)}.");
+        }
     }
 
     /// <inheritdoc/>
@@ -836,6 +980,7 @@ public class DataDrivenScreen : XamlUIScreenBase
         {
             _runningCommand = _onOpenCommand;
             _nextActionIndex = 0;
+            _isCommandBeginning = true;
             RunCommand();
         }
     }
@@ -1299,7 +1444,7 @@ public class DataDrivenScreen : XamlUIScreenBase
         // them the place.
         if (_remembered?.Focus is { } focus && window.TryGetElementByName(focus, out MGElement remembered) && remembered.CanHandleKeyboardInput)
         {
-            _rememberedFocus = remembered;
+            _preferredFocus = remembered;
             _focusCandidates.Add(remembered);
         }
 
@@ -1676,7 +1821,7 @@ public class DataDrivenScreen : XamlUIScreenBase
             var candidate = _focusCandidates[i];
             if (((IKeyboardHandlerHost)candidate).CanReceiveKeyboardInput())
             {
-                if (candidate == _rememberedFocus || HasDefaultFocus || IsFocusHeldByAnotherWindow())
+                if (candidate == _preferredFocus || HasDefaultFocus || IsFocusHeldByAnotherWindow())
                 {
                     candidate.Focus(KeyboardFocusSource.Programmatic);
                     _isDefaultFocusArriving = true;
@@ -1817,6 +1962,7 @@ public class DataDrivenScreen : XamlUIScreenBase
 
         _runningCommand = next;
         _nextActionIndex = 0;
+        _isCommandBeginning = true;
         next = null;
         return true;
     }
@@ -1832,6 +1978,12 @@ public class DataDrivenScreen : XamlUIScreenBase
 
         try
         {
+            if (_isCommandBeginning)
+            {
+                _isCommandBeginning = false;
+                OnCommand(_runningCommand.Name);
+            }
+
             isWaiting = RunUntilWait();
         }
         finally
@@ -2005,6 +2157,18 @@ public class DataDrivenScreen : XamlUIScreenBase
         /// </summary>
         public void Play(MGWindow window) => (_root.Owner ?? window).Animations.Start(_root);
 
+        /// <summary>Stops the run, and forgets an end the screen has not taken yet. The animation can play again.</summary>
+        public void Cancel()
+        {
+            if (_root.IsActive)
+            {
+                _root.Cancel();
+            }
+
+            _isCompleted = false;
+        }
+
+        /// <summary>Stops the animation for good: its next end would run no command.</summary>
         public void Stop()
         {
             if (_root.IsActive)

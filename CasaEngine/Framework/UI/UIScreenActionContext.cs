@@ -1,3 +1,4 @@
+using CasaEngine.Framework.Application;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Audio;
 using CasaEngine.Framework.UI.MGUI;
@@ -11,6 +12,12 @@ namespace CasaEngine.Framework.UI;
 /// </summary>
 public sealed class UIScreenActionContext
 {
+    /// <summary>
+    /// The game, for the class an envelope names (<see cref="DataDrivenScreen.Game"/>, ADR-0426). The screen itself never reads
+    /// it. Null when the host gives none.
+    /// </summary>
+    public CasaEngineGame Game { get; init; }
+
     /// <summary>True when the name or id designates a screen asset of the project.</summary>
     public required Func<string, bool> ScreenExists { get; init; }
 
