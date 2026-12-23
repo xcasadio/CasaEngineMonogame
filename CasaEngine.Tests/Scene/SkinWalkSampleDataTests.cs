@@ -42,10 +42,10 @@ public sealed class SkinWalkSampleDataTests
     [Fact]
     public void TheEffect_WalksOverTheSkin_WithThreeSparks_AndIsValid()
     {
-        Assert.True(VisualEffectAssetInspectorPanel.TryLoadAsset(Path.Combine(ProjectPath(), "Effects", "SkinWalkSparks.vfx"), out VisualEffectAsset? effect, out string error), error);
-        Assert.True(VisualEffectValidator.Validate(effect!).IsValid);
+        Assert.True(VisualEffectAssetInspectorPanel.TryLoadAsset(Path.Combine(ProjectPath(), "Effects", "SkinWalkSparks.vfx"), out VisualEffectAsset effect, out string error), error);
+        Assert.True(VisualEffectValidator.Validate(effect).IsValid);
 
-        VisualEffectBoneWalk walk = Assert.Single(effect!.BoneWalks);
+        VisualEffectBoneWalk walk = Assert.Single(effect.BoneWalks);
         Assert.Equal((VisualEffectBoneWalkLaw.Uniform, "$actor"), (walk.Law, walk.Target));
         Assert.Null(walk.Bones);
         Assert.Equal([0.0, 0.4, 0.8], effect.Elements.Select(element => element.StartSeconds));
