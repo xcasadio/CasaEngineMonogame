@@ -6,11 +6,11 @@
 > **Summary:** `ScrollingLayerService` and `ScrollingLayerComponent` implement scrolling background layers (camera parallax, auto-scroll, frame animation per integer logic tick, optional full-screen tint); the document covers the push contract, placement, depth, blending and limits.
 > **Code:** `CasaEngine/Framework/Rendering/ScrollingLayers/ScrollingLayerService.cs`, `CasaEngine/Framework/Application/Components/ScrollingLayerComponent.cs`
 
-> **PSX imitation:** this feature reproduces a behaviour of the original game (the scrolling backdrop layers of Alundra: integer parallax, auto-scroll and V-animation cadence, all advanced one logic tick at a time) and a PlayStation hardware behaviour (the four semi-transparency modes of the GPU, applied to a layer and to its tint). See [the PSX imitations report](../audits/retrodoc-psx-imitations.md), system S18.
+> **PSX imitation:** this feature reproduces a behaviour of the original game (its scrolling backdrop layers: integer parallax, auto-scroll and V-animation cadence, all advanced one logic tick at a time) and a PlayStation hardware behaviour (the four semi-transparency modes of the GPU, applied to a layer and to its tint). See [the PSX imitations report](../audits/retrodoc-psx-imitations.md), system S18.
 
-The engine mechanism behind the scrolling backgrounds of Alundra: camera parallax, auto-scroll and V-animation cadence, per integer logic tick, for a set of layers and an optional full-screen tint. The architecture pattern is the same as the screen effects ([screen-effects.md](screen-effects.md)) and the audio: a service without GPU type plus a thin component. This page is a detail of [the overview](backdrop-layers-and-screen-effects.md).
+The engine mechanism behind the scrolling backgrounds: camera parallax, auto-scroll and V-animation cadence, per integer logic tick, for a set of layers and an optional full-screen tint. The architecture pattern is the same as the screen effects ([screen-effects.md](screen-effects.md)) and the audio: a service without GPU type plus a thin component. This page is a detail of [the overview](backdrop-layers-and-screen-effects.md).
 
-**Engine = mechanism, DLL = policy**: the service does not know what a `.backdrop.json` companion file is, what a `Tiles`/`Cellular` mode is, nor how to translate `Ground`/`BlendMode` into pass, blend and tint. That translation stays in the consuming DLL (`AlundraBackdropStage.BuildDefinitions`), outside this repository, exactly as the fade separates the engine mechanism from the PSX fidelity rules.
+**Engine = mechanism, DLL = policy**: the service does not know what a `.backdrop.json` companion file is, what a `Tiles`/`Cellular` mode is, nor how to translate `Ground`/`BlendMode` into pass, blend and tint. That translation stays in the consuming project's DLL, outside this repository, exactly as the fade separates the engine mechanism from the PSX fidelity rules.
 
 ---
 
@@ -38,7 +38,7 @@ One integer clock, no closed form: `ticks = 0` advances nothing, `ticks = 4` adv
 
 ## 3. Placement formula and covering origins
 
-The view and the canvas are pushed in the configuration (`ScrollingLayerConfiguration`; Alundra: canvas 640 x 480, view 320 x 240, the size of the original framebuffer, not the size of the window). The top-left corner of the view in world space is `cameraTarget + (-view.Width/2, +view.Height/2)`. The covering origins are computed without allocation by the pair `CoveringOriginStart`/`CoveringOriginCount` (integer bounds, loop on integers, at most 2 x 2 quads per layer for a 640 x 480 canvas against a 320 x 240 view); no list is allocated.
+The view and the canvas are pushed in the configuration (`ScrollingLayerConfiguration`; for example, a project with canvas 640 x 480, view 320 x 240, the size of the original framebuffer, not the size of the window). The top-left corner of the view in world space is `cameraTarget + (-view.Width/2, +view.Height/2)`. The covering origins are computed without allocation by the pair `CoveringOriginStart`/`CoveringOriginCount` (integer bounds, loop on integers, at most 2 x 2 quads per layer for a 640 x 480 canvas against a 320 x 240 view); no list is allocated.
 
 ## 4. Z policy
 
