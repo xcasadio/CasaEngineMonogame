@@ -13,6 +13,10 @@ public sealed class TypedDataSchemaRegistry
 {
     private readonly Dictionary<(string Id, int Version), TypedDataSchema> _schemas = new();
 
+    // The schemas the gameplay plugin declared while it initialized: they leave with it. The others belong to the host.
+    private readonly List<(string Id, int Version)> _pluginSchemas = new();
+    private bool _isPluginDeclaring;
+
     internal bool IsEmpty => _schemas.Count == 0;
 
     /// <summary>Registers a trusted JSON object DTO for exactly one schema version.</summary>
@@ -24,6 +28,38 @@ public sealed class TypedDataSchemaRegistry
         {
             throw new InvalidOperationException($"Typed data schema '{schemaId}' version {version} is already registered.");
         }
+
+        if (_isPluginDeclaring)
+        {
+            _pluginSchemas.Add((schemaId, version));
+        }
+    }
+
+    /// <summary>From here to <see cref="EndPluginDeclaration"/>, every registration belongs to the gameplay plugin.</summary>
+    internal void BeginPluginDeclaration()
+    {
+        RemovePluginSchemas();
+        _isPluginDeclaring = true;
+    }
+
+    internal void EndPluginDeclaration(bool succeeded)
+    {
+        _isPluginDeclaring = false;
+        if (!succeeded)
+        {
+            RemovePluginSchemas();
+        }
+    }
+
+    /// <summary>Removes what the gameplay plugin declared, so that nothing here references its assembly any more.</summary>
+    internal void RemovePluginSchemas()
+    {
+        foreach (var key in _pluginSchemas)
+        {
+            _schemas.Remove(key);
+        }
+
+        _pluginSchemas.Clear();
     }
 
     internal TypedDataSchema Resolve(string schemaId, int version)

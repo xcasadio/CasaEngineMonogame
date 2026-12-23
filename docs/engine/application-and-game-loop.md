@@ -273,6 +273,8 @@ public class Plugin : IPlugin
 
 `AssemblyManager.Load` loads the DLL, registers it so that scripts are created by their full type name (see [ADR-0075](../decisions/0075-script-objects-by-full-name-from-the-gameplay-assembly.md)), takes the first type that implements `IPlugin` and calls `Initialize()` once. A second plugin type in the same DLL is not used. When the DLL has none, a warning is logged and the scripts still work.
 
+A plugin that implements `IPluginWithContext` receives a `PluginContext` instead: the launch arguments ([launch-arguments.md](launch-arguments.md)), the project folder, and the registry where it declares the types of its `.typeddata` documents ([asset-handles-and-bitmap-fonts.md](asset-handles-and-bitmap-fonts.md#typed-data)). It runs before the asset catalog is read: declare there, and load content later, from the scripts.
+
 ### The journal
 
 `Logs` writes through the loggers you add (`Logs.AddLogger`). `DebugLogger` writes to the debug output, `FileLogger(fileName)` creates the file (an existing file is overwritten) and flushes at each line. The verbosity is `Logs.Verbosity`, from `Trace` to `Error`, and `None` silences everything; the default is `Debug`. Methods: `WriteTrace`, `WriteDebug`, `WriteInfo`, `WriteWarning`, `WriteError`, `WriteException`. `Logs.Close()` closes every logger (so the file of `FileLogger`) and empties the list of loggers. A game that adds no logger writes nothing.
@@ -360,6 +362,7 @@ The behaviour of MonoGame itself was not read: what it does with an exception th
 | `Project setting AudioBackend '<value>' is not a known audio backend ...` (warning) | Unknown backend name; the key is ignored | `ProjectSettingsHelper.Load` |
 | `Gameplay assembly not found: <path>` (error log) | `GameplayDllName` does not exist in the project folder | `AssemblyManager.Load` |
 | `Gameplay assembly '<file>' contains no IPlugin implementation.` (warning) | No `IPlugin` type in the DLL | `AssemblyManager.Load` |
+| `Typed data schema '<id>' version <n> is already registered.` (`InvalidOperationException`) | The plugin declares a schema twice, or a script registers one that the plugin declared; from the plugin, the project does not open | `TypedDataSchemaRegistry.Register` |
 | `A script assembly is already loaded: unload it before loading a new one.` | `ScriptAssemblyHost.Load` called twice without `Unload` | `ScriptAssemblyHost.Load` |
 | Nothing in the journal | No logger added, or `Logs.Verbosity` above the level | `Logs` |
 

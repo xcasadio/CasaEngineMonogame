@@ -60,11 +60,14 @@ public static class ProjectSettingsHelper
         projectSettings.VSyncEnabled = rootElement["VSyncEnabled"]?.GetBoolean() ?? projectSettings.VSyncEnabled;
 #endif
 
+        // The schemas of the previous project's plugin, for a project without a gameplay DLL too.
+        context.TypedDataSchemas.RemovePluginSchemas();
+
         if (!string.IsNullOrWhiteSpace(projectSettings.GameplayDllName))
         {
             GameSettings.AssemblyManager.Load(
                 projectSettings.GameplayDllName,
-                new PluginContext(context.LaunchArguments, context.ProjectPath));
+                new PluginContext(context.LaunchArguments, context.ProjectPath, context.TypedDataSchemas));
         }
 
         var assetInfoFileName = Path.Combine(Path.GetDirectoryName(fileName), "AssetInfos.json");

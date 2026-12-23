@@ -36,13 +36,15 @@ public class GamePlugin : IPluginWithContext
     {
         // context.LaunchArguments: IReadOnlyList<string>, empty when no argument was given.
         // context.ProjectPath: the folder of the project file.
+        // context.TypedDataSchemas: where the plugin declares its data types, see below.
         Logs.WriteInfo($"Launch arguments: {string.Join(" ", context.LaunchArguments)}");
     }
 }
 ```
 
 - `AssemblyManager.Load(string fileName, PluginContext context)` creates the first `IPlugin` implementation of the gameplay assembly. It calls `Initialize(PluginContext)` for a plugin that implements `IPluginWithContext`, and `Initialize()` for any other plugin, as before.
-- `ProjectSettingsHelper.Load` passes the arguments and the project path of its runtime context. `AssemblyManager.Load(string fileName)` passes empty arguments with the project path of `EngineEnvironment`.
+- `ProjectSettingsHelper.Load` passes the arguments, the project path and the typed data schemas of its runtime context. `AssemblyManager.Load(string fileName)` passes empty arguments with the project path of `EngineEnvironment`, and logs a warning when the plugin declared schemas, because no project receives them.
+- `PluginContext.TypedDataSchemas` is described in [asset-handles-and-bitmap-fonts.md](asset-handles-and-bitmap-fonts.md#typed-data) ([ADR-0404](../decisions/0404-the-gameplay-plugin-declares-its-data-schemas.md)).
 - `EngineRuntimeContext.LaunchArguments` is empty by default and never `null`. Setting it refuses `null` and a `null` element, and keeps a read-only copy of the list; `Clone` copies it.
 - The sample `Projects/CasaEngine.RPGDemo/Plugin.cs` writes its arguments to the log: `CasaEngine.Launcher Projects/RPGDemo/RPGDemo.json --foo bar` logs `[RPGDemo] Launch arguments (2): --foo bar`.
 - The gameplay project that the editor generates (`EditorGameplayProjectScaffolder`) starts with a `GamePlugin` that implements `IPluginWithContext` ([gameplay-csproj-scaffolding.md](../editor/gameplay-csproj-scaffolding.md)).

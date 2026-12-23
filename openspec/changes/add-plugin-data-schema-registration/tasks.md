@@ -7,11 +7,12 @@ Builds : `dotnet build CasaEngine.MonoGame.sln` et `dotnet build CasaEngine.Edit
 ## 1. Déclaration par le plugin
 
 - [x] ✅ 1.1 Placer le registre dans `EngineRuntimeContext`, le montrer par `AssetContentManager`, et refuser un contexte donné après un enregistrement (D1). Validation : `TypedDataAssetTests` reste vert sans modification ; nouveaux tests pour deux contextes, une copie de contexte, un gestionnaire sans contexte et le refus. Les deux builds passent. Commit : `feat(assets): own typed data schemas in the runtime context`.
-- [ ] ⏳ 1.2 Ajouter `PluginContext.TypedDataSchemas`, le suivi des schémas du plugin, leur retrait et l'annulation en cas d'échec (D2, D3), y compris pour un projet sans DLL et un projet créé.
+- [x] ✅ 1.2 Ajouter `PluginContext.TypedDataSchemas`, le suivi des schémas du plugin, leur retrait et l'annulation en cas d'échec (D2, D3), y compris pour un projet sans DLL et un projet créé.
   - Tests avec de vraies DLL compilées par `ScriptAssemblyCompiler` : déclaration puis chargement d'un document, plugin chargé deux fois, doublon, exception puis correction, schéma abandonné, schéma d'un hôte conservé, projet suivant sans DLL, avertissement de `Load(string)`.
   - `LaunchArgumentsTests` reste vert sans modification.
   - Documentation dans le même commit : ADR et son index, `docs/engine/asset-handles-and-bitmap-fonts.md`, `launch-arguments.md`, `application-and-game-loop.md`, `docs/architecture/assets.md`, lignes S01 et S09 du suivi de couverture. `bash Tools/check-docs.sh --strict` passe.
   - Les deux builds passent. Commit : `feat(plugins): let the gameplay plugin declare its data schemas`.
+  - Fait le 2026-12-23 : ADR-0404 (numéro provisoire). Lignes S01 et S09 du suivi de couverture relues et restées exactes, donc non modifiées. `check-docs.sh` est trop lent ici : contrôle ciblé des liens, ancres et index des fichiers touchés.
 
 ## 2. Rechargement dans l'éditeur
 

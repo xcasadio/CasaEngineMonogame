@@ -139,6 +139,7 @@ Two readers share the work: `AssetLoader<T>` (and the dedicated JSON loaders) pa
 
 - The manager owns every cached instance and disposes it at collection. Holders own handles; the handle never disposes the asset.
 - `LoadCopy` and `LoadFromFile` return objects that the caller owns; the manager keeps no reference.
+- The typed data schemas belong to `EngineRuntimeContext.TypedDataSchemas`, shared by the clones of the context and by every manager that has it ([ADR-0404](../decisions/0404-the-gameplay-plugin-declares-its-data-schemas.md)). `AssemblyManager` marks what the gameplay plugin declares while it initializes, and removes it before the next load. A manager without a context keeps a registry of its own.
 - `Replace` stores the new instance and leaves the old one undisposed ("its users are refreshed by whoever replaces it"). The old instance is out of the cache, so no collection ever reaches it, nor the holds it has on dependencies. Callers in the editor: the sprite thumbnail renderer and the sprite document (`Replace` of a `SpriteData`), `ProjectEffectSet`, and in the runtime `Texture.AcquireCurrentImage` (the replaced instance was already disposed by the device loss). Whether each editor caller disposes the old one was not checked (**D14**, open question; see also D17 of [the sprite review](../audits/retrodoc-review-sprites.md)).
 - `Acquire<T>` casts the cached object with `(T)cached`. A cached id asked under another type, or after a `Replace` with an object of another type, raises the runtime `InvalidCastException` with no id and no types (**D13**).
 - The reusable buffers: `CollectUnreferenced` reuses one candidate list (`Clear()`), per [AGENTS.md](../../AGENTS.md) section 9.3. `OnDeviceReset` copies the cache with `ToArray()` and `AssetContentManager.IsFileSupported` uses LINQ; neither runs per frame.
@@ -219,6 +220,7 @@ Exceptions in `Acquire` are not caught by the manager: nothing is cached for a f
 ## Extension points
 
 - **A new asset type loaded by `Acquire<T>`.** A type that implements `ISerializable` and has a public parameterless constructor: register `new AssetLoader<T>()` in `AssetLoaderRegistry.RegisterLoaders`. `RegisterAssetLoader` uses `Dictionary.Add`: a second loader for the same type throws. A binary or non-JSON file: implement `IAssetLoader`.
+- **A new game data type.** The gameplay plugin declares it with `PluginContext.TypedDataSchemas.Register<T>(schema, version)`; its documents load as `TypedDataAsset` ([guide](../engine/asset-handles-and-bitmap-fonts.md#typed-data)).
 - **A new component type.** Derive from `EntityComponent`, give it `Load(JObject)` or mark properties with `[SerializedProperty]`; `ElementFactory` finds it by its short name. The editor needs a branch in `EditorEntityJsonSerializer` for any key that is not a marked property (D6).
 - **A new writer.** Add a `case` to `EditorAssetJsonSerializer.TrySerialize`, and its `Save...` method. The `EditorAssetSaveSource` enum names the panel that saves.
 - **A custom resolver.** `EngineRuntimeContext.ResolveAssetInfo` and `ResolveAssetInfoByFileName` replace the static catalog for a manager (used by the handle tests).
@@ -261,4 +263,5 @@ Duplicates stated by [the review](../audits/retrodoc-review-assets.md), as facts
 - [0120](../decisions/0120-preview-and-edit-documents-for-assets-without-one.md): documents for assets without an editor.
 - [0297](../decisions/0297-a-project-effect-is-catalogued-as-its-source-and-loaded-from-a-derived-cache.md): effects catalogued as source.
 - [0298](../decisions/0298-one-gltf-reader-for-the-game-and-the-editor.md), [0299](../decisions/0299-a-static-model-keeps-the-vertex-colours-and-embedded-images-of-its-gltf-source.md), [0320](../decisions/0320-tooling-reads-a-static-model-through-the-import-read.md): the model import.
+- [0388](../decisions/0388-catalogue-typed-game-data-with-explicit-schemas.md), [0404](../decisions/0404-the-gameplay-plugin-declares-its-data-schemas.md): typed game data and who declares its schemas.
 - [0307](../decisions/0307-a-viewable-asset-opens-in-the-standard-viewport-with-its-details-in-the-inspector.md): documents in the standard viewport.
