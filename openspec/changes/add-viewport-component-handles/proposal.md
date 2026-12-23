@@ -71,7 +71,7 @@ Aucune. Aucune spec de `openspec/specs/` ne décrit la vue du monde.
 - **Editor** : nouveau `docs/editor/viewport-component-handles.md` ; mises à jour de `world-editing.md`, `editor-history.md`, `editor-remote-control.md` et de l'index.
 - **Architecture** : nouveau `docs/architecture/viewport-component-handles.md` (écrire un fournisseur, cycle d'un geste) ; `remote-control-and-automation.md` ; index.
 - **Tutorials** : aucun. Le scénario de l'exemple suffit.
-- **ADR** : ADR-0395.
+- **ADR** : ADR-0398.
 - **Screenshots** : une courbe avec un point sélectionné, et l'inspecteur de courbe.
 - **Examples** : `Projects/SplineEditingSample` et son `README.md`.
 - **Documentation validation** : `bash Tools/check-docs.sh --strict`, ligne S29 de `docs/documentation-coverage.md`, revue par `doc-verifier`.
