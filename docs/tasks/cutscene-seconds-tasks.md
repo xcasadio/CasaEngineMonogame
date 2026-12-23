@@ -2,7 +2,7 @@
 
 « **Règle moderne.** Toute décision suit cette règle : le moteur implémente les features comme un moteur de jeu moderne (Unity, Unreal, Godot). On ne reproduit pas le fonctionnement interne d'une plateforme d'origine ; on n'ajoute pas d'exception de feature qui ne soit pas « moderne » ; un jeu ne doit pas avoir à contourner les features du moteur dans son code de gameplay. »
 
-Plan du chantier demandé par l'auteur le 2026-12-23. Les décisions D1 à D4 viennent de ses réponses, recopiées ci-dessous telles qu'elles ont été reçues : **ce plan les applique, il ne les rediscute pas**. Les décisions D5 à D19 reprennent les recommandations O1 à O15 de la première version de ce plan (`e685617f6`), approuvées avec les réserves R1 à R9 de la vérification CUTSCENE-SECONDS-PV le 2026-12-23. La partie « pistes caméra » (D4, D20 à D26, points O16 à O21) est nouvelle : elle passe par une courte revérification avant l'exécution. **L'exécution attend dans tous les cas la fin de l'intégration d'`origin/main` dans le `main` local.**
+Plan du chantier demandé par l'auteur le 2026-12-23. Les décisions D1 à D4 viennent de ses réponses, recopiées ci-dessous telles qu'elles ont été reçues : **ce plan les applique, il ne les rediscute pas**. Les décisions D5 à D19 reprennent les recommandations O1 à O15 de la première version de ce plan (`e685617f6`), approuvées avec les réserves R1 à R9 de la vérification CUTSCENE-SECONDS-PV le 2026-12-23. La partie « pistes caméra » (D4, D20, D21, points O16 à O21) et la couche d'écran de `FadeScreen` (D22, point O22) sont nouvelles : elles passent par une courte revérification avant l'exécution. **L'exécution attend dans tous les cas la fin de l'intégration d'`origin/main` dans le `main` local.**
 
 Ce fichier doit être mis à jour pendant le travail : l'icône au début de chaque tâche indique son statut courant.
 
@@ -28,6 +28,7 @@ Plus aucune durée de séquence ni aucune clé de séquence n'est comptée en im
 - passe le format `.cameratrack` en **version 2** : chaque clé porte un instant en secondes, la cadence ne sert plus qu'à l'affichage ; un fichier en version 1 (sans version aujourd'hui) est mis à niveau au chargement (instant = `frame × denominator / numerator` à la cadence déclarée dans le fichier) ;
 - garantit, avec une borne prouvée, qu'un directeur piloté par le jeu (ADR-0304) garde exactement les pas qu'il avait avec les images, pour les durées comme pour les clés de piste ;
 - met en secondes la timeline et les lignes de l'éditeur (les images ne restent qu'en unité d'affichage et d'aimantation) ;
+- porte sur l'action en secondes `FadeScreen` (forme explicite) les clés `layer` et `sort_order` de la couche d'écran (D22), pour qu'aucune capacité ne se perde quand `FadeScreenFrames`, seule action de cutscene qui choisissait sa couche sur la base locale, disparaît ; `sort_order` absent = comportement d'aujourd'hui ;
 - met à jour validateur, tests, samples, documentation et ADR ; recette sur captures ; vérification indépendante ;
 - fixe l'ordre de fusion avec `chantier/screen-fade-game-clock` (ADR-0361) et `chantier/screen-effect-belowui-coverage` (ADR-0364).
 
@@ -58,7 +59,8 @@ Faits, pistes caméra (local 0dbbce38d) :
 - Temps d'une piste : autonome, `position = _time × numerator / denominator` (`CameraTrackComponent.cs:120`), clé `floor(position)`, fin quand `floor(position) > LastFrame` (`:410-438`) ; pilotée par un directeur, `position = step × numerator / (denominator × StepsPerSecond)`, recalculée depuis le compte, fin au pas dont le suivant atteint `LastFrame + 1` (`:451-482`, ADR-0325) ; sur l'horloge d'une vidéo, la clé de l'**index de l'image** de la vidéo (`ApplyClock(_clock.CurrentFrameIndex)`) et, en linéaire ou Hermite, `PositionFrames` de la vidéo (`:520-560`) : sur une vidéo, `frame_rate` n'est pas lu. Lecture au temps de rendu par position en images (`:122-150`, ADR-0323 D7).
 - API publique en images : `CameraTrackKey.Frame` (`CameraTrackAsset.cs:55-64`), `FrameRateNumerator`, `FrameRateDenominator` (`:152-155`), `LastFrame` (`:166`), `TrySample(int frame, …)` (`:442`), `TrySample(double frame, …)` (`:470`).
 - Fichiers : 7 `.cameratrack` (`Projects/VideoCameraTrackSample/Tracks/orbit.cameratrack`, `orbit-smooth.cameratrack` ; `CasaEngine.Demos/Content/Cameras/follow_dolly`, `driven_side_tracking`, `driven_front_hold`, `driven_follow_orbit`, `driven_demo_optics`). Aucun écrivain de `.cameratrack` dans le moteur ; aucun inspecteur ni document de piste dans l'éditeur (`rg "cameratrack|CameraTrackAsset"` dans `CasaEngine.Editor` et `CasaEngine.EditorServices` ne donne que le nom du type d'asset, `CutsceneReferenceOptions.cs:30`) ; la timeline place `PlayCameraTrack` comme durée mesurée (`CutsceneTimelineProjection.cs:219-220`).
-- Branches liées : `chantier/screen-fade-game-clock` (9 commits sur `0dbbce38d`, ADR-0361 `Proposed`) ; `chantier/screen-effect-belowui-coverage` (2 commits de plan sur `0dbbce38d`, ADR-0364), dont la démo prévoit des effets posés « par `SetOverlay` ou `StartFadeFrames` à 0 image ». Aucune branche en cours autre que l'intégration ne touche `CameraTrackAsset.cs` ou `CameraTrackComponent.cs` (`git diff --name-only 0dbbce38d...<branche>` sur les branches non fusionnées).
+- Branches liées : `chantier/screen-fade-game-clock` (9 commits sur `0dbbce38d`, ADR-0361 `Proposed`) ; `chantier/screen-effect-belowui-coverage` (5 commits sur `0dbbce38d` au 2026-12-23, dont `62f012b95`, amendement « ordre explicite des couches d'écran » ; ADR réservée ADR-0364, numéro à confirmer après l'intégration), dont la démo prévoit des effets posés « par `SetOverlay` ou `StartFadeFrames` à 0 image ».
+- Ordre des couches d'écran (plan BelowUI, `62f012b95`, décision de l'auteur du 2026-12-23 sur son R1) : `ScreenEffectService.SortOrder` (`int?`, nouveau) ; null = l'ordre vient de `Layer` (`BelowUI` → ordre nommé `Veil` = 100 ; `AboveUI` → chemin `IPostUIOverlay` d'aujourd'hui) ; non null = le voile est une couche d'écran à cet ordre, quelle que soit `Layer` ; `Clear` laisse `SortOrder` tel quel ; ordres nommés proposés `Veil` = 100, `Screen2D` = 200, `Interface` = 1000 (noms fixés par son ADR) ; clé `sort_order` facultative sur l'action UI `fade_screen`. Son point O8 renvoie à ce plan la clé de cutscene : « Le plan `chantier/cutscene-seconds`, qui définit la forme en secondes du fondu à couche, porte `layer` et `sort_order` ensemble ». Sur la base locale `0dbbce38d`, `FadeScreen` n'a pas de clé `layer` ; sur `origin/main`, sa forme explicite l'a (ADR-0340) ; aucune action de cutscene n'a de clé d'ordre. Aucune branche en cours autre que l'intégration ne touche `CameraTrackAsset.cs` ou `CameraTrackComponent.cs` (`git diff --name-only 0dbbce38d...<branche>` sur les branches non fusionnées).
 
 ## Inventaire des durées et des clés comptées en images
 
@@ -79,6 +81,7 @@ Commandes : `rg -n "WaitFrames|FadeScreenFrames|StartFadeFrames|FramesPerSecond|
 | A9 | `CutsceneDirector.StepsFor` (`:75-79`) | secondes → pas, tolérance 0,001 pas | Gardé, tolérance étendue à la précision du `float` stocké (T1.4, D7) |
 | A10 | `CasaEngine/Framework/Scripting/Coroutines/WaitForFrames.cs` | instruction qui attend N mises à jour | Gardé : mécanisme d'une attente exacte en pas (ADR-0341 P16) ; plus aucune donnée ne l'atteint directement |
 | A11 | `CutsceneAsset.cs:9` `CurrentVersion = 1` | version du format | Converti : 2 (T1.1) |
+| A12 | `FadeScreenCutsceneActionData.cs` (forme explicite d'ADR-0340 : `Layer`, pas d'ordre), lecture, écriture, validation et exécution de la forme explicite (`StartExplicitScreenFade`, `CutsceneActionCoroutineFactory.cs:1052`) | choix de couche porté jusqu'ici aussi par `FadeScreenFrames` ; aucune clé d'ordre | Ajouté : clé `sort_order` sur la forme explicite, `layer` gardé (T1.8, D22) |
 
 ### B. Effets d'écran
 
@@ -120,8 +123,8 @@ Commandes : `rg -n "WaitFrames|FadeScreenFrames|StartFadeFrames|FramesPerSecond|
 
 | # | Emplacement (`origin/main`) | Sort |
 |---|---|---|
-| E1 | `docs/engine/cutscene_commandes_sequentielles_async_coroutine.md:54`, `:67`, `:205` (fin d'une piste pilotée), `:214`, `:219`, `:294` | Lignes des deux actions retirées ; section version 2 et mise à niveau ; fin d'une piste pilotée en secondes ; renvoi de couleur (`:294`) vers `FadeScreen` |
-| E2 | `docs/engine/screen-effects.md:65-83`, `:95`, `:113`, `:266`, `:310-320` | `StartFadeFrames` retiré ; la table de migration (`:310-320`) devient la description de la mise à niveau automatique |
+| E1 | `docs/engine/cutscene_commandes_sequentielles_async_coroutine.md:54`, `:67`, `:205` (fin d'une piste pilotée), `:214`, `:219`, `:294` | Lignes des deux actions retirées ; section version 2 et mise à niveau ; fin d'une piste pilotée en secondes ; renvoi de couleur (`:294`) vers `FadeScreen` ; clés `layer` et `sort_order` de `FadeScreen` (D22) |
+| E2 | `docs/engine/screen-effects.md:65-83`, `:95`, `:113`, `:266`, `:310-320` | `StartFadeFrames` retiré ; la table de migration (`:310-320`) devient la description de la mise à niveau automatique ; l'action de cutscene `FadeScreen` cite `sort_order` à côté de la clé `sort_order` de `fade_screen` (plan BelowUI) |
 | E3 | `docs/editor/cutscene-editor.md:28`, `:30`, `:109-110`, `:187`, `:190`, `:216`, `:280-281`, `:370`, `:415` | Actions retirées ; durées en secondes ; avis de mise à niveau ; `:415` (écart image entre lecture et recherche) réécrit |
 | E4 | `docs/engine/data-driven-screens.md:355-390` | Exemples `WaitFrames` et `FadeScreenFrames` remplacés par `Wait` et `FadeScreen` explicite |
 | E5 | `openspec/specs/cutscene-actions/spec.md:11`, `:103-115`, `:146-152` | Nombre de types d'action, exigences `WaitFrames` et `FadeScreenFrames` retirées, scénario de mise à niveau v1 ; selon les règles du dossier `openspec/` lues au lancement de T3.2 |
@@ -160,7 +163,7 @@ Commandes : `rg -n "WaitFrames|FadeScreenFrames|StartFadeFrames|FramesPerSecond|
 
 (La famille F1 de la première version, les pistes caméra, est devenue la section G sur réponse de l'auteur.)
 
-**Taille de l'inventaire** : 11 entrées runtime (A), 4 effets d'écran (B), 11 éditeur (C), 6 démos, samples et lots de tests des cutscenes (D, 31 fichiers de test), 9 documents (E), 13 pistes caméra (G, 7 fichiers et 11 fichiers de test) : **54 entrées** ; 5 familles vérifiées hors périmètre (F). À supprimer ou convertir : 2 actions, 2 surcharges publiques de `ScreenEffectService`, 1 unité de durée de l'éditeur, 2 versions de format, 7 membres publics de `CameraTrackAsset` et `CameraTrackKey`.
+**Taille de l'inventaire** : 12 entrées runtime (A), 4 effets d'écran (B), 11 éditeur (C), 6 démos, samples et lots de tests des cutscenes (D, 31 fichiers de test), 9 documents (E), 13 pistes caméra (G, 7 fichiers et 11 fichiers de test) : **55 entrées** ; 5 familles vérifiées hors périmètre (F). À supprimer ou convertir : 2 actions, 2 surcharges publiques de `ScreenEffectService`, 1 unité de durée de l'éditeur, 2 versions de format, 7 membres publics de `CameraTrackAsset` et `CameraTrackKey`.
 
 ## Équivalent moderne
 
@@ -194,6 +197,7 @@ Commandes : `rg -n "WaitFrames|FadeScreenFrames|StartFadeFrames|FramesPerSecond|
 | D19 | **ADR** (O15, sur la demande d'ADR supplémentaire) : deux ADR, numéros à attribuer par le coordinateur après l'intégration (ADR-0365 avait été réservée avant la renumérotation) : l'une pour les durées de cutscene et le `.cutscene` v2, l'autre pour les clés de piste caméra en secondes et le `.cameratrack` v2. |
 | D20 | *À revérifier* — **Format `.cameratrack` v2** : `version` = 2 ; chaque clé porte `time_seconds` (nombre fini ≥ 0, `double`, strictement croissant) au lieu de `frame` ; `duration_seconds` facultatif (≥ instant de la dernière clé ; par défaut l'instant de la dernière clé) donne la fin de la piste ; `frame_rate` devient facultatif et ne sert qu'à l'affichage et à l'aimantation (jamais lu pour le temps) ; tangentes Hermite par seconde ; quaternions de contrôle inchangés. Dans un v2, `frame` est une erreur. |
 | D21 | *À revérifier* — **Mise à niveau d'un `.cameratrack` v1** : `time_seconds = frame × denominator / numerator`, calculé et écrit en `double` ; `duration_seconds = (dernière frame + 1) × denominator / numerator`, pour que la dernière clé reste montrée une image entière, comme en v1 ; tangentes données × `numerator / denominator` ; `frame_rate` recopié comme cadence d'affichage. Un v1 invalide reste refusé avec le message d'aujourd'hui. |
+| D22 | *À revérifier* (coordinateur, 2026-12-23, en ligne avec la décision de l'auteur sur l'ordre explicite des couches d'écran du plan BelowUI) — **Couche et ordre d'écran sur `FadeScreen`** : la forme explicite de `FadeScreen` (ADR-0340) garde `layer` et gagne `sort_order` (entier signé de 32 bits, facultatif). `sort_order` fait partie des clés qui mettent l'action en forme explicite (comme `layer`, O22). Au premier pas ou à la mise à jour où l'action démarre, elle pose `ScreenEffectService.Layer` (`BelowUI` par défaut) **et** `ScreenEffectService.SortOrder` : la valeur de `sort_order`, ou **null quand la clé est absente**, c'est-à-dire l'ordre déduit de `Layer`, le comportement d'aujourd'hui ; ainsi le résultat ne dépend pas d'un fondu précédent, comme le veut ADR-0340. La mise à niveau d'un `FadeScreenFrames` v1 n'écrit pas de `sort_order`. Dépend de `ScreenEffectService.SortOrder`, livré par `chantier/screen-effect-belowui-coverage` (T1.8). |
 
 ## Correspondance secondes → pas d'un directeur piloté par le jeu
 
@@ -282,7 +286,7 @@ Notations : piste à n / d images par seconde (`numerator`, `denominator`, entie
 
 - Objectif : D19.
 - Fichiers : `docs/decisions/XXXX-cutscene-durations-are-seconds-and-version-1-files-are-upgraded.md`, `docs/decisions/YYYY-camera-track-keys-are-seconds.md` (nouveaux), `docs/decisions/README.md`.
-- Contenu de la première : contexte (inventaire A à E, ADR-0088, ADR-0172, ADR-0304, ADR-0340, ADR-0341, ADR-0361) ; équivalent moderne avec URL ; D1 à D3, D5 à D18 ; la demande de l'auteur citée mot pour mot et datée (D12) ; ce qu'elle remplace : l'unité image d'ADR-0088 et d'ADR-0172, ADR-0341 P18 et l'étape 3 d'ADR-0341 ; l'amendement d'ADR-0304 P2 (D7, avec la borne) ; D8 et sa portée sur toutes les coroutines ; conséquences (format v2, rupture d'API annoncée par ADR-0341, échelle de temps appliquée aux anciennes attentes sur le directeur du monde, facteur R′/60 de D5).
+- Contenu de la première : contexte (inventaire A à E, ADR-0088, ADR-0172, ADR-0304, ADR-0340, ADR-0341, ADR-0361) ; équivalent moderne avec URL ; D1 à D3, D5 à D18 ; la demande de l'auteur citée mot pour mot et datée (D12) ; ce qu'elle remplace : l'unité image d'ADR-0088 et d'ADR-0172, ADR-0341 P18 et l'étape 3 d'ADR-0341 ; l'amendement d'ADR-0304 P2 (D7, avec la borne) ; D8 et sa portée sur toutes les coroutines ; D22 (clés `layer` et `sort_order` de `FadeScreen`, absent = ordre déduit de `Layer`), en renvoyant à l'ADR de l'ordre des couches d'écran du plan BelowUI (réservée ADR-0364, numéro à confirmer après l'intégration) ; conséquences (format v2, rupture d'API annoncée par ADR-0341, échelle de temps appliquée aux anciennes attentes sur le directeur du monde, facteur R′/60 de D5).
 - Contenu de la seconde : D4, D20, D21 et les points O16 à O21 tels qu'approuvés ; la preuve de la section « Correspondance » ; ce qu'elle remplace dans ADR-0266 (« sampled by frame index »), ADR-0321 (tangentes par image), ADR-0323 D7 (position en images) et ADR-0325 P2 et P3 (position en images) ; conséquences (rupture d'API de `CameraTrackAsset`, piste et vidéo de cadences différentes).
 - Validation : skill `adr` ; contrôle des index et des liens.
 - Commit : `docs(decisions): record seconds-only cutscene durations and camera track keys`
@@ -353,6 +357,14 @@ Notations : piste à n / d images par seconde (`numerator`, `denominator`, entie
 - Validation : tests d'équivalence de T0.2 étape 3 sans écart dans la borne prouvée (numérateur ≤ 10⁵, x ≤ 10⁹ pas) ; tests de suivi et d'interpolation de rendu existants ; démo de caméra pilotée lancée une fois ; build ; tests.
 - Commit : `feat(cameras): play camera tracks on seconds with exact steps on a game-driven director`
 
+### ⏳ T1.8 — Couche et ordre d'écran sur `FadeScreen` en secondes
+
+- Objectif : D22 ; aucune capacité de `FadeScreenFrames` ne se perd.
+- Préalable : `ScreenEffectService.SortOrder` est dans la base de la branche (fusion de `chantier/screen-effect-belowui-coverage`). Sinon la tâche passe en ⚠️ Blocked avec la question dans « Points ouverts » ; les autres tâches n'en dépendent pas.
+- Fichiers : `CasaEngine/Framework/Cutscenes/FadeScreenCutsceneActionData.cs` (`SortOrder`, `int?`), `Serialization/CutsceneAssetJsonSerializer.cs` (clé `sort_order`, écrite seulement quand elle est donnée), `CutsceneValidator.cs` (entier de 32 bits ; mal formé = erreur qui nomme l'action et la clé), `CutsceneActionCoroutineFactory.cs` (forme explicite : pose `Layer` et `SortOrder` à son démarrage) ; si `chantier/screen-fade-game-clock` est déjà fusionnée, `CutsceneSteppedScreenFade.cs` pose aussi l'ordre à son premier pas ; tests.
+- Validation : tests (sans `sort_order` : `SortOrder` null posé, même image qu'aujourd'hui ; avec `sort_order` : `SortOrder` posé, sous les deux types de caméra, ordre de dessin tenu avec les ordres nommés `Veil`, `Screen2D`, `Interface` ; un fondu précédent avec un ordre ne fuit pas dans un fondu sans clé ; `sort_order` non entier ou hors de `int` refusé ; aller-retour du JSON ; un `FadeScreenFrames` v1 mis à niveau n'a pas de `sort_order`) ; build ; tests.
+- Commit : `feat(cutscenes): let a seconds screen fade choose its screen layer order`
+
 ---
 
 ## Phase 2 — Éditeur
@@ -361,7 +373,7 @@ Notations : piste à n / d images par seconde (`numerator`, `denominator`, entie
 
 - Objectif : C1 à C7.
 - Fichiers : `CutsceneActionCatalog.cs`, `CutsceneActionDuration.cs`, `CutsceneActionPropertyEditor.cs`, `CutsceneActionSummary.cs`, `CutsceneReadOnlyDocumentBuilder.cs`, `CutsceneTimelineProjection.cs`, doc XML de `CutscenePlacement.cs`, `CutsceneGroupEdit.cs` ; leurs tests (D5 de l'inventaire).
-- Étapes : retirer l'unité `Frames` et les deux actions ; plus aucun élément « estimé » pour une durée en images ; la constante 60 est décrite comme cadence d'aimantation et d'affichage.
+- Étapes : retirer l'unité `Frames` et les deux actions ; plus aucun élément « estimé » pour une durée en images ; la constante 60 est décrite comme cadence d'aimantation et d'affichage ; si T1.8 est faite, ligne `sort_order` (entier facultatif, bouton `x` qui le remet à absent) de `FadeScreen` dans `CutsceneActionPropertyEditor.cs`, propriété dans `CutsceneReadOnlyDocumentBuilder.cs`, ordre dans le résumé de `CutsceneActionSummary.cs` quand il est donné.
 - Validation : build éditeur ; tests des services.
 - Commit : `refactor(editor): edit every cutscene duration in seconds`
 
@@ -430,27 +442,29 @@ Notations : piste à n / d images par seconde (`numerator`, `denominator`, entie
 ### ⏳ T5.1 — `chantier/screen-fade-game-clock` alignée (session de cette branche)
 
 - Objectif : D3. Exécutée sur sa branche, par sa session, après l'approbation de ce plan.
-- Étapes : abandonner le pas à pas de `FadeScreenFrames` (commit `5e1c54435` et ses tests dans `ManualClockScreenFadeTests.cs`) ; rebaser sur le `main` intégré, dont la base `0dbbce38d` n'a ni ADR-0340, ni ADR-0341, ni ADR-0343 : **le pas à pas doit alors couvrir aussi la forme explicite de `FadeScreen` et son masque** (R9), ce qui n'est pas un petit diff ; garder `FadeScreen` (forme couleur seule et forme explicite) posé au pas avec F = `StepsFor(duration_seconds)` ; corriger ADR-0361 (D1 et D2 ne citent plus `FadeScreenFrames` ; la conséquence « la timeline montre encore `frames` à 60 par seconde » disparaît ; l'acceptation de la forme explicite sur un directeur piloté remplace son refus par ADR-0340, ce que l'ADR dit) ; tests en secondes : un `FadeScreen` de N / R s à R pas par seconde donne exactement les valeurs k / N d'ADR-0361 D2.
+- Étapes : abandonner le pas à pas de `FadeScreenFrames` (commit `5e1c54435` et ses tests dans `ManualClockScreenFadeTests.cs`) ; rebaser sur le `main` intégré, dont la base `0dbbce38d` n'a ni ADR-0340, ni ADR-0341, ni ADR-0343 : **le pas à pas doit alors couvrir aussi la forme explicite de `FadeScreen` et son masque** (R9), ce qui n'est pas un petit diff ; garder `FadeScreen` (forme couleur seule et forme explicite) posé au pas avec F = `StepsFor(duration_seconds)`, la forme explicite posant à son premier pas `Layer` et `SortOrder` comme D22 (si `SortOrder` est dans sa base) ; corriger ADR-0361 (D1 et D2 ne citent plus `FadeScreenFrames` ; la conséquence « la timeline montre encore `frames` à 60 par seconde » disparaît ; l'acceptation de la forme explicite sur un directeur piloté remplace son refus par ADR-0340, ce que l'ADR dit) ; tests en secondes : un `FadeScreen` de N / R s à R pas par seconde donne exactement les valeurs k / N d'ADR-0361 D2.
 - Commit (sur cette branche) : `refactor(cutscenes): keep only second-based screen fades on a game-driven clock`
 
 ### ⏳ T5.2 — `chantier/screen-effect-belowui-coverage`
 
-- Objectif : sa démo ne dépend pas de `StartFadeFrames` : les états posés « à 0 image » utilisent `SetOverlay` ou `StartFade(…, 0f, …)`. Note à transmettre à sa session ; aucun changement de code ici.
+- Objectif : sa démo ne dépend pas de `StartFadeFrames` : les états posés « à 0 image » utilisent `SetOverlay` ou `StartFade(…, 0f, …)`. Son point O8 est tenu par D22 et T1.8 : aucune clé de cutscene n'est ajoutée sur sa branche. Note à transmettre à sa session ; aucun changement de code ici.
 
 ## Ordre de fusion
 
-1. Intégration d'`origin/main` dans le `main` local (en cours, coordinateur) : apporte ADR-0340, ADR-0341, ADR-0343, ADR-0344 et la migration des démos et samples.
-2. `chantier/screen-fade-game-clock`, alignée par T5.1 et rebasée sur le `main` intégré : elle donne le contrat de pas des fondus que ce chantier teste ensuite.
-3. `chantier/cutscene-seconds` (ce plan), rebasé sur le résultat de 2.
-4. `chantier/screen-effect-belowui-coverage` : à n'importe quel moment, à condition que sa démo n'appelle pas `StartFadeFrames` (T5.2) ; recouvrement seulement textuel (`docs/engine/screen-effects.md`, `docs/decisions/README.md`, `docs/tasks/README.md`).
+Revu le 2026-12-23 pour l'ordre explicite des couches d'écran : le plan BelowUI (`62f012b95`) fusionne avant `chantier/screen-fade-game-clock`, qui attend sa démo de flash (son O11), et livre `ScreenEffectService.SortOrder`, dont T1.8 dépend.
 
-**Inversion permise (R9).** Si le rebasage de T5.1 n'est pas prêt quand ce chantier l'est, les étapes 2 et 3 s'inversent : ce chantier fusionne d'abord (le fondu explicite reste refusé sur un directeur piloté, comme sur `origin/main`), puis T5.1 se rebase dessus, sans aucune trace de `FadeScreenFrames`. Les parties « pistes caméra » ne recoupent aucune autre branche en cours.
+1. Intégration d'`origin/main` dans le `main` local (en cours, coordinateur) : apporte ADR-0340, ADR-0341, ADR-0343, ADR-0344 et la migration des démos et samples.
+2. `chantier/screen-effect-belowui-coverage` : sa démo n'appelle pas `StartFadeFrames` (T5.2) ; recouvrement avec ce plan seulement textuel (`docs/engine/screen-effects.md`, `docs/decisions/README.md`, `docs/tasks/README.md`) ; elle apporte `SortOrder`.
+3. `chantier/screen-fade-game-clock`, alignée par T5.1, avec `main` fusionné dedans comme le prévoit le plan BelowUI : elle donne le contrat de pas des fondus que ce chantier teste ensuite ; son fondu au pas pose aussi `SortOrder` s'il est donné (T5.1).
+4. `chantier/cutscene-seconds` (ce plan), sur le résultat de 3.
+
+**Inversions permises.** Si T5.1 n'est pas prête quand ce chantier l'est (R9), les étapes 3 et 4 s'inversent : ce chantier fusionne avant (le fondu explicite reste refusé sur un directeur piloté, comme sur `origin/main`), puis T5.1 se fait dessus, sans aucune trace de `FadeScreenFrames`, et son fondu au pas pose `Layer` et `SortOrder` comme l'action du monde. Si le plan BelowUI n'est pas fusionné quand ce chantier l'est, seule T1.8 attend (⚠️ Blocked) ; le reste de ce chantier fusionne sans elle, puis T1.8 est faite dans un chantier court sur la base qui contient `SortOrder`. Les parties « pistes caméra » ne recoupent aucune autre branche en cours.
 
 ---
 
 ## Points ouverts
 
-O1 à O15 de la première version sont tranchés (D5 à D19). Restent les points de la partie « pistes caméra », chacun avec une recommandation, à confirmer par la revérification.
+O1 à O15 de la première version sont tranchés (D5 à D19). Restent les points de la partie « pistes caméra » (O16 à O21) et de la couche d'écran de `FadeScreen` (O22), chacun avec une recommandation, à confirmer par la revérification.
 
 | Réf | Sujet | Recommandation | Tâche concernée |
 |---|---|---|---|
@@ -460,6 +474,7 @@ O1 à O15 de la première version sont tranchés (D5 à D19). Restent les points
 | O19 | Qui réécrit les `.cameratrack` en v2, puisqu'aucun document d'éditeur ne les ouvre. | **Un écrivain dans `CasaEngine.EditorServices` et une opération du pilotage à distance de l'éditeur** (T2.4), utilisés par T3.1 ; pas d'interface utilisateur dans ce chantier. | T2.4, T3.1 |
 | O20 | Timeline d'une cutscene : `PlayCameraTrack` pourrait montrer la durée déclarée de sa piste plutôt qu'une durée mesurée. | **Reporté** : la timeline n'a aujourd'hui aucune ligne de piste en images ; montrer la durée est un ajout séparé. | — |
 | O21 | Tolérances des pistes : ε_k = 10⁻⁶ pas sur un directeur piloté, 10⁻⁶ s en autonome et sur une vidéo. | **Les garder** : elles couvrent l'arrondi du `double` dans la borne prouvée (numérateur ≤ 10⁵, 10⁹ pas) et restent sous l'écart minimal 1 / numérateur entre deux pas possibles. | T1.7 |
+| O22 | `sort_order` sur la forme couleur seule de `FadeScreen`, et valeur posée quand la clé est absente. | **`sort_order` met l'action en forme explicite**, comme `layer` (la forme couleur seule ne pose aujourd'hui ni couche ni ordre) ; **absent = `SortOrder` posé à null**, l'ordre déduit de `Layer`, comportement d'aujourd'hui, pour que le résultat ne dépende pas d'un fondu précédent (ADR-0340). L'autre lecture, « absent = ne pas toucher à l'ordre », laisserait un ordre d'une action précédente s'appliquer en silence. | T1.8 |
 
 ## Hors périmètre
 
