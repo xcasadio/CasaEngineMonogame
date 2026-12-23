@@ -44,6 +44,7 @@ public sealed class CutsceneDirector
 
     // The camera tracks this director poses at its steps (ADR-0352): one entry per driven play, kept and reused.
     private readonly List<DrivenCameraTrack> _drivenCameraTracks = [];
+    private readonly List<TransformTrackPlayback> _transformTracks = [];
 
     // The camera shots this director poses (ADR-0355): one per camera, kept and reused. A pass is one pose of all of them.
     private readonly List<CameraShotRuntime> _cameraShots = [];
@@ -193,7 +194,7 @@ public sealed class CutsceneDirector
 
     /// <summary>
     /// Advances a director on a game-driven clock by one step (ADR-0304): its coroutines run once with a delta of
-    /// 1 / <see cref="StepsPerSecond"/>, then the camera tracks it drives are posed (ADR-0352), then the play clock counts
+    /// 1 / <see cref="StepsPerSecond"/>, then the transform tracks are posed (ADR-0424), then the camera tracks it drives (ADR-0352), then the play clock counts
     /// the step, if the same play is still running. The camera tracks are posed after every action of the step, whatever the
     /// order of the branches, so that a camera that follows a bone reads the bone of this step. The time of the play is the
     /// step count divided by the rate, so that it never drifts. Exceptions of the coroutines follow
@@ -227,6 +228,7 @@ public sealed class CutsceneDirector
             _manualCoroutines.ThrowCoroutineExceptionsInDebug = _world.RuntimeSystems.CoroutineManager.ThrowCoroutineExceptionsInDebug;
             _manualCoroutines.Update(new CoroutineUpdateContext(delta, delta, 1f, _manualStepIndex));
             _manualStepIndex++;
+            PoseTransformTracks();
             PoseDrivenCameraTracks();
             PoseCameraShots(delta);
             AdvanceEffects(delta);
@@ -838,6 +840,12 @@ public sealed class CutsceneDirector
         }
 
         _drivenCameraTracks.Clear();
+        for (int index = 0; index < _transformTracks.Count; index++)
+        {
+            _transformTracks[index].End();
+        }
+
+        _transformTracks.Clear();
         if (state == CutsceneRuntimeState.Completed && _cameraShots.Count > 0)
         {
             // The last pose of a play that completed: the actions of its last step are done, and a play that an Ended handler
@@ -940,6 +948,121 @@ public sealed class CutsceneDirector
         }
 
         _drivenCameraTracks.RemoveRange(kept, _drivenCameraTracks.Count - kept);
+    }
+
+    /// <summary>
+    /// Starts a transform track (ADR-0424) of the play running now and writes its first pose. It replaces the one the entity
+    /// follows, whose action ends.
+    /// </summary>
+    internal void StartTransformTrack(TransformTrackPlayback playback)
+    {
+        for (int index = 0; index < _transformTracks.Count; index++)
+        {
+            if (ReferenceEquals(_transformTracks[index].Entity, playback.Entity))
+            {
+                _transformTracks[index].End();
+                _transformTracks.RemoveAt(index);
+                break;
+            }
+        }
+
+        playback.StartSeconds = PlayElapsedSeconds;
+        playback.StartFrame = PlayElapsedFrames;
+        SceneComponent root = playback.Entity.RootComponent;
+        AttachForRendering(root);
+        Vector3 position = root.LocalPosition;
+        Quaternion orientation = root.LocalOrientation;
+        Vector3 scale = root.LocalScale;
+        playback.Pose(_world, 0d);
+        if (root.LocalPosition != position || root.LocalOrientation != orientation || root.LocalScale != scale)
+        {
+            // Joining the first key is a cut; going on from where the previous track ended is not.
+            CutRenderInterpolation(root);
+        }
+
+        if (!playback.IsEnded)
+        {
+            _transformTracks.Add(playback);
+        }
+    }
+
+    /// <summary>Writes the last pose of a transform track whose time has come, and ends it. Returns false when it still has keys to follow.</summary>
+    internal bool TryFinishTransformTrack(TransformTrackPlayback playback)
+    {
+        if (!playback.IsOver(GetElapsed(playback)))
+        {
+            return false;
+        }
+
+        PoseTransformTrack(playback);
+        return true;
+    }
+
+    /// <summary>
+    /// Poses the transform tracks (ADR-0424) in the order they started, so that one relative to an entity that an older one moves
+    /// reads its pose of now. For a director the world advances, right after its play clock and before the entities are updated:
+    /// at the end of the update each entity is at the pose of the time of the play. On a game-driven clock, before the clock
+    /// counts the step, as everything that clock drives: step k shows the pose of step k. Allocates nothing.
+    /// </summary>
+    private void PoseTransformTracks()
+    {
+        if (_transformTracks.Count == 0 || _state != CutsceneRuntimeState.Playing || _endRaised)
+        {
+            return;
+        }
+
+        int kept = 0;
+        for (int index = 0; index < _transformTracks.Count; index++)
+        {
+            TransformTrackPlayback playback = _transformTracks[index];
+            if (!playback.IsEnded)
+            {
+                PoseTransformTrack(playback);
+            }
+
+            if (!playback.IsEnded)
+            {
+                _transformTracks[kept++] = playback;
+            }
+        }
+
+        _transformTracks.RemoveRange(kept, _transformTracks.Count - kept);
+    }
+
+    private void PoseTransformTrack(TransformTrackPlayback playback)
+    {
+        if (playback.Pose(_world, GetElapsed(playback)))
+        {
+            CutRenderInterpolation(playback.Entity.RootComponent);
+        }
+    }
+
+    // From the step count on a game-driven clock, so that a pose never drifts (ADR-0304 D2).
+    private double GetElapsed(TransformTrackPlayback playback)
+        => _manualCoroutines != null
+            ? (double)(PlayElapsedFrames - playback.StartFrame) / StepsPerSecond
+            : PlayElapsedSeconds - playback.StartSeconds;
+
+    // A jump is drawn as a cut, not as a movement. The skeletons of the entity note it before the root is reset (ADR-0379).
+    private static void CutRenderInterpolation(SceneComponent root)
+    {
+        if (root.RenderInterpolationClock != null)
+        {
+            root.NotePlacement();
+            root.ResetTransformInterpolation();
+        }
+    }
+
+    /// <summary>The root of an entity was translated with its group (<c>World.ShiftEntities</c>, ADR-0323): its track goes on from there.</summary>
+    internal void ShiftTransformTrack(Entity entity, Vector3 offset)
+    {
+        for (int index = 0; index < _transformTracks.Count; index++)
+        {
+            if (ReferenceEquals(_transformTracks[index].Entity, entity))
+            {
+                _transformTracks[index].OnRootShifted(offset);
+            }
+        }
     }
 
     private float ShotDelta => IsManualClock ? 1f / StepsPerSecond : _lastShotDelta;
@@ -1354,6 +1477,7 @@ public sealed class CutsceneDirector
         else
         {
             PlayElapsedSeconds += deltaTime;
+            PoseTransformTracks();
         }
     }
 

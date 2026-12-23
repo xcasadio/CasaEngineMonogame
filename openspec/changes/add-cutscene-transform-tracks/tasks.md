@@ -14,7 +14,7 @@ Builds : `dotnet build CasaEngine.MonoGame.sln -m:4` et `dotnet build CasaEngine
 
 ## 2. Action
 
-- [ ] ⏳ 2.1 Ajouter `PlayTransformTrack` : données, type, lecture et écriture, validation, rôles, et pose par le directeur (décisions 3 à 6). Validation : aller-retour et erreurs ; pose locale et relative, référence tournée et mobile, entité avec parent ; arrêt, échec, remplacement, entité ou référence retirée, asset rendu dans chaque cas ; 30/60/144 et horloge avancée par le jeu ; aucune allocation ; build moteur.
+- [ ] 🧪 2.1 Ajouter `PlayTransformTrack` : données, type, lecture et écriture, validation, rôles, et pose par le directeur (décisions 3 à 6). Validation : aller-retour et erreurs ; pose locale et relative, référence tournée et mobile ; arrêt, échec, remplacement, entité ou référence retirée, asset rendu dans chaque cas ; 30/60/144 et horloge avancée par le jeu ; aucune allocation ; build moteur.
 
 ## 3. Éditeur
 

@@ -451,6 +451,19 @@ public static class CutsceneValidator
 
                 break;
 
+            case PlayTransformTrackCutsceneActionData transformTrackAction:
+                ValidateRequiredString(transformTrackAction.EntityName, "entity", transformTrackAction.FormatErrors, path, "PlayTransformTrack", result);
+                ValidateRequiredString(transformTrackAction.TrackName, "track", transformTrackAction.FormatErrors, path, "PlayTransformTrack", result);
+                ReportFormatError("relative_to", transformTrackAction.FormatErrors, path, "PlayTransformTrack", result);
+                ReportFormatError("wait", transformTrackAction.FormatErrors, path, "PlayTransformTrack", result);
+                if (!string.IsNullOrEmpty(transformTrackAction.RelativeToName)
+                    && string.Equals(transformTrackAction.RelativeToName, transformTrackAction.EntityName, StringComparison.Ordinal))
+                {
+                    result.AddError(path, "PlayTransformTrack.relative_to must be another entity than entity.");
+                }
+
+                break;
+
             case MoveByCutsceneActionData moveByAction:
                 ValidateRequiredString(moveByAction.EntityName, "entity", moveByAction.FormatErrors, path, "MoveBy", result);
                 ReportFormatError("offset", moveByAction.FormatErrors, path, "MoveBy", result);
@@ -566,12 +579,13 @@ public static class CutsceneValidator
         }
     }
 
-    /// <summary>A <c>$name</c> in an entity field (<c>entity</c>, and <c>toward</c> or <c>follow</c> of the actions that have one) must be a role the asset declares.</summary>
+    /// <summary>A <c>$name</c> in an entity field (<c>entity</c>, and <c>toward</c>, <c>follow</c> or <c>relative_to</c> of the actions that have one) must be a role the asset declares.</summary>
     private static void ValidateRoleReference(CutsceneActionData action, string path, List<string> roles, CutsceneValidationResult result)
     {
         ValidateRoleReference(action, CutsceneRoles.GetEntityReference(action), "entity", path, roles, result);
         ValidateRoleReference(action, CutsceneRoles.GetTowardReference(action), "toward", path, roles, result);
         ValidateRoleReference(action, CutsceneRoles.GetFollowReference(action), "follow", path, roles, result);
+        ValidateRoleReference(action, CutsceneRoles.GetRelativeToReference(action), "relative_to", path, roles, result);
     }
 
     private static void ValidateRoleReference(CutsceneActionData action, string reference, string field, string path, List<string> roles, CutsceneValidationResult result)

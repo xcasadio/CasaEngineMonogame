@@ -2,6 +2,8 @@ using CasaEngine.Framework.Cutscenes;
 using CasaEngine.Framework.Scene.CharacterMotion;
 using CasaEngine.Framework.Scene.Interpolation;
 using CasaEngine.Framework.Scripting.Coroutines;
+using CasaEngine.Framework.Scene.Entities;
+using Microsoft.Xna.Framework;
 
 namespace CasaEngine.Framework.Scene.World;
 
@@ -227,6 +229,16 @@ public sealed class WorldRuntimeSystems
                 extra.PoseCameraShots(frameTime.DeltaTime);
                 extra.AdvanceEffects(frameTime.DeltaTime);
             }
+        }
+    }
+
+    /// <summary>Tells the cutscene directors that the root of an entity was translated with its group (ADR-0323).</summary>
+    internal void ShiftTransformTracks(Entity entity, Vector3 offset)
+    {
+        CutsceneDirector.ShiftTransformTrack(entity, offset);
+        for (int index = 0; index < _extraCutsceneDirectors.Count; index++)
+        {
+            _extraCutsceneDirectors[index].ShiftTransformTrack(entity, offset);
         }
     }
 

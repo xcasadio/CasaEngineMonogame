@@ -35,17 +35,17 @@ Chaque canal est un tableau de structures, immuable après le chargement. Les te
 
 ### 3. Le directeur pose les pistes, juste après l'avance de son horloge
 
-Le directeur garde la liste de ses pistes en cours, réutilisée d'une lecture à l'autre. Il les pose après avoir avancé son horloge, à l'instant `horloge − départ` : à la fin de la mise à jour, l'entité est à la pose de cet instant, sans le retard d'une mise à jour qu'ont les gestes `MoveBy` et `FaceEntity`. L'action, elle, ne fait qu'attendre. Sur l'horloge avancée par le jeu, la pose suit la même règle à chaque pas.
+Le directeur garde la liste de ses pistes en cours, réutilisée d'une lecture à l'autre. Il les pose après avoir avancé son horloge, à l'instant `horloge − départ` : à la fin de la mise à jour, l'entité est à la pose de cet instant, sans le retard d'une mise à jour qu'ont les gestes `MoveBy` et `FaceEntity`. L'action, elle, ne fait qu'attendre. Sur l'horloge avancée par le jeu, la pose est écrite juste avant que l'horloge compte le pas, avant les pistes de caméra : le pas k montre la pose du pas k, comme les clips et les caméras que cette horloge avance (écart relevé à l'implémentation).
 
 Les pistes sont posées dans leur ordre de départ : une piste relative à une entité elle-même animée par une piste plus ancienne lit donc sa pose du moment.
 
 ### 4. Interpolation du rendu
 
-L'entité est rattachée à l'interpolation du rendu comme pour les gestes. Un saut (`step`) est une coupe : l'interpolation est remise à zéro, pour ne pas montrer de pose intermédiaire.
+L'entité est rattachée à l'interpolation du rendu comme pour les gestes. Un saut (`step`) est une coupe : l'interpolation est remise à zéro, pour ne pas montrer de pose intermédiaire. La première pose en est une aussi, seulement si elle déplace l'entité.
 
 ### 5. Référence
 
-La pose de la référence est lue sans son échelle. Une entité qui a un parent reçoit la pose convertie dans le repère de ce parent. Sans `relative_to`, la piste écrit la pose locale.
+La pose de la référence est lue sans son échelle. Aucune conversion vers le repère d'un parent n'est nécessaire : une cinématique ne vise que les entités de la liste du monde, qui n'ont pas de parent (constaté dans `Entity` et `World` à l'implémentation). Sans `relative_to`, la piste écrit la pose locale.
 
 Si le monde est recentré pendant une piste sans référence, le décalage s'ajoute aux positions de la piste.
 

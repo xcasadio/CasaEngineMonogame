@@ -8,6 +8,7 @@ using CasaEngine.Framework.Scene.Entities.Components;
 using CasaEngine.Framework.Scene.World;
 using CasaEngine.Core.Logging;
 using CasaEngine.Framework.Application;
+using CasaEngine.Framework.Configuration;
 using CasaEngine.Framework.Assets;
 using CasaEngine.Framework.Effects;
 using CasaEngine.Framework.Audio;
@@ -17,6 +18,7 @@ using CasaEngine.Framework.Rendering.Models;
 using CasaEngine.Framework.Rendering.ScreenEffects;
 using CasaEngine.Framework.Scene.Cameras;
 using CasaEngine.Framework.Scene.Interpolation;
+using CasaEngine.Framework.Scene.Transform;
 using CasaEngine.Framework.UI;
 using CasaEngine.Framework.Scripting.Coroutines;
 using Microsoft.Xna.Framework;
@@ -826,6 +828,35 @@ internal static class CutsceneActionCoroutineFactory
                     if (moves || turns)
                     {
                         ResetIfPlacement(owner, byRoot, moveByAction.Seconds);
+                    }
+
+                    break;
+                }
+
+            case PlayTransformTrackCutsceneActionData transformTrackAction:
+                {
+                    if (!TryStartTransformTrack(transformTrackAction, world, owner, out TransformTrackPlayback transformTrack, out string transformTrackFailure))
+                    {
+                        FailPlay(owner, transformTrackFailure, playToken);
+                        yield break;
+                    }
+
+                    if (transformTrackAction.Wait == PlayClipWait.None)
+                    {
+                        break;
+                    }
+
+                    // The director poses the track, and ends it with the play: this only waits. Another track on the entity ends
+                    // it too. On a game-driven clock the time of the last key is read here first, as for a gesture.
+                    while (!transformTrack.IsEnded && !owner.TryFinishTransformTrack(transformTrack))
+                    {
+                        yield return null;
+                    }
+
+                    if (transformTrack.Failure != null)
+                    {
+                        FailPlay(owner, transformTrack.Failure, playToken);
+                        yield break;
                     }
 
                     break;
@@ -2208,6 +2239,100 @@ internal static class CutsceneActionCoroutineFactory
         effect.AssetHandle = handle;
         failure = null;
         return true;
+    }
+
+    /// <summary>
+    /// Starts the track of a PlayTransformTrack action (ADR-0424). Everything is checked before anything changes, the asset last so
+    /// that nothing fails once it is held. Says why it cannot, naming the entity and the track.
+    /// </summary>
+    private static bool TryStartTransformTrack(PlayTransformTrackCutsceneActionData action, World world, CutsceneDirector owner, out TransformTrackPlayback playback, out string failure)
+    {
+        playback = null;
+        Entity entity = ResolveEntity(world, owner, action.EntityName);
+        if (entity == null)
+        {
+            failure = $"PlayTransformTrack: entity '{action.EntityName}' was not found in the world, to follow track '{action.TrackName}'.";
+            return false;
+        }
+
+        if (entity.RootComponent == null)
+        {
+            failure = $"PlayTransformTrack: entity '{action.EntityName}' has no root component to follow track '{action.TrackName}'.";
+            return false;
+        }
+
+        string driver = GetTransformDriverReason(entity);
+        if (driver != null)
+        {
+            failure = $"PlayTransformTrack: entity '{action.EntityName}' cannot follow track '{action.TrackName}', {driver}.";
+            return false;
+        }
+
+        Entity reference = null;
+        if (!string.IsNullOrEmpty(action.RelativeToName))
+        {
+            reference = ResolveEntity(world, owner, action.RelativeToName);
+            if (reference?.RootComponent == null)
+            {
+                failure = reference == null
+                    ? $"PlayTransformTrack: entity '{action.RelativeToName}' (relative_to) was not found in the world."
+                    : $"PlayTransformTrack: entity '{action.RelativeToName}' (relative_to) has no root component.";
+                return false;
+            }
+
+            if (ReferenceEquals(reference, entity))
+            {
+                failure = $"PlayTransformTrack: entity '{action.EntityName}' cannot be relative to itself ('{action.RelativeToName}').";
+                return false;
+            }
+        }
+
+        AssetHandle<TransformTrackAsset> handle = TryAcquireTransformTrack(world, action.TrackName, out string reason);
+        if (handle == null)
+        {
+            failure = $"PlayTransformTrack: track '{action.TrackName}' cannot be played: {reason}";
+            return false;
+        }
+
+        playback = new TransformTrackPlayback(action, entity, reference, handle);
+        owner.StartTransformTrack(playback);
+        failure = null;
+        return true;
+    }
+
+    // Resolves a catalogued transformtrack by id or by name, as the camera actions resolve theirs (ADR-0353).
+    private static AssetHandle<TransformTrackAsset> TryAcquireTransformTrack(World world, string track, out string reason)
+    {
+        AssetContentManager assets = world.Game?.AssetContentManager;
+        if (assets == null)
+        {
+            reason = "this world has no game to load assets with.";
+            return null;
+        }
+
+        AssetInfo assetInfo = Guid.TryParse(track, out Guid assetId) ? AssetCatalog.Get(assetId) : AssetCatalog.Get(track);
+        if (assetInfo == null)
+        {
+            reason = "it is not in the asset catalog.";
+            return null;
+        }
+
+        if (!string.Equals("." + assetInfo.AssetType, Constants.FileNameExtensions.TransformTrack, StringComparison.OrdinalIgnoreCase))
+        {
+            reason = $"asset '{assetInfo.Name}' ({assetInfo.Id}) is a '{assetInfo.AssetType}' asset, not a transform track.";
+            return null;
+        }
+
+        try
+        {
+            reason = null;
+            return assets.Acquire<TransformTrackAsset>(assetInfo.Id);
+        }
+        catch (Exception exception)
+        {
+            reason = $"the asset '{assetInfo.Name}' ({assetInfo.Id}) cannot be loaded: {exception.Message}";
+            return null;
+        }
     }
 
     private static bool TryAcquireCameraTrack(World world, string actionName, string trackName, out AssetHandle<CameraTrackAsset> handle, out string failure)

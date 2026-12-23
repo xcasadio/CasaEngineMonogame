@@ -546,6 +546,25 @@ public static class CutsceneAssetJsonSerializer
                 node["keep_height"] = moveRelativeAction.KeepHeight;
                 break;
 
+            case PlayTransformTrackCutsceneActionData transformTrackAction:
+                if (transformTrackAction.EntityName != null)
+                {
+                    node["entity"] = transformTrackAction.EntityName;
+                }
+
+                if (transformTrackAction.TrackName != null)
+                {
+                    node["track"] = transformTrackAction.TrackName;
+                }
+
+                if (!string.IsNullOrEmpty(transformTrackAction.RelativeToName))
+                {
+                    node["relative_to"] = transformTrackAction.RelativeToName;
+                }
+
+                node["wait"] = transformTrackAction.Wait == PlayClipWait.None ? "none" : "end";
+                break;
+
             case MoveByCutsceneActionData moveByAction:
                 if (moveByAction.EntityName != null)
                 {
@@ -724,6 +743,7 @@ public static class CutsceneAssetJsonSerializer
             CutsceneActionTypes.FaceEntity => LoadFaceEntity(node),
             CutsceneActionTypes.MoveRelative => LoadMoveRelative(node),
             CutsceneActionTypes.MoveBy => LoadMoveBy(node),
+            CutsceneActionTypes.PlayTransformTrack => LoadPlayTransformTrack(node),
             CutsceneActionTypes.RestoreTransform => LoadRestoreTransform(node),
             CutsceneActionTypes.SetVisible => LoadSetVisible(node),
             CutsceneActionTypes.FadeEntity => LoadFadeEntity(node),
@@ -1297,6 +1317,16 @@ public static class CutsceneAssetJsonSerializer
         {
             errors[$"blend.{error.Key}"] = $"blend.{error.Value}";
         }
+    }
+
+    private static PlayTransformTrackCutsceneActionData LoadPlayTransformTrack(JObject node)
+    {
+        var action = new PlayTransformTrackCutsceneActionData();
+        action.EntityName = ReadString(node, "entity", action.FormatErrors);
+        action.TrackName = ReadString(node, "track", action.FormatErrors);
+        action.RelativeToName = ReadString(node, "relative_to", action.FormatErrors);
+        action.Wait = ReadPlayClipWait(node, action.FormatErrors) ?? PlayClipWait.End;
+        return action;
     }
 
     private static MoveByCutsceneActionData LoadMoveBy(JObject node)

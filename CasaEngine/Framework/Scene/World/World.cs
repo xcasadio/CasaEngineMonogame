@@ -542,6 +542,7 @@ public sealed class World : ObjectBase
             // The position of a component is its local position plus those of its parents (SceneComponent.Position): a
             // translation of the root moves the whole entity, its child components and its child entities.
             entity.RootComponent.LocalPosition += offset;
+            RuntimeSystems.ShiftTransformTracks(entity, offset);
             shifted = true;
             translated ??= new HashSet<Entity>();
             CollectWithDescendants(entity, translated);
