@@ -19,6 +19,9 @@ public enum EffectTrackKind
 
     /// <summary>An integer choice, such as a blend mode (component X, rounded). Always read as a step.</summary>
     Enum,
+
+    /// <summary>A vector of two numbers (components X, Y).</summary>
+    Vector2,
 }
 
 /// <summary>How a track goes from one key to the next.</summary>
@@ -137,6 +140,8 @@ public sealed class EffectTrack
 
     public void AddNumberKey(double time, float value) => AddKey(time, new Vector4(value, 0f, 0f, 0f));
 
+    public void AddVector2Key(double time, Vector2 value) => AddKey(time, new Vector4(value, 0f, 0f));
+
     public void AddVectorKey(double time, Vector3 value) => AddKey(time, new Vector4(value, 0f));
 
     public void AddBooleanKey(double time, bool value) => AddKey(time, new Vector4(value ? 1f : 0f, 0f, 0f, 0f));
@@ -145,7 +150,7 @@ public sealed class EffectTrack
 
     /// <summary>
     /// The value at <paramref name="timeSeconds"/>, multiplied by <paramref name="multiplier"/> then bounded by <see cref="Min"/>
-    /// and <see cref="Max"/> (number, vector and color tracks only). Key times are used as written.
+    /// and <see cref="Max"/> (number, vectors and color tracks only). Key times are used as written.
     /// </summary>
     /// <exception cref="InvalidOperationException">The track has no key.</exception>
     public Vector4 Evaluate(double timeSeconds, float multiplier = 1f)
@@ -263,7 +268,7 @@ public sealed class EffectTrack
 
     private bool IsContinuousKind()
     {
-        return Kind is EffectTrackKind.Number or EffectTrackKind.Vector3 or EffectTrackKind.Color;
+        return Kind is EffectTrackKind.Number or EffectTrackKind.Vector2 or EffectTrackKind.Vector3 or EffectTrackKind.Color;
     }
 
     private Vector4 Apply(Vector4 value, float multiplier)
@@ -272,7 +277,10 @@ public sealed class EffectTrack
         if (Kind != EffectTrackKind.Number)
         {
             value.Y = ApplyComponent(value.Y, multiplier);
-            value.Z = ApplyComponent(value.Z, multiplier);
+            if (Kind != EffectTrackKind.Vector2)
+            {
+                value.Z = ApplyComponent(value.Z, multiplier);
+            }
         }
 
         return value;

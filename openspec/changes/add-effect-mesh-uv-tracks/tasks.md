@@ -8,11 +8,12 @@ Builds : `dotnet build -m:4` de `CasaEngine.MonoGame.sln` et de `CasaEngine.Edit
 
 ## 1. Moteur
 
-- [ ] ⏳ 1.1 Ajouter la sorte `Vector2`, les propriétés `uv_offset` et `uv_scale`, la version 11 et leur lecture, écriture et refus (design, décisions 1, 2, 4 et 6). Validation :
+- [x] ✅ 1.1 Ajouter la sorte `Vector2`, les propriétés `uv_offset` et `uv_scale`, la version 11 et leur lecture, écriture et refus (design, décisions 1, 2, 4 et 6). Validation :
   - tests de `EffectTrack` : interpolation, saut, paramètre et bornes sur deux axes ;
   - tests de format : aller-retour à l'octet près, version 11 seulement si une piste existe, clé mal formée, version 10 refusée, les quatre types d'élément ;
   - les `.vfx` de `Projects/` gardent leurs octets (`VisualEffectTrailFormatTests`) ;
   - build de `CasaEngine.MonoGame.sln`, tests `CasaEngine.Tests.Effects` verts.
+  - **Fait le 2026-12-24.** Vérifié par la session : `CasaEngine.MonoGame.sln` construite, 0 erreur ; tests des effets réussis (détail en 4.1). La première valeur des pistes dans `VisualEffectAssetEditing` est dans ce commit, car l'éditeur liste toutes les propriétés du format.
 - [ ] ⏳ 1.2 Jouer les pistes et les combiner avec `flipbook` (design, décisions 3 et 5). Validation :
   - tests par pas et sur le temps du monde : défilement, sauts à rythme variable, une seule piste, case et pistes ensemble, élément qui commence après le début de l'effet ;
   - même résultat pour des avances différentes ; valeur dessinée par pas sur l'horloge de rendu ; aucune allocation sur 200 pas ;
@@ -35,7 +36,7 @@ Builds : `dotnet build -m:4` de `CasaEngine.MonoGame.sln` et de `CasaEngine.Edit
 
 ## Points ouverts
 
-- Questions 1 à 3 de `proposal.md`, chacune avec une recommandation.
+- Aucun. Questions 1 à 3 tranchées par le coordinateur le 2026-12-23 : les trois recommandations sont retenues. ADR provisoire : 0421.
 
 ## Workflow follow-up
 

@@ -68,6 +68,11 @@ public static class VisualEffectAssetJsonSerializer
             version = VisualEffectAsset.ParticleColorVersion;
         }
 
+        if (asset.Elements.Exists(UsesUvTracks))
+        {
+            version = VisualEffectAsset.UvTrackVersion;
+        }
+
         node["version"] = version;
         node["schema_version"] = version;
         node["duration_seconds"] = asset.DurationSeconds;
@@ -221,6 +226,19 @@ public static class VisualEffectAssetJsonSerializer
                 AddError(errors, Join(path, "tracks.color"), "on a particles element requires visual effect version 10.");
             }
 
+            if (element != null && version < VisualEffectAsset.UvTrackVersion)
+            {
+                if (element.FindTrack(VisualEffectProperty.UvOffset) != null)
+                {
+                    AddError(errors, Join(path, "tracks.uv_offset"), "requires visual effect version 11.");
+                }
+
+                if (element.FindTrack(VisualEffectProperty.UvScale) != null)
+                {
+                    AddError(errors, Join(path, "tracks.uv_scale"), "requires visual effect version 11.");
+                }
+            }
+
             if (element != null)
             {
                 if (version < VisualEffectAsset.ExtendedAnchorVersion && UsesExtendedPlacement(element))
@@ -252,6 +270,10 @@ public static class VisualEffectAssetJsonSerializer
     // ADR-0397: the colour track of a particles element (a mesh and a trail have had theirs since version 1 and 5).
     private static bool UsesParticleColor(VisualEffectElement element)
         => element is VisualEffectParticlesElement && element.FindTrack(VisualEffectProperty.Color) != null;
+
+    // ADR-0421: a texture offset or scale track (on any element, so that the validator reports it where it is not allowed).
+    private static bool UsesUvTracks(VisualEffectElement element)
+        => element.Tracks.Exists(static track => VisualEffectProperties.IsUv(track.Property));
 
     private static EffectAnchorData? GetAnyAnchor(VisualEffectElement element)
         => element is VisualEffectTrailElement trail ? trail.Anchor : GetAnchor(element);
@@ -726,7 +748,7 @@ public static class VisualEffectAssetJsonSerializer
     private static JObject SaveTrack(VisualEffectProperty property, EffectTrack track)
     {
         var node = new JObject();
-        bool continuous = track.Kind is EffectTrackKind.Number or EffectTrackKind.Vector3 or EffectTrackKind.Color;
+        bool continuous = track.Kind is EffectTrackKind.Number or EffectTrackKind.Vector2 or EffectTrackKind.Vector3 or EffectTrackKind.Color;
         if (continuous && track.Interpolation != EffectTrackInterpolation.Linear)
         {
             node["interpolation"] = track.Interpolation == EffectTrackInterpolation.Step ? "step" : "ease";
@@ -766,6 +788,8 @@ public static class VisualEffectAssetJsonSerializer
     {
         switch (kind)
         {
+            case EffectTrackKind.Vector2:
+                return new JObject { ["x"] = value.X, ["y"] = value.Y };
             case EffectTrackKind.Vector3:
                 return SaveVector3(new Vector3(value.X, value.Y, value.Z));
             case EffectTrackKind.Color:
@@ -1462,6 +1486,17 @@ public static class VisualEffectAssetJsonSerializer
                 AddError(errors, valuePath, property == VisualEffectProperty.Scale && token is JObject
                     ? $"must be a number, the same kind as the other keys of the track (a scale track holds numbers or vectors, not both), but is {Describe(token)}."
                     : NumberMessage(token));
+                return false;
+            case EffectTrackKind.Vector2:
+                if (token is JObject { Count: 2 } pairNode
+                    && TryGetNumber(pairNode["x"], out double pairX)
+                    && TryGetNumber(pairNode["y"], out double pairY))
+                {
+                    value = new Vector4((float)pairX, (float)pairY, 0f, 0f);
+                    return true;
+                }
+
+                AddError(errors, valuePath, $"must be {{ \"x\", \"y\" }}, two finite numbers, but is {Describe(token)}.");
                 return false;
             case EffectTrackKind.Vector3:
                 if (token is JObject vectorNode

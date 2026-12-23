@@ -648,7 +648,7 @@ public sealed class VisualEffectPreviewOpeningGpuTests
             string effectPath = Path.Combine(sample, ((string)effectEntry["file_name"]).Replace('\\', Path.DirectorySeparatorChar));
             var effect = new VisualEffectAsset();
             effect.Load(JObject.Parse(File.ReadAllText(effectPath)));
-            Assert.Equal(VisualEffectAsset.ParticleColorVersion, effect.Version);
+            Assert.Equal(VisualEffectAsset.CurrentVersion, effect.Version);
             viewport.SetStandIn((Guid)standInEntry["id"]);
             viewport.Playback.StepsPerSecond = 15;
             viewport.SetPreviewClip("Soldier_Run", 1f, true);

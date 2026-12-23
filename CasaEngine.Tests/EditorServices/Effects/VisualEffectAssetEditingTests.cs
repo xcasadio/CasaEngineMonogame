@@ -114,7 +114,9 @@ public sealed class VisualEffectAssetEditingTests
             Assert.True(VisualEffectAssetEditing.TryAddTrack(mesh, property));
         }
 
-        Assert.Equal(9, mesh.Tracks.Count);
+        Assert.Equal(11, mesh.Tracks.Count);
+        Assert.Equal(new Vector4(1f, 1f, 0f, 0f), mesh.FindTrack(VisualEffectProperty.UvScale)!.Evaluate(0));
+        Assert.Equal(Vector4.Zero, mesh.FindTrack(VisualEffectProperty.UvOffset)!.Evaluate(0));
         Assert.Equal(Vector3.Zero, mesh.FindTrack(VisualEffectProperty.Position)!.EvaluateVector3(0));
         Assert.Equal(EffectTrackKind.Vector3, mesh.FindTrack(VisualEffectProperty.Position)!.Kind);
         Assert.Equal(Vector3.Zero, mesh.FindTrack(VisualEffectProperty.Rotation)!.EvaluateVector3(0));
@@ -145,6 +147,13 @@ public sealed class VisualEffectAssetEditingTests
         Assert.Contains(VisualEffectProperty.Position, VisualEffectAssetEditing.GetAddableProperties(new VisualEffectMeshElement()));
         Assert.DoesNotContain(VisualEffectProperty.Position, VisualEffectAssetEditing.GetAddableProperties(new VisualEffectBoundMeshesElement()));
         Assert.DoesNotContain(VisualEffectProperty.Position, VisualEffectAssetEditing.GetAddableProperties(new VisualEffectTrailElement()));
+        Assert.Contains(VisualEffectProperty.UvOffset, VisualEffectAssetEditing.GetAddableProperties(new VisualEffectMeshElement()));
+        Assert.Contains(VisualEffectProperty.UvScale, VisualEffectAssetEditing.GetAddableProperties(new VisualEffectMeshElement()));
+        foreach (VisualEffectElement other in new VisualEffectElement[] { new VisualEffectBoundMeshesElement(), new VisualEffectParticlesElement(), new VisualEffectTrailElement() })
+        {
+            Assert.DoesNotContain(VisualEffectProperty.UvOffset, VisualEffectAssetEditing.GetAddableProperties(other));
+            Assert.DoesNotContain(VisualEffectProperty.UvScale, VisualEffectAssetEditing.GetAddableProperties(other));
+        }
     }
 
     [Fact]

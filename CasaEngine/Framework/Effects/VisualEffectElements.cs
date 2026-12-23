@@ -64,6 +64,15 @@ public enum VisualEffectProperty
     /// model is placed at this pivot and grows and turns about it.
     /// </summary>
     Position,
+
+    /// <summary>
+    /// Added to the texture coordinates after <see cref="UvScale"/>, two numbers (meshes only, ADR-0421). With a flipbook it moves
+    /// the image inside the cell: 1 is the size of a cell.
+    /// </summary>
+    UvOffset,
+
+    /// <summary>Multiplies the texture coordinates, two numbers, before <see cref="UvOffset"/> and the cell of a flipbook (meshes only, ADR-0421).</summary>
+    UvScale,
 }
 
 /// <summary>A property and the track that animates it.</summary>
@@ -105,6 +114,8 @@ public static class VisualEffectProperties
             VisualEffectProperty.DissolveEdgeColor => "dissolve_edge_color",
             VisualEffectProperty.DissolveEdgeWidth => "dissolve_edge_width",
             VisualEffectProperty.Position => "position",
+            VisualEffectProperty.UvOffset => "uv_offset",
+            VisualEffectProperty.UvScale => "uv_scale",
             _ => throw new ArgumentOutOfRangeException(nameof(property), property, "Unknown effect property."),
         };
     }
@@ -149,14 +160,16 @@ public static class VisualEffectProperties
             VisualEffectProperty.DissolveEdgeColor => EffectTrackKind.Color,
             VisualEffectProperty.DissolveEdgeWidth => EffectTrackKind.Number,
             VisualEffectProperty.Position => EffectTrackKind.Vector3,
+            VisualEffectProperty.UvOffset => EffectTrackKind.Vector2,
+            VisualEffectProperty.UvScale => EffectTrackKind.Vector2,
             _ => throw new ArgumentOutOfRangeException(nameof(property), property, "Unknown effect property."),
         };
     }
 
     /// <summary>
     /// True when an element of this type can animate the property: a mesh takes every property but the layering and the
-    /// dissolve (the rotation and the position only on a mesh, ADR-0384, ADR-0396); the meshes of an entity take every property
-    /// but the scale, the colour, the rotation and the position (a skinned mesh has the base tint, not a colour multiplier: use
+    /// dissolve (the rotation, the position and the texture offset and scale only on a mesh, ADR-0384, ADR-0396, ADR-0421); the
+    /// meshes of an entity take every property but the scale, the colour and those of a mesh only (a skinned mesh has the base tint, not a colour multiplier: use
     /// <c>tint_color</c> and <c>tint_amount</c>),
     /// and they alone take the dissolve (ADR-0386); a particle element takes the scale, the visibility and the colour, a factor
     /// of the colour of its particles above 1 allowed (ADR-0397); a trail takes the
@@ -169,7 +182,7 @@ public static class VisualEffectProperties
             VisualEffectElementType.Mesh => property != VisualEffectProperty.Layering && !IsDissolve(property),
             VisualEffectElementType.Particles => property is VisualEffectProperty.Scale or VisualEffectProperty.Visible or VisualEffectProperty.Color,
             VisualEffectElementType.BoundMeshes => property is not (VisualEffectProperty.Scale or VisualEffectProperty.Color
-                or VisualEffectProperty.Rotation or VisualEffectProperty.Position),
+                or VisualEffectProperty.Rotation or VisualEffectProperty.Position) && !IsUv(property),
             VisualEffectElementType.Trail => property is VisualEffectProperty.Color or VisualEffectProperty.Opacity
                 or VisualEffectProperty.Blend or VisualEffectProperty.Visible,
             _ => false,
@@ -179,6 +192,10 @@ public static class VisualEffectProperties
     /// <summary>True for the properties of the dissolve of a skinned mesh (ADR-0386), which only bound meshes animate.</summary>
     public static bool IsDissolve(VisualEffectProperty property)
         => property is VisualEffectProperty.DissolveAmount or VisualEffectProperty.DissolveEdgeColor or VisualEffectProperty.DissolveEdgeWidth;
+
+    /// <summary>True for the texture offset and scale (ADR-0421), which only a mesh animates.</summary>
+    public static bool IsUv(VisualEffectProperty property)
+        => property is VisualEffectProperty.UvOffset or VisualEffectProperty.UvScale;
 
     /// <summary>The names of an enum track, in the order of the enum values.</summary>
     public static string GetEnumValueName(VisualEffectProperty property, int value)
