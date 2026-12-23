@@ -6,7 +6,9 @@ using CasaEngine.Editor.ContentBrowser.Models;
 using CasaEngine.Editor.ContentBrowser.Services;
 using CasaEngine.Editor.Controls;
 using CasaEngine.EditorServices;
+using CasaEngine.EditorServices.History;
 using CasaEngine.Engine.Environment;
+using CasaEngine.Framework.Assets;
 using CasaEngine.Tests;
 using Xunit;
 
@@ -268,6 +270,124 @@ public sealed class FileOperationServiceTests : IDisposable
             Assert.Empty(GetTrashedItems("hero.txt"));
         });
     }
+
+    [Fact]
+    public void UndoDelete_FailingPartWay_LeavesEveryItemInTheTrashAndCanBeRetried()
+    {
+        WithProject(() =>
+        {
+            string first = CreateItem("a.txt", false, "A");
+            string second = CreateItem("b.txt", false, "B");
+            var history = DeleteWithHistory(first, second);
+
+            using (Lock(Assert.Single(GetTrashedItems("b.txt"))))
+            {
+                history.Undo();
+            }
+
+            Assert.False(File.Exists(first));
+            Assert.Single(GetTrashedItems("a.txt"));
+
+            history.Redo();
+            history.Undo();
+
+            Assert.Equal("A", File.ReadAllText(first));
+            Assert.Equal("B", File.ReadAllText(second));
+        });
+    }
+
+    [Fact]
+    public void RedoDelete_FailingPartWay_PutsEveryItemBackAndCanBeRetried()
+    {
+        WithProject(() =>
+        {
+            string first = CreateItem("a.txt", false, "A");
+            string second = CreateItem("b.txt", false, "B");
+            var history = DeleteWithHistory(first, second);
+            history.Undo();
+
+            using (Lock(second))
+            {
+                history.Redo();
+            }
+
+            Assert.Equal("A", File.ReadAllText(first));
+            Assert.Equal("B", File.ReadAllText(second));
+
+            history.Undo();
+            history.Redo();
+
+            Assert.False(File.Exists(first));
+            Assert.False(File.Exists(second));
+            Assert.Single(GetTrashedItems("a.txt"));
+            Assert.Single(GetTrashedItems("b.txt"));
+        });
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void DeleteUndoOrRedo_WhenTheCatalogCannotBeWritten_ChangesNothingAndCanBeRetried(bool isRedo)
+    {
+        WithProject(() =>
+        {
+            string path = CreateItem("a.txt", false, "A");
+            Assert.True(EditorAssetImportService.EnsureFileAssetRegistered(path));
+            EditorAssetCatalogService.Save();
+            Guid id = AssetCatalog.GetByFileName("a.txt")!.Id;
+            string catalogPath = Path.Combine(_rootPath, "AssetInfos.json");
+            var history = DeleteWithHistory(path);
+            if (isRedo)
+            {
+                history.Undo();
+            }
+
+            File.SetAttributes(catalogPath, FileAttributes.ReadOnly);
+            try
+            {
+                if (isRedo)
+                {
+                    history.Redo();
+                }
+                else
+                {
+                    history.Undo();
+                }
+            }
+            finally
+            {
+                File.SetAttributes(catalogPath, FileAttributes.Normal);
+            }
+
+            Assert.Equal(isRedo, File.Exists(path));
+            Assert.Equal(isRedo, AssetCatalog.Get(id) != null);
+
+            if (isRedo)
+            {
+                history.Undo();
+                history.Redo();
+            }
+            else
+            {
+                history.Redo();
+                history.Undo();
+            }
+
+            Assert.Equal(!isRedo, File.Exists(path));
+            Assert.Equal(!isRedo, File.ReadAllText(catalogPath).Contains(id.ToString(), StringComparison.OrdinalIgnoreCase));
+        });
+    }
+
+    private EditorHistoryStack DeleteWithHistory(params string[] paths)
+    {
+        Assert.True(_service.TryDeleteOperation(paths, out var operation));
+        var history = new EditorHistoryStack();
+        history.Execute(new ContentBrowserPanel.ExecutedContentBrowserCommand("Delete", _service, operation, () => { }, () => { }));
+        return history;
+    }
+
+    // A file opened without sharing cannot be moved.
+    private static FileStream Lock(string path) => new(path, FileMode.Open, FileAccess.Read, FileShare.None);
 
     private void WithProject(Action test)
     {
