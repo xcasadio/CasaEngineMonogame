@@ -18,9 +18,11 @@ Préalable rempli le 2026-12-23 : les questions Q1 à Q12 de `design.md` ont une
 
   Résultat : `AnimationEventSoundDataTests` (19 cas) et les 431 tests de `CasaEngine.Tests/Animation/` verts ; build `CasaEngine.MonoGame.sln` sans erreur. Les erreurs de format (`sound` non objet, id illisible, types faux) sont levées à la lecture du fichier ; id vide, volume négatif ou non fini et os inconnu à la création du clip. Le reciblage passe par la correspondance du profil (voir D3).
 
-- [ ] ⏳ 1.3 Acquérir les `.sound` d'un `.skeletonAnim` dans `AnimationClipLoader` et les rendre avec le clip (comme `HoldSkeleton`) ; ajouter `AudioService.PreloadSound(SoundAsset)` (fichier principal et variantes, par le fournisseur de clips) si Q6 est acceptée ; rédiger l'ADR-0362 (statut Proposed) et l'inscrire dans `docs/decisions/README.md`.
+- [x] ✅ 1.3 Acquérir les `.sound` d'un `.skeletonAnim` dans `AnimationClipLoader` et les rendre avec le clip (comme `HoldSkeleton`) ; ajouter `AudioService.PreloadSound(SoundAsset)` (fichier principal et variantes, par le fournisseur de clips) si Q6 est acceptée ; rédiger l'ADR-0362 et l'inscrire dans `docs/decisions/README.md`.
 
   Validation : test de détention (le `.sound` est rendu quand le dernier détenteur du clip le rend) ; test de `PreloadSound` (fichiers chargés avant la première lecture, aucune exception sans fournisseur) ; `bash Tools/check-docs.sh --strict` ; build `CasaEngine.MonoGame.sln`.
+
+  Résultat : `AnimationEventSoundLoaderTests` (détention, `.sound` introuvable, clip refusé qui rend son `.sound`) et `AudioServicePreloadSoundTests` verts ; ADR-0362 au statut Accepted (réponses de l'auteur du 2026-12-23) ; `check-docs --strict` sans violation ; build `CasaEngine.MonoGame.sln` sans erreur.
 
 ## 2. Lecture du son
 

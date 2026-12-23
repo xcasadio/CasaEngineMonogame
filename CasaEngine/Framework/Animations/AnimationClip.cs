@@ -4,6 +4,7 @@ public sealed class AnimationClip : IDisposable
 {
     private readonly JointAnimationTrack[] _tracksByJointIndex;
     private IDisposable _skeletonHold;
+    private IReadOnlyList<IDisposable> _eventSoundHolds;
 
     /// <summary>
     /// ADR-0037: a clip loaded as an asset holds its <see cref="Skeleton"/> through an asset handle, given back
@@ -14,11 +15,30 @@ public sealed class AnimationClip : IDisposable
         _skeletonHold = skeletonHold;
     }
 
-    /// <summary>Gives back the hold on the skeleton, if the clip was loaded as an asset. Idempotent.</summary>
+    /// <summary>
+    /// ADR-0362: a clip loaded as an asset holds the <c>.sound</c> assets its events play, given back by
+    /// <see cref="Dispose"/> with the skeleton.
+    /// </summary>
+    internal void HoldEventSounds(IReadOnlyList<IDisposable> eventSoundHolds)
+    {
+        _eventSoundHolds = eventSoundHolds;
+    }
+
+    /// <summary>Gives back the holds on the skeleton and the event sounds, if the clip was loaded as an asset. Idempotent.</summary>
     public void Dispose()
     {
         _skeletonHold?.Dispose();
         _skeletonHold = null;
+
+        var eventSoundHolds = _eventSoundHolds;
+        _eventSoundHolds = null;
+        if (eventSoundHolds != null)
+        {
+            for (var index = 0; index < eventSoundHolds.Count; index++)
+            {
+                eventSoundHolds[index].Dispose();
+            }
+        }
     }
 
     public AnimationClip(
