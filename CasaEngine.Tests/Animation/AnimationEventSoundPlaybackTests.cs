@@ -130,7 +130,7 @@ public sealed class AnimationEventSoundPlaybackTests
         fixture.Service.Update(0.016f);
         var volumeAtRemoval = fixture.Backend.GetParameters(FirstVoice).Volume;
 
-        fixture.World.Entities.Remove(mesh.Owner!);
+        mesh.Owner!.Destroy();
         mesh.Update(0.5f);
         fixture.Service.Update(0.016f);
 
@@ -221,8 +221,7 @@ public sealed class AnimationEventSoundPlaybackTests
     [Fact]
     public void AnEditorPreviewWorld_PlaysNothing_AndStillSignals()
     {
-        var fixture = new Fixture();
-        fixture.World.ExecutionPolicyOverride = GameplayExecutionPolicies.EditorPreview;
+        var fixture = new Fixture(GameplayExecutionPolicies.EditorPreview);
         var mesh = fixture.AddActor(Event(0.5f, "Footstep", fixture.CreateSound()));
         var signalCount = 0;
         mesh.AnimationEventTriggered += _ => signalCount++;
@@ -337,7 +336,10 @@ public sealed class AnimationEventSoundPlaybackTests
     {
         var mesh = new SkinnedMeshComponent { SkinnedMesh = CreateSkinnedMesh(events) };
         mesh.LocalPosition = ActorPosition;
-        world.Entities.Add(new Entity { Name = "Actor", RootComponent = mesh });
+        var entity = new Entity { Name = "Actor", RootComponent = mesh };
+        world.Entities.Add(entity);
+        // The entity is in the world without the full world entry, which needs a renderer.
+        typeof(Entity).GetProperty(nameof(Entity.World))!.SetValue(entity, world);
         return mesh;
     }
 
@@ -433,8 +435,14 @@ public sealed class AnimationEventSoundPlaybackTests
 
         public World World { get; } = new();
 
-        public Fixture()
+        public Fixture(GameplayExecutionPolicy executionPolicy = null)
         {
+            // A world takes its execution policy before it is loaded into a game.
+            if (executionPolicy != null)
+            {
+                World.ExecutionPolicyOverride = executionPolicy;
+            }
+
             Service = new AudioService(Backend) { ClipProvider = _provider };
             Service.SetListener(_listenerSource, AudioListenerPose.Create(NumericsVector3.Zero, new NumericsVector3(0f, 0f, -1f), NumericsVector3.UnitY));
 
