@@ -8,7 +8,7 @@ using static CasaEngine.Tests.Editor.ViewportHandles.SplineHandleScene;
 
 namespace CasaEngine.Tests.Editor.ViewportHandles;
 
-/// <summary>ADR-0395: insert, delete, open and close a spline, each as one entry that restores the channels and ranges too.</summary>
+/// <summary>ADR-0398: insert, delete, open and close a spline, each as one entry that restores the channels and ranges too.</summary>
 [Collection(ProjectEnvironmentCollection.Name)]
 public sealed class SplineHandleActionsTests : IDisposable
 {

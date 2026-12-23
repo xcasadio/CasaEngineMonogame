@@ -6,7 +6,7 @@ using Xunit;
 
 namespace CasaEngine.Tests.Editor.Inspector;
 
-/// <summary>ADR-0395: the markers of a spline in the Inspector.</summary>
+/// <summary>ADR-0398: the markers of a spline in the Inspector.</summary>
 [Collection(ProjectEnvironmentCollection.Name)]
 public sealed class SplineMarkerRowsTests : IDisposable
 {

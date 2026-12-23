@@ -8,7 +8,7 @@ using static CasaEngine.Tests.Editor.ViewportHandles.SplineHandleScene;
 
 namespace CasaEngine.Tests.Editor.ViewportHandles;
 
-/// <summary>ADR-0395: the tangents of the selected point of a Bezier spline.</summary>
+/// <summary>ADR-0398: the tangents of the selected point of a Bezier spline.</summary>
 [Collection(ProjectEnvironmentCollection.Name)]
 public sealed class SplineTangentHandlesTests : IDisposable
 {

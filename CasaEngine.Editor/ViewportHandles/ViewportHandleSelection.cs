@@ -7,7 +7,7 @@ using CasaEngine.Framework.Scene.Entities.Components;
 namespace CasaEngine.Editor.ViewportHandles;
 
 /// <summary>
-/// The handle selected in the world viewport, a state beside <see cref="EditorSelection"/> (ADR-0395): its entity stays
+/// The handle selected in the world viewport, a state beside <see cref="EditorSelection"/> (ADR-0398): its entity stays
 /// selected and its component is the selected component. A refresh of the same selection keeps it.
 /// </summary>
 public sealed class ViewportHandleSelection

@@ -10,7 +10,7 @@ namespace CasaEngine.Editor.ViewportHandles;
 internal readonly record struct ViewportHandleItem(IViewportHandleTarget Target, ViewportHandle Handle);
 
 /// <summary>
-/// Tells which handle the pointer touches (ADR-0395), in screen space, under the visibility rules of
+/// Tells which handle the pointer touches (ADR-0398), in screen space, under the visibility rules of
 /// <see cref="Runtime.Overlays.EditorOverlayIconPicker"/>: center in front of the camera and inside the viewport. Pure maths,
 /// nothing is allocated.
 /// </summary>

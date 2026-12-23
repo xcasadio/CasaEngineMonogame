@@ -13,7 +13,7 @@ namespace CasaEngine.Editor.ViewportHandles;
 public sealed record ModifiedSharedAsset(Guid AssetId, string Name);
 
 /// <summary>
-/// The shared assets edited through viewport handles since the last project save (ADR-0395), on the model of
+/// The shared assets edited through viewport handles since the last project save (ADR-0398), on the model of
 /// <see cref="Controls.PendingGameModeEdits"/> (ADR-0077). An asset is changed in place and its file is written only with the
 /// project save. Each entry holds a counted hold on the instance and its original content, so an abandon puts the content back
 /// and a save skips an asset that went back to it. Used on the game thread only.

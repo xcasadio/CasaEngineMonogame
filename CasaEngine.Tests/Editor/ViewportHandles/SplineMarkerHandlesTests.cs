@@ -8,7 +8,7 @@ using static CasaEngine.Tests.Editor.ViewportHandles.SplineHandleScene;
 
 namespace CasaEngine.Tests.Editor.ViewportHandles;
 
-/// <summary>ADR-0395: the markers of a spline move, and are inserted and deleted without changing the order of the others.</summary>
+/// <summary>ADR-0398: the markers of a spline move, and are inserted and deleted without changing the order of the others.</summary>
 [Collection(ProjectEnvironmentCollection.Name)]
 public sealed class SplineMarkerHandlesTests : IDisposable
 {

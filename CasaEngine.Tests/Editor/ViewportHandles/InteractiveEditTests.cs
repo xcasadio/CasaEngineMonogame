@@ -10,7 +10,7 @@ using Xunit;
 
 namespace CasaEngine.Tests.Editor.ViewportHandles;
 
-/// <summary>ADR-0395: what the editor history does with an edit in progress that has no entry yet.</summary>
+/// <summary>ADR-0398: what the editor history does with an edit in progress that has no entry yet.</summary>
 [Collection(ProjectEnvironmentCollection.Name)]
 public sealed class InteractiveEditTests
 {

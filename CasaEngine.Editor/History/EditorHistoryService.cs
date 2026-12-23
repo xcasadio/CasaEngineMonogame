@@ -130,7 +130,7 @@ public sealed class EditorHistoryService
     public bool HasInteractiveEdit => _interactiveEdit != null;
 
     /// <summary>
-    /// Declares an edit in progress that has no entry yet, such as a handle being dragged (ADR-0395). Another command, undo, redo,
+    /// Declares an edit in progress that has no entry yet, such as a handle being dragged (ADR-0398). Another command, undo, redo,
     /// a clear or a suspension cancels it first; undo and redo then do nothing else. An edit already open is cancelled.
     /// Returns false, after a warning in the log, when the history is suspended.
     /// </summary>

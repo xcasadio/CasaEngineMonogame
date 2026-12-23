@@ -13,7 +13,7 @@ internal readonly record struct EditorRemoteHandle(ViewportHandle Handle, string
 internal readonly record struct EditorRemoteHandleAction(string Id, string Label, bool IsEnabled, string Reason);
 
 /// <summary>
-/// What the handle commands ask the world viewport (ADR-0395). A method that returns false gives the reason in <c>error</c>. The
+/// What the handle commands ask the world viewport (ADR-0398). A method that returns false gives the reason in <c>error</c>. The
 /// edits go through the same session as the mouse.
 /// </summary>
 internal interface IEditorRemoteHandleHost

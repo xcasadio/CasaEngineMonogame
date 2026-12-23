@@ -12,7 +12,7 @@ using Xunit;
 
 namespace CasaEngine.Tests.Editor.ViewportHandles;
 
-/// <summary>ADR-0395: what the view shows for the selection, and how.</summary>
+/// <summary>ADR-0398: what the view shows for the selection, and how.</summary>
 [Collection(ProjectEnvironmentCollection.Name)]
 public sealed class HandleOverlayTests
 {

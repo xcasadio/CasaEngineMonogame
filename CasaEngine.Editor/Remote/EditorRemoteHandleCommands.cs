@@ -11,7 +11,7 @@ using Microsoft.Xna.Framework;
 namespace CasaEngine.Editor.Remote;
 
 /// <summary>
-/// Remote commands on the handles of a component (ADR-0395). A drag is three commands, so that a client can capture the view while
+/// Remote commands on the handles of a component (ADR-0398). A drag is three commands, so that a client can capture the view while
 /// it is open. Every answer is immediate. The commands that edit are refused during Play.
 /// </summary>
 internal static class EditorRemoteHandleCommands

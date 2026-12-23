@@ -11,7 +11,7 @@ using Xunit;
 
 namespace CasaEngine.Tests.Editor.ViewportHandles;
 
-/// <summary>ADR-0395: the edit session of the handles, without any graphics object.</summary>
+/// <summary>ADR-0398: the edit session of the handles, without any graphics object.</summary>
 [Collection(ProjectEnvironmentCollection.Name)]
 public sealed class ViewportHandleEditSessionTests
 {

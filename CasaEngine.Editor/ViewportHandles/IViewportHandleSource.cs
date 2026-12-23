@@ -4,7 +4,7 @@ using CasaEngine.EditorServices.ViewportHandles;
 
 namespace CasaEngine.Editor.ViewportHandles;
 
-/// <summary>What the gizmo of a view needs to pick, drag and act on the handles the view shows (ADR-0395).</summary>
+/// <summary>What the gizmo of a view needs to pick, drag and act on the handles the view shows (ADR-0398).</summary>
 internal interface IViewportHandleSource
 {
     /// <summary>The handles of the last drawn frame; empty while the view shows none.</summary>

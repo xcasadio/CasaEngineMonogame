@@ -7,7 +7,7 @@ using Microsoft.Xna.Framework;
 namespace CasaEngine.Editor.ViewportHandles;
 
 /// <summary>
-/// Stands for the selected handle in the gizmo (ADR-0395). The gizmo adds small steps to <see cref="Position"/>; the edit session
+/// Stands for the selected handle in the gizmo (ADR-0398). The gizmo adds small steps to <see cref="Position"/>; the edit session
 /// receives the total from the start of the gesture. A handle only moves: its orientation is the one of its component, for the
 /// local space, and its scale is one. Never put in the list of what a click can pick.
 /// </summary>

@@ -8,7 +8,7 @@ using static CasaEngine.Tests.Editor.ViewportHandles.SplineHandleScene;
 
 namespace CasaEngine.Tests.Editor.ViewportHandles;
 
-/// <summary>ADR-0395: the points and the line of a spline component, and the edit of its shared asset.</summary>
+/// <summary>ADR-0398: the points and the line of a spline component, and the edit of its shared asset.</summary>
 [Collection(ProjectEnvironmentCollection.Name)]
 public sealed class SplineHandleTargetTests : IDisposable
 {

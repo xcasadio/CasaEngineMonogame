@@ -183,9 +183,9 @@ Les tâches 1.1 à 1.5 et 4.1 n'attendent donc aucun autre changement, et E2 les
 
 ## 8. ADR et documentation
 
-- [ ] ⏳ 8.1 Écrire ADR-0396 et ADR-0397 avec le skill `adr`, et leurs lignes dans l'index.
+- [ ] ⏳ 8.1 Écrire ADR-0399 et ADR-0400 avec le skill `adr`, et leurs lignes dans l'index.
   - Dépend de : rien, sinon l'approbation de ce changement.
-  - Fichiers : `docs/decisions/0396-*.md`, `docs/decisions/0397-*.md`, `docs/decisions/README.md`.
+  - Fichiers : `docs/decisions/0399-*.md`, `docs/decisions/0400-*.md`, `docs/decisions/README.md`.
   - Validation : `bash Tools/check-docs.sh --strict`.
   - Commit : `docs(adr): record the game instance and the two play modes`
 

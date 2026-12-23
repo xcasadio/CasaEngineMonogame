@@ -1,4 +1,4 @@
-# ADR-0395: Component handles in the world viewport
+# ADR-0398: Component handles in the world viewport
 
 - **Status**: Accepted
 - **Date**: 2026-12-23

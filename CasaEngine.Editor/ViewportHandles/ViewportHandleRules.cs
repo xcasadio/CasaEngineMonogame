@@ -3,7 +3,7 @@ using Microsoft.Xna.Framework.Input;
 
 namespace CasaEngine.Editor.ViewportHandles;
 
-/// <summary>When a view shows and picks component handles, free of any graphics object (ADR-0395).</summary>
+/// <summary>When a view shows and picks component handles, free of any graphics object (ADR-0398).</summary>
 public static class ViewportHandleRules
 {
     /// <summary>

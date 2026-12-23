@@ -9,7 +9,7 @@ using Xunit;
 
 namespace CasaEngine.Tests.Editor.ViewportHandles;
 
-/// <summary>ADR-0395: the keyboard rules of the handles and what follows a cancelled drag.</summary>
+/// <summary>ADR-0398: the keyboard rules of the handles and what follows a cancelled drag.</summary>
 public sealed class ViewportHandleInputTests
 {
     private static readonly KeyboardState None = new();

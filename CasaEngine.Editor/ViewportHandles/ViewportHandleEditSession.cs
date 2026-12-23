@@ -9,7 +9,7 @@ using Microsoft.Xna.Framework;
 namespace CasaEngine.Editor.ViewportHandles;
 
 /// <summary>
-/// The only way to edit through handles (ADR-0395), for the mouse, the actions, the inspector and the remote commands. A gesture
+/// The only way to edit through handles (ADR-0398), for the mouse, the actions, the inspector and the remote commands. A gesture
 /// is <see cref="Arm"/>, any number of <see cref="Move"/>, then <see cref="Commit"/> or <see cref="Cancel"/>; it gives one history
 /// entry, or none when the content is the starting one. An exception of the provider cancels the edit, writes one line in the log
 /// and raises <see cref="ProviderFailed"/>.

@@ -10,7 +10,7 @@ using Microsoft.Xna.Framework;
 namespace CasaEngine.Editor.Runtime.Overlays;
 
 /// <summary>
-/// The handles and lines of the selection (ADR-0395): those of every component of the selected entity, or those of the selected
+/// The handles and lines of the selection (ADR-0398): those of every component of the selected entity, or those of the selected
 /// component only. Owns the targets. The lists are filled again only when the version of a target, the matrix of its component,
 /// the selection or the registered providers change; a stable selection allocates nothing.
 /// </summary>

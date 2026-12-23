@@ -12,7 +12,7 @@ using Microsoft.Xna.Framework.Graphics;
 namespace CasaEngine.Editor.Runtime.Overlays;
 
 /// <summary>
-/// Draws the lines and the handles of <see cref="EditorHandleOverlayCollector"/> over the world, without depth test (ADR-0395). A
+/// Draws the lines and the handles of <see cref="EditorHandleOverlayCollector"/> over the world, without depth test (ADR-0398). A
 /// handle has a constant size on screen: a square, or a diamond for a secondary one, with a dark outline.
 /// </summary>
 internal sealed class EditorHandleOverlayRenderer : IDisposable

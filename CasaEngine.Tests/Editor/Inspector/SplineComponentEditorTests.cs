@@ -16,7 +16,7 @@ using static CasaEngine.Tests.Editor.ViewportHandles.SplineHandleScene;
 
 namespace CasaEngine.Tests.Editor.Inspector;
 
-/// <summary>ADR-0395: the spline section of the Inspector. The editor history, selection and pending assets are global state.</summary>
+/// <summary>ADR-0398: the spline section of the Inspector. The editor history, selection and pending assets are global state.</summary>
 [Collection(ProjectEnvironmentCollection.Name)]
 public sealed class SplineComponentEditorTests : IDisposable
 {

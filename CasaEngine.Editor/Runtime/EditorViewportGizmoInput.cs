@@ -22,7 +22,7 @@ internal readonly record struct ViewportSelectionRequest(ViewportSelectionPick P
     public static readonly ViewportSelectionRequest None = new(ViewportSelectionPick.None, false, false);
 }
 
-/// <summary>What Escape does in the viewport, one step per press (ADR-0395).</summary>
+/// <summary>What Escape does in the viewport, one step per press (ADR-0398).</summary>
 internal enum ViewportEscapeStep
 {
     None,

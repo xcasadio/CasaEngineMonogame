@@ -4,7 +4,7 @@ using CasaEngine.Framework.Scene.Entities.Components;
 
 namespace CasaEngine.Editor.ViewportHandles.Splines;
 
-/// <summary>Gives the viewport the points, tangents and markers of a <see cref="SplineComponent"/> (ADR-0395).</summary>
+/// <summary>Gives the viewport the points, tangents and markers of a <see cref="SplineComponent"/> (ADR-0398).</summary>
 internal sealed class SplineHandleProvider : IViewportHandleProvider
 {
     public IViewportHandleTarget? CreateTarget(EntityComponent component)

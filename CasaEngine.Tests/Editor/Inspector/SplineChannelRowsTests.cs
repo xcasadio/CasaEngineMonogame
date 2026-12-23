@@ -5,7 +5,7 @@ using Xunit;
 
 namespace CasaEngine.Tests.Editor.Inspector;
 
-/// <summary>ADR-0395: the channels of a spline in the Inspector.</summary>
+/// <summary>ADR-0398: the channels of a spline in the Inspector.</summary>
 [Collection(ProjectEnvironmentCollection.Name)]
 public sealed class SplineChannelRowsTests : IDisposable
 {

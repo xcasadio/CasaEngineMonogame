@@ -51,7 +51,7 @@ internal sealed class EditorViewportGizmoController : IDisposable
     private IReadOnlyList<EditorCameraOverlayItem> _pickableCameraIcons;
     private IReadOnlyList<EditorLightOverlayItem> _pickableLightIcons;
 
-    // The handles of the components (ADR-0395). While one is selected it replaces the selected object in the gizmo, without
+    // The handles of the components (ADR-0398). While one is selected it replaces the selected object in the gizmo, without
     // entering the picking pool; _selectedTransformable is the object to give back.
     private readonly ViewportHandleTransformable _handleTransformable = new();
     private IViewportHandleSource _handles;

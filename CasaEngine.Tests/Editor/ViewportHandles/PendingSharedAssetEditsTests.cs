@@ -11,7 +11,7 @@ using Xunit;
 namespace CasaEngine.Tests.Editor.ViewportHandles;
 
 /// <summary>
-/// ADR-0395: the shared assets edited through handles since the last save. A game mode is the asset, because the writer
+/// ADR-0398: the shared assets edited through handles since the last save. A game mode is the asset, because the writer
 /// knows it; its pawn is the content. The asset catalogue and the project path are global state, hence the serialized collection.
 /// </summary>
 [Collection(ProjectEnvironmentCollection.Name)]

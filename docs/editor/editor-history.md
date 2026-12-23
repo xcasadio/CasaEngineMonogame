@@ -58,7 +58,7 @@ Examples:
 
 ### Interactive edits
 
-A handle dragged in the world viewport changes its document at every frame and has no entry until the button is released ([ADR-0395](../decisions/0395-viewport-component-handles.md)). Its owner declares it with `EditorHistoryService.BeginInteractiveEdit(IEditorInteractiveEdit)` and closes it with `EndInteractiveEdit` before it executes its command. At most one edit is open.
+A handle dragged in the world viewport changes its document at every frame and has no entry until the button is released ([ADR-0398](../decisions/0398-viewport-component-handles.md)). Its owner declares it with `EditorHistoryService.BeginInteractiveEdit(IEditorInteractiveEdit)` and closes it with `EndInteractiveEdit` before it executes its command. At most one edit is open.
 
 While an edit is open:
 

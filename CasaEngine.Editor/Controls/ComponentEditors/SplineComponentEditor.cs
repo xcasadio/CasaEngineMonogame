@@ -18,7 +18,7 @@ using Microsoft.Xna.Framework;
 namespace CasaEngine.Editor.Controls.ComponentEditors;
 
 /// <summary>
-/// The Inspector of a <see cref="SplineComponent"/> (ADR-0395): the curve, the handle selected in the viewport, the channels,
+/// The Inspector of a <see cref="SplineComponent"/> (ADR-0398): the curve, the handle selected in the viewport, the channels,
 /// the ranges and the markers. Each validated field is one history entry, made by the same session as a drag in the viewport.
 /// The curve belongs to a shared asset, saved with the project: outside a world it is read-only.
 /// </summary>

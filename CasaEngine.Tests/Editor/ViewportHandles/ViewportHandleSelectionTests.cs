@@ -7,7 +7,7 @@ using Xunit;
 
 namespace CasaEngine.Tests.Editor.ViewportHandles;
 
-/// <summary>ADR-0395: when the selected handle is kept and when it is dropped.</summary>
+/// <summary>ADR-0398: when the selected handle is kept and when it is dropped.</summary>
 [Collection(ProjectEnvironmentCollection.Name)]
 public sealed class ViewportHandleSelectionTests
 {

@@ -12,7 +12,7 @@ using Xunit;
 
 namespace CasaEngine.Tests.Editor.Remote;
 
-/// <summary>ADR-0395: the arguments, answers and refusals of the handle commands, with a stand-in for the viewport.</summary>
+/// <summary>ADR-0398: the arguments, answers and refusals of the handle commands, with a stand-in for the viewport.</summary>
 [Collection(ProjectEnvironmentCollection.Name)]
 public sealed class EditorRemoteHandleCommandsTests
 {
